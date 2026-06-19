@@ -1,0 +1,269 @@
+//! Window-class registration, `HWND` creation and lifetime, per-monitor-v2 DPI
+//! awareness, and the per-window Win32 operations (redraw invalidation, timers,
+//! show). All `unsafe` and all windows-rs use stay within this module; the
+//! layers above see only `Window`, `WindowHandle`, and `TimerId`.
+
+// -- Std Imports --
+use std::sync::OnceLock;
+use std::time::Duration;
+
+// -- Windows Imports --
+use windows::Win32::Foundation::{HINSTANCE, HWND, RECT};
+use windows::Win32::Graphics::Gdi::{BLACK_BRUSH, GetStockObject, HBRUSH, InvalidateRect};
+use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::UI::HiDpi::{
+    DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext,
+};
+use windows::Win32::UI::WindowsAndMessaging::{
+    CS_HREDRAW, CS_VREDRAW, CreateWindowExW, DestroyWindow, GWLP_USERDATA, GetWindowLongPtrW,
+    IDC_ARROW, KillTimer, LoadCursorW, RegisterClassExW, SW_SHOWNOACTIVATE, SetTimer,
+    SetWindowLongPtrW, ShowWindow, WNDCLASSEXW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_POPUP,
+};
+use windows::core::{PCWSTR, w};
+
+// -- Crate Imports --
+use super::appbar::AppbarPlacement;
+use super::message_loop::window_procedure;
+use super::monitor::ScreenRectangle;
+use super::{Error, most_recent_error_code};
+
+// #######################
+// # Process DPI awareness #
+// #######################
+
+/// Opt the process into Per-Monitor-V2 DPI awareness. Must be called once at
+/// startup, before any window is created.
+pub fn enable_per_monitor_dpi_awareness() -> Result<(), Error> {
+    // SAFETY: a process-global call with a valid awareness-context constant.
+    let outcome =
+        unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
+    outcome.map_err(|_| Error::DpiAwarenessConfigurationFailed(most_recent_error_code()))
+}
+
+// ###############
+// # Timer identity #
+// ###############
+
+/// Identifies a window timer. Wraps the Win32 timer id.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TimerId(pub usize);
+
+// ###############
+// # Window handle #
+// ###############
+
+/// An opaque, copyable reference to a created window. The layers above pass it
+/// around; only `platform` and the `render` boundary read the underlying `HWND`.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct WindowHandle {
+    window: HWND,
+}
+
+impl WindowHandle {
+    pub(super) fn from_raw(window: HWND) -> Self {
+        Self { window }
+    }
+
+    /// The underlying `HWND`. Restricted to the crate so only the `render`
+    /// boundary (to bind a composition target) and `platform` itself call it.
+    pub(crate) fn hwnd(self) -> HWND {
+        self.window
+    }
+
+    /// Invalidate a region so it repaints on the next paint cycle. The rectangle
+    /// is in client-area coordinates; the formal coordinate model arrives with
+    /// the M1 layout core.
+    #[expect(
+        dead_code,
+        reason = "event-driven redraw is first driven by the clock in M0 Task 5"
+    )]
+    pub fn invalidate(self, region: ScreenRectangle) {
+        let rectangle = RECT {
+            left: region.left,
+            top: region.top,
+            right: region.right,
+            bottom: region.bottom,
+        };
+        // SAFETY: `self.window` is a valid handle owned by this thread.
+        unsafe {
+            let _ = InvalidateRect(Some(self.window), Some(&rectangle), true);
+        }
+    }
+
+    /// Invalidate the whole window so it repaints on the next paint cycle.
+    pub fn invalidate_all(self) {
+        // SAFETY: `self.window` is a valid handle owned by this thread.
+        unsafe {
+            let _ = InvalidateRect(Some(self.window), None, true);
+        }
+    }
+
+    /// Start (or restart) a repeating timer that posts `WM_TIMER` every `period`.
+    pub fn start_interval_timer(self, timer: TimerId, period: Duration) -> Result<(), Error> {
+        let milliseconds = period.as_millis() as u32;
+        // SAFETY: `self.window` is a valid handle owned by this thread.
+        let result = unsafe { SetTimer(Some(self.window), timer.0, milliseconds, None) };
+        if result == 0 {
+            return Err(Error::TimerRegistrationFailed(most_recent_error_code()));
+        }
+        Ok(())
+    }
+
+    /// Stop a previously started timer.
+    #[expect(
+        dead_code,
+        reason = "paired with start_interval_timer; first used in M0 Task 5"
+    )]
+    pub fn stop_timer(self, timer: TimerId) {
+        // SAFETY: `self.window` is a valid handle owned by this thread.
+        unsafe {
+            let _ = KillTimer(Some(self.window), timer.0);
+        }
+    }
+}
+
+// #########
+// # Window #
+// #########
+
+/// Owns a created window and destroys it on `Drop`. Destroying the window emits
+/// `WM_NCDESTROY`, which frees the per-window state.
+pub struct Window {
+    window: HWND,
+}
+
+impl Window {
+    /// A copyable handle to this window for the layers above.
+    pub fn handle(&self) -> WindowHandle {
+        WindowHandle::from_raw(self.window)
+    }
+
+    /// Make the window visible without activating it (a bar never steals focus).
+    pub fn show(&self) {
+        // SAFETY: `self.window` is a valid handle owned by this thread.
+        unsafe {
+            let _ = ShowWindow(self.window, SW_SHOWNOACTIVATE);
+        }
+    }
+}
+
+impl Drop for Window {
+    fn drop(&mut self) {
+        // SAFETY: `self.window` is a valid handle owned by this thread.
+        unsafe {
+            let _ = DestroyWindow(self.window);
+        }
+    }
+}
+
+/// Create the undecorated, no-activate, tool-window bar at `placement` (physical
+/// pixels). The window is shown separately via `Window::show`.
+pub fn create_bar_window(placement: ScreenRectangle) -> Result<Window, Error> {
+    ensure_window_class()?;
+    let instance = module_instance()?;
+
+    // SAFETY: a valid class name and instance; `placement` supplies the bounds.
+    // `lpParam` is null — per-window state is attached after creation so message
+    // handlers that run during CreateWindowExW simply see "no state yet".
+    let creation = unsafe {
+        CreateWindowExW(
+            WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+            HEXWAY_WINDOW_CLASS_NAME,
+            w!("Hexway"),
+            WS_POPUP,
+            placement.left,
+            placement.top,
+            placement.right - placement.left,
+            placement.bottom - placement.top,
+            None,
+            None,
+            Some(instance),
+            None,
+        )
+    };
+
+    let window = creation.map_err(|_| Error::WindowCreationFailed(most_recent_error_code()))?;
+    attach_window_state(window);
+    Ok(Window { window })
+}
+
+// ###############
+// # Window state #
+// ###############
+
+/// Per-window data the window procedure needs, owned through `GWLP_USERDATA` and
+/// freed at `WM_NCDESTROY`.
+pub(super) struct WindowState {
+    pub(super) appbar: Option<AppbarPlacement>,
+}
+
+/// Allocate the per-window state and store its pointer in `GWLP_USERDATA`.
+fn attach_window_state(window: HWND) {
+    let state = Box::new(WindowState { appbar: None });
+    let state_pointer = Box::into_raw(state);
+    // SAFETY: a valid handle; we store the box pointer the procedure reads back.
+    unsafe {
+        SetWindowLongPtrW(window, GWLP_USERDATA, state_pointer as isize);
+    }
+}
+
+/// Borrow the per-window state for a window, if it has been attached.
+pub(super) fn window_state_mut(window: HWND) -> Option<&'static mut WindowState> {
+    // SAFETY: `GWLP_USERDATA` holds the `Box<WindowState>` pointer from
+    // `attach_window_state`, valid until `WM_NCDESTROY`. The UI thread is
+    // single-threaded, so the borrow does not alias another live borrow.
+    let pointer = unsafe { GetWindowLongPtrW(window, GWLP_USERDATA) } as *mut WindowState;
+    if pointer.is_null() {
+        None
+    } else {
+        Some(unsafe { &mut *pointer })
+    }
+}
+
+// ###############
+// # Window class #
+// ###############
+
+const HEXWAY_WINDOW_CLASS_NAME: PCWSTR = w!("HexwayBarWindow");
+static WINDOW_CLASS: OnceLock<Result<(), u32>> = OnceLock::new();
+
+/// Register the window class once. Subsequent calls observe the cached result.
+fn ensure_window_class() -> Result<(), Error> {
+    match WINDOW_CLASS.get_or_init(register_window_class) {
+        Ok(()) => Ok(()),
+        Err(error_code) => Err(Error::WindowClassRegistrationFailed(*error_code)),
+    }
+}
+
+fn register_window_class() -> Result<(), u32> {
+    let instance = module_instance().map_err(|_| most_recent_error_code())?;
+    // SAFETY: loading a standard system cursor; null name yields the default.
+    let cursor = unsafe { LoadCursorW(None, IDC_ARROW) }.unwrap_or_default();
+    // SAFETY: a stock object request; the handle is owned by the system.
+    let background = HBRUSH(unsafe { GetStockObject(BLACK_BRUSH) }.0);
+
+    let class = WNDCLASSEXW {
+        cbSize: size_of::<WNDCLASSEXW>() as u32,
+        style: CS_HREDRAW | CS_VREDRAW,
+        lpfnWndProc: Some(window_procedure),
+        hInstance: instance,
+        hCursor: cursor,
+        hbrBackground: background,
+        lpszClassName: HEXWAY_WINDOW_CLASS_NAME,
+        ..Default::default()
+    };
+
+    // SAFETY: `class` is fully initialized with a valid class name and procedure.
+    let atom = unsafe { RegisterClassExW(&class) };
+    if atom == 0 {
+        return Err(most_recent_error_code());
+    }
+    Ok(())
+}
+
+fn module_instance() -> Result<HINSTANCE, Error> {
+    // SAFETY: null module name returns the current process module handle.
+    let module = unsafe { GetModuleHandleW(None) }
+        .map_err(|_| Error::WindowCreationFailed(most_recent_error_code()))?;
+    Ok(HINSTANCE(module.0))
+}

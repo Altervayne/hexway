@@ -1,0 +1,173 @@
+//! Monitor enumeration and geometry, exposed as safe types with no raw handles
+//! or `unsafe` escaping the module. The multi-monitor foundation: callers get
+//! plain values they can reason about without touching the `windows` crate.
+#![expect(
+    dead_code,
+    reason = "the monitor model is laid down here in M0 Task 2; it is first \
+              consumed by AppState in M0 Task 5"
+)]
+
+// -- Std Imports --
+use std::ffi::OsString;
+use std::os::windows::ffi::OsStringExt;
+
+// -- Windows Imports --
+use windows::Win32::Foundation::{LPARAM, RECT};
+use windows::Win32::Graphics::Gdi::{
+    EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITORINFO, MONITORINFOEXW,
+};
+use windows::Win32::UI::WindowsAndMessaging::MONITORINFOF_PRIMARY;
+use windows::core::BOOL;
+
+// -- Crate Imports --
+use super::{Error, most_recent_error_code};
+
+// #####################
+// # Safe geometry types #
+// #####################
+
+/// A rectangle in virtual-screen coordinates, expressed in physical pixels.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ScreenRectangle {
+    pub left: i32,
+    pub top: i32,
+    pub right: i32,
+    pub bottom: i32,
+}
+
+impl ScreenRectangle {
+    pub fn width(&self) -> i32 {
+        self.right - self.left
+    }
+
+    pub fn height(&self) -> i32 {
+        self.bottom - self.top
+    }
+}
+
+/// A connected display monitor and its geometry, captured as safe values. No
+/// `HMONITOR` or other raw handle escapes this module; everything above the
+/// platform boundary sees only this.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Monitor {
+    /// The display device name (for example `\\.\DISPLAY1`), used as a stable
+    /// key to correlate a monitor with its docking preference.
+    pub device_name: String,
+    /// The full monitor rectangle.
+    pub bounds: ScreenRectangle,
+    /// The usable rectangle, excluding space already reserved by other appbars.
+    pub work_area: ScreenRectangle,
+    /// Whether this is the primary monitor.
+    pub is_primary: bool,
+}
+
+// ###############
+// # Enumeration #
+// ###############
+
+/// Enumerate every connected display monitor and return its geometry as safe
+/// values, in the order the system reports them.
+pub fn enumerate_monitors() -> Result<Vec<Monitor>, Error> {
+    let mut collection = MonitorCollection {
+        monitors: Vec::new(),
+        failure: None,
+    };
+
+    // SAFETY: `receive_monitor` is a valid callback of the required signature.
+    // `collection` lives on this stack frame and outlives the synchronous
+    // EnumDisplayMonitors call, so the pointer handed through `LPARAM` is valid
+    // for the entire duration the callback may run.
+    let enumeration_succeeded = unsafe {
+        EnumDisplayMonitors(
+            None,
+            None,
+            Some(receive_monitor),
+            LPARAM(&mut collection as *mut MonitorCollection as isize),
+        )
+    };
+
+    // A failure recorded inside the callback takes precedence: it is the more
+    // specific cause and is why the callback asked enumeration to stop.
+    if let Some(failure) = collection.failure {
+        return Err(failure);
+    }
+    if !enumeration_succeeded.as_bool() {
+        return Err(Error::MonitorEnumerationFailed(most_recent_error_code()));
+    }
+    Ok(collection.monitors)
+}
+
+/// Accumulates monitors across callback invocations, plus the first failure if
+/// one occurs. Passed to the callback by pointer through `LPARAM`.
+struct MonitorCollection {
+    monitors: Vec<Monitor>,
+    failure: Option<Error>,
+}
+
+/// The `EnumDisplayMonitors` callback. Invoked once per monitor on the calling
+/// thread, synchronously, for the duration of the enumerate call.
+unsafe extern "system" fn receive_monitor(
+    monitor_handle: HMONITOR,
+    _device_context: HDC,
+    _clip_rectangle: *mut RECT,
+    application_data: LPARAM,
+) -> BOOL {
+    // SAFETY: `application_data` carries the pointer to the `MonitorCollection`
+    // established in `enumerate_monitors`, valid for the whole enumeration.
+    let collection = unsafe { &mut *(application_data.0 as *mut MonitorCollection) };
+
+    let mut information = MONITORINFOEXW::default();
+    information.monitorInfo.cbSize = size_of::<MONITORINFOEXW>() as u32;
+
+    // SAFETY: `monitor_handle` is the valid handle the system passed in, and
+    // `information` is a correctly sized MONITORINFOEXW with `cbSize` set.
+    let query_succeeded = unsafe {
+        GetMonitorInfoW(
+            monitor_handle,
+            &mut information as *mut MONITORINFOEXW as *mut MONITORINFO,
+        )
+    };
+
+    if !query_succeeded.as_bool() {
+        collection.failure = Some(Error::MonitorInformationUnavailable(most_recent_error_code()));
+        // Returning false stops enumeration; we already have the failure.
+        return BOOL(0);
+    }
+
+    collection.monitors.push(monitor_from_information(&information));
+    // Returning true continues enumeration with the next monitor.
+    BOOL(1)
+}
+
+// ###########
+// # Helpers #
+// ###########
+
+fn monitor_from_information(information: &MONITORINFOEXW) -> Monitor {
+    Monitor {
+        device_name: device_name_from(&information.szDevice),
+        bounds: screen_rectangle_from(information.monitorInfo.rcMonitor),
+        work_area: screen_rectangle_from(information.monitorInfo.rcWork),
+        is_primary: information.monitorInfo.dwFlags & MONITORINFOF_PRIMARY != 0,
+    }
+}
+
+fn screen_rectangle_from(rectangle: RECT) -> ScreenRectangle {
+    ScreenRectangle {
+        left: rectangle.left,
+        top: rectangle.top,
+        right: rectangle.right,
+        bottom: rectangle.bottom,
+    }
+}
+
+/// Decode a null-terminated fixed-size UTF-16 device-name buffer into a String.
+fn device_name_from(buffer: &[u16; 32]) -> String {
+    let length = buffer
+        .iter()
+        .position(|&code_unit| code_unit == 0)
+        .unwrap_or(buffer.len());
+    OsString::from_wide(&buffer[..length])
+        .to_string_lossy()
+        .into_owned()
+}
