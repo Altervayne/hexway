@@ -4,6 +4,8 @@
 
 // Submodules.
 mod bar;
+mod layout;
+mod widget;
 mod widgets;
 
 // Re-exported UI API consumed by `app`.

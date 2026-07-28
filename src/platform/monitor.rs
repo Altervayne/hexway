@@ -1,11 +1,6 @@
 //! Monitor enumeration and geometry, exposed as safe types with no raw handles
 //! or `unsafe` escaping the module. The multi-monitor foundation: callers get
 //! plain values they can reason about without touching the `windows` crate.
-#![expect(
-    dead_code,
-    reason = "the monitor model is laid down here in M0 Task 2; it is first \
-              consumed by AppState in M0 Task 5"
-)]
 
 // -- Std Imports --
 use std::ffi::OsString;
@@ -16,6 +11,7 @@ use windows::Win32::Foundation::{LPARAM, RECT};
 use windows::Win32::Graphics::Gdi::{
     EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITORINFO, MONITORINFOEXW,
 };
+use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::WindowsAndMessaging::MONITORINFOF_PRIMARY;
 use windows::core::BOOL;
 
@@ -59,6 +55,8 @@ pub struct Monitor {
     pub work_area: ScreenRectangle,
     /// Whether this is the primary monitor.
     pub is_primary: bool,
+    /// The monitor's effective DPI (dots per inch); 96 == 100 % scale.
+    pub dpi: u32,
 }
 
 // ###############
@@ -134,7 +132,10 @@ unsafe extern "system" fn receive_monitor(
         return BOOL(0);
     }
 
-    collection.monitors.push(monitor_from_information(&information));
+    let dpi = effective_dpi_for_monitor(monitor_handle);
+    collection
+        .monitors
+        .push(monitor_from_information(&information, dpi));
     // Returning true continues enumeration with the next monitor.
     BOOL(1)
 }
@@ -143,12 +144,35 @@ unsafe extern "system" fn receive_monitor(
 // # Helpers #
 // ###########
 
-fn monitor_from_information(information: &MONITORINFOEXW) -> Monitor {
+fn monitor_from_information(information: &MONITORINFOEXW, dpi: u32) -> Monitor {
     Monitor {
         device_name: device_name_from(&information.szDevice),
         bounds: screen_rectangle_from(information.monitorInfo.rcMonitor),
         work_area: screen_rectangle_from(information.monitorInfo.rcWork),
         is_primary: information.monitorInfo.dwFlags & MONITORINFOF_PRIMARY != 0,
+        dpi,
+    }
+}
+
+/// Query a monitor's effective DPI. Falls back to the standard 96 dpi if the
+/// query fails — which it should not under Per-Monitor-V2 awareness.
+fn effective_dpi_for_monitor(monitor_handle: HMONITOR) -> u32 {
+    let mut dots_per_inch_horizontal: u32 = 0;
+    let mut dots_per_inch_vertical: u32 = 0;
+    // SAFETY: a valid monitor handle; the out-params receive the effective DPI.
+    let query = unsafe {
+        GetDpiForMonitor(
+            monitor_handle,
+            MDT_EFFECTIVE_DPI,
+            &mut dots_per_inch_horizontal,
+            &mut dots_per_inch_vertical,
+        )
+    };
+    // Pixels are square, so the horizontal DPI is authoritative.
+    if query.is_ok() && dots_per_inch_horizontal != 0 {
+        dots_per_inch_horizontal
+    } else {
+        96
     }
 }
 

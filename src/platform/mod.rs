@@ -22,7 +22,8 @@ pub use appbar::{AppbarReservation, reserve_appbar_space};
 pub use message_loop::{WindowEventHandler, WorkerMessage, run_message_loop};
 pub use monitor::{Monitor, ScreenRectangle, enumerate_monitors};
 pub use window::{
-    TimerId, Window, WindowHandle, create_bar_window, enable_per_monitor_dpi_awareness,
+    PhysicalSize, TimerId, Window, WindowHandle, create_bar_window,
+    enable_per_monitor_dpi_awareness,
 };
 
 // ##############

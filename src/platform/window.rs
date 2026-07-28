@@ -8,11 +8,11 @@ use std::sync::OnceLock;
 use std::time::Duration;
 
 // -- Windows Imports --
-use windows::Win32::Foundation::{HINSTANCE, HWND, RECT};
+use windows::Win32::Foundation::{HINSTANCE, HWND};
 use windows::Win32::Graphics::Gdi::{BLACK_BRUSH, GetStockObject, HBRUSH, InvalidateRect};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::HiDpi::{
-    DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext,
+    DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, GetDpiForWindow, SetProcessDpiAwarenessContext,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CS_HREDRAW, CS_VREDRAW, CreateWindowExW, DestroyWindow, GWLP_USERDATA, GetWindowLongPtrW,
@@ -48,6 +48,17 @@ pub fn enable_per_monitor_dpi_awareness() -> Result<(), Error> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TimerId(pub usize);
 
+// ################
+// # Physical size #
+// ################
+
+/// A window client size in physical pixels, delivered with a resize event.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PhysicalSize {
+    pub width: u32,
+    pub height: u32,
+}
+
 // ###############
 // # Window handle #
 // ###############
@@ -70,32 +81,19 @@ impl WindowHandle {
         self.window
     }
 
-    /// Invalidate a region so it repaints on the next paint cycle. The rectangle
-    /// is in client-area coordinates; the formal coordinate model arrives with
-    /// the M1 layout core.
-    #[expect(
-        dead_code,
-        reason = "event-driven redraw is first driven by the clock in M0 Task 5"
-    )]
-    pub fn invalidate(self, region: ScreenRectangle) {
-        let rectangle = RECT {
-            left: region.left,
-            top: region.top,
-            right: region.right,
-            bottom: region.bottom,
-        };
-        // SAFETY: `self.window` is a valid handle owned by this thread.
-        unsafe {
-            let _ = InvalidateRect(Some(self.window), Some(&rectangle), true);
-        }
-    }
-
     /// Invalidate the whole window so it repaints on the next paint cycle.
     pub fn invalidate_all(self) {
         // SAFETY: `self.window` is a valid handle owned by this thread.
         unsafe {
             let _ = InvalidateRect(Some(self.window), None, true);
         }
+    }
+
+    /// The window's current effective DPI (the monitor it sits on, under
+    /// Per-Monitor-V2 awareness); 96 == 100 % scale.
+    pub fn dpi(self) -> u32 {
+        // SAFETY: `self.window` is a valid handle owned by this thread.
+        unsafe { GetDpiForWindow(self.window) }
     }
 
     /// Start (or restart) a repeating timer that posts `WM_TIMER` every `period`.

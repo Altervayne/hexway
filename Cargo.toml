@@ -25,6 +25,10 @@ windows = { version = "0.62", features = [
     "Win32_Graphics_Direct2D",
     "Win32_Graphics_Direct2D_Common",
     "Win32_Graphics_DirectComposition",
-    # -- Text (minimal DirectWrite for the clock) --
+    # -- Text (DirectWrite) --
     "Win32_Graphics_DirectWrite",
 ] }
+
+# `Vector2` for Direct2D's `DrawTextLayout`. Already compiled as a transitive
+# dependency of `windows`; pinned to the version `windows` 0.62 resolves.
+windows-numerics = "0.3"

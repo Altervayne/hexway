@@ -54,6 +54,23 @@ impl Drop for AppbarReservation {
     }
 }
 
+impl AppbarReservation {
+    /// Re-assert the reserved space with a new rectangle — for example after a
+    /// per-monitor DPI change rescales the bar's thickness. Updates the stored
+    /// placement and re-runs the query/set/move negotiation, returning the final
+    /// reserved rectangle the system granted.
+    pub fn reassert(&self, edge: DockEdge, placement: ScreenRectangle) -> ScreenRectangle {
+        let stored = AppbarPlacement {
+            edge,
+            desired: placement,
+        };
+        if let Some(state) = window_state_mut(self.window) {
+            state.appbar = Some(stored);
+        }
+        reposition_appbar(self.window, stored)
+    }
+}
+
 /// Register `window` as an appbar and reserve screen space on `edge`, sized to
 /// `placement`. The desired rectangle is negotiated against existing appbars.
 pub fn reserve_appbar_space(
@@ -88,8 +105,9 @@ pub fn reserve_appbar_space(
     Ok(AppbarReservation { window: raw })
 }
 
-/// Run the query/set/move dance that reserves space and positions the window.
-pub(super) fn reposition_appbar(window: HWND, placement: AppbarPlacement) {
+/// Run the query/set/move dance that reserves space and positions the window,
+/// returning the final reserved rectangle.
+pub(super) fn reposition_appbar(window: HWND, placement: AppbarPlacement) -> ScreenRectangle {
     let thickness = edge_thickness(placement.edge, placement.desired);
 
     let mut data = APPBARDATA {
@@ -123,6 +141,8 @@ pub(super) fn reposition_appbar(window: HWND, placement: AppbarPlacement) {
             SWP_NOACTIVATE | SWP_NOZORDER,
         );
     }
+
+    screen_rectangle_from(reserved)
 }
 
 // ###########
@@ -156,6 +176,15 @@ fn apply_thickness(rectangle: &mut RECT, edge: DockEdge, thickness: i32) {
 
 fn rect_from(rectangle: ScreenRectangle) -> RECT {
     RECT {
+        left: rectangle.left,
+        top: rectangle.top,
+        right: rectangle.right,
+        bottom: rectangle.bottom,
+    }
+}
+
+fn screen_rectangle_from(rectangle: RECT) -> ScreenRectangle {
+    ScreenRectangle {
         left: rectangle.left,
         top: rectangle.top,
         right: rectangle.right,

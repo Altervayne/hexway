@@ -1,9 +1,11 @@
 //! The per-window composition target and the single-frame draw entry point. Each
-//! frame clears to the brand dark background, then hands a `RenderContext` to
-//! whatever draws the bar's content (the bar and its widgets).
+//! frame sets the device context DPI to the surface's monitor DPI, clears to the
+//! brand dark background, then hands a `RenderContext` (logical DIP coordinates,
+//! backed by the shared text core) to whatever draws the bar's content.
 
 // -- Windows Imports --
 use windows::Win32::Foundation::POINT;
+use windows_numerics::Vector2;
 use windows::Win32::Graphics::Direct2D::Common::{
     D2D1_ALPHA_MODE_IGNORE, D2D1_COLOR_F, D2D1_PIXEL_FORMAT, D2D_RECT_F,
 };
@@ -14,14 +16,15 @@ use windows::Win32::Graphics::Direct2D::{
 use windows::Win32::Graphics::DirectComposition::{
     IDCompositionDevice, IDCompositionSurface, IDCompositionTarget, IDCompositionVisual,
 };
-use windows::Win32::Graphics::DirectWrite::{DWRITE_MEASURING_MODE_NATURAL, IDWriteTextFormat};
 use windows::Win32::Graphics::Dxgi::Common::{DXGI_ALPHA_MODE_IGNORE, DXGI_FORMAT_B8G8R8A8_UNORM};
 use windows::Win32::Graphics::Dxgi::IDXGISurface;
 
 // -- Crate Imports --
 use super::Error;
 use super::device::hresult_code;
-use crate::platform::WindowHandle;
+use super::geometry::{DpiScale, LogicalPoint, LogicalRect, LogicalSize};
+use super::text::{TextAlignment, TextCore, TextStyle};
+use crate::platform::{PhysicalSize, WindowHandle};
 
 // ===================
 //  Brand dark background — warm charcoal #15120E (sRGB), written to a UNORM
@@ -53,27 +56,27 @@ pub struct Color {
 // #################
 
 /// A window's composition target plus the surface it draws into. Holds cloned
-/// COM references (device context, composition device, text format), so it is
-/// self-contained for drawing once created.
+/// COM references (device context, composition device), so it is self-contained
+/// for compositing; the shared text core is threaded in at draw time. Sized in
+/// physical pixels; drawing is in logical DIPs, scaled by the stored monitor DPI.
 pub struct WindowSurface {
     context: ID2D1DeviceContext,
     composition_device: IDCompositionDevice,
-    text_format: IDWriteTextFormat,
     _target: IDCompositionTarget,
-    _visual: IDCompositionVisual,
+    visual: IDCompositionVisual,
     surface: IDCompositionSurface,
-    width: u32,
-    height: u32,
+    physical_width: u32,
+    physical_height: u32,
+    dpi: u32,
 }
 
 impl WindowSurface {
     pub(super) fn new(
         context: &ID2D1DeviceContext,
         composition_device: &IDCompositionDevice,
-        text_format: &IDWriteTextFormat,
         window: WindowHandle,
-        width: u32,
-        height: u32,
+        physical_size: PhysicalSize,
+        dpi: u32,
     ) -> Result<WindowSurface, Error> {
         // SAFETY: a valid HWND from `platform`; the composition device was
         // created on this thread and the visual tree is wired below.
@@ -81,15 +84,7 @@ impl WindowSurface {
             .map_err(|error| Error::CompositionInitializationFailed(hresult_code(&error)))?;
         let visual = unsafe { composition_device.CreateVisual() }
             .map_err(|error| Error::CompositionInitializationFailed(hresult_code(&error)))?;
-        let surface = unsafe {
-            composition_device.CreateSurface(
-                width,
-                height,
-                DXGI_FORMAT_B8G8R8A8_UNORM,
-                DXGI_ALPHA_MODE_IGNORE,
-            )
-        }
-        .map_err(|error| Error::SurfaceCreationFailed(hresult_code(&error)))?;
+        let surface = create_composition_surface(composition_device, physical_size)?;
 
         // SAFETY: all handles are valid; this builds and commits the visual tree.
         unsafe {
@@ -107,19 +102,48 @@ impl WindowSurface {
         Ok(WindowSurface {
             context: context.clone(),
             composition_device: composition_device.clone(),
-            text_format: text_format.clone(),
             _target: target,
-            _visual: visual,
+            visual,
             surface,
-            width,
-            height,
+            physical_width: physical_size.width,
+            physical_height: physical_size.height,
+            dpi,
         })
     }
 
-    /// Draw one frame: clear to the brand dark background, then hand a
-    /// `RenderContext` to `paint` for the bar's content.
+    /// Recreate the composition surface at a new physical size and DPI (after a
+    /// resize or DPI change). The target and visual are reused; only the surface
+    /// is replaced and re-set as the visual's content.
+    pub fn resize(&mut self, physical_size: PhysicalSize, dpi: u32) -> Result<(), Error> {
+        // A zero dimension (e.g. a transient minimize) has nothing to draw.
+        if physical_size.width == 0 || physical_size.height == 0 {
+            return Ok(());
+        }
+
+        let surface = create_composition_surface(&self.composition_device, physical_size)?;
+        // SAFETY: valid handles; swap the visual's content to the new surface.
+        unsafe {
+            self.visual
+                .SetContent(&surface)
+                .map_err(|error| Error::SurfaceCreationFailed(hresult_code(&error)))?;
+            self.composition_device
+                .Commit()
+                .map_err(|error| Error::SurfaceCreationFailed(hresult_code(&error)))?;
+        }
+
+        self.surface = surface;
+        self.physical_width = physical_size.width;
+        self.physical_height = physical_size.height;
+        self.dpi = dpi;
+        Ok(())
+    }
+
+    /// Draw one frame: set the context DPI, clear to the brand dark background,
+    /// then hand a `RenderContext` to `paint` for the bar's content. The shared
+    /// `text_core` backs all text drawing for the frame.
     pub fn draw(
         &self,
+        text_core: &TextCore,
         paint: impl FnOnce(&mut RenderContext<'_>) -> Result<(), Error>,
     ) -> Result<(), Error> {
         let mut offset = POINT::default();
@@ -133,8 +157,10 @@ impl WindowSurface {
                 format: DXGI_FORMAT_B8G8R8A8_UNORM,
                 alphaMode: D2D1_ALPHA_MODE_IGNORE,
             },
-            dpiX: 96.0,
-            dpiY: 96.0,
+            // Reconcile the bitmap DPI with the context DPI set below, so logical
+            // coordinates scale to physical pixels exactly once.
+            dpiX: self.dpi as f32,
+            dpiY: self.dpi as f32,
             bitmapOptions: D2D1_BITMAP_OPTIONS_TARGET | D2D1_BITMAP_OPTIONS_CANNOT_DRAW,
             ..Default::default()
         };
@@ -145,26 +171,39 @@ impl WindowSurface {
         }
         .map_err(|error| Error::DrawFailed(hresult_code(&error)))?;
 
-        // SAFETY: a complete draw cycle on the bound target. The clip restricts
-        // drawing (and the clear) to our region of the backing texture.
+        // The atlas offset and the bar size are physical; convert to DIPs once,
+        // because all drawing below happens in DIPs (context DPI = monitor DPI).
+        let scale = DpiScale::from_dots_per_inch(self.dpi);
+        let bar_origin = LogicalPoint {
+            x: scale.physical_to_logical(offset.x),
+            y: scale.physical_to_logical(offset.y),
+        };
+        let bar_size = LogicalSize {
+            width: scale.physical_to_logical(self.physical_width as i32),
+            height: scale.physical_to_logical(self.physical_height as i32),
+        };
+
+        // SAFETY: a complete draw cycle on the bound target. SetDpi runs before
+        // the clip/clear/draw so they are interpreted in DIPs; the clip restricts
+        // drawing to our (DIP-expressed) region of the backing texture.
         let (end_result, paint_result) = unsafe {
             self.context.SetTarget(&bitmap);
+            self.context.SetDpi(self.dpi as f32, self.dpi as f32);
             self.context.BeginDraw();
             let clip = D2D_RECT_F {
-                left: offset.x as f32,
-                top: offset.y as f32,
-                right: (offset.x + self.width as i32) as f32,
-                bottom: (offset.y + self.height as i32) as f32,
+                left: bar_origin.x,
+                top: bar_origin.y,
+                right: bar_origin.x + bar_size.width,
+                bottom: bar_origin.y + bar_size.height,
             };
             self.context
                 .PushAxisAlignedClip(&clip, D2D1_ANTIALIAS_MODE_ALIASED);
             self.context.Clear(Some(&BRAND_DARK_BACKGROUND as *const _));
             let mut render_context = RenderContext {
                 context: &self.context,
-                text_format: &self.text_format,
-                offset,
-                width: self.width,
-                height: self.height,
+                text_core,
+                bar_origin,
+                bar_size,
             };
             let paint_result = paint(&mut render_context);
             self.context.PopAxisAlignedClip();
@@ -192,25 +231,54 @@ impl WindowSurface {
     }
 }
 
+/// Create a composition surface of the given physical size in the bar's format.
+fn create_composition_surface(
+    composition_device: &IDCompositionDevice,
+    physical_size: PhysicalSize,
+) -> Result<IDCompositionSurface, Error> {
+    // SAFETY: a valid composition device; an opaque BGRA surface is requested.
+    unsafe {
+        composition_device.CreateSurface(
+            physical_size.width,
+            physical_size.height,
+            DXGI_FORMAT_B8G8R8A8_UNORM,
+            DXGI_ALPHA_MODE_IGNORE,
+        )
+    }
+    .map_err(|error| Error::SurfaceCreationFailed(hresult_code(&error)))
+}
+
 // #################
 // # Render context #
 // #################
 
 /// The drawing handle a widget receives inside a frame. Offers safe drawing over
-/// the device context, so `ui` never touches windows-rs. `offset`/`width`/
-/// `height` describe this bar's region within the backing texture.
+/// the device context in **logical DIPs**, so `ui` never touches windows-rs.
+/// `bar_origin` is this bar's atlas offset in DIPs; `bar_size` is its logical
+/// size. Coordinates passed in are bar-local (origin `0,0` at the bar's start).
 pub struct RenderContext<'frame> {
     context: &'frame ID2D1DeviceContext,
-    text_format: &'frame IDWriteTextFormat,
-    offset: POINT,
-    width: u32,
-    height: u32,
+    text_core: &'frame TextCore,
+    bar_origin: LogicalPoint,
+    bar_size: LogicalSize,
 }
 
 impl RenderContext<'_> {
-    /// Draw `text` in `color`, centered within the bar (the M0 text path; the
-    /// M1 layout core replaces this with positioned zones).
-    pub fn draw_text(&mut self, text: &str, color: Color) -> Result<(), Error> {
+    /// The bar's logical drawable size (DIPs). Layout positions widgets within it.
+    pub fn bar_size(&self) -> LogicalSize {
+        self.bar_size
+    }
+
+    /// Draw `text` in `style`, aligned within `bounds` (bar-local DIPs), filled
+    /// with `color`.
+    pub fn draw_text(
+        &mut self,
+        text: &str,
+        style: TextStyle,
+        bounds: LogicalRect,
+        color: Color,
+        alignment: TextAlignment,
+    ) -> Result<(), Error> {
         let fill = D2D1_COLOR_F {
             r: color.red,
             g: color.green,
@@ -221,23 +289,23 @@ impl RenderContext<'_> {
         let brush = unsafe { self.context.CreateSolidColorBrush(&fill, None) }
             .map_err(|error| Error::DrawFailed(hresult_code(&error)))?;
 
-        let layout = D2D_RECT_F {
-            left: self.offset.x as f32,
-            top: self.offset.y as f32,
-            right: (self.offset.x + self.width as i32) as f32,
-            bottom: (self.offset.y + self.height as i32) as f32,
+        let bounds_size = LogicalSize {
+            width: bounds.width(),
+            height: bounds.height(),
         };
-        let encoded: Vec<u16> = text.encode_utf16().collect();
-        // SAFETY: draws within the clipped target using the shared text format.
+        let layout = self
+            .text_core
+            .create_draw_layout(text, style, bounds_size, alignment)?;
+
+        // Translate bar-local bounds into atlas-DIP coordinates by the bar origin.
+        let origin = Vector2 {
+            X: self.bar_origin.x + bounds.left,
+            Y: self.bar_origin.y + bounds.top,
+        };
+        // SAFETY: draws the configured layout within the clipped target.
         unsafe {
-            self.context.DrawText(
-                &encoded,
-                self.text_format,
-                &layout,
-                &brush,
-                D2D1_DRAW_TEXT_OPTIONS_NONE,
-                DWRITE_MEASURING_MODE_NATURAL,
-            );
+            self.context
+                .DrawTextLayout(origin, &layout, &brush, D2D1_DRAW_TEXT_OPTIONS_NONE);
         }
         Ok(())
     }

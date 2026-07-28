@@ -9,15 +9,16 @@ use std::time::Duration;
 use crate::config::{DockEdge, DockingConfiguration, MonitorDockingPreference};
 use crate::error::Error;
 use crate::platform::{
-    AppbarReservation, Monitor, ScreenRectangle, TimerId, Window, WindowEventHandler, WindowHandle,
-    WorkerMessage, create_bar_window, reserve_appbar_space,
+    AppbarReservation, Monitor, PhysicalSize, ScreenRectangle, TimerId, Window, WindowEventHandler,
+    WindowHandle, WorkerMessage, create_bar_window, reserve_appbar_space,
 };
-use crate::render::{RenderDevice, WindowSurface};
+use crate::render::{DpiScale, RenderDevice, TextCore, WindowSurface};
 use crate::ui::Bar;
 
-/// The bar's fixed thickness, in physical pixels. A placeholder constant for M0;
-/// DPI-aware sizing and per-monitor configuration arrive in later phases.
-const BAR_THICKNESS_PHYSICAL_PIXELS: i32 = 48;
+/// The bar's cross-axis thickness in logical pixels (DIPs). Converted to physical
+/// pixels per monitor via the DPI scale, so it holds its apparent size at any
+/// display scale.
+const BAR_THICKNESS_LOGICAL_PIXELS: f32 = 48.0;
 
 /// The clock's repeating timer and its one-second period.
 const CLOCK_TIMER: TimerId = TimerId(1);
@@ -42,11 +43,6 @@ pub struct AppState {
                   user-editable and re-applied in M5"
     )]
     docking_configuration: DockingConfiguration,
-    #[expect(
-        dead_code,
-        reason = "owns the shared GPU device; kept alive for the surfaces and \
-                  for bars added in later phases"
-    )]
     render_device: RenderDevice,
     bars: Vec<BarInstance>,
 }
@@ -101,11 +97,16 @@ impl AppState {
 
 impl WindowEventHandler for AppState {
     fn on_redraw(&mut self, window: WindowHandle) {
-        if let Some(bar_instance) = self.bar_for(window) {
-            if let Err(error) = bar_instance.draw() {
-                // Minimal diagnostics until a logging path exists (see OVERVIEW).
-                eprintln!("hexway: frame draw failed: {error}");
-            }
+        // Take the text-core borrow first, then locate the bar by direct field
+        // access. These are disjoint field borrows of `self`; routing both
+        // through a single `&mut self` accessor would not compile.
+        let text_core = self.render_device.text_core();
+        let Some(bar_instance) = self.bars.iter_mut().find(|bar| bar.handle == window) else {
+            return;
+        };
+        if let Err(error) = bar_instance.draw(text_core) {
+            // Minimal diagnostics until a logging path exists (see OVERVIEW).
+            eprintln!("hexway: frame draw failed: {error}");
         }
     }
 
@@ -115,6 +116,40 @@ impl WindowEventHandler for AppState {
     }
 
     fn on_worker_message(&mut self, _window: WindowHandle, _message: WorkerMessage) {}
+
+    fn on_resize(&mut self, window: WindowHandle, physical_size: PhysicalSize, dpi: u32) {
+        let Some(bar_instance) = self.bar_for(window) else {
+            return;
+        };
+
+        let resized = if bar_instance.dpi != dpi {
+            // DPI changed: rescale the thickness from the logical constant and
+            // re-assert the reserved appbar space, then recreate the surface to
+            // the granted size. `reassert`'s `SetWindowPos` fires a nested
+            // `WM_SIZE` that the re-entrancy guard drops, so we size the surface
+            // from the rectangle it returns instead.
+            let scale = DpiScale::from_dots_per_inch(dpi);
+            let thickness = scale.logical_to_physical(BAR_THICKNESS_LOGICAL_PIXELS);
+            let placement = docked_placement(bar_instance.monitor_bounds, bar_instance.edge, thickness);
+            let reserved = bar_instance
+                .appbar_reservation
+                .reassert(bar_instance.edge, placement);
+            bar_instance.dpi = dpi;
+            let reserved_size = PhysicalSize {
+                width: reserved.width() as u32,
+                height: reserved.height() as u32,
+            };
+            bar_instance.surface.resize(reserved_size, dpi)
+        } else {
+            bar_instance.surface.resize(physical_size, dpi)
+        };
+
+        if let Err(error) = resized {
+            eprintln!("hexway: surface resize failed: {error}");
+        }
+        // Repaint the freshly sized surface (posts WM_PAINT; no nested dispatch).
+        window.invalidate_all();
+    }
 }
 
 // ################
@@ -123,17 +158,17 @@ impl WindowEventHandler for AppState {
 
 /// One monitor's bar and everything that backs it. Field order is its drop
 /// order: the appbar reservation and surface release before the window is
-/// destroyed.
+/// destroyed. `edge`/`monitor_bounds`/`dpi` are retained so a DPI change can
+/// re-derive the placement and detect the scale change.
 struct BarInstance {
     handle: WindowHandle,
-    #[expect(
-        dead_code,
-        reason = "held to release the reserved appbar space on drop (RAII)"
-    )]
     appbar_reservation: AppbarReservation,
     surface: WindowSurface,
     bar: Bar,
     window: Window,
+    edge: DockEdge,
+    monitor_bounds: ScreenRectangle,
+    dpi: u32,
 }
 
 impl BarInstance {
@@ -142,27 +177,36 @@ impl BarInstance {
         monitor: &Monitor,
         edge: DockEdge,
     ) -> Result<BarInstance, Error> {
-        let placement = docked_placement(monitor, edge, BAR_THICKNESS_PHYSICAL_PIXELS);
+        let dpi = monitor.dpi;
+        let scale = DpiScale::from_dots_per_inch(dpi);
+        let thickness = scale.logical_to_physical(BAR_THICKNESS_LOGICAL_PIXELS);
+        let placement = docked_placement(monitor.bounds, edge, thickness);
+
         let window = create_bar_window(placement)?;
         let appbar_reservation = reserve_appbar_space(&window, edge, placement)?;
-        let surface = render_device.create_window_surface(
-            window.handle(),
-            (placement.right - placement.left) as u32,
-            (placement.bottom - placement.top) as u32,
-        )?;
+        let physical_size = PhysicalSize {
+            width: placement.width() as u32,
+            height: placement.height() as u32,
+        };
+        let surface = render_device.create_window_surface(window.handle(), physical_size, dpi)?;
         let handle = window.handle();
 
         Ok(BarInstance {
             handle,
             appbar_reservation,
             surface,
-            bar: Bar::new(),
+            bar: Bar::new(edge),
             window,
+            edge,
+            monitor_bounds: monitor.bounds,
+            dpi,
         })
     }
 
-    fn draw(&self) -> Result<(), Error> {
-        self.surface.draw(|context| self.bar.draw(context))?;
+    fn draw(&self, text_core: &TextCore) -> Result<(), Error> {
+        let measure_context = text_core.measure_context();
+        self.surface
+            .draw(text_core, |context| self.bar.draw(context, &measure_context))?;
         Ok(())
     }
 }
@@ -186,9 +230,8 @@ fn default_docking_configuration(monitors: &[Monitor]) -> DockingConfiguration {
 }
 
 /// Compute the docked bar rectangle from a monitor's bounds, the edge, and the
-/// thickness.
-fn docked_placement(monitor: &Monitor, edge: DockEdge, thickness: i32) -> ScreenRectangle {
-    let bounds = monitor.bounds;
+/// physical thickness.
+fn docked_placement(bounds: ScreenRectangle, edge: DockEdge, thickness: i32) -> ScreenRectangle {
     match edge {
         DockEdge::Top => ScreenRectangle {
             left: bounds.left,

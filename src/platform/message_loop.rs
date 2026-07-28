@@ -12,12 +12,12 @@ use windows::Win32::Graphics::Gdi::{BeginPaint, EndPaint, PAINTSTRUCT};
 use windows::Win32::UI::WindowsAndMessaging::{
     DefWindowProcW, DispatchMessageW, GWLP_USERDATA, GetMessageW, GetWindowLongPtrW, MSG,
     PostQuitMessage, SWP_NOACTIVATE, SWP_NOZORDER, SetWindowLongPtrW, SetWindowPos,
-    TranslateMessage, WM_APP, WM_DESTROY, WM_DPICHANGED, WM_NCDESTROY, WM_PAINT, WM_TIMER,
+    TranslateMessage, WM_APP, WM_DESTROY, WM_DPICHANGED, WM_NCDESTROY, WM_PAINT, WM_SIZE, WM_TIMER,
 };
 
 // -- Crate Imports --
 use super::appbar::reposition_appbar;
-use super::window::{TimerId, WindowHandle, WindowState, window_state_mut};
+use super::window::{PhysicalSize, TimerId, WindowHandle, WindowState, window_state_mut};
 use super::{Error, most_recent_error_code};
 
 // #########################
@@ -62,24 +62,39 @@ pub trait WindowEventHandler {
     fn on_redraw(&mut self, window: WindowHandle);
     fn on_timer(&mut self, window: WindowHandle, timer: TimerId);
     fn on_worker_message(&mut self, window: WindowHandle, message: WorkerMessage);
+    /// The window's client area changed size and/or DPI (resolution change,
+    /// appbar reposition, or a DPI change via `WM_DPICHANGED`'s reposition).
+    fn on_resize(&mut self, window: WindowHandle, physical_size: PhysicalSize, dpi: u32);
 }
 
 type HandlerPointer = *mut (dyn WindowEventHandler + 'static);
 
 thread_local! {
     static CURRENT_HANDLER: Cell<Option<HandlerPointer>> = const { Cell::new(None) };
+    /// True while a handler call is on the stack, so a synchronously dispatched
+    /// nested message (e.g. the `WM_SIZE` that `SetWindowPos` sends while
+    /// re-asserting the appbar inside `on_resize`) is dropped rather than
+    /// re-borrowing the handler.
+    static HANDLER_ON_STACK: Cell<bool> = const { Cell::new(false) };
 }
 
-/// Invoke `action` with the current handler, if one is installed.
+/// Invoke `action` with the current handler, if one is installed and not already
+/// borrowed further down the stack.
 fn with_current_handler(action: impl FnOnce(&mut dyn WindowEventHandler)) {
+    if HANDLER_ON_STACK.with(|on_stack| on_stack.get()) {
+        // Re-entrant dispatch: drop it to avoid aliasing the `&mut` handler.
+        return;
+    }
     let pointer = CURRENT_HANDLER.with(|cell| cell.get());
     if let Some(pointer) = pointer {
+        HANDLER_ON_STACK.with(|on_stack| on_stack.set(true));
         // SAFETY: the pointer is installed by `run_message_loop` for the loop's
-        // duration and cleared before it returns. The UI thread is
-        // single-threaded and handlers do not synchronously re-enter the loop,
-        // so this does not alias another live borrow.
+        // duration and cleared before it returns; the re-entrancy guard above
+        // ensures no other live `&mut` to the handler exists, and the UI thread
+        // is single-threaded.
         let handler = unsafe { &mut *pointer };
         action(handler);
+        HANDLER_ON_STACK.with(|on_stack| on_stack.set(false));
     }
 }
 
@@ -150,6 +165,17 @@ pub(super) extern "system" fn window_procedure(
             with_current_handler(|handler| {
                 handler.on_timer(WindowHandle::from_raw(window), TimerId(wparam.0));
             });
+            LRESULT(0)
+        }
+        WM_SIZE => {
+            // `lparam` low/high words carry the new client width/height (physical).
+            let physical_size = PhysicalSize {
+                width: (lparam.0 & 0xFFFF) as u32,
+                height: ((lparam.0 >> 16) & 0xFFFF) as u32,
+            };
+            let handle = WindowHandle::from_raw(window);
+            let dpi = handle.dpi();
+            with_current_handler(|handler| handler.on_resize(handle, physical_size, dpi));
             LRESULT(0)
         }
         WORKER_MESSAGE => {

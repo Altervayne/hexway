@@ -9,12 +9,23 @@ use std::fmt::{self, Display, Formatter};
 
 // Submodules.
 mod device;
+mod geometry;
 mod surface;
 mod text;
 
 // Re-exported render API consumed by `app` and the bar drawing in `ui`.
 pub use device::RenderDevice;
 pub use surface::{Color, RenderContext, WindowSurface};
+pub use text::{MeasureContext, TextAlignment, TextCore, TextStyle};
+
+// Logical geometry the layers above lay out and draw in. First consumed by the
+// DPI-aware surface in Task 3; the rest of the types land with the layout core.
+#[expect(
+    unused_imports,
+    reason = "logical geometry is exposed here in M1 Task 1; first imported by \
+              the DPI-aware surface in Task 3 and the layout in Task 5/6"
+)]
+pub use geometry::{DpiScale, LogicalPoint, LogicalRect, LogicalSize};
 
 // #########
 // # Error #

@@ -22,8 +22,8 @@ use windows::core::Interface;
 // -- Crate Imports --
 use super::Error;
 use super::surface::WindowSurface;
-use super::text::TextResources;
-use crate::platform::WindowHandle;
+use super::text::TextCore;
+use crate::platform::{PhysicalSize, WindowHandle};
 
 // #########
 // # Device #
@@ -34,7 +34,7 @@ use crate::platform::WindowHandle;
 pub struct RenderDevice {
     d2d_context: ID2D1DeviceContext,
     composition_device: IDCompositionDevice,
-    text_resources: TextResources,
+    text_core: TextCore,
 }
 
 impl RenderDevice {
@@ -61,29 +61,33 @@ impl RenderDevice {
             unsafe { DCompositionCreateDevice(&dxgi_device) }
                 .map_err(|error| Error::CompositionInitializationFailed(hresult_code(&error)))?;
 
-        let text_resources = TextResources::new()?;
+        let text_core = TextCore::new()?;
 
         Ok(RenderDevice {
             d2d_context,
             composition_device,
-            text_resources,
+            text_core,
         })
+    }
+
+    /// The shared text core, threaded into each frame's `RenderContext`.
+    pub fn text_core(&self) -> &TextCore {
+        &self.text_core
     }
 
     /// Create the composition target and surface for a window's bar.
     pub fn create_window_surface(
         &self,
         window: WindowHandle,
-        width: u32,
-        height: u32,
+        physical_size: PhysicalSize,
+        dpi: u32,
     ) -> Result<WindowSurface, Error> {
         WindowSurface::new(
             &self.d2d_context,
             &self.composition_device,
-            self.text_resources.format(),
             window,
-            width,
-            height,
+            physical_size,
+            dpi,
         )
     }
 }

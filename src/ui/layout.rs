@@ -1,0 +1,235 @@
+//! The bar's zone layout: three zones along the main axis, packed with a simple
+//! taskbar algorithm. All math is written in main/cross axis terms, so one
+//! implementation serves horizontal bars (top/bottom edges) and vertical bars
+//! (left/right edges) alike.
+
+// -- Crate Imports --
+use crate::config::DockEdge;
+use crate::render::{LogicalRect, LogicalSize, MeasureContext};
+use crate::ui::widget::Widget;
+
+// ===================
+//  Spacing, in DIPs: padding at each end of the bar, and the gap between two
+//  adjacent widgets within a zone.
+// ===================
+const EDGE_PADDING: f32 = 8.0;
+const WIDGET_GAP: f32 = 8.0;
+
+// ###############
+// # Orientation #
+// ###############
+
+/// Which way a bar runs. The main axis is the bar's length, the cross axis its
+/// thickness.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Orientation {
+    /// Top/bottom edges: main = x, cross = y.
+    Horizontal,
+    /// Left/right edges: main = y, cross = x.
+    Vertical,
+}
+
+impl From<DockEdge> for Orientation {
+    fn from(edge: DockEdge) -> Self {
+        match edge {
+            DockEdge::Top | DockEdge::Bottom => Orientation::Horizontal,
+            DockEdge::Left | DockEdge::Right => Orientation::Vertical,
+        }
+    }
+}
+
+impl Orientation {
+    /// The bar's extent along the main axis.
+    fn main_extent(self, size: LogicalSize) -> f32 {
+        match self {
+            Orientation::Horizontal => size.width,
+            Orientation::Vertical => size.height,
+        }
+    }
+
+    /// The bar's extent along the cross axis (its thickness).
+    fn cross_extent(self, size: LogicalSize) -> f32 {
+        match self {
+            Orientation::Horizontal => size.height,
+            Orientation::Vertical => size.width,
+        }
+    }
+
+    /// Build a bar-local rectangle from main/cross axis positions and extents.
+    fn rect_from_axes(
+        self,
+        main_start: f32,
+        main_extent: f32,
+        cross_start: f32,
+        cross_extent: f32,
+    ) -> LogicalRect {
+        match self {
+            Orientation::Horizontal => LogicalRect {
+                left: main_start,
+                top: cross_start,
+                right: main_start + main_extent,
+                bottom: cross_start + cross_extent,
+            },
+            Orientation::Vertical => LogicalRect {
+                left: cross_start,
+                top: main_start,
+                right: cross_start + cross_extent,
+                bottom: main_start + main_extent,
+            },
+        }
+    }
+}
+
+// #########
+// # Zones #
+// #########
+
+/// Where along the main axis a zone's widgets sit. Orientation-neutral: on a
+/// horizontal bar Start is left and End is right; on a vertical bar Start is top
+/// and End is bottom.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[expect(
+    dead_code,
+    reason = "M1 ships one widget, in the End zone; Start and Center are filled \
+              by the launcher (M2) and monitoring widgets (M4)"
+)]
+pub enum Zone {
+    Start,
+    Center,
+    End,
+}
+
+// ##########
+// # Layout #
+// ##########
+
+/// A widget's assigned position for one frame.
+pub struct PlacedWidget<'widgets> {
+    pub widget: &'widgets dyn Widget,
+    pub bounds: LogicalRect,
+}
+
+/// Measure and place every widget of the three zones within a bar of
+/// `bar_size`. Widgets are packed along the main axis and centered on the cross
+/// axis. Zone overflow is not handled in M1 (see the design's deferral list).
+pub fn place_widgets<'widgets>(
+    orientation: Orientation,
+    bar_size: LogicalSize,
+    measure_context: &MeasureContext<'_>,
+    start_widgets: &'widgets [Box<dyn Widget>],
+    center_widgets: &'widgets [Box<dyn Widget>],
+    end_widgets: &'widgets [Box<dyn Widget>],
+) -> Vec<PlacedWidget<'widgets>> {
+    let bar_main_extent = orientation.main_extent(bar_size);
+    let bar_cross_extent = orientation.cross_extent(bar_size);
+
+    let start_sizes = measure_zone(orientation, start_widgets, measure_context, bar_cross_extent);
+    let center_sizes = measure_zone(orientation, center_widgets, measure_context, bar_cross_extent);
+    let end_sizes = measure_zone(orientation, end_widgets, measure_context, bar_cross_extent);
+
+    // ==================
+    //  Each zone's own starting offset along the main axis: Start packs from the
+    //  start edge, End packs back from the end edge, Center centers its block.
+    // ==================
+    let start_origin = EDGE_PADDING;
+    let end_origin = bar_main_extent - EDGE_PADDING - packed_extent(orientation, &end_sizes);
+    let center_origin = (bar_main_extent - packed_extent(orientation, &center_sizes)) / 2.0;
+
+    let mut placed = Vec::new();
+    place_zone(
+        orientation,
+        start_widgets,
+        &start_sizes,
+        start_origin,
+        bar_cross_extent,
+        &mut placed,
+    );
+    place_zone(
+        orientation,
+        center_widgets,
+        &center_sizes,
+        center_origin,
+        bar_cross_extent,
+        &mut placed,
+    );
+    place_zone(
+        orientation,
+        end_widgets,
+        &end_sizes,
+        end_origin,
+        bar_cross_extent,
+        &mut placed,
+    );
+    placed
+}
+
+/// Measure every widget in a zone against the bar's thickness.
+fn measure_zone(
+    orientation: Orientation,
+    widgets: &[Box<dyn Widget>],
+    measure_context: &MeasureContext<'_>,
+    bar_cross_extent: f32,
+) -> Vec<LogicalSize> {
+    widgets
+        .iter()
+        .map(|widget| {
+            let size = widget.measure(measure_context, bar_cross_extent);
+            // Never exceed the bar's thickness on the cross axis.
+            clamp_cross(orientation, size, bar_cross_extent)
+        })
+        .collect()
+}
+
+/// The total main-axis extent of a packed run of widgets, including the gaps.
+fn packed_extent(orientation: Orientation, sizes: &[LogicalSize]) -> f32 {
+    if sizes.is_empty() {
+        return 0.0;
+    }
+    let gaps = WIDGET_GAP * (sizes.len() - 1) as f32;
+    let extents: f32 = sizes
+        .iter()
+        .map(|size| orientation.main_extent(*size))
+        .sum();
+    extents + gaps
+}
+
+/// Lay one zone's widgets out from `main_origin`, centering each on the cross
+/// axis, and append them to `placed`.
+fn place_zone<'widgets>(
+    orientation: Orientation,
+    widgets: &'widgets [Box<dyn Widget>],
+    sizes: &[LogicalSize],
+    main_origin: f32,
+    bar_cross_extent: f32,
+    placed: &mut Vec<PlacedWidget<'widgets>>,
+) {
+    let mut main_cursor = main_origin;
+    for (widget, size) in widgets.iter().zip(sizes.iter()) {
+        let main_extent = orientation.main_extent(*size);
+        let cross_extent = orientation.cross_extent(*size);
+        let cross_start = (bar_cross_extent - cross_extent) / 2.0;
+        placed.push(PlacedWidget {
+            widget: widget.as_ref(),
+            bounds: orientation.rect_from_axes(main_cursor, main_extent, cross_start, cross_extent),
+        });
+        main_cursor += main_extent + WIDGET_GAP;
+    }
+}
+
+/// Clamp a measured size so it never exceeds the bar's thickness.
+fn clamp_cross(
+    orientation: Orientation,
+    size: LogicalSize,
+    bar_cross_extent: f32,
+) -> LogicalSize {
+    match orientation {
+        Orientation::Horizontal => LogicalSize {
+            width: size.width,
+            height: size.height.min(bar_cross_extent),
+        },
+        Orientation::Vertical => LogicalSize {
+            width: size.width.min(bar_cross_extent),
+            height: size.height,
+        },
+    }
+}
