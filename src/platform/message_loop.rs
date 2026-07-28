@@ -12,12 +12,17 @@ use windows::Win32::Graphics::Gdi::{BeginPaint, EndPaint, PAINTSTRUCT};
 use windows::Win32::UI::WindowsAndMessaging::{
     DefWindowProcW, DispatchMessageW, GWLP_USERDATA, GetMessageW, GetWindowLongPtrW, MSG,
     PostQuitMessage, SWP_NOACTIVATE, SWP_NOZORDER, SetWindowLongPtrW, SetWindowPos,
-    TranslateMessage, WM_APP, WM_DESTROY, WM_DPICHANGED, WM_NCDESTROY, WM_PAINT, WM_SIZE, WM_TIMER,
+    TranslateMessage, WM_APP, WM_DESTROY, WM_DPICHANGED, WM_LBUTTONDOWN, WM_LBUTTONUP,
+    WM_MOUSEMOVE, WM_NCDESTROY, WM_PAINT, WM_SIZE, WM_TIMER,
 };
 
 // -- Crate Imports --
 use super::appbar::reposition_appbar;
-use super::window::{PhysicalSize, TimerId, WindowHandle, WindowState, window_state_mut};
+use super::input::{MouseButton, MouseEvent, PhysicalPoint};
+use super::window::{
+    PhysicalSize, TimerId, WindowHandle, WindowState, arm_mouse_leave_tracking, capture_mouse,
+    disarm_mouse_leave_tracking, release_mouse_capture, window_state_mut,
+};
 use super::{Error, most_recent_error_code};
 
 // #########################
@@ -30,6 +35,11 @@ use super::{Error, most_recent_error_code};
 
 pub(super) const APPBAR_CALLBACK_MESSAGE: u32 = WM_APP + 0x0001;
 const WORKER_MESSAGE: u32 = WM_APP + 0x0002;
+
+/// `WM_MOUSELEAVE`, defined locally. Its `windows` binding lives behind a
+/// UI-controls feature this crate does not pull in, while the value itself is a
+/// stable part of the Win32 message ABI the window procedure receives.
+const WM_MOUSELEAVE: u32 = 0x02A3;
 
 /// The `ABN_POSCHANGED` appbar notification value.
 const ABN_POSCHANGED: usize = 0x0000_0001;
@@ -65,6 +75,9 @@ pub trait WindowEventHandler {
     /// The window's client area changed size and/or DPI (resolution change,
     /// appbar reposition, or a DPI change via `WM_DPICHANGED`'s reposition).
     fn on_resize(&mut self, window: WindowHandle, physical_size: PhysicalSize, dpi: u32);
+    /// The pointer moved, entered a button, left the client area, or clicked.
+    /// The position is physical client pixels; the layer above converts to DIPs.
+    fn on_mouse_input(&mut self, window: WindowHandle, event: MouseEvent);
 }
 
 type HandlerPointer = *mut (dyn WindowEventHandler + 'static);
@@ -178,6 +191,57 @@ pub(super) extern "system" fn window_procedure(
             with_current_handler(|handler| handler.on_resize(handle, physical_size, dpi));
             LRESULT(0)
         }
+        WM_MOUSEMOVE => {
+            // Re-arm the one-shot leave notification (no-op if already armed) so a
+            // later exit is reported, then surface the move.
+            arm_mouse_leave_tracking(window);
+            let position = mouse_position_from(lparam);
+            with_current_handler(|handler| {
+                handler.on_mouse_input(
+                    WindowHandle::from_raw(window),
+                    MouseEvent::Moved { position },
+                );
+            });
+            LRESULT(0)
+        }
+        WM_LBUTTONDOWN => {
+            // Capture first, so the release is delivered here even off the bar.
+            capture_mouse(window);
+            let position = mouse_position_from(lparam);
+            with_current_handler(|handler| {
+                handler.on_mouse_input(
+                    WindowHandle::from_raw(window),
+                    MouseEvent::Pressed {
+                        button: MouseButton::Left,
+                        position,
+                    },
+                );
+            });
+            LRESULT(0)
+        }
+        WM_LBUTTONUP => {
+            release_mouse_capture();
+            let position = mouse_position_from(lparam);
+            with_current_handler(|handler| {
+                handler.on_mouse_input(
+                    WindowHandle::from_raw(window),
+                    MouseEvent::Released {
+                        button: MouseButton::Left,
+                        position,
+                    },
+                );
+            });
+            LRESULT(0)
+        }
+        WM_MOUSELEAVE => {
+            // The one-shot notification fired; clear the flag so the next move
+            // re-arms it, then surface the exit.
+            disarm_mouse_leave_tracking(window);
+            with_current_handler(|handler| {
+                handler.on_mouse_input(WindowHandle::from_raw(window), MouseEvent::Exited);
+            });
+            LRESULT(0)
+        }
         WORKER_MESSAGE => {
             with_current_handler(|handler| {
                 let payload = WorkerMessage {
@@ -225,6 +289,17 @@ pub(super) extern "system" fn window_procedure(
             // SAFETY: default processing for every unhandled message.
             unsafe { DefWindowProcW(window, message, wparam, lparam) }
         }
+    }
+}
+
+/// Decode a mouse message's client-space position from `lparam`. The coordinates
+/// are signed 16-bit and go negative under a capture-drag or across a
+/// multi-monitor virtual desktop, so each is sign-extended — unlike the unsigned
+/// dimensions carried by `WM_SIZE`.
+fn mouse_position_from(lparam: LPARAM) -> PhysicalPoint {
+    PhysicalPoint {
+        x: (lparam.0 & 0xFFFF) as i16 as i32,
+        y: ((lparam.0 >> 16) & 0xFFFF) as i16 as i32,
     }
 }
 

@@ -8,7 +8,7 @@ use crate::render::{
     Color, Error as RenderError, LogicalRect, LogicalSize, MeasureContext, RenderContext,
     TextAlignment, TextStyle,
 };
-use crate::ui::widget::Widget;
+use crate::ui::widget::{Widget, WidgetState};
 
 // ===================
 //  Clock text color — warm off-white #E8E6E2. Readable on the dark bar; brand
@@ -48,7 +48,13 @@ impl Widget for Clock {
         }
     }
 
-    fn draw(&self, context: &mut RenderContext<'_>, bounds: LogicalRect) -> Result<(), RenderError> {
+    fn draw(
+        &self,
+        context: &mut RenderContext<'_>,
+        bounds: LogicalRect,
+        _state: WidgetState,
+    ) -> Result<(), RenderError> {
+        // The clock has no interactive appearance, so it ignores `state`.
         context.draw_text(
             &self.current_text(),
             TextStyle::BarPrimary,

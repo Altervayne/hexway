@@ -12,8 +12,12 @@ windows = { version = "0.62", features = [
     "Win32_System_LibraryLoader",
     "Win32_System_SystemInformation",
     "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_HiDpi",
     "Win32_UI_Shell",
+    # `ShellExecuteExW`'s `SHELLEXECUTEINFOW` carries an `HKEY` field, so the
+    # shell-launch path pulls in the registry bindings.
+    "Win32_System_Registry",
     # -- Monitor enumeration --
     "Win32_Graphics_Gdi",
     # -- Render device (D3D11 + DXGI) --

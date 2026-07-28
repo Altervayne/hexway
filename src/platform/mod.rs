@@ -13,12 +13,16 @@ use windows::Win32::System::SystemInformation::GetLocalTime;
 
 // Submodules.
 mod appbar;
+mod input;
+mod launch;
 mod message_loop;
 mod monitor;
 mod window;
 
 // Re-exported safe boundary API: the layers above touch these, never windows-rs.
 pub use appbar::{AppbarReservation, reserve_appbar_space};
+pub use input::{MouseButton, MouseEvent, PhysicalPoint};
+pub use launch::launch_application;
 pub use message_loop::{WindowEventHandler, WorkerMessage, run_message_loop};
 pub use monitor::{Monitor, ScreenRectangle, enumerate_monitors};
 pub use window::{
@@ -78,6 +82,7 @@ pub enum Error {
     AppbarRegistrationFailed,
     TimerRegistrationFailed(u32),
     MessageLoopFailed(u32),
+    ApplicationLaunchFailed(u32),
 }
 
 impl Display for Error {
@@ -112,6 +117,10 @@ impl Display for Error {
             Error::MessageLoopFailed(error_code) => write!(
                 formatter,
                 "message loop failed (win32 error 0x{error_code:08X})"
+            ),
+            Error::ApplicationLaunchFailed(error_code) => write!(
+                formatter,
+                "application launch failed (win32 error 0x{error_code:08X})"
             ),
         }
     }

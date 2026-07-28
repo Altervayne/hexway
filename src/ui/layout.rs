@@ -88,23 +88,33 @@ impl Orientation {
 /// horizontal bar Start is left and End is right; on a vertical bar Start is top
 /// and End is bottom.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[expect(
-    dead_code,
-    reason = "M1 ships one widget, in the End zone; Start and Center are filled \
-              by the launcher (M2) and monitoring widgets (M4)"
-)]
 pub enum Zone {
     Start,
     Center,
     End,
 }
 
+// ###############
+// # Widget path #
+// ###############
+
+/// A stable identity for a placed widget: its zone and its index within that
+/// zone. Derived from the layout, so it needs no per-widget id or pointer
+/// identity, and it stays valid because the widget set is fixed for a frame.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct WidgetPath {
+    pub zone: Zone,
+    pub index: usize,
+}
+
 // ##########
 // # Layout #
 // ##########
 
-/// A widget's assigned position for one frame.
+/// A widget's assigned position for one frame, tagged with its layout identity
+/// so a hit-test can name the widget it resolves to.
 pub struct PlacedWidget<'widgets> {
+    pub path: WidgetPath,
     pub widget: &'widgets dyn Widget,
     pub bounds: LogicalRect,
 }
@@ -138,6 +148,7 @@ pub fn place_widgets<'widgets>(
     let mut placed = Vec::new();
     place_zone(
         orientation,
+        Zone::Start,
         start_widgets,
         &start_sizes,
         start_origin,
@@ -146,6 +157,7 @@ pub fn place_widgets<'widgets>(
     );
     place_zone(
         orientation,
+        Zone::Center,
         center_widgets,
         &center_sizes,
         center_origin,
@@ -154,6 +166,7 @@ pub fn place_widgets<'widgets>(
     );
     place_zone(
         orientation,
+        Zone::End,
         end_widgets,
         &end_sizes,
         end_origin,
@@ -194,9 +207,10 @@ fn packed_extent(orientation: Orientation, sizes: &[LogicalSize]) -> f32 {
 }
 
 /// Lay one zone's widgets out from `main_origin`, centering each on the cross
-/// axis, and append them to `placed`.
+/// axis, tagging each with its `WidgetPath`, and append them to `placed`.
 fn place_zone<'widgets>(
     orientation: Orientation,
+    zone: Zone,
     widgets: &'widgets [Box<dyn Widget>],
     sizes: &[LogicalSize],
     main_origin: f32,
@@ -204,11 +218,12 @@ fn place_zone<'widgets>(
     placed: &mut Vec<PlacedWidget<'widgets>>,
 ) {
     let mut main_cursor = main_origin;
-    for (widget, size) in widgets.iter().zip(sizes.iter()) {
+    for (index, (widget, size)) in widgets.iter().zip(sizes.iter()).enumerate() {
         let main_extent = orientation.main_extent(*size);
         let cross_extent = orientation.cross_extent(*size);
         let cross_start = (bar_cross_extent - cross_extent) / 2.0;
         placed.push(PlacedWidget {
+            path: WidgetPath { zone, index },
             widget: widget.as_ref(),
             bounds: orientation.rect_from_axes(main_cursor, main_extent, cross_start, cross_extent),
         });

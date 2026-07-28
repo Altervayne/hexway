@@ -24,7 +24,7 @@ use super::Error;
 use super::device::hresult_code;
 use super::geometry::{DpiScale, LogicalPoint, LogicalRect, LogicalSize};
 use super::text::{TextAlignment, TextCore, TextStyle};
-use crate::platform::{PhysicalSize, WindowHandle};
+use crate::platform::{PhysicalPoint, PhysicalSize, WindowHandle};
 
 // ===================
 //  Brand dark background — warm charcoal #15120E (sRGB), written to a UNORM
@@ -136,6 +136,24 @@ impl WindowSurface {
         self.physical_height = physical_size.height;
         self.dpi = dpi;
         Ok(())
+    }
+
+    /// Convert a pointer position in physical client pixels to bar-local logical
+    /// DIPs — the exact inverse of the `bar_size` scaling `draw` performs. It
+    /// divides by the stored monitor DPI and adds nothing else.
+    ///
+    /// It must NOT add `bar_origin`, even though `draw` does. `draw` offsets by
+    /// the compositor's atlas position because it writes into a possibly-atlased
+    /// backing texture; the OS delivers cursor coordinates in already-composited
+    /// client space, where that offset is resolved away. That offset is usually
+    /// `(0, 0)`, so adding it here would pass every test until the compositor
+    /// atlases the surface, then silently mis-hit every widget.
+    pub fn to_bar_local(&self, point: PhysicalPoint) -> LogicalPoint {
+        let scale = DpiScale::from_dots_per_inch(self.dpi);
+        LogicalPoint {
+            x: scale.physical_to_logical(point.x),
+            y: scale.physical_to_logical(point.y),
+        }
     }
 
     /// Draw one frame: set the context DPI, clear to the brand dark background,

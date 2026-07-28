@@ -62,6 +62,17 @@ impl LogicalRect {
     pub fn height(&self) -> f32 {
         self.bottom - self.top
     }
+
+    /// Whether `point` falls inside the rectangle, using half-open intervals
+    /// (`left <= x < right`, `top <= y < bottom`). The half-open edges keep two
+    /// rectangles that share an edge from both claiming a point on it, so a
+    /// hit-test scan never double-counts.
+    pub fn contains(&self, point: LogicalPoint) -> bool {
+        point.x >= self.left
+            && point.x < self.right
+            && point.y >= self.top
+            && point.y < self.bottom
+    }
 }
 
 // #############

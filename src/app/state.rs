@@ -9,11 +9,12 @@ use std::time::Duration;
 use crate::config::{DockEdge, DockingConfiguration, MonitorDockingPreference};
 use crate::error::Error;
 use crate::platform::{
-    AppbarReservation, Monitor, PhysicalSize, ScreenRectangle, TimerId, Window, WindowEventHandler,
-    WindowHandle, WorkerMessage, create_bar_window, reserve_appbar_space,
+    AppbarReservation, Monitor, MouseButton, MouseEvent, PhysicalSize, ScreenRectangle, TimerId,
+    Window, WindowEventHandler, WindowHandle, WorkerMessage, create_bar_window,
+    launch_application, reserve_appbar_space,
 };
 use crate::render::{DpiScale, RenderDevice, TextCore, WindowSurface};
-use crate::ui::Bar;
+use crate::ui::{Bar, PointerEvent, WidgetAction};
 
 /// The bar's cross-axis thickness in logical pixels (DIPs). Converted to physical
 /// pixels per monitor via the DPI scale, so it holds its apparent size at any
@@ -117,6 +118,49 @@ impl WindowEventHandler for AppState {
 
     fn on_worker_message(&mut self, _window: WindowHandle, _message: WorkerMessage) {}
 
+    fn on_mouse_input(&mut self, window: WindowHandle, event: MouseEvent) {
+        let Some(bar_instance) = self.bar_for(window) else {
+            return;
+        };
+
+        // Convert the physical client point to bar-local DIPs with the surface's
+        // stored DPI (not a fresh query), so the hit-test space matches the drawn
+        // frame across any brief DPI-change/repaint gap. `Exited` carries no point.
+        let pointer_event = match event {
+            MouseEvent::Moved { position } => PointerEvent::Moved {
+                position: bar_instance.surface.to_bar_local(position),
+            },
+            MouseEvent::Exited => PointerEvent::Exited,
+            MouseEvent::Pressed {
+                button: MouseButton::Left,
+                position,
+            } => PointerEvent::Pressed {
+                position: bar_instance.surface.to_bar_local(position),
+            },
+            MouseEvent::Released {
+                button: MouseButton::Left,
+                position,
+            } => PointerEvent::Released {
+                position: bar_instance.surface.to_bar_local(position),
+            },
+        };
+
+        let outcome = bar_instance.bar.on_mouse(pointer_event);
+
+        // Repaint only on a visual transition, keeping idle input churn-free.
+        if outcome.needs_redraw {
+            window.invalidate_all();
+        }
+
+        // A completed click hands its intent to the platform launch. A failure is
+        // logged and the bar keeps running — never a panic.
+        if let WidgetAction::LaunchApplication { target } = outcome.action {
+            if let Err(error) = launch_application(target) {
+                eprintln!("hexway: application launch failed: {error}");
+            }
+        }
+    }
+
     fn on_resize(&mut self, window: WindowHandle, physical_size: PhysicalSize, dpi: u32) {
         let Some(bar_instance) = self.bar_for(window) else {
             return;
@@ -203,10 +247,11 @@ impl BarInstance {
         })
     }
 
-    fn draw(&self, text_core: &TextCore) -> Result<(), Error> {
+    fn draw(&mut self, text_core: &TextCore) -> Result<(), Error> {
         let measure_context = text_core.measure_context();
+        let bar = &mut self.bar;
         self.surface
-            .draw(text_core, |context| self.bar.draw(context, &measure_context))?;
+            .draw(text_core, |context| bar.draw(context, &measure_context))?;
         Ok(())
     }
 }

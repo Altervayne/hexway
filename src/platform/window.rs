@@ -14,6 +14,9 @@ use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::HiDpi::{
     DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, GetDpiForWindow, SetProcessDpiAwarenessContext,
 };
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent,
+};
 use windows::Win32::UI::WindowsAndMessaging::{
     CS_HREDRAW, CS_VREDRAW, CreateWindowExW, DestroyWindow, GWLP_USERDATA, GetWindowLongPtrW,
     IDC_ARROW, KillTimer, LoadCursorW, RegisterClassExW, SW_SHOWNOACTIVATE, SetTimer,
@@ -193,11 +196,17 @@ pub fn create_bar_window(placement: ScreenRectangle) -> Result<Window, Error> {
 /// freed at `WM_NCDESTROY`.
 pub(super) struct WindowState {
     pub(super) appbar: Option<AppbarPlacement>,
+    /// Whether a one-shot `WM_MOUSELEAVE` request is currently outstanding, so a
+    /// stream of moves arms the tracking exactly once instead of every message.
+    mouse_leave_armed: bool,
 }
 
 /// Allocate the per-window state and store its pointer in `GWLP_USERDATA`.
 fn attach_window_state(window: HWND) {
-    let state = Box::new(WindowState { appbar: None });
+    let state = Box::new(WindowState {
+        appbar: None,
+        mouse_leave_armed: false,
+    });
     let state_pointer = Box::into_raw(state);
     // SAFETY: a valid handle; we store the box pointer the procedure reads back.
     unsafe {
@@ -215,6 +224,64 @@ pub(super) fn window_state_mut(window: HWND) -> Option<&'static mut WindowState>
         None
     } else {
         Some(unsafe { &mut *pointer })
+    }
+}
+
+// ################
+// # Mouse capture #
+// ################
+
+/// Take the mouse capture on a left press. Without it, a press whose release
+/// lands off the bar never delivers `WM_LBUTTONUP` and the pressed state sticks.
+pub(super) fn capture_mouse(window: HWND) {
+    // SAFETY: a valid handle owned by this thread; capture is released on the
+    // matching button-up.
+    unsafe {
+        SetCapture(window);
+    }
+}
+
+/// Release the capture taken on press, on the matching left release.
+pub(super) fn release_mouse_capture() {
+    // SAFETY: releases this thread's mouse capture, if any is held.
+    unsafe {
+        let _ = ReleaseCapture();
+    }
+}
+
+// #####################
+// # Mouse-leave tracking #
+// #####################
+
+/// Arm the one-shot `WM_MOUSELEAVE` notification for `window`, unless it is
+/// already outstanding. Win32 sends no leave message on its own; each
+/// `TrackMouseEvent(TME_LEAVE)` request fires exactly once and disarms, so the
+/// flag lets a stream of moves spend the syscall only when re-arming is needed.
+pub(super) fn arm_mouse_leave_tracking(window: HWND) {
+    let Some(state) = window_state_mut(window) else {
+        return;
+    };
+    if state.mouse_leave_armed {
+        return;
+    }
+
+    let mut tracking = TRACKMOUSEEVENT {
+        cbSize: size_of::<TRACKMOUSEEVENT>() as u32,
+        dwFlags: TME_LEAVE,
+        hwndTrack: window,
+        dwHoverTime: 0,
+    };
+    // SAFETY: `tracking` is correctly sized and names this window; the request
+    // registers a single pending leave notification.
+    let requested = unsafe { TrackMouseEvent(&mut tracking) };
+    state.mouse_leave_armed = requested.is_ok();
+}
+
+/// Clear the armed flag when the one-shot leave notification fires, so the next
+/// move re-arms tracking.
+pub(super) fn disarm_mouse_leave_tracking(window: HWND) {
+    if let Some(state) = window_state_mut(window) {
+        state.mouse_leave_armed = false;
     }
 }
 

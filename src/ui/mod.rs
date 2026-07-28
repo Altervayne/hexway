@@ -9,4 +9,5 @@ mod widget;
 mod widgets;
 
 // Re-exported UI API consumed by `app`.
-pub use bar::Bar;
+pub use bar::{Bar, PointerEvent};
+pub use widget::WidgetAction;
