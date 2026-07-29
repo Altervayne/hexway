@@ -12,6 +12,7 @@ use std::error::Error as StandardError;
 use std::fmt::{self, Display, Formatter};
 
 // -- Crate Imports --
+use crate::app::Error as AppError;
 use crate::platform::Error as PlatformError;
 use crate::render::Error as RenderError;
 
@@ -19,6 +20,7 @@ use crate::render::Error as RenderError;
 pub enum Error {
     Platform(PlatformError),
     Render(RenderError),
+    App(AppError),
 }
 
 impl Display for Error {
@@ -30,6 +32,9 @@ impl Display for Error {
             Error::Render(render_error) => {
                 write!(formatter, "render error: {render_error}")
             }
+            Error::App(app_error) => {
+                write!(formatter, "app error: {app_error}")
+            }
         }
     }
 }
@@ -39,6 +44,7 @@ impl StandardError for Error {
         match self {
             Error::Platform(platform_error) => Some(platform_error),
             Error::Render(render_error) => Some(render_error),
+            Error::App(app_error) => Some(app_error),
         }
     }
 }
@@ -52,5 +58,11 @@ impl From<PlatformError> for Error {
 impl From<RenderError> for Error {
     fn from(render_error: RenderError) -> Self {
         Error::Render(render_error)
+    }
+}
+
+impl From<AppError> for Error {
+    fn from(app_error: AppError) -> Self {
+        Error::App(app_error)
     }
 }

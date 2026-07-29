@@ -1,0 +1,142 @@
+//! Background workers: joinable threads that sample off the UI thread on a fixed
+//! interval and post their results back, with RAII stop-and-join so shutdown is
+//! automatic on every exit path. Pure std — no windows-rs, no `unsafe`. A worker
+//! body reaches the OS only through the safe `platform` accessors `app` hands it
+//! inside the sampling closure, never touching a UI or render object itself.
+
+// -- Std Imports --
+use std::error::Error as StandardError;
+use std::fmt::{self, Display, Formatter};
+use std::sync::mpsc::{RecvTimeoutError, Sender, channel};
+use std::thread::{self, JoinHandle};
+use std::time::Duration;
+
+// ##########
+// # Worker #
+// ##########
+
+/// A joinable background thread running a periodic sampling loop, stopped and
+/// joined automatically on `Drop`. Both handles are held in an `Option` so `Drop`
+/// can drop the stop sender strictly before joining the thread — the ordering
+/// that makes shutdown prompt rather than waiting out a final period.
+pub struct Worker {
+    /// Dropped to signal the loop to stop: its `recv_timeout` then returns
+    /// `Disconnected` and the loop breaks. An `Option` so `Drop` can take and
+    /// drop it before the join, instead of leaving it alive until the whole
+    /// struct is torn down (which would be after the join, deadlocking it).
+    stop_sender: Option<Sender<()>>,
+    /// The running thread, taken and joined in `Drop` once the sender is dropped.
+    join_handle: Option<JoinHandle<()>>,
+}
+
+impl Worker {
+    /// Spawn a worker that runs `sample_and_post` every `period`, named for
+    /// diagnostics. The loop waits on a stop channel with `period` as the
+    /// timeout, so a timeout is one tick and a disconnect (the stop sender
+    /// dropped at shutdown) breaks the loop — the stop is observed at once, never
+    /// after waiting out the current period the way a `sleep` + flag would.
+    pub fn spawn(
+        name: &str,
+        period: Duration,
+        mut sample_and_post: impl FnMut() + Send + 'static,
+    ) -> Result<Worker, WorkerSpawnError> {
+        let (stop_sender, stop_receiver) = channel::<()>();
+
+        let join_handle = thread::Builder::new()
+            .name(name.to_owned())
+            .spawn(move || {
+                loop {
+                    match stop_receiver.recv_timeout(period) {
+                        // The interval elapsed with no stop: take one sample.
+                        Err(RecvTimeoutError::Timeout) => sample_and_post(),
+                        // The stop sender was dropped: shutdown requested, leave.
+                        Err(RecvTimeoutError::Disconnected) => break,
+                        // Nothing is ever sent on the channel — only its drop
+                        // carries meaning — but a received value would mean stop.
+                        Ok(()) => break,
+                    }
+                }
+            })
+            .map_err(|error| WorkerSpawnError::ThreadCreationFailed {
+                worker_name: name.to_owned(),
+                reason: error.to_string(),
+            })?;
+
+        Ok(Worker {
+            stop_sender: Some(stop_sender),
+            join_handle: Some(join_handle),
+        })
+    }
+}
+
+impl Drop for Worker {
+    fn drop(&mut self) {
+        // Drop the stop sender first so the loop's `recv_timeout` returns
+        // `Disconnected` and the thread breaks out; `take` forces that drop to
+        // happen here, before the join below, rather than in field-declaration
+        // order after this block — which would leave the join waiting on a thread
+        // still blocked in `recv_timeout`.
+        drop(self.stop_sender.take());
+        // Then join, so the thread has fully finished before the worker is gone.
+        // A panicked worker's join error is ignored: shutdown proceeds regardless.
+        if let Some(join_handle) = self.join_handle.take() {
+            let _ = join_handle.join();
+        }
+    }
+}
+
+// #####################
+// # Worker supervisor #
+// #####################
+
+/// Owns the set of running workers. Dropping it drops every `Worker`, which
+/// stops and joins each in turn — so whatever holds the supervisor gets clean
+/// worker shutdown for free on every exit path, including an error unwinding out
+/// of the run loop.
+pub struct WorkerSupervisor {
+    workers: Vec<Worker>,
+}
+
+impl WorkerSupervisor {
+    pub fn new() -> WorkerSupervisor {
+        WorkerSupervisor {
+            workers: Vec::new(),
+        }
+    }
+
+    /// Take ownership of a spawned worker, so it lives — and is stopped and
+    /// joined — with the supervisor.
+    pub fn add(&mut self, worker: Worker) {
+        self.workers.push(worker);
+    }
+}
+
+// #########
+// # Error #
+// #########
+//
+// The worker layer's error enum. Spawning a background thread can fail if the OS
+// refuses a new thread; that surfaces here with the worker's name and the
+// underlying reason, without leaking any std thread type upward. Composes into
+// the `app` error, and through it into `crate::Error`.
+
+#[derive(Debug)]
+pub enum WorkerSpawnError {
+    ThreadCreationFailed { worker_name: String, reason: String },
+}
+
+impl Display for WorkerSpawnError {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        match self {
+            WorkerSpawnError::ThreadCreationFailed {
+                worker_name,
+                reason,
+            } => write!(
+                formatter,
+                "failed to spawn worker thread '{worker_name}': {reason}"
+            ),
+        }
+    }
+}
+
+impl StandardError for WorkerSpawnError {}

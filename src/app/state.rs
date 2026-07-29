@@ -6,12 +6,13 @@
 use std::time::Duration;
 
 // -- Crate Imports --
+use super::workers::{Worker, WorkerSupervisor};
 use crate::config::{DockEdge, DockingConfiguration, MonitorDockingPreference};
 use crate::error::Error;
 use crate::platform::{
     AppbarReservation, Monitor, MouseButton, MouseEvent, PhysicalSize, ScreenRectangle, TimerId,
-    Window, WindowEventHandler, WindowHandle, WorkerMessage, create_bar_window,
-    launch_application, reserve_appbar_space,
+    WakeupPostError, Window, WindowEventHandler, WindowHandle, WorkerMessage, WorkerPoster,
+    create_bar_window, launch_application, reserve_appbar_space, sample_system_memory_load,
 };
 use crate::render::{DpiScale, RenderDevice, TextCore, WindowSurface};
 use crate::ui::{Bar, PointerEvent, WidgetAction};
@@ -24,6 +25,45 @@ const BAR_THICKNESS_LOGICAL_PIXELS: f32 = 48.0;
 /// The clock's repeating timer and its one-second period.
 const CLOCK_TIMER: TimerId = TimerId(1);
 const CLOCK_TICK: Duration = Duration::from_secs(1);
+
+/// How often the memory-load worker samples and posts — about once a second, in
+/// time with the clock so the two readouts refresh at the same visible cadence.
+const MEMORY_SAMPLE_INTERVAL: Duration = Duration::from_secs(1);
+
+// ###############
+// # Metric kind #
+// ###############
+
+/// The kind of metric a worker message carries. On the wire `WorkerMessage.code`
+/// is a raw `u32`; naming the kinds here keeps the routing match reading in
+/// intent rather than magic numbers, and pins one code per kind for both the
+/// posting worker and the receiving handler.
+#[derive(Clone, Copy)]
+enum MetricKind {
+    MemoryLoad,
+}
+
+impl MetricKind {
+    /// The wire code for the memory-load metric. Codes are assigned explicitly
+    /// (never derived from enum order) so a value stays stable as kinds are added.
+    const MEMORY_LOAD_CODE: u32 = 1;
+
+    /// The wire code a worker stamps on a message of this kind.
+    fn code(self) -> u32 {
+        match self {
+            MetricKind::MemoryLoad => Self::MEMORY_LOAD_CODE,
+        }
+    }
+
+    /// Resolve a raw wire code back to a metric kind, or `None` for an
+    /// unrecognized code the handler should ignore.
+    fn from_code(code: u32) -> Option<MetricKind> {
+        match code {
+            Self::MEMORY_LOAD_CODE => Some(MetricKind::MemoryLoad),
+            _ => None,
+        }
+    }
+}
 
 // #############
 // # App state #
@@ -45,6 +85,12 @@ pub struct AppState {
     )]
     docking_configuration: DockingConfiguration,
     render_device: RenderDevice,
+    /// The background workers, declared before `bars` on purpose: fields drop in
+    /// declaration order, so every worker is stopped and joined before any bar
+    /// window is destroyed. A worker never touches a bar, but this makes the
+    /// otherwise-harmless shutdown race — a final sample posted to an
+    /// already-destroyed window — impossible rather than merely survivable.
+    workers: WorkerSupervisor,
     bars: Vec<BarInstance>,
 }
 
@@ -74,6 +120,7 @@ impl AppState {
             monitors,
             docking_configuration,
             render_device,
+            workers: WorkerSupervisor::new(),
             bars,
         })
     }
@@ -86,6 +133,41 @@ impl AppState {
                 .handle
                 .start_interval_timer(CLOCK_TIMER, CLOCK_TICK)?;
         }
+        Ok(())
+    }
+
+    /// Spawn the background workers and hand each to the supervisor. Call after
+    /// the windows exist and are shown, so the worker has a live target to wake.
+    pub fn spawn_workers(&mut self) -> Result<(), Error> {
+        // Memory load is system-global, so any live UI-thread window serves as
+        // the wakeup target: the message fans out to every bar in
+        // `on_worker_message`, not only the one posted to. Post to the first bar
+        // (the primary, and the only one today); with no bar there is nothing to
+        // update.
+        let Some(bar_instance) = self.bars.first() else {
+            return Ok(());
+        };
+        let poster: WorkerPoster = bar_instance.handle.worker_poster();
+
+        let sample_and_post = move || {
+            // The worker body stays windows-rs-free: it samples through the safe
+            // platform accessor and wakes the UI thread through the poster only.
+            let memory_load_percent = sample_system_memory_load();
+            let message = WorkerMessage {
+                code: MetricKind::MemoryLoad.code(),
+                payload: memory_load_percent as usize,
+            };
+            // A failed post is a lost sample — the window is gone at shutdown, or
+            // its queue is momentarily full — never fatal, so log and keep going.
+            let post_result: Result<(), WakeupPostError> = poster.post(message);
+            if let Err(post_error) = post_result {
+                eprintln!("hexway: memory-load sample post failed: {post_error}");
+            }
+        };
+
+        let worker = Worker::spawn("memory-load", MEMORY_SAMPLE_INTERVAL, sample_and_post)
+            .map_err(super::Error::from)?;
+        self.workers.add(worker);
         Ok(())
     }
 
@@ -116,7 +198,26 @@ impl WindowEventHandler for AppState {
         window.invalidate_all();
     }
 
-    fn on_worker_message(&mut self, _window: WindowHandle, _message: WorkerMessage) {}
+    fn on_worker_message(&mut self, _window: WindowHandle, message: WorkerMessage) {
+        // Route by the metric kind the code names; an unrecognized code is a
+        // message for a metric this build does not handle, and is dropped. The
+        // posting window is advisory — a system-global metric fans out to every
+        // bar, so it is not the logical consumer.
+        let Some(metric_kind) = MetricKind::from_code(message.code) else {
+            return;
+        };
+        match metric_kind {
+            MetricKind::MemoryLoad => {
+                let memory_load_percent = message.payload as u8;
+                // Fan out to every bar that shows the metric (one today, written
+                // for N) and repaint each so the new value appears next frame.
+                for bar_instance in &self.bars {
+                    bar_instance.bar.set_memory_load(memory_load_percent);
+                    bar_instance.handle.invalidate_all();
+                }
+            }
+        }
+    }
 
     fn on_mouse_input(&mut self, window: WindowHandle, event: MouseEvent) {
         let Some(bar_instance) = self.bar_for(window) else {

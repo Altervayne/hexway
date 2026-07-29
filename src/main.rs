@@ -25,6 +25,9 @@ fn main() -> Result<(), Error> {
     let monitors = enumerate_monitors()?;
     let mut app_state = AppState::new(monitors)?;
     app_state.start()?;
+    // Start background sampling now that the windows exist and are shown, so the
+    // worker has a live target to wake before the loop begins draining messages.
+    app_state.spawn_workers()?;
 
     run_message_loop(&mut app_state)?;
     Ok(())

@@ -9,7 +9,9 @@ use std::fmt::{self, Display, Formatter};
 
 // -- Windows Imports --
 use windows::Win32::Foundation::GetLastError;
-use windows::Win32::System::SystemInformation::GetLocalTime;
+use windows::Win32::System::SystemInformation::{
+    GetLocalTime, GlobalMemoryStatusEx, MEMORYSTATUSEX,
+};
 
 // Submodules.
 mod appbar;
@@ -23,7 +25,9 @@ mod window;
 pub use appbar::{AppbarReservation, reserve_appbar_space};
 pub use input::{MouseButton, MouseEvent, PhysicalPoint};
 pub use launch::launch_application;
-pub use message_loop::{WindowEventHandler, WorkerMessage, run_message_loop};
+pub use message_loop::{
+    WakeupPostError, WindowEventHandler, WorkerMessage, WorkerPoster, run_message_loop,
+};
 pub use monitor::{Monitor, ScreenRectangle, enumerate_monitors};
 pub use window::{
     PhysicalSize, TimerId, Window, WindowHandle, create_bar_window,
@@ -50,6 +54,33 @@ pub fn current_local_time() -> LocalTime {
         hour: system_time.wHour as u8,
         minute: system_time.wMinute as u8,
         second: system_time.wSecond as u8,
+    }
+}
+
+// ###############
+// # Memory load #
+// ###############
+
+/// The system-wide memory load as a percentage in `0..=100` — the figure Task
+/// Manager labels "In use". `std` has no memory-pressure API, so the platform
+/// boundary provides this for a background worker to sample while staying
+/// windows-rs-free, just as `ui` reads `current_local_time` today.
+pub fn sample_system_memory_load() -> u8 {
+    let mut status = MEMORYSTATUSEX {
+        dwLength: size_of::<MEMORYSTATUSEX>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: `status` is a correctly sized MEMORYSTATUSEX with `dwLength` set;
+    // GlobalMemoryStatusEx fills it in place from this thread's request.
+    let query = unsafe { GlobalMemoryStatusEx(&mut status) };
+    // The call can only fail on a malformed request, which the fixed `dwLength`
+    // above rules out. On the impossible failure, report no load rather than
+    // propagate an error a caller cannot act on — a lost sample is harmless, and
+    // `dwMemoryLoad` is documented in `0..=100`, so the narrowing never truncates.
+    if query.is_ok() {
+        status.dwMemoryLoad as u8
+    } else {
+        0
     }
 }
 

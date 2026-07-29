@@ -3,10 +3,14 @@
 //! pass through the render context. Drawing also records where each widget landed
 //! so the next pointer event can hit-test against exactly what is on screen.
 
+// -- Std Imports --
+use std::cell::Cell;
+use std::rc::Rc;
+
 // -- Crate Imports --
 use super::layout::{Orientation, WidgetPath, Zone, place_widgets};
 use super::widget::{Widget, WidgetAction, WidgetState};
-use super::widgets::{Clock, LauncherButton};
+use super::widgets::{Clock, LauncherButton, MemoryReadout, SharedMemoryLoad};
 use crate::config::DockEdge;
 use crate::render::{Error as RenderError, LogicalPoint, LogicalRect, MeasureContext, RenderContext};
 
@@ -72,13 +76,22 @@ pub struct Bar {
     /// every paint, so hit-testing always matches the on-screen pixels; empty
     /// before the first paint, where hit-tests simply miss.
     placement: Vec<(WidgetPath, LogicalRect)>,
+    /// The writer end of the memory readout's shared cell. The bar pushes each
+    /// new sample here through `set_memory_load`; the readout in `Center` holds a
+    /// clone it reads at draw time. One UI-thread-confined cell, two handles.
+    memory_load: SharedMemoryLoad,
 }
 
 impl Bar {
     /// Build a bar for a dock edge with the current widget set: a launcher in the
-    /// Start zone (the conventional launcher position) and a clock in the End
-    /// zone (the conventional clock position).
+    /// Start zone (the conventional launcher position), a memory readout in the
+    /// Center zone, and a clock in the End zone (the conventional clock position).
     pub fn new(edge: DockEdge) -> Bar {
+        // Create the shared memory-load cell here: the bar keeps the writer end
+        // in its field and moves a clone of the same cell into the readout, so a
+        // later `set_memory_load` is visible to the widget's next draw.
+        let memory_load: SharedMemoryLoad = Rc::new(Cell::new(None));
+
         let mut bar = Bar {
             orientation: Orientation::from(edge),
             start_widgets: Vec::new(),
@@ -86,10 +99,20 @@ impl Bar {
             end_widgets: Vec::new(),
             interaction: InteractionState::default(),
             placement: Vec::new(),
+            memory_load: Rc::clone(&memory_load),
         };
         bar.add_widget(Zone::Start, Box::new(LauncherButton::new()));
+        bar.add_widget(Zone::Center, Box::new(MemoryReadout::new(memory_load)));
         bar.add_widget(Zone::End, Box::new(Clock::new()));
         bar
+    }
+
+    /// Store the latest system memory-load sample for the readout to show on the
+    /// next paint. Takes `&self`: the value lives behind the shared cell, so the
+    /// writer needs no `&mut` to the bar — it and the readout's reader are the two
+    /// ends of one UI-thread-confined `Rc<Cell>`.
+    pub fn set_memory_load(&self, percent: u8) {
+        self.memory_load.set(Some(percent));
     }
 
     /// Append a widget to a zone, after any already there.
