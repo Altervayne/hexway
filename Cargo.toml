@@ -20,6 +20,13 @@ windows = { version = "0.62", features = [
     "Win32_System_Registry",
     # -- Monitor enumeration --
     "Win32_Graphics_Gdi",
+    # -- System metrics --
+    # `GetSystemTimes` (CPU busy/idle accounting) lives in the threading surface.
+    "Win32_System_Threading",
+    # `GetIfTable2` and `FreeMibTable` for the network throughput counters; its
+    # `MIB_IF_ROW2` rows carry NDIS-typed fields, so the two go together.
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_NetworkManagement_Ndis",
     # -- Render device (D3D11 + DXGI) --
     "Win32_Graphics_Direct3D",
     "Win32_Graphics_Direct3D11",

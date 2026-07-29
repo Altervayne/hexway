@@ -10,7 +10,7 @@ use std::rc::Rc;
 // -- Crate Imports --
 use super::layout::{Orientation, WidgetPath, Zone, place_widgets};
 use super::widget::{Widget, WidgetAction, WidgetState};
-use super::widgets::{Clock, LauncherButton, MemoryReadout, SharedMemoryLoad};
+use super::widgets::{Clock, LauncherButton, MetricReadout, MetricSample, SharedMetric};
 use crate::config::DockEdge;
 use crate::render::{Error as RenderError, LogicalPoint, LogicalRect, MeasureContext, RenderContext};
 
@@ -76,21 +76,44 @@ pub struct Bar {
     /// every paint, so hit-testing always matches the on-screen pixels; empty
     /// before the first paint, where hit-tests simply miss.
     placement: Vec<(WidgetPath, LogicalRect)>,
-    /// The writer end of the memory readout's shared cell. The bar pushes each
-    /// new sample here through `set_memory_load`; the readout in `Center` holds a
-    /// clone it reads at draw time. One UI-thread-confined cell, two handles.
-    memory_load: SharedMemoryLoad,
+    /// The writer ends of the three metric readouts' shared cells. The bar pushes
+    /// each new sample here through the typed setters; each readout in `Center`
+    /// holds a clone of its cell that it reads at draw time. One UI-thread-confined
+    /// cell per metric, two handles apiece.
+    metric_cells: MetricCells,
+}
+
+// #####################
+// # Metric cells #
+// #####################
+
+/// The bar's writer ends of the three metric readouts' shared cells. Grouping
+/// them keeps the bar's field list tidy and names each metric's cell at its use
+/// site (`metric_cells.cpu`, `.memory`, `.network`).
+struct MetricCells {
+    cpu: SharedMetric,
+    memory: SharedMetric,
+    network: SharedMetric,
 }
 
 impl Bar {
     /// Build a bar for a dock edge with the current widget set: a launcher in the
-    /// Start zone (the conventional launcher position), a memory readout in the
-    /// Center zone, and a clock in the End zone (the conventional clock position).
+    /// Start zone (the conventional launcher position), the CPU, memory, and
+    /// network readouts in the Center zone (in that reading order), and a clock in
+    /// the End zone (the conventional clock position).
     pub fn new(edge: DockEdge) -> Bar {
-        // Create the shared memory-load cell here: the bar keeps the writer end
-        // in its field and moves a clone of the same cell into the readout, so a
-        // later `set_memory_load` is visible to the widget's next draw.
-        let memory_load: SharedMemoryLoad = Rc::new(Cell::new(None));
+        // Create the three shared metric cells here: the bar keeps the writer end
+        // of each in its fields and moves a clone of each into the matching
+        // readout, so a later typed setter is visible to that widget's next draw.
+        let metric_cells = MetricCells {
+            cpu: Rc::new(Cell::new(None)),
+            memory: Rc::new(Cell::new(None)),
+            network: Rc::new(Cell::new(None)),
+        };
+
+        let cpu_readout = MetricReadout::new("CPU", Rc::clone(&metric_cells.cpu));
+        let memory_readout = MetricReadout::new("RAM", Rc::clone(&metric_cells.memory));
+        let network_readout = MetricReadout::new("NET", Rc::clone(&metric_cells.network));
 
         let mut bar = Bar {
             orientation: Orientation::from(edge),
@@ -99,20 +122,41 @@ impl Bar {
             end_widgets: Vec::new(),
             interaction: InteractionState::default(),
             placement: Vec::new(),
-            memory_load: Rc::clone(&memory_load),
+            metric_cells,
         };
         bar.add_widget(Zone::Start, Box::new(LauncherButton::new()));
-        bar.add_widget(Zone::Center, Box::new(MemoryReadout::new(memory_load)));
+        // Center order is CPU, then RAM, then NET.
+        bar.add_widget(Zone::Center, Box::new(cpu_readout));
+        bar.add_widget(Zone::Center, Box::new(memory_readout));
+        bar.add_widget(Zone::Center, Box::new(network_readout));
         bar.add_widget(Zone::End, Box::new(Clock::new()));
         bar
     }
 
-    /// Store the latest system memory-load sample for the readout to show on the
+    /// Store the latest CPU-load sample for its readout to show on the next paint.
+    /// Takes a raw `u8` and wraps it in the percent sample shape, so `app` hands
+    /// over a plain scalar and never sees `ui`'s metric-sample type.
+    pub fn set_cpu_load(&self, percent: u8) {
+        self.metric_cells.cpu.set(Some(MetricSample::Percent(percent)));
+    }
+
+    /// Store the latest system memory-load sample for its readout to show on the
     /// next paint. Takes `&self`: the value lives behind the shared cell, so the
     /// writer needs no `&mut` to the bar — it and the readout's reader are the two
     /// ends of one UI-thread-confined `Rc<Cell>`.
     pub fn set_memory_load(&self, percent: u8) {
-        self.memory_load.set(Some(percent));
+        self.metric_cells
+            .memory
+            .set(Some(MetricSample::Percent(percent)));
+    }
+
+    /// Store the latest network-throughput sample (bytes per second) for its
+    /// readout to show on the next paint. Wraps the raw `u64` in the rate sample
+    /// shape, keeping `ui`'s metric-sample type out of `app`.
+    pub fn set_network_rate(&self, bytes_per_second: u64) {
+        self.metric_cells
+            .network
+            .set(Some(MetricSample::Rate(bytes_per_second)));
     }
 
     /// Append a widget to a zone, after any already there.

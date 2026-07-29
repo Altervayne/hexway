@@ -1,11 +1,11 @@
-//! The widget set: the clock, the launcher button, and the memory readout.
+//! The widget set: the clock, the launcher button, and the metric readout.
 
 // Submodules.
 mod clock;
 mod launcher;
-mod memory;
+mod metric;
 
 // Re-exported for the bar to assemble.
 pub(super) use clock::Clock;
 pub(super) use launcher::LauncherButton;
-pub(super) use memory::{MemoryReadout, SharedMemoryLoad};
+pub(super) use metric::{MetricReadout, MetricSample, SharedMetric};

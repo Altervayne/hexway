@@ -10,9 +10,10 @@ use super::workers::{Worker, WorkerSupervisor};
 use crate::config::{DockEdge, DockingConfiguration, MonitorDockingPreference};
 use crate::error::Error;
 use crate::platform::{
-    AppbarReservation, Monitor, MouseButton, MouseEvent, PhysicalSize, ScreenRectangle, TimerId,
-    WakeupPostError, Window, WindowEventHandler, WindowHandle, WorkerMessage, WorkerPoster,
-    create_bar_window, launch_application, reserve_appbar_space, sample_system_memory_load,
+    AppbarReservation, CpuLoadSampler, Monitor, MouseButton, MouseEvent, NetworkThroughputSampler,
+    PhysicalSize, ScreenRectangle, TimerId, WakeupPostError, Window, WindowEventHandler,
+    WindowHandle, WorkerMessage, WorkerPoster, create_bar_window, launch_application,
+    reserve_appbar_space, sample_system_memory_load,
 };
 use crate::render::{DpiScale, RenderDevice, TextCore, WindowSurface};
 use crate::ui::{Bar, PointerEvent, WidgetAction};
@@ -26,9 +27,9 @@ const BAR_THICKNESS_LOGICAL_PIXELS: f32 = 48.0;
 const CLOCK_TIMER: TimerId = TimerId(1);
 const CLOCK_TICK: Duration = Duration::from_secs(1);
 
-/// How often the memory-load worker samples and posts — about once a second, in
-/// time with the clock so the two readouts refresh at the same visible cadence.
-const MEMORY_SAMPLE_INTERVAL: Duration = Duration::from_secs(1);
+/// How often the system-metrics worker samples and posts — about once a second,
+/// in time with the clock so every readout refreshes at the same visible cadence.
+const SYSTEM_METRICS_SAMPLE_INTERVAL: Duration = Duration::from_secs(1);
 
 // ###############
 // # Metric kind #
@@ -40,18 +41,25 @@ const MEMORY_SAMPLE_INTERVAL: Duration = Duration::from_secs(1);
 /// posting worker and the receiving handler.
 #[derive(Clone, Copy)]
 enum MetricKind {
+    Cpu,
     MemoryLoad,
+    Network,
 }
 
 impl MetricKind {
-    /// The wire code for the memory-load metric. Codes are assigned explicitly
-    /// (never derived from enum order) so a value stays stable as kinds are added.
+    // Wire codes are assigned explicitly (never derived from enum order) so a
+    // value stays stable as kinds are added or reordered — the posting worker and
+    // the receiving handler must agree on them regardless of declaration order.
     const MEMORY_LOAD_CODE: u32 = 1;
+    const CPU_CODE: u32 = 2;
+    const NETWORK_CODE: u32 = 3;
 
     /// The wire code a worker stamps on a message of this kind.
     fn code(self) -> u32 {
         match self {
+            MetricKind::Cpu => Self::CPU_CODE,
             MetricKind::MemoryLoad => Self::MEMORY_LOAD_CODE,
+            MetricKind::Network => Self::NETWORK_CODE,
         }
     }
 
@@ -59,8 +67,19 @@ impl MetricKind {
     /// unrecognized code the handler should ignore.
     fn from_code(code: u32) -> Option<MetricKind> {
         match code {
+            Self::CPU_CODE => Some(MetricKind::Cpu),
             Self::MEMORY_LOAD_CODE => Some(MetricKind::MemoryLoad),
+            Self::NETWORK_CODE => Some(MetricKind::Network),
             _ => None,
+        }
+    }
+
+    /// A short human name for diagnostics, so a lost post names its metric.
+    fn name(self) -> &'static str {
+        match self {
+            MetricKind::Cpu => "cpu",
+            MetricKind::MemoryLoad => "memory-load",
+            MetricKind::Network => "network",
         }
     }
 }
@@ -139,8 +158,8 @@ impl AppState {
     /// Spawn the background workers and hand each to the supervisor. Call after
     /// the windows exist and are shown, so the worker has a live target to wake.
     pub fn spawn_workers(&mut self) -> Result<(), Error> {
-        // Memory load is system-global, so any live UI-thread window serves as
-        // the wakeup target: the message fans out to every bar in
+        // The system metrics are machine-global, so any live UI-thread window
+        // serves as the wakeup target: each message fans out to every bar in
         // `on_worker_message`, not only the one posted to. Post to the first bar
         // (the primary, and the only one today); with no bar there is nothing to
         // update.
@@ -149,24 +168,42 @@ impl AppState {
         };
         let poster: WorkerPoster = bar_instance.handle.worker_poster();
 
+        // Baseline the stateful samplers here on the UI thread, before they move
+        // into the worker. CPU and network are deltas between successive readings,
+        // so the first sample the worker takes is measured against this baseline;
+        // memory is stateless and needs none. Each holds only integers/an
+        // `Instant`, so it crosses to the worker thread cleanly.
+        let mut cpu_sampler = CpuLoadSampler::new();
+        let mut network_sampler = NetworkThroughputSampler::new();
+
         let sample_and_post = move || {
             // The worker body stays windows-rs-free: it samples through the safe
-            // platform accessor and wakes the UI thread through the poster only.
-            let memory_load_percent = sample_system_memory_load();
-            let message = WorkerMessage {
-                code: MetricKind::MemoryLoad.code(),
-                payload: memory_load_percent as usize,
-            };
-            // A failed post is a lost sample — the window is gone at shutdown, or
-            // its queue is momentarily full — never fatal, so log and keep going.
-            let post_result: Result<(), WakeupPostError> = poster.post(message);
-            if let Err(post_error) = post_result {
-                eprintln!("hexway: memory-load sample post failed: {post_error}");
-            }
+            // platform accessors and wakes the UI thread through the poster only.
+            // One tick posts all three metrics, each as its own message under its
+            // code; a lost post is logged and the others still go out.
+            post_metric(
+                &poster,
+                MetricKind::MemoryLoad,
+                sample_system_memory_load() as usize,
+            );
+            post_metric(&poster, MetricKind::Cpu, cpu_sampler.sample() as usize);
+            // The network rate is a `u64`; the message payload is a `usize`, so
+            // this narrows on a 32-bit target. Hexway builds 64-bit only, where
+            // `usize` is 64 bits and the value passes through intact — the receiver
+            // widens it back with `payload as u64`.
+            post_metric(
+                &poster,
+                MetricKind::Network,
+                network_sampler.sample() as usize,
+            );
         };
 
-        let worker = Worker::spawn("memory-load", MEMORY_SAMPLE_INTERVAL, sample_and_post)
-            .map_err(super::Error::from)?;
+        let worker = Worker::spawn(
+            "system-metrics",
+            SYSTEM_METRICS_SAMPLE_INTERVAL,
+            sample_and_post,
+        )
+        .map_err(super::Error::from)?;
         self.workers.add(worker);
         Ok(())
     }
@@ -206,16 +243,19 @@ impl WindowEventHandler for AppState {
         let Some(metric_kind) = MetricKind::from_code(message.code) else {
             return;
         };
-        match metric_kind {
-            MetricKind::MemoryLoad => {
-                let memory_load_percent = message.payload as u8;
-                // Fan out to every bar that shows the metric (one today, written
-                // for N) and repaint each so the new value appears next frame.
-                for bar_instance in &self.bars {
-                    bar_instance.bar.set_memory_load(memory_load_percent);
-                    bar_instance.handle.invalidate_all();
+        // Fan out to every bar that shows the metric (one today, written for N):
+        // decode the payload into the metric's typed setter, then repaint each bar
+        // so the new value appears next frame. The setters take raw scalars, so
+        // `ui`'s metric-sample type stays out of `app`.
+        for bar_instance in &self.bars {
+            match metric_kind {
+                MetricKind::Cpu => bar_instance.bar.set_cpu_load(message.payload as u8),
+                MetricKind::MemoryLoad => bar_instance.bar.set_memory_load(message.payload as u8),
+                MetricKind::Network => {
+                    bar_instance.bar.set_network_rate(message.payload as u64)
                 }
             }
+            bar_instance.handle.invalidate_all();
         }
     }
 
@@ -360,6 +400,21 @@ impl BarInstance {
 // ###########
 // # Helpers #
 // ###########
+
+/// Post one metric sample to the UI thread under its wire code, logging a lost
+/// post rather than failing. A dropped sample is harmless — the window is gone at
+/// shutdown, or its queue is momentarily full — and never fatal, so the worker
+/// logs it and carries on to the next metric and the next tick.
+fn post_metric(poster: &WorkerPoster, kind: MetricKind, payload: usize) {
+    let message = WorkerMessage {
+        code: kind.code(),
+        payload,
+    };
+    let post_result: Result<(), WakeupPostError> = poster.post(message);
+    if let Err(post_error) = post_result {
+        eprintln!("hexway: {} sample post failed: {post_error}", kind.name());
+    }
+}
 
 /// The default docking configuration: a bottom bar enabled on the primary
 /// monitor only. Built for every monitor so the model stays N-monitor-ready.
