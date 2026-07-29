@@ -95,4 +95,26 @@ impl DockingConfiguration {
     pub fn preferences(&self) -> &[MonitorDockingPreference] {
         &self.preferences
     }
+
+    /// The preference for a monitor, falling back to the derived default when the
+    /// file names no preference for it. The fallback is the same rule the bar used
+    /// before docking was persisted — bottom edge, a bar enabled only on the
+    /// primary monitor — so a monitor absent from the file behaves exactly as it
+    /// did with no config at all (it gets the default preference, it is not
+    /// skipped). This keeps the fallback policy here, so the app never re-derives
+    /// it, and a stale entry for a disconnected monitor simply never matches.
+    pub fn preference_or_default(
+        &self,
+        monitor_device_name: &str,
+        is_primary: bool,
+    ) -> MonitorDockingPreference {
+        match self.preference_for(monitor_device_name) {
+            Some(preference) => preference.clone(),
+            None => MonitorDockingPreference::new(
+                monitor_device_name.to_owned(),
+                DockEdge::DEFAULT,
+                is_primary,
+            ),
+        }
+    }
 }

@@ -24,11 +24,13 @@ pub struct WidgetState {
 
 /// What a completed click on a widget asks the application to do. The widget only
 /// describes the intent; `app` performs it and `platform` holds the actual call,
-/// so `ui` stays side-effect-free.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// so `ui` stays side-effect-free. The launch target is an owned `String`: it
+/// comes from the user's config, not a compile-time literal, and `app` consumes
+/// it after the widget borrow ends — hence not `Copy`.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum WidgetAction {
     None,
-    LaunchApplication { target: &'static str },
+    LaunchApplication { target: String },
 }
 
 // ##########

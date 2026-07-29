@@ -7,7 +7,7 @@ use std::time::Duration;
 
 // -- Crate Imports --
 use super::workers::{Worker, WorkerSupervisor};
-use crate::config::{DockEdge, DockingConfiguration, MonitorDockingPreference};
+use crate::config::{AppConfig, DockEdge, LauncherConfig};
 use crate::error::Error;
 use crate::platform::{
     AppbarReservation, CpuLoadSampler, Monitor, MouseButton, MouseEvent, NetworkThroughputSampler,
@@ -18,18 +18,9 @@ use crate::platform::{
 use crate::render::{DpiScale, RenderDevice, TextCore, WindowSurface};
 use crate::ui::{Bar, PointerEvent, WidgetAction};
 
-/// The bar's cross-axis thickness in logical pixels (DIPs). Converted to physical
-/// pixels per monitor via the DPI scale, so it holds its apparent size at any
-/// display scale.
-const BAR_THICKNESS_LOGICAL_PIXELS: f32 = 48.0;
-
 /// The clock's repeating timer and its one-second period.
 const CLOCK_TIMER: TimerId = TimerId(1);
 const CLOCK_TICK: Duration = Duration::from_secs(1);
-
-/// How often the system-metrics worker samples and posts — about once a second,
-/// in time with the clock so every readout refreshes at the same visible cadence.
-const SYSTEM_METRICS_SAMPLE_INTERVAL: Duration = Duration::from_secs(1);
 
 // ###############
 // # Metric kind #
@@ -97,12 +88,10 @@ pub struct AppState {
                   reconfiguration and per-monitor lookup in later phases"
     )]
     monitors: Vec<Monitor>,
-    #[expect(
-        dead_code,
-        reason = "AppState owns the docking config per the M0 design; it becomes \
-                  user-editable and re-applied in M5"
-    )]
-    docking_configuration: DockingConfiguration,
+    /// The loaded configuration, retained past construction because a background
+    /// worker is spawned after the windows exist and needs the sample interval
+    /// then. The bar/docking/launcher values are consumed during construction.
+    config: AppConfig,
     render_device: RenderDevice,
     /// The background workers, declared before `bars` on purpose: fields drop in
     /// declaration order, so every worker is stopped and joined before any bar
@@ -114,30 +103,38 @@ pub struct AppState {
 }
 
 impl AppState {
-    /// Build the application state and its bars. Constructs one bar per monitor
-    /// whose docking preference is enabled — M0 enables only the primary.
-    pub fn new(monitors: Vec<Monitor>) -> Result<AppState, Error> {
+    /// Build the application state and its bars from the loaded config. For each
+    /// monitor, the config's docking preference is merged against the derived
+    /// default (a monitor the file does not mention gets a bottom-edge bar,
+    /// enabled iff it is primary — the pre-config behaviour), and a bar is built
+    /// for every preference left enabled.
+    pub fn new(monitors: Vec<Monitor>, config: AppConfig) -> Result<AppState, Error> {
         if monitors.is_empty() {
             return Err(crate::platform::Error::NoMonitorsAvailable.into());
         }
 
-        let docking_configuration = default_docking_configuration(&monitors);
         let render_device = RenderDevice::new()?;
 
         let mut bars = Vec::new();
         for monitor in &monitors {
-            let Some(preference) = docking_configuration.preference_for(&monitor.device_name) else {
-                continue;
-            };
+            let preference = config
+                .docking
+                .preference_or_default(&monitor.device_name, monitor.is_primary);
             if !preference.enabled {
                 continue;
             }
-            bars.push(BarInstance::new(&render_device, monitor, preference.edge)?);
+            bars.push(BarInstance::new(
+                &render_device,
+                monitor,
+                preference.edge,
+                config.bar.thickness_logical_pixels,
+                &config.launcher,
+            )?);
         }
 
         Ok(AppState {
             monitors,
-            docking_configuration,
+            config,
             render_device,
             workers: WorkerSupervisor::new(),
             bars,
@@ -167,6 +164,11 @@ impl AppState {
             return Ok(());
         };
         let poster: WorkerPoster = bar_instance.handle.worker_poster();
+
+        // Read the sampling cadence from the config before the samplers move into
+        // the worker closure below; a `Duration` is `Copy`, so this leaves no
+        // borrow of `self` outstanding across the spawn.
+        let sample_interval = self.config.monitoring.sample_interval;
 
         // Baseline the stateful samplers here on the UI thread, before they move
         // into the worker. CPU and network are deltas between successive readings,
@@ -198,12 +200,8 @@ impl AppState {
             );
         };
 
-        let worker = Worker::spawn(
-            "system-metrics",
-            SYSTEM_METRICS_SAMPLE_INTERVAL,
-            sample_and_post,
-        )
-        .map_err(super::Error::from)?;
+        let worker = Worker::spawn("system-metrics", sample_interval, sample_and_post)
+            .map_err(super::Error::from)?;
         self.workers.add(worker);
         Ok(())
     }
@@ -296,7 +294,7 @@ impl WindowEventHandler for AppState {
         // A completed click hands its intent to the platform launch. A failure is
         // logged and the bar keeps running — never a panic.
         if let WidgetAction::LaunchApplication { target } = outcome.action {
-            if let Err(error) = launch_application(target) {
+            if let Err(error) = launch_application(&target) {
                 eprintln!("hexway: application launch failed: {error}");
             }
         }
@@ -314,7 +312,7 @@ impl WindowEventHandler for AppState {
             // `WM_SIZE` that the re-entrancy guard drops, so we size the surface
             // from the rectangle it returns instead.
             let scale = DpiScale::from_dots_per_inch(dpi);
-            let thickness = scale.logical_to_physical(BAR_THICKNESS_LOGICAL_PIXELS);
+            let thickness = scale.logical_to_physical(bar_instance.thickness_logical);
             let placement = docked_placement(bar_instance.monitor_bounds, bar_instance.edge, thickness);
             let reserved = bar_instance
                 .appbar_reservation
@@ -343,8 +341,8 @@ impl WindowEventHandler for AppState {
 
 /// One monitor's bar and everything that backs it. Field order is its drop
 /// order: the appbar reservation and surface release before the window is
-/// destroyed. `edge`/`monitor_bounds`/`dpi` are retained so a DPI change can
-/// re-derive the placement and detect the scale change.
+/// destroyed. `edge`/`monitor_bounds`/`dpi`/`thickness_logical` are retained so a
+/// DPI change can re-derive the placement and detect the scale change.
 struct BarInstance {
     handle: WindowHandle,
     appbar_reservation: AppbarReservation,
@@ -354,6 +352,10 @@ struct BarInstance {
     edge: DockEdge,
     monitor_bounds: ScreenRectangle,
     dpi: u32,
+    /// The bar's configured cross-axis thickness in logical pixels (DIPs), scaled
+    /// to physical pixels per monitor. Held so a DPI change re-derives the
+    /// placement from the same configured value the bar was built with.
+    thickness_logical: f32,
 }
 
 impl BarInstance {
@@ -361,10 +363,12 @@ impl BarInstance {
         render_device: &RenderDevice,
         monitor: &Monitor,
         edge: DockEdge,
+        thickness_logical: f32,
+        launcher_config: &LauncherConfig,
     ) -> Result<BarInstance, Error> {
         let dpi = monitor.dpi;
         let scale = DpiScale::from_dots_per_inch(dpi);
-        let thickness = scale.logical_to_physical(BAR_THICKNESS_LOGICAL_PIXELS);
+        let thickness = scale.logical_to_physical(thickness_logical);
         let placement = docked_placement(monitor.bounds, edge, thickness);
 
         let window = create_bar_window(placement)?;
@@ -380,11 +384,12 @@ impl BarInstance {
             handle,
             appbar_reservation,
             surface,
-            bar: Bar::new(edge),
+            bar: Bar::new(edge, launcher_config),
             window,
             edge,
             monitor_bounds: monitor.bounds,
             dpi,
+            thickness_logical,
         })
     }
 
@@ -414,20 +419,6 @@ fn post_metric(poster: &WorkerPoster, kind: MetricKind, payload: usize) {
     if let Err(post_error) = post_result {
         eprintln!("hexway: {} sample post failed: {post_error}", kind.name());
     }
-}
-
-/// The default docking configuration: a bottom bar enabled on the primary
-/// monitor only. Built for every monitor so the model stays N-monitor-ready.
-fn default_docking_configuration(monitors: &[Monitor]) -> DockingConfiguration {
-    let mut configuration = DockingConfiguration::new();
-    for monitor in monitors {
-        configuration.set_preference(MonitorDockingPreference::new(
-            monitor.device_name.clone(),
-            DockEdge::DEFAULT,
-            monitor.is_primary,
-        ));
-    }
-    configuration
 }
 
 /// Compute the docked bar rectangle from a monitor's bounds, the edge, and the

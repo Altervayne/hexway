@@ -11,7 +11,7 @@ use std::rc::Rc;
 use super::layout::{Orientation, WidgetPath, Zone, place_widgets};
 use super::widget::{Widget, WidgetAction, WidgetState};
 use super::widgets::{Clock, LauncherButton, MetricReadout, MetricSample, SharedMetric};
-use crate::config::DockEdge;
+use crate::config::{DockEdge, LauncherConfig};
 use crate::render::{Error as RenderError, LogicalPoint, LogicalRect, MeasureContext, RenderContext};
 
 // #####################
@@ -100,8 +100,9 @@ impl Bar {
     /// Build a bar for a dock edge with the current widget set: a launcher in the
     /// Start zone (the conventional launcher position), the CPU, memory, and
     /// network readouts in the Center zone (in that reading order), and a clock in
-    /// the End zone (the conventional clock position).
-    pub fn new(edge: DockEdge) -> Bar {
+    /// the End zone (the conventional clock position). The launcher's label and
+    /// target come from the user's config.
+    pub fn new(edge: DockEdge, launcher_config: &LauncherConfig) -> Bar {
         // Create the three shared metric cells here: the bar keeps the writer end
         // of each in its fields and moves a clone of each into the matching
         // readout, so a later typed setter is visible to that widget's next draw.
@@ -124,7 +125,13 @@ impl Bar {
             placement: Vec::new(),
             metric_cells,
         };
-        bar.add_widget(Zone::Start, Box::new(LauncherButton::new()));
+        bar.add_widget(
+            Zone::Start,
+            Box::new(LauncherButton::new(
+                launcher_config.label.clone(),
+                launcher_config.target.clone(),
+            )),
+        );
         // Center order is CPU, then RAM, then NET.
         bar.add_widget(Zone::Center, Box::new(cpu_readout));
         bar.add_widget(Zone::Center, Box::new(memory_readout));

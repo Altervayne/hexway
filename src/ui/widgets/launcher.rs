@@ -37,30 +37,22 @@ const LAUNCHER_ACCENT_COLOR: Color = Color {
 /// two labels sit with the same rhythm.
 const LAUNCHER_HORIZONTAL_PADDING: f32 = 6.0;
 
-/// The application this button opens. A fixed stand-in for now; a per-user
-/// configurable target arrives with the settings model.
-const LAUNCHER_TARGET: &str = "explorer.exe";
-
-/// The button's visible text. Placeholder copy, meant to be tuned later.
-const LAUNCHER_LABEL: &str = "Files";
-
+/// The button's visible text and the application it opens, both owned so they can
+/// carry the user's configured values rather than compile-time literals.
 pub struct LauncherButton {
-    label: &'static str,
-    target: &'static str,
+    label: String,
+    target: String,
 }
 
 impl LauncherButton {
-    pub fn new() -> LauncherButton {
-        LauncherButton {
-            label: LAUNCHER_LABEL,
-            target: LAUNCHER_TARGET,
-        }
+    pub fn new(label: String, target: String) -> LauncherButton {
+        LauncherButton { label, target }
     }
 }
 
 impl Widget for LauncherButton {
     fn measure(&self, context: &MeasureContext<'_>, available_thickness: f32) -> LogicalSize {
-        let text_size = context.measure_text(self.label, TextStyle::BarPrimary);
+        let text_size = context.measure_text(&self.label, TextStyle::BarPrimary);
         LogicalSize {
             width: text_size.width + LAUNCHER_HORIZONTAL_PADDING * 2.0,
             // Fill the bar's thickness so the label centers within it.
@@ -81,7 +73,7 @@ impl Widget for LauncherButton {
             LAUNCHER_TEXT_COLOR
         };
         context.draw_text(
-            self.label,
+            &self.label,
             TextStyle::BarPrimary,
             bounds,
             color,
@@ -90,8 +82,10 @@ impl Widget for LauncherButton {
     }
 
     fn on_click(&self) -> WidgetAction {
+        // Clone the configured target into the intent: the action outlives this
+        // `&self` borrow, so `app` owns the string it hands to the launcher.
         WidgetAction::LaunchApplication {
-            target: self.target,
+            target: self.target.clone(),
         }
     }
 }
