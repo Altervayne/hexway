@@ -19,7 +19,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CS_HREDRAW, CS_VREDRAW, CreateWindowExW, DestroyWindow, GWLP_USERDATA, GetWindowLongPtrW,
-    GetWindowRect, HWND_TOPMOST, IDC_ARROW, KillTimer, LoadCursorW, RegisterClassExW, SW_HIDE,
+    GetWindowRect, HWND_TOPMOST, IDC_ARROW, LoadCursorW, RegisterClassExW, SW_HIDE,
     SW_SHOW, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SetForegroundWindow, SetTimer, SetWindowLongPtrW,
     SetWindowPos, ShowWindow, WNDCLASSEXW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
     WS_POPUP,
@@ -110,18 +110,6 @@ impl WindowHandle {
             return Err(Error::TimerRegistrationFailed(most_recent_error_code()));
         }
         Ok(())
-    }
-
-    /// Stop a previously started timer.
-    #[expect(
-        dead_code,
-        reason = "paired with start_interval_timer; first used in M0 Task 5"
-    )]
-    pub fn stop_timer(self, timer: TimerId) {
-        // SAFETY: `self.window` is a valid handle owned by this thread.
-        unsafe {
-            let _ = KillTimer(Some(self.window), timer.0);
-        }
     }
 
     /// Reposition and resize the window to `bounds` (physical screen pixels),

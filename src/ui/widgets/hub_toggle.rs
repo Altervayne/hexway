@@ -11,29 +11,6 @@ use crate::render::{
 };
 use crate::ui::widget::{Widget, WidgetAction, WidgetState};
 
-// ===================
-//  Resting label color — the warm off-white the clock uses, so the two bar
-//  labels read as one family when the button is idle.
-// ===================
-const TOGGLE_TEXT_COLOR: Color = Color {
-    red: 0.909_803_9,
-    green: 0.901_960_8,
-    blue: 0.886_274_5,
-    alpha: 1.0,
-};
-
-// ===================
-//  Accent color — Corridor brand orange (#F28C28), reserved for interactive
-//  feedback. Shown while the pointer hovers or presses the button so the user
-//  sees it is live.
-// ===================
-const TOGGLE_ACCENT_COLOR: Color = Color {
-    red: 0.949_019_6,
-    green: 0.549_019_6,
-    blue: 0.156_862_75,
-    alpha: 1.0,
-};
-
 /// Horizontal breathing room around the label, in DIPs. Matches the clock so the
 /// two labels sit with the same rhythm.
 const TOGGLE_HORIZONTAL_PADDING: f32 = 6.0;
@@ -71,9 +48,9 @@ impl Widget for HubToggleButton {
     ) -> Result<(), RenderError> {
         // Light up in the accent while the pointer engages the button.
         let color = if state.hovered || state.pressed {
-            TOGGLE_ACCENT_COLOR
+            Color::ACCENT
         } else {
-            TOGGLE_TEXT_COLOR
+            Color::TEXT
         };
         context.draw_text(
             TOGGLE_LABEL,

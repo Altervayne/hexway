@@ -41,23 +41,7 @@ const SEARCH_ROW_BACKGROUND_COLOR: Color = Color {
 //  Selection wash — the Corridor brand orange (#F28C28) at low alpha, laid behind
 //  the selected row's text so the accent reads as a highlight rather than a slab.
 // ===================
-const SELECTION_WASH_COLOR: Color = Color {
-    red: 0.949_019_6,
-    green: 0.549_019_6,
-    blue: 0.156_862_75,
-    alpha: 0.25,
-};
-
-// ===================
-//  Row and query text — the warm off-white the bar labels use, so hub and bar
-//  read as one family.
-// ===================
-const TEXT_COLOR: Color = Color {
-    red: 0.909_803_9,
-    green: 0.901_960_8,
-    blue: 0.886_274_5,
-    alpha: 1.0,
-};
+const SELECTION_WASH_COLOR: Color = Color::ACCENT.with_alpha(0.25);
 
 // ===================
 //  Dim text — the placeholder prompt shown while the query is empty, muted so it
@@ -341,7 +325,7 @@ impl Hub {
         let (query_text, query_color) = if self.query.is_empty() {
             (SEARCH_PLACEHOLDER, DIM_TEXT_COLOR)
         } else {
-            (self.query.as_str(), TEXT_COLOR)
+            (self.query.as_str(), Color::TEXT)
         };
         context.draw_text(
             query_text,
@@ -399,7 +383,7 @@ impl Hub {
                     &items[item_index].label,
                     TextStyle::BarPrimary,
                     inset_horizontally(row_rect),
-                    TEXT_COLOR,
+                    Color::TEXT,
                     TextAlignment::Leading,
                 )?;
             }

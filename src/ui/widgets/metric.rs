@@ -42,17 +42,6 @@ pub enum MetricSample {
 /// the readout shows as a neutral placeholder.
 pub type SharedMetric = Rc<Cell<Option<MetricSample>>>;
 
-// ===================
-//  Label color — the warm off-white the clock and launcher use, so the bar
-//  labels read as one family. Brand orange stays an interactive accent.
-// ===================
-const METRIC_TEXT_COLOR: Color = Color {
-    red: 0.909_803_9,
-    green: 0.901_960_8,
-    blue: 0.886_274_5,
-    alpha: 1.0,
-};
-
 /// Horizontal breathing room around the label, in DIPs. Matches the clock and
 /// launcher so the bar labels share one rhythm.
 const METRIC_HORIZONTAL_PADDING: f32 = 6.0;
@@ -108,7 +97,7 @@ impl Widget for MetricReadout {
             &self.current_text(),
             TextStyle::BarPrimary,
             bounds,
-            METRIC_TEXT_COLOR,
+            Color::TEXT,
             TextAlignment::Center,
         )
     }

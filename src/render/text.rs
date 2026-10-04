@@ -6,8 +6,8 @@
 use windows::Win32::Graphics::DirectWrite::{
     DWRITE_FACTORY_TYPE_SHARED, DWRITE_FONT_STRETCH_NORMAL, DWRITE_FONT_STYLE_NORMAL,
     DWRITE_FONT_WEIGHT_NORMAL, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, DWRITE_TEXT_ALIGNMENT,
-    DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_TEXT_ALIGNMENT_TRAILING,
-    DWRITE_TEXT_METRICS, DWriteCreateFactory, IDWriteFactory, IDWriteTextFormat, IDWriteTextLayout,
+    DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_TEXT_METRICS,
+    DWriteCreateFactory, IDWriteFactory, IDWriteTextFormat, IDWriteTextLayout,
 };
 use windows::core::w;
 
@@ -38,22 +38,15 @@ pub enum TextStyle {
 /// Horizontal alignment of text within its bounds, along the reading direction.
 /// Vertical alignment is always centered (the bar convention).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[expect(
-    dead_code,
-    reason = "Leading/Trailing are used by positioned widgets in later phases; \
-              M1's clock uses Center"
-)]
 pub enum TextAlignment {
     Leading,
     Center,
-    Trailing,
 }
 
 fn to_dwrite_alignment(alignment: TextAlignment) -> DWRITE_TEXT_ALIGNMENT {
     match alignment {
         TextAlignment::Leading => DWRITE_TEXT_ALIGNMENT_LEADING,
         TextAlignment::Center => DWRITE_TEXT_ALIGNMENT_CENTER,
-        TextAlignment::Trailing => DWRITE_TEXT_ALIGNMENT_TRAILING,
     }
 }
 

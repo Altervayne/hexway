@@ -10,17 +10,6 @@ use crate::render::{
 };
 use crate::ui::widget::{Widget, WidgetState};
 
-// ===================
-//  Clock text color — warm off-white #E8E6E2. Readable on the dark bar; brand
-//  orange stays reserved as an accent for later interactive widgets.
-// ===================
-const CLOCK_TEXT_COLOR: Color = Color {
-    red: 0.909_803_9,
-    green: 0.901_960_8,
-    blue: 0.886_274_5,
-    alpha: 1.0,
-};
-
 /// Horizontal breathing room around the time string, in DIPs.
 const CLOCK_HORIZONTAL_PADDING: f32 = 6.0;
 
@@ -59,7 +48,7 @@ impl Widget for Clock {
             &self.current_text(),
             TextStyle::BarPrimary,
             bounds,
-            CLOCK_TEXT_COLOR,
+            Color::TEXT,
             TextAlignment::Center,
         )
     }

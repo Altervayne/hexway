@@ -1,11 +1,6 @@
 //! Logical geometry in device-independent pixels (DIPs). The UI lays out and
 //! draws in these; physical pixels live only at the platform boundary. The
 //! conversion is per-monitor: `scale = dpi / 96`.
-#![expect(
-    dead_code,
-    reason = "the logical geometry is laid down here in M1 Task 1; it is first \
-              consumed by the DPI-aware surface in M1 Task 3 and the layout in Task 5"
-)]
 
 /// Dots per inch at 100 % scale: 96 DIPs span one inch, so 1 DIP == 1 px there.
 const STANDARD_DOTS_PER_INCH: f32 = 96.0;
@@ -46,15 +41,6 @@ pub struct LogicalRect {
 }
 
 impl LogicalRect {
-    pub fn from_origin_size(origin: LogicalPoint, size: LogicalSize) -> Self {
-        Self {
-            left: origin.x,
-            top: origin.y,
-            right: origin.x + size.width,
-            bottom: origin.y + size.height,
-        }
-    }
-
     pub fn width(&self) -> f32 {
         self.right - self.left
     }
@@ -92,11 +78,6 @@ impl DpiScale {
         Self {
             factor: dots_per_inch as f32 / STANDARD_DOTS_PER_INCH,
         }
-    }
-
-    /// The raw factor (e.g. 1.5 at 144 dpi).
-    pub fn factor(self) -> f32 {
-        self.factor
     }
 
     /// Convert a logical length (DIPs) to physical pixels, rounded to the nearest.

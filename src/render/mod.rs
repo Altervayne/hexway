@@ -8,14 +8,16 @@ use std::error::Error as StandardError;
 use std::fmt::{self, Display, Formatter};
 
 // Submodules.
+mod color;
 mod device;
 mod geometry;
 mod surface;
 mod text;
 
 // Re-exported render API consumed by `app` and the bar drawing in `ui`.
+pub use color::Color;
 pub use device::RenderDevice;
-pub use surface::{Color, RenderContext, WindowSurface};
+pub use surface::{RenderContext, WindowSurface};
 pub use text::{MeasureContext, TextAlignment, TextCore, TextStyle};
 
 // Logical geometry the layers above lay out and draw in.
@@ -30,6 +32,11 @@ pub use geometry::{DpiScale, LogicalPoint, LogicalRect, LogicalSize};
 // Composes into `crate::Error`.
 
 #[derive(Debug)]
+#[expect(
+    clippy::enum_variant_names,
+    reason = "each variant names the render operation that failed, so the shared \
+              suffix carries meaning"
+)]
 pub enum Error {
     DeviceCreationFailed(u32),
     Direct2DInitializationFailed(u32),

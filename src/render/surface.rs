@@ -21,6 +21,7 @@ use windows::Win32::Graphics::Dxgi::IDXGISurface;
 
 // -- Crate Imports --
 use super::Error;
+use super::color::Color;
 use super::device::hresult_code;
 use super::geometry::{DpiScale, LogicalPoint, LogicalRect, LogicalSize};
 use super::text::{TextAlignment, TextCore, TextStyle};
@@ -30,25 +31,16 @@ use crate::platform::{PhysicalPoint, PhysicalSize, WindowHandle};
 //  Brand dark background — warm charcoal #15120E (sRGB), written to a UNORM
 //  target so the 8-bit channel values land exactly.
 // ===================
-const BRAND_DARK_BACKGROUND: D2D1_COLOR_F = D2D1_COLOR_F {
-    r: 0.082_352_94,
-    g: 0.070_588_24,
-    b: 0.054_901_96,
-    a: 1.0,
-};
+const BRAND_DARK_BACKGROUND: D2D1_COLOR_F = to_direct2d_color(Color::BACKGROUND);
 
-// #########
-// # Color #
-// #########
-
-/// A straight-alpha color the layers above pass to drawing calls, so `ui` never
-/// names a windows-rs color type. Components are sRGB in `0.0..=1.0`.
-#[derive(Clone, Copy)]
-pub struct Color {
-    pub red: f32,
-    pub green: f32,
-    pub blue: f32,
-    pub alpha: f32,
+/// The Direct2D color a `Color` draws as, channel for channel.
+const fn to_direct2d_color(color: Color) -> D2D1_COLOR_F {
+    D2D1_COLOR_F {
+        r: color.red,
+        g: color.green,
+        b: color.blue,
+        a: color.alpha,
+    }
 }
 
 // #################
@@ -297,12 +289,7 @@ impl RenderContext<'_> {
         color: Color,
         alignment: TextAlignment,
     ) -> Result<(), Error> {
-        let fill = D2D1_COLOR_F {
-            r: color.red,
-            g: color.green,
-            b: color.blue,
-            a: color.alpha,
-        };
+        let fill = to_direct2d_color(color);
         // SAFETY: a solid brush on the bound device context.
         let brush = unsafe { self.context.CreateSolidColorBrush(&fill, None) }
             .map_err(|error| Error::DrawFailed(hresult_code(&error)))?;
@@ -332,12 +319,7 @@ impl RenderContext<'_> {
     /// non-text drawing primitive: panel backgrounds, the search row, and the
     /// selection highlight are all solid rectangles.
     pub fn fill_rect(&mut self, bounds: LogicalRect, color: Color) -> Result<(), Error> {
-        let fill = D2D1_COLOR_F {
-            r: color.red,
-            g: color.green,
-            b: color.blue,
-            a: color.alpha,
-        };
+        let fill = to_direct2d_color(color);
         // SAFETY: a solid brush on the bound device context.
         let brush = unsafe { self.context.CreateSolidColorBrush(&fill, None) }
             .map_err(|error| Error::DrawFailed(hresult_code(&error)))?;

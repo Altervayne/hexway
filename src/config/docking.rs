@@ -2,11 +2,6 @@
 //! Pure data: each monitor can carry its own edge and enabled state, keyed by
 //! device name so it correlates with an enumerated monitor without depending on
 //! the platform layer.
-#![expect(
-    dead_code,
-    reason = "the docking model is laid down here in M0 Task 2; it is first \
-              consumed by AppState in M0 Task 5"
-)]
 
 // #############
 // # Dock edge #
@@ -89,11 +84,6 @@ impl DockingConfiguration {
         self.preferences
             .iter()
             .find(|candidate| candidate.monitor_device_name == monitor_device_name)
-    }
-
-    /// All configured preferences, in insertion order.
-    pub fn preferences(&self) -> &[MonitorDockingPreference] {
-        &self.preferences
     }
 
     /// The preference for a monitor, falling back to the derived default when the
