@@ -11,16 +11,20 @@ use std::fmt::{self, Display, Formatter};
 // -- Windows Imports --
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{BeginPaint, EndPaint, PAINTSTRUCT};
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    VIRTUAL_KEY, VK_BACK, VK_DOWN, VK_ESCAPE, VK_RETURN, VK_UP,
+};
 use windows::Win32::UI::WindowsAndMessaging::{
     DefWindowProcW, DispatchMessageW, GWLP_USERDATA, GetMessageW, GetWindowLongPtrW, MSG,
     PostMessageW, PostQuitMessage, SWP_NOACTIVATE, SWP_NOZORDER, SetWindowLongPtrW, SetWindowPos,
-    TranslateMessage, WM_APP, WM_DESTROY, WM_DPICHANGED, WM_LBUTTONDOWN, WM_LBUTTONUP,
-    WM_MOUSEMOVE, WM_NCDESTROY, WM_PAINT, WM_SIZE, WM_TIMER,
+    TranslateMessage, WA_INACTIVE, WM_ACTIVATE, WM_APP, WM_CHAR, WM_DESTROY, WM_DPICHANGED,
+    WM_KEYDOWN, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCDESTROY, WM_PAINT,
+    WM_SIZE, WM_TIMER,
 };
 
 // -- Crate Imports --
 use super::appbar::reposition_appbar;
-use super::input::{MouseButton, MouseEvent, PhysicalPoint};
+use super::input::{Key, KeyEvent, MouseButton, MouseEvent, PhysicalPoint};
 use super::window::{
     PhysicalSize, TimerId, WindowHandle, WindowState, arm_mouse_leave_tracking, capture_mouse,
     disarm_mouse_leave_tracking, release_mouse_capture, window_state_mut,
@@ -158,9 +162,27 @@ pub trait WindowEventHandler {
     /// The window's client area changed size and/or DPI (resolution change,
     /// appbar reposition, or a DPI change via `WM_DPICHANGED`'s reposition).
     fn on_resize(&mut self, window: WindowHandle, physical_size: PhysicalSize, dpi: u32);
-    /// The pointer moved, entered a button, left the client area, or clicked.
-    /// The position is physical client pixels; the layer above converts to DIPs.
+    /// The pointer moved, entered a button, left the client area, clicked, or
+    /// turned the wheel. The position is physical pixels — client-space for every
+    /// variant except `Wheel`, whose position is screen-space; the layer above
+    /// converts as needed.
     fn on_mouse_input(&mut self, window: WindowHandle, event: MouseEvent);
+    /// A keyboard interaction reached `window`: a resolved character (from
+    /// `WM_CHAR`) or a recognized command key (from `WM_KEYDOWN`). Only the
+    /// focused hub receives these; the no-activate bars never do.
+    fn on_key_input(&mut self, window: WindowHandle, event: KeyEvent);
+    /// Activation crossed into or out of `window`. `becoming_active` is true when
+    /// this window is gaining activation, false when losing it. `other` is the
+    /// window on the far side of the swap — the one deactivated when this window
+    /// activates, or activated when it deactivates — if any (it can be a
+    /// foreign-process window or none). The hub reads `other` to tell an
+    /// activation handed to one of its own bars from a genuine focus loss.
+    fn on_activation_changed(
+        &mut self,
+        window: WindowHandle,
+        becoming_active: bool,
+        other: Option<WindowHandle>,
+    );
 }
 
 type HandlerPointer = *mut (dyn WindowEventHandler + 'static);
@@ -322,6 +344,96 @@ pub(super) extern "system" fn window_procedure(
             disarm_mouse_leave_tracking(window);
             with_current_handler(|handler| {
                 handler.on_mouse_input(WindowHandle::from_raw(window), MouseEvent::Exited);
+            });
+            LRESULT(0)
+        }
+        WM_MOUSEWHEEL => {
+            // The signed wheel movement is the high word of `wparam` (a multiple
+            // of 120 per detent, positive away from the user). Sign-extend it.
+            let delta = (wparam.0 >> 16) as i16 as i32;
+            // Unlike the move/click messages, WM_MOUSEWHEEL reports its position in
+            // SCREEN coordinates, not client coordinates. The hub scrolls by
+            // `delta` and ignores the position; it is decoded into the same
+            // PhysicalPoint shape for a uniform event, and a caller that needs
+            // client space must map it itself.
+            let position = mouse_position_from(lparam);
+            with_current_handler(|handler| {
+                handler.on_mouse_input(
+                    WindowHandle::from_raw(window),
+                    MouseEvent::Wheel { delta, position },
+                );
+            });
+            LRESULT(0)
+        }
+        WM_KEYDOWN => {
+            // Recognize only the five command keys; every other key is left to
+            // DefWindowProcW below so TranslateMessage still turns it into its text
+            // WM_CHAR — mapping letters here would swallow the character.
+            let command_key = match VIRTUAL_KEY(wparam.0 as u16) {
+                VK_ESCAPE => Some(Key::Escape),
+                VK_RETURN => Some(Key::Enter),
+                VK_UP => Some(Key::ArrowUp),
+                VK_DOWN => Some(Key::ArrowDown),
+                VK_BACK => Some(Key::Backspace),
+                _ => None,
+            };
+            match command_key {
+                Some(key) => {
+                    with_current_handler(|handler| {
+                        handler
+                            .on_key_input(WindowHandle::from_raw(window), KeyEvent::Pressed(key));
+                    });
+                    LRESULT(0)
+                }
+                // Not a command key: fall through so this keystroke still produces
+                // its character on the following WM_CHAR.
+                None => unsafe { DefWindowProcW(window, message, wparam, lparam) },
+            }
+        }
+        WM_CHAR => {
+            // Control-char trap: TranslateMessage also emits a WM_CHAR for Enter,
+            // Esc, Backspace, and Tab, whose code units are C0 controls (< 0x20) or
+            // DEL (0x7F). Those keys are commands handled on WM_KEYDOWN, so letting
+            // them through would corrupt the query the moment one is pressed —
+            // reject every control unit here, the keyboard analogue of the
+            // bar_origin trap `to_bar_local` guards against: a silent miss that
+            // passes until exactly those keys are typed. Only a printable scalar
+            // survives; a lone surrogate or otherwise invalid scalar decodes to
+            // None and is dropped (surrogate-pair input is out of scope).
+            let code_unit = wparam.0 as u32;
+            if code_unit >= 0x20 && code_unit != 0x7F {
+                if let Some(character) = char::from_u32(code_unit) {
+                    with_current_handler(|handler| {
+                        handler.on_key_input(
+                            WindowHandle::from_raw(window),
+                            KeyEvent::Character(character),
+                        );
+                    });
+                }
+            }
+            LRESULT(0)
+        }
+        WM_ACTIVATE => {
+            // The low word of `wparam` is the activation state: WA_INACTIVE means
+            // this window is losing activation, WA_ACTIVE/WA_CLICKACTIVE that it is
+            // gaining it. The high word (a minimize flag) is irrelevant here.
+            let becoming_active = (wparam.0 & 0xFFFF) as u32 != WA_INACTIVE;
+            // `lparam` carries the *other* window in the swap — the one being
+            // deactivated when we activate, or activated when we deactivate. It is
+            // null when activation crosses to no window (or none we can name), so a
+            // null handle surfaces as `None` rather than a bogus zero handle.
+            let other_window = HWND(lparam.0 as *mut core::ffi::c_void);
+            let other = if other_window.0.is_null() {
+                None
+            } else {
+                Some(WindowHandle::from_raw(other_window))
+            };
+            with_current_handler(|handler| {
+                handler.on_activation_changed(
+                    WindowHandle::from_raw(window),
+                    becoming_active,
+                    other,
+                );
             });
             LRESULT(0)
         }

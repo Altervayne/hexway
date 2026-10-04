@@ -15,10 +15,19 @@ mod docking;
 mod ini;
 
 // The persisted model, assembled by the loader and mapped outward by `AppState`
-// at construction. `LauncherConfig` is re-exported because the bar builds its
-// launcher widget straight from it; `BarConfig`/`MonitoringConfig` are reached
-// through `AppConfig`'s fields, so they need no separate re-export.
-pub use app_config::{AppConfig, LauncherConfig};
+// at construction. `BarConfig`/`MonitoringConfig` are reached through
+// `AppConfig`'s fields, so they need no separate re-export.
+pub use app_config::AppConfig;
+
+// `LauncherConfig` and its `LauncherEntry` back the hub's item list, which the
+// application builds from config. They are re-exported both because they are
+// `AppConfig::launcher`'s public type (so they must be reachable) and for that
+// coming hub wiring — which does not consume them by name yet.
+#[expect(
+    unused_imports,
+    reason = "re-exported for the hub's launcher items, which are not built yet"
+)]
+pub use app_config::{LauncherConfig, LauncherEntry};
 
 // `DockEdge` is shared: `AppState` reads it per monitor and the platform appbar
 // maps it to an `ABE_*` edge. The preference types stay internal — `AppState`

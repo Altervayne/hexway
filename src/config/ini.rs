@@ -16,7 +16,7 @@ use std::fmt::{self, Display, Formatter};
 use std::time::Duration;
 
 // -- Crate Imports --
-use super::app_config::{AppConfig, BarConfig, LauncherConfig, MonitoringConfig};
+use super::app_config::{AppConfig, BarConfig, LauncherConfig, LauncherEntry, MonitoringConfig};
 use super::docking::{DockEdge, DockingConfiguration, MonitorDockingPreference};
 
 // ##############
@@ -145,10 +145,14 @@ fn is_comment_line(trimmed_line: &str) -> bool {
 // #######################
 
 // The reserved section names. Every other header names a monitor by device name,
-// so these three words are the only ones the mapping treats as scalar settings.
+// so these words are the only ones the mapping treats as anything but a monitor.
 const SECTION_BAR: &str = "bar";
 const SECTION_LAUNCHER: &str = "launcher";
 const SECTION_MONITORING: &str = "monitoring";
+
+// The prefix of a named launcher-entry section (`[launcher.Terminal]`). The text
+// after it is the entry's default label.
+const LAUNCHER_SECTION_PREFIX: &str = "launcher.";
 
 // The keys within the reserved sections.
 const KEY_THICKNESS: &str = "thickness_logical_pixels";
@@ -168,30 +172,67 @@ pub(super) fn parse_app_config(contents: &str) -> Result<AppConfig, Error> {
     Ok(map_document(&document))
 }
 
-/// Map a parsed document into the typed config, field by field.
+/// Map a parsed document into the typed config, field by field. Sections are
+/// classified in one pass: the scalar `[bar]`/`[monitoring]` sections are mapped
+/// on their own below, launcher sections build the entry list, and every other
+/// header names a monitor.
 fn map_document(document: &IniDocument) -> AppConfig {
     let mut docking = DockingConfiguration::new();
+    let mut launcher_entries: Vec<LauncherEntry> = Vec::new();
+    let mut saw_launcher_section = false;
+
     for section in document.sections() {
-        // The leading nameless section and the three reserved scalar sections are
-        // not monitors; every remaining header names a monitor by device name.
-        if section.name.is_empty() || is_reserved_section(&section.name) {
+        // The leading nameless section and the scalar bar/monitoring sections are
+        // handled separately; skip them in this classifying pass.
+        if section.name.is_empty() || is_reserved_scalar_section(&section.name) {
             continue;
         }
+        // A launcher section is tested BEFORE the monitor fallback so a
+        // `[launcher.<name>]` header can never be mistaken for a monitor device
+        // name. Device names begin with `\\`, so the two ranges never actually
+        // collide — but resolving the classifier in this order is what makes that
+        // guarantee explicit rather than incidental.
+        if is_launcher_section(&section.name) {
+            saw_launcher_section = true;
+            if let Some(entry) = map_launcher_entry(section) {
+                launcher_entries.push(entry);
+            }
+            continue;
+        }
+        // Every remaining header names a monitor by device name.
         docking.set_preference(map_docking_preference(section));
     }
+
+    // No launcher section at all keeps the single default entry (behaviour with no
+    // launcher config is unchanged); launcher sections that were all target-less
+    // leave an empty list, honouring the user's opt-out instead of restoring the
+    // default they clearly meant to replace.
+    let launcher = if saw_launcher_section {
+        LauncherConfig {
+            entries: launcher_entries,
+        }
+    } else {
+        LauncherConfig::default()
+    };
 
     AppConfig {
         bar: map_bar(document.section(SECTION_BAR)),
         docking,
-        launcher: map_launcher(document.section(SECTION_LAUNCHER)),
+        launcher,
         monitoring: map_monitoring(document.section(SECTION_MONITORING)),
     }
 }
 
-/// Whether a section name is one of the reserved scalar sections rather than a
-/// monitor device name.
-fn is_reserved_section(name: &str) -> bool {
-    name == SECTION_BAR || name == SECTION_LAUNCHER || name == SECTION_MONITORING
+/// Whether a section name is one of the scalar reserved sections (`[bar]` or
+/// `[monitoring]`) rather than a launcher section or a monitor device name.
+fn is_reserved_scalar_section(name: &str) -> bool {
+    name == SECTION_BAR || name == SECTION_MONITORING
+}
+
+/// Whether a section name is the bare `[launcher]` or a named `[launcher.<name>]`
+/// entry.
+fn is_launcher_section(name: &str) -> bool {
+    name == SECTION_LAUNCHER || name.starts_with(LAUNCHER_SECTION_PREFIX)
 }
 
 /// Map the `[bar]` section, clamping the thickness into its sane range and
@@ -210,16 +251,41 @@ fn map_bar(section: Option<&IniSection>) -> BarConfig {
     }
 }
 
-/// Map the `[launcher]` section, treating an absent or blank value as the
-/// default — a launcher with no target could launch nothing and one with no label
-/// would draw nothing.
-fn map_launcher(section: Option<&IniSection>) -> LauncherConfig {
-    LauncherConfig {
-        label: non_empty_value(section, KEY_LABEL)
-            .unwrap_or_else(|| LauncherConfig::DEFAULT_LABEL.to_owned()),
-        target: non_empty_value(section, KEY_TARGET)
-            .unwrap_or_else(|| LauncherConfig::DEFAULT_TARGET.to_owned()),
+/// Map one launcher section into an entry, or `None` when it carries nothing to
+/// launch. The bare `[launcher]` and the named `[launcher.<name>]` forms differ
+/// only in how a missing value is filled:
+///
+/// - The bare `[launcher]` is the earlier single-launcher form and keeps its
+///   full back-compat: a blank or missing label and target both fall back to the
+///   shipped defaults, so it always yields exactly one entry.
+/// - A named `[launcher.<name>]` requires a target — a row that opens nothing is
+///   dropped rather than drawn as a dead button — and defaults its label to the
+///   `<name>` after `launcher.`.
+fn map_launcher_entry(section: &IniSection) -> Option<LauncherEntry> {
+    let label_value = non_empty_value(Some(section), KEY_LABEL);
+    let target_value = non_empty_value(Some(section), KEY_TARGET);
+
+    if section.name == SECTION_LAUNCHER {
+        Some(LauncherEntry {
+            label: label_value.unwrap_or_else(|| LauncherEntry::DEFAULT_LABEL.to_owned()),
+            target: target_value.unwrap_or_else(|| LauncherEntry::DEFAULT_TARGET.to_owned()),
+        })
+    } else {
+        let target = target_value?;
+        let label = label_value.unwrap_or_else(|| default_launcher_label(&section.name));
+        Some(LauncherEntry { label, target })
     }
+}
+
+/// The default label for a named launcher section: the text after `launcher.`
+/// (`[launcher.Terminal]` → "Terminal"), falling back to the shipped default for
+/// the degenerate empty suffix.
+fn default_launcher_label(section_name: &str) -> String {
+    section_name
+        .strip_prefix(LAUNCHER_SECTION_PREFIX)
+        .filter(|suffix| !suffix.is_empty())
+        .unwrap_or(LauncherEntry::DEFAULT_LABEL)
+        .to_owned()
 }
 
 /// Map the `[monitoring]` section, reading the interval as whole milliseconds and
@@ -333,7 +399,7 @@ impl StandardError for Error {}
 #[cfg(test)]
 mod tests {
     use super::{
-        AppConfig, BarConfig, DockEdge, DockingConfiguration, Error, LauncherConfig,
+        AppConfig, BarConfig, DockEdge, DockingConfiguration, Error, LauncherConfig, LauncherEntry,
         MonitorDockingPreference, MonitoringConfig, parse, parse_app_config,
     };
     use std::time::Duration;
@@ -416,8 +482,94 @@ mod tests {
 
     #[test]
     fn blank_launcher_values_fall_back_to_defaults() {
+        // The bare `[launcher]` keeps its full back-compat: blank label and target
+        // both fall back to the shipped defaults, yielding the single default entry.
         let config = parse_app_config("[launcher]\nlabel =\ntarget =\n").unwrap();
         assert_eq!(config.launcher, LauncherConfig::default());
+    }
+
+    #[test]
+    fn bare_launcher_section_maps_to_single_entry() {
+        let config = parse_app_config("[launcher]\nlabel = Terminal\ntarget = wt.exe\n").unwrap();
+        assert_eq!(
+            config.launcher.entries,
+            vec![LauncherEntry {
+                label: "Terminal".to_owned(),
+                target: "wt.exe".to_owned(),
+            }]
+        );
+    }
+
+    #[test]
+    fn named_launcher_sections_map_to_entries_in_file_order() {
+        // Two named entries: the first omits its label, so it defaults to the
+        // section-name suffix ("Files"); the second names its own. File order is
+        // display order.
+        let contents = "[launcher.Files]\n\
+                        target = explorer.exe\n\
+                        \n\
+                        [launcher.Terminal]\n\
+                        label = Windows Terminal\n\
+                        target = wt.exe\n";
+        let config = parse_app_config(contents).unwrap();
+        assert_eq!(
+            config.launcher.entries,
+            vec![
+                LauncherEntry {
+                    label: "Files".to_owned(),
+                    target: "explorer.exe".to_owned(),
+                },
+                LauncherEntry {
+                    label: "Windows Terminal".to_owned(),
+                    target: "wt.exe".to_owned(),
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn named_launcher_entry_without_target_is_dropped() {
+        // A named entry with a blank target opens nothing, so it is dropped; the
+        // valid entry beside it survives.
+        let contents = "[launcher.Broken]\n\
+                        label = Nope\n\
+                        target =\n\
+                        \n\
+                        [launcher.Good]\n\
+                        target = wt.exe\n";
+        let config = parse_app_config(contents).unwrap();
+        assert_eq!(
+            config.launcher.entries,
+            vec![LauncherEntry {
+                label: "Good".to_owned(),
+                target: "wt.exe".to_owned(),
+            }]
+        );
+    }
+
+    #[test]
+    fn all_target_less_launcher_sections_yield_no_entries() {
+        // Named launcher sections that all lack a target, with no bare `[launcher]`
+        // fallback, leave an empty list — the user opted out of the default rather
+        // than silently getting it back.
+        let config = parse_app_config("[launcher.Broken]\nlabel = Nope\n").unwrap();
+        assert!(config.launcher.entries.is_empty());
+    }
+
+    #[test]
+    fn launcher_section_is_not_a_docking_preference() {
+        // The M5-regression guard: a `[launcher.Files]` header is classified as a
+        // launcher entry, never as a monitor docking preference for the bogus name
+        // "launcher.Files".
+        let config = parse_app_config("[launcher.Files]\ntarget = explorer.exe\n").unwrap();
+        assert_eq!(
+            config.launcher.entries,
+            vec![LauncherEntry {
+                label: "Files".to_owned(),
+                target: "explorer.exe".to_owned(),
+            }]
+        );
+        assert!(config.docking.preference_for("launcher.Files").is_none());
     }
 
     #[test]
@@ -519,8 +671,10 @@ mod tests {
             },
             docking,
             launcher: LauncherConfig {
-                label: "Terminal".to_owned(),
-                target: "wt.exe".to_owned(),
+                entries: vec![LauncherEntry {
+                    label: "Terminal".to_owned(),
+                    target: "wt.exe".to_owned(),
+                }],
             },
             monitoring: MonitoringConfig {
                 sample_interval: Duration::from_millis(500),

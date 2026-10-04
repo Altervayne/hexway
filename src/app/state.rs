@@ -7,16 +7,27 @@ use std::time::Duration;
 
 // -- Crate Imports --
 use super::workers::{Worker, WorkerSupervisor};
-use crate::config::{AppConfig, DockEdge, LauncherConfig};
+use crate::config::{AppConfig, DockEdge};
 use crate::error::Error;
 use crate::platform::{
-    AppbarReservation, CpuLoadSampler, Monitor, MouseButton, MouseEvent, NetworkThroughputSampler,
-    PhysicalSize, ScreenRectangle, TimerId, WakeupPostError, Window, WindowEventHandler,
-    WindowHandle, WorkerMessage, WorkerPoster, create_bar_window, launch_application,
-    reserve_appbar_space, sample_system_memory_load,
+    AppbarReservation, CpuLoadSampler, Key, KeyEvent, Monitor, MouseButton, MouseEvent,
+    NetworkThroughputSampler, PhysicalSize, ScreenRectangle, TimerId, WakeupPostError, Window,
+    WindowEventHandler, WindowHandle, WorkerMessage, WorkerPoster, create_bar_window,
+    create_popup_window, launch_application, lock_workstation, reserve_appbar_space,
+    sample_system_memory_load,
 };
-use crate::render::{DpiScale, RenderDevice, TextCore, WindowSurface};
-use crate::ui::{Bar, PointerEvent, WidgetAction};
+use crate::render::{DpiScale, LogicalRect, RenderDevice, TextCore, WindowSurface};
+use crate::ui::{
+    Bar, Hub, HubItem, HubKey, HubKeyEvent, HubPointerEvent, PointerEvent, QuickAction, WidgetAction,
+};
+
+// ===================
+//  The command hub's fixed size in logical pixels (DIPs), converted to physical
+//  pixels per monitor at open time. A comfortable palette: wide enough for
+//  labels, tall enough for a useful run of rows before scrolling.
+// ===================
+const HUB_WIDTH_LOGICAL: f32 = 360.0;
+const HUB_HEIGHT_LOGICAL: f32 = 420.0;
 
 /// The clock's repeating timer and its one-second period.
 const CLOCK_TIMER: TimerId = TimerId(1);
@@ -90,9 +101,14 @@ pub struct AppState {
     monitors: Vec<Monitor>,
     /// The loaded configuration, retained past construction because a background
     /// worker is spawned after the windows exist and needs the sample interval
-    /// then. The bar/docking/launcher values are consumed during construction.
+    /// then, and the hub refills its item list from the launcher entries on each
+    /// open.
     config: AppConfig,
     render_device: RenderDevice,
+    /// The command hub: a single create-once popup, hidden until the Start button
+    /// opens it. It shares the one `RenderDevice`, so it is one more surface, not a
+    /// second device.
+    hub: HubInstance,
     /// The background workers, declared before `bars` on purpose: fields drop in
     /// declaration order, so every worker is stopped and joined before any bar
     /// window is destroyed. A worker never touches a bar, but this makes the
@@ -128,14 +144,16 @@ impl AppState {
                 monitor,
                 preference.edge,
                 config.bar.thickness_logical_pixels,
-                &config.launcher,
             )?);
         }
+
+        let hub = HubInstance::new(&render_device, &monitors, &config)?;
 
         Ok(AppState {
             monitors,
             config,
             render_device,
+            hub,
             workers: WorkerSupervisor::new(),
             bars,
         })
@@ -211,20 +229,209 @@ impl AppState {
             .iter_mut()
             .find(|bar_instance| bar_instance.handle == window)
     }
+
+    /// Perform one widget/hub action. The single side-effect site: the bar's
+    /// clicks (minus the hub toggle, handled at its click site) and the hub's key
+    /// and click outcomes all route here. Every arm swallows and logs its failure
+    /// so a bad launch never panics the UI. `OpenCommandHub` is not run here — it
+    /// needs the click's anchor and owning bar, so the bar's click site opens it.
+    fn dispatch_action(&self, action: WidgetAction) {
+        match action {
+            WidgetAction::None => {}
+            WidgetAction::LaunchApplication { target } => {
+                if let Err(error) = launch_application(&target) {
+                    eprintln!("hexway: application launch failed: {error}");
+                }
+            }
+            WidgetAction::RunQuickAction(QuickAction::Lock) => {
+                if let Err(error) = lock_workstation() {
+                    eprintln!("hexway: workstation lock failed: {error}");
+                }
+            }
+            WidgetAction::RunQuickAction(QuickAction::OpenSettings) => {
+                // The Settings app opens through the shell like any other target,
+                // via its `ms-settings:` protocol — no dedicated platform call.
+                if let Err(error) = launch_application("ms-settings:") {
+                    eprintln!("hexway: settings launch failed: {error}");
+                }
+            }
+            WidgetAction::RunQuickAction(QuickAction::OpenHexwayConfig) => {
+                // Open Hexway's own config file in whatever the shell associates
+                // with it. With no resolvable path (APPDATA unset) there is nothing
+                // to open, so log and move on.
+                match crate::config::default_config_path() {
+                    Some(path) => {
+                        if let Err(error) = launch_application(&path.to_string_lossy()) {
+                            eprintln!("hexway: config open failed: {error}");
+                        }
+                    }
+                    None => eprintln!("hexway: no config path to open (APPDATA unset)"),
+                }
+            }
+            WidgetAction::OpenCommandHub => {
+                // Reaching here would mean an OpenCommandHub arrived without the
+                // click context needed to place the popup; ignore it rather than
+                // open a hub anchored to nothing.
+            }
+        }
+    }
+
+    /// Open the hub anchored to the Start button of the bar it was clicked on. The
+    /// `anchor` is that button's bar-local rectangle; without it there is nothing
+    /// to place against. The popup is repositioned, resized, filled from the
+    /// current config, shown activated, and given keyboard focus.
+    fn open_hub(&mut self, bar_window: WindowHandle, anchor: Option<LogicalRect>) {
+        let Some(anchor) = anchor else {
+            return;
+        };
+        // Read the owning bar's geometry as plain values, so its borrow ends before
+        // the hub is mutated below.
+        let Some((dpi, edge, work_area)) = self
+            .bars
+            .iter()
+            .find(|bar_instance| bar_instance.handle == bar_window)
+            .map(|bar_instance| (bar_instance.dpi, bar_instance.edge, bar_instance.work_area))
+        else {
+            return;
+        };
+
+        let bar_screen_bounds = bar_window.screen_bounds();
+        let placement = hub_placement(anchor, bar_screen_bounds, dpi, edge, work_area);
+        let physical_size = PhysicalSize {
+            width: placement.width() as u32,
+            height: placement.height() as u32,
+        };
+
+        // Refill from the current config so an edit to the launcher list shows on
+        // the next open without a restart.
+        self.hub.hub.set_items(build_hub_items(&self.config));
+        self.hub.handle.move_to(placement);
+        if let Err(error) = self.hub.surface.resize(physical_size, dpi) {
+            eprintln!("hexway: hub surface resize failed: {error}");
+        }
+        self.hub.dpi = dpi;
+        self.hub.window.show_activated();
+        self.hub.handle.take_keyboard_focus();
+        self.hub.visible = true;
+        // Post a paint so the freshly sized, freshly filled hub draws its content.
+        self.hub.handle.invalidate_all();
+    }
+
+    /// Hide the hub without destroying it — the single dismissal path, reached from
+    /// Escape, an activation loss, and a re-click's toggle.
+    fn hide_hub(&mut self) {
+        self.hub.window.hide();
+        self.hub.visible = false;
+    }
+
+    /// Route a pointer event delivered to a bar. The Start button's hub-toggle is
+    /// opened here, where the click's anchor and owning bar are in hand; every
+    /// other action goes through `dispatch_action`.
+    fn on_bar_mouse_input(&mut self, window: WindowHandle, event: MouseEvent) {
+        // Fold the event into the bar in a tight scope, so the bar's borrow ends
+        // before the hub or an action needs `self`.
+        let outcome = {
+            let Some(bar_instance) = self.bar_for(window) else {
+                return;
+            };
+            // Convert the physical client point to bar-local DIPs with the surface's
+            // stored DPI (not a fresh query), so the hit-test space matches the
+            // drawn frame across any brief DPI-change/repaint gap. `Exited` carries
+            // no point; a bar has nothing to scroll, so a wheel notch is ignored.
+            let pointer_event = match event {
+                MouseEvent::Moved { position } => PointerEvent::Moved {
+                    position: bar_instance.surface.to_bar_local(position),
+                },
+                MouseEvent::Exited => PointerEvent::Exited,
+                MouseEvent::Pressed {
+                    button: MouseButton::Left,
+                    position,
+                } => PointerEvent::Pressed {
+                    position: bar_instance.surface.to_bar_local(position),
+                },
+                MouseEvent::Released {
+                    button: MouseButton::Left,
+                    position,
+                } => PointerEvent::Released {
+                    position: bar_instance.surface.to_bar_local(position),
+                },
+                MouseEvent::Wheel { .. } => return,
+            };
+            bar_instance.bar.on_mouse(pointer_event)
+        };
+
+        // Repaint only on a visual transition, keeping idle input churn-free.
+        if outcome.needs_redraw {
+            window.invalidate_all();
+        }
+
+        // The Start button opens the hub against its own rect; every other click
+        // hands its intent to the single dispatch site.
+        let anchor = outcome.anchor;
+        match outcome.action {
+            WidgetAction::OpenCommandHub => self.open_hub(window, anchor),
+            action => self.dispatch_action(action),
+        }
+    }
+
+    /// Route a pointer event delivered to the hub: hover/click select and activate
+    /// rows, the wheel scrolls the list. A completed activation hides the hub
+    /// before it runs, so the panel is gone before a launch pumps messages.
+    fn on_hub_mouse_input(&mut self, event: MouseEvent) {
+        let outcome = {
+            // Convert the physical client point to hub-local DIPs the same way the
+            // bar does; the wheel carries only its delta (its position is
+            // screen-space and the hub scrolls the whole list).
+            let pointer_event = match event {
+                MouseEvent::Moved { position } => HubPointerEvent::Moved {
+                    position: self.hub.surface.to_bar_local(position),
+                },
+                MouseEvent::Exited => HubPointerEvent::Exited,
+                MouseEvent::Pressed {
+                    button: MouseButton::Left,
+                    position,
+                } => HubPointerEvent::Pressed {
+                    position: self.hub.surface.to_bar_local(position),
+                },
+                MouseEvent::Released {
+                    button: MouseButton::Left,
+                    position,
+                } => HubPointerEvent::Released {
+                    position: self.hub.surface.to_bar_local(position),
+                },
+                MouseEvent::Wheel { delta, .. } => HubPointerEvent::Wheel { delta },
+            };
+            self.hub.hub.on_pointer(pointer_event)
+        };
+
+        if outcome.needs_redraw {
+            self.hub.handle.invalidate_all();
+        }
+        if outcome.action != WidgetAction::None {
+            self.hide_hub();
+            self.dispatch_action(outcome.action);
+        }
+    }
 }
 
 impl WindowEventHandler for AppState {
     fn on_redraw(&mut self, window: WindowHandle) {
-        // Take the text-core borrow first, then locate the bar by direct field
+        // Take the text-core borrow first, then locate the target by direct field
         // access. These are disjoint field borrows of `self`; routing both
         // through a single `&mut self` accessor would not compile.
         let text_core = self.render_device.text_core();
-        let Some(bar_instance) = self.bars.iter_mut().find(|bar| bar.handle == window) else {
+        if let Some(bar_instance) = self.bars.iter_mut().find(|bar| bar.handle == window) {
+            if let Err(error) = bar_instance.draw(text_core) {
+                // Minimal diagnostics until a logging path exists (see OVERVIEW).
+                eprintln!("hexway: frame draw failed: {error}");
+            }
             return;
-        };
-        if let Err(error) = bar_instance.draw(text_core) {
-            // Minimal diagnostics until a logging path exists (see OVERVIEW).
-            eprintln!("hexway: frame draw failed: {error}");
+        }
+        // The hub is checked after the bars — a paint for its window draws its list.
+        if window == self.hub.handle {
+            if let Err(error) = self.hub.draw(text_core) {
+                eprintln!("hexway: hub draw failed: {error}");
+            }
         }
     }
 
@@ -258,49 +465,78 @@ impl WindowEventHandler for AppState {
     }
 
     fn on_mouse_input(&mut self, window: WindowHandle, event: MouseEvent) {
-        let Some(bar_instance) = self.bar_for(window) else {
-            return;
-        };
-
-        // Convert the physical client point to bar-local DIPs with the surface's
-        // stored DPI (not a fresh query), so the hit-test space matches the drawn
-        // frame across any brief DPI-change/repaint gap. `Exited` carries no point.
-        let pointer_event = match event {
-            MouseEvent::Moved { position } => PointerEvent::Moved {
-                position: bar_instance.surface.to_bar_local(position),
-            },
-            MouseEvent::Exited => PointerEvent::Exited,
-            MouseEvent::Pressed {
-                button: MouseButton::Left,
-                position,
-            } => PointerEvent::Pressed {
-                position: bar_instance.surface.to_bar_local(position),
-            },
-            MouseEvent::Released {
-                button: MouseButton::Left,
-                position,
-            } => PointerEvent::Released {
-                position: bar_instance.surface.to_bar_local(position),
-            },
-        };
-
-        let outcome = bar_instance.bar.on_mouse(pointer_event);
-
-        // Repaint only on a visual transition, keeping idle input churn-free.
-        if outcome.needs_redraw {
-            window.invalidate_all();
-        }
-
-        // A completed click hands its intent to the platform launch. A failure is
-        // logged and the bar keeps running — never a panic.
-        if let WidgetAction::LaunchApplication { target } = outcome.action {
-            if let Err(error) = launch_application(&target) {
-                eprintln!("hexway: application launch failed: {error}");
-            }
+        // A click on a bar routes to that bar; otherwise, if it is the hub, to the
+        // hub. Splitting the two keeps each `self` borrow disjoint and short.
+        if self.bars.iter().any(|bar_instance| bar_instance.handle == window) {
+            self.on_bar_mouse_input(window, event);
+        } else if window == self.hub.handle {
+            self.on_hub_mouse_input(event);
         }
     }
 
+    fn on_key_input(&mut self, window: WindowHandle, event: KeyEvent) {
+        // Only the focused hub receives keys; a stray key for any other window has
+        // no text target and is ignored.
+        if window != self.hub.handle {
+            return;
+        }
+        // Translate the platform key event into the hub's own ui-level vocabulary,
+        // so `ui` never learns a windows-rs type. `app` is the translation seam.
+        let hub_event = match event {
+            KeyEvent::Character(character) => HubKeyEvent::Character(character),
+            KeyEvent::Pressed(key) => HubKeyEvent::Pressed(hub_key_from(key)),
+        };
+        let outcome = self.hub.hub.on_key(hub_event);
+        if outcome.needs_redraw {
+            self.hub.handle.invalidate_all();
+        }
+        if outcome.dismiss {
+            self.hide_hub();
+            return;
+        }
+        if outcome.action != WidgetAction::None {
+            // Hide before running the action, so the panel is gone before a
+            // launch's `ShellExecuteExW` pumps messages behind it.
+            self.hide_hub();
+            self.dispatch_action(outcome.action);
+        }
+    }
+
+    fn on_activation_changed(
+        &mut self,
+        window: WindowHandle,
+        becoming_active: bool,
+        other: Option<WindowHandle>,
+    ) {
+        // Only the hub auto-hides, and only when it loses activation.
+        if window != self.hub.handle || becoming_active {
+            return;
+        }
+        // The toggle race: activation-on-mouse-down reaches here before the Start
+        // button's click completes on mouse-up. When the activation went to one of
+        // our own bars, that pending click will toggle the hub, so hiding now would
+        // fight it — suppress the auto-hide and let the click decide.
+        if let Some(other_window) = other {
+            if self.bars.iter().any(|bar_instance| bar_instance.handle == other_window) {
+                return;
+            }
+        }
+        self.hide_hub();
+    }
+
     fn on_resize(&mut self, window: WindowHandle, physical_size: PhysicalSize, dpi: u32) {
+        // The hub is checked after the bars: its surface simply resizes to the new
+        // client size and repaints. It carries no appbar reservation, so none of
+        // the bar's DPI/reserve dance applies.
+        if window == self.hub.handle {
+            if let Err(error) = self.hub.surface.resize(physical_size, dpi) {
+                eprintln!("hexway: hub surface resize failed: {error}");
+            }
+            self.hub.dpi = dpi;
+            window.invalidate_all();
+            return;
+        }
+
         let Some(bar_instance) = self.bar_for(window) else {
             return;
         };
@@ -351,6 +587,9 @@ struct BarInstance {
     window: Window,
     edge: DockEdge,
     monitor_bounds: ScreenRectangle,
+    /// The bar's monitor work area, retained so opening the hub against this bar
+    /// can clamp the popup into the usable screen without re-enumerating monitors.
+    work_area: ScreenRectangle,
     dpi: u32,
     /// The bar's configured cross-axis thickness in logical pixels (DIPs), scaled
     /// to physical pixels per monitor. Held so a DPI change re-derives the
@@ -364,7 +603,6 @@ impl BarInstance {
         monitor: &Monitor,
         edge: DockEdge,
         thickness_logical: f32,
-        launcher_config: &LauncherConfig,
     ) -> Result<BarInstance, Error> {
         let dpi = monitor.dpi;
         let scale = DpiScale::from_dots_per_inch(dpi);
@@ -384,10 +622,11 @@ impl BarInstance {
             handle,
             appbar_reservation,
             surface,
-            bar: Bar::new(edge, launcher_config),
+            bar: Bar::new(edge),
             window,
             edge,
             monitor_bounds: monitor.bounds,
+            work_area: monitor.work_area,
             dpi,
             thickness_logical,
         })
@@ -402,9 +641,201 @@ impl BarInstance {
     }
 }
 
+// ################
+// # Hub instance #
+// ################
+
+/// The command hub and everything that backs it. Field order is its drop order:
+/// the surface releases before the window is destroyed, exactly as `BarInstance`
+/// orders its fields. `visible` tracks whether the popup is currently shown, and
+/// `dpi` is the scale of the monitor it was last placed on.
+struct HubInstance {
+    handle: WindowHandle,
+    surface: WindowSurface,
+    hub: Hub,
+    visible: bool,
+    dpi: u32,
+    window: Window,
+}
+
+impl HubInstance {
+    /// Build the hub once, hidden. It is created at the primary monitor's scale so
+    /// its first surface is sensibly sized; `open_hub` repositions and resizes it
+    /// per open, so the seed placement is provisional.
+    fn new(
+        render_device: &RenderDevice,
+        monitors: &[Monitor],
+        config: &AppConfig,
+    ) -> Result<HubInstance, Error> {
+        // Seed against the primary monitor (or the first, if none is flagged
+        // primary), whichever the hub is most likely to first open on.
+        let seed_monitor = monitors
+            .iter()
+            .find(|monitor| monitor.is_primary)
+            .unwrap_or(&monitors[0]);
+        let dpi = seed_monitor.dpi;
+        let scale = DpiScale::from_dots_per_inch(dpi);
+        let physical_size = PhysicalSize {
+            width: scale.logical_to_physical(HUB_WIDTH_LOGICAL) as u32,
+            height: scale.logical_to_physical(HUB_HEIGHT_LOGICAL) as u32,
+        };
+        let placement = ScreenRectangle {
+            left: seed_monitor.work_area.left,
+            top: seed_monitor.work_area.top,
+            right: seed_monitor.work_area.left + physical_size.width as i32,
+            bottom: seed_monitor.work_area.top + physical_size.height as i32,
+        };
+
+        let window = create_popup_window(placement)?;
+        let surface = render_device.create_window_surface(window.handle(), physical_size, dpi)?;
+        let handle = window.handle();
+
+        Ok(HubInstance {
+            handle,
+            surface,
+            hub: Hub::new(build_hub_items(config)),
+            visible: false,
+            dpi,
+            window,
+        })
+    }
+
+    fn draw(&mut self, text_core: &TextCore) -> Result<(), Error> {
+        let hub = &mut self.hub;
+        self.surface.draw(text_core, |context| hub.draw(context))?;
+        Ok(())
+    }
+}
+
 // ###########
 // # Helpers #
 // ###########
+
+/// Build the hub's item list from config: one item per configured launcher entry
+/// (each opening its target), then the built-in quick actions. One flat list, so
+/// the hub filters and activates them uniformly.
+fn build_hub_items(config: &AppConfig) -> Vec<HubItem> {
+    let mut items: Vec<HubItem> = config
+        .launcher
+        .entries
+        .iter()
+        .map(|entry| HubItem {
+            label: entry.label.clone(),
+            activation: WidgetAction::LaunchApplication {
+                target: entry.target.clone(),
+            },
+        })
+        .collect();
+
+    // The built-in quick actions follow the configured launchers. Labels are
+    // interim copy pending a voice pass.
+    items.push(HubItem {
+        label: "Lock".to_owned(),
+        activation: WidgetAction::RunQuickAction(QuickAction::Lock),
+    });
+    items.push(HubItem {
+        label: "Settings".to_owned(),
+        activation: WidgetAction::RunQuickAction(QuickAction::OpenSettings),
+    });
+    items.push(HubItem {
+        label: "Hexway Config".to_owned(),
+        activation: WidgetAction::RunQuickAction(QuickAction::OpenHexwayConfig),
+    });
+    items
+}
+
+/// Translate a platform command key into the hub's own ui-level key, keeping the
+/// windows-rs vocabulary out of `ui`.
+fn hub_key_from(key: Key) -> HubKey {
+    match key {
+        Key::Escape => HubKey::Escape,
+        Key::Enter => HubKey::Enter,
+        Key::ArrowUp => HubKey::ArrowUp,
+        Key::ArrowDown => HubKey::ArrowDown,
+        Key::Backspace => HubKey::Backspace,
+    }
+}
+
+/// Compute the hub's screen placement from the Start button's bar-local anchor.
+/// The anchor (DIPs) is scaled to physical pixels and offset by the bar's client
+/// screen origin — a borderless popup's window origin is its client origin — then
+/// the hub is placed against the button on the side away from the docked edge, and
+/// clamped into the monitor's work area so it never opens off-screen.
+fn hub_placement(
+    anchor: LogicalRect,
+    bar_screen_bounds: ScreenRectangle,
+    dpi: u32,
+    edge: DockEdge,
+    work_area: ScreenRectangle,
+) -> ScreenRectangle {
+    let scale = DpiScale::from_dots_per_inch(dpi);
+    let button_left = bar_screen_bounds.left + scale.logical_to_physical(anchor.left);
+    let button_top = bar_screen_bounds.top + scale.logical_to_physical(anchor.top);
+    let button_right = bar_screen_bounds.left + scale.logical_to_physical(anchor.right);
+    let button_bottom = bar_screen_bounds.top + scale.logical_to_physical(anchor.bottom);
+
+    let hub_width = scale.logical_to_physical(HUB_WIDTH_LOGICAL);
+    let hub_height = scale.logical_to_physical(HUB_HEIGHT_LOGICAL);
+
+    // Open into the screen, away from the edge the bar is docked to.
+    let unclamped = match edge {
+        DockEdge::Bottom => ScreenRectangle {
+            left: button_left,
+            top: button_top - hub_height,
+            right: button_left + hub_width,
+            bottom: button_top,
+        },
+        DockEdge::Top => ScreenRectangle {
+            left: button_left,
+            top: button_bottom,
+            right: button_left + hub_width,
+            bottom: button_bottom + hub_height,
+        },
+        DockEdge::Left => ScreenRectangle {
+            left: button_right,
+            top: button_top,
+            right: button_right + hub_width,
+            bottom: button_top + hub_height,
+        },
+        DockEdge::Right => ScreenRectangle {
+            left: button_left - hub_width,
+            top: button_top,
+            right: button_left,
+            bottom: button_top + hub_height,
+        },
+    };
+    clamp_rectangle_into(unclamped, work_area)
+}
+
+/// Shift `rectangle` so it sits within `bounds`, preserving its size. If it is
+/// larger than `bounds` on an axis, its start edge pins to the bounds' start.
+fn clamp_rectangle_into(rectangle: ScreenRectangle, bounds: ScreenRectangle) -> ScreenRectangle {
+    let width = rectangle.width();
+    let height = rectangle.height();
+
+    let mut left = rectangle.left;
+    if left + width > bounds.right {
+        left = bounds.right - width;
+    }
+    if left < bounds.left {
+        left = bounds.left;
+    }
+
+    let mut top = rectangle.top;
+    if top + height > bounds.bottom {
+        top = bounds.bottom - height;
+    }
+    if top < bounds.top {
+        top = bounds.top;
+    }
+
+    ScreenRectangle {
+        left,
+        top,
+        right: left + width,
+        bottom: top + height,
+    }
+}
 
 /// Post one metric sample to the UI thread under its wire code, logging a lost
 /// post rather than failing. A dropped sample is harmless — the window is gone at

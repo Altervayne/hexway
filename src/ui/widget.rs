@@ -26,11 +26,39 @@ pub struct WidgetState {
 /// describes the intent; `app` performs it and `platform` holds the actual call,
 /// so `ui` stays side-effect-free. The launch target is an owned `String`: it
 /// comes from the user's config, not a compile-time literal, and `app` consumes
-/// it after the widget borrow ends — hence not `Copy`.
+/// it after the widget borrow ends — hence `Clone`, not `Copy`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum WidgetAction {
     None,
+    /// Launch a configured application by target string. The bar no longer
+    /// produces this — the hub does, from the configured launcher entries.
     LaunchApplication { target: String },
+    /// Run one of the built-in quick actions. Carried as a small `Copy` enum
+    /// rather than a target string: these are compiled behaviours, not
+    /// config-driven launches.
+    RunQuickAction(QuickAction),
+    /// Open the command hub. The bar's Start button reports this instead of
+    /// launching directly — the launchers now live inside the hub.
+    OpenCommandHub,
+}
+
+// ################
+// # Quick action #
+// ################
+
+/// A built-in action the hub can run, distinct from launching a configured
+/// application. `Copy`: unlike a launch target it carries no owned string, so it
+/// rides through the action pipeline by value. `app` maps each to the matching
+/// `platform` call (or, for Settings and the config file, to a launch target);
+/// `platform` never learns the words "quick action".
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum QuickAction {
+    /// Lock the workstation (the Win+L action).
+    Lock,
+    /// Open the Windows Settings app.
+    OpenSettings,
+    /// Open Hexway's own configuration file.
+    OpenHexwayConfig,
 }
 
 // ##########

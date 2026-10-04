@@ -18,19 +18,21 @@ mod launch;
 mod message_loop;
 mod metrics;
 mod monitor;
+mod session;
 mod window;
 
 // Re-exported safe boundary API: the layers above touch these, never windows-rs.
 pub use appbar::{AppbarReservation, reserve_appbar_space};
-pub use input::{MouseButton, MouseEvent, PhysicalPoint};
+pub use input::{Key, KeyEvent, MouseButton, MouseEvent, PhysicalPoint};
 pub use launch::launch_application;
 pub use message_loop::{
     WakeupPostError, WindowEventHandler, WorkerMessage, WorkerPoster, run_message_loop,
 };
 pub use metrics::{CpuLoadSampler, NetworkThroughputSampler, sample_system_memory_load};
 pub use monitor::{Monitor, ScreenRectangle, enumerate_monitors};
+pub use session::lock_workstation;
 pub use window::{
-    PhysicalSize, TimerId, Window, WindowHandle, create_bar_window,
+    PhysicalSize, TimerId, Window, WindowHandle, create_bar_window, create_popup_window,
     enable_per_monitor_dpi_awareness,
 };
 
@@ -87,6 +89,7 @@ pub enum Error {
     TimerRegistrationFailed(u32),
     MessageLoopFailed(u32),
     ApplicationLaunchFailed(u32),
+    WorkstationLockFailed(u32),
 }
 
 impl Display for Error {
@@ -125,6 +128,10 @@ impl Display for Error {
             Error::ApplicationLaunchFailed(error_code) => write!(
                 formatter,
                 "application launch failed (win32 error 0x{error_code:08X})"
+            ),
+            Error::WorkstationLockFailed(error_code) => write!(
+                formatter,
+                "workstation lock failed (win32 error 0x{error_code:08X})"
             ),
         }
     }

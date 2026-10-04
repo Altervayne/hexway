@@ -10,8 +10,8 @@ use std::rc::Rc;
 // -- Crate Imports --
 use super::layout::{Orientation, WidgetPath, Zone, place_widgets};
 use super::widget::{Widget, WidgetAction, WidgetState};
-use super::widgets::{Clock, LauncherButton, MetricReadout, MetricSample, SharedMetric};
-use crate::config::{DockEdge, LauncherConfig};
+use super::widgets::{Clock, HubToggleButton, MetricReadout, MetricSample, SharedMetric};
+use crate::config::DockEdge;
 use crate::render::{Error as RenderError, LogicalPoint, LogicalRect, MeasureContext, RenderContext};
 
 // #####################
@@ -37,6 +37,11 @@ pub enum PointerEvent {
 pub struct InputOutcome {
     pub needs_redraw: bool,
     pub action: WidgetAction,
+    /// The bar-local rectangle of the widget the completed click landed on, when
+    /// there was one. The application anchors the command hub to it (the Start
+    /// button's rect), converting it to screen coordinates at open time. `None`
+    /// for a click that produced no action.
+    pub anchor: Option<LogicalRect>,
 }
 
 // #####################
@@ -97,12 +102,12 @@ struct MetricCells {
 }
 
 impl Bar {
-    /// Build a bar for a dock edge with the current widget set: a launcher in the
-    /// Start zone (the conventional launcher position), the CPU, memory, and
-    /// network readouts in the Center zone (in that reading order), and a clock in
-    /// the End zone (the conventional clock position). The launcher's label and
-    /// target come from the user's config.
-    pub fn new(edge: DockEdge, launcher_config: &LauncherConfig) -> Bar {
+    /// Build a bar for a dock edge with the current widget set: the hub-toggle
+    /// button in the Start zone (the conventional Start position), the CPU, memory,
+    /// and network readouts in the Center zone (in that reading order), and a clock
+    /// in the End zone (the conventional clock position). The configured launchers
+    /// now live inside the hub, so the bar no longer needs the launcher config.
+    pub fn new(edge: DockEdge) -> Bar {
         // Create the three shared metric cells here: the bar keeps the writer end
         // of each in its fields and moves a clone of each into the matching
         // readout, so a later typed setter is visible to that widget's next draw.
@@ -125,13 +130,7 @@ impl Bar {
             placement: Vec::new(),
             metric_cells,
         };
-        bar.add_widget(
-            Zone::Start,
-            Box::new(LauncherButton::new(
-                launcher_config.label.clone(),
-                launcher_config.target.clone(),
-            )),
-        );
+        bar.add_widget(Zone::Start, Box::new(HubToggleButton::new()));
         // Center order is CPU, then RAM, then NET.
         bar.add_widget(Zone::Center, Box::new(cpu_readout));
         bar.add_widget(Zone::Center, Box::new(memory_readout));
@@ -216,6 +215,7 @@ impl Bar {
         let previous_hovered = self.interaction.hovered;
         let previous_pressed = self.interaction.pressed;
         let mut action = WidgetAction::None;
+        let mut anchor = None;
 
         match event {
             PointerEvent::Moved { position } => {
@@ -239,6 +239,11 @@ impl Bar {
                     if self.interaction.pressed == Some(path) {
                         if let Some(widget) = self.widget_at(path) {
                             action = widget.on_click();
+                            // Carry the clicked widget's drawn rect up as the
+                            // anchor, so the application can place the hub against
+                            // the Start button without the widget ever holding a
+                            // position (widgets stay pure `&self` drawers).
+                            anchor = self.anchor_for(path);
                         }
                     }
                 }
@@ -252,7 +257,18 @@ impl Bar {
         InputOutcome {
             needs_redraw,
             action,
+            anchor,
         }
+    }
+
+    /// The bar-local rectangle a widget was last drawn at, looked up in the
+    /// placement cache by its path — the same cache hit-testing resolves against,
+    /// so the anchor matches the pixels the user clicked.
+    fn anchor_for(&self, path: WidgetPath) -> Option<LogicalRect> {
+        self.placement
+            .iter()
+            .find(|(candidate, _)| *candidate == path)
+            .map(|(_, bounds)| *bounds)
     }
 
     /// The widget under `position`, resolved against the last drawn placement.

@@ -49,4 +49,44 @@ pub enum MouseEvent {
         button: MouseButton,
         position: PhysicalPoint,
     },
+    /// A wheel notch. `delta` is the signed wheel movement (one detent is `120`,
+    /// positive away from the user); the hub scrolls its list by it. `position` is
+    /// carried for completeness but is *screen*-space, not client-space like the
+    /// other variants — the hub uses `delta` alone.
+    Wheel {
+        delta: i32,
+        position: PhysicalPoint,
+    },
+}
+
+// ##############
+// # Command key #
+// ##############
+
+/// A non-text key the boundary recognizes as a command rather than input. These
+/// five are the only virtual keys the hub acts on; every other key falls through
+/// to default processing so it still produces its text `WM_CHAR`. `Backspace` is
+/// a command (it edits the query) rather than a character, so it lives here.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Key {
+    Escape,
+    Enter,
+    ArrowUp,
+    ArrowDown,
+    Backspace,
+}
+
+// ############
+// # Key event #
+// ############
+
+/// A single keyboard interaction delivered to `on_key_input`. `Character` carries
+/// a resolved printable scalar (layout- and dead-key-aware, from `WM_CHAR`);
+/// `Pressed` carries a recognized command key (from `WM_KEYDOWN`). The split keeps
+/// text entry and command handling on the two message arms that resolve each
+/// correctly.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum KeyEvent {
+    Character(char),
+    Pressed(Key),
 }

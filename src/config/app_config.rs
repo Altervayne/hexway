@@ -79,16 +79,16 @@ impl Default for BarConfig {
 // # Launcher config #
 // ###################
 
-/// The single launcher button's label and the application it opens. Owned
-/// strings: a configured target lives as long as the config, and the launch
-/// action consumes it after the widget borrow ends.
+/// One launcher entry: the label a row shows and the application it opens. Owned
+/// strings, so a configured target lives as long as the config and the launch
+/// action can consume it after the widget borrow ends.
 #[derive(Clone, Debug, PartialEq)]
-pub struct LauncherConfig {
+pub struct LauncherEntry {
     pub label: String,
     pub target: String,
 }
 
-impl LauncherConfig {
+impl LauncherEntry {
     /// The label the launcher shipped with before it was configurable.
     pub const DEFAULT_LABEL: &str = "Files";
 
@@ -96,11 +96,30 @@ impl LauncherConfig {
     pub const DEFAULT_TARGET: &str = "explorer.exe";
 }
 
+impl Default for LauncherEntry {
+    fn default() -> Self {
+        LauncherEntry {
+            label: Self::DEFAULT_LABEL.to_owned(),
+            target: Self::DEFAULT_TARGET.to_owned(),
+        }
+    }
+}
+
+/// The configured launcher entries, in display order. A config that names no
+/// launcher section yields the single default entry, so behaviour with no
+/// launcher config is unchanged from before the list existed; a config that names
+/// launcher sections but leaves them all without a target yields an empty list —
+/// the user deliberately opted out of the default rather than silently getting it
+/// back.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LauncherConfig {
+    pub entries: Vec<LauncherEntry>,
+}
+
 impl Default for LauncherConfig {
     fn default() -> Self {
         LauncherConfig {
-            label: Self::DEFAULT_LABEL.to_owned(),
-            target: Self::DEFAULT_TARGET.to_owned(),
+            entries: vec![LauncherEntry::default()],
         }
     }
 }

@@ -327,4 +327,68 @@ impl RenderContext<'_> {
         }
         Ok(())
     }
+
+    /// Fill `bounds` (bar-local DIPs) with a solid `color`. The bar's first
+    /// non-text drawing primitive: panel backgrounds, the search row, and the
+    /// selection highlight are all solid rectangles.
+    pub fn fill_rect(&mut self, bounds: LogicalRect, color: Color) -> Result<(), Error> {
+        let fill = D2D1_COLOR_F {
+            r: color.red,
+            g: color.green,
+            b: color.blue,
+            a: color.alpha,
+        };
+        // SAFETY: a solid brush on the bound device context.
+        let brush = unsafe { self.context.CreateSolidColorBrush(&fill, None) }
+            .map_err(|error| Error::DrawFailed(hresult_code(&error)))?;
+
+        // Translate bar-local bounds into atlas-DIP coordinates by the bar origin,
+        // exactly as `draw_text` offsets its layout — the fill writes into the same
+        // possibly-atlased backing texture, so it must carry the identical offset or
+        // it mis-registers against the text under it once the compositor atlases.
+        let rectangle = D2D_RECT_F {
+            left: self.bar_origin.x + bounds.left,
+            top: self.bar_origin.y + bounds.top,
+            right: self.bar_origin.x + bounds.right,
+            bottom: self.bar_origin.y + bounds.bottom,
+        };
+        // SAFETY: fills the rectangle within the clipped target.
+        unsafe {
+            self.context.FillRectangle(&rectangle, &brush);
+        }
+        Ok(())
+    }
+
+    /// Run `body` with drawing clipped to `bounds` (bar-local DIPs). The push and
+    /// pop are paired here so a caller (the scrolling list viewport) cannot leave
+    /// the clip stack unbalanced. The pop runs even when `body` errors.
+    pub fn with_clip(
+        &mut self,
+        bounds: LogicalRect,
+        body: impl FnOnce(&mut RenderContext<'_>) -> Result<(), Error>,
+    ) -> Result<(), Error> {
+        // Translate the clip into atlas-DIP coordinates by the bar origin, exactly
+        // as the frame clip in `draw` does and as `fill_rect` translates its fill —
+        // it clips the same possibly-atlased backing texture, so it must carry the
+        // identical offset or it clips the wrong region once the compositor atlases.
+        // ALIASED matches the frame clip so the two nest without a fractional seam.
+        let clip = D2D_RECT_F {
+            left: self.bar_origin.x + bounds.left,
+            top: self.bar_origin.y + bounds.top,
+            right: self.bar_origin.x + bounds.right,
+            bottom: self.bar_origin.y + bounds.bottom,
+        };
+        // SAFETY: pushes a clip on the bound device context; balanced by the pop below.
+        unsafe {
+            self.context
+                .PushAxisAlignedClip(&clip, D2D1_ANTIALIAS_MODE_ALIASED);
+        }
+        let body_result = body(self);
+        // SAFETY: pops the clip unconditionally — even on a body error — so the
+        // clip stack the frame path depends on stays balanced.
+        unsafe {
+            self.context.PopAxisAlignedClip();
+        }
+        body_result
+    }
 }

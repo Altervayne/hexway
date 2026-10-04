@@ -1,7 +1,8 @@
-//! A launcher button: a text-label widget that opens a target application. It
-//! renders like the clock, highlights in the brand accent while the pointer
-//! hovers or presses it, and reports a launch intent on click — the bar and the
-//! application perform the launch, so this widget stays side-effect-free.
+//! The hub-toggle button: the bar's Start-zone button. It renders like the clock,
+//! highlights in the brand accent while the pointer hovers or presses it, and
+//! reports "open the command hub" on click. The applications it used to launch now
+//! live inside the hub, so this button no longer carries a target — it only opens
+//! the hub, which the application anchors to this button.
 
 // -- Crate Imports --
 use crate::render::{
@@ -12,9 +13,9 @@ use crate::ui::widget::{Widget, WidgetAction, WidgetState};
 
 // ===================
 //  Resting label color — the warm off-white the clock uses, so the two bar
-//  labels read as one family when the launcher is idle.
+//  labels read as one family when the button is idle.
 // ===================
-const LAUNCHER_TEXT_COLOR: Color = Color {
+const TOGGLE_TEXT_COLOR: Color = Color {
     red: 0.909_803_9,
     green: 0.901_960_8,
     blue: 0.886_274_5,
@@ -26,7 +27,7 @@ const LAUNCHER_TEXT_COLOR: Color = Color {
 //  feedback. Shown while the pointer hovers or presses the button so the user
 //  sees it is live.
 // ===================
-const LAUNCHER_ACCENT_COLOR: Color = Color {
+const TOGGLE_ACCENT_COLOR: Color = Color {
     red: 0.949_019_6,
     green: 0.549_019_6,
     blue: 0.156_862_75,
@@ -35,26 +36,28 @@ const LAUNCHER_ACCENT_COLOR: Color = Color {
 
 /// Horizontal breathing room around the label, in DIPs. Matches the clock so the
 /// two labels sit with the same rhythm.
-const LAUNCHER_HORIZONTAL_PADDING: f32 = 6.0;
+const TOGGLE_HORIZONTAL_PADDING: f32 = 6.0;
 
-/// The button's visible text and the application it opens, both owned so they can
-/// carry the user's configured values rather than compile-time literals.
-pub struct LauncherButton {
-    label: String,
-    target: String,
-}
+/// The button's fixed label — the Hexway wordmark, the conventional Start-zone
+/// identity.
+const TOGGLE_LABEL: &str = "Hexway";
 
-impl LauncherButton {
-    pub fn new(label: String, target: String) -> LauncherButton {
-        LauncherButton { label, target }
+/// The Start-zone button that opens the command hub. It has no per-instance state:
+/// its label is fixed and its action is always "open the hub", so it is a
+/// zero-field marker the bar places like any other widget.
+pub struct HubToggleButton;
+
+impl HubToggleButton {
+    pub fn new() -> HubToggleButton {
+        HubToggleButton
     }
 }
 
-impl Widget for LauncherButton {
+impl Widget for HubToggleButton {
     fn measure(&self, context: &MeasureContext<'_>, available_thickness: f32) -> LogicalSize {
-        let text_size = context.measure_text(&self.label, TextStyle::BarPrimary);
+        let text_size = context.measure_text(TOGGLE_LABEL, TextStyle::BarPrimary);
         LogicalSize {
-            width: text_size.width + LAUNCHER_HORIZONTAL_PADDING * 2.0,
+            width: text_size.width + TOGGLE_HORIZONTAL_PADDING * 2.0,
             // Fill the bar's thickness so the label centers within it.
             height: available_thickness,
         }
@@ -68,12 +71,12 @@ impl Widget for LauncherButton {
     ) -> Result<(), RenderError> {
         // Light up in the accent while the pointer engages the button.
         let color = if state.hovered || state.pressed {
-            LAUNCHER_ACCENT_COLOR
+            TOGGLE_ACCENT_COLOR
         } else {
-            LAUNCHER_TEXT_COLOR
+            TOGGLE_TEXT_COLOR
         };
         context.draw_text(
-            &self.label,
+            TOGGLE_LABEL,
             TextStyle::BarPrimary,
             bounds,
             color,
@@ -82,10 +85,8 @@ impl Widget for LauncherButton {
     }
 
     fn on_click(&self) -> WidgetAction {
-        // Clone the configured target into the intent: the action outlives this
-        // `&self` borrow, so `app` owns the string it hands to the launcher.
-        WidgetAction::LaunchApplication {
-            target: self.target.clone(),
-        }
+        // The launchers now live in the hub; the Start button only opens it. The
+        // application looks up this button's drawn rect to anchor the popup.
+        WidgetAction::OpenCommandHub
     }
 }

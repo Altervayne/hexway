@@ -18,6 +18,9 @@ windows = { version = "0.62", features = [
     # `ShellExecuteExW`'s `SHELLEXECUTEINFOW` carries an `HKEY` field, so the
     # shell-launch path pulls in the registry bindings.
     "Win32_System_Registry",
+    # -- Session actions --
+    # `LockWorkStation` for the command hub's Lock quick action.
+    "Win32_System_Shutdown",
     # -- Monitor enumeration --
     "Win32_Graphics_Gdi",
     # -- System metrics --

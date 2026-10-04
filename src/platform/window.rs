@@ -8,19 +8,21 @@ use std::sync::OnceLock;
 use std::time::Duration;
 
 // -- Windows Imports --
-use windows::Win32::Foundation::{HINSTANCE, HWND};
+use windows::Win32::Foundation::{HINSTANCE, HWND, RECT};
 use windows::Win32::Graphics::Gdi::{BLACK_BRUSH, GetStockObject, HBRUSH, InvalidateRect};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::HiDpi::{
     DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, GetDpiForWindow, SetProcessDpiAwarenessContext,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent,
+    ReleaseCapture, SetCapture, SetFocus, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CS_HREDRAW, CS_VREDRAW, CreateWindowExW, DestroyWindow, GWLP_USERDATA, GetWindowLongPtrW,
-    IDC_ARROW, KillTimer, LoadCursorW, RegisterClassExW, SW_SHOWNOACTIVATE, SetTimer,
-    SetWindowLongPtrW, ShowWindow, WNDCLASSEXW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_POPUP,
+    GetWindowRect, HWND_TOPMOST, IDC_ARROW, KillTimer, LoadCursorW, RegisterClassExW, SW_HIDE,
+    SW_SHOW, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SetForegroundWindow, SetTimer, SetWindowLongPtrW,
+    SetWindowPos, ShowWindow, WNDCLASSEXW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
+    WS_POPUP,
 };
 use windows::core::{PCWSTR, w};
 
@@ -121,6 +123,55 @@ impl WindowHandle {
             let _ = KillTimer(Some(self.window), timer.0);
         }
     }
+
+    /// Reposition and resize the window to `bounds` (physical screen pixels),
+    /// re-asserting the top-most band without activating it. The hub popup is
+    /// placed fresh at each open; it is already shown by then, so activation is
+    /// left alone (`SWP_NOACTIVATE`) and passing `HWND_TOPMOST` keeps a later
+    /// foreground change from burying it.
+    pub fn move_to(self, bounds: ScreenRectangle) {
+        // SAFETY: `self.window` is a valid handle owned by this thread; the call
+        // only moves the window and re-asserts its z-order band.
+        unsafe {
+            let _ = SetWindowPos(
+                self.window,
+                Some(HWND_TOPMOST),
+                bounds.left,
+                bounds.top,
+                bounds.width(),
+                bounds.height(),
+                SWP_NOACTIVATE,
+            );
+        }
+    }
+
+    /// The window's rectangle in physical screen pixels. For a borderless
+    /// `WS_POPUP` the window rectangle and the client rectangle share an origin,
+    /// so this doubles as the client's screen position for the hub's anchoring.
+    pub fn screen_bounds(self) -> ScreenRectangle {
+        let mut rectangle = RECT::default();
+        // SAFETY: `self.window` is a valid handle owned by this thread; the
+        // out-param receives the window rectangle in screen coordinates.
+        unsafe {
+            let _ = GetWindowRect(self.window, &mut rectangle);
+        }
+        ScreenRectangle {
+            left: rectangle.left,
+            top: rectangle.top,
+            right: rectangle.right,
+            bottom: rectangle.bottom,
+        }
+    }
+
+    /// Give this window the keyboard focus so its key messages arrive here. The
+    /// hub is the one window that takes focus; the bars, being no-activate, never
+    /// do.
+    pub fn take_keyboard_focus(self) {
+        // SAFETY: `self.window` is a valid handle owned by this thread.
+        unsafe {
+            let _ = SetFocus(Some(self.window));
+        }
+    }
 }
 
 // #########
@@ -144,6 +195,28 @@ impl Window {
         // SAFETY: `self.window` is a valid handle owned by this thread.
         unsafe {
             let _ = ShowWindow(self.window, SW_SHOWNOACTIVATE);
+        }
+    }
+
+    /// Make the window visible and bring it to the foreground, taking activation.
+    /// The hub popup needs this — unlike the bar's `show`, which stays
+    /// unactivated — so that it receives keyboard input, and so that a click
+    /// outside it deactivates it and drives its own dismissal.
+    pub fn show_activated(&self) {
+        // SAFETY: `self.window` is a valid handle owned by this thread.
+        unsafe {
+            let _ = ShowWindow(self.window, SW_SHOW);
+            let _ = SetForegroundWindow(self.window);
+        }
+    }
+
+    /// Hide the window without destroying it, so it can be shown again cheaply.
+    /// The hub is built once and toggled with `show_activated`/`hide` rather than
+    /// rebuilt on every open, matching the performance-first posture.
+    pub fn hide(&self) {
+        // SAFETY: `self.window` is a valid handle owned by this thread.
+        unsafe {
+            let _ = ShowWindow(self.window, SW_HIDE);
         }
     }
 }
@@ -171,6 +244,43 @@ pub fn create_bar_window(placement: ScreenRectangle) -> Result<Window, Error> {
             WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
             HEXWAY_WINDOW_CLASS_NAME,
             w!("Hexway"),
+            WS_POPUP,
+            placement.left,
+            placement.top,
+            placement.right - placement.left,
+            placement.bottom - placement.top,
+            None,
+            None,
+            Some(instance),
+            None,
+        )
+    };
+
+    let window = creation.map_err(|_| Error::WindowCreationFailed(most_recent_error_code()))?;
+    attach_window_state(window);
+    Ok(Window { window })
+}
+
+/// Create the activatable, top-most tool-window popup at `placement` (physical
+/// pixels) that backs the command hub. It reuses the bar's window class and
+/// procedure — only the styles differ. Unlike the bar it drops `WS_EX_NOACTIVATE`
+/// (the hub must take activation to receive keyboard input) and adds
+/// `WS_EX_TOPMOST` (it floats over everything); it is deliberately NOT layered, so
+/// it does not fight the DirectComposition target. It is shown via
+/// `Window::show_activated`, and it NEVER registers an appbar — a popup reserves
+/// no screen space, so its `WindowState.appbar` stays `None`.
+pub fn create_popup_window(placement: ScreenRectangle) -> Result<Window, Error> {
+    ensure_window_class()?;
+    let instance = module_instance()?;
+
+    // SAFETY: a valid class name and instance; `placement` supplies the bounds.
+    // `lpParam` is null — per-window state is attached after creation, exactly as
+    // the bar does, so a handler running during CreateWindowExW sees "no state yet".
+    let creation = unsafe {
+        CreateWindowExW(
+            WS_EX_TOOLWINDOW | WS_EX_TOPMOST,
+            HEXWAY_WINDOW_CLASS_NAME,
+            w!("Hexway Command Hub"),
             WS_POPUP,
             placement.left,
             placement.top,

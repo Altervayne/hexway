@@ -4,10 +4,14 @@
 
 // Submodules.
 mod bar;
+mod hub;
 mod layout;
 mod widget;
 mod widgets;
 
-// Re-exported UI API consumed by `app`.
+// Re-exported UI API consumed by `app`. The application builds the hub from
+// config, translates platform key/pointer events into its ui-level input types,
+// and draws it.
 pub use bar::{Bar, PointerEvent};
-pub use widget::WidgetAction;
+pub use hub::{Hub, HubItem, HubKey, HubKeyEvent, HubPointerEvent};
+pub use widget::{QuickAction, WidgetAction};
