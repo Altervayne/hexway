@@ -14,9 +14,9 @@ use super::widgets::{Clock, HubToggleButton, MetricReadout, MetricSample, Shared
 use crate::config::DockEdge;
 use crate::render::{Error as RenderError, LogicalPoint, LogicalRect, MeasureContext, RenderContext};
 
-// #####################
+// #################
 // # Pointer event #
-// #####################
+// #################
 
 /// A pointer interaction expressed in bar-local logical pixels. The application
 /// converts the platform event's physical point to DIPs before building this, so
@@ -28,9 +28,9 @@ pub enum PointerEvent {
     Released { position: LogicalPoint },
 }
 
-// #####################
+// #################
 // # Input outcome #
-// #####################
+// #################
 
 /// What one pointer event asks of the application: whether the bar's appearance
 /// changed (so it must repaint) and any action a completed click produced.
@@ -88,9 +88,9 @@ pub struct Bar {
     metric_cells: MetricCells,
 }
 
-// #####################
+// ################
 // # Metric cells #
-// #####################
+// ################
 
 /// The bar's writer ends of the three metric readouts' shared cells. Grouping
 /// them keeps the bar's field list tidy and names each metric's cell at its use
@@ -106,7 +106,7 @@ impl Bar {
     /// button in the Start zone (the conventional Start position), the CPU, memory,
     /// and network readouts in the Center zone (in that reading order), and a clock
     /// in the End zone (the conventional clock position). The configured launchers
-    /// now live inside the hub, so the bar no longer needs the launcher config.
+    /// live inside the hub, so the bar does not need the launcher config.
     pub fn new(edge: DockEdge) -> Bar {
         // Create the three shared metric cells here: the bar keeps the writer end
         // of each in its fields and moves a clone of each into the matching
@@ -148,7 +148,7 @@ impl Bar {
 
     /// Store the latest system memory-load sample for its readout to show on the
     /// next paint. Takes `&self`: the value lives behind the shared cell, so the
-    /// writer needs no `&mut` to the bar — it and the readout's reader are the two
+    /// writer needs no `&mut` to the bar; it and the readout's reader are the two
     /// ends of one UI-thread-confined `Rc<Cell>`.
     pub fn set_memory_load(&self, percent: u8) {
         self.metric_cells
@@ -262,7 +262,7 @@ impl Bar {
     }
 
     /// The bar-local rectangle a widget was last drawn at, looked up in the
-    /// placement cache by its path — the same cache hit-testing resolves against,
+    /// placement cache by its path, the same cache hit-testing resolves against,
     /// so the anchor matches the pixels the user clicked.
     fn anchor_for(&self, path: WidgetPath) -> Option<LogicalRect> {
         self.placement

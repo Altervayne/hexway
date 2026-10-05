@@ -55,7 +55,7 @@ impl AppState {
         self.hub.handle.invalidate_all();
     }
 
-    /// Hide the hub without destroying it — the single dismissal path, reached from
+    /// Hide the hub without destroying it: the single dismissal path, reached from
     /// Escape, an activation loss, and a re-click's toggle.
     pub(super) fn hide_hub(&mut self) {
         self.hub.window.hide();
@@ -83,8 +83,7 @@ pub(super) fn build_hub_items(config: &AppConfig) -> Vec<HubItem> {
         })
         .collect();
 
-    // The built-in quick actions follow the configured launchers. Labels are
-    // interim copy pending a voice pass.
+    // The built-in quick actions follow the configured launchers.
     items.push(HubItem {
         label: "Lock".to_owned(),
         activation: WidgetAction::RunQuickAction(QuickAction::Lock),

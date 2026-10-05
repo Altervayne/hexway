@@ -32,9 +32,9 @@ use super::message_loop::window_procedure;
 use super::monitor::ScreenRectangle;
 use super::{Error, most_recent_error_code};
 
-// #######################
+// #########################
 // # Process DPI awareness #
-// #######################
+// #########################
 
 /// Opt the process into Per-Monitor-V2 DPI awareness. Must be called once at
 /// startup, before any window is created.
@@ -45,17 +45,17 @@ pub fn enable_per_monitor_dpi_awareness() -> Result<(), Error> {
     outcome.map_err(|_| Error::DpiAwarenessConfigurationFailed(most_recent_error_code()))
 }
 
-// ###############
+// ##################
 // # Timer identity #
-// ###############
+// ##################
 
 /// Identifies a window timer. Wraps the Win32 timer id.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TimerId(pub usize);
 
-// ################
+// #################
 // # Physical size #
-// ################
+// #################
 
 /// A window client size in physical pixels, delivered with a resize event.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -64,9 +64,9 @@ pub struct PhysicalSize {
     pub height: u32,
 }
 
-// ###############
+// #################
 // # Window handle #
-// ###############
+// #################
 
 /// An opaque, copyable reference to a created window. The layers above pass it
 /// around; only `platform` and the `render` boundary read the underlying `HWND`.
@@ -162,9 +162,9 @@ impl WindowHandle {
     }
 }
 
-// #########
+// ##########
 // # Window #
-// #########
+// ##########
 
 /// Owns a created window and destroys it on `Drop`. Destroying the window emits
 /// `WM_NCDESTROY`, which frees the per-window state.
@@ -187,8 +187,8 @@ impl Window {
     }
 
     /// Make the window visible and bring it to the foreground, taking activation.
-    /// The hub popup needs this — unlike the bar's `show`, which stays
-    /// unactivated — so that it receives keyboard input, and so that a click
+    /// The hub popup needs this (unlike the bar's `show`, which stays
+    /// unactivated) so that it receives keyboard input, and so that a click
     /// outside it deactivates it and drives its own dismissal.
     pub fn show_activated(&self) {
         // SAFETY: `self.window` is a valid handle owned by this thread.
@@ -225,7 +225,7 @@ pub fn create_bar_window(placement: ScreenRectangle) -> Result<Window, Error> {
     let instance = module_instance()?;
 
     // SAFETY: a valid class name and instance; `placement` supplies the bounds.
-    // `lpParam` is null — per-window state is attached after creation so message
+    // `lpParam` is null: per-window state is attached after creation so message
     // handlers that run during CreateWindowExW simply see "no state yet".
     let creation = unsafe {
         CreateWindowExW(
@@ -251,18 +251,18 @@ pub fn create_bar_window(placement: ScreenRectangle) -> Result<Window, Error> {
 
 /// Create the activatable, top-most tool-window popup at `placement` (physical
 /// pixels) that backs the command hub. It reuses the bar's window class and
-/// procedure — only the styles differ. Unlike the bar it drops `WS_EX_NOACTIVATE`
+/// procedure; only the styles differ. Unlike the bar it drops `WS_EX_NOACTIVATE`
 /// (the hub must take activation to receive keyboard input) and adds
 /// `WS_EX_TOPMOST` (it floats over everything); it is deliberately NOT layered, so
 /// it does not fight the DirectComposition target. It is shown via
-/// `Window::show_activated`, and it NEVER registers an appbar — a popup reserves
+/// `Window::show_activated`, and it NEVER registers an appbar: a popup reserves
 /// no screen space, so its `WindowState.appbar` stays `None`.
 pub fn create_popup_window(placement: ScreenRectangle) -> Result<Window, Error> {
     ensure_window_class()?;
     let instance = module_instance()?;
 
     // SAFETY: a valid class name and instance; `placement` supplies the bounds.
-    // `lpParam` is null — per-window state is attached after creation, exactly as
+    // `lpParam` is null: per-window state is attached after creation, exactly as
     // the bar does, so a handler running during CreateWindowExW sees "no state yet".
     let creation = unsafe {
         CreateWindowExW(
@@ -286,9 +286,9 @@ pub fn create_popup_window(placement: ScreenRectangle) -> Result<Window, Error> 
     Ok(Window { window })
 }
 
-// ###############
+// ################
 // # Window state #
-// ###############
+// ################
 
 /// Per-window data the window procedure needs, owned through `GWLP_USERDATA` and
 /// freed at `WM_NCDESTROY`.
@@ -325,9 +325,9 @@ pub(super) fn window_state_mut(window: HWND) -> Option<&'static mut WindowState>
     }
 }
 
-// ################
+// #################
 // # Mouse capture #
-// ################
+// #################
 
 /// Take the mouse capture on a left press. Without it, a press whose release
 /// lands off the bar never delivers `WM_LBUTTONUP` and the pressed state sticks.
@@ -347,9 +347,9 @@ pub(super) fn release_mouse_capture() {
     }
 }
 
-// #####################
+// ########################
 // # Mouse-leave tracking #
-// #####################
+// ########################
 
 /// Arm the one-shot `WM_MOUSELEAVE` notification for `window`, unless it is
 /// already outstanding. Win32 sends no leave message on its own; each
@@ -383,9 +383,9 @@ pub(super) fn disarm_mouse_leave_tracking(window: HWND) {
     }
 }
 
-// ###############
+// ################
 // # Window class #
-// ###############
+// ################
 
 const HEXWAY_WINDOW_CLASS_NAME: PCWSTR = w!("HexwayBarWindow");
 static WINDOW_CLASS: OnceLock<Result<(), u32>> = OnceLock::new();

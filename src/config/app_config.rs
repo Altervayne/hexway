@@ -1,9 +1,8 @@
 //! The persisted application model: the plain data loaded once at startup and
 //! mapped into the app, ui, and render layers at construction. Every field
 //! carries a default so a missing, empty, or partial file still yields a running
-//! app; the defaults reproduce the values that were hardcoded before the config
-//! existed, so behaviour with no file on disk is unchanged. Stays a leaf — no
-//! windows-rs, no `unsafe`, and it names no `ui`/`app`/`render` type.
+//! app. Stays a leaf: no windows-rs, no `unsafe`, and it names no
+//! `ui`/`app`/`render` type.
 
 // -- Std Imports --
 use std::time::Duration;
@@ -16,8 +15,7 @@ use super::docking::DockingConfiguration;
 // ##############
 
 /// The whole persisted model. Plain data, assembled field by field from the file
-/// (or from `Default` when the file is absent or a field is missing). The docking
-/// preferences are the marquee value; the rest reproduce former constants.
+/// (or from `Default` when the file is absent or a field is missing).
 #[derive(Clone, Debug, PartialEq)]
 pub struct AppConfig {
     pub bar: BarConfig,
@@ -55,8 +53,8 @@ pub struct BarConfig {
 }
 
 impl BarConfig {
-    /// The thickness the bar shipped with before it was configurable, and the
-    /// value a missing or unreadable `thickness_logical_pixels` falls back to.
+    /// The default thickness: the value a missing or unreadable
+    /// `thickness_logical_pixels` falls back to.
     pub const DEFAULT_THICKNESS_LOGICAL_PIXELS: f32 = 48.0;
 
     /// The thickness range a configured value is clamped into. A bar thinner than
@@ -89,10 +87,10 @@ pub struct LauncherEntry {
 }
 
 impl LauncherEntry {
-    /// The label the launcher shipped with before it was configurable.
+    /// The label of the default launcher entry.
     pub const DEFAULT_LABEL: &str = "Files";
 
-    /// The application the launcher shipped opening before it was configurable.
+    /// The application the default launcher entry opens.
     pub const DEFAULT_TARGET: &str = "explorer.exe";
 }
 
@@ -106,10 +104,9 @@ impl Default for LauncherEntry {
 }
 
 /// The configured launcher entries, in display order. A config that names no
-/// launcher section yields the single default entry, so behaviour with no
-/// launcher config is unchanged from before the list existed; a config that names
-/// launcher sections but leaves them all without a target yields an empty list —
-/// the user deliberately opted out of the default rather than silently getting it
+/// launcher section yields the single default entry; a config that names launcher
+/// sections but leaves them all without a target yields an empty list, since the
+/// user deliberately opted out of the default rather than silently getting it
 /// back.
 #[derive(Clone, Debug, PartialEq)]
 pub struct LauncherConfig {
@@ -132,19 +129,19 @@ impl Default for LauncherConfig {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MonitoringConfig {
     /// How often the metrics worker samples and posts. Stored on disk as a whole
-    /// number of milliseconds — a scalar a human can edit without unit syntax —
+    /// number of milliseconds (a scalar a human can edit without unit syntax)
     /// and held here as a `Duration`.
     pub sample_interval: Duration,
 }
 
 impl MonitoringConfig {
-    /// The cadence the metrics worker shipped with before it was configurable, and
-    /// the value a missing or unreadable `sample_interval` falls back to.
+    /// The default cadence: the value a missing or unreadable `sample_interval`
+    /// falls back to.
     pub const DEFAULT_SAMPLE_INTERVAL_MILLISECONDS: u64 = 1_000;
 
     /// The cadence range a configured value is clamped into. A zero (or near-zero)
-    /// interval would spin the worker thread with no idle wait — the opposite of
-    /// the project's low-idle-CPU goal — so the floor keeps a mistaken `0` from
+    /// interval would spin the worker thread with no idle wait, the opposite of
+    /// the project's low-idle-CPU goal, so the floor keeps a mistaken `0` from
     /// pegging a core; the ceiling caps a runaway value at a still-updating hour.
     pub const MINIMUM_SAMPLE_INTERVAL_MILLISECONDS: u64 = 100;
     pub const MAXIMUM_SAMPLE_INTERVAL_MILLISECONDS: u64 = 3_600_000;

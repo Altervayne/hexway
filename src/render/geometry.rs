@@ -27,9 +27,9 @@ pub struct LogicalPoint {
     pub y: f32,
 }
 
-// ###################
+// #####################
 // # Logical rectangle #
-// ###################
+// #####################
 
 /// A rectangle in logical pixels (DIPs), stored as edges.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -66,14 +66,14 @@ impl LogicalRect {
 // #############
 
 /// The per-monitor scale factor that bridges logical DIPs and physical pixels:
-/// `physical = logical × factor`, `logical = physical / factor`.
+/// `physical = logical * factor`, `logical = physical / factor`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DpiScale {
     factor: f32,
 }
 
 impl DpiScale {
-    /// Build the scale from a raw monitor DPI (dots per inch); 96 dpi → 1.0.
+    /// Build the scale from a raw monitor DPI (dots per inch); 96 dpi -> 1.0.
     pub fn from_dots_per_inch(dots_per_inch: u32) -> Self {
         Self {
             factor: dots_per_inch as f32 / STANDARD_DOTS_PER_INCH,

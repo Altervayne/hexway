@@ -15,7 +15,7 @@ use windows::core::{PCWSTR, w};
 // -- Crate Imports --
 use super::{Error, most_recent_error_code};
 
-/// Open `target` through the shell — an executable, a document, a shortcut, or a
+/// Open `target` through the shell: an executable, a document, a shortcut, or a
 /// protocol, resolved through file associations, `App Paths`, and `PATH` exactly
 /// as the shell resolves them. `ShellExecuteExW` keeps the target and any future
 /// arguments in separate fields, so no command line is ever assembled and the

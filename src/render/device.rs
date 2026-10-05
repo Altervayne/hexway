@@ -25,9 +25,9 @@ use super::surface::WindowSurface;
 use super::text::TextCore;
 use crate::platform::{PhysicalSize, WindowHandle};
 
-// #########
+// ##########
 // # Device #
-// #########
+// ##########
 
 /// The shared GPU device stack. One instance is created at startup and owned by
 /// the UI thread; `create_window_surface` produces a composition target per bar.

@@ -28,7 +28,7 @@ pub(super) enum MetricKind {
 
 impl MetricKind {
     // Wire codes are assigned explicitly (never derived from enum order) so a
-    // value stays stable as kinds are added or reordered — the posting worker and
+    // value stays stable as kinds are added or reordered. The posting worker and
     // the receiving handler must agree on them regardless of declaration order.
     const MEMORY_LOAD_CODE: u32 = 1;
     const CPU_CODE: u32 = 2;
@@ -74,9 +74,8 @@ impl AppState {
     pub fn spawn_workers(&mut self) -> Result<(), Error> {
         // The system metrics are machine-global, so any live UI-thread window
         // serves as the wakeup target: each message fans out to every bar in
-        // `on_worker_message`, not only the one posted to. Post to the first bar
-        // (the primary, and the only one today); with no bar there is nothing to
-        // update.
+        // `on_worker_message`, not only the one posted to. Post to the first bar;
+        // with no bar there is nothing to update.
         let Some(bar_instance) = self.bars.first() else {
             return Ok(());
         };
@@ -108,7 +107,7 @@ impl AppState {
             post_metric(&poster, MetricKind::Cpu, cpu_sampler.sample() as usize);
             // The network rate is a `u64`; the message payload is a `usize`, so
             // this narrows on a 32-bit target. Hexway builds 64-bit only, where
-            // `usize` is 64 bits and the value passes through intact — the receiver
+            // `usize` is 64 bits and the value passes through intact; the receiver
             // widens it back with `payload as u64`.
             post_metric(
                 &poster,
@@ -125,8 +124,8 @@ impl AppState {
 }
 
 /// Post one metric sample to the UI thread under its wire code, logging a lost
-/// post rather than failing. A dropped sample is harmless — the window is gone at
-/// shutdown, or its queue is momentarily full — and never fatal, so the worker
+/// post rather than failing. A dropped sample is harmless (the window is gone at
+/// shutdown, or its queue is momentarily full) and never fatal, so the worker
 /// logs it and carries on to the next metric and the next tick.
 fn post_metric(poster: &WorkerPoster, kind: MetricKind, payload: usize) {
     let message = WorkerMessage {

@@ -18,9 +18,9 @@ use super::message_loop::APPBAR_CALLBACK_MESSAGE;
 use super::monitor::ScreenRectangle;
 use super::window::{Window, window_state_mut};
 
-// ###################
+// ####################
 // # Stored placement #
-// ###################
+// ####################
 
 /// The docking edge and desired rectangle for a window's appbar, kept in the
 /// per-window state so the position can be re-asserted on `ABN_POSCHANGED`.
@@ -30,9 +30,9 @@ pub(super) struct AppbarPlacement {
     pub(super) desired: ScreenRectangle,
 }
 
-// #####################
+// ######################
 // # Reservation (RAII) #
-// #####################
+// ######################
 
 /// A live appbar registration. Releases the reserved screen space (`ABM_REMOVE`)
 /// on `Drop`, so drop it before the window it belongs to.
@@ -55,7 +55,7 @@ impl Drop for AppbarReservation {
 }
 
 impl AppbarReservation {
-    /// Re-assert the reserved space with a new rectangle — for example after a
+    /// Re-assert the reserved space with a new rectangle, for example after a
     /// per-monitor DPI change rescales the bar's thickness. Updates the stored
     /// placement and re-runs the query/set/move negotiation, returning the final
     /// reserved rectangle the system granted.

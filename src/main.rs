@@ -2,10 +2,9 @@
 // # Hexway #
 // ##########
 //
-// Entry point. M0 brings up a single docked bar on the primary monitor's bottom
-// edge with a live clock: enable DPI awareness, enumerate monitors, build the
-// application state (which constructs the bars through the multi-monitor model),
-// start the bars, then run the message loop.
+// Entry point: enable DPI awareness, enumerate monitors, load the config, build
+// the application state (one bar per enabled monitor, plus the hub), start the
+// bars, spawn the background workers, then run the message loop.
 
 // -- Crate Imports --
 mod app;
@@ -27,7 +26,7 @@ fn main() -> Result<(), Error> {
 
     // Load the user's config, but never let it block startup: a missing or bad
     // file degrades to defaults inside `load`, and an unresolved path (no
-    // `%APPDATA%`) simply means there is nothing to read. No `?` here — the config
+    // `%APPDATA%`) simply means there is nothing to read. No `?` here: the config
     // is always an `AppConfig`, never a `Result`.
     let config = match config::default_config_path() {
         Some(config_path) => config::load(&config_path),

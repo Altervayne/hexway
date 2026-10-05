@@ -1,6 +1,6 @@
 //! The DirectWrite text core: a shared factory and one pre-created text format
 //! per `TextStyle`, plus text measurement and aligned-layout creation. Scoped to
-//! single-string styled runs — no rich text, no wrapping or layout engine.
+//! single-string styled runs: no rich text, no wrapping or layout engine.
 
 // -- Windows Imports --
 use windows::Win32::Graphics::DirectWrite::{
@@ -24,7 +24,7 @@ const BAR_PRIMARY_FONT_SIZE: f32 = 20.0;
 // ##############
 
 /// A closed set of role-named text styles. Each resolves to a pre-created text
-/// format. New styles are added as later phases need them.
+/// format. New styles are added as widgets need them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TextStyle {
     /// The standard bar text (the clock uses this): the system UI font, regular.
@@ -150,9 +150,9 @@ impl TextCore {
     }
 }
 
-// #####################
+// ######################
 // # Measurement handle #
-// #####################
+// ######################
 
 /// The handle a widget's `measure` receives. Offers safe text measurement over
 /// the shared `TextCore`, so `ui` never names a DirectWrite type.
@@ -174,7 +174,7 @@ impl MeasureContext<'_> {
 }
 
 /// Create a text format for the system UI font at `size_dips`, regular weight.
-/// Alignment is intentionally not set here — it is a per-draw property.
+/// Alignment is intentionally not set here: it is a per-draw property.
 fn create_format(factory: &IDWriteFactory, size_dips: f32) -> Result<IDWriteTextFormat, Error> {
     // SAFETY: the system UI font with no custom collection.
     unsafe {

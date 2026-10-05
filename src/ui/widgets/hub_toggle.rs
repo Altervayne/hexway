@@ -1,8 +1,8 @@
 //! The hub-toggle button: the bar's Start-zone button. It renders like the clock,
 //! highlights in the brand accent while the pointer hovers or presses it, and
-//! reports "open the command hub" on click. The applications it used to launch now
-//! live inside the hub, so this button no longer carries a target — it only opens
-//! the hub, which the application anchors to this button.
+//! reports "open the command hub" on click. The launchers live inside the hub, so
+//! this button carries no target: it only opens the hub, which the application
+//! anchors to this button.
 
 // -- Crate Imports --
 use crate::render::{
@@ -15,7 +15,7 @@ use crate::ui::widget::{Widget, WidgetAction, WidgetState};
 /// two labels sit with the same rhythm.
 const TOGGLE_HORIZONTAL_PADDING: f32 = 6.0;
 
-/// The button's fixed label — the Hexway wordmark, the conventional Start-zone
+/// The button's fixed label: the Hexway wordmark, the conventional Start-zone
 /// identity.
 const TOGGLE_LABEL: &str = "Hexway";
 
@@ -62,7 +62,7 @@ impl Widget for HubToggleButton {
     }
 
     fn on_click(&self) -> WidgetAction {
-        // The launchers now live in the hub; the Start button only opens it. The
+        // The launchers live in the hub; the Start button only opens it. The
         // application looks up this button's drawn rect to anchor the popup.
         WidgetAction::OpenCommandHub
     }

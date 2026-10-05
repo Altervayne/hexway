@@ -18,9 +18,9 @@ use windows::core::BOOL;
 // -- Crate Imports --
 use super::{Error, most_recent_error_code};
 
-// #####################
+// #######################
 // # Safe geometry types #
-// #####################
+// #######################
 
 /// A rectangle in virtual-screen coordinates, expressed in physical pixels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -155,7 +155,7 @@ fn monitor_from_information(information: &MONITORINFOEXW, dpi: u32) -> Monitor {
 }
 
 /// Query a monitor's effective DPI. Falls back to the standard 96 dpi if the
-/// query fails — which it should not under Per-Monitor-V2 awareness.
+/// query fails, which it should not under Per-Monitor-V2 awareness.
 fn effective_dpi_for_monitor(monitor_handle: HMONITOR) -> u32 {
     let mut dots_per_inch_horizontal: u32 = 0;
     let mut dots_per_inch_vertical: u32 = 0;

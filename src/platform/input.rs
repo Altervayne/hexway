@@ -3,22 +3,22 @@
 //! the boundary decodes them into these windows-rs-free types and hands them up
 //! through `WindowEventHandler`, so no message decoding leaks past `platform`.
 
-// ################
+// #################
 // # Pointer point #
-// ################
+// #################
 
 /// A pointer position in physical client pixels. Signed, because a captured drag
 /// and the multi-monitor virtual desktop both carry coordinates outside the
-/// client area — on either side of zero — so an unsigned type would wrap them.
+/// client area, on either side of zero, so an unsigned type would wrap them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PhysicalPoint {
     pub x: i32,
     pub y: i32,
 }
 
-// ###############
+// ################
 // # Mouse button #
-// ###############
+// ################
 
 /// A mouse button carried by a press or release. Only the left button is
 /// delivered today; naming it keeps the event shape stable when more arrive.
@@ -27,9 +27,9 @@ pub enum MouseButton {
     Left,
 }
 
-// ##############
+// ###############
 // # Mouse event #
-// ##############
+// ###############
 
 /// A single pointer interaction delivered to `on_mouse_input`. One kind per Win32
 /// mouse message the boundary recognizes, so the layer above routes them all
@@ -52,16 +52,16 @@ pub enum MouseEvent {
     /// A wheel notch. `delta` is the signed wheel movement (one detent is `120`,
     /// positive away from the user); the hub scrolls its list by it. `position` is
     /// carried for completeness but is *screen*-space, not client-space like the
-    /// other variants — the hub uses `delta` alone.
+    /// other variants; the hub uses `delta` alone.
     Wheel {
         delta: i32,
         position: PhysicalPoint,
     },
 }
 
-// ##############
+// ###############
 // # Command key #
-// ##############
+// ###############
 
 /// A non-text key the boundary recognizes as a command rather than input. These
 /// five are the only virtual keys the hub acts on; every other key falls through
@@ -76,9 +76,9 @@ pub enum Key {
     Backspace,
 }
 
-// ############
+// #############
 // # Key event #
-// ############
+// #############
 
 /// A single keyboard interaction delivered to `on_key_input`. `Character` carries
 /// a resolved printable scalar (layout- and dead-key-aware, from `WM_CHAR`);

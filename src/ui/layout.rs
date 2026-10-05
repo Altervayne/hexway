@@ -121,7 +121,7 @@ pub struct PlacedWidget<'widgets> {
 
 /// Measure and place every widget of the three zones within a bar of
 /// `bar_size`. Widgets are packed along the main axis and centered on the cross
-/// axis. Zone overflow is not handled in M1 (see the design's deferral list).
+/// axis. Zone overflow is not handled.
 pub fn place_widgets<'widgets>(
     orientation: Orientation,
     bar_size: LogicalSize,

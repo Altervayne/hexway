@@ -14,7 +14,7 @@ impl AppState {
     /// Perform one widget/hub action. The single side-effect site: the bar's
     /// clicks (minus the hub toggle, handled at its click site) and the hub's key
     /// and click outcomes all route here. Every arm swallows and logs its failure
-    /// so a bad launch never panics the UI. `OpenCommandHub` is not run here — it
+    /// so a bad launch never panics the UI. `OpenCommandHub` is not run here: it
     /// needs the click's anchor and owning bar, so the bar's click site opens it.
     pub(super) fn dispatch_action(&self, action: WidgetAction) {
         match action {
@@ -31,7 +31,7 @@ impl AppState {
             }
             WidgetAction::RunQuickAction(QuickAction::OpenSettings) => {
                 // The Settings app opens through the shell like any other target,
-                // via its `ms-settings:` protocol — no dedicated platform call.
+                // via its `ms-settings:` protocol; no dedicated platform call.
                 if let Err(error) = launch_application("ms-settings:") {
                     eprintln!("hexway: settings launch failed: {error}");
                 }

@@ -1,5 +1,5 @@
-//! Widgets and the bar that draws them. Grows from M1; in M0 it holds a single
-//! bar and the clock widget. Stays windows-rs-free: drawing goes through the
+//! The user interface: the widgets, the bar that draws them, the bar's zone
+//! layout, and the command hub. Stays windows-rs-free: drawing goes through the
 //! safe `render::RenderContext`.
 
 // Submodules.

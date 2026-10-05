@@ -21,7 +21,7 @@ pub(super) const HUB_HEIGHT_LOGICAL: f32 = 420.0;
 
 /// Compute the hub's screen placement from the Start button's bar-local anchor.
 /// The anchor (DIPs) is scaled to physical pixels and offset by the bar's client
-/// screen origin — a borderless popup's window origin is its client origin — then
+/// screen origin (a borderless popup's window origin is its client origin), then
 /// the hub is placed against the button on the side away from the docked edge, and
 /// clamped into the monitor's work area so it never opens off-screen.
 pub(super) fn hub_placement(

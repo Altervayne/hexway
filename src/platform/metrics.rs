@@ -4,8 +4,8 @@
 //! call stays here; the worker above the boundary sees only plain `u8`/`u64`
 //! values, exactly as `ui` sees `LocalTime`.
 //!
-//! Each sampler holds only integers and a `std::time::Instant` — never a raw OS
-//! handle or table pointer across calls — so it is `Send` and moves into the
+//! Each sampler holds only integers and a `std::time::Instant` (never a raw OS
+//! handle or table pointer across calls), so it is `Send` and moves into the
 //! worker thread cleanly, and a table the OS allocates for one sample is freed
 //! before that sample returns.
 
@@ -22,7 +22,7 @@ use windows::Win32::System::Threading::GetSystemTimes;
 // # Memory load #
 // ###############
 
-/// The system-wide memory load as a percentage in `0..=100` — the figure Task
+/// The system-wide memory load as a percentage in `0..=100`, the figure Task
 /// Manager labels "In use". `std` has no memory-pressure API, so the platform
 /// boundary provides this for a background worker to sample while staying
 /// windows-rs-free, just as `ui` reads `current_local_time` today. Stateless: a
@@ -38,7 +38,7 @@ pub fn sample_system_memory_load() -> u8 {
     let query = unsafe { GlobalMemoryStatusEx(&mut status) };
     // The call can only fail on a malformed request, which the fixed `dwLength`
     // above rules out. On the impossible failure, report no load rather than
-    // propagate an error a caller cannot act on — a lost sample is harmless, and
+    // propagate an error a caller cannot act on: a lost sample is harmless, and
     // `dwMemoryLoad` is documented in `0..=100`, so the narrowing never truncates.
     if query.is_ok() {
         status.dwMemoryLoad as u8
@@ -60,7 +60,7 @@ pub fn sample_system_memory_load() -> u8 {
 pub struct CpuLoadSampler {
     /// The idle-tick counter at the previous reading. `GetSystemTimes` folds
     /// idle time *into* the kernel total, so idle is subtracted from the total to
-    /// recover the busy portion — it is not a third slice added on top.
+    /// recover the busy portion; it is not a third slice added on top.
     previous_idle_time: u64,
     /// The kernel-tick counter at the previous reading (idle-inclusive).
     previous_kernel_time: u64,
@@ -70,7 +70,7 @@ pub struct CpuLoadSampler {
 
 impl CpuLoadSampler {
     /// Take the baseline reading. The first `sample` after this yields the first
-    /// real figure — the load over the interval between the two — so a caller
+    /// real figure (the load over the interval between the two), so a caller
     /// shows a placeholder until then rather than a load measured against boot.
     pub fn new() -> CpuLoadSampler {
         let (idle_time, kernel_time, user_time) = read_system_times().unwrap_or((0, 0, 0));
@@ -150,20 +150,20 @@ fn filetime_as_ticks(filetime: FILETIME) -> u64 {
     ((filetime.dwHighDateTime as u64) << 32) | (filetime.dwLowDateTime as u64)
 }
 
-// #######################
+// ######################
 // # Network throughput #
-// #######################
+// ######################
 
 /// Samples total network throughput in bytes per second across every interface.
 /// The OS reports monotonic since-boot octet counters, so the sampler keeps the
 /// previous total and the instant it was read, and reports the byte delta divided
 /// by the elapsed seconds. The stored fields are a plain `u64` and an `Instant`,
-/// so the sampler is `Send` and holds no OS resource across calls — the table the
+/// so the sampler is `Send` and holds no OS resource across calls: the table the
 /// OS allocates for each reading is freed inside that reading.
 pub struct NetworkThroughputSampler {
     /// Summed `InOctets + OutOctets` across all interfaces at the previous
     /// reading. 64-bit counters (`GetIfTable2`, not the 32-bit `GetIfTable`) so
-    /// the total does not wrap every 4 GB — often enough at gigabit speeds to
+    /// the total does not wrap every 4 GB, often enough at gigabit speeds to
     /// produce a visibly wrong rate.
     previous_total_octets: u64,
     /// When that previous total was read, for the elapsed-seconds denominator.
@@ -172,7 +172,7 @@ pub struct NetworkThroughputSampler {
 
 impl NetworkThroughputSampler {
     /// Take the baseline reading. As with CPU, the first `sample` after this is
-    /// the first real rate — the throughput over the interval between the two.
+    /// the first real rate: the throughput over the interval between the two.
     pub fn new() -> NetworkThroughputSampler {
         NetworkThroughputSampler {
             previous_total_octets: read_total_interface_octets().unwrap_or(0),
@@ -226,7 +226,7 @@ fn read_total_interface_octets() -> Option<u64> {
     let query = unsafe { GetIfTable2(&mut table_pointer) };
     if query != NO_ERROR || table_pointer.is_null() {
         // A non-success code means no table was allocated, so there is nothing to
-        // free and nothing to read — report the reading as lost.
+        // free and nothing to read; report the reading as lost.
         return None;
     }
 

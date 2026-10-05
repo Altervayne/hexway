@@ -5,7 +5,7 @@
 //! byte-order mark and CRLF line endings. Section headers carry raw monitor
 //! device names with backslashes (`[\\.\DISPLAY1]`) and are never unescaped. The
 //! mapping is fail-soft: a missing key falls back to that field's default and a
-//! present-but-broken value is clamped or defaulted, never rejected — only a
+//! present-but-broken value is clamped or defaulted, never rejected. Only a
 //! structurally malformed document (an unterminated header, a line that is
 //! neither comment, header, nor assignment) is an `Error`, which the loader turns
 //! into defaults so a bad file still runs.
@@ -25,7 +25,7 @@ use super::docking::{DockEdge, DockingConfiguration, MonitorDockingPreference};
 
 /// A parsed INI file: its sections in file order, each holding its entries in
 /// file order. Entries before the first header live in a leading nameless
-/// section. Deliberately not public — the outside world consumes `AppConfig`, not
+/// section. Deliberately not public: the outside world consumes `AppConfig`, not
 /// the raw document.
 struct IniDocument {
     sections: Vec<IniSection>,
@@ -61,7 +61,7 @@ impl IniSection {
         }
     }
 
-    /// The value for a key, if present. The last assignment wins — the
+    /// The value for a key, if present. The last assignment wins: the
     /// conventional resolution when a file repeats a key.
     fn value(&self, key: &str) -> Option<&str> {
         self.entries
@@ -99,7 +99,7 @@ fn parse(contents: &str) -> Result<IniDocument, Error> {
         }
 
         // A section header. The text between the brackets is the section name,
-        // taken verbatim — monitor device names are the headers and carry
+        // taken verbatim: monitor device names are the headers and carry
         // backslashes (`\\.\DISPLAY1`), which nothing here unescapes.
         if let Some(after_open_bracket) = trimmed.strip_prefix('[') {
             let Some(name) = after_open_bracket.strip_suffix(']') else {
@@ -124,7 +124,7 @@ fn parse(contents: &str) -> Result<IniDocument, Error> {
             .push((key.to_owned(), value.trim().to_owned()));
     }
 
-    // Close the final (or only) section — the leading nameless one when the file
+    // Close the final (or only) section, the leading nameless one when the file
     // has no headers at all.
     sections.push(current);
     Ok(IniDocument { sections })
@@ -140,9 +140,9 @@ fn is_comment_line(trimmed_line: &str) -> bool {
     trimmed_line.starts_with('#') || trimmed_line.starts_with(';')
 }
 
-// #######################
+// ######################
 // # App config mapping #
-// #######################
+// ######################
 
 // The reserved section names. Every other header names a monitor by device name,
 // so these words are the only ones the mapping treats as anything but a monitor.
@@ -190,7 +190,7 @@ fn map_document(document: &IniDocument) -> AppConfig {
         // A launcher section is tested BEFORE the monitor fallback so a
         // `[launcher.<name>]` header can never be mistaken for a monitor device
         // name. Device names begin with `\\`, so the two ranges never actually
-        // collide — but resolving the classifier in this order is what makes that
+        // collide, but resolving the classifier in this order is what makes that
         // guarantee explicit rather than incidental.
         if is_launcher_section(&section.name) {
             saw_launcher_section = true;
@@ -203,10 +203,9 @@ fn map_document(document: &IniDocument) -> AppConfig {
         docking.set_preference(map_docking_preference(section));
     }
 
-    // No launcher section at all keeps the single default entry (behaviour with no
-    // launcher config is unchanged); launcher sections that were all target-less
-    // leave an empty list, honouring the user's opt-out instead of restoring the
-    // default they clearly meant to replace.
+    // No launcher section at all keeps the single default entry; launcher sections
+    // that were all target-less leave an empty list, honouring the user's opt-out
+    // instead of restoring the default they clearly meant to replace.
     let launcher = if saw_launcher_section {
         LauncherConfig {
             entries: launcher_entries,
@@ -258,8 +257,8 @@ fn map_bar(section: Option<&IniSection>) -> BarConfig {
 /// - The bare `[launcher]` is the earlier single-launcher form and keeps its
 ///   full back-compat: a blank or missing label and target both fall back to the
 ///   shipped defaults, so it always yields exactly one entry.
-/// - A named `[launcher.<name>]` requires a target — a row that opens nothing is
-///   dropped rather than drawn as a dead button — and defaults its label to the
+/// - A named `[launcher.<name>]` requires a target (a row that opens nothing is
+///   dropped rather than drawn as a dead button) and defaults its label to the
 ///   `<name>` after `launcher.`.
 fn map_launcher_entry(section: &IniSection) -> Option<LauncherEntry> {
     let label_value = non_empty_value(Some(section), KEY_LABEL);
@@ -278,7 +277,7 @@ fn map_launcher_entry(section: &IniSection) -> Option<LauncherEntry> {
 }
 
 /// The default label for a named launcher section: the text after `launcher.`
-/// (`[launcher.Terminal]` → "Terminal"), falling back to the shipped default for
+/// (`[launcher.Terminal]` -> "Terminal"), falling back to the shipped default for
 /// the degenerate empty suffix.
 fn default_launcher_label(section_name: &str) -> String {
     section_name
@@ -362,7 +361,7 @@ fn parse_bool(raw_value: &str) -> Option<bool> {
 //
 // The reader's error enum, for structural faults only. It stays internal to
 // `config`: it is deliberately NOT composed into `crate::Error`, so a future
-// `load(path)?` cannot compile and a bad config can never abort startup — the
+// `load(path)?` cannot compile and a bad config can never abort startup; the
 // loader must handle it into defaults by hand.
 
 #[derive(Debug)]
@@ -404,7 +403,7 @@ mod tests {
     };
     use std::time::Duration;
 
-    // The raw device name a monitor section is keyed by, backslashes and all —
+    // The raw device name a monitor section is keyed by, backslashes and all:
     // exactly the `[\\.\DISPLAY1]` form the platform reports.
     const DISPLAY_ONE_DEVICE_NAME: &str = "\\\\.\\DISPLAY1";
     const DISPLAY_TWO_DEVICE_NAME: &str = "\\\\.\\DISPLAY2";
@@ -550,7 +549,7 @@ mod tests {
     #[test]
     fn all_target_less_launcher_sections_yield_no_entries() {
         // Named launcher sections that all lack a target, with no bare `[launcher]`
-        // fallback, leave an empty list — the user opted out of the default rather
+        // fallback, leave an empty list: the user opted out of the default rather
         // than silently getting it back.
         let config = parse_app_config("[launcher.Broken]\nlabel = Nope\n").unwrap();
         assert!(config.launcher.entries.is_empty());
@@ -558,9 +557,8 @@ mod tests {
 
     #[test]
     fn launcher_section_is_not_a_docking_preference() {
-        // The M5-regression guard: a `[launcher.Files]` header is classified as a
-        // launcher entry, never as a monitor docking preference for the bogus name
-        // "launcher.Files".
+        // A `[launcher.Files]` header is classified as a launcher entry, never as a
+        // monitor docking preference for the bogus name "launcher.Files".
         let config = parse_app_config("[launcher.Files]\ntarget = explorer.exe\n").unwrap();
         assert_eq!(
             config.launcher.entries,

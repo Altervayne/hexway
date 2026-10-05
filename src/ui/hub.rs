@@ -1,12 +1,12 @@
-//! The command hub: a search box over a scrollable list of hub items — the
-//! configured launchers plus the built-in quick actions — filtered as the user
+//! The command hub: a search box over a scrollable list of hub items (the
+//! configured launchers plus the built-in quick actions), filtered as the user
 //! types and activated by keyboard or click. It owns its own small vertical-list
 //! layout (a search row above a scrolling viewport of uniform rows), NOT the
 //! bar's three-zone algorithm, which is the wrong shape for a list.
 //!
 //! `ui` stays windows-rs-free, so the hub consumes ui-level input the application
-//! translates the platform events into — a `HubKeyEvent` mirroring the keyboard
-//! and a `HubPointerEvent` mirroring the pointer — and draws only through the safe
+//! translates the platform events into (a `HubKeyEvent` mirroring the keyboard
+//! and a `HubPointerEvent` mirroring the pointer), and draws only through the safe
 //! `RenderContext`.
 
 // -- Crate Imports --
@@ -16,7 +16,7 @@ use crate::render::{
 use crate::ui::widget::WidgetAction;
 
 // ===================
-//  Panel surface — a warm dark a shade above the bar's charcoal, so the popup
+//  Panel surface: a warm dark a shade above the bar's charcoal, so the popup
 //  reads as a raised surface rather than a hole in the desktop.
 // ===================
 const PANEL_BACKGROUND_COLOR: Color = Color {
@@ -27,7 +27,7 @@ const PANEL_BACKGROUND_COLOR: Color = Color {
 };
 
 // ===================
-//  Search-row surface — a further shade up, marking the query field apart from
+//  Search-row surface: a further shade up, marking the query field apart from
 //  the list below it.
 // ===================
 const SEARCH_ROW_BACKGROUND_COLOR: Color = Color {
@@ -38,13 +38,13 @@ const SEARCH_ROW_BACKGROUND_COLOR: Color = Color {
 };
 
 // ===================
-//  Selection wash — the Corridor brand orange (#F28C28) at low alpha, laid behind
+//  Selection wash: the Corridor brand orange (#F28C28) at low alpha, laid behind
 //  the selected row's text so the accent reads as a highlight rather than a slab.
 // ===================
 const SELECTION_WASH_COLOR: Color = Color::ACCENT.with_alpha(0.25);
 
 // ===================
-//  Dim text — the placeholder prompt shown while the query is empty, muted so it
+//  Dim text: the placeholder prompt shown while the query is empty, muted so it
 //  reads as a hint rather than typed input.
 // ===================
 const DIM_TEXT_COLOR: Color = Color {
@@ -139,7 +139,7 @@ pub struct HubKeyOutcome {
 
 /// What one pointer event asks of the application: whether the hub's appearance
 /// changed (a hover, a click's press feedback, or a scroll) and any action a
-/// completed click produced. Dismissal is not a pointer outcome — a click outside
+/// completed click produced. Dismissal is not a pointer outcome: a click outside
 /// the popup arrives as an activation loss, handled by the application.
 pub struct HubPointerOutcome {
     pub needs_redraw: bool,
@@ -155,7 +155,7 @@ pub struct HubPointerOutcome {
 /// One UI-thread-confined value; the application owns it and drives it through the
 /// input handlers, then draws it.
 pub struct Hub {
-    /// The full item list in display order — launchers then quick actions.
+    /// The full item list in display order: launchers then quick actions.
     items: Vec<HubItem>,
     /// The search query. Only printable characters and backspace reach it.
     query: String,
@@ -168,8 +168,8 @@ pub struct Hub {
     /// How far the list is scrolled down, in DIPs. Clamped to the scrollable range
     /// at draw time against the live viewport height.
     scroll_offset: f32,
-    /// Where each drawn row landed last frame — its `filtered` index and bar-local
-    /// rectangle — so a pointer event hit-tests against exactly what is on screen.
+    /// Where each drawn row landed last frame (its `filtered` index and bar-local
+    /// rectangle), so a pointer event hit-tests against exactly what is on screen.
     /// Empty before the first draw, where hit-tests simply miss.
     row_placement: Vec<(usize, LogicalRect)>,
     /// The row a left-press went down on (a `filtered` index), held until its
@@ -224,7 +224,7 @@ impl Hub {
             }
             HubKeyEvent::Pressed(HubKey::Backspace) => {
                 // A backspace on an already-empty query changes nothing, so it must
-                // not repaint — the same diff-against-previous discipline the bar
+                // not repaint: the same diff-against-previous discipline the bar
                 // keeps for idle pointer moves.
                 if self.query.pop().is_none() {
                     return Self::unchanged();
@@ -363,7 +363,7 @@ impl Hub {
                 let row_top =
                     viewport.top - scroll_offset + filtered_index as f32 * ROW_HEIGHT;
                 let row_bottom = row_top + ROW_HEIGHT;
-                // Cull a row entirely above or below the viewport — the clip would
+                // Cull a row entirely above or below the viewport; the clip would
                 // hide it anyway, so drawing it is wasted work.
                 if row_bottom <= viewport.top || row_top >= viewport.bottom {
                     continue;
@@ -425,7 +425,7 @@ impl Hub {
 
     /// Move the selection by `step` rows within the filtered list, clamped to its
     /// ends, and scroll to keep the new selection visible. Reports a redraw only
-    /// when the selection actually moved — a move at an end is a no-op.
+    /// when the selection actually moved; a move at an end is a no-op.
     fn move_selection(&mut self, step: isize) -> HubKeyOutcome {
         if self.filtered.is_empty() {
             return Self::unchanged();

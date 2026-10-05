@@ -28,7 +28,7 @@ use super::text::{TextAlignment, TextCore, TextStyle};
 use crate::platform::{PhysicalPoint, PhysicalSize, WindowHandle};
 
 // ===================
-//  Brand dark background — warm charcoal #15120E (sRGB), written to a UNORM
+//  Brand dark background: warm charcoal #15120E (sRGB), written to a UNORM
 //  target so the 8-bit channel values land exactly.
 // ===================
 const BRAND_DARK_BACKGROUND: D2D1_COLOR_F = to_direct2d_color(Color::BACKGROUND);
@@ -43,9 +43,9 @@ const fn to_direct2d_color(color: Color) -> D2D1_COLOR_F {
     }
 }
 
-// #################
+// ##################
 // # Window surface #
-// #################
+// ##################
 
 /// A window's composition target plus the surface it draws into. Holds cloned
 /// COM references (device context, composition device), so it is self-contained
@@ -131,7 +131,7 @@ impl WindowSurface {
     }
 
     /// Convert a pointer position in physical client pixels to bar-local logical
-    /// DIPs — the exact inverse of the `bar_size` scaling `draw` performs. It
+    /// DIPs, the exact inverse of the `bar_size` scaling `draw` performs. It
     /// divides by the stored monitor DPI and adds nothing else.
     ///
     /// It must NOT add `bar_origin`, even though `draw` does. `draw` offsets by
@@ -258,9 +258,9 @@ fn create_composition_surface(
     .map_err(|error| Error::SurfaceCreationFailed(hresult_code(&error)))
 }
 
-// #################
+// ##################
 // # Render context #
-// #################
+// ##################
 
 /// The drawing handle a widget receives inside a frame. Offers safe drawing over
 /// the device context in **logical DIPs**, so `ui` never touches windows-rs.
@@ -325,7 +325,7 @@ impl RenderContext<'_> {
             .map_err(|error| Error::DrawFailed(hresult_code(&error)))?;
 
         // Translate bar-local bounds into atlas-DIP coordinates by the bar origin,
-        // exactly as `draw_text` offsets its layout — the fill writes into the same
+        // exactly as `draw_text` offsets its layout: the fill writes into the same
         // possibly-atlased backing texture, so it must carry the identical offset or
         // it mis-registers against the text under it once the compositor atlases.
         let rectangle = D2D_RECT_F {
@@ -350,7 +350,7 @@ impl RenderContext<'_> {
         body: impl FnOnce(&mut RenderContext<'_>) -> Result<(), Error>,
     ) -> Result<(), Error> {
         // Translate the clip into atlas-DIP coordinates by the bar origin, exactly
-        // as the frame clip in `draw` does and as `fill_rect` translates its fill —
+        // as the frame clip in `draw` does and as `fill_rect` translates its fill:
         // it clips the same possibly-atlased backing texture, so it must carry the
         // identical offset or it clips the wrong region once the compositor atlases.
         // ALIASED matches the frame clip so the two nest without a fractional seam.
@@ -366,7 +366,7 @@ impl RenderContext<'_> {
                 .PushAxisAlignedClip(&clip, D2D1_ANTIALIAS_MODE_ALIASED);
         }
         let body_result = body(self);
-        // SAFETY: pops the clip unconditionally — even on a body error — so the
+        // SAFETY: pops the clip unconditionally, even on a body error, so the
         // clip stack the frame path depends on stays balanced.
         unsafe {
             self.context.PopAxisAlignedClip();

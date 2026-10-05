@@ -1,6 +1,6 @@
 //! `AppState`: owns the configuration, render device, workers, bars, and hub. It
-//! builds bars through the N-monitor code paths — M0 enables only the primary
-//! monitor's bottom bar, but nothing here assumes one monitor or a fixed edge.
+//! builds a bar on every monitor whose docking preference is enabled; nothing
+//! here assumes one monitor or a fixed edge.
 
 // -- Std Imports --
 use std::time::Duration;
@@ -49,8 +49,8 @@ pub struct AppState {
     /// The background workers, declared before `bars` on purpose: fields drop in
     /// declaration order, so every worker is stopped and joined before any bar
     /// window is destroyed. A worker never touches a bar, but this makes the
-    /// otherwise-harmless shutdown race — a final sample posted to an
-    /// already-destroyed window — impossible rather than merely survivable.
+    /// otherwise-harmless shutdown race (a final sample posted to an
+    /// already-destroyed window) impossible rather than merely survivable.
     workers: WorkerSupervisor,
     bars: Vec<BarInstance>,
 }
@@ -59,8 +59,8 @@ impl AppState {
     /// Build the application state and its bars from the loaded config. For each
     /// monitor, the config's docking preference is merged against the derived
     /// default (a monitor the file does not mention gets a bottom-edge bar,
-    /// enabled iff it is primary — the pre-config behaviour), and a bar is built
-    /// for every preference left enabled.
+    /// enabled iff it is primary), and a bar is built for every preference left
+    /// enabled.
     pub fn new(monitors: Vec<Monitor>, config: AppConfig) -> Result<AppState, Error> {
         if monitors.is_empty() {
             return Err(crate::platform::Error::NoMonitorsAvailable.into());

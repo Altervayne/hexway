@@ -22,7 +22,7 @@ use crate::ui::widget::{Widget, WidgetState};
 // #################
 
 /// The pushed value a readout shows. CPU and memory are percentages; network is
-/// a byte rate — two shapes, one type, so a single readout formats any metric.
+/// a byte rate: two shapes, one type, so a single readout formats any metric.
 /// Stays inside `ui`: the worker posts a raw scalar and `app` routes it, so this
 /// enum never has to cross the boundary into `app`.
 #[derive(Clone, Copy)]
@@ -35,20 +35,20 @@ pub enum MetricSample {
 
 /// The latest sample of one metric, shared between the bar (which writes each new
 /// sample) and the readout (which reads it at draw time). An `Rc<Cell>`, not
-/// `Arc`/`Mutex`, on purpose: the value only ever crosses the UI thread — the
+/// `Arc`/`Mutex`, on purpose: the value only ever crosses the UI thread (the
 /// background worker sends the raw scalar through the posted wakeup message and
-/// never touches this cell — so a `!Send` cell both suffices and structurally
+/// never touches this cell), so a `!Send` cell both suffices and structurally
 /// confines the cell to the UI thread. `None` until the first sample lands, which
 /// the readout shows as a neutral placeholder.
 pub type SharedMetric = Rc<Cell<Option<MetricSample>>>;
 
-/// Horizontal breathing room around the label, in DIPs. Matches the clock and
-/// launcher so the bar labels share one rhythm.
+/// Horizontal breathing room around the label, in DIPs. Matches the clock and the
+/// hub toggle so the bar labels share one rhythm.
 const METRIC_HORIZONTAL_PADDING: f32 = 6.0;
 
-// #################
+// ##################
 // # Metric readout #
-// #################
+// ##################
 
 /// A text label showing one metric, reading the shared cell the bar keeps
 /// current. `label` is the fixed prefix (`"CPU"` / `"RAM"` / `"NET"`); the sample

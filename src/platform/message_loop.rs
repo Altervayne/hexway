@@ -31,13 +31,13 @@ use super::window::{
 };
 use super::{Error, most_recent_error_code};
 
-// #########################
+// ############################
 // # Reserved custom messages #
-// #########################
+// ############################
 //
-// The window procedure recognizes the `WM_APP` range so M3 workers plug in
-// without reshaping the loop. `APPBAR_CALLBACK_MESSAGE` is the appbar's own
-// notification channel; `WORKER_MESSAGE` is the seam a future worker posts to.
+// The window procedure recognizes these private messages in the `WM_APP` range.
+// `APPBAR_CALLBACK_MESSAGE` is the appbar's own notification channel;
+// `WORKER_MESSAGE` is the seam a background worker posts to.
 
 pub(super) const APPBAR_CALLBACK_MESSAGE: u32 = WM_APP + 0x0001;
 const WORKER_MESSAGE: u32 = WM_APP + 0x0002;
@@ -50,25 +50,25 @@ const WM_MOUSELEAVE: u32 = 0x02A3;
 /// The `ABN_POSCHANGED` appbar notification value.
 const ABN_POSCHANGED: usize = 0x0000_0001;
 
-// #################
+// ##################
 // # Worker payload #
-// #################
+// ##################
 
 /// A message posted from a background worker to wake the UI thread, delivered to
-/// `WindowEventHandler::on_worker_message`. The payload contract is defined in
-/// M3; M0 reserves the type and the `WM_APP`-range plumbing.
+/// `WindowEventHandler::on_worker_message`. The meaning of `code` and `payload`
+/// belongs to the layer above; `platform` only carries them.
 #[derive(Clone, Copy, Debug)]
 pub struct WorkerMessage {
     pub code: u32,
     pub payload: usize,
 }
 
-// #####################
+// ###########################
 // # UI-thread wakeup poster #
-// #####################
+// ###########################
 //
 // A worker runs off the UI thread, so it can hold neither an `HWND` (a `!Send`
-// raw-pointer newtype) nor any other windows-rs type — the boundary keeps those
+// raw-pointer newtype) nor any other windows-rs type; the boundary keeps those
 // inside `platform`. `WorkerPoster` therefore carries the target window as raw
 // integer bits and turns them back into an `HWND` only inside `post`, on this
 // side of the boundary. The `post` packing here is the exact inverse of the
@@ -84,7 +84,7 @@ pub struct WorkerPoster {
     /// `HWND`: an integer is `Send`, so the poster crosses to a worker thread
     /// without an `unsafe impl Send` on a handle wrapper, and the boundary
     /// invariant (no windows-rs above `platform`) stays literally true. The
-    /// bits are an opaque token we never dereference — reconstructed into an
+    /// bits are an opaque token we never dereference, reconstructed into an
     /// `HWND` only inside `post`; a stale one merely fails the post, never UB.
     target_window: isize,
 }
@@ -96,7 +96,7 @@ impl WorkerPoster {
     /// shutdown never blocks the worker (a synchronous `SendMessage` would
     /// instead deadlock the join that runs after the pump has stopped). A
     /// destroyed or otherwise invalid target makes `PostMessageW` return `FALSE`,
-    /// surfaced here as `WakeupPostError` — defined and harmless (a single lost
+    /// surfaced here as `WakeupPostError`: defined and harmless (a single lost
     /// sample), and distinct enough for the caller to tell a transiently full
     /// queue from a terminally gone window.
     pub fn post(&self, message: WorkerMessage) -> Result<(), WakeupPostError> {
@@ -125,14 +125,14 @@ impl WindowHandle {
     }
 }
 
-// ###############
+// ################
 // # Wakeup error #
-// ###############
+// ################
 
 /// Posting a wakeup to a window failed: `PostMessageW` returned `FALSE`. In
 /// practice the target window is gone (destroyed during shutdown) or, far less
-/// likely, its message queue is full. It is defined and harmless — a single
-/// sample is lost, never more — and `post` returns it so a worker can tell a
+/// likely, its message queue is full. It is defined and harmless (a single
+/// sample is lost, never more), and `post` returns it so a worker can tell a
 /// transiently full queue from a terminally gone window and stop accordingly.
 #[derive(Debug)]
 pub struct WakeupPostError;
@@ -152,9 +152,9 @@ impl StandardError for WakeupPostError {}
 // # Event handler #
 // #################
 
-/// Implemented by the layer above (`AppState` in M0 Task 5). Every call arrives
-/// on the UI thread, inside the loop. Routing is by `WindowHandle`, so a single
-/// handler serves any number of windows.
+/// Implemented by the layer above (`AppState`). Every call arrives on the UI
+/// thread, inside the loop. Routing is by `WindowHandle`, so a single handler
+/// serves any number of windows.
 pub trait WindowEventHandler {
     fn on_redraw(&mut self, window: WindowHandle);
     fn on_timer(&mut self, window: WindowHandle, timer: TimerId);
@@ -163,7 +163,7 @@ pub trait WindowEventHandler {
     /// appbar reposition, or a DPI change via `WM_DPICHANGED`'s reposition).
     fn on_resize(&mut self, window: WindowHandle, physical_size: PhysicalSize, dpi: u32);
     /// The pointer moved, entered a button, left the client area, clicked, or
-    /// turned the wheel. The position is physical pixels — client-space for every
+    /// turned the wheel. The position is physical pixels: client-space for every
     /// variant except `Wheel`, whose position is screen-space; the layer above
     /// converts as needed.
     fn on_mouse_input(&mut self, window: WindowHandle, event: MouseEvent);
@@ -173,8 +173,8 @@ pub trait WindowEventHandler {
     fn on_key_input(&mut self, window: WindowHandle, event: KeyEvent);
     /// Activation crossed into or out of `window`. `becoming_active` is true when
     /// this window is gaining activation, false when losing it. `other` is the
-    /// window on the far side of the swap — the one deactivated when this window
-    /// activates, or activated when it deactivates — if any (it can be a
+    /// window on the far side of the swap (the one deactivated when this window
+    /// activates, or activated when it deactivates), if any (it can be a
     /// foreign-process window or none). The hub reads `other` to tell an
     /// activation handed to one of its own bars from a genuine focus loss.
     fn on_activation_changed(
@@ -216,9 +216,9 @@ fn with_current_handler(action: impl FnOnce(&mut dyn WindowEventHandler)) {
     }
 }
 
-// #############
+// ############
 // # Run loop #
-// #############
+// ############
 
 /// Pump messages until `WM_QUIT`, dispatching to `handler`. Returns once the
 /// window has been destroyed and the loop has drained.
@@ -254,9 +254,9 @@ pub fn run_message_loop(handler: &mut dyn WindowEventHandler) -> Result<(), Erro
     outcome
 }
 
-// ###################
+// ####################
 // # Window procedure #
-// ###################
+// ####################
 
 pub(super) extern "system" fn window_procedure(
     window: HWND,
@@ -368,7 +368,7 @@ pub(super) extern "system" fn window_procedure(
         WM_KEYDOWN => {
             // Recognize only the five command keys; every other key is left to
             // DefWindowProcW below so TranslateMessage still turns it into its text
-            // WM_CHAR — mapping letters here would swallow the character.
+            // WM_CHAR; mapping letters here would swallow the character.
             let command_key = match VIRTUAL_KEY(wparam.0 as u16) {
                 VK_ESCAPE => Some(Key::Escape),
                 VK_RETURN => Some(Key::Enter),
@@ -394,8 +394,8 @@ pub(super) extern "system" fn window_procedure(
             // Control-char trap: TranslateMessage also emits a WM_CHAR for Enter,
             // Esc, Backspace, and Tab, whose code units are C0 controls (< 0x20) or
             // DEL (0x7F). Those keys are commands handled on WM_KEYDOWN, so letting
-            // them through would corrupt the query the moment one is pressed —
-            // reject every control unit here, the keyboard analogue of the
+            // them through would corrupt the query the moment one is pressed.
+            // Reject every control unit here, the keyboard analogue of the
             // bar_origin trap `to_bar_local` guards against: a silent miss that
             // passes until exactly those keys are typed. Only a printable scalar
             // survives; a lone surrogate or otherwise invalid scalar decodes to
@@ -418,7 +418,7 @@ pub(super) extern "system" fn window_procedure(
             // this window is losing activation, WA_ACTIVE/WA_CLICKACTIVE that it is
             // gaining it. The high word (a minimize flag) is irrelevant here.
             let becoming_active = (wparam.0 & 0xFFFF) as u32 != WA_INACTIVE;
-            // `lparam` carries the *other* window in the swap — the one being
+            // `lparam` carries the *other* window in the swap: the one being
             // deactivated when we activate, or activated when we deactivate. It is
             // null when activation crosses to no window (or none we can name), so a
             // null handle surfaces as `None` rather than a bogus zero handle.
@@ -489,7 +489,7 @@ pub(super) extern "system" fn window_procedure(
 
 /// Decode a mouse message's client-space position from `lparam`. The coordinates
 /// are signed 16-bit and go negative under a capture-drag or across a
-/// multi-monitor virtual desktop, so each is sign-extended — unlike the unsigned
+/// multi-monitor virtual desktop, so each is sign-extended, unlike the unsigned
 /// dimensions carried by `WM_SIZE`.
 fn mouse_position_from(lparam: LPARAM) -> PhysicalPoint {
     PhysicalPoint {

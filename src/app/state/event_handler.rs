@@ -24,12 +24,12 @@ impl WindowEventHandler for AppState {
         let text_core = self.render_device.text_core();
         if let Some(bar_instance) = self.bars.iter_mut().find(|bar| bar.handle == window) {
             if let Err(error) = bar_instance.draw(text_core) {
-                // Minimal diagnostics until a logging path exists (see OVERVIEW).
+                // Diagnostics go to stderr.
                 eprintln!("hexway: frame draw failed: {error}");
             }
             return;
         }
-        // The hub is checked after the bars — a paint for its window draws its list.
+        // The hub is checked after the bars; a paint for its window draws its list.
         if window == self.hub.handle {
             if let Err(error) = self.hub.draw(text_core) {
                 eprintln!("hexway: hub draw failed: {error}");
@@ -45,15 +45,15 @@ impl WindowEventHandler for AppState {
     fn on_worker_message(&mut self, _window: WindowHandle, message: WorkerMessage) {
         // Route by the metric kind the code names; an unrecognized code is a
         // message for a metric this build does not handle, and is dropped. The
-        // posting window is advisory — a system-global metric fans out to every
+        // posting window is advisory: a system-global metric fans out to every
         // bar, so it is not the logical consumer.
         let Some(metric_kind) = MetricKind::from_code(message.code) else {
             return;
         };
-        // Fan out to every bar that shows the metric (one today, written for N):
-        // decode the payload into the metric's typed setter, then repaint each bar
-        // so the new value appears next frame. The setters take raw scalars, so
-        // `ui`'s metric-sample type stays out of `app`.
+        // Fan out to every bar that shows the metric: decode the payload into the
+        // metric's typed setter, then repaint each bar so the new value appears
+        // next frame. The setters take raw scalars, so `ui`'s metric-sample type
+        // stays out of `app`.
         for bar_instance in &self.bars {
             match metric_kind {
                 MetricKind::Cpu => bar_instance.bar.set_cpu_load(message.payload as u8),
@@ -117,7 +117,7 @@ impl WindowEventHandler for AppState {
         // The toggle race: activation-on-mouse-down reaches here before the Start
         // button's click completes on mouse-up. When the activation went to one of
         // our own bars, that pending click will toggle the hub, so hiding now would
-        // fight it — suppress the auto-hide and let the click decide.
+        // fight it. Suppress the auto-hide and let the click decide.
         if let Some(other_window) = other {
             if self.bars.iter().any(|bar_instance| bar_instance.handle == other_window) {
                 return;
@@ -127,7 +127,7 @@ impl WindowEventHandler for AppState {
     }
 
     fn on_resize(&mut self, window: WindowHandle, physical_size: PhysicalSize, dpi: u32) {
-        // The hub is checked after the bars: its surface simply resizes to the new
+        // The hub is checked before the bars: its surface simply resizes to the new
         // client size and repaints. It carries no appbar reservation, so none of
         // the bar's DPI/reserve dance applies.
         if window == self.hub.handle {

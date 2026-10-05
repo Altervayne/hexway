@@ -8,7 +8,7 @@ use windows::Win32::System::Shutdown::LockWorkStation;
 // -- Crate Imports --
 use super::{Error, most_recent_error_code};
 
-/// Lock the workstation — the same action as Win+L or the security screen's
+/// Lock the workstation: the same action as Win+L or the security screen's
 /// "Lock". It is not destructive: nothing is closed and no session ends, only the
 /// screen is secured until the user signs back in. On failure the call sets the
 /// thread's last-error, surfaced here as `WorkstationLockFailed`.

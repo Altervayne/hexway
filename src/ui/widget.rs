@@ -26,19 +26,19 @@ pub struct WidgetState {
 /// describes the intent; `app` performs it and `platform` holds the actual call,
 /// so `ui` stays side-effect-free. The launch target is an owned `String`: it
 /// comes from the user's config, not a compile-time literal, and `app` consumes
-/// it after the widget borrow ends — hence `Clone`, not `Copy`.
+/// it after the widget borrow ends, hence `Clone`, not `Copy`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum WidgetAction {
     None,
-    /// Launch a configured application by target string. The bar no longer
-    /// produces this — the hub does, from the configured launcher entries.
+    /// Launch a configured application by target string. The hub produces this
+    /// from the configured launcher entries; the bar never does.
     LaunchApplication { target: String },
     /// Run one of the built-in quick actions. Carried as a small `Copy` enum
     /// rather than a target string: these are compiled behaviours, not
     /// config-driven launches.
     RunQuickAction(QuickAction),
     /// Open the command hub. The bar's Start button reports this instead of
-    /// launching directly — the launchers now live inside the hub.
+    /// launching directly: the launchers live inside the hub.
     OpenCommandHub,
 }
 

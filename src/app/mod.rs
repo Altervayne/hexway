@@ -21,7 +21,7 @@ use workers::WorkerSpawnError;
 // #########
 //
 // The app layer's error enum. Orchestration failures that are neither a Win32
-// nor a GPU fault — currently only a worker that fails to spawn — surface here
+// nor a GPU fault (currently only a worker that fails to spawn) surface here
 // and compose into `crate::Error`, the same shape `platform` and `render` use.
 
 #[derive(Debug)]

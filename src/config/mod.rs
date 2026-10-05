@@ -2,7 +2,7 @@
 //! the per-monitor docking preferences, reads them once from a human-editable INI
 //! file at startup, and degrades to defaults on any failure so a missing or
 //! malformed file never stops the bar from running. A leaf module: pure std, no
-//! `unsafe`, and it names no `ui`/`app`/`render` type — the app maps these values
+//! `unsafe`, and it names no `ui`/`app`/`render` type; the app maps these values
 //! outward at construction.
 
 // -- Std Imports --
@@ -20,7 +20,7 @@ mod ini;
 pub use app_config::AppConfig;
 
 // `DockEdge` is shared: `AppState` reads it per monitor and the platform appbar
-// maps it to an `ABE_*` edge. The preference types stay internal — `AppState`
+// maps it to an `ABE_*` edge. The preference types stay internal: `AppState`
 // merges them through `DockingConfiguration::preference_or_default` rather than
 // naming them.
 pub use docking::DockEdge;
