@@ -23,8 +23,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
     DefWindowProcW, DispatchMessageW, GWLP_USERDATA, GetMessageW, GetWindowLongPtrW, MSG,
     PostMessageW, PostQuitMessage, SC_CLOSE, SWP_NOACTIVATE, SWP_NOZORDER, SetWindowLongPtrW,
     SetWindowPos, TranslateMessage, WA_INACTIVE, WM_ACTIVATE, WM_APP, WM_CHAR, WM_CLOSE,
-    WM_DISPLAYCHANGE, WM_DPICHANGED, WM_KEYDOWN, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE,
-    WM_MOUSEWHEEL, WM_NCDESTROY, WM_PAINT, WM_SIZE, WM_SYSCOMMAND, WM_TIMER, WM_WINDOWPOSCHANGED,
+    WM_DISPLAYCHANGE, WM_DPICHANGED, WM_KEYDOWN, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN,
+    WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCDESTROY, WM_PAINT, WM_RBUTTONDOWN, WM_SIZE, WM_SYSCOMMAND,
+    WM_TIMER, WM_WINDOWPOSCHANGED,
 };
 
 // -- Crate Imports --
@@ -387,6 +388,22 @@ pub(super) extern "system" fn window_procedure(
                         button: MouseButton::Left,
                         position,
                     },
+                );
+            });
+            LRESULT(0)
+        }
+        WM_RBUTTONDOWN | WM_MBUTTONDOWN => {
+            // No capture: nothing waits for these releases.
+            let button = if message == WM_RBUTTONDOWN {
+                MouseButton::Right
+            } else {
+                MouseButton::Middle
+            };
+            let position = mouse_position_from(lparam);
+            with_current_handler(|handler| {
+                handler.on_mouse_input(
+                    WindowHandle::from_raw(window),
+                    MouseEvent::Pressed { button, position },
                 );
             });
             LRESULT(0)

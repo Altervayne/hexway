@@ -1,0 +1,181 @@
+//! The bar's fixed metrics, in DIPs: every band, margin, container, and
+//! footprint the layout places, per form, density, and width class. Nothing on
+//! the bar is sized by its content, so a changing value never moves a
+//! neighbour.
+
+// -- Crate Imports --
+use super::spec::{BarSpec, Density, ModuleKind, Orientation};
+use crate::config::{BarWidth, DockEdge};
+
+/// The gap between two groups; a premium hairline sits at its centre.
+pub(super) const GROUP_GAP: f32 = 16.0;
+/// The gap between two islands.
+pub(super) const ISLAND_GAP: f32 = 8.0;
+/// A docked console group plate's corner cut, and how far it reaches past its
+/// elements along the bar.
+pub(super) const GROUP_PLATE_CUT: f32 = 8.0;
+pub(super) const GROUP_PLATE_REACH: f32 = 4.0;
+/// A premium island's corner radius, and every island hexagon's point depth.
+pub(super) const ISLAND_RADIUS: f32 = 12.0;
+pub(super) const ISLAND_POINT_DEPTH: f32 = 12.0;
+/// How far the Start element sits inside its island on every side.
+pub(super) const START_ISLAND_INSET: f32 = 2.0;
+/// The length of a separator across a horizontal bar.
+pub(super) const SEPARATOR_LENGTH: f32 = 16.0;
+
+/// The band of a left or right bar, by width class.
+const SLIM_VERTICAL_BAND: f32 = 56.0;
+const WIDE_VERTICAL_BAND: f32 = 240.0;
+
+/// The cross-axis size of a bar's band, in DIPs: its thickness on a top or
+/// bottom edge, its width class on a left or right one.
+pub fn band_thickness(edge: DockEdge, thickness_logical_pixels: f32, width: BarWidth) -> f32 {
+    match (edge.is_horizontal(), width) {
+        (true, _) => thickness_logical_pixels,
+        (false, BarWidth::Slim) => SLIM_VERTICAL_BAND,
+        (false, BarWidth::Wide) => WIDE_VERTICAL_BAND,
+    }
+}
+
+// ###############
+// # Cross frame #
+// ###############
+
+/// Where things sit across one bar, measured from the screen edge.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct CrossFrame {
+    /// The band the metrics are drawn for. Extra thickness beyond it is split
+    /// evenly on both sides.
+    pub(super) designed_band: f32,
+    /// A docked plate or an island: its cross size and its distance from the
+    /// screen edge within the designed band.
+    pub(super) container_cross: f32,
+    pub(super) container_inset: f32,
+    /// The cross size of a telemetry or clock element.
+    pub(super) element_cross: f32,
+    /// The space before the first element and after the last.
+    pub(super) end_margin: f32,
+    /// An island's padding along the bar.
+    pub(super) island_padding: f32,
+}
+
+pub(super) fn cross_frame(spec: &BarSpec) -> CrossFrame {
+    let band = band_thickness(spec.edge, spec.thickness, spec.vertical_width);
+    let islands = spec.is_islands();
+    let vertical_container = match spec.vertical_width {
+        BarWidth::Slim => 40.0,
+        BarWidth::Wide => 224.0,
+    };
+    let (designed_band, container_cross, container_inset, element_cross, premium_padding) =
+        match (spec.orientation(), islands, spec.density()) {
+            (Orientation::Horizontal, false, Density::Comfortable) => (48.0, 40.0, 4.0, 40.0, 0.0),
+            (Orientation::Horizontal, false, Density::Compact) => (40.0, 32.0, 4.0, 32.0, 0.0),
+            (Orientation::Horizontal, false, Density::Thin) => (32.0, 28.0, 2.0, 28.0, 0.0),
+            (Orientation::Horizontal, true, Density::Comfortable) => (48.0, 40.0, 6.0, 32.0, 4.0),
+            (Orientation::Horizontal, true, Density::Compact) => (40.0, 32.0, 4.0, 28.0, 2.0),
+            (Orientation::Horizontal, true, Density::Thin) => (32.0, 28.0, 2.0, 24.0, 2.0),
+            (Orientation::Vertical, false, _) => {
+                (band, vertical_container, 8.0, vertical_container, 0.0)
+            }
+            (Orientation::Vertical, true, _) => {
+                (band, vertical_container + 8.0, 6.0, vertical_container, 4.0)
+            }
+        };
+    // Islands keep their outer margin at the ends too; docked content sits 8 in.
+    let end_margin = if islands { container_inset } else { 8.0 };
+    let island_padding = if spec.is_console() {
+        16.0
+    } else {
+        premium_padding
+    };
+    CrossFrame {
+        designed_band,
+        container_cross,
+        container_inset,
+        element_cross,
+        end_margin,
+        island_padding,
+    }
+}
+
+// ##############
+// # Footprints #
+// ##############
+
+/// The Start island's extent along the bar.
+pub(super) fn start_island_main(spec: &BarSpec, compact: bool) -> f32 {
+    match spec.orientation() {
+        Orientation::Horizontal if compact => 56.0,
+        Orientation::Horizontal => 236.0,
+        Orientation::Vertical if spec.is_wide() => 40.0,
+        Orientation::Vertical if spec.hexagon_start() => 64.0,
+        Orientation::Vertical => 48.0,
+    }
+}
+
+/// An element's extent along the bar, or `None` for a module with nothing to
+/// draw yet. `compact` asks for the Start button's compact form.
+pub(super) fn footprint(kind: ModuleKind, spec: &BarSpec, compact: bool) -> Option<f32> {
+    let console = spec.is_console();
+    let horizontal = spec.orientation() == Orientation::Horizontal;
+    let main = match kind {
+        ModuleKind::StartButton if spec.is_islands() => {
+            start_island_main(spec, compact) - START_ISLAND_INSET * 2.0
+        }
+        ModuleKind::StartButton if horizontal && compact => cross_frame(spec).container_cross,
+        ModuleKind::StartButton if horizontal => 220.0,
+        ModuleKind::StartButton => 40.0,
+        // Console telemetry on one row needs room for "100%" beside each label.
+        ModuleKind::Telemetry if horizontal && console => match spec.density() {
+            Density::Comfortable => 168.0,
+            Density::Compact | Density::Thin => 204.0,
+        },
+        ModuleKind::Telemetry if horizontal => 140.0,
+        ModuleKind::Telemetry if spec.is_wide() => 56.0,
+        ModuleKind::Telemetry => 76.0,
+        ModuleKind::Clock if horizontal => match (spec.is_islands(), console) {
+            (true, true) => 148.0,
+            (true, false) => 120.0,
+            (false, true) => 88.0,
+            (false, false) if spec.density() == Density::Thin => 64.0,
+            (false, false) => 80.0,
+        },
+        ModuleKind::Clock if spec.is_wide() => 64.0,
+        ModuleKind::Clock => 52.0,
+        ModuleKind::Hives
+        | ModuleKind::WindowList
+        | ModuleKind::Media
+        | ModuleKind::Tray
+        | ModuleKind::QuickSettings
+        | ModuleKind::Bell => return None,
+    };
+    Some(main)
+}
+
+/// Whether the Start button is compact however long the bar is: a slim bar
+/// has no room for the field.
+pub(super) fn start_always_compact(spec: &BarSpec) -> bool {
+    spec.is_slim()
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::band_thickness;
+    use crate::config::{BarWidth, DockEdge};
+
+    #[test]
+    fn a_vertical_band_takes_its_width_class_and_never_the_thickness() {
+        for width in [BarWidth::Slim, BarWidth::Wide] {
+            assert_eq!(band_thickness(DockEdge::Top, 40.0, width), 40.0);
+            assert_eq!(band_thickness(DockEdge::Bottom, 48.0, width), 48.0);
+        }
+        for edge in [DockEdge::Left, DockEdge::Right] {
+            assert_eq!(band_thickness(edge, 48.0, BarWidth::Slim), 56.0);
+            assert_eq!(band_thickness(edge, 32.0, BarWidth::Wide), 240.0);
+        }
+    }
+}

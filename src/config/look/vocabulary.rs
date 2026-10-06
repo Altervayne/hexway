@@ -215,13 +215,6 @@ impl Details {
         }
     }
 
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "the premium style draws each detail the set holds"
-        )
-    )]
     pub fn contains(self, detail: Detail) -> bool {
         self.bits & detail.bit() != 0
     }

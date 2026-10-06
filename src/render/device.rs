@@ -3,13 +3,21 @@
 //! underlying device stays alive as long as any surface does. A lost device (a
 //! driver reset, a removed adapter, a restarted compositor) is detected by asking
 //! the devices themselves, and replaced by a new `RenderDevice` that every
-//! surface rebinds to.
+//! surface rebinds to. The device also keeps its Direct2D factory and what is
+//! built from it (the shape geometries, the stroke styles, the shadow effect),
+//! so all of it is rebuilt with the device.
+
+// -- Std Imports --
+use std::cell::RefCell;
 
 // -- Windows Imports --
 use windows::Win32::Foundation::HMODULE;
 use windows::Win32::Graphics::Direct2D::{
-    D2D1CreateFactory, D2D1_DEVICE_CONTEXT_OPTIONS_NONE, D2D1_FACTORY_TYPE_SINGLE_THREADED,
-    ID2D1DeviceContext, ID2D1Factory1,
+    CLSID_D2D1Shadow, D2D1_CAP_STYLE_FLAT, D2D1_DASH_STYLE_SOLID,
+    D2D1_DEVICE_CONTEXT_OPTIONS_NONE, D2D1_FACTORY_TYPE_SINGLE_THREADED, D2D1_LINE_JOIN_MITER,
+    D2D1_STROKE_STYLE_PROPERTIES1, D2D1_STROKE_TRANSFORM_TYPE, D2D1_STROKE_TRANSFORM_TYPE_HAIRLINE,
+    D2D1_STROKE_TRANSFORM_TYPE_NORMAL, D2D1CreateFactory, ID2D1DeviceContext, ID2D1Effect,
+    ID2D1Factory1, ID2D1StrokeStyle1,
 };
 use windows::Win32::Graphics::Direct3D::{
     D3D_DRIVER_TYPE, D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP, D3D_FEATURE_LEVEL_11_0,
@@ -25,6 +33,7 @@ use windows::core::Interface;
 // -- Crate Imports --
 use super::Error;
 use super::opacity::SurfaceOpacity;
+use super::shape_cache::ShapeCache;
 use super::surface::WindowSurface;
 use super::text::TextCore;
 use crate::platform::{PhysicalSize, WindowHandle};
@@ -39,6 +48,15 @@ pub struct RenderDevice {
     d2d_context: ID2D1DeviceContext,
     composition_device: IDCompositionDevice,
     text_core: TextCore,
+    d2d_factory: ID2D1Factory1,
+    /// Filled while frames draw, so it sits behind a cell the shared device
+    /// lends out.
+    shape_cache: RefCell<ShapeCache>,
+    /// Always one device pixel wide: island and plate borders.
+    hairline_style: ID2D1StrokeStyle1,
+    /// Miter joins and flat caps, scaled with the frame: the mark's hexagon.
+    glyph_style: ID2D1StrokeStyle1,
+    shadow_effect: ID2D1Effect,
     /// Kept so `is_lost` can ask whether the GPU device was removed.
     d3d_device: ID3D11Device,
     uses_software_renderer: bool,
@@ -69,11 +87,22 @@ impl RenderDevice {
                 .map_err(|error| Error::CompositionInitializationFailed(hresult_code(&error)))?;
 
         let text_core = TextCore::new()?;
+        let hairline_style =
+            create_stroke_style(&d2d_factory, D2D1_STROKE_TRANSFORM_TYPE_HAIRLINE)?;
+        let glyph_style = create_stroke_style(&d2d_factory, D2D1_STROKE_TRANSFORM_TYPE_NORMAL)?;
+        // SAFETY: a built-in effect on the device context that draws it.
+        let shadow_effect = unsafe { d2d_context.CreateEffect(&CLSID_D2D1Shadow) }
+            .map_err(|error| Error::Direct2DInitializationFailed(hresult_code(&error)))?;
 
         Ok(RenderDevice {
             d2d_context,
             composition_device,
             text_core,
+            d2d_factory,
+            shape_cache: RefCell::new(ShapeCache::new()),
+            hairline_style,
+            glyph_style,
+            shadow_effect,
             d3d_device,
             uses_software_renderer: driver_type == D3D_DRIVER_TYPE_WARP,
         })
@@ -106,6 +135,26 @@ impl RenderDevice {
     /// The shared text core, threaded into each frame's `RenderContext`.
     pub fn text_core(&self) -> &TextCore {
         &self.text_core
+    }
+
+    pub(super) fn factory(&self) -> &ID2D1Factory1 {
+        &self.d2d_factory
+    }
+
+    pub(super) fn shape_cache(&self) -> &RefCell<ShapeCache> {
+        &self.shape_cache
+    }
+
+    pub(super) fn hairline_style(&self) -> &ID2D1StrokeStyle1 {
+        &self.hairline_style
+    }
+
+    pub(super) fn glyph_style(&self) -> &ID2D1StrokeStyle1 {
+        &self.glyph_style
+    }
+
+    pub(super) fn shadow_effect(&self) -> &ID2D1Effect {
+        &self.shadow_effect
     }
 
     /// Create the composition target and a staged surface for a window. The
@@ -162,6 +211,27 @@ fn create_d3d_device_of_type(driver_type: D3D_DRIVER_TYPE) -> Result<ID3D11Devic
     }
     .map_err(|error| Error::DeviceCreationFailed(hresult_code(&error)))?;
     device.ok_or(Error::DeviceCreationFailed(0))
+}
+
+/// A solid stroke style with miter joins and flat caps, either scaled with the
+/// frame or held at one device pixel.
+fn create_stroke_style(
+    factory: &ID2D1Factory1,
+    transform_type: D2D1_STROKE_TRANSFORM_TYPE,
+) -> Result<ID2D1StrokeStyle1, Error> {
+    let properties = D2D1_STROKE_STYLE_PROPERTIES1 {
+        startCap: D2D1_CAP_STYLE_FLAT,
+        endCap: D2D1_CAP_STYLE_FLAT,
+        dashCap: D2D1_CAP_STYLE_FLAT,
+        lineJoin: D2D1_LINE_JOIN_MITER,
+        miterLimit: 10.0,
+        dashStyle: D2D1_DASH_STYLE_SOLID,
+        dashOffset: 0.0,
+        transformType: transform_type,
+    };
+    // SAFETY: a plain resource from a valid factory; no dashes.
+    unsafe { factory.CreateStrokeStyle(&properties, None) }
+        .map_err(|error| Error::Direct2DInitializationFailed(hresult_code(&error)))
 }
 
 /// Extract the raw `HRESULT` code from a windows-rs error for our error variants.

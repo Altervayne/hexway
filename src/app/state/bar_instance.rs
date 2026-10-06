@@ -6,13 +6,14 @@
 // -- Crate Imports --
 use super::bar_spec::{BarChange, BarSpec, classify_bar_change};
 use super::placement::docked_placement;
+use super::timers::clock_reading;
 use crate::error::Error;
 use crate::platform::{
     AppbarReservation, Monitor, PhysicalSize, ScreenRectangle, Window, WindowHandle,
     create_bar_window, reserve_appbar_space,
 };
 use crate::render::theme::Palette;
-use crate::render::{DpiScale, RenderDevice, TextCore, WindowSurface};
+use crate::render::{DpiScale, RenderDevice, WindowSurface};
 use crate::ui::Bar;
 
 // ################
@@ -38,6 +39,9 @@ pub(super) struct BarInstance {
     /// Whether the window is on screen. A bar shows with its first frame that
     /// draws, never before.
     pub(super) shown: bool,
+    /// The last frame failed, so the screen holds an older one until the next
+    /// draw succeeds.
+    pub(super) repaint_owed: bool,
 }
 
 impl BarInstance {
@@ -65,18 +69,21 @@ impl BarInstance {
             spec.opacity(),
         )?;
         let handle = window.handle();
+        let bar = Bar::new(spec.ui_spec());
+        bar.on_clock_tick(clock_reading());
 
         Ok(BarInstance {
             handle,
             appbar_reservation,
             surface,
-            bar: Bar::new(spec.edge, spec.form),
+            bar,
             window,
             spec,
             monitor_device_name: monitor.device_name.clone(),
             monitor_bounds: monitor.bounds,
             dpi,
             shown: false,
+            repaint_owed: false,
         })
     }
 
@@ -112,7 +119,7 @@ impl BarInstance {
         }
         self.spec = spec;
         if change.restyle {
-            self.bar.apply(spec.edge, spec.form);
+            self.bar.apply(spec.ui_spec());
         }
         Ok(change)
     }
@@ -133,12 +140,19 @@ impl BarInstance {
         Ok(())
     }
 
-    pub(super) fn draw(&mut self, text_core: &TextCore, palette: &Palette) -> Result<(), Error> {
-        let measure_context = text_core.measure_context();
+    pub(super) fn draw(
+        &mut self,
+        render_device: &RenderDevice,
+        palette: &Palette,
+    ) -> Result<(), Error> {
         let bar = &mut self.bar;
-        self.surface.draw(text_core, palette.surface_base, |context| {
-            bar.draw(context, &measure_context, palette)
-        })?;
+        let drawn = self
+            .surface
+            .draw(render_device, palette.surface_base, |context| {
+                bar.draw(context, palette)
+            });
+        self.repaint_owed = drawn.is_err();
+        drawn?;
         Ok(())
     }
 }

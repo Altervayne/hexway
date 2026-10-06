@@ -1,86 +1,102 @@
-//! The DirectWrite text core: a shared factory and one pre-created text format
-//! per `TextStyle`, plus text measurement and aligned-layout creation. Scoped to
-//! single-string styled runs: no rich text, no wrapping or layout engine.
+//! The DirectWrite text core: a shared factory, one pre-created format per
+//! `TextStyle`, the tabular-figures typography, and the two rendering
+//! parameter sets a surface picks between. Single-string runs only: no rich
+//! text, never wrapped, trimmed with an ellipsis when too long for its rect.
 
 // -- Windows Imports --
 use windows::Win32::Graphics::DirectWrite::{
-    DWRITE_FACTORY_TYPE_SHARED, DWRITE_FONT_STRETCH_NORMAL, DWRITE_FONT_STYLE_NORMAL,
-    DWRITE_FONT_WEIGHT_NORMAL, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, DWRITE_TEXT_ALIGNMENT,
-    DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_TEXT_METRICS,
-    DWriteCreateFactory, IDWriteFactory, IDWriteTextFormat, IDWriteTextLayout,
+    DWRITE_FACTORY_TYPE_SHARED, DWRITE_FONT_FEATURE, DWRITE_FONT_FEATURE_TAG_TABULAR_FIGURES,
+    DWRITE_PARAGRAPH_ALIGNMENT_CENTER, DWRITE_TEXT_ALIGNMENT, DWRITE_TEXT_ALIGNMENT_CENTER,
+    DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_TEXT_ALIGNMENT_TRAILING, DWRITE_TEXT_METRICS,
+    DWRITE_TEXT_RANGE, DWriteCreateFactory, IDWriteFactory, IDWriteFontCollection,
+    IDWriteRenderingParams, IDWriteTextFormat, IDWriteTextLayout, IDWriteTextLayout1,
+    IDWriteTypography,
 };
-use windows::core::w;
+use windows::core::Interface;
 
 // -- Crate Imports --
 use super::Error;
 use super::device::hresult_code;
 use super::geometry::LogicalSize;
-
-/// The standard bar text size, in DIPs. Sized to read comfortably in the bar.
-const BAR_PRIMARY_FONT_SIZE: f32 = 20.0;
-
-// ##############
-// # Text style #
-// ##############
-
-/// A closed set of role-named text styles. Each resolves to a pre-created text
-/// format. New styles are added as widgets need them.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TextStyle {
-    /// The standard bar text (the clock uses this): the system UI font, regular.
-    BarPrimary,
-}
-
-// ##################
-// # Text alignment #
-// ##################
-
-/// Horizontal alignment of text within its bounds, along the reading direction.
-/// Vertical alignment is always centered (the bar convention).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TextAlignment {
-    Leading,
-    Center,
-}
+use super::text_format::{create_format, create_rendering_params};
+use super::text_style::{TextAlignment, TextStyle};
 
 fn to_dwrite_alignment(alignment: TextAlignment) -> DWRITE_TEXT_ALIGNMENT {
     match alignment {
         TextAlignment::Leading => DWRITE_TEXT_ALIGNMENT_LEADING,
         TextAlignment::Center => DWRITE_TEXT_ALIGNMENT_CENTER,
+        TextAlignment::Trailing => DWRITE_TEXT_ALIGNMENT_TRAILING,
     }
+}
+
+pub(super) fn text_error(error: windows::core::Error) -> Error {
+    Error::TextInitializationFailed(hresult_code(&error))
 }
 
 // #############
 // # Text core #
 // #############
 
-/// The shared text resources: one factory and one format per `TextStyle`,
-/// pre-created and immutable. Owned by `RenderDevice`, shared by every bar.
+/// The shared text resources, pre-created and immutable. Owned by
+/// `RenderDevice`, shared by every bar and the hub.
 pub struct TextCore {
     factory: IDWriteFactory,
-    bar_primary_format: IDWriteTextFormat,
+    /// One per style, in `TextStyle::ALL` order.
+    formats: Vec<IDWriteTextFormat>,
+    tabular_figures: IDWriteTypography,
+    /// The monitor's defaults, for ClearType on opaque surfaces.
+    default_rendering: IDWriteRenderingParams,
+    /// The same with a raised grayscale contrast, for translucent surfaces.
+    grayscale_rendering: IDWriteRenderingParams,
 }
 
 impl TextCore {
     pub(super) fn new() -> Result<TextCore, Error> {
         // SAFETY: creates the process-shared DirectWrite factory.
-        let factory: IDWriteFactory = unsafe { DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED) }
-            .map_err(|error| Error::TextInitializationFailed(hresult_code(&error)))?;
-        let bar_primary_format = create_format(&factory, BAR_PRIMARY_FONT_SIZE)?;
+        let factory: IDWriteFactory =
+            unsafe { DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED) }.map_err(text_error)?;
+        let mut collection: Option<IDWriteFontCollection> = None;
+        // SAFETY: the out-param is a valid `Option` slot.
+        unsafe { factory.GetSystemFontCollection(&mut collection, false) }.map_err(text_error)?;
+        let collection = collection.ok_or(Error::TextInitializationFailed(0))?;
+
+        let mut formats = Vec::with_capacity(TextStyle::ALL.len());
+        for style in TextStyle::ALL {
+            formats.push(create_format(&factory, &collection, style)?);
+        }
+
+        // SAFETY: a typography object with one feature, set once.
+        let tabular_figures = unsafe { factory.CreateTypography() }.map_err(text_error)?;
+        unsafe {
+            tabular_figures.AddFontFeature(DWRITE_FONT_FEATURE {
+                nameTag: DWRITE_FONT_FEATURE_TAG_TABULAR_FIGURES,
+                parameter: 1,
+            })
+        }
+        .map_err(text_error)?;
+
+        let (default_rendering, grayscale_rendering) = create_rendering_params(&factory)?;
         Ok(TextCore {
             factory,
-            bar_primary_format,
+            formats,
+            tabular_figures,
+            default_rendering,
+            grayscale_rendering,
         })
     }
 
-    fn format_for(&self, style: TextStyle) -> &IDWriteTextFormat {
-        match style {
-            TextStyle::BarPrimary => &self.bar_primary_format,
+    /// The rendering parameters for a surface: tuned grayscale for a
+    /// translucent one, the monitor's defaults otherwise.
+    pub(super) fn rendering_params(&self, grayscale: bool) -> &IDWriteRenderingParams {
+        if grayscale {
+            &self.grayscale_rendering
+        } else {
+            &self.default_rendering
         }
     }
 
     /// Build a transient text layout for a single string in a style, bounded to
-    /// `max_size` (DIPs). Used for both measurement and drawing.
+    /// `max_size` (DIPs), with the style's figures and tracking applied.
     fn create_layout(
         &self,
         text: &str,
@@ -89,15 +105,31 @@ impl TextCore {
     ) -> Result<IDWriteTextLayout, Error> {
         let encoded: Vec<u16> = text.encode_utf16().collect();
         // SAFETY: a valid format; `encoded` outlives the call.
-        unsafe {
+        let layout = unsafe {
             self.factory.CreateTextLayout(
                 &encoded,
-                self.format_for(style),
+                &self.formats[style.index()],
                 max_size.width,
                 max_size.height,
             )
         }
-        .map_err(|error| Error::TextInitializationFailed(hresult_code(&error)))
+        .map_err(text_error)?;
+        let range = DWRITE_TEXT_RANGE {
+            startPosition: 0,
+            length: encoded.len() as u32,
+        };
+        let spec = style.spec();
+        if spec.tabular {
+            // SAFETY: a fresh layout; the typography is applied over every character.
+            unsafe { layout.SetTypography(&self.tabular_figures, range) }.map_err(text_error)?;
+        }
+        if spec.tracking > 0.0 {
+            let tracked: IDWriteTextLayout1 = layout.cast().map_err(text_error)?;
+            // SAFETY: the same layout, seen through its newer interface.
+            unsafe { tracked.SetCharacterSpacing(0.0, spec.tracking, 0.0, range) }
+                .map_err(text_error)?;
+        }
+        Ok(layout)
     }
 
     /// Build a layout configured for drawing: bounded to `bounds_size`, with the
@@ -114,17 +146,17 @@ impl TextCore {
         unsafe {
             layout
                 .SetTextAlignment(to_dwrite_alignment(alignment))
-                .map_err(|error| Error::TextInitializationFailed(hresult_code(&error)))?;
+                .map_err(text_error)?;
             layout
                 .SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER)
-                .map_err(|error| Error::TextInitializationFailed(hresult_code(&error)))?;
+                .map_err(text_error)?;
         }
         Ok(layout)
     }
 
     /// Measure a single string in a style, returning its natural size in DIPs.
-    fn measure_text(&self, text: &str, style: TextStyle) -> Result<LogicalSize, Error> {
-        // Effectively unbounded so the single line is neither wrapped nor
+    pub(super) fn measure_text(&self, text: &str, style: TextStyle) -> Result<LogicalSize, Error> {
+        // Effectively unbounded so the single line is neither trimmed nor
         // clipped; the layout reports the text's natural extent.
         let unbounded = LogicalSize {
             width: f32::MAX,
@@ -133,18 +165,15 @@ impl TextCore {
         let layout = self.create_layout(text, style, unbounded)?;
         let mut metrics = DWRITE_TEXT_METRICS::default();
         // SAFETY: a valid layout writes its metrics into `metrics`.
-        unsafe {
-            layout
-                .GetMetrics(&mut metrics)
-                .map_err(|error| Error::TextInitializationFailed(hresult_code(&error)))?;
-        }
+        unsafe { layout.GetMetrics(&mut metrics) }.map_err(text_error)?;
         Ok(LogicalSize {
-            width: metrics.width,
+            width: metrics.widthIncludingTrailingWhitespace,
             height: metrics.height,
         })
     }
 
-    /// A measurement handle over this core, for a widget's `measure` pass.
+    /// A measurement handle over this core, for code that measures outside a
+    /// frame.
     pub fn measure_context(&self) -> MeasureContext<'_> {
         MeasureContext { text_core: self }
     }
@@ -154,15 +183,15 @@ impl TextCore {
 // # Measurement handle #
 // ######################
 
-/// The handle a widget's `measure` receives. Offers safe text measurement over
-/// the shared `TextCore`, so `ui` never names a DirectWrite type.
+/// Safe text measurement over the shared `TextCore`, so `ui` never names a
+/// DirectWrite type.
 pub struct MeasureContext<'a> {
     text_core: &'a TextCore,
 }
 
 impl MeasureContext<'_> {
     /// Measure `text` in `style`, in DIPs. A measurement failure (rare) yields a
-    /// zero size rather than propagating an error into the layout pass.
+    /// zero size rather than propagating an error into a layout pass.
     pub fn measure_text(&self, text: &str, style: TextStyle) -> LogicalSize {
         self.text_core
             .measure_text(text, style)
@@ -171,22 +200,4 @@ impl MeasureContext<'_> {
                 height: 0.0,
             })
     }
-}
-
-/// Create a text format for the system UI font at `size_dips`, regular weight.
-/// Alignment is intentionally not set here: it is a per-draw property.
-fn create_format(factory: &IDWriteFactory, size_dips: f32) -> Result<IDWriteTextFormat, Error> {
-    // SAFETY: the system UI font with no custom collection.
-    unsafe {
-        factory.CreateTextFormat(
-            w!("Segoe UI"),
-            None,
-            DWRITE_FONT_WEIGHT_NORMAL,
-            DWRITE_FONT_STYLE_NORMAL,
-            DWRITE_FONT_STRETCH_NORMAL,
-            size_dips,
-            w!("en-us"),
-        )
-    }
-    .map_err(|error| Error::TextInitializationFailed(hresult_code(&error)))
 }

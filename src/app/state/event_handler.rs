@@ -4,8 +4,8 @@
 // -- Crate Imports --
 use super::AppState;
 use super::close_routing::{CloseAction, route_close_request};
-use super::metrics::MetricKind;
-use super::timers::{TimerTick, route_timer_tick};
+use super::metrics::{MetricKind, unpack_network_rate};
+use super::timers::{TimerTick, clock_reading, route_timer_tick};
 use crate::error::Error;
 use crate::platform::{
     CloseSource, Key, KeyEvent, MouseEvent, PhysicalSize, SystemEvent, TimerId, WindowEventHandler,
@@ -23,20 +23,20 @@ impl WindowEventHandler for AppState {
         if self.render_device_lost {
             return;
         }
-        // Take the text-core borrow first, then locate the target by direct field
+        // Take the device borrow first, then locate the target by direct field
         // access. These are disjoint field borrows of `self`; routing both
         // through a single `&mut self` accessor would not compile. The hub is
         // checked after the bars; a paint for its window draws its list.
-        let text_core = self.render_device.text_core();
+        let render_device = &self.render_device;
         let palette = &self.settings.palette;
         let drawn =
             if let Some(bar_instance) = self.bars.iter_mut().find(|bar| bar.handle == window) {
                 bar_instance
-                    .draw(text_core, palette)
+                    .draw(render_device, palette)
                     .map_err(|error| ("frame draw failed", error))
             } else if window == self.hub.handle {
                 self.hub
-                    .draw(text_core, palette)
+                    .draw(render_device, palette)
                     .map_err(|error| ("hub draw failed", error))
             } else {
                 Ok(())
@@ -49,13 +49,17 @@ impl WindowEventHandler for AppState {
     fn on_timer(&mut self, window: WindowHandle, timer: TimerId) {
         match route_timer_tick(window == self.host.handle(), timer) {
             TimerTick::Clock => {
-                // A bar whose first frame failed is hidden and gets no paints:
-                // it draws here instead, and shows once a frame succeeds.
+                // A bar repaints when the time it shows changed, or when its
+                // last frame failed and it still shows an older one. A bar
+                // whose first frame failed is hidden and gets no paints: it
+                // draws here instead, and shows once a frame succeeds.
+                let reading = clock_reading();
                 for index in 0..self.bars.len() {
-                    if self.bars[index].shown {
-                        self.bars[index].handle.invalidate_all();
-                    } else {
+                    let changed = self.bars[index].bar.on_clock_tick(reading);
+                    if !self.bars[index].shown {
                         self.draw_bar_now(index);
+                    } else if changed || self.bars[index].repaint_owed {
+                        self.bars[index].handle.invalidate_all();
                     }
                 }
             }
@@ -83,19 +87,21 @@ impl WindowEventHandler for AppState {
         let Some(metric_kind) = MetricKind::from_code(message.code) else {
             return;
         };
-        // Fan out to every bar that shows the metric: decode the payload into the
-        // metric's typed setter, then repaint each bar so the new value appears
-        // next frame. The setters take raw scalars, so `ui`'s metric-sample type
-        // stays out of `app`.
+        // Fan out to every bar: decode the payload into the metric's setter, and
+        // repaint a bar only when the value it shows changed. The setters take
+        // raw scalars, so no `ui` sample type reaches `app`.
         for bar_instance in &self.bars {
-            match metric_kind {
+            let changed = match metric_kind {
                 MetricKind::Cpu => bar_instance.bar.set_cpu_load(message.payload as u8),
                 MetricKind::MemoryLoad => bar_instance.bar.set_memory_load(message.payload as u8),
                 MetricKind::Network => {
-                    bar_instance.bar.set_network_rate(message.payload as u64)
+                    let (received, sent) = unpack_network_rate(message.payload);
+                    bar_instance.bar.set_network_rates(received, sent)
                 }
+            };
+            if changed {
+                bar_instance.handle.invalidate_all();
             }
-            bar_instance.handle.invalidate_all();
         }
     }
 
@@ -147,10 +153,9 @@ impl WindowEventHandler for AppState {
         if window != self.hub.handle || becoming_active {
             return;
         }
-        // The toggle race: activation-on-mouse-down reaches here before the Start
-        // button's click completes on mouse-up. When the activation went to one of
-        // our own bars, that pending click will toggle the hub, so hiding now would
-        // fight it. Suppress the auto-hide and let the click decide.
+        // Activation handed to one of our own bars leaves the hub to that bar's
+        // pointer routing, which hides, toggles, or moves it on the press and
+        // the click.
         if let Some(other_window) = other {
             if self.bars.iter().any(|bar_instance| bar_instance.handle == other_window) {
                 return;
@@ -180,9 +185,7 @@ impl WindowEventHandler for AppState {
                 self.note_render_failure("hub surface resize failed", &error);
             }
             if !self.render_device_lost {
-                let drawn = self
-                    .hub
-                    .draw(self.render_device.text_core(), &self.settings.palette);
+                let drawn = self.hub.draw(&self.render_device, &self.settings.palette);
                 if let Err(error) = drawn {
                     self.note_render_failure("hub draw failed", &error);
                 }

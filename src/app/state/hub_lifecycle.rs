@@ -4,10 +4,10 @@
 // -- Crate Imports --
 use super::AppState;
 use super::placement::hub_placement;
-use crate::config::{BarForm, BarStyle, EffectiveSettings, LookKey, LookPreset};
-use crate::platform::{PhysicalSize, WindowHandle};
-use crate::render::LogicalRect;
-use crate::ui::{HubItem, QuickAction, WidgetAction};
+use crate::config::{BarForm, BarStyle, DockEdge, EffectiveSettings, LookKey, LookPreset};
+use crate::platform::{PhysicalSize, ScreenRectangle, WindowHandle};
+use crate::render::{DpiScale, LogicalPoint};
+use crate::ui::{HubAnchor, HubItem, HubSeam, QuickAction, WidgetAction};
 
 // #################
 // # Hub lifecycle #
@@ -15,11 +15,12 @@ use crate::ui::{HubItem, QuickAction, WidgetAction};
 
 impl AppState {
     /// Open the hub anchored to the Start button of the bar it was clicked on. The
-    /// `anchor` is that button's bar-local rectangle; without it there is nothing
-    /// to place against. The popup is repositioned, resized, filled from the
-    /// current settings, drawn, and only then shown activated and given keyboard
-    /// focus, so its first frame on screen is this open's list.
-    pub(super) fn open_hub(&mut self, bar_window: WindowHandle, anchor: Option<LogicalRect>) {
+    /// `anchor` is where that button asks the hub to open from; without it there
+    /// is nothing to place against. The popup is repositioned, resized, filled
+    /// from the current settings, drawn, and only then shown activated and given
+    /// keyboard focus, so its first frame on screen is this open's list. The
+    /// button then shows the hub as open.
+    pub(super) fn open_hub(&mut self, bar_window: WindowHandle, anchor: Option<HubAnchor>) {
         let Some(anchor) = anchor else {
             return;
         };
@@ -47,7 +48,11 @@ impl AppState {
         let work_area = bar_window.monitor_work_area().unwrap_or(monitor_bounds);
 
         let bar_screen_bounds = bar_window.screen_bounds();
-        let placement = hub_placement(anchor, bar_screen_bounds, dpi, edge, work_area);
+        let placement = hub_placement(anchor.rect, bar_screen_bounds, dpi, edge, work_area);
+        let seam = anchor.seam_center.map(|center| HubSeam {
+            edge,
+            center: seam_center_on_hub(center, bar_screen_bounds, placement, dpi, edge),
+        });
         let physical_size = PhysicalSize {
             width: placement.width() as u32,
             height: placement.height() as u32,
@@ -58,14 +63,13 @@ impl AppState {
         self.hub
             .hub
             .set_items(build_hub_items(&self.settings.effective, Some(&device_name)));
+        self.hub.hub.set_seam(seam);
         self.hub.handle.move_to(placement);
         if let Err(error) = self.hub.surface.resize(physical_size, dpi) {
             self.note_render_failure("hub surface resize failed", &error);
         }
         self.hub.dpi = dpi;
-        let drawn = self
-            .hub
-            .draw(self.render_device.text_core(), &self.settings.palette);
+        let drawn = self.hub.draw(&self.render_device, &self.settings.palette);
         if let Err(error) = drawn {
             self.note_render_failure("hub draw failed", &error);
             return;
@@ -73,14 +77,47 @@ impl AppState {
         self.hub.window.show_activated();
         self.hub.handle.take_keyboard_focus();
         self.hub.visible = true;
+        self.hub.opened_from = Some(bar_window);
+        self.mark_hub_open_on(bar_window, true);
     }
 
     /// Hide the hub without destroying it: the single dismissal path, reached from
-    /// Escape, an activation loss, and a re-click's toggle.
+    /// Escape, an activation loss, a press on a bar, and a re-click's toggle.
     pub(super) fn hide_hub(&mut self) {
         self.hub.window.hide();
         self.hub.visible = false;
+        if let Some(bar_window) = self.hub.opened_from.take() {
+            self.mark_hub_open_on(bar_window, false);
+        }
     }
+
+    /// Show on a bar's Start button whether its hub is open, repainting the bar
+    /// only when that changes.
+    fn mark_hub_open_on(&mut self, bar_window: WindowHandle, open: bool) {
+        if let Some(bar_instance) = self.bar_for(bar_window) {
+            if bar_instance.bar.set_hub_open(open) {
+                bar_instance.handle.invalidate_all();
+            }
+        }
+    }
+}
+
+/// Where along the hub's bar-facing edge the mark's centre falls, in hub-local
+/// DIPs: the bar-local centre taken to the screen, then into the hub.
+fn seam_center_on_hub(
+    center: LogicalPoint,
+    bar_screen_bounds: ScreenRectangle,
+    hub_placement: ScreenRectangle,
+    dpi: u32,
+    edge: DockEdge,
+) -> f32 {
+    let scale = DpiScale::from_dots_per_inch(dpi);
+    let physical = if edge.is_horizontal() {
+        bar_screen_bounds.left + scale.logical_to_physical(center.x) - hub_placement.left
+    } else {
+        bar_screen_bounds.top + scale.logical_to_physical(center.y) - hub_placement.top
+    };
+    scale.physical_to_logical(physical)
 }
 
 // #############

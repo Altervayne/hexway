@@ -1,0 +1,135 @@
+//! The islands half of a placement: the Start island at the bar's start, and
+//! the End zone's islands packed back from its end. A horizontal console bar
+//! gives telemetry an island of its own, textured; every other island holds
+//! its zone's groups with a group gap between them.
+
+// -- Crate Imports --
+use super::axis_rect::AxisRect;
+use super::layout::{ContainerKind, IslandShape};
+use super::metrics::{GROUP_GAP, ISLAND_GAP, START_ISLAND_INSET, start_island_main};
+use super::plan::{Item, Plan, PlanContext};
+use super::spec::{ModuleKind, Orientation};
+
+impl Plan {
+    pub(super) fn place_start_islands(&mut self, context: &PlanContext<'_>, items: &[Item]) {
+        let PlanContext {
+            spec,
+            frame,
+            compact,
+            ..
+        } = *context;
+        let offset = context.offset();
+        let shape = match (spec.hexagon_start(), spec.is_slim()) {
+            (false, _) => IslandShape::Round,
+            (true, true) => IslandShape::VerticalHexagon,
+            (true, false) => IslandShape::Hexagon,
+        };
+        let mut cursor = frame.end_margin;
+        for item in items {
+            let island = AxisRect {
+                main: cursor,
+                main_length: start_island_main(spec, compact),
+                cross: offset + frame.container_inset,
+                cross_length: frame.container_cross,
+            };
+            self.containers.push((
+                ContainerKind::Island {
+                    shape,
+                    textured: false,
+                },
+                island,
+            ));
+            let container = self.containers.len() - 1;
+            self.elements
+                .push((*item, island.inset(START_ISLAND_INSET), container, compact));
+            self.start_end = island.main_end();
+            cursor = island.main_end() + ISLAND_GAP;
+        }
+    }
+
+    pub(super) fn place_end_islands(&mut self, context: &PlanContext<'_>, groups: &[Vec<Item>]) {
+        let PlanContext {
+            spec,
+            frame,
+            length,
+            ..
+        } = *context;
+        let offset = context.offset();
+        let element_cross = context.element_cross();
+        let footprint_of = |item: &Item| context.footprint_of(item);
+        let horizontal = spec.orientation() == Orientation::Horizontal;
+        // A horizontal console bar gives telemetry an island of its own.
+        let split = spec.is_console()
+            && horizontal
+            && groups.len() > 1
+            && groups[0]
+                .iter()
+                .any(|item| item.module.kind == ModuleKind::Telemetry);
+        let islands: Vec<&[Vec<Item>]> = if split {
+            vec![&groups[..1], &groups[1..]]
+        } else if groups.is_empty() {
+            Vec::new()
+        } else {
+            vec![groups]
+        };
+        let shape = match (spec.is_console(), horizontal) {
+            (false, _) => IslandShape::Round,
+            (true, true) => IslandShape::Hexagon,
+            (true, false) => IslandShape::VerticalHexagon,
+        };
+        let mut cursor = length - frame.end_margin;
+        for island_groups in islands.iter().rev() {
+            let inner: f32 = island_groups
+                .iter()
+                .flatten()
+                .map(footprint_of)
+                .sum::<f32>()
+                + GROUP_GAP * island_groups.len().saturating_sub(1) as f32;
+            let island = AxisRect {
+                main: cursor - inner - frame.island_padding * 2.0,
+                main_length: inner + frame.island_padding * 2.0,
+                cross: offset + frame.container_inset,
+                cross_length: frame.container_cross,
+            };
+            let textured = spec.is_console()
+                && horizontal
+                && island_groups
+                    .iter()
+                    .flatten()
+                    .all(|item| item.module.kind == ModuleKind::Telemetry);
+            self.containers
+                .push((ContainerKind::Island { shape, textured }, island));
+            let container = self.containers.len() - 1;
+            let mut element_main = island.main + frame.island_padding;
+            for (group_index, group) in island_groups.iter().enumerate() {
+                if group_index > 0 && !spec.is_console() {
+                    self.push_separator(spec, frame, element_main - GROUP_GAP / 2.0, element_cross);
+                }
+                for item in group {
+                    // Console telemetry stacks across the island's whole inner
+                    // height, not just the plate's.
+                    let (cross, cross_length) =
+                        if spec.is_console() && item.module.kind == ModuleKind::Telemetry {
+                            (
+                                island.cross + START_ISLAND_INSET,
+                                island.cross_length - START_ISLAND_INSET * 2.0,
+                            )
+                        } else {
+                            (element_cross, frame.element_cross)
+                        };
+                    let rect = AxisRect {
+                        main: element_main,
+                        main_length: footprint_of(item),
+                        cross,
+                        cross_length,
+                    };
+                    self.elements.push((*item, rect, container, false));
+                    element_main = rect.main_end();
+                }
+                element_main += GROUP_GAP;
+            }
+            self.end_start = island.main;
+            cursor = island.main - ISLAND_GAP;
+        }
+    }
+}

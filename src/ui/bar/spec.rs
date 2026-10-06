@@ -1,0 +1,143 @@
+//! What one bar is drawn to: its edge, form, aesthetic, band, and details, as
+//! the resolved settings give them, plus the axis vocabulary the layout is
+//! written in and what a widget receives at draw time. The density class is
+//! derived from the thickness here, never stored.
+
+// -- Crate Imports --
+use crate::config::{BarForm, BarStyle, BarWidth, Detail, Details, DockEdge};
+use crate::render::LogicalRect;
+use crate::render::theme::Palette;
+use crate::ui::widget::WidgetState;
+
+// ############
+// # Bar spec #
+// ############
+
+/// One bar's look, straight from the resolved settings.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BarSpec {
+    pub edge: DockEdge,
+    pub form: BarForm,
+    pub aesthetic: BarStyle,
+    /// The cross-axis size of a top or bottom bar, in DIPs.
+    pub thickness: f32,
+    /// The size class of a left or right bar.
+    pub vertical_width: BarWidth,
+    pub details: Details,
+}
+
+impl BarSpec {
+    pub fn orientation(&self) -> Orientation {
+        Orientation::from(self.edge)
+    }
+
+    /// The density class a horizontal bar's thickness falls in.
+    pub fn density(&self) -> Density {
+        if self.thickness >= 48.0 {
+            Density::Comfortable
+        } else if self.thickness >= 40.0 {
+            Density::Compact
+        } else {
+            Density::Thin
+        }
+    }
+
+    pub fn is_console(&self) -> bool {
+        self.aesthetic == BarStyle::Console
+    }
+
+    pub fn is_islands(&self) -> bool {
+        self.form == BarForm::Islands
+    }
+
+    /// Whether the slim class applies: a vertical bar of the narrow width.
+    pub fn is_slim(&self) -> bool {
+        self.orientation() == Orientation::Vertical && self.vertical_width == BarWidth::Slim
+    }
+
+    /// Whether the Wide class applies.
+    pub fn is_wide(&self) -> bool {
+        self.orientation() == Orientation::Vertical && self.vertical_width == BarWidth::Wide
+    }
+
+    /// Labels in capitals: always on console, a detail on premium.
+    pub fn caps_labels(&self) -> bool {
+        self.is_console() || self.details.contains(Detail::CapsLabels)
+    }
+
+    /// The Start island is a hexagon: always on console, a detail on premium.
+    pub fn hexagon_start(&self) -> bool {
+        self.is_console() || self.details.contains(Detail::HexagonIsland)
+    }
+}
+
+/// How tightly a horizontal bar is packed, from its thickness: 48 and above,
+/// 40 to 47, under 40.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Density {
+    Comfortable,
+    Compact,
+    Thin,
+}
+
+// ###############
+// # Orientation #
+// ###############
+
+/// Which way a bar runs. The main axis is the bar's length, the cross axis its
+/// thickness.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Orientation {
+    /// Top/bottom edges: main = x, cross = y.
+    Horizontal,
+    /// Left/right edges: main = y, cross = x.
+    Vertical,
+}
+
+impl From<DockEdge> for Orientation {
+    fn from(edge: DockEdge) -> Self {
+        match edge {
+            DockEdge::Top | DockEdge::Bottom => Orientation::Horizontal,
+            DockEdge::Left | DockEdge::Right => Orientation::Vertical,
+        }
+    }
+}
+
+// ###############
+// # Module kind #
+// ###############
+
+/// Every module a bar can hold. A kind with no widget yet is skipped.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ModuleKind {
+    StartButton,
+    Hives,
+    WindowList,
+    Media,
+    Telemetry,
+    Tray,
+    QuickSettings,
+    Clock,
+    Bell,
+}
+
+// ################
+// # Widget frame #
+// ################
+
+/// The look every element of one bar draws in.
+pub struct BarLook<'look> {
+    pub palette: &'look Palette,
+    pub spec: &'look BarSpec,
+}
+
+/// What a widget receives at draw time: where it sits, its interaction state,
+/// and the look.
+pub struct WidgetFrame<'frame> {
+    pub bounds: LogicalRect,
+    pub state: WidgetState,
+    /// The element sits at its compact footprint: always on a slim bar, and
+    /// on any bar too short for the full one.
+    pub compact: bool,
+    pub look: &'frame BarLook<'frame>,
+}

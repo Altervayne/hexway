@@ -12,10 +12,22 @@ use crate::ui::{HubPointerEvent, PointerEvent, WidgetAction};
 // #################
 
 impl AppState {
-    /// Route a pointer event delivered to a bar. The Start button's hub-toggle is
+    /// Route a pointer event delivered to a bar. Bars never take activation, so
+    /// the hub cannot learn of a bar click by losing focus: any press on a bar,
+    /// with any button, hides an open hub, except a left press on a Start
+    /// button. A click on the Start button that opened the hub closes it; a
+    /// click on another bar's Start button opens it from that bar. The hub is
     /// opened here, where the click's anchor and owning bar are in hand; every
     /// other action goes through `dispatch_action`.
     pub(super) fn on_bar_mouse_input(&mut self, window: WindowHandle, event: MouseEvent) {
+        if let MouseEvent::Pressed { button, .. } = event {
+            if button != MouseButton::Left {
+                if self.hub.visible {
+                    self.hide_hub();
+                }
+                return;
+            }
+        }
         // Fold the event into the bar in a tight scope, so the bar's borrow ends
         // before the hub or an action needs `self`.
         let outcome = {
@@ -43,7 +55,9 @@ impl AppState {
                 } => PointerEvent::Released {
                     position: bar_instance.surface.to_bar_local(position),
                 },
-                MouseEvent::Wheel { .. } => return,
+                MouseEvent::Pressed { .. }
+                | MouseEvent::Released { .. }
+                | MouseEvent::Wheel { .. } => return,
             };
             bar_instance.bar.on_mouse(pointer_event)
         };
@@ -53,11 +67,21 @@ impl AppState {
             window.invalidate_all();
         }
 
-        // The Start button opens the hub against its own rect; every other click
-        // hands its intent to the single dispatch site.
-        let anchor = outcome.anchor;
+        if self.hub.visible && outcome.pressed && !outcome.pressed_hub_toggle {
+            self.hide_hub();
+        }
+        // The Start button toggles the hub against its own rect; every other
+        // click hands its intent to the single dispatch site.
         match outcome.action {
-            WidgetAction::OpenCommandHub => self.open_hub(window, anchor),
+            WidgetAction::OpenCommandHub if self.hub.opened_from == Some(window) => {
+                self.hide_hub();
+            }
+            WidgetAction::OpenCommandHub => {
+                if self.hub.visible {
+                    self.hide_hub();
+                }
+                self.open_hub(window, outcome.anchor);
+            }
             action => self.dispatch_action(action),
         }
     }
@@ -88,6 +112,8 @@ impl AppState {
                     position: self.hub.surface.to_bar_local(position),
                 },
                 MouseEvent::Wheel { delta, .. } => HubPointerEvent::Wheel { delta },
+                // The hub's rows answer the left button only.
+                MouseEvent::Pressed { .. } | MouseEvent::Released { .. } => return,
             };
             self.hub.hub.on_pointer(pointer_event)
         };

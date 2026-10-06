@@ -14,6 +14,8 @@
 mod app;
 mod config;
 mod error;
+#[cfg(test)]
+mod line_cap;
 mod platform;
 mod render;
 mod ui;

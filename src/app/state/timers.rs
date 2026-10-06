@@ -8,10 +8,12 @@
 use std::time::Duration;
 
 // -- Crate Imports --
-use crate::platform::TimerId;
+use crate::platform::{TimerId, current_local_time};
+use crate::ui::ClockReading;
 
 /// The clock's repeating timer on the host, and its one-second period. One tick
-/// repaints every bar, so a bar never owns a timer of its own.
+/// reaches every bar, each repainting only when its shown time changed, so a
+/// bar never owns a timer of its own.
 pub(super) const CLOCK_TIMER: TimerId = TimerId(1);
 pub(super) const CLOCK_TICK: Duration = Duration::from_secs(1);
 
@@ -31,6 +33,19 @@ pub(super) const TOPOLOGY_SETTLE_DELAY: Duration = Duration::from_secs(2);
 /// period: each tick tries to rebuild the device until one attempt succeeds.
 pub(super) const RENDER_RECOVERY_TIMER: TimerId = TimerId(4);
 pub(super) const RENDER_RECOVERY_PERIOD: Duration = Duration::from_secs(1);
+
+/// The local time as the bars read it.
+pub(super) fn clock_reading() -> ClockReading {
+    let time = current_local_time();
+    ClockReading {
+        hour: time.hour,
+        minute: time.minute,
+        second: time.second,
+        day: time.day,
+        month: time.month,
+        day_of_week: time.day_of_week,
+    }
+}
 
 // #################
 // # Timer routing #

@@ -1,0 +1,166 @@
+//! The text styles the layers above draw in, as a pure table: each role names
+//! its family, size, line box, weight, figures, and tracking. The text core
+//! turns each row into one pre-created format. Line boxes are uniform, so a
+//! rect one line box tall places the baseline where a CSS `line-height` would.
+
+// ##############
+// # Text style #
+// ##############
+
+/// A closed set of role-named text styles. Each resolves to one format.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TextStyle {
+    /// The time on a Wide vertical bar.
+    Heading,
+    /// The hub query.
+    Search,
+    /// Hub rows and the Start field's placeholder.
+    Body,
+    BodyStrong,
+    /// The clock time and telemetry values.
+    BarValue,
+    /// The clock time on a slim vertical bar.
+    SlimBarValue,
+    /// The date and small values.
+    Caption,
+    CaptionStrong,
+    /// Telemetry labels and short date lines, tracked out.
+    Label,
+    /// The console network lines.
+    Readout,
+}
+
+impl TextStyle {
+    pub(super) const ALL: [TextStyle; 10] = [
+        TextStyle::Heading,
+        TextStyle::Search,
+        TextStyle::Body,
+        TextStyle::BodyStrong,
+        TextStyle::BarValue,
+        TextStyle::SlimBarValue,
+        TextStyle::Caption,
+        TextStyle::CaptionStrong,
+        TextStyle::Label,
+        TextStyle::Readout,
+    ];
+
+    /// The style's position in `ALL`, which is also its format's index.
+    pub(super) fn index(self) -> usize {
+        TextStyle::ALL
+            .iter()
+            .position(|style| *style == self)
+            .unwrap_or_default()
+    }
+
+    pub(super) fn spec(self) -> StyleSpec {
+        let row = |family, size, line_box, semibold, tabular| StyleSpec {
+            family,
+            size,
+            line_box,
+            semibold,
+            tabular,
+            tracking: 0.0,
+        };
+        match self {
+            TextStyle::Heading => row(FontFamily::Display, 20.0, 28.0, true, true),
+            TextStyle::Search => row(FontFamily::Text, 16.0, 22.0, false, false),
+            TextStyle::Body => row(FontFamily::Text, 14.0, 20.0, false, false),
+            TextStyle::BodyStrong => row(FontFamily::Text, 14.0, 20.0, true, false),
+            TextStyle::BarValue => row(FontFamily::Text, 14.0, 18.0, true, true),
+            TextStyle::SlimBarValue => row(FontFamily::Text, 13.0, 18.0, true, true),
+            TextStyle::Caption => row(FontFamily::Text, 12.0, 16.0, false, true),
+            TextStyle::CaptionStrong => row(FontFamily::Text, 12.0, 16.0, true, true),
+            // Six percent of the size, after every character.
+            TextStyle::Label => StyleSpec {
+                tracking: 0.66,
+                ..row(FontFamily::Small, 11.0, 14.0, true, true)
+            },
+            TextStyle::Readout => row(FontFamily::Small, 11.0, 12.0, false, true),
+        }
+    }
+}
+
+// ##############
+// # Style spec #
+// ##############
+
+/// The optical size a style asks for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum FontFamily {
+    Text,
+    Small,
+    Display,
+}
+
+impl FontFamily {
+    /// The variable family's name for this optical size.
+    pub(super) fn name(self) -> &'static str {
+        match self {
+            FontFamily::Text => "Segoe UI Variable Text",
+            FontFamily::Small => "Segoe UI Variable Small",
+            FontFamily::Display => "Segoe UI Variable Display",
+        }
+    }
+}
+
+/// The family every optical size falls back to where the variable font is
+/// missing.
+pub(super) const FALLBACK_FAMILY: &str = "Segoe UI";
+
+/// One style's row, in DIPs.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct StyleSpec {
+    pub(super) family: FontFamily,
+    pub(super) size: f32,
+    pub(super) line_box: f32,
+    pub(super) semibold: bool,
+    /// Tabular figures, so a changing number keeps its width.
+    pub(super) tabular: bool,
+    /// Extra advance after every character.
+    pub(super) tracking: f32,
+}
+
+/// Where the baseline sits in a uniform line box: half the leading above the
+/// ascent, as CSS places it. `ascent` and `descent` are at the style's size.
+pub(super) fn uniform_baseline(line_box: f32, ascent: f32, descent: f32) -> f32 {
+    (line_box - (ascent + descent)) / 2.0 + ascent
+}
+
+// ##################
+// # Text alignment #
+// ##################
+
+/// Horizontal alignment of text within its bounds, along the reading direction.
+/// Vertical alignment is always centered.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TextAlignment {
+    Leading,
+    Center,
+    Trailing,
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{TextStyle, uniform_baseline};
+
+    #[test]
+    fn every_style_has_its_own_index_and_a_line_box_at_least_its_size() {
+        for (position, style) in TextStyle::ALL.into_iter().enumerate() {
+            assert_eq!(style.index(), position);
+            let spec = style.spec();
+            assert!(spec.line_box >= spec.size, "{style:?}");
+        }
+    }
+
+    #[test]
+    fn the_baseline_splits_the_leading_evenly() {
+        // A 14 DIP font with ascent 13 and descent 4 in an 18 DIP box: the
+        // ink is 17 tall, so half of the 1 DIP leading sits above it.
+        assert!((uniform_baseline(18.0, 13.0, 4.0) - 13.5).abs() < 1e-6);
+        assert!((uniform_baseline(20.0, 10.0, 10.0) - 10.0).abs() < 1e-6);
+    }
+}

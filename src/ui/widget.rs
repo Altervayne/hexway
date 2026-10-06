@@ -1,11 +1,12 @@
-//! The widget contract every bar element implements: report a desired size, draw
-//! within the bounds the layout assigns (rendering the interaction state the bar
-//! owns), and report what a click on it should do.
+//! The widget contract every bar element implements: draw its content within
+//! the frame the layout assigns (the bar draws plates; a widget draws content
+//! only), say whether it answers the pointer, and report what a click on it
+//! should do. Footprints live in the bar's metrics table, not on the widget.
 
 // -- Crate Imports --
 use crate::config::{BarForm, BarStyle, LookPreset};
-use crate::render::theme::Palette;
-use crate::render::{Error as RenderError, LogicalRect, LogicalSize, MeasureContext, RenderContext};
+use crate::render::{Error as RenderError, RenderContext};
+use crate::ui::bar::WidgetFrame;
 
 // ################
 // # Widget state #
@@ -18,6 +19,8 @@ use crate::render::{Error as RenderError, LogicalRect, LogicalSize, MeasureConte
 pub struct WidgetState {
     pub hovered: bool,
     pub pressed: bool,
+    /// The hub this widget opened is on screen.
+    pub open: bool,
 }
 
 // #################
@@ -34,7 +37,9 @@ pub enum WidgetAction {
     None,
     /// Launch a configured application by target string. The hub produces this
     /// from the configured launcher entries; the bar never does.
-    LaunchApplication { target: String },
+    LaunchApplication {
+        target: String,
+    },
     /// Run one of the built-in quick actions. Carried as a small `Copy` enum
     /// rather than a target string: these are compiled behaviours, not
     /// config-driven launches.
@@ -75,20 +80,18 @@ pub enum QuickAction {
 // ##########
 
 pub trait Widget {
-    /// The widget's desired size in DIPs. `available_thickness` is the bar's
-    /// cross-axis extent, so a widget can fill or adapt to it; `context` offers
-    /// text measurement for content-sized widgets.
-    fn measure(&self, context: &MeasureContext<'_>, available_thickness: f32) -> LogicalSize;
+    /// Whether the widget answers the pointer. Only one that does gets a hit
+    /// area and a hover plate.
+    fn is_interactive(&self) -> bool {
+        false
+    }
 
-    /// Draw within `bounds` (bar-local DIPs), assigned by the zone layout,
-    /// reflecting `state` (whether the pointer hovers or presses this widget),
-    /// in the colours of `palette`.
+    /// Draw the widget's content within `frame.bounds` (bar-local DIPs), in
+    /// the frame's look and state. The bar clips it to those bounds.
     fn draw(
         &self,
         context: &mut RenderContext<'_>,
-        bounds: LogicalRect,
-        state: WidgetState,
-        palette: &Palette,
+        frame: &WidgetFrame<'_>,
     ) -> Result<(), RenderError>;
 
     /// What a completed click on this widget should do. Non-interactive widgets

@@ -1,8 +1,8 @@
 //! The system-metric accessors the background worker samples: memory load as a
 //! stateless reading, CPU load and network throughput as stateful samplers that
 //! hold the prior reading and report the change since it. Every `windows`/`unsafe`
-//! call stays here; the worker above the boundary sees only plain `u8`/`u64`
-//! values, exactly as `ui` sees `LocalTime`.
+//! call stays here; the worker above the boundary sees only plain integer
+//! values, exactly as `app` sees `LocalTime`.
 //!
 //! Each sampler holds only integers and a `std::time::Instant` (never a raw OS
 //! handle or table pointer across calls), so it is `Send` and moves into the
@@ -25,7 +25,7 @@ use windows::Win32::System::Threading::GetSystemTimes;
 /// The system-wide memory load as a percentage in `0..=100`, the figure Task
 /// Manager labels "In use". `std` has no memory-pressure API, so the platform
 /// boundary provides this for a background worker to sample while staying
-/// windows-rs-free, just as `ui` reads `current_local_time` today. Stateless: a
+/// windows-rs-free, just as `app` reads `current_local_time`. Stateless: a
 /// single reading is already the answer, unlike the CPU and network counters
 /// below, which only mean something as a delta between two readings.
 pub fn sample_system_memory_load() -> u8 {
@@ -154,20 +154,35 @@ fn filetime_as_ticks(filetime: FILETIME) -> u64 {
 // # Network throughput #
 // ######################
 
-/// Samples total network throughput in bytes per second across every interface.
-/// The OS reports monotonic since-boot octet counters, so the sampler keeps the
-/// previous total and the instant it was read, and reports the byte delta divided
-/// by the elapsed seconds. The stored fields are a plain `u64` and an `Instant`,
-/// so the sampler is `Send` and holds no OS resource across calls: the table the
-/// OS allocates for each reading is freed inside that reading.
+/// Network throughput in bytes per second, received and sent.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct NetworkRate {
+    pub received: u64,
+    pub sent: u64,
+}
+
+/// Samples network throughput in bytes per second across every interface, in
+/// each direction. The OS reports monotonic since-boot octet counters, so the
+/// sampler keeps the previous totals and the instant they were read, and reports
+/// the byte deltas divided by the elapsed seconds. The stored fields are plain
+/// `u64`s and an `Instant`, so the sampler is `Send` and holds no OS resource
+/// across calls: the table the OS allocates for each reading is freed inside
+/// that reading.
 pub struct NetworkThroughputSampler {
-    /// Summed `InOctets + OutOctets` across all interfaces at the previous
+    /// Summed `InOctets` and `OutOctets` across all interfaces at the previous
     /// reading. 64-bit counters (`GetIfTable2`, not the 32-bit `GetIfTable`) so
-    /// the total does not wrap every 4 GB, often enough at gigabit speeds to
+    /// the totals do not wrap every 4 GB, often enough at gigabit speeds to
     /// produce a visibly wrong rate.
-    previous_total_octets: u64,
-    /// When that previous total was read, for the elapsed-seconds denominator.
+    previous_octets: InterfaceOctets,
+    /// When those previous totals were read, for the elapsed-seconds denominator.
     previous_reading_time: Instant,
+}
+
+/// Octet totals across every interface, per direction.
+#[derive(Clone, Copy, Default)]
+struct InterfaceOctets {
+    received: u64,
+    sent: u64,
 }
 
 impl NetworkThroughputSampler {
@@ -175,7 +190,7 @@ impl NetworkThroughputSampler {
     /// the first real rate: the throughput over the interval between the two.
     pub fn new() -> NetworkThroughputSampler {
         NetworkThroughputSampler {
-            previous_total_octets: read_total_interface_octets().unwrap_or(0),
+            previous_octets: read_interface_octets().unwrap_or_default(),
             previous_reading_time: Instant::now(),
         }
     }
@@ -183,11 +198,11 @@ impl NetworkThroughputSampler {
     /// Read the octet counters again and return the throughput in bytes per second
     /// over the interval since the previous reading, then adopt this reading as
     /// the new baseline.
-    pub fn sample(&mut self) -> u64 {
-        let Some(total_octets) = read_total_interface_octets() else {
+    pub fn sample(&mut self) -> NetworkRate {
+        let Some(octets) = read_interface_octets() else {
             // A lost reading leaves the baseline untouched, so the next sample
             // averages over the longer gap rather than reporting garbage.
-            return 0;
+            return NetworkRate::default();
         };
         let now = Instant::now();
         let elapsed_seconds = now.duration_since(self.previous_reading_time).as_secs_f64();
@@ -197,17 +212,21 @@ impl NetworkThroughputSampler {
         // literal zero would divide to infinity. Keep the baseline so the elapsed
         // time simply accumulates until the next reading.
         if elapsed_seconds < MINIMUM_INTERVAL_SECONDS {
-            return 0;
+            return NetworkRate::default();
         }
 
         // `saturating_sub` because the counters are monotonic; an interface going
-        // away can shrink the sum, and that must read as zero, never underflow.
-        let octet_delta = total_octets.saturating_sub(self.previous_total_octets);
-
-        self.previous_total_octets = total_octets;
+        // away can shrink a sum, and that must read as zero, never underflow.
+        let rate = |current: u64, previous: u64| {
+            (current.saturating_sub(previous) as f64 / elapsed_seconds) as u64
+        };
+        let sampled = NetworkRate {
+            received: rate(octets.received, self.previous_octets.received),
+            sent: rate(octets.sent, self.previous_octets.sent),
+        };
+        self.previous_octets = octets;
         self.previous_reading_time = now;
-
-        (octet_delta as f64 / elapsed_seconds) as u64
+        sampled
     }
 }
 
@@ -215,10 +234,10 @@ impl NetworkThroughputSampler {
 /// denominator is untrustworthy, so the sample is dropped rather than divided by.
 const MINIMUM_INTERVAL_SECONDS: f64 = 0.001;
 
-/// Sum `InOctets + OutOctets` across every network interface, or `None` if the
-/// table query fails. `GetIfTable2` allocates the table; it is freed here before
+/// Sum `InOctets` and `OutOctets` across every network interface, or `None` if
+/// the table query fails. `GetIfTable2` allocates the table; it is freed here before
 /// returning so a per-sample allocation never leaks.
-fn read_total_interface_octets() -> Option<u64> {
+fn read_interface_octets() -> Option<InterfaceOctets> {
     let mut table_pointer: *mut MIB_IF_TABLE2 = std::ptr::null_mut();
     // SAFETY: `GetIfTable2` allocates a `MIB_IF_TABLE2` and writes its address
     // through this out-pointer; on success the pointer is non-null and owns the
@@ -234,17 +253,19 @@ fn read_total_interface_octets() -> Option<u64> {
     // `NumEntries` counts the `MIB_IF_ROW2` rows laid out contiguously from the
     // one-element `Table` array (the classic Win32 header-plus-flexible-array
     // layout), so a slice of that length reads exactly the populated rows.
-    let total_octets = unsafe {
+    let octets = unsafe {
         let table = &*table_pointer;
         let rows = std::slice::from_raw_parts(table.Table.as_ptr(), table.NumEntries as usize);
-        rows.iter().fold(0_u64, |running_total, row| {
-            // `wrapping_add` so summing many interface counters can never panic on
-            // an (astronomically unlikely) overflow; a lost sample is harmless, an
-            // arithmetic panic in a worker is not.
-            running_total
-                .wrapping_add(row.InOctets)
-                .wrapping_add(row.OutOctets)
-        })
+        rows.iter()
+            .fold(InterfaceOctets::default(), |running_total, row| {
+                // `wrapping_add` so summing many interface counters can never panic
+                // on an (astronomically unlikely) overflow; a lost sample is
+                // harmless, an arithmetic panic in a worker is not.
+                InterfaceOctets {
+                    received: running_total.received.wrapping_add(row.InOctets),
+                    sent: running_total.sent.wrapping_add(row.OutOctets),
+                }
+            })
     };
 
     // SAFETY: `table_pointer` is exactly the block `GetIfTable2` allocated above
@@ -254,5 +275,5 @@ fn read_total_interface_octets() -> Option<u64> {
         FreeMibTable(table_pointer as *const core::ffi::c_void);
     }
 
-    Some(total_octets)
+    Some(octets)
 }

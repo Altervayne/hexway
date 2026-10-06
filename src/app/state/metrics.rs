@@ -7,8 +7,8 @@ use super::AppState;
 use crate::app::workers::Worker;
 use crate::error::Error;
 use crate::platform::{
-    CpuLoadSampler, NetworkThroughputSampler, WakeupPostError, WorkerMessage, WorkerPoster,
-    sample_system_memory_load,
+    CpuLoadSampler, NetworkRate, NetworkThroughputSampler, WakeupPostError, WorkerMessage,
+    WorkerPoster, sample_system_memory_load,
 };
 
 // ###############
@@ -117,14 +117,10 @@ impl AppState {
                 sample_system_memory_load() as usize,
             );
             post_metric(&poster, MetricKind::Cpu, cpu_sampler.sample() as usize);
-            // The network rate is a `u64`; the message payload is a `usize`, so
-            // this narrows on a 32-bit target. Hexway builds 64-bit only, where
-            // `usize` is 64 bits and the value passes through intact; the receiver
-            // widens it back with `payload as u64`.
             post_metric(
                 &poster,
                 MetricKind::Network,
-                network_sampler.sample() as usize,
+                pack_network_rate(network_sampler.sample()),
             );
         };
 
@@ -133,6 +129,26 @@ impl AppState {
         self.workers.metrics = Some(worker);
         Ok(())
     }
+}
+
+// ################
+// # Network rate #
+// ################
+
+/// Both network directions in one payload, received in the high half and sent
+/// in the low half, each held at the most a half carries (4 GB/s), so one
+/// message delivers both and a dropped one loses nothing but a sample. Hexway
+/// builds 64-bit only, where `usize` holds both halves.
+fn pack_network_rate(rate: NetworkRate) -> usize {
+    const _: () = assert!(usize::BITS == 64, "a network payload needs 64-bit usize");
+    let half = |bytes_per_second: u64| bytes_per_second.min(u64::from(u32::MAX));
+    ((half(rate.received) << 32) | half(rate.sent)) as usize
+}
+
+/// The received and sent rates a network payload carries.
+pub(super) fn unpack_network_rate(payload: usize) -> (u64, u64) {
+    let payload = payload as u64;
+    (payload >> 32, payload & u64::from(u32::MAX))
 }
 
 /// Post one metric sample to the UI thread under its wire code, logging a lost
@@ -147,5 +163,30 @@ fn post_metric(poster: &WorkerPoster, kind: MetricKind, payload: usize) {
     let post_result: Result<(), WakeupPostError> = poster.post(message);
     if let Err(post_error) = post_result {
         eprintln!("hexway: {} sample post failed: {post_error}", kind.name());
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{pack_network_rate, unpack_network_rate};
+    use crate::platform::NetworkRate;
+
+    #[test]
+    fn a_network_payload_carries_both_directions() {
+        let rate = NetworkRate {
+            received: 12_700,
+            sent: 1_100,
+        };
+        assert_eq!(unpack_network_rate(pack_network_rate(rate)), (12_700, 1_100));
+        let flood = NetworkRate {
+            received: u64::MAX,
+            sent: 5_000_000_000,
+        };
+        let ceiling = u64::from(u32::MAX);
+        assert_eq!(unpack_network_rate(pack_network_rate(flood)), (ceiling, ceiling));
     }
 }

@@ -114,7 +114,7 @@ impl AppState {
             bars.push(BarInstance::new(
                 &render_device,
                 &monitors[bar.screen_index],
-                BarSpec::from_effective(bar),
+                BarSpec::from_effective(bar, &settings.effective.look),
             )?);
         }
 

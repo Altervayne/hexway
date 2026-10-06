@@ -75,9 +75,7 @@ impl AppState {
             self.draw_bar_now(index);
         }
         if self.hub.visible {
-            let drawn = self
-                .hub
-                .draw(self.render_device.text_core(), &self.settings.palette);
+            let drawn = self.hub.draw(&self.render_device, &self.settings.palette);
             if let Err(error) = drawn {
                 self.note_render_failure("hub draw failed", &error);
             }

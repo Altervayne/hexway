@@ -98,13 +98,6 @@ impl DpiScale {
 // The device-pixel snapping the bar's primitives draw on. The band window sits
 // at whole physical pixels and the compositor's atlas offset is whole physical
 // pixels, so snapping bar-local DIPs to the device grid is device snapping.
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the bar's snapped fills, plates, and glyph strokes draw on this grid"
-    )
-)]
 impl DpiScale {
     /// One device pixel, in DIPs (0.8 at 125 percent).
     pub fn device_pixel(self) -> f32 {

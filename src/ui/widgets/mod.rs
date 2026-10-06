@@ -1,11 +1,16 @@
-//! The widget set: the clock, the hub-toggle button, and the metric readout.
+//! The widget set: the Start button, telemetry, and the clock.
 
 // Submodules.
 mod clock;
-mod hub_toggle;
-mod metric;
+mod rate_format;
+mod start_button;
+mod telemetry;
+mod telemetry_slot;
+mod telemetry_vertical;
+#[cfg(test)]
+mod text_budget_tests;
 
-// Re-exported for the bar to assemble.
-pub(super) use clock::Clock;
-pub(super) use hub_toggle::HubToggleButton;
-pub(super) use metric::{MetricReadout, MetricSample, SharedMetric};
+pub use clock::ClockReading;
+pub(super) use clock::{Clock, clock_lines};
+pub(super) use start_button::{StartButton, mark_center};
+pub(super) use telemetry::{Telemetry, TelemetryCells};

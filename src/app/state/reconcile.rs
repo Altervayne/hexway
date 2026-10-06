@@ -117,7 +117,8 @@ impl AppState {
         }
         let mut touched = Vec::with_capacity(survivors.len());
         for (bar_instance, monitor_index, bar) in &mut survivors {
-            let change = match bar_instance.restyle(BarSpec::from_effective(bar)) {
+            let spec = BarSpec::from_effective(bar, &self.settings.effective.look);
+            let change = match bar_instance.restyle(spec) {
                 Ok(change) => change,
                 Err(error) => {
                     // The bar keeps its old spec; the owed reconcile tries again.
@@ -169,7 +170,8 @@ impl AppState {
     /// the device-lost check, and the bar is owed to the reconcile that follows
     /// a recovery.
     fn add_bar(&mut self, monitor: &Monitor, bar: &EffectiveBar) {
-        match BarInstance::new(&self.render_device, monitor, BarSpec::from_effective(bar)) {
+        let spec = BarSpec::from_effective(bar, &self.settings.effective.look);
+        match BarInstance::new(&self.render_device, monitor, spec) {
             Ok(bar_instance) => {
                 self.bars.push(bar_instance);
                 self.draw_bar_now(self.bars.len() - 1);
@@ -192,9 +194,8 @@ impl AppState {
         if self.render_device_lost {
             return;
         }
-        let text_core = self.render_device.text_core();
         let bar_instance = &mut self.bars[index];
-        match bar_instance.draw(text_core, &self.settings.palette) {
+        match bar_instance.draw(&self.render_device, &self.settings.palette) {
             Ok(()) if !bar_instance.shown => {
                 bar_instance.window.show();
                 bar_instance.shown = true;

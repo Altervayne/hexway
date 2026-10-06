@@ -14,6 +14,4 @@ pub(in crate::config) use look_keys::{
 };
 
 pub use accent::{AccentSeed, CuratedAccent};
-#[cfg(test)]
-pub use vocabulary::Detail;
-pub use vocabulary::{BarForm, BarStyle, BarWidth, Details, LookPreset};
+pub use vocabulary::{BarForm, BarStyle, BarWidth, Detail, Details, LookPreset};

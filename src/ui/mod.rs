@@ -1,18 +1,34 @@
-//! The user interface: the widgets, the bar that draws them, the bar's zone
-//! layout, and the command hub. Stays windows-rs-free: drawing goes through the
-//! safe `render::RenderContext`.
+//! The user interface: the widgets, the bar that lays them out and draws them,
+//! the glyphs, and the command hub. Stays windows-rs-free: drawing goes through
+//! the safe `render::RenderContext`.
 
 // Submodules.
 mod bar;
+mod glyphs;
 mod hub;
-mod layout;
 mod widget;
 mod widgets;
 
-// Re-exported UI API consumed by `app`. The application builds the hub from
-// config, translates platform key/pointer events into its ui-level input types,
-// and draws it.
-pub use bar::{Bar, PointerEvent};
-pub use hub::{Hub, HubItem, HubKey, HubKeyEvent, HubPointerEvent};
-pub use layout::band_thickness;
+// Re-exported UI API consumed by `app`. The application builds each bar from
+// its resolved spec and the hub from the settings, translates platform
+// key/pointer events into their ui-level input types, and draws both.
+pub use bar::{Bar, BarSpec, HubAnchor, PointerEvent, band_thickness};
+pub use hub::{Hub, HubItem, HubKey, HubKeyEvent, HubPointerEvent, HubSeam};
 pub use widget::{QuickAction, WidgetAction};
+pub use widgets::ClockReading;
+
+// ##############
+// # Line guard #
+// ##############
+
+#[cfg(test)]
+mod tests {
+    // Each file holds one concern of the interface; the cap counts the lines
+    // above a file's test module, for every `.rs` file under this directory.
+    const MAXIMUM_CODE_LINES_PER_FILE: usize = 300;
+
+    #[test]
+    fn every_ui_file_stays_within_the_line_cap() {
+        crate::line_cap::assert_code_lines_within("src/ui", MAXIMUM_CODE_LINES_PER_FILE);
+    }
+}

@@ -9,19 +9,28 @@ use std::fmt::{self, Display, Formatter};
 
 // Submodules.
 mod color;
+mod composition;
 mod device;
 mod geometry;
 mod opacity;
+mod render_context;
+mod shadow;
+mod shape;
+mod shape_cache;
 mod surface;
 mod text;
+mod text_format;
+mod text_style;
 pub mod theme;
 
 // Re-exported render API consumed by `app` and the bar drawing in `ui`.
 
 pub use device::RenderDevice;
 pub use opacity::SurfaceOpacity;
-pub use surface::{RenderContext, WindowSurface};
-pub use text::{MeasureContext, TextAlignment, TextCore, TextStyle};
+pub use render_context::RenderContext;
+pub use shape::{Fill, Shadow, Shape, ShapeAxis};
+pub use surface::WindowSurface;
+pub use text_style::{TextAlignment, TextStyle};
 
 // Logical geometry the layers above lay out and draw in.
 pub use geometry::{DpiScale, LogicalPoint, LogicalRect, LogicalSize};
@@ -76,3 +85,19 @@ impl Display for Error {
 }
 
 impl StandardError for Error {}
+
+// ##############
+// # Line guard #
+// ##############
+
+#[cfg(test)]
+mod tests {
+    // Each file holds one concern of the renderer; the cap counts the lines
+    // above a file's test module, for every `.rs` file under this directory.
+    const MAXIMUM_CODE_LINES_PER_FILE: usize = 300;
+
+    #[test]
+    fn every_render_file_stays_within_the_line_cap() {
+        crate::line_cap::assert_code_lines_within("src/render", MAXIMUM_CODE_LINES_PER_FILE);
+    }
+}

@@ -10,7 +10,7 @@ use crate::platform::{
     Monitor, PhysicalSize, ScreenRectangle, Window, WindowHandle, create_popup_window,
 };
 use crate::render::theme::Palette;
-use crate::render::{DpiScale, RenderDevice, SurfaceOpacity, TextCore, WindowSurface};
+use crate::render::{DpiScale, RenderDevice, SurfaceOpacity, WindowSurface};
 use crate::ui::Hub;
 
 // ################
@@ -19,13 +19,15 @@ use crate::ui::Hub;
 
 /// The command hub and everything that backs it. Field order is its drop order:
 /// the surface releases before the window is destroyed, exactly as `BarInstance`
-/// orders its fields. `visible` tracks whether the popup is currently shown, and
-/// `dpi` is the scale of the monitor it was last placed on.
+/// orders its fields. `visible` tracks whether the popup is currently shown,
+/// `opened_from` the bar whose Start button opened it, and `dpi` the scale of
+/// the monitor it was last placed on.
 pub(super) struct HubInstance {
     pub(super) handle: WindowHandle,
     pub(super) surface: WindowSurface,
     pub(super) hub: Hub,
     pub(super) visible: bool,
+    pub(super) opened_from: Option<WindowHandle>,
     pub(super) dpi: u32,
     pub(super) window: Window,
 }
@@ -72,15 +74,22 @@ impl HubInstance {
             surface,
             hub: Hub::new(build_hub_items(settings, None)),
             visible: false,
+            opened_from: None,
             dpi,
             window,
         })
     }
 
-    pub(super) fn draw(&mut self, text_core: &TextCore, palette: &Palette) -> Result<(), Error> {
+    pub(super) fn draw(
+        &mut self,
+        render_device: &RenderDevice,
+        palette: &Palette,
+    ) -> Result<(), Error> {
         let hub = &mut self.hub;
         self.surface
-            .draw(text_core, palette.surface_base, |context| hub.draw(context, palette))?;
+            .draw(render_device, palette.surface_base, |context| {
+                hub.draw(context, palette)
+            })?;
         Ok(())
     }
 }

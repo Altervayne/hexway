@@ -1,13 +1,14 @@
 //! What a bar is built to, and what changing it costs. A bar's spec is its edge,
-//! its form, and its band's cross-axis size; comparing two specs says whether
-//! the bar re-docks (a new edge or band: one reflow on the same registration),
-//! swaps its surface's alpha (a new form: no reflow at all), or re-lays its
-//! content. Pure, so every row of that table is tested without a window.
+//! its form, its look, and its band's cross-axis size; comparing two specs says
+//! whether the bar re-docks (a new edge or band: one reflow on the same
+//! registration), swaps its surface's alpha (a new form: no reflow at all), or
+//! re-lays its content. Pure, so every row of that table is tested without a
+//! window.
 
 // -- Crate Imports --
-use crate::config::{BarForm, DockEdge, EffectiveBar};
+use crate::config::{BarForm, BarStyle, BarWidth, Details, DockEdge, EffectiveBar, EffectiveLook};
 use crate::render::SurfaceOpacity;
-use crate::ui::band_thickness;
+use crate::ui::{BarSpec as UiBarSpec, band_thickness};
 
 // ############
 // # Bar spec #
@@ -18,21 +19,42 @@ use crate::ui::band_thickness;
 pub(super) struct BarSpec {
     pub(super) edge: DockEdge,
     pub(super) form: BarForm,
+    pub(super) style: BarStyle,
+    pub(super) details: Details,
+    pub(super) thickness_logical_pixels: f32,
+    pub(super) width: BarWidth,
     /// The band's cross-axis size in DIPs: the thickness of a top or bottom bar,
     /// the width class of a left or right one. The same for both forms.
     pub(super) band_thickness_logical: f32,
 }
 
 impl BarSpec {
-    pub(super) fn from_effective(bar: &EffectiveBar) -> BarSpec {
+    /// A bar's spec from its own keys and the look every bar shares.
+    pub(super) fn from_effective(bar: &EffectiveBar, look: &EffectiveLook) -> BarSpec {
         BarSpec {
             edge: bar.edge,
             form: bar.form,
+            style: look.bar_style,
+            details: look.details,
+            thickness_logical_pixels: bar.thickness_logical_pixels,
+            width: bar.width,
             band_thickness_logical: band_thickness(
                 bar.edge,
                 bar.thickness_logical_pixels,
                 bar.width,
             ),
+        }
+    }
+
+    /// What the bar's content is laid out and drawn to.
+    pub(super) fn ui_spec(self) -> UiBarSpec {
+        UiBarSpec {
+            edge: self.edge,
+            form: self.form,
+            aesthetic: self.style,
+            thickness: self.thickness_logical_pixels,
+            vertical_width: self.width,
+            details: self.details,
         }
     }
 
@@ -57,7 +79,7 @@ pub(super) struct BarChange {
     pub(super) redock: bool,
     /// The surface swaps to this alpha.
     pub(super) opacity: Option<SurfaceOpacity>,
-    /// The content re-lays for a new orientation or form.
+    /// The content re-lays or redraws for a new edge, form, look, or band.
     pub(super) restyle: bool,
 }
 
@@ -73,7 +95,7 @@ pub(super) fn classify_bar_change(old: BarSpec, new: BarSpec) -> BarChange {
     BarChange {
         redock: old.edge != new.edge || old.band_thickness_logical != new.band_thickness_logical,
         opacity: (old.opacity() != new.opacity()).then_some(new.opacity()),
-        restyle: old.edge != new.edge || old.form != new.form,
+        restyle: old.ui_spec() != new.ui_spec(),
     }
 }
 
@@ -84,13 +106,17 @@ pub(super) fn classify_bar_change(old: BarSpec, new: BarSpec) -> BarChange {
 #[cfg(test)]
 mod tests {
     use super::{BarChange, BarSpec, classify_bar_change};
-    use crate::config::{BarForm, DockEdge};
+    use crate::config::{BarForm, BarStyle, BarWidth, Details, DockEdge};
     use crate::render::SurfaceOpacity;
 
     fn spec(edge: DockEdge, form: BarForm, band: f32) -> BarSpec {
         BarSpec {
             edge,
             form,
+            style: BarStyle::Premium,
+            details: Details::ALL,
+            thickness_logical_pixels: if edge.is_horizontal() { band } else { 48.0 },
+            width: BarWidth::Slim,
             band_thickness_logical: band,
         }
     }
@@ -106,10 +132,18 @@ mod tests {
                 spec(DockEdge::Bottom, BarForm::Islands, 48.0),
                 (false, Some(SurfaceOpacity::Translucent), true),
             ),
-            // Density: one reflow.
+            // Density: one reflow, and a new layout.
             (
                 spec(DockEdge::Bottom, BarForm::Docked, 40.0),
-                (true, None, false),
+                (true, None, true),
+            ),
+            // Aesthetic: a repaint only.
+            (
+                BarSpec {
+                    style: BarStyle::Console,
+                    ..docked
+                },
+                (false, None, true),
             ),
             // Edge: one reflow on the same registration, and a new orientation.
             (

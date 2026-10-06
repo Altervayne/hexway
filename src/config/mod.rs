@@ -33,10 +33,14 @@ pub use config_file::ConfigFile;
 pub use config_file::ScreenSection;
 pub use diagnostic::AccentRefusal;
 pub use docking::DockEdge;
-pub use look::{AccentSeed, BarForm, BarStyle, BarWidth, CuratedAccent, LookKey, LookPreset};
+pub use look::{
+    AccentSeed, BarForm, BarStyle, BarWidth, CuratedAccent, Detail, Details, LookKey, LookPreset,
+};
 #[cfg(test)]
 pub use look::LookLayer;
-pub use resolve::{EffectiveBar, EffectiveSettings, ScreenFacts, kept_bar_message, resolve};
+pub use resolve::{
+    EffectiveBar, EffectiveLook, EffectiveSettings, ScreenFacts, kept_bar_message, resolve,
+};
 pub use settings::{
     Committed, DiskChange, Edit, SaveFailed, SaveOutcome, SaveSnapshot, SettingsPaths,
     SettingsSession, SettingsStore, StoreSource, read_settings_bytes, save_snapshot,
@@ -256,53 +260,10 @@ fn print_report(file_name: &str, policy: FilePolicy, diagnostics: Vec<diagnostic
 mod tests {
     use super::scratch::ScratchDirectory;
     use super::{ConfigFile, StoreSource, load, load_settings, reload_config_file, SettingsPaths};
-    use std::path::Path;
 
     // Each file holds one concern of the loader; the cap counts the lines above a
-    // file's test module and applies to every `.rs` file under this directory,
-    // subfolders included, so a new one is covered without being listed.
+    // file's test module, for every `.rs` file under this directory.
     const MAXIMUM_CODE_LINES_PER_FILE: usize = 300;
-
-    // The test module is an unindented `#[cfg(test)]` on `mod tests`, on one line
-    // or two. Any other `#[cfg(test)]` item counts as code.
-    const TEST_ATTRIBUTE: &str = "#[cfg(test)]";
-
-    /// The lines above a file's test module, or every line when it has none.
-    fn code_line_count(contents: &str) -> usize {
-        let lines: Vec<&str> = contents.lines().collect();
-        (0..lines.len())
-            .find(|&index| starts_test_module(&lines[index..]))
-            .unwrap_or(lines.len())
-    }
-
-    fn starts_test_module(lines: &[&str]) -> bool {
-        match lines {
-            [attribute, module, ..] if *attribute == TEST_ATTRIBUTE && is_test_module(module) => {
-                true
-            }
-            [line, ..] => line
-                .strip_prefix(TEST_ATTRIBUTE)
-                .is_some_and(|rest| is_test_module(rest.trim_start())),
-            [] => false,
-        }
-    }
-
-    fn is_test_module(line: &str) -> bool {
-        matches!(line.trim_end(), "mod tests {" | "mod tests;")
-    }
-
-    /// Every `.rs` file under `directory`, subfolders included.
-    fn rust_files_under(directory: &Path, files: &mut Vec<std::path::PathBuf>) {
-        let entries = std::fs::read_dir(directory).expect("config directory is readable");
-        for entry in entries {
-            let path = entry.expect("config directory entry is readable").path();
-            if path.is_dir() {
-                rust_files_under(&path, files);
-            } else if path.extension().is_some_and(|extension| extension == "rs") {
-                files.push(path);
-            }
-        }
-    }
 
     fn settings_paths(scratch: &ScratchDirectory) -> SettingsPaths {
         SettingsPaths {
@@ -458,49 +419,6 @@ mod tests {
 
     #[test]
     fn every_config_file_stays_within_the_line_cap() {
-        let config_directory = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/src/config"));
-        let mut files = Vec::new();
-        rust_files_under(config_directory, &mut files);
-        assert!(
-            files.iter().any(|path| path.parent() != Some(config_directory)),
-            "no .rs file found in a subfolder of {}, so the recursion checked nothing",
-            config_directory.display()
-        );
-        for path in &files {
-            let contents = std::fs::read_to_string(path).expect("config file is readable");
-            let shown = path.strip_prefix(config_directory).unwrap_or(path).display();
-            let code_line_count = code_line_count(&contents);
-            assert!(
-                code_line_count <= MAXIMUM_CODE_LINES_PER_FILE,
-                "src/config/{shown} has {code_line_count} lines above its tests, over the \
-                 cap of {MAXIMUM_CODE_LINES_PER_FILE}"
-            );
-        }
-    }
-
-    #[test]
-    fn line_cap_counts_past_a_stray_test_attribute() {
-        let contents = "//! A module.\n\
-                        #[cfg(test)]\n\
-                        fn helper() {}\n\
-                        fn code() {}\n\
-                        \n\
-                        #[cfg(test)]\n\
-                        mod tests {\n\
-                        }\n";
-        assert_eq!(code_line_count(contents), 5);
-        assert_eq!(
-            code_line_count("fn a() {}\n#[cfg(test)]\nfn helper() {}\n"),
-            3
-        );
-        assert_eq!(code_line_count("fn a() {}\n#[cfg(test)]\nmod tests;\n"), 1);
-        assert_eq!(
-            code_line_count("fn a() {}\n#[cfg(test)] mod tests {\n}\n"),
-            1
-        );
-        assert_eq!(
-            code_line_count("fn a() {\n    #[cfg(test)]\n    mod tests {}\n}\n"),
-            4
-        );
+        crate::line_cap::assert_code_lines_within("src/config", MAXIMUM_CODE_LINES_PER_FILE);
     }
 }

@@ -1,0 +1,221 @@
+//! The layout's placement pass for one try: the Start zone packed from the
+//! bar's start, the End zone's groups packed back from its end, as docked
+//! plates or as islands, with separators between premium groups. Everything is
+//! in axis terms; the layout maps it onto the edge.
+
+// -- Crate Imports --
+use super::axis_rect::AxisRect;
+use super::layout::{ContainerKind, LayoutModule, WidgetPath, Zone};
+use super::metrics::{CrossFrame, GROUP_GAP, GROUP_PLATE_REACH, SEPARATOR_LENGTH, footprint};
+use super::spec::{BarSpec, ModuleKind, Orientation};
+
+/// What one placement try works from: the bar, its cross frame and size, and
+/// the overflow steps taken so far.
+#[derive(Clone, Copy)]
+pub(super) struct PlanContext<'plan> {
+    pub(super) spec: &'plan BarSpec,
+    pub(super) frame: &'plan CrossFrame,
+    pub(super) length: f32,
+    pub(super) band: f32,
+    /// The Start button is at its compact footprint.
+    pub(super) compact: bool,
+    /// Telemetry is left out to make room.
+    pub(super) drop_telemetry: bool,
+}
+
+impl PlanContext<'_> {
+    /// Where the designed band starts across the real one.
+    pub(super) fn offset(&self) -> f32 {
+        (self.band - self.frame.designed_band) / 2.0
+    }
+
+    /// Where a telemetry or clock element starts across the bar: centred in
+    /// its container.
+    pub(super) fn element_cross(&self) -> f32 {
+        let frame = self.frame;
+        self.offset() + frame.container_inset + (frame.container_cross - frame.element_cross) / 2.0
+    }
+
+    pub(super) fn footprint_of(&self, item: &Item) -> f32 {
+        footprint(item.module.kind, self.spec, self.compact).unwrap_or(0.0)
+    }
+}
+
+/// One module bound for the bar, before placement.
+#[derive(Clone, Copy)]
+pub(super) struct Item {
+    pub(super) path: WidgetPath,
+    pub(super) module: LayoutModule,
+}
+
+/// Placement in axis terms, before the edge maps it to bar-local rects.
+pub(super) struct Plan {
+    pub(super) containers: Vec<(ContainerKind, AxisRect)>,
+    /// Each separator's centre along and across the bar, and its length.
+    pub(super) separators: Vec<(f32, f32, f32)>,
+    /// Each element with its rect, its container's index, and whether it is
+    /// at its compact footprint.
+    pub(super) elements: Vec<(Item, AxisRect, usize, bool)>,
+    /// Where the Start zone's content ends and the End zone's begins.
+    pub(super) start_end: f32,
+    pub(super) end_start: f32,
+}
+
+impl Plan {
+    pub(super) fn build(
+        context: &PlanContext<'_>,
+        start: &[LayoutModule],
+        end: &[LayoutModule],
+    ) -> Plan {
+        let PlanContext {
+            spec,
+            frame,
+            length,
+            band,
+            compact,
+            drop_telemetry,
+        } = *context;
+        let mut plan = Plan {
+            containers: Vec::new(),
+            separators: Vec::new(),
+            elements: Vec::new(),
+            start_end: 0.0,
+            end_start: length,
+        };
+        let items = |zone: Zone, modules: &[LayoutModule]| -> Vec<Item> {
+            modules
+                .iter()
+                .enumerate()
+                .filter(|(_, module)| footprint(module.kind, spec, compact).is_some())
+                .filter(|(_, module)| !(drop_telemetry && module.kind == ModuleKind::Telemetry))
+                .map(|(index, module)| Item {
+                    path: WidgetPath { zone, index },
+                    module: *module,
+                })
+                .collect()
+        };
+        let start_items = items(Zone::Start, start);
+        let groups = end_groups(items(Zone::End, end));
+        let element_cross = context.element_cross();
+        let footprint_of = |item: &Item| context.footprint_of(item);
+
+        if spec.is_islands() {
+            plan.place_start_islands(context, &start_items);
+            plan.place_end_islands(context, &groups);
+        } else {
+            plan.containers.push((
+                ContainerKind::Strip,
+                AxisRect {
+                    main: 0.0,
+                    main_length: length,
+                    cross: 0.0,
+                    cross_length: band,
+                },
+            ));
+            let mut cursor = frame.end_margin;
+            for item in &start_items {
+                let rect = AxisRect {
+                    main: cursor,
+                    main_length: footprint_of(item),
+                    cross: element_cross,
+                    cross_length: frame.element_cross,
+                };
+                plan.push_docked_group(spec, &[(*item, rect)], 0.0, compact);
+                cursor = rect.main_end() + GROUP_GAP;
+                plan.start_end = rect.main_end();
+            }
+            let total: f32 = groups.iter().flatten().map(footprint_of).sum::<f32>()
+                + GROUP_GAP * groups.len().saturating_sub(1) as f32;
+            let mut cursor = length - frame.end_margin - total;
+            plan.end_start = cursor;
+            for (group_index, group) in groups.iter().enumerate() {
+                if group_index > 0 && !spec.is_console() {
+                    plan.push_separator(spec, frame, cursor - GROUP_GAP / 2.0, element_cross);
+                }
+                let placed: Vec<(Item, AxisRect)> = group
+                    .iter()
+                    .map(|item| {
+                        let rect = AxisRect {
+                            main: cursor,
+                            main_length: footprint_of(item),
+                            cross: element_cross,
+                            cross_length: frame.element_cross,
+                        };
+                        cursor = rect.main_end();
+                        (*item, rect)
+                    })
+                    .collect();
+                plan.push_docked_group(spec, &placed, GROUP_PLATE_REACH, compact);
+                cursor += GROUP_GAP;
+            }
+        }
+        plan
+    }
+
+    /// Docked elements sit on the strip, or on their group's plate in console.
+    fn push_docked_group(
+        &mut self,
+        spec: &BarSpec,
+        placed: &[(Item, AxisRect)],
+        reach: f32,
+        compact: bool,
+    ) {
+        let (Some(first), Some(last)) = (placed.first(), placed.last()) else {
+            return;
+        };
+        let mut container = 0;
+        if spec.is_console() {
+            self.containers.push((
+                ContainerKind::GroupPlate,
+                AxisRect {
+                    main: first.1.main - reach,
+                    main_length: last.1.main_end() - first.1.main + reach * 2.0,
+                    cross: first.1.cross,
+                    cross_length: first.1.cross_length,
+                },
+            ));
+            container = self.containers.len() - 1;
+        }
+        for (item, rect) in placed {
+            self.elements.push((*item, *rect, container, compact));
+        }
+    }
+
+    pub(super) fn push_separator(
+        &mut self,
+        spec: &BarSpec,
+        frame: &CrossFrame,
+        main: f32,
+        element_cross: f32,
+    ) {
+        let length = match spec.orientation() {
+            Orientation::Horizontal => SEPARATOR_LENGTH,
+            Orientation::Vertical if spec.is_wide() => frame.element_cross - 32.0,
+            Orientation::Vertical if spec.is_islands() => 32.0,
+            Orientation::Vertical => 24.0,
+        };
+        self.separators
+            .push((main, element_cross + frame.element_cross / 2.0, length));
+    }
+
+    /// Whether the Start zone and the End zone keep at least a group gap apart.
+    pub(super) fn fits(&self) -> bool {
+        self.start_end + GROUP_GAP <= self.end_start
+    }
+}
+
+/// The End zone's groups in order: telemetry; the tray; quick settings, the
+/// clock, and the bell. Empty groups are dropped.
+fn end_groups(items: Vec<Item>) -> Vec<Vec<Item>> {
+    let group_of = |kind: ModuleKind| match kind {
+        ModuleKind::Telemetry => 0,
+        ModuleKind::Tray => 1,
+        _ => 2,
+    };
+    let mut groups: Vec<Vec<Item>> = vec![Vec::new(), Vec::new(), Vec::new()];
+    for item in items {
+        groups[group_of(item.module.kind)].push(item);
+    }
+    groups.retain(|group| !group.is_empty());
+    groups
+}

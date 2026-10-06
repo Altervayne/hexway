@@ -20,11 +20,14 @@ pub struct PhysicalPoint {
 // # Mouse button #
 // ################
 
-/// A mouse button carried by a press or release. Only the left button is
-/// delivered today; naming it keeps the event shape stable when more arrive.
+/// A mouse button carried by a press or release. The left button delivers
+/// both; the right and middle buttons deliver their press only, which is all a
+/// bar needs of them (a press on a bar dismisses the hub).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MouseButton {
     Left,
+    Right,
+    Middle,
 }
 
 // ###############
