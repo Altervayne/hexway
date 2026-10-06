@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 mod app_config;
 mod docking;
 mod ini;
+mod mapping;
 
 // The persisted model, assembled by the loader and mapped outward by `AppState`
 // at construction. `BarConfig`/`LauncherConfig`/`MonitoringConfig` are reached
@@ -70,7 +71,7 @@ pub fn load(path: &Path) -> AppConfig {
         }
     };
 
-    match ini::parse_app_config(&contents) {
+    match mapping::parse_app_config(&contents) {
         Ok(config) => config,
         Err(parse_error) => {
             eprintln!(
