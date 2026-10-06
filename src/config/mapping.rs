@@ -1,83 +1,80 @@
-//! The typed mapping from a parsed INI document to `AppConfig`. Sections are
-//! classified in one pass: the scalar `[bar]` and `[monitoring]` sections, the
-//! launcher sections, and every other header as a monitor device name. The
-//! mapping is fail-soft: a missing key falls back to that field's default and a
-//! present-but-broken value is clamped or defaulted, never rejected.
+//! The typed mapping from a parsed INI document to `AppConfig`. Each section is
+//! mapped by its class; an unknown section is reported and dropped. The mapping
+//! is fail-soft: a missing key falls back to that field's default, a
+//! present-but-broken value is clamped or defaulted, and every fallback and
+//! unknown key is reported.
 
 // -- Std Imports --
 use std::time::Duration;
 
 // -- Crate Imports --
 use super::app_config::{AppConfig, BarConfig, LauncherConfig, LauncherEntry, MonitoringConfig};
+use super::diagnostic::{Diagnostic, DiagnosticKind};
 use super::docking::{DockEdge, DockingConfiguration, MonitorDockingPreference};
-use super::ini::{Error, IniDocument, IniSection, parse};
+use super::ini::{IniDocument, IniSection};
+use super::section_class::{
+    LAUNCHER_SECTION_PREFIX, SECTION_BAR, SECTION_MONITORING, SectionClass, classify_section,
+};
+use super::values::{
+    clamp_reported, edge_name, non_empty_value, parse_bool, parse_edge, parse_milliseconds,
+    parse_thickness, read_value,
+};
 
 // ######################
 // # App config mapping #
 // ######################
 
-// The reserved section names. Every other header names a monitor by device name,
-// so these words are the only ones the mapping treats as anything but a monitor.
-const SECTION_BAR: &str = "bar";
-const SECTION_LAUNCHER: &str = "launcher";
-const SECTION_MONITORING: &str = "monitoring";
-
-// The prefix of a named launcher-entry section (`[launcher.Terminal]`). The text
-// after it is the entry's default label.
-const LAUNCHER_SECTION_PREFIX: &str = "launcher.";
-
-// The keys within the reserved sections.
+// The keys each kind of section knows. Any other key is reported and ignored.
 const KEY_THICKNESS: &str = "thickness_logical_pixels";
 const KEY_LABEL: &str = "label";
 const KEY_TARGET: &str = "target";
 const KEY_SAMPLE_INTERVAL: &str = "sample_interval";
-
-// The keys within a monitor's docking section.
 const KEY_EDGE: &str = "edge";
 const KEY_ENABLED: &str = "enabled";
 
-/// Read text into an `AppConfig`. A structurally malformed file is an `Error`
-/// (the loader turns it into defaults); otherwise every field is filled from the
-/// file or, when absent or broken, from its default.
-pub(super) fn parse_app_config(contents: &str) -> Result<AppConfig, Error> {
-    let document = parse(contents)?;
-    Ok(map_document(&document))
-}
+const BAR_KEYS: &[&str] = &[KEY_THICKNESS];
+const MONITORING_KEYS: &[&str] = &[KEY_SAMPLE_INTERVAL];
+const LAUNCHER_KEYS: &[&str] = &[KEY_LABEL, KEY_TARGET];
+const MONITOR_KEYS: &[&str] = &[KEY_EDGE, KEY_ENABLED];
 
-/// Map a parsed document into the typed config, field by field. Sections are
-/// classified in one pass: the scalar `[bar]`/`[monitoring]` sections are mapped
-/// on their own below, launcher sections build the entry list, and every other
-/// header names a monitor.
-fn map_document(document: &IniDocument) -> AppConfig {
+/// Map a parsed document into the typed config, field by field, reporting every
+/// unknown section, unknown key, and value that falls back.
+pub(super) fn map_document(document: &IniDocument, diagnostics: &mut Vec<Diagnostic>) -> AppConfig {
     let mut docking = DockingConfiguration::new();
     let mut launcher_entries: Vec<LauncherEntry> = Vec::new();
     let mut saw_launcher_section = false;
 
     for section in document.sections() {
-        // The leading nameless section and the scalar bar/monitoring sections are
-        // handled separately; skip them in this classifying pass.
-        if section.name.is_empty() || is_reserved_scalar_section(&section.name) {
-            continue;
-        }
-        // A launcher section is tested BEFORE the monitor fallback so a
-        // `[launcher.<name>]` header can never be mistaken for a monitor device
-        // name. Device names begin with `\\`, so the two ranges never actually
-        // collide, but resolving the classifier in this order is what makes that
-        // guarantee explicit rather than incidental.
-        if is_launcher_section(&section.name) {
-            saw_launcher_section = true;
-            if let Some(entry) = map_launcher_entry(section) {
-                launcher_entries.push(entry);
+        match classify_section(&section.name) {
+            // The scalar sections are mapped on their own below.
+            SectionClass::Bar => report_unknown_keys(section, BAR_KEYS, diagnostics),
+            SectionClass::Monitoring => report_unknown_keys(section, MONITORING_KEYS, diagnostics),
+            class @ (SectionClass::BareLauncher | SectionClass::NamedLauncher) => {
+                saw_launcher_section = true;
+                report_unknown_keys(section, LAUNCHER_KEYS, diagnostics);
+                let is_bare = class == SectionClass::BareLauncher;
+                if let Some(entry) = map_launcher_entry(section, is_bare, diagnostics) {
+                    launcher_entries.push(entry);
+                }
             }
-            continue;
+            SectionClass::Monitor => {
+                report_unknown_keys(section, MONITOR_KEYS, diagnostics);
+                docking.set_preference(map_docking_preference(section, diagnostics));
+            }
+            SectionClass::Unknown => diagnostics.push(Diagnostic::new(
+                section.line_number,
+                DiagnosticKind::UnknownSection {
+                    name: section.name.clone(),
+                },
+            )),
         }
-        // Every remaining header names a monitor by device name.
-        docking.set_preference(map_docking_preference(section));
     }
 
     // No launcher section at all keeps the single default entry; launcher sections
     // that were all target-less leave an empty list, honouring the user's opt-out
-    // instead of restoring the default they clearly meant to replace.
+    // instead of restoring the default they clearly meant to replace. A dropped
+    // section never reaches here, so a file whose launchers were all dropped
+    // keeps the default, as if they were deleted.
     let launcher = if saw_launcher_section {
         LauncherConfig {
             entries: launcher_entries,
@@ -87,36 +84,58 @@ fn map_document(document: &IniDocument) -> AppConfig {
     };
 
     AppConfig {
-        bar: map_bar(document.section(SECTION_BAR)),
+        bar: map_bar(document.section(SECTION_BAR), diagnostics),
         docking,
         launcher,
-        monitoring: map_monitoring(document.section(SECTION_MONITORING)),
+        monitoring: map_monitoring(document.section(SECTION_MONITORING), diagnostics),
     }
 }
 
-/// Whether a section name is one of the scalar reserved sections (`[bar]` or
-/// `[monitoring]`) rather than a launcher section or a monitor device name.
-fn is_reserved_scalar_section(name: &str) -> bool {
-    name == SECTION_BAR || name == SECTION_MONITORING
-}
-
-/// Whether a section name is the bare `[launcher]` or a named `[launcher.<name>]`
-/// entry.
-fn is_launcher_section(name: &str) -> bool {
-    name == SECTION_LAUNCHER || name.starts_with(LAUNCHER_SECTION_PREFIX)
+/// Report every key a section does not know.
+fn report_unknown_keys(
+    section: &IniSection,
+    known_keys: &[&str],
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    for entry in section.entries() {
+        if !known_keys
+            .iter()
+            .any(|known_key| entry.key.eq_ignore_ascii_case(known_key))
+        {
+            diagnostics.push(Diagnostic::new(
+                entry.line_number,
+                DiagnosticKind::UnknownKey {
+                    section: section.name.clone(),
+                    key: entry.key.clone(),
+                },
+            ));
+        }
+    }
 }
 
 /// Map the `[bar]` section, clamping the thickness into its sane range and
 /// falling back to the default when it is absent or unparseable.
-fn map_bar(section: Option<&IniSection>) -> BarConfig {
+fn map_bar(section: Option<&IniSection>, diagnostics: &mut Vec<Diagnostic>) -> BarConfig {
+    let default = BarConfig::DEFAULT_THICKNESS_LOGICAL_PIXELS;
     let thickness = section
-        .and_then(|section| section.value(KEY_THICKNESS))
-        .and_then(parse_finite_thickness)
-        .unwrap_or(BarConfig::DEFAULT_THICKNESS_LOGICAL_PIXELS)
-        .clamp(
-            BarConfig::MINIMUM_THICKNESS_LOGICAL_PIXELS,
-            BarConfig::MAXIMUM_THICKNESS_LOGICAL_PIXELS,
-        );
+        .and_then(|section| {
+            let (value, entry) = read_value(
+                section,
+                KEY_THICKNESS,
+                parse_thickness,
+                default,
+                diagnostics,
+            )?;
+            Some(clamp_reported(
+                section,
+                entry,
+                value,
+                BarConfig::MINIMUM_THICKNESS_LOGICAL_PIXELS,
+                BarConfig::MAXIMUM_THICKNESS_LOGICAL_PIXELS,
+                diagnostics,
+            ))
+        })
+        .unwrap_or(default);
     BarConfig {
         thickness_logical_pixels: thickness,
     }
@@ -132,28 +151,40 @@ fn map_bar(section: Option<&IniSection>) -> BarConfig {
 /// - A named `[launcher.<name>]` requires a target (a row that opens nothing is
 ///   dropped rather than drawn as a dead button) and defaults its label to the
 ///   `<name>` after `launcher.`.
-fn map_launcher_entry(section: &IniSection) -> Option<LauncherEntry> {
-    let label_value = non_empty_value(Some(section), KEY_LABEL);
-    let target_value = non_empty_value(Some(section), KEY_TARGET);
+fn map_launcher_entry(
+    section: &IniSection,
+    is_bare: bool,
+    diagnostics: &mut Vec<Diagnostic>,
+) -> Option<LauncherEntry> {
+    let label_value = non_empty_value(section, KEY_LABEL);
+    let target_value = non_empty_value(section, KEY_TARGET);
 
-    if section.name == SECTION_LAUNCHER {
-        Some(LauncherEntry {
+    if is_bare {
+        return Some(LauncherEntry {
             label: label_value.unwrap_or_else(|| LauncherEntry::DEFAULT_LABEL.to_owned()),
             target: target_value.unwrap_or_else(|| LauncherEntry::DEFAULT_TARGET.to_owned()),
-        })
-    } else {
-        let target = target_value?;
-        let label = label_value.unwrap_or_else(|| default_launcher_label(&section.name));
-        Some(LauncherEntry { label, target })
+        });
     }
+    let Some(target) = target_value else {
+        diagnostics.push(Diagnostic::new(
+            section.line_number,
+            DiagnosticKind::LauncherWithoutTarget {
+                section: section.name.clone(),
+            },
+        ));
+        return None;
+    };
+    let label = label_value.unwrap_or_else(|| default_launcher_label(&section.name));
+    Some(LauncherEntry { label, target })
 }
 
 /// The default label for a named launcher section: the text after `launcher.`
-/// (`[launcher.Terminal]` -> "Terminal"), falling back to the shipped default for
-/// the degenerate empty suffix.
+/// in its own case (`[LAUNCHER.Terminal]` -> "Terminal"), falling back to the
+/// shipped default for the degenerate empty suffix. Cut by length, since the
+/// classifier already matched the prefix ignoring case.
 fn default_launcher_label(section_name: &str) -> String {
     section_name
-        .strip_prefix(LAUNCHER_SECTION_PREFIX)
+        .get(LAUNCHER_SECTION_PREFIX.len()..)
         .filter(|suffix| !suffix.is_empty())
         .unwrap_or(LauncherEntry::DEFAULT_LABEL)
         .to_owned()
@@ -162,15 +193,30 @@ fn default_launcher_label(section_name: &str) -> String {
 /// Map the `[monitoring]` section, reading the interval as whole milliseconds and
 /// clamping it away from a busy-spin floor, falling back to the default when it is
 /// absent or unparseable.
-fn map_monitoring(section: Option<&IniSection>) -> MonitoringConfig {
+fn map_monitoring(
+    section: Option<&IniSection>,
+    diagnostics: &mut Vec<Diagnostic>,
+) -> MonitoringConfig {
+    let default = MonitoringConfig::DEFAULT_SAMPLE_INTERVAL_MILLISECONDS;
     let milliseconds = section
-        .and_then(|section| section.value(KEY_SAMPLE_INTERVAL))
-        .and_then(|raw_value| raw_value.trim().parse::<u64>().ok())
-        .unwrap_or(MonitoringConfig::DEFAULT_SAMPLE_INTERVAL_MILLISECONDS)
-        .clamp(
-            MonitoringConfig::MINIMUM_SAMPLE_INTERVAL_MILLISECONDS,
-            MonitoringConfig::MAXIMUM_SAMPLE_INTERVAL_MILLISECONDS,
-        );
+        .and_then(|section| {
+            let (value, entry) = read_value(
+                section,
+                KEY_SAMPLE_INTERVAL,
+                parse_milliseconds,
+                default,
+                diagnostics,
+            )?;
+            Some(clamp_reported(
+                section,
+                entry,
+                value,
+                MonitoringConfig::MINIMUM_SAMPLE_INTERVAL_MILLISECONDS,
+                MonitoringConfig::MAXIMUM_SAMPLE_INTERVAL_MILLISECONDS,
+                diagnostics,
+            ))
+        })
+        .unwrap_or(default);
     MonitoringConfig {
         sample_interval: Duration::from_millis(milliseconds),
     }
@@ -179,52 +225,23 @@ fn map_monitoring(section: Option<&IniSection>) -> MonitoringConfig {
 /// Map a monitor's docking section into a preference: an unknown or missing edge
 /// defaults to the bottom, and a monitor the user bothered to list is enabled
 /// unless it says otherwise.
-fn map_docking_preference(section: &IniSection) -> MonitorDockingPreference {
-    let edge = section
-        .value(KEY_EDGE)
-        .and_then(parse_edge)
-        .unwrap_or(DockEdge::DEFAULT);
-    let enabled = section
-        .value(KEY_ENABLED)
-        .and_then(parse_bool)
+fn map_docking_preference(
+    section: &IniSection,
+    diagnostics: &mut Vec<Diagnostic>,
+) -> MonitorDockingPreference {
+    let edge = read_value(
+        section,
+        KEY_EDGE,
+        parse_edge,
+        edge_name(DockEdge::DEFAULT),
+        diagnostics,
+    )
+    .map(|(edge, _)| edge)
+    .unwrap_or(DockEdge::DEFAULT);
+    let enabled = read_value(section, KEY_ENABLED, parse_bool, true, diagnostics)
+        .map(|(enabled, _)| enabled)
         .unwrap_or(true);
     MonitorDockingPreference::new(section.name.clone(), edge, enabled)
-}
-
-/// A section's value for a key, but only when it is present and non-blank.
-fn non_empty_value(section: Option<&IniSection>, key: &str) -> Option<String> {
-    section
-        .and_then(|section| section.value(key))
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(str::to_owned)
-}
-
-/// Parse a thickness value, rejecting a non-finite number (e.g. `NaN`, `inf`) so
-/// it degrades to the default rather than poisoning the later clamp.
-fn parse_finite_thickness(raw_value: &str) -> Option<f32> {
-    let parsed = raw_value.trim().parse::<f32>().ok()?;
-    parsed.is_finite().then_some(parsed)
-}
-
-/// Parse a dock edge name, case-insensitively.
-fn parse_edge(raw_value: &str) -> Option<DockEdge> {
-    match raw_value.trim().to_ascii_lowercase().as_str() {
-        "top" => Some(DockEdge::Top),
-        "bottom" => Some(DockEdge::Bottom),
-        "left" => Some(DockEdge::Left),
-        "right" => Some(DockEdge::Right),
-        _ => None,
-    }
-}
-
-/// Parse a boolean, case-insensitively.
-fn parse_bool(raw_value: &str) -> Option<bool> {
-    match raw_value.trim().to_ascii_lowercase().as_str() {
-        "true" => Some(true),
-        "false" => Some(false),
-        _ => None,
-    }
 }
 
 // #########
@@ -233,9 +250,12 @@ fn parse_bool(raw_value: &str) -> Option<bool> {
 
 #[cfg(test)]
 mod tests {
+    use super::super::decode::{UndecodableFile, decode};
+    use super::super::ini;
     use super::{
-        AppConfig, BarConfig, DockEdge, DockingConfiguration, Error, LauncherConfig, LauncherEntry,
-        MonitorDockingPreference, MonitoringConfig, parse, parse_app_config,
+        AppConfig, BarConfig, Diagnostic, DiagnosticKind, DockEdge, DockingConfiguration,
+        IniDocument, LauncherConfig, LauncherEntry, MonitorDockingPreference, MonitoringConfig,
+        map_document,
     };
     use std::time::Duration;
 
@@ -243,6 +263,29 @@ mod tests {
     // exactly the `[\\.\DISPLAY1]` form the platform reports.
     const DISPLAY_ONE_DEVICE_NAME: &str = "\\\\.\\DISPLAY1";
     const DISPLAY_TWO_DEVICE_NAME: &str = "\\\\.\\DISPLAY2";
+
+    // Decode, read, and map text, discarding the diagnostics.
+    fn parse_app_config(contents: &str) -> Result<AppConfig, UndecodableFile> {
+        let text = decode(contents.as_bytes())?;
+        let document = ini::parse(&text, &mut Vec::new());
+        Ok(map_document(&document, &mut Vec::new()))
+    }
+
+    // Decode and read text into a document, discarding the diagnostics.
+    fn parse(contents: &str) -> Result<IniDocument, UndecodableFile> {
+        let text = decode(contents.as_bytes())?;
+        Ok(ini::parse(&text, &mut Vec::new()))
+    }
+
+    // Decode, read, and map bytes, returning the diagnostics in line order.
+    fn read_config(bytes: &[u8]) -> (AppConfig, Vec<Diagnostic>) {
+        let text = decode(bytes).expect("the fixture decodes");
+        let mut diagnostics = Vec::new();
+        let document = ini::parse(&text, &mut diagnostics);
+        let config = map_document(&document, &mut diagnostics);
+        diagnostics.sort_by_key(|diagnostic| diagnostic.line_number);
+        (config, diagnostics)
+    }
 
     #[test]
     fn empty_file_yields_defaults() {
@@ -519,26 +562,520 @@ mod tests {
     }
 
     #[test]
-    fn unterminated_section_header_is_a_parse_error() {
+    fn misspelled_section_is_reported_not_a_monitor() {
+        let (config, diagnostics) = read_config(b"[bra]\nthickness_logical_pixels = 60\n");
+        assert_eq!(
+            config.bar.thickness_logical_pixels,
+            BarConfig::DEFAULT_THICKNESS_LOGICAL_PIXELS
+        );
+        assert!(config.docking.preference_for("bra").is_none());
+        assert_eq!(
+            diagnostics,
+            vec![Diagnostic::new(
+                1,
+                DiagnosticKind::UnknownSection {
+                    name: "bra".to_owned(),
+                },
+            )]
+        );
+    }
+
+    #[test]
+    fn known_section_names_ignore_case() {
+        let (config, diagnostics) = read_config(
+            b"[BAR]\nthickness_logical_pixels = 60\n[Monitoring]\nsample_interval = 500\n",
+        );
+        assert_eq!(config.bar.thickness_logical_pixels, 60.0);
+        assert_eq!(
+            config.monitoring.sample_interval,
+            Duration::from_millis(500)
+        );
+        assert!(diagnostics.is_empty());
+    }
+
+    #[test]
+    fn launcher_prefix_ignores_case_and_keeps_label_case() {
+        let (config, diagnostics) = read_config(b"[Launcher.Terminal]\ntarget = wt.exe\n");
+        assert_eq!(
+            config.launcher.entries,
+            vec![LauncherEntry {
+                label: "Terminal".to_owned(),
+                target: "wt.exe".to_owned(),
+            }]
+        );
+        assert!(diagnostics.is_empty());
+    }
+
+    #[test]
+    fn keys_ignore_case() {
+        let (config, diagnostics) = read_config(b"[bar]\nTHICKNESS_LOGICAL_PIXELS = 60\n");
+        assert_eq!(config.bar.thickness_logical_pixels, 60.0);
+        assert!(diagnostics.is_empty());
+    }
+
+    #[test]
+    fn unknown_key_is_reported() {
+        let (config, diagnostics) = read_config(b"[bar]\nthicknes = 60\n");
+        assert_eq!(
+            config.bar.thickness_logical_pixels,
+            BarConfig::DEFAULT_THICKNESS_LOGICAL_PIXELS
+        );
+        assert_eq!(
+            diagnostics,
+            vec![Diagnostic::new(
+                2,
+                DiagnosticKind::UnknownKey {
+                    section: "bar".to_owned(),
+                    key: "thicknes".to_owned(),
+                },
+            )]
+        );
+    }
+
+    #[test]
+    fn monitor_section_requires_device_name_shape() {
+        for name in [
+            "DISPLAY1",
+            "\\\\.\\DISPLAY",
+            "\\\\.\\DISPLAY1x",
+            "\\\\\\\\.\\\\DISPLAY1",
+        ] {
+            let contents = format!("[{name}]\nedge = top\n");
+            let (config, diagnostics) = read_config(contents.as_bytes());
+            assert!(config.docking.preference_for(name).is_none(), "{name}");
+            assert_eq!(
+                diagnostics,
+                vec![Diagnostic::new(
+                    1,
+                    DiagnosticKind::UnknownSection {
+                        name: name.to_owned(),
+                    },
+                )],
+                "{name}"
+            );
+        }
+    }
+
+    #[test]
+    fn multi_digit_monitor_is_a_monitor() {
+        let (config, diagnostics) = read_config(b"[\\\\.\\DISPLAY12]\nedge = top\n");
+        let preference = config
+            .docking
+            .preference_for("\\\\.\\DISPLAY12")
+            .expect("a multi-digit device name is a monitor");
+        assert_eq!(preference.edge, DockEdge::Top);
+        assert!(diagnostics.is_empty());
+    }
+
+    #[test]
+    fn monitor_device_name_matches_ignoring_case() {
+        let (config, _) = read_config(b"[\\\\.\\display1]\nedge = top\n");
+        let preference = config
+            .docking
+            .preference_or_default(DISPLAY_ONE_DEVICE_NAME, false);
+        assert_eq!(preference.edge, DockEdge::Top);
+        assert!(preference.enabled);
+    }
+
+    #[test]
+    fn launcher_without_target_is_reported() {
+        let (config, diagnostics) = read_config(b"[launcher.A]\nlabel = A\n");
+        assert!(config.launcher.entries.is_empty());
+        assert_eq!(
+            diagnostics,
+            vec![Diagnostic::new(
+                1,
+                DiagnosticKind::LauncherWithoutTarget {
+                    section: "launcher.A".to_owned(),
+                },
+            )]
+        );
+    }
+
+    #[test]
+    fn every_dropped_launcher_keeps_the_default_entry() {
+        let (config, diagnostics) =
+            read_config(b"[launcher.A]\nnonsense\n[launcher.B\ntarget = b.exe\n");
+        assert_eq!(config.launcher, LauncherConfig::default());
+        assert_eq!(diagnostics.len(), 2);
+    }
+
+    #[test]
+    fn booleans_accept_every_spelling() {
+        let spellings = [
+            ("true", true),
+            ("Yes", true),
+            ("ON", true),
+            ("1", true),
+            ("FALSE", false),
+            ("no", false),
+            ("Off", false),
+            ("0", false),
+        ];
+        for (spelling, expected) in spellings {
+            let contents = format!("[{DISPLAY_ONE_DEVICE_NAME}]\nenabled = {spelling}\n");
+            let (config, diagnostics) = read_config(contents.as_bytes());
+            let preference = config
+                .docking
+                .preference_for(DISPLAY_ONE_DEVICE_NAME)
+                .expect("the monitor section is mapped to a preference");
+            assert_eq!(preference.enabled, expected, "{spelling}");
+            assert!(diagnostics.is_empty(), "{spelling}");
+        }
+    }
+
+    #[test]
+    fn invalid_value_is_reported_with_its_fallback() {
+        let contents = format!("[{DISPLAY_ONE_DEVICE_NAME}]\nedge = sideways\nenabled = maybe\n");
+        let (config, diagnostics) = read_config(contents.as_bytes());
+        let preference = config
+            .docking
+            .preference_for(DISPLAY_ONE_DEVICE_NAME)
+            .expect("the monitor section is mapped to a preference");
+        assert_eq!(preference.edge, DockEdge::Bottom);
+        assert!(preference.enabled);
+        let messages: Vec<String> = diagnostics.iter().map(ToString::to_string).collect();
+        assert_eq!(
+            messages,
+            vec![
+                format!(
+                    "line 2: [{DISPLAY_ONE_DEVICE_NAME}] edge 'sideways' is not top, bottom, \
+                     left, or right; using bottom"
+                ),
+                format!(
+                    "line 3: [{DISPLAY_ONE_DEVICE_NAME}] enabled 'maybe' is not true, false, \
+                     yes, no, on, off, 1, or 0; using true"
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn clamped_value_is_reported() {
+        let (config, diagnostics) = read_config(b"[bar]\nthickness_logical_pixels = 300\n");
+        assert_eq!(
+            config.bar.thickness_logical_pixels,
+            BarConfig::MAXIMUM_THICKNESS_LOGICAL_PIXELS
+        );
+        let messages: Vec<String> = diagnostics.iter().map(ToString::to_string).collect();
+        assert_eq!(
+            messages,
+            vec!["line 2: [bar] thickness_logical_pixels 300 is outside 16-256; using 256"]
+        );
+    }
+
+    #[test]
+    fn utf16_file_maps_like_utf8() {
+        let contents = format!(
+            "[bar]\r\nthickness_logical_pixels = 60\r\n[launcher.Terminal]\r\n\
+             label = Windows Terminal\r\ntarget = wt.exe\r\n[monitoring]\r\n\
+             sample_interval = 500\r\n[{DISPLAY_TWO_DEVICE_NAME}]\r\nedge = left\r\n\
+             enabled = false\r\n"
+        );
+        let (expected, _) = read_config(contents.as_bytes());
+        let little_endian: Vec<u8> = [0xFF, 0xFE]
+            .into_iter()
+            .chain(contents.encode_utf16().flat_map(u16::to_le_bytes))
+            .collect();
+        let big_endian: Vec<u8> = [0xFE, 0xFF]
+            .into_iter()
+            .chain(contents.encode_utf16().flat_map(u16::to_be_bytes))
+            .collect();
+        for bytes in [little_endian, big_endian] {
+            let (config, diagnostics) = read_config(&bytes);
+            assert_eq!(config, expected);
+            assert!(diagnostics.is_empty());
+        }
+        assert_eq!(expected.bar.thickness_logical_pixels, 60.0);
+    }
+
+    #[test]
+    fn ansi_label_drops_only_its_launcher() {
+        let (config, diagnostics) = read_config(
+            b"[launcher.A]\ntarget = a.exe\n[launcher.B]\nlabel = Biblioth\xE8que\n\
+              target = b.exe\n[launcher.C]\ntarget = c.exe\n",
+        );
+        let targets: Vec<&str> = config
+            .launcher
+            .entries
+            .iter()
+            .map(|entry| entry.target.as_str())
+            .collect();
+        assert_eq!(targets, vec!["a.exe", "c.exe"]);
+        assert_eq!(diagnostics.len(), 1);
+        assert_eq!(diagnostics[0].line_number, 4);
         assert!(matches!(
-            parse("[bar\n"),
-            Err(Error::UnterminatedSectionHeader { line_number: 1 })
+            diagnostics[0].kind,
+            DiagnosticKind::UndecodableLine { .. }
         ));
     }
 
     #[test]
-    fn line_without_assignment_is_a_parse_error() {
+    fn lone_carriage_return_file_parses() {
+        let (config, diagnostics) = read_config(b"[bar]\rthickness_logical_pixels = 72\r");
+        assert_eq!(config.bar.thickness_logical_pixels, 72.0);
+        assert!(diagnostics.is_empty());
+    }
+
+    #[test]
+    fn line_numbers_count_lone_carriage_returns() {
+        let (_, diagnostics) = read_config(b"[bar]\rnonsense\r");
+        assert_eq!(diagnostics.len(), 1);
+        assert_eq!(diagnostics[0].line_number, 2);
         assert!(matches!(
-            parse("not an entry\n"),
-            Err(Error::EntryOutsideAssignment { line_number: 1 })
+            diagnostics[0].kind,
+            DiagnosticKind::MissingAssignment { .. }
         ));
     }
 
     #[test]
-    fn assignment_without_key_is_a_parse_error() {
+    fn duplicate_section_first_wins() {
+        let (config, diagnostics) = read_config(
+            b"[bar]\nthickness_logical_pixels = 60\n[Bar]\nthickness_logical_pixels = 80\n",
+        );
+        assert_eq!(config.bar.thickness_logical_pixels, 60.0);
+        assert_eq!(
+            diagnostics,
+            vec![Diagnostic::new(
+                3,
+                DiagnosticKind::DuplicateSection {
+                    name: "Bar".to_owned(),
+                    first_line_number: 1,
+                },
+            )]
+        );
+    }
+
+    #[test]
+    fn duplicate_key_first_wins() {
+        let (config, diagnostics) =
+            read_config(b"[bar]\nthickness_logical_pixels = 60\nThickness_Logical_Pixels = 80\n");
+        assert_eq!(config.bar.thickness_logical_pixels, 60.0);
+        assert_eq!(
+            diagnostics,
+            vec![Diagnostic::new(
+                3,
+                DiagnosticKind::DuplicateKey {
+                    section: "bar".to_owned(),
+                    key: "Thickness_Logical_Pixels".to_owned(),
+                    first_line_number: 2,
+                },
+            )]
+        );
+    }
+
+    #[test]
+    fn duplicate_monitor_section_first_wins() {
+        let (config, diagnostics) =
+            read_config(b"[\\\\.\\DISPLAY1]\nedge = top\n[\\\\.\\display1]\nedge = left\n");
+        let preference = config
+            .docking
+            .preference_for(DISPLAY_ONE_DEVICE_NAME)
+            .expect("the first monitor section is mapped to a preference");
+        assert_eq!(preference.edge, DockEdge::Top);
+        assert_eq!(diagnostics.len(), 1);
+        assert_eq!(diagnostics[0].line_number, 3);
         assert!(matches!(
-            parse("= orphan value\n"),
-            Err(Error::EntryWithEmptyKey { line_number: 1 })
+            diagnostics[0].kind,
+            DiagnosticKind::DuplicateSection {
+                first_line_number: 1,
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn duplicate_launcher_section_first_wins() {
+        let (config, diagnostics) =
+            read_config(b"[launcher.A]\ntarget = a.exe\n[launcher.a]\ntarget = b.exe\n");
+        assert_eq!(
+            config.launcher.entries,
+            vec![LauncherEntry {
+                label: "A".to_owned(),
+                target: "a.exe".to_owned(),
+            }]
+        );
+        assert_eq!(diagnostics.len(), 1);
+        assert_eq!(diagnostics[0].line_number, 3);
+        assert!(matches!(
+            diagnostics[0].kind,
+            DiagnosticKind::DuplicateSection { .. }
+        ));
+    }
+
+    #[test]
+    fn broken_first_section_still_claims_its_name() {
+        let (config, diagnostics) =
+            read_config(b"[bar]\nnonsense\n[bar]\nthickness_logical_pixels = 80\n");
+        assert_eq!(
+            config.bar.thickness_logical_pixels,
+            BarConfig::DEFAULT_THICKNESS_LOGICAL_PIXELS
+        );
+        let lines: Vec<usize> = diagnostics
+            .iter()
+            .map(|diagnostic| diagnostic.line_number)
+            .collect();
+        assert_eq!(lines, vec![2, 3]);
+        assert!(matches!(
+            diagnostics[0].kind,
+            DiagnosticKind::MissingAssignment { .. }
+        ));
+        assert!(matches!(
+            diagnostics[1].kind,
+            DiagnosticKind::DuplicateSection { .. }
+        ));
+    }
+
+    #[test]
+    fn dropped_section_equals_deleted_section() {
+        let base: &[u8] = b"[bar]\nthickness_logical_pixels = 60\n[launcher.A]\ntarget = a.exe\n";
+        let faulty_sections: [&[u8]; 8] = [
+            b"[monitoring]\nsample_interval 500\n",
+            b"[monitoring\nsample_interval = 500\n",
+            b"[bar]\nthickness_logical_pixels = 80\n",
+            b"[bra]\nthickness_logical_pixels = 80\n",
+            b"[launcher.C]\nlabel = Caf\xE9\ntarget = c.exe\n",
+            b"[launcher.Caf\xE9]\ntarget = c.exe\n",
+            b"[launcher.C]\n= c.exe\n",
+            b"[\\\\.\\DISPLAY2]\nedge = top\nenabled false\n",
+        ];
+        let (expected, _) = read_config(base);
+        for faulty_section in faulty_sections {
+            let (config, diagnostics) = read_config(&[base, faulty_section].concat());
+            let shown = String::from_utf8_lossy(faulty_section);
+            assert_eq!(config, expected, "{shown}");
+            assert!(!diagnostics.is_empty(), "{shown}");
+        }
+    }
+
+    #[test]
+    fn example_file_is_ascii() {
+        assert!(include_bytes!("../../config.example.ini").is_ascii());
+    }
+
+    #[test]
+    fn example_file_loads_without_diagnostics() {
+        let (config, diagnostics) = read_config(include_bytes!("../../config.example.ini"));
+        let expected = AppConfig {
+            launcher: LauncherConfig {
+                entries: vec![
+                    LauncherEntry {
+                        label: "Files".to_owned(),
+                        target: "explorer.exe".to_owned(),
+                    },
+                    LauncherEntry {
+                        label: "Windows Terminal".to_owned(),
+                        target: "wt.exe".to_owned(),
+                    },
+                ],
+            },
+            ..AppConfig::default()
+        };
+        assert_eq!(config, expected);
+        assert!(diagnostics.is_empty(), "{diagnostics:?}");
+    }
+
+    #[test]
+    fn invalid_bytes_in_a_header_comment_keep_the_section() {
+        let (config, diagnostics) =
+            read_config(b"[bar] ; caf\xE9\nthickness_logical_pixels = 72\n");
+        assert_eq!(config.bar.thickness_logical_pixels, 72.0);
+        assert!(diagnostics.is_empty(), "{diagnostics:?}");
+    }
+
+    #[test]
+    fn launcher_name_may_contain_a_close_bracket() {
+        let (config, diagnostics) =
+            read_config(b"[launcher.Tools [x86]] ; 32-bit\ntarget = tools.exe\n");
+        assert_eq!(
+            config.launcher.entries,
+            vec![LauncherEntry {
+                label: "Tools [x86]".to_owned(),
+                target: "tools.exe".to_owned(),
+            }]
+        );
+        assert!(diagnostics.is_empty(), "{diagnostics:?}");
+    }
+
+    #[test]
+    fn empty_launcher_suffix_takes_the_default_label() {
+        let (config, _) = read_config(b"[launcher.]\ntarget = tools.exe\n");
+        assert_eq!(
+            config.launcher.entries,
+            vec![LauncherEntry {
+                label: LauncherEntry::DEFAULT_LABEL.to_owned(),
+                target: "tools.exe".to_owned(),
+            }]
+        );
+    }
+
+    #[test]
+    fn nul_byte_anywhere_refuses_the_whole_file() {
+        // A NUL in UTF-8 text means BOM-less UTF-16 or not text at all, so even a
+        // single one, deep in an otherwise valid file, refuses the file.
+        let contents =
+            "[bar]\nthickness_logical_pixels = 60\n[launcher.A]\nlabel = A\0\ntarget = a.exe\n";
+        assert_eq!(
+            parse_app_config(contents),
+            Err(UndecodableFile::ContainsNul)
+        );
+    }
+
+    #[test]
+    fn lone_carriage_return_inside_a_value_splits_the_line() {
+        // A lone CR ends a line, as Notepad shows it, so the text after it is a
+        // line of its own and faults the section.
+        let (config, diagnostics) = read_config(b"[launcher.A]\ntarget = a\rb.exe\n");
+        assert_eq!(config.launcher, LauncherConfig::default());
+        assert_eq!(diagnostics.len(), 1);
+        assert_eq!(diagnostics[0].line_number, 3);
+        assert!(matches!(
+            diagnostics[0].kind,
+            DiagnosticKind::MissingAssignment { .. }
+        ));
+    }
+
+    #[test]
+    fn dropped_section_before_the_base_equals_deleted_section() {
+        let base: &[u8] = b"[bar]\nthickness_logical_pixels = 60\n[launcher.A]\ntarget = a.exe\n";
+        let faulty_sections: [&[u8]; 7] = [
+            b"[monitoring]\nsample_interval 500\n",
+            b"[monitoring\nsample_interval = 500\n",
+            b"[bra]\nthickness_logical_pixels = 80\n",
+            b"[launcher.C]\nlabel = Caf\xE9\ntarget = c.exe\n",
+            b"[launcher.Caf\xE9]\ntarget = c.exe\n",
+            b"[launcher.C]\n= c.exe\n",
+            b"[\\\\.\\DISPLAY2]\nedge = top\nenabled false\n",
+        ];
+        let (expected, _) = read_config(base);
+        for faulty_section in faulty_sections {
+            let (config, diagnostics) = read_config(&[faulty_section, base].concat());
+            let shown = String::from_utf8_lossy(faulty_section);
+            assert_eq!(config, expected, "{shown}");
+            assert!(!diagnostics.is_empty(), "{shown}");
+        }
+    }
+
+    #[test]
+    fn broken_section_before_a_valid_copy_still_claims_the_name() {
+        // The one place a dropped section is not a deleted one: the broken first
+        // copy keeps its name, so the valid copy after it is a duplicate, and the
+        // file loads as if both were deleted.
+        let base: &[u8] = b"[bar]\nthickness_logical_pixels = 60\n[launcher.A]\ntarget = a.exe\n";
+        let (config, diagnostics) = read_config(&[&b"[bar]\nnonsense\n"[..], base].concat());
+        let (expected, _) = read_config(b"[launcher.A]\ntarget = a.exe\n");
+        assert_eq!(config, expected);
+        let lines: Vec<usize> = diagnostics
+            .iter()
+            .map(|diagnostic| diagnostic.line_number)
+            .collect();
+        assert_eq!(lines, vec![2, 3]);
+        assert!(matches!(
+            diagnostics[1].kind,
+            DiagnosticKind::DuplicateSection {
+                first_line_number: 1,
+                ..
+            }
         ));
     }
 }

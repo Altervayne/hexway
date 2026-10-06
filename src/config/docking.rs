@@ -52,7 +52,9 @@ impl MonitorDockingPreference {
 // #########################
 
 /// The docking configuration across all monitors: at most one preference per
-/// monitor, keyed by device name.
+/// monitor, keyed by device name. Device names compare ignoring ASCII case, so
+/// `\\.\display1` is the monitor the platform reports as `\\.\DISPLAY1`. Both
+/// lookups go through `names_match`, so one monitor never holds two entries.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct DockingConfiguration {
     preferences: Vec<MonitorDockingPreference>,
@@ -67,11 +69,12 @@ impl DockingConfiguration {
 
     /// Insert a preference, replacing any existing one for the same monitor.
     pub fn set_preference(&mut self, preference: MonitorDockingPreference) {
-        if let Some(existing) = self
-            .preferences
-            .iter_mut()
-            .find(|candidate| candidate.monitor_device_name == preference.monitor_device_name)
-        {
+        if let Some(existing) = self.preferences.iter_mut().find(|candidate| {
+            names_match(
+                &candidate.monitor_device_name,
+                &preference.monitor_device_name,
+            )
+        }) {
             *existing = preference;
         } else {
             self.preferences.push(preference);
@@ -82,7 +85,7 @@ impl DockingConfiguration {
     pub fn preference_for(&self, monitor_device_name: &str) -> Option<&MonitorDockingPreference> {
         self.preferences
             .iter()
-            .find(|candidate| candidate.monitor_device_name == monitor_device_name)
+            .find(|candidate| names_match(&candidate.monitor_device_name, monitor_device_name))
     }
 
     /// The preference for a monitor, falling back to the derived default when the
@@ -105,5 +108,39 @@ impl DockingConfiguration {
                 is_primary,
             ),
         }
+    }
+}
+
+/// Whether two monitor device names name the same monitor.
+fn names_match(first: &str, second: &str) -> bool {
+    first.eq_ignore_ascii_case(second)
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{DockEdge, DockingConfiguration, MonitorDockingPreference};
+
+    #[test]
+    fn device_name_lookups_ignore_case() {
+        let mut docking = DockingConfiguration::new();
+        docking.set_preference(MonitorDockingPreference::new(
+            "\\\\.\\display1".to_owned(),
+            DockEdge::Top,
+            true,
+        ));
+        docking.set_preference(MonitorDockingPreference::new(
+            "\\\\.\\DISPLAY1".to_owned(),
+            DockEdge::Left,
+            false,
+        ));
+        let preference = docking
+            .preference_for("\\\\.\\Display1")
+            .expect("the lookup ignores case");
+        assert_eq!(preference.edge, DockEdge::Left);
+        assert_eq!(docking.preferences.len(), 1);
     }
 }

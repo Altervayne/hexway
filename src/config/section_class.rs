@@ -1,0 +1,131 @@
+//! The section classifier. A section's class comes from its name alone, ignoring
+//! ASCII case: the scalar `[bar]` and `[monitoring]` sections, the bare
+//! `[launcher]` and named `[launcher.<name>]` entries, and monitor sections
+//! shaped `\\.\DISPLAY<digits>`. Any other name is unknown, never a preference
+//! for a monitor that does not exist.
+
+// ######################
+// # Section classifier #
+// ######################
+
+pub(super) const SECTION_BAR: &str = "bar";
+const SECTION_LAUNCHER: &str = "launcher";
+pub(super) const SECTION_MONITORING: &str = "monitoring";
+
+// The prefix of a named launcher-entry section (`[launcher.Terminal]`). The text
+// after it is the entry's default label.
+pub(super) const LAUNCHER_SECTION_PREFIX: &str = "launcher.";
+
+// A monitor section is this prefix followed by one or more ASCII digits: the GDI
+// display device names the platform reports (`\\.\DISPLAY1`).
+const MONITOR_DEVICE_NAME_PREFIX: &str = "\\\\.\\DISPLAY";
+
+/// What a section is, decided by its name alone.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum SectionClass {
+    Bar,
+    Monitoring,
+    BareLauncher,
+    NamedLauncher,
+    Monitor,
+    Unknown,
+}
+
+/// Classify a section name. Launchers are tested before monitors so a
+/// `[launcher.<name>]` header can never be read as a device name; the monitor
+/// shape cannot match one anyway, and the order keeps that explicit.
+pub(super) fn classify_section(name: &str) -> SectionClass {
+    if name.eq_ignore_ascii_case(SECTION_BAR) {
+        SectionClass::Bar
+    } else if name.eq_ignore_ascii_case(SECTION_MONITORING) {
+        SectionClass::Monitoring
+    } else if name.eq_ignore_ascii_case(SECTION_LAUNCHER) {
+        SectionClass::BareLauncher
+    } else if has_prefix_ignoring_ascii_case(name, LAUNCHER_SECTION_PREFIX) {
+        SectionClass::NamedLauncher
+    } else if is_monitor_device_name(name) {
+        SectionClass::Monitor
+    } else {
+        SectionClass::Unknown
+    }
+}
+
+/// Whether a name is `\\.\DISPLAY` (any case) followed by digits and nothing
+/// else.
+fn is_monitor_device_name(name: &str) -> bool {
+    has_prefix_ignoring_ascii_case(name, MONITOR_DEVICE_NAME_PREFIX)
+        && name
+            .get(MONITOR_DEVICE_NAME_PREFIX.len()..)
+            .is_some_and(|digits| {
+                !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit())
+            })
+}
+
+/// Whether text starts with an ASCII prefix, ignoring ASCII case. Slices with
+/// `get`, never by index: a non-ASCII name would panic on a byte index, and a
+/// `Some` slice of an ASCII prefix's length is on a char boundary.
+fn has_prefix_ignoring_ascii_case(text: &str, prefix: &str) -> bool {
+    text.get(..prefix.len())
+        .is_some_and(|head| head.eq_ignore_ascii_case(prefix))
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{SectionClass, classify_section};
+
+    #[test]
+    fn section_names_classify_ignoring_ascii_case() {
+        let cases = [
+            ("bar", SectionClass::Bar),
+            ("BAR", SectionClass::Bar),
+            ("Monitoring", SectionClass::Monitoring),
+            ("LAUNCHER", SectionClass::BareLauncher),
+            ("launcher.", SectionClass::NamedLauncher),
+            ("Launcher.Terminal", SectionClass::NamedLauncher),
+            ("launcher.\u{E9}", SectionClass::NamedLauncher),
+            ("\\\\.\\DISPLAY1", SectionClass::Monitor),
+            ("\\\\.\\display12", SectionClass::Monitor),
+        ];
+        for (name, expected) in cases {
+            assert_eq!(classify_section(name), expected, "{name:?}");
+        }
+    }
+
+    #[test]
+    fn near_misses_are_unknown() {
+        let names = [
+            "",
+            "ba",
+            "bars",
+            "launcherX",
+            "launch",
+            "launchers.A",
+            "launcher_A",
+            // A two-byte character straddles the length of the `launcher.` prefix.
+            "launcher\u{E9}",
+            "launch\u{E9}r.A",
+            "\u{E9}bar",
+            "bar\u{E9}",
+            "DISPLAY1",
+            "\\\\.\\DISPLAY",
+            "\\\\.\\DISPLAY1x",
+            "\\\\.\\DISPLAY 1",
+            "\\\\.\\DISPLAY-1",
+            "\\\\\\\\.\\\\DISPLAY1",
+            "\\\\.\\DISPLA\u{C9}1",
+            // A two-byte character straddles the length of the `\\.\DISPLAY` prefix.
+            "\\\\.\\DISPLA\u{C9}",
+            // Digits that are not ASCII: Arabic-Indic one, fullwidth one.
+            "\\\\.\\DISPLAY\u{661}",
+            "\\\\.\\DISPLAY\u{FF11}",
+            "\\\\.\\DISPLAY1\u{FF11}",
+        ];
+        for name in names {
+            assert_eq!(classify_section(name), SectionClass::Unknown, "{name:?}");
+        }
+    }
+}
