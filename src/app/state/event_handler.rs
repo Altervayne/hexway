@@ -5,13 +5,12 @@
 use super::AppState;
 use super::close_routing::{CloseAction, route_close_request};
 use super::metrics::MetricKind;
-use super::placement::docked_placement;
 use super::timers::{TimerTick, route_timer_tick};
+use crate::error::Error;
 use crate::platform::{
-    CloseSource, Key, KeyEvent, MouseEvent, PhysicalSize, TimerId, WindowEventHandler,
+    CloseSource, Key, KeyEvent, MouseEvent, PhysicalSize, SystemEvent, TimerId, WindowEventHandler,
     WindowHandle, WorkerMessage, request_exit,
 };
-use crate::render::DpiScale;
 use crate::ui::{HubKey, HubKeyEvent, WidgetAction};
 
 // #################
@@ -20,22 +19,29 @@ use crate::ui::{HubKey, HubKeyEvent, WidgetAction};
 
 impl WindowEventHandler for AppState {
     fn on_redraw(&mut self, window: WindowHandle) {
-        // Take the text-core borrow first, then locate the target by direct field
-        // access. These are disjoint field borrows of `self`; routing both
-        // through a single `&mut self` accessor would not compile.
-        let text_core = self.render_device.text_core();
-        if let Some(bar_instance) = self.bars.iter_mut().find(|bar| bar.handle == window) {
-            if let Err(error) = bar_instance.draw(text_core) {
-                // Diagnostics go to stderr.
-                eprintln!("hexway: frame draw failed: {error}");
-            }
+        // A lost device draws nothing until the recovery timer replaces it.
+        if self.render_device_lost {
             return;
         }
-        // The hub is checked after the bars; a paint for its window draws its list.
-        if window == self.hub.handle {
-            if let Err(error) = self.hub.draw(text_core) {
-                eprintln!("hexway: hub draw failed: {error}");
-            }
+        // Take the text-core borrow first, then locate the target by direct field
+        // access. These are disjoint field borrows of `self`; routing both
+        // through a single `&mut self` accessor would not compile. The hub is
+        // checked after the bars; a paint for its window draws its list.
+        let text_core = self.render_device.text_core();
+        let drawn =
+            if let Some(bar_instance) = self.bars.iter_mut().find(|bar| bar.handle == window) {
+                bar_instance
+                    .draw(text_core)
+                    .map_err(|error| ("frame draw failed", error))
+            } else if window == self.hub.handle {
+                self.hub
+                    .draw(text_core)
+                    .map_err(|error| ("hub draw failed", error))
+            } else {
+                Ok(())
+            };
+        if let Err((context, error)) = drawn {
+            self.note_render_failure(context, &error);
         }
     }
 
@@ -46,7 +52,17 @@ impl WindowEventHandler for AppState {
                     bar_instance.handle.invalidate_all();
                 }
             }
+            TimerTick::ShellRenewalRetry => self.retry_shell_renewal(),
+            TimerTick::TopologySettled => self.finish_topology_settle(),
+            TimerTick::RenderRecovery => self.recover_render_device(),
             TimerTick::Unrecognized => {}
+        }
+    }
+
+    fn on_system_event(&mut self, event: SystemEvent) {
+        match event {
+            SystemEvent::ShellRestarted => self.renew_after_shell_restart(),
+            SystemEvent::DisplayChanged => self.begin_topology_settle(),
         }
     }
 
@@ -148,42 +164,37 @@ impl WindowEventHandler for AppState {
         // client size and repaints. It carries no appbar reservation, so none of
         // the bar's DPI/reserve dance applies.
         if window == self.hub.handle {
-            if let Err(error) = self.hub.surface.resize(physical_size, dpi) {
-                eprintln!("hexway: hub surface resize failed: {error}");
-            }
+            let resized = self.hub.surface.resize(physical_size, dpi);
             self.hub.dpi = dpi;
+            if let Err(error) = resized {
+                self.note_render_failure("hub surface resize failed", &error);
+            }
             window.invalidate_all();
             return;
         }
 
+        let settling = self.topology_settling;
         let Some(bar_instance) = self.bar_for(window) else {
             return;
         };
 
-        let resized = if bar_instance.dpi != dpi {
+        // While the displays settle, the stored bounds may name a monitor that is
+        // gone, so only the surface follows the window; the reconcile re-asserts
+        // every bar once the displays are still.
+        let resized = if bar_instance.dpi != dpi && !settling {
             // DPI changed: rescale the thickness from the logical constant and
-            // re-assert the reserved appbar space, then recreate the surface to
-            // the granted size. `reassert`'s `SetWindowPos` fires a nested
-            // `WM_SIZE` that the re-entrancy guard drops, so we size the surface
-            // from the rectangle it returns instead.
-            let scale = DpiScale::from_dots_per_inch(dpi);
-            let thickness = scale.logical_to_physical(bar_instance.thickness_logical);
-            let placement = docked_placement(bar_instance.monitor_bounds, bar_instance.edge, thickness);
-            let reserved = bar_instance
-                .appbar_reservation
-                .reassert(bar_instance.edge, placement);
-            bar_instance.dpi = dpi;
-            let reserved_size = PhysicalSize {
-                width: reserved.width() as u32,
-                height: reserved.height() as u32,
-            };
-            bar_instance.surface.resize(reserved_size, dpi)
+            // re-assert the reserved appbar space at the new scale.
+            let monitor_bounds = bar_instance.monitor_bounds;
+            bar_instance.reassert_at(monitor_bounds, dpi)
         } else {
-            bar_instance.surface.resize(physical_size, dpi)
+            bar_instance
+                .surface
+                .resize(physical_size, dpi)
+                .map_err(Error::from)
         };
 
         if let Err(error) = resized {
-            eprintln!("hexway: surface resize failed: {error}");
+            self.note_render_failure("surface resize failed", &error);
         }
         // Repaint the freshly sized surface (posts WM_PAINT; no nested dispatch).
         window.invalidate_all();

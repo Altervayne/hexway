@@ -27,10 +27,11 @@ mod values;
 pub use app_config::AppConfig;
 
 // `DockEdge` is shared: `AppState` reads it per monitor and the platform appbar
-// maps it to an `ABE_*` edge. The preference types stay internal: `AppState`
-// merges them through `DockingConfiguration::preference_or_default` rather than
-// naming them.
-pub use docking::DockEdge;
+// maps it to an `ABE_*` edge. `AppState` plans its bars against the
+// `DockingConfiguration`, merging each monitor through `preference_or_default`.
+#[cfg(test)]
+pub use docking::MonitorDockingPreference;
+pub use docking::{DockEdge, DockingConfiguration};
 
 // ##########
 // # Loader #

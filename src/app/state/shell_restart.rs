@@ -1,0 +1,61 @@
+//! Recovering the bars' reservations after Explorer restarts. A restarted shell
+//! knows no appbar, so every bar registers again and re-asserts its placement.
+//! A shell that is not ready yet refuses the registration: one retry follows on
+//! a host timer, and a second refusal is reported.
+
+// -- Crate Imports --
+use super::AppState;
+use super::timers::{SHELL_RENEWAL_RETRY_DELAY, SHELL_RENEWAL_RETRY_TIMER};
+use crate::error::Error;
+
+// #################
+// # Shell restart #
+// #################
+
+impl AppState {
+    /// Renew every bar's reservation, scheduling the one retry if any refused.
+    pub(super) fn renew_after_shell_restart(&mut self) {
+        if self.renew_every_reservation().is_ok() {
+            return;
+        }
+        let scheduled = self
+            .host
+            .handle()
+            .start_interval_timer(SHELL_RENEWAL_RETRY_TIMER, SHELL_RENEWAL_RETRY_DELAY);
+        if let Err(error) = scheduled {
+            eprintln!("hexway: appbar renewal retry could not be scheduled: {error}");
+        }
+    }
+
+    /// The retry's tick: stop the one-shot timer, renew again, and report a
+    /// second refusal.
+    pub(super) fn retry_shell_renewal(&mut self) {
+        self.host.handle().stop_timer(SHELL_RENEWAL_RETRY_TIMER);
+        if let Err(error) = self.renew_every_reservation() {
+            eprintln!("hexway: appbar registration after an Explorer restart failed: {error}");
+        }
+    }
+
+    /// Renew every bar, returning the first refused registration after trying
+    /// them all. A bar that is still registered renews as a plain re-assert, so
+    /// renewing all of them again on the retry is safe. A surface that fails to
+    /// follow is a render failure, not a refusal.
+    fn renew_every_reservation(&mut self) -> Result<(), Error> {
+        let mut outcome = Ok(());
+        for index in 0..self.bars.len() {
+            let renewed = self.bars[index].renew();
+            self.bars[index].handle.invalidate_all();
+            match renewed {
+                Ok(()) => {}
+                Err(Error::Render(error)) => self
+                    .note_render_failure("surface resize after an Explorer restart failed", &error),
+                Err(error) => {
+                    if outcome.is_ok() {
+                        outcome = Err(error);
+                    }
+                }
+            }
+        }
+        outcome
+    }
+}

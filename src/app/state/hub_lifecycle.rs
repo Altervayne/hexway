@@ -24,14 +24,21 @@ impl AppState {
         };
         // Read the owning bar's geometry as plain values, so its borrow ends before
         // the hub is mutated below.
-        let Some((dpi, edge, work_area)) = self
+        let Some((dpi, edge, monitor_bounds)) = self
             .bars
             .iter()
             .find(|bar_instance| bar_instance.handle == bar_window)
-            .map(|bar_instance| (bar_instance.dpi, bar_instance.edge, bar_instance.work_area))
+            .map(|bar_instance| {
+                (
+                    bar_instance.dpi,
+                    bar_instance.edge,
+                    bar_instance.monitor_bounds,
+                )
+            })
         else {
             return;
         };
+        let work_area = bar_window.monitor_work_area().unwrap_or(monitor_bounds);
 
         let bar_screen_bounds = bar_window.screen_bounds();
         let placement = hub_placement(anchor, bar_screen_bounds, dpi, edge, work_area);
@@ -40,12 +47,12 @@ impl AppState {
             height: placement.height() as u32,
         };
 
-        // Refill from the current config so an edit to the launcher list shows on
-        // the next open without a restart.
+        // Refill from the config on each open, so the list always reflects the
+        // model `AppState` holds.
         self.hub.hub.set_items(build_hub_items(&self.config));
         self.hub.handle.move_to(placement);
         if let Err(error) = self.hub.surface.resize(physical_size, dpi) {
-            eprintln!("hexway: hub surface resize failed: {error}");
+            self.note_render_failure("hub surface resize failed", &error);
         }
         self.hub.dpi = dpi;
         self.hub.window.show_activated();

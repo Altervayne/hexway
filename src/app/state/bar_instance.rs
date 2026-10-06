@@ -19,7 +19,8 @@ use crate::ui::Bar;
 /// One monitor's bar and everything that backs it. Field order is its drop
 /// order: the appbar reservation and surface release before the window is
 /// destroyed. `edge`/`monitor_bounds`/`dpi`/`thickness_logical` are retained so a
-/// DPI change can re-derive the placement and detect the scale change.
+/// DPI change can re-derive the placement and detect the scale change, and
+/// `monitor_device_name` keys the bar to its monitor across display changes.
 pub(super) struct BarInstance {
     pub(super) handle: WindowHandle,
     pub(super) appbar_reservation: AppbarReservation,
@@ -27,10 +28,8 @@ pub(super) struct BarInstance {
     pub(super) bar: Bar,
     pub(super) window: Window,
     pub(super) edge: DockEdge,
+    pub(super) monitor_device_name: String,
     pub(super) monitor_bounds: ScreenRectangle,
-    /// The bar's monitor work area, retained so opening the hub against this bar
-    /// can clamp the popup into the usable screen without re-enumerating monitors.
-    pub(super) work_area: ScreenRectangle,
     pub(super) dpi: u32,
     /// The bar's configured cross-axis thickness in logical pixels (DIPs), scaled
     /// to physical pixels per monitor. Held so a DPI change re-derives the
@@ -66,11 +65,47 @@ impl BarInstance {
             bar: Bar::new(edge),
             window,
             edge,
+            monitor_device_name: monitor.device_name.clone(),
             monitor_bounds: monitor.bounds,
-            work_area: monitor.work_area,
             dpi,
             thickness_logical,
         })
+    }
+
+    /// Re-derive the placement from `monitor_bounds` at `dpi`, re-assert the
+    /// reservation, and size the surface from the rectangle it returns. The
+    /// re-assert's `SetWindowPos` fires a nested `WM_SIZE` that the re-entrancy
+    /// guard drops, so the returned rectangle is the only size that arrives.
+    /// `dpi` is the window's own: the stored `dpi` is the scale the reservation
+    /// was negotiated at.
+    pub(super) fn reassert_at(
+        &mut self,
+        monitor_bounds: ScreenRectangle,
+        dpi: u32,
+    ) -> Result<(), Error> {
+        let scale = DpiScale::from_dots_per_inch(dpi);
+        let thickness = scale.logical_to_physical(self.thickness_logical);
+        let placement = docked_placement(monitor_bounds, self.edge, thickness);
+        let reserved = self.appbar_reservation.reassert(self.edge, placement);
+        self.monitor_bounds = monitor_bounds;
+        self.dpi = dpi;
+        self.resize_surface_to(reserved)
+    }
+
+    /// Register the bar again with a restarted shell and size the surface from
+    /// the rectangle the re-assert returns, for the same reason as `reassert_at`.
+    pub(super) fn renew(&mut self) -> Result<(), Error> {
+        let reserved = self.appbar_reservation.renew()?;
+        self.resize_surface_to(reserved)
+    }
+
+    fn resize_surface_to(&mut self, reserved: ScreenRectangle) -> Result<(), Error> {
+        let physical_size = PhysicalSize {
+            width: reserved.width() as u32,
+            height: reserved.height() as u32,
+        };
+        self.surface.resize(physical_size, self.dpi)?;
+        Ok(())
     }
 
     pub(super) fn draw(&mut self, text_core: &TextCore) -> Result<(), Error> {

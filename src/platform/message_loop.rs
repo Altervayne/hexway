@@ -1,10 +1,12 @@
 //! The run loop, the window procedure that dispatches Win32 messages to the safe
 //! `WindowEventHandler`, and the reserved `WM_APP`-range custom message
-//! mechanism. Appbar callbacks, DPI changes, and per-window state teardown are
-//! handled internally and never surface to the layers above. A close request
-//! never destroys a window: the window's own close command and a `WM_CLOSE`
-//! from outside both surface as `on_close_requested`, told apart by
-//! `CloseSource`, and the app ends only through `request_exit`.
+//! mechanism. Appbar callbacks and re-asserts, the appbar's move reports, DPI
+//! changes, and per-window state teardown are handled internally and never
+//! surface to the layers above. A close request never destroys a window: the
+//! window's own close command and a `WM_CLOSE` from outside both surface as
+//! `on_close_requested`, told apart by `CloseSource`, and the app ends only
+//! through `request_exit`. System broadcasts surface only through the host
+//! window, as `on_system_event`.
 
 // -- Std Imports --
 use std::cell::Cell;
@@ -21,16 +23,20 @@ use windows::Win32::UI::WindowsAndMessaging::{
     DefWindowProcW, DispatchMessageW, GWLP_USERDATA, GetMessageW, GetWindowLongPtrW, MSG,
     PostMessageW, PostQuitMessage, SC_CLOSE, SWP_NOACTIVATE, SWP_NOZORDER, SetWindowLongPtrW,
     SetWindowPos, TranslateMessage, WA_INACTIVE, WM_ACTIVATE, WM_APP, WM_CHAR, WM_CLOSE,
-    WM_DPICHANGED, WM_KEYDOWN, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL,
-    WM_NCDESTROY, WM_PAINT, WM_SIZE, WM_SYSCOMMAND, WM_TIMER,
+    WM_DISPLAYCHANGE, WM_DPICHANGED, WM_KEYDOWN, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE,
+    WM_MOUSEWHEEL, WM_NCDESTROY, WM_PAINT, WM_SIZE, WM_SYSCOMMAND, WM_TIMER, WM_WINDOWPOSCHANGED,
 };
 
 // -- Crate Imports --
-use super::appbar::reposition_appbar;
+use super::appbar::{handle_appbar_callback, handle_appbar_reassert, report_appbar_moved};
+use super::deferred_operation::run_deferred_operations;
 use super::input::{Key, KeyEvent, MouseButton, MouseEvent, PhysicalPoint};
+use super::system_event::{
+    SystemEvent, is_taskbar_created, note_system_event, take_pending_system_events,
+};
 use super::window::{
     PhysicalSize, TimerId, WindowHandle, WindowState, arm_mouse_leave_tracking, capture_mouse,
-    disarm_mouse_leave_tracking, release_mouse_capture, window_state_mut,
+    disarm_mouse_leave_tracking, is_host_window, release_mouse_capture,
 };
 use super::{Error, most_recent_error_code};
 
@@ -39,19 +45,21 @@ use super::{Error, most_recent_error_code};
 // ############################
 //
 // The window procedure recognizes these private messages in the `WM_APP` range.
+// Every id lives in this one block so no two collide.
 // `APPBAR_CALLBACK_MESSAGE` is the appbar's own notification channel;
-// `WORKER_MESSAGE` is the seam a background worker posts to.
+// `WORKER_MESSAGE` is the seam a background worker posts to;
+// `APPBAR_REASSERT_MESSAGE` is the re-assert a layout change posts to a bar;
+// `DEFERRED_OPERATION_MESSAGE` runs the operations queued outside the handler.
 
 pub(super) const APPBAR_CALLBACK_MESSAGE: u32 = WM_APP + 0x0001;
 const WORKER_MESSAGE: u32 = WM_APP + 0x0002;
+pub(super) const APPBAR_REASSERT_MESSAGE: u32 = WM_APP + 0x0003;
+pub(super) const DEFERRED_OPERATION_MESSAGE: u32 = WM_APP + 0x0004;
 
 /// `WM_MOUSELEAVE`, defined locally. Its `windows` binding lives behind a
 /// UI-controls feature this crate does not pull in, while the value itself is a
 /// stable part of the Win32 message ABI the window procedure receives.
 const WM_MOUSELEAVE: u32 = 0x02A3;
-
-/// The `ABN_POSCHANGED` appbar notification value.
-const ABN_POSCHANGED: usize = 0x0000_0001;
 
 // ##################
 // # Worker payload #
@@ -205,6 +213,10 @@ pub trait WindowEventHandler {
     /// `WM_CLOSE` from outside (see `CloseSource`). The window is not destroyed;
     /// the handler hides it or calls `request_exit`.
     fn on_close_requested(&mut self, window: WindowHandle, source: CloseSource);
+    /// A system-wide change reached the host. Delivered after a top-level handler
+    /// call, never nested inside one, so a broadcast that arrives while a handler
+    /// runs is delayed rather than lost.
+    fn on_system_event(&mut self, event: SystemEvent);
 }
 
 type HandlerPointer = *mut (dyn WindowEventHandler + 'static);
@@ -219,7 +231,9 @@ thread_local! {
 }
 
 /// Invoke `action` with the current handler, if one is installed and not already
-/// borrowed further down the stack.
+/// borrowed further down the stack, then deliver the pending system events. They
+/// go after `action`, so work an event triggers is never overwritten by a stale
+/// message that was already being answered.
 fn with_current_handler(action: impl FnOnce(&mut dyn WindowEventHandler)) {
     if HANDLER_ON_STACK.with(|on_stack| on_stack.get()) {
         // Re-entrant dispatch: drop it to avoid aliasing the `&mut` handler.
@@ -234,6 +248,9 @@ fn with_current_handler(action: impl FnOnce(&mut dyn WindowEventHandler)) {
         // is single-threaded.
         let handler = unsafe { &mut *pointer };
         action(handler);
+        for event in take_pending_system_events().events() {
+            handler.on_system_event(event);
+        }
         HANDLER_ON_STACK.with(|on_stack| on_stack.set(false));
     }
 }
@@ -481,8 +498,25 @@ pub(super) extern "system" fn window_procedure(
             LRESULT(0)
         }
         APPBAR_CALLBACK_MESSAGE => {
-            handle_appbar_callback(window, wparam);
+            handle_appbar_callback(window, wparam, lparam);
             LRESULT(0)
+        }
+        APPBAR_REASSERT_MESSAGE => {
+            handle_appbar_reassert(window);
+            LRESULT(0)
+        }
+        DEFERRED_OPERATION_MESSAGE => {
+            // Deliberately not inside `with_current_handler`: the operations run
+            // with no handler on the stack, so what they pump is handled.
+            run_deferred_operations();
+            LRESULT(0)
+        }
+        WM_WINDOWPOSCHANGED => {
+            report_appbar_moved(window);
+            // Default processing must still run: it is what turns this message
+            // into the `WM_SIZE` that `on_resize` depends on.
+            // SAFETY: default processing for a message this arm only observes.
+            unsafe { DefWindowProcW(window, message, wparam, lparam) }
         }
         WM_DPICHANGED => {
             // SAFETY: for WM_DPICHANGED, `lparam` points to the suggested RECT.
@@ -525,6 +559,13 @@ pub(super) extern "system" fn window_procedure(
             // SAFETY: default processing for the final lifetime message.
             unsafe { DefWindowProcW(window, message, wparam, lparam) }
         }
+        WM_DISPLAYCHANGE => {
+            receive_system_broadcast(window, SystemEvent::DisplayChanged, message, wparam, lparam)
+        }
+        // A registered message has no compile-time id, so it is matched by guard.
+        message if is_taskbar_created(message) => {
+            receive_system_broadcast(window, SystemEvent::ShellRestarted, message, wparam, lparam)
+        }
         _ => {
             // SAFETY: default processing for every unhandled message.
             unsafe { DefWindowProcW(window, message, wparam, lparam) }
@@ -543,15 +584,23 @@ fn mouse_position_from(lparam: LPARAM) -> PhysicalPoint {
     }
 }
 
-/// Re-assert the reserved position when the system reports an appbar change.
-fn handle_appbar_callback(window: HWND, wparam: WPARAM) {
-    if wparam.0 != ABN_POSCHANGED {
-        return;
+/// Note a system broadcast received by the host and deliver it now when no
+/// handler is on the stack. Every other window hears the same broadcast and
+/// leaves it to the default processing.
+fn receive_system_broadcast(
+    window: HWND,
+    event: SystemEvent,
+    message: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> LRESULT {
+    if !is_host_window(window) {
+        // SAFETY: default processing for a broadcast only the host acts on.
+        return unsafe { DefWindowProcW(window, message, wparam, lparam) };
     }
-    let placement = window_state_mut(window).and_then(|state| state.appbar);
-    if let Some(placement) = placement {
-        reposition_appbar(window, placement);
-    }
+    note_system_event(event);
+    with_current_handler(|_| {});
+    LRESULT(0)
 }
 
 /// Reclaim the per-window state box installed at creation.
@@ -563,6 +612,33 @@ fn free_window_state(window: HWND) {
         unsafe {
             drop(Box::from_raw(pointer));
             SetWindowLongPtrW(window, GWLP_USERDATA, 0);
+        }
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        APPBAR_CALLBACK_MESSAGE, APPBAR_REASSERT_MESSAGE, DEFERRED_OPERATION_MESSAGE,
+        WORKER_MESSAGE,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::WM_APP;
+
+    #[test]
+    fn the_reserved_messages_are_distinct_and_private() {
+        let reserved = [
+            APPBAR_CALLBACK_MESSAGE,
+            WORKER_MESSAGE,
+            APPBAR_REASSERT_MESSAGE,
+            DEFERRED_OPERATION_MESSAGE,
+        ];
+        for (index, message) in reserved.iter().enumerate() {
+            assert!(*message >= WM_APP && *message < 0xC000);
+            assert!(!reserved[index + 1..].contains(message));
         }
     }
 }

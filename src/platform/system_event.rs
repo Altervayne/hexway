@@ -1,0 +1,179 @@
+//! System broadcasts the app acts on, decoded at the host window and held as
+//! pending flags until a handler call can take them. A broadcast is a sent
+//! message, so it can arrive while a handler is already on the stack (inside a
+//! cross-process `SHAppBarMessage`, for one); the re-entrancy guard would drop
+//! it there. Keeping it as a flag delays it to the next top-level handler call
+//! instead of losing it. Each event is idempotent, so two of a kind coalesce
+//! into one delivery.
+
+// -- Std Imports --
+use std::cell::Cell;
+use std::sync::OnceLock;
+
+// -- Windows Imports --
+use windows::Win32::Foundation::HWND;
+use windows::Win32::UI::WindowsAndMessaging::{
+    ChangeWindowMessageFilterEx, MSGFLT_ALLOW, RegisterWindowMessageW,
+};
+use windows::core::w;
+
+// ################
+// # System event #
+// ################
+
+/// A system-wide change delivered to `WindowEventHandler::on_system_event`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SystemEvent {
+    /// Explorer restarted and its taskbar was recreated (`TaskbarCreated`): the
+    /// new shell knows no appbar, so every reservation is gone.
+    ShellRestarted,
+    /// The display configuration changed (`WM_DISPLAYCHANGE`): a resolution,
+    /// a rotation, or a monitor arriving or leaving.
+    DisplayChanged,
+}
+
+impl SystemEvent {
+    /// Every event, in delivery order.
+    const ALL: [SystemEvent; 2] = [SystemEvent::ShellRestarted, SystemEvent::DisplayChanged];
+
+    fn bit(self) -> u8 {
+        match self {
+            SystemEvent::ShellRestarted => 1 << 0,
+            SystemEvent::DisplayChanged => 1 << 1,
+        }
+    }
+}
+
+// ##################
+// # Pending events #
+// ##################
+
+/// The set of events received and not yet delivered.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct PendingSystemEvents {
+    bits: u8,
+}
+
+impl PendingSystemEvents {
+    fn with(self, event: SystemEvent) -> Self {
+        Self {
+            bits: self.bits | event.bit(),
+        }
+    }
+
+    /// The pending events, in delivery order.
+    pub(super) fn events(self) -> impl Iterator<Item = SystemEvent> {
+        SystemEvent::ALL
+            .into_iter()
+            .filter(move |event| self.bits & event.bit() != 0)
+    }
+}
+
+thread_local! {
+    static PENDING_SYSTEM_EVENTS: Cell<PendingSystemEvents> =
+        const { Cell::new(PendingSystemEvents { bits: 0 }) };
+}
+
+/// Record a received event until the next top-level handler call takes it.
+pub(super) fn note_system_event(event: SystemEvent) {
+    PENDING_SYSTEM_EVENTS.with(|pending| pending.set(pending.get().with(event)));
+}
+
+/// Take every pending event, leaving none.
+pub(super) fn take_pending_system_events() -> PendingSystemEvents {
+    PENDING_SYSTEM_EVENTS.with(|pending| pending.replace(PendingSystemEvents::default()))
+}
+
+// ##################
+// # TaskbarCreated #
+// ##################
+
+/// The registered `TaskbarCreated` message id, or zero when registration failed.
+static TASKBAR_CREATED_MESSAGE: OnceLock<u32> = OnceLock::new();
+
+fn taskbar_created_message() -> u32 {
+    // SAFETY: registers (or looks up) a named message; the string is static.
+    *TASKBAR_CREATED_MESSAGE.get_or_init(|| unsafe { RegisterWindowMessageW(w!("TaskbarCreated")) })
+}
+
+/// Whether `message` is Explorer's `TaskbarCreated` broadcast.
+pub(super) fn is_taskbar_created(message: u32) -> bool {
+    matches_registered_message(message, taskbar_created_message())
+}
+
+/// Whether `message` is the registered message `registered`. A zero id means the
+/// registration failed and matches nothing: zero is `WM_NULL`, which must never
+/// read as a broadcast.
+fn matches_registered_message(message: u32, registered: u32) -> bool {
+    registered != 0 && message == registered
+}
+
+/// Let `TaskbarCreated` reach `window` even when Hexway runs elevated, where
+/// UIPI would filter it out of Explorer's unelevated broadcast. The result is
+/// ignored on purpose: the call changes nothing for an unelevated process.
+pub(super) fn allow_taskbar_created(window: HWND) {
+    let message = taskbar_created_message();
+    if message == 0 {
+        return;
+    }
+    // SAFETY: a valid window owned by this thread; no change-filter struct.
+    unsafe {
+        let _ = ChangeWindowMessageFilterEx(window, message, MSGFLT_ALLOW, None);
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        PendingSystemEvents, SystemEvent, matches_registered_message, note_system_event,
+        take_pending_system_events,
+    };
+
+    #[test]
+    fn a_failed_registration_never_matches_the_null_message() {
+        assert!(!matches_registered_message(0, 0));
+    }
+
+    #[test]
+    fn a_registered_id_matches_only_itself() {
+        assert!(matches_registered_message(0xC123, 0xC123));
+        assert!(!matches_registered_message(0xC124, 0xC123));
+    }
+
+    #[test]
+    fn a_noted_event_is_pending_once_however_often_it_arrives() {
+        let pending = PendingSystemEvents::default()
+            .with(SystemEvent::ShellRestarted)
+            .with(SystemEvent::ShellRestarted);
+        assert_eq!(
+            pending.events().collect::<Vec<_>>(),
+            [SystemEvent::ShellRestarted]
+        );
+        assert_eq!(PendingSystemEvents::default().events().count(), 0);
+    }
+
+    #[test]
+    fn different_events_are_each_delivered() {
+        let pending = PendingSystemEvents::default()
+            .with(SystemEvent::DisplayChanged)
+            .with(SystemEvent::ShellRestarted);
+        assert_eq!(
+            pending.events().collect::<Vec<_>>(),
+            [SystemEvent::ShellRestarted, SystemEvent::DisplayChanged]
+        );
+    }
+
+    #[test]
+    fn taking_the_pending_events_leaves_none() {
+        note_system_event(SystemEvent::ShellRestarted);
+        assert_eq!(
+            take_pending_system_events().events().collect::<Vec<_>>(),
+            [SystemEvent::ShellRestarted]
+        );
+        assert_eq!(take_pending_system_events().events().count(), 0);
+    }
+}

@@ -1,6 +1,8 @@
 //! The app-wide timers: their ids and periods, and the routing that turns a tick
 //! into work. Every timer lives on the host window, so a tick is matched by the
-//! window it fired on and then by its id.
+//! window it fired on and then by its id. A one-shot timer is stopped by the work
+//! its tick runs, not on receipt, so a tick dropped while a handler is on the
+//! stack simply fires again.
 
 // -- Std Imports --
 use std::time::Duration;
@@ -13,6 +15,23 @@ use crate::platform::TimerId;
 pub(super) const CLOCK_TIMER: TimerId = TimerId(1);
 pub(super) const CLOCK_TICK: Duration = Duration::from_secs(1);
 
+/// The one-shot retry of the appbar renewal after Explorer restarts, and its
+/// delay: a shell that refused the first renewal gets this long to finish
+/// starting.
+pub(super) const SHELL_RENEWAL_RETRY_TIMER: TimerId = TimerId(2);
+pub(super) const SHELL_RENEWAL_RETRY_DELAY: Duration = Duration::from_secs(2);
+
+/// The one-shot settle timer after a display change, and how long the displays
+/// must stay still before the bars are reconciled. Each further change restarts
+/// it, so a burst of changes reconciles once.
+pub(super) const TOPOLOGY_SETTLE_TIMER: TimerId = TimerId(3);
+pub(super) const TOPOLOGY_SETTLE_DELAY: Duration = Duration::from_secs(2);
+
+/// The repeating render-recovery timer while the render device is lost, and its
+/// period: each tick tries to rebuild the device until one attempt succeeds.
+pub(super) const RENDER_RECOVERY_TIMER: TimerId = TimerId(4);
+pub(super) const RENDER_RECOVERY_PERIOD: Duration = Duration::from_secs(1);
+
 // #################
 // # Timer routing #
 // #################
@@ -22,6 +41,12 @@ pub(super) const CLOCK_TICK: Duration = Duration::from_secs(1);
 pub(super) enum TimerTick {
     /// The clock ticked: every bar repaints with the new time.
     Clock,
+    /// The renewal retry is due.
+    ShellRenewalRetry,
+    /// The displays have been still for the settle delay.
+    TopologySettled,
+    /// Another attempt to rebuild the lost render device is due.
+    RenderRecovery,
     /// No timer of ours: an unknown id, or a tick on a window other than the
     /// host. It is ignored.
     Unrecognized,
@@ -35,6 +60,9 @@ pub(super) fn route_timer_tick(fired_on_host: bool, timer: TimerId) -> TimerTick
     }
     match timer {
         CLOCK_TIMER => TimerTick::Clock,
+        SHELL_RENEWAL_RETRY_TIMER => TimerTick::ShellRenewalRetry,
+        TOPOLOGY_SETTLE_TIMER => TimerTick::TopologySettled,
+        RENDER_RECOVERY_TIMER => TimerTick::RenderRecovery,
         _ => TimerTick::Unrecognized,
     }
 }
@@ -45,8 +73,19 @@ pub(super) fn route_timer_tick(fired_on_host: bool, timer: TimerId) -> TimerTick
 
 #[cfg(test)]
 mod tests {
-    use super::{CLOCK_TIMER, TimerTick, route_timer_tick};
+    use super::{
+        CLOCK_TIMER, RENDER_RECOVERY_TIMER, SHELL_RENEWAL_RETRY_TIMER, TOPOLOGY_SETTLE_TIMER,
+        TimerTick, route_timer_tick,
+    };
     use crate::platform::TimerId;
+
+    /// Every timer id with the work it routes to on the host.
+    const HOST_TIMERS: [(TimerId, TimerTick); 4] = [
+        (CLOCK_TIMER, TimerTick::Clock),
+        (SHELL_RENEWAL_RETRY_TIMER, TimerTick::ShellRenewalRetry),
+        (TOPOLOGY_SETTLE_TIMER, TimerTick::TopologySettled),
+        (RENDER_RECOVERY_TIMER, TimerTick::RenderRecovery),
+    ];
 
     #[test]
     fn the_clock_timer_on_the_host_is_a_clock_tick() {
@@ -54,16 +93,27 @@ mod tests {
     }
 
     #[test]
-    fn the_clock_id_on_another_window_is_ignored() {
-        assert_eq!(
-            route_timer_tick(false, CLOCK_TIMER),
-            TimerTick::Unrecognized
-        );
+    fn every_host_timer_routes_to_its_own_work() {
+        for (timer, tick) in HOST_TIMERS {
+            assert_eq!(route_timer_tick(true, timer), tick);
+        }
+    }
+
+    #[test]
+    fn a_host_timer_id_on_another_window_is_ignored() {
+        for (timer, _) in HOST_TIMERS {
+            assert_eq!(route_timer_tick(false, timer), TimerTick::Unrecognized);
+        }
     }
 
     #[test]
     fn an_unknown_id_on_the_host_is_ignored() {
-        let unknown = TimerId(CLOCK_TIMER.0 + 1);
+        let highest = HOST_TIMERS
+            .iter()
+            .map(|(timer, _)| timer.0)
+            .max()
+            .unwrap_or(0);
+        let unknown = TimerId(highest + 1);
         assert_eq!(route_timer_tick(true, unknown), TimerTick::Unrecognized);
     }
 }

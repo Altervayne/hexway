@@ -19,7 +19,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CS_HREDRAW, CS_VREDRAW, CreateWindowExW, DestroyWindow, GWLP_USERDATA, GetWindowLongPtrW,
-    GetWindowRect, HWND_TOPMOST, IDC_ARROW, LoadCursorW, RegisterClassExW, SW_HIDE,
+    GetWindowRect, HWND_TOPMOST, IDC_ARROW, KillTimer, LoadCursorW, RegisterClassExW, SW_HIDE,
     SW_SHOW, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SetForegroundWindow, SetTimer, SetWindowLongPtrW,
     SetWindowPos, ShowWindow, WINDOW_EX_STYLE, WNDCLASSEXW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
     WS_EX_TOPMOST, WS_POPUP,
@@ -30,6 +30,8 @@ use windows::core::{PCWSTR, w};
 use super::appbar::AppbarPlacement;
 use super::message_loop::window_procedure;
 use super::monitor::ScreenRectangle;
+use super::reassert_budget::ReassertBudget;
+use super::system_event::allow_taskbar_created;
 use super::{Error, most_recent_error_code};
 
 // #########################
@@ -110,6 +112,15 @@ impl WindowHandle {
             return Err(Error::TimerRegistrationFailed(most_recent_error_code()));
         }
         Ok(())
+    }
+
+    /// Stop a timer started with `start_interval_timer`, discarding any tick
+    /// still queued. Stopping a timer that is not running does nothing.
+    pub fn stop_timer(self, timer: TimerId) {
+        // SAFETY: `self.window` is a valid handle owned by this thread.
+        unsafe {
+            let _ = KillTimer(Some(self.window), timer.0);
+        }
     }
 
     /// Reposition and resize the window to `bounds` (physical screen pixels),
@@ -218,10 +229,17 @@ impl Drop for Window {
     }
 }
 
-/// Create the undecorated, no-activate, tool-window bar at `placement` (physical
-/// pixels). The window is shown separately via `Window::show`.
+/// Create the undecorated, no-activate, top-most tool-window bar at `placement`
+/// (physical pixels). Top-most like the shell's own taskbar, so a dragged window
+/// passes under it; the appbar steps it out of that band while a fullscreen
+/// window is open. The window is shown separately via `Window::show`.
 pub fn create_bar_window(placement: ScreenRectangle) -> Result<Window, Error> {
-    create_hexway_window(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, w!("Hexway"), placement)
+    create_hexway_window(
+        WindowRole::Bar,
+        WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST,
+        w!("Hexway"),
+        placement,
+    )
 }
 
 /// Create the activatable, top-most tool-window popup at `placement` (physical
@@ -234,6 +252,7 @@ pub fn create_bar_window(placement: ScreenRectangle) -> Result<Window, Error> {
 /// no screen space, so its `WindowState.appbar` stays `None`.
 pub fn create_popup_window(placement: ScreenRectangle) -> Result<Window, Error> {
     create_hexway_window(
+        WindowRole::Popup,
         WS_EX_TOOLWINDOW | WS_EX_TOPMOST,
         w!("Hexway Command Hub"),
         placement,
@@ -241,10 +260,10 @@ pub fn create_popup_window(placement: ScreenRectangle) -> Result<Window, Error> 
 }
 
 /// Create the never-shown host window: the stable target for worker wakeups and
-/// the owner of the app-wide timers, alive for as long as the app runs. It is a
-/// zero-size, no-activate tool window at the origin, and it is top-level on
-/// purpose: a message-only (`HWND_MESSAGE`) window never receives the system's
-/// broadcast messages.
+/// the owner of the app-wide timers, alive for as long as the app runs, and the
+/// one window that acts on system broadcasts. It is a zero-size, no-activate tool
+/// window at the origin, and it is top-level on purpose: a message-only
+/// (`HWND_MESSAGE`) window never receives the system's broadcast messages.
 pub fn create_host_window() -> Result<Window, Error> {
     let placement = ScreenRectangle {
         left: 0,
@@ -252,17 +271,21 @@ pub fn create_host_window() -> Result<Window, Error> {
         right: 0,
         bottom: 0,
     };
-    create_hexway_window(
+    let host = create_hexway_window(
+        WindowRole::Host,
         WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
         w!("Hexway Host"),
         placement,
-    )
+    )?;
+    allow_taskbar_created(host.window);
+    Ok(host)
 }
 
 /// Create a borderless `WS_POPUP` of the shared Hexway class at `placement`
 /// (physical pixels) with the given extended styles, and attach its per-window
 /// state. Every Hexway window shares the one class and window procedure.
 fn create_hexway_window(
+    role: WindowRole,
     extended_style: WINDOW_EX_STYLE,
     title: PCWSTR,
     placement: ScreenRectangle,
@@ -291,7 +314,7 @@ fn create_hexway_window(
     };
 
     let window = creation.map_err(|_| Error::WindowCreationFailed(most_recent_error_code()))?;
-    attach_window_state(window);
+    attach_window_state(window, role);
     Ok(Window { window })
 }
 
@@ -299,19 +322,36 @@ fn create_hexway_window(
 // # Window state #
 // ################
 
+/// What a window is for, so the shared window procedure can tell them apart.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum WindowRole {
+    Bar,
+    Popup,
+    /// The hidden host: the only window that acts on system broadcasts.
+    Host,
+}
+
 /// Per-window data the window procedure needs, owned through `GWLP_USERDATA` and
 /// freed at `WM_NCDESTROY`.
 pub(super) struct WindowState {
+    pub(super) role: WindowRole,
     pub(super) appbar: Option<AppbarPlacement>,
+    /// Whether an appbar re-assert is already posted and not yet run, so a burst
+    /// of layout notifications posts it once.
+    pub(super) appbar_reassert_pending: bool,
+    pub(super) appbar_reassert_budget: ReassertBudget,
     /// Whether a one-shot `WM_MOUSELEAVE` request is currently outstanding, so a
     /// stream of moves arms the tracking exactly once instead of every message.
     mouse_leave_armed: bool,
 }
 
 /// Allocate the per-window state and store its pointer in `GWLP_USERDATA`.
-fn attach_window_state(window: HWND) {
+fn attach_window_state(window: HWND, role: WindowRole) {
     let state = Box::new(WindowState {
+        role,
         appbar: None,
+        appbar_reassert_pending: false,
+        appbar_reassert_budget: ReassertBudget::default(),
         mouse_leave_armed: false,
     });
     let state_pointer = Box::into_raw(state);
@@ -319,6 +359,11 @@ fn attach_window_state(window: HWND) {
     unsafe {
         SetWindowLongPtrW(window, GWLP_USERDATA, state_pointer as isize);
     }
+}
+
+/// Whether `window` is the hidden host.
+pub(super) fn is_host_window(window: HWND) -> bool {
+    window_state_mut(window).is_some_and(|state| state.role == WindowRole::Host)
 }
 
 /// Borrow the per-window state for a window, if it has been attached.

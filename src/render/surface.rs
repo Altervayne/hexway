@@ -22,7 +22,7 @@ use windows::Win32::Graphics::Dxgi::IDXGISurface;
 // -- Crate Imports --
 use super::Error;
 use super::color::Color;
-use super::device::hresult_code;
+use super::device::{RenderDevice, hresult_code};
 use super::geometry::{DpiScale, LogicalPoint, LogicalRect, LogicalSize};
 use super::text::{TextAlignment, TextCore, TextStyle};
 use crate::platform::{PhysicalPoint, PhysicalSize, WindowHandle};
@@ -54,9 +54,12 @@ const fn to_direct2d_color(color: Color) -> D2D1_COLOR_F {
 pub struct WindowSurface {
     context: ID2D1DeviceContext,
     composition_device: IDCompositionDevice,
-    _target: IDCompositionTarget,
+    /// Held only to keep the window composed. Optional so `rebind` can release
+    /// it before the replacement is created.
+    _target: Option<IDCompositionTarget>,
     visual: IDCompositionVisual,
     surface: IDCompositionSurface,
+    window: WindowHandle,
     physical_width: u32,
     physical_height: u32,
     dpi: u32,
@@ -70,37 +73,52 @@ impl WindowSurface {
         physical_size: PhysicalSize,
         dpi: u32,
     ) -> Result<WindowSurface, Error> {
-        // SAFETY: a valid HWND from `platform`; the composition device was
-        // created on this thread and the visual tree is wired below.
-        let target = unsafe { composition_device.CreateTargetForHwnd(window.hwnd(), true) }
-            .map_err(|error| Error::CompositionInitializationFailed(hresult_code(&error)))?;
-        let visual = unsafe { composition_device.CreateVisual() }
-            .map_err(|error| Error::CompositionInitializationFailed(hresult_code(&error)))?;
-        let surface = create_composition_surface(composition_device, physical_size)?;
-
-        // SAFETY: all handles are valid; this builds and commits the visual tree.
-        unsafe {
-            visual
-                .SetContent(&surface)
-                .map_err(|error| Error::SurfaceCreationFailed(hresult_code(&error)))?;
-            target
-                .SetRoot(&visual)
-                .map_err(|error| Error::SurfaceCreationFailed(hresult_code(&error)))?;
-            composition_device
-                .Commit()
-                .map_err(|error| Error::SurfaceCreationFailed(hresult_code(&error)))?;
-        }
-
+        let (target, visual, surface) = compose_window(composition_device, window, physical_size)?;
         Ok(WindowSurface {
             context: context.clone(),
             composition_device: composition_device.clone(),
-            _target: target,
+            _target: Some(target),
             visual,
             surface,
+            window,
             physical_width: physical_size.width,
             physical_height: physical_size.height,
             dpi,
         })
+    }
+
+    /// Move this surface onto `render_device` after the old device was lost:
+    /// a new target, visual, and surface, sized from the live window rather than
+    /// the stored size, which a resize that failed meanwhile left stale.
+    pub fn rebind(&mut self, render_device: &RenderDevice) -> Result<(), Error> {
+        // A window holds one composition target at a time: creating the new one
+        // while the old one lives fails, so the old one is released first. The
+        // release is committed on the old device like any other composition
+        // change; a lost device refuses the commit, which changes nothing.
+        self._target = None;
+        // SAFETY: a commit on the composition device this surface was built on.
+        unsafe {
+            let _ = self.composition_device.Commit();
+        }
+
+        let bounds = self.window.screen_bounds();
+        let physical_size = PhysicalSize {
+            width: bounds.width().max(1) as u32,
+            height: bounds.height().max(1) as u32,
+        };
+        let composition_device = render_device.composition_device();
+        let (target, visual, surface) =
+            compose_window(composition_device, self.window, physical_size)?;
+
+        self.context = render_device.device_context().clone();
+        self.composition_device = composition_device.clone();
+        self._target = Some(target);
+        self.visual = visual;
+        self.surface = surface;
+        self.physical_width = physical_size.width;
+        self.physical_height = physical_size.height;
+        self.dpi = self.window.dpi();
+        Ok(())
     }
 
     /// Recreate the composition surface at a new physical size and DPI (after a
@@ -239,6 +257,43 @@ impl WindowSurface {
         }
         Ok(())
     }
+}
+
+/// A window's composition target, its root visual, and the surface it shows.
+type ComposedWindow = (
+    IDCompositionTarget,
+    IDCompositionVisual,
+    IDCompositionSurface,
+);
+
+/// Bind a new composition target to `window` and give it a visual showing a new
+/// surface of `physical_size`, committed.
+fn compose_window(
+    composition_device: &IDCompositionDevice,
+    window: WindowHandle,
+    physical_size: PhysicalSize,
+) -> Result<ComposedWindow, Error> {
+    // SAFETY: a valid HWND from `platform`; the composition device was
+    // created on this thread and the visual tree is wired below.
+    let target = unsafe { composition_device.CreateTargetForHwnd(window.hwnd(), true) }
+        .map_err(|error| Error::CompositionInitializationFailed(hresult_code(&error)))?;
+    let visual = unsafe { composition_device.CreateVisual() }
+        .map_err(|error| Error::CompositionInitializationFailed(hresult_code(&error)))?;
+    let surface = create_composition_surface(composition_device, physical_size)?;
+
+    // SAFETY: all handles are valid; this builds and commits the visual tree.
+    unsafe {
+        visual
+            .SetContent(&surface)
+            .map_err(|error| Error::SurfaceCreationFailed(hresult_code(&error)))?;
+        target
+            .SetRoot(&visual)
+            .map_err(|error| Error::SurfaceCreationFailed(hresult_code(&error)))?;
+        composition_device
+            .Commit()
+            .map_err(|error| Error::SurfaceCreationFailed(hresult_code(&error)))?;
+    }
+    Ok((target, visual, surface))
 }
 
 /// Create a composition surface of the given physical size in the bar's format.

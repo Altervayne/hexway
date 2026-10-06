@@ -1,6 +1,9 @@
 //! The D3D11 + Direct2D + DirectComposition device, created once and owned by
 //! the UI thread. Cloned COM references flow into each `WindowSurface`, so the
-//! underlying device stays alive as long as any surface does.
+//! underlying device stays alive as long as any surface does. A lost device (a
+//! driver reset, a removed adapter, a restarted compositor) is detected by asking
+//! the devices themselves, and replaced by a new `RenderDevice` that every
+//! surface rebinds to.
 
 // -- Windows Imports --
 use windows::Win32::Foundation::HMODULE;
@@ -35,11 +38,14 @@ pub struct RenderDevice {
     d2d_context: ID2D1DeviceContext,
     composition_device: IDCompositionDevice,
     text_core: TextCore,
+    /// Kept so `is_lost` can ask whether the GPU device was removed.
+    d3d_device: ID3D11Device,
+    uses_software_renderer: bool,
 }
 
 impl RenderDevice {
     pub fn new() -> Result<RenderDevice, Error> {
-        let d3d_device = create_d3d_device()?;
+        let (d3d_device, driver_type) = create_d3d_device()?;
         let dxgi_device: IDXGIDevice = d3d_device
             .cast()
             .map_err(|error| Error::Direct2DInitializationFailed(hresult_code(&error)))?;
@@ -67,7 +73,33 @@ impl RenderDevice {
             d2d_context,
             composition_device,
             text_core,
+            d3d_device,
+            uses_software_renderer: driver_type == D3D_DRIVER_TYPE_WARP,
         })
+    }
+
+    /// Whether the device is lost and must be replaced: the GPU device reports a
+    /// removal reason, or the composition device is no longer valid. Asking the
+    /// devices also catches a lost composition device, which no draw error names.
+    pub fn is_lost(&self) -> bool {
+        // SAFETY: two state queries on live devices owned by this thread.
+        let removed = unsafe { self.d3d_device.GetDeviceRemovedReason() }.is_err();
+        let composition_valid = unsafe { self.composition_device.CheckDeviceState() }
+            .is_ok_and(|valid| valid.as_bool());
+        removed || !composition_valid
+    }
+
+    /// Whether the device fell back to the WARP software renderer.
+    pub fn uses_software_renderer(&self) -> bool {
+        self.uses_software_renderer
+    }
+
+    pub(super) fn device_context(&self) -> &ID2D1DeviceContext {
+        &self.d2d_context
+    }
+
+    pub(super) fn composition_device(&self) -> &IDCompositionDevice {
+        &self.composition_device
     }
 
     /// The shared text core, threaded into each frame's `RenderContext`.
@@ -96,10 +128,15 @@ impl RenderDevice {
 // # Helpers #
 // ###########
 
-/// Create a hardware D3D11 device, falling back to the WARP software renderer.
-fn create_d3d_device() -> Result<ID3D11Device, Error> {
+/// Create a hardware D3D11 device, falling back to the WARP software renderer,
+/// and say which one it is.
+fn create_d3d_device() -> Result<(ID3D11Device, D3D_DRIVER_TYPE), Error> {
     create_d3d_device_of_type(D3D_DRIVER_TYPE_HARDWARE)
-        .or_else(|_| create_d3d_device_of_type(D3D_DRIVER_TYPE_WARP))
+        .map(|device| (device, D3D_DRIVER_TYPE_HARDWARE))
+        .or_else(|_| {
+            create_d3d_device_of_type(D3D_DRIVER_TYPE_WARP)
+                .map(|device| (device, D3D_DRIVER_TYPE_WARP))
+        })
 }
 
 fn create_d3d_device_of_type(driver_type: D3D_DRIVER_TYPE) -> Result<ID3D11Device, Error> {

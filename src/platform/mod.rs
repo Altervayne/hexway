@@ -13,16 +13,19 @@ use windows::Win32::System::SystemInformation::GetLocalTime;
 
 // Submodules.
 mod appbar;
+mod deferred_operation;
 mod input;
 mod launch;
 mod message_loop;
 mod metrics;
 mod monitor;
+mod reassert_budget;
 mod session;
+mod system_event;
 mod window;
 
 // Re-exported safe boundary API: the layers above touch these, never windows-rs.
-pub use appbar::{AppbarReservation, reserve_appbar_space};
+pub use appbar::{AppbarReservation, hold_appbar_reasserts, reserve_appbar_space};
 pub use input::{Key, KeyEvent, MouseButton, MouseEvent, PhysicalPoint};
 pub use launch::launch_application;
 pub use message_loop::{
@@ -32,6 +35,7 @@ pub use message_loop::{
 pub use metrics::{CpuLoadSampler, NetworkThroughputSampler, sample_system_memory_load};
 pub use monitor::{Monitor, ScreenRectangle, enumerate_monitors};
 pub use session::lock_workstation;
+pub use system_event::SystemEvent;
 pub use window::{
     PhysicalSize, TimerId, Window, WindowHandle, create_bar_window, create_host_window,
     create_popup_window, enable_per_monitor_dpi_awareness,

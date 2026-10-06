@@ -9,13 +9,15 @@ use std::os::windows::ffi::OsStringExt;
 // -- Windows Imports --
 use windows::Win32::Foundation::{LPARAM, RECT};
 use windows::Win32::Graphics::Gdi::{
-    EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITORINFO, MONITORINFOEXW,
+    EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITOR_DEFAULTTONEAREST, MONITORINFO,
+    MONITORINFOEXW, MonitorFromWindow,
 };
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::WindowsAndMessaging::MONITORINFOF_PRIMARY;
 use windows::core::BOOL;
 
 // -- Crate Imports --
+use super::window::WindowHandle;
 use super::{Error, most_recent_error_code};
 
 // #######################
@@ -93,6 +95,27 @@ pub fn enumerate_monitors() -> Result<Vec<Monitor>, Error> {
         return Err(Error::MonitorEnumerationFailed(most_recent_error_code()));
     }
     Ok(collection.monitors)
+}
+
+impl WindowHandle {
+    /// The work area of the monitor this window sits on (or is nearest to), read
+    /// at the call: it moves with other appbars, the taskbar's auto-hide, and
+    /// display changes, so a stored copy goes stale. `None` when the system
+    /// cannot report it.
+    pub fn monitor_work_area(self) -> Option<ScreenRectangle> {
+        // SAFETY: a valid window; the nearest-monitor flag always yields one.
+        let monitor_handle = unsafe { MonitorFromWindow(self.hwnd(), MONITOR_DEFAULTTONEAREST) };
+        let mut information = MONITORINFO {
+            cbSize: size_of::<MONITORINFO>() as u32,
+            ..Default::default()
+        };
+        // SAFETY: a monitor handle from the system and a correctly sized
+        // MONITORINFO with `cbSize` set.
+        let queried = unsafe { GetMonitorInfoW(monitor_handle, &mut information) };
+        queried
+            .as_bool()
+            .then(|| screen_rectangle_from(information.rcWork))
+    }
 }
 
 /// Accumulates monitors across callback invocations, plus the first failure if

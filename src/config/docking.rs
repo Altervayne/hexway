@@ -88,6 +88,13 @@ impl DockingConfiguration {
             .find(|candidate| names_match(&candidate.monitor_device_name, monitor_device_name))
     }
 
+    /// The device names the file holds a preference for, as written there.
+    pub fn device_names(&self) -> impl Iterator<Item = &str> {
+        self.preferences
+            .iter()
+            .map(|preference| preference.monitor_device_name.as_str())
+    }
+
     /// The preference for a monitor, falling back to the derived default when the
     /// file names no preference for it. The fallback is the bottom edge, with a
     /// bar enabled only on the primary monitor, so a monitor absent from the file
