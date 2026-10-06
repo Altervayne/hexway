@@ -1,5 +1,5 @@
-//! System broadcasts the app acts on, decoded at the host window and held as
-//! pending flags until a handler call can take them. A broadcast is a sent
+//! System broadcasts and worker signals the app acts on, decoded at the host
+//! window and held as pending flags until a handler call can take them. A broadcast is a sent
 //! message, so it can arrive while a handler is already on the stack (inside a
 //! cross-process `SHAppBarMessage`, for one); the re-entrancy guard would drop
 //! it there. Keeping it as a flag delays it to the next top-level handler call
@@ -30,17 +30,33 @@ pub enum SystemEvent {
     /// The display configuration changed (`WM_DISPLAYCHANGE`): a resolution,
     /// a rotation, or a monitor arriving or leaving.
     DisplayChanged,
+    /// A watched settings file changed on disk: a worker's signal.
+    WatchedFilesChanged,
+    /// The settings writer finished a save: a worker's signal.
+    SettingsSaveFinished,
 }
 
 impl SystemEvent {
     /// Every event, in delivery order.
-    const ALL: [SystemEvent; 2] = [SystemEvent::ShellRestarted, SystemEvent::DisplayChanged];
+    const ALL: [SystemEvent; 4] = [
+        SystemEvent::ShellRestarted,
+        SystemEvent::DisplayChanged,
+        SystemEvent::WatchedFilesChanged,
+        SystemEvent::SettingsSaveFinished,
+    ];
 
-    fn bit(self) -> u8 {
+    pub(super) fn bit(self) -> u8 {
         match self {
             SystemEvent::ShellRestarted => 1 << 0,
             SystemEvent::DisplayChanged => 1 << 1,
+            SystemEvent::WatchedFilesChanged => 1 << 2,
+            SystemEvent::SettingsSaveFinished => 1 << 3,
         }
+    }
+
+    /// The event a bit stands for, as a worker's signal carries it.
+    pub(super) fn from_bit(bit: u8) -> Option<SystemEvent> {
+        Self::ALL.into_iter().find(|event| event.bit() == bit)
     }
 }
 
@@ -165,6 +181,20 @@ mod tests {
             pending.events().collect::<Vec<_>>(),
             [SystemEvent::ShellRestarted, SystemEvent::DisplayChanged]
         );
+    }
+
+    #[test]
+    fn every_event_is_delivered_once_in_a_fixed_order_and_its_bit_round_trips() {
+        let pending = SystemEvent::ALL
+            .into_iter()
+            .rev()
+            .chain(SystemEvent::ALL)
+            .fold(PendingSystemEvents::default(), PendingSystemEvents::with);
+        assert_eq!(pending.events().collect::<Vec<_>>(), SystemEvent::ALL);
+        for event in SystemEvent::ALL {
+            assert_eq!(SystemEvent::from_bit(event.bit()), Some(event));
+        }
+        assert_eq!(SystemEvent::from_bit(0), None);
     }
 
     #[test]

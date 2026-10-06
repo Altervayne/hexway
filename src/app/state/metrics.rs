@@ -69,18 +69,34 @@ impl MetricKind {
 // ##################
 
 impl AppState {
-    /// Spawn the background workers and hand each to the supervisor. Each one
+    /// Spawn the background workers and hand each to the supervisor: the
+    /// metrics sampler, the settings writer, and the settings watch. Each one
     /// wakes the host window, which outlives every worker.
     pub fn spawn_workers(&mut self) -> Result<(), Error> {
+        self.spawn_metrics_worker()?;
+        self.spawn_settings_workers()
+    }
+
+    /// Replace the metrics worker after its interval changed. The old one is
+    /// stopped and joined first; a failure is reported and leaves no sampler.
+    pub(super) fn respawn_metrics_worker(&mut self) {
+        self.workers.metrics = None;
+        if let Err(error) = self.spawn_metrics_worker() {
+            eprintln!("hexway: the metrics worker could not restart: {error}");
+        }
+    }
+
+    /// Spawn the system-metrics worker at the settings' sample interval.
+    fn spawn_metrics_worker(&mut self) -> Result<(), Error> {
         // The system metrics are machine-global, so the wakeup goes to the host
         // and each message fans out to every bar in `on_worker_message`; the
         // worker never targets a bar, so it runs whether or not one exists.
         let poster: WorkerPoster = self.host.handle().worker_poster();
 
-        // Read the sampling cadence from the config before the samplers move into
+        // Read the sampling cadence from the settings before the samplers move into
         // the worker closure below; a `Duration` is `Copy`, so this leaves no
         // borrow of `self` outstanding across the spawn.
-        let sample_interval = self.config.monitoring.sample_interval;
+        let sample_interval = self.settings.effective.monitoring.sample_interval;
 
         // Baseline the stateful samplers here on the UI thread, before they move
         // into the worker. CPU and network are deltas between successive readings,
@@ -114,7 +130,7 @@ impl AppState {
 
         let worker = Worker::spawn("system-metrics", sample_interval, sample_and_post)
             .map_err(crate::app::Error::from)?;
-        self.workers.add(worker);
+        self.workers.metrics = Some(worker);
         Ok(())
     }
 }

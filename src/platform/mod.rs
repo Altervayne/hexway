@@ -14,6 +14,7 @@ use windows::Win32::System::SystemInformation::GetLocalTime;
 // Submodules.
 mod appbar;
 mod deferred_operation;
+mod folder_watch;
 mod input;
 mod launch;
 mod message_loop;
@@ -26,6 +27,7 @@ mod window;
 
 // Re-exported safe boundary API: the layers above touch these, never windows-rs.
 pub use appbar::{AppbarReservation, hold_appbar_reasserts, reserve_appbar_space};
+pub use folder_watch::{FolderWatcher, WatchedChanges};
 pub use input::{Key, KeyEvent, MouseButton, MouseEvent, PhysicalPoint};
 pub use launch::launch_application;
 pub use message_loop::{

@@ -1,0 +1,206 @@
+//! The one reconcile: every bar put right against a fresh enumeration and the
+//! settings as they resolve now. A display change and a settings change both
+//! run it, so a bar moves, re-docks, swaps its form, or goes the same way
+//! whatever asked. A settings change that lands while the displays settle, or
+//! while the render device is lost, applies its look at once and leaves the
+//! structure to the reconcile that follows.
+
+// -- Crate Imports --
+use super::AppState;
+use super::bar_instance::BarInstance;
+use super::bar_plan::{BarFate, ExistingBar, plan_bars};
+use super::bar_spec::BarSpec;
+use super::topology::is_render_failure;
+use crate::config::EffectiveBar;
+use crate::platform::{Monitor, enumerate_monitors};
+
+/// What asked for a reconcile.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum ReconcileCause {
+    /// The displays changed, or a lost device put a reconcile off: every bar
+    /// that stays re-asserts from fresh bounds.
+    DisplayChange,
+    /// The settings changed: a bar that stays re-docks only when its edge or
+    /// band changed.
+    SettingsChange,
+}
+
+// ################
+// # Live changes #
+// ################
+
+impl AppState {
+    /// Apply what the settings resolve to now, after a commit or a change on
+    /// disk.
+    pub(super) fn apply_settings_change(&mut self) {
+        if self.topology_settling || self.render_device_lost {
+            self.reconcile_owed = true;
+            if let Ok(monitors) = enumerate_monitors() {
+                self.refresh_settings(&monitors);
+            }
+            if !self.render_device_lost {
+                for bar_instance in &self.bars {
+                    bar_instance.handle.invalidate_all();
+                }
+            }
+            return;
+        }
+        self.reconcile(ReconcileCause::SettingsChange);
+    }
+
+    /// Resolve the settings against `monitors`, respawning the metrics worker
+    /// when its interval changed. Returns whether the look changed.
+    fn refresh_settings(&mut self, monitors: &[Monitor]) -> bool {
+        let previous_interval = self.settings.effective.monitoring.sample_interval;
+        let look_changed = self
+            .settings
+            .resolve(monitors, self.default_bar_monitor.as_deref());
+        if self.settings.effective.monitoring.sample_interval != previous_interval {
+            self.respawn_metrics_worker();
+        }
+        look_changed
+    }
+}
+
+// #############
+// # Reconcile #
+// #############
+
+impl AppState {
+    /// Put every bar right: drop the bars whose screen lost its bar or its
+    /// monitor, re-style and re-dock the ones that stay, then build the bars a
+    /// screen gained. Dropping first frees the space the survivors' query then
+    /// sees. Every bar that changed draws at once, so a staged surface is never
+    /// left undrawn and hit-testing never lags the window. The hub hides first:
+    /// its anchor bar may move or go. An enumeration that fails or reports no
+    /// monitor keeps every bar: sleeping displays and a Remote Desktop switch
+    /// can report nothing for a moment.
+    pub(super) fn reconcile(&mut self, cause: ReconcileCause) {
+        self.reconcile_owed = false;
+        self.hide_hub();
+        let monitors = match enumerate_monitors() {
+            Ok(monitors) if !monitors.is_empty() => monitors,
+            Ok(_) => {
+                eprintln!("hexway: no monitor reported; keeping every bar");
+                return;
+            }
+            Err(error) => {
+                eprintln!("hexway: monitor enumeration failed: {error}; keeping every bar");
+                return;
+            }
+        };
+        let look_changed = self.refresh_settings(&monitors);
+
+        let plan = {
+            let existing: Vec<ExistingBar> = self
+                .bars
+                .iter()
+                .map(|bar_instance| ExistingBar {
+                    monitor_device_name: &bar_instance.monitor_device_name,
+                })
+                .collect();
+            plan_bars(&existing, &monitors, &self.settings.effective.bars)
+        };
+
+        let mut survivors = Vec::with_capacity(self.bars.len());
+        for (bar_instance, fate) in std::mem::take(&mut self.bars)
+            .into_iter()
+            .zip(plan.existing)
+        {
+            match fate {
+                BarFate::Keep { monitor_index, bar } => {
+                    survivors.push((bar_instance, monitor_index, bar));
+                }
+                // Dropping releases the reservation, then destroys the window.
+                BarFate::Remove => drop(bar_instance),
+            }
+        }
+        let mut touched = Vec::with_capacity(survivors.len());
+        for (bar_instance, monitor_index, bar) in &mut survivors {
+            let change = match bar_instance.restyle(BarSpec::from_effective(bar)) {
+                Ok(change) => change,
+                Err(error) => {
+                    // The bar keeps its old spec; the owed reconcile tries again.
+                    self.reconcile_owed = true;
+                    self.note_render_failure("bar restyle failed", &error);
+                    touched.push(true);
+                    continue;
+                }
+            };
+            let redock = cause == ReconcileCause::DisplayChange || change.redock;
+            if redock {
+                // The window's own DPI, not the monitor's: when the window's
+                // `WM_DPICHANGED` arrives later, its resize must still see a DPI
+                // change, or it only resizes the surface and leaves the bar off
+                // its reservation.
+                let dpi = bar_instance.handle.dpi();
+                if let Err(error) = bar_instance.reassert_at(monitors[*monitor_index].bounds, dpi) {
+                    self.note_render_failure("surface resize failed", &error);
+                }
+            }
+            touched.push(redock || change.is_any());
+        }
+        self.bars = survivors
+            .into_iter()
+            .map(|(bar_instance, _, _)| bar_instance)
+            .collect();
+
+        for (index, was_touched) in touched.into_iter().enumerate() {
+            if was_touched {
+                self.draw_bar_now(index);
+            } else if look_changed {
+                self.bars[index].handle.invalidate_all();
+            }
+        }
+        for bar in plan.add {
+            // A lost device cannot back a new bar: the reconcile the recovery
+            // runs builds it once the device is back.
+            if self.render_device_lost {
+                self.reconcile_owed = true;
+                continue;
+            }
+            self.add_bar(&monitors[bar.screen_index], &bar);
+        }
+    }
+
+    /// Build a bar a screen gained and draw it; it shows with that frame. A
+    /// failure is
+    /// reported and skipped: the other bars stay up. A render failure goes to
+    /// the device-lost check, and the bar is owed to the reconcile that follows
+    /// a recovery.
+    fn add_bar(&mut self, monitor: &Monitor, bar: &EffectiveBar) {
+        match BarInstance::new(&self.render_device, monitor, BarSpec::from_effective(bar)) {
+            Ok(bar_instance) => {
+                self.bars.push(bar_instance);
+                self.draw_bar_now(self.bars.len() - 1);
+            }
+            Err(error) if is_render_failure(&error) => {
+                self.reconcile_owed = true;
+                self.note_render_failure("bar surface creation failed", &error);
+            }
+            Err(error) => eprintln!(
+                "hexway: bar for {} could not be built: {error}",
+                monitor.device_name
+            ),
+        }
+    }
+
+    /// Draw one bar now, in the handler that changed it, instead of waiting for
+    /// a paint. A bar not yet on screen shows with the first frame that draws;
+    /// one whose frame fails stays hidden, and the clock tries it again.
+    pub(super) fn draw_bar_now(&mut self, index: usize) {
+        if self.render_device_lost {
+            return;
+        }
+        let text_core = self.render_device.text_core();
+        let bar_instance = &mut self.bars[index];
+        match bar_instance.draw(text_core, &self.settings.palette) {
+            Ok(()) if !bar_instance.shown => {
+                bar_instance.window.show();
+                bar_instance.shown = true;
+            }
+            Ok(()) => {}
+            Err(error) => self.note_render_failure("frame draw failed", &error),
+        }
+    }
+}

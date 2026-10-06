@@ -44,7 +44,7 @@ impl AppState {
         let mut outcome = Ok(());
         for index in 0..self.bars.len() {
             let renewed = self.bars[index].renew();
-            self.bars[index].handle.invalidate_all();
+            self.draw_bar_now(index);
             match renewed {
                 Ok(()) => {}
                 Err(Error::Render(error)) => self

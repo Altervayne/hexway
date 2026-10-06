@@ -11,6 +11,10 @@ use std::sync::mpsc::{RecvTimeoutError, Sender, channel};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
+// -- Crate Imports --
+use super::settings_writer::SettingsWriter;
+use crate::platform::FolderWatcher;
+
 // ##########
 // # Worker #
 // ##########
@@ -89,25 +93,28 @@ impl Drop for Worker {
 // # Worker supervisor #
 // #####################
 
-/// Owns the set of running workers. Dropping it drops every `Worker`, which
-/// stops and joins each in turn, so whatever holds the supervisor gets clean
-/// worker shutdown for free on every exit path, including an error unwinding out
-/// of the run loop.
+/// Owns the running workers, one named slot each, so a worker can be replaced
+/// while the others run. Dropping it stops and joins each in turn, so whatever
+/// holds the supervisor gets clean worker shutdown for free on every exit path,
+/// including an error unwinding out of the run loop. Every worker posts only to
+/// the host, which outlives the supervisor.
 pub struct WorkerSupervisor {
-    workers: Vec<Worker>,
+    /// The system-metrics sampler, replaced when its interval changes.
+    pub metrics: Option<Worker>,
+    /// The watch on the settings folder.
+    pub settings_watch: Option<FolderWatcher>,
+    /// The thread that saves `settings.ini`. Dropped after the watch, so a save
+    /// in progress finishes before the app goes.
+    pub settings_writer: Option<SettingsWriter>,
 }
 
 impl WorkerSupervisor {
     pub fn new() -> WorkerSupervisor {
         WorkerSupervisor {
-            workers: Vec::new(),
+            metrics: None,
+            settings_watch: None,
+            settings_writer: None,
         }
-    }
-
-    /// Take ownership of a spawned worker, so it lives (and is stopped and
-    /// joined) with the supervisor.
-    pub fn add(&mut self, worker: Worker) {
-        self.workers.push(worker);
     }
 }
 

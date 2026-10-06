@@ -21,6 +21,10 @@ windows = { version = "0.62", features = [
     # -- Session actions --
     # `LockWorkStation` for the command hub's Lock quick action.
     "Win32_System_Shutdown",
+    # -- Settings watcher --
+    # `FindFirstChangeNotificationW` and its next/close calls, so hand edits to
+    # settings.ini and config.ini apply while Hexway runs.
+    "Win32_Storage_FileSystem",
     # -- Monitor enumeration --
     "Win32_Graphics_Gdi",
     # -- System metrics --

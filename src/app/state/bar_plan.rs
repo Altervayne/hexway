@@ -1,9 +1,12 @@
 //! Which bars the connected monitors should have: a pure plan from the bars that
-//! exist, the monitors connected now, and the docking preferences. Startup plans
-//! from no bars, so startup and a display change share one path.
+//! exist, the monitors connected now, and the bars the settings resolve to. A
+//! bar is its screen, so a bar whose screen still wants one is kept with its new
+//! keys, whatever its edge was; only a screen that lost its bar or its monitor
+//! drops one. Startup plans from no bars, so startup, a display change, and a
+//! settings change share one path.
 
 // -- Crate Imports --
-use crate::config::{DockEdge, DockingConfiguration};
+use crate::config::EffectiveBar;
 use crate::platform::Monitor;
 
 // ############
@@ -13,74 +16,66 @@ use crate::platform::Monitor;
 /// An existing bar, as the plan sees it.
 pub(super) struct ExistingBar<'bar> {
     pub(super) monitor_device_name: &'bar str,
-    pub(super) edge: DockEdge,
 }
 
 /// What becomes of one existing bar.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum BarFate {
-    /// The bar stays, re-asserted against the monitor at this index.
-    Keep { monitor_index: usize },
-    /// The bar goes: its monitor is gone, its bar is disabled, or its edge
-    /// changed (it comes back as a planned bar).
+    /// The bar stays on the monitor at this index, taking these keys: re-docked
+    /// when its edge or band changed, re-styled when its form did.
+    Keep {
+        monitor_index: usize,
+        bar: EffectiveBar,
+    },
+    /// The bar goes: its monitor is gone, or its screen no longer has a bar.
     Remove,
 }
 
 /// The plan: one fate per existing bar, in the same order, then the bars to
-/// build, each as a monitor index and the edge it docks to. A fate per position,
-/// rather than a list of indices to remove, means applying it never shifts the
-/// index of a bar not yet visited.
-#[derive(Debug, Default, PartialEq, Eq)]
+/// build. A fate per position, rather than a list of indices to remove, means
+/// applying it never shifts the index of a bar not yet visited.
+#[derive(Debug, Default, PartialEq)]
 pub(super) struct BarPlan {
     pub(super) existing: Vec<BarFate>,
-    pub(super) add: Vec<(usize, DockEdge)>,
+    pub(super) add: Vec<EffectiveBar>,
 }
 
-/// Plan the bars for `monitors`. Bars and monitors match by device name, the key
-/// the config uses. A monitor the config does not name gets a bar only when it is
-/// `default_bar_monitor`, the monitor that was primary at startup, so the default
-/// bar does not follow a primary change made while Hexway runs.
+/// Plan the bars for `monitors`, given `bars` resolved against those same
+/// monitors. Existing bars match their monitor by device name, ignoring case;
+/// a second bar for one screen is removed.
 pub(super) fn plan_bars(
     existing: &[ExistingBar],
     monitors: &[Monitor],
-    docking: &DockingConfiguration,
-    default_bar_monitor: Option<&str>,
+    bars: &[EffectiveBar],
 ) -> BarPlan {
-    let wanted_edge = |monitor: &Monitor| -> Option<DockEdge> {
-        let is_default_monitor =
-            default_bar_monitor.is_some_and(|name| name.eq_ignore_ascii_case(&monitor.device_name));
-        let preference = docking.preference_or_default(&monitor.device_name, is_default_monitor);
-        preference.enabled.then_some(preference.edge)
-    };
-
     let mut plan = BarPlan::default();
-    let mut monitor_has_bar = vec![false; monitors.len()];
-    for bar in existing {
+    let mut screen_has_bar = vec![false; monitors.len()];
+    for existing_bar in existing {
         let matched = monitors.iter().position(|monitor| {
             monitor
                 .device_name
-                .eq_ignore_ascii_case(bar.monitor_device_name)
+                .eq_ignore_ascii_case(existing_bar.monitor_device_name)
         });
-        let fate = match matched {
-            Some(monitor_index)
-                if !monitor_has_bar[monitor_index]
-                    && wanted_edge(&monitors[monitor_index]) == Some(bar.edge) =>
-            {
-                monitor_has_bar[monitor_index] = true;
-                BarFate::Keep { monitor_index }
+        let wanted = matched
+            .filter(|monitor_index| !screen_has_bar[*monitor_index])
+            .and_then(|monitor_index| bars.iter().find(|bar| bar.screen_index == monitor_index));
+        let fate = match wanted {
+            Some(bar) => {
+                screen_has_bar[bar.screen_index] = true;
+                BarFate::Keep {
+                    monitor_index: bar.screen_index,
+                    bar: *bar,
+                }
             }
-            _ => BarFate::Remove,
+            None => BarFate::Remove,
         };
         plan.existing.push(fate);
     }
 
-    for (monitor_index, monitor) in monitors.iter().enumerate() {
-        if monitor_has_bar[monitor_index] {
-            continue;
-        }
-        if let Some(edge) = wanted_edge(monitor) {
-            plan.add.push((monitor_index, edge));
-        }
-    }
+    plan.add = bars
+        .iter()
+        .filter(|bar| !screen_has_bar.get(bar.screen_index).copied().unwrap_or(true))
+        .copied()
+        .collect();
     plan
 }

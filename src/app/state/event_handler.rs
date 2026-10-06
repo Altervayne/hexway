@@ -28,14 +28,15 @@ impl WindowEventHandler for AppState {
         // through a single `&mut self` accessor would not compile. The hub is
         // checked after the bars; a paint for its window draws its list.
         let text_core = self.render_device.text_core();
+        let palette = &self.settings.palette;
         let drawn =
             if let Some(bar_instance) = self.bars.iter_mut().find(|bar| bar.handle == window) {
                 bar_instance
-                    .draw(text_core)
+                    .draw(text_core, palette)
                     .map_err(|error| ("frame draw failed", error))
             } else if window == self.hub.handle {
                 self.hub
-                    .draw(text_core)
+                    .draw(text_core, palette)
                     .map_err(|error| ("hub draw failed", error))
             } else {
                 Ok(())
@@ -48,8 +49,14 @@ impl WindowEventHandler for AppState {
     fn on_timer(&mut self, window: WindowHandle, timer: TimerId) {
         match route_timer_tick(window == self.host.handle(), timer) {
             TimerTick::Clock => {
-                for bar_instance in &self.bars {
-                    bar_instance.handle.invalidate_all();
+                // A bar whose first frame failed is hidden and gets no paints:
+                // it draws here instead, and shows once a frame succeeds.
+                for index in 0..self.bars.len() {
+                    if self.bars[index].shown {
+                        self.bars[index].handle.invalidate_all();
+                    } else {
+                        self.draw_bar_now(index);
+                    }
                 }
             }
             TimerTick::ShellRenewalRetry => self.retry_shell_renewal(),
@@ -63,6 +70,8 @@ impl WindowEventHandler for AppState {
         match event {
             SystemEvent::ShellRestarted => self.renew_after_shell_restart(),
             SystemEvent::DisplayChanged => self.begin_topology_settle(),
+            SystemEvent::WatchedFilesChanged => self.on_watched_files_changed(),
+            SystemEvent::SettingsSaveFinished => self.on_settings_save_finished(),
         }
     }
 
@@ -161,22 +170,31 @@ impl WindowEventHandler for AppState {
 
     fn on_resize(&mut self, window: WindowHandle, physical_size: PhysicalSize, dpi: u32) {
         // The hub is checked before the bars: its surface simply resizes to the new
-        // client size and repaints. It carries no appbar reservation, so none of
-        // the bar's DPI/reserve dance applies.
+        // client size and draws. It carries no appbar reservation, so none of the
+        // bar's DPI/reserve dance applies. A resized surface is staged, so it
+        // draws now rather than at the next paint.
         if window == self.hub.handle {
             let resized = self.hub.surface.resize(physical_size, dpi);
             self.hub.dpi = dpi;
             if let Err(error) = resized {
                 self.note_render_failure("hub surface resize failed", &error);
             }
-            window.invalidate_all();
+            if !self.render_device_lost {
+                let drawn = self
+                    .hub
+                    .draw(self.render_device.text_core(), &self.settings.palette);
+                if let Err(error) = drawn {
+                    self.note_render_failure("hub draw failed", &error);
+                }
+            }
             return;
         }
 
         let settling = self.topology_settling;
-        let Some(bar_instance) = self.bar_for(window) else {
+        let Some(index) = self.bars.iter().position(|bar| bar.handle == window) else {
             return;
         };
+        let bar_instance = &mut self.bars[index];
 
         // While the displays settle, the stored bounds may name a monitor that is
         // gone, so only the surface follows the window; the reconcile re-asserts
@@ -196,8 +214,7 @@ impl WindowEventHandler for AppState {
         if let Err(error) = resized {
             self.note_render_failure("surface resize failed", &error);
         }
-        // Repaint the freshly sized surface (posts WM_PAINT; no nested dispatch).
-        window.invalidate_all();
+        self.draw_bar_now(index);
     }
 }
 

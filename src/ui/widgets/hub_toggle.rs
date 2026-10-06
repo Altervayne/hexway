@@ -5,8 +5,9 @@
 //! anchors to this button.
 
 // -- Crate Imports --
+use crate::render::theme::Palette;
 use crate::render::{
-    Color, Error as RenderError, LogicalRect, LogicalSize, MeasureContext, RenderContext,
+    Error as RenderError, LogicalRect, LogicalSize, MeasureContext, RenderContext,
     TextAlignment, TextStyle,
 };
 use crate::ui::widget::{Widget, WidgetAction, WidgetState};
@@ -45,12 +46,13 @@ impl Widget for HubToggleButton {
         context: &mut RenderContext<'_>,
         bounds: LogicalRect,
         state: WidgetState,
+        palette: &Palette,
     ) -> Result<(), RenderError> {
         // Light up in the accent while the pointer engages the button.
         let color = if state.hovered || state.pressed {
-            Color::ACCENT
+            palette.accent
         } else {
-            Color::TEXT
+            palette.text_primary
         };
         context.draw_text(
             TOGGLE_LABEL,

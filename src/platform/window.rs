@@ -21,8 +21,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
     CS_HREDRAW, CS_VREDRAW, CreateWindowExW, DestroyWindow, GWLP_USERDATA, GetWindowLongPtrW,
     GetWindowRect, HWND_TOPMOST, IDC_ARROW, KillTimer, LoadCursorW, RegisterClassExW, SW_HIDE,
     SW_SHOW, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SetForegroundWindow, SetTimer, SetWindowLongPtrW,
-    SetWindowPos, ShowWindow, WINDOW_EX_STYLE, WNDCLASSEXW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
-    WS_EX_TOPMOST, WS_POPUP,
+    SetWindowPos, ShowWindow, WINDOW_EX_STYLE, WNDCLASSEXW, WS_EX_NOACTIVATE,
+    WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
 use windows::core::{PCWSTR, w};
 
@@ -232,11 +232,14 @@ impl Drop for Window {
 /// Create the undecorated, no-activate, top-most tool-window bar at `placement`
 /// (physical pixels). Top-most like the shell's own taskbar, so a dragged window
 /// passes under it; the appbar steps it out of that band while a fullscreen
-/// window is open. The window is shown separately via `Window::show`.
+/// window is open. The window is shown separately via `Window::show`. It has no
+/// redirection surface: it shows only what its composition visual holds, so a
+/// translucent surface lets the desktop through, and it is shown only once its
+/// surface has drawn a frame.
 pub fn create_bar_window(placement: ScreenRectangle) -> Result<Window, Error> {
     create_hexway_window(
         WindowRole::Bar,
-        WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST,
+        WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST | WS_EX_NOREDIRECTIONBITMAP,
         w!("Hexway"),
         placement,
     )
@@ -249,11 +252,13 @@ pub fn create_bar_window(placement: ScreenRectangle) -> Result<Window, Error> {
 /// `WS_EX_TOPMOST` (it floats over everything); it is deliberately NOT layered, so
 /// it does not fight the DirectComposition target. It is shown via
 /// `Window::show_activated`, and it NEVER registers an appbar: a popup reserves
-/// no screen space, so its `WindowState.appbar` stays `None`.
+/// no screen space, so its `WindowState.appbar` stays `None`. Like the bar it
+/// has no redirection surface, a style that cannot be added after creation, so a
+/// translucent surface stays possible.
 pub fn create_popup_window(placement: ScreenRectangle) -> Result<Window, Error> {
     create_hexway_window(
         WindowRole::Popup,
-        WS_EX_TOOLWINDOW | WS_EX_TOPMOST,
+        WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOREDIRECTIONBITMAP,
         w!("Hexway Command Hub"),
         placement,
     )

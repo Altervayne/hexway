@@ -11,12 +11,15 @@ use std::fmt::{self, Display, Formatter};
 mod color;
 mod device;
 mod geometry;
+mod opacity;
 mod surface;
 mod text;
+pub mod theme;
 
 // Re-exported render API consumed by `app` and the bar drawing in `ui`.
-pub use color::Color;
+
 pub use device::RenderDevice;
+pub use opacity::SurfaceOpacity;
 pub use surface::{RenderContext, WindowSurface};
 pub use text::{MeasureContext, TextAlignment, TextCore, TextStyle};
 

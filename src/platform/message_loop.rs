@@ -49,12 +49,14 @@ use super::{Error, most_recent_error_code};
 // `APPBAR_CALLBACK_MESSAGE` is the appbar's own notification channel;
 // `WORKER_MESSAGE` is the seam a background worker posts to;
 // `APPBAR_REASSERT_MESSAGE` is the re-assert a layout change posts to a bar;
-// `DEFERRED_OPERATION_MESSAGE` runs the operations queued outside the handler.
+// `DEFERRED_OPERATION_MESSAGE` runs the operations queued outside the handler;
+// `WATCH_SIGNAL_MESSAGE` is a worker's signal noted as a pending event.
 
 pub(super) const APPBAR_CALLBACK_MESSAGE: u32 = WM_APP + 0x0001;
 const WORKER_MESSAGE: u32 = WM_APP + 0x0002;
 pub(super) const APPBAR_REASSERT_MESSAGE: u32 = WM_APP + 0x0003;
 pub(super) const DEFERRED_OPERATION_MESSAGE: u32 = WM_APP + 0x0004;
+const WATCH_SIGNAL_MESSAGE: u32 = WM_APP + 0x0005;
 
 /// `WM_MOUSELEAVE`, defined locally. Its `windows` binding lives behind a
 /// UI-controls feature this crate does not pull in, while the value itself is a
@@ -122,6 +124,20 @@ impl WorkerPoster {
         // invalid `window` returns an error instead of causing undefined
         // behaviour, so reconstructing the handle from bits is sound.
         let posted = unsafe { PostMessageW(Some(window), WORKER_MESSAGE, wparam, lparam) };
+        posted.map_err(|_| WakeupPostError)
+    }
+
+    /// Signal the target window with an event it delivers as a pending system
+    /// event: after the handler call in progress, never inside one, so the
+    /// re-entrancy guard can never drop it the way it drops a nested
+    /// `WORKER_MESSAGE`. Signals of one event not yet delivered coalesce. Only
+    /// the host acts on a signal.
+    pub fn post_signal(&self, event: SystemEvent) -> Result<(), WakeupPostError> {
+        let window = HWND(self.target_window as *mut core::ffi::c_void);
+        let wparam = WPARAM(usize::from(event.bit()));
+        // SAFETY: as in `post`, the call only enqueues; an invalid window fails
+        // the post.
+        let posted = unsafe { PostMessageW(Some(window), WATCH_SIGNAL_MESSAGE, wparam, LPARAM(0)) };
         posted.map_err(|_| WakeupPostError)
     }
 }
@@ -317,8 +333,9 @@ pub(super) extern "system" fn window_procedure(
     match message {
         WM_PAINT => {
             let mut paint = PAINTSTRUCT::default();
-            // SAFETY: a valid window; BeginPaint/EndPaint bracket the cycle and
-            // the class background brush erases to the blank bar.
+            // SAFETY: a valid window. With no redirection surface the class brush
+            // paints nothing visible; the pair still validates the region, without
+            // which `WM_PAINT` would repeat forever.
             unsafe {
                 let _ = BeginPaint(window, &mut paint);
             }
@@ -505,6 +522,10 @@ pub(super) extern "system" fn window_procedure(
             handle_appbar_reassert(window);
             LRESULT(0)
         }
+        WATCH_SIGNAL_MESSAGE => match SystemEvent::from_bit(wparam.0 as u8) {
+            Some(event) => receive_system_broadcast(window, event, message, wparam, lparam),
+            None => LRESULT(0),
+        },
         DEFERRED_OPERATION_MESSAGE => {
             // Deliberately not inside `with_current_handler`: the operations run
             // with no handler on the stack, so what they pump is handled.
@@ -584,9 +605,9 @@ fn mouse_position_from(lparam: LPARAM) -> PhysicalPoint {
     }
 }
 
-/// Note a system broadcast received by the host and deliver it now when no
-/// handler is on the stack. Every other window hears the same broadcast and
-/// leaves it to the default processing.
+/// Note a system broadcast or worker signal received by the host and deliver it
+/// now when no handler is on the stack. Every other window hears the same
+/// broadcast and leaves it to the default processing.
 fn receive_system_broadcast(
     window: HWND,
     event: SystemEvent,
@@ -624,7 +645,7 @@ fn free_window_state(window: HWND) {
 mod tests {
     use super::{
         APPBAR_CALLBACK_MESSAGE, APPBAR_REASSERT_MESSAGE, DEFERRED_OPERATION_MESSAGE,
-        WORKER_MESSAGE,
+        WATCH_SIGNAL_MESSAGE, WORKER_MESSAGE,
     };
     use windows::Win32::UI::WindowsAndMessaging::WM_APP;
 
@@ -635,6 +656,7 @@ mod tests {
             WORKER_MESSAGE,
             APPBAR_REASSERT_MESSAGE,
             DEFERRED_OPERATION_MESSAGE,
+            WATCH_SIGNAL_MESSAGE,
         ];
         for (index, message) in reserved.iter().enumerate() {
             assert!(*message >= WM_APP && *message < 0xC000);

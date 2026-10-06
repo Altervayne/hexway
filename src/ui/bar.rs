@@ -11,7 +11,8 @@ use std::rc::Rc;
 use super::layout::{Orientation, WidgetPath, Zone, place_widgets};
 use super::widget::{Widget, WidgetAction, WidgetState};
 use super::widgets::{Clock, HubToggleButton, MetricReadout, MetricSample, SharedMetric};
-use crate::config::DockEdge;
+use crate::config::{BarForm, DockEdge};
+use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, LogicalPoint, LogicalRect, MeasureContext, RenderContext};
 
 // #################
@@ -73,6 +74,8 @@ impl InteractionState {
 
 pub struct Bar {
     orientation: Orientation,
+    /// Whether the bar is one strip or islands on a transparent band.
+    form: BarForm,
     start_widgets: Vec<Box<dyn Widget>>,
     center_widgets: Vec<Box<dyn Widget>>,
     end_widgets: Vec<Box<dyn Widget>>,
@@ -107,7 +110,7 @@ impl Bar {
     /// and network readouts in the Center zone (in that reading order), and a clock
     /// in the End zone (the conventional clock position). The configured launchers
     /// live inside the hub, so the bar does not need the launcher config.
-    pub fn new(edge: DockEdge) -> Bar {
+    pub fn new(edge: DockEdge, form: BarForm) -> Bar {
         // Create the three shared metric cells here: the bar keeps the writer end
         // of each in its fields and moves a clone of each into the matching
         // readout, so a later typed setter is visible to that widget's next draw.
@@ -123,6 +126,7 @@ impl Bar {
 
         let mut bar = Bar {
             orientation: Orientation::from(edge),
+            form,
             start_widgets: Vec::new(),
             center_widgets: Vec::new(),
             end_widgets: Vec::new(),
@@ -137,6 +141,17 @@ impl Bar {
         bar.add_widget(Zone::Center, Box::new(network_readout));
         bar.add_widget(Zone::End, Box::new(Clock::new()));
         bar
+    }
+
+    /// Take a new edge and form after a settings change. The orientation follows
+    /// the edge, and hover, press, and the hit-test cache are dropped: they
+    /// belong to a layout that is gone. The metric cells are kept, so the
+    /// readouts keep their last samples.
+    pub fn apply(&mut self, edge: DockEdge, form: BarForm) {
+        self.orientation = Orientation::from(edge);
+        self.form = form;
+        self.interaction = InteractionState::default();
+        self.placement.clear();
     }
 
     /// Store the latest CPU-load sample for its readout to show on the next paint.
@@ -176,11 +191,14 @@ impl Bar {
 
     /// Draw the bar's widgets: measure and place them for the bar's current
     /// logical size, record the placement for hit-testing, then draw each within
-    /// its assigned bounds and interaction state.
+    /// its assigned bounds and interaction state, in the colours of `palette`.
+    /// Islands set each widget on a raised plate of its own; the band around
+    /// them stays clear.
     pub fn draw(
         &mut self,
         context: &mut RenderContext<'_>,
         measure_context: &MeasureContext<'_>,
+        palette: &Palette,
     ) -> Result<(), RenderError> {
         let placed = place_widgets(
             self.orientation,
@@ -200,7 +218,10 @@ impl Bar {
 
         for placement in placed {
             let state = self.interaction.state_for(placement.path);
-            placement.widget.draw(context, placement.bounds, state)?;
+            if self.form == BarForm::Islands {
+                context.fill_rect(placement.bounds, palette.surface_raised)?;
+            }
+            placement.widget.draw(context, placement.bounds, state, palette)?;
         }
 
         self.placement = refreshed_placement;

@@ -4,7 +4,7 @@
 //! (left/right edges) alike.
 
 // -- Crate Imports --
-use crate::config::DockEdge;
+use crate::config::{BarWidth, DockEdge};
 use crate::render::{LogicalRect, LogicalSize, MeasureContext};
 use crate::ui::widget::Widget;
 
@@ -14,6 +14,23 @@ use crate::ui::widget::Widget;
 // ===================
 const EDGE_PADDING: f32 = 8.0;
 const WIDGET_GAP: f32 = 8.0;
+
+// ===================
+//  The band of a left or right bar, by width class, in DIPs. A vertical bar
+//  never takes a thickness.
+// ===================
+const SLIM_VERTICAL_BAND: f32 = 56.0;
+const WIDE_VERTICAL_BAND: f32 = 240.0;
+
+/// The cross-axis size of a bar's band, in DIPs: its thickness on a top or
+/// bottom edge, its width class on a left or right one.
+pub fn band_thickness(edge: DockEdge, thickness_logical_pixels: f32, width: BarWidth) -> f32 {
+    match (edge.is_horizontal(), width) {
+        (true, _) => thickness_logical_pixels,
+        (false, BarWidth::Slim) => SLIM_VERTICAL_BAND,
+        (false, BarWidth::Wide) => WIDE_VERTICAL_BAND,
+    }
+}
 
 // ###############
 // # Orientation #
@@ -246,5 +263,27 @@ fn clamp_cross(
             width: size.width.min(bar_cross_extent),
             height: size.height,
         },
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::band_thickness;
+    use crate::config::{BarWidth, DockEdge};
+
+    #[test]
+    fn a_vertical_band_takes_its_width_class_and_never_the_thickness() {
+        for width in [BarWidth::Slim, BarWidth::Wide] {
+            assert_eq!(band_thickness(DockEdge::Top, 40.0, width), 40.0);
+            assert_eq!(band_thickness(DockEdge::Bottom, 48.0, width), 48.0);
+        }
+        for edge in [DockEdge::Left, DockEdge::Right] {
+            assert_eq!(band_thickness(edge, 48.0, BarWidth::Slim), 56.0);
+            assert_eq!(band_thickness(edge, 32.0, BarWidth::Wide), 240.0);
+        }
     }
 }

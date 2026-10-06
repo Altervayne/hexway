@@ -3,7 +3,7 @@
 //! into the file.
 
 // -- Crate Imports --
-use crate::config::DockingConfiguration;
+use crate::config::ConfigFile;
 use crate::platform::Monitor;
 
 // ##############################
@@ -13,11 +13,13 @@ use crate::platform::Monitor;
 /// The stderr line for monitor sections that match no connected monitor, with
 /// the connected device names to copy from. `None` when every section matches.
 pub(super) fn unmatched_monitor_report(
-    docking: &DockingConfiguration,
+    config_file: &ConfigFile,
     monitors: &[Monitor],
 ) -> Option<String> {
-    let unmatched: Vec<String> = docking
-        .device_names()
+    let unmatched: Vec<String> = config_file
+        .screens
+        .iter()
+        .map(|section| section.device_name.as_str())
         .filter(|name| {
             !monitors
                 .iter()
@@ -51,7 +53,7 @@ pub(super) fn unmatched_monitor_report(
 #[cfg(test)]
 mod tests {
     use super::unmatched_monitor_report;
-    use crate::config::{DockEdge, DockingConfiguration, MonitorDockingPreference};
+    use crate::config::{ConfigFile, ScreenSection};
     use crate::platform::{Monitor, ScreenRectangle};
 
     const FIRST: &str = r"\\.\DISPLAY1";
@@ -74,16 +76,14 @@ mod tests {
         }
     }
 
-    fn docking_with(device_names: &[&str]) -> DockingConfiguration {
-        let mut docking = DockingConfiguration::new();
-        for device_name in device_names {
-            docking.set_preference(MonitorDockingPreference::new(
-                (*device_name).to_owned(),
-                DockEdge::Top,
-                true,
-            ));
+    fn docking_with(device_names: &[&str]) -> ConfigFile {
+        ConfigFile {
+            screens: device_names
+                .iter()
+                .map(|device_name| ScreenSection::new((*device_name).to_owned()))
+                .collect(),
+            ..ConfigFile::default()
         }
-        docking
     }
 
     #[test]

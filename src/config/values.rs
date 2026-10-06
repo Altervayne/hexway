@@ -84,6 +84,28 @@ pub(super) fn clamp_reported<Number: PartialOrd + Display + Copy>(
     clamped
 }
 
+/// Report every key a section does not know.
+pub(super) fn report_unknown_keys(
+    section: &IniSection,
+    known_keys: &[&str],
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    for entry in section.entries() {
+        if !known_keys
+            .iter()
+            .any(|known_key| entry.key.eq_ignore_ascii_case(known_key))
+        {
+            diagnostics.push(Diagnostic::new(
+                entry.line_number,
+                DiagnosticKind::UnknownKey {
+                    section: section.name.clone(),
+                    key: entry.key.clone(),
+                },
+            ));
+        }
+    }
+}
+
 /// A section's value for a key, but only when it is present and non-blank.
 pub(super) fn non_empty_value(section: &IniSection, key: &str) -> Option<String> {
     section

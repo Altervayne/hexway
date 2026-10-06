@@ -4,12 +4,13 @@
 // -- Crate Imports --
 use super::hub_lifecycle::build_hub_items;
 use super::placement::{HUB_HEIGHT_LOGICAL, HUB_WIDTH_LOGICAL};
-use crate::config::AppConfig;
+use crate::config::EffectiveSettings;
 use crate::error::Error;
 use crate::platform::{
     Monitor, PhysicalSize, ScreenRectangle, Window, WindowHandle, create_popup_window,
 };
-use crate::render::{DpiScale, RenderDevice, TextCore, WindowSurface};
+use crate::render::theme::Palette;
+use crate::render::{DpiScale, RenderDevice, SurfaceOpacity, TextCore, WindowSurface};
 use crate::ui::Hub;
 
 // ################
@@ -36,7 +37,7 @@ impl HubInstance {
     pub(super) fn new(
         render_device: &RenderDevice,
         monitors: &[Monitor],
-        config: &AppConfig,
+        settings: &EffectiveSettings,
     ) -> Result<HubInstance, Error> {
         // Seed against the primary monitor (or the first, if none is flagged
         // primary), whichever the hub is most likely to first open on.
@@ -58,22 +59,28 @@ impl HubInstance {
         };
 
         let window = create_popup_window(placement)?;
-        let surface = render_device.create_window_surface(window.handle(), physical_size, dpi)?;
+        let surface = render_device.create_window_surface(
+            window.handle(),
+            physical_size,
+            dpi,
+            SurfaceOpacity::Opaque,
+        )?;
         let handle = window.handle();
 
         Ok(HubInstance {
             handle,
             surface,
-            hub: Hub::new(build_hub_items(config)),
+            hub: Hub::new(build_hub_items(settings, None)),
             visible: false,
             dpi,
             window,
         })
     }
 
-    pub(super) fn draw(&mut self, text_core: &TextCore) -> Result<(), Error> {
+    pub(super) fn draw(&mut self, text_core: &TextCore, palette: &Palette) -> Result<(), Error> {
         let hub = &mut self.hub;
-        self.surface.draw(text_core, |context| hub.draw(context))?;
+        self.surface
+            .draw(text_core, palette.surface_base, |context| hub.draw(context, palette))?;
         Ok(())
     }
 }

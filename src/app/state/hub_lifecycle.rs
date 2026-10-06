@@ -4,7 +4,7 @@
 // -- Crate Imports --
 use super::AppState;
 use super::placement::hub_placement;
-use crate::config::AppConfig;
+use crate::config::{BarForm, BarStyle, EffectiveSettings, LookKey, LookPreset};
 use crate::platform::{PhysicalSize, WindowHandle};
 use crate::render::LogicalRect;
 use crate::ui::{HubItem, QuickAction, WidgetAction};
@@ -17,22 +17,28 @@ impl AppState {
     /// Open the hub anchored to the Start button of the bar it was clicked on. The
     /// `anchor` is that button's bar-local rectangle; without it there is nothing
     /// to place against. The popup is repositioned, resized, filled from the
-    /// current config, shown activated, and given keyboard focus.
+    /// current settings, drawn, and only then shown activated and given keyboard
+    /// focus, so its first frame on screen is this open's list.
     pub(super) fn open_hub(&mut self, bar_window: WindowHandle, anchor: Option<LogicalRect>) {
         let Some(anchor) = anchor else {
             return;
         };
+        // A lost device cannot draw the hub, and an undrawn hub shows nothing.
+        if self.render_device_lost {
+            return;
+        }
         // Read the owning bar's geometry as plain values, so its borrow ends before
         // the hub is mutated below.
-        let Some((dpi, edge, monitor_bounds)) = self
+        let Some((dpi, edge, monitor_bounds, device_name)) = self
             .bars
             .iter()
             .find(|bar_instance| bar_instance.handle == bar_window)
             .map(|bar_instance| {
                 (
                     bar_instance.dpi,
-                    bar_instance.edge,
+                    bar_instance.spec.edge,
                     bar_instance.monitor_bounds,
+                    bar_instance.monitor_device_name.clone(),
                 )
             })
         else {
@@ -47,19 +53,26 @@ impl AppState {
             height: placement.height() as u32,
         };
 
-        // Refill from the config on each open, so the list always reflects the
+        // Refill from the settings on each open, so the list always reflects the
         // model `AppState` holds.
-        self.hub.hub.set_items(build_hub_items(&self.config));
+        self.hub
+            .hub
+            .set_items(build_hub_items(&self.settings.effective, Some(&device_name)));
         self.hub.handle.move_to(placement);
         if let Err(error) = self.hub.surface.resize(physical_size, dpi) {
             self.note_render_failure("hub surface resize failed", &error);
         }
         self.hub.dpi = dpi;
+        let drawn = self
+            .hub
+            .draw(self.render_device.text_core(), &self.settings.palette);
+        if let Err(error) = drawn {
+            self.note_render_failure("hub draw failed", &error);
+            return;
+        }
         self.hub.window.show_activated();
         self.hub.handle.take_keyboard_focus();
         self.hub.visible = true;
-        // Post a paint so the freshly sized, freshly filled hub draws its content.
-        self.hub.handle.invalidate_all();
     }
 
     /// Hide the hub without destroying it: the single dismissal path, reached from
@@ -74,11 +87,18 @@ impl AppState {
 // # Hub items #
 // #############
 
-/// Build the hub's item list from config: one item per configured launcher entry
-/// (each opening its target), then the built-in quick actions. One flat list, so
-/// the hub filters and activates them uniformly.
-pub(super) fn build_hub_items(config: &AppConfig) -> Vec<HubItem> {
-    let mut items: Vec<HubItem> = config
+/// Build the hub's item list from the settings: one item per configured
+/// launcher entry (each opening its target), the built-in quick actions, then
+/// the look rows. One flat list, so the hub filters and activates them
+/// uniformly. A look row whose key `config.ini` locks is left out: the value it
+/// would save could never show. With `screen`, the screen the hub opens from, a
+/// key that screen's monitor section sets locks its row too.
+pub(super) fn build_hub_items(settings: &EffectiveSettings, screen: Option<&str>) -> Vec<HubItem> {
+    let is_locked = |key: LookKey| match screen {
+        Some(device_name) => settings.is_locked_on_screen(key, device_name),
+        None => settings.is_locked(key),
+    };
+    let mut items: Vec<HubItem> = settings
         .launcher
         .entries
         .iter()
@@ -90,18 +110,46 @@ pub(super) fn build_hub_items(config: &AppConfig) -> Vec<HubItem> {
         })
         .collect();
 
-    // The built-in quick actions follow the configured launchers.
-    items.push(HubItem {
-        label: "Lock".to_owned(),
-        activation: WidgetAction::RunQuickAction(QuickAction::Lock),
-    });
-    items.push(HubItem {
-        label: "Settings".to_owned(),
-        activation: WidgetAction::RunQuickAction(QuickAction::OpenSettings),
-    });
-    items.push(HubItem {
-        label: "Hexway Config".to_owned(),
-        activation: WidgetAction::RunQuickAction(QuickAction::OpenHexwayConfig),
-    });
+    let quick_action = |label: &str, action: QuickAction| HubItem {
+        label: label.to_owned(),
+        activation: WidgetAction::RunQuickAction(action),
+    };
+    items.push(quick_action("Lock", QuickAction::Lock));
+    items.push(quick_action("Settings", QuickAction::OpenSettings));
+    items.push(quick_action("Hexway Config", QuickAction::OpenHexwayConfig));
+
+    // The look rows: each saves one look choice to settings.ini.
+    if !is_locked(LookKey::Preset) {
+        for preset in LookPreset::ALL {
+            let label = format!("Look: {}", preset_label(preset));
+            items.push(quick_action(&label, QuickAction::ApplyPreset(preset)));
+        }
+    }
+    if !is_locked(LookKey::Form) {
+        let (label, form) = match settings.look.form {
+            BarForm::Docked => ("Form: Islands", BarForm::Islands),
+            BarForm::Islands => ("Form: Docked", BarForm::Docked),
+        };
+        items.push(quick_action(label, QuickAction::SetBarForm(form)));
+    }
+    if !is_locked(LookKey::BarStyle) {
+        let (label, style) = match settings.look.bar_style {
+            BarStyle::Premium => ("Style: Console", BarStyle::Console),
+            BarStyle::Console => ("Style: Premium", BarStyle::Premium),
+        };
+        items.push(quick_action(label, QuickAction::SetBarStyle(style)));
+    }
     items
+}
+
+/// A preset's name as a row shows it.
+fn preset_label(preset: LookPreset) -> &'static str {
+    match preset {
+        LookPreset::Corridor => "Corridor",
+        LookPreset::Bridge => "Bridge",
+        LookPreset::Dock => "Dock",
+        LookPreset::NightShift => "Night shift",
+        LookPreset::DeepSpace => "Deep space",
+        LookPreset::Mono => "Mono",
+    }
 }

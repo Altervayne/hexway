@@ -14,4 +14,5 @@ mod widgets;
 // and draws it.
 pub use bar::{Bar, PointerEvent};
 pub use hub::{Hub, HubItem, HubKey, HubKeyEvent, HubPointerEvent};
+pub use layout::band_thickness;
 pub use widget::{QuickAction, WidgetAction};

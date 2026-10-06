@@ -7,11 +7,13 @@ use std::error::Error as StandardError;
 use std::fmt::{self, Display, Formatter};
 
 // Submodules.
+mod settings_watch;
+mod settings_writer;
 mod state;
 mod workers;
 
 // Re-exported for `main` to build and run.
-pub use state::AppState;
+pub use state::{AppState, StartupSettings};
 
 // -- Crate Imports --
 use workers::WorkerSpawnError;

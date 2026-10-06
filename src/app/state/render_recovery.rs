@@ -69,10 +69,19 @@ impl AppState {
             "hardware"
         };
         eprintln!("hexway: render device rebuilt ({renderer} renderer)");
-        for bar_instance in &self.bars {
-            bar_instance.handle.invalidate_all();
+        // A rebound surface shows nothing until it draws, so every bar draws now.
+        // The hub draws when it next opens, or now when it is open.
+        for index in 0..self.bars.len() {
+            self.draw_bar_now(index);
         }
-        self.hub.handle.invalidate_all();
+        if self.hub.visible {
+            let drawn = self
+                .hub
+                .draw(self.render_device.text_core(), &self.settings.palette);
+            if let Err(error) = drawn {
+                self.note_render_failure("hub draw failed", &error);
+            }
+        }
         self.pay_owed_reconcile();
     }
 }

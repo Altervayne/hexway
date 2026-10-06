@@ -3,6 +3,7 @@
 
 // -- Crate Imports --
 use super::AppState;
+use crate::config::Edit;
 use crate::platform::{launch_application, lock_workstation};
 use crate::ui::{QuickAction, WidgetAction};
 
@@ -15,10 +16,11 @@ impl AppState {
     /// clicks (minus the hub toggle, handled at its click site) and the hub's key
     /// and click outcomes all route here. Every arm swallows and logs its failure
     /// so a bad launch never panics the UI. The shell launches run outside the
-    /// handler; Lock pumps nothing and runs here. `OpenCommandHub` is not run
+    /// handler; Lock pumps nothing and runs here, and a look action commits its
+    /// change and applies it at once. `OpenCommandHub` is not run
     /// here: it needs the click's anchor and owning bar, so the bar's click site
     /// opens it.
-    pub(super) fn dispatch_action(&self, action: WidgetAction) {
+    pub(super) fn dispatch_action(&mut self, action: WidgetAction) {
         match action {
             WidgetAction::None => {}
             WidgetAction::LaunchApplication { target } => {
@@ -54,6 +56,15 @@ impl AppState {
                     }),
                     None => eprintln!("hexway: no config path to open (APPDATA unset)"),
                 }
+            }
+            WidgetAction::RunQuickAction(QuickAction::ApplyPreset(preset)) => {
+                self.commit_look(Edit::Preset(preset));
+            }
+            WidgetAction::RunQuickAction(QuickAction::SetBarForm(form)) => {
+                self.commit_look(Edit::Form(form));
+            }
+            WidgetAction::RunQuickAction(QuickAction::SetBarStyle(style)) => {
+                self.commit_look(Edit::BarStyle(style));
             }
             WidgetAction::OpenCommandHub => {
                 // Reaching here would mean an OpenCommandHub arrived without the

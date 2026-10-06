@@ -3,6 +3,8 @@
 //! owns), and report what a click on it should do.
 
 // -- Crate Imports --
+use crate::config::{BarForm, BarStyle, LookPreset};
+use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, LogicalRect, LogicalSize, MeasureContext, RenderContext};
 
 // ################
@@ -49,8 +51,9 @@ pub enum WidgetAction {
 /// A built-in action the hub can run, distinct from launching a configured
 /// application. `Copy`: unlike a launch target it carries no owned string, so it
 /// rides through the action pipeline by value. `app` maps each to the matching
-/// `platform` call (or, for Settings and the config file, to a launch target);
-/// `platform` never learns the words "quick action".
+/// `platform` call (or, for Settings and the config file, to a launch target,
+/// and for the look actions, to a change saved in `settings.ini`); `platform`
+/// never learns the words "quick action".
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum QuickAction {
     /// Lock the workstation (the Win+L action).
@@ -59,6 +62,12 @@ pub enum QuickAction {
     OpenSettings,
     /// Open Hexway's own configuration file.
     OpenHexwayConfig,
+    /// Make a preset the look.
+    ApplyPreset(LookPreset),
+    /// Switch every bar to a form.
+    SetBarForm(BarForm),
+    /// Switch every bar to a style.
+    SetBarStyle(BarStyle),
 }
 
 // ##########
@@ -72,12 +81,14 @@ pub trait Widget {
     fn measure(&self, context: &MeasureContext<'_>, available_thickness: f32) -> LogicalSize;
 
     /// Draw within `bounds` (bar-local DIPs), assigned by the zone layout,
-    /// reflecting `state` (whether the pointer hovers or presses this widget).
+    /// reflecting `state` (whether the pointer hovers or presses this widget),
+    /// in the colours of `palette`.
     fn draw(
         &self,
         context: &mut RenderContext<'_>,
         bounds: LogicalRect,
         state: WidgetState,
+        palette: &Palette,
     ) -> Result<(), RenderError>;
 
     /// What a completed click on this widget should do. Non-interactive widgets

@@ -1,74 +1,65 @@
-//! The persisted application model: the plain data loaded once at startup and
-//! mapped into the app, ui, and render layers at construction. Every field
-//! carries a default so a missing, empty, or partial file still yields a running
-//! app. Stays a leaf: no windows-rs, no `unsafe`, and it names no
-//! `ui`/`app`/`render` type.
+//! What `config.ini` says: the look and per-screen bar keys as optional
+//! layers over `settings.ini` and the presets, the launchers, and the sampling
+//! cadence. Every field carries a default, so a missing, empty, or partial file
+//! still yields a running app. Stays a leaf: no windows-rs, no `unsafe`, and it
+//! names no `ui`/`app`/`render` type.
 
 // -- Std Imports --
 use std::time::Duration;
 
 // -- Crate Imports --
-use super::docking::DockingConfiguration;
+use super::docking::DockEdge;
+use super::look::{BarForm, BarWidth, LookLayer};
 
-// ##############
-// # App config #
-// ##############
+// ###############
+// # Config file #
+// ###############
 
-/// The whole persisted model. Plain data, assembled field by field from the file
-/// (or from `Default` when the file is absent or a field is missing).
-#[derive(Clone, Debug, PartialEq)]
-pub struct AppConfig {
-    pub bar: BarConfig,
-    pub docking: DockingConfiguration,
+/// Everything `config.ini` says. The look keys and the per-screen bar keys are
+/// layers: each one it sets overrides `settings.ini` and the presets, and each
+/// one it leaves unset falls through to them.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ConfigFile {
+    pub look: LookLayer,
+    /// The monitor sections, in file order, at most one per screen (the first
+    /// of two sections naming the same screen wins).
+    pub screens: Vec<ScreenSection>,
     pub launcher: LauncherConfig,
     pub monitoring: MonitoringConfig,
 }
 
-impl Default for AppConfig {
-    fn default() -> Self {
-        AppConfig {
-            bar: BarConfig::default(),
-            // Empty, not per-monitor-populated: the effective per-monitor default
-            // is derived against the live monitor list at construction (bottom
-            // edge, enabled iff primary), so the stored fallback is simply "no
-            // preferences" and the derivation owns the policy.
-            docking: DockingConfiguration::new(),
-            launcher: LauncherConfig::default(),
-            monitoring: MonitoringConfig::default(),
-        }
+impl ConfigFile {
+    /// The monitor section for a screen, matched ignoring ASCII case, so
+    /// `\\.\display1` is the screen the platform reports as `\\.\DISPLAY1`.
+    pub fn screen_section(&self, device_name: &str) -> Option<&ScreenSection> {
+        self.screens
+            .iter()
+            .find(|section| section.device_name.eq_ignore_ascii_case(device_name))
     }
 }
 
-// ##############
-// # Bar config #
-// ##############
-
-/// The bar's own settings. Only its thickness is user-editable today.
+/// One monitor section: the bar keys for the screen it names. Every key is
+/// optional; the resolver fills each one the section leaves out.
 #[derive(Clone, Debug, PartialEq)]
-pub struct BarConfig {
-    /// The bar's cross-axis thickness in logical pixels (DIPs), scaled to
-    /// physical pixels per monitor at draw time so it keeps its apparent size at
-    /// any display scale.
-    pub thickness_logical_pixels: f32,
+pub struct ScreenSection {
+    /// The device name as the person wrote it.
+    pub device_name: String,
+    pub edge: Option<DockEdge>,
+    pub enabled: Option<bool>,
+    pub form: Option<BarForm>,
+    pub thickness_logical_pixels: Option<f32>,
+    pub width: Option<BarWidth>,
 }
 
-impl BarConfig {
-    /// The default thickness: the value a missing or unreadable
-    /// `thickness_logical_pixels` falls back to.
-    pub const DEFAULT_THICKNESS_LOGICAL_PIXELS: f32 = 48.0;
-
-    /// The thickness range a configured value is clamped into. A bar thinner than
-    /// the floor cannot show its labels and one past the ceiling would swallow the
-    /// desktop; clamping keeps a fat-fingered number harmless rather than letting
-    /// it deform the screen reservation.
-    pub const MINIMUM_THICKNESS_LOGICAL_PIXELS: f32 = 16.0;
-    pub const MAXIMUM_THICKNESS_LOGICAL_PIXELS: f32 = 256.0;
-}
-
-impl Default for BarConfig {
-    fn default() -> Self {
-        BarConfig {
-            thickness_logical_pixels: Self::DEFAULT_THICKNESS_LOGICAL_PIXELS,
+impl ScreenSection {
+    pub fn new(device_name: String) -> ScreenSection {
+        ScreenSection {
+            device_name,
+            edge: None,
+            enabled: None,
+            form: None,
+            thickness_logical_pixels: None,
+            width: None,
         }
     }
 }

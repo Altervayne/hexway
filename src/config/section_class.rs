@@ -1,14 +1,16 @@
-//! The section classifier. A section's class comes from its name alone, ignoring
-//! ASCII case: the scalar `[bar]` and `[monitoring]` sections, the bare
-//! `[launcher]` and named `[launcher.<name>]` entries, and monitor sections
-//! shaped `\\.\DISPLAY<digits>`. Any other name is unknown, never a preference
-//! for a monitor that does not exist.
+//! The `config.ini` section classifier. A section's class comes from its name
+//! alone, ignoring ASCII case: the scalar `[look]`, `[colors]`, and
+//! `[monitoring]` sections, the bare `[launcher]` and named `[launcher.<name>]`
+//! entries, and monitor sections shaped `\\.\DISPLAY<digits>`. Any other name
+//! is unknown, never a preference for a monitor that does not exist.
+
+// -- Crate Imports --
+use super::look::{SECTION_COLORS, SECTION_LOOK};
 
 // ######################
 // # Section classifier #
 // ######################
 
-pub(super) const SECTION_BAR: &str = "bar";
 const SECTION_LAUNCHER: &str = "launcher";
 pub(super) const SECTION_MONITORING: &str = "monitoring";
 
@@ -23,7 +25,8 @@ const MONITOR_DEVICE_NAME_PREFIX: &str = "\\\\.\\DISPLAY";
 /// What a section is, decided by its name alone.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum SectionClass {
-    Bar,
+    Look,
+    Colors,
     Monitoring,
     BareLauncher,
     NamedLauncher,
@@ -31,12 +34,15 @@ pub(super) enum SectionClass {
     Unknown,
 }
 
-/// Classify a section name. Launchers are tested before monitors so a
+/// Classify a section name. The scalar sections come first, then launchers,
+/// then the monitor shape. Launchers are tested before monitors so a
 /// `[launcher.<name>]` header can never be read as a device name; the monitor
 /// shape cannot match one anyway, and the order keeps that explicit.
 pub(super) fn classify_section(name: &str) -> SectionClass {
-    if name.eq_ignore_ascii_case(SECTION_BAR) {
-        SectionClass::Bar
+    if name.eq_ignore_ascii_case(SECTION_LOOK) {
+        SectionClass::Look
+    } else if name.eq_ignore_ascii_case(SECTION_COLORS) {
+        SectionClass::Colors
     } else if name.eq_ignore_ascii_case(SECTION_MONITORING) {
         SectionClass::Monitoring
     } else if name.eq_ignore_ascii_case(SECTION_LAUNCHER) {
@@ -80,8 +86,9 @@ mod tests {
     #[test]
     fn section_names_classify_ignoring_ascii_case() {
         let cases = [
-            ("bar", SectionClass::Bar),
-            ("BAR", SectionClass::Bar),
+            ("look", SectionClass::Look),
+            ("LOOK", SectionClass::Look),
+            ("Colors", SectionClass::Colors),
             ("Monitoring", SectionClass::Monitoring),
             ("LAUNCHER", SectionClass::BareLauncher),
             ("launcher.", SectionClass::NamedLauncher),
@@ -99,8 +106,10 @@ mod tests {
     fn near_misses_are_unknown() {
         let names = [
             "",
-            "ba",
-            "bars",
+            "bar",
+            "BAR",
+            "lookx",
+            "color",
             "launcherX",
             "launch",
             "launchers.A",

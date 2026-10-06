@@ -37,13 +37,21 @@ pub(super) enum TextEncoding {
 /// whose byte range in `text` is recorded, so the ASCII structure still
 /// classifies and the reader can tell whether the damage touches the part of
 /// the line that carries data.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(super) struct DecodedLine {
     pub(super) text: String,
     damaged_ranges: Vec<Range<usize>>,
 }
 
 impl DecodedLine {
+    /// A line Hexway writes itself: valid by construction.
+    pub(super) fn from_text(text: String) -> DecodedLine {
+        DecodedLine {
+            text,
+            damaged_ranges: Vec::new(),
+        }
+    }
+
     /// Append a U+FFFD standing in for a sequence that failed to decode.
     fn push_damage(&mut self) {
         let start = self.text.len();

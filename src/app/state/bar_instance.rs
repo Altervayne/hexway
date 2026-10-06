@@ -1,14 +1,17 @@
 //! One monitor's docked bar: its window, appbar reservation, surface, and ui
-//! state, built against the monitor's bounds and DPI and drawn on each paint.
+//! state, built against the monitor's bounds and DPI from the bar's spec, and
+//! drawn on each paint. A new spec re-docks, re-styles, or swaps the surface's
+//! alpha on the same window and registration; nothing is rebuilt.
 
 // -- Crate Imports --
+use super::bar_spec::{BarChange, BarSpec, classify_bar_change};
 use super::placement::docked_placement;
-use crate::config::DockEdge;
 use crate::error::Error;
 use crate::platform::{
     AppbarReservation, Monitor, PhysicalSize, ScreenRectangle, Window, WindowHandle,
     create_bar_window, reserve_appbar_space,
 };
+use crate::render::theme::Palette;
 use crate::render::{DpiScale, RenderDevice, TextCore, WindowSurface};
 use crate::ui::Bar;
 
@@ -18,57 +21,62 @@ use crate::ui::Bar;
 
 /// One monitor's bar and everything that backs it. Field order is its drop
 /// order: the appbar reservation and surface release before the window is
-/// destroyed. `edge`/`monitor_bounds`/`dpi`/`thickness_logical` are retained so a
-/// DPI change can re-derive the placement and detect the scale change, and
-/// `monitor_device_name` keys the bar to its monitor across display changes.
+/// destroyed. `spec`/`monitor_bounds`/`dpi` are retained so a DPI change can
+/// re-derive the placement and detect the scale change, and
+/// `monitor_device_name` keys the bar to its monitor: the screen is the bar's
+/// identity, so an edge change keeps it.
 pub(super) struct BarInstance {
     pub(super) handle: WindowHandle,
     pub(super) appbar_reservation: AppbarReservation,
     pub(super) surface: WindowSurface,
     pub(super) bar: Bar,
     pub(super) window: Window,
-    pub(super) edge: DockEdge,
+    pub(super) spec: BarSpec,
     pub(super) monitor_device_name: String,
     pub(super) monitor_bounds: ScreenRectangle,
     pub(super) dpi: u32,
-    /// The bar's configured cross-axis thickness in logical pixels (DIPs), scaled
-    /// to physical pixels per monitor. Held so a DPI change re-derives the
-    /// placement from the same configured value the bar was built with.
-    pub(super) thickness_logical: f32,
+    /// Whether the window is on screen. A bar shows with its first frame that
+    /// draws, never before.
+    pub(super) shown: bool,
 }
 
 impl BarInstance {
+    /// Build the bar hidden; it shows with its first frame that draws.
     pub(super) fn new(
         render_device: &RenderDevice,
         monitor: &Monitor,
-        edge: DockEdge,
-        thickness_logical: f32,
+        spec: BarSpec,
     ) -> Result<BarInstance, Error> {
         let dpi = monitor.dpi;
         let scale = DpiScale::from_dots_per_inch(dpi);
-        let thickness = scale.logical_to_physical(thickness_logical);
-        let placement = docked_placement(monitor.bounds, edge, thickness);
+        let thickness = scale.logical_to_physical(spec.band_thickness_logical);
+        let placement = docked_placement(monitor.bounds, spec.edge, thickness);
 
         let window = create_bar_window(placement)?;
-        let appbar_reservation = reserve_appbar_space(&window, edge, placement)?;
+        let appbar_reservation = reserve_appbar_space(&window, spec.edge, placement)?;
         let physical_size = PhysicalSize {
             width: placement.width() as u32,
             height: placement.height() as u32,
         };
-        let surface = render_device.create_window_surface(window.handle(), physical_size, dpi)?;
+        let surface = render_device.create_window_surface(
+            window.handle(),
+            physical_size,
+            dpi,
+            spec.opacity(),
+        )?;
         let handle = window.handle();
 
         Ok(BarInstance {
             handle,
             appbar_reservation,
             surface,
-            bar: Bar::new(edge),
+            bar: Bar::new(spec.edge, spec.form),
             window,
-            edge,
+            spec,
             monitor_device_name: monitor.device_name.clone(),
             monitor_bounds: monitor.bounds,
             dpi,
-            thickness_logical,
+            shown: false,
         })
     }
 
@@ -77,19 +85,36 @@ impl BarInstance {
     /// re-assert's `SetWindowPos` fires a nested `WM_SIZE` that the re-entrancy
     /// guard drops, so the returned rectangle is the only size that arrives.
     /// `dpi` is the window's own: the stored `dpi` is the scale the reservation
-    /// was negotiated at.
+    /// was negotiated at. The edge goes with every re-assert, so a new edge
+    /// moves the bar on the same registration.
     pub(super) fn reassert_at(
         &mut self,
         monitor_bounds: ScreenRectangle,
         dpi: u32,
     ) -> Result<(), Error> {
         let scale = DpiScale::from_dots_per_inch(dpi);
-        let thickness = scale.logical_to_physical(self.thickness_logical);
-        let placement = docked_placement(monitor_bounds, self.edge, thickness);
-        let reserved = self.appbar_reservation.reassert(self.edge, placement);
+        let thickness = scale.logical_to_physical(self.spec.band_thickness_logical);
+        let placement = docked_placement(monitor_bounds, self.spec.edge, thickness);
+        let reserved = self.appbar_reservation.reassert(self.spec.edge, placement);
         self.monitor_bounds = monitor_bounds;
         self.dpi = dpi;
         self.resize_surface_to(reserved)
+    }
+
+    /// Take a new spec without moving the reservation: the surface's alpha and
+    /// the content's layout follow it. Returns what the change takes, so the
+    /// caller re-docks when it says so. A surface that fails to switch leaves the
+    /// bar on its old spec, so a later reconcile finds the change again.
+    pub(super) fn restyle(&mut self, spec: BarSpec) -> Result<BarChange, Error> {
+        let change = classify_bar_change(self.spec, spec);
+        if let Some(opacity) = change.opacity {
+            self.surface.set_opacity(opacity)?;
+        }
+        self.spec = spec;
+        if change.restyle {
+            self.bar.apply(spec.edge, spec.form);
+        }
+        Ok(change)
     }
 
     /// Register the bar again with a restarted shell and size the surface from
@@ -108,11 +133,12 @@ impl BarInstance {
         Ok(())
     }
 
-    pub(super) fn draw(&mut self, text_core: &TextCore) -> Result<(), Error> {
+    pub(super) fn draw(&mut self, text_core: &TextCore, palette: &Palette) -> Result<(), Error> {
         let measure_context = text_core.measure_context();
         let bar = &mut self.bar;
-        self.surface
-            .draw(text_core, |context| bar.draw(context, &measure_context))?;
+        self.surface.draw(text_core, palette.surface_base, |context| {
+            bar.draw(context, &measure_context, palette)
+        })?;
         Ok(())
     }
 }

@@ -4,8 +4,9 @@
 
 // -- Crate Imports --
 use crate::platform::current_local_time;
+use crate::render::theme::Palette;
 use crate::render::{
-    Color, Error as RenderError, LogicalRect, LogicalSize, MeasureContext, RenderContext,
+    Error as RenderError, LogicalRect, LogicalSize, MeasureContext, RenderContext,
     TextAlignment, TextStyle,
 };
 use crate::ui::widget::{Widget, WidgetState};
@@ -42,13 +43,14 @@ impl Widget for Clock {
         context: &mut RenderContext<'_>,
         bounds: LogicalRect,
         _state: WidgetState,
+        palette: &Palette,
     ) -> Result<(), RenderError> {
         // The clock has no interactive appearance, so it ignores `state`.
         context.draw_text(
             &self.current_text(),
             TextStyle::BarPrimary,
             bounds,
-            Color::TEXT,
+            palette.text_primary,
             TextAlignment::Center,
         )
     }

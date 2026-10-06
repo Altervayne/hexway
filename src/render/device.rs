@@ -24,6 +24,7 @@ use windows::core::Interface;
 
 // -- Crate Imports --
 use super::Error;
+use super::opacity::SurfaceOpacity;
 use super::surface::WindowSurface;
 use super::text::TextCore;
 use crate::platform::{PhysicalSize, WindowHandle};
@@ -107,12 +108,14 @@ impl RenderDevice {
         &self.text_core
     }
 
-    /// Create the composition target and surface for a window's bar.
+    /// Create the composition target and a staged surface for a window. The
+    /// window shows nothing until the surface's first frame.
     pub fn create_window_surface(
         &self,
         window: WindowHandle,
         physical_size: PhysicalSize,
         dpi: u32,
+        opacity: SurfaceOpacity,
     ) -> Result<WindowSurface, Error> {
         WindowSurface::new(
             &self.d2d_context,
@@ -120,6 +123,7 @@ impl RenderDevice {
             window,
             physical_size,
             dpi,
+            opacity,
         )
     }
 }

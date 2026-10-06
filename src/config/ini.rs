@@ -12,15 +12,18 @@
 use super::decode::{DecodedLine, DecodedText, TextEncoding};
 use super::diagnostic::{Consequence, Diagnostic, DiagnosticKind};
 use super::line_kind::{EntryFault, HeaderFault, LineKind, classify_line};
+use super::record_span::{RecordHealth, RecordSpan};
 
 // ############
 // # Document #
 // ############
 
 /// The intact sections of a file, in file order. Deliberately not public: the
-/// outside world consumes `AppConfig`, not the raw document.
+/// outside world consumes `ConfigFile` and the settings store, not the raw
+/// document.
 pub(super) struct IniDocument {
     sections: Vec<IniSection>,
+    spans: Vec<RecordSpan>,
 }
 
 impl IniDocument {
@@ -34,6 +37,11 @@ impl IniDocument {
     /// Every section, in the order the file declared them.
     pub(super) fn sections(&self) -> &[IniSection] {
         &self.sections
+    }
+
+    /// Where every header that parsed sits, intact or not, in file order.
+    pub(super) fn spans(&self) -> &[RecordSpan] {
+        &self.spans
     }
 }
 
@@ -103,6 +111,8 @@ pub(super) fn parse(text: &DecodedText, diagnostics: &mut Vec<Diagnostic>) -> In
     // live.
     let mut claimed_names: Vec<(String, usize)> = Vec::new();
     let mut open_record = OpenRecord::NoRecord;
+    let mut spans: Vec<RecordSpan> = Vec::new();
+    let mut open_span: Option<usize> = None;
 
     for (line_index, line) in text.lines.iter().enumerate() {
         let line_number = line_index + 1;
@@ -112,6 +122,10 @@ pub(super) fn parse(text: &DecodedText, diagnostics: &mut Vec<Diagnostic>) -> In
                 if let OpenRecord::Intact(section) = open_record {
                     sections.push(section);
                 }
+                let parsed_name = match &header {
+                    Ok(name) if !line.is_damaged_within(name) => Some((*name).to_owned()),
+                    _ => None,
+                };
                 open_record = open_header(
                     header,
                     line,
@@ -120,6 +134,19 @@ pub(super) fn parse(text: &DecodedText, diagnostics: &mut Vec<Diagnostic>) -> In
                     &mut claimed_names,
                     diagnostics,
                 );
+                open_span = parsed_name.map(|name| {
+                    let health = match open_record {
+                        OpenRecord::Intact(_) => RecordHealth::Intact,
+                        _ => RecordHealth::Duplicate,
+                    };
+                    spans.push(RecordSpan {
+                        name,
+                        header_line: line_number,
+                        last_entry_line: None,
+                        health,
+                    });
+                    spans.len() - 1
+                });
             }
             LineKind::Entry(entry) => {
                 open_record = add_entry(
@@ -130,6 +157,12 @@ pub(super) fn parse(text: &DecodedText, diagnostics: &mut Vec<Diagnostic>) -> In
                     text.encoding,
                     diagnostics,
                 );
+                if let Some(span) = open_span.and_then(|index| spans.get_mut(index)) {
+                    span.last_entry_line = Some(line_number);
+                    if matches!(open_record, OpenRecord::Faulted(_)) {
+                        span.health = RecordHealth::Faulted;
+                    }
+                }
             }
         }
     }
@@ -137,7 +170,7 @@ pub(super) fn parse(text: &DecodedText, diagnostics: &mut Vec<Diagnostic>) -> In
     if let OpenRecord::Intact(section) = open_record {
         sections.push(section);
     }
-    IniDocument { sections }
+    IniDocument { sections, spans }
 }
 
 /// Open the record a header line starts, or an ignored one when the header is
@@ -264,6 +297,7 @@ fn entry_fault_kind(fault: EntryFault, consequence: Consequence) -> DiagnosticKi
 mod tests {
     use super::super::decode::decode;
     use super::super::diagnostic::{Consequence, Diagnostic, DiagnosticKind};
+    use super::super::record_span::{RecordHealth, RecordSpan};
     use super::{IniDocument, parse};
 
     // Decode bytes and read them, returning the document and the diagnostics in
@@ -282,6 +316,29 @@ mod tests {
             .iter()
             .map(|section| section.name.as_str())
             .collect()
+    }
+
+    #[test]
+    fn every_parsed_header_has_a_span_with_its_last_entry_and_health() {
+        let (document, _) = read(
+            b"stray = 1\n[look]\nform = docked\n; note\n\n[colors]\nbroken\n[Look]\nform = x\n\
+              [bad\n[hexway]\n",
+        );
+        let span = |name: &str, header_line, last_entry_line, health| RecordSpan {
+            name: name.to_owned(),
+            header_line,
+            last_entry_line,
+            health,
+        };
+        assert_eq!(
+            document.spans(),
+            [
+                span("look", 2, Some(3), RecordHealth::Intact),
+                span("colors", 6, Some(7), RecordHealth::Faulted),
+                span("Look", 8, Some(9), RecordHealth::Duplicate),
+                span("hexway", 11, None, RecordHealth::Intact),
+            ]
+        );
     }
 
     fn section_ignored(name: &str, line_number: usize) -> Consequence {

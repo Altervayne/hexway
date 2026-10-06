@@ -1,6 +1,6 @@
-//! `AppState`: owns the configuration, render device, workers, bars, hub, and the
-//! hidden host window. It builds a bar on every monitor whose docking preference
-//! is enabled; nothing here assumes one monitor or a fixed edge.
+//! `AppState`: owns the live settings, render device, workers, bars, hub, and the
+//! hidden host window. It builds a bar on every screen the settings give one;
+//! nothing here assumes one monitor or a fixed edge.
 
 // Submodules.
 mod actions;
@@ -8,46 +8,57 @@ mod bar_instance;
 mod bar_plan;
 #[cfg(test)]
 mod bar_plan_tests;
+mod bar_spec;
 mod close_routing;
 mod event_handler;
 mod hub_instance;
+#[cfg(test)]
+mod hub_items_tests;
 mod hub_lifecycle;
+mod live_settings;
 mod metrics;
 mod placement;
 mod pointer_input;
+mod reconcile;
 mod render_recovery;
+mod settings_sources;
 mod shell_restart;
 mod timers;
 mod topology;
 mod unmatched_monitors;
+mod watch_restart;
 
 // -- Crate Imports --
 use super::workers::WorkerSupervisor;
-use crate::config::AppConfig;
 use crate::error::Error;
 use crate::platform::{Monitor, Window, WindowHandle, create_host_window};
 use crate::render::RenderDevice;
 use bar_instance::BarInstance;
 use bar_plan::plan_bars;
+use bar_spec::BarSpec;
 use hub_instance::HubInstance;
+use live_settings::LiveSettings;
 use timers::{CLOCK_TICK, CLOCK_TIMER};
 use unmatched_monitors::unmatched_monitor_report;
+
+// Re-exported for `main` to load the settings into.
+pub use live_settings::StartupSettings;
 
 // #############
 // # App state #
 // #############
 
-/// Owns the application's configuration, render device, workers, bars, hub, and
+/// Owns the application's live settings, render device, workers, bars, hub, and
 /// host window, and is the single `WindowEventHandler` that routes events to the
 /// right bar, the hub, or the host by window handle. Field order is drop order.
 pub struct AppState {
-    /// The loaded configuration, retained past construction because a background
-    /// worker is spawned after the windows exist and needs the sample interval
-    /// then, and the hub refills its item list from the launcher entries on each
-    /// open.
-    config: AppConfig,
+    /// Both settings files, what they resolve to, and the palette drawn from
+    /// it. Kept for the run: a change on disk or in the app re-resolves it, the
+    /// workers read the sample interval from it, and the hub refills its items
+    /// from it on each open.
+    settings: LiveSettings,
     /// The device name of the monitor that was primary at startup: the one a
-    /// monitor the config does not name gets its bar on. Fixed for the run, so the
+    /// screen with no monitor section gets its bar on. Fixed for the run, so the
     /// default bar does not follow a primary change.
     default_bar_monitor: Option<String>,
     /// True from a display change until the displays have been still for the
@@ -78,13 +89,10 @@ pub struct AppState {
 }
 
 impl AppState {
-    /// Build the application state and its bars from the loaded config. For each
-    /// monitor, the config's docking preference is merged against the derived
-    /// default (a monitor the file does not mention gets a bottom-edge bar,
-    /// enabled iff it is primary), and a bar is built for every preference left
-    /// enabled. A monitor section naming no connected monitor is reported with
-    /// the connected device names.
-    pub fn new(monitors: Vec<Monitor>, config: AppConfig) -> Result<AppState, Error> {
+    /// Build the application state and its bars from the loaded settings, each
+    /// bar hidden until `start` draws it. A monitor section naming no connected
+    /// monitor is reported with the connected device names.
+    pub fn new(monitors: Vec<Monitor>, startup: StartupSettings) -> Result<AppState, Error> {
         if monitors.is_empty() {
             return Err(crate::platform::Error::NoMonitorsAvailable.into());
         }
@@ -92,33 +100,28 @@ impl AppState {
         let host = create_host_window()?;
         let render_device = RenderDevice::new()?;
 
-        if let Some(report) = unmatched_monitor_report(&config.docking, &monitors) {
+        if let Some(report) = unmatched_monitor_report(&startup.config_file, &monitors) {
             eprintln!("{report}");
         }
         let default_bar_monitor = monitors
             .iter()
             .find(|monitor| monitor.is_primary)
             .map(|monitor| monitor.device_name.clone());
-        let plan = plan_bars(
-            &[],
-            &monitors,
-            &config.docking,
-            default_bar_monitor.as_deref(),
-        );
+        let settings = LiveSettings::new(startup, &monitors, default_bar_monitor.as_deref());
+        let plan = plan_bars(&[], &monitors, &settings.effective.bars);
         let mut bars = Vec::with_capacity(plan.add.len());
-        for &(monitor_index, edge) in &plan.add {
+        for bar in &plan.add {
             bars.push(BarInstance::new(
                 &render_device,
-                &monitors[monitor_index],
-                edge,
-                config.bar.thickness_logical_pixels,
+                &monitors[bar.screen_index],
+                BarSpec::from_effective(bar),
             )?);
         }
 
-        let hub = HubInstance::new(&render_device, &monitors, &config)?;
+        let hub = HubInstance::new(&render_device, &monitors, &settings.effective)?;
 
         Ok(AppState {
-            config,
+            settings,
             default_bar_monitor,
             topology_settling: false,
             reconcile_owed: false,
@@ -131,11 +134,11 @@ impl AppState {
         })
     }
 
-    /// Show every bar and start the clock on the host. Call before the message
-    /// loop.
-    pub fn start(&self) -> Result<(), Error> {
-        for bar_instance in &self.bars {
-            bar_instance.window.show();
+    /// Draw every bar, each showing with its first frame, and start the clock on
+    /// the host. Call before the message loop.
+    pub fn start(&mut self) -> Result<(), Error> {
+        for index in 0..self.bars.len() {
+            self.draw_bar_now(index);
         }
         self.host
             .handle()

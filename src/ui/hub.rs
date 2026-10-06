@@ -10,49 +10,11 @@
 //! `RenderContext`.
 
 // -- Crate Imports --
+use crate::render::theme::Palette;
 use crate::render::{
-    Color, Error as RenderError, LogicalPoint, LogicalRect, RenderContext, TextAlignment, TextStyle,
+    Error as RenderError, LogicalPoint, LogicalRect, RenderContext, TextAlignment, TextStyle,
 };
 use crate::ui::widget::WidgetAction;
-
-// ===================
-//  Panel surface: a warm dark a shade above the bar's charcoal, so the popup
-//  reads as a raised surface rather than a hole in the desktop.
-// ===================
-const PANEL_BACKGROUND_COLOR: Color = Color {
-    red: 0.105_882_35,
-    green: 0.090_196_08,
-    blue: 0.070_588_24,
-    alpha: 1.0,
-};
-
-// ===================
-//  Search-row surface: a further shade up, marking the query field apart from
-//  the list below it.
-// ===================
-const SEARCH_ROW_BACKGROUND_COLOR: Color = Color {
-    red: 0.149_019_6,
-    green: 0.125_490_2,
-    blue: 0.098_039_22,
-    alpha: 1.0,
-};
-
-// ===================
-//  Selection wash: the Corridor brand orange (#F28C28) at low alpha, laid behind
-//  the selected row's text so the accent reads as a highlight rather than a slab.
-// ===================
-const SELECTION_WASH_COLOR: Color = Color::ACCENT.with_alpha(0.25);
-
-// ===================
-//  Dim text: the placeholder prompt shown while the query is empty, muted so it
-//  reads as a hint rather than typed input.
-// ===================
-const DIM_TEXT_COLOR: Color = Color {
-    red: 0.545_098,
-    green: 0.537_254_9,
-    blue: 0.521_568_6,
-    alpha: 1.0,
-};
 
 // ===================
 //  Layout metrics, in DIPs: the fixed search row, each uniform list row, the
@@ -299,11 +261,15 @@ impl Hub {
         }
     }
 
-    /// Draw the hub: the panel and search-row backgrounds and the query, then the
-    /// filtered rows in a scrolling viewport, each with its selection wash and
-    /// label. The row layout is packed top-down and clipped to the viewport;
-    /// rows fully outside it are culled.
-    pub fn draw(&mut self, context: &mut RenderContext<'_>) -> Result<(), RenderError> {
+    /// Draw the hub in the colours of `palette`: the raised panel and the search
+    /// row with the query, then the filtered rows in a scrolling viewport, each
+    /// with its selection wash and label. The row layout is packed top-down and
+    /// clipped to the viewport; rows fully outside it are culled.
+    pub fn draw(
+        &mut self,
+        context: &mut RenderContext<'_>,
+        palette: &Palette,
+    ) -> Result<(), RenderError> {
         let size = context.bar_size();
 
         // The panel fills the whole popup; the search row caps it.
@@ -313,7 +279,7 @@ impl Hub {
             right: size.width,
             bottom: size.height,
         };
-        context.fill_rect(panel, PANEL_BACKGROUND_COLOR)?;
+        context.fill_rect(panel, palette.surface_raised)?;
 
         let search_row = LogicalRect {
             left: 0.0,
@@ -321,11 +287,11 @@ impl Hub {
             right: size.width,
             bottom: SEARCH_ROW_HEIGHT,
         };
-        context.fill_rect(search_row, SEARCH_ROW_BACKGROUND_COLOR)?;
+        context.fill_rect(search_row, palette.surface_control)?;
         let (query_text, query_color) = if self.query.is_empty() {
-            (SEARCH_PLACEHOLDER, DIM_TEXT_COLOR)
+            (SEARCH_PLACEHOLDER, palette.text_tertiary)
         } else {
-            (self.query.as_str(), Color::TEXT)
+            (self.query.as_str(), palette.text_primary)
         };
         context.draw_text(
             query_text,
@@ -356,6 +322,7 @@ impl Hub {
         let items = &self.items;
         let filtered = &self.filtered;
         let viewport_width = size.width;
+        let row_text = palette.text_primary;
         let mut row_placement: Vec<(usize, LogicalRect)> = Vec::new();
 
         context.with_clip(viewport, |context| {
@@ -377,13 +344,13 @@ impl Hub {
                 row_placement.push((filtered_index, row_rect));
 
                 if filtered_index == selected {
-                    context.fill_rect(row_rect, SELECTION_WASH_COLOR)?;
+                    context.fill_rect(row_rect, palette.accent_wash_strong)?;
                 }
                 context.draw_text(
                     &items[item_index].label,
                     TextStyle::BarPrimary,
                     inset_horizontally(row_rect),
-                    Color::TEXT,
+                    row_text,
                     TextAlignment::Leading,
                 )?;
             }
