@@ -1,7 +1,10 @@
 //! The run loop, the window procedure that dispatches Win32 messages to the safe
 //! `WindowEventHandler`, and the reserved `WM_APP`-range custom message
-//! mechanism. Appbar callbacks, DPI changes, and lifetime messages are handled
-//! internally and never surface to the layers above.
+//! mechanism. Appbar callbacks, DPI changes, and per-window state teardown are
+//! handled internally and never surface to the layers above. A close request
+//! never destroys a window: the window's own close command and a `WM_CLOSE`
+//! from outside both surface as `on_close_requested`, told apart by
+//! `CloseSource`, and the app ends only through `request_exit`.
 
 // -- Std Imports --
 use std::cell::Cell;
@@ -16,10 +19,10 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     DefWindowProcW, DispatchMessageW, GWLP_USERDATA, GetMessageW, GetWindowLongPtrW, MSG,
-    PostMessageW, PostQuitMessage, SWP_NOACTIVATE, SWP_NOZORDER, SetWindowLongPtrW, SetWindowPos,
-    TranslateMessage, WA_INACTIVE, WM_ACTIVATE, WM_APP, WM_CHAR, WM_DESTROY, WM_DPICHANGED,
-    WM_KEYDOWN, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCDESTROY, WM_PAINT,
-    WM_SIZE, WM_TIMER,
+    PostMessageW, PostQuitMessage, SC_CLOSE, SWP_NOACTIVATE, SWP_NOZORDER, SetWindowLongPtrW,
+    SetWindowPos, TranslateMessage, WA_INACTIVE, WM_ACTIVATE, WM_APP, WM_CHAR, WM_CLOSE,
+    WM_DPICHANGED, WM_KEYDOWN, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL,
+    WM_NCDESTROY, WM_PAINT, WM_SIZE, WM_SYSCOMMAND, WM_TIMER,
 };
 
 // -- Crate Imports --
@@ -148,6 +151,21 @@ impl Display for WakeupPostError {
 
 impl StandardError for WakeupPostError {}
 
+// ################
+// # Close source #
+// ################
+
+/// Where a close request for a window came from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CloseSource {
+    /// The window's own close command (`SC_CLOSE`): Alt+F4 or the system menu's
+    /// Close, given to the focused window by the person at the keyboard.
+    User,
+    /// A raw `WM_CLOSE` sent from outside, as `taskkill` without `/f` does. It
+    /// reaches one top-level window of the process, whichever that is.
+    External,
+}
+
 // #################
 // # Event handler #
 // #################
@@ -183,6 +201,10 @@ pub trait WindowEventHandler {
         becoming_active: bool,
         other: Option<WindowHandle>,
     );
+    /// A close was requested for `window`, by its own close command or by a
+    /// `WM_CLOSE` from outside (see `CloseSource`). The window is not destroyed;
+    /// the handler hides it or calls `request_exit`.
+    fn on_close_requested(&mut self, window: WindowHandle, source: CloseSource);
 }
 
 type HandlerPointer = *mut (dyn WindowEventHandler + 'static);
@@ -220,8 +242,9 @@ fn with_current_handler(action: impl FnOnce(&mut dyn WindowEventHandler)) {
 // # Run loop #
 // ############
 
-/// Pump messages until `WM_QUIT`, dispatching to `handler`. Returns once the
-/// window has been destroyed and the loop has drained.
+/// Pump messages until `WM_QUIT`, dispatching to `handler`. Returns once
+/// `request_exit` has posted `WM_QUIT` and the loop has drained; destroying a
+/// window never ends it.
 pub fn run_message_loop(handler: &mut dyn WindowEventHandler) -> Result<(), Error> {
     // Erase the borrow's lifetime into the thread-local. Sound because the
     // pointer is only read while this call is on the stack and is cleared before
@@ -252,6 +275,16 @@ pub fn run_message_loop(handler: &mut dyn WindowEventHandler) -> Result<(), Erro
 
     CURRENT_HANDLER.with(|cell| cell.set(None));
     outcome
+}
+
+/// Ask the run loop to end: `run_message_loop` returns when it reaches the
+/// posted `WM_QUIT`. UI thread only: `WM_QUIT` goes to the calling thread's
+/// queue, so a call from a worker thread ends nothing.
+pub fn request_exit() {
+    // SAFETY: posts `WM_QUIT` to this thread's own queue; no handle is involved.
+    unsafe {
+        PostQuitMessage(0);
+    }
 }
 
 // ####################
@@ -468,11 +501,23 @@ pub(super) extern "system" fn window_procedure(
             }
             LRESULT(0)
         }
-        WM_DESTROY => {
-            // SAFETY: ends the run loop for this thread.
-            unsafe {
-                PostQuitMessage(0);
-            }
+        WM_SYSCOMMAND if (wparam.0 & 0xFFF0) as u32 == SC_CLOSE => {
+            // The low four bits of `wparam` are reserved by the system, hence the
+            // mask. Answered here instead of by `DefWindowProcW`, which would
+            // follow with a `WM_CLOSE` indistinguishable from an external one.
+            // Every other system command still takes the default path.
+            with_current_handler(|handler| {
+                handler.on_close_requested(WindowHandle::from_raw(window), CloseSource::User);
+            });
+            LRESULT(0)
+        }
+        WM_CLOSE => {
+            // Answer without `DefWindowProcW`, which would destroy the window. A
+            // destroyed hub would leave a dead handle behind its `Window`, and a
+            // destroyed bar would leave the app running without it.
+            with_current_handler(|handler| {
+                handler.on_close_requested(WindowHandle::from_raw(window), CloseSource::External);
+            });
             LRESULT(0)
         }
         WM_NCDESTROY => {

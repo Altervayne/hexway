@@ -3,8 +3,11 @@
 // ##########
 //
 // Entry point: enable DPI awareness, enumerate monitors, load the config, build
-// the application state (one bar per enabled monitor, plus the hub), start the
-// bars, spawn the background workers, then run the message loop.
+// the application state (the host window, one bar per enabled monitor, plus the
+// hub), start the bars and the clock, spawn the background workers, then run the
+// message loop. The loop returns when a close request other than the user's
+// close on the hub calls `request_exit`; dropping `AppState` then releases every
+// reservation and destroys every window.
 
 // -- Crate Imports --
 mod app;
@@ -38,8 +41,8 @@ fn main() -> Result<(), Error> {
 
     let mut app_state = AppState::new(monitors, config)?;
     app_state.start()?;
-    // Start background sampling now that the windows exist and are shown, so the
-    // worker has a live target to wake before the loop begins draining messages.
+    // Start background sampling now that the host window exists, so the worker
+    // has a live target to wake before the loop begins draining messages.
     app_state.spawn_workers()?;
 
     run_message_loop(&mut app_state)?;

@@ -26,14 +26,15 @@ pub use appbar::{AppbarReservation, reserve_appbar_space};
 pub use input::{Key, KeyEvent, MouseButton, MouseEvent, PhysicalPoint};
 pub use launch::launch_application;
 pub use message_loop::{
-    WakeupPostError, WindowEventHandler, WorkerMessage, WorkerPoster, run_message_loop,
+    CloseSource, WakeupPostError, WindowEventHandler, WorkerMessage, WorkerPoster, request_exit,
+    run_message_loop,
 };
 pub use metrics::{CpuLoadSampler, NetworkThroughputSampler, sample_system_memory_load};
 pub use monitor::{Monitor, ScreenRectangle, enumerate_monitors};
 pub use session::lock_workstation;
 pub use window::{
-    PhysicalSize, TimerId, Window, WindowHandle, create_bar_window, create_popup_window,
-    enable_per_monitor_dpi_awareness,
+    PhysicalSize, TimerId, Window, WindowHandle, create_bar_window, create_host_window,
+    create_popup_window, enable_per_monitor_dpi_awareness,
 };
 
 // ##############

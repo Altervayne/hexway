@@ -21,8 +21,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
     CS_HREDRAW, CS_VREDRAW, CreateWindowExW, DestroyWindow, GWLP_USERDATA, GetWindowLongPtrW,
     GetWindowRect, HWND_TOPMOST, IDC_ARROW, LoadCursorW, RegisterClassExW, SW_HIDE,
     SW_SHOW, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SetForegroundWindow, SetTimer, SetWindowLongPtrW,
-    SetWindowPos, ShowWindow, WNDCLASSEXW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
-    WS_POPUP,
+    SetWindowPos, ShowWindow, WINDOW_EX_STYLE, WNDCLASSEXW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+    WS_EX_TOPMOST, WS_POPUP,
 };
 use windows::core::{PCWSTR, w};
 
@@ -221,32 +221,7 @@ impl Drop for Window {
 /// Create the undecorated, no-activate, tool-window bar at `placement` (physical
 /// pixels). The window is shown separately via `Window::show`.
 pub fn create_bar_window(placement: ScreenRectangle) -> Result<Window, Error> {
-    ensure_window_class()?;
-    let instance = module_instance()?;
-
-    // SAFETY: a valid class name and instance; `placement` supplies the bounds.
-    // `lpParam` is null: per-window state is attached after creation so message
-    // handlers that run during CreateWindowExW simply see "no state yet".
-    let creation = unsafe {
-        CreateWindowExW(
-            WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
-            HEXWAY_WINDOW_CLASS_NAME,
-            w!("Hexway"),
-            WS_POPUP,
-            placement.left,
-            placement.top,
-            placement.right - placement.left,
-            placement.bottom - placement.top,
-            None,
-            None,
-            Some(instance),
-            None,
-        )
-    };
-
-    let window = creation.map_err(|_| Error::WindowCreationFailed(most_recent_error_code()))?;
-    attach_window_state(window);
-    Ok(Window { window })
+    create_hexway_window(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, w!("Hexway"), placement)
 }
 
 /// Create the activatable, top-most tool-window popup at `placement` (physical
@@ -258,17 +233,51 @@ pub fn create_bar_window(placement: ScreenRectangle) -> Result<Window, Error> {
 /// `Window::show_activated`, and it NEVER registers an appbar: a popup reserves
 /// no screen space, so its `WindowState.appbar` stays `None`.
 pub fn create_popup_window(placement: ScreenRectangle) -> Result<Window, Error> {
+    create_hexway_window(
+        WS_EX_TOOLWINDOW | WS_EX_TOPMOST,
+        w!("Hexway Command Hub"),
+        placement,
+    )
+}
+
+/// Create the never-shown host window: the stable target for worker wakeups and
+/// the owner of the app-wide timers, alive for as long as the app runs. It is a
+/// zero-size, no-activate tool window at the origin, and it is top-level on
+/// purpose: a message-only (`HWND_MESSAGE`) window never receives the system's
+/// broadcast messages.
+pub fn create_host_window() -> Result<Window, Error> {
+    let placement = ScreenRectangle {
+        left: 0,
+        top: 0,
+        right: 0,
+        bottom: 0,
+    };
+    create_hexway_window(
+        WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+        w!("Hexway Host"),
+        placement,
+    )
+}
+
+/// Create a borderless `WS_POPUP` of the shared Hexway class at `placement`
+/// (physical pixels) with the given extended styles, and attach its per-window
+/// state. Every Hexway window shares the one class and window procedure.
+fn create_hexway_window(
+    extended_style: WINDOW_EX_STYLE,
+    title: PCWSTR,
+    placement: ScreenRectangle,
+) -> Result<Window, Error> {
     ensure_window_class()?;
     let instance = module_instance()?;
 
     // SAFETY: a valid class name and instance; `placement` supplies the bounds.
-    // `lpParam` is null: per-window state is attached after creation, exactly as
-    // the bar does, so a handler running during CreateWindowExW sees "no state yet".
+    // `lpParam` is null: per-window state is attached after creation so message
+    // handlers that run during CreateWindowExW simply see "no state yet".
     let creation = unsafe {
         CreateWindowExW(
-            WS_EX_TOOLWINDOW | WS_EX_TOPMOST,
+            extended_style,
             HEXWAY_WINDOW_CLASS_NAME,
-            w!("Hexway Command Hub"),
+            title,
             WS_POPUP,
             placement.left,
             placement.top,

@@ -1,13 +1,15 @@
 //! `AppState` as the message loop's `WindowEventHandler`: every platform event is
-//! routed by window handle to the bar or the hub it belongs to.
+//! routed by window handle to the bar, the hub, or the host it belongs to.
 
 // -- Crate Imports --
 use super::AppState;
+use super::close_routing::{CloseAction, route_close_request};
 use super::metrics::MetricKind;
 use super::placement::docked_placement;
+use super::timers::{TimerTick, route_timer_tick};
 use crate::platform::{
-    Key, KeyEvent, MouseEvent, PhysicalSize, TimerId, WindowEventHandler, WindowHandle,
-    WorkerMessage,
+    CloseSource, Key, KeyEvent, MouseEvent, PhysicalSize, TimerId, WindowEventHandler,
+    WindowHandle, WorkerMessage, request_exit,
 };
 use crate::render::DpiScale;
 use crate::ui::{HubKey, HubKeyEvent, WidgetAction};
@@ -37,16 +39,22 @@ impl WindowEventHandler for AppState {
         }
     }
 
-    fn on_timer(&mut self, window: WindowHandle, _timer: TimerId) {
-        // The clock tick: invalidate so the bar repaints with the new time.
-        window.invalidate_all();
+    fn on_timer(&mut self, window: WindowHandle, timer: TimerId) {
+        match route_timer_tick(window == self.host.handle(), timer) {
+            TimerTick::Clock => {
+                for bar_instance in &self.bars {
+                    bar_instance.handle.invalidate_all();
+                }
+            }
+            TimerTick::Unrecognized => {}
+        }
     }
 
     fn on_worker_message(&mut self, _window: WindowHandle, message: WorkerMessage) {
         // Route by the metric kind the code names; an unrecognized code is a
         // message for a metric this build does not handle, and is dropped. The
-        // posting window is advisory: a system-global metric fans out to every
-        // bar, so it is not the logical consumer.
+        // posting window is the host, which draws nothing: a system-global
+        // metric fans out to every bar.
         let Some(metric_kind) = MetricKind::from_code(message.code) else {
             return;
         };
@@ -124,6 +132,15 @@ impl WindowEventHandler for AppState {
             }
         }
         self.hide_hub();
+    }
+
+    fn on_close_requested(&mut self, window: WindowHandle, source: CloseSource) {
+        // An exit only ends the loop; the windows are torn down as `AppState`
+        // drops.
+        match route_close_request(window == self.hub.handle, source) {
+            CloseAction::HideHub => self.hide_hub(),
+            CloseAction::Exit => request_exit(),
+        }
     }
 
     fn on_resize(&mut self, window: WindowHandle, physical_size: PhysicalSize, dpi: u32) {

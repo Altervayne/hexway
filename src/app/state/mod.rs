@@ -1,40 +1,36 @@
-//! `AppState`: owns the configuration, render device, workers, bars, and hub. It
-//! builds a bar on every monitor whose docking preference is enabled; nothing
-//! here assumes one monitor or a fixed edge.
-
-// -- Std Imports --
-use std::time::Duration;
+//! `AppState`: owns the configuration, render device, workers, bars, hub, and the
+//! hidden host window. It builds a bar on every monitor whose docking preference
+//! is enabled; nothing here assumes one monitor or a fixed edge.
 
 // Submodules.
 mod actions;
 mod bar_instance;
+mod close_routing;
 mod event_handler;
 mod hub_instance;
 mod hub_lifecycle;
 mod metrics;
 mod placement;
 mod pointer_input;
+mod timers;
 
 // -- Crate Imports --
 use super::workers::WorkerSupervisor;
 use crate::config::AppConfig;
 use crate::error::Error;
-use crate::platform::{Monitor, TimerId, WindowHandle};
+use crate::platform::{Monitor, Window, WindowHandle, create_host_window};
 use crate::render::RenderDevice;
 use bar_instance::BarInstance;
 use hub_instance::HubInstance;
-
-/// The clock's repeating timer and its one-second period.
-const CLOCK_TIMER: TimerId = TimerId(1);
-const CLOCK_TICK: Duration = Duration::from_secs(1);
+use timers::{CLOCK_TICK, CLOCK_TIMER};
 
 // #############
 // # App state #
 // #############
 
-/// Owns the application's configuration, render device, workers, bars, and hub,
-/// and is the single `WindowEventHandler` that routes events to the right bar or
-/// the hub by window handle.
+/// Owns the application's configuration, render device, workers, bars, hub, and
+/// host window, and is the single `WindowEventHandler` that routes events to the
+/// right bar, the hub, or the host by window handle. Field order is drop order.
 pub struct AppState {
     /// The loaded configuration, retained past construction because a background
     /// worker is spawned after the windows exist and needs the sample interval
@@ -46,13 +42,17 @@ pub struct AppState {
     /// opens it. It shares the one `RenderDevice`, so it is one more surface, not a
     /// second device.
     hub: HubInstance,
-    /// The background workers, declared before `bars` on purpose: fields drop in
-    /// declaration order, so every worker is stopped and joined before any bar
-    /// window is destroyed. A worker never touches a bar, but this makes the
-    /// otherwise-harmless shutdown race (a final sample posted to an
-    /// already-destroyed window) impossible rather than merely survivable.
+    /// The background workers, declared before `bars` and `host` on purpose:
+    /// fields drop in declaration order, so every worker is stopped and joined
+    /// before a bar or the host is destroyed. A worker posts only to the host, and
+    /// this makes the otherwise-harmless shutdown race (a final sample posted to
+    /// an already-destroyed window) impossible rather than merely survivable.
     workers: WorkerSupervisor,
     bars: Vec<BarInstance>,
+    /// The never-shown host window: the workers' wakeup target and the owner of
+    /// the app-wide timers. Created first and declared last, so it outlives every
+    /// worker's final post and every bar's appbar release.
+    host: Window,
 }
 
 impl AppState {
@@ -66,6 +66,7 @@ impl AppState {
             return Err(crate::platform::Error::NoMonitorsAvailable.into());
         }
 
+        let host = create_host_window()?;
         let render_device = RenderDevice::new()?;
 
         let mut bars = Vec::new();
@@ -92,17 +93,19 @@ impl AppState {
             hub,
             workers: WorkerSupervisor::new(),
             bars,
+            host,
         })
     }
 
-    /// Show every bar and start its clock timer. Call before the message loop.
+    /// Show every bar and start the clock on the host. Call before the message
+    /// loop.
     pub fn start(&self) -> Result<(), Error> {
         for bar_instance in &self.bars {
             bar_instance.window.show();
-            bar_instance
-                .handle
-                .start_interval_timer(CLOCK_TIMER, CLOCK_TICK)?;
         }
+        self.host
+            .handle()
+            .start_interval_timer(CLOCK_TIMER, CLOCK_TICK)?;
         Ok(())
     }
 

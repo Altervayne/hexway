@@ -69,17 +69,13 @@ impl MetricKind {
 // ##################
 
 impl AppState {
-    /// Spawn the background workers and hand each to the supervisor. Call after
-    /// the windows exist and are shown, so the worker has a live target to wake.
+    /// Spawn the background workers and hand each to the supervisor. Each one
+    /// wakes the host window, which outlives every worker.
     pub fn spawn_workers(&mut self) -> Result<(), Error> {
-        // The system metrics are machine-global, so any live UI-thread window
-        // serves as the wakeup target: each message fans out to every bar in
-        // `on_worker_message`, not only the one posted to. Post to the first bar;
-        // with no bar there is nothing to update.
-        let Some(bar_instance) = self.bars.first() else {
-            return Ok(());
-        };
-        let poster: WorkerPoster = bar_instance.handle.worker_poster();
+        // The system metrics are machine-global, so the wakeup goes to the host
+        // and each message fans out to every bar in `on_worker_message`; the
+        // worker never targets a bar, so it runs whether or not one exists.
+        let poster: WorkerPoster = self.host.handle().worker_poster();
 
         // Read the sampling cadence from the config before the samplers move into
         // the worker closure below; a `Duration` is `Copy`, so this leaves no
