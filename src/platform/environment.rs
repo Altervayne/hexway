@@ -3,7 +3,7 @@
 //! missing variable fails visibly instead of collapsing into another path.
 
 /// Replace every `%NAME%` whose variable is set with its value.
-pub(super) fn expand_environment_variables(text: &str) -> String {
+pub fn expand_environment_variables(text: &str) -> String {
     expand_with(text, |name| {
         std::env::var_os(name).map(|value| value.to_string_lossy().into_owned())
     })

@@ -1,0 +1,137 @@
+//! What the imagery worker does, off the UI thread: a shell icon at an exact
+//! size, a tile's own picture decoded for the exact box it fills, and a
+//! picked picture imported into the images folder (caps checked, shrunk,
+//! encoded as PNG, then written once under its content name). Only a stored
+//! picture's bare name is ever turned into a path, and only inside the images
+//! folder.
+
+// -- Std Imports --
+use std::path::PathBuf;
+use std::sync::atomic::AtomicBool;
+
+// -- Crate Imports --
+use crate::config::{image_file, store_image};
+use crate::platform::{
+    IconPass, IconResult, IconSource, PictureFit, PictureRefusal, decode_picture, import_picture,
+    shell_icon,
+};
+use crate::ui::{IconOf, PictureFit as ShownFit};
+
+/// One piece of work for the worker.
+pub(in crate::app) enum ImageryWork {
+    Icon {
+        source: IconSource,
+        pixels: u32,
+        pass: IconPass,
+    },
+    /// A stored picture, for a box of exactly this many pixels.
+    Picture {
+        path: PathBuf,
+        size: (u32, u32),
+        fit: PictureFit,
+    },
+    /// A picked file, to store no larger than `longest_side`.
+    Import {
+        path: PathBuf,
+        folder: PathBuf,
+        longest_side: u32,
+    },
+}
+
+/// A job: its work and the key its pixels are kept under.
+pub(in crate::app) struct ImageryJob {
+    pub(in crate::app) key: u64,
+    pub(in crate::app) work: ImageryWork,
+}
+
+/// What the worker made of a job.
+pub(in crate::app) enum ImageryResult {
+    Pixels(IconResult),
+    /// A stored picture's bare name, or why the picture was refused.
+    Imported(Result<String, String>),
+}
+
+/// A job and what came of it.
+pub(in crate::app) struct ImageryOutcome {
+    pub(in crate::app) job: ImageryJob,
+    pub(in crate::app) result: ImageryResult,
+}
+
+pub(in crate::app) fn serve(job: ImageryJob, _: &AtomicBool) -> ImageryOutcome {
+    let result = match &job.work {
+        ImageryWork::Icon {
+            source,
+            pixels,
+            pass,
+        } => ImageryResult::Pixels(shell_icon(source, *pixels, *pass)),
+        ImageryWork::Picture { path, size, fit } => {
+            ImageryResult::Pixels(match decode_picture(path, *size, *fit) {
+                Ok(pixels) => IconResult::Pixels(pixels),
+                Err(_) => IconResult::Unavailable,
+            })
+        }
+        ImageryWork::Import {
+            path,
+            folder,
+            longest_side,
+        } => ImageryResult::Imported(
+            import_picture(path, *longest_side)
+                .map_err(refusal_text)
+                .and_then(|png| {
+                    store_image(folder, &png)
+                        .map_err(|error| format!("The picture could not be stored: {error}."))
+                }),
+        ),
+    };
+    ImageryOutcome { job, result }
+}
+
+/// The work an icon request asks for, or `None` for a picture with no folder
+/// or with a name that is not one.
+pub(in crate::app) fn work_of(
+    of: &IconOf,
+    pixels: u32,
+    images_folder: Option<&PathBuf>,
+) -> Option<ImageryWork> {
+    Some(match of {
+        IconOf::App(name) => ImageryWork::Icon {
+            source: IconSource::App(name.clone()),
+            pixels,
+            pass: IconPass::Cached,
+        },
+        IconOf::Path(path) => ImageryWork::Icon {
+            source: IconSource::Path(path.clone()),
+            pixels,
+            pass: IconPass::Cached,
+        },
+        IconOf::Picture {
+            name,
+            width,
+            height,
+            fit,
+        } => ImageryWork::Picture {
+            path: image_file(images_folder?, name)?,
+            size: (*width, *height),
+            fit: match fit {
+                ShownFit::Contain => PictureFit::Contain,
+                ShownFit::Cover { focus, zoom } => PictureFit::Cover {
+                    focus: (f32::from(focus.0) / 100.0, f32::from(focus.1) / 100.0),
+                    zoom: f32::from(*zoom) / 100.0,
+                },
+            },
+        },
+    })
+}
+
+/// What the picker says when a picture is refused.
+fn refusal_text(refusal: PictureRefusal) -> String {
+    match refusal {
+        PictureRefusal::TooLarge => "That file is over 20 MB.".to_owned(),
+        PictureRefusal::Empty => "That file is empty.".to_owned(),
+        PictureRefusal::TooManyPixels => "That picture is over 8192 px on a side.".to_owned(),
+        PictureRefusal::NeedsCodec => {
+            "Windows needs an extension from the Store to read that format.".to_owned()
+        }
+        PictureRefusal::Unreadable => "That file is not a picture Hexway can read.".to_owned(),
+    }
+}

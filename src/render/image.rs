@@ -8,15 +8,18 @@ use windows::Win32::Graphics::Direct2D::Common::{
     D2D_RECT_F, D2D_SIZE_U, D2D1_ALPHA_MODE_PREMULTIPLIED, D2D1_PIXEL_FORMAT,
 };
 use windows::Win32::Graphics::Direct2D::{
-    D2D1_BITMAP_OPTIONS_NONE, D2D1_BITMAP_PROPERTIES1, D2D1_INTERPOLATION_MODE_NEAREST_NEIGHBOR,
+    D2D1_BITMAP_BRUSH_PROPERTIES1, D2D1_BITMAP_OPTIONS_NONE, D2D1_BITMAP_PROPERTIES1,
+    D2D1_BRUSH_PROPERTIES, D2D1_EXTEND_MODE_CLAMP, D2D1_INTERPOLATION_MODE_NEAREST_NEIGHBOR,
 };
 use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
+use windows_numerics::Matrix3x2;
 
 // -- Crate Imports --
 use super::Error;
 use super::device::RenderDevice;
 use super::geometry::LogicalRect;
 use super::render_context::{RenderContext, draw_error};
+use super::shape::Shape;
 use crate::platform::ImagePixels;
 
 impl RenderDevice {
@@ -102,6 +105,55 @@ impl RenderContext<'_> {
                 None,
                 None,
             );
+        }
+        Ok(true)
+    }
+
+    /// The pixel size of the image under `key`, when the device holds it.
+    pub fn image_size(&self, key: u64) -> Option<(u32, u32)> {
+        self.device
+            .images()
+            .borrow_mut()
+            .get(key)
+            .map(|(_, width, height)| (width, height))
+    }
+
+    /// Fill `shape` with the image under `key`, its pixels one to one from the
+    /// shape's snapped top-left corner, so a picture decoded at the shape's
+    /// exact pixel size covers it with no resampling and takes its outline.
+    /// Returns false, and draws nothing, when the device does not hold it.
+    pub fn fill_shape_with_image(
+        &mut self,
+        shape: &Shape,
+        key: u64,
+        opacity: f32,
+    ) -> Result<bool, Error> {
+        let Some((bitmap, ..)) = self.device.images().borrow_mut().get(key) else {
+            return Ok(false);
+        };
+        let placed = shape.with_bounds(self.scale.snap_rect(shape.bounds()));
+        let (geometry, transform) = self.place(&placed)?;
+        let pixel = self.scale.device_pixel();
+        let bitmap_properties = D2D1_BITMAP_BRUSH_PROPERTIES1 {
+            extendModeX: D2D1_EXTEND_MODE_CLAMP,
+            extendModeY: D2D1_EXTEND_MODE_CLAMP,
+            interpolationMode: D2D1_INTERPOLATION_MODE_NEAREST_NEIGHBOR,
+        };
+        // The bitmap is stored at 96 DPI; a pixel of it is one device pixel.
+        let brush_properties = D2D1_BRUSH_PROPERTIES {
+            opacity,
+            transform: Matrix3x2::scale(pixel, pixel),
+        };
+        // SAFETY: a brush over a bitmap of this device, filling the placed
+        // geometry under its transform, reset to identity after.
+        unsafe {
+            let brush = self
+                .context
+                .CreateBitmapBrush(&bitmap, Some(&bitmap_properties), Some(&brush_properties))
+                .map_err(draw_error)?;
+            self.context.SetTransform(&transform);
+            self.context.FillGeometry(&geometry, &brush, None);
+            self.context.SetTransform(&Matrix3x2::identity());
         }
         Ok(true)
     }

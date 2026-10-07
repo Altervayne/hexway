@@ -9,12 +9,16 @@
 // -- Std Imports --
 use std::ffi::OsStr;
 use std::os::windows::ffi::OsStrExt;
+use std::os::windows::io::AsRawHandle;
 use std::os::windows::process::CommandExt;
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
+use std::time::Duration;
 
 // -- Windows Imports --
-use windows::Win32::Foundation::ERROR_FILE_NOT_FOUND;
-use windows::Win32::System::Threading::CREATE_NO_WINDOW;
+use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, HANDLE, WAIT_OBJECT_0};
+use windows::Win32::System::Threading::{
+    CREATE_NEW_CONSOLE, CREATE_NO_WINDOW, WaitForSingleObject,
+};
 use windows::Win32::UI::Shell::{
     SEE_MASK_FLAG_NO_UI, SEE_MASK_NOASYNC, SHELLEXECUTEINFOW, ShellExecuteExW,
 };
@@ -39,6 +43,8 @@ pub enum LaunchWindow {
     Hidden,
     /// Through the shell, as administrator: Windows asks first.
     Elevated,
+    /// A program in a console window of its own, never Hexway's.
+    Terminal,
 }
 
 /// One launch: what to open, its arguments, the folder it starts in, and how
@@ -104,7 +110,85 @@ pub fn launch(request: &LaunchRequest) -> LaunchOutcome {
             directory.as_deref(),
             w!("runas"),
         ),
-        LaunchWindow::Hidden => run_hidden(&target, &request.arguments, directory.as_deref()),
+        LaunchWindow::Hidden => {
+            match hidden_command(&target, &request.arguments, directory.as_deref()).spawn() {
+                Ok(_child) => LaunchOutcome::Launched,
+                Err(error) => spawn_failure(&error),
+            }
+        }
+        LaunchWindow::Terminal => {
+            let mut command = Command::new(&target);
+            command
+                .args(&request.arguments)
+                .creation_flags(CREATE_NEW_CONSOLE.0);
+            if let Some(directory) = &directory {
+                command.current_dir(directory);
+            }
+            match command.spawn() {
+                Ok(_child) => LaunchOutcome::Launched,
+                Err(error) => spawn_failure(&error),
+            }
+        }
+    }
+}
+
+// ###############
+// # Hidden runs #
+// ###############
+
+/// A program run hidden whose exit is watched.
+pub struct HiddenProcess {
+    child: Child,
+}
+
+/// How a watched hidden program ended, or that it has not.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HiddenExit {
+    Exited(i32),
+    StillRunning,
+}
+
+impl HiddenProcess {
+    /// Wait up to `timeout` for the program to end.
+    pub fn wait(&mut self, timeout: Duration) -> HiddenExit {
+        let milliseconds = u32::try_from(timeout.as_millis()).unwrap_or(u32::MAX);
+        let handle = HANDLE(self.child.as_raw_handle());
+        // SAFETY: the handle is the child's own process handle, open for as
+        // long as `self.child` lives, which outlasts the wait.
+        let waited = unsafe { WaitForSingleObject(handle, milliseconds) };
+        if waited != WAIT_OBJECT_0 {
+            return HiddenExit::StillRunning;
+        }
+        match self.child.try_wait() {
+            Ok(Some(status)) => HiddenExit::Exited(status.code().unwrap_or(-1)),
+            _ => HiddenExit::StillRunning,
+        }
+    }
+}
+
+/// Start a hidden run (the request's window is ignored) and keep its process,
+/// so its exit code can be read. Fails with the system's error code.
+pub fn launch_hidden_watched(request: &LaunchRequest) -> Result<HiddenProcess, u32> {
+    let target = expand_environment_variables(request.target.trim());
+    let directory = request
+        .directory
+        .as_deref()
+        .map(expand_environment_variables)
+        .filter(|directory| !directory.trim().is_empty());
+    hidden_command(&target, &request.arguments, directory.as_deref())
+        .spawn()
+        .map(|child| HiddenProcess { child })
+        .map_err(|error| match spawn_failure(&error) {
+            LaunchOutcome::Failed { code } => code,
+            LaunchOutcome::Launched => ERROR_FILE_NOT_FOUND.0,
+        })
+}
+
+fn spawn_failure(error: &std::io::Error) -> LaunchOutcome {
+    LaunchOutcome::Failed {
+        code: error
+            .raw_os_error()
+            .map_or(ERROR_FILE_NOT_FOUND.0, |code| code as u32),
     }
 }
 
@@ -151,10 +235,10 @@ fn launch_through_shell(
     }
 }
 
-/// Run a program with no window and closed standard streams. Without the
-/// closed streams a console program would inherit Hexway's own and print into
-/// the terminal Hexway was started from.
-fn run_hidden(program: &str, arguments: &[String], directory: Option<&str>) -> LaunchOutcome {
+/// A program with no window and closed standard streams. Without the closed
+/// streams a console program would inherit Hexway's own and print into the
+/// terminal Hexway was started from.
+fn hidden_command(program: &str, arguments: &[String], directory: Option<&str>) -> Command {
     let mut command = Command::new(program);
     command
         .args(arguments)
@@ -165,14 +249,7 @@ fn run_hidden(program: &str, arguments: &[String], directory: Option<&str>) -> L
     if let Some(directory) = directory {
         command.current_dir(directory);
     }
-    match command.spawn() {
-        Ok(_child) => LaunchOutcome::Launched,
-        Err(error) => LaunchOutcome::Failed {
-            code: error
-                .raw_os_error()
-                .map_or(ERROR_FILE_NOT_FOUND.0, |code| code as u32),
-        },
-    }
+    command
 }
 
 /// NUL-terminated UTF-16.

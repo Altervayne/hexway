@@ -83,6 +83,7 @@ impl Start {
                 MenuAction::Run(StartRun::OpenElevated {
                     target,
                     label: app.name.clone(),
+                    record: None,
                 }),
             ));
         }

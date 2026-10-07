@@ -126,6 +126,7 @@ mod tests {
             record: None,
             label_from_app,
             target_path: None,
+            appearance: Default::default(),
         })
     }
 

@@ -24,13 +24,22 @@ impl AppState {
                     eprintln!("hexway: the answer could not be copied: {error}");
                 }
             }
-            StartRun::Open { target, label } => {
+            StartRun::Command {
+                target: TileTarget::Routine(id),
+                ..
+            } => {
+                self.runs.history.record(TileTarget::Routine(id.clone()));
+                self.start_routine(&id);
+            }
+            StartRun::Command { target, label } => self.run_quick_command(&target, &label),
+            StartRun::Open { target, label, .. } => {
                 if let Some(request) = self.request_for(&target) {
                     self.note_app_opened(&target);
+                    self.runs.history.record(target.clone());
                     self.request_launch(&label, request);
                 }
             }
-            StartRun::OpenElevated { target, label } => {
+            StartRun::OpenElevated { target, label, .. } => {
                 if let Some(mut request) = self.request_for(&target) {
                     request.window = LaunchWindow::Elevated;
                     self.request_launch(&label, request);

@@ -8,8 +8,8 @@ use std::time::Instant;
 
 // -- Crate Imports --
 use super::catalog::{EntryRun, ResultLine};
+use super::commands::AskAnswer;
 use super::confirm::{Confirm, ConfirmAction, ConfirmPlace};
-use super::tiles::activate;
 use super::{Start, StartAction, StartKey, StartOutcome, StartRun, Target};
 use crate::config::StartItem;
 use crate::ui::widget::QuickAction;
@@ -25,8 +25,13 @@ impl Start {
                 EntryRun::Open(target, label) => StartRun::Open {
                     target: target.clone(),
                     label: label.clone(),
+                    record: entry.record.clone(),
                 },
                 EntryRun::Quick(action, None) => StartRun::Quick(*action),
+                EntryRun::Command(target) => {
+                    let target = target.clone();
+                    return self.run_command(&target);
+                }
                 EntryRun::Quick(action, Some(question)) => {
                     let place = ConfirmPlace::Row(index);
                     if let Some(confirm) = &self.confirm {
@@ -146,7 +151,10 @@ impl Start {
                     self.motion.page_changed_in_place();
                     StartOutcome::redraw(true)
                 }
-                Some(StartItem::Tile(tile)) => StartOutcome::action(activate(tile, &self.apps)),
+                Some(StartItem::Tile(tile)) => {
+                    let tile = tile.clone();
+                    self.activate_tile(&tile)
+                }
                 Some(StartItem::Folder { .. }) if self.arrange.folder.is_some() => {
                     self.close_folder()
                 }
@@ -156,9 +164,7 @@ impl Start {
                 }
                 None => StartOutcome::unchanged(),
             },
-            Target::Chip(index) => {
-                StartOutcome::action(StartAction::Run(StartRun::Quick(BAND_ACTIONS[index].1)))
-            }
+            Target::Chip(index) => self.activate_chip(index),
             Target::PageDot(page) => self.go_to_page(page),
             Target::Gear => StartOutcome::action(StartAction::Run(StartRun::Quick(
                 QuickAction::OpenHexwayConfig,
@@ -167,6 +173,10 @@ impl Start {
             Target::MenuRow(row) if row < POWER_ROWS.len() => self.choose_power_row(row),
             Target::MenuRow(_) => StartOutcome::unchanged(),
             Target::ConfirmYes => self.accept_confirm(began),
+            Target::AskRun => self.answer_ask(AskAnswer::RunOnce, began),
+            Target::AskTrust => self.answer_ask(AskAnswer::Trust, began),
+            Target::AskCancel => self.cancel_ask(),
+            Target::Picker(hit) => self.picker_click(hit),
             Target::ConfirmNo => {
                 self.confirm = None;
                 StartOutcome::redraw(true)
@@ -179,14 +189,6 @@ impl Start {
         }
     }
 }
-
-/// The band's built-in chips: Lock, Show desktop, Snip, Settings.
-pub(super) const BAND_ACTIONS: [(&str, QuickAction); 4] = [
-    ("Lock", QuickAction::Lock),
-    ("Show desktop", QuickAction::ShowDesktop),
-    ("Snip", QuickAction::Snip),
-    ("Settings", QuickAction::OpenSettings),
-];
 
 /// The power menu: each row's verb, action, and confirm question.
 pub(super) const POWER_ROWS: [(&str, QuickAction, &str); 3] = [

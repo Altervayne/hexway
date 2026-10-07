@@ -574,4 +574,72 @@ mod tests {
             assert_eq!(targets(&layout(&current, &[])), expected, "round {round}");
         }
     }
+
+    #[test]
+    fn a_tile_look_is_written_changed_and_removed_as_one_step_each() {
+        use crate::config::start::{IconMode, TileAppearance, TileIcon};
+        let mut ids = Counter(0);
+        let current = store("[page.p]
+
+[tile.a]
+parent = page.p
+target = url:https://x
+");
+        let shown = layout(&current, &[]);
+        let look = TileAppearance {
+            icon: Some(TileIcon::Image("9f3c0a17e2b4d861.png".to_owned())),
+            mode: IconMode::Fill,
+            focus: (64, 50),
+            zoom: 140,
+            ..TileAppearance::default()
+        };
+        let edit = LayoutEdit::SetAppearance {
+            item: address(&shown, 0, "x"),
+            appearance: look.clone(),
+        };
+        let (current, _) = edited(&current, &[], &edit, &mut ids).unwrap();
+        let text = current.line_texts().join("
+");
+        for line in [
+            "icon = image:9f3c0a17e2b4d861.png",
+            "icon_mode = fill",
+            "image_focus = 0.64, 0.5",
+            "image_zoom = 1.4",
+        ] {
+            assert!(text.contains(line), "{line} in {text}");
+        }
+        let StartItem::Tile(tile) = &layout(&current, &[]).pages[0].items[0] else {
+            panic!("a tile");
+        };
+        assert_eq!(tile.appearance, look);
+        let reset = LayoutEdit::SetAppearance {
+            item: address(&layout(&current, &[]), 0, "x"),
+            appearance: TileAppearance::default(),
+        };
+        let (current, _) = edited(&current, &[], &reset, &mut ids).unwrap();
+        let text = current.line_texts().join("
+");
+        assert!(!text.contains("icon") && !text.contains("image_"), "{text}");
+    }
+
+    #[test]
+    fn a_seed_tile_given_a_look_is_written_with_it() {
+        use crate::config::start::{TileAppearance, TileIcon};
+        let mut ids = Counter(0);
+        let current = store("");
+        let shown = layout(&current, &[]);
+        let edit = LayoutEdit::SetAppearance {
+            item: address(&shown, 0, "Hexway Config"),
+            appearance: TileAppearance {
+                icon: Some(TileIcon::Glyph("bolt".to_owned())),
+                plate: Some("slate".to_owned()),
+                ..TileAppearance::default()
+            },
+        };
+        let (current, _) = edited(&current, &[], &edit, &mut ids).unwrap();
+        let text = current.line_texts().join("
+");
+        assert!(text.contains("icon = glyph:bolt") && text.contains("icon_plate = slate"));
+        assert_stored_invariants(&current);
+    }
 }

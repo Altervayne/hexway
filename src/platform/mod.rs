@@ -17,9 +17,11 @@ mod clipboard;
 mod com;
 mod deferred_operation;
 mod environment;
+mod file_dialog;
 mod folder_watch;
 mod held_chord;
 mod hotkey;
+mod image_codec;
 mod image_pixels;
 mod input;
 mod installed_apps;
@@ -31,6 +33,7 @@ mod monitor;
 mod motion_settings;
 mod mouse_decode;
 mod path_probe;
+mod picture_rules;
 mod reassert_budget;
 mod session;
 mod session_end;
@@ -44,16 +47,22 @@ mod window_roles;
 pub use appbar::{AppbarReservation, hold_appbar_reasserts, reserve_appbar_space};
 pub use clipboard::{copy_text, paste_text};
 pub use com::ComApartment;
+pub use environment::expand_environment_variables;
+pub use file_dialog::pick_picture;
 pub use folder_watch::{FolderWatcher, WatchedChanges};
 pub use held_chord::forget_hotkey_chord;
 pub use hotkey::{HotkeyError, HotkeyRegistration};
+pub use image_codec::{decode_picture, import_picture};
 pub use image_pixels::ImagePixels;
 pub use input::{
     Key, KeyEvent, KeyModifiers, MouseButton, MouseEvent, PhysicalPoint, PointerKind,
     PointerModifiers,
 };
 pub use installed_apps::{EnumerationEnd, InstalledApp, enumerate_installed_apps};
-pub use launch::{LaunchOutcome, LaunchRequest, LaunchWindow, launch};
+pub use launch::{
+    HiddenExit, LaunchOutcome, LaunchRequest, LaunchWindow, launch,
+    launch_hidden_watched,
+};
 pub use message_loop::{
     CloseSource, WakeupPostError, WindowEventHandler, WorkerMessage, WorkerPoster, request_exit,
     run_message_loop,
@@ -64,6 +73,7 @@ pub use metrics::{
 pub use monitor::{Monitor, ScreenRectangle, active_monitor, enumerate_monitors};
 pub use motion_settings::{animations_enabled, caret_blink_half_period};
 pub use path_probe::{PathPresence, probe_path};
+pub use picture_rules::{PictureFit, PictureRefusal};
 pub use session::{lock_workstation, sign_out};
 pub use session_end::set_session_end_action;
 pub use shell_change::ShellChangeRegistration;
@@ -71,8 +81,8 @@ pub use shell_icon::{IconPass, IconResult, IconSource, shell_icon};
 pub use system_event::SystemEvent;
 pub use window::{PhysicalSize, TimerId, Window, WindowHandle, enable_per_monitor_dpi_awareness};
 pub use window_roles::{
-    create_bar_window, create_drag_window, create_host_window, create_popup_window,
-    create_shadow_window,
+    create_bar_window, create_chip_window, create_drag_window, create_host_window,
+    create_popup_window, create_shadow_window,
 };
 
 // ##############

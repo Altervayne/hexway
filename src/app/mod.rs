@@ -8,6 +8,7 @@ use std::fmt::{self, Display, Formatter};
 
 // Submodules.
 mod request_worker;
+mod routine;
 mod settings_watch;
 mod settings_writer;
 mod state;
@@ -53,5 +54,22 @@ impl StandardError for Error {
 impl From<WorkerSpawnError> for Error {
     fn from(worker_spawn_error: WorkerSpawnError) -> Self {
         Error::WorkerSpawn(worker_spawn_error)
+    }
+}
+
+// ##############
+// # Line guard #
+// ##############
+
+#[cfg(test)]
+mod tests {
+    // Each file holds one concern of the application layer; the cap counts the
+    // lines above a file's test module, for every `.rs` file under this
+    // directory. The state files keep their own, tighter cap besides.
+    const MAXIMUM_CODE_LINES_PER_FILE: usize = 300;
+
+    #[test]
+    fn every_app_file_stays_within_the_line_cap() {
+        crate::line_cap::assert_code_lines_within("src/app", MAXIMUM_CODE_LINES_PER_FILE);
     }
 }

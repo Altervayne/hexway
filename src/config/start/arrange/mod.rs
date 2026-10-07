@@ -12,6 +12,7 @@
 #[cfg(test)]
 mod arrange_tests;
 mod diff;
+mod diff_fields;
 mod edits;
 mod operations;
 mod paging;
@@ -23,6 +24,7 @@ mod tree;
 // -- Crate Imports --
 use super::StartRecords;
 use super::record_id::{IdDrawer, IdSource};
+use super::appearance::TileAppearance;
 use super::size::TileSize;
 use super::target::TileTarget;
 use crate::config::config_file::LauncherEntry;
@@ -95,6 +97,11 @@ pub enum LayoutEdit {
     RenamePage {
         page: PageAddress,
         name: String,
+    },
+    /// A tile's icon, picture or plate.
+    SetAppearance {
+        item: ItemAddress,
+        appearance: TileAppearance,
     },
     AddPage,
     DeletePage {
@@ -175,7 +182,7 @@ pub fn arrange(
         return Ok(arrangement);
     }
     let mut before = tree::build_tree(records, launchers);
-    tree::name_apps(&mut before, app_name);
+    places::name_apps(&mut before, app_name);
     let mut after = before.clone();
     let applied = edits::apply(&mut after, edit)?;
     let mut ids = IdDrawer::new(source, &records.span_names, held_ids);

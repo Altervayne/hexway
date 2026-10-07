@@ -18,7 +18,7 @@ const CLOSE_TIMING: Timing = Timing::new(120, Easing::Accelerate);
 impl AppState {
     /// Close Start: with the fade when Start itself asked, at once otherwise.
     pub(super) fn close_start(&mut self, fade: bool) {
-        if !self.start.visible || self.start.closing {
+        if !self.start.visible || self.start.closing || self.runs.dialog_open.get() {
             return;
         }
         let motion = self.motion_scale;
@@ -51,6 +51,10 @@ impl AppState {
     /// Hide Start at once. Its layers are released and its next appearance
     /// shows nothing until a new frame commits.
     pub(super) fn hide_start_now(&mut self) {
+        // Hiding the Open dialog's owner would strand the dialog.
+        if self.runs.dialog_open.get() {
+            return;
+        }
         let edits = self.start.start.on_hide();
         forget_hotkey_chord();
         self.host.handle().stop_timer(START_CLOSE_TIMER);
@@ -87,6 +91,9 @@ impl AppState {
     /// still in front or one of our bars holds activation, since that bar's
     /// pointer routing hides, toggles, or moves it.
     pub(super) fn on_start_deactivated(&mut self) {
+        if self.runs.dialog_open.get() {
+            return;
+        }
         let bar_in_front = self
             .bars
             .iter()

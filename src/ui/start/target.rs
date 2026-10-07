@@ -53,4 +53,10 @@ pub(super) enum Target {
     /// An overlay's plate (a folder's panel, the letter grid), which takes a
     /// click without closing.
     Plate,
+    /// The ask before a run: Run (once, or all), Trust, Cancel.
+    AskRun,
+    AskTrust,
+    AskCancel,
+    /// A control of the image picker.
+    Picker(super::picker::PickerHit),
 }

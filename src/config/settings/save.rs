@@ -189,7 +189,7 @@ pub fn save_snapshot(
 
 /// Write the temporary file, read it back, take the save point, and rename it
 /// over the target.
-fn write_through_temporary(
+pub(super) fn write_through_temporary(
     paths: &SettingsPaths,
     snapshot: &SaveSnapshot,
     temporary: &Path,
@@ -238,7 +238,7 @@ fn write_through_temporary(
     }
 }
 
-fn failed(step: SaveStep, error: io::Error) -> SaveOutcome {
+pub(super) fn failed(step: SaveStep, error: io::Error) -> SaveOutcome {
     SaveOutcome::Failed(SaveFailed::Io { step, error })
 }
 

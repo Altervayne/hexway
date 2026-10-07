@@ -1,0 +1,184 @@
+//! The routine runner, wired, and a quick command run on its own: a run
+//! starts from Start (once any ask is answered), each launch it asks for goes
+//! to the launcher with its ticket, each action runs through the one
+//! dispatcher, and every outcome, exit code, timer tick and chip answer goes
+//! back in. After each input the one timer is set to when the runner next
+//! wants waking, the launcher learns which run is live, the chip shows the
+//! run, and Start's routine tile its progress. A quick command's launch is
+//! watched the same way, and a failure shows as a notice on the chip. Nothing
+//! here moves the focus: a step's own window may take it, Hexway never does.
+
+// -- Std Imports --
+use std::time::{Duration, Instant};
+
+// -- Crate Imports --
+use super::AppState;
+use super::launch_serve::StepLaunch;
+use super::routine_plan::{plan_of, work_of};
+use super::timers::ROUTINE_TIMER;
+use crate::app::routine::{Answer, Effect, LaunchReport, StepWork, Ticket};
+use crate::config::TileTarget;
+use crate::ui::{RunChipAction, WidgetAction};
+
+/// Why a routine Start shows does not run: the reader set it aside, and
+/// said why when it read the file.
+pub(super) const UNUSABLE_STEP: &str =
+    "one of its steps in settings.ini is not usable; the warning for that line says why";
+
+/// How long a hidden quick command's exit code is waited for; past it, the
+/// run counts as started.
+const COMMAND_WATCH: Duration = Duration::from_secs(15);
+
+impl AppState {
+    /// Start the routine with `id`, from the bar Start opened on. A routine
+    /// already running carries on, and its chip pulses.
+    pub(super) fn start_routine(&mut self, id: &str) {
+        let records = self.settings.session.store().start();
+        let Some(routine) = records.routines().iter().find(|routine| routine.id == id) else {
+            return;
+        };
+        let apps = &self.apps;
+        let Some(plan) = plan_of(routine, records.commands(), &|name| apps.app_name(name)) else {
+            eprintln!("hexway: {} did not run: {UNUSABLE_STEP}", routine.name);
+            return;
+        };
+        let now = Instant::now();
+        let effects = self.runs.runner.start(plan, now).unwrap_or_default();
+        self.after_runner_input(effects);
+    }
+
+    /// A routine step's launch reported.
+    pub(super) fn on_step_report(&mut self, ticket: Ticket, report: LaunchReport) {
+        let effects = self.runs.runner.on_launch(ticket, report, Instant::now());
+        self.after_runner_input(effects);
+    }
+
+    /// A quick command run on its own failed, or its hidden run ended badly:
+    /// the chip says so, taking no focus. One that started says nothing.
+    pub(super) fn on_command_report(&mut self, label: &str, report: LaunchReport) {
+        let line = match report {
+            LaunchReport::Started | LaunchReport::Watching => return,
+            LaunchReport::Declined => "the administrator prompt was declined".to_owned(),
+            LaunchReport::Failed(reason) => reason,
+        };
+        eprintln!("hexway: {label} failed: {line}");
+        self.runs
+            .runner
+            .notify(label, format!("{label} failed: {line}."), Instant::now());
+        self.after_runner_input(Vec::new());
+    }
+
+    /// Run a quick command on its own: a launch, watched so a failure, or a
+    /// hidden run's exit code that is not 0, shows on the chip; or a Hexway
+    /// action. A search never gets here: Start types it itself.
+    pub(super) fn run_quick_command(&mut self, target: &TileTarget, label: &str) {
+        let TileTarget::Command(id) = target else {
+            return;
+        };
+        let records = self.settings.session.store().start();
+        let Some(command) = records.commands().iter().find(|command| command.id == *id) else {
+            eprintln!("hexway: {label} is no longer in settings.ini; nothing ran");
+            return;
+        };
+        let work = work_of(&command.run);
+        self.runs.history.record(target.clone());
+        match work {
+            StepWork::Launch {
+                request,
+                watch_exit,
+            } => {
+                let watch = StepLaunch {
+                    ticket: None,
+                    watch_exit,
+                    timeout: COMMAND_WATCH,
+                };
+                self.request_step_launch(label, request, watch);
+            }
+            StepWork::Action(action) => self.dispatch_action(WidgetAction::RunQuickAction(action)),
+            StepWork::Wait(_) => {}
+            StepWork::Unavailable(reason) => eprintln!("hexway: {label} did not run: {reason}"),
+        }
+    }
+
+    /// A watched hidden run ended, or outlived its step.
+    pub(super) fn on_step_exit(&mut self, ticket: Ticket, code: Option<i32>) {
+        let effects = self.runs.runner.on_exit(ticket, code, Instant::now());
+        self.after_runner_input(effects);
+    }
+
+    /// The runner's timer fired.
+    pub(super) fn on_routine_timer(&mut self) {
+        self.host.handle().stop_timer(ROUTINE_TIMER);
+        let effects = self.runs.runner.tick(Instant::now());
+        self.after_runner_input(effects);
+    }
+
+    /// A chip button: Stop, Retry or Skip.
+    pub(super) fn answer_run(&mut self, action: RunChipAction) {
+        let answer = match action {
+            RunChipAction::Stop => Answer::Stop,
+            RunChipAction::Retry => Answer::Retry,
+            RunChipAction::Skip => Answer::Skip,
+            RunChipAction::Close => return,
+        };
+        let effects = self.runs.runner.on_answer(answer, Instant::now());
+        self.after_runner_input(effects);
+    }
+
+    /// Carry out what the runner asked, then bring the timer, the launcher,
+    /// the chip and Start's tile in line with it.
+    pub(super) fn after_runner_input(&mut self, effects: Vec<Effect>) {
+        let mut pending = effects;
+        while !pending.is_empty() {
+            let mut next = Vec::new();
+            self.runs.live.set(self.runs.runner.live_ticket());
+            for effect in pending {
+                match effect {
+                    Effect::Launch {
+                        ticket,
+                        label,
+                        request,
+                        watch_exit,
+                        timeout,
+                    } => {
+                        let step = StepLaunch {
+                            ticket: Some(ticket),
+                            watch_exit,
+                            timeout,
+                        };
+                        self.request_step_launch(&label, request, step);
+                    }
+                    Effect::Action { ticket, action } => {
+                        self.dispatch_action(WidgetAction::RunQuickAction(action));
+                        next.extend(self.runs.runner.on_action_done(ticket, Instant::now()));
+                    }
+                }
+            }
+            pending = next;
+        }
+        self.runs.live.set(self.runs.runner.live_ticket());
+        self.arm_routine_timer();
+        self.sync_run_chip();
+        let progress = self.runs.runner.progress();
+        if self.start.start.set_routine_progress(progress) && self.start.visible {
+            self.start.handle.invalidate_all();
+        }
+    }
+
+    /// Wake the runner when it next wants waking, or not at all.
+    fn arm_routine_timer(&mut self) {
+        let now = Instant::now();
+        let host = self.host.handle();
+        match self.runs.runner.next_wake(now) {
+            Some(at) => {
+                let wait = at
+                    .saturating_duration_since(now)
+                    .max(Duration::from_millis(10));
+                if host.start_interval_timer(ROUTINE_TIMER, wait).is_err() {
+                    eprintln!("hexway: the routine's timer could not be set");
+                }
+            }
+            None => host.stop_timer(ROUTINE_TIMER),
+        }
+    }
+}

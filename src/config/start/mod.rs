@@ -7,6 +7,7 @@
 //! holds no layout at all.
 
 // Submodules.
+mod appearance;
 mod arrange;
 mod command;
 mod executable;
@@ -19,12 +20,16 @@ mod names;
 mod problem;
 mod record_id;
 mod routine;
+mod routine_settle;
+mod runnable;
 mod seed;
+mod step_placement;
 mod size;
 #[cfg(test)]
 mod start_tests;
 mod target;
 mod tile_resolve;
+mod trust_verdict;
 
 // -- Crate Imports --
 use super::diagnostic::{Diagnostic, DiagnosticKind};
@@ -36,9 +41,11 @@ use layout_records::{
 };
 use names::{StartClass, parse_record_name, start_class_of};
 use routine::{StepRecord, read_routine, read_step};
+use routine_settle::settle_routines;
 
+pub use appearance::{IconMode, IconShape, TileAppearance, TileIcon};
 pub use arrange::{ArrangeRefusal, ItemAddress, LayoutEdit, PageAddress, arrange};
-use command::CommandRecord;
+pub use command::CommandRecord;
 pub use flow::{CellPlacement, GRID_COLUMNS, GRID_ROWS, flow_cells};
 pub use hotkey::{HotkeyChord, HotkeyKey, HotkeySetting};
 pub use layout::{
@@ -50,9 +57,11 @@ pub use problem::StartProblem;
 pub use record_id::IdSource;
 pub use record_id::SystemIdSource;
 pub(in crate::config) use record_id::id_part;
-use routine::RoutineRecord;
+pub use routine::RoutineRecord;
+pub use runnable::{OnFailure, RunWindow, Runnable, StepRun};
 pub use size::TileSize;
 pub use target::TileTarget;
+pub use trust_verdict::{untrusted_records, untrusted_tile};
 
 // #################
 // # Start records #
@@ -73,6 +82,18 @@ pub struct StartRecords {
     /// in file order: an edit never reuses one of their ids, and a reset
     /// removes every layout one.
     span_names: Vec<String>,
+}
+
+impl StartRecords {
+    /// The usable quick commands, in file order.
+    pub fn commands(&self) -> &[CommandRecord] {
+        &self.commands
+    }
+
+    /// Every routine, used or not, in file order.
+    pub fn routines(&self) -> &[RoutineRecord] {
+        &self.routines
+    }
 }
 
 /// Where record problems go while a file is read.
@@ -184,70 +205,6 @@ pub(in crate::config) fn step_routine(name: &str) -> Option<String> {
     let rest = name.split_once('.')?.1;
     let routine = rest.split('.').next()?;
     names::is_id(routine).then(|| routine.to_ascii_lowercase())
-}
-
-/// Count each routine's steps and set it aside when any of them cannot be
-/// used, a command it names is missing, or a step of it cannot be read.
-fn settle_routines(
-    records: &mut StartRecords,
-    steps: Vec<StepRecord>,
-    broken_steps: Vec<(String, String, usize)>,
-    sink: &mut StartRecordSink<'_>,
-) {
-    for step in steps {
-        let step_name = format!("routine_step.{}.{}", step.routine, step.id);
-        let Some(routine) = records
-            .routines
-            .iter_mut()
-            .find(|routine| routine.id == step.routine)
-        else {
-            let owner = format!("routine.{}", step.routine);
-            sink.problem_at(
-                step.line_number,
-                &step_name,
-                StartProblem::OrphanStep { routine: owner },
-            );
-            continue;
-        };
-        routine.step_count += 1;
-        let missing_command = step
-            .command
-            .as_ref()
-            .filter(|command| !records.commands.iter().any(|known| &known.id == *command))
-            .map(|command| StartProblem::BadExecutableValue {
-                key: format!("target (command.{command} is missing or not used)"),
-            });
-        if let Some(problem) = step.verdict.err().or(missing_command) {
-            sink.problem_at(step.line_number, &step_name, problem);
-            if routine.usable {
-                routine.usable = false;
-                let line = step.line_number;
-                let record = format!("routine.{}", routine.id);
-                sink.problem_at(
-                    line,
-                    &record,
-                    StartProblem::RoutineStepUnusable { step: step.id },
-                );
-            }
-        }
-    }
-    for (routine_id, step_name, line_number) in broken_steps {
-        if let Some(routine) = records
-            .routines
-            .iter_mut()
-            .find(|routine| routine.id == routine_id)
-        {
-            routine.step_count += 1;
-            routine.usable = false;
-            let record = format!("routine.{}", routine.id);
-            let step = step_name.rsplit('.').next().unwrap_or_default().to_owned();
-            sink.problem_at(
-                line_number,
-                &record,
-                StartProblem::RoutineStepUnusable { step },
-            );
-        }
-    }
 }
 
 /// Report, once per parent, the folders and tiles whose page or folder is

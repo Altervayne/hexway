@@ -1,0 +1,166 @@
+//! Quick commands and routines as Start shows them: on the band, as tiles,
+//! and in the Commands section of results, each with the glyph of its kind
+//! and one line saying what it does. The application builds them from the
+//! records at each open; what running one needs (asking first, trusting it)
+//! is the application's to decide, and the ask it sends shows here
+//! (`run_dialog`).
+
+// -- Crate Imports --
+use super::{Start, StartAction, StartOutcome, StartRun};
+use crate::config::TileTarget;
+use crate::render::Glyph;
+use crate::ui::glyphs::glyph_set;
+use crate::ui::run_chip::RoutineProgress;
+use crate::ui::widget::QuickAction;
+
+/// What a quick command is, for its glyph.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CommandKind {
+    /// Opens a file or a folder.
+    Open,
+    /// Opens a link.
+    Link,
+    Run,
+    /// A Hexway action, with its glyph's action when this build has one.
+    Action(Option<QuickAction>),
+    Search,
+    Routine,
+}
+
+impl CommandKind {
+    /// The glyph a command of this kind shows.
+    pub(super) fn glyph(self) -> &'static Glyph {
+        match self {
+            CommandKind::Open => &glyph_set::PAGE,
+            CommandKind::Link => &glyph_set::GLOBE,
+            CommandKind::Run => &glyph_set::PROMPT,
+            CommandKind::Action(Some(action)) => super::catalog::action_glyph(action),
+            CommandKind::Action(None) => &glyph_set::BOLT,
+            CommandKind::Search => &glyph_set::SEARCH,
+            CommandKind::Routine => &glyph_set::SEQUENCE,
+        }
+    }
+}
+
+/// A quick command or a routine.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StartCommand {
+    /// `command.<id>` or `routine.<id>`, as a target.
+    pub target: TileTarget,
+    pub name: String,
+    /// What it does: "Opens F:\Dev\hexway", "3 steps: Code, Terminal, wait".
+    pub line: String,
+    pub kind: CommandKind,
+    /// A routine's step count, for its station strip.
+    pub steps: usize,
+    /// It can run: a routine with a step this build cannot read cannot.
+    pub usable: bool,
+    /// A search command's query: running it types this in Start's search.
+    pub search: Option<String>,
+}
+
+/// One chip on the band.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum BandItem {
+    Action {
+        label: String,
+        action: QuickAction,
+    },
+    /// A quick command or routine, by target.
+    Command(TileTarget),
+}
+
+/// What Start offers to run beside the tiles.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CommandContent {
+    pub band: Vec<BandItem>,
+    pub commands: Vec<StartCommand>,
+    /// What was opened lately, most recent first: results rank it first.
+    pub recent: Vec<TileTarget>,
+}
+
+impl CommandContent {
+    /// The command or routine a target names.
+    pub(super) fn find(&self, target: &TileTarget) -> Option<&StartCommand> {
+        self.commands
+            .iter()
+            .find(|command| command.target == *target)
+    }
+}
+
+// #######
+// # Ask #
+// #######
+
+/// One numbered line of an ask: a step in full, red when it cannot be
+/// undone.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AskLine {
+    pub text: String,
+    pub critical: bool,
+}
+
+/// What Start asks before a run: the application sends it when what is about
+/// to run is not trusted on this machine, cannot be undone, or asks every
+/// time.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RunAsk {
+    /// "Run Start work?"
+    pub title: String,
+    /// "It will do all of this, in order:", or why it asks.
+    pub intro: String,
+    pub lines: Vec<AskLine>,
+    /// It offers Trust beside Run once.
+    pub offers_trust: bool,
+    /// The records it asks about, with the fingerprint of what they ran when
+    /// shown: an answer trusts exactly what was shown.
+    pub trust: Vec<(String, String)>,
+    /// The run it asks about, handed back with the answer.
+    pub run: super::StartRun,
+}
+
+/// How an ask was answered.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AskAnswer {
+    /// Run it this time: as asked, or trusted for this session only.
+    RunOnce,
+    /// Trust it on this machine, then run it.
+    Trust,
+}
+
+impl Start {
+    /// The routine running, or the one that stopped on a failure, for its
+    /// tile. Reports whether that changed.
+    pub fn set_routine_progress(&mut self, progress: Option<RoutineProgress>) -> bool {
+        if progress == self.runs.progress {
+            return false;
+        }
+        self.runs.progress = progress;
+        self.motion.page_changed_in_place();
+        true
+    }
+
+    /// What activating a quick command or a routine does: a search types its
+    /// query here and runs nothing; anything else is asked of the
+    /// application.
+    pub(super) fn run_command(&mut self, target: &TileTarget) -> StartOutcome {
+        let action = match self.runs.commands.find(target) {
+            Some(command) => match &command.search {
+                Some(query) => {
+                    let query = query.clone();
+                    self.close_menu();
+                    self.query.clear();
+                    self.query.insert(&query);
+                    return self.after_query_edit(true);
+                }
+                None if command.usable => StartAction::Run(StartRun::Command {
+                    target: target.clone(),
+                    label: command.name.clone(),
+                }),
+                None => StartAction::CannotRun(command.name.clone()),
+            },
+            None => StartAction::None,
+        };
+        StartOutcome::action(action)
+    }
+}

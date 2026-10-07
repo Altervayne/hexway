@@ -29,6 +29,11 @@ impl Start {
         if self.closing {
             return StartOutcome::unchanged();
         }
+        if self.picker.open.is_some() {
+            if let Some(outcome) = self.picker_pointer(&event) {
+                return outcome;
+            }
+        }
         match event {
             StartPointerEvent::Moved { position }
                 if self.arrange.drag.is_some() || self.arrange.press.is_some() =>
@@ -241,6 +246,9 @@ impl Start {
     }
 
     fn wheel(&mut self, delta: i32, now: Instant) -> StartOutcome {
+        if self.runs.ask.is_some() {
+            return self.wheel_ask(delta);
+        }
         if self.in_results() {
             let notches = delta as f32 / 120.0;
             self.scroll = (self.scroll - notches * WHEEL_ROWS * super::catalog::ROW_HEIGHT)

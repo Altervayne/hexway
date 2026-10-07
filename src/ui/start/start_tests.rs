@@ -35,6 +35,7 @@ pub(super) fn opened(items: Vec<StartItem>) -> Start {
             style: BarStyle::Premium,
             lock_layout: false,
             lock_layout_in_config: false,
+            commands: Default::default(),
         },
         StartPlacement {
             size: START_SIZE,
@@ -65,6 +66,7 @@ fn small_tiles(count: usize) -> Vec<StartItem> {
                 record: None,
                 label_from_app: false,
                 target_path: None,
+                appearance: Default::default(),
             })
         })
         .collect()
@@ -111,6 +113,7 @@ fn the_drawn_tiles_are_always_the_first_ones_of_a_page() {
                     record: None,
                     label_from_app: false,
                     target_path: None,
+                    appearance: Default::default(),
                 })
             })
             .collect();

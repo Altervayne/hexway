@@ -105,7 +105,7 @@ impl Start {
         }
     }
 
-    pub(super) fn finish(&self) -> GlyphFinish {
+    pub(in crate::ui::start) fn finish(&self) -> GlyphFinish {
         match self.style {
             BarStyle::Premium => GlyphFinish::Round,
             BarStyle::Console => GlyphFinish::Square,

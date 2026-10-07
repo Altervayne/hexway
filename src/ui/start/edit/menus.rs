@@ -27,6 +27,11 @@ pub(in crate::ui::start) enum MenuAction {
     },
     Rename(NameSubject),
     Run(StartRun),
+    /// The image picker for a tile: on the page, or in the open folder.
+    Picture {
+        index: usize,
+        folder_index: Option<usize>,
+    },
     EnterEdit,
     LeaveEdit,
     /// Turn Lock Start layout on or off.
@@ -187,6 +192,10 @@ impl Start {
                 StartOutcome::redraw(true)
             }
             MenuAction::Run(run) => StartOutcome::action(StartAction::Run(run)),
+            MenuAction::Picture {
+                index,
+                folder_index,
+            } => self.open_picker(index, folder_index),
             MenuAction::EnterEdit => self.enter_edit_mode(),
             MenuAction::LeaveEdit => self.leave_edit_mode(),
             MenuAction::LockLayout(locked) => {

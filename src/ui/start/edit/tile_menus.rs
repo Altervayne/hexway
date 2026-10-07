@@ -47,6 +47,19 @@ impl Start {
             rows.push(if position == 0 { row.separated() } else { row });
         }
         let locked = matches!(item, StartItem::Tile(tile) if tile.locked);
+        if !folder && self.arrange.editing {
+            rows.push(
+                MenuRow::new(
+                    "Icon and image...",
+                    Some(&glyph_edit::PENCIL),
+                    MenuAction::Picture {
+                        index,
+                        folder_index: None,
+                    },
+                )
+                .separated(),
+            );
+        }
         if !locked {
             rows.push(
                 MenuRow::new(

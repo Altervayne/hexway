@@ -546,6 +546,7 @@ mod tests {
                 start_style: None,
                 start_hotkey: None,
                 start_lock_layout: None,
+                start_band: None,
             },
             screens: vec![
                 ScreenSection {

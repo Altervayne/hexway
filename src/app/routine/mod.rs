@@ -1,0 +1,251 @@
+//! The routine runner: one run at a time, its steps in order, as a state
+//! machine on the UI thread, where every input arrives: a launch outcome, a
+//! hidden run's exit code, the one wake-up timer, the chip's buttons. Each
+//! input carries the moment it happened, so the machine runs on an injected
+//! clock. Every launch goes out with a ticket naming its run and its attempt;
+//! an outcome for an abandoned run, a skipped step or an earlier attempt
+//! carries an old ticket and is ignored, which is what keeps Stop, Skip,
+//! Retry and timeouts free of races. Nothing that opened is ever closed:
+//! stopping only drops the steps not yet started, and says so.
+
+// Submodules.
+mod chip_text;
+#[cfg(test)]
+mod runner_tests;
+mod stepping;
+mod timing;
+mod vocabulary;
+
+// -- Std Imports --
+use std::time::{Duration, Instant};
+
+// -- Crate Imports --
+use crate::ui::StationState;
+
+pub(super) use vocabulary::{Answer, Effect, LaunchReport, PlannedStep, RunPlan, StepWork, Ticket};
+
+/// How long a paused run waits for an answer before it stops.
+pub(super) const PAUSE_LIMIT: Duration = Duration::from_secs(30);
+/// From when a step that has not started shows how long it has waited.
+pub(super) const WAIT_SHOWN_AFTER: Duration = Duration::from_secs(3);
+/// How long the chip stays after a run that went through, and after one that
+/// did not.
+const DONE_SHOWN_FOR: Duration = Duration::from_millis(1200);
+const ENDED_SHOWN_FOR: Duration = Duration::from_secs(10);
+/// How long a refused second start makes the chip pulse.
+const PULSE_FOR: Duration = Duration::from_millis(2700);
+
+// #########
+// # State #
+// #########
+
+/// Where the current step is.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum Phase {
+    /// Sent; its outcome has not come.
+    Launching,
+    /// A hidden run started; its exit has not come.
+    WaitingExit,
+    Waiting {
+        until: Instant,
+    },
+    Paused {
+        reason: String,
+        since: Instant,
+    },
+    Ended {
+        line: String,
+        failed: bool,
+        until: Instant,
+    },
+}
+
+/// The run under way, or the one whose last line the chip still shows.
+#[derive(Clone, Debug)]
+pub(super) struct Run {
+    pub(super) plan: RunPlan,
+    pub(super) index: usize,
+    pub(super) phase: Phase,
+    pub(super) stations: Vec<StationState>,
+    ticket: Ticket,
+    pub(super) step_started: Instant,
+    /// Steps that launched something.
+    pub(super) opened: usize,
+    pub(super) pulse_until: Option<Instant>,
+    /// A hidden run's exit that came before word that it started: applied
+    /// when that word comes, if it is for the same attempt.
+    early_exit: Option<(Ticket, Option<i32>)>,
+}
+
+/// A notice the chip shows with no run: a quick command that failed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Notice {
+    pub(super) name: String,
+    pub(super) line: String,
+    pub(super) until: Instant,
+}
+
+/// The runner.
+#[derive(Debug, Default)]
+pub(super) struct RoutineRunner {
+    pub(super) run: Option<Run>,
+    runs_started: u64,
+    attempts: u64,
+    /// The routine whose last run stopped on a failure.
+    pub(super) last_failed: Option<String>,
+    pub(super) notice: Option<Notice>,
+}
+
+impl RoutineRunner {
+    /// Whether a run is under way (not one whose last line still shows).
+    pub(super) fn is_running(&self) -> bool {
+        self.run
+            .as_ref()
+            .is_some_and(|run| !matches!(run.phase, Phase::Ended { .. }))
+    }
+
+    /// The attempt launches may still belong to: a launch queued for any
+    /// other run, or an earlier attempt of a step, is dropped unrun.
+    pub(super) fn live_ticket(&self) -> Option<Ticket> {
+        match &self.run {
+            Some(run) if !matches!(run.phase, Phase::Ended { .. }) => Some(run.ticket),
+            _ => None,
+        }
+    }
+
+    /// Show a notice on the chip while no run shows: a quick command that
+    /// failed, and why.
+    pub(super) fn notify(&mut self, name: &str, line: String, now: Instant) {
+        self.notice = Some(Notice {
+            name: name.to_owned(),
+            line,
+            until: now + ENDED_SHOWN_FOR,
+        });
+    }
+
+    /// Start `plan`. `None` when a run is already under way: it carries on,
+    /// and its chip pulses.
+    pub(super) fn start(&mut self, plan: RunPlan, now: Instant) -> Option<Vec<Effect>> {
+        if self.is_running() {
+            if let Some(run) = self.run.as_mut() {
+                run.pulse_until = Some(now + PULSE_FOR);
+            }
+            return None;
+        }
+        self.runs_started += 1;
+        if self.last_failed.as_deref() == Some(plan.routine.as_str()) {
+            self.last_failed = None;
+        }
+        let stations = vec![StationState::Pending; plan.steps.len()];
+        self.run = Some(Run {
+            plan,
+            index: 0,
+            phase: Phase::Launching,
+            stations,
+            ticket: Ticket {
+                run: self.runs_started,
+                attempt: 0,
+            },
+            step_started: now,
+            opened: 0,
+            pulse_until: None,
+            early_exit: None,
+        });
+        Some(self.begin_step(now))
+    }
+
+    /// A launch's outcome came.
+    pub(super) fn on_launch(
+        &mut self,
+        ticket: Ticket,
+        report: LaunchReport,
+        now: Instant,
+    ) -> Vec<Effect> {
+        if !self.is_current(ticket, |phase| matches!(phase, Phase::Launching)) {
+            return Vec::new();
+        }
+        match report {
+            LaunchReport::Started => self.advance(true, now),
+            LaunchReport::Watching => {
+                let early = self.run.as_mut().and_then(|run| {
+                    run.phase = Phase::WaitingExit;
+                    run.early_exit.take().filter(|(early, _)| *early == ticket)
+                });
+                match early {
+                    Some((_, code)) => self.on_exit(ticket, code, now),
+                    None => Vec::new(),
+                }
+            }
+            LaunchReport::Declined => {
+                self.fail("the administrator prompt was declined".to_owned(), now)
+            }
+            LaunchReport::Failed(reason) => self.fail(reason, now),
+        }
+    }
+
+    /// A hidden run ended with `code`, or was still running when the step's
+    /// time ran out (`None`), which counts as started.
+    pub(super) fn on_exit(
+        &mut self,
+        ticket: Ticket,
+        code: Option<i32>,
+        now: Instant,
+    ) -> Vec<Effect> {
+        if self.is_current(ticket, |phase| matches!(phase, Phase::Launching)) {
+            if let Some(run) = self.run.as_mut() {
+                run.early_exit = Some((ticket, code));
+            }
+            return Vec::new();
+        }
+        if !self.is_current(ticket, |phase| matches!(phase, Phase::WaitingExit)) {
+            return Vec::new();
+        }
+        match code {
+            Some(0) | None => self.advance(true, now),
+            Some(code) => {
+                let label = self.current_label();
+                self.fail(format!("{label} ended with code {code}"), now)
+            }
+        }
+    }
+
+    /// A Hexway action ran.
+    pub(super) fn on_action_done(&mut self, ticket: Ticket, now: Instant) -> Vec<Effect> {
+        if !self.is_current(ticket, |phase| matches!(phase, Phase::Launching)) {
+            return Vec::new();
+        }
+        self.advance(false, now)
+    }
+
+    /// An answer from the chip: Stop at any time; Retry and Skip while paused.
+    pub(super) fn on_answer(&mut self, answer: Answer, now: Instant) -> Vec<Effect> {
+        let Some(run) = self.run.as_mut() else {
+            return Vec::new();
+        };
+        let paused = matches!(run.phase, Phase::Paused { .. });
+        match answer {
+            Answer::Stop if !matches!(run.phase, Phase::Ended { .. }) => {
+                let reason = match &run.phase {
+                    Phase::Paused { reason, .. } => Some(reason.clone()),
+                    _ => None,
+                };
+                self.end_stopped(reason.as_deref(), paused, now);
+                Vec::new()
+            }
+            Answer::Retry if paused => self.begin_step(now),
+            Answer::Skip if paused => {
+                run.index += 1;
+                self.begin_step(now)
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    /// The chip's close button: the last line or the notice goes.
+    pub(super) fn close(&mut self) {
+        if !self.is_running() {
+            self.run = None;
+            self.notice = None;
+        }
+    }
+}

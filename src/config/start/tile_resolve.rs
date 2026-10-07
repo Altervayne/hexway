@@ -5,6 +5,7 @@
 
 // -- Crate Imports --
 use super::StartRecords;
+use super::appearance::TileAppearance;
 use super::command::{last_part, url_host};
 use super::layout::{Slot, StartTile};
 use super::layout_records::TileRecord;
@@ -28,6 +29,7 @@ pub(super) fn tile_slot(
         record: record.clone(),
         label_from_app: false,
         target_path: None,
+        appearance: tile.appearance.clone(),
     };
     let Some(target) = &tile.target else {
         return Slot::Shown(unavailable(
@@ -41,7 +43,10 @@ pub(super) fn tile_slot(
     let resolved = match target {
         TileTarget::Launcher(section) => {
             return match launcher_named(launchers, section) {
-                Some(launcher) => Slot::Shown(launcher_tile(launcher, tile.size, record)),
+                Some(launcher) => Slot::Shown(StartTile {
+                    appearance: tile.appearance.clone(),
+                    ..launcher_tile(launcher, tile.size, record)
+                }),
                 None => Slot::Hidden {
                     record: format!("tile.{}", tile.id),
                 },
@@ -76,6 +81,7 @@ pub(super) fn tile_slot(
             record,
             label_from_app,
             target_path: tile.target_path.clone(),
+            appearance: tile.appearance.clone(),
         }),
         (label, false) => Slot::Shown(unavailable(label)),
     }
@@ -110,6 +116,7 @@ pub(super) fn launcher_tile(
         record,
         label_from_app: false,
         target_path: None,
+        appearance: TileAppearance::default(),
     }
 }
 

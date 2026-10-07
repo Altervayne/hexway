@@ -33,7 +33,7 @@ pub(super) enum StartSource {
 impl AppState {
     /// Open Start, or reopen it where it is during its close fade.
     pub(super) fn open_start(&mut self, source: StartSource) {
-        if self.render_device_lost {
+        if self.render_device_lost || self.runs.dialog_open.get() {
             return;
         }
         // Keys reach Start through the hotkey's held modifiers only when the

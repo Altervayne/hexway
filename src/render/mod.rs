@@ -43,6 +43,7 @@ pub use presence::Presence;
 pub use render_context::RenderContext;
 pub use shape::{Fill, Shadow, Shape, ShapeAxis};
 pub use surface::WindowSurface;
+pub use text::MeasureContext;
 pub use text_style::{TextAlignment, TextStyle};
 
 // Logical geometry the layers above lay out and draw in.

@@ -10,6 +10,7 @@
 //! file for a moment.
 
 // -- Std Imports --
+use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant, SystemTime};
@@ -19,7 +20,7 @@ use super::request_worker::OutcomeQueue;
 use super::workers::WorkerSpawnError;
 use crate::config::{
     BackupPin, KeptContent, SaveFailed, SaveOutcome, SaveSnapshot, SettingsPaths, keep_copy,
-    save_snapshot,
+    save_snapshot, save_trust,
 };
 use crate::platform::{SystemEvent, WorkerPoster};
 
@@ -49,6 +50,11 @@ pub enum WriterCommand {
     KeepCopy(KeptContent),
     /// Save what is held now, then answer.
     FlushNow(Sender<()>),
+    /// Trust these records (section name, fingerprint) in `trust.ini`, at once.
+    Trust {
+        path: PathBuf,
+        trusted: Vec<(String, String)>,
+    },
     Stop,
 }
 
@@ -146,6 +152,17 @@ impl SettingsWriter {
         }
     }
 
+    /// Trust `trusted` in the `trust.ini` at `path`.
+    pub fn trust(&self, path: PathBuf, trusted: Vec<(String, String)>) {
+        if self
+            .commands
+            .send(WriterCommand::Trust { path, trusted })
+            .is_err()
+        {
+            eprintln!("hexway: the settings writer has stopped; trust.ini is not saved");
+        }
+    }
+
     /// A sender that can ask for a flush from anywhere, such as the session-end
     /// action.
     pub fn command_sender(&self) -> Sender<WriterCommand> {
@@ -199,6 +216,14 @@ fn write_until_stopped(
                 });
             }
             Ok(WriterCommand::KeepCopy(kept)) => keep(&kept),
+            Ok(WriterCommand::Trust { path, trusted }) => {
+                if let Err(error) = save_trust(&path, &trusted) {
+                    eprintln!(
+                        "hexway: trust.ini was not saved ({error}); what you trusted holds until \
+                         Hexway restarts"
+                    );
+                }
+            }
             Ok(WriterCommand::FlushNow(reply)) => {
                 if let Some((snapshot, _, _)) = held.take() {
                     save(snapshot);

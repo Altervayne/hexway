@@ -1,0 +1,115 @@
+//! The chip's state and layout: what it shows, how wide that makes it, and
+//! its buttons' places, so a click lands on what was drawn. Running, it is
+//! 360 wide; a pause notice or an end line is as wide as its text, within the
+//! width the screen leaves it.
+
+// -- Crate Imports --
+use super::{RunChipAction, RunChipMode, RunChipView};
+use crate::config::BarStyle;
+use crate::render::{LogicalPoint, LogicalRect, MeasureContext, TextStyle};
+use crate::ui::PointerEvent;
+
+/// The chip's height, its width while a step runs, and the margin around it
+/// its elevation is drawn in.
+pub(super) const HEIGHT: f32 = 32.0;
+const RUNNING_WIDTH: f32 = 360.0;
+pub(super) const MARGIN: f32 = 8.0;
+/// The narrowest an end line makes it.
+const MINIMUM_WIDTH: f32 = 200.0;
+/// A chip button's padding and the gap between parts.
+pub(super) const BUTTON_PADDING: f32 = 8.0;
+pub(super) const GAP: f32 = 8.0;
+/// The close and Stop buttons.
+pub(super) const CLOSE_SIDE: f32 = 24.0;
+
+/// The pause notice's buttons, in order.
+pub(super) const PAUSE_BUTTONS: [(&str, RunChipAction); 3] = [
+    ("Retry", RunChipAction::Retry),
+    ("Skip", RunChipAction::Skip),
+    ("Stop", RunChipAction::Stop),
+];
+
+/// The run chip as drawn.
+#[derive(Debug, Default)]
+pub struct RunChip {
+    pub(super) view: Option<RunChipView>,
+    pub(super) style: Option<BarStyle>,
+    /// Where each button was drawn last frame.
+    pub(super) hits: Vec<(LogicalRect, RunChipAction)>,
+    pub(super) hover: Option<RunChipAction>,
+    pub(super) pressed: Option<RunChipAction>,
+}
+
+impl RunChip {
+    /// Show `view`, or nothing. Reports whether what it shows changed.
+    pub fn set_view(&mut self, view: Option<RunChipView>, style: BarStyle) -> bool {
+        let changed = view != self.view || Some(style) != self.style;
+        self.view = view;
+        self.style = Some(style);
+        if self.view.is_none() {
+            self.hover = None;
+            self.pressed = None;
+        }
+        changed
+    }
+
+    pub fn is_shown(&self) -> bool {
+        self.view.is_some()
+    }
+
+    /// The window's size in DIPs for what it shows, at most `maximum_width`
+    /// wide: the chip and the margin around it.
+    pub fn window_size(&self, measure: &MeasureContext<'_>, maximum_width: f32) -> (f32, f32) {
+        let chip = self.chip_width(measure).min(maximum_width - MARGIN * 2.0);
+        (chip + MARGIN * 2.0, HEIGHT + MARGIN * 2.0)
+    }
+
+    /// How wide the chip itself is.
+    fn chip_width(&self, measure: &MeasureContext<'_>) -> f32 {
+        let caption = |text: &str| measure.measure_text(text, TextStyle::Caption).width.ceil();
+        let width = match self.view.as_ref().map(|view| &view.mode) {
+            None | Some(RunChipMode::Running { .. }) => RUNNING_WIDTH,
+            Some(RunChipMode::Paused { notice, .. }) => {
+                let buttons: f32 = PAUSE_BUTTONS
+                    .iter()
+                    .map(|(label, _)| caption(label) + BUTTON_PADDING * 2.0 + GAP)
+                    .sum();
+                12.0 + 10.0 + GAP + caption(notice) + GAP + buttons + caption("30 s") + 12.0
+            }
+            Some(RunChipMode::Ended { line, failed }) => {
+                let pip = if *failed { 10.0 + GAP } else { 0.0 };
+                12.0 + pip + caption(line) + GAP + CLOSE_SIDE + 4.0
+            }
+        };
+        width.max(MINIMUM_WIDTH).ceil()
+    }
+
+    /// Fold a pointer event in (chip-window DIPs). Returns whether to draw
+    /// again and the button a completed click chose.
+    pub fn on_pointer(&mut self, event: PointerEvent) -> (bool, Option<RunChipAction>) {
+        let before = (self.hover, self.pressed);
+        let mut chosen = None;
+        match event {
+            PointerEvent::Moved { position } => self.hover = self.hit(position),
+            PointerEvent::Exited => {
+                self.hover = None;
+                self.pressed = None;
+            }
+            PointerEvent::Pressed { position } => self.pressed = self.hit(position),
+            PointerEvent::Released { position } => {
+                let hit = self.hit(position);
+                if hit.is_some() && hit == self.pressed.take() {
+                    chosen = hit;
+                }
+            }
+        }
+        ((self.hover, self.pressed) != before, chosen)
+    }
+
+    fn hit(&self, position: LogicalPoint) -> Option<RunChipAction> {
+        self.hits
+            .iter()
+            .find(|(bounds, _)| bounds.contains(position))
+            .map(|(_, action)| *action)
+    }
+}

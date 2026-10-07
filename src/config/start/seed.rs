@@ -5,6 +5,7 @@
 //! Settings app, and Hexway's own config.
 
 // -- Crate Imports --
+use super::appearance::TileAppearance;
 use super::layout::StartTile;
 use super::size::TileSize;
 use super::target::TileTarget;
@@ -24,6 +25,7 @@ pub(in crate::config) fn seed_tiles() -> Vec<StartTile> {
         record: None,
         label_from_app: false,
         target_path: None,
+        appearance: TileAppearance::default(),
     };
     vec![
         tile("Files", TileTarget::App(FILES_APP.to_owned())),

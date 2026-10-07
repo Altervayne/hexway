@@ -26,8 +26,11 @@ mod panel;
 mod panel_shape;
 mod results;
 mod results_parts;
+mod routine_marks;
+mod run_dialog;
 mod search;
 mod tile;
+mod tile_face;
 mod toolbar;
 
 // -- Crate Imports --
@@ -76,6 +79,10 @@ impl LayerPainter for StartPainter<'_> {
             start.draw_folder_panel(context, self.palette)
         } else if key == FIELD_KEY {
             start.draw_name_field(context, self.palette)
+        } else if key == run_dialog::ASK_KEY {
+            start.draw_ask(context, self.palette)
+        } else if key == super::picker::PICKER_KEY {
+            start.draw_picker(context, self.palette)
         } else if key == FLIGHT_KEY {
             start.draw_flight(context, self.palette)
         } else if let Some(slot) = REFLOW_KEYS.iter().position(|reflow| *reflow == key) {
@@ -116,6 +123,7 @@ impl Start {
         if self.power_menu_open {
             self.record_power_menu_hits();
         }
+        self.record_ask_hits(context);
         self.draw_panel_edge(context, palette, geometry.panel)
     }
 

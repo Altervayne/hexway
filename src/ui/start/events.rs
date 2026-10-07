@@ -5,6 +5,7 @@
 use std::time::Instant;
 
 // -- Crate Imports --
+use super::commands::{AskAnswer, RunAsk};
 use crate::config::{LayoutEdit, TileTarget};
 use crate::render::LogicalPoint;
 use crate::ui::widget::QuickAction;
@@ -110,14 +111,18 @@ pub enum StartPointerEvent {
 /// What an activation runs.
 #[derive(Clone, Debug, PartialEq)]
 pub enum StartRun {
+    /// `record` names the tile it comes from, whose trust a path or a URL
+    /// is checked against.
     Open {
         target: TileTarget,
         label: String,
+        record: Option<String>,
     },
     /// As administrator: Windows asks first.
     OpenElevated {
         target: TileTarget,
         label: String,
+        record: Option<String>,
     },
     /// The folder a program is in, with the program selected.
     OpenLocation {
@@ -126,6 +131,11 @@ pub enum StartRun {
     },
     Quick(QuickAction),
     Copy(String),
+    /// A quick command or a routine, by its target.
+    Command {
+        target: TileTarget,
+        label: String,
+    },
 }
 
 /// What one input asks of the application.
@@ -138,8 +148,15 @@ pub enum StartAction {
     Run(StartRun),
     /// Paste the clipboard's text into the query.
     Paste,
-    /// A tile this build cannot run (a quick command or a routine); Start stays.
+    /// A routine that cannot run: one of its steps cannot be read. Start stays.
     CannotRun(String),
+    /// The ask before a run was answered.
+    Asked {
+        ask: RunAsk,
+        answer: AskAnswer,
+    },
+    /// Open the system's Open dialog to pick a picture for the picker.
+    PickPicture,
     /// Change the layout, as one step.
     Edit(LayoutEdit),
     Undo,

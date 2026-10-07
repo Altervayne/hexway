@@ -12,6 +12,7 @@ mod bars;
 use super::config_file::{ConfigFile, LauncherConfig, MonitoringConfig};
 use super::diagnostic::{AccentRefusal, Diagnostic, DiagnosticKind, FilePolicy, report_lines};
 use super::start::HotkeySetting;
+use super::look::BandEntry;
 use super::look::{
     AccentSeed, AccentSetting, BarForm, BarStyle, BarWidth, Details, LookKey, LookLayer,
     LookPreset, SECTION_COLORS,
@@ -76,6 +77,8 @@ pub struct EffectiveSettings {
     pub start_hotkey: HotkeySetting,
     /// Whether drags outside Start's edit mode do nothing.
     pub start_lock_layout: bool,
+    /// The chips on Start's band, in order.
+    pub start_band: Vec<BandEntry>,
     /// The look keys `config.ini` sets with a valid value.
     locked_keys: Vec<LookKey>,
     /// Per monitor section, the look keys it sets for its own screen.
@@ -169,6 +172,7 @@ pub fn resolve(
         LookKey::StartStyle,
         LookKey::StartHotkey,
         LookKey::StartLockLayout,
+        LookKey::StartBand,
     ]
     .into_iter()
     .filter(|key| config_look.sets(*key))
@@ -205,6 +209,11 @@ pub fn resolve(
                 settings_look.start_lock_layout,
                 false,
             ),
+            start_band: config_look
+                .start_band
+                .clone()
+                .or_else(|| settings_look.start_band.clone())
+                .unwrap_or_else(BandEntry::default_band),
             locked_keys,
             screen_locked_keys,
         },

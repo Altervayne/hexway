@@ -9,9 +9,8 @@ use super::timers::{START_DEADLINE_TIMER, TimerTick, clock_reading, route_timer_
 use crate::error::Error;
 use crate::platform::{
     CloseSource, KeyEvent, MouseEvent, PhysicalSize, SystemEvent, TimerId, WindowEventHandler,
-    WindowHandle, WorkerMessage, animations_enabled, caret_blink_half_period, request_exit,
+    WindowHandle, WorkerMessage, request_exit,
 };
-use crate::render::MotionScale;
 
 // #################
 // # Event routing #
@@ -25,6 +24,10 @@ impl WindowEventHandler for AppState {
         }
         if window == self.start.handle {
             self.draw_start_now();
+            return;
+        }
+        if window == self.runs.chip.handle {
+            self.redraw_run_chip();
             return;
         }
         if window == self.start.shadow_handle {
@@ -70,6 +73,7 @@ impl WindowEventHandler for AppState {
                 self.on_start_deadline();
             }
             TimerTick::AppsSettled => self.on_apps_settled(),
+            TimerTick::Routine => self.on_routine_timer(),
             TimerTick::Unrecognized => {}
         }
     }
@@ -121,6 +125,8 @@ impl WindowEventHandler for AppState {
             self.on_bar_mouse_input(window, event);
         } else if window == self.start.handle && self.start.visible {
             self.on_start_mouse_input(event);
+        } else if window == self.runs.chip.handle {
+            self.on_chip_mouse_input(event);
         }
     }
 
@@ -141,7 +147,7 @@ impl WindowEventHandler for AppState {
         // in front, and a fade over it would catch its clicks. Activation
         // handed to one of our own bars leaves Start to that bar's pointer
         // routing, which hides, toggles, or moves it.
-        if window != self.start.handle || becoming_active {
+        if window != self.start.handle || becoming_active || self.runs.dialog_open.get() {
             return;
         }
         if let Some(other_window) = other {
@@ -208,33 +214,5 @@ impl WindowEventHandler for AppState {
             self.note_render_failure("surface resize failed", &error);
         }
         self.draw_bar_now(index);
-    }
-}
-
-impl AppState {
-    /// Draw Start now, when it is on screen.
-    pub(super) fn draw_start_now(&mut self) {
-        if !self.start.visible || self.render_device_lost {
-            return;
-        }
-        let drawn = self.start.draw(
-            &self.render_device,
-            &self.settings.palette,
-            self.motion_scale,
-        );
-        if let Err(error) = drawn {
-            self.note_render_failure("Start draw failed", &error);
-        }
-    }
-
-    /// Read what Windows says about motion: animations on or off, and the
-    /// caret's blink.
-    pub(super) fn read_motion_settings(&mut self) {
-        self.motion_scale = if animations_enabled() {
-            MotionScale::Full
-        } else {
-            MotionScale::Off
-        };
-        self.caret_blink = caret_blink_half_period();
     }
 }

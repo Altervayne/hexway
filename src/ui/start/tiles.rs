@@ -6,7 +6,7 @@
 // -- Crate Imports --
 use super::apps::AppList;
 use super::flow::{Placed, flow, footprints};
-use super::{StartAction, StartRun, TileStatus};
+use super::{Start, StartAction, StartOutcome, StartRun, TileStatus};
 use crate::config::{StartItem, StartLayout, StartPage, StartTile, TileTarget};
 use crate::render::{Glyph, LogicalRect};
 use crate::ui::glyphs::glyph_set;
@@ -96,31 +96,40 @@ pub(super) fn tile_problem(
     }
 }
 
-/// What activating a tile does. An app that is gone opens the program its
-/// tile was pinned from, when the tile knows it.
-pub(super) fn activate(tile: &StartTile, apps: &AppList) -> StartAction {
-    match &tile.target {
-        None => StartAction::None,
-        Some(TileTarget::App(name)) if apps.known && !installed(apps, name) => {
-            match &tile.target_path {
-                Some(path) => StartAction::Run(StartRun::Open {
-                    target: TileTarget::Path(path.clone()),
-                    label: tile.label.clone(),
-                }),
-                None => StartAction::None,
+impl Start {
+    /// What activating `tile` does, wherever it sits, on the page or in a
+    /// folder: a quick command or a routine runs as its record says, a search
+    /// typing its query here; an app that is gone opens the program its tile
+    /// was pinned from, when the tile knows it; anything else opens or runs
+    /// as the tile says. Every tile is activated here, so no container can
+    /// treat one differently.
+    pub(super) fn activate_tile(&mut self, tile: &StartTile) -> StartOutcome {
+        let action = match &tile.target {
+            Some(target @ (TileTarget::Command(_) | TileTarget::Routine(_))) => {
+                return self.run_command(target);
             }
-        }
-        Some(TileTarget::Command(_) | TileTarget::Routine(_)) => {
-            StartAction::CannotRun(tile.label.clone())
-        }
-        Some(TileTarget::Builtin(name)) => match builtin_action(name) {
-            Some(action) => StartAction::Run(StartRun::Quick(action)),
             None => StartAction::None,
-        },
-        Some(target) => StartAction::Run(StartRun::Open {
-            target: target.clone(),
-            label: tile.label.clone(),
-        }),
+            Some(TileTarget::App(name)) if self.apps.known && !installed(&self.apps, name) => {
+                match &tile.target_path {
+                    Some(path) => StartAction::Run(StartRun::Open {
+                        target: TileTarget::Path(path.clone()),
+                        label: tile.label.clone(),
+                        record: tile.record.clone(),
+                    }),
+                    None => StartAction::None,
+                }
+            }
+            Some(TileTarget::Builtin(name)) => match builtin_action(name) {
+                Some(action) => StartAction::Run(StartRun::Quick(action)),
+                None => StartAction::None,
+            },
+            Some(target) => StartAction::Run(StartRun::Open {
+                target: target.clone(),
+                label: tile.label.clone(),
+                record: tile.record.clone(),
+            }),
+        };
+        StartOutcome::action(action)
     }
 }
 

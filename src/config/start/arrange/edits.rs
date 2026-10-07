@@ -8,6 +8,7 @@ use super::paging::{add_page, cascade, pin};
 use super::places::{address_of, announce, identity, locks, resolve, resolve_page};
 use super::tree::{Node, NodeId, TileNode, Tree};
 use super::{ArrangeRefusal, ItemAddress, LayoutEdit, PageAddress};
+use crate::config::start::appearance::TileAppearance;
 use crate::config::start::size::TileSize;
 
 /// What an applied edit says about itself.
@@ -132,6 +133,20 @@ pub(super) fn apply(tree: &mut Tree, edit: &LayoutEdit) -> Result<Applied, Arran
             focus_on(tree, &id, &mut applied);
             Ok(applied)
         }
+        LayoutEdit::SetAppearance { item, appearance } => {
+            let path = resolve(tree, item)?;
+            let (id, name) = identity(tree, path);
+            match (&mut tree.pages[path.page].children[path.child], path.inner) {
+                (Node::Tile(tile), _) => tile.appearance = appearance.clone(),
+                (Node::Folder(folder), Some(inner)) => {
+                    folder.children[inner].appearance = appearance.clone();
+                }
+                (Node::Folder(_), None) => return Err(ArrangeRefusal::NotAllowed),
+            }
+            let mut applied = Applied::labelled(format!("change the look of {name}"));
+            focus_on(tree, &id, &mut applied);
+            Ok(applied)
+        }
         LayoutEdit::RenamePage { page, name } => {
             let index = resolve_page(tree, page)?;
             tree.pages[index].name = Some(name.trim().to_owned()).filter(|name| !name.is_empty());
@@ -174,6 +189,7 @@ pub(super) fn apply(tree: &mut Tree, edit: &LayoutEdit) -> Result<Applied, Arran
                 target_path: target_path.clone(),
                 locked: false,
                 hidden: false,
+                appearance: TileAppearance::default(),
             };
             let landed = pin(tree, tile, *page);
             let mut applied = Applied::labelled(format!("pin {label}"));

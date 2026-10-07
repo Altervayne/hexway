@@ -7,6 +7,7 @@
 // -- Crate Imports --
 use super::Start;
 use super::all_apps::visible_app_rows;
+use super::tile_face::PictureFit;
 use super::tiles::{merging_icon_side, placements};
 use crate::config::{StartItem, StartPage, StartTile, TileSize, TileTarget};
 use crate::render::DpiScale;
@@ -18,6 +19,13 @@ pub enum IconOf {
     App(String),
     /// A file, folder or program.
     Path(String),
+    /// A tile's own picture, decoded for a box of `width` by `height` pixels.
+    Picture {
+        name: String,
+        width: u32,
+        height: u32,
+        fit: PictureFit,
+    },
 }
 
 /// An icon the view wants, at its exact pixel size, under its key.
@@ -31,14 +39,42 @@ pub struct IconRequest {
 /// The key an icon of `of` at `pixels` is kept under: FNV-1a over what it is
 /// of and its size, the same in every run.
 pub fn icon_key(of: &IconOf, pixels: u32) -> u64 {
-    let (kind, text) = match of {
-        IconOf::App(name) => (b'a', name.as_str()),
-        IconOf::Path(path) => (b'p', path.as_str()),
-    };
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
     let mut mix = |byte: u8| {
         hash ^= u64::from(byte);
         hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    };
+    let (kind, text) = match of {
+        IconOf::App(name) => (b'a', name.as_str()),
+        IconOf::Path(path) => (b'p', path.as_str()),
+        // The width is the request's pixel count, mixed in below.
+        IconOf::Picture {
+            name,
+            width: _,
+            height,
+            fit,
+        } => {
+            let crop = match fit {
+                PictureFit::Contain => [0; 6],
+                PictureFit::Cover { focus, zoom } => {
+                    let [across_low, across_high] = focus.0.to_le_bytes();
+                    let [down_low, down_high] = focus.1.to_le_bytes();
+                    let [zoom_low, zoom_high] = zoom.to_le_bytes();
+                    [
+                        across_low,
+                        across_high,
+                        down_low,
+                        down_high,
+                        zoom_low,
+                        zoom_high,
+                    ]
+                }
+            };
+            height.to_le_bytes().into_iter().for_each(&mut mix);
+            crop.into_iter().for_each(&mut mix);
+            mix(u8::from(matches!(fit, PictureFit::Cover { .. })));
+            (b'i', name.as_str())
+        }
     };
     mix(kind);
     text.to_lowercase().bytes().for_each(&mut mix);
@@ -55,10 +91,14 @@ pub(super) fn tile_icon(tile: &StartTile) -> Option<IconOf> {
     }
 }
 
-/// The icon sizes a page item draws, in DIPs.
+/// The icon sizes a page item draws, in DIPs. A tile filled by its own
+/// picture draws no icon.
 fn item_icon_sizes(item: &StartItem) -> Vec<(IconOf, f32)> {
     match item {
         StartItem::Tile(tile) => {
+            if super::tile_face::filled_picture(tile).is_some() {
+                return Vec::new();
+            }
             let Some(of) = tile_icon(tile) else {
                 return Vec::new();
             };
@@ -95,6 +135,13 @@ pub fn page_icon_requests(page: &StartPage, scale: DpiScale) -> Vec<IconRequest>
         for (of, side) in item_icon_sizes(item) {
             push_request(&mut wanted, of, side, scale);
         }
+        if let StartItem::Tile(tile) = item {
+            for request in super::tile_face::tile_pictures(tile, scale) {
+                if !wanted.iter().any(|wanted| wanted.key == request.key) {
+                    wanted.push(request);
+                }
+            }
+        }
     }
     wanted
 }
@@ -111,7 +158,7 @@ impl Start {
     /// The icons the view on screen wants at `scale`: the page's tiles, an
     /// open folder's, the rows All apps or the results show.
     pub fn wanted_icons(&self, scale: DpiScale) -> Vec<IconRequest> {
-        let mut wanted = Vec::new();
+        let mut wanted = self.picker_pictures(scale);
         if self.in_results() {
             for line in &self.lines {
                 if let super::catalog::ResultLine::Entry(entry) = line {
@@ -134,7 +181,7 @@ impl Start {
             return wanted;
         }
         if let Some(page) = self.layout.pages.get(self.page) {
-            wanted = page_icon_requests(page, scale);
+            wanted.extend(page_icon_requests(page, scale));
         }
         if let Some(StartItem::Folder { tiles, .. }) = self.open_folder_item() {
             for of in tiles.iter().filter_map(tile_icon) {

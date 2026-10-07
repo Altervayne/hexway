@@ -1,5 +1,6 @@
 //! Arranging around the edges: an app tile whose app is gone opens the
-//! program it was pinned from, the footer's chip after an undo offers Redo,
+//! program it was pinned from, a routine or a command in a folder runs as it
+//! does on the page, the footer's chip after an undo offers Redo,
 //! Retry after a failed save, no "Run as administrator" for a packaged app,
 //! All apps taking the band's place, and the "..." menu's Lock Start layout.
 
@@ -7,13 +8,15 @@
 mod tests {
     use std::time::Instant;
 
-    use crate::config::{StartTile, TileSize, TileTarget};
+    use crate::config::{StartItem, StartTile, TileSize, TileTarget};
     use crate::ui::start::apps::{AppList, StartApp};
+    use crate::ui::start::commands::{CommandContent, CommandKind, StartCommand};
     use crate::ui::start::drag::drag_harness::{Harness, page_of};
     use crate::ui::start::edit::Landing;
     use crate::ui::start::geometry::{CHIP_TOP, HEADER_HEIGHT};
-    use crate::ui::start::tiles::{activate, tile_problem};
-    use crate::ui::start::{StartAction, StartRun, Target, TileStatus};
+    use crate::ui::start::start_tests::{opened, press};
+    use crate::ui::start::tiles::tile_problem;
+    use crate::ui::start::{StartAction, StartKey, StartRun, Target, TileStatus};
 
     fn app(name: &str, parsing_name: &str) -> StartApp {
         StartApp {
@@ -22,6 +25,13 @@ mod tests {
             link_target: None,
             is_new: false,
         }
+    }
+
+    /// What activating `tile` does with `apps` installed.
+    fn activate(tile: &StartTile, apps: &AppList) -> StartAction {
+        let mut start = opened(Vec::new());
+        start.apps = apps.clone();
+        start.activate_tile(tile).action
     }
 
     fn tile(target_path: Option<&str>) -> StartTile {
@@ -33,6 +43,7 @@ mod tests {
             record: Some("tile.t".to_owned()),
             label_from_app: false,
             target_path: target_path.map(str::to_owned),
+            appearance: Default::default(),
         }
     }
 
@@ -49,6 +60,7 @@ mod tests {
             StartAction::Run(StartRun::Open {
                 target: TileTarget::Path(r"C:\Tools\tool.exe".to_owned()),
                 label: "Tool".to_owned(),
+                record: pinned.record.clone(),
             })
         );
         let missing = [(r"C:\Tools\tool.exe".to_owned(), TileStatus::Missing)];
@@ -165,5 +177,79 @@ mod tests {
         let row = lock_row(&harness);
         assert!(row.action.is_none());
         assert_eq!(row.note.as_deref(), Some("Set in config.ini [start]"));
+    }
+
+    fn runnable(target: TileTarget, label: &str) -> StartTile {
+        StartTile {
+            label: label.to_owned(),
+            target: Some(target),
+            record: None,
+            target_path: None,
+            ..tile(None)
+        }
+    }
+
+    fn listed(target: TileTarget, name: &str, kind: CommandKind) -> StartCommand {
+        StartCommand {
+            target,
+            name: name.to_owned(),
+            line: String::new(),
+            kind,
+            steps: 2,
+            usable: true,
+            search: None,
+        }
+    }
+
+    #[test]
+    fn a_routine_or_a_command_in_a_folder_runs_as_it_does_on_the_page() {
+        let routine = TileTarget::Routine("work".to_owned());
+        let command = TileTarget::Command("build".to_owned());
+        let tiles = vec![
+            runnable(routine.clone(), "Work"),
+            runnable(command.clone(), "Build"),
+        ];
+        let mut items: Vec<StartItem> = tiles.iter().cloned().map(StartItem::Tile).collect();
+        items.push(StartItem::Folder {
+            name: "Runs".to_owned(),
+            size: TileSize::Medium,
+            tiles,
+            record: "folder.runs".to_owned(),
+        });
+        let mut start = opened(items);
+        start.runs.commands = CommandContent {
+            band: Vec::new(),
+            commands: vec![
+                listed(routine.clone(), "Work", CommandKind::Routine),
+                listed(command.clone(), "Build", CommandKind::Run),
+            ],
+            recent: Vec::new(),
+        };
+        let now = Instant::now();
+        for (index, (target, label)) in [(routine, "Work"), (command, "Build")]
+            .into_iter()
+            .enumerate()
+        {
+            let expected = StartAction::Run(StartRun::Command {
+                target,
+                label: label.to_owned(),
+            });
+            assert_eq!(
+                start.activate_target(Target::Tile(index), now).action,
+                expected
+            );
+            start.open_folder(2);
+            assert_eq!(
+                start.activate_target(Target::FolderItem(index), now).action,
+                expected,
+                "a click in the folder"
+            );
+            start.focus = Some(Target::FolderItem(index));
+            assert_eq!(
+                start.on_key_at(press(StartKey::Enter, false), now).action,
+                expected,
+                "Enter in the folder"
+            );
+        }
     }
 }

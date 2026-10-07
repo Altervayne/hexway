@@ -148,6 +148,8 @@ impl Start {
             layers.push(spec.with_motion(motion));
         }
         self.motion.menu_dirty = false;
+        self.picker_layers(&mut layers, palette);
+        self.ask_layers(&mut layers, palette);
 
         // The corridor sweep on the divider, once per open.
         let divider = LogicalRect {

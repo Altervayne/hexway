@@ -1,0 +1,215 @@
+//! The picker, drawn in its own layer over the scrim: the header with Reset,
+//! the tabs, the tab's body, and the footer with Done. Every control's place
+//! is recorded as it is drawn, so the pointer hits what is on screen.
+
+// -- Crate Imports --
+use super::crop::{STAGE_HEIGHT, STAGE_WIDTH};
+use super::{PickerHit, PickerTab};
+use crate::config::{BarStyle, IconMode, TileIcon};
+use crate::render::theme::Palette;
+use crate::render::{
+    DpiScale, Error as RenderError, Fill, LayerKey, LayerSpec, LogicalPoint, LogicalRect,
+    RenderContext, Shadow, Shape, TextAlignment, TextStyle,
+};
+use crate::ui::start::Start;
+use crate::ui::start::icons::IconRequest;
+use crate::ui::start::target::Target;
+use crate::ui::start::tile_face::{PictureFit, icon_fit, picture_request};
+
+const PICKER_SCRIM_KEY: LayerKey = LayerKey(17);
+pub(in crate::ui::start) const PICKER_KEY: LayerKey = LayerKey(18);
+pub(super) const PANEL_WIDTH: f32 = 408.0;
+const PANEL_TOP: f32 = 57.0;
+pub(super) const PADDING: f32 = 16.0;
+pub(super) const CELL: f32 = 40.0;
+pub(super) const PITCH: f32 = 46.0;
+pub(super) const PREVIEW: f32 = 48.0;
+pub(super) fn rect(left: f32, top: f32, width: f32, height: f32) -> LogicalRect {
+    LogicalRect {
+        left,
+        top,
+        right: left + width,
+        bottom: top + height,
+    }
+}
+
+pub(super) fn point(x: f32, y: f32) -> LogicalPoint {
+    LogicalPoint { x, y }
+}
+
+impl Start {
+    /// Where the picker's panel sits.
+    fn picker_panel(&self) -> LogicalRect {
+        let left = ((self.size.width - PANEL_WIDTH) / 2.0).round();
+        rect(
+            left,
+            PANEL_TOP,
+            PANEL_WIDTH,
+            self.size.height - PANEL_TOP - 8.0,
+        )
+    }
+
+    /// The scrim and the picker's layer, while it is open.
+    pub(in crate::ui::start) fn picker_layers(
+        &self,
+        layers: &mut Vec<LayerSpec>,
+        palette: &Palette,
+    ) {
+        if self.picker.open.is_none() {
+            return;
+        }
+        let scrim = palette.surface_base.with_alpha(0.72);
+        layers.push(LayerSpec::solid(
+            PICKER_SCRIM_KEY,
+            scrim,
+            self.scrim_rect(),
+            0.0,
+        ));
+        let panel = self.picker_panel();
+        let layer = rect(
+            panel.left - 24.0,
+            panel.top - 8.0,
+            panel.width() + 48.0,
+            panel.height() + 16.0,
+        );
+        layers.push(LayerSpec::painted(PICKER_KEY, layer, true));
+    }
+
+    /// The pictures the picker shows at `scale`.
+    pub(in crate::ui::start) fn picker_pictures(&self, scale: DpiScale) -> Vec<IconRequest> {
+        let (Some(picker), Some(look)) = (&self.picker.open, self.picker_look()) else {
+            return Vec::new();
+        };
+        match (picker.tab, &look.icon) {
+            (PickerTab::Image, Some(TileIcon::Image(name))) => {
+                let (fit, size) = match look.mode {
+                    IconMode::Fill => (PictureFit::Contain, (STAGE_WIDTH, STAGE_HEIGHT)),
+                    IconMode::Icon => (icon_fit(look.shape), (PREVIEW, PREVIEW)),
+                };
+                vec![picture_request(name, fit, size, scale)]
+            }
+            (PickerTab::Recent, _) => self
+                .picker
+                .recent
+                .iter()
+                .map(|name| picture_request(name, PictureFit::Contain, (CELL, CELL), scale))
+                .collect(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// Paint the picker and record its controls.
+    pub(in crate::ui::start) fn draw_picker(
+        &mut self,
+        context: &mut RenderContext<'_>,
+        palette: &Palette,
+    ) -> Result<(), RenderError> {
+        let (Some(tab), Some(look), Some(tile)) = (
+            self.picker.open.as_ref().map(|picker| picker.tab),
+            self.picker_look(),
+            self.picker_tile(),
+        ) else {
+            return Ok(());
+        };
+        let panel = self.picker_panel();
+        self.hits
+            .push((self.scrim_rect(), Target::Picker(PickerHit::Scrim)));
+        self.hits.push((panel, Target::Picker(PickerHit::Panel)));
+        let plate = self.panel_plate(panel);
+        context.draw_shadow(
+            &[plate],
+            Shadow {
+                offset: crate::render::LogicalPoint { x: 0.0, y: 8.0 },
+                blur: 24.0,
+                color: palette.shadow_key,
+            },
+        )?;
+        context.fill_shape(&plate, Fill::Solid(palette.surface_raised))?;
+        context.outline_shape(&plate, palette.stroke_subtle)?;
+
+        // The header and the tabs.
+        let inner_left = panel.left + PADDING;
+        let inner_right = panel.right - PADDING;
+        context.draw_text(
+            &format!("Icon: {}", tile.label),
+            TextStyle::BodyStrong,
+            rect(inner_left, panel.top + 14.0, 280.0, 20.0),
+            palette.text_primary,
+            TextAlignment::Leading,
+        )?;
+        self.text_action(
+            context,
+            palette,
+            "Reset",
+            point(inner_right, panel.top + 14.0),
+            PickerHit::Reset,
+            false,
+        )?;
+        let segment_width = ((inner_right - inner_left) / 3.0).floor();
+        for (index, each) in PickerTab::ALL.iter().enumerate() {
+            let bounds = rect(
+                inner_left + index as f32 * segment_width,
+                panel.top + 52.0,
+                segment_width,
+                32.0,
+            );
+            self.segment(
+                context,
+                palette,
+                bounds,
+                each.label(),
+                *each == tab,
+                PickerHit::Tab(index),
+            )?;
+        }
+
+        // The body.
+        let body_top = panel.top + 96.0;
+        match tab {
+            PickerTab::Glyphs => {
+                self.draw_glyphs_tab(context, palette, &look, inner_left, body_top)?
+            }
+            PickerTab::Image => {
+                self.draw_image_tab(context, palette, &look, tile.size, inner_left, body_top)?
+            }
+            PickerTab::Recent => self.draw_recent_tab(context, palette, inner_left, body_top)?,
+        }
+
+        // The footer: Done, and the hint in the room left of it, shortened
+        // rather than cut off when the full one does not fit.
+        let footer_top = panel.bottom - 40.0;
+        let done_left = self.text_action(
+            context,
+            palette,
+            "Done",
+            point(inner_right, footer_top + 2.0),
+            PickerHit::Done,
+            true,
+        )?;
+        let room = done_left - 8.0 - inner_left;
+        let hint = [
+            "Applies at once. Ctrl+Z undoes; Esc puts back.",
+            "Ctrl+Z undoes; Esc puts back.",
+        ]
+        .into_iter()
+        .find(|hint| context.measure_text(hint, TextStyle::Caption).width <= room)
+        .unwrap_or("Esc puts back.");
+        context.draw_text(
+            hint,
+            TextStyle::Caption,
+            rect(inner_left, footer_top, room, 24.0),
+            palette.text_tertiary,
+            TextAlignment::Leading,
+        )
+    }
+
+    fn panel_plate(&self, bounds: LogicalRect) -> Shape {
+        match self.style {
+            BarStyle::Premium => Shape::RoundedRect {
+                bounds,
+                radius: 12.0,
+            },
+            BarStyle::Console => Shape::Chamfer { bounds, cut: 12.0 },
+        }
+    }
+}

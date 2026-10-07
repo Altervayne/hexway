@@ -4,45 +4,33 @@
 //! then, if that misses, extracted. The pixels upload on the UI thread. The
 //! first page's icons keep a copy in memory, so a rebuilt device shows them
 //! at once; everything else is asked for again as it is wanted. A source the
-//! shell cannot give an icon for keeps its initial.
+//! shell cannot give an icon for keeps its initial. A tile's own picture goes
+//! the same way, decoded for its exact box; one that cannot be read leaves
+//! the tile its automatic look.
 
 // -- Std Imports --
-use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};
 
 // -- Crate Imports --
 use super::AppState;
+use super::imagery_work::{ImageryJob, ImageryOutcome, ImageryResult, ImageryWork, serve, work_of};
 use crate::app::request_worker::{
     OutcomeQueue, RequestWorker, ServeOrder, outcome_queue, take_outcomes,
 };
 use crate::config::resolve_start_layout;
 use crate::error::Error;
-use crate::platform::{IconPass, IconResult, IconSource, ImagePixels, SystemEvent, shell_icon};
+use crate::platform::{IconPass, IconResult, ImagePixels, SystemEvent};
 use crate::render::DpiScale;
-use crate::ui::{IconOf, IconRequest, page_icon_requests};
+use crate::ui::{IconRequest, page_icon_requests};
 
 /// How long a source the shell had no icon for keeps its initial before the
 /// icon is asked for again: a drive may come back, an app may be repaired.
 const UNAVAILABLE_RETRY: Duration = Duration::from_secs(60);
 
-/// One icon to extract.
-pub(in crate::app) struct IconJob {
-    key: u64,
-    source: IconSource,
-    pixels: u32,
-    pass: IconPass,
-}
-
-/// What the worker found for one icon.
-pub(in crate::app) struct IconOutcome {
-    job: IconJob,
-    result: IconResult,
-}
-
 /// The imagery worker and the queue it answers through.
 pub(in crate::app) struct ImageryWorker {
-    pub(in crate::app) worker: RequestWorker<IconJob>,
-    pub(in crate::app) outcomes: OutcomeQueue<IconOutcome>,
+    pub(in crate::app) worker: RequestWorker<ImageryJob>,
+    pub(in crate::app) outcomes: OutcomeQueue<ImageryOutcome>,
 }
 
 /// What the UI thread tracks of icons.
@@ -55,18 +43,6 @@ pub(super) struct IconState {
     first_page: Vec<u64>,
     /// The first page's pixels, for a rebuilt device.
     kept: Vec<(u64, ImagePixels)>,
-}
-
-fn serve(job: IconJob, _: &AtomicBool) -> IconOutcome {
-    let result = shell_icon(&job.source, job.pixels, job.pass);
-    IconOutcome { job, result }
-}
-
-fn source_of(of: &IconOf) -> IconSource {
-    match of {
-        IconOf::App(name) => IconSource::App(name.clone()),
-        IconOf::Path(path) => IconSource::Path(path.clone()),
-    }
 }
 
 impl AppState {
@@ -115,11 +91,16 @@ impl AppState {
             if known {
                 continue;
             }
-            let job = IconJob {
+            let Some(work) = work_of(
+                &request.of,
+                request.pixels,
+                self.runs.images_folder.as_ref(),
+            ) else {
+                continue;
+            };
+            let job = ImageryJob {
                 key: request.key,
-                source: source_of(&request.of),
-                pixels: request.pixels,
-                pass: IconPass::Cached,
+                work,
             };
             if imagery.worker.request(job) {
                 self.icons.in_flight.push(request.key);
@@ -153,7 +134,14 @@ impl AppState {
         let mut uploaded = false;
         let mut failure = None;
         let mut again = Vec::new();
-        for IconOutcome { job, result } in outcomes {
+        for ImageryOutcome { job, result } in outcomes {
+            let result = match result {
+                ImageryResult::Pixels(result) => result,
+                ImageryResult::Imported(imported) => {
+                    self.on_picture_imported(imported);
+                    continue;
+                }
+            };
             self.icons.in_flight.retain(|key| *key != job.key);
             match result {
                 IconResult::Pixels(pixels) => {
@@ -170,10 +158,16 @@ impl AppState {
                     }
                     uploaded = true;
                 }
-                IconResult::NotCached => again.push(IconJob {
-                    pass: IconPass::Full,
-                    ..job
-                }),
+                IconResult::NotCached => {
+                    if let ImageryWork::Icon { source, pixels, .. } = job.work {
+                        let work = ImageryWork::Icon {
+                            source,
+                            pixels,
+                            pass: IconPass::Full,
+                        };
+                        again.push(ImageryJob { key: job.key, work });
+                    }
+                }
                 IconResult::Unavailable => {
                     self.icons.unavailable.retain(|(key, _)| *key != job.key);
                     self.icons.unavailable.push((job.key, Instant::now()));

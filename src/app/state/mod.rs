@@ -10,19 +10,31 @@ mod bar_plan;
 #[cfg(test)]
 mod bar_plan_tests;
 mod bar_spec;
+mod chip_place;
 mod close_routing;
+mod command_content;
 mod drag_window;
 mod event_handler;
 mod imagery;
+mod imagery_work;
+mod launch_serve;
 mod launches;
 #[cfg(test)]
 mod line_guard;
 mod live_settings;
 mod metrics;
+mod pictures;
 mod placement;
 mod pointer_input;
 mod reconcile;
 mod render_recovery;
+mod routine_plan;
+mod routine_run;
+mod run_asks;
+#[cfg(test)]
+mod run_asks_tests;
+mod run_chip;
+mod runs;
 mod settings_outcomes;
 mod settings_sources;
 mod shell_restart;
@@ -62,6 +74,7 @@ use bar_spec::BarSpec;
 use drag_window::DragWindow;
 use imagery::IconState;
 use live_settings::LiveSettings;
+use runs::Runs;
 use start_instance::StartInstance;
 use timers::{CLOCK_TICK, CLOCK_TIMER};
 use unmatched_monitors::unmatched_monitor_report;
@@ -69,7 +82,7 @@ use unmatched_monitors::unmatched_monitor_report;
 // Re-exported for `main` to load the settings into.
 pub(super) use apps_list::AppsWorker;
 pub(super) use imagery::ImageryWorker;
-pub(super) use launches::Launcher;
+pub(super) use launch_serve::Launcher;
 pub use live_settings::StartupSettings;
 
 // #############
@@ -120,6 +133,8 @@ pub struct AppState {
     start: StartInstance,
     /// The click-through window a dragged tile rides in, above Start.
     drag_window: DragWindow,
+    /// Quick commands and routines: the runner and its chip, trust, history.
+    runs: Runs,
     /// The background workers, declared before `bars` and `host` on purpose:
     /// fields drop in declaration order, so every worker is stopped and joined
     /// before a bar or the host is destroyed. A worker posts only to the host, and
@@ -170,6 +185,7 @@ impl AppState {
         let user_name = std::env::var("USERNAME").unwrap_or_default();
         let start = StartInstance::new(&render_device, &monitors, user_name)?;
         let drag_window = DragWindow::new(&render_device, &monitors)?;
+        let runs = Runs::new(&render_device, &monitors)?;
 
         Ok(AppState {
             settings,
@@ -189,6 +205,7 @@ impl AppState {
             render_device,
             start,
             drag_window,
+            runs,
             workers: WorkerSupervisor::new(),
             hotkey: None,
             shell_change: None,

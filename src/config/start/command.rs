@@ -6,22 +6,29 @@
 // -- Crate Imports --
 use super::StartRecordSink;
 use super::executable::{
-    RUN_KEYS, argument_number, check_action, check_open_target, check_repeated_keys, check_run,
-    required,
+    RUN_KEYS, argument_number, check_action, check_argument_numbers, check_open_target,
+    check_repeated_keys, check_run, required,
 };
 use super::icon::{ICON_KEYS, check_icon_keys};
 use super::names::RecordName;
 use super::problem::StartProblem;
+use super::runnable::{Runnable, flag, run_of};
 use super::target::TileTarget;
 use crate::config::ini::IniSection;
+use crate::config::trust::{canonical_text, fingerprint_of, resolved_text};
 use crate::config::values::non_empty_value;
 
-/// A usable quick command: its name and a line that says what it does.
+/// A usable quick command: its name, a line that says what it does, what it
+/// runs, and the fingerprint its trust is checked against.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CommandRecord {
     pub id: String,
     pub name: String,
     pub description: String,
+    pub run: Runnable,
+    /// It asks every time before it runs.
+    pub ask_first: bool,
+    pub fingerprint: String,
 }
 
 /// Read one command, or `None` when it is not used.
@@ -33,10 +40,13 @@ pub(in crate::config) fn read_command(
     report_unknown_command_keys(section, sink);
     check_icon_keys(section, sink.diagnostics);
     match describe_command(section) {
-        Ok((derived_name, description)) => Some(CommandRecord {
+        Ok((derived_name, description, run)) => Some(CommandRecord {
             id: name.id.clone(),
             name: non_empty_value(section, "name").unwrap_or(derived_name),
             description,
+            fingerprint: fingerprint_of(&[canonical_text("command", section), resolved_text(&run)]),
+            run,
+            ask_first: flag(section, "ask_first"),
         }),
         Err(problem) => {
             sink.problem(section, problem);
@@ -45,23 +55,29 @@ pub(in crate::config) fn read_command(
     }
 }
 
-/// The name a command takes when it has none, and its description, or why it
-/// is not used.
-fn describe_command(section: &IniSection) -> Result<(String, String), StartProblem> {
+/// The name a command takes when it has none, its description and what it
+/// runs, or why it is not used.
+fn describe_command(section: &IniSection) -> Result<(String, String, Runnable), StartProblem> {
     check_repeated_keys(section)?;
+    check_argument_numbers(section)?;
     let kind = required(section, "kind")?;
     match kind.to_ascii_lowercase().as_str() {
         "open" => {
-            let (name, shown) = match check_open_target(section, false)? {
-                TileTarget::Url(url) => (url_host(&url), url),
-                TileTarget::Path(path) => (last_part(&path), path),
+            let target = check_open_target(section, false)?;
+            let (name, shown) = match &target {
+                TileTarget::Url(url) => (url_host(url), url.clone()),
+                TileTarget::Path(path) => (last_part(path), path.clone()),
                 _ => {
                     return Err(StartProblem::BadExecutableValue {
                         key: "target".to_owned(),
                     });
                 }
             };
-            Ok((name, format!("Opens {shown}")))
+            let run = Runnable::Open {
+                target,
+                arguments: Vec::new(),
+            };
+            Ok((name, format!("Opens {shown}"), run))
         }
         "run" => {
             let program = check_run(section)?;
@@ -75,15 +91,21 @@ fn describe_command(section: &IniSection) -> Result<(String, String), StartProbl
             let hidden = non_empty_value(section, "window")
                 .is_some_and(|window| window.eq_ignore_ascii_case("hidden"));
             let how = if hidden { "Runs hidden" } else { "Runs" };
-            Ok((last_part(&program), format!("{how}: {line}")))
+            let name = last_part(&program);
+            Ok((name, format!("{how}: {line}"), run_of(section, program)))
         }
         "action" => {
             let action = check_action(section)?;
-            Ok((action, "Hexway action".to_owned()))
+            Ok((
+                action.clone(),
+                "Hexway action".to_owned(),
+                Runnable::Action(action),
+            ))
         }
         "search" => {
             let query = required(section, "query")?;
-            Ok((query.clone(), format!("Searches \"{query}\"")))
+            let description = format!("Searches Start for \"{query}\"");
+            Ok((query.clone(), description, Runnable::Search(query)))
         }
         _ => Err(StartProblem::BadExecutableValue {
             key: "kind".to_owned(),

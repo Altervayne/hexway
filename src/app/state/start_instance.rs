@@ -3,12 +3,14 @@
 //! state. Shown and hidden, never rebuilt.
 
 // -- Crate Imports --
+use super::AppState;
 use crate::config::BarStyle;
 use crate::error::Error;
 use crate::platform::{
     Monitor, PhysicalSize, ScreenRectangle, Window, WindowHandle, create_popup_window,
     create_shadow_window,
 };
+use crate::platform::{animations_enabled, caret_blink_half_period};
 use crate::render::theme::Palette;
 use crate::render::{
     Color, DpiScale, LogicalRect, MotionScale, RenderDevice, SurfaceOpacity, WindowSurface,
@@ -136,5 +138,33 @@ impl StartInstance {
                 draw_start_shadow(context, palette, style, panel)
             })?;
         Ok(())
+    }
+}
+
+impl AppState {
+    /// Draw Start now, when it is on screen.
+    pub(super) fn draw_start_now(&mut self) {
+        if !self.start.visible || self.render_device_lost {
+            return;
+        }
+        let drawn = self.start.draw(
+            &self.render_device,
+            &self.settings.palette,
+            self.motion_scale,
+        );
+        if let Err(error) = drawn {
+            self.note_render_failure("Start draw failed", &error);
+        }
+    }
+
+    /// Read what Windows says about motion: animations on or off, and the
+    /// caret's blink.
+    pub(super) fn read_motion_settings(&mut self) {
+        self.motion_scale = if animations_enabled() {
+            MotionScale::Full
+        } else {
+            MotionScale::Off
+        };
+        self.caret_blink = caret_blink_half_period();
     }
 }

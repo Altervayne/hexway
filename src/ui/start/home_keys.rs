@@ -10,7 +10,6 @@
 use std::time::Instant;
 
 // -- Crate Imports --
-use super::activation::BAND_ACTIONS;
 use super::geometry::StartGeometry;
 use super::tiles::{is_shown, placements};
 use super::{Start, StartAction, StartKey, StartModifiers, StartOutcome, StartRun, Target};
@@ -66,6 +65,7 @@ impl Start {
                 Some(app) => StartOutcome::action(StartAction::Run(StartRun::Open {
                     target: app.target(),
                     label: app.name.clone(),
+                    record: None,
                 })),
                 None => StartOutcome::unchanged(),
             },
@@ -198,7 +198,7 @@ impl Start {
 
     /// Every focusable control, in reading order.
     fn focus_order(&self) -> Vec<Target> {
-        let mut order: Vec<Target> = (0..BAND_ACTIONS.len()).map(Target::Chip).collect();
+        let mut order: Vec<Target> = (0..self.band_chips().len()).map(Target::Chip).collect();
         order.extend((0..self.shown_tiles()).map(Target::Tile));
         if self.page_count() > 1 {
             order.extend((0..self.page_count()).map(Target::PageDot));

@@ -13,8 +13,12 @@ mod activation;
 mod all_apps;
 mod answers;
 mod apps;
+mod ask_layout;
+mod band;
 mod catalog;
+mod commands;
 mod confirm;
+mod content;
 mod drag;
 mod drag_page;
 mod draw;
@@ -28,12 +32,16 @@ mod icons;
 mod keys;
 mod layers;
 mod layers_arrange;
+mod match_rank;
 mod motion;
+mod picker;
 mod pointer;
 mod pointer_drag;
 mod preview;
 mod query;
+mod run_dialog;
 mod target;
+mod tile_face;
 mod tiles;
 
 // -- Std Imports --
@@ -42,7 +50,6 @@ use std::time::{Duration, Instant};
 // -- Crate Imports --
 use crate::config::{BarStyle, DockEdge, StartLayout};
 use crate::render::{LogicalRect, LogicalSize, MotionScale};
-use crate::ui::widget::QuickAction;
 use catalog::ResultLine;
 use confirm::Confirm;
 use edit::Arrange;
@@ -51,6 +58,10 @@ use query::Query;
 use target::Target;
 
 pub use apps::{AppList, StartApp};
+pub use commands::{
+    AskAnswer, AskLine, BandItem, CommandContent, CommandKind, RunAsk, StartCommand,
+};
+pub use content::{StartActionEntry, StartContent, StartPlacement, StartSeam, TileStatus};
 pub use draw::{LIFT_MARGIN, StartPainter, draw_start_shadow};
 pub use edit::{Landing, Rendition};
 pub use events::{
@@ -59,34 +70,7 @@ pub use events::{
 };
 pub use geometry::START_SIZE;
 pub use icons::{IconOf, IconRequest, page_icon_requests};
-
-// ###########
-// # Context #
-// ###########
-
-/// The short accent line where Start meets a docked bar: the bar's edge and the
-/// line's centre along it, in Start-local DIPs.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct StartSeam {
-    pub edge: DockEdge,
-    pub center: f32,
-}
-
-/// A built-in action Start offers in results.
-#[derive(Clone, Debug, PartialEq)]
-pub struct StartActionEntry {
-    pub label: String,
-    pub action: QuickAction,
-    /// The inline confirm's question, for an action that cannot be undone.
-    pub confirm: Option<String>,
-}
-
-/// Whether a path tile's target was found.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TileStatus {
-    Missing,
-    DriveUnavailable,
-}
+pub use tile_face::PictureFit;
 
 // #########
 // # Start #
@@ -128,6 +112,11 @@ pub struct Start {
     closing: bool,
     last_wheel: Option<Instant>,
     motion: Motion,
+    /// The quick commands and routines, the band, a routine's run, and the
+    /// ask before a run.
+    runs: run_dialog::RunState,
+    /// The image picker, and the pictures picked lately.
+    picker: picker::PickerState,
 }
 
 impl Start {
@@ -159,6 +148,8 @@ impl Start {
             closing: false,
             last_wheel: None,
             motion: Motion::default(),
+            runs: run_dialog::RunState::default(),
+            picker: picker::PickerState::default(),
         }
     }
 
@@ -172,7 +163,11 @@ impl Start {
             style,
             lock_layout,
             lock_layout_in_config,
+            commands,
         } = content;
+        self.runs.commands = commands;
+        self.runs.ask = None;
+        self.picker.open = None;
         self.layout = layout;
         apps::name_app_tiles(&mut self.layout, &self.apps);
         self.actions = actions;
@@ -246,7 +241,12 @@ impl Start {
     /// The next moment Start wants to be woken, if any.
     pub fn deadline(&self) -> Option<Instant> {
         let confirm = self.confirm.as_ref().and_then(Confirm::arms_at);
-        [confirm, self.arrange_deadline()]
+        let ask = self
+            .runs
+            .ask
+            .as_ref()
+            .and_then(|dialog| dialog.arming.as_ref().and_then(|arming| arming.arms_at()));
+        [confirm, ask, self.arrange_deadline()]
             .into_iter()
             .flatten()
             .min()
@@ -267,31 +267,14 @@ impl Start {
     }
 }
 
-/// What Start shows, built by the application from the settings.
-pub struct StartContent {
-    pub layout: StartLayout,
-    pub actions: Vec<StartActionEntry>,
-    pub style: BarStyle,
-    /// Lock Start layout, and whether `config.ini` sets it.
-    pub lock_layout: bool,
-    pub lock_layout_in_config: bool,
-}
-
-/// Where Start opens: its size, the seam toward a docked bar, and the side it
-/// sits flush against, whose corners stay square.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct StartPlacement {
-    pub size: LogicalSize,
-    pub seam: Option<StartSeam>,
-    pub flush_edge: Option<DockEdge>,
-}
-
 // #########
 // # Tests #
 // #########
 
 #[cfg(test)]
 mod arrange_tests;
+#[cfg(test)]
+mod ask_tests;
 #[cfg(test)]
 mod confirm_tests;
 #[cfg(test)]

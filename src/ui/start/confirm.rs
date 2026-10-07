@@ -33,34 +33,20 @@ pub(super) enum ConfirmAction {
     Edit(LayoutEdit),
 }
 
-/// An open confirm.
-#[derive(Clone, Debug, PartialEq)]
-pub(super) struct Confirm {
-    pub(super) action: ConfirmAction,
-    /// The button's verb: "Shut down".
-    pub(super) verb: String,
-    pub(super) question: String,
-    pub(super) place: ConfirmPlace,
+/// When a confirm, or an ask, may be accepted: 300 ms after it opened, and
+/// only once an Enter that opened it or went down before then is up.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Arming {
     opened_at: Instant,
-    /// The Enter that opened it is still down.
+    /// An Enter that went down before it armed is still down.
     awaiting_enter_up: bool,
 }
 
-impl Confirm {
-    /// Open a confirm; `enter_down` when an Enter that is still held opened it.
-    pub(super) fn open(
-        action: ConfirmAction,
-        verb: &str,
-        question: &str,
-        place: ConfirmPlace,
-        enter_down: bool,
-    ) -> Confirm {
-        Confirm {
-            action,
-            verb: verb.to_owned(),
-            question: question.to_owned(),
-            place,
-            opened_at: Instant::now(),
+impl Arming {
+    /// Start arming at `now`; `enter_down` when an Enter still held opened it.
+    pub(super) fn begin(now: Instant, enter_down: bool) -> Arming {
+        Arming {
+            opened_at: now,
             awaiting_enter_up: enter_down,
         }
     }
@@ -70,8 +56,8 @@ impl Confirm {
         !self.awaiting_enter_up && began >= self.opened_at + ARMING_DELAY
     }
 
-    /// Enter went down at `now`. Before the confirm arms, that Enter has to
-    /// come up again before anything accepts it.
+    /// Enter went down at `now`. Before it arms, that Enter has to come up
+    /// again before anything accepts it.
     pub(super) fn enter_pressed(&mut self, now: Instant) {
         if !self.is_armed(now) {
             self.awaiting_enter_up = true;
@@ -88,12 +74,62 @@ impl Confirm {
         let at = self.opened_at + ARMING_DELAY;
         (Instant::now() < at).then_some(at)
     }
+}
+
+/// An open confirm.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Confirm {
+    pub(super) action: ConfirmAction,
+    /// The button's verb: "Shut down".
+    pub(super) verb: String,
+    pub(super) question: String,
+    pub(super) place: ConfirmPlace,
+    arming: Arming,
+}
+
+impl Confirm {
+    /// Open a confirm; `enter_down` when an Enter that is still held opened it.
+    pub(super) fn open(
+        action: ConfirmAction,
+        verb: &str,
+        question: &str,
+        place: ConfirmPlace,
+        enter_down: bool,
+    ) -> Confirm {
+        Confirm {
+            action,
+            verb: verb.to_owned(),
+            question: question.to_owned(),
+            place,
+            arming: Arming::begin(Instant::now(), enter_down),
+        }
+    }
+
+    /// Whether an input that began at `began` can accept it.
+    pub(super) fn is_armed(&self, began: Instant) -> bool {
+        self.arming.is_armed(began)
+    }
+
+    /// Enter went down at `now`.
+    pub(super) fn enter_pressed(&mut self, now: Instant) {
+        self.arming.enter_pressed(now);
+    }
+
+    /// Enter came up. Reports whether that changed anything.
+    pub(super) fn enter_released(&mut self) -> bool {
+        self.arming.enter_released()
+    }
+
+    /// When it arms, while it has not yet.
+    pub(super) fn arms_at(&self) -> Option<Instant> {
+        self.arming.arms_at()
+    }
 
     /// Move the moment it opened back by `elapsed`, as if that much time had
     /// passed.
     #[cfg(test)]
     pub(super) fn age(&mut self, elapsed: Duration) {
-        self.opened_at -= elapsed;
+        self.arming.opened_at -= elapsed;
     }
 }
 

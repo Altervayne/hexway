@@ -7,7 +7,6 @@
 use std::time::Instant;
 
 // -- Crate Imports --
-use super::super::tiles::activate;
 use super::super::{Start, StartAction, StartOutcome, StartRun, Target};
 use super::NameSubject;
 use crate::config::{LayoutEdit, StartItem};
@@ -36,6 +35,7 @@ impl Start {
                 Some(app) => StartOutcome::action(StartAction::Run(StartRun::Open {
                     target: app.target(),
                     label: app.name.clone(),
+                    record: None,
                 })),
                 None => StartOutcome::unchanged(),
             },
@@ -93,12 +93,13 @@ impl Start {
                     self.motion.overlay_changed(false);
                     return StartOutcome::redraw(true);
                 }
-                match self.open_folder_item() {
-                    Some(StartItem::Folder { tiles, .. }) => match tiles.get(inner) {
-                        Some(tile) => StartOutcome::action(activate(tile, &self.apps)),
-                        None => StartOutcome::unchanged(),
-                    },
-                    _ => StartOutcome::unchanged(),
+                let tile = match self.open_folder_item() {
+                    Some(StartItem::Folder { tiles, .. }) => tiles.get(inner).cloned(),
+                    _ => None,
+                };
+                match tile {
+                    Some(tile) => self.activate_tile(&tile),
+                    None => StartOutcome::unchanged(),
                 }
             }
             Target::FolderName => match self

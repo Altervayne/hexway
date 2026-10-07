@@ -30,6 +30,8 @@ pub(super) enum WindowRole {
     Shadow,
     /// The click-through window a dragged tile rides in, above Start.
     Drag,
+    /// The run chip beside the Start button: clicked, never activated.
+    Chip,
     /// The hidden host: the only window that acts on system broadcasts.
     Host,
 }
@@ -41,7 +43,7 @@ impl WindowRole {
     pub(super) fn ignores_dpi_suggestion(self) -> bool {
         matches!(
             self,
-            WindowRole::Popup | WindowRole::Shadow | WindowRole::Drag
+            WindowRole::Popup | WindowRole::Shadow | WindowRole::Drag | WindowRole::Chip
         )
     }
 }
@@ -108,6 +110,18 @@ pub fn create_drag_window(placement: ScreenRectangle) -> Result<Window, Error> {
             | WS_EX_LAYERED
             | WS_EX_TRANSPARENT,
         w!("Hexway Drag"),
+        placement,
+    )
+}
+
+/// Create the run chip's window: a top-most tool window that takes clicks and
+/// never activation, so pressing Stop never takes the focus from the window a
+/// step just opened.
+pub fn create_chip_window(placement: ScreenRectangle) -> Result<Window, Error> {
+    create_hexway_window(
+        WindowRole::Chip,
+        WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST | WS_EX_NOREDIRECTIONBITMAP,
+        w!("Hexway Run"),
         placement,
     )
 }

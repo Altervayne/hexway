@@ -27,6 +27,14 @@ impl Start {
         if self.closing {
             return StartOutcome::unchanged();
         }
+        if self.runs.ask.is_some() {
+            return self.ask_key(event, now);
+        }
+        if self.picker.open.is_some() {
+            if let Some(outcome) = self.picker_key(event) {
+                return outcome;
+            }
+        }
         let (key, modifiers) = match event {
             StartKeyEvent::Character(character) => {
                 if self.arrange.name.is_some() {
@@ -169,7 +177,13 @@ impl Start {
     }
 
     pub(super) fn refilter(&mut self) {
-        self.lines = find(self.query.text(), &self.layout, &self.apps, &self.actions);
+        self.lines = find(
+            self.query.text(),
+            &self.layout,
+            &self.apps,
+            &self.actions,
+            &self.runs.commands,
+        );
         self.selected = self.lines.iter().position(ResultLine::is_selectable);
         self.scroll = 0.0;
         self.confirm = None;

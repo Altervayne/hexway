@@ -17,14 +17,14 @@ use crate::config::record_span::{RecordHealth, RecordSpan};
 use crate::config::start::is_start_record_name;
 
 /// Lines under edit and where every record in them sits.
-pub(super) struct LineEditor {
+pub(in crate::config) struct LineEditor {
     encoding: TextEncoding,
     lines: Vec<DecodedLine>,
     spans: Vec<RecordSpan>,
 }
 
 impl LineEditor {
-    pub(super) fn new(encoding: TextEncoding, lines: Vec<DecodedLine>) -> LineEditor {
+    pub(in crate::config) fn new(encoding: TextEncoding, lines: Vec<DecodedLine>) -> LineEditor {
         let spans = parse_lines(encoding, &lines).spans().to_vec();
         LineEditor {
             encoding,
@@ -33,7 +33,7 @@ impl LineEditor {
         }
     }
 
-    pub(super) fn into_lines(self) -> Vec<DecodedLine> {
+    pub(in crate::config) fn into_lines(self) -> Vec<DecodedLine> {
         self.lines
     }
 
@@ -65,7 +65,7 @@ impl LineEditor {
 
     /// Apply one operation. Returns what changed, or `None` when nothing
     /// needed to; a refused operation leaves the lines as they were.
-    pub(super) fn apply(
+    pub(in crate::config) fn apply(
         &mut self,
         operation: &StoreOperation,
     ) -> Result<Option<Change>, EditRefused> {

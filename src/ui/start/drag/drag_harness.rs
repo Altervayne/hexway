@@ -56,6 +56,7 @@ impl Harness {
                 style: BarStyle::Premium,
                 lock_layout: false,
                 lock_layout_in_config: false,
+                commands: Default::default(),
             },
             StartPlacement {
                 size: START_SIZE,

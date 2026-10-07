@@ -6,12 +6,14 @@
 // -- Crate Imports --
 use super::names::is_id;
 use crate::config::diagnostic::Diagnostic;
+use crate::config::images::is_image_name;
 use crate::config::ini::IniSection;
 use crate::config::values::read_value;
 
-pub(in crate::config) const ICON_KEYS: [&str; 6] = [
+pub(in crate::config) const ICON_KEYS: [&str; 7] = [
     "icon",
     "icon_mode",
+    "icon_shape",
     "image_focus",
     "image_zoom",
     "icon_plate",
@@ -34,6 +36,13 @@ pub(in crate::config) fn check_icon_keys(section: &IniSection, diagnostics: &mut
         diagnostics,
     );
     read_value(section, "icon_mode", parse_icon_mode, "icon", diagnostics);
+    read_value(
+        section,
+        "icon_shape",
+        parse_icon_shape,
+        "as_is",
+        diagnostics,
+    );
     read_value(section, "image_focus", parse_focus, "0.5, 0.5", diagnostics);
     read_value(section, "image_zoom", parse_zoom, "1.0", diagnostics);
     read_value(section, "icon_plate", parse_colour, "no plate", diagnostics);
@@ -60,23 +69,12 @@ fn parse_icon(value: &str) -> Result<(), &'static str> {
     valid.then_some(()).ok_or(EXPECTED)
 }
 
-/// `[0-9a-f]{16}(-[0-9]{1,3})?.png`: no separator, no `..`, no drive.
-fn is_image_name(name: &str) -> bool {
-    let Some(stem) = name.strip_suffix(".png") else {
-        return false;
-    };
-    let (hash, suffix) = match stem.split_once('-') {
-        Some((hash, suffix)) => (hash, Some(suffix)),
-        None => (stem, None),
-    };
-    let hash_valid = hash.len() == 16
-        && hash
-            .bytes()
-            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte));
-    let suffix_valid = suffix.is_none_or(|suffix| {
-        (1..=3).contains(&suffix.len()) && suffix.bytes().all(|byte| byte.is_ascii_digit())
-    });
-    hash_valid && suffix_valid
+fn parse_icon_shape(value: &str) -> Result<(), &'static str> {
+    ["as_is", "rounded_square", "hexagon", "circle"]
+        .iter()
+        .any(|shape| value.eq_ignore_ascii_case(shape))
+        .then_some(())
+        .ok_or("as_is, rounded_square, hexagon, or circle")
 }
 
 fn parse_icon_mode(value: &str) -> Result<(), &'static str> {
@@ -126,23 +124,7 @@ fn parse_colour(value: &str) -> Result<(), &'static str> {
 
 #[cfg(test)]
 mod tests {
-    use super::{is_image_name, parse_colour, parse_focus, parse_icon};
-
-    #[test]
-    fn image_names_admit_no_path() {
-        assert!(is_image_name("9f3c0a17e2b4d861.png"));
-        assert!(is_image_name("9f3c0a17e2b4d861-2.png"));
-        for name in [
-            "..\\9f3c0a17e2b4d861.png",
-            "9F3C0A17E2B4D861.png",
-            "9f3c0a17e2b4d861.jpg",
-            "C:9f3c0a17e2b4d861.png",
-            "9f3c0a17e2b4d861-1234.png",
-            "sub/9f3c0a17e2b4d861.png",
-        ] {
-            assert!(!is_image_name(name), "{name}");
-        }
-    }
+    use super::{parse_colour, parse_focus, parse_icon};
 
     #[test]
     fn icon_focus_and_colour_values_are_checked() {

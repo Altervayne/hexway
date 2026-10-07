@@ -33,6 +33,7 @@ impl AppState {
             style: effective.look.start_style,
             lock_layout,
             lock_layout_in_config,
+            commands: self.command_content(),
         }
     }
 }

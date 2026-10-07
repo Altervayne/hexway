@@ -7,6 +7,7 @@
 
 // -- Crate Imports --
 use super::super::StartRecords;
+use super::super::appearance::TileAppearance;
 use super::super::layout::{
     Slot, StartItem, StartTile, folder_slots, in_order, page_slots, unnamed_launchers,
 };
@@ -37,6 +38,8 @@ pub(super) struct Stored {
     pub(super) size: TileSize,
     /// The record's own `label` or `name`.
     pub(super) name: Option<String>,
+    /// A tile record's look; the default for a page or a folder.
+    pub(super) appearance: TileAppearance,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -52,6 +55,7 @@ pub(super) struct TileNode {
     pub(super) target_path: Option<String>,
     pub(super) locked: bool,
     pub(super) hidden: bool,
+    pub(super) appearance: TileAppearance,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -135,6 +139,7 @@ pub(super) fn build_tree(records: &StartRecords, launchers: &[LauncherEntry]) ->
                     order: page.order,
                     size: TileSize::Medium,
                     name: page.name.clone(),
+                    appearance: TileAppearance::default(),
                 }),
                 name: page.name.clone(),
                 children,
@@ -176,6 +181,7 @@ pub(super) fn build_tree(records: &StartRecords, launchers: &[LauncherEntry]) ->
             record: None,
             label_from_app: false,
             target_path: None,
+            appearance: TileAppearance::default(),
         };
         let node = Node::Tile(tile_node(records, tile, &mut tree));
         tree.pages[0].children.push(node);
@@ -209,6 +215,7 @@ fn node_of(
                     order: folder.order,
                     size: folder.size,
                     name: folder.name.clone(),
+                    appearance: TileAppearance::default(),
                 }),
                 size,
                 name: folder.and_then(|folder| folder.name.clone()),
@@ -241,6 +248,7 @@ fn tile_node(records: &StartRecords, tile: StartTile, tree: &mut Tree) -> TileNo
         target_path: tile.target_path,
         locked: tile.locked,
         hidden: false,
+        appearance: tile.appearance,
     }
 }
 
@@ -259,6 +267,7 @@ fn hidden_node(records: &StartRecords, record: &str) -> TileNode {
         target_path: None,
         locked: true,
         hidden: true,
+        appearance: TileAppearance::default(),
     }
 }
 
@@ -273,26 +282,6 @@ fn stored_tile(records: &StartRecords, record: &str) -> Option<Stored> {
         order: tile.order,
         size: tile.size,
         name: tile.label.clone(),
+        appearance: tile.appearance.clone(),
     })
-}
-
-/// Name each app tile with no label of its own as the installed app is named.
-pub(super) fn name_apps(tree: &mut Tree, app_name: &dyn Fn(&str) -> Option<String>) {
-    let name = |tile: &mut TileNode| {
-        if let (None, Some(TileTarget::App(parsing_name))) = (&tile.name, &tile.target) {
-            if let Some(found) = app_name(parsing_name) {
-                tile.shown_name = found;
-            }
-        }
-    };
-    for child in tree
-        .pages
-        .iter_mut()
-        .flat_map(|page| page.children.iter_mut())
-    {
-        match child {
-            Node::Tile(tile) => name(tile),
-            Node::Folder(folder) => folder.children.iter_mut().for_each(name),
-        }
-    }
 }

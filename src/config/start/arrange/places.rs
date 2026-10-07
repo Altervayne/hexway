@@ -4,8 +4,9 @@
 
 // -- Crate Imports --
 use super::operations::{Dissolved, NodePath, find, tree_index};
-use super::tree::{Node, NodeId, Tree};
+use super::tree::{Node, NodeId, TileNode, Tree};
 use super::{ArrangeRefusal, ItemAddress, PageAddress};
+use crate::config::start::target::TileTarget;
 
 // ##########
 // # Places #
@@ -133,4 +134,25 @@ pub(super) fn announce(
         parts.push(format!("{name}{more} moved to page {}.", page + 1));
     }
     (!parts.is_empty()).then(|| parts.join(" "))
+}
+
+/// Name each app tile with no label of its own as the installed app is named.
+pub(super) fn name_apps(tree: &mut Tree, app_name: &dyn Fn(&str) -> Option<String>) {
+    let name = |tile: &mut TileNode| {
+        if let (None, Some(TileTarget::App(parsing_name))) = (&tile.name, &tile.target) {
+            if let Some(found) = app_name(parsing_name) {
+                tile.shown_name = found;
+            }
+        }
+    };
+    for child in tree
+        .pages
+        .iter_mut()
+        .flat_map(|page| page.children.iter_mut())
+    {
+        match child {
+            Node::Tile(tile) => name(tile),
+            Node::Folder(folder) => folder.children.iter_mut().for_each(name),
+        }
+    }
 }

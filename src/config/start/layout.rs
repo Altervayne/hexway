@@ -8,6 +8,7 @@
 
 // -- Crate Imports --
 use super::StartRecords;
+use super::appearance::TileAppearance;
 use super::layout_records::{FolderRecord, TileParent, TileRecord};
 use super::seed::seed_tiles;
 use super::size::TileSize;
@@ -39,6 +40,8 @@ pub struct StartTile {
     /// The program an app tile's shortcut pointed at, opened when the app
     /// itself is gone.
     pub target_path: Option<String>,
+    /// Its own icon, picture or plate, if its record sets one.
+    pub appearance: TileAppearance,
 }
 
 /// One slot on a page.

@@ -17,6 +17,7 @@ mod pinned_backup;
 mod record_operation;
 mod save;
 mod save_message;
+mod save_without_backup;
 mod section_class;
 mod session;
 mod session_change;
@@ -26,10 +27,12 @@ mod store;
 
 pub use edit::{Edit, EditRefused};
 pub use history::{History, Step, StepDirection, plan_step};
+pub(in crate::config) use line_editor::LineEditor;
 pub use operation::StoreOperation;
 pub use pinned_backup::{BackupPin, keep_copy};
 pub use save::{
     SaveFailed, SaveOutcome, SaveSnapshot, SettingsPaths, read_settings_bytes, save_snapshot,
 };
+pub(in crate::config) use save_without_backup::save_without_save_points;
 pub use session::{Committed, DiskChange, KeptContent, SettingsSession};
 pub use store::{SettingsStore, StoreSource};

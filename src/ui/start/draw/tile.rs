@@ -6,13 +6,12 @@
 
 // -- Crate Imports --
 use crate::config::{BarStyle, StartItem, StartTile, TileSize};
-use crate::render::theme::Palette;
+use crate::render::theme::{Palette, label_colour_on, object_colour};
 use crate::render::{
-    Error as RenderError, Fill, LogicalRect, RenderContext, TextAlignment, TextStyle,
+    Color, Error as RenderError, Fill, LogicalRect, RenderContext, TextAlignment, TextStyle,
 };
 use crate::ui::glyphs::glyph_set;
-use crate::ui::start::icons::tile_icon;
-use crate::ui::start::tiles::{tile_glyph, tile_line, tile_problem};
+use crate::ui::start::tiles::{tile_line, tile_problem};
 use crate::ui::start::{Start, Target};
 
 /// A box at `(x, y)` in `tile`, `size` square.
@@ -54,7 +53,15 @@ impl Start {
         } else {
             palette.plate_rest
         };
-        let fill = if pressed { palette.plate_pressed } else { rest };
+        let own = match item {
+            StartItem::Tile(tile) => coloured_plate(tile, palette).map(|(plate, _)| plate),
+            StartItem::Folder { .. } => None,
+        };
+        let fill = if pressed {
+            palette.plate_pressed
+        } else {
+            own.unwrap_or(rest)
+        };
         context.fill_shape(&shape, Fill::Solid(fill))?;
         if console {
             let hovered = self.hover == Some(target);
@@ -87,122 +94,100 @@ impl Start {
         bounds: LogicalRect,
     ) -> Result<(), RenderError> {
         let problem = tile_problem(tile, &self.statuses, &self.apps);
-        let name_color = if problem.is_some() {
-            palette.text_disabled
-        } else {
-            palette.text_primary
+        let name_color = match (problem, coloured_plate(tile, palette)) {
+            (Some(_), _) => palette.text_disabled,
+            (None, Some((_, ink))) => ink,
+            (None, None) => palette.text_primary,
         };
         let alpha = if problem.is_some() { 0.4 } else { 1.0 };
-        let glyph = tile_glyph(tile);
-        let icon = tile_icon(tile);
-        let icon = icon.as_ref();
         let label = tile.label.as_str();
+        let filled = problem.is_none()
+            && self.draw_filled_tile(context, palette, tile, bounds, name_color)?;
+        let caption = |context: &mut RenderContext<'_>, text: &str, at: LogicalRect| {
+            context.draw_text(
+                text,
+                TextStyle::Caption,
+                at,
+                name_color,
+                TextAlignment::Center,
+            )
+        };
         match tile.size {
+            _ if filled => {}
             TileSize::Small => {
-                self.draw_icon(
+                self.draw_face(
                     context,
                     palette,
-                    glyph,
+                    tile,
                     square(bounds, 8.0, 8.0, 24.0),
                     alpha,
-                    icon,
                 )?;
             }
             TileSize::Medium if problem.is_some() => {
-                self.draw_icon(
+                self.draw_face(
                     context,
                     palette,
-                    glyph,
+                    tile,
                     square(bounds, 28.0, 12.0, 32.0),
                     alpha,
-                    icon,
                 )?;
-                let name = line(bounds, 6.0, 46.0, 76.0, 16.0);
-                context.draw_text(
-                    label,
-                    TextStyle::Caption,
-                    name,
-                    name_color,
-                    TextAlignment::Center,
-                )?;
+                caption(context, label, line(bounds, 6.0, 46.0, 76.0, 16.0))?;
                 let status = self.styled(problem.unwrap_or_default());
-                let status_line = line(bounds, 6.0, 62.0, 76.0, 14.0);
                 context.draw_text(
                     &status,
                     TextStyle::Label,
-                    status_line,
+                    line(bounds, 6.0, 62.0, 76.0, 14.0),
                     palette.text_tertiary,
                     TextAlignment::Center,
                 )?;
             }
             TileSize::Medium => {
-                self.draw_icon(
+                self.draw_face(
                     context,
                     palette,
-                    glyph,
+                    tile,
                     square(bounds, 28.0, 16.0, 32.0),
                     alpha,
-                    icon,
                 )?;
-                let name = line(bounds, 6.0, 58.0, 76.0, 16.0);
-                context.draw_text(
-                    label,
-                    TextStyle::Caption,
-                    name,
-                    name_color,
-                    TextAlignment::Center,
-                )?;
+                caption(context, label, line(bounds, 6.0, 58.0, 76.0, 16.0))?;
             }
             TileSize::Wide => {
-                self.draw_icon(
+                self.draw_face(
                     context,
                     palette,
-                    glyph,
+                    tile,
                     square(bounds, 16.0, 16.0, 32.0),
                     alpha,
-                    icon,
                 )?;
-                let name = line(bounds, 60.0, 16.0, 112.0, 20.0);
                 context.draw_text(
                     label,
                     TextStyle::BodyStrong,
-                    name,
+                    line(bounds, 60.0, 16.0, 112.0, 20.0),
                     name_color,
-                    TextAlignment::Leading,
-                )?;
-                let subtitle = problem.map_or_else(|| tile_line(tile), str::to_owned);
-                context.draw_text(
-                    &subtitle,
-                    TextStyle::Caption,
-                    line(bounds, 60.0, 38.0, 108.0, 16.0),
-                    palette.text_secondary,
                     TextAlignment::Leading,
                 )?;
             }
             TileSize::Large => {
-                self.draw_icon(
+                self.draw_face(
                     context,
                     palette,
-                    glyph,
+                    tile,
                     square(bounds, 16.0, 16.0, 24.0),
                     alpha,
-                    icon,
                 )?;
-                let name = line(bounds, 48.0, 18.0, 124.0, 20.0);
                 context.draw_text(
                     label,
                     TextStyle::BodyStrong,
-                    name,
+                    line(bounds, 48.0, 18.0, 124.0, 20.0),
                     name_color,
                     TextAlignment::Leading,
                 )?;
-                self.draw_icon(
+                self.draw_face(
                     context,
                     palette,
-                    glyph,
+                    tile,
                     square(bounds, 68.0, 72.0, 48.0),
                     alpha,
-                    icon,
                 )?;
                 if let Some(problem) = problem {
                     let status = self.styled(problem);
@@ -217,6 +202,21 @@ impl Start {
                 }
             }
         }
+        if tile.size == TileSize::Wide {
+            let text_left = if filled { 84.0 } else { 60.0 };
+            let subtitle = match problem {
+                Some(problem) => problem.to_owned(),
+                None => self.tile_line(tile),
+            };
+            context.draw_text(
+                &subtitle,
+                TextStyle::Caption,
+                line(bounds, text_left, 38.0, 172.0 - text_left, 16.0),
+                palette.text_secondary,
+                TextAlignment::Leading,
+            )?;
+        }
+        self.draw_routine_marks(context, palette, tile, bounds)?;
         if tile.locked {
             let lock = LogicalRect {
                 left: bounds.left + 4.0,
@@ -224,8 +224,25 @@ impl Start {
                 right: bounds.left + 16.0,
                 bottom: bounds.bottom - 4.0,
             };
+            self.draw_mark_halo(context, palette, tile, lock)?;
             context.stroke_glyph(&glyph_set::LOCK, lock, palette.stroke_strong, self.finish())?;
         }
         Ok(())
     }
+
+    /// The line under a wide tile's name: a quick command's or a routine's
+    /// own, else what the tile opens.
+    fn tile_line(&self, tile: &StartTile) -> String {
+        tile.target
+            .as_ref()
+            .and_then(|target| self.runs.commands.find(target))
+            .map_or_else(|| tile_line(tile), |command| command.line.clone())
+    }
+}
+
+/// A tile's own plate colour and the colour its label reads in, when it has
+/// one a label can read on.
+pub(super) fn coloured_plate(tile: &StartTile, palette: &Palette) -> Option<(Color, Color)> {
+    let plate = tile.appearance.color.as_deref().and_then(object_colour)?;
+    Some((plate, label_colour_on(plate, palette)?))
 }

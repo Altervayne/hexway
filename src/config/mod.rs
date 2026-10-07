@@ -16,6 +16,7 @@ mod decode;
 mod diagnostic;
 mod diagnostic_message;
 mod docking;
+mod images;
 mod ini;
 mod ini_section;
 mod line_kind;
@@ -28,6 +29,7 @@ mod scratch;
 mod section_class;
 mod settings;
 mod start;
+mod trust;
 mod values;
 
 pub use config_file::ConfigFile;
@@ -38,12 +40,15 @@ pub use docking::DockEdge;
 #[cfg(test)]
 pub use look::LookLayer;
 pub use look::{
-    AccentSeed, BarForm, BarStyle, BarWidth, CuratedAccent, Detail, Details, LookKey, LookPreset,
+    AccentSeed, BandEntry, BarForm, BarStyle, BarWidth, CuratedAccent, Detail, Details, LookKey,
+    LookPreset,
 };
 pub use resolve::{
     EffectiveBar, EffectiveLook, EffectiveSettings, ScreenFacts, kept_bar_message, resolve,
 };
+pub use images::{default_images_folder, image_file, store_image};
 pub use settings::BackupPin;
+pub use trust::{TrustFile, default_trust_path, load_trust, save_trust};
 pub use settings::{
     Committed, DiskChange, Edit, EditRefused, History, SaveFailed, SaveOutcome, SaveSnapshot,
     SettingsPaths, SettingsSession, SettingsStore, Step, StepDirection, StoreSource,
@@ -52,8 +57,11 @@ pub use settings::{
 #[cfg(test)]
 pub use start::IdSource;
 pub use start::{
-    ArrangeRefusal, CellPlacement, GRID_COLUMNS, GRID_ROWS, HotkeyChord, HotkeyKey, HotkeySetting,
-    ItemAddress, LayoutEdit, PageAddress, StartItem, StartLayout, StartPage, StartTile,
+    ArrangeRefusal, CellPlacement, CommandRecord, GRID_COLUMNS, GRID_ROWS, HotkeyChord, HotkeyKey,
+    HotkeySetting, IconMode, IconShape, RoutineRecord, TileAppearance, TileIcon, untrusted_records,
+    untrusted_tile,
+    ItemAddress, LayoutEdit, OnFailure, PageAddress, RunWindow, Runnable, StartItem,
+    StartLayout, StartPage, StartRecords, StartTile, StepRun,
     SystemIdSource, TileSize, TileTarget, arrange, flow_cells, launcher_named,
     resolve_start_layout,
 };
@@ -97,7 +105,7 @@ pub fn default_settings_paths() -> Option<SettingsPaths> {
 }
 
 /// The `Hexway` folder under the folder an environment variable names.
-fn hexway_folder(variable: &str) -> Option<PathBuf> {
+pub(super) fn hexway_folder(variable: &str) -> Option<PathBuf> {
     let base = std::env::var_os(variable).filter(|value| !value.is_empty())?;
     Some(PathBuf::from(base).join("Hexway"))
 }

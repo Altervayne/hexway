@@ -7,10 +7,10 @@
 //! keeps whatever its file says.
 
 // -- Crate Imports --
-use super::tree::{FolderNode, Node, NodeId, Stored, TileNode, Tree};
+use super::diff_fields::{appearance_changes, name_change, placement_changes};
+use super::tree::{FolderNode, Node, NodeId, TileNode, Tree};
 use crate::config::settings::StoreOperation;
 use crate::config::start::record_id::IdDrawer;
-use crate::config::start::size::TileSize;
 
 /// The operations that turn `before` into `after`, and the section each node
 /// with no record is written as. Those sections take ids from `ids`.
@@ -87,10 +87,10 @@ pub(super) fn diff(
 /// Where a child goes: its parent's section, its order, and whether the
 /// parent's children changed.
 #[derive(Clone, Copy)]
-struct Place<'a> {
-    parent: &'a str,
-    order: u32,
-    touched: bool,
+pub(super) struct Place<'a> {
+    pub(super) parent: &'a str,
+    pub(super) order: u32,
+    pub(super) touched: bool,
 }
 
 fn folder_operations(
@@ -169,54 +169,17 @@ fn tile_operations(
             if let Some(name) = &tile.name {
                 lines.push(format!("label = {name}"));
             }
+            for (key, value) in tile.appearance.entries() {
+                lines.push(format!("{key} = {value}"));
+            }
             operations.push(insert(&section, lines));
         }
         Some(stored) => {
             placement_changes(&section, stored, place, tile.size, operations);
             name_change(&section, "label", stored, tile.name.as_ref(), operations);
+            appearance_changes(&section, stored, tile, operations);
         }
     }
-}
-
-/// Set `parent`, `order` and `size` where the record differs from the place.
-fn placement_changes(
-    section: &str,
-    stored: &Stored,
-    place: Place<'_>,
-    size: TileSize,
-    operations: &mut Vec<StoreOperation>,
-) {
-    if !stored.parent.eq_ignore_ascii_case(place.parent) {
-        operations.push(set(section, "parent", place.parent.to_owned()));
-    }
-    if (place.touched || !stored.parent.eq_ignore_ascii_case(place.parent))
-        && stored.order != Some(place.order)
-    {
-        operations.push(set(section, "order", place.order.to_string()));
-    }
-    if stored.size != size {
-        operations.push(set(section, "size", size.token().to_owned()));
-    }
-}
-
-/// Set or remove a name key that changed.
-fn name_change(
-    section: &str,
-    key: &str,
-    stored: &Stored,
-    name: Option<&String>,
-    operations: &mut Vec<StoreOperation>,
-) {
-    if stored.name.as_ref() == name {
-        return;
-    }
-    operations.push(match name {
-        Some(name) => set(section, key, name.clone()),
-        None => StoreOperation::RemoveKey {
-            section: section.to_owned(),
-            key: key.to_owned(),
-        },
-    });
 }
 
 /// The sections new nodes are written as, drawn as they are first needed.
@@ -259,7 +222,7 @@ fn records_of(tree: &Tree) -> Vec<String> {
     records
 }
 
-fn set(section: &str, key: &str, value: String) -> StoreOperation {
+pub(super) fn set(section: &str, key: &str, value: String) -> StoreOperation {
     StoreOperation::SetKey {
         section: section.to_owned(),
         key: key.to_owned(),

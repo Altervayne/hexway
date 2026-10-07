@@ -1,0 +1,85 @@
+//! When the runner acts on its own: a step that never started times out, a
+//! hidden run that outlives its step counts as started, a wait ends, a pause
+//! stops itself after 30 s, an ended run's line and a notice go, and the chip
+//! counts the seconds of a wait, of a slow start, and of a pause.
+
+// -- Std Imports --
+use std::time::{Duration, Instant};
+
+// -- Crate Imports --
+use super::{Effect, PAUSE_LIMIT, Phase, RoutineRunner, WAIT_SHOWN_AFTER};
+
+impl RoutineRunner {
+    /// The timer woke the runner at `now`: whatever is due happens.
+    pub(in crate::app) fn tick(&mut self, now: Instant) -> Vec<Effect> {
+        if self.notice.as_ref().is_some_and(|notice| now >= notice.until) {
+            self.notice = None;
+        }
+        let Some(run) = self.run.as_mut() else {
+            return Vec::new();
+        };
+        if run.pulse_until.is_some_and(|until| now >= until) {
+            run.pulse_until = None;
+        }
+        let timeout = run
+            .plan
+            .steps
+            .get(run.index)
+            .map_or(Duration::ZERO, |step| step.timeout);
+        let timed_out = now >= run.step_started + timeout;
+        match run.phase.clone() {
+            Phase::Launching if timed_out => {
+                let seconds = timeout.as_secs();
+                let label = self.current_label();
+                self.fail(format!("{label} did not start within {seconds} s"), now)
+            }
+            Phase::WaitingExit if timed_out => self.advance(true, now),
+            Phase::Waiting { until } if now >= until => self.advance(false, now),
+            Phase::Paused { reason, since } if now >= since + PAUSE_LIMIT => {
+                self.end_stopped(Some(&reason), true, now);
+                Vec::new()
+            }
+            Phase::Ended { until, .. } if now >= until => {
+                self.run = None;
+                Vec::new()
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    /// When the runner next wants waking: a deadline, or the next second the
+    /// chip counts.
+    pub(in crate::app) fn next_wake(&self, now: Instant) -> Option<Instant> {
+        let notice = self.notice.as_ref().map(|notice| notice.until);
+        let Some(run) = self.run.as_ref() else {
+            return notice;
+        };
+        let next_second = |from: Instant, after: Duration| {
+            let elapsed = now.saturating_duration_since(from);
+            if elapsed < after {
+                from + after
+            } else {
+                from + Duration::from_secs(elapsed.as_secs() + 1)
+            }
+        };
+        let timeout = run
+            .plan
+            .steps
+            .get(run.index)
+            .map_or(Duration::ZERO, |step| step.timeout);
+        let due = match &run.phase {
+            Phase::Launching | Phase::WaitingExit => {
+                (run.step_started + timeout).min(next_second(run.step_started, WAIT_SHOWN_AFTER))
+            }
+            Phase::Waiting { until } => {
+                (*until).min(next_second(run.step_started, Duration::ZERO))
+            }
+            Phase::Paused { since, .. } => {
+                (*since + PAUSE_LIMIT).min(next_second(*since, Duration::ZERO))
+            }
+            Phase::Ended { until, .. } => *until,
+        };
+        let due = run.pulse_until.map_or(due, |pulse| pulse.min(due));
+        Some(notice.map_or(due, |notice| notice.min(due)))
+    }
+}

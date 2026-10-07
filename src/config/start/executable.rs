@@ -55,6 +55,22 @@ fn optional<Value>(
 /// the program.
 pub(in crate::config) fn check_run(section: &IniSection) -> Result<String, StartProblem> {
     let program = required(section, "program")?;
+    check_argument_numbers(section)?;
+    optional(section, "window", |value| {
+        ["normal", "terminal", "hidden"]
+            .iter()
+            .any(|token| value.eq_ignore_ascii_case(token))
+            .then_some(())
+    })?;
+    optional(section, "elevated", |value| parse_bool(value).ok())?;
+    optional(section, "ask_first", |value| parse_bool(value).ok())?;
+    Ok(program)
+}
+
+/// Every `argument.N` names a positive number no other argument names:
+/// `argument.2` beside `argument.02` could run in either order, so neither is
+/// guessed.
+pub(in crate::config) fn check_argument_numbers(section: &IniSection) -> Verdict {
     let mut numbers: Vec<u32> = Vec::new();
     for entry in section.entries() {
         let Some(number_text) = argument_number(&entry.key) else {
@@ -69,15 +85,7 @@ pub(in crate::config) fn check_run(section: &IniSection) -> Result<String, Start
             }
         }
     }
-    optional(section, "window", |value| {
-        ["normal", "terminal", "hidden"]
-            .iter()
-            .any(|token| value.eq_ignore_ascii_case(token))
-            .then_some(())
-    })?;
-    optional(section, "elevated", |value| parse_bool(value).ok())?;
-    optional(section, "ask_first", |value| parse_bool(value).ok())?;
-    Ok(program)
+    Ok(())
 }
 
 /// The number text of an `argument.N` key.

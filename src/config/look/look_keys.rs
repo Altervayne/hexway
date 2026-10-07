@@ -8,6 +8,7 @@ use super::accent::AccentSeed;
 use super::vocabulary::{BarForm, BarStyle, BarWidth, Details, LookPreset};
 use crate::config::diagnostic::{Diagnostic, DiagnosticKind};
 use crate::config::ini::IniSection;
+use super::start_keys::BandEntry;
 use crate::config::start::HotkeySetting;
 use crate::config::resolve::{MAXIMUM_THICKNESS_LOGICAL_PIXELS, MINIMUM_THICKNESS_LOGICAL_PIXELS};
 use crate::config::values::{clamp_reported, parse_thickness, read_value, report_unknown_keys};
@@ -31,6 +32,7 @@ pub(in crate::config) const KEY_START_STYLE: &str = "start_style";
 pub(in crate::config) const SECTION_START: &str = "start";
 pub(in crate::config) const KEY_HOTKEY: &str = "hotkey";
 pub(in crate::config) const KEY_LOCK_LAYOUT: &str = "lock_layout";
+pub(in crate::config) const KEY_BAND: &str = "band";
 
 const LOOK_KEYS: &[&str] = &[
     KEY_PRESET,
@@ -56,6 +58,7 @@ pub enum LookKey {
     StartStyle,
     StartHotkey,
     StartLockLayout,
+    StartBand,
 }
 
 impl LookKey {
@@ -63,7 +66,7 @@ impl LookKey {
     pub(in crate::config) fn section(self) -> &'static str {
         match self {
             LookKey::Accent => SECTION_COLORS,
-            LookKey::StartHotkey | LookKey::StartLockLayout => SECTION_START,
+            LookKey::StartHotkey | LookKey::StartLockLayout | LookKey::StartBand => SECTION_START,
             _ => SECTION_LOOK,
         }
     }
@@ -81,6 +84,7 @@ impl LookKey {
             LookKey::StartStyle => KEY_START_STYLE,
             LookKey::StartHotkey => KEY_HOTKEY,
             LookKey::StartLockLayout => KEY_LOCK_LAYOUT,
+            LookKey::StartBand => KEY_BAND,
         }
     }
 }
@@ -114,6 +118,8 @@ pub struct LookLayer {
     pub start_hotkey: Option<HotkeySetting>,
     /// Whether drags outside edit mode do nothing.
     pub start_lock_layout: Option<bool>,
+    /// The chips on Start's band, in order.
+    pub start_band: Option<Vec<BandEntry>>,
 }
 
 impl LookLayer {
@@ -130,6 +136,7 @@ impl LookLayer {
             LookKey::StartStyle => self.start_style.is_some(),
             LookKey::StartHotkey => self.start_hotkey.is_some(),
             LookKey::StartLockLayout => self.start_lock_layout.is_some(),
+            LookKey::StartBand => self.start_band.is_some(),
         }
     }
 }

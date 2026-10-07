@@ -6,6 +6,7 @@
 mod bar;
 mod controls;
 mod glyphs;
+mod run_chip;
 mod start;
 mod widget;
 mod widgets;
@@ -15,10 +16,16 @@ mod widgets;
 // key/pointer events into their ui-level input types, and draws both.
 pub use bar::{Bar, BarPainter, BarSpec, PointerEvent, StartAnchor, band_thickness};
 pub use start::{
+    AskAnswer, AskLine, BandItem, CommandContent, CommandKind, PictureFit, RunAsk, StartCommand,
+};
+pub use start::{
     AppList, IconOf, IconRequest, LIFT_MARGIN, Landing, Rendition, START_SIZE, Start, StartAction,
     StartActionEntry, StartApp, StartButton, StartContent, StartKey, StartKeyEvent, StartModifiers,
     StartOutcome, StartPainter, StartPlacement, StartPointerEvent, StartRun, StartSeam, TileStatus,
     draw_start_shadow, page_icon_requests,
+};
+pub use run_chip::{
+    RoutineProgress, RunChip, RunChipAction, RunChipMode, RunChipView, StationState,
 };
 pub use widget::{QuickAction, WidgetAction};
 pub use widgets::ClockReading;

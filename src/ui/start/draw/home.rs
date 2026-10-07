@@ -12,10 +12,8 @@ use crate::render::{
     TextStyle,
 };
 use crate::ui::glyphs::glyph_set;
-use crate::ui::start::activation::BAND_ACTIONS;
 use crate::ui::start::geometry::{CHIP_HEIGHT, CHIP_TOP, SIDE_INSET, StartGeometry};
 use crate::ui::start::{Start, Target};
-use crate::ui::widget::QuickAction;
 
 const CHIP_GAP: f32 = 8.0;
 const BUTTON_SIZE: f32 = 32.0;
@@ -27,8 +25,8 @@ impl Start {
         palette: &Palette,
     ) -> Result<(), RenderError> {
         let mut left = SIDE_INSET;
-        for (index, (label, action)) in BAND_ACTIONS.iter().enumerate() {
-            let text = self.styled(label);
+        for (index, chip) in self.band_chips().into_iter().enumerate() {
+            let text = self.styled(&chip.label);
             let style = match self.style {
                 BarStyle::Premium => TextStyle::Caption,
                 BarStyle::Console => TextStyle::Label,
@@ -59,12 +57,7 @@ impl Start {
                 right: left + 24.0,
                 bottom: CHIP_TOP + 24.0,
             };
-            context.stroke_glyph(
-                action_glyph(*action),
-                glyph_box,
-                palette.text_secondary,
-                self.finish(),
-            )?;
+            context.stroke_glyph(chip.glyph, glyph_box, palette.text_secondary, self.finish())?;
             let text_bounds = LogicalRect {
                 left: left + 30.0,
                 ..bounds
@@ -219,15 +212,5 @@ impl Start {
             TextAlignment::Leading,
         )?;
         Ok(())
-    }
-}
-
-/// The glyph a band chip shows.
-fn action_glyph(action: QuickAction) -> &'static crate::render::Glyph {
-    match action {
-        QuickAction::Lock => &glyph_set::LOCK,
-        QuickAction::ShowDesktop => &glyph_set::DESKTOP,
-        QuickAction::Snip => &glyph_set::SNIP,
-        _ => &glyph_set::SETTINGS,
     }
 }

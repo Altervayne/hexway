@@ -7,6 +7,7 @@
 
 // -- Crate Imports --
 use super::AppState;
+use super::routine_run::UNUSABLE_STEP;
 use crate::platform::{
     Key, KeyEvent, KeyModifiers, MouseButton, MouseEvent, PathPresence, PointerKind,
     PointerModifiers, paste_text,
@@ -96,14 +97,13 @@ impl AppState {
         match outcome.action {
             StartAction::None => {}
             StartAction::Close => self.close_start(true),
-            StartAction::Run(run) => {
-                self.close_start(true);
-                self.run_from_start(run);
-            }
+            StartAction::Run(run) => self.run_or_ask(run),
+            StartAction::Asked { ask, answer } => self.on_ask_answered(ask, answer),
+            StartAction::PickPicture => self.pick_picture(),
             StartAction::Paste => self.paste_into_start(),
-            StartAction::CannotRun(label) => eprintln!(
-                "hexway: {label} is a quick command or a routine; this build does not run them yet"
-            ),
+            StartAction::CannotRun(label) => {
+                eprintln!("hexway: {label} did not run: {UNUSABLE_STEP}");
+            }
             StartAction::Edit(edit) => self.commit_layout_edit(edit),
             StartAction::Undo => self.walk_start_history(true),
             StartAction::Redo => self.walk_start_history(false),
@@ -136,6 +136,7 @@ impl AppState {
         self.drain_launcher_outcomes();
         self.drain_app_lists();
         self.drain_icons();
+        self.drain_picked();
         let pasted = self.pasted_text.borrow_mut().take();
         if let Some(text) = pasted {
             if self.start.visible && !self.start.closing {

@@ -6,12 +6,14 @@
 
 // -- Crate Imports --
 use super::StartRecordSink;
+use super::appearance::TileAppearance;
 use super::icon::{ICON_KEYS, check_icon_keys};
 use super::names::{RecordName, StartClass, parse_reference};
 use super::problem::StartProblem;
 use super::size::TileSize;
 use super::target::{TargetFault, TileTarget};
 use crate::config::ini::IniSection;
+use crate::config::trust::canonical_text;
 use crate::config::values::{non_empty_value, read_value, report_unknown_keys};
 
 // ###########
@@ -55,6 +57,9 @@ pub(in crate::config) struct TileRecord {
     pub(in crate::config) label: Option<String>,
     /// The program an app tile's shortcut pointed at when it was pinned.
     pub(in crate::config) target_path: Option<String>,
+    /// Its canonical text, which the fingerprint of what it runs builds on.
+    pub(in crate::config) canonical: String,
+    pub(in crate::config) appearance: TileAppearance,
     pub(in crate::config) line_number: usize,
 }
 
@@ -180,9 +185,11 @@ pub(in crate::config) fn read_tile(
         parent,
         order: read_order(section, sink),
         size: read_size(section, sink),
-        target,
         label,
         target_path: non_empty_value(section, "target_path"),
+        canonical: canonical_text("tile", section),
+        appearance: TileAppearance::read(section),
+        target,
         line_number: section.line_number,
     })
 }
