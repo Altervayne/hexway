@@ -4,11 +4,10 @@
 //! the input path never does (see `WindowSurface::to_bar_local`).
 
 // -- Windows Imports --
-use windows::Win32::Graphics::Direct2D::Common::{D2D_RECT_F, D2D1_COLOR_F, D2D1_GRADIENT_STOP};
+use windows::Win32::Graphics::Direct2D::Common::{D2D_RECT_F, D2D1_COLOR_F};
 use windows::Win32::Graphics::Direct2D::{
     D2D1_ANTIALIAS_MODE_ALIASED, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1_DRAW_TEXT_OPTIONS_NONE,
-    D2D1_EXTEND_MODE_CLAMP, D2D1_GAMMA_2_2, D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES, ID2D1Bitmap1,
-    ID2D1Brush, ID2D1DeviceContext, ID2D1Geometry, ID2D1RenderTarget, ID2D1StrokeStyle1,
+    ID2D1Bitmap1, ID2D1Brush, ID2D1DeviceContext, ID2D1Geometry, ID2D1StrokeStyle1,
 };
 use windows::core::Interface;
 use windows_numerics::{Matrix3x2, Vector2};
@@ -137,7 +136,12 @@ impl RenderContext<'_> {
     pub fn fill_shape(&mut self, shape: &Shape, fill: Fill) -> Result<(), Error> {
         let placed = shape.with_bounds(self.scale.snap_rect(shape.bounds()));
         let (geometry, transform) = self.place(&placed)?;
-        let brush = self.fill_brush(fill, placed.bounds().height())?;
+        let bounds = placed.bounds();
+        let size = LogicalSize {
+            width: bounds.width(),
+            height: bounds.height(),
+        };
+        let brush = self.fill_brush(fill, size)?;
         // SAFETY: fills under the placing transform, reset to identity after.
         unsafe {
             self.context.SetTransform(&transform);
@@ -214,42 +218,6 @@ impl RenderContext<'_> {
         let brush =
             unsafe { self.context.CreateSolidColorBrush(&fill, None) }.map_err(draw_error)?;
         brush.cast().map_err(draw_error)
-    }
-
-    /// The brush for a fill, in the shape's own space: a gradient runs from
-    /// its top (zero) to its bottom (`height`).
-    fn fill_brush(&self, fill: Fill, height: f32) -> Result<ID2D1Brush, Error> {
-        let (top, bottom) = match fill {
-            Fill::Solid(color) => return self.solid_brush(color),
-            Fill::VerticalGradient { top, bottom } => (top, bottom),
-        };
-        let stops = [
-            D2D1_GRADIENT_STOP {
-                position: 0.0,
-                color: to_direct2d_color(top),
-            },
-            D2D1_GRADIENT_STOP {
-                position: 1.0,
-                color: to_direct2d_color(bottom),
-            },
-        ];
-        let properties = D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES {
-            startPoint: Vector2 { X: 0.0, Y: 0.0 },
-            endPoint: Vector2 { X: 0.0, Y: height },
-        };
-        // SAFETY: a two-stop collection and a brush over it, both on the bound
-        // device context.
-        unsafe {
-            let render_target: &ID2D1RenderTarget = self.context;
-            let collection = render_target
-                .CreateGradientStopCollection(&stops, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP)
-                .map_err(draw_error)?;
-            let brush = self
-                .context
-                .CreateLinearGradientBrush(&properties, None, &collection)
-                .map_err(draw_error)?;
-            brush.cast().map_err(draw_error)
-        }
     }
 
     /// The cached geometry of a shape whose bounds are final, and the

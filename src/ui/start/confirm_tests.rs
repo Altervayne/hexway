@@ -9,8 +9,8 @@ use std::time::{Duration, Instant};
 // -- Crate Imports --
 use super::start_tests::{opened, press};
 use super::{
-    Start, StartAction, StartButton, StartKey, StartKeyEvent, StartOutcome, StartPointerEvent,
-    StartRun, Target,
+    Start, StartAction, StartButton, StartKey, StartKeyEvent, StartModifiers, StartOutcome,
+    StartPointerEvent, StartRun, Target,
 };
 use crate::render::{LogicalPoint, LogicalRect};
 use crate::ui::widget::QuickAction;
@@ -147,6 +147,8 @@ fn click(start: &mut Start, at: LogicalPoint) -> StartOutcome {
     start.on_pointer(StartPointerEvent::Pressed {
         position: at,
         button: StartButton::Primary,
+        modifiers: StartModifiers::default(),
+        touch: false,
     });
     release(start, at)
 }
@@ -155,6 +157,7 @@ fn release(start: &mut Start, at: LogicalPoint) -> StartOutcome {
     start.on_pointer(StartPointerEvent::Released {
         position: at,
         button: StartButton::Primary,
+        modifiers: StartModifiers::default(),
     })
 }
 
@@ -187,6 +190,8 @@ fn a_slow_click_pressed_before_the_confirm_armed_never_runs_it() {
     start.on_pointer(StartPointerEvent::Pressed {
         position: AT_YES,
         button: StartButton::Primary,
+        modifiers: StartModifiers::default(),
+        touch: false,
     });
     // Released well after the confirm armed: the press is what counts.
     wait(&mut start, Duration::from_millis(300));
@@ -210,7 +215,10 @@ fn the_power_menu_by_keyboard_never_runs_on_a_held_enter() {
     let mut start = opened(Vec::new());
     start.on_key(StartKeyEvent::Pressed {
         key: StartKey::Tab,
-        shift: true,
+        modifiers: StartModifiers {
+            shift: true,
+            ..StartModifiers::default()
+        },
         repeat: false,
     });
     assert_eq!(start.focus, Some(Target::Power));

@@ -1,0 +1,137 @@
+//! The GPU images Start draws, kept by key in a byte-counted cache that drops
+//! the least recently used past its budget. It lives inside the render device,
+//! so a rebuilt device starts empty and no bitmap of a lost device is ever
+//! drawn; a key missing here is simply asked for again. The cache is generic
+//! over what it holds, so its bookkeeping is tested without a GPU.
+
+/// The most bytes of image the cache holds.
+const BUDGET_BYTES: usize = 24 * 1024 * 1024;
+
+/// One cached image.
+struct Cached<Bitmap> {
+    key: u64,
+    bitmap: Bitmap,
+    width: u32,
+    height: u32,
+    /// When it was last drawn or stored, by a counter.
+    used: u64,
+}
+
+impl<Bitmap> Cached<Bitmap> {
+    fn bytes(&self) -> usize {
+        self.width as usize * self.height as usize * 4
+    }
+}
+
+/// Images by key, least recently used dropped first.
+pub(super) struct ImageCache<Bitmap> {
+    entries: Vec<Cached<Bitmap>>,
+    budget: usize,
+    clock: u64,
+}
+
+impl<Bitmap: Clone> ImageCache<Bitmap> {
+    pub(super) fn new() -> ImageCache<Bitmap> {
+        ImageCache::with_budget(BUDGET_BYTES)
+    }
+
+    fn with_budget(budget: usize) -> ImageCache<Bitmap> {
+        ImageCache {
+            entries: Vec::new(),
+            budget,
+            clock: 0,
+        }
+    }
+
+    /// Store `bitmap` under `key`, replacing an older one, then drop the
+    /// least recently used past the budget, never the one just stored.
+    pub(super) fn insert(&mut self, key: u64, bitmap: Bitmap, width: u32, height: u32) {
+        self.clock += 1;
+        self.entries.retain(|entry| entry.key != key);
+        self.entries.push(Cached {
+            key,
+            bitmap,
+            width,
+            height,
+            used: self.clock,
+        });
+        while self.held_bytes() > self.budget && self.entries.len() > 1 {
+            let Some(oldest) = self
+                .entries
+                .iter()
+                .enumerate()
+                .filter(|(_, entry)| entry.key != key)
+                .min_by_key(|(_, entry)| entry.used)
+                .map(|(index, _)| index)
+            else {
+                break;
+            };
+            self.entries.remove(oldest);
+        }
+    }
+
+    /// The image under `key` and its size in pixels, marked as used.
+    pub(super) fn get(&mut self, key: u64) -> Option<(Bitmap, u32, u32)> {
+        self.clock += 1;
+        let clock = self.clock;
+        let entry = self.entries.iter_mut().find(|entry| entry.key == key)?;
+        entry.used = clock;
+        Some((entry.bitmap.clone(), entry.width, entry.height))
+    }
+
+    pub(super) fn contains(&self, key: u64) -> bool {
+        self.entries.iter().any(|entry| entry.key == key)
+    }
+
+    /// Keep only the images under `keys`.
+    pub(super) fn retain(&mut self, keys: &[u64]) {
+        self.entries.retain(|entry| keys.contains(&entry.key));
+    }
+
+    fn held_bytes(&self) -> usize {
+        self.entries.iter().map(Cached::bytes).sum()
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::ImageCache;
+
+    #[test]
+    fn the_least_recently_used_goes_first_past_the_budget() {
+        // Room for two 16 x 16 images.
+        let mut cache: ImageCache<char> = ImageCache::with_budget(2 * 16 * 16 * 4);
+        cache.insert(1, 'a', 16, 16);
+        cache.insert(2, 'b', 16, 16);
+        assert_eq!(cache.get(1).map(|(bitmap, ..)| bitmap), Some('a'));
+        cache.insert(3, 'c', 16, 16);
+        assert!(cache.contains(1));
+        assert!(!cache.contains(2), "the least recently used went");
+        assert!(cache.contains(3));
+    }
+
+    #[test]
+    fn an_image_larger_than_the_budget_still_stays_alone() {
+        let mut cache: ImageCache<char> = ImageCache::with_budget(100);
+        cache.insert(1, 'a', 16, 16);
+        cache.insert(2, 'b', 16, 16);
+        assert!(!cache.contains(1));
+        assert!(cache.contains(2));
+    }
+
+    #[test]
+    fn a_trim_keeps_only_what_is_asked_for_and_a_key_is_replaced_in_place() {
+        let mut cache: ImageCache<char> = ImageCache::new();
+        cache.insert(1, 'a', 8, 8);
+        cache.insert(2, 'b', 8, 8);
+        cache.insert(1, 'z', 8, 8);
+        assert_eq!(cache.get(1).map(|(bitmap, ..)| bitmap), Some('z'));
+        cache.retain(&[2]);
+        assert!(!cache.contains(1));
+        assert!(cache.contains(2));
+    }
+}

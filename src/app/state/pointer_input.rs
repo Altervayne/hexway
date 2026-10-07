@@ -46,12 +46,14 @@ impl AppState {
                 MouseEvent::Pressed {
                     button: MouseButton::Left,
                     position,
+                    ..
                 } => PointerEvent::Pressed {
                     position: local(position),
                 },
                 MouseEvent::Released {
                     button: MouseButton::Left,
                     position,
+                    ..
                 } => PointerEvent::Released {
                     position: local(position),
                 },

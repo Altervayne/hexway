@@ -8,7 +8,7 @@ use std::time::Instant;
 
 // -- Crate Imports --
 use super::catalog::{EntryRun, ResultLine};
-use super::confirm::{Confirm, ConfirmPlace};
+use super::confirm::{Confirm, ConfirmAction, ConfirmPlace};
 use super::tiles::activate;
 use super::{Start, StartAction, StartKey, StartOutcome, StartRun, Target};
 use crate::config::StartItem;
@@ -36,7 +36,7 @@ impl Start {
                     }
                     let enter_down = self.enter_down;
                     self.confirm = Some(Confirm::open(
-                        *action,
+                        ConfirmAction::Quick(*action),
                         &entry.title,
                         question,
                         place,
@@ -60,10 +60,15 @@ impl Start {
     pub(super) fn accept_confirm(&mut self, began: Instant) -> StartOutcome {
         match &self.confirm {
             Some(confirm) if confirm.is_armed(began) => {
-                let action = confirm.action;
+                let action = confirm.action.clone();
                 self.confirm = None;
                 self.power_menu_open = false;
-                StartOutcome::action(StartAction::Run(StartRun::Quick(action)))
+                self.arrange.menu = None;
+                self.motion.menu_changed();
+                StartOutcome::action(match action {
+                    ConfirmAction::Quick(action) => StartAction::Run(StartRun::Quick(action)),
+                    ConfirmAction::Edit(edit) => StartAction::Edit(edit),
+                })
             }
             _ => StartOutcome::unchanged(),
         }
@@ -117,7 +122,7 @@ impl Start {
         let (verb, action, question) = POWER_ROWS[row];
         self.focus = Some(Target::MenuRow(row));
         self.confirm = Some(Confirm::open(
-            action,
+            ConfirmAction::Quick(action),
             verb,
             question,
             ConfirmPlace::Menu(row),
@@ -136,8 +141,20 @@ impl Start {
     pub(super) fn activate_target(&mut self, target: Target, began: Instant) -> StartOutcome {
         match target {
             Target::Tile(index) => match self.current_items().get(index) {
-                Some(StartItem::Tile(tile)) => StartOutcome::action(activate(tile)),
-                _ => StartOutcome::unchanged(),
+                _ if self.arrange.editing => {
+                    self.focus = Some(target);
+                    self.motion.page_changed_in_place();
+                    StartOutcome::redraw(true)
+                }
+                Some(StartItem::Tile(tile)) => StartOutcome::action(activate(tile, &self.apps)),
+                Some(StartItem::Folder { .. }) if self.arrange.folder.is_some() => {
+                    self.close_folder()
+                }
+                Some(StartItem::Folder { .. }) => {
+                    self.open_folder(index);
+                    StartOutcome::redraw(true)
+                }
+                None => StartOutcome::unchanged(),
             },
             Target::Chip(index) => {
                 StartOutcome::action(StartAction::Run(StartRun::Quick(BAND_ACTIONS[index].1)))
@@ -158,6 +175,7 @@ impl Start {
                 self.selected = Some(index);
                 self.activate_line(index, began)
             }
+            other => self.activate_arrange_target(other, began),
         }
     }
 }

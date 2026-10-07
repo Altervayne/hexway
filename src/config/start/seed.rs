@@ -21,6 +21,9 @@ pub(in crate::config) fn seed_tiles() -> Vec<StartTile> {
         label: label.to_owned(),
         target: Some(target),
         locked: false,
+        record: None,
+        label_from_app: false,
+        target_path: None,
     };
     vec![
         tile("Files", TileTarget::App(FILES_APP.to_owned())),

@@ -1,30 +1,52 @@
 //! Keyboard decoding: a `WM_KEYDOWN` becomes a command key with the modifiers
 //! held at the time of that message and whether it is an auto-repeat, or
 //! nothing, so the keystroke goes on to produce its character; a `WM_KEYUP`
-//! becomes the command key coming up. The decision itself is a pure function
-//! of the virtual key and the modifiers.
+//! becomes the command key coming up. A `WM_SYSKEYDOWN` (Alt held, or F10) is
+//! a command only for the few chords Start edits with: Alt+Shift with an
+//! arrow, and Shift+F10; every other one keeps its default processing, so
+//! Alt+F4 still closes. The decision itself is a pure function of the virtual
+//! key and the modifiers.
 
 // -- Windows Imports --
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetKeyState, VIRTUAL_KEY, VK_BACK, VK_CONTROL, VK_DELETE, VK_DOWN, VK_END, VK_ESCAPE, VK_HOME,
-    VK_LEFT, VK_MENU, VK_NEXT, VK_PRIOR, VK_RETURN, VK_RIGHT, VK_SHIFT, VK_TAB, VK_UP,
+    GetKeyState, VIRTUAL_KEY, VK_ADD, VK_APPS, VK_BACK, VK_CONTROL, VK_DELETE, VK_DOWN, VK_END,
+    VK_ESCAPE, VK_F2, VK_F10, VK_HOME, VK_LEFT, VK_MENU, VK_NEXT, VK_OEM_MINUS, VK_OEM_PLUS,
+    VK_PRIOR, VK_RETURN, VK_RIGHT, VK_SHIFT, VK_SPACE, VK_SUBTRACT, VK_TAB, VK_UP,
 };
 
 // -- Crate Imports --
 use super::input::{Key, KeyEvent, KeyModifiers};
 
+/// The modifiers held as of the message being processed.
+fn held_modifiers() -> KeyModifiers {
+    // SAFETY: `GetKeyState` reads this thread's key state as of the message
+    // being processed; it touches no memory we own.
+    let held = |key: VIRTUAL_KEY| unsafe { GetKeyState(i32::from(key.0)) } < 0;
+    KeyModifiers {
+        shift: held(VK_SHIFT),
+        control: held(VK_CONTROL),
+        alt: held(VK_MENU),
+    }
+}
+
 /// Decode a `WM_KEYDOWN`'s virtual key, reading the modifiers as they were when
 /// this message was posted. Bit 30 of its `lparam` marks an auto-repeat: the
 /// key was already down.
 pub(super) fn decode_key_down(virtual_key: u16, lparam: isize) -> Option<KeyEvent> {
-    // SAFETY: `GetKeyState` reads this thread's key state as of the message
-    // being processed; it touches no memory we own.
-    let held = |key: VIRTUAL_KEY| unsafe { GetKeyState(i32::from(key.0)) } < 0;
-    let modifiers = KeyModifiers {
-        shift: held(VK_SHIFT),
-        control: held(VK_CONTROL),
-    };
-    let key = command_key(virtual_key, modifiers.control, held(VK_MENU))?;
+    let modifiers = held_modifiers();
+    let key = command_key(virtual_key, modifiers)?;
+    Some(KeyEvent::Pressed {
+        key,
+        modifiers,
+        repeat: is_auto_repeat(lparam),
+    })
+}
+
+/// Decode a `WM_SYSKEYDOWN`: one of Start's Alt chords, or nothing, so the
+/// keystroke keeps its default processing.
+pub(super) fn decode_system_key_down(virtual_key: u16, lparam: isize) -> Option<KeyEvent> {
+    let modifiers = held_modifiers();
+    let key = system_command_key(virtual_key, modifiers)?;
     Some(KeyEvent::Pressed {
         key,
         modifiers,
@@ -37,16 +59,19 @@ fn is_auto_repeat(lparam: isize) -> bool {
     lparam & (1 << 30) != 0
 }
 
-/// Decode a `WM_KEYUP`'s virtual key: a command key coming up. Letters are
-/// commands only while Ctrl is down, so none is reported coming up.
+/// Decode a `WM_KEYUP`'s virtual key: a command key coming up. Chords are
+/// commands only while their modifiers are down, so none is reported coming
+/// up.
 pub(super) fn decode_key_up(virtual_key: u16) -> Option<KeyEvent> {
-    let key = command_key(virtual_key, false, false)?;
+    let key = command_key(virtual_key, KeyModifiers::default())?;
     Some(KeyEvent::Released { key })
 }
 
-/// The command a virtual key stands for. A letter is a command only with Ctrl
-/// and without Alt; anything unlisted is text.
-pub(super) fn command_key(virtual_key: u16, control: bool, alt: bool) -> Option<Key> {
+/// The command a virtual key stands for. A letter, Space, Plus and Minus are
+/// commands only with Ctrl and without Alt: AltGr arrives as Ctrl+Alt, and
+/// AltGr with a key types a character. Anything unlisted is text.
+pub(super) fn command_key(virtual_key: u16, modifiers: KeyModifiers) -> Option<Key> {
+    let chord = modifiers.control && !modifiers.alt;
     let key = match VIRTUAL_KEY(virtual_key) {
         VK_ESCAPE => Key::Escape,
         VK_RETURN => Key::Enter,
@@ -61,8 +86,27 @@ pub(super) fn command_key(virtual_key: u16, control: bool, alt: bool) -> Option<
         VK_TAB => Key::Tab,
         VK_BACK => Key::Backspace,
         VK_DELETE => Key::Delete,
+        VK_F2 => Key::F2,
+        VK_APPS => Key::Apps,
+        VK_SPACE if chord => Key::Space,
+        VK_OEM_PLUS | VK_ADD if chord => Key::Plus,
+        VK_OEM_MINUS | VK_SUBTRACT if chord => Key::Minus,
         // Letters are their own upper-case ASCII codes.
-        VIRTUAL_KEY(code @ 0x41..=0x5A) if control && !alt => Key::Letter(code as u8 as char),
+        VIRTUAL_KEY(code @ 0x41..=0x5A) if chord => Key::Letter(code as u8 as char),
+        _ => return None,
+    };
+    Some(key)
+}
+
+/// The command a system key stands for: an arrow with Alt and Shift, or F10
+/// with Shift.
+pub(super) fn system_command_key(virtual_key: u16, modifiers: KeyModifiers) -> Option<Key> {
+    let key = match VIRTUAL_KEY(virtual_key) {
+        VK_UP if modifiers.alt && modifiers.shift => Key::ArrowUp,
+        VK_DOWN if modifiers.alt && modifiers.shift => Key::ArrowDown,
+        VK_LEFT if modifiers.alt && modifiers.shift => Key::ArrowLeft,
+        VK_RIGHT if modifiers.alt && modifiers.shift => Key::ArrowRight,
+        VK_F10 if modifiers.shift && !modifiers.alt => Key::F10,
         _ => return None,
     };
     Some(key)
@@ -74,16 +118,37 @@ pub(super) fn command_key(virtual_key: u16, control: bool, alt: bool) -> Option<
 
 #[cfg(test)]
 mod tests {
-    use super::{command_key, is_auto_repeat};
-    use crate::platform::input::Key;
+    use super::{command_key, is_auto_repeat, system_command_key};
+    use crate::platform::input::{Key, KeyModifiers};
+
+    const NONE: KeyModifiers = KeyModifiers {
+        shift: false,
+        control: false,
+        alt: false,
+    };
+    const CONTROL: KeyModifiers = KeyModifiers {
+        control: true,
+        ..NONE
+    };
+    const ALT_GR: KeyModifiers = KeyModifiers {
+        control: true,
+        alt: true,
+        ..NONE
+    };
 
     #[test]
-    fn a_letter_is_a_command_only_with_control_and_without_alt() {
-        assert_eq!(command_key(0x41, true, false), Some(Key::Letter('A')));
-        // AltGr arrives as Ctrl+Alt: AltGr+A stays a character.
-        assert_eq!(command_key(0x41, true, true), None);
-        assert_eq!(command_key(0x41, false, false), None);
-        assert_eq!(command_key(0x5A, true, false), Some(Key::Letter('Z')));
+    fn a_chord_is_a_command_only_with_control_and_without_alt() {
+        assert_eq!(command_key(0x41, CONTROL), Some(Key::Letter('A')));
+        // AltGr arrives as Ctrl+Alt: AltGr+A, AltGr+Space and AltGr+'+' stay text.
+        assert_eq!(command_key(0x41, ALT_GR), None);
+        assert_eq!(command_key(0x20, ALT_GR), None);
+        assert_eq!(command_key(0xBB, ALT_GR), None);
+        assert_eq!(command_key(0x41, NONE), None);
+        assert_eq!(command_key(0x5A, CONTROL), Some(Key::Letter('Z')));
+        assert_eq!(command_key(0x20, CONTROL), Some(Key::Space));
+        assert_eq!(command_key(0x20, NONE), None);
+        assert_eq!(command_key(0xBB, CONTROL), Some(Key::Plus));
+        assert_eq!(command_key(0x6D, CONTROL), Some(Key::Minus));
     }
 
     #[test]
@@ -96,12 +161,33 @@ mod tests {
 
     #[test]
     fn the_command_keys_decode_with_or_without_modifiers() {
-        assert_eq!(command_key(0x1B, false, false), Some(Key::Escape));
-        assert_eq!(command_key(0x09, true, false), Some(Key::Tab));
-        assert_eq!(command_key(0x21, false, false), Some(Key::PageUp));
-        assert_eq!(command_key(0x22, false, false), Some(Key::PageDown));
-        assert_eq!(command_key(0x2E, false, false), Some(Key::Delete));
-        assert_eq!(command_key(0x20, false, false), None);
-        assert_eq!(command_key(0x31, true, false), None);
+        assert_eq!(command_key(0x1B, NONE), Some(Key::Escape));
+        assert_eq!(command_key(0x09, CONTROL), Some(Key::Tab));
+        assert_eq!(command_key(0x21, NONE), Some(Key::PageUp));
+        assert_eq!(command_key(0x22, NONE), Some(Key::PageDown));
+        assert_eq!(command_key(0x2E, NONE), Some(Key::Delete));
+        assert_eq!(command_key(0x71, NONE), Some(Key::F2));
+        assert_eq!(command_key(0x5D, NONE), Some(Key::Apps));
+        assert_eq!(command_key(0x31, CONTROL), None);
+    }
+
+    #[test]
+    fn only_starts_alt_chords_leave_the_system_keys_default() {
+        let alt_shift = KeyModifiers {
+            shift: true,
+            alt: true,
+            ..NONE
+        };
+        let shift = KeyModifiers {
+            shift: true,
+            ..NONE
+        };
+        let alt = KeyModifiers { alt: true, ..NONE };
+        assert_eq!(system_command_key(0x27, alt_shift), Some(Key::ArrowRight));
+        assert_eq!(system_command_key(0x27, alt), None);
+        assert_eq!(system_command_key(0x79, shift), Some(Key::F10));
+        // Alt+F4 stays the system's close.
+        assert_eq!(system_command_key(0x73, alt), None);
+        assert_eq!(system_command_key(0x79, NONE), None);
     }
 }

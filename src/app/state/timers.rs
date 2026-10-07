@@ -37,8 +37,14 @@ pub(super) const RENDER_RECOVERY_PERIOD: Duration = Duration::from_secs(1);
 /// The one-shot end of Start's close fade, when it hides.
 pub(super) const START_CLOSE_TIMER: TimerId = TimerId(5);
 
-/// The one-shot wake Start asks for: an inline confirm arming.
+/// The one-shot wake Start asks for: an inline confirm arming, a drag's
+/// dwell, a flight or a footer line ending.
 pub(super) const START_DEADLINE_TIMER: TimerId = TimerId(6);
+
+/// The one-shot settle after the shell reports a change to the app
+/// shortcuts: an installer drops many, so a burst enumerates once.
+pub(super) const APPS_SETTLE_TIMER: TimerId = TimerId(7);
+pub(super) const APPS_SETTLE_DELAY: Duration = Duration::from_millis(1500);
 
 /// The local time as the bars read it.
 pub(super) fn clock_reading() -> ClockReading {
@@ -72,6 +78,8 @@ pub(super) enum TimerTick {
     StartClosed,
     /// Start asked to be woken.
     StartDeadline,
+    /// The app shortcuts have been still for the settle delay.
+    AppsSettled,
     /// No timer of ours: an unknown id, or a tick on a window other than the
     /// host. It is ignored.
     Unrecognized,
@@ -90,6 +98,7 @@ pub(super) fn route_timer_tick(fired_on_host: bool, timer: TimerId) -> TimerTick
         RENDER_RECOVERY_TIMER => TimerTick::RenderRecovery,
         START_CLOSE_TIMER => TimerTick::StartClosed,
         START_DEADLINE_TIMER => TimerTick::StartDeadline,
+        APPS_SETTLE_TIMER => TimerTick::AppsSettled,
         _ => TimerTick::Unrecognized,
     }
 }
@@ -101,19 +110,21 @@ pub(super) fn route_timer_tick(fired_on_host: bool, timer: TimerId) -> TimerTick
 #[cfg(test)]
 mod tests {
     use super::{
-        CLOCK_TIMER, RENDER_RECOVERY_TIMER, SHELL_RENEWAL_RETRY_TIMER, START_CLOSE_TIMER,
-        START_DEADLINE_TIMER, TOPOLOGY_SETTLE_TIMER, TimerTick, route_timer_tick,
+        APPS_SETTLE_TIMER, CLOCK_TIMER, RENDER_RECOVERY_TIMER, SHELL_RENEWAL_RETRY_TIMER,
+        START_CLOSE_TIMER, START_DEADLINE_TIMER, TOPOLOGY_SETTLE_TIMER, TimerTick,
+        route_timer_tick,
     };
     use crate::platform::TimerId;
 
     /// Every timer id with the work it routes to on the host.
-    const HOST_TIMERS: [(TimerId, TimerTick); 6] = [
+    const HOST_TIMERS: [(TimerId, TimerTick); 7] = [
         (CLOCK_TIMER, TimerTick::Clock),
         (SHELL_RENEWAL_RETRY_TIMER, TimerTick::ShellRenewalRetry),
         (TOPOLOGY_SETTLE_TIMER, TimerTick::TopologySettled),
         (RENDER_RECOVERY_TIMER, TimerTick::RenderRecovery),
         (START_CLOSE_TIMER, TimerTick::StartClosed),
         (START_DEADLINE_TIMER, TimerTick::StartDeadline),
+        (APPS_SETTLE_TIMER, TimerTick::AppsSettled),
     ];
 
     #[test]

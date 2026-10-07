@@ -28,6 +28,8 @@ pub(super) enum WindowRole {
     Popup,
     /// The click-through window that carries Start's outer shadow.
     Shadow,
+    /// The click-through window a dragged tile rides in, above Start.
+    Drag,
     /// The hidden host: the only window that acts on system broadcasts.
     Host,
 }
@@ -37,7 +39,10 @@ impl WindowRole {
     /// places these itself at the target monitor's scale; the suggestion is
     /// computed from the old size and would scale them a second time.
     pub(super) fn ignores_dpi_suggestion(self) -> bool {
-        matches!(self, WindowRole::Popup | WindowRole::Shadow)
+        matches!(
+            self,
+            WindowRole::Popup | WindowRole::Shadow | WindowRole::Drag
+        )
     }
 }
 
@@ -86,6 +91,23 @@ pub fn create_shadow_window(placement: ScreenRectangle) -> Result<Window, Error>
             | WS_EX_LAYERED
             | WS_EX_TRANSPARENT,
         w!("Hexway Start Shadow"),
+        placement,
+    )
+}
+
+/// Create the window a dragged tile rides in while Start holds the pointer.
+/// Click-through like the shadow window, so whatever happens to the drag it
+/// never catches a click; Hexway places it above Start at each drag.
+pub fn create_drag_window(placement: ScreenRectangle) -> Result<Window, Error> {
+    create_hexway_window(
+        WindowRole::Drag,
+        WS_EX_TOOLWINDOW
+            | WS_EX_NOACTIVATE
+            | WS_EX_TOPMOST
+            | WS_EX_NOREDIRECTIONBITMAP
+            | WS_EX_LAYERED
+            | WS_EX_TRANSPARENT,
+        w!("Hexway Drag"),
         placement,
     )
 }

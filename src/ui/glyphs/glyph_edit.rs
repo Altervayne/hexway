@@ -1,0 +1,137 @@
+//! The glyphs arranging draws: the pencil, plus and close, the check, the
+//! pin, the folder, the open-elsewhere arrow, "more", undo and redo, the
+//! chevrons and the letters button, on the same 20-unit canvas as Start's
+//! other glyphs.
+
+// -- Crate Imports --
+use crate::render::{Glyph, GlyphStep};
+
+use GlyphStep::{Arc, Close, Line, Move};
+
+const fn glyph(steps: &'static [GlyphStep]) -> Glyph {
+    Glyph {
+        canvas: 20.0,
+        steps,
+    }
+}
+
+/// An arc of radius `r` to `(x, y)`, the short way round.
+const fn arc(x: f32, y: f32, r: f32, clockwise: bool) -> GlyphStep {
+    Arc {
+        x,
+        y,
+        radius: r,
+        clockwise,
+        large: false,
+    }
+}
+
+pub(in crate::ui) const PENCIL: Glyph = glyph(&[
+    Move(4.0, 16.0),
+    Line(4.5, 12.5),
+    Line(13.0, 4.0),
+    Line(16.0, 7.0),
+    Line(7.5, 15.5),
+    Close,
+    Move(11.0, 6.0),
+    Line(14.0, 9.0),
+]);
+
+pub(in crate::ui) const PLUS: Glyph = glyph(&[
+    Move(10.0, 4.0),
+    Line(10.0, 16.0),
+    Move(4.0, 10.0),
+    Line(16.0, 10.0),
+]);
+
+pub(in crate::ui) const CLOSE: Glyph = glyph(&[
+    Move(5.0, 5.0),
+    Line(15.0, 15.0),
+    Move(15.0, 5.0),
+    Line(5.0, 15.0),
+]);
+
+pub(in crate::ui) const CHECK: Glyph = glyph(&[Move(4.0, 10.5), Line(8.0, 14.5), Line(16.0, 6.0)]);
+
+pub(in crate::ui) const PIN: Glyph = glyph(&[
+    Move(7.0, 3.5),
+    Line(13.0, 3.5),
+    Move(8.0, 3.5),
+    Line(8.0, 8.5),
+    Line(5.5, 11.5),
+    Line(14.5, 11.5),
+    Line(12.0, 8.5),
+    Line(12.0, 3.5),
+    Move(10.0, 11.5),
+    Line(10.0, 16.5),
+]);
+
+pub(in crate::ui) const FOLDER: Glyph = glyph(&[
+    Move(3.5, 6.0),
+    Line(8.0, 6.0),
+    Line(9.5, 7.5),
+    Line(16.5, 7.5),
+    Line(16.5, 15.0),
+    Line(3.5, 15.0),
+    Close,
+]);
+
+pub(in crate::ui) const EXTERNAL: Glyph = glyph(&[
+    Move(11.0, 4.0),
+    Line(16.0, 4.0),
+    Line(16.0, 9.0),
+    Move(16.0, 4.0),
+    Line(9.0, 11.0),
+    Move(14.0, 12.0),
+    Line(14.0, 16.0),
+    Line(4.0, 16.0),
+    Line(4.0, 6.0),
+    Line(8.0, 6.0),
+]);
+
+pub(in crate::ui) const MORE: Glyph = glyph(&[
+    Move(4.5, 10.0),
+    Line(5.5, 10.0),
+    Move(9.5, 10.0),
+    Line(10.5, 10.0),
+    Move(14.5, 10.0),
+    Line(15.5, 10.0),
+]);
+
+pub(in crate::ui) const UNDO: Glyph = glyph(&[
+    Move(7.0, 5.0),
+    Line(4.0, 8.0),
+    Line(7.0, 11.0),
+    Move(4.0, 8.0),
+    Line(12.0, 8.0),
+    arc(12.0, 16.0, 4.0, true),
+    Line(8.0, 16.0),
+]);
+
+pub(in crate::ui) const REDO: Glyph = glyph(&[
+    Move(13.0, 5.0),
+    Line(16.0, 8.0),
+    Line(13.0, 11.0),
+    Move(16.0, 8.0),
+    Line(8.0, 8.0),
+    arc(8.0, 16.0, 4.0, false),
+    Line(12.0, 16.0),
+]);
+
+pub(in crate::ui) const CHEVRON_LEFT: Glyph =
+    glyph(&[Move(12.5, 4.5), Line(7.0, 10.0), Line(12.5, 15.5)]);
+
+pub(in crate::ui) const CHEVRON_RIGHT: Glyph =
+    glyph(&[Move(7.5, 4.5), Line(13.0, 10.0), Line(7.5, 15.5)]);
+
+pub(in crate::ui) const LETTERS: Glyph = glyph(&[
+    Move(3.5, 15.0),
+    Line(6.5, 5.0),
+    Line(9.5, 15.0),
+    Move(4.6, 11.5),
+    Line(8.4, 11.5),
+    Move(11.5, 5.0),
+    Line(16.5, 5.0),
+    Line(11.5, 15.0),
+    Line(16.5, 15.0),
+]);

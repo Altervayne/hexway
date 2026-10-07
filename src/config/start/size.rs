@@ -35,6 +35,25 @@ impl TileSize {
         }
     }
 
+    /// The token `settings.ini` writes.
+    pub fn token(self) -> &'static str {
+        Self::TOKENS
+            .iter()
+            .find(|(size, _)| *size == self)
+            .map_or("medium", |(_, token)| token)
+    }
+
+    /// The next size up (`step` 1) or down (`step` -1), held at the ends:
+    /// small, medium, wide, large.
+    pub fn stepped(self, step: i32) -> TileSize {
+        let index = Self::TOKENS
+            .iter()
+            .position(|(size, _)| *size == self)
+            .unwrap_or(1) as i32;
+        let next = (index + step).clamp(0, Self::TOKENS.len() as i32 - 1);
+        Self::TOKENS[next as usize].0
+    }
+
     pub(in crate::config) fn parse(raw_value: &str) -> Result<TileSize, &'static str> {
         parse_token(raw_value, &Self::TOKENS, "small, medium, wide, or large")
     }

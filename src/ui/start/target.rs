@@ -1,0 +1,56 @@
+//! What in Start can be hovered, pressed or focused: every control the
+//! pointer hits and the keyboard moves between, by what it is and, for a
+//! repeated one, its index.
+
+/// What can be hovered, pressed or focused.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Target {
+    Tile(usize),
+    Chip(usize),
+    PageDot(usize),
+    Gear,
+    Power,
+    MenuRow(usize),
+    ConfirmYes,
+    ConfirmNo,
+    Row(usize),
+    /// The header's pencil, and its "All apps" button.
+    EditButton,
+    AllAppsButton,
+    /// All apps: "< Pinned", the letters button, a letter, an app's row.
+    PinnedButton,
+    LettersButton,
+    Letter(char),
+    AppRow(usize),
+    /// Edit mode: a tile's remove button and its size handle.
+    RemoveBadge(usize),
+    ResizeHandle(usize),
+    /// Edit mode's toolbar.
+    PageName,
+    AddPage,
+    Undo,
+    Redo,
+    More,
+    Done,
+    /// The open folder: a tile in it, its name, the dimmed page around it.
+    FolderItem(usize),
+    FolderName,
+    Scrim,
+    /// A context menu's row, and its plate.
+    ContextRow(usize),
+    ContextPlate,
+    /// The footer line's chip: Undo, or Redo after an undo.
+    FooterChip,
+    /// Retry, after a save failed.
+    RetrySave,
+    /// The empty page's two buttons.
+    EmptyAllApps,
+    EmptyEdit,
+    /// The grid's empty space.
+    Grid,
+    /// The name field a rename types into.
+    NameField,
+    /// An overlay's plate (a folder's panel, the letter grid), which takes a
+    /// click without closing.
+    Plate,
+}

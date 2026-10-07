@@ -5,7 +5,7 @@
 use std::time::Instant;
 
 // -- Crate Imports --
-use crate::config::TileTarget;
+use crate::config::{LayoutEdit, TileTarget};
 use crate::render::LogicalPoint;
 use crate::ui::widget::QuickAction;
 
@@ -31,6 +31,27 @@ pub enum StartKey {
     Delete,
     SelectAll,
     Paste,
+    /// F2.
+    Rename,
+    /// The context-menu key, or Shift+F10.
+    ContextMenu,
+    /// Ctrl+Z.
+    Undo,
+    /// Ctrl+Y, or Ctrl+Shift+Z.
+    Redo,
+    /// Ctrl+Plus and Ctrl+Minus.
+    Bigger,
+    Smaller,
+    /// Ctrl+Space.
+    Select,
+}
+
+/// The keys held with a key or a pointer button.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct StartModifiers {
+    pub shift: bool,
+    pub control: bool,
+    pub alt: bool,
 }
 
 /// A keyboard interaction: a character for the query, or a command key going
@@ -40,7 +61,7 @@ pub enum StartKeyEvent {
     Character(char),
     Pressed {
         key: StartKey,
-        shift: bool,
+        modifiers: StartModifiers,
         /// The keyboard's auto-repeat of a key already down.
         repeat: bool,
     },
@@ -55,7 +76,8 @@ pub enum StartButton {
     Secondary,
 }
 
-/// A pointer interaction in Start-local DIPs.
+/// A pointer interaction in Start-local DIPs. A captured drag reports
+/// positions outside Start too.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum StartPointerEvent {
     Moved {
@@ -65,13 +87,18 @@ pub enum StartPointerEvent {
     Pressed {
         position: LogicalPoint,
         button: StartButton,
+        modifiers: StartModifiers,
+        /// A pen or a finger rather than a mouse: a still hold means edit.
+        touch: bool,
     },
     Released {
         position: LogicalPoint,
         button: StartButton,
+        modifiers: StartModifiers,
     },
     Wheel {
         delta: i32,
+        control: bool,
     },
     CaptureLost,
 }
@@ -83,7 +110,20 @@ pub enum StartPointerEvent {
 /// What an activation runs.
 #[derive(Clone, Debug, PartialEq)]
 pub enum StartRun {
-    Open { target: TileTarget, label: String },
+    Open {
+        target: TileTarget,
+        label: String,
+    },
+    /// As administrator: Windows asks first.
+    OpenElevated {
+        target: TileTarget,
+        label: String,
+    },
+    /// The folder a program is in, with the program selected.
+    OpenLocation {
+        path: String,
+        label: String,
+    },
     Quick(QuickAction),
     Copy(String),
 }
@@ -100,10 +140,18 @@ pub enum StartAction {
     Paste,
     /// A tile this build cannot run (a quick command or a routine); Start stays.
     CannotRun(String),
+    /// Change the layout, as one step.
+    Edit(LayoutEdit),
+    Undo,
+    Redo,
+    /// Save the changes a failed save left unsaved.
+    RetrySave,
+    /// Turn Lock Start layout on or off.
+    LockLayout(bool),
 }
 
 /// The result of one input: whether to draw, what to do, and the next moment
-/// Start wants to be woken (an inline confirm arming).
+/// Start wants to be woken (an inline confirm arming, a drag's dwell).
 #[derive(Clone, Debug, PartialEq)]
 pub struct StartOutcome {
     pub redraw: bool,

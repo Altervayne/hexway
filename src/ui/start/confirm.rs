@@ -9,6 +9,7 @@
 use std::time::{Duration, Instant};
 
 // -- Crate Imports --
+use crate::config::LayoutEdit;
 use crate::ui::widget::QuickAction;
 
 /// How long a confirm waits before it can be accepted.
@@ -21,12 +22,21 @@ pub(super) enum ConfirmPlace {
     Menu(usize),
     /// A line of the results.
     Row(usize),
+    /// A row of a context menu.
+    Context(usize),
+}
+
+/// What an accepted confirm runs.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) enum ConfirmAction {
+    Quick(QuickAction),
+    Edit(LayoutEdit),
 }
 
 /// An open confirm.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Confirm {
-    pub(super) action: QuickAction,
+    pub(super) action: ConfirmAction,
     /// The button's verb: "Shut down".
     pub(super) verb: String,
     pub(super) question: String,
@@ -39,7 +49,7 @@ pub(super) struct Confirm {
 impl Confirm {
     /// Open a confirm; `enter_down` when an Enter that is still held opened it.
     pub(super) fn open(
-        action: QuickAction,
+        action: ConfirmAction,
         verb: &str,
         question: &str,
         place: ConfirmPlace,
@@ -93,14 +103,14 @@ impl Confirm {
 
 #[cfg(test)]
 mod tests {
-    use super::{ARMING_DELAY, Confirm, ConfirmPlace};
+    use super::{ARMING_DELAY, Confirm, ConfirmAction, ConfirmPlace};
     use crate::ui::widget::QuickAction;
     use std::time::Instant;
 
     #[test]
     fn a_confirm_arms_only_after_its_delay() {
         let confirm = Confirm::open(
-            QuickAction::Lock,
+            ConfirmAction::Quick(QuickAction::Lock),
             "Lock",
             "Lock?",
             ConfirmPlace::Menu(0),
@@ -114,7 +124,7 @@ mod tests {
     #[test]
     fn a_confirm_an_enter_opened_arms_only_once_that_enter_is_up() {
         let mut confirm = Confirm::open(
-            QuickAction::Restart,
+            ConfirmAction::Quick(QuickAction::Restart),
             "Restart",
             "Restart?",
             ConfirmPlace::Row(0),

@@ -49,7 +49,7 @@ impl Start {
         let confirm_row = match &self.confirm {
             Some(confirm) => match confirm.place {
                 ConfirmPlace::Menu(row) => Some(row),
-                ConfirmPlace::Row(_) => None,
+                ConfirmPlace::Row(_) | ConfirmPlace::Context(_) => None,
             },
             None => None,
         };

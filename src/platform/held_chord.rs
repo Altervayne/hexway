@@ -19,6 +19,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 use windows::Win32::UI::WindowsAndMessaging::{WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN, WM_SYSKEYUP};
 
 // -- Crate Imports --
+use super::input::KeyModifiers;
 use super::key_decode::command_key;
 
 thread_local! {
@@ -182,7 +183,12 @@ pub(super) fn plain_typing(message: u32, virtual_key: u16, lparam: isize) -> Opt
             unsafe { GetKeyboardState(&mut state) }.ok()?;
             let state = with_chord_up(state, held);
             let down = |key: VIRTUAL_KEY| state[usize::from(key.0)] & 0x80 != 0;
-            if command_key(virtual_key.0, down(VK_CONTROL), down(VK_MENU)).is_some() {
+            let modifiers = KeyModifiers {
+                shift: down(VK_SHIFT),
+                control: down(VK_CONTROL),
+                alt: down(VK_MENU),
+            };
+            if command_key(virtual_key.0, modifiers).is_some() {
                 return None;
             }
             let scan_code = ((lparam >> 16) & 0xFF) as u32;
@@ -224,6 +230,7 @@ mod tests {
         ChordModifiers, HELD, forget_hotkey_chord, is_modifier, note_hotkey_chord, plain_typing,
         with_chord_up,
     };
+    use crate::platform::input::KeyModifiers;
     use crate::platform::key_decode::command_key;
     use std::cell::Cell;
     use windows::Win32::UI::Input::KeyboardAndMouse::{
@@ -319,16 +326,20 @@ mod tests {
         }
         assert_eq!((plain[0x14], plain[0x4E]), (0x01, down));
         // With the chord up, Ctrl+N is no longer a command: N types its letter.
-        assert!(command_key(0x4E, true, false).is_some());
+        let with_control = |control: bool| KeyModifiers {
+            control,
+            ..KeyModifiers::default()
+        };
+        assert!(command_key(0x4E, with_control(true)).is_some());
         let control = plain[usize::from(VK_CONTROL.0)] & down != 0;
-        assert!(command_key(0x4E, control, false).is_none());
+        assert!(command_key(0x4E, with_control(control)).is_none());
         // Once Ctrl came up and went down again, it is a modifier as usual.
         let after_release = chord
             .without_released(VK_CONTROL)
             .without_released(VK_SHIFT);
         let pressed_again = with_chord_up(state, after_release);
         let control = pressed_again[usize::from(VK_CONTROL.0)] & down != 0;
-        assert!(command_key(0x56, control, false).is_some());
+        assert!(command_key(0x56, with_control(control)).is_some());
     }
 
     #[test]

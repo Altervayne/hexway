@@ -58,9 +58,11 @@ impl AppState {
         }
         if self.start.surface.rebind(&render_device).is_err()
             || self.start.shadow_surface.rebind(&render_device).is_err()
+            || self.drag_window.surface.rebind(&render_device).is_err()
         {
             return;
         }
+        self.drag_window.forget();
 
         self.render_device = render_device;
         self.host.handle().stop_timer(RENDER_RECOVERY_TIMER);
@@ -71,6 +73,7 @@ impl AppState {
             "hardware"
         };
         eprintln!("hexway: render device rebuilt ({renderer} renderer)");
+        self.restore_icons();
         // A rebound surface shows nothing until it draws, so every bar draws now.
         // Start draws when it next opens, or now when it is open.
         for index in 0..self.bars.len() {

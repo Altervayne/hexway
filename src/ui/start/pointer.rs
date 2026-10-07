@@ -1,16 +1,16 @@
-//! Start's pointer: hover follows the pointer (and in Results moves the one
-//! selection the keys move too), a click is a press and a release on the same
-//! control, a press outside the open power menu closes it, and the wheel flips
-//! one page per notch on Home or scrolls the results. Hit-testing reads what
-//! was drawn last frame.
+//! Start's pointer: hover follows the pointer (and in Results and All apps
+//! moves the one selection the keys move too), a click is a press and a
+//! release on the same control, a secondary click opens that control's menu,
+//! a press outside an open menu or the power menu only closes it, and the
+//! wheel flips one page per notch on Home or scrolls a list. A primary press
+//! on a tile arms a drag (`pointer_drag`), which then takes the moves and the
+//! release. Hit-testing reads what was drawn last frame.
 
 // -- Std Imports --
 use std::time::{Duration, Instant};
 
 // -- Crate Imports --
-use super::catalog::ResultLine;
-use super::geometry::{RESULTS_PADDING, StartGeometry};
-use super::{Start, StartButton, StartOutcome, StartPointerEvent, Target};
+use super::{Start, StartAction, StartButton, StartOutcome, StartPointerEvent, Target};
 use crate::render::LogicalPoint;
 
 /// One wheel notch flips one page, then the wheel rests this long.
@@ -21,8 +21,44 @@ const WHEEL_ROWS: f32 = 3.0;
 impl Start {
     /// Fold one pointer event into Start.
     pub fn on_pointer(&mut self, event: StartPointerEvent) -> StartOutcome {
+        self.on_pointer_at(event, Instant::now())
+    }
+
+    /// Fold one pointer event into Start at `now`.
+    pub(super) fn on_pointer_at(&mut self, event: StartPointerEvent, now: Instant) -> StartOutcome {
         if self.closing {
             return StartOutcome::unchanged();
+        }
+        match event {
+            StartPointerEvent::Moved { position }
+                if self.arrange.drag.is_some() || self.arrange.press.is_some() =>
+            {
+                if let Some(outcome) = self.drag_moved(position, now) {
+                    if self.arrange.drag.is_some() {
+                        return outcome;
+                    }
+                }
+            }
+            StartPointerEvent::Released {
+                position,
+                button: StartButton::Primary,
+                ..
+            } if self.arrange.drag.is_some() => {
+                self.pressed = None;
+                return self
+                    .drag_released(position, now)
+                    .unwrap_or_else(StartOutcome::unchanged);
+            }
+            StartPointerEvent::CaptureLost if self.arrange.drag.is_some() => {
+                self.cancel_drag(now);
+                self.pressed = None;
+                return StartOutcome {
+                    redraw: true,
+                    action: StartAction::None,
+                    deadline: self.deadline(),
+                };
+            }
+            _ => {}
         }
         let before = (self.hover, self.pressed, self.selected, self.scroll);
         let mut outcome = StartOutcome::unchanged();
@@ -33,53 +69,149 @@ impl Start {
                 self.pressed = None;
                 self.press_began = None;
                 self.hover = None;
+                self.arrange.press = None;
             }
-            StartPointerEvent::Pressed { position, button } => {
-                let hit = self.hit_test(position);
-                let in_menu = matches!(
-                    hit,
-                    Some(
-                        Target::MenuRow(_) | Target::ConfirmYes | Target::ConfirmNo | Target::Power
-                    )
+            StartPointerEvent::Pressed {
+                position,
+                button,
+                modifiers,
+                touch,
+            } => {
+                outcome = self.pressed_at(
+                    position,
+                    button,
+                    modifiers.shift,
+                    modifiers.control,
+                    touch,
+                    now,
                 );
-                if self.power_menu_open && !in_menu {
-                    self.power_menu_open = false;
-                    self.confirm = None;
-                    self.motion.menu_changed();
-                    outcome.redraw = true;
-                    self.pressed = None;
-                } else if button != StartButton::Secondary {
-                    self.pressed = hit;
-                    self.press_began = Some(Instant::now());
-                }
             }
-            StartPointerEvent::Released { position, button } => {
+            StartPointerEvent::Released {
+                position,
+                button,
+                modifiers,
+            } => {
                 let hit = self.hit_test(position);
                 let pressed = self.pressed.take();
-                let began = self.press_began.take().unwrap_or_else(Instant::now);
+                let began = self.press_began.take().unwrap_or(now);
+                let press = self.arrange.press.take();
+                let held = press.is_some_and(|press| press.held);
                 let clicks = match hit {
-                    Some(Target::Tile(_)) => button != StartButton::Secondary,
+                    Some(
+                        Target::Tile(_)
+                        | Target::AppRow(_)
+                        | Target::Row(_)
+                        | Target::FolderItem(_),
+                    ) => true,
                     _ => button == StartButton::Primary,
                 };
-                if clicks && hit.is_some() && hit == pressed {
+                if clicks && !held && hit.is_some() && hit == pressed {
                     if let Some(target) = hit {
-                        outcome = self.activate_target(target, began);
+                        outcome = match button {
+                            StartButton::Secondary => self.open_menu_on(Some(target), position),
+                            _ if modifiers.control && self.arrange.editing => {
+                                self.toggle_pick(target)
+                            }
+                            _ => self.activate_target(target, began),
+                        };
                     }
+                } else if button == StartButton::Secondary
+                    && hit.is_none_or(|target| target == Target::Grid)
+                    && pressed == hit
+                {
+                    outcome = self.open_menu_on(Some(Target::Grid), position);
                 }
             }
-            StartPointerEvent::Wheel { delta } => outcome = self.wheel(delta),
+            StartPointerEvent::Wheel { delta, .. } => outcome = self.wheel(delta, now),
         }
         let after = (self.hover, self.pressed, self.selected, self.scroll);
         if before != after {
             outcome.redraw = true;
-            if self.power_menu_open {
+            if self.power_menu_open || self.arrange.menu.is_some() {
                 self.motion.menu_repaint();
             }
-            if self.style == crate::config::BarStyle::Console {
+            if self.arrange.folder.is_some() {
+                self.motion.overlay_changed(false);
+            }
+            if self.style == crate::config::BarStyle::Console || self.arrange.editing {
                 self.motion.page_changed_in_place();
             }
         }
+        if outcome.deadline.is_none() {
+            outcome.deadline = self.deadline();
+        }
         outcome
+    }
+
+    /// A press at `position`: close what it lands outside of, or press the
+    /// control under it, arming a drag on a tile.
+    fn pressed_at(
+        &mut self,
+        position: LogicalPoint,
+        button: StartButton,
+        shift: bool,
+        control: bool,
+        touch: bool,
+        now: Instant,
+    ) -> StartOutcome {
+        let hit = self.hit_test(position);
+        let in_context_menu = matches!(
+            hit,
+            Some(
+                Target::ContextRow(_)
+                    | Target::ContextPlate
+                    | Target::ConfirmYes
+                    | Target::ConfirmNo
+            )
+        );
+        if self.arrange.menu.is_some() && !in_context_menu {
+            self.close_menu();
+            return StartOutcome::redraw(true);
+        }
+        if self.arrange.name.is_some() && hit != Some(Target::NameField) {
+            if let Some(edit) = self.commit_name() {
+                return StartOutcome::action(StartAction::Edit(edit));
+            }
+        }
+        let in_power_menu = matches!(
+            hit,
+            Some(Target::MenuRow(_) | Target::ConfirmYes | Target::ConfirmNo | Target::Power)
+        );
+        if self.power_menu_open && !in_power_menu {
+            self.power_menu_open = false;
+            self.confirm = None;
+            self.motion.menu_changed();
+            self.pressed = None;
+            return StartOutcome::redraw(true);
+        }
+        self.pressed = hit;
+        self.press_began = Some(now);
+        if button == StartButton::Primary {
+            if let Some(target) = hit.filter(|_| !self.in_results()) {
+                self.arm_press(target, position, touch, shift, control, now);
+            }
+        }
+        StartOutcome::redraw(false)
+    }
+
+    /// Ctrl+click in edit mode: pick a tile, or put it back.
+    fn toggle_pick(&mut self, target: Target) -> StartOutcome {
+        let Target::Tile(index) = target else {
+            return StartOutcome::unchanged();
+        };
+        match self
+            .arrange
+            .selection
+            .iter()
+            .position(|picked| *picked == index)
+        {
+            Some(at) => {
+                self.arrange.selection.remove(at);
+            }
+            None => self.arrange.selection.push(index),
+        }
+        self.motion.page_changed_in_place();
+        StartOutcome::redraw(true)
     }
 
     fn hover_at(&mut self, position: LogicalPoint) {
@@ -90,11 +222,17 @@ impl Start {
                 self.selected = Some(index);
             }
         }
+        if let (Some(Target::ContextRow(row)), Some(menu)) =
+            (self.hover, self.arrange.menu.as_mut())
+        {
+            menu.selected = Some(row);
+        }
+        self.hover_app_row();
     }
 
     /// The control under `position` in the last frame. The last one drawn
-    /// wins, so the power menu above the page answers first.
-    fn hit_test(&self, position: LogicalPoint) -> Option<Target> {
+    /// wins, so a menu above the page answers first.
+    pub(super) fn hit_test(&self, position: LogicalPoint) -> Option<Target> {
         self.hits
             .iter()
             .rev()
@@ -102,14 +240,19 @@ impl Start {
             .map(|(_, target)| *target)
     }
 
-    fn wheel(&mut self, delta: i32) -> StartOutcome {
+    fn wheel(&mut self, delta: i32, now: Instant) -> StartOutcome {
         if self.in_results() {
             let notches = delta as f32 / 120.0;
             self.scroll = (self.scroll - notches * WHEEL_ROWS * super::catalog::ROW_HEIGHT)
                 .clamp(0.0, self.maximum_scroll());
             return StartOutcome::redraw(false);
         }
-        let now = Instant::now();
+        if self.arrange.all_apps.is_some() {
+            return self.scroll_all_apps(delta);
+        }
+        if self.arrange.folder.is_some() {
+            return self.scroll_folder(delta);
+        }
         if self
             .last_wheel
             .is_some_and(|last| now < last + WHEEL_PAGE_LOCK)
@@ -119,38 +262,5 @@ impl Start {
         }
         self.last_wheel = Some(now);
         self.flip_page(if delta < 0 { 1 } else { -1 })
-    }
-
-    /// The total height of the results lines.
-    pub(super) fn content_height(&self) -> f32 {
-        self.lines.iter().map(ResultLine::height).sum::<f32>()
-            + self.confirm.as_ref().map_or(0.0, |_| {
-                super::catalog::CONFIRM_ROW_HEIGHT - super::catalog::ROW_HEIGHT
-            })
-    }
-
-    /// The furthest the results scroll.
-    pub(super) fn maximum_scroll(&self) -> f32 {
-        let viewport = StartGeometry::of(self.size).results.height() - RESULTS_PADDING;
-        (self.content_height() - viewport).max(0.0)
-    }
-
-    /// Scroll so the selected line is fully in view.
-    pub(super) fn scroll_selection_into_view(&mut self) {
-        let Some(selected) = self.selected else {
-            return;
-        };
-        let top: f32 = self.lines[..selected].iter().map(ResultLine::height).sum();
-        let height = self.lines[selected].height()
-            + self.confirm.as_ref().map_or(0.0, |_| {
-                super::catalog::CONFIRM_ROW_HEIGHT - super::catalog::ROW_HEIGHT
-            });
-        let viewport = StartGeometry::of(self.size).results.height() - RESULTS_PADDING;
-        if top < self.scroll {
-            self.scroll = top;
-        } else if top + height > self.scroll + viewport {
-            self.scroll = top + height - viewport;
-        }
-        self.scroll = self.scroll.clamp(0.0, self.maximum_scroll());
     }
 }

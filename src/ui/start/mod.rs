@@ -1,26 +1,39 @@
 //! Start: one surface with two modes in one fixed frame. Home shows the tiles
-//! (the band of quick actions, the page header, the grid, the footer);
-//! Results shows what the query finds. The first character swaps Home for
-//! Results in the same frame, and clearing the query shows Home exactly as it
-//! was left, since nothing typed touches Home's state. Input folds into this
-//! state (`keys`, `pointer`), drawing reads it (`draw`), and `layers` describes
-//! what moves on the compositor.
+//! (the band of quick actions, the page header, the grid, the footer) or the
+//! list of every installed app; Results shows what the query finds. The first
+//! character swaps Home for Results in the same frame, and clearing the query
+//! shows Home exactly as it was left, since nothing typed touches Home's
+//! state. Home arranges too: edit mode, drags, folders and pages (`edit`,
+//! `drag`), each change handed to the application as one layout edit. Input
+//! folds into this state (`keys`, `pointer`), drawing reads it (`draw`), and
+//! `layers` describes what moves on the compositor.
 
 // Submodules.
 mod activation;
+mod all_apps;
 mod answers;
+mod apps;
 mod catalog;
 mod confirm;
+mod drag;
+mod drag_page;
 mod draw;
+mod edit;
 mod events;
 mod flow;
+mod folder_panel;
 mod geometry;
 mod home_keys;
+mod icons;
 mod keys;
 mod layers;
+mod layers_arrange;
 mod motion;
 mod pointer;
+mod pointer_drag;
+mod preview;
 mod query;
+mod target;
 mod tiles;
 
 // -- Std Imports --
@@ -32,14 +45,20 @@ use crate::render::{LogicalRect, LogicalSize, MotionScale};
 use crate::ui::widget::QuickAction;
 use catalog::ResultLine;
 use confirm::Confirm;
+use edit::Arrange;
 use motion::Motion;
 use query::Query;
+use target::Target;
 
-pub use draw::{StartPainter, draw_start_shadow};
+pub use apps::{AppList, StartApp};
+pub use draw::{LIFT_MARGIN, StartPainter, draw_start_shadow};
+pub use edit::{Landing, Rendition};
 pub use events::{
-    StartAction, StartButton, StartKey, StartKeyEvent, StartOutcome, StartPointerEvent, StartRun,
+    StartAction, StartButton, StartKey, StartKeyEvent, StartModifiers, StartOutcome,
+    StartPointerEvent, StartRun,
 };
 pub use geometry::START_SIZE;
+pub use icons::{IconOf, IconRequest, page_icon_requests};
 
 // ###########
 // # Context #
@@ -69,20 +88,6 @@ pub enum TileStatus {
     DriveUnavailable,
 }
 
-/// What can be hovered, pressed or focused.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Target {
-    Tile(usize),
-    Chip(usize),
-    PageDot(usize),
-    Gear,
-    Power,
-    MenuRow(usize),
-    ConfirmYes,
-    ConfirmNo,
-    Row(usize),
-}
-
 // #########
 // # Start #
 // #########
@@ -94,6 +99,7 @@ pub struct Start {
     layout: StartLayout,
     statuses: Vec<(String, TileStatus)>,
     actions: Vec<StartActionEntry>,
+    apps: AppList,
     user_name: String,
     seam: Option<StartSeam>,
     flush_edge: Option<DockEdge>,
@@ -101,6 +107,7 @@ pub struct Start {
     // Home.
     page: usize,
     focus: Option<Target>,
+    arrange: Arrange,
     // Results.
     query: Query,
     lines: Vec<ResultLine>,
@@ -130,12 +137,14 @@ impl Start {
             layout: StartLayout { pages: Vec::new() },
             statuses: Vec::new(),
             actions: Vec::new(),
+            apps: AppList::default(),
             user_name,
             seam: None,
             flush_edge: None,
             size: START_SIZE,
             page: 0,
             focus: None,
+            arrange: Arrange::default(),
             query: Query::default(),
             lines: Vec::new(),
             selected: None,
@@ -154,15 +163,18 @@ impl Start {
     }
 
     /// Prepare one open: the content, the look, where Start sits, and a fresh
-    /// state (first page, no query, caret in search). The sweep and the caret
-    /// start again.
+    /// state (first page, no query, caret in search, out of edit mode). The
+    /// sweep and the caret start again.
     pub fn prepare_open(&mut self, content: StartContent, placement: StartPlacement) {
         let StartContent {
             layout,
             actions,
             style,
+            lock_layout,
+            lock_layout_in_config,
         } = content;
         self.layout = layout;
+        apps::name_app_tiles(&mut self.layout, &self.apps);
         self.actions = actions;
         self.style = style;
         self.size = placement.size;
@@ -170,6 +182,9 @@ impl Start {
         self.flush_edge = placement.flush_edge;
         self.page = 0;
         self.focus = None;
+        self.arrange.reset_for_open();
+        self.arrange.layout_locked = lock_layout;
+        self.arrange.lock_set_in_config = lock_layout_in_config;
         self.query.clear();
         self.lines.clear();
         self.selected = None;
@@ -200,6 +215,21 @@ impl Start {
         changed
     }
 
+    /// The installed apps, after an enumeration.
+    pub fn set_apps(&mut self, apps: AppList) -> bool {
+        let changed = apps != self.apps;
+        self.apps = apps;
+        if !changed {
+            return false;
+        }
+        apps::name_app_tiles(&mut self.layout, &self.apps);
+        self.motion.page_changed_in_place();
+        if self.in_results() {
+            self.refilter();
+        }
+        true
+    }
+
     /// Start is closing: input is ignored until it hides.
     pub fn begin_closing(&mut self) {
         self.closing = true;
@@ -215,16 +245,21 @@ impl Start {
 
     /// The next moment Start wants to be woken, if any.
     pub fn deadline(&self) -> Option<Instant> {
-        self.confirm.as_ref().and_then(Confirm::arms_at)
+        let confirm = self.confirm.as_ref().and_then(Confirm::arms_at);
+        [confirm, self.arrange_deadline()]
+            .into_iter()
+            .flatten()
+            .min()
     }
 
-    /// The moment Start asked for came: what it shows may have armed.
-    pub fn on_deadline(&mut self) {
-        self.motion.menu_repaint();
+    /// The moment Start asked for came: what it shows may have armed, a dwell
+    /// may have fired.
+    pub fn on_deadline(&mut self) -> StartOutcome {
+        self.on_deadline_at(Instant::now())
     }
 
     fn page_count(&self) -> usize {
-        self.layout.pages.len()
+        self.layout.pages.len() + usize::from(self.arrange.drag_added_page())
     }
 
     fn in_results(&self) -> bool {
@@ -237,6 +272,9 @@ pub struct StartContent {
     pub layout: StartLayout,
     pub actions: Vec<StartActionEntry>,
     pub style: BarStyle,
+    /// Lock Start layout, and whether `config.ini` sets it.
+    pub lock_layout: bool,
+    pub lock_layout_in_config: bool,
 }
 
 /// Where Start opens: its size, the seam toward a docked bar, and the side it
@@ -252,6 +290,8 @@ pub struct StartPlacement {
 // # Tests #
 // #########
 
+#[cfg(test)]
+mod arrange_tests;
 #[cfg(test)]
 mod confirm_tests;
 #[cfg(test)]

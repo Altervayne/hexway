@@ -17,8 +17,8 @@ use windows::Win32::Graphics::Direct2D::{
     D2D1_DEVICE_CONTEXT_OPTIONS_NONE, D2D1_FACTORY_TYPE_SINGLE_THREADED, D2D1_LINE_JOIN_MITER,
     D2D1_LINE_JOIN_ROUND,
     D2D1_STROKE_STYLE_PROPERTIES1, D2D1_STROKE_TRANSFORM_TYPE, D2D1_STROKE_TRANSFORM_TYPE_HAIRLINE,
-    D2D1_STROKE_TRANSFORM_TYPE_NORMAL, D2D1CreateFactory, ID2D1DeviceContext, ID2D1Effect,
-    ID2D1Factory1, ID2D1StrokeStyle1,
+    D2D1_STROKE_TRANSFORM_TYPE_NORMAL, D2D1CreateFactory, ID2D1Bitmap1, ID2D1DeviceContext,
+    ID2D1Effect, ID2D1Factory1, ID2D1StrokeStyle1,
 };
 use windows::Win32::Graphics::Direct3D::{
     D3D_DRIVER_TYPE, D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP, D3D_FEATURE_LEVEL_11_0,
@@ -34,6 +34,7 @@ use windows::core::Interface;
 // -- Crate Imports --
 use super::Error;
 use super::opacity::SurfaceOpacity;
+use super::image_cache::ImageCache;
 use super::shape_cache::ShapeCache;
 use super::surface::WindowSurface;
 use super::text::TextCore;
@@ -53,6 +54,8 @@ pub struct RenderDevice {
     /// Filled while frames draw, so it sits behind a cell the shared device
     /// lends out.
     shape_cache: RefCell<ShapeCache>,
+    /// The images uploaded to this device; a rebuilt device starts with none.
+    images: RefCell<ImageCache<ID2D1Bitmap1>>,
     /// Always one device pixel wide: island and plate borders.
     hairline_style: ID2D1StrokeStyle1,
     /// Miter joins and flat caps, scaled with the frame: the mark's hexagon.
@@ -106,6 +109,7 @@ impl RenderDevice {
             text_core,
             d2d_factory,
             shape_cache: RefCell::new(ShapeCache::new()),
+            images: RefCell::new(ImageCache::new()),
             hairline_style,
             glyph_style,
             round_style,
@@ -150,6 +154,10 @@ impl RenderDevice {
 
     pub(super) fn shape_cache(&self) -> &RefCell<ShapeCache> {
         &self.shape_cache
+    }
+
+    pub(super) fn images(&self) -> &RefCell<ImageCache<ID2D1Bitmap1>> {
+        &self.images
     }
 
     pub(super) fn hairline_style(&self) -> &ID2D1StrokeStyle1 {

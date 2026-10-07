@@ -35,21 +35,35 @@ pub fn probe_path(raw_path: &str) -> PathPresence {
     if path.starts_with("\\\\") {
         return PathPresence::Unknown;
     }
-    let bytes = path.as_bytes();
-    let has_drive = bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':';
-    if !has_drive {
+    let Some(drive_type) = drive_type(&path) else {
         return PathPresence::Unknown;
-    }
-    let root: Vec<u16> = format!("{}:\\", bytes[0] as char)
-        .encode_utf16()
-        .chain(std::iter::once(0))
-        .collect();
-    // SAFETY: `root` is a NUL-terminated wide string that outlives the call.
-    let drive_type = unsafe { GetDriveTypeW(PCWSTR(root.as_ptr())) };
+    };
     match drive_type {
         DRIVE_REMOTE => PathPresence::Unknown,
         DRIVE_NO_ROOT_DIR => PathPresence::DriveUnavailable,
         _ if Path::new(&path).exists() => PathPresence::Present,
         _ => PathPresence::Missing,
     }
+}
+
+/// Whether a path (`%VAR%` expanded) is on a network share, which no query
+/// may touch: a share name, or a drive letter mapped to one.
+pub(super) fn is_network_path(path: &str) -> bool {
+    path.starts_with("\\\\") || drive_type(path) == Some(DRIVE_REMOTE)
+}
+
+/// The type of the drive a path starts with, or `None` when it starts with
+/// no drive letter.
+fn drive_type(path: &str) -> Option<u32> {
+    let bytes = path.as_bytes();
+    let has_drive = bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':';
+    if !has_drive {
+        return None;
+    }
+    let root: Vec<u16> = format!("{}:\\", bytes[0] as char)
+        .encode_utf16()
+        .chain(std::iter::once(0))
+        .collect();
+    // SAFETY: `root` is a NUL-terminated wide string that outlives the call.
+    Some(unsafe { GetDriveTypeW(PCWSTR(root.as_ptr())) })
 }

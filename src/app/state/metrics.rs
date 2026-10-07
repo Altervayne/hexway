@@ -70,12 +70,14 @@ impl MetricKind {
 
 impl AppState {
     /// Spawn the background workers and hand each to the supervisor: the
-    /// metrics sampler, the launcher, the settings writer, and the settings
-    /// watch. Each one
-    /// wakes the host window, which outlives every worker.
+    /// metrics sampler, the launcher, the imagery and apps workers, the
+    /// settings writer, and the settings watch. Each one wakes the host window,
+    /// which outlives every worker.
     pub fn spawn_workers(&mut self) -> Result<(), Error> {
         self.spawn_metrics_worker()?;
         self.spawn_launcher()?;
+        self.spawn_imagery_worker()?;
+        self.spawn_apps_worker()?;
         self.spawn_settings_workers()
     }
 
@@ -183,12 +185,18 @@ mod tests {
             received: 12_700,
             sent: 1_100,
         };
-        assert_eq!(unpack_network_rate(pack_network_rate(rate)), (12_700, 1_100));
+        assert_eq!(
+            unpack_network_rate(pack_network_rate(rate)),
+            (12_700, 1_100)
+        );
         let flood = NetworkRate {
             received: u64::MAX,
             sent: 5_000_000_000,
         };
         let ceiling = u64::from(u32::MAX);
-        assert_eq!(unpack_network_rate(pack_network_rate(flood)), (ceiling, ceiling));
+        assert_eq!(
+            unpack_network_rate(pack_network_rate(flood)),
+            (ceiling, ceiling)
+        );
     }
 }

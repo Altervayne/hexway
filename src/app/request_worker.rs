@@ -1,6 +1,7 @@
 //! The shape every request worker shares: a named thread that enters its COM
 //! apartment, parks on its request channel at zero CPU, serves what arrives in
-//! order, queues each outcome for the UI thread and signals it. The signal is a
+//! order (or the newest first, signalling each, for a view that wants what it
+//! shows now soonest), queues each outcome for the UI thread and signals it. The signal is a
 //! pending event the re-entrancy guard can delay but never drop, and the queue
 //! is drained on every signal, so no result is stranded behind a lost wakeup.
 //! A worker stops on an explicit stop request, never on its channel closing,
@@ -48,6 +49,16 @@ enum WorkerCommand<Request> {
     Stop,
 }
 
+/// Which waiting request a worker serves next.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ServeOrder {
+    /// The oldest, with one signal after each run of requests.
+    InOrder,
+    /// The newest, with a signal after each one, so one slow request never
+    /// holds back the rest.
+    NewestFirst,
+}
+
 /// A running request worker. Dropping it stops it and waits up to the stop
 /// deadline.
 pub struct RequestWorker<Request: Send + 'static> {
@@ -61,13 +72,16 @@ pub struct RequestWorker<Request: Send + 'static> {
 }
 
 impl<Request: Send + 'static> RequestWorker<Request> {
-    /// Start a worker named `name` that answers each request with `serve`,
-    /// pushes the outcome to `outcomes`, and calls `notify` after each batch.
+    /// Start a worker named `name` that answers each request with `serve` in
+    /// `order`, pushes the outcome to `outcomes`, and calls `notify`.
+    /// `serve` is handed the stop flag, so a long request can stop between
+    /// its own steps.
     pub fn spawn<Outcome: Send + 'static>(
         name: &str,
+        order: ServeOrder,
         outcomes: OutcomeQueue<Outcome>,
         notify: impl Fn() + Send + 'static,
-        mut serve: impl FnMut(Request) -> Outcome + Send + 'static,
+        mut serve: impl FnMut(Request, &AtomicBool) -> Outcome + Send + 'static,
     ) -> Result<RequestWorker<Request>, WorkerSpawnError> {
         let (commands, command_receiver) = channel::<WorkerCommand<Request>>();
         let (done_sender, done) = channel::<()>();
@@ -80,8 +94,9 @@ impl<Request: Send + 'static> RequestWorker<Request> {
                 serve_until_stopped(
                     &command_receiver,
                     &thread_stop_flag,
+                    order,
                     |request| {
-                        let outcome = serve(request);
+                        let outcome = serve(request, &thread_stop_flag);
                         outcomes
                             .lock()
                             .unwrap_or_else(PoisonError::into_inner)
@@ -143,30 +158,41 @@ impl<Request: Send + 'static> Drop for RequestWorker<Request> {
     }
 }
 
-/// The worker loop: wait for a command, take every one already waiting, serve
-/// the requests in order, then notify once. A stop request or the stop flag ends
-/// it between requests.
+/// The worker loop: wait for a command, take every one waiting (again after
+/// each request), serve them in `order`, and notify. A stop request or the
+/// stop flag ends it between requests.
 fn serve_until_stopped<Request>(
     commands: &Receiver<WorkerCommand<Request>>,
     stop_flag: &AtomicBool,
+    order: ServeOrder,
     mut serve: impl FnMut(Request),
     notify: &impl Fn(),
 ) {
     let mut batch = VecDeque::new();
     while let Ok(first) = commands.recv() {
         batch.push_back(first);
-        while let Ok(next) = commands.try_recv() {
-            batch.push_back(next);
-        }
         let mut served = false;
-        while let Some(command) = batch.pop_front() {
+        loop {
+            while let Ok(next) = commands.try_recv() {
+                batch.push_back(next);
+            }
+            let next = match order {
+                ServeOrder::InOrder => batch.pop_front(),
+                ServeOrder::NewestFirst => batch.pop_back(),
+            };
+            let Some(command) = next else {
+                break;
+            };
             if stop_flag.load(Ordering::SeqCst) {
                 return;
             }
             match command {
                 WorkerCommand::Serve(request) => {
                     serve(request);
-                    served = true;
+                    match order {
+                        ServeOrder::InOrder => served = true,
+                        ServeOrder::NewestFirst => notify(),
+                    }
                 }
                 WorkerCommand::Stop => return,
             }
@@ -183,9 +209,9 @@ fn serve_until_stopped<Request>(
 
 #[cfg(test)]
 mod tests {
-    use super::{RequestWorker, outcome_queue, take_outcomes};
+    use super::{RequestWorker, ServeOrder, outcome_queue, take_outcomes};
     use std::sync::Arc;
-    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     use std::time::{Duration, Instant};
 
     #[test]
@@ -195,11 +221,12 @@ mod tests {
         let counted = Arc::clone(&signals);
         let worker = RequestWorker::spawn(
             "test-order",
+            ServeOrder::InOrder,
             Arc::clone(&outcomes),
             move || {
                 counted.fetch_add(1, Ordering::SeqCst);
             },
-            |request: u32| request * 10,
+            |request: u32, _: &AtomicBool| request * 10,
         )
         .expect("the worker starts");
         for request in 1..=5 {
@@ -216,13 +243,52 @@ mod tests {
     }
 
     #[test]
+    fn a_newest_first_worker_serves_the_latest_request_next_and_signals_each() {
+        let outcomes = outcome_queue();
+        let signals = Arc::new(AtomicUsize::new(0));
+        let counted = Arc::clone(&signals);
+        let gate = Arc::new(AtomicBool::new(false));
+        let opened = Arc::clone(&gate);
+        let worker = RequestWorker::spawn(
+            "test-newest",
+            ServeOrder::NewestFirst,
+            Arc::clone(&outcomes),
+            move || {
+                counted.fetch_add(1, Ordering::SeqCst);
+            },
+            move |request: u32, _: &AtomicBool| {
+                while request == 1 && !opened.load(Ordering::SeqCst) {
+                    std::thread::sleep(Duration::from_millis(2));
+                }
+                request
+            },
+        )
+        .expect("the worker starts");
+        assert!(worker.request(1));
+        std::thread::sleep(Duration::from_millis(50));
+        for request in 2..=4 {
+            assert!(worker.request(request));
+        }
+        std::thread::sleep(Duration::from_millis(20));
+        gate.store(true, Ordering::SeqCst);
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while outcomes.lock().unwrap().len() < 4 && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        drop(worker);
+        assert_eq!(take_outcomes(&outcomes), [1, 4, 3, 2]);
+        assert_eq!(signals.load(Ordering::SeqCst), 4);
+    }
+
+    #[test]
     fn a_worker_stuck_in_a_request_is_detached_at_the_deadline() {
         let outcomes = outcome_queue::<()>();
         let mut worker = RequestWorker::spawn(
             "test-stuck",
+            ServeOrder::InOrder,
             outcomes,
             || {},
-            |_: ()| {
+            |_: (), _: &AtomicBool| {
                 std::thread::sleep(Duration::from_secs(30));
             },
         )
@@ -238,8 +304,14 @@ mod tests {
     #[test]
     fn an_idle_worker_stops_promptly_even_while_a_sender_clone_lives() {
         let outcomes = outcome_queue::<u32>();
-        let worker = RequestWorker::spawn("test-idle", outcomes, || {}, |request: u32| request)
-            .expect("the worker starts");
+        let worker = RequestWorker::spawn(
+            "test-idle",
+            ServeOrder::InOrder,
+            outcomes,
+            || {},
+            |request: u32, _: &AtomicBool| request,
+        )
+        .expect("the worker starts");
         let clone = worker.commands.clone();
         let started = Instant::now();
         drop(worker);

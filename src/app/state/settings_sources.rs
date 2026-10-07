@@ -10,12 +10,8 @@ use std::sync::Arc;
 // -- Crate Imports --
 use super::AppState;
 use crate::app::settings_watch::{WatchedFiles, spawn_settings_watch, take_watched_bytes};
-use crate::app::request_worker::take_outcomes;
 use crate::app::settings_writer::{FLUSH_TIMEOUT, SettingsWriter, flush_writer};
-use crate::config::{
-    Committed, DiskChange, Edit, SaveOutcome, default_config_path, reload_config_file,
-    settings_changed_on_disk,
-};
+use crate::config::{Edit, default_config_path, reload_config_file};
 use crate::error::Error;
 use crate::platform::{WatchedChanges, set_session_end_action};
 
@@ -101,7 +97,12 @@ impl AppState {
         let Some(ended) = self.settings.watching_for.take() else {
             return;
         };
-        let Some(folder) = self.settings.paths.as_ref().and_then(|paths| paths.folder()) else {
+        let Some(folder) = self
+            .settings
+            .paths
+            .as_ref()
+            .and_then(|paths| paths.folder())
+        else {
             return;
         };
         let wanted = if folder.is_dir() {
@@ -170,74 +171,6 @@ impl AppState {
         }
         if changed {
             self.apply_settings_change();
-        }
-    }
-
-    /// The writer finished one or more saves.
-    pub(super) fn on_settings_save_finished(&mut self) {
-        let mut changed = false;
-        for outcome in take_outcomes(&self.settings.save_outcomes) {
-            match outcome {
-                SaveOutcome::Saved { revision, bytes } => {
-                    self.settings.session.saved(revision, bytes);
-                }
-                SaveOutcome::ChangedOnDisk { bytes } => {
-                    if self.reload_settings_from(bytes) {
-                        changed = true;
-                    } else {
-                        // Nothing reloaded: the file holds an earlier save of
-                        // Hexway's own, or does not decode. Edits made since go
-                        // to the writer again, or their refusal is reported.
-                        let committed = self.settings.session.snapshot_unsaved();
-                        self.hand_to_writer(committed);
-                    }
-                }
-                SaveOutcome::Refused(refused) => {
-                    let line = refused.to_string();
-                    if !self.settings.reported_save_problems.contains(&line) {
-                        eprintln!("{line}");
-                        self.settings.reported_save_problems.push(line);
-                    }
-                }
-                SaveOutcome::Failed(failed) => eprintln!("{failed}"),
-            }
-        }
-        // A first save may just have created the folder the watch needs.
-        self.ensure_settings_watch();
-        if changed {
-            self.apply_settings_change();
-        }
-    }
-
-    /// Bring the session up to date with `settings.ini` as it is on disk,
-    /// handing a replayed snapshot to the writer. Returns whether anything
-    /// reloaded.
-    fn reload_settings_from(&mut self, bytes: Option<Vec<u8>>) -> bool {
-        match settings_changed_on_disk(&mut self.settings.session, bytes) {
-            DiskChange::Reloaded { committed, .. } => {
-                self.hand_to_writer(committed);
-                true
-            }
-            DiskChange::Unchanged | DiskChange::OwnWrite | DiskChange::Unreadable { .. } => {
-                false
-            }
-        }
-    }
-
-    /// Report a refusal to save, once per reason, and send a snapshot to the
-    /// writer.
-    fn hand_to_writer(&mut self, committed: Committed) {
-        if let Some(refused) = committed.refused {
-            eprintln!("{refused}");
-        }
-        let Some(snapshot) = committed.snapshot else {
-            return;
-        };
-        match &self.workers.settings_writer {
-            Some(writer) => writer.save(snapshot),
-            None => {
-                eprintln!("hexway: settings.ini is not saved: the settings writer is not running")
-            }
         }
     }
 }

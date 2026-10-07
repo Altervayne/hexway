@@ -67,12 +67,9 @@ impl WindowEventHandler for AppState {
             TimerTick::StartClosed => self.hide_start_now(),
             TimerTick::StartDeadline => {
                 self.host.handle().stop_timer(START_DEADLINE_TIMER);
-                if self.start.visible {
-                    self.start.start.on_deadline();
-                    self.start.handle.invalidate_all();
-                    self.arm_start_deadline(self.start.start.deadline());
-                }
+                self.on_start_deadline();
             }
+            TimerTick::AppsSettled => self.on_apps_settled(),
             TimerTick::Unrecognized => {}
         }
     }
@@ -87,6 +84,7 @@ impl WindowEventHandler for AppState {
             SystemEvent::StartHotkeyPressed => self.on_start_hotkey(),
             SystemEvent::MotionSettingChanged => self.read_motion_settings(),
             SystemEvent::PopupDeactivated => self.on_start_deactivated(),
+            SystemEvent::AppsFolderChanged => self.on_apps_folder_changed(),
         }
     }
 

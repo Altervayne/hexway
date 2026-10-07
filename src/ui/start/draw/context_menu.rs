@@ -1,0 +1,272 @@
+//! A context menu, painted into its own layer: a raised plate with its
+//! shadow, rows of 36 (a glyph, the label, a check), separators, a locked row
+//! that says where it is set, and the inline confirm a destructive row
+//! expands into. It opens at the pointer and stays inside Start, opening
+//! upward when there is no room below. The selected row takes the results'
+//! plate and rail.
+
+// -- Std Imports --
+use std::time::Instant;
+
+// -- Crate Imports --
+use crate::render::theme::Palette;
+use crate::render::{
+    Error as RenderError, Fill, LogicalPoint, LogicalRect, RenderContext, Shadow, Shape,
+    TextAlignment, TextStyle,
+};
+use crate::ui::glyphs::glyph_edit;
+use crate::ui::start::confirm::ConfirmPlace;
+use crate::ui::start::{Start, Target};
+
+const WIDTH: f32 = 240.0;
+const PADDING: f32 = 4.0;
+const ROW: f32 = 36.0;
+const LOCKED_ROW: f32 = 52.0;
+const CONFIRM_EXTRA: f32 = 40.0;
+const SEPARATOR: f32 = 9.0;
+/// Room around the plate in its layer for its shadow.
+pub(in crate::ui::start) const CONTEXT_MARGIN: f32 = 24.0;
+
+impl Start {
+    /// The open menu's plate and each row's box.
+    pub(in crate::ui::start) fn context_menu_layout(
+        &self,
+    ) -> Option<(LogicalRect, Vec<LogicalRect>)> {
+        let menu = self.arrange.menu.as_ref()?;
+        let confirming = match &self.confirm {
+            Some(confirm) => match confirm.place {
+                ConfirmPlace::Context(row) => Some(row),
+                _ => None,
+            },
+            None => None,
+        };
+        let mut heights = Vec::with_capacity(menu.rows.len());
+        let mut total = PADDING * 2.0;
+        for (index, row) in menu.rows.iter().enumerate() {
+            let mut height = if row.note.is_some() { LOCKED_ROW } else { ROW };
+            if confirming == Some(index) {
+                height += CONFIRM_EXTRA;
+            }
+            let before = if row.separated && index > 0 {
+                SEPARATOR
+            } else {
+                0.0
+            };
+            heights.push((before, height));
+            total += before + height;
+        }
+        let left = menu.anchor.x.clamp(8.0, self.size.width - 8.0 - WIDTH);
+        let below = menu.anchor.y;
+        let top = if below + total <= self.size.height - 8.0 {
+            below
+        } else {
+            (menu.anchor.y - total).max(8.0)
+        };
+        let plate = LogicalRect {
+            left: left.round(),
+            top: top.round(),
+            right: left.round() + WIDTH,
+            bottom: top.round() + total,
+        };
+        let mut y = plate.top + PADDING;
+        let rows = heights
+            .into_iter()
+            .map(|(before, height)| {
+                y += before;
+                let row = LogicalRect {
+                    left: plate.left + PADDING,
+                    top: y,
+                    right: plate.right - PADDING,
+                    bottom: y + height,
+                };
+                y += height;
+                row
+            })
+            .collect();
+        Some((plate, rows))
+    }
+
+    /// The menu, for the pointer, above everything under it.
+    pub(super) fn record_context_menu_hits(&mut self) {
+        let Some((plate, rows)) = self.context_menu_layout() else {
+            return;
+        };
+        self.hits.push((plate, Target::ContextPlate));
+        for (index, row) in rows.into_iter().enumerate() {
+            let confirming = matches!(&self.confirm, Some(confirm) if confirm.place == ConfirmPlace::Context(index));
+            let head = LogicalRect {
+                bottom: row.top + ROW,
+                ..row
+            };
+            self.hits.push((head, Target::ContextRow(index)));
+            if confirming {
+                let (accept, cancel) = menu_confirm_buttons(head);
+                self.hits.push((accept, Target::ConfirmYes));
+                self.hits.push((cancel, Target::ConfirmNo));
+            }
+        }
+    }
+
+    pub(super) fn draw_context_menu(
+        &self,
+        context: &mut RenderContext<'_>,
+        palette: &Palette,
+    ) -> Result<(), RenderError> {
+        let (Some((plate, rows)), Some(menu)) =
+            (self.context_menu_layout(), self.arrange.menu.as_ref())
+        else {
+            return Ok(());
+        };
+        let shape = self.plate_shape(plate, 8.0);
+        context.draw_shadow(
+            &[shape],
+            Shadow {
+                offset: LogicalPoint { x: 0.0, y: 4.0 },
+                blur: 12.0,
+                color: palette.shadow_key,
+            },
+        )?;
+        context.fill_shape(&shape, Fill::Solid(palette.surface_raised))?;
+        context.outline_shape(&shape, palette.stroke_subtle)?;
+        let pixel = context.dpi_scale().device_pixel();
+        for (index, (row, bounds)) in menu.rows.iter().zip(rows).enumerate() {
+            if row.separated && index > 0 {
+                let line = LogicalRect {
+                    left: plate.left + 1.0,
+                    top: bounds.top - 5.0,
+                    right: plate.right - 1.0,
+                    bottom: bounds.top - 5.0 + pixel,
+                };
+                context.fill_rect(line, palette.stroke_subtle)?;
+            }
+            let head = LogicalRect {
+                bottom: bounds.top + ROW,
+                ..bounds
+            };
+            let middle = (head.top + head.bottom) / 2.0;
+            let enabled = row.action.is_some();
+            if menu.selected == Some(index) && enabled {
+                context.fill_shape(
+                    &self.plate_shape(head, 6.0),
+                    Fill::Solid(palette.accent_wash),
+                )?;
+                let rail = LogicalRect {
+                    left: head.left,
+                    top: middle - 8.0,
+                    right: head.left + 3.0,
+                    bottom: middle + 8.0,
+                };
+                context.fill_shape(
+                    &Shape::RoundedRect {
+                        bounds: rail,
+                        radius: 1.5,
+                    },
+                    Fill::Solid(palette.accent),
+                )?;
+            }
+            let text_color = if enabled {
+                palette.text_primary
+            } else {
+                palette.text_disabled
+            };
+            let glyph = row.glyph.or(row.checked.then_some(&glyph_edit::CHECK));
+            if let Some(glyph) = glyph {
+                let glyph_box = LogicalRect {
+                    left: head.left + 12.0,
+                    top: middle - 8.0,
+                    right: head.left + 28.0,
+                    bottom: middle + 8.0,
+                };
+                context.stroke_glyph(glyph, glyph_box, palette.text_secondary, self.finish())?;
+            }
+            // A row with a glyph of its own shows its check at the far end.
+            if row.checked && row.glyph.is_some() {
+                let check = LogicalRect {
+                    left: head.right - 28.0,
+                    top: middle - 8.0,
+                    right: head.right - 12.0,
+                    bottom: middle + 8.0,
+                };
+                context.stroke_glyph(&glyph_edit::CHECK, check, palette.accent, self.finish())?;
+            }
+            let label = LogicalRect {
+                left: head.left + 40.0,
+                ..head
+            };
+            let confirm = self
+                .confirm
+                .as_ref()
+                .filter(|confirm| confirm.place == ConfirmPlace::Context(index));
+            let text = confirm.map_or(row.label.as_str(), |confirm| confirm.question.as_str());
+            context.draw_text(
+                text,
+                TextStyle::Body,
+                label,
+                text_color,
+                TextAlignment::Leading,
+            )?;
+            if let Some(note) = &row.note {
+                let note_box = LogicalRect {
+                    left: head.left + 40.0,
+                    top: head.bottom - 4.0,
+                    right: head.right - 8.0,
+                    bottom: head.bottom + 14.0,
+                };
+                context.draw_text(
+                    note,
+                    TextStyle::Caption,
+                    note_box,
+                    palette.text_tertiary,
+                    TextAlignment::Leading,
+                )?;
+            }
+            if let Some(confirm) = confirm {
+                let armed = confirm.is_armed(Instant::now());
+                let critical = if armed {
+                    palette.status_critical
+                } else {
+                    palette.status_critical.with_alpha(0.5)
+                };
+                let (accept, cancel) = menu_confirm_buttons(head);
+                context.outline_shape(&self.plate_shape(accept, 6.0), critical)?;
+                let accept_text = format!("Enter: {}", confirm.verb);
+                context.draw_text(
+                    &accept_text,
+                    TextStyle::Caption,
+                    accept,
+                    critical,
+                    TextAlignment::Center,
+                )?;
+                context.fill_shape(
+                    &self.plate_shape(cancel, 6.0),
+                    Fill::Solid(palette.surface_control),
+                )?;
+                context.draw_text(
+                    "Esc: Cancel",
+                    TextStyle::Caption,
+                    cancel,
+                    palette.text_primary,
+                    TextAlignment::Center,
+                )?;
+            }
+        }
+        Ok(())
+    }
+}
+
+/// A menu confirm's two buttons, under the row's head.
+fn menu_confirm_buttons(head: LogicalRect) -> (LogicalRect, LogicalRect) {
+    let top = head.bottom + 6.0;
+    let accept = LogicalRect {
+        left: head.left + 8.0,
+        top,
+        right: head.left + 120.0,
+        bottom: top + 28.0,
+    };
+    let cancel = LogicalRect {
+        left: accept.right + 8.0,
+        right: head.right - 8.0,
+        ..accept
+    };
+    (accept, cancel)
+}

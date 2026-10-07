@@ -1,0 +1,142 @@
+//! An app's or a file's icon at an exact pixel size, from the shell's image
+//! factory, as premultiplied BGRA. Two passes: the first answers only from the
+//! shell's own icon cache, which is quick, and the second extracts what the
+//! first missed. A network path is never touched: one dead share would hold
+//! every icon behind it for tens of seconds. Called on the imagery worker in
+//! its own apartment; the bitmap the shell hands over is freed here.
+
+// -- Windows Imports --
+use windows::Win32::Foundation::SIZE;
+use windows::Win32::Graphics::Gdi::{
+    BI_RGB, BITMAP, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, DIB_RGB_COLORS, DeleteDC,
+    DeleteObject, GetDIBits, GetObjectW, HBITMAP, HGDIOBJ,
+};
+use windows::Win32::UI::Shell::{
+    IShellItemImageFactory, SHCreateItemFromParsingName, SIIGBF_ICONONLY, SIIGBF_INCACHEONLY,
+};
+use windows::core::PCWSTR;
+
+// -- Crate Imports --
+use super::environment::expand_environment_variables;
+use super::image_pixels::{ImagePixels, to_premultiplied};
+use super::path_probe::is_network_path;
+
+/// What an icon is of.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum IconSource {
+    /// An AppsFolder app, by its parsing name.
+    App(String),
+    /// A file, folder or program; `%VAR%` expands here.
+    Path(String),
+}
+
+/// Which pass an extraction is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum IconPass {
+    /// From the shell's icon cache only.
+    Cached,
+    /// Extracted, however long it takes.
+    Full,
+}
+
+/// What an extraction found.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum IconResult {
+    Pixels(ImagePixels),
+    /// Not in the shell's cache: the full pass may find it.
+    NotCached,
+    /// No icon: the source is gone, unreadable, or on a network share.
+    Unavailable,
+}
+
+/// The icon of `source`, `pixels` square.
+pub fn shell_icon(source: &IconSource, pixels: u32, pass: IconPass) -> IconResult {
+    let parsing = match source {
+        IconSource::App(parsing_name) => format!("shell:AppsFolder\\{parsing_name}"),
+        IconSource::Path(path) => {
+            let expanded = expand_environment_variables(path.trim());
+            if is_network_path(&expanded) {
+                return IconResult::Unavailable;
+            }
+            expanded
+        }
+    };
+    let wide: Vec<u16> = parsing.encode_utf16().chain(std::iter::once(0)).collect();
+    let flags = match pass {
+        IconPass::Cached => SIIGBF_ICONONLY | SIIGBF_INCACHEONLY,
+        IconPass::Full => SIIGBF_ICONONLY,
+    };
+    let side = pixels.clamp(1, 512) as i32;
+    // SAFETY: COM calls on this thread's apartment with a NUL-terminated name
+    // that outlives them; the factory is released when it drops.
+    let bitmap = unsafe {
+        let Ok(factory) = SHCreateItemFromParsingName::<_, _, IShellItemImageFactory>(
+            PCWSTR(wide.as_ptr()),
+            None,
+        ) else {
+            return IconResult::Unavailable;
+        };
+        factory.GetImage(SIZE { cx: side, cy: side }, flags)
+    };
+    match bitmap {
+        Ok(bitmap) => bitmap_pixels(bitmap).map_or(IconResult::Unavailable, IconResult::Pixels),
+        Err(_) if pass == IconPass::Cached => IconResult::NotCached,
+        Err(_) => IconResult::Unavailable,
+    }
+}
+
+/// A bitmap's pixels as premultiplied BGRA, top row first. The bitmap is
+/// deleted, whatever happens.
+fn bitmap_pixels(bitmap: HBITMAP) -> Option<ImagePixels> {
+    let object = HGDIOBJ(bitmap.0);
+    let mut header = BITMAP::default();
+    // SAFETY: reads the bitmap's description into a value of its size.
+    let described = unsafe {
+        GetObjectW(
+            object,
+            size_of::<BITMAP>() as i32,
+            Some(&mut header as *mut BITMAP as *mut core::ffi::c_void),
+        )
+    };
+    let (width, height) = (header.bmWidth, header.bmHeight.abs());
+    let pixels = (described != 0 && width > 0 && height > 0).then(|| {
+        let mut info = BITMAPINFO {
+            bmiHeader: BITMAPINFOHEADER {
+                biSize: size_of::<BITMAPINFOHEADER>() as u32,
+                biWidth: width,
+                // Negative: rows top-down.
+                biHeight: -height,
+                biPlanes: 1,
+                biBitCount: 32,
+                biCompression: BI_RGB.0,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let mut bytes = vec![0u8; width as usize * height as usize * 4];
+        // SAFETY: a memory DC for the copy, the buffer sized for every row at
+        // 32 bits a pixel, and the DC deleted after.
+        let copied = unsafe {
+            let context = CreateCompatibleDC(None);
+            let rows = GetDIBits(
+                context,
+                bitmap,
+                0,
+                height as u32,
+                Some(bytes.as_mut_ptr() as *mut core::ffi::c_void),
+                &mut info,
+                DIB_RGB_COLORS,
+            );
+            let _ = DeleteDC(context);
+            rows
+        };
+        (copied == height).then_some(bytes)
+    });
+    // SAFETY: the bitmap the shell handed over is ours to delete, once.
+    unsafe {
+        let _ = DeleteObject(object);
+    }
+    let mut bytes = pixels.flatten()?;
+    to_premultiplied(&mut bytes);
+    ImagePixels::new(width as u32, height as u32, bytes)
+}

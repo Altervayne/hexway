@@ -15,6 +15,15 @@ impl AppState {
     /// Start's content for an open from the screen named `screen`.
     pub(super) fn start_content(&self, screen: Option<&str>) -> StartContent {
         let effective = &self.settings.effective;
+        // The value saved from Start applies at once; the effective settings
+        // catch up at the next resolve.
+        let lock_layout_in_config = effective.is_locked(LookKey::StartLockLayout);
+        let saved_lock = self.settings.session.store().look().start_lock_layout;
+        let lock_layout = if lock_layout_in_config {
+            effective.start_lock_layout
+        } else {
+            saved_lock.unwrap_or(false)
+        };
         StartContent {
             layout: resolve_start_layout(
                 self.settings.session.store().start(),
@@ -22,6 +31,8 @@ impl AppState {
             ),
             actions: build_start_actions(effective, screen),
             style: effective.look.start_style,
+            lock_layout,
+            lock_layout_in_config,
         }
     }
 }

@@ -545,6 +545,7 @@ mod tests {
                 }),
                 start_style: None,
                 start_hotkey: None,
+                start_lock_layout: None,
             },
             screens: vec![
                 ScreenSection {

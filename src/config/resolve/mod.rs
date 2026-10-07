@@ -74,6 +74,8 @@ pub struct EffectiveSettings {
     pub launcher: LauncherConfig,
     pub monitoring: MonitoringConfig,
     pub start_hotkey: HotkeySetting,
+    /// Whether drags outside Start's edit mode do nothing.
+    pub start_lock_layout: bool,
     /// The look keys `config.ini` sets with a valid value.
     locked_keys: Vec<LookKey>,
     /// Per monitor section, the look keys it sets for its own screen.
@@ -166,6 +168,7 @@ pub fn resolve(
         LookKey::Accent,
         LookKey::StartStyle,
         LookKey::StartHotkey,
+        LookKey::StartLockLayout,
     ]
     .into_iter()
     .filter(|key| config_look.sets(*key))
@@ -196,6 +199,11 @@ pub fn resolve(
                 config_look.start_hotkey,
                 settings_look.start_hotkey,
                 HotkeySetting::DEFAULT,
+            ),
+            start_lock_layout: layered(
+                config_look.start_lock_layout,
+                settings_look.start_lock_layout,
+                false,
             ),
             locked_keys,
             screen_locked_keys,

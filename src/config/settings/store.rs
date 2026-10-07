@@ -5,7 +5,9 @@
 //! as it was read. Where the store came from decides whether it may be saved.
 
 // -- Crate Imports --
-use super::edit::{Edit, EditRefused, FRESH_FILE_LINES, apply_edit};
+use super::edit::{EditRefused, FRESH_FILE_LINES};
+use super::line_editor::LineEditor;
+use super::operation::{Change, StoreOperation};
 use super::section_class::{SECTION_HEXWAY, SettingsSection, classify_settings_section};
 use crate::config::decode::{DecodedLine, DecodedText, TextEncoding, decode};
 use crate::config::diagnostic::{Diagnostic, DiagnosticKind};
@@ -13,8 +15,8 @@ use crate::config::ini::{IniDocument, parse};
 use crate::config::look::{
     LayerSource, LookLayer, read_colors_section, read_look_section, read_start_section,
 };
-use crate::config::start::{StartRecords, read_start_records};
 use crate::config::record_span::RecordHealth;
+use crate::config::start::{StartRecords, read_start_records};
 use crate::config::values::report_unknown_keys;
 
 // The one key `[hexway]` knows, and the only schema this build writes.
@@ -156,10 +158,27 @@ impl SettingsStore {
         bytes
     }
 
-    /// A copy of this store with `edit` applied. A store with no file starts
-    /// from the lines of a fresh file.
-    pub fn with_edit(&self, edit: Edit) -> Result<SettingsStore, EditRefused> {
-        let mut lines = if self.source == StoreSource::Absent && self.lines.is_empty() {
+    /// A copy of this store with `operations` applied in order, all of them or
+    /// none, and what each changed. A store with no file starts from the lines
+    /// of a fresh file.
+    pub fn with_operations(
+        &self,
+        operations: &[StoreOperation],
+    ) -> Result<(SettingsStore, Vec<Change>), EditRefused> {
+        let mut editor = self.editor();
+        let mut changes = Vec::new();
+        for operation in operations {
+            changes.extend(editor.apply(operation)?);
+        }
+        let lines = editor.into_lines();
+        let store = SettingsStore::from_lines(self.source, self.encoding, lines, &mut Vec::new());
+        Ok((store, changes))
+    }
+
+    /// An editor over a copy of this store's lines; a store with no file
+    /// starts from the lines of a fresh file.
+    pub(super) fn editor(&self) -> LineEditor {
+        let lines = if self.source == StoreSource::Absent && self.lines.is_empty() {
             FRESH_FILE_LINES
                 .iter()
                 .map(|line| DecodedLine::from_text((*line).to_owned()))
@@ -167,24 +186,13 @@ impl SettingsStore {
         } else {
             self.lines.clone()
         };
-        let document = parse_lines(self.encoding, &lines);
-        apply_edit(&mut lines, &document, edit)?;
-        Ok(SettingsStore::from_lines(
-            self.source,
-            self.encoding,
-            lines,
-            &mut Vec::new(),
-        ))
+        LineEditor::new(self.encoding, lines)
     }
-}
 
-/// Parse a copy of `lines`.
-fn parse_lines(encoding: TextEncoding, lines: &[DecodedLine]) -> IniDocument {
-    let text = DecodedText {
-        encoding,
-        lines: lines.to_vec(),
-    };
-    parse(&text, &mut Vec::new())
+    /// Whether the file holds nothing but blank lines.
+    pub fn is_blank(&self) -> bool {
+        self.lines.iter().all(|line| line.text.trim().is_empty())
+    }
 }
 
 /// Read the typed view: the `[look]` and `[colors]` singletons through the
@@ -328,8 +336,9 @@ mod tests {
     #[test]
     fn a_fresh_store_gets_the_header_and_an_existing_file_without_one_does_not() {
         let fresh = SettingsStore::empty(StoreSource::Absent)
-            .with_edit(Edit::Preset(LookPreset::Bridge))
-            .unwrap();
+            .with_operations(&[Edit::Preset(LookPreset::Bridge).operation()])
+            .unwrap()
+            .0;
         let lines = fresh.line_texts();
         assert!(lines[0].starts_with("; Hexway settings."));
         assert!(lines.contains(&"[hexway]".to_owned()));
@@ -341,8 +350,9 @@ mod tests {
         assert_eq!(fresh.look().preset, Some(LookPreset::Bridge));
 
         let existing = store(b"[look]\nform = docked\n")
-            .with_edit(Edit::Preset(LookPreset::Mono))
-            .unwrap();
+            .with_operations(&[Edit::Preset(LookPreset::Mono).operation()])
+            .unwrap()
+            .0;
         assert_eq!(
             existing.line_texts(),
             ["[look]", "form = docked", "preset = mono"]

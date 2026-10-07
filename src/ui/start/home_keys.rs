@@ -1,8 +1,10 @@
 //! Home's keyboard: the arrows move between tiles by their places and cross
 //! page edges, Home and End reach the first and last tile, PageUp and PageDown
-//! flip pages, and Tab walks every control in reading order. Only a tile that
-//! is drawn takes focus: one placed below the grid's last row is not on screen,
-//! so neither the keys nor the pointer reach it.
+//! flip pages, and Tab walks every control in reading order. An open folder
+//! takes the arrows and Enter for its own tiles; All apps moves its selection.
+//! The editing keys (`edit::edit_keys`) come first. Only a tile that is drawn
+//! takes focus: one placed below the grid's last row is not on screen, so
+//! neither the keys nor the pointer reach it.
 
 // -- Std Imports --
 use std::time::Instant;
@@ -11,15 +13,24 @@ use std::time::Instant;
 use super::activation::BAND_ACTIONS;
 use super::geometry::StartGeometry;
 use super::tiles::{is_shown, placements};
-use super::{Start, StartKey, StartOutcome, Target};
+use super::{Start, StartAction, StartKey, StartModifiers, StartOutcome, StartRun, Target};
 use crate::config::StartItem;
 
 impl Start {
-    pub(super) fn home_key(&mut self, key: StartKey, shift: bool) -> StartOutcome {
+    pub(super) fn home_key(&mut self, key: StartKey, modifiers: StartModifiers) -> StartOutcome {
+        if self.arrange.all_apps.is_some() {
+            return self.all_apps_key(key);
+        }
+        if let Some(outcome) = self.edit_key(key, modifiers) {
+            return outcome;
+        }
+        if self.arrange.folder.is_some() {
+            return self.folder_key(key);
+        }
         match key {
             StartKey::PageUp => self.flip_page(-1),
             StartKey::PageDown => self.flip_page(1),
-            StartKey::Tab => self.tab(if shift { -1 } else { 1 }),
+            StartKey::Tab => self.tab(if modifiers.shift { -1 } else { 1 }),
             StartKey::Enter => self.activate_focus(),
             StartKey::Home => {
                 let first = (self.shown_tiles() > 0).then_some(0);
@@ -27,6 +38,56 @@ impl Start {
             }
             StartKey::End => self.focus_tile(self.shown_tiles().checked_sub(1)),
             StartKey::Up | StartKey::Down | StartKey::Left | StartKey::Right => self.arrow(key),
+            _ => StartOutcome::unchanged(),
+        }
+    }
+
+    fn folder_key(&mut self, key: StartKey) -> StartOutcome {
+        let row = Start::folder_row_step();
+        match key {
+            StartKey::Left => self.folder_arrow(-1),
+            StartKey::Right => self.folder_arrow(1),
+            StartKey::Up => self.folder_arrow(-row),
+            StartKey::Down => self.folder_arrow(row),
+            StartKey::Enter => self.activate_focus(),
+            _ => StartOutcome::unchanged(),
+        }
+    }
+
+    fn all_apps_key(&mut self, key: StartKey) -> StartOutcome {
+        match key {
+            StartKey::Up => self.move_app_selection(-1),
+            StartKey::Down => self.move_app_selection(1),
+            StartKey::PageUp => self.move_app_selection(-10),
+            StartKey::PageDown => self.move_app_selection(10),
+            StartKey::Home => self.move_app_selection(isize::MIN / 2),
+            StartKey::End => self.move_app_selection(isize::MAX / 2),
+            StartKey::Enter => match self.selected_app() {
+                Some(app) => StartOutcome::action(StartAction::Run(StartRun::Open {
+                    target: app.target(),
+                    label: app.name.clone(),
+                })),
+                None => StartOutcome::unchanged(),
+            },
+            StartKey::ContextMenu => match self.arrange.all_apps.and_then(|view| view.selected) {
+                Some(index) => {
+                    let anchor = self
+                        .app_line_places()
+                        .into_iter()
+                        .find(|(line, _)| *line == super::all_apps::AppLine::App(index))
+                        .map_or(
+                            crate::render::LogicalPoint { x: 300.0, y: 300.0 },
+                            |(_, rect)| crate::render::LogicalPoint {
+                                x: rect.left + 200.0,
+                                y: (rect.top + rect.bottom) / 2.0,
+                            },
+                        );
+                    self.open_menu_on(Some(Target::AppRow(index)), anchor)
+                }
+                None => StartOutcome::unchanged(),
+            },
+            StartKey::Undo => StartOutcome::action(StartAction::Undo),
+            StartKey::Redo => StartOutcome::action(StartAction::Redo),
             _ => StartOutcome::unchanged(),
         }
     }
@@ -61,20 +122,9 @@ impl Start {
         StartOutcome::redraw(changed)
     }
 
-    /// Move between tiles by their places; past the left or right edge, to the
-    /// next page.
-    fn arrow(&mut self, key: StartKey) -> StartOutcome {
-        let Some(Target::Tile(current)) = self.focus else {
-            return match key {
-                StartKey::Down | StartKey::Right if self.shown_tiles() > 0 => {
-                    self.focus_tile(Some(0))
-                }
-                _ => StartOutcome::unchanged(),
-            };
-        };
-        let Some(page) = self.layout.pages.get(self.page) else {
-            return StartOutcome::unchanged();
-        };
+    /// The shown tile nearest `current` in the arrow's direction.
+    pub(super) fn neighbour(&self, current: usize, key: StartKey) -> Option<usize> {
+        let page = self.layout.pages.get(self.page)?;
         let placed = placements(page);
         let shown = self.shown_tiles();
         let center = |index: usize| {
@@ -85,7 +135,7 @@ impl Start {
             )
         };
         let (x, y) = center(current);
-        let best = (0..shown)
+        (0..shown)
             .filter(|index| *index != current)
             .filter_map(|index| {
                 let (cx, cy) = center(index);
@@ -98,8 +148,21 @@ impl Start {
                 (along > 0.0).then_some((along + across.abs() * 2.0, index))
             })
             .min_by(|first, second| first.0.total_cmp(&second.0))
-            .map(|(_, index)| index);
-        match (best, key) {
+            .map(|(_, index)| index)
+    }
+
+    /// Move between tiles by their places; past the left or right edge, to the
+    /// next page.
+    fn arrow(&mut self, key: StartKey) -> StartOutcome {
+        let Some(Target::Tile(current)) = self.focus else {
+            return match key {
+                StartKey::Down | StartKey::Right if self.shown_tiles() > 0 => {
+                    self.focus_tile(Some(0))
+                }
+                _ => StartOutcome::unchanged(),
+            };
+        };
+        match (self.neighbour(current, key), key) {
             (Some(index), _) => self.focus_tile(Some(index)),
             (None, StartKey::Right) => self.flip_page(1),
             (None, StartKey::Left) => self.flip_page(-1),
@@ -123,10 +186,12 @@ impl Start {
         }
         let forward = page > self.page;
         self.page = page;
-        if matches!(self.focus, Some(Target::Tile(_))) {
+        if matches!(self.focus, Some(Target::Tile(_) | Target::FolderItem(_))) {
             self.focus = Some(Target::Tile(0)).filter(|_| !self.current_items().is_empty());
         }
         self.hover = None;
+        self.arrange.folder = None;
+        self.arrange.selection.clear();
         self.motion.page_flipped(forward);
         StartOutcome::redraw(true)
     }

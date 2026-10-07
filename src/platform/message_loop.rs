@@ -21,8 +21,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
     PostMessageW, PostQuitMessage, SC_CLOSE, SC_KEYMENU, SWP_NOACTIVATE, SWP_NOZORDER,
     SetWindowLongPtrW, SetWindowPos, TranslateMessage, WA_INACTIVE, WM_ACTIVATE, WM_APP, WM_CHAR,
     WM_CLOSE, WM_DISPLAYCHANGE, WM_DPICHANGED, WM_ENDSESSION, WM_HOTKEY, WM_KEYDOWN, WM_KEYUP,
-    WM_NCDESTROY, WM_PAINT, WM_QUERYENDSESSION, WM_SETTINGCHANGE, WM_SIZE, WM_SYSCOMMAND, WM_TIMER,
-    WM_WINDOWPOSCHANGED,
+    WM_NCDESTROY, WM_PAINT, WM_QUERYENDSESSION, WM_SETTINGCHANGE, WM_SIZE, WM_SYSCOMMAND,
+    WM_SYSKEYDOWN, WM_TIMER, WM_WINDOWPOSCHANGED,
 };
 
 // -- Crate Imports --
@@ -31,10 +31,11 @@ use super::deferred_operation::run_deferred_operations;
 use super::held_chord::{forget_hotkey_chord, note_hotkey_chord, plain_typing};
 use super::hotkey::START_HOTKEY_ID;
 use super::input::{KeyEvent, MouseEvent};
-use super::key_decode::{decode_key_down, decode_key_up};
+use super::key_decode::{decode_key_down, decode_key_up, decode_system_key_down};
 use super::motion_settings::is_animation_setting;
 use super::mouse_decode::{decode_mouse_message, is_mouse_message};
 use super::session_end::run_session_end_action;
+use super::shell_change::release_shell_change;
 use super::system_event::{
     SystemEvent, is_taskbar_created, note_system_event, take_pending_system_events,
 };
@@ -55,13 +56,15 @@ use super::{Error, most_recent_error_code};
 // `WORKER_MESSAGE` is the seam a background worker posts to;
 // `APPBAR_REASSERT_MESSAGE` is the re-assert a layout change posts to a bar;
 // `DEFERRED_OPERATION_MESSAGE` runs the operations queued outside the handler;
-// `WATCH_SIGNAL_MESSAGE` is a worker's signal noted as a pending event.
+// `WATCH_SIGNAL_MESSAGE` is a worker's signal noted as a pending event;
+// `SHELL_CHANGE_MESSAGE` is the shell's report of a change to the app shortcuts.
 
 pub(super) const APPBAR_CALLBACK_MESSAGE: u32 = WM_APP + 0x0001;
 const WORKER_MESSAGE: u32 = WM_APP + 0x0002;
 pub(super) const APPBAR_REASSERT_MESSAGE: u32 = WM_APP + 0x0003;
 pub(super) const DEFERRED_OPERATION_MESSAGE: u32 = WM_APP + 0x0004;
 const WATCH_SIGNAL_MESSAGE: u32 = WM_APP + 0x0005;
+pub(super) const SHELL_CHANGE_MESSAGE: u32 = WM_APP + 0x0006;
 
 // ##################
 // # Worker payload #
@@ -403,6 +406,17 @@ pub(super) extern "system" fn window_procedure(
             // SAFETY: default processing for a key this arm does not take.
             None => unsafe { DefWindowProcW(window, message, wparam, lparam) },
         },
+        WM_SYSKEYDOWN => match decode_system_key_down(wparam.0 as u16, lparam.0) {
+            Some(event) => {
+                with_current_handler(|handler| {
+                    handler.on_key_input(WindowHandle::from_raw(window), event);
+                });
+                LRESULT(0)
+            }
+            // Every other Alt chord keeps its default, so Alt+F4 still closes.
+            // SAFETY: default processing for a key this arm does not take.
+            None => unsafe { DefWindowProcW(window, message, wparam, lparam) },
+        },
         WM_KEYUP => match decode_key_up(wparam.0 as u16) {
             Some(event) => {
                 with_current_handler(|handler| {
@@ -485,6 +499,18 @@ pub(super) extern "system" fn window_procedure(
             Some(event) => receive_system_broadcast(window, event, message, wparam, lparam),
             None => LRESULT(0),
         },
+        SHELL_CHANGE_MESSAGE => {
+            // Unlocked here, in the arm, whatever the handler does: the shell's
+            // report sits in memory it shares until it is unlocked.
+            release_shell_change(wparam, lparam);
+            receive_system_broadcast(
+                window,
+                SystemEvent::AppsFolderChanged,
+                message,
+                wparam,
+                lparam,
+            )
+        }
         DEFERRED_OPERATION_MESSAGE => {
             // Deliberately not inside `with_current_handler`: the operations run
             // with no handler on the stack, so what they pump is handled.
@@ -625,7 +651,7 @@ fn free_window_state(window: HWND) {
 mod tests {
     use super::{
         APPBAR_CALLBACK_MESSAGE, APPBAR_REASSERT_MESSAGE, DEFERRED_OPERATION_MESSAGE,
-        WATCH_SIGNAL_MESSAGE, WORKER_MESSAGE,
+        SHELL_CHANGE_MESSAGE, WATCH_SIGNAL_MESSAGE, WORKER_MESSAGE,
     };
     use windows::Win32::UI::WindowsAndMessaging::WM_APP;
 
@@ -637,6 +663,7 @@ mod tests {
             APPBAR_REASSERT_MESSAGE,
             DEFERRED_OPERATION_MESSAGE,
             WATCH_SIGNAL_MESSAGE,
+            SHELL_CHANGE_MESSAGE,
         ];
         for (index, message) in reserved.iter().enumerate() {
             assert!(*message >= WM_APP && *message < 0xC000);

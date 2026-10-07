@@ -1,18 +1,18 @@
-//! The page of tiles, painted into the page layer. Each tile draws its plate,
-//! its icon box, its name and, wide, its line, laid out per size; a tile that
-//! cannot open dims its icon and says why; a `config.ini` launcher's tile wears
-//! a small lock. Icons from the app list arrive with it: until then an app
-//! shows its initial on a plate.
+//! One tile: its plate (pressed, held or at rest), its icon box, its name and,
+//! wide, its line, laid out per size; a tile that cannot open dims its icon
+//! and says why; a `config.ini` launcher's tile wears a small lock. An app's
+//! or a file's icon draws one pixel to one pixel once the device holds it,
+//! and the tile shows its initial on a plate until then.
 
 // -- Crate Imports --
 use crate::config::{BarStyle, StartItem, StartTile, TileSize};
 use crate::render::theme::Palette;
 use crate::render::{
-    Error as RenderError, Fill, LogicalRect, RenderContext, Shape, TextAlignment, TextStyle,
+    Error as RenderError, Fill, LogicalRect, RenderContext, TextAlignment, TextStyle,
 };
 use crate::ui::glyphs::glyph_set;
-use crate::ui::start::geometry::StartGeometry;
-use crate::ui::start::tiles::{is_shown, placements, tile_glyph, tile_line, tile_problem};
+use crate::ui::start::icons::tile_icon;
+use crate::ui::start::tiles::{tile_glyph, tile_line, tile_problem};
 use crate::ui::start::{Start, Target};
 
 /// A box at `(x, y)` in `tile`, `size` square.
@@ -36,39 +36,8 @@ pub(super) fn line(tile: LogicalRect, x: f32, y: f32, width: f32, height: f32) -
 }
 
 impl Start {
-    /// Paint the current page.
-    pub(super) fn draw_page(
-        &mut self,
-        context: &mut RenderContext<'_>,
-        palette: &Palette,
-    ) -> Result<(), RenderError> {
-        let body = StartGeometry::of(self.size).body;
-        let Some(page) = self.layout.pages.get(self.page) else {
-            return Ok(());
-        };
-        let page = page.clone();
-        if page.items.is_empty() {
-            return self.draw_empty_page(context, palette, body);
-        }
-        let clip = LogicalRect {
-            left: body.left - 8.0,
-            top: body.top - 8.0,
-            right: body.right + 8.0,
-            bottom: body.bottom,
-        };
-        context.with_clip(clip, |context| {
-            for (index, (item, placed)) in page.items.iter().zip(placements(&page)).enumerate() {
-                if !is_shown(placed, body) {
-                    continue;
-                }
-                let bounds = placed.bounds(body.left, body.top);
-                self.draw_item(context, palette, item, bounds, Target::Tile(index))?;
-            }
-            Ok(())
-        })
-    }
-
-    fn draw_item(
+    /// Draw `item` in `bounds`, as the control `target`.
+    pub(super) fn draw_item(
         &self,
         context: &mut RenderContext<'_>,
         palette: &Palette,
@@ -78,18 +47,7 @@ impl Start {
     ) -> Result<(), RenderError> {
         let size = item.size();
         let console = self.style == BarStyle::Console;
-        let shape = match (console, size) {
-            (false, TileSize::Small) => Shape::RoundedRect {
-                bounds,
-                radius: 6.0,
-            },
-            (false, _) => Shape::RoundedRect {
-                bounds,
-                radius: 8.0,
-            },
-            (true, TileSize::Small) => Shape::Chamfer { bounds, cut: 4.0 },
-            (true, _) => Shape::Chamfer { bounds, cut: 8.0 },
-        };
+        let shape = self.tile_shape(bounds, size);
         let pressed = self.pressed == Some(target);
         let rest = if console {
             palette.surface_raised
@@ -109,9 +67,9 @@ impl Start {
         }
         match item {
             StartItem::Tile(tile) => self.draw_tile(context, palette, tile, bounds)?,
-            StartItem::Folder { name, size, tiles } => {
-                self.draw_folder(context, palette, name, *size, tiles, bounds)?
-            }
+            StartItem::Folder {
+                name, size, tiles, ..
+            } => self.draw_folder(context, palette, name, *size, tiles, bounds)?,
         }
         if self.focus == Some(target) {
             let radius = if size == TileSize::Small { 6.0 } else { 8.0 };
@@ -120,21 +78,24 @@ impl Start {
         Ok(())
     }
 
-    fn draw_tile(
+    /// A tile's content, at its size.
+    pub(super) fn draw_tile(
         &self,
         context: &mut RenderContext<'_>,
         palette: &Palette,
         tile: &StartTile,
         bounds: LogicalRect,
     ) -> Result<(), RenderError> {
-        let problem = tile_problem(tile, &self.statuses);
+        let problem = tile_problem(tile, &self.statuses, &self.apps);
         let name_color = if problem.is_some() {
             palette.text_disabled
         } else {
             palette.text_primary
         };
-        let icon_alpha = if problem.is_some() { 0.4 } else { 1.0 };
+        let alpha = if problem.is_some() { 0.4 } else { 1.0 };
         let glyph = tile_glyph(tile);
+        let icon = tile_icon(tile);
+        let icon = icon.as_ref();
         let label = tile.label.as_str();
         match tile.size {
             TileSize::Small => {
@@ -143,7 +104,8 @@ impl Start {
                     palette,
                     glyph,
                     square(bounds, 8.0, 8.0, 24.0),
-                    icon_alpha,
+                    alpha,
+                    icon,
                 )?;
             }
             TileSize::Medium if problem.is_some() => {
@@ -152,20 +114,23 @@ impl Start {
                     palette,
                     glyph,
                     square(bounds, 28.0, 12.0, 32.0),
-                    icon_alpha,
+                    alpha,
+                    icon,
                 )?;
+                let name = line(bounds, 6.0, 46.0, 76.0, 16.0);
                 context.draw_text(
                     label,
                     TextStyle::Caption,
-                    line(bounds, 6.0, 46.0, 76.0, 16.0),
+                    name,
                     name_color,
                     TextAlignment::Center,
                 )?;
                 let status = self.styled(problem.unwrap_or_default());
+                let status_line = line(bounds, 6.0, 62.0, 76.0, 14.0);
                 context.draw_text(
                     &status,
                     TextStyle::Label,
-                    line(bounds, 6.0, 62.0, 76.0, 14.0),
+                    status_line,
                     palette.text_tertiary,
                     TextAlignment::Center,
                 )?;
@@ -176,12 +141,14 @@ impl Start {
                     palette,
                     glyph,
                     square(bounds, 28.0, 16.0, 32.0),
-                    icon_alpha,
+                    alpha,
+                    icon,
                 )?;
+                let name = line(bounds, 6.0, 58.0, 76.0, 16.0);
                 context.draw_text(
                     label,
                     TextStyle::Caption,
-                    line(bounds, 6.0, 58.0, 76.0, 16.0),
+                    name,
                     name_color,
                     TextAlignment::Center,
                 )?;
@@ -192,12 +159,14 @@ impl Start {
                     palette,
                     glyph,
                     square(bounds, 16.0, 16.0, 32.0),
-                    icon_alpha,
+                    alpha,
+                    icon,
                 )?;
+                let name = line(bounds, 60.0, 16.0, 112.0, 20.0);
                 context.draw_text(
                     label,
                     TextStyle::BodyStrong,
-                    line(bounds, 60.0, 16.0, 112.0, 20.0),
+                    name,
                     name_color,
                     TextAlignment::Leading,
                 )?;
@@ -216,12 +185,14 @@ impl Start {
                     palette,
                     glyph,
                     square(bounds, 16.0, 16.0, 24.0),
-                    icon_alpha,
+                    alpha,
+                    icon,
                 )?;
+                let name = line(bounds, 48.0, 18.0, 124.0, 20.0);
                 context.draw_text(
                     label,
                     TextStyle::BodyStrong,
-                    line(bounds, 48.0, 18.0, 124.0, 20.0),
+                    name,
                     name_color,
                     TextAlignment::Leading,
                 )?;
@@ -230,7 +201,8 @@ impl Start {
                     palette,
                     glyph,
                     square(bounds, 68.0, 72.0, 48.0),
-                    icon_alpha,
+                    alpha,
+                    icon,
                 )?;
                 if let Some(problem) = problem {
                     let status = self.styled(problem);

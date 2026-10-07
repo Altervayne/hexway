@@ -4,6 +4,7 @@
 //! worth probing.
 
 // -- Crate Imports --
+use super::apps::AppList;
 use super::flow::{Placed, flow, footprints};
 use super::{StartAction, StartRun, TileStatus};
 use crate::config::{StartItem, StartLayout, StartPage, StartTile, TileTarget};
@@ -68,9 +69,20 @@ pub(super) fn tile_line(tile: &StartTile) -> String {
 pub(super) fn tile_problem(
     tile: &StartTile,
     statuses: &[(String, TileStatus)],
+    apps: &AppList,
 ) -> Option<&'static str> {
     match &tile.target {
         None => Some("Unavailable"),
+        // Only a complete list may say an app is gone; the program its tile
+        // was pinned from, when the tile knows it, opens until that is gone too.
+        Some(TileTarget::App(name)) if apps.known && !installed(apps, name) => {
+            let program_found = tile.target_path.as_ref().is_some_and(|path| {
+                !statuses
+                    .iter()
+                    .any(|(probed, _)| probed.eq_ignore_ascii_case(path))
+            });
+            (!program_found).then_some("Not installed")
+        }
         Some(TileTarget::Path(path)) => {
             statuses
                 .iter()
@@ -84,10 +96,20 @@ pub(super) fn tile_problem(
     }
 }
 
-/// What activating a tile does.
-pub(super) fn activate(tile: &StartTile) -> StartAction {
+/// What activating a tile does. An app that is gone opens the program its
+/// tile was pinned from, when the tile knows it.
+pub(super) fn activate(tile: &StartTile, apps: &AppList) -> StartAction {
     match &tile.target {
         None => StartAction::None,
+        Some(TileTarget::App(name)) if apps.known && !installed(apps, name) => {
+            match &tile.target_path {
+                Some(path) => StartAction::Run(StartRun::Open {
+                    target: TileTarget::Path(path.clone()),
+                    label: tile.label.clone(),
+                }),
+                None => StartAction::None,
+            }
+        }
         Some(TileTarget::Command(_) | TileTarget::Routine(_)) => {
             StartAction::CannotRun(tile.label.clone())
         }
@@ -114,7 +136,15 @@ fn builtin_action(name: &str) -> Option<QuickAction> {
     }
 }
 
-/// Every path a tile opens, once, for probing.
+/// Whether the app list holds the app with `parsing_name`.
+fn installed(apps: &AppList, parsing_name: &str) -> bool {
+    apps.apps
+        .iter()
+        .any(|app| app.parsing_name.eq_ignore_ascii_case(parsing_name))
+}
+
+/// Every path a tile opens, once, for probing: a path tile's, and the program
+/// an app tile was pinned from.
 pub(super) fn paths_of(layout: &StartLayout) -> Vec<String> {
     let mut paths: Vec<String> = Vec::new();
     for page in &layout.pages {
@@ -124,15 +154,33 @@ pub(super) fn paths_of(layout: &StartLayout) -> Vec<String> {
                 StartItem::Folder { tiles, .. } => tiles.iter().collect(),
             };
             for tile in tiles {
-                if let Some(TileTarget::Path(path)) = &tile.target {
-                    if !paths.contains(path) {
-                        paths.push(path.clone());
-                    }
+                let path = match (&tile.target, &tile.target_path) {
+                    (Some(TileTarget::Path(path)), _) => path,
+                    (Some(TileTarget::App(_)), Some(path)) => path,
+                    _ => continue,
+                };
+                if !paths.contains(path) {
+                    paths.push(path.clone());
                 }
             }
         }
     }
     paths
+}
+
+/// A tile's box in DIPs, width by height.
+pub(super) fn box_size(size: crate::config::TileSize) -> (f32, f32) {
+    let (columns, rows) = size.cells();
+    let side =
+        |cells: u32| cells as f32 * super::flow::PITCH - (super::flow::PITCH - super::flow::CELL);
+    (side(columns), side(rows))
+}
+
+/// The icon side a lifted tile of `size` shows over a merge target, where it
+/// is drawn at half size, icon only.
+pub(super) fn merging_icon_side(size: crate::config::TileSize) -> f32 {
+    let (width, height) = box_size(size);
+    (width.min(height) / 4.0).round().max(12.0)
 }
 
 /// A page's placements, in its items' order.

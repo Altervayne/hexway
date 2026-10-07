@@ -36,7 +36,7 @@ impl Start {
         let geometry = StartGeometry::of(self.size);
         let scale = self.motion.scale;
         let mut layers = Vec::new();
-        let page_bounds = page_layer_bounds(geometry.body);
+        let page_bounds = page_layer_bounds(geometry.body, self.size.width);
         let showing_home = !self.in_results();
 
         // The pages.
@@ -74,11 +74,12 @@ impl Start {
         };
         layers.push(current.with_motion(motion));
         self.motion.page_dirty = false;
+        self.moving_layers(&mut layers);
 
         // The hover veils.
         let veil = self
             .hover_veil()
-            .filter(|_| showing_home && self.pressed.is_none());
+            .filter(|_| showing_home && self.pressed.is_none() && self.arrange.drag.is_none());
         self.motion.hover(veil);
         let changed = std::mem::take(&mut self.motion.veil_changed);
         let veil_spec = |key, veil: Veil, opacity_on: bool, motion| {
@@ -119,9 +120,13 @@ impl Start {
             ));
         }
 
-        // The power menu.
+        self.edge_layers(&mut layers, palette);
+        self.overlay_layers(&mut layers, palette);
+
+        // The power menu and a context menu.
+        let opened = std::mem::take(&mut self.motion.menu_opened);
+        self.context_layers(&mut layers, opened);
         if self.power_menu_open {
-            let opened = std::mem::take(&mut self.motion.menu_opened);
             let bounds = self.power_menu_bounds();
             let margin = super::draw::MENU_MARGIN;
             let layer = LogicalRect {
@@ -204,12 +209,13 @@ impl Start {
     }
 }
 
-/// The page layer: the grid body with room for the focus ring around it.
-pub(super) fn page_layer_bounds(body: LogicalRect) -> LogicalRect {
+/// The page layer: the grid body with room for the focus ring around it,
+/// and Start's full width for the page-flip zones in its side margins.
+pub(super) fn page_layer_bounds(body: LogicalRect, width: f32) -> LogicalRect {
     LogicalRect {
-        left: body.left - 8.0,
+        left: 0.0,
         top: body.top - 8.0,
-        right: body.right + 8.0,
+        right: width,
         bottom: body.bottom + 8.0,
     }
 }

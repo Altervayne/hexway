@@ -20,8 +20,9 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 use windows::Win32::UI::WindowsAndMessaging::{
     CS_HREDRAW, CS_VREDRAW, CreateWindowExW, DestroyWindow, GWLP_USERDATA, GetForegroundWindow,
     GetWindowLongPtrW, GetWindowRect, HWND_TOPMOST, IDC_ARROW, KillTimer, LoadCursorW,
-    RegisterClassExW, SW_HIDE, SW_SHOW, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SetForegroundWindow,
-    SetTimer, SetWindowLongPtrW, SetWindowPos, ShowWindow, WINDOW_EX_STYLE, WNDCLASSEXW, WS_POPUP,
+    RegisterClassExW, SW_HIDE, SW_SHOW, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOSIZE,
+    SWP_NOZORDER, SetForegroundWindow, SetTimer, SetWindowLongPtrW, SetWindowPos, ShowWindow,
+    WINDOW_EX_STYLE, WNDCLASSEXW, WS_POPUP,
 };
 use windows::core::{PCWSTR, w};
 
@@ -139,6 +140,25 @@ impl WindowHandle {
                 bounds.width(),
                 bounds.height(),
                 SWP_NOACTIVATE,
+            );
+        }
+    }
+
+    /// Move the window's top-left to `(left, top)` (physical screen pixels),
+    /// keeping its size and its place in the z-order, without activating it:
+    /// the dragged tile following the pointer.
+    pub fn move_origin(self, left: i32, top: i32) {
+        // SAFETY: `self.window` is a valid handle owned by this thread; the call
+        // only moves it.
+        unsafe {
+            let _ = SetWindowPos(
+                self.window,
+                None,
+                left,
+                top,
+                0,
+                0,
+                SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE,
             );
         }
     }

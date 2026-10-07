@@ -63,6 +63,19 @@ pub(super) fn take_rolling_backup(
     Ok(())
 }
 
+/// The newest rolling save point in the folder, if there is one.
+pub(super) fn newest_rolling_backup(
+    backup_directory: &Path,
+) -> io::Result<Option<std::path::PathBuf>> {
+    if !backup_directory.is_dir() {
+        return Ok(None);
+    }
+    let newest = list_save_points(backup_directory)?
+        .into_iter()
+        .max_by_key(|(seconds, _)| *seconds);
+    Ok(newest.map(|(_, name)| backup_directory.join(name)))
+}
+
 /// Every rolling save point in the folder, as its stamp in seconds and its file
 /// name. A folder with a save point's name is not one, and a read-only save
 /// point is pinned.
@@ -97,9 +110,15 @@ pub(super) fn backup_name(seconds_since_epoch: u64) -> String {
 
 /// The moment a save-point name stands for, or `None` for any other name.
 fn parse_backup_name(name: &str) -> Option<u64> {
-    let stamp = name
-        .strip_prefix(BACKUP_PREFIX)?
-        .strip_suffix(BACKUP_SUFFIX)?;
+    parse_utc_stamp(
+        name.strip_prefix(BACKUP_PREFIX)?
+            .strip_suffix(BACKUP_SUFFIX)?,
+    )
+}
+
+/// The moment a `YYYYMMDDTHHMMSSZ` stamp stands for, or `None` for any other
+/// text.
+pub(super) fn parse_utc_stamp(stamp: &str) -> Option<u64> {
     let bytes = stamp.as_bytes();
     let is_stamp_shape = bytes.len() == 16
         && bytes[8] == b'T'

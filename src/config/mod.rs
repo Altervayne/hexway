@@ -35,22 +35,34 @@ pub use config_file::ConfigFile;
 pub use config_file::ScreenSection;
 pub use diagnostic::AccentRefusal;
 pub use docking::DockEdge;
+#[cfg(test)]
+pub use look::LookLayer;
 pub use look::{
     AccentSeed, BarForm, BarStyle, BarWidth, CuratedAccent, Detail, Details, LookKey, LookPreset,
 };
-#[cfg(test)]
-pub use look::LookLayer;
 pub use resolve::{
     EffectiveBar, EffectiveLook, EffectiveSettings, ScreenFacts, kept_bar_message, resolve,
 };
-pub use start::{
-    HotkeyChord, HotkeyKey, HotkeySetting, StartItem, StartLayout, StartPage, StartTile, TileSize,
-    TileTarget, launcher_named, resolve_start_layout,
-};
+pub use settings::BackupPin;
 pub use settings::{
-    Committed, DiskChange, Edit, SaveFailed, SaveOutcome, SaveSnapshot, SettingsPaths,
-    SettingsSession, SettingsStore, StoreSource, read_settings_bytes, save_snapshot,
+    Committed, DiskChange, Edit, EditRefused, History, SaveFailed, SaveOutcome, SaveSnapshot,
+    SettingsPaths, SettingsSession, SettingsStore, Step, StepDirection, StoreSource,
+    KeptContent, keep_copy, plan_step, read_settings_bytes, save_snapshot,
 };
+#[cfg(test)]
+pub use start::IdSource;
+pub use start::{
+    ArrangeRefusal, CellPlacement, GRID_COLUMNS, GRID_ROWS, HotkeyChord, HotkeyKey, HotkeySetting,
+    ItemAddress, LayoutEdit, PageAddress, StartItem, StartLayout, StartPage, StartTile,
+    SystemIdSource, TileSize, TileTarget, arrange, flow_cells, launcher_named,
+    resolve_start_layout,
+};
+
+/// A store read from `text`, for the tests of the layers above.
+#[cfg(test)]
+pub fn store_from_text(text: &str) -> SettingsStore {
+    SettingsStore::from_bytes(Some(text.as_bytes()), &mut Vec::new()).expect("the fixture decodes")
+}
 
 // -- Crate Imports --
 use diagnostic::{FilePolicy, report_lines};
@@ -232,6 +244,7 @@ pub fn settings_changed_on_disk(
     if let DiskChange::Reloaded {
         committed,
         dropped_edits,
+        ..
     } = &change
     {
         let replay = if committed.snapshot.is_some() {
@@ -241,11 +254,19 @@ pub fn settings_changed_on_disk(
         };
         eprintln!("hexway: settings.ini changed outside Hexway; reloaded it{replay}");
         print_report(SETTINGS_FILE_NAME, FilePolicy::SettingsFile, diagnostics);
-        for (edit, refused) in dropped_edits {
-            eprintln!(
-                "hexway: the change to {} was not kept: {refused}",
-                edit.key().name()
-            );
+        let emptied = dropped_edits
+            .iter()
+            .filter(|(_, refused)| *refused == EditRefused::FileEmptied)
+            .count();
+        if emptied > 0 {
+            let refused = EditRefused::FileEmptied;
+            eprintln!("hexway: {emptied} unsaved change(s) were not kept: {refused}");
+        }
+        for (operation, refused) in dropped_edits {
+            if *refused != EditRefused::FileEmptied {
+                let subject = operation.subject();
+                eprintln!("hexway: the change to {subject} was not kept: {refused}");
+            }
         }
     }
     change
@@ -265,7 +286,7 @@ fn print_report(file_name: &str, policy: FilePolicy, diagnostics: Vec<diagnostic
 #[cfg(test)]
 mod tests {
     use super::scratch::ScratchDirectory;
-    use super::{ConfigFile, StoreSource, load, load_settings, reload_config_file, SettingsPaths};
+    use super::{ConfigFile, SettingsPaths, StoreSource, load, load_settings, reload_config_file};
 
     // Each file holds one concern of the loader; the cap counts the lines above a
     // file's test module, for every `.rs` file under this directory.
@@ -313,7 +334,10 @@ mod tests {
                     .flat_map(|character| (character as u32).to_le_bytes()),
             )
             .collect();
-        assert_eq!(load(&scratch.write("config.ini", &bytes)).0, ConfigFile::default());
+        assert_eq!(
+            load(&scratch.write("config.ini", &bytes)).0,
+            ConfigFile::default()
+        );
     }
 
     #[test]
@@ -344,12 +368,27 @@ mod tests {
     fn a_live_reload_applies_what_startup_applies_first_copy_winning() {
         let cases: [(&str, &[u8]); 7] = [
             ("duplicate key", b"[look]\nform = islands\nform = docked\n"),
-            ("duplicate section", b"[look]\nform = islands\n[LOOK]\nform = docked\n"),
-            ("entry before any header", b"; top\nform = docked\n[look]\nform = islands\n"),
-            ("damage in a comment", b"# caf\xE9\n[look]\nform = islands\n"),
+            (
+                "duplicate section",
+                b"[look]\nform = islands\n[LOOK]\nform = docked\n",
+            ),
+            (
+                "entry before any header",
+                b"; top\nform = docked\n[look]\nform = islands\n",
+            ),
+            (
+                "damage in a comment",
+                b"# caf\xE9\n[look]\nform = islands\n",
+            ),
             ("unknown key", b"[look]\nform = islands\nfrom = docked\n"),
-            ("retired section", b"[bar]\nthickness_logical_pixels = 40\n[look]\nform = islands\n"),
-            ("broken line outside any section", b"garbage\n[look]\nform = islands\n"),
+            (
+                "retired section",
+                b"[bar]\nthickness_logical_pixels = 40\n[look]\nform = islands\n",
+            ),
+            (
+                "broken line outside any section",
+                b"garbage\n[look]\nform = islands\n",
+            ),
         ];
         for (name, bytes) in cases {
             let (startup, _) = {
@@ -381,7 +420,10 @@ mod tests {
         let bytes = b"; mine\n[look]\nform = islands\nthickness = 300\n".to_vec();
         std::fs::create_dir_all(paths.settings_file.parent().unwrap()).unwrap();
         std::fs::write(&paths.settings_file, &bytes).unwrap();
-        let modified = std::fs::metadata(&paths.settings_file).unwrap().modified().unwrap();
+        let modified = std::fs::metadata(&paths.settings_file)
+            .unwrap()
+            .modified()
+            .unwrap();
 
         let mut session = load_settings(Some(&paths));
         let config_file = ConfigFile::default();
@@ -397,7 +439,9 @@ mod tests {
                 is_primary: true,
             }],
         ] {
-            super::resolve(session.store().look(), &config_file, &screens, |_, _, _| Ok(()));
+            super::resolve(session.store().look(), &config_file, &screens, |_, _, _| {
+                Ok(())
+            });
         }
         assert!(matches!(
             super::settings_changed_on_disk(&mut session, Some(bytes.clone())),
@@ -405,7 +449,10 @@ mod tests {
         ));
 
         assert_eq!(std::fs::read(&paths.settings_file).unwrap(), bytes);
-        let still = std::fs::metadata(&paths.settings_file).unwrap().modified().unwrap();
+        let still = std::fs::metadata(&paths.settings_file)
+            .unwrap()
+            .modified()
+            .unwrap();
         assert_eq!(still, modified);
         assert!(!paths.backup_directory.unwrap().exists());
     }
@@ -420,7 +467,10 @@ mod tests {
             load_settings(Some(&paths)).store().source(),
             StoreSource::FailedToLoad
         );
-        assert_eq!(load_settings(None).store().source(), StoreSource::Unavailable);
+        assert_eq!(
+            load_settings(None).store().source(),
+            StoreSource::Unavailable
+        );
     }
 
     #[test]

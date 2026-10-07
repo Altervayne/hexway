@@ -30,6 +30,8 @@ pub enum Presence {
     },
     /// From where it is now to invisible.
     FadeOut(Timing),
+    /// Shown at once, at this opacity.
+    Rest(f32),
 }
 
 /// The root visual's opacity and offset objects, and where each is going.
@@ -86,6 +88,7 @@ impl PresenceObjects {
             Presence::Hidden => (0.0, 0.0, LogicalPoint { x: 0.0, y: 0.0 }, instant),
             Presence::ShowFrom { offset, timing } => (current, 1.0, offset, timing),
             Presence::FadeOut(timing) => (current, 0.0, LogicalPoint { x: 0.0, y: 0.0 }, timing),
+            Presence::Rest(opacity) => (opacity, opacity, LogicalPoint { x: 0.0, y: 0.0 }, instant),
         };
         let timing = motion_scale.apply(timing);
         let scale = DpiScale::from_dots_per_inch(dpi);

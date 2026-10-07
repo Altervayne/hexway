@@ -20,7 +20,9 @@ mod environment;
 mod folder_watch;
 mod held_chord;
 mod hotkey;
+mod image_pixels;
 mod input;
+mod installed_apps;
 mod key_decode;
 mod launch;
 mod message_loop;
@@ -32,6 +34,8 @@ mod path_probe;
 mod reassert_budget;
 mod session;
 mod session_end;
+mod shell_change;
+mod shell_icon;
 mod system_event;
 mod window;
 mod window_roles;
@@ -43,7 +47,12 @@ pub use com::ComApartment;
 pub use folder_watch::{FolderWatcher, WatchedChanges};
 pub use held_chord::forget_hotkey_chord;
 pub use hotkey::{HotkeyError, HotkeyRegistration};
-pub use input::{Key, KeyEvent, MouseButton, MouseEvent, PhysicalPoint};
+pub use image_pixels::ImagePixels;
+pub use input::{
+    Key, KeyEvent, KeyModifiers, MouseButton, MouseEvent, PhysicalPoint, PointerKind,
+    PointerModifiers,
+};
+pub use installed_apps::{EnumerationEnd, InstalledApp, enumerate_installed_apps};
 pub use launch::{LaunchOutcome, LaunchRequest, LaunchWindow, launch};
 pub use message_loop::{
     CloseSource, WakeupPostError, WindowEventHandler, WorkerMessage, WorkerPoster, request_exit,
@@ -57,12 +66,13 @@ pub use motion_settings::{animations_enabled, caret_blink_half_period};
 pub use path_probe::{PathPresence, probe_path};
 pub use session::{lock_workstation, sign_out};
 pub use session_end::set_session_end_action;
+pub use shell_change::ShellChangeRegistration;
+pub use shell_icon::{IconPass, IconResult, IconSource, shell_icon};
 pub use system_event::SystemEvent;
-pub use window::{
-    PhysicalSize, TimerId, Window, WindowHandle, enable_per_monitor_dpi_awareness,
-};
+pub use window::{PhysicalSize, TimerId, Window, WindowHandle, enable_per_monitor_dpi_awareness};
 pub use window_roles::{
-    create_bar_window, create_host_window, create_popup_window, create_shadow_window,
+    create_bar_window, create_drag_window, create_host_window, create_popup_window,
+    create_shadow_window,
 };
 
 // ##############

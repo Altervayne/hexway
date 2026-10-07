@@ -1,58 +1,44 @@
 //! The settings session: the one path every in-app change to `settings.ini`
 //! takes, and the one path every change found on disk takes. A commit applies a
-//! step of edits to the store, all or none, and hands back a snapshot to save
-//! when saving is allowed. When the disk changed under the session, the disk
-//! wins and the edits not yet saved replay on top, so neither a hand edit nor an
-//! in-app click is lost. Hexway's own writes are recognised by their bytes and
-//! reload nothing.
+//! step of operations to the store, all or none, and hands back a snapshot to
+//! save when saving is allowed, with what each operation changed for undo.
+//! When the disk changed under the session, the disk wins and the operations
+//! not yet saved replay on top, so neither a hand edit nor an in-app click is
+//! lost. Hexway's own writes are recognised by their bytes and reload nothing.
+//! A pinned save point a step calls for rides on every snapshot until a save
+//! lands, so a later snapshot that replaces it in the writer still carries it.
 
 // -- Crate Imports --
 use super::edit::{Edit, EditRefused};
+use super::operation::{Change, StoreOperation};
+use super::pinned_backup::BackupPin;
 use super::save::{SaveRefused, SaveSnapshot};
+pub use super::session_change::{Committed, DiskChange, KeptContent};
 use super::store::{SettingsStore, StoreSource};
 use crate::config::diagnostic::Diagnostic;
+
+/// A step that removes this many records or more pins a save point.
+const LARGE_DELETE_RECORDS: usize = 10;
 
 // ###########
 // # Session #
 // ###########
 
-/// What a commit produced: the snapshot to hand to the writer, and the reason
-/// saving is refused the first time that reason comes up.
-#[derive(Debug, Default)]
-pub struct Committed {
-    pub snapshot: Option<SaveSnapshot>,
-    pub refused: Option<SaveRefused>,
-}
-
-/// What bytes found on disk meant.
-#[derive(Debug)]
-pub enum DiskChange {
-    /// The bytes are the ones Hexway last loaded or wrote: nothing changed.
-    Unchanged,
-    /// The bytes are a snapshot Hexway handed to the writer: its own save.
-    OwnWrite,
-    /// The bytes do not decode. The last store read stays in use, and nothing
-    /// is saved over the file until it reads again.
-    Unreadable { reason: String },
-    /// The file changed outside Hexway and was reloaded. Edits not yet saved
-    /// were replayed; any that no longer apply were dropped.
-    Reloaded {
-        committed: Committed,
-        dropped_edits: Vec<(Edit, EditRefused)>,
-    },
-}
-
-/// The live settings store, its unsaved edits, and what Hexway knows of the file
-/// on disk.
+/// The live settings store, its unsaved operations, and what Hexway knows of
+/// the file on disk.
 pub struct SettingsSession {
     store: SettingsStore,
-    /// Edits applied but not yet known to be on disk, with their step's revision.
-    unsaved: Vec<(u64, Edit)>,
+    /// Operations applied but not yet known to be on disk, with their step's
+    /// revision.
+    unsaved: Vec<(u64, StoreOperation)>,
     /// The bytes last loaded or written, `None` when there was no file.
     baseline: Option<Vec<u8>>,
     /// Snapshots handed to the writer and not yet reported saved.
     in_flight: Vec<(u64, Vec<u8>)>,
     next_revision: u64,
+    /// Pinned save points owed, each with the first revision that called for
+    /// it: a save of that revision or a later one takes it.
+    pending_pins: Vec<(BackupPin, u64)>,
     /// Whether a save point can be kept, without which nothing is saved.
     backups_available: bool,
     /// Whether the file on disk no longer decodes, so it must not be saved over.
@@ -67,12 +53,20 @@ impl SettingsSession {
         baseline: Option<Vec<u8>>,
         backups_available: bool,
     ) -> SettingsSession {
+        // A file that loaded empty may be a truncation: the first save keeps
+        // the last save point that held anything.
+        let pending_pins = if baseline.is_some() && store.is_blank() {
+            vec![(BackupPin::BeforeEmpty, 1)]
+        } else {
+            Vec::new()
+        };
         SettingsSession {
             store,
             unsaved: Vec::new(),
             baseline,
             in_flight: Vec::new(),
             next_revision: 1,
+            pending_pins,
             backups_available,
             disk_unreadable: false,
             reported_refusals: Vec::new(),
@@ -83,26 +77,54 @@ impl SettingsSession {
         &self.store
     }
 
-    /// Apply one step, all of its edits or none, returning the snapshot to save
-    /// when saving is allowed. A refused edit leaves the store as it was.
+    /// Apply typed look edits as one step.
     pub fn commit(&mut self, edits: &[Edit]) -> Result<Committed, EditRefused> {
-        let mut store = self
-            .store
-            .with_edit(*edits.first().ok_or(EditRefused::InvalidValue)?)?;
-        for edit in &edits[1..] {
-            store = store.with_edit(*edit)?;
+        let operations: Vec<StoreOperation> = edits.iter().map(|edit| edit.operation()).collect();
+        self.commit_operations(&operations, None)
+    }
+
+    /// Apply one step, all of its operations or none, returning what changed
+    /// and the snapshot to save when saving is allowed. A refused operation
+    /// leaves the store as it was; a step that changed nothing saves nothing.
+    /// `pin` is a save point the step calls for; a step that removes many
+    /// records calls for one of its own.
+    pub fn commit_operations(
+        &mut self,
+        operations: &[StoreOperation],
+        pin: Option<BackupPin>,
+    ) -> Result<Committed, EditRefused> {
+        if operations.is_empty() {
+            return Err(EditRefused::InvalidValue);
+        }
+        let (store, changes) = self.store.with_operations(operations)?;
+        if changes.is_empty() {
+            return Ok(Committed::default());
         }
         self.store = store;
         let revision = self.next_revision;
         self.next_revision += 1;
-        self.unsaved
-            .extend(edits.iter().map(|edit| (revision, *edit)));
-        Ok(self.snapshot(revision))
+        self.unsaved.extend(
+            operations
+                .iter()
+                .map(|operation| (revision, operation.clone())),
+        );
+        let removed_records = changes
+            .iter()
+            .filter(|change| matches!(change, Change::Record { after: None, .. }))
+            .count();
+        let large = (removed_records >= LARGE_DELETE_RECORDS).then_some(BackupPin::LargeDelete);
+        for pin in pin.into_iter().chain(large) {
+            self.pending_pins.push((pin, revision));
+        }
+        let mut committed = self.snapshot(revision);
+        committed.changes = changes;
+        Ok(committed)
     }
 
     /// The writer put `bytes` on disk for `revision`: that is the new baseline,
-    /// and every edit up to it is saved. A save a reload has already overtaken
-    /// leaves the baseline alone: the disk moved past those bytes.
+    /// and every operation up to it is saved, with every save point it owed. A
+    /// save a reload has already overtaken leaves the baseline alone: the disk
+    /// moved past those bytes.
     pub fn saved(&mut self, revision: u64, bytes: Vec<u8>) {
         let handed = (revision, bytes);
         if !self.in_flight.contains(&handed) && self.baseline.as_ref() != Some(&handed.1) {
@@ -110,15 +132,17 @@ impl SettingsSession {
         }
         self.baseline = Some(handed.1);
         self.unsaved
-            .retain(|(edit_revision, _)| *edit_revision > revision);
+            .retain(|(operation_revision, _)| *operation_revision > revision);
         self.in_flight
             .retain(|(snapshot_revision, _)| *snapshot_revision > revision);
+        self.pending_pins.retain(|(_, first)| *first > revision);
     }
 
     /// The file holds `bytes` now (`None`: it was deleted). Hexway's own bytes
     /// change nothing; anything else reloads the store from them and replays
-    /// the unsaved edits on top. A deleted file reloads as an empty one, so only
-    /// the replayed edits are saved into it.
+    /// the unsaved operations on top. A deleted file reloads as an empty one,
+    /// so only the replayed operations are saved into it, and what it held is
+    /// handed back to keep.
     pub(in crate::config) fn changed_on_disk(
         &mut self,
         bytes: Option<Vec<u8>>,
@@ -151,17 +175,29 @@ impl SettingsSession {
         };
         self.disk_unreadable = false;
         let mut dropped_edits = Vec::new();
-        self.unsaved
-            .retain(|(_, edit)| match store.with_edit(*edit) {
-                Ok(replayed) => {
+        // A file that loads blank may be a truncation: what it held is kept,
+        // and the unsaved changes are not replayed into it as a fragment of a
+        // layout.
+        let emptied = bytes.is_none() || store.is_blank();
+        if bytes.is_some() && store.is_blank() {
+            let emptied = self.unsaved.drain(..);
+            dropped_edits
+                .extend(emptied.map(|(_, operation)| (operation, EditRefused::FileEmptied)));
+        }
+        self.unsaved.retain(|(_, operation)| {
+            match store.with_operations(std::slice::from_ref(operation)) {
+                Ok((replayed, _)) => {
                     store = replayed;
                     true
                 }
                 Err(refused) => {
-                    dropped_edits.push((*edit, refused));
+                    dropped_edits.push((operation.clone(), refused));
                     false
                 }
-            });
+            }
+        });
+        let held = self.baseline.take().filter(|_| emptied);
+        let kept_content = KeptContent::of(held, bytes.is_none());
         self.store = store;
         self.baseline = bytes;
         self.in_flight.clear();
@@ -172,13 +208,15 @@ impl SettingsSession {
         DiskChange::Reloaded {
             committed,
             dropped_edits,
+            kept_content,
+            emptied,
         }
     }
 
-    /// The snapshot of the edits not yet known to be on disk, or nothing when
-    /// there are none. A save that found the file changed and reloaded nothing
-    /// (it was Hexway's own earlier write) leaves later edits unsaved; this
-    /// hands them to the writer again.
+    /// The snapshot of the operations not yet known to be on disk, or nothing
+    /// when there are none. A save that found the file changed and reloaded
+    /// nothing (it was Hexway's own earlier write) leaves later operations
+    /// unsaved; this hands them to the writer again.
     pub fn snapshot_unsaved(&mut self) -> Committed {
         match self.unsaved.last() {
             Some((revision, _)) => self.snapshot(*revision),
@@ -187,7 +225,9 @@ impl SettingsSession {
     }
 
     /// The snapshot of the store as of `revision`, or the refusal to save it.
-    /// A store already identical to the disk is not written at all.
+    /// A store identical to the disk is not written, unless the writer still
+    /// holds an older snapshot: then it supersedes that one, so an undo that
+    /// lands before the save is never overtaken by the change it undid.
     fn snapshot(&mut self, revision: u64) -> Committed {
         if let Some(refused) = self.save_refusal() {
             let is_new = !self.reported_refusals.contains(&refused);
@@ -195,24 +235,31 @@ impl SettingsSession {
                 self.reported_refusals.push(refused.clone());
             }
             return Committed {
-                snapshot: None,
                 refused: is_new.then_some(refused),
+                ..Committed::default()
             };
         }
         let bytes = self.store.serialise();
-        if self.baseline.as_ref() == Some(&bytes) {
+        if self.baseline.as_ref() == Some(&bytes) && self.in_flight.is_empty() {
             self.saved(revision, bytes);
             return Committed::default();
         }
         self.in_flight.push((revision, bytes.clone()));
+        let mut pins: Vec<BackupPin> = Vec::new();
+        for (pin, _) in &self.pending_pins {
+            if !pins.contains(pin) {
+                pins.push(*pin);
+            }
+        }
         Committed {
             snapshot: Some(SaveSnapshot {
                 revision,
                 bytes,
                 lines: self.store.line_texts(),
                 baseline: self.baseline.clone(),
+                pins,
             }),
-            refused: None,
+            ..Committed::default()
         }
     }
 
@@ -253,6 +300,7 @@ mod tests {
     use super::{Committed, DiskChange, SettingsSession};
     use crate::config::look::{BarForm, BarStyle, LookPreset};
     use crate::config::settings::edit::{Edit, EditRefused};
+    use crate::config::settings::operation::StoreOperation;
     use crate::config::settings::save::SaveRefused;
     use crate::config::settings::store::{SettingsStore, StoreSource};
 
@@ -261,11 +309,12 @@ mod tests {
         SettingsSession::new(store, Some(bytes.to_vec()), true)
     }
 
-    fn reloaded(change: DiskChange) -> (Committed, Vec<(Edit, EditRefused)>) {
+    fn reloaded(change: DiskChange) -> (Committed, Vec<(StoreOperation, EditRefused)>) {
         match change {
             DiskChange::Reloaded {
                 committed,
                 dropped_edits,
+                ..
             } => (committed, dropped_edits),
             other => panic!("expected a reload, got {other:?}"),
         }
@@ -390,7 +439,7 @@ mod tests {
         assert_eq!(
             dropped,
             [(
-                Edit::Form(BarForm::Islands),
+                Edit::Form(BarForm::Islands).operation(),
                 EditRefused::SectionFaulted { header_line: 1 }
             )]
         );

@@ -61,6 +61,11 @@ pub(in crate::config) fn is_start_record_name(name: &str) -> bool {
     start_class_of(name).is_some()
 }
 
+/// The class token of a Start record name, such as `tile`.
+pub(in crate::config) fn record_class_token(name: &str) -> Option<&'static str> {
+    start_class_of(name).map(StartClass::token)
+}
+
 // ###############
 // # Record name #
 // ###############

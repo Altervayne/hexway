@@ -81,6 +81,7 @@ impl AppState {
             self.mark_start_open_on(previous, false);
         }
         self.drain_work_results();
+        self.refresh_stale_app_list();
 
         let content = self.start_content(device_name.as_deref());
         let instance = &mut self.start;
@@ -97,6 +98,9 @@ impl AppState {
         instance
             .start
             .set_motion(self.motion_scale, self.caret_blink);
+        instance
+            .start
+            .set_history(self.start_history.can_undo(), self.start_history.can_redo());
         instance.closing = false;
 
         // Place both windows while still hidden.
@@ -164,6 +168,7 @@ impl AppState {
         }
         let paths = self.start.start.tile_paths();
         self.request_probe(paths);
+        self.request_wanted_icons();
     }
 
     /// Where the hotkey opens Start: at the Start button of the bar on the

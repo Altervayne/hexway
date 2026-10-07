@@ -3,7 +3,7 @@
 //! scene animates rather than only sets. The scene itself is built in `layers`.
 
 // -- Std Imports --
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 // -- Crate Imports --
 use crate::render::{LogicalRect, MotionScale};
@@ -30,6 +30,24 @@ pub(super) struct Motion {
     pub(super) veil_changed: bool,
     pub(super) menu_dirty: bool,
     pub(super) menu_opened: bool,
+    /// Tiles sliding to new places, until the reflow ends.
+    pub(super) reflow: Vec<ReflowTile>,
+    pub(super) reflow_until: Option<Instant>,
+    /// A reflow to start in the next scene.
+    pub(super) reflow_started: bool,
+    /// The overlay (a folder's panel) opened, to fade in.
+    pub(super) overlay_opened: bool,
+    pub(super) overlay_dirty: bool,
+    /// A flight home to start in the next scene.
+    pub(super) flight_started: bool,
+}
+
+/// A tile sliding from where it was drawn to where it is now.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct ReflowTile {
+    pub(super) item: usize,
+    pub(super) from: LogicalRect,
+    pub(super) to: LogicalRect,
 }
 
 /// Where a veil sits and how strong it is.
@@ -58,6 +76,12 @@ impl Default for Motion {
             veil_changed: false,
             menu_dirty: false,
             menu_opened: false,
+            reflow: Vec::new(),
+            reflow_until: None,
+            reflow_started: false,
+            overlay_opened: false,
+            overlay_dirty: false,
+            flight_started: false,
         }
     }
 }
@@ -71,6 +95,33 @@ impl Motion {
         self.old_page = None;
         self.veil = None;
         self.old_veil = None;
+        self.reflow.clear();
+        self.reflow_until = None;
+    }
+
+    /// Slide `tiles` until `until`; with none, any reflow under way ends.
+    pub(super) fn start_reflow(&mut self, tiles: Vec<ReflowTile>, until: Instant) {
+        if tiles.is_empty() {
+            return;
+        }
+        self.reflow = tiles;
+        self.reflow_until = Some(until);
+        self.reflow_started = true;
+        self.page_dirty = true;
+    }
+
+    /// End a reflow whose time is up.
+    pub(super) fn end_reflow_by(&mut self, now: Instant) {
+        if self.reflow_until.is_some_and(|until| now >= until) {
+            self.reflow.clear();
+            self.reflow_until = None;
+            self.page_dirty = true;
+        }
+    }
+
+    pub(super) fn overlay_changed(&mut self, opened: bool) {
+        self.overlay_dirty = true;
+        self.overlay_opened |= opened;
     }
 
     pub(super) fn key_pressed(&mut self) {

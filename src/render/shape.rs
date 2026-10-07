@@ -178,6 +178,11 @@ pub enum Fill {
         top: Color,
         bottom: Color,
     },
+    /// Left to right across the shape: a fade toward one side.
+    HorizontalGradient {
+        left: Color,
+        right: Color,
+    },
 }
 
 // ##########

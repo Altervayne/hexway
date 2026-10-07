@@ -4,9 +4,14 @@
 //! query can block too. Results come back through its outcome queue, drained
 //! on every signal and on every Start open.
 
+// -- Std Imports --
+use std::sync::atomic::AtomicBool;
+
 // -- Crate Imports --
 use super::AppState;
-use crate::app::request_worker::{OutcomeQueue, RequestWorker, outcome_queue, take_outcomes};
+use crate::app::request_worker::{
+    OutcomeQueue, RequestWorker, ServeOrder, outcome_queue, take_outcomes,
+};
 use crate::error::Error;
 use crate::platform::{
     LaunchOutcome, LaunchRequest, PathPresence, SystemEvent, launch, probe_path,
@@ -42,7 +47,7 @@ pub(in crate::app) struct Launcher {
     pub(in crate::app) outcomes: OutcomeQueue<LauncherOutcome>,
 }
 
-fn serve(request: LauncherRequest) -> LauncherOutcome {
+fn serve(request: LauncherRequest, _stop: &AtomicBool) -> LauncherOutcome {
     match request {
         LauncherRequest::Launch { label, request } => LauncherOutcome::Launched {
             outcome: launch(&request),
@@ -71,6 +76,7 @@ impl AppState {
         let poster = self.host.handle().worker_poster();
         let worker = RequestWorker::spawn(
             "launcher",
+            ServeOrder::InOrder,
             std::sync::Arc::clone(&outcomes),
             move || {
                 if let Err(error) = poster.post_signal(SystemEvent::WorkResultsReady) {

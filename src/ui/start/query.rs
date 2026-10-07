@@ -17,6 +17,14 @@ pub(super) struct Query {
 }
 
 impl Query {
+    /// A field holding `text`, all of it selected, so typing replaces it.
+    pub(super) fn with_text(text: &str) -> Query {
+        let mut query = Query::default();
+        query.insert(text);
+        query.select_all();
+        query
+    }
+
     pub(super) fn text(&self) -> &str {
         &self.text
     }

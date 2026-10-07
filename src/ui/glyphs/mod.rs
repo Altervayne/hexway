@@ -1,6 +1,7 @@
 //! The glyphs: the Hexway mark, drawn from shapes, and the stroked glyph set.
 
 // Submodules.
+pub(super) mod glyph_edit;
 pub(super) mod glyph_set;
 mod mark;
 

@@ -6,13 +6,14 @@
 
 // -- Windows Imports --
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_MENU};
 use windows::Win32::UI::WindowsAndMessaging::{
-    WM_CAPTURECHANGED, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEMOVE,
-    WM_MOUSEWHEEL, WM_RBUTTONDOWN, WM_RBUTTONUP,
+    GetMessageExtraInfo, WM_CAPTURECHANGED, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN,
+    WM_MBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONDOWN, WM_RBUTTONUP,
 };
 
 // -- Crate Imports --
-use super::input::{MouseButton, MouseEvent, PhysicalPoint};
+use super::input::{MouseButton, MouseEvent, PhysicalPoint, PointerKind, PointerModifiers};
 use super::window::{arm_mouse_leave_tracking, capture_mouse, disarm_mouse_leave_tracking};
 
 /// `WM_MOUSELEAVE`, defined locally. Its `windows` binding lives behind a
@@ -20,11 +21,19 @@ use super::window::{arm_mouse_leave_tracking, capture_mouse, disarm_mouse_leave_
 /// stable part of the Win32 message ABI the window procedure receives.
 pub(super) const WM_MOUSELEAVE: u32 = 0x02A3;
 
-// The button bits of a mouse message's `wParam`, defined locally: their
-// bindings need a feature this crate does not pull in.
+// The button and modifier bits of a mouse message's `wParam`, defined
+// locally: their bindings need a feature this crate does not pull in.
 const MK_LBUTTON: usize = 0x0001;
 const MK_RBUTTON: usize = 0x0002;
+const MK_SHIFT: usize = 0x0004;
+const MK_CONTROL: usize = 0x0008;
 const MK_MBUTTON: usize = 0x0010;
+
+// The documented signature `GetMessageExtraInfo` carries on a mouse message
+// the system made from a pen or a finger, and the bit that says a finger.
+const PEN_OR_TOUCH_MASK: usize = 0xFFFF_FF00;
+const PEN_OR_TOUCH_SIGNATURE: usize = 0xFF51_5700;
+const TOUCH_BIT: usize = 0x80;
 
 /// What a mouse message delivers, and whether the capture goes after it.
 pub(super) struct DecodedMouse {
@@ -72,12 +81,15 @@ pub(super) fn decode_mouse_message(
             only(MouseEvent::Pressed {
                 button: button_of(message),
                 position,
+                modifiers: modifiers_of(wparam.0),
+                kind: pointer_kind(),
             })
         }
         WM_LBUTTONUP | WM_RBUTTONUP | WM_MBUTTONUP => DecodedMouse {
             event: Some(MouseEvent::Released {
                 button: button_of(message),
                 position,
+                modifiers: modifiers_of(wparam.0),
             }),
             release_capture_after: wparam.0 & (MK_LBUTTON | MK_RBUTTON | MK_MBUTTON) == 0,
         },
@@ -85,6 +97,7 @@ pub(super) fn decode_mouse_message(
             // The signed movement is the high word of `wparam`.
             delta: (wparam.0 >> 16) as i16 as i32,
             position,
+            modifiers: modifiers_of(wparam.0),
         }),
         WM_MOUSELEAVE => {
             disarm_mouse_leave_tracking(window);
@@ -99,6 +112,35 @@ pub(super) fn decode_mouse_message(
             event: None,
             release_capture_after: false,
         },
+    }
+}
+
+/// The modifiers a mouse message carries: Shift and Ctrl from its `wparam`,
+/// Alt from the key state as of the message.
+fn modifiers_of(wparam: usize) -> PointerModifiers {
+    // SAFETY: reads this thread's key state as of the message being processed.
+    let alt = unsafe { GetKeyState(i32::from(VK_MENU.0)) } < 0;
+    PointerModifiers {
+        shift: wparam & MK_SHIFT != 0,
+        control: wparam & MK_CONTROL != 0,
+        alt,
+    }
+}
+
+/// What made the mouse message being processed.
+fn pointer_kind() -> PointerKind {
+    // SAFETY: a parameterless query about the message being processed.
+    let information = unsafe { GetMessageExtraInfo() }.0 as usize;
+    kind_from_extra_information(information)
+}
+
+fn kind_from_extra_information(information: usize) -> PointerKind {
+    if information & PEN_OR_TOUCH_MASK != PEN_OR_TOUCH_SIGNATURE {
+        PointerKind::Mouse
+    } else if information & TOUCH_BIT != 0 {
+        PointerKind::Touch
+    } else {
+        PointerKind::Pen
     }
 }
 
@@ -118,5 +160,23 @@ fn mouse_position_from(lparam: LPARAM) -> PhysicalPoint {
     PhysicalPoint {
         x: (lparam.0 & 0xFFFF) as i16 as i32,
         y: ((lparam.0 >> 16) & 0xFFFF) as i16 as i32,
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::kind_from_extra_information;
+    use crate::platform::input::PointerKind;
+
+    #[test]
+    fn the_extra_information_tells_a_finger_and_a_pen_from_a_mouse() {
+        assert_eq!(kind_from_extra_information(0), PointerKind::Mouse);
+        assert_eq!(kind_from_extra_information(0xFF51_5780), PointerKind::Touch);
+        assert_eq!(kind_from_extra_information(0xFF51_5701), PointerKind::Pen);
+        assert_eq!(kind_from_extra_information(0x1234_5680), PointerKind::Mouse);
     }
 }

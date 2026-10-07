@@ -39,6 +39,9 @@ pub enum LayerMotion {
     /// From wherever the layer is now (its place, size and opacity) to rest.
     /// For a solid layer moving between neighbours.
     Glide(Timing),
+    /// Rising from its bottom edge to its full height, once, at its resting
+    /// opacity. Solid only: a fill that shows a dwell's progress.
+    Rise(Timing),
     /// Opacity alternates every `half_period`, then holds at 1 from
     /// `steady_after`. A new `generation` restarts it.
     Blink {

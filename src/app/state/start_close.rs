@@ -51,6 +51,7 @@ impl AppState {
     /// Hide Start at once. Its layers are released and its next appearance
     /// shows nothing until a new frame commits.
     pub(super) fn hide_start_now(&mut self) {
+        let edits = self.start.start.on_hide();
         forget_hotkey_chord();
         self.host.handle().stop_timer(START_CLOSE_TIMER);
         self.host.handle().stop_timer(START_DEADLINE_TIMER);
@@ -74,6 +75,11 @@ impl AppState {
         self.start.closing = false;
         if let Some(window) = self.start.opened_from.take() {
             self.mark_start_open_on(window, false);
+        }
+        self.sync_drag_window();
+        self.trim_icons();
+        for edit in edits {
+            self.commit_layout_edit(edit);
         }
     }
 

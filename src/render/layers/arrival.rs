@@ -40,6 +40,13 @@ impl RealizedLayer {
                     timing,
                 )
             }
+            LayerMotion::Rise(timing) if created => (
+                placement.x,
+                placement.y + placement.height,
+                placement.width,
+                0.0,
+                timing,
+            ),
             LayerMotion::Glide(timing) if !created => (
                 self.x.value_at(now),
                 self.y.value_at(now),

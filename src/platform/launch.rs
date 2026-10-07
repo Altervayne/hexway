@@ -37,6 +37,8 @@ pub enum LaunchWindow {
     /// A program run with no window and no console, its standard streams
     /// closed, so nothing it prints reaches Hexway's terminal.
     Hidden,
+    /// Through the shell, as administrator: Windows asks first.
+    Elevated,
 }
 
 /// One launch: what to open, its arguments, the folder it starts in, and how
@@ -90,20 +92,31 @@ pub fn launch(request: &LaunchRequest) -> LaunchOutcome {
         .map(expand_environment_variables)
         .filter(|directory| !directory.trim().is_empty());
     match request.window {
-        LaunchWindow::Normal => {
-            launch_through_shell(&target, &request.arguments, directory.as_deref())
-        }
+        LaunchWindow::Normal => launch_through_shell(
+            &target,
+            &request.arguments,
+            directory.as_deref(),
+            w!("open"),
+        ),
+        LaunchWindow::Elevated => launch_through_shell(
+            &target,
+            &request.arguments,
+            directory.as_deref(),
+            w!("runas"),
+        ),
         LaunchWindow::Hidden => run_hidden(&target, &request.arguments, directory.as_deref()),
     }
 }
 
 /// Open a target through the shell, resolved through file associations,
-/// `App Paths`, and `PATH` as the shell resolves them. Never elevated: the
-/// verb is `open`. The shell's own error box is suppressed.
+/// `App Paths`, and `PATH` as the shell resolves them, with `verb`: `open`,
+/// or `runas` for an elevated launch Windows asks about first. The shell's
+/// own error box is suppressed.
 fn launch_through_shell(
     target: &str,
     arguments: &[String],
     directory: Option<&str>,
+    verb: PCWSTR,
 ) -> LaunchOutcome {
     let file_wide = wide(target);
     let parameters = quote_arguments(arguments);
@@ -114,7 +127,7 @@ fn launch_through_shell(
         // `NOASYNC` is the documented choice on a thread that does not pump
         // messages after the call returns.
         fMask: SEE_MASK_FLAG_NO_UI | SEE_MASK_NOASYNC,
-        lpVerb: w!("open"),
+        lpVerb: verb,
         lpFile: PCWSTR(file_wide.as_ptr()),
         lpParameters: if parameters.is_empty() {
             PCWSTR::null()

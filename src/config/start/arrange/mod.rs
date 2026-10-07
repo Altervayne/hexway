@@ -1,0 +1,231 @@
+//! Start's layout edits as steps of store operations. An edit names what it
+//! touches by the place Start shows it in, with the record it expects there,
+//! so an edit made against a layout the file has since changed is refused
+//! rather than applied to the wrong tile. The edit runs on a tree of the
+//! layout (`tree`, `operations`), and the edited tree is written as the
+//! operations that turn the records into it (`diff`). Everything shown that
+//! has no record yet (the seed, the launchers no tile names) is written in
+//! the same step, exactly as shown, so after any edit the file says what the
+//! person sees; undoing that step makes them recordless again.
+
+// Submodules.
+#[cfg(test)]
+mod arrange_tests;
+mod diff;
+mod edits;
+mod operations;
+mod paging;
+mod places;
+#[cfg(test)]
+mod session_tests;
+mod tree;
+
+// -- Crate Imports --
+use super::StartRecords;
+use super::record_id::{IdDrawer, IdSource};
+use super::size::TileSize;
+use super::target::TileTarget;
+use crate::config::config_file::LauncherEntry;
+use crate::config::settings::{BackupPin, StoreOperation};
+
+// ###########
+// # Address #
+// ###########
+
+/// A tile or folder by the place Start shows it in: its page, its index among
+/// the page's shown items, its index among a folder's shown tiles when it is
+/// in one, and the record expected there (`None` for one with no record).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ItemAddress {
+    pub page: usize,
+    pub index: usize,
+    pub folder_index: Option<usize>,
+    pub record: Option<String>,
+}
+
+/// A page by its place, and the record expected there.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PageAddress {
+    pub index: usize,
+    pub record: Option<String>,
+}
+
+// #########
+// # Edits #
+// #########
+
+/// One edit to Start's layout.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum LayoutEdit {
+    /// To the `index`-th shown place of `page`, counted without the item; a
+    /// page past the last is made for it.
+    Move {
+        item: ItemAddress,
+        page: usize,
+        index: usize,
+    },
+    /// Into a folder, at `index` among its shown tiles or at its end.
+    MoveIntoFolder {
+        item: ItemAddress,
+        folder: ItemAddress,
+        index: Option<usize>,
+    },
+    /// A folder of `target` and `dragged`, in the target's place.
+    MakeFolder {
+        target: ItemAddress,
+        dragged: ItemAddress,
+    },
+    /// A folder of every listed page tile, in the first one's place.
+    FolderFromSelection {
+        items: Vec<ItemAddress>,
+    },
+    /// Unpin a tile, or a folder with its tiles.
+    Remove {
+        item: ItemAddress,
+    },
+    Resize {
+        item: ItemAddress,
+        size: TileSize,
+    },
+    /// An empty name goes back to the default one.
+    RenameItem {
+        item: ItemAddress,
+        name: String,
+    },
+    RenamePage {
+        page: PageAddress,
+        name: String,
+    },
+    AddPage,
+    DeletePage {
+        page: PageAddress,
+    },
+    MovePage {
+        from: PageAddress,
+        to: usize,
+    },
+    /// Pin an app at the end of `page`, or of the next page with room.
+    Pin {
+        target: TileTarget,
+        target_path: Option<String>,
+        label: String,
+        page: usize,
+    },
+    /// Remove every empty, unnamed page but `keep`, leaving at least one.
+    DropEmptyPages {
+        keep: Option<usize>,
+    },
+    /// Remove every page, folder and tile record: the seed shows again.
+    Reset,
+}
+
+/// Why an edit was not made.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ArrangeRefusal {
+    /// What it names is no longer where it was shown.
+    Stale,
+    /// It would change nothing.
+    NothingChanged,
+    /// A `config.ini` launcher's tile cannot be unpinned or renamed.
+    Locked,
+    /// The last page cannot be deleted.
+    LastPage,
+    /// The edit does not apply to what it names.
+    NotAllowed,
+}
+
+// ###############
+// # Arrangement #
+// ###############
+
+/// An edit as a step: the operations to commit, the step's label, what to
+/// announce, the backup it calls for, and where Start looks afterwards.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Arrangement {
+    pub operations: Vec<StoreOperation>,
+    pub label: String,
+    /// Said in Start's footer with Undo; `None` for a plain move.
+    pub announcement: Option<String>,
+    pub pin: Option<BackupPin>,
+    /// The page to show.
+    pub page: Option<usize>,
+    /// Where the edited item is now.
+    pub focus: Option<ItemAddress>,
+    /// A folder the edit made, to open with its name field.
+    pub made_folder: Option<ItemAddress>,
+}
+
+/// Build the step for `edit` against `records` and the `config.ini`
+/// launchers. New ids come from `source`, avoiding every record's and every
+/// id in `held_ids`. What the step says names an app tile with no label of
+/// its own by `app_name`, the installed app's name for a parsing name.
+pub fn arrange(
+    records: &StartRecords,
+    launchers: &[LauncherEntry],
+    edit: &LayoutEdit,
+    source: &mut dyn IdSource,
+    held_ids: &[String],
+    app_name: &dyn Fn(&str) -> Option<String>,
+) -> Result<Arrangement, ArrangeRefusal> {
+    if *edit == LayoutEdit::Reset {
+        let arrangement = reset(records);
+        if arrangement.operations.is_empty() {
+            return Err(ArrangeRefusal::NothingChanged);
+        }
+        return Ok(arrangement);
+    }
+    let mut before = tree::build_tree(records, launchers);
+    tree::name_apps(&mut before, app_name);
+    let mut after = before.clone();
+    let applied = edits::apply(&mut after, edit)?;
+    let mut ids = IdDrawer::new(source, &records.span_names, held_ids);
+    let (operations, drawn) = diff::diff(&before, &after, &mut ids);
+    if operations.is_empty() {
+        return Err(ArrangeRefusal::NothingChanged);
+    }
+    // A node written for the first time is addressed by its new record.
+    let written = |address: Option<ItemAddress>| {
+        address.map(|mut address| {
+            let section = drawn
+                .iter()
+                .find(|(id, _)| Some(id) == applied.focus_id.as_ref());
+            if let Some((_, section)) = section {
+                address.record = Some(section.clone());
+            }
+            address
+        })
+    };
+    Ok(Arrangement {
+        operations,
+        label: applied.label,
+        announcement: applied.announcement,
+        pin: None,
+        page: applied.page,
+        focus: written(applied.focus),
+        made_folder: written(applied.made_folder),
+    })
+}
+
+/// Remove every page, folder and tile record, of any health.
+fn reset(records: &StartRecords) -> Arrangement {
+    let mut operations: Vec<StoreOperation> = Vec::new();
+    for name in &records.span_names {
+        let is_layout =
+            super::names::start_class_of(name).is_some_and(super::names::StartClass::is_layout);
+        let operation = StoreOperation::RemoveRecord {
+            section: name.to_ascii_lowercase(),
+        };
+        if is_layout && !operations.contains(&operation) {
+            operations.push(operation);
+        }
+    }
+    Arrangement {
+        operations,
+        label: "reset Start".to_owned(),
+        announcement: Some("Start was reset.".to_owned()),
+        pin: Some(BackupPin::BeforeReset),
+        page: Some(0),
+        focus: None,
+        made_folder: None,
+    }
+}

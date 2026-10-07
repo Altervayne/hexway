@@ -30,6 +30,7 @@ pub(in crate::config) const KEY_START_STYLE: &str = "start_style";
 
 pub(in crate::config) const SECTION_START: &str = "start";
 pub(in crate::config) const KEY_HOTKEY: &str = "hotkey";
+pub(in crate::config) const KEY_LOCK_LAYOUT: &str = "lock_layout";
 
 const LOOK_KEYS: &[&str] = &[
     KEY_PRESET,
@@ -41,7 +42,6 @@ const LOOK_KEYS: &[&str] = &[
     KEY_START_STYLE,
 ];
 const COLORS_KEYS: &[&str] = &[KEY_ACCENT];
-const START_KEYS: &[&str] = &[KEY_HOTKEY];
 
 /// One look key, named for locks and edits.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -55,6 +55,7 @@ pub enum LookKey {
     Accent,
     StartStyle,
     StartHotkey,
+    StartLockLayout,
 }
 
 impl LookKey {
@@ -62,7 +63,7 @@ impl LookKey {
     pub(in crate::config) fn section(self) -> &'static str {
         match self {
             LookKey::Accent => SECTION_COLORS,
-            LookKey::StartHotkey => SECTION_START,
+            LookKey::StartHotkey | LookKey::StartLockLayout => SECTION_START,
             _ => SECTION_LOOK,
         }
     }
@@ -79,6 +80,7 @@ impl LookKey {
             LookKey::Accent => KEY_ACCENT,
             LookKey::StartStyle => KEY_START_STYLE,
             LookKey::StartHotkey => KEY_HOTKEY,
+            LookKey::StartLockLayout => KEY_LOCK_LAYOUT,
         }
     }
 }
@@ -110,6 +112,8 @@ pub struct LookLayer {
     /// The look of Start, independent of the bar's.
     pub start_style: Option<BarStyle>,
     pub start_hotkey: Option<HotkeySetting>,
+    /// Whether drags outside edit mode do nothing.
+    pub start_lock_layout: Option<bool>,
 }
 
 impl LookLayer {
@@ -125,6 +129,7 @@ impl LookLayer {
             LookKey::Accent => self.accent.is_some(),
             LookKey::StartStyle => self.start_style.is_some(),
             LookKey::StartHotkey => self.start_hotkey.is_some(),
+            LookKey::StartLockLayout => self.start_lock_layout.is_some(),
         }
     }
 }
@@ -199,29 +204,6 @@ pub(in crate::config) fn read_look_section(
         diagnostics,
     )
     .map(|(style, _)| style);
-}
-
-/// Read the `[start]` section into a layer, reporting unknown keys and invalid
-/// values.
-pub(in crate::config) fn read_start_section(
-    section: &IniSection,
-    source: LayerSource,
-    layer: &mut LookLayer,
-    diagnostics: &mut Vec<Diagnostic>,
-) {
-    report_unknown_keys(section, START_KEYS, diagnostics);
-    let fallback = match source {
-        LayerSource::ConfigFile => "settings.ini or ctrl+shift+space",
-        LayerSource::SettingsFile => "ctrl+shift+space",
-    };
-    layer.start_hotkey = read_value(
-        section,
-        KEY_HOTKEY,
-        HotkeySetting::parse,
-        fallback,
-        diagnostics,
-    )
-    .map(|(hotkey, _)| hotkey);
 }
 
 /// Read the `[colors]` section into a layer, reporting unknown keys and invalid

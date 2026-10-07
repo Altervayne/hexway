@@ -14,7 +14,7 @@ use std::time::Duration;
 // -- Crate Imports --
 use super::request_worker::STOP_DEADLINE;
 use super::settings_writer::SettingsWriter;
-use super::state::Launcher;
+use super::state::{AppsWorker, ImageryWorker, Launcher};
 use crate::platform::FolderWatcher;
 
 // ##########
@@ -110,6 +110,10 @@ pub struct WorkerSupervisor {
     pub settings_writer: Option<SettingsWriter>,
     /// The launcher: every launch and path probe, off the UI thread.
     pub launcher: Option<Launcher>,
+    /// The apps worker: the installed apps, enumerated off the UI thread.
+    pub apps: Option<AppsWorker>,
+    /// The imagery worker: icons at exact sizes, off the UI thread.
+    pub imagery: Option<ImageryWorker>,
 }
 
 impl WorkerSupervisor {
@@ -119,6 +123,8 @@ impl WorkerSupervisor {
             settings_watch: None,
             settings_writer: None,
             launcher: None,
+            apps: None,
+            imagery: None,
         }
     }
 }
@@ -133,8 +139,20 @@ impl Drop for WorkerSupervisor {
         if let Some(launcher) = &self.launcher {
             launcher.worker.signal_stop();
         }
+        if let Some(apps) = &self.apps {
+            apps.worker.signal_stop();
+        }
+        if let Some(imagery) = &self.imagery {
+            imagery.worker.signal_stop();
+        }
         if let Some(launcher) = &mut self.launcher {
             launcher.worker.finish_by(deadline);
+        }
+        if let Some(apps) = &mut self.apps {
+            apps.worker.finish_by(deadline);
+        }
+        if let Some(imagery) = &mut self.imagery {
+            imagery.worker.finish_by(deadline);
         }
     }
 }

@@ -4,31 +4,39 @@
 
 // Submodules.
 mod actions;
+mod apps_list;
 mod bar_instance;
 mod bar_plan;
 #[cfg(test)]
 mod bar_plan_tests;
 mod bar_spec;
 mod close_routing;
+mod drag_window;
 mod event_handler;
+mod imagery;
 mod launches;
+#[cfg(test)]
+mod line_guard;
 mod live_settings;
 mod metrics;
 mod placement;
 mod pointer_input;
 mod reconcile;
 mod render_recovery;
+mod settings_outcomes;
 mod settings_sources;
 mod shell_restart;
 mod start_actions;
-mod start_close;
 #[cfg(test)]
 mod start_actions_tests;
+mod start_close;
+mod start_edits;
 mod start_frame;
 mod start_hotkey;
 mod start_input;
 mod start_instance;
 mod start_lifecycle;
+mod start_runs;
 mod timers;
 mod topology;
 mod unmatched_monitors;
@@ -41,20 +49,28 @@ use std::time::Duration;
 
 // -- Crate Imports --
 use super::workers::WorkerSupervisor;
+use crate::config::{History, SystemIdSource};
 use crate::error::Error;
-use crate::platform::{HotkeyRegistration, Monitor, Window, WindowHandle, create_host_window};
+use crate::platform::{
+    HotkeyRegistration, Monitor, ShellChangeRegistration, Window, WindowHandle, create_host_window,
+};
 use crate::render::{MotionScale, RenderDevice};
+use apps_list::InstalledApps;
 use bar_instance::BarInstance;
 use bar_plan::plan_bars;
 use bar_spec::BarSpec;
+use drag_window::DragWindow;
+use imagery::IconState;
 use live_settings::LiveSettings;
 use start_instance::StartInstance;
 use timers::{CLOCK_TICK, CLOCK_TIMER};
 use unmatched_monitors::unmatched_monitor_report;
 
 // Re-exported for `main` to load the settings into.
-pub use live_settings::StartupSettings;
+pub(super) use apps_list::AppsWorker;
+pub(super) use imagery::ImageryWorker;
 pub(super) use launches::Launcher;
+pub use live_settings::StartupSettings;
 
 // #############
 // # App state #
@@ -90,10 +106,20 @@ pub struct AppState {
     pasted_text: Rc<RefCell<Option<String>>>,
     /// The last hotkey failure said, so it is said once.
     hotkey_failure: Option<String>,
+    /// Start's own undo history, apart from the settings history, and where
+    /// new record ids come from.
+    start_history: History,
+    record_ids: SystemIdSource,
+    /// The installed apps, and the icons asked for and kept.
+    apps: InstalledApps,
+    icons: IconState,
+    icons_prefetched: bool,
     render_device: RenderDevice,
     /// Start: a create-once popup and its shadow window, hidden until the Start
     /// button or the hotkey opens it. Its surfaces share the one `RenderDevice`.
     start: StartInstance,
+    /// The click-through window a dragged tile rides in, above Start.
+    drag_window: DragWindow,
     /// The background workers, declared before `bars` and `host` on purpose:
     /// fields drop in declaration order, so every worker is stopped and joined
     /// before a bar or the host is destroyed. A worker posts only to the host, and
@@ -102,6 +128,8 @@ pub struct AppState {
     workers: WorkerSupervisor,
     /// The Start hotkey, registered on the host: released before the host goes.
     hotkey: Option<HotkeyRegistration>,
+    /// The shell's change reports for the app shortcuts, on the host.
+    shell_change: Option<ShellChangeRegistration>,
     bars: Vec<BarInstance>,
     /// The never-shown host window: the workers' wakeup target and the owner of
     /// the app-wide timers. Created first and declared last, so it outlives every
@@ -141,6 +169,7 @@ impl AppState {
 
         let user_name = std::env::var("USERNAME").unwrap_or_default();
         let start = StartInstance::new(&render_device, &monitors, user_name)?;
+        let drag_window = DragWindow::new(&render_device, &monitors)?;
 
         Ok(AppState {
             settings,
@@ -152,10 +181,17 @@ impl AppState {
             caret_blink: None,
             pasted_text: Rc::new(RefCell::new(None)),
             hotkey_failure: None,
+            start_history: History::new(),
+            record_ids: SystemIdSource::new(),
+            apps: InstalledApps::default(),
+            icons: IconState::default(),
+            icons_prefetched: false,
             render_device,
             start,
+            drag_window,
             workers: WorkerSupervisor::new(),
             hotkey: None,
+            shell_change: None,
             bars,
             host,
         })
@@ -173,6 +209,10 @@ impl AppState {
             .start_interval_timer(CLOCK_TIMER, CLOCK_TICK)?;
         self.read_motion_settings();
         self.sync_start_hotkey();
+        self.shell_change = ShellChangeRegistration::register(self.host.handle());
+        if self.shell_change.is_none() {
+            eprintln!("hexway: installs and removals reach All apps when Start next opens");
+        }
         Ok(())
     }
 
@@ -180,42 +220,5 @@ impl AppState {
         self.bars
             .iter_mut()
             .find(|bar_instance| bar_instance.handle == window)
-    }
-}
-
-// ##############
-// # Line guard #
-// ##############
-
-#[cfg(test)]
-mod tests {
-    // Each file holds one concern of `AppState`; the cap applies to every `.rs` file in this
-    // directory, so a new one is covered without being listed.
-    const MAXIMUM_LINES_PER_FILE: usize = 250;
-
-    #[test]
-    fn every_state_file_stays_within_the_line_cap() {
-        let state_directory = concat!(env!("CARGO_MANIFEST_DIR"), "/src/app/state");
-        let entries = std::fs::read_dir(state_directory).expect("state directory is readable");
-        let mut checked_file_count = 0;
-        for entry in entries {
-            let path = entry.expect("state directory entry is readable").path();
-            if path.extension().is_none_or(|extension| extension != "rs") {
-                continue;
-            }
-            let contents = std::fs::read_to_string(&path).expect("state file is readable");
-            let file_name = path.file_name().unwrap_or_default().to_string_lossy();
-            let line_count = contents.lines().count();
-            assert!(
-                line_count <= MAXIMUM_LINES_PER_FILE,
-                "src/app/state/{file_name} has {line_count} lines, over the cap of \
-                 {MAXIMUM_LINES_PER_FILE}"
-            );
-            checked_file_count += 1;
-        }
-        assert!(
-            checked_file_count > 0,
-            "no .rs file found in {state_directory}, so the line cap checked nothing"
-        );
     }
 }

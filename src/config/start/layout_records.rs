@@ -47,11 +47,14 @@ pub(in crate::config) enum TileParent {
 /// A tile as written. `target` is `None` when it is missing or unreadable.
 #[derive(Clone, Debug, PartialEq)]
 pub(in crate::config) struct TileRecord {
+    pub(in crate::config) id: String,
     pub(in crate::config) parent: TileParent,
     pub(in crate::config) order: Option<u32>,
     pub(in crate::config) size: TileSize,
     pub(in crate::config) target: Option<TileTarget>,
     pub(in crate::config) label: Option<String>,
+    /// The program an app tile's shortcut pointed at when it was pinned.
+    pub(in crate::config) target_path: Option<String>,
     pub(in crate::config) line_number: usize,
 }
 
@@ -125,6 +128,7 @@ pub(in crate::config) fn read_folder(
 /// A tile, or `None` when it has no usable parent.
 pub(in crate::config) fn read_tile(
     section: &IniSection,
+    name: &RecordName,
     sink: &mut StartRecordSink<'_>,
 ) -> Option<TileRecord> {
     report_known_keys(section, &TILE_KEYS, sink);
@@ -172,11 +176,13 @@ pub(in crate::config) fn read_tile(
         sink.problem(section, StartProblem::LauncherLabelIgnored);
     }
     Some(TileRecord {
+        id: name.id.clone(),
         parent,
         order: read_order(section, sink),
         size: read_size(section, sink),
         target,
         label,
+        target_path: non_empty_value(section, "target_path"),
         line_number: section.line_number,
     })
 }

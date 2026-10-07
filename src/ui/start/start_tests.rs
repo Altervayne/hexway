@@ -4,8 +4,8 @@
 // -- Crate Imports --
 use super::tiles::{is_shown, placements};
 use super::{
-    START_SIZE, Start, StartActionEntry, StartContent, StartKey, StartKeyEvent, StartPlacement,
-    Target,
+    START_SIZE, Start, StartActionEntry, StartContent, StartKey, StartKeyEvent, StartModifiers,
+    StartPlacement, Target,
 };
 use crate::config::{BarStyle, StartItem, StartLayout, StartPage, StartTile, TileSize};
 use crate::ui::widget::QuickAction;
@@ -22,13 +22,19 @@ pub(super) fn opened(items: Vec<StartItem>) -> Start {
     start.prepare_open(
         StartContent {
             layout: StartLayout {
-                pages: vec![StartPage { name: None, items }],
+                pages: vec![StartPage {
+                    name: None,
+                    items,
+                    record: None,
+                }],
             },
             actions: vec![
                 entry("Lock", QuickAction::Lock, None),
                 entry("Restart", QuickAction::Restart, Some("Restart?")),
             ],
             style: BarStyle::Premium,
+            lock_layout: false,
+            lock_layout_in_config: false,
         },
         StartPlacement {
             size: START_SIZE,
@@ -43,7 +49,7 @@ pub(super) fn opened(items: Vec<StartItem>) -> Start {
 pub(super) fn press(key: StartKey, repeat: bool) -> StartKeyEvent {
     StartKeyEvent::Pressed {
         key,
-        shift: false,
+        modifiers: StartModifiers::default(),
         repeat,
     }
 }
@@ -56,6 +62,9 @@ fn small_tiles(count: usize) -> Vec<StartItem> {
                 label: format!("Tile {index}"),
                 target: None,
                 locked: false,
+                record: None,
+                label_from_app: false,
+                target_path: None,
             })
         })
         .collect()
@@ -99,10 +108,17 @@ fn the_drawn_tiles_are_always_the_first_ones_of_a_page() {
                     label: format!("Tile {index}"),
                     target: None,
                     locked: false,
+                    record: None,
+                    label_from_app: false,
+                    target_path: None,
                 })
             })
             .collect();
-        let page = StartPage { name: None, items };
+        let page = StartPage {
+            name: None,
+            items,
+            record: None,
+        };
         let shown: Vec<bool> = placements(&page)
             .into_iter()
             .map(|placed| is_shown(placed, body))

@@ -1,22 +1,35 @@
 //! `settings.ini`: the file Hexway writes. Its store keeps the file as lines so
-//! a save changes only what an edit touched; its session is the one path for
-//! in-app changes and for changes found on disk; its save sequence writes
-//! through a temporary file that must read back before it replaces anything.
+//! a save changes only what an edit touched; every change is one of four store
+//! operations, each recording what it replaced so a step can be undone; its
+//! session is the one path for in-app changes and for changes found on disk;
+//! its save sequence writes through a temporary file that must read back before
+//! it replaces anything, keeping save points, some of them pinned.
 
 // Submodules.
 mod backup;
 mod edit;
+mod history;
+mod line_editor;
+mod operation;
+#[cfg(test)]
+mod operation_tests;
+mod pinned_backup;
+mod record_operation;
 mod save;
 mod save_message;
 mod section_class;
 mod session;
+mod session_change;
 #[cfg(test)]
 mod settings_regression;
 mod store;
 
-pub use edit::Edit;
+pub use edit::{Edit, EditRefused};
+pub use history::{History, Step, StepDirection, plan_step};
+pub use operation::StoreOperation;
+pub use pinned_backup::{BackupPin, keep_copy};
 pub use save::{
     SaveFailed, SaveOutcome, SaveSnapshot, SettingsPaths, read_settings_bytes, save_snapshot,
 };
-pub use session::{Committed, DiskChange, SettingsSession};
+pub use session::{Committed, DiskChange, KeptContent, SettingsSession};
 pub use store::{SettingsStore, StoreSource};

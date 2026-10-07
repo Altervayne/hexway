@@ -45,11 +45,14 @@ pub enum SystemEvent {
     /// directly; kept here too so a loss that lands inside a handler call is
     /// still heard.
     PopupDeactivated,
+    /// The shell reported a change to the folders app shortcuts live in: an
+    /// install or an uninstall.
+    AppsFolderChanged,
 }
 
 impl SystemEvent {
     /// Every event, in delivery order.
-    const ALL: [SystemEvent; 8] = [
+    const ALL: [SystemEvent; 9] = [
         SystemEvent::ShellRestarted,
         SystemEvent::DisplayChanged,
         SystemEvent::WatchedFilesChanged,
@@ -58,6 +61,7 @@ impl SystemEvent {
         SystemEvent::StartHotkeyPressed,
         SystemEvent::MotionSettingChanged,
         SystemEvent::PopupDeactivated,
+        SystemEvent::AppsFolderChanged,
     ];
 
     pub(super) fn bit(self) -> u16 {
@@ -70,6 +74,7 @@ impl SystemEvent {
             SystemEvent::StartHotkeyPressed => 1 << 5,
             SystemEvent::MotionSettingChanged => 1 << 6,
             SystemEvent::PopupDeactivated => 1 << 7,
+            SystemEvent::AppsFolderChanged => 1 << 8,
         }
     }
 

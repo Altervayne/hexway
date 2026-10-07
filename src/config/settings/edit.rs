@@ -1,12 +1,13 @@
-//! The one edit Hexway makes to `settings.ini`: set a key. An edit replaces one
-//! line or inserts one, so every other line of the file (comments, blanks,
-//! unknown keys and sections, faulty records, duplicates, values the resolver
-//! clamps) survives a save exactly as the person wrote it.
+//! Setting a key in `settings.ini`, and the typed look edits that set one. A set
+//! replaces one line or inserts one, so every other line of the file (comments,
+//! blanks, unknown keys and sections, faulty records, duplicates, values the
+//! resolver clamps) survives a save exactly as the person wrote it.
 
 // -- Std Imports --
 use std::fmt::{self, Display, Formatter};
 
 // -- Crate Imports --
+use super::operation::StoreOperation;
 use crate::config::decode::DecodedLine;
 use crate::config::ini::IniDocument;
 use crate::config::look::{BarForm, BarStyle, LookKey, LookPreset};
@@ -23,6 +24,8 @@ pub enum Edit {
     Preset(LookPreset),
     Form(BarForm),
     BarStyle(BarStyle),
+    /// Whether drags outside Start's edit mode do nothing.
+    LockLayout(bool),
 }
 
 impl Edit {
@@ -32,6 +35,17 @@ impl Edit {
             Edit::Preset(_) => LookKey::Preset,
             Edit::Form(_) => LookKey::Form,
             Edit::BarStyle(_) => LookKey::BarStyle,
+            Edit::LockLayout(_) => LookKey::StartLockLayout,
+        }
+    }
+
+    /// The edit as the store operation that makes it.
+    pub fn operation(self) -> StoreOperation {
+        let key = self.key();
+        StoreOperation::SetKey {
+            section: key.section().to_owned(),
+            key: key.name().to_owned(),
+            value: self.value_text().to_owned(),
         }
     }
 
@@ -41,18 +55,29 @@ impl Edit {
             Edit::Preset(preset) => preset.token(),
             Edit::Form(form) => form.token(),
             Edit::BarStyle(style) => style.token(),
+            Edit::LockLayout(locked) => {
+                if locked {
+                    "true"
+                } else {
+                    "false"
+                }
+            }
         }
     }
 }
 
 /// Why an edit was not applied. The change is then not made at all.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum EditRefused {
     /// The section the key belongs in has a broken line, so a value written into
     /// it would never be used.
     SectionFaulted { header_line: usize },
     /// The value is blank, padded, or holds a line break or control character.
     InvalidValue,
+    /// The record the key belongs to is no longer in the file.
+    RecordMissing { record: String },
+    /// The file was emptied outside Hexway before the change was saved.
+    FileEmptied,
 }
 
 impl Display for EditRefused {
@@ -63,6 +88,13 @@ impl Display for EditRefused {
                 "its section at line {header_line} of settings.ini has a line Hexway cannot read"
             ),
             EditRefused::InvalidValue => formatter.write_str("the value cannot be written"),
+            EditRefused::RecordMissing { record } => {
+                write!(formatter, "{record} is no longer in settings.ini")
+            }
+            EditRefused::FileEmptied => formatter.write_str(
+                "settings.ini was emptied outside Hexway; the last save point that held \
+                 anything is kept with the next save",
+            ),
         }
     }
 }
@@ -79,23 +111,6 @@ pub(super) const FRESH_FILE_LINES: [&str; 5] = [
     "[hexway]",
     "schema = 1",
 ];
-
-/// Apply an edit to `lines`, placing it by `document`, the parse of those same
-/// lines.
-pub(super) fn apply_edit(
-    lines: &mut Vec<DecodedLine>,
-    document: &IniDocument,
-    edit: Edit,
-) -> Result<(), EditRefused> {
-    let key = edit.key();
-    set_key(
-        lines,
-        document,
-        key.section(),
-        key.name(),
-        edit.value_text(),
-    )
-}
 
 /// Set `key` in `section` to `value`. The first live section of that name gets
 /// it: its first entry for the key is replaced, keeping the key's spelling and

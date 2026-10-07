@@ -1,32 +1,47 @@
 //! Drawing Start. The base frame holds the chrome (the panel, the search row,
-//! the band, the header, the footer) and, in Results, the results; the page of
-//! tiles and the power menu are painted layers, and the shadow outside the panel
-//! is drawn into its own click-through window. Every control's place is
-//! recorded as it is drawn, so the pointer hits what is on screen.
+//! the band, the header or edit mode's toolbar, the footer or its line) and,
+//! in Results or All apps, the list; the page of tiles, a folder's panel, a
+//! name field, the menus, a tile flying home and the tiles of a reflow are
+//! painted layers, and the shadow outside the panel is drawn into its own
+//! click-through window. Every control's place is recorded as it is drawn,
+//! so the pointer hits what is on screen.
 
 // Submodules.
+mod all_apps;
+mod context_menu;
 mod controls;
+mod edit_marks;
+mod folder_panel;
+mod footer_line;
+mod header;
 mod home;
 mod icon;
 mod indicator;
+mod lifted;
 mod menu;
+mod name_field;
+mod page;
+mod page_marks;
 mod panel;
 mod panel_shape;
 mod results;
 mod results_parts;
 mod search;
 mod tile;
+mod toolbar;
 
 // -- Crate Imports --
 use super::geometry::StartGeometry;
 use super::layers::{MENU_KEY, PAGE_KEYS};
-use super::tiles::placements;
+use super::layers_arrange::{CONTEXT_KEY, FIELD_KEY, FLIGHT_KEY, OVERLAY_KEY, REFLOW_KEYS};
 use super::{Start, Target};
 use crate::render::theme::Palette;
 use crate::render::{
     Error as RenderError, LayerKey, LayerPainter, LayerScene, LogicalRect, RenderContext,
 };
 
+pub(super) use context_menu::CONTEXT_MARGIN;
+pub use lifted::LIFT_MARGIN;
 pub(super) use menu::MENU_MARGIN;
 pub use panel_shape::draw_start_shadow;
 
@@ -50,10 +65,21 @@ impl LayerPainter for StartPainter<'_> {
         key: LayerKey,
         context: &mut RenderContext<'_>,
     ) -> Result<(), RenderError> {
+        let start = &mut *self.start;
         if PAGE_KEYS.contains(&key) {
-            self.start.draw_page(context, self.palette)
+            start.draw_page(context, self.palette)
         } else if key == MENU_KEY {
-            self.start.draw_power_menu(context, self.palette)
+            start.draw_power_menu(context, self.palette)
+        } else if key == CONTEXT_KEY {
+            start.draw_context_menu(context, self.palette)
+        } else if key == OVERLAY_KEY {
+            start.draw_folder_panel(context, self.palette)
+        } else if key == FIELD_KEY {
+            start.draw_name_field(context, self.palette)
+        } else if key == FLIGHT_KEY {
+            start.draw_flight(context, self.palette)
+        } else if let Some(slot) = REFLOW_KEYS.iter().position(|reflow| *reflow == key) {
+            start.draw_reflow_tile(context, self.palette, slot)
         } else {
             Ok(())
         }
@@ -61,8 +87,8 @@ impl LayerPainter for StartPainter<'_> {
 }
 
 impl Start {
-    /// The base frame: the panel and its chrome, and Home's controls or the
-    /// results.
+    /// The base frame: the panel and its chrome, and Home's controls, All
+    /// apps, or the results.
     fn draw_base(
         &mut self,
         context: &mut RenderContext<'_>,
@@ -74,34 +100,48 @@ impl Start {
         self.draw_search_row(context, palette)?;
         if self.in_results() {
             self.draw_results(context, palette, geometry)?;
+        } else if self.arrange.all_apps.is_some() {
+            self.draw_all_apps_header(context, palette, geometry)?;
+            self.draw_footer(context, palette, geometry)?;
+            self.draw_all_apps(context, palette)?;
         } else {
             self.draw_band(context, palette)?;
             self.draw_header(context, palette, geometry)?;
             self.draw_footer(context, palette, geometry)?;
             self.record_tile_hits(geometry.body);
+            self.record_folder_hits();
         }
+        self.record_name_field_hits();
+        self.record_context_menu_hits();
         if self.power_menu_open {
             self.record_power_menu_hits();
         }
         self.draw_panel_edge(context, palette, geometry.panel)
     }
 
-    /// The tiles' places on the current page, for the pointer. A tile below
-    /// the body's edge is cut off, and only its visible part answers.
-    fn record_tile_hits(&mut self, body: LogicalRect) {
-        let Some(page) = self.layout.pages.get(self.page) else {
-            return;
-        };
-        for (index, placed) in placements(page).into_iter().enumerate() {
-            let bounds = placed.bounds(body.left, body.top);
+    /// The tiles' places on the current page, for the pointer, with edit
+    /// mode's remove buttons and size handles above them. A tile below the
+    /// body's edge is cut off, and only its visible part answers. The grid's
+    /// empty space answers too, for its menu.
+    pub(in crate::ui::start) fn record_tile_hits(&mut self, body: LogicalRect) {
+        self.hits.push((body, Target::Grid));
+        if self.current_items().is_empty() && self.arrange.drag.is_none() {
+            let buttons = self.empty_page_buttons(body);
+            self.hits.extend(buttons);
+        }
+        let places = self.item_places();
+        for (index, bounds) in &places {
             if bounds.top >= body.bottom {
                 continue;
             }
             let visible = LogicalRect {
                 bottom: bounds.bottom.min(body.bottom),
-                ..bounds
+                ..*bounds
             };
-            self.hits.push((visible, Target::Tile(index)));
+            self.hits.push((visible, Target::Tile(*index)));
+        }
+        if self.arrange.editing && self.arrange.drag.is_none() {
+            self.record_edit_mark_hits(&places, body);
         }
     }
 }

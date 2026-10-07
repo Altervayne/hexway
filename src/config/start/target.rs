@@ -40,6 +40,19 @@ pub(in crate::config) enum TargetFault {
 }
 
 impl TileTarget {
+    /// The text `settings.ini` writes for the target, which parses back to it.
+    pub fn to_text(&self) -> String {
+        match self {
+            TileTarget::App(name) => format!("app:{name}"),
+            TileTarget::Path(path) => format!("path:{path}"),
+            TileTarget::Url(url) => format!("url:{url}"),
+            TileTarget::Command(id) => format!("command.{id}"),
+            TileTarget::Routine(id) => format!("routine.{id}"),
+            TileTarget::Builtin(name) => format!("builtin:{name}"),
+            TileTarget::Launcher(section) => format!("config:{section}"),
+        }
+    }
+
     /// Parse a written target.
     pub(in crate::config) fn parse(raw_value: &str) -> Result<TileTarget, TargetFault> {
         let value = raw_value.trim();

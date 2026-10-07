@@ -29,6 +29,29 @@ pub enum MouseButton {
     Middle,
 }
 
+// #####################
+// # Pointer modifiers #
+// #####################
+
+/// The keys held when a pointer button or the wheel moved: Shift+click and
+/// Ctrl+click mean something of their own, and Ctrl+wheel flips pages.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct PointerModifiers {
+    pub shift: bool,
+    pub control: bool,
+    pub alt: bool,
+}
+
+/// What produced a press: a mouse, or a pen or a finger the system turned into
+/// mouse messages. A press held still means something different for each.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum PointerKind {
+    #[default]
+    Mouse,
+    Pen,
+    Touch,
+}
+
 // ###############
 // # Mouse event #
 // ###############
@@ -46,10 +69,13 @@ pub enum MouseEvent {
     Pressed {
         button: MouseButton,
         position: PhysicalPoint,
+        modifiers: PointerModifiers,
+        kind: PointerKind,
     },
     Released {
         button: MouseButton,
         position: PhysicalPoint,
+        modifiers: PointerModifiers,
     },
     /// A wheel notch. `delta` is the signed wheel movement (one detent is `120`,
     /// positive away from the user). `position` is *screen*-space, not
@@ -57,6 +83,7 @@ pub enum MouseEvent {
     Wheel {
         delta: i32,
         position: PhysicalPoint,
+        modifiers: PointerModifiers,
     },
     /// The window lost the pointer capture a press took: another window took
     /// it, or Alt+Tab moved on. A release of our own arrives before this.
@@ -86,6 +113,16 @@ pub enum Key {
     Tab,
     Backspace,
     Delete,
+    F2,
+    /// F10, a command only with Shift: the context menu.
+    F10,
+    /// The context-menu key.
+    Apps,
+    /// Space, a command only with Ctrl and without Alt.
+    Space,
+    /// Plus and minus, commands only with Ctrl and without Alt.
+    Plus,
+    Minus,
     /// An upper-case ASCII letter, with Ctrl held.
     Letter(char),
 }
@@ -95,6 +132,7 @@ pub enum Key {
 pub struct KeyModifiers {
     pub shift: bool,
     pub control: bool,
+    pub alt: bool,
 }
 
 // #############

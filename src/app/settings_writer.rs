@@ -17,7 +17,10 @@ use std::time::{Duration, Instant, SystemTime};
 // -- Crate Imports --
 use super::request_worker::OutcomeQueue;
 use super::workers::WorkerSpawnError;
-use crate::config::{SaveFailed, SaveOutcome, SaveSnapshot, SettingsPaths, save_snapshot};
+use crate::config::{
+    BackupPin, KeptContent, SaveFailed, SaveOutcome, SaveSnapshot, SettingsPaths, keep_copy,
+    save_snapshot,
+};
 use crate::platform::{SystemEvent, WorkerPoster};
 
 /// How many times a save is attempted when it fails on I/O, and the pause
@@ -41,6 +44,9 @@ pub const FLUSH_TIMEOUT: Duration = Duration::from_secs(2);
 /// What the writer is told.
 pub enum WriterCommand {
     Save(SaveSnapshot),
+    /// Keep what a deleted or emptied `settings.ini` held as a pinned save
+    /// point, now.
+    KeepCopy(KeptContent),
     /// Save what is held now, then answer.
     FlushNow(Sender<()>),
     Stop,
@@ -98,7 +104,24 @@ impl SettingsWriter {
                         eprintln!("hexway: settings save report could not be posted: {error}");
                     }
                 };
-                write_until_stopped(&command_receiver, DEBOUNCE, save);
+                let keep = |kept: &KeptContent| {
+                    let what = match kept.pin {
+                        BackupPin::Removed => "removed",
+                        _ => "emptied outside Hexway",
+                    };
+                    match keep_copy(&paths, &kept.bytes, kept.pin, SystemTime::now()) {
+                        Ok(copy) => eprintln!(
+                            "hexway: settings.ini was {what}; Start and settings were reset (a \
+                             copy is in {})",
+                            copy.display()
+                        ),
+                        Err(error) => eprintln!(
+                            "hexway: settings.ini was {what} and no copy of it could be kept: \
+                             {error}"
+                        ),
+                    }
+                };
+                write_until_stopped(&command_receiver, DEBOUNCE, save, keep);
             })
             .map_err(|error| WorkerSpawnError::ThreadCreationFailed {
                 worker_name: "settings-writer".to_owned(),
@@ -110,8 +133,13 @@ impl SettingsWriter {
         })
     }
 
+    /// Keep what a deleted or emptied `settings.ini` held, at once.
+    pub fn keep_copy(&self, kept: KeptContent) {
+        let _ = self.commands.send(WriterCommand::KeepCopy(kept));
+    }
+
     /// Hand a snapshot to the writer. A newer one handed before this one is
-    /// saved replaces it.
+    /// saved replaces it, carrying its pinned save points.
     pub fn save(&self, snapshot: SaveSnapshot) {
         if self.commands.send(WriterCommand::Save(snapshot)).is_err() {
             eprintln!("hexway: the settings writer has stopped; settings.ini is not saved");
@@ -151,6 +179,7 @@ fn write_until_stopped(
     commands: &Receiver<WriterCommand>,
     debounce: Debounce,
     mut save: impl FnMut(SaveSnapshot),
+    keep: impl Fn(&KeptContent),
 ) {
     let mut held: Option<(SaveSnapshot, Instant, Instant)> = None;
     loop {
@@ -164,9 +193,12 @@ fn write_until_stopped(
         match command {
             Ok(WriterCommand::Save(snapshot)) => {
                 let now = Instant::now();
-                let first = held.take().map_or(now, |(_, first, _)| first);
-                held = Some((snapshot, first, now));
+                held = Some(match held.take() {
+                    Some((older, first, _)) => (merge_snapshots(older, snapshot), first, now),
+                    None => (snapshot, now, now),
+                });
             }
+            Ok(WriterCommand::KeepCopy(kept)) => keep(&kept),
             Ok(WriterCommand::FlushNow(reply)) => {
                 if let Some((snapshot, _, _)) = held.take() {
                     save(snapshot);
@@ -186,6 +218,18 @@ fn write_until_stopped(
             }
         }
     }
+}
+
+/// The snapshot that replaces `older` in the writer: the newer one, carrying
+/// every pinned save point either asked for, so a skipped snapshot never
+/// takes its backup with it.
+fn merge_snapshots(older: SaveSnapshot, mut newer: SaveSnapshot) -> SaveSnapshot {
+    for pin in older.pins {
+        if !newer.pins.contains(&pin) {
+            newer.pins.push(pin);
+        }
+    }
+    newer
 }
 
 /// Save once, trying again a few times when the save fails on I/O.
@@ -212,8 +256,8 @@ fn save_with_retries(
 
 #[cfg(test)]
 mod tests {
-    use super::{Debounce, WriterCommand, write_until_stopped};
-    use crate::config::SaveSnapshot;
+    use super::{Debounce, WriterCommand, merge_snapshots, write_until_stopped};
+    use crate::config::{BackupPin, SaveSnapshot};
     use std::sync::mpsc::channel;
     use std::sync::{Arc, Mutex};
     use std::time::{Duration, Instant};
@@ -224,6 +268,7 @@ mod tests {
             bytes: Vec::new(),
             lines: Vec::new(),
             baseline: None,
+            pins: Vec::new(),
         }
     }
 
@@ -245,9 +290,12 @@ mod tests {
         let saved = Arc::new(Mutex::new(Vec::new()));
         let recorder = Arc::clone(&saved);
         let thread = std::thread::spawn(move || {
-            write_until_stopped(&receiver, debounce, |snapshot| {
-                recorder.lock().unwrap().push(snapshot.revision);
-            });
+            write_until_stopped(
+                &receiver,
+                debounce,
+                |snapshot| recorder.lock().unwrap().push(snapshot.revision),
+                |_| {},
+            );
         });
         (sender, saved, thread)
     }
@@ -301,6 +349,20 @@ mod tests {
         drop(sender);
         thread.join().unwrap();
         assert_eq!(*saved.lock().unwrap(), [3]);
+    }
+
+    #[test]
+    fn a_newer_snapshot_carries_every_pin_of_the_ones_it_replaced() {
+        let mut older = snapshot(1);
+        older.pins = vec![BackupPin::BeforeReset];
+        let mut newer = snapshot(2);
+        newer.pins = vec![BackupPin::LargeDelete];
+        let merged = merge_snapshots(older, newer);
+        assert_eq!(merged.revision, 2);
+        assert_eq!(
+            merged.pins,
+            [BackupPin::LargeDelete, BackupPin::BeforeReset]
+        );
     }
 
     #[test]

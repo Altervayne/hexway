@@ -1,18 +1,19 @@
 //! Start's input and what its outcomes do: platform keys and pointer events
-//! translated into Start's vocabulary, folded in, and the outcome acted on. A
-//! run starts with Start's close fade, not after it: the launched app cannot
-//! appear sooner, so the fade costs nothing. Clipboard work and results from
-//! the workers arrive here too.
+//! translated into Start's vocabulary, folded in, and the outcome acted on: a
+//! repaint, the next wake, a run, an edit to commit, a step to walk. After
+//! each one the drag window follows the lifted tile and the icons the view
+//! wants are asked for. Clipboard work and results from the workers arrive
+//! here too.
 
 // -- Crate Imports --
 use super::AppState;
-use crate::config::{TileTarget, launcher_named};
 use crate::platform::{
-    Key, KeyEvent, LaunchRequest, MouseButton, MouseEvent, PathPresence, copy_text, paste_text,
+    Key, KeyEvent, KeyModifiers, MouseButton, MouseEvent, PathPresence, PointerKind,
+    PointerModifiers, paste_text,
 };
 use crate::ui::{
-    StartAction, StartButton, StartKey, StartKeyEvent, StartOutcome, StartPointerEvent, StartRun,
-    TileStatus, WidgetAction,
+    StartAction, StartButton, StartKey, StartKeyEvent, StartModifiers, StartOutcome,
+    StartPointerEvent, TileStatus,
 };
 
 impl AppState {
@@ -24,15 +25,15 @@ impl AppState {
                 key,
                 modifiers,
                 repeat,
-            } => match start_key(key) {
+            } => match start_key(key, modifiers) {
                 Some(key) => StartKeyEvent::Pressed {
                     key,
-                    shift: modifiers.shift,
+                    modifiers: key_modifiers(modifiers),
                     repeat,
                 },
                 None => return,
             },
-            KeyEvent::Released { key } => match start_key(key) {
+            KeyEvent::Released { key } => match start_key(key, KeyModifiers::default()) {
                 Some(key) => StartKeyEvent::Released(key),
                 None => return,
             },
@@ -57,18 +58,29 @@ impl AppState {
             MouseEvent::Pressed {
                 button: pressed,
                 position,
+                modifiers,
+                kind,
             } => StartPointerEvent::Pressed {
                 position: local(position),
                 button: button(pressed),
+                modifiers: pointer_modifiers(modifiers),
+                touch: kind != PointerKind::Mouse,
             },
             MouseEvent::Released {
                 button: released,
                 position,
+                modifiers,
             } => StartPointerEvent::Released {
                 position: local(position),
                 button: button(released),
+                modifiers: pointer_modifiers(modifiers),
             },
-            MouseEvent::Wheel { delta, .. } => StartPointerEvent::Wheel { delta },
+            MouseEvent::Wheel {
+                delta, modifiers, ..
+            } => StartPointerEvent::Wheel {
+                delta,
+                control: modifiers.control,
+            },
             MouseEvent::CaptureLost => StartPointerEvent::CaptureLost,
         };
         let outcome = self.start.start.on_pointer(event);
@@ -92,44 +104,14 @@ impl AppState {
             StartAction::CannotRun(label) => eprintln!(
                 "hexway: {label} is a quick command or a routine; this build does not run them yet"
             ),
+            StartAction::Edit(edit) => self.commit_layout_edit(edit),
+            StartAction::Undo => self.walk_start_history(true),
+            StartAction::Redo => self.walk_start_history(false),
+            StartAction::RetrySave => self.retry_start_save(),
+            StartAction::LockLayout(locked) => self.lock_start_layout(locked),
         }
-    }
-
-    fn run_from_start(&mut self, run: StartRun) {
-        match run {
-            StartRun::Quick(action) => self.dispatch_action(WidgetAction::RunQuickAction(action)),
-            StartRun::Copy(text) => {
-                let owner = self.start.handle;
-                let scheduled = self.host.handle().run_outside_handler(move || {
-                    if let Err(error) = copy_text(owner, &text) {
-                        eprintln!("hexway: the answer could not be copied: {error}");
-                    }
-                });
-                if let Err(error) = scheduled {
-                    eprintln!("hexway: the answer could not be copied: {error}");
-                }
-            }
-            StartRun::Open { target, label } => {
-                let request = match &target {
-                    TileTarget::App(parsing_name) => {
-                        LaunchRequest::open(format!("shell:AppsFolder\\{parsing_name}"))
-                    }
-                    TileTarget::Path(path) | TileTarget::Url(path) => {
-                        LaunchRequest::open(path.clone())
-                    }
-                    TileTarget::Launcher(section) => {
-                        match launcher_named(&self.settings.effective.launcher.entries, section) {
-                            Some(entry) => LaunchRequest::open(entry.target.clone()),
-                            None => return,
-                        }
-                    }
-                    TileTarget::Builtin(_) | TileTarget::Command(_) | TileTarget::Routine(_) => {
-                        return;
-                    }
-                };
-                self.request_launch(&label, request);
-            }
-        }
+        self.sync_drag_window();
+        self.request_wanted_icons();
     }
 
     /// Read the clipboard outside the handler (its owner may be asked to render
@@ -152,6 +134,8 @@ impl AppState {
     /// Take everything the workers and the clipboard left for the UI thread.
     pub(super) fn drain_work_results(&mut self) {
         self.drain_launcher_outcomes();
+        self.drain_app_lists();
+        self.drain_icons();
         let pasted = self.pasted_text.borrow_mut().take();
         if let Some(text) = pasted {
             if self.start.visible && !self.start.closing {
@@ -175,11 +159,21 @@ impl AppState {
             self.start.handle.invalidate_all();
         }
     }
+
+    /// Start asked to be woken, and the moment came.
+    pub(super) fn on_start_deadline(&mut self) {
+        if !self.start.visible {
+            return;
+        }
+        let outcome = self.start.start.on_deadline();
+        self.start.handle.invalidate_all();
+        self.act_on_start_outcome(outcome);
+    }
 }
 
 /// A platform command key in Start's vocabulary. Of the Ctrl+letter chords,
-/// only Ctrl+A and Ctrl+V mean anything to Start.
-fn start_key(key: Key) -> Option<StartKey> {
+/// Ctrl+A, Ctrl+V, Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y mean something to Start.
+fn start_key(key: Key, modifiers: KeyModifiers) -> Option<StartKey> {
     let key = match key {
         Key::Escape => StartKey::Escape,
         Key::Enter => StartKey::Enter,
@@ -194,9 +188,33 @@ fn start_key(key: Key) -> Option<StartKey> {
         Key::Tab => StartKey::Tab,
         Key::Backspace => StartKey::Backspace,
         Key::Delete => StartKey::Delete,
+        Key::F2 => StartKey::Rename,
+        Key::F10 | Key::Apps => StartKey::ContextMenu,
+        Key::Space => StartKey::Select,
+        Key::Plus => StartKey::Bigger,
+        Key::Minus => StartKey::Smaller,
         Key::Letter('A') => StartKey::SelectAll,
         Key::Letter('V') => StartKey::Paste,
+        Key::Letter('Z') if modifiers.shift => StartKey::Redo,
+        Key::Letter('Z') => StartKey::Undo,
+        Key::Letter('Y') => StartKey::Redo,
         Key::Letter(_) => return None,
     };
     Some(key)
+}
+
+fn key_modifiers(modifiers: KeyModifiers) -> StartModifiers {
+    StartModifiers {
+        shift: modifiers.shift,
+        control: modifiers.control,
+        alt: modifiers.alt,
+    }
+}
+
+fn pointer_modifiers(modifiers: PointerModifiers) -> StartModifiers {
+    StartModifiers {
+        shift: modifiers.shift,
+        control: modifiers.control,
+        alt: modifiers.alt,
+    }
 }

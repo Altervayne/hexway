@@ -7,6 +7,8 @@
 // -- Crate Imports --
 use super::StartActionEntry;
 use super::answers::{Answer, answer};
+use super::apps::{AppList, StartApp};
+use super::icons::{IconOf, tile_icon};
 use super::tiles::{TileGlyph, tile_glyph};
 use crate::config::{StartItem, StartLayout, StartTile, TileTarget};
 use crate::ui::widget::QuickAction;
@@ -34,6 +36,9 @@ pub(super) struct Entry {
     /// The matched run of the title, in bytes.
     pub(super) matched: (usize, usize),
     pub(super) run: EntryRun,
+    pub(super) icon: Option<IconOf>,
+    /// The installed app it is, for its menu: pin, its file's folder, elevated.
+    pub(super) app: Option<Box<StartApp>>,
 }
 
 /// One line of Results.
@@ -62,6 +67,7 @@ impl ResultLine {
 pub(super) fn find(
     query: &str,
     layout: &StartLayout,
+    apps: &AppList,
     actions: &[StartActionEntry],
 ) -> Vec<ResultLine> {
     let mut lines = Vec::new();
@@ -72,10 +78,10 @@ pub(super) fn find(
     if needle.is_empty() {
         return lines;
     }
-    let apps = rank(app_entries(layout), &needle);
-    if !apps.is_empty() {
+    let found_apps = rank(app_entries(layout, apps), &needle);
+    if !found_apps.is_empty() {
         lines.push(ResultLine::Header("Apps"));
-        lines.extend(apps.into_iter().map(ResultLine::Entry));
+        lines.extend(found_apps.into_iter().map(ResultLine::Entry));
     }
     let action_entries = actions.iter().map(|action| Entry {
         title: action.label.clone(),
@@ -84,6 +90,8 @@ pub(super) fn find(
         glyph: TileGlyph::Glyph(action_glyph(action.action)),
         matched: (0, 0),
         run: EntryRun::Quick(action.action, action.confirm.clone()),
+        icon: None,
+        app: None,
     });
     let found_actions = rank(action_entries.collect(), &needle);
     if !found_actions.is_empty() {
@@ -93,8 +101,9 @@ pub(super) fn find(
     lines
 }
 
-/// Every runnable tile, once.
-fn app_entries(layout: &StartLayout) -> Vec<Entry> {
+/// Every runnable tile, once, then every installed app no tile opens. A
+/// pinned app comes first within its rank.
+fn app_entries(layout: &StartLayout, apps: &AppList) -> Vec<Entry> {
     let mut entries: Vec<Entry> = Vec::new();
     let mut add = |tile: &StartTile| {
         let Some(target) = &tile.target else {
@@ -120,6 +129,16 @@ fn app_entries(layout: &StartLayout) -> Vec<Entry> {
                 glyph: tile_glyph(tile),
                 matched: (0, 0),
                 run: EntryRun::Open(target.clone(), tile.label.clone()),
+                icon: tile_icon(tile),
+                app: match target {
+                    TileTarget::App(name) => apps
+                        .apps
+                        .iter()
+                        .find(|app| app.parsing_name.eq_ignore_ascii_case(name))
+                        .cloned()
+                        .map(Box::new),
+                    _ => None,
+                },
             });
         }
     };
@@ -129,6 +148,32 @@ fn app_entries(layout: &StartLayout) -> Vec<Entry> {
                 StartItem::Tile(tile) => add(tile),
                 StartItem::Folder { tiles, .. } => tiles.iter().for_each(&mut add),
             }
+        }
+    }
+    for app in &apps.apps {
+        let target = app.target();
+        let pinned = entries
+            .iter()
+            .any(|entry| matches!(&entry.run, EntryRun::Open(opened, _) if *opened == target));
+        if !pinned {
+            entries.push(Entry {
+                title: app.name.clone(),
+                subtitle: "App".to_owned(),
+                hint: "Open",
+                glyph: tile_glyph(&StartTile {
+                    size: crate::config::TileSize::Medium,
+                    label: app.name.clone(),
+                    target: Some(target.clone()),
+                    locked: false,
+                    record: None,
+                    label_from_app: false,
+                    target_path: None,
+                }),
+                matched: (0, 0),
+                run: EntryRun::Open(target.clone(), app.name.clone()),
+                icon: Some(IconOf::App(app.parsing_name.clone())),
+                app: Some(Box::new(app.clone())),
+            });
         }
     }
     entries

@@ -1,0 +1,287 @@
+//! Arranging Start: edit mode (a state, not an animation: nothing wiggles),
+//! the name field a rename types into, the footer line a structural change is
+//! announced in with its Undo, the "Saved" note, and the layout the
+//! application hands back after each edit. Every edit leaves Start as one
+//! `LayoutEdit`; the application commits it as one undoable step and hands
+//! the new layout back, and Start lands where the edit says (its page, the
+//! item it moved, a folder it made, opened with its name field).
+
+// Submodules.
+mod app_menus;
+mod deadlines;
+mod edit_keys;
+mod menus;
+mod naming;
+mod targets;
+mod tile_menus;
+
+// -- Std Imports --
+use std::time::{Duration, Instant};
+
+// -- Crate Imports --
+use super::all_apps::AllApps;
+use super::drag::{DragSession, Press};
+use super::folder_panel::OpenFolder;
+use super::query::Query;
+use super::{Start, StartAction, StartOutcome, Target};
+use crate::config::{ItemAddress, LayoutEdit, PageAddress, StartItem, StartLayout};
+use crate::render::LogicalRect;
+
+pub(super) use menus::ContextMenu;
+
+/// How long the footer line stays.
+const FOOTER_LINE: Duration = Duration::from_secs(5);
+/// How long "Saved" shows after a write lands.
+const SAVED_NOTE: Duration = Duration::from_secs(1);
+
+// #########
+// # State #
+// #########
+
+/// What a rename names.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum NameSubject {
+    Item(ItemAddress),
+    Page(PageAddress),
+}
+
+/// A name being typed: Enter keeps it, Esc puts the old one back.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct NameField {
+    pub(super) subject: NameSubject,
+    pub(super) text: Query,
+    pub(super) original: String,
+}
+
+/// A line in the footer, announcing a change, with its Undo, or with Redo
+/// when it announces an undo.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct FooterLine {
+    pub(super) text: String,
+    pub(super) until: Instant,
+    pub(super) offers_redo: bool,
+}
+
+/// A tile flying home after a cancelled drag.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Flight {
+    pub(super) item: StartItem,
+    pub(super) from: LogicalRect,
+    pub(super) to: LogicalRect,
+    pub(super) until: Instant,
+    pub(super) generation: u64,
+}
+
+/// How a lifted tile shows in the drag window.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Rendition {
+    Full,
+    /// Over a merge target: drawn at half size, icon only, so the target's
+    /// ring and preview stay visible.
+    Merging,
+    /// Outside Start: dimmed.
+    Outside,
+}
+
+/// The lifted tile, for the drag window: where its box is in Start's DIPs and
+/// how it shows.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LiftedTile {
+    pub rect: LogicalRect,
+    pub rendition: Rendition,
+}
+
+/// Everything Start keeps for arranging.
+#[derive(Debug, Default)]
+pub(super) struct Arrange {
+    pub(super) editing: bool,
+    /// Tiles picked with Ctrl+click or Ctrl+Space, by index on the page.
+    pub(super) selection: Vec<usize>,
+    pub(super) name: Option<NameField>,
+    pub(super) footer: Option<FooterLine>,
+    pub(super) saved_until: Option<Instant>,
+    pub(super) save_failed: bool,
+    pub(super) can_undo: bool,
+    pub(super) can_redo: bool,
+    pub(super) menu: Option<ContextMenu>,
+    pub(super) press: Option<Press>,
+    pub(super) drag: Option<DragSession>,
+    pub(super) flight: Option<Flight>,
+    pub(super) folder: Option<OpenFolder>,
+    pub(super) all_apps: Option<AllApps>,
+    /// Lock Start layout: drags outside edit mode do nothing.
+    pub(super) layout_locked: bool,
+    /// `config.ini` sets the lock, so the app cannot change it.
+    pub(super) lock_set_in_config: bool,
+}
+
+impl Arrange {
+    /// Every open starts in use mode, on the tiles, with nothing pending; the
+    /// history and the save state stay.
+    pub(super) fn reset_for_open(&mut self) {
+        let (can_undo, can_redo, save_failed) = (self.can_undo, self.can_redo, self.save_failed);
+        let (layout_locked, lock_set_in_config) = (self.layout_locked, self.lock_set_in_config);
+        *self = Arrange {
+            can_undo,
+            can_redo,
+            save_failed,
+            layout_locked,
+            lock_set_in_config,
+            ..Arrange::default()
+        };
+    }
+
+    pub(super) fn drag_added_page(&self) -> bool {
+        self.drag.as_ref().is_some_and(|drag| drag.added_page)
+    }
+}
+
+/// Where Start lands after an edit the application committed.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Landing {
+    pub page: Option<usize>,
+    pub focus: Option<ItemAddress>,
+    /// A folder the edit made: it opens with its name field.
+    pub made_folder: Option<ItemAddress>,
+    pub announcement: Option<String>,
+    /// The announcement says an undo: its chip offers Redo.
+    pub offers_redo: bool,
+}
+
+// ###########################
+// # From the application #
+// ###########################
+
+impl Start {
+    /// The layout after an edit or a change on disk, and where to land. The
+    /// tiles that moved on the page shown slide to their new places.
+    pub fn set_layout(&mut self, layout: StartLayout, landing: Landing, now: Instant) {
+        if self.arrange.drag.is_some() {
+            self.cancel_drag(now);
+        }
+        self.arrange.press = None;
+        let old_page = self.layout.pages.get(self.page).cloned();
+        self.layout = layout;
+        super::apps::name_app_tiles(&mut self.layout, &self.apps);
+        let page = landing.page.unwrap_or(self.page);
+        let page = page.min(self.layout.pages.len().saturating_sub(1));
+        if page != self.page {
+            let forward = page > self.page;
+            self.page = page;
+            self.motion.page_flipped(forward);
+        } else if let Some(old_page) = old_page {
+            self.start_reflow(&old_page, now);
+        }
+        self.motion.page_changed_in_place();
+        self.arrange.selection.clear();
+        self.arrange.menu = None;
+        let folder_gone = self.arrange.folder.is_some_and(|folder| {
+            !matches!(
+                self.current_items().get(folder.index),
+                Some(StartItem::Folder { .. })
+            )
+        });
+        if folder_gone {
+            self.arrange.folder = None;
+        }
+        if let Some(focus) = landing.focus.filter(|focus| focus.page == self.page) {
+            self.focus = Some(match focus.folder_index {
+                Some(inner) if self.arrange.folder.is_some() => Target::FolderItem(inner),
+                _ => Target::Tile(focus.index),
+            });
+        }
+        if let Some(folder) = landing
+            .made_folder
+            .filter(|folder| folder.page == self.page)
+        {
+            self.open_folder(folder.index);
+            let written = self.address_of(folder.index, None).unwrap_or(folder);
+            self.begin_rename(NameSubject::Item(written));
+        }
+        if let Some(text) = landing.announcement {
+            self.announce(text, now);
+            if let Some(footer) = self.arrange.footer.as_mut() {
+                footer.offers_redo = landing.offers_redo;
+            }
+        }
+        if self.in_results() {
+            self.refilter();
+        }
+    }
+
+    /// Say `text` in the footer, with Undo, for five seconds.
+    pub fn announce(&mut self, text: String, now: Instant) {
+        self.arrange.footer = Some(FooterLine {
+            text,
+            until: now + FOOTER_LINE,
+            offers_redo: false,
+        });
+    }
+
+    /// Whether there is a step to undo and one to redo.
+    pub fn set_history(&mut self, can_undo: bool, can_redo: bool) -> bool {
+        let changed = (can_undo, can_redo) != (self.arrange.can_undo, self.arrange.can_redo);
+        self.arrange.can_undo = can_undo;
+        self.arrange.can_redo = can_redo;
+        changed
+    }
+
+    /// A write of Start's edits landed, or failed.
+    pub fn note_saved(&mut self, saved: bool, now: Instant) {
+        self.arrange.save_failed = !saved;
+        self.arrange.saved_until = saved.then_some(now + SAVED_NOTE);
+    }
+
+    /// Start is hiding: a drag ends where it is, menus close, a name being
+    /// typed is kept, and edit mode ends. Returns the edits that makes.
+    pub fn on_hide(&mut self) -> Vec<LayoutEdit> {
+        self.arrange.press = None;
+        self.arrange.drag = None;
+        self.arrange.flight = None;
+        self.arrange.menu = None;
+        let mut edits: Vec<LayoutEdit> = self.commit_name().into_iter().collect();
+        edits.extend(self.end_editing());
+        edits
+    }
+
+    /// The edit that leaving edit mode makes, if any: the empty pages go.
+    pub fn end_editing(&mut self) -> Option<LayoutEdit> {
+        if !self.arrange.editing {
+            return None;
+        }
+        self.arrange.editing = false;
+        self.arrange.selection.clear();
+        let empty = self
+            .layout
+            .pages
+            .iter()
+            .any(|page| page.items.is_empty() && page.name.is_none());
+        (empty && self.layout.pages.len() > 1).then_some(LayoutEdit::DropEmptyPages { keep: None })
+    }
+
+    /// Enter edit mode.
+    pub(super) fn enter_edit_mode(&mut self) -> StartOutcome {
+        if self.arrange.editing {
+            return StartOutcome::unchanged();
+        }
+        self.arrange.editing = true;
+        self.arrange.all_apps = None;
+        self.arrange.menu = None;
+        self.motion.page_changed_in_place();
+        StartOutcome::redraw(true)
+    }
+
+    /// Leave edit mode, keeping a name being typed; empty pages go.
+    pub(super) fn leave_edit_mode(&mut self) -> StartOutcome {
+        let committed = self.commit_name();
+        self.motion.page_changed_in_place();
+        if let Some(edit) = committed {
+            self.arrange.editing = false;
+            return StartOutcome::action(StartAction::Edit(edit));
+        }
+        match self.end_editing() {
+            Some(edit) => StartOutcome::action(StartAction::Edit(edit)),
+            None => StartOutcome::redraw(true),
+        }
+    }
+}

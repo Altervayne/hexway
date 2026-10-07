@@ -13,9 +13,7 @@ use crate::render::{
 };
 use crate::ui::glyphs::glyph_set;
 use crate::ui::start::activation::BAND_ACTIONS;
-use crate::ui::start::geometry::{
-    CHIP_HEIGHT, CHIP_TOP, HEADER_HEIGHT, HEADER_TOP, SIDE_INSET, StartGeometry,
-};
+use crate::ui::start::geometry::{CHIP_HEIGHT, CHIP_TOP, SIDE_INSET, StartGeometry};
 use crate::ui::start::{Start, Target};
 use crate::ui::widget::QuickAction;
 
@@ -84,62 +82,6 @@ impl Start {
         Ok(())
     }
 
-    pub(super) fn draw_header(
-        &mut self,
-        context: &mut RenderContext<'_>,
-        palette: &Palette,
-        geometry: StartGeometry,
-    ) -> Result<(), RenderError> {
-        let page = self.layout.pages.get(self.page);
-        let name = page.and_then(|page| page.name.clone());
-        let label = match (self.style, &name) {
-            (BarStyle::Premium, Some(name)) => name.clone(),
-            (BarStyle::Premium, None) => format!("Page {}", self.page + 1),
-            (BarStyle::Console, Some(name)) => {
-                format!("PAGE {:02} // {}", self.page + 1, name.to_uppercase())
-            }
-            (BarStyle::Console, None) => format!("PAGE {:02}", self.page + 1),
-        };
-        let row = LogicalRect {
-            left: SIDE_INSET,
-            top: HEADER_TOP,
-            right: geometry.panel.right - SIDE_INSET,
-            bottom: HEADER_TOP + HEADER_HEIGHT,
-        };
-        let label_width = context.measure_text(&label, TextStyle::Label).width;
-        context.draw_text(
-            &label,
-            TextStyle::Label,
-            row,
-            palette.text_secondary,
-            TextAlignment::Leading,
-        )?;
-        let mut hairline_end = row.right;
-        if self.style == BarStyle::Console {
-            let count = page.map_or(0, |page| page.items.len()).to_string();
-            let count_width = context.measure_text(&count, TextStyle::Label).width;
-            context.draw_text(
-                &count,
-                TextStyle::Label,
-                row,
-                palette.text_tertiary,
-                TextAlignment::Trailing,
-            )?;
-            hairline_end -= count_width + 8.0;
-        }
-        let middle = HEADER_TOP + HEADER_HEIGHT / 2.0;
-        let pixel = context.dpi_scale().device_pixel();
-        context.fill_rect(
-            LogicalRect {
-                left: row.left + label_width + 8.0,
-                top: middle,
-                right: hairline_end,
-                bottom: middle + pixel,
-            },
-            palette.stroke_subtle,
-        )
-    }
-
     pub(super) fn draw_footer(
         &mut self,
         context: &mut RenderContext<'_>,
@@ -164,8 +106,61 @@ impl Start {
             palette.stroke_subtle,
         )?;
         let middle = (footer.top + footer.bottom) / 2.0;
+        if self.arrange.footer.is_some() {
+            self.draw_footer_line(context, palette, footer)?;
+        } else {
+            self.draw_person(context, palette, footer)?;
+            self.draw_page_indicator(context, palette, footer)?;
+        }
 
-        // The person.
+        // Settings and power.
+        let power = LogicalRect {
+            left: footer.right - SIDE_INSET - BUTTON_SIZE,
+            top: middle - BUTTON_SIZE / 2.0,
+            right: footer.right - SIDE_INSET,
+            bottom: middle + BUTTON_SIZE / 2.0,
+        };
+        let gear = LogicalRect {
+            left: power.left - 8.0 - BUTTON_SIZE,
+            right: power.left - 8.0,
+            ..power
+        };
+        let settings_glyph = match self.style {
+            BarStyle::Premium => &glyph_set::SETTINGS,
+            BarStyle::Console => &glyph_set::SETTINGS_CONSOLE,
+        };
+        for (bounds, target, glyph, held) in [
+            (gear, Target::Gear, settings_glyph, false),
+            (
+                power,
+                Target::Power,
+                &glyph_set::POWER,
+                self.power_menu_open,
+            ),
+        ] {
+            self.control_plate(context, palette, target, bounds, None, held)?;
+            let glyph_box = LogicalRect {
+                left: bounds.left + 6.0,
+                top: bounds.top + 6.0,
+                right: bounds.right - 6.0,
+                bottom: bounds.bottom - 6.0,
+            };
+            context.stroke_glyph(glyph, glyph_box, palette.text_secondary, self.finish())?;
+            self.hits.push((bounds, target));
+        }
+        Ok(())
+    }
+}
+
+impl Start {
+    /// The person in the footer: the avatar and the name.
+    fn draw_person(
+        &self,
+        context: &mut RenderContext<'_>,
+        palette: &Palette,
+        footer: LogicalRect,
+    ) -> Result<(), RenderError> {
+        let middle = (footer.top + footer.bottom) / 2.0;
         let avatar = LogicalRect {
             left: SIDE_INSET,
             top: middle - 14.0,
@@ -223,44 +218,6 @@ impl Start {
             palette.text_primary,
             TextAlignment::Leading,
         )?;
-
-        self.draw_page_indicator(context, palette, footer)?;
-
-        // Settings and power.
-        let power = LogicalRect {
-            left: footer.right - SIDE_INSET - BUTTON_SIZE,
-            top: middle - BUTTON_SIZE / 2.0,
-            right: footer.right - SIDE_INSET,
-            bottom: middle + BUTTON_SIZE / 2.0,
-        };
-        let gear = LogicalRect {
-            left: power.left - 8.0 - BUTTON_SIZE,
-            right: power.left - 8.0,
-            ..power
-        };
-        let settings_glyph = match self.style {
-            BarStyle::Premium => &glyph_set::SETTINGS,
-            BarStyle::Console => &glyph_set::SETTINGS_CONSOLE,
-        };
-        for (bounds, target, glyph, held) in [
-            (gear, Target::Gear, settings_glyph, false),
-            (
-                power,
-                Target::Power,
-                &glyph_set::POWER,
-                self.power_menu_open,
-            ),
-        ] {
-            self.control_plate(context, palette, target, bounds, None, held)?;
-            let glyph_box = LogicalRect {
-                left: bounds.left + 6.0,
-                top: bounds.top + 6.0,
-                right: bounds.right - 6.0,
-                bottom: bounds.bottom - 6.0,
-            };
-            context.stroke_glyph(glyph, glyph_box, palette.text_secondary, self.finish())?;
-            self.hits.push((bounds, target));
-        }
         Ok(())
     }
 }

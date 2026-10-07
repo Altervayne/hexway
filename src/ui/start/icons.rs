@@ -1,0 +1,194 @@
+//! The icons Start shows: what each is of (an installed app, or a file,
+//! folder or program a tile opens), the key it is kept under on the device,
+//! derived from what it is of and its exact pixel size, and the icons the view
+//! on screen wants, so the application can ask for the ones the device lacks.
+//! A tile draws its icon when the device holds it and its initial until then.
+
+// -- Crate Imports --
+use super::Start;
+use super::all_apps::visible_app_rows;
+use super::tiles::{merging_icon_side, placements};
+use crate::config::{StartItem, StartPage, StartTile, TileSize, TileTarget};
+use crate::render::DpiScale;
+
+/// What an icon is of.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum IconOf {
+    /// An installed app, by its AppsFolder parsing name.
+    App(String),
+    /// A file, folder or program.
+    Path(String),
+}
+
+/// An icon the view wants, at its exact pixel size, under its key.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct IconRequest {
+    pub key: u64,
+    pub of: IconOf,
+    pub pixels: u32,
+}
+
+/// The key an icon of `of` at `pixels` is kept under: FNV-1a over what it is
+/// of and its size, the same in every run.
+pub fn icon_key(of: &IconOf, pixels: u32) -> u64 {
+    let (kind, text) = match of {
+        IconOf::App(name) => (b'a', name.as_str()),
+        IconOf::Path(path) => (b'p', path.as_str()),
+    };
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    let mut mix = |byte: u8| {
+        hash ^= u64::from(byte);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    };
+    mix(kind);
+    text.to_lowercase().bytes().for_each(&mut mix);
+    pixels.to_le_bytes().into_iter().for_each(&mut mix);
+    hash
+}
+
+/// What a tile's icon is of, if it has one: an app, or a path.
+pub(super) fn tile_icon(tile: &StartTile) -> Option<IconOf> {
+    match &tile.target {
+        Some(TileTarget::App(name)) => Some(IconOf::App(name.clone())),
+        Some(TileTarget::Path(path)) => Some(IconOf::Path(path.clone())),
+        _ => None,
+    }
+}
+
+/// The icon sizes a page item draws, in DIPs.
+fn item_icon_sizes(item: &StartItem) -> Vec<(IconOf, f32)> {
+    match item {
+        StartItem::Tile(tile) => {
+            let Some(of) = tile_icon(tile) else {
+                return Vec::new();
+            };
+            match tile.size {
+                TileSize::Small => vec![(of, 24.0)],
+                TileSize::Medium | TileSize::Wide => vec![(of, 32.0)],
+                TileSize::Large => vec![(of.clone(), 24.0), (of, 48.0)],
+            }
+        }
+        StartItem::Folder { size, tiles, .. } => {
+            let (count, side) = match size {
+                TileSize::Wide => (5, 24.0),
+                TileSize::Large => (9, 32.0),
+                _ => (4, 20.0),
+            };
+            tiles
+                .iter()
+                .take(count)
+                .filter_map(tile_icon)
+                .map(|of| (of, side))
+                .collect()
+        }
+    }
+}
+
+/// The icons a page's shown tiles want at `scale`.
+pub fn page_icon_requests(page: &StartPage, scale: DpiScale) -> Vec<IconRequest> {
+    let mut wanted = Vec::new();
+    let shown_rows = crate::config::GRID_ROWS;
+    for (item, placed) in page.items.iter().zip(placements(page)) {
+        if placed.row >= shown_rows {
+            continue;
+        }
+        for (of, side) in item_icon_sizes(item) {
+            push_request(&mut wanted, of, side, scale);
+        }
+    }
+    wanted
+}
+
+fn push_request(wanted: &mut Vec<IconRequest>, of: IconOf, side: f32, scale: DpiScale) {
+    let pixels = scale.logical_to_physical(side).max(1) as u32;
+    let key = icon_key(&of, pixels);
+    if !wanted.iter().any(|request| request.key == key) {
+        wanted.push(IconRequest { key, of, pixels });
+    }
+}
+
+impl Start {
+    /// The icons the view on screen wants at `scale`: the page's tiles, an
+    /// open folder's, the rows All apps or the results show.
+    pub fn wanted_icons(&self, scale: DpiScale) -> Vec<IconRequest> {
+        let mut wanted = Vec::new();
+        if self.in_results() {
+            for line in &self.lines {
+                if let super::catalog::ResultLine::Entry(entry) = line {
+                    if let Some(of) = &entry.icon {
+                        push_request(&mut wanted, of.clone(), 24.0, scale);
+                    }
+                }
+            }
+            return wanted;
+        }
+        if self.arrange.all_apps.is_some() {
+            for app in visible_app_rows(self) {
+                push_request(
+                    &mut wanted,
+                    IconOf::App(app.parsing_name.clone()),
+                    24.0,
+                    scale,
+                );
+            }
+            return wanted;
+        }
+        if let Some(page) = self.layout.pages.get(self.page) {
+            wanted = page_icon_requests(page, scale);
+        }
+        if let Some(StartItem::Folder { tiles, .. }) = self.open_folder_item() {
+            for of in tiles.iter().filter_map(tile_icon) {
+                push_request(&mut wanted, of, 32.0, scale);
+            }
+        }
+        if let (Some(StartItem::Tile(tile)), Some(drag)) = (self.lifted_item(), &self.arrange.drag)
+        {
+            let shown = StartItem::Tile(StartTile {
+                size: drag.size,
+                ..tile
+            });
+            for (of, side) in item_icon_sizes(&shown) {
+                push_request(&mut wanted, of, side, scale);
+            }
+            if let StartItem::Tile(tile) = &shown {
+                if let Some(of) = tile_icon(tile) {
+                    push_request(&mut wanted, of, merging_icon_side(drag.size), scale);
+                }
+            }
+        }
+        wanted
+    }
+
+    /// Icons arrived on the device: the layers that draw them paint again.
+    pub fn icons_arrived(&mut self) {
+        self.motion.page_changed_in_place();
+        if self.arrange.folder.is_some() {
+            self.motion.overlay_changed(false);
+        }
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{IconOf, icon_key};
+
+    #[test]
+    fn a_key_depends_on_what_and_how_big_and_never_on_letter_case() {
+        let app = IconOf::App("Microsoft.WindowsTerminal_8wekyb3d8bbwe!App".to_owned());
+        assert_eq!(icon_key(&app, 32), icon_key(&app, 32));
+        assert_ne!(icon_key(&app, 32), icon_key(&app, 48));
+        let same_path = IconOf::Path(r"c:\tools\x.exe".to_owned());
+        assert_eq!(
+            icon_key(&IconOf::Path(r"C:\Tools\x.exe".to_owned()), 24),
+            icon_key(&same_path, 24)
+        );
+        assert_ne!(
+            icon_key(&IconOf::App("x".to_owned()), 24),
+            icon_key(&IconOf::Path("x".to_owned()), 24)
+        );
+    }
+}

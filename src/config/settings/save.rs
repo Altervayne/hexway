@@ -12,6 +12,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 // -- Crate Imports --
 use super::backup::take_rolling_backup;
+use super::pinned_backup::{BackupPin, take_pinned_backups};
 use crate::config::decode::decode;
 
 // A `settings.ini` larger than this is not read: a runaway file at that path
@@ -71,6 +72,8 @@ pub struct SaveSnapshot {
     pub lines: Vec<String>,
     /// The bytes Hexway last loaded or wrote, or `None` when there was no file.
     pub baseline: Option<Vec<u8>>,
+    /// The pinned save points the save takes of the file it replaces.
+    pub pins: Vec<BackupPin>,
 }
 
 // ############
@@ -145,6 +148,12 @@ pub fn save_snapshot(
     if current != snapshot.baseline {
         return SaveOutcome::ChangedOnDisk { bytes: current };
     }
+    if current.as_deref() == Some(snapshot.bytes.as_slice()) {
+        return SaveOutcome::Saved {
+            revision: snapshot.revision,
+            bytes: snapshot.bytes.clone(),
+        };
+    }
     if current.is_some() {
         let read_only = std::fs::metadata(&paths.settings_file)
             .is_ok_and(|metadata| metadata.permissions().readonly());
@@ -159,10 +168,12 @@ pub fn save_snapshot(
         }
     }
     let temporary = paths.temporary_file();
+    let now_seconds = now
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs());
+    let replaced = current.as_deref().unwrap_or_default();
     let outcome = write_through_temporary(paths, snapshot, &temporary, current.is_some(), || {
-        let now_seconds = now
-            .duration_since(UNIX_EPOCH)
-            .map_or(0, |since| since.as_secs());
+        take_pinned_backups(replaced, backup_directory, now_seconds, &snapshot.pins)?;
         take_rolling_backup(
             &paths.settings_file,
             backup_directory,
@@ -282,6 +293,7 @@ mod tests {
             bytes: text.as_bytes().to_vec(),
             lines: text.lines().map(str::to_owned).collect(),
             baseline: baseline.map(<[u8]>::to_vec),
+            pins: Vec::new(),
         }
     }
 

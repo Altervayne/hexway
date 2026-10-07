@@ -5,13 +5,15 @@
 mod accent;
 mod look_keys;
 mod preset;
+mod start_keys;
 mod vocabulary;
 
 pub use look_keys::{AccentSetting, LookKey, LookLayer};
 pub(in crate::config) use look_keys::{
     KEY_FORM, KEY_THICKNESS, KEY_WIDTH, LayerSource, SECTION_COLORS, SECTION_LOOK, SECTION_START,
-    read_colors_section, read_look_section, read_start_section, read_thickness,
+    read_colors_section, read_look_section, read_thickness,
 };
+pub(in crate::config) use start_keys::read_start_section;
 
 pub use accent::{AccentSeed, CuratedAccent};
 pub use vocabulary::{BarForm, BarStyle, BarWidth, Detail, Details, LookPreset};

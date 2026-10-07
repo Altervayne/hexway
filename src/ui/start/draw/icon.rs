@@ -9,8 +9,9 @@ use crate::render::{
     Color, Error as RenderError, Fill, LogicalRect, RenderContext, Shape, ShapeAxis, TextAlignment,
     TextStyle,
 };
-use crate::ui::start::Start;
+use crate::ui::start::icons::{IconOf, icon_key, tile_icon};
 use crate::ui::start::tiles::{TileGlyph, tile_glyph};
+use crate::ui::start::{Start, Target};
 
 impl Start {
     pub(super) fn draw_folder(
@@ -52,7 +53,15 @@ impl Start {
                     TextAlignment::Center,
                 )?;
             } else {
-                self.draw_icon(context, palette, tile_glyph(&tiles[index]), cell, 1.0)?;
+                let icon = tile_icon(&tiles[index]);
+                self.draw_icon(
+                    context,
+                    palette,
+                    tile_glyph(&tiles[index]),
+                    cell,
+                    1.0,
+                    icon.as_ref(),
+                )?;
             }
         }
         match size {
@@ -73,7 +82,8 @@ impl Start {
         }
     }
 
-    /// The icon box: an app's initial or a glyph on a plate.
+    /// The icon box: the icon itself, one pixel to one pixel, once the device
+    /// holds it; until then an app's initial or a glyph on a plate.
     pub(super) fn draw_icon(
         &self,
         context: &mut RenderContext<'_>,
@@ -81,8 +91,15 @@ impl Start {
         glyph: TileGlyph,
         bounds: LogicalRect,
         alpha: f32,
+        icon: Option<&IconOf>,
     ) -> Result<(), RenderError> {
         let side = bounds.width();
+        if let Some(of) = icon {
+            let pixels = context.dpi_scale().logical_to_physical(side).max(1) as u32;
+            if context.draw_image(icon_key(of, pixels), bounds, alpha)? {
+                return Ok(());
+            }
+        }
         let plate = match self.style {
             BarStyle::Premium => Shape::RoundedRect {
                 bounds,
@@ -162,11 +179,54 @@ impl Start {
             ..first
         };
         context.draw_text(
-            "Tiles you pin to this page show here",
+            "Drag apps here from All apps, or press Edit",
             TextStyle::Caption,
             second,
             palette.text_tertiary,
             TextAlignment::Center,
-        )
+        )?;
+        for (bounds, target) in self.empty_page_buttons(body) {
+            let label = match target {
+                Target::EmptyAllApps => "All apps",
+                _ => "Edit",
+            };
+            self.control_plate(
+                context,
+                palette,
+                target,
+                bounds,
+                Some(palette.plate_rest),
+                false,
+            )?;
+            let text = self.styled(label);
+            context.draw_text(
+                &text,
+                TextStyle::Caption,
+                bounds,
+                palette.text_primary,
+                TextAlignment::Center,
+            )?;
+        }
+        Ok(())
+    }
+
+    /// The empty page's buttons, 8 below its lines: All apps, and Edit out of
+    /// edit mode.
+    pub(super) fn empty_page_buttons(&self, body: LogicalRect) -> Vec<(LogicalRect, Target)> {
+        let center_x = ((body.left + body.right) / 2.0).round();
+        let top = (body.top + body.bottom) / 2.0 - 48.0 + 95.0;
+        let button = |left: f32, width: f32| LogicalRect {
+            left,
+            top,
+            right: left + width,
+            bottom: top + 28.0,
+        };
+        if self.arrange.editing {
+            return vec![(button(center_x - 40.0, 80.0), Target::EmptyAllApps)];
+        }
+        vec![
+            (button(center_x - 84.0, 80.0), Target::EmptyAllApps),
+            (button(center_x + 4.0, 80.0), Target::EmptyEdit),
+        ]
     }
 }

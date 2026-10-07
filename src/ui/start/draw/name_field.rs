@@ -1,0 +1,154 @@
+//! The name field a rename types into: a control-coloured box with an accent
+//! frame and a heavier accent line at its foot, the text with its selection
+//! or its caret. On a tile it sits over the tile's lower edge, at least 136
+//! wide and kept inside Start; on the open folder it takes the panel's title;
+//! the page's name field sits in edit mode's toolbar.
+
+// -- Crate Imports --
+use crate::config::StartItem;
+use crate::render::theme::Palette;
+use crate::render::{
+    Error as RenderError, Fill, LogicalRect, RenderContext, TextAlignment, TextStyle,
+};
+use crate::ui::start::edit::NameSubject;
+use crate::ui::start::{Start, Target};
+
+const FIELD_HEIGHT: f32 = 28.0;
+const FIELD_MINIMUM: f32 = 136.0;
+const PADDING: f32 = 8.0;
+
+impl Start {
+    /// Where the name field of a tile or folder rename sits, in Start's DIPs.
+    pub(in crate::ui::start) fn name_field_rect(&self) -> Option<LogicalRect> {
+        let field = self.arrange.name.as_ref()?;
+        let NameSubject::Item(address) = &field.subject else {
+            return None;
+        };
+        if address.page != self.page {
+            return None;
+        }
+        let item = match (address.folder_index, self.arrange.folder) {
+            (Some(inner), Some(_)) => self.folder_item_rect(inner)?,
+            (None, Some(open)) if open.index == address.index => {
+                let panel = self.folder_panel_rect()?;
+                return Some(LogicalRect {
+                    left: panel.left + 12.0,
+                    top: panel.top + 10.0,
+                    right: panel.right - 64.0,
+                    bottom: panel.top + 10.0 + FIELD_HEIGHT,
+                });
+            }
+            _ => {
+                self.item_places()
+                    .into_iter()
+                    .find(|(index, _)| *index == address.index)?
+                    .1
+            }
+        };
+        let width = item.width().max(FIELD_MINIMUM);
+        let center = (item.left + item.right) / 2.0;
+        let left = (center - width / 2.0).clamp(8.0, self.size.width - 8.0 - width);
+        let top = (item.bottom - 34.0).clamp(8.0, self.size.height - 8.0 - FIELD_HEIGHT);
+        Some(LogicalRect {
+            left: left.round(),
+            top: top.round(),
+            right: left.round() + width,
+            bottom: top.round() + FIELD_HEIGHT,
+        })
+    }
+
+    /// The field, for the pointer: a press inside it keeps it open.
+    pub(super) fn record_name_field_hits(&mut self) {
+        if let Some(field) = self.name_field_rect() {
+            self.hits.push((field, Target::NameField));
+        }
+    }
+
+    /// The name field layer.
+    pub(super) fn draw_name_field(
+        &self,
+        context: &mut RenderContext<'_>,
+        palette: &Palette,
+    ) -> Result<(), RenderError> {
+        match self.name_field_rect() {
+            Some(bounds) => self.draw_field_in(context, palette, bounds),
+            None => Ok(()),
+        }
+    }
+
+    /// The field's box, text and caret in `bounds`.
+    pub(super) fn draw_field_in(
+        &self,
+        context: &mut RenderContext<'_>,
+        palette: &Palette,
+        bounds: LogicalRect,
+    ) -> Result<(), RenderError> {
+        let Some(field) = &self.arrange.name else {
+            return Ok(());
+        };
+        let shape = self.plate_shape(bounds, 6.0);
+        context.fill_shape(&shape, Fill::Solid(palette.surface_control))?;
+        context.outline_shape(&shape, palette.accent)?;
+        let foot = LogicalRect {
+            left: bounds.left + 2.0,
+            top: bounds.bottom - 2.0,
+            right: bounds.right - 2.0,
+            bottom: bounds.bottom,
+        };
+        context.fill_rect(foot, palette.accent)?;
+        let text = field.text.text();
+        let text_box = LogicalRect {
+            left: bounds.left + PADDING,
+            right: bounds.right - PADDING,
+            ..bounds
+        };
+        let middle = (bounds.top + bounds.bottom) / 2.0;
+        if field.text.all_selected() {
+            let width = context
+                .measure_text(text, TextStyle::Body)
+                .width
+                .min(text_box.width());
+            let selection = LogicalRect {
+                left: text_box.left,
+                top: middle - 9.0,
+                right: text_box.left + width,
+                bottom: middle + 9.0,
+            };
+            context.fill_rect(selection, palette.text_selection)?;
+        }
+        context.draw_text(
+            text,
+            TextStyle::Body,
+            text_box,
+            palette.text_primary,
+            TextAlignment::Leading,
+        )?;
+        if !field.text.all_selected() {
+            let before = context
+                .measure_text(field.text.before_caret(), TextStyle::Body)
+                .width;
+            let x = (text_box.left + before + 1.0).min(text_box.right);
+            let caret = LogicalRect {
+                left: x,
+                top: middle - 8.0,
+                right: x + 2.0,
+                bottom: middle + 8.0,
+            };
+            context.fill_rect(caret, palette.accent)?;
+        }
+        Ok(())
+    }
+
+    /// Whether the name field names the open folder itself.
+    pub(super) fn renaming_open_folder(&self) -> bool {
+        let (Some(field), Some(open)) = (&self.arrange.name, self.arrange.folder) else {
+            return false;
+        };
+        matches!(&field.subject, NameSubject::Item(address)
+            if address.folder_index.is_none() && address.index == open.index && address.page == self.page)
+            && matches!(
+                self.current_items().get(open.index),
+                Some(StartItem::Folder { .. })
+            )
+    }
+}

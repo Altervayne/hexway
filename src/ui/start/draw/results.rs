@@ -215,7 +215,8 @@ impl Start {
             right: row.left + 44.0,
             bottom: middle + 12.0,
         };
-        self.draw_icon(context, palette, entry.glyph, icon, 1.0)?;
+        let image = entry.icon.as_ref();
+        self.draw_icon(context, palette, entry.glyph, icon, 1.0, image)?;
         let hint_right = row.right - SIDE_INSET;
         let hint_left = if selected {
             draw_keycap(

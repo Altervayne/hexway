@@ -1,0 +1,238 @@
+//! Editing from the keyboard, through the same edits the pointer makes:
+//! Alt+Shift with an arrow moves the focused tile one place (across the page
+//! edges), F2 renames it, Shift+F10 or the menu key opens its menu, and Ctrl+Z
+//! and Ctrl+Y walk the history. Only in edit mode does Delete unpin it (a
+//! folder asks first), Ctrl+Plus and Ctrl+Minus step its size, Ctrl+Space
+//! pick it, and Ctrl+Shift+PageUp and PageDown move the page; out of it, the
+//! menu does those. The name field takes its keys while it is open.
+
+// -- Crate Imports --
+use super::super::{Start, StartAction, StartKey, StartModifiers, StartOutcome, Target};
+use super::NameSubject;
+use crate::config::{LayoutEdit, StartItem, TileSize};
+use crate::render::LogicalPoint;
+
+impl Start {
+    /// A character typed into the name field.
+    pub(in crate::ui::start) fn name_character(&mut self, character: char) -> StartOutcome {
+        let Some(field) = self.arrange.name.as_mut() else {
+            return StartOutcome::unchanged();
+        };
+        let changed = field.text.insert(&character.to_string());
+        self.motion.menu_repaint();
+        StartOutcome::redraw(changed)
+    }
+
+    /// A command key while the name field is open.
+    pub(in crate::ui::start) fn name_key(&mut self, key: StartKey) -> StartOutcome {
+        match key {
+            StartKey::Enter => {
+                let edit = self.commit_name();
+                self.motion.page_changed_in_place();
+                match edit {
+                    Some(edit) => StartOutcome::action(StartAction::Edit(edit)),
+                    None => StartOutcome::redraw(true),
+                }
+            }
+            StartKey::Escape => {
+                self.close_name_field();
+                StartOutcome::redraw(true)
+            }
+            _ => {
+                let Some(field) = self.arrange.name.as_mut() else {
+                    return StartOutcome::unchanged();
+                };
+                let changed = match key {
+                    StartKey::Backspace => field.text.backspace(),
+                    StartKey::Delete => field.text.delete(),
+                    StartKey::Left => field.text.move_caret(-1),
+                    StartKey::Right => field.text.move_caret(1),
+                    StartKey::Home => field.text.caret_to_start(),
+                    StartKey::End => field.text.caret_to_end(),
+                    StartKey::SelectAll => field.text.select_all(),
+                    _ => false,
+                };
+                self.motion.menu_repaint();
+                StartOutcome::redraw(changed)
+            }
+        }
+    }
+
+    /// A key on Home that edits, or `None` when it is not one.
+    pub(in crate::ui::start) fn edit_key(
+        &mut self,
+        key: StartKey,
+        modifiers: StartModifiers,
+    ) -> Option<StartOutcome> {
+        let arrow = matches!(
+            key,
+            StartKey::Left | StartKey::Right | StartKey::Up | StartKey::Down
+        );
+        let focused = match self.focus {
+            Some(Target::Tile(index)) => Some(index),
+            _ => None,
+        };
+        let outcome = match key {
+            StartKey::Undo => StartOutcome::action(StartAction::Undo),
+            StartKey::Redo => StartOutcome::action(StartAction::Redo),
+            _ if arrow && modifiers.alt && modifiers.shift => {
+                if self.arrange.layout_locked && !self.arrange.editing {
+                    return Some(StartOutcome::unchanged());
+                }
+                self.move_focused(focused?, key)?
+            }
+            StartKey::PageUp | StartKey::PageDown if modifiers.control && modifiers.shift => {
+                if !self.arrange.editing {
+                    return None;
+                }
+                let from = self.page_address()?;
+                let to = if key == StartKey::PageUp {
+                    self.page.checked_sub(1)?
+                } else {
+                    self.page + 1
+                };
+                StartOutcome::action(StartAction::Edit(LayoutEdit::MovePage { from, to }))
+            }
+            StartKey::Delete if self.arrange.editing => self.delete_focused(focused?)?,
+            StartKey::Rename => {
+                let subject = match self.focus {
+                    Some(Target::Tile(index)) => NameSubject::Item(self.address_of(index, None)?),
+                    Some(Target::FolderItem(inner)) => {
+                        NameSubject::Item(self.address_of(self.arrange.folder?.index, Some(inner))?)
+                    }
+                    _ if self.arrange.editing => NameSubject::Page(self.page_address()?),
+                    _ => return None,
+                };
+                if self.is_locked(&subject) {
+                    return Some(StartOutcome::unchanged());
+                }
+                self.begin_rename(subject);
+                StartOutcome::redraw(true)
+            }
+            StartKey::Bigger | StartKey::Smaller if self.arrange.editing => {
+                let index = focused?;
+                let item = self.current_items().get(index)?;
+                let step = if key == StartKey::Bigger { 1 } else { -1 };
+                let mut size = item.size().stepped(step);
+                if matches!(item, StartItem::Folder { .. }) && size == TileSize::Small {
+                    size = TileSize::Medium;
+                }
+                if size == item.size() {
+                    return Some(StartOutcome::unchanged());
+                }
+                let edit = LayoutEdit::Resize {
+                    item: self.address_of(index, None)?,
+                    size,
+                };
+                StartOutcome::action(StartAction::Edit(edit))
+            }
+            StartKey::Select if self.arrange.editing => {
+                let index = focused?;
+                match self
+                    .arrange
+                    .selection
+                    .iter()
+                    .position(|picked| *picked == index)
+                {
+                    Some(at) => {
+                        self.arrange.selection.remove(at);
+                    }
+                    None => self.arrange.selection.push(index),
+                }
+                self.motion.page_changed_in_place();
+                StartOutcome::redraw(true)
+            }
+            StartKey::ContextMenu => {
+                let target = self.focus;
+                let anchor = target
+                    .and_then(|target| self.hits.iter().find(|(_, hit)| *hit == target))
+                    .map_or(
+                        LogicalPoint {
+                            x: self.size.width / 2.0,
+                            y: self.size.height / 2.0,
+                        },
+                        |(bounds, _)| LogicalPoint {
+                            x: (bounds.left + bounds.right) / 2.0,
+                            y: (bounds.top + bounds.bottom) / 2.0,
+                        },
+                    );
+                self.open_menu_on(target.or(Some(Target::Grid)), anchor)
+            }
+            _ => return None,
+        };
+        Some(outcome)
+    }
+
+    /// Move the tile at `index` one place: across with Left and Right, past
+    /// the page's edges, or to the tile above or below.
+    fn move_focused(&mut self, index: usize, key: StartKey) -> Option<StartOutcome> {
+        let item = self.address_of(index, None)?;
+        let count = self.current_items().len();
+        let (page, target) = match key {
+            StartKey::Right if index + 1 < count => (self.page, index + 1),
+            StartKey::Right => (self.page + 1, 0),
+            StartKey::Left if index > 0 => (self.page, index - 1),
+            StartKey::Left => {
+                let page = self.page.checked_sub(1)?;
+                (page, self.layout.pages.get(page)?.items.len())
+            }
+            _ => (self.page, self.neighbour(index, key)?),
+        };
+        Some(StartOutcome::action(StartAction::Edit(LayoutEdit::Move {
+            item,
+            page,
+            index: target,
+        })))
+    }
+
+    /// Unpin the tile at `index`; a folder opens its menu with the confirm.
+    fn delete_focused(&mut self, index: usize) -> Option<StartOutcome> {
+        let item = self.current_items().get(index)?;
+        if matches!(item, StartItem::Folder { .. }) {
+            let anchor = self
+                .item_places()
+                .into_iter()
+                .find(|(found, _)| *found == index)
+                .map(|(_, rect)| LogicalPoint {
+                    x: (rect.left + rect.right) / 2.0,
+                    y: (rect.top + rect.bottom) / 2.0,
+                })?;
+            self.open_menu_on(Some(Target::Tile(index)), anchor);
+            let unpin = self
+                .arrange
+                .menu
+                .as_ref()?
+                .rows
+                .iter()
+                .position(|row| row.label == "Unpin folder")?;
+            if let Some(menu) = self.arrange.menu.as_mut() {
+                menu.selected = Some(unpin);
+            }
+            return Some(self.activate_menu_row(unpin, std::time::Instant::now()));
+        }
+        if matches!(item, StartItem::Tile(tile) if tile.locked) {
+            return Some(StartOutcome::unchanged());
+        }
+        let edit = LayoutEdit::Remove {
+            item: self.address_of(index, None)?,
+        };
+        Some(StartOutcome::action(StartAction::Edit(edit)))
+    }
+
+    /// Whether a rename names a `config.ini` launcher's tile.
+    fn is_locked(&self, subject: &NameSubject) -> bool {
+        let NameSubject::Item(address) = subject else {
+            return false;
+        };
+        match (
+            self.current_items().get(address.index),
+            address.folder_index,
+        ) {
+            (Some(StartItem::Tile(tile)), None) => tile.locked,
+            (Some(StartItem::Folder { tiles, .. }), Some(inner)) => {
+                tiles.get(inner).is_some_and(|tile| tile.locked)
+            }
+            _ => false,
+        }
+    }
+}
