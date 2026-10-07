@@ -1,7 +1,7 @@
-//! The safe pointer-event vocabulary the layers above consume. Mouse messages
-//! reach the window procedure as raw `WPARAM`/`LPARAM` in physical client pixels;
-//! the boundary decodes them into these windows-rs-free types and hands them up
-//! through `WindowEventHandler`, so no message decoding leaks past `platform`.
+//! The safe input vocabulary the layers above consume. Mouse and keyboard
+//! messages reach the window procedure as raw `WPARAM`/`LPARAM`; the boundary
+//! decodes them into these windows-rs-free types and hands them up through
+//! `WindowEventHandler`, so no message decoding leaks past `platform`.
 
 // #################
 // # Pointer point #
@@ -20,9 +20,8 @@ pub struct PhysicalPoint {
 // # Mouse button #
 // ################
 
-/// A mouse button carried by a press or release. The left button delivers
-/// both; the right and middle buttons deliver their press only, which is all a
-/// bar needs of them (a press on a bar dismisses the hub).
+/// A mouse button carried by a press or release. Every button delivers both,
+/// so a click on any of them is a press and a release on the same target.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MouseButton {
     Left,
@@ -53,30 +52,49 @@ pub enum MouseEvent {
         position: PhysicalPoint,
     },
     /// A wheel notch. `delta` is the signed wheel movement (one detent is `120`,
-    /// positive away from the user); the hub scrolls its list by it. `position` is
-    /// carried for completeness but is *screen*-space, not client-space like the
-    /// other variants; the hub uses `delta` alone.
+    /// positive away from the user). `position` is *screen*-space, not
+    /// client-space like the other variants.
     Wheel {
         delta: i32,
         position: PhysicalPoint,
     },
+    /// The window lost the pointer capture a press took: another window took
+    /// it, or Alt+Tab moved on. A release of our own arrives before this.
+    CaptureLost,
 }
 
 // ###############
 // # Command key #
 // ###############
 
-/// A non-text key the boundary recognizes as a command rather than input. These
-/// five are the only virtual keys the hub acts on; every other key falls through
-/// to default processing so it still produces its text `WM_CHAR`. `Backspace` is
-/// a command (it edits the query) rather than a character, so it lives here.
+/// A non-text key the boundary recognizes as a command rather than input. Every
+/// other key falls through to default processing so it still produces its text
+/// `WM_CHAR`. `Letter` is a letter pressed with Ctrl and without Alt: AltGr
+/// arrives as Ctrl+Alt, and AltGr with a letter types a character.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Key {
     Escape,
     Enter,
     ArrowUp,
     ArrowDown,
+    ArrowLeft,
+    ArrowRight,
+    Home,
+    End,
+    PageUp,
+    PageDown,
+    Tab,
     Backspace,
+    Delete,
+    /// An upper-case ASCII letter, with Ctrl held.
+    Letter(char),
+}
+
+/// The modifiers held when a command key went down.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct KeyModifiers {
+    pub shift: bool,
+    pub control: bool,
 }
 
 // #############
@@ -85,11 +103,19 @@ pub enum Key {
 
 /// A single keyboard interaction delivered to `on_key_input`. `Character` carries
 /// a resolved printable scalar (layout- and dead-key-aware, from `WM_CHAR`);
-/// `Pressed` carries a recognized command key (from `WM_KEYDOWN`). The split keeps
-/// text entry and command handling on the two message arms that resolve each
-/// correctly.
+/// `Pressed` carries a recognized command key (from `WM_KEYDOWN`), and
+/// `Released` the same key coming up (from `WM_KEYUP`). The split keeps text
+/// entry and command handling on the message arms that resolve each correctly.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum KeyEvent {
     Character(char),
-    Pressed(Key),
+    Pressed {
+        key: Key,
+        modifiers: KeyModifiers,
+        /// The keyboard's auto-repeat of a key already down, not a new press.
+        repeat: bool,
+    },
+    Released {
+        key: Key,
+    },
 }

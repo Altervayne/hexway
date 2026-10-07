@@ -1,8 +1,9 @@
-//! Drawing the interaction plates under an element: held while its hub is
-//! open, then hover or pressed on top, swapped on the frame they change. The
-//! plate follows the island when the element fills a hexagon island, else it
-//! is the form's plate. Console plates carry a frame, and a console element
-//! whose hub is open gets two accent corner ticks.
+//! Drawing the interaction plates under an element: held while its Start is
+//! open, then pressed on top, swapped on the frame they change; hover is a
+//! compositor veil above the content. The plate follows the island when the
+//! element fills a hexagon island, else it is the form's plate. Console plates
+//! carry a frame, and a console element whose Start is open gets two accent
+//! corner ticks.
 
 // -- Crate Imports --
 use super::layout::{ContainerKind, IslandShape, PlacedElement};
@@ -23,12 +24,15 @@ const TICK_ARM: f32 = 4.0;
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Tone {
     Held,
-    Hover,
     Pressed,
 }
 
 /// The plate shape for an element in `container`.
-fn plate_shape(element: &PlacedElement, container: ContainerKind, look: &BarLook<'_>) -> Shape {
+pub(super) fn plate_shape(
+    element: &PlacedElement,
+    container: ContainerKind,
+    look: &BarLook<'_>,
+) -> Shape {
     let bounds = element.visual;
     match container {
         ContainerKind::Island {
@@ -88,8 +92,9 @@ fn draw_plate(
     context.outline_shape(shape, frame)
 }
 
-/// The held plate while the element's hub is open, then the hover or pressed
-/// plate. An element at rest draws nothing.
+/// The held plate while the element's Start is open, then the pressed plate. The
+/// hover fill is a compositor veil (`veil`); a console element hovered keeps its
+/// frame here. An element at rest draws nothing.
 pub(super) fn draw_plates(
     context: &mut RenderContext<'_>,
     element: &PlacedElement,
@@ -106,8 +111,8 @@ pub(super) fn draw_plates(
     }
     if state.pressed {
         draw_plate(context, &shape, Tone::Pressed, look)?;
-    } else if state.hovered {
-        draw_plate(context, &shape, Tone::Hover, look)?;
+    } else if state.hovered && look.spec.is_console() {
+        context.outline_shape(&shape, look.palette.stroke_subtle)?;
     }
     Ok(())
 }

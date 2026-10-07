@@ -1,7 +1,8 @@
-//! The tests of `build_hub_items`: which look rows the hub offers as
-//! `config.ini` locks keys, for every screen or for one.
+//! The tests of `build_start_actions`: which look rows Start offers as
+//! `config.ini` locks keys, for every screen or for one, and the actions that
+//! ask first.
 
-use super::hub_lifecycle::build_hub_items;
+use super::start_actions::build_start_actions;
 use crate::config::{
     BarForm, BarStyle, ConfigFile, EffectiveSettings, LookLayer, LookPreset, ScreenFacts,
     ScreenSection, resolve,
@@ -23,12 +24,14 @@ fn settings_for(config_file: &ConfigFile) -> EffectiveSettings {
             is_primary: false,
         },
     ];
-    resolve(&LookLayer::default(), config_file, &screens, |_, _, _| Ok(()))
-        .settings
+    resolve(&LookLayer::default(), config_file, &screens, |_, _, _| {
+        Ok(())
+    })
+    .settings
 }
 
 fn labels(settings: &EffectiveSettings, screen: Option<&str>) -> Vec<String> {
-    build_hub_items(settings, screen)
+    build_start_actions(settings, screen)
         .into_iter()
         .map(|item| item.label)
         .collect()
@@ -43,7 +46,12 @@ fn config_with_look(look: LookLayer) -> ConfigFile {
 
 #[test]
 fn each_look_row_is_offered_unless_its_key_is_locked() {
-    let presets = |shown: &[String]| shown.iter().filter(|label| label.starts_with("Look: ")).count();
+    let presets = |shown: &[String]| {
+        shown
+            .iter()
+            .filter(|label| label.starts_with("Look: "))
+            .count()
+    };
     let has = |shown: &[String], prefix: &str| shown.iter().any(|label| label.starts_with(prefix));
     let cases = [
         (LookLayer::default(), LookPreset::ALL.len(), true, true),
@@ -105,8 +113,23 @@ fn a_screen_form_hides_the_form_row_on_that_screen_only() {
         ..ConfigFile::default()
     };
     let settings = settings_for(&config_file);
-    let has_form = |screen| labels(&settings, screen).iter().any(|label| label.starts_with("Form: "));
+    let has_form = |screen| {
+        labels(&settings, screen)
+            .iter()
+            .any(|label| label.starts_with("Form: "))
+    };
     assert!(!has_form(Some(FIRST)));
     assert!(has_form(Some(SECOND)));
     assert!(has_form(None));
+}
+
+#[test]
+fn signing_out_restarting_and_shutting_down_ask_first() {
+    let settings = settings_for(&ConfigFile::default());
+    let asks: Vec<String> = build_start_actions(&settings, None)
+        .into_iter()
+        .filter(|entry| entry.confirm.is_some())
+        .map(|entry| entry.label)
+        .collect();
+    assert_eq!(asks, ["Sign out", "Restart", "Shut down"]);
 }

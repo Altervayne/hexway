@@ -17,6 +17,7 @@ mod diagnostic;
 mod diagnostic_message;
 mod docking;
 mod ini;
+mod ini_section;
 mod line_kind;
 mod look;
 mod mapping;
@@ -26,6 +27,7 @@ mod resolve;
 mod scratch;
 mod section_class;
 mod settings;
+mod start;
 mod values;
 
 pub use config_file::ConfigFile;
@@ -40,6 +42,10 @@ pub use look::{
 pub use look::LookLayer;
 pub use resolve::{
     EffectiveBar, EffectiveLook, EffectiveSettings, ScreenFacts, kept_bar_message, resolve,
+};
+pub use start::{
+    HotkeyChord, HotkeyKey, HotkeySetting, StartItem, StartLayout, StartPage, StartTile, TileSize,
+    TileTarget, launcher_named, resolve_start_layout,
 };
 pub use settings::{
     Committed, DiskChange, Edit, SaveFailed, SaveOutcome, SaveSnapshot, SettingsPaths,

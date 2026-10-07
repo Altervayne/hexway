@@ -1,0 +1,100 @@
+//! What can be wrong with a Start record, worded for `settings.ini`: Hexway
+//! saves that file and never throws a line away, so whatever it cannot use is
+//! kept in the file. A value problem uses the shared wording instead; these
+//! are the problems of a whole record.
+
+// -- Std Imports --
+use std::fmt::{self, Display, Formatter};
+
+/// A record-level problem. The record's name comes with it in the diagnostic.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum StartProblem {
+    /// The class is a Start class but the rest is not a usable name.
+    BadName,
+    /// A required key is missing or blank.
+    MissingKey { key: &'static str },
+    /// The tile shows in its slot as unavailable for want of a target.
+    MissingTarget,
+    /// `parent` is not a page or folder reference.
+    BadParent { value: String },
+    /// A folder names a folder: folders sit on pages only.
+    FolderInFolder { parent: String },
+    /// A target with no kind Hexway knows; `drive` when it starts like a path.
+    UnknownTarget { value: String, drive: bool },
+    /// A record that runs something sets a key twice.
+    RepeatedKey { key: String },
+    /// A command or step value Hexway will not guess around.
+    BadExecutableValue { key: String },
+    /// A routine is not used because of one of its steps.
+    RoutineStepUnusable { step: String },
+    /// A step whose routine does not exist.
+    OrphanStep { routine: String },
+    /// Records whose page or folder is missing or not used.
+    OrphansOf { count: usize },
+    /// A label on a `config.ini` launcher's tile, whose label `config.ini` owns.
+    LauncherLabelIgnored,
+}
+
+impl Display for StartProblem {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        const KEPT: &str = "not used (kept in the file)";
+        match self {
+            StartProblem::BadName => write!(
+                formatter,
+                "is not a usable name (an id is letters, digits, - and _); {KEPT}"
+            ),
+            StartProblem::MissingKey { key } => write!(formatter, "has no {key}; {KEPT}"),
+            StartProblem::MissingTarget => {
+                formatter.write_str("has no target; the tile shows as unavailable")
+            }
+            StartProblem::BadParent { value } => write!(
+                formatter,
+                "parent '{value}' is not a page or a folder; {KEPT}"
+            ),
+            StartProblem::FolderInFolder { parent } => write!(
+                formatter,
+                "is inside {parent}; folders sit on pages only; {KEPT}"
+            ),
+            StartProblem::UnknownTarget { value, drive: true } => write!(
+                formatter,
+                "target '{value}' has no kind; write path:{value}"
+            ),
+            StartProblem::UnknownTarget {
+                value,
+                drive: false,
+            } => write!(
+                formatter,
+                "target '{value}' is not a kind of target Hexway knows; the tile shows as \
+                 unavailable"
+            ),
+            StartProblem::RepeatedKey { key } => write!(formatter, "sets {key} twice; {KEPT}"),
+            StartProblem::BadExecutableValue { key } => write!(
+                formatter,
+                "{key} cannot be read, and Hexway never guesses what to run; {KEPT}"
+            ),
+            StartProblem::RoutineStepUnusable { step } => write!(
+                formatter,
+                "is not used: its step {step} cannot be read (kept in the file)"
+            ),
+            StartProblem::OrphanStep { routine } => write!(
+                formatter,
+                "belongs to {routine}, which does not exist; {KEPT}"
+            ),
+            StartProblem::OrphansOf { count } => {
+                let (noun, verb) = if *count == 1 {
+                    ("record", "is")
+                } else {
+                    ("records", "are")
+                };
+                write!(
+                    formatter,
+                    "is missing or cannot be read, so the {count} {noun} inside it {verb} not \
+                     shown (kept in the file)"
+                )
+            }
+            StartProblem::LauncherLabelIgnored => formatter.write_str(
+                "label is not used: a config.ini launcher's tile takes its label from config.ini",
+            ),
+        }
+    }
+}

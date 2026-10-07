@@ -15,6 +15,8 @@ use super::vocabulary::{BarForm, BarStyle, Detail, Details, LookPreset};
 pub struct PresetRow {
     pub form: BarForm,
     pub bar_style: BarStyle,
+    /// The look of Start: each preset dresses Start as it dresses its bars.
+    pub start_style: BarStyle,
     pub details: Details,
     pub accent: AccentSeed,
     /// The cross-axis size of a top or bottom bar, in DIPs.
@@ -26,6 +28,7 @@ pub struct PresetRow {
 const CORRIDOR: PresetRow = PresetRow {
     form: BarForm::Docked,
     bar_style: BarStyle::Premium,
+    start_style: BarStyle::Premium,
     details: Details::ALL,
     accent: AccentSeed::Curated(CuratedAccent::Corridor),
     thickness_logical_pixels: 48.0,
@@ -34,6 +37,7 @@ const CORRIDOR: PresetRow = PresetRow {
 const BRIDGE: PresetRow = PresetRow {
     form: BarForm::Islands,
     bar_style: BarStyle::Console,
+    start_style: BarStyle::Console,
     details: Details::ALL,
     accent: AccentSeed::Curated(CuratedAccent::Corridor),
     thickness_logical_pixels: 48.0,
@@ -42,6 +46,7 @@ const BRIDGE: PresetRow = PresetRow {
 const DOCK: PresetRow = PresetRow {
     form: BarForm::Docked,
     bar_style: BarStyle::Premium,
+    start_style: BarStyle::Premium,
     details: Details::NONE,
     accent: AccentSeed::Curated(CuratedAccent::Corridor),
     thickness_logical_pixels: 40.0,
@@ -50,6 +55,7 @@ const DOCK: PresetRow = PresetRow {
 const NIGHT_SHIFT: PresetRow = PresetRow {
     form: BarForm::Docked,
     bar_style: BarStyle::Premium,
+    start_style: BarStyle::Premium,
     details: Details::NONE.with(Detail::HexagonIsland),
     accent: AccentSeed::Curated(CuratedAccent::Corridor),
     thickness_logical_pixels: 40.0,
@@ -58,6 +64,7 @@ const NIGHT_SHIFT: PresetRow = PresetRow {
 const DEEP_SPACE: PresetRow = PresetRow {
     form: BarForm::Islands,
     bar_style: BarStyle::Console,
+    start_style: BarStyle::Console,
     details: Details::ALL,
     accent: AccentSeed::Curated(CuratedAccent::Ion),
     thickness_logical_pixels: 48.0,
@@ -66,6 +73,7 @@ const DEEP_SPACE: PresetRow = PresetRow {
 const MONO: PresetRow = PresetRow {
     form: BarForm::Docked,
     bar_style: BarStyle::Premium,
+    start_style: BarStyle::Premium,
     details: Details::NONE,
     accent: AccentSeed::Curated(CuratedAccent::Mono),
     thickness_logical_pixels: 32.0,

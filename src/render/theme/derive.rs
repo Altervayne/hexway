@@ -7,7 +7,8 @@
 use super::color_math::{Rgb8, contrast_ratio};
 use super::guards::{ThemeRefusal, accent_refusal};
 use super::palette::{
-    ACCENT_GLOW_ALPHA, ACCENT_OPEN_ALPHA, ACCENT_WASH_ALPHA, ACCENT_WASH_STRONG_ALPHA, Palette,
+    ACCENT_GLOW_ALPHA, ACCENT_OPEN_ALPHA, ACCENT_WASH_ALPHA, ACCENT_WASH_STRONG_ALPHA,
+    Palette, TEXT_SELECTION_ALPHA,
 };
 use super::presets::AccentPreset;
 
@@ -94,7 +95,9 @@ pub(super) fn palette_with_accent(accent: Rgb8, exact_ramp: Option<(Rgb8, Rgb8)>
         accent_wash_strong: accent_color.with_alpha(ACCENT_WASH_STRONG_ALPHA),
         accent_open: accent_color.with_alpha(ACCENT_OPEN_ALPHA),
         accent_glow: accent_color.with_alpha(ACCENT_GLOW_ALPHA),
+        text_selection: accent_color.with_alpha(TEXT_SELECTION_ALPHA),
         active_line,
         ..base
     }
 }
+

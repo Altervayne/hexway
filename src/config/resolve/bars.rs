@@ -2,7 +2,7 @@
 //! screen, identified by its screen: a monitor section in `config.ini` overrides
 //! the effective look key by key, and a screen with no section gets a bar only
 //! when it is the main screen. Whatever the files say, a bar is kept while any
-//! screen is connected, so the hub is always reachable.
+//! screen is connected, so Start is always reachable.
 
 // -- Crate Imports --
 use super::{EffectiveLook, clamp_thickness};

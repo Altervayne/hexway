@@ -10,7 +10,10 @@ use super::section_class::{SECTION_HEXWAY, SettingsSection, classify_settings_se
 use crate::config::decode::{DecodedLine, DecodedText, TextEncoding, decode};
 use crate::config::diagnostic::{Diagnostic, DiagnosticKind};
 use crate::config::ini::{IniDocument, parse};
-use crate::config::look::{LayerSource, LookLayer, read_colors_section, read_look_section};
+use crate::config::look::{
+    LayerSource, LookLayer, read_colors_section, read_look_section, read_start_section,
+};
+use crate::config::start::{StartRecords, read_start_records};
 use crate::config::record_span::RecordHealth;
 use crate::config::values::report_unknown_keys;
 
@@ -50,6 +53,7 @@ pub struct SettingsStore {
     encoding: TextEncoding,
     lines: Vec<DecodedLine>,
     look: LookLayer,
+    start: StartRecords,
     /// The schema the file declares when this build does not support it.
     unsupported_schema: Option<String>,
 }
@@ -87,12 +91,14 @@ impl SettingsStore {
         let text = DecodedText { encoding, lines };
         let document = parse(&text, diagnostics);
         let look = read_view(&document, diagnostics);
+        let start = read_start_records(&document, diagnostics);
         let unsupported_schema = unsupported_schema(&document);
         SettingsStore {
             source,
             encoding: text.encoding,
             lines: text.lines,
             look,
+            start,
             unsupported_schema,
         }
     }
@@ -104,6 +110,11 @@ impl SettingsStore {
     /// What the file says about the look.
     pub fn look(&self) -> &LookLayer {
         &self.look
+    }
+
+    /// What the file says about Start.
+    pub fn start(&self) -> &StartRecords {
+        &self.start
     }
 
     /// The schema the file declares, when this build does not support it.
@@ -189,6 +200,10 @@ fn read_view(document: &IniDocument, diagnostics: &mut Vec<Diagnostic>) -> LookL
             SettingsSection::Colors => {
                 read_colors_section(section, LayerSource::SettingsFile, &mut look, diagnostics);
             }
+            SettingsSection::Start => {
+                read_start_section(section, LayerSource::SettingsFile, &mut look, diagnostics);
+            }
+            SettingsSection::StartRecord => {}
             SettingsSection::Unknown => diagnostics.push(Diagnostic::new(
                 section.line_number,
                 DiagnosticKind::UnknownSection {

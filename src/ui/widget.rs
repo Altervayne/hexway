@@ -19,7 +19,7 @@ use crate::ui::bar::WidgetFrame;
 pub struct WidgetState {
     pub hovered: bool,
     pub pressed: bool,
-    /// The hub this widget opened is on screen.
+    /// The Start this widget opened is on screen.
     pub open: bool,
 }
 
@@ -29,31 +29,23 @@ pub struct WidgetState {
 
 /// What a completed click on a widget asks the application to do. The widget only
 /// describes the intent; `app` performs it and `platform` holds the actual call,
-/// so `ui` stays side-effect-free. The launch target is an owned `String`: it
-/// comes from the user's config, not a compile-time literal, and `app` consumes
-/// it after the widget borrow ends, hence `Clone`, not `Copy`.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// so `ui` stays side-effect-free.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WidgetAction {
     None,
-    /// Launch a configured application by target string. The hub produces this
-    /// from the configured launcher entries; the bar never does.
-    LaunchApplication {
-        target: String,
-    },
     /// Run one of the built-in quick actions. Carried as a small `Copy` enum
     /// rather than a target string: these are compiled behaviours, not
     /// config-driven launches.
     RunQuickAction(QuickAction),
-    /// Open the command hub. The bar's Start button reports this instead of
-    /// launching directly: the launchers live inside the hub.
-    OpenCommandHub,
+    /// Open Start. The bar's Start button reports this: Start opens against it.
+    OpenStart,
 }
 
 // ################
 // # Quick action #
 // ################
 
-/// A built-in action the hub can run, distinct from launching a configured
+/// A built-in action Start can run, distinct from launching a configured
 /// application. `Copy`: unlike a launch target it carries no owned string, so it
 /// rides through the action pipeline by value. `app` maps each to the matching
 /// `platform` call (or, for Settings and the config file, to a launch target,
@@ -67,6 +59,14 @@ pub enum QuickAction {
     OpenSettings,
     /// Open Hexway's own configuration file.
     OpenHexwayConfig,
+    /// Show the desktop, or bring the windows back.
+    ShowDesktop,
+    /// Start a screen snip.
+    Snip,
+    /// Sign out, restart, or shut down: each confirmed first.
+    SignOut,
+    Restart,
+    ShutDown,
     /// Make a preset the look.
     ApplyPreset(LookPreset),
     /// Switch every bar to a form.

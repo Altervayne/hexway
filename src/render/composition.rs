@@ -26,6 +26,7 @@ use super::Error;
 use super::color::Color;
 use super::device::hresult_code;
 use super::opacity::{OpacitySettings, SurfaceOpacity};
+use super::presence::PresenceObjects;
 use crate::platform::{PhysicalSize, WindowHandle};
 
 // ===================
@@ -96,7 +97,7 @@ pub(super) fn create_target_bitmap(
 /// Bind a new composition target to `window` with an empty root visual,
 /// committed. An empty visual composes as nothing, so the window shows nothing
 /// until a surface's first frame gives the visual content.
-pub(super) fn compose_window(
+fn compose_window(
     composition_device: &IDCompositionDevice,
     window: WindowHandle,
 ) -> Result<(IDCompositionTarget, IDCompositionVisual), Error> {
@@ -136,4 +137,27 @@ pub(super) fn create_composition_surface(
         )
     }
     .map_err(|error| Error::SurfaceCreationFailed(hresult_code(&error)))
+}
+
+/// The visual tree under a window: its target, a root visual carrying the
+/// window's presence (shown or hidden), and the base visual under it that
+/// holds the base surface.
+pub(super) fn build_tree(
+    composition_device: &IDCompositionDevice,
+    window: WindowHandle,
+    visible: bool,
+) -> Result<(IDCompositionTarget, IDCompositionVisual, IDCompositionVisual, PresenceObjects), Error>
+{
+    let (target, root) = compose_window(composition_device, window)?;
+    let presence = PresenceObjects::attach(composition_device, &root, visible)?;
+    // SAFETY: a fresh visual of the same device, the root's only child.
+    let base = unsafe {
+        let base = composition_device
+            .CreateVisual()
+            .map_err(|error| Error::CompositionInitializationFailed(hresult_code(&error)))?;
+        root.AddVisual(&base, false, None)
+            .map_err(|error| Error::CompositionInitializationFailed(hresult_code(&error)))?;
+        base
+    };
+    Ok((target, root, base, presence))
 }

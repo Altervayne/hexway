@@ -16,8 +16,9 @@ use super::docking::DockEdge;
 use super::ini::{IniDocument, IniSection};
 use super::look::{
     BarForm, BarWidth, KEY_FORM, KEY_THICKNESS, KEY_WIDTH, LayerSource, LookLayer,
-    read_colors_section, read_look_section, read_thickness,
+    read_colors_section, read_look_section, read_start_section, read_thickness,
 };
+use super::start::is_start_record_name;
 use super::section_class::{
     LAUNCHER_SECTION_PREFIX, SECTION_MONITORING, SectionClass, classify_section,
 };
@@ -56,7 +57,6 @@ pub(super) fn map_document(
     let mut look = LookLayer::default();
     let mut screens: Vec<ScreenSection> = Vec::new();
     let mut launcher_entries: Vec<LauncherEntry> = Vec::new();
-    let mut saw_launcher_section = false;
 
     for section in document.sections() {
         match classify_section(&section.name) {
@@ -66,10 +66,12 @@ pub(super) fn map_document(
             SectionClass::Colors => {
                 read_colors_section(section, LayerSource::ConfigFile, &mut look, diagnostics);
             }
+            SectionClass::Start => {
+                read_start_section(section, LayerSource::ConfigFile, &mut look, diagnostics);
+            }
             // The scalar section is mapped on its own below.
             SectionClass::Monitoring => report_unknown_keys(section, MONITORING_KEYS, diagnostics),
             class @ (SectionClass::BareLauncher | SectionClass::NamedLauncher) => {
-                saw_launcher_section = true;
                 report_unknown_keys(section, LAUNCHER_KEYS, diagnostics);
                 let is_bare = class == SectionClass::BareLauncher;
                 if let Some(entry) = map_launcher_entry(section, is_bare, diagnostics) {
@@ -86,6 +88,8 @@ pub(super) fn map_document(
                 let name = section.name.clone();
                 let kind = if name.eq_ignore_ascii_case(RETIRED_BAR_SECTION) {
                     DiagnosticKind::RetiredBarSection { name }
+                } else if is_start_record_name(&name) {
+                    DiagnosticKind::StartRecordInConfigFile { name }
                 } else {
                     DiagnosticKind::UnknownSection { name }
                 };
@@ -94,17 +98,8 @@ pub(super) fn map_document(
         }
     }
 
-    // No launcher section at all keeps the single default entry; launcher sections
-    // that were all target-less leave an empty list, honouring the user's opt-out
-    // instead of restoring the default they clearly meant to replace. A dropped
-    // section never reaches here, so a file whose launchers were all dropped
-    // keeps the default, as if they were deleted.
-    let launcher = if saw_launcher_section {
-        LauncherConfig {
-            entries: launcher_entries,
-        }
-    } else {
-        LauncherConfig::default()
+    let launcher = LauncherConfig {
+        entries: launcher_entries,
     };
 
     ConfigFile {
@@ -135,6 +130,7 @@ fn map_launcher_entry(
 
     if is_bare {
         return Some(LauncherEntry {
+            section_name: section.name.clone(),
             label: label_value.unwrap_or_else(|| LauncherEntry::DEFAULT_LABEL.to_owned()),
             target: target_value.unwrap_or_else(|| LauncherEntry::DEFAULT_TARGET.to_owned()),
         });
@@ -149,7 +145,11 @@ fn map_launcher_entry(
         return None;
     };
     let label = label_value.unwrap_or_else(|| default_launcher_label(&section.name));
-    Some(LauncherEntry { label, target })
+    Some(LauncherEntry {
+        section_name: section.name.clone(),
+        label,
+        target,
+    })
 }
 
 /// The default label for a named launcher section: the text after `launcher.`
@@ -271,7 +271,18 @@ mod tests {
     #[test]
     fn sections_without_keys_yield_defaults() {
         let contents = "[look]\n[colors]\n[launcher]\n[monitoring]\n";
-        assert_eq!(parse_app_config(contents).unwrap(), ConfigFile::default());
+        let bare_launcher = LauncherEntry {
+            section_name: "launcher".to_owned(),
+            label: LauncherEntry::DEFAULT_LABEL.to_owned(),
+            target: LauncherEntry::DEFAULT_TARGET.to_owned(),
+        };
+        let expected = ConfigFile {
+            launcher: LauncherConfig {
+                entries: vec![bare_launcher],
+            },
+            ..ConfigFile::default()
+        };
+        assert_eq!(parse_app_config(contents).unwrap(), expected);
     }
 
     #[test]
@@ -326,9 +337,16 @@ mod tests {
     #[test]
     fn blank_launcher_values_fall_back_to_defaults() {
         // The bare `[launcher]` keeps its full back-compat: blank label and target
-        // both fall back to the shipped defaults, yielding the single default entry.
+        // both fall back to the shipped defaults.
         let config = parse_app_config("[launcher]\nlabel =\ntarget =\n").unwrap();
-        assert_eq!(config.launcher, LauncherConfig::default());
+        assert_eq!(
+            config.launcher.entries,
+            vec![LauncherEntry {
+                section_name: "launcher".to_owned(),
+                label: LauncherEntry::DEFAULT_LABEL.to_owned(),
+                target: LauncherEntry::DEFAULT_TARGET.to_owned(),
+            }]
+        );
     }
 
     #[test]
@@ -337,6 +355,7 @@ mod tests {
         assert_eq!(
             config.launcher.entries,
             vec![LauncherEntry {
+                section_name: "launcher".to_owned(),
                 label: "Terminal".to_owned(),
                 target: "wt.exe".to_owned(),
             }]
@@ -359,10 +378,12 @@ mod tests {
             config.launcher.entries,
             vec![
                 LauncherEntry {
+                    section_name: "launcher.Files".to_owned(),
                     label: "Files".to_owned(),
                     target: "explorer.exe".to_owned(),
                 },
                 LauncherEntry {
+                    section_name: "launcher.Terminal".to_owned(),
                     label: "Windows Terminal".to_owned(),
                     target: "wt.exe".to_owned(),
                 },
@@ -384,6 +405,7 @@ mod tests {
         assert_eq!(
             config.launcher.entries,
             vec![LauncherEntry {
+                section_name: "launcher.Good".to_owned(),
                 label: "Good".to_owned(),
                 target: "wt.exe".to_owned(),
             }]
@@ -407,6 +429,7 @@ mod tests {
         assert_eq!(
             config.launcher.entries,
             vec![LauncherEntry {
+                section_name: "launcher.Files".to_owned(),
                 label: "Files".to_owned(),
                 target: "explorer.exe".to_owned(),
             }]
@@ -520,6 +543,8 @@ mod tests {
                     },
                     line_number: 11,
                 }),
+                start_style: None,
+                start_hotkey: None,
             },
             screens: vec![
                 ScreenSection {
@@ -538,6 +563,7 @@ mod tests {
             ],
             launcher: LauncherConfig {
                 entries: vec![LauncherEntry {
+                    section_name: "launcher".to_owned(),
                     label: "Terminal".to_owned(),
                     target: "wt.exe".to_owned(),
                 }],
@@ -587,6 +613,7 @@ mod tests {
         assert_eq!(
             config.launcher.entries,
             vec![LauncherEntry {
+                section_name: "Launcher.Terminal".to_owned(),
                 label: "Terminal".to_owned(),
                 target: "wt.exe".to_owned(),
             }]
@@ -936,6 +963,7 @@ mod tests {
         assert_eq!(
             config.launcher.entries,
             vec![LauncherEntry {
+                section_name: "launcher.A".to_owned(),
                 label: "A".to_owned(),
                 target: "a.exe".to_owned(),
             }]
@@ -1005,10 +1033,12 @@ mod tests {
             launcher: LauncherConfig {
                 entries: vec![
                     LauncherEntry {
+                        section_name: "launcher.Files".to_owned(),
                         label: "Files".to_owned(),
                         target: "explorer.exe".to_owned(),
                     },
                     LauncherEntry {
+                        section_name: "launcher.Terminal".to_owned(),
                         label: "Windows Terminal".to_owned(),
                         target: "wt.exe".to_owned(),
                     },
@@ -1035,6 +1065,7 @@ mod tests {
         assert_eq!(
             config.launcher.entries,
             vec![LauncherEntry {
+                section_name: "launcher.Tools [x86]".to_owned(),
                 label: "Tools [x86]".to_owned(),
                 target: "tools.exe".to_owned(),
             }]
@@ -1048,6 +1079,7 @@ mod tests {
         assert_eq!(
             config.launcher.entries,
             vec![LauncherEntry {
+                section_name: "launcher.".to_owned(),
                 label: LauncherEntry::DEFAULT_LABEL.to_owned(),
                 target: "tools.exe".to_owned(),
             }]

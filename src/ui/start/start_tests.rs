@@ -1,0 +1,113 @@
+//! Start's keys against the grid's edge: they reach exactly the tiles that are
+//! drawn. Also the opened Start the input tests share.
+
+// -- Crate Imports --
+use super::tiles::{is_shown, placements};
+use super::{
+    START_SIZE, Start, StartActionEntry, StartContent, StartKey, StartKeyEvent, StartPlacement,
+    Target,
+};
+use crate::config::{BarStyle, StartItem, StartLayout, StartPage, StartTile, TileSize};
+use crate::ui::widget::QuickAction;
+
+/// Start opened on one page of `items`, with Lock and a Restart that asks
+/// first among its actions.
+pub(super) fn opened(items: Vec<StartItem>) -> Start {
+    let entry = |label: &str, action, confirm: Option<&str>| StartActionEntry {
+        label: label.to_owned(),
+        action,
+        confirm: confirm.map(str::to_owned),
+    };
+    let mut start = Start::new("person".to_owned());
+    start.prepare_open(
+        StartContent {
+            layout: StartLayout {
+                pages: vec![StartPage { name: None, items }],
+            },
+            actions: vec![
+                entry("Lock", QuickAction::Lock, None),
+                entry("Restart", QuickAction::Restart, Some("Restart?")),
+            ],
+            style: BarStyle::Premium,
+        },
+        StartPlacement {
+            size: START_SIZE,
+            seam: None,
+            flush_edge: None,
+        },
+    );
+    start
+}
+
+/// A key going down.
+pub(super) fn press(key: StartKey, repeat: bool) -> StartKeyEvent {
+    StartKeyEvent::Pressed {
+        key,
+        shift: false,
+        repeat,
+    }
+}
+
+fn small_tiles(count: usize) -> Vec<StartItem> {
+    (0..count)
+        .map(|index| {
+            StartItem::Tile(StartTile {
+                size: TileSize::Small,
+                label: format!("Tile {index}"),
+                target: None,
+                locked: false,
+            })
+        })
+        .collect()
+}
+
+#[test]
+fn the_keys_reach_only_the_tiles_the_grid_draws() {
+    // Twelve columns by eight rows of small tiles: 96 drawn, 24 below the grid.
+    let mut start = opened(small_tiles(120));
+    assert_eq!(start.shown_tiles(), 96);
+    start.on_key(press(StartKey::End, false));
+    assert_eq!(start.focus, Some(Target::Tile(95)));
+    start.on_key(press(StartKey::Down, false));
+    assert_eq!(start.focus, Some(Target::Tile(95)));
+    start.on_key(press(StartKey::Right, false));
+    assert_eq!(start.focus, Some(Target::Tile(95)));
+    for _ in 0..200 {
+        start.on_key(press(StartKey::Tab, false));
+        assert!(!matches!(start.focus, Some(Target::Tile(index)) if index >= 96));
+    }
+}
+
+#[test]
+fn the_drawn_tiles_are_always_the_first_ones_of_a_page() {
+    let body = super::geometry::StartGeometry::of(START_SIZE).body;
+    let sizes = [
+        TileSize::Small,
+        TileSize::Medium,
+        TileSize::Wide,
+        TileSize::Large,
+    ];
+    let mut seed = 0x9E37_79B9_u32;
+    for _ in 0..200 {
+        let items: Vec<StartItem> = (0..40)
+            .map(|index| {
+                seed ^= seed << 13;
+                seed ^= seed >> 17;
+                seed ^= seed << 5;
+                StartItem::Tile(StartTile {
+                    size: sizes[(seed % 4) as usize],
+                    label: format!("Tile {index}"),
+                    target: None,
+                    locked: false,
+                })
+            })
+            .collect();
+        let page = StartPage { name: None, items };
+        let shown: Vec<bool> = placements(&page)
+            .into_iter()
+            .map(|placed| is_shown(placed, body))
+            .collect();
+        let count = shown.iter().take_while(|drawn| **drawn).count();
+        assert!(shown[count..].iter().all(|drawn| !drawn), "{shown:?}");
+    }
+}

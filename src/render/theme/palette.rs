@@ -1,4 +1,4 @@
-//! The palette: every colour role the bar and the hub draw with, as one value.
+//! The palette: every colour role the bar and Start draw with, as one value.
 //! Roles are named for what they are used for, never for the colour they hold,
 //! so a theme changes values and no drawing code. `Palette::CORRIDOR` is the
 //! exact brand palette: Warm surfaces, the kept text, and the Corridor orange.
@@ -16,9 +16,9 @@ use crate::render::color::Color;
 pub struct Palette {
     /// The docked strip and every opaque surface's clear.
     pub surface_base: Color,
-    /// Islands, console plates, and the hub panel.
+    /// Islands, console plates, and Start's panel.
     pub surface_raised: Color,
-    /// Hover and held plates, and the hub search row.
+    /// Hover and held plates, and Start's icon and chip plates.
     pub surface_control: Color,
     pub surface_pressed: Color,
     /// The premium island gradient, top to bottom.
@@ -42,11 +42,11 @@ pub struct Palette {
     pub accent_pressed: Color,
     /// Text drawn on an accent fill.
     pub on_accent: Color,
-    /// The hub selection.
+    /// Start's selection.
     pub accent_wash: Color,
-    /// The hub's pressed row.
+    /// Start's pressed row.
     pub accent_wash_strong: Color,
-    /// The mark's fill while the hub is open.
+    /// The mark's fill while Start is open.
     pub accent_open: Color,
     pub accent_glow: Color,
     /// The alert colour every accent must stay clear of.
@@ -57,6 +57,16 @@ pub struct Palette {
     pub shadow_key: Color,
     pub shadow_ambient: Color,
     pub texture_dot: Color,
+    /// Start's tiles and chips at rest, hovered and pressed.
+    pub plate_rest: Color,
+    pub plate_hover: Color,
+    pub plate_pressed: Color,
+    /// Behind selected query text.
+    pub text_selection: Color,
+    /// The compositor's hover: a veil over content that lands on the hover
+    /// colour at a fixed strength (`HOVER_VEIL_ON_SURFACE` over the base,
+    /// `HOVER_VEIL_ON_PLATE` over a plate).
+    pub hover_veil: Color,
 }
 
 const WARM_BASE: Color = Color::from_rgb8(0x15, 0x12, 0x0E);
@@ -70,6 +80,11 @@ pub(super) const ACCENT_WASH_ALPHA: f32 = 0.14;
 pub(super) const ACCENT_OPEN_ALPHA: f32 = 0.18;
 pub(super) const ACCENT_WASH_STRONG_ALPHA: f32 = 0.25;
 pub(super) const ACCENT_GLOW_ALPHA: f32 = 0.35;
+pub(super) const TEXT_SELECTION_ALPHA: f32 = 0.35;
+
+/// The hover veil's strength over the base surface and over a plate.
+pub const HOVER_VEIL_ON_SURFACE: f32 = 0.075;
+pub const HOVER_VEIL_ON_PLATE: f32 = 0.042;
 
 impl Palette {
     /// The brand palette.
@@ -102,5 +117,13 @@ impl Palette {
         shadow_key: BLACK.with_alpha(0.40),
         shadow_ambient: BLACK.with_alpha(0.30),
         texture_dot: TEXT_PRIMARY.with_alpha(0.035),
+        plate_rest: Color::from_rgb8(0x21, 0x1C, 0x16),
+        plate_hover: Color::from_rgb8(0x2A, 0x23, 0x1C),
+        plate_pressed: Color::from_rgb8(0x33, 0x2B, 0x22),
+        text_selection: CORRIDOR_ORANGE.with_alpha(TEXT_SELECTION_ALPHA),
+        // The base plus the step to the control colour, scaled up by the veil's
+        // strength: `derive::hover_veil` computes it, and a test holds the two
+        // together.
+        hover_veil: Color::from_rgb8(0xF8, 0xCD, 0xA1),
     };
 }

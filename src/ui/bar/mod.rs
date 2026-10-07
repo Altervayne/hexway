@@ -1,7 +1,7 @@
 //! A single bar: its spec, its modules by zone, the pointer's hover and press,
 //! and the per-frame layout -> draw pass. Each frame keeps its layout, so the
 //! next pointer event hit-tests against exactly what is on screen: hit areas
-//! partition the band, while the hub anchors to what was drawn.
+//! partition the band, while Start anchors to what was drawn.
 
 // Submodules.
 mod axis_rect;
@@ -21,6 +21,7 @@ mod plan;
 mod plates;
 mod pointer;
 mod spec;
+mod veil;
 
 // -- Std Imports --
 use std::cell::Cell;
@@ -36,8 +37,9 @@ use layout::{BarLayout, WidgetPath, Zone};
 use pointer::InteractionState;
 
 pub use metrics::band_thickness;
-pub use pointer::{HubAnchor, PointerEvent};
+pub use pointer::{PointerEvent, StartAnchor};
 pub use spec::{BarLook, BarSpec, Density, ModuleKind, Orientation, WidgetFrame};
+pub use veil::BarPainter;
 
 /// The modules each zone holds, in order. A module with no widget yet is
 /// skipped, so the middle of the bar stays empty.
@@ -72,7 +74,8 @@ pub struct Bar {
     /// Each zone's widgets, with the module each one draws.
     zones: [Vec<(ModuleKind, Box<dyn Widget>)>; 3],
     interaction: InteractionState,
-    hub_open: bool,
+    veil: veil::BarVeil,
+    start_open: bool,
     /// The last frame's layout and bar size; empty before the first paint,
     /// where hit-tests simply miss.
     layout: BarLayout,
@@ -111,7 +114,8 @@ impl Bar {
             spec,
             zones,
             interaction: InteractionState::default(),
-            hub_open: false,
+            veil: veil::BarVeil::default(),
+            start_open: false,
             layout: BarLayout::default(),
             bar_size: LogicalSize {
                 width: 0.0,
@@ -123,7 +127,7 @@ impl Bar {
     }
 
     /// Take a new spec after a settings change. Hover, press, and the last
-    /// layout belong to a look that is gone; the samples and the hub's open
+    /// layout belong to a look that is gone; the samples and Start's open
     /// state are kept.
     pub fn apply(&mut self, spec: BarSpec) {
         self.spec = spec;
@@ -155,10 +159,10 @@ impl Bar {
         previous != clock_lines(Some(reading), &self.spec)
     }
 
-    /// Mark whether the hub this bar's Start button opened is on screen.
-    pub fn set_hub_open(&mut self, open: bool) -> bool {
-        let changed = self.hub_open != open;
-        self.hub_open = open;
+    /// Mark whether Start, opened from this bar's Start button, is on screen.
+    pub fn set_start_open(&mut self, open: bool) -> bool {
+        let changed = self.start_open != open;
+        self.start_open = open;
         changed
     }
 

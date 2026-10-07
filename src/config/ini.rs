@@ -14,6 +14,8 @@ use super::diagnostic::{Consequence, Diagnostic, DiagnosticKind};
 use super::line_kind::{EntryFault, HeaderFault, LineKind, classify_line};
 use super::record_span::{RecordHealth, RecordSpan};
 
+pub(super) use super::ini_section::{IniEntry, IniSection};
+
 // ############
 // # Document #
 // ############
@@ -44,47 +46,6 @@ impl IniDocument {
         &self.spans
     }
 }
-
-/// One `[name]` section and its entries. The name is the trimmed text between
-/// the brackets in the person's own spelling, so a monitor device name keeps its
-/// backslashes and a launcher label keeps its case.
-pub(super) struct IniSection {
-    pub(super) name: String,
-    pub(super) line_number: usize,
-    entries: Vec<IniEntry>,
-}
-
-impl IniSection {
-    fn new(name: String, line_number: usize) -> IniSection {
-        IniSection {
-            name,
-            line_number,
-            entries: Vec::new(),
-        }
-    }
-
-    /// The entry for a key, ignoring ASCII case. A repeated key never enters the
-    /// section, so there is at most one match.
-    pub(super) fn entry(&self, key: &str) -> Option<&IniEntry> {
-        self.entries
-            .iter()
-            .find(|entry| entry.key.eq_ignore_ascii_case(key))
-    }
-
-    /// Every entry, in file order.
-    pub(super) fn entries(&self) -> &[IniEntry] {
-        &self.entries
-    }
-}
-
-/// One `key = value` line, both trimmed, with its line number so the mapping can
-/// cite a bad value.
-pub(super) struct IniEntry {
-    pub(super) key: String,
-    pub(super) value: String,
-    pub(super) line_number: usize,
-}
-
 // ############
 // # Assembly #
 // ############
@@ -253,15 +214,18 @@ fn add_entry(
         (true, Err(fault)) => Some(entry_fault_kind(fault, consequence)),
         (true, Ok((key, value))) => {
             match section.entry(key) {
-                Some(first) => diagnostics.push(Diagnostic::new(
-                    line_number,
-                    DiagnosticKind::DuplicateKey {
-                        section: section.name.clone(),
-                        key: key.to_owned(),
-                        first_line_number: first.line_number,
-                    },
-                )),
-                None => section.entries.push(IniEntry {
+                Some(first) => {
+                    diagnostics.push(Diagnostic::new(
+                        line_number,
+                        DiagnosticKind::DuplicateKey {
+                            section: section.name.clone(),
+                            key: key.to_owned(),
+                            first_line_number: first.line_number,
+                        },
+                    ));
+                    section.note_repeated_key(key);
+                }
+                None => section.push_entry(IniEntry {
                     key: key.to_owned(),
                     value: value.to_owned(),
                     line_number,

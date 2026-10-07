@@ -4,9 +4,9 @@
 //
 // Entry point: enable DPI awareness, enumerate monitors, load `config.ini` and
 // `settings.ini`, build the application state (the host window, one bar per
-// screen the settings give one, plus the hub), start the bars and the clock,
+// screen the settings give one, plus Start), start the bars and the clock,
 // spawn the background workers, then run the message loop. The loop returns
-// when a close request other than the user's close on the hub calls
+// when a close request other than the user's close on Start calls
 // `request_exit`; dropping `AppState` then releases every reservation and
 // destroys every window.
 
@@ -23,10 +23,16 @@ mod ui;
 use crate::app::{AppState, StartupSettings};
 use crate::config::ConfigFile;
 use crate::error::Error;
-use crate::platform::{enable_per_monitor_dpi_awareness, enumerate_monitors, run_message_loop};
+use crate::platform::{
+    ComApartment, enable_per_monitor_dpi_awareness, enumerate_monitors, run_message_loop,
+};
 
 fn main() -> Result<(), Error> {
     enable_per_monitor_dpi_awareness()?;
+    // The UI thread enters its apartment before any worker exists, so it is the
+    // process's main apartment. Declared first, it drops last: every window,
+    // surface and worker is gone before COM leaves this thread.
+    let _apartment = ComApartment::enter_single_threaded();
 
     let monitors = enumerate_monitors()?;
 

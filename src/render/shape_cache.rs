@@ -51,6 +51,7 @@ impl ShapeKey {
                 ..
             } => (3, point_depth),
             Shape::Chamfer { cut, .. } => (4, cut),
+            Shape::LeadingPoint { point_depth, .. } => (5, point_depth),
         };
         let steps = |value: f32| (value * KEY_STEPS_PER_DIP).round() as i32;
         ShapeKey {

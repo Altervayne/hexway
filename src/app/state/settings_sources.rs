@@ -10,13 +10,14 @@ use std::sync::Arc;
 // -- Crate Imports --
 use super::AppState;
 use crate::app::settings_watch::{WatchedFiles, spawn_settings_watch, take_watched_bytes};
-use crate::app::settings_writer::{SettingsWriter, take_save_outcomes};
+use crate::app::request_worker::take_outcomes;
+use crate::app::settings_writer::{FLUSH_TIMEOUT, SettingsWriter, flush_writer};
 use crate::config::{
     Committed, DiskChange, Edit, SaveOutcome, default_config_path, reload_config_file,
     settings_changed_on_disk,
 };
 use crate::error::Error;
-use crate::platform::WatchedChanges;
+use crate::platform::{WatchedChanges, set_session_end_action};
 
 // ###########
 // # Workers #
@@ -34,6 +35,10 @@ impl AppState {
                     Arc::clone(&self.settings.save_outcomes),
                 )
                 .map_err(crate::app::Error::from)?;
+                // Windows may end the process soon after the session ends, so
+                // the edits the debounce holds are saved then, bounded in time.
+                let commands = writer.command_sender();
+                set_session_end_action(move || flush_writer(&commands, FLUSH_TIMEOUT));
                 self.workers.settings_writer = Some(writer);
             }
         }
@@ -171,7 +176,7 @@ impl AppState {
     /// The writer finished one or more saves.
     pub(super) fn on_settings_save_finished(&mut self) {
         let mut changed = false;
-        for outcome in take_save_outcomes(&self.settings.save_outcomes) {
+        for outcome in take_outcomes(&self.settings.save_outcomes) {
             match outcome {
                 SaveOutcome::Saved { revision, bytes } => {
                     self.settings.session.saved(revision, bytes);

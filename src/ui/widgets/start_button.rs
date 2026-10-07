@@ -1,8 +1,8 @@
 //! The Start button: the mark, alone when compact, or leading a search field
 //! with a "Search" placeholder. A docked field sits in a framed box inside the
-//! element; on islands the island itself is the field. While the hub it opened
+//! element; on islands the island itself is the field. While Start it opened
 //! is up the placeholder gives way, so only one search box is on screen. A
-//! click opens the hub, which the application anchors to this button.
+//! click opens Start, which the application anchors to this button.
 
 // -- Crate Imports --
 use crate::render::{
@@ -119,6 +119,6 @@ impl Widget for StartButton {
     }
 
     fn on_click(&self) -> WidgetAction {
-        WidgetAction::OpenCommandHub
+        WidgetAction::OpenStart
     }
 }

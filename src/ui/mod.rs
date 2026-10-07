@@ -1,19 +1,24 @@
 //! The user interface: the widgets, the bar that lays them out and draws them,
-//! the glyphs, and the command hub. Stays windows-rs-free: drawing goes through
-//! the safe `render::RenderContext`.
+//! the glyphs, the shared controls, and Start. Stays windows-rs-free: drawing
+//! goes through the safe `render::RenderContext`.
 
 // Submodules.
 mod bar;
+mod controls;
 mod glyphs;
-mod hub;
+mod start;
 mod widget;
 mod widgets;
 
 // Re-exported UI API consumed by `app`. The application builds each bar from
-// its resolved spec and the hub from the settings, translates platform
+// its resolved spec and Start from the settings, translates platform
 // key/pointer events into their ui-level input types, and draws both.
-pub use bar::{Bar, BarSpec, HubAnchor, PointerEvent, band_thickness};
-pub use hub::{Hub, HubItem, HubKey, HubKeyEvent, HubPointerEvent, HubSeam};
+pub use bar::{Bar, BarPainter, BarSpec, PointerEvent, StartAnchor, band_thickness};
+pub use start::{
+    START_SIZE, Start, StartAction, StartActionEntry, StartButton, StartContent, StartKey,
+    StartKeyEvent, StartOutcome, StartPainter, StartPlacement, StartPointerEvent, StartRun,
+    StartSeam, TileStatus, draw_start_shadow,
+};
 pub use widget::{QuickAction, WidgetAction};
 pub use widgets::ClockReading;
 

@@ -11,8 +11,12 @@ use std::fmt::{self, Display, Formatter};
 mod color;
 mod composition;
 mod device;
+mod frame;
 mod geometry;
+mod glyph;
+mod layers;
 mod opacity;
+mod presence;
 mod render_context;
 mod shadow;
 mod shape;
@@ -26,7 +30,13 @@ pub mod theme;
 // Re-exported render API consumed by `app` and the bar drawing in `ui`.
 
 pub use device::RenderDevice;
+pub use glyph::{Glyph, GlyphFinish, GlyphStep};
+pub use layers::{
+    Easing, LayerKey, LayerMotion, LayerPainter, LayerScene, LayerSpec, MotionScale, Timing,
+};
+pub use color::Color;
 pub use opacity::SurfaceOpacity;
+pub use presence::Presence;
 pub use render_context::RenderContext;
 pub use shape::{Fill, Shadow, Shape, ShapeAxis};
 pub use surface::WindowSurface;

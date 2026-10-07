@@ -9,7 +9,7 @@
 // ##########
 
 /// Look a token up in a table of `(value, token)` pairs, ignoring ASCII case.
-pub(super) fn parse_token<Value: Copy>(
+pub(in crate::config) fn parse_token<Value: Copy>(
     raw_value: &str,
     table: &[(Value, &'static str)],
     expected: &'static str,

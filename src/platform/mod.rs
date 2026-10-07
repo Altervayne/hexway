@@ -13,23 +13,38 @@ use windows::Win32::System::SystemInformation::GetLocalTime;
 
 // Submodules.
 mod appbar;
+mod clipboard;
+mod com;
 mod deferred_operation;
+mod environment;
 mod folder_watch;
+mod held_chord;
+mod hotkey;
 mod input;
+mod key_decode;
 mod launch;
 mod message_loop;
 mod metrics;
 mod monitor;
+mod motion_settings;
+mod mouse_decode;
+mod path_probe;
 mod reassert_budget;
 mod session;
+mod session_end;
 mod system_event;
 mod window;
+mod window_roles;
 
 // Re-exported safe boundary API: the layers above touch these, never windows-rs.
 pub use appbar::{AppbarReservation, hold_appbar_reasserts, reserve_appbar_space};
+pub use clipboard::{copy_text, paste_text};
+pub use com::ComApartment;
 pub use folder_watch::{FolderWatcher, WatchedChanges};
+pub use held_chord::forget_hotkey_chord;
+pub use hotkey::{HotkeyError, HotkeyRegistration};
 pub use input::{Key, KeyEvent, MouseButton, MouseEvent, PhysicalPoint};
-pub use launch::launch_application;
+pub use launch::{LaunchOutcome, LaunchRequest, LaunchWindow, launch};
 pub use message_loop::{
     CloseSource, WakeupPostError, WindowEventHandler, WorkerMessage, WorkerPoster, request_exit,
     run_message_loop,
@@ -37,12 +52,17 @@ pub use message_loop::{
 pub use metrics::{
     CpuLoadSampler, NetworkRate, NetworkThroughputSampler, sample_system_memory_load,
 };
-pub use monitor::{Monitor, ScreenRectangle, enumerate_monitors};
-pub use session::lock_workstation;
+pub use monitor::{Monitor, ScreenRectangle, active_monitor, enumerate_monitors};
+pub use motion_settings::{animations_enabled, caret_blink_half_period};
+pub use path_probe::{PathPresence, probe_path};
+pub use session::{lock_workstation, sign_out};
+pub use session_end::set_session_end_action;
 pub use system_event::SystemEvent;
 pub use window::{
-    PhysicalSize, TimerId, Window, WindowHandle, create_bar_window, create_host_window,
-    create_popup_window, enable_per_monitor_dpi_awareness,
+    PhysicalSize, TimerId, Window, WindowHandle, enable_per_monitor_dpi_awareness,
+};
+pub use window_roles::{
+    create_bar_window, create_host_window, create_popup_window, create_shadow_window,
 };
 
 // ##############
@@ -105,7 +125,8 @@ pub enum Error {
     AppbarRegistrationFailed,
     TimerRegistrationFailed(u32),
     MessageLoopFailed(u32),
-    ApplicationLaunchFailed(u32),
+    SignOutFailed(u32),
+    ClipboardFailed(u32),
     WorkstationLockFailed(u32),
 }
 
@@ -142,9 +163,13 @@ impl Display for Error {
                 formatter,
                 "message loop failed (win32 error 0x{error_code:08X})"
             ),
-            Error::ApplicationLaunchFailed(error_code) => write!(
+            Error::SignOutFailed(error_code) => write!(
                 formatter,
-                "application launch failed (win32 error 0x{error_code:08X})"
+                "sign out failed (win32 error 0x{error_code:08X})"
+            ),
+            Error::ClipboardFailed(error_code) => write!(
+                formatter,
+                "clipboard access failed (win32 error 0x{error_code:08X})"
             ),
             Error::WorkstationLockFailed(error_code) => write!(
                 formatter,

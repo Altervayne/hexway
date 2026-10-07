@@ -1,4 +1,4 @@
-//! The shapes the bar and the hub draw: rects, rounded rects, hexagons and
+//! The shapes the bar and Start draw: rects, rounded rects, hexagons and
 //! chamfers, how they fill, and the shadow an island casts. Pure data with no
 //! windows-rs type, so `ui` builds them; the render context turns each into a
 //! cached path geometry built at the origin and placed by a translation.
@@ -39,6 +39,11 @@ pub enum Shape {
         bounds: LogicalRect,
         cut: f32,
     },
+    /// A plate whose leading end is a point `point_depth` deep.
+    LeadingPoint {
+        bounds: LogicalRect,
+        point_depth: f32,
+    },
 }
 
 impl Shape {
@@ -47,7 +52,8 @@ impl Shape {
             Shape::Rect(bounds)
             | Shape::RoundedRect { bounds, .. }
             | Shape::Hexagon { bounds, .. }
-            | Shape::Chamfer { bounds, .. } => bounds,
+            | Shape::Chamfer { bounds, .. }
+            | Shape::LeadingPoint { bounds, .. } => bounds,
         }
     }
 
@@ -64,6 +70,10 @@ impl Shape {
                 axis,
             },
             Shape::Chamfer { cut, .. } => Shape::Chamfer { bounds, cut },
+            Shape::LeadingPoint { point_depth, .. } => Shape::LeadingPoint {
+                bounds,
+                point_depth,
+            },
         }
     }
 
@@ -138,6 +148,16 @@ impl Shape {
                     point(width - cut, height),
                     point(0.0, height),
                     point(0.0, cut),
+                ])
+            }
+            Shape::LeadingPoint { point_depth, .. } => {
+                let depth = point_depth.min(width);
+                Some(vec![
+                    point(depth, 0.0),
+                    point(width, 0.0),
+                    point(width, height),
+                    point(depth, height),
+                    point(0.0, height / 2.0),
                 ])
             }
         }

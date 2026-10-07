@@ -9,9 +9,10 @@ mod vocabulary;
 
 pub use look_keys::{AccentSetting, LookKey, LookLayer};
 pub(in crate::config) use look_keys::{
-    KEY_FORM, KEY_THICKNESS, KEY_WIDTH, LayerSource, SECTION_COLORS, SECTION_LOOK,
-    read_colors_section, read_look_section, read_thickness,
+    KEY_FORM, KEY_THICKNESS, KEY_WIDTH, LayerSource, SECTION_COLORS, SECTION_LOOK, SECTION_START,
+    read_colors_section, read_look_section, read_start_section, read_thickness,
 };
 
 pub use accent::{AccentSeed, CuratedAccent};
 pub use vocabulary::{BarForm, BarStyle, BarWidth, Detail, Details, LookPreset};
+pub(in crate::config) use vocabulary::parse_token;

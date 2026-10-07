@@ -28,7 +28,7 @@ impl Bar {
         WidgetState {
             hovered: self.interaction.hovered == Some(element.path),
             pressed: self.interaction.pressed == Some(element.path),
-            open: self.hub_open && element.kind == ModuleKind::StartButton,
+            open: self.start_open && element.kind == ModuleKind::StartButton,
         }
     }
 

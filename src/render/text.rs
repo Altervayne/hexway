@@ -38,7 +38,7 @@ pub(super) fn text_error(error: windows::core::Error) -> Error {
 // #############
 
 /// The shared text resources, pre-created and immutable. Owned by
-/// `RenderDevice`, shared by every bar and the hub.
+/// `RenderDevice`, shared by every bar and Start.
 pub struct TextCore {
     factory: IDWriteFactory,
     /// One per style, in `TextStyle::ALL` order.

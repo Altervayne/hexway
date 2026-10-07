@@ -56,7 +56,9 @@ impl AppState {
                 return;
             }
         }
-        if self.hub.surface.rebind(&render_device).is_err() {
+        if self.start.surface.rebind(&render_device).is_err()
+            || self.start.shadow_surface.rebind(&render_device).is_err()
+        {
             return;
         }
 
@@ -70,15 +72,13 @@ impl AppState {
         };
         eprintln!("hexway: render device rebuilt ({renderer} renderer)");
         // A rebound surface shows nothing until it draws, so every bar draws now.
-        // The hub draws when it next opens, or now when it is open.
+        // Start draws when it next opens, or now when it is open.
         for index in 0..self.bars.len() {
             self.draw_bar_now(index);
         }
-        if self.hub.visible {
-            let drawn = self.hub.draw(&self.render_device, &self.settings.palette);
-            if let Err(error) = drawn {
-                self.note_render_failure("hub draw failed", &error);
-            }
+        if self.start.visible {
+            self.draw_start_now();
+            self.start.shadow_handle.invalidate_all();
         }
         self.pay_owed_reconcile();
     }

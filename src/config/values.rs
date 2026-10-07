@@ -31,7 +31,7 @@ const FALSE_WORDS: [&str; 4] = ["false", "no", "off", "0"];
 pub(super) fn read_value<'section, Value>(
     section: &'section IniSection,
     key: &str,
-    parse: fn(&str) -> Result<Value, &'static str>,
+    parse: impl Fn(&str) -> Result<Value, &'static str>,
     fallback: impl Display,
     diagnostics: &mut Vec<Diagnostic>,
 ) -> Option<(Value, &'section IniEntry)> {

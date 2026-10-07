@@ -141,3 +141,30 @@ fn hsl_round_trips_and_hue_distance_wraps() {
     assert_eq!(hue_distance_degrees(350.0, 10.0), 20.0);
     assert_eq!(hue_distance_degrees(10.0, 190.0), 180.0);
 }
+
+#[test]
+fn the_hover_veil_lands_on_the_hover_colours_over_base_and_plate() {
+    use super::palette::{HOVER_VEIL_ON_PLATE, HOVER_VEIL_ON_SURFACE};
+    let over = |under: Rgb8, veil: Rgb8, strength: f32| {
+        let channel = |under: u8, veil: u8| {
+            (f32::from(under) + (f32::from(veil) - f32::from(under)) * strength).round() as i32
+        };
+        [
+            channel(under.red, veil.red),
+            channel(under.green, veil.green),
+            channel(under.blue, veil.blue),
+        ]
+    };
+    let close = |measured: [i32; 3], expected: Rgb8| {
+        let expected = [i32::from(expected.red), i32::from(expected.green), i32::from(expected.blue)];
+        measured.iter().zip(expected).all(|(measured, expected)| (measured - expected).abs() <= 1)
+    };
+    for preset in AccentPreset::ALL {
+        let palette = preset_palette(preset);
+        let veil = rgb(palette.hover_veil);
+        let on_base = over(rgb(palette.surface_base), veil, HOVER_VEIL_ON_SURFACE);
+        assert!(close(on_base, rgb(palette.surface_control)), "{preset:?} {on_base:?}");
+        let on_plate = over(rgb(palette.plate_rest), veil, HOVER_VEIL_ON_PLATE);
+        assert!(close(on_plate, rgb(palette.plate_hover)), "{preset:?} {on_plate:?}");
+    }
+}

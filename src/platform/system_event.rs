@@ -34,28 +34,47 @@ pub enum SystemEvent {
     WatchedFilesChanged,
     /// The settings writer finished a save: a worker's signal.
     SettingsSaveFinished,
+    /// A request worker queued results for the UI thread: a worker's signal.
+    WorkResultsReady,
+    /// The Start hotkey was pressed (`WM_HOTKEY` on the host).
+    StartHotkeyPressed,
+    /// Windows turned its animations on or off (`WM_SETTINGCHANGE` with
+    /// `SPI_SETCLIENTAREAANIMATION`).
+    MotionSettingChanged,
+    /// An activatable popup lost activation. Also delivered to the handler
+    /// directly; kept here too so a loss that lands inside a handler call is
+    /// still heard.
+    PopupDeactivated,
 }
 
 impl SystemEvent {
     /// Every event, in delivery order.
-    const ALL: [SystemEvent; 4] = [
+    const ALL: [SystemEvent; 8] = [
         SystemEvent::ShellRestarted,
         SystemEvent::DisplayChanged,
         SystemEvent::WatchedFilesChanged,
         SystemEvent::SettingsSaveFinished,
+        SystemEvent::WorkResultsReady,
+        SystemEvent::StartHotkeyPressed,
+        SystemEvent::MotionSettingChanged,
+        SystemEvent::PopupDeactivated,
     ];
 
-    pub(super) fn bit(self) -> u8 {
+    pub(super) fn bit(self) -> u16 {
         match self {
             SystemEvent::ShellRestarted => 1 << 0,
             SystemEvent::DisplayChanged => 1 << 1,
             SystemEvent::WatchedFilesChanged => 1 << 2,
             SystemEvent::SettingsSaveFinished => 1 << 3,
+            SystemEvent::WorkResultsReady => 1 << 4,
+            SystemEvent::StartHotkeyPressed => 1 << 5,
+            SystemEvent::MotionSettingChanged => 1 << 6,
+            SystemEvent::PopupDeactivated => 1 << 7,
         }
     }
 
     /// The event a bit stands for, as a worker's signal carries it.
-    pub(super) fn from_bit(bit: u8) -> Option<SystemEvent> {
+    pub(super) fn from_bit(bit: u16) -> Option<SystemEvent> {
         Self::ALL.into_iter().find(|event| event.bit() == bit)
     }
 }
@@ -67,7 +86,7 @@ impl SystemEvent {
 /// The set of events received and not yet delivered.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) struct PendingSystemEvents {
-    bits: u8,
+    bits: u16,
 }
 
 impl PendingSystemEvents {

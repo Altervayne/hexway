@@ -13,8 +13,9 @@ use std::cell::RefCell;
 // -- Windows Imports --
 use windows::Win32::Foundation::HMODULE;
 use windows::Win32::Graphics::Direct2D::{
-    CLSID_D2D1Shadow, D2D1_CAP_STYLE_FLAT, D2D1_DASH_STYLE_SOLID,
+    CLSID_D2D1Shadow, D2D1_CAP_STYLE_FLAT, D2D1_CAP_STYLE_ROUND, D2D1_DASH_STYLE_SOLID,
     D2D1_DEVICE_CONTEXT_OPTIONS_NONE, D2D1_FACTORY_TYPE_SINGLE_THREADED, D2D1_LINE_JOIN_MITER,
+    D2D1_LINE_JOIN_ROUND,
     D2D1_STROKE_STYLE_PROPERTIES1, D2D1_STROKE_TRANSFORM_TYPE, D2D1_STROKE_TRANSFORM_TYPE_HAIRLINE,
     D2D1_STROKE_TRANSFORM_TYPE_NORMAL, D2D1CreateFactory, ID2D1DeviceContext, ID2D1Effect,
     ID2D1Factory1, ID2D1StrokeStyle1,
@@ -56,6 +57,8 @@ pub struct RenderDevice {
     hairline_style: ID2D1StrokeStyle1,
     /// Miter joins and flat caps, scaled with the frame: the mark's hexagon.
     glyph_style: ID2D1StrokeStyle1,
+    /// Round caps and joins, scaled with the frame: premium glyphs.
+    round_style: ID2D1StrokeStyle1,
     shadow_effect: ID2D1Effect,
     /// Kept so `is_lost` can ask whether the GPU device was removed.
     d3d_device: ID3D11Device,
@@ -88,8 +91,11 @@ impl RenderDevice {
 
         let text_core = TextCore::new()?;
         let hairline_style =
-            create_stroke_style(&d2d_factory, D2D1_STROKE_TRANSFORM_TYPE_HAIRLINE)?;
-        let glyph_style = create_stroke_style(&d2d_factory, D2D1_STROKE_TRANSFORM_TYPE_NORMAL)?;
+            create_stroke_style(&d2d_factory, D2D1_STROKE_TRANSFORM_TYPE_HAIRLINE, false)?;
+        let glyph_style =
+            create_stroke_style(&d2d_factory, D2D1_STROKE_TRANSFORM_TYPE_NORMAL, false)?;
+        let round_style =
+            create_stroke_style(&d2d_factory, D2D1_STROKE_TRANSFORM_TYPE_NORMAL, true)?;
         // SAFETY: a built-in effect on the device context that draws it.
         let shadow_effect = unsafe { d2d_context.CreateEffect(&CLSID_D2D1Shadow) }
             .map_err(|error| Error::Direct2DInitializationFailed(hresult_code(&error)))?;
@@ -102,6 +108,7 @@ impl RenderDevice {
             shape_cache: RefCell::new(ShapeCache::new()),
             hairline_style,
             glyph_style,
+            round_style,
             shadow_effect,
             d3d_device,
             uses_software_renderer: driver_type == D3D_DRIVER_TYPE_WARP,
@@ -151,6 +158,10 @@ impl RenderDevice {
 
     pub(super) fn glyph_style(&self) -> &ID2D1StrokeStyle1 {
         &self.glyph_style
+    }
+
+    pub(super) fn round_style(&self) -> &ID2D1StrokeStyle1 {
+        &self.round_style
     }
 
     pub(super) fn shadow_effect(&self) -> &ID2D1Effect {
@@ -213,17 +224,23 @@ fn create_d3d_device_of_type(driver_type: D3D_DRIVER_TYPE) -> Result<ID3D11Devic
     device.ok_or(Error::DeviceCreationFailed(0))
 }
 
-/// A solid stroke style with miter joins and flat caps, either scaled with the
-/// frame or held at one device pixel.
+/// A solid stroke style, either scaled with the frame or held at one device
+/// pixel, with miter joins and flat caps, or round ones.
 fn create_stroke_style(
     factory: &ID2D1Factory1,
     transform_type: D2D1_STROKE_TRANSFORM_TYPE,
+    round: bool,
 ) -> Result<ID2D1StrokeStyle1, Error> {
+    let (cap, join) = if round {
+        (D2D1_CAP_STYLE_ROUND, D2D1_LINE_JOIN_ROUND)
+    } else {
+        (D2D1_CAP_STYLE_FLAT, D2D1_LINE_JOIN_MITER)
+    };
     let properties = D2D1_STROKE_STYLE_PROPERTIES1 {
-        startCap: D2D1_CAP_STYLE_FLAT,
-        endCap: D2D1_CAP_STYLE_FLAT,
-        dashCap: D2D1_CAP_STYLE_FLAT,
-        lineJoin: D2D1_LINE_JOIN_MITER,
+        startCap: cap,
+        endCap: cap,
+        dashCap: cap,
+        lineJoin: join,
         miterLimit: 10.0,
         dashStyle: D2D1_DASH_STYLE_SOLID,
         dashOffset: 0.0,

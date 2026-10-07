@@ -142,8 +142,8 @@ impl Display for DiagnosticText<'_> {
             DiagnosticKind::UnknownSection { name } => match policy {
                 FilePolicy::ConfigFile => write!(
                     formatter,
-                    "unknown section [{}] (expected look, colors, monitoring, launcher.<name>, \
-                     or a monitor such as \\\\.\\DISPLAY1); ignored",
+                    "unknown section [{}] (expected look, colors, monitoring, start, \
+                     launcher.<name>, or a monitor such as \\\\.\\DISPLAY1); ignored",
                     Echoed(name)
                 ),
                 FilePolicy::SettingsFile => write!(
@@ -152,6 +152,14 @@ impl Display for DiagnosticText<'_> {
                     Echoed(name)
                 ),
             },
+            DiagnosticKind::StartRecordInConfigFile { name } => write!(
+                formatter,
+                "unknown section [{}] (Start tiles live in settings.ini); ignored",
+                Echoed(name)
+            ),
+            DiagnosticKind::StartRecord { record, problem } => {
+                write!(formatter, "{}: {problem}", Echoed(record))
+            }
             DiagnosticKind::RetiredBarSection { name } => write!(
                 formatter,
                 "[{}] moved: the bar's thickness is now [look] thickness; {unused}",
@@ -182,7 +190,7 @@ impl Display for DiagnosticText<'_> {
             ),
             DiagnosticKind::LauncherWithoutTarget { section } => write!(
                 formatter,
-                "[{}] has no target; not shown in the hub",
+                "[{}] has no target; not shown in Start",
                 Echoed(section)
             ),
             DiagnosticKind::InvalidValue {
@@ -382,7 +390,7 @@ mod tests {
                         name: "bra".to_owned(),
                     },
                 ),
-                "line 12: unknown section [bra] (expected look, colors, monitoring, launcher.<name>, or a monitor such as \\\\.\\DISPLAY1); ignored",
+                "line 12: unknown section [bra] (expected look, colors, monitoring, start, launcher.<name>, or a monitor such as \\\\.\\DISPLAY1); ignored",
             ),
             (
                 Diagnostic::new(
@@ -401,7 +409,7 @@ mod tests {
                         section: "launcher.Tool".to_owned(),
                     },
                 ),
-                "line 15: [launcher.Tool] has no target; not shown in the hub",
+                "line 15: [launcher.Tool] has no target; not shown in Start",
             ),
             (
                 Diagnostic::new(

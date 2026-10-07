@@ -45,6 +45,29 @@ windows = { version = "0.62", features = [
     "Win32_Graphics_DirectComposition",
     # -- Text (DirectWrite) --
     "Win32_Graphics_DirectWrite",
+    # -- COM and the shell namespace --
+    # `CoInitializeEx` and `CoUninitialize` for the UI thread's apartment and
+    # each shell worker's, `CoCreateInstance`, `CoTaskMemFree`, and the shell
+    # item calls (`SHCreateItemFromParsingName`, `BindToHandler`) the app list,
+    # icons and the Open dialog go through.
+    "Win32_System_Com",
+    # `SHChangeNotifyRegister` and its lock and unlock calls, so installs and
+    # removals reach All apps, and the Open dialog's type filter.
+    "Win32_UI_Shell_Common",
+    # -- Images --
+    # WIC: the decoders, scaler, format converter and PNG encoder behind custom
+    # tile images.
+    "Win32_Graphics_Imaging",
+    # The PNG encoder's `CreateNewFrame` and the frame's `Initialize` take an
+    # `IPropertyBag2` and are gated on this feature.
+    "Win32_System_Com_StructuredStorage",
+    # -- Clipboard --
+    # `OpenClipboard`, `GetClipboardData`, `SetClipboardData` and
+    # `CloseClipboard`, to copy an answer and paste into search.
+    "Win32_System_DataExchange",
+    # `GlobalAlloc`, `GlobalLock` and `GlobalUnlock`: clipboard text lives in a
+    # global memory block.
+    "Win32_System_Memory",
 ] }
 
 # `Vector2` for Direct2D's `DrawTextLayout`. Already compiled as a transitive

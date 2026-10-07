@@ -1,0 +1,215 @@
+//! What moves in Start, as the layer scene the compositor realizes: the page
+//! (two slots, so a flip fades the old page out while the new one comes in),
+//! the hover veils (two slots, crossfading from control to control), the power
+//! menu, the corridor sweep on the divider at every open, and the caret, which
+//! blinks and then holds still 5 s after the last key. Everything else is the
+//! base frame. What moved since the last scene is kept in `motion`.
+
+// -- Std Imports --
+use std::time::Duration;
+
+// -- Crate Imports --
+use super::geometry::{SEARCH_HEIGHT, StartGeometry};
+use super::motion::Veil;
+use super::{Start, Target};
+use crate::config::BarStyle;
+use crate::render::theme::{HOVER_VEIL_ON_PLATE, HOVER_VEIL_ON_SURFACE, Palette};
+use crate::render::{
+    Easing, LayerKey, LayerMotion, LayerScene, LayerSpec, LogicalPoint, LogicalRect, MotionScale,
+    Timing,
+};
+
+pub(super) const PAGE_KEYS: [LayerKey; 2] = [LayerKey(1), LayerKey(2)];
+pub(super) const VEIL_KEYS: [LayerKey; 2] = [LayerKey(3), LayerKey(4)];
+pub(super) const MENU_KEY: LayerKey = LayerKey(5);
+const SWEEP_KEY: LayerKey = LayerKey(6);
+const CARET_KEY: LayerKey = LayerKey(7);
+
+/// The page slides this far as it changes.
+const PAGE_SLIDE: f32 = 16.0;
+/// The caret holds still this long after the last key.
+const CARET_STEADY_AFTER: Duration = Duration::from_secs(5);
+
+impl Start {
+    /// The scene for this frame. One-shot motions are spent here.
+    pub(super) fn build_scene(&mut self, palette: &Palette) -> LayerScene {
+        let geometry = StartGeometry::of(self.size);
+        let scale = self.motion.scale;
+        let mut layers = Vec::new();
+        let page_bounds = page_layer_bounds(geometry.body);
+        let showing_home = !self.in_results();
+
+        // The pages.
+        let flip = self.motion.flip.take();
+        if let Some(forward) = flip {
+            let exit = if forward { -PAGE_SLIDE } else { PAGE_SLIDE };
+            self.motion.old_page = Some(LogicalRect {
+                left: page_bounds.left + exit,
+                right: page_bounds.right + exit,
+                ..page_bounds
+            });
+        }
+        let slot = self.motion.page_slot;
+        if let Some(old) = self.motion.old_page {
+            let spec = LayerSpec::painted(PAGE_KEYS[1 - slot], old, false).with_opacity(0.0);
+            let motion = if flip.is_some() {
+                LayerMotion::Glide(Timing::new(83, Easing::Linear))
+            } else {
+                LayerMotion::None
+            };
+            layers.push(spec.with_motion(motion));
+        }
+        let current = LayerSpec::painted(PAGE_KEYS[slot], page_bounds, self.motion.page_dirty)
+            .with_opacity(if showing_home { 1.0 } else { 0.0 });
+        let motion = match flip {
+            Some(forward) => LayerMotion::From {
+                opacity: 0.0,
+                offset: LogicalPoint {
+                    x: if forward { PAGE_SLIDE } else { -PAGE_SLIDE },
+                    y: 0.0,
+                },
+                timing: Timing::new(150, Easing::Decelerate),
+            },
+            None => LayerMotion::None,
+        };
+        layers.push(current.with_motion(motion));
+        self.motion.page_dirty = false;
+
+        // The hover veils.
+        let veil = self
+            .hover_veil()
+            .filter(|_| showing_home && self.pressed.is_none());
+        self.motion.hover(veil);
+        let changed = std::mem::take(&mut self.motion.veil_changed);
+        let veil_spec = |key, veil: Veil, opacity_on: bool, motion| {
+            let strength = if veil.on_plate {
+                HOVER_VEIL_ON_PLATE
+            } else {
+                HOVER_VEIL_ON_SURFACE
+            };
+            LayerSpec::solid(key, palette.hover_veil, veil.bounds, veil.radius)
+                .with_opacity(if opacity_on { strength } else { 0.0 })
+                .with_motion(motion)
+        };
+        let fade_out = LayerMotion::Glide(Timing::new(150, Easing::Linear));
+        if let Some(old) = self.motion.old_veil {
+            let motion = if changed { fade_out } else { LayerMotion::None };
+            layers.push(veil_spec(
+                VEIL_KEYS[1 - self.motion.veil_slot],
+                old,
+                false,
+                motion,
+            ));
+        }
+        if let Some(current) = self.motion.veil {
+            let motion = if changed {
+                LayerMotion::From {
+                    opacity: 0.0,
+                    offset: LogicalPoint { x: 0.0, y: 0.0 },
+                    timing: Timing::new(83, Easing::Linear),
+                }
+            } else {
+                LayerMotion::None
+            };
+            layers.push(veil_spec(
+                VEIL_KEYS[self.motion.veil_slot],
+                current,
+                true,
+                motion,
+            ));
+        }
+
+        // The power menu.
+        if self.power_menu_open {
+            let opened = std::mem::take(&mut self.motion.menu_opened);
+            let bounds = self.power_menu_bounds();
+            let margin = super::draw::MENU_MARGIN;
+            let layer = LogicalRect {
+                left: bounds.left - margin,
+                top: bounds.top - margin,
+                right: bounds.right + margin,
+                bottom: bounds.bottom + margin,
+            };
+            let spec = LayerSpec::painted(MENU_KEY, layer, self.motion.menu_dirty);
+            let motion = if opened && self.confirm.is_none() {
+                LayerMotion::From {
+                    opacity: 0.0,
+                    offset: LogicalPoint { x: 0.0, y: 0.0 },
+                    timing: Timing::new(83, Easing::Linear),
+                }
+            } else {
+                LayerMotion::None
+            };
+            layers.push(spec.with_motion(motion));
+        }
+        self.motion.menu_dirty = false;
+
+        // The corridor sweep on the divider, once per open.
+        let divider = LogicalRect {
+            left: 0.0,
+            top: SEARCH_HEIGHT,
+            right: self.size.width,
+            bottom: SEARCH_HEIGHT + 1.0,
+        };
+        let sweep = LayerSpec::solid(SWEEP_KEY, palette.accent, divider, 0.0)
+            .with_opacity(0.0)
+            .with_motion(LayerMotion::Sweep {
+                grow: Timing::new(200, Easing::Decelerate),
+                fade: Timing::new(300, Easing::Accelerate),
+                generation: self.motion.open_generation,
+            });
+        layers.push(sweep);
+
+        // The caret.
+        if let Some(rect) = self.motion.caret_rect {
+            let (color, opacity) = match self.style {
+                BarStyle::Premium => (palette.accent, 1.0),
+                BarStyle::Console => (palette.accent, 0.8),
+            };
+            let motion = match self.motion.caret_blink {
+                Some(half_period) if scale == MotionScale::Full => LayerMotion::Blink {
+                    half_period,
+                    steady_after: CARET_STEADY_AFTER,
+                    generation: self.motion.caret_generation,
+                },
+                _ => LayerMotion::None,
+            };
+            layers.push(
+                LayerSpec::solid(CARET_KEY, color, rect, 0.0)
+                    .with_opacity(opacity)
+                    .with_motion(motion),
+            );
+        }
+        LayerScene { layers }
+    }
+
+    /// The veil for the hovered control, if it takes one.
+    fn hover_veil(&self) -> Option<Veil> {
+        let target = self.hover?;
+        let bounds = self.hits.iter().find(|(_, hit)| *hit == target)?.0;
+        let console = self.style == BarStyle::Console;
+        let (radius, on_plate) = match target {
+            Target::Tile(_) => (if console { 0.0 } else { 8.0 }, true),
+            Target::Chip(_) => (if console { 0.0 } else { 6.0 }, true),
+            Target::Gear | Target::Power | Target::PageDot(_) => {
+                (if console { 0.0 } else { 6.0 }, false)
+            }
+            _ => return None,
+        };
+        Some(Veil {
+            bounds,
+            radius,
+            on_plate,
+        })
+    }
+}
+
+/// The page layer: the grid body with room for the focus ring around it.
+pub(super) fn page_layer_bounds(body: LogicalRect) -> LogicalRect {
+    LogicalRect {
+        left: body.left - 8.0,
+        top: body.top - 8.0,
+        right: body.right + 8.0,
+        bottom: body.bottom + 8.0,
+    }
+}

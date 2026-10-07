@@ -8,6 +8,7 @@ use super::accent::AccentSeed;
 use super::vocabulary::{BarForm, BarStyle, BarWidth, Details, LookPreset};
 use crate::config::diagnostic::{Diagnostic, DiagnosticKind};
 use crate::config::ini::IniSection;
+use crate::config::start::HotkeySetting;
 use crate::config::resolve::{MAXIMUM_THICKNESS_LOGICAL_PIXELS, MINIMUM_THICKNESS_LOGICAL_PIXELS};
 use crate::config::values::{clamp_reported, parse_thickness, read_value, report_unknown_keys};
 
@@ -25,6 +26,10 @@ pub(in crate::config) const KEY_DETAILS: &str = "details";
 pub(in crate::config) const KEY_THICKNESS: &str = "thickness";
 pub(in crate::config) const KEY_WIDTH: &str = "width";
 pub(in crate::config) const KEY_ACCENT: &str = "accent";
+pub(in crate::config) const KEY_START_STYLE: &str = "start_style";
+
+pub(in crate::config) const SECTION_START: &str = "start";
+pub(in crate::config) const KEY_HOTKEY: &str = "hotkey";
 
 const LOOK_KEYS: &[&str] = &[
     KEY_PRESET,
@@ -33,8 +38,10 @@ const LOOK_KEYS: &[&str] = &[
     KEY_DETAILS,
     KEY_THICKNESS,
     KEY_WIDTH,
+    KEY_START_STYLE,
 ];
 const COLORS_KEYS: &[&str] = &[KEY_ACCENT];
+const START_KEYS: &[&str] = &[KEY_HOTKEY];
 
 /// One look key, named for locks and edits.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -46,6 +53,8 @@ pub enum LookKey {
     Thickness,
     Width,
     Accent,
+    StartStyle,
+    StartHotkey,
 }
 
 impl LookKey {
@@ -53,6 +62,7 @@ impl LookKey {
     pub(in crate::config) fn section(self) -> &'static str {
         match self {
             LookKey::Accent => SECTION_COLORS,
+            LookKey::StartHotkey => SECTION_START,
             _ => SECTION_LOOK,
         }
     }
@@ -67,6 +77,8 @@ impl LookKey {
             LookKey::Thickness => KEY_THICKNESS,
             LookKey::Width => KEY_WIDTH,
             LookKey::Accent => KEY_ACCENT,
+            LookKey::StartStyle => KEY_START_STYLE,
+            LookKey::StartHotkey => KEY_HOTKEY,
         }
     }
 }
@@ -95,6 +107,9 @@ pub struct LookLayer {
     pub thickness_logical_pixels: Option<f32>,
     pub width: Option<BarWidth>,
     pub accent: Option<AccentSetting>,
+    /// The look of Start, independent of the bar's.
+    pub start_style: Option<BarStyle>,
+    pub start_hotkey: Option<HotkeySetting>,
 }
 
 impl LookLayer {
@@ -108,6 +123,8 @@ impl LookLayer {
             LookKey::Thickness => self.thickness_logical_pixels.is_some(),
             LookKey::Width => self.width.is_some(),
             LookKey::Accent => self.accent.is_some(),
+            LookKey::StartStyle => self.start_style.is_some(),
+            LookKey::StartHotkey => self.start_hotkey.is_some(),
         }
     }
 }
@@ -174,6 +191,37 @@ pub(in crate::config) fn read_look_section(
     layer.thickness_logical_pixels = read_thickness(section, KEY_THICKNESS, fallback, diagnostics);
     layer.width = read_value(section, KEY_WIDTH, BarWidth::parse, fallback, diagnostics)
         .map(|(width, _)| width);
+    layer.start_style = read_value(
+        section,
+        KEY_START_STYLE,
+        BarStyle::parse,
+        fallback,
+        diagnostics,
+    )
+    .map(|(style, _)| style);
+}
+
+/// Read the `[start]` section into a layer, reporting unknown keys and invalid
+/// values.
+pub(in crate::config) fn read_start_section(
+    section: &IniSection,
+    source: LayerSource,
+    layer: &mut LookLayer,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    report_unknown_keys(section, START_KEYS, diagnostics);
+    let fallback = match source {
+        LayerSource::ConfigFile => "settings.ini or ctrl+shift+space",
+        LayerSource::SettingsFile => "ctrl+shift+space",
+    };
+    layer.start_hotkey = read_value(
+        section,
+        KEY_HOTKEY,
+        HotkeySetting::parse,
+        fallback,
+        diagnostics,
+    )
+    .map(|(hotkey, _)| hotkey);
 }
 
 /// Read the `[colors]` section into a layer, reporting unknown keys and invalid

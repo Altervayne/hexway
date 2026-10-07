@@ -68,48 +68,30 @@ impl ScreenSection {
 // # Launcher config #
 // ###################
 
-/// One launcher entry: the label a row shows and the application it opens. Owned
-/// strings, so a configured target lives as long as the config and the launch
-/// action can consume it after the widget borrow ends.
+/// One launcher entry: the section it came from, which is its identity (a Start
+/// tile names it as `config:<section>`), the label its tile shows, and what it
+/// opens.
 #[derive(Clone, Debug, PartialEq)]
 pub struct LauncherEntry {
+    /// The section name as written: `launcher.Terminal`, or `launcher`.
+    pub section_name: String,
     pub label: String,
     pub target: String,
 }
 
 impl LauncherEntry {
-    /// The label of the default launcher entry.
+    /// The label a bare `[launcher]` with none takes.
     pub const DEFAULT_LABEL: &str = "Files";
 
-    /// The application the default launcher entry opens.
+    /// What a bare `[launcher]` with no target opens.
     pub const DEFAULT_TARGET: &str = "explorer.exe";
 }
 
-impl Default for LauncherEntry {
-    fn default() -> Self {
-        LauncherEntry {
-            label: Self::DEFAULT_LABEL.to_owned(),
-            target: Self::DEFAULT_TARGET.to_owned(),
-        }
-    }
-}
-
-/// The configured launcher entries, in display order. A config that names no
-/// launcher section yields the single default entry; a config that names launcher
-/// sections but leaves them all without a target yields an empty list, since the
-/// user deliberately opted out of the default rather than silently getting it
-/// back.
-#[derive(Clone, Debug, PartialEq)]
+/// The configured launcher entries, in file order. Each becomes a locked Start
+/// tile; a file with no launcher section has none.
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct LauncherConfig {
     pub entries: Vec<LauncherEntry>,
-}
-
-impl Default for LauncherConfig {
-    fn default() -> Self {
-        LauncherConfig {
-            entries: vec![LauncherEntry::default()],
-        }
-    }
 }
 
 // #####################

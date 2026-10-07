@@ -11,6 +11,7 @@ mod bars;
 // -- Crate Imports --
 use super::config_file::{ConfigFile, LauncherConfig, MonitoringConfig};
 use super::diagnostic::{AccentRefusal, Diagnostic, DiagnosticKind, FilePolicy, report_lines};
+use super::start::HotkeySetting;
 use super::look::{
     AccentSeed, AccentSetting, BarForm, BarStyle, BarWidth, Details, LookKey, LookLayer,
     LookPreset, SECTION_COLORS,
@@ -52,12 +53,13 @@ pub type AccentGuard = fn(red: u8, green: u8, blue: u8) -> Result<(), AccentRefu
 // # Effective settings #
 // ######################
 
-/// The look every bar and the hub draw from.
+/// The look every bar and Start draw from.
 #[derive(Clone, Debug, PartialEq)]
 pub struct EffectiveLook {
     pub preset: LookPreset,
     pub form: BarForm,
     pub bar_style: BarStyle,
+    pub start_style: BarStyle,
     pub details: Details,
     pub accent: AccentSeed,
     pub thickness_logical_pixels: f32,
@@ -71,6 +73,7 @@ pub struct EffectiveSettings {
     pub bars: Vec<EffectiveBar>,
     pub launcher: LauncherConfig,
     pub monitoring: MonitoringConfig,
+    pub start_hotkey: HotkeySetting,
     /// The look keys `config.ini` sets with a valid value.
     locked_keys: Vec<LookKey>,
     /// Per monitor section, the look keys it sets for its own screen.
@@ -137,6 +140,11 @@ pub fn resolve(
             settings_look.bar_style,
             row.bar_style,
         ),
+        start_style: layered(
+            config_look.start_style,
+            settings_look.start_style,
+            row.start_style,
+        ),
         details: layered(config_look.details, settings_look.details, row.details),
         accent,
         thickness_logical_pixels: clamp_thickness(layered(
@@ -156,6 +164,8 @@ pub fn resolve(
         LookKey::Thickness,
         LookKey::Width,
         LookKey::Accent,
+        LookKey::StartStyle,
+        LookKey::StartHotkey,
     ]
     .into_iter()
     .filter(|key| config_look.sets(*key))
@@ -182,6 +192,11 @@ pub fn resolve(
             bars,
             launcher: config_file.launcher.clone(),
             monitoring: config_file.monitoring.clone(),
+            start_hotkey: layered(
+                config_look.start_hotkey,
+                settings_look.start_hotkey,
+                HotkeySetting::DEFAULT,
+            ),
             locked_keys,
             screen_locked_keys,
         },

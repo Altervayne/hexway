@@ -23,7 +23,7 @@ pub(in crate::ui) enum MarkLook {
     Rest,
     /// An accent hexagon: console at rest.
     Console,
-    /// An accent hexagon with a washed fill: the hub is open.
+    /// An accent hexagon with a washed fill: Start is open.
     Open,
 }
 

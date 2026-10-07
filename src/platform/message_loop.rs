@@ -16,29 +16,33 @@ use std::fmt::{self, Display, Formatter};
 // -- Windows Imports --
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{BeginPaint, EndPaint, PAINTSTRUCT};
-use windows::Win32::UI::Input::KeyboardAndMouse::{
-    VIRTUAL_KEY, VK_BACK, VK_DOWN, VK_ESCAPE, VK_RETURN, VK_UP,
-};
 use windows::Win32::UI::WindowsAndMessaging::{
     DefWindowProcW, DispatchMessageW, GWLP_USERDATA, GetMessageW, GetWindowLongPtrW, MSG,
-    PostMessageW, PostQuitMessage, SC_CLOSE, SWP_NOACTIVATE, SWP_NOZORDER, SetWindowLongPtrW,
-    SetWindowPos, TranslateMessage, WA_INACTIVE, WM_ACTIVATE, WM_APP, WM_CHAR, WM_CLOSE,
-    WM_DISPLAYCHANGE, WM_DPICHANGED, WM_KEYDOWN, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN,
-    WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCDESTROY, WM_PAINT, WM_RBUTTONDOWN, WM_SIZE, WM_SYSCOMMAND,
-    WM_TIMER, WM_WINDOWPOSCHANGED,
+    PostMessageW, PostQuitMessage, SC_CLOSE, SC_KEYMENU, SWP_NOACTIVATE, SWP_NOZORDER,
+    SetWindowLongPtrW, SetWindowPos, TranslateMessage, WA_INACTIVE, WM_ACTIVATE, WM_APP, WM_CHAR,
+    WM_CLOSE, WM_DISPLAYCHANGE, WM_DPICHANGED, WM_ENDSESSION, WM_HOTKEY, WM_KEYDOWN, WM_KEYUP,
+    WM_NCDESTROY, WM_PAINT, WM_QUERYENDSESSION, WM_SETTINGCHANGE, WM_SIZE, WM_SYSCOMMAND, WM_TIMER,
+    WM_WINDOWPOSCHANGED,
 };
 
 // -- Crate Imports --
 use super::appbar::{handle_appbar_callback, handle_appbar_reassert, report_appbar_moved};
 use super::deferred_operation::run_deferred_operations;
-use super::input::{Key, KeyEvent, MouseButton, MouseEvent, PhysicalPoint};
+use super::held_chord::{forget_hotkey_chord, note_hotkey_chord, plain_typing};
+use super::hotkey::START_HOTKEY_ID;
+use super::input::{KeyEvent, MouseEvent};
+use super::key_decode::{decode_key_down, decode_key_up};
+use super::motion_settings::is_animation_setting;
+use super::mouse_decode::{decode_mouse_message, is_mouse_message};
+use super::session_end::run_session_end_action;
 use super::system_event::{
     SystemEvent, is_taskbar_created, note_system_event, take_pending_system_events,
 };
 use super::window::{
-    PhysicalSize, TimerId, WindowHandle, WindowState, arm_mouse_leave_tracking, capture_mouse,
-    disarm_mouse_leave_tracking, is_host_window, release_mouse_capture,
+    PhysicalSize, TimerId, WindowHandle, WindowState, is_host_window, release_mouse_capture,
+    window_role,
 };
+use super::window_roles::WindowRole;
 use super::{Error, most_recent_error_code};
 
 // ############################
@@ -58,11 +62,6 @@ const WORKER_MESSAGE: u32 = WM_APP + 0x0002;
 pub(super) const APPBAR_REASSERT_MESSAGE: u32 = WM_APP + 0x0003;
 pub(super) const DEFERRED_OPERATION_MESSAGE: u32 = WM_APP + 0x0004;
 const WATCH_SIGNAL_MESSAGE: u32 = WM_APP + 0x0005;
-
-/// `WM_MOUSELEAVE`, defined locally. Its `windows` binding lives behind a
-/// UI-controls feature this crate does not pull in, while the value itself is a
-/// stable part of the Win32 message ABI the window procedure receives.
-const WM_MOUSELEAVE: u32 = 0x02A3;
 
 // ##################
 // # Worker payload #
@@ -211,14 +210,15 @@ pub trait WindowEventHandler {
     /// converts as needed.
     fn on_mouse_input(&mut self, window: WindowHandle, event: MouseEvent);
     /// A keyboard interaction reached `window`: a resolved character (from
-    /// `WM_CHAR`) or a recognized command key (from `WM_KEYDOWN`). Only the
-    /// focused hub receives these; the no-activate bars never do.
+    /// `WM_CHAR`) or a recognized command key going down or coming up (from
+    /// `WM_KEYDOWN` and `WM_KEYUP`). Only the focused Start receives these; the
+    /// no-activate bars never do.
     fn on_key_input(&mut self, window: WindowHandle, event: KeyEvent);
     /// Activation crossed into or out of `window`. `becoming_active` is true when
     /// this window is gaining activation, false when losing it. `other` is the
     /// window on the far side of the swap (the one deactivated when this window
     /// activates, or activated when it deactivates), if any (it can be a
-    /// foreign-process window or none). The hub reads `other` to tell an
+    /// foreign-process window or none). Start reads `other` to tell an
     /// activation handed to one of its own bars from a genuine focus loss.
     fn on_activation_changed(
         &mut self,
@@ -300,6 +300,19 @@ pub fn run_message_loop(handler: &mut dyn WindowEventHandler) -> Result<(), Erro
         if result.0 == 0 {
             break Ok(()); // WM_QUIT
         }
+        // A key typed through the hotkey's still-held modifiers arrives as its
+        // plain characters in place of the keystroke.
+        if window_role(message.hwnd) == Some(WindowRole::Popup) {
+            let plain = plain_typing(message.message, message.wParam.0 as u16, message.lParam.0);
+            if let Some(characters) = plain {
+                for character in characters {
+                    let code = WPARAM(character as usize);
+                    // SAFETY: posts to one of this thread's own windows.
+                    let _ = unsafe { PostMessageW(Some(message.hwnd), WM_CHAR, code, LPARAM(0)) };
+                }
+                continue;
+            }
+        }
         // SAFETY: `message` was just filled by `GetMessageW`.
         unsafe {
             let _ = TranslateMessage(&message);
@@ -331,6 +344,20 @@ pub(super) extern "system" fn window_procedure(
     wparam: WPARAM,
     lparam: LPARAM,
 ) -> LRESULT {
+    if is_mouse_message(message) {
+        let decoded = decode_mouse_message(window, message, wparam, lparam);
+        if let Some(event) = decoded.event {
+            with_current_handler(|handler| {
+                handler.on_mouse_input(WindowHandle::from_raw(window), event);
+            });
+        }
+        // After the release is delivered, so the capture loss it causes
+        // follows the drop it ends.
+        if decoded.release_capture_after {
+            release_mouse_capture();
+        }
+        return LRESULT(0);
+    }
     match message {
         WM_PAINT => {
             let mut paint = PAINTSTRUCT::default();
@@ -364,126 +391,35 @@ pub(super) extern "system" fn window_procedure(
             with_current_handler(|handler| handler.on_resize(handle, physical_size, dpi));
             LRESULT(0)
         }
-        WM_MOUSEMOVE => {
-            // Re-arm the one-shot leave notification (no-op if already armed) so a
-            // later exit is reported, then surface the move.
-            arm_mouse_leave_tracking(window);
-            let position = mouse_position_from(lparam);
-            with_current_handler(|handler| {
-                handler.on_mouse_input(
-                    WindowHandle::from_raw(window),
-                    MouseEvent::Moved { position },
-                );
-            });
-            LRESULT(0)
-        }
-        WM_LBUTTONDOWN => {
-            // Capture first, so the release is delivered here even off the bar.
-            capture_mouse(window);
-            let position = mouse_position_from(lparam);
-            with_current_handler(|handler| {
-                handler.on_mouse_input(
-                    WindowHandle::from_raw(window),
-                    MouseEvent::Pressed {
-                        button: MouseButton::Left,
-                        position,
-                    },
-                );
-            });
-            LRESULT(0)
-        }
-        WM_RBUTTONDOWN | WM_MBUTTONDOWN => {
-            // No capture: nothing waits for these releases.
-            let button = if message == WM_RBUTTONDOWN {
-                MouseButton::Right
-            } else {
-                MouseButton::Middle
-            };
-            let position = mouse_position_from(lparam);
-            with_current_handler(|handler| {
-                handler.on_mouse_input(
-                    WindowHandle::from_raw(window),
-                    MouseEvent::Pressed { button, position },
-                );
-            });
-            LRESULT(0)
-        }
-        WM_LBUTTONUP => {
-            release_mouse_capture();
-            let position = mouse_position_from(lparam);
-            with_current_handler(|handler| {
-                handler.on_mouse_input(
-                    WindowHandle::from_raw(window),
-                    MouseEvent::Released {
-                        button: MouseButton::Left,
-                        position,
-                    },
-                );
-            });
-            LRESULT(0)
-        }
-        WM_MOUSELEAVE => {
-            // The one-shot notification fired; clear the flag so the next move
-            // re-arms it, then surface the exit.
-            disarm_mouse_leave_tracking(window);
-            with_current_handler(|handler| {
-                handler.on_mouse_input(WindowHandle::from_raw(window), MouseEvent::Exited);
-            });
-            LRESULT(0)
-        }
-        WM_MOUSEWHEEL => {
-            // The signed wheel movement is the high word of `wparam` (a multiple
-            // of 120 per detent, positive away from the user). Sign-extend it.
-            let delta = (wparam.0 >> 16) as i16 as i32;
-            // Unlike the move/click messages, WM_MOUSEWHEEL reports its position in
-            // SCREEN coordinates, not client coordinates. The hub scrolls by
-            // `delta` and ignores the position; it is decoded into the same
-            // PhysicalPoint shape for a uniform event, and a caller that needs
-            // client space must map it itself.
-            let position = mouse_position_from(lparam);
-            with_current_handler(|handler| {
-                handler.on_mouse_input(
-                    WindowHandle::from_raw(window),
-                    MouseEvent::Wheel { delta, position },
-                );
-            });
-            LRESULT(0)
-        }
-        WM_KEYDOWN => {
-            // Recognize only the five command keys; every other key is left to
-            // DefWindowProcW below so TranslateMessage still turns it into its text
-            // WM_CHAR; mapping letters here would swallow the character.
-            let command_key = match VIRTUAL_KEY(wparam.0 as u16) {
-                VK_ESCAPE => Some(Key::Escape),
-                VK_RETURN => Some(Key::Enter),
-                VK_UP => Some(Key::ArrowUp),
-                VK_DOWN => Some(Key::ArrowDown),
-                VK_BACK => Some(Key::Backspace),
-                _ => None,
-            };
-            match command_key {
-                Some(key) => {
-                    with_current_handler(|handler| {
-                        handler
-                            .on_key_input(WindowHandle::from_raw(window), KeyEvent::Pressed(key));
-                    });
-                    LRESULT(0)
-                }
-                // Not a command key: fall through so this keystroke still produces
-                // its character on the following WM_CHAR.
-                None => unsafe { DefWindowProcW(window, message, wparam, lparam) },
+        WM_KEYDOWN => match decode_key_down(wparam.0 as u16, lparam.0) {
+            Some(event) => {
+                with_current_handler(|handler| {
+                    handler.on_key_input(WindowHandle::from_raw(window), event);
+                });
+                LRESULT(0)
             }
-        }
+            // Not a command key: default processing lets `TranslateMessage`'s
+            // `WM_CHAR` carry its character.
+            // SAFETY: default processing for a key this arm does not take.
+            None => unsafe { DefWindowProcW(window, message, wparam, lparam) },
+        },
+        WM_KEYUP => match decode_key_up(wparam.0 as u16) {
+            Some(event) => {
+                with_current_handler(|handler| {
+                    handler.on_key_input(WindowHandle::from_raw(window), event);
+                });
+                LRESULT(0)
+            }
+            // SAFETY: default processing for a key this arm does not take.
+            None => unsafe { DefWindowProcW(window, message, wparam, lparam) },
+        },
         WM_CHAR => {
             // Control-char trap: TranslateMessage also emits a WM_CHAR for Enter,
-            // Esc, Backspace, and Tab, whose code units are C0 controls (< 0x20) or
-            // DEL (0x7F). Those keys are commands handled on WM_KEYDOWN, so letting
-            // them through would corrupt the query the moment one is pressed.
-            // Reject every control unit here, the keyboard analogue of the
-            // bar_origin trap `to_bar_local` guards against: a silent miss that
-            // passes until exactly those keys are typed. Only a printable scalar
-            // survives; a lone surrogate or otherwise invalid scalar decodes to
-            // None and is dropped (surrogate-pair input is out of scope).
+            // Esc, Backspace, Tab, and every Ctrl+letter chord, whose code units
+            // are C0 controls (< 0x20) or DEL (0x7F). Those keys are commands
+            // handled on WM_KEYDOWN, so letting them through would corrupt the
+            // query the moment one is pressed. Only a printable scalar survives;
+            // a lone surrogate decodes to None and is dropped.
             let code_unit = wparam.0 as u32;
             if code_unit >= 0x20 && code_unit != 0x7F {
                 if let Some(character) = char::from_u32(code_unit) {
@@ -512,6 +448,12 @@ pub(super) extern "system" fn window_procedure(
             } else {
                 Some(WindowHandle::from_raw(other_window))
             };
+            // A loss that arrives while a handler call is on the stack would be
+            // dropped with the call below; the pending event outlives it.
+            if !becoming_active && window_role(window) == Some(WindowRole::Popup) {
+                forget_hotkey_chord();
+                note_system_event(SystemEvent::PopupDeactivated);
+            }
             with_current_handler(|handler| {
                 handler.on_activation_changed(
                     WindowHandle::from_raw(window),
@@ -539,7 +481,7 @@ pub(super) extern "system" fn window_procedure(
             handle_appbar_reassert(window);
             LRESULT(0)
         }
-        WATCH_SIGNAL_MESSAGE => match SystemEvent::from_bit(wparam.0 as u8) {
+        WATCH_SIGNAL_MESSAGE => match SystemEvent::from_bit(wparam.0 as u16) {
             Some(event) => receive_system_broadcast(window, event, message, wparam, lparam),
             None => LRESULT(0),
         },
@@ -557,6 +499,9 @@ pub(super) extern "system" fn window_procedure(
             unsafe { DefWindowProcW(window, message, wparam, lparam) }
         }
         WM_DPICHANGED => {
+            if window_role(window).is_some_and(WindowRole::ignores_dpi_suggestion) {
+                return LRESULT(0);
+            }
             // SAFETY: for WM_DPICHANGED, `lparam` points to the suggested RECT.
             let suggested = unsafe { &*(lparam.0 as *const RECT) };
             // SAFETY: a valid window; reposition to the system's suggestion.
@@ -583,9 +528,12 @@ pub(super) extern "system" fn window_procedure(
             });
             LRESULT(0)
         }
+        // Hexway windows have no menu: without this, releasing the hotkey's Alt
+        // enters menu mode and the next key is swallowed.
+        WM_SYSCOMMAND if (wparam.0 & 0xFFF0) as u32 == SC_KEYMENU => LRESULT(0),
         WM_CLOSE => {
             // Answer without `DefWindowProcW`, which would destroy the window. A
-            // destroyed hub would leave a dead handle behind its `Window`, and a
+            // destroyed popup would leave a dead handle behind its `Window`, and a
             // destroyed bar would leave the app running without it.
             with_current_handler(|handler| {
                 handler.on_close_requested(WindowHandle::from_raw(window), CloseSource::External);
@@ -600,6 +548,32 @@ pub(super) extern "system" fn window_procedure(
         WM_DISPLAYCHANGE => {
             receive_system_broadcast(window, SystemEvent::DisplayChanged, message, wparam, lparam)
         }
+        WM_HOTKEY if wparam.0 == START_HOTKEY_ID as usize => {
+            // The low word of `lparam` names the chord's modifiers.
+            note_hotkey_chord((lparam.0 & 0xFFFF) as u32);
+            receive_system_broadcast(
+                window,
+                SystemEvent::StartHotkeyPressed,
+                message,
+                wparam,
+                lparam,
+            )
+        }
+        WM_SETTINGCHANGE if is_animation_setting(wparam.0) => receive_system_broadcast(
+            window,
+            SystemEvent::MotionSettingChanged,
+            message,
+            wparam,
+            lparam,
+        ),
+        // Hexway never blocks a sign-out.
+        WM_QUERYENDSESSION => LRESULT(1),
+        WM_ENDSESSION => {
+            if wparam.0 != 0 && is_host_window(window) {
+                run_session_end_action();
+            }
+            LRESULT(0)
+        }
         // A registered message has no compile-time id, so it is matched by guard.
         message if is_taskbar_created(message) => {
             receive_system_broadcast(window, SystemEvent::ShellRestarted, message, wparam, lparam)
@@ -608,17 +582,6 @@ pub(super) extern "system" fn window_procedure(
             // SAFETY: default processing for every unhandled message.
             unsafe { DefWindowProcW(window, message, wparam, lparam) }
         }
-    }
-}
-
-/// Decode a mouse message's client-space position from `lparam`. The coordinates
-/// are signed 16-bit and go negative under a capture-drag or across a
-/// multi-monitor virtual desktop, so each is sign-extended, unlike the unsigned
-/// dimensions carried by `WM_SIZE`.
-fn mouse_position_from(lparam: LPARAM) -> PhysicalPoint {
-    PhysicalPoint {
-        x: (lparam.0 & 0xFFFF) as i16 as i32,
-        y: ((lparam.0 >> 16) & 0xFFFF) as i16 as i32,
     }
 }
 

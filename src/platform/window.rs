@@ -18,11 +18,10 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     ReleaseCapture, SetCapture, SetFocus, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    CS_HREDRAW, CS_VREDRAW, CreateWindowExW, DestroyWindow, GWLP_USERDATA, GetWindowLongPtrW,
-    GetWindowRect, HWND_TOPMOST, IDC_ARROW, KillTimer, LoadCursorW, RegisterClassExW, SW_HIDE,
-    SW_SHOW, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SetForegroundWindow, SetTimer, SetWindowLongPtrW,
-    SetWindowPos, ShowWindow, WINDOW_EX_STYLE, WNDCLASSEXW, WS_EX_NOACTIVATE,
-    WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
+    CS_HREDRAW, CS_VREDRAW, CreateWindowExW, DestroyWindow, GWLP_USERDATA, GetForegroundWindow,
+    GetWindowLongPtrW, GetWindowRect, HWND_TOPMOST, IDC_ARROW, KillTimer, LoadCursorW,
+    RegisterClassExW, SW_HIDE, SW_SHOW, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SetForegroundWindow,
+    SetTimer, SetWindowLongPtrW, SetWindowPos, ShowWindow, WINDOW_EX_STYLE, WNDCLASSEXW, WS_POPUP,
 };
 use windows::core::{PCWSTR, w};
 
@@ -31,7 +30,7 @@ use super::appbar::AppbarPlacement;
 use super::message_loop::window_procedure;
 use super::monitor::ScreenRectangle;
 use super::reassert_budget::ReassertBudget;
-use super::system_event::allow_taskbar_created;
+use super::window_roles::WindowRole;
 use super::{Error, most_recent_error_code};
 
 // #########################
@@ -124,7 +123,7 @@ impl WindowHandle {
     }
 
     /// Reposition and resize the window to `bounds` (physical screen pixels),
-    /// re-asserting the top-most band without activating it. The hub popup is
+    /// re-asserting the top-most band without activating it. The Start popup is
     /// placed fresh at each open; it is already shown by then, so activation is
     /// left alone (`SWP_NOACTIVATE`) and passing `HWND_TOPMOST` keeps a later
     /// foreground change from burying it.
@@ -146,7 +145,7 @@ impl WindowHandle {
 
     /// The window's rectangle in physical screen pixels. For a borderless
     /// `WS_POPUP` the window rectangle and the client rectangle share an origin,
-    /// so this doubles as the client's screen position for the hub's anchoring.
+    /// so this doubles as the client's screen position for Start's anchoring.
     pub fn screen_bounds(self) -> ScreenRectangle {
         let mut rectangle = RECT::default();
         // SAFETY: `self.window` is a valid handle owned by this thread; the
@@ -162,13 +161,39 @@ impl WindowHandle {
         }
     }
 
-    /// Give this window the keyboard focus so its key messages arrive here. The
-    /// hub is the one window that takes focus; the bars, being no-activate, never
-    /// do.
+    /// Give this window the keyboard focus so its key messages arrive here.
+    /// Start is the one window that takes focus; the bars, being no-activate,
+    /// never do.
     pub fn take_keyboard_focus(self) {
         // SAFETY: `self.window` is a valid handle owned by this thread.
         unsafe {
             let _ = SetFocus(Some(self.window));
+        }
+    }
+
+    /// Whether this window is the foreground window: the system granted it
+    /// activation.
+    pub fn is_foreground(self) -> bool {
+        // SAFETY: a parameterless query.
+        unsafe { GetForegroundWindow() == self.window }
+    }
+
+    /// Move and size this window to `bounds` (physical screen pixels) directly
+    /// beneath `above` in the z-order, without activating it. Both are top-most,
+    /// so it stays in the top-most band.
+    pub fn place_beneath(self, above: WindowHandle, bounds: ScreenRectangle) {
+        // SAFETY: both are valid windows owned by this thread; the call only
+        // moves this one and sets its place in the z-order.
+        unsafe {
+            let _ = SetWindowPos(
+                self.window,
+                Some(above.window),
+                bounds.left,
+                bounds.top,
+                bounds.width(),
+                bounds.height(),
+                SWP_NOACTIVATE,
+            );
         }
     }
 }
@@ -198,7 +223,7 @@ impl Window {
     }
 
     /// Make the window visible and bring it to the foreground, taking activation.
-    /// The hub popup needs this (unlike the bar's `show`, which stays
+    /// The Start popup needs this (unlike the bar's `show`, which stays
     /// unactivated) so that it receives keyboard input, and so that a click
     /// outside it deactivates it and drives its own dismissal.
     pub fn show_activated(&self) {
@@ -210,7 +235,7 @@ impl Window {
     }
 
     /// Hide the window without destroying it, so it can be shown again cheaply.
-    /// The hub is built once and toggled with `show_activated`/`hide` rather than
+    /// Start is built once and toggled with `show_activated`/`hide` rather than
     /// rebuilt on every open, matching the performance-first posture.
     pub fn hide(&self) {
         // SAFETY: `self.window` is a valid handle owned by this thread.
@@ -229,67 +254,10 @@ impl Drop for Window {
     }
 }
 
-/// Create the undecorated, no-activate, top-most tool-window bar at `placement`
-/// (physical pixels). Top-most like the shell's own taskbar, so a dragged window
-/// passes under it; the appbar steps it out of that band while a fullscreen
-/// window is open. The window is shown separately via `Window::show`. It has no
-/// redirection surface: it shows only what its composition visual holds, so a
-/// translucent surface lets the desktop through, and it is shown only once its
-/// surface has drawn a frame.
-pub fn create_bar_window(placement: ScreenRectangle) -> Result<Window, Error> {
-    create_hexway_window(
-        WindowRole::Bar,
-        WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST | WS_EX_NOREDIRECTIONBITMAP,
-        w!("Hexway"),
-        placement,
-    )
-}
-
-/// Create the activatable, top-most tool-window popup at `placement` (physical
-/// pixels) that backs the command hub. It reuses the bar's window class and
-/// procedure; only the styles differ. Unlike the bar it drops `WS_EX_NOACTIVATE`
-/// (the hub must take activation to receive keyboard input) and adds
-/// `WS_EX_TOPMOST` (it floats over everything); it is deliberately NOT layered, so
-/// it does not fight the DirectComposition target. It is shown via
-/// `Window::show_activated`, and it NEVER registers an appbar: a popup reserves
-/// no screen space, so its `WindowState.appbar` stays `None`. Like the bar it
-/// has no redirection surface, a style that cannot be added after creation, so a
-/// translucent surface stays possible.
-pub fn create_popup_window(placement: ScreenRectangle) -> Result<Window, Error> {
-    create_hexway_window(
-        WindowRole::Popup,
-        WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOREDIRECTIONBITMAP,
-        w!("Hexway Command Hub"),
-        placement,
-    )
-}
-
-/// Create the never-shown host window: the stable target for worker wakeups and
-/// the owner of the app-wide timers, alive for as long as the app runs, and the
-/// one window that acts on system broadcasts. It is a zero-size, no-activate tool
-/// window at the origin, and it is top-level on purpose: a message-only
-/// (`HWND_MESSAGE`) window never receives the system's broadcast messages.
-pub fn create_host_window() -> Result<Window, Error> {
-    let placement = ScreenRectangle {
-        left: 0,
-        top: 0,
-        right: 0,
-        bottom: 0,
-    };
-    let host = create_hexway_window(
-        WindowRole::Host,
-        WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
-        w!("Hexway Host"),
-        placement,
-    )?;
-    allow_taskbar_created(host.window);
-    Ok(host)
-}
-
 /// Create a borderless `WS_POPUP` of the shared Hexway class at `placement`
 /// (physical pixels) with the given extended styles, and attach its per-window
 /// state. Every Hexway window shares the one class and window procedure.
-fn create_hexway_window(
+pub(super) fn create_hexway_window(
     role: WindowRole,
     extended_style: WINDOW_EX_STYLE,
     title: PCWSTR,
@@ -327,15 +295,6 @@ fn create_hexway_window(
 // # Window state #
 // ################
 
-/// What a window is for, so the shared window procedure can tell them apart.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum WindowRole {
-    Bar,
-    Popup,
-    /// The hidden host: the only window that acts on system broadcasts.
-    Host,
-}
-
 /// Per-window data the window procedure needs, owned through `GWLP_USERDATA` and
 /// freed at `WM_NCDESTROY`.
 pub(super) struct WindowState {
@@ -368,7 +327,12 @@ fn attach_window_state(window: HWND, role: WindowRole) {
 
 /// Whether `window` is the hidden host.
 pub(super) fn is_host_window(window: HWND) -> bool {
-    window_state_mut(window).is_some_and(|state| state.role == WindowRole::Host)
+    window_role(window) == Some(WindowRole::Host)
+}
+
+/// What `window` is for, once its state is attached.
+pub(super) fn window_role(window: HWND) -> Option<WindowRole> {
+    window_state_mut(window).map(|state| state.role)
 }
 
 /// Borrow the per-window state for a window, if it has been attached.

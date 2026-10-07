@@ -6,6 +6,7 @@
 // -- Crate Imports --
 use super::decode::TextEncoding;
 use super::diagnostic_message::DiagnosticText;
+use super::start::StartProblem;
 
 // ##############
 // # Diagnostic #
@@ -122,6 +123,16 @@ pub(super) enum DiagnosticKind {
         maximum: String,
         used: String,
     },
+    /// A Start record (`[tile.x]` and the like) in `config.ini`, where it is
+    /// never read.
+    StartRecordInConfigFile {
+        name: String,
+    },
+    /// A problem with one Start record in `settings.ini`.
+    StartRecord {
+        record: String,
+        problem: StartProblem,
+    },
     // Resolver.
     AccentRefused {
         section: String,
@@ -154,6 +165,8 @@ impl DiagnosticKind {
             | DiagnosticKind::LauncherWithoutTarget { .. }
             | DiagnosticKind::InvalidValue { .. }
             | DiagnosticKind::ValueOutOfRange { .. }
+            | DiagnosticKind::StartRecordInConfigFile { .. }
+            | DiagnosticKind::StartRecord { .. }
             | DiagnosticKind::AccentRefused { .. } => false,
         }
     }

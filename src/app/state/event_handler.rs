@@ -1,17 +1,17 @@
 //! `AppState` as the message loop's `WindowEventHandler`: every platform event is
-//! routed by window handle to the bar, the hub, or the host it belongs to.
+//! routed by window handle to the bar, Start, or the host it belongs to.
 
 // -- Crate Imports --
 use super::AppState;
 use super::close_routing::{CloseAction, route_close_request};
 use super::metrics::{MetricKind, unpack_network_rate};
-use super::timers::{TimerTick, clock_reading, route_timer_tick};
+use super::timers::{START_DEADLINE_TIMER, TimerTick, clock_reading, route_timer_tick};
 use crate::error::Error;
 use crate::platform::{
-    CloseSource, Key, KeyEvent, MouseEvent, PhysicalSize, SystemEvent, TimerId, WindowEventHandler,
-    WindowHandle, WorkerMessage, request_exit,
+    CloseSource, KeyEvent, MouseEvent, PhysicalSize, SystemEvent, TimerId, WindowEventHandler,
+    WindowHandle, WorkerMessage, animations_enabled, caret_blink_half_period, request_exit,
 };
-use crate::ui::{HubKey, HubKeyEvent, WidgetAction};
+use crate::render::MotionScale;
 
 // #################
 // # Event routing #
@@ -23,26 +23,24 @@ impl WindowEventHandler for AppState {
         if self.render_device_lost {
             return;
         }
-        // Take the device borrow first, then locate the target by direct field
-        // access. These are disjoint field borrows of `self`; routing both
-        // through a single `&mut self` accessor would not compile. The hub is
-        // checked after the bars; a paint for its window draws its list.
-        let render_device = &self.render_device;
-        let palette = &self.settings.palette;
-        let drawn =
-            if let Some(bar_instance) = self.bars.iter_mut().find(|bar| bar.handle == window) {
-                bar_instance
-                    .draw(render_device, palette)
-                    .map_err(|error| ("frame draw failed", error))
-            } else if window == self.hub.handle {
-                self.hub
-                    .draw(render_device, palette)
-                    .map_err(|error| ("hub draw failed", error))
-            } else {
-                Ok(())
-            };
-        if let Err((context, error)) = drawn {
-            self.note_render_failure(context, &error);
+        if window == self.start.handle {
+            self.draw_start_now();
+            return;
+        }
+        if window == self.start.shadow_handle {
+            if self.start.visible {
+                let style = self.settings.effective.look.start_style;
+                if let Err(error) =
+                    self.start
+                        .draw_shadow(&self.render_device, &self.settings.palette, style)
+                {
+                    self.note_render_failure("Start shadow draw failed", &error);
+                }
+            }
+            return;
+        }
+        if let Some(index) = self.bars.iter().position(|bar| bar.handle == window) {
+            self.draw_bar_now(index);
         }
     }
 
@@ -66,6 +64,15 @@ impl WindowEventHandler for AppState {
             TimerTick::ShellRenewalRetry => self.retry_shell_renewal(),
             TimerTick::TopologySettled => self.finish_topology_settle(),
             TimerTick::RenderRecovery => self.recover_render_device(),
+            TimerTick::StartClosed => self.hide_start_now(),
+            TimerTick::StartDeadline => {
+                self.host.handle().stop_timer(START_DEADLINE_TIMER);
+                if self.start.visible {
+                    self.start.start.on_deadline();
+                    self.start.handle.invalidate_all();
+                    self.arm_start_deadline(self.start.start.deadline());
+                }
+            }
             TimerTick::Unrecognized => {}
         }
     }
@@ -76,6 +83,10 @@ impl WindowEventHandler for AppState {
             SystemEvent::DisplayChanged => self.begin_topology_settle(),
             SystemEvent::WatchedFilesChanged => self.on_watched_files_changed(),
             SystemEvent::SettingsSaveFinished => self.on_settings_save_finished(),
+            SystemEvent::WorkResultsReady => self.drain_work_results(),
+            SystemEvent::StartHotkeyPressed => self.on_start_hotkey(),
+            SystemEvent::MotionSettingChanged => self.read_motion_settings(),
+            SystemEvent::PopupDeactivated => self.on_start_deactivated(),
         }
     }
 
@@ -83,13 +94,11 @@ impl WindowEventHandler for AppState {
         // Route by the metric kind the code names; an unrecognized code is a
         // message for a metric this build does not handle, and is dropped. The
         // posting window is the host, which draws nothing: a system-global
-        // metric fans out to every bar.
+        // metric fans out to every bar, which repaints only when the value it
+        // shows changed.
         let Some(metric_kind) = MetricKind::from_code(message.code) else {
             return;
         };
-        // Fan out to every bar: decode the payload into the metric's setter, and
-        // repaint a bar only when the value it shows changed. The setters take
-        // raw scalars, so no `ui` sample type reaches `app`.
         for bar_instance in &self.bars {
             let changed = match metric_kind {
                 MetricKind::Cpu => bar_instance.bar.set_cpu_load(message.payload as u8),
@@ -106,40 +115,21 @@ impl WindowEventHandler for AppState {
     }
 
     fn on_mouse_input(&mut self, window: WindowHandle, event: MouseEvent) {
-        // A click on a bar routes to that bar; otherwise, if it is the hub, to the
-        // hub. Splitting the two keeps each `self` borrow disjoint and short.
-        if self.bars.iter().any(|bar_instance| bar_instance.handle == window) {
+        if self
+            .bars
+            .iter()
+            .any(|bar_instance| bar_instance.handle == window)
+        {
             self.on_bar_mouse_input(window, event);
-        } else if window == self.hub.handle {
-            self.on_hub_mouse_input(event);
+        } else if window == self.start.handle && self.start.visible {
+            self.on_start_mouse_input(event);
         }
     }
 
     fn on_key_input(&mut self, window: WindowHandle, event: KeyEvent) {
-        // Only the focused hub receives keys; a stray key for any other window has
-        // no text target and is ignored.
-        if window != self.hub.handle {
-            return;
-        }
-        // Translate the platform key event into the hub's own ui-level vocabulary,
-        // so `ui` never learns a windows-rs type. `app` is the translation seam.
-        let hub_event = match event {
-            KeyEvent::Character(character) => HubKeyEvent::Character(character),
-            KeyEvent::Pressed(key) => HubKeyEvent::Pressed(hub_key_from(key)),
-        };
-        let outcome = self.hub.hub.on_key(hub_event);
-        if outcome.needs_redraw {
-            self.hub.handle.invalidate_all();
-        }
-        if outcome.dismiss {
-            self.hide_hub();
-            return;
-        }
-        if outcome.action != WidgetAction::None {
-            // Hide before running the action, so the panel is gone before a
-            // launch's `ShellExecuteExW` pumps messages behind it.
-            self.hide_hub();
-            self.dispatch_action(outcome.action);
+        // Only Start takes focus; a stray key for any other window is ignored.
+        if window == self.start.handle && self.start.visible {
+            self.on_start_key(event);
         }
     }
 
@@ -149,46 +139,48 @@ impl WindowEventHandler for AppState {
         becoming_active: bool,
         other: Option<WindowHandle>,
     ) {
-        // Only the hub auto-hides, and only when it loses activation.
-        if window != self.hub.handle || becoming_active {
+        // Only Start hides on losing activation, and at once: the other app is
+        // in front, and a fade over it would catch its clicks. Activation
+        // handed to one of our own bars leaves Start to that bar's pointer
+        // routing, which hides, toggles, or moves it.
+        if window != self.start.handle || becoming_active {
             return;
         }
-        // Activation handed to one of our own bars leaves the hub to that bar's
-        // pointer routing, which hides, toggles, or moves it on the press and
-        // the click.
         if let Some(other_window) = other {
-            if self.bars.iter().any(|bar_instance| bar_instance.handle == other_window) {
+            if self
+                .bars
+                .iter()
+                .any(|bar_instance| bar_instance.handle == other_window)
+            {
                 return;
             }
         }
-        self.hide_hub();
+        self.hide_start_now();
     }
 
     fn on_close_requested(&mut self, window: WindowHandle, source: CloseSource) {
         // An exit only ends the loop; the windows are torn down as `AppState`
         // drops.
-        match route_close_request(window == self.hub.handle, source) {
-            CloseAction::HideHub => self.hide_hub(),
+        match route_close_request(window == self.start.handle, source) {
+            CloseAction::HideStart => self.close_start(true),
             CloseAction::Exit => request_exit(),
         }
     }
 
     fn on_resize(&mut self, window: WindowHandle, physical_size: PhysicalSize, dpi: u32) {
-        // The hub is checked before the bars: its surface simply resizes to the new
-        // client size and draws. It carries no appbar reservation, so none of the
-        // bar's DPI/reserve dance applies. A resized surface is staged, so it
-        // draws now rather than at the next paint.
-        if window == self.hub.handle {
-            let resized = self.hub.surface.resize(physical_size, dpi);
-            self.hub.dpi = dpi;
-            if let Err(error) = resized {
-                self.note_render_failure("hub surface resize failed", &error);
+        // Start and its shadow are placed and sized at each open; a resize that
+        // reaches them outside one only follows the window.
+        if window == self.start.handle || window == self.start.shadow_handle {
+            let surface = if window == self.start.handle {
+                &mut self.start.surface
+            } else {
+                &mut self.start.shadow_surface
+            };
+            if let Err(error) = surface.resize(physical_size, dpi) {
+                self.note_render_failure("Start surface resize failed", &error);
             }
-            if !self.render_device_lost {
-                let drawn = self.hub.draw(&self.render_device, &self.settings.palette);
-                if let Err(error) = drawn {
-                    self.note_render_failure("hub draw failed", &error);
-                }
+            if self.start.visible {
+                window.invalidate_all();
             }
             return;
         }
@@ -221,18 +213,30 @@ impl WindowEventHandler for AppState {
     }
 }
 
-// ###################
-// # Key translation #
-// ###################
+impl AppState {
+    /// Draw Start now, when it is on screen.
+    pub(super) fn draw_start_now(&mut self) {
+        if !self.start.visible || self.render_device_lost {
+            return;
+        }
+        let drawn = self.start.draw(
+            &self.render_device,
+            &self.settings.palette,
+            self.motion_scale,
+        );
+        if let Err(error) = drawn {
+            self.note_render_failure("Start draw failed", &error);
+        }
+    }
 
-/// Translate a platform command key into the hub's own ui-level key, keeping the
-/// windows-rs vocabulary out of `ui`.
-fn hub_key_from(key: Key) -> HubKey {
-    match key {
-        Key::Escape => HubKey::Escape,
-        Key::Enter => HubKey::Enter,
-        Key::ArrowUp => HubKey::ArrowUp,
-        Key::ArrowDown => HubKey::ArrowDown,
-        Key::Backspace => HubKey::Backspace,
+    /// Read what Windows says about motion: animations on or off, and the
+    /// caret's blink.
+    pub(super) fn read_motion_settings(&mut self) {
+        self.motion_scale = if animations_enabled() {
+            MotionScale::Full
+        } else {
+            MotionScale::Off
+        };
+        self.caret_blink = caret_blink_half_period();
     }
 }

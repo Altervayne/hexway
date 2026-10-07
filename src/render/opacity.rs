@@ -11,7 +11,7 @@
 /// How a surface composes with what is behind its window.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SurfaceOpacity {
-    /// Every pixel is drawn: a docked bar and the hub.
+    /// Every pixel is drawn: a docked bar.
     Opaque,
     /// The clear is transparent and only drawn pixels show: islands.
     Translucent,

@@ -101,9 +101,14 @@ impl SettingsSession {
     }
 
     /// The writer put `bytes` on disk for `revision`: that is the new baseline,
-    /// and every edit up to it is saved.
+    /// and every edit up to it is saved. A save a reload has already overtaken
+    /// leaves the baseline alone: the disk moved past those bytes.
     pub fn saved(&mut self, revision: u64, bytes: Vec<u8>) {
-        self.baseline = Some(bytes);
+        let handed = (revision, bytes);
+        if !self.in_flight.contains(&handed) && self.baseline.as_ref() != Some(&handed.1) {
+            return;
+        }
+        self.baseline = Some(handed.1);
         self.unsaved
             .retain(|(edit_revision, _)| *edit_revision > revision);
         self.in_flight
@@ -427,5 +432,22 @@ mod tests {
         ));
         let lines = committed.snapshot.unwrap().lines;
         assert!(lines.contains(&"preset = dock".to_owned()));
+    }
+
+    #[test]
+    fn a_save_overtaken_by_a_reload_keeps_the_newer_baseline() {
+        let mut session = loaded(b"[look]\r\nform = docked\r\n");
+        let first = session
+            .commit(&[Edit::Form(BarForm::Islands)])
+            .unwrap()
+            .snapshot
+            .unwrap();
+        let hand_edit = b"[look]\r\nform = docked\r\n; hand\r\n".to_vec();
+        reloaded(session.changed_on_disk(Some(hand_edit.clone()), &mut Vec::new()));
+        session.saved(first.revision, first.bytes);
+        assert!(matches!(
+            session.changed_on_disk(Some(hand_edit), &mut Vec::new()),
+            DiskChange::Unchanged
+        ));
     }
 }

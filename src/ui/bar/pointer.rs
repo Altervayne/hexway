@@ -1,5 +1,5 @@
 //! The bar's pointer handling: events in bar-local DIPs folded into hover and
-//! press, a click as a press and release on the same element, and the hub
+//! press, a click as a press and release on the same element, and Start
 //! anchor a Start click hands up. Hit-testing reads the last frame's layout,
 //! so it always matches what is on screen.
 
@@ -12,8 +12,8 @@ use crate::render::{LogicalPoint, LogicalRect};
 use crate::ui::widget::WidgetAction;
 use crate::ui::widgets::mark_center;
 
-/// How far the hub stands off an island it opens from.
-const HUB_ISLAND_GAP: f32 = 8.0;
+/// How far Start stands off an island it opens from.
+const START_ISLAND_GAP: f32 = 8.0;
 
 // #################
 // # Pointer event #
@@ -31,10 +31,10 @@ pub enum PointerEvent {
 // # Input outcome #
 // #################
 
-/// Where the hub opens from: the rect it opens against, in bar-local DIPs, and
-/// on a docked bar the mark's centre, which the hub's seam lines up with.
+/// Where Start opens from: the rect it opens against, in bar-local DIPs, and
+/// on a docked bar the mark's centre, which Start's seam lines up with.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct HubAnchor {
+pub struct StartAnchor {
     pub rect: LogicalRect,
     pub seam_center: Option<LogicalPoint>,
 }
@@ -43,12 +43,12 @@ pub struct HubAnchor {
 pub struct InputOutcome {
     pub needs_redraw: bool,
     pub action: WidgetAction,
-    /// Where a click that opens the hub opens it from.
-    pub anchor: Option<HubAnchor>,
+    /// Where a click that opens Start opens from.
+    pub anchor: Option<StartAnchor>,
     /// The event was a press anywhere on the bar.
     pub pressed: bool,
-    /// The press landed on an element whose click opens the hub.
-    pub pressed_hub_toggle: bool,
+    /// The press landed on an element whose click opens Start.
+    pub pressed_start_toggle: bool,
 }
 
 /// The bar's transient pointer state: the element under the pointer, and the
@@ -69,7 +69,7 @@ impl Bar {
             action: WidgetAction::None,
             anchor: None,
             pressed: false,
-            pressed_hub_toggle: false,
+            pressed_start_toggle: false,
         };
         match event {
             PointerEvent::Moved { position } => self.interaction.hovered = self.hit_test(position),
@@ -81,9 +81,9 @@ impl Bar {
                 self.interaction.hovered = hit;
                 self.interaction.pressed = hit;
                 outcome.pressed = true;
-                outcome.pressed_hub_toggle = hit
+                outcome.pressed_start_toggle = hit
                     .and_then(|path| self.widget_at(path))
-                    .is_some_and(|widget| widget.on_click() == WidgetAction::OpenCommandHub);
+                    .is_some_and(|widget| widget.on_click() == WidgetAction::OpenStart);
             }
             PointerEvent::Released { position } => {
                 let hit = self.hit_test(position);
@@ -91,7 +91,7 @@ impl Bar {
                 if let Some(path) = hit.filter(|path| previous.pressed == Some(*path)) {
                     if let Some(widget) = self.widget_at(path) {
                         outcome.action = widget.on_click();
-                        outcome.anchor = self.hub_anchor(path);
+                        outcome.anchor = self.start_anchor(path);
                     }
                 }
                 self.interaction.hovered = hit;
@@ -103,10 +103,21 @@ impl Bar {
         outcome
     }
 
-    /// Where a hub opened from `path` opens from: an island's own outline,
+    /// Where Start opens from this bar's Start button, from the last frame.
+    pub fn start_button_anchor(&self) -> Option<StartAnchor> {
+        let path = self
+            .layout
+            .elements
+            .iter()
+            .find(|element| element.kind == super::spec::ModuleKind::StartButton)?
+            .path;
+        self.start_anchor(path)
+    }
+
+    /// Where Start opens from the element at `path`: an island's own outline,
     /// standing off it toward the work area; on a docked bar the element's
-    /// span across the whole band, so the hub sits flush on the band's edge.
-    fn hub_anchor(&self, path: WidgetPath) -> Option<HubAnchor> {
+    /// span across the whole band, so Start sits flush on the band's edge.
+    fn start_anchor(&self, path: WidgetPath) -> Option<StartAnchor> {
         let element = self
             .layout
             .elements
@@ -116,12 +127,12 @@ impl Bar {
         if let ContainerKind::Island { .. } = container.kind {
             let mut rect = container.bounds;
             match self.spec.edge {
-                DockEdge::Bottom => rect.top -= HUB_ISLAND_GAP,
-                DockEdge::Top => rect.bottom += HUB_ISLAND_GAP,
-                DockEdge::Left => rect.right += HUB_ISLAND_GAP,
-                DockEdge::Right => rect.left -= HUB_ISLAND_GAP,
+                DockEdge::Bottom => rect.top -= START_ISLAND_GAP,
+                DockEdge::Top => rect.bottom += START_ISLAND_GAP,
+                DockEdge::Left => rect.right += START_ISLAND_GAP,
+                DockEdge::Right => rect.left -= START_ISLAND_GAP,
             }
-            return Some(HubAnchor {
+            return Some(StartAnchor {
                 rect,
                 seam_center: None,
             });
@@ -139,7 +150,7 @@ impl Bar {
                 ..visual
             },
         };
-        Some(HubAnchor {
+        Some(StartAnchor {
             rect,
             seam_center: Some(mark_center(visual, element.compact, false)),
         })

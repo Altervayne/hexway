@@ -1,17 +1,21 @@
 //! The settings writer: a thread that saves `settings.ini` off the UI thread,
-//! where a folder on a slow or redirected drive can block for seconds. Snapshots
-//! arrive on a channel and only the newest waiting one is saved; each outcome
-//! is queued for the UI thread and announced with a signal that the re-entrancy
-//! guard never drops. A save that fails on I/O is tried again a few times, since
-//! an editor or a scanner can hold the file for a moment.
+//! where a folder on a slow or redirected drive can block for seconds. A burst
+//! of snapshots is debounced into one save: the writer saves the newest once
+//! 500 ms pass with no newer one, or 2 s after the first unsaved one, so a long
+//! burst still lands. A snapshot in hand is always saved before the thread
+//! ends, on an explicit stop or a closed channel, and a flush saves it at once
+//! and answers when done. Each outcome is queued for the UI thread and
+//! announced with a signal the re-entrancy guard never drops. A save that fails
+//! on I/O is tried again a few times, since an editor or a scanner can hold the
+//! file for a moment.
 
 // -- Std Imports --
-use std::sync::mpsc::{Receiver, Sender, channel};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::thread::{self, JoinHandle};
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 // -- Crate Imports --
+use super::request_worker::OutcomeQueue;
 use super::workers::WorkerSpawnError;
 use crate::config::{SaveFailed, SaveOutcome, SaveSnapshot, SettingsPaths, save_snapshot};
 use crate::platform::{SystemEvent, WorkerPoster};
@@ -21,22 +25,50 @@ use crate::platform::{SystemEvent, WorkerPoster};
 const SAVE_ATTEMPTS: u32 = 3;
 const SAVE_RETRY_PAUSE: Duration = Duration::from_millis(400);
 
-/// The outcomes the writer has reported and the UI thread has not taken yet.
-pub type SaveOutcomes = Arc<Mutex<Vec<SaveOutcome>>>;
+/// The debounce: quiet time before a save, and the longest a snapshot waits.
+const DEBOUNCE: Debounce = Debounce {
+    quiet: Duration::from_millis(500),
+    cap: Duration::from_secs(2),
+};
 
-/// Take every queued outcome, oldest first.
-pub fn take_save_outcomes(outcomes: &SaveOutcomes) -> Vec<SaveOutcome> {
-    std::mem::take(&mut *outcomes.lock().unwrap_or_else(PoisonError::into_inner))
+/// How long a flush waits for its answer.
+pub const FLUSH_TIMEOUT: Duration = Duration::from_secs(2);
+
+// ############
+// # Commands #
+// ############
+
+/// What the writer is told.
+pub enum WriterCommand {
+    Save(SaveSnapshot),
+    /// Save what is held now, then answer.
+    FlushNow(Sender<()>),
+    Stop,
+}
+
+/// When a held snapshot is due.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Debounce {
+    quiet: Duration,
+    cap: Duration,
+}
+
+impl Debounce {
+    /// The save is due `quiet` after the newest snapshot, and never later than
+    /// `cap` after the first one the save will carry.
+    fn deadline(self, first_received: Instant, last_received: Instant) -> Instant {
+        (last_received + self.quiet).min(first_received + self.cap)
+    }
 }
 
 // ###################
 // # Settings writer #
 // ###################
 
-/// The running writer. Dropping it closes the channel and joins the thread,
-/// which finishes the save in progress first.
+/// The running writer. Dropping it stops it, which saves a held snapshot, and
+/// joins the thread.
 pub struct SettingsWriter {
-    snapshot_sender: Option<Sender<SaveSnapshot>>,
+    commands: Sender<WriterCommand>,
     thread: Option<JoinHandle<()>>,
 }
 
@@ -46,85 +78,132 @@ impl SettingsWriter {
     pub fn spawn(
         paths: SettingsPaths,
         poster: WorkerPoster,
-        outcomes: SaveOutcomes,
+        outcomes: OutcomeQueue<SaveOutcome>,
     ) -> Result<SettingsWriter, WorkerSpawnError> {
-        let (snapshot_sender, snapshot_receiver) = channel::<SaveSnapshot>();
+        let (commands, command_receiver) = channel::<WriterCommand>();
         let thread = thread::Builder::new()
             .name("settings-writer".to_owned())
-            .spawn(move || write_until_closed(&paths, &snapshot_receiver, &poster, &outcomes))
+            .spawn(move || {
+                let mut first_save_of_session = true;
+                let save = |snapshot: SaveSnapshot| {
+                    let outcome = save_with_retries(&paths, &snapshot, first_save_of_session);
+                    if matches!(outcome, SaveOutcome::Saved { .. }) {
+                        first_save_of_session = false;
+                    }
+                    outcomes
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
+                        .push(outcome);
+                    if let Err(error) = poster.post_signal(SystemEvent::SettingsSaveFinished) {
+                        eprintln!("hexway: settings save report could not be posted: {error}");
+                    }
+                };
+                write_until_stopped(&command_receiver, DEBOUNCE, save);
+            })
             .map_err(|error| WorkerSpawnError::ThreadCreationFailed {
                 worker_name: "settings-writer".to_owned(),
                 reason: error.to_string(),
             })?;
         Ok(SettingsWriter {
-            snapshot_sender: Some(snapshot_sender),
+            commands,
             thread: Some(thread),
         })
     }
 
     /// Hand a snapshot to the writer. A newer one handed before this one is
-    /// written replaces it.
+    /// saved replaces it.
     pub fn save(&self, snapshot: SaveSnapshot) {
-        let sent = self
-            .snapshot_sender
-            .as_ref()
-            .is_some_and(|sender| sender.send(snapshot).is_ok());
-        if !sent {
+        if self.commands.send(WriterCommand::Save(snapshot)).is_err() {
             eprintln!("hexway: the settings writer has stopped; settings.ini is not saved");
         }
+    }
+
+    /// A sender that can ask for a flush from anywhere, such as the session-end
+    /// action.
+    pub fn command_sender(&self) -> Sender<WriterCommand> {
+        self.commands.clone()
     }
 }
 
 impl Drop for SettingsWriter {
     fn drop(&mut self) {
-        // Closing the channel ends the loop once the save in progress is done.
-        drop(self.snapshot_sender.take());
+        // An explicit stop: a sender clone held elsewhere would keep the
+        // channel open, and a join waiting for it to close would never return.
+        let _ = self.commands.send(WriterCommand::Stop);
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }
     }
 }
 
-/// The writer thread's body: save the newest snapshot waiting, report, repeat.
-fn write_until_closed(
-    paths: &SettingsPaths,
-    snapshots: &Receiver<SaveSnapshot>,
-    poster: &WorkerPoster,
-    outcomes: &SaveOutcomes,
+/// Ask the writer behind `commands` to save what it holds, and wait for the
+/// answer up to `timeout`.
+pub fn flush_writer(commands: &Sender<WriterCommand>, timeout: Duration) {
+    let (reply, answer) = channel();
+    if commands.send(WriterCommand::FlushNow(reply)).is_ok() {
+        let _ = answer.recv_timeout(timeout);
+    }
+}
+
+/// The writer loop: hold the newest snapshot until it is due, a flush asks for
+/// it, or the writer stops; a held snapshot is saved before the loop ends.
+fn write_until_stopped(
+    commands: &Receiver<WriterCommand>,
+    debounce: Debounce,
+    mut save: impl FnMut(SaveSnapshot),
 ) {
-    let mut first_save_of_session = true;
-    while let Ok(snapshot) = snapshots.recv() {
-        let snapshot = newest_snapshot(snapshot, std::iter::from_fn(|| snapshots.try_recv().ok()));
-        let mut attempt = 1;
-        let outcome = loop {
-            let outcome = save_snapshot(paths, &snapshot, SystemTime::now(), first_save_of_session);
-            let failed_on_io = matches!(outcome, SaveOutcome::Failed(SaveFailed::Io { .. }));
-            if !failed_on_io || attempt == SAVE_ATTEMPTS {
-                break outcome;
+    let mut held: Option<(SaveSnapshot, Instant, Instant)> = None;
+    loop {
+        let command = match &held {
+            None => commands.recv().map_err(|_| RecvTimeoutError::Disconnected),
+            Some((_, first, last)) => {
+                let due = debounce.deadline(*first, *last);
+                commands.recv_timeout(due.saturating_duration_since(Instant::now()))
             }
-            attempt += 1;
-            thread::sleep(SAVE_RETRY_PAUSE);
         };
-        if matches!(outcome, SaveOutcome::Saved { .. }) {
-            first_save_of_session = false;
-        }
-        outcomes
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .push(outcome);
-        if let Err(error) = poster.post_signal(SystemEvent::SettingsSaveFinished) {
-            eprintln!("hexway: settings save report could not be posted: {error}");
+        match command {
+            Ok(WriterCommand::Save(snapshot)) => {
+                let now = Instant::now();
+                let first = held.take().map_or(now, |(_, first, _)| first);
+                held = Some((snapshot, first, now));
+            }
+            Ok(WriterCommand::FlushNow(reply)) => {
+                if let Some((snapshot, _, _)) = held.take() {
+                    save(snapshot);
+                }
+                let _ = reply.send(());
+            }
+            Err(RecvTimeoutError::Timeout) => {
+                if let Some((snapshot, _, _)) = held.take() {
+                    save(snapshot);
+                }
+            }
+            Ok(WriterCommand::Stop) | Err(RecvTimeoutError::Disconnected) => {
+                if let Some((snapshot, _, _)) = held.take() {
+                    save(snapshot);
+                }
+                return;
+            }
         }
     }
 }
 
-/// The snapshot to save: the newest of `first` and those queued behind it. Each
-/// snapshot holds the whole store, so an older one has nothing a newer lacks.
-fn newest_snapshot(
-    first: SaveSnapshot,
-    queued: impl Iterator<Item = SaveSnapshot>,
-) -> SaveSnapshot {
-    queued.last().unwrap_or(first)
+/// Save once, trying again a few times when the save fails on I/O.
+fn save_with_retries(
+    paths: &SettingsPaths,
+    snapshot: &SaveSnapshot,
+    first_save_of_session: bool,
+) -> SaveOutcome {
+    let mut attempt = 1;
+    loop {
+        let outcome = save_snapshot(paths, snapshot, SystemTime::now(), first_save_of_session);
+        let failed_on_io = matches!(outcome, SaveOutcome::Failed(SaveFailed::Io { .. }));
+        if !failed_on_io || attempt == SAVE_ATTEMPTS {
+            return outcome;
+        }
+        attempt += 1;
+        thread::sleep(SAVE_RETRY_PAUSE);
+    }
 }
 
 // #########
@@ -133,8 +212,11 @@ fn newest_snapshot(
 
 #[cfg(test)]
 mod tests {
-    use super::newest_snapshot;
+    use super::{Debounce, WriterCommand, write_until_stopped};
     use crate::config::SaveSnapshot;
+    use std::sync::mpsc::channel;
+    use std::sync::{Arc, Mutex};
+    use std::time::{Duration, Instant};
 
     fn snapshot(revision: u64) -> SaveSnapshot {
         SaveSnapshot {
@@ -145,10 +227,93 @@ mod tests {
         }
     }
 
+    const SHORT: Debounce = Debounce {
+        quiet: Duration::from_millis(60),
+        cap: Duration::from_millis(200),
+    };
+
+    /// Run the loop on its own thread, returning the command sender and the
+    /// revisions saved, in order.
+    fn run(
+        debounce: Debounce,
+    ) -> (
+        std::sync::mpsc::Sender<WriterCommand>,
+        Arc<Mutex<Vec<u64>>>,
+        std::thread::JoinHandle<()>,
+    ) {
+        let (sender, receiver) = channel();
+        let saved = Arc::new(Mutex::new(Vec::new()));
+        let recorder = Arc::clone(&saved);
+        let thread = std::thread::spawn(move || {
+            write_until_stopped(&receiver, debounce, |snapshot| {
+                recorder.lock().unwrap().push(snapshot.revision);
+            });
+        });
+        (sender, saved, thread)
+    }
+
     #[test]
-    fn the_newest_queued_snapshot_wins_and_a_lone_one_is_saved() {
-        let queued = [snapshot(2), snapshot(3), snapshot(4)];
-        assert_eq!(newest_snapshot(snapshot(1), queued.into_iter()).revision, 4);
-        assert_eq!(newest_snapshot(snapshot(1), std::iter::empty()).revision, 1);
+    fn the_deadline_is_quiet_after_the_newest_capped_after_the_first() {
+        let start = Instant::now();
+        let deadline = SHORT.deadline(start, start + Duration::from_millis(10));
+        assert_eq!(deadline, start + Duration::from_millis(70));
+        let capped = SHORT.deadline(start, start + Duration::from_millis(190));
+        assert_eq!(capped, start + Duration::from_millis(200));
+    }
+
+    #[test]
+    fn a_burst_saves_once_with_the_newest_snapshot() {
+        let (sender, saved, thread) = run(SHORT);
+        for revision in 1..=5 {
+            sender
+                .send(WriterCommand::Save(snapshot(revision)))
+                .unwrap();
+        }
+        std::thread::sleep(Duration::from_millis(250));
+        assert_eq!(*saved.lock().unwrap(), [5]);
+        sender.send(WriterCommand::Stop).unwrap();
+        thread.join().unwrap();
+    }
+
+    #[test]
+    fn a_stop_saves_the_held_snapshot_even_while_a_sender_clone_lives() {
+        let slow = Debounce {
+            quiet: Duration::from_secs(60),
+            cap: Duration::from_secs(60),
+        };
+        let (sender, saved, thread) = run(slow);
+        let clone = sender.clone();
+        sender.send(WriterCommand::Save(snapshot(7))).unwrap();
+        sender.send(WriterCommand::Stop).unwrap();
+        thread.join().unwrap();
+        assert_eq!(*saved.lock().unwrap(), [7]);
+        drop(clone);
+    }
+
+    #[test]
+    fn a_closed_channel_saves_the_held_snapshot() {
+        let slow = Debounce {
+            quiet: Duration::from_secs(60),
+            cap: Duration::from_secs(60),
+        };
+        let (sender, saved, thread) = run(slow);
+        sender.send(WriterCommand::Save(snapshot(3))).unwrap();
+        drop(sender);
+        thread.join().unwrap();
+        assert_eq!(*saved.lock().unwrap(), [3]);
+    }
+
+    #[test]
+    fn a_flush_saves_at_once_and_answers() {
+        let slow = Debounce {
+            quiet: Duration::from_secs(60),
+            cap: Duration::from_secs(60),
+        };
+        let (sender, saved, thread) = run(slow);
+        sender.send(WriterCommand::Save(snapshot(4))).unwrap();
+        super::flush_writer(&sender, Duration::from_secs(2));
+        assert_eq!(*saved.lock().unwrap(), [4]);
+        sender.send(WriterCommand::Stop).unwrap();
+        thread.join().unwrap();
     }
 }

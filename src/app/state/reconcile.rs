@@ -46,6 +46,7 @@ impl AppState {
             return;
         }
         self.reconcile(ReconcileCause::SettingsChange);
+        self.sync_start_hotkey();
     }
 
     /// Resolve the settings against `monitors`, respawning the metrics worker
@@ -71,13 +72,13 @@ impl AppState {
     /// monitor, re-style and re-dock the ones that stay, then build the bars a
     /// screen gained. Dropping first frees the space the survivors' query then
     /// sees. Every bar that changed draws at once, so a staged surface is never
-    /// left undrawn and hit-testing never lags the window. The hub hides first:
+    /// left undrawn and hit-testing never lags the window. Start hides first:
     /// its anchor bar may move or go. An enumeration that fails or reports no
     /// monitor keeps every bar: sleeping displays and a Remote Desktop switch
     /// can report nothing for a moment.
     pub(super) fn reconcile(&mut self, cause: ReconcileCause) {
         self.reconcile_owed = false;
-        self.hide_hub();
+        self.hide_start_now();
         let monitors = match enumerate_monitors() {
             Ok(monitors) if !monitors.is_empty() => monitors,
             Ok(_) => {
@@ -195,7 +196,7 @@ impl AppState {
             return;
         }
         let bar_instance = &mut self.bars[index];
-        match bar_instance.draw(&self.render_device, &self.settings.palette) {
+        match bar_instance.draw(&self.render_device, &self.settings.palette, self.motion_scale) {
             Ok(()) if !bar_instance.shown => {
                 bar_instance.window.show();
                 bar_instance.shown = true;

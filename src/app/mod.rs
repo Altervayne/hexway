@@ -7,6 +7,7 @@ use std::error::Error as StandardError;
 use std::fmt::{self, Display, Formatter};
 
 // Submodules.
+mod request_worker;
 mod settings_watch;
 mod settings_writer;
 mod state;

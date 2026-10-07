@@ -7,13 +7,15 @@ use std::ffi::OsString;
 use std::os::windows::ffi::OsStringExt;
 
 // -- Windows Imports --
-use windows::Win32::Foundation::{LPARAM, RECT};
+use windows::Win32::Foundation::{LPARAM, POINT, RECT};
 use windows::Win32::Graphics::Gdi::{
     EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITOR_DEFAULTTONEAREST, MONITORINFO,
-    MONITORINFOEXW, MonitorFromWindow,
+    MONITORINFOEXW, MonitorFromPoint, MonitorFromWindow,
 };
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
-use windows::Win32::UI::WindowsAndMessaging::MONITORINFOF_PRIMARY;
+use windows::Win32::UI::WindowsAndMessaging::{
+    GetCursorPos, GetDesktopWindow, GetForegroundWindow, GetShellWindow, MONITORINFOF_PRIMARY,
+};
 use windows::core::BOOL;
 
 // -- Crate Imports --
@@ -217,4 +219,39 @@ fn device_name_from(buffer: &[u16; 32]) -> String {
     OsString::from_wide(&buffer[..length])
         .to_string_lossy()
         .into_owned()
+}
+
+// ##################
+// # Active monitor #
+// ##################
+
+/// The monitor the person is working on: the one holding the foreground
+/// window, or the cursor's when no window is in front (the desktop). `None`
+/// when the system reports nothing.
+pub fn active_monitor() -> Option<Monitor> {
+    // SAFETY: plain queries; a null or shell window falls back to the cursor.
+    let monitor_handle = unsafe {
+        let foreground = GetForegroundWindow();
+        let shell = GetShellWindow();
+        if !foreground.0.is_null() && foreground != shell && foreground != GetDesktopWindow() {
+            MonitorFromWindow(foreground, MONITOR_DEFAULTTONEAREST)
+        } else {
+            let mut cursor = POINT::default();
+            GetCursorPos(&mut cursor).ok()?;
+            MonitorFromPoint(cursor, MONITOR_DEFAULTTONEAREST)
+        }
+    };
+    let mut information = MONITORINFOEXW::default();
+    information.monitorInfo.cbSize = size_of::<MONITORINFOEXW>() as u32;
+    // SAFETY: a monitor handle from the system and a correctly sized
+    // MONITORINFOEXW with `cbSize` set.
+    let queried = unsafe {
+        GetMonitorInfoW(
+            monitor_handle,
+            &mut information as *mut MONITORINFOEXW as *mut MONITORINFO,
+        )
+    };
+    queried.as_bool().then(|| {
+        monitor_from_information(&information, effective_dpi_for_monitor(monitor_handle))
+    })
 }

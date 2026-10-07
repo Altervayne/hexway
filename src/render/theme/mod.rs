@@ -15,5 +15,5 @@ mod theme_tests;
 pub use color_math::Rgb8;
 pub use derive::{AccentChoice, ThemeChoice};
 pub use guards::{AccentRefusalKind, accent_verdict};
-pub use palette::Palette;
+pub use palette::{HOVER_VEIL_ON_PLATE, HOVER_VEIL_ON_SURFACE, Palette};
 pub use presets::AccentPreset;

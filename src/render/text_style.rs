@@ -12,9 +12,9 @@
 pub enum TextStyle {
     /// The time on a Wide vertical bar.
     Heading,
-    /// The hub query.
+    /// The search query.
     Search,
-    /// Hub rows and the Start field's placeholder.
+    /// Rows, and the Start field's placeholder.
     Body,
     BodyStrong,
     /// The clock time and telemetry values.
@@ -28,10 +28,12 @@ pub enum TextStyle {
     Label,
     /// The console network lines.
     Readout,
+    /// The value on Start's answer card.
+    Answer,
 }
 
 impl TextStyle {
-    pub(super) const ALL: [TextStyle; 10] = [
+    pub(super) const ALL: [TextStyle; 11] = [
         TextStyle::Heading,
         TextStyle::Search,
         TextStyle::Body,
@@ -42,6 +44,7 @@ impl TextStyle {
         TextStyle::CaptionStrong,
         TextStyle::Label,
         TextStyle::Readout,
+        TextStyle::Answer,
     ];
 
     /// The style's position in `ALL`, which is also its format's index.
@@ -76,6 +79,7 @@ impl TextStyle {
                 ..row(FontFamily::Small, 11.0, 14.0, true, true)
             },
             TextStyle::Readout => row(FontFamily::Small, 11.0, 12.0, false, true),
+            TextStyle::Answer => row(FontFamily::Display, 28.0, 36.0, true, true),
         }
     }
 }

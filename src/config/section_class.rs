@@ -1,11 +1,11 @@
 //! The `config.ini` section classifier. A section's class comes from its name
-//! alone, ignoring ASCII case: the scalar `[look]`, `[colors]`, and
-//! `[monitoring]` sections, the bare `[launcher]` and named `[launcher.<name>]`
+//! alone, ignoring ASCII case: the scalar `[look]`, `[colors]`, `[monitoring]`,
+//! and `[start]` sections, the bare `[launcher]` and named `[launcher.<name>]`
 //! entries, and monitor sections shaped `\\.\DISPLAY<digits>`. Any other name
 //! is unknown, never a preference for a monitor that does not exist.
 
 // -- Crate Imports --
-use super::look::{SECTION_COLORS, SECTION_LOOK};
+use super::look::{SECTION_COLORS, SECTION_LOOK, SECTION_START};
 
 // ######################
 // # Section classifier #
@@ -28,6 +28,7 @@ pub(super) enum SectionClass {
     Look,
     Colors,
     Monitoring,
+    Start,
     BareLauncher,
     NamedLauncher,
     Monitor,
@@ -45,6 +46,8 @@ pub(super) fn classify_section(name: &str) -> SectionClass {
         SectionClass::Colors
     } else if name.eq_ignore_ascii_case(SECTION_MONITORING) {
         SectionClass::Monitoring
+    } else if name.eq_ignore_ascii_case(SECTION_START) {
+        SectionClass::Start
     } else if name.eq_ignore_ascii_case(SECTION_LAUNCHER) {
         SectionClass::BareLauncher
     } else if has_prefix_ignoring_ascii_case(name, LAUNCHER_SECTION_PREFIX) {
@@ -90,6 +93,7 @@ mod tests {
             ("LOOK", SectionClass::Look),
             ("Colors", SectionClass::Colors),
             ("Monitoring", SectionClass::Monitoring),
+            ("START", SectionClass::Start),
             ("LAUNCHER", SectionClass::BareLauncher),
             ("launcher.", SectionClass::NamedLauncher),
             ("Launcher.Terminal", SectionClass::NamedLauncher),

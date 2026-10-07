@@ -1,10 +1,11 @@
-//! The `settings.ini` section classifier. The file holds three singletons,
-//! matched ignoring ASCII case; any other name is unknown and stays in the file
-//! untouched. Device names are never headers here, so there is no monitor
+//! The `settings.ini` section classifier. The file holds four singletons,
+//! matched ignoring ASCII case, and Start's records; any other name is unknown
+//! and stays in the file untouched. Device names are never headers here, so there is no monitor
 //! shape to match.
 
 // -- Crate Imports --
-use crate::config::look::{SECTION_COLORS, SECTION_LOOK};
+use crate::config::look::{SECTION_COLORS, SECTION_LOOK, SECTION_START};
+use crate::config::start::is_start_record_name;
 
 // ######################
 // # Section classifier #
@@ -18,6 +19,10 @@ pub(super) enum SettingsSection {
     Hexway,
     Look,
     Colors,
+    Start,
+    /// A Start record: a page, folder, tile, command, routine, step or hidden
+    /// app, read by the Start reader.
+    StartRecord,
     Unknown,
 }
 
@@ -29,6 +34,10 @@ pub(super) fn classify_settings_section(name: &str) -> SettingsSection {
         SettingsSection::Look
     } else if name.eq_ignore_ascii_case(SECTION_COLORS) {
         SettingsSection::Colors
+    } else if name.eq_ignore_ascii_case(SECTION_START) {
+        SettingsSection::Start
+    } else if is_start_record_name(name) {
+        SettingsSection::StartRecord
     } else {
         SettingsSection::Unknown
     }
@@ -43,7 +52,7 @@ mod tests {
     use super::{SettingsSection, classify_settings_section};
 
     #[test]
-    fn the_three_singletons_classify_ignoring_case_and_the_rest_are_unknown() {
+    fn the_singletons_and_start_records_classify_ignoring_case_and_the_rest_are_unknown() {
         let cases = [
             ("hexway", SettingsSection::Hexway),
             ("HEXWAY", SettingsSection::Hexway),
@@ -51,6 +60,9 @@ mod tests {
             ("colors", SettingsSection::Colors),
             ("monitoring", SettingsSection::Unknown),
             ("launcher.Files", SettingsSection::Unknown),
+            ("Start", SettingsSection::Start),
+            ("tile.7f3a0b19", SettingsSection::StartRecord),
+            ("routine_step.a.b", SettingsSection::StartRecord),
             ("\\\\.\\DISPLAY1", SettingsSection::Unknown),
             ("bar.main", SettingsSection::Unknown),
             ("look\u{E9}", SettingsSection::Unknown),

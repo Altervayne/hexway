@@ -1,0 +1,113 @@
+//! What each Hexway window is for, and the creator for each role. Every role
+//! shares the one class and window procedure; only the extended styles differ.
+//! None of them has a redirection surface: each shows only what its
+//! composition visual holds.
+
+// -- Windows Imports --
+use windows::Win32::UI::WindowsAndMessaging::{
+    WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
+    WS_EX_TRANSPARENT,
+};
+use windows::core::w;
+
+// -- Crate Imports --
+use super::Error;
+use super::monitor::ScreenRectangle;
+use super::system_event::allow_taskbar_created;
+use super::window::{Window, create_hexway_window};
+
+// ########
+// # Role #
+// ########
+
+/// What a window is for, so the shared window procedure can tell them apart.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum WindowRole {
+    Bar,
+    /// Start: activatable, placed by Hexway at every open.
+    Popup,
+    /// The click-through window that carries Start's outer shadow.
+    Shadow,
+    /// The hidden host: the only window that acts on system broadcasts.
+    Host,
+}
+
+impl WindowRole {
+    /// Whether the window ignores the rectangle `WM_DPICHANGED` suggests. Hexway
+    /// places these itself at the target monitor's scale; the suggestion is
+    /// computed from the old size and would scale them a second time.
+    pub(super) fn ignores_dpi_suggestion(self) -> bool {
+        matches!(self, WindowRole::Popup | WindowRole::Shadow)
+    }
+}
+
+// ############
+// # Creators #
+// ############
+
+/// Create the undecorated, no-activate, top-most tool-window bar at `placement`
+/// (physical pixels). Top-most like the shell's own taskbar, so a dragged window
+/// passes under it; the appbar steps it out of that band while a fullscreen
+/// window is open. The window is shown separately via `Window::show`, once its
+/// surface has drawn a frame.
+pub fn create_bar_window(placement: ScreenRectangle) -> Result<Window, Error> {
+    create_hexway_window(
+        WindowRole::Bar,
+        WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST | WS_EX_NOREDIRECTIONBITMAP,
+        w!("Hexway"),
+        placement,
+    )
+}
+
+/// Create the activatable, top-most tool-window popup that backs Start. Unlike
+/// the bar it takes activation, so it receives keyboard input and a click
+/// outside it deactivates it. It is deliberately not layered, so it does not
+/// fight the composition target, and it never registers an appbar.
+pub fn create_popup_window(placement: ScreenRectangle) -> Result<Window, Error> {
+    create_hexway_window(
+        WindowRole::Popup,
+        WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOREDIRECTIONBITMAP,
+        w!("Hexway Start"),
+        placement,
+    )
+}
+
+/// Create the window that carries Start's outer shadow, placed directly
+/// beneath Start. Layered and transparent, so the system passes every click
+/// through it to whatever lies below; with no redirection surface it still
+/// shows its composition content without any layered attributes.
+pub fn create_shadow_window(placement: ScreenRectangle) -> Result<Window, Error> {
+    create_hexway_window(
+        WindowRole::Shadow,
+        WS_EX_TOOLWINDOW
+            | WS_EX_NOACTIVATE
+            | WS_EX_TOPMOST
+            | WS_EX_NOREDIRECTIONBITMAP
+            | WS_EX_LAYERED
+            | WS_EX_TRANSPARENT,
+        w!("Hexway Start Shadow"),
+        placement,
+    )
+}
+
+/// Create the never-shown host window: the stable target for worker wakeups and
+/// the owner of the app-wide timers, alive for as long as the app runs, and the
+/// one window that acts on system broadcasts. It is a zero-size, no-activate tool
+/// window at the origin, and it is top-level on purpose: a message-only
+/// (`HWND_MESSAGE`) window never receives the system's broadcast messages.
+pub fn create_host_window() -> Result<Window, Error> {
+    let placement = ScreenRectangle {
+        left: 0,
+        top: 0,
+        right: 0,
+        bottom: 0,
+    };
+    let host = create_hexway_window(
+        WindowRole::Host,
+        WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+        w!("Hexway Host"),
+        placement,
+    )?;
+    allow_taskbar_created(host.handle().hwnd());
+    Ok(host)
+}

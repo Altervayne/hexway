@@ -34,6 +34,12 @@ pub(super) const TOPOLOGY_SETTLE_DELAY: Duration = Duration::from_secs(2);
 pub(super) const RENDER_RECOVERY_TIMER: TimerId = TimerId(4);
 pub(super) const RENDER_RECOVERY_PERIOD: Duration = Duration::from_secs(1);
 
+/// The one-shot end of Start's close fade, when it hides.
+pub(super) const START_CLOSE_TIMER: TimerId = TimerId(5);
+
+/// The one-shot wake Start asks for: an inline confirm arming.
+pub(super) const START_DEADLINE_TIMER: TimerId = TimerId(6);
+
 /// The local time as the bars read it.
 pub(super) fn clock_reading() -> ClockReading {
     let time = current_local_time();
@@ -62,6 +68,10 @@ pub(super) enum TimerTick {
     TopologySettled,
     /// Another attempt to rebuild the lost render device is due.
     RenderRecovery,
+    /// Start's close fade ended.
+    StartClosed,
+    /// Start asked to be woken.
+    StartDeadline,
     /// No timer of ours: an unknown id, or a tick on a window other than the
     /// host. It is ignored.
     Unrecognized,
@@ -78,6 +88,8 @@ pub(super) fn route_timer_tick(fired_on_host: bool, timer: TimerId) -> TimerTick
         SHELL_RENEWAL_RETRY_TIMER => TimerTick::ShellRenewalRetry,
         TOPOLOGY_SETTLE_TIMER => TimerTick::TopologySettled,
         RENDER_RECOVERY_TIMER => TimerTick::RenderRecovery,
+        START_CLOSE_TIMER => TimerTick::StartClosed,
+        START_DEADLINE_TIMER => TimerTick::StartDeadline,
         _ => TimerTick::Unrecognized,
     }
 }
@@ -89,17 +101,19 @@ pub(super) fn route_timer_tick(fired_on_host: bool, timer: TimerId) -> TimerTick
 #[cfg(test)]
 mod tests {
     use super::{
-        CLOCK_TIMER, RENDER_RECOVERY_TIMER, SHELL_RENEWAL_RETRY_TIMER, TOPOLOGY_SETTLE_TIMER,
-        TimerTick, route_timer_tick,
+        CLOCK_TIMER, RENDER_RECOVERY_TIMER, SHELL_RENEWAL_RETRY_TIMER, START_CLOSE_TIMER,
+        START_DEADLINE_TIMER, TOPOLOGY_SETTLE_TIMER, TimerTick, route_timer_tick,
     };
     use crate::platform::TimerId;
 
     /// Every timer id with the work it routes to on the host.
-    const HOST_TIMERS: [(TimerId, TimerTick); 4] = [
+    const HOST_TIMERS: [(TimerId, TimerTick); 6] = [
         (CLOCK_TIMER, TimerTick::Clock),
         (SHELL_RENEWAL_RETRY_TIMER, TimerTick::ShellRenewalRetry),
         (TOPOLOGY_SETTLE_TIMER, TimerTick::TopologySettled),
         (RENDER_RECOVERY_TIMER, TimerTick::RenderRecovery),
+        (START_CLOSE_TIMER, TimerTick::StartClosed),
+        (START_DEADLINE_TIMER, TimerTick::StartDeadline),
     ];
 
     #[test]

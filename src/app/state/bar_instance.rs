@@ -13,8 +13,8 @@ use crate::platform::{
     create_bar_window, reserve_appbar_space,
 };
 use crate::render::theme::Palette;
-use crate::render::{DpiScale, RenderDevice, WindowSurface};
-use crate::ui::Bar;
+use crate::render::{DpiScale, MotionScale, RenderDevice, WindowSurface};
+use crate::ui::{Bar, BarPainter};
 
 // ################
 // # Bar instance #
@@ -144,13 +144,18 @@ impl BarInstance {
         &mut self,
         render_device: &RenderDevice,
         palette: &Palette,
+        motion_scale: MotionScale,
     ) -> Result<(), Error> {
-        let bar = &mut self.bar;
-        let drawn = self
-            .surface
-            .draw(render_device, palette.surface_base, |context| {
-                bar.draw(context, palette)
-            });
+        let mut painter = BarPainter {
+            bar: &mut self.bar,
+            palette,
+        };
+        let drawn = self.surface.draw_with_layers(
+            render_device,
+            palette.surface_base,
+            motion_scale,
+            &mut painter,
+        );
         self.repaint_owed = drawn.is_err();
         drawn?;
         Ok(())

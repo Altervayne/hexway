@@ -9,10 +9,10 @@ use std::sync::{Arc, Mutex};
 // -- Crate Imports --
 use super::watch_restart::WatchRestarts;
 use crate::app::settings_watch::WatchSlot;
-use crate::app::settings_writer::SaveOutcomes;
+use crate::app::request_worker::OutcomeQueue;
 use crate::config::{
-    AccentRefusal, AccentSeed, ConfigFile, CuratedAccent, EffectiveSettings, ScreenFacts,
-    SettingsPaths, SettingsSession, kept_bar_message, resolve,
+    AccentRefusal, AccentSeed, ConfigFile, CuratedAccent, EffectiveSettings, SaveOutcome,
+    ScreenFacts, SettingsPaths, SettingsSession, kept_bar_message, resolve,
 };
 use crate::platform::{Monitor, WatchedChanges};
 use crate::render::theme::{
@@ -53,7 +53,7 @@ pub(super) struct LiveSettings {
     /// The restarts spent on watches that ended on their own.
     pub(super) watch_restarts: WatchRestarts,
     /// Where the writer leaves what its saves did.
-    pub(super) save_outcomes: SaveOutcomes,
+    pub(super) save_outcomes: OutcomeQueue<SaveOutcome>,
     /// Every save problem already reported, so each is said once.
     pub(super) reported_save_problems: Vec<String>,
     /// The resolver lines last printed, so a line is printed when it appears,

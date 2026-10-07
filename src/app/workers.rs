@@ -12,7 +12,9 @@ use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 // -- Crate Imports --
+use super::request_worker::STOP_DEADLINE;
 use super::settings_writer::SettingsWriter;
+use super::state::Launcher;
 use crate::platform::FolderWatcher;
 
 // ##########
@@ -106,6 +108,8 @@ pub struct WorkerSupervisor {
     /// The thread that saves `settings.ini`. Dropped after the watch, so a save
     /// in progress finishes before the app goes.
     pub settings_writer: Option<SettingsWriter>,
+    /// The launcher: every launch and path probe, off the UI thread.
+    pub launcher: Option<Launcher>,
 }
 
 impl WorkerSupervisor {
@@ -114,6 +118,23 @@ impl WorkerSupervisor {
             metrics: None,
             settings_watch: None,
             settings_writer: None,
+            launcher: None,
+        }
+    }
+}
+
+impl Drop for WorkerSupervisor {
+    /// Signal every request worker first, then wait for them against one shared
+    /// deadline: a launch held by an unanswered elevation prompt or a hung shell
+    /// handler delays exit by at most the deadline, never forever. The other
+    /// workers join as their fields drop, each bounded by a period or a save.
+    fn drop(&mut self) {
+        let deadline = std::time::Instant::now() + STOP_DEADLINE;
+        if let Some(launcher) = &self.launcher {
+            launcher.worker.signal_stop();
+        }
+        if let Some(launcher) = &mut self.launcher {
+            launcher.worker.finish_by(deadline);
         }
     }
 }

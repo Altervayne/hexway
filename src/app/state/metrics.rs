@@ -70,10 +70,12 @@ impl MetricKind {
 
 impl AppState {
     /// Spawn the background workers and hand each to the supervisor: the
-    /// metrics sampler, the settings writer, and the settings watch. Each one
+    /// metrics sampler, the launcher, the settings writer, and the settings
+    /// watch. Each one
     /// wakes the host window, which outlives every worker.
     pub fn spawn_workers(&mut self) -> Result<(), Error> {
         self.spawn_metrics_worker()?;
+        self.spawn_launcher()?;
         self.spawn_settings_workers()
     }
 
