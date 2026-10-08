@@ -1,11 +1,13 @@
 //! Pointer routing for the bars: a mouse event delivered to a bar, converted to
 //! its logical space, folded into its ui state, and its outcome acted on.
-//! Start's pointer is routed in `start_input`.
+//! Start's pointer is routed in `start_input`; the window list surface's in
+//! `flyout_input`.
 
 // -- Crate Imports --
 use super::AppState;
 use super::start_lifecycle::StartSource;
-use crate::platform::{MouseButton, MouseEvent, WindowHandle};
+use crate::app::windows::clicks::{ClickButton, ClickInput};
+use crate::platform::{MouseButton, MouseEvent, PointerModifiers, WindowHandle};
 use crate::ui::{PointerEvent, WidgetAction};
 
 // #################
@@ -17,15 +19,12 @@ impl AppState {
     /// Start cannot learn of a bar click by losing focus: any press on a bar,
     /// with any button, hides an open Start at once, except a left press on a
     /// Start button. A click on the Start button Start opened from closes it; a
-    /// click on another bar's Start button opens it from that bar.
+    /// click on another bar's Start button opens it from that bar. What was
+    /// active is read at a press on a window button before anything moves the
+    /// foreground; the click acts at the release.
     pub(super) fn on_bar_mouse_input(&mut self, window: WindowHandle, event: MouseEvent) {
-        if let MouseEvent::Pressed { button, .. } = event {
-            if button != MouseButton::Left {
-                if self.start.visible {
-                    self.hide_start_now();
-                }
-                return;
-            }
+        if self.on_bar_other_button(window, event) {
+            return;
         }
         // Fold the event into the bar in a tight scope, so the bar's borrow ends
         // before Start or an action needs `self`.
@@ -71,8 +70,17 @@ impl AppState {
             window.invalidate_all();
         }
 
+        if let Some(hit) = outcome.window_press {
+            self.sample_window_press(window, hit);
+        } else if outcome.pressed && self.flyout.visible {
+            self.close_flyout(true);
+        }
         if self.start.visible && outcome.pressed && !outcome.pressed_start_toggle {
             self.hide_start_now();
+        }
+        if let (Some(hit), MouseEvent::Released { modifiers, .. }) = (outcome.window_click, event) {
+            self.on_window_button_click(window, hit, click_input(ClickButton::Primary, modifiers));
+            return;
         }
         // The Start button toggles Start against its own rect; every other
         // click hands its intent to the single dispatch site.
@@ -86,11 +94,75 @@ impl AppState {
                 if self.start.visible {
                     self.hide_start_now();
                 }
+                self.close_flyout(true);
                 if let Some(anchor) = outcome.anchor {
                     self.open_start(StartSource::Bar { window, anchor });
                 }
             }
             action => self.dispatch_action(action),
         }
+    }
+
+    /// A middle or right press or release on a bar: a press samples what was
+    /// active and hides Start; a release on the button it went down on opens
+    /// a new window (middle) or the button's menu (right). Returns whether the
+    /// event was one of these.
+    fn on_bar_other_button(&mut self, window: WindowHandle, event: MouseEvent) -> bool {
+        let (button, position, modifiers, pressed) = match event {
+            MouseEvent::Pressed {
+                button,
+                position,
+                modifiers,
+                ..
+            } if button != MouseButton::Left => (button, position, modifiers, true),
+            MouseEvent::Released {
+                button,
+                position,
+                modifiers,
+            } if button != MouseButton::Left => (button, position, modifiers, false),
+            _ => return false,
+        };
+        let hit = self.bar_for(window).and_then(|bar_instance| {
+            let local = bar_instance.surface.to_bar_local(position);
+            bar_instance.bar.window_button_at(local)
+        });
+        if pressed {
+            self.windows.other_press = hit.map(|hit| (window, hit, button));
+            match hit {
+                Some(hit) => self.sample_window_press(window, hit),
+                None => self.close_flyout(true),
+            }
+            if self.start.visible {
+                self.hide_start_now();
+            }
+            return true;
+        }
+        let pressed_here = self.windows.other_press.take();
+        let Some(hit) = hit.filter(|hit| pressed_here == Some((window, *hit, button))) else {
+            return true;
+        };
+        match (button, hit) {
+            (MouseButton::Middle, _) => {
+                self.on_window_button_click(
+                    window,
+                    hit,
+                    click_input(ClickButton::Middle, modifiers),
+                );
+            }
+            (MouseButton::Right, crate::ui::WindowButtonHit::Slot(key)) => {
+                let active = self.windows.press.take().and_then(|press| press.active.previous);
+                self.open_window_menu(window, key, active);
+            }
+            _ => {}
+        }
+        true
+    }
+}
+
+fn click_input(button: ClickButton, modifiers: PointerModifiers) -> ClickInput {
+    ClickInput {
+        button,
+        control: modifiers.control,
+        shift: modifiers.shift,
     }
 }

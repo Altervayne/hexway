@@ -201,7 +201,7 @@ fn start_records_in_config_ini_are_named_as_misplaced() {
         FilePolicy::ConfigFile,
         vec![Diagnostic::new(
             9,
-            DiagnosticKind::StartRecordInConfigFile {
+            DiagnosticKind::RecordInConfigFile {
                 name: "tile.x".to_owned(),
             },
         )],
@@ -210,6 +210,22 @@ fn start_records_in_config_ini_are_named_as_misplaced() {
         lines,
         [
             "hexway: config.ini line 9: unknown section [tile.x] (Start tiles live in settings.ini); ignored"
+        ]
+    );
+    let hive = report_lines(
+        "config.ini",
+        FilePolicy::ConfigFile,
+        vec![Diagnostic::new(
+            3,
+            DiagnosticKind::RecordInConfigFile {
+                name: "hive.x".to_owned(),
+            },
+        )],
+    );
+    assert_eq!(
+        hive,
+        [
+            "hexway: config.ini line 3: unknown section [hive.x] (hives live in settings.ini); ignored"
         ]
     );
 }

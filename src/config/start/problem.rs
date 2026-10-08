@@ -33,6 +33,10 @@ pub enum StartProblem {
     OrphansOf { count: usize },
     /// A label on a `config.ini` launcher's tile, whose label `config.ini` owns.
     LauncherLabelIgnored,
+    /// A pin whose target is not an `app:` or `path:` target.
+    PinTarget { value: String },
+    /// A pin of a target an earlier pin already holds.
+    DuplicatePin,
 }
 
 impl Display for StartProblem {
@@ -94,6 +98,15 @@ impl Display for StartProblem {
             }
             StartProblem::LauncherLabelIgnored => formatter.write_str(
                 "label is not used: a config.ini launcher's tile takes its label from config.ini",
+            ),
+            StartProblem::PinTarget { value } => write!(
+                formatter,
+                "target '{value}' is not an app: or path: target, the only kinds a bar pin \
+                 holds; {KEPT}"
+            ),
+            StartProblem::DuplicatePin => write!(
+                formatter,
+                "pins a target an earlier pin already holds; not shown (kept in the file)"
             ),
         }
     }

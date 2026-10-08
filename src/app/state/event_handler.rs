@@ -30,6 +30,12 @@ impl WindowEventHandler for AppState {
             self.redraw_run_chip();
             return;
         }
+        if window == self.flyout.handle {
+            if self.flyout.visible {
+                self.place_and_draw_flyout();
+            }
+            return;
+        }
         if window == self.start.shadow_handle {
             if self.start.visible {
                 let style = self.settings.effective.look.start_style;
@@ -74,6 +80,13 @@ impl WindowEventHandler for AppState {
             }
             TimerTick::AppsSettled => self.on_apps_settled(),
             TimerTick::Routine => self.on_routine_timer(),
+            TimerTick::WindowFacts => self.on_window_facts_wait_ended(),
+            TimerTick::ArrangerWatchdog => self.on_arranger_watchdog(),
+            TimerTick::FlyoutDeadline => self.on_flyout_deadline(),
+            TimerTick::Label => self.on_label_timer(),
+            TimerTick::FactsRetry => self.on_facts_retry(),
+            TimerTick::Starting => self.on_starting_timer(),
+            TimerTick::RequestAnswer => self.on_request_answer_timer(),
             TimerTick::Unrecognized => {}
         }
     }
@@ -89,6 +102,8 @@ impl WindowEventHandler for AppState {
             SystemEvent::MotionSettingChanged => self.read_motion_settings(),
             SystemEvent::PopupDeactivated => self.on_start_deactivated(),
             SystemEvent::AppsFolderChanged => self.on_apps_folder_changed(),
+            SystemEvent::WindowsChanged => self.on_windows_changed(),
+            SystemEvent::FlyoutDeactivated => self.on_flyout_deactivated(),
         }
     }
 
@@ -127,6 +142,8 @@ impl WindowEventHandler for AppState {
             self.on_start_mouse_input(event);
         } else if window == self.runs.chip.handle {
             self.on_chip_mouse_input(event);
+        } else if window == self.flyout.handle {
+            self.on_flyout_mouse_input(event);
         }
     }
 
@@ -134,6 +151,8 @@ impl WindowEventHandler for AppState {
         // Only Start takes focus; a stray key for any other window is ignored.
         if window == self.start.handle && self.start.visible {
             self.on_start_key(event);
+        } else if window == self.flyout.handle && self.flyout.visible {
+            self.on_flyout_key(event);
         }
     }
 
@@ -147,6 +166,10 @@ impl WindowEventHandler for AppState {
         // in front, and a fade over it would catch its clicks. Activation
         // handed to one of our own bars leaves Start to that bar's pointer
         // routing, which hides, toggles, or moves it.
+        if window == self.flyout.handle && !becoming_active {
+            self.on_flyout_deactivated();
+            return;
+        }
         if window != self.start.handle || becoming_active || self.runs.dialog_open.get() {
             return;
         }
@@ -165,8 +188,10 @@ impl WindowEventHandler for AppState {
     fn on_close_requested(&mut self, window: WindowHandle, source: CloseSource) {
         // An exit only ends the loop; the windows are torn down as `AppState`
         // drops.
-        match route_close_request(window == self.start.handle, source) {
+        match route_close_request(self.surface_of(window), source) {
             CloseAction::HideStart => self.close_start(true),
+            CloseAction::CloseFlyout => self.close_flyout(true),
+            CloseAction::Ignore => {}
             CloseAction::Exit => request_exit(),
         }
     }

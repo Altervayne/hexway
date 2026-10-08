@@ -9,6 +9,7 @@
 mod backup;
 mod edit;
 mod history;
+mod history_plan;
 mod line_editor;
 mod operation;
 #[cfg(test)]
@@ -26,7 +27,8 @@ mod settings_regression;
 mod store;
 
 pub use edit::{Edit, EditRefused};
-pub use history::{History, Step, StepDirection, plan_step};
+pub use history::{History, Step, StepDirection};
+pub use history_plan::plan_step;
 pub(in crate::config) use line_editor::LineEditor;
 pub use operation::StoreOperation;
 pub use pinned_backup::{BackupPin, keep_copy};

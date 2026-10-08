@@ -10,7 +10,7 @@ use std::time::Instant;
 use windows::Win32::Graphics::DirectComposition::IDCompositionDevice;
 
 // -- Crate Imports --
-use super::animation::{animate_property, animation, blink_animation};
+use super::animation::{animate_property, animation, blink_animation, pulse_animation};
 use super::bodies::{Body, SOLID_SIDE, set_corner_radius};
 use super::motion::{Easing, MotionScale, Timing, Tween};
 use super::realized::{Placement, RealizedLayer};
@@ -139,6 +139,17 @@ impl RealizedLayer {
                     let blink = blink_animation(device, half_period, steady_after)?;
                     effect.SetOpacity(&blink).map_err(draw_error)?;
                     self.opacity = Tween::resting(1.0, now);
+                    return Ok(());
+                }
+                LayerMotion::Pulse {
+                    peak,
+                    cycles,
+                    period,
+                    ..
+                } if !off => {
+                    let pulse = pulse_animation(device, spec.opacity, peak, period, cycles)?;
+                    effect.SetOpacity(&pulse).map_err(draw_error)?;
+                    self.opacity = Tween::resting(spec.opacity, now);
                     return Ok(());
                 }
                 LayerMotion::Sweep { grow, fade, .. } if !off => {

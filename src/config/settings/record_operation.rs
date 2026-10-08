@@ -8,7 +8,7 @@
 use super::operation::{Change, RecordLines};
 use crate::config::decode::DecodedLine;
 use crate::config::record_span::RecordSpan;
-use crate::config::start::{record_class_token, step_routine};
+use crate::config::records::{header_parent, record_class_token};
 
 /// Where an insert put its lines: the first of them, how many, and the
 /// header's.
@@ -77,21 +77,21 @@ pub(super) fn insert_record(
 }
 
 /// Where a new record goes when no record is named: after the last record of
-/// its class (a step after the last step of its routine, else after the
-/// routine), else at the end of the file.
+/// its class (a child after the last child of its class under the same parent,
+/// else after the parent), else at the end of the file.
 fn placement_anchor<'a>(spans: &'a [RecordSpan], section: &str) -> Option<&'a RecordSpan> {
     let class = record_class_token(section)?;
-    if let Some(routine) = step_routine(section) {
-        let routine_name = format!("routine.{routine}");
-        let step_prefix = format!("routine_step.{routine}.");
+    if let Some(parent) = header_parent(section) {
+        let parent_id = parent.split_once('.').map_or("", |(_, id)| id);
+        let sibling_prefix = format!("{class}.{parent_id}.");
         return spans
             .iter()
             .rev()
-            .find(|span| starts_with_ignoring_case(&span.name, &step_prefix))
+            .find(|span| starts_with_ignoring_case(&span.name, &sibling_prefix))
             .or_else(|| {
                 spans
                     .iter()
-                    .find(|span| span.name.eq_ignore_ascii_case(&routine_name))
+                    .find(|span| span.name.eq_ignore_ascii_case(&parent))
             });
     }
     spans

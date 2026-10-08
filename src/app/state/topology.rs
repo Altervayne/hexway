@@ -39,6 +39,7 @@ impl AppState {
         self.topology_settling = false;
         hold_appbar_reasserts(false);
         self.reconcile(ReconcileCause::DisplayChange);
+        self.reconcile_windows();
     }
 
     /// Run the reconcile a lost device put off, once the device is back. A

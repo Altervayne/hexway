@@ -2,9 +2,16 @@
 //! with a "Search" placeholder. A docked field sits in a framed box inside the
 //! element; on islands the island itself is the field. While Start it opened
 //! is up the placeholder gives way, so only one search box is on screen. A
-//! click opens Start, which the application anchors to this button.
+//! click opens Start, which the application anchors to this button. A count on
+//! the mark says how many windows want attention with no button on any bar.
+
+// -- Std Imports --
+use std::cell::Cell;
+use std::rc::Rc;
 
 // -- Crate Imports --
+use crate::config::DockEdge;
+use crate::render::theme::Palette;
 use crate::render::{
     Error as RenderError, Fill, LogicalPoint, LogicalRect, RenderContext, Shape, TextAlignment,
     TextStyle,
@@ -53,7 +60,16 @@ pub(in crate::ui) fn mark_center(
 // # Start button #
 // ################
 
-pub(in crate::ui) struct StartButton;
+pub(in crate::ui) struct StartButton {
+    /// Windows that want attention with no button on any bar.
+    attention: Rc<Cell<usize>>,
+}
+
+impl StartButton {
+    pub(in crate::ui) fn new(attention: Rc<Cell<usize>>) -> StartButton {
+        StartButton { attention }
+    }
+}
 
 impl Widget for StartButton {
     fn is_interactive(&self) -> bool {
@@ -98,6 +114,14 @@ impl Widget for StartButton {
             context.outline_shape(&shape, palette.stroke_subtle)?;
         }
         draw_mark(context, center, look, palette)?;
+        draw_attention_count(
+            context,
+            self.attention.get(),
+            center,
+            bounds,
+            spec.edge,
+            palette,
+        )?;
 
         if frame.compact || frame.state.open {
             return Ok(());
@@ -121,4 +145,73 @@ impl Widget for StartButton {
     fn on_click(&self) -> WidgetAction {
         WidgetAction::OpenStart
     }
+}
+
+/// The attention count on the mark: an accent pill 16 tall over a ring of the
+/// surface, on the mark's far side toward the end of the bar, kept 1 DIP
+/// inside the element so its clip never cuts it. "99+" caps it.
+fn draw_attention_count(
+    context: &mut RenderContext<'_>,
+    count: usize,
+    center: LogicalPoint,
+    bounds: LogicalRect,
+    edge: DockEdge,
+    palette: &Palette,
+) -> Result<(), RenderError> {
+    if count == 0 {
+        return Ok(());
+    }
+    let text = if count > 99 {
+        "99+".to_owned()
+    } else {
+        count.to_string()
+    };
+    let width = (context.measure_text(&text, TextStyle::Label).width + 8.0)
+        .ceil()
+        .max(16.0);
+    let (along, across) = (10.0, -10.0);
+    let (x, y) = match edge {
+        DockEdge::Bottom => (center.x + along, center.y + across),
+        DockEdge::Top => (center.x + along, center.y - across),
+        DockEdge::Left => (center.x - across, center.y + along),
+        DockEdge::Right => (center.x + across, center.y + along),
+    };
+    let left = (x - width / 2.0).clamp(
+        bounds.left + 2.0,
+        (bounds.right - 2.0 - width).max(bounds.left),
+    );
+    let top = (y - 8.0).clamp(bounds.top + 2.0, (bounds.bottom - 18.0).max(bounds.top));
+    let pill = LogicalRect {
+        left,
+        top,
+        right: left + width,
+        bottom: top + 16.0,
+    };
+    let ring = LogicalRect {
+        left: pill.left - 1.0,
+        top: pill.top - 1.0,
+        right: pill.right + 1.0,
+        bottom: pill.bottom + 1.0,
+    };
+    context.fill_shape(
+        &Shape::RoundedRect {
+            bounds: ring,
+            radius: 9.0,
+        },
+        Fill::Solid(palette.surface_base),
+    )?;
+    context.fill_shape(
+        &Shape::RoundedRect {
+            bounds: pill,
+            radius: 8.0,
+        },
+        Fill::Solid(palette.accent),
+    )?;
+    context.draw_text(
+        &text,
+        TextStyle::Label,
+        pill,
+        palette.on_accent,
+        TextAlignment::Center,
+    )
 }

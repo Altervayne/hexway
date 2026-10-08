@@ -11,6 +11,7 @@ use std::fmt::{self, Display, Formatter};
 // -- Crate Imports --
 use super::decode::{TextEncoding, UndecodableFile};
 use super::diagnostic::{AccentRefusal, Consequence, Diagnostic, DiagnosticKind, FilePolicy};
+use super::records::{RecordPart, record_class_of};
 
 // The longest name, key, or value echoed into a message, in characters.
 const MAXIMUM_ECHOED_CHARACTERS: usize = 40;
@@ -18,6 +19,16 @@ const MAXIMUM_ECHOED_CHARACTERS: usize = 40;
 // ############
 // # Messages #
 // ############
+
+/// What the records of a misplaced section's part are called.
+fn record_part_noun(name: &str) -> &'static str {
+    match record_class_of(name).map(|class| class.part()) {
+        Some(RecordPart::Bar) => "bar pins",
+        Some(RecordPart::Screens) => "screens",
+        Some(RecordPart::Hives) => "hives",
+        Some(RecordPart::Start) | None => "Start tiles",
+    }
+}
 
 /// Text echoed from the file, cut to `MAXIMUM_ECHOED_CHARACTERS` on a char
 /// boundary with `...` appended when longer.
@@ -152,10 +163,11 @@ impl Display for DiagnosticText<'_> {
                     Echoed(name)
                 ),
             },
-            DiagnosticKind::StartRecordInConfigFile { name } => write!(
+            DiagnosticKind::RecordInConfigFile { name } => write!(
                 formatter,
-                "unknown section [{}] (Start tiles live in settings.ini); ignored",
-                Echoed(name)
+                "unknown section [{}] ({} live in settings.ini); ignored",
+                Echoed(name),
+                record_part_noun(name)
             ),
             DiagnosticKind::StartRecord { record, problem } => {
                 write!(formatter, "{}: {problem}", Echoed(record))

@@ -7,11 +7,13 @@ use std::error::Error as StandardError;
 use std::fmt::{self, Display, Formatter};
 
 // Submodules.
+mod arranger_watch;
 mod request_worker;
 mod routine;
 mod settings_watch;
 mod settings_writer;
 mod state;
+mod windows;
 mod workers;
 
 // Re-exported for `main` to build and run.

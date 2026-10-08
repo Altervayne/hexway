@@ -1,37 +1,25 @@
-//! Window-class registration, `HWND` creation and lifetime, per-monitor-v2 DPI
-//! awareness, and the per-window Win32 operations (redraw invalidation, timers,
-//! show). All `unsafe` and all windows-rs use stay within this module; the
-//! layers above see only `Window`, `WindowHandle`, and `TimerId`.
+//! `HWND` creation and lifetime, per-monitor-v2 DPI awareness, and the
+//! per-window Win32 operations (redraw invalidation, timers, show). The layers
+//! above see only `Window`, `WindowHandle`, and `TimerId`.
 
 // -- Std Imports --
-use std::sync::OnceLock;
 use std::time::Duration;
 
 // -- Windows Imports --
-use windows::Win32::Foundation::{HINSTANCE, HWND, RECT};
-use windows::Win32::Graphics::Gdi::{BLACK_BRUSH, GetStockObject, HBRUSH, InvalidateRect};
-use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::Foundation::{HWND, RECT};
+use windows::Win32::Graphics::Gdi::InvalidateRect;
 use windows::Win32::UI::HiDpi::{
     DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, GetDpiForWindow, SetProcessDpiAwarenessContext,
 };
-use windows::Win32::UI::Input::KeyboardAndMouse::{
-    ReleaseCapture, SetCapture, SetFocus, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent,
-};
+use windows::Win32::UI::Input::KeyboardAndMouse::SetFocus;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CS_HREDRAW, CS_VREDRAW, CreateWindowExW, DestroyWindow, GWLP_USERDATA, GetForegroundWindow,
-    GetWindowLongPtrW, GetWindowRect, HWND_TOPMOST, IDC_ARROW, KillTimer, LoadCursorW,
-    RegisterClassExW, SW_HIDE, SW_SHOW, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOSIZE,
-    SWP_NOZORDER, SetForegroundWindow, SetTimer, SetWindowLongPtrW, SetWindowPos, ShowWindow,
-    WINDOW_EX_STYLE, WNDCLASSEXW, WS_POPUP,
+    DestroyWindow, GetForegroundWindow, GetWindowRect, HWND_TOPMOST, KillTimer, SW_HIDE, SW_SHOW,
+    SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SetForegroundWindow, SetTimer,
+    SetWindowPos, ShowWindow,
 };
-use windows::core::{PCWSTR, w};
 
 // -- Crate Imports --
-use super::appbar::AppbarPlacement;
-use super::message_loop::window_procedure;
 use super::monitor::ScreenRectangle;
-use super::reassert_budget::ReassertBudget;
-use super::window_roles::WindowRole;
 use super::{Error, most_recent_error_code};
 
 // #########################
@@ -225,7 +213,7 @@ impl WindowHandle {
 /// Owns a created window and destroys it on `Drop`. Destroying the window emits
 /// `WM_NCDESTROY`, which frees the per-window state.
 pub struct Window {
-    window: HWND,
+    pub(super) window: HWND,
 }
 
 impl Window {
@@ -272,204 +260,4 @@ impl Drop for Window {
             let _ = DestroyWindow(self.window);
         }
     }
-}
-
-/// Create a borderless `WS_POPUP` of the shared Hexway class at `placement`
-/// (physical pixels) with the given extended styles, and attach its per-window
-/// state. Every Hexway window shares the one class and window procedure.
-pub(super) fn create_hexway_window(
-    role: WindowRole,
-    extended_style: WINDOW_EX_STYLE,
-    title: PCWSTR,
-    placement: ScreenRectangle,
-) -> Result<Window, Error> {
-    ensure_window_class()?;
-    let instance = module_instance()?;
-
-    // SAFETY: a valid class name and instance; `placement` supplies the bounds.
-    // `lpParam` is null: per-window state is attached after creation so message
-    // handlers that run during CreateWindowExW simply see "no state yet".
-    let creation = unsafe {
-        CreateWindowExW(
-            extended_style,
-            HEXWAY_WINDOW_CLASS_NAME,
-            title,
-            WS_POPUP,
-            placement.left,
-            placement.top,
-            placement.right - placement.left,
-            placement.bottom - placement.top,
-            None,
-            None,
-            Some(instance),
-            None,
-        )
-    };
-
-    let window = creation.map_err(|_| Error::WindowCreationFailed(most_recent_error_code()))?;
-    attach_window_state(window, role);
-    Ok(Window { window })
-}
-
-// ################
-// # Window state #
-// ################
-
-/// Per-window data the window procedure needs, owned through `GWLP_USERDATA` and
-/// freed at `WM_NCDESTROY`.
-pub(super) struct WindowState {
-    pub(super) role: WindowRole,
-    pub(super) appbar: Option<AppbarPlacement>,
-    /// Whether an appbar re-assert is already posted and not yet run, so a burst
-    /// of layout notifications posts it once.
-    pub(super) appbar_reassert_pending: bool,
-    pub(super) appbar_reassert_budget: ReassertBudget,
-    /// Whether a one-shot `WM_MOUSELEAVE` request is currently outstanding, so a
-    /// stream of moves arms the tracking exactly once instead of every message.
-    mouse_leave_armed: bool,
-}
-
-/// Allocate the per-window state and store its pointer in `GWLP_USERDATA`.
-fn attach_window_state(window: HWND, role: WindowRole) {
-    let state = Box::new(WindowState {
-        role,
-        appbar: None,
-        appbar_reassert_pending: false,
-        appbar_reassert_budget: ReassertBudget::default(),
-        mouse_leave_armed: false,
-    });
-    let state_pointer = Box::into_raw(state);
-    // SAFETY: a valid handle; we store the box pointer the procedure reads back.
-    unsafe {
-        SetWindowLongPtrW(window, GWLP_USERDATA, state_pointer as isize);
-    }
-}
-
-/// Whether `window` is the hidden host.
-pub(super) fn is_host_window(window: HWND) -> bool {
-    window_role(window) == Some(WindowRole::Host)
-}
-
-/// What `window` is for, once its state is attached.
-pub(super) fn window_role(window: HWND) -> Option<WindowRole> {
-    window_state_mut(window).map(|state| state.role)
-}
-
-/// Borrow the per-window state for a window, if it has been attached.
-pub(super) fn window_state_mut(window: HWND) -> Option<&'static mut WindowState> {
-    // SAFETY: `GWLP_USERDATA` holds the `Box<WindowState>` pointer from
-    // `attach_window_state`, valid until `WM_NCDESTROY`. The UI thread is
-    // single-threaded, so the borrow does not alias another live borrow.
-    let pointer = unsafe { GetWindowLongPtrW(window, GWLP_USERDATA) } as *mut WindowState;
-    if pointer.is_null() {
-        None
-    } else {
-        Some(unsafe { &mut *pointer })
-    }
-}
-
-// #################
-// # Mouse capture #
-// #################
-
-/// Take the mouse capture on a left press. Without it, a press whose release
-/// lands off the bar never delivers `WM_LBUTTONUP` and the pressed state sticks.
-pub(super) fn capture_mouse(window: HWND) {
-    // SAFETY: a valid handle owned by this thread; capture is released on the
-    // matching button-up.
-    unsafe {
-        SetCapture(window);
-    }
-}
-
-/// Release the capture taken on press, on the matching left release.
-pub(super) fn release_mouse_capture() {
-    // SAFETY: releases this thread's mouse capture, if any is held.
-    unsafe {
-        let _ = ReleaseCapture();
-    }
-}
-
-// ########################
-// # Mouse-leave tracking #
-// ########################
-
-/// Arm the one-shot `WM_MOUSELEAVE` notification for `window`, unless it is
-/// already outstanding. Win32 sends no leave message on its own; each
-/// `TrackMouseEvent(TME_LEAVE)` request fires exactly once and disarms, so the
-/// flag lets a stream of moves spend the syscall only when re-arming is needed.
-pub(super) fn arm_mouse_leave_tracking(window: HWND) {
-    let Some(state) = window_state_mut(window) else {
-        return;
-    };
-    if state.mouse_leave_armed {
-        return;
-    }
-
-    let mut tracking = TRACKMOUSEEVENT {
-        cbSize: size_of::<TRACKMOUSEEVENT>() as u32,
-        dwFlags: TME_LEAVE,
-        hwndTrack: window,
-        dwHoverTime: 0,
-    };
-    // SAFETY: `tracking` is correctly sized and names this window; the request
-    // registers a single pending leave notification.
-    let requested = unsafe { TrackMouseEvent(&mut tracking) };
-    state.mouse_leave_armed = requested.is_ok();
-}
-
-/// Clear the armed flag when the one-shot leave notification fires, so the next
-/// move re-arms tracking.
-pub(super) fn disarm_mouse_leave_tracking(window: HWND) {
-    if let Some(state) = window_state_mut(window) {
-        state.mouse_leave_armed = false;
-    }
-}
-
-// ################
-// # Window class #
-// ################
-
-const HEXWAY_WINDOW_CLASS_NAME: PCWSTR = w!("HexwayBarWindow");
-static WINDOW_CLASS: OnceLock<Result<(), u32>> = OnceLock::new();
-
-/// Register the window class once. Subsequent calls observe the cached result.
-fn ensure_window_class() -> Result<(), Error> {
-    match WINDOW_CLASS.get_or_init(register_window_class) {
-        Ok(()) => Ok(()),
-        Err(error_code) => Err(Error::WindowClassRegistrationFailed(*error_code)),
-    }
-}
-
-fn register_window_class() -> Result<(), u32> {
-    let instance = module_instance().map_err(|_| most_recent_error_code())?;
-    // SAFETY: loading a standard system cursor; null name yields the default.
-    let cursor = unsafe { LoadCursorW(None, IDC_ARROW) }.unwrap_or_default();
-    // SAFETY: a stock object request; the handle is owned by the system.
-    let background = HBRUSH(unsafe { GetStockObject(BLACK_BRUSH) }.0);
-
-    let class = WNDCLASSEXW {
-        cbSize: size_of::<WNDCLASSEXW>() as u32,
-        style: CS_HREDRAW | CS_VREDRAW,
-        lpfnWndProc: Some(window_procedure),
-        hInstance: instance,
-        hCursor: cursor,
-        hbrBackground: background,
-        lpszClassName: HEXWAY_WINDOW_CLASS_NAME,
-        ..Default::default()
-    };
-
-    // SAFETY: `class` is fully initialized with a valid class name and procedure.
-    let atom = unsafe { RegisterClassExW(&class) };
-    if atom == 0 {
-        return Err(most_recent_error_code());
-    }
-    Ok(())
-}
-
-fn module_instance() -> Result<HINSTANCE, Error> {
-    // SAFETY: null module name returns the current process module handle.
-    let module = unsafe { GetModuleHandleW(None) }
-        .map_err(|_| Error::WindowCreationFailed(most_recent_error_code()))?;
-    Ok(HINSTANCE(module.0))
 }

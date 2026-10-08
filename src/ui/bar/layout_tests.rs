@@ -7,6 +7,7 @@
 // -- Crate Imports --
 use super::layout::{BarLayout, LayoutModule, lay_out};
 use super::spec::{BarSpec, ModuleKind};
+use super::window_list::WindowListInput;
 use crate::config::{BarForm, BarStyle, BarWidth, Details, DockEdge};
 use crate::render::{LogicalPoint, LogicalRect, LogicalSize};
 
@@ -70,7 +71,7 @@ pub(super) fn lay_out_default(spec: &BarSpec, size: LogicalSize) -> BarLayout {
             interactive: false,
         },
     ];
-    lay_out(spec, size, &start, &end)
+    lay_out(spec, size, &start, &end, &WindowListInput::default())
 }
 
 /// Every spec in the matrix.

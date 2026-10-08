@@ -4,7 +4,8 @@
 
 // -- Crate Imports --
 use super::commands::CommandContent;
-use crate::config::{BarStyle, DockEdge, StartLayout};
+use super::icons::IconOf;
+use crate::config::{BarStyle, DockEdge, StartLayout, TileTarget};
 use crate::render::LogicalSize;
 use crate::ui::widget::QuickAction;
 
@@ -36,6 +37,27 @@ pub enum TileStatus {
     DriveUnavailable,
 }
 
+/// An open window on this desktop, as Start lists it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StartWindow {
+    /// The window, as the application knows it.
+    pub id: u64,
+    pub title: String,
+    pub app_name: String,
+    /// The app's group: "New window" launches it again.
+    pub app: u64,
+    pub icon: Option<IconOf>,
+    pub initial: char,
+    /// The targets of the tiles and results that switch to it.
+    pub targets: Vec<TileTarget>,
+    /// Whether the app can be launched again from here.
+    pub launchable: bool,
+    /// It is the active window.
+    pub active: bool,
+    /// It asked for attention.
+    pub attention: bool,
+}
+
 /// What Start shows, built by the application from the settings.
 pub struct StartContent {
     pub layout: StartLayout,
@@ -46,6 +68,9 @@ pub struct StartContent {
     pub lock_layout_in_config: bool,
     /// The quick commands, the routines and the band.
     pub commands: CommandContent,
+    /// The open windows on this desktop, apps in their order, each app's
+    /// windows together.
+    pub windows: Vec<StartWindow>,
 }
 
 /// Where Start opens: its size, the seam toward a docked bar, and the side it

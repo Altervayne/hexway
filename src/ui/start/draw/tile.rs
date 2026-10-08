@@ -72,6 +72,9 @@ impl Start {
             };
             context.outline_shape(&shape, frame)?;
         }
+        if let StartItem::Tile(tile) = item {
+            self.draw_running_plate(context, palette, tile, &shape)?;
+        }
         match item {
             StartItem::Tile(tile) => self.draw_tile(context, palette, tile, bounds)?,
             StartItem::Folder {
@@ -206,7 +209,9 @@ impl Start {
             let text_left = if filled { 84.0 } else { 60.0 };
             let subtitle = match problem {
                 Some(problem) => problem.to_owned(),
-                None => self.tile_line(tile),
+                None => self
+                    .running_line(tile)
+                    .unwrap_or_else(|| self.tile_line(tile)),
             };
             context.draw_text(
                 &subtitle,
@@ -217,6 +222,9 @@ impl Start {
             )?;
         }
         self.draw_routine_marks(context, palette, tile, bounds)?;
+        if problem.is_none() {
+            self.draw_running_marks(context, palette, tile, bounds)?;
+        }
         if tile.locked {
             let lock = LogicalRect {
                 left: bounds.left + 4.0,

@@ -28,6 +28,8 @@ impl Start {
                     record: entry.record.clone(),
                 },
                 EntryRun::Quick(action, None) => StartRun::Quick(*action),
+                EntryRun::SwitchTo(window) => StartRun::SwitchTo(*window),
+                EntryRun::NewWindow(app) => StartRun::NewWindow(*app),
                 EntryRun::Command(target) => {
                     let target = target.clone();
                     return self.run_command(&target);

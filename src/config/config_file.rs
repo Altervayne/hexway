@@ -10,6 +10,7 @@ use std::time::Duration;
 // -- Crate Imports --
 use super::docking::DockEdge;
 use super::look::{BarForm, BarWidth, LookLayer};
+use super::windows::WindowScope;
 
 // ###############
 // # Config file #
@@ -49,6 +50,8 @@ pub struct ScreenSection {
     pub form: Option<BarForm>,
     pub thickness_logical_pixels: Option<f32>,
     pub width: Option<BarWidth>,
+    /// Which windows this screen's bar lists, over `[window_list] scope`.
+    pub window_scope: Option<WindowScope>,
 }
 
 impl ScreenSection {
@@ -60,6 +63,7 @@ impl ScreenSection {
             form: None,
             thickness_logical_pixels: None,
             width: None,
+            window_scope: None,
         }
     }
 }

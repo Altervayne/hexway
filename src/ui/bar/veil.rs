@@ -11,8 +11,8 @@ use super::plates::plate_shape;
 use super::spec::BarLook;
 use crate::render::theme::{HOVER_VEIL_ON_SURFACE, Palette};
 use crate::render::{
-    Easing, Error as RenderError, Fill, LayerKey, LayerMotion, LayerPainter, LayerScene, LayerSpec,
-    LogicalPoint, RenderContext, Shape, Timing,
+    DpiScale, Easing, Error as RenderError, Fill, LayerKey, LayerMotion, LayerPainter, LayerScene,
+    LayerSpec, LogicalPoint, RenderContext, Shape, Timing,
 };
 
 const SOLID_KEY: LayerKey = LayerKey(20);
@@ -115,6 +115,8 @@ impl Bar {
 pub struct BarPainter<'a> {
     pub bar: &'a mut Bar,
     pub palette: &'a Palette,
+    /// The bar's scale, which the window list's marks snap to.
+    pub scale: DpiScale,
 }
 
 impl LayerPainter for BarPainter<'_> {
@@ -123,7 +125,11 @@ impl LayerPainter for BarPainter<'_> {
     }
 
     fn scene(&mut self) -> LayerScene {
-        self.bar.veil_scene(self.palette)
+        let mut scene = self.bar.veil_scene(self.palette);
+        scene
+            .layers
+            .extend(self.bar.list_scene(self.palette, self.scale));
+        scene
     }
 
     fn paint_layer(
@@ -132,7 +138,7 @@ impl LayerPainter for BarPainter<'_> {
         context: &mut RenderContext<'_>,
     ) -> Result<(), RenderError> {
         if key != PAINTED_KEY {
-            return Ok(());
+            return self.bar.paint_list_layer(key, context, self.palette);
         }
         match self.bar.veil.last_painted {
             Some(shape) => {

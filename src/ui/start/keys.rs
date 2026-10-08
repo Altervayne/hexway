@@ -183,6 +183,7 @@ impl Start {
             &self.apps,
             &self.actions,
             &self.runs.commands,
+            &self.windows,
         );
         self.selected = self.lines.iter().position(ResultLine::is_selectable);
         self.scroll = 0.0;

@@ -131,9 +131,9 @@ impl RealizedLayer {
     ) -> Result<bool, Error> {
         let device = render_device.composition_device();
         let generation = match spec.motion {
-            LayerMotion::Blink { generation, .. } | LayerMotion::Sweep { generation, .. } => {
-                Some(generation)
-            }
+            LayerMotion::Blink { generation, .. }
+            | LayerMotion::Sweep { generation, .. }
+            | LayerMotion::Pulse { generation, .. } => Some(generation),
             _ => None,
         };
         let changed = created

@@ -68,6 +68,21 @@ windows = { version = "0.62", features = [
     # `GlobalAlloc`, `GlobalLock` and `GlobalUnlock`: clipboard text lives in a
     # global memory block.
     "Win32_System_Memory",
+    # -- The window list --
+    # `DwmGetWindowAttribute`: `DWMWA_CLOAKED` keeps windows on other virtual
+    # desktops and suspended Store frames off the bar, and
+    # `DWMWA_EXTENDED_FRAME_BOUNDS` reads a window's visible frame.
+    "Win32_Graphics_Dwm",
+    # `SetWinEventHook` and `UnhookWinEvent`: foreground changes, minimize and
+    # restore, cloaking, and a person dragging a window, none of which the
+    # shell hook reports.
+    "Win32_UI_Accessibility",
+    # `SHGetPropertyStoreForWindow` and `IPropertyStore`: a window's
+    # AppUserModelID, which groups its buttons and matches it to Start's apps.
+    "Win32_UI_Shell_PropertiesSystem",
+    # `PROPVARIANT` and `PropVariantClear`; `IPropertyStore::GetValue` is gated
+    # on this feature.
+    "Win32_System_Variant",
 ] }
 
 # `Vector2` for Direct2D's `DrawTextLayout`. Already compiled as a transitive

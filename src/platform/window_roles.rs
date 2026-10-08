@@ -14,7 +14,8 @@ use windows::core::w;
 use super::Error;
 use super::monitor::ScreenRectangle;
 use super::system_event::allow_taskbar_created;
-use super::window::{Window, create_hexway_window};
+use super::window::Window;
+use super::window_class::create_hexway_window;
 
 // ########
 // # Role #
@@ -32,6 +33,10 @@ pub(super) enum WindowRole {
     Drag,
     /// The run chip beside the Start button: clicked, never activated.
     Chip,
+    /// A window list surface off a bar (the picker, a menu, the overflow
+    /// list): activated by the click that opens it, placed by Hexway at each
+    /// open.
+    Flyout,
     /// The hidden host: the only window that acts on system broadcasts.
     Host,
 }
@@ -43,7 +48,11 @@ impl WindowRole {
     pub(super) fn ignores_dpi_suggestion(self) -> bool {
         matches!(
             self,
-            WindowRole::Popup | WindowRole::Shadow | WindowRole::Drag | WindowRole::Chip
+            WindowRole::Popup
+                | WindowRole::Shadow
+                | WindowRole::Drag
+                | WindowRole::Chip
+                | WindowRole::Flyout
         )
     }
 }
@@ -122,6 +131,18 @@ pub fn create_chip_window(placement: ScreenRectangle) -> Result<Window, Error> {
         WindowRole::Chip,
         WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST | WS_EX_NOREDIRECTIONBITMAP,
         w!("Hexway Run"),
+        placement,
+    )
+}
+
+/// Create a window list surface: a top-most tool window that takes the
+/// foreground when the click that opens it gives Hexway the right, so its
+/// keys arrive here and a click elsewhere closes it. Never in Alt+Tab.
+pub fn create_flyout_window(placement: ScreenRectangle) -> Result<Window, Error> {
+    create_hexway_window(
+        WindowRole::Flyout,
+        WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOREDIRECTIONBITMAP,
+        w!("Hexway Windows"),
         placement,
     )
 }

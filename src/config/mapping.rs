@@ -18,7 +18,9 @@ use super::look::{
     BarForm, BarWidth, KEY_FORM, KEY_THICKNESS, KEY_WIDTH, LayerSource, LookLayer,
     read_colors_section, read_look_section, read_start_section, read_thickness,
 };
-use super::start::is_start_record_name;
+use super::hives::read_hives_section;
+use super::records::is_record_name;
+use super::windows::{KEY_WINDOW_SCOPE, WindowScope, read_window_list_section};
 use super::section_class::{
     LAUNCHER_SECTION_PREFIX, SECTION_MONITORING, SectionClass, classify_section,
 };
@@ -40,7 +42,14 @@ const KEY_ENABLED: &str = "enabled";
 
 const MONITORING_KEYS: &[&str] = &[KEY_SAMPLE_INTERVAL];
 const LAUNCHER_KEYS: &[&str] = &[KEY_LABEL, KEY_TARGET];
-const MONITOR_KEYS: &[&str] = &[KEY_EDGE, KEY_ENABLED, KEY_FORM, KEY_THICKNESS, KEY_WIDTH];
+const MONITOR_KEYS: &[&str] = &[
+    KEY_EDGE,
+    KEY_ENABLED,
+    KEY_FORM,
+    KEY_THICKNESS,
+    KEY_WIDTH,
+    KEY_WINDOW_SCOPE,
+];
 
 // The section earlier versions kept the bar's thickness in.
 const RETIRED_BAR_SECTION: &str = "bar";
@@ -69,6 +78,15 @@ pub(super) fn map_document(
             SectionClass::Start => {
                 read_start_section(section, LayerSource::ConfigFile, &mut look, diagnostics);
             }
+            SectionClass::WindowList => read_window_list_section(
+                section,
+                LayerSource::ConfigFile,
+                &mut look.window_list,
+                diagnostics,
+            ),
+            SectionClass::Hives => {
+                read_hives_section(section, LayerSource::ConfigFile, &mut look.hives, diagnostics);
+            }
             // The scalar section is mapped on its own below.
             SectionClass::Monitoring => report_unknown_keys(section, MONITORING_KEYS, diagnostics),
             class @ (SectionClass::BareLauncher | SectionClass::NamedLauncher) => {
@@ -88,8 +106,8 @@ pub(super) fn map_document(
                 let name = section.name.clone();
                 let kind = if name.eq_ignore_ascii_case(RETIRED_BAR_SECTION) {
                     DiagnosticKind::RetiredBarSection { name }
-                } else if is_start_record_name(&name) {
-                    DiagnosticKind::StartRecordInConfigFile { name }
+                } else if is_record_name(&name) {
+                    DiagnosticKind::RecordInConfigFile { name }
                 } else {
                     DiagnosticKind::UnknownSection { name }
                 };
@@ -217,6 +235,14 @@ fn map_screen_section(section: &IniSection, diagnostics: &mut Vec<Diagnostic>) -
         read_thickness(section, KEY_THICKNESS, INHERITED_FROM_LOOK, diagnostics);
     screen.width = read_value(section, KEY_WIDTH, BarWidth::parse, INHERITED_FROM_LOOK, diagnostics)
         .map(|(width, _)| width);
+    screen.window_scope = read_value(
+        section,
+        KEY_WINDOW_SCOPE,
+        WindowScope::parse,
+        "[window_list] scope",
+        diagnostics,
+    )
+    .map(|(scope, _)| scope);
     screen
 }
 
@@ -547,6 +573,7 @@ mod tests {
                 start_hotkey: None,
                 start_lock_layout: None,
                 start_band: None,
+                ..LookLayer::default()
             },
             screens: vec![
                 ScreenSection {

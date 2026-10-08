@@ -1,0 +1,101 @@
+//! The Windows section of results: the open windows whose title or app holds
+//! the query, in their order, each app's windows followed by a "New window"
+//! row when the app can be launched again.
+
+// -- Crate Imports --
+use super::catalog::{Entry, EntryRun};
+use super::content::StartWindow;
+use super::tiles::TileGlyph;
+
+/// The open windows whose title or app matches, in their order, each app's
+/// windows followed by its "New window" row.
+pub(super) fn window_entries(windows: &[StartWindow], needle: &[char]) -> Vec<Entry> {
+    let matches = |text: &str| {
+        let folded: Vec<char> = text.chars().flat_map(char::to_lowercase).collect();
+        folded.windows(needle.len()).any(|run| run == needle)
+    };
+    let mut entries: Vec<Entry> = Vec::new();
+    for (index, window) in windows.iter().enumerate() {
+        if !(matches(&window.title) || matches(&window.app_name)) {
+            continue;
+        }
+        entries.push(Entry {
+            title: window.title.clone(),
+            subtitle: window.app_name.clone(),
+            hint: "Switch",
+            glyph: TileGlyph::Letter(window.initial),
+            matched: (0, 0),
+            run: EntryRun::SwitchTo(window.id),
+            icon: window.icon.clone(),
+            app: None,
+            record: None,
+        });
+        let last_of_app = windows
+            .get(index + 1)
+            .is_none_or(|next| next.app != window.app);
+        if last_of_app && window.launchable {
+            entries.push(Entry {
+                title: "New window".to_owned(),
+                subtitle: window.app_name.clone(),
+                hint: "Open",
+                glyph: TileGlyph::Glyph(&crate::ui::glyphs::glyph_edit::PLUS),
+                matched: (0, 0),
+                run: EntryRun::NewWindow(window.app),
+                icon: None,
+                app: None,
+                record: None,
+            });
+        }
+    }
+    entries
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::window_entries;
+    use crate::ui::start::catalog::EntryRun;
+    use crate::ui::start::content::StartWindow;
+
+    fn window(id: u64, title: &str, app: u64, app_name: &str) -> StartWindow {
+        StartWindow {
+            id,
+            title: title.to_owned(),
+            app_name: app_name.to_owned(),
+            app,
+            icon: None,
+            initial: 'A',
+            targets: Vec::new(),
+            launchable: true,
+            active: false,
+            attention: false,
+        }
+    }
+
+    #[test]
+    fn matching_windows_list_by_app_each_ending_with_new_window() {
+        let windows = [
+            window(1, "notes.txt - Editor", 10, "Editor"),
+            window(2, "todo.txt - Editor", 10, "Editor"),
+            window(3, "Downloads", 20, "Files"),
+        ];
+        let needle: Vec<char> = "editor".chars().collect();
+        let runs: Vec<EntryRun> = window_entries(&windows, &needle)
+            .into_iter()
+            .map(|entry| entry.run)
+            .collect();
+        assert_eq!(
+            runs,
+            [
+                EntryRun::SwitchTo(1),
+                EntryRun::SwitchTo(2),
+                EntryRun::NewWindow(10)
+            ]
+        );
+        let needle: Vec<char> = "down".chars().collect();
+        assert_eq!(window_entries(&windows, &needle).len(), 2);
+    }
+}

@@ -149,6 +149,7 @@ impl BarInstance {
         let mut painter = BarPainter {
             bar: &mut self.bar,
             palette,
+            scale: DpiScale::from_dots_per_inch(self.dpi),
         };
         let drawn = self.surface.draw_with_layers(
             render_device,

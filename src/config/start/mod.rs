@@ -51,11 +51,11 @@ pub use hotkey::{HotkeyChord, HotkeyKey, HotkeySetting};
 pub use layout::{
     StartItem, StartLayout, StartPage, StartTile, launcher_named, resolve_start_layout,
 };
-pub(in crate::config) use names::{is_start_record_name, record_class_token};
+pub(in crate::config) use layout_records::{read_order, report_known_keys as report_record_keys};
+pub(in crate::config) use names::is_id as is_record_id;
 pub use problem::StartProblem;
-#[cfg(test)]
-pub use record_id::IdSource;
-pub use record_id::SystemIdSource;
+pub use record_id::{IdSource, SystemIdSource};
+pub(in crate::config) use record_id::IdDrawer;
 pub(in crate::config) use record_id::id_part;
 pub use routine::RoutineRecord;
 pub use runnable::{OnFailure, RunWindow, Runnable, StepRun};
@@ -85,6 +85,11 @@ pub struct StartRecords {
 }
 
 impl StartRecords {
+    /// Every record name the file holds, of any class and any health.
+    pub(in crate::config) fn span_names(&self) -> &[String] {
+        &self.span_names
+    }
+
     /// The usable quick commands, in file order.
     pub fn commands(&self) -> &[CommandRecord] {
         &self.commands

@@ -211,7 +211,7 @@ fn screen_rectangle_from(rectangle: RECT) -> ScreenRectangle {
 }
 
 /// Decode a null-terminated fixed-size UTF-16 device-name buffer into a String.
-fn device_name_from(buffer: &[u16; 32]) -> String {
+pub(super) fn device_name_from(buffer: &[u16; 32]) -> String {
     let length = buffer
         .iter()
         .position(|&code_unit| code_unit == 0)

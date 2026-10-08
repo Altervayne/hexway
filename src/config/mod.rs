@@ -16,6 +16,7 @@ mod decode;
 mod diagnostic;
 mod diagnostic_message;
 mod docking;
+mod hives;
 mod images;
 mod ini;
 mod ini_section;
@@ -23,6 +24,7 @@ mod line_kind;
 mod look;
 mod mapping;
 mod record_span;
+mod records;
 mod resolve;
 #[cfg(test)]
 mod scratch;
@@ -31,16 +33,21 @@ mod settings;
 mod start;
 mod trust;
 mod values;
+mod windows;
 
 pub use config_file::ConfigFile;
 #[cfg(test)]
 pub use config_file::ScreenSection;
 pub use diagnostic::AccentRefusal;
 pub use docking::DockEdge;
+pub use windows::{
+    PinRecord, WindowButtons, WindowGrouping, WindowScope, pin_to_bar, unpin_from_bar,
+    untrusted_pin,
+};
 #[cfg(test)]
 pub use look::LookLayer;
 pub use look::{
-    AccentSeed, BandEntry, BarForm, BarStyle, BarWidth, CuratedAccent, Detail, Details, LookKey,
+    AccentSeed, BandEntry, BarForm, BarStyle, BarWidth, CuratedAccent, Detail, Details, SettingKey,
     LookPreset,
 };
 pub use resolve::{
@@ -51,7 +58,7 @@ pub use settings::BackupPin;
 pub use trust::{TrustFile, default_trust_path, load_trust, save_trust};
 pub use settings::{
     Committed, DiskChange, Edit, EditRefused, History, SaveFailed, SaveOutcome, SaveSnapshot,
-    SettingsPaths, SettingsSession, SettingsStore, Step, StepDirection, StoreSource,
+    SettingsPaths, SettingsSession, SettingsStore, Step, StepDirection, StoreOperation, StoreSource,
     KeptContent, keep_copy, plan_step, read_settings_bytes, save_snapshot,
 };
 #[cfg(test)]

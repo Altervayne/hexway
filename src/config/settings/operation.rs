@@ -14,7 +14,7 @@ use crate::config::decode::DecodedLine;
 use crate::config::ini::IniDocument;
 use crate::config::line_kind::{LineKind, classify_line};
 use crate::config::record_span::{RecordHealth, RecordSpan};
-use crate::config::start::is_start_record_name;
+use crate::config::records::is_record_name;
 
 // ##############
 // # Operations #
@@ -46,12 +46,12 @@ pub enum StoreOperation {
 
 impl StoreOperation {
     /// What a report names the operation by: the key of a setting, the
-    /// record itself for a Start record.
+    /// record itself for a record.
     pub fn subject(&self) -> &str {
         match self {
             StoreOperation::SetKey { section, key, .. }
             | StoreOperation::RemoveKey { section, key } => {
-                if is_start_record_name(section) {
+                if is_record_name(section) {
                     section
                 } else {
                     key

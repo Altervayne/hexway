@@ -10,7 +10,7 @@ use std::fmt::{self, Display, Formatter};
 use super::operation::StoreOperation;
 use crate::config::decode::DecodedLine;
 use crate::config::ini::IniDocument;
-use crate::config::look::{BarForm, BarStyle, LookKey, LookPreset};
+use crate::config::look::{BarForm, BarStyle, LookPreset, SettingKey};
 use crate::config::record_span::RecordHealth;
 
 // ########
@@ -30,12 +30,12 @@ pub enum Edit {
 
 impl Edit {
     /// The key the edit sets.
-    pub fn key(self) -> LookKey {
+    pub fn key(self) -> SettingKey {
         match self {
-            Edit::Preset(_) => LookKey::Preset,
-            Edit::Form(_) => LookKey::Form,
-            Edit::BarStyle(_) => LookKey::BarStyle,
-            Edit::LockLayout(_) => LookKey::StartLockLayout,
+            Edit::Preset(_) => SettingKey::Preset,
+            Edit::Form(_) => SettingKey::Form,
+            Edit::BarStyle(_) => SettingKey::BarStyle,
+            Edit::LockLayout(_) => SettingKey::StartLockLayout,
         }
     }
 

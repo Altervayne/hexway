@@ -49,6 +49,14 @@ pub enum LayerMotion {
         steady_after: std::time::Duration,
         generation: u64,
     },
+    /// Breathes from its resting opacity up to `peak` and back, `cycles`
+    /// times, each `period` long, then rests; once per `generation`.
+    Pulse {
+        peak: f32,
+        cycles: u32,
+        period: std::time::Duration,
+        generation: u64,
+    },
     /// Grows from the leading edge over `grow`, then fades out over `fade`,
     /// once per `generation`. Solid only; the layer rests invisible.
     Sweep {

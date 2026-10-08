@@ -1,0 +1,116 @@
+//! Building the application state from the loaded settings, and starting it:
+//! the host first, the render device, a bar on every screen the settings give
+//! one (each hidden until its first frame draws), Start, the drag window and
+//! the run chip; then the clock, the motion settings, the Start hotkey and the
+//! shell's change reports.
+
+// -- Std Imports --
+use std::cell::RefCell;
+use std::rc::Rc;
+
+// -- Crate Imports --
+use super::AppState;
+use super::apps_list::InstalledApps;
+use super::bar_instance::BarInstance;
+use super::bar_plan::plan_bars;
+use super::bar_spec::BarSpec;
+use super::drag_window::DragWindow;
+use super::flyout::FlyoutInstance;
+use super::imagery::IconState;
+use super::live_settings::{LiveSettings, StartupSettings};
+use super::runs::Runs;
+use super::start_instance::StartInstance;
+use super::timers::{CLOCK_TICK, CLOCK_TIMER};
+use super::unmatched_monitors::unmatched_monitor_report;
+use super::window_tracking::WindowTracking;
+use crate::app::workers::WorkerSupervisor;
+use crate::config::{History, SystemIdSource};
+use crate::error::Error;
+use crate::platform::{Monitor, ShellChangeRegistration, create_host_window};
+use crate::render::{MotionScale, RenderDevice};
+
+impl AppState {
+    /// Build the application state and its bars from the loaded settings, each
+    /// bar hidden until `start` draws it. A monitor section naming no connected
+    /// monitor is reported with the connected device names.
+    pub fn new(monitors: Vec<Monitor>, startup: StartupSettings) -> Result<AppState, Error> {
+        if monitors.is_empty() {
+            return Err(crate::platform::Error::NoMonitorsAvailable.into());
+        }
+
+        let host = create_host_window()?;
+        let render_device = RenderDevice::new()?;
+
+        if let Some(report) = unmatched_monitor_report(&startup.config_file, &monitors) {
+            eprintln!("{report}");
+        }
+        let default_bar_monitor = monitors
+            .iter()
+            .find(|monitor| monitor.is_primary)
+            .map(|monitor| monitor.device_name.clone());
+        let settings = LiveSettings::new(startup, &monitors, default_bar_monitor.as_deref());
+        let plan = plan_bars(&[], &monitors, &settings.effective.bars);
+        let mut bars = Vec::with_capacity(plan.add.len());
+        for bar in &plan.add {
+            bars.push(BarInstance::new(
+                &render_device,
+                &monitors[bar.screen_index],
+                BarSpec::from_effective(bar, &settings.effective.look),
+            )?);
+        }
+
+        let user_name = std::env::var("USERNAME").unwrap_or_default();
+        let start = StartInstance::new(&render_device, &monitors, user_name)?;
+        let drag_window = DragWindow::new(&render_device, &monitors)?;
+        let runs = Runs::new(&render_device, &monitors)?;
+        let flyout = FlyoutInstance::new(&render_device, &monitors)?;
+
+        Ok(AppState {
+            settings,
+            default_bar_monitor,
+            topology_settling: false,
+            reconcile_owed: false,
+            render_device_lost: false,
+            motion_scale: MotionScale::Full,
+            caret_blink: None,
+            pasted_text: Rc::new(RefCell::new(None)),
+            hotkey_failure: None,
+            start_history: History::new(),
+            record_ids: SystemIdSource::new(),
+            apps: InstalledApps::default(),
+            icons: IconState::default(),
+            icons_prefetched: false,
+            render_device,
+            start,
+            drag_window,
+            runs,
+            windows: WindowTracking::default(),
+            flyout,
+            workers: WorkerSupervisor::new(),
+            hotkey: None,
+            shell_change: None,
+            window_watch: None,
+            bars,
+            host,
+        })
+    }
+
+    /// Draw every bar, each showing with its first frame, start the clock on the
+    /// host, read the motion settings, and register the Start hotkey. Call
+    /// before the message loop.
+    pub fn start(&mut self) -> Result<(), Error> {
+        for index in 0..self.bars.len() {
+            self.draw_bar_now(index);
+        }
+        self.host
+            .handle()
+            .start_interval_timer(CLOCK_TIMER, CLOCK_TICK)?;
+        self.read_motion_settings();
+        self.sync_start_hotkey();
+        self.shell_change = ShellChangeRegistration::register(self.host.handle());
+        if self.shell_change.is_none() {
+            eprintln!("hexway: installs and removals reach All apps when Start next opens");
+        }
+        Ok(())
+    }
+}

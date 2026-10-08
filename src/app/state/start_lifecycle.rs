@@ -82,6 +82,7 @@ impl AppState {
         }
         self.drain_work_results();
         self.refresh_stale_app_list();
+        self.reconcile_windows();
 
         let content = self.start_content(device_name.as_deref());
         let instance = &mut self.start;
@@ -169,6 +170,8 @@ impl AppState {
         let paths = self.start.start.tile_paths();
         self.request_probe(paths);
         self.request_wanted_icons();
+        // No button shows as active while Start is in front.
+        self.refresh_window_lists();
     }
 
     /// Where the hotkey opens Start: at the Start button of the bar on the

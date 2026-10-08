@@ -5,7 +5,9 @@
 
 // -- Crate Imports --
 use super::layout::{BarLayout, LayoutModule, PlacedElement, Zone, lay_out};
+use super::spec::Orientation;
 use super::spec::{BarLook, ModuleKind, WidgetFrame};
+use super::window_list::{ButtonContent, OVERFLOW_KEY, WindowListInput, draw_window_button};
 use super::{Bar, containers, plates, zone_index};
 use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, LogicalPoint, RenderContext, Shadow};
@@ -15,13 +17,30 @@ use crate::ui::widgets::mark_center;
 
 impl Bar {
     fn modules_for(&self, zone: Zone) -> Vec<LayoutModule> {
-        self.zones[zone_index(zone)]
+        let mut modules: Vec<LayoutModule> = self.zones[zone_index(zone)]
             .iter()
             .map(|(kind, widget)| LayoutModule {
                 kind: *kind,
                 interactive: widget.is_interactive(),
             })
-            .collect()
+            .collect();
+        // The window list is many elements, not one widget: it is laid out
+        // after the fixed modules, in the run they leave.
+        if zone == Zone::Start {
+            modules.push(LayoutModule {
+                kind: ModuleKind::WindowList,
+                interactive: true,
+            });
+        }
+        modules
+    }
+
+    fn window_list_input(&self) -> WindowListInput {
+        let view = self.window_list.shown();
+        WindowListInput {
+            keys: view.slots.iter().map(|slot| slot.key).collect(),
+            mode: Some(view.fit_mode(self.spec.orientation() == Orientation::Horizontal)),
+        }
     }
 
     fn state_for(&self, element: &PlacedElement) -> WidgetState {
@@ -46,6 +65,7 @@ impl Bar {
             bar_size,
             &self.modules_for(Zone::Start),
             &self.modules_for(Zone::End),
+            &self.window_list_input(),
         );
         let look = BarLook {
             palette,
@@ -60,10 +80,17 @@ impl Bar {
         }
         containers::draw_separators(context, &layout, palette)?;
         for element in &layout.elements {
+            if element.kind == ModuleKind::WindowList {
+                continue;
+            }
             let container = layout.containers[element.container].kind;
             plates::draw_plates(context, element, container, self.state_for(element), &look)?;
         }
         for element in &layout.elements {
+            if element.kind == ModuleKind::WindowList {
+                self.draw_window_element(context, element, &layout, &look)?;
+                continue;
+            }
             let Some(widget) = self.widget_at(element.path) else {
                 continue;
             };
@@ -85,6 +112,50 @@ impl Bar {
         self.layout = layout;
         self.bar_size = bar_size;
         Ok(())
+    }
+
+    /// One window button: a slot, its placeholder, or the overflow tile.
+    fn draw_window_element(
+        &self,
+        context: &mut RenderContext<'_>,
+        element: &PlacedElement,
+        layout: &BarLayout,
+        look: &BarLook<'_>,
+    ) -> Result<(), RenderError> {
+        let key = element.path.item;
+        let content = if key == OVERFLOW_KEY {
+            let shown: Vec<u64> = layout
+                .elements
+                .iter()
+                .filter(|placed| placed.kind == ModuleKind::WindowList)
+                .map(|placed| placed.path.item)
+                .collect();
+            let hidden = self
+                .window_list
+                .shown()
+                .slots
+                .iter()
+                .filter(|slot| !shown.contains(&slot.key));
+            let (count, attention) = hidden.fold((0, false), |(count, attention), slot| {
+                (count + 1, attention || slot.attention)
+            });
+            ButtonContent::Overflow { count, attention }
+        } else if self.window_list.is_placeholder(key) {
+            ButtonContent::Placeholder
+        } else {
+            match self.window_list.slot(key) {
+                Some(slot) => ButtonContent::Slot {
+                    slot,
+                    labelled: layout.list_labelled,
+                },
+                None => ButtonContent::Placeholder,
+            }
+        };
+        let container = layout.containers[element.container].kind;
+        let state = self.state_for(element);
+        context.with_clip(element.visual, |context| {
+            draw_window_button(context, element, container, look, content, state)
+        })
     }
 
     /// The console mark's accent glow, behind the mark.

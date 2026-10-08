@@ -50,6 +50,31 @@ pub(super) const APPS_SETTLE_DELAY: Duration = Duration::from_millis(1500);
 /// the next second the chip counts.
 pub(super) const ROUTINE_TIMER: TimerId = TimerId(8);
 
+/// The one-shot end of the wait for new windows' apps, after which they show
+/// whether or not their app is known.
+pub(super) const WINDOW_FACTS_TIMER: TimerId = TimerId(9);
+
+/// The arranger's watchdog: a request unanswered when it fires marks the
+/// worker stuck.
+pub(super) const ARRANGER_WATCHDOG_TIMER: TimerId = TimerId(10);
+
+/// The one-shot wake of the window list surface: its confirm arms.
+pub(super) const FLYOUT_DEADLINE_TIMER: TimerId = TimerId(11);
+
+/// The trailing wait after a window's title changed, before the lists that
+/// draw titles repaint.
+pub(super) const LABEL_TIMER: TimerId = TimerId(12);
+pub(super) const LABEL_DELAY: Duration = Duration::from_millis(250);
+
+/// The one-shot retry of the facts of Store frames whose app was not known.
+pub(super) const FACTS_RETRY_TIMER: TimerId = TimerId(13);
+
+/// The one-shot end of the longest launch still shown as starting.
+pub(super) const STARTING_TIMER: TimerId = TimerId(14);
+
+/// The one-shot end of the wait for a window to answer a minimize or close.
+pub(super) const REQUEST_ANSWER_TIMER: TimerId = TimerId(15);
+
 /// The local time as the bars read it.
 pub(super) fn clock_reading() -> ClockReading {
     let time = current_local_time();
@@ -86,6 +111,20 @@ pub(super) enum TimerTick {
     AppsSettled,
     /// The routine runner asked to be woken.
     Routine,
+    /// The wait for new windows' apps ended.
+    WindowFacts,
+    /// The arranger's oldest request may be stuck.
+    ArrangerWatchdog,
+    /// The window list surface asked to be woken.
+    FlyoutDeadline,
+    /// The trailing wait for title changes ended.
+    Label,
+    /// Store frames' facts are due to be asked again.
+    FactsRetry,
+    /// A launch shown as starting may have run out its wait.
+    Starting,
+    /// A minimize or close may have gone unanswered.
+    RequestAnswer,
     /// No timer of ours: an unknown id, or a tick on a window other than the
     /// host. It is ignored.
     Unrecognized,
@@ -106,6 +145,13 @@ pub(super) fn route_timer_tick(fired_on_host: bool, timer: TimerId) -> TimerTick
         START_DEADLINE_TIMER => TimerTick::StartDeadline,
         APPS_SETTLE_TIMER => TimerTick::AppsSettled,
         ROUTINE_TIMER => TimerTick::Routine,
+        WINDOW_FACTS_TIMER => TimerTick::WindowFacts,
+        ARRANGER_WATCHDOG_TIMER => TimerTick::ArrangerWatchdog,
+        FLYOUT_DEADLINE_TIMER => TimerTick::FlyoutDeadline,
+        LABEL_TIMER => TimerTick::Label,
+        FACTS_RETRY_TIMER => TimerTick::FactsRetry,
+        STARTING_TIMER => TimerTick::Starting,
+        REQUEST_ANSWER_TIMER => TimerTick::RequestAnswer,
         _ => TimerTick::Unrecognized,
     }
 }
@@ -117,14 +163,15 @@ pub(super) fn route_timer_tick(fired_on_host: bool, timer: TimerId) -> TimerTick
 #[cfg(test)]
 mod tests {
     use super::{
-        APPS_SETTLE_TIMER, CLOCK_TIMER, RENDER_RECOVERY_TIMER, ROUTINE_TIMER,
-        SHELL_RENEWAL_RETRY_TIMER, START_CLOSE_TIMER, START_DEADLINE_TIMER, TOPOLOGY_SETTLE_TIMER,
-        TimerTick, route_timer_tick,
+        APPS_SETTLE_TIMER, ARRANGER_WATCHDOG_TIMER, CLOCK_TIMER, FACTS_RETRY_TIMER,
+        FLYOUT_DEADLINE_TIMER, LABEL_TIMER, RENDER_RECOVERY_TIMER, REQUEST_ANSWER_TIMER,
+        ROUTINE_TIMER, SHELL_RENEWAL_RETRY_TIMER, START_CLOSE_TIMER, START_DEADLINE_TIMER,
+        STARTING_TIMER, TOPOLOGY_SETTLE_TIMER, TimerTick, WINDOW_FACTS_TIMER, route_timer_tick,
     };
     use crate::platform::TimerId;
 
     /// Every timer id with the work it routes to on the host.
-    const HOST_TIMERS: [(TimerId, TimerTick); 8] = [
+    const HOST_TIMERS: [(TimerId, TimerTick); 15] = [
         (CLOCK_TIMER, TimerTick::Clock),
         (SHELL_RENEWAL_RETRY_TIMER, TimerTick::ShellRenewalRetry),
         (TOPOLOGY_SETTLE_TIMER, TimerTick::TopologySettled),
@@ -133,6 +180,13 @@ mod tests {
         (START_DEADLINE_TIMER, TimerTick::StartDeadline),
         (APPS_SETTLE_TIMER, TimerTick::AppsSettled),
         (ROUTINE_TIMER, TimerTick::Routine),
+        (WINDOW_FACTS_TIMER, TimerTick::WindowFacts),
+        (ARRANGER_WATCHDOG_TIMER, TimerTick::ArrangerWatchdog),
+        (FLYOUT_DEADLINE_TIMER, TimerTick::FlyoutDeadline),
+        (LABEL_TIMER, TimerTick::Label),
+        (FACTS_RETRY_TIMER, TimerTick::FactsRetry),
+        (STARTING_TIMER, TimerTick::Starting),
+        (REQUEST_ANSWER_TIMER, TimerTick::RequestAnswer),
     ];
 
     #[test]

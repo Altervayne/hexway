@@ -17,7 +17,7 @@ use windows::Win32::UI::Shell::{
 use windows::core::GUID;
 
 // -- Crate Imports --
-use super::message_loop::SHELL_CHANGE_MESSAGE;
+use super::reserved_messages::SHELL_CHANGE_MESSAGE;
 use super::window::WindowHandle;
 
 // ################

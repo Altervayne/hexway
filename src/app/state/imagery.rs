@@ -76,7 +76,7 @@ impl AppState {
         self.request_icons(wanted);
     }
 
-    fn request_icons(&mut self, wanted: Vec<IconRequest>) {
+    pub(super) fn request_icons(&mut self, wanted: Vec<IconRequest>) {
         let Some(imagery) = &self.workers.imagery else {
             return;
         };
@@ -132,6 +132,7 @@ impl AppState {
         };
         let outcomes = take_outcomes(&imagery.outcomes);
         let mut uploaded = false;
+        let mut uploaded_for_bars = false;
         let mut failure = None;
         let mut again = Vec::new();
         for ImageryOutcome { job, result } in outcomes {
@@ -152,6 +153,7 @@ impl AppState {
                         failure = Some(error);
                         continue;
                     }
+                    uploaded_for_bars |= self.windows.bar_icon_keys.contains(&job.key);
                     if self.icons.first_page.contains(&job.key) {
                         self.icons.kept.retain(|(key, _)| *key != job.key);
                         self.icons.kept.push((job.key, pixels));
@@ -187,6 +189,14 @@ impl AppState {
         }
         if let Some(error) = failure {
             self.note_render_failure("icon upload failed", &error);
+        }
+        if uploaded_for_bars {
+            for bar in &self.bars {
+                bar.handle.invalidate_all();
+            }
+            if self.flyout.visible {
+                self.flyout.handle.invalidate_all();
+            }
         }
         if uploaded && self.start.visible {
             self.start.start.icons_arrived();

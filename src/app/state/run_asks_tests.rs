@@ -1,10 +1,11 @@
 //! The tests of the ask: when a run asks, when it offers Trust and when it can
 //! only be run once (a path or a link with no record, or a tile gone since
 //! Start opened), an answer that finds what runs changed while it was asked
-//! runs nothing, and how a wait reads.
+//! runs nothing, a bar pin trusted on what it runs and on its own record, and
+//! how a wait reads.
 
 use super::routine_plan::seconds_text;
-use super::run_asks::{ask_of, changed_since_asked, untrusted_of};
+use super::run_ask_rules::{ask_of, changed_since_asked, untrusted_of};
 use crate::config::{TileTarget, store_from_text, untrusted_records, untrusted_tile};
 use crate::ui::{AskLine, StartRun};
 
@@ -156,7 +157,7 @@ fn a_path_or_a_link_with_no_record_asks_every_time() {
         record: None,
     };
     for run in [path_run(None), link, elevated] {
-        let untrusted = untrusted_of(store.start(), &run, &everything);
+        let untrusted = untrusted_of(store.start(), &[], &run, &everything);
         assert_eq!(untrusted, [entry("", "")]);
         let ask = ask_of(&run, "it", lines(), false, untrusted).expect("it asks");
         assert!(!ask.offers_trust);
@@ -166,16 +167,54 @@ fn a_path_or_a_link_with_no_record_asks_every_time() {
         label: "Tool".to_owned(),
         record: None,
     };
-    assert!(untrusted_of(store.start(), &app, &|_, _| false).is_empty());
+    assert!(untrusted_of(store.start(), &[], &app, &|_, _| false).is_empty());
 }
 
 #[test]
 fn a_tile_gone_between_open_and_click_is_never_trusted() {
     let store = store_from_text("[page.p]\n");
     let run = path_run(Some("tile.gone"));
-    let untrusted = untrusted_of(store.start(), &run, &|_, _| true);
+    let untrusted = untrusted_of(store.start(), &[], &run, &|_, _| true);
     assert_eq!(untrusted, [entry("tile.gone", "")]);
     let ask = ask_of(&run, "winver", lines(), false, untrusted).expect("it asks");
     assert!(!ask.offers_trust);
     assert!(ask.trust.is_empty());
+}
+
+#[test]
+fn a_path_pin_is_trusted_on_its_own_record_and_on_what_it_runs() {
+    let text = "[page.p]\n\n\
+                [tile.x]\nparent = page.p\ntarget = path:C:\\Windows\\System32\\winver.exe\n\n\
+                [pin.x]\ntarget = path:C:\\Windows\\System32\\winver.exe\n\n\
+                [pin.app]\ntarget = app:Contoso.NotInstalled_0000000000000!App\n\
+                target_path = C:\\Windows\\System32\\winver.exe\n";
+    let store = store_from_text(text);
+    let (start, pins) = (store.start(), store.pins());
+    let untrusted = untrusted_of(start, pins, &path_run(Some("pin.x")), &|_, _| false);
+    let [(record, pin)] = untrusted.as_slice() else {
+        panic!("a path pin asks once: {untrusted:?}")
+    };
+    assert_eq!(record, "pin.x");
+    assert!(!pin.is_empty());
+    let trusted = |name: &str, fingerprint: &str| name == "pin.x" && fingerprint == pin;
+    assert!(untrusted_of(start, pins, &path_run(Some("pin.x")), &trusted).is_empty());
+    let tile = untrusted_of(start, pins, &path_run(Some("tile.x")), &|_, _| false);
+    assert_ne!(
+        &tile[0].1, pin,
+        "a tile of the same program is another record"
+    );
+    let fallback = untrusted_of(start, pins, &path_run(Some("pin.app")), &trusted);
+    assert_eq!(fallback[0].0, "pin.app");
+    assert_ne!(&fallback[0].1, pin);
+    let cmd = StartRun::Open {
+        target: TileTarget::Path("C:\\Windows\\System32\\cmd.exe".to_owned()),
+        label: "cmd".to_owned(),
+        record: Some("pin.x".to_owned()),
+    };
+    assert!(
+        !untrusted_of(start, pins, &cmd, &trusted).is_empty(),
+        "another program asks again"
+    );
+    let gone = untrusted_of(start, pins, &path_run(Some("pin.gone")), &|_, _| true);
+    assert_eq!(gone, [entry("pin.gone", "")]);
 }

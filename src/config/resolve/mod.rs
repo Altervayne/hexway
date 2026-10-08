@@ -13,8 +13,9 @@ use super::config_file::{ConfigFile, LauncherConfig, MonitoringConfig};
 use super::diagnostic::{AccentRefusal, Diagnostic, DiagnosticKind, FilePolicy, report_lines};
 use super::start::HotkeySetting;
 use super::look::BandEntry;
+use super::windows::EffectiveWindowList;
 use super::look::{
-    AccentSeed, AccentSetting, BarForm, BarStyle, BarWidth, Details, LookKey, LookLayer,
+    AccentSeed, AccentSetting, BarForm, BarStyle, BarWidth, Details, SettingKey, LookLayer,
     LookPreset, SECTION_COLORS,
 };
 
@@ -79,23 +80,24 @@ pub struct EffectiveSettings {
     pub start_lock_layout: bool,
     /// The chips on Start's band, in order.
     pub start_band: Vec<BandEntry>,
+    pub window_list: EffectiveWindowList,
     /// The look keys `config.ini` sets with a valid value.
-    locked_keys: Vec<LookKey>,
+    locked_keys: Vec<SettingKey>,
     /// Per monitor section, the look keys it sets for its own screen.
-    screen_locked_keys: Vec<(String, Vec<LookKey>)>,
+    screen_locked_keys: Vec<(String, Vec<SettingKey>)>,
 }
 
 impl EffectiveSettings {
     /// Whether `config.ini` holds a valid value for a look key, so a value set
     /// in the app for it would never show.
-    pub fn is_locked(&self, key: LookKey) -> bool {
+    pub fn is_locked(&self, key: SettingKey) -> bool {
         self.locked_keys.contains(&key)
     }
 
     /// Whether a value set in the app for a look key would never show on the
     /// screen named `device_name`: `config.ini` sets it for every screen, or that
     /// screen's own monitor section sets it.
-    pub fn is_locked_on_screen(&self, key: LookKey, device_name: &str) -> bool {
+    pub fn is_locked_on_screen(&self, key: SettingKey, device_name: &str) -> bool {
         self.is_locked(key)
             || self
                 .screen_locked_keys
@@ -160,31 +162,22 @@ pub fn resolve(
         width: layered(config_look.width, settings_look.width, BarWidth::DEFAULT),
     };
 
+    let window_list =
+        EffectiveWindowList::layered(&config_look.window_list, &settings_look.window_list);
     let (bars, kept_screen) = bars::resolve_bars(&look, config_file, screens);
-    let locked_keys = [
-        LookKey::Preset,
-        LookKey::Form,
-        LookKey::BarStyle,
-        LookKey::Details,
-        LookKey::Thickness,
-        LookKey::Width,
-        LookKey::Accent,
-        LookKey::StartStyle,
-        LookKey::StartHotkey,
-        LookKey::StartLockLayout,
-        LookKey::StartBand,
-    ]
-    .into_iter()
-    .filter(|key| config_look.sets(*key))
-    .collect();
+    let locked_keys = SettingKey::ALL
+        .into_iter()
+        .filter(|key| config_look.sets(*key))
+        .collect();
     let screen_locked_keys = config_file
         .screens
         .iter()
         .map(|section| {
             let keys = [
-                (LookKey::Form, section.form.is_some()),
-                (LookKey::Thickness, section.thickness_logical_pixels.is_some()),
-                (LookKey::Width, section.width.is_some()),
+                (SettingKey::Form, section.form.is_some()),
+                (SettingKey::Thickness, section.thickness_logical_pixels.is_some()),
+                (SettingKey::Width, section.width.is_some()),
+                (SettingKey::WindowScope, section.window_scope.is_some()),
             ]
             .into_iter()
             .filter_map(|(key, set)| set.then_some(key))
@@ -214,6 +207,7 @@ pub fn resolve(
                 .clone()
                 .or_else(|| settings_look.start_band.clone())
                 .unwrap_or_else(BandEntry::default_band),
+            window_list,
             locked_keys,
             screen_locked_keys,
         },
@@ -261,7 +255,7 @@ fn resolve_accent(
                 setting.line_number,
                 DiagnosticKind::AccentRefused {
                     section: SECTION_COLORS.to_owned(),
-                    key: LookKey::Accent.name().to_owned(),
+                    key: SettingKey::Accent.name().to_owned(),
                     value: setting.seed.canonical_text(),
                     reason,
                     used: used.clone(),
@@ -296,7 +290,7 @@ mod tests {
     use crate::config::diagnostic::AccentRefusal;
     use crate::config::docking::DockEdge;
     use crate::config::look::{
-        AccentSeed, AccentSetting, BarForm, BarStyle, BarWidth, CuratedAccent, Details, LookKey,
+        AccentSeed, AccentSetting, BarForm, BarStyle, BarWidth, CuratedAccent, Details, SettingKey,
         LookLayer, LookPreset,
     };
 
@@ -407,11 +401,11 @@ mod tests {
         assert_eq!(look.details, Details::NONE);
         assert_eq!(look.thickness_logical_pixels, 44.0);
         for (key, locked) in [
-            (LookKey::Form, true),
-            (LookKey::Details, true),
-            (LookKey::Preset, false),
-            (LookKey::BarStyle, false),
-            (LookKey::Accent, false),
+            (SettingKey::Form, true),
+            (SettingKey::Details, true),
+            (SettingKey::Preset, false),
+            (SettingKey::BarStyle, false),
+            (SettingKey::Accent, false),
         ] {
             assert_eq!(resolved.settings.is_locked(key), locked, "{key:?}");
         }
@@ -434,7 +428,7 @@ mod tests {
         assert_eq!(resolved.settings.look.preset, LookPreset::Mono);
         assert_eq!(resolved.settings.look.form, BarForm::Docked);
         assert_eq!(resolved.settings.look.thickness_logical_pixels, 32.0);
-        assert!(resolved.settings.is_locked(LookKey::Preset));
+        assert!(resolved.settings.is_locked(SettingKey::Preset));
     }
 
     #[test]
@@ -450,11 +444,11 @@ mod tests {
         let settings = resolved(&LookLayer::default(), &config_file).settings;
         assert_eq!(settings.bars[0].thickness_logical_pixels, 256.0);
         assert_eq!(settings.bars[0].form, BarForm::Islands);
-        assert!(!settings.is_locked(LookKey::Form));
-        assert!(settings.is_locked_on_screen(LookKey::Form, FIRST));
-        assert!(settings.is_locked_on_screen(LookKey::Thickness, FIRST));
-        assert!(!settings.is_locked_on_screen(LookKey::BarStyle, FIRST));
-        assert!(!settings.is_locked_on_screen(LookKey::Form, SECOND));
+        assert!(!settings.is_locked(SettingKey::Form));
+        assert!(settings.is_locked_on_screen(SettingKey::Form, FIRST));
+        assert!(settings.is_locked_on_screen(SettingKey::Thickness, FIRST));
+        assert!(!settings.is_locked_on_screen(SettingKey::BarStyle, FIRST));
+        assert!(!settings.is_locked_on_screen(SettingKey::Form, SECOND));
     }
 
     #[test]

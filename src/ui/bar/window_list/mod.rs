@@ -1,0 +1,74 @@
+//! The window list on the bar: the slots the application hands it (one per
+//! app, or per window), each drawn as a button in the run the fixed modules
+//! leave between the Start zone and the End zone. The list never moves a fixed
+//! module: it fits its run, shrinking labels, then dropping to icons, then
+//! folding the last slots into an overflow tile. While the pointer is over the
+//! list nothing reflows: a closed window's button stays as an inert
+//! placeholder and a new one waits until the pointer leaves.
+
+// Submodules.
+mod button;
+mod fit;
+mod freeze;
+mod marks;
+mod placement;
+
+// -- Crate Imports --
+use crate::config::WindowButtons;
+use crate::ui::start::IconOf;
+
+pub(super) use button::{ButtonContent, draw_window_button};
+pub(super) use fit::FitMode;
+pub(super) use freeze::WindowListState;
+pub(super) use marks::active_line_rect;
+pub(super) use placement::WindowListInput;
+
+/// The key of the overflow tile, which no slot ever has.
+pub(super) const OVERFLOW_KEY: u64 = u64::MAX;
+
+// ########
+// # Slot #
+// ########
+
+/// One button's worth, as the application describes it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WindowSlot {
+    /// Stable for as long as the slot lives: hover, press and every layer
+    /// follow it, never its position.
+    pub key: u64,
+    /// The app's icon, drawn one pixel to one pixel once the device holds it.
+    pub icon: Option<IconOf>,
+    /// What shows until the icon arrives.
+    pub initial: char,
+    /// The title a labelled button and a row show.
+    pub label: String,
+    /// How many windows the slot holds; zero for a pinned app not running.
+    pub windows: usize,
+    /// It holds the active window.
+    pub active: bool,
+    /// A window of it asked for attention.
+    pub attention: bool,
+    /// Its window is not responding.
+    pub hung: bool,
+    /// A launch from it is in flight.
+    pub starting: bool,
+}
+
+/// Everything the bar shows of the window list.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct WindowListView {
+    pub slots: Vec<WindowSlot>,
+    pub buttons: Option<WindowButtons>,
+}
+
+impl WindowListView {
+    /// How buttons show on a bar of this kind: a vertical bar never shows
+    /// labels.
+    pub(super) fn fit_mode(&self, horizontal: bool) -> FitMode {
+        match (self.buttons, horizontal) {
+            (_, false) | (None | Some(WindowButtons::Icons), true) => FitMode::Icons,
+            (Some(WindowButtons::Labels), true) => FitMode::Labels,
+            (Some(WindowButtons::Adaptive), true) => FitMode::Adaptive,
+        }
+    }
+}

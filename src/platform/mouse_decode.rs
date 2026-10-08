@@ -14,7 +14,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 // -- Crate Imports --
 use super::input::{MouseButton, MouseEvent, PhysicalPoint, PointerKind, PointerModifiers};
-use super::window::{arm_mouse_leave_tracking, capture_mouse, disarm_mouse_leave_tracking};
+use super::window_state::{arm_mouse_leave_tracking, capture_mouse, disarm_mouse_leave_tracking};
 
 /// `WM_MOUSELEAVE`, defined locally. Its `windows` binding lives behind a
 /// UI-controls feature this crate does not pull in, while the value itself is a

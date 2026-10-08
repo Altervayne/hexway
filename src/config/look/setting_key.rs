@@ -1,0 +1,135 @@
+//! One key of a singleton section, named for locks and edits: the look and
+//! colours, `[start]`, `[window_list]` and `[hives]`. Both files read every one
+//! of them through the same key table, so a key is spelled once.
+
+// -- Crate Imports --
+use super::look_keys::{
+    KEY_ACCENT, KEY_BAND, KEY_BAR_STYLE, KEY_DETAILS, KEY_FORM, KEY_HOTKEY, KEY_LOCK_LAYOUT,
+    KEY_PRESET, KEY_START_STYLE, KEY_THICKNESS, KEY_WIDTH, SECTION_COLORS, SECTION_LOOK,
+    SECTION_START,
+};
+use crate::config::hives::{
+    KEY_DEFAULT_MODE, KEY_MEMBER_TABS, KEY_OUTLINES, KEY_PUT_BACK_HOTKEY, SECTION_HIVES,
+};
+use crate::config::windows::{
+    KEY_BUTTONS, KEY_EXPAND_WINDOWS, KEY_GROUPING, KEY_SCOPE, KEY_SHOW_PINS, SECTION_WINDOW_LIST,
+};
+
+/// One singleton key.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SettingKey {
+    Preset,
+    Form,
+    BarStyle,
+    Details,
+    Thickness,
+    Width,
+    Accent,
+    StartStyle,
+    StartHotkey,
+    StartLockLayout,
+    StartBand,
+    WindowButtons,
+    WindowGrouping,
+    WindowShowPins,
+    WindowScope,
+    WindowExpand,
+    HiveDefaultMode,
+    HiveMemberTabs,
+    HiveOutlines,
+    HivePutBackHotkey,
+}
+
+impl SettingKey {
+    /// Every key, for the locks `config.ini` sets.
+    pub(in crate::config) const ALL: [SettingKey; 20] = [
+        SettingKey::Preset,
+        SettingKey::Form,
+        SettingKey::BarStyle,
+        SettingKey::Details,
+        SettingKey::Thickness,
+        SettingKey::Width,
+        SettingKey::Accent,
+        SettingKey::StartStyle,
+        SettingKey::StartHotkey,
+        SettingKey::StartLockLayout,
+        SettingKey::StartBand,
+        SettingKey::WindowButtons,
+        SettingKey::WindowGrouping,
+        SettingKey::WindowShowPins,
+        SettingKey::WindowScope,
+        SettingKey::WindowExpand,
+        SettingKey::HiveDefaultMode,
+        SettingKey::HiveMemberTabs,
+        SettingKey::HiveOutlines,
+        SettingKey::HivePutBackHotkey,
+    ];
+
+    /// The section the key lives in.
+    pub(in crate::config) fn section(self) -> &'static str {
+        match self {
+            SettingKey::Accent => SECTION_COLORS,
+            SettingKey::StartHotkey | SettingKey::StartLockLayout | SettingKey::StartBand => {
+                SECTION_START
+            }
+            SettingKey::WindowButtons
+            | SettingKey::WindowGrouping
+            | SettingKey::WindowShowPins
+            | SettingKey::WindowScope
+            | SettingKey::WindowExpand => SECTION_WINDOW_LIST,
+            SettingKey::HiveDefaultMode
+            | SettingKey::HiveMemberTabs
+            | SettingKey::HiveOutlines
+            | SettingKey::HivePutBackHotkey => SECTION_HIVES,
+            _ => SECTION_LOOK,
+        }
+    }
+
+    /// The key as Hexway writes it.
+    pub(in crate::config) fn name(self) -> &'static str {
+        match self {
+            SettingKey::Preset => KEY_PRESET,
+            SettingKey::Form => KEY_FORM,
+            SettingKey::BarStyle => KEY_BAR_STYLE,
+            SettingKey::Details => KEY_DETAILS,
+            SettingKey::Thickness => KEY_THICKNESS,
+            SettingKey::Width => KEY_WIDTH,
+            SettingKey::Accent => KEY_ACCENT,
+            SettingKey::StartStyle => KEY_START_STYLE,
+            SettingKey::StartHotkey => KEY_HOTKEY,
+            SettingKey::StartLockLayout => KEY_LOCK_LAYOUT,
+            SettingKey::StartBand => KEY_BAND,
+            SettingKey::WindowButtons => KEY_BUTTONS,
+            SettingKey::WindowGrouping => KEY_GROUPING,
+            SettingKey::WindowShowPins => KEY_SHOW_PINS,
+            SettingKey::WindowScope => KEY_SCOPE,
+            SettingKey::WindowExpand => KEY_EXPAND_WINDOWS,
+            SettingKey::HiveDefaultMode => KEY_DEFAULT_MODE,
+            SettingKey::HiveMemberTabs => KEY_MEMBER_TABS,
+            SettingKey::HiveOutlines => KEY_OUTLINES,
+            SettingKey::HivePutBackHotkey => KEY_PUT_BACK_HOTKEY,
+        }
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::SettingKey;
+
+    #[test]
+    fn every_key_is_listed_once_and_no_two_share_a_section_and_name() {
+        for (index, key) in SettingKey::ALL.iter().enumerate() {
+            for other in &SettingKey::ALL[index + 1..] {
+                assert_ne!(key, other);
+                assert!(
+                    (key.section(), key.name()) != (other.section(), other.name()),
+                    "{key:?} and {other:?}"
+                );
+            }
+        }
+    }
+}

@@ -136,6 +136,10 @@ pub enum StartRun {
         target: TileTarget,
         label: String,
     },
+    /// Switch to an open window, by the application's id for it.
+    SwitchTo(u64),
+    /// Launch an open app again, by its group.
+    NewWindow(u64),
 }
 
 /// What one input asks of the application.

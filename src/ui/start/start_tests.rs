@@ -36,6 +36,7 @@ pub(super) fn opened(items: Vec<StartItem>) -> Start {
             lock_layout: false,
             lock_layout_in_config: false,
             commands: Default::default(),
+            windows: Vec::new(),
         },
         StartPlacement {
             size: START_SIZE,

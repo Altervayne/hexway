@@ -163,6 +163,8 @@ impl AppState {
             }
             self.add_bar(&monitors[bar.screen_index], &bar);
         }
+        // New bars, and new window list settings, need their lists.
+        self.refresh_window_lists();
     }
 
     /// Build a bar a screen gained and draw it; it shows with that frame. A

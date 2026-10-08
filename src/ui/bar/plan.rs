@@ -89,7 +89,11 @@ impl Plan {
                 .filter(|(_, module)| footprint(module.kind, spec, compact).is_some())
                 .filter(|(_, module)| !(drop_telemetry && module.kind == ModuleKind::Telemetry))
                 .map(|(index, module)| Item {
-                    path: WidgetPath { zone, index },
+                    path: WidgetPath {
+                        zone,
+                        index,
+                        item: 0,
+                    },
                     module: *module,
                 })
                 .collect()

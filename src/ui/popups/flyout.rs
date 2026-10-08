@@ -1,0 +1,261 @@
+//! A window list surface's state: its rows, the one mark that the pointer and
+//! the keys share, the press in flight, the scroll, and the inline confirm a
+//! "Close all" row opens in place. Input folds into it and comes back as what
+//! the application should do: switch to a window, close one, launch again,
+//! run a menu action, or close the surface. Esc closes; a confirm arms only
+//! after 300 ms and after the Enter that opened it is up.
+
+// -- Std Imports --
+use std::time::Instant;
+
+// -- Crate Imports --
+use super::rows::{FlyoutRow, MenuAction, ROW, panel_height, row_boxes, scrolling_rows};
+use crate::config::BarStyle;
+use crate::render::{LogicalPoint, LogicalRect, LogicalSize};
+use crate::ui::start::Arming;
+
+/// Room around the panel for its shadow.
+pub(super) const MARGIN: f32 = 8.0;
+/// The close button at a marked window row's end.
+pub(super) const CLOSE_SIDE: f32 = 24.0;
+
+/// Which surface this is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FlyoutKind {
+    /// An app's windows.
+    Picker,
+    Menu,
+    /// The slots that did not fit the bar.
+    Overflow,
+}
+
+impl FlyoutKind {
+    pub(super) fn width(self) -> f32 {
+        match self {
+            FlyoutKind::Menu => 240.0,
+            FlyoutKind::Picker | FlyoutKind::Overflow => 280.0,
+        }
+    }
+}
+
+/// A key the surface answers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FlyoutKey {
+    Up,
+    Down,
+    Home,
+    End,
+    Enter { repeat: bool },
+    EnterReleased,
+    Escape,
+}
+
+/// A pointer event in window DIPs.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum FlyoutPointer {
+    Moved(LogicalPoint),
+    Exited,
+    Pressed(LogicalPoint),
+    Released(LogicalPoint),
+    /// Wheel notches, positive away from the person.
+    Wheel(i32),
+}
+
+/// What the application should do.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FlyoutChoice {
+    Window(u64),
+    CloseWindow(u64),
+    App(u64),
+    NewWindow(u64),
+    Action(MenuAction),
+}
+
+/// What one input asks of the application.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct FlyoutOutcome {
+    pub redraw: bool,
+    pub choice: Option<FlyoutChoice>,
+    /// Close without choosing anything: the focus goes back.
+    pub dismiss: bool,
+    /// Wake then: a confirm arms.
+    pub deadline: Option<Instant>,
+}
+
+/// An open confirm on a row.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct RowConfirm {
+    pub(super) row: usize,
+    pub(super) question: String,
+    pub(super) arming: Arming,
+}
+
+/// A press in flight: its row, whether it went down on the close button, and
+/// when.
+pub(super) type Press = (usize, bool, Instant);
+
+/// The row of a press that went down on an open confirm's buttons.
+pub(super) const CONFIRM_PRESS: usize = usize::MAX;
+
+/// The surface's state.
+pub struct WindowFlyout {
+    pub(super) kind: FlyoutKind,
+    pub(super) rows: Vec<FlyoutRow>,
+    pub(super) selected: Option<usize>,
+    pub(super) scroll: usize,
+    pub(super) close_hovered: bool,
+    pub(super) confirm: Option<RowConfirm>,
+    pub(super) style: BarStyle,
+    pub(super) press: Option<Press>,
+}
+
+impl WindowFlyout {
+    /// A surface of `rows`, the mark on `start_on` (else the first row that
+    /// takes it).
+    pub fn new(
+        kind: FlyoutKind,
+        rows: Vec<FlyoutRow>,
+        style: BarStyle,
+        start_on: Option<usize>,
+    ) -> WindowFlyout {
+        let mut flyout = WindowFlyout {
+            kind,
+            rows,
+            selected: None,
+            scroll: 0,
+            close_hovered: false,
+            confirm: None,
+            style,
+            press: None,
+        };
+        flyout.selected = start_on
+            .filter(|index| {
+                flyout
+                    .rows
+                    .get(*index)
+                    .is_some_and(FlyoutRow::is_selectable)
+            })
+            .or_else(|| flyout.next_selectable(0, 1));
+        flyout.reveal_selected();
+        flyout
+    }
+
+    pub fn kind(&self) -> FlyoutKind {
+        self.kind
+    }
+
+    /// New rows, as windows came and went or retitled: the mark, a press in
+    /// flight and an open confirm stay with their row's window or action
+    /// wherever it now sits; the mark of a row that went moves to the next.
+    pub fn set_rows(&mut self, rows: Vec<FlyoutRow>) {
+        let old = std::mem::replace(&mut self.rows, rows);
+        let moved = |index: usize| {
+            let row = old.get(index)?;
+            self.rows.iter().position(|fresh| fresh.is_same_row(row))
+        };
+        let selected = self.selected.and_then(moved);
+        let confirm = self.confirm.take().and_then(|confirm| {
+            Some(RowConfirm {
+                row: moved(confirm.row)?,
+                ..confirm
+            })
+        });
+        let press = self.press.and_then(|(row, close, at)| match row {
+            CONFIRM_PRESS => confirm.is_some().then_some((row, close, at)),
+            row => moved(row).map(|row| (row, close, at)),
+        });
+        let at = self.selected.unwrap_or(0);
+        self.confirm = confirm;
+        self.press = press;
+        self.selected = selected
+            .or_else(|| self.next_selectable(at.min(self.rows.len().saturating_sub(1)), 1))
+            .or_else(|| self.next_selectable(self.rows.len().saturating_sub(1), -1));
+        self.scroll = self
+            .scroll
+            .min(scrolling_rows(&self.rows).saturating_sub(1));
+        self.reveal_selected();
+    }
+
+    /// The window's size: the panel and its shadow margin.
+    pub fn size(&self) -> LogicalSize {
+        LogicalSize {
+            width: self.kind.width() + MARGIN * 2.0,
+            height: self.panel_height() + MARGIN * 2.0,
+        }
+    }
+
+    pub(super) fn panel_height(&self) -> f32 {
+        panel_height(&self.boxes())
+    }
+
+    /// Each shown row's index and box, in window DIPs.
+    pub(super) fn boxes(&self) -> Vec<(usize, LogicalRect)> {
+        let confirming = self.confirm.as_ref().map(|confirm| confirm.row);
+        row_boxes(&self.rows, self.kind.width(), self.scroll, confirming)
+            .into_iter()
+            .map(|(index, rect)| {
+                (
+                    index,
+                    LogicalRect {
+                        left: rect.left + MARGIN,
+                        top: rect.top + MARGIN,
+                        right: rect.right + MARGIN,
+                        bottom: rect.bottom + MARGIN,
+                    },
+                )
+            })
+            .collect()
+    }
+
+    /// The close button of a window row's box.
+    pub(super) fn close_box(row: LogicalRect) -> LogicalRect {
+        let middle = (row.top + row.bottom) / 2.0;
+        LogicalRect {
+            left: row.right - 6.0 - CLOSE_SIDE,
+            top: middle - CLOSE_SIDE / 2.0,
+            right: row.right - 6.0,
+            bottom: middle + CLOSE_SIDE / 2.0,
+        }
+    }
+
+    pub(super) fn hit(&self, position: LogicalPoint) -> Option<(usize, bool)> {
+        self.boxes().into_iter().find_map(|(index, rect)| {
+            let head = LogicalRect {
+                bottom: rect.top + ROW,
+                ..rect
+            };
+            rect.contains(position).then(|| {
+                let on_close = matches!(self.rows[index], FlyoutRow::Window { closable: true, .. })
+                    && Self::close_box(head).contains(position);
+                (index, on_close)
+            })
+        })
+    }
+
+    pub(super) fn next_selectable(&self, from: usize, step: isize) -> Option<usize> {
+        let mut index = from as isize;
+        while index >= 0 && (index as usize) < self.rows.len() {
+            if self.rows[index as usize].is_selectable() {
+                return Some(index as usize);
+            }
+            index += step;
+        }
+        None
+    }
+
+    /// Scroll so the marked row shows.
+    pub(super) fn reveal_selected(&mut self) {
+        let Some(selected) = self.selected else {
+            return;
+        };
+        let position = self.rows[..selected]
+            .iter()
+            .filter(|row| matches!(row, FlyoutRow::Window { .. } | FlyoutRow::App { .. }))
+            .count();
+        if position < self.scroll {
+            self.scroll = position;
+        } else if position >= self.scroll + super::rows::MOST_ROWS_SHOWN {
+            self.scroll = position + 1 - super::rows::MOST_ROWS_SHOWN;
+        }
+    }
+}

@@ -1,11 +1,13 @@
 //! The `config.ini` section classifier. A section's class comes from its name
 //! alone, ignoring ASCII case: the scalar `[look]`, `[colors]`, `[monitoring]`,
-//! and `[start]` sections, the bare `[launcher]` and named `[launcher.<name>]`
+//! `[start]`, `[window_list]` and `[hives]` sections, the bare `[launcher]` and named `[launcher.<name>]`
 //! entries, and monitor sections shaped `\\.\DISPLAY<digits>`. Any other name
 //! is unknown, never a preference for a monitor that does not exist.
 
 // -- Crate Imports --
+use super::hives::SECTION_HIVES;
 use super::look::{SECTION_COLORS, SECTION_LOOK, SECTION_START};
+use super::windows::SECTION_WINDOW_LIST;
 
 // ######################
 // # Section classifier #
@@ -29,6 +31,8 @@ pub(super) enum SectionClass {
     Colors,
     Monitoring,
     Start,
+    WindowList,
+    Hives,
     BareLauncher,
     NamedLauncher,
     Monitor,
@@ -48,6 +52,10 @@ pub(super) fn classify_section(name: &str) -> SectionClass {
         SectionClass::Monitoring
     } else if name.eq_ignore_ascii_case(SECTION_START) {
         SectionClass::Start
+    } else if name.eq_ignore_ascii_case(SECTION_WINDOW_LIST) {
+        SectionClass::WindowList
+    } else if name.eq_ignore_ascii_case(SECTION_HIVES) {
+        SectionClass::Hives
     } else if name.eq_ignore_ascii_case(SECTION_LAUNCHER) {
         SectionClass::BareLauncher
     } else if has_prefix_ignoring_ascii_case(name, LAUNCHER_SECTION_PREFIX) {

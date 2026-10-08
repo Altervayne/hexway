@@ -1,0 +1,259 @@
+//! The appbar negotiation: register and remove a window as an appbar, and the
+//! query, set and move sequence that reserves its band, skipped when a re-assert
+//! would change nothing.
+
+// -- Windows Imports --
+use windows::Win32::Foundation::{HWND, RECT};
+use windows::Win32::UI::Shell::{
+    ABE_BOTTOM, ABE_LEFT, ABE_RIGHT, ABE_TOP, ABM_NEW, ABM_QUERYPOS, ABM_REMOVE, ABM_SETPOS,
+    APPBARDATA, SHAppBarMessage,
+};
+use windows::Win32::UI::WindowsAndMessaging::{SWP_NOACTIVATE, SWP_NOZORDER, SetWindowPos};
+
+// -- Crate Imports --
+use super::appbar::AppbarPlacement;
+use super::monitor::ScreenRectangle;
+use super::reserved_messages::APPBAR_CALLBACK_MESSAGE;
+use super::window::WindowHandle;
+use super::window_state::window_state_mut;
+use crate::config::DockEdge;
+
+// ###################
+// # Reposition mode #
+// ###################
+
+/// Whether a reposition always commits, or stops when nothing would change.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum RepositionMode {
+    /// Registration, a new desired rectangle, or a renewal: always `ABM_SETPOS`.
+    Forced,
+    /// A re-assert after another appbar moved: skips `ABM_SETPOS` and the move
+    /// when the shell would grant the same rectangle the window already has.
+    IfChanged,
+}
+
+// ###############
+// # Negotiation #
+// ###############
+
+/// Run the query/set/move negotiation that reserves space and positions the
+/// window, returning the reserved rectangle. `placement` is a copy: no borrow of
+/// the window state is held across `SHAppBarMessage` or `SetWindowPos`, since
+/// both can dispatch nested messages that borrow the same state.
+pub(super) fn reposition_appbar(
+    window: HWND,
+    placement: AppbarPlacement,
+    mode: RepositionMode,
+) -> ScreenRectangle {
+    let thickness = edge_thickness(placement.edge, placement.desired);
+
+    let mut data = APPBARDATA {
+        cbSize: size_of::<APPBARDATA>() as u32,
+        hWnd: window,
+        uEdge: edge_to_appbar_edge(placement.edge),
+        rc: rect_from(placement.desired),
+        ..Default::default()
+    };
+
+    // SAFETY: a valid APPBARDATA. ABM_QUERYPOS adjusts `rc` to avoid other
+    // appbars.
+    unsafe {
+        SHAppBarMessage(ABM_QUERYPOS, &mut data);
+    }
+    let candidate = granted_candidate(screen_rectangle_from(data.rc), placement.edge, thickness);
+    let window_rectangle = WindowHandle::from_raw(window).screen_bounds();
+    if mode == RepositionMode::IfChanged
+        && reservation_unchanged(candidate, placement.granted, window_rectangle)
+    {
+        return candidate;
+    }
+
+    data.rc = rect_from(candidate);
+    // SAFETY: a valid APPBARDATA; ABM_SETPOS commits the space.
+    unsafe {
+        SHAppBarMessage(ABM_SETPOS, &mut data);
+    }
+    let reserved = screen_rectangle_from(data.rc);
+    if let Some(stored) = window_state_mut(window).and_then(|state| state.appbar.as_mut()) {
+        stored.granted = Some(reserved);
+    }
+
+    if window_rectangle != reserved {
+        // SAFETY: a valid window; move it to the reserved rectangle.
+        unsafe {
+            let _ = SetWindowPos(
+                window,
+                None,
+                reserved.left,
+                reserved.top,
+                reserved.width(),
+                reserved.height(),
+                SWP_NOACTIVATE | SWP_NOZORDER,
+            );
+        }
+    }
+    reserved
+}
+
+/// The rectangle to ask the shell for: the queried rectangle, cut back to the
+/// bar's thickness from the docked edge. `ABM_QUERYPOS` only moves the edges
+/// that collide with other appbars, so the thickness is re-applied after it.
+fn granted_candidate(queried: ScreenRectangle, edge: DockEdge, thickness: i32) -> ScreenRectangle {
+    let mut candidate = queried;
+    match edge {
+        DockEdge::Top => candidate.bottom = candidate.top + thickness,
+        DockEdge::Bottom => candidate.top = candidate.bottom - thickness,
+        DockEdge::Left => candidate.right = candidate.left + thickness,
+        DockEdge::Right => candidate.left = candidate.right - thickness,
+    }
+    candidate
+}
+
+/// Whether a re-assert can stop: the shell would grant exactly what it granted
+/// last time, and the window still sits there.
+fn reservation_unchanged(
+    candidate: ScreenRectangle,
+    granted: Option<ScreenRectangle>,
+    window_rectangle: ScreenRectangle,
+) -> bool {
+    granted == Some(candidate) && window_rectangle == candidate
+}
+
+// ###########
+// # Helpers #
+// ###########
+
+/// Register `window` as an appbar with its callback message (`ABM_NEW`). False
+/// when the shell refuses: it is not ready, or the window is already registered.
+pub(super) fn register_appbar(window: HWND) -> bool {
+    let mut data = APPBARDATA {
+        cbSize: size_of::<APPBARDATA>() as u32,
+        hWnd: window,
+        uCallbackMessage: APPBAR_CALLBACK_MESSAGE,
+        ..Default::default()
+    };
+    // SAFETY: `data` names this window and the callback message.
+    unsafe { SHAppBarMessage(ABM_NEW, &mut data) != 0 }
+}
+
+/// Remove `window`'s appbar registration, releasing its space (`ABM_REMOVE`).
+pub(super) fn unregister_appbar(window: HWND) {
+    let mut data = APPBARDATA {
+        cbSize: size_of::<APPBARDATA>() as u32,
+        hWnd: window,
+        ..Default::default()
+    };
+    // SAFETY: `data` is a correctly sized APPBARDATA naming this window.
+    unsafe {
+        SHAppBarMessage(ABM_REMOVE, &mut data);
+    }
+}
+
+fn edge_to_appbar_edge(edge: DockEdge) -> u32 {
+    match edge {
+        DockEdge::Left => ABE_LEFT,
+        DockEdge::Top => ABE_TOP,
+        DockEdge::Right => ABE_RIGHT,
+        DockEdge::Bottom => ABE_BOTTOM,
+    }
+}
+
+fn edge_thickness(edge: DockEdge, rectangle: ScreenRectangle) -> i32 {
+    match edge {
+        DockEdge::Top | DockEdge::Bottom => rectangle.bottom - rectangle.top,
+        DockEdge::Left | DockEdge::Right => rectangle.right - rectangle.left,
+    }
+}
+
+fn rect_from(rectangle: ScreenRectangle) -> RECT {
+    RECT {
+        left: rectangle.left,
+        top: rectangle.top,
+        right: rectangle.right,
+        bottom: rectangle.bottom,
+    }
+}
+
+fn screen_rectangle_from(rectangle: RECT) -> ScreenRectangle {
+    ScreenRectangle {
+        left: rectangle.left,
+        top: rectangle.top,
+        right: rectangle.right,
+        bottom: rectangle.bottom,
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{granted_candidate, reservation_unchanged};
+    use crate::config::DockEdge;
+    use crate::platform::ScreenRectangle;
+
+    fn rectangle(left: i32, top: i32, right: i32, bottom: i32) -> ScreenRectangle {
+        ScreenRectangle {
+            left,
+            top,
+            right,
+            bottom,
+        }
+    }
+
+    /// What `ABM_QUERYPOS` might return on a 1920 x 1080 screen with a 48-pixel
+    /// taskbar already on the bottom edge.
+    const QUERIED: ScreenRectangle = ScreenRectangle {
+        left: 0,
+        top: 0,
+        right: 1920,
+        bottom: 1032,
+    };
+
+    #[test]
+    fn the_thickness_is_cut_from_the_docked_edge() {
+        assert_eq!(
+            granted_candidate(QUERIED, DockEdge::Top, 40),
+            rectangle(0, 0, 1920, 40)
+        );
+        assert_eq!(
+            granted_candidate(QUERIED, DockEdge::Bottom, 40),
+            rectangle(0, 992, 1920, 1032)
+        );
+        assert_eq!(
+            granted_candidate(QUERIED, DockEdge::Left, 40),
+            rectangle(0, 0, 40, 1032)
+        );
+        assert_eq!(
+            granted_candidate(QUERIED, DockEdge::Right, 40),
+            rectangle(1880, 0, 1920, 1032)
+        );
+    }
+
+    #[test]
+    fn an_unchanged_reservation_skips_the_renegotiation() {
+        let candidate = granted_candidate(QUERIED, DockEdge::Bottom, 40);
+        assert!(reservation_unchanged(candidate, Some(candidate), candidate));
+    }
+
+    #[test]
+    fn a_changed_candidate_renegotiates() {
+        let granted = rectangle(0, 1040, 1920, 1080);
+        let candidate = granted_candidate(QUERIED, DockEdge::Bottom, 40);
+        assert!(!reservation_unchanged(candidate, Some(granted), granted));
+    }
+
+    #[test]
+    fn a_window_off_its_reservation_renegotiates() {
+        let candidate = granted_candidate(QUERIED, DockEdge::Bottom, 40);
+        let moved = rectangle(0, 0, 1920, 40);
+        assert!(!reservation_unchanged(candidate, Some(candidate), moved));
+    }
+
+    #[test]
+    fn a_reservation_never_granted_renegotiates() {
+        let candidate = granted_candidate(QUERIED, DockEdge::Bottom, 40);
+        assert!(!reservation_unchanged(candidate, None, candidate));
+    }
+}

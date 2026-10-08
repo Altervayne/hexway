@@ -1,0 +1,147 @@
+//! Clicks on window buttons. What was in front is read at the press, before
+//! anything a press does can move the foreground (an open Start hides on the
+//! press). With a Hexway surface in front no window counts as active, so a
+//! click brings back the window that was in front before the surface opened
+//! instead of minimizing it; that window still orders the cycle. At the
+//! release the click table decides, and any activation runs first, before the
+//! open picker hides or anything slow happens, while the click's right to the
+//! foreground is fresh. Every switch or minimize a click asks arms the
+//! button's double-click guard, whatever Windows does with it.
+
+// -- Std Imports --
+use std::time::Instant;
+
+// -- Crate Imports --
+use super::AppState;
+use crate::app::windows::clicks::{
+    ButtonState, ClickAct, ClickInput, ClickStep, PressActive, PressSample, click_active,
+    click_steps, decide_click,
+};
+use crate::app::windows::grouping::ListSlot;
+use crate::app::windows::request_follow::ArrangeAct;
+use crate::app::windows::switch_rules::SwitchAttempt;
+use crate::platform::{Activation, WindowHandle, bring_forward, double_click_time, foreground};
+use crate::ui::WindowButtonHit;
+
+impl AppState {
+    /// What is in front now, as the click rules read it.
+    pub(super) fn press_active_now(&self) -> PressActive {
+        let model = &self.windows.model;
+        PressActive::from_foreground(
+            foreground(),
+            |bits| model.entry(bits).is_some_and(|entry| entry.is_listed()),
+            model.active().map(|entry| entry.bits()),
+        )
+    }
+
+    /// A press went down on a window button: remember what was in front.
+    pub(super) fn sample_window_press(&mut self, bar: WindowHandle, hit: WindowButtonHit) {
+        self.windows.press = Some(PressSample {
+            bar,
+            hit,
+            active: self.press_active_now(),
+        });
+    }
+
+    /// The slot a bar shows under `key`.
+    pub(super) fn slot_on(&self, bar: WindowHandle, key: u64) -> Option<ListSlot> {
+        self.windows
+            .slots_by_bar
+            .iter()
+            .find(|(window, _)| *window == bar)
+            .and_then(|(_, slots)| slots.iter().find(|slot| slot.key == key))
+            .cloned()
+    }
+
+    /// A click on a window button finished.
+    pub(super) fn on_window_button_click(
+        &mut self,
+        bar: WindowHandle,
+        hit: WindowButtonHit,
+        input: ClickInput,
+    ) {
+        let press = self.windows.press.take();
+        let active = click_active(press, &bar, hit, || self.press_active_now());
+        let key = match hit {
+            WindowButtonHit::Overflow => {
+                if self.flyout_open_for(bar, hit) {
+                    self.close_flyout(true);
+                } else {
+                    self.open_overflow_list(bar, active.previous);
+                }
+                return;
+            }
+            WindowButtonHit::Slot(key) => key,
+        };
+        let Some(slot) = self.slot_on(bar, key) else {
+            return;
+        };
+        let just_acted = self
+            .windows
+            .guard
+            .holds(key, Instant::now(), double_click_time());
+        let plan = decide_click(
+            ButtonState {
+                windows: &slot.windows,
+                starting: self
+                    .windows
+                    .starting
+                    .iter()
+                    .any(|(starting, _)| *starting == key),
+                just_activated: just_acted,
+                picker_open: self.flyout_open_for(bar, hit),
+            },
+            active,
+            input,
+        );
+        for step in click_steps(plan) {
+            if step.arms_guard() {
+                self.windows.guard.arm(key, Instant::now());
+            }
+            match step {
+                ClickStep::Activate(bits) => self.activate_window(bits, None),
+                ClickStep::HidePicker { give_focus_back } => self.close_flyout(give_focus_back),
+                ClickStep::Act(ClickAct::Minimize(bits)) => {
+                    self.close_flyout(false);
+                    if let Some(entry) = self.windows.model.entry(bits) {
+                        let window = entry.window();
+                        self.arrange(window, ArrangeAct::Minimize);
+                    }
+                }
+                ClickStep::Act(ClickAct::Launch { elevated }) => {
+                    self.close_flyout(false);
+                    self.launch_from_slot(&slot, elevated);
+                }
+                ClickStep::Act(ClickAct::OpenPicker) => {
+                    self.open_window_picker(bar, &slot, active.previous);
+                }
+                ClickStep::Act(ClickAct::Activate(_) | ClickAct::Nothing) => {}
+            }
+        }
+    }
+
+    /// Bring a window forward on behalf of the input being handled, arming
+    /// the double-click guard of `guard_key` whatever happens. A switch Windows
+    /// takes moves the active line at once; one it refuses shows only when
+    /// Windows flashes the window; a window gone since makes the list read
+    /// every window again.
+    pub(super) fn activate_window(&mut self, bits: isize, guard_key: Option<u64>) {
+        let Some(entry) = self.windows.model.entry(bits) else {
+            return;
+        };
+        let window = entry.window();
+        let now = Instant::now();
+        if let Some(key) = guard_key {
+            self.windows.guard.arm(key, now);
+        }
+        self.windows.last_attempt = Some(SwitchAttempt::new(bits, now));
+        match bring_forward(window) {
+            Activation::Activated => {
+                self.windows.model.came_forward(bits);
+                self.refresh_window_lists();
+            }
+            Activation::NotTaken => {}
+            Activation::Gone => self.reconcile_windows(),
+        }
+    }
+}

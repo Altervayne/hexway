@@ -9,7 +9,7 @@ use std::time::Duration;
 use windows::Win32::Graphics::DirectComposition::{IDCompositionAnimation, IDCompositionDevice};
 
 // -- Crate Imports --
-use super::motion::{Curve, Timing, constant_segment, curve};
+use super::motion::{Curve, Timing, constant_segment, curve, pulse_curve};
 use crate::render::Error;
 use crate::render::render_context::draw_error;
 
@@ -62,6 +62,17 @@ pub(in crate::render) fn animate_property(
     }
     let animation = build(device, &curve(from, to, timing))?;
     set_animation(&animation).map_err(draw_error)
+}
+
+/// A pulse from `rest` to `peak` and back, `cycles` times, ending at `rest`.
+pub(super) fn pulse_animation(
+    device: &IDCompositionDevice,
+    rest: f32,
+    peak: f32,
+    period: Duration,
+    cycles: u32,
+) -> Result<IDCompositionAnimation, Error> {
+    build(device, &pulse_curve(rest, peak, period, cycles))
 }
 
 /// A blink: on for `half_period`, off for the next, repeating, then steady on

@@ -15,17 +15,19 @@ use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 
 // -- Windows Imports --
-use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, HANDLE, WAIT_OBJECT_0};
+use windows::Win32::Foundation::{CloseHandle, ERROR_FILE_NOT_FOUND, HANDLE, WAIT_OBJECT_0};
 use windows::Win32::System::Threading::{
-    CREATE_NEW_CONSOLE, CREATE_NO_WINDOW, WaitForSingleObject,
+    CREATE_NEW_CONSOLE, CREATE_NO_WINDOW, GetProcessId, WaitForSingleObject,
 };
 use windows::Win32::UI::Shell::{
-    SEE_MASK_FLAG_NO_UI, SEE_MASK_NOASYNC, SHELLEXECUTEINFOW, ShellExecuteExW,
+    SEE_MASK_FLAG_NO_UI, SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW,
+    ShellExecuteExW,
 };
-use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+use windows::Win32::UI::WindowsAndMessaging::{AllowSetForegroundWindow, SW_SHOWNORMAL};
 use windows::core::{PCWSTR, w};
 
 // -- Crate Imports --
+use super::argument_quoter::quote_arguments;
 use super::environment::expand_environment_variables;
 use super::most_recent_error_code;
 
@@ -72,12 +74,12 @@ impl LaunchRequest {
 /// What a launch did.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LaunchOutcome {
-    Launched,
+    /// Started; with the new process's id, or `None` when the shell handed
+    /// the request to a process already running.
+    Launched { process_id: Option<u32> },
     /// The shell's or the system's error code. A cancelled elevation prompt
     /// is 1223.
-    Failed {
-        code: u32,
-    },
+    Failed { code: u32 },
 }
 
 // ##########
@@ -112,7 +114,9 @@ pub fn launch(request: &LaunchRequest) -> LaunchOutcome {
         ),
         LaunchWindow::Hidden => {
             match hidden_command(&target, &request.arguments, directory.as_deref()).spawn() {
-                Ok(_child) => LaunchOutcome::Launched,
+                Ok(child) => LaunchOutcome::Launched {
+                    process_id: Some(child.id()),
+                },
                 Err(error) => spawn_failure(&error),
             }
         }
@@ -125,7 +129,9 @@ pub fn launch(request: &LaunchRequest) -> LaunchOutcome {
                 command.current_dir(directory);
             }
             match command.spawn() {
-                Ok(_child) => LaunchOutcome::Launched,
+                Ok(child) => LaunchOutcome::Launched {
+                    process_id: Some(child.id()),
+                },
                 Err(error) => spawn_failure(&error),
             }
         }
@@ -180,7 +186,7 @@ pub fn launch_hidden_watched(request: &LaunchRequest) -> Result<HiddenProcess, u
         .map(|child| HiddenProcess { child })
         .map_err(|error| match spawn_failure(&error) {
             LaunchOutcome::Failed { code } => code,
-            LaunchOutcome::Launched => ERROR_FILE_NOT_FOUND.0,
+            LaunchOutcome::Launched { .. } => ERROR_FILE_NOT_FOUND.0,
         })
 }
 
@@ -209,8 +215,9 @@ fn launch_through_shell(
     let mut execute_info = SHELLEXECUTEINFOW {
         cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
         // `NOASYNC` is the documented choice on a thread that does not pump
-        // messages after the call returns.
-        fMask: SEE_MASK_FLAG_NO_UI | SEE_MASK_NOASYNC,
+        // messages after the call returns. The process handle names the new
+        // process, so it may bring its window forward.
+        fMask: SEE_MASK_FLAG_NO_UI | SEE_MASK_NOASYNC | SEE_MASK_NOCLOSEPROCESS,
         lpVerb: verb,
         lpFile: PCWSTR(file_wide.as_ptr()),
         lpParameters: if parameters.is_empty() {
@@ -228,10 +235,33 @@ fn launch_through_shell(
     // NUL-terminated wide string that outlives the call, and the owner window is
     // null. On failure the shell sets the thread's last-error.
     match unsafe { ShellExecuteExW(&mut execute_info) } {
-        Ok(()) => LaunchOutcome::Launched,
+        Ok(()) => LaunchOutcome::Launched {
+            process_id: take_launched_process(execute_info.hProcess),
+        },
         Err(_) => LaunchOutcome::Failed {
             code: most_recent_error_code(),
         },
+    }
+}
+
+/// The id of the process a shell launch started, allowed to take the
+/// foreground so its first window can come forward; the handle is closed
+/// here. `None` when
+/// the shell handed the launch to a running process.
+fn take_launched_process(process: HANDLE) -> Option<u32> {
+    if process.is_invalid() || process.0.is_null() {
+        return None;
+    }
+    // SAFETY: the handle the shell returned for this launch, read and closed
+    // once; the grant names that one process.
+    unsafe {
+        let process_id = GetProcessId(process);
+        let _ = CloseHandle(process);
+        if process_id == 0 {
+            return None;
+        }
+        let _ = AllowSetForegroundWindow(process_id);
+        Some(process_id)
     }
 }
 
@@ -258,129 +288,4 @@ fn wide(text: &str) -> Vec<u16> {
         .encode_wide()
         .chain(std::iter::once(0))
         .collect()
-}
-
-// ##########
-// # Quoter #
-// ##########
-
-/// Join arguments into one command line that the Microsoft C runtime splits
-/// back into the same arguments: an argument is quoted when it is empty or holds
-/// a space or a tab, a quote inside it is escaped, and backslashes are doubled
-/// only where a quote follows them.
-pub(super) fn quote_arguments(arguments: &[String]) -> String {
-    let mut line = String::new();
-    for (index, argument) in arguments.iter().enumerate() {
-        if index > 0 {
-            line.push(' ');
-        }
-        let quoted = argument.is_empty() || argument.contains([' ', '\t']);
-        if quoted {
-            line.push('"');
-        }
-        let mut backslashes = 0;
-        for character in argument.chars() {
-            if character == '\\' {
-                backslashes += 1;
-            } else {
-                if character == '"' {
-                    line.extend(std::iter::repeat_n('\\', backslashes + 1));
-                }
-                backslashes = 0;
-            }
-            line.push(character);
-        }
-        if quoted {
-            line.extend(std::iter::repeat_n('\\', backslashes));
-            line.push('"');
-        }
-    }
-    line
-}
-
-// #########
-// # Tests #
-// #########
-
-#[cfg(test)]
-mod tests {
-    use super::quote_arguments;
-    use windows::Win32::Foundation::{HLOCAL, LocalFree};
-    use windows::Win32::UI::Shell::CommandLineToArgvW;
-    use windows::core::PCWSTR;
-
-    fn quoted(arguments: &[&str]) -> String {
-        let owned: Vec<String> = arguments
-            .iter()
-            .map(|argument| (*argument).to_owned())
-            .collect();
-        quote_arguments(&owned)
-    }
-
-    #[test]
-    fn plain_arguments_are_joined_as_they_are() {
-        assert_eq!(quoted(&["/r", "/t", "0"]), "/r /t 0");
-        assert_eq!(quoted(&[]), "");
-        assert_eq!(quoted(&[r"a\\b"]), r"a\\b");
-    }
-
-    #[test]
-    fn the_documented_examples_round_trip() {
-        // The inverses of the parsing table in the C runtime's documentation.
-        assert_eq!(quoted(&["a b c", "d", "e"]), r#""a b c" d e"#);
-        assert_eq!(quoted(&[r#"ab"c"#, "\\", "d"]), r#"ab\"c \ d"#);
-        assert_eq!(quoted(&[r"a\\\b", "de fg", "h"]), r#"a\\\b "de fg" h"#);
-        assert_eq!(quoted(&[r#"a\"b"#, "c", "d"]), r#"a\\\"b c d"#);
-        assert_eq!(quoted(&[r"a\\b c", "d", "e"]), r#""a\\b c" d e"#);
-    }
-
-    #[test]
-    fn empty_arguments_and_trailing_backslashes_survive_quoting() {
-        assert_eq!(quoted(&["", "x"]), r#""" x"#);
-        assert_eq!(quoted(&[r"C:\Program Files\"]), r#""C:\Program Files\\""#);
-        assert_eq!(quoted(&["tab\there"]), "\"tab\there\"");
-    }
-
-    /// The arguments Windows splits `line` into, after a program name.
-    fn split_by_windows(line: &str) -> Vec<String> {
-        let full: Vec<u16> = format!("program.exe {line}")
-            .encode_utf16()
-            .chain(Some(0))
-            .collect();
-        let mut count = 0i32;
-        // SAFETY: `full` is NUL-terminated and outlives the call; the returned
-        // array is read within its count, then freed once.
-        unsafe {
-            let arguments = CommandLineToArgvW(PCWSTR(full.as_ptr()), &mut count);
-            assert!(!arguments.is_null());
-            let split = (1..count as usize)
-                .map(|index| String::from_utf16_lossy((*arguments.add(index)).as_wide()))
-                .collect();
-            LocalFree(Some(HLOCAL(arguments.cast())));
-            split
-        }
-    }
-
-    #[test]
-    fn random_arguments_round_trip_through_the_windows_splitter() {
-        let alphabet = ['a', ' ', '\t', '"', '\\', '\u{E9}', 'b', '\n'];
-        let mut seed = 0x9E37_79B9_u32;
-        let mut next = move || {
-            seed ^= seed << 13;
-            seed ^= seed >> 17;
-            seed ^= seed << 5;
-            seed as usize
-        };
-        for _ in 0..20_000 {
-            let arguments: Vec<String> = (0..1 + next() % 4)
-                .map(|_| {
-                    (0..next() % 7)
-                        .map(|_| alphabet[next() % alphabet.len()])
-                        .collect()
-                })
-                .collect();
-            let line = quote_arguments(&arguments);
-            assert_eq!(split_by_windows(&line), arguments, "{line:?}");
-        }
-    }
 }

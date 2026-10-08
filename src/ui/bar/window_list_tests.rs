@@ -1,0 +1,128 @@
+//! The window list's layout on every form, aesthetic, density, edge and width:
+//! buttons inside their container and the band, never over a fixed module or
+//! one another, hit areas disjoint and holding their buttons, the run the same
+//! with or without the list (the fixed modules never move for it), an overflow
+//! tile when the run fills, and nothing at all when not even the tile fits.
+
+// -- Crate Imports --
+use super::layout::{LayoutModule, lay_out};
+use super::layout_tests::{bar_size, every_spec, inside, lay_out_default};
+use super::spec::{BarSpec, ModuleKind};
+use super::window_list::{FitMode, OVERFLOW_KEY, WindowListInput};
+use crate::render::{LogicalRect, LogicalSize};
+
+pub(super) fn lay_out_with_list(
+    spec: &BarSpec,
+    size: LogicalSize,
+    slots: usize,
+) -> super::layout::BarLayout {
+    let start = [
+        LayoutModule {
+            kind: ModuleKind::StartButton,
+            interactive: true,
+        },
+        LayoutModule {
+            kind: ModuleKind::WindowList,
+            interactive: true,
+        },
+    ];
+    let end = [
+        LayoutModule {
+            kind: ModuleKind::Telemetry,
+            interactive: false,
+        },
+        LayoutModule {
+            kind: ModuleKind::Clock,
+            interactive: false,
+        },
+    ];
+    let input = WindowListInput {
+        keys: (1..=slots as u64).collect(),
+        mode: Some(FitMode::Adaptive),
+    };
+    lay_out(spec, size, &start, &end, &input)
+}
+
+fn overlap(first: LogicalRect, second: LogicalRect) -> bool {
+    const TOLERANCE: f32 = 1e-3;
+    first.left < second.right - TOLERANCE
+        && second.left < first.right - TOLERANCE
+        && first.top < second.bottom - TOLERANCE
+        && second.top < first.bottom - TOLERANCE
+}
+
+#[test]
+fn buttons_sit_in_the_band_apart_from_everything_with_disjoint_hits() {
+    for spec in every_spec() {
+        for (width, height) in [(1920.0, 1080.0), (819.0, 614.0)] {
+            let size = bar_size(&spec, width, height);
+            for slots in [1, 5, 60] {
+                let layout = lay_out_with_list(&spec, size, slots);
+                for (index, element) in layout.elements.iter().enumerate() {
+                    let container = layout.containers[element.container].bounds;
+                    assert!(inside(element.visual, container), "{spec:?} {element:?}");
+                    if let Some(hit) = element.hit {
+                        assert!(inside(element.visual, hit), "{spec:?} {element:?}");
+                    }
+                    for other in &layout.elements[index + 1..] {
+                        assert!(!overlap(element.visual, other.visual), "{spec:?} {slots}");
+                        if let (Some(hit), Some(other_hit)) = (element.hit, other.hit) {
+                            assert!(!overlap(hit, other_hit), "{spec:?} {slots}");
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn the_fixed_modules_never_move_for_the_list() {
+    for spec in every_spec() {
+        let size = bar_size(&spec, 1920.0, 1080.0);
+        let without = lay_out_default(&spec, size);
+        let with = lay_out_with_list(&spec, size, 60);
+        let fixed = |layout: &super::layout::BarLayout| {
+            layout
+                .elements
+                .iter()
+                .filter(|element| element.kind != ModuleKind::WindowList)
+                .map(|element| element.visual)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(fixed(&without), fixed(&with), "{spec:?}");
+    }
+}
+
+#[test]
+fn a_full_run_ends_in_an_overflow_tile_holding_the_rest() {
+    for spec in every_spec() {
+        let size = bar_size(&spec, 1920.0, 1080.0);
+        let layout = lay_out_with_list(&spec, size, 200);
+        let buttons: Vec<u64> = layout
+            .elements
+            .iter()
+            .filter(|element| element.kind == ModuleKind::WindowList)
+            .map(|element| element.path.item)
+            .collect();
+        assert!(buttons.len() < 200, "{spec:?}");
+        assert_eq!(buttons.last(), Some(&OVERFLOW_KEY), "{spec:?}");
+    }
+}
+
+#[test]
+fn a_tiny_run_shows_no_list_rather_than_half_a_tile() {
+    for spec in every_spec() {
+        let size = bar_size(&spec, 280.0, 120.0);
+        let layout = lay_out_with_list(&spec, size, 3);
+        let band = LogicalRect {
+            left: 0.0,
+            top: 0.0,
+            right: size.width,
+            bottom: size.height,
+        };
+        for element in &layout.elements {
+            assert!(inside(element.visual, band), "{spec:?} {element:?}");
+        }
+    }
+}

@@ -1,0 +1,132 @@
+//! The per-window state the window procedure keeps behind `GWLP_USERDATA`: the
+//! window's role, its appbar placement and re-assert budget, and the mouse
+//! capture and leave tracking.
+
+// -- Windows Imports --
+use windows::Win32::Foundation::HWND;
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent,
+};
+use windows::Win32::UI::WindowsAndMessaging::{
+    GWLP_USERDATA, GetWindowLongPtrW, SetWindowLongPtrW,
+};
+
+// -- Crate Imports --
+use super::appbar::AppbarPlacement;
+use super::reassert_budget::ReassertBudget;
+use super::window_roles::WindowRole;
+
+// ################
+// # Window state #
+// ################
+
+/// Per-window data the window procedure needs, owned through `GWLP_USERDATA` and
+/// freed at `WM_NCDESTROY`.
+pub(super) struct WindowState {
+    pub(super) role: WindowRole,
+    pub(super) appbar: Option<AppbarPlacement>,
+    /// Whether an appbar re-assert is already posted and not yet run, so a burst
+    /// of layout notifications posts it once.
+    pub(super) appbar_reassert_pending: bool,
+    pub(super) appbar_reassert_budget: ReassertBudget,
+    /// Whether a one-shot `WM_MOUSELEAVE` request is currently outstanding, so a
+    /// stream of moves arms the tracking exactly once instead of every message.
+    mouse_leave_armed: bool,
+}
+
+/// Allocate the per-window state and store its pointer in `GWLP_USERDATA`.
+pub(super) fn attach_window_state(window: HWND, role: WindowRole) {
+    let state = Box::new(WindowState {
+        role,
+        appbar: None,
+        appbar_reassert_pending: false,
+        appbar_reassert_budget: ReassertBudget::default(),
+        mouse_leave_armed: false,
+    });
+    let state_pointer = Box::into_raw(state);
+    // SAFETY: a valid handle; we store the box pointer the procedure reads back.
+    unsafe {
+        SetWindowLongPtrW(window, GWLP_USERDATA, state_pointer as isize);
+    }
+}
+
+/// Whether `window` is the hidden host.
+pub(super) fn is_host_window(window: HWND) -> bool {
+    window_role(window) == Some(WindowRole::Host)
+}
+
+/// What `window` is for, once its state is attached.
+pub(super) fn window_role(window: HWND) -> Option<WindowRole> {
+    window_state_mut(window).map(|state| state.role)
+}
+
+/// Borrow the per-window state for a window, if it has been attached.
+pub(super) fn window_state_mut(window: HWND) -> Option<&'static mut WindowState> {
+    // SAFETY: `GWLP_USERDATA` holds the `Box<WindowState>` pointer from
+    // `attach_window_state`, valid until `WM_NCDESTROY`. The UI thread is
+    // single-threaded, so the borrow does not alias another live borrow.
+    let pointer = unsafe { GetWindowLongPtrW(window, GWLP_USERDATA) } as *mut WindowState;
+    if pointer.is_null() {
+        None
+    } else {
+        Some(unsafe { &mut *pointer })
+    }
+}
+
+// #################
+// # Mouse capture #
+// #################
+
+/// Take the mouse capture on a left press. Without it, a press whose release
+/// lands off the bar never delivers `WM_LBUTTONUP` and the pressed state sticks.
+pub(super) fn capture_mouse(window: HWND) {
+    // SAFETY: a valid handle owned by this thread; capture is released on the
+    // matching button-up.
+    unsafe {
+        SetCapture(window);
+    }
+}
+
+/// Release the capture taken on press, on the matching left release.
+pub(super) fn release_mouse_capture() {
+    // SAFETY: releases this thread's mouse capture, if any is held.
+    unsafe {
+        let _ = ReleaseCapture();
+    }
+}
+
+// ########################
+// # Mouse-leave tracking #
+// ########################
+
+/// Arm the one-shot `WM_MOUSELEAVE` notification for `window`, unless it is
+/// already outstanding. Win32 sends no leave message on its own; each
+/// `TrackMouseEvent(TME_LEAVE)` request fires exactly once and disarms, so the
+/// flag lets a stream of moves spend the syscall only when re-arming is needed.
+pub(super) fn arm_mouse_leave_tracking(window: HWND) {
+    let Some(state) = window_state_mut(window) else {
+        return;
+    };
+    if state.mouse_leave_armed {
+        return;
+    }
+
+    let mut tracking = TRACKMOUSEEVENT {
+        cbSize: size_of::<TRACKMOUSEEVENT>() as u32,
+        dwFlags: TME_LEAVE,
+        hwndTrack: window,
+        dwHoverTime: 0,
+    };
+    // SAFETY: `tracking` is correctly sized and names this window; the request
+    // registers a single pending leave notification.
+    let requested = unsafe { TrackMouseEvent(&mut tracking) };
+    state.mouse_leave_armed = requested.is_ok();
+}
+
+/// Clear the armed flag when the one-shot leave notification fires, so the next
+/// move re-arms tracking.
+pub(super) fn disarm_mouse_leave_tracking(window: HWND) {
+    if let Some(state) = window_state_mut(window) {
+        state.mouse_leave_armed = false;
+    }
+}

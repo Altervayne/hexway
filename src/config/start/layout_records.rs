@@ -200,7 +200,11 @@ pub(in crate::config) fn read_tile(
 
 /// Report every key the class does not know, the icon keys counting as known,
 /// and check the icon keys' values.
-fn report_known_keys(section: &IniSection, keys: &[&str], sink: &mut StartRecordSink<'_>) {
+pub(in crate::config) fn report_known_keys(
+    section: &IniSection,
+    keys: &[&str],
+    sink: &mut StartRecordSink<'_>,
+) {
     let known: Vec<&str> = keys.iter().chain(ICON_KEYS.iter()).copied().collect();
     report_unknown_keys(section, &known, sink.diagnostics);
     check_icon_keys(section, sink.diagnostics);

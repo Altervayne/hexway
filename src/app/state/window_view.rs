@@ -1,0 +1,218 @@
+//! Each bar's window list, made from the model: which windows belong on which
+//! bar (its own screen's by default, with windows on a screen that has no bar
+//! going to the main bar), the pins shown first, grouping, and what each
+//! button shows (icon, title, count, active, attention). A bar repaints only
+//! when what it draws changed; while one of Hexway's own surfaces is in front
+//! no button is active, so the active line fades.
+
+// -- Std Imports --
+use std::time::Duration;
+
+// -- Crate Imports --
+use super::AppState;
+use crate::app::windows::app_lookup::pin_holds;
+use crate::app::windows::bar_place::{BarPlace, initial_of, pin_icon, pin_name, program_name};
+use crate::app::windows::grouping::{ListRules, ListSlot, list_slots};
+use crate::app::windows::identity::program_path;
+use crate::app::windows::model::WindowEntry;
+use crate::config::{PinRecord, WindowButtons};
+use crate::platform::{Foreground, foreground};
+use crate::render::DpiScale;
+use crate::ui::{IconOf, WindowListView, WindowSlot};
+
+/// How long a launch from a slot waits for its window before the slot stops
+/// showing it as starting.
+pub(super) const STARTING_WAIT: Duration = Duration::from_secs(15);
+
+impl AppState {
+    /// The device name of the main bar's screen: the one primary at startup
+    /// when it has a bar, else the first bar's.
+    pub(super) fn main_bar_device(&self) -> Option<String> {
+        self.default_bar_monitor
+            .as_ref()
+            .filter(|name| {
+                self.bars
+                    .iter()
+                    .any(|bar| bar.monitor_device_name.eq_ignore_ascii_case(name))
+            })
+            .cloned()
+            .or_else(|| self.bars.first().map(|bar| bar.monitor_device_name.clone()))
+    }
+
+    /// Make every bar's list again, and repaint the bars whose list changed.
+    pub(super) fn refresh_window_lists(&mut self) {
+        self.windows
+            .starting
+            .retain(|(_, at)| at.elapsed() < STARTING_WAIT);
+        let pins: Vec<PinRecord> = self.settings.session.store().pins().to_vec();
+        let effective = self.settings.effective.window_list;
+        let main = self.main_bar_device().unwrap_or_default();
+        let surface_in_front = matches!(foreground(), Foreground::Hexway);
+        let bar_screens: Vec<String> = self
+            .bars
+            .iter()
+            .map(|bar| bar.monitor_device_name.clone())
+            .collect();
+        let mut slots_by_bar = Vec::with_capacity(self.bars.len());
+        let mut views = Vec::with_capacity(self.bars.len());
+        for bar in &self.bars {
+            let place = BarPlace {
+                screen: &bar.monitor_device_name,
+                main: &main,
+                bar_screens: &bar_screens,
+                scope: self
+                    .settings
+                    .config_file
+                    .screen_section(&bar.monitor_device_name)
+                    .and_then(|section| section.window_scope)
+                    .unwrap_or(effective.scope),
+            };
+            let pin_ids: Vec<String> = if place.shows_pins(effective.show_pins) {
+                pins.iter().map(|pin| pin.id.clone()).collect()
+            } else {
+                Vec::new()
+            };
+            let lookup = &self.windows.lookup;
+            let on_this_bar = |entry: &WindowEntry| place.lists(entry.reading.screen.as_deref());
+            let pin_of =
+                |entry: &WindowEntry| pins.iter().position(|pin| pin_holds(pin, entry, lookup));
+            let rules = ListRules {
+                grouping: effective.grouping,
+                pins: &pin_ids,
+                on_this_bar: &on_this_bar,
+                pin_of: &pin_of,
+            };
+            let slots = list_slots(&self.windows.model, &rules);
+            let spec = bar.spec.ui_spec();
+            // What the bar draws decides what can repaint it: a bar of icons
+            // never repaints for a title.
+            let buttons = if spec.is_wide() {
+                WindowButtons::Labels
+            } else if spec.edge.is_horizontal() {
+                effective.buttons
+            } else {
+                WindowButtons::Icons
+            };
+            let view = WindowListView {
+                slots: slots
+                    .iter()
+                    .map(|slot| self.slot_view(slot, &pins, spec.is_wide(), surface_in_front))
+                    .collect(),
+                buttons: Some(buttons),
+            };
+            slots_by_bar.push((bar.handle, slots));
+            views.push(view);
+        }
+        let unseen = self
+            .windows
+            .model
+            .entries()
+            .iter()
+            .filter(|entry| entry.attention && entry.is_listed())
+            .filter(|entry| {
+                !slots_by_bar
+                    .iter()
+                    .flat_map(|(_, slots)| slots)
+                    .any(|slot: &ListSlot| slot.windows.contains(&entry.bits()))
+            })
+            .count();
+        self.windows.slots_by_bar = slots_by_bar;
+        let mut wanted_icons = Vec::new();
+        for (bar, view) in self.bars.iter_mut().zip(views) {
+            let attention_changed = bar.bar.set_start_attention(unseen);
+            if bar.bar.set_window_list(view) || attention_changed {
+                bar.handle.invalidate_all();
+            }
+            wanted_icons.extend(
+                bar.bar
+                    .wanted_window_icons(DpiScale::from_dots_per_inch(bar.dpi)),
+            );
+        }
+        self.windows.bar_icon_keys = wanted_icons.iter().map(|request| request.key).collect();
+        self.request_icons(wanted_icons);
+        self.refresh_open_flyout();
+    }
+
+    /// The name of a slot's app: the installed app's, the pin's, else the
+    /// program's file name.
+    pub(super) fn slot_app_name(&self, slot: &ListSlot) -> String {
+        let pins = self.settings.session.store().pins();
+        let entry = slot
+            .windows
+            .first()
+            .and_then(|bits| self.windows.model.entry(*bits));
+        entry
+            .and_then(|entry| self.windows.lookup.app_of(entry))
+            .map(|app| app.display_name.clone())
+            .or_else(|| slot.pin.and_then(|index| pins.get(index)).map(pin_name))
+            .or_else(|| entry.map(|entry| program_name(program_path(entry))))
+            .unwrap_or_default()
+    }
+
+    /// What one slot's button shows. `surface_in_front` keeps every button
+    /// from showing as active.
+    pub(super) fn slot_view(
+        &self,
+        slot: &ListSlot,
+        pins: &[PinRecord],
+        wide: bool,
+        surface_in_front: bool,
+    ) -> WindowSlot {
+        let model = &self.windows.model;
+        let entries: Vec<&WindowEntry> = slot
+            .windows
+            .iter()
+            .filter_map(|bits| model.entry(*bits))
+            .collect();
+        let pin = slot.pin.and_then(|index| pins.get(index));
+        let app = entries
+            .first()
+            .and_then(|entry| self.windows.lookup.app_of(entry));
+        let in_front = entries.iter().find(|entry| {
+            model
+                .active()
+                .is_some_and(|active| active.bits() == entry.bits())
+        });
+        let recent = entries.iter().max_by_key(|entry| entry.last_active);
+        let shown = in_front.or(recent).copied();
+        let app_name = app
+            .map(|app| app.display_name.clone())
+            .or_else(|| pin.and_then(|pin| pin.label.clone()));
+        let label = match shown {
+            Some(entry) if wide && entries.len() > 1 => app_name
+                .clone()
+                .unwrap_or_else(|| entry.reading.title.clone()),
+            Some(entry) => entry.reading.title.clone(),
+            None => app_name
+                .clone()
+                .or_else(|| pin.map(pin_name))
+                .unwrap_or_default(),
+        };
+        let icon = app
+            .map(|app| IconOf::App(app.parsing_name.clone()))
+            .or_else(|| pin.map(pin_icon))
+            .or_else(|| {
+                entries
+                    .first()
+                    .map(|entry| program_path(entry))
+                    .filter(|path| !path.is_empty())
+                    .map(|path| IconOf::Path(path.to_owned()))
+            });
+        WindowSlot {
+            key: slot.key,
+            icon,
+            initial: initial_of(&app_name.unwrap_or_else(|| label.clone())),
+            label,
+            windows: entries.len(),
+            active: in_front.is_some() && !surface_in_front,
+            attention: entries.iter().any(|entry| entry.attention),
+            hung: entries.len() == 1 && entries[0].reading.flags.hung,
+            starting: entries.is_empty()
+                && self
+                    .windows
+                    .starting
+                    .iter()
+                    .any(|(key, at)| *key == slot.key && at.elapsed() < STARTING_WAIT),
+        }
+    }
+}

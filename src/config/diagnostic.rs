@@ -123,9 +123,9 @@ pub(super) enum DiagnosticKind {
         maximum: String,
         used: String,
     },
-    /// A Start record (`[tile.x]` and the like) in `config.ini`, where it is
-    /// never read.
-    StartRecordInConfigFile {
+    /// A record (`[tile.x]`, `[pin.x]`, `[hive.x]` and the like) in
+    /// `config.ini`, where it is never read.
+    RecordInConfigFile {
         name: String,
     },
     /// A problem with one Start record in `settings.ini`.
@@ -165,7 +165,7 @@ impl DiagnosticKind {
             | DiagnosticKind::LauncherWithoutTarget { .. }
             | DiagnosticKind::InvalidValue { .. }
             | DiagnosticKind::ValueOutOfRange { .. }
-            | DiagnosticKind::StartRecordInConfigFile { .. }
+            | DiagnosticKind::RecordInConfigFile { .. }
             | DiagnosticKind::StartRecord { .. }
             | DiagnosticKind::AccentRefused { .. } => false,
         }

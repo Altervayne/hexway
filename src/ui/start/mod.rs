@@ -43,6 +43,7 @@ mod run_dialog;
 mod target;
 mod tile_face;
 mod tiles;
+mod window_results;
 
 // -- Std Imports --
 use std::time::{Duration, Instant};
@@ -52,6 +53,7 @@ use crate::config::{BarStyle, DockEdge, StartLayout};
 use crate::render::{LogicalRect, LogicalSize, MotionScale};
 use catalog::ResultLine;
 use confirm::Confirm;
+pub(in crate::ui) use confirm::Arming;
 use edit::Arrange;
 use motion::Motion;
 use query::Query;
@@ -61,7 +63,9 @@ pub use apps::{AppList, StartApp};
 pub use commands::{
     AskAnswer, AskLine, BandItem, CommandContent, CommandKind, RunAsk, StartCommand,
 };
-pub use content::{StartActionEntry, StartContent, StartPlacement, StartSeam, TileStatus};
+pub use content::{
+    StartActionEntry, StartContent, StartPlacement, StartSeam, StartWindow, TileStatus,
+};
 pub use draw::{LIFT_MARGIN, StartPainter, draw_start_shadow};
 pub use edit::{Landing, Rendition};
 pub use events::{
@@ -70,6 +74,7 @@ pub use events::{
 };
 pub use geometry::START_SIZE;
 pub use icons::{IconOf, IconRequest, page_icon_requests};
+pub(crate) use icons::icon_key;
 pub use tile_face::PictureFit;
 
 // #########
@@ -84,6 +89,7 @@ pub struct Start {
     statuses: Vec<(String, TileStatus)>,
     actions: Vec<StartActionEntry>,
     apps: AppList,
+    windows: Vec<StartWindow>,
     user_name: String,
     seam: Option<StartSeam>,
     flush_edge: Option<DockEdge>,
@@ -127,6 +133,7 @@ impl Start {
             statuses: Vec::new(),
             actions: Vec::new(),
             apps: AppList::default(),
+            windows: Vec::new(),
             user_name,
             seam: None,
             flush_edge: None,
@@ -164,7 +171,9 @@ impl Start {
             lock_layout,
             lock_layout_in_config,
             commands,
+            windows,
         } = content;
+        self.windows = windows;
         self.runs.commands = commands;
         self.runs.ask = None;
         self.picker.open = None;

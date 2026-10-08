@@ -15,6 +15,7 @@ use crate::error::Error;
 impl AppState {
     /// Renew every bar's reservation, scheduling the one retry if any refused.
     pub(super) fn renew_after_shell_restart(&mut self) {
+        self.renew_window_tracking();
         if self.renew_every_reservation().is_ok() {
             return;
         }

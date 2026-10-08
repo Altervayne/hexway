@@ -48,11 +48,16 @@ pub enum SystemEvent {
     /// The shell reported a change to the folders app shortcuts live in: an
     /// install or an uninstall.
     AppsFolderChanged,
+    /// Other processes' windows changed: the window dirty set has entries.
+    WindowsChanged,
+    /// A window list surface lost activation. Kept as a pending event so a
+    /// loss that lands inside a handler call is still heard.
+    FlyoutDeactivated,
 }
 
 impl SystemEvent {
     /// Every event, in delivery order.
-    const ALL: [SystemEvent; 9] = [
+    const ALL: [SystemEvent; 11] = [
         SystemEvent::ShellRestarted,
         SystemEvent::DisplayChanged,
         SystemEvent::WatchedFilesChanged,
@@ -62,6 +67,8 @@ impl SystemEvent {
         SystemEvent::MotionSettingChanged,
         SystemEvent::PopupDeactivated,
         SystemEvent::AppsFolderChanged,
+        SystemEvent::WindowsChanged,
+        SystemEvent::FlyoutDeactivated,
     ];
 
     pub(super) fn bit(self) -> u16 {
@@ -75,6 +82,8 @@ impl SystemEvent {
             SystemEvent::MotionSettingChanged => 1 << 6,
             SystemEvent::PopupDeactivated => 1 << 7,
             SystemEvent::AppsFolderChanged => 1 << 8,
+            SystemEvent::WindowsChanged => 1 << 9,
+            SystemEvent::FlyoutDeactivated => 1 << 10,
         }
     }
 

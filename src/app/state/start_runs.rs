@@ -5,6 +5,7 @@
 
 // -- Crate Imports --
 use super::AppState;
+use crate::app::windows::grouping::text_key;
 use crate::config::{TileTarget, launcher_named};
 use crate::platform::{LaunchRequest, LaunchWindow, copy_text};
 use crate::ui::{StartRun, WidgetAction};
@@ -32,8 +33,22 @@ impl AppState {
                 self.start_routine(&id);
             }
             StartRun::Command { target, label } => self.run_quick_command(&target, &label),
-            StartRun::Open { target, label, .. } => {
+            StartRun::SwitchTo(window) => self.activate_window(window as isize, None),
+            StartRun::NewWindow(app) => self.launch_start_app_again(app),
+            StartRun::Open { target, .. } if self.running_window_of(&target).is_some() => {
+                if let Some(window) = self.running_window_of(&target) {
+                    self.activate_window(window, None);
+                }
+            }
+            StartRun::Open {
+                target,
+                label,
+                record,
+            } => {
                 if let Some(request) = self.request_for(&target) {
+                    if let Some(pin) = record.as_deref().and_then(|record| record.strip_prefix("pin.")) {
+                        self.note_starting(text_key(&format!("pin:{pin}")));
+                    }
                     self.note_app_opened(&target);
                     self.runs.history.record(target.clone());
                     self.request_launch(&label, request);
@@ -59,7 +74,7 @@ impl AppState {
 
     /// The launch a tile's target makes, or `None` for what this build does
     /// not launch.
-    fn request_for(&self, target: &TileTarget) -> Option<LaunchRequest> {
+    pub(super) fn request_for(&self, target: &TileTarget) -> Option<LaunchRequest> {
         match target {
             TileTarget::App(parsing_name) => Some(LaunchRequest::open(format!(
                 "shell:AppsFolder\\{parsing_name}"

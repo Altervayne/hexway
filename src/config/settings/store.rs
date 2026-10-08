@@ -11,6 +11,7 @@ use super::operation::{Change, StoreOperation};
 use super::section_class::{SECTION_HEXWAY, SettingsSection, classify_settings_section};
 use crate::config::decode::{DecodedLine, DecodedText, TextEncoding, decode};
 use crate::config::diagnostic::{Diagnostic, DiagnosticKind};
+use crate::config::hives::read_hives_section;
 use crate::config::ini::{IniDocument, parse};
 use crate::config::look::{
     LayerSource, LookLayer, read_colors_section, read_look_section, read_start_section,
@@ -18,6 +19,7 @@ use crate::config::look::{
 use crate::config::record_span::RecordHealth;
 use crate::config::start::{StartRecords, read_start_records};
 use crate::config::values::report_unknown_keys;
+use crate::config::windows::{PinRecord, read_pins, read_window_list_section};
 
 // The one key `[hexway]` knows, and the only schema this build writes.
 const KEY_SCHEMA: &str = "schema";
@@ -56,6 +58,7 @@ pub struct SettingsStore {
     lines: Vec<DecodedLine>,
     look: LookLayer,
     start: StartRecords,
+    pins: Vec<PinRecord>,
     /// The schema the file declares when this build does not support it.
     unsupported_schema: Option<String>,
 }
@@ -94,6 +97,7 @@ impl SettingsStore {
         let document = parse(&text, diagnostics);
         let look = read_view(&document, diagnostics);
         let start = read_start_records(&document, diagnostics);
+        let pins = read_pins(&document, diagnostics);
         let unsupported_schema = unsupported_schema(&document);
         SettingsStore {
             source,
@@ -101,6 +105,7 @@ impl SettingsStore {
             lines: text.lines,
             look,
             start,
+            pins,
             unsupported_schema,
         }
     }
@@ -117,6 +122,11 @@ impl SettingsStore {
     /// What the file says about Start.
     pub fn start(&self) -> &StartRecords {
         &self.start
+    }
+
+    /// The bar pins, in effective order.
+    pub fn pins(&self) -> &[PinRecord] {
+        &self.pins
     }
 
     /// The schema the file declares, when this build does not support it.
@@ -211,7 +221,19 @@ fn read_view(document: &IniDocument, diagnostics: &mut Vec<Diagnostic>) -> LookL
             SettingsSection::Start => {
                 read_start_section(section, LayerSource::SettingsFile, &mut look, diagnostics);
             }
-            SettingsSection::StartRecord => {}
+            SettingsSection::WindowList => read_window_list_section(
+                section,
+                LayerSource::SettingsFile,
+                &mut look.window_list,
+                diagnostics,
+            ),
+            SettingsSection::Hives => read_hives_section(
+                section,
+                LayerSource::SettingsFile,
+                &mut look.hives,
+                diagnostics,
+            ),
+            SettingsSection::Record => {}
             SettingsSection::Unknown => diagnostics.push(Diagnostic::new(
                 section.line_number,
                 DiagnosticKind::UnknownSection {

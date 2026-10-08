@@ -14,7 +14,7 @@ use super::record_operation::{insert_record, remove_record};
 use crate::config::decode::{DecodedLine, DecodedText, TextEncoding};
 use crate::config::ini::{IniDocument, parse};
 use crate::config::record_span::{RecordHealth, RecordSpan};
-use crate::config::start::is_start_record_name;
+use crate::config::records::is_record_name;
 
 /// Lines under edit and where every record in them sits.
 pub(in crate::config) struct LineEditor {
@@ -142,7 +142,7 @@ impl LineEditor {
         value: &str,
     ) -> Result<Option<Change>, EditRefused> {
         if self.live(section).is_none() {
-            if is_start_record_name(section) {
+            if is_record_name(section) {
                 return Err(EditRefused::RecordMissing {
                     record: section.to_owned(),
                 });

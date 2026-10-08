@@ -1,0 +1,421 @@
+//! Keys and the pointer on a window list surface. The pointer and the keys
+//! move one shared mark; a press and a release on the same row choose it (on
+//! a window row's close button, close that window); Enter chooses the marked
+//! row; Esc closes an open confirm first, then the surface. A confirm accepts
+//! only a click or an Enter that began after it armed.
+
+// -- Std Imports --
+use std::time::Instant;
+
+// -- Crate Imports --
+use super::flyout::{
+    CONFIRM_PRESS, FlyoutChoice, FlyoutKey, FlyoutOutcome, FlyoutPointer, RowConfirm, WindowFlyout,
+};
+use super::rows::{FlyoutRow, MOST_ROWS_SHOWN, ROW, scrolling_rows};
+use crate::render::{LogicalPoint, LogicalRect};
+use crate::ui::start::Arming;
+
+/// What a pointer hit on an open confirm is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ConfirmHit {
+    Accept,
+    Cancel,
+}
+
+impl WindowFlyout {
+    /// Choose the row at `index`: a confirming row opens its confirm first.
+    pub(super) fn choose(
+        &mut self,
+        index: usize,
+        on_close: bool,
+        now: Instant,
+        enter: bool,
+    ) -> FlyoutOutcome {
+        let mut outcome = FlyoutOutcome {
+            redraw: true,
+            ..FlyoutOutcome::default()
+        };
+        let Some(row) = self.rows.get(index) else {
+            return FlyoutOutcome::default();
+        };
+        outcome.choice = match row {
+            FlyoutRow::Window { id, .. } if on_close => Some(FlyoutChoice::CloseWindow(*id)),
+            FlyoutRow::Window { id, .. } => Some(FlyoutChoice::Window(*id)),
+            FlyoutRow::App { slot, .. } => Some(FlyoutChoice::App(*slot)),
+            FlyoutRow::NewWindow { slot } => Some(FlyoutChoice::NewWindow(*slot)),
+            FlyoutRow::Action { note: Some(_), .. } => None,
+            FlyoutRow::Action {
+                confirm: Some(question),
+                ..
+            } => {
+                let arming = Arming::begin(now, enter);
+                outcome.deadline = arming.arms_at();
+                self.confirm = Some(RowConfirm {
+                    row: index,
+                    question: question.clone(),
+                    arming,
+                });
+                None
+            }
+            FlyoutRow::Action { action, .. } => Some(FlyoutChoice::Action(*action)),
+        };
+        outcome
+    }
+
+    /// Accept the open confirm when an input that began at `began` may.
+    pub(super) fn accept_confirm(&mut self, began: Instant) -> FlyoutOutcome {
+        let Some(confirm) = &self.confirm else {
+            return FlyoutOutcome::default();
+        };
+        if !confirm.arming.is_armed(began) {
+            return FlyoutOutcome::default();
+        }
+        let action = match self.rows.get(confirm.row) {
+            Some(FlyoutRow::Action { action, .. }) => *action,
+            _ => return FlyoutOutcome::default(),
+        };
+        self.confirm = None;
+        FlyoutOutcome {
+            redraw: true,
+            choice: Some(FlyoutChoice::Action(action)),
+            ..FlyoutOutcome::default()
+        }
+    }
+
+    /// Fold one key into the surface.
+    pub fn on_key(&mut self, key: FlyoutKey) -> FlyoutOutcome {
+        let now = Instant::now();
+        let redraw = FlyoutOutcome {
+            redraw: true,
+            ..FlyoutOutcome::default()
+        };
+        if self.confirm.is_some() {
+            return match key {
+                FlyoutKey::Escape => {
+                    self.confirm = None;
+                    redraw
+                }
+                FlyoutKey::Enter { repeat: false } => {
+                    if let Some(confirm) = &mut self.confirm {
+                        confirm.arming.enter_pressed(now);
+                    }
+                    self.accept_confirm(now)
+                }
+                FlyoutKey::EnterReleased => {
+                    let changed = self
+                        .confirm
+                        .as_mut()
+                        .is_some_and(|confirm| confirm.arming.enter_released());
+                    FlyoutOutcome {
+                        redraw: changed,
+                        ..FlyoutOutcome::default()
+                    }
+                }
+                _ => FlyoutOutcome::default(),
+            };
+        }
+        let last = self.rows.len().saturating_sub(1);
+        let moved = match key {
+            FlyoutKey::Escape => {
+                return FlyoutOutcome {
+                    dismiss: true,
+                    ..FlyoutOutcome::default()
+                };
+            }
+            FlyoutKey::Enter { repeat } => {
+                return match self.selected {
+                    Some(index) if !repeat => self.choose(index, false, now, true),
+                    _ => FlyoutOutcome::default(),
+                };
+            }
+            FlyoutKey::EnterReleased => return FlyoutOutcome::default(),
+            FlyoutKey::Up => self
+                .selected
+                .and_then(|index| index.checked_sub(1))
+                .and_then(|from| self.next_selectable(from, -1)),
+            FlyoutKey::Down => self
+                .selected
+                .map_or(Some(0), |index| Some(index + 1))
+                .filter(|from| *from <= last)
+                .and_then(|from| self.next_selectable(from, 1)),
+            FlyoutKey::Home => self.next_selectable(0, 1),
+            FlyoutKey::End => self.next_selectable(last, -1),
+        };
+        match moved {
+            Some(index) if Some(index) != self.selected => {
+                self.selected = Some(index);
+                self.close_hovered = false;
+                self.reveal_selected();
+                redraw
+            }
+            _ => FlyoutOutcome::default(),
+        }
+    }
+
+    /// Fold one pointer event into the surface.
+    pub fn on_pointer(&mut self, event: FlyoutPointer) -> FlyoutOutcome {
+        let now = Instant::now();
+        let previous = (self.selected, self.close_hovered, self.scroll);
+        let mut outcome = FlyoutOutcome::default();
+        match event {
+            FlyoutPointer::Moved(position) => self.mark_at(position),
+            FlyoutPointer::Exited => self.close_hovered = false,
+            FlyoutPointer::Wheel(notches) => {
+                let most = scrolling_rows(&self.rows).saturating_sub(MOST_ROWS_SHOWN);
+                self.scroll = if notches > 0 {
+                    self.scroll.saturating_sub(notches.unsigned_abs() as usize)
+                } else {
+                    (self.scroll + notches.unsigned_abs() as usize).min(most)
+                };
+            }
+            FlyoutPointer::Pressed(position) => {
+                self.press = self
+                    .confirm_hit(position)
+                    .map(|_| (CONFIRM_PRESS, false, now))
+                    .or_else(|| self.hit(position).map(|(index, close)| (index, close, now)));
+            }
+            FlyoutPointer::Released(position) => {
+                let press = self.press.take();
+                if let Some(hit) = self.confirm_hit(position) {
+                    outcome = match (hit, press) {
+                        (ConfirmHit::Accept, Some((_, _, began))) => self.accept_confirm(began),
+                        (ConfirmHit::Cancel, Some(_)) => {
+                            self.confirm = None;
+                            FlyoutOutcome {
+                                redraw: true,
+                                ..FlyoutOutcome::default()
+                            }
+                        }
+                        _ => FlyoutOutcome::default(),
+                    };
+                } else if let (Some(hit), Some((row, close, _))) = (self.hit(position), press) {
+                    if hit == (row, close) && self.confirm.is_none() {
+                        outcome = self.choose(row, close, now, false);
+                    }
+                }
+            }
+        }
+        outcome.redraw |= (self.selected, self.close_hovered, self.scroll) != previous;
+        outcome
+    }
+
+    /// Put the mark on the row under `position`.
+    fn mark_at(&mut self, position: LogicalPoint) {
+        match self.hit(position) {
+            Some((index, close)) if self.rows[index].is_selectable() => {
+                self.selected = Some(index);
+                self.close_hovered = close;
+            }
+            _ => self.close_hovered = false,
+        }
+    }
+
+    /// The open confirm's button under `position`.
+    fn confirm_hit(&self, position: LogicalPoint) -> Option<ConfirmHit> {
+        let confirm = self.confirm.as_ref()?;
+        let (_, row) = self
+            .boxes()
+            .into_iter()
+            .find(|(index, _)| *index == confirm.row)?;
+        let (accept, cancel) = confirm_buttons(row);
+        if accept.contains(position) {
+            Some(ConfirmHit::Accept)
+        } else if cancel.contains(position) {
+            Some(ConfirmHit::Cancel)
+        } else {
+            None
+        }
+    }
+
+    /// Whether the marked row is a window row the pointer marks its close
+    /// button on.
+    pub(super) fn close_marked(&self, index: usize) -> bool {
+        self.close_hovered
+            && self.selected == Some(index)
+            && matches!(
+                self.rows.get(index),
+                Some(FlyoutRow::Window { closable: true, .. })
+            )
+    }
+}
+
+/// A confirming row's accept and cancel buttons, under its head.
+pub(super) fn confirm_buttons(row: LogicalRect) -> (LogicalRect, LogicalRect) {
+    let top = row.top + ROW + 6.0;
+    let accept = LogicalRect {
+        left: row.left + 8.0,
+        top,
+        right: row.left + 112.0,
+        bottom: top + 28.0,
+    };
+    let cancel = LogicalRect {
+        left: accept.right + 8.0,
+        right: row.right - 8.0,
+        ..accept
+    };
+    (accept, cancel)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use super::super::flyout::{FlyoutChoice, FlyoutKey, FlyoutKind, FlyoutPointer, WindowFlyout};
+    use super::super::rows::{FlyoutRow, MenuAction, ROW};
+    use super::confirm_buttons;
+    use crate::config::BarStyle;
+    use crate::render::{LogicalPoint, LogicalRect};
+
+    /// Longer than the confirm takes to arm.
+    const PAST_ARMING: Duration = Duration::from_millis(350);
+
+    fn close_all_menu() -> WindowFlyout {
+        let rows = vec![FlyoutRow::Action {
+            action: MenuAction::CloseAll,
+            label: "Close all 3 windows".to_owned(),
+            note: None,
+            separated: false,
+            confirm: Some("Close all 3 Code windows?".to_owned()),
+        }];
+        WindowFlyout::new(FlyoutKind::Menu, rows, BarStyle::Premium, None)
+    }
+
+    fn centre(rect: LogicalRect) -> LogicalPoint {
+        LogicalPoint {
+            x: (rect.left + rect.right) / 2.0,
+            y: (rect.top + rect.bottom) / 2.0,
+        }
+    }
+
+    /// The middle of the only row's head.
+    fn head(menu: &WindowFlyout) -> LogicalPoint {
+        let (_, row) = menu.boxes()[0];
+        centre(LogicalRect {
+            bottom: row.top + ROW,
+            ..row
+        })
+    }
+
+    /// The middle of the only row's accept button.
+    fn accept(menu: &WindowFlyout) -> LogicalPoint {
+        let (_, row) = menu.boxes()[0];
+        centre(confirm_buttons(row).0)
+    }
+
+    fn click(menu: &mut WindowFlyout, at: LogicalPoint) -> Option<FlyoutChoice> {
+        menu.on_pointer(FlyoutPointer::Pressed(at));
+        menu.on_pointer(FlyoutPointer::Released(at)).choice
+    }
+
+    #[test]
+    fn the_enter_that_opens_a_confirm_and_its_repeats_never_accept_it() {
+        let mut menu = close_all_menu();
+        let opened = menu.on_key(FlyoutKey::Enter { repeat: false });
+        assert!(opened.choice.is_none() && opened.deadline.is_some());
+        std::thread::sleep(PAST_ARMING);
+        assert!(
+            menu.on_key(FlyoutKey::Enter { repeat: true })
+                .choice
+                .is_none()
+        );
+        assert!(
+            menu.on_key(FlyoutKey::Enter { repeat: false })
+                .choice
+                .is_none()
+        );
+        menu.on_key(FlyoutKey::EnterReleased);
+        assert!(
+            menu.on_key(FlyoutKey::Enter { repeat: true })
+                .choice
+                .is_none()
+        );
+        assert_eq!(
+            menu.on_key(FlyoutKey::Enter { repeat: false }).choice,
+            Some(FlyoutChoice::Action(MenuAction::CloseAll))
+        );
+    }
+
+    #[test]
+    fn a_row_with_a_note_does_nothing() {
+        let rows = vec![FlyoutRow::Action {
+            action: MenuAction::CloseWindow,
+            label: "Close window".to_owned(),
+            note: Some("Runs as administrator".to_owned()),
+            separated: false,
+            confirm: None,
+        }];
+        let mut menu = WindowFlyout::new(FlyoutKind::Menu, rows, BarStyle::Premium, None);
+        let at = head(&menu);
+        assert!(click(&mut menu, at).is_none());
+        assert!(
+            menu.on_key(FlyoutKey::Enter { repeat: false })
+                .choice
+                .is_none()
+        );
+    }
+
+    fn window_rows(title: &str) -> Vec<FlyoutRow> {
+        (1..=2)
+            .map(|id| FlyoutRow::Window {
+                id,
+                icon: None,
+                initial: 'C',
+                title: format!("{title} {id}"),
+                active: false,
+                hung: false,
+                closable: true,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_refresh_between_press_and_release_keeps_the_click_on_its_window() {
+        let mut picker = WindowFlyout::new(
+            FlyoutKind::Picker,
+            window_rows("build 1%"),
+            BarStyle::Premium,
+            None,
+        );
+        let (_, row) = picker.boxes()[0];
+        let at = LogicalPoint {
+            x: row.left + 20.0,
+            y: (row.top + row.bottom) / 2.0,
+        };
+        picker.on_pointer(FlyoutPointer::Pressed(at));
+        picker.set_rows(window_rows("build 2%"));
+        assert_eq!(
+            picker.on_pointer(FlyoutPointer::Released(at)).choice,
+            Some(FlyoutChoice::Window(1))
+        );
+        picker.on_pointer(FlyoutPointer::Pressed(at));
+        let mut fewer = window_rows("build 3%");
+        fewer.remove(0);
+        picker.set_rows(fewer);
+        assert!(
+            picker
+                .on_pointer(FlyoutPointer::Released(at))
+                .choice
+                .is_none(),
+            "the window it went down on is gone"
+        );
+    }
+
+    #[test]
+    fn an_early_click_never_accepts_and_esc_closes_the_confirm_first() {
+        let mut menu = close_all_menu();
+        let at = head(&menu);
+        assert!(click(&mut menu, at).is_none());
+        let at = accept(&menu);
+        assert!(click(&mut menu, at).is_none());
+        assert!(!menu.on_key(FlyoutKey::Escape).dismiss);
+        std::thread::sleep(PAST_ARMING);
+        let at = head(&menu);
+        assert!(click(&mut menu, at).is_none());
+        std::thread::sleep(PAST_ARMING);
+        let at = accept(&menu);
+        assert_eq!(
+            click(&mut menu, at),
+            Some(FlyoutChoice::Action(MenuAction::CloseAll))
+        );
+    }
+}

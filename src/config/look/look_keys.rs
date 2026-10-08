@@ -6,9 +6,12 @@
 // -- Crate Imports --
 use super::accent::AccentSeed;
 use super::vocabulary::{BarForm, BarStyle, BarWidth, Details, LookPreset};
-use crate::config::diagnostic::{Diagnostic, DiagnosticKind};
-use crate::config::ini::IniSection;
+use super::setting_key::SettingKey;
 use super::start_keys::BandEntry;
+use crate::config::diagnostic::{Diagnostic, DiagnosticKind};
+use crate::config::hives::HivesLayer;
+use crate::config::ini::IniSection;
+use crate::config::windows::WindowListLayer;
 use crate::config::start::HotkeySetting;
 use crate::config::resolve::{MAXIMUM_THICKNESS_LOGICAL_PIXELS, MINIMUM_THICKNESS_LOGICAL_PIXELS};
 use crate::config::values::{clamp_reported, parse_thickness, read_value, report_unknown_keys};
@@ -45,50 +48,6 @@ const LOOK_KEYS: &[&str] = &[
 ];
 const COLORS_KEYS: &[&str] = &[KEY_ACCENT];
 
-/// One look key, named for locks and edits.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum LookKey {
-    Preset,
-    Form,
-    BarStyle,
-    Details,
-    Thickness,
-    Width,
-    Accent,
-    StartStyle,
-    StartHotkey,
-    StartLockLayout,
-    StartBand,
-}
-
-impl LookKey {
-    /// The section the key lives in.
-    pub(in crate::config) fn section(self) -> &'static str {
-        match self {
-            LookKey::Accent => SECTION_COLORS,
-            LookKey::StartHotkey | LookKey::StartLockLayout | LookKey::StartBand => SECTION_START,
-            _ => SECTION_LOOK,
-        }
-    }
-
-    /// The key as Hexway writes it.
-    pub(in crate::config) fn name(self) -> &'static str {
-        match self {
-            LookKey::Preset => KEY_PRESET,
-            LookKey::Form => KEY_FORM,
-            LookKey::BarStyle => KEY_BAR_STYLE,
-            LookKey::Details => KEY_DETAILS,
-            LookKey::Thickness => KEY_THICKNESS,
-            LookKey::Width => KEY_WIDTH,
-            LookKey::Accent => KEY_ACCENT,
-            LookKey::StartStyle => KEY_START_STYLE,
-            LookKey::StartHotkey => KEY_HOTKEY,
-            LookKey::StartLockLayout => KEY_LOCK_LAYOUT,
-            LookKey::StartBand => KEY_BAND,
-        }
-    }
-}
-
 // ##############
 // # Look layer #
 // ##############
@@ -120,23 +79,34 @@ pub struct LookLayer {
     pub start_lock_layout: Option<bool>,
     /// The chips on Start's band, in order.
     pub start_band: Option<Vec<BandEntry>>,
+    pub window_list: WindowListLayer,
+    pub hives: HivesLayer,
 }
 
 impl LookLayer {
     /// Whether this layer sets a key with a valid value.
-    pub fn sets(&self, key: LookKey) -> bool {
+    pub fn sets(&self, key: SettingKey) -> bool {
         match key {
-            LookKey::Preset => self.preset.is_some(),
-            LookKey::Form => self.form.is_some(),
-            LookKey::BarStyle => self.bar_style.is_some(),
-            LookKey::Details => self.details.is_some(),
-            LookKey::Thickness => self.thickness_logical_pixels.is_some(),
-            LookKey::Width => self.width.is_some(),
-            LookKey::Accent => self.accent.is_some(),
-            LookKey::StartStyle => self.start_style.is_some(),
-            LookKey::StartHotkey => self.start_hotkey.is_some(),
-            LookKey::StartLockLayout => self.start_lock_layout.is_some(),
-            LookKey::StartBand => self.start_band.is_some(),
+            SettingKey::Preset => self.preset.is_some(),
+            SettingKey::Form => self.form.is_some(),
+            SettingKey::BarStyle => self.bar_style.is_some(),
+            SettingKey::Details => self.details.is_some(),
+            SettingKey::Thickness => self.thickness_logical_pixels.is_some(),
+            SettingKey::Width => self.width.is_some(),
+            SettingKey::Accent => self.accent.is_some(),
+            SettingKey::StartStyle => self.start_style.is_some(),
+            SettingKey::StartHotkey => self.start_hotkey.is_some(),
+            SettingKey::StartLockLayout => self.start_lock_layout.is_some(),
+            SettingKey::StartBand => self.start_band.is_some(),
+            SettingKey::WindowButtons => self.window_list.buttons.is_some(),
+            SettingKey::WindowGrouping => self.window_list.grouping.is_some(),
+            SettingKey::WindowShowPins => self.window_list.show_pins.is_some(),
+            SettingKey::WindowScope => self.window_list.scope.is_some(),
+            SettingKey::WindowExpand => self.window_list.expand_windows.is_some(),
+            SettingKey::HiveDefaultMode => self.hives.default_mode.is_some(),
+            SettingKey::HiveMemberTabs => self.hives.member_tabs.is_some(),
+            SettingKey::HiveOutlines => self.hives.outlines.is_some(),
+            SettingKey::HivePutBackHotkey => self.hives.put_back_hotkey.is_some(),
         }
     }
 }

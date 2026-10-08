@@ -173,7 +173,7 @@ fn launch_watched(
     }
     LauncherOutcome::Launched {
         label,
-        outcome: LaunchOutcome::Launched,
+        outcome: LaunchOutcome::Launched { process_id: None },
         step: Some(StepLaunch {
             watch_exit: waiter.is_ok(),
             ..step

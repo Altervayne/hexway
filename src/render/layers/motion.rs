@@ -59,6 +59,14 @@ impl Timing {
         }
     }
 
+    /// The same motion, lasting `seconds`.
+    pub(super) fn with_duration(self, seconds: f32) -> Timing {
+        Timing {
+            duration: Duration::from_secs_f32(seconds),
+            ..self
+        }
+    }
+
     /// Whether the motion is instant.
     pub(in crate::render) fn is_instant(self) -> bool {
         self.duration.is_zero() && self.delay.is_zero()
@@ -142,6 +150,37 @@ pub(super) fn curve(from: f32, to: f32, timing: Timing) -> Curve {
         segments,
         end: delay + f64::from(duration),
         end_value: to,
+    }
+}
+
+/// A pulse: `cycles` breaths from `rest` up to `peak` (decelerating) and back
+/// (accelerating), each `period` long, ending held at `rest`.
+pub(super) fn pulse_curve(rest: f32, peak: f32, period: Duration, cycles: u32) -> Curve {
+    let half = (period.as_secs_f32() / 2.0).max(f32::EPSILON);
+    let mut segments = Vec::with_capacity(cycles as usize * 2);
+    for cycle in 0..cycles {
+        let begin = f64::from(cycle) * f64::from(half) * 2.0;
+        let up = curve(
+            rest,
+            peak,
+            Timing::new(0, Easing::Decelerate).with_duration(half),
+        );
+        let down = curve(
+            peak,
+            rest,
+            Timing::new(0, Easing::Accelerate).with_duration(half),
+        );
+        for (offset, part) in [(0.0, up), (f64::from(half), down)] {
+            segments.extend(part.segments.into_iter().map(|segment| CubicSegment {
+                begin: begin + offset + segment.begin,
+                ..segment
+            }));
+        }
+    }
+    Curve {
+        segments,
+        end: f64::from(cycles) * f64::from(half) * 2.0,
+        end_value: rest,
     }
 }
 
@@ -279,5 +318,22 @@ mod tests {
                 .as_millis(),
             83
         );
+    }
+
+    #[test]
+    fn a_pulse_breathes_three_times_and_ends_at_rest() {
+        let curve = super::pulse_curve(0.0, 0.12, Duration::from_millis(900), 3);
+        assert_eq!(curve.end_value, 0.0);
+        assert!((curve.end - 2.7).abs() < 1e-6);
+        let samples: Vec<f32> = (0..=270)
+            .map(|step| super::curve_value(&curve, f64::from(step) / 100.0))
+            .collect();
+        let peaks = samples
+            .windows(3)
+            .filter(|window| window[1] > window[0] && window[1] >= window[2] && window[1] > 0.1)
+            .count();
+        assert_eq!(peaks, 3);
+        assert!(samples.iter().all(|value| (-1e-4..=0.1201).contains(value)));
+        assert!(samples.last().is_some_and(|value| value.abs() < 1e-4));
     }
 }

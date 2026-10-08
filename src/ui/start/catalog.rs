@@ -4,13 +4,14 @@
 //! ranked as `match_rank` says.
 
 // -- Crate Imports --
-use super::StartActionEntry;
 use super::answers::{Answer, answer};
 use super::apps::{AppList, StartApp};
 use super::commands::{CommandContent, CommandKind};
+use super::content::{StartActionEntry, StartWindow};
 use super::icons::{IconOf, tile_icon};
 use super::match_rank::rank;
 use super::tiles::{TileGlyph, tile_glyph};
+use super::window_results::window_entries;
 use crate::config::{StartItem, StartLayout, StartTile, TileTarget};
 use crate::ui::widget::QuickAction;
 
@@ -27,6 +28,10 @@ pub(super) enum EntryRun {
     Quick(QuickAction, Option<String>),
     /// A quick command or a routine, by its target.
     Command(TileTarget),
+    /// Switch to an open window.
+    SwitchTo(u64),
+    /// Launch an open app again.
+    NewWindow(u64),
 }
 
 /// One matching entry.
@@ -75,6 +80,7 @@ pub(super) fn find(
     apps: &AppList,
     actions: &[StartActionEntry],
     commands: &CommandContent,
+    windows: &[StartWindow],
 ) -> Vec<ResultLine> {
     let mut lines = Vec::new();
     if let Some(found) = answer(query) {
@@ -85,7 +91,20 @@ pub(super) fn find(
         return lines;
     }
     let recent = &commands.recent;
-    let found_apps = rank(app_entries(layout, apps), &needle, recent);
+    let found_windows = window_entries(windows, &needle);
+    if !found_windows.is_empty() {
+        lines.push(ResultLine::Header("Windows"));
+        lines.extend(found_windows.into_iter().map(ResultLine::Entry));
+    }
+    let mut found_apps = rank(app_entries(layout, apps), &needle, recent);
+    for entry in &mut found_apps {
+        let running = windows.iter().any(|window| {
+            matches!(&entry.run, EntryRun::Open(target, _) if window.targets.contains(target))
+        });
+        if running {
+            entry.hint = "Switch";
+        }
+    }
     if !found_apps.is_empty() {
         lines.push(ResultLine::Header("Apps"));
         lines.extend(found_apps.into_iter().map(ResultLine::Entry));

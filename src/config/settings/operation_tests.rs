@@ -505,4 +505,131 @@ label = Two
         assert_eq!(plan.skipped, 1);
         assert!(plan.operations.is_empty());
     }
+
+    // ###################
+    // # Record registry #
+    // ###################
+
+    #[test]
+    fn a_set_on_a_missing_record_of_any_class_is_refused_never_a_ghost_header() {
+        let current = store("[look]\nform = docked\n");
+        for section in ["pin.gone", "hive.gone", "hive_member.gone.x", "screen.gone"] {
+            assert_eq!(
+                current.with_operations(&[set(section, "order", "2")]).err(),
+                Some(EditRefused::RecordMissing {
+                    record: section.to_owned()
+                }),
+                "{section}"
+            );
+        }
+    }
+
+    #[test]
+    fn undoing_a_key_change_on_a_deleted_pin_never_recreates_it() {
+        let start = store("[pin.a]\norder = 1\ntarget = path:C:\\x.exe\n");
+        let mut history = History::new();
+        let edited = commit(&start, &[set("pin.a", "order", "2")], &mut history);
+        let deleted = applied(&edited, &[remove("pin.a")]);
+        let (undone, skipped) = walk(&deleted, &mut history, StepDirection::Undo);
+        assert_eq!(skipped, 1);
+        assert!(!lines(&undone).iter().any(|line| line.contains("[pin.a]")));
+    }
+
+    #[test]
+    fn a_child_named_by_its_header_comes_back_only_with_its_parent() {
+        let start = store("[hive.w]\nname = W\n[hive_member.w.notes]\norder = 1\n");
+        let mut history = History::new();
+        let edited = commit(&start, &[remove("hive_member.w.notes")], &mut history);
+        let parent_gone = applied(&edited, &[remove("hive.w")]);
+        let (undone, skipped) = walk(&parent_gone, &mut history, StepDirection::Undo);
+        assert_eq!(skipped, 1);
+        assert!(
+            !lines(&undone)
+                .iter()
+                .any(|line| line.contains("hive_member"))
+        );
+        let mut kept_parent = History::new();
+        let removed = commit(&start, &[remove("hive_member.w.notes")], &mut kept_parent);
+        let (restored, skipped) = walk(&removed, &mut kept_parent, StepDirection::Undo);
+        assert_eq!(skipped, 0);
+        assert!(
+            lines(&restored)
+                .iter()
+                .any(|line| line.contains("[hive_member.w.notes]"))
+        );
+    }
+
+    #[test]
+    fn undoing_a_creation_keeps_the_parent_of_a_child_that_changed_since() {
+        let start = store("[look]\nform = docked\n");
+        let mut history = History::new();
+        let created = commit(
+            &start,
+            &[
+                insert("hive.w", &["[hive.w]", "name = W"]),
+                insert(
+                    "hive_arrangement.w.a",
+                    &["[hive_arrangement.w.a]", "saved = 1"],
+                ),
+            ],
+            &mut history,
+        );
+        let changed = applied(&created, &[set("hive_arrangement.w.a", "saved", "2")]);
+        let (undone, skipped) = walk(&changed, &mut history, StepDirection::Undo);
+        assert_eq!(skipped, 2);
+        let text = lines(&undone);
+        assert!(text.iter().any(|line| line.contains("[hive.w]")));
+        assert!(
+            text.iter()
+                .any(|line| line.contains("[hive_arrangement.w.a]"))
+        );
+    }
+
+    #[test]
+    fn a_screen_record_is_never_part_of_a_step() {
+        let start = store("[look]\nform = docked\n");
+        let mut history = History::new();
+        let created = commit(
+            &start,
+            &[
+                insert("screen.s1", &["[screen.s1]", "edid_product = A0B4"]),
+                insert("hive.w", &["[hive.w]", "name = W"]),
+            ],
+            &mut history,
+        );
+        let (undone, _) = walk(&created, &mut history, StepDirection::Undo);
+        let text = lines(&undone);
+        assert!(text.iter().any(|line| line.contains("[screen.s1]")));
+        assert!(!text.iter().any(|line| line.contains("[hive.w]")));
+    }
+
+    #[test]
+    fn undo_keeps_every_ancestor_of_a_child_that_changed_since() {
+        let start = store("[look]\nform = docked\n");
+        let mut history = History::new();
+        let created = commit(
+            &start,
+            &[
+                insert("page.p", &["[page.p]", "order = 1"]),
+                insert("folder.f", &["[folder.f]", "parent = page.p", "order = 1"]),
+                insert(
+                    "tile.t",
+                    &[
+                        "[tile.t]",
+                        "parent = folder.f",
+                        "order = 1",
+                        r"target = path:C:\x.exe",
+                    ],
+                ),
+            ],
+            &mut history,
+        );
+        let changed = applied(&created, &[set("tile.t", "order", "2")]);
+        let (undone, skipped) = walk(&changed, &mut history, StepDirection::Undo);
+        assert_eq!(skipped, 3);
+        let text = lines(&undone);
+        assert!(text.iter().any(|line| line.contains("[tile.t]")));
+        assert!(text.iter().any(|line| line.contains("[folder.f]")));
+        assert!(text.iter().any(|line| line.contains("[page.p]")));
+    }
 }

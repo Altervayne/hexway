@@ -1,0 +1,112 @@
+//! The one window class every Hexway window shares, registered once, and the
+//! creator every Hexway window goes through.
+
+// -- Std Imports --
+use std::sync::OnceLock;
+
+// -- Windows Imports --
+use windows::Win32::Foundation::HINSTANCE;
+use windows::Win32::Graphics::Gdi::{BLACK_BRUSH, GetStockObject, HBRUSH};
+use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::UI::WindowsAndMessaging::{
+    CS_HREDRAW, CS_VREDRAW, CreateWindowExW, IDC_ARROW, LoadCursorW, RegisterClassExW,
+    WINDOW_EX_STYLE, WNDCLASSEXW, WS_POPUP,
+};
+use windows::core::{PCWSTR, w};
+
+// -- Crate Imports --
+use super::monitor::ScreenRectangle;
+use super::window::Window;
+use super::window_procedure::window_procedure;
+use super::window_roles::WindowRole;
+use super::window_state::attach_window_state;
+use super::{Error, most_recent_error_code};
+
+// ############
+// # Creation #
+// ############
+
+/// Create a borderless `WS_POPUP` of the shared Hexway class at `placement`
+/// (physical pixels) with the given extended styles, and attach its per-window
+/// state. Every Hexway window shares the one class and window procedure.
+pub(super) fn create_hexway_window(
+    role: WindowRole,
+    extended_style: WINDOW_EX_STYLE,
+    title: PCWSTR,
+    placement: ScreenRectangle,
+) -> Result<Window, Error> {
+    ensure_window_class()?;
+    let instance = module_instance()?;
+
+    // SAFETY: a valid class name and instance; `placement` supplies the bounds.
+    // `lpParam` is null: per-window state is attached after creation so message
+    // handlers that run during CreateWindowExW simply see "no state yet".
+    let creation = unsafe {
+        CreateWindowExW(
+            extended_style,
+            HEXWAY_WINDOW_CLASS_NAME,
+            title,
+            WS_POPUP,
+            placement.left,
+            placement.top,
+            placement.right - placement.left,
+            placement.bottom - placement.top,
+            None,
+            None,
+            Some(instance),
+            None,
+        )
+    };
+
+    let window = creation.map_err(|_| Error::WindowCreationFailed(most_recent_error_code()))?;
+    attach_window_state(window, role);
+    Ok(Window { window })
+}
+
+// ################
+// # Window class #
+// ################
+
+const HEXWAY_WINDOW_CLASS_NAME: PCWSTR = w!("HexwayBarWindow");
+static WINDOW_CLASS: OnceLock<Result<(), u32>> = OnceLock::new();
+
+/// Register the window class once. Subsequent calls observe the cached result.
+fn ensure_window_class() -> Result<(), Error> {
+    match WINDOW_CLASS.get_or_init(register_window_class) {
+        Ok(()) => Ok(()),
+        Err(error_code) => Err(Error::WindowClassRegistrationFailed(*error_code)),
+    }
+}
+
+fn register_window_class() -> Result<(), u32> {
+    let instance = module_instance().map_err(|_| most_recent_error_code())?;
+    // SAFETY: loading a standard system cursor; null name yields the default.
+    let cursor = unsafe { LoadCursorW(None, IDC_ARROW) }.unwrap_or_default();
+    // SAFETY: a stock object request; the handle is owned by the system.
+    let background = HBRUSH(unsafe { GetStockObject(BLACK_BRUSH) }.0);
+
+    let class = WNDCLASSEXW {
+        cbSize: size_of::<WNDCLASSEXW>() as u32,
+        style: CS_HREDRAW | CS_VREDRAW,
+        lpfnWndProc: Some(window_procedure),
+        hInstance: instance,
+        hCursor: cursor,
+        hbrBackground: background,
+        lpszClassName: HEXWAY_WINDOW_CLASS_NAME,
+        ..Default::default()
+    };
+
+    // SAFETY: `class` is fully initialized with a valid class name and procedure.
+    let atom = unsafe { RegisterClassExW(&class) };
+    if atom == 0 {
+        return Err(most_recent_error_code());
+    }
+    Ok(())
+}
+
+fn module_instance() -> Result<HINSTANCE, Error> {
+    // SAFETY: null module name returns the current process module handle.
+    let module = unsafe { GetModuleHandleW(None) }
+        .map_err(|_| Error::WindowCreationFailed(most_recent_error_code()))?;
+    Ok(HINSTANCE(module.0))
+}

@@ -1,31 +1,105 @@
-//! What a close request does, decided by the window it names and where it came
-//! from. Only the person's own close command on Start hides it; any external
-//! close ends the app, whichever window it happens to reach.
+//! What a close request does, decided by the surface it names and where it
+//! came from. The person's own close command (Alt+F4) on any of Hexway's
+//! surfaces does what Esc does there; on one that answers no keys, the host
+//! included, it does nothing. Only an external close ends the app, whichever window it happens
+//! to reach, so a surface added later can never quit Hexway by default.
+//! Closing the window list surface gives the focus back before it hides.
 
 // -- Crate Imports --
-use crate::platform::CloseSource;
+use super::AppState;
+use crate::platform::{CloseSource, WindowHandle};
 
 // #################
 // # Close routing #
 // #################
+
+/// The surface a close request names.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Surface {
+    Start,
+    /// The window list's picker, menus and overflow list.
+    Flyout,
+    /// The never-shown host.
+    Host,
+    /// A bar, the run chip, or a click-through window: none takes keys.
+    Other,
+}
 
 /// The outcome of a close request.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum CloseAction {
     /// Dismiss Start, as Escape does.
     HideStart,
+    /// Close the window list surface, the focus going back, as Escape does.
+    CloseFlyout,
+    /// Nothing to dismiss.
+    Ignore,
     /// End the app.
     Exit,
 }
 
-/// Route a close request. An external `WM_CLOSE` reaches one top-level window of
-/// the process, which can be Start, open or hidden, so it ends the app on any
-/// window. A bar never takes focus, so a close command naming one cannot come
-/// from the keyboard and ends the app too.
-pub(super) fn route_close_request(is_start: bool, source: CloseSource) -> CloseAction {
-    match (is_start, source) {
-        (true, CloseSource::User) => CloseAction::HideStart,
-        _ => CloseAction::Exit,
+/// Route a close request. An external `WM_CLOSE` reaches one top-level window
+/// of the process, whichever it is, so it ends the app on any window.
+pub(super) fn route_close_request(surface: Surface, source: CloseSource) -> CloseAction {
+    match (surface, source) {
+        (_, CloseSource::External) => CloseAction::Exit,
+        (Surface::Start, CloseSource::User) => CloseAction::HideStart,
+        (Surface::Flyout, CloseSource::User) => CloseAction::CloseFlyout,
+        (Surface::Host | Surface::Other, CloseSource::User) => CloseAction::Ignore,
+    }
+}
+
+/// Which surface `window` is, Start's, the window list surface's and the
+/// host's windows being `start`, `flyout` and `host`.
+fn surface_named<Window: PartialEq>(
+    window: Window,
+    start: Window,
+    flyout: Window,
+    host: Window,
+) -> Surface {
+    if window == start {
+        Surface::Start
+    } else if window == flyout {
+        Surface::Flyout
+    } else if window == host {
+        Surface::Host
+    } else {
+        Surface::Other
+    }
+}
+
+impl AppState {
+    /// Which of Hexway's surfaces `window` is.
+    pub(super) fn surface_of(&self, window: WindowHandle) -> Surface {
+        surface_named(
+            window,
+            self.start.handle,
+            self.flyout.handle,
+            self.host.handle(),
+        )
+    }
+}
+
+// #######################
+// # Closing the surface #
+// #######################
+
+/// One step of closing the window list surface.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum FlyoutCloseStep {
+    /// Give the focus back to the window the surface opened over.
+    ReturnFocus,
+    Hide,
+}
+
+/// The steps that close the window list surface, in order: the focus goes
+/// back while the surface still holds it, so Windows never hands the
+/// foreground to whatever is next in between.
+pub(super) fn flyout_close_steps(give_focus_back: bool) -> &'static [FlyoutCloseStep] {
+    if give_focus_back {
+        &[FlyoutCloseStep::ReturnFocus, FlyoutCloseStep::Hide]
+    } else {
+        &[FlyoutCloseStep::Hide]
     }
 }
 
@@ -35,34 +109,52 @@ pub(super) fn route_close_request(is_start: bool, source: CloseSource) -> CloseA
 
 #[cfg(test)]
 mod tests {
-    use super::{CloseAction, route_close_request};
+    use super::{
+        CloseAction, FlyoutCloseStep, Surface, flyout_close_steps, route_close_request,
+        surface_named,
+    };
     use crate::platform::CloseSource;
 
     #[test]
-    fn an_external_close_on_start_exits() {
-        assert_eq!(
-            route_close_request(true, CloseSource::External),
-            CloseAction::Exit
-        );
+    fn an_external_close_exits_on_every_surface() {
+        for surface in [
+            Surface::Start,
+            Surface::Flyout,
+            Surface::Host,
+            Surface::Other,
+        ] {
+            assert_eq!(
+                route_close_request(surface, CloseSource::External),
+                CloseAction::Exit,
+                "{surface:?}"
+            );
+        }
     }
 
     #[test]
-    fn the_users_close_on_start_hides_it() {
-        assert_eq!(
-            route_close_request(true, CloseSource::User),
-            CloseAction::HideStart
-        );
+    fn the_users_close_does_what_escape_does_and_never_quits_from_a_surface() {
+        let user = |surface| route_close_request(surface, CloseSource::User);
+        assert_eq!(user(Surface::Start), CloseAction::HideStart);
+        assert_eq!(user(Surface::Flyout), CloseAction::CloseFlyout);
+        assert_eq!(user(Surface::Other), CloseAction::Ignore);
+        assert_eq!(user(Surface::Host), CloseAction::Ignore);
     }
 
     #[test]
-    fn a_close_on_a_bar_exits_from_either_source() {
+    fn each_of_hexways_windows_is_its_own_surface() {
+        let surface = |window| surface_named(window, 1, 2, 3);
+        assert_eq!(surface(1), Surface::Start);
+        assert_eq!(surface(2), Surface::Flyout);
+        assert_eq!(surface(3), Surface::Host);
+        assert_eq!(surface(4), Surface::Other);
+    }
+
+    #[test]
+    fn the_focus_goes_back_before_the_surface_hides() {
         assert_eq!(
-            route_close_request(false, CloseSource::External),
-            CloseAction::Exit
+            flyout_close_steps(true),
+            [FlyoutCloseStep::ReturnFocus, FlyoutCloseStep::Hide]
         );
-        assert_eq!(
-            route_close_request(false, CloseSource::User),
-            CloseAction::Exit
-        );
+        assert_eq!(flyout_close_steps(false), [FlyoutCloseStep::Hide]);
     }
 }

@@ -56,16 +56,6 @@ pub(in crate::config) fn start_class_of(name: &str) -> Option<StartClass> {
         .map(|(class, _)| *class)
 }
 
-/// Whether a section name is shaped like a Start record, whatever its id.
-pub(in crate::config) fn is_start_record_name(name: &str) -> bool {
-    start_class_of(name).is_some()
-}
-
-/// The class token of a Start record name, such as `tile`.
-pub(in crate::config) fn record_class_token(name: &str) -> Option<&'static str> {
-    start_class_of(name).map(StartClass::token)
-}
-
 // ###############
 // # Record name #
 // ###############
@@ -126,7 +116,7 @@ pub(in crate::config) fn parse_reference(text: &str, class: StartClass) -> Optio
 
 #[cfg(test)]
 mod tests {
-    use super::{StartClass, is_start_record_name, parse_record_name, parse_reference};
+    use super::{StartClass, parse_record_name, parse_reference, start_class_of};
 
     #[test]
     fn every_class_parses_ignoring_case_and_ids_are_lower_cased() {
@@ -168,7 +158,7 @@ mod tests {
             "page.12345678901234567890123456789012345678901",
         ] {
             assert_eq!(parse_record_name(name), Some(Err(())), "{name:?}");
-            assert!(is_start_record_name(name));
+            assert!(start_class_of(name).is_some());
         }
         for name in [
             "look",

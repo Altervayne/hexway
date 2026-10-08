@@ -11,6 +11,7 @@ use super::hit_areas::{Span, partition};
 use super::metrics::{cross_frame, start_always_compact};
 use super::plan::{Plan, PlanContext};
 use super::spec::{BarSpec, ModuleKind, Orientation};
+use super::window_list::WindowListInput;
 use crate::config::DockEdge;
 use crate::render::{LogicalPoint, LogicalRect, LogicalSize, ShapeAxis};
 
@@ -27,13 +28,16 @@ pub enum Zone {
     End,
 }
 
-/// A stable identity for a placed element: its zone and its index within that
-/// zone, so a hit-test names the widget it resolves to without pointer
-/// identity.
+/// A stable identity for a placed element: its zone, its index within that
+/// zone, and for one of a module's several elements (a window button) the
+/// item's own key, so a hit-test names what it resolves to without pointer
+/// identity and a closing window never hands its hover to a neighbour.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WidgetPath {
     pub zone: Zone,
     pub index: usize,
+    /// Zero for a module that is one element.
+    pub item: u64,
 }
 
 /// A module as the layout sees it.
@@ -99,6 +103,8 @@ pub(super) struct BarLayout {
     pub(super) containers: Vec<Container>,
     pub(super) separators: Vec<Separator>,
     pub(super) elements: Vec<PlacedElement>,
+    /// The window buttons carry their titles.
+    pub(super) list_labelled: bool,
 }
 
 // ##########
@@ -114,6 +120,7 @@ pub(super) fn lay_out(
     bar_size: LogicalSize,
     start: &[LayoutModule],
     end: &[LayoutModule],
+    window_list: &WindowListInput,
 ) -> BarLayout {
     let (length, band) = match spec.orientation() {
         Orientation::Horizontal => (bar_size.width, bar_size.height),
@@ -131,9 +138,18 @@ pub(super) fn lay_out(
             compact,
             drop_telemetry,
         };
-        let plan = Plan::build(&context, start, end);
+        let mut plan = Plan::build(&context, start, end);
         if plan.fits() || (compact && drop_telemetry) {
-            return finish(plan, spec.edge, length, band);
+            // The window list fits the run the fixed modules leave and never
+            // takes part in their ladder.
+            let list_index = start
+                .iter()
+                .position(|module| module.kind == ModuleKind::WindowList);
+            let fitted =
+                list_index.and_then(|index| plan.place_window_list(&context, index, window_list));
+            let mut layout = finish(plan, spec.edge, length, band);
+            layout.list_labelled = spec.is_wide() || fitted.is_some_and(|fitted| fitted.labelled);
+            return layout;
         }
         if compact {
             drop_telemetry = true;
@@ -212,5 +228,6 @@ fn finish(mut plan: Plan, edge: DockEdge, length: f32, band: f32) -> BarLayout {
                 compact: *compact,
             })
             .collect(),
+        list_labelled: false,
     }
 }

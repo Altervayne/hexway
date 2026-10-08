@@ -82,6 +82,7 @@ impl AppState {
         }
         self.sync_drag_window();
         self.trim_icons();
+        self.refresh_window_lists();
         for edit in edits {
             self.commit_layout_edit(edit);
         }

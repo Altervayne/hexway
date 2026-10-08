@@ -78,7 +78,11 @@ impl AppState {
         self.spawn_launcher()?;
         self.spawn_imagery_worker()?;
         self.spawn_apps_worker()?;
-        self.spawn_settings_workers()
+        self.spawn_window_facts_worker()?;
+        self.spawn_arranger()?;
+        self.spawn_settings_workers()?;
+        self.start_window_tracking();
+        Ok(())
     }
 
     /// Replace the metrics worker after its interval changed. The old one is

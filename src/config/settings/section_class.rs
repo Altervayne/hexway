@@ -1,11 +1,13 @@
-//! The `settings.ini` section classifier. The file holds four singletons,
-//! matched ignoring ASCII case, and Start's records; any other name is unknown
-//! and stays in the file untouched. Device names are never headers here, so there is no monitor
-//! shape to match.
+//! The `settings.ini` section classifier. The file holds its singletons,
+//! matched ignoring ASCII case, and the records of every registered class; any
+//! other name is unknown and stays in the file untouched. Device names are never
+//! headers here, so there is no monitor shape to match.
 
 // -- Crate Imports --
+use crate::config::hives::SECTION_HIVES;
 use crate::config::look::{SECTION_COLORS, SECTION_LOOK, SECTION_START};
-use crate::config::start::is_start_record_name;
+use crate::config::records::is_record_name;
+use crate::config::windows::SECTION_WINDOW_LIST;
 
 // ######################
 // # Section classifier #
@@ -20,9 +22,11 @@ pub(super) enum SettingsSection {
     Look,
     Colors,
     Start,
-    /// A Start record: a page, folder, tile, command, routine, step or hidden
-    /// app, read by the Start reader.
-    StartRecord,
+    WindowList,
+    Hives,
+    /// A record of any class in the record registry, read by its class's
+    /// reader.
+    Record,
     Unknown,
 }
 
@@ -36,8 +40,12 @@ pub(super) fn classify_settings_section(name: &str) -> SettingsSection {
         SettingsSection::Colors
     } else if name.eq_ignore_ascii_case(SECTION_START) {
         SettingsSection::Start
-    } else if is_start_record_name(name) {
-        SettingsSection::StartRecord
+    } else if name.eq_ignore_ascii_case(SECTION_WINDOW_LIST) {
+        SettingsSection::WindowList
+    } else if name.eq_ignore_ascii_case(SECTION_HIVES) {
+        SettingsSection::Hives
+    } else if is_record_name(name) {
+        SettingsSection::Record
     } else {
         SettingsSection::Unknown
     }
@@ -61,8 +69,13 @@ mod tests {
             ("monitoring", SettingsSection::Unknown),
             ("launcher.Files", SettingsSection::Unknown),
             ("Start", SettingsSection::Start),
-            ("tile.7f3a0b19", SettingsSection::StartRecord),
-            ("routine_step.a.b", SettingsSection::StartRecord),
+            ("window_list", SettingsSection::WindowList),
+            ("HIVES", SettingsSection::Hives),
+            ("hive", SettingsSection::Unknown),
+            ("tile.7f3a0b19", SettingsSection::Record),
+            ("routine_step.a.b", SettingsSection::Record),
+            ("pin.66aa77bb", SettingsSection::Record),
+            ("hive_member.writing.notes", SettingsSection::Record),
             ("\\\\.\\DISPLAY1", SettingsSection::Unknown),
             ("bar.main", SettingsSection::Unknown),
             ("look\u{E9}", SettingsSection::Unknown),

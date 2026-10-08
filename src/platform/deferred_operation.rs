@@ -14,8 +14,9 @@ use windows::Win32::Foundation::{LPARAM, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::PostMessageW;
 
 // -- Crate Imports --
-use super::message_loop::{DEFERRED_OPERATION_MESSAGE, WakeupPostError};
+use super::reserved_messages::DEFERRED_OPERATION_MESSAGE;
 use super::window::WindowHandle;
+use super::worker_wakeup::WakeupPostError;
 
 type DeferredOperation = Box<dyn FnOnce()>;
 

@@ -27,6 +27,7 @@ mod panel_shape;
 mod results;
 mod results_parts;
 mod routine_marks;
+mod running_marks;
 mod run_dialog;
 mod search;
 mod tile;

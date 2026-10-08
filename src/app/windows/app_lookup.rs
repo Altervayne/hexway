@@ -1,0 +1,257 @@
+//! The installed apps as the window list finds them, built once per list of
+//! apps rather than at every change. A window is an installed app's when its
+//! AppUserModelID is the app's; for a window with none, only when exactly one
+//! shortcut targets its program and that shortcut is named for the program,
+//! so a shortcut that runs the program with arguments (Developer PowerShell,
+//! IDLE over pythonw) never claims a plain window of it. The same rule says
+//! which Start targets open a window and which windows a bar pin holds. A
+//! window's app is launched again only by its own AppUserModelID or its own
+//! program, never by a shortcut found by target.
+
+// -- Std Imports --
+use std::collections::HashMap;
+
+// -- Crate Imports --
+use super::identity::{app_user_model_id, is_program_window, normalized_path, program_path};
+use super::model::WindowEntry;
+use crate::config::{PinRecord, TileTarget};
+use crate::platform::{InstalledApp, expand_environment_variables};
+
+/// The installed apps, found by AppUserModelID or AppsFolder name, and by
+/// the program a shortcut targets when that is unambiguous.
+#[derive(Debug, Default)]
+pub(in crate::app) struct AppLookup {
+    apps: Vec<InstalledApp>,
+    by_id: HashMap<String, usize>,
+    /// Each target with the one shortcut that may claim its windows, or none
+    /// when several target it or it is not named for its program.
+    by_target: HashMap<String, Option<usize>>,
+}
+
+/// The program that hosts Store apps' frames, which never stands for an app.
+const FRAME_HOST: &str = "applicationframehost.exe";
+
+/// A file name's stem, lower case: `Code` for `C:\Code\Code.exe` and for
+/// `{guid}\Code.lnk`.
+fn stem(path: &str) -> String {
+    let file = path.rsplit(['\\', '/']).next().unwrap_or(path);
+    file.rsplit_once('.')
+        .map_or(file, |(stem, _)| stem)
+        .to_lowercase()
+}
+
+impl AppLookup {
+    pub(in crate::app) fn new(apps: &[InstalledApp]) -> AppLookup {
+        let mut lookup = AppLookup {
+            apps: apps.to_vec(),
+            ..AppLookup::default()
+        };
+        for (index, app) in apps.iter().enumerate() {
+            lookup.by_id.insert(app.parsing_name.to_lowercase(), index);
+            if let Some(id) = &app.app_user_model_id {
+                lookup.by_id.entry(id.to_lowercase()).or_insert(index);
+            }
+            let Some(target) = &app.link_target else {
+                continue;
+            };
+            let named_for_it = stem(&app.parsing_name) == stem(target)
+                || app.display_name.to_lowercase() == stem(target);
+            let key = normalized_path(target);
+            match lookup.by_target.get(&key) {
+                Some(_) => {
+                    lookup.by_target.insert(key, None);
+                }
+                None => {
+                    lookup.by_target.insert(key, named_for_it.then_some(index));
+                }
+            }
+        }
+        lookup
+    }
+
+    /// The installed app with this AppsFolder name or AppUserModelID.
+    pub(in crate::app) fn app_named(&self, name: &str) -> Option<&InstalledApp> {
+        self.by_id
+            .get(&name.to_lowercase())
+            .map(|index| &self.apps[*index])
+    }
+
+    /// The installed app a window belongs to, if it is surely one.
+    pub(in crate::app) fn app_of(&self, entry: &WindowEntry) -> Option<&InstalledApp> {
+        if let Some(id) = app_user_model_id(entry) {
+            return self.app_named(id);
+        }
+        self.by_target
+            .get(&normalized_path(program_path(entry)))
+            .copied()
+            .flatten()
+            .map(|index| &self.apps[index])
+    }
+
+    /// Whether a Start target opens the app or program a window is of.
+    pub(in crate::app) fn opens(&self, target: &TileTarget, entry: &WindowEntry) -> bool {
+        match target {
+            TileTarget::App(name) => self
+                .app_of(entry)
+                .is_some_and(|app| app.parsing_name.eq_ignore_ascii_case(name)),
+            TileTarget::Path(path) => is_program_window(entry, &expand_environment_variables(path)),
+            _ => false,
+        }
+    }
+}
+
+/// What launching `entry`'s app again runs, and whether it is packaged: the
+/// window's own AppUserModelID when it is an installed app's, else the
+/// window's own running image path; both with no arguments. A window whose
+/// AppUserModelID names no installed app is not launched again, since its
+/// program alone may be another app (a browser behind a web app), and the
+/// Store frame host never is.
+pub(in crate::app) fn relaunch_of(
+    entry: &WindowEntry,
+    lookup: &AppLookup,
+) -> Option<(TileTarget, bool)> {
+    if let Some(id) = app_user_model_id(entry) {
+        lookup.app_named(id)?;
+        return Some((TileTarget::App(id.to_owned()), id.contains('!')));
+    }
+    let path = program_path(entry);
+    let is_host = normalized_path(path).ends_with(FRAME_HOST);
+    (!path.is_empty() && !is_host).then(|| (TileTarget::Path(path.to_owned()), false))
+}
+
+/// Whether a pin holds a window: the same rule as a Start target, or the
+/// program an `app:` pin falls back to.
+pub(in crate::app) fn pin_holds(pin: &PinRecord, entry: &WindowEntry, lookup: &AppLookup) -> bool {
+    lookup.opens(&pin.target, entry)
+        || matches!(pin.target, TileTarget::App(_))
+            && pin
+                .target_path
+                .as_deref()
+                .is_some_and(|path| is_program_window(entry, &expand_environment_variables(path)))
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{AppLookup, relaunch_of};
+    use crate::app::windows::model_tests::entry_of;
+    use crate::config::TileTarget;
+    use crate::platform::{InstalledApp, WindowIdentity};
+
+    const POWERSHELL: &str = r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe";
+
+    fn app(display: &str, parsing: &str, target: Option<&str>) -> InstalledApp {
+        InstalledApp {
+            display_name: display.to_owned(),
+            parsing_name: parsing.to_owned(),
+            app_user_model_id: None,
+            link_target: target.map(str::to_owned),
+        }
+    }
+
+    #[test]
+    fn a_window_without_an_app_id_never_maps_to_a_shortcut_that_carries_arguments() {
+        let apps = vec![
+            app(
+                "Developer PowerShell for VS 2022",
+                r"{0139D44E}\Visual Studio 2022\Developer PowerShell.lnk",
+                Some(POWERSHELL),
+            ),
+            app(
+                "Windows PowerShell",
+                r"{1AC14E77}\WindowsPowerShell\v1.0\powershell.exe",
+                Some(POWERSHELL),
+            ),
+        ];
+        let lookup = AppLookup::new(&apps);
+        let console = entry_of(4, POWERSHELL);
+        let found = lookup.app_of(&console).map(|app| app.display_name.as_str());
+        assert_ne!(found, Some("Developer PowerShell for VS 2022"));
+        assert_eq!(found, None, "two shortcuts share the target");
+        let developer = TileTarget::App(apps[0].parsing_name.clone());
+        assert!(!lookup.opens(&developer, &console));
+    }
+
+    #[test]
+    fn a_lone_shortcut_named_for_another_program_never_claims_its_windows() {
+        let apps = vec![app(
+            "IDLE (Python 3.12)",
+            r"{6D809377}\Python 3.12\IDLE (Python 3.12).lnk",
+            Some(r"C:\Python312\pythonw.exe"),
+        )];
+        let lookup = AppLookup::new(&apps);
+        let script = entry_of(5, r"C:\Python312\pythonw.exe");
+        assert!(lookup.app_of(&script).is_none());
+    }
+
+    #[test]
+    fn a_shortcut_named_for_its_program_and_an_app_id_both_match() {
+        let apps = vec![
+            app(
+                "Code",
+                r"{6D809377}\Microsoft VS Code\Code.lnk",
+                Some(r"C:\Code\Code.exe"),
+            ),
+            app("Calculator", "Calc!App", None),
+        ];
+        let lookup = AppLookup::new(&apps);
+        let editor = entry_of(6, r"C:\CODE\code.exe");
+        assert_eq!(
+            lookup.app_of(&editor).map(|app| app.display_name.as_str()),
+            Some("Code")
+        );
+        let mut calculator = entry_of(7, r"C:\Windows\System32\ApplicationFrameHost.exe");
+        calculator.identity = Some(WindowIdentity {
+            app_user_model_id: Some("calc!app".to_owned()),
+            hosted_image_path: None,
+        });
+        assert!(lookup.opens(&TileTarget::App("Calc!App".to_owned()), &calculator));
+        assert!(lookup.opens(&TileTarget::Path(r"c:\code\CODE.exe".to_owned()), &editor));
+    }
+
+    #[test]
+    fn two_shortcuts_named_for_one_program_leave_its_windows_unclaimed() {
+        let apps = vec![
+            app("Code", r"{A}\Code.lnk", Some(r"C:\Code\Code.exe")),
+            app("Code", r"{B}\Code.lnk", Some(r"C:\Code\Code.exe")),
+        ];
+        let lookup = AppLookup::new(&apps);
+        assert!(lookup.app_of(&entry_of(6, r"C:\Code\Code.exe")).is_none());
+    }
+
+    #[test]
+    fn a_new_window_runs_only_the_windows_own_app_id_or_program() {
+        let apps = vec![
+            app("Calculator", "Calc!App", None),
+            app(
+                "Developer PowerShell for VS 2022",
+                r"{0139D44E}\Developer PowerShell.lnk",
+                Some(POWERSHELL),
+            ),
+        ];
+        let lookup = AppLookup::new(&apps);
+        let console = entry_of(4, POWERSHELL);
+        assert_eq!(
+            relaunch_of(&console, &lookup),
+            Some((TileTarget::Path(POWERSHELL.to_owned()), false))
+        );
+        let with_id = |id: &str| {
+            let mut entry = entry_of(7, r"C:\Windows\System32\ApplicationFrameHost.exe");
+            entry.identity = Some(WindowIdentity {
+                app_user_model_id: Some(id.to_owned()),
+                hosted_image_path: None,
+            });
+            entry
+        };
+        assert_eq!(
+            relaunch_of(&with_id("Calc!App"), &lookup),
+            Some((TileTarget::App("Calc!App".to_owned()), true))
+        );
+        assert_eq!(relaunch_of(&with_id("Browser.WebApp.1"), &lookup), None);
+        let frame = entry_of(8, r"C:\Windows\System32\ApplicationFrameHost.exe");
+        assert_eq!(relaunch_of(&frame, &lookup), None);
+    }
+}

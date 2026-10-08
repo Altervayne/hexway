@@ -137,6 +137,8 @@ impl AppState {
         self.drain_app_lists();
         self.drain_icons();
         self.drain_picked();
+        self.drain_window_facts();
+        self.drain_arranger();
         let pasted = self.pasted_text.borrow_mut().take();
         if let Some(text) = pasted {
             if self.start.visible && !self.start.closing {

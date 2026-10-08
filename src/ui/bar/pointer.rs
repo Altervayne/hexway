@@ -7,6 +7,7 @@
 use super::Bar;
 use super::layout::{ContainerKind, WidgetPath};
 use super::spec::Orientation;
+use super::window_list_bar::WindowButtonHit;
 use crate::config::DockEdge;
 use crate::render::{LogicalPoint, LogicalRect};
 use crate::ui::widget::WidgetAction;
@@ -49,6 +50,11 @@ pub struct InputOutcome {
     pub pressed: bool,
     /// The press landed on an element whose click opens Start.
     pub pressed_start_toggle: bool,
+    /// A left press went down on a window button.
+    pub window_press: Option<WindowButtonHit>,
+    /// A left press and release on the same window button: a click on it. A
+    /// placeholder's click does nothing.
+    pub window_click: Option<WindowButtonHit>,
 }
 
 /// The bar's transient pointer state: the element under the pointer, and the
@@ -70,6 +76,8 @@ impl Bar {
             anchor: None,
             pressed: false,
             pressed_start_toggle: false,
+            window_press: None,
+            window_click: None,
         };
         match event {
             PointerEvent::Moved { position } => self.interaction.hovered = self.hit_test(position),
@@ -84,6 +92,7 @@ impl Bar {
                 outcome.pressed_start_toggle = hit
                     .and_then(|path| self.widget_at(path))
                     .is_some_and(|widget| widget.on_click() == WidgetAction::OpenStart);
+                outcome.window_press = hit.and_then(|path| self.window_hit(path));
             }
             PointerEvent::Released { position } => {
                 let hit = self.hit_test(position);
@@ -93,14 +102,33 @@ impl Bar {
                         outcome.action = widget.on_click();
                         outcome.anchor = self.start_anchor(path);
                     }
+                    outcome.window_click = self.window_hit(path);
                 }
                 self.interaction.hovered = hit;
                 self.interaction.pressed = None;
             }
         }
-        outcome.needs_redraw = self.interaction.hovered != previous.hovered
+        let over_list = self
+            .interaction
+            .hovered
+            .is_some_and(|path| self.is_window_path(path));
+        let reflowed = self.window_list.set_frozen(over_list);
+        outcome.needs_redraw = reflowed
+            || self.interaction.hovered != previous.hovered
             || self.interaction.pressed != previous.pressed;
         outcome
+    }
+
+    /// Whether `path` names a window button.
+    fn is_window_path(&self, path: WidgetPath) -> bool {
+        self.window_elements().any(|element| element.path == path)
+    }
+
+    /// The window button `path` names, unless it is a placeholder.
+    fn window_hit(&self, path: WidgetPath) -> Option<WindowButtonHit> {
+        let item = path.item;
+        (self.is_window_path(path) && !self.window_list.is_placeholder(item))
+            .then(|| Self::hit_of(item))
     }
 
     /// Where Start opens from this bar's Start button, from the last frame.

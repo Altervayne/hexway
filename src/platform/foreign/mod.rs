@@ -1,0 +1,28 @@
+//! Other processes' windows: which ones the window list counts, how they are
+//! followed live, what they are, and the acts Hexway makes on them. Only
+//! opaque tokens and plain data leave this module.
+
+// Submodules.
+mod activation;
+mod foreign_window;
+mod taskbar_rule;
+mod window_changes;
+mod window_enumeration;
+mod window_identity;
+mod window_watch;
+
+pub use activation::{
+    Activation, PostedRequest, accepts_messages, allow_foreground, bring_forward, request_close,
+    request_minimize,
+    return_focus,
+};
+#[cfg(test)]
+pub use foreign_window::WindowFlags;
+pub use foreign_window::{ForeignWindow, ProcessFacts, process_facts, window_process};
+pub use window_changes::{WindowChange, take_window_changes};
+pub use window_enumeration::{
+    Foreground, WindowReading, enumerate_windows, foreground, is_hexway_window, read_window,
+};
+pub use window_identity::{WindowIdentity, window_identity};
+pub use window_watch::WindowWatch;
+pub(super) use window_watch::{is_shell_hook, receive_shell_hook};

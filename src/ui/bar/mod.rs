@@ -9,6 +9,7 @@ mod containers;
 mod hit_areas;
 mod island_plan;
 mod layout;
+mod list_layers;
 #[cfg(test)]
 mod layout_metric_tests;
 #[cfg(test)]
@@ -22,6 +23,12 @@ mod plates;
 mod pointer;
 mod spec;
 mod veil;
+mod window_list;
+mod window_list_bar;
+#[cfg(test)]
+mod window_list_pointer_tests;
+#[cfg(test)]
+mod window_list_tests;
 
 // -- Std Imports --
 use std::cell::Cell;
@@ -40,6 +47,8 @@ pub use metrics::band_thickness;
 pub use pointer::{PointerEvent, StartAnchor};
 pub use spec::{BarLook, BarSpec, Density, ModuleKind, Orientation, WidgetFrame};
 pub use veil::BarPainter;
+pub use window_list::{WindowListView, WindowSlot};
+pub use window_list_bar::WindowButtonHit;
 
 /// The modules each zone holds, in order. A module with no widget yet is
 /// skipped, so the middle of the bar stays empty.
@@ -82,6 +91,11 @@ pub struct Bar {
     bar_size: LogicalSize,
     telemetry: TelemetryCells,
     clock: Rc<Cell<Option<ClockReading>>>,
+    window_list: window_list::WindowListState,
+    list_layers: list_layers::ListLayers,
+    /// Windows that want attention with no button on any bar: the count on
+    /// the Start button's mark.
+    start_attention: Rc<Cell<usize>>,
 }
 
 fn zone_index(zone: Zone) -> usize {
@@ -96,12 +110,15 @@ impl Bar {
     pub fn new(spec: BarSpec) -> Bar {
         let telemetry = TelemetryCells::new();
         let clock = Rc::new(Cell::new(None));
+        let start_attention = Rc::new(Cell::new(0));
         let zones = ZONE_MODULES.map(|(_, modules)| {
             modules
                 .iter()
                 .filter_map(|&kind| {
                     let widget: Box<dyn Widget> = match kind {
-                        ModuleKind::StartButton => Box::new(StartButton),
+                        ModuleKind::StartButton => {
+                            Box::new(StartButton::new(Rc::clone(&start_attention)))
+                        }
                         ModuleKind::Telemetry => Box::new(Telemetry::new(telemetry.clone())),
                         ModuleKind::Clock => Box::new(Clock::new(Rc::clone(&clock))),
                         _ => return None,
@@ -123,6 +140,9 @@ impl Bar {
             },
             telemetry,
             clock,
+            window_list: window_list::WindowListState::default(),
+            list_layers: list_layers::ListLayers::default(),
+            start_attention,
         }
     }
 
@@ -157,6 +177,11 @@ impl Bar {
     pub fn on_clock_tick(&self, reading: ClockReading) -> bool {
         let previous = clock_lines(self.clock.replace(Some(reading)), &self.spec);
         previous != clock_lines(Some(reading), &self.spec)
+    }
+
+    /// How many windows want attention with no button on any bar.
+    pub fn set_start_attention(&self, count: usize) -> bool {
+        self.start_attention.replace(count) != count
     }
 
     /// Mark whether Start, opened from this bar's Start button, is on screen.

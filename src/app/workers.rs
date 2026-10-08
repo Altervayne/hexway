@@ -14,7 +14,7 @@ use std::time::Duration;
 // -- Crate Imports --
 use super::request_worker::STOP_DEADLINE;
 use super::settings_writer::SettingsWriter;
-use super::state::{AppsWorker, ImageryWorker, Launcher};
+use super::state::{AppsWorker, Arranger, ImageryWorker, Launcher, WindowFactsWorker};
 use crate::platform::FolderWatcher;
 
 // ##########
@@ -114,6 +114,10 @@ pub struct WorkerSupervisor {
     pub apps: Option<AppsWorker>,
     /// The imagery worker: icons at exact sizes, off the UI thread.
     pub imagery: Option<ImageryWorker>,
+    /// What app each window belongs to, read off the UI thread.
+    pub window_facts: Option<WindowFactsWorker>,
+    /// Every request that acts on another process's window but activation.
+    pub arranger: Option<Arranger>,
 }
 
 impl WorkerSupervisor {
@@ -125,6 +129,8 @@ impl WorkerSupervisor {
             launcher: None,
             apps: None,
             imagery: None,
+            window_facts: None,
+            arranger: None,
         }
     }
 }
@@ -145,6 +151,12 @@ impl Drop for WorkerSupervisor {
         if let Some(imagery) = &self.imagery {
             imagery.worker.signal_stop();
         }
+        if let Some(window_facts) = &self.window_facts {
+            window_facts.worker.signal_stop();
+        }
+        if let Some(arranger) = &self.arranger {
+            arranger.worker.signal_stop();
+        }
         if let Some(launcher) = &mut self.launcher {
             launcher.worker.finish_by(deadline);
         }
@@ -153,6 +165,12 @@ impl Drop for WorkerSupervisor {
         }
         if let Some(imagery) = &mut self.imagery {
             imagery.worker.finish_by(deadline);
+        }
+        if let Some(window_facts) = &mut self.window_facts {
+            window_facts.worker.finish_by(deadline);
+        }
+        if let Some(arranger) = &mut self.arranger {
+            arranger.worker.finish_by(deadline);
         }
     }
 }

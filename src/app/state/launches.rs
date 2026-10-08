@@ -103,8 +103,8 @@ impl AppState {
                     label,
                 } => {
                     let report = match outcome {
-                        LaunchOutcome::Launched if step.watch_exit => LaunchReport::Watching,
-                        LaunchOutcome::Launched => LaunchReport::Started,
+                        LaunchOutcome::Launched { .. } if step.watch_exit => LaunchReport::Watching,
+                        LaunchOutcome::Launched { .. } => LaunchReport::Started,
                         LaunchOutcome::Failed { code: CANCELLED } => LaunchReport::Declined,
                         LaunchOutcome::Failed { code } => {
                             LaunchReport::Failed(format!("{label}: {}", failure_text(code)))
@@ -116,9 +116,9 @@ impl AppState {
                     }
                 }
                 LauncherOutcome::Launched {
-                    outcome: LaunchOutcome::Launched,
+                    outcome: LaunchOutcome::Launched { process_id },
                     ..
-                } => {}
+                } => self.note_launched_process(process_id),
                 LauncherOutcome::Launched {
                     label,
                     outcome: LaunchOutcome::Failed { code },

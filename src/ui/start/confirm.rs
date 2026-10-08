@@ -36,7 +36,7 @@ pub(super) enum ConfirmAction {
 /// When a confirm, or an ask, may be accepted: 300 ms after it opened, and
 /// only once an Enter that opened it or went down before then is up.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) struct Arming {
+pub(in crate::ui) struct Arming {
     opened_at: Instant,
     /// An Enter that went down before it armed is still down.
     awaiting_enter_up: bool,
@@ -44,7 +44,7 @@ pub(super) struct Arming {
 
 impl Arming {
     /// Start arming at `now`; `enter_down` when an Enter still held opened it.
-    pub(super) fn begin(now: Instant, enter_down: bool) -> Arming {
+    pub(in crate::ui) fn begin(now: Instant, enter_down: bool) -> Arming {
         Arming {
             opened_at: now,
             awaiting_enter_up: enter_down,
@@ -52,25 +52,25 @@ impl Arming {
     }
 
     /// Whether an input that began at `began` can accept it.
-    pub(super) fn is_armed(&self, began: Instant) -> bool {
+    pub(in crate::ui) fn is_armed(&self, began: Instant) -> bool {
         !self.awaiting_enter_up && began >= self.opened_at + ARMING_DELAY
     }
 
     /// Enter went down at `now`. Before it arms, that Enter has to come up
     /// again before anything accepts it.
-    pub(super) fn enter_pressed(&mut self, now: Instant) {
+    pub(in crate::ui) fn enter_pressed(&mut self, now: Instant) {
         if !self.is_armed(now) {
             self.awaiting_enter_up = true;
         }
     }
 
     /// Enter came up. Reports whether that changed anything.
-    pub(super) fn enter_released(&mut self) -> bool {
+    pub(in crate::ui) fn enter_released(&mut self) -> bool {
         std::mem::replace(&mut self.awaiting_enter_up, false)
     }
 
     /// When it arms, while it has not yet.
-    pub(super) fn arms_at(&self) -> Option<Instant> {
+    pub(in crate::ui) fn arms_at(&self) -> Option<Instant> {
         let at = self.opened_at + ARMING_DELAY;
         (Instant::now() < at).then_some(at)
     }

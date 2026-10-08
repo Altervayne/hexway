@@ -13,17 +13,21 @@ use windows::Win32::System::SystemInformation::GetLocalTime;
 
 // Submodules.
 mod appbar;
+mod appbar_negotiation;
+mod argument_quoter;
 mod clipboard;
 mod com;
 mod deferred_operation;
 mod environment;
 mod file_dialog;
 mod folder_watch;
+mod foreign;
 mod held_chord;
 mod hotkey;
 mod image_codec;
 mod image_pixels;
 mod input;
+mod input_messages;
 mod installed_apps;
 mod key_decode;
 mod launch;
@@ -35,13 +39,18 @@ mod mouse_decode;
 mod path_probe;
 mod picture_rules;
 mod reassert_budget;
+mod reserved_messages;
 mod session;
 mod session_end;
 mod shell_change;
 mod shell_icon;
 mod system_event;
 mod window;
+mod window_class;
+mod window_procedure;
 mod window_roles;
+mod window_state;
+mod worker_wakeup;
 
 // Re-exported safe boundary API: the layers above touch these, never windows-rs.
 pub use appbar::{AppbarReservation, hold_appbar_reasserts, reserve_appbar_space};
@@ -50,6 +59,15 @@ pub use com::ComApartment;
 pub use environment::expand_environment_variables;
 pub use file_dialog::pick_picture;
 pub use folder_watch::{FolderWatcher, WatchedChanges};
+#[cfg(test)]
+pub use foreign::WindowFlags;
+pub use foreign::{
+    Activation, Foreground, ForeignWindow, PostedRequest, ProcessFacts, WindowChange,
+    WindowIdentity, WindowReading, WindowWatch, accepts_messages, allow_foreground,
+    bring_forward, enumerate_windows, foreground, is_hexway_window, process_facts, read_window,
+    request_close, request_minimize, return_focus, take_window_changes, window_identity,
+    window_process,
+};
 pub use held_chord::forget_hotkey_chord;
 pub use hotkey::{HotkeyError, HotkeyRegistration};
 pub use image_codec::{decode_picture, import_picture};
@@ -63,15 +81,12 @@ pub use launch::{
     HiddenExit, LaunchOutcome, LaunchRequest, LaunchWindow, launch,
     launch_hidden_watched,
 };
-pub use message_loop::{
-    CloseSource, WakeupPostError, WindowEventHandler, WorkerMessage, WorkerPoster, request_exit,
-    run_message_loop,
-};
+pub use message_loop::{CloseSource, WindowEventHandler, request_exit, run_message_loop};
 pub use metrics::{
     CpuLoadSampler, NetworkRate, NetworkThroughputSampler, sample_system_memory_load,
 };
 pub use monitor::{Monitor, ScreenRectangle, active_monitor, enumerate_monitors};
-pub use motion_settings::{animations_enabled, caret_blink_half_period};
+pub use motion_settings::{animations_enabled, caret_blink_half_period, double_click_time};
 pub use path_probe::{PathPresence, probe_path};
 pub use picture_rules::{PictureFit, PictureRefusal};
 pub use session::{lock_workstation, sign_out};
@@ -80,8 +95,10 @@ pub use shell_change::ShellChangeRegistration;
 pub use shell_icon::{IconPass, IconResult, IconSource, shell_icon};
 pub use system_event::SystemEvent;
 pub use window::{PhysicalSize, TimerId, Window, WindowHandle, enable_per_monitor_dpi_awareness};
+pub use worker_wakeup::{WakeupPostError, WorkerMessage, WorkerPoster};
 pub use window_roles::{
-    create_bar_window, create_chip_window, create_drag_window, create_host_window,
+    create_bar_window, create_chip_window, create_drag_window, create_flyout_window,
+    create_host_window,
     create_popup_window, create_shadow_window,
 };
 
@@ -200,3 +217,19 @@ impl Display for Error {
 }
 
 impl StandardError for Error {}
+
+// ##############
+// # Line guard #
+// ##############
+
+#[cfg(test)]
+mod tests {
+    // Each file holds one Win32 concern; the cap counts the lines above a
+    // file's test module, for every `.rs` file under this directory.
+    const MAXIMUM_CODE_LINES_PER_FILE: usize = 300;
+
+    #[test]
+    fn every_platform_file_stays_within_the_line_cap() {
+        crate::line_cap::assert_code_lines_within("src/platform", MAXIMUM_CODE_LINES_PER_FILE);
+    }
+}

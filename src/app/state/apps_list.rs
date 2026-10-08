@@ -14,6 +14,7 @@ use std::time::{Duration, Instant};
 // -- Crate Imports --
 use super::AppState;
 use super::timers::{APPS_SETTLE_DELAY, APPS_SETTLE_TIMER};
+use crate::app::windows::app_lookup::AppLookup;
 use crate::app::request_worker::{
     OutcomeQueue, RequestWorker, ServeOrder, outcome_queue, take_outcomes,
 };
@@ -52,6 +53,11 @@ pub(super) struct InstalledApps {
 }
 
 impl InstalledApps {
+    /// Every installed app, as last listed.
+    pub(super) fn list(&self) -> &[InstalledApp] {
+        &self.apps
+    }
+
     /// The name of the installed app with `parsing_name`, if it is listed.
     pub(super) fn app_name(&self, parsing_name: &str) -> Option<String> {
         self.apps
@@ -169,6 +175,8 @@ impl AppState {
         }
         if landed {
             let first_list = !self.icons_prefetched;
+            self.windows.lookup = AppLookup::new(&self.apps.apps);
+            self.refresh_window_lists();
             self.hand_apps_to_start();
             if first_list {
                 self.prefetch_first_page_icons();

@@ -6,6 +6,7 @@
 mod bar;
 mod controls;
 mod glyphs;
+mod popups;
 mod run_chip;
 mod start;
 mod widget;
@@ -14,15 +15,22 @@ mod widgets;
 // Re-exported UI API consumed by `app`. The application builds each bar from
 // its resolved spec and Start from the settings, translates platform
 // key/pointer events into their ui-level input types, and draws both.
-pub use bar::{Bar, BarPainter, BarSpec, PointerEvent, StartAnchor, band_thickness};
+pub use bar::{
+    Bar, BarPainter, BarSpec, PointerEvent, StartAnchor, WindowButtonHit, WindowListView,
+    WindowSlot, band_thickness,
+};
 pub use start::{
     AskAnswer, AskLine, BandItem, CommandContent, CommandKind, PictureFit, RunAsk, StartCommand,
 };
 pub use start::{
     AppList, IconOf, IconRequest, LIFT_MARGIN, Landing, Rendition, START_SIZE, Start, StartAction,
     StartActionEntry, StartApp, StartButton, StartContent, StartKey, StartKeyEvent, StartModifiers,
-    StartOutcome, StartPainter, StartPlacement, StartPointerEvent, StartRun, StartSeam, TileStatus,
+    StartOutcome, StartPainter, StartPlacement, StartPointerEvent, StartRun, StartSeam, StartWindow, TileStatus,
     draw_start_shadow, page_icon_requests,
+};
+pub use popups::{
+    FlyoutChoice, FlyoutKey, FlyoutKind, FlyoutOutcome, FlyoutPointer, FlyoutRow, MenuAction,
+    WindowFlyout,
 };
 pub use run_chip::{
     RoutineProgress, RunChip, RunChipAction, RunChipMode, RunChipView, StationState,
