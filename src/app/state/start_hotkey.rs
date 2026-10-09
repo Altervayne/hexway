@@ -6,12 +6,15 @@
 // -- Crate Imports --
 use super::AppState;
 use super::start_lifecycle::StartSource;
-use crate::config::HotkeySetting;
+use crate::config::{HotkeyChord, HotkeySetting};
 use crate::platform::{HotkeyError, HotkeyRegistration};
+use crate::ui::HotkeyTarget;
 
 impl AppState {
     /// Register the chord the settings ask for, if it is not the one held.
-    pub(super) fn sync_start_hotkey(&mut self) {
+    /// When it cannot be registered, the chord held before stays: the one
+    /// still held, else `released`, let go just before.
+    pub(super) fn sync_start_hotkey(&mut self, released: Option<HotkeyChord>) {
         let wanted = match self.settings.effective.start_hotkey {
             HotkeySetting::Off => {
                 self.hotkey = None;
@@ -22,7 +25,10 @@ impl AppState {
         if self.hotkey.as_ref().map(HotkeyRegistration::chord) == Some(wanted) {
             return;
         }
-        let previous = self.hotkey.as_ref().map(HotkeyRegistration::chord);
+        let previous = kept_on_failure(
+            self.hotkey.as_ref().map(HotkeyRegistration::chord),
+            released,
+        );
         // A process holds one registration per id: the old one goes first.
         self.hotkey = None;
         match HotkeyRegistration::register(self.host.handle(), wanted) {
@@ -39,7 +45,7 @@ impl AppState {
                     "hexway: the Start hotkey {wanted} could not be registered ({reason}); Start \
                      still opens from the bar"
                 );
-                if self.hotkey_failure.as_ref() != Some(&line) {
+                if !self.hotkey_failures_quiet() && self.hotkey_failure.as_ref() != Some(&line) {
                     eprintln!("{line}");
                     self.hotkey_failure = Some(line);
                 }
@@ -53,6 +59,10 @@ impl AppState {
     /// The hotkey was pressed: close Start when it is open and focused, open
     /// it otherwise.
     pub(super) fn on_start_hotkey(&mut self) {
+        if self.recording_shortcut() {
+            self.hotkey_heard_while_recording(HotkeyTarget::Start);
+            return;
+        }
         let focused =
             self.start.visible && !self.start.closing && self.start.handle.is_foreground();
         if focused {
@@ -60,5 +70,38 @@ impl AppState {
         } else {
             self.open_start(StartSource::Hotkey);
         }
+    }
+}
+
+/// The chord Start keeps when a new one cannot be registered: the one it
+/// still holds, else the one let go just before.
+fn kept_on_failure(
+    held: Option<HotkeyChord>,
+    released: Option<HotkeyChord>,
+) -> Option<HotkeyChord> {
+    held.or(released)
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::kept_on_failure;
+    use crate::config::{HotkeyChord, HotkeyKey};
+
+    #[test]
+    fn a_refused_chord_keeps_the_one_held_else_the_one_just_let_go() {
+        let chord = |key| HotkeyChord {
+            control: true,
+            alt: false,
+            shift: true,
+            key,
+        };
+        let (space, nine) = (chord(HotkeyKey::Space), chord(HotkeyKey::Function(9)));
+        assert_eq!(kept_on_failure(Some(space), Some(nine)), Some(space));
+        assert_eq!(kept_on_failure(None, Some(nine)), Some(nine));
+        assert_eq!(kept_on_failure(None, None), None);
     }
 }

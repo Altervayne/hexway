@@ -7,6 +7,7 @@ use crate::render::theme::Palette;
 use crate::render::{
     Color, Error as RenderError, Fill, GlyphFinish, LogicalRect, RenderContext, Shape,
 };
+use crate::ui::controls::draw_focus_ring;
 use crate::ui::start::{Start, Target};
 
 impl Start {
@@ -52,8 +53,7 @@ impl Start {
         Ok(())
     }
 
-    /// The keyboard focus around `bounds`: a 2 DIP accent ring 2 outside it, or
-    /// the console's corner brackets.
+    /// The keyboard focus around `bounds`.
     pub(super) fn draw_focus(
         &self,
         context: &mut RenderContext<'_>,
@@ -61,48 +61,7 @@ impl Start {
         bounds: LogicalRect,
         radius: f32,
     ) -> Result<(), RenderError> {
-        let ring = LogicalRect {
-            left: bounds.left - 3.0,
-            top: bounds.top - 3.0,
-            right: bounds.right + 3.0,
-            bottom: bounds.bottom + 3.0,
-        };
-        match self.style {
-            BarStyle::Premium => context.stroke_shape(
-                &Shape::RoundedRect {
-                    bounds: ring,
-                    radius: radius + 3.0,
-                },
-                2.0,
-                palette.accent,
-            ),
-            BarStyle::Console => {
-                let arm = 10.0;
-                let corners = [
-                    (ring.left, ring.top, 1.0, 1.0),
-                    (ring.right, ring.top, -1.0, 1.0),
-                    (ring.left, ring.bottom, 1.0, -1.0),
-                    (ring.right, ring.bottom, -1.0, -1.0),
-                ];
-                for (x, y, across, down) in corners {
-                    let horizontal = LogicalRect {
-                        left: x.min(x + across * arm),
-                        top: y.min(y + down * 2.0),
-                        right: x.max(x + across * arm),
-                        bottom: y.max(y + down * 2.0),
-                    };
-                    let vertical = LogicalRect {
-                        left: x.min(x + across * 2.0),
-                        top: y.min(y + down * arm),
-                        right: x.max(x + across * 2.0),
-                        bottom: y.max(y + down * arm),
-                    };
-                    context.fill_rect(horizontal, palette.accent)?;
-                    context.fill_rect(vertical, palette.accent)?;
-                }
-                Ok(())
-            }
-        }
+        draw_focus_ring(context, palette, self.style, bounds, radius)
     }
 
     pub(in crate::ui::start) fn finish(&self) -> GlyphFinish {

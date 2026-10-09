@@ -96,6 +96,15 @@ pub(super) const DRAG_DWELL: Duration = Duration::from_millis(500);
 /// The one-shot end of the placement outlines' fade.
 pub(super) const OUTLINE_TIMER: TimerId = TimerId(22);
 
+/// The one-shot end of a shortcut's recording when no key comes, and how
+/// long it listens; and the end of a settings line's Undo.
+pub(super) const SHORTCUT_CAPTURE_TIMER: TimerId = TimerId(23);
+pub(super) const SHORTCUT_CAPTURE: Duration = Duration::from_secs(10);
+pub(super) const SETTINGS_STATUS_TIMER: TimerId = TimerId(24);
+pub(super) const SETTINGS_STATUS: Duration = Duration::from_secs(5);
+/// The one-shot retry of hotkeys that could not be registered at startup.
+pub(super) const HOTKEY_RETRY_TIMER: TimerId = TimerId(25);
+
 /// The local time as the bars read it.
 pub(super) fn clock_reading() -> ClockReading {
     let time = current_local_time();
@@ -160,6 +169,12 @@ pub(super) enum TimerTick {
     DragDwell,
     /// The placement outlines finished fading.
     Outline,
+    /// A shortcut being recorded heard no key in time.
+    ShortcutCapture,
+    /// A settings line's Undo has had its time.
+    SettingsStatus,
+    /// Hotkeys that could not be registered at startup are tried again.
+    HotkeyRetry,
     /// No timer of ours: an unknown id, or a tick on a window other than the
     /// host. It is ignored.
     Unrecognized,
@@ -194,6 +209,9 @@ pub(super) fn route_timer_tick(fired_on_host: bool, timer: TimerId) -> TimerTick
         DRAG_FLIGHT_TIMER => TimerTick::DragFlight,
         DRAG_DWELL_TIMER => TimerTick::DragDwell,
         OUTLINE_TIMER => TimerTick::Outline,
+        SHORTCUT_CAPTURE_TIMER => TimerTick::ShortcutCapture,
+        SETTINGS_STATUS_TIMER => TimerTick::SettingsStatus,
+        HOTKEY_RETRY_TIMER => TimerTick::HotkeyRetry,
         _ => TimerTick::Unrecognized,
     }
 }

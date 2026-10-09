@@ -5,17 +5,19 @@
 
 // -- Windows Imports --
 use windows::Win32::UI::WindowsAndMessaging::{
-    WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
-    WS_EX_TRANSPARENT,
+    WS_EX_APPWINDOW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW,
+    WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_OVERLAPPEDWINDOW, WS_POPUP,
 };
-use windows::core::w;
+use windows::core::{HSTRING, PCWSTR, w};
 
 // -- Crate Imports --
 use super::Error;
 use super::monitor::ScreenRectangle;
+use super::single_instance::allow_show_settings;
 use super::system_event::allow_taskbar_created;
 use super::window::Window;
 use super::window_class::create_hexway_window;
+use super::window_frame::frame_thickness_at;
 
 // ########
 // # Role #
@@ -42,6 +44,9 @@ pub(super) enum WindowRole {
     Outline,
     /// The hidden host: the only window that acts on system broadcasts.
     Host,
+    /// The settings window: an ordinary app window that activates, resizes,
+    /// minimizes, and shows on taskbars and in Alt+Tab.
+    Settings,
 }
 
 impl WindowRole {
@@ -73,6 +78,7 @@ impl WindowRole {
 pub fn create_bar_window(placement: ScreenRectangle) -> Result<Window, Error> {
     create_hexway_window(
         WindowRole::Bar,
+        WS_POPUP,
         WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST | WS_EX_NOREDIRECTIONBITMAP,
         w!("Hexway"),
         placement,
@@ -86,6 +92,7 @@ pub fn create_bar_window(placement: ScreenRectangle) -> Result<Window, Error> {
 pub fn create_popup_window(placement: ScreenRectangle) -> Result<Window, Error> {
     create_hexway_window(
         WindowRole::Popup,
+        WS_POPUP,
         WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOREDIRECTIONBITMAP,
         w!("Hexway Start"),
         placement,
@@ -99,6 +106,7 @@ pub fn create_popup_window(placement: ScreenRectangle) -> Result<Window, Error> 
 pub fn create_shadow_window(placement: ScreenRectangle) -> Result<Window, Error> {
     create_hexway_window(
         WindowRole::Shadow,
+        WS_POPUP,
         WS_EX_TOOLWINDOW
             | WS_EX_NOACTIVATE
             | WS_EX_TOPMOST
@@ -116,6 +124,7 @@ pub fn create_shadow_window(placement: ScreenRectangle) -> Result<Window, Error>
 pub fn create_drag_window(placement: ScreenRectangle) -> Result<Window, Error> {
     create_hexway_window(
         WindowRole::Drag,
+        WS_POPUP,
         WS_EX_TOOLWINDOW
             | WS_EX_NOACTIVATE
             | WS_EX_TOPMOST
@@ -133,6 +142,7 @@ pub fn create_drag_window(placement: ScreenRectangle) -> Result<Window, Error> {
 pub fn create_outline_window(placement: ScreenRectangle) -> Result<Window, Error> {
     create_hexway_window(
         WindowRole::Outline,
+        WS_POPUP,
         WS_EX_TOOLWINDOW
             | WS_EX_NOACTIVATE
             | WS_EX_TOPMOST
@@ -150,6 +160,7 @@ pub fn create_outline_window(placement: ScreenRectangle) -> Result<Window, Error
 pub fn create_chip_window(placement: ScreenRectangle) -> Result<Window, Error> {
     create_hexway_window(
         WindowRole::Chip,
+        WS_POPUP,
         WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST | WS_EX_NOREDIRECTIONBITMAP,
         w!("Hexway Run"),
         placement,
@@ -162,6 +173,7 @@ pub fn create_chip_window(placement: ScreenRectangle) -> Result<Window, Error> {
 pub fn create_flyout_window(placement: ScreenRectangle) -> Result<Window, Error> {
     create_hexway_window(
         WindowRole::Flyout,
+        WS_POPUP,
         WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOREDIRECTIONBITMAP,
         w!("Hexway Windows"),
         placement,
@@ -182,10 +194,43 @@ pub fn create_host_window() -> Result<Window, Error> {
     };
     let host = create_hexway_window(
         WindowRole::Host,
+        WS_POPUP,
         WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
         w!("Hexway Host"),
         placement,
     )?;
     allow_taskbar_created(host.handle().hwnd());
+    allow_show_settings(host.handle().hwnd());
     Ok(host)
+}
+
+/// Create the settings window, hidden, its client area at `client` (physical
+/// pixels) on a screen of `dpi`: an ordinary overlapped window that
+/// activates, resizes, and shows on every taskbar and in Alt+Tab. Not
+/// top-most, so it sits among the person's own windows, under the bars. Its
+/// caption is Hexway's own, drawn in the client area once the frame is
+/// refreshed, so only the left, right and bottom frame lie outside `client`.
+/// `title` names it in Alt+Tab and on Explorer's taskbar.
+pub fn create_settings_window(
+    client: ScreenRectangle,
+    dpi: u32,
+    title: &str,
+) -> Result<Window, Error> {
+    let title = HSTRING::from(title);
+    let frame = frame_thickness_at(dpi);
+    let placement = ScreenRectangle {
+        left: client.left - frame,
+        top: client.top,
+        right: client.right + frame,
+        bottom: client.bottom + frame,
+    };
+    let window = create_hexway_window(
+        WindowRole::Settings,
+        WS_OVERLAPPEDWINDOW,
+        WS_EX_APPWINDOW | WS_EX_NOREDIRECTIONBITMAP,
+        PCWSTR(title.as_ptr()),
+        placement,
+    )?;
+    window.handle().refresh_frame();
+    Ok(window)
 }

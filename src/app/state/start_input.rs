@@ -38,6 +38,7 @@ impl AppState {
                 Some(key) => StartKeyEvent::Released(key),
                 None => return,
             },
+            KeyEvent::Captured(_) => return,
         };
         let outcome = self.start.start.on_key(event);
         self.act_on_start_outcome(outcome);
@@ -175,9 +176,10 @@ impl AppState {
     }
 }
 
-/// A platform command key in Start's vocabulary. Of the Ctrl+letter chords,
-/// Ctrl+A, Ctrl+V, Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y mean something to Start.
-fn start_key(key: Key, modifiers: KeyModifiers) -> Option<StartKey> {
+/// A platform command key in the vocabulary Start and the settings window
+/// share. Of the Ctrl+letter chords, Ctrl+A, Ctrl+F, Ctrl+V, Ctrl+Z,
+/// Ctrl+Shift+Z and Ctrl+Y mean something.
+pub(super) fn start_key(key: Key, modifiers: KeyModifiers) -> Option<StartKey> {
     let key = match key {
         Key::Escape => StartKey::Escape,
         Key::Enter => StartKey::Enter,
@@ -193,11 +195,13 @@ fn start_key(key: Key, modifiers: KeyModifiers) -> Option<StartKey> {
         Key::Backspace => StartKey::Backspace,
         Key::Delete => StartKey::Delete,
         Key::F2 => StartKey::Rename,
+        Key::F3 => StartKey::Find,
         Key::F10 | Key::Apps => StartKey::ContextMenu,
         Key::Space => StartKey::Select,
         Key::Plus => StartKey::Bigger,
         Key::Minus => StartKey::Smaller,
         Key::Letter('A') => StartKey::SelectAll,
+        Key::Letter('F') => StartKey::Find,
         Key::Letter('V') => StartKey::Paste,
         Key::Letter('Z') if modifiers.shift => StartKey::Redo,
         Key::Letter('Z') => StartKey::Undo,
@@ -207,7 +211,7 @@ fn start_key(key: Key, modifiers: KeyModifiers) -> Option<StartKey> {
     Some(key)
 }
 
-fn key_modifiers(modifiers: KeyModifiers) -> StartModifiers {
+pub(super) fn key_modifiers(modifiers: KeyModifiers) -> StartModifiers {
     StartModifiers {
         shift: modifiers.shift,
         control: modifiers.control,
@@ -215,7 +219,7 @@ fn key_modifiers(modifiers: KeyModifiers) -> StartModifiers {
     }
 }
 
-fn pointer_modifiers(modifiers: PointerModifiers) -> StartModifiers {
+pub(super) fn pointer_modifiers(modifiers: PointerModifiers) -> StartModifiers {
     StartModifiers {
         shift: modifiers.shift,
         control: modifiers.control,

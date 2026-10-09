@@ -1,0 +1,177 @@
+//! The pointer in the settings window: what it rests on, a press and the
+//! release that makes it a click, the wheel, the scroll thumb and a band
+//! chip being dragged. A target answers only within its own region, so a row
+//! scrolled under the title bar is never clicked through it. A press away
+//! from a field being typed in applies what was typed.
+
+// -- Std Imports --
+use std::time::Instant;
+
+// -- Crate Imports --
+use super::SettingsView;
+use super::band_list::{BandDrag, LIFT_DISTANCE, drop_index, moved};
+use super::copy;
+use super::outcome::SettingsOutcome;
+use super::rows::RowId;
+use super::target::Target;
+use crate::render::{LogicalPoint, LogicalRect};
+use crate::ui::start::{StartButton, StartPointerEvent};
+
+/// How far one wheel notch scrolls.
+const NOTCH: f32 = 64.0;
+
+impl SettingsView {
+    /// Fold one pointer event in.
+    pub fn on_pointer(&mut self, event: StartPointerEvent, now: Instant) -> SettingsOutcome {
+        match event {
+            StartPointerEvent::Moved { position } => self.pointer_moved(position),
+            StartPointerEvent::Exited => {
+                let changed = self.hover.take().is_some();
+                SettingsOutcome::redraw(changed)
+            }
+            StartPointerEvent::Pressed {
+                position,
+                button: StartButton::Primary,
+                ..
+            } => self.pointer_pressed(position),
+            StartPointerEvent::Released {
+                position,
+                button: StartButton::Primary,
+                ..
+            } => self.pointer_released(position, now),
+            StartPointerEvent::Wheel { delta, .. } => {
+                let before = self.scroll;
+                self.scroll = (self.scroll - delta as f32 / 120.0 * NOTCH)
+                    .clamp(0.0, self.scroll_limit())
+                    .round();
+                SettingsOutcome::redraw(self.scroll != before)
+            }
+            StartPointerEvent::CaptureLost => {
+                self.band_drag = None;
+                let changed = self.pressed.take().is_some();
+                SettingsOutcome::redraw(changed)
+            }
+            _ => SettingsOutcome::unchanged(),
+        }
+    }
+
+    /// The target under `point`, read only in the region the point is in.
+    pub(in crate::ui) fn hit_at(&self, point: LogicalPoint) -> Option<Target> {
+        let regions = self.regions();
+        let in_region = |target: &Target| {
+            let region = match target {
+                Target::Caption(_) | Target::Undo | Target::Redo => regions.title,
+                Target::Search | Target::Nav(_) => regions.rail,
+                Target::StatusAction => regions.status,
+                _ => regions.viewport,
+            };
+            region.contains(point)
+        };
+        self.hits
+            .iter()
+            .find(|(bounds, target)| bounds.contains(point) && in_region(target))
+            .map(|(_, target)| *target)
+    }
+
+    fn pointer_moved(&mut self, position: LogicalPoint) -> SettingsOutcome {
+        if self.pressed == Some(Target::Scrollbar) {
+            let viewport = self.regions().viewport;
+            let limit = self.scroll_limit();
+            let travel = viewport.height().max(1.0);
+            self.scroll = (((position.y - viewport.top) / travel) * self.layout.height
+                - viewport.height() / 2.0)
+                .clamp(0.0, limit)
+                .round();
+            return SettingsOutcome::redraw(true);
+        }
+        if let Some(drag) = self.band_drag.as_mut() {
+            drag.y = position.y;
+            if !drag.lifted && (drag.y - drag.pressed_y).abs() >= LIFT_DISTANCE {
+                drag.lifted = true;
+            }
+            return SettingsOutcome::redraw(drag.lifted);
+        }
+        let hover = self.hit_at(position);
+        let changed = hover != self.hover;
+        self.hover = hover;
+        SettingsOutcome::redraw(changed)
+    }
+
+    fn pointer_pressed(&mut self, position: LogicalPoint) -> SettingsOutcome {
+        let target = self.hit_at(position);
+        self.focus_visible = false;
+        self.pressed = target;
+        let on_field = matches!(target, Some(Target::Search) | Some(Target::Field(_)));
+        let applied = if on_field { None } else { self.leave_field() };
+        if let Some(Target::BandRow(index)) = target {
+            if !self.band_locked() {
+                self.band_drag = Some(BandDrag {
+                    from: index,
+                    pressed_y: position.y,
+                    y: position.y,
+                    lifted: false,
+                });
+            }
+        }
+        if target.is_some_and(Target::takes_focus) {
+            self.focus = target;
+        }
+        if self.band_menu && !matches!(target, Some(Target::BandAdd | Target::BandChoice(_))) {
+            self.band_menu = false;
+        }
+        match applied {
+            Some(outcome) => outcome,
+            None => SettingsOutcome::redraw(true),
+        }
+    }
+
+    fn pointer_released(&mut self, position: LogicalPoint, now: Instant) -> SettingsOutcome {
+        let pressed = self.pressed.take();
+        if let Some(drag) = self.band_drag.take() {
+            if drag.lifted {
+                return self.drop_band_chip(drag);
+            }
+        }
+        let released = self.hit_at(position);
+        match (pressed, released) {
+            (Some(pressed), Some(released)) if pressed == released => self.activate(pressed, now),
+            _ => SettingsOutcome::redraw(pressed.is_some()),
+        }
+    }
+
+    /// A lifted chip lands where it was let go.
+    fn drop_band_chip(&mut self, drag: BandDrag) -> SettingsOutcome {
+        if self.band_locked() {
+            return SettingsOutcome::redraw(true);
+        }
+        let top = self
+            .layout
+            .row(RowId::Band)
+            .map(|row| row.control.top + self.regions().viewport.top - self.scroll)
+            .unwrap_or_default();
+        let band = self.band_entries();
+        let to = drop_index(top, drag.y, band.len());
+        let chip = self.model.band.get(drag.from).cloned();
+        match moved(&band, drag.from, to) {
+            Some(band) => {
+                self.focus = Some(Target::BandRow(to));
+                self.commit_edits(
+                    Self::band_edit(band, copy::STEP_BAND_MOVED, chip.as_ref()),
+                    None,
+                )
+            }
+            None => SettingsOutcome::redraw(true),
+        }
+    }
+
+    /// Scroll so `bounds` (content coordinates) shows, its top 80 below the
+    /// viewport's top when it has to move.
+    pub(in crate::ui) fn scroll_into_view(&mut self, bounds: LogicalRect) {
+        let viewport = self.regions().viewport;
+        let visible_top = self.scroll;
+        let visible_bottom = self.scroll + viewport.height();
+        if bounds.top < visible_top || bounds.bottom > visible_bottom {
+            self.scroll = (bounds.top - 80.0).max(0.0).round();
+        }
+    }
+}

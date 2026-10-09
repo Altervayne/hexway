@@ -22,13 +22,7 @@ impl Bar {
     pub(super) fn fly_home(&mut self) {
         let elements = self.slot_elements();
         let places: Vec<LogicalRect> = elements.iter().map(|element| element.visual).collect();
-        let original: Vec<u64> = self
-            .window_list
-            .shown()
-            .slots
-            .iter()
-            .map(|slot| slot.key)
-            .collect();
+        let original = self.reorderable_keys();
         let ridden = self.ridden_rect(&elements);
         let pressed = self.drag.pressed.map(|(key, _)| key);
         self.slide_to(&original, &places);

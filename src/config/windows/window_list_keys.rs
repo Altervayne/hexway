@@ -4,10 +4,13 @@
 //! not look, so no preset sets them.
 
 // -- Crate Imports --
+use super::window_list_vocabulary::{WindowButtons, WindowExpand, WindowGrouping, WindowScope};
 use crate::config::diagnostic::Diagnostic;
 use crate::config::ini::IniSection;
-use crate::config::look::{LayerSource, parse_token};
-use crate::config::values::{parse_bool, read_value, report_unknown_keys};
+use crate::config::look::LayerSource;
+use crate::config::values::{
+    clamp_reported, parse_bool, parse_milliseconds, read_value, report_unknown_keys,
+};
 
 pub(in crate::config) const SECTION_WINDOW_LIST: &str = "window_list";
 pub(in crate::config) const KEY_BUTTONS: &str = "buttons";
@@ -15,6 +18,8 @@ pub(in crate::config) const KEY_GROUPING: &str = "grouping";
 pub(in crate::config) const KEY_SHOW_PINS: &str = "show_pins";
 pub(in crate::config) const KEY_SCOPE: &str = "scope";
 pub(in crate::config) const KEY_EXPAND_WINDOWS: &str = "expand_windows";
+pub(in crate::config) const KEY_PREVIEWS: &str = "previews";
+pub(in crate::config) const KEY_PREVIEW_DELAY: &str = "preview_delay_ms";
 /// A monitor section's own scope, in `config.ini` only.
 pub(in crate::config) const KEY_WINDOW_SCOPE: &str = "window_scope";
 
@@ -24,96 +29,13 @@ const WINDOW_LIST_KEYS: &[&str] = &[
     KEY_SHOW_PINS,
     KEY_SCOPE,
     KEY_EXPAND_WINDOWS,
+    KEY_PREVIEWS,
+    KEY_PREVIEW_DELAY,
 ];
 
-// ##############
-// # Vocabulary #
-// ##############
-
-/// How a window button shows on a horizontal bar.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum WindowButtons {
-    Icons,
-    Labels,
-    /// Labels while they fit at their narrowest, else icons.
-    Adaptive,
-}
-
-impl WindowButtons {
-    const TOKENS: [(WindowButtons, &'static str); 3] = [
-        (WindowButtons::Icons, "icons"),
-        (WindowButtons::Labels, "labels"),
-        (WindowButtons::Adaptive, "adaptive"),
-    ];
-
-    fn parse(raw_value: &str) -> Result<WindowButtons, &'static str> {
-        parse_token(raw_value, &Self::TOKENS, "icons, labels, or adaptive")
-    }
-}
-
-/// Whether an app's windows share one button.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum WindowGrouping {
-    App,
-    Window,
-}
-
-impl WindowGrouping {
-    const TOKENS: [(WindowGrouping, &'static str); 2] = [
-        (WindowGrouping::App, "app"),
-        (WindowGrouping::Window, "window"),
-    ];
-
-    fn parse(raw_value: &str) -> Result<WindowGrouping, &'static str> {
-        parse_token(raw_value, &Self::TOKENS, "app or window")
-    }
-}
-
-/// Which windows a bar lists.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum WindowScope {
-    /// The windows on the bar's own screen.
-    ThisScreen,
-    AllScreens,
-    /// The bar's own screen's windows, and the main screen's on every bar.
-    MainAndThis,
-}
-
-impl WindowScope {
-    const TOKENS: [(WindowScope, &'static str); 3] = [
-        (WindowScope::ThisScreen, "this_screen"),
-        (WindowScope::AllScreens, "all_screens"),
-        (WindowScope::MainAndThis, "main_and_this"),
-    ];
-
-    pub(in crate::config) fn parse(raw_value: &str) -> Result<WindowScope, &'static str> {
-        parse_token(
-            raw_value,
-            &Self::TOKENS,
-            "this_screen, all_screens, or main_and_this",
-        )
-    }
-}
-
-/// When a Wide bar shows an app's windows under it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum WindowExpand {
-    Always,
-    ActiveApp,
-    Never,
-}
-
-impl WindowExpand {
-    const TOKENS: [(WindowExpand, &'static str); 3] = [
-        (WindowExpand::Always, "always"),
-        (WindowExpand::ActiveApp, "active_app"),
-        (WindowExpand::Never, "never"),
-    ];
-
-    fn parse(raw_value: &str) -> Result<WindowExpand, &'static str> {
-        parse_token(raw_value, &Self::TOKENS, "always, active_app, or never")
-    }
-}
+/// The hover preview delay's range, in milliseconds.
+const MINIMUM_PREVIEW_DELAY: u64 = 100;
+const MAXIMUM_PREVIEW_DELAY: u64 = 2000;
 
 // #########
 // # Layer #
@@ -128,6 +50,9 @@ pub struct WindowListLayer {
     pub show_pins: Option<bool>,
     pub scope: Option<WindowScope>,
     pub expand_windows: Option<WindowExpand>,
+    pub previews: Option<bool>,
+    /// In milliseconds, clamped as read.
+    pub preview_delay: Option<u64>,
 }
 
 /// The window list every bar runs on when no file says otherwise.
@@ -138,6 +63,10 @@ pub struct EffectiveWindowList {
     pub show_pins: bool,
     pub scope: WindowScope,
     pub expand_windows: WindowExpand,
+    /// Whether resting on a button shows its windows' previews, and after
+    /// how long, in milliseconds. Turning previews off keeps the delay.
+    pub previews: bool,
+    pub preview_delay: u64,
 }
 
 impl EffectiveWindowList {
@@ -147,6 +76,8 @@ impl EffectiveWindowList {
         show_pins: true,
         scope: WindowScope::ThisScreen,
         expand_windows: WindowExpand::ActiveApp,
+        previews: true,
+        preview_delay: 400,
     };
 
     /// `config.ini` over `settings.ini` over the defaults, key by key.
@@ -173,6 +104,14 @@ impl EffectiveWindowList {
                 .expand_windows
                 .or(settings.expand_windows)
                 .unwrap_or(default.expand_windows),
+            previews: config
+                .previews
+                .or(settings.previews)
+                .unwrap_or(default.previews),
+            preview_delay: config
+                .preview_delay
+                .or(settings.preview_delay)
+                .unwrap_or(default.preview_delay),
         }
     }
 }
@@ -230,6 +169,31 @@ pub(in crate::config) fn read_window_list_section(
         diagnostics,
     )
     .map(|(value, _)| value);
+    layer.previews = read_value(
+        section,
+        KEY_PREVIEWS,
+        parse_bool,
+        fallback("on"),
+        diagnostics,
+    )
+    .map(|(value, _)| value);
+    layer.preview_delay = read_value(
+        section,
+        KEY_PREVIEW_DELAY,
+        parse_milliseconds,
+        fallback("400"),
+        diagnostics,
+    )
+    .map(|(value, entry)| {
+        clamp_reported(
+            section,
+            entry,
+            value,
+            MINIMUM_PREVIEW_DELAY,
+            MAXIMUM_PREVIEW_DELAY,
+            diagnostics,
+        )
+    });
 }
 
 // #########

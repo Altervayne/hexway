@@ -113,6 +113,14 @@ impl Change {
         }
     }
 
+    /// Whether the change leaves things as they were.
+    pub(super) fn is_unchanged(&self) -> bool {
+        match self {
+            Change::Key { before, after, .. } => before == after,
+            Change::Record { before, after, .. } => before == after,
+        }
+    }
+
     /// The text the change holds, for the history's bound.
     pub(super) fn text_length(&self) -> usize {
         match self {

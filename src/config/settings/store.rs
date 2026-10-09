@@ -8,22 +8,19 @@
 use super::edit::{EditRefused, FRESH_FILE_LINES};
 use super::line_editor::LineEditor;
 use super::operation::{Change, StoreOperation};
-use super::section_class::{SECTION_HEXWAY, SettingsSection, classify_settings_section};
+use super::section_class::SECTION_HEXWAY;
+use super::store_view::{KEY_SCHEMA, read_view};
 use crate::config::decode::{DecodedLine, DecodedText, TextEncoding, decode};
-use crate::config::diagnostic::{Diagnostic, DiagnosticKind};
-use crate::config::hives::{HiveRecord, read_hives, read_hives_section};
+use crate::config::diagnostic::Diagnostic;
+use crate::config::hives::{HiveRecord, read_hives};
 use crate::config::ini::{IniDocument, parse};
-use crate::config::look::{
-    LayerSource, LookLayer, read_colors_section, read_look_section, read_start_section,
-};
+use crate::config::look::{LookLayer, SettingKey};
 use crate::config::record_span::RecordHealth;
 use crate::config::screens::{ScreenRecord, read_screens};
 use crate::config::start::{StartRecords, read_start_records};
-use crate::config::values::report_unknown_keys;
-use crate::config::windows::{PinRecord, read_pins, read_window_list_section};
+use crate::config::windows::{PinRecord, read_pins};
 
-// The one key `[hexway]` knows, and the only schema this build writes.
-const KEY_SCHEMA: &str = "schema";
+// The only schema this build writes.
 const SUPPORTED_SCHEMA: &str = "1";
 
 // What a faulted `[hexway]` reports as its schema: the version cannot be read,
@@ -211,6 +208,11 @@ impl SettingsStore {
 
     /// An editor over a copy of this store's lines; a store with no file
     /// starts from the lines of a fresh file.
+    /// The value the file holds for a singleton key, as written.
+    pub fn setting_text(&self, key: SettingKey) -> Option<String> {
+        self.editor().value_of(key.section(), key.name())
+    }
+
     pub(super) fn editor(&self) -> LineEditor {
         let lines = if self.source == StoreSource::Absent && self.lines.is_empty() {
             FRESH_FILE_LINES
@@ -227,46 +229,6 @@ impl SettingsStore {
     pub fn is_blank(&self) -> bool {
         self.lines.iter().all(|line| line.text.trim().is_empty())
     }
-}
-
-/// Read the typed view: the `[look]` and `[colors]` singletons through the
-/// shared key table, reporting every section and key it does not know.
-fn read_view(document: &IniDocument, diagnostics: &mut Vec<Diagnostic>) -> LookLayer {
-    let mut look = LookLayer::default();
-    for section in document.sections() {
-        match classify_settings_section(&section.name) {
-            SettingsSection::Hexway => report_unknown_keys(section, &[KEY_SCHEMA], diagnostics),
-            SettingsSection::Look => {
-                read_look_section(section, LayerSource::SettingsFile, &mut look, diagnostics);
-            }
-            SettingsSection::Colors => {
-                read_colors_section(section, LayerSource::SettingsFile, &mut look, diagnostics);
-            }
-            SettingsSection::Start => {
-                read_start_section(section, LayerSource::SettingsFile, &mut look, diagnostics);
-            }
-            SettingsSection::WindowList => read_window_list_section(
-                section,
-                LayerSource::SettingsFile,
-                &mut look.window_list,
-                diagnostics,
-            ),
-            SettingsSection::Hives => read_hives_section(
-                section,
-                LayerSource::SettingsFile,
-                &mut look.hives,
-                diagnostics,
-            ),
-            SettingsSection::Record => {}
-            SettingsSection::Unknown => diagnostics.push(Diagnostic::new(
-                section.line_number,
-                DiagnosticKind::UnknownSection {
-                    name: section.name.clone(),
-                },
-            )),
-        }
-    }
-    look
 }
 
 /// The schema the file declares when it is not one this build writes. A file
@@ -295,7 +257,7 @@ mod tests {
     use super::{SettingsStore, StoreSource};
     use crate::config::decode::decode;
     use crate::config::look::{BarForm, LookPreset};
-    use crate::config::settings::edit::Edit;
+    use crate::config::settings::typed_edit::Edit;
 
     fn store(bytes: &[u8]) -> SettingsStore {
         SettingsStore::from_bytes(Some(bytes), &mut Vec::new()).expect("the fixture decodes")

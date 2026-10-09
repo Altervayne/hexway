@@ -24,9 +24,16 @@ pub struct BarSpec {
     /// The size class of a left or right bar.
     pub vertical_width: BarWidth,
     pub details: Details,
+    /// Whether the clock shows seconds on premium too; console always does.
+    pub clock_seconds: bool,
 }
 
 impl BarSpec {
+    /// Whether the clock shows seconds.
+    pub fn shows_seconds(&self) -> bool {
+        self.is_console() || self.clock_seconds
+    }
+
     pub fn orientation(&self) -> Orientation {
         Orientation::from(self.edge)
     }

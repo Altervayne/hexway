@@ -11,6 +11,7 @@
 mod button;
 mod fit;
 mod freeze;
+mod icon_box;
 mod marks;
 mod placement;
 mod tree;
@@ -63,6 +64,8 @@ pub struct WindowSlot {
     /// The colour of a hive one of its windows belongs to: its button wears
     /// that hive's tab.
     pub hive_tab: Option<String>,
+    /// One of Hexway's own windows: the mark stands in for its icon.
+    pub own: bool,
 }
 
 /// A row under an app's row on a Wide bar.

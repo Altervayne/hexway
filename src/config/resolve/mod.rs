@@ -5,8 +5,13 @@
 //! the effective look after that overlay. Nothing here is ever written back,
 //! and thickness is clamped here and only here.
 
+// -- Std Imports --
+use std::time::Duration;
+
 // Submodules.
 mod bars;
+mod defaults;
+mod locks;
 
 // -- Crate Imports --
 use super::config_file::{ConfigFile, LauncherConfig, MonitoringConfig};
@@ -15,9 +20,10 @@ use super::start::HotkeySetting;
 use super::look::BandEntry;
 use super::hives::EffectiveHives;
 use super::windows::EffectiveWindowList;
+use super::lock_lines::LockLine;
 use super::look::{
-    AccentSeed, AccentSetting, BarForm, BarStyle, BarWidth, Details, SettingKey, LookLayer,
-    LookPreset, SECTION_COLORS,
+    AccentSeed, AccentSetting, BarForm, BarStyle, BarWidth, Details, LookLayer, LookPreset,
+    MotionSetting, SECTION_COLORS, SettingKey,
 };
 
 pub use bars::{EffectiveBar, ScreenFacts};
@@ -67,6 +73,9 @@ pub struct EffectiveLook {
     pub accent: AccentSeed,
     pub thickness_logical_pixels: f32,
     pub width: BarWidth,
+    /// Whether the clock shows seconds: a bar draws them, though no preset
+    /// sets them.
+    pub clock_seconds: bool,
 }
 
 /// Everything the app runs on.
@@ -83,30 +92,16 @@ pub struct EffectiveSettings {
     pub start_band: Vec<BandEntry>,
     pub window_list: EffectiveWindowList,
     pub hives: EffectiveHives,
-    /// The look keys `config.ini` sets with a valid value.
+    /// How much Hexway animates.
+    pub motion: MotionSetting,
+    /// The keys `config.ini` sets with a valid value, and the line behind
+    /// each.
     locked_keys: Vec<SettingKey>,
-    /// Per monitor section, the look keys it sets for its own screen.
-    screen_locked_keys: Vec<(String, Vec<SettingKey>)>,
+    locks: Vec<LockLine>,
+    /// The bar keys a monitor section locks on its own screen, by line.
+    screen_locks: Vec<LockLine>,
 }
 
-impl EffectiveSettings {
-    /// Whether `config.ini` holds a valid value for a look key, so a value set
-    /// in the app for it would never show.
-    pub fn is_locked(&self, key: SettingKey) -> bool {
-        self.locked_keys.contains(&key)
-    }
-
-    /// Whether a value set in the app for a look key would never show on the
-    /// screen named `device_name`: `config.ini` sets it for every screen, or that
-    /// screen's own monitor section sets it.
-    pub fn is_locked_on_screen(&self, key: SettingKey, device_name: &str) -> bool {
-        self.is_locked(key)
-            || self
-                .screen_locked_keys
-                .iter()
-                .any(|(name, keys)| name.eq_ignore_ascii_case(device_name) && keys.contains(&key))
-    }
-}
 
 /// The resolved settings and what resolving them reports.
 #[derive(Debug)]
@@ -162,38 +157,26 @@ pub fn resolve(
             row.thickness_logical_pixels,
         )),
         width: layered(config_look.width, settings_look.width, BarWidth::DEFAULT),
+        clock_seconds: layered(config_look.clock_seconds, settings_look.clock_seconds, false),
     };
 
     let window_list =
         EffectiveWindowList::layered(&config_look.window_list, &settings_look.window_list);
     let (bars, kept_screen) = bars::resolve_bars(&look, config_file, screens);
-    let locked_keys = SettingKey::ALL
-        .into_iter()
-        .filter(|key| config_look.sets(*key))
-        .collect();
-    let screen_locked_keys = config_file
-        .screens
-        .iter()
-        .map(|section| {
-            let keys = [
-                (SettingKey::Form, section.form.is_some()),
-                (SettingKey::Thickness, section.thickness_logical_pixels.is_some()),
-                (SettingKey::Width, section.width.is_some()),
-                (SettingKey::WindowScope, section.window_scope.is_some()),
-            ]
-            .into_iter()
-            .filter_map(|(key, set)| set.then_some(key))
-            .collect();
-            (section.device_name.clone(), keys)
-        })
-        .collect();
 
     Resolved {
         settings: EffectiveSettings {
             look,
             bars,
             launcher: config_file.launcher.clone(),
-            monitoring: config_file.monitoring.clone(),
+            monitoring: MonitoringConfig {
+                sample_interval: Duration::from_millis(layered(
+                    config_look.sample_interval,
+                    settings_look.sample_interval,
+                    MonitoringConfig::DEFAULT_SAMPLE_INTERVAL_MILLISECONDS,
+                )),
+            },
+            motion: layered(config_look.motion, settings_look.motion, MotionSetting::DEFAULT),
             start_hotkey: layered(
                 config_look.start_hotkey,
                 settings_look.start_hotkey,
@@ -211,8 +194,12 @@ pub fn resolve(
                 .unwrap_or_else(BandEntry::default_band),
             window_list,
             hives: EffectiveHives::layered(&config_look.hives, &settings_look.hives),
-            locked_keys,
-            screen_locked_keys,
+            locked_keys: SettingKey::ALL
+                .into_iter()
+                .filter(|key| config_look.sets(*key))
+                .collect(),
+            locks: config_file.locks.clone(),
+            screen_locks: config_file.screen_locks.clone(),
         },
         accent_reports,
         kept_bar_device_name: kept_screen.map(|index| screens[index].device_name.to_owned()),
@@ -435,7 +422,7 @@ mod tests {
     }
 
     #[test]
-    fn a_screen_thickness_is_clamped_and_a_screen_key_locks_its_row_on_that_screen() {
+    fn a_screen_thickness_is_clamped_and_a_screen_key_locks_no_row_for_every_screen() {
         let config_file = ConfigFile {
             screens: vec![ScreenSection {
                 thickness_logical_pixels: Some(300.0),
@@ -448,10 +435,6 @@ mod tests {
         assert_eq!(settings.bars[0].thickness_logical_pixels, 256.0);
         assert_eq!(settings.bars[0].form, BarForm::Islands);
         assert!(!settings.is_locked(SettingKey::Form));
-        assert!(settings.is_locked_on_screen(SettingKey::Form, FIRST));
-        assert!(settings.is_locked_on_screen(SettingKey::Thickness, FIRST));
-        assert!(!settings.is_locked_on_screen(SettingKey::BarStyle, FIRST));
-        assert!(!settings.is_locked_on_screen(SettingKey::Form, SECOND));
     }
 
     #[test]

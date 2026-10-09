@@ -18,9 +18,8 @@ use crate::app::windows::preview_rules::{Hover, PreviewMotion, Surface, hover_ac
 use crate::platform::WindowHandle;
 use crate::ui::{WindowButtonHit, WindowFlyout};
 
-/// How long a hover rests before a preview comes up, and how long a preview
-/// stays once the pointer has left it.
-const SHOW_AFTER: Duration = Duration::from_millis(400);
+/// How long a preview stays once the pointer has left it. How long a hover
+/// rests before one comes up is a setting.
 const HIDE_AFTER: Duration = Duration::from_millis(300);
 
 /// What the hover keeps of a preview.
@@ -73,6 +72,7 @@ impl AppState {
         let titles_drawn = instance.is_some_and(|instance| instance.bar.titles_drawn());
         let over = match hovered {
             Some(WindowButtonHit::Slot(key)) if self.hive_of_key(key).is_some() => Some(key),
+            Some(WindowButtonHit::Slot(_)) if !self.settings.effective.window_list.previews => None,
             Some(WindowButtonHit::Slot(key)) => self
                 .slot_on(bar, key)
                 .filter(|slot| !slot.windows.is_empty() || (slot.pin.is_some() && !titles_drawn))
@@ -104,7 +104,8 @@ impl AppState {
         }
         if let Some(key) = act.wait {
             self.flyout.preview.pending = Some((bar, key));
-            let _ = host.start_interval_timer(PREVIEW_SHOW_TIMER, SHOW_AFTER);
+            let delay = Duration::from_millis(self.settings.effective.window_list.preview_delay);
+            let _ = host.start_interval_timer(PREVIEW_SHOW_TIMER, delay);
         }
         if let Some(key) = act.swap {
             self.open_preview(bar, key, false);

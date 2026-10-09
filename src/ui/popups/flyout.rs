@@ -39,12 +39,14 @@ pub enum FlyoutKind {
     Naming,
     /// A hive's members and what it does, from a hover.
     HiveCard,
+    /// The bar's own menu, from a right-click away from its window buttons.
+    BarMenu,
 }
 
 impl FlyoutKind {
     pub(super) fn width(self) -> f32 {
         match self {
-            FlyoutKind::Menu => 240.0,
+            FlyoutKind::Menu | FlyoutKind::BarMenu => 240.0,
             FlyoutKind::Picker | FlyoutKind::Overflow => 280.0,
             FlyoutKind::Tip => super::preview_mode::TIP_WIDEST,
             FlyoutKind::Capture => 440.0,

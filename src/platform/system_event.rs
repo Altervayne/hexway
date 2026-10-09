@@ -58,11 +58,19 @@ pub enum SystemEvent {
     /// A drag from another app moved over a bar, rested, left or dropped:
     /// what it did waits in the drag-hover state.
     DragHovered,
+    /// Another launch of Hexway asked this one to open its settings.
+    SettingsRequested,
+    /// The settings window gained or lost activation. Kept as a pending event
+    /// so a change that lands inside a handler call is still heard.
+    SettingsActivationChanged,
+    /// The person finished moving or sizing the settings window, perhaps onto
+    /// another screen.
+    SettingsMoved,
 }
 
 impl SystemEvent {
     /// Every event, in delivery order.
-    const ALL: [SystemEvent; 13] = [
+    const ALL: [SystemEvent; 16] = [
         SystemEvent::ShellRestarted,
         SystemEvent::DisplayChanged,
         SystemEvent::WatchedFilesChanged,
@@ -76,9 +84,12 @@ impl SystemEvent {
         SystemEvent::FlyoutDeactivated,
         SystemEvent::HotkeyPressed,
         SystemEvent::DragHovered,
+        SystemEvent::SettingsRequested,
+        SystemEvent::SettingsActivationChanged,
+        SystemEvent::SettingsMoved,
     ];
 
-    pub(super) fn bit(self) -> u16 {
+    pub(super) fn bit(self) -> u32 {
         match self {
             SystemEvent::ShellRestarted => 1 << 0,
             SystemEvent::DisplayChanged => 1 << 1,
@@ -93,11 +104,14 @@ impl SystemEvent {
             SystemEvent::FlyoutDeactivated => 1 << 10,
             SystemEvent::HotkeyPressed => 1 << 11,
             SystemEvent::DragHovered => 1 << 12,
+            SystemEvent::SettingsRequested => 1 << 13,
+            SystemEvent::SettingsActivationChanged => 1 << 14,
+            SystemEvent::SettingsMoved => 1 << 15,
         }
     }
 
     /// The event a bit stands for, as a worker's signal carries it.
-    pub(super) fn from_bit(bit: u16) -> Option<SystemEvent> {
+    pub(super) fn from_bit(bit: u32) -> Option<SystemEvent> {
         Self::ALL.into_iter().find(|event| event.bit() == bit)
     }
 }
@@ -109,7 +123,7 @@ impl SystemEvent {
 /// The set of events received and not yet delivered.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) struct PendingSystemEvents {
-    bits: u16,
+    bits: u32,
 }
 
 impl PendingSystemEvents {
@@ -235,7 +249,14 @@ mod tests {
         assert_eq!(pending.events().collect::<Vec<_>>(), SystemEvent::ALL);
         for event in SystemEvent::ALL {
             assert_eq!(SystemEvent::from_bit(event.bit()), Some(event));
+            assert_eq!(event.bit().count_ones(), 1, "{event:?}");
+            let carried = usize::try_from(event.bit()).expect("fits a wparam");
+            assert_eq!(SystemEvent::from_bit(carried as u32), Some(event));
         }
+        assert!(
+            SystemEvent::ALL.len() < u32::BITS as usize,
+            "room for more events"
+        );
         assert_eq!(SystemEvent::from_bit(0), None);
     }
 

@@ -46,8 +46,9 @@ impl AppState {
             return;
         }
         self.reconcile(ReconcileCause::SettingsChange);
-        self.sync_start_hotkey();
-        self.sync_hive_hotkeys();
+        self.sync_hotkeys();
+        self.read_motion_settings();
+        self.refresh_settings_window();
     }
 
     /// Resolve the settings against `monitors`, respawning the metrics worker
@@ -166,6 +167,9 @@ impl AppState {
         }
         // New bars, and new window list settings, need their lists.
         self.refresh_window_lists();
+        // A re-dock re-fits a maximized settings window while the reconcile
+        // waits on the shell, and that size change was dropped.
+        self.sync_settings_window();
     }
 
     /// Build a bar a screen gained and draw it; it shows with that frame. A

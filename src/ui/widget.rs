@@ -4,7 +4,6 @@
 //! should do. Footprints live in the bar's metrics table, not on the widget.
 
 // -- Crate Imports --
-use crate::config::{BarForm, BarStyle, LookPreset};
 use crate::render::{Error as RenderError, RenderContext};
 use crate::ui::bar::WidgetFrame;
 
@@ -49,16 +48,18 @@ pub enum WidgetAction {
 /// application. `Copy`: unlike a launch target it carries no owned string, so it
 /// rides through the action pipeline by value. `app` maps each to the matching
 /// `platform` call (or, for Settings and the config file, to a launch target,
-/// and for the look actions, to a change saved in `settings.ini`); `platform`
-/// never learns the words "quick action".
+/// and for Hexway's own settings, to its window); `platform` never learns the
+/// words "quick action".
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum QuickAction {
     /// Lock the workstation (the Win+L action).
     Lock,
     /// Open the Windows Settings app.
     OpenSettings,
-    /// Open Hexway's own configuration file.
+    /// Open the person's own `config.ini`.
     OpenHexwayConfig,
+    /// Open Hexway's settings window.
+    OpenHexwaySettings,
     /// Show the desktop, or bring the windows back.
     ShowDesktop,
     /// Start a screen snip.
@@ -67,12 +68,6 @@ pub enum QuickAction {
     SignOut,
     Restart,
     ShutDown,
-    /// Make a preset the look.
-    ApplyPreset(LookPreset),
-    /// Switch every bar to a form.
-    SetBarForm(BarForm),
-    /// Switch every bar to a style.
-    SetBarStyle(BarStyle),
 }
 
 // ##########

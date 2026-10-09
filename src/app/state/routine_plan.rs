@@ -26,6 +26,7 @@ pub(super) fn action_named(token: &str) -> Option<QuickAction> {
         "snip" => QuickAction::Snip,
         "settings" => QuickAction::OpenSettings,
         "hexway_config" => QuickAction::OpenHexwayConfig,
+        "hexway_settings" => QuickAction::OpenHexwaySettings,
         "sign_out" => QuickAction::SignOut,
         "restart" => QuickAction::Restart,
         "shut_down" => QuickAction::ShutDown,

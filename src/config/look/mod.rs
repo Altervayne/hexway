@@ -3,10 +3,12 @@
 
 // Submodules.
 mod accent;
+mod details;
 mod look_keys;
 mod preset;
 mod setting_key;
 mod start_keys;
+mod status_keys;
 mod vocabulary;
 
 pub use look_keys::{AccentSetting, LookLayer};
@@ -17,7 +19,11 @@ pub(in crate::config) use look_keys::{
 };
 pub use start_keys::BandEntry;
 pub(in crate::config) use start_keys::read_start_section;
+pub(in crate::config) use status_keys::{
+    SECTION_CLOCK, SECTION_MONITORING, read_clock_section, read_monitoring_section,
+};
 
 pub use accent::{AccentSeed, CuratedAccent};
-pub use vocabulary::{BarForm, BarStyle, BarWidth, Detail, Details, LookPreset};
-pub(in crate::config) use vocabulary::parse_token;
+pub use details::{Detail, Details};
+pub use vocabulary::{BarForm, BarStyle, BarWidth, LookPreset, MotionSetting};
+pub(in crate::config) use vocabulary::{parse_token, token_of};

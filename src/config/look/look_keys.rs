@@ -5,7 +5,8 @@
 
 // -- Crate Imports --
 use super::accent::AccentSeed;
-use super::vocabulary::{BarForm, BarStyle, BarWidth, Details, LookPreset};
+use super::details::Details;
+use super::vocabulary::{BarForm, BarStyle, BarWidth, LookPreset, MotionSetting};
 use super::setting_key::SettingKey;
 use super::start_keys::BandEntry;
 use crate::config::diagnostic::{Diagnostic, DiagnosticKind};
@@ -31,6 +32,7 @@ pub(in crate::config) const KEY_THICKNESS: &str = "thickness";
 pub(in crate::config) const KEY_WIDTH: &str = "width";
 pub(in crate::config) const KEY_ACCENT: &str = "accent";
 pub(in crate::config) const KEY_START_STYLE: &str = "start_style";
+pub(in crate::config) const KEY_MOTION: &str = "motion";
 
 pub(in crate::config) const SECTION_START: &str = "start";
 pub(in crate::config) const KEY_HOTKEY: &str = "hotkey";
@@ -45,6 +47,7 @@ const LOOK_KEYS: &[&str] = &[
     KEY_THICKNESS,
     KEY_WIDTH,
     KEY_START_STYLE,
+    KEY_MOTION,
 ];
 const COLORS_KEYS: &[&str] = &[KEY_ACCENT];
 
@@ -81,6 +84,12 @@ pub struct LookLayer {
     pub start_band: Option<Vec<BandEntry>>,
     pub window_list: WindowListLayer,
     pub hives: HivesLayer,
+    /// How much Hexway animates.
+    pub motion: Option<MotionSetting>,
+    /// Whether the clock shows seconds.
+    pub clock_seconds: Option<bool>,
+    /// How often the system status is sampled, in milliseconds, clamped.
+    pub sample_interval: Option<u64>,
 }
 
 impl LookLayer {
@@ -107,6 +116,11 @@ impl LookLayer {
             SettingKey::HiveMemberTabs => self.hives.member_tabs.is_some(),
             SettingKey::HiveOutlines => self.hives.outlines.is_some(),
             SettingKey::HivePutBackHotkey => self.hives.put_back_hotkey.is_some(),
+            SettingKey::Motion => self.motion.is_some(),
+            SettingKey::WindowPreviews => self.window_list.previews.is_some(),
+            SettingKey::PreviewDelay => self.window_list.preview_delay.is_some(),
+            SettingKey::ClockSeconds => self.clock_seconds.is_some(),
+            SettingKey::SampleInterval => self.sample_interval.is_some(),
         }
     }
 }
@@ -181,6 +195,17 @@ pub(in crate::config) fn read_look_section(
         diagnostics,
     )
     .map(|(style, _)| style);
+    layer.motion = read_value(
+        section,
+        KEY_MOTION,
+        MotionSetting::parse,
+        match source {
+            LayerSource::ConfigFile => "settings.ini or follow_windows",
+            LayerSource::SettingsFile => "follow_windows",
+        },
+        diagnostics,
+    )
+    .map(|(motion, _)| motion);
 }
 
 /// Read the `[colors]` section into a layer, reporting unknown keys and invalid

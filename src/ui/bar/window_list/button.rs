@@ -7,6 +7,7 @@
 //! pulse are compositor layers, drawn elsewhere.
 
 // -- Crate Imports --
+use super::icon_box::draw_icon_box;
 use super::marks::{icon_rect, indicator_rects, pip_rect};
 use super::tree::draw_child;
 use super::{WindowChild, WindowSlot};
@@ -14,14 +15,13 @@ use crate::config::Detail;
 use crate::render::theme::Palette;
 use crate::render::theme::{object_colour, object_tint};
 use crate::render::{
-    Color, Error as RenderError, Fill, LogicalRect, RenderContext, Shape, ShapeAxis, TextAlignment,
+    Error as RenderError, Fill, LogicalRect, RenderContext, Shape, ShapeAxis, TextAlignment,
     TextStyle,
 };
 use crate::ui::bar::hives::{draw_hive_button, tab_rect};
 use crate::ui::bar::layout::{ContainerKind, PlacedElement};
 use crate::ui::bar::plates::{draw_open_ticks, draw_plates, plate_shape};
 use crate::ui::bar::spec::BarLook;
-use crate::ui::start::icon_key;
 use crate::ui::widget::WidgetState;
 
 /// What a button shows.
@@ -211,39 +211,6 @@ fn draw_slot(
         }
     }
     Ok(())
-}
-
-/// The icon one pixel to one pixel, or the app's initial on a plate until the
-/// device holds it.
-fn draw_icon_box(
-    context: &mut RenderContext<'_>,
-    slot: &WindowSlot,
-    bounds: LogicalRect,
-    opacity: f32,
-    palette: &Palette,
-) -> Result<(), RenderError> {
-    if let Some(of) = &slot.icon {
-        let pixels = context
-            .dpi_scale()
-            .logical_to_physical(bounds.width())
-            .max(1) as u32;
-        if context.draw_image(icon_key(of, pixels), bounds, opacity)? {
-            return Ok(());
-        }
-    }
-    let dim = |color: Color| color.with_alpha(color.alpha * opacity);
-    let plate = Shape::RoundedRect {
-        bounds,
-        radius: (bounds.width() * 0.22).round(),
-    };
-    context.fill_shape(&plate, Fill::Solid(dim(palette.surface_control)))?;
-    context.draw_text(
-        &slot.initial.to_string(),
-        TextStyle::CaptionStrong,
-        bounds,
-        dim(palette.text_secondary),
-        TextAlignment::Center,
-    )
 }
 
 /// The title from `left` to the plate's end, with "Not responding" after it

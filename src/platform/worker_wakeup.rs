@@ -85,7 +85,7 @@ impl WorkerPoster {
     /// the host acts on a signal.
     pub fn post_signal(&self, event: SystemEvent) -> Result<(), WakeupPostError> {
         let window = HWND(self.target_window as *mut core::ffi::c_void);
-        let wparam = WPARAM(usize::from(event.bit()));
+        let wparam = WPARAM(event.bit() as usize);
         // SAFETY: as in `post`, the call only enqueues; an invalid window fails
         // the post.
         let posted = unsafe { PostMessageW(Some(window), WATCH_SIGNAL_MESSAGE, wparam, LPARAM(0)) };

@@ -1,0 +1,276 @@
+//! The settings window's state: the page shown and where it is scrolled, the
+//! search, the pointer and the keyboard focus, a text field being typed in, a
+//! shortcut being recorded, an inline confirm, the band's menu and drag, and
+//! the status line. The application hands it a fresh model after every
+//! change and draws it; the window holds no settings of its own. Changes
+//! apply live: a choice gives back its edit at once, a text field on Enter or
+//! when it loses the focus.
+
+// Submodules.
+mod band_list;
+mod band_menu;
+mod capture;
+mod capture_input;
+mod content;
+mod content_draw;
+mod control_size;
+pub mod copy;
+#[cfg(test)]
+mod copy_budget_tests;
+mod fields;
+mod focus;
+mod frame_draw;
+mod geometry;
+mod inline_confirm;
+mod keys;
+mod layers;
+mod layout;
+mod lines_draw;
+mod look_rows;
+mod model;
+mod other_rows;
+mod outcome;
+mod pages;
+mod pointer;
+mod rail_draw;
+mod result_label;
+mod results_layout;
+mod row_controls;
+mod row_draw;
+mod row_extras;
+mod row_input;
+mod row_layout;
+mod rows;
+mod scroll_thumb;
+mod search;
+mod status;
+mod target;
+#[cfg(test)]
+mod test_model;
+mod values;
+
+// -- Std Imports --
+use std::time::{Duration, Instant};
+
+// -- Crate Imports --
+use crate::config::BarStyle;
+use crate::render::{LogicalRect, LogicalSize, MotionScale};
+use crate::ui::controls::TextEdit;
+use crate::ui::copy::Phrase;
+use crate::ui::start::Arming;
+use band_list::BandDrag;
+use capture::Capture;
+use geometry::Regions;
+use layout::ContentLayout;
+use rows::RowId;
+use search::SearchHit;
+use status::Status;
+use target::Target;
+
+pub use capture::{ChordKey, ChordKeyEvent};
+pub use geometry::{SETTINGS_MINIMUM_SIZE, SETTINGS_SIZE};
+pub use layers::SettingsPainter;
+pub use model::{BandChoice, FolderKind, FolderLine, HiveHotkey, SettingsModel};
+pub use outcome::{CaptionCommand, HotkeyTarget, SettingsAction, SettingsOutcome, StepRow};
+pub use pages::Page;
+
+/// A text field with the focus: the search, or a row's.
+#[derive(Clone, Debug, PartialEq)]
+pub(in crate::ui) struct FieldEdit {
+    /// The row it belongs to; `None` for the search.
+    pub(in crate::ui) row: Option<RowId>,
+    pub(in crate::ui) edit: TextEdit,
+}
+
+/// Where the caption's parts sit, for the window's hit test.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CaptionLayout {
+    pub height: f32,
+    /// Minimize, maximize or restore, close.
+    pub buttons: [LogicalRect; 3],
+    /// Controls drawn in the caption, which take clicks rather than drag.
+    pub controls: Vec<LogicalRect>,
+}
+
+/// The settings window's state.
+pub struct SettingsView {
+    style: BarStyle,
+    size: LogicalSize,
+    model: SettingsModel,
+    page: Page,
+    scroll: f32,
+    layout: ContentLayout,
+    hits: Vec<(LogicalRect, Target)>,
+    hover: Option<Target>,
+    pressed: Option<Target>,
+    focus: Option<Target>,
+    active: bool,
+    maximized: bool,
+    search: TextEdit,
+    search_hits: Vec<SearchHit>,
+    field: Option<FieldEdit>,
+    capture: Option<Capture>,
+    confirm: Option<(RowId, Arming)>,
+    /// A refusal shown under a row, and the chord "Use it here instead" would
+    /// take for it.
+    note: Option<(RowId, Phrase)>,
+    swap: Option<(RowId, crate::config::HotkeyChord)>,
+    status: Option<Status>,
+    band_menu: bool,
+    band_drag: Option<BandDrag>,
+    /// The row a search result leads to, scrolled to at the next frame.
+    pending_row: Option<RowId>,
+    /// The row the last recording was for, where a refusal is said.
+    last_captured: Option<RowId>,
+    /// Whether the focus shows: after a key moves it, not after a click.
+    focus_visible: bool,
+    caret: Option<LogicalRect>,
+    caret_generation: u64,
+    caret_blink: Option<Duration>,
+    motion_scale: MotionScale,
+}
+
+impl SettingsView {
+    /// The window's state over `model`, on Appearance, the focus on the rail.
+    pub fn new(model: SettingsModel, style: BarStyle) -> SettingsView {
+        SettingsView {
+            style,
+            size: SETTINGS_SIZE,
+            model,
+            page: Page::Appearance,
+            scroll: 0.0,
+            layout: ContentLayout::default(),
+            hits: Vec::new(),
+            hover: None,
+            pressed: None,
+            focus: Some(Target::Nav(Page::Appearance)),
+            active: true,
+            maximized: false,
+            search: TextEdit::default(),
+            search_hits: Vec::new(),
+            field: None,
+            capture: None,
+            confirm: None,
+            note: None,
+            swap: None,
+            status: None,
+            band_menu: false,
+            band_drag: None,
+            pending_row: None,
+            last_captured: None,
+            focus_visible: false,
+            caret: None,
+            caret_generation: 0,
+            caret_blink: None,
+            motion_scale: MotionScale::Full,
+        }
+    }
+
+    /// Take a fresh model. A field whose row `config.ini` now locks loses
+    /// what was typed in it, and says so.
+    pub fn set_model(&mut self, model: SettingsModel) {
+        self.model = model;
+        let locked = self
+            .field
+            .as_ref()
+            .and_then(|field| field.row)
+            .and_then(rows::spec_of)
+            .and_then(|spec| spec.key)
+            .is_some_and(|key| self.model.settings.is_locked(key));
+        if locked {
+            self.field = None;
+            self.announce(Phrase::new(copy::NOW_SET_BY_CONFIG), None, Instant::now());
+        }
+    }
+
+    pub fn set_style(&mut self, style: BarStyle) -> bool {
+        std::mem::replace(&mut self.style, style) != style
+    }
+
+    pub fn set_size(&mut self, size: LogicalSize) {
+        self.size = size;
+    }
+
+    /// Whether the window is in front and whether it is maximized; returns
+    /// whether that changed what it draws.
+    pub fn set_window_state(&mut self, active: bool, maximized: bool) -> bool {
+        let changed = self.active != active || self.maximized != maximized;
+        self.active = active;
+        self.maximized = maximized;
+        changed
+    }
+
+    /// How Hexway animates, and the caret's blink.
+    pub fn set_motion(&mut self, scale: MotionScale, caret_blink: Option<Duration>) {
+        self.motion_scale = scale;
+        self.caret_blink = caret_blink;
+    }
+
+    /// Show `page`, from its top, the focus on its rail item.
+    pub fn go_to(&mut self, page: Page) {
+        self.page = page;
+        self.scroll = 0.0;
+        self.search = TextEdit::default();
+        self.search_hits.clear();
+        self.field = None;
+        self.confirm = None;
+        self.band_menu = false;
+        self.note = None;
+        self.swap = None;
+        self.focus = Some(Target::Nav(page));
+    }
+
+    /// Whether a shortcut is being recorded.
+    pub fn capturing(&self) -> bool {
+        self.capture.is_some()
+    }
+
+    /// The caret of the field being typed in, in window DIPs.
+    pub fn caret(&self) -> Option<LogicalRect> {
+        self.caret
+    }
+
+    /// Where the caption's parts sit.
+    pub fn caption_layout(&self) -> CaptionLayout {
+        let regions = Regions::of(self.size);
+        let controls = self
+            .hits
+            .iter()
+            .filter(|(_, target)| matches!(target, Target::Undo | Target::Redo))
+            .map(|(bounds, _)| *bounds)
+            .collect();
+        CaptionLayout {
+            height: geometry::TITLE_HEIGHT,
+            buttons: regions.caption_cells(),
+            controls,
+        }
+    }
+
+    /// Whether `target` draws as holding the keyboard focus.
+    pub(in crate::ui) fn shows_focus(&self, target: Target) -> bool {
+        self.focus_visible && self.focus == Some(target)
+    }
+
+    /// Say `words` on the status line, with an Undo after it that walks back
+    /// the history step `undo` names.
+    pub fn announce(&mut self, words: Phrase, undo: Option<u64>, now: Instant) {
+        self.status = Some(Status::new(words, undo, now));
+    }
+
+    /// A change was made since the status line spoke: its Undo goes, and its
+    /// words stay.
+    pub fn drop_status_action(&mut self) -> bool {
+        self.status.as_mut().is_some_and(Status::drop_undo)
+    }
+
+    /// The status line's Undo has had its time: it goes.
+    pub fn expire_status_action(&mut self, now: Instant) -> bool {
+        self.status
+            .as_mut()
+            .is_some_and(|status| status.expire(now))
+    }
+
+    fn regions(&self) -> Regions {
+        Regions::of(self.size)
+    }
+}

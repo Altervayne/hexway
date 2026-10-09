@@ -1,0 +1,149 @@
+//! The rows of the Appearance and Bar pages.
+
+// -- Crate Imports --
+use super::copy;
+use super::pages::Page;
+use super::rows::{Control, ON_OFF, RowId, RowSpec, STYLES, row};
+use crate::config::{Detail, SettingKey};
+
+const DETAIL: Option<SettingKey> = Some(SettingKey::Details);
+const RESET: Control = Control::Confirm(copy::RESET_BUTTON);
+
+pub(super) const APPEARANCE: &[RowSpec] = &[
+    row(
+        RowId::Preset,
+        copy::PRESET,
+        Some(SettingKey::Preset),
+        Control::Segmented(copy::PRESET_CHOICES),
+    ),
+    row(
+        RowId::Form,
+        copy::FORM,
+        Some(SettingKey::Form),
+        Control::Segmented(copy::FORM_CHOICES),
+    ),
+    row(
+        RowId::BarStyle,
+        copy::BAR_STYLE,
+        Some(SettingKey::BarStyle),
+        STYLES,
+    ),
+    row(
+        RowId::StartStyle,
+        copy::START_STYLE,
+        Some(SettingKey::StartStyle),
+        STYLES,
+    ),
+    row(
+        RowId::Detail(Detail::HexagonIsland),
+        copy::HEXAGON_ISLAND,
+        DETAIL,
+        Control::Checkbox,
+    ),
+    row(
+        RowId::Detail(Detail::TodayHexagon),
+        copy::TODAY_HEXAGON,
+        DETAIL,
+        Control::Checkbox,
+    ),
+    row(
+        RowId::Detail(Detail::HexBars),
+        copy::HEX_BARS,
+        DETAIL,
+        Control::Checkbox,
+    ),
+    row(
+        RowId::Detail(Detail::CapsLabels),
+        copy::CAPS_LABELS,
+        DETAIL,
+        Control::Checkbox,
+    ),
+    row(
+        RowId::Detail(Detail::QueryTime),
+        copy::QUERY_TIME,
+        DETAIL,
+        Control::Checkbox,
+    ),
+    row(
+        RowId::Accent,
+        copy::ACCENT,
+        Some(SettingKey::Accent),
+        Control::Swatches,
+    ),
+    row(
+        RowId::CustomAccent,
+        copy::CUSTOM_ACCENT,
+        Some(SettingKey::Accent),
+        Control::HexField,
+    ),
+    row(
+        RowId::Thickness,
+        copy::THICKNESS,
+        Some(SettingKey::Thickness),
+        Control::Segmented(copy::THICKNESS_CHOICES),
+    ),
+    row(
+        RowId::Width,
+        copy::WIDTH,
+        Some(SettingKey::Width),
+        Control::Segmented(copy::WIDTH_CHOICES),
+    ),
+    row(
+        RowId::Motion,
+        copy::MOTION,
+        Some(SettingKey::Motion),
+        Control::Segmented(copy::MOTION_CHOICES),
+    ),
+    row(
+        RowId::ResetPage(Page::Appearance),
+        copy::RESET_APPEARANCE,
+        None,
+        RESET,
+    ),
+];
+
+pub(super) const BAR: &[RowSpec] = &[
+    row(
+        RowId::WindowButtons,
+        copy::WINDOW_BUTTONS,
+        Some(SettingKey::WindowButtons),
+        Control::Segmented(copy::WINDOW_BUTTONS_CHOICES),
+    ),
+    row(
+        RowId::Grouping,
+        copy::GROUPING,
+        Some(SettingKey::WindowGrouping),
+        Control::Segmented(copy::GROUPING_CHOICES),
+    ),
+    row(
+        RowId::ShowPins,
+        copy::SHOW_PINS,
+        Some(SettingKey::WindowShowPins),
+        ON_OFF,
+    ),
+    row(
+        RowId::WideExpand,
+        copy::WIDE_EXPAND,
+        Some(SettingKey::WindowExpand),
+        Control::Segmented(copy::WIDE_EXPAND_CHOICES),
+    ),
+    row(
+        RowId::PreviewDelay,
+        copy::PREVIEW_DELAY,
+        Some(SettingKey::PreviewDelay),
+        Control::Segmented(copy::PREVIEW_DELAY_CHOICES),
+    ),
+    row(
+        RowId::ClockSeconds,
+        copy::CLOCK_SECONDS,
+        Some(SettingKey::ClockSeconds),
+        ON_OFF,
+    ),
+    row(
+        RowId::SampleInterval,
+        copy::SAMPLE_INTERVAL,
+        Some(SettingKey::SampleInterval),
+        Control::Segmented(copy::SAMPLE_INTERVAL_CHOICES),
+    ),
+    row(RowId::ResetPage(Page::Bar), copy::RESET_BAR, None, RESET),
+];

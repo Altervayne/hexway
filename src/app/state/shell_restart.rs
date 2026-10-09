@@ -12,11 +12,40 @@ use crate::error::Error;
 // # Shell restart #
 // #################
 
+/// One part of a renewal.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Renewal {
+    WindowTracking,
+    Reservations,
+    /// The work area may have moved under the settings window.
+    SettingsWindow,
+}
+
+/// What a renewal does, in order: after the restart, and again on the retry.
+const AFTER_RESTART: [Renewal; 3] = [
+    Renewal::WindowTracking,
+    Renewal::Reservations,
+    Renewal::SettingsWindow,
+];
+const ON_RETRY: [Renewal; 2] = [Renewal::Reservations, Renewal::SettingsWindow];
+
 impl AppState {
+    /// Run `parts` in order. Returns the first refused registration.
+    fn renew(&mut self, parts: &[Renewal]) -> Result<(), Error> {
+        let mut renewed = Ok(());
+        for part in parts {
+            match part {
+                Renewal::WindowTracking => self.renew_window_tracking(),
+                Renewal::Reservations => renewed = self.renew_every_reservation(),
+                Renewal::SettingsWindow => self.sync_settings_window(),
+            }
+        }
+        renewed
+    }
+
     /// Renew every bar's reservation, scheduling the one retry if any refused.
     pub(super) fn renew_after_shell_restart(&mut self) {
-        self.renew_window_tracking();
-        if self.renew_every_reservation().is_ok() {
+        if self.renew(&AFTER_RESTART).is_ok() {
             return;
         }
         let scheduled = self
@@ -32,7 +61,7 @@ impl AppState {
     /// second refusal.
     pub(super) fn retry_shell_renewal(&mut self) {
         self.host.handle().stop_timer(SHELL_RENEWAL_RETRY_TIMER);
-        if let Err(error) = self.renew_every_reservation() {
+        if let Err(error) = self.renew(&ON_RETRY) {
             eprintln!("hexway: appbar registration after an Explorer restart failed: {error}");
         }
     }
@@ -58,5 +87,28 @@ impl AppState {
             }
         }
         outcome
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{AFTER_RESTART, ON_RETRY, Renewal};
+
+    #[test]
+    fn every_renewal_follows_the_reservations_with_the_settings_window() {
+        for parts in [&AFTER_RESTART[..], &ON_RETRY[..]] {
+            let reservations = parts.iter().position(|part| *part == Renewal::Reservations);
+            let settings = parts
+                .iter()
+                .position(|part| *part == Renewal::SettingsWindow);
+            assert!(
+                reservations.is_some() && settings > reservations,
+                "{parts:?}"
+            );
+        }
     }
 }

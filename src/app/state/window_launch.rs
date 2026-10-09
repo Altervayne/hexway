@@ -169,7 +169,7 @@ impl AppState {
             .and_then(|bits| self.windows.model.entry(*bits))
             .map(|entry| program_path(entry).to_owned())
             .filter(|path| !path.is_empty() && matches!(target, TileTarget::App(_)));
-        let held = self.windows.bar_history.held_ids();
+        let held = self.held_ids();
         let operations = pin_to_bar(
             self.settings.session.store(),
             &target,

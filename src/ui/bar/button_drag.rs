@@ -12,7 +12,7 @@
 use super::Bar;
 use super::layout::PlacedElement;
 use super::spec::Orientation;
-use super::window_list::OVERFLOW_KEY;
+use super::window_list::{OVERFLOW_KEY, WindowSlot};
 use crate::render::{LogicalPoint, LogicalRect};
 
 /// How far the pointer moves along the bar before a press becomes a drag.
@@ -63,7 +63,7 @@ impl Bar {
             .filter(|element| {
                 self.window_list
                     .slot(element.path.item)
-                    .is_some_and(|slot| slot.hive.is_none())
+                    .is_some_and(reorderable)
             })
             .copied()
             .collect()
@@ -72,10 +72,7 @@ impl Bar {
     /// A press went down on the window button with `key`.
     pub(super) fn drag_press(&mut self, key: u64, position: LogicalPoint) {
         let draggable = !self.spec.is_wide()
-            && self
-                .window_list
-                .slot(key)
-                .is_some_and(|slot| slot.hive.is_none())
+            && self.window_list.slot(key).is_some_and(reorderable)
             && !self.window_list.is_placeholder(key);
         self.drag = ButtonDrag {
             pressed: draggable.then_some((key, position)),
@@ -95,13 +92,7 @@ impl Bar {
                 return false;
             }
             self.drag.lifted = true;
-            self.drag.order = self
-                .window_list
-                .shown()
-                .slots
-                .iter()
-                .map(|slot| slot.key)
-                .collect();
+            self.drag.order = self.reorderable_keys();
         }
         self.drag.travel = travel;
         let elements = self.slot_elements();
@@ -199,13 +190,30 @@ impl Bar {
         self.drag.lifted && !self.drag.returning
     }
 
-    /// The slots in the order the bar shows them now.
+    /// The slots in the order the bar shows them now: those that never move
+    /// first, as they are, then the dragged order.
     pub(super) fn shown_order(&self, keys: Vec<u64>) -> Vec<u64> {
-        if self.drag.lifted {
-            self.drag.order.clone()
-        } else {
-            keys
+        if !self.drag.lifted {
+            return keys;
         }
+        let mut shown: Vec<u64> = keys
+            .into_iter()
+            .filter(|key| !self.drag.order.contains(key))
+            .collect();
+        shown.extend(&self.drag.order);
+        shown
+    }
+
+    /// The slots a drag can move, in the order shown: the windows' buttons,
+    /// never a hive's or Hexway's own, which keep their places first.
+    pub(super) fn reorderable_keys(&self) -> Vec<u64> {
+        self.window_list
+            .shown()
+            .slots
+            .iter()
+            .filter(|slot| reorderable(slot))
+            .map(|slot| slot.key)
+            .collect()
     }
 
     /// Whether the base leaves `key`'s place empty: it rides or slides.
@@ -220,11 +228,9 @@ impl Bar {
     pub(super) fn ridden_rect(&self, elements: &[PlacedElement]) -> Option<LogicalRect> {
         let (key, _) = self.drag.pressed?;
         let origin = self
-            .window_list
-            .shown()
-            .slots
+            .reorderable_keys()
             .iter()
-            .position(|slot| slot.key == key)?;
+            .position(|slot| *slot == key)?;
         let place = elements.get(origin)?.visual;
         let travel = self.drag.travel;
         Some(match self.spec.orientation() {
@@ -240,6 +246,12 @@ impl Bar {
             },
         })
     }
+}
+
+/// Whether a drag can move `slot`: a hive's button and Hexway's own keep
+/// their places at the head of the list.
+fn reorderable(slot: &WindowSlot) -> bool {
+    slot.hive.is_none() && !slot.own
 }
 
 pub(super) fn centre(rect: LogicalRect) -> LogicalPoint {

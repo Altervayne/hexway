@@ -5,9 +5,11 @@
 // Submodules.
 mod bar;
 mod controls;
+pub mod copy;
 mod glyphs;
 mod popups;
 mod run_chip;
+mod settings;
 mod start;
 mod widget;
 mod widgets;
@@ -35,6 +37,13 @@ pub use start::{
 pub use start::{
     AskAnswer, AskLine, BandItem, CommandContent, CommandKind, PictureFit, RunAsk, StartCommand,
 };
+pub use settings::{
+    BandChoice, CaptionCommand, ChordKey, ChordKeyEvent, FolderKind, FolderLine, HiveHotkey,
+    HotkeyTarget, SETTINGS_MINIMUM_SIZE, SETTINGS_SIZE, SettingsAction, SettingsModel,
+    SettingsOutcome, SettingsPainter, SettingsView, StepRow,
+};
+pub use glyphs::paint_own_icon;
+pub use settings::copy as settings_copy;
 pub use widget::{QuickAction, WidgetAction};
 pub use widgets::ClockReading;
 

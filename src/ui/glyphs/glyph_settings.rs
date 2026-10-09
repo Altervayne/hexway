@@ -1,0 +1,73 @@
+//! The glyphs the settings app adds: Hexway's own (the mark as a glyph, for
+//! its built-in action), a window, a keyboard and a honeycomb for hives, on the
+//! same 20-unit canvas as the rest.
+
+// -- Crate Imports --
+use crate::render::{Glyph, GlyphStep};
+
+use GlyphStep::{Close, Line, Move};
+
+const fn glyph(steps: &'static [GlyphStep]) -> Glyph {
+    Glyph {
+        canvas: 20.0,
+        steps,
+    }
+}
+
+/// The mark as a stroked glyph: a flat-top hexagon and the corridor through
+/// it.
+pub(in crate::ui) const HEXWAY: Glyph = glyph(&[
+    Move(2.5, 10.0),
+    Line(6.0, 4.0),
+    Line(14.0, 4.0),
+    Line(17.5, 10.0),
+    Line(14.0, 16.0),
+    Line(6.0, 16.0),
+    Close,
+    Move(2.5, 10.0),
+    Line(17.5, 10.0),
+]);
+
+pub(in crate::ui) const WINDOW: Glyph = glyph(&[
+    Move(3.0, 4.5),
+    Line(17.0, 4.5),
+    Line(17.0, 15.5),
+    Line(3.0, 15.5),
+    Close,
+    Move(3.0, 7.5),
+    Line(17.0, 7.5),
+]);
+
+pub(in crate::ui) const KEYBOARD: Glyph = glyph(&[
+    Move(2.5, 5.5),
+    Line(17.5, 5.5),
+    Line(17.5, 14.5),
+    Line(2.5, 14.5),
+    Close,
+    Move(5.5, 8.5),
+    Line(6.5, 8.5),
+    Move(9.5, 8.5),
+    Line(10.5, 8.5),
+    Move(13.5, 8.5),
+    Line(14.5, 8.5),
+    Move(6.5, 11.5),
+    Line(13.5, 11.5),
+]);
+
+/// Two hexagons side by side: a hive.
+pub(in crate::ui) const HONEYCOMB: Glyph = glyph(&[
+    Move(1.5, 10.0),
+    Line(3.5, 6.5),
+    Line(7.5, 6.5),
+    Line(9.5, 10.0),
+    Line(7.5, 13.5),
+    Line(3.5, 13.5),
+    Close,
+    Move(10.5, 10.0),
+    Line(12.5, 6.5),
+    Line(16.5, 6.5),
+    Line(18.5, 10.0),
+    Line(16.5, 13.5),
+    Line(12.5, 13.5),
+    Close,
+]);

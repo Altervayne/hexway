@@ -1,0 +1,264 @@
+//! Drawing the content: the page (or the search's results) laid out for the
+//! window's width, scrolled, and clipped to the viewport, then the scroll
+//! thumb while it overflows. The layout drawn is kept, so input and the
+//! keyboard read the same places.
+
+// -- Crate Imports --
+use super::SettingsView;
+use super::copy;
+use super::layout::{Block, LayoutInput, lay_out};
+use super::target::Target;
+use crate::config::BarStyle;
+use crate::render::theme::Palette;
+use crate::render::{
+    Error as RenderError, Fill, GlyphFinish, LogicalRect, RenderContext, Shape, TextAlignment,
+    TextStyle,
+};
+use crate::ui::copy::fill;
+use crate::ui::glyphs::{glyph_edit, glyph_set};
+
+/// `rect` moved down by `by`.
+pub(in crate::ui) fn shifted(rect: LogicalRect, by: f32) -> LogicalRect {
+    LogicalRect {
+        top: rect.top + by,
+        bottom: rect.bottom + by,
+        ..rect
+    }
+}
+
+impl SettingsView {
+    /// Lay the content out again for the window as it is now.
+    pub(in crate::ui) fn relayout(&mut self, context: &RenderContext<'_>) {
+        let regions = self.regions();
+        let measure = |text: &str, style: TextStyle| context.measure_text(text, style).width;
+        let query = self.search.text().to_owned();
+        let input = LayoutInput {
+            model: &self.model,
+            page: self.page,
+            search: (!query.trim().is_empty()).then_some((query.as_str(), &self.search_hits[..])),
+            column_left: regions.column_left,
+            column_width: regions.column_width,
+            confirming: self.confirm.as_ref().map(|(row, _)| *row),
+            note: self.note.as_ref().map(|(row, words)| (*row, words)),
+            recording: self.capture.map(|capture| capture.row),
+            band_menu: self.band_menu,
+            measure: &measure,
+        };
+        self.layout = lay_out(&input);
+        self.scroll = self.scroll.clamp(0.0, self.scroll_limit());
+    }
+
+    /// How far the content can scroll.
+    pub(in crate::ui) fn scroll_limit(&self) -> f32 {
+        let viewport = self.regions().viewport;
+        (self.layout.height - viewport.height()).max(0.0).round()
+    }
+
+    /// Draw the content in the viewport.
+    pub(in crate::ui) fn draw_content(
+        &mut self,
+        context: &mut RenderContext<'_>,
+        palette: &Palette,
+    ) -> Result<(), RenderError> {
+        self.relayout(context);
+        let viewport = self.regions().viewport;
+        context.fill_rect(viewport, palette.surface_base)?;
+        let by = viewport.top - self.scroll;
+        let blocks = std::mem::take(&mut self.layout.blocks);
+        let drawn = context.with_clip(viewport, |context| {
+            for block in &blocks {
+                self.draw_block(context, palette, block, by)?;
+            }
+            Ok(())
+        });
+        self.layout.blocks = blocks;
+        drawn?;
+        self.draw_thumb(context, palette)
+    }
+
+    fn draw_block(
+        &mut self,
+        context: &mut RenderContext<'_>,
+        palette: &Palette,
+        block: &Block,
+        by: f32,
+    ) -> Result<(), RenderError> {
+        let viewport = self.regions().viewport;
+        let on_screen = |bounds: LogicalRect| {
+            bounds.bottom + by >= viewport.top && bounds.top + by <= viewport.bottom
+        };
+        match block {
+            Block::Banner { bounds, lines } if on_screen(*bounds) => {
+                let bounds = shifted(*bounds, by);
+                context.fill_shape(
+                    &self.plate(bounds, 6.0),
+                    Fill::Solid(palette.surface_control),
+                )?;
+                context.fill_rect(
+                    LogicalRect {
+                        right: bounds.left + 3.0,
+                        ..bounds
+                    },
+                    palette.text_secondary,
+                )?;
+                let glyph = LogicalRect {
+                    left: bounds.left + 12.0,
+                    top: bounds.top + 8.0,
+                    right: bounds.left + 28.0,
+                    bottom: bounds.top + 24.0,
+                };
+                context.stroke_glyph(
+                    &glyph_set::LOCK,
+                    glyph,
+                    palette.text_secondary,
+                    self.finish(),
+                )?;
+                for (index, line) in lines.iter().enumerate() {
+                    let top = bounds.top + 8.0 + index as f32 * 16.0;
+                    let line_box = LogicalRect {
+                        left: bounds.left + 36.0,
+                        top,
+                        right: bounds.right - 12.0,
+                        bottom: top + 16.0,
+                    };
+                    context.draw_text(
+                        line,
+                        TextStyle::Caption,
+                        line_box,
+                        palette.text_primary,
+                        TextAlignment::Leading,
+                    )?;
+                }
+            }
+            Block::Title { bounds, text } if on_screen(*bounds) => {
+                context.draw_text(
+                    text,
+                    TextStyle::Heading,
+                    shifted(*bounds, by),
+                    palette.text_primary,
+                    TextAlignment::Leading,
+                )?;
+            }
+            Block::Group { bounds, title } if on_screen(*bounds) => {
+                let bounds = shifted(*bounds, by);
+                let text = match self.style {
+                    BarStyle::Premium => title.clone(),
+                    BarStyle::Console => title.to_uppercase(),
+                };
+                let width = context.measure_text(&text, TextStyle::Label).width.ceil();
+                context.draw_text(
+                    &text,
+                    TextStyle::Label,
+                    bounds,
+                    palette.text_secondary,
+                    TextAlignment::Leading,
+                )?;
+                let center = context.dpi_scale().snap((bounds.top + bounds.bottom) / 2.0);
+                let rule = LogicalRect {
+                    left: bounds.left + width + 12.0,
+                    top: center,
+                    right: bounds.right,
+                    bottom: center + context.dpi_scale().device_pixel(),
+                };
+                context.fill_rect(rule, palette.stroke_subtle)?;
+            }
+            Block::Card { bounds } if on_screen(*bounds) => {
+                let bounds = shifted(*bounds, by);
+                let (card, outline) = match self.style {
+                    BarStyle::Premium => (
+                        Shape::RoundedRect {
+                            bounds,
+                            radius: 8.0,
+                        },
+                        palette.stroke_subtle,
+                    ),
+                    BarStyle::Console => {
+                        (Shape::Chamfer { bounds, cut: 8.0 }, palette.stroke_strong)
+                    }
+                };
+                context.fill_shape(&card, Fill::Solid(palette.surface_raised))?;
+                context.outline_shape(&card, outline)?;
+            }
+            Block::Row(row) if on_screen(row.bounds) => self.draw_row(context, palette, row, by)?,
+            Block::Result { bounds, index, hit } if on_screen(*bounds) => {
+                let bounds = shifted(*bounds, by);
+                let target = Target::Result(*index);
+                if self.hover == Some(target) || self.shows_focus(target) {
+                    let plate = LogicalRect {
+                        left: bounds.left + 4.0,
+                        top: bounds.top + 4.0,
+                        right: bounds.right - 4.0,
+                        bottom: bounds.bottom - 4.0,
+                    };
+                    context.fill_shape(
+                        &self.plate(plate, 6.0),
+                        Fill::Solid(palette.surface_control),
+                    )?;
+                }
+                let label = LogicalRect {
+                    left: bounds.left + 16.0,
+                    top: bounds.top + 8.0,
+                    right: bounds.right - 40.0,
+                    bottom: bounds.top + 28.0,
+                };
+                let path = fill(
+                    copy::RESULT_PATH,
+                    &[("page", hit.page.name()), ("group", hit.spec.group)],
+                );
+                self.draw_matched_label(
+                    context,
+                    palette,
+                    label,
+                    hit.spec.label,
+                    hit.matched,
+                    &path,
+                )?;
+                let help = LogicalRect {
+                    top: bounds.top + 30.0,
+                    bottom: bounds.top + 46.0,
+                    ..label
+                };
+                context.draw_text(
+                    hit.spec.help,
+                    TextStyle::Caption,
+                    help,
+                    palette.text_secondary,
+                    TextAlignment::Leading,
+                )?;
+                let center = (bounds.top + bounds.bottom) / 2.0;
+                let chevron = LogicalRect {
+                    left: bounds.right - 28.0,
+                    top: center - 6.0,
+                    right: bounds.right - 16.0,
+                    bottom: center + 6.0,
+                };
+                context.stroke_glyph(
+                    &glyph_edit::CHEVRON_RIGHT,
+                    chevron,
+                    palette.text_secondary,
+                    GlyphFinish::Round,
+                )?;
+                self.hits.push((bounds, target));
+            }
+            Block::Nothing { bounds, text } if on_screen(*bounds) => {
+                context.draw_text(
+                    text,
+                    TextStyle::Body,
+                    shifted(*bounds, by),
+                    palette.text_secondary,
+                    TextAlignment::Leading,
+                )?;
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    /// A plate in this style: rounded, or square on console.
+    pub(in crate::ui) fn plate(&self, bounds: LogicalRect, radius: f32) -> Shape {
+        match self.style {
+            BarStyle::Premium => Shape::RoundedRect { bounds, radius },
+            BarStyle::Console => Shape::Rect(bounds),
+        }
+    }
+}

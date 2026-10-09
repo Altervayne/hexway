@@ -101,7 +101,11 @@ pub(in crate::ui) fn clock_lines(reading: Option<ClockReading>, spec: &BarSpec) 
             extra: Some(numeric_date),
         };
     }
-    let time = if console { with_seconds } else { minutes };
+    let time = if spec.shows_seconds() {
+        with_seconds
+    } else {
+        minutes
+    };
     let date = match (console, spec.is_wide()) {
         (true, _) => format!("{short_weekday} {numeric_date}"),
         (false, true) => format!("{weekday} {} {month}", reading.day),
@@ -300,6 +304,7 @@ mod tests {
             thickness: 48.0,
             vertical_width: width,
             details: Details::NONE,
+            clock_seconds: false,
         }
     }
 

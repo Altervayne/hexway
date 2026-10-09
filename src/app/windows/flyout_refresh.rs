@@ -65,7 +65,7 @@ pub(in crate::app) fn refresh_of(
             Some((key, _)) => Refresh::CardRows(key),
             None => Refresh::Close,
         },
-        FlyoutKind::Capture | FlyoutKind::Naming => Refresh::Keep,
+        FlyoutKind::Capture | FlyoutKind::Naming | FlyoutKind::BarMenu => Refresh::Keep,
     }
 }
 

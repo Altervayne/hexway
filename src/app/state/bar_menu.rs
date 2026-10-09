@@ -1,0 +1,87 @@
+//! The bar's own menu: a right-click on empty bar space or on the Start
+//! button opens it where the pointer is, with Task Manager and Hexway's
+//! settings. It shows no window, so a window coming or going leaves it open.
+
+// -- Crate Imports --
+use super::AppState;
+use super::own_window_entry::SETTINGS_SLOT_KEY;
+use super::settings_lifecycle::SettingsOpening;
+use crate::app::windows::menu_capture::MenuCapture;
+use crate::platform::{LaunchRequest, WindowHandle};
+use crate::render::{LogicalPoint, LogicalRect};
+use crate::ui::copy::{HEXWAY_SETTINGS, TASK_MANAGER};
+use crate::ui::{FlyoutKind, FlyoutRow, MenuAction, WindowButtonHit, WindowFlyout};
+
+/// What the bar's menu opens for: no button, so the overflow tile and every
+/// window button still answer as themselves while it is open.
+const BAR_MENU_KEY: u64 = 0x4845_5857_4159_4D4E;
+const BAR_MENU_HIT: WindowButtonHit = WindowButtonHit::Slot(BAR_MENU_KEY);
+
+impl AppState {
+    /// Open the bar's menu on `bar` at `at`, in the bar's DIPs.
+    pub(super) fn open_bar_menu(&mut self, bar: WindowHandle, at: LogicalPoint) {
+        let row = |action, label: &str, separated| FlyoutRow::Action {
+            action,
+            label: label.to_owned(),
+            note: None,
+            separated,
+            confirm: None,
+        };
+        let rows = vec![
+            row(MenuAction::OpenTaskManager, TASK_MANAGER, false),
+            row(MenuAction::OpenHexwaySettings, HEXWAY_SETTINGS, true),
+        ];
+        let style = self.settings.effective.look.start_style;
+        let flyout = WindowFlyout::new(FlyoutKind::BarMenu, rows, style, None);
+        self.flyout.captured = MenuCapture::default();
+        self.flyout.anchor = Some(LogicalRect {
+            left: at.x,
+            top: at.y,
+            right: at.x,
+            bottom: at.y,
+        });
+        self.open_flyout(bar, BAR_MENU_HIT, flyout, None);
+    }
+
+    /// Run a choice from the bar's menu, or from the settings window's
+    /// button's. Returns whether it was one.
+    pub(super) fn run_bar_menu_choice(
+        &mut self,
+        choice: MenuAction,
+        bar: WindowHandle,
+        hit: WindowButtonHit,
+    ) -> bool {
+        match choice {
+            MenuAction::CloseWindow if hit == WindowButtonHit::Slot(SETTINGS_SLOT_KEY) => {
+                self.close_settings_from_its_button();
+            }
+            MenuAction::OpenTaskManager => {
+                self.close_flyout(false);
+                self.request_launch("Task Manager", LaunchRequest::open("taskmgr.exe"));
+            }
+            MenuAction::OpenHexwaySettings => {
+                self.close_flyout(false);
+                self.open_settings(SettingsOpening::FromBar(bar));
+            }
+            _ => return false,
+        }
+        true
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::BAR_MENU_HIT;
+    use crate::app::state::own_window_entry::SETTINGS_SLOT_KEY;
+    use crate::ui::WindowButtonHit;
+
+    #[test]
+    fn the_bar_menu_is_opened_for_no_real_button() {
+        assert_ne!(BAR_MENU_HIT, WindowButtonHit::Overflow);
+        assert_ne!(BAR_MENU_HIT, WindowButtonHit::Slot(SETTINGS_SLOT_KEY));
+    }
+}

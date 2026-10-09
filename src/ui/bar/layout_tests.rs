@@ -37,6 +37,7 @@ pub(super) fn spec(
         thickness,
         vertical_width: width,
         details: Details::ALL,
+        clock_seconds: false,
     }
 }
 

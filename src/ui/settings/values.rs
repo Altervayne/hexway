@@ -1,0 +1,224 @@
+//! What each row's control shows, read from the settings as they resolve,
+//! and the edit each choice makes, with the words the history names it by.
+//! A choice that changes nothing makes no edit.
+
+// -- Crate Imports --
+use super::copy;
+use super::model::SettingsModel;
+use super::rows::{Control, RowId, spec_of};
+use crate::config::{
+    BarForm, BarStyle, BarWidth, Details, Edit, HiveMode, LookPreset, MotionSetting, WindowButtons,
+    WindowExpand, WindowGrouping,
+};
+use crate::ui::copy::Phrase;
+
+const THICKNESSES: [u32; 3] = [32, 40, 48];
+const PREVIEW_DELAYS: [u64; 3] = [200, 400, 700];
+const SAMPLE_INTERVALS: [u64; 4] = [500, 1000, 2000, 5000];
+const MOTIONS: [MotionSetting; 3] = [
+    MotionSetting::FollowWindows,
+    MotionSetting::Reduced,
+    MotionSetting::Off,
+];
+const BUTTONS: [WindowButtons; 3] = [
+    WindowButtons::Icons,
+    WindowButtons::Labels,
+    WindowButtons::Adaptive,
+];
+const EXPANDS: [WindowExpand; 3] = [
+    WindowExpand::Always,
+    WindowExpand::ActiveApp,
+    WindowExpand::Never,
+];
+const STYLES: [BarStyle; 2] = [BarStyle::Premium, BarStyle::Console];
+
+fn position<Value: PartialEq>(values: &[Value], value: &Value) -> Option<usize> {
+    values.iter().position(|candidate| candidate == value)
+}
+
+/// The thickness, when it is none of the three the row offers.
+pub(in crate::ui) fn custom_thickness(model: &SettingsModel) -> Option<u32> {
+    let thickness = model.settings.look.thickness_logical_pixels.round() as u32;
+    (!THICKNESSES.contains(&thickness)).then_some(thickness)
+}
+
+/// The option chosen in `id`'s segmented control, if one is.
+pub(in crate::ui) fn chosen_option(model: &SettingsModel, id: RowId) -> Option<usize> {
+    let settings = &model.settings;
+    let look = &settings.look;
+    let window_list = &settings.window_list;
+    match id {
+        RowId::Preset => position(&LookPreset::ALL, &look.preset),
+        RowId::Form => position(&[BarForm::Docked, BarForm::Islands], &look.form),
+        RowId::BarStyle => position(&STYLES, &look.bar_style),
+        RowId::StartStyle => position(&STYLES, &look.start_style),
+        RowId::Thickness => match custom_thickness(model) {
+            Some(_) => Some(3),
+            None => position(
+                &THICKNESSES,
+                &(look.thickness_logical_pixels.round() as u32),
+            ),
+        },
+        RowId::Width => position(&[BarWidth::Slim, BarWidth::Wide], &look.width),
+        RowId::Motion => position(&MOTIONS, &settings.motion),
+        RowId::WindowButtons => position(&BUTTONS, &window_list.buttons),
+        RowId::Grouping => position(
+            &[WindowGrouping::App, WindowGrouping::Window],
+            &window_list.grouping,
+        ),
+        RowId::WideExpand => position(&EXPANDS, &window_list.expand_windows),
+        RowId::PreviewDelay if !window_list.previews => Some(3),
+        RowId::PreviewDelay => position(&PREVIEW_DELAYS, &window_list.preview_delay),
+        RowId::SampleInterval => position(
+            &SAMPLE_INTERVALS,
+            &(settings.monitoring.sample_interval.as_millis() as u64),
+        ),
+        RowId::HiveMode => position(
+            &[HiveMode::OnlyThis, HiveMode::OnTop],
+            &settings.hives.default_mode,
+        ),
+        _ => None,
+    }
+}
+
+/// The edits choosing option `index` of `id` makes, and what the history
+/// calls them. `None` when nothing changes, or for "Other...", which opens
+/// its field.
+pub(in crate::ui) fn option_edits(
+    model: &SettingsModel,
+    id: RowId,
+    index: usize,
+) -> Option<(Vec<Edit>, Phrase)> {
+    if chosen_option(model, id) == Some(index) {
+        return None;
+    }
+    let spec = spec_of(id)?;
+    let Control::Segmented(labels) = spec.control else {
+        return None;
+    };
+    let label = choice_step(spec.label).with_copy("choice", labels.get(index)?);
+    let previews = model.settings.window_list.previews;
+    let edits = match id {
+        RowId::Preset => vec![Edit::Preset(*LookPreset::ALL.get(index)?)],
+        RowId::Form => vec![Edit::Form(*[BarForm::Docked, BarForm::Islands].get(index)?)],
+        RowId::BarStyle => vec![Edit::BarStyle(*STYLES.get(index)?)],
+        RowId::StartStyle => vec![Edit::StartStyle(*STYLES.get(index)?)],
+        RowId::Thickness => vec![Edit::Thickness(*THICKNESSES.get(index)?)],
+        RowId::Width => vec![Edit::Width(*[BarWidth::Slim, BarWidth::Wide].get(index)?)],
+        RowId::Motion => vec![Edit::Motion(*MOTIONS.get(index)?)],
+        RowId::WindowButtons => vec![Edit::WindowButtons(*BUTTONS.get(index)?)],
+        RowId::Grouping => vec![Edit::WindowGrouping(
+            *[WindowGrouping::App, WindowGrouping::Window].get(index)?,
+        )],
+        RowId::WideExpand => vec![Edit::WindowExpand(*EXPANDS.get(index)?)],
+        RowId::PreviewDelay if index == 3 => vec![Edit::Previews(false)],
+        RowId::PreviewDelay => {
+            let mut edits = vec![Edit::PreviewDelay(*PREVIEW_DELAYS.get(index)?)];
+            if !previews {
+                edits.insert(0, Edit::Previews(true));
+            }
+            edits
+        }
+        RowId::SampleInterval => vec![Edit::SampleInterval(*SAMPLE_INTERVALS.get(index)?)],
+        RowId::HiveMode => vec![Edit::HiveMode(
+            *[HiveMode::OnlyThis, HiveMode::OnTop].get(index)?,
+        )],
+        _ => return None,
+    };
+    Some((edits, label))
+}
+
+/// A step setting `setting` to a choice the caller adds: "Thickness to 40".
+pub(in crate::ui) fn choice_step(setting: &'static str) -> Phrase {
+    Phrase::new(copy::STEP_CHOICE).with_copy("setting", setting)
+}
+
+/// Whether `id`'s switch or checkbox is on.
+pub(in crate::ui) fn toggle_state(model: &SettingsModel, id: RowId) -> bool {
+    let settings = &model.settings;
+    match id {
+        RowId::Detail(detail) => settings.look.details.contains(detail),
+        RowId::ShowPins => settings.window_list.show_pins,
+        RowId::ClockSeconds => settings.look.clock_seconds,
+        RowId::LockLayout => settings.start_lock_layout,
+        RowId::Outlines => settings.hives.outlines,
+        RowId::MemberTabs => settings.hives.member_tabs,
+        _ => false,
+    }
+}
+
+/// The edit flipping `id`'s switch or checkbox makes, and its words.
+pub(in crate::ui) fn toggle_edit(model: &SettingsModel, id: RowId) -> Option<(Edit, Phrase)> {
+    let on = !toggle_state(model, id);
+    let spec = spec_of(id)?;
+    let edit = match id {
+        RowId::Detail(detail) => {
+            let details = model.settings.look.details;
+            let details: Details = if on {
+                details.with(detail)
+            } else {
+                details.without(detail)
+            };
+            Edit::Details {
+                details,
+                unread: model.unread_details.clone(),
+            }
+        }
+        RowId::ShowPins => Edit::ShowPins(on),
+        RowId::ClockSeconds => Edit::ClockSeconds(on),
+        RowId::LockLayout => Edit::LockLayout(on),
+        RowId::Outlines => Edit::Outlines(on),
+        RowId::MemberTabs => Edit::MemberTabs(on),
+        _ => return None,
+    };
+    let step = if on { copy::STEP_ON } else { copy::STEP_OFF };
+    Some((edit, Phrase::new(step).with_copy("setting", spec.label)))
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{chosen_option, option_edits, toggle_edit};
+    use crate::config::{Detail, Edit};
+    use crate::ui::settings::rows::RowId;
+    use crate::ui::settings::test_model::model;
+
+    #[test]
+    fn choosing_another_option_makes_its_edit_and_choosing_the_same_makes_none() {
+        let model = model();
+        assert_eq!(chosen_option(&model, RowId::Thickness), Some(2));
+        assert_eq!(option_edits(&model, RowId::Thickness, 2), None);
+        let (edits, label) = option_edits(&model, RowId::Thickness, 1).expect("an edit");
+        assert_eq!(edits, [Edit::Thickness(40)]);
+        assert_eq!(label.text(), "Thickness to 40");
+        assert_eq!(option_edits(&model, RowId::Thickness, 3), None);
+    }
+
+    #[test]
+    fn turning_previews_off_keeps_the_delay_and_choosing_one_turns_them_on() {
+        let mut model = model();
+        let (edits, _) = option_edits(&model, RowId::PreviewDelay, 3).expect("an edit");
+        assert_eq!(edits, [Edit::Previews(false)]);
+        model.settings.window_list.previews = false;
+        assert_eq!(chosen_option(&model, RowId::PreviewDelay), Some(3));
+        let (edits, _) = option_edits(&model, RowId::PreviewDelay, 2).expect("an edit");
+        assert_eq!(edits, [Edit::Previews(true), Edit::PreviewDelay(700)]);
+    }
+
+    #[test]
+    fn a_detail_flips_alone_and_keeps_what_this_build_cannot_read() {
+        let mut model = model();
+        model.unread_details = vec!["sparkle".to_owned()];
+        let (edit, label) = toggle_edit(&model, RowId::Detail(Detail::HexBars)).expect("an edit");
+        let Edit::Details { details, unread } = edit else {
+            panic!("a details edit");
+        };
+        assert!(!details.contains(Detail::HexBars));
+        assert!(details.contains(Detail::CapsLabels));
+        assert_eq!(unread, ["sparkle"]);
+        assert_eq!(label.text(), "Hex-bar indicators off");
+    }
+}

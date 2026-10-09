@@ -1,0 +1,23 @@
+//! Every word the settings window shows, as named text apart from the code
+//! that lays it out and acts on it: each row's words and the words search
+//! finds it by, the window's own words, its sentences and templates, and the
+//! hotkey refusals. The application words the steps and lines it makes from
+//! here too.
+
+// Submodules.
+mod chrome;
+mod hotkey_copy;
+mod look_copy;
+mod messages;
+mod page_copy;
+mod reasons;
+mod row_copy;
+
+pub use crate::ui::copy::{KEY_ALT, KEY_CTRL, KEY_SHIFT, KEY_SPACE, KEY_WIN};
+pub use chrome::*;
+pub use hotkey_copy::*;
+pub use look_copy::*;
+pub use messages::*;
+pub use page_copy::*;
+pub use reasons::{edit_refusal_reason, save_refusal_reason};
+pub use row_copy::RowCopy;

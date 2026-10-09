@@ -10,7 +10,7 @@ use windows::Win32::Graphics::Gdi::{BLACK_BRUSH, GetStockObject, HBRUSH};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::{
     CS_HREDRAW, CS_VREDRAW, CreateWindowExW, IDC_ARROW, LoadCursorW, RegisterClassExW,
-    WINDOW_EX_STYLE, WNDCLASSEXW, WS_POPUP,
+    WINDOW_EX_STYLE, WINDOW_STYLE, WNDCLASSEXW,
 };
 use windows::core::{PCWSTR, w};
 
@@ -26,11 +26,13 @@ use super::{Error, most_recent_error_code};
 // # Creation #
 // ############
 
-/// Create a borderless `WS_POPUP` of the shared Hexway class at `placement`
-/// (physical pixels) with the given extended styles, and attach its per-window
-/// state. Every Hexway window shares the one class and window procedure.
+/// Create a window of the shared Hexway class at `placement` (physical
+/// pixels) with the given styles, and attach its per-window state. Every
+/// Hexway window shares the one class and window procedure; all but the
+/// settings window are borderless `WS_POPUP`s.
 pub(super) fn create_hexway_window(
     role: WindowRole,
+    base_style: WINDOW_STYLE,
     extended_style: WINDOW_EX_STYLE,
     title: PCWSTR,
     placement: ScreenRectangle,
@@ -46,7 +48,7 @@ pub(super) fn create_hexway_window(
             extended_style,
             HEXWAY_WINDOW_CLASS_NAME,
             title,
-            WS_POPUP,
+            base_style,
             placement.left,
             placement.top,
             placement.right - placement.left,
@@ -67,7 +69,7 @@ pub(super) fn create_hexway_window(
 // # Window class #
 // ################
 
-const HEXWAY_WINDOW_CLASS_NAME: PCWSTR = w!("HexwayBarWindow");
+pub(super) const HEXWAY_WINDOW_CLASS_NAME: PCWSTR = w!("HexwayBarWindow");
 static WINDOW_CLASS: OnceLock<Result<(), u32>> = OnceLock::new();
 
 /// Register the window class once. Subsequent calls observe the cached result.

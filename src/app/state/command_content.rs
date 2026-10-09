@@ -80,6 +80,7 @@ impl AppState {
                 }
                 BandEntry::Command(id) => Some(BandItem::Command(TileTarget::Command(id.clone()))),
                 BandEntry::Routine(id) => Some(BandItem::Command(TileTarget::Routine(id.clone()))),
+                BandEntry::Unreadable(_) => None,
             })
             .collect();
         CommandContent {
@@ -105,13 +106,14 @@ fn kind_of(run: &Runnable) -> CommandKind {
 }
 
 /// A built-in action's chip label, and whether it cannot be undone.
-fn builtin_label(token: &str) -> (&'static str, bool) {
+pub(super) fn builtin_label(token: &str) -> (&'static str, bool) {
     match token {
         "lock" => ("Lock", false),
         "show_desktop" => ("Show desktop", false),
         "snip" => ("Snip", false),
         "settings" => ("Settings", false),
-        "hexway_config" => ("Hexway Config", false),
+        "hexway_config" => ("config.ini", false),
+        "hexway_settings" => ("Hexway settings", false),
         "sign_out" => ("Sign out", true),
         "restart" => ("Restart", true),
         _ => ("Shut down", true),

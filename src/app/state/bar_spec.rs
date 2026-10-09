@@ -23,6 +23,7 @@ pub(super) struct BarSpec {
     pub(super) details: Details,
     pub(super) thickness_logical_pixels: f32,
     pub(super) width: BarWidth,
+    pub(super) clock_seconds: bool,
     /// The band's cross-axis size in DIPs: the thickness of a top or bottom bar,
     /// the width class of a left or right one. The same for both forms.
     pub(super) band_thickness_logical: f32,
@@ -38,6 +39,7 @@ impl BarSpec {
             details: look.details,
             thickness_logical_pixels: bar.thickness_logical_pixels,
             width: bar.width,
+            clock_seconds: look.clock_seconds,
             band_thickness_logical: band_thickness(
                 bar.edge,
                 bar.thickness_logical_pixels,
@@ -55,6 +57,7 @@ impl BarSpec {
             thickness: self.thickness_logical_pixels,
             vertical_width: self.width,
             details: self.details,
+            clock_seconds: self.clock_seconds,
         }
     }
 
@@ -117,6 +120,7 @@ mod tests {
             details: Details::ALL,
             thickness_logical_pixels: if edge.is_horizontal() { band } else { 48.0 },
             width: BarWidth::Slim,
+            clock_seconds: false,
             band_thickness_logical: band,
         }
     }

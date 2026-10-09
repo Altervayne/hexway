@@ -10,10 +10,11 @@ use super::AppState;
 use super::hive_state::{HotkeyUse, NumberedHotkey};
 use crate::config::{HotkeyChord, HotkeySetting};
 use crate::platform::{HotkeyError, HotkeyRegistration, take_pressed_hotkeys};
+use crate::ui::HotkeyTarget;
 
 impl AppState {
-    /// Register the hotkeys the settings ask for; one held already stays.
-    pub(super) fn sync_hive_hotkeys(&mut self) {
+    /// The put-back and hive hotkeys the settings ask for.
+    pub(super) fn wanted_hive_hotkeys(&self) -> Vec<(HotkeyUse, HotkeyChord)> {
         let mut wanted: Vec<(HotkeyUse, HotkeyChord)> = Vec::new();
         if let HotkeySetting::Chord(chord) = self.settings.effective.hives.put_back_hotkey {
             wanted.push((HotkeyUse::PutBack, chord));
@@ -23,6 +24,12 @@ impl AppState {
                 wanted.push((HotkeyUse::Hive(hive.id.clone()), chord));
             }
         }
+        wanted
+    }
+
+    /// Register the hotkeys the settings ask for; one held already stays.
+    pub(super) fn sync_hive_hotkeys(&mut self) {
+        let wanted = self.wanted_hive_hotkeys();
         self.hives.hotkeys.retain(|held| {
             wanted
                 .iter()
@@ -90,7 +97,7 @@ impl AppState {
         let what = self.hotkey_owner(usage);
         let line =
             format!("hexway: the hotkey {chord} for {what} could not be registered ({reason})");
-        if !self.hives.hotkey_failures.contains(&line) {
+        if !self.hotkey_failures_quiet() && !self.hives.hotkey_failures.contains(&line) {
             eprintln!("{line}");
             self.hives.hotkey_failures.push(line);
         }
@@ -105,6 +112,18 @@ impl AppState {
                 .iter()
                 .find(|hotkey| hotkey.number == number)
                 .map(|hotkey| hotkey.usage.clone());
+            if self.recording_shortcut() {
+                match usage {
+                    Some(HotkeyUse::PutBack) => {
+                        self.hotkey_heard_while_recording(HotkeyTarget::PutBack)
+                    }
+                    Some(HotkeyUse::Hive(id)) => {
+                        self.hotkey_heard_while_recording(HotkeyTarget::Hive(id))
+                    }
+                    None => {}
+                }
+                continue;
+            }
             match usage {
                 Some(HotkeyUse::PutBack) => self.put_windows_back(),
                 Some(HotkeyUse::Hive(id)) => {

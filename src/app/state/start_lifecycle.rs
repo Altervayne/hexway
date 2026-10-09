@@ -50,7 +50,7 @@ impl AppState {
             StartSource::Hotkey => self.hotkey_source(),
             bar => Some(bar),
         };
-        let (frame, seam, flush_edge, opened_from, device_name, edge) = match source {
+        let (frame, seam, flush_edge, opened_from, edge) = match source {
             Some(StartSource::Bar { window, anchor }) => {
                 let Some(bar) = self.bars.iter().find(|bar| bar.handle == window) else {
                     return;
@@ -69,7 +69,6 @@ impl AppState {
                     seam,
                     flush,
                     Some(window),
-                    Some(bar.monitor_device_name.clone()),
                     Some(edge),
                 )
             }
@@ -78,7 +77,7 @@ impl AppState {
                     return;
                 };
                 let frame = StartFrame::centred(monitor.work_area, monitor.dpi);
-                (frame, None, None, None, Some(monitor.device_name), None)
+                (frame, None, None, None, None)
             }
         };
         self.host.handle().stop_timer(START_CLOSE_TIMER);
@@ -89,7 +88,7 @@ impl AppState {
         self.refresh_stale_app_list();
         self.reconcile_windows();
 
-        let content = self.start_content(device_name.as_deref());
+        let content = self.start_content();
         let instance = &mut self.start;
         if !instance.visible || instance.closing {
             instance.start.prepare_open(

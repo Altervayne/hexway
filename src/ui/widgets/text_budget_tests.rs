@@ -124,6 +124,7 @@ fn spec(
         thickness,
         vertical_width: width,
         details: Details::ALL,
+        clock_seconds: false,
     }
 }
 
@@ -253,7 +254,17 @@ fn clock_lines_fit_their_element_in_every_placement() {
             false,
         ),
     ];
-    for (spec, time_style, date_style, width, one_line) in placements {
+    let seconds = |spec: BarSpec| BarSpec {
+        clock_seconds: true,
+        ..spec
+    };
+    let premium = |form, thickness| spec(DockEdge::Bottom, form, BarStyle::Premium, thickness, slim);
+    let with_seconds = [
+        (seconds(premium(BarForm::Docked, 48.0)), TextStyle::BarValue, Some(TextStyle::Caption), 88.0, false),
+        (seconds(premium(BarForm::Docked, 32.0)), TextStyle::BarValue, None, 88.0, false),
+        (seconds(premium(BarForm::Islands, 48.0)), TextStyle::BarValue, Some(TextStyle::Caption), 148.0, true),
+    ];
+    for (spec, time_style, date_style, width, one_line) in placements.into_iter().chain(with_seconds) {
         let lines: Vec<_> = readings()
             .into_iter()
             .map(|reading| clock_lines(Some(reading), &spec))

@@ -22,7 +22,7 @@ pub(in crate::config) fn parse_token<Value: Copy>(
 }
 
 /// The token a value is written as.
-pub(super) fn token_of<Value: Copy + PartialEq>(
+pub(in crate::config) fn token_of<Value: Copy + PartialEq>(
     value: Value,
     table: &[(Value, &'static str)],
 ) -> &'static str {
@@ -151,91 +151,43 @@ impl BarWidth {
     const TOKENS: [(BarWidth, &'static str); 2] =
         [(BarWidth::Slim, "slim"), (BarWidth::Wide, "wide")];
 
+    pub fn token(self) -> &'static str {
+        token_of(self, &Self::TOKENS)
+    }
+
     pub(in crate::config) fn parse(raw_value: &str) -> Result<BarWidth, &'static str> {
         parse_token(raw_value, &Self::TOKENS, "slim or wide")
     }
 }
 
-// ###########
-// # Details #
-// ###########
+// ##########
+// # Motion #
+// ##########
 
-/// One optional premium detail.
+/// How much Hexway animates: as Windows says, at half its durations, or not
+/// at all.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Detail {
-    HexagonIsland,
-    TodayHexagon,
-    HexBars,
-    CapsLabels,
-    QueryTime,
+pub enum MotionSetting {
+    FollowWindows,
+    Reduced,
+    Off,
 }
 
-impl Detail {
-    const TOKENS: [(Detail, &'static str); 5] = [
-        (Detail::HexagonIsland, "hexagon_island"),
-        (Detail::TodayHexagon, "today_hexagon"),
-        (Detail::HexBars, "hex_bars"),
-        (Detail::CapsLabels, "caps_labels"),
-        (Detail::QueryTime, "query_time"),
+impl MotionSetting {
+    pub const DEFAULT: MotionSetting = MotionSetting::FollowWindows;
+
+    const TOKENS: [(MotionSetting, &'static str); 3] = [
+        (MotionSetting::FollowWindows, "follow_windows"),
+        (MotionSetting::Reduced, "reduced"),
+        (MotionSetting::Off, "off"),
     ];
 
-    const fn bit(self) -> u8 {
-        match self {
-            Detail::HexagonIsland => 1 << 0,
-            Detail::TodayHexagon => 1 << 1,
-            Detail::HexBars => 1 << 2,
-            Detail::CapsLabels => 1 << 3,
-            Detail::QueryTime => 1 << 4,
-        }
-    }
-}
-
-/// A set of details. `none` in a file is the empty set; an absent key is the
-/// preset's set.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Details {
-    bits: u8,
-}
-
-/// A `details` value read from a file: the known details, and every token that
-/// named none of them, so each can be reported.
-#[derive(Debug, PartialEq, Eq)]
-pub(in crate::config) struct ParsedDetails {
-    pub(in crate::config) details: Details,
-    pub(in crate::config) unknown_tokens: Vec<String>,
-}
-
-impl Details {
-    pub const NONE: Details = Details { bits: 0 };
-    pub const ALL: Details = Details { bits: 0b1_1111 };
-
-    pub const fn with(self, detail: Detail) -> Details {
-        Details {
-            bits: self.bits | detail.bit(),
-        }
+    pub fn token(self) -> &'static str {
+        token_of(self, &Self::TOKENS)
     }
 
-    pub fn contains(self, detail: Detail) -> bool {
-        self.bits & detail.bit() != 0
-    }
-
-    /// Parse a comma list. Blank items (a trailing comma) are skipped, repeats
-    /// are harmless, and `none` adds nothing.
-    pub(in crate::config) fn parse(raw_value: &str) -> ParsedDetails {
-        let mut parsed = ParsedDetails {
-            details: Details::NONE,
-            unknown_tokens: Vec::new(),
-        };
-        for item in raw_value.split(',').map(str::trim) {
-            if item.is_empty() || item.eq_ignore_ascii_case("none") {
-                continue;
-            }
-            match parse_token(item, &Detail::TOKENS, "") {
-                Ok(detail) => parsed.details = parsed.details.with(detail),
-                Err(_) => parsed.unknown_tokens.push(item.to_owned()),
-            }
-        }
-        parsed
+    pub(in crate::config) fn parse(raw_value: &str) -> Result<MotionSetting, &'static str> {
+        parse_token(raw_value, &Self::TOKENS, "follow_windows, reduced, or off")
     }
 }
 
@@ -245,7 +197,7 @@ impl Details {
 
 #[cfg(test)]
 mod tests {
-    use super::{BarForm, BarStyle, BarWidth, Detail, Details, LookPreset};
+    use super::{BarForm, BarStyle, BarWidth, LookPreset};
 
     #[test]
     fn every_token_parses_in_any_case_and_writes_lowercase() {
@@ -261,18 +213,5 @@ mod tests {
         assert!(LookPreset::parse("night shift").is_err());
         assert!(BarForm::parse("island").is_err());
         assert!(BarWidth::parse("").is_err());
-    }
-
-    #[test]
-    fn details_parse_lists_with_none_repeats_and_unknown_tokens() {
-        let parsed = Details::parse("caps_labels, Hexagon_Island,caps_labels,");
-        assert!(parsed.details.contains(Detail::CapsLabels));
-        assert!(parsed.details.contains(Detail::HexagonIsland));
-        assert!(!parsed.details.contains(Detail::HexBars));
-        assert!(parsed.unknown_tokens.is_empty());
-        assert_eq!(Details::parse("none").details, Details::NONE);
-        let with_unknown = Details::parse("hexagons, query_time");
-        assert_eq!(with_unknown.details, Details::NONE.with(Detail::QueryTime));
-        assert_eq!(with_unknown.unknown_tokens, vec!["hexagons".to_owned()]);
     }
 }

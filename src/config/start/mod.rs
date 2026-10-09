@@ -52,7 +52,7 @@ pub use appearance::{IconMode, IconShape, TileAppearance, TileIcon};
 pub use arrange::{ArrangeRefusal, ItemAddress, LayoutEdit, PageAddress, arrange};
 pub use command::CommandRecord;
 pub use flow::{CellPlacement, GRID_COLUMNS, GRID_ROWS, flow_cells};
-pub use hotkey::{HotkeyChord, HotkeyKey, HotkeySetting};
+pub use hotkey::{ChordConcern, HotkeyChord, HotkeyKey, HotkeySetting};
 pub use layout::{
     StartItem, StartLayout, StartPage, StartTile, launcher_named, resolve_start_layout,
 };

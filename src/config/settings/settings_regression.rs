@@ -6,7 +6,7 @@ mod tests {
     //! problems a file found on disk can have.
 
     use super::super::backup::{backup_name, take_rolling_backup};
-    use super::super::edit::Edit;
+    use super::super::typed_edit::Edit;
     use super::super::save::{
         CrashPoint, SIMULATED_CRASH, SaveFailed, SaveOutcome, SaveRefused, SaveSnapshot, SaveStep,
         SettingsPaths, save_snapshot,

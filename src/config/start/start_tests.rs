@@ -47,7 +47,7 @@ fn a_file_with_no_layout_shows_the_seed_then_the_unnamed_launchers() {
     assert_eq!(layout.pages.len(), 1);
     assert_eq!(
         labels(&layout, 0),
-        ["Files", "Settings", "Hexway Config", "Notepad"]
+        ["Files", "Settings", "Hexway settings", "Notepad"]
     );
     let StartItem::Tile(notepad) = &layout.pages[0].items[3] else {
         panic!("a tile");

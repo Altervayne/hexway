@@ -17,6 +17,7 @@ impl AppState {
             match outcome {
                 SaveOutcome::Saved { revision, bytes } => {
                     self.settings.session.saved(revision, bytes);
+                    self.settings.writer_refusal = None;
                     self.start.start.note_saved(true, std::time::Instant::now());
                 }
                 SaveOutcome::ChangedOnDisk { bytes } => {
@@ -32,6 +33,7 @@ impl AppState {
                 }
                 SaveOutcome::Refused(refused) => {
                     let line = refused.to_string();
+                    self.settings.writer_refusal = Some(refused);
                     if !self.settings.reported_save_problems.contains(&line) {
                         eprintln!("{line}");
                         self.settings.reported_save_problems.push(line);
@@ -47,6 +49,7 @@ impl AppState {
         }
         // A first save may just have created the folder the watch needs.
         self.ensure_settings_watch();
+        self.refresh_settings_window();
         if changed {
             self.apply_settings_change();
         }

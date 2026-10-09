@@ -10,6 +10,7 @@ use std::time::Duration;
 
 // -- Crate Imports --
 use super::AppState;
+use super::own_window_entry::own_first;
 use crate::app::windows::app_lookup::pin_holds;
 use crate::app::windows::bar_place::{BarPlace, initial_of, pin_icon, pin_name, program_name};
 use crate::app::windows::grouping::{ListRules, ListSlot, in_dragged_order, list_slots};
@@ -58,6 +59,7 @@ impl AppState {
             .map(|bar| bar.monitor_device_name.clone())
             .collect();
         let (hive_views, tabs) = self.hive_slot_views(surface_in_front);
+        let settings_slot = self.settings_slot(&main);
         let mut slots_by_bar = Vec::with_capacity(self.bars.len());
         let mut views = Vec::with_capacity(self.bars.len());
         for bar in &self.bars {
@@ -99,20 +101,21 @@ impl AppState {
             } else {
                 WindowButtons::Icons
             };
+            let own = settings_slot
+                .iter()
+                .filter(|(screen, _)| screen.eq_ignore_ascii_case(&bar.monitor_device_name))
+                .map(|(_, slot)| slot.clone());
+            let others = hive_views.iter().cloned().chain(slots.iter().map(|slot| {
+                WindowSlot {
+                    hive_tab: tabs
+                        .iter()
+                        .find(|(bits, _)| slot.windows.contains(bits))
+                        .map(|(_, color)| color.clone()),
+                    ..self.slot_view(slot, &pins, spec.is_wide(), surface_in_front)
+                }
+            }));
             let view = WindowListView {
-                slots: hive_views
-                    .iter()
-                    .cloned()
-                    .chain(slots.iter().map(|slot| {
-                        WindowSlot {
-                            hive_tab: tabs
-                                .iter()
-                                .find(|(bits, _)| slot.windows.contains(bits))
-                                .map(|(_, color)| color.clone()),
-                            ..self.slot_view(slot, &pins, spec.is_wide(), surface_in_front)
-                        }
-                    }))
-                    .collect(),
+                slots: own_first(own, others),
                 buttons: Some(buttons),
             };
             slots_by_bar.push((bar.handle, slots));
@@ -235,6 +238,7 @@ impl AppState {
             },
             hive: None,
             hive_tab: None,
+            own: false,
         }
     }
 }

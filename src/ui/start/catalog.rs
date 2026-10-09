@@ -244,7 +244,7 @@ fn is_routine(commands: &CommandContent, entry: &Entry) -> bool {
 }
 
 /// The glyph a built-in action shows.
-pub(super) fn action_glyph(action: QuickAction) -> &'static crate::render::Glyph {
+pub(in crate::ui) fn action_glyph(action: QuickAction) -> &'static crate::render::Glyph {
     use crate::ui::glyphs::glyph_set;
     match action {
         QuickAction::Lock => &glyph_set::LOCK,
@@ -255,8 +255,6 @@ pub(super) fn action_glyph(action: QuickAction) -> &'static crate::render::Glyph
         QuickAction::Restart => &glyph_set::RESTART,
         QuickAction::ShutDown => &glyph_set::POWER,
         QuickAction::OpenHexwayConfig => &glyph_set::PAGE,
-        QuickAction::ApplyPreset(_) | QuickAction::SetBarForm(_) | QuickAction::SetBarStyle(_) => {
-            &glyph_set::APPS
-        }
+        QuickAction::OpenHexwaySettings => &crate::ui::glyphs::glyph_settings::HEXWAY,
     }
 }

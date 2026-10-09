@@ -23,7 +23,7 @@ use crate::render::{
     Color, DpiScale, LogicalRect, MotionScale, Presence, RenderDevice, SurfaceOpacity,
     WindowSurface,
 };
-use crate::ui::{WindowButtonHit, WindowFlyout};
+use crate::ui::{FlyoutKind, WindowButtonHit, WindowFlyout};
 
 /// The surface's window and what it shows.
 pub(super) struct FlyoutInstance {
@@ -47,6 +47,8 @@ pub(super) struct FlyoutInstance {
     pub(super) visible: bool,
     /// The hover's hold on a preview, and its motion.
     pub(super) preview: PreviewState,
+    /// Where the bar's menu opens, in the bar's DIPs, while it is open.
+    pub(super) anchor: Option<LogicalRect>,
     pub(super) window: Window,
 }
 
@@ -89,6 +91,7 @@ impl FlyoutInstance {
             wheel_rest: 0,
             visible: false,
             preview: PreviewState::default(),
+            anchor: None,
             window,
         })
     }
@@ -105,6 +108,9 @@ impl AppState {
         return_to: Option<ForeignWindow>,
     ) {
         self.end_preview_motion();
+        if flyout.kind() != FlyoutKind::BarMenu {
+            self.flyout.anchor = None;
+        }
         self.flyout.flyout = Some(flyout);
         self.flyout.opened_for = Some((bar, hit));
         self.flyout.return_to = return_to;
@@ -145,12 +151,8 @@ impl AppState {
         let (dpi, edge, bar_bounds) = (bar.dpi, bar.spec.edge, bar.handle.screen_bounds());
         let work_area = bar.handle.monitor_work_area().unwrap_or(bar.monitor_bounds);
         let scale = DpiScale::from_dots_per_inch(dpi);
-        let button = bar.bar.window_button_rect(hit).unwrap_or(LogicalRect {
-            left: 0.0,
-            top: 0.0,
-            right: 0.0,
-            bottom: 0.0,
-        });
+        let anchor = self.flyout.anchor.or_else(|| bar.bar.window_button_rect(hit));
+        let button = anchor.unwrap_or_default();
         let size = flyout.size();
         self.capture_flyout_windows(dpi);
         let Some(flyout) = &self.flyout.flyout else {
@@ -220,6 +222,7 @@ impl AppState {
         }
         self.flyout.flyout = None;
         self.flyout.opened_for = None;
+        self.flyout.anchor = None;
         self.flyout.captured = MenuCapture::default();
         self.flyout.shown.clear();
         self.flyout.wheel_rest = 0;

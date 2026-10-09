@@ -141,7 +141,9 @@ impl AppState {
                 }
             }
             FlyoutChoice::Action(menu_action) => {
-                if self.run_hive_choice(menu_action, bar, hit) {
+                if self.run_hive_choice(menu_action, bar, hit)
+                    || self.run_bar_menu_choice(menu_action, bar, hit)
+                {
                     return;
                 }
                 let Some(slot) = slot else {

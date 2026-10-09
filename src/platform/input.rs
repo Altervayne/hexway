@@ -114,6 +114,8 @@ pub enum Key {
     Backspace,
     Delete,
     F2,
+    /// F3: find.
+    F3,
     /// F10, a command only with Shift: the context menu.
     F10,
     /// The context-menu key.
@@ -156,4 +158,35 @@ pub enum KeyEvent {
     Released {
         key: Key,
     },
+    /// A key going down or up in a window recording a shortcut.
+    Captured(CapturedKey),
+}
+
+/// What a key is, as a recorded shortcut reads it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RawKey {
+    /// Shift, Ctrl, Alt or a Win key.
+    Modifier,
+    /// An upper-case ASCII letter.
+    Letter(u8),
+    /// An ASCII digit.
+    Digit(u8),
+    /// F1 to F24.
+    Function(u8),
+    Space,
+    Escape,
+    Tab,
+    /// Enter or Backspace.
+    Command,
+    Other,
+}
+
+/// A key in a window recording a shortcut.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CapturedKey {
+    pub key: RawKey,
+    pub modifiers: KeyModifiers,
+    /// A Win key is down.
+    pub windows: bool,
+    pub released: bool,
 }

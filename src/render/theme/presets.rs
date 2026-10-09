@@ -4,6 +4,7 @@
 
 // -- Crate Imports --
 use super::color_math::Rgb8;
+use crate::render::Color;
 
 // ##################
 // # Accent presets #
@@ -37,6 +38,11 @@ impl AccentPreset {
         AccentPreset::Nebula,
         AccentPreset::Mono,
     ];
+
+    /// The accent's own colour, as its swatch shows it.
+    pub fn swatch(self) -> Color {
+        self.ramp().base.to_color()
+    }
 
     pub(super) fn ramp(self) -> AccentRamp {
         let derived = |base: Rgb8| AccentRamp {

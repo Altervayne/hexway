@@ -4,6 +4,7 @@
 
 // -- Crate Imports --
 use super::AppState;
+use super::settings_lifecycle::SettingsOpening;
 use super::timers::{START_DEADLINE_TIMER, TimerTick, clock_reading};
 use crate::platform::SystemEvent;
 
@@ -50,6 +51,9 @@ impl AppState {
             TimerTick::DragFlight => self.on_drag_flight_timer(),
             TimerTick::DragDwell => self.on_drag_dwell_timer(),
             TimerTick::Outline => self.on_outline_timer(),
+            TimerTick::ShortcutCapture => self.on_shortcut_capture_timeout(),
+            TimerTick::SettingsStatus => self.on_settings_status_timer(),
+            TimerTick::HotkeyRetry => self.on_hotkey_retry(),
             TimerTick::Unrecognized => {}
         }
     }
@@ -70,6 +74,9 @@ impl AppState {
             SystemEvent::FlyoutDeactivated => self.on_flyout_deactivated(),
             SystemEvent::HotkeyPressed => self.on_numbered_hotkeys(),
             SystemEvent::DragHovered => self.on_drag_hovered(),
+            SystemEvent::SettingsRequested => self.open_settings(SettingsOpening::Requested),
+            SystemEvent::SettingsActivationChanged => self.on_settings_activation_changed(),
+            SystemEvent::SettingsMoved => self.on_settings_moved(),
         }
     }
 }

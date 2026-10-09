@@ -45,6 +45,8 @@ pub enum StartKey {
     Smaller,
     /// Ctrl+Space.
     Select,
+    /// Ctrl+F, or F3.
+    Find,
 }
 
 /// The keys held with a key or a pointer button.

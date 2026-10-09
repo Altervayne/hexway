@@ -21,6 +21,7 @@ mod images;
 mod ini;
 mod ini_section;
 mod line_kind;
+mod lock_lines;
 mod look;
 mod mapping;
 mod paths;
@@ -54,7 +55,7 @@ pub use paths::{default_config_path, default_settings_paths};
 pub use look::LookLayer;
 pub use look::{
     AccentSeed, BandEntry, BarForm, BarStyle, BarWidth, CuratedAccent, Detail, Details, LookPreset,
-    SettingKey,
+    MotionSetting, SettingKey,
 };
 pub use resolve::{
     EffectiveBar, EffectiveLook, EffectiveSettings, ScreenFacts, kept_bar_message, resolve,
@@ -65,14 +66,16 @@ pub use settings::BackupPin;
 #[cfg(test)]
 pub use settings::store_from_text;
 pub use settings::{
-    Committed, DiskChange, Edit, EditRefused, History, KeptContent, SaveFailed, SaveOutcome,
-    SaveSnapshot, SettingsPaths, SettingsSession, SettingsStore, Step, StepDirection,
-    StoreOperation, StoreSource, keep_copy, plan_step, read_settings_bytes, save_snapshot,
+    Amended, Committed, DiskChange, Edit, EditRefused, History, KeptContent, SaveFailed,
+    SaveOutcome, SaveRefused, SaveSnapshot, SettingsPaths, SettingsSession, SettingsStore, Step,
+    StepDirection, StepLabel,
+    StoreOperation, StoreSource, keep_copy, plan_step, read_settings_bytes, reset_operation,
+    save_snapshot,
 };
 #[cfg(test)]
 pub use start::IdSource;
 pub use start::{
-    ArrangeRefusal, CellPlacement, CommandRecord, Direction, Frame, GRID_COLUMNS, GRID_ROWS,
+    ArrangeRefusal, CellPlacement, ChordConcern, CommandRecord, Direction, Frame, GRID_COLUMNS, GRID_ROWS,
     PlacementRect,
     HotkeyChord, HotkeyKey, HotkeySetting, IconMode, IconShape, IfOpen, ItemAddress, LayoutEdit,
     OnFailure, PageAddress, RoutineRecord, RoutineStep, RunWindow, Runnable, ScreenChoice,

@@ -169,7 +169,7 @@ impl Start {
             Target::Chip(index) => self.activate_chip(index),
             Target::PageDot(page) => self.go_to_page(page),
             Target::Gear => StartOutcome::action(StartAction::Run(StartRun::Quick(
-                QuickAction::OpenHexwayConfig,
+                QuickAction::OpenHexwaySettings,
             ))),
             Target::Power => self.toggle_power_menu(),
             Target::MenuRow(row) if row < POWER_ROWS.len() => self.choose_power_row(row),

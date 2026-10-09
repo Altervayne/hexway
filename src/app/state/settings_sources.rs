@@ -1,5 +1,5 @@
-//! Where settings changes come from while Hexway runs, and where they go: a
-//! look row commits an edit, the writer saves it off the UI thread, and the
+//! Where settings changes come from while Hexway runs, and where they go: the
+//! settings window commits an edit, the writer saves it off the UI thread, and the
 //! folder watch reads hand edits to either file. Every source ends in the same
 //! live apply. The watch and the writer report through pending events, so a
 //! report that lands while a handler runs is delayed, never lost.
@@ -11,7 +11,7 @@ use std::sync::Arc;
 use super::AppState;
 use crate::app::settings_watch::{WatchedFiles, spawn_settings_watch, take_watched_bytes};
 use crate::app::settings_writer::{FLUSH_TIMEOUT, SettingsWriter, flush_writer};
-use crate::config::{Edit, default_config_path, reload_config_file};
+use crate::config::{default_config_path, reload_config_file};
 use crate::error::Error;
 use crate::platform::{WatchedChanges, set_session_end_action};
 
@@ -121,17 +121,6 @@ impl AppState {
 // ###########
 
 impl AppState {
-    /// Commit one look change made in the app, save it, and apply it.
-    pub(super) fn commit_look(&mut self, edit: Edit) {
-        match self.settings.session.commit(&[edit]) {
-            Ok(committed) => {
-                self.hand_to_writer(committed);
-                self.apply_settings_change();
-            }
-            Err(refused) => eprintln!("hexway: the look change was not made: {refused}"),
-        }
-    }
-
     /// The watch read the files after a change: reload whichever changed, then
     /// apply.
     pub(super) fn on_watched_files_changed(&mut self) {

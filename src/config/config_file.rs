@@ -9,6 +9,7 @@ use std::time::Duration;
 
 // -- Crate Imports --
 use super::docking::DockEdge;
+use super::lock_lines::LockLine;
 use super::look::{BarForm, BarWidth, LookLayer};
 use super::windows::WindowScope;
 
@@ -16,8 +17,8 @@ use super::windows::WindowScope;
 // # Config file #
 // ###############
 
-/// Everything `config.ini` says. The look keys and the per-screen bar keys are
-/// layers: each one it sets overrides `settings.ini` and the presets, and each
+/// Everything `config.ini` says. The look keys (the sampling cadence among
+/// them) and the per-screen bar keys are layers: each one it sets overrides `settings.ini` and the presets, and each
 /// one it leaves unset falls through to them.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ConfigFile {
@@ -26,7 +27,10 @@ pub struct ConfigFile {
     /// of two sections naming the same screen wins).
     pub screens: Vec<ScreenSection>,
     pub launcher: LauncherConfig,
-    pub monitoring: MonitoringConfig,
+    /// The line behind each key it locks.
+    pub locks: Vec<LockLine>,
+    /// The line behind each bar key a monitor section locks on its screen.
+    pub screen_locks: Vec<LockLine>,
 }
 
 impl ConfigFile {

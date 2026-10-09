@@ -18,6 +18,7 @@ mod glyph;
 mod image;
 mod image_cache;
 mod layers;
+mod offscreen;
 mod opacity;
 mod presence;
 mod render_context;

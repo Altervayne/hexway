@@ -127,7 +127,8 @@ pub(in crate::config) fn builtin_label(name: &str) -> Option<&'static str> {
         "show_desktop" => Some("Show desktop"),
         "snip" => Some("Snip"),
         "settings" => Some("Settings"),
-        "hexway_config" => Some("Hexway Config"),
+        "hexway_config" => Some("config.ini"),
+        "hexway_settings" => Some("Hexway settings"),
         _ => None,
     }
 }

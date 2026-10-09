@@ -14,6 +14,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 // -- Crate Imports --
 use super::appbar::AppbarPlacement;
 use super::reassert_budget::ReassertBudget;
+use super::window_frame::CaptionHitMap;
 use super::window_roles::WindowRole;
 
 // ################
@@ -32,6 +33,15 @@ pub(super) struct WindowState {
     /// Whether a one-shot `WM_MOUSELEAVE` request is currently outstanding, so a
     /// stream of moves arms the tracking exactly once instead of every message.
     mouse_leave_armed: bool,
+    /// The same for `WM_NCMOUSELEAVE`, over the settings window's caption.
+    pub(super) nonclient_leave_armed: bool,
+    /// Where the settings window's caption and its buttons sit, and its
+    /// smallest size in DIPs: set by the app after each layout.
+    pub(super) caption: Option<CaptionHitMap>,
+    pub(super) minimum_size: Option<(u32, u32)>,
+    /// While set, every key reaches the window as a raw chord and none
+    /// types, opens a menu or closes it: a shortcut being recorded.
+    pub(super) key_capture: bool,
 }
 
 /// Allocate the per-window state and store its pointer in `GWLP_USERDATA`.
@@ -42,6 +52,10 @@ pub(super) fn attach_window_state(window: HWND, role: WindowRole) {
         appbar_reassert_pending: false,
         appbar_reassert_budget: ReassertBudget::default(),
         mouse_leave_armed: false,
+        nonclient_leave_armed: false,
+        caption: None,
+        minimum_size: None,
+        key_capture: false,
     });
     let state_pointer = Box::into_raw(state);
     // SAFETY: a valid handle; we store the box pointer the procedure reads back.

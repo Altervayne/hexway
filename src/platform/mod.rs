@@ -12,6 +12,7 @@ use windows::Win32::Foundation::GetLastError;
 use windows::Win32::System::SystemInformation::GetLocalTime;
 
 // Submodules.
+mod activation_messages;
 mod appbar;
 mod appbar_negotiation;
 mod argument_quoter;
@@ -29,6 +30,7 @@ mod image_codec;
 mod image_pixels;
 mod input;
 mod input_messages;
+mod key_capture;
 mod installed_apps;
 mod key_decode;
 mod launch;
@@ -36,7 +38,10 @@ mod message_loop;
 mod metrics;
 mod monitor;
 mod motion_settings;
+mod mouse_activation;
+mod own_icon;
 mod mouse_decode;
+mod nonclient_mouse;
 mod path_probe;
 mod picture_rules;
 mod reassert_budget;
@@ -46,9 +51,13 @@ mod session;
 mod session_end;
 mod shell_change;
 mod shell_icon;
+mod single_instance;
+mod system_caret;
 mod system_event;
 mod window;
 mod window_class;
+mod window_commands;
+mod window_frame;
 mod window_procedure;
 mod window_roles;
 mod window_state;
@@ -74,11 +83,11 @@ pub use foreign::{
     return_focus, take_window_changes, window_icon, window_identity, window_process,
 };
 pub use held_chord::forget_hotkey_chord;
-pub use hotkey::{HotkeyError, HotkeyRegistration, take_pressed_hotkeys};
+pub use hotkey::{HotkeyError, HotkeyRegistration, probe_hotkey, take_pressed_hotkeys};
 pub use image_codec::{decode_picture, import_picture};
 pub use image_pixels::ImagePixels;
 pub use input::{
-    Key, KeyEvent, KeyModifiers, MouseButton, MouseEvent, PhysicalPoint, PointerKind,
+    Key, KeyEvent, KeyModifiers, RawKey, MouseButton, MouseEvent, PhysicalPoint, PointerKind,
     PointerModifiers,
 };
 pub use installed_apps::{EnumerationEnd, InstalledApp, enumerate_installed_apps};
@@ -91,6 +100,7 @@ pub use metrics::{
 };
 pub use monitor::{Monitor, ScreenRectangle, active_monitor, enumerate_monitors};
 pub use motion_settings::{animations_enabled, caret_blink_half_period, double_click_time};
+pub use own_icon::{OwnIcon, icon_sides};
 pub use path_probe::{PathPresence, probe_path};
 pub use picture_rules::{PictureFit, PictureRefusal};
 pub use screen_identity::{ScreenIdentity, screen_identity};
@@ -98,12 +108,15 @@ pub use session::{lock_workstation, sign_out};
 pub use session_end::set_session_end_action;
 pub use shell_change::ShellChangeRegistration;
 pub use shell_icon::{IconPass, IconResult, IconSource, shell_icon};
+pub use single_instance::{finish_starting, hand_over_to_running_hexway};
 pub use system_event::SystemEvent;
 pub use window::{PhysicalSize, TimerId, Window, WindowHandle, enable_per_monitor_dpi_awareness};
+pub use window_commands::SystemCommand;
+pub use window_frame::{CaptionButton, CaptionHitMap};
 pub use window_roles::{
     create_bar_window, create_chip_window, create_drag_window, create_flyout_window,
     create_outline_window,
-    create_host_window, create_popup_window, create_shadow_window,
+    create_host_window, create_popup_window, create_settings_window, create_shadow_window,
 };
 pub use worker_wakeup::{WakeupPostError, WorkerMessage, WorkerPoster};
 

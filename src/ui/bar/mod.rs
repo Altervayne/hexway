@@ -30,6 +30,8 @@ mod veil;
 mod window_list;
 mod window_list_bar;
 #[cfg(test)]
+mod window_list_own_tests;
+#[cfg(test)]
 mod window_list_pointer_tests;
 #[cfg(test)]
 mod window_list_tests;

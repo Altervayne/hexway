@@ -4,7 +4,7 @@
 
 // -- Crate Imports --
 use super::AppState;
-use crate::config::BarStyle;
+use crate::config::{BarStyle, MotionSetting};
 use crate::error::Error;
 use crate::platform::{
     Monitor, PhysicalSize, ScreenRectangle, Window, WindowHandle, create_popup_window,
@@ -157,13 +157,16 @@ impl AppState {
         }
     }
 
-    /// Read what Windows says about motion: animations on or off, and the
-    /// caret's blink.
+    /// Read what Windows says about motion, animations on or off, and the
+    /// caret's blink, under what the motion setting asks: Reduced halves
+    /// what Windows allows, Off stops it.
     pub(super) fn read_motion_settings(&mut self) {
-        self.motion_scale = if animations_enabled() {
-            MotionScale::Full
-        } else {
-            MotionScale::Off
+        let windows_animates = animations_enabled();
+        self.motion_scale = match self.settings.effective.motion {
+            _ if !windows_animates => MotionScale::Off,
+            MotionSetting::FollowWindows => MotionScale::Full,
+            MotionSetting::Reduced => MotionScale::Reduced,
+            MotionSetting::Off => MotionScale::Off,
         };
         self.caret_blink = caret_blink_half_period();
     }

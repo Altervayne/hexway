@@ -24,6 +24,8 @@ use crate::config::{HotkeyChord, HotkeyKey};
 
 /// The id the Start hotkey is registered under on the host.
 pub(super) const START_HOTKEY_ID: i32 = 1;
+/// The id a chord is probed under, never a numbered one.
+const PROBE_HOTKEY_ID: i32 = 2;
 /// Where numbered hotkeys begin: number `n` is registered as this plus `n`.
 const NUMBERED_HOTKEY_BASE: i32 = 0x100;
 /// The most numbered hotkeys a run registers.
@@ -86,6 +88,12 @@ impl HotkeyRegistration {
     pub fn chord(&self) -> HotkeyChord {
         self.chord
     }
+}
+
+/// Whether `chord` is free: registered under a probe id and released at
+/// once. Another app's registration refuses it.
+pub fn probe_hotkey(host: WindowHandle, chord: HotkeyChord) -> Result<(), HotkeyError> {
+    register_id(host, PROBE_HOTKEY_ID, chord).map(drop)
 }
 
 /// Register `chord` under `id`. Holding the chord down does not repeat.

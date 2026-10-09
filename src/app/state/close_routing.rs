@@ -1,9 +1,11 @@
 //! What a close request does, decided by the surface it names and where it
 //! came from. The person's own close command (Alt+F4) on any of Hexway's
 //! surfaces does what Esc does there; on one that answers no keys, the host
-//! included, it does nothing. Only an external close ends the app, whichever window it happens
-//! to reach, so a surface added later can never quit Hexway by default.
-//! Closing the window list surface gives the focus back before it hides.
+//! included, it does nothing. The settings window is an ordinary window: a
+//! close from anywhere, its own caption, a taskbar or another tool, closes it
+//! and nothing else. Only an external close of any other window ends the app,
+//! so a surface added later can never quit Hexway by default. Closing the
+//! window list surface gives the focus back before it hides.
 
 // -- Crate Imports --
 use super::AppState;
@@ -21,6 +23,8 @@ pub(super) enum Surface {
     Flyout,
     /// The never-shown host.
     Host,
+    /// The settings window.
+    Settings,
     /// A bar, the run chip, or a click-through window: none takes keys.
     Other,
 }
@@ -32,16 +36,19 @@ pub(super) enum CloseAction {
     HideStart,
     /// Close the window list surface, the focus going back, as Escape does.
     CloseFlyout,
+    /// Close the settings window, and only it.
+    CloseSettings,
     /// Nothing to dismiss.
     Ignore,
     /// End the app.
     Exit,
 }
 
-/// Route a close request. An external `WM_CLOSE` reaches one top-level window
-/// of the process, whichever it is, so it ends the app on any window.
+/// Route a close request. The settings window closes whatever asks; an
+/// external `WM_CLOSE` on any other window ends the app.
 pub(super) fn route_close_request(surface: Surface, source: CloseSource) -> CloseAction {
     match (surface, source) {
+        (Surface::Settings, _) => CloseAction::CloseSettings,
         (_, CloseSource::External) => CloseAction::Exit,
         (Surface::Start, CloseSource::User) => CloseAction::HideStart,
         (Surface::Flyout, CloseSource::User) => CloseAction::CloseFlyout,
@@ -49,15 +56,18 @@ pub(super) fn route_close_request(surface: Surface, source: CloseSource) -> Clos
     }
 }
 
-/// Which surface `window` is, Start's, the window list surface's and the
-/// host's windows being `start`, `flyout` and `host`.
+/// Which surface `window` is, Start's, the window list surface's, the host's
+/// and the settings window's being `start`, `flyout`, `host` and `settings`.
 fn surface_named<Window: PartialEq>(
     window: Window,
     start: Window,
     flyout: Window,
     host: Window,
+    settings: Option<Window>,
 ) -> Surface {
-    if window == start {
+    if settings.is_some_and(|settings| settings == window) {
+        Surface::Settings
+    } else if window == start {
         Surface::Start
     } else if window == flyout {
         Surface::Flyout
@@ -76,6 +86,7 @@ impl AppState {
             self.start.handle,
             self.flyout.handle,
             self.host.handle(),
+            self.settings_app.instance.as_ref().map(|instance| instance.handle),
         )
     }
 }
@@ -116,7 +127,7 @@ mod tests {
     use crate::platform::CloseSource;
 
     #[test]
-    fn an_external_close_exits_on_every_surface() {
+    fn an_external_close_exits_on_every_surface_but_settings() {
         for surface in [
             Surface::Start,
             Surface::Flyout,
@@ -142,11 +153,23 @@ mod tests {
 
     #[test]
     fn each_of_hexways_windows_is_its_own_surface() {
-        let surface = |window| surface_named(window, 1, 2, 3);
+        let surface = |window| surface_named(window, 1, 2, 3, Some(5));
         assert_eq!(surface(1), Surface::Start);
+        assert_eq!(surface(5), Surface::Settings);
+        assert_eq!(surface_named(5, 1, 2, 3, None), Surface::Other);
         assert_eq!(surface(2), Surface::Flyout);
         assert_eq!(surface(3), Surface::Host);
         assert_eq!(surface(4), Surface::Other);
+    }
+
+    #[test]
+    fn closing_settings_from_anywhere_closes_only_settings() {
+        for source in [CloseSource::User, CloseSource::External] {
+            assert_eq!(
+                route_close_request(Surface::Settings, source),
+                CloseAction::CloseSettings
+            );
+        }
     }
 
     #[test]

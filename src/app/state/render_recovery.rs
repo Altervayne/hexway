@@ -60,6 +60,11 @@ impl AppState {
             || self.start.shadow_surface.rebind(&render_device).is_err()
             || self.drag_window.surface.rebind(&render_device).is_err()
             || self.runs.chip.surface.rebind(&render_device).is_err()
+            || self
+                .settings_app
+                .instance
+                .as_mut()
+                .is_some_and(|instance| instance.surface.rebind(&render_device).is_err())
         {
             return;
         }
@@ -87,6 +92,7 @@ impl AppState {
             self.start.shadow_handle.invalidate_all();
         }
         self.redraw_run_chip();
+        self.draw_settings_now();
         self.pay_owed_reconcile();
     }
 }

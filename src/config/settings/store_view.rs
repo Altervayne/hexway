@@ -1,0 +1,64 @@
+//! The typed view of `settings.ini`: its singletons read through the shared
+//! key tables, with every section and key it does not know reported. Records
+//! are read by their own classes' readers; the view leaves them alone.
+
+// -- Crate Imports --
+use super::section_class::{SettingsSection, classify_settings_section};
+use crate::config::diagnostic::{Diagnostic, DiagnosticKind};
+use crate::config::hives::read_hives_section;
+use crate::config::ini::IniDocument;
+use crate::config::look::{
+    LayerSource, LookLayer, read_clock_section, read_colors_section, read_look_section,
+    read_monitoring_section, read_start_section,
+};
+use crate::config::values::report_unknown_keys;
+use crate::config::windows::read_window_list_section;
+
+/// The one key `[hexway]` knows.
+pub(super) const KEY_SCHEMA: &str = "schema";
+
+/// Read the typed view: the `[look]` and `[colors]` singletons through the
+/// shared key table, reporting every section and key it does not know.
+pub(super) fn read_view(document: &IniDocument, diagnostics: &mut Vec<Diagnostic>) -> LookLayer {
+    let mut look = LookLayer::default();
+    for section in document.sections() {
+        match classify_settings_section(&section.name) {
+            SettingsSection::Hexway => report_unknown_keys(section, &[KEY_SCHEMA], diagnostics),
+            SettingsSection::Look => {
+                read_look_section(section, LayerSource::SettingsFile, &mut look, diagnostics);
+            }
+            SettingsSection::Colors => {
+                read_colors_section(section, LayerSource::SettingsFile, &mut look, diagnostics);
+            }
+            SettingsSection::Start => {
+                read_start_section(section, LayerSource::SettingsFile, &mut look, diagnostics);
+            }
+            SettingsSection::WindowList => read_window_list_section(
+                section,
+                LayerSource::SettingsFile,
+                &mut look.window_list,
+                diagnostics,
+            ),
+            SettingsSection::Hives => read_hives_section(
+                section,
+                LayerSource::SettingsFile,
+                &mut look.hives,
+                diagnostics,
+            ),
+            SettingsSection::Clock => {
+                read_clock_section(section, LayerSource::SettingsFile, &mut look, diagnostics);
+            }
+            SettingsSection::Monitoring => {
+                read_monitoring_section(section, LayerSource::SettingsFile, &mut look, diagnostics);
+            }
+            SettingsSection::Record => {}
+            SettingsSection::Unknown => diagnostics.push(Diagnostic::new(
+                section.line_number,
+                DiagnosticKind::UnknownSection {
+                    name: section.name.clone(),
+                },
+            )),
+        }
+    }
+    look
+}

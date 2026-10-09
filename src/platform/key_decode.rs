@@ -10,7 +10,7 @@
 // -- Windows Imports --
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetKeyState, VIRTUAL_KEY, VK_ADD, VK_APPS, VK_BACK, VK_CONTROL, VK_DELETE, VK_DOWN, VK_END,
-    VK_ESCAPE, VK_F2, VK_F10, VK_HOME, VK_LEFT, VK_MENU, VK_NEXT, VK_OEM_MINUS, VK_OEM_PLUS,
+    VK_ESCAPE, VK_F2, VK_F3, VK_F10, VK_HOME, VK_LEFT, VK_MENU, VK_NEXT, VK_OEM_MINUS, VK_OEM_PLUS,
     VK_PRIOR, VK_RETURN, VK_RIGHT, VK_SHIFT, VK_SPACE, VK_SUBTRACT, VK_TAB, VK_UP,
 };
 
@@ -42,11 +42,16 @@ pub(super) fn decode_key_down(virtual_key: u16, lparam: isize) -> Option<KeyEven
     })
 }
 
-/// Decode a `WM_SYSKEYDOWN`: one of Start's Alt chords, or nothing, so the
-/// keystroke keeps its default processing.
-pub(super) fn decode_system_key_down(virtual_key: u16, lparam: isize) -> Option<KeyEvent> {
+/// Decode a `WM_SYSKEYDOWN`: one of Start's Alt chords, Alt with an arrow in
+/// the settings window (`alt_arrows`), or nothing, so the keystroke keeps its
+/// default processing.
+pub(super) fn decode_system_key_down(
+    virtual_key: u16,
+    lparam: isize,
+    alt_arrows: bool,
+) -> Option<KeyEvent> {
     let modifiers = held_modifiers();
-    let key = system_command_key(virtual_key, modifiers)?;
+    let key = system_command_key(virtual_key, modifiers, alt_arrows)?;
     Some(KeyEvent::Pressed {
         key,
         modifiers,
@@ -87,6 +92,7 @@ pub(super) fn command_key(virtual_key: u16, modifiers: KeyModifiers) -> Option<K
         VK_BACK => Key::Backspace,
         VK_DELETE => Key::Delete,
         VK_F2 => Key::F2,
+        VK_F3 => Key::F3,
         VK_APPS => Key::Apps,
         VK_SPACE if chord => Key::Space,
         VK_OEM_PLUS | VK_ADD if chord => Key::Plus,
@@ -98,14 +104,19 @@ pub(super) fn command_key(virtual_key: u16, modifiers: KeyModifiers) -> Option<K
     Some(key)
 }
 
-/// The command a system key stands for: an arrow with Alt and Shift, or F10
-/// with Shift.
-pub(super) fn system_command_key(virtual_key: u16, modifiers: KeyModifiers) -> Option<Key> {
+/// The command a system key stands for: an arrow with Alt and Shift (or with
+/// Alt alone, when `alt_arrows`), or F10 with Shift.
+pub(super) fn system_command_key(
+    virtual_key: u16,
+    modifiers: KeyModifiers,
+    alt_arrows: bool,
+) -> Option<Key> {
+    let arrow = modifiers.alt && (modifiers.shift || alt_arrows);
     let key = match VIRTUAL_KEY(virtual_key) {
-        VK_UP if modifiers.alt && modifiers.shift => Key::ArrowUp,
-        VK_DOWN if modifiers.alt && modifiers.shift => Key::ArrowDown,
-        VK_LEFT if modifiers.alt && modifiers.shift => Key::ArrowLeft,
-        VK_RIGHT if modifiers.alt && modifiers.shift => Key::ArrowRight,
+        VK_UP if arrow => Key::ArrowUp,
+        VK_DOWN if arrow => Key::ArrowDown,
+        VK_LEFT if arrow => Key::ArrowLeft,
+        VK_RIGHT if arrow => Key::ArrowRight,
         VK_F10 if modifiers.shift && !modifiers.alt => Key::F10,
         _ => return None,
     };
@@ -183,11 +194,12 @@ mod tests {
             ..NONE
         };
         let alt = KeyModifiers { alt: true, ..NONE };
-        assert_eq!(system_command_key(0x27, alt_shift), Some(Key::ArrowRight));
-        assert_eq!(system_command_key(0x27, alt), None);
-        assert_eq!(system_command_key(0x79, shift), Some(Key::F10));
+        assert_eq!(system_command_key(0x27, alt_shift, false), Some(Key::ArrowRight));
+        assert_eq!(system_command_key(0x27, alt, false), None);
+        assert_eq!(system_command_key(0x79, shift, false), Some(Key::F10));
         // Alt+F4 stays the system's close.
-        assert_eq!(system_command_key(0x73, alt), None);
-        assert_eq!(system_command_key(0x79, NONE), None);
+        assert_eq!(system_command_key(0x73, alt, false), None);
+        assert_eq!(system_command_key(0x79, NONE, false), None);
+        assert_eq!(system_command_key(0x26, alt, true), Some(Key::ArrowUp));
     }
 }

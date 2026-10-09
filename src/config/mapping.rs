@@ -4,29 +4,23 @@
 //! default, a present-but-broken value is reported and left out, and every
 //! unknown key is reported. The look keys go through the shared key table.
 
-// -- Std Imports --
-use std::time::Duration;
-
 // -- Crate Imports --
-use super::config_file::{
-    ConfigFile, LauncherConfig, LauncherEntry, MonitoringConfig, ScreenSection,
-};
+use super::config_file::{ConfigFile, LauncherConfig, LauncherEntry, ScreenSection};
 use super::diagnostic::{Diagnostic, DiagnosticKind};
 use super::docking::DockEdge;
+use super::lock_lines::{lock_lines, screen_lock_lines};
 use super::ini::{IniDocument, IniSection};
 use super::look::{
     BarForm, BarWidth, KEY_FORM, KEY_THICKNESS, KEY_WIDTH, LayerSource, LookLayer,
-    read_colors_section, read_look_section, read_start_section, read_thickness,
+    read_clock_section, read_colors_section, read_look_section, read_monitoring_section,
+    read_start_section, read_thickness,
 };
 use super::hives::read_hives_section;
 use super::records::is_record_name;
 use super::windows::{KEY_WINDOW_SCOPE, WindowScope, read_window_list_section};
-use super::section_class::{
-    LAUNCHER_SECTION_PREFIX, SECTION_MONITORING, SectionClass, classify_section,
-};
+use super::section_class::{LAUNCHER_SECTION_PREFIX, SectionClass, classify_section};
 use super::values::{
-    clamp_reported, edge_name, non_empty_value, parse_bool, parse_edge, parse_milliseconds,
-    read_value, report_unknown_keys,
+    edge_name, non_empty_value, parse_bool, parse_edge, read_value, report_unknown_keys,
 };
 
 // #######################
@@ -36,11 +30,9 @@ use super::values::{
 // The keys each kind of section knows. Any other key is reported and ignored.
 const KEY_LABEL: &str = "label";
 const KEY_TARGET: &str = "target";
-const KEY_SAMPLE_INTERVAL: &str = "sample_interval";
 const KEY_EDGE: &str = "edge";
 const KEY_ENABLED: &str = "enabled";
 
-const MONITORING_KEYS: &[&str] = &[KEY_SAMPLE_INTERVAL];
 const LAUNCHER_KEYS: &[&str] = &[KEY_LABEL, KEY_TARGET];
 const MONITOR_KEYS: &[&str] = &[
     KEY_EDGE,
@@ -87,8 +79,15 @@ pub(super) fn map_document(
             SectionClass::Hives => {
                 read_hives_section(section, LayerSource::ConfigFile, &mut look.hives, diagnostics);
             }
-            // The scalar section is mapped on its own below.
-            SectionClass::Monitoring => report_unknown_keys(section, MONITORING_KEYS, diagnostics),
+            SectionClass::Monitoring => read_monitoring_section(
+                section,
+                LayerSource::ConfigFile,
+                &mut look,
+                diagnostics,
+            ),
+            SectionClass::Clock => {
+                read_clock_section(section, LayerSource::ConfigFile, &mut look, diagnostics);
+            }
             class @ (SectionClass::BareLauncher | SectionClass::NamedLauncher) => {
                 report_unknown_keys(section, LAUNCHER_KEYS, diagnostics);
                 let is_bare = class == SectionClass::BareLauncher;
@@ -121,10 +120,11 @@ pub(super) fn map_document(
     };
 
     ConfigFile {
+        locks: lock_lines(document, &look),
+        screen_locks: screen_lock_lines(document, &screens),
         look,
         screens,
         launcher,
-        monitoring: map_monitoring(document.section(SECTION_MONITORING), diagnostics),
     }
 }
 
@@ -182,38 +182,6 @@ fn default_launcher_label(section_name: &str) -> String {
         .to_owned()
 }
 
-/// Map the `[monitoring]` section, reading the interval as whole milliseconds and
-/// clamping it away from a busy-spin floor, falling back to the default when it is
-/// absent or unparseable.
-fn map_monitoring(
-    section: Option<&IniSection>,
-    diagnostics: &mut Vec<Diagnostic>,
-) -> MonitoringConfig {
-    let default = MonitoringConfig::DEFAULT_SAMPLE_INTERVAL_MILLISECONDS;
-    let milliseconds = section
-        .and_then(|section| {
-            let (value, entry) = read_value(
-                section,
-                KEY_SAMPLE_INTERVAL,
-                parse_milliseconds,
-                default,
-                diagnostics,
-            )?;
-            Some(clamp_reported(
-                section,
-                entry,
-                value,
-                MonitoringConfig::MINIMUM_SAMPLE_INTERVAL_MILLISECONDS,
-                MonitoringConfig::MAXIMUM_SAMPLE_INTERVAL_MILLISECONDS,
-                diagnostics,
-            ))
-        })
-        .unwrap_or(default);
-    MonitoringConfig {
-        sample_interval: Duration::from_millis(milliseconds),
-    }
-}
-
 /// Map a monitor section into its screen's bar keys. An invalid edge reads as
 /// the bottom and an invalid `enabled` as true, as an absent one does; an
 /// invalid form, thickness, or width takes the `[look]` value.
@@ -256,10 +224,10 @@ mod tests {
     use super::super::ini;
     use super::{
         BarForm, BarWidth, ConfigFile, Diagnostic, DiagnosticKind, DockEdge, IniDocument,
-        LauncherConfig, LauncherEntry, LookLayer, MonitoringConfig, ScreenSection, map_document,
+        LauncherConfig, LauncherEntry, LookLayer, ScreenSection, map_document,
     };
+    use crate::config::config_file::MonitoringConfig;
     use crate::config::look::{AccentSeed, AccentSetting, BarStyle, Detail, Details, LookPreset};
-    use std::time::Duration;
 
     // The raw device name a monitor section is keyed by, backslashes and all:
     // exactly the `[\\.\DISPLAY1]` form the platform reports.
@@ -349,15 +317,15 @@ mod tests {
     fn zero_sample_interval_clamps_to_minimum() {
         let config = parse_app_config("[monitoring]\nsample_interval = 0\n").unwrap();
         assert_eq!(
-            config.monitoring.sample_interval,
-            Duration::from_millis(MonitoringConfig::MINIMUM_SAMPLE_INTERVAL_MILLISECONDS)
+            config.look.sample_interval,
+            Some(MonitoringConfig::MINIMUM_SAMPLE_INTERVAL_MILLISECONDS)
         );
     }
 
     #[test]
     fn garbage_sample_interval_falls_back_to_default() {
         let config = parse_app_config("[monitoring]\nsample_interval = soon\n").unwrap();
-        assert_eq!(config.monitoring, MonitoringConfig::default());
+        assert_eq!(config.look.sample_interval, None);
     }
 
     #[test]
@@ -573,6 +541,7 @@ mod tests {
                 start_hotkey: None,
                 start_lock_layout: None,
                 start_band: None,
+                sample_interval: Some(500),
                 ..LookLayer::default()
             },
             screens: vec![
@@ -597,12 +566,20 @@ mod tests {
                     target: "wt.exe".to_owned(),
                 }],
             },
-            monitoring: MonitoringConfig {
-                sample_interval: Duration::from_millis(500),
-            },
+            locks: Vec::new(),
+            screen_locks: Vec::new(),
         };
 
-        assert_eq!(parse_app_config(&contents).unwrap(), expected);
+        // The lines behind the locks are pinned on their own.
+        let parsed = parse_app_config(&contents).unwrap();
+        assert_eq!(
+            ConfigFile {
+                locks: Vec::new(),
+                screen_locks: Vec::new(),
+                ..parsed
+            },
+            expected
+        );
     }
 
     #[test]
@@ -629,10 +606,7 @@ mod tests {
         let (config, diagnostics) =
             read_config(b"[LOOK]\nthickness = 60\n[Monitoring]\nsample_interval = 500\n");
         assert_eq!(config.look.thickness_logical_pixels, Some(60.0));
-        assert_eq!(
-            config.monitoring.sample_interval,
-            Duration::from_millis(500)
-        );
+        assert_eq!(config.look.sample_interval, Some(500));
         assert!(diagnostics.is_empty());
     }
 
@@ -1153,11 +1127,20 @@ mod tests {
             b"[launcher.C]\n= c.exe\n",
             b"[\\\\.\\DISPLAY2]\nedge = top\nenabled false\n",
         ];
+        // The base's lines move down past the faulty section, so its locks
+        // are compared without their line numbers.
+        let unplaced = |mut config: ConfigFile| {
+            for lock in &mut config.locks {
+                lock.line_number = 0;
+            }
+            config
+        };
         let (expected, _) = read_config(base);
+        let expected = unplaced(expected);
         for faulty_section in faulty_sections {
             let (config, diagnostics) = read_config(&[faulty_section, base].concat());
             let shown = String::from_utf8_lossy(faulty_section);
-            assert_eq!(config, expected, "{shown}");
+            assert_eq!(unplaced(config), expected, "{shown}");
             assert!(!diagnostics.is_empty(), "{shown}");
         }
     }

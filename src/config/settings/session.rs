@@ -9,7 +9,8 @@
 //! lands, so a later snapshot that replaces it in the writer still carries it.
 
 // -- Crate Imports --
-use super::edit::{Edit, EditRefused};
+use super::edit::EditRefused;
+use super::typed_edit::Edit;
 use super::operation::{Change, StoreOperation};
 use super::pinned_backup::BackupPin;
 use super::save::{SaveRefused, SaveSnapshot};
@@ -264,7 +265,7 @@ impl SettingsSession {
     }
 
     /// Why this store may not be saved, if it may not.
-    fn save_refusal(&self) -> Option<SaveRefused> {
+    pub fn save_refusal(&self) -> Option<SaveRefused> {
         match self.store.source() {
             StoreSource::Unavailable => return Some(SaveRefused::NoSettingsPath),
             StoreSource::FailedToLoad => return Some(SaveRefused::FailedToLoad),
@@ -299,7 +300,8 @@ impl SettingsSession {
 mod tests {
     use super::{Committed, DiskChange, SettingsSession};
     use crate::config::look::{BarForm, BarStyle, LookPreset};
-    use crate::config::settings::edit::{Edit, EditRefused};
+    use crate::config::settings::edit::EditRefused;
+    use crate::config::settings::typed_edit::Edit;
     use crate::config::settings::operation::StoreOperation;
     use crate::config::settings::save::SaveRefused;
     use crate::config::settings::store::{SettingsStore, StoreSource};

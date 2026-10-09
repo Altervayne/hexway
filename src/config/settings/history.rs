@@ -10,6 +10,7 @@
 
 // -- Crate Imports --
 use super::operation::{Change, StoreOperation};
+use super::step_label::StepLabel;
 use crate::config::records::{RecordClass, record_class_of};
 use crate::config::start::id_part;
 
@@ -25,15 +26,28 @@ const MAXIMUM_TEXT_BYTES: usize = 4 * 1024 * 1024;
 
 /// What one commit changed, and what to call it.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Step {
-    pub label: String,
+pub struct Step<Label = String> {
+    pub label: Label,
     pub changes: Vec<Change>,
 }
 
-impl Step {
+impl<Label: StepLabel> Step<Label> {
     fn text_length(&self) -> usize {
-        self.label.len() + self.changes.iter().map(Change::text_length).sum::<usize>()
+        self.label.text_length() + self.changes.iter().map(Change::text_length).sum::<usize>()
     }
+}
+
+/// What folding a change into the newest step did.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Amended {
+    /// The step stands, with this serial.
+    Kept(u64),
+    /// Every change came back to where it began, so the step went.
+    Emptied,
+    /// The step grew past the history's bound and went.
+    TooLarge,
+    /// The step is not the newest any more; nothing changed.
+    NotNewest,
 }
 
 /// Which way a step is walked.
@@ -56,45 +70,99 @@ pub struct StepPlan {
 
 /// One history of steps: what can be undone, newest last, and what can be
 /// redone.
-#[derive(Debug, Default)]
-pub struct History {
-    undo: Vec<Step>,
-    redo: Vec<Step>,
+#[derive(Debug)]
+pub struct History<Label = String> {
+    undo: Vec<Step<Label>>,
+    redo: Vec<Step<Label>>,
     /// The serial of each step in `undo`, in the same order. A step done
     /// again takes a new one.
     serials: Vec<u64>,
     last_serial: u64,
 }
 
-impl History {
-    pub fn new() -> History {
+impl<Label> Default for History<Label> {
+    fn default() -> History<Label> {
+        History {
+            undo: Vec::new(),
+            redo: Vec::new(),
+            serials: Vec::new(),
+            last_serial: 0,
+        }
+    }
+}
+
+impl<Label: StepLabel> History<Label> {
+    pub fn new() -> History<Label> {
         History::default()
     }
 
-    /// Record a new step: it clears what could be redone. A screen record is
-    /// never part of a step: another arrangement may name it by then, and
-    /// undoing its creation would leave that arrangement unusable. Returns
-    /// the step's serial, or `None` when nothing was left to record.
-    pub fn record(&mut self, mut step: Step) -> Option<u64> {
+    /// Record a new step: it clears what could be redone. A screen record's
+    /// creation is never part of a step: another record may name the screen
+    /// by then, and undoing the creation would leave that record unusable. Its
+    /// removal is, so undoing it brings the screen back. Returns the step's
+    /// serial, or `None` when nothing was left to record or the step alone is
+    /// over the history's bound: it is refused before anything older goes.
+    pub fn record(&mut self, mut step: Step<Label>) -> Option<u64> {
         let had_changes = !step.changes.is_empty();
-        step.changes
-            .retain(|change| record_class_of(change.section()) != Some(RecordClass::Screen));
+        step.changes.retain(|change| !creates_screen_record(change));
         if had_changes && step.changes.is_empty() {
             return None;
         }
         self.redo.clear();
-        Some(self.push_undo(step))
+        if !Self::fits(&step) {
+            return None;
+        }
+        let serial = self.push_undo(step);
+        (self.newest_serial() == Some(serial)).then_some(serial)
+    }
+
+    /// Fold `later` into the newest step, numbered `serial`, when it still is
+    /// the newest: the step takes `later`'s label, a key it already changed
+    /// keeps its first value before and takes the new value after; a key now
+    /// back where it began drops out, and a step left with nothing goes.
+    /// A step the fold makes too large for the history goes, and nothing
+    /// older goes with it.
+    pub fn amend_newest(&mut self, serial: u64, later: Step<Label>) -> Amended {
+        if self.newest_serial() != Some(serial) {
+            return Amended::NotNewest;
+        }
+        let Some(step) = self.undo.last_mut() else {
+            return Amended::NotNewest;
+        };
+        step.label = later.label;
+        for change in later.changes {
+            if creates_screen_record(&change) {
+                continue;
+            }
+            fold_change(&mut step.changes, change);
+        }
+        step.changes.retain(|change| !change.is_unchanged());
+        if step.changes.is_empty() {
+            self.take_undo();
+            return Amended::Emptied;
+        }
+        if !Self::fits(step) {
+            self.take_undo();
+            return Amended::TooLarge;
+        }
+        self.bound();
+        Amended::Kept(serial)
+    }
+
+    /// Whether `step` alone fits within the history's bound.
+    pub fn fits(step: &Step<Label>) -> bool {
+        step.text_length() <= MAXIMUM_TEXT_BYTES
     }
 
     /// The step to undo, taken off the history.
-    pub fn take_undo(&mut self) -> Option<Step> {
+    pub fn take_undo(&mut self) -> Option<Step<Label>> {
         self.serials.pop();
         self.undo.pop()
     }
 
     /// The step with `serial`, taken off the history only while it is the
     /// newest: an undo never takes a step made after it in its place.
-    pub fn take_undo_of(&mut self, serial: u64) -> Option<Step> {
+    pub fn take_undo_of(&mut self, serial: u64) -> Option<Step<Label>> {
         if self.newest_serial() != Some(serial) {
             return None;
         }
@@ -107,7 +175,7 @@ impl History {
     }
 
     /// Put `step` on top of what can be undone, under a new serial.
-    fn push_undo(&mut self, step: Step) -> u64 {
+    fn push_undo(&mut self, step: Step<Label>) -> u64 {
         self.last_serial += 1;
         self.undo.push(step);
         self.serials.push(self.last_serial);
@@ -116,18 +184,28 @@ impl History {
     }
 
     /// The step to redo, taken off the history.
-    pub fn take_redo(&mut self) -> Option<Step> {
+    pub fn take_redo(&mut self) -> Option<Step<Label>> {
         self.redo.pop()
     }
 
     /// A step just undone, ready to be redone.
-    pub fn undone(&mut self, step: Step) {
+    pub fn undone(&mut self, step: Step<Label>) {
         self.redo.push(step);
     }
 
     /// A step just redone, ready to be undone again.
-    pub fn redone(&mut self, step: Step) {
+    pub fn redone(&mut self, step: Step<Label>) {
         self.push_undo(step);
+    }
+
+    /// What an undo would walk back, by its label.
+    pub fn undo_label(&self) -> Option<&Label> {
+        self.undo.last().map(|step| &step.label)
+    }
+
+    /// What a redo would walk forward, by its label.
+    pub fn redo_label(&self) -> Option<&Label> {
+        self.redo.last().map(|step| &step.label)
     }
 
     pub fn can_undo(&self) -> bool {
@@ -154,7 +232,7 @@ impl History {
             self.undo.remove(0);
             self.serials.remove(0);
         }
-        let held = |steps: &[Step]| steps.iter().map(Step::text_length).sum::<usize>();
+        let held = |steps: &[Step<Label>]| steps.iter().map(Step::text_length).sum::<usize>();
         while held(&self.undo) + held(&self.redo) > MAXIMUM_TEXT_BYTES {
             if !self.undo.is_empty() {
                 self.undo.remove(0);
@@ -168,13 +246,52 @@ impl History {
     }
 }
 
+/// Whether a change creates a screen record.
+fn creates_screen_record(change: &Change) -> bool {
+    matches!(
+        change,
+        Change::Record {
+            before: None,
+            after: Some(_),
+            ..
+        }
+    ) && record_class_of(change.section()) == Some(RecordClass::Screen)
+}
+
+/// Fold one change into a step's: a later change to a key the step changed
+/// keeps the step's value before and takes the later value after.
+fn fold_change(changes: &mut Vec<Change>, change: Change) {
+    if let Change::Key {
+        section,
+        key,
+        after,
+        ..
+    } = &change
+    {
+        let earlier = changes.iter_mut().find(|earlier| {
+            matches!(earlier, Change::Key { section: earlier_section, key: earlier_key, .. }
+                if earlier_section.eq_ignore_ascii_case(section) && earlier_key.eq_ignore_ascii_case(key))
+        });
+        if let Some(Change::Key {
+            after: earlier_after,
+            ..
+        }) = earlier
+        {
+            *earlier_after = after.clone();
+            return;
+        }
+    }
+    changes.push(change);
+}
+
 // #########
 // # Tests #
 // #########
 
 #[cfg(test)]
 mod tests {
-    use super::{History, Step};
+    use super::{Amended, Change, History, MAXIMUM_TEXT_BYTES, Step};
+    use crate::config::settings::operation::RecordLines;
 
     fn step(label: &str) -> Step {
         Step {
@@ -221,5 +338,177 @@ mod tests {
             history.take_undo_of(first).map(|step| step.label),
             Some("first".to_owned())
         );
+    }
+
+    fn key_change(key: &str, before: Option<&str>, after: Option<&str>) -> Change {
+        Change::Key {
+            section: "look".to_owned(),
+            key: key.to_owned(),
+            before: before.map(str::to_owned),
+            after: after.map(str::to_owned),
+        }
+    }
+
+    fn screen_record(before: bool, after: bool) -> Change {
+        let lines = || RecordLines {
+            lines: vec!["[screen.desk]".to_owned(), "device = x".to_owned()],
+            preceding: None,
+        };
+        Change::Record {
+            section: "screen.desk".to_owned(),
+            before: before.then(lines),
+            after: after.then(lines),
+        }
+    }
+
+    #[test]
+    fn a_screens_removal_is_kept_in_a_step_and_its_creation_is_not() {
+        let mut history = History::new();
+        let created = Step {
+            label: "capture".to_owned(),
+            changes: vec![screen_record(false, true)],
+        };
+        assert_eq!(history.record(created), None);
+        let removed = Step {
+            label: "forget".to_owned(),
+            changes: vec![screen_record(true, false)],
+        };
+        assert!(history.record(removed).is_some());
+        assert_eq!(history.take_undo().map(|step| step.changes.len()), Some(1));
+    }
+
+    #[test]
+    fn a_step_over_the_bound_on_its_own_is_reported_gone() {
+        let mut history = History::new();
+        let huge = "x".repeat(MAXIMUM_TEXT_BYTES + 1);
+        let step = Step {
+            label: "huge".to_owned(),
+            changes: vec![key_change("details", None, Some(&huge))],
+        };
+        assert_eq!(history.record(step), None);
+        assert!(!history.can_undo());
+    }
+
+    #[test]
+    fn amending_keeps_the_first_before_and_drops_a_step_back_where_it_began() {
+        let mut history = History::new();
+        let first = Step {
+            label: "thickness".to_owned(),
+            changes: vec![key_change("thickness", Some("48"), Some("40"))],
+        };
+        let serial = history.record(first).expect("recorded");
+        let later = Step {
+            label: "thickness again".to_owned(),
+            changes: vec![key_change("thickness", Some("40"), Some("32"))],
+        };
+        assert_eq!(history.amend_newest(serial, later), Amended::Kept(serial));
+        let step = history.take_undo().expect("one step");
+        assert_eq!(step.label, "thickness again");
+        assert_eq!(
+            step.changes,
+            [key_change("thickness", Some("48"), Some("32"))]
+        );
+        let serial = history.record(step).expect("recorded again");
+        let back = Step {
+            label: "thickness back".to_owned(),
+            changes: vec![key_change("thickness", Some("32"), Some("48"))],
+        };
+        assert_eq!(history.amend_newest(serial, back), Amended::Emptied);
+        assert!(!history.can_undo());
+        assert_eq!(
+            history.amend_newest(
+                serial,
+                Step {
+                    label: String::new(),
+                    changes: Vec::new(),
+                },
+            ),
+            Amended::NotNewest,
+            "only the newest step amends"
+        );
+    }
+
+    #[test]
+    fn an_oversize_step_is_refused_and_leaves_the_older_steps_alone() {
+        let mut history = History::new();
+        let small = Step {
+            label: "small".to_owned(),
+            changes: vec![key_change("thickness", Some("48"), Some("40"))],
+        };
+        let serial = history.record(small).expect("recorded");
+        let huge = "x".repeat(MAXIMUM_TEXT_BYTES + 1);
+        let step = Step {
+            label: "huge".to_owned(),
+            changes: vec![key_change("details", None, Some(&huge))],
+        };
+        assert_eq!(history.record(step), None);
+        assert_eq!(history.newest_serial(), Some(serial));
+    }
+
+    #[test]
+    fn an_amend_that_grows_too_large_drops_only_that_step() {
+        let mut history = History::new();
+        let older = Step {
+            label: "older".to_owned(),
+            changes: vec![key_change("width", Some("1"), Some("2"))],
+        };
+        let older = history.record(older).expect("recorded");
+        let newest = Step {
+            label: "newest".to_owned(),
+            changes: vec![key_change("details", None, Some("a"))],
+        };
+        let serial = history.record(newest).expect("recorded");
+        let huge = "x".repeat(MAXIMUM_TEXT_BYTES + 1);
+        let later = Step {
+            label: "later".to_owned(),
+            changes: vec![key_change("details", Some("a"), Some(&huge))],
+        };
+        assert_eq!(history.amend_newest(serial, later), Amended::TooLarge);
+        assert_eq!(history.newest_serial(), Some(older));
+    }
+
+    #[test]
+    fn amending_an_older_serial_is_refused() {
+        let mut history = History::new();
+        let first = Step {
+            label: "a".to_owned(),
+            changes: vec![key_change("thickness", Some("48"), Some("40"))],
+        };
+        let older = history.record(first).expect("recorded");
+        let second = Step {
+            label: "b".to_owned(),
+            changes: vec![key_change("width", Some("1"), Some("2"))],
+        };
+        history.record(second).expect("recorded");
+        let later = Step {
+            label: "c".to_owned(),
+            changes: vec![key_change("thickness", Some("40"), Some("32"))],
+        };
+        assert_eq!(history.amend_newest(older, later), Amended::NotNewest);
+        assert_eq!(
+            history.take_undo().map(|step| step.label),
+            Some("b".to_owned())
+        );
+    }
+
+    #[test]
+    fn a_screen_record_edited_stays_in_a_step_and_an_amend_drops_its_creation() {
+        let mut history = History::new();
+        let edited = Step {
+            label: "edit".to_owned(),
+            changes: vec![screen_record(true, true)],
+        };
+        history.record(edited).expect("an edit of a screen is kept");
+        let first = Step {
+            label: "thickness".to_owned(),
+            changes: vec![key_change("thickness", Some("48"), Some("40"))],
+        };
+        let serial = history.record(first).expect("recorded");
+        let later = Step {
+            label: "again".to_owned(),
+            changes: vec![screen_record(false, true)],
+        };
+        assert_eq!(history.amend_newest(serial, later), Amended::Kept(serial));
+        assert_eq!(history.take_undo().map(|step| step.changes.len()), Some(1));
     }
 }

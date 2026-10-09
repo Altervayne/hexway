@@ -4,7 +4,8 @@
 
 // -- Crate Imports --
 use super::accent::{AccentSeed, CuratedAccent};
-use super::vocabulary::{BarForm, BarStyle, Detail, Details, LookPreset};
+use super::details::{Detail, Details};
+use super::vocabulary::{BarForm, BarStyle, LookPreset};
 
 // ##############
 // # Preset row #
@@ -103,7 +104,8 @@ impl LookPreset {
 #[cfg(test)]
 mod tests {
     use super::super::accent::{AccentSeed, CuratedAccent};
-    use super::super::vocabulary::{BarForm, BarStyle, Details, LookPreset};
+    use super::super::details::Details;
+    use super::super::vocabulary::{BarForm, BarStyle, LookPreset};
     use crate::config::resolve::{
         MAXIMUM_THICKNESS_LOGICAL_PIXELS, MINIMUM_THICKNESS_LOGICAL_PIXELS,
     };

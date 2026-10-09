@@ -60,6 +60,8 @@ pub(super) struct WindowTracking {
     pub(super) press: Option<PressSample<WindowHandle>>,
     /// A middle or right press on a window button, until its release.
     pub(super) other_press: Option<(WindowHandle, WindowButtonHit, MouseButton)>,
+    /// A right press on a bar away from its window buttons, until its release.
+    pub(super) menu_press: Option<WindowHandle>,
     /// The bar's own undo history: pins, apart from Start's.
     pub(super) bar_history: History,
     /// The installed apps as the window list finds them, rebuilt with each

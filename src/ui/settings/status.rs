@@ -1,0 +1,164 @@
+//! The status line at the foot of the content: "Saved", or the last thing a
+//! change said ("Undid Thickness to 40. 1 change was skipped: it was changed
+//! since."), with Undo after it for 5 s when the change offers one.
+
+// -- Std Imports --
+use std::time::{Duration, Instant};
+
+// -- Crate Imports --
+use super::SettingsView;
+use super::copy;
+use super::target::Target;
+use crate::render::theme::Palette;
+use crate::render::{Error as RenderError, LogicalRect, RenderContext, TextAlignment, TextStyle};
+use crate::ui::controls::{ButtonKind, ButtonState, button_width, draw_button};
+use crate::ui::copy::Phrase;
+
+/// How long a line offers its Undo.
+pub(in crate::ui) const ACTION_LASTS: Duration = Duration::from_secs(5);
+
+/// What the status line says.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(in crate::ui) struct Status {
+    words: Phrase,
+    /// The history step its Undo walks back, while it offers one.
+    undo: Option<u64>,
+    shown_at: Instant,
+}
+
+impl Status {
+    pub(in crate::ui) fn new(words: Phrase, undo: Option<u64>, now: Instant) -> Status {
+        Status {
+            words,
+            undo,
+            shown_at: now,
+        }
+    }
+
+    /// The step its Undo walks back, while it offers one.
+    pub(in crate::ui) fn undo_step(&self) -> Option<u64> {
+        self.undo
+    }
+
+    /// Take the Undo away: a change since made it about something else.
+    pub(in crate::ui) fn drop_undo(&mut self) -> bool {
+        self.undo.take().is_some()
+    }
+
+    /// Take the Undo away once its time is up. Returns whether it went.
+    pub(in crate::ui) fn expire(&mut self, now: Instant) -> bool {
+        let gone = self.undo.is_some() && now >= self.shown_at + ACTION_LASTS;
+        if gone {
+            self.undo = None;
+        }
+        gone
+    }
+}
+
+impl SettingsView {
+    /// Draw the status line in `bounds`.
+    pub(in crate::ui) fn draw_status(
+        &mut self,
+        context: &mut RenderContext<'_>,
+        palette: &Palette,
+        bounds: LogicalRect,
+    ) -> Result<(), RenderError> {
+        context.fill_rect(bounds, palette.surface_base)?;
+        let rule = LogicalRect {
+            bottom: bounds.top + context.dpi_scale().device_pixel(),
+            ..bounds
+        };
+        context.fill_rect(rule, palette.stroke_subtle)?;
+        let (text, undo) = match &self.status {
+            Some(status) => (status.words.text(), status.undo.is_some()),
+            None => (copy::SAVED.to_owned(), false),
+        };
+        let left = bounds.left + 32.0;
+        let mut right = bounds.right - 32.0;
+        if undo {
+            let width = button_width(context, copy::UNDO, true);
+            let button = LogicalRect {
+                left: right - width,
+                top: bounds.top + 8.0,
+                right,
+                bottom: bounds.bottom - 8.0,
+            };
+            let state = ButtonState {
+                hovered: self.hover == Some(Target::StatusAction),
+                pressed: self.pressed == Some(Target::StatusAction),
+                small: true,
+                ..ButtonState::default()
+            };
+            draw_button(
+                context,
+                palette,
+                self.style,
+                button,
+                copy::UNDO,
+                ButtonKind::Plain,
+                state,
+            )?;
+            self.hits.push((button, Target::StatusAction));
+            right = button.left - 8.0;
+        }
+        let line = LogicalRect {
+            left,
+            right: right.max(left),
+            ..bounds
+        };
+        context.draw_text(
+            &text,
+            TextStyle::Caption,
+            line,
+            palette.text_secondary,
+            TextAlignment::Leading,
+        )
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{ACTION_LASTS, Status};
+    use crate::config::BarStyle;
+    use crate::ui::copy::Phrase;
+    use crate::ui::settings::outcome::SettingsAction;
+    use crate::ui::settings::target::Target;
+    use crate::ui::settings::{SettingsView, test_model};
+    use std::time::Instant;
+
+    #[test]
+    fn a_lines_undo_goes_once_its_time_is_up() {
+        let now = Instant::now();
+        let mut status = Status::new(Phrase::new("Removed Snip from the band."), Some(4), now);
+        assert!(!status.expire(now));
+        assert_eq!(status.undo_step(), Some(4));
+        assert!(status.expire(now + ACTION_LASTS));
+        assert_eq!(status.undo_step(), None);
+        assert!(!status.expire(now + ACTION_LASTS * 2));
+    }
+
+    #[test]
+    fn the_status_undo_walks_back_only_its_own_step_and_nothing_once_dropped() {
+        let mut view = SettingsView::new(test_model::model(), BarStyle::Premium);
+        let now = Instant::now();
+        view.announce(Phrase::new("Removed Snip from the band."), Some(7), now);
+        let outcome = view.activate(Target::StatusAction, now);
+        assert_eq!(outcome.action, SettingsAction::UndoStep(7));
+        assert!(view.drop_status_action());
+        let outcome = view.activate(Target::StatusAction, now);
+        assert_eq!(outcome.action, SettingsAction::None);
+    }
+
+    #[test]
+    fn a_later_change_takes_the_undo_away() {
+        let now = Instant::now();
+        let mut status = Status::new(Phrase::new("Removed Snip from the band."), Some(4), now);
+        assert!(status.drop_undo());
+        assert_eq!(status.undo_step(), None);
+        assert!(!status.drop_undo());
+    }
+}

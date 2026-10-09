@@ -38,7 +38,6 @@ mod picker;
 mod pointer;
 mod pointer_drag;
 mod preview;
-mod query;
 mod run_dialog;
 mod target;
 mod tile_face;
@@ -51,12 +50,13 @@ use std::time::{Duration, Instant};
 // -- Crate Imports --
 use crate::config::{BarStyle, DockEdge, StartLayout};
 use crate::render::{LogicalRect, LogicalSize, MotionScale};
+pub(in crate::ui) use catalog::action_glyph;
 use catalog::ResultLine;
 use confirm::Confirm;
 pub(in crate::ui) use confirm::Arming;
 use edit::Arrange;
+use crate::ui::controls::TextEdit;
 use motion::Motion;
-use query::Query;
 use target::Target;
 
 pub use apps::{AppList, StartApp};
@@ -99,7 +99,7 @@ pub struct Start {
     focus: Option<Target>,
     arrange: Arrange,
     // Results.
-    query: Query,
+    query: TextEdit,
     lines: Vec<ResultLine>,
     selected: Option<usize>,
     scroll: f32,
@@ -141,7 +141,7 @@ impl Start {
             page: 0,
             focus: None,
             arrange: Arrange::default(),
-            query: Query::default(),
+            query: TextEdit::default(),
             lines: Vec::new(),
             selected: None,
             scroll: 0.0,

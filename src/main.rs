@@ -2,13 +2,18 @@
 // # Hexway #
 // ##########
 //
-// Entry point: enable DPI awareness, enumerate monitors, load `config.ini` and
-// `settings.ini`, build the application state (the host window, one bar per
+// Entry point: enable DPI awareness, create the host and hand over to a Hexway
+// already running, enumerate monitors, load `config.ini` and `settings.ini`,
+// build the application state (the host window, one bar per
 // screen the settings give one, plus Start), start the bars and the clock,
 // spawn the background workers, then run the message loop. The loop returns
 // when a close request other than the user's close on Start calls
 // `request_exit`; dropping `AppState` then releases every reservation and
 // destroys every window.
+
+// A release build has no console window; a debug build keeps one for its
+// diagnostics. Without a console, stderr writes are dropped, never failed.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 // -- Crate Imports --
 mod app;
@@ -24,15 +29,23 @@ use crate::app::{AppState, StartupSettings};
 use crate::config::ConfigFile;
 use crate::error::Error;
 use crate::platform::{
-    ComApartment, OleSession, enable_per_monitor_dpi_awareness, enumerate_monitors,
-    run_message_loop,
+    ComApartment, OleSession, create_host_window, enable_per_monitor_dpi_awareness,
+    enumerate_monitors, finish_starting, hand_over_to_running_hexway, run_message_loop,
 };
 
 fn main() -> Result<(), Error> {
     enable_per_monitor_dpi_awareness()?;
+    // The host comes first, before COM and OLE, so a Hexway launched in the
+    // same instant sees this one as early as it can. A Hexway already running
+    // is asked to open its settings, and this launch ends before it reads,
+    // docks or registers anything.
+    let host = create_host_window()?;
+    if hand_over_to_running_hexway(host.handle()) {
+        return Ok(());
+    }
     // The UI thread enters its apartment before any worker exists, so it is the
-    // process's main apartment. Declared first, it drops last: every window,
-    // surface and worker is gone before COM leaves this thread.
+    // process's main apartment. Every window, surface and worker is gone before
+    // COM leaves this thread: they all drop with `AppState`, declared after it.
     let _apartment = ComApartment::enter_single_threaded();
     // OLE goes inside the apartment and leaves before it; the bars revoke
     // their drop targets as `AppState` drops, before this does.
@@ -60,8 +73,15 @@ fn main() -> Result<(), Error> {
         paths,
     };
 
-    let mut app_state = AppState::new(monitors, startup)?;
+    let host_handle = host.handle();
+    let mut app_state = AppState::new(host, monitors, startup)?;
     app_state.start()?;
+    // A Hexway that started alongside this one unseen, with the lower process
+    // id, stays; this one ends itself, and dropping the state undocks it.
+    if finish_starting(host_handle) {
+        return Ok(());
+    }
+    app_state.after_started();
     // Start the background workers now that the host window exists, so each has
     // a live target to wake before the loop begins draining messages.
     app_state.spawn_workers()?;

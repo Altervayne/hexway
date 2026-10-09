@@ -11,6 +11,11 @@ use crate::render::{
 const PADDING_X: f32 = 4.0;
 const HEIGHT: f32 = 16.0;
 
+/// A keycap's width around text `text_width` wide.
+pub(in crate::ui) fn keycap_width(text_width: f32) -> f32 {
+    (text_width + PADDING_X * 2.0).ceil()
+}
+
 /// Draw a keycap reading `text`, vertically centred on `center_y`, starting at
 /// `left` (or ending at `left` when `from_right`). Returns its bounds.
 pub(in crate::ui) fn draw_keycap(
@@ -22,7 +27,7 @@ pub(in crate::ui) fn draw_keycap(
     center_y: f32,
     from_right: bool,
 ) -> Result<LogicalRect, RenderError> {
-    let width = (context.measure_text(text, TextStyle::Label).width + PADDING_X * 2.0).ceil();
+    let width = keycap_width(context.measure_text(text, TextStyle::Label).width);
     let left = if from_right { left - width } else { left };
     let bounds = LogicalRect {
         left,

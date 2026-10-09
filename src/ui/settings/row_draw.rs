@@ -1,0 +1,204 @@
+//! Drawing one row: the rule between it and the row above, its label, its
+//! help line, or the lock's line with "Open" when `config.ini` sets it, a
+//! refusal under it in the critical colour, the reset glyph when its value
+//! differs from the default, and its control.
+
+// -- Crate Imports --
+use super::SettingsView;
+use super::content_draw::shifted;
+use super::copy;
+use super::layout::RowLayout;
+use super::target::Target;
+use crate::render::theme::Palette;
+use crate::render::{
+    Error as RenderError, Fill, GlyphFinish, LogicalRect, RenderContext, TextAlignment, TextStyle,
+};
+use crate::ui::glyphs::{glyph_edit, glyph_set};
+
+impl SettingsView {
+    /// Draw `row`, moved down by `by`.
+    pub(in crate::ui) fn draw_row(
+        &mut self,
+        context: &mut RenderContext<'_>,
+        palette: &Palette,
+        row: &RowLayout,
+        by: f32,
+    ) -> Result<(), RenderError> {
+        let bounds = shifted(row.bounds, by);
+        let scale = context.dpi_scale();
+        if row.separated {
+            let rule = LogicalRect {
+                left: bounds.left + 16.0,
+                top: scale.snap(bounds.top),
+                right: bounds.right - 16.0,
+                bottom: scale.snap(bounds.top) + scale.device_pixel(),
+            };
+            context.fill_rect(rule, palette.stroke_subtle)?;
+        }
+        let label_box = shifted(row.label_box, by);
+        context.draw_text(
+            &row.text.label,
+            TextStyle::Body,
+            label_box,
+            palette.text_primary,
+            TextAlignment::Leading,
+        )?;
+        let mut line_top = label_box.bottom + 2.0;
+        let locked = row.text.locked();
+        for (index, line) in row.help_lines.iter().enumerate() {
+            let mut line_box = LogicalRect {
+                top: line_top,
+                bottom: line_top + 16.0,
+                ..label_box
+            };
+            if locked && index == 0 {
+                let glyph = LogicalRect {
+                    left: line_box.left,
+                    top: line_top,
+                    right: line_box.left + 16.0,
+                    bottom: line_top + 16.0,
+                };
+                context.stroke_glyph(
+                    &glyph_set::LOCK,
+                    glyph,
+                    palette.text_secondary,
+                    self.finish(),
+                )?;
+                line_box.left += 20.0;
+            }
+            context.draw_text(
+                line,
+                TextStyle::Caption,
+                line_box,
+                palette.text_secondary,
+                TextAlignment::Leading,
+            )?;
+            let last = index + 1 == row.help_lines.len();
+            if locked && last {
+                let width = context.measure_text(line, TextStyle::Caption).width.ceil();
+                let open = LogicalRect {
+                    left: line_box.left + width + 8.0,
+                    top: line_top - 2.0,
+                    right: line_box.left + width + 8.0 + 40.0,
+                    bottom: line_top + 18.0,
+                };
+                self.draw_text_action(
+                    context,
+                    palette,
+                    open,
+                    copy::OPEN,
+                    Target::LockOpen(row.spec.id),
+                )?;
+            }
+            line_top += 16.0;
+        }
+        if let Some(note) = &row.text.note {
+            let glyph = LogicalRect {
+                left: label_box.left,
+                top: line_top + 4.0,
+                right: label_box.left + 12.0,
+                bottom: line_top + 16.0,
+            };
+            context.stroke_glyph(
+                &glyph_edit::CLOSE,
+                glyph,
+                palette.status_critical,
+                GlyphFinish::Round,
+            )?;
+            let note_box = LogicalRect {
+                left: label_box.left + 18.0,
+                top: line_top + 2.0,
+                right: label_box.right,
+                bottom: line_top + 18.0,
+            };
+            context.draw_text(
+                note,
+                TextStyle::Caption,
+                note_box,
+                palette.status_critical,
+                TextAlignment::Leading,
+            )?;
+            if let Some((swap_row, _)) = self.swap {
+                if swap_row == row.spec.id {
+                    let width = context.measure_text(note, TextStyle::Caption).width.ceil();
+                    let action = LogicalRect {
+                        left: note_box.left + width + 8.0,
+                        top: note_box.top - 2.0,
+                        right: note_box.left + width + 8.0 + 132.0,
+                        bottom: note_box.bottom + 2.0,
+                    };
+                    self.draw_text_action(
+                        context,
+                        palette,
+                        action,
+                        copy::USE_IT_HERE,
+                        Target::HotkeySwap(row.spec.id),
+                    )?;
+                }
+            }
+        }
+        if let Some(reset) = row.reset {
+            let reset = shifted(reset, by);
+            let target = Target::Reset(row.spec.id);
+            let hovered = self.hover == Some(target);
+            if hovered {
+                context.fill_shape(
+                    &self.plate(reset, 6.0),
+                    Fill::Solid(palette.surface_control),
+                )?;
+            }
+            let glyph = LogicalRect {
+                left: reset.left + 5.0,
+                top: reset.top + 5.0,
+                right: reset.right - 5.0,
+                bottom: reset.bottom - 5.0,
+            };
+            let ink = if hovered {
+                palette.text_primary
+            } else {
+                palette.text_tertiary
+            };
+            context.stroke_glyph(&glyph_set::RESTART, glyph, ink, self.finish())?;
+            if self.shows_focus(target) {
+                crate::ui::controls::draw_focus_ring(context, palette, self.style, reset, 6.0)?;
+            }
+            self.hits.push((reset, target));
+        }
+        self.draw_row_control(context, palette, row, shifted(row.control, by))
+    }
+
+    /// A small text action: words on a plate that shows under the pointer.
+    pub(in crate::ui) fn draw_text_action(
+        &mut self,
+        context: &mut RenderContext<'_>,
+        palette: &Palette,
+        bounds: LogicalRect,
+        text: &str,
+        target: Target,
+    ) -> Result<(), RenderError> {
+        let width = context.measure_text(text, TextStyle::Caption).width.ceil() + 12.0;
+        let bounds = LogicalRect {
+            right: bounds.left + width,
+            ..bounds
+        };
+        let hovered = self.hover == Some(target) || self.pressed == Some(target);
+        let fill = if hovered {
+            palette.plate_hover
+        } else {
+            palette.surface_control
+        };
+        context.fill_shape(&self.plate(bounds, 4.0), Fill::Solid(fill))?;
+        context.draw_text(
+            text,
+            TextStyle::Caption,
+            bounds,
+            palette.text_primary,
+            TextAlignment::Center,
+        )?;
+        if self.shows_focus(target) {
+            crate::ui::controls::draw_focus_ring(context, palette, self.style, bounds, 4.0)?;
+        }
+        self.hits.push((bounds, target));
+        Ok(())
+    }
+}

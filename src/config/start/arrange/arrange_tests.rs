@@ -201,7 +201,7 @@ mod tests {
         let before = layout(&start, &launchers);
         assert_eq!(
             labels(&before, 0),
-            ["Files", "Settings", "Hexway Config", "Term"]
+            ["Files", "Settings", "Hexway settings", "Term"]
         );
         let edit = LayoutEdit::Move {
             item: address(&before, 0, "Files"),
@@ -218,7 +218,7 @@ mod tests {
         let shown = layout(&after, &launchers);
         assert_eq!(
             labels(&shown, 0),
-            ["Settings", "Hexway Config", "Files", "Term"]
+            ["Settings", "Hexway settings", "Files", "Term"]
         );
         assert!(shown.pages[0].record.is_some());
         let all_recorded = shown.pages[0]
@@ -496,7 +496,7 @@ mod tests {
         let (after, _) = start.with_operations(&arrangement.operations).unwrap();
         assert_eq!(
             labels(&layout(&after, &[]), 0),
-            ["Files", "Settings", "Hexway Config"]
+            ["Files", "Settings", "Hexway settings"]
         );
         assert!(after.line_texts().contains(&"[command.c1]".to_owned()));
     }
@@ -629,7 +629,7 @@ target = url:https://x
         let current = store("");
         let shown = layout(&current, &[]);
         let edit = LayoutEdit::SetAppearance {
-            item: address(&shown, 0, "Hexway Config"),
+            item: address(&shown, 0, "Hexway settings"),
             appearance: TileAppearance {
                 icon: Some(TileIcon::Glyph("bolt".to_owned())),
                 plate: Some("slate".to_owned()),

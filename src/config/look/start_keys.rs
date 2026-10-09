@@ -27,6 +27,9 @@ pub enum BandEntry {
     Command(String),
     /// A routine, by id.
     Routine(String),
+    /// An entry this build cannot read, as written: kept in its place, so
+    /// writing the band back never drops it.
+    Unreadable(String),
 }
 
 impl BandEntry {
@@ -36,6 +39,27 @@ impl BandEntry {
             .iter()
             .map(|token| BandEntry::Builtin((*token).to_owned()))
             .collect()
+    }
+
+    /// The entry as written.
+    pub fn text(&self) -> String {
+        match self {
+            BandEntry::Builtin(action) => format!("builtin:{action}"),
+            BandEntry::Command(id) => format!("command.{id}"),
+            BandEntry::Routine(id) => format!("routine.{id}"),
+            BandEntry::Unreadable(text) => text.clone(),
+        }
+    }
+
+    /// A band as written: its entries in order, or `none`.
+    pub fn band_text(band: &[BandEntry]) -> String {
+        if band.is_empty() {
+            return "none".to_owned();
+        }
+        band.iter()
+            .map(BandEntry::text)
+            .collect::<Vec<_>>()
+            .join(", ")
     }
 
     /// One entry as written: `builtin:<action>`, `command.<id>` or
@@ -66,7 +90,7 @@ impl BandEntry {
 }
 
 /// Read `band`: a comma-separated list, or `none` for an empty band. An entry
-/// that does not read is reported and skipped; the rest still apply.
+/// that does not read is reported and kept as written, in its place.
 fn read_band(section: &IniSection, diagnostics: &mut Vec<Diagnostic>) -> Option<Vec<BandEntry>> {
     let entry = section
         .entry(KEY_BAND)
@@ -78,16 +102,20 @@ fn read_band(section: &IniSection, diagnostics: &mut Vec<Diagnostic>) -> Option<
     for text in entry.value.split(',') {
         match BandEntry::parse(text) {
             Some(parsed) => band.push(parsed),
-            None => diagnostics.push(Diagnostic::new(
-                entry.line_number,
-                DiagnosticKind::InvalidValue {
-                    section: section.name.clone(),
-                    key: entry.key.clone(),
-                    value: text.trim().to_owned(),
-                    expected: "builtin:<action>, command.<id>, routine.<id>, or none",
-                    used: "the other entries".to_owned(),
-                },
-            )),
+            None if text.trim().is_empty() => {}
+            None => {
+                band.push(BandEntry::Unreadable(text.trim().to_owned()));
+                diagnostics.push(Diagnostic::new(
+                    entry.line_number,
+                    DiagnosticKind::InvalidValue {
+                        section: section.name.clone(),
+                        key: entry.key.clone(),
+                        value: text.trim().to_owned(),
+                        expected: "builtin:<action>, command.<id>, routine.<id>, or none",
+                        used: "the other entries".to_owned(),
+                    },
+                ))
+            }
         }
     }
     Some(band)
@@ -146,10 +174,18 @@ mod tests {
                 BandEntry::Builtin("lock".to_owned()),
                 BandEntry::Command("c3".to_owned()),
                 BandEntry::Routine("work".to_owned()),
+                BandEntry::Unreadable("nonsense".to_owned()),
+                BandEntry::Unreadable("path:C:\\x".to_owned()),
             ])
         );
         assert_eq!(read("[start]\nband = none\n"), Some(Vec::new()));
         assert_eq!(read("[start]\nlock_layout = true\n"), None);
         assert_eq!(BandEntry::default_band().len(), 4);
+        let kept = read("[start]\nband = builtin:lock, live:clock, command.c3\n").unwrap();
+        assert_eq!(
+            BandEntry::band_text(&kept),
+            "builtin:lock, live:clock, command.c3"
+        );
+        assert_eq!(BandEntry::band_text(&[]), "none");
     }
 }

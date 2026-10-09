@@ -65,6 +65,15 @@ impl TrustFile {
         self.entries.push((record, fingerprint.to_owned()));
     }
 
+    /// The record ids its entries name: a new record never takes one, so
+    /// stale trust can never meet a new record by name.
+    pub fn record_ids(&self) -> Vec<String> {
+        self.entries
+            .iter()
+            .filter_map(|(name, _)| crate::config::start::id_part(name))
+            .collect()
+    }
+
     /// The trust a file's bytes hold. Problems are pushed as report lines.
     fn from_bytes(bytes: &[u8], problems: &mut Vec<String>) -> TrustFile {
         let Ok(text) = decode(bytes) else {

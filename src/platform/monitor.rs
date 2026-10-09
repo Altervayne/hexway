@@ -118,6 +118,26 @@ impl WindowHandle {
             .as_bool()
             .then(|| screen_rectangle_from(information.rcWork))
     }
+
+    /// The device name of the monitor this window sits on (or is nearest to),
+    /// read at the call.
+    pub fn monitor_device_name(self) -> Option<String> {
+        // SAFETY: a valid window; the nearest-monitor flag always yields one.
+        let monitor_handle = unsafe { MonitorFromWindow(self.hwnd(), MONITOR_DEFAULTTONEAREST) };
+        let mut information = MONITORINFOEXW::default();
+        information.monitorInfo.cbSize = size_of::<MONITORINFOEXW>() as u32;
+        // SAFETY: a monitor handle from the system and a correctly sized
+        // MONITORINFOEXW with `cbSize` set.
+        let queried = unsafe {
+            GetMonitorInfoW(
+                monitor_handle,
+                &mut information as *mut MONITORINFOEXW as *mut MONITORINFO,
+            )
+        };
+        queried
+            .as_bool()
+            .then(|| device_name_from(&information.szDevice))
+    }
 }
 
 /// Accumulates monitors across callback invocations, plus the first failure if

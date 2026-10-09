@@ -12,7 +12,7 @@ use crate::app::settings_watch::WatchSlot;
 use crate::app::request_worker::OutcomeQueue;
 use crate::config::{
     AccentRefusal, AccentSeed, ConfigFile, CuratedAccent, EffectiveSettings, SaveOutcome,
-    ScreenFacts, SettingsPaths, SettingsSession, kept_bar_message, resolve,
+    SaveRefused, ScreenFacts, SettingsPaths, SettingsSession, kept_bar_message, resolve,
 };
 use crate::platform::{Monitor, WatchedChanges};
 use crate::render::theme::{
@@ -56,6 +56,8 @@ pub(super) struct LiveSettings {
     pub(super) save_outcomes: OutcomeQueue<SaveOutcome>,
     /// Every save problem already reported, so each is said once.
     pub(super) reported_save_problems: Vec<String>,
+    /// Why the writer last refused to save, until a save lands.
+    pub(super) writer_refusal: Option<SaveRefused>,
     /// The resolver lines last printed, so a line is printed when it appears,
     /// not on every resolve.
     shown_reports: Vec<String>,
@@ -92,6 +94,7 @@ impl LiveSettings {
             watch_restarts: WatchRestarts::default(),
             save_outcomes: Arc::new(Mutex::new(Vec::new())),
             reported_save_problems: Vec::new(),
+            writer_refusal: None,
         };
         live.show_reports(resolved.accent_reports, resolved.kept_bar_device_name);
         live

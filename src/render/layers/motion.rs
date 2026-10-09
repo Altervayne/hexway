@@ -73,11 +73,13 @@ impl Timing {
     }
 }
 
-/// Whether Windows animates: with animations off every timed motion lands at
-/// once, the caret holds still, and the sweep is skipped.
+/// How much Hexway animates: fully, at half every duration, or not at all.
+/// With animations off every timed motion lands at once, the caret holds
+/// still, and the sweep is skipped.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MotionScale {
     Full,
+    Reduced,
     Off,
 }
 
@@ -86,6 +88,11 @@ impl MotionScale {
     pub(in crate::render) fn apply(self, timing: Timing) -> Timing {
         match self {
             MotionScale::Full => timing,
+            MotionScale::Reduced => Timing {
+                duration: timing.duration / 2,
+                delay: timing.delay / 2,
+                easing: timing.easing,
+            },
             MotionScale::Off => Timing {
                 duration: Duration::ZERO,
                 delay: Duration::ZERO,

@@ -31,8 +31,8 @@ pub(in crate::config) fn seed_tiles() -> Vec<StartTile> {
         tile("Files", TileTarget::App(FILES_APP.to_owned())),
         tile("Settings", TileTarget::App(SETTINGS_APP.to_owned())),
         tile(
-            "Hexway Config",
-            TileTarget::Builtin("hexway_config".to_owned()),
+            "Hexway settings",
+            TileTarget::Builtin("hexway_settings".to_owned()),
         ),
     ]
 }

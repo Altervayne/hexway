@@ -8,9 +8,11 @@
 
 // -- Crate Imports --
 use super::AppState;
+use super::own_window_entry::SETTINGS_SLOT_KEY;
 use crate::app::windows::grouping::ListSlot;
 use crate::app::windows::menu_capture::MenuCapture;
 use crate::platform::{ForeignWindow, WindowHandle, accepts_messages};
+use crate::ui::copy::CLOSE_WINDOW;
 use crate::ui::{
     FlyoutKind, FlyoutRow, IconOf, MenuAction, WindowButtonHit, WindowFlyout, WindowSlot,
 };
@@ -107,6 +109,10 @@ impl AppState {
             self.open_hive_menu(bar, key, active);
             return;
         }
+        if key == SETTINGS_SLOT_KEY {
+            self.open_settings_button_menu(bar);
+            return;
+        }
         let Some(slot) = self.slot_on(bar, key) else {
             return;
         };
@@ -156,7 +162,7 @@ impl AppState {
             0 => {}
             1 => rows.push(action(
                 MenuAction::CloseWindow,
-                "Close window",
+                CLOSE_WINDOW,
                 note,
                 true,
                 None,

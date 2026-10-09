@@ -25,15 +25,21 @@ mod session_change;
 #[cfg(test)]
 mod settings_regression;
 mod store;
+mod step_label;
+mod store_view;
+mod typed_edit;
 
-pub use edit::{Edit, EditRefused};
-pub use history::{History, Step, StepDirection};
+pub use edit::EditRefused;
+pub use typed_edit::{Edit, reset_operation};
+pub use history::{Amended, History, Step, StepDirection};
+pub use step_label::StepLabel;
 pub use history_plan::plan_step;
 pub(in crate::config) use line_editor::LineEditor;
 pub use operation::StoreOperation;
 pub use pinned_backup::{BackupPin, keep_copy};
 pub use save::{
-    SaveFailed, SaveOutcome, SaveSnapshot, SettingsPaths, read_settings_bytes, save_snapshot,
+    SaveFailed, SaveOutcome, SaveRefused, SaveSnapshot, SettingsPaths, read_settings_bytes,
+    save_snapshot,
 };
 pub(in crate::config) use save_without_backup::save_without_save_points;
 pub use session::{Committed, DiskChange, KeptContent, SettingsSession};

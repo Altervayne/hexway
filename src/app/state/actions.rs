@@ -3,8 +3,8 @@
 
 // -- Crate Imports --
 use super::AppState;
-use crate::config::Edit;
 use crate::platform::{LaunchRequest, LaunchWindow, lock_workstation, sign_out};
+use super::settings_lifecycle::SettingsOpening;
 use crate::ui::{QuickAction, WidgetAction};
 
 /// The shell's own "Show desktop" command, which also brings the windows back.
@@ -19,7 +19,7 @@ impl AppState {
     /// the Start toggle, handled at its click site) and Start's runs all route
     /// here. Every arm logs its failure, so a bad launch never panics the UI.
     /// Launches go to the launcher worker; Lock and sign-out pump nothing and
-    /// run here; a look action commits its change and applies it at once.
+    /// run here; Hexway's own settings open in their window.
     pub(super) fn dispatch_action(&mut self, action: WidgetAction) {
         let quick = match action {
             WidgetAction::None | WidgetAction::OpenStart => return,
@@ -56,9 +56,7 @@ impl AppState {
                 ),
                 None => eprintln!("hexway: no config path to open (APPDATA unset)"),
             },
-            QuickAction::ApplyPreset(preset) => self.commit_look(Edit::Preset(preset)),
-            QuickAction::SetBarForm(form) => self.commit_look(Edit::Form(form)),
-            QuickAction::SetBarStyle(style) => self.commit_look(Edit::BarStyle(style)),
+            QuickAction::OpenHexwaySettings => self.open_settings(SettingsOpening::Requested),
         }
     }
 }

@@ -13,6 +13,7 @@ use std::time::Instant;
 
 // -- Crate Imports --
 use super::AppState;
+use super::own_window_entry::SETTINGS_SLOT_KEY;
 use crate::app::windows::clicks::{
     ButtonState, ClickAct, ClickButton, ClickInput, ClickStep, PressActive, PressSample,
     click_active, click_steps, decide_click,
@@ -36,11 +37,12 @@ impl AppState {
 
     /// A press went down on a window button: remember what was in front.
     pub(super) fn sample_window_press(&mut self, bar: WindowHandle, hit: WindowButtonHit) {
-        self.windows.press = Some(PressSample {
-            bar,
-            hit,
-            active: self.press_active_now(),
-        });
+        let active = if hit == WindowButtonHit::Slot(SETTINGS_SLOT_KEY) {
+            self.settings_press_now()
+        } else {
+            self.press_active_now()
+        };
+        self.windows.press = Some(PressSample { bar, hit, active });
     }
 
     /// The slot a bar shows under `key`.
@@ -84,6 +86,12 @@ impl AppState {
         if self.hive_of_key(key).is_some() {
             if input.button == ClickButton::Primary {
                 self.on_hive_click(bar, key, input.shift);
+            }
+            return;
+        }
+        if key == SETTINGS_SLOT_KEY {
+            if input.button == ClickButton::Primary {
+                self.on_settings_button_click(active);
             }
             return;
         }

@@ -1,8 +1,11 @@
-//! The Start hotkey's value: a chord such as `ctrl+shift+space`, or `none`.
-//! A chord must hold Ctrl or Alt (an F key may stand alone), and never the Win
-//! key, which stays Explorer's. Ctrl+Alt with a letter or a digit is refused:
-//! on layouts with AltGr (French AZERTY, German, Polish) AltGr arrives as
-//! Ctrl+Alt, so such a chord would steal a character in every app.
+//! A hotkey's value: a chord such as `ctrl+shift+space`, or `none`. A chord
+//! must hold Ctrl or Alt (an F key may stand alone), and never the Win key,
+//! which stays Explorer's. Chords that break Windows itself are refused in
+//! any file: Ctrl+Alt with a letter or a digit (on layouts with AltGr, such as
+//! French AZERTY, German or Polish, AltGr arrives as Ctrl+Alt, so such a chord
+//! would steal a character in every app), Alt+F4, Alt+Space and anything with
+//! F12. Chords that would take a common key from every app are only
+//! discouraged: the capture refuses them, a hand-written one still works.
 
 // -- Std Imports --
 use std::fmt::{self, Display, Formatter};
@@ -39,6 +42,36 @@ impl HotkeyChord {
         shift: true,
         key: HotkeyKey::Space,
     };
+
+    /// Why the capture refuses this chord though a file may still use it: a
+    /// registered hotkey takes its chord in every app. `None` when it takes
+    /// nothing common.
+    pub fn discouraged(self) -> Option<ChordConcern> {
+        let modifiers = [self.control, self.alt, self.shift]
+            .into_iter()
+            .filter(|held| *held)
+            .count();
+        match self.key {
+            HotkeyKey::Letter(_) | HotkeyKey::Digit(_) if modifiers < 2 => {
+                Some(ChordConcern::CommonShortcut)
+            }
+            HotkeyKey::Function(1..=11) if modifiers == 0 => Some(ChordConcern::FunctionKeyAlone),
+            HotkeyKey::Space if modifiers < 2 => Some(ChordConcern::SpaceWithOneModifier),
+            _ => None,
+        }
+    }
+}
+
+/// Why a valid chord is still discouraged as a hotkey.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ChordConcern {
+    /// A letter or a digit with one modifier: Ctrl+T, Alt+K.
+    CommonShortcut,
+    /// F1 to F11 alone: F5 refreshes every browser, F2 renames in Explorer.
+    FunctionKeyAlone,
+    /// Space with one modifier: Ctrl+Space completes code and switches input
+    /// methods.
+    SpaceWithOneModifier,
 }
 
 impl Display for HotkeyChord {
@@ -74,10 +107,20 @@ pub enum HotkeySetting {
 impl HotkeySetting {
     pub const DEFAULT: HotkeySetting = HotkeySetting::Chord(HotkeyChord::DEFAULT);
 
+    /// The value as Hexway writes it: lowercase, the modifiers in the order
+    /// ctrl, alt, shift, then the key; `none` for no hotkey.
+    pub fn canonical_text(self) -> String {
+        match self {
+            HotkeySetting::Off => "none".to_owned(),
+            HotkeySetting::Chord(chord) => chord.to_string().to_ascii_lowercase(),
+        }
+    }
+
     /// Parse a written value, naming what a valid one looks like when it is not.
-    pub(in crate::config) fn parse(raw_value: &str) -> Result<HotkeySetting, &'static str> {
+    pub fn parse(raw_value: &str) -> Result<HotkeySetting, &'static str> {
         const EXPECTED: &str = "none, or a chord with ctrl or alt such as ctrl+shift+space \
-                                (never win, and never ctrl+alt with a letter or a digit)";
+                                (never win, ctrl+alt with a letter or a digit, alt+f4, \
+                                alt+space or f12)";
         let value = raw_value.trim();
         if value.eq_ignore_ascii_case("none") || value.eq_ignore_ascii_case("off") {
             return Ok(HotkeySetting::Off);
@@ -97,7 +140,11 @@ impl HotkeySetting {
         let key = key.ok_or(EXPECTED)?;
         let character_key = matches!(key, HotkeyKey::Letter(_) | HotkeyKey::Digit(_));
         let function_key = matches!(key, HotkeyKey::Function(_));
-        if (control && alt && character_key) || !(control || alt || function_key) {
+        let alt_gr_character = control && alt && character_key;
+        let window_command = !control && matches!(key, HotkeyKey::Function(4) | HotkeyKey::Space);
+        let breaks_windows =
+            alt_gr_character || (alt && window_command) || key == HotkeyKey::Function(12);
+        if breaks_windows || !(control || alt || function_key) {
             return Err(EXPECTED);
         }
         Ok(HotkeySetting::Chord(HotkeyChord {
@@ -134,7 +181,7 @@ fn parse_key(token: &str) -> Option<HotkeyKey> {
 
 #[cfg(test)]
 mod tests {
-    use super::{HotkeyChord, HotkeyKey, HotkeySetting};
+    use super::{ChordConcern, HotkeyChord, HotkeyKey, HotkeySetting};
 
     fn chord(value: &str) -> Option<HotkeyChord> {
         match HotkeySetting::parse(value) {
@@ -166,6 +213,12 @@ mod tests {
             "ctrl+a+b",
             "ctrl+f25",
             "ctrl+f0",
+            "alt+f4",
+            "ALT + F4",
+            "alt+space",
+            "alt+shift+space",
+            "f12",
+            "ctrl+shift+f12",
             "",
         ] {
             assert!(HotkeySetting::parse(value).is_err(), "{value:?}");
@@ -198,5 +251,38 @@ mod tests {
             chord("shift+f13").map(|chord| chord.to_string()),
             Some("Shift+F13".to_owned())
         );
+    }
+
+    #[test]
+    fn a_chord_is_written_lowercase_with_its_modifiers_in_one_order() {
+        let written = |value: &str| HotkeySetting::parse(value).unwrap().canonical_text();
+        assert_eq!(written(" Shift + CTRL + Space"), "ctrl+shift+space");
+        assert_eq!(written("shift+alt+2"), "alt+shift+2");
+        assert_eq!(written("F9"), "f9");
+        assert_eq!(written("off"), "none");
+        assert_eq!(written(&written("alt+shift+k")), "alt+shift+k");
+    }
+
+    #[test]
+    fn chords_that_take_a_common_key_are_discouraged_but_still_read() {
+        let concern = |value: &str| chord(value).and_then(HotkeyChord::discouraged);
+        assert_eq!(concern("ctrl+t"), Some(ChordConcern::CommonShortcut));
+        assert_eq!(concern("alt+3"), Some(ChordConcern::CommonShortcut));
+        assert_eq!(concern("f5"), Some(ChordConcern::FunctionKeyAlone));
+        assert_eq!(concern("f1"), Some(ChordConcern::FunctionKeyAlone));
+        assert_eq!(concern("f11"), Some(ChordConcern::FunctionKeyAlone));
+        assert_eq!(
+            concern("ctrl+space"),
+            Some(ChordConcern::SpaceWithOneModifier)
+        );
+        for allowed in [
+            "ctrl+shift+t",
+            "alt+shift+2",
+            "f13",
+            "shift+f5",
+            "ctrl+shift+space",
+        ] {
+            assert_eq!(concern(allowed), None, "{allowed}");
+        }
     }
 }

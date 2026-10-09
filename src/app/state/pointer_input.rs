@@ -154,6 +154,7 @@ impl AppState {
         });
         if pressed {
             self.windows.other_press = hit.map(|hit| (window, hit, button));
+            self.windows.menu_press = (hit.is_none() && button == MouseButton::Right).then_some(window);
             match hit {
                 Some(hit) => self.sample_window_press(window, hit),
                 None => self.close_flyout(true),
@@ -164,6 +165,14 @@ impl AppState {
             return true;
         }
         let pressed_here = self.windows.other_press.take();
+        let menu_press = self.windows.menu_press.take();
+        if hit.is_none() && button == MouseButton::Right && menu_press == Some(window) {
+            let at = self.bar_for(window).map(|bar| bar.surface.to_bar_local(position));
+            if let Some(at) = at {
+                self.open_bar_menu(window, at);
+            }
+            return true;
+        }
         let Some(hit) = hit.filter(|hit| pressed_here == Some((window, *hit, button))) else {
             return true;
         };

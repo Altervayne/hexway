@@ -1,0 +1,102 @@
+//! Which settings differ from their defaults: a look key from its preset's
+//! row (the preset itself from Corridor), every other key from the value it
+//! takes when no file sets it. The settings app offers a reset only there.
+
+// -- Crate Imports --
+use super::EffectiveSettings;
+use crate::config::config_file::MonitoringConfig;
+use crate::config::hives::EffectiveHives;
+use crate::config::look::{BandEntry, BarWidth, LookPreset, MotionSetting, SettingKey};
+use crate::config::start::HotkeySetting;
+use crate::config::windows::EffectiveWindowList;
+
+impl EffectiveSettings {
+    /// The keys whose value differs from its default, in key order.
+    pub fn away_from_default(&self) -> Vec<SettingKey> {
+        SettingKey::ALL
+            .into_iter()
+            .filter(|key| !self.is_default(*key))
+            .collect()
+    }
+
+    fn is_default(&self, key: SettingKey) -> bool {
+        let look = &self.look;
+        let row = look.preset.row();
+        let window_list = EffectiveWindowList::DEFAULT;
+        let hives = EffectiveHives::DEFAULT;
+        match key {
+            SettingKey::Preset => look.preset == LookPreset::DEFAULT,
+            SettingKey::Form => look.form == row.form,
+            SettingKey::BarStyle => look.bar_style == row.bar_style,
+            SettingKey::StartStyle => look.start_style == row.start_style,
+            SettingKey::Details => look.details == row.details,
+            SettingKey::Thickness => {
+                (look.thickness_logical_pixels - row.thickness_logical_pixels).abs() < 0.5
+            }
+            SettingKey::Width => look.width == BarWidth::DEFAULT,
+            SettingKey::Accent => look.accent == row.accent,
+            SettingKey::ClockSeconds => !look.clock_seconds,
+            SettingKey::Motion => self.motion == MotionSetting::DEFAULT,
+            SettingKey::StartHotkey => self.start_hotkey == HotkeySetting::DEFAULT,
+            SettingKey::StartLockLayout => !self.start_lock_layout,
+            SettingKey::StartBand => self.start_band == BandEntry::default_band(),
+            SettingKey::WindowButtons => self.window_list.buttons == window_list.buttons,
+            SettingKey::WindowGrouping => self.window_list.grouping == window_list.grouping,
+            SettingKey::WindowShowPins => self.window_list.show_pins == window_list.show_pins,
+            SettingKey::WindowScope => self.window_list.scope == window_list.scope,
+            SettingKey::WindowExpand => {
+                self.window_list.expand_windows == window_list.expand_windows
+            }
+            SettingKey::WindowPreviews => self.window_list.previews == window_list.previews,
+            SettingKey::PreviewDelay => self.window_list.preview_delay == window_list.preview_delay,
+            SettingKey::SampleInterval => {
+                self.monitoring.sample_interval == MonitoringConfig::default().sample_interval
+            }
+            SettingKey::HiveDefaultMode => self.hives.default_mode == hives.default_mode,
+            SettingKey::HiveMemberTabs => self.hives.member_tabs == hives.member_tabs,
+            SettingKey::HiveOutlines => self.hives.outlines == hives.outlines,
+            SettingKey::HivePutBackHotkey => self.hives.put_back_hotkey == hives.put_back_hotkey,
+        }
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use crate::config::look::{BarForm, LookLayer, LookPreset, SettingKey};
+    use crate::config::{ConfigFile, ScreenFacts, resolve};
+
+    fn away(settings: &LookLayer) -> Vec<SettingKey> {
+        let screens = [ScreenFacts {
+            device_name: r"\\.\DISPLAY1",
+            is_main: true,
+            is_primary: true,
+        }];
+        resolve(settings, &ConfigFile::default(), &screens, |_, _, _| Ok(()))
+            .settings
+            .away_from_default()
+    }
+
+    #[test]
+    fn a_look_key_is_measured_against_its_presets_row() {
+        assert!(away(&LookLayer::default()).is_empty());
+        let bridge = LookLayer {
+            preset: Some(LookPreset::Bridge),
+            ..LookLayer::default()
+        };
+        assert_eq!(away(&bridge), [SettingKey::Preset]);
+        let islands_on_bridge = LookLayer {
+            form: Some(BarForm::Islands),
+            ..bridge
+        };
+        assert_eq!(away(&islands_on_bridge), [SettingKey::Preset]);
+        let docked = LookLayer {
+            form: Some(BarForm::Islands),
+            ..LookLayer::default()
+        };
+        assert_eq!(away(&docked), [SettingKey::Form]);
+    }
+}

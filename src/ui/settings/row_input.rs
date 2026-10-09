@@ -1,0 +1,227 @@
+//! What activating a target does, by click or by key: a choice gives back its
+//! edit at once, a button opens what it names or its inline confirm, a
+//! hotkey's Change starts recording, a search result goes to its row. The
+//! confirm accepts only an input that began after it armed.
+
+// -- Std Imports --
+use std::time::Instant;
+
+// -- Crate Imports --
+use super::SettingsView;
+use super::capture::Capture;
+use super::copy;
+use super::model::FolderKind;
+use super::outcome::{HotkeyTarget, SettingsAction, SettingsOutcome, StepRow};
+use super::rows::{Control, RowId, spec_of};
+use super::status::Status;
+use super::target::Target;
+use super::values::{choice_step, option_edits, toggle_edit};
+use crate::config::{AccentSeed, Edit};
+use crate::ui::copy::Phrase;
+use crate::ui::start::Arming;
+
+impl SettingsView {
+    /// Activate `target`; `began` is when the input that activates it began.
+    pub(in crate::ui) fn activate(&mut self, target: Target, began: Instant) -> SettingsOutcome {
+        let act = SettingsOutcome::action;
+        match target {
+            Target::Caption(command) => act(SettingsAction::Caption(command)),
+            Target::Undo => act(SettingsAction::Undo),
+            Target::StatusAction => match self.status.as_ref().and_then(Status::undo_step) {
+                Some(serial) => act(SettingsAction::UndoStep(serial)),
+                None => SettingsOutcome::unchanged(),
+            },
+            Target::Redo => act(SettingsAction::Redo),
+            Target::Search => self.begin_field(None),
+            Target::Nav(page) => {
+                self.go_to(page);
+                SettingsOutcome::redraw(true)
+            }
+            Target::Segment(RowId::Thickness, 3) => self.begin_field(Some(RowId::Thickness)),
+            Target::Segment(row, index) => match option_edits(&self.model, row, index) {
+                Some((edits, label)) => self.commit_edits((edits, label), Some(row)),
+                None => SettingsOutcome::redraw(true),
+            },
+            Target::Toggle(row) => match toggle_edit(&self.model, row) {
+                Some((edit, label)) => self.commit_edits((vec![edit], label), Some(row)),
+                None => SettingsOutcome::unchanged(),
+            },
+            Target::Swatch(index) => match super::row_extras::ACCENTS.get(index) {
+                Some((accent, _, name)) if self.chosen_swatch() != index => {
+                    let edit = Edit::Accent(AccentSeed::Curated(*accent));
+                    let label = choice_step(copy::ACCENT.label).with_copy("choice", name);
+                    self.commit_edits((vec![edit], label), Some(RowId::Accent))
+                }
+                Some(_) => SettingsOutcome::unchanged(),
+                None => self.begin_field(Some(RowId::CustomAccent)),
+            },
+            Target::Field(row) => self.begin_field(Some(row)),
+            Target::Reset(row) => {
+                match spec_of(row).and_then(|spec| spec.key.map(|key| (spec, key))) {
+                    Some((spec, key)) => act(SettingsAction::Reset {
+                        label: Phrase::new(copy::STEP_RESET_SETTING)
+                            .with_copy("setting", spec.label),
+                        key,
+                    }),
+                    None => SettingsOutcome::unchanged(),
+                }
+            }
+            Target::LockOpen(_) => act(SettingsAction::OpenConfigFile),
+            Target::Button(row) => self.activate_button(row),
+            Target::HotkeyChange(row) => {
+                self.capture = Some(Capture::new(row));
+                self.note = None;
+                self.swap = None;
+                act(SettingsAction::CaptureStarted)
+            }
+            Target::HotkeyClear(row) => match self.hotkey_target(row) {
+                Some(hotkey) => act(SettingsAction::ClearHotkey(hotkey)),
+                None => SettingsOutcome::unchanged(),
+            },
+            Target::HotkeyTry => act(SettingsAction::TryStartHotkey),
+            Target::HotkeySwap(row) => match (self.hotkey_target(row), self.swap.take()) {
+                (Some(target), Some((_, chord))) => {
+                    self.note = None;
+                    act(SettingsAction::TakeChord { target, chord })
+                }
+                _ => SettingsOutcome::unchanged(),
+            },
+            Target::BandRow(_) | Target::Scrollbar => SettingsOutcome::redraw(true),
+            Target::BandRemove(index) => self.remove_band_chip(index),
+            Target::BandAdd => {
+                self.band_menu = !self.band_menu;
+                SettingsOutcome::redraw(true)
+            }
+            Target::BandChoice(index) => self.add_band_chip(index),
+            Target::Line(RowId::Folders, index) => match self.model.folders.get(index) {
+                Some(folder) => act(SettingsAction::OpenPath(folder.path.clone())),
+                None => SettingsOutcome::unchanged(),
+            },
+            Target::Line(_, _) => act(SettingsAction::OpenConfigFile),
+            Target::ConfirmYes(row) => self.accept_confirm(row, began),
+            Target::ConfirmNo(_) => {
+                self.confirm = None;
+                SettingsOutcome::redraw(true)
+            }
+            Target::Result(index) => self.open_result(index),
+        }
+    }
+
+    /// A row's button.
+    fn activate_button(&mut self, row: RowId) -> SettingsOutcome {
+        let act = SettingsOutcome::action;
+        match row {
+            RowId::OpenStart => act(SettingsAction::OpenStart),
+            RowId::EditLayout => act(SettingsAction::EditStartLayout),
+            RowId::ConfigFile => act(SettingsAction::OpenConfigFile),
+            RowId::WindowsTaskbar => act(SettingsAction::OpenWindowsTaskbarSettings),
+            RowId::Backups => match self
+                .model
+                .folders
+                .iter()
+                .find(|folder| folder.kind == FolderKind::Backups)
+            {
+                Some(folder) => act(SettingsAction::OpenPath(folder.path.clone())),
+                None => SettingsOutcome::unchanged(),
+            },
+            _ if spec_of(row).is_some_and(|spec| matches!(spec.control, Control::Confirm(_))) => {
+                self.confirm = Some((row, Arming::begin(Instant::now(), false)));
+                self.focus = Some(Target::ConfirmNo(row));
+                SettingsOutcome::redraw(true)
+            }
+            _ => SettingsOutcome::unchanged(),
+        }
+    }
+
+    /// The confirm on `row` accepted, when it was armed for an input that
+    /// began at `began`.
+    fn accept_confirm(&mut self, row: RowId, began: Instant) -> SettingsOutcome {
+        let armed = self
+            .confirm
+            .as_ref()
+            .is_some_and(|(confirming, arming)| *confirming == row && arming.is_armed(began));
+        if !armed {
+            return SettingsOutcome::unchanged();
+        }
+        self.confirm = None;
+        let action = match row {
+            RowId::ResetPage(page) => SettingsAction::ResetPage(page),
+            RowId::ResetAll => SettingsAction::ResetAll,
+            RowId::Quit => SettingsAction::Quit,
+            _ => return SettingsOutcome::redraw(true),
+        };
+        SettingsOutcome::action(action)
+    }
+
+    /// Go to a search result's row: its page, scrolled to it, the focus on it.
+    fn open_result(&mut self, index: usize) -> SettingsOutcome {
+        let Some(hit) = self.search_hits.get(index).cloned() else {
+            return SettingsOutcome::unchanged();
+        };
+        self.go_to(hit.page);
+        self.pending_row = Some(hit.spec.id);
+        SettingsOutcome::redraw(true)
+    }
+
+    /// The hotkey a row records.
+    pub(in crate::ui) fn hotkey_target(&self, row: RowId) -> Option<HotkeyTarget> {
+        match row {
+            RowId::StartHotkey => Some(HotkeyTarget::Start),
+            RowId::PutBackHotkey => Some(HotkeyTarget::PutBack),
+            RowId::HiveHotkey(index) => self
+                .model
+                .hive_hotkeys
+                .get(index)
+                .map(|hive| HotkeyTarget::Hive(hive.id.clone())),
+            _ => None,
+        }
+    }
+
+    /// Hand back `edits` as one change named `label`; a second change from the
+    /// `coalesce` row within a moment joins it.
+    pub(in crate::ui) fn commit_edits(
+        &mut self,
+        (edits, label): (Vec<Edit>, Phrase),
+        coalesce: Option<RowId>,
+    ) -> SettingsOutcome {
+        SettingsOutcome::action(SettingsAction::Commit {
+            label,
+            edits,
+            coalesce: coalesce.map(StepRow),
+            announce: false,
+        })
+    }
+
+    fn remove_band_chip(&mut self, index: usize) -> SettingsOutcome {
+        let mut band = self.band_entries();
+        if index >= band.len() || self.band_locked() {
+            return SettingsOutcome::unchanged();
+        }
+        band.remove(index);
+        let chip = self.model.band.get(index).cloned();
+        self.focus = None;
+        let (edits, label) = Self::band_edit(band, copy::STEP_BAND_REMOVED, chip.as_ref());
+        SettingsOutcome::action(SettingsAction::Commit {
+            label,
+            edits,
+            coalesce: None,
+            announce: true,
+        })
+    }
+
+    fn add_band_chip(&mut self, index: usize) -> SettingsOutcome {
+        let Some(choice) = self.model.band_choices.get(index).cloned() else {
+            return SettingsOutcome::unchanged();
+        };
+        if self.band_locked() {
+            return SettingsOutcome::unchanged();
+        }
+        self.band_menu = false;
+        let mut band = self.band_entries();
+        band.push(choice.entry.clone());
+        self.commit_edits(
+            Self::band_edit(band, copy::STEP_BAND_ADDED, Some(&choice)),
+            None,
+        )
+    }
+}

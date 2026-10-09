@@ -1,44 +1,48 @@
-//! The search field's text model: the query, a caret between characters, and
+//! A text field's model: the text, a caret between characters, and
 //! whether everything is selected (Ctrl+A). Typing replaces a selection,
 //! Backspace and Delete remove around the caret, and the arrows, Home and End
 //! move it. Every edit reports whether anything changed, so a key that does
-//! nothing repaints nothing.
+//! nothing repaints nothing. Ctrl+Z takes the last change to the text back,
+//! and a second one puts it again, as a plain text box does.
 
-/// The longest query the field holds, in characters.
+/// The longest text a field holds, in characters.
 const MAXIMUM_CHARACTERS: usize = 256;
 
-/// The search query being edited.
+/// The text being edited.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(super) struct Query {
+pub(in crate::ui) struct TextEdit {
     text: String,
     /// The caret, as a count of characters before it.
     caret: usize,
     all_selected: bool,
+    /// The text and caret before the last change to the text.
+    previous: Option<(String, usize)>,
 }
 
-impl Query {
+impl TextEdit {
     /// A field holding `text`, all of it selected, so typing replaces it.
-    pub(super) fn with_text(text: &str) -> Query {
-        let mut query = Query::default();
+    pub(in crate::ui) fn with_text(text: &str) -> TextEdit {
+        let mut query = TextEdit::default();
         query.insert(text);
         query.select_all();
+        query.previous = None;
         query
     }
 
-    pub(super) fn text(&self) -> &str {
+    pub(in crate::ui) fn text(&self) -> &str {
         &self.text
     }
 
-    pub(super) fn is_empty(&self) -> bool {
+    pub(in crate::ui) fn is_empty(&self) -> bool {
         self.text.is_empty()
     }
 
-    pub(super) fn all_selected(&self) -> bool {
+    pub(in crate::ui) fn all_selected(&self) -> bool {
         self.all_selected && !self.text.is_empty()
     }
 
     /// The text before the caret, for placing it.
-    pub(super) fn before_caret(&self) -> &str {
+    pub(in crate::ui) fn before_caret(&self) -> &str {
         &self.text[..self.byte_index(self.caret)]
     }
 
@@ -54,7 +58,48 @@ impl Query {
     }
 
     /// Replace a selection, then insert `text` at the caret.
-    pub(super) fn insert(&mut self, text: &str) -> bool {
+    pub(in crate::ui) fn insert(&mut self, text: &str) -> bool {
+        self.changing(|edit| edit.insert_text(text))
+    }
+
+    /// Remove the selection, or the character before the caret.
+    pub(in crate::ui) fn backspace(&mut self) -> bool {
+        self.changing(Self::backspace_text)
+    }
+
+    /// Remove the selection, or the character after the caret.
+    pub(in crate::ui) fn delete(&mut self) -> bool {
+        self.changing(Self::delete_text)
+    }
+
+    /// Empty the field.
+    pub(in crate::ui) fn clear(&mut self) -> bool {
+        self.changing(Self::clear_text)
+    }
+
+    /// Take the last change to the text back, or put it again after an undo.
+    pub(in crate::ui) fn undo(&mut self) -> bool {
+        let Some((text, caret)) = self.previous.take() else {
+            return false;
+        };
+        let now = (std::mem::replace(&mut self.text, text), self.caret);
+        self.caret = caret;
+        self.all_selected = false;
+        self.previous = Some(now);
+        true
+    }
+
+    /// Run `edit`, keeping what the text was when it changes it.
+    fn changing(&mut self, edit: impl FnOnce(&mut Self) -> bool) -> bool {
+        let before = (self.text.clone(), self.caret);
+        let changed = edit(self);
+        if changed && self.text != before.0 {
+            self.previous = Some(before);
+        }
+        changed
+    }
+
+    fn insert_text(&mut self, text: &str) -> bool {
         let room =
             MAXIMUM_CHARACTERS.saturating_sub(if self.all_selected { 0 } else { self.length() });
         let inserted: String = text
@@ -76,10 +121,9 @@ impl Query {
         true
     }
 
-    /// Remove the selection, or the character before the caret.
-    pub(super) fn backspace(&mut self) -> bool {
+    fn backspace_text(&mut self) -> bool {
         if self.all_selected() {
-            return self.clear();
+            return self.clear_text();
         }
         if self.caret == 0 {
             return false;
@@ -91,10 +135,9 @@ impl Query {
         true
     }
 
-    /// Remove the selection, or the character after the caret.
-    pub(super) fn delete(&mut self) -> bool {
+    fn delete_text(&mut self) -> bool {
         if self.all_selected() {
-            return self.clear();
+            return self.clear_text();
         }
         if self.caret >= self.length() {
             return false;
@@ -107,7 +150,7 @@ impl Query {
 
     /// Move the caret by `step` characters, or to an end; a move ends a
     /// selection at the side it moves toward.
-    pub(super) fn move_caret(&mut self, step: isize) -> bool {
+    pub(in crate::ui) fn move_caret(&mut self, step: isize) -> bool {
         let length = self.length();
         let target = if self.all_selected() {
             if step < 0 { 0 } else { length }
@@ -120,25 +163,26 @@ impl Query {
         changed
     }
 
-    pub(super) fn caret_to_start(&mut self) -> bool {
+    pub(in crate::ui) fn caret_to_start(&mut self) -> bool {
         self.move_caret(isize::MIN / 2)
     }
 
-    pub(super) fn caret_to_end(&mut self) -> bool {
+    pub(in crate::ui) fn caret_to_end(&mut self) -> bool {
         self.move_caret(isize::MAX / 2)
     }
 
-    pub(super) fn select_all(&mut self) -> bool {
+    pub(in crate::ui) fn select_all(&mut self) -> bool {
         let changed = !self.all_selected() && !self.text.is_empty();
         self.all_selected = true;
         self.caret = self.length();
         changed
     }
 
-    /// Empty the field.
-    pub(super) fn clear(&mut self) -> bool {
+    fn clear_text(&mut self) -> bool {
         let changed = !self.text.is_empty();
-        *self = Query::default();
+        self.text.clear();
+        self.caret = 0;
+        self.all_selected = false;
         changed
     }
 }
@@ -149,12 +193,27 @@ impl Query {
 
 #[cfg(test)]
 mod tests {
-    use super::Query;
+    use super::TextEdit;
 
-    fn typed(text: &str) -> Query {
-        let mut query = Query::default();
+    fn typed(text: &str) -> TextEdit {
+        let mut query = TextEdit::default();
         query.insert(text);
         query
+    }
+
+    #[test]
+    fn undo_takes_the_last_change_back_and_a_second_puts_it_again() {
+        let mut query = typed("cat");
+        assert!(query.backspace());
+        assert_eq!(query.text(), "ca");
+        assert!(query.undo());
+        assert_eq!(query.text(), "cat");
+        assert!(query.undo());
+        assert_eq!(query.text(), "ca");
+        assert!(
+            !TextEdit::with_text("40").undo(),
+            "a field opens with nothing to undo"
+        );
     }
 
     #[test]
@@ -188,7 +247,7 @@ mod tests {
 
     #[test]
     fn a_backspace_on_an_empty_query_changes_nothing() {
-        let mut query = Query::default();
+        let mut query = TextEdit::default();
         assert!(!query.backspace());
         assert!(!query.delete());
         assert!(!query.select_all());

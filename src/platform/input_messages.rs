@@ -2,6 +2,9 @@
 //! going down and up, and typed characters, each decoded into the safe input
 //! vocabulary and handed to the event handler.
 
+// -- Std Imports --
+use std::cell::Cell;
+
 // -- Windows Imports --
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -10,11 +13,19 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 // -- Crate Imports --
 use super::input::KeyEvent;
+use super::key_capture::handle_captured_key;
 use super::key_decode::{decode_key_down, decode_key_up, decode_system_key_down};
 use super::message_loop::with_current_handler;
 use super::mouse_decode::{decode_mouse_message, is_mouse_message};
 use super::window::WindowHandle;
-use super::window_state::release_mouse_capture;
+use super::window_roles::WindowRole;
+use super::window_state::{release_mouse_capture, window_role};
+
+thread_local! {
+    /// The first half of a character past the basic plane, until its second
+    /// half arrives.
+    static PENDING_HIGH_SURROGATE: Cell<Option<u32>> = const { Cell::new(None) };
+}
 
 /// Answer `message` when it is input, or `None` to leave it to the other arms.
 pub(super) fn handle_input_message(
@@ -23,6 +34,9 @@ pub(super) fn handle_input_message(
     wparam: WPARAM,
     lparam: LPARAM,
 ) -> Option<LRESULT> {
+    if let Some(result) = handle_captured_key(window, message, wparam, lparam) {
+        return Some(result);
+    }
     if is_mouse_message(message) {
         let decoded = decode_mouse_message(window, message, wparam, lparam);
         if let Some(event) = decoded.event {
@@ -41,7 +55,11 @@ pub(super) fn handle_input_message(
         WM_KEYDOWN => decode_key_down(wparam.0 as u16, lparam.0),
         // Every Alt chord this does not take keeps its default, so Alt+F4 still
         // closes.
-        WM_SYSKEYDOWN => decode_system_key_down(wparam.0 as u16, lparam.0),
+        WM_SYSKEYDOWN => decode_system_key_down(
+            wparam.0 as u16,
+            lparam.0,
+            window_role(window) == Some(WindowRole::Settings),
+        ),
         WM_KEYUP => decode_key_up(wparam.0 as u16),
         WM_CHAR => {
             deliver_typed_character(window, wparam);
@@ -67,19 +85,71 @@ pub(super) fn handle_input_message(
 /// emits a `WM_CHAR` for Enter, Esc, Backspace, Tab, and every Ctrl+letter chord,
 /// whose code units are C0 controls (< 0x20) or DEL (0x7F). Those keys are
 /// commands handled on `WM_KEYDOWN`, so letting them through would corrupt the
-/// query the moment one is pressed. A lone surrogate decodes to `None` and is
-/// dropped.
+/// query the moment one is pressed. A character past the basic plane arrives
+/// as two surrogates, one message each: the first waits for the second.
 fn deliver_typed_character(window: HWND, wparam: WPARAM) {
     let code_unit = wparam.0 as u32;
     if code_unit < 0x20 || code_unit == 0x7F {
         return;
     }
-    if let Some(character) = char::from_u32(code_unit) {
+    let pending = PENDING_HIGH_SURROGATE.with(|pending| pending.take());
+    if let Some(character) = assemble_character(pending, code_unit, &mut |high| {
+        PENDING_HIGH_SURROGATE.with(|pending| pending.set(Some(high)));
+    }) {
         with_current_handler(|handler| {
             handler.on_key_input(
                 WindowHandle::from_raw(window),
                 KeyEvent::Character(character),
             );
         });
+    }
+}
+
+/// The character `code_unit` completes, given the high surrogate `pending`
+/// before it. A high surrogate is handed to `keep` to wait for its pair; a
+/// low one with no high before it is dropped, as is a high one left waiting
+/// when anything else arrives.
+fn assemble_character(
+    pending: Option<u32>,
+    code_unit: u32,
+    keep: &mut dyn FnMut(u32),
+) -> Option<char> {
+    match code_unit {
+        0xD800..=0xDBFF => {
+            keep(code_unit);
+            None
+        }
+        0xDC00..=0xDFFF => {
+            let high = pending?;
+            char::from_u32(0x10000 + ((high - 0xD800) << 10) + (code_unit - 0xDC00))
+        }
+        _ => char::from_u32(code_unit),
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::assemble_character;
+
+    fn assembled(pending: Option<u32>, code_unit: u32) -> (Option<char>, Option<u32>) {
+        let mut kept = None;
+        let character = assemble_character(pending, code_unit, &mut |high| kept = Some(high));
+        (character, kept)
+    }
+
+    #[test]
+    fn a_surrogate_pair_makes_one_character() {
+        assert_eq!(assembled(None, 0xD83D), (None, Some(0xD83D)));
+        assert_eq!(assembled(Some(0xD83D), 0xDE00), (Some('\u{1F600}'), None));
+    }
+
+    #[test]
+    fn a_lone_low_surrogate_is_dropped_and_a_lone_high_one_gives_way() {
+        assert_eq!(assembled(None, 0xDE00), (None, None));
+        assert_eq!(assembled(Some(0xD83D), u32::from('a')), (Some('a'), None));
     }
 }

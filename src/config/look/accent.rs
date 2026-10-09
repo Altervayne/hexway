@@ -54,6 +54,12 @@ impl AccentSeed {
         parse_token(raw_value, &CuratedAccent::TOKENS, EXPECTED_ACCENT).map(AccentSeed::Curated)
     }
 
+    /// A custom colour typed as `#RRGGBB` or `RRGGBB`, in either case.
+    pub fn parse_custom(text: &str) -> Option<AccentSeed> {
+        let text = text.trim();
+        parse_hex_colour(text.strip_prefix('#').unwrap_or(text))
+    }
+
     /// The canonical text: a curated token, or `#RRGGBB` in uppercase.
     pub fn canonical_text(self) -> String {
         match self {

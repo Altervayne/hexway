@@ -5,7 +5,7 @@
 
 // -- Crate Imports --
 use super::super::Start;
-use super::super::query::Query;
+use crate::ui::controls::TextEdit;
 use super::{NameField, NameSubject};
 use crate::config::{ItemAddress, LayoutEdit, PageAddress, StartItem};
 
@@ -23,7 +23,7 @@ impl Start {
         };
         self.arrange.name = Some(NameField {
             subject,
-            text: Query::with_text(&original),
+            text: TextEdit::with_text(&original),
             original,
         });
         self.arrange.menu = None;

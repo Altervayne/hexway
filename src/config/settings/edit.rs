@@ -1,4 +1,4 @@
-//! Setting a key in `settings.ini`, and the typed look edits that set one. A set
+//! Setting a key in `settings.ini`, and why an edit can be refused. A set
 //! replaces one line or inserts one, so every other line of the file (comments,
 //! blanks, unknown keys and sections, faulty records, duplicates, values the
 //! resolver clamps) survives a save exactly as the person wrote it.
@@ -7,64 +7,9 @@
 use std::fmt::{self, Display, Formatter};
 
 // -- Crate Imports --
-use super::operation::StoreOperation;
 use crate::config::decode::DecodedLine;
 use crate::config::ini::IniDocument;
-use crate::config::look::{BarForm, BarStyle, LookPreset, SettingKey};
 use crate::config::record_span::RecordHealth;
-
-// ########
-// # Edit #
-// ########
-
-/// One change the app can make, as a typed value. Its text is canonical:
-/// tokens are written lowercase.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Edit {
-    Preset(LookPreset),
-    Form(BarForm),
-    BarStyle(BarStyle),
-    /// Whether drags outside Start's edit mode do nothing.
-    LockLayout(bool),
-}
-
-impl Edit {
-    /// The key the edit sets.
-    pub fn key(self) -> SettingKey {
-        match self {
-            Edit::Preset(_) => SettingKey::Preset,
-            Edit::Form(_) => SettingKey::Form,
-            Edit::BarStyle(_) => SettingKey::BarStyle,
-            Edit::LockLayout(_) => SettingKey::StartLockLayout,
-        }
-    }
-
-    /// The edit as the store operation that makes it.
-    pub fn operation(self) -> StoreOperation {
-        let key = self.key();
-        StoreOperation::SetKey {
-            section: key.section().to_owned(),
-            key: key.name().to_owned(),
-            value: self.value_text().to_owned(),
-        }
-    }
-
-    /// The value as written to the file.
-    fn value_text(self) -> &'static str {
-        match self {
-            Edit::Preset(preset) => preset.token(),
-            Edit::Form(form) => form.token(),
-            Edit::BarStyle(style) => style.token(),
-            Edit::LockLayout(locked) => {
-                if locked {
-                    "true"
-                } else {
-                    "false"
-                }
-            }
-        }
-    }
-}
 
 /// Why an edit was not applied. The change is then not made at all.
 #[derive(Clone, Debug, PartialEq, Eq)]

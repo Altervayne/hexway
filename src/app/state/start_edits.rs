@@ -19,7 +19,7 @@ use crate::ui::Landing;
 impl AppState {
     /// Commit one layout edit Start asked for.
     pub(super) fn commit_layout_edit(&mut self, edit: LayoutEdit) {
-        let held = self.start_history.held_ids();
+        let held = self.held_ids();
         let apps = &self.apps;
         let arranged = arrange(
             self.settings.session.store().start(),

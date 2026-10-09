@@ -132,6 +132,7 @@ impl AppState {
             starting: landing.is_some(),
             children: Vec::new(),
             hive_tab: None,
+            own: false,
             hive: Some(HiveFace {
                 monogram,
                 color: hive.appearance.color.clone(),

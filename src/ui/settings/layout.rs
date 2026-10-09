@@ -1,0 +1,219 @@
+//! The content of a page, laid out: the save-refusal band, the title, each
+//! group's header and card, and each row in it. A search replaces the page
+//! with its results, by page. Positions are in window DIPs across, and down
+//! from the top of the content, before it scrolls. Measuring is injected, so the layout is tested without a device.
+
+// -- Crate Imports --
+use super::content::RowText;
+use super::copy;
+use super::geometry::PAGE_PADDING;
+use super::model::SettingsModel;
+use super::pages::Page;
+use super::results_layout::lay_out_results;
+use super::row_layout::lay_out_row;
+use super::rows::{RowId, RowSpec, page_rows};
+use super::search::SearchHit;
+use crate::render::{LogicalRect, TextStyle};
+use crate::ui::controls::wrap;
+use crate::ui::copy::Phrase;
+
+const TITLE_HEIGHT: f32 = 28.0;
+pub(in crate::ui) const GROUP_HEIGHT: f32 = 32.0;
+pub(in crate::ui) const GROUP_GAP: f32 = 16.0;
+const BANNER_LINE: f32 = 16.0;
+
+/// One laid-out row.
+#[derive(Clone, Debug, PartialEq)]
+pub(in crate::ui) struct RowLayout {
+    pub(in crate::ui) spec: RowSpec,
+    pub(in crate::ui) text: RowText,
+    pub(in crate::ui) bounds: LogicalRect,
+    /// The label's line; the help lines follow under it.
+    pub(in crate::ui) label_box: LogicalRect,
+    pub(in crate::ui) help_lines: Vec<String>,
+    pub(in crate::ui) control: LogicalRect,
+    pub(in crate::ui) reset: Option<LogicalRect>,
+    /// Whether a separator rule sits above it in its card.
+    pub(in crate::ui) separated: bool,
+}
+
+/// One piece of laid-out content.
+#[derive(Clone, Debug, PartialEq)]
+pub(in crate::ui) enum Block {
+    /// Saving is refused: the band at the top of every page.
+    Banner {
+        bounds: LogicalRect,
+        lines: Vec<String>,
+    },
+    Title {
+        bounds: LogicalRect,
+        text: String,
+    },
+    Group {
+        bounds: LogicalRect,
+        title: String,
+    },
+    Card {
+        bounds: LogicalRect,
+    },
+    Row(RowLayout),
+    /// A search result: the row it leads to.
+    Result {
+        bounds: LogicalRect,
+        index: usize,
+        hit: SearchHit,
+    },
+    /// A search that found nothing.
+    Nothing {
+        bounds: LogicalRect,
+        text: String,
+    },
+}
+
+/// What a page or a search lays out to.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(in crate::ui) struct ContentLayout {
+    pub(in crate::ui) blocks: Vec<Block>,
+    pub(in crate::ui) height: f32,
+}
+
+impl ContentLayout {
+    /// The laid-out row `id`, if the content holds it.
+    pub(in crate::ui) fn row(&self, id: RowId) -> Option<&RowLayout> {
+        self.blocks.iter().find_map(|block| match block {
+            Block::Row(row) if row.spec.id == id => Some(row),
+            _ => None,
+        })
+    }
+}
+
+/// What the layout reads besides the model.
+pub(in crate::ui) struct LayoutInput<'a> {
+    pub(in crate::ui) model: &'a SettingsModel,
+    pub(in crate::ui) page: Page,
+    /// The search's results, while a search runs.
+    pub(in crate::ui) search: Option<(&'a str, &'a [SearchHit])>,
+    pub(in crate::ui) column_left: f32,
+    pub(in crate::ui) column_width: f32,
+    /// The row whose inline confirm is open, and a refusal shown under a row.
+    pub(in crate::ui) confirming: Option<RowId>,
+    pub(in crate::ui) note: Option<(RowId, &'a Phrase)>,
+    /// The row whose shortcut is being recorded.
+    pub(in crate::ui) recording: Option<RowId>,
+    /// Whether the band's "+ Add" menu is open.
+    pub(in crate::ui) band_menu: bool,
+    pub(in crate::ui) measure: &'a dyn Fn(&str, TextStyle) -> f32,
+}
+
+/// Lay out the content `input` describes.
+pub(in crate::ui) fn lay_out(input: &LayoutInput<'_>) -> ContentLayout {
+    let mut layout = ContentLayout::default();
+    let left = input.column_left;
+    let right = left + input.column_width;
+    let mut y = PAGE_PADDING;
+    if let Some(refusal) = &input.model.save_refusal {
+        let measure = |text: &str| (input.measure)(text, TextStyle::Caption);
+        let lines = wrap(
+            &measure,
+            &refusal.text(),
+            (input.column_width - 48.0).max(80.0),
+        );
+        let height = (16.0 + lines.len() as f32 * BANNER_LINE).max(40.0);
+        layout.blocks.push(Block::Banner {
+            bounds: rect(left, y, right, y + height),
+            lines,
+        });
+        y += height + 16.0;
+    }
+    let title = match input.search {
+        Some(_) => copy::SEARCH_TITLE.to_owned(),
+        None => input.page.name().to_owned(),
+    };
+    layout.blocks.push(Block::Title {
+        bounds: rect(left, y, right, y + TITLE_HEIGHT),
+        text: title,
+    });
+    y += TITLE_HEIGHT + 16.0;
+    y = match input.search {
+        Some((query, hits)) => lay_out_results(&mut layout, input, query, hits, y),
+        None => lay_out_page(&mut layout, input, y),
+    };
+    layout.height = y + PAGE_PADDING;
+    layout
+}
+
+/// A page's groups and rows.
+fn lay_out_page(layout: &mut ContentLayout, input: &LayoutInput<'_>, mut y: f32) -> f32 {
+    let mut specs: Vec<RowSpec> = page_rows(input.page).to_vec();
+    if input.page == Page::Keyboard {
+        specs.extend(
+            (0..input.model.hive_hotkeys.len())
+                .filter_map(|index| super::rows::spec_of(RowId::HiveHotkey(index))),
+        );
+    }
+    let mut group: Option<&str> = None;
+    let mut card_top = y;
+    let mut first = true;
+    for spec in specs {
+        if group != Some(spec.group) {
+            if group.is_some() {
+                close_card(layout, input, card_top, y);
+                y += GROUP_GAP;
+            }
+            group = Some(spec.group);
+            layout.blocks.push(Block::Group {
+                bounds: rect(
+                    input.column_left,
+                    y,
+                    input.column_left + input.column_width,
+                    y + GROUP_HEIGHT,
+                ),
+                title: spec.group.to_owned(),
+            });
+            y += GROUP_HEIGHT;
+            card_top = y;
+            first = true;
+        }
+        let row = lay_out_row(input, spec, y, !first);
+        y = row.bounds.bottom;
+        layout.blocks.push(Block::Row(row));
+        first = false;
+    }
+    if group.is_some() {
+        close_card(layout, input, card_top, y);
+    }
+    y
+}
+
+/// Put the card behind the rows from `top` to `bottom`, under them in
+/// drawing order.
+pub(in crate::ui) fn close_card(
+    layout: &mut ContentLayout,
+    input: &LayoutInput<'_>,
+    top: f32,
+    bottom: f32,
+) {
+    let card = Block::Card {
+        bounds: rect(
+            input.column_left,
+            top,
+            input.column_left + input.column_width,
+            bottom,
+        ),
+    };
+    let first_row = layout
+        .blocks
+        .iter()
+        .rposition(|block| matches!(block, Block::Group { .. }))
+        .map_or(0, |index| index + 1);
+    layout.blocks.insert(first_row, card);
+}
+
+pub(in crate::ui) fn rect(left: f32, top: f32, right: f32, bottom: f32) -> LogicalRect {
+    LogicalRect {
+        left,
+        top,
+        right,
+        bottom,
+    }
+}

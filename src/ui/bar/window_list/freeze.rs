@@ -144,6 +144,7 @@ mod tests {
             children: Vec::new(),
             hive: None,
             hive_tab: None,
+            own: false,
         }
     }
 

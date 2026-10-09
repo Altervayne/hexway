@@ -17,7 +17,11 @@ use crate::config::records::{header_parent, is_record_name};
 
 /// The operations that walk `step` the way `direction` says on `store`, each
 /// checked against the file as the operations before it leave it.
-pub fn plan_step(step: &Step, store: &SettingsStore, direction: StepDirection) -> StepPlan {
+pub fn plan_step<Label>(
+    step: &Step<Label>,
+    store: &SettingsStore,
+    direction: StepDirection,
+) -> StepPlan {
     let mut plan = StepPlan::default();
     let mut editor = store.editor();
     let changes: Vec<&Change> = match direction {

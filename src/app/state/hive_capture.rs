@@ -77,7 +77,7 @@ impl AppState {
         capture: impl FnOnce(CaptureContext<'_>) -> Result,
     ) -> Result {
         let seen: Vec<SeenScreen> = screens.iter().map(HiveScreen::seen).collect();
-        let held = self.windows.bar_history.held_ids();
+        let held = self.held_ids();
         let saved = utc_stamp(
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)

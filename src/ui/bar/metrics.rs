@@ -133,7 +133,7 @@ pub(super) fn footprint(kind: ModuleKind, spec: &BarSpec, compact: bool) -> Opti
         ModuleKind::Telemetry if horizontal => 140.0,
         ModuleKind::Telemetry if spec.is_wide() => 56.0,
         ModuleKind::Telemetry => 76.0,
-        ModuleKind::Clock if horizontal => match (spec.is_islands(), console) {
+        ModuleKind::Clock if horizontal => match (spec.is_islands(), spec.shows_seconds()) {
             (true, true) => 148.0,
             (true, false) => 120.0,
             (false, true) => 88.0,

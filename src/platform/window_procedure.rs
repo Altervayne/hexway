@@ -10,29 +10,34 @@
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{BeginPaint, EndPaint, PAINTSTRUCT};
 use windows::Win32::UI::WindowsAndMessaging::{
-    DefWindowProcW, GWLP_USERDATA, GetWindowLongPtrW, SC_CLOSE, SC_KEYMENU, SWP_NOACTIVATE,
-    SWP_NOZORDER, SetWindowLongPtrW, SetWindowPos, WA_INACTIVE, WM_ACTIVATE, WM_CLOSE,
-    WM_DISPLAYCHANGE, WM_DPICHANGED, WM_ENDSESSION, WM_HOTKEY, WM_NCDESTROY, WM_PAINT,
-    WM_QUERYENDSESSION, WM_SETTINGCHANGE, WM_SIZE, WM_SYSCOMMAND, WM_TIMER, WM_WINDOWPOSCHANGED,
+    DefWindowProcW, GWLP_USERDATA, GetWindowLongPtrW, SC_CLOSE, SC_KEYMENU, SIZE_MINIMIZED,
+    SWP_NOACTIVATE, SWP_NOZORDER, SetWindowLongPtrW, SetWindowPos, WM_ACTIVATE, WM_CLOSE,
+    WM_DISPLAYCHANGE, WM_DPICHANGED, WM_ENDSESSION, WM_HOTKEY, WM_MOUSEACTIVATE, WM_NCDESTROY,
+    WM_PAINT, WM_QUERYENDSESSION, WM_SETTINGCHANGE, WM_SIZE, WM_SYSCOMMAND, WM_TIMER,
+    WM_WINDOWPOSCHANGED,
 };
 
 // -- Crate Imports --
+use super::activation_messages::handle_activation;
 use super::appbar::{handle_appbar_callback, handle_appbar_reassert, report_appbar_moved};
 use super::deferred_operation::run_deferred_operations;
 use super::foreign::{is_shell_hook, receive_shell_hook};
-use super::held_chord::{forget_hotkey_chord, note_hotkey_chord};
+use super::held_chord::note_hotkey_chord;
 use super::hotkey::{START_HOTKEY_ID, note_numbered_hotkey, numbered_hotkey};
 use super::input_messages::handle_input_message;
 use super::message_loop::{CloseSource, with_current_handler};
 use super::motion_settings::is_animation_setting;
+use super::mouse_activation::answer_mouse_activate;
 use super::reserved_messages::{
     APPBAR_CALLBACK_MESSAGE, APPBAR_REASSERT_MESSAGE, DEFERRED_OPERATION_MESSAGE,
     SHELL_CHANGE_MESSAGE, WATCH_SIGNAL_MESSAGE, WORKER_MESSAGE,
 };
 use super::session_end::run_session_end_action;
 use super::shell_change::release_shell_change;
+use super::single_instance::{is_show_settings, remove_started_mark};
 use super::system_event::{SystemEvent, is_taskbar_created, note_system_event};
 use super::window::{PhysicalSize, TimerId, WindowHandle};
+use super::window_frame::handle_settings_message;
 use super::window_roles::WindowRole;
 use super::window_state::{WindowState, is_host_window, window_role};
 use super::worker_wakeup::WorkerMessage;
@@ -47,6 +52,16 @@ pub(super) extern "system" fn window_procedure(
     wparam: WPARAM,
     lparam: LPARAM,
 ) -> LRESULT {
+    if window_role(window) == Some(WindowRole::Settings) {
+        if let Some(result) = handle_settings_message(window, message, wparam, lparam) {
+            return result;
+        }
+    }
+    if message == WM_MOUSEACTIVATE {
+        if let Some(result) = answer_mouse_activate(window) {
+            return result;
+        }
+    }
     if let Some(result) = handle_input_message(window, message, wparam, lparam) {
         return result;
     }
@@ -72,6 +87,9 @@ pub(super) extern "system" fn window_procedure(
             });
             LRESULT(0)
         }
+        // A minimized window reports an empty client: nothing to resize to. The
+        // restore's own `WM_SIZE` brings the real size back.
+        WM_SIZE if wparam.0 as u32 == SIZE_MINIMIZED => LRESULT(0),
         WM_SIZE => {
             // `lparam` low/high words carry the new client width/height (physical).
             let physical_size = PhysicalSize {
@@ -84,36 +102,7 @@ pub(super) extern "system" fn window_procedure(
             LRESULT(0)
         }
         WM_ACTIVATE => {
-            // The low word of `wparam` is the activation state: WA_INACTIVE means
-            // this window is losing activation, WA_ACTIVE/WA_CLICKACTIVE that it is
-            // gaining it. The high word (a minimize flag) is irrelevant here.
-            let becoming_active = (wparam.0 & 0xFFFF) as u32 != WA_INACTIVE;
-            // `lparam` carries the *other* window in the swap: the one being
-            // deactivated when we activate, or activated when we deactivate. It is
-            // null when activation crosses to no window (or none we can name), so a
-            // null handle surfaces as `None` rather than a bogus zero handle.
-            let other_window = HWND(lparam.0 as *mut core::ffi::c_void);
-            let other = if other_window.0.is_null() {
-                None
-            } else {
-                Some(WindowHandle::from_raw(other_window))
-            };
-            // A loss that arrives while a handler call is on the stack would be
-            // dropped with the call below; the pending event outlives it.
-            if !becoming_active && window_role(window) == Some(WindowRole::Popup) {
-                forget_hotkey_chord();
-                note_system_event(SystemEvent::PopupDeactivated);
-            }
-            if !becoming_active && window_role(window) == Some(WindowRole::Flyout) {
-                note_system_event(SystemEvent::FlyoutDeactivated);
-            }
-            with_current_handler(|handler| {
-                handler.on_activation_changed(
-                    WindowHandle::from_raw(window),
-                    becoming_active,
-                    other,
-                );
-            });
+            handle_activation(window, wparam, lparam);
             LRESULT(0)
         }
         WORKER_MESSAGE => {
@@ -134,7 +123,7 @@ pub(super) extern "system" fn window_procedure(
             handle_appbar_reassert(window);
             LRESULT(0)
         }
-        WATCH_SIGNAL_MESSAGE => match SystemEvent::from_bit(wparam.0 as u16) {
+        WATCH_SIGNAL_MESSAGE => match SystemEvent::from_bit(wparam.0 as u32) {
             Some(event) => receive_system_broadcast(window, event, message, wparam, lparam),
             None => LRESULT(0),
         },
@@ -206,6 +195,7 @@ pub(super) extern "system" fn window_procedure(
             LRESULT(0)
         }
         WM_NCDESTROY => {
+            remove_started_mark(window);
             free_window_state(window);
             // SAFETY: default processing for the final lifetime message.
             unsafe { DefWindowProcW(window, message, wparam, lparam) }
@@ -251,6 +241,13 @@ pub(super) extern "system" fn window_procedure(
             receive_shell_hook(wparam.0, lparam);
             LRESULT(0)
         }
+        message if is_show_settings(message) => receive_system_broadcast(
+            window,
+            SystemEvent::SettingsRequested,
+            message,
+            wparam,
+            lparam,
+        ),
         message if is_taskbar_created(message) => {
             receive_system_broadcast(window, SystemEvent::ShellRestarted, message, wparam, lparam)
         }

@@ -26,6 +26,10 @@ impl WindowEventHandler for AppState {
             self.draw_start_now();
             return;
         }
+        if self.is_settings_window(window) {
+            self.draw_settings_now();
+            return;
+        }
         if window == self.runs.chip.handle {
             self.redraw_run_chip();
             return;
@@ -99,15 +103,20 @@ impl WindowEventHandler for AppState {
             self.on_chip_mouse_input(event);
         } else if window == self.flyout.handle {
             self.on_flyout_mouse_input(event);
+        } else if self.is_settings_window(window) {
+            self.on_settings_mouse_input(event);
         }
     }
 
     fn on_key_input(&mut self, window: WindowHandle, event: KeyEvent) {
-        // Only Start takes focus; a stray key for any other window is ignored.
+        // Only Start, the window list surface and the settings window take
+        // focus; a stray key for any other window is ignored.
         if window == self.start.handle && self.start.visible {
             self.on_start_key(event);
         } else if window == self.flyout.handle && self.flyout.visible {
             self.on_flyout_key(event);
+        } else if self.is_settings_window(window) {
+            self.on_settings_key(event);
         }
     }
 
@@ -152,12 +161,17 @@ impl WindowEventHandler for AppState {
                 self.close_start(true);
             }
             CloseAction::CloseFlyout => self.close_flyout(true),
+            CloseAction::CloseSettings => self.close_settings(),
             CloseAction::Ignore => {}
             CloseAction::Exit => request_exit(),
         }
     }
 
     fn on_resize(&mut self, window: WindowHandle, physical_size: PhysicalSize, dpi: u32) {
+        if self.is_settings_window(window) {
+            self.on_settings_resize(physical_size, dpi);
+            return;
+        }
         // Start and its shadow are placed and sized at each open; a resize that
         // reaches them outside one only follows the window.
         if window == self.start.handle || window == self.start.shadow_handle {

@@ -20,6 +20,7 @@ use super::hive_state::HiveState;
 use super::imagery::IconState;
 use super::live_settings::{LiveSettings, StartupSettings};
 use super::runs::Runs;
+use super::settings_window::SettingsApp;
 use super::start_instance::StartInstance;
 use super::timers::{CLOCK_TICK, CLOCK_TIMER};
 use super::unmatched_monitors::unmatched_monitor_report;
@@ -27,19 +28,23 @@ use super::window_tracking::WindowTracking;
 use crate::app::workers::WorkerSupervisor;
 use crate::config::{History, SystemIdSource};
 use crate::error::Error;
-use crate::platform::{Monitor, ShellChangeRegistration, create_host_window};
+use crate::platform::{Monitor, ShellChangeRegistration, Window};
 use crate::render::{MotionScale, RenderDevice};
 
 impl AppState {
     /// Build the application state and its bars from the loaded settings, each
-    /// bar hidden until `start` draws it. A monitor section naming no connected
-    /// monitor is reported with the connected device names.
-    pub fn new(monitors: Vec<Monitor>, startup: StartupSettings) -> Result<AppState, Error> {
+    /// bar hidden until `start` draws it, around `host`, made first. A monitor
+    /// section naming no connected monitor is reported with the connected device
+    /// names.
+    pub fn new(
+        host: Window,
+        monitors: Vec<Monitor>,
+        startup: StartupSettings,
+    ) -> Result<AppState, Error> {
         if monitors.is_empty() {
             return Err(crate::platform::Error::NoMonitorsAvailable.into());
         }
 
-        let host = create_host_window()?;
         let render_device = RenderDevice::new()?;
 
         if let Some(report) = unmatched_monitor_report(&startup.config_file, &monitors) {
@@ -76,6 +81,7 @@ impl AppState {
             caret_blink: None,
             pasted_text: Rc::new(RefCell::new(None)),
             hotkey_failure: None,
+            hotkey_retry: Default::default(),
             start_history: History::new(),
             record_ids: SystemIdSource::new(),
             apps: InstalledApps::default(),
@@ -88,6 +94,7 @@ impl AppState {
             windows: WindowTracking::default(),
             hives: HiveState::default(),
             flyout,
+            settings_app: SettingsApp::default(),
             workers: WorkerSupervisor::new(),
             hotkey: None,
             shell_change: None,
@@ -98,8 +105,9 @@ impl AppState {
     }
 
     /// Draw every bar, each showing with its first frame, start the clock on the
-    /// host, read the motion settings, and register the Start hotkey. Call
-    /// before the message loop.
+    /// host, and read the motion settings. Call before the message loop; the
+    /// hotkeys register in `after_started`, once this Hexway is the one that
+    /// stays.
     pub fn start(&mut self) -> Result<(), Error> {
         for index in 0..self.bars.len() {
             self.draw_bar_now(index);
@@ -108,8 +116,6 @@ impl AppState {
             .handle()
             .start_interval_timer(CLOCK_TIMER, CLOCK_TICK)?;
         self.read_motion_settings();
-        self.sync_start_hotkey();
-        self.sync_hive_hotkeys();
         self.shell_change = ShellChangeRegistration::register(self.host.handle());
         if self.shell_change.is_none() {
             eprintln!("hexway: installs and removals reach All apps when Start next opens");

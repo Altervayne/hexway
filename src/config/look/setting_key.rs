@@ -1,18 +1,20 @@
 //! One key of a singleton section, named for locks and edits: the look and
-//! colours, `[start]`, `[window_list]` and `[hives]`. Both files read every one
+//! colours, `[start]`, `[window_list]`, `[hives]`, `[clock]` and `[monitoring]`. Both files read every one
 //! of them through the same key table, so a key is spelled once.
 
 // -- Crate Imports --
 use super::look_keys::{
     KEY_ACCENT, KEY_BAND, KEY_BAR_STYLE, KEY_DETAILS, KEY_FORM, KEY_HOTKEY, KEY_LOCK_LAYOUT,
-    KEY_PRESET, KEY_START_STYLE, KEY_THICKNESS, KEY_WIDTH, SECTION_COLORS, SECTION_LOOK,
-    SECTION_START,
+    KEY_MOTION, KEY_PRESET, KEY_START_STYLE, KEY_THICKNESS, KEY_WIDTH, SECTION_COLORS,
+    SECTION_LOOK, SECTION_START,
 };
+use super::status_keys::{KEY_SAMPLE_INTERVAL, KEY_SECONDS, SECTION_CLOCK, SECTION_MONITORING};
 use crate::config::hives::{
     KEY_DEFAULT_MODE, KEY_MEMBER_TABS, KEY_OUTLINES, KEY_PUT_BACK_HOTKEY, SECTION_HIVES,
 };
 use crate::config::windows::{
-    KEY_BUTTONS, KEY_EXPAND_WINDOWS, KEY_GROUPING, KEY_SCOPE, KEY_SHOW_PINS, SECTION_WINDOW_LIST,
+    KEY_BUTTONS, KEY_EXPAND_WINDOWS, KEY_GROUPING, KEY_PREVIEW_DELAY, KEY_PREVIEWS, KEY_SCOPE,
+    KEY_SHOW_PINS, SECTION_WINDOW_LIST,
 };
 
 /// One singleton key.
@@ -38,11 +40,16 @@ pub enum SettingKey {
     HiveMemberTabs,
     HiveOutlines,
     HivePutBackHotkey,
+    Motion,
+    WindowPreviews,
+    PreviewDelay,
+    ClockSeconds,
+    SampleInterval,
 }
 
 impl SettingKey {
     /// Every key, for the locks `config.ini` sets.
-    pub(in crate::config) const ALL: [SettingKey; 20] = [
+    pub const ALL: [SettingKey; 25] = [
         SettingKey::Preset,
         SettingKey::Form,
         SettingKey::BarStyle,
@@ -63,6 +70,11 @@ impl SettingKey {
         SettingKey::HiveMemberTabs,
         SettingKey::HiveOutlines,
         SettingKey::HivePutBackHotkey,
+        SettingKey::Motion,
+        SettingKey::WindowPreviews,
+        SettingKey::PreviewDelay,
+        SettingKey::ClockSeconds,
+        SettingKey::SampleInterval,
     ];
 
     /// The section the key lives in.
@@ -76,7 +88,11 @@ impl SettingKey {
             | SettingKey::WindowGrouping
             | SettingKey::WindowShowPins
             | SettingKey::WindowScope
-            | SettingKey::WindowExpand => SECTION_WINDOW_LIST,
+            | SettingKey::WindowExpand
+            | SettingKey::WindowPreviews
+            | SettingKey::PreviewDelay => SECTION_WINDOW_LIST,
+            SettingKey::ClockSeconds => SECTION_CLOCK,
+            SettingKey::SampleInterval => SECTION_MONITORING,
             SettingKey::HiveDefaultMode
             | SettingKey::HiveMemberTabs
             | SettingKey::HiveOutlines
@@ -108,6 +124,11 @@ impl SettingKey {
             SettingKey::HiveMemberTabs => KEY_MEMBER_TABS,
             SettingKey::HiveOutlines => KEY_OUTLINES,
             SettingKey::HivePutBackHotkey => KEY_PUT_BACK_HOTKEY,
+            SettingKey::Motion => KEY_MOTION,
+            SettingKey::WindowPreviews => KEY_PREVIEWS,
+            SettingKey::PreviewDelay => KEY_PREVIEW_DELAY,
+            SettingKey::ClockSeconds => KEY_SECONDS,
+            SettingKey::SampleInterval => KEY_SAMPLE_INTERVAL,
         }
     }
 }

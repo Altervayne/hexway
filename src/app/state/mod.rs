@@ -9,6 +9,7 @@ mod arranger;
 mod arranger_notices;
 mod bar_history;
 mod bar_instance;
+mod bar_menu;
 mod bar_plan;
 #[cfg(test)]
 mod bar_plan_tests;
@@ -25,6 +26,7 @@ mod flyout;
 mod flyout_actions;
 mod flyout_choices;
 mod flyout_input;
+mod held_ids;
 mod hive_capture;
 mod hive_capture_panel;
 mod hive_card;
@@ -47,6 +49,7 @@ mod hive_screens;
 mod hive_state;
 mod hive_switch;
 mod hive_view;
+mod hotkey_sync;
 mod imagery;
 mod imagery_work;
 mod launch_serve;
@@ -55,9 +58,11 @@ mod launches;
 mod line_guard;
 mod live_settings;
 mod metrics;
+mod own_window_entry;
 mod pictures;
 mod placement;
 mod placement_screens;
+mod quit;
 mod pointer_input;
 mod preview_hold;
 mod preview_surface;
@@ -79,8 +84,17 @@ mod run_asks;
 mod run_asks_tests;
 mod run_chip;
 mod runs;
+mod settings_commits;
+mod settings_hotkeys;
+mod settings_input;
+mod settings_instance;
+mod settings_lifecycle;
+mod settings_model;
 mod settings_outcomes;
+mod settings_placement;
 mod settings_sources;
+mod settings_surface;
+mod settings_window;
 mod shell_restart;
 mod start_actions;
 #[cfg(test)]
@@ -131,6 +145,7 @@ use hive_state::HiveState;
 use imagery::IconState;
 use live_settings::LiveSettings;
 use runs::Runs;
+use settings_window::SettingsApp;
 use start_instance::StartInstance;
 use window_tracking::WindowTracking;
 
@@ -176,6 +191,7 @@ pub struct AppState {
     pasted_text: Rc<RefCell<Option<String>>>,
     /// The last hotkey failure said, so it is said once.
     hotkey_failure: Option<String>,
+    hotkey_retry: hotkey_sync::HotkeyRetry,
     /// Start's own undo history, apart from the settings history, and where
     /// new record ids come from.
     start_history: History,
@@ -198,6 +214,8 @@ pub struct AppState {
     hives: HiveState,
     /// The window list's picker, menus and overflow list: one window.
     flyout: FlyoutInstance,
+    /// The settings window while it is open, and its history.
+    settings_app: SettingsApp,
     /// The background workers, declared before `bars` and `host` on purpose:
     /// fields drop in declaration order, so every worker is stopped and joined
     /// before a bar or the host is destroyed. A worker posts only to the host, and

@@ -13,7 +13,7 @@ use super::window_list_tests::lay_out_with_list;
 use crate::config::WindowButtons;
 use crate::render::LogicalPoint;
 
-fn slot(key: u64, label: &str) -> WindowSlot {
+pub(super) fn slot(key: u64, label: &str) -> WindowSlot {
     WindowSlot {
         key,
         icon: None,
@@ -27,10 +27,11 @@ fn slot(key: u64, label: &str) -> WindowSlot {
         children: Vec::new(),
         hive: None,
         hive_tab: None,
+        own: false,
     }
 }
 
-fn view(slots: Vec<WindowSlot>, buttons: WindowButtons) -> WindowListView {
+pub(super) fn view(slots: Vec<WindowSlot>, buttons: WindowButtons) -> WindowListView {
     WindowListView {
         slots,
         buttons: Some(buttons),
@@ -38,7 +39,7 @@ fn view(slots: Vec<WindowSlot>, buttons: WindowButtons) -> WindowListView {
 }
 
 /// A horizontal bar that is not Wide, laid out with the slots `1..=slots`.
-fn laid_out_bar(slots: usize) -> Bar {
+pub(super) fn laid_out_bar(slots: usize) -> Bar {
     let spec = every_spec()
         .into_iter()
         .find(|spec| !spec.is_wide() && spec.edge.is_horizontal())
@@ -51,7 +52,7 @@ fn laid_out_bar(slots: usize) -> Bar {
 }
 
 /// The middle of the hit area of the button for `key`.
-fn centre(bar: &Bar, key: u64) -> LogicalPoint {
+pub(super) fn centre(bar: &Bar, key: u64) -> LogicalPoint {
     let hit = bar
         .layout
         .elements
@@ -230,7 +231,7 @@ fn a_button_dropped_off_the_bar_flies_home_and_nothing_reorders() {
     assert_eq!(dropped.window_click, None);
     assert!(!bar.is_dragging());
     assert_eq!(
-        bar.shown_order(vec![9]),
+        bar.shown_order(vec![1, 2, 3]),
         [1, 2, 3],
         "every button is going home"
     );

@@ -32,7 +32,7 @@ pub struct LogicalPoint {
 // #####################
 
 /// A rectangle in logical pixels (DIPs), stored as edges.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct LogicalRect {
     pub left: f32,
     pub top: f32,

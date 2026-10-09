@@ -1,0 +1,219 @@
+//! Drawing a row's control in its box, by kind, recording where each part
+//! answers: a segmented choice (with a field for a thickness of its own), a
+//! switch or a checkbox, the accent swatches, the custom accent's field, a
+//! hotkey's well and buttons, a button, a list of lines, and the inline
+//! confirm that replaces a row's button while it asks. A locked row draws its
+//! control's disabled colours and answers nothing.
+
+// -- Crate Imports --
+use super::SettingsView;
+use super::control_size::{THICKNESS_FIELD_WIDTH, unit_width};
+use super::layout::RowLayout;
+use super::rows::{Control, RowId};
+use super::target::Target;
+use super::values::{chosen_option, custom_thickness, toggle_state};
+use crate::render::theme::Palette;
+use crate::render::{Error as RenderError, LogicalRect, RenderContext};
+use crate::ui::controls::{
+    BUTTON_HEIGHT, ButtonKind, ButtonState, FieldLook, SegmentedLook, draw_button, draw_checkbox,
+    draw_focus_ring, draw_segmented, draw_switch, draw_text_field,
+};
+
+impl SettingsView {
+    /// Draw `row`'s control in `bounds`.
+    pub(in crate::ui) fn draw_row_control(
+        &mut self,
+        context: &mut RenderContext<'_>,
+        palette: &Palette,
+        row: &RowLayout,
+        bounds: LogicalRect,
+    ) -> Result<(), RenderError> {
+        let id = row.spec.id;
+        let disabled = row.text.locked();
+        match row.spec.control {
+            Control::Segmented(labels) => {
+                let chosen = chosen_option(&self.model, id);
+                let hovered = match self.hover {
+                    Some(Target::Segment(row, index)) if row == id => Some(index),
+                    _ => None,
+                };
+                let track_width = bounds.width()
+                    - if id == RowId::Thickness && custom_thickness(&self.model).is_some() {
+                        let measure = |text: &str, style| context.measure_text(text, style).width;
+                        8.0 + THICKNESS_FIELD_WIDTH + unit_width(&measure)
+                    } else {
+                        0.0
+                    };
+                let track = LogicalRect {
+                    right: bounds.left + track_width,
+                    ..bounds
+                };
+                let look = SegmentedLook {
+                    labels,
+                    chosen,
+                    hovered,
+                    disabled,
+                };
+                let boxes = draw_segmented(context, palette, self.style, track, &look)?;
+                for (index, option) in boxes.iter().enumerate() {
+                    if !disabled {
+                        self.hits.push((*option, Target::Segment(id, index)));
+                    }
+                    let focused = self.shows_focus(Target::Segment(id, index));
+                    if focused {
+                        draw_focus_ring(context, palette, self.style, *option, 4.0)?;
+                    }
+                }
+                if track.right < bounds.right {
+                    self.draw_thickness_field(
+                        context,
+                        palette,
+                        track.right + 8.0,
+                        bounds,
+                        disabled,
+                    )?;
+                }
+            }
+            Control::Switch | Control::Checkbox => {
+                let on = toggle_state(&self.model, id);
+                if row.spec.control == Control::Switch {
+                    draw_switch(context, palette, self.style, bounds, on, disabled)?;
+                } else {
+                    draw_checkbox(context, palette, self.style, bounds, on, disabled)?;
+                }
+                let target = Target::Toggle(id);
+                if self.shows_focus(target) {
+                    draw_focus_ring(context, palette, self.style, bounds, 6.0)?;
+                }
+                if !disabled {
+                    let reach = LogicalRect {
+                        left: bounds.left - 8.0,
+                        top: bounds.top - 8.0,
+                        right: bounds.right + 8.0,
+                        bottom: bounds.bottom + 8.0,
+                    };
+                    self.hits.push((reach, target));
+                }
+            }
+            Control::Swatches => self.draw_accent_swatches(context, palette, bounds, disabled)?,
+            Control::HexField => {
+                let editing = self
+                    .field
+                    .as_ref()
+                    .filter(|field| field.row == Some(id))
+                    .map(|field| &field.edit);
+                let current = self.custom_accent_text();
+                let look = FieldLook {
+                    text: &current,
+                    placeholder: "#RRGGBB",
+                    editing,
+                    refused: self.note.as_ref().is_some_and(|(row, _)| *row == id),
+                    disabled,
+                    lead: 0.0,
+                };
+                let caret = draw_text_field(context, palette, self.style, bounds, &look)?;
+                if editing.is_some() {
+                    self.caret = caret;
+                }
+                self.field_hit(context, palette, bounds, id, disabled)?;
+            }
+            Control::Hotkey => self.draw_hotkey(context, palette, row, bounds, disabled)?,
+            Control::BandList => self.draw_band_list(context, palette, bounds, disabled)?,
+            Control::Button(label) => {
+                self.draw_row_button(
+                    context,
+                    palette,
+                    bounds,
+                    RowButton {
+                        label,
+                        target: Target::Button(id),
+                        kind: ButtonKind::Plain,
+                        disabled: false,
+                    },
+                )?;
+            }
+            Control::Lines => self.draw_lines(context, palette, row, bounds)?,
+            Control::Confirm(label) => match self.confirm.as_ref().map(|(row, _)| *row) {
+                Some(confirming) if confirming == id => {
+                    self.draw_inline_confirm(context, palette, id, bounds)?;
+                }
+                _ => {
+                    self.draw_row_button(
+                        context,
+                        palette,
+                        bounds,
+                        RowButton {
+                            label,
+                            target: Target::Button(id),
+                            kind: ButtonKind::Plain,
+                            disabled,
+                        },
+                    )?;
+                }
+            },
+        }
+        Ok(())
+    }
+
+    /// A button in `bounds`.
+    pub(in crate::ui) fn draw_row_button(
+        &mut self,
+        context: &mut RenderContext<'_>,
+        palette: &Palette,
+        bounds: LogicalRect,
+        button: RowButton<'_>,
+    ) -> Result<(), RenderError> {
+        let RowButton {
+            label,
+            target,
+            kind,
+            disabled,
+        } = button;
+        let state = ButtonState {
+            hovered: self.hover == Some(target),
+            pressed: self.pressed == Some(target),
+            disabled,
+            small: bounds.height() < BUTTON_HEIGHT,
+        };
+        draw_button(context, palette, self.style, bounds, label, kind, state)?;
+        if self.shows_focus(target) {
+            draw_focus_ring(context, palette, self.style, bounds, 6.0)?;
+        }
+        if !disabled {
+            self.hits.push((bounds, target));
+        }
+        Ok(())
+    }
+
+    /// A field's hit and focus ring.
+    pub(in crate::ui) fn field_hit(
+        &mut self,
+        context: &mut RenderContext<'_>,
+        palette: &Palette,
+        bounds: LogicalRect,
+        id: RowId,
+        disabled: bool,
+    ) -> Result<(), RenderError> {
+        let target = Target::Field(id);
+        let editing = self
+            .field
+            .as_ref()
+            .is_some_and(|field| field.row == Some(id));
+        if self.shows_focus(target) && !editing {
+            draw_focus_ring(context, palette, self.style, bounds, 6.0)?;
+        }
+        if !disabled {
+            self.hits.push((bounds, target));
+        }
+        Ok(())
+    }
+}
+
+/// A button a row draws: its words, what it answers as, its kind, and
+/// whether it is disabled.
+pub(in crate::ui) struct RowButton<'a> {
+    pub(in crate::ui) label: &'a str,
+    pub(in crate::ui) target: Target,
+    pub(in crate::ui) kind: ButtonKind,
+    pub(in crate::ui) disabled: bool,
+}

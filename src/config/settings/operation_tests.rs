@@ -286,6 +286,21 @@ label = Two
     }
 
     #[test]
+    fn a_key_of_a_record_removed_since_is_skipped_and_never_makes_an_orphan() {
+        let start = store("[page.p]\norder = 1\n[tile.a]\nparent = page.p\nlabel = A\n");
+        let mut history = History::new();
+        let removal = StoreOperation::RemoveKey {
+            section: "tile.a".to_owned(),
+            key: "label".to_owned(),
+        };
+        let edited = commit(&start, &[removal], &mut history);
+        let by_hand = applied(&edited, &[remove("tile.a")]);
+        let (undone, skipped) = walk(&by_hand, &mut history, StepDirection::Undo);
+        assert_eq!(skipped, 1);
+        assert_eq!(lines(&undone), lines(&by_hand));
+    }
+
+    #[test]
     fn a_removed_record_comes_back_verbatim_with_its_id_after_the_record_before_it() {
         let start = store(
             "[page.p]\norder = 1\n[tile.a]\nparent = page.p\n; keep me\norder = 1\n[tile.z]\nparent = page.p\n",

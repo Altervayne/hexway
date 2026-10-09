@@ -1,0 +1,210 @@
+//! The singleton settings as typed edits, each written in its canonical text:
+//! tokens lowercase, a custom accent `#RRGGBB` in upper case, a hotkey with
+//! its modifiers in one order, a list in its table order with the tokens this
+//! build cannot read kept in place. Every row of the settings app, and Start's
+//! Lock layout, writes through here; a reset removes the key, so the next
+//! layer applies again.
+
+// -- Crate Imports --
+use super::operation::StoreOperation;
+use crate::config::hives::HiveMode;
+use crate::config::look::{
+    AccentSeed, BandEntry, BarForm, BarStyle, BarWidth, Details, LookPreset, MotionSetting,
+    SettingKey,
+};
+use crate::config::start::HotkeySetting;
+use crate::config::windows::{WindowButtons, WindowExpand, WindowGrouping};
+
+/// One change to a singleton key, as a typed value.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Edit {
+    Preset(LookPreset),
+    Form(BarForm),
+    BarStyle(BarStyle),
+    StartStyle(BarStyle),
+    /// The details chosen, and the tokens of the value written now that this
+    /// build cannot read.
+    Details {
+        details: Details,
+        unread: Vec<String>,
+    },
+    /// In whole DIPs; the resolver clamps it.
+    Thickness(u32),
+    Width(BarWidth),
+    Accent(AccentSeed),
+    Motion(MotionSetting),
+    /// Whether drags outside Start's edit mode do nothing.
+    LockLayout(bool),
+    Band(Vec<BandEntry>),
+    StartHotkey(HotkeySetting),
+    WindowButtons(WindowButtons),
+    WindowGrouping(WindowGrouping),
+    ShowPins(bool),
+    WindowExpand(WindowExpand),
+    Previews(bool),
+    /// In milliseconds.
+    PreviewDelay(u64),
+    ClockSeconds(bool),
+    /// In milliseconds.
+    SampleInterval(u64),
+    HiveMode(HiveMode),
+    MemberTabs(bool),
+    Outlines(bool),
+    PutBackHotkey(HotkeySetting),
+}
+
+impl Edit {
+    /// The key the edit sets.
+    pub fn key(&self) -> SettingKey {
+        match self {
+            Edit::Preset(_) => SettingKey::Preset,
+            Edit::Form(_) => SettingKey::Form,
+            Edit::BarStyle(_) => SettingKey::BarStyle,
+            Edit::StartStyle(_) => SettingKey::StartStyle,
+            Edit::Details { .. } => SettingKey::Details,
+            Edit::Thickness(_) => SettingKey::Thickness,
+            Edit::Width(_) => SettingKey::Width,
+            Edit::Accent(_) => SettingKey::Accent,
+            Edit::Motion(_) => SettingKey::Motion,
+            Edit::LockLayout(_) => SettingKey::StartLockLayout,
+            Edit::Band(_) => SettingKey::StartBand,
+            Edit::StartHotkey(_) => SettingKey::StartHotkey,
+            Edit::WindowButtons(_) => SettingKey::WindowButtons,
+            Edit::WindowGrouping(_) => SettingKey::WindowGrouping,
+            Edit::ShowPins(_) => SettingKey::WindowShowPins,
+            Edit::WindowExpand(_) => SettingKey::WindowExpand,
+            Edit::Previews(_) => SettingKey::WindowPreviews,
+            Edit::PreviewDelay(_) => SettingKey::PreviewDelay,
+            Edit::ClockSeconds(_) => SettingKey::ClockSeconds,
+            Edit::SampleInterval(_) => SettingKey::SampleInterval,
+            Edit::HiveMode(_) => SettingKey::HiveDefaultMode,
+            Edit::MemberTabs(_) => SettingKey::HiveMemberTabs,
+            Edit::Outlines(_) => SettingKey::HiveOutlines,
+            Edit::PutBackHotkey(_) => SettingKey::HivePutBackHotkey,
+        }
+    }
+
+    /// The edit as the store operation that makes it.
+    pub fn operation(&self) -> StoreOperation {
+        let key = self.key();
+        StoreOperation::SetKey {
+            section: key.section().to_owned(),
+            key: key.name().to_owned(),
+            value: self.value_text(),
+        }
+    }
+
+    /// The value as written to the file.
+    pub fn value_text(&self) -> String {
+        let flag = |on: bool| if on { "true" } else { "false" }.to_owned();
+        match self {
+            Edit::Preset(preset) => preset.token().to_owned(),
+            Edit::Form(form) => form.token().to_owned(),
+            Edit::BarStyle(style) | Edit::StartStyle(style) => style.token().to_owned(),
+            Edit::Details { details, unread } => details.text(unread),
+            Edit::Thickness(thickness) => thickness.to_string(),
+            Edit::Width(width) => width.token().to_owned(),
+            Edit::Accent(accent) => accent.canonical_text(),
+            Edit::Motion(motion) => motion.token().to_owned(),
+            Edit::Band(band) => BandEntry::band_text(band),
+            Edit::StartHotkey(hotkey) | Edit::PutBackHotkey(hotkey) => hotkey.canonical_text(),
+            Edit::WindowButtons(buttons) => buttons.token().to_owned(),
+            Edit::WindowGrouping(grouping) => grouping.token().to_owned(),
+            Edit::WindowExpand(expand) => expand.token().to_owned(),
+            Edit::PreviewDelay(milliseconds) | Edit::SampleInterval(milliseconds) => {
+                milliseconds.to_string()
+            }
+            Edit::HiveMode(mode) => mode.token().to_owned(),
+            Edit::LockLayout(on)
+            | Edit::ShowPins(on)
+            | Edit::Previews(on)
+            | Edit::ClockSeconds(on)
+            | Edit::MemberTabs(on)
+            | Edit::Outlines(on) => flag(*on),
+        }
+    }
+}
+
+/// The operation that takes `key` out of `settings.ini`, so the next layer
+/// (the preset's row, or the default) applies again.
+pub fn reset_operation(key: SettingKey) -> StoreOperation {
+    StoreOperation::RemoveKey {
+        section: key.section().to_owned(),
+        key: key.name().to_owned(),
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::Edit;
+    use crate::config::look::{AccentSeed, BandEntry, Detail, Details, SettingKey};
+    use crate::config::start::HotkeySetting;
+    use crate::config::store_from_text;
+
+    /// The value an edit writes, read back through the store.
+    fn round_trip(edit: &Edit) -> crate::config::LookLayer {
+        let key = edit.key();
+        let text = format!(
+            "[{}]\n{} = {}\n",
+            key.section(),
+            key.name(),
+            edit.value_text()
+        );
+        store_from_text(&text).look().clone()
+    }
+
+    #[test]
+    fn every_edit_reads_back_as_the_value_it_wrote() {
+        let accent = AccentSeed::Custom {
+            red: 0x3C,
+            green: 0xC4,
+            blue: 0xD8,
+        };
+        assert_eq!(
+            round_trip(&Edit::Accent(accent)).accent.map(|set| set.seed),
+            Some(accent)
+        );
+        assert_eq!(
+            round_trip(&Edit::Thickness(40)).thickness_logical_pixels,
+            Some(40.0)
+        );
+        assert_eq!(
+            round_trip(&Edit::ClockSeconds(true)).clock_seconds,
+            Some(true)
+        );
+        assert_eq!(
+            round_trip(&Edit::SampleInterval(2000)).sample_interval,
+            Some(2000)
+        );
+        assert_eq!(
+            round_trip(&Edit::PreviewDelay(700))
+                .window_list
+                .preview_delay,
+            Some(700)
+        );
+        let hotkey = HotkeySetting::parse("alt+shift+k").expect("a chord");
+        assert_eq!(
+            round_trip(&Edit::StartHotkey(hotkey)).start_hotkey,
+            Some(hotkey)
+        );
+        let band = vec![
+            BandEntry::Builtin("hexway_settings".to_owned()),
+            BandEntry::Unreadable("live:clock".to_owned()),
+        ];
+        assert_eq!(round_trip(&Edit::Band(band.clone())).start_band, Some(band));
+    }
+
+    #[test]
+    fn a_details_edit_keeps_the_tokens_it_cannot_read() {
+        let edit = Edit::Details {
+            details: Details::NONE.with(Detail::HexBars),
+            unread: vec!["sparkle".to_owned()],
+        };
+        assert_eq!(edit.value_text(), "hex_bars, sparkle");
+        assert_eq!(edit.key(), SettingKey::Details);
+    }
+}

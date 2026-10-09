@@ -28,6 +28,7 @@ pub(super) fn tile_glyph(tile: &StartTile) -> TileGlyph {
         "snip" => Some(&glyph_set::SNIP),
         "settings" => Some(&glyph_set::SETTINGS),
         "hexway_config" => Some(&glyph_set::PAGE),
+        "hexway_settings" => Some(&crate::ui::glyphs::glyph_settings::HEXWAY),
         _ => None,
     };
     match &tile.target {
@@ -141,6 +142,7 @@ fn builtin_action(name: &str) -> Option<QuickAction> {
         "snip" => Some(QuickAction::Snip),
         "settings" => Some(QuickAction::OpenSettings),
         "hexway_config" => Some(QuickAction::OpenHexwayConfig),
+        "hexway_settings" => Some(QuickAction::OpenHexwaySettings),
         _ => None,
     }
 }

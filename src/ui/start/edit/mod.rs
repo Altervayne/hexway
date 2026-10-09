@@ -22,7 +22,7 @@ use std::time::{Duration, Instant};
 use super::all_apps::AllApps;
 use super::drag::{DragSession, Press};
 use super::folder_panel::OpenFolder;
-use super::query::Query;
+use crate::ui::controls::TextEdit;
 use super::{Start, StartAction, StartOutcome, Target};
 use crate::config::{ItemAddress, LayoutEdit, PageAddress, StartItem, StartLayout};
 use crate::render::LogicalRect;
@@ -49,7 +49,7 @@ pub(super) enum NameSubject {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct NameField {
     pub(super) subject: NameSubject,
-    pub(super) text: Query,
+    pub(super) text: TextEdit,
     pub(super) original: String,
 }
 
@@ -260,7 +260,7 @@ impl Start {
     }
 
     /// Enter edit mode.
-    pub(super) fn enter_edit_mode(&mut self) -> StartOutcome {
+    pub fn enter_edit_mode(&mut self) -> StartOutcome {
         if self.arrange.editing {
             return StartOutcome::unchanged();
         }
