@@ -9,6 +9,7 @@
 use crate::config::{StartTile, TileSize};
 use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, Fill, LogicalRect, RenderContext, Shape, ShapeAxis};
+use crate::ui::start::start_copy::RUNNING_WINDOWS;
 use crate::ui::start::{Start, StartWindow};
 
 /// Where the marks sit on each size: the pill's centre and top, in tile DIPs.
@@ -117,7 +118,7 @@ impl Start {
         match windows.as_slice() {
             [] => None,
             [only] => Some(only.title.clone()),
-            many => Some(format!("{} windows", many.len())),
+            many => Some(self.catalog.count(RUNNING_WINDOWS, many.len(), [])),
         }
     }
 }

@@ -12,6 +12,7 @@ use std::sync::atomic::AtomicBool;
 // -- Crate Imports --
 use super::AppState;
 use super::launch_serve::{Launcher, LauncherOutcome, LauncherRequest, StepLaunch, serve};
+use super::run_words::{ended_with_code, launch_failed};
 use crate::app::request_worker::{RequestWorker, ServeOrder, outcome_queue, take_outcomes};
 use crate::app::routine::LaunchReport;
 use crate::error::Error;
@@ -107,7 +108,7 @@ impl AppState {
                         LaunchOutcome::Launched { .. } => LaunchReport::Started,
                         LaunchOutcome::Failed { code: CANCELLED } => LaunchReport::Declined,
                         LaunchOutcome::Failed { code } => {
-                            LaunchReport::Failed(format!("{label}: {}", failure_text(code)))
+                            LaunchReport::Failed(launch_failed(&label, code))
                         }
                     };
                     if let (
@@ -143,7 +144,7 @@ impl AppState {
                     code: Some(code),
                     label,
                 } if code != 0 => {
-                    let reason = format!("ended with code {code}");
+                    let reason = ended_with_code(code);
                     self.on_command_report(&label, LaunchReport::Failed(reason));
                 }
                 LauncherOutcome::Exited { .. } => {}
@@ -151,15 +152,5 @@ impl AppState {
                 LauncherOutcome::Probed(results) => self.apply_path_probes(results),
             }
         }
-    }
-}
-
-/// What a launch's failure code means, as the pause notice says it.
-fn failure_text(code: u32) -> String {
-    match code {
-        2 | 3 => "not found".to_owned(),
-        5 => "access was denied".to_owned(),
-        1155 => "no app is set to open it".to_owned(),
-        _ => format!("it could not start (error 0x{code:08X})"),
     }
 }

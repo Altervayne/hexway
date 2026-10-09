@@ -86,7 +86,7 @@ impl SettingsView {
                     context,
                     palette,
                     open,
-                    copy::OPEN,
+                    self.catalog.text(copy::OPEN),
                     Target::LockOpen(row.spec.id),
                 )?;
             }
@@ -124,14 +124,14 @@ impl SettingsView {
                     let action = LogicalRect {
                         left: note_box.left + width + 8.0,
                         top: note_box.top - 2.0,
-                        right: note_box.left + width + 8.0 + 132.0,
+                        right: note_box.left + width + 8.0,
                         bottom: note_box.bottom + 2.0,
                     };
                     self.draw_text_action(
                         context,
                         palette,
                         action,
-                        copy::USE_IT_HERE,
+                        self.catalog.text(copy::USE_IT_HERE),
                         Target::HotkeySwap(row.spec.id),
                     )?;
                 }

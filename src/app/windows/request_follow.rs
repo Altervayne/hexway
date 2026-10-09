@@ -25,15 +25,6 @@ pub(in crate::app) enum ArrangeAct {
     Close,
 }
 
-impl ArrangeAct {
-    pub(in crate::app) fn verb(self) -> &'static str {
-        match self {
-            ArrangeAct::Minimize => "minimize",
-            ArrangeAct::Close => "close",
-        }
-    }
-}
-
 /// Where a request goes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::app) enum ArrangeRoute {

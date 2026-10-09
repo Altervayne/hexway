@@ -45,7 +45,7 @@ pub(super) fn laid_out_bar(slots: usize) -> Bar {
         .find(|spec| !spec.is_wide() && spec.edge.is_horizontal())
         .expect("a horizontal spec");
     let size = bar_size(&spec, 1920.0, 1080.0);
-    let mut bar = Bar::new(spec);
+    let mut bar = Bar::new(spec, crate::locale::Catalog::english());
     bar.layout = lay_out_with_list(&spec, size, slots);
     bar.bar_size = size;
     bar
@@ -78,7 +78,7 @@ fn a_wide_bar_repaints_when_a_drawn_title_changes() {
         .into_iter()
         .find(BarSpec::is_wide)
         .expect("a wide spec");
-    let mut bar = Bar::new(wide);
+    let mut bar = Bar::new(wide, crate::locale::Catalog::english());
     bar.set_window_list(view(vec![slot(1, "build 1%")], WindowButtons::Icons));
     assert!(bar.set_window_list(view(vec![slot(1, "build 2%")], WindowButtons::Icons)));
 }
@@ -133,7 +133,7 @@ fn a_wide_app_row_opens_onto_its_window_rows_and_new_window() {
         .find(BarSpec::is_wide)
         .expect("a wide spec");
     let size = bar_size(&wide, 1920.0, 1080.0);
-    let mut bar = Bar::new(wide);
+    let mut bar = Bar::new(wide, crate::locale::Catalog::english());
     let child = |key: u64, window: Option<isize>| WindowChild {
         key,
         window,

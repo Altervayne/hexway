@@ -11,7 +11,9 @@ use crate::config::{
     BarStyle, IdSource, LayoutEdit, SettingsStore, StartItem, arrange, resolve_start_layout,
     store_from_text,
 };
+use crate::locale::Catalog;
 use crate::render::{LogicalPoint, LogicalRect};
+use crate::ui::copy::edit_said;
 use crate::ui::start::edit::Landing;
 use crate::ui::start::geometry::StartGeometry;
 use crate::ui::start::{
@@ -48,9 +50,10 @@ impl Harness {
     pub(in crate::ui::start) fn new(text: &str, editing: bool) -> Harness {
         let store = store_from_text(text);
         let layout = resolve_start_layout(store.start(), &[]);
-        let mut start = Start::new("person".to_owned());
+        let mut start = Start::new("person".to_owned(), crate::locale::Catalog::english());
         start.prepare_open(
             StartContent {
+                catalog: crate::locale::Catalog::english(),
                 layout,
                 actions: Vec::new(),
                 style: BarStyle::Premium,
@@ -111,7 +114,10 @@ impl Harness {
                                 page: arrangement.page,
                                 focus: arrangement.focus,
                                 made_folder: arrangement.made_folder,
-                                announcement: arrangement.announcement,
+                                announcement: edit_said(
+                                    &arrangement.announcement,
+                                    Catalog::english(),
+                                ),
                                 offers_redo: false,
                             }
                         }

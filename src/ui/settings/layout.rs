@@ -13,6 +13,7 @@ use super::results_layout::lay_out_results;
 use super::row_layout::lay_out_row;
 use super::rows::{RowId, RowSpec, page_rows};
 use super::search::SearchHit;
+use crate::locale::{Catalog, TextKey};
 use crate::render::{LogicalRect, TextStyle};
 use crate::ui::controls::wrap;
 use crate::ui::copy::Phrase;
@@ -103,6 +104,7 @@ pub(in crate::ui) struct LayoutInput<'a> {
     /// Whether the band's "+ Add" menu is open.
     pub(in crate::ui) band_menu: bool,
     pub(in crate::ui) measure: &'a dyn Fn(&str, TextStyle) -> f32,
+    pub(in crate::ui) catalog: &'a Catalog,
 }
 
 /// Lay out the content `input` describes.
@@ -115,7 +117,7 @@ pub(in crate::ui) fn lay_out(input: &LayoutInput<'_>) -> ContentLayout {
         let measure = |text: &str| (input.measure)(text, TextStyle::Caption);
         let lines = wrap(
             &measure,
-            &refusal.text(),
+            &refusal.render(input.catalog),
             (input.column_width - 48.0).max(80.0),
         );
         let height = (16.0 + lines.len() as f32 * BANNER_LINE).max(40.0);
@@ -126,8 +128,8 @@ pub(in crate::ui) fn lay_out(input: &LayoutInput<'_>) -> ContentLayout {
         y += height + 16.0;
     }
     let title = match input.search {
-        Some(_) => copy::SEARCH_TITLE.to_owned(),
-        None => input.page.name().to_owned(),
+        Some(_) => input.catalog.text(copy::SEARCH_TITLE).to_owned(),
+        None => input.catalog.text(input.page.name()).to_owned(),
     };
     layout.blocks.push(Block::Title {
         bounds: rect(left, y, right, y + TITLE_HEIGHT),
@@ -151,7 +153,7 @@ fn lay_out_page(layout: &mut ContentLayout, input: &LayoutInput<'_>, mut y: f32)
                 .filter_map(|index| super::rows::spec_of(RowId::HiveHotkey(index))),
         );
     }
-    let mut group: Option<&str> = None;
+    let mut group: Option<TextKey> = None;
     let mut card_top = y;
     let mut first = true;
     for spec in specs {
@@ -168,7 +170,7 @@ fn lay_out_page(layout: &mut ContentLayout, input: &LayoutInput<'_>, mut y: f32)
                     input.column_left + input.column_width,
                     y + GROUP_HEIGHT,
                 ),
-                title: spec.group.to_owned(),
+                title: input.catalog.text(spec.group).to_owned(),
             });
             y += GROUP_HEIGHT;
             card_top = y;

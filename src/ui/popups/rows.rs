@@ -5,6 +5,7 @@
 
 // -- Crate Imports --
 use crate::render::LogicalRect;
+use crate::ui::copy::Phrase;
 use crate::ui::start::IconOf;
 
 /// A window row's height, and a menu row's.
@@ -109,8 +110,9 @@ pub enum FlyoutRow {
         /// Why it is disabled, shown under it; a row with a note does nothing.
         note: Option<String>,
         separated: bool,
-        /// The question it asks before it acts, if it asks.
-        confirm: Option<String>,
+        /// The question it asks before it acts, if it asks: a phrase, so a
+        /// name in it trims to fit.
+        confirm: Option<Phrase>,
     },
     /// A panel's title, and what it says beside it.
     Heading { text: String, detail: String },
@@ -191,7 +193,8 @@ impl FlyoutRow {
         )
     }
 
-    /// The row's own height, and the room before it.
+    /// The row's own height, and the room before it, before any wrapped
+    /// lines it adds.
     fn heights(&self, confirming: bool, first: bool) -> (f32, f32) {
         match self {
             FlyoutRow::NewWindow { .. } => (NEW_WINDOW_GAP, NEW_WINDOW_ROW),
@@ -217,12 +220,14 @@ impl FlyoutRow {
 }
 
 /// Each shown row's index and box, in panel DIPs, for a panel `width` wide
-/// with rows scrolled by `scroll` and the row `confirming` grown.
+/// with rows scrolled by `scroll`, the row `confirming` grown, and each row
+/// taller by the wrapped lines `extra` gives it.
 pub(super) fn row_boxes(
     rows: &[FlyoutRow],
     width: f32,
     scroll: usize,
     confirming: Option<usize>,
+    extra: &dyn Fn(usize) -> f32,
 ) -> Vec<(usize, LogicalRect)> {
     let mut boxes = Vec::with_capacity(rows.len());
     let mut y = PADDING;
@@ -240,6 +245,7 @@ pub(super) fn row_boxes(
             shown_scrolling += 1;
         }
         let (before, height) = row.heights(confirming == Some(index), boxes.is_empty());
+        let height = height + extra(index);
         y += before;
         boxes.push((
             index,
@@ -291,7 +297,7 @@ mod tests {
     #[test]
     fn rows_stack_and_the_new_window_row_closes_the_list() {
         let rows = vec![window(1), window(2), FlyoutRow::NewWindow { slot: 9 }];
-        let boxes = row_boxes(&rows, 280.0, 0, None);
+        let boxes = row_boxes(&rows, 280.0, 0, None, &|_| 0.0);
         assert_eq!(boxes.len(), 3);
         assert_eq!(boxes[0].1.top, 8.0);
         assert_eq!(boxes[1].1.top, 8.0 + ROW);
@@ -303,7 +309,7 @@ mod tests {
     fn past_twelve_windows_the_list_scrolls_by_whole_rows_and_keeps_new_window() {
         let mut rows: Vec<FlyoutRow> = (0..30).map(window).collect();
         rows.push(FlyoutRow::NewWindow { slot: 9 });
-        let boxes = row_boxes(&rows, 280.0, 5, None);
+        let boxes = row_boxes(&rows, 280.0, 5, None, &|_| 0.0);
         assert_eq!(boxes.len(), MOST_ROWS_SHOWN + 1);
         assert_eq!(boxes[0].0, 5);
         assert_eq!(boxes.last().map(|(index, _)| *index), Some(30));

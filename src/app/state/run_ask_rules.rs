@@ -7,7 +7,13 @@
 use crate::config::{
     PinRecord, StartRecords, TileTarget, untrusted_pin, untrusted_records, untrusted_tile,
 };
+use crate::locale::{Catalog, TemplateKey, TextKey};
 use crate::ui::{AskLine, RunAsk, StartRun};
+
+/// The ask's title. {name}: the command's, the routine's or the tile's name.
+pub(super) const TITLE: TemplateKey<1> = TemplateKey::new("trust.title", ["name"]);
+const INTRO: TextKey = TextKey::new("trust.intro");
+const INTRO_NEW: TextKey = TextKey::new("trust.intro_new");
 
 /// The ask for `run`, named `name`, doing `lines`, given what it needs
 /// trusted that is not: none when nothing is untrusted and nothing asks
@@ -19,20 +25,22 @@ pub(super) fn ask_of(
     lines: Vec<AskLine>,
     asks_anyway: bool,
     untrusted: Vec<(String, String)>,
+    catalog: &Catalog,
 ) -> Option<RunAsk> {
     if untrusted.is_empty() && !asks_anyway {
         return None;
     }
-    let intro = if untrusted.is_empty() {
-        "It will do all of this, in order:"
+    let intro = catalog.text(if untrusted.is_empty() {
+        INTRO
     } else {
-        "This is new or changed on this PC. It will do all of this, in order:"
-    };
+        INTRO_NEW
+    });
     let trustable = untrusted
         .iter()
         .all(|(record, fingerprint)| !record.is_empty() && !fingerprint.is_empty());
     Some(RunAsk {
-        title: format!("Run {name}?"),
+        title: catalog.fill(TITLE, [name]),
+        name: name.to_owned(),
         intro: intro.to_owned(),
         lines,
         offers_trust: !untrusted.is_empty() && trustable,

@@ -9,6 +9,7 @@
 // -- Crate Imports --
 use super::StartRecords;
 use super::appearance::TileAppearance;
+use super::default_name::DefaultName;
 use super::layout_records::{FolderRecord, TileParent, TileRecord};
 use super::seed::seed_tiles;
 use super::size::TileSize;
@@ -37,6 +38,9 @@ pub struct StartTile {
     /// An app tile with no label of its own: Start shows the app's name once
     /// the installed apps are listed.
     pub label_from_app: bool,
+    /// A name Hexway words itself, shown in place of `label` in the language
+    /// active then.
+    pub default_name: Option<DefaultName>,
     /// The program an app tile's shortcut pointed at, opened when the app
     /// itself is gone.
     pub target_path: Option<String>,
@@ -49,6 +53,8 @@ pub struct StartTile {
 pub enum StartItem {
     Tile(StartTile),
     Folder {
+        /// Its own name; empty for a folder with none, which shows the name
+        /// Hexway words for it.
         name: String,
         size: TileSize,
         tiles: Vec<StartTile>,
@@ -212,7 +218,7 @@ pub(in crate::config) fn page_slots(
         .map(|(_, _, child)| match child {
             Child::Tile(tile) => tile_slot(records, tile, launchers).map(StartItem::Tile),
             Child::Folder(folder) => Slot::Shown(StartItem::Folder {
-                name: folder.name.clone().unwrap_or_else(|| "Folder".to_owned()),
+                name: folder.name.clone().unwrap_or_default(),
                 size: folder.size,
                 tiles: folder_slots(records, &folder.id, launchers)
                     .into_iter()

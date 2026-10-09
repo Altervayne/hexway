@@ -11,6 +11,7 @@ use crate::render::{
 use crate::ui::bar::layout::{ContainerKind, PlacedElement};
 use crate::ui::bar::plates::draw_plates;
 use crate::ui::bar::spec::BarLook;
+use crate::ui::copy::NEW_WINDOW;
 use crate::ui::glyphs::glyph_edit::PLUS;
 use crate::ui::widget::WidgetState;
 
@@ -66,7 +67,7 @@ pub(super) fn draw_child(
     };
     context.stroke_glyph(&PLUS, glyph, palette.text_secondary, finish)?;
     context.draw_text(
-        "New window",
+        look.catalog.text(NEW_WINDOW),
         TextStyle::Caption,
         LogicalRect {
             left: glyph.right + 6.0,

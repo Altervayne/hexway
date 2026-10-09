@@ -11,6 +11,8 @@ use crate::render::{
     TextAlignment, TextStyle,
 };
 use crate::ui::start::ask_layout::{DIALOG_PADDING, LINE_HEIGHT, LIST_TOP};
+use crate::ui::start::run_dialog::INTRO_LINE_HEIGHT;
+use crate::ui::start::start_copy::{ASK_CUE_END, ASK_CUE_MORE, ASK_CUE_MORE_TO_TRUST};
 use crate::ui::start::{Start, Target};
 
 const ASK_SCRIM_KEY: LayerKey = LayerKey(15);
@@ -100,20 +102,25 @@ impl Start {
         };
         let top = bounds.top + DIALOG_PADDING;
         context.draw_text(
-            &dialog.ask.title,
+            &dialog.title,
             TextStyle::BodyStrong,
             line(top, 22.0),
             palette.text_primary,
             TextAlignment::Leading,
         )?;
-        context.draw_text(
-            &dialog.ask.intro,
-            TextStyle::Body,
-            line(top + 30.0, 20.0),
-            palette.text_secondary,
-            TextAlignment::Leading,
-        )?;
-        let list_top = bounds.top + LIST_TOP;
+        for (index, intro) in dialog.intro_lines.iter().enumerate() {
+            context.draw_text(
+                intro,
+                TextStyle::Body,
+                line(
+                    top + 30.0 + index as f32 * INTRO_LINE_HEIGHT,
+                    INTRO_LINE_HEIGHT,
+                ),
+                palette.text_secondary,
+                TextAlignment::Leading,
+            )?;
+        }
+        let list_top = bounds.top + LIST_TOP + dialog.intro_extra();
         let end = (dialog.scroll + dialog.shown_rows).min(dialog.rows.len());
         for (slot, row) in dialog.rows[dialog.scroll..end].iter().enumerate() {
             let row_top = list_top + slot as f32 * LINE_HEIGHT;
@@ -225,16 +232,23 @@ impl Start {
         let first_step = dialog.rows[dialog.scroll].step;
         let last_step = dialog.rows[end - 1].step;
         let steps = dialog.ask.lines.len();
-        let more = if end < dialog.rows.len() {
+        let cue = if end < dialog.rows.len() {
             if dialog.ask.offers_trust {
-                "more below; read on to trust"
+                ASK_CUE_MORE_TO_TRUST
             } else {
-                "more below"
+                ASK_CUE_MORE
             }
         } else {
-            "the end"
+            ASK_CUE_END
         };
-        let cue = format!("Steps {first_step}-{last_step} of {steps}, {more}");
+        let cue = self.catalog.fill(
+            cue,
+            [
+                &first_step.to_string(),
+                &last_step.to_string(),
+                &steps.to_string(),
+            ],
+        );
         let buttons_left = dialog
             .buttons
             .iter()

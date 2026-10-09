@@ -1,0 +1,137 @@
+//! The window menu's words in every language, the pseudo-locale included,
+//! measured with the real fonts: no row is wider than a menu grows, a
+//! confirm's question and a row's note wrap within their lines with nothing
+//! dropped (a long name trims, the question around it stays whole), and the
+//! confirm's two buttons fit side by side or stacked.
+
+// -- Crate Imports --
+use super::flyout::{FlyoutKind, WindowFlyout};
+use super::flyout_fit::{LABEL_END, LABEL_INSET, MENU_WIDEST, NOTE_LINES, QUESTION_LINES};
+use super::rows::{FlyoutRow, MenuAction, PADDING};
+use crate::config::BarStyle;
+use crate::locale::{Catalog, PSEUDO_TAG, offered_languages};
+use crate::render::{RenderDevice, TextStyle};
+use crate::ui::controls::wrap;
+use crate::ui::copy::{
+    ADMINISTRATOR_ONLY_WINDOW, ADMINISTRATOR_SOME, CLOSE_ALL, CLOSE_ALL_QUESTION, CLOSE_WINDOW,
+    HEXWAY_SETTINGS, NEW_WINDOW, PIN_TO_BAR, PIN_TO_START, Phrase, TASK_MANAGER, UNPIN_FROM_BAR,
+};
+
+/// A window title a question names, as a placeholder's worst case, and one
+/// far past what a question can hold.
+const LONG_NAME: &str = "Quarterly report - final";
+const NINETY: &str =
+    "Quarterly report for the north region, final draft, reviewed by legal and finance, v12";
+/// The most windows a count is checked at.
+const MANY: usize = 999;
+/// The mark a trimmed name ends with.
+const TRIM_MARK: char = '\u{2026}';
+
+fn row(label: String, note: Option<String>, confirm: Option<Phrase>) -> FlyoutRow {
+    FlyoutRow::Action {
+        action: MenuAction::CloseWindow,
+        label,
+        note,
+        separated: false,
+        confirm,
+    }
+}
+
+#[test]
+fn the_window_menu_fits_in_every_language() {
+    let device = RenderDevice::new().expect("a render device");
+    let context = device.text_core().measure_context();
+    let measure = |text: &str, style| context.measure_text(text, style).width;
+    let catalogs = offered_languages()
+        .chain([PSEUDO_TAG])
+        .map(|tag| Catalog::bundled(tag).expect("bundled"));
+    for catalog in catalogs {
+        let tag = catalog.tag();
+        let labels: Vec<String> = [
+            TASK_MANAGER,
+            HEXWAY_SETTINGS,
+            CLOSE_WINDOW,
+            PIN_TO_BAR,
+            UNPIN_FROM_BAR,
+            PIN_TO_START,
+            NEW_WINDOW,
+        ]
+        .iter()
+        .map(|key| catalog.text(*key).to_owned())
+        .chain([1, 2, MANY].map(|count| catalog.count(CLOSE_ALL, count, [])))
+        .collect();
+        let question = |name: &str| Phrase::counted(CLOSE_ALL_QUESTION, MANY).with("name", name);
+        let notes = [
+            catalog.text(ADMINISTRATOR_ONLY_WINDOW).to_owned(),
+            catalog.count(ADMINISTRATOR_SOME, MANY, []),
+        ];
+        let mut rows: Vec<FlyoutRow> = labels
+            .iter()
+            .map(|label| row(label.clone(), None, None))
+            .collect();
+        let asks = rows.len();
+        rows.push(row(labels[0].clone(), None, Some(question(LONG_NAME))));
+        rows.push(row(labels[0].clone(), None, Some(question(NINETY))));
+        rows.push(row(
+            labels[0].clone(),
+            None,
+            Some(question(&NINETY.repeat(3))),
+        ));
+        rows.extend(
+            notes
+                .iter()
+                .map(|note| row(labels[0].clone(), Some(note.clone()), None)),
+        );
+        let mut flyout =
+            WindowFlyout::new(FlyoutKind::Menu, rows, BarStyle::Premium, None, catalog);
+        flyout.fit_text(&measure);
+        let width = flyout.fitted.width;
+        let room = width - PADDING * 2.0 - LABEL_INSET - LABEL_END;
+        for label in &labels {
+            let needs = measure(label, TextStyle::Body);
+            assert!(
+                PADDING * 2.0 + LABEL_INSET + needs + LABEL_END <= MENU_WIDEST,
+                "{tag} {label:?} Body needs {needs}, a menu row has {}",
+                MENU_WIDEST - PADDING * 2.0 - LABEL_INSET - LABEL_END
+            );
+        }
+        let caption = |text: &str| measure(text, TextStyle::Caption);
+        // The usual name fits whole; a ninety-character one trims, and the
+        // question ends as it would with no name at all.
+        let whole = question(LONG_NAME).render(catalog);
+        assert_eq!(
+            flyout.fitted.questions[asks].join(" "),
+            wrap(&caption, &whole, room).join(" "),
+            "{tag}: the usual name was trimmed"
+        );
+        let fitted = &flyout.fitted.questions[asks + 1];
+        let joined = fitted.join(" ");
+        let whole = wrap(&caption, &question(NINETY).render(catalog), room).join(" ");
+        let ending = question("").render(catalog);
+        let tail: String = ending.chars().rev().take(4).collect();
+        assert!(
+            fitted.len() <= QUESTION_LINES
+                && (joined == whole || joined.contains(TRIM_MARK))
+                && joined.chars().rev().take(4).collect::<String>() == tail,
+            "{tag}: {fitted:?}"
+        );
+        let past = &flyout.fitted.questions[asks + 2];
+        assert!(
+            past.len() <= QUESTION_LINES && past.join(" ").contains(TRIM_MARK),
+            "{tag}: {past:?}"
+        );
+        for note in &notes {
+            let lines = wrap(&caption, note, room).len();
+            assert!(
+                lines <= NOTE_LINES,
+                "{tag} {note:?} takes {lines} lines at {room}"
+            );
+        }
+        let (accept, cancel) = (flyout.fitted.accept.1, flyout.fitted.cancel.1);
+        let inner = width - PADDING * 2.0;
+        assert!(
+            accept.max(cancel) <= inner,
+            "{tag} the confirm's buttons {accept} and {cancel} in {inner}"
+        );
+    }
+}

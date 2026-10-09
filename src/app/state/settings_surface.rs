@@ -9,6 +9,15 @@ use crate::platform::{PhysicalSize, ScreenRectangle, WindowHandle};
 use crate::render::DpiScale;
 
 impl AppState {
+    /// Give the settings window its name in the language shown now.
+    pub(super) fn retitle_settings_window(&self) {
+        if let Some(instance) = &self.settings_app.instance {
+            instance
+                .handle
+                .set_title(self.catalog().text(crate::ui::copy::HEXWAY_SETTINGS));
+        }
+    }
+
     /// Whether `window` is the settings window.
     pub(super) fn is_settings_window(&self, window: WindowHandle) -> bool {
         self.settings_app

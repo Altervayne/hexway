@@ -17,7 +17,7 @@ mod locks;
 use super::config_file::{ConfigFile, LauncherConfig, MonitoringConfig};
 use super::diagnostic::{AccentRefusal, Diagnostic, DiagnosticKind, FilePolicy, report_lines};
 use super::start::HotkeySetting;
-use super::look::BandEntry;
+use super::look::{BandEntry, LanguageSetting};
 use super::hives::EffectiveHives;
 use super::windows::EffectiveWindowList;
 use super::lock_lines::LockLine;
@@ -94,6 +94,8 @@ pub struct EffectiveSettings {
     pub hives: EffectiveHives,
     /// How much Hexway animates.
     pub motion: MotionSetting,
+    /// The language Hexway shows.
+    pub language: LanguageSetting,
     /// The keys `config.ini` sets with a valid value, and the line behind
     /// each.
     locked_keys: Vec<SettingKey>,
@@ -177,6 +179,11 @@ pub fn resolve(
                 )),
             },
             motion: layered(config_look.motion, settings_look.motion, MotionSetting::DEFAULT),
+            language: config_look
+                .language
+                .clone()
+                .or_else(|| settings_look.language.clone())
+                .unwrap_or_default(),
             start_hotkey: layered(
                 config_look.start_hotkey,
                 settings_look.start_hotkey,

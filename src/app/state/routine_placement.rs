@@ -11,6 +11,10 @@ use std::time::{Duration, Instant};
 
 // -- Crate Imports --
 use super::AppState;
+use super::run_words::{
+    ADMINISTRATOR, BEING_MOVED, CLOSED, NO_ARRANGER, NO_SCREEN_READ, NOT_MOVED, NOT_RESPONDING,
+    SCREEN_GONE, UNMOVED, not_placed,
+};
 use super::timers::SETTLE_TIMER;
 use crate::app::arranger_jobs::ArrangeJob;
 use crate::app::routine::{Effect, FoundWindow, PlaceReport, Ticket};
@@ -20,6 +24,7 @@ use crate::platform::{
     ForeignWindow, PlaceFrame, PlaceOutcome, PlaceState, PlaceTarget, ScreenRectangle,
     accepts_messages,
 };
+use crate::ui::copy::Phrase;
 
 /// How long after a placement the window is looked at again.
 const SETTLE_WAIT: Duration = Duration::from_millis(500);
@@ -28,8 +33,8 @@ const SETTLE_WAIT: Duration = Duration::from_millis(500);
 /// back from.
 pub(super) struct PendingPlacement {
     ticket: Ticket,
-    label: String,
-    missing: Option<String>,
+    label: Phrase,
+    missing: Option<Phrase>,
 }
 
 /// A placed window to look at once more.
@@ -49,7 +54,7 @@ impl AppState {
     pub(super) fn place_step_window(
         &mut self,
         ticket: Ticket,
-        label: &str,
+        label: &Phrase,
         found: FoundWindow,
         place: &WindowPlace,
     ) -> Vec<Effect> {
@@ -63,24 +68,18 @@ impl AppState {
             .model
             .entry_of(found.window)
             .filter(|entry| entry.generation == found.generation);
-        let not_placed = match entry {
-            None => Some(format!("{label} closed before it was placed")),
-            Some(_) if !accepts_messages(found.window) => Some(format!(
-                "{label} runs as administrator, so the app placed it"
-            )),
-            Some(entry) if entry.reading.flags.hung => {
-                Some(format!("{label} is not responding, so it was not placed"))
-            }
+        let refused = match entry {
+            None => Some(not_placed(CLOSED, label)),
+            Some(_) if !accepts_messages(found.window) => Some(not_placed(ADMINISTRATOR, label)),
+            Some(entry) if entry.reading.flags.hung => Some(not_placed(NOT_RESPONDING, label)),
             // Someone is dragging it: their place wins.
-            Some(_) if moving => Some(format!(
-                "{label} was being moved, so it stays where you put it"
-            )),
+            Some(_) if moving => Some(not_placed(BEING_MOVED, label)),
             Some(_) => None,
         };
         let pick = self.pick_screen(&place.screen);
-        let report = match (not_placed, pick) {
+        let report = match (refused, pick) {
             (Some(why), _) => Some(why),
-            (None, None) => Some(format!("{label} was not placed: no screen could be read")),
+            (None, None) => Some(not_placed(NO_SCREEN_READ, label)),
             (None, Some(pick)) => {
                 let target = PlaceTarget {
                     screen: pick.device_name,
@@ -105,14 +104,12 @@ impl AppState {
                 if self.send_arrangement(found.window, job) {
                     self.runs.windows.placing.push(PendingPlacement {
                         ticket,
-                        label: label.to_owned(),
+                        label: label.clone(),
                         missing: pick.missing,
                     });
                     None
                 } else {
-                    Some(format!(
-                        "{label} was not placed: the arranger is not running"
-                    ))
+                    Some(not_placed(NO_ARRANGER, label))
                 }
             }
         };
@@ -173,24 +170,12 @@ impl AppState {
             (PlaceOutcome::Placed(_) | PlaceOutcome::Clamped(_), Some(missing)) => {
                 PlaceReport::OnMainScreen(missing)
             }
-            (PlaceOutcome::Failed, _) => {
-                PlaceReport::NotPlaced(format!("{label} could not be moved"))
-            }
-            (PlaceOutcome::Unmoved, _) => {
-                PlaceReport::NotPlaced(format!("{label} did not move, so it keeps its own place"))
-            }
-            (PlaceOutcome::Refused, _) => PlaceReport::NotPlaced(format!(
-                "{label} runs as administrator, so the app placed it"
-            )),
-            (PlaceOutcome::Hung, _) => {
-                PlaceReport::NotPlaced(format!("{label} is not responding, so it was not placed"))
-            }
-            (PlaceOutcome::Gone, _) => {
-                PlaceReport::NotPlaced(format!("{label} closed before it was placed"))
-            }
-            (PlaceOutcome::NoScreen, _) => {
-                PlaceReport::NotPlaced(format!("{label} was not placed: its screen went away"))
-            }
+            (PlaceOutcome::Failed, _) => PlaceReport::NotPlaced(not_placed(NOT_MOVED, &label)),
+            (PlaceOutcome::Unmoved, _) => PlaceReport::NotPlaced(not_placed(UNMOVED, &label)),
+            (PlaceOutcome::Refused, _) => PlaceReport::NotPlaced(not_placed(ADMINISTRATOR, &label)),
+            (PlaceOutcome::Hung, _) => PlaceReport::NotPlaced(not_placed(NOT_RESPONDING, &label)),
+            (PlaceOutcome::Gone, _) => PlaceReport::NotPlaced(not_placed(CLOSED, &label)),
+            (PlaceOutcome::NoScreen, _) => PlaceReport::NotPlaced(not_placed(SCREEN_GONE, &label)),
         };
         let effects = self.runs.runner.on_placed(ticket, report, Instant::now());
         self.after_runner_input(effects);

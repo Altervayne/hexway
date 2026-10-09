@@ -39,5 +39,6 @@ pub(in crate::ui) fn model_with(config_file: &ConfigFile) -> SettingsModel {
         version: "0.1.0".to_owned(),
         routine_running: false,
         bar_screens: vec![SCREEN.to_owned()],
+        windows_language: "English".to_owned(),
     }
 }

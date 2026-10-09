@@ -10,10 +10,11 @@ mod tests {
     use crate::config::config_file::LauncherEntry;
     use crate::config::settings::{SettingsStore, StoreOperation};
     use crate::config::start::{
-        ArrangeRefusal, IdSource, ItemAddress, LayoutEdit, PageAddress, arrange,
+        ArrangeRefusal, DefaultName, EditSaid, IdSource, ItemAddress, ItemName, LayoutEdit, PageAddress, arrange,
     };
     use crate::config::start::{
-        StartItem, StartLayout, TileSize, TileTarget, resolve_start_layout,
+        StartItem, StartLayout, StartTile, TileSize, TileTarget, resolve_start_layout,
+        test_folder_name,
     };
 
     /// Ids counting up from one.
@@ -62,10 +63,10 @@ mod tests {
             .items
             .iter()
             .map(|item| match item {
-                StartItem::Tile(tile) => tile.label.clone(),
+                StartItem::Tile(tile) => tile.test_name(),
                 StartItem::Folder { name, tiles, .. } => {
-                    let inner: Vec<&str> = tiles.iter().map(|tile| tile.label.as_str()).collect();
-                    format!("{name}[{}]", inner.join(","))
+                    let inner: Vec<String> = tiles.iter().map(StartTile::test_name).collect();
+                    format!("{}[{}]", test_folder_name(name), inner.join(","))
                 }
             })
             .collect()
@@ -75,7 +76,7 @@ mod tests {
     fn address(layout: &StartLayout, page: usize, label: &str) -> ItemAddress {
         for (index, item) in layout.pages[page].items.iter().enumerate() {
             match item {
-                StartItem::Tile(tile) if tile.label == label => {
+                StartItem::Tile(tile) if tile.test_name() == label => {
                     return ItemAddress {
                         page,
                         index,
@@ -89,7 +90,7 @@ mod tests {
                     record,
                     ..
                 } => {
-                    if name == label {
+                    if test_folder_name(name) == label {
                         return ItemAddress {
                             page,
                             index,
@@ -97,7 +98,7 @@ mod tests {
                             record: Some(record.clone()),
                         };
                     }
-                    if let Some(inner) = tiles.iter().position(|tile| tile.label == label) {
+                    if let Some(inner) = tiles.iter().position(|tile| tile.test_name() == label) {
                         return ItemAddress {
                             page,
                             index,
@@ -216,10 +217,16 @@ mod tests {
         );
         assert_eq!(operations.len(), 5, "one page and four tiles");
         let shown = layout(&after, &launchers);
+        // Stored, the seed's app tiles name their apps as any pinned app does:
+        // Start shows the installed app's own name in place of these.
         assert_eq!(
             labels(&shown, 0),
-            ["Settings", "Hexway settings", "Files", "Term"]
+            ["immersivecontrolpanel", "Hexway settings", "Explorer", "Term"]
         );
+        let StartItem::Tile(files) = &shown.pages[0].items[2] else {
+            panic!("a tile");
+        };
+        assert!(files.label_from_app && files.default_name.is_none());
         assert!(shown.pages[0].record.is_some());
         let all_recorded = shown.pages[0]
             .items
@@ -247,8 +254,11 @@ mod tests {
         let arrangement =
             arrange(start.start(), &[], &edit, &mut Counter(0), &[], &|_| None).unwrap();
         assert_eq!(
-            arrangement.announcement.as_deref(),
-            Some("Made a folder from Notes and Files.")
+            arrangement.announcement,
+            [EditSaid::MadeFolderOf {
+                target: ItemName::Own("Notes".to_owned()),
+                dragged: ItemName::Own("Files".to_owned()),
+            }]
         );
         assert_eq!(
             arrangement
@@ -298,8 +308,11 @@ mod tests {
         let arrangement =
             arrange(with_folder.start(), &[], &out, &mut ids, &[], &|_| None).unwrap();
         assert_eq!(
-            arrangement.announcement.as_deref(),
-            Some("The folder Folder became Notes.")
+            arrangement.announcement,
+            [EditSaid::FolderBecame {
+                folder: ItemName::Default(DefaultName::UnnamedFolder),
+                into: ItemName::Own("Notes".to_owned()),
+            }]
         );
         let (dissolved, _) = with_folder
             .with_operations(&arrangement.operations)
@@ -347,8 +360,12 @@ mod tests {
         let arrangement =
             arrange(start.start(), &[], &edit, &mut Counter(0), &[], &|_| None).unwrap();
         assert_eq!(
-            arrangement.announcement.as_deref(),
-            Some("T24 and 2 more moved to page 2.")
+            arrangement.announcement,
+            [EditSaid::MovedToPage {
+                name: ItemName::Own("T24".to_owned()),
+                others: 2,
+                page: 2,
+            }]
         );
         let (after, _) = start.with_operations(&arrangement.operations).unwrap();
         let shown = layout(&after, &[]);

@@ -133,6 +133,7 @@ mod tests {
             locked: false,
             record: Some("tile.a".to_owned()),
             label_from_app: false,
+            default_name: None,
             target_path: None,
             appearance: TileAppearance {
                 icon: Some(TileIcon::Image("9f3c0a17e2b4d861.png".to_owned())),

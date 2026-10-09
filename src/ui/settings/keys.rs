@@ -275,7 +275,11 @@ mod tests {
 
     #[test]
     fn ctrl_z_in_the_search_undoes_the_typing_and_never_the_history() {
-        let mut view = SettingsView::new(test_model::model(), BarStyle::Premium);
+        let mut view = SettingsView::new(
+            test_model::model(),
+            BarStyle::Premium,
+            crate::locale::Catalog::english(),
+        );
         let now = Instant::now();
         view.activate(Target::Search, now);
         view.on_key(StartKeyEvent::Character('x'), now);
@@ -284,8 +288,12 @@ mod tests {
         assert_eq!(view.search.text(), "");
         let redone = view.on_key(press(StartKey::Redo, true), now);
         assert_eq!(redone.action, SettingsAction::None);
-        let outside = SettingsView::new(test_model::model(), BarStyle::Premium)
-            .on_key(press(StartKey::Undo, true), now);
+        let outside = SettingsView::new(
+            test_model::model(),
+            BarStyle::Premium,
+            crate::locale::Catalog::english(),
+        )
+        .on_key(press(StartKey::Undo, true), now);
         assert_eq!(outside.action, SettingsAction::Undo);
     }
 }

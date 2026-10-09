@@ -9,6 +9,7 @@ use std::time::Instant;
 
 // -- Crate Imports --
 use super::{Phase, RoutineRunner, Run, RunPlan, Ticket};
+use crate::ui::copy::Phrase;
 
 impl RoutineRunner {
     /// Show `name` (the routine `routine`) as starting until `until`.
@@ -17,13 +18,13 @@ impl RoutineRunner {
     pub(in crate::app) fn starting(
         &mut self,
         routine: &str,
-        name: &str,
+        name: Phrase,
         until: Instant,
         now: Instant,
     ) -> bool {
         let plan = RunPlan {
             routine: routine.to_owned(),
-            name: name.to_owned(),
+            name,
             steps: Vec::new(),
             finish_on: None,
         };

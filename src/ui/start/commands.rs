@@ -107,6 +107,8 @@ pub struct AskLine {
 pub struct RunAsk {
     /// "Run Start work?"
     pub title: String,
+    /// The name the title asks about, trimmed first when the title is long.
+    pub name: String,
     /// "It will do all of this, in order:", or why it asks.
     pub intro: String,
     pub lines: Vec<AskLine>,

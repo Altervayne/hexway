@@ -41,6 +41,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 // -- Crate Imports --
+use crate::locale::Catalog;
 use crate::render::LogicalSize;
 use crate::ui::widget::Widget;
 use crate::ui::widgets::{
@@ -87,6 +88,8 @@ const ZONE_MODULES: [(Zone, &[ModuleKind]); 3] = [
 
 pub struct Bar {
     spec: BarSpec,
+    /// The language its words are in.
+    catalog: &'static Catalog,
     /// Each zone's widgets, with the module each one draws.
     zones: [Vec<(ModuleKind, Box<dyn Widget>)>; 3],
     interaction: InteractionState,
@@ -116,7 +119,7 @@ fn zone_index(zone: Zone) -> usize {
 }
 
 impl Bar {
-    pub fn new(spec: BarSpec) -> Bar {
+    pub fn new(spec: BarSpec, catalog: &'static Catalog) -> Bar {
         let telemetry = TelemetryCells::new();
         let clock = Rc::new(Cell::new(None));
         let start_attention = Rc::new(Cell::new(0));
@@ -138,6 +141,7 @@ impl Bar {
         });
         Bar {
             spec,
+            catalog,
             zones,
             interaction: InteractionState::default(),
             veil: veil::BarVeil::default(),
@@ -185,8 +189,14 @@ impl Bar {
     }
 
     pub fn on_clock_tick(&self, reading: ClockReading) -> bool {
-        let previous = clock_lines(self.clock.replace(Some(reading)), &self.spec);
-        previous != clock_lines(Some(reading), &self.spec)
+        let previous = self.clock.replace(Some(reading));
+        clock_lines(previous, &self.spec, self.catalog)
+            != clock_lines(Some(reading), &self.spec, self.catalog)
+    }
+
+    /// Draw in `catalog`'s language from the next frame.
+    pub fn set_catalog(&mut self, catalog: &'static Catalog) {
+        self.catalog = catalog;
     }
 
     /// How many windows want attention with no button on any bar.

@@ -8,11 +8,14 @@ use std::time::Instant;
 
 // -- Crate Imports --
 use super::AppState;
+use super::hive_words::{NO_RESPONSE, THE_WINDOW, hung_line, refused_line};
 use super::timers::REQUEST_ANSWER_TIMER;
 use crate::app::windows::bar_place::program_name;
 use crate::app::windows::identity::program_path;
 use crate::app::windows::request_follow::{ArrangeAct, Unanswered, unanswered_notice};
+use crate::locale::Catalog;
 use crate::platform::ForeignWindow;
+use crate::ui::copy::Phrase;
 
 impl AppState {
     /// A window refused a request: remember it, so the menus say why, and say
@@ -22,11 +25,8 @@ impl AppState {
             self.windows.refused.push(window);
         }
         let name = self.arranged_name(window);
-        let verb = act.verb();
-        self.say_on_chip(
-            name.clone(),
-            format!("{name} runs as administrator: {verb} it from its own window."),
-        );
+        let line = refused_line(name.clone(), act);
+        self.say_on_chip(name, line);
     }
 
     /// Wait for the next request to run out of time, if any is out.
@@ -59,13 +59,10 @@ impl AppState {
                 continue;
             };
             let name = self.arranged_name(window);
-            let verb = act.verb();
             let line = match notice {
-                Unanswered::NotResponding => {
-                    format!("{name} is not responding: it will {verb} if it recovers.")
-                }
+                Unanswered::NotResponding => hung_line(name.clone(), act),
                 Unanswered::MaybeAdministrator => {
-                    format!("{name} did not respond; it may run as administrator.")
+                    Phrase::new(NO_RESPONSE).with_phrase("window", name.clone())
                 }
             };
             self.say_on_chip(name, line);
@@ -74,7 +71,7 @@ impl AppState {
     }
 
     /// The name a window's notice gives it: its app's, else its program's.
-    pub(super) fn arranged_name(&self, window: ForeignWindow) -> String {
+    pub(super) fn arranged_name(&self, window: ForeignWindow) -> Phrase {
         self.windows
             .model
             .entry_of(window)
@@ -85,13 +82,13 @@ impl AppState {
                 )
             })
             .filter(|name| !name.is_empty())
-            .unwrap_or_else(|| "The window".to_owned())
+            .map_or_else(|| Phrase::new(THE_WINDOW), Phrase::verbatim)
     }
 
     /// Say `line` about `name` on the run chip, and on the error stream.
-    pub(super) fn say_on_chip(&mut self, name: String, line: String) {
-        eprintln!("hexway: {line}");
-        self.runs.runner.notify(&name, line, Instant::now());
+    pub(super) fn say_on_chip(&mut self, name: Phrase, line: Phrase) {
+        eprintln!("hexway: {}", line.render(Catalog::english()));
+        self.runs.runner.notify(name, line, Instant::now());
         self.after_runner_input(Vec::new());
     }
 }

@@ -40,7 +40,7 @@ impl SettingsView {
                 ..menu
             };
             return context.draw_text(
-                copy::BAND_HAS_EVERY_CHIP,
+                self.catalog.text(copy::BAND_HAS_EVERY_CHIP),
                 TextStyle::Caption,
                 line,
                 palette.text_tertiary,

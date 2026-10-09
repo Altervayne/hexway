@@ -9,6 +9,7 @@ mod tests {
     use std::time::Instant;
 
     use crate::config::{StartItem, StartTile, TileSize, TileTarget};
+    use crate::locale::Catalog;
     use crate::ui::start::apps::{AppList, StartApp};
     use crate::ui::start::commands::{CommandContent, CommandKind, StartCommand};
     use crate::ui::start::drag::drag_harness::{Harness, page_of};
@@ -42,6 +43,7 @@ mod tests {
             locked: false,
             record: Some("tile.t".to_owned()),
             label_from_app: false,
+            default_name: None,
             target_path: target_path.map(str::to_owned),
             appearance: Default::default(),
         }
@@ -65,11 +67,12 @@ mod tests {
         );
         let missing = [(r"C:\Tools\tool.exe".to_owned(), TileStatus::Missing)];
         assert_eq!(
-            tile_problem(&pinned, &missing, &gone),
+            tile_problem(&pinned, &missing, &gone).map(|key| Catalog::english().text(key)),
             Some("Not installed")
         );
         let bare = tile(None);
-        assert_eq!(tile_problem(&bare, &[], &gone), Some("Not installed"));
+        let problem = tile_problem(&bare, &[], &gone).map(|key| Catalog::english().text(key));
+        assert_eq!(problem, Some("Not installed"));
         assert_eq!(activate(&bare, &gone), StartAction::None);
         let installed = AppList {
             apps: vec![app("Tool", "vendor.tool")],

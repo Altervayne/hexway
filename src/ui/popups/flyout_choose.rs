@@ -45,7 +45,7 @@ impl WindowFlyout {
                 outcome.deadline = arming.arms_at();
                 self.confirm = Some(RowConfirm {
                     row: index,
-                    question: question.clone(),
+                    question: question.render(self.catalog),
                     arming,
                 });
                 None

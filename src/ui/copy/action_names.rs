@@ -3,16 +3,18 @@
 //! ends the session asks its question first.
 
 // -- Crate Imports --
+use super::menu_names::HEXWAY_SETTINGS;
+use crate::locale::TextKey;
 use crate::ui::widget::QuickAction;
 
 /// A quick action's name, and the question it asks before it runs.
 pub struct QuickActionCopy {
     pub action: QuickAction,
-    pub name: &'static str,
-    pub question: Option<&'static str>,
+    pub name: TextKey,
+    pub question: Option<TextKey>,
 }
 
-const fn named(action: QuickAction, name: &'static str) -> QuickActionCopy {
+const fn named(action: QuickAction, name: TextKey) -> QuickActionCopy {
     QuickActionCopy {
         action,
         name,
@@ -20,7 +22,7 @@ const fn named(action: QuickAction, name: &'static str) -> QuickActionCopy {
     }
 }
 
-const fn asked(action: QuickAction, name: &'static str, question: &'static str) -> QuickActionCopy {
+const fn asked(action: QuickAction, name: TextKey, question: TextKey) -> QuickActionCopy {
     QuickActionCopy {
         action,
         name,
@@ -29,13 +31,51 @@ const fn asked(action: QuickAction, name: &'static str, question: &'static str) 
 }
 
 pub const QUICK_ACTIONS: &[QuickActionCopy] = &[
-    named(QuickAction::OpenHexwaySettings, "Hexway settings"),
-    named(QuickAction::Lock, "Lock"),
-    named(QuickAction::ShowDesktop, "Show desktop"),
-    named(QuickAction::Snip, "Snip"),
-    named(QuickAction::OpenSettings, "Windows Settings"),
-    named(QuickAction::OpenHexwayConfig, "config.ini"),
-    asked(QuickAction::SignOut, "Sign out", "Sign out?"),
-    asked(QuickAction::Restart, "Restart", "Restart?"),
-    asked(QuickAction::ShutDown, "Shut down", "Shut down?"),
+    named(QuickAction::OpenHexwaySettings, HEXWAY_SETTINGS),
+    named(QuickAction::Lock, TextKey::new("action.lock")),
+    named(
+        QuickAction::ShowDesktop,
+        TextKey::new("action.show_desktop"),
+    ),
+    named(QuickAction::Snip, TextKey::new("action.snip")),
+    named(
+        QuickAction::OpenSettings,
+        TextKey::new("action.windows_settings"),
+    ),
+    named(
+        QuickAction::OpenHexwayConfig,
+        TextKey::new("action.config_file"),
+    ),
+    asked(
+        QuickAction::SignOut,
+        TextKey::new("action.sign_out"),
+        TextKey::new("action.sign_out_question"),
+    ),
+    asked(
+        QuickAction::Restart,
+        TextKey::new("action.restart"),
+        TextKey::new("action.restart_question"),
+    ),
+    asked(
+        QuickAction::ShutDown,
+        TextKey::new("action.shut_down"),
+        TextKey::new("action.shut_down_question"),
+    ),
 ];
+
+/// A built-in action's name on a band chip or a tile, by its `builtin:`
+/// token. Shorter than its name in results where a chip needs it.
+pub fn builtin_name(token: &str) -> Option<TextKey> {
+    Some(match token {
+        "lock" => TextKey::new("builtin.lock"),
+        "show_desktop" => TextKey::new("builtin.show_desktop"),
+        "snip" => TextKey::new("builtin.snip"),
+        "settings" => TextKey::new("builtin.settings"),
+        "hexway_config" => TextKey::new("builtin.hexway_config"),
+        "hexway_settings" => TextKey::new("builtin.hexway_settings"),
+        "sign_out" => TextKey::new("builtin.sign_out"),
+        "restart" => TextKey::new("builtin.restart"),
+        "shut_down" => TextKey::new("builtin.shut_down"),
+        _ => return None,
+    })
+}

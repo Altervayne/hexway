@@ -18,9 +18,10 @@ pub(super) fn opened(items: Vec<StartItem>) -> Start {
         action,
         confirm: confirm.map(str::to_owned),
     };
-    let mut start = Start::new("person".to_owned());
+    let mut start = Start::new("person".to_owned(), crate::locale::Catalog::english());
     start.prepare_open(
         StartContent {
+            catalog: crate::locale::Catalog::english(),
             layout: StartLayout {
                 pages: vec![StartPage {
                     name: None,
@@ -66,6 +67,7 @@ fn small_tiles(count: usize) -> Vec<StartItem> {
                 locked: false,
                 record: None,
                 label_from_app: false,
+                default_name: None,
                 target_path: None,
                 appearance: Default::default(),
             })
@@ -113,6 +115,7 @@ fn the_drawn_tiles_are_always_the_first_ones_of_a_page() {
                     locked: false,
                     record: None,
                     label_from_app: false,
+                    default_name: None,
                     target_path: None,
                     appearance: Default::default(),
                 })

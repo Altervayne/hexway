@@ -1,8 +1,10 @@
 //! The accent swatches: a flat-top hexagon per curated accent with its name
 //! under it, then Custom, an empty hexagon with a plus. The chosen one wears a
 //! neutral ring, so it reads on every accent. Identity glyphs never chamfer,
-//! so console draws them the same. They wrap to further lines in a narrow
-//! column.
+//! so console draws them the same. The curated accents share one cell, as
+//! wide as their widest name needs and 64 at the least, so their hexagons keep
+//! one pitch; Custom sits 16 after them in a cell of its own measured width.
+//! They flow to further lines in a narrow column.
 
 // -- Crate Imports --
 use crate::render::theme::Palette;
@@ -12,7 +14,9 @@ use crate::render::{
 };
 use crate::ui::glyphs::glyph_edit;
 
+/// The narrowest a cell is, and the room either side of its name.
 pub(in crate::ui) const SWATCH_CELL_WIDTH: f32 = 64.0;
+const NAME_PADDING: f32 = 4.0;
 pub(in crate::ui) const SWATCH_GAP: f32 = 8.0;
 pub(in crate::ui) const SWATCHES_HEIGHT: f32 = 56.0;
 
@@ -22,42 +26,47 @@ pub(in crate::ui) struct Swatch<'a> {
     pub(in crate::ui) colour: Option<Color>,
 }
 
-/// How many swatches a line holds in `room`; never none.
-fn per_line(room: f32) -> usize {
-    (((room + SWATCH_GAP) / (SWATCH_CELL_WIDTH + SWATCH_GAP)).floor() as usize).max(1)
+/// A cell's width for names `widest` wide at most, rounded up to 4.
+pub(in crate::ui) fn swatch_cell_width(widest: f32) -> f32 {
+    (((widest + NAME_PADDING * 2.0) / 4.0).ceil() * 4.0).max(SWATCH_CELL_WIDTH)
 }
 
-/// The cells of `count` swatches from `left` and `top`, in lines that fit
-/// `room`.
+/// The cells from `left` and `top` for `cells`, each a width and the gap
+/// before it, flowing onto further lines, 8 below, when one passes `room`.
 pub(in crate::ui) fn swatch_cells(
-    left: f32,
-    top: f32,
-    count: usize,
+    (left, top): (f32, f32),
+    cells: &[(f32, f32)],
     room: f32,
 ) -> Vec<LogicalRect> {
-    let per_line = per_line(room);
-    (0..count)
-        .map(|index| {
-            let cell_left = left + (index % per_line) as f32 * (SWATCH_CELL_WIDTH + SWATCH_GAP);
-            let cell_top = top + (index / per_line) as f32 * (SWATCHES_HEIGHT + SWATCH_GAP);
-            LogicalRect {
-                left: cell_left,
-                top: cell_top,
-                right: cell_left + SWATCH_CELL_WIDTH,
-                bottom: cell_top + SWATCHES_HEIGHT,
+    let mut placed: Vec<LogicalRect> = Vec::with_capacity(cells.len());
+    let (mut x, mut y) = (left, top);
+    for &(width, gap) in cells {
+        if let Some(last) = placed.last() {
+            x = last.right + gap;
+            if x + width > left + room {
+                x = left;
+                y += SWATCHES_HEIGHT + SWATCH_GAP;
             }
-        })
-        .collect()
+        }
+        placed.push(LogicalRect {
+            left: x,
+            top: y,
+            right: x + width,
+            bottom: y + SWATCHES_HEIGHT,
+        });
+    }
+    placed
 }
 
-/// The width and height `count` swatches take in lines that fit `room`.
-pub(in crate::ui) fn swatches_size(count: usize, room: f32) -> (f32, f32) {
-    let per_line = per_line(room).min(count.max(1));
-    let lines = count.div_ceil(per_line).max(1) as f32;
-    (
-        per_line as f32 * SWATCH_CELL_WIDTH + (per_line - 1) as f32 * SWATCH_GAP,
-        lines * SWATCHES_HEIGHT + (lines - 1.0) * SWATCH_GAP,
-    )
+/// The width and height `cells` take in lines that fit `room`.
+pub(in crate::ui) fn swatches_size(cells: &[(f32, f32)], room: f32) -> (f32, f32) {
+    let placed = swatch_cells((0.0, 0.0), cells, room);
+    let width = placed.iter().map(|cell| cell.right).fold(0.0, f32::max);
+    let height = placed
+        .iter()
+        .map(|cell| cell.bottom)
+        .fold(SWATCHES_HEIGHT, f32::max);
+    (width, height)
 }
 
 /// Draw the swatches in `cells`, `chosen` ringed and `hovered` named in the

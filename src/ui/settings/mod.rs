@@ -23,6 +23,7 @@ mod frame_draw;
 mod geometry;
 mod inline_confirm;
 mod keys;
+mod language_row;
 mod layers;
 mod layout;
 mod lines_draw;
@@ -54,6 +55,7 @@ use std::time::{Duration, Instant};
 
 // -- Crate Imports --
 use crate::config::BarStyle;
+use crate::locale::Catalog;
 use crate::render::{LogicalRect, LogicalSize, MotionScale};
 use crate::ui::controls::TextEdit;
 use crate::ui::copy::Phrase;
@@ -94,6 +96,8 @@ pub struct CaptionLayout {
 
 /// The settings window's state.
 pub struct SettingsView {
+    /// The language the window draws in.
+    catalog: &'static Catalog,
     style: BarStyle,
     size: LogicalSize,
     model: SettingsModel,
@@ -120,6 +124,9 @@ pub struct SettingsView {
     band_drag: Option<BandDrag>,
     /// The row a search result leads to, scrolled to at the next frame.
     pending_row: Option<RowId>,
+    /// A row kept where it shows across the next layout: its id and its top
+    /// less the scroll.
+    anchor: Option<(RowId, f32)>,
     /// The row the last recording was for, where a refusal is said.
     last_captured: Option<RowId>,
     /// Whether the focus shows: after a key moves it, not after a click.
@@ -132,8 +139,9 @@ pub struct SettingsView {
 
 impl SettingsView {
     /// The window's state over `model`, on Appearance, the focus on the rail.
-    pub fn new(model: SettingsModel, style: BarStyle) -> SettingsView {
+    pub fn new(model: SettingsModel, style: BarStyle, catalog: &'static Catalog) -> SettingsView {
         SettingsView {
+            catalog,
             style,
             size: SETTINGS_SIZE,
             model,
@@ -157,6 +165,7 @@ impl SettingsView {
             band_menu: false,
             band_drag: None,
             pending_row: None,
+            anchor: None,
             last_captured: None,
             focus_visible: false,
             caret: None,

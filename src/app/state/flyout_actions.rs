@@ -11,8 +11,12 @@ use super::AppState;
 use super::own_window_entry::SETTINGS_SLOT_KEY;
 use crate::app::windows::grouping::ListSlot;
 use crate::app::windows::menu_capture::MenuCapture;
+use crate::locale::Catalog;
 use crate::platform::{ForeignWindow, WindowHandle, accepts_messages};
-use crate::ui::copy::CLOSE_WINDOW;
+use crate::ui::copy::{
+    ADMINISTRATOR_ONLY_WINDOW, ADMINISTRATOR_SOME, CLOSE_ALL, CLOSE_ALL_QUESTION, CLOSE_WINDOW,
+    NEW_WINDOW, PIN_TO_BAR, PIN_TO_START, Phrase, UNPIN_FROM_BAR,
+};
 use crate::ui::{
     FlyoutKind, FlyoutRow, IconOf, MenuAction, WindowButtonHit, WindowFlyout, WindowSlot,
 };
@@ -87,7 +91,8 @@ impl AppState {
         }
         let style = self.settings.effective.look.start_style;
         let layout = self.card_layout(bar);
-        let flyout = WindowFlyout::new(FlyoutKind::Picker, rows, style, mark).with_cards(layout);
+        let flyout = WindowFlyout::new(FlyoutKind::Picker, rows, style, mark, self.catalog())
+            .with_cards(layout);
         self.open_flyout(bar, WindowButtonHit::Slot(slot.key), flyout, return_to);
     }
 
@@ -98,7 +103,7 @@ impl AppState {
             return;
         }
         let style = self.settings.effective.look.start_style;
-        let flyout = WindowFlyout::new(FlyoutKind::Overflow, rows, style, None);
+        let flyout = WindowFlyout::new(FlyoutKind::Overflow, rows, style, None, self.catalog());
         let return_to = self.return_window(active);
         self.open_flyout(bar, WindowButtonHit::Overflow, flyout, return_to);
     }
@@ -116,11 +121,13 @@ impl AppState {
         let Some(slot) = self.slot_on(bar, key) else {
             return;
         };
+        let catalog = self.catalog();
+        let text = |key| catalog.text(key);
         let mut rows = Vec::new();
         if self.can_launch_again(&slot) {
             rows.push(action(
                 MenuAction::NewWindow,
-                "New window",
+                text(NEW_WINDOW),
                 None,
                 false,
                 None,
@@ -128,14 +135,20 @@ impl AppState {
         }
         let pinned = slot.pin.is_some();
         rows.push(if pinned {
-            action(MenuAction::UnpinFromBar, "Unpin from bar", None, true, None)
+            action(
+                MenuAction::UnpinFromBar,
+                text(UNPIN_FROM_BAR),
+                None,
+                true,
+                None,
+            )
         } else {
-            action(MenuAction::PinToBar, "Pin to bar", None, true, None)
+            action(MenuAction::PinToBar, text(PIN_TO_BAR), None, true, None)
         });
         if self.start_pin_target(&slot).is_some() {
             rows.push(action(
                 MenuAction::PinToStart,
-                "Pin to Start",
+                text(PIN_TO_START),
                 None,
                 false,
                 None,
@@ -157,23 +170,22 @@ impl AppState {
             .iter()
             .filter(|window| self.windows.refused.contains(window))
             .count();
-        let note = administrator_note(refused, windows.len());
+        let note = administrator_note(refused, windows.len(), catalog);
         match windows.len() {
             0 => {}
             1 => rows.push(action(
                 MenuAction::CloseWindow,
-                CLOSE_WINDOW,
+                text(CLOSE_WINDOW),
                 note,
                 true,
                 None,
             )),
             count => {
                 let name = self.slot_app_name(&slot);
-                let question =
-                    format!("Close all {count} {name} windows? Apps may ask to save first.");
+                let question = Phrase::counted(CLOSE_ALL_QUESTION, count).with("name", name);
                 rows.push(action(
                     MenuAction::CloseAll,
-                    &format!("Close all {count} windows"),
+                    &catalog.count(CLOSE_ALL, count, []),
                     note,
                     true,
                     Some(question),
@@ -181,7 +193,7 @@ impl AppState {
             }
         }
         let style = self.settings.effective.look.start_style;
-        let flyout = WindowFlyout::new(FlyoutKind::Menu, rows, style, None);
+        let flyout = WindowFlyout::new(FlyoutKind::Menu, rows, style, None, self.catalog());
         let return_to = self.return_window(active);
         self.flyout.captured = MenuCapture::new(windows);
         self.open_flyout(bar, WindowButtonHit::Slot(key), flyout, return_to);
@@ -211,14 +223,11 @@ impl AppState {
 
 /// Why a close row cannot act: `refused` of the app's `count` windows run as
 /// administrator.
-fn administrator_note(refused: usize, count: usize) -> Option<String> {
+fn administrator_note(refused: usize, count: usize, catalog: &Catalog) -> Option<String> {
     match (refused, count) {
         (0, _) => None,
-        (_, 1) => Some("Runs as administrator: close it from its own window".to_owned()),
-        (1, _) => Some("One runs as administrator: close it from its own window".to_owned()),
-        (refused, _) => Some(format!(
-            "{refused} run as administrator: close them from their own windows"
-        )),
+        (_, 1) => Some(catalog.text(ADMINISTRATOR_ONLY_WINDOW).to_owned()),
+        (refused, _) => Some(catalog.count(ADMINISTRATOR_SOME, refused, [])),
     }
 }
 
@@ -228,7 +237,7 @@ fn action(
     label: &str,
     note: Option<String>,
     separated: bool,
-    confirm: Option<String>,
+    confirm: Option<Phrase>,
 ) -> FlyoutRow {
     FlyoutRow::Action {
         action,

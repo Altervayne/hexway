@@ -19,7 +19,9 @@ pub use arrangement_choice::choose_arrangement;
 pub use capture::{CapturedPlace, CapturedWindow, PixelBox, capture_rect, utc_stamp};
 pub(in crate::config) use hive::read_hives;
 pub use hive::HiveRecord;
-pub use hive_edits::{CaptureContext, NewHive, add_to_hive, create_hive, save_arrangement};
+pub use hive_edits::{
+    ArrangementUnreadable, CaptureContext, NewHive, add_to_hive, create_hive, save_arrangement,
+};
 pub use hive_keys::{EffectiveHives, HiveMode, HivesLayer};
 pub(in crate::config) use hive_keys::{
     KEY_DEFAULT_MODE, KEY_MEMBER_TABS, KEY_OUTLINES, KEY_PUT_BACK_HOTKEY, SECTION_HIVES,

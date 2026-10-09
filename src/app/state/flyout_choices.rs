@@ -126,8 +126,14 @@ impl AppState {
                     _ => {
                         let rows = self.picker_rows(bar, &slot);
                         let style = self.settings.effective.look.start_style;
-                        let flyout =
-                            WindowFlyout::new(FlyoutKind::Picker, rows, style, None).for_slot(key);
+                        let flyout = WindowFlyout::new(
+                            FlyoutKind::Picker,
+                            rows,
+                            style,
+                            None,
+                            self.catalog(),
+                        )
+                        .for_slot(key);
                         self.flyout.flyout = Some(flyout);
                         self.flyout.return_to = return_to;
                         self.place_and_draw_flyout();

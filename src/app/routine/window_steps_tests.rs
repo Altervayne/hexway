@@ -18,8 +18,15 @@ mod tests {
     };
     use crate::app::windows::matcher::{DerivedIdentity, StepMatcher};
     use crate::config::{IfOpen, OnFailure, ScreenChoice, WindowPlace, WindowState};
+    use crate::locale::Catalog;
     use crate::platform::{ForeignWindow, LaunchRequest};
+    use crate::ui::copy::Phrase;
     use crate::ui::{RunChipMode, StationState};
+
+    /// A phrase in English.
+    fn english(phrase: &Phrase) -> String {
+        phrase.render(Catalog::english())
+    }
 
     fn matcher() -> StepMatcher {
         StepMatcher {
@@ -41,7 +48,7 @@ mod tests {
 
     fn step(label: &str, if_open: IfOpen, placed: bool) -> PlannedStep {
         PlannedStep {
-            label: label.to_owned(),
+            label: Phrase::verbatim(label),
             work: StepWork::Launch {
                 request: LaunchRequest::open("code.exe"),
                 watch_exit: false,
@@ -59,7 +66,7 @@ mod tests {
     fn plan(steps: Vec<PlannedStep>, finish_on: Option<usize>) -> RunPlan {
         RunPlan {
             routine: "work".to_owned(),
-            name: "Work".to_owned(),
+            name: Phrase::verbatim("Work"),
             steps,
             finish_on,
         }
@@ -88,7 +95,7 @@ mod tests {
 
     fn ended_line(runner: &RoutineRunner, now: Instant) -> String {
         match runner.chip_view(now).map(|view| view.mode) {
-            Some(RunChipMode::Ended { line, .. }) => line,
+            Some(RunChipMode::Ended { line, .. }) => english(&line),
             other => panic!("expected an ended run, got {other:?}"),
         }
     }
@@ -110,7 +117,7 @@ mod tests {
         assert_eq!(phase(&runner), Phase::WaitingWindow);
         let later = start + Duration::from_secs(4);
         let line = match runner.chip_view(later).map(|view| view.mode) {
-            Some(RunChipMode::Running { line }) => line,
+            Some(RunChipMode::Running { line }) => english(&line),
             other => panic!("running, got {other:?}"),
         };
         assert_eq!(line, "waiting for Code (4 s)");
@@ -151,7 +158,7 @@ mod tests {
         runner.tick(start + Duration::from_secs(15));
         match phase(&runner) {
             Phase::Paused { reason, .. } => assert_eq!(
-                reason,
+                english(&reason),
                 "Code did not open a window within 15 s; it may have used an open one"
             ),
             other => panic!("expected a pause, got {other:?}"),
@@ -215,7 +222,7 @@ mod tests {
         let second = launch_ticket(&next);
         runner.on_launch(second, LaunchReport::Started, start + PLACE_LIMIT);
         runner.on_window_found(second, window(6), start + PLACE_LIMIT);
-        let screen = "Display 2".to_owned();
+        let screen = Phrase::verbatim("Display 2");
         let ended = runner.on_placed(
             second,
             PlaceReport::OnMainScreen(screen),
@@ -330,10 +337,10 @@ mod tests {
         let start = Instant::now();
         let until = start + Duration::from_secs(2);
         let mut runner = RoutineRunner::default();
-        assert!(runner.starting("work", "Work", until, start));
+        assert!(runner.starting("work", Phrase::verbatim("Work"), until, start));
         assert!(runner.is_starting("work"));
         let line = match runner.chip_view(start).map(|view| view.mode) {
-            Some(RunChipMode::Running { line }) => line,
+            Some(RunChipMode::Running { line }) => english(&line),
             other => panic!("running, got {other:?}"),
         };
         assert_eq!(line, "Starting...");
@@ -341,7 +348,7 @@ mod tests {
         other.routine = "mail".to_owned();
         assert!(runner.start(other, start).is_none(), "one run at a time");
         assert!(runner.chip_view(start).is_some_and(|view| view.pulsing));
-        assert!(!runner.starting("mail", "Mail", until, start));
+        assert!(!runner.starting("mail", Phrase::verbatim("Mail"), until, start));
         let effects = runner
             .start(
                 plan(vec![step("Code", IfOpen::Another, false)], None),
@@ -355,7 +362,7 @@ mod tests {
         );
         assert!(!runner.is_starting("work"));
         let mut lapsed = RoutineRunner::default();
-        lapsed.starting("work", "Work", until, start);
+        lapsed.starting("work", Phrase::verbatim("Work"), until, start);
         lapsed.tick(until);
         assert!(lapsed.run.is_none(), "a hold never outlives its wait");
     }

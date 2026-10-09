@@ -16,6 +16,7 @@ use std::time::Instant;
 
 // -- Crate Imports --
 use super::AppState;
+use super::hive_words::STOP_NOT_RESPONDING;
 use super::timers::ARRANGER_WATCHDOG_TIMER;
 use crate::app::arranger_jobs::{
     ArrangeJob, ArrangeOutcome, ArrangeRequest, ArrangeResult, serve_arrangement,
@@ -27,6 +28,7 @@ use crate::app::request_worker::{
 use crate::app::windows::request_follow::{ArrangeAct, ArrangeRoute, arrange_route};
 use crate::error::Error;
 use crate::platform::{ForeignWindow, PostedRequest, SystemEvent, accepts_messages, place_window};
+use crate::ui::copy::Phrase;
 
 /// The arranger and what the UI thread keeps of it.
 pub(in crate::app) struct Arranger {
@@ -163,6 +165,6 @@ impl AppState {
             eprintln!("hexway: the arranger could not be replaced: {error}");
         }
         // The steps the stuck worker held are gone with it.
-        self.stop_switch("a window is not responding");
+        self.stop_switch(Phrase::new(STOP_NOT_RESPONDING));
     }
 }

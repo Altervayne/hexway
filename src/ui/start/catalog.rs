@@ -4,15 +4,21 @@
 //! ranked as `match_rank` says.
 
 // -- Crate Imports --
+use super::Start;
 use super::answers::{Answer, answer};
 use super::apps::{AppList, StartApp};
 use super::commands::{CommandContent, CommandKind};
 use super::content::{StartActionEntry, StartWindow};
 use super::icons::{IconOf, tile_icon};
 use super::match_rank::rank;
+use super::start_copy::{
+    HEADER_ACTIONS, HEADER_APPS, HEADER_COMMANDS, HEADER_ROUTINES, HEADER_WINDOWS, HINT_OPEN,
+    HINT_RUN, HINT_SWITCH, KIND_ACTION, KIND_APP, KIND_LAUNCHER, UNREADABLE_STEP,
+};
 use super::tiles::{TileGlyph, tile_glyph};
 use super::window_results::window_entries;
 use crate::config::{StartItem, StartLayout, StartTile, TileTarget};
+use crate::locale::{Catalog, TextKey, folded_needle};
 use crate::ui::widget::QuickAction;
 
 pub(super) const ANSWER_HEIGHT: f32 = 80.0;
@@ -39,7 +45,7 @@ pub(super) enum EntryRun {
 pub(super) struct Entry {
     pub(super) title: String,
     pub(super) subtitle: String,
-    pub(super) hint: &'static str,
+    pub(super) hint: TextKey,
     pub(super) glyph: TileGlyph,
     /// The matched run of the title, in bytes.
     pub(super) matched: (usize, usize),
@@ -55,7 +61,7 @@ pub(super) struct Entry {
 #[derive(Clone, Debug, PartialEq)]
 pub(super) enum ResultLine {
     Answer(Answer),
-    Header(&'static str),
+    Header(TextKey),
     Entry(Entry),
 }
 
@@ -73,40 +79,66 @@ impl ResultLine {
     }
 }
 
+/// What Start searches through for a query, and the language it words
+/// results in.
+pub(super) struct Searched<'a> {
+    pub(super) layout: &'a StartLayout,
+    pub(super) apps: &'a AppList,
+    pub(super) actions: &'a [StartActionEntry],
+    pub(super) commands: &'a CommandContent,
+    pub(super) windows: &'a [StartWindow],
+    pub(super) catalog: &'a Catalog,
+}
+
+impl Start {
+    /// What this open of Start searches through.
+    pub(super) fn searched(&self) -> Searched<'_> {
+        Searched {
+            layout: &self.layout,
+            apps: &self.apps,
+            actions: &self.actions,
+            commands: &self.runs.commands,
+            windows: &self.windows,
+            catalog: self.catalog,
+        }
+    }
+}
+
 /// The lines for `query`.
-pub(super) fn find(
-    query: &str,
-    layout: &StartLayout,
-    apps: &AppList,
-    actions: &[StartActionEntry],
-    commands: &CommandContent,
-    windows: &[StartWindow],
-) -> Vec<ResultLine> {
+pub(super) fn find(query: &str, searched: &Searched<'_>) -> Vec<ResultLine> {
+    let Searched {
+        layout,
+        apps,
+        actions,
+        commands,
+        windows,
+        catalog,
+    } = *searched;
     let mut lines = Vec::new();
-    if let Some(found) = answer(query) {
+    if let Some(found) = answer(query, catalog) {
         lines.push(ResultLine::Answer(found));
     }
-    let needle: Vec<char> = query.trim().chars().flat_map(char::to_lowercase).collect();
+    let needle = folded_needle(query);
     if needle.is_empty() {
         return lines;
     }
     let recent = &commands.recent;
-    let found_windows = window_entries(windows, &needle);
+    let found_windows = window_entries(windows, &needle, catalog);
     if !found_windows.is_empty() {
-        lines.push(ResultLine::Header("Windows"));
+        lines.push(ResultLine::Header(HEADER_WINDOWS));
         lines.extend(found_windows.into_iter().map(ResultLine::Entry));
     }
-    let mut found_apps = rank(app_entries(layout, apps), &needle, recent);
+    let mut found_apps = rank(app_entries(layout, apps, catalog), &needle, recent);
     for entry in &mut found_apps {
         let running = windows.iter().any(|window| {
             matches!(&entry.run, EntryRun::Open(target, _) if window.targets.contains(target))
         });
         if running {
-            entry.hint = "Switch";
+            entry.hint = HINT_SWITCH;
         }
     }
     if !found_apps.is_empty() {
-        lines.push(ResultLine::Header("Apps"));
+        lines.push(ResultLine::Header(HEADER_APPS));
         lines.extend(found_apps.into_iter().map(ResultLine::Entry));
     }
     let command_entries = commands.commands.iter().map(|command| Entry {
@@ -114,9 +146,9 @@ pub(super) fn find(
         subtitle: if command.usable {
             command.line.clone()
         } else {
-            "A step cannot be read, so it does not run".to_owned()
+            catalog.text(UNREADABLE_STEP).to_owned()
         },
-        hint: "Run",
+        hint: HINT_RUN,
         glyph: TileGlyph::Glyph(command.kind.glyph()),
         matched: (0, 0),
         run: EntryRun::Command(command.target.clone()),
@@ -130,17 +162,17 @@ pub(super) fn find(
             .iter()
             .all(|entry| is_routine(commands, entry))
         {
-            "Routines"
+            HEADER_ROUTINES
         } else {
-            "Commands"
+            HEADER_COMMANDS
         };
         lines.push(ResultLine::Header(header));
         lines.extend(found_commands.into_iter().map(ResultLine::Entry));
     }
     let action_entries = actions.iter().map(|action| Entry {
         title: action.label.clone(),
-        subtitle: "Hexway action".to_owned(),
-        hint: "Run",
+        subtitle: catalog.text(KIND_ACTION).to_owned(),
+        hint: HINT_RUN,
         glyph: TileGlyph::Glyph(action_glyph(action.action)),
         matched: (0, 0),
         run: EntryRun::Quick(action.action, action.confirm.clone()),
@@ -150,7 +182,7 @@ pub(super) fn find(
     });
     let found_actions = rank(action_entries.collect(), &needle, recent);
     if !found_actions.is_empty() {
-        lines.push(ResultLine::Header("Actions"));
+        lines.push(ResultLine::Header(HEADER_ACTIONS));
         lines.extend(found_actions.into_iter().map(ResultLine::Entry));
     }
     lines
@@ -158,18 +190,19 @@ pub(super) fn find(
 
 /// Every runnable tile, once, then every installed app no tile opens. A
 /// pinned app comes first within its rank.
-fn app_entries(layout: &StartLayout, apps: &AppList) -> Vec<Entry> {
+fn app_entries(layout: &StartLayout, apps: &AppList, catalog: &Catalog) -> Vec<Entry> {
+    let text = |key| catalog.text(key).to_owned();
     let mut entries: Vec<Entry> = Vec::new();
     let mut add = |tile: &StartTile| {
         let Some(target) = &tile.target else {
             return;
         };
         let subtitle = match target {
-            TileTarget::App(_) => "App".to_owned(),
+            TileTarget::App(_) => text(KIND_APP),
             TileTarget::Path(path) => path.clone(),
             TileTarget::Url(url) => url.clone(),
-            TileTarget::Launcher(_) => "Launcher in config.ini".to_owned(),
-            TileTarget::Builtin(_) => "Hexway action".to_owned(),
+            TileTarget::Launcher(_) => text(KIND_LAUNCHER),
+            TileTarget::Builtin(_) => text(KIND_ACTION),
             TileTarget::Command(_) | TileTarget::Routine(_) => return,
         };
         let duplicate = entries.iter().any(|entry| {
@@ -180,7 +213,7 @@ fn app_entries(layout: &StartLayout, apps: &AppList) -> Vec<Entry> {
             entries.push(Entry {
                 title: tile.label.clone(),
                 subtitle,
-                hint: "Open",
+                hint: HINT_OPEN,
                 glyph: tile_glyph(tile),
                 matched: (0, 0),
                 run: EntryRun::Open(target.clone(), tile.label.clone()),
@@ -214,8 +247,8 @@ fn app_entries(layout: &StartLayout, apps: &AppList) -> Vec<Entry> {
         if !pinned {
             entries.push(Entry {
                 title: app.name.clone(),
-                subtitle: "App".to_owned(),
-                hint: "Open",
+                subtitle: text(KIND_APP),
+                hint: HINT_OPEN,
                 glyph: tile_glyph(&StartTile {
                     size: crate::config::TileSize::Medium,
                     label: app.name.clone(),
@@ -223,6 +256,7 @@ fn app_entries(layout: &StartLayout, apps: &AppList) -> Vec<Entry> {
                     locked: false,
                     record: None,
                     label_from_app: false,
+                    default_name: None,
                     target_path: None,
                     appearance: Default::default(),
                 }),

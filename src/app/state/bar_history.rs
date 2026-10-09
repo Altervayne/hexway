@@ -8,7 +8,11 @@
 // -- Crate Imports --
 use super::AppState;
 use super::hive_state::LineUndo;
+use super::hive_words::{NOT_CHANGED, NOT_UNDONE, UNDONE, UNDONE_KEPT};
 use crate::config::{Step, StepDirection, StoreOperation, plan_step};
+use crate::locale::TextKey;
+use crate::ui::copy::Phrase;
+use crate::ui::settings_copy::edit_refusal_reason;
 
 impl AppState {
     /// Commit a hive edit as one step of the bar's history, and say `line`
@@ -16,9 +20,9 @@ impl AppState {
     /// made.
     pub(super) fn commit_hive_edit(
         &mut self,
-        label: &str,
+        label: TextKey,
         operations: &[StoreOperation],
-        line: String,
+        line: Phrase,
     ) -> bool {
         match self.settings.session.commit_operations(operations, None) {
             Ok(mut committed) => {
@@ -26,7 +30,7 @@ impl AppState {
                 let changed = !changes.is_empty();
                 let serial = if changed {
                     self.windows.bar_history.record(Step {
-                        label: label.to_owned(),
+                        label: Phrase::new(label),
                         changes,
                     })
                 } else {
@@ -45,7 +49,8 @@ impl AppState {
             }
             Err(refused) => {
                 eprintln!("hexway: the hive was not changed: {refused}");
-                self.note_hive_line(format!("The hive was not changed: {refused}."), None);
+                let reason = edit_refusal_reason(&refused);
+                self.note_hive_line(Phrase::new(NOT_CHANGED).with_phrase("reason", reason), None);
                 false
             }
         }
@@ -55,7 +60,7 @@ impl AppState {
     /// still the newest: a step made since is never undone in its place.
     pub(super) fn walk_bar_history(&mut self, serial: u64) {
         let Some(step) = self.windows.bar_history.take_undo_of(serial) else {
-            self.note_hive_line("Not undone: the bar was changed since".to_owned(), None);
+            self.note_hive_line(Phrase::new(NOT_UNDONE), None);
             return;
         };
         let plan = plan_step(&step, self.settings.session.store(), StepDirection::Undo);
@@ -77,11 +82,8 @@ impl AppState {
         self.sync_hive_hotkeys();
         self.refresh_window_lists();
         let line = match plan.skipped {
-            0 => format!("Undone: {label}."),
-            1 => format!("Undone: {label}. 1 change kept: it was changed in settings.ini since."),
-            count => format!(
-                "Undone: {label}. {count} changes kept: they were changed in settings.ini since."
-            ),
+            0 => Phrase::new(UNDONE).with_phrase("step", label),
+            count => Phrase::counted(UNDONE_KEPT, count).with_phrase("step", label),
         };
         self.note_hive_line(line, None);
     }

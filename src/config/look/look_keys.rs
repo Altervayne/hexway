@@ -4,6 +4,7 @@
 //! reported and left unset, so the next layer applies.
 
 // -- Crate Imports --
+use super::region_keys::LanguageSetting;
 use super::accent::AccentSeed;
 use super::details::Details;
 use super::vocabulary::{BarForm, BarStyle, BarWidth, LookPreset, MotionSetting};
@@ -90,6 +91,8 @@ pub struct LookLayer {
     pub clock_seconds: Option<bool>,
     /// How often the system status is sampled, in milliseconds, clamped.
     pub sample_interval: Option<u64>,
+    /// The language Hexway shows.
+    pub language: Option<LanguageSetting>,
 }
 
 impl LookLayer {
@@ -121,6 +124,7 @@ impl LookLayer {
             SettingKey::PreviewDelay => self.window_list.preview_delay.is_some(),
             SettingKey::ClockSeconds => self.clock_seconds.is_some(),
             SettingKey::SampleInterval => self.sample_interval.is_some(),
+            SettingKey::Language => self.language.is_some(),
         }
     }
 }

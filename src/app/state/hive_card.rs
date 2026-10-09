@@ -6,9 +6,17 @@
 
 // -- Crate Imports --
 use super::AppState;
+use super::hive_flyout_words::{
+    BRING_FORWARD, CARD_ADMINISTRATOR, CARD_ALL_OPEN, CARD_DETAIL, CARD_EDIT, CARD_LEAD,
+    CARD_NOT_OPEN, CARD_OPEN_APP, CARD_OTHER_DESKTOP, CARD_SHIFT_KEEP, CARD_SHIFT_MINIMIZE,
+    CARD_UNREADABLE, PUT_BACK, SAVE_ARRANGEMENT,
+};
 use super::hive_state::{candidates_of, expanded_path};
+use super::hive_words::SUGGESTED_NAME;
 use crate::app::windows::grouping::text_key;
 use crate::config::{HiveMode, HiveRecord, TileTarget};
+use crate::locale::TextKey;
+use crate::ui::copy::{HIVE_OPEN_OF, MODE_ON_TOP, MODE_ONLY_THIS};
 use crate::ui::{FlyoutRow, IconOf, MenuAction};
 
 impl AppState {
@@ -27,18 +35,20 @@ impl AppState {
             .filter(|member| member.is_usable())
             .count();
         let open = bound.iter().filter(|(_, at)| at.is_some()).count();
-        let mode_text = match mode {
-            HiveMode::OnlyThis => "Minimizes others",
-            HiveMode::OnTop => "On top",
-        };
+        let catalog = self.catalog();
+        let text = |key| catalog.text(key).to_owned();
+        let mode_text = catalog.text(match mode {
+            HiveMode::OnlyThis => MODE_ONLY_THIS,
+            HiveMode::OnTop => MODE_ON_TOP,
+        });
         let count = if open == usable {
-            format!("All {usable} open")
+            catalog.count(CARD_ALL_OPEN, usable, [])
         } else {
-            format!("{open} of {usable} open")
+            catalog.count(HIVE_OPEN_OF, open, [&usable.to_string()])
         };
         let mut rows = vec![FlyoutRow::Heading {
-            text: hive.shown_name().to_owned(),
-            detail: format!("{count} - {mode_text}"),
+            text: hive.name_or(self.catalog().text(SUGGESTED_NAME)).to_owned(),
+            detail: catalog.fill(CARD_DETAIL, [&count, mode_text]),
         }];
         for (member, (_, at)) in hive.members.iter().zip(&bound) {
             let candidate = at.map(|at| &candidates[at]);
@@ -51,15 +61,13 @@ impl AppState {
                 None => app.map_or_else(|| member.id.clone(), |app| app.display_name.clone()),
             };
             let note = match candidate {
-                _ if !member.is_usable() => Some("Cannot be read in settings.ini".to_owned()),
-                None => Some("Not open".to_owned()),
-                Some(candidate) if !candidate.listed => Some("On another desktop".to_owned()),
+                _ if !member.is_usable() => Some(text(CARD_UNREADABLE)),
+                None => Some(text(CARD_NOT_OPEN)),
+                Some(candidate) if !candidate.listed => Some(text(CARD_OTHER_DESKTOP)),
                 Some(candidate) if self.windows.refused.contains(&candidate.window) => {
-                    Some("Runs as administrator".to_owned())
+                    Some(text(CARD_ADMINISTRATOR))
                 }
-                Some(_) if lead.as_deref() == Some(member.id.as_str()) => {
-                    Some("Comes to the front".to_owned())
-                }
+                Some(_) if lead.as_deref() == Some(member.id.as_str()) => Some(text(CARD_LEAD)),
                 Some(_) => None,
             };
             rows.push(FlyoutRow::Member {
@@ -84,7 +92,7 @@ impl AppState {
             if let Some(name) = installed {
                 rows.push(FlyoutRow::Action {
                     action: MenuAction::OpenMember(member_key(&member.id)),
-                    label: format!("Open {name}"),
+                    label: catalog.fill(CARD_OPEN_APP, [&name]),
                     note: None,
                     separated: false,
                     confirm: None,
@@ -93,27 +101,29 @@ impl AppState {
         }
         rows.push(FlyoutRow::Note {
             text: match mode {
-                HiveMode::OnlyThis => "Shift+click: keep others open".to_owned(),
-                HiveMode::OnTop => "Shift+click: minimize others".to_owned(),
+                HiveMode::OnlyThis => text(CARD_SHIFT_KEEP),
+                HiveMode::OnTop => text(CARD_SHIFT_MINIMIZE),
             },
         });
-        let mut action = |action: MenuAction, label: &str, separated: bool| {
+        let mut action = |action: MenuAction, label: TextKey, separated: bool| {
             rows.push(FlyoutRow::Action {
                 action,
-                label: label.to_owned(),
+                label: text(label),
                 note: None,
                 separated,
                 confirm: None,
             });
         };
-        action(MenuAction::BringForward, "Bring forward", true);
+        let changed =
+            open > 0 && self.hive_changed(hive, &bound, &candidates, &self.hive_screens());
+        action(MenuAction::BringForward, BRING_FORWARD, true);
         if !self.hives.put_back.is_empty() {
-            action(MenuAction::PutBack, "Put back", false);
+            action(MenuAction::PutBack, PUT_BACK, false);
         }
-        if open > 0 && self.hive_changed(hive, &bound, &candidates, &self.hive_screens()) {
-            action(MenuAction::SaveArrangement, "Save arrangement", false);
+        if changed {
+            action(MenuAction::SaveArrangement, SAVE_ARRANGEMENT, false);
         }
-        action(MenuAction::EditHive, "Edit", false);
+        action(MenuAction::EditHive, CARD_EDIT, false);
         rows
     }
 

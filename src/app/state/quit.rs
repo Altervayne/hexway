@@ -8,6 +8,7 @@
 use super::AppState;
 use crate::platform::request_exit;
 use crate::ui::RunChipAction;
+use crate::ui::copy::Phrase;
 use crate::ui::settings_copy::QUITTING;
 
 impl AppState {
@@ -16,7 +17,7 @@ impl AppState {
         if self.runs.runner.is_running() {
             self.answer_run(RunChipAction::Stop);
         }
-        self.stop_switch(QUITTING);
+        self.stop_switch(Phrase::new(QUITTING));
         self.close_settings();
         request_exit();
     }

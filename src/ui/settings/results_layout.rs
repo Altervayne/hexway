@@ -7,7 +7,6 @@ use super::layout::{Block, ContentLayout, GROUP_GAP, GROUP_HEIGHT, LayoutInput, 
 use super::pages::Page;
 use super::row_layout::ROW_MINIMUM;
 use super::search::SearchHit;
-use crate::ui::copy::fill;
 
 /// A search's results, grouped by page.
 pub(in crate::ui) fn lay_out_results(
@@ -22,7 +21,7 @@ pub(in crate::ui) fn lay_out_results(
     if hits.is_empty() {
         layout.blocks.push(Block::Nothing {
             bounds: rect(left, y, right, y + 20.0),
-            text: fill(copy::NOTHING_MATCHES, &[("query", query.trim())]),
+            text: input.catalog.fill(copy::NOTHING_MATCHES, [query.trim()]),
         });
         return y + 20.0;
     }
@@ -37,7 +36,7 @@ pub(in crate::ui) fn lay_out_results(
             page = Some(hit.page);
             layout.blocks.push(Block::Group {
                 bounds: rect(left, y, right, y + GROUP_HEIGHT),
-                title: hit.page.name().to_owned(),
+                title: input.catalog.text(hit.page.name()).to_owned(),
             });
             y += GROUP_HEIGHT;
             card_top = y;

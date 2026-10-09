@@ -13,6 +13,7 @@ use crate::render::{
     Error as RenderError, Fill, LogicalRect, RenderContext, Shape, ShapeAxis, TextAlignment,
     TextStyle,
 };
+use crate::ui::copy::{MODE_ON_TOP, MODE_ONLY_THIS};
 
 impl WindowFlyout {
     /// A form row in its box. Returns false for a row of another kind.
@@ -100,8 +101,8 @@ impl WindowFlyout {
                 );
                 context.outline_shape(&frame, palette.stroke_subtle)?;
                 for (half, label, on) in [
-                    (left, "Minimizes others", *only_this),
-                    (right, "On top", !*only_this),
+                    (left, self.catalog.text(MODE_ONLY_THIS), *only_this),
+                    (right, self.catalog.text(MODE_ON_TOP), !*only_this),
                 ] {
                     if on {
                         context.fill_shape(

@@ -75,7 +75,7 @@ impl AppState {
             key: SETTINGS_SLOT_KEY,
             icon: None,
             initial: 'H',
-            label: HEXWAY_SETTINGS.to_owned(),
+            label: self.catalog().text(HEXWAY_SETTINGS).to_owned(),
             windows: 1,
             active: instance.handle.is_foreground(),
             attention: false,
@@ -129,13 +129,13 @@ impl AppState {
     pub(super) fn open_settings_button_menu(&mut self, bar: WindowHandle) {
         let rows = vec![FlyoutRow::Action {
             action: MenuAction::CloseWindow,
-            label: CLOSE_WINDOW.to_owned(),
+            label: self.catalog().text(CLOSE_WINDOW).to_owned(),
             note: None,
             separated: false,
             confirm: None,
         }];
         let style = self.settings.effective.look.start_style;
-        let flyout = WindowFlyout::new(FlyoutKind::BarMenu, rows, style, None);
+        let flyout = WindowFlyout::new(FlyoutKind::BarMenu, rows, style, None, self.catalog());
         self.flyout.anchor = None;
         self.open_flyout(bar, WindowButtonHit::Slot(SETTINGS_SLOT_KEY), flyout, None);
     }

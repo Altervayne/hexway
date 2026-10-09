@@ -12,7 +12,6 @@ use super::target::Target;
 use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, LogicalRect, RenderContext, TextAlignment, TextStyle};
 use crate::ui::controls::{ButtonKind, button_width};
-use crate::ui::copy::fill;
 
 impl SettingsView {
     /// A list row's lines, each with its action.
@@ -24,6 +23,8 @@ impl SettingsView {
         bounds: LogicalRect,
     ) -> Result<(), RenderError> {
         let id = row.spec.id;
+        let catalog = self.catalog;
+        let open = catalog.text(copy::OPEN);
         let lines: Vec<(String, String, &str)> = match id {
             RowId::Locks => self
                 .model
@@ -34,8 +35,8 @@ impl SettingsView {
                     let number = lock.line_number.to_string();
                     (
                         lock.text(),
-                        fill(copy::LINE_NUMBER, &[("number", &number)]),
-                        copy::OPEN,
+                        catalog.fill(copy::LINE_NUMBER, [&number]),
+                        open,
                     )
                 })
                 .collect(),
@@ -45,9 +46,9 @@ impl SettingsView {
                 .iter()
                 .map(|folder| {
                     (
-                        folder.kind.name().to_owned(),
+                        catalog.text(folder.kind.name()).to_owned(),
                         folder.path.clone(),
-                        copy::OPEN,
+                        open,
                     )
                 })
                 .collect(),
@@ -58,7 +59,7 @@ impl SettingsView {
                 ..bounds
             };
             return context.draw_text(
-                copy::NO_LOCKS,
+                catalog.text(copy::NO_LOCKS),
                 TextStyle::Caption,
                 line,
                 palette.text_tertiary,

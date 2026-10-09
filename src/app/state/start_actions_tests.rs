@@ -2,11 +2,12 @@
 //! Windows', and the actions that cannot be undone ask first.
 
 use super::start_actions::build_start_actions;
+use crate::locale::Catalog;
 use crate::ui::QuickAction;
 
 #[test]
 fn hexways_settings_come_before_windows_settings() {
-    let actions = build_start_actions();
+    let actions = build_start_actions(Catalog::english());
     let position =
         |wanted| actions.iter().position(|entry| entry.action == wanted).expect("offered");
     assert!(position(QuickAction::OpenHexwaySettings) < position(QuickAction::OpenSettings));
@@ -14,7 +15,7 @@ fn hexways_settings_come_before_windows_settings() {
 
 #[test]
 fn signing_out_restarting_and_shutting_down_ask_first() {
-    let asks: Vec<String> = build_start_actions()
+    let asks: Vec<String> = build_start_actions(Catalog::english())
         .into_iter()
         .filter(|entry| entry.confirm.is_some())
         .map(|entry| entry.label)

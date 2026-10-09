@@ -4,7 +4,7 @@
 
 // -- Crate Imports --
 use super::SettingsView;
-use super::control_size::{HOTKEY_GAP, THICKNESS_FIELD_WIDTH, hotkey_parts};
+use super::control_size::{HOTKEY_GAP, THICKNESS_FIELD_WIDTH, accent_cells, hotkey_parts};
 use super::copy;
 use super::layout::RowLayout;
 use super::row_controls::RowButton;
@@ -12,6 +12,7 @@ use super::rows::RowId;
 use super::target::Target;
 use super::values::custom_thickness;
 use crate::config::{AccentSeed, CuratedAccent, HotkeySetting};
+use crate::locale::TextKey;
 use crate::render::theme::{AccentPreset, Palette};
 use crate::render::{Error as RenderError, LogicalRect, RenderContext, TextAlignment, TextStyle};
 use crate::ui::controls::{
@@ -21,7 +22,7 @@ use crate::ui::controls::{
 use crate::ui::copy::chord_keys;
 
 /// The curated accents, in the order the swatches show them.
-pub(in crate::ui) const ACCENTS: [(CuratedAccent, AccentPreset, &str); 6] = [
+pub(in crate::ui) const ACCENTS: [(CuratedAccent, AccentPreset, TextKey); 6] = [
     (
         CuratedAccent::Corridor,
         AccentPreset::Corridor,
@@ -124,7 +125,7 @@ impl SettingsView {
             ..field
         };
         context.draw_text(
-            copy::UNIT_DIP,
+            self.catalog.text(copy::UNIT_DIP),
             TextStyle::Caption,
             unit,
             palette.text_tertiary,
@@ -141,18 +142,21 @@ impl SettingsView {
         bounds: LogicalRect,
         disabled: bool,
     ) -> Result<(), RenderError> {
+        let catalog = self.catalog;
         let mut swatches: Vec<Swatch<'_>> = ACCENTS
             .iter()
             .map(|(_, preset, name)| Swatch {
-                name,
+                name: catalog.text(*name),
                 colour: Some(preset.swatch()),
             })
             .collect();
         swatches.push(Swatch {
-            name: copy::CUSTOM_SWATCH,
+            name: catalog.text(copy::CUSTOM_SWATCH),
             colour: None,
         });
-        let cells = swatch_cells(bounds.left, bounds.top, swatches.len(), bounds.width());
+        let measure = |text: &str| context.measure_text(text, TextStyle::Caption).width;
+        let cells = accent_cells(&measure, catalog);
+        let cells = swatch_cells((bounds.left, bounds.top), &cells, bounds.width());
         let hovered = match self.hover {
             Some(Target::Swatch(index)) => Some(index),
             _ => None,
@@ -183,25 +187,30 @@ impl SettingsView {
         disabled: bool,
     ) -> Result<(), RenderError> {
         let id = row.spec.id;
-        let parts = hotkey_parts(id, &|text, style| context.measure_text(text, style).width);
+        let catalog = self.catalog;
+        let parts = hotkey_parts(
+            id,
+            &|text, style| context.measure_text(text, style).width,
+            catalog,
+        );
         let boxes = flowed_boxes(&parts, bounds);
         let well = boxes[0];
         let recording = self.capture.filter(|capture| capture.row == id);
         let held: Vec<&str> = recording
-            .map(|capture| capture.held_names())
+            .map(|capture| capture.held_names(catalog))
             .unwrap_or_default();
         let keys = match self.hotkey_of(id) {
-            HotkeySetting::Chord(chord) => chord_keys(chord),
+            HotkeySetting::Chord(chord) => chord_keys(chord, catalog),
             HotkeySetting::Off => Vec::new(),
         };
         let key_names: Vec<&str> = keys.iter().map(String::as_str).collect();
         let content = match (recording, self.hotkey_of(id)) {
             (Some(_), _) => WellContent::Recording {
                 held: &held,
-                prompt: copy::RECORDING_PROMPT,
+                prompt: catalog.text(copy::RECORDING_PROMPT),
             },
             (None, HotkeySetting::Chord(_)) => WellContent::Keys(&key_names),
-            (None, HotkeySetting::Off) => WellContent::Empty(copy::NO_SHORTCUT),
+            (None, HotkeySetting::Off) => WellContent::Empty(catalog.text(copy::NO_SHORTCUT)),
         };
         draw_chord_well(context, palette, self.style, well, &content, disabled)?;
         let mut buttons = vec![
@@ -221,7 +230,7 @@ impl SettingsView {
             let off = matches!(target, Target::HotkeyClear(_))
                 && self.hotkey_of(id) == HotkeySetting::Off;
             let button_style = RowButton {
-                label,
+                label: catalog.text(label),
                 target,
                 kind: ButtonKind::Plain,
                 disabled: disabled || off,

@@ -7,12 +7,17 @@
 // -- Crate Imports --
 use super::AppState;
 use super::hive_state::{candidates_of, expanded_path};
+use super::hive_words::{
+    DELETED, HISTORY_ARRANGEMENT, HISTORY_DELETE, HISTORY_EDIT, HISTORY_REMOVE, NOT_DELETED,
+    NOT_SAVED, REMOVED, SAVED, SAVED_ARRANGEMENT, SUGGESTED_NAME, hive_phrase, unreadable_reason,
+};
 use crate::config::{
     CapturedPlace, HiveMode, HiveRecord, delete_hive, remove_from_hive, save_arrangement,
     set_hive_look,
 };
 use crate::platform::snapshot_windows;
 use crate::ui::MenuAction;
+use crate::ui::copy::{Phrase, routine_phrase};
 
 impl AppState {
     /// A window menu's "Add to" or "Remove from" a hive, for the window the
@@ -68,8 +73,10 @@ impl AppState {
             .map(|entry| entry.reading.title.clone())
             .unwrap_or_default();
         let operations = remove_from_hive(hive, &member);
-        let line = format!("{title} removed from {}.", hive.shown_name());
-        self.commit_hive_edit("Remove from hive", &operations, line);
+        let line = Phrase::new(REMOVED)
+            .with("window", title)
+            .with_phrase("hive", hive_phrase(hive.name.as_deref()));
+        self.commit_hive_edit(HISTORY_REMOVE, &operations, line);
     }
 
     /// Save where `hive`'s open windows stand now, ranked by the z-order.
@@ -107,10 +114,14 @@ impl AppState {
         }
         match self.capture_with(&screens, |context| save_arrangement(context, hive, &open)) {
             Ok(operations) => {
-                let line = format!("Saved the arrangement of {}.", hive.shown_name());
-                self.commit_hive_edit("Save arrangement", &operations, line);
+                let line = Phrase::new(SAVED_ARRANGEMENT)
+                    .with_phrase("hive", hive_phrase(hive.name.as_deref()));
+                self.commit_hive_edit(HISTORY_ARRANGEMENT, &operations, line);
             }
-            Err(unreadable) => self.note_hive_line(format!("Not saved: {unreadable}."), None),
+            Err(unreadable) => {
+                let reason = unreadable_reason(&unreadable);
+                self.note_hive_line(Phrase::new(NOT_SAVED).with_phrase("reason", reason), None);
+            }
         }
     }
 
@@ -123,13 +134,13 @@ impl AppState {
         mode: Option<HiveMode>,
     ) {
         let name = if name.trim().is_empty() {
-            hive.shown_name()
+            hive.name_or(self.catalog().text(SUGGESTED_NAME))
         } else {
             name
         };
         let operations = set_hive_look(hive, name, color, mode);
-        let line = format!("Saved {}.", name.trim());
-        self.commit_hive_edit("Edit hive", &operations, line);
+        let line = Phrase::new(SAVED).with("hive", name.trim());
+        self.commit_hive_edit(HISTORY_EDIT, &operations, line);
     }
 
     /// Delete `hive`, refused while a routine brings it forward. Its
@@ -140,18 +151,14 @@ impl AppState {
                 if self.hives.active.as_deref() == Some(hive.id.as_str()) {
                     self.hives.active = None;
                 }
-                let line = format!(
-                    "Deleted {}. Its windows were not touched.",
-                    hive.shown_name()
-                );
-                self.commit_hive_edit("Delete hive", &operations, line);
+                let line =
+                    Phrase::new(DELETED).with_phrase("hive", hive_phrase(hive.name.as_deref()));
+                self.commit_hive_edit(HISTORY_DELETE, &operations, line);
             }
             Err(refusal) => {
-                let line = format!(
-                    "{} was not deleted: {} brings it forward.",
-                    hive.shown_name(),
-                    refusal.0
-                );
+                let line = Phrase::new(NOT_DELETED)
+                    .with_phrase("hive", hive_phrase(hive.name.as_deref()))
+                    .with_phrase("routine", routine_phrase(&refusal.0));
                 self.note_hive_line(line, None);
             }
         }

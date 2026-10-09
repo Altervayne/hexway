@@ -1,6 +1,7 @@
 //! One key of a singleton section, named for locks and edits: the look and
-//! colours, `[start]`, `[window_list]`, `[hives]`, `[clock]` and `[monitoring]`. Both files read every one
-//! of them through the same key table, so a key is spelled once.
+//! colours, `[start]`, `[window_list]`, `[hives]`, `[clock]`, `[monitoring]`
+//! and `[region]`. Both files read every one of them through the same key
+//! table, so a key is spelled once.
 
 // -- Crate Imports --
 use super::look_keys::{
@@ -8,6 +9,7 @@ use super::look_keys::{
     KEY_MOTION, KEY_PRESET, KEY_START_STYLE, KEY_THICKNESS, KEY_WIDTH, SECTION_COLORS,
     SECTION_LOOK, SECTION_START,
 };
+use super::region_keys::{KEY_LANGUAGE, SECTION_REGION};
 use super::status_keys::{KEY_SAMPLE_INTERVAL, KEY_SECONDS, SECTION_CLOCK, SECTION_MONITORING};
 use crate::config::hives::{
     KEY_DEFAULT_MODE, KEY_MEMBER_TABS, KEY_OUTLINES, KEY_PUT_BACK_HOTKEY, SECTION_HIVES,
@@ -45,11 +47,12 @@ pub enum SettingKey {
     PreviewDelay,
     ClockSeconds,
     SampleInterval,
+    Language,
 }
 
 impl SettingKey {
     /// Every key, for the locks `config.ini` sets.
-    pub const ALL: [SettingKey; 25] = [
+    pub const ALL: [SettingKey; 26] = [
         SettingKey::Preset,
         SettingKey::Form,
         SettingKey::BarStyle,
@@ -75,6 +78,7 @@ impl SettingKey {
         SettingKey::PreviewDelay,
         SettingKey::ClockSeconds,
         SettingKey::SampleInterval,
+        SettingKey::Language,
     ];
 
     /// The section the key lives in.
@@ -93,6 +97,7 @@ impl SettingKey {
             | SettingKey::PreviewDelay => SECTION_WINDOW_LIST,
             SettingKey::ClockSeconds => SECTION_CLOCK,
             SettingKey::SampleInterval => SECTION_MONITORING,
+            SettingKey::Language => SECTION_REGION,
             SettingKey::HiveDefaultMode
             | SettingKey::HiveMemberTabs
             | SettingKey::HiveOutlines
@@ -129,6 +134,7 @@ impl SettingKey {
             SettingKey::PreviewDelay => KEY_PREVIEW_DELAY,
             SettingKey::ClockSeconds => KEY_SECONDS,
             SettingKey::SampleInterval => KEY_SAMPLE_INTERVAL,
+            SettingKey::Language => KEY_LANGUAGE,
         }
     }
 }

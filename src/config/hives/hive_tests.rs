@@ -55,7 +55,7 @@ mod tests {
         let (store, diagnostics) = read(WRITING);
         assert!(diagnostics.is_empty(), "{diagnostics:?}");
         let hive = &store.hives()[0];
-        assert_eq!(hive.shown_name(), "Writing");
+        assert_eq!(hive.name_or(""), "Writing");
         assert_eq!(hive.appearance.color.as_deref(), Some("plum"));
         let members: Vec<&str> = hive
             .members
@@ -451,7 +451,7 @@ mod tests {
             &set_hive_look(&hive, " Review ", None, Some(HiveMode::OnTop)),
         );
         let renamed = &named.hives()[0];
-        assert_eq!(renamed.shown_name(), "Review");
+        assert_eq!(renamed.name_or(""), "Review");
         assert_eq!(renamed.appearance.color, None);
         assert_eq!(renamed.mode, Some(HiveMode::OnTop));
         let gone = applied(
@@ -513,9 +513,9 @@ mod tests {
         };
         let broken =
             format!("{hive_text}[hive_arrangement.writing.a0]\nsetup = screen.s1\nnot a line\n");
-        assert_eq!(save(&broken), Err(("Writing".to_owned(), 7)));
+        assert_eq!(save(&broken), Err((Some("Writing".to_owned()), 7)));
         let elsewhere = format!("{hive_text}[hive_arrangement.writing.a0]\nsetup = screen.gone\n");
-        assert_eq!(save(&elsewhere), Err(("Writing".to_owned(), 7)));
+        assert_eq!(save(&elsewhere), Err((Some("Writing".to_owned()), 7)));
         let readable = format!(
             "{hive_text}[hive_arrangement.writing.a0]\nsetup = screen.s1\n\
              [hive_arrangement.writing.b1]\nsetup = screen.s1\nnot a line\n"

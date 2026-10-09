@@ -2,6 +2,9 @@
 
 // Submodules.
 mod clock;
+#[cfg(test)]
+mod clock_budget_tests;
+mod clock_text;
 mod rate_format;
 mod start_button;
 mod telemetry;
@@ -10,7 +13,8 @@ mod telemetry_vertical;
 #[cfg(test)]
 mod text_budget_tests;
 
-pub use clock::ClockReading;
-pub(super) use clock::{Clock, clock_lines};
+pub(super) use clock::Clock;
+pub use clock_text::ClockReading;
+pub(super) use clock_text::clock_lines;
 pub(super) use start_button::{StartButton, mark_center};
 pub(super) use telemetry::{Telemetry, TelemetryCells};

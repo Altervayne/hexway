@@ -13,7 +13,12 @@ use std::time::Instant;
 // -- Crate Imports --
 use super::AppState;
 use super::imagery_work::{ImageryJob, ImageryWork};
-use crate::platform::{SystemEvent, pick_picture};
+use super::picture_words::{
+    DIALOG_ALL_FILES, DIALOG_PICTURES, DIALOG_TITLE, NO_DIALOG, NO_FOLDER, NOT_NOW,
+};
+use crate::locale::Catalog;
+use crate::platform::{PickerWords, SystemEvent, pick_picture};
+use crate::ui::copy::Phrase;
 
 /// The longest side a picture is stored at, and at for a large tile's fill.
 const STORED_SIDE: u32 = 512;
@@ -29,9 +34,15 @@ impl AppState {
         let open = Rc::clone(&self.runs.dialog_open);
         let slot = Rc::clone(&self.runs.picked);
         let poster = self.host.handle().worker_poster();
+        let catalog = self.catalog();
+        let words = PickerWords {
+            title: catalog.text(DIALOG_TITLE).to_owned(),
+            pictures: catalog.text(DIALOG_PICTURES).to_owned(),
+            all_files: catalog.text(DIALOG_ALL_FILES).to_owned(),
+        };
         open.set(true);
         let scheduled = self.host.handle().run_outside_handler(move || {
-            let picked = pick_picture(owner).map_err(|error| error.to_string());
+            let picked = pick_picture(owner, &words).map_err(|error| error.to_string());
             open.set(false);
             *slot.borrow_mut() = Some(picked);
             let _ = poster.post_signal(SystemEvent::WorkResultsReady);
@@ -57,14 +68,12 @@ impl AppState {
             Ok(None) => return,
             Err(error) => {
                 eprintln!("hexway: {error}");
-                self.on_picture_imported(Err("The Open dialog could not be shown.".to_owned()));
+                self.on_picture_imported(Err(Phrase::new(NO_DIALOG)));
                 return;
             }
         };
         let Some(folder) = self.runs.images_folder.clone() else {
-            self.on_picture_imported(Err(
-                "Pictures have no folder to go to (APPDATA is unset).".to_owned()
-            ));
+            self.on_picture_imported(Err(Phrase::new(NO_FOLDER)));
             return;
         };
         let longest_side = if self.start.start.picker_wants_large() {
@@ -86,7 +95,7 @@ impl AppState {
             .as_ref()
             .is_some_and(|imagery| imagery.worker.request(job));
         if !sent {
-            self.on_picture_imported(Err("Pictures cannot be read right now.".to_owned()));
+            self.on_picture_imported(Err(Phrase::new(NOT_NOW)));
             return;
         }
         if self.start.start.picture_preparing() && self.start.visible {
@@ -95,13 +104,15 @@ impl AppState {
     }
 
     /// A picked picture is stored, or was refused: the picker shows it.
-    pub(super) fn on_picture_imported(&mut self, imported: Result<String, String>) {
+    pub(super) fn on_picture_imported(&mut self, imported: Result<String, Phrase>) {
         if let Err(reason) = &imported {
+            let reason = reason.render(Catalog::english());
             eprintln!("hexway: the picture was not used: {reason}");
         }
         if !self.start.visible {
             return;
         }
+        let imported = imported.map_err(|reason| reason.render(self.catalog()));
         let outcome = self.start.start.picture_imported(imported, Instant::now());
         self.act_on_start_outcome(outcome);
     }

@@ -8,7 +8,11 @@
 use super::AppState;
 use crate::app::windows::grouping::pins_in_order;
 use crate::config::StoreOperation;
+use crate::locale::TextKey;
 use crate::platform::WindowHandle;
+
+/// What the bar's history calls a reorder of its pins.
+const REORDER_PINS: TextKey = TextKey::new("bar.history.reorder_pins");
 
 impl AppState {
     /// The order the slots of `bar` were dragged into, if any.
@@ -54,7 +58,7 @@ impl AppState {
                     })
                 })
                 .collect();
-            self.commit_bar_edit("Reorder pins", &operations);
+            self.commit_bar_edit(REORDER_PINS, &operations);
         }
         self.refresh_window_lists();
     }

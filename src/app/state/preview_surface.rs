@@ -23,9 +23,10 @@ impl AppState {
     /// place of the one up now.
     pub(super) fn open_preview(&mut self, bar: WindowHandle, key: u64, rise: bool) {
         let style = self.settings.effective.look.start_style;
-        let card = self
-            .hive_of_key(key)
-            .map(|hive| WindowFlyout::hive_card(self.hive_card_rows(&hive), style, &hive.id));
+        let catalog = self.catalog();
+        let card = self.hive_of_key(key).map(|hive| {
+            WindowFlyout::hive_card(self.hive_card_rows(&hive), style, &hive.id, catalog)
+        });
         let flyout = if let Some(card) = card {
             card
         } else {
@@ -37,13 +38,13 @@ impl AppState {
                 let Some(pin) = slot.pin.and_then(|index| pins.get(index)) else {
                     return;
                 };
-                WindowFlyout::tip(&pin_name(pin), style)
+                WindowFlyout::tip(&pin_name(pin), style, catalog)
             } else {
                 let rows = self.picker_rows(bar, &slot);
                 let active = self.windows.model.active().map(|entry| entry.bits());
                 let mark =
                     active.and_then(|bits| slot.windows.iter().position(|window| *window == bits));
-                WindowFlyout::preview(rows, style, mark, self.card_layout(bar))
+                WindowFlyout::preview(rows, style, mark, self.card_layout(bar), catalog)
             }
         };
         let was_up = self.flyout.visible;

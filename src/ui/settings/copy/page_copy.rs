@@ -3,163 +3,194 @@
 
 // -- Crate Imports --
 use super::row_copy::{GROUP_DEFAULTS, GROUP_HOTKEY, GROUP_RESET, RowCopy, copy};
+use crate::locale::TextKey;
 
-const GROUP_START: &str = "Start";
-const GROUP_BEHAVIOUR: &str = "Behaviour";
-const GROUP_BAND: &str = "The band";
-const GROUP_HIVES: &str = "Hives";
-const GROUP_HEXWAY_HOTKEYS: &str = "Hexway hotkeys";
-const GROUP_FILES: &str = "Files";
-const GROUP_FOLDERS: &str = "Folders";
-const GROUP_WINDOWS_TASKBAR: &str = "The Windows taskbar";
-const GROUP_QUIT: &str = "Quit";
+const GROUP_START: TextKey = TextKey::new("settings.group.start");
+const GROUP_BEHAVIOUR: TextKey = TextKey::new("settings.group.behaviour");
+const GROUP_BAND: TextKey = TextKey::new("settings.group.band");
+const GROUP_HIVES: TextKey = TextKey::new("settings.group.hives");
+const GROUP_HEXWAY_HOTKEYS: TextKey = TextKey::new("settings.group.hexway_hotkeys");
+const GROUP_FILES: TextKey = TextKey::new("settings.group.files");
+const GROUP_FOLDERS: TextKey = TextKey::new("settings.group.folders");
+const GROUP_LANGUAGE: TextKey = TextKey::new("settings.group.language");
+const GROUP_WINDOWS_TASKBAR: TextKey = TextKey::new("settings.group.windows_taskbar");
+const GROUP_QUIT: TextKey = TextKey::new("settings.group.quit");
 
-const START_HOTKEY_HELP: &str = "Toggles Start on the screen of the window in front.";
-const PUT_BACK_HELP: &str = "Returns the windows the last hive switch moved.";
+const START_HOTKEY_LABEL: TextKey = TextKey::new("settings.row.start_hotkey.label");
+const START_HOTKEY_HELP: TextKey = TextKey::new("settings.row.start_hotkey.help");
+/// Start's shortcut, as a step names it.
+pub const START_HOTKEY_STEP: TextKey = TextKey::new("settings.row.start_hotkey.step");
+const PUT_BACK_LABEL: TextKey = TextKey::new("settings.row.put_back_hotkey.label");
+const PUT_BACK_HELP: TextKey = TextKey::new("settings.row.put_back_hotkey.help");
+/// Put back's shortcut, as a step names it.
+pub const PUT_BACK_STEP: TextKey = TextKey::new("settings.row.put_back_hotkey.step");
 
 pub const OPEN_START: RowCopy = copy(
     GROUP_START,
-    "Open Start",
-    "Start opens over this window.",
-    "open start show menu",
+    TextKey::new("settings.row.open_start.label"),
+    TextKey::new("settings.row.open_start.help"),
+    TextKey::new("settings.row.open_start.keywords"),
 );
-pub const OPEN_START_BUTTON: &str = "Open Start";
+pub const OPEN_START_BUTTON: TextKey = TextKey::new("settings.button.open_start");
 
 pub const EDIT_LAYOUT: RowCopy = copy(
     GROUP_START,
-    "Edit the layout",
-    "Tiles, pages and folders are arranged in Start itself.",
-    "edit start layout tiles pages folders arrange",
+    TextKey::new("settings.row.edit_layout.label"),
+    TextKey::new("settings.row.edit_layout.help"),
+    TextKey::new("settings.row.edit_layout.keywords"),
 );
-pub const EDIT_LAYOUT_BUTTON: &str = "Edit layout";
+pub const EDIT_LAYOUT_BUTTON: TextKey = TextKey::new("settings.button.edit_layout");
 
 pub const LOCK_LAYOUT: RowCopy = copy(
     GROUP_BEHAVIOUR,
-    "Lock Start layout",
-    "Drags outside edit mode do nothing.",
-    "lock layout drag tiles",
-);
+    TextKey::new("settings.row.lock_layout.label"),
+    TextKey::new("settings.row.lock_layout.help"),
+    TextKey::new("settings.row.lock_layout.keywords"),
+)
+.with_step(TextKey::new("settings.row.lock_layout.step"));
 pub const BAND: RowCopy = copy(
     GROUP_BAND,
-    "The band",
-    "The chips under Start's search row, in order.",
-    "band chips quick commands actions lock snip show desktop",
+    TextKey::new("settings.row.band.label"),
+    TextKey::new("settings.row.band.help"),
+    TextKey::new("settings.row.band.keywords"),
 );
 pub const START_HOTKEY: RowCopy = copy(
     GROUP_HOTKEY,
-    "Open Start",
+    START_HOTKEY_LABEL,
     START_HOTKEY_HELP,
-    "hotkey shortcut keyboard keys start ctrl shift space",
-);
+    TextKey::new("settings.row.start_hotkey.keywords"),
+)
+.with_step(START_HOTKEY_STEP);
 pub const RESET_START: RowCopy = copy(
     GROUP_RESET,
-    "Reset Start to defaults",
-    "Your tiles, pages and folders stay. Settings set by config.ini stay too.",
-    "reset start defaults",
+    TextKey::new("settings.row.reset_start.label"),
+    TextKey::new("settings.row.reset_start.help"),
+    TextKey::new("settings.row.reset_start.keywords"),
 );
 
 pub const HIVE_MODE: RowCopy = copy(
     GROUP_DEFAULTS,
-    "When a hive comes forward",
-    "What happens to the other windows on its screens.",
-    "hive mode minimize keep open other windows only this on top",
-);
-pub const HIVE_MODE_CHOICES: &[&str] = &["Minimize everything else", "Keep everything else open"];
+    TextKey::new("settings.row.hive_mode.label"),
+    TextKey::new("settings.row.hive_mode.help"),
+    TextKey::new("settings.row.hive_mode.keywords"),
+)
+.with_step(TextKey::new("settings.row.hive_mode.step"));
+pub const HIVE_MODE_CHOICES: &[TextKey] = &[
+    TextKey::new("settings.choice.hive_mode.minimize_others"),
+    TextKey::new("settings.choice.hive_mode.keep_others"),
+];
 
 pub const OUTLINES: RowCopy = copy(
     GROUP_DEFAULTS,
-    "Show where windows land",
-    "Outlines on the screen while a hive's windows move.",
-    "hive outlines placement where windows land",
-);
+    TextKey::new("settings.row.outlines.label"),
+    TextKey::new("settings.row.outlines.help"),
+    TextKey::new("settings.row.outlines.keywords"),
+)
+.with_step(TextKey::new("settings.row.outlines.step"));
 pub const MEMBER_TABS: RowCopy = copy(
     GROUP_DEFAULTS,
-    "Show hive colour on member windows",
-    "Their buttons wear the hive's tab.",
-    "hive colour color tab member windows",
-);
+    TextKey::new("settings.row.member_tabs.label"),
+    TextKey::new("settings.row.member_tabs.help"),
+    TextKey::new("settings.row.member_tabs.keywords"),
+)
+.with_step(TextKey::new("settings.row.member_tabs.step"));
 pub const PUT_BACK_HOTKEY: RowCopy = copy(
     GROUP_HOTKEY,
-    "Put windows back",
+    PUT_BACK_LABEL,
     PUT_BACK_HELP,
-    "hotkey shortcut keyboard put back windows undo hive",
-);
+    TextKey::new("settings.row.put_back_hotkey.keywords"),
+)
+.with_step(PUT_BACK_STEP);
 pub const RESET_HIVES: RowCopy = copy(
     GROUP_RESET,
-    "Reset Hives to defaults",
-    "Your hives stay. Settings set by config.ini stay too.",
-    "reset hives defaults",
+    TextKey::new("settings.row.reset_hives.label"),
+    TextKey::new("settings.row.reset_hives.help"),
+    TextKey::new("settings.row.reset_hives.keywords"),
 );
 
 pub const KEYBOARD_START_HOTKEY: RowCopy = copy(
     GROUP_HEXWAY_HOTKEYS,
-    "Open Start",
+    START_HOTKEY_LABEL,
     START_HOTKEY_HELP,
-    "hotkey shortcut keyboard keys start",
-);
+    TextKey::new("settings.row.keyboard_start_hotkey.keywords"),
+)
+.with_step(START_HOTKEY_STEP);
 pub const KEYBOARD_PUT_BACK_HOTKEY: RowCopy = copy(
     GROUP_HEXWAY_HOTKEYS,
-    "Put windows back",
+    PUT_BACK_LABEL,
     PUT_BACK_HELP,
-    "hotkey shortcut keyboard put back windows",
-);
+    TextKey::new("settings.row.keyboard_put_back_hotkey.keywords"),
+)
+.with_step(PUT_BACK_STEP);
 /// A hive's hotkey row; its label is the hive's own name.
-pub const HIVE_HOTKEY: RowCopy = copy(
-    GROUP_HIVES,
-    "",
-    "Brings the hive forward; pressed again on the active hive, puts its windows back.",
-    "hotkey shortcut keyboard hive bring forward",
-);
+pub const HIVE_HOTKEY: RowCopy = RowCopy {
+    group: GROUP_HIVES,
+    label: None,
+    help: Some(TextKey::new("settings.row.hive_hotkey.help")),
+    keywords: TextKey::new("settings.row.hive_hotkey.keywords"),
+    step: None,
+};
 
 pub const CONFIG_FILE: RowCopy = copy(
     GROUP_FILES,
-    "config.ini",
-    "Your own file. Hexway reads it and never writes it; what it sets wins and shows a lock.",
-    "config.ini ini file hand edit locked open",
+    TextKey::new("settings.row.config_file.label"),
+    TextKey::new("settings.row.config_file.help"),
+    TextKey::new("settings.row.config_file.keywords"),
 );
-pub const CONFIG_FILE_BUTTON: &str = "Open config.ini";
+pub const CONFIG_FILE_BUTTON: TextKey = TextKey::new("settings.button.open_config_file");
 
 pub const LOCKS: RowCopy = copy(
     GROUP_FILES,
-    "Set by config.ini",
-    "Every setting config.ini sets, with the line that sets it.",
-    "locked config.ini overrides set by",
+    TextKey::new("settings.row.locks.label"),
+    TextKey::new("settings.row.locks.help"),
+    TextKey::new("settings.row.locks.keywords"),
 );
 pub const BACKUPS: RowCopy = copy(
     GROUP_FILES,
-    "Backups",
-    "Hexway keeps a save point before each save it makes, in its backups folder.",
-    "backups restore yesterday undo older save points",
+    TextKey::new("settings.row.backups.label"),
+    TextKey::new("settings.row.backups.help"),
+    TextKey::new("settings.row.backups.keywords"),
 );
-pub const BACKUPS_BUTTON: &str = "Open the folder";
+pub const BACKUPS_BUTTON: TextKey = TextKey::new("settings.button.open_backups");
 
 pub const RESET_ALL: RowCopy = copy(
     GROUP_RESET,
-    "Reset all Hexway settings",
-    "A backup is taken first. Start's layout, hives and pins stay. Settings set by config.ini stay too.",
-    "reset everything defaults factory all",
+    TextKey::new("settings.row.reset_all.label"),
+    TextKey::new("settings.row.reset_all.help"),
+    TextKey::new("settings.row.reset_all.keywords"),
 );
 /// The button that opens a reset's confirm.
-pub const RESET_BUTTON: &str = "Reset...";
+pub const RESET_BUTTON: TextKey = TextKey::new("settings.button.reset");
 
-pub const FOLDERS: RowCopy = copy(
-    GROUP_FOLDERS,
-    "Folders Hexway uses",
-    "",
-    "folders appdata localappdata settings files backups paths",
-);
+pub const FOLDERS: RowCopy = RowCopy {
+    group: GROUP_FOLDERS,
+    label: Some(TextKey::new("settings.row.folders.label")),
+    help: None,
+    keywords: TextKey::new("settings.row.folders.keywords"),
+    step: None,
+};
+pub const LANGUAGE: RowCopy = copy(
+    GROUP_LANGUAGE,
+    TextKey::new("settings.row.language.label"),
+    TextKey::new("settings.row.language.help"),
+    TextKey::new("settings.row.language.keywords"),
+)
+.with_step(TextKey::new("settings.row.language.step"));
+/// The Language row's first choice; the languages follow, each in its own.
+pub const LANGUAGE_FOLLOW_WINDOWS: TextKey =
+    TextKey::new("settings.choice.language.follow_windows");
 pub const WINDOWS_TASKBAR: RowCopy = copy(
     GROUP_WINDOWS_TASKBAR,
-    "The Windows taskbar",
-    "Hexway runs beside it and changes nothing in Windows.",
-    "windows taskbar settings beside auto-hide",
+    TextKey::new("settings.row.windows_taskbar.label"),
+    TextKey::new("settings.row.windows_taskbar.help"),
+    TextKey::new("settings.row.windows_taskbar.keywords"),
 );
-pub const WINDOWS_TASKBAR_BUTTON: &str = "Open Windows taskbar settings";
+pub const WINDOWS_TASKBAR_BUTTON: TextKey = TextKey::new("settings.button.windows_taskbar");
 
 pub const QUIT: RowCopy = copy(
     GROUP_QUIT,
-    "Quit Hexway",
-    "Its bars close, and Start no longer opens until you start Hexway again from the Windows Start menu.",
-    "quit exit close hexway stop",
+    TextKey::new("settings.row.quit.label"),
+    TextKey::new("settings.row.quit.help"),
+    TextKey::new("settings.row.quit.keywords"),
 );
-pub const QUIT_BUTTON: &str = "Quit Hexway";
+pub const QUIT_BUTTON: TextKey = TextKey::new("settings.button.quit");

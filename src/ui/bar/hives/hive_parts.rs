@@ -11,7 +11,9 @@ use crate::render::{
     Color, Error as RenderError, Fill, LogicalRect, RenderContext, Shape, ShapeAxis, TextAlignment,
     TextStyle,
 };
+use crate::ui::bar::spec::BarLook;
 use crate::ui::bar::window_list::WindowSlot;
+use crate::ui::copy::{HIVE_ACTIVE, HIVE_ALL_OPEN, HIVE_NONE_OPEN, HIVE_OPEN_OF};
 
 /// The tab's length along the far edge, and its thickness.
 const TAB_LENGTH: f32 = 20.0;
@@ -166,8 +168,10 @@ pub(super) fn draw_hive_row(
     slot: &WindowSlot,
     face: &HiveFace,
     colours: &MarkColours,
-    palette: &Palette,
+    look: &BarLook<'_>,
 ) -> Result<(), RenderError> {
+    let palette = look.palette;
+    let catalog = look.catalog;
     let middle = (row.top + row.bottom) / 2.0;
     draw_mark(
         context,
@@ -184,10 +188,10 @@ pub(super) fn draw_hive_row(
         colours.tint,
     )?;
     let status = match face.count {
-        _ if slot.active => "active".to_owned(),
-        Some((open, all)) => format!("{open} of {all} open"),
-        None if slot.windows > 0 => "all open".to_owned(),
-        None => "none open".to_owned(),
+        _ if slot.active => catalog.text(HIVE_ACTIVE).to_owned(),
+        Some((open, all)) => catalog.count(HIVE_OPEN_OF, open, [&all.to_string()]),
+        None if slot.windows > 0 => catalog.text(HIVE_ALL_OPEN).to_owned(),
+        None => catalog.text(HIVE_NONE_OPEN).to_owned(),
     };
     let status_width = context
         .measure_text(&status, TextStyle::Caption)

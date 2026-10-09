@@ -39,6 +39,8 @@ mod pointer;
 mod pointer_drag;
 mod preview;
 mod run_dialog;
+mod start_copy;
+mod start_menu_copy;
 mod target;
 mod tile_face;
 mod tiles;
@@ -49,6 +51,7 @@ use std::time::{Duration, Instant};
 
 // -- Crate Imports --
 use crate::config::{BarStyle, DockEdge, StartLayout};
+use crate::locale::Catalog;
 use crate::render::{LogicalRect, LogicalSize, MotionScale};
 pub(in crate::ui) use catalog::action_glyph;
 use catalog::ResultLine;
@@ -84,6 +87,7 @@ pub use tile_face::PictureFit;
 /// Start's state. One UI-thread value the application owns, drives through
 /// input, and draws.
 pub struct Start {
+    catalog: &'static Catalog,
     style: BarStyle,
     layout: StartLayout,
     statuses: Vec<(String, TileStatus)>,
@@ -126,8 +130,9 @@ pub struct Start {
 }
 
 impl Start {
-    pub fn new(user_name: String) -> Start {
+    pub fn new(user_name: String, catalog: &'static Catalog) -> Start {
         Start {
+            catalog,
             style: BarStyle::Premium,
             layout: StartLayout { pages: Vec::new() },
             statuses: Vec::new(),
@@ -165,6 +170,7 @@ impl Start {
     /// sweep and the caret start again.
     pub fn prepare_open(&mut self, content: StartContent, placement: StartPlacement) {
         let StartContent {
+            catalog,
             layout,
             actions,
             style,
@@ -173,12 +179,14 @@ impl Start {
             commands,
             windows,
         } = content;
+        self.catalog = catalog;
         self.windows = windows;
         self.runs.commands = commands;
         self.runs.ask = None;
         self.picker.open = None;
         self.layout = layout;
         apps::name_app_tiles(&mut self.layout, &self.apps);
+        tiles::name_worded_items(&mut self.layout, catalog);
         self.actions = actions;
         self.style = style;
         self.size = placement.size;

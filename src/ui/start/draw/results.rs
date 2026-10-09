@@ -13,9 +13,11 @@ use crate::render::{
     TextStyle,
 };
 use crate::ui::controls::draw_keycap;
+use crate::ui::copy::KEY_ENTER;
 use crate::ui::start::catalog::{CONFIRM_ROW_HEIGHT, Entry, ResultLine};
 use crate::ui::start::confirm::ConfirmPlace;
 use crate::ui::start::geometry::{RESULTS_PADDING, SIDE_INSET, StartGeometry};
+use crate::ui::start::start_copy::ENTER_TO_COPY;
 use crate::ui::start::{Start, Target};
 
 const ROW_INSET: f32 = 8.0;
@@ -49,7 +51,7 @@ impl Start {
                 }
                 let selected = self.selected == Some(index);
                 match line {
-                    ResultLine::Header(label) => self.draw_section_header(context, palette, label, bounds)?,
+                    ResultLine::Header(label) => self.draw_section_header(context, palette, self.text(*label), bounds)?,
                     ResultLine::Answer(answer) => {
                         let card = LogicalRect { left: ROW_INSET, right: bounds.right - ROW_INSET, bottom: bounds.top + 72.0, ..bounds };
                         let shape = self.plate_shape(card, 8.0);
@@ -69,9 +71,9 @@ impl Start {
                         }
                         let value = LogicalRect { left: value_left, top: card.top + 30.0, right: card.right - 140.0, bottom: card.top + 66.0 };
                         context.draw_text(&answer.value, TextStyle::Answer, value, palette.text_primary, TextAlignment::Leading)?;
-                        let keycap = draw_keycap(context, palette, self.style, "Enter", card.right - 16.0, card.top + 48.0, true)?;
+                        let keycap = draw_keycap(context, palette, self.style, self.text(KEY_ENTER), card.right - 16.0, card.top + 48.0, true)?;
                         let hint = LogicalRect { left: card.right - 160.0, top: card.top + 40.0, right: keycap.left - 8.0, bottom: card.top + 56.0 };
-                        context.draw_text("Enter to copy", TextStyle::Label, hint, palette.text_tertiary, TextAlignment::Trailing)?;
+                        context.draw_text(self.text(ENTER_TO_COPY), TextStyle::Label, hint, palette.text_tertiary, TextAlignment::Trailing)?;
                         hits.push((card, Target::Row(index)));
                     }
                     ResultLine::Entry(entry) => {
@@ -217,22 +219,22 @@ impl Start {
         };
         let image = entry.icon.as_ref();
         self.draw_icon(context, palette, entry.glyph, icon, 1.0, image)?;
-        let hint_right = row.right - SIDE_INSET;
+        let edge = row.right - SIDE_INSET;
         let hint_left = if selected {
-            draw_keycap(
-                context, palette, self.style, "Enter", hint_right, middle, true,
-            )?
-            .left
+            let enter = self.text(KEY_ENTER);
+            let cap = draw_keycap(context, palette, self.style, enter, edge, middle, true)?;
+            cap.left
         } else {
-            let width = context.measure_text(entry.hint, TextStyle::Caption).width;
+            let hint_text = self.text(entry.hint);
+            let width = context.measure_text(hint_text, TextStyle::Caption).width;
             let hint = LogicalRect {
-                left: hint_right - width - 1.0,
+                left: edge - width - 1.0,
                 top: row.top,
-                right: hint_right,
+                right: edge,
                 bottom: row.bottom,
             };
             context.draw_text(
-                entry.hint,
+                hint_text,
                 TextStyle::Caption,
                 hint,
                 palette.text_tertiary,

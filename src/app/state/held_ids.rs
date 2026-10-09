@@ -6,7 +6,7 @@
 
 // -- Crate Imports --
 use super::AppState;
-use crate::config::{History, TrustFile};
+use crate::config::{EditLabel, History, TrustFile};
 use crate::ui::copy::Phrase;
 
 impl AppState {
@@ -25,8 +25,8 @@ impl AppState {
 
 /// Everything that holds record ids a new record may not take.
 pub(super) struct HeldSources<'a> {
-    pub(super) start: &'a History,
-    pub(super) bar: &'a History,
+    pub(super) start: &'a History<EditLabel>,
+    pub(super) bar: &'a History<Phrase>,
     pub(super) settings: &'a History<Phrase>,
     pub(super) trust: &'a TrustFile,
     pub(super) session_trust: &'a TrustFile,
@@ -109,6 +109,7 @@ mod tests {
     #[test]
     fn every_source_adds_its_ids_trust_and_session_trust_included() {
         let empty = History::new();
+        let bar = History::new();
         let settings = History::new();
         let mut trust = TrustFile::default();
         trust.trust("command.0000002a", "f");
@@ -117,7 +118,7 @@ mod tests {
         let none = TrustFile::default();
         let sources = HeldSources {
             start: &empty,
-            bar: &empty,
+            bar: &bar,
             settings: &settings,
             trust: &trust,
             session_trust: &none,
@@ -140,7 +141,7 @@ mod tests {
 
     #[test]
     fn an_id_held_only_by_the_settings_history_or_trust_is_never_drawn() {
-        let settings = removal_held("0000002a", Phrase::new("Removed"));
+        let settings = removal_held("0000002a", Phrase::new(crate::ui::settings_copy::SAVED));
         assert_eq!(drawn_against(&united([settings])), "pin.0000002b");
         let trust = vec!["0000002A".to_owned()];
         assert_eq!(drawn_against(&united([trust])), "pin.0000002b");

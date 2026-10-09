@@ -1,20 +1,42 @@
 //! The words Hexway shows, kept apart from the code that draws and decides:
-//! each surface's copy is a table of named text, a sentence with a variable
+//! each surface's copy is a table of catalog keys, a sentence with a variable
 //! part is one whole template with named placeholders, and a count picks a
-//! whole phrase. Keys and values of the ini files, and developer lines on
+//! whole form. Keys and values of the ini files, and developer lines on
 //! stderr, are not copy and stay where they are.
 
 // Submodules.
 mod action_names;
+mod console_case;
+mod fit;
+#[cfg(test)]
+mod french_wrap_tests;
+#[cfg(test)]
+mod glyph_tests;
 mod key_names;
 mod menu_names;
 mod phrase;
-mod plural;
-mod template;
+mod run_words;
+mod start_words;
+mod window_names;
 
-pub use action_names::QUICK_ACTIONS;
-pub use key_names::{KEY_ALT, KEY_CTRL, KEY_SHIFT, KEY_SPACE, KEY_WIN, chord_keys};
-pub use menu_names::{CLOSE_WINDOW, HEXWAY_SETTINGS, TASK_MANAGER};
+pub use action_names::{QUICK_ACTIONS, builtin_name};
+pub use console_case::{console_upper, upper_letter};
+pub use fit::fit_value;
+pub use key_names::{
+    KEY_ALT, KEY_CTRL, KEY_ENTER, KEY_ESCAPE, KEY_SHIFT, KEY_SPACE, KEY_UP_DOWN, KEY_WIN,
+    chord_keys,
+};
+pub use menu_names::{
+    ADMINISTRATOR_ONLY_WINDOW, ADMINISTRATOR_SOME, CLOSE_ALL, CLOSE_ALL_QUESTION, CLOSE_WINDOW,
+    HEXWAY_SETTINGS, PIN_TO_BAR, PIN_TO_START, TASK_MANAGER, UNPIN_FROM_BAR,
+};
 pub use phrase::Phrase;
-pub use plural::Plural;
-pub use template::fill;
+pub use run_words::{command_line, describe_run, seconds_phrase, seconds_text};
+pub use start_words::{
+    default_name, edit_label, edit_said, folder_name, list_text, routine_name, routine_phrase,
+};
+pub use start_words::SENTENCES;
+pub use window_names::{
+    CREATE_HIVE, HIVE_ACTIVE, HIVE_ALL_OPEN, HIVE_NONE_OPEN, HIVE_OPEN_OF, MODE_ON_TOP,
+    MODE_ONLY_THIS, NEW_WINDOW, NOT_RESPONDING, TICK_A_WINDOW, TITLE_NOT_RESPONDING, WANTS_YOU,
+};

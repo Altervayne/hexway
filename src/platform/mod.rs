@@ -33,6 +33,7 @@ mod input_messages;
 mod key_capture;
 mod installed_apps;
 mod key_decode;
+mod languages;
 mod launch;
 mod message_loop;
 mod metrics;
@@ -69,7 +70,7 @@ pub use clipboard::{copy_text, paste_text};
 pub use drop_target::{DragHover, DropTargetRegistration, take_drag_hover};
 pub use com::{ComApartment, OleSession};
 pub use environment::expand_environment_variables;
-pub use file_dialog::pick_picture;
+pub use file_dialog::{PickerWords, pick_picture};
 pub use folder_watch::{FolderWatcher, WatchedChanges};
 #[cfg(test)]
 pub use foreign::WindowFlags;
@@ -91,6 +92,7 @@ pub use input::{
     PointerModifiers,
 };
 pub use installed_apps::{EnumerationEnd, InstalledApp, enumerate_installed_apps};
+pub use languages::preferred_ui_languages;
 pub use launch::{
     HiddenExit, LaunchOutcome, LaunchRequest, LaunchWindow, launch, launch_hidden_watched,
 };

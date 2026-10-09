@@ -8,6 +8,7 @@
 // -- Crate Imports --
 use super::copy;
 use crate::config::{BandEntry, EffectiveSettings, HotkeySetting, SettingKey};
+use crate::locale::TextKey;
 use crate::ui::copy::Phrase;
 use crate::ui::start::BandItem;
 
@@ -16,9 +17,9 @@ use crate::ui::start::BandItem;
 pub struct BandChoice {
     pub entry: BandEntry,
     pub label: String,
-    /// A built-in chip's label as copy, so a step that names the chip keeps
-    /// the copy and not its English.
-    pub copy_label: Option<&'static str>,
+    /// A built-in chip's label as a catalog key, so a step that names the
+    /// chip follows the language and not the words of the moment.
+    pub copy_label: Option<TextKey>,
     /// What it runs, for its glyph; `None` for an entry this build cannot
     /// read.
     pub item: Option<BandItem>,
@@ -60,7 +61,7 @@ pub struct FolderLine {
 
 impl FolderKind {
     /// The folder's name, as About lists it.
-    pub(in crate::ui) fn name(self) -> &'static str {
+    pub(in crate::ui) fn name(self) -> TextKey {
         match self {
             FolderKind::Settings => copy::FOLDER_SETTINGS,
             FolderKind::Backups => copy::FOLDER_BACKUPS,
@@ -96,4 +97,6 @@ pub struct SettingsModel {
     /// The device names of the screens with a bar, whose monitor sections
     /// can lock a bar key there.
     pub bar_screens: Vec<String>,
+    /// The language following Windows shows, in its own name.
+    pub windows_language: String,
 }

@@ -15,6 +15,7 @@ use std::time::Instant;
 // -- Crate Imports --
 use super::AppState;
 use super::hive_state::{candidates_of, expanded_path};
+use super::hive_words::SUGGESTED_NAME;
 use super::routine_plan::plan_of;
 use super::start_lifecycle::StartSource;
 use crate::app::routine::RunPlan;
@@ -62,7 +63,7 @@ impl AppState {
             .iter()
             .find(|record| record.id == routine)
             .map_or_else(
-                || hive.shown_name().to_owned(),
+                || hive.name_or(self.catalog().text(SUGGESTED_NAME)).to_owned(),
                 |record| record.name.clone(),
             );
         let run = StartRun::Command {

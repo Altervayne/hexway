@@ -18,13 +18,29 @@ use crate::config::ini::IniSection;
 use crate::config::trust::{canonical_text, fingerprint_of, resolved_text};
 use crate::config::values::non_empty_value;
 
+/// What a quick command's one line says it does, as values: Start words it in
+/// the language active then.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum CommandLine {
+    /// The path or URL it opens.
+    Opens(String),
+    /// The program and its arguments as written, run hidden or not.
+    Runs {
+        hidden: bool,
+        line: String,
+    },
+    Action,
+    /// What it types into Start's search.
+    Searches(String),
+}
+
 /// A usable quick command: its name, a line that says what it does, what it
 /// runs, and the fingerprint its trust is checked against.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CommandRecord {
     pub id: String,
     pub name: String,
-    pub description: String,
+    pub line: CommandLine,
     pub run: Runnable,
     /// It asks every time before it runs.
     pub ask_first: bool,
@@ -40,10 +56,10 @@ pub(in crate::config) fn read_command(
     report_unknown_command_keys(section, sink);
     check_icon_keys(section, sink.diagnostics);
     match describe_command(section) {
-        Ok((derived_name, description, run)) => Some(CommandRecord {
+        Ok((derived_name, line, run)) => Some(CommandRecord {
             id: name.id.clone(),
             name: non_empty_value(section, "name").unwrap_or(derived_name),
-            description,
+            line,
             fingerprint: fingerprint_of(&[canonical_text("command", section), resolved_text(&run)]),
             run,
             ask_first: flag(section, "ask_first"),
@@ -57,7 +73,7 @@ pub(in crate::config) fn read_command(
 
 /// The name a command takes when it has none, its description and what it
 /// runs, or why it is not used.
-fn describe_command(section: &IniSection) -> Result<(String, String, Runnable), StartProblem> {
+fn describe_command(section: &IniSection) -> Result<(String, CommandLine, Runnable), StartProblem> {
     check_repeated_keys(section)?;
     check_argument_numbers(section)?;
     let kind = required(section, "kind")?;
@@ -77,7 +93,7 @@ fn describe_command(section: &IniSection) -> Result<(String, String, Runnable), 
                 target,
                 arguments: Vec::new(),
             };
-            Ok((name, format!("Opens {shown}"), run))
+            Ok((name, CommandLine::Opens(shown), run))
         }
         "run" => {
             let program = check_run(section)?;
@@ -90,22 +106,28 @@ fn describe_command(section: &IniSection) -> Result<(String, String, Runnable), 
             }
             let hidden = non_empty_value(section, "window")
                 .is_some_and(|window| window.eq_ignore_ascii_case("hidden"));
-            let how = if hidden { "Runs hidden" } else { "Runs" };
             let name = last_part(&program);
-            Ok((name, format!("{how}: {line}"), run_of(section, program)))
+            Ok((
+                name,
+                CommandLine::Runs { hidden, line },
+                run_of(section, program),
+            ))
         }
         "action" => {
             let action = check_action(section)?;
             Ok((
                 action.clone(),
-                "Hexway action".to_owned(),
+                CommandLine::Action,
                 Runnable::Action(action),
             ))
         }
         "search" => {
             let query = required(section, "query")?;
-            let description = format!("Searches Start for \"{query}\"");
-            Ok((query.clone(), description, Runnable::Search(query)))
+            Ok((
+                query.clone(),
+                CommandLine::Searches(query.clone()),
+                Runnable::Search(query),
+            ))
         }
         _ => Err(StartProblem::BadExecutableValue {
             key: "kind".to_owned(),

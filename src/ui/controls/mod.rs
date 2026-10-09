@@ -31,7 +31,7 @@ pub(super) use segmented::{
 #[cfg(test)]
 pub(super) use swatches::SWATCH_CELL_WIDTH;
 pub(super) use swatches::{
-    Swatch, draw_swatches, swatch_cells, swatches_size,
+    SWATCH_GAP, Swatch, draw_swatches, swatch_cell_width, swatch_cells, swatches_size,
 };
 pub(super) use switch::{SWITCH_HEIGHT, SWITCH_WIDTH, draw_switch};
 pub(super) use text_edit::TextEdit;

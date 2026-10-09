@@ -44,7 +44,7 @@ impl SettingsView {
         } else {
             palette.text_tertiary
         };
-        let title = HEXWAY_SETTINGS;
+        let title = self.catalog.text(HEXWAY_SETTINGS);
         let title_width = context.measure_text(title, TextStyle::Caption).width.ceil();
         let title_box = LogicalRect {
             left: 48.0,
@@ -79,7 +79,9 @@ impl SettingsView {
             let Some(step) = step else {
                 continue;
             };
-            let text = Phrase::new(template).with_phrase("step", step).text();
+            let text = Phrase::new(template)
+                .with_phrase("step", step)
+                .render(self.catalog);
             let text_width = if compact {
                 0.0
             } else {

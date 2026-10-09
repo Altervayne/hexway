@@ -6,9 +6,15 @@
 // -- Crate Imports --
 use super::apps::AppList;
 use super::flow::{Placed, flow, footprints};
+use super::start_copy::{
+    DRIVE_UNAVAILABLE, LINE_ACTION, LINE_COMMAND, LINE_LAUNCHER, LINE_ROUTINE, NOT_FOUND,
+    NOT_INSTALLED, OPENS, UNAVAILABLE,
+};
 use super::{Start, StartAction, StartOutcome, StartRun, TileStatus};
 use crate::config::{StartItem, StartLayout, StartPage, StartTile, TileTarget};
+use crate::locale::{Catalog, TextKey};
 use crate::render::{Glyph, LogicalRect};
+use crate::ui::copy::{default_name, folder_name, upper_letter};
 use crate::ui::glyphs::glyph_set;
 use crate::ui::widget::QuickAction;
 
@@ -46,34 +52,62 @@ fn letter_of(label: &str) -> TileGlyph {
     let letter = label
         .chars()
         .find(|character| character.is_alphanumeric())
-        .map_or('?', |character| {
-            character.to_uppercase().next().unwrap_or(character)
-        });
+        .map_or('?', upper_letter);
     TileGlyph::Letter(letter)
 }
 
 /// The line a wide tile shows under its name.
-pub(super) fn tile_line(tile: &StartTile) -> String {
+pub(super) fn tile_line(tile: &StartTile, catalog: &Catalog) -> String {
+    let text = |key| catalog.text(key).to_owned();
     match &tile.target {
-        Some(TileTarget::Path(path)) => format!("Opens {path}"),
-        Some(TileTarget::Url(url)) => format!("Opens {url}"),
-        Some(TileTarget::Builtin(_)) => "Hexway action".to_owned(),
-        Some(TileTarget::Launcher(_)) => "Launcher in config.ini".to_owned(),
-        Some(TileTarget::Command(_)) => "Quick command".to_owned(),
-        Some(TileTarget::Routine(_)) => "Routine".to_owned(),
+        Some(TileTarget::Path(path)) => catalog.fill(OPENS, [path]),
+        Some(TileTarget::Url(url)) => catalog.fill(OPENS, [url]),
+        Some(TileTarget::Builtin(_)) => text(LINE_ACTION),
+        Some(TileTarget::Launcher(_)) => text(LINE_LAUNCHER),
+        Some(TileTarget::Command(_)) => text(LINE_COMMAND),
+        Some(TileTarget::Routine(_)) => text(LINE_ROUTINE),
         Some(TileTarget::App(_)) => String::new(),
-        None => "Unavailable".to_owned(),
+        None => text(UNAVAILABLE),
     }
 }
 
-/// The status line of a tile that cannot open, or `None`.
+/// Give each tile and folder whose name Hexway words that name in
+/// `catalog`'s language.
+pub(super) fn name_worded_items(layout: &mut StartLayout, catalog: &Catalog) {
+    let mut name = |tile: &mut StartTile| {
+        if let Some(default) = &tile.default_name {
+            tile.label = default_name(default, catalog);
+        }
+    };
+    for item in layout
+        .pages
+        .iter_mut()
+        .flat_map(|page| page.items.iter_mut())
+    {
+        match item {
+            StartItem::Tile(tile) => name(tile),
+            StartItem::Folder {
+                name: folder,
+                tiles,
+                ..
+            } => {
+                if folder.is_empty() {
+                    *folder = folder_name(folder, catalog);
+                }
+                tiles.iter_mut().for_each(&mut name);
+            }
+        }
+    }
+}
+
+/// Why a tile cannot open, or `None`.
 pub(super) fn tile_problem(
     tile: &StartTile,
     statuses: &[(String, TileStatus)],
     apps: &AppList,
-) -> Option<&'static str> {
+) -> Option<TextKey> {
     match &tile.target {
-        None => Some("Unavailable"),
+        None => Some(UNAVAILABLE),
         // Only a complete list may say an app is gone; the program its tile
         // was pinned from, when the tile knows it, opens until that is gone too.
         Some(TileTarget::App(name)) if apps.known && !installed(apps, name) => {
@@ -82,15 +116,15 @@ pub(super) fn tile_problem(
                     .iter()
                     .any(|(probed, _)| probed.eq_ignore_ascii_case(path))
             });
-            (!program_found).then_some("Not installed")
+            (!program_found).then_some(NOT_INSTALLED)
         }
         Some(TileTarget::Path(path)) => {
             statuses
                 .iter()
                 .find(|(probed, _)| probed == path)
                 .map(|(_, status)| match status {
-                    TileStatus::Missing => "Not found",
-                    TileStatus::DriveUnavailable => "Drive not available",
+                    TileStatus::Missing => NOT_FOUND,
+                    TileStatus::DriveUnavailable => DRIVE_UNAVAILABLE,
                 })
         }
         Some(_) => None,

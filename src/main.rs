@@ -21,6 +21,7 @@ mod config;
 mod error;
 #[cfg(test)]
 mod line_cap;
+mod locale;
 mod platform;
 mod render;
 mod ui;

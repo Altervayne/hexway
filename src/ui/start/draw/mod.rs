@@ -10,6 +10,8 @@
 mod all_apps;
 mod context_menu;
 mod controls;
+#[cfg(test)]
+mod copy_budget_tests;
 mod edit_marks;
 mod folder_panel;
 mod footer_line;
@@ -19,6 +21,7 @@ mod icon;
 mod indicator;
 mod lifted;
 mod menu;
+mod menu_fit;
 mod name_field;
 mod page;
 mod page_marks;
@@ -47,6 +50,7 @@ use crate::render::{
 pub(super) use context_menu::CONTEXT_MARGIN;
 pub use lifted::LIFT_MARGIN;
 pub(super) use menu::MENU_MARGIN;
+pub(super) use menu_fit::MenuFit;
 pub use panel_shape::draw_start_shadow;
 
 /// Draws one frame of Start with its layers.
@@ -120,6 +124,7 @@ impl Start {
             self.record_folder_hits();
         }
         self.record_name_field_hits();
+        self.fit_menus(context);
         self.record_context_menu_hits();
         if self.power_menu_open {
             self.record_power_menu_hits();

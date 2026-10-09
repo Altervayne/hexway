@@ -6,6 +6,7 @@
 use super::AppState;
 use crate::config::{BarStyle, MotionSetting};
 use crate::error::Error;
+use crate::locale::Catalog;
 use crate::platform::{
     Monitor, PhysicalSize, ScreenRectangle, Window, WindowHandle, create_popup_window,
     create_shadow_window,
@@ -49,6 +50,7 @@ impl StartInstance {
         render_device: &RenderDevice,
         monitors: &[Monitor],
         user_name: String,
+        catalog: &'static Catalog,
     ) -> Result<StartInstance, Error> {
         let seed_monitor = monitors
             .iter()
@@ -89,7 +91,7 @@ impl StartInstance {
             surface,
             shadow_handle: shadow_window.handle(),
             shadow_surface,
-            start: Start::new(user_name),
+            start: Start::new(user_name, catalog),
             visible: false,
             closing: false,
             opened_from: None,

@@ -10,6 +10,7 @@ use super::cards::{CardLayout, MOST_CARDS};
 use super::flyout::{FlyoutKind, WindowFlyout};
 use super::rows::FlyoutRow;
 use crate::config::BarStyle;
+use crate::locale::Catalog;
 
 /// A tip's narrowest and widest, and its room around the name.
 const TIP_NARROWEST: f32 = 48.0;
@@ -35,26 +36,33 @@ impl WindowFlyout {
         style: BarStyle,
         start_on: Option<usize>,
         layout: CardLayout,
+        catalog: &'static Catalog,
     ) -> WindowFlyout {
-        let mut flyout =
-            WindowFlyout::new(FlyoutKind::Picker, rows, style, start_on).with_cards(layout);
+        let mut flyout = WindowFlyout::new(FlyoutKind::Picker, rows, style, start_on, catalog)
+            .with_cards(layout);
         flyout.mode = FlyoutMode::Preview;
         flyout
     }
 
     /// The name of a pinned app with no window, from a hover.
-    pub fn tip(name: &str, style: BarStyle) -> WindowFlyout {
+    pub fn tip(name: &str, style: BarStyle, catalog: &'static Catalog) -> WindowFlyout {
         let rows = vec![FlyoutRow::Tip {
             text: name.to_owned(),
         }];
-        let mut flyout = WindowFlyout::new(FlyoutKind::Tip, rows, style, None);
+        let mut flyout = WindowFlyout::new(FlyoutKind::Tip, rows, style, None, catalog);
         flyout.mode = FlyoutMode::Preview;
         flyout
     }
 
     /// A hive's card, from a hover: what it holds and does, never focused.
-    pub fn hive_card(rows: Vec<FlyoutRow>, style: BarStyle, id: &str) -> WindowFlyout {
-        let mut flyout = WindowFlyout::new(FlyoutKind::HiveCard, rows, style, None).naming(id);
+    pub fn hive_card(
+        rows: Vec<FlyoutRow>,
+        style: BarStyle,
+        id: &str,
+        catalog: &'static Catalog,
+    ) -> WindowFlyout {
+        let mut flyout =
+            WindowFlyout::new(FlyoutKind::HiveCard, rows, style, None, catalog).naming(id);
         flyout.mode = FlyoutMode::Preview;
         flyout
     }
@@ -111,6 +119,7 @@ mod tests {
     use super::super::flyout::{FlyoutKind, WindowFlyout};
     use super::super::rows::FlyoutRow;
     use crate::config::BarStyle;
+    use crate::locale::Catalog;
 
     fn windows(count: u64) -> Vec<FlyoutRow> {
         (1..=count)
@@ -130,29 +139,51 @@ mod tests {
     #[test]
     fn every_surface_a_click_opens_is_held_and_only_a_preview_is_not() {
         for kind in [FlyoutKind::Picker, FlyoutKind::Menu, FlyoutKind::Overflow] {
-            let opened = WindowFlyout::new(kind, windows(2), BarStyle::Premium, None);
+            let opened = WindowFlyout::new(
+                kind,
+                windows(2),
+                BarStyle::Premium,
+                None,
+                Catalog::english(),
+            );
             assert!(opened.is_held(), "{kind:?}");
         }
-        let mut preview =
-            WindowFlyout::preview(windows(2), BarStyle::Premium, None, CardLayout::Row);
+        let mut preview = WindowFlyout::preview(
+            windows(2),
+            BarStyle::Premium,
+            None,
+            CardLayout::Row,
+            Catalog::english(),
+        );
         assert!(!preview.is_held());
         assert!(preview.hold(), "a preview holds once");
         assert!(preview.is_held());
         assert!(!preview.hold());
-        assert!(!WindowFlyout::tip("Mail", BarStyle::Console).is_held());
+        assert!(!WindowFlyout::tip("Mail", BarStyle::Console, Catalog::english()).is_held());
     }
 
     #[test]
     fn a_sixth_window_turns_the_cards_into_a_list() {
-        let mut preview =
-            WindowFlyout::preview(windows(4), BarStyle::Premium, None, CardLayout::Row);
+        let mut preview = WindowFlyout::preview(
+            windows(4),
+            BarStyle::Premium,
+            None,
+            CardLayout::Row,
+            Catalog::english(),
+        );
         preview.set_rows(windows(5));
         assert!(preview.shows_cards(), "five windows are still cards");
         preview.set_rows(windows(6));
         assert!(!preview.shows_cards());
         assert!(
-            !WindowFlyout::preview(windows(6), BarStyle::Premium, None, CardLayout::Row)
-                .shows_cards()
+            !WindowFlyout::preview(
+                windows(6),
+                BarStyle::Premium,
+                None,
+                CardLayout::Row,
+                Catalog::english()
+            )
+            .shows_cards()
         );
     }
 }

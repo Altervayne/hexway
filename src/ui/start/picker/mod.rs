@@ -25,7 +25,9 @@ use super::{Start, StartAction, StartOutcome};
 use crate::config::{
     IconMode, IconShape, LayoutEdit, StartItem, StartTile, TileAppearance, TileIcon, TileSize,
 };
+use crate::locale::TextKey;
 use crate::render::LogicalRect;
+use super::start_menu_copy::{TAB_GLYPHS, TAB_IMAGE, TAB_RECENT};
 
 /// The picker's tabs, in order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -38,11 +40,11 @@ pub(super) enum PickerTab {
 impl PickerTab {
     pub(super) const ALL: [PickerTab; 3] = [PickerTab::Glyphs, PickerTab::Image, PickerTab::Recent];
 
-    pub(super) fn label(self) -> &'static str {
+    pub(super) fn label(self) -> TextKey {
         match self {
-            PickerTab::Glyphs => "Glyphs",
-            PickerTab::Image => "Image",
-            PickerTab::Recent => "Recent",
+            PickerTab::Glyphs => TAB_GLYPHS,
+            PickerTab::Image => TAB_IMAGE,
+            PickerTab::Recent => TAB_RECENT,
         }
     }
 }

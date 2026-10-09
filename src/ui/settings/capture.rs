@@ -9,6 +9,7 @@
 use super::copy;
 use super::rows::RowId;
 use crate::config::{ChordConcern, HotkeyChord, HotkeyKey};
+use crate::locale::Catalog;
 use crate::ui::copy::Phrase;
 
 /// A key, as a recorded shortcut reads it.
@@ -71,7 +72,10 @@ impl Capture {
     }
 
     /// The modifiers held, as keycaps.
-    pub(in crate::ui) fn held_names(&self) -> Vec<&'static str> {
+    pub(in crate::ui) fn held_names<'catalog>(
+        &self,
+        catalog: &'catalog Catalog,
+    ) -> Vec<&'catalog str> {
         [
             copy::KEY_CTRL,
             copy::KEY_ALT,
@@ -80,7 +84,8 @@ impl Capture {
         ]
         .into_iter()
         .zip(self.held)
-        .filter_map(|(name, held)| held.then_some(name))
+        .filter(|(_, held)| *held)
+        .map(|(name, _)| catalog.text(name))
         .collect()
     }
 
@@ -158,6 +163,7 @@ fn refusal(chord: HotkeyChord, windows: bool) -> Option<Phrase> {
 mod tests {
     use super::{Capture, CaptureStep, ChordKey, ChordKeyEvent};
     use crate::config::HotkeySetting;
+    use crate::locale::Catalog;
     use crate::ui::settings::rows::RowId;
 
     fn press(key: ChordKey, modifiers: &str) -> ChordKeyEvent {
@@ -250,12 +256,12 @@ mod tests {
     fn the_held_modifiers_show_until_they_come_up() {
         let mut capture = Capture::new(RowId::StartHotkey);
         capture.key(press(ChordKey::Modifier, "cs"));
-        assert_eq!(capture.held_names(), ["Ctrl", "Shift"]);
+        assert_eq!(capture.held_names(Catalog::english()), ["Ctrl", "Shift"]);
         let released = ChordKeyEvent {
             released: true,
             ..press(ChordKey::Modifier, "")
         };
         assert_eq!(capture.key(released), CaptureStep::Listening);
-        assert!(capture.held_names().is_empty());
+        assert!(capture.held_names(Catalog::english()).is_empty());
     }
 }

@@ -10,6 +10,7 @@ use crate::render::theme::Palette;
 use crate::render::{
     Error as RenderError, Fill, LogicalRect, RenderContext, Shape, TextAlignment, TextStyle,
 };
+use crate::ui::copy::folder_name;
 use crate::ui::start::drag::DragTarget;
 use crate::ui::start::geometry::StartGeometry;
 use crate::ui::start::icons::tile_icon;
@@ -138,7 +139,7 @@ impl Start {
                     bottom: bounds.top + 74.0,
                 };
                 context.draw_text(
-                    "Folder",
+                    &folder_name("", self.catalog),
                     TextStyle::Caption,
                     name,
                     palette.text_primary,

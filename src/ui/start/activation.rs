@@ -12,6 +12,7 @@ use super::commands::AskAnswer;
 use super::confirm::{Confirm, ConfirmAction, ConfirmPlace};
 use super::{Start, StartAction, StartKey, StartOutcome, StartRun, Target};
 use crate::config::StartItem;
+use crate::locale::TextKey;
 use crate::ui::widget::QuickAction;
 
 impl Start {
@@ -130,8 +131,8 @@ impl Start {
         self.focus = Some(Target::MenuRow(row));
         self.confirm = Some(Confirm::open(
             ConfirmAction::Quick(action),
-            verb,
-            question,
+            self.text(verb),
+            self.text(question),
             ConfirmPlace::Menu(row),
             self.enter_down,
         ));
@@ -167,6 +168,7 @@ impl Start {
                 None => StartOutcome::unchanged(),
             },
             Target::Chip(index) => self.activate_chip(index),
+            Target::ChipMore => self.open_band_more(),
             Target::PageDot(page) => self.go_to_page(page),
             Target::Gear => StartOutcome::action(StartAction::Run(StartRun::Quick(
                 QuickAction::OpenHexwaySettings,
@@ -193,8 +195,20 @@ impl Start {
 }
 
 /// The power menu: each row's verb, action, and confirm question.
-pub(super) const POWER_ROWS: [(&str, QuickAction, &str); 3] = [
-    ("Sign out", QuickAction::SignOut, "Sign out?"),
-    ("Restart", QuickAction::Restart, "Restart?"),
-    ("Shut down", QuickAction::ShutDown, "Shut down?"),
+pub(super) const POWER_ROWS: [(TextKey, QuickAction, TextKey); 3] = [
+    (
+        TextKey::new("action.sign_out"),
+        QuickAction::SignOut,
+        TextKey::new("action.sign_out_question"),
+    ),
+    (
+        TextKey::new("action.restart"),
+        QuickAction::Restart,
+        TextKey::new("action.restart_question"),
+    ),
+    (
+        TextKey::new("action.shut_down"),
+        QuickAction::ShutDown,
+        TextKey::new("action.shut_down_question"),
+    ),
 ];

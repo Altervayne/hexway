@@ -14,7 +14,7 @@ use crate::render::{
     Error as RenderError, Fill, GlyphFinish, LogicalRect, RenderContext, Shape, TextAlignment,
     TextStyle,
 };
-use crate::ui::copy::fill;
+use crate::ui::copy::console_upper;
 use crate::ui::glyphs::{glyph_edit, glyph_set};
 
 /// `rect` moved down by `by`.
@@ -29,8 +29,13 @@ pub(in crate::ui) fn shifted(rect: LogicalRect, by: f32) -> LogicalRect {
 impl SettingsView {
     /// Lay the content out again for the window as it is now.
     pub(in crate::ui) fn relayout(&mut self, context: &RenderContext<'_>) {
+        self.relayout_with(&|text, style| context.measure_text(text, style).width);
+    }
+
+    /// Lay the content out with `measure`, keeping an anchored row where it
+    /// showed.
+    pub(in crate::ui) fn relayout_with(&mut self, measure: &dyn Fn(&str, TextStyle) -> f32) {
         let regions = self.regions();
-        let measure = |text: &str, style: TextStyle| context.measure_text(text, style).width;
         let query = self.search.text().to_owned();
         let input = LayoutInput {
             model: &self.model,
@@ -42,9 +47,15 @@ impl SettingsView {
             note: self.note.as_ref().map(|(row, words)| (*row, words)),
             recording: self.capture.map(|capture| capture.row),
             band_menu: self.band_menu,
-            measure: &measure,
+            measure,
+            catalog: self.catalog,
         };
         self.layout = lay_out(&input);
+        if let Some((id, shown)) = self.anchor.take()
+            && let Some(row) = self.layout.row(id)
+        {
+            self.scroll = row.bounds.top - shown;
+        }
         self.scroll = self.scroll.clamp(0.0, self.scroll_limit());
     }
 
@@ -143,7 +154,7 @@ impl SettingsView {
                 let bounds = shifted(*bounds, by);
                 let text = match self.style {
                     BarStyle::Premium => title.clone(),
-                    BarStyle::Console => title.to_uppercase(),
+                    BarStyle::Console => console_upper(title),
                 };
                 let width = context.measure_text(&text, TextStyle::Label).width.ceil();
                 context.draw_text(
@@ -201,25 +212,20 @@ impl SettingsView {
                     right: bounds.right - 40.0,
                     bottom: bounds.top + 28.0,
                 };
-                let path = fill(
+                let catalog = self.catalog;
+                let path = catalog.fill(
                     copy::RESULT_PATH,
-                    &[("page", hit.page.name()), ("group", hit.spec.group)],
+                    [catalog.text(hit.page.name()), catalog.text(hit.spec.group)],
                 );
-                self.draw_matched_label(
-                    context,
-                    palette,
-                    label,
-                    hit.spec.label,
-                    hit.matched,
-                    &path,
-                )?;
+                let label_text = hit.spec.label.map_or("", |label| catalog.text(label));
+                self.draw_matched_label(context, palette, label, label_text, hit.matched, &path)?;
                 let help = LogicalRect {
                     top: bounds.top + 30.0,
                     bottom: bounds.top + 46.0,
                     ..label
                 };
                 context.draw_text(
-                    hit.spec.help,
+                    hit.spec.help.map_or("", |help| catalog.text(help)),
                     TextStyle::Caption,
                     help,
                     palette.text_secondary,

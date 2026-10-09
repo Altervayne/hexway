@@ -6,6 +6,7 @@ mod accent;
 mod details;
 mod look_keys;
 mod preset;
+mod region_keys;
 mod setting_key;
 mod start_keys;
 mod status_keys;
@@ -17,6 +18,8 @@ pub(in crate::config) use look_keys::{
     KEY_FORM, KEY_THICKNESS, KEY_WIDTH, LayerSource, SECTION_COLORS, SECTION_LOOK, SECTION_START,
     read_colors_section, read_look_section, read_thickness,
 };
+pub use region_keys::LanguageSetting;
+pub(in crate::config) use region_keys::{SECTION_REGION, read_region_section};
 pub use start_keys::BandEntry;
 pub(in crate::config) use start_keys::read_start_section;
 pub(in crate::config) use status_keys::{

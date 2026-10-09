@@ -14,7 +14,7 @@ use windows::Win32::UI::Shell::{
     FOS_FILEMUSTEXIST, FOS_FORCEFILESYSTEM, FOS_NOCHANGEDIR, FileOpenDialog, IFileOpenDialog,
     SIGDN_FILESYSPATH,
 };
-use windows::core::{HRESULT, w};
+use windows::core::{HRESULT, PCWSTR, w};
 
 // -- Crate Imports --
 use super::window::WindowHandle;
@@ -36,24 +36,48 @@ impl std::fmt::Display for PickFailed {
     }
 }
 
-/// Ask for a picture file, the dialog owned by `owner`. `Ok(None)` when the
-/// person cancels. Blocks until the dialog closes; call it only from
-/// `run_outside_handler`.
-pub fn pick_picture(owner: WindowHandle) -> Result<Option<PathBuf>, PickFailed> {
+/// The words the Open dialog shows, in the language Hexway shows.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PickerWords {
+    pub title: String,
+    /// The pictures filter's name.
+    pub pictures: String,
+    /// The every-file filter's name.
+    pub all_files: String,
+}
+
+/// A null-terminated UTF-16 copy of `text`, for a `PCWSTR` argument.
+fn wide(text: &str) -> Vec<u16> {
+    text.encode_utf16().chain(std::iter::once(0)).collect()
+}
+
+/// Ask for a picture file, the dialog owned by `owner` and worded by `words`.
+/// `Ok(None)` when the person cancels. Blocks until the dialog closes; call it
+/// only from `run_outside_handler`.
+pub fn pick_picture(
+    owner: WindowHandle,
+    words: &PickerWords,
+) -> Result<Option<PathBuf>, PickFailed> {
     let failed = |error: windows::core::Error| PickFailed::Dialog(error.code().0 as u32);
+    let (title, pictures, all_files) = (
+        wide(&words.title),
+        wide(&words.pictures),
+        wide(&words.all_files),
+    );
     let filters = [
         COMDLG_FILTERSPEC {
-            pszName: w!("Pictures (PNG, JPG, BMP, ICO, GIF)"),
+            pszName: PCWSTR(pictures.as_ptr()),
             pszSpec: w!("*.png;*.jpg;*.jpeg;*.bmp;*.ico;*.gif;*.tif;*.tiff;*.webp;*.heic"),
         },
         COMDLG_FILTERSPEC {
-            pszName: w!("All files"),
+            pszName: PCWSTR(all_files.as_ptr()),
             pszSpec: w!("*.*"),
         },
     ];
     // SAFETY: the dialog lives in this thread's apartment and is released on
-    // return; the filter strings are static; the path the result hands over
-    // is copied, then freed with the COM allocator that made it.
+    // return; the filter and title strings outlive every call that reads
+    // them; the path the result hands over is copied, then freed with the COM
+    // allocator that made it.
     unsafe {
         let dialog: IFileOpenDialog =
             CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).map_err(failed)?;
@@ -62,7 +86,7 @@ pub fn pick_picture(owner: WindowHandle) -> Result<Option<PathBuf>, PickFailed> 
             .SetOptions(options | FOS_FILEMUSTEXIST | FOS_FORCEFILESYSTEM | FOS_NOCHANGEDIR)
             .map_err(failed)?;
         dialog.SetFileTypes(&filters).map_err(failed)?;
-        dialog.SetTitle(w!("Choose a picture")).map_err(failed)?;
+        dialog.SetTitle(PCWSTR(title.as_ptr())).map_err(failed)?;
         if let Err(error) = dialog.Show(Some(owner.hwnd())) {
             if error.code() == HRESULT::from_win32(ERROR_CANCELLED.0) {
                 return Ok(None);

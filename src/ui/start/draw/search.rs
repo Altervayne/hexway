@@ -10,11 +10,12 @@ use crate::render::{
     Error as RenderError, GlyphFinish, LogicalRect, RenderContext, TextAlignment, TextStyle,
 };
 use crate::ui::controls::draw_keycap;
+use crate::ui::copy::KEY_ESCAPE;
 use crate::ui::glyphs::glyph_set;
 use crate::ui::start::Start;
 use crate::ui::start::geometry::{SEARCH_HEIGHT, SIDE_INSET};
+use crate::ui::start::start_copy::SEARCH_PLACEHOLDER;
 
-const PLACEHOLDER: &str = "Search apps and actions";
 const GLYPH_SIZE: f32 = 20.0;
 const QUERY_LEFT: f32 = 48.0;
 const CARET_GAP: f32 = 1.0;
@@ -53,7 +54,7 @@ impl Start {
                 context,
                 palette,
                 self.style,
-                "Esc",
+                self.text(KEY_ESCAPE),
                 width - SIDE_INSET,
                 middle,
                 true,
@@ -75,7 +76,7 @@ impl Start {
                 ..row
             };
             context.draw_text(
-                PLACEHOLDER,
+                self.text(SEARCH_PLACEHOLDER),
                 TextStyle::Search,
                 after_caret,
                 palette.text_tertiary,

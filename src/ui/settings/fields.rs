@@ -82,7 +82,7 @@ impl SettingsView {
                     Ok(value) if (16..=256).contains(&value) => Some(self.commit_edits(
                         (
                             vec![Edit::Thickness(value)],
-                            choice_step(copy::THICKNESS.label).with("choice", value.to_string()),
+                            choice_step(copy::THICKNESS_STEP).with("choice", value.to_string()),
                         ),
                         Some(RowId::Thickness),
                     )),
@@ -101,7 +101,7 @@ impl SettingsView {
                         match accent_verdict(Rgb8::new(red, green, blue)) {
                             Ok(()) => {
                                 let edit = Edit::Accent(seed);
-                                let label = choice_step(copy::ACCENT.label)
+                                let label = choice_step(copy::ACCENT_STEP)
                                     .with("choice", seed.canonical_text());
                                 return Some(
                                     self.commit_edits((vec![edit], label), Some(RowId::Accent)),
@@ -137,7 +137,7 @@ impl SettingsView {
         self.caret_generation += 1;
         if field.row.is_none() && changed {
             self.search = field.edit.clone();
-            self.search_hits = search_rows(self.search.text());
+            self.search_hits = search_rows(self.search.text(), self.catalog);
             self.scroll = 0.0;
             self.confirm = None;
         }

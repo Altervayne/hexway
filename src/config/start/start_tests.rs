@@ -2,7 +2,7 @@
 //! what they report, and the layout they resolve to with the `config.ini`
 //! launchers and the seed. Nothing here writes a file.
 
-use super::{StartItem, StartLayout, TileSize, TileTarget, resolve_start_layout};
+use super::{StartItem, StartLayout, TileSize, TileTarget, resolve_start_layout, test_folder_name};
 use crate::config::config_file::LauncherEntry;
 use crate::config::diagnostic::{Diagnostic, DiagnosticKind, FilePolicy, report_lines};
 use crate::config::settings::SettingsStore;
@@ -33,8 +33,8 @@ fn labels(layout: &StartLayout, page: usize) -> Vec<String> {
         .items
         .iter()
         .map(|item| match item {
-            StartItem::Tile(tile) => tile.label.clone(),
-            StartItem::Folder { name, .. } => format!("[{name}]"),
+            StartItem::Tile(tile) => tile.test_name(),
+            StartItem::Folder { name, .. } => format!("[{}]", test_folder_name(name)),
         })
         .collect()
 }
@@ -57,6 +57,21 @@ fn a_file_with_no_layout_shows_the_seed_then_the_unnamed_launchers() {
         notepad.target,
         Some(TileTarget::Launcher("launcher.notepad".to_owned()))
     );
+}
+
+#[test]
+fn a_pinned_file_explorer_names_its_app_never_the_seed_word() {
+    let text = "[page.a]\norder = 1\n\
+                [tile.e]\nparent = page.a\ntarget = app:Microsoft.Windows.Explorer\n";
+    let (store, lines) = read(text);
+    assert!(lines.is_empty(), "{lines:?}");
+    let layout = resolve_start_layout(store.start(), &[]);
+    let StartItem::Tile(tile) = &layout.pages[0].items[0] else {
+        panic!("a tile");
+    };
+    assert_eq!(tile.label, "Explorer");
+    assert!(tile.label_from_app, "Start names it by the installed app");
+    assert_eq!(tile.default_name, None);
 }
 
 #[test]

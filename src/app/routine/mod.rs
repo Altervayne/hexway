@@ -29,6 +29,7 @@ use std::time::{Duration, Instant};
 
 // -- Crate Imports --
 use crate::ui::StationState;
+use crate::ui::copy::Phrase;
 
 use notice::Notice;
 pub(super) use vocabulary::{
@@ -76,11 +77,11 @@ pub(super) enum Phase {
         until: Instant,
     },
     Paused {
-        reason: String,
+        reason: Phrase,
         since: Instant,
     },
     Ended {
-        line: String,
+        line: Phrase,
         failed: bool,
         until: Instant,
     },
@@ -108,9 +109,9 @@ pub(super) struct Run {
     /// A window of the waiting step's app was open before it started.
     pub(super) open_existed: bool,
     /// What the end line says of windows that went elsewhere or stayed.
-    pub(super) not_placed: Vec<String>,
+    pub(super) not_placed: Vec<Phrase>,
     /// The screens placements fell back from, one entry per window.
-    pub(super) on_main_screen: Vec<String>,
+    pub(super) on_main_screen: Vec<Phrase>,
 }
 
 /// The runner.
@@ -200,9 +201,7 @@ impl RoutineRunner {
                     None => Vec::new(),
                 }
             }
-            LaunchReport::Declined => {
-                self.fail("the administrator prompt was declined".to_owned(), now)
-            }
+            LaunchReport::Declined => self.fail(Phrase::new(chip_text::DECLINED), now),
             LaunchReport::Failed(reason) => self.fail(reason, now),
         }
     }
@@ -227,8 +226,10 @@ impl RoutineRunner {
         match code {
             Some(0) | None => self.advance(true, now),
             Some(code) => {
-                let label = self.current_label();
-                self.fail(format!("{label} ended with code {code}"), now)
+                let reason = Phrase::new(chip_text::EXIT_CODE)
+                    .with_phrase("step", self.current_label())
+                    .with("code", code.to_string());
+                self.fail(reason, now)
             }
         }
     }
@@ -253,7 +254,7 @@ impl RoutineRunner {
                     Phase::Paused { reason, .. } => Some(reason.clone()),
                     _ => None,
                 };
-                self.end_stopped(reason.as_deref(), paused, now);
+                self.end_stopped(reason.as_ref(), paused, now);
                 Vec::new()
             }
             Answer::Retry if paused => self.begin_step(now),

@@ -83,14 +83,13 @@ impl ScreenSection {
 pub struct LauncherEntry {
     /// The section name as written: `launcher.Terminal`, or `launcher`.
     pub section_name: String,
+    /// Its own label, or empty for a bare `[launcher]` with none: its tile
+    /// shows the name Hexway words for Files.
     pub label: String,
     pub target: String,
 }
 
 impl LauncherEntry {
-    /// The label a bare `[launcher]` with none takes.
-    pub const DEFAULT_LABEL: &str = "Files";
-
     /// What a bare `[launcher]` with no target opens.
     pub const DEFAULT_TARGET: &str = "explorer.exe";
 }

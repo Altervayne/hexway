@@ -23,6 +23,7 @@ fn measure(text: &str) -> f32 {
 fn ask(lines: Vec<AskLine>, offers_trust: bool) -> RunAsk {
     RunAsk {
         title: "Run Work?".to_owned(),
+        name: "Work".to_owned(),
         intro: "It will do all of this, in order:".to_owned(),
         lines,
         offers_trust,
@@ -53,7 +54,7 @@ fn asking(ask: RunAsk, enter_down: bool) -> Start {
     let mut start = opened(Vec::new());
     start.enter_down = enter_down;
     start.show_ask(ask);
-    start.lay_out_ask_with(&measure);
+    start.lay_out_ask_with(&|text, _| measure(text));
     start
 }
 
@@ -291,7 +292,7 @@ fn nothing_answers_the_ask_before_it_is_first_laid_out() {
     );
     assert!(start.runs.ask.is_some());
     asked(&mut start, StartKeyEvent::Released(StartKey::Enter));
-    start.lay_out_ask_with(&measure);
+    start.lay_out_ask_with(&|text, _| measure(text));
     assert!(matches!(
         start.answer_ask(AskAnswer::RunOnce, armed()).action,
         StartAction::Asked { .. }

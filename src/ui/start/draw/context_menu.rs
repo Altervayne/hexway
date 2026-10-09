@@ -18,7 +18,6 @@ use crate::ui::glyphs::glyph_edit;
 use crate::ui::start::confirm::ConfirmPlace;
 use crate::ui::start::{Start, Target};
 
-const WIDTH: f32 = 240.0;
 const PADDING: f32 = 4.0;
 const ROW: f32 = 36.0;
 const LOCKED_ROW: f32 = 52.0;
@@ -45,7 +44,7 @@ impl Start {
         for (index, row) in menu.rows.iter().enumerate() {
             let mut height = if row.note.is_some() { LOCKED_ROW } else { ROW };
             if confirming == Some(index) {
-                height += CONFIRM_EXTRA;
+                height += CONFIRM_EXTRA + self.arrange.menu_fit.stacked_extra();
             }
             let before = if row.separated && index > 0 {
                 SEPARATOR
@@ -55,7 +54,8 @@ impl Start {
             heights.push((before, height));
             total += before + height;
         }
-        let left = menu.anchor.x.clamp(8.0, self.size.width - 8.0 - WIDTH);
+        let width = self.arrange.menu_fit.context_width;
+        let left = menu.anchor.x.clamp(8.0, self.size.width - 8.0 - width);
         let below = menu.anchor.y;
         let top = if below + total <= self.size.height - 8.0 {
             below
@@ -65,7 +65,7 @@ impl Start {
         let plate = LogicalRect {
             left: left.round(),
             top: top.round(),
-            right: left.round() + WIDTH,
+            right: left.round() + width,
             bottom: top.round() + total,
         };
         let mut y = plate.top + PADDING;
@@ -100,7 +100,7 @@ impl Start {
             };
             self.hits.push((head, Target::ContextRow(index)));
             if confirming {
-                let (accept, cancel) = menu_confirm_buttons(head);
+                let (accept, cancel) = self.menu_confirm_buttons(head);
                 self.hits.push((accept, Target::ConfirmYes));
                 self.hits.push((cancel, Target::ConfirmNo));
             }
@@ -227,11 +227,11 @@ impl Start {
                 } else {
                     palette.status_critical.with_alpha(0.5)
                 };
-                let (accept, cancel) = menu_confirm_buttons(head);
+                let (accept, cancel) = self.menu_confirm_buttons(head);
                 context.outline_shape(&self.plate_shape(accept, 6.0), critical)?;
-                let accept_text = format!("Enter: {}", confirm.verb);
+                let fit = &self.arrange.menu_fit;
                 context.draw_text(
-                    &accept_text,
+                    &fit.accept.0,
                     TextStyle::Caption,
                     accept,
                     critical,
@@ -242,7 +242,7 @@ impl Start {
                     Fill::Solid(palette.surface_control),
                 )?;
                 context.draw_text(
-                    "Esc: Cancel",
+                    &fit.cancel.0,
                     TextStyle::Caption,
                     cancel,
                     palette.text_primary,
@@ -254,19 +254,11 @@ impl Start {
     }
 }
 
-/// A menu confirm's two buttons, under the row's head.
-fn menu_confirm_buttons(head: LogicalRect) -> (LogicalRect, LogicalRect) {
-    let top = head.bottom + 6.0;
-    let accept = LogicalRect {
-        left: head.left + 8.0,
-        top,
-        right: head.left + 120.0,
-        bottom: top + 28.0,
-    };
-    let cancel = LogicalRect {
-        left: accept.right + 8.0,
-        right: head.right - 8.0,
-        ..accept
-    };
-    (accept, cancel)
+impl Start {
+    /// A menu confirm's two buttons, under the row's head.
+    fn menu_confirm_buttons(&self, head: LogicalRect) -> (LogicalRect, LogicalRect) {
+        self.arrange
+            .menu_fit
+            .buttons(head.left + 8.0, head.bottom + 6.0)
+    }
 }

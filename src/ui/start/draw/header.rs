@@ -9,8 +9,12 @@ use crate::render::theme::Palette;
 use crate::render::{
     Error as RenderError, Glyph, LogicalRect, RenderContext, TextAlignment, TextStyle,
 };
+use crate::ui::copy::console_upper;
 use crate::ui::glyphs::glyph_edit;
 use crate::ui::start::geometry::{CHIP_TOP, HEADER_HEIGHT, HEADER_TOP, SIDE_INSET, StartGeometry};
+use crate::ui::start::start_copy::{
+    ALL_APPS, APP_COUNT, PAGE_CONSOLE, PAGE_CONSOLE_NAMED, PAGE_NUMBER, PINNED,
+};
 use crate::ui::start::{Start, Target};
 
 const BUTTON: f32 = 28.0;
@@ -192,13 +196,15 @@ impl Start {
         let page = self.layout.pages.get(self.page);
         let name = page.and_then(|page| page.name.clone());
         let item_count = page.map_or(0, |page| page.items.len());
+        let number = (self.page + 1).to_string();
+        let padded = format!("{:02}", self.page + 1);
         let label = match (self.style, &name) {
             (BarStyle::Premium, Some(name)) => name.clone(),
-            (BarStyle::Premium, None) => format!("Page {}", self.page + 1),
-            (BarStyle::Console, Some(name)) => {
-                format!("PAGE {:02} // {}", self.page + 1, name.to_uppercase())
-            }
-            (BarStyle::Console, None) => format!("PAGE {:02}", self.page + 1),
+            (BarStyle::Premium, None) => self.catalog.fill(PAGE_NUMBER, [&number]),
+            (BarStyle::Console, Some(name)) => self
+                .catalog
+                .fill(PAGE_CONSOLE_NAMED, [&padded, &console_upper(name)]),
+            (BarStyle::Console, None) => self.catalog.fill(PAGE_CONSOLE, [&padded]),
         };
         let label_width = context.measure_text(&label, TextStyle::Label).width;
         context.draw_text(
@@ -210,7 +216,7 @@ impl Start {
         )?;
         let all_apps = HeaderButton {
             edge: Edge::Right(row.right),
-            label: "All apps",
+            label: self.text(ALL_APPS),
             glyph: Some((&glyph_edit::CHEVRON_RIGHT, false)),
             target: Target::AllAppsButton,
         };
@@ -253,7 +259,7 @@ impl Start {
     ) -> Result<(), RenderError> {
         let row = self.header_row(geometry);
         let count = match self.apps.known {
-            true => format!("{} apps", self.apps.apps.len()),
+            true => self.catalog.count(APP_COUNT, self.apps.apps.len(), []),
             false => String::new(),
         };
         let count_width = context.measure_text(&count, TextStyle::Caption).width;
@@ -274,7 +280,7 @@ impl Start {
         )?;
         let back = HeaderButton {
             edge: Edge::Left(row.left),
-            label: "Pinned",
+            label: self.text(PINNED),
             glyph: Some((&glyph_edit::CHEVRON_LEFT, true)),
             target: Target::PinnedButton,
         };

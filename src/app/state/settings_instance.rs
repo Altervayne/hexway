@@ -6,6 +6,7 @@
 // -- Crate Imports --
 use crate::config::BarStyle;
 use crate::error::Error;
+use crate::locale::Catalog;
 use crate::platform::{
     OwnIcon, PhysicalSize, ScreenRectangle, Window, WindowHandle, create_settings_window,
     icon_sides,
@@ -47,10 +48,10 @@ impl SettingsInstance {
         render_device: &RenderDevice,
         client: ScreenRectangle,
         dpi: u32,
-        model: SettingsModel,
-        style: BarStyle,
+        (model, style): (SettingsModel, BarStyle),
+        catalog: &'static Catalog,
     ) -> Result<SettingsInstance, Error> {
-        let window = create_settings_window(client, dpi, HEXWAY_SETTINGS)?;
+        let window = create_settings_window(client, dpi, catalog.text(HEXWAY_SETTINGS))?;
         let handle = window.handle();
         handle.set_minimum_size(
             SETTINGS_MINIMUM_SIZE.width as u32,
@@ -60,7 +61,7 @@ impl SettingsInstance {
         let size = fallback_size(handle.client_size(), client);
         let surface =
             render_device.create_window_surface(handle, size, dpi, SurfaceOpacity::Opaque)?;
-        let mut view = SettingsView::new(model, style);
+        let mut view = SettingsView::new(model, style, catalog);
         view.set_size(logical_size(size, dpi));
         Ok(SettingsInstance {
             handle,

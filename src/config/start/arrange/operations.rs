@@ -10,6 +10,7 @@
 use super::ArrangeRefusal;
 use super::paging::{add_page, cascade};
 use super::tree::{FolderNode, Node, NodeId, PageNode, Tree};
+use crate::config::start::default_name::ItemName;
 use crate::config::start::size::TileSize;
 
 /// Where a node sits in the tree: its page, its index among the page's
@@ -23,7 +24,7 @@ pub(super) struct NodePath {
 
 /// A folder a tile left dissolved: its name, and the name of the one tile it
 /// became, or none when it was left empty.
-pub(super) type Dissolved = Option<(String, Option<String>)>;
+pub(super) type Dissolved = Option<(ItemName, Option<ItemName>)>;
 
 /// A node taken out of the tree, and the folder it dissolved, if any.
 pub(super) struct Taken {
@@ -100,7 +101,7 @@ pub(super) fn detach(tree: &mut Tree, path: NodePath) -> Taken {
         unreachable!("an inner path points into a folder");
     };
     let tile = folder.children.remove(inner);
-    let name = folder.name.clone().unwrap_or_else(|| "Folder".to_owned());
+    let name = super::places::folder_name(folder.name.as_deref());
     let dissolved = match folder.children.len() {
         0 => {
             page.children.remove(path.child);
@@ -109,7 +110,7 @@ pub(super) fn detach(tree: &mut Tree, path: NodePath) -> Taken {
         1 if !folder.children[0].hidden => {
             let mut last = folder.children.remove(0);
             last.size = TileSize::Medium;
-            let into = last.shown_name.clone();
+            let into = ItemName::of(&last.shown_name, last.default_name.as_ref());
             page.children[path.child] = Node::Tile(last);
             Some((name, Some(into)))
         }

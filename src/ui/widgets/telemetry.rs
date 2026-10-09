@@ -119,8 +119,8 @@ impl Widget for Telemetry {
         let spec = frame.look.spec;
         let bounds = frame.bounds;
         let readings = [
-            Reading::percent("CPU", self.cells.cpu.get()),
-            Reading::percent("RAM", self.cells.memory.get()),
+            Reading::percent(telemetry_slot::CPU_LABEL, self.cells.cpu.get()),
+            Reading::percent(telemetry_slot::MEMORY_LABEL, self.cells.memory.get()),
         ];
 
         if spec.orientation() == Orientation::Vertical {

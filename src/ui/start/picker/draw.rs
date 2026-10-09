@@ -11,8 +11,12 @@ use crate::render::{
     DpiScale, Error as RenderError, Fill, LayerKey, LayerSpec, LogicalPoint, LogicalRect,
     RenderContext, Shadow, Shape, TextAlignment, TextStyle,
 };
+use crate::ui::copy::fit_value;
 use crate::ui::start::Start;
 use crate::ui::start::icons::IconRequest;
+use crate::ui::start::start_menu_copy::{
+    PICKER_DONE, PICKER_HELP, PICKER_HELP_SHORT, PICKER_HELP_SHORTEST, PICKER_RESET, PICKER_TITLE,
+};
 use crate::ui::start::target::Target;
 use crate::ui::start::tile_face::{PictureFit, icon_fit, picture_request};
 
@@ -24,6 +28,8 @@ pub(super) const PADDING: f32 = 16.0;
 pub(super) const CELL: f32 = 40.0;
 pub(super) const PITCH: f32 = 46.0;
 pub(super) const PREVIEW: f32 = 48.0;
+/// The room the title takes, its name trimmed first when long.
+const TITLE_WIDTH: f32 = 280.0;
 pub(super) fn rect(left: f32, top: f32, width: f32, height: f32) -> LogicalRect {
     LogicalRect {
         left,
@@ -130,17 +136,23 @@ impl Start {
         // The header and the tabs.
         let inner_left = panel.left + PADDING;
         let inner_right = panel.right - PADDING;
+        let title = fit_value(
+            &tile.label,
+            TITLE_WIDTH,
+            |name| self.catalog.fill(PICKER_TITLE, [name]),
+            |text| context.measure_text(text, TextStyle::BodyStrong).width,
+        );
         context.draw_text(
-            &format!("Icon: {}", tile.label),
+            &title,
             TextStyle::BodyStrong,
-            rect(inner_left, panel.top + 14.0, 280.0, 20.0),
+            rect(inner_left, panel.top + 14.0, TITLE_WIDTH, 20.0),
             palette.text_primary,
             TextAlignment::Leading,
         )?;
         self.text_action(
             context,
             palette,
-            "Reset",
+            self.text(PICKER_RESET),
             point(inner_right, panel.top + 14.0),
             PickerHit::Reset,
             false,
@@ -157,7 +169,7 @@ impl Start {
                 context,
                 palette,
                 bounds,
-                each.label(),
+                self.text(each.label()),
                 *each == tab,
                 PickerHit::Tab(index),
             )?;
@@ -181,19 +193,16 @@ impl Start {
         let done_left = self.text_action(
             context,
             palette,
-            "Done",
+            self.text(PICKER_DONE),
             point(inner_right, footer_top + 2.0),
             PickerHit::Done,
             true,
         )?;
         let room = done_left - 8.0 - inner_left;
-        let hint = [
-            "Applies at once. Ctrl+Z undoes; Esc puts back.",
-            "Ctrl+Z undoes; Esc puts back.",
-        ]
-        .into_iter()
-        .find(|hint| context.measure_text(hint, TextStyle::Caption).width <= room)
-        .unwrap_or("Esc puts back.");
+        let hint = [self.text(PICKER_HELP), self.text(PICKER_HELP_SHORT)]
+            .into_iter()
+            .find(|hint| context.measure_text(hint, TextStyle::Caption).width <= room)
+            .unwrap_or(self.text(PICKER_HELP_SHORTEST));
         context.draw_text(
             hint,
             TextStyle::Caption,

@@ -4,21 +4,24 @@
 
 // -- Crate Imports --
 use crate::config::{EditRefused, SaveRefused};
+use crate::locale::{TemplateKey, TextKey};
 use crate::ui::copy::Phrase;
 
-const SETTINGS_UNREADABLE: &str = "settings.ini cannot be read";
-const SETTINGS_EXTRA_MARK: &str = "settings.ini starts with an extra byte-order mark";
-const SETTINGS_LINE_UNREADABLE: &str = "line {line} of settings.ini cannot be read";
-const SETTINGS_NEWER: &str = "settings.ini was saved by a newer Hexway";
-const NO_APPDATA: &str = "%APPDATA% is not set";
-const NO_LOCALAPPDATA: &str = "%LOCALAPPDATA% is not set";
-const SETTINGS_READ_ONLY: &str = "settings.ini is read-only";
+const SETTINGS_UNREADABLE: TextKey = TextKey::new("settings.reason.unreadable");
+const SETTINGS_EXTRA_MARK: TextKey = TextKey::new("settings.reason.extra_byte_order_mark");
+const SETTINGS_LINE_UNREADABLE: TemplateKey<1> =
+    TemplateKey::new("settings.reason.line_unreadable", ["line"]);
+const SETTINGS_NEWER: TextKey = TextKey::new("settings.reason.newer");
+const NO_APPDATA: TextKey = TextKey::new("settings.reason.no_appdata");
+const NO_LOCALAPPDATA: TextKey = TextKey::new("settings.reason.no_localappdata");
+const SETTINGS_READ_ONLY: TextKey = TextKey::new("settings.reason.read_only");
 
-const SECTION_FAULTED: &str =
-    "its section at line {line} of settings.ini has a line Hexway cannot read";
-const VALUE_UNWRITABLE: &str = "the value cannot be written";
-const RECORD_MISSING: &str = "{record} is no longer in settings.ini";
-const FILE_EMPTIED: &str = "settings.ini was emptied outside Hexway; the last save point that held anything is kept with the next save";
+const SECTION_FAULTED: TemplateKey<1> =
+    TemplateKey::new("settings.reason.section_faulted", ["line"]);
+const VALUE_UNWRITABLE: TextKey = TextKey::new("settings.reason.value_unwritable");
+const RECORD_MISSING: TemplateKey<1> =
+    TemplateKey::new("settings.reason.record_missing", ["record"]);
+const FILE_EMPTIED: TextKey = TextKey::new("settings.reason.file_emptied");
 
 /// Why saving is refused, for the `{reason}` of a sentence.
 pub fn save_refusal_reason(refusal: &SaveRefused) -> Phrase {

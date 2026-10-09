@@ -10,6 +10,7 @@
 mod appearance;
 mod arrange;
 mod command;
+mod default_name;
 mod executable;
 mod flow;
 mod hotkey;
@@ -49,8 +50,13 @@ use routine::{StepRecord, read_routine, read_step};
 use routine_settle::settle_routines;
 
 pub use appearance::{IconMode, IconShape, TileAppearance, TileIcon};
-pub use arrange::{ArrangeRefusal, ItemAddress, LayoutEdit, PageAddress, arrange};
-pub use command::CommandRecord;
+pub use arrange::{
+    ArrangeRefusal, EditLabel, EditSaid, ItemAddress, LayoutEdit, PageAddress, arrange,
+};
+pub use default_name::{DefaultName, ItemName};
+#[cfg(test)]
+pub(crate) use default_name::test_folder_name;
+pub use command::{CommandLine, CommandRecord};
 pub use flow::{CellPlacement, GRID_COLUMNS, GRID_ROWS, flow_cells};
 pub use hotkey::{ChordConcern, HotkeyChord, HotkeyKey, HotkeySetting};
 pub use layout::{
@@ -65,7 +71,7 @@ pub(in crate::config) use record_id::IdDrawer;
 pub(in crate::config) use record_id::id_part;
 pub use record_id::{IdSource, SystemIdSource};
 pub use routine::RoutineRecord;
-pub use runnable::{OnFailure, RoutineStep, RunWindow, Runnable, StepRun};
+pub use runnable::{OnFailure, RoutineStep, RunWindow, Runnable, StepRun, quoted_if_spaced};
 pub use size::TileSize;
 pub use step_window::WindowPlace;
 pub(in crate::config) use step_window::read_matcher;

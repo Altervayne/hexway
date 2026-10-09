@@ -14,12 +14,13 @@ use super::model::BandChoice;
 use super::row_controls::RowButton;
 use super::target::Target;
 use crate::config::{BandEntry, Edit};
+use crate::locale::TemplateKey;
 use crate::render::theme::Palette;
 use crate::render::{
     Error as RenderError, Fill, GlyphFinish, LogicalRect, RenderContext, TextAlignment, TextStyle,
 };
 use crate::ui::controls::{BUTTON_HEIGHT, ButtonKind, button_width, draw_corner_ticks};
-use crate::ui::copy::{Phrase, fill};
+use crate::ui::copy::Phrase;
 use crate::ui::glyphs::glyph_edit;
 
 /// How far a press moves before its row lifts.
@@ -67,7 +68,7 @@ impl SettingsView {
     /// The edit putting `band` on Start, and its step: `step` said of `chip`.
     pub(in crate::ui) fn band_edit(
         band: Vec<BandEntry>,
-        step: &'static str,
+        step: TemplateKey<1>,
         chip: Option<&BandChoice>,
     ) -> (Vec<Edit>, Phrase) {
         let phrase = Phrase::new(step);
@@ -123,7 +124,8 @@ impl SettingsView {
             self.draw_band_row(context, palette, row, drag.from, true)?;
         }
         let add_top = bounds.top + band.len() as f32 * BAND_ROW + 8.0;
-        let add_width = button_width(context, copy::ADD_TO_BAND, false);
+        let add_label = self.catalog.text(copy::ADD_TO_BAND);
+        let add_width = button_width(context, add_label, false);
         let add = LogicalRect {
             left: bounds.left,
             top: add_top,
@@ -131,7 +133,7 @@ impl SettingsView {
             bottom: add_top + BUTTON_HEIGHT,
         };
         let button = RowButton {
-            label: copy::ADD_TO_BAND,
+            label: add_label,
             target: Target::BandAdd,
             kind: ButtonKind::Plain,
             disabled: locked,
@@ -200,7 +202,8 @@ impl SettingsView {
         let label = if readable {
             choice.label.clone()
         } else {
-            fill(copy::BAND_CHIP_UNAVAILABLE, &[("chip", &choice.label)])
+            self.catalog
+                .fill(copy::BAND_CHIP_UNAVAILABLE, [&choice.label])
         };
         let label_box = LogicalRect {
             left: row.left + 60.0,
@@ -262,6 +265,7 @@ impl SettingsView {
 #[cfg(test)]
 mod tests {
     use crate::config::{BandEntry, BarStyle, reload_config_file};
+    use crate::locale::Catalog;
     use crate::ui::settings::SettingsView;
     use crate::ui::settings::model::{BandChoice, SettingsModel};
     use crate::ui::settings::outcome::SettingsAction;
@@ -271,6 +275,7 @@ mod tests {
     use std::time::Instant;
 
     fn chip(token: &str, copy_label: Option<&'static str>) -> BandChoice {
+        let copy_label = copy_label.and(crate::ui::copy::builtin_name(token));
         BandChoice {
             entry: BandEntry::Builtin(token.to_owned()),
             label: token.to_owned(),
@@ -288,7 +293,11 @@ mod tests {
     fn a_band_config_ini_sets_is_neither_removed_nor_moved() {
         let config = reload_config_file(Some(b"[start]\nband = builtin:lock, builtin:snip\n"))
             .expect("the file reads");
-        let mut view = SettingsView::new(with_band(model_with(&config)), BarStyle::Premium);
+        let mut view = SettingsView::new(
+            with_band(model_with(&config)),
+            BarStyle::Premium,
+            Catalog::english(),
+        );
         let now = Instant::now();
         assert_eq!(
             view.activate(Target::BandRemove(0), now).action,
@@ -315,14 +324,14 @@ mod tests {
             reload_config_file(Some(b"[start]\nband = builtin:lock\n")).expect("the file reads");
         let mut model = with_band(model_with(&config));
         model.band_choices = vec![chip("show_desktop", Some("Show desktop"))];
-        let mut view = SettingsView::new(model, BarStyle::Premium);
+        let mut view = SettingsView::new(model, BarStyle::Premium, Catalog::english());
         let outcome = view.activate(Target::BandChoice(0), Instant::now());
         assert_eq!(outcome.action, SettingsAction::None);
     }
 
     #[test]
     fn a_removed_built_in_chip_is_named_by_its_copy() {
-        let mut view = SettingsView::new(with_band(model()), BarStyle::Premium);
+        let mut view = SettingsView::new(with_band(model()), BarStyle::Premium, Catalog::english());
         let outcome = view.activate(Target::BandRemove(1), Instant::now());
         let SettingsAction::Commit {
             label, announce, ..
@@ -331,6 +340,9 @@ mod tests {
             panic!("a commit");
         };
         assert!(announce);
-        assert_eq!(label.text(), "Removed Snip from the band");
+        assert_eq!(
+            label.render(Catalog::english()),
+            "Removed Snip from the band"
+        );
     }
 }

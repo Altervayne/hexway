@@ -4,9 +4,6 @@
 //! hive has none for them, and refusing while an arrangement record of the
 //! hive cannot be read. Nothing here touches a window or trust.
 
-// -- Std Imports --
-use std::fmt::{self, Display, Formatter};
-
 // -- Crate Imports --
 use super::capture::{CapturedPlace, CapturedWindow, member_lines, placement_entries};
 use super::hive::HiveRecord;
@@ -35,19 +32,9 @@ pub struct CaptureContext<'capture> {
 /// screens. A second written beside it would leave the reader to pick one.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ArrangementUnreadable {
-    /// The hive, by its shown name.
-    pub hive: String,
+    /// The hive's own name, if it has one.
+    pub hive: Option<String>,
     pub line: usize,
-}
-
-impl Display for ArrangementUnreadable {
-    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}'s arrangement for this screen setup has a line Hexway cannot read (line {})",
-            self.hive, self.line
-        )
-    }
 }
 
 /// A hive about to be made.
@@ -278,7 +265,7 @@ fn write_arrangement(
         None => {
             if let Some(&line) = hive.unreadable_arrangements.first() {
                 return Err(ArrangementUnreadable {
-                    hive: hive.shown_name().to_owned(),
+                    hive: hive.name.clone(),
                     line,
                 });
             }

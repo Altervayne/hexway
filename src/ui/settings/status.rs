@@ -70,13 +70,14 @@ impl SettingsView {
         };
         context.fill_rect(rule, palette.stroke_subtle)?;
         let (text, undo) = match &self.status {
-            Some(status) => (status.words.text(), status.undo.is_some()),
-            None => (copy::SAVED.to_owned(), false),
+            Some(status) => (status.words.render(self.catalog), status.undo.is_some()),
+            None => (self.catalog.text(copy::SAVED).to_owned(), false),
         };
+        let undo_label = self.catalog.text(copy::UNDO);
         let left = bounds.left + 32.0;
         let mut right = bounds.right - 32.0;
         if undo {
-            let width = button_width(context, copy::UNDO, true);
+            let width = button_width(context, undo_label, true);
             let button = LogicalRect {
                 left: right - width,
                 top: bounds.top + 8.0,
@@ -94,7 +95,7 @@ impl SettingsView {
                 palette,
                 self.style,
                 button,
-                copy::UNDO,
+                undo_label,
                 ButtonKind::Plain,
                 state,
             )?;
@@ -133,7 +134,7 @@ mod tests {
     #[test]
     fn a_lines_undo_goes_once_its_time_is_up() {
         let now = Instant::now();
-        let mut status = Status::new(Phrase::new("Removed Snip from the band."), Some(4), now);
+        let mut status = Status::new(Phrase::new(crate::ui::settings::copy::SAVED), Some(4), now);
         assert!(!status.expire(now));
         assert_eq!(status.undo_step(), Some(4));
         assert!(status.expire(now + ACTION_LASTS));
@@ -143,9 +144,10 @@ mod tests {
 
     #[test]
     fn the_status_undo_walks_back_only_its_own_step_and_nothing_once_dropped() {
-        let mut view = SettingsView::new(test_model::model(), BarStyle::Premium);
+        let english = crate::locale::Catalog::english();
+        let mut view = SettingsView::new(test_model::model(), BarStyle::Premium, english);
         let now = Instant::now();
-        view.announce(Phrase::new("Removed Snip from the band."), Some(7), now);
+        view.announce(Phrase::new(crate::ui::settings::copy::SAVED), Some(7), now);
         let outcome = view.activate(Target::StatusAction, now);
         assert_eq!(outcome.action, SettingsAction::UndoStep(7));
         assert!(view.drop_status_action());
@@ -156,7 +158,7 @@ mod tests {
     #[test]
     fn a_later_change_takes_the_undo_away() {
         let now = Instant::now();
-        let mut status = Status::new(Phrase::new("Removed Snip from the band."), Some(4), now);
+        let mut status = Status::new(Phrase::new(crate::ui::settings::copy::SAVED), Some(4), now);
         assert!(status.drop_undo());
         assert_eq!(status.undo_step(), None);
         assert!(!status.drop_undo());

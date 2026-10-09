@@ -177,14 +177,7 @@ impl Start {
     }
 
     pub(super) fn refilter(&mut self) {
-        self.lines = find(
-            self.query.text(),
-            &self.layout,
-            &self.apps,
-            &self.actions,
-            &self.runs.commands,
-            &self.windows,
-        );
+        self.lines = find(self.query.text(), &self.searched());
         self.selected = self.lines.iter().position(ResultLine::is_selectable);
         self.scroll = 0.0;
         self.confirm = None;

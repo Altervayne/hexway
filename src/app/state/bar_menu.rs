@@ -20,9 +20,10 @@ const BAR_MENU_HIT: WindowButtonHit = WindowButtonHit::Slot(BAR_MENU_KEY);
 impl AppState {
     /// Open the bar's menu on `bar` at `at`, in the bar's DIPs.
     pub(super) fn open_bar_menu(&mut self, bar: WindowHandle, at: LogicalPoint) {
-        let row = |action, label: &str, separated| FlyoutRow::Action {
+        let catalog = self.catalog();
+        let row = |action, label, separated| FlyoutRow::Action {
             action,
-            label: label.to_owned(),
+            label: catalog.text(label).to_owned(),
             note: None,
             separated,
             confirm: None,
@@ -32,7 +33,7 @@ impl AppState {
             row(MenuAction::OpenHexwaySettings, HEXWAY_SETTINGS, true),
         ];
         let style = self.settings.effective.look.start_style;
-        let flyout = WindowFlyout::new(FlyoutKind::BarMenu, rows, style, None);
+        let flyout = WindowFlyout::new(FlyoutKind::BarMenu, rows, style, None, self.catalog());
         self.flyout.captured = MenuCapture::default();
         self.flyout.anchor = Some(LogicalRect {
             left: at.x,

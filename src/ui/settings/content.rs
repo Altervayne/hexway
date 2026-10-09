@@ -8,8 +8,8 @@ use super::copy;
 use super::model::SettingsModel;
 use super::rows::{RowId, RowSpec};
 use crate::config::SettingKey;
+use crate::locale::{Catalog, LanguageReason, choose_language};
 use crate::ui::copy::Phrase;
-use crate::ui::copy::fill;
 
 /// A row's words.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -37,34 +37,36 @@ pub(in crate::ui) fn row_text(
     spec: RowSpec,
     note: Option<(RowId, &Phrase)>,
     recording: bool,
+    catalog: &Catalog,
 ) -> RowText {
-    let label = match spec.id {
-        RowId::HiveHotkey(index) => model
+    let label = match (spec.id, spec.label) {
+        (RowId::HiveHotkey(index), _) => model
             .hive_hotkeys
             .get(index)
             .map_or_else(String::new, |hive| hive.name.clone()),
-        _ => spec.label.to_owned(),
+        (_, Some(label)) => catalog.text(label).to_owned(),
+        (_, None) => String::new(),
     };
     let lock = spec
         .key
         .filter(|key| model.settings.is_locked(*key))
         .map(|key| match model.settings.lock(key) {
-            Some(line) => fill(copy::SET_IN_CONFIG_BY_LINE, &[("line", &line.text())]),
-            None => copy::SET_IN_CONFIG.to_owned(),
+            Some(line) => catalog.fill(copy::SET_IN_CONFIG_BY_LINE, [&line.text()]),
+            None => catalog.text(copy::SET_IN_CONFIG).to_owned(),
         });
+    let text = |key| catalog.text(key).to_owned();
     let help = match (&lock, spec.id) {
-        (None, _) if recording => copy::RECORDING_HELP.to_owned(),
-        (Some(_), RowId::Band) => band_lock(model),
+        (None, _) if recording => text(copy::RECORDING_HELP),
+        (Some(_), RowId::Band) => band_lock(model, catalog),
         (Some(line), _) => line.clone(),
-        (None, RowId::ConfigFile) if !model.config_file_exists => copy::NO_CONFIG_FILE.to_owned(),
-        (None, RowId::Quit) if model.routine_running => copy::QUIT_HELP_ROUTINE_RUNNING.to_owned(),
-        (None, _) => spec.help.to_owned(),
+        (None, RowId::ConfigFile) if !model.config_file_exists => text(copy::NO_CONFIG_FILE),
+        (None, RowId::Quit) if model.routine_running => text(copy::QUIT_HELP_ROUTINE_RUNNING),
+        (None, RowId::Language) => language_help(model, catalog),
+        (None, _) => spec.help.map(text).unwrap_or_default(),
     };
-    let help = match (&lock, screen_lock_note(model, spec)) {
-        (None, Some(note)) => Phrase::new(copy::THEN)
-            .with("first", help)
-            .with("next", note)
-            .text(),
+    let help = match (&lock, screen_lock_note(model, spec, catalog)) {
+        (None, Some(note)) if help.is_empty() => note,
+        (None, Some(note)) => catalog.fill(copy::THEN, [&help, &note]),
         _ => help,
     };
     let resettable = lock.is_none()
@@ -78,28 +80,25 @@ pub(in crate::ui) fn row_text(
         lock,
         note: note
             .filter(|(row, _)| *row == spec.id)
-            .map(|(_, words)| words.text()),
+            .map(|(_, words)| words.render(catalog)),
         resettable,
     }
 }
 
 /// The lines of the monitor sections that set `spec`'s key for a screen of
 /// their own: the row still sets it for the other screens.
-fn screen_lock_note(model: &SettingsModel, spec: RowSpec) -> Option<String> {
+fn screen_lock_note(model: &SettingsModel, spec: RowSpec, catalog: &Catalog) -> Option<String> {
     let key = spec.key?;
     let lines: Vec<String> = model
         .bar_screens
         .iter()
         .filter(|screen| model.settings.is_locked_on_screen(key, screen))
         .filter_map(|screen| model.settings.screen_lock(key, screen))
-        .map(|line| {
-            fill(
-                copy::SET_IN_CONFIG_FOR_ONE_SCREEN,
-                &[("line", &line.text())],
-            )
-        })
+        .map(|line| catalog.fill(copy::SET_IN_CONFIG_FOR_ONE_SCREEN, [&line.text()]))
         .collect();
-    (!lines.is_empty()).then(|| lines.join(" "))
+    lines
+        .into_iter()
+        .reduce(|first, next| catalog.fill(copy::THEN, [&first, &next]))
 }
 
 /// Whether `spec`'s row can ever offer a reset: it writes a key of its own.
@@ -110,10 +109,26 @@ pub(in crate::ui) fn may_reset(spec: RowSpec) -> bool {
 }
 
 /// The band row's help while `config.ini` sets the band.
-fn band_lock(model: &SettingsModel) -> String {
+fn band_lock(model: &SettingsModel, catalog: &Catalog) -> String {
     match model.settings.lock(SettingKey::StartBand) {
-        Some(line) => fill(copy::BAND_SET_IN_CONFIG_BY_LINE, &[("line", &line.text())]),
-        None => copy::BAND_SET_IN_CONFIG.to_owned(),
+        Some(line) => catalog.fill(copy::BAND_SET_IN_CONFIG_BY_LINE, [&line.text()]),
+        None => catalog.text(copy::BAND_SET_IN_CONFIG).to_owned(),
+    }
+}
+
+/// The Language row's help: what it is for, or that the language it names
+/// has no translation and shows in English.
+fn language_help(model: &SettingsModel, catalog: &Catalog) -> String {
+    match model.settings.language.tag() {
+        Some(tag)
+            if choose_language(Some(tag), &[]).reason == LanguageReason::ChosenWithoutCatalog =>
+        {
+            catalog.fill(copy::LANGUAGE_CHOSEN_WITHOUT_CATALOG, [tag])
+        }
+        _ => copy::LANGUAGE
+            .help
+            .map(|help| catalog.text(help).to_owned())
+            .unwrap_or_default(),
     }
 }
 
@@ -133,10 +148,23 @@ mod tests {
         let text = format!("[{SCREEN}]\nform = islands\n");
         let config = reload_config_file(Some(text.as_bytes())).expect("the file reads");
         let model = model_with(&config);
-        let form = row_text(&model, spec_of(RowId::Form).expect("a row"), None, false);
+        let english = crate::locale::Catalog::english();
+        let form = row_text(
+            &model,
+            spec_of(RowId::Form).expect("a row"),
+            None,
+            false,
+            english,
+        );
         assert!(!form.locked());
         assert!(form.help.contains("form = islands"), "{}", form.help);
-        let width = row_text(&model, spec_of(RowId::Width).expect("a row"), None, false);
+        let width = row_text(
+            &model,
+            spec_of(RowId::Width).expect("a row"),
+            None,
+            false,
+            english,
+        );
         assert!(!width.help.contains("islands"));
     }
 }

@@ -5,12 +5,14 @@
 // -- Crate Imports --
 use super::copy;
 use super::model::SettingsModel;
+use super::row_extras::ACCENTS;
 use super::rows::{Control, RowId, RowSpec};
 use super::values::custom_thickness;
+use crate::locale::Catalog;
 use crate::render::TextStyle;
 use crate::ui::controls::{
-    BUTTON_HEIGHT, CHECKBOX_SIDE, FIELD_HEIGHT, SWITCH_HEIGHT, SWITCH_WIDTH, WELL_HEIGHT, flow,
-    segmented_size, swatches_size, well_width, widest_line,
+    BUTTON_HEIGHT, CHECKBOX_SIDE, FIELD_HEIGHT, SWATCH_GAP, SWITCH_HEIGHT, SWITCH_WIDTH,
+    WELL_HEIGHT, flow, segmented_size, swatch_cell_width, swatches_size, well_width, widest_line,
 };
 
 /// A band list's row, the menu's, and a list line.
@@ -21,29 +23,61 @@ pub(in crate::ui) const LINE_ROW: f32 = 36.0;
 pub(in crate::ui) const THICKNESS_FIELD_WIDTH: f32 = 64.0;
 pub(in crate::ui) const HEX_FIELD_WIDTH: f32 = 112.0;
 
+/// The gap between the curated accents and Custom.
+const CUSTOM_GAP: f32 = 16.0;
+
+/// The accent swatches' cells, each a width and the gap before it: the
+/// curated accents in one width for their widest name, then Custom in its
+/// own, in `catalog`'s language.
+pub(in crate::ui) fn accent_cells(
+    measure: &dyn Fn(&str) -> f32,
+    catalog: &Catalog,
+) -> Vec<(f32, f32)> {
+    let widest = ACCENTS
+        .iter()
+        .map(|(_, _, name)| measure(catalog.text(*name)))
+        .fold(0.0, f32::max);
+    let curated = swatch_cell_width(widest);
+    let custom = swatch_cell_width(measure(catalog.text(copy::CUSTOM_SWATCH)));
+    (0..ACCENTS.len())
+        .map(|index| (curated, if index == 0 { 0.0 } else { SWATCH_GAP }))
+        .chain([(custom, CUSTOM_GAP)])
+        .collect()
+}
+
 /// The thickness unit after its field, with the gap before it.
-pub(in crate::ui) fn unit_width(measure: &dyn Fn(&str, TextStyle) -> f32) -> f32 {
-    (6.0 + measure(copy::UNIT_DIP, TextStyle::Caption)).ceil()
+pub(in crate::ui) fn unit_width(
+    measure: &dyn Fn(&str, TextStyle) -> f32,
+    catalog: &Catalog,
+) -> f32 {
+    (6.0 + measure(catalog.text(copy::UNIT_DIP), TextStyle::Caption)).ceil()
 }
 
 /// The hotkey well's width: its prompt, its empty line, the widest chord
 /// that can be recorded, and the most modifiers held while recording.
-pub(in crate::ui) fn hotkey_well_width(measure: &dyn Fn(&str, TextStyle) -> f32) -> f32 {
-    let widest_chord = [
+pub(in crate::ui) fn hotkey_well_width(
+    measure: &dyn Fn(&str, TextStyle) -> f32,
+    catalog: &Catalog,
+) -> f32 {
+    let names = |keys: [crate::locale::TextKey; 4]| keys.map(|key| catalog.text(key));
+    let widest_chord = names([
         copy::KEY_CTRL,
         copy::KEY_ALT,
         copy::KEY_SHIFT,
         copy::KEY_SPACE,
-    ];
-    let all_held = [
+    ]);
+    let all_held = names([
         copy::KEY_CTRL,
         copy::KEY_ALT,
         copy::KEY_SHIFT,
         copy::KEY_WIN,
-    ];
+    ]);
     well_width(
         measure,
-        &[copy::RECORDING_PROMPT, copy::NO_SHORTCUT],
+        &[
+            catalog.text(copy::RECORDING_PROMPT),
+            catalog.text(copy::NO_SHORTCUT),
+        ],
         &[&widest_chord, &all_held],
     )
 }
@@ -54,10 +88,14 @@ pub(in crate::ui) const HOTKEY_GAP: f32 = 8.0;
 
 /// The widths of a hotkey row's parts in order: the well, Change, Clear,
 /// and Try it for Start's.
-pub(in crate::ui) fn hotkey_parts(id: RowId, measure: &dyn Fn(&str, TextStyle) -> f32) -> Vec<f32> {
-    let button = |label: &str| (measure(label, TextStyle::Caption) + 16.0).ceil();
+pub(in crate::ui) fn hotkey_parts(
+    id: RowId,
+    measure: &dyn Fn(&str, TextStyle) -> f32,
+    catalog: &Catalog,
+) -> Vec<f32> {
+    let button = |label| (measure(catalog.text(label), TextStyle::Caption) + 16.0).ceil();
     let mut parts = vec![
-        hotkey_well_width(measure),
+        hotkey_well_width(measure, catalog),
         button(copy::CHANGE),
         button(copy::CLEAR),
     ];
@@ -92,10 +130,11 @@ pub(in crate::ui) fn control_size(
     band_menu: bool,
     room: f32,
     measure: &dyn Fn(&str, TextStyle) -> f32,
+    catalog: &Catalog,
 ) -> ControlSize {
-    let button = |label: &str, small: bool| {
+    let button = |label, small: bool| {
         let padding = if small { 8.0 } else { 12.0 };
-        (measure(label, TextStyle::Caption) + padding * 2.0).ceil()
+        (measure(catalog.text(label), TextStyle::Caption) + padding * 2.0).ceil()
     };
     let wide = |height: f32| ControlSize {
         width: room,
@@ -106,10 +145,10 @@ pub(in crate::ui) fn control_size(
         Control::Segmented(labels) => {
             let widths: Vec<f32> = labels
                 .iter()
-                .map(|label| measure(label, TextStyle::Body))
+                .map(|label| measure(catalog.text(*label), TextStyle::Body))
                 .collect();
             let field = if spec.id == RowId::Thickness && custom_thickness(model).is_some() {
-                8.0 + THICKNESS_FIELD_WIDTH + unit_width(measure)
+                8.0 + THICKNESS_FIELD_WIDTH + unit_width(measure, catalog)
             } else {
                 0.0
             };
@@ -119,12 +158,13 @@ pub(in crate::ui) fn control_size(
         Control::Switch => size(SWITCH_WIDTH, SWITCH_HEIGHT),
         Control::Checkbox => size(CHECKBOX_SIDE, CHECKBOX_SIDE),
         Control::Swatches => {
-            let (width, height) = swatches_size(7, room);
+            let cells = accent_cells(&|text| measure(text, TextStyle::Caption), catalog);
+            let (width, height) = swatches_size(&cells, room);
             size(width, height)
         }
         Control::HexField => size(HEX_FIELD_WIDTH, FIELD_HEIGHT),
         Control::Hotkey => {
-            let parts = hotkey_parts(spec.id, measure);
+            let parts = hotkey_parts(spec.id, measure, catalog);
             let lines = flow(&parts, HOTKEY_GAP, room);
             let count = lines.len().max(1) as f32;
             let height = count * WELL_HEIGHT + (count - 1.0) * HOTKEY_GAP;
@@ -142,7 +182,13 @@ pub(in crate::ui) fn control_size(
         Control::Lines => wide(line_count(model, spec.id).max(1) as f32 * LINE_ROW),
         Control::Confirm(_) if confirming => wide(20.0 + 8.0 + BUTTON_HEIGHT),
         Control::Confirm(label) => size(button(label, false), BUTTON_HEIGHT),
+        Control::Languages => wide(language_count() as f32 * LINE_ROW),
     }
+}
+
+/// How many choices the Language row lists: Windows', then each language.
+pub(in crate::ui) fn language_count() -> usize {
+    1 + crate::locale::offered_languages().count()
 }
 
 /// How many lines a list row shows.

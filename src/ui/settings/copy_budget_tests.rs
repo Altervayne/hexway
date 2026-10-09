@@ -1,20 +1,23 @@
 //! Every fixed width in the settings window and the bar's own menu measured
-//! against the words it holds, with the real fonts and room for a longer
-//! translation. Words that fit with less to spare would clip once
-//! translated. Then every page laid out at the window's least width: each
-//! control stays in its row, and a reset appearing never moves one.
+//! against the words it holds in every language, with the real fonts: English
+//! with room for a longer translation still to come, every shipped catalog as
+//! it is. Then every page laid out in every language, the pseudo-locale
+//! included, at the window's default and least widths: each control stays in
+//! its row, and a reset appearing never moves one.
 
 // -- Crate Imports --
 use super::band_list::BAND_MENU_WIDTH;
+use super::control_size::accent_cells;
 use super::copy;
-use super::geometry::{RAIL_WIDTH, Regions, SEARCH_FIELD, SETTINGS_MINIMUM_SIZE};
+use super::geometry::{RAIL_WIDTH, Regions, SEARCH_FIELD, SETTINGS_MINIMUM_SIZE, SETTINGS_SIZE};
 use super::layout::{Block, ContentLayout, LayoutInput, RowLayout, lay_out};
 use super::model::SettingsModel;
 use super::pages::Page;
 use super::row_extras::ACCENTS;
 use super::test_model;
 use crate::config::SettingKey;
-use crate::render::{RenderDevice, TextStyle};
+use crate::locale::{Catalog, PSEUDO_TAG, TextKey};
+use crate::render::{LogicalSize, RenderDevice, TextStyle};
 use crate::ui::controls::SWATCH_CELL_WIDTH;
 use crate::ui::copy::{CLOSE_WINDOW, HEXWAY_SETTINGS, TASK_MANAGER};
 
@@ -27,18 +30,34 @@ const SEARCH_TEXT_ROOM: f32 = SEARCH_FIELD.right - SEARCH_FIELD.left - 22.0 - 16
 /// A menu row's label, after its insets and glyph.
 const MENU_LABEL_ROOM: f32 = 240.0 - 48.0;
 
+/// Every shipped catalog, each with the room its words must leave: English
+/// keeps room for a translation still to come.
+fn shipped() -> Vec<(&'static Catalog, f32)> {
+    crate::locale::offered_languages()
+        .map(|tag| {
+            let room = if tag == "en" { TRANSLATION_ROOM } else { 1.0 };
+            (Catalog::bundled(tag).expect("bundled"), room)
+        })
+        .collect()
+}
+
 fn assert_fits(
     measure: &dyn Fn(&str, TextStyle) -> f32,
-    texts: &[&str],
+    texts: &[TextKey],
     style: TextStyle,
     room: f32,
 ) {
-    for text in texts {
-        let width = measure(text, style) * TRANSLATION_ROOM;
-        assert!(
-            width <= room,
-            "{text:?} needs {width} with room to translate, has {room}"
-        );
+    for (catalog, growth) in shipped() {
+        for key in texts {
+            let text = catalog.text(*key);
+            let width = measure(text, style) * growth;
+            assert!(
+                width <= room,
+                "{} {} {style:?} {text:?} needs {width}, has {room}",
+                catalog.tag(),
+                key.key()
+            );
+        }
     }
 }
 
@@ -48,7 +67,7 @@ fn fixed_widths_hold_their_words_with_room_to_translate() {
     let measure_context = device.text_core().measure_context();
     let measure = |text: &str, style| measure_context.measure_text(text, style).width;
 
-    let pages: Vec<&str> = Page::ALL.iter().map(|page| page.name()).collect();
+    let pages: Vec<TextKey> = Page::ALL.iter().map(|page| page.name()).collect();
     assert_fits(&measure, &pages, TextStyle::Body, RAIL_LABEL_ROOM);
     assert_fits(
         &measure,
@@ -57,9 +76,30 @@ fn fixed_widths_hold_their_words_with_room_to_translate() {
         SEARCH_TEXT_ROOM,
     );
 
-    let mut swatches: Vec<&str> = ACCENTS.iter().map(|(_, _, name)| *name).collect();
-    swatches.push(copy::CUSTOM_SWATCH);
-    assert_fits(&measure, &swatches, TextStyle::Caption, SWATCH_CELL_WIDTH);
+    let swatches: Vec<TextKey> = ACCENTS
+        .iter()
+        .map(|(_, _, name)| *name)
+        .chain([copy::CUSTOM_SWATCH])
+        .collect();
+    for catalog in every_catalog() {
+        let caption = |text: &str| measure(text, TextStyle::Caption);
+        let cells = accent_cells(&caption, catalog);
+        for (name, (cell, _)) in swatches.iter().zip(cells) {
+            assert!(
+                cell >= SWATCH_CELL_WIDTH,
+                "{} swatch cell {cell}",
+                catalog.tag()
+            );
+            let text = catalog.text(*name);
+            assert!(
+                caption(text) <= cell,
+                "{} {} {text:?} needs {}, its cell has {cell}",
+                catalog.tag(),
+                name.key(),
+                caption(text)
+            );
+        }
+    }
 
     assert_fits(
         &measure,
@@ -75,12 +115,24 @@ fn fixed_widths_hold_their_words_with_room_to_translate() {
     );
 }
 
-/// Every page at the window's least width, with the real fonts.
-fn lay_out_every_page(model: &SettingsModel) -> Vec<ContentLayout> {
+/// Every catalog the settings window can draw in, the pseudo-locale included.
+fn every_catalog() -> Vec<&'static Catalog> {
+    crate::locale::offered_languages()
+        .chain([PSEUDO_TAG])
+        .map(|tag| Catalog::bundled(tag).expect("bundled"))
+        .collect()
+}
+
+/// Every page in `catalog` at `size`, with the real fonts.
+fn lay_out_every_page(
+    model: &SettingsModel,
+    catalog: &Catalog,
+    size: LogicalSize,
+) -> Vec<ContentLayout> {
     let device = RenderDevice::new().expect("a render device");
     let measure_context = device.text_core().measure_context();
     let measure = |text: &str, style| measure_context.measure_text(text, style).width;
-    let regions = Regions::of(SETTINGS_MINIMUM_SIZE);
+    let regions = Regions::of(size);
     Page::ALL
         .into_iter()
         .map(|page| {
@@ -95,6 +147,7 @@ fn lay_out_every_page(model: &SettingsModel) -> Vec<ContentLayout> {
                 recording: None,
                 band_menu: false,
                 measure: &measure,
+                catalog,
             })
         })
         .collect()
@@ -108,16 +161,23 @@ fn rows(layout: &ContentLayout) -> impl Iterator<Item = &RowLayout> {
 }
 
 #[test]
-fn at_the_least_width_every_control_stays_in_its_row() {
-    for layout in lay_out_every_page(&test_model::model()) {
-        for row in rows(&layout) {
-            assert!(
-                row.control.right <= row.bounds.right && row.control.left >= row.bounds.left,
-                "{:?} control {:?} outside {:?}",
-                row.spec.id,
-                row.control,
-                row.bounds
-            );
+fn in_every_language_and_width_every_control_stays_in_its_row() {
+    for catalog in every_catalog() {
+        for size in [SETTINGS_SIZE, SETTINGS_MINIMUM_SIZE] {
+            for layout in lay_out_every_page(&test_model::model(), catalog, size) {
+                for row in rows(&layout) {
+                    assert!(
+                        row.control.right <= row.bounds.right
+                            && row.control.left >= row.bounds.left,
+                        "{} at {}: {:?} control {:?} outside {:?}",
+                        catalog.tag(),
+                        size.width,
+                        row.spec.id,
+                        row.control,
+                        row.bounds
+                    );
+                }
+            }
         }
     }
 }
@@ -127,11 +187,19 @@ fn a_reset_appearing_never_moves_a_control() {
     let plain = test_model::model();
     let mut changed = test_model::model();
     changed.away_from_default = SettingKey::ALL.to_vec();
-    let before = lay_out_every_page(&plain);
-    let after = lay_out_every_page(&changed);
-    for (before, after) in before.iter().zip(&after) {
-        for (first, second) in rows(before).zip(rows(after)) {
-            assert_eq!(first.control, second.control, "{:?}", first.spec.id);
+    for catalog in every_catalog() {
+        let before = lay_out_every_page(&plain, catalog, SETTINGS_MINIMUM_SIZE);
+        let after = lay_out_every_page(&changed, catalog, SETTINGS_MINIMUM_SIZE);
+        for (before, after) in before.iter().zip(&after) {
+            for (first, second) in rows(before).zip(rows(after)) {
+                assert_eq!(
+                    first.control,
+                    second.control,
+                    "{} {:?}",
+                    catalog.tag(),
+                    first.spec.id
+                );
+            }
         }
     }
 }

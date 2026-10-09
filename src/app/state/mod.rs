@@ -5,6 +5,8 @@
 // Submodules.
 mod actions;
 mod apps_list;
+#[cfg(test)]
+mod apps_list_tests;
 mod arranger;
 mod arranger_notices;
 mod bar_history;
@@ -48,10 +50,13 @@ mod hive_rebuild_ask_tests;
 mod hive_screens;
 mod hive_state;
 mod hive_switch;
+mod hive_flyout_words;
+mod hive_words;
 mod hive_view;
 mod hotkey_sync;
 mod imagery;
 mod imagery_work;
+mod language;
 mod launch_serve;
 mod launches;
 #[cfg(test)]
@@ -59,6 +64,7 @@ mod line_guard;
 mod live_settings;
 mod metrics;
 mod own_window_entry;
+mod picture_words;
 mod pictures;
 mod placement;
 mod placement_screens;
@@ -83,6 +89,7 @@ mod run_asks;
 #[cfg(test)]
 mod run_asks_tests;
 mod run_chip;
+mod run_words;
 mod runs;
 mod settings_commits;
 mod settings_hotkeys;
@@ -132,9 +139,9 @@ use std::time::Duration;
 
 // -- Crate Imports --
 use super::workers::WorkerSupervisor;
-use crate::config::{History, SystemIdSource};
+use crate::config::{EditLabel, History, SystemIdSource};
 use crate::platform::{
-    HotkeyRegistration, ShellChangeRegistration, Window, WindowHandle, WindowWatch,
+    HotkeyRegistration, ShellChangeRegistration, Window, WindowWatch,
 };
 use crate::render::{MotionScale, RenderDevice};
 use apps_list::InstalledApps;
@@ -170,6 +177,8 @@ pub struct AppState {
     /// workers read the sample interval from it, and Start refills its content
     /// from it on each open.
     settings: LiveSettings,
+    /// The language everything draws in, and why it is that one.
+    language: language::Language,
     /// The device name of the monitor that was primary at startup: the one a
     /// screen with no monitor section gets its bar on. Fixed for the run, so the
     /// default bar does not follow a primary change.
@@ -194,7 +203,7 @@ pub struct AppState {
     hotkey_retry: hotkey_sync::HotkeyRetry,
     /// Start's own undo history, apart from the settings history, and where
     /// new record ids come from.
-    start_history: History,
+    start_history: History<EditLabel>,
     record_ids: SystemIdSource,
     /// The installed apps, and the icons asked for and kept.
     apps: InstalledApps,
@@ -234,12 +243,4 @@ pub struct AppState {
     /// the app-wide timers. Created first and declared last, so it outlives every
     /// worker's final post and every bar's appbar release.
     host: Window,
-}
-
-impl AppState {
-    fn bar_for(&mut self, window: WindowHandle) -> Option<&mut BarInstance> {
-        self.bars
-            .iter_mut()
-            .find(|bar_instance| bar_instance.handle == window)
-    }
 }

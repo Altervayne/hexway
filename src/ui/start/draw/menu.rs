@@ -19,7 +19,6 @@ use crate::ui::start::confirm::ConfirmPlace;
 use crate::ui::start::geometry::{SIDE_INSET, StartGeometry};
 use crate::ui::start::{Start, Target};
 
-const MENU_WIDTH: f32 = 232.0;
 const PADDING: f32 = 4.0;
 const ROW: f32 = 40.0;
 const CONFIRM_EXTRA: f32 = 64.0;
@@ -31,12 +30,17 @@ impl Start {
     pub(in crate::ui::start) fn power_menu_bounds(&self) -> LogicalRect {
         let footer = StartGeometry::of(self.size).footer;
         let confirming = matches!(&self.confirm, Some(confirm) if matches!(confirm.place, ConfirmPlace::Menu(_)));
+        let fit = &self.arrange.menu_fit;
         let height = PADDING * 2.0
             + ROW * POWER_ROWS.len() as f32
-            + if confirming { CONFIRM_EXTRA } else { 0.0 };
+            + if confirming {
+                CONFIRM_EXTRA + fit.stacked_extra()
+            } else {
+                0.0
+            };
         let right = footer.right - SIDE_INSET;
         LogicalRect {
-            left: right - MENU_WIDTH,
+            left: right - fit.power_width,
             top: footer.top - 8.0 - height,
             right,
             bottom: footer.top - 8.0,
@@ -64,7 +68,7 @@ impl Start {
                 };
                 top += ROW
                     + if confirm_row == Some(index) {
-                        CONFIRM_EXTRA
+                        CONFIRM_EXTRA + self.arrange.menu_fit.stacked_extra()
                     } else {
                         0.0
                     };
@@ -82,7 +86,7 @@ impl Start {
             self.hits.push((row, Target::MenuRow(index)));
             if matches!(&self.confirm, Some(confirm) if confirm.place == ConfirmPlace::Menu(index))
             {
-                let (accept, cancel) = confirm_buttons(row);
+                let (accept, cancel) = self.power_confirm_buttons(row);
                 self.hits.push((accept, Target::ConfirmYes));
                 self.hits.push((cancel, Target::ConfirmNo));
             }
@@ -154,7 +158,7 @@ impl Start {
                 ..row
             };
             context.draw_text(
-                POWER_ROWS[index].0,
+                self.text(POWER_ROWS[index].0),
                 TextStyle::Body,
                 label,
                 palette.text_primary,
@@ -181,11 +185,11 @@ impl Start {
                     } else {
                         palette.status_critical.with_alpha(0.5)
                     };
-                    let (accept, cancel) = confirm_buttons(row);
+                    let (accept, cancel) = self.power_confirm_buttons(row);
                     context.outline_shape(&self.plate_shape(accept, 6.0), critical)?;
-                    let accept_text = format!("Enter: {}", confirm.verb);
+                    let fit = &self.arrange.menu_fit;
                     context.draw_text(
-                        &accept_text,
+                        &fit.accept.0,
                         TextStyle::Caption,
                         accept,
                         critical,
@@ -196,7 +200,7 @@ impl Start {
                         Fill::Solid(palette.surface_control),
                     )?;
                     context.draw_text(
-                        "Esc: Cancel",
+                        &fit.cancel.0,
                         TextStyle::Caption,
                         cancel,
                         palette.text_primary,
@@ -209,19 +213,11 @@ impl Start {
     }
 }
 
-/// The confirm's two buttons under `row`.
-fn confirm_buttons(row: LogicalRect) -> (LogicalRect, LogicalRect) {
-    let top = row.bottom + 26.0;
-    let accept = LogicalRect {
-        left: row.left + 8.0,
-        top,
-        right: row.left + 128.0,
-        bottom: top + 28.0,
-    };
-    let cancel = LogicalRect {
-        left: accept.right + 8.0,
-        right: row.right - 8.0,
-        ..accept
-    };
-    (accept, cancel)
+impl Start {
+    /// The confirm's two buttons under `row`.
+    fn power_confirm_buttons(&self, row: LogicalRect) -> (LogicalRect, LogicalRect) {
+        self.arrange
+            .menu_fit
+            .buttons(row.left + 8.0, row.bottom + 26.0)
+    }
 }

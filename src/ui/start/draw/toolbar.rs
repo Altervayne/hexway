@@ -12,6 +12,7 @@ use crate::render::{
 use crate::ui::glyphs::glyph_edit;
 use crate::ui::start::edit::NameSubject;
 use crate::ui::start::geometry::StartGeometry;
+use crate::ui::start::start_copy::{ADD_PAGE, DONE, NOT_SAVED, PAGE_NUMBER, RETRY, SAVED};
 use crate::ui::start::{Start, Target};
 
 impl Start {
@@ -22,7 +23,7 @@ impl Start {
         geometry: StartGeometry,
     ) -> Result<(), RenderError> {
         let row = self.header_row(geometry);
-        let done_label = self.styled("Done");
+        let done_label = self.styled(self.text(DONE));
         let done_width = (context
             .measure_text(&done_label, TextStyle::CaptionStrong)
             .width
@@ -69,7 +70,7 @@ impl Start {
         )?;
         let add_page = HeaderButton {
             edge: Edge::Right(undo.left - GAP),
-            label: "Page",
+            label: self.text(ADD_PAGE),
             glyph: Some((&glyph_edit::PLUS, true)),
             target: Target::AddPage,
         };
@@ -83,7 +84,10 @@ impl Start {
             .pages
             .get(self.page)
             .and_then(|page| page.name.clone())
-            .unwrap_or_else(|| format!("Page {}", self.page + 1));
+            .unwrap_or_else(|| {
+                self.catalog
+                    .fill(PAGE_NUMBER, [&(self.page + 1).to_string()])
+            });
         let name = self.styled(&name);
         let name_width = (context.measure_text(&name, TextStyle::Label).width + 16.0 + 10.0 + GAP)
             .ceil()
@@ -143,7 +147,7 @@ impl Start {
             ..row
         };
         if self.arrange.save_failed {
-            let retry_label = self.styled("Retry");
+            let retry_label = self.styled(self.text(RETRY));
             let retry_width = (context
                 .measure_text(&retry_label, TextStyle::CaptionStrong)
                 .width
@@ -164,20 +168,22 @@ impl Start {
                 TextAlignment::Center,
             )?;
             self.hits.push((retry, Target::RetrySave));
-            let failure = "Could not save. Your changes are kept until Start closes.";
+            // The toolbar has room for the word; the footer line says the
+            // whole sentence.
+            let failure = self.styled(self.text(NOT_SAVED));
             let failure_box = LogicalRect {
                 right: retry.left - 8.0,
                 ..status_box
             };
             context.draw_text(
-                failure,
+                &failure,
                 TextStyle::Caption,
                 failure_box,
                 palette.status_critical,
                 TextAlignment::Trailing,
             )?;
         } else if self.arrange.saved_until.is_some() {
-            let saved = self.styled("Saved");
+            let saved = self.styled(self.text(SAVED));
             context.draw_text(
                 &saved,
                 TextStyle::Caption,

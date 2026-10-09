@@ -2,183 +2,247 @@
 
 // -- Crate Imports --
 use super::row_copy::{GROUP_RESET, RESET_PAGE_HELP, RowCopy, copy};
+use crate::locale::TextKey;
 
-const GROUP_PRESETS: &str = "Presets";
-const GROUP_LOOK: &str = "Look";
-const GROUP_COLOUR: &str = "Colour";
-const GROUP_SIZE: &str = "Size";
-const GROUP_MOTION: &str = "Motion";
-const GROUP_WINDOW_LIST: &str = "Window list";
-const GROUP_CLOCK: &str = "Clock";
-const GROUP_SYSTEM_STATUS: &str = "System status";
+const GROUP_PRESETS: TextKey = TextKey::new("settings.group.presets");
+const GROUP_LOOK: TextKey = TextKey::new("settings.group.look");
+const GROUP_COLOUR: TextKey = TextKey::new("settings.group.colour");
+const GROUP_SIZE: TextKey = TextKey::new("settings.group.size");
+const GROUP_MOTION: TextKey = TextKey::new("settings.group.motion");
+const GROUP_WINDOW_LIST: TextKey = TextKey::new("settings.group.window_list");
+const GROUP_CLOCK: TextKey = TextKey::new("settings.group.clock");
+const GROUP_SYSTEM_STATUS: TextKey = TextKey::new("settings.group.system_status");
 
 pub const PRESET: RowCopy = copy(
     GROUP_PRESETS,
-    "Preset",
-    "A whole look at once. Settings you changed yourself stay as they are.",
-    "theme preset corridor bridge dock night shift deep space mono look",
-);
-pub const PRESET_CHOICES: &[&str] = &[
-    "Corridor",
-    "Bridge",
-    "Dock",
-    "Night shift",
-    "Deep space",
-    "Mono",
+    TextKey::new("settings.row.preset.label"),
+    TextKey::new("settings.row.preset.help"),
+    TextKey::new("settings.row.preset.keywords"),
+)
+.with_step(TextKey::new("settings.row.preset.step"));
+pub const PRESET_CHOICES: &[TextKey] = &[
+    TextKey::new("settings.choice.preset.corridor"),
+    TextKey::new("settings.choice.preset.bridge"),
+    TextKey::new("settings.choice.preset.dock"),
+    TextKey::new("settings.choice.preset.night_shift"),
+    TextKey::new("settings.choice.preset.deep_space"),
+    TextKey::new("settings.choice.preset.mono"),
 ];
 
 pub const FORM: RowCopy = copy(
     GROUP_LOOK,
-    "Form",
-    "A full-width docked strip, or islands off the screen edge.",
-    "docked islands floating strip shape",
-);
-pub const FORM_CHOICES: &[&str] = &["Docked", "Islands"];
+    TextKey::new("settings.row.form.label"),
+    TextKey::new("settings.row.form.help"),
+    TextKey::new("settings.row.form.keywords"),
+)
+.with_step(TextKey::new("settings.row.form.step"));
+pub const FORM_CHOICES: &[TextKey] = &[
+    TextKey::new("settings.choice.form.docked"),
+    TextKey::new("settings.choice.form.islands"),
+];
 
 pub const BAR_STYLE: RowCopy = copy(
     GROUP_LOOK,
-    "Bar style",
-    "Restrained premium, or the all-in console.",
-    "premium console aesthetic sci-fi bar look",
-);
+    TextKey::new("settings.row.bar_style.label"),
+    TextKey::new("settings.row.bar_style.help"),
+    TextKey::new("settings.row.bar_style.keywords"),
+)
+.with_step(TextKey::new("settings.row.bar_style.step"));
 pub const START_STYLE: RowCopy = copy(
     GROUP_LOOK,
-    "Start style",
-    "Start, menus and this window, apart from the bar.",
-    "premium console start menu flyouts style",
-);
-pub const STYLE_CHOICES: &[&str] = &["Premium", "Console"];
+    TextKey::new("settings.row.start_style.label"),
+    TextKey::new("settings.row.start_style.help"),
+    TextKey::new("settings.row.start_style.keywords"),
+)
+.with_step(TextKey::new("settings.row.start_style.step"));
+pub const STYLE_CHOICES: &[TextKey] = &[
+    TextKey::new("settings.choice.style.premium"),
+    TextKey::new("settings.choice.style.console"),
+];
 
 pub const HEXAGON_ISLAND: RowCopy = copy(
     GROUP_LOOK,
-    "Hexagon Start island",
-    "The Start button is a stretched hexagon.",
-    "console details hexagon island start button",
-);
+    TextKey::new("settings.row.hexagon_island.label"),
+    TextKey::new("settings.row.hexagon_island.help"),
+    TextKey::new("settings.row.hexagon_island.keywords"),
+)
+.with_step(TextKey::new("settings.row.hexagon_island.step"));
 pub const TODAY_HEXAGON: RowCopy = copy(
     GROUP_LOOK,
-    "Today as a hexagon",
-    "Today is a filled hexagon in the calendar, not a circle.",
-    "console details today calendar hexagon",
-);
+    TextKey::new("settings.row.today_hexagon.label"),
+    TextKey::new("settings.row.today_hexagon.help"),
+    TextKey::new("settings.row.today_hexagon.keywords"),
+)
+.with_step(TextKey::new("settings.row.today_hexagon.step"));
 pub const HEX_BARS: RowCopy = copy(
     GROUP_LOOK,
-    "Hex-bar indicators",
-    "Running and active marks with angled ends.",
-    "console details indicators marks hex bars running active",
-);
+    TextKey::new("settings.row.hex_bars.label"),
+    TextKey::new("settings.row.hex_bars.help"),
+    TextKey::new("settings.row.hex_bars.keywords"),
+)
+.with_step(TextKey::new("settings.row.hex_bars.step"));
 pub const CAPS_LABELS: RowCopy = copy(
     GROUP_LOOK,
-    "Capital telemetry labels",
-    "CPU and RAM labels in small capitals.",
-    "console details caps capitals telemetry labels",
-);
+    TextKey::new("settings.row.caps_labels.label"),
+    TextKey::new("settings.row.caps_labels.help"),
+    TextKey::new("settings.row.caps_labels.keywords"),
+)
+.with_step(TextKey::new("settings.row.caps_labels.step"));
 pub const QUERY_TIME: RowCopy = copy(
     GROUP_LOOK,
-    "Query time in Start",
-    "How long a search took, in Start's footer.",
-    "console details query time search footer",
-);
+    TextKey::new("settings.row.query_time.label"),
+    TextKey::new("settings.row.query_time.help"),
+    TextKey::new("settings.row.query_time.keywords"),
+)
+.with_step(TextKey::new("settings.row.query_time.step"));
 
 pub const ACCENT: RowCopy = copy(
     GROUP_COLOUR,
-    "Accent",
-    "Orange is Corridor's own. Every accent keeps the hexagon and the one resting stroke.",
-    "accent colour color orange cyan theme highlight custom",
-);
+    TextKey::new("settings.row.accent.label"),
+    TextKey::new("settings.row.accent.help"),
+    TextKey::new("settings.row.accent.keywords"),
+)
+.with_step(ACCENT_STEP);
+/// The accent as a step names it, for a custom colour as for a curated one.
+pub const ACCENT_STEP: TextKey = TextKey::new("settings.row.accent.step");
 pub const CUSTOM_ACCENT: RowCopy = copy(
     GROUP_COLOUR,
-    "Custom accent",
-    "A #RRGGBB colour. Refused when text on it would be hard to read, or when it is close to the alert red.",
-    "custom accent hex colour color picker contrast",
+    TextKey::new("settings.row.custom_accent.label"),
+    TextKey::new("settings.row.custom_accent.help"),
+    TextKey::new("settings.row.custom_accent.keywords"),
 );
 
 pub const THICKNESS: RowCopy = copy(
     GROUP_SIZE,
-    "Thickness",
-    "Top and bottom bars. Other takes 16 to 256.",
-    "small taskbar size thickness height density compact thin",
-);
-pub const THICKNESS_CHOICES: &[&str] = &["32", "40", "48", "Other..."];
+    TextKey::new("settings.row.thickness.label"),
+    TextKey::new("settings.row.thickness.help"),
+    TextKey::new("settings.row.thickness.keywords"),
+)
+.with_step(THICKNESS_STEP);
+/// The thickness as a step names it, for one typed in as for one chosen.
+pub const THICKNESS_STEP: TextKey = TextKey::new("settings.row.thickness.step");
+pub const THICKNESS_CHOICES: &[TextKey] = &[
+    TextKey::new("settings.choice.thickness.small"),
+    TextKey::new("settings.choice.thickness.medium"),
+    TextKey::new("settings.choice.thickness.large"),
+    TextKey::new("settings.choice.thickness.other"),
+];
 
 pub const WIDTH: RowCopy = copy(
     GROUP_SIZE,
-    "Width",
-    "Left and right bars. Wide shows each window's title.",
-    "vertical width slim wide side bar",
-);
-pub const WIDTH_CHOICES: &[&str] = &["Slim 56", "Wide 240"];
+    TextKey::new("settings.row.width.label"),
+    TextKey::new("settings.row.width.help"),
+    TextKey::new("settings.row.width.keywords"),
+)
+.with_step(TextKey::new("settings.row.width.step"));
+pub const WIDTH_CHOICES: &[TextKey] = &[
+    TextKey::new("settings.choice.width.slim"),
+    TextKey::new("settings.choice.width.wide"),
+];
 
 pub const MOTION: RowCopy = copy(
     GROUP_MOTION,
-    "Motion",
-    "Reduced runs every animation at half its length. Off stops them all.",
-    "motion animation reduce off accessibility",
-);
-pub const MOTION_CHOICES: &[&str] = &["Follow Windows", "Reduced", "Off"];
+    TextKey::new("settings.row.motion.label"),
+    TextKey::new("settings.row.motion.help"),
+    TextKey::new("settings.row.motion.keywords"),
+)
+.with_step(TextKey::new("settings.row.motion.step"));
+pub const MOTION_CHOICES: &[TextKey] = &[
+    TextKey::new("settings.choice.motion.follow_windows"),
+    TextKey::new("settings.choice.motion.reduced"),
+    TextKey::new("settings.choice.motion.off"),
+];
 
 pub const RESET_APPEARANCE: RowCopy = copy(
     GROUP_RESET,
-    "Reset Appearance to defaults",
+    TextKey::new("settings.row.reset_appearance.label"),
     RESET_PAGE_HELP,
-    "reset appearance defaults",
+    TextKey::new("settings.row.reset_appearance.keywords"),
 );
 
 pub const WINDOW_BUTTONS: RowCopy = copy(
     GROUP_WINDOW_LIST,
-    "Window buttons",
-    "Labels shrink before anything overflows; Adaptive switches to icons when full.",
-    "window buttons labels icons titles adaptive taskbar combine",
-);
-pub const WINDOW_BUTTONS_CHOICES: &[&str] = &["Icons", "Labels", "Adaptive"];
+    TextKey::new("settings.row.window_buttons.label"),
+    TextKey::new("settings.row.window_buttons.help"),
+    TextKey::new("settings.row.window_buttons.keywords"),
+)
+.with_step(TextKey::new("settings.row.window_buttons.step"));
+pub const WINDOW_BUTTONS_CHOICES: &[TextKey] = &[
+    TextKey::new("settings.choice.window_buttons.icons"),
+    TextKey::new("settings.choice.window_buttons.labels"),
+    TextKey::new("settings.choice.window_buttons.adaptive"),
+];
 
 pub const GROUPING: RowCopy = copy(
     GROUP_WINDOW_LIST,
-    "Grouping",
-    "One button per app with a count, or one per window.",
-    "combine taskbar buttons grouping group per app per window",
-);
-pub const GROUPING_CHOICES: &[&str] = &["One per app", "One per window"];
+    TextKey::new("settings.row.grouping.label"),
+    TextKey::new("settings.row.grouping.help"),
+    TextKey::new("settings.row.grouping.keywords"),
+)
+.with_step(TextKey::new("settings.row.grouping.step"));
+pub const GROUPING_CHOICES: &[TextKey] = &[
+    TextKey::new("settings.choice.grouping.app"),
+    TextKey::new("settings.choice.grouping.window"),
+];
 
 pub const SHOW_PINS: RowCopy = copy(
     GROUP_WINDOW_LIST,
-    "Pinned apps on the bar",
-    "Off: pinned apps launch from Start only.",
-    "pinned pin apps bar launch",
-);
+    TextKey::new("settings.row.show_pins.label"),
+    TextKey::new("settings.row.show_pins.help"),
+    TextKey::new("settings.row.show_pins.keywords"),
+)
+.with_step(TextKey::new("settings.row.show_pins.step"));
 pub const WIDE_EXPAND: RowCopy = copy(
     GROUP_WINDOW_LIST,
-    "Wide bar: windows under their app",
-    "Active app only keeps the tree calm.",
-    "tree expand wide vertical windows titles group",
-);
-pub const WIDE_EXPAND_CHOICES: &[&str] = &["Always", "Active app", "Never"];
+    TextKey::new("settings.row.wide_expand.label"),
+    TextKey::new("settings.row.wide_expand.help"),
+    TextKey::new("settings.row.wide_expand.keywords"),
+)
+.with_step(TextKey::new("settings.row.wide_expand.step"));
+pub const WIDE_EXPAND_CHOICES: &[TextKey] = &[
+    TextKey::new("settings.choice.wide_expand.always"),
+    TextKey::new("settings.choice.wide_expand.active_app"),
+    TextKey::new("settings.choice.wide_expand.never"),
+];
 
 pub const PREVIEW_DELAY: RowCopy = copy(
     GROUP_WINDOW_LIST,
-    "Hover preview delay",
-    "How long the pointer rests on a button before its windows' previews show.",
-    "hover preview delay thumbnail time peek",
-);
-pub const PREVIEW_DELAY_CHOICES: &[&str] = &["200 ms", "400 ms", "700 ms", "Off"];
+    TextKey::new("settings.row.preview_delay.label"),
+    TextKey::new("settings.row.preview_delay.help"),
+    TextKey::new("settings.row.preview_delay.keywords"),
+)
+.with_step(TextKey::new("settings.row.preview_delay.step"));
+pub const PREVIEW_DELAY_CHOICES: &[TextKey] = &[
+    TextKey::new("settings.choice.preview_delay.short"),
+    TextKey::new("settings.choice.preview_delay.medium"),
+    TextKey::new("settings.choice.preview_delay.long"),
+    TextKey::new("settings.choice.preview_delay.off"),
+];
 
 pub const CLOCK_SECONDS: RowCopy = copy(
     GROUP_CLOCK,
-    "Show seconds",
-    "Console bars always show them.",
-    "clock seconds time",
-);
+    TextKey::new("settings.row.clock_seconds.label"),
+    TextKey::new("settings.row.clock_seconds.help"),
+    TextKey::new("settings.row.clock_seconds.keywords"),
+)
+.with_step(TextKey::new("settings.row.clock_seconds.step"));
 pub const SAMPLE_INTERVAL: RowCopy = copy(
     GROUP_SYSTEM_STATUS,
-    "Sample interval",
-    "How often CPU, RAM and the network are read.",
-    "sample interval telemetry refresh rate cpu ram",
-);
-pub const SAMPLE_INTERVAL_CHOICES: &[&str] = &["0.5 s", "1 s", "2 s", "5 s"];
+    TextKey::new("settings.row.sample_interval.label"),
+    TextKey::new("settings.row.sample_interval.help"),
+    TextKey::new("settings.row.sample_interval.keywords"),
+)
+.with_step(TextKey::new("settings.row.sample_interval.step"));
+pub const SAMPLE_INTERVAL_CHOICES: &[TextKey] = &[
+    TextKey::new("settings.choice.sample_interval.half_second"),
+    TextKey::new("settings.choice.sample_interval.one_second"),
+    TextKey::new("settings.choice.sample_interval.two_seconds"),
+    TextKey::new("settings.choice.sample_interval.five_seconds"),
+];
 
 pub const RESET_BAR: RowCopy = copy(
     GROUP_RESET,
-    "Reset Bar to defaults",
+    TextKey::new("settings.row.reset_bar.label"),
     RESET_PAGE_HELP,
-    "reset bar defaults",
+    TextKey::new("settings.row.reset_bar.keywords"),
 );

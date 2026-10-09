@@ -55,6 +55,7 @@ impl Bar {
         let look = BarLook {
             palette,
             spec: &self.spec,
+            catalog: self.catalog,
         };
         let mut layers = Vec::new();
 

@@ -1,30 +1,35 @@
 //! Keys as keycaps and sentences name them, and a chord written out from
-//! them. A chord is kept as the chord and written out when drawn.
+//! them, in the active language: French says "Maj" and "Espace". A chord is
+//! kept as the chord and written out when drawn; the names never reach a
+//! file, which stores chords in English.
 
 // -- Crate Imports --
-use super::template::fill;
 use crate::config::{HotkeyChord, HotkeyKey};
+use crate::locale::{Catalog, TemplateKey, TextKey};
 
-pub const KEY_CTRL: &str = "Ctrl";
-pub const KEY_ALT: &str = "Alt";
-pub const KEY_SHIFT: &str = "Shift";
-pub const KEY_WIN: &str = "Win";
-pub const KEY_SPACE: &str = "Space";
-pub const KEY_FUNCTION: &str = "F{number}";
+pub const KEY_CTRL: TextKey = TextKey::new("key.ctrl");
+pub const KEY_ALT: TextKey = TextKey::new("key.alt");
+pub const KEY_SHIFT: TextKey = TextKey::new("key.shift");
+pub const KEY_WIN: TextKey = TextKey::new("key.win");
+pub const KEY_SPACE: TextKey = TextKey::new("key.space");
+pub const KEY_ESCAPE: TextKey = TextKey::new("key.escape");
+pub const KEY_ENTER: TextKey = TextKey::new("key.enter");
+pub const KEY_UP_DOWN: TextKey = TextKey::new("key.up_down");
+const KEY_FUNCTION: TemplateKey<1> = TemplateKey::new("key.function", ["number"]);
 /// Between a chord's keys.
-pub const KEY_JOIN: &str = "+";
+const KEY_JOIN: &str = "+";
 
 /// A chord's last key.
-pub fn key_name(key: HotkeyKey) -> String {
+pub fn key_name(key: HotkeyKey, catalog: &Catalog) -> String {
     match key {
         HotkeyKey::Letter(code) | HotkeyKey::Digit(code) => (code as char).to_string(),
-        HotkeyKey::Function(number) => fill(KEY_FUNCTION, &[("number", &number.to_string())]),
-        HotkeyKey::Space => KEY_SPACE.to_owned(),
+        HotkeyKey::Function(number) => catalog.fill(KEY_FUNCTION, [&number.to_string()]),
+        HotkeyKey::Space => catalog.text(KEY_SPACE).to_owned(),
     }
 }
 
 /// A chord's keys, modifiers first.
-pub fn chord_keys(chord: HotkeyChord) -> Vec<String> {
+pub fn chord_keys(chord: HotkeyChord, catalog: &Catalog) -> Vec<String> {
     let mut keys: Vec<String> = [
         (chord.control, KEY_CTRL),
         (chord.alt, KEY_ALT),
@@ -32,13 +37,13 @@ pub fn chord_keys(chord: HotkeyChord) -> Vec<String> {
     ]
     .into_iter()
     .filter(|(held, _)| *held)
-    .map(|(_, name)| name.to_owned())
+    .map(|(_, name)| catalog.text(name).to_owned())
     .collect();
-    keys.push(key_name(chord.key));
+    keys.push(key_name(chord.key, catalog));
     keys
 }
 
 /// A chord written out: "Ctrl+Shift+Space".
-pub fn chord_text(chord: HotkeyChord) -> String {
-    chord_keys(chord).join(KEY_JOIN)
+pub fn chord_text(chord: HotkeyChord, catalog: &Catalog) -> String {
+    chord_keys(chord, catalog).join(KEY_JOIN)
 }

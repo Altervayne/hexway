@@ -18,11 +18,13 @@ use super::commands::{AskAnswer, CommandContent, RunAsk};
 use super::confirm::Arming;
 use super::target::Target;
 use super::{Start, StartAction, StartKey, StartKeyEvent, StartOutcome, StartRun};
-use crate::render::{LogicalRect, RenderContext, TextStyle};
+use crate::render::{LogicalRect, RenderContext};
 use crate::ui::run_chip::RoutineProgress;
 
 /// Wheel units a row of the list takes: three rows a notch.
 const WHEEL_UNITS_PER_ROW: i32 = 40;
+/// One line of why the ask asks.
+pub(super) const INTRO_LINE_HEIGHT: f32 = 20.0;
 
 /// What Start runs beside its tiles.
 #[derive(Debug, Default)]
@@ -31,6 +33,9 @@ pub(super) struct RunState {
     /// The routine running, or the last one that stopped on a failure.
     pub(super) progress: Option<RoutineProgress>,
     pub(super) ask: Option<AskDialog>,
+    /// How many chips the band showed at the last frame; the rest sit behind
+    /// its "+N" chip.
+    pub(super) band_shown: Option<usize>,
 }
 
 /// One row of the step list: its text, whether it is red, the step it
@@ -60,9 +65,18 @@ pub(super) struct AskDialog {
     pub(super) bounds: LogicalRect,
     /// Its buttons, right to left: where, what, and their label.
     pub(super) buttons: Vec<(LogicalRect, Target, &'static str)>,
+    /// The title as it fits.
+    pub(super) title: String,
+    /// Why it asks, a line each.
+    pub(super) intro_lines: Vec<String>,
 }
 
 impl AskDialog {
+    /// The room an intro on more than one line adds above the list.
+    pub(super) fn intro_extra(&self) -> f32 {
+        self.intro_lines.len().saturating_sub(1) as f32 * INTRO_LINE_HEIGHT
+    }
+
     /// The furthest the list scrolls.
     pub(super) fn last_scroll(&self) -> usize {
         self.rows.len().saturating_sub(self.shown_rows)
@@ -107,6 +121,8 @@ impl Start {
                 bottom: 0.0,
             },
             buttons: Vec::new(),
+            title: String::new(),
+            intro_lines: Vec::new(),
         });
         self.motion.menu_changed();
         StartOutcome {
@@ -118,7 +134,7 @@ impl Start {
 
     /// Lay the ask out with the frame's text measure.
     pub(super) fn lay_out_ask(&mut self, context: &RenderContext<'_>) {
-        self.lay_out_ask_with(&|text| context.measure_text(text, TextStyle::Caption).width);
+        self.lay_out_ask_with(&|text, style| context.measure_text(text, style).width);
     }
 
     /// A key while the ask is open: Enter runs once it has armed, Esc

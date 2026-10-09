@@ -6,6 +6,7 @@
 // -- Crate Imports --
 use super::AppState;
 use super::command_content::builtin_label;
+use super::hive_words::SUGGESTED_NAME;
 use super::routine_plan::action_named;
 use crate::config::{
     BandEntry, Details, SettingKey, TileTarget, default_config_path, default_trust_path,
@@ -79,7 +80,7 @@ impl AppState {
                 .iter()
                 .map(|hive| HiveHotkey {
                     id: hive.id.clone(),
-                    name: hive.shown_name().to_owned(),
+                    name: hive.name_or(self.catalog().text(SUGGESTED_NAME)).to_owned(),
                     hotkey: hive.hotkey,
                 })
                 .collect(),
@@ -95,6 +96,7 @@ impl AppState {
                 .iter()
                 .map(|bar| bar.monitor_device_name.clone())
                 .collect(),
+            windows_language: self.language.windows_choice_name(),
         }
     }
 
@@ -103,21 +105,21 @@ impl AppState {
         let records = self.settings.session.store().start();
         let copy_label = match entry {
             BandEntry::Builtin(token) if action_named(token).is_some() => {
-                Some(builtin_label(token).0)
+                builtin_label(token).map(|(name, _)| name)
             }
             _ => None,
         };
         let (label, item) = match entry {
-            BandEntry::Builtin(token) => match action_named(token) {
-                Some(action) => {
-                    let label = builtin_label(token).0.to_owned();
+            BandEntry::Builtin(token) => match (action_named(token), copy_label) {
+                (Some(action), Some(name)) => {
+                    let label = self.catalog().text(name).to_owned();
                     let item = BandItem::Action {
                         label: label.clone(),
                         action,
                     };
                     (label, Some(item))
                 }
-                None => (entry.text(), None),
+                _ => (entry.text(), None),
             },
             BandEntry::Command(id) => {
                 match records.commands().iter().find(|command| command.id == *id) {
@@ -189,7 +191,9 @@ impl AppState {
         }
         let model = self.settings_model();
         let style = self.settings.effective.look.start_style;
+        let catalog = self.catalog();
         if let Some(instance) = self.settings_app.instance.as_mut() {
+            instance.view.set_catalog(catalog);
             instance.view.set_model(model);
             instance.view.set_style(style);
             instance.follow_own_icon(&self.render_device, &self.settings.palette);

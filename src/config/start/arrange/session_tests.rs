@@ -18,8 +18,8 @@ mod tests {
         SettingsSession, SettingsStore, Step, StepDirection, plan_step, save_snapshot,
     };
     use crate::config::start::{
-        IdSource, ItemAddress, LayoutEdit, PageAddress, StartItem, StartLayout, TileSize,
-        TileTarget, arrange, resolve_start_layout,
+        EditLabel, IdSource, ItemAddress, LayoutEdit, PageAddress, StartItem, StartLayout,
+        TileSize, TileTarget, arrange, resolve_start_layout,
     };
 
     struct Counter(u64);
@@ -80,7 +80,7 @@ mod tests {
     /// hands the writer, if any.
     fn commit_edit(
         session: &mut SettingsSession,
-        history: &mut History,
+        history: &mut History<EditLabel>,
         launchers: &[LauncherEntry],
         edit: &LayoutEdit,
         ids: &mut Counter,
@@ -111,7 +111,7 @@ mod tests {
     /// Walk the history one step back or forward: the snapshot handed over.
     fn walk(
         session: &mut SettingsSession,
-        history: &mut History,
+        history: &mut History<EditLabel>,
         direction: StepDirection,
     ) -> Option<SaveSnapshot> {
         let step = match direction {

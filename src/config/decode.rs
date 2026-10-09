@@ -226,6 +226,22 @@ pub(super) fn split_lines<Unit: Copy + PartialEq>(
     lines
 }
 
+/// Split text into lines the way `split_lines` splits bytes. Each line ends at
+/// an ASCII terminator, so every piece is whole UTF-8.
+pub(crate) fn split_text_lines(text: &str) -> Vec<&str> {
+    let mut lines = Vec::new();
+    let mut start = 0;
+    for line in split_lines(text.as_bytes(), CARRIAGE_RETURN, LINE_FEED) {
+        // Skip the terminator the previous line ended on, one or two bytes.
+        while !text.as_bytes()[start..].starts_with(line) {
+            start += 1;
+        }
+        lines.push(&text[start..start + line.len()]);
+        start += line.len();
+    }
+    lines
+}
+
 // #########
 // # Tests #
 // #########

@@ -5,12 +5,16 @@
 //! or on any bar.
 
 // Submodules.
+mod action_row_draw;
 mod card_draw;
 mod cards;
+#[cfg(test)]
+mod copy_budget_tests;
 mod flyout;
 mod flyout_choose;
 mod flyout_draw;
 mod flyout_events;
+mod flyout_fit;
 mod flyout_input;
 mod flyout_row_draw;
 mod form_draw;

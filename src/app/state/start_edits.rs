@@ -14,7 +14,18 @@ use super::AppState;
 use crate::config::{
     ArrangeRefusal, Edit, LayoutEdit, Step, StepDirection, arrange, plan_step, resolve_start_layout,
 };
+use crate::locale::{PluralKey, TemplateKey, TextKey};
 use crate::ui::Landing;
+use crate::ui::copy::{SENTENCES, edit_label, edit_said};
+use crate::ui::settings_copy::edit_refusal_reason;
+
+const STALE: TextKey = TextKey::new("start.refusal.stale");
+const LOCKED: TextKey = TextKey::new("start.refusal.locked");
+const LAST_PAGE: TextKey = TextKey::new("start.refusal.last_page");
+const NOT_CHANGED: TemplateKey<1> = TemplateKey::new("start.refusal.not_changed", ["reason"]);
+const UNDID: TemplateKey<1> = TemplateKey::new("start.history.undid", ["step"]);
+const REDID: TemplateKey<1> = TemplateKey::new("start.history.redid", ["step"]);
+const KEPT: PluralKey<0> = PluralKey::new("start.history.kept", []);
 
 impl AppState {
     /// Commit one layout edit Start asked for.
@@ -34,15 +45,13 @@ impl AppState {
             Err(refusal) => {
                 let announcement = match refusal {
                     ArrangeRefusal::NothingChanged => None,
-                    ArrangeRefusal::Stale => Some("Start changed meanwhile; nothing was moved."),
-                    ArrangeRefusal::Locked => {
-                        Some("That tile is defined in config.ini; it stays as it is.")
-                    }
-                    ArrangeRefusal::LastPage => Some("The last page cannot be deleted."),
+                    ArrangeRefusal::Stale => Some(STALE),
+                    ArrangeRefusal::Locked => Some(LOCKED),
+                    ArrangeRefusal::LastPage => Some(LAST_PAGE),
                     ArrangeRefusal::NotAllowed => None,
                 };
                 let landing = Landing {
-                    announcement: announcement.map(str::to_owned),
+                    announcement: announcement.map(|key| self.catalog().text(key).to_owned()),
                     ..Landing::default()
                 };
                 self.refresh_start_layout(landing);
@@ -67,14 +76,16 @@ impl AppState {
                     page: arrangement.page,
                     focus: arrangement.focus,
                     made_folder: arrangement.made_folder,
-                    announcement: arrangement.announcement,
+                    announcement: edit_said(&arrangement.announcement, self.catalog()),
                     offers_redo: false,
                 });
             }
             Err(refused) => {
                 eprintln!("hexway: the change to Start was not made: {refused}");
+                let catalog = self.catalog();
+                let reason = edit_refusal_reason(&refused).render(catalog);
                 self.refresh_start_layout(Landing {
-                    announcement: Some(format!("Could not change Start: {refused}.")),
+                    announcement: Some(catalog.fill(NOT_CHANGED, [&reason])),
                     ..Landing::default()
                 });
             }
@@ -97,19 +108,18 @@ impl AppState {
             StepDirection::Redo
         };
         let plan = plan_step(&step, self.settings.session.store(), direction);
-        let verb = if undo { "Undo" } else { "Redo" };
-        let mut announcement = format!("{verb}: {}.", step.label);
+        let walk = if undo { "undo" } else { "redo" };
+        let catalog = self.catalog();
+        let walked = if undo { UNDID } else { REDID };
+        let mut announcement = catalog.fill(walked, [&edit_label(&step.label, catalog)]);
         if undo {
             self.start_history.undone(step);
         } else {
             self.start_history.redone(step);
         }
-        match plan.skipped {
-            0 => {}
-            1 => announcement.push_str(" 1 change kept: it was changed in settings.ini since."),
-            count => announcement.push_str(&format!(
-                " {count} changes kept: they were changed in settings.ini since."
-            )),
+        if plan.skipped > 0 {
+            let kept = catalog.count(KEPT, plan.skipped, []);
+            announcement = catalog.fill(SENTENCES, [&announcement, &kept]);
         }
         if !plan.operations.is_empty() {
             match self
@@ -118,7 +128,7 @@ impl AppState {
                 .commit_operations(&plan.operations, None)
             {
                 Ok(committed) => self.hand_to_writer(committed),
-                Err(refused) => eprintln!("hexway: the {verb} was not made: {refused}"),
+                Err(refused) => eprintln!("hexway: the {walk} was not made: {refused}"),
             }
         }
         self.refresh_start_layout(Landing {

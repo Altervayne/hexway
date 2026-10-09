@@ -7,7 +7,7 @@
 
 // -- Crate Imports --
 use super::binding::{BoundMembers, Candidate};
-use super::switch_plan::{MemberSkip, MemberTarget, SwitchMember, SwitchPlan};
+use super::switch_plan::{MemberTarget, SwitchMember, SwitchPlan};
 use crate::config::{HiveRecord, choose_arrangement};
 use crate::platform::{ForeignWindow, PlaceFrame, PlaceState, PlaceTarget};
 
@@ -101,14 +101,6 @@ pub(in crate::app) fn behind_window_in_use(
     plan.chain_after = in_use;
     plan.minimize.clear();
     plan
-}
-
-/// What a line says of a member left as it was.
-pub(in crate::app) fn skip_note(title: &str, skip: MemberSkip) -> String {
-    match skip {
-        MemberSkip::OtherDesktop => format!("{title} skipped: on another desktop"),
-        MemberSkip::NotResponding => format!("{title} skipped: not responding"),
-    }
 }
 
 // #########

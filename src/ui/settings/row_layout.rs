@@ -39,6 +39,7 @@ pub(in crate::ui) fn lay_out_row(
         spec,
         input.note,
         input.recording == Some(spec.id),
+        input.catalog,
     );
     let confirming = input.confirming == Some(spec.id);
     // The reset cell's room is kept whether or not it shows, so its coming
@@ -57,9 +58,10 @@ pub(in crate::ui) fn lay_out_row(
         input.band_menu,
         room,
         measure,
+        input.catalog,
     );
     if confirming {
-        control.height = confirm_height(input.model, spec.id, inner_width, measure);
+        control.height = confirm_height(input.model, spec.id, inner_width, measure, input.catalog);
     }
     let wide =
         control.forced_wide || inner_width - control.width - reset_room - 16.0 < TEXT_NARROWEST;

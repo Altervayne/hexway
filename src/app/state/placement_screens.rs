@@ -10,15 +10,25 @@ use crate::config::{
     ConnectedScreen, Direction, ScreenBox, ScreenChoice, ScreenPosition, match_screens,
     nearest_toward, position_of,
 };
+use crate::locale::TextKey;
 use crate::platform::{
     Monitor, ScreenIdentity, ScreenRectangle, enumerate_monitors, screen_identity,
 };
+use crate::ui::copy::Phrase;
+
+/// The words for a screen a direction names, and for a screen record with no
+/// name of its own.
+const LEFT: TextKey = TextKey::new("place.screen.left");
+const RIGHT: TextKey = TextKey::new("place.screen.right");
+const ABOVE: TextKey = TextKey::new("place.screen.above");
+const BELOW: TextKey = TextKey::new("place.screen.below");
+const DISPLAY: TextKey = TextKey::new("place.screen.display");
 
 /// The screen a placement goes to, by device name, and what it fell back
 /// from when the screen named is not connected.
 pub(super) struct ScreenPick {
     pub(super) device_name: String,
-    pub(super) missing: Option<String>,
+    pub(super) missing: Option<Phrase>,
 }
 
 impl AppState {
@@ -36,7 +46,7 @@ impl AppState {
             .or_else(|| monitors.iter().position(|monitor| monitor.is_primary))
             .unwrap_or(0);
         let main = monitors.get(main_index)?;
-        let pick = |index: usize, missing: Option<String>| ScreenPick {
+        let pick = |index: usize, missing: Option<Phrase>| ScreenPick {
             device_name: monitors[index].device_name.clone(),
             missing,
         };
@@ -56,14 +66,14 @@ impl AppState {
             }
             ScreenChoice::Toward(direction) => {
                 let (position, words) = match direction {
-                    Direction::Left => (ScreenPosition::Left, "the screen on the left"),
-                    Direction::Right => (ScreenPosition::Right, "the screen on the right"),
-                    Direction::Above => (ScreenPosition::Above, "the screen above"),
-                    Direction::Below => (ScreenPosition::Below, "the screen below"),
+                    Direction::Left => (ScreenPosition::Left, LEFT),
+                    Direction::Right => (ScreenPosition::Right, RIGHT),
+                    Direction::Above => (ScreenPosition::Above, ABOVE),
+                    Direction::Below => (ScreenPosition::Below, BELOW),
                 };
                 match nearest_toward(screen_box(main.bounds), &boxes, position) {
                     Some(index) => pick(index, None),
-                    None => pick(main_index, Some(words.to_owned())),
+                    None => pick(main_index, Some(Phrase::new(words))),
                 }
             }
             ScreenChoice::Record(id) => match self.recorded_screen(id, &monitors, main) {
@@ -80,10 +90,10 @@ impl AppState {
         id: &str,
         monitors: &[Monitor],
         main: &Monitor,
-    ) -> Result<usize, String> {
+    ) -> Result<usize, Phrase> {
         let records = self.settings.session.store().screens();
         let Some(record) = records.iter().position(|record| record.id == id) else {
-            return Err(format!("screen.{id}"));
+            return Err(Phrase::verbatim(format!("screen.{id}")));
         };
         let connected: Vec<ConnectedScreen> = connected_screens(monitors, main, &screen_identity)
             .into_iter()
@@ -97,7 +107,7 @@ impl AppState {
                 records[record]
                     .name
                     .clone()
-                    .unwrap_or_else(|| "Display".to_owned())
+                    .map_or_else(|| Phrase::new(DISPLAY), Phrase::verbatim)
             })
     }
 }

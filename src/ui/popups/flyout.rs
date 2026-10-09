@@ -12,9 +12,11 @@ use std::time::Instant;
 
 // -- Crate Imports --
 use super::cards::{CardLayout, cards_panel, close_of};
+use super::flyout_fit::FittedText;
 use super::preview_mode::FlyoutMode;
 use super::rows::{FlyoutRow, ROW, panel_height, row_boxes, scrolling_rows};
 use crate::config::BarStyle;
+use crate::locale::Catalog;
 use crate::render::{LogicalPoint, LogicalRect, LogicalSize};
 use crate::ui::start::Arming;
 
@@ -92,6 +94,9 @@ pub struct WindowFlyout {
     pub(super) sources: Vec<(u64, LogicalSize)>,
     /// The hive a naming popover or a hive card is for, by id.
     pub(super) hive: Option<String>,
+    /// The language its own words are in, and its rows' text fitted to it.
+    pub(super) catalog: &'static Catalog,
+    pub(super) fitted: FittedText,
 }
 
 impl WindowFlyout {
@@ -102,6 +107,7 @@ impl WindowFlyout {
         rows: Vec<FlyoutRow>,
         style: BarStyle,
         start_on: Option<usize>,
+        catalog: &'static Catalog,
     ) -> WindowFlyout {
         let mut flyout = WindowFlyout {
             kind,
@@ -117,6 +123,8 @@ impl WindowFlyout {
             slot: None,
             sources: Vec::new(),
             hive: None,
+            catalog,
+            fitted: FittedText::default(),
         };
         flyout.selected = start_on
             .filter(|index| {
@@ -195,9 +203,17 @@ impl WindowFlyout {
         match self.cards {
             Some(layout) => cards_panel(self.window_count(), layout),
             None => LogicalSize {
-                width: self.panel_width(),
+                width: self.list_width(),
                 height: panel_height(&self.list_boxes()),
             },
+        }
+    }
+
+    /// A list's width: a menu as wide as its words, within its bounds.
+    fn list_width(&self) -> f32 {
+        match self.kind {
+            FlyoutKind::Menu | FlyoutKind::BarMenu if self.fitted.width > 0.0 => self.fitted.width,
+            _ => self.panel_width(),
         }
     }
 
@@ -211,20 +227,27 @@ impl WindowFlyout {
 
     fn list_boxes(&self) -> Vec<(usize, LogicalRect)> {
         let confirming = self.confirm.as_ref().map(|confirm| confirm.row);
-        row_boxes(&self.rows, self.panel_width(), self.scroll, confirming)
-            .into_iter()
-            .map(|(index, rect)| {
-                (
-                    index,
-                    LogicalRect {
-                        left: rect.left + MARGIN,
-                        top: rect.top + MARGIN,
-                        right: rect.right + MARGIN,
-                        bottom: rect.bottom + MARGIN,
-                    },
-                )
-            })
-            .collect()
+        let extra = |index: usize| self.fitted.extra_height(index, confirming == Some(index));
+        row_boxes(
+            &self.rows,
+            self.list_width(),
+            self.scroll,
+            confirming,
+            &extra,
+        )
+        .into_iter()
+        .map(|(index, rect)| {
+            (
+                index,
+                LogicalRect {
+                    left: rect.left + MARGIN,
+                    top: rect.top + MARGIN,
+                    right: rect.right + MARGIN,
+                    bottom: rect.bottom + MARGIN,
+                },
+            )
+        })
+        .collect()
     }
 
     /// The close button of a window row's box.

@@ -6,7 +6,9 @@
 use super::EffectiveSettings;
 use crate::config::config_file::MonitoringConfig;
 use crate::config::hives::EffectiveHives;
-use crate::config::look::{BandEntry, BarWidth, LookPreset, MotionSetting, SettingKey};
+use crate::config::look::{
+    BandEntry, BarWidth, LanguageSetting, LookPreset, MotionSetting, SettingKey,
+};
 use crate::config::start::HotkeySetting;
 use crate::config::windows::EffectiveWindowList;
 
@@ -56,6 +58,7 @@ impl EffectiveSettings {
             SettingKey::HiveMemberTabs => self.hives.member_tabs == hives.member_tabs,
             SettingKey::HiveOutlines => self.hives.outlines == hives.outlines,
             SettingKey::HivePutBackHotkey => self.hives.put_back_hotkey == hives.put_back_hotkey,
+            SettingKey::Language => self.language == LanguageSetting::Auto,
         }
     }
 }

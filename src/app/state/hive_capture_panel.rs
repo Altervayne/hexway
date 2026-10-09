@@ -7,7 +7,10 @@
 
 // -- Crate Imports --
 use super::AppState;
-use super::hive_capture::SUGGESTED_NAME;
+use super::hive_flyout_words::{
+    CANCEL, CAPTURE_ADMINISTRATOR, CAPTURE_HEADING, CAPTURE_HUNG, CAPTURE_NOTE,
+};
+use super::hive_words::SUGGESTED_NAME;
 use crate::app::windows::model::WindowEntry;
 use crate::config::CapturedWindow;
 use crate::platform::{ForeignWindow, WindowHandle, snapshot_windows};
@@ -30,11 +33,11 @@ impl AppState {
             .map(|instance| instance.monitor_device_name.clone());
         let mut rows = vec![
             FlyoutRow::Heading {
-                text: "New hive from open windows".to_owned(),
+                text: self.catalog().text(CAPTURE_HEADING).to_owned(),
                 detail: String::new(),
             },
             FlyoutRow::Name {
-                text: SUGGESTED_NAME.to_owned(),
+                text: self.catalog().text(SUGGESTED_NAME).to_owned(),
                 fresh: true,
             },
         ];
@@ -49,9 +52,9 @@ impl AppState {
         {
             let on_screen = entry.reading.screen == screen;
             let reason = if self.windows.refused.contains(&entry.window()) {
-                Some("Runs as administrator; Hexway cannot move it".to_owned())
+                Some(self.catalog().text(CAPTURE_ADMINISTRATOR).to_owned())
             } else if entry.reading.flags.hung {
-                Some("Not responding".to_owned())
+                Some(self.catalog().text(CAPTURE_HUNG).to_owned())
             } else {
                 None
             };
@@ -78,7 +81,7 @@ impl AppState {
         rows.extend(here);
         rows.extend(elsewhere);
         rows.push(FlyoutRow::Note {
-            text: "Saves where each ticked window is now. Nothing moves.".to_owned(),
+            text: self.catalog().text(CAPTURE_NOTE).to_owned(),
         });
         rows.push(FlyoutRow::Action {
             action: MenuAction::CreateHive,
@@ -89,13 +92,14 @@ impl AppState {
         });
         rows.push(FlyoutRow::Action {
             action: MenuAction::Cancel,
-            label: "Cancel".to_owned(),
+            label: self.catalog().text(CANCEL).to_owned(),
             note: None,
             separated: false,
             confirm: None,
         });
         let style = self.settings.effective.look.start_style;
-        let mut flyout = WindowFlyout::new(FlyoutKind::Capture, rows, style, Some(1));
+        let mut flyout =
+            WindowFlyout::new(FlyoutKind::Capture, rows, style, Some(1), self.catalog());
         flyout.recount();
         self.open_flyout(bar, hit, flyout, return_to);
     }

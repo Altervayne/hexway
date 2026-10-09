@@ -4,6 +4,7 @@
 
 // -- Crate Imports --
 use super::copy;
+use crate::locale::TextKey;
 use crate::render::Glyph;
 use crate::ui::glyphs::{glyph_edit, glyph_set, glyph_settings};
 
@@ -31,7 +32,7 @@ impl Page {
         Page::About,
     ];
 
-    pub fn name(self) -> &'static str {
+    pub fn name(self) -> TextKey {
         match self {
             Page::Appearance => copy::PAGE_APPEARANCE,
             Page::Bar => copy::PAGE_BAR,

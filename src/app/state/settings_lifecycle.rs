@@ -46,14 +46,19 @@ impl AppState {
         let client = centred_client(&monitor);
         let model = self.settings_model();
         let style = self.settings.effective.look.start_style;
-        let mut instance =
-            match SettingsInstance::new(&self.render_device, client, monitor.dpi, model, style) {
-                Ok(instance) => instance,
-                Err(error) => {
-                    eprintln!("hexway: the settings window could not open: {error}");
-                    return;
-                }
-            };
+        let mut instance = match SettingsInstance::new(
+            &self.render_device,
+            client,
+            monitor.dpi,
+            (model, style),
+            self.catalog(),
+        ) {
+            Ok(instance) => instance,
+            Err(error) => {
+                eprintln!("hexway: the settings window could not open: {error}");
+                return;
+            }
+        };
         let border = self.settings.palette.stroke_subtle;
         let channel = |value: f32| (value.clamp(0.0, 1.0) * 255.0).round() as u32;
         instance.handle.set_frame_look(

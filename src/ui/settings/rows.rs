@@ -9,6 +9,7 @@ use super::look_rows::{APPEARANCE, BAR};
 use super::other_rows::{ABOUT, HIVES, KEYBOARD, SETUP, START};
 use super::pages::Page;
 use crate::config::{Detail, SettingKey};
+use crate::locale::TextKey;
 
 /// A row of the settings app.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -48,6 +49,7 @@ pub(in crate::ui) enum RowId {
     Folders,
     WindowsTaskbar,
     Quit,
+    Language,
     /// The page's own "Reset ... to defaults" row.
     ResetPage(Page),
 }
@@ -56,7 +58,7 @@ pub(in crate::ui) enum RowId {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::ui) enum Control {
     /// One of these labels.
-    Segmented(&'static [&'static str]),
+    Segmented(&'static [TextKey]),
     Switch,
     Checkbox,
     /// The curated accents, then Custom.
@@ -68,22 +70,27 @@ pub(in crate::ui) enum Control {
     /// The band's chips as a list.
     BandList,
     /// A button doing what its label says.
-    Button(&'static str),
+    Button(TextKey),
     /// Lines of text with an action each: locks, folders.
     Lines,
     /// A button that opens the inline confirm.
-    Confirm(&'static str),
+    Confirm(TextKey),
+    /// The languages, Windows' first: one per line.
+    Languages,
 }
 
 /// One row's description.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::ui) struct RowSpec {
     pub(in crate::ui) id: RowId,
-    pub(in crate::ui) group: &'static str,
-    pub(in crate::ui) label: &'static str,
-    pub(in crate::ui) help: &'static str,
+    pub(in crate::ui) group: TextKey,
+    /// `None` when the row's label is a name it takes from the model.
+    pub(in crate::ui) label: Option<TextKey>,
+    pub(in crate::ui) help: Option<TextKey>,
     /// More words search finds the row by, Windows' among them.
-    pub(in crate::ui) keywords: &'static str,
+    pub(in crate::ui) keywords: TextKey,
+    /// The setting as the history names it inside a step.
+    pub(in crate::ui) step: Option<TextKey>,
     pub(in crate::ui) key: Option<SettingKey>,
     pub(in crate::ui) control: Control,
 }
@@ -100,6 +107,7 @@ pub(super) const fn row(
         label: copy.label,
         help: copy.help,
         keywords: copy.keywords,
+        step: copy.step,
         key,
         control,
     }
@@ -187,7 +195,7 @@ mod tests {
                 if let Control::Segmented(options) = spec.control {
                     assert!(options.len() >= 2, "{:?}", spec.id);
                 }
-                assert!(!spec.label.is_empty(), "{:?}", spec.id);
+                assert!(spec.label.is_some(), "{:?}", spec.id);
             }
         }
     }

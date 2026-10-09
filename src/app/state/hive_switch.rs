@@ -15,17 +15,19 @@ use std::time::Instant;
 // -- Crate Imports --
 use super::AppState;
 use super::hive_state::{SwitchUnderWay, candidates_of, expanded_path};
+use super::hive_words::{ALL_CLOSED, AWAY, NO_WINDOWS_YET, hive_phrase, skip_note};
 use crate::app::arranger_jobs::ArrangeJob;
 use crate::app::hives::hive_steps::HiveStep;
 use crate::app::hives::put_back::PutBackRecord;
 use crate::app::hives::switch_members::{
-    ConnectedRecord, behind_window_in_use, place_target, skip_note, switch_members,
+    ConnectedRecord, behind_window_in_use, place_target, switch_members,
 };
 use crate::app::hives::switch_plan::{MemberTarget, SeenWindow, SwitchPlan, plan_switch};
 use crate::config::{HiveMode, HiveRecord};
 use crate::platform::{
     Foreground, ForeignWindow, WindowHandle, double_click_time, foreground, snapshot_windows,
 };
+use crate::ui::copy::Phrase;
 
 impl AppState {
     /// A click on a hive's button finished; `shift` brings it forward in
@@ -122,11 +124,10 @@ impl AppState {
                 .filter(|member| member.is_usable())
                 .count()
             {
-                0 => format!("{}: it has no windows yet", hive.shown_name()),
-                count => format!(
-                    "{}: all {count} of its windows are closed",
-                    hive.shown_name()
-                ),
+                0 => Phrase::new(NO_WINDOWS_YET)
+                    .with_phrase("hive", hive_phrase(hive.name.as_deref())),
+                count => Phrase::counted(ALL_CLOSED, count)
+                    .with_phrase("hive", hive_phrase(hive.name.as_deref())),
             };
             self.note_hive_line(line, None);
             return;
@@ -153,7 +154,7 @@ impl AppState {
         }
         let mut switch = SwitchUnderWay {
             hive: Some(hive.id.clone()),
-            name: hive.shown_name().to_owned(),
+            name: hive_phrase(hive.name.as_deref()),
             number,
             windows: plan.members.iter().map(|member| member.window).collect(),
             ..SwitchUnderWay::default()
@@ -163,13 +164,10 @@ impl AppState {
                 .iter()
                 .find(|(id, _)| id == member)
                 .map_or(member.as_str(), |(_, title)| title.as_str());
-            switch.notes.push(skip_note(title, *skip));
+            switch.notes.push(skip_note(Phrase::verbatim(title), *skip));
         }
         if away > 0 {
-            switch.notes.push(match away {
-                1 => "1 planned for a screen that is not connected".to_owned(),
-                count => format!("{count} planned for a screen that is not connected"),
-            });
+            switch.notes.push(Phrase::counted(AWAY, away));
         }
         let targets: Vec<MemberTarget> = plan
             .members

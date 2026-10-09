@@ -10,8 +10,9 @@
 use windows::Win32::Foundation::{LPARAM, RECT, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::{
     GetClientRect, IsIconic, IsZoomed, PostMessageW, SC_CLOSE, SC_MAXIMIZE, SC_MINIMIZE,
-    SC_RESTORE, SW_SHOWNORMAL, SetForegroundWindow, ShowWindow, WM_SYSCOMMAND,
+    SC_RESTORE, SW_SHOWNORMAL, SetForegroundWindow, SetWindowTextW, ShowWindow, WM_SYSCOMMAND,
 };
+use windows::core::HSTRING;
 
 // -- Crate Imports --
 use super::window::{PhysicalSize, WindowHandle};
@@ -75,6 +76,14 @@ impl WindowHandle {
         // SAFETY: a valid window owned by this thread.
         unsafe {
             let _ = ShowWindow(self.hwnd(), SW_SHOWNORMAL);
+        }
+    }
+
+    /// Give the window a new title, the name Alt+Tab and the taskbar show.
+    pub fn set_title(self, title: &str) {
+        // SAFETY: a valid window owned by this thread; the text outlives the call.
+        unsafe {
+            let _ = SetWindowTextW(self.hwnd(), &HSTRING::from(title));
         }
     }
 

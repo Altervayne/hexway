@@ -9,7 +9,9 @@
 use std::time::{Duration, Instant};
 
 // -- Crate Imports --
+use super::chip_text::{NO_START, NO_WINDOW, NO_WINDOW_OPEN_ONE, whole_seconds};
 use super::{Effect, PAUSE_LIMIT, Phase, RoutineRunner, WAIT_SHOWN_AFTER};
+use crate::ui::copy::Phrase;
 
 impl RoutineRunner {
     /// The timer woke the runner at `now`: whatever is due happens.
@@ -36,17 +38,20 @@ impl RoutineRunner {
         let open_existed = run.open_existed;
         match run.phase.clone() {
             Phase::Launching | Phase::FindingOpen if timed_out => {
-                let seconds = timeout.as_secs();
-                let label = self.current_label();
-                self.fail(format!("{label} did not start within {seconds} s"), now)
+                let reason = Phrase::new(NO_START)
+                    .with_phrase("step", self.current_label())
+                    .with_phrase("time", whole_seconds(timeout));
+                self.fail(reason, now)
             }
             Phase::WaitingWindow if timed_out => {
-                let seconds = timeout.as_secs();
-                let label = self.current_label();
-                let mut reason = format!("{label} did not open a window within {seconds} s");
-                if open_existed {
-                    reason.push_str("; it may have used an open one");
-                }
+                let key = if open_existed {
+                    NO_WINDOW_OPEN_ONE
+                } else {
+                    NO_WINDOW
+                };
+                let reason = Phrase::new(key)
+                    .with_phrase("step", self.current_label())
+                    .with_phrase("time", whole_seconds(timeout));
                 self.fail(reason, now)
             }
             Phase::Placing { until } if now >= until => self.placement_timed_out(now),

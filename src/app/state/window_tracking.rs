@@ -26,6 +26,7 @@ use crate::platform::{
     is_hexway_window, process_facts, read_window, take_window_changes, window_process,
 };
 use crate::ui::WindowButtonHit;
+use crate::ui::copy::Phrase;
 
 /// What the UI thread keeps of other processes' windows.
 #[derive(Default)]
@@ -63,7 +64,7 @@ pub(super) struct WindowTracking {
     /// A right press on a bar away from its window buttons, until its release.
     pub(super) menu_press: Option<WindowHandle>,
     /// The bar's own undo history: pins, apart from Start's.
-    pub(super) bar_history: History,
+    pub(super) bar_history: History<Phrase>,
     /// The installed apps as the window list finds them, rebuilt with each
     /// new list of apps.
     pub(super) lookup: AppLookup,

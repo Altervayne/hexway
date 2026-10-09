@@ -11,6 +11,7 @@ use super::AppState;
 use super::hive_capture::pixel_box;
 use super::hive_screens::HiveScreen;
 use super::hive_state::{expanded_path, hive_key};
+use super::hive_words::SUGGESTED_NAME;
 use crate::app::hives::binding::{BoundMembers, Candidate};
 use crate::config::{HiveRecord, capture_rect, choose_arrangement};
 use crate::ui::{HiveFace, HiveSegment, WindowSlot, hive_monograms};
@@ -33,7 +34,8 @@ impl AppState {
         }
         let candidates = self.hive_candidates();
         let screens = self.hive_screens();
-        let names: Vec<&str> = hives.iter().map(HiveRecord::shown_name).collect();
+        let unnamed = self.catalog().text(SUGGESTED_NAME);
+        let names: Vec<&str> = hives.iter().map(|hive| hive.name_or(unnamed)).collect();
         let mut tabs: Vec<(isize, String)> = Vec::new();
         let views = hives
             .iter()
@@ -124,7 +126,7 @@ impl AppState {
             key: hive_key(&hive.id),
             icon: None,
             initial: monogram.chars().next().unwrap_or('H'),
-            label: hive.shown_name().to_owned(),
+            label: hive.name_or(self.catalog().text(SUGGESTED_NAME)).to_owned(),
             windows: open,
             active: self.hives.active.as_deref() == Some(hive.id.as_str()) && !surface_in_front,
             attention: false,

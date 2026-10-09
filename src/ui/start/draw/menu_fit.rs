@@ -1,0 +1,147 @@
+//! Start's menus fitted to their words when a frame is drawn, before the
+//! menu layers are: a tile's menu and the power menu as wide as their widest
+//! row or question, within their bounds, and the open confirm's two buttons
+//! measured, side by side, or one over the other when the menu has no room for
+//! both. A command is never cut to fit.
+
+// -- Crate Imports --
+use crate::render::{LogicalRect, RenderContext, TextStyle};
+use crate::ui::start::Start;
+use crate::ui::start::activation::POWER_ROWS;
+use crate::ui::start::start_copy::{CONFIRM_NO, CONFIRM_YES};
+
+/// The menus' narrowest widths, their widest, and the step they round to.
+pub(super) const CONTEXT_NARROWEST: f32 = 240.0;
+pub(super) const POWER_NARROWEST: f32 = 232.0;
+pub(super) const WIDEST: f32 = 336.0;
+const STEP: f32 = 4.0;
+/// A menu plate's padding, a row's label inset after its glyph, and the room
+/// after the label.
+pub(super) const PADDING: f32 = 4.0;
+pub(super) const LABEL_INSET: f32 = 40.0;
+pub(super) const LABEL_END: f32 = 8.0;
+/// A confirm button's padding on each side, its height, and the gap between.
+const BUTTON_PADDING: f32 = 8.0;
+pub(super) const BUTTON_HEIGHT: f32 = 28.0;
+const BUTTON_GAP: f32 = 8.0;
+
+/// The menus' measured widths and the open confirm's buttons.
+#[derive(Clone, Debug, PartialEq)]
+pub(in crate::ui::start) struct MenuFit {
+    pub(super) context_width: f32,
+    pub(super) power_width: f32,
+    pub(super) accept: (String, f32),
+    pub(super) cancel: (String, f32),
+    /// The two buttons sit one over the other.
+    pub(super) stacked: bool,
+}
+
+impl Default for MenuFit {
+    fn default() -> MenuFit {
+        MenuFit {
+            context_width: CONTEXT_NARROWEST,
+            power_width: POWER_NARROWEST,
+            accept: (String::new(), 0.0),
+            cancel: (String::new(), 0.0),
+            stacked: false,
+        }
+    }
+}
+
+impl MenuFit {
+    /// The room the stacked buttons add to a confirming row.
+    pub(super) fn stacked_extra(&self) -> f32 {
+        if self.stacked {
+            BUTTON_HEIGHT + BUTTON_GAP
+        } else {
+            0.0
+        }
+    }
+
+    /// The confirm's buttons from `left`, their top at `top`.
+    pub(super) fn buttons(&self, left: f32, top: f32) -> (LogicalRect, LogicalRect) {
+        let accept = LogicalRect {
+            left,
+            top,
+            right: left + self.accept.1,
+            bottom: top + BUTTON_HEIGHT,
+        };
+        let cancel = if self.stacked {
+            let top = accept.bottom + BUTTON_GAP;
+            LogicalRect {
+                left,
+                top,
+                right: left + self.cancel.1,
+                bottom: top + BUTTON_HEIGHT,
+            }
+        } else {
+            LogicalRect {
+                left: accept.right + BUTTON_GAP,
+                right: accept.right + BUTTON_GAP + self.cancel.1,
+                ..accept
+            }
+        };
+        (accept, cancel)
+    }
+}
+
+/// A width for content `wanted` wide, rounded up, within `narrowest` and the
+/// widest a menu takes.
+fn menu_width(wanted: f32, narrowest: f32) -> f32 {
+    ((wanted / STEP).ceil() * STEP).clamp(narrowest, WIDEST)
+}
+
+impl Start {
+    /// Fit the menus to their words with the fonts `context` draws in.
+    pub(super) fn fit_menus(&mut self, context: &RenderContext<'_>) {
+        let measure = |text: &str, style| context.measure_text(text, style).width;
+        let caption = |text: &str| measure(text, TextStyle::Caption);
+        let (verb, question) = self
+            .confirm
+            .as_ref()
+            .map_or((String::new(), String::new()), |confirm| {
+                (confirm.verb.clone(), confirm.question.clone())
+            });
+        let accept_text = self.catalog.fill(CONFIRM_YES, [&verb]);
+        let cancel_text = self.text(CONFIRM_NO).to_owned();
+        let accept = (caption(&accept_text) + BUTTON_PADDING * 2.0).ceil();
+        let cancel = (caption(&cancel_text) + BUTTON_PADDING * 2.0).ceil();
+        let pair = BUTTON_PADDING + accept + BUTTON_GAP + cancel + BUTTON_PADDING;
+        let context_widest = self.arrange.menu.as_ref().map_or(0.0, |menu| {
+            menu.rows
+                .iter()
+                .map(|row| measure(&row.label, TextStyle::Body))
+                .chain([measure(&question, TextStyle::Body)])
+                .fold(0.0, f32::max)
+        });
+        let context_width = menu_width(
+            PADDING * 2.0 + LABEL_INSET + context_widest + LABEL_END,
+            CONTEXT_NARROWEST,
+        );
+        let power_widest = POWER_ROWS
+            .iter()
+            .map(|(verb, _, _)| measure(self.text(*verb), TextStyle::Body))
+            .fold(0.0, f32::max);
+        let power_wanted = (PADDING * 2.0 + LABEL_INSET + power_widest + LABEL_END)
+            .max(PADDING * 2.0 + 12.0 + measure(&question, TextStyle::CaptionStrong) + LABEL_END)
+            .max(PADDING * 2.0 + pair);
+        let power_width = menu_width(power_wanted, POWER_NARROWEST);
+        let row_room = |width: f32| width - PADDING * 2.0;
+        let in_power = matches!(
+            self.confirm.as_ref().map(|confirm| confirm.place),
+            Some(crate::ui::start::confirm::ConfirmPlace::Menu(_))
+        );
+        let room = if in_power {
+            row_room(power_width)
+        } else {
+            row_room(context_width)
+        };
+        self.arrange.menu_fit = MenuFit {
+            context_width,
+            power_width,
+            accept: (accept_text, accept),
+            cancel: (cancel_text, cancel),
+            stacked: pair > room,
+        };
+    }
+}

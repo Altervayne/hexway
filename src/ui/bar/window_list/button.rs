@@ -12,7 +12,6 @@ use super::marks::{icon_rect, indicator_rects, pip_rect};
 use super::tree::draw_child;
 use super::{WindowChild, WindowSlot};
 use crate::config::Detail;
-use crate::render::theme::Palette;
 use crate::render::theme::{object_colour, object_tint};
 use crate::render::{
     Error as RenderError, Fill, LogicalRect, RenderContext, Shape, ShapeAxis, TextAlignment,
@@ -22,6 +21,7 @@ use crate::ui::bar::hives::{draw_hive_button, tab_rect};
 use crate::ui::bar::layout::{ContainerKind, PlacedElement};
 use crate::ui::bar::plates::{draw_open_ticks, draw_plates, plate_shape};
 use crate::ui::bar::spec::BarLook;
+use crate::ui::copy::NOT_RESPONDING;
 use crate::ui::widget::WidgetState;
 
 /// What a button shows.
@@ -168,7 +168,7 @@ fn draw_slot(
     };
     draw_icon_box(context, slot, icon, opacity, palette)?;
     if labelled {
-        draw_title(context, slot, plate, icon.right + 8.0, palette)?;
+        draw_title(context, slot, plate, icon.right + 8.0, look)?;
     }
     if let Some(tint) = slot
         .hive_tab
@@ -220,12 +220,13 @@ fn draw_title(
     slot: &WindowSlot,
     plate: LogicalRect,
     left: f32,
-    palette: &Palette,
+    look: &BarLook<'_>,
 ) -> Result<(), RenderError> {
+    let palette = look.palette;
     let right = plate.right - 8.0;
     let mut title_right = right;
     if slot.hung {
-        let suffix = "Not responding";
+        let suffix = look.catalog.text(NOT_RESPONDING);
         let width = context.measure_text(suffix, TextStyle::Caption).width;
         let suffix_left = (right - width).max(left);
         title_right = suffix_left - 6.0;

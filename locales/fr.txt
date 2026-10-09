@@ -1,0 +1,970 @@
+# Le texte d'Hexway en français. Les clés et leurs notes sont dans en.txt.
+# Une espace avant : ; ! ou ? s'écrit comme une espace ordinaire : elle devient
+# insécable au chargement.
+
+[catalog]
+language = fr
+name = Français
+plural = one_with_zero
+decimal = ,
+group = space
+spacing = french
+
+[common]
+hexway_settings = Paramètres Hexway
+new_window = Nouvelle fenêtre
+undo = Annuler
+confirm_yes = Entrée : {verb}
+confirm_no = Échap : Annuler
+cancel = Annuler
+redo = Rétablir
+seconds = {value} s
+under_a_tenth = moins de 0,1 s
+sentences = {first} {next}
+list = {first}, {next}
+notes = {first} ; {next}
+
+[key]
+ctrl = Ctrl
+alt = Alt
+shift = Maj
+win = Win
+space = Espace
+escape = Échap
+enter = Entrée
+up_down = Haut Bas
+function = F{number}
+
+[action]
+lock = Verrouiller
+show_desktop = Afficher le Bureau
+snip = Capture
+windows_settings = Paramètres Windows
+config_file = config.ini
+sign_out = Se déconnecter
+restart = Redémarrer
+shut_down = Arrêter
+sign_out_question = Se déconnecter ?
+restart_question = Redémarrer le PC ?
+shut_down_question = Arrêter le PC ?
+
+[builtin]
+lock = Verrouiller
+show_desktop = Bureau
+snip = Capture
+settings = Paramètres
+hexway_config = config.ini
+hexway_settings = Paramètres Hexway
+sign_out = Se déconnecter
+restart = Redémarrer
+shut_down = Arrêter
+
+[bar_menu]
+task_manager = Gestionnaire des tâches
+
+[window_menu]
+close_window = Fermer la fenêtre
+pin_to_bar = Épingler à la barre
+unpin_from_bar = Détacher de la barre
+pin_to_start = Épingler à Démarrer
+close_all[one] = Fermer {count} fenêtre
+close_all[other] = Fermer les {count} fenêtres
+close_all_question[one] = {name} : fermer {count} fenêtre ? Les applications peuvent d'abord demander d'enregistrer.
+close_all_question[other] = {name} : fermer les {count} fenêtres ? Les applications peuvent d'abord demander d'enregistrer.
+close_all_button = Tout fermer
+administrator_only = S'exécute en tant qu'administrateur : fermez-la depuis sa propre fenêtre
+administrator_some[=1] = Une fenêtre s'exécute en tant qu'administrateur : fermez-la depuis sa propre fenêtre
+administrator_some[one] = {count} fenêtre s'exécute en tant qu'administrateur : fermez-la depuis sa propre fenêtre
+administrator_some[other] = {count} fenêtres s'exécutent en tant qu'administrateur : fermez-les depuis leurs propres fenêtres
+
+[window_list]
+not_responding = Ne répond pas
+wants_you = vous attend
+pinned_app = L'application épinglée
+
+[hive.row]
+active = active
+open_of[=0] = aucune ouverte sur {all}
+open_of[one] = {count} ouverte sur {all}
+open_of[other] = {count} ouvertes sur {all}
+all_open = toutes ouvertes
+none_open = aucune ouverte
+
+[hive.stop_reason]
+quitting = Hexway se ferme
+
+[start_button]
+search = Rechercher
+
+[telemetry]
+cpu = CPU
+ram = RAM
+net = NET
+percent = {value}%
+received = dn {rate}
+sent = up {rate}
+
+[clock]
+date_docked = {weekday_short} {day} {month_short}
+date_wide = {weekday} {day} {month}
+date_console = {weekday_console} {day_padded}/{month_padded}
+slim_date = {day_padded}/{month_padded}
+day[=1] = 1er
+day[one] = {count}
+day[other] = {count}
+
+[clock.weekday]
+sunday = dimanche
+monday = lundi
+tuesday = mardi
+wednesday = mercredi
+thursday = jeudi
+friday = vendredi
+saturday = samedi
+
+[clock.weekday_short]
+sunday = dim.
+monday = lun.
+tuesday = mar.
+wednesday = mer.
+thursday = jeu.
+friday = ven.
+saturday = sam.
+
+[clock.weekday_console]
+sunday = DIM
+monday = LUN
+tuesday = MAR
+wednesday = MER
+thursday = JEU
+friday = VEN
+saturday = SAM
+
+[clock.month]
+january = janvier
+february = février
+march = mars
+april = avril
+may = mai
+june = juin
+july = juillet
+august = août
+september = septembre
+october = octobre
+november = novembre
+december = décembre
+
+[clock.month_short]
+january = janv.
+february = févr.
+march = mars
+april = avr.
+may = mai
+june = juin
+july = juil.
+august = août
+september = sept.
+october = oct.
+november = nov.
+december = déc.
+
+[settings.page]
+appearance = Apparence
+bar = Barre
+start = Démarrer
+hives = Ruches
+keyboard = Clavier
+setup = Configuration
+about = À propos
+
+[settings.rail]
+find_a_setting = Rechercher un paramètre
+search_title = Recherche
+
+[settings.search]
+nothing_matches = Rien ne correspond à "{query}". Essayez bord, raccourci ou couleur.
+result_path = {page} > {group}
+result_label = {label} - {path}
+
+[settings.caption]
+undo_step = Annuler : {step}
+redo_step = Rétablir : {step}
+
+[settings.group]
+reset = Réinitialiser
+hotkey = Raccourci
+defaults = Par défaut
+presets = Préréglages
+look = Aspect
+colour = Couleur
+size = Taille
+motion = Animations
+window_list = Liste des fenêtres
+clock = Horloge
+system_status = État du système
+start = Démarrer
+behaviour = Comportement
+band = La bande
+hives = Ruches
+hexway_hotkeys = Raccourcis Hexway
+files = Fichiers
+folders = Dossiers
+language = Langue
+windows_taskbar = La barre des tâches Windows
+quit = Quitter
+
+[settings.row]
+preset.label = Préréglage
+preset.help = Tout un style d'un coup. Les réglages que vous avez changés vous-même restent tels quels.
+preset.keywords = thème préréglage style apparence corridor passerelle dock quart de nuit espace lointain mono
+preset.step = préréglage
+form.label = Forme
+form.help = Une barre pleine largeur collée au bord, ou des îlots détachés du bord.
+form.keywords = barre îlots flottant forme ancrée bande
+form.step = forme
+bar_style.label = Style de barre
+bar_style.help = Premium tout en retenue, ou console sans compromis.
+bar_style.keywords = premium console style barre apparence science-fiction
+bar_style.step = style de barre
+start_style.label = Style de Démarrer
+start_style.help = Démarrer, les menus et cette fenêtre, à part de la barre.
+start_style.keywords = premium console démarrer menu menus style
+start_style.step = style de Démarrer
+hexagon_island.label = Îlot Démarrer hexagonal
+hexagon_island.help = Le bouton Démarrer est un hexagone étiré.
+hexagon_island.keywords = console détails hexagone îlot démarrer bouton
+hexagon_island.step = îlot Démarrer hexagonal
+today_hexagon.label = Aujourd'hui en hexagone
+today_hexagon.help = Aujourd'hui est un hexagone plein dans le calendrier, pas un cercle.
+today_hexagon.keywords = console détails aujourd'hui calendrier hexagone
+today_hexagon.step = aujourd'hui en hexagone
+hex_bars.label = Indicateurs hexagonaux
+hex_bars.help = Marques d'exécution et d'activité aux bouts biseautés.
+hex_bars.keywords = console détails indicateurs marques hexagonaux exécution actif
+hex_bars.step = indicateurs hexagonaux
+caps_labels.label = Étiquettes en capitales
+caps_labels.help = Étiquettes CPU et RAM en petites capitales.
+caps_labels.keywords = console détails capitales majuscules étiquettes télémétrie
+caps_labels.step = étiquettes en capitales
+query_time.label = Durée de recherche dans Démarrer
+query_time.help = Le temps qu'a pris une recherche, en bas de Démarrer.
+query_time.keywords = console détails durée recherche temps
+query_time.step = durée de recherche
+accent.label = Couleur d'accentuation
+accent.help = L'orange est celui de Corridor. Chaque accentuation garde l'hexagone et le trait au repos.
+accent.keywords = accentuation accent couleur orange cyan thème personnalisée
+accent.step = accentuation
+custom_accent.label = Accentuation personnalisée
+custom_accent.help = Une couleur #RRGGBB. Refusée quand le texte serait difficile à lire dessus, ou quand elle est proche du rouge d'alerte.
+custom_accent.keywords = accentuation personnalisée hexadécimal couleur contraste
+thickness.label = Épaisseur
+thickness.help = Barres du haut et du bas. Autre accepte de 16 à 256.
+thickness.keywords = petite barre des tâches taille épaisseur hauteur densité compacte fine
+thickness.step = épaisseur
+width.label = Largeur
+width.help = Barres de gauche et de droite. Large montre le titre de chaque fenêtre.
+width.keywords = verticale largeur fine large côté barre
+width.step = largeur
+motion.label = Animations
+motion.help = Réduites joue chaque animation en deux fois moins de temps. Aucune les arrête toutes.
+motion.keywords = animations mouvement effets réduire désactiver accessibilité
+motion.step = animations
+reset_appearance.label = Réinitialiser l'apparence
+reset_appearance.keywords = réinitialiser apparence défaut
+reset_page.help = Les réglages définis par config.ini restent tels quels.
+window_buttons.label = Boutons des fenêtres
+window_buttons.help = Les étiquettes rétrécissent avant tout débordement ; Adaptatif passe aux icônes quand c'est plein.
+window_buttons.keywords = boutons fenêtres étiquettes icônes titres adaptatif barre des tâches combiner regrouper
+window_buttons.step = boutons des fenêtres
+grouping.label = Regroupement
+grouping.help = Un bouton par application avec un compte, ou un par fenêtre.
+grouping.keywords = combiner boutons barre des tâches regroupement regrouper par application par fenêtre
+grouping.step = regroupement
+show_pins.label = Applications épinglées sur la barre
+show_pins.help = Désactivé : les applications épinglées se lancent depuis Démarrer seulement.
+show_pins.keywords = épinglées épingler applications barre lancer
+show_pins.step = applications épinglées
+wide_expand.label = Barre large : fenêtres sous leur application
+wide_expand.help = Application active seulement garde l'arbre calme.
+wide_expand.keywords = arbre déplier large verticale fenêtres titres groupe
+wide_expand.step = fenêtres sous leur application
+preview_delay.label = Délai avant l'aperçu
+preview_delay.help = Le temps que le pointeur reste sur un bouton avant l'aperçu de ses fenêtres.
+preview_delay.keywords = survol aperçu délai miniature temps
+preview_delay.step = délai avant l'aperçu
+clock_seconds.label = Afficher les secondes
+clock_seconds.help = Les barres console les affichent toujours.
+clock_seconds.keywords = horloge secondes heure
+clock_seconds.step = affichage des secondes
+sample_interval.label = Fréquence de mesure
+sample_interval.help = À quelle fréquence le processeur, la mémoire et le réseau sont mesurés.
+sample_interval.keywords = fréquence intervalle mesure télémétrie rafraîchissement processeur mémoire cpu ram
+sample_interval.step = fréquence de mesure
+reset_bar.label = Réinitialiser la barre
+reset_bar.keywords = réinitialiser barre défaut
+open_start.label = Ouvrir Démarrer
+open_start.help = Démarrer s'ouvre par-dessus cette fenêtre.
+open_start.keywords = ouvrir démarrer afficher menu
+edit_layout.label = Modifier la disposition
+edit_layout.help = Les vignettes, les pages et les dossiers se disposent dans Démarrer même.
+edit_layout.keywords = modifier démarrer disposition vignettes tuiles pages dossiers organiser
+lock_layout.label = Verrouiller la disposition
+lock_layout.help = Hors du mode modification, glisser ne fait rien.
+lock_layout.keywords = verrouiller disposition glisser vignettes
+lock_layout.step = verrouillage de la disposition
+band.label = La bande
+band.help = Les pastilles sous la recherche de Démarrer, dans l'ordre.
+band.keywords = bande pastilles commandes rapides actions verrouiller capture bureau
+start_hotkey.label = Ouvrir Démarrer
+start_hotkey.help = Ouvre ou ferme Démarrer sur l'écran de la fenêtre au premier plan.
+start_hotkey.keywords = raccourci clavier touches démarrer ctrl maj espace
+start_hotkey.step = Ouvrir Démarrer
+keyboard_start_hotkey.keywords = raccourci clavier touches démarrer
+reset_start.label = Réinitialiser Démarrer
+reset_start.help = Vos vignettes, pages et dossiers restent. Les réglages définis par config.ini aussi.
+reset_start.keywords = réinitialiser démarrer défaut
+hive_mode.label = Quand une ruche est activée
+hive_mode.help = Ce qui arrive aux autres fenêtres de ses écrans.
+hive_mode.keywords = ruche mode réduire garder ouvertes autres fenêtres seule par-dessus
+hive_mode.step = activation d'une ruche
+outlines.label = Montrer où vont les fenêtres
+outlines.help = Des contours à l'écran pendant que les fenêtres d'une ruche se déplacent.
+outlines.keywords = ruche contours placement où vont les fenêtres
+outlines.step = contours
+member_tabs.label = Couleur de la ruche sur ses fenêtres
+member_tabs.help = Leurs boutons portent l'onglet de la ruche.
+member_tabs.keywords = ruche couleur onglet fenêtres membres
+member_tabs.step = couleur de la ruche
+put_back_hotkey.label = Remettre les fenêtres en place
+put_back_hotkey.help = Remet en place les fenêtres que la dernière activation de ruche a déplacées.
+put_back_hotkey.keywords = raccourci clavier remettre en place fenêtres annuler ruche
+put_back_hotkey.step = Remettre les fenêtres en place
+keyboard_put_back_hotkey.keywords = raccourci clavier remettre en place fenêtres
+reset_hives.label = Réinitialiser les ruches
+reset_hives.help = Vos ruches restent. Les réglages définis par config.ini aussi.
+reset_hives.keywords = réinitialiser ruches défaut
+hive_hotkey.help = Active la ruche ; pressé à nouveau sur la ruche active, remet ses fenêtres en place.
+hive_hotkey.keywords = raccourci clavier ruche activer
+config_file.label = config.ini
+config_file.help = Votre propre fichier. Hexway le lit et ne l'écrit jamais ; ce qu'il définit l'emporte et affiche un cadenas.
+config_file.keywords = config.ini ini fichier édition verrouillé ouvrir
+locks.label = Défini par config.ini
+locks.help = Chaque réglage que config.ini définit, avec la ligne qui le définit.
+locks.keywords = verrouillé config.ini remplacé défini par
+backups.label = Sauvegardes
+backups.help = Hexway garde un point de sauvegarde avant chaque enregistrement, dans son dossier de sauvegardes.
+backups.keywords = sauvegardes restaurer hier annuler anciennes points de sauvegarde
+reset_all.label = Réinitialiser tous les paramètres Hexway
+reset_all.help = Une sauvegarde est faite avant. La disposition de Démarrer, les ruches et les épinglages restent. Les réglages définis par config.ini aussi.
+reset_all.keywords = réinitialiser tout défaut usine
+folders.label = Dossiers utilisés par Hexway
+folders.keywords = dossiers appdata localappdata paramètres fichiers sauvegardes chemins
+language.label = Langue
+language.help = Une langue sans traduction s'affiche en anglais.
+language.keywords = langue traduction français anglais
+language.step = langue
+windows_taskbar.label = La barre des tâches Windows
+windows_taskbar.help = Hexway fonctionne à côté et ne change rien dans Windows.
+windows_taskbar.keywords = windows barre des tâches paramètres à côté masquer automatiquement
+quit.label = Quitter Hexway
+quit.help = Ses barres se ferment, et Démarrer ne s'ouvre plus tant que vous ne relancez pas Hexway depuis le menu Démarrer de Windows.
+quit.keywords = quitter sortir fermer hexway arrêter
+
+[settings.choice]
+preset.corridor = Corridor
+preset.bridge = Passerelle
+preset.dock = Dock
+preset.night_shift = Quart de nuit
+preset.deep_space = Espace lointain
+preset.mono = Mono
+form.docked = Barre
+form.islands = Îlots
+style.premium = Premium
+style.console = Console
+thickness.small = 32
+thickness.medium = 40
+thickness.large = 48
+thickness.other = Autre...
+width.slim = Fine 56
+width.wide = Large 240
+motion.follow_windows = Comme Windows
+motion.reduced = Réduites
+motion.off = Aucune
+window_buttons.icons = Icônes
+window_buttons.labels = Étiquettes
+window_buttons.adaptive = Adaptatif
+grouping.app = Par application
+grouping.window = Par fenêtre
+wide_expand.always = Toujours
+wide_expand.active_app = Application active
+wide_expand.never = Jamais
+preview_delay.short = 200 ms
+preview_delay.medium = 400 ms
+preview_delay.long = 700 ms
+preview_delay.off = Jamais
+sample_interval.half_second = 0,5 s
+sample_interval.one_second = 1 s
+sample_interval.two_seconds = 2 s
+sample_interval.five_seconds = 5 s
+hive_mode.minimize_others = Réduire tout le reste
+hive_mode.keep_others = Garder le reste ouvert
+language.follow_windows = Suivre Windows
+
+[settings.button]
+open_start = Ouvrir Démarrer
+edit_layout = Modifier la disposition
+open_config_file = Ouvrir config.ini
+open_backups = Ouvrir le dossier
+reset = Réinitialiser...
+windows_taskbar = Ouvrir les paramètres de la barre des tâches
+quit = Quitter Hexway
+change = Modifier
+clear = Effacer
+try_it = Essayer
+open = Ouvrir
+use_it_here = L'utiliser ici à la place
+add_to_band = + Ajouter
+
+[settings.confirm]
+reset_page = Réinitialiser la page {page} ?
+reset_all = Réinitialiser tous les paramètres Hexway ? Une sauvegarde est faite avant.
+quit = Quitter Hexway ? Ses barres se ferment, et Démarrer ne s'ouvre plus tant que vous ne relancez pas Hexway.
+quit_routine_running = Quitter Hexway ? Une routine est en cours : elle s'arrête, et ce qu'elle a ouvert reste ouvert.
+reset_verb = Réinitialiser
+quit_verb = Quitter Hexway
+
+[settings.unit]
+dip = DIP
+
+[settings.accent]
+custom = Personnalisée
+corridor = Corridor
+signal = Signal
+ion = Ion
+verdant = Verdure
+nebula = Nébuleuse
+mono = Mono
+
+[settings.hotkey]
+recording_prompt = Tapez le raccourci
+none = Aucun
+escape_is_windows = Ctrl+Échap et Ctrl+Maj+Échap appartiennent à Windows.
+ends_on_a_key = Un raccourci finit par une lettre, un chiffre, une touche F ou Espace.
+win_key_stays = La touche Windows reste à Windows.
+altgr_character = Sur les claviers avec AltGr, Ctrl+Alt+{key} tape un caractère. Essayez Ctrl+Maj+{key}.
+f12_for_debuggers = F12 reste aux débogueurs.
+alt_f4_closes = Alt+F4 ferme les fenêtres.
+alt_space_menu = Alt+Espace ouvre le menu de la fenêtre.
+common_shortcut = {chord} sert dans beaucoup d'applications. Hexway le leur prendrait à toutes. Ajoutez Maj ou Alt.
+function_key_alone = {chord} sert dans beaucoup d'applications. Hexway le leur prendrait à toutes. Ajoutez Ctrl ou Maj.
+space_with_one_modifier = {chord} change la langue de saisie ou complète le code dans beaucoup d'applications. Ajoutez Maj ou Alt.
+already_this = C'est déjà ce raccourci.
+taken_by_another_app = Une autre application utilise déjà {chord}. Votre raccourci reste {current}.
+taken_by_another_app_none = Une autre application utilise déjà {chord}. Cette ligne n'a toujours pas de raccourci.
+held_by_start = {chord} ouvre déjà Démarrer.
+held_by_put_back = {chord} remet déjà les fenêtres en place.
+held_by_hive = {chord} active déjà la ruche {hive}.
+
+[settings.step]
+choice = {setting} {choice}
+on = {setting} (activé)
+off = {setting} (désactivé)
+reset_setting = {setting} par défaut
+reset_page = page {page} par défaut
+reset_all = tous les paramètres par défaut
+band_added = ajout à la bande ({chip})
+band_removed = retrait de la bande ({chip})
+band_moved = déplacement sur la bande ({chip})
+hotkey_set = raccourci {hotkey} ({chord})
+hotkey_cleared = raccourci {hotkey} effacé
+
+[settings.status]
+saved = Enregistré
+done = Fait : {step}.
+then = {first} {next}
+undid = Annulé : {step}.
+redid = Rétabli : {step}.
+skipped[one] = {count} changement ignoré : il a été modifié depuis.
+skipped[other] = {count} changements ignorés : ils ont été modifiés depuis.
+still_set_by_config = config.ini le définit toujours.
+now_set_by_config = config.ini le définit désormais.
+not_changed = Non modifié : {reason}.
+not_walked_back = Retour impossible : {reason}.
+not_undone_changed_since = Non annulé : les paramètres ont changé depuis.
+too_large_to_undo = Fait, mais trop volumineux pour être annulé : {step}.
+cannot_save = Hexway ne peut pas enregistrer ses paramètres : {reason}. Les changements tiennent jusqu'à ce que Hexway redémarre.
+
+[settings.lock]
+set_in_config = Défini dans config.ini
+set_in_config_by_line = Défini dans config.ini : {line}
+one_screen = Un écran garde le sien : {line}
+band = La bande est définie dans config.ini.
+band_by_line = La bande est définie dans config.ini : {line}
+
+[settings.locks]
+line_number = ligne {number}
+none = config.ini ne définit rien.
+
+[settings.help]
+no_config_file = Vous n'avez pas de config.ini. Hexway en lit un dans %APPDATA%\Hexway si vous le créez.
+quit_routine_running = Ses barres se ferment, et Démarrer ne s'ouvre plus tant que vous ne relancez pas Hexway depuis le menu Démarrer de Windows. Une routine est en cours : elle s'arrête, et ce qu'elle a ouvert reste ouvert.
+recording = Appuyez sur le nouveau raccourci. Échap pour annuler.
+language_without_catalog = Hexway n'a pas de traduction pour {tag} : il s'affiche en anglais.
+
+[settings.refusal]
+thickness_range = Saisissez un nombre entier de 16 à 256.
+accent_not_a_colour = Saisissez une couleur au format #RRGGBB.
+accent_too_dark = Trop sombre : elle ne ressortirait pas sur les panneaux.
+accent_unreadable = Le texte serait difficile à lire dessus.
+accent_near_alert = Trop proche du rouge d'alerte.
+
+[settings.band]
+chip_unavailable = {chip} (indisponible ici)
+has_every_chip = Toutes les pastilles sont sur la bande.
+
+[settings.reason]
+unreadable = settings.ini est illisible
+extra_byte_order_mark = settings.ini commence par une marque d'ordre des octets en trop
+line_unreadable = la ligne {line} de settings.ini est illisible
+newer = settings.ini a été enregistré par un Hexway plus récent
+no_appdata = %APPDATA% n'est pas défini
+no_localappdata = %LOCALAPPDATA% n'est pas défini
+read_only = settings.ini est en lecture seule
+section_faulted = sa section, à la ligne {line} de settings.ini, contient une ligne illisible
+value_unwritable = la valeur ne peut pas être écrite
+record_missing = {record} n'est plus dans settings.ini
+file_emptied = settings.ini a été vidé par un autre programme ; le dernier point de sauvegarde non vide est conservé au prochain enregistrement
+
+[settings.folder]
+settings = Paramètres
+backups = Sauvegardes
+config_file = config.ini
+trust = Confiance
+
+[preview]
+title_not_responding = {title} - Ne répond pas
+
+[hive.mode]
+minimizes_others = Réduit les autres
+on_top = Par-dessus
+
+[hive.capture]
+create[one] = Créer ({count})
+create[other] = Créer ({count})
+tick_a_window = Cochez une fenêtre pour en faire une ruche
+heading = Nouvelle ruche à partir des fenêtres ouvertes
+administrator = Tourne en administrateur ; Hexway ne peut pas la déplacer
+not_responding = Ne répond pas
+note = Enregistre la place actuelle de chaque fenêtre cochée. Rien ne bouge.
+
+[name]
+seed_files = Fichiers
+seed_settings = Paramètres
+unavailable = Indisponible
+unnamed_folder = Dossier
+unnamed_routine = Routine
+
+[run]
+opens_app = Ouvre l'application {app}{arguments}
+opens = Ouvre {target}{arguments}
+runs = Lance : {program}{arguments}
+runs_hidden = Lance sans fenêtre : {program}{arguments}
+runs_terminal = Lance dans un terminal : {program}{arguments}
+runs_elevated = Lance en administrateur : {program}{arguments}
+in_folder = {line} (dans {folder})
+action = Action Hexway : {action}
+searches = Cherche "{query}" dans Démarrer
+cannot_open = impossible d'ouvrir : {target}
+no_action = Hexway n'a pas d'action "{action}"
+search_in_routine = une recherche ouvre Démarrer avec sa requête, donc une routine n'en lance pas
+command_gone = {command} n'existe plus
+search_label = recherche {query}
+
+[command.line]
+runs = Lance : {line}
+runs_hidden = Lance sans fenêtre : {line}
+action = Action Hexway
+
+[routine]
+starting = Démarrage...
+waiting = Attente de {time}
+placing = mise en place de {step}
+waiting_window = attente d'une fenêtre ({time})
+waiting_for = attente de {step} ({time})
+paused = {name} en pause à l'étape {at} sur {steps} : {reason}.
+stopped.opened_reason = Arrêtée à l'étape {at} sur {steps} : {reason} ; ce qui s'est ouvert reste ouvert.
+stopped.nothing_reason = Arrêtée à l'étape {at} sur {steps} : {reason} ; rien n'a été ouvert.
+stopped.opened = Arrêtée à l'étape {at} sur {steps} ; ce qui s'est ouvert reste ouvert.
+stopped.nothing = Arrêtée à l'étape {at} sur {steps} ; rien n'a été ouvert.
+declined = la demande d'administrateur a été refusée
+exit_code = L'étape {step} s'est terminée avec le code {code}
+no_start = {step} n'a pas démarré en {time}
+no_window = {step} n'a pas ouvert de fenêtre en {time}
+no_window_open_one = {step} n'a pas ouvert de fenêtre en {time} ; une fenêtre déjà ouverte a peut-être servi
+place_timeout = {step} n'a pas répondu à temps, sa fenêtre n'a donc pas été placée
+main_screen[one] = {count} fenêtre est allée sur l'écran principal : l'écran {screen} n'est pas branché
+main_screen[other] = {count} fenêtres sont allées sur l'écran principal : l'écran {screen} n'est pas branché
+done = Terminé
+done_notes = Terminé ; {notes}.
+line.no_steps = Aucune étape
+line.steps[one] = {count} étape : {steps}
+line.steps[other] = {count} étapes : {steps}
+line.wait = attente de {time}
+
+[run_chip]
+retry = Réessayer
+skip = Passer
+stop = Arrêter
+
+[launch]
+not_found = introuvable
+denied = l'accès a été refusé
+no_app = aucune application n'est définie pour l'ouvrir
+error = impossible de le démarrer (erreur {code})
+step_failed = {step} : {reason}
+command_failed = Échec de {name} : {reason}.
+ended_with_code = terminé avec le code {code}
+
+[place]
+closed = La fenêtre de {step} s'est fermée avant d'être placée
+administrator = La fenêtre de {step} tourne en administrateur, l'application l'a donc placée elle-même
+not_responding = La fenêtre de {step} ne répond pas, elle n'a donc pas été placée
+being_moved = La fenêtre de {step} était en cours de déplacement, elle reste où vous l'avez mise
+no_screen_read = La fenêtre de {step} n'a pas été placée : aucun écran n'a pu être lu
+no_arranger = La fenêtre de {step} n'a pas été placée : l'arrangeur ne tourne pas
+not_moved = La fenêtre de {step} n'a pas pu être déplacée
+unmoved = La fenêtre de {step} n'a pas bougé, elle garde sa propre place
+screen_gone = La fenêtre de {step} n'a pas été placée : son écran a disparu
+
+[trust]
+title = Lancer {name} ?
+intro = Voici tout ce qui sera fait, dans l'ordre :
+intro_new = C'est nouveau ou modifié sur ce PC. Voici tout ce qui sera fait, dans l'ordre :
+changed = Cela a changé pendant la question ; rien n'a été lancé.
+button.trust = Faire confiance
+button.run_once = Entrée : Lancer une fois
+button.run_all = Entrée : Tout lancer
+cue.more_to_trust = Étapes {first} à {last} sur {steps}, la suite plus bas ; lisez tout pour faire confiance
+cue.more = Étapes {first} à {last} sur {steps}, la suite plus bas
+cue.end = Étapes {first} à {last} sur {steps}, fin
+step.command = {name} : {line}
+step.command_gone = {command}, qui n'existe plus
+step.waits = Attend {time}
+step.hive = Active la ruche {hive}
+step.uses_open = {line} ; utilise la fenêtre ouverte s'il y en a une
+step.opens = Ouvre {target}
+step.opens_elevated = Ouvre {target} en administrateur
+step.expanded = {line} [ici : {expanded}]
+
+[bar.history]
+reorder_pins = Réordonner les épingles
+
+[arranger]
+the_window = inconnue
+refused_minimize = L'application {window} tourne en administrateur : réduisez sa fenêtre vous-même.
+refused_close = L'application {window} tourne en administrateur : fermez sa fenêtre vous-même.
+hung_minimize = L'application {window} ne répond pas : sa fenêtre sera réduite si elle se rétablit.
+hung_close = L'application {window} ne répond pas : sa fenêtre sera fermée si elle se rétablit.
+no_response = L'application {window} n'a pas répondu ; elle tourne peut-être en administrateur.
+
+[hive]
+suggested_name = Ruche
+
+[hive.line]
+put_back_name = Remettre en place
+a_window = sans titre
+nothing_to_put_back = Rien à remettre en place
+no_windows_yet = {hive} : aucune fenêtre pour l'instant
+all_closed[=1] = {hive} : sa seule fenêtre est fermée
+all_closed[one] = {hive} : {count} fenêtre fermée
+all_closed[other] = {hive} : ses {count} fenêtres sont fermées
+away[one] = {count} fenêtre prévue pour un écran non branché
+away[other] = {count} fenêtres prévues pour un écran non branché
+minimized[one] = {count} fenêtre réduite
+minimized[other] = {count} fenêtres réduites
+skipped_administrator = La fenêtre {window} est ignorée : elle tourne en administrateur
+skipped_not_responding = La fenêtre {window} est ignorée : elle ne répond pas
+skipped_other_desktop = La fenêtre {window} est ignorée : elle est sur un autre bureau
+ended = {hive} : {notes}
+stopped = {hive} : interruption ; {why}
+created[one] = Ruche {hive} créée avec {count} fenêtre.
+created[other] = Ruche {hive} créée avec {count} fenêtres.
+added = La fenêtre {window} a été ajoutée à la ruche {hive}.
+removed = La fenêtre {window} a été retirée de la ruche {hive}.
+saved_arrangement = Disposition de la ruche {hive} enregistrée.
+saved = Ruche {hive} enregistrée.
+deleted = Ruche {hive} supprimée. Ses fenêtres n'ont pas bougé.
+not_deleted = La ruche {hive} n'a pas été supprimée : la routine {routine} l'active.
+not_added = Non ajoutée : {reason}.
+not_saved = Non enregistrée : {reason}.
+not_changed = La ruche n'a pas été modifiée : {reason}.
+not_undone = Non annulé : la barre a changé depuis
+undone = Annulé : {step}.
+undone_kept[one] = Annulé : {step}. {count} modification gardée : elle a changé dans settings.ini depuis.
+undone_kept[other] = Annulé : {step}. {count} modifications gardées : elles ont changé dans settings.ini depuis.
+
+[hive.reason]
+arrangement_unreadable = la disposition de la ruche {hive} pour ces écrans a une ligne qu'Hexway ne sait pas lire (ligne {line})
+
+[hive.stop]
+chose = vous avez choisi {window}
+screens_changed = les écrans ont changé
+not_responding = une fenêtre ne répond pas
+
+[hive.history]
+new = Nouvelle ruche
+add = Ajout à la ruche
+remove = Retrait de la ruche
+save_arrangement = Enregistrement de la disposition
+edit = Modification de la ruche
+delete = Suppression de la ruche
+
+[start.search]
+placeholder = Rechercher des applications et des actions
+
+[start.results]
+windows = Fenêtres
+apps = Applications
+commands = Commandes
+routines = Routines
+actions = Actions
+hint_open = Ouvrir
+hint_run = Lancer
+hint_switch = Basculer
+kind_app = Application
+kind_launcher = Lanceur dans config.ini
+kind_action = Action Hexway
+unreadable_step = Une étape est illisible, la routine ne se lance donc pas
+no_matches = Aucun résultat pour "{query}"
+no_matches_hint = Essayez une partie du nom d'une application, ou une action comme Verrouiller
+enter_to_copy = Entrée pour copier
+count[one] = {count} résultat
+count[other] = {count} résultats
+
+[start.footer]
+select = choisir
+open = ouvrir
+close = fermer
+
+[start.page]
+number = Page {number}
+console = PAGE {number}
+console_named = PAGE {number} // {name}
+
+[start.home]
+all_apps = Toutes les applications
+pinned = Épinglées
+empty_page = Cette page est vide
+empty_page_hint = Glissez ici des applications depuis Toutes les applications, ou appuyez sur Modifier
+edit = Modifier
+new_page = Nouvelle page
+
+[start.all_apps]
+loading = Chargement des applications...
+new = Nouveau
+count[one] = {count} application
+count[other] = {count} applications
+
+[start.toolbar]
+done = Terminé
+add_page = Page
+retry = Réessayer
+not_saved = Non enregistré
+not_saved_line = Enregistrement impossible. Vos modifications sont gardées jusqu'à la fermeture de Démarrer.
+saved = Enregistré
+
+[start.tile]
+opens = Ouvre {target}
+line_action = Action Hexway
+line_launcher = Lanceur dans config.ini
+line_command = Commande rapide
+line_routine = Routine
+not_installed = Non installée
+not_found = Introuvable
+drive_unavailable = Lecteur indisponible
+windows[one] = {count} fenêtre
+windows[other] = {count} fenêtres
+
+[start.size_name]
+small = petite
+medium = moyenne
+wide = large
+large = grande
+
+[start.edit]
+move = déplacement de {name}
+move_into = déplacement de {name} dans {folder}
+make_folder = dossier de {target} et {dragged}
+unpin = désépinglage de {name}
+resize = taille de {name} : {size}
+rename = renommage de {name}
+change_look = apparence de {name}
+rename_page = renommage de la page {page}
+add_page = ajout d'une page
+move_page = déplacement de la page {from} en {to}
+pin = épinglage de {name}
+remove_empty_pages = retrait des pages vides
+delete_page = suppression de la page {page}
+folder_from_tiles[one] = {count} vignette mise dans un dossier
+folder_from_tiles[other] = {count} vignettes mises dans un dossier
+reset = réinitialisation de Démarrer
+
+[start.said]
+added_to = La vignette {name} a été ajoutée au dossier {folder}.
+made_folder_of = Dossier créé avec {target} et {dragged}.
+unpinned_folder[=1] = Dossier {name} et son application désépinglés.
+unpinned_folder[one] = Dossier {name} désépinglé, avec {count} application.
+unpinned_folder[other] = Dossier {name} et ses {count} applications désépinglés.
+unpinned = Vignette {name} désépinglée.
+pinned_to = Vignette {name} épinglée à la page {page}.
+launchers_moved = Ses vignettes de config.ini sont passées à la première page.
+deleted_page = Page {page} supprimée.
+made_folder_from_tiles[one] = Dossier créé avec {count} vignette.
+made_folder_from_tiles[other] = Dossier créé avec {count} vignettes.
+folder_became = Le dossier {folder} est devenu {into}.
+moved_to_page = La vignette {name} est passée à la page {page}.
+moved_with_others[one] = La vignette {name} et {count} autre sont passées à la page {page}.
+moved_with_others[other] = La vignette {name} et {count} autres sont passées à la page {page}.
+reset = Démarrer a été réinitialisé.
+
+[start.refusal]
+stale = Démarrer a changé entre-temps ; rien n'a été déplacé.
+locked = Cette vignette est définie dans config.ini ; elle reste telle quelle.
+last_page = La dernière page ne peut pas être supprimée.
+not_changed = Impossible de modifier Démarrer : {reason}.
+
+[start.history]
+undid = Annulé : {step}.
+redid = Rétabli : {step}.
+kept[one] = {count} modification gardée : elle a changé dans settings.ini depuis.
+kept[other] = {count} modifications gardées : elles ont changé dans settings.ini depuis.
+
+[start.menu]
+open = Ouvrir
+open_folder = Ouvrir le dossier
+size_small = Petite
+size_medium = Moyenne
+size_wide = Large
+size_large = Grande
+icon_and_image = Icône et image...
+rename = Renommer
+picked_into_folder = Mettre les vignettes choisies dans un dossier
+remove_from_folder = Retirer du dossier
+unpin_from_start = Désépingler de Démarrer
+unpin_folder = Désépingler le dossier
+set_in_launcher = Défini dans config.ini {section}
+set_in_start_section = Défini dans config.ini [start]
+open_file_location = Ouvrir l'emplacement du fichier
+run_as_administrator = Exécuter en tant qu'administrateur
+add_a_page = Ajouter une page
+delete_page = Supprimer la page
+reset_layout = Réinitialiser la disposition de Démarrer
+lock_layout = Verrouiller la disposition de Démarrer
+done_editing = Terminer la modification
+edit_start = Modifier Démarrer
+
+[start.confirm]
+unpin_verb = Désépingler
+delete_verb = Supprimer
+reset_verb = Réinitialiser
+unpin_folder[=1] = Désépingler le dossier et son application ?
+unpin_folder[one] = Désépingler le dossier et {count} application ?
+unpin_folder[other] = Désépingler le dossier et ses {count} applications ?
+delete_page = Supprimer cette page et ses vignettes ?
+reset_layout = Rétablir toutes les pages par défaut ?
+
+[picker]
+title = Icône : {name}
+reset = Réinitialiser
+done = Terminé
+help = S'applique tout de suite. Ctrl+Z annule ; Échap remet en place.
+help_short = Ctrl+Z annule ; Échap remet en place.
+help_shortest = Échap remet en place.
+tab.glyphs = Glyphes
+tab.image = Image
+tab.recent = Récents
+letters = Lettres
+plate = FOND
+no_plate = Aucun
+nothing_picked = Rien de choisi pour l'instant.
+shape.as_is = Telle quelle
+shape.rounded = Arrondie
+shape.hexagon = Hexagone
+shape.circle = Cercle
+preparing = Préparation de l'image
+from_this_pc = Une image de ce PC
+choose_file = Choisir un fichier...
+limits = PNG, JPG, BMP, ICO ou GIF (sa première image), moins de 20 Mo et 8192 px.
+mode.icon = Icône
+mode.fill = Remplir
+remove = Retirer
+replace = Remplacer
+zoom = Zoom
+zoom_value = {value} %
+reset_position = Réinitialiser la position
+
+[answer]
+echo = {expression} =
+percent_of = de
+
+[hive.card]
+all_open[=1] = Sa seule fenêtre est ouverte
+all_open[one] = {count} fenêtre ouverte
+all_open[other] = Ses {count} fenêtres sont ouvertes
+detail = {open} - {mode}
+unreadable = Illisible dans settings.ini
+not_open = Pas ouverte
+other_desktop = Sur un autre bureau
+administrator = Tourne en administrateur
+lead = Passe au premier plan
+open_app = Ouvrir {app}
+shift_keep = Maj+clic : garder les autres ouvertes
+shift_minimize = Maj+clic : réduire les autres
+edit = Modifier
+
+[hive.menu]
+bring_forward = Activer
+bring_forward_keep = Activer en gardant les autres ouvertes (Maj+clic)
+bring_forward_minimize = Activer en réduisant les autres (Maj+clic)
+put_back = Remettre en place
+put_windows_back = Remettre les fenêtres en place
+save_arrangement = Enregistrer la disposition
+none_open = Aucune de ses fenêtres n'est ouverte
+edit_hive = Modifier la ruche...
+delete_hive = Supprimer la ruche
+used_by = Utilisée par la routine {routine}
+cannot_move = Tourne en administrateur : Hexway ne peut pas la déplacer
+from_this_window = Nouvelle ruche à partir de cette fenêtre
+from_open_windows = Nouvelle ruche à partir des fenêtres ouvertes...
+remove_from = Retirer de la ruche {hive}
+add_to = Ajouter à la ruche {hive}
+
+[hive.naming]
+done = Terminé
+
+[picture]
+too_large = Ce fichier dépasse 20 Mo.
+empty = Ce fichier est vide.
+too_many_pixels = Cette image dépasse 8192 px de côté.
+needs_codec = Windows a besoin d'une extension du Store pour lire ce format.
+unreadable = Ce fichier n'est pas une image qu'Hexway sait lire.
+not_stored = L'image n'a pas pu être enregistrée : {error}.
+no_dialog = La boîte de dialogue Ouvrir n'a pas pu s'afficher.
+no_folder = Les images n'ont aucun dossier où aller (APPDATA n'est pas défini).
+not_now = Les images ne peuvent pas être lues pour l'instant.
+
+[place.screen]
+left = de gauche
+right = de droite
+above = du haut
+below = du bas
+display = sans nom
+
+[start.folder]
+apps[one] = {count} application
+apps[other] = {count} applications
+
+[picture.dialog]
+title = Choisir une image
+pictures = Images (PNG, JPG, BMP, ICO, GIF)
+all_files = Tous les fichiers

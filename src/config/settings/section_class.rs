@@ -5,7 +5,9 @@
 
 // -- Crate Imports --
 use crate::config::hives::SECTION_HIVES;
-use crate::config::look::{SECTION_CLOCK, SECTION_COLORS, SECTION_LOOK, SECTION_MONITORING, SECTION_START};
+use crate::config::look::{
+    SECTION_CLOCK, SECTION_COLORS, SECTION_LOOK, SECTION_MONITORING, SECTION_REGION, SECTION_START,
+};
 use crate::config::records::is_record_name;
 use crate::config::windows::SECTION_WINDOW_LIST;
 
@@ -25,6 +27,7 @@ pub(super) enum SettingsSection {
     WindowList,
     Hives,
     Clock,
+    Region,
     Monitoring,
     /// A record of any class in the record registry, read by its class's
     /// reader.
@@ -48,6 +51,8 @@ pub(super) fn classify_settings_section(name: &str) -> SettingsSection {
         SettingsSection::Hives
     } else if name.eq_ignore_ascii_case(SECTION_CLOCK) {
         SettingsSection::Clock
+    } else if name.eq_ignore_ascii_case(SECTION_REGION) {
+        SettingsSection::Region
     } else if name.eq_ignore_ascii_case(SECTION_MONITORING) {
         SettingsSection::Monitoring
     } else if is_record_name(name) {

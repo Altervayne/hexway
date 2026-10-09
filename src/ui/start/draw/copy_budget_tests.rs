@@ -1,0 +1,153 @@
+//! Start's words in every language measured with the real fonts: the default
+//! band shows every chip with no "+N" in a shipped language, in both styles;
+//! no menu row is wider than a menu grows; and the ask says why it asks on at
+//! most two lines, its buttons within the dialog, the pseudo-locale included.
+
+// -- Crate Imports --
+use super::home::{CHIP_GAP, LABEL_CAP, chip_width};
+use super::menu_fit::{LABEL_END, LABEL_INSET, PADDING, WIDEST};
+use crate::locale::{Catalog, PSEUDO_TAG, TextKey, offered_languages};
+use crate::render::{RenderDevice, TextStyle};
+use crate::ui::controls::wrap;
+use crate::ui::copy::{builtin_name, console_upper};
+use crate::ui::start::START_SIZE;
+use crate::ui::start::activation::POWER_ROWS;
+use crate::ui::start::ask_layout::{DIALOG_PADDING, DIALOG_WIDTH};
+use crate::ui::start::geometry::SIDE_INSET;
+use crate::ui::start::start_copy::{ASK_CANCEL, ASK_RUN_ALL, ASK_RUN_ONCE, ASK_TRUST};
+use crate::ui::start::start_menu_copy::{
+    ADD_A_PAGE, DELETE_PAGE, DONE_EDITING, EDIT_START, ICON_AND_IMAGE, LOCK_LAYOUT, OPEN,
+    OPEN_FILE_LOCATION, OPEN_FOLDER, PICKED_INTO_FOLDER, PIN_TO_START, REMOVE_FROM_FOLDER, RENAME,
+    RESET_LAYOUT, RUN_AS_ADMINISTRATOR, UNPIN_FOLDER, UNPIN_FROM_START,
+};
+
+/// The band settings.ini starts with.
+const DEFAULT_BAND: [&str; 4] = ["lock", "show_desktop", "snip", "settings"];
+/// Why the ask asks, plainly and for something new.
+const INTRO: TextKey = TextKey::new("trust.intro");
+const INTRO_NEW: TextKey = TextKey::new("trust.intro_new");
+/// The most lines why the ask asks takes.
+const INTRO_LINES: usize = 2;
+
+fn shipped() -> impl Iterator<Item = &'static Catalog> {
+    offered_languages().map(|tag| Catalog::bundled(tag).expect("bundled"))
+}
+
+fn with_pseudo() -> impl Iterator<Item = &'static Catalog> {
+    shipped().chain(Catalog::bundled(PSEUDO_TAG))
+}
+
+#[test]
+fn the_default_band_shows_every_chip_in_both_styles() {
+    let device = RenderDevice::new().expect("a render device");
+    let context = device.text_core().measure_context();
+    let room = START_SIZE.width - SIDE_INSET * 2.0;
+    for catalog in shipped() {
+        for console in [false, true] {
+            let style = if console {
+                TextStyle::Label
+            } else {
+                TextStyle::Caption
+            };
+            let mut used = 0.0;
+            for token in DEFAULT_BAND {
+                let name = catalog.text(builtin_name(token).expect("a built-in"));
+                let label = if console {
+                    console_upper(name)
+                } else {
+                    name.to_owned()
+                };
+                let width = context.measure_text(&label, style).width;
+                assert!(
+                    width <= LABEL_CAP,
+                    "{} {token} {style:?} {label:?} needs {width}, a chip has {LABEL_CAP}",
+                    catalog.tag()
+                );
+                used += chip_width(30.0 + width + 12.0) + CHIP_GAP;
+            }
+            assert!(
+                used - CHIP_GAP <= room,
+                "{} console {console}: the band needs {}, has {room}",
+                catalog.tag(),
+                used - CHIP_GAP
+            );
+        }
+    }
+}
+
+#[test]
+fn every_start_menu_row_fits_a_menu() {
+    let device = RenderDevice::new().expect("a render device");
+    let context = device.text_core().measure_context();
+    let room = WIDEST - PADDING * 2.0 - LABEL_INSET - LABEL_END;
+    let rows = [
+        ADD_A_PAGE,
+        DELETE_PAGE,
+        DONE_EDITING,
+        EDIT_START,
+        ICON_AND_IMAGE,
+        LOCK_LAYOUT,
+        OPEN,
+        OPEN_FILE_LOCATION,
+        OPEN_FOLDER,
+        PICKED_INTO_FOLDER,
+        PIN_TO_START,
+        REMOVE_FROM_FOLDER,
+        RENAME,
+        RESET_LAYOUT,
+        RUN_AS_ADMINISTRATOR,
+        UNPIN_FOLDER,
+        UNPIN_FROM_START,
+    ];
+    let power = POWER_ROWS.iter().map(|(verb, _, _)| *verb);
+    let keys: Vec<TextKey> = rows.into_iter().chain(power).collect();
+    // A row past the cap trims, so the pseudo-locale is not held to it.
+    for catalog in shipped() {
+        for key in &keys {
+            let text = catalog.text(*key);
+            let width = context.measure_text(text, TextStyle::Body).width;
+            assert!(
+                width <= room,
+                "{} {} Body {text:?} needs {width}, a menu row has {room}",
+                catalog.tag(),
+                key.key()
+            );
+        }
+    }
+}
+
+#[test]
+fn the_ask_says_why_on_two_lines_and_its_buttons_fit() {
+    let device = RenderDevice::new().expect("a render device");
+    let context = device.text_core().measure_context();
+    let room = DIALOG_WIDTH - DIALOG_PADDING * 2.0;
+    let body = |text: &str| context.measure_text(text, TextStyle::Body).width;
+    let caption = |text: &str| context.measure_text(text, TextStyle::Caption).width;
+    for catalog in with_pseudo() {
+        for key in [INTRO, INTRO_NEW] {
+            let text = catalog.text(key);
+            let lines = wrap(&body, text, room).len();
+            assert!(
+                lines <= INTRO_LINES,
+                "{} {} {text:?} takes {lines} lines at {room}",
+                catalog.tag(),
+                key.key()
+            );
+        }
+        for buttons in [
+            vec![ASK_CANCEL, ASK_TRUST, ASK_RUN_ONCE],
+            vec![ASK_CANCEL, ASK_RUN_ALL],
+        ] {
+            let needs: f32 = buttons
+                .iter()
+                .map(|key| caption(catalog.text(*key)).ceil() + 16.0 + 8.0)
+                .sum::<f32>()
+                - 8.0;
+            assert!(
+                needs <= room,
+                "{} the ask's buttons need {needs}, have {room}",
+                catalog.tag()
+            );
+        }
+    }
+}

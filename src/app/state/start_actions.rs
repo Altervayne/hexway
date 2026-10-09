@@ -5,6 +5,7 @@
 // -- Crate Imports --
 use super::AppState;
 use crate::config::{SettingKey, resolve_start_layout};
+use crate::locale::Catalog;
 use crate::ui::copy::QUICK_ACTIONS;
 use crate::ui::{StartActionEntry, StartContent};
 
@@ -22,11 +23,12 @@ impl AppState {
             saved_lock.unwrap_or(false)
         };
         StartContent {
+            catalog: self.catalog(),
             layout: resolve_start_layout(
                 self.settings.session.store().start(),
                 &effective.launcher.entries,
             ),
-            actions: build_start_actions(),
+            actions: build_start_actions(self.catalog()),
             style: effective.look.start_style,
             lock_layout,
             lock_layout_in_config,
@@ -37,13 +39,15 @@ impl AppState {
 }
 
 /// The actions results offer, in the order they rank among equals.
-pub(super) fn build_start_actions() -> Vec<StartActionEntry> {
+pub(super) fn build_start_actions(catalog: &Catalog) -> Vec<StartActionEntry> {
     QUICK_ACTIONS
         .iter()
         .map(|copy| StartActionEntry {
-            label: copy.name.to_owned(),
+            label: catalog.text(copy.name).to_owned(),
             action: copy.action,
-            confirm: copy.question.map(str::to_owned),
+            confirm: copy
+                .question
+                .map(|question| catalog.text(question).to_owned()),
         })
         .collect()
 }

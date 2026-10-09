@@ -12,6 +12,7 @@ use crate::render::{
 };
 use crate::ui::glyphs::glyph_tokens::GLYPH_TOKENS;
 use crate::ui::start::Start;
+use crate::ui::start::start_menu_copy::{LETTERS, NO_PLATE, NOTHING_PICKED, PLATE};
 use crate::ui::start::tile_face::{PictureFit, picture_request};
 
 impl Start {
@@ -46,9 +47,15 @@ impl Start {
         }
         let letters_top = top + 4.0 + 3.0 * PITCH;
         let letters = rect(left, letters_top, 96.0, 28.0);
-        self.button(context, palette, letters, "Letters", PickerHit::Letters)?;
+        self.button(
+            context,
+            palette,
+            letters,
+            self.text(LETTERS),
+            PickerHit::Letters,
+        )?;
         context.draw_text(
-            "PLATE",
+            self.text(PLATE),
             TextStyle::Label,
             rect(left, letters_top + 40.0, 120.0, 16.0),
             palette.text_secondary,
@@ -64,7 +71,7 @@ impl Start {
             PickerHit::Plate(0),
         )?;
         context.draw_text(
-            "None",
+            self.text(NO_PLATE),
             TextStyle::Label,
             none,
             palette.text_secondary,
@@ -97,7 +104,7 @@ impl Start {
     ) -> Result<(), RenderError> {
         if self.picker.recent.is_empty() {
             return context.draw_text(
-                "Nothing picked yet.",
+                self.text(NOTHING_PICKED),
                 TextStyle::Caption,
                 rect(left, top + 4.0, 300.0, 20.0),
                 palette.text_tertiary,

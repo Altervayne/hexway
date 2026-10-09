@@ -15,9 +15,11 @@ use std::time::{Duration, Instant};
 use super::AppState;
 use super::launch_serve::StepLaunch;
 use super::routine_plan::{plan_of, work_of};
+use super::run_words::{command_failed, declined};
 use super::timers::ROUTINE_TIMER;
 use crate::app::routine::{Answer, Effect, LaunchReport, StepWork, Ticket};
 use crate::config::TileTarget;
+use crate::ui::copy::Phrase;
 use crate::ui::{RunChipAction, WidgetAction};
 
 /// Why a routine Start shows does not run: the reader set it aside, and
@@ -81,15 +83,17 @@ impl AppState {
     /// A quick command run on its own failed, or its hidden run ended badly:
     /// the chip says so, taking no focus. One that started says nothing.
     pub(super) fn on_command_report(&mut self, label: &str, report: LaunchReport) {
-        let line = match report {
+        let reason = match report {
             LaunchReport::Started | LaunchReport::Watching => return,
-            LaunchReport::Declined => "the administrator prompt was declined".to_owned(),
+            LaunchReport::Declined => declined(),
             LaunchReport::Failed(reason) => reason,
         };
-        eprintln!("hexway: {label} failed: {line}");
+        let english = reason.render(crate::locale::Catalog::english());
+        eprintln!("hexway: {label} failed: {english}");
+        let line = command_failed(label, reason);
         self.runs
             .runner
-            .notify(label, format!("{label} failed: {line}."), Instant::now());
+            .notify(Phrase::verbatim(label), line, Instant::now());
         self.after_runner_input(Vec::new());
     }
 
@@ -121,7 +125,10 @@ impl AppState {
             }
             StepWork::Action(action) => self.dispatch_action(WidgetAction::RunQuickAction(action)),
             StepWork::Wait(_) | StepWork::Hive(_) => {}
-            StepWork::Unavailable(reason) => eprintln!("hexway: {label} did not run: {reason}"),
+            StepWork::Unavailable(reason) => {
+                let reason = reason.render(crate::locale::Catalog::english());
+                eprintln!("hexway: {label} did not run: {reason}");
+            }
         }
     }
 
@@ -176,6 +183,7 @@ impl AppState {
                             watch_exit,
                             timeout,
                         };
+                        let label = label.render(self.catalog());
                         self.request_step_launch(&label, request, step);
                     }
                     Effect::Action { ticket, action } => {

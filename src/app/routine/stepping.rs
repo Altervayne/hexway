@@ -15,6 +15,7 @@ use super::{
 };
 use crate::config::OnFailure;
 use crate::ui::StationState;
+use crate::ui::copy::Phrase;
 
 impl RoutineRunner {
     /// Whether `ticket` is the current attempt and the step is in a phase
@@ -25,11 +26,12 @@ impl RoutineRunner {
             .is_some_and(|run| run.ticket == ticket && expected(&run.phase))
     }
 
-    pub(super) fn current_label(&self) -> String {
+    /// What the chip calls the step under way.
+    pub(super) fn current_label(&self) -> Phrase {
         self.run
             .as_ref()
             .and_then(|run| run.plan.steps.get(run.index))
-            .map_or_else(String::new, |step| step.label.clone())
+            .map_or_else(Phrase::default, |step| step.label.clone())
     }
 
     /// Start the step at the run's index, or end the run past the last.
@@ -110,7 +112,7 @@ impl RoutineRunner {
     }
 
     /// The step failed: pause and ask, skip it, or stop, as it says.
-    pub(super) fn fail(&mut self, reason: String, now: Instant) -> Vec<Effect> {
+    pub(super) fn fail(&mut self, reason: Phrase, now: Instant) -> Vec<Effect> {
         let Some(run) = self.run.as_mut() else {
             return Vec::new();
         };
@@ -138,7 +140,7 @@ impl RoutineRunner {
 
     /// End the run where it is. Steps not yet started never run; what opened
     /// stays open.
-    pub(super) fn end_stopped(&mut self, reason: Option<&str>, failed: bool, now: Instant) {
+    pub(super) fn end_stopped(&mut self, reason: Option<&Phrase>, failed: bool, now: Instant) {
         let Some(run) = self.run.as_mut() else {
             return;
         };

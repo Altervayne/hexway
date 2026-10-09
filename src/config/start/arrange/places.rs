@@ -5,7 +5,9 @@
 // -- Crate Imports --
 use super::operations::{Dissolved, NodePath, find, tree_index};
 use super::tree::{Node, NodeId, TileNode, Tree};
+use super::words::EditSaid;
 use super::{ArrangeRefusal, ItemAddress, PageAddress};
+use crate::config::start::default_name::{DefaultName, ItemName};
 use crate::config::start::target::TileTarget;
 
 // ##########
@@ -87,17 +89,23 @@ pub(super) fn address_of(tree: &Tree, id: &NodeId) -> Option<ItemAddress> {
 }
 
 /// The node at `path` and the name it shows.
-pub(super) fn identity(tree: &Tree, path: NodePath) -> (NodeId, String) {
+pub(super) fn identity(tree: &Tree, path: NodePath) -> (NodeId, ItemName) {
+    let tile_name = |tile: &TileNode| ItemName::of(&tile.shown_name, tile.default_name.as_ref());
     match (&tree.pages[path.page].children[path.child], path.inner) {
         (Node::Folder(folder), Some(inner)) => {
             let tile = &folder.children[inner];
-            (tile.id.clone(), tile.shown_name.clone())
+            (tile.id.clone(), tile_name(tile))
         }
-        (Node::Folder(folder), None) => (
-            folder.id.clone(),
-            folder.name.clone().unwrap_or_else(|| "Folder".to_owned()),
-        ),
-        (Node::Tile(tile), _) => (tile.id.clone(), tile.shown_name.clone()),
+        (Node::Folder(folder), None) => (folder.id.clone(), folder_name(folder.name.as_deref())),
+        (Node::Tile(tile), _) => (tile.id.clone(), tile_name(tile)),
+    }
+}
+
+/// A folder's own name, or the one Hexway words for a folder with none.
+pub(super) fn folder_name(name: Option<&str>) -> ItemName {
+    match name {
+        Some(name) => ItemName::Own(name.to_owned()),
+        None => ItemName::Default(DefaultName::UnnamedFolder),
     }
 }
 
@@ -117,23 +125,24 @@ pub(super) fn locks(tree: &Tree, path: NodePath) -> bool {
 /// the tiles a cascade moved.
 pub(super) fn announce(
     tree: &Tree,
-    said: Option<String>,
+    said: Option<EditSaid>,
     dissolved: Dissolved,
     cascaded: &[(NodeId, usize)],
-) -> Option<String> {
-    let mut parts: Vec<String> = said.into_iter().collect();
+) -> Vec<EditSaid> {
+    let mut parts: Vec<EditSaid> = said.into_iter().collect();
     if let Some((folder, Some(into))) = dissolved {
-        parts.push(format!("The folder {folder} became {into}."));
+        parts.push(EditSaid::FolderBecame { folder, into });
     }
     if let Some((first, page)) = cascaded.first() {
-        let name = find(tree, first).map_or_else(String::new, |path| identity(tree, path).1);
-        let more = match cascaded.len() {
-            1 => String::new(),
-            count => format!(" and {} more", count - 1),
-        };
-        parts.push(format!("{name}{more} moved to page {}.", page + 1));
+        let name =
+            find(tree, first).map_or(ItemName::Own(String::new()), |path| identity(tree, path).1);
+        parts.push(EditSaid::MovedToPage {
+            name,
+            others: cascaded.len() - 1,
+            page: page + 1,
+        });
     }
-    (!parts.is_empty()).then(|| parts.join(" "))
+    parts
 }
 
 /// Name each app tile with no label of its own as the installed app is named.

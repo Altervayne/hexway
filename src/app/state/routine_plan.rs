@@ -10,13 +10,25 @@
 use std::time::Duration;
 
 // -- Crate Imports --
+use super::hive_words::hive_phrase;
 use super::routine_window_plan::{finish_index, window_work};
 use crate::app::routine::{PlannedStep, RunPlan, StepWork};
 use crate::config::{
     CommandRecord, HiveRecord, RoutineRecord, RunWindow, Runnable, StepRun, TileTarget,
 };
+use crate::locale::{Catalog, TemplateKey, TextKey};
 use crate::platform::{InstalledApp, LaunchRequest, LaunchWindow, expand_environment_variables};
 use crate::ui::QuickAction;
+use crate::ui::copy::{Phrase, builtin_name, describe_run, routine_phrase, seconds_phrase};
+
+const CANNOT_OPEN: TemplateKey<1> = TemplateKey::new("run.cannot_open", ["target"]);
+const NO_ACTION: TemplateKey<1> = TemplateKey::new("run.no_action", ["action"]);
+const SEARCH_IN_ROUTINE: TextKey = TextKey::new("run.search_in_routine");
+const COMMAND_GONE: TemplateKey<1> = TemplateKey::new("run.command_gone", ["command"]);
+const SEARCH_LABEL: TemplateKey<1> = TemplateKey::new("run.search_label", ["query"]);
+const WAITING: TemplateKey<1> = TemplateKey::new("routine.waiting", ["time"]);
+/// What a line with a `%VAR%` in it adds: the line as it expands here.
+const EXPANDED: TemplateKey<2> = TemplateKey::new("trust.step.expanded", ["line", "expanded"]);
 
 /// The Hexway action a token names, if this build has it.
 pub(super) fn action_named(token: &str) -> Option<QuickAction> {
@@ -42,7 +54,8 @@ pub(super) fn work_of(run: &Runnable) -> StepWork {
                 TileTarget::App(name) => format!("shell:AppsFolder\\{name}"),
                 TileTarget::Path(path) | TileTarget::Url(path) => path.clone(),
                 other => {
-                    return StepWork::Unavailable(format!("{} cannot be opened", other.to_text()));
+                    let reason = Phrase::new(CANNOT_OPEN).with("target", other.to_text());
+                    return StepWork::Unavailable(reason);
                 }
             };
             StepWork::Launch {
@@ -90,16 +103,14 @@ pub(super) fn work_of(run: &Runnable) -> StepWork {
         }
         Runnable::Action(token) => match action_named(token) {
             Some(action) => StepWork::Action(action),
-            None => StepWork::Unavailable(format!("Hexway has no action '{token}'")),
+            None => StepWork::Unavailable(Phrase::new(NO_ACTION).with("action", token.clone())),
         },
-        Runnable::Search(_) => StepWork::Unavailable(
-            "a search opens Start with its query, so a routine does not run one".to_owned(),
-        ),
+        Runnable::Search(_) => StepWork::Unavailable(Phrase::new(SEARCH_IN_ROUTINE)),
     }
 }
 
 /// A short name for what `run` does: the app, the file or the program.
-pub(super) fn label_of(run: &Runnable, app_name: &dyn Fn(&str) -> Option<String>) -> String {
+pub(super) fn label_of(run: &Runnable, app_name: &dyn Fn(&str) -> Option<String>) -> Phrase {
     let last_part = |text: &str| {
         let trimmed = text.trim_end_matches(['\\', '/']);
         trimmed
@@ -108,7 +119,7 @@ pub(super) fn label_of(run: &Runnable, app_name: &dyn Fn(&str) -> Option<String>
             .unwrap_or(trimmed)
             .to_owned()
     };
-    match run {
+    let label = match run {
         Runnable::Open {
             target: TileTarget::App(name),
             ..
@@ -125,30 +136,41 @@ pub(super) fn label_of(run: &Runnable, app_name: &dyn Fn(&str) -> Option<String>
         }
         Runnable::Open { target, .. } => last_part(&target.to_text()),
         Runnable::Run { program, .. } => last_part(program),
-        Runnable::Action(token) => token.replace('_', " "),
-        Runnable::Search(query) => format!("search {query}"),
-    }
+        Runnable::Action(token) => match builtin_name(token) {
+            Some(name) => return Phrase::new(name),
+            None => token.replace('_', " "),
+        },
+        Runnable::Search(query) => return Phrase::new(SEARCH_LABEL).with("query", query.clone()),
+    };
+    Phrase::verbatim(label)
 }
 
 /// The full line of what `run` does, with every `%VAR%` it holds also shown
 /// expanded.
-pub(super) fn ask_line_of(run: &Runnable) -> String {
-    let line = run.describe();
-    let expanded = expand_environment_variables(&line);
-    if expanded == line {
+pub(super) fn ask_line_of(run: &Runnable, catalog: &Catalog) -> String {
+    let line = describe_run(run, catalog);
+    let expanding = line.clone();
+    with_expansion(line, &expanding, catalog)
+}
+
+/// `line`, followed by what `expanding` expands to here when it holds a
+/// `%VAR%`.
+pub(super) fn with_expansion(line: String, expanding: &str, catalog: &Catalog) -> String {
+    let expanded = expand_environment_variables(expanding);
+    if expanded == expanding {
         line
     } else {
-        format!("{line} [here: {expanded}]")
+        catalog.fill(EXPANDED, [&line, &expanded])
     }
 }
 
 /// The name a hive step shows: the hive's own, or its section when the hive
 /// is gone.
-pub(super) fn hive_step_name(hives: &[HiveRecord], id: &str) -> String {
-    hives
-        .iter()
-        .find(|hive| hive.id == id)
-        .map_or_else(|| format!("hive.{id}"), |hive| hive.shown_name().to_owned())
+pub(super) fn hive_step_name(hives: &[HiveRecord], id: &str) -> Phrase {
+    hives.iter().find(|hive| hive.id == id).map_or_else(
+        || Phrase::verbatim(format!("hive.{id}")),
+        |hive| hive_phrase(hive.name.as_deref()),
+    )
 }
 
 /// The plan of a usable routine. A command step runs the command it names; a
@@ -176,14 +198,17 @@ pub(super) fn plan_of(
             let (label, work) = match &step.run {
                 StepRun::Do(run) => (label_of(run, app_name), work_of(run)),
                 StepRun::Command(id) => match command(id) {
-                    Some(command) => (command.name.clone(), work_of(&command.run)),
+                    Some(command) => (Phrase::verbatim(&command.name), work_of(&command.run)),
                     None => (
-                        format!("command.{id}"),
-                        StepWork::Unavailable(format!("command.{id} is gone")),
+                        Phrase::verbatim(format!("command.{id}")),
+                        StepWork::Unavailable(
+                            Phrase::new(COMMAND_GONE).with("command", format!("command.{id}")),
+                        ),
                     ),
                 },
                 StepRun::Wait(milliseconds) => (
-                    format!("Waiting {}", seconds_text(*milliseconds)),
+                    Phrase::new(WAITING)
+                        .with_phrase("time", seconds_phrase(u64::from(*milliseconds))),
                     StepWork::Wait(Duration::from_millis(u64::from(*milliseconds))),
                 ),
                 StepRun::Hive(id) => (hive_step_name(hives, id), StepWork::Hive(id.clone())),
@@ -199,19 +224,8 @@ pub(super) fn plan_of(
         .collect();
     Some(RunPlan {
         routine: routine.id.clone(),
-        name: routine.name.clone(),
+        name: routine_phrase(&routine.name),
         steps,
         finish_on: finish_index(routine),
     })
-}
-
-/// A wait as it reads, to the tenth of a second and never rounded up: "2 s",
-/// "2.5 s", "0.1 s", and "under 0.1 s" for anything shorter but not none.
-pub(super) fn seconds_text(milliseconds: u32) -> String {
-    let tenths = milliseconds / 100;
-    match (tenths, tenths % 10) {
-        (0, _) if milliseconds > 0 => "under 0.1 s".to_owned(),
-        (_, 0) => format!("{} s", tenths / 10),
-        (_, tenth) => format!("{}.{tenth} s", tenths / 10),
-    }
 }

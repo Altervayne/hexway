@@ -12,11 +12,12 @@
 // -- Crate Imports --
 use super::AppState;
 use super::hive_state::{LineUndo, SwitchUnderWay};
+use super::hive_words::{NOTHING_TO_PUT_BACK, PUT_BACK_NAME, skip_note};
 use crate::app::arranger_jobs::ArrangeJob;
 use crate::app::hives::hive_steps::HiveStep;
 use crate::app::hives::put_back::{PutBackRecord, Return, replay_plan};
-use crate::app::hives::switch_members::skip_note;
 use crate::platform::{ForeignWindow, PlaceFrame, PlaceState, PlaceTarget, snapshot_windows};
+use crate::ui::copy::Phrase;
 
 impl AppState {
     /// Put back the desktop as the newest switch found it. Call only while
@@ -31,7 +32,7 @@ impl AppState {
     fn put_record_back(&mut self, record: Option<PutBackRecord>) {
         self.on_windows_changed();
         let Some(record) = record else {
-            self.note_hive_line("Nothing to put back".to_owned(), None);
+            self.note_hive_line(Phrase::new(NOTHING_TO_PUT_BACK), None);
             return;
         };
         self.reconcile_windows();
@@ -48,7 +49,7 @@ impl AppState {
         }
         let mut switch = SwitchUnderWay {
             hive: None,
-            name: "Put back".to_owned(),
+            name: Phrase::new(PUT_BACK_NAME),
             number,
             windows: record
                 .windows
@@ -60,7 +61,7 @@ impl AppState {
         for (window, skip) in &plan.skipped {
             switch
                 .notes
-                .push(skip_note(&self.window_title(*window), *skip));
+                .push(skip_note(self.window_title(*window), *skip));
         }
         let mut steps: Vec<(ForeignWindow, HiveStep)> = Vec::new();
         for (window, back) in &plan.returns {

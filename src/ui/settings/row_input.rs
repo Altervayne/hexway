@@ -38,6 +38,14 @@ impl SettingsView {
                 SettingsOutcome::redraw(true)
             }
             Target::Segment(RowId::Thickness, 3) => self.begin_field(Some(RowId::Thickness)),
+            Target::Segment(RowId::Language, index) => {
+                match super::language_row::language_edit(&self.model, index, self.catalog) {
+                    Some((edits, label)) => {
+                        self.commit_edits((edits, label), Some(RowId::Language))
+                    }
+                    None => SettingsOutcome::redraw(true),
+                }
+            }
             Target::Segment(row, index) => match option_edits(&self.model, row, index) {
                 Some((edits, label)) => self.commit_edits((edits, label), Some(row)),
                 None => SettingsOutcome::redraw(true),
@@ -49,7 +57,7 @@ impl SettingsView {
             Target::Swatch(index) => match super::row_extras::ACCENTS.get(index) {
                 Some((accent, _, name)) if self.chosen_swatch() != index => {
                     let edit = Edit::Accent(AccentSeed::Curated(*accent));
-                    let label = choice_step(copy::ACCENT.label).with_copy("choice", name);
+                    let label = choice_step(copy::ACCENT_STEP).with_copy("choice", *name);
                     self.commit_edits((vec![edit], label), Some(RowId::Accent))
                 }
                 Some(_) => SettingsOutcome::unchanged(),
@@ -57,10 +65,9 @@ impl SettingsView {
             },
             Target::Field(row) => self.begin_field(Some(row)),
             Target::Reset(row) => {
-                match spec_of(row).and_then(|spec| spec.key.map(|key| (spec, key))) {
-                    Some((spec, key)) => act(SettingsAction::Reset {
-                        label: Phrase::new(copy::STEP_RESET_SETTING)
-                            .with_copy("setting", spec.label),
+                match spec_of(row).and_then(|spec| Some((spec.step?, spec.key?))) {
+                    Some((step, key)) => act(SettingsAction::Reset {
+                        label: Phrase::new(copy::STEP_RESET_SETTING).with_copy("setting", step),
                         key,
                     }),
                     None => SettingsOutcome::unchanged(),

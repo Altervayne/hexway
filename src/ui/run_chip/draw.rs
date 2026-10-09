@@ -8,13 +8,14 @@
 use super::buttons::{inset, row};
 use super::chip::{BUTTON_PADDING, GAP, HEIGHT, MARGIN, PAUSE_BUTTONS, RunChip, UNDO};
 use super::marks::{draw_critical_pip, draw_stations};
-use super::{RunChipAction, RunChipMode};
+use super::{RunChipAction, WordedMode};
 use crate::config::BarStyle;
 use crate::render::theme::Palette;
 use crate::render::{
     Error as RenderError, Fill, LogicalPoint, LogicalRect, RenderContext, Shadow, Shape,
     TextAlignment, TextStyle,
 };
+use crate::ui::copy::seconds_text;
 use crate::ui::glyphs::glyph_set;
 
 /// The station strip's width on the chip.
@@ -31,6 +32,7 @@ impl RunChip {
         let Some(view) = self.view.clone() else {
             return Ok(());
         };
+        let catalog = self.catalog();
         let style = self.style.unwrap_or(BarStyle::Premium);
         let size = context.bar_size();
         let chip = LogicalRect {
@@ -66,7 +68,7 @@ impl RunChip {
         context.outline_shape(&plate, frame)?;
         let center = chip.top + HEIGHT / 2.0;
         match &view.mode {
-            RunChipMode::Running { line } => {
+            WordedMode::Running { line } => {
                 let finish = self.finish();
                 let tile = LogicalRect {
                     left: chip.left + 12.0,
@@ -132,12 +134,12 @@ impl RunChip {
                     TextAlignment::Leading,
                 )?;
             }
-            RunChipMode::Paused {
+            WordedMode::Paused {
                 notice,
                 seconds_left,
             } => {
                 draw_critical_pip(context, palette, chip.left + 12.0, center)?;
-                let seconds = format!("{seconds_left} s");
+                let seconds = seconds_text(seconds_left.saturating_mul(1000), catalog);
                 let seconds_width = context
                     .measure_text(&seconds, TextStyle::Caption)
                     .width
@@ -152,6 +154,7 @@ impl RunChip {
                 )?;
                 let mut right = seconds_left_edge - GAP;
                 for (label, action) in PAUSE_BUTTONS.iter().rev() {
+                    let label = catalog.text(*label);
                     let width = context.measure_text(label, TextStyle::Caption).width.ceil()
                         + BUTTON_PADDING * 2.0;
                     let bounds = LogicalRect {
@@ -171,7 +174,7 @@ impl RunChip {
                     TextAlignment::Leading,
                 )?;
             }
-            RunChipMode::Ended { line, failed, undo } => {
+            WordedMode::Ended { line, failed, undo } => {
                 let mut left = chip.left + 12.0;
                 if *failed {
                     draw_critical_pip(context, palette, left, center)?;
@@ -185,7 +188,11 @@ impl RunChip {
                     Some(RunChipAction::Close),
                 )?;
                 if *undo {
-                    let width = context.measure_text(UNDO, TextStyle::Caption).width.ceil()
+                    let undo_label = catalog.text(UNDO);
+                    let width = context
+                        .measure_text(undo_label, TextStyle::Caption)
+                        .width
+                        .ceil()
                         + BUTTON_PADDING * 2.0;
                     let bounds = LogicalRect {
                         left: right - GAP - width,
@@ -193,7 +200,7 @@ impl RunChip {
                         right: right - GAP,
                         bottom: center + 12.0,
                     };
-                    self.text_button(context, palette, bounds, UNDO, RunChipAction::Undo)?;
+                    self.text_button(context, palette, bounds, undo_label, RunChipAction::Undo)?;
                     right = bounds.left;
                 }
                 context.draw_text(

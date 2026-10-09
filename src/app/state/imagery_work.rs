@@ -11,11 +11,13 @@ use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
 
 // -- Crate Imports --
+use super::picture_words::{not_stored, refusal_phrase};
 use crate::config::{image_file, store_image};
 use crate::platform::{
-    ForeignWindow, IconPass, IconResult, IconSource, PictureFit, PictureRefusal, decode_picture,
-    import_picture, shell_icon, window_icon,
+    ForeignWindow, IconPass, IconResult, IconSource, PictureFit, decode_picture, import_picture,
+    shell_icon, window_icon,
 };
+use crate::ui::copy::Phrase;
 use crate::ui::{IconOf, PictureFit as ShownFit};
 
 /// One piece of work for the worker.
@@ -51,7 +53,7 @@ pub(in crate::app) struct ImageryJob {
 pub(in crate::app) enum ImageryResult {
     Pixels(IconResult),
     /// A stored picture's bare name, or why the picture was refused.
-    Imported(Result<String, String>),
+    Imported(Result<String, Phrase>),
 }
 
 /// A job and what came of it.
@@ -82,10 +84,9 @@ pub(in crate::app) fn serve(job: ImageryJob, _: &AtomicBool) -> ImageryOutcome {
             longest_side,
         } => ImageryResult::Imported(
             import_picture(path, *longest_side)
-                .map_err(refusal_text)
+                .map_err(refusal_phrase)
                 .and_then(|png| {
-                    store_image(folder, &png)
-                        .map_err(|error| format!("The picture could not be stored: {error}."))
+                    store_image(folder, &png).map_err(|error| not_stored(error.to_string()))
                 }),
         ),
     };
@@ -133,17 +134,4 @@ pub(in crate::app) fn work_of(
             },
         },
     })
-}
-
-/// What the picker says when a picture is refused.
-fn refusal_text(refusal: PictureRefusal) -> String {
-    match refusal {
-        PictureRefusal::TooLarge => "That file is over 20 MB.".to_owned(),
-        PictureRefusal::Empty => "That file is empty.".to_owned(),
-        PictureRefusal::TooManyPixels => "That picture is over 8192 px on a side.".to_owned(),
-        PictureRefusal::NeedsCodec => {
-            "Windows needs an extension from the Store to read that format.".to_owned()
-        }
-        PictureRefusal::Unreadable => "That file is not a picture Hexway can read.".to_owned(),
-    }
 }

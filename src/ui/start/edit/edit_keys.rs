@@ -7,6 +7,7 @@
 //! menu does those. The name field takes its keys while it is open.
 
 // -- Crate Imports --
+use super::super::start_menu_copy::UNPIN_FOLDER;
 use super::super::{Start, StartAction, StartKey, StartModifiers, StartOutcome, Target};
 use super::NameSubject;
 use crate::config::{LayoutEdit, StartItem, TileSize};
@@ -204,7 +205,7 @@ impl Start {
                 .as_ref()?
                 .rows
                 .iter()
-                .position(|row| row.label == "Unpin folder")?;
+                .position(|row| row.label == self.text(UNPIN_FOLDER))?;
             if let Some(menu) = self.arrange.menu.as_mut() {
                 menu.selected = Some(unpin);
             }

@@ -1,0 +1,1333 @@
+# Hexway's text in English: the reference catalog. Every key is defined here first.
+# The comment lines directly above a key are the note translators read with it; a
+# note says where the text shows and what each placeholder holds.
+# A space before : ; ! or ? in a catalog with french spacing becomes a no-break space
+# when the catalog loads; write it as a plain space.
+
+[catalog]
+language = en
+name = English
+plural = one
+decimal = .
+group = none
+spacing = plain
+
+[common]
+# The settings window's name: its title, its button on the bar, the menu row
+# that opens it, and Start's result for it.
+hexway_settings = Hexway settings
+# A menu row, and a row under an app on a Wide bar, that opens another window
+# of the app.
+new_window = New window
+# The button that takes back the change a line just announced.
+undo = Undo
+# An inline confirm's button that does it. {verb}: what it does, a confirm's
+# own verb ("Reset", "Quit Hexway").
+confirm_yes = Enter: {verb}
+# An inline confirm's button that backs out.
+confirm_no = Esc: Cancel
+# A confirm's button that backs out.
+cancel = Cancel
+# The button that walks forward again a change just taken back.
+redo = Redo
+# A length of time in seconds. {value}: the number of seconds, to a tenth.
+seconds = {value} s
+# A length of time shorter than a tenth of a second but not none.
+under_a_tenth = under 0.1 s
+# Two sentences one after the other. {first}: the first; {next}: the next.
+sentences = {first} {next}
+# Two items of a list, as a routine's steps are listed in Start. {first}: the
+# items so far; {next}: the next one.
+list = {first}, {next}
+# Two notes of a chip line one after the other. {first}: the notes so far;
+# {next}: the next one.
+notes = {first}; {next}
+
+[key]
+# Key names as keycaps and chords show them. A chord joins them with "+".
+ctrl = Ctrl
+alt = Alt
+shift = Shift
+win = Win
+space = Space
+escape = Esc
+enter = Enter
+# The keycap that says the arrow keys move the selection.
+up_down = Up Down
+# A function key. {number}: 1 to 24.
+function = F{number}
+
+[action]
+# Hexway's own actions as Start's results name them.
+lock = Lock
+show_desktop = Show desktop
+snip = Snip
+windows_settings = Windows Settings
+# The person's own config.ini, opened in their editor. A file name.
+config_file = config.ini
+sign_out = Sign out
+restart = Restart
+shut_down = Shut down
+# The questions the power menu's inline confirm asks.
+sign_out_question = Sign out?
+restart_question = Restart?
+shut_down_question = Shut down?
+
+[builtin]
+# Hexway's actions as a band chip or a tile names them: short, since a chip's
+# room is short.
+lock = Lock
+show_desktop = Show desktop
+snip = Snip
+# The Windows Settings app.
+settings = Settings
+# The person's own config.ini. A file name.
+hexway_config = config.ini
+hexway_settings = Hexway settings
+sign_out = Sign out
+restart = Restart
+shut_down = Shut down
+
+[bar_menu]
+# The bar's own menu.
+task_manager = Task Manager
+
+[window_menu]
+# A window's menu: closes the one window it lists.
+close_window = Close window
+pin_to_bar = Pin to bar
+unpin_from_bar = Unpin from bar
+pin_to_start = Pin to Start
+# Closes every window the menu listed. {count}: how many, two or more.
+close_all[one] = Close all {count} windows
+close_all[other] = Close all {count} windows
+# The question closing them all asks first. {count}: how many, two or more;
+# {name}: the app's name.
+close_all_question[one] = Close all {count} {name} windows? Apps may ask to save first.
+close_all_question[other] = Close all {count} {name} windows? Apps may ask to save first.
+# The confirm's button that closes them all.
+close_all_button = Close all
+# Under a close row that cannot act: its one window runs as administrator.
+administrator_only = Runs as administrator: close it from its own window
+# Under a close row whose windows run as administrator. {count}: how many.
+administrator_some[one] = One runs as administrator: close it from its own window
+administrator_some[other] = {count} run as administrator: close them from their own windows
+
+[window_list]
+# After a hung window's title on its button.
+not_responding = Not responding
+# Beside an app in the overflow list that wants attention.
+wants_you = wants you
+# The ask's name for a pin with no label of its own.
+pinned_app = The pinned app
+
+[hive.row]
+# A Wide bar's hive row, after the hive's name: its windows' state.
+active = active
+# {count}: the hive's windows open now; {all}: how many it has.
+open_of[one] = {count} of {all} open
+open_of[other] = {count} of {all} open
+all_open = all open
+none_open = none open
+
+[hive.stop_reason]
+# Why a hive switch stopped, after the hive's name on the chip.
+quitting = Hexway is quitting
+
+[start_button]
+# The Start button's field on the bar. Fixed slot.
+search = Search
+
+[telemetry]
+# The bar's system status labels. Fixed slots: keep them to three letters.
+cpu = CPU
+ram = RAM
+net = NET
+# A load in its fixed slot. {value}: a whole percentage, or "--" before the first
+# sample. Keep the sign glued: the slot is fixed.
+percent = {value}%
+# The network's received and sent rates. Fixed slot. {rate}: a figure and a unit
+# letter, such as 2.1M.
+received = dn {rate}
+# {rate}: as for received.
+sent = up {rate}
+
+[clock]
+# The date on a docked or island premium bar. Fixed slot.
+# {weekday_short}: clock.weekday_short; {day}: clock.day; {month_short}: clock.month_short.
+date_docked = {weekday_short} {day} {month_short}
+# The date on a Wide bar. {weekday}: clock.weekday; {day}: clock.day; {month}: clock.month.
+date_wide = {weekday} {day} {month}
+# The date on a console bar. Fixed slot. {weekday_console}: clock.weekday_console;
+# {day_padded}, {month_padded}: the day and the month in two digits.
+date_console = {weekday_console} {day_padded}.{month_padded}
+# A slim bar's numeric date. Fixed slot. {day_padded}, {month_padded}: two digits each.
+slim_date = {day_padded}.{month_padded}
+# The day of the month in a date. {count}: the day, 1 to 31.
+day[one] = {count}
+day[other] = {count}
+
+[clock.weekday]
+# Day names, in full, as a Wide bar's date shows them.
+sunday = Sunday
+monday = Monday
+tuesday = Tuesday
+wednesday = Wednesday
+thursday = Thursday
+friday = Friday
+saturday = Saturday
+
+[clock.weekday_short]
+# Short day names, in a docked date and on a slim bar. Fixed slot.
+sunday = Sun
+monday = Mon
+tuesday = Tue
+wednesday = Wed
+thursday = Thu
+friday = Fri
+saturday = Sat
+
+[clock.weekday_console]
+# Short day names in capitals, as the console's date shows them. Fixed slot.
+sunday = SUN
+monday = MON
+tuesday = TUE
+wednesday = WED
+thursday = THU
+friday = FRI
+saturday = SAT
+
+[clock.month]
+# Month names, in full, as a Wide bar's date shows them.
+january = January
+february = February
+march = March
+april = April
+may = May
+june = June
+july = July
+august = August
+september = September
+october = October
+november = November
+december = December
+
+[clock.month_short]
+# Short month names, in a docked date. Fixed slot.
+january = Jan
+february = Feb
+march = Mar
+april = Apr
+may = May
+june = Jun
+july = Jul
+august = Aug
+september = Sep
+october = Oct
+november = Nov
+december = Dec
+
+[settings.page]
+# The settings window's pages, on its rail and as a page's title.
+appearance = Appearance
+bar = Bar
+start = Start
+hives = Hives
+keyboard = Keyboard
+setup = Setup
+about = About
+
+[settings.rail]
+# The search field at the top of the rail.
+find_a_setting = Find a setting
+# The title of the content while a search runs.
+search_title = Search
+
+[settings.search]
+# A search that found nothing. {query}: what the person typed.
+nothing_matches = Nothing matches "{query}". Try edge, hotkey or colour.
+# Where a result lives. {page}: its page; {group}: its group heading.
+result_path = {page} > {group}
+# A result's line. {label}: the row's label, its matched part in bold; {path}:
+# settings.search.result_path, drawn quieter.
+result_label = {label} - {path}
+
+[settings.caption]
+# The caption's Undo and Redo, naming the step each walks. {step}: a step, as
+# settings.step words it.
+undo_step = Undo: {step}
+# {step}: a step, as settings.step words it.
+redo_step = Redo: {step}
+
+[settings.group]
+# Group headings on the pages' cards.
+reset = Reset
+hotkey = Hotkey
+defaults = Defaults
+presets = Presets
+look = Look
+colour = Colour
+size = Size
+motion = Motion
+window_list = Window list
+clock = Clock
+system_status = System status
+start = Start
+behaviour = Behaviour
+band = The band
+hives = Hives
+hexway_hotkeys = Hexway hotkeys
+files = Files
+folders = Folders
+language = Language
+windows_taskbar = The Windows taskbar
+quit = Quit
+
+[settings.row]
+# Each row's label, its help line under it, the words search also finds it by
+# (space-separated, never shown: include the words Windows itself uses for the
+# same thing in this language), and the setting as a step names it inside a
+# sentence ("Undid Thickness to 40.").
+preset.label = Preset
+preset.help = A whole look at once. Settings you changed yourself stay as they are.
+preset.keywords = theme preset corridor bridge dock night shift deep space mono look
+preset.step = Preset
+form.label = Form
+form.help = A full-width docked strip, or islands off the screen edge.
+form.keywords = docked islands floating strip shape
+form.step = Form
+bar_style.label = Bar style
+bar_style.help = Restrained premium, or the all-in console.
+bar_style.keywords = premium console aesthetic sci-fi bar look
+bar_style.step = Bar style
+start_style.label = Start style
+start_style.help = Start, menus and this window, apart from the bar.
+start_style.keywords = premium console start menu flyouts style
+start_style.step = Start style
+hexagon_island.label = Hexagon Start island
+hexagon_island.help = The Start button is a stretched hexagon.
+hexagon_island.keywords = console details hexagon island start button
+hexagon_island.step = Hexagon Start island
+today_hexagon.label = Today as a hexagon
+today_hexagon.help = Today is a filled hexagon in the calendar, not a circle.
+today_hexagon.keywords = console details today calendar hexagon
+today_hexagon.step = Today as a hexagon
+hex_bars.label = Hex-bar indicators
+hex_bars.help = Running and active marks with angled ends.
+hex_bars.keywords = console details indicators marks hex bars running active
+hex_bars.step = Hex-bar indicators
+caps_labels.label = Capital telemetry labels
+caps_labels.help = CPU and RAM labels in small capitals.
+caps_labels.keywords = console details caps capitals telemetry labels
+caps_labels.step = Capital telemetry labels
+query_time.label = Query time in Start
+query_time.help = How long a search took, in Start's footer.
+query_time.keywords = console details query time search footer
+query_time.step = Query time in Start
+accent.label = Accent
+accent.help = Orange is Corridor's own. Every accent keeps the hexagon and the one resting stroke.
+accent.keywords = accent colour color orange cyan theme highlight custom
+accent.step = Accent
+custom_accent.label = Custom accent
+custom_accent.help = A #RRGGBB colour. Refused when text on it would be hard to read, or when it is close to the alert red.
+custom_accent.keywords = custom accent hex colour color picker contrast
+thickness.label = Thickness
+thickness.help = Top and bottom bars. Other takes 16 to 256.
+thickness.keywords = small taskbar size thickness height density compact thin
+thickness.step = Thickness
+width.label = Width
+width.help = Left and right bars. Wide shows each window's title.
+width.keywords = vertical width slim wide side bar
+width.step = Width
+motion.label = Motion
+motion.help = Reduced runs every animation at half its length. Off stops them all.
+motion.keywords = motion animation reduce off accessibility
+motion.step = Motion
+reset_appearance.label = Reset Appearance to defaults
+reset_appearance.keywords = reset appearance defaults
+reset_page.help = Settings set by config.ini stay as they are.
+window_buttons.label = Window buttons
+window_buttons.help = Labels shrink before anything overflows; Adaptive switches to icons when full.
+window_buttons.keywords = window buttons labels icons titles adaptive taskbar combine
+window_buttons.step = Window buttons
+grouping.label = Grouping
+grouping.help = One button per app with a count, or one per window.
+grouping.keywords = combine taskbar buttons grouping group per app per window
+grouping.step = Grouping
+show_pins.label = Pinned apps on the bar
+show_pins.help = Off: pinned apps launch from Start only.
+show_pins.keywords = pinned pin apps bar launch
+show_pins.step = Pinned apps on the bar
+wide_expand.label = Wide bar: windows under their app
+wide_expand.help = Active app only keeps the tree calm.
+wide_expand.keywords = tree expand wide vertical windows titles group
+wide_expand.step = Wide bar: windows under their app
+preview_delay.label = Hover preview delay
+preview_delay.help = How long the pointer rests on a button before its windows' previews show.
+preview_delay.keywords = hover preview delay thumbnail time peek
+preview_delay.step = Hover preview delay
+clock_seconds.label = Show seconds
+clock_seconds.help = Console bars always show them.
+clock_seconds.keywords = clock seconds time
+clock_seconds.step = Show seconds
+sample_interval.label = Sample interval
+sample_interval.help = How often CPU, RAM and the network are read.
+sample_interval.keywords = sample interval telemetry refresh rate cpu ram
+sample_interval.step = Sample interval
+reset_bar.label = Reset Bar to defaults
+reset_bar.keywords = reset bar defaults
+open_start.label = Open Start
+open_start.help = Start opens over this window.
+open_start.keywords = open start show menu
+edit_layout.label = Edit the layout
+edit_layout.help = Tiles, pages and folders are arranged in Start itself.
+edit_layout.keywords = edit start layout tiles pages folders arrange
+lock_layout.label = Lock Start layout
+lock_layout.help = Drags outside edit mode do nothing.
+lock_layout.keywords = lock layout drag tiles
+lock_layout.step = Lock Start layout
+band.label = The band
+band.help = The chips under Start's search row, in order.
+band.keywords = band chips quick commands actions lock snip show desktop
+start_hotkey.label = Open Start
+start_hotkey.help = Toggles Start on the screen of the window in front.
+start_hotkey.keywords = hotkey shortcut keyboard keys start ctrl shift space
+start_hotkey.step = Open Start
+keyboard_start_hotkey.keywords = hotkey shortcut keyboard keys start
+reset_start.label = Reset Start to defaults
+reset_start.help = Your tiles, pages and folders stay. Settings set by config.ini stay too.
+reset_start.keywords = reset start defaults
+hive_mode.label = When a hive comes forward
+hive_mode.help = What happens to the other windows on its screens.
+hive_mode.keywords = hive mode minimize keep open other windows only this on top
+hive_mode.step = When a hive comes forward
+outlines.label = Show where windows land
+outlines.help = Outlines on the screen while a hive's windows move.
+outlines.keywords = hive outlines placement where windows land
+outlines.step = Show where windows land
+member_tabs.label = Show hive colour on member windows
+member_tabs.help = Their buttons wear the hive's tab.
+member_tabs.keywords = hive colour color tab member windows
+member_tabs.step = Show hive colour on member windows
+put_back_hotkey.label = Put windows back
+put_back_hotkey.help = Returns the windows the last hive switch moved.
+put_back_hotkey.keywords = hotkey shortcut keyboard put back windows undo hive
+put_back_hotkey.step = Put windows back
+keyboard_put_back_hotkey.keywords = hotkey shortcut keyboard put back windows
+reset_hives.label = Reset Hives to defaults
+reset_hives.help = Your hives stay. Settings set by config.ini stay too.
+reset_hives.keywords = reset hives defaults
+hive_hotkey.help = Brings the hive forward; pressed again on the active hive, puts its windows back.
+hive_hotkey.keywords = hotkey shortcut keyboard hive bring forward
+config_file.label = config.ini
+config_file.help = Your own file. Hexway reads it and never writes it; what it sets wins and shows a lock.
+config_file.keywords = config.ini ini file hand edit locked open
+locks.label = Set by config.ini
+locks.help = Every setting config.ini sets, with the line that sets it.
+locks.keywords = locked config.ini overrides set by
+backups.label = Backups
+backups.help = Hexway keeps a save point before each save it makes, in its backups folder.
+backups.keywords = backups restore yesterday undo older save points
+reset_all.label = Reset all Hexway settings
+reset_all.help = A backup is taken first. Start's layout, hives and pins stay. Settings set by config.ini stay too.
+reset_all.keywords = reset everything defaults factory all
+folders.label = Folders Hexway uses
+folders.keywords = folders appdata localappdata settings files backups paths
+language.label = Language
+language.help = A language Hexway has no translation for shows in English.
+language.keywords = language translation english french
+language.step = Language
+windows_taskbar.label = The Windows taskbar
+windows_taskbar.help = Hexway runs beside it and changes nothing in Windows.
+windows_taskbar.keywords = windows taskbar settings beside auto-hide
+quit.label = Quit Hexway
+quit.help = Its bars close, and Start no longer opens until you start Hexway again from the Windows Start menu.
+quit.keywords = quit exit close hexway stop
+
+[settings.choice]
+# The options of a row's segmented choice.
+preset.corridor = Corridor
+preset.bridge = Bridge
+preset.dock = Dock
+preset.night_shift = Night shift
+preset.deep_space = Deep space
+preset.mono = Mono
+form.docked = Docked
+form.islands = Islands
+style.premium = Premium
+style.console = Console
+thickness.small = 32
+thickness.medium = 40
+thickness.large = 48
+# Opens a field to type a thickness of one's own.
+thickness.other = Other...
+width.slim = Slim 56
+width.wide = Wide 240
+motion.follow_windows = Follow Windows
+motion.reduced = Reduced
+motion.off = Off
+window_buttons.icons = Icons
+window_buttons.labels = Labels
+window_buttons.adaptive = Adaptive
+grouping.app = One per app
+grouping.window = One per window
+wide_expand.always = Always
+wide_expand.active_app = Active app
+wide_expand.never = Never
+preview_delay.short = 200 ms
+preview_delay.medium = 400 ms
+preview_delay.long = 700 ms
+preview_delay.off = Off
+sample_interval.half_second = 0.5 s
+sample_interval.one_second = 1 s
+sample_interval.two_seconds = 2 s
+sample_interval.five_seconds = 5 s
+hive_mode.minimize_others = Minimize everything else
+hive_mode.keep_others = Keep everything else open
+# The Language row's first choice; the language Windows gives follows it, quieter.
+language.follow_windows = Follow Windows
+
+[settings.button]
+# Buttons rows carry.
+open_start = Open Start
+edit_layout = Edit layout
+open_config_file = Open config.ini
+open_backups = Open the folder
+# Opens a reset's inline confirm.
+reset = Reset...
+windows_taskbar = Open Windows taskbar settings
+quit = Quit Hexway
+change = Change
+clear = Clear
+try_it = Try it
+open = Open
+# Under a refused shortcut that another of Hexway's hotkeys holds: moves it here.
+use_it_here = Use it here instead
+add_to_band = + Add
+
+[settings.confirm]
+# The inline confirms' questions. {page}: a page's name.
+reset_page = Reset {page} to defaults?
+reset_all = Reset every Hexway setting? A backup is taken first.
+quit = Quit Hexway? Its bars close, and Start no longer opens until you start Hexway again.
+quit_routine_running = Quit Hexway? A routine is running: it stops, and what it opened stays open.
+# The verbs on the confirms' buttons, inside common.confirm_yes.
+reset_verb = Reset
+quit_verb = Quit Hexway
+
+[settings.unit]
+# After the field a thickness of one's own is typed in.
+dip = DIP
+
+[settings.accent]
+# The accent swatches' names.
+custom = Custom
+corridor = Corridor
+signal = Signal
+ion = Ion
+verdant = Verdant
+nebula = Nebula
+mono = Mono
+
+[settings.hotkey]
+# The shortcut well while it records, and when a row has no shortcut.
+recording_prompt = Press a shortcut
+none = None
+# Why a recorded shortcut is refused.
+escape_is_windows = Ctrl+Esc and Ctrl+Shift+Esc belong to Windows.
+ends_on_a_key = A shortcut ends on a letter, a digit, an F key or Space.
+win_key_stays = The Win key stays Windows'.
+# {key}: the letter or digit pressed with Ctrl and Alt.
+altgr_character = Ctrl+Alt+{key} types a character on keyboards with AltGr. Try Ctrl+Shift+{key}.
+f12_for_debuggers = F12 is kept for debuggers.
+alt_f4_closes = Alt+F4 closes windows.
+alt_space_menu = Alt+Space opens the window menu.
+# {chord}: the shortcut pressed, written out.
+common_shortcut = {chord} is a shortcut in many apps. Hexway would take it from all of them. Add Shift or Alt.
+# {chord}: the function key pressed, written out.
+function_key_alone = {chord} is a shortcut in many apps. Hexway would take it from all of them. Add Ctrl or Shift.
+# {chord}: the shortcut pressed, written out.
+space_with_one_modifier = {chord} switches input or completes code in many apps. Add Shift or Alt.
+already_this = That is this shortcut already.
+# {chord}: the shortcut pressed; {current}: the row's own shortcut, which stays.
+taken_by_another_app = Another app already uses {chord}. Your shortcut stays {current}.
+# {chord}: the shortcut pressed.
+taken_by_another_app_none = Another app already uses {chord}. This row still has no shortcut.
+# What one of Hexway's hotkeys already does. {chord}: the shortcut pressed.
+held_by_start = {chord} already opens Start.
+# {chord}: the shortcut pressed.
+held_by_put_back = {chord} already puts windows back.
+# {chord}: the shortcut pressed; {hive}: the hive's name.
+held_by_hive = {chord} already brings {hive} forward.
+
+[settings.step]
+# What the history calls a change, in the caption's Undo and on the status line.
+# {setting}: a row's step name (settings.row.*.step); {choice}: the option chosen,
+# a number, or a #RRGGBB colour.
+choice = {setting} to {choice}
+# {setting}: a row's step name.
+on = {setting} on
+# {setting}: a row's step name.
+off = {setting} off
+# {setting}: a row's step name.
+reset_setting = Reset {setting}
+# {page}: a page's name.
+reset_page = Reset {page}
+reset_all = Reset all settings
+# {chip}: a band chip's name.
+band_added = Added {chip} to the band
+# {chip}: a band chip's name.
+band_removed = Removed {chip} from the band
+# {chip}: a band chip's name.
+band_moved = Moved {chip} on the band
+# {hotkey}: the row's step name, or a hive's name; {chord}: the shortcut.
+hotkey_set = {hotkey} hotkey to {chord}
+# {hotkey}: the row's step name, or a hive's name.
+hotkey_cleared = {hotkey} hotkey cleared
+
+[settings.status]
+# The status line at the foot of the window.
+saved = Saved
+# A change, said once it is done. {step}: the change, as settings.step words it.
+done = {step}.
+# One sentence after another on the status line. {first}, {next}: whole sentences.
+then = {first} {next}
+# {step}: the change walked back.
+undid = Undid {step}.
+# {step}: the change made again.
+redid = Redid {step}.
+# Said after an Undo or a Redo. {count}: the changes skipped.
+skipped[one] = 1 change was skipped: it was changed since.
+skipped[other] = {count} changes were skipped: they were changed since.
+still_set_by_config = config.ini still sets this.
+now_set_by_config = config.ini now sets this.
+# {reason}: why, as settings.reason words it.
+not_changed = Not changed: {reason}.
+# {reason}: why, as settings.reason words it.
+not_walked_back = Not walked back: {reason}.
+not_undone_changed_since = Not undone: settings were changed since.
+# {step}: the change made.
+too_large_to_undo = {step}: done, but too large to undo.
+# The band at the top of every page while saving is refused. {reason}: why, as
+# settings.reason words it.
+cannot_save = Hexway cannot save its settings: {reason}. Changes work until Hexway restarts.
+
+[settings.lock]
+# A row's help while config.ini sets its key.
+set_in_config = Set in config.ini
+# {line}: the config.ini line that sets it, as written.
+set_in_config_by_line = Set in config.ini: {line}
+# After a row's help, for a screen whose own section sets it. {line}: that line.
+one_screen = One screen keeps its own: {line}
+band = The band is set in config.ini.
+# {line}: the config.ini line that sets the band.
+band_by_line = The band is set in config.ini: {line}
+
+[settings.locks]
+# The Set by config.ini row's lines. {number}: the line's number in config.ini.
+line_number = line {number}
+none = config.ini sets nothing.
+
+[settings.help]
+# Help that replaces a row's own.
+no_config_file = You have no config.ini. Hexway reads one from %APPDATA%\Hexway if you make it.
+quit_routine_running = Its bars close, and Start no longer opens until you start Hexway again from the Windows Start menu. A routine is running: it stops, and what it opened stays open.
+recording = Press the new shortcut. Esc cancels.
+# The Language row's help while it names a language Hexway has no translation
+# for. {tag}: the language tag as written.
+language_without_catalog = Hexway has no translation for {tag}, so it shows in English.
+
+[settings.refusal]
+# Why a typed value is refused, under its row.
+thickness_range = Type a whole number from 16 to 256.
+accent_not_a_colour = Type a colour as #RRGGBB.
+accent_too_dark = Too dark: it would not stand out from the panels.
+accent_unreadable = Text on it would be hard to read.
+accent_near_alert = Too close to the alert red.
+
+[settings.band]
+# A band chip this build cannot run. {chip}: its name as written.
+chip_unavailable = {chip} (unavailable here)
+has_every_chip = Every chip is on the band.
+
+[settings.reason]
+# Why saving or a change is refused, for a sentence's {reason}; lower case,
+# after a colon.
+unreadable = settings.ini cannot be read
+extra_byte_order_mark = settings.ini starts with an extra byte-order mark
+# {line}: a line number of settings.ini.
+line_unreadable = line {line} of settings.ini cannot be read
+newer = settings.ini was saved by a newer Hexway
+no_appdata = %APPDATA% is not set
+no_localappdata = %LOCALAPPDATA% is not set
+read_only = settings.ini is read-only
+# {line}: the line number of the section's header in settings.ini.
+section_faulted = its section at line {line} of settings.ini has a line Hexway cannot read
+value_unwritable = the value cannot be written
+# {record}: the record's section name, such as hive.h1.
+record_missing = {record} is no longer in settings.ini
+file_emptied = settings.ini was emptied outside Hexway; the last save point that held anything is kept with the next save
+
+[settings.folder]
+# The folders About lists.
+settings = Settings
+backups = Backups
+config_file = config.ini
+trust = Trust
+
+[preview]
+# A hung window's title on its preview card. {title}: the window's title.
+title_not_responding = {title} - Not responding
+
+[hive.mode]
+# The naming popover's two modes: the other windows are minimized, or stay.
+minimizes_others = Minimizes others
+on_top = On top
+
+[hive.capture]
+# The capture panel's button. {count}: the windows ticked.
+create[one] = Create ({count})
+create[other] = Create ({count})
+# Under the button while no window is ticked.
+tick_a_window = Tick a window to make a hive of it
+# The capture panel's heading.
+heading = New hive from open windows
+# Why a window in the panel cannot be ticked.
+administrator = Runs as administrator; Hexway cannot move it
+not_responding = Not responding
+# The note above the panel's buttons.
+note = Saves where each ticked window is now. Nothing moves.
+
+[name]
+# The name Hexway gives the seed tile that opens File Explorer.
+seed_files = Files
+# The name Hexway gives the seed tile that opens the Windows Settings app.
+seed_settings = Settings
+# A tile whose app or target is gone.
+unavailable = Unavailable
+# A folder with no name of its own.
+unnamed_folder = Folder
+# A routine with no name of its own.
+unnamed_routine = Routine
+
+[run]
+# What the trust ask shows for a step that opens an app. {app}: the app's
+# name as written; {arguments}: every argument, each after a space, or nothing.
+opens_app = Opens app {app}{arguments}
+# A step that opens a file, a folder or a link. {target}: the path or link;
+# {arguments}: every argument, each after a space, or nothing.
+opens = Opens {target}{arguments}
+# A step that runs a program. {program}: the program as written; {arguments}:
+# every argument, each after a space, or nothing.
+runs = Runs: {program}{arguments}
+# A step that runs a program with no window. {program}: the program;
+# {arguments}: every argument, each after a space, or nothing.
+runs_hidden = Runs hidden: {program}{arguments}
+# A step that runs a program in a terminal. {program}: the program;
+# {arguments}: every argument, each after a space, or nothing.
+runs_terminal = Runs in a terminal: {program}{arguments}
+# A step that runs a program as administrator. {program}: the program;
+# {arguments}: every argument, each after a space, or nothing.
+runs_elevated = Runs as administrator: {program}{arguments}
+# A run line with the folder it runs in. {line}: the run line; {folder}: the
+# folder as written.
+in_folder = {line} (in {folder})
+# A step that runs one of Hexway's actions. {action}: the action's name.
+action = Hexway action: {action}
+# A step that types a search into Start. {query}: what it types.
+searches = Searches Start for "{query}"
+# Why a routine step cannot run: what it names cannot be opened. {target}:
+# what it names, as written.
+cannot_open = {target} cannot be opened
+# Why a routine step cannot run: no such action. {action}: the action as
+# written.
+no_action = Hexway has no action '{action}'
+# Why a routine step that searches does not run.
+search_in_routine = a search opens Start with its query, so a routine does not run one
+# Why a routine step cannot run: the quick command it names is gone.
+# {command}: the command's section in settings.ini.
+command_gone = {command} is gone
+# What the run chip calls a step that searches. {query}: what it types.
+search_label = search {query}
+
+[command.line]
+# A quick command's line in Start for one that runs a program. {line}: the
+# program and its arguments as written.
+runs = Runs: {line}
+# A quick command's line in Start for one that runs a program with no
+# window. {line}: the program and its arguments as written.
+runs_hidden = Runs hidden: {line}
+# A quick command's line in Start for one that runs a Hexway action.
+action = Hexway action
+
+[routine]
+# The run chip while a routine is about to start.
+starting = Starting...
+# The run chip during a wait, and a wait step's name. {time}: how long, as
+# common.seconds words it.
+waiting = Waiting {time}
+# The run chip while a step's window is put in its place. {step}: the step's
+# name.
+placing = placing {step}
+# The run chip while a step waits for a window. {time}: how long it has
+# waited.
+waiting_window = waiting for a window ({time})
+# The run chip while a step's app is slow to start. {step}: the step's name;
+# {time}: how long it has waited.
+waiting_for = waiting for {step} ({time})
+# The pause notice. {name}: the routine's name; {at}: the step's number;
+# {steps}: how many steps; {reason}: why it paused.
+paused = {name} paused at step {at} of {steps}: {reason}.
+# The line a routine ends on when its step failed. {reason}: why; {at}: the
+# step's number; {steps}: how many steps.
+stopped.opened_reason = Stopped at step {at} of {steps}: {reason}; what opened stays open.
+# The same, when nothing was opened. {reason}: why; {at}: the step's number;
+# {steps}: how many steps.
+stopped.nothing_reason = Stopped at step {at} of {steps}: {reason}; nothing was opened.
+# The line a routine stopped by the person ends on. {at}: the step's number;
+# {steps}: how many steps.
+stopped.opened = Stopped at step {at} of {steps}; what opened stays open.
+# The same, when nothing was opened. {at}: the step's number; {steps}: how
+# many steps.
+stopped.nothing = Stopped at step {at} of {steps}; nothing was opened.
+# Why a step failed: the administrator prompt was declined.
+declined = the administrator prompt was declined
+# Why a step failed: its program ended badly. {step}: the step's name; {code}:
+# the exit code.
+exit_code = {step} ended with code {code}
+# Why a step failed: its app never started. {step}: the step's name; {time}:
+# its time limit.
+no_start = {step} did not start within {time}
+# Why a step failed: no window came. {step}: the step's name; {time}: its time
+# limit.
+no_window = {step} did not open a window within {time}
+# The same, when a window of the app was already open. {step}: the step's
+# name; {time}: its time limit.
+no_window_open_one = {step} did not open a window within {time}; it may have used an open one
+# A note on a routine's end line. {step}: the step's name.
+place_timeout = {step} did not answer in time, so it was not placed
+# A note on a routine's end line: windows went to the main screen. {count}:
+# how many; {screen}: the screen that is not connected.
+main_screen[one] = {count} window went to the main screen: {screen} is not connected
+main_screen[other] = {count} windows went to the main screen: {screen} is not connected
+# The line a routine that went through ends on.
+done = Done
+# The same, with notes. {notes}: the notes, one after another.
+done_notes = Done; {notes}.
+# A routine's line in Start when it has no steps.
+line.no_steps = No steps
+# A routine's line in Start. {count}: how many steps; {steps}: their names.
+line.steps[one] = {count} step: {steps}
+line.steps[other] = {count} steps: {steps}
+# A wait step as a routine's line in Start lists it. {time}: how long.
+line.wait = wait {time}
+
+[run_chip]
+# The pause notice's buttons.
+retry = Retry
+skip = Skip
+stop = Stop
+
+[launch]
+# Why a launch failed.
+not_found = not found
+denied = access was denied
+no_app = no app is set to open it
+# {code}: the Windows error code, written 0x0000007B.
+error = it could not start (error {code})
+# A step's launch that failed. {step}: the step's name; {reason}: why.
+step_failed = {step}: {reason}
+# A quick command run on its own that failed. {name}: the command's name;
+# {reason}: why.
+command_failed = {name} failed: {reason}.
+# Why a hidden quick command failed. {code}: the exit code.
+ended_with_code = ended with code {code}
+
+[place]
+# Notes on a routine's end line: why a step's window stayed where its app put
+# it. {step}: the step's name.
+closed = {step} closed before it was placed
+# {step}: the step's name.
+administrator = {step} runs as administrator, so the app placed it
+# {step}: the step's name.
+not_responding = {step} is not responding, so it was not placed
+# {step}: the step's name.
+being_moved = {step} was being moved, so it stays where you put it
+# {step}: the step's name.
+no_screen_read = {step} was not placed: no screen could be read
+# {step}: the step's name.
+no_arranger = {step} was not placed: the arranger is not running
+# {step}: the step's name.
+not_moved = {step} could not be moved
+# {step}: the step's name.
+unmoved = {step} did not move, so it keeps its own place
+# {step}: the step's name.
+screen_gone = {step} was not placed: its screen went away
+
+[trust]
+# The ask's title. {name}: the command's, the routine's or the tile's name.
+title = Run {name}?
+# The ask's first line.
+intro = It will do all of this, in order:
+# The ask's first line for something new or changed.
+intro_new = This is new or changed on this PC. It will do all of this, in order:
+# Start's line when what the ask showed changed while it was open.
+changed = It changed while you were asked; nothing ran.
+# The ask's buttons.
+button.trust = Trust
+button.run_once = Enter: Run once
+button.run_all = Enter: Run all
+# The cue under a long ask. {first} and {last}: the steps shown; {steps}: how
+# many steps.
+cue.more_to_trust = Steps {first}-{last} of {steps}, more below; read on to trust
+# {first} and {last}: the steps shown; {steps}: how many steps.
+cue.more = Steps {first}-{last} of {steps}, more below
+# {first} and {last}: the steps shown; {steps}: how many steps.
+cue.end = Steps {first}-{last} of {steps}, the end
+# A routine step that runs a quick command. {name}: the command's name;
+# {line}: what it runs.
+step.command = {name}: {line}
+# A step whose quick command is gone. {command}: its section in settings.ini.
+step.command_gone = {command}, which is gone
+# A wait step. {time}: how long.
+step.waits = Waits {time}
+# A step that brings a hive forward. {hive}: the hive's name.
+step.hive = Brings {hive} forward
+# A step that uses its app's window already open. {line}: what it runs.
+step.uses_open = {line}; uses the open one if there is one
+# A tile that opens a path or a link. {target}: the path or the link.
+step.opens = Opens {target}
+# {target}: the path or the link.
+step.opens_elevated = Opens {target} as administrator
+# A line with a %VAR% in it, and what it is here. {line}: the line as
+# written; {expanded}: what it expands to on this PC.
+step.expanded = {line} [here: {expanded}]
+
+[bar.history]
+# The bar history's name for a change of the pins' order, as Undo says it.
+reorder_pins = Reorder pins
+
+[arranger]
+# A window's name when its app and program are unknown, at a sentence's start.
+the_window = The window
+# The chip's line for a window that refuses Hexway. {window}: its name.
+refused_minimize = {window} runs as administrator: minimize it from its own window.
+# {window}: its name.
+refused_close = {window} runs as administrator: close it from its own window.
+# The chip's line for a window that does not answer. {window}: its name.
+hung_minimize = {window} is not responding: it will minimize if it recovers.
+# {window}: its name.
+hung_close = {window} is not responding: it will close if it recovers.
+# {window}: its name.
+no_response = {window} did not respond; it may run as administrator.
+
+[hive]
+# The name a new hive is given until the person names it.
+suggested_name = Hive
+
+[hive.line]
+# The name the chip gives a put back while its line shows.
+put_back_name = Put back
+# A window's name when its title is empty.
+a_window = A window
+nothing_to_put_back = Nothing to put back
+# {hive}: the hive's name.
+no_windows_yet = {hive}: it has no windows yet
+# {hive}: the hive's name; {count}: how many of its windows.
+all_closed[one] = {hive}: all {count} of its windows are closed
+all_closed[other] = {hive}: all {count} of its windows are closed
+# A note on a switch's line. {count}: how many windows.
+away[one] = {count} planned for a screen that is not connected
+away[other] = {count} planned for a screen that is not connected
+# A note on a switch's line. {count}: how many windows.
+minimized[one] = {count} window minimized
+minimized[other] = {count} windows minimized
+# Notes on a switch's line. {window}: the window's title.
+skipped_administrator = {window} skipped: runs as administrator
+# {window}: the window's title.
+skipped_not_responding = {window} skipped: not responding
+# {window}: the window's title.
+skipped_other_desktop = {window} skipped: on another desktop
+# A switch's line. {hive}: the hive's name, or the put back's; {notes}: its
+# notes, one after another.
+ended = {hive}: {notes}
+# A switch that stopped. {hive}: the hive's name; {why}: why it stopped.
+stopped = {hive}: stopped; {why}
+# A hive edit made. {hive}: the hive's name; {count}: how many windows.
+created[one] = Hive {hive} created with {count} window.
+created[other] = Hive {hive} created with {count} windows.
+# {window}: the window's title; {hive}: the hive's name.
+added = {window} added to {hive}.
+# {window}: the window's title; {hive}: the hive's name.
+removed = {window} removed from {hive}.
+# {hive}: the hive's name.
+saved_arrangement = Saved the arrangement of {hive}.
+# {hive}: the hive's name.
+saved = Saved {hive}.
+# {hive}: the hive's name.
+deleted = Deleted {hive}. Its windows were not touched.
+# {hive}: the hive's name; {routine}: the routine that brings it forward.
+not_deleted = {hive} was not deleted: {routine} brings it forward.
+# {reason}: why.
+not_added = Not added: {reason}.
+# {reason}: why.
+not_saved = Not saved: {reason}.
+# {reason}: why, as settings.reason words it.
+not_changed = The hive was not changed: {reason}.
+not_undone = Not undone: the bar was changed since
+# {step}: the step undone, as hive.history names it.
+undone = Undone: {step}.
+# {step}: the step undone; {count}: how many changes were kept.
+undone_kept[one] = Undone: {step}. {count} change kept: it was changed in settings.ini since.
+undone_kept[other] = Undone: {step}. {count} changes kept: they were changed in settings.ini since.
+
+[hive.reason]
+# Why a capture did not write. {hive}: the hive's name; {line}: the line in
+# settings.ini.
+arrangement_unreadable = {hive}'s arrangement for this screen setup has a line Hexway cannot read (line {line})
+
+[hive.stop]
+# Why a switch stopped. {window}: the title of the window the person chose.
+chose = you chose {window}
+screens_changed = the screens changed
+not_responding = a window is not responding
+
+[hive.history]
+# The bar history's names for hive edits, as Undo says them.
+new = New hive
+add = Add to hive
+remove = Remove from hive
+save_arrangement = Save arrangement
+edit = Edit hive
+delete = Delete hive
+
+[start.search]
+# The search box before anything is typed.
+placeholder = Search apps and actions
+
+[start.results]
+# Section headers of Start's results.
+windows = Windows
+apps = Apps
+commands = Commands
+routines = Routines
+actions = Actions
+# What Enter does on a result, shown at its end.
+hint_open = Open
+hint_run = Run
+hint_switch = Switch
+# A result's line under its name.
+kind_app = App
+kind_launcher = Launcher in config.ini
+kind_action = Hexway action
+# A routine's line when a step of it cannot be read.
+unreadable_step = A step cannot be read, so it does not run
+# {query}: what was typed.
+no_matches = No matches for "{query}"
+no_matches_hint = Try part of an app's name, or an action such as Lock
+# The answer card's hint.
+enter_to_copy = Enter to copy
+# The footer's count. {count}: how many results.
+count[one] = {count} result
+count[other] = {count} results
+
+[start.footer]
+# What the footer's keys do, after their keycaps.
+select = select
+open = open
+close = close
+
+[start.page]
+# A page with no name. {number}: its number from 1.
+number = Page {number}
+# The console style's page heading. {number}: its number, two digits.
+console = PAGE {number}
+# {number}: its number, two digits; {name}: its name, in capitals.
+console_named = PAGE {number} // {name}
+
+[start.home]
+all_apps = All apps
+pinned = Pinned
+empty_page = This page is empty
+empty_page_hint = Drag apps here from All apps, or press Edit
+edit = Edit
+new_page = New page
+
+[start.all_apps]
+loading = Loading apps...
+# The mark on an app installed lately.
+new = New
+# All apps' count. {count}: how many apps.
+count[one] = {count} app
+count[other] = {count} apps
+
+[start.toolbar]
+done = Done
+# The button that adds a page.
+add_page = Page
+retry = Retry
+# The toolbar's word when saving failed; the footer says the whole sentence.
+not_saved = Not saved
+not_saved_line = Could not save. Your changes are kept until Start closes.
+saved = Saved
+
+[start.tile]
+# A tile's line under its name. {target}: the path or link it opens.
+opens = Opens {target}
+line_action = Hexway action
+line_launcher = Launcher in config.ini
+line_command = Quick command
+line_routine = Routine
+# Why a tile cannot open.
+not_installed = Not installed
+not_found = Not found
+drive_unavailable = Drive not available
+# A wide tile's line while its app has several windows. {count}: how many.
+windows[one] = {count} window
+windows[other] = {count} windows
+
+[start.size_name]
+# A tile's size, as a step in Start's history names it.
+small = small
+medium = medium
+wide = wide
+large = large
+
+[start.edit]
+# Steps of Start's history, as Undo and Redo say them. {name}: the tile's or
+# folder's name.
+move = move {name}
+# {name}: the tile's name; {folder}: the folder's name.
+move_into = move {name} into {folder}
+# {target}: the tile dropped on; {dragged}: the tile dragged.
+make_folder = make a folder of {target} and {dragged}
+# {name}: the tile's or folder's name.
+unpin = unpin {name}
+# {name}: the tile's name; {size}: its new size, as start.size_name words it.
+resize = resize {name} to {size}
+# {name}: the tile's name, before.
+rename = rename {name}
+# {name}: the tile's name.
+change_look = change the look of {name}
+# {page}: the page's number.
+rename_page = rename page {page}
+add_page = add a page
+# {from}: the page's number before; {to}: after.
+move_page = move page {from} to {to}
+# {name}: what was pinned.
+pin = pin {name}
+remove_empty_pages = remove empty pages
+# {page}: the page's number.
+delete_page = delete page {page}
+# {count}: how many tiles.
+folder_from_tiles[one] = put {count} tiles in a folder
+folder_from_tiles[other] = put {count} tiles in a folder
+reset = reset Start
+
+[start.said]
+# What the footer says after an edit. {name}: the tile's name; {folder}: the
+# folder's name.
+added_to = Added {name} to {folder}.
+# {target}: the tile dropped on; {dragged}: the tile dragged.
+made_folder_of = Made a folder from {target} and {dragged}.
+# {name}: the folder's name; {count}: how many apps it held.
+unpinned_folder[one] = Unpinned {name} and its {count} apps.
+unpinned_folder[other] = Unpinned {name} and its {count} apps.
+# {name}: the tile's name.
+unpinned = Unpinned {name}.
+# {name}: what was pinned; {page}: the page's number.
+pinned_to = Pinned {name} to page {page}.
+launchers_moved = Its config.ini tiles moved to the first page.
+# {page}: the page's number.
+deleted_page = Deleted page {page}.
+# {count}: how many tiles.
+made_folder_from_tiles[one] = Made a folder from {count} tiles.
+made_folder_from_tiles[other] = Made a folder from {count} tiles.
+# {folder}: the folder's name; {into}: the tile it became.
+folder_became = The folder {folder} became {into}.
+# {name}: the tile's name; {page}: the page's number.
+moved_to_page = {name} moved to page {page}.
+# {name}: the first tile's name; {count}: how many more; {page}: the page's
+# number.
+moved_with_others[one] = {name} and {count} more moved to page {page}.
+moved_with_others[other] = {name} and {count} more moved to page {page}.
+reset = Start was reset.
+
+[start.refusal]
+stale = Start changed meanwhile; nothing was moved.
+locked = That tile is defined in config.ini; it stays as it is.
+last_page = The last page cannot be deleted.
+# {reason}: why, as settings.reason words it.
+not_changed = Could not change Start: {reason}.
+
+[start.history]
+# What the footer says after Undo. {step}: the step, as start.edit names it.
+undid = Undo: {step}.
+# After Redo. {step}: the step, as start.edit names it.
+redid = Redo: {step}.
+# A sentence after either. {count}: how many changes were kept.
+kept[one] = {count} change kept: it was changed in settings.ini since.
+kept[other] = {count} changes kept: they were changed in settings.ini since.
+
+[start.menu]
+# Start's menu rows.
+open = Open
+open_folder = Open folder
+size_small = Small
+size_medium = Medium
+size_wide = Wide
+size_large = Large
+icon_and_image = Icon and image...
+rename = Rename
+picked_into_folder = Put the picked tiles in a folder
+remove_from_folder = Remove from folder
+unpin_from_start = Unpin from Start
+unpin_folder = Unpin folder
+# A row's note for a tile config.ini sets. {section}: its section, written
+# [launcher.x].
+set_in_launcher = Set in config.ini {section}
+set_in_start_section = Set in config.ini [start]
+open_file_location = Open file location
+run_as_administrator = Run as administrator
+add_a_page = Add a page
+delete_page = Delete page
+reset_layout = Reset Start layout
+lock_layout = Lock Start layout
+done_editing = Done editing
+edit_start = Edit Start
+
+[start.confirm]
+# The verbs of Start's confirms, as their Enter button says them.
+unpin_verb = Unpin
+delete_verb = Delete
+reset_verb = Reset
+# The questions. {count}: how many apps the folder holds.
+unpin_folder[one] = Unpin the folder and its {count} apps?
+unpin_folder[other] = Unpin the folder and its {count} apps?
+delete_page = Delete this page and its tiles?
+reset_layout = Reset every page to the default?
+
+[picker]
+# The picture picker's title. {name}: the tile's name.
+title = Icon: {name}
+reset = Reset
+done = Done
+# The picker's help line, longest first; the first that fits shows.
+help = Applies at once. Ctrl+Z undoes; Esc puts back.
+help_short = Ctrl+Z undoes; Esc puts back.
+help_shortest = Esc puts back.
+tab.glyphs = Glyphs
+tab.image = Image
+tab.recent = Recent
+letters = Letters
+# A small heading over the plate colours, in capitals.
+plate = PLATE
+# The plate choice for none.
+no_plate = None
+nothing_picked = Nothing picked yet.
+shape.as_is = As is
+shape.rounded = Rounded
+shape.hexagon = Hexagon
+shape.circle = Circle
+preparing = Preparing the picture
+from_this_pc = A picture from this PC
+choose_file = Choose file...
+limits = PNG, JPG, BMP, ICO or GIF (its first frame), under 20 MB and 8192 px.
+mode.icon = Icon
+mode.fill = Fill
+remove = Remove
+replace = Replace
+zoom = Zoom
+# The zoom's value. {value}: how much, as a percentage number.
+zoom_value = {value}%
+reset_position = Reset position
+
+[answer]
+# The answer card's echo of what was typed. {expression}: what was typed.
+echo = {expression} =
+# The word a percentage of a number is written with, as in "15% of 80".
+percent_of = of
+
+[hive.card]
+# A hive's card heading when every window is open. {count}: how many.
+all_open[one] = All {count} open
+all_open[other] = All {count} open
+# The card's heading detail. {open}: how many are open, as the card counts
+# them; {mode}: the hive's mode.
+detail = {open} - {mode}
+# Notes under a member on the card.
+unreadable = Cannot be read in settings.ini
+not_open = Not open
+other_desktop = On another desktop
+administrator = Runs as administrator
+lead = Comes to the front
+# A row that opens a closed member's app. {app}: the app's name.
+open_app = Open {app}
+# The card's note on Shift+click.
+shift_keep = Shift+click: keep others open
+shift_minimize = Shift+click: minimize others
+# The card's row that opens the naming popover.
+edit = Edit
+
+[hive.menu]
+# A hive's menu.
+bring_forward = Bring forward
+bring_forward_keep = Bring forward and keep others open (Shift+click)
+bring_forward_minimize = Bring forward and minimize others (Shift+click)
+# The card's row that puts windows back.
+put_back = Put back
+put_windows_back = Put windows back
+save_arrangement = Save arrangement
+# Why Save arrangement cannot act.
+none_open = None of its windows is open
+edit_hive = Edit hive...
+delete_hive = Delete hive
+# Why Delete hive cannot act. {routine}: the routine's name.
+used_by = Used by {routine}
+# Why a window menu's hive rows cannot act.
+cannot_move = Runs as administrator: Hexway cannot move it
+from_this_window = New hive from this window
+from_open_windows = New hive from open windows...
+# {hive}: the hive's name.
+remove_from = Remove from {hive}
+# {hive}: the hive's name.
+add_to = Add to {hive}
+
+[hive.naming]
+# The naming popover's button.
+done = Done
+
+[picture]
+# Why the picker refuses a picture.
+too_large = That file is over 20 MB.
+empty = That file is empty.
+too_many_pixels = That picture is over 8192 px on a side.
+needs_codec = Windows needs an extension from the Store to read that format.
+unreadable = That file is not a picture Hexway can read.
+# {error}: what Windows said.
+not_stored = The picture could not be stored: {error}.
+no_dialog = The Open dialog could not be shown.
+no_folder = Pictures have no folder to go to (APPDATA is unset).
+not_now = Pictures cannot be read right now.
+
+[place.screen]
+# A screen a step names that is not connected, as the end line says it.
+left = the screen on the left
+right = the screen on the right
+above = the screen above
+below = the screen below
+# A screen record with no name of its own.
+display = Display
+
+[start.folder]
+# An open folder's count. {count}: how many apps it holds.
+apps[one] = {count} app
+apps[other] = {count} apps
+
+[picture.dialog]
+# The Open dialog's title, when picking a tile's picture.
+title = Choose a picture
+# The dialog's filter for pictures.
+pictures = Pictures (PNG, JPG, BMP, ICO, GIF)
+# The dialog's filter for every file.
+all_files = All files

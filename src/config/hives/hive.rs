@@ -25,9 +25,6 @@ const HIVE_KEYS: [&str; 7] = [
     "name", "order", "mode", "lead", "rebuild", "reopen", "hotkey",
 ];
 
-/// The name a hive with none shows.
-const DEFAULT_HIVE_NAME: &str = "Hive";
-
 // ##########
 // # Record #
 // ##########
@@ -64,9 +61,10 @@ impl HiveRecord {
         format!("hive.{}", self.id)
     }
 
-    /// The name it shows.
-    pub fn shown_name(&self) -> &str {
-        self.name.as_deref().unwrap_or(DEFAULT_HIVE_NAME)
+    /// The name it shows: its own, or `unnamed`, the name the interface
+    /// words for a hive with none.
+    pub fn name_or<'name>(&'name self, unnamed: &'name str) -> &'name str {
+        self.name.as_deref().unwrap_or(unnamed)
     }
 
     /// The mode a click brings it forward in, given the default.

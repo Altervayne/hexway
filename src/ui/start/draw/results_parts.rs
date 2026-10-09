@@ -6,15 +6,19 @@ use std::time::Instant;
 
 // -- Crate Imports --
 use super::panel_shape::fill_panel_part;
-use crate::config::BarStyle;
 use crate::render::theme::Palette;
 use crate::render::{
     Error as RenderError, Fill, LogicalRect, RenderContext, Shape, ShapeAxis, TextAlignment,
     TextStyle,
 };
 use crate::ui::controls::draw_keycap;
+use crate::ui::copy::{KEY_ENTER, KEY_ESCAPE, KEY_UP_DOWN};
 use crate::ui::start::catalog::ResultLine;
 use crate::ui::start::geometry::{SIDE_INSET, StartGeometry};
+use crate::ui::start::start_copy::{
+    CONFIRM_NO, CONFIRM_YES, KEY_CLOSE, KEY_OPEN, KEY_SELECT, NO_MATCHES, NO_MATCHES_HINT,
+    RESULT_COUNT,
+};
 use crate::ui::start::{Start, Target};
 
 const BUTTON_HEIGHT: f32 = 28.0;
@@ -58,7 +62,7 @@ impl Start {
             palette.text_primary,
             TextAlignment::Leading,
         )?;
-        let accept_text = format!("Enter: {}", confirm.verb);
+        let accept_text = self.catalog.fill(CONFIRM_YES, [&confirm.verb]);
         let accept_width = (context.measure_text(&accept_text, TextStyle::Caption).width
             + BUTTON_PADDING * 2.0)
             .ceil();
@@ -76,7 +80,7 @@ impl Start {
             dim(palette.status_critical),
             TextAlignment::Center,
         )?;
-        let cancel_text = "Esc: Cancel";
+        let cancel_text = self.text(CONFIRM_NO);
         let cancel_width = (context.measure_text(cancel_text, TextStyle::Caption).width
             + BUTTON_PADDING * 2.0)
             .ceil();
@@ -127,7 +131,7 @@ impl Start {
             right: viewport.right - SIDE_INSET,
             bottom: top + 60.0,
         };
-        let text = format!("No matches for \"{}\"", self.query.text());
+        let text = self.catalog.fill(NO_MATCHES, [self.query.text()]);
         context.draw_text(
             &text,
             TextStyle::Body,
@@ -141,7 +145,7 @@ impl Start {
             ..first
         };
         context.draw_text(
-            "Try part of an app's name, or an action such as Lock",
+            self.text(NO_MATCHES_HINT),
             TextStyle::Caption,
             second,
             palette.text_tertiary,
@@ -175,9 +179,21 @@ impl Start {
         )?;
         let middle = (footer.top + footer.bottom) / 2.0;
         let mut left = SIDE_INSET;
-        for (key, meaning) in [("Up Down", "select"), ("Enter", "open"), ("Esc", "close")] {
-            let keycap = draw_keycap(context, palette, self.style, key, left, middle, false)?;
-            let word = self.styled(meaning);
+        for (key, meaning) in [
+            (KEY_UP_DOWN, KEY_SELECT),
+            (KEY_ENTER, KEY_OPEN),
+            (KEY_ESCAPE, KEY_CLOSE),
+        ] {
+            let keycap = draw_keycap(
+                context,
+                palette,
+                self.style,
+                self.text(key),
+                left,
+                middle,
+                false,
+            )?;
+            let word = self.styled(self.text(meaning));
             let width = context.measure_text(&word, TextStyle::Label).width;
             let bounds = LogicalRect {
                 left: keycap.right + 8.0,
@@ -199,13 +215,11 @@ impl Start {
             .iter()
             .filter(|line| matches!(line, ResultLine::Entry(_) | ResultLine::Answer(_)))
             .count();
-        let noun = if count == 1 { "result" } else { "results" };
-        let text = match self.style {
-            BarStyle::Premium => format!("{count} {noun}"),
-            BarStyle::Console => format!("{count} {}", noun.to_uppercase()),
-        };
+        let text = self.styled(&self.catalog.count(RESULT_COUNT, count, []));
+        // The count starts after the hints, so a longer language never puts
+        // the two together.
         let bounds = LogicalRect {
-            left: footer.right / 2.0,
+            left: left.max(footer.right / 2.0),
             top: footer.top,
             right: footer.right - SIDE_INSET,
             bottom: footer.bottom,

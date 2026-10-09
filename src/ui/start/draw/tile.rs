@@ -135,7 +135,7 @@ impl Start {
                     alpha,
                 )?;
                 caption(context, label, line(bounds, 6.0, 46.0, 76.0, 16.0))?;
-                let status = self.styled(problem.unwrap_or_default());
+                let status = self.styled(problem.map_or("", |problem| self.text(problem)));
                 context.draw_text(
                     &status,
                     TextStyle::Label,
@@ -193,7 +193,7 @@ impl Start {
                     alpha,
                 )?;
                 if let Some(problem) = problem {
-                    let status = self.styled(problem);
+                    let status = self.styled(self.text(problem));
                     let status_line = line(bounds, 16.0, bounds.height() - 32.0, 152.0, 16.0);
                     context.draw_text(
                         &status,
@@ -208,7 +208,7 @@ impl Start {
         if tile.size == TileSize::Wide {
             let text_left = if filled { 84.0 } else { 60.0 };
             let subtitle = match problem {
-                Some(problem) => problem.to_owned(),
+                Some(problem) => self.text(problem).to_owned(),
                 None => self
                     .running_line(tile)
                     .unwrap_or_else(|| self.tile_line(tile)),
@@ -244,7 +244,10 @@ impl Start {
         tile.target
             .as_ref()
             .and_then(|target| self.runs.commands.find(target))
-            .map_or_else(|| tile_line(tile), |command| command.line.clone())
+            .map_or_else(
+                || tile_line(tile, self.catalog),
+                |command| command.line.clone(),
+            )
     }
 }
 

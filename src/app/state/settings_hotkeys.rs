@@ -7,6 +7,7 @@
 
 // -- Crate Imports --
 use super::AppState;
+use super::hive_words::SUGGESTED_NAME;
 use super::timers::{
     SETTINGS_STATUS, SETTINGS_STATUS_TIMER, SHORTCUT_CAPTURE, SHORTCUT_CAPTURE_TIMER,
 };
@@ -66,9 +67,7 @@ impl AppState {
             return;
         }
         if let Some(owner) = self.owner_of(chord).filter(|owner| *owner != target) {
-            let reason = Phrase::new(copy::held_by(&owner))
-                .with_chord("chord", chord)
-                .with("hive", self.hive_name(&owner));
+            let reason = copy::held_by(&owner, chord, &self.hive_name(&owner));
             let swap = (!self.hotkey_locked(&owner)).then_some(chord);
             self.refuse_in_settings(reason, swap);
             return;
@@ -185,9 +184,10 @@ impl AppState {
     /// hotkeys, whose sentences name them in their own words.
     fn hive_name(&self, target: &HotkeyTarget) -> String {
         match target {
-            HotkeyTarget::Hive(id) => self
-                .hive_named(id)
-                .map_or_else(|| format!("hive.{id}"), |hive| hive.shown_name().to_owned()),
+            HotkeyTarget::Hive(id) => self.hive_named(id).map_or_else(
+                || format!("hive.{id}"),
+                |hive| hive.name_or(self.catalog().text(SUGGESTED_NAME)).to_owned(),
+            ),
             _ => String::new(),
         }
     }
@@ -196,8 +196,8 @@ impl AppState {
     /// hive's name.
     fn with_hotkey_name(&self, phrase: Phrase, target: &HotkeyTarget) -> Phrase {
         match target {
-            HotkeyTarget::Start => phrase.with_copy("hotkey", copy::START_HOTKEY.label),
-            HotkeyTarget::PutBack => phrase.with_copy("hotkey", copy::PUT_BACK_HOTKEY.label),
+            HotkeyTarget::Start => phrase.with_copy("hotkey", copy::START_HOTKEY_STEP),
+            HotkeyTarget::PutBack => phrase.with_copy("hotkey", copy::PUT_BACK_STEP),
             HotkeyTarget::Hive(_) => phrase.with("hotkey", self.hive_name(target)),
         }
     }

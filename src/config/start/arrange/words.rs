@@ -1,0 +1,103 @@
+//! What a Start edit says about itself, as values: the step's name in Start's
+//! history and the sentences Start's footer says after it. Start words them
+//! in the language active then; nothing here is ever written to a file.
+
+// -- Crate Imports --
+use crate::config::settings::StepLabel;
+use crate::config::start::default_name::ItemName;
+use crate::config::start::size::TileSize;
+
+/// A Start edit, as its history names it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum EditLabel {
+    Move(ItemName),
+    MoveInto {
+        name: ItemName,
+        folder: ItemName,
+    },
+    MakeFolder {
+        target: ItemName,
+        dragged: ItemName,
+    },
+    Unpin(ItemName),
+    Resize {
+        name: ItemName,
+        size: TileSize,
+    },
+    Rename(ItemName),
+    ChangeLook(ItemName),
+    /// Pages count from 1.
+    RenamePage(usize),
+    AddPage,
+    MovePage {
+        from: usize,
+        to: usize,
+    },
+    Pin(String),
+    RemoveEmptyPages,
+    DeletePage(usize),
+    /// How many tiles went into the folder.
+    FolderFromTiles(usize),
+    Reset,
+}
+
+/// One sentence Start's footer says after an edit.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum EditSaid {
+    AddedTo {
+        name: ItemName,
+        folder: ItemName,
+    },
+    MadeFolderOf {
+        target: ItemName,
+        dragged: ItemName,
+    },
+    UnpinnedFolder {
+        name: ItemName,
+        apps: usize,
+    },
+    Unpinned(ItemName),
+    /// Pages count from 1.
+    PinnedTo {
+        label: String,
+        page: usize,
+    },
+    LaunchersMovedToFirstPage,
+    DeletedPage(usize),
+    MadeFolderFromTiles(usize),
+    /// A folder left with one tile became that tile.
+    FolderBecame {
+        folder: ItemName,
+        into: ItemName,
+    },
+    /// Tiles a full page pushed on: the first, how many more, the page.
+    MovedToPage {
+        name: ItemName,
+        others: usize,
+        page: usize,
+    },
+    StartReset,
+}
+
+impl StepLabel for EditLabel {
+    fn text_length(&self) -> usize {
+        let names: usize = match self {
+            EditLabel::Move(name)
+            | EditLabel::Unpin(name)
+            | EditLabel::Rename(name)
+            | EditLabel::ChangeLook(name)
+            | EditLabel::Resize { name, .. } => name.weight(),
+            EditLabel::MoveInto { name, folder } => name.weight() + folder.weight(),
+            EditLabel::MakeFolder { target, dragged } => target.weight() + dragged.weight(),
+            EditLabel::Pin(label) => label.len(),
+            EditLabel::RenamePage(_)
+            | EditLabel::AddPage
+            | EditLabel::MovePage { .. }
+            | EditLabel::RemoveEmptyPages
+            | EditLabel::DeletePage(_)
+            | EditLabel::FolderFromTiles(_)
+            | EditLabel::Reset => 0,
+        };
+        names + std::mem::size_of::<EditLabel>()
+    }
+}

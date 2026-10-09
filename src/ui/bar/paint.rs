@@ -80,6 +80,7 @@ impl Bar {
         let look = BarLook {
             palette,
             spec: &self.spec,
+            catalog: self.catalog,
         };
         if self.spec.is_islands() {
             containers::draw_elevation(context, &layout, &look)?;

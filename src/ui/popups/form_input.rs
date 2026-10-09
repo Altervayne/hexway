@@ -9,6 +9,7 @@
 use super::flyout::WindowFlyout;
 use super::rows::{FlyoutRow, MenuAction};
 use crate::render::{LogicalPoint, LogicalRect};
+use crate::ui::copy::{CREATE_HIVE, TICK_A_WINDOW};
 
 /// The longest name the field takes, in characters.
 const LONGEST_NAME: usize = 40;
@@ -179,8 +180,8 @@ impl WindowFlyout {
                 ..
             } = row
             {
-                *label = format!("Create ({count})");
-                *note = (count == 0).then(|| "Tick a window to make a hive of it".to_owned());
+                *label = self.catalog.count(CREATE_HIVE, count, []);
+                *note = (count == 0).then(|| self.catalog.text(TICK_A_WINDOW).to_owned());
             }
         }
     }
@@ -233,6 +234,7 @@ mod tests {
     use super::super::flyout_events::{FlyoutChoice, FlyoutKey};
     use super::super::rows::{FlyoutRow, MenuAction};
     use crate::config::BarStyle;
+    use crate::locale::Catalog;
 
     fn panel() -> WindowFlyout {
         let check = |id: u64, reason: Option<&str>| FlyoutRow::Check {
@@ -264,7 +266,13 @@ mod tests {
                 confirm: None,
             },
         ];
-        WindowFlyout::new(FlyoutKind::Capture, rows, BarStyle::Premium, None)
+        WindowFlyout::new(
+            FlyoutKind::Capture,
+            rows,
+            BarStyle::Premium,
+            None,
+            Catalog::english(),
+        )
     }
 
     #[test]

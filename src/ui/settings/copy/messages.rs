@@ -4,71 +4,80 @@
 //! template; its placeholders are named.
 
 // -- Crate Imports --
-use crate::ui::copy::Plural;
+use crate::locale::{PluralKey, TemplateKey, TextKey};
 
 // Steps, as the history and the caption name them.
-pub const STEP_CHOICE: &str = "{setting} to {choice}";
-pub const STEP_ON: &str = "{setting} on";
-pub const STEP_OFF: &str = "{setting} off";
-pub const STEP_RESET_SETTING: &str = "Reset {setting}";
-pub const STEP_RESET_PAGE: &str = "Reset {page}";
-pub const STEP_RESET_ALL: &str = "Reset all settings";
-pub const STEP_BAND_ADDED: &str = "Added {chip} to the band";
-pub const STEP_BAND_REMOVED: &str = "Removed {chip} from the band";
-pub const STEP_BAND_MOVED: &str = "Moved {chip} on the band";
-pub const STEP_HOTKEY_SET: &str = "{hotkey} hotkey to {chord}";
-pub const STEP_HOTKEY_CLEARED: &str = "{hotkey} hotkey cleared";
+pub const STEP_CHOICE: TemplateKey<2> =
+    TemplateKey::new("settings.step.choice", ["setting", "choice"]);
+pub const STEP_ON: TemplateKey<1> = TemplateKey::new("settings.step.on", ["setting"]);
+pub const STEP_OFF: TemplateKey<1> = TemplateKey::new("settings.step.off", ["setting"]);
+pub const STEP_RESET_SETTING: TemplateKey<1> =
+    TemplateKey::new("settings.step.reset_setting", ["setting"]);
+pub const STEP_RESET_PAGE: TemplateKey<1> = TemplateKey::new("settings.step.reset_page", ["page"]);
+pub const STEP_RESET_ALL: TextKey = TextKey::new("settings.step.reset_all");
+pub const STEP_BAND_ADDED: TemplateKey<1> = TemplateKey::new("settings.step.band_added", ["chip"]);
+pub const STEP_BAND_REMOVED: TemplateKey<1> =
+    TemplateKey::new("settings.step.band_removed", ["chip"]);
+pub const STEP_BAND_MOVED: TemplateKey<1> = TemplateKey::new("settings.step.band_moved", ["chip"]);
+pub const STEP_HOTKEY_SET: TemplateKey<2> =
+    TemplateKey::new("settings.step.hotkey_set", ["hotkey", "chord"]);
+pub const STEP_HOTKEY_CLEARED: TemplateKey<1> =
+    TemplateKey::new("settings.step.hotkey_cleared", ["hotkey"]);
 
 // The status line.
-pub const SAVED: &str = "Saved";
-pub const STEP_DONE: &str = "{step}.";
+pub const SAVED: TextKey = TextKey::new("settings.status.saved");
+pub const STEP_DONE: TemplateKey<1> = TemplateKey::new("settings.status.done", ["step"]);
 /// One sentence after another on the status line.
-pub const THEN: &str = "{first} {next}";
-pub const UNDID: &str = "Undid {step}.";
-pub const REDID: &str = "Redid {step}.";
-pub const SKIPPED: Plural = Plural {
-    one: "1 change was skipped: it was changed since.",
-    other: "{count} changes were skipped: they were changed since.",
-};
-pub const STILL_SET_BY_CONFIG: &str = "config.ini still sets this.";
-pub const NOW_SET_BY_CONFIG: &str = "config.ini now sets this.";
-pub const NOT_CHANGED: &str = "Not changed: {reason}.";
-pub const NOT_WALKED_BACK: &str = "Not walked back: {reason}.";
-pub const NOT_UNDONE_CHANGED_SINCE: &str = "Not undone: settings were changed since.";
-pub const TOO_LARGE_TO_UNDO: &str = "{step}: done, but too large to undo.";
-pub const CANNOT_SAVE: &str =
-    "Hexway cannot save its settings: {reason}. Changes work until Hexway restarts.";
+pub const THEN: TemplateKey<2> = TemplateKey::new("settings.status.then", ["first", "next"]);
+pub const UNDID: TemplateKey<1> = TemplateKey::new("settings.status.undid", ["step"]);
+pub const REDID: TemplateKey<1> = TemplateKey::new("settings.status.redid", ["step"]);
+pub const SKIPPED: PluralKey<0> = PluralKey::new("settings.status.skipped", []);
+pub const STILL_SET_BY_CONFIG: TextKey = TextKey::new("settings.status.still_set_by_config");
+pub const NOW_SET_BY_CONFIG: TextKey = TextKey::new("settings.status.now_set_by_config");
+pub const NOT_CHANGED: TemplateKey<1> = TemplateKey::new("settings.status.not_changed", ["reason"]);
+pub const NOT_WALKED_BACK: TemplateKey<1> =
+    TemplateKey::new("settings.status.not_walked_back", ["reason"]);
+pub const NOT_UNDONE_CHANGED_SINCE: TextKey =
+    TextKey::new("settings.status.not_undone_changed_since");
+pub const TOO_LARGE_TO_UNDO: TemplateKey<1> =
+    TemplateKey::new("settings.status.too_large_to_undo", ["step"]);
+pub const CANNOT_SAVE: TemplateKey<1> = TemplateKey::new("settings.status.cannot_save", ["reason"]);
 
 // Row help that replaces a row's own.
-pub const SET_IN_CONFIG: &str = "Set in config.ini";
-pub const SET_IN_CONFIG_BY_LINE: &str = "Set in config.ini: {line}";
-pub const SET_IN_CONFIG_FOR_ONE_SCREEN: &str = "One screen keeps its own: {line}";
-pub const BAND_SET_IN_CONFIG: &str = "The band is set in config.ini.";
-pub const BAND_SET_IN_CONFIG_BY_LINE: &str = "The band is set in config.ini: {line}";
-pub const NO_CONFIG_FILE: &str =
-    "You have no config.ini. Hexway reads one from %APPDATA%\\Hexway if you make it.";
-pub const QUIT_HELP_ROUTINE_RUNNING: &str = "Its bars close, and Start no longer opens until you start Hexway again from the Windows Start menu. A routine is running: it stops, and what it opened stays open.";
-pub const RECORDING_HELP: &str = "Press the new shortcut. Esc cancels.";
+pub const SET_IN_CONFIG: TextKey = TextKey::new("settings.lock.set_in_config");
+pub const SET_IN_CONFIG_BY_LINE: TemplateKey<1> =
+    TemplateKey::new("settings.lock.set_in_config_by_line", ["line"]);
+pub const SET_IN_CONFIG_FOR_ONE_SCREEN: TemplateKey<1> =
+    TemplateKey::new("settings.lock.one_screen", ["line"]);
+pub const BAND_SET_IN_CONFIG: TextKey = TextKey::new("settings.lock.band");
+pub const BAND_SET_IN_CONFIG_BY_LINE: TemplateKey<1> =
+    TemplateKey::new("settings.lock.band_by_line", ["line"]);
+pub const NO_CONFIG_FILE: TextKey = TextKey::new("settings.help.no_config_file");
+pub const QUIT_HELP_ROUTINE_RUNNING: TextKey = TextKey::new("settings.help.quit_routine_running");
+pub const RECORDING_HELP: TextKey = TextKey::new("settings.help.recording");
+pub const LANGUAGE_CHOSEN_WITHOUT_CATALOG: TemplateKey<1> =
+    TemplateKey::new("settings.help.language_without_catalog", ["tag"]);
 
 // The inline confirms.
-pub const CONFIRM_RESET_PAGE: &str = "Reset {page} to defaults?";
-pub const CONFIRM_RESET_ALL: &str = "Reset every Hexway setting? A backup is taken first.";
-pub const CONFIRM_QUIT: &str =
-    "Quit Hexway? Its bars close, and Start no longer opens until you start Hexway again.";
-pub const CONFIRM_QUIT_ROUTINE_RUNNING: &str =
-    "Quit Hexway? A routine is running: it stops, and what it opened stays open.";
+pub const CONFIRM_RESET_PAGE: TemplateKey<1> =
+    TemplateKey::new("settings.confirm.reset_page", ["page"]);
+pub const CONFIRM_RESET_ALL: TextKey = TextKey::new("settings.confirm.reset_all");
+pub const CONFIRM_QUIT: TextKey = TextKey::new("settings.confirm.quit");
+pub const CONFIRM_QUIT_ROUTINE_RUNNING: TextKey =
+    TextKey::new("settings.confirm.quit_routine_running");
 
 // Typed values refused.
-pub const THICKNESS_OUT_OF_RANGE: &str = "Type a whole number from 16 to 256.";
-pub const ACCENT_NOT_A_COLOUR: &str = "Type a colour as #RRGGBB.";
-pub const ACCENT_TOO_DARK: &str = "Too dark: it would not stand out from the panels.";
-pub const ACCENT_UNREADABLE: &str = "Text on it would be hard to read.";
-pub const ACCENT_NEAR_ALERT: &str = "Too close to the alert red.";
+pub const THICKNESS_OUT_OF_RANGE: TextKey = TextKey::new("settings.refusal.thickness_range");
+pub const ACCENT_NOT_A_COLOUR: TextKey = TextKey::new("settings.refusal.accent_not_a_colour");
+pub const ACCENT_TOO_DARK: TextKey = TextKey::new("settings.refusal.accent_too_dark");
+pub const ACCENT_UNREADABLE: TextKey = TextKey::new("settings.refusal.accent_unreadable");
+pub const ACCENT_NEAR_ALERT: TextKey = TextKey::new("settings.refusal.accent_near_alert");
 
 // The band's list.
-pub const BAND_CHIP_UNAVAILABLE: &str = "{chip} (unavailable here)";
-pub const BAND_HAS_EVERY_CHIP: &str = "Every chip is on the band.";
-pub const NO_SHORTCUT: &str = "None";
+pub const BAND_CHIP_UNAVAILABLE: TemplateKey<1> =
+    TemplateKey::new("settings.band.chip_unavailable", ["chip"]);
+pub const BAND_HAS_EVERY_CHIP: TextKey = TextKey::new("settings.band.has_every_chip");
+pub const NO_SHORTCUT: TextKey = TextKey::new("settings.hotkey.none");
 
 /// Why a hive switch stopped, when Hexway quits under it.
-pub const QUITTING: &str = "Hexway is quitting";
+pub const QUITTING: TextKey = TextKey::new("hive.stop_reason.quitting");

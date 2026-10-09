@@ -1,11 +1,13 @@
 //! What a routine step resolves to: a hidden run is watched and starts in its
-//! folder, and an action Hexway does not have, or a search, runs nothing.
+//! folder, and an action Hexway does not have, or a search, runs nothing. The
+//! ask says an action by its name.
 
 #[cfg(test)]
 mod tests {
     use crate::app::routine::StepWork;
-    use crate::app::state::routine_plan::{action_named, work_of};
+    use crate::app::state::routine_plan::{action_named, ask_line_of, work_of};
     use crate::config::{RunWindow, Runnable};
+    use crate::locale::Catalog;
     use crate::platform::LaunchWindow;
 
     #[test]
@@ -42,5 +44,14 @@ mod tests {
             StepWork::Unavailable(_)
         ));
         assert!(action_named("shut_down").is_some());
+    }
+
+    #[test]
+    fn the_ask_says_an_action_by_its_name() {
+        let shut_down = Runnable::Action("shut_down".to_owned());
+        assert_eq!(
+            ask_line_of(&shut_down, Catalog::english()),
+            "Hexway action: Shut down"
+        );
     }
 }

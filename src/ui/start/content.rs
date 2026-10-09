@@ -6,6 +6,7 @@
 use super::commands::CommandContent;
 use super::icons::IconOf;
 use crate::config::{BarStyle, DockEdge, StartLayout, TileTarget};
+use crate::locale::Catalog;
 use crate::render::LogicalSize;
 use crate::ui::widget::QuickAction;
 
@@ -60,6 +61,8 @@ pub struct StartWindow {
 
 /// What Start shows, built by the application from the settings.
 pub struct StartContent {
+    /// The language Start's words are in for this open.
+    pub catalog: &'static Catalog,
     pub layout: StartLayout,
     pub actions: Vec<StartActionEntry>,
     pub style: BarStyle,

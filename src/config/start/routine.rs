@@ -32,6 +32,8 @@ use crate::config::values::{non_empty_value, read_value};
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RoutineRecord {
     pub id: String,
+    /// Its own name; empty for a routine with none, which shows the name
+    /// Hexway words for it.
     pub name: String,
     pub step_count: usize,
     pub usable: bool,
@@ -103,7 +105,7 @@ pub(in crate::config) fn read_routine(
     check_icon_keys(section, sink.diagnostics);
     RoutineRecord {
         id: name.id.clone(),
-        name: non_empty_value(section, "name").unwrap_or_else(|| "Routine".to_owned()),
+        name: non_empty_value(section, "name").unwrap_or_default(),
         step_count: 0,
         usable: true,
         steps: Vec::new(),

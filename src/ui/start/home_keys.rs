@@ -198,7 +198,10 @@ impl Start {
 
     /// Every focusable control, in reading order.
     fn focus_order(&self) -> Vec<Target> {
-        let mut order: Vec<Target> = (0..self.band_chips().len()).map(Target::Chip).collect();
+        let mut order: Vec<Target> = (0..self.band_shown()).map(Target::Chip).collect();
+        if self.band_shown() < self.band_chips().len() {
+            order.push(Target::ChipMore);
+        }
         order.extend((0..self.shown_tiles()).map(Target::Tile));
         if self.page_count() > 1 {
             order.extend((0..self.page_count()).map(Target::PageDot));

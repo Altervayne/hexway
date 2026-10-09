@@ -5,6 +5,7 @@
 
 // -- Crate Imports --
 use crate::config::{StartItem, StartLayout, StartTile, TileTarget};
+use crate::locale::folded_text;
 
 /// One installed app.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -90,14 +91,15 @@ pub(super) fn name_app_tiles(layout: &mut StartLayout, apps: &AppList) -> bool {
     changed
 }
 
-/// The letter an app files under in All apps: its first letter, upper case,
-/// or `#` for a name that starts with anything else.
+/// The letter an app files under in All apps: its first letter folded as the
+/// search folds it (an accented capital files under its plain letter), upper
+/// case, or `#` for a name that starts with anything else.
 pub(super) fn section_letter(name: &str) -> char {
-    name.chars()
-        .find(|character| !character.is_whitespace())
-        .and_then(|character| character.to_uppercase().next())
+    folded_text(name.trim_start())
+        .chars()
+        .next()
         .filter(char::is_ascii_alphabetic)
-        .unwrap_or('#')
+        .map_or('#', |letter| letter.to_ascii_uppercase())
 }
 
 // #########
@@ -114,7 +116,8 @@ mod tests {
         assert_eq!(section_letter("calculator"), 'C');
         assert_eq!(section_letter("  Paint"), 'P');
         assert_eq!(section_letter("7-Zip"), '#');
-        assert_eq!(section_letter("\u{C9}diteur"), '#');
+        assert_eq!(section_letter("\u{C9}diteur"), 'E');
+        assert_eq!(section_letter("\u{152}uvre"), 'O');
     }
 
     fn app_tile(label: &str, parsing_name: &str, label_from_app: bool) -> StartItem {
@@ -125,6 +128,7 @@ mod tests {
             locked: false,
             record: None,
             label_from_app,
+            default_name: None,
             target_path: None,
             appearance: Default::default(),
         })

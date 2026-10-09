@@ -100,7 +100,11 @@ mod tests {
 
     #[test]
     fn tab_leaves_the_box_and_a_refusal_goes_with_the_page() {
-        let mut view = SettingsView::new(test_model::model(), BarStyle::Premium);
+        let mut view = SettingsView::new(
+            test_model::model(),
+            BarStyle::Premium,
+            crate::locale::Catalog::english(),
+        );
         let now = Instant::now();
         let row = RowId::PutBackHotkey;
         view.go_to(crate::ui::settings::pages::Page::Hives);
@@ -135,7 +139,11 @@ mod tests {
 
     #[test]
     fn shift_tab_leaves_the_box_backward() {
-        let mut view = SettingsView::new(test_model::model(), BarStyle::Premium);
+        let mut view = SettingsView::new(
+            test_model::model(),
+            BarStyle::Premium,
+            crate::locale::Catalog::english(),
+        );
         let now = Instant::now();
         let row = RowId::StartHotkey;
         let cell = crate::render::LogicalRect::default();
@@ -162,7 +170,11 @@ mod tests {
 
     #[test]
     fn a_hexway_chord_pressed_while_recording_is_recorded_and_can_move_here() {
-        let mut view = SettingsView::new(test_model::model(), BarStyle::Premium);
+        let mut view = SettingsView::new(
+            test_model::model(),
+            BarStyle::Premium,
+            crate::locale::Catalog::english(),
+        );
         let now = Instant::now();
         let row = RowId::PutBackHotkey;
         let started = view.activate(Target::HotkeyChange(row), now);
@@ -183,7 +195,8 @@ mod tests {
             }
         );
         assert!(!view.capturing());
-        view.refuse_chord(Phrase::new("{chord} already opens Start."), Some(chord));
+        let reason = Phrase::new(crate::ui::settings::copy::ALREADY_THIS_SHORTCUT);
+        view.refuse_chord(reason, Some(chord));
         let moved = view.activate(Target::HotkeySwap(row), now);
         assert_eq!(moved.action, SettingsAction::TakeChord { target, chord });
     }

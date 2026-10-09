@@ -19,8 +19,13 @@ use crate::app::windows::app_lookup::relaunch_of;
 use crate::app::windows::grouping::ListSlot;
 use crate::app::windows::identity::program_path;
 use crate::config::{Step, StoreOperation, TileTarget, pin_to_bar, unpin_from_bar};
+use crate::locale::TextKey;
 use crate::platform::{LaunchWindow, allow_foreground};
+use crate::ui::copy::{NEW_WINDOW, PIN_TO_BAR, Phrase, UNPIN_FROM_BAR};
 use crate::ui::{StartAnchor, StartRun};
+
+/// What the ask calls a pin with no label of its own.
+const PINNED_APP: TextKey = TextKey::new("window_list.pinned_app");
 
 impl AppState {
     /// What launching the slot's app again runs, if Hexway can launch it.
@@ -49,7 +54,8 @@ impl AppState {
                 }
             }
             // A packaged app is never elevated this way; it opens as itself.
-            self.launch_target(&target, elevated && !packaged, "New window");
+            let label = self.catalog().text(NEW_WINDOW);
+            self.launch_target(&target, elevated && !packaged, label);
             return;
         }
         let pins = self.settings.session.store().pins().to_vec();
@@ -69,7 +75,7 @@ impl AppState {
         let label = pin
             .label
             .clone()
-            .unwrap_or_else(|| "The pinned app".to_owned());
+            .unwrap_or_else(|| self.catalog().text(PINNED_APP).to_owned());
         if let TileTarget::Path(_) = running {
             let run = if elevated {
                 StartRun::OpenElevated {
@@ -178,7 +184,7 @@ impl AppState {
             &held,
         );
         if let Some(operations) = operations {
-            self.commit_bar_edit("Pin to bar", &operations);
+            self.commit_bar_edit(PIN_TO_BAR, &operations);
         }
     }
 
@@ -189,17 +195,17 @@ impl AppState {
             return;
         };
         let operations = unpin_from_bar(self.settings.session.store(), &pin.id);
-        self.commit_bar_edit("Unpin from bar", &operations);
+        self.commit_bar_edit(UNPIN_FROM_BAR, &operations);
     }
 
     /// Commit a bar edit as one step of the bar's own history, and show it.
-    pub(super) fn commit_bar_edit(&mut self, label: &str, operations: &[StoreOperation]) {
+    pub(super) fn commit_bar_edit(&mut self, label: TextKey, operations: &[StoreOperation]) {
         match self.settings.session.commit_operations(operations, None) {
             Ok(mut committed) => {
                 let changes = std::mem::take(&mut committed.changes);
                 if !changes.is_empty() {
                     self.windows.bar_history.record(Step {
-                        label: label.to_owned(),
+                        label: Phrase::new(label),
                         changes,
                     });
                 }

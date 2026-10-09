@@ -11,6 +11,7 @@ use std::time::{Duration, Instant};
 // -- Crate Imports --
 use super::AppState;
 use crate::config::{CommandRecord, RoutineRecord, Runnable, StepRun, TileTarget};
+use crate::ui::copy::routine_phrase;
 
 /// How long a run waits for the installed apps.
 const APPS_WAIT: Duration = Duration::from_secs(2);
@@ -33,7 +34,7 @@ impl AppState {
         if !self
             .runs
             .runner
-            .starting(&routine.id, &routine.name, until, now)
+            .starting(&routine.id, routine_phrase(&routine.name), until, now)
         {
             return false;
         }

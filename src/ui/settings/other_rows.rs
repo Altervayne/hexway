@@ -113,6 +113,12 @@ pub(super) const SETUP: &[RowSpec] = &[
 ];
 
 pub(super) const ABOUT: &[RowSpec] = &[
+    row(
+        RowId::Language,
+        copy::LANGUAGE,
+        Some(SettingKey::Language),
+        Control::Languages,
+    ),
     row(RowId::Folders, copy::FOLDERS, None, Control::Lines),
     row(
         RowId::WindowsTaskbar,

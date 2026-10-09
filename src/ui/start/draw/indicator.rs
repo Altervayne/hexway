@@ -9,6 +9,7 @@ use crate::render::{
     Error as RenderError, Fill, LogicalRect, RenderContext, Shape, ShapeAxis, TextAlignment,
     TextStyle,
 };
+use crate::ui::start::start_copy::PAGE_NUMBER;
 use crate::ui::start::{Start, Target};
 
 const TAB_HEIGHT: f32 = 28.0;
@@ -38,12 +39,9 @@ impl Start {
                 .iter()
                 .enumerate()
                 .map(|(index, page)| {
-                    self.styled(
-                        &page
-                            .name
-                            .clone()
-                            .unwrap_or_else(|| format!("Page {}", index + 1)),
-                    )
+                    self.styled(&page.name.clone().unwrap_or_else(|| {
+                        self.catalog.fill(PAGE_NUMBER, [&(index + 1).to_string()])
+                    }))
                 })
                 .collect();
             let widths: Vec<f32> = labels

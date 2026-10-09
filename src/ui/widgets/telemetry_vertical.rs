@@ -32,7 +32,7 @@ pub(super) fn draw_slim_cell(
         )?;
         let value = band(cell, top + 13.0, 16.0);
         context.draw_text(
-            &reading.padded(),
+            &reading.padded(look.catalog),
             TextStyle::CaptionStrong,
             value,
             palette.text_primary,
@@ -48,7 +48,7 @@ pub(super) fn draw_slim_cell(
     };
     let value = band(cell, 0.0, 16.0);
     context.draw_text(
-        &reading.plain(),
+        &reading.plain(look.catalog),
         TextStyle::CaptionStrong,
         value,
         value_color,
@@ -111,9 +111,9 @@ pub(super) fn draw_wide_row(
         draw_meter(context, meter, reading, look)?;
     }
     let value = if console {
-        reading.padded()
+        reading.padded(look.catalog)
     } else {
-        reading.plain()
+        reading.plain(look.catalog)
     };
     let value_color = if reading.is_hot() {
         palette.accent

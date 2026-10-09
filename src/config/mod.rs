@@ -39,12 +39,14 @@ mod values;
 mod windows;
 
 pub use config_file::ConfigFile;
+pub(crate) use decode::split_text_lines;
+pub(crate) use line_kind::{LineKind, classify_line};
 #[cfg(test)]
 pub use config_file::ScreenSection;
 pub use diagnostic::AccentRefusal;
 pub use docking::DockEdge;
 pub use hives::{
-    CaptureContext, CapturedPlace, CapturedWindow, HiveMember, HiveMode, HiveRecord, NewHive,
+    ArrangementUnreadable, CaptureContext, CapturedPlace, CapturedWindow, HiveMember, HiveMode, HiveRecord, NewHive,
     PixelBox, SeenScreen, add_to_hive, capture_rect, choose_arrangement, create_hive, delete_hive,
     remove_from_hive, save_arrangement, set_hive_look, utc_stamp,
 };
@@ -55,7 +57,7 @@ pub use paths::{default_config_path, default_settings_paths};
 pub use look::LookLayer;
 pub use look::{
     AccentSeed, BandEntry, BarForm, BarStyle, BarWidth, CuratedAccent, Detail, Details, LookPreset,
-    MotionSetting, SettingKey,
+    LanguageSetting, MotionSetting, SettingKey,
 };
 pub use resolve::{
     EffectiveBar, EffectiveLook, EffectiveSettings, ScreenFacts, kept_bar_message, resolve,
@@ -75,14 +77,15 @@ pub use settings::{
 #[cfg(test)]
 pub use start::IdSource;
 pub use start::{
-    ArrangeRefusal, CellPlacement, ChordConcern, CommandRecord, Direction, Frame, GRID_COLUMNS, GRID_ROWS,
+    ArrangeRefusal, CellPlacement, ChordConcern, CommandLine, CommandRecord, DefaultName, Direction,
+    EditLabel, EditSaid, Frame, GRID_COLUMNS, GRID_ROWS, ItemName,
     PlacementRect,
     HotkeyChord, HotkeyKey, HotkeySetting, IconMode, IconShape, IfOpen, ItemAddress, LayoutEdit,
     OnFailure, PageAddress, RoutineRecord, RoutineStep, RunWindow, Runnable, ScreenChoice,
     StartItem, StartLayout, StartPage, StartRecords, StartTile, StepRun, SystemIdSource,
     TileAppearance, TileIcon, TileSize, TileTarget, TitleRule, WindowMatcher, WindowPlace,
     WindowState, arrange, flow_cells, launcher_named, resolve_start_layout, untrusted_records,
-    untrusted_tile,
+    quoted_if_spaced, untrusted_tile,
 };
 pub use trust::{TrustFile, default_trust_path, load_trust, save_trust};
 pub use windows::{

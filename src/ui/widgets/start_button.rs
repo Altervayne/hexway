@@ -11,6 +11,7 @@ use std::rc::Rc;
 
 // -- Crate Imports --
 use crate::config::DockEdge;
+use crate::locale::TextKey;
 use crate::render::theme::Palette;
 use crate::render::{
     Error as RenderError, Fill, LogicalPoint, LogicalRect, RenderContext, Shape, TextAlignment,
@@ -21,7 +22,7 @@ use crate::ui::glyphs::{MarkLook, draw_mark, mark_width};
 use crate::ui::widget::{Widget, WidgetAction};
 
 /// The placeholder in the field.
-const PLACEHOLDER: &str = "Search";
+const PLACEHOLDER: TextKey = TextKey::new("start_button.search");
 /// Where the mark starts in a field: inside a docked frame, and clear of an
 /// island's hexagon point.
 const DOCKED_FIELD_PADDING: f32 = 8.0;
@@ -134,7 +135,7 @@ impl Widget for StartButton {
             bottom: center.y + PLACEHOLDER_HEIGHT / 2.0,
         };
         context.draw_text(
-            PLACEHOLDER,
+            frame.look.catalog.text(PLACEHOLDER),
             TextStyle::Body,
             placeholder,
             palette.text_tertiary,

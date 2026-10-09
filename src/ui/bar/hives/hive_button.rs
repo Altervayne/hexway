@@ -49,7 +49,7 @@ pub(in crate::ui::bar) fn draw_hive_button(
     }
     let colours = MarkColours::of(face, palette);
     if look.spec.is_wide() {
-        return draw_hive_row(context, plate, slot, face, &colours, palette);
+        return draw_hive_row(context, plate, slot, face, &colours, look);
     }
     let edge = look.spec.edge;
     let cross = if edge.is_horizontal() {

@@ -1,4 +1,4 @@
-//! The clock: the time and the date in fixed English forms, laid out per
+//! The clock: the time and the date in the catalog's forms, laid out per
 //! placement (two lines on a docked bar, one line on islands, a stacked column
 //! on a slim bar, a heading on a Wide one). The reading is pushed in by the
 //! bar, which repaints only when a shown line changes: once a minute on
@@ -9,114 +9,15 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 // -- Crate Imports --
+use super::clock_text::{ClockReading, clock_lines};
 use crate::render::{Error as RenderError, LogicalRect, RenderContext, TextAlignment, TextStyle};
-use crate::ui::bar::{BarSpec, Density, Orientation, WidgetFrame};
+use crate::ui::bar::{Density, Orientation, WidgetFrame};
 use crate::ui::widget::Widget;
-
-const WEEKDAYS: [&str; 7] = [
-    "Sunday",
-    "Monday",
-    "Tuesday",
-    "Wednesday",
-    "Thursday",
-    "Friday",
-    "Saturday",
-];
-const MONTHS: [&str; 12] = [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-];
 
 /// The gap between the time and the date on one line.
 const ONE_LINE_GAP: f32 = 8.0;
 /// The Wide clock's inset from its element's start and top.
 const WIDE_INSET: f32 = 8.0;
-
-// #################
-// # Clock reading #
-// #################
-
-/// The local wall-clock time and date, as the bar receives it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ClockReading {
-    pub hour: u8,
-    pub minute: u8,
-    pub second: u8,
-    pub day: u8,
-    /// 1 for January.
-    pub month: u8,
-    /// 0 for Sunday.
-    pub day_of_week: u8,
-}
-
-/// The lines a clock shows. `extra` is the slim column's third line.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(in crate::ui) struct ClockLines {
-    pub(in crate::ui) time: String,
-    pub(in crate::ui) date: String,
-    pub(in crate::ui) extra: Option<String>,
-}
-
-/// The first three letters of a name.
-fn short(name: &str) -> &str {
-    &name[..3]
-}
-
-/// What a clock on this bar shows for `reading`, or the empty form before the
-/// first reading.
-pub(in crate::ui) fn clock_lines(reading: Option<ClockReading>, spec: &BarSpec) -> ClockLines {
-    let Some(reading) = reading else {
-        return ClockLines {
-            time: "--:--".to_owned(),
-            date: String::new(),
-            extra: None,
-        };
-    };
-    let console = spec.is_console();
-    let weekday = WEEKDAYS[usize::from(reading.day_of_week % 7)];
-    let month = MONTHS[usize::from(reading.month.clamp(1, 12) - 1)];
-    let short_weekday = if console {
-        short(weekday).to_uppercase()
-    } else {
-        short(weekday).to_owned()
-    };
-    let numeric_date = format!("{:02}.{:02}", reading.day, reading.month);
-    let minutes = format!("{:02}:{:02}", reading.hour, reading.minute);
-    let with_seconds = format!("{minutes}:{:02}", reading.second);
-
-    if spec.is_slim() {
-        return ClockLines {
-            time: minutes,
-            date: short_weekday,
-            extra: Some(numeric_date),
-        };
-    }
-    let time = if spec.shows_seconds() {
-        with_seconds
-    } else {
-        minutes
-    };
-    let date = match (console, spec.is_wide()) {
-        (true, _) => format!("{short_weekday} {numeric_date}"),
-        (false, true) => format!("{weekday} {} {month}", reading.day),
-        (false, false) => format!("{short_weekday} {} {}", reading.day, short(month)),
-    };
-    ClockLines {
-        time,
-        date,
-        extra: None,
-    }
-}
 
 // #########
 // # Clock #
@@ -150,7 +51,7 @@ impl Widget for Clock {
         let spec = frame.look.spec;
         let palette = frame.look.palette;
         let bounds = frame.bounds;
-        let lines = clock_lines(self.reading.get(), spec);
+        let lines = clock_lines(self.reading.get(), spec, frame.look.catalog);
         let height = bounds.height();
         let center = TextAlignment::Center;
 
@@ -283,8 +184,9 @@ impl Widget for Clock {
 
 #[cfg(test)]
 mod tests {
-    use super::{ClockReading, clock_lines};
+    use super::super::clock_text::{ClockReading, clock_lines};
     use crate::config::{BarForm, BarStyle, BarWidth, Details, DockEdge};
+    use crate::locale::Catalog;
     use crate::ui::bar::BarSpec;
 
     const READING: ClockReading = ClockReading {
@@ -313,7 +215,11 @@ mod tests {
         aesthetic: BarStyle,
         width: BarWidth,
     ) -> (String, String, Option<String>) {
-        let lines = clock_lines(Some(READING), &spec(edge, aesthetic, width));
+        let lines = clock_lines(
+            Some(READING),
+            &spec(edge, aesthetic, width),
+            Catalog::english(),
+        );
         (lines.time, lines.date, lines.extra)
     }
 
@@ -354,14 +260,47 @@ mod tests {
             second: 8,
             ..READING
         };
+        let english = Catalog::english();
         assert_eq!(
-            clock_lines(Some(READING), &premium),
-            clock_lines(Some(later), &premium)
+            clock_lines(Some(READING), &premium, english),
+            clock_lines(Some(later), &premium, english)
         );
         assert_ne!(
-            clock_lines(Some(READING), &console),
-            clock_lines(Some(later), &console)
+            clock_lines(Some(READING), &console, english),
+            clock_lines(Some(later), &console, english)
         );
-        assert_eq!(clock_lines(None, &premium).time, "--:--");
+        assert_eq!(clock_lines(None, &premium, english).time, "--:--");
+    }
+
+    #[test]
+    fn french_writes_its_own_names_the_first_and_its_numeric_date() {
+        let french = Catalog::bundled("fr").expect("bundled");
+        let first_of_august = ClockReading {
+            day: 1,
+            month: 8,
+            day_of_week: 6,
+            ..READING
+        };
+        let shown = |edge, aesthetic, width| {
+            let lines = clock_lines(Some(first_of_august), &spec(edge, aesthetic, width), french);
+            (lines.date, lines.extra)
+        };
+        let slim = BarWidth::Slim;
+        assert_eq!(
+            shown(DockEdge::Bottom, BarStyle::Premium, slim),
+            ("sam. 1er ao\u{fb}t".into(), None)
+        );
+        assert_eq!(
+            shown(DockEdge::Left, BarStyle::Premium, BarWidth::Wide),
+            ("samedi 1er ao\u{fb}t".into(), None)
+        );
+        assert_eq!(
+            shown(DockEdge::Bottom, BarStyle::Console, slim),
+            ("SAM 01/08".into(), None)
+        );
+        assert_eq!(
+            shown(DockEdge::Right, BarStyle::Console, slim),
+            ("SAM".into(), Some("01/08".into()))
+        );
     }
 }

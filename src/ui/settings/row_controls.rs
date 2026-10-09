@@ -40,7 +40,7 @@ impl SettingsView {
                 let track_width = bounds.width()
                     - if id == RowId::Thickness && custom_thickness(&self.model).is_some() {
                         let measure = |text: &str, style| context.measure_text(text, style).width;
-                        8.0 + THICKNESS_FIELD_WIDTH + unit_width(&measure)
+                        8.0 + THICKNESS_FIELD_WIDTH + unit_width(&measure, self.catalog)
                     } else {
                         0.0
                     };
@@ -48,8 +48,12 @@ impl SettingsView {
                     right: bounds.left + track_width,
                     ..bounds
                 };
+                let names: Vec<&str> = labels
+                    .iter()
+                    .map(|label| self.catalog.text(*label))
+                    .collect();
                 let look = SegmentedLook {
-                    labels,
+                    labels: &names,
                     chosen,
                     hovered,
                     disabled,
@@ -125,7 +129,7 @@ impl SettingsView {
                     palette,
                     bounds,
                     RowButton {
-                        label,
+                        label: self.catalog.text(label),
                         target: Target::Button(id),
                         kind: ButtonKind::Plain,
                         disabled: false,
@@ -143,7 +147,7 @@ impl SettingsView {
                         palette,
                         bounds,
                         RowButton {
-                            label,
+                            label: self.catalog.text(label),
                             target: Target::Button(id),
                             kind: ButtonKind::Plain,
                             disabled,
@@ -151,6 +155,7 @@ impl SettingsView {
                     )?;
                 }
             },
+            Control::Languages => self.draw_languages(context, palette, bounds, disabled)?,
         }
         Ok(())
     }

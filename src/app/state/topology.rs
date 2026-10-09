@@ -6,10 +6,12 @@
 
 // -- Crate Imports --
 use super::AppState;
+use super::hive_words::STOP_SCREENS;
 use super::reconcile::ReconcileCause;
 use super::timers::{TOPOLOGY_SETTLE_DELAY, TOPOLOGY_SETTLE_TIMER};
 use crate::error::Error;
 use crate::platform::hold_appbar_reasserts;
+use crate::ui::copy::Phrase;
 
 // ##############
 // # Settlement #
@@ -21,7 +23,7 @@ impl AppState {
     /// back.
     pub(super) fn begin_topology_settle(&mut self) {
         self.topology_settling = true;
-        self.stop_switch("the screens changed");
+        self.stop_switch(Phrase::new(STOP_SCREENS));
         self.hives.outlines.clear();
         self.hives.identities.borrow_mut().clear();
         hold_appbar_reasserts(true);
@@ -42,6 +44,7 @@ impl AppState {
         self.topology_settling = false;
         hold_appbar_reasserts(false);
         self.reconcile(ReconcileCause::DisplayChange);
+        self.catch_up_settings();
         self.reconcile_windows();
     }
 
@@ -50,7 +53,15 @@ impl AppState {
     pub(super) fn pay_owed_reconcile(&mut self) {
         if owed_reconcile_due(self.reconcile_owed, self.topology_settling) {
             self.reconcile(ReconcileCause::DisplayChange);
+            self.catch_up_settings();
         }
+    }
+
+    /// What a settings change put off while the displays settled or the
+    /// device was lost: the language and the hotkeys follow the settings now.
+    fn catch_up_settings(&mut self) {
+        self.apply_language();
+        self.sync_hotkeys();
     }
 }
 

@@ -6,10 +6,17 @@
 
 // -- Crate Imports --
 use super::AppState;
+use super::hive_flyout_words::{
+    ADD_TO, BRING_FORWARD, BRING_FORWARD_KEEP, BRING_FORWARD_MINIMIZE, CANNOT_MOVE, DELETE_HIVE,
+    EDIT_HIVE, FROM_OPEN_WINDOWS, FROM_THIS_WINDOW, NONE_OPEN, PUT_WINDOWS_BACK, REMOVE_FROM,
+    SAVE_ARRANGEMENT, USED_BY,
+};
 use super::hive_state::{expanded_path, hive_key};
+use super::hive_words::{NOTHING_TO_PUT_BACK, SUGGESTED_NAME};
 use crate::app::windows::grouping::ListSlot;
 use crate::config::{HiveMode, StepRun};
 use crate::platform::WindowHandle;
+use crate::ui::copy::routine_name;
 use crate::ui::{FlyoutKind, FlyoutRow, MenuAction, WindowButtonHit, WindowFlyout};
 
 /// The most hives a window's menu offers to add it to.
@@ -21,10 +28,14 @@ impl AppState {
         let Some(hive) = self.hive_of_key(key) else {
             return;
         };
-        let other = match hive.mode_or(self.settings.effective.hives.default_mode) {
-            HiveMode::OnlyThis => "Bring forward and keep others open (Shift+click)",
-            HiveMode::OnTop => "Bring forward and minimize others (Shift+click)",
-        };
+        let catalog = self.catalog();
+        let text = |key| catalog.text(key);
+        let other = text(
+            match hive.mode_or(self.settings.effective.hives.default_mode) {
+                HiveMode::OnlyThis => BRING_FORWARD_KEEP,
+                HiveMode::OnTop => BRING_FORWARD_MINIMIZE,
+            },
+        );
         let open = self.open_members(&hive);
         let used_by = self
             .settings
@@ -39,30 +50,30 @@ impl AppState {
                     .iter()
                     .any(|step| matches!(&step.run, StepRun::Hive(id) if *id == hive.id))
             })
-            .map(|routine| format!("Used by {}", routine.name));
+            .map(|routine| catalog.fill(USED_BY, [&routine_name(&routine.name, catalog)]));
         let rows = vec![
-            action(MenuAction::BringForward, "Bring forward", None, false),
+            action(MenuAction::BringForward, text(BRING_FORWARD), None, false),
             action(MenuAction::BringForwardOther, other, None, false),
             action(
                 MenuAction::PutBack,
-                "Put windows back",
+                text(PUT_WINDOWS_BACK),
                 self.hives
                     .put_back
                     .is_empty()
-                    .then(|| "Nothing to put back".to_owned()),
+                    .then(|| text(NOTHING_TO_PUT_BACK).to_owned()),
                 true,
             ),
             action(
                 MenuAction::SaveArrangement,
-                "Save arrangement",
-                (open == 0).then(|| "None of its windows is open".to_owned()),
+                text(SAVE_ARRANGEMENT),
+                (open == 0).then(|| text(NONE_OPEN).to_owned()),
                 false,
             ),
-            action(MenuAction::EditHive, "Edit hive...", None, true),
-            action(MenuAction::DeleteHive, "Delete hive", used_by, false),
+            action(MenuAction::EditHive, text(EDIT_HIVE), None, true),
+            action(MenuAction::DeleteHive, text(DELETE_HIVE), used_by, false),
         ];
         let style = self.settings.effective.look.start_style;
-        let flyout = WindowFlyout::new(FlyoutKind::Menu, rows, style, None);
+        let flyout = WindowFlyout::new(FlyoutKind::Menu, rows, style, None, self.catalog());
         let return_to = active
             .and_then(|bits| self.windows.model.entry(bits))
             .map(|entry| entry.window());
@@ -81,17 +92,18 @@ impl AppState {
         };
         let (bits, process) = (window.bits(), window.process_id());
         let refused = self.windows.refused.contains(&window);
-        let note = refused.then(|| "Runs as administrator: Hexway cannot move it".to_owned());
+        let catalog = self.catalog();
+        let note = refused.then(|| catalog.text(CANNOT_MOVE).to_owned());
         let mut rows = vec![
             action(
                 MenuAction::NewHiveFromWindow,
-                "New hive from this window",
+                catalog.text(FROM_THIS_WINDOW),
                 note.clone(),
                 true,
             ),
             action(
                 MenuAction::NewHiveFromOpen,
-                "New hive from open windows...",
+                catalog.text(FROM_OPEN_WINDOWS),
                 None,
                 false,
             ),
@@ -114,7 +126,10 @@ impl AppState {
                         window: bits,
                         process,
                     },
-                    &format!("Remove from {}", hive.shown_name()),
+                    &catalog.fill(
+                        REMOVE_FROM,
+                        [hive.name_or(self.catalog().text(SUGGESTED_NAME))],
+                    ),
                     None,
                     false,
                 )
@@ -125,7 +140,7 @@ impl AppState {
                         window: bits,
                         process,
                     },
-                    &format!("Add to {}", hive.shown_name()),
+                    &catalog.fill(ADD_TO, [hive.name_or(self.catalog().text(SUGGESTED_NAME))]),
                     note.clone(),
                     false,
                 )

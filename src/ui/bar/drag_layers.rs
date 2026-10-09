@@ -91,6 +91,7 @@ impl Bar {
         let look = BarLook {
             palette,
             spec: &self.spec,
+            catalog: self.catalog,
         };
         let content = ButtonContent::Slot {
             slot,

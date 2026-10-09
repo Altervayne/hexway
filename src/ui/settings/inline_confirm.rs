@@ -11,10 +11,10 @@ use super::model::SettingsModel;
 use super::row_controls::RowButton;
 use super::rows::RowId;
 use super::target::Target;
+use crate::locale::Catalog;
 use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, LogicalRect, RenderContext, TextAlignment, TextStyle};
 use crate::ui::controls::{BUTTON_HEIGHT, ButtonKind, button_width, wrap};
-use crate::ui::copy::fill;
 
 /// A line of the question, and the gap under it before the buttons.
 const QUESTION_LINE: f32 = 20.0;
@@ -27,25 +27,34 @@ pub(in crate::ui) fn confirm_height(
     id: RowId,
     width: f32,
     measure: &dyn Fn(&str, TextStyle) -> f32,
+    catalog: &Catalog,
 ) -> f32 {
     let body = |text: &str| measure(text, TextStyle::Body);
-    let lines = wrap(&body, &question_of(model, id).0, width).len();
+    let lines = wrap(&body, &question_of(model, id, catalog).0, width).len();
     lines as f32 * QUESTION_LINE + BUTTONS_GAP + BUTTON_HEIGHT
 }
 
 /// The question the confirm on `id` asks, and the verb its button says.
-pub(in crate::ui) fn question_of(model: &SettingsModel, id: RowId) -> (String, &'static str) {
+pub(in crate::ui) fn question_of<'catalog>(
+    model: &SettingsModel,
+    id: RowId,
+    catalog: &'catalog Catalog,
+) -> (String, &'catalog str) {
+    let text = |key| catalog.text(key).to_owned();
     match id {
         RowId::ResetPage(page) => (
-            fill(copy::CONFIRM_RESET_PAGE, &[("page", page.name())]),
-            copy::RESET_VERB,
+            catalog.fill(copy::CONFIRM_RESET_PAGE, [catalog.text(page.name())]),
+            catalog.text(copy::RESET_VERB),
         ),
-        RowId::ResetAll => (copy::CONFIRM_RESET_ALL.to_owned(), copy::RESET_VERB),
+        RowId::ResetAll => (
+            text(copy::CONFIRM_RESET_ALL),
+            catalog.text(copy::RESET_VERB),
+        ),
         RowId::Quit if model.routine_running => (
-            copy::CONFIRM_QUIT_ROUTINE_RUNNING.to_owned(),
-            copy::QUIT_VERB,
+            text(copy::CONFIRM_QUIT_ROUTINE_RUNNING),
+            catalog.text(copy::QUIT_VERB),
         ),
-        _ => (copy::CONFIRM_QUIT.to_owned(), copy::QUIT_VERB),
+        _ => (text(copy::CONFIRM_QUIT), catalog.text(copy::QUIT_VERB)),
     }
 }
 
@@ -58,7 +67,8 @@ impl SettingsView {
         id: RowId,
         bounds: LogicalRect,
     ) -> Result<(), RenderError> {
-        let (question, verb) = question_of(&self.model, id);
+        let catalog = self.catalog;
+        let (question, verb) = question_of(&self.model, id, catalog);
         let body = |text: &str| context.measure_text(text, TextStyle::Body).width;
         let lines = wrap(&body, &question, bounds.width());
         for (index, text) in lines.iter().enumerate() {
@@ -77,7 +87,7 @@ impl SettingsView {
             )?;
         }
         let top = bounds.top + lines.len() as f32 * QUESTION_LINE + BUTTONS_GAP;
-        let yes_label = fill(copy::CONFIRM_YES, &[("verb", verb)]);
+        let yes_label = catalog.fill(copy::CONFIRM_YES, [verb]);
         let yes_width = button_width(context, &yes_label, false);
         let yes = LogicalRect {
             left: bounds.left,
@@ -96,7 +106,8 @@ impl SettingsView {
                 disabled: false,
             },
         )?;
-        let no_width = button_width(context, copy::CONFIRM_NO, false);
+        let no_label = catalog.text(copy::CONFIRM_NO);
+        let no_width = button_width(context, no_label, false);
         let no = LogicalRect {
             left: yes.right + 8.0,
             right: yes.right + 8.0 + no_width,
@@ -107,7 +118,7 @@ impl SettingsView {
             palette,
             no,
             RowButton {
-                label: copy::CONFIRM_NO,
+                label: no_label,
                 target: Target::ConfirmNo(id),
                 kind: ButtonKind::Plain,
                 disabled: false,

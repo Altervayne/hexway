@@ -6,6 +6,11 @@
 // -- Crate Imports --
 use super::super::apps::{StartApp, pinned_place};
 use super::super::catalog::ResultLine;
+use super::super::start_menu_copy::{
+    ADD_A_PAGE, DELETE_PAGE, DELETE_PAGE_QUESTION, LOCK_LAYOUT, OPEN_FILE_LOCATION, PIN_TO_START,
+    RESET_LAYOUT, RESET_LAYOUT_QUESTION, RUN_AS_ADMINISTRATOR, SET_IN_START_SECTION,
+    UNPIN_FROM_START, VERB_DELETE, VERB_RESET,
+};
 use super::super::{Start, StartRun};
 use super::menus::{MenuAction, MenuRow};
 use crate::config::{ItemAddress, LayoutEdit, StartItem};
@@ -16,7 +21,7 @@ impl Start {
         vec![
             self.edit_mode_row(),
             MenuRow::new(
-                "Add a page",
+                self.text(ADD_A_PAGE),
                 Some(&glyph_edit::PLUS),
                 MenuAction::Edit(LayoutEdit::AddPage),
             ),
@@ -48,13 +53,13 @@ impl Start {
                     record,
                 };
                 MenuRow::new(
-                    "Unpin from Start",
+                    self.text(UNPIN_FROM_START),
                     Some(&glyph_edit::CLOSE),
                     MenuAction::Edit(LayoutEdit::Remove { item: address }),
                 )
             }
             None => MenuRow::new(
-                "Pin to Start",
+                self.text(PIN_TO_START),
                 Some(&glyph_edit::PIN),
                 MenuAction::Edit(LayoutEdit::Pin {
                     target: target.clone(),
@@ -66,7 +71,7 @@ impl Start {
         }];
         if let Some(path) = &app.link_target {
             rows.push(MenuRow::new(
-                "Open file location",
+                self.text(OPEN_FILE_LOCATION),
                 Some(&glyph_edit::FOLDER),
                 MenuAction::Run(StartRun::OpenLocation {
                     path: path.clone(),
@@ -78,7 +83,7 @@ impl Start {
         // as administrator.
         if !app.parsing_name.contains('!') {
             rows.push(MenuRow::new(
-                "Run as administrator",
+                self.text(RUN_AS_ADMINISTRATOR),
                 Some(&glyph_set::SETTINGS),
                 MenuAction::Run(StartRun::OpenElevated {
                     target,
@@ -104,27 +109,27 @@ impl Start {
         let mut rows = Vec::new();
         if let Some(page) = self.page_address().filter(|_| self.layout.pages.len() > 1) {
             rows.push(MenuRow::new(
-                "Delete page",
+                self.text(DELETE_PAGE),
                 Some(&glyph_edit::CLOSE),
                 MenuAction::ConfirmEdit {
                     edit: LayoutEdit::DeletePage { page },
-                    verb: "Delete".to_owned(),
-                    question: "Delete this page and its tiles?".to_owned(),
+                    verb: self.text(VERB_DELETE).to_owned(),
+                    question: self.text(DELETE_PAGE_QUESTION).to_owned(),
                 },
             ));
         }
         rows.push(MenuRow::new(
-            "Reset Start layout",
+            self.text(RESET_LAYOUT),
             Some(&glyph_set::RESTART),
             MenuAction::ConfirmEdit {
                 edit: LayoutEdit::Reset,
-                verb: "Reset".to_owned(),
-                question: "Reset every page to the default?".to_owned(),
+                verb: self.text(VERB_RESET).to_owned(),
+                question: self.text(RESET_LAYOUT_QUESTION).to_owned(),
             },
         ));
         let locked = self.arrange.layout_locked;
         let mut lock = MenuRow::new(
-            "Lock Start layout",
+            self.text(LOCK_LAYOUT),
             Some(&glyph_set::LOCK),
             MenuAction::LockLayout(!locked),
         )
@@ -132,7 +137,7 @@ impl Start {
         lock.checked = locked;
         if self.arrange.lock_set_in_config {
             lock.action = None;
-            lock.note = Some("Set in config.ini [start]".to_owned());
+            lock.note = Some(self.text(SET_IN_START_SECTION).to_owned());
         }
         rows.push(lock);
         rows

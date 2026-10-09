@@ -9,6 +9,10 @@
 // -- Crate Imports --
 use super::AppState;
 use super::hive_screens::HiveScreen;
+use super::hive_words::{
+    ADDED, CREATED, HISTORY_ADD, HISTORY_NEW, NOT_ADDED, SUGGESTED_NAME, hive_phrase,
+    unreadable_reason,
+};
 use crate::app::windows::identity::{app_user_model_id, program_path};
 use crate::app::windows::model::WindowEntry;
 use crate::config::{
@@ -17,9 +21,7 @@ use crate::config::{
 };
 use crate::platform::{ScreenRectangle, WindowHandle, WindowSnapshot, snapshot_windows};
 use crate::render::theme::OBJECT_COLOURS;
-
-/// The name a new hive is offered under.
-pub(super) const SUGGESTED_NAME: &str = "Hive";
+use crate::ui::copy::Phrase;
 
 impl AppState {
     /// What a capture writes for `entry` as it stands now, on one of
@@ -120,7 +122,8 @@ impl AppState {
         let Some(window) = self.captured_window(&entry, &screens, &snapshot_windows()) else {
             return;
         };
-        self.make_hive(bar, vec![window], 0, SUGGESTED_NAME.to_owned());
+        let name = self.catalog().text(SUGGESTED_NAME).to_owned();
+        self.make_hive(bar, vec![window], 0, name);
     }
 
     /// Make a hive of `windows`, front first, led by the one at `lead`, then
@@ -136,7 +139,7 @@ impl AppState {
         let count = windows.len();
         let hive = NewHive {
             name: if name.is_empty() {
-                SUGGESTED_NAME.to_owned()
+                self.catalog().text(SUGGESTED_NAME).to_owned()
             } else {
                 name
             },
@@ -145,11 +148,8 @@ impl AppState {
             lead,
         };
         let (id, operations) = self.capture_with(&screens, |context| create_hive(context, &hive));
-        let line = match count {
-            1 => format!("Hive {} created with 1 window.", hive.name),
-            count => format!("Hive {} created with {count} windows.", hive.name),
-        };
-        if !self.commit_hive_edit("New hive", &operations, line) {
+        let line = Phrase::counted(CREATED, count).with("hive", hive.name.clone());
+        if !self.commit_hive_edit(HISTORY_NEW, &operations, line) {
             return;
         }
         if let Some(created) = self.hive_named(&id) {
@@ -171,10 +171,15 @@ impl AppState {
         };
         match self.capture_with(&screens, |context| add_to_hive(context, hive, &window)) {
             Ok(operations) => {
-                let line = format!("{} added to {}.", entry.reading.title, hive.shown_name());
-                self.commit_hive_edit("Add to hive", &operations, line);
+                let line = Phrase::new(ADDED)
+                    .with("window", entry.reading.title.clone())
+                    .with_phrase("hive", hive_phrase(hive.name.as_deref()));
+                self.commit_hive_edit(HISTORY_ADD, &operations, line);
             }
-            Err(unreadable) => self.note_hive_line(format!("Not added: {unreadable}."), None),
+            Err(unreadable) => {
+                let reason = unreadable_reason(&unreadable);
+                self.note_hive_line(Phrase::new(NOT_ADDED).with_phrase("reason", reason), None);
+            }
         }
     }
 }

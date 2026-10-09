@@ -18,6 +18,7 @@ use super::drag_window::DragWindow;
 use super::flyout::FlyoutInstance;
 use super::hive_state::HiveState;
 use super::imagery::IconState;
+use super::language::Language;
 use super::live_settings::{LiveSettings, StartupSettings};
 use super::runs::Runs;
 use super::settings_window::SettingsApp;
@@ -55,6 +56,7 @@ impl AppState {
             .find(|monitor| monitor.is_primary)
             .map(|monitor| monitor.device_name.clone());
         let settings = LiveSettings::new(startup, &monitors, default_bar_monitor.as_deref());
+        let language = Language::new(&settings.effective.language);
         let plan = plan_bars(&[], &monitors, &settings.effective.bars);
         let mut bars = Vec::with_capacity(plan.add.len());
         for bar in &plan.add {
@@ -62,16 +64,18 @@ impl AppState {
                 &render_device,
                 &monitors[bar.screen_index],
                 BarSpec::from_effective(bar, &settings.effective.look),
+                language.catalog,
             )?);
         }
 
         let user_name = std::env::var("USERNAME").unwrap_or_default();
-        let start = StartInstance::new(&render_device, &monitors, user_name)?;
+        let start = StartInstance::new(&render_device, &monitors, user_name, language.catalog)?;
         let drag_window = DragWindow::new(&render_device, &monitors)?;
         let runs = Runs::new(&render_device, &monitors)?;
         let flyout = FlyoutInstance::new(&render_device, &monitors)?;
 
         Ok(AppState {
+            language,
             settings,
             default_bar_monitor,
             topology_settling: false,

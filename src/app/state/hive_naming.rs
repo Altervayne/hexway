@@ -7,7 +7,9 @@
 
 // -- Crate Imports --
 use super::AppState;
+use super::hive_flyout_words::NAMING_DONE;
 use super::hive_state::hive_key;
+use super::hive_words::SUGGESTED_NAME;
 use crate::config::{HiveMode, HiveRecord};
 use crate::platform::WindowHandle;
 use crate::render::theme::OBJECT_COLOURS;
@@ -35,7 +37,7 @@ impl AppState {
         let mode = hive.mode_or(self.settings.effective.hives.default_mode);
         let rows = vec![
             FlyoutRow::Name {
-                text: hive.shown_name().to_owned(),
+                text: hive.name_or(self.catalog().text(SUGGESTED_NAME)).to_owned(),
                 fresh: true,
             },
             FlyoutRow::Swatches {
@@ -47,14 +49,15 @@ impl AppState {
             },
             FlyoutRow::Action {
                 action: MenuAction::Done,
-                label: "Done".to_owned(),
+                label: self.catalog().text(NAMING_DONE).to_owned(),
                 note: None,
                 separated: true,
                 confirm: None,
             },
         ];
         let style = self.settings.effective.look.start_style;
-        let flyout = WindowFlyout::new(FlyoutKind::Naming, rows, style, Some(0)).naming(&hive.id);
+        let flyout = WindowFlyout::new(FlyoutKind::Naming, rows, style, Some(0), self.catalog())
+            .naming(&hive.id);
         let return_to = if made {
             self.windows.model.active().map(|entry| entry.window())
         } else {
@@ -85,7 +88,7 @@ impl AppState {
         };
         let shown = hive.mode_or(self.settings.effective.hives.default_mode);
         let mode = chosen_mode(hive.mode, shown, only_this);
-        let unchanged = name == hive.shown_name()
+        let unchanged = name == hive.name_or(self.catalog().text(SUGGESTED_NAME))
             && color.as_deref() == hive.appearance.color.as_deref()
             && mode.is_none();
         if !unchanged {

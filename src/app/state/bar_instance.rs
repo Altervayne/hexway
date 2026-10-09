@@ -5,10 +5,12 @@
 //! takes drags from other apps, accepting none.
 
 // -- Crate Imports --
+use super::AppState;
 use super::bar_spec::{BarChange, BarSpec, classify_bar_change};
 use super::placement::docked_placement;
 use super::timers::clock_reading;
 use crate::error::Error;
+use crate::locale::Catalog;
 use crate::platform::{
     AppbarReservation, DropTargetRegistration, Monitor, PhysicalSize, ScreenRectangle, Window,
     WindowHandle, create_bar_window, reserve_appbar_space,
@@ -54,6 +56,7 @@ impl BarInstance {
         render_device: &RenderDevice,
         monitor: &Monitor,
         spec: BarSpec,
+        catalog: &'static Catalog,
     ) -> Result<BarInstance, Error> {
         let dpi = monitor.dpi;
         let scale = DpiScale::from_dots_per_inch(dpi);
@@ -73,7 +76,7 @@ impl BarInstance {
             spec.opacity(),
         )?;
         let handle = window.handle();
-        let bar = Bar::new(spec.ui_spec());
+        let bar = Bar::new(spec.ui_spec(), catalog);
         bar.on_clock_tick(clock_reading());
 
         Ok(BarInstance {
@@ -165,5 +168,14 @@ impl BarInstance {
         self.repaint_owed = drawn.is_err();
         drawn?;
         Ok(())
+    }
+}
+
+impl AppState {
+    /// The bar whose window is `window`.
+    pub(super) fn bar_for(&mut self, window: WindowHandle) -> Option<&mut BarInstance> {
+        self.bars
+            .iter_mut()
+            .find(|bar_instance| bar_instance.handle == window)
     }
 }

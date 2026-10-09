@@ -2,42 +2,49 @@
 //! has whole sentences of its own rather than a verb fitted into one.
 
 // -- Crate Imports --
+use crate::config::HotkeyChord;
+use crate::locale::{TemplateKey, TextKey};
+use crate::ui::copy::Phrase;
 use crate::ui::settings::outcome::HotkeyTarget;
 
 /// A key Windows or other apps keep.
-pub const ESCAPE_BELONGS_TO_WINDOWS: &str = "Ctrl+Esc and Ctrl+Shift+Esc belong to Windows.";
-pub const ENDS_ON_A_KEY: &str = "A shortcut ends on a letter, a digit, an F key or Space.";
-pub const WIN_KEY_STAYS: &str = "The Win key stays Windows'.";
-pub const ALTGR_CHARACTER: &str =
-    "Ctrl+Alt+{key} types a character on keyboards with AltGr. Try Ctrl+Shift+{key}.";
-pub const F12_FOR_DEBUGGERS: &str = "F12 is kept for debuggers.";
-pub const ALT_F4_CLOSES: &str = "Alt+F4 closes windows.";
-pub const ALT_SPACE_MENU: &str = "Alt+Space opens the window menu.";
-pub const COMMON_SHORTCUT: &str =
-    "{chord} is a shortcut in many apps. Hexway would take it from all of them. Add Shift or Alt.";
-pub const FUNCTION_KEY_ALONE: &str =
-    "{chord} is a shortcut in many apps. Hexway would take it from all of them. Add Ctrl or Shift.";
-pub const SPACE_WITH_ONE_MODIFIER: &str =
-    "{chord} switches input or completes code in many apps. Add Shift or Alt.";
+pub const ESCAPE_BELONGS_TO_WINDOWS: TextKey = TextKey::new("settings.hotkey.escape_is_windows");
+pub const ENDS_ON_A_KEY: TextKey = TextKey::new("settings.hotkey.ends_on_a_key");
+pub const WIN_KEY_STAYS: TextKey = TextKey::new("settings.hotkey.win_key_stays");
+pub const ALTGR_CHARACTER: TemplateKey<1> =
+    TemplateKey::new("settings.hotkey.altgr_character", ["key"]);
+pub const F12_FOR_DEBUGGERS: TextKey = TextKey::new("settings.hotkey.f12_for_debuggers");
+pub const ALT_F4_CLOSES: TextKey = TextKey::new("settings.hotkey.alt_f4_closes");
+pub const ALT_SPACE_MENU: TextKey = TextKey::new("settings.hotkey.alt_space_menu");
+pub const COMMON_SHORTCUT: TemplateKey<1> =
+    TemplateKey::new("settings.hotkey.common_shortcut", ["chord"]);
+pub const FUNCTION_KEY_ALONE: TemplateKey<1> =
+    TemplateKey::new("settings.hotkey.function_key_alone", ["chord"]);
+pub const SPACE_WITH_ONE_MODIFIER: TemplateKey<1> =
+    TemplateKey::new("settings.hotkey.space_with_one_modifier", ["chord"]);
 
 /// The row's own chord, pressed or recorded again.
-pub const ALREADY_THIS_SHORTCUT: &str = "That is this shortcut already.";
-pub const TAKEN_BY_ANOTHER_APP: &str =
-    "Another app already uses {chord}. Your shortcut stays {current}.";
-pub const TAKEN_BY_ANOTHER_APP_NONE: &str =
-    "Another app already uses {chord}. This row still has no shortcut.";
+pub const ALREADY_THIS_SHORTCUT: TextKey = TextKey::new("settings.hotkey.already_this");
+pub const TAKEN_BY_ANOTHER_APP: TemplateKey<2> =
+    TemplateKey::new("settings.hotkey.taken_by_another_app", ["chord", "current"]);
+pub const TAKEN_BY_ANOTHER_APP_NONE: TemplateKey<1> =
+    TemplateKey::new("settings.hotkey.taken_by_another_app_none", ["chord"]);
 
 /// What one of Hexway's hotkeys already does, said when its chord is recorded
 /// for another row or pressed while one records.
-pub const HELD_BY_START: &str = "{chord} already opens Start.";
-pub const HELD_BY_PUT_BACK: &str = "{chord} already puts windows back.";
-pub const HELD_BY_HIVE: &str = "{chord} already brings {hive} forward.";
+const HELD_BY_START: TemplateKey<1> = TemplateKey::new("settings.hotkey.held_by_start", ["chord"]);
+const HELD_BY_PUT_BACK: TemplateKey<1> =
+    TemplateKey::new("settings.hotkey.held_by_put_back", ["chord"]);
+const HELD_BY_HIVE: TemplateKey<2> =
+    TemplateKey::new("settings.hotkey.held_by_hive", ["chord", "hive"]);
 
-/// What `owner`'s hotkey already does.
-pub fn held_by(owner: &HotkeyTarget) -> &'static str {
+/// What `owner`'s hotkey already does with `chord`, a hive's naming
+/// `hive_name`.
+pub fn held_by(owner: &HotkeyTarget, chord: HotkeyChord, hive_name: &str) -> Phrase {
     match owner {
-        HotkeyTarget::Start => HELD_BY_START,
-        HotkeyTarget::PutBack => HELD_BY_PUT_BACK,
-        HotkeyTarget::Hive(_) => HELD_BY_HIVE,
+        HotkeyTarget::Start => Phrase::new(HELD_BY_START),
+        HotkeyTarget::PutBack => Phrase::new(HELD_BY_PUT_BACK),
+        HotkeyTarget::Hive(_) => Phrase::new(HELD_BY_HIVE).with("hive", hive_name),
     }
+    .with_chord("chord", chord)
 }

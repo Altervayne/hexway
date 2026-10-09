@@ -4,10 +4,11 @@
 //! runs nothing, a bar pin trusted on what it runs and on its own record, and
 //! how a wait reads.
 
-use super::routine_plan::seconds_text;
 use super::run_ask_rules::{ask_of, changed_since_asked, untrusted_of};
 use crate::config::{TileTarget, store_from_text, untrusted_records, untrusted_tile};
-use crate::ui::{AskLine, StartRun};
+use crate::locale::Catalog;
+use crate::ui::copy::seconds_text;
+use crate::ui::{AskLine, RunAsk, StartRun};
 
 const FILE: &str = "[command.build]\nkind = run\nprogram = cargo\nargument.1 = build\n\n\
                     [routine.work]\nname = Work\n\n\
@@ -35,14 +36,31 @@ fn lines() -> Vec<AskLine> {
     }]
 }
 
+/// The ask for `run`, named `name`, doing `lines()`, in English.
+fn ask(
+    run: &StartRun,
+    name: &str,
+    asks_anyway: bool,
+    untrusted: Vec<(String, String)>,
+) -> Option<RunAsk> {
+    ask_of(
+        run,
+        name,
+        lines(),
+        asks_anyway,
+        untrusted,
+        Catalog::english(),
+    )
+}
+
 fn entry(record: &str, fingerprint: &str) -> (String, String) {
     (record.to_owned(), fingerprint.to_owned())
 }
 
 #[test]
 fn a_trusted_run_that_cannot_be_undone_still_asks_but_offers_no_trust() {
-    assert!(ask_of(&routine_run(), "Work", lines(), false, Vec::new()).is_none());
-    let ask = ask_of(&routine_run(), "Work", lines(), true, Vec::new()).expect("an ask");
+    assert!(ask(&routine_run(), "Work", false, Vec::new()).is_none());
+    let ask = ask(&routine_run(), "Work", true, Vec::new()).expect("an ask");
     assert_eq!(ask.title, "Run Work?");
     assert_eq!(ask.intro, "It will do all of this, in order:");
     assert!(!ask.offers_trust);
@@ -52,7 +70,7 @@ fn a_trusted_run_that_cannot_be_undone_still_asks_but_offers_no_trust() {
 #[test]
 fn an_untrusted_run_offers_trust_for_exactly_what_it_shows() {
     let untrusted = vec![entry("routine.work", "aa"), entry("command.build", "bb")];
-    let ask = ask_of(&routine_run(), "Work", lines(), false, untrusted.clone()).expect("an ask");
+    let ask = ask(&routine_run(), "Work", false, untrusted.clone()).expect("an ask");
     assert!(ask.intro.starts_with("This is new or changed on this PC."));
     assert!(ask.offers_trust);
     assert_eq!(ask.trust, untrusted);
@@ -62,7 +80,7 @@ fn an_untrusted_run_offers_trust_for_exactly_what_it_shows() {
 #[test]
 fn a_path_with_no_record_to_trust_can_only_be_run_once() {
     for untrusted in [vec![entry("", "")], vec![entry("tile.gone", "")]] {
-        let ask = ask_of(&path_run(None), "winver", lines(), false, untrusted).expect("an ask");
+        let ask = ask(&path_run(None), "winver", false, untrusted).expect("an ask");
         assert!(!ask.offers_trust);
         assert!(ask.trust.is_empty());
     }
@@ -138,7 +156,8 @@ fn a_wait_reads_to_the_tenth_and_is_never_rounded_up() {
         (2500, "2.5 s"),
     ];
     for (milliseconds, text) in waits {
-        assert_eq!(seconds_text(milliseconds), text, "{milliseconds} ms");
+        let shown = seconds_text(milliseconds, Catalog::english());
+        assert_eq!(shown, text, "{milliseconds} ms");
     }
 }
 
@@ -159,7 +178,7 @@ fn a_path_or_a_link_with_no_record_asks_every_time() {
     for run in [path_run(None), link, elevated] {
         let untrusted = untrusted_of(store.start(), &[], &run, &everything);
         assert_eq!(untrusted, [entry("", "")]);
-        let ask = ask_of(&run, "it", lines(), false, untrusted).expect("it asks");
+        let ask = ask(&run, "it", false, untrusted).expect("it asks");
         assert!(!ask.offers_trust);
     }
     let app = StartRun::Open {
@@ -176,7 +195,7 @@ fn a_tile_gone_between_open_and_click_is_never_trusted() {
     let run = path_run(Some("tile.gone"));
     let untrusted = untrusted_of(store.start(), &[], &run, &|_, _| true);
     assert_eq!(untrusted, [entry("tile.gone", "")]);
-    let ask = ask_of(&run, "winver", lines(), false, untrusted).expect("it asks");
+    let ask = ask(&run, "winver", false, untrusted).expect("it asks");
     assert!(!ask.offers_trust);
     assert!(ask.trust.is_empty());
 }

@@ -1,0 +1,94 @@
+//! Start's words, apart from its menus: the search row, the result sections
+//! and their hints, the answer card, the footer's key hints, Home's headers,
+//! the empty page, edit mode's toolbar, a tile's line and its states, and the
+//! ask before a run.
+
+// -- Crate Imports --
+use super::Start;
+use crate::locale::{PluralKey, TemplateKey, TextKey};
+
+impl Start {
+    /// A piece of Start's text in the language of this open.
+    pub(super) fn text(&self, key: TextKey) -> &'static str {
+        self.catalog.text(key)
+    }
+}
+
+// The search row and the results.
+pub(super) const SEARCH_PLACEHOLDER: TextKey = TextKey::new("start.search.placeholder");
+pub(super) const HEADER_WINDOWS: TextKey = TextKey::new("start.results.windows");
+pub(super) const HEADER_APPS: TextKey = TextKey::new("start.results.apps");
+pub(super) const HEADER_COMMANDS: TextKey = TextKey::new("start.results.commands");
+pub(super) const HEADER_ROUTINES: TextKey = TextKey::new("start.results.routines");
+pub(super) const HEADER_ACTIONS: TextKey = TextKey::new("start.results.actions");
+pub(super) const HINT_OPEN: TextKey = TextKey::new("start.results.hint_open");
+pub(super) const HINT_RUN: TextKey = TextKey::new("start.results.hint_run");
+pub(super) const HINT_SWITCH: TextKey = TextKey::new("start.results.hint_switch");
+pub(super) const KIND_APP: TextKey = TextKey::new("start.results.kind_app");
+pub(super) const KIND_LAUNCHER: TextKey = TextKey::new("start.results.kind_launcher");
+pub(super) const KIND_ACTION: TextKey = TextKey::new("start.results.kind_action");
+pub(super) const UNREADABLE_STEP: TextKey = TextKey::new("start.results.unreadable_step");
+pub(super) const NO_MATCHES: TemplateKey<1> =
+    TemplateKey::new("start.results.no_matches", ["query"]);
+pub(super) const NO_MATCHES_HINT: TextKey = TextKey::new("start.results.no_matches_hint");
+pub(super) const ENTER_TO_COPY: TextKey = TextKey::new("start.results.enter_to_copy");
+pub(super) const RESULT_COUNT: PluralKey<0> = PluralKey::new("start.results.count", []);
+pub(super) const KEY_SELECT: TextKey = TextKey::new("start.footer.select");
+pub(super) const KEY_OPEN: TextKey = TextKey::new("start.footer.open");
+pub(super) const KEY_CLOSE: TextKey = TextKey::new("start.footer.close");
+
+// Home and All apps.
+pub(super) const PAGE_NUMBER: TemplateKey<1> = TemplateKey::new("start.page.number", ["number"]);
+pub(super) const PAGE_CONSOLE: TemplateKey<1> = TemplateKey::new("start.page.console", ["number"]);
+pub(super) const PAGE_CONSOLE_NAMED: TemplateKey<2> =
+    TemplateKey::new("start.page.console_named", ["number", "name"]);
+pub(super) const ALL_APPS: TextKey = TextKey::new("start.home.all_apps");
+pub(super) const PINNED: TextKey = TextKey::new("start.home.pinned");
+pub(super) const EMPTY_PAGE: TextKey = TextKey::new("start.home.empty_page");
+pub(super) const EMPTY_PAGE_HINT: TextKey = TextKey::new("start.home.empty_page_hint");
+pub(super) const EDIT: TextKey = TextKey::new("start.home.edit");
+pub(super) const NEW_PAGE: TextKey = TextKey::new("start.home.new_page");
+pub(super) const LOADING_APPS: TextKey = TextKey::new("start.all_apps.loading");
+pub(super) const NEW_APP: TextKey = TextKey::new("start.all_apps.new");
+pub(super) const APP_COUNT: PluralKey<0> = PluralKey::new("start.all_apps.count", []);
+pub(super) const FOLDER_APPS: PluralKey<0> = PluralKey::new("start.folder.apps", []);
+
+// Edit mode's toolbar and footer line.
+pub(super) const DONE: TextKey = TextKey::new("start.toolbar.done");
+pub(super) const ADD_PAGE: TextKey = TextKey::new("start.toolbar.add_page");
+pub(super) const RETRY: TextKey = TextKey::new("start.toolbar.retry");
+pub(super) const NOT_SAVED: TextKey = TextKey::new("start.toolbar.not_saved");
+pub(super) const NOT_SAVED_LINE: TextKey = TextKey::new("start.toolbar.not_saved_line");
+pub(super) const SAVED: TextKey = TextKey::new("start.toolbar.saved");
+pub(super) const UNDO: TextKey = TextKey::new("common.undo");
+pub(super) const REDO: TextKey = TextKey::new("common.redo");
+
+// A tile's line under its name, and why it cannot open.
+pub(super) const OPENS: TemplateKey<1> = TemplateKey::new("start.tile.opens", ["target"]);
+pub(super) const LINE_ACTION: TextKey = TextKey::new("start.tile.line_action");
+pub(super) const LINE_LAUNCHER: TextKey = TextKey::new("start.tile.line_launcher");
+pub(super) const LINE_COMMAND: TextKey = TextKey::new("start.tile.line_command");
+pub(super) const LINE_ROUTINE: TextKey = TextKey::new("start.tile.line_routine");
+pub(super) const RUNNING_WINDOWS: PluralKey<0> = PluralKey::new("start.tile.windows", []);
+pub(super) const UNAVAILABLE: TextKey = TextKey::new("name.unavailable");
+pub(super) const NOT_INSTALLED: TextKey = TextKey::new("start.tile.not_installed");
+pub(super) const NOT_FOUND: TextKey = TextKey::new("start.tile.not_found");
+pub(super) const DRIVE_UNAVAILABLE: TextKey = TextKey::new("start.tile.drive_unavailable");
+
+// The ask before a run.
+/// The ask's title. {name}: what it runs, trimmed first when the title is long.
+pub(super) const ASK_TITLE: TemplateKey<1> = TemplateKey::new("trust.title", ["name"]);
+pub(super) const ASK_TRUST: TextKey = TextKey::new("trust.button.trust");
+pub(super) const ASK_RUN_ONCE: TextKey = TextKey::new("trust.button.run_once");
+pub(super) const ASK_RUN_ALL: TextKey = TextKey::new("trust.button.run_all");
+pub(super) const ASK_CANCEL: TextKey = TextKey::new("common.confirm_no");
+pub(super) const ASK_CUE_MORE_TO_TRUST: TemplateKey<3> =
+    TemplateKey::new("trust.cue.more_to_trust", ["first", "last", "steps"]);
+pub(super) const ASK_CUE_MORE: TemplateKey<3> =
+    TemplateKey::new("trust.cue.more", ["first", "last", "steps"]);
+pub(super) const ASK_CUE_END: TemplateKey<3> =
+    TemplateKey::new("trust.cue.end", ["first", "last", "steps"]);
+
+/// An inline confirm's button that does it. {verb}: the confirm's own verb.
+pub(super) const CONFIRM_YES: TemplateKey<1> = TemplateKey::new("common.confirm_yes", ["verb"]);
+pub(super) const CONFIRM_NO: TextKey = TextKey::new("common.confirm_no");

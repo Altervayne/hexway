@@ -12,6 +12,7 @@ use crate::app::windows::matcher::StepMatcher;
 use crate::config::{IfOpen, OnFailure, WindowPlace};
 use crate::platform::{ForeignWindow, LaunchRequest};
 use crate::ui::QuickAction;
+use crate::ui::copy::Phrase;
 
 // ########
 // # Plan #
@@ -31,7 +32,7 @@ pub(in crate::app) enum StepWork {
     Hive(String),
     Wait(Duration),
     /// A step this build cannot run, and why.
-    Unavailable(String),
+    Unavailable(Phrase),
 }
 
 /// The window a step waits for, and where it goes.
@@ -59,7 +60,7 @@ impl WindowWork {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(in crate::app) struct PlannedStep {
     /// What the chip calls it: "cargo", "Lock", "Waiting 3 s".
-    pub(in crate::app) label: String,
+    pub(in crate::app) label: Phrase,
     pub(in crate::app) work: StepWork,
     pub(in crate::app) on_failure: OnFailure,
     pub(in crate::app) timeout: Duration,
@@ -72,7 +73,7 @@ pub(in crate::app) struct PlannedStep {
 pub(in crate::app) struct RunPlan {
     /// The routine, by id.
     pub(in crate::app) routine: String,
-    pub(in crate::app) name: String,
+    pub(in crate::app) name: Phrase,
     pub(in crate::app) steps: Vec<PlannedStep>,
     /// The step whose window comes forward at the end; `None` for the last
     /// step that found one.
@@ -98,7 +99,7 @@ pub(in crate::app) enum LaunchReport {
     Watching,
     /// The administrator prompt was declined.
     Declined,
-    Failed(String),
+    Failed(Phrase),
 }
 
 /// A window a step found: its token and the generation the model gave it.
@@ -114,9 +115,9 @@ pub(in crate::app) enum PlaceReport {
     Placed,
     /// Placed on the main screen, since the screen it named, by this name,
     /// is not connected.
-    OnMainScreen(String),
+    OnMainScreen(Phrase),
     /// Left where the app put it, and why, as the end line says it.
-    NotPlaced(String),
+    NotPlaced(Phrase),
 }
 
 /// An answer from the chip.
@@ -133,7 +134,7 @@ pub(in crate::app) enum Effect {
     Launch {
         ticket: Ticket,
         /// What the step is called, for a report of its failure.
-        label: String,
+        label: Phrase,
         request: LaunchRequest,
         watch_exit: bool,
         timeout: Duration,
@@ -156,7 +157,7 @@ pub(in crate::app) enum Effect {
     /// Put the step's window in its place, then report how it went.
     Place {
         ticket: Ticket,
-        label: String,
+        label: Phrase,
         window: FoundWindow,
         place: WindowPlace,
     },

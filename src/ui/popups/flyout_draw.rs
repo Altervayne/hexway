@@ -4,16 +4,12 @@
 //! rows. The marked row takes the control plate; the active window's row a
 //! neutral rail; a marked window row its close button; a menu row that cannot
 //! act says why under it; a confirming row its question and two buttons. The
-//! window and app rows are drawn in `flyout_row_draw`, and cards in
-//! `card_draw`. A console panel's brackets take the accent once the surface
+//! window and app rows are drawn in `flyout_row_draw`, an action row in
+//! `action_row_draw`, and cards in `card_draw`. A console panel's brackets take the accent once the surface
 //! holds the focus.
-
-// -- Std Imports --
-use std::time::Instant;
 
 // -- Crate Imports --
 use super::flyout::{FlyoutKind, MARGIN, WindowFlyout};
-use super::flyout_input::confirm_buttons;
 use super::rows::{FlyoutRow, ROW};
 use crate::config::BarStyle;
 use crate::render::theme::Palette;
@@ -21,6 +17,7 @@ use crate::render::{
     Color, Error as RenderError, Fill, GlyphFinish, LogicalPoint, LogicalRect, RenderContext,
     Shadow, Shape, TextAlignment, TextStyle,
 };
+use crate::ui::copy::NEW_WINDOW;
 use crate::ui::glyphs::glyph_edit::PLUS;
 
 impl WindowFlyout {
@@ -213,81 +210,21 @@ impl WindowFlyout {
                     ..head
                 };
                 context.draw_text(
-                    "New window",
+                    self.catalog.text(NEW_WINDOW),
                     TextStyle::Body,
                     label,
                     color,
                     TextAlignment::Leading,
                 )
             }
-            FlyoutRow::Action { label, note, .. } => {
-                let confirm = self.confirm.as_ref().filter(|confirm| confirm.row == index);
-                let text = confirm.map_or(label.as_str(), |confirm| confirm.question.as_str());
-                let enabled = note.is_none();
-                let label_box = LogicalRect {
-                    left: head.left + 12.0,
-                    ..head
-                };
-                context.draw_text(
-                    text,
-                    if confirm.is_some() {
-                        TextStyle::Caption
-                    } else {
-                        TextStyle::Body
-                    },
-                    label_box,
-                    if enabled {
-                        palette.text_primary
-                    } else {
-                        palette.text_disabled
-                    },
-                    TextAlignment::Leading,
-                )?;
-                if let Some(note) = note {
-                    let note_box = LogicalRect {
-                        left: head.left + 12.0,
-                        top: head.bottom - 4.0,
-                        right: head.right - 8.0,
-                        bottom: head.bottom + 14.0,
-                    };
-                    context.draw_text(
-                        note,
-                        TextStyle::Caption,
-                        note_box,
-                        palette.text_tertiary,
-                        TextAlignment::Leading,
-                    )?;
-                }
-                if let Some(confirm) = confirm {
-                    let armed = confirm.arming.is_armed(Instant::now());
-                    let critical = if armed {
-                        palette.status_critical
-                    } else {
-                        palette.status_critical.with_alpha(0.5)
-                    };
-                    let (accept, cancel) = confirm_buttons(bounds);
-                    context.outline_shape(&self.plate(accept, 6.0), critical)?;
-                    context.draw_text(
-                        "Close all",
-                        TextStyle::Caption,
-                        accept,
-                        critical,
-                        TextAlignment::Center,
-                    )?;
-                    context.fill_shape(
-                        &self.plate(cancel, 6.0),
-                        Fill::Solid(palette.surface_control),
-                    )?;
-                    context.draw_text(
-                        "Cancel",
-                        TextStyle::Caption,
-                        cancel,
-                        palette.text_primary,
-                        TextAlignment::Center,
-                    )?;
-                }
-                Ok(())
-            }
+            FlyoutRow::Action { label, note, .. } => self.draw_action_row(
+                context,
+                palette,
+                index,
+                (head, bounds),
+                label,
+                note.is_some(),
+            ),
         }
     }
 }

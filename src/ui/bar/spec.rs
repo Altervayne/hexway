@@ -5,6 +5,7 @@
 
 // -- Crate Imports --
 use crate::config::{BarForm, BarStyle, BarWidth, Detail, Details, DockEdge};
+use crate::locale::Catalog;
 use crate::render::LogicalRect;
 use crate::render::theme::Palette;
 use crate::ui::widget::WidgetState;
@@ -136,6 +137,8 @@ pub enum ModuleKind {
 pub struct BarLook<'look> {
     pub palette: &'look Palette,
     pub spec: &'look BarSpec,
+    /// The language the bar's words are in.
+    pub catalog: &'look Catalog,
 }
 
 /// What a widget receives at draw time: where it sits, its interaction state,

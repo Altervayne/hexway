@@ -8,19 +8,24 @@ use super::crop::{STAGE_HEIGHT, STAGE_WIDTH, frame, letterbox};
 use super::draw::{PADDING, PANEL_WIDTH, PREVIEW, point, rect};
 use super::{PickStatus, PickerHit};
 use crate::config::{IconMode, IconShape, TileAppearance, TileIcon, TileSize};
+use crate::locale::TextKey;
 use crate::render::theme::Palette;
 use crate::render::{
     Color, Error as RenderError, Fill, LogicalRect, RenderContext, Shape, TextAlignment, TextStyle,
 };
 use crate::ui::start::Start;
+use crate::ui::start::start_menu_copy::{
+    CHOOSE_FILE, FROM_THIS_PC, MODE_FILL, MODE_ICON, PICTURE_LIMITS, PREPARING, REMOVE, REPLACE,
+    RESET_POSITION, SHAPE_AS_IS, SHAPE_CIRCLE, SHAPE_HEXAGON, SHAPE_ROUNDED, ZOOM, ZOOM_VALUE,
+};
 use crate::ui::start::target::Target;
 use crate::ui::start::tile_face::{PictureFit, icon_fit, picture_request};
 
-const SHAPES: [(IconShape, &str); 4] = [
-    (IconShape::AsIs, "As is"),
-    (IconShape::RoundedSquare, "Rounded"),
-    (IconShape::Hexagon, "Hexagon"),
-    (IconShape::Circle, "Circle"),
+const SHAPES: [(IconShape, TextKey); 4] = [
+    (IconShape::AsIs, SHAPE_AS_IS),
+    (IconShape::RoundedSquare, SHAPE_ROUNDED),
+    (IconShape::Hexagon, SHAPE_HEXAGON),
+    (IconShape::Circle, SHAPE_CIRCLE),
 ];
 
 impl Start {
@@ -50,7 +55,7 @@ impl Start {
             )?;
             if status == Some(PickStatus::Preparing) {
                 return context.draw_text(
-                    "Preparing the picture",
+                    self.text(PREPARING),
                     TextStyle::Body,
                     area,
                     palette.text_secondary,
@@ -58,7 +63,7 @@ impl Start {
                 );
             }
             context.draw_text(
-                "A picture from this PC",
+                self.text(FROM_THIS_PC),
                 TextStyle::Body,
                 rect(left, top + 28.0, width, 20.0),
                 palette.text_secondary,
@@ -69,11 +74,11 @@ impl Start {
                 context,
                 palette,
                 choose,
-                "Choose file...",
+                self.text(CHOOSE_FILE),
                 PickerHit::Choose,
             )?;
             context.draw_text(
-                "PNG, JPG, BMP, ICO or GIF (its first frame), under 20 MB and 8192 px.",
+                self.text(PICTURE_LIMITS),
                 TextStyle::Caption,
                 rect(left, top + 104.0, width, 16.0),
                 palette.text_tertiary,
@@ -91,7 +96,8 @@ impl Start {
             return Ok(());
         };
         let mut x = left;
-        for (mode, label) in [(IconMode::Icon, "Icon"), (IconMode::Fill, "Fill")] {
+        for (mode, label) in [(IconMode::Icon, MODE_ICON), (IconMode::Fill, MODE_FILL)] {
+            let label = self.text(label);
             self.segment(
                 context,
                 palette,
@@ -106,7 +112,7 @@ impl Start {
         let removed = self.text_action(
             context,
             palette,
-            "Remove",
+            self.text(REMOVE),
             point(right, top + 8.0),
             PickerHit::Remove,
             false,
@@ -114,7 +120,7 @@ impl Start {
         self.text_action(
             context,
             palette,
-            "Replace",
+            self.text(REPLACE),
             point(removed - 16.0, top + 8.0),
             PickerHit::Choose,
             false,
@@ -123,6 +129,7 @@ impl Start {
         if look.mode == IconMode::Icon {
             let mut x = left;
             for (shape, label) in SHAPES {
+                let label = self.text(label);
                 self.segment(
                     context,
                     palette,
@@ -167,7 +174,7 @@ impl Start {
         }
         let zoom_top = stage.bottom + 12.0;
         context.draw_text(
-            "Zoom",
+            self.text(ZOOM),
             TextStyle::Caption,
             rect(left, zoom_top, 40.0, 20.0),
             palette.text_secondary,
@@ -197,7 +204,7 @@ impl Start {
             picker.zoom_track = track;
         }
         context.draw_text(
-            &format!("{}%", look.zoom),
+            &self.catalog.fill(ZOOM_VALUE, [&look.zoom.to_string()]),
             TextStyle::Caption,
             rect(track.right + 12.0, zoom_top, 44.0, 20.0),
             palette.text_primary,
@@ -206,7 +213,7 @@ impl Start {
         self.text_action(
             context,
             palette,
-            "Reset position",
+            self.text(RESET_POSITION),
             point(right, zoom_top),
             PickerHit::Recenter,
             false,

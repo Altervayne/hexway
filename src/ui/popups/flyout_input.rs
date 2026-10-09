@@ -11,8 +11,8 @@ use std::time::Instant;
 // -- Crate Imports --
 use super::flyout::{CONFIRM_PRESS, WindowFlyout};
 use super::flyout_events::{FlyoutKey, FlyoutOutcome, FlyoutPointer};
-use super::rows::{FlyoutRow, MOST_ROWS_SHOWN, ROW, scrolling_rows};
-use crate::render::{LogicalPoint, LogicalRect};
+use super::rows::{FlyoutRow, MOST_ROWS_SHOWN, scrolling_rows};
+use crate::render::LogicalPoint;
 
 /// What a pointer hit on an open confirm is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -187,7 +187,7 @@ impl WindowFlyout {
             .boxes()
             .into_iter()
             .find(|(index, _)| *index == confirm.row)?;
-        let (accept, cancel) = confirm_buttons(row);
+        let (accept, cancel) = self.confirm_buttons(confirm.row, row);
         if accept.contains(position) {
             Some(ConfirmHit::Accept)
         } else if cancel.contains(position) {
@@ -238,23 +238,6 @@ impl WindowFlyout {
     }
 }
 
-/// A confirming row's accept and cancel buttons, under its head.
-pub(super) fn confirm_buttons(row: LogicalRect) -> (LogicalRect, LogicalRect) {
-    let top = row.top + ROW + 6.0;
-    let accept = LogicalRect {
-        left: row.left + 8.0,
-        top,
-        right: row.left + 112.0,
-        bottom: top + 28.0,
-    };
-    let cancel = LogicalRect {
-        left: accept.right + 8.0,
-        right: row.right - 8.0,
-        ..accept
-    };
-    (accept, cancel)
-}
-
 #[cfg(test)]
 mod tests {
     use std::time::Duration;
@@ -262,9 +245,10 @@ mod tests {
     use super::super::flyout::{FlyoutKind, WindowFlyout};
     use super::super::flyout_events::{FlyoutChoice, FlyoutKey, FlyoutPointer};
     use super::super::rows::{FlyoutRow, MenuAction, ROW};
-    use super::confirm_buttons;
     use crate::config::BarStyle;
+    use crate::locale::Catalog;
     use crate::render::{LogicalPoint, LogicalRect};
+    use crate::ui::copy::Phrase;
 
     /// Longer than the confirm takes to arm.
     const PAST_ARMING: Duration = Duration::from_millis(350);
@@ -275,9 +259,17 @@ mod tests {
             label: "Close all 3 windows".to_owned(),
             note: None,
             separated: false,
-            confirm: Some("Close all 3 Code windows?".to_owned()),
+            confirm: Some(Phrase::verbatim("Close all 3 Code windows?")),
         }];
-        WindowFlyout::new(FlyoutKind::Menu, rows, BarStyle::Premium, None)
+        let mut menu = WindowFlyout::new(
+            FlyoutKind::Menu,
+            rows,
+            BarStyle::Premium,
+            None,
+            Catalog::english(),
+        );
+        menu.fit_text(&|text, _| text.len() as f32 * 7.0);
+        menu
     }
 
     fn centre(rect: LogicalRect) -> LogicalPoint {
@@ -298,8 +290,8 @@ mod tests {
 
     /// The middle of the only row's accept button.
     fn accept(menu: &WindowFlyout) -> LogicalPoint {
-        let (_, row) = menu.boxes()[0];
-        centre(confirm_buttons(row).0)
+        let (index, row) = menu.boxes()[0];
+        centre(menu.confirm_buttons(index, row).0)
     }
 
     fn click(menu: &mut WindowFlyout, at: LogicalPoint) -> Option<FlyoutChoice> {
@@ -344,7 +336,13 @@ mod tests {
             separated: false,
             confirm: None,
         }];
-        let mut menu = WindowFlyout::new(FlyoutKind::Menu, rows, BarStyle::Premium, None);
+        let mut menu = WindowFlyout::new(
+            FlyoutKind::Menu,
+            rows,
+            BarStyle::Premium,
+            None,
+            Catalog::english(),
+        );
         let at = head(&menu);
         assert!(click(&mut menu, at).is_none());
         assert!(
@@ -376,6 +374,7 @@ mod tests {
             window_rows("build 1%"),
             BarStyle::Premium,
             None,
+            Catalog::english(),
         );
         let (_, row) = picker.boxes()[0];
         let at = LogicalPoint {

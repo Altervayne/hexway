@@ -12,9 +12,14 @@ use std::time::{Duration, Instant};
 // -- Crate Imports --
 use super::AppState;
 use super::hive_state::{LineUndo, expanded_path};
+use super::hive_words::{
+    A_WINDOW, MINIMIZED, SKIPPED_ADMINISTRATOR, SKIPPED_NOT_RESPONDING, STOP_CHOSE, ended_line,
+    stopped_line,
+};
 use crate::app::hives::hive_steps::{HiveStep, HiveStepOutcome};
 use crate::config::HiveRecord;
 use crate::platform::ForeignWindow;
+use crate::ui::copy::Phrase;
 
 /// How long a hive's line stays on the chip.
 const LINE_SHOWN_FOR: Duration = Duration::from_secs(5);
@@ -39,9 +44,9 @@ impl AppState {
         };
         switch.waiting = switch.waiting.saturating_sub(1);
         let note = if outcome.refused() {
-            Some(format!("{title} skipped: runs as administrator"))
+            Some(Phrase::new(SKIPPED_ADMINISTRATOR).with_phrase("window", title))
         } else if outcome.hung() {
-            Some(format!("{title} skipped: not responding"))
+            Some(Phrase::new(SKIPPED_NOT_RESPONDING).with_phrase("window", title))
         } else {
             None
         };
@@ -84,13 +89,7 @@ impl AppState {
         self.fade_outlines();
         let mut parts = switch.notes.clone();
         if switch.minimized > 0 {
-            parts.insert(
-                0,
-                match switch.minimized {
-                    1 => "1 window minimized".to_owned(),
-                    count => format!("{count} windows minimized"),
-                },
-            );
+            parts.insert(0, Phrase::counted(MINIMIZED, switch.minimized));
         }
         if parts.is_empty() {
             self.withdraw_line_undo();
@@ -100,7 +99,7 @@ impl AppState {
             .hive
             .is_some()
             .then_some(LineUndo::PutBack(switch.number));
-        self.note_hive_line(format!("{}: {}", switch.name, parts.join("; ")), undo);
+        self.note_hive_line(ended_line(switch.name, parts), undo);
     }
 
     /// Another window came forward: a switch under way stops there, saying
@@ -122,7 +121,7 @@ impl AppState {
                 .entry(bits)
                 .map(|entry| entry.reading.title.clone())
                 .unwrap_or_default();
-            self.stop_switch(&format!("you chose {title}"));
+            self.stop_switch(Phrase::new(STOP_CHOSE).with("window", title));
         }
         let member = self.hives.active.clone().is_some_and(|id| {
             self.hive_named(&id)
@@ -134,13 +133,13 @@ impl AppState {
     }
 
     /// Stop the switch under way between its next two steps, saying `why`.
-    pub(super) fn stop_switch(&mut self, why: &str) {
+    pub(super) fn stop_switch(&mut self, why: Phrase) {
         let Some(switch) = self.hives.switch.take() else {
             return;
         };
         self.fade_outlines();
         self.next_switch();
-        let line = format!("{}: stopped; {why}", switch.name);
+        let line = stopped_line(switch.name, why);
         let undo = switch
             .hive
             .is_some()
@@ -150,7 +149,7 @@ impl AppState {
     }
 
     /// Show a hive's line on the chip, offering `undo`.
-    pub(super) fn note_hive_line(&mut self, line: String, undo: Option<LineUndo>) {
+    pub(super) fn note_hive_line(&mut self, line: Phrase, undo: Option<LineUndo>) {
         self.hives.line_undo = undo;
         self.runs
             .runner
@@ -178,12 +177,12 @@ impl AppState {
     }
 
     /// A window's title as the model last read it.
-    pub(super) fn window_title(&self, window: ForeignWindow) -> String {
+    pub(super) fn window_title(&self, window: ForeignWindow) -> Phrase {
         self.windows
             .model
             .entry_of(window)
             .map(|entry| entry.reading.title.clone())
             .filter(|title| !title.is_empty())
-            .unwrap_or_else(|| "A window".to_owned())
+            .map_or_else(|| Phrase::new(A_WINDOW), Phrase::verbatim)
     }
 }

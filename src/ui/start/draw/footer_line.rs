@@ -1,19 +1,57 @@
 //! The footer line: for five seconds after a structural change it takes the
 //! place of the person and the page indicator, saying what changed, with an
-//! Undo chip, or a Redo chip when what changed was an undo.
+//! Undo chip, or a Redo chip when what changed was an undo. While a save has
+//! failed, it says so in a whole sentence there, wrapped, since edit mode's
+//! toolbar has room only for the word.
 
 // -- Crate Imports --
 use crate::render::theme::Palette;
 use crate::render::{
     Error as RenderError, Fill, LogicalRect, RenderContext, TextAlignment, TextStyle,
 };
+use crate::ui::controls::wrap;
 use crate::ui::start::geometry::SIDE_INSET;
+use crate::ui::start::start_copy::{NOT_SAVED_LINE, REDO, UNDO};
 use crate::ui::start::{Start, Target};
 
 /// The line ends short of the settings and power buttons.
 const BUTTONS_WIDTH: f32 = 96.0;
 
 impl Start {
+    /// Why Start's edits are not saved, in the footer, in at most two lines.
+    pub(super) fn draw_save_failure(
+        &mut self,
+        context: &mut RenderContext<'_>,
+        palette: &Palette,
+        footer: LogicalRect,
+    ) -> Result<(), RenderError> {
+        let text_box = LogicalRect {
+            left: footer.left + SIDE_INSET,
+            right: footer.right - SIDE_INSET - BUTTONS_WIDTH,
+            ..footer
+        };
+        let caption = |text: &str| context.measure_text(text, TextStyle::Caption).width;
+        let mut lines = wrap(&caption, self.text(NOT_SAVED_LINE), text_box.width());
+        lines.truncate(2);
+        let middle = (footer.top + footer.bottom) / 2.0;
+        let top = middle - lines.len() as f32 * 8.0;
+        for (index, line) in lines.iter().enumerate() {
+            let line_box = LogicalRect {
+                top: top + index as f32 * 16.0,
+                bottom: top + index as f32 * 16.0 + 16.0,
+                ..text_box
+            };
+            context.draw_text(
+                line,
+                TextStyle::Caption,
+                line_box,
+                palette.status_critical,
+                TextAlignment::Leading,
+            )?;
+        }
+        Ok(())
+    }
+
     pub(super) fn draw_footer_line(
         &mut self,
         context: &mut RenderContext<'_>,
@@ -24,7 +62,7 @@ impl Start {
             return Ok(());
         };
         let middle = (footer.top + footer.bottom) / 2.0;
-        let undo_label = if line.offers_redo { "Redo" } else { "Undo" };
+        let undo_label = self.text(if line.offers_redo { REDO } else { UNDO });
         let undo_width = (context
             .measure_text(undo_label, TextStyle::CaptionStrong)
             .width

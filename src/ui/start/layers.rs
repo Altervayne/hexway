@@ -197,7 +197,7 @@ impl Start {
         let console = self.style == BarStyle::Console;
         let (radius, on_plate) = match target {
             Target::Tile(_) => (if console { 0.0 } else { 8.0 }, true),
-            Target::Chip(_) => (if console { 0.0 } else { 6.0 }, true),
+            Target::Chip(_) | Target::ChipMore => (if console { 0.0 } else { 6.0 }, true),
             Target::Gear | Target::Power | Target::PageDot(_) => {
                 (if console { 0.0 } else { 6.0 }, false)
             }

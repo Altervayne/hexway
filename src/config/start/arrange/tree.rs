@@ -8,6 +8,7 @@
 // -- Crate Imports --
 use super::super::StartRecords;
 use super::super::appearance::TileAppearance;
+use super::super::default_name::DefaultName;
 use super::super::layout::{
     Slot, StartItem, StartTile, folder_slots, in_order, page_slots, unnamed_launchers,
 };
@@ -49,8 +50,10 @@ pub(super) struct TileNode {
     pub(super) size: TileSize,
     /// The record's own label, or none for the derived one.
     pub(super) name: Option<String>,
-    /// What Start shows as its name.
+    /// What Start shows as its name: its own or derived one, unless Hexway
+    /// words it.
     pub(super) shown_name: String,
+    pub(super) default_name: Option<DefaultName>,
     pub(super) target: Option<TileTarget>,
     pub(super) target_path: Option<String>,
     pub(super) locked: bool,
@@ -147,14 +150,12 @@ pub(super) fn build_tree(records: &StartRecords, launchers: &[LauncherEntry]) ->
         }
     } else {
         let id = tree.fresh();
-        // The seed's names are its own: written with it, so they stay.
+        // The seed's names are Hexway's, so it is written without them: each
+        // tile then shows its app's or its action's own name, in the language
+        // of the moment.
         let children = seed_tiles()
             .into_iter()
-            .map(|tile| {
-                let mut node = tile_node(records, tile, &mut tree);
-                node.name = Some(node.shown_name.clone());
-                Node::Tile(node)
-            })
+            .map(|tile| Node::Tile(tile_node(records, tile, &mut tree)))
             .collect();
         tree.pages.push(PageNode {
             id,
@@ -180,6 +181,7 @@ pub(super) fn build_tree(records: &StartRecords, launchers: &[LauncherEntry]) ->
             locked: true,
             record: None,
             label_from_app: false,
+            default_name: None,
             target_path: None,
             appearance: TileAppearance::default(),
         };
@@ -244,6 +246,7 @@ fn tile_node(records: &StartRecords, tile: StartTile, tree: &mut Tree) -> TileNo
         stored,
         size,
         shown_name: tile.label,
+        default_name: tile.default_name,
         target: tile.target,
         target_path: tile.target_path,
         locked: tile.locked,
@@ -263,6 +266,7 @@ fn hidden_node(records: &StartRecords, record: &str) -> TileNode {
         name: None,
         stored,
         shown_name: String::new(),
+        default_name: None,
         target: None,
         target_path: None,
         locked: true,

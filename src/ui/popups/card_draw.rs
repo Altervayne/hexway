@@ -18,6 +18,7 @@ use crate::render::{
     DpiScale, Error as RenderError, Fill, LogicalRect, LogicalSize, RenderContext, Shape,
     TextAlignment, TextStyle,
 };
+use crate::ui::copy::TITLE_NOT_RESPONDING;
 use crate::ui::glyphs::glyph_edit::CLOSE;
 use crate::ui::start::{IconRequest, icon_key};
 
@@ -223,7 +224,7 @@ impl WindowFlyout {
             context.stroke_glyph(&CLOSE, glyph_box, color, self.finish())?;
         }
         let shown = if *hung {
-            format!("{title} - Not responding")
+            self.catalog.fill(TITLE_NOT_RESPONDING, [title])
         } else {
             title.clone()
         };

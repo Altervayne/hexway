@@ -46,6 +46,7 @@ impl AppState {
             return;
         }
         self.reconcile(ReconcileCause::SettingsChange);
+        self.apply_language();
         self.sync_hotkeys();
         self.read_motion_settings();
         self.refresh_settings_window();
@@ -179,7 +180,7 @@ impl AppState {
     /// a recovery.
     fn add_bar(&mut self, monitor: &Monitor, bar: &EffectiveBar) {
         let spec = BarSpec::from_effective(bar, &self.settings.effective.look);
-        match BarInstance::new(&self.render_device, monitor, spec) {
+        match BarInstance::new(&self.render_device, monitor, spec, self.catalog()) {
             Ok(bar_instance) => {
                 self.bars.push(bar_instance);
                 self.draw_bar_now(self.bars.len() - 1);

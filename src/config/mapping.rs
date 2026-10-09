@@ -12,7 +12,7 @@ use super::lock_lines::{lock_lines, screen_lock_lines};
 use super::ini::{IniDocument, IniSection};
 use super::look::{
     BarForm, BarWidth, KEY_FORM, KEY_THICKNESS, KEY_WIDTH, LayerSource, LookLayer,
-    read_clock_section, read_colors_section, read_look_section, read_monitoring_section,
+    read_clock_section, read_colors_section, read_region_section, read_look_section, read_monitoring_section,
     read_start_section, read_thickness,
 };
 use super::hives::read_hives_section;
@@ -88,6 +88,9 @@ pub(super) fn map_document(
             SectionClass::Clock => {
                 read_clock_section(section, LayerSource::ConfigFile, &mut look, diagnostics);
             }
+            SectionClass::Region => {
+                read_region_section(section, LayerSource::ConfigFile, &mut look, diagnostics);
+            }
             class @ (SectionClass::BareLauncher | SectionClass::NamedLauncher) => {
                 report_unknown_keys(section, LAUNCHER_KEYS, diagnostics);
                 let is_bare = class == SectionClass::BareLauncher;
@@ -149,7 +152,7 @@ fn map_launcher_entry(
     if is_bare {
         return Some(LauncherEntry {
             section_name: section.name.clone(),
-            label: label_value.unwrap_or_else(|| LauncherEntry::DEFAULT_LABEL.to_owned()),
+            label: label_value.unwrap_or_default(),
             target: target_value.unwrap_or_else(|| LauncherEntry::DEFAULT_TARGET.to_owned()),
         });
     }
@@ -171,14 +174,13 @@ fn map_launcher_entry(
 }
 
 /// The default label for a named launcher section: the text after `launcher.`
-/// in its own case (`[LAUNCHER.Terminal]` -> "Terminal"), falling back to the
-/// shipped default for the degenerate empty suffix. Cut by length, since the
-/// classifier already matched the prefix ignoring case.
+/// in its own case (`[LAUNCHER.Terminal]` -> "Terminal"), or none for the
+/// degenerate empty suffix, whose tile shows the name Hexway words. Cut by
+/// length, since the classifier already matched the prefix ignoring case.
 fn default_launcher_label(section_name: &str) -> String {
     section_name
         .get(LAUNCHER_SECTION_PREFIX.len()..)
-        .filter(|suffix| !suffix.is_empty())
-        .unwrap_or(LauncherEntry::DEFAULT_LABEL)
+        .unwrap_or_default()
         .to_owned()
 }
 
@@ -267,7 +269,7 @@ mod tests {
         let contents = "[look]\n[colors]\n[launcher]\n[monitoring]\n";
         let bare_launcher = LauncherEntry {
             section_name: "launcher".to_owned(),
-            label: LauncherEntry::DEFAULT_LABEL.to_owned(),
+            label: String::new(),
             target: LauncherEntry::DEFAULT_TARGET.to_owned(),
         };
         let expected = ConfigFile {
@@ -337,7 +339,7 @@ mod tests {
             config.launcher.entries,
             vec![LauncherEntry {
                 section_name: "launcher".to_owned(),
-                label: LauncherEntry::DEFAULT_LABEL.to_owned(),
+                label: String::new(),
                 target: LauncherEntry::DEFAULT_TARGET.to_owned(),
             }]
         );
@@ -1083,7 +1085,7 @@ mod tests {
             config.launcher.entries,
             vec![LauncherEntry {
                 section_name: "launcher.".to_owned(),
-                label: LauncherEntry::DEFAULT_LABEL.to_owned(),
+                label: String::new(),
                 target: "tools.exe".to_owned(),
             }]
         );

@@ -11,6 +11,7 @@ use crate::render::{
     TextAlignment, TextStyle,
 };
 use crate::ui::start::geometry::{SEARCH_HEIGHT, StartGeometry};
+use crate::ui::start::start_copy::FOLDER_APPS;
 use crate::ui::start::{Start, Target};
 
 impl Start {
@@ -107,10 +108,7 @@ impl Start {
                 TextAlignment::Leading,
             )?;
         }
-        let count = match tiles.len() {
-            1 => "1 app".to_owned(),
-            count => format!("{count} apps"),
-        };
+        let count = self.catalog.count(FOLDER_APPS, tiles.len(), []);
         let count_box = LogicalRect {
             left: panel.right - 120.0,
             top: panel.top + 14.0,

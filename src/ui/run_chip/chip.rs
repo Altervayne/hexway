@@ -1,13 +1,15 @@
-//! The chip's state and layout: what it shows, how wide that makes it, and
-//! its buttons' places, so a click lands on what was drawn. Running, it is
-//! 360 wide; a pause notice or an end line is as wide as its text, within the
-//! width the screen leaves it.
+//! The chip's state and layout: what it shows, worded in the language active
+//! when it is set, how wide that makes it, and its buttons' places, so a
+//! click lands on what was drawn. Running, it is 360 wide; a pause notice or
+//! an end line is as wide as its text, within the width the screen leaves it.
 
 // -- Crate Imports --
-use super::{RunChipAction, RunChipMode, RunChipView};
+use super::{RunChipAction, RunChipView, WordedMode};
 use crate::config::BarStyle;
+use crate::locale::{Catalog, TextKey};
 use crate::render::{LogicalPoint, LogicalRect, MeasureContext, TextStyle};
 use crate::ui::PointerEvent;
+use crate::ui::copy::seconds_text;
 
 /// The chip's height, its width while a step runs, and the margin around it
 /// its elevation is drawn in.
@@ -23,19 +25,25 @@ pub(super) const GAP: f32 = 8.0;
 pub(super) const CLOSE_SIDE: f32 = 24.0;
 
 /// The word on the button that undoes what a line says was done.
-pub(super) const UNDO: &str = "Undo";
+pub(super) const UNDO: TextKey = TextKey::new("common.undo");
 
 /// The pause notice's buttons, in order.
-pub(super) const PAUSE_BUTTONS: [(&str, RunChipAction); 3] = [
-    ("Retry", RunChipAction::Retry),
-    ("Skip", RunChipAction::Skip),
-    ("Stop", RunChipAction::Stop),
+pub(super) const PAUSE_BUTTONS: [(TextKey, RunChipAction); 3] = [
+    (TextKey::new("run_chip.retry"), RunChipAction::Retry),
+    (TextKey::new("run_chip.skip"), RunChipAction::Skip),
+    (TextKey::new("run_chip.stop"), RunChipAction::Stop),
 ];
+
+/// The longest count down a pause shows, in milliseconds.
+const LONGEST_COUNT_DOWN: u32 = 30_000;
 
 /// The run chip as drawn.
 #[derive(Debug, Default)]
 pub struct RunChip {
-    pub(super) view: Option<RunChipView>,
+    /// What it shows, worded.
+    pub(super) view: Option<RunChipView<String>>,
+    /// The language it was worded in.
+    pub(super) catalog: Option<&'static Catalog>,
     pub(super) style: Option<BarStyle>,
     /// Where each button was drawn last frame.
     pub(super) hits: Vec<(LogicalRect, RunChipAction)>,
@@ -44,10 +52,21 @@ pub struct RunChip {
 }
 
 impl RunChip {
-    /// Show `view`, or nothing. Reports whether what it shows changed.
-    pub fn set_view(&mut self, view: Option<RunChipView>, style: BarStyle) -> bool {
-        let changed = view != self.view || Some(style) != self.style;
+    /// Show `view` in `catalog`'s language, or nothing. Reports whether what
+    /// it shows changed.
+    pub fn set_view(
+        &mut self,
+        view: Option<RunChipView>,
+        style: BarStyle,
+        catalog: &'static Catalog,
+    ) -> bool {
+        let view = view.map(|view| view.worded(catalog));
+        let same_catalog = self
+            .catalog
+            .is_some_and(|shown| std::ptr::eq(shown, catalog));
+        let changed = view != self.view || Some(style) != self.style || !same_catalog;
         self.view = view;
+        self.catalog = Some(catalog);
         self.style = Some(style);
         if self.view.is_none() {
             self.hover = None;
@@ -60,6 +79,11 @@ impl RunChip {
         self.view.is_some()
     }
 
+    /// The language the chip is worded in.
+    pub(super) fn catalog(&self) -> &'static Catalog {
+        self.catalog.unwrap_or(Catalog::english())
+    }
+
     /// The window's size in DIPs for what it shows, at most `maximum_width`
     /// wide: the chip and the margin around it.
     pub fn window_size(&self, measure: &MeasureContext<'_>, maximum_width: f32) -> (f32, f32) {
@@ -69,20 +93,22 @@ impl RunChip {
 
     /// How wide the chip itself is.
     fn chip_width(&self, measure: &MeasureContext<'_>) -> f32 {
+        let catalog = self.catalog();
         let caption = |text: &str| measure.measure_text(text, TextStyle::Caption).width.ceil();
         let width = match self.view.as_ref().map(|view| &view.mode) {
-            None | Some(RunChipMode::Running { .. }) => RUNNING_WIDTH,
-            Some(RunChipMode::Paused { notice, .. }) => {
+            None | Some(WordedMode::Running { .. }) => RUNNING_WIDTH,
+            Some(WordedMode::Paused { notice, .. }) => {
                 let buttons: f32 = PAUSE_BUTTONS
                     .iter()
-                    .map(|(label, _)| caption(label) + BUTTON_PADDING * 2.0 + GAP)
+                    .map(|(label, _)| caption(catalog.text(*label)) + BUTTON_PADDING * 2.0 + GAP)
                     .sum();
-                12.0 + 10.0 + GAP + caption(notice) + GAP + buttons + caption("30 s") + 12.0
+                let count_down = caption(&seconds_text(LONGEST_COUNT_DOWN, catalog));
+                12.0 + 10.0 + GAP + caption(notice) + GAP + buttons + count_down + 12.0
             }
-            Some(RunChipMode::Ended { line, failed, undo }) => {
+            Some(WordedMode::Ended { line, failed, undo }) => {
                 let pip = if *failed { 10.0 + GAP } else { 0.0 };
                 let undo = if *undo {
-                    caption(UNDO) + BUTTON_PADDING * 2.0 + GAP
+                    caption(catalog.text(UNDO)) + BUTTON_PADDING * 2.0 + GAP
                 } else {
                     0.0
                 };

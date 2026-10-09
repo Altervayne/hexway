@@ -20,6 +20,7 @@ use crate::app::request_worker::{
 use crate::app::windows::app_lookup::AppLookup;
 use crate::config::TileTarget;
 use crate::error::Error;
+use crate::locale::folded_text;
 use crate::platform::{EnumerationEnd, InstalledApp, SystemEvent, enumerate_installed_apps};
 use crate::ui::{AppList, StartApp};
 
@@ -159,7 +160,7 @@ impl AppState {
         for outcome in outcomes {
             match outcome {
                 Ok(mut list) => {
-                    list.sort_by_key(|app| app.display_name.to_lowercase());
+                    sort_apps(&mut list);
                     if self.apps.first.is_none() {
                         self.apps.first = Some(
                             list.iter()
@@ -226,4 +227,13 @@ impl AppState {
             self.start.handle.invalidate_all();
         }
     }
+}
+
+/// The apps in All apps' order: by name as the search folds it, so an accented
+/// name sorts with its plain letter, then by name as written, then by id.
+pub(super) fn sort_apps(list: &mut [InstalledApp]) {
+    list.sort_by_cached_key(|app| {
+        let name = app.display_name.clone();
+        (folded_text(&name), name, app.parsing_name.clone())
+    });
 }

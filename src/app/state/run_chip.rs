@@ -74,7 +74,8 @@ impl AppState {
     pub(super) fn sync_run_chip(&mut self) {
         let view = self.runs.runner.chip_view(std::time::Instant::now());
         let style = self.settings.effective.look.bar_style;
-        let changed = self.runs.chip.chip.set_view(view, style);
+        let catalog = self.catalog();
+        let changed = self.runs.chip.chip.set_view(view, style, catalog);
         if !self.runs.chip.chip.is_shown() {
             if std::mem::take(&mut self.runs.chip.shown) {
                 self.runs.chip.window.hide();

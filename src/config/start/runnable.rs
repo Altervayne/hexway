@@ -107,54 +107,11 @@ impl Runnable {
     pub fn is_destructive(&self) -> bool {
         matches!(self, Runnable::Action(action) if DESTRUCTIVE_ACTIONS.contains(&action.as_str()))
     }
-
-    /// What it does, in full, as written: every argument, the folder, how it
-    /// shows.
-    pub fn describe(&self) -> String {
-        match self {
-            Runnable::Open { target, arguments } => {
-                let shown = match target {
-                    TileTarget::App(name) => format!("app {name}"),
-                    TileTarget::Path(path) | TileTarget::Url(path) => path.clone(),
-                    other => other.to_text(),
-                };
-                let mut line = format!("Opens {shown}");
-                for argument in arguments {
-                    line.push(' ');
-                    line.push_str(&quoted_if_spaced(argument));
-                }
-                line
-            }
-            Runnable::Run {
-                program,
-                arguments,
-                folder,
-                window,
-                elevated,
-            } => {
-                let how = match (window, elevated) {
-                    (_, true) => "Runs as administrator",
-                    (RunWindow::Hidden, false) => "Runs hidden",
-                    (RunWindow::Terminal, false) => "Runs in a terminal",
-                    (RunWindow::Normal, false) => "Runs",
-                };
-                let mut line = format!("{how}: {}", quoted_if_spaced(program));
-                for argument in arguments {
-                    line.push(' ');
-                    line.push_str(&quoted_if_spaced(argument));
-                }
-                if let Some(folder) = folder {
-                    line.push_str(&format!(" (in {folder})"));
-                }
-                line
-            }
-            Runnable::Action(action) => format!("Hexway action: {}", action.replace('_', " ")),
-            Runnable::Search(query) => format!("Searches Start for \"{query}\""),
-        }
-    }
 }
 
-fn quoted_if_spaced(text: &str) -> String {
+/// `text`, in quotes when it holds a space, as a description shows an
+/// argument.
+pub fn quoted_if_spaced(text: &str) -> String {
     if text.contains(' ') {
         format!("\"{text}\"")
     } else {
@@ -286,7 +243,7 @@ pub(in crate::config) fn step_of(
 
 #[cfg(test)]
 mod tests {
-    use super::{RunWindow, Runnable};
+    use super::Runnable;
     use crate::config::start::TileTarget;
 
     #[test]
@@ -302,20 +259,5 @@ mod tests {
         assert!(!Runnable::Action("lock".to_owned()).needs_trust());
         assert!(Runnable::Action("shut_down".to_owned()).is_destructive());
         assert!(!Runnable::Action("lock".to_owned()).is_destructive());
-    }
-
-    #[test]
-    fn a_description_shows_everything_that_runs() {
-        let run = Runnable::Run {
-            program: "cargo".to_owned(),
-            arguments: vec!["build".to_owned(), "my crate".to_owned()],
-            folder: Some("%USERPROFILE%\\Dev".to_owned()),
-            window: RunWindow::Hidden,
-            elevated: false,
-        };
-        assert_eq!(
-            run.describe(),
-            "Runs hidden: cargo build \"my crate\" (in %USERPROFILE%\\Dev)"
-        );
     }
 }

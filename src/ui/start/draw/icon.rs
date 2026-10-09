@@ -10,6 +10,7 @@ use crate::render::{
     TextStyle,
 };
 use crate::ui::start::icons::{IconOf, icon_key, tile_icon};
+use crate::ui::start::start_copy::{ALL_APPS, EDIT, EMPTY_PAGE, EMPTY_PAGE_HINT};
 use crate::ui::start::tiles::{TileGlyph, tile_glyph};
 use crate::ui::start::{Start, Target};
 
@@ -167,7 +168,7 @@ impl Start {
             bottom: top + 67.0,
         };
         context.draw_text(
-            "This page is empty",
+            self.text(EMPTY_PAGE),
             TextStyle::Body,
             first,
             palette.text_secondary,
@@ -179,7 +180,7 @@ impl Start {
             ..first
         };
         context.draw_text(
-            "Drag apps here from All apps, or press Edit",
+            self.text(EMPTY_PAGE_HINT),
             TextStyle::Caption,
             second,
             palette.text_tertiary,
@@ -187,8 +188,8 @@ impl Start {
         )?;
         for (bounds, target) in self.empty_page_buttons(body) {
             let label = match target {
-                Target::EmptyAllApps => "All apps",
-                _ => "Edit",
+                Target::EmptyAllApps => self.text(ALL_APPS),
+                _ => self.text(EDIT),
             };
             self.control_plate(
                 context,

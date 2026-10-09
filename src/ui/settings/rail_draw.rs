@@ -29,7 +29,7 @@ impl SettingsView {
         let searching = self.field.as_ref().is_some_and(|field| field.row.is_none());
         let look = FieldLook {
             text: self.search.text(),
-            placeholder: copy::FIND_A_SETTING,
+            placeholder: self.catalog.text(copy::FIND_A_SETTING),
             editing: searching.then_some(&self.search),
             refused: false,
             disabled: false,
@@ -105,7 +105,7 @@ impl SettingsView {
                 ..plate
             };
             context.draw_text(
-                page.name(),
+                self.catalog.text(page.name()),
                 TextStyle::Body,
                 label,
                 ink,

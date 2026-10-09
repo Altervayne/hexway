@@ -91,6 +91,10 @@ windows = { version = "0.62", features = [
     # become OLE drop targets that accept nothing, so a window a file is
     # dragged over comes forward for the drop.
     "Win32_System_SystemServices",
+    # -- Languages --
+    # `GetUserPreferredUILanguages`: Windows' display language and the ones
+    # after it, so Hexway shows the first one it has a catalog for.
+    "Win32_Globalization",
 ] }
 
 # `Vector2` for Direct2D's `DrawTextLayout`. Already compiled as a transitive

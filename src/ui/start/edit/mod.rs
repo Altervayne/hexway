@@ -27,7 +27,7 @@ use super::{Start, StartAction, StartOutcome, Target};
 use crate::config::{ItemAddress, LayoutEdit, PageAddress, StartItem, StartLayout};
 use crate::render::LogicalRect;
 
-pub(super) use menus::ContextMenu;
+pub(super) use menus::{ContextMenu, MenuAction, MenuRow};
 
 /// How long the footer line stays.
 const FOOTER_LINE: Duration = Duration::from_secs(5);
@@ -104,6 +104,8 @@ pub(super) struct Arrange {
     pub(super) can_undo: bool,
     pub(super) can_redo: bool,
     pub(super) menu: Option<ContextMenu>,
+    /// The menus fitted to their words at the last frame.
+    pub(super) menu_fit: super::draw::MenuFit,
     pub(super) press: Option<Press>,
     pub(super) drag: Option<DragSession>,
     pub(super) flight: Option<Flight>,
@@ -163,6 +165,7 @@ impl Start {
         let old_page = self.layout.pages.get(self.page).cloned();
         self.layout = layout;
         super::apps::name_app_tiles(&mut self.layout, &self.apps);
+        super::tiles::name_worded_items(&mut self.layout, self.catalog);
         let page = landing.page.unwrap_or(self.page);
         let page = page.min(self.layout.pages.len().saturating_sub(1));
         if page != self.page {

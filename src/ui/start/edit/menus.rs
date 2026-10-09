@@ -7,6 +7,7 @@
 
 // -- Crate Imports --
 use super::super::confirm::{Confirm, ConfirmAction, ConfirmPlace};
+use super::super::start_menu_copy::{DONE_EDITING, EDIT_START};
 use super::super::{Start, StartAction, StartOutcome, StartRun, Target};
 use super::NameSubject;
 use crate::config::LayoutEdit;
@@ -115,6 +116,7 @@ impl Start {
             },
             Some(Target::Row(index)) => self.result_rows(index),
             Some(Target::More) => self.more_rows(),
+            Some(Target::ChipMore) => self.band_more_rows(),
             Some(Target::Grid) | None if !self.in_results() && self.arrange.all_apps.is_none() => {
                 self.grid_rows()
             }
@@ -126,13 +128,13 @@ impl Start {
     pub(in crate::ui::start) fn edit_mode_row(&self) -> MenuRow {
         if self.arrange.editing {
             MenuRow::new(
-                "Done editing",
+                self.text(DONE_EDITING),
                 Some(&glyph_edit::CHECK),
                 MenuAction::LeaveEdit,
             )
         } else {
             MenuRow::new(
-                "Edit Start",
+                self.text(EDIT_START),
                 Some(&glyph_edit::PENCIL),
                 MenuAction::EnterEdit,
             )

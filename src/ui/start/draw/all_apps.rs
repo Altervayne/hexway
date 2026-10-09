@@ -11,10 +11,12 @@ use crate::render::{
     Error as RenderError, Fill, LogicalPoint, LogicalRect, RenderContext, Shadow, Shape,
     TextAlignment, TextStyle,
 };
+use crate::ui::copy::upper_letter;
 use crate::ui::glyphs::glyph_edit;
 use crate::ui::start::all_apps::AppLine;
 use crate::ui::start::apps::pinned_place;
 use crate::ui::start::icons::IconOf;
+use crate::ui::start::start_copy::{LOADING_APPS, NEW_APP};
 use crate::ui::start::tiles::TileGlyph;
 use crate::ui::start::{Start, Target};
 
@@ -32,7 +34,7 @@ impl Start {
                 ..viewport
             };
             return context.draw_text(
-                "Loading apps...",
+                self.text(LOADING_APPS),
                 TextStyle::Body,
                 line,
                 palette.text_secondary,
@@ -156,7 +158,7 @@ impl Start {
             .chars()
             .find(|character| character.is_alphanumeric())
             .unwrap_or('?');
-        let letter = letter.to_uppercase().next().unwrap_or(letter);
+        let letter = upper_letter(letter);
         let of = IconOf::App(app.parsing_name.clone());
         self.draw_icon(
             context,
@@ -181,7 +183,7 @@ impl Start {
         )?;
         let mut left = name_box.right + 12.0;
         if app.is_new {
-            let label = self.styled("New");
+            let label = self.styled(self.text(NEW_APP));
             let width = context.measure_text(&label, TextStyle::Label).width + 12.0;
             let chip = LogicalRect {
                 left,

@@ -8,6 +8,7 @@ use crate::render::{
     Color, Error as RenderError, Fill, GlyphFinish, LogicalRect, RenderContext, Shape,
 };
 use crate::ui::controls::draw_focus_ring;
+use crate::ui::copy::console_upper;
 use crate::ui::start::{Start, Target};
 
 impl Start {
@@ -15,7 +16,7 @@ impl Start {
     pub(super) fn styled(&self, text: &str) -> String {
         match self.style {
             BarStyle::Premium => text.to_owned(),
-            BarStyle::Console => text.to_uppercase(),
+            BarStyle::Console => console_upper(text),
         }
     }
 

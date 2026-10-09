@@ -10,11 +10,13 @@
 use std::time::Instant;
 
 // -- Crate Imports --
+use super::chip_text::{DONE, DONE_NOTES, MAIN_SCREEN, NOTES, PLACE_TIMEOUT};
 use super::{
     Effect, FoundWindow, PLACE_LIMIT, Phase, PlaceReport, PlannedStep, RoutineRunner, Run,
     StepWork, Ticket,
 };
 use crate::config::IfOpen;
+use crate::ui::copy::Phrase;
 
 impl RoutineRunner {
     /// A launch started: its window is waited for, or the step is done.
@@ -147,9 +149,8 @@ impl RoutineRunner {
     pub(super) fn placement_timed_out(&mut self, now: Instant) -> Vec<Effect> {
         let label = self.current_label();
         if let Some(run) = self.run.as_mut() {
-            run.not_placed.push(format!(
-                "{label} did not answer in time, so it was not placed"
-            ));
+            run.not_placed
+                .push(Phrase::new(PLACE_TIMEOUT).with_phrase("step", label));
         }
         self.advance(false, now)
     }
@@ -183,23 +184,20 @@ pub(super) fn launch_effects(step: &PlannedStep, ticket: Ticket) -> Vec<Effect> 
 
 /// How a run that went through ends: its line, and the window to bring
 /// forward.
-pub(super) fn done(run: &Run) -> (String, Option<FoundWindow>) {
+pub(super) fn done(run: &Run) -> (Phrase, Option<FoundWindow>) {
     let mut notes = run.not_placed.clone();
     if let Some(screen) = run.on_main_screen.first() {
         let count = run.on_main_screen.len();
-        let windows = if count == 1 {
-            "1 window went".to_owned()
-        } else {
-            format!("{count} windows went")
-        };
-        notes.push(format!(
-            "{windows} to the main screen: {screen} is not connected"
-        ));
+        notes.push(Phrase::counted(MAIN_SCREEN, count).with_phrase("screen", screen.clone()));
     }
-    let line = if notes.is_empty() {
-        "Done".to_owned()
-    } else {
-        format!("Done; {}.", notes.join("; "))
+    let joined = notes.into_iter().reduce(|first, next| {
+        Phrase::new(NOTES)
+            .with_phrase("first", first)
+            .with_phrase("next", next)
+    });
+    let line = match joined {
+        Some(notes) => Phrase::new(DONE_NOTES).with_phrase("notes", notes),
+        None => Phrase::new(DONE),
     };
     let finish = match run.plan.finish_on {
         Some(index) => run.found.get(index).copied().flatten(),

@@ -24,6 +24,7 @@ use crate::config::{HiveRecord, HotkeyChord};
 use crate::platform::{
     ForeignWindow, HotkeyRegistration, SavedPlacement, ScreenIdentity, expand_environment_variables,
 };
+use crate::ui::copy::Phrase;
 
 /// What the chip's Undo undoes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -57,7 +58,7 @@ pub(super) struct NumberedHotkey {
 pub(super) struct SwitchUnderWay {
     /// The hive by name, or `None` for a put back.
     pub(super) hive: Option<String>,
-    pub(super) name: String,
+    pub(super) name: Phrase,
     pub(super) number: u64,
     /// Every window it moves: another window coming forward ends it.
     pub(super) windows: Vec<ForeignWindow>,
@@ -66,7 +67,7 @@ pub(super) struct SwitchUnderWay {
     /// Members that landed, which their segments show.
     pub(super) landed: Vec<ForeignWindow>,
     /// What the end line names: windows skipped, and why.
-    pub(super) notes: Vec<String>,
+    pub(super) notes: Vec<Phrase>,
     pub(super) minimized: usize,
 }
 

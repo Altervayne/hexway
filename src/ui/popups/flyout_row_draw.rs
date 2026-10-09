@@ -12,6 +12,7 @@ use crate::render::{
     DpiScale, Error as RenderError, Fill, LogicalRect, RenderContext, Shape, TextAlignment,
     TextStyle,
 };
+use crate::ui::copy::{NOT_RESPONDING, WANTS_YOU};
 use crate::ui::glyphs::glyph_edit::CLOSE;
 use crate::ui::start::{IconOf, IconRequest, icon_key};
 
@@ -107,7 +108,7 @@ impl WindowFlyout {
             context.stroke_glyph(&CLOSE, glyph_box, color, self.finish())?;
         }
         if *hung {
-            let suffix = "Not responding";
+            let suffix = self.catalog.text(NOT_RESPONDING);
             let width = context.measure_text(suffix, TextStyle::Caption).width;
             let suffix_box = LogicalRect {
                 left: (right - width).max(text_left),
@@ -176,7 +177,7 @@ impl WindowFlyout {
         )?;
         let mut right = count_box.left - 8.0;
         if *attention {
-            let note = "wants you";
+            let note = self.catalog.text(WANTS_YOU);
             let width = context.measure_text(note, TextStyle::Caption).width;
             let note_box = LogicalRect {
                 left: right - width,

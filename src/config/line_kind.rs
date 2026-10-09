@@ -11,7 +11,7 @@
 /// What one line is. A header carries its trimmed name, an entry its trimmed key
 /// and value.
 #[derive(Debug, PartialEq, Eq)]
-pub(super) enum LineKind<'a> {
+pub(crate) enum LineKind<'a> {
     Blank,
     Comment,
     Header(Result<&'a str, HeaderFault>),
@@ -20,7 +20,7 @@ pub(super) enum LineKind<'a> {
 
 /// Why a `[` line is not a usable header.
 #[derive(Debug, PartialEq, Eq)]
-pub(super) enum HeaderFault {
+pub(crate) enum HeaderFault {
     Unterminated,
     TextAfter,
     EmptyName,
@@ -28,7 +28,7 @@ pub(super) enum HeaderFault {
 
 /// Why an entry line is not a usable `key = value`.
 #[derive(Debug, PartialEq, Eq)]
-pub(super) enum EntryFault {
+pub(crate) enum EntryFault {
     MissingAssignment,
     MissingKey,
 }
@@ -38,7 +38,7 @@ pub(super) enum EntryFault {
 /// A header's closing `]` is the first one followed by nothing but an optional
 /// comment, so a name may itself hold `]` (`[launcher.Tools [x86]]`) while
 /// `[bar] ; see [x]` is still `bar` and a comment.
-pub(super) fn classify_line(line: &str) -> LineKind<'_> {
+pub(crate) fn classify_line(line: &str) -> LineKind<'_> {
     let trimmed = line.trim();
     if trimmed.is_empty() {
         return LineKind::Blank;

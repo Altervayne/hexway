@@ -5,15 +5,19 @@
 // -- Crate Imports --
 use super::catalog::{Entry, EntryRun};
 use super::content::StartWindow;
+use super::start_copy::{HINT_OPEN, HINT_SWITCH};
 use super::tiles::TileGlyph;
+use crate::locale::{Catalog, locate};
+use crate::ui::copy::NEW_WINDOW;
 
 /// The open windows whose title or app matches, in their order, each app's
 /// windows followed by its "New window" row.
-pub(super) fn window_entries(windows: &[StartWindow], needle: &[char]) -> Vec<Entry> {
-    let matches = |text: &str| {
-        let folded: Vec<char> = text.chars().flat_map(char::to_lowercase).collect();
-        folded.windows(needle.len()).any(|run| run == needle)
-    };
+pub(super) fn window_entries(
+    windows: &[StartWindow],
+    needle: &[char],
+    catalog: &Catalog,
+) -> Vec<Entry> {
+    let matches = |text: &str| locate(text, needle).is_some();
     let mut entries: Vec<Entry> = Vec::new();
     for (index, window) in windows.iter().enumerate() {
         if !(matches(&window.title) || matches(&window.app_name)) {
@@ -22,7 +26,7 @@ pub(super) fn window_entries(windows: &[StartWindow], needle: &[char]) -> Vec<En
         entries.push(Entry {
             title: window.title.clone(),
             subtitle: window.app_name.clone(),
-            hint: "Switch",
+            hint: HINT_SWITCH,
             glyph: TileGlyph::Letter(window.initial),
             matched: (0, 0),
             run: EntryRun::SwitchTo(window.id),
@@ -35,9 +39,9 @@ pub(super) fn window_entries(windows: &[StartWindow], needle: &[char]) -> Vec<En
             .is_none_or(|next| next.app != window.app);
         if last_of_app && window.launchable {
             entries.push(Entry {
-                title: "New window".to_owned(),
+                title: catalog.text(NEW_WINDOW).to_owned(),
                 subtitle: window.app_name.clone(),
-                hint: "Open",
+                hint: HINT_OPEN,
                 glyph: TileGlyph::Glyph(&crate::ui::glyphs::glyph_edit::PLUS),
                 matched: (0, 0),
                 run: EntryRun::NewWindow(window.app),
@@ -57,6 +61,7 @@ pub(super) fn window_entries(windows: &[StartWindow], needle: &[char]) -> Vec<En
 #[cfg(test)]
 mod tests {
     use super::window_entries;
+    use crate::locale::Catalog;
     use crate::ui::start::catalog::EntryRun;
     use crate::ui::start::content::StartWindow;
 
@@ -83,7 +88,7 @@ mod tests {
             window(3, "Downloads", 20, "Files"),
         ];
         let needle: Vec<char> = "editor".chars().collect();
-        let runs: Vec<EntryRun> = window_entries(&windows, &needle)
+        let runs: Vec<EntryRun> = window_entries(&windows, &needle, Catalog::english())
             .into_iter()
             .map(|entry| entry.run)
             .collect();
@@ -96,6 +101,9 @@ mod tests {
             ]
         );
         let needle: Vec<char> = "down".chars().collect();
-        assert_eq!(window_entries(&windows, &needle).len(), 2);
+        assert_eq!(
+            window_entries(&windows, &needle, Catalog::english()).len(),
+            2
+        );
     }
 }

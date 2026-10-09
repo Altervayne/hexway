@@ -13,12 +13,22 @@
 
 // -- Crate Imports --
 use super::AppState;
-use super::routine_plan::{ask_line_of, hive_step_name, seconds_text, work_of};
+use super::routine_plan::{ask_line_of, hive_step_name, with_expansion, work_of};
 use super::routine_window_plan::window_work;
 use super::run_ask_rules::{ask_of, changed_since_asked, untrusted_of};
 use crate::config::{Runnable, StepRun, TileTarget};
-use crate::platform::expand_environment_variables;
+use crate::locale::{TemplateKey, TextKey};
+use crate::ui::copy::{routine_name, seconds_text};
 use crate::ui::{AskAnswer, AskLine, Landing, RunAsk, StartRun};
+
+const CHANGED: TextKey = TextKey::new("trust.changed");
+const COMMAND_STEP: TemplateKey<2> = TemplateKey::new("trust.step.command", ["name", "line"]);
+const COMMAND_GONE: TemplateKey<1> = TemplateKey::new("trust.step.command_gone", ["command"]);
+const WAITS: TemplateKey<1> = TemplateKey::new("trust.step.waits", ["time"]);
+const BRINGS_HIVE: TemplateKey<1> = TemplateKey::new("trust.step.hive", ["hive"]);
+const USES_OPEN: TemplateKey<1> = TemplateKey::new("trust.step.uses_open", ["line"]);
+const OPENS: TemplateKey<1> = TemplateKey::new("trust.step.opens", ["target"]);
+const OPENS_ELEVATED: TemplateKey<1> = TemplateKey::new("trust.step.opens_elevated", ["target"]);
 
 impl AppState {
     /// A run Start asked for: ask first when it needs to, otherwise run it as
@@ -56,7 +66,7 @@ impl AppState {
         if changed_since_asked(&self.untrusted_for(&ask.run)) {
             eprintln!("hexway: it changed while you were asked; nothing ran");
             self.refresh_start_layout(Landing {
-                announcement: Some("It changed while you were asked; nothing ran.".to_owned()),
+                announcement: Some(self.catalog().text(CHANGED).to_owned()),
                 ..Landing::default()
             });
             return;
@@ -89,16 +99,17 @@ impl AppState {
     pub(super) fn ask_before(&self, run: &StartRun) -> Option<RunAsk> {
         let untrusted = self.untrusted_for(run);
         let (name, lines, asks_anyway) = self.describe_run(run)?;
-        ask_of(run, &name, lines, asks_anyway, untrusted)
+        ask_of(run, &name, lines, asks_anyway, untrusted, self.catalog())
     }
 
     /// What a run would do, step by step, and whether it asks even when
     /// trusted: a step cannot be undone, or a command asks every time.
     fn describe_run(&self, run: &StartRun) -> Option<(String, Vec<AskLine>, bool)> {
         let records = self.settings.session.store().start();
+        let catalog = self.catalog();
         let command_named = |id: &str| records.commands().iter().find(|command| command.id == id);
         let line_of = |run: &Runnable| AskLine {
-            text: ask_line_of(run),
+            text: ask_line_of(run, catalog),
             critical: run.is_destructive(),
         };
         match run {
@@ -143,56 +154,50 @@ impl AppState {
                             StepRun::Command(command) => match command_named(command) {
                                 Some(command) => {
                                     asks |= command.ask_first || command.run.is_destructive();
+                                    let line = ask_line_of(&command.run, catalog);
                                     AskLine {
-                                        text: format!(
-                                            "{}: {}",
-                                            command.name,
-                                            ask_line_of(&command.run)
-                                        ),
+                                        text: catalog.fill(COMMAND_STEP, [&command.name, &line]),
                                         critical: command.run.is_destructive(),
                                     }
                                 }
                                 None => AskLine {
-                                    text: format!("command.{command}, which is gone"),
+                                    text: catalog
+                                        .fill(COMMAND_GONE, [&format!("command.{command}")]),
                                     critical: false,
                                 },
                             },
                             StepRun::Wait(milliseconds) => AskLine {
-                                text: format!("Waits {}", seconds_text(*milliseconds)),
+                                text: catalog.fill(WAITS, [&seconds_text(*milliseconds, catalog)]),
                                 critical: false,
                             },
                             StepRun::Hive(id) => AskLine {
-                                text: format!(
-                                    "Brings {} forward",
-                                    hive_step_name(self.settings.session.store().hives(), id)
+                                text: catalog.fill(
+                                    BRINGS_HIVE,
+                                    [&hive_step_name(self.settings.session.store().hives(), id)
+                                        .render(catalog)],
                                 ),
                                 critical: false,
                             },
                         };
                         if uses_open {
-                            line.text.push_str("; uses the open one if there is one");
+                            line.text = catalog.fill(USES_OPEN, [&line.text]);
                         }
                         line
                     })
                     .collect();
-                Some((routine.name.clone(), lines, asks))
+                Some((routine_name(&routine.name, catalog), lines, asks))
             }
             StartRun::Open { target, label, .. } | StartRun::OpenElevated { target, label, .. } => {
                 let opened = match target {
                     TileTarget::Path(path) | TileTarget::Url(path) => path,
                     _ => return None,
                 };
-                let elevated = if matches!(run, StartRun::OpenElevated { .. }) {
-                    " as administrator"
+                let opens = if matches!(run, StartRun::OpenElevated { .. }) {
+                    OPENS_ELEVATED
                 } else {
-                    ""
+                    OPENS
                 };
-                let expanded = expand_environment_variables(opened);
-                let text = if expanded == *opened {
-                    format!("Opens {opened}{elevated}")
-                } else {
-                    format!("Opens {opened}{elevated} [here: {expanded}]")
-                };
+                let text = with_expansion(catalog.fill(opens, [opened]), opened, catalog);
                 Some((
                     label.clone(),
                     vec![AskLine {

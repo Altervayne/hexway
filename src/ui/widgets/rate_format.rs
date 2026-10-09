@@ -1,7 +1,12 @@
 //! Byte rates as short labels for a fixed slot, in the bar's own form: whole
 //! kilobytes ("12K", "1K"), and megabytes or gigabytes with one decimal under
 //! ten ("2.1M"). Never more than three figures and one unit letter, so the slot
-//! never grows with the traffic.
+//! never grows with the traffic. The received and sent lines take the
+//! catalog's decimal mark ("dn 2,1M" in French).
+
+// -- Crate Imports --
+use super::telemetry_slot::{RECEIVED, SENT};
+use crate::locale::Catalog;
 
 /// Bytes per unit step.
 const UNIT_STEP: f64 = 1024.0;
@@ -40,13 +45,32 @@ pub(in crate::ui) fn every_rate_label() -> Vec<String> {
     labels
 }
 
+/// The received and sent lines for `rates`, written with a point, in
+/// `catalog`'s words and decimal mark.
+pub(in crate::ui) fn network_lines(rates: &[String; 2], catalog: &Catalog) -> [String; 2] {
+    [
+        catalog.fill(RECEIVED, [&catalog.decimal_text(&rates[0])]),
+        catalog.fill(SENT, [&catalog.decimal_text(&rates[1])]),
+    ]
+}
+
 // #########
 // # Tests #
 // #########
 
 #[cfg(test)]
 mod tests {
-    use super::{every_rate_label, format_rate_compact};
+    use super::{every_rate_label, format_rate_compact, network_lines};
+    use crate::locale::Catalog;
+
+    #[test]
+    fn the_network_lines_take_the_language_words_and_decimal_mark() {
+        let rates = ["2.1M".to_owned(), "12K".to_owned()];
+        let french = Catalog::bundled("fr").expect("bundled");
+        assert_eq!(network_lines(&rates, french), ["dn 2,1M", "up 12K"]);
+        let english = network_lines(&rates, Catalog::english());
+        assert_eq!(english[0].replace(',', "."), english[0]);
+    }
 
     #[test]
     fn rates_read_as_the_bar_shows_them() {

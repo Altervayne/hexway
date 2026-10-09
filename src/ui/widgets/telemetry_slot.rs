@@ -5,9 +5,12 @@
 //! rect.
 
 // -- Crate Imports --
+use super::rate_format::network_lines;
 use super::telemetry::{PREMIUM_VALUE_WIDTH, THRESHOLD_PERCENT};
+use crate::locale::{Catalog, TemplateKey, TextKey};
 use crate::render::{Error as RenderError, LogicalRect, RenderContext, TextAlignment, TextStyle};
 use crate::ui::bar::BarLook;
+use crate::ui::copy::console_upper;
 
 /// The height a console slot needs to stack label, value, and segments.
 pub(super) const CONSOLE_STACK_HEIGHT: f32 = 36.0;
@@ -20,15 +23,23 @@ pub(super) const SEGMENT_HEIGHT: f32 = 4.0;
 pub(super) const SEGMENTS_WIDTH: f32 = SEGMENT_PITCH * SEGMENT_COUNT as f32 - 1.0;
 pub(super) const METER_HEIGHT: f32 = 2.0;
 
+/// The loads' and the network's labels, and how a value and a rate read.
+pub(super) const CPU_LABEL: TextKey = TextKey::new("telemetry.cpu");
+pub(super) const MEMORY_LABEL: TextKey = TextKey::new("telemetry.ram");
+const NETWORK_LABEL: TextKey = TextKey::new("telemetry.net");
+pub(super) const PERCENT: TemplateKey<1> = TemplateKey::new("telemetry.percent", ["value"]);
+pub(super) const RECEIVED: TemplateKey<1> = TemplateKey::new("telemetry.received", ["rate"]);
+pub(super) const SENT: TemplateKey<1> = TemplateKey::new("telemetry.sent", ["rate"]);
+
 /// One load to show: its label and its latest percentage.
 #[derive(Clone, Copy)]
 pub(super) struct Reading {
-    label: &'static str,
+    label: TextKey,
     percent: Option<u8>,
 }
 
 impl Reading {
-    pub(super) fn percent(label: &'static str, percent: Option<u8>) -> Reading {
+    pub(super) fn percent(label: TextKey, percent: Option<u8>) -> Reading {
         Reading { label, percent }
     }
 
@@ -38,22 +49,27 @@ impl Reading {
     }
 
     /// "48%", or "--" before the first sample.
-    pub(super) fn plain(self) -> String {
-        self.percent
-            .map_or_else(|| "--".to_owned(), |percent| format!("{percent}%"))
+    pub(super) fn plain(self, catalog: &Catalog) -> String {
+        self.percent.map_or_else(
+            || "--".to_owned(),
+            |percent| catalog.fill(PERCENT, [&percent.to_string()]),
+        )
     }
 
     /// "07%": two figures at least, so the console's slot reads as a gauge.
-    pub(super) fn padded(self) -> String {
-        self.percent
-            .map_or_else(|| "--%".to_owned(), |percent| format!("{percent:02}%"))
+    pub(super) fn padded(self, catalog: &Catalog) -> String {
+        let value = self
+            .percent
+            .map_or_else(|| "--".to_owned(), |percent| format!("{percent:02}"));
+        catalog.fill(PERCENT, [&value])
     }
 
     pub(super) fn label_for(self, look: &BarLook<'_>) -> String {
+        let label = look.catalog.text(self.label);
         if look.spec.caps_labels() {
-            self.label.to_uppercase()
+            console_upper(label)
         } else {
-            self.label.to_owned()
+            label.to_owned()
         }
     }
 }
@@ -175,7 +191,7 @@ pub(super) fn draw_premium_slot(
         ..row
     };
     context.draw_text(
-        &reading.plain(),
+        &reading.plain(look.catalog),
         TextStyle::BarValue,
         value,
         value_color,
@@ -204,7 +220,7 @@ pub(super) fn draw_console_slot(
 ) -> Result<(), RenderError> {
     let palette = look.palette;
     let label = reading.label_for(look);
-    let value = reading.padded();
+    let value = reading.padded(look.catalog);
     let segments_top = if stacked {
         let top = (slot.height() - CONSOLE_STACK_HEIGHT) / 2.0;
         context.draw_text(
@@ -253,11 +269,12 @@ pub(super) fn draw_network_slot(
     look: &BarLook<'_>,
 ) -> Result<(), RenderError> {
     let palette = look.palette;
-    let lines = [format!("dn {}", rates[0]), format!("up {}", rates[1])];
+    let catalog = look.catalog;
+    let lines = network_lines(rates, catalog);
     let mut top = if stacked {
         let top = (slot.height() - CONSOLE_STACK_HEIGHT) / 2.0;
         context.draw_text(
-            "NET",
+            catalog.text(NETWORK_LABEL),
             TextStyle::Label,
             band(slot, top, 12.0),
             palette.text_secondary,

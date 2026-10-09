@@ -15,11 +15,13 @@ mod diff;
 mod diff_fields;
 mod edits;
 mod operations;
+mod page_edits;
 mod paging;
 mod places;
 #[cfg(test)]
 mod session_tests;
 mod tree;
+mod words;
 
 // -- Crate Imports --
 use super::StartRecords;
@@ -29,6 +31,8 @@ use super::size::TileSize;
 use super::target::TileTarget;
 use crate::config::config_file::LauncherEntry;
 use crate::config::settings::{BackupPin, StoreOperation};
+
+pub use words::{EditLabel, EditSaid};
 
 // ###########
 // # Address #
@@ -150,9 +154,9 @@ pub enum ArrangeRefusal {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Arrangement {
     pub operations: Vec<StoreOperation>,
-    pub label: String,
-    /// Said in Start's footer with Undo; `None` for a plain move.
-    pub announcement: Option<String>,
+    pub label: EditLabel,
+    /// Said in Start's footer with Undo; empty for a plain move.
+    pub announcement: Vec<EditSaid>,
     pub pin: Option<BackupPin>,
     /// The page to show.
     pub page: Option<usize>,
@@ -228,8 +232,8 @@ fn reset(records: &StartRecords) -> Arrangement {
     }
     Arrangement {
         operations,
-        label: "reset Start".to_owned(),
-        announcement: Some("Start was reset.".to_owned()),
+        label: EditLabel::Reset,
+        announcement: vec![EditSaid::StartReset],
         pin: Some(BackupPin::BeforeReset),
         page: Some(0),
         focus: None,

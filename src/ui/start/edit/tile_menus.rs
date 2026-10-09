@@ -4,10 +4,17 @@
 //! where it is set; a folder's asks first.
 
 // -- Crate Imports --
+use super::super::start_menu_copy::{
+    ICON_AND_IMAGE, OPEN, OPEN_FOLDER, PICKED_INTO_FOLDER, REMOVE_FROM_FOLDER, RENAME,
+    SET_IN_LAUNCHER, SIZE_LARGE, SIZE_MEDIUM, SIZE_SMALL, SIZE_WIDE, UNPIN_FOLDER,
+    UNPIN_FOLDER_QUESTION, UNPIN_FROM_START, VERB_UNPIN,
+};
 use super::super::{Start, StartRun, Target};
 use super::NameSubject;
 use super::menus::{MenuAction, MenuRow};
 use crate::config::{ItemAddress, LayoutEdit, StartItem, StartTile, TileSize, TileTarget};
+use crate::locale::TextKey;
+use crate::ui::copy::NEW_WINDOW;
 use crate::ui::glyphs::{glyph_edit, glyph_set};
 
 impl Start {
@@ -19,7 +26,7 @@ impl Start {
             return Vec::new();
         };
         let folder = matches!(item, StartItem::Folder { .. });
-        let open = if folder { "Open folder" } else { "Open" };
+        let open = self.text(if folder { OPEN_FOLDER } else { OPEN });
         let mut rows = match item {
             StartItem::Tile(tile) => self.window_rows(tile),
             StartItem::Folder { .. } => Vec::new(),
@@ -48,7 +55,7 @@ impl Start {
                 item: address.clone(),
                 size,
             };
-            let mut row = MenuRow::new(size_label(size), None, MenuAction::Edit(edit));
+            let mut row = MenuRow::new(self.text(size_label(size)), None, MenuAction::Edit(edit));
             row.checked = item.size() == size;
             if row.checked {
                 row.action = None;
@@ -59,7 +66,7 @@ impl Start {
         if !folder && self.arrange.editing {
             rows.push(
                 MenuRow::new(
-                    "Icon and image...",
+                    self.text(ICON_AND_IMAGE),
                     Some(&glyph_edit::PENCIL),
                     MenuAction::Picture {
                         index,
@@ -72,7 +79,7 @@ impl Start {
         if !locked {
             rows.push(
                 MenuRow::new(
-                    "Rename",
+                    self.text(RENAME),
                     Some(&glyph_edit::PENCIL),
                     MenuAction::Rename(NameSubject::Item(address.clone())),
                 )
@@ -88,7 +95,7 @@ impl Start {
         if self.arrange.editing && picked.len() >= 2 {
             let edit = LayoutEdit::FolderFromSelection { items: picked };
             rows.push(MenuRow::new(
-                "Put the picked tiles in a folder",
+                self.text(PICKED_INTO_FOLDER),
                 Some(&glyph_edit::FOLDER),
                 MenuAction::Edit(edit),
             ));
@@ -117,19 +124,19 @@ impl Start {
         };
         let mut rows = vec![
             MenuRow::new(
-                "Open",
+                self.text(OPEN),
                 Some(&glyph_edit::EXTERNAL),
                 MenuAction::Activate(Target::FolderItem(inner)),
             ),
             MenuRow::new(
-                "Remove from folder",
+                self.text(REMOVE_FROM_FOLDER),
                 Some(&glyph_edit::EXTERNAL),
                 MenuAction::Edit(out),
             ),
         ];
         if !tile.locked {
             rows.push(MenuRow::new(
-                "Rename",
+                self.text(RENAME),
                 Some(&glyph_edit::PENCIL),
                 MenuAction::Rename(NameSubject::Item(address.clone())),
             ));
@@ -146,26 +153,26 @@ impl Start {
                     _ => String::new(),
                 };
                 MenuRow {
-                    note: Some(format!("Set in config.ini {section}")),
+                    note: Some(self.catalog.fill(SET_IN_LAUNCHER, [&section])),
                     action: None,
                     ..MenuRow::new(
-                        "Unpin from Start",
+                        self.text(UNPIN_FROM_START),
                         Some(&glyph_set::LOCK),
                         MenuAction::LeaveEdit,
                     )
                 }
             }
             StartItem::Folder { tiles, .. } => MenuRow::new(
-                "Unpin folder",
+                self.text(UNPIN_FOLDER),
                 Some(&glyph_edit::CLOSE),
                 MenuAction::ConfirmEdit {
                     edit: LayoutEdit::Remove { item: address },
-                    verb: "Unpin".to_owned(),
-                    question: format!("Unpin the folder and its {} apps?", tiles.len()),
+                    verb: self.text(VERB_UNPIN).to_owned(),
+                    question: self.catalog.count(UNPIN_FOLDER_QUESTION, tiles.len(), []),
                 },
             ),
             StartItem::Tile(_) => MenuRow::new(
-                "Unpin from Start",
+                self.text(UNPIN_FROM_START),
                 Some(&glyph_edit::CLOSE),
                 MenuAction::Edit(LayoutEdit::Remove { item: address }),
             ),
@@ -173,12 +180,12 @@ impl Start {
     }
 }
 
-fn size_label(size: TileSize) -> &'static str {
+fn size_label(size: TileSize) -> TextKey {
     match size {
-        TileSize::Small => "Small",
-        TileSize::Medium => "Medium",
-        TileSize::Wide => "Wide",
-        TileSize::Large => "Large",
+        TileSize::Small => SIZE_SMALL,
+        TileSize::Medium => SIZE_MEDIUM,
+        TileSize::Wide => SIZE_WIDE,
+        TileSize::Large => SIZE_LARGE,
     }
 }
 
@@ -206,7 +213,7 @@ impl Start {
             .collect();
         if let Some(window) = windows.iter().find(|window| window.launchable) {
             rows.push(MenuRow::new(
-                "New window",
+                self.text(NEW_WINDOW),
                 Some(&glyph_edit::PLUS),
                 MenuAction::Run(StartRun::NewWindow(window.app)),
             ));

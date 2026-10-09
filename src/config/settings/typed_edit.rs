@@ -9,8 +9,8 @@
 use super::operation::StoreOperation;
 use crate::config::hives::HiveMode;
 use crate::config::look::{
-    AccentSeed, BandEntry, BarForm, BarStyle, BarWidth, Details, LookPreset, MotionSetting,
-    SettingKey,
+    AccentSeed, BandEntry, BarForm, BarStyle, BarWidth, Details, LanguageSetting, LookPreset,
+    MotionSetting, SettingKey,
 };
 use crate::config::start::HotkeySetting;
 use crate::config::windows::{WindowButtons, WindowExpand, WindowGrouping};
@@ -51,6 +51,7 @@ pub enum Edit {
     MemberTabs(bool),
     Outlines(bool),
     PutBackHotkey(HotkeySetting),
+    Language(LanguageSetting),
 }
 
 impl Edit {
@@ -81,6 +82,7 @@ impl Edit {
             Edit::MemberTabs(_) => SettingKey::HiveMemberTabs,
             Edit::Outlines(_) => SettingKey::HiveOutlines,
             Edit::PutBackHotkey(_) => SettingKey::HivePutBackHotkey,
+            Edit::Language(_) => SettingKey::Language,
         }
     }
 
@@ -115,6 +117,7 @@ impl Edit {
                 milliseconds.to_string()
             }
             Edit::HiveMode(mode) => mode.token().to_owned(),
+            Edit::Language(language) => language.token().to_owned(),
             Edit::LockLayout(on)
             | Edit::ShowPins(on)
             | Edit::Previews(on)

@@ -7,6 +7,7 @@
 use super::StartRecords;
 use super::appearance::TileAppearance;
 use super::command::{last_part, url_host};
+use super::default_name::DefaultName;
 use super::layout::{Slot, StartTile};
 use super::layout_records::TileRecord;
 use super::size::TileSize;
@@ -14,33 +15,39 @@ use super::target::TileTarget;
 use crate::config::config_file::LauncherEntry;
 
 /// A tile as shown, or hidden for a launcher tile whose launcher is gone: its
-/// record stays, so adding the launcher back restores its place.
+/// record stays, so adding the launcher back restores its place. A tile with
+/// no label of its own takes one derived from what it opens, or a name
+/// Hexway words: a built-in action's, the seed's, an unnamed routine's, or
+/// the one an unavailable tile shows.
 pub(super) fn tile_slot(
     records: &StartRecords,
     tile: &TileRecord,
     launchers: &[LauncherEntry],
 ) -> Slot<StartTile> {
     let record = Some(format!("tile.{}", tile.id));
-    let unavailable = |label: String| StartTile {
-        size: tile.size,
-        label,
-        target: None,
-        locked: false,
-        record: record.clone(),
-        label_from_app: false,
-        target_path: None,
-        appearance: tile.appearance.clone(),
+    let shown = |name: Name, target: Option<TileTarget>, label_from_app: bool| {
+        let (label, default_name) = match (&tile.label, name) {
+            (Some(own), _) => (own.clone(), None),
+            (None, Name::Derived(derived)) => (derived, None),
+            (None, Name::Worded(default)) => (String::new(), Some(default)),
+        };
+        StartTile {
+            size: tile.size,
+            label,
+            target,
+            locked: false,
+            record: record.clone(),
+            label_from_app: label_from_app && tile.label.is_none(),
+            default_name,
+            target_path: tile.target_path.clone(),
+            appearance: tile.appearance.clone(),
+        }
     };
+    let unavailable = || Name::Worded(DefaultName::Unavailable);
     let Some(target) = &tile.target else {
-        return Slot::Shown(unavailable(
-            tile.label
-                .clone()
-                .unwrap_or_else(|| "Unavailable".to_owned()),
-        ));
+        return Slot::Shown(shown(unavailable(), None, false));
     };
-    let label = |derived: String| tile.label.clone().unwrap_or(derived);
-    let label_from_app = tile.label.is_none() && matches!(target, TileTarget::App(_));
-    let resolved = match target {
+    let (name, usable, from_app) = match target {
         TileTarget::Launcher(section) => {
             return match launcher_named(launchers, section) {
                 Some(launcher) => Slot::Shown(StartTile {
@@ -54,37 +61,40 @@ pub(super) fn tile_slot(
         }
         TileTarget::Command(id) => {
             match records.commands.iter().find(|command| &command.id == id) {
-                Some(command) => (label(command.name.clone()), true),
-                None => (label("Unavailable".to_owned()), false),
+                Some(command) => (Name::Derived(command.name.clone()), true, false),
+                None => (unavailable(), false, false),
             }
         }
         TileTarget::Routine(id) => {
             match records.routines.iter().find(|routine| &routine.id == id) {
-                Some(routine) => (label(routine.name.clone()), routine.usable),
-                None => (label("Unavailable".to_owned()), false),
+                Some(routine) if routine.name.is_empty() => (
+                    Name::Worded(DefaultName::UnnamedRoutine),
+                    routine.usable,
+                    false,
+                ),
+                Some(routine) => (Name::Derived(routine.name.clone()), routine.usable, false),
+                None => (unavailable(), false, false),
             }
         }
-        TileTarget::Builtin(name) => match builtin_label(name) {
-            Some(builtin) => (label(builtin.to_owned()), true),
-            None => (label(name.clone()), false),
-        },
-        TileTarget::App(parsing_name) => (label(app_label(parsing_name)), true),
-        TileTarget::Path(path) => (label(last_part(path)), true),
-        TileTarget::Url(url) => (label(url_host(url)), true),
+        TileTarget::Builtin(name) if is_builtin(name) => (
+            Name::Worded(DefaultName::Builtin(name.clone())),
+            true,
+            false,
+        ),
+        TileTarget::Builtin(name) => (Name::Derived(name.clone()), false, false),
+        TileTarget::App(parsing_name) => (Name::Derived(app_label(parsing_name)), true, true),
+        TileTarget::Path(path) => (Name::Derived(last_part(path)), true, false),
+        TileTarget::Url(url) => (Name::Derived(url_host(url)), true, false),
     };
-    match resolved {
-        (label, true) => Slot::Shown(StartTile {
-            size: tile.size,
-            label,
-            target: Some(target.clone()),
-            locked: false,
-            record,
-            label_from_app,
-            target_path: tile.target_path.clone(),
-            appearance: tile.appearance.clone(),
-        }),
-        (label, false) => Slot::Shown(unavailable(label)),
-    }
+    let target = usable.then(|| target.clone());
+    Slot::Shown(shown(name, target, from_app))
+}
+
+/// A tile's name before its own label: derived from what it opens, or one
+/// Hexway words.
+enum Name {
+    Derived(String),
+    Worded(DefaultName),
 }
 
 /// The launcher a tile names by its section, if `config.ini` still has it.
@@ -115,22 +125,18 @@ pub(super) fn launcher_tile(
         locked: true,
         record,
         label_from_app: false,
+        default_name: launcher.label.is_empty().then_some(DefaultName::SeedFiles),
         target_path: None,
         appearance: TileAppearance::default(),
     }
 }
 
-/// The label of a Hexway action this build knows.
-pub(in crate::config) fn builtin_label(name: &str) -> Option<&'static str> {
-    match name {
-        "lock" => Some("Lock"),
-        "show_desktop" => Some("Show desktop"),
-        "snip" => Some("Snip"),
-        "settings" => Some("Settings"),
-        "hexway_config" => Some("config.ini"),
-        "hexway_settings" => Some("Hexway settings"),
-        _ => None,
-    }
+/// Whether a tile's `builtin:` token names a Hexway action this build knows.
+fn is_builtin(name: &str) -> bool {
+    matches!(
+        name,
+        "lock" | "show_desktop" | "snip" | "settings" | "hexway_config" | "hexway_settings"
+    )
 }
 
 /// A readable name for an app with no label: the shortcut's name for a

@@ -10,6 +10,7 @@ use crate::config::{
     BarForm, BarStyle, BarWidth, Details, Edit, HiveMode, LookPreset, MotionSetting, WindowButtons,
     WindowExpand, WindowGrouping,
 };
+use crate::locale::TextKey;
 use crate::ui::copy::Phrase;
 
 const THICKNESSES: [u32; 3] = [32, 40, 48];
@@ -77,6 +78,7 @@ pub(in crate::ui) fn chosen_option(model: &SettingsModel, id: RowId) -> Option<u
             &[HiveMode::OnlyThis, HiveMode::OnTop],
             &settings.hives.default_mode,
         ),
+        RowId::Language => super::language_row::chosen_language(model),
         _ => None,
     }
 }
@@ -96,7 +98,7 @@ pub(in crate::ui) fn option_edits(
     let Control::Segmented(labels) = spec.control else {
         return None;
     };
-    let label = choice_step(spec.label).with_copy("choice", labels.get(index)?);
+    let label = choice_step(spec.step?).with_copy("choice", *labels.get(index)?);
     let previews = model.settings.window_list.previews;
     let edits = match id {
         RowId::Preset => vec![Edit::Preset(*LookPreset::ALL.get(index)?)],
@@ -129,7 +131,7 @@ pub(in crate::ui) fn option_edits(
 }
 
 /// A step setting `setting` to a choice the caller adds: "Thickness to 40".
-pub(in crate::ui) fn choice_step(setting: &'static str) -> Phrase {
+pub(in crate::ui) fn choice_step(setting: TextKey) -> Phrase {
     Phrase::new(copy::STEP_CHOICE).with_copy("setting", setting)
 }
 
@@ -172,7 +174,7 @@ pub(in crate::ui) fn toggle_edit(model: &SettingsModel, id: RowId) -> Option<(Ed
         _ => return None,
     };
     let step = if on { copy::STEP_ON } else { copy::STEP_OFF };
-    Some((edit, Phrase::new(step).with_copy("setting", spec.label)))
+    Some((edit, Phrase::new(step).with_copy("setting", spec.step?)))
 }
 
 // #########
@@ -193,7 +195,10 @@ mod tests {
         assert_eq!(option_edits(&model, RowId::Thickness, 2), None);
         let (edits, label) = option_edits(&model, RowId::Thickness, 1).expect("an edit");
         assert_eq!(edits, [Edit::Thickness(40)]);
-        assert_eq!(label.text(), "Thickness to 40");
+        assert_eq!(
+            label.render(crate::locale::Catalog::english()),
+            "Thickness to 40"
+        );
         assert_eq!(option_edits(&model, RowId::Thickness, 3), None);
     }
 
@@ -219,6 +224,9 @@ mod tests {
         assert!(!details.contains(Detail::HexBars));
         assert!(details.contains(Detail::CapsLabels));
         assert_eq!(unread, ["sparkle"]);
-        assert_eq!(label.text(), "Hex-bar indicators off");
+        assert_eq!(
+            label.render(crate::locale::Catalog::english()),
+            "Hex-bar indicators off"
+        );
     }
 }

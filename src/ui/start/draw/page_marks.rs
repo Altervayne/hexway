@@ -11,6 +11,7 @@ use crate::ui::glyphs::glyph_edit;
 use crate::ui::start::Start;
 use crate::ui::start::drag::{DragSource, DragTarget, DwellZone};
 use crate::ui::start::geometry::SIDE_INSET;
+use crate::ui::start::start_copy::NEW_PAGE;
 
 impl Start {
     /// The page-flip zones in Start's side margins while a tile is dragged
@@ -63,7 +64,7 @@ impl Start {
             };
             self.draw_edge_zone(context, palette, bounds, false, active, glyph)?;
             if last {
-                let label = "New page";
+                let label = self.text(NEW_PAGE);
                 let width = context.measure_text(label, TextStyle::Label).width + 16.0;
                 let middle = (bounds.top + bounds.bottom) / 2.0;
                 let plate = LogicalRect {

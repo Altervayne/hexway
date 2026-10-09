@@ -7,6 +7,8 @@
 pub(super) enum Target {
     Tile(usize),
     Chip(usize),
+    /// The band's "+N" chip, which opens the chips with no room as a menu.
+    ChipMore,
     PageDot(usize),
     Gear,
     Power,

@@ -18,12 +18,14 @@ mod tests {
         RoutineRunner, RunPlan, StepWork, Ticket,
     };
     use crate::config::OnFailure;
+    use crate::locale::Catalog;
     use crate::platform::LaunchRequest;
+    use crate::ui::copy::Phrase;
     use crate::ui::{QuickAction, RunChipMode, StationState};
 
     fn launch(label: &str, on_failure: OnFailure) -> PlannedStep {
         PlannedStep {
-            label: label.to_owned(),
+            label: Phrase::verbatim(label),
             work: StepWork::Launch {
                 request: LaunchRequest::open("winver.exe"),
                 watch_exit: false,
@@ -54,7 +56,7 @@ mod tests {
     fn plan(steps: Vec<PlannedStep>) -> RunPlan {
         RunPlan {
             routine: "work".to_owned(),
-            name: "Work".to_owned(),
+            name: Phrase::verbatim("Work"),
             steps,
             finish_on: None,
         }
@@ -72,10 +74,15 @@ mod tests {
         runner.run.as_ref().expect("a run").phase.clone()
     }
 
+    /// A phrase in English.
+    fn english(phrase: &Phrase) -> String {
+        phrase.render(Catalog::english())
+    }
+
     /// Why the run paused, which it must have.
     fn paused_reason(runner: &RoutineRunner) -> String {
         match phase(runner) {
-            Phase::Paused { reason, .. } => reason,
+            Phase::Paused { reason, .. } => reason.render(Catalog::english()),
             other => panic!("expected a pause, got {other:?}"),
         }
     }
@@ -83,7 +90,7 @@ mod tests {
     /// The line the run ended on, which it must have.
     fn ended_line(runner: &RoutineRunner) -> String {
         match phase(runner) {
-            Phase::Ended { line, .. } => line,
+            Phase::Ended { line, .. } => line.render(Catalog::english()),
             other => panic!("expected the run to have ended, got {other:?}"),
         }
     }
@@ -191,7 +198,7 @@ mod tests {
             .unwrap();
         let second = ticket(&runner.on_launch(
             ticket(&effects),
-            LaunchReport::Failed("a is missing".into()),
+            LaunchReport::Failed(Phrase::verbatim("a is missing")),
             now,
         ));
         assert!(
@@ -201,6 +208,7 @@ mod tests {
         );
         match phase(&runner) {
             Phase::Ended { line, failed, .. } => {
+                let line = english(&line);
                 assert!(failed);
                 assert!(line.contains("step 2 of 3"));
                 assert!(line.contains("administrator prompt was declined"));
@@ -228,7 +236,11 @@ mod tests {
             )
             .unwrap();
         let second = ticket(&runner.on_launch(ticket(&effects), LaunchReport::Started, now));
-        runner.on_launch(second, LaunchReport::Failed("b is missing".into()), now);
+        runner.on_launch(
+            second,
+            LaunchReport::Failed(Phrase::verbatim("b is missing")),
+            now,
+        );
         match runner
             .chip_view(now + Duration::from_secs(10))
             .map(|view| view.mode)
@@ -238,7 +250,10 @@ mod tests {
                 notice,
             }) => {
                 assert_eq!(seconds_left, 20);
-                assert_eq!(notice, "Work paused at step 2 of 2: b is missing.");
+                assert_eq!(
+                    english(&notice),
+                    "Work paused at step 2 of 2: b is missing."
+                );
             }
             other => panic!("expected the pause notice, got {other:?}"),
         }
@@ -248,7 +263,7 @@ mod tests {
         match phase(&runner) {
             Phase::Ended {
                 line, failed: true, ..
-            } => assert!(line.contains("what opened stays open")),
+            } => assert!(english(&line).contains("what opened stays open")),
             other => panic!("expected a stop, got {other:?}"),
         }
     }
@@ -267,7 +282,7 @@ mod tests {
             )
             .unwrap();
         let first = ticket(&effects);
-        runner.on_launch(first, LaunchReport::Failed("gone".into()), now);
+        runner.on_launch(first, LaunchReport::Failed(Phrase::verbatim("gone")), now);
         let retried = ticket(&runner.on_answer(Answer::Retry, now));
         assert_ne!(retried, first);
         assert!(
@@ -276,7 +291,7 @@ mod tests {
                 .is_empty(),
             "the old attempt is stale"
         );
-        runner.on_launch(retried, LaunchReport::Failed("gone".into()), now);
+        runner.on_launch(retried, LaunchReport::Failed(Phrase::verbatim("gone")), now);
         let skipped = ticket(&runner.on_answer(Answer::Skip, now));
         runner.on_launch(skipped, LaunchReport::Started, now);
         let stations = &runner.run.as_ref().unwrap().stations;
@@ -313,7 +328,10 @@ mod tests {
                 failed: false,
                 ..
             } => {
-                assert_eq!(line, "Stopped at step 2 of 3; what opened stays open.");
+                assert_eq!(
+                    english(&line),
+                    "Stopped at step 2 of 3; what opened stays open."
+                );
             }
             other => panic!("expected a stop, got {other:?}"),
         }
@@ -332,7 +350,10 @@ mod tests {
                 .is_none()
         );
         assert!(runner.chip_view(now).unwrap().pulsing);
-        assert_eq!(runner.run.as_ref().unwrap().plan.steps[0].label, "a");
+        assert_eq!(
+            english(&runner.run.as_ref().unwrap().plan.steps[0].label),
+            "a"
+        );
     }
 
     #[test]
@@ -363,7 +384,7 @@ mod tests {
             .start(plan(vec![launch("Code", OnFailure::Ask)]), now)
             .unwrap();
         let line = |at: Duration| match runner.chip_view(now + at).map(|view| view.mode) {
-            Some(RunChipMode::Running { line }) => line,
+            Some(RunChipMode::Running { line }) => english(&line),
             other => panic!("expected a running chip, got {other:?}"),
         };
         assert_eq!(line(Duration::from_secs(2)), "Code");
@@ -426,7 +447,7 @@ mod tests {
         runner.on_launch(second, LaunchReport::Started, now);
         assert!(runner.on_answer(Answer::Retry, now).is_empty());
         assert!(runner.on_answer(Answer::Skip, now).is_empty());
-        assert!(matches!(phase(&runner), Phase::Ended { ref line, .. } if line == "Done"));
+        assert!(matches!(phase(&runner), Phase::Ended { ref line, .. } if english(line) == "Done"));
     }
 
     #[test]
@@ -440,7 +461,7 @@ mod tests {
         assert!(runner.on_answer(Answer::Stop, now).is_empty());
         match phase(&runner) {
             Phase::Ended { line, failed, .. } => {
-                assert_eq!(line, "Done");
+                assert_eq!(english(&line), "Done");
                 assert!(!failed);
             }
             other => panic!("expected the run to have ended, got {other:?}"),
@@ -471,7 +492,11 @@ mod tests {
         let effects = runner
             .start(plan(vec![launch("a", OnFailure::Stop)]), now)
             .unwrap();
-        runner.on_launch(ticket(&effects), LaunchReport::Failed("gone".into()), now);
+        runner.on_launch(
+            ticket(&effects),
+            LaunchReport::Failed(Phrase::verbatim("gone")),
+            now,
+        );
         assert_eq!(runner.last_failed.as_deref(), Some("work"));
         runner.tick(now + Duration::from_secs(60));
         assert!(runner.run.is_none());
@@ -510,7 +535,11 @@ mod tests {
         let effects = runner
             .start(plan(vec![launch("a", OnFailure::Ask)]), now)
             .unwrap();
-        runner.on_launch(ticket(&effects), LaunchReport::Failed("gone".into()), now);
+        runner.on_launch(
+            ticket(&effects),
+            LaunchReport::Failed(Phrase::verbatim("gone")),
+            now,
+        );
         assert_eq!(
             runner.next_wake(now + Duration::from_millis(500)),
             Some(now + Duration::from_secs(1))
@@ -529,11 +558,12 @@ mod tests {
     fn a_notice_shows_on_the_chip_with_no_run_and_goes_on_its_own() {
         let now = Instant::now();
         let mut runner = RoutineRunner::default();
-        runner.notify("build", "build failed: it is missing.".to_owned(), now);
+        let line = Phrase::verbatim("build failed: it is missing.");
+        runner.notify(Phrase::verbatim("build"), line, now);
         match runner.chip_view(now).map(|view| (view.name, view.mode)) {
             Some((name, RunChipMode::Ended { line, failed, .. })) => {
-                assert_eq!(name, "build");
-                assert_eq!(line, "build failed: it is missing.");
+                assert_eq!(english(&name), "build");
+                assert_eq!(english(&line), "build failed: it is missing.");
                 assert!(failed);
             }
             other => panic!("expected the notice, got {other:?}"),
@@ -544,7 +574,11 @@ mod tests {
         assert!(runner.chip_view(now).is_some());
         runner.tick(gone);
         assert!(runner.chip_view(now).is_none());
-        runner.notify("build", "build failed.".to_owned(), now);
+        runner.notify(
+            Phrase::verbatim("build"),
+            Phrase::verbatim("build failed."),
+            now,
+        );
         runner.close();
         assert!(runner.chip_view(now).is_none());
     }
@@ -559,7 +593,7 @@ mod tests {
             .unwrap();
         let first = ticket(&effects);
         assert_eq!(runner.live_ticket(), Some(first));
-        runner.on_launch(first, LaunchReport::Failed("gone".into()), now);
+        runner.on_launch(first, LaunchReport::Failed(Phrase::verbatim("gone")), now);
         let retried = ticket(&runner.on_answer(Answer::Retry, now));
         assert_eq!(runner.live_ticket(), Some(retried));
         runner.on_answer(Answer::Stop, now);

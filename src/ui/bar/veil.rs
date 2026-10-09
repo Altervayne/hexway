@@ -53,6 +53,7 @@ impl Bar {
         let look = BarLook {
             palette,
             spec: &self.spec,
+            catalog: self.catalog,
         };
         let rests_on_plate =
             element.kind == ModuleKind::WindowList && element.path.item == OVERFLOW_KEY;

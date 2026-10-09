@@ -8,6 +8,7 @@
 // -- Crate Imports --
 use super::AppState;
 use super::hive_state::{HotkeyUse, NumberedHotkey};
+use super::hive_words::SUGGESTED_NAME;
 use crate::config::{HotkeyChord, HotkeySetting};
 use crate::platform::{HotkeyError, HotkeyRegistration, take_pressed_hotkeys};
 use crate::ui::HotkeyTarget;
@@ -86,9 +87,10 @@ impl AppState {
     fn hotkey_owner(&self, usage: &HotkeyUse) -> String {
         match usage {
             HotkeyUse::PutBack => "Put windows back".to_owned(),
-            HotkeyUse::Hive(id) => self
-                .hive_named(id)
-                .map_or_else(|| format!("hive.{id}"), |hive| hive.shown_name().to_owned()),
+            HotkeyUse::Hive(id) => self.hive_named(id).map_or_else(
+                || format!("hive.{id}"),
+                |hive| hive.name_or(self.catalog().text(SUGGESTED_NAME)).to_owned(),
+            ),
         }
     }
 
