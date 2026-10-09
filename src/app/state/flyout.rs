@@ -9,7 +9,7 @@
 
 // -- Crate Imports --
 use super::AppState;
-use super::chip_place::chip_placement;
+use super::chip_place::{chip_placement, clear_of_chip};
 use super::close_routing::{FlyoutCloseStep, flyout_close_steps};
 use super::previews::PreviewState;
 use super::timers::{FLYOUT_DEADLINE_TIMER, FLYOUT_MOTION_TIMER};
@@ -164,7 +164,12 @@ impl AppState {
             bar_bounds.left + scale.logical_to_physical((button.left + button.right) / 2.0),
             bar_bounds.top + scale.logical_to_physical((button.top + button.bottom) / 2.0),
         );
-        let placement = chip_placement(edge, bar_bounds, center, work_area, (width, height));
+        let placement = clear_of_chip(
+            edge,
+            chip_placement(edge, bar_bounds, center, work_area, (width, height)),
+            self.runs.chip.bounds(),
+            work_area,
+        );
         let wanted = flyout.wanted_icons(scale);
         for request in &wanted {
             if !self.windows.bar_icon_keys.contains(&request.key) {

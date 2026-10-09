@@ -16,6 +16,7 @@ use super::bar_plan::plan_bars;
 use super::bar_spec::BarSpec;
 use super::drag_window::DragWindow;
 use super::flyout::FlyoutInstance;
+use super::hive_state::HiveState;
 use super::imagery::IconState;
 use super::live_settings::{LiveSettings, StartupSettings};
 use super::runs::Runs;
@@ -85,6 +86,7 @@ impl AppState {
             drag_window,
             runs,
             windows: WindowTracking::default(),
+            hives: HiveState::default(),
             flyout,
             workers: WorkerSupervisor::new(),
             hotkey: None,
@@ -107,6 +109,7 @@ impl AppState {
             .start_interval_timer(CLOCK_TIMER, CLOCK_TICK)?;
         self.read_motion_settings();
         self.sync_start_hotkey();
+        self.sync_hive_hotkeys();
         self.shell_change = ShellChangeRegistration::register(self.host.handle());
         if self.shell_change.is_none() {
             eprintln!("hexway: installs and removals reach All apps when Start next opens");

@@ -1,0 +1,146 @@
+//! Hive hotkeys: one per hive that names a `hotkey`, and the `[hives]`
+//! "Put windows back" hotkey, none by default, registered on the host and
+//! kept in step with the settings. A press grants Hexway the foreground as a
+//! click does, so a hive's hotkey brings it forward lead first, and pressing
+//! the active hive's own puts the windows back. A chord Start, another hive
+//! or another app holds is said once, naming which, and left unregistered.
+
+// -- Crate Imports --
+use super::AppState;
+use super::hive_state::{HotkeyUse, NumberedHotkey};
+use crate::config::{HotkeyChord, HotkeySetting};
+use crate::platform::{HotkeyError, HotkeyRegistration, take_pressed_hotkeys};
+
+impl AppState {
+    /// Register the hotkeys the settings ask for; one held already stays.
+    pub(super) fn sync_hive_hotkeys(&mut self) {
+        let mut wanted: Vec<(HotkeyUse, HotkeyChord)> = Vec::new();
+        if let HotkeySetting::Chord(chord) = self.settings.effective.hives.put_back_hotkey {
+            wanted.push((HotkeyUse::PutBack, chord));
+        }
+        for hive in self.settings.session.store().hives() {
+            if let HotkeySetting::Chord(chord) = hive.hotkey {
+                wanted.push((HotkeyUse::Hive(hive.id.clone()), chord));
+            }
+        }
+        self.hives.hotkeys.retain(|held| {
+            wanted
+                .iter()
+                .any(|(usage, chord)| *usage == held.usage && *chord == held.chord)
+        });
+        let start = match self.settings.effective.start_hotkey {
+            HotkeySetting::Chord(chord) => Some(chord),
+            HotkeySetting::Off => None,
+        };
+        let mut taken: Vec<(String, HotkeyChord)> = self
+            .hives
+            .hotkeys
+            .iter()
+            .map(|hotkey| (self.hotkey_owner(&hotkey.usage), hotkey.chord))
+            .collect();
+        for (usage, chord) in wanted {
+            let held = self
+                .hives
+                .hotkeys
+                .iter()
+                .any(|hotkey| hotkey.usage == usage && hotkey.chord == chord);
+            if held {
+                continue;
+            }
+            if let Some(reason) = clash_of(chord, start, &taken) {
+                self.say_hotkey_refused(&usage, chord, &reason);
+                continue;
+            }
+            let number = (0..)
+                .find(|number| {
+                    !self
+                        .hives
+                        .hotkeys
+                        .iter()
+                        .any(|hotkey| hotkey.number == *number)
+                })
+                .unwrap_or(0);
+            match HotkeyRegistration::register_numbered(self.host.handle(), number, chord) {
+                Ok(registration) => {
+                    taken.push((self.hotkey_owner(&usage), chord));
+                    self.hives.hotkeys.push(NumberedHotkey {
+                        number,
+                        usage,
+                        chord,
+                        _registration: registration,
+                    });
+                }
+                Err(error) => self.say_hotkey_refused(&usage, chord, &reason_of(&error)),
+            }
+        }
+    }
+
+    /// What a hotkey is for, as its refusal names it.
+    fn hotkey_owner(&self, usage: &HotkeyUse) -> String {
+        match usage {
+            HotkeyUse::PutBack => "Put windows back".to_owned(),
+            HotkeyUse::Hive(id) => self
+                .hive_named(id)
+                .map_or_else(|| format!("hive.{id}"), |hive| hive.shown_name().to_owned()),
+        }
+    }
+
+    /// Say once that `chord` could not be registered for `usage`, and why.
+    fn say_hotkey_refused(&mut self, usage: &HotkeyUse, chord: HotkeyChord, reason: &str) {
+        let what = self.hotkey_owner(usage);
+        let line =
+            format!("hexway: the hotkey {chord} for {what} could not be registered ({reason})");
+        if !self.hives.hotkey_failures.contains(&line) {
+            eprintln!("{line}");
+            self.hives.hotkey_failures.push(line);
+        }
+    }
+
+    /// Numbered hotkeys were pressed: do what each is for, in order.
+    pub(super) fn on_numbered_hotkeys(&mut self) {
+        for number in take_pressed_hotkeys() {
+            let usage = self
+                .hives
+                .hotkeys
+                .iter()
+                .find(|hotkey| hotkey.number == number)
+                .map(|hotkey| hotkey.usage.clone());
+            match usage {
+                Some(HotkeyUse::PutBack) => self.put_windows_back(),
+                Some(HotkeyUse::Hive(id)) => {
+                    if self.hives.active.as_deref() == Some(id.as_str()) {
+                        self.put_windows_back();
+                    } else if let Some(hive) = self.hive_named(&id) {
+                        let mode = hive.mode_or(self.settings.effective.hives.default_mode);
+                        self.bring_hive_forward_from(None, &hive, mode);
+                    }
+                }
+                None => {}
+            }
+        }
+    }
+}
+
+/// Why `chord` cannot be registered before Windows is even asked: Start's
+/// hotkey is `start`, and `taken` names each chord a hive or put back holds.
+pub(super) fn clash_of(
+    chord: HotkeyChord,
+    start: Option<HotkeyChord>,
+    taken: &[(String, HotkeyChord)],
+) -> Option<String> {
+    if start == Some(chord) {
+        return Some("Start's hotkey already uses it".to_owned());
+    }
+    taken
+        .iter()
+        .find(|(_, held)| *held == chord)
+        .map(|(owner, _)| format!("the hotkey for {owner} already uses it"))
+}
+
+/// Why Windows refused a chord.
+fn reason_of(error: &HotkeyError) -> String {
+    match error {
+        HotkeyError::TakenByAnotherApp => "another app already uses it".to_owned(),
+        other => other.to_string(),
+    }
+}

@@ -17,12 +17,13 @@ mod tree;
 
 // -- Crate Imports --
 use crate::config::WindowButtons;
+use crate::ui::bar::hives::HiveFace;
 use crate::ui::start::IconOf;
 
 pub(super) use button::{ButtonContent, draw_window_button};
 pub(super) use fit::FitMode;
 pub(super) use freeze::WindowListState;
-pub(super) use marks::active_line_rect;
+pub(super) use marks::{active_line_rect, icon_rect, pip_rect, segment_rects};
 pub(super) use placement::WindowListInput;
 
 /// The key of the overflow tile, which no slot ever has.
@@ -57,6 +58,11 @@ pub struct WindowSlot {
     /// The rows under it on a Wide bar, when its windows show: one per
     /// window, then "New window".
     pub children: Vec<WindowChild>,
+    /// What a hive's button shows; `None` for an app or a window.
+    pub hive: Option<HiveFace>,
+    /// The colour of a hive one of its windows belongs to: its button wears
+    /// that hive's tab.
+    pub hive_tab: Option<String>,
 }
 
 /// A row under an app's row on a Wide bar.

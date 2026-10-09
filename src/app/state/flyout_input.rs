@@ -67,9 +67,11 @@ impl AppState {
                 Key::End => FlyoutKey::End,
                 Key::Enter => FlyoutKey::Enter { repeat },
                 Key::Escape => FlyoutKey::Escape,
+                Key::Backspace => FlyoutKey::Backspace,
                 _ => return,
             },
             KeyEvent::Released { key: Key::Enter } => FlyoutKey::EnterReleased,
+            KeyEvent::Character(character) => FlyoutKey::Character(character),
             _ => return,
         };
         let Some(flyout) = &mut self.flyout.flyout else {

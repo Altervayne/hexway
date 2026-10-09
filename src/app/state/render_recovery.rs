@@ -64,6 +64,8 @@ impl AppState {
             return;
         }
         self.drag_window.forget();
+        // Outline windows are made again when next needed, on the new device.
+        self.hives.outlines.clear();
 
         self.render_device = render_device;
         self.host.handle().stop_timer(RENDER_RECOVERY_TIMER);

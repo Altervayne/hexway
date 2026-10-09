@@ -1,7 +1,8 @@
 //! One monitor's docked bar: its window, appbar reservation, surface, and ui
 //! state, built against the monitor's bounds and DPI from the bar's spec, and
 //! drawn on each paint. A new spec re-docks, re-styles, or swaps the surface's
-//! alpha on the same window and registration; nothing is rebuilt.
+//! alpha on the same window and registration; nothing is rebuilt. The bar
+//! takes drags from other apps, accepting none.
 
 // -- Crate Imports --
 use super::bar_spec::{BarChange, BarSpec, classify_bar_change};
@@ -9,8 +10,8 @@ use super::placement::docked_placement;
 use super::timers::clock_reading;
 use crate::error::Error;
 use crate::platform::{
-    AppbarReservation, Monitor, PhysicalSize, ScreenRectangle, Window, WindowHandle,
-    create_bar_window, reserve_appbar_space,
+    AppbarReservation, DropTargetRegistration, Monitor, PhysicalSize, ScreenRectangle, Window,
+    WindowHandle, create_bar_window, reserve_appbar_space,
 };
 use crate::render::theme::Palette;
 use crate::render::{DpiScale, MotionScale, RenderDevice, WindowSurface};
@@ -28,6 +29,9 @@ use crate::ui::{Bar, BarPainter};
 /// identity, so an edge change keeps it.
 pub(super) struct BarInstance {
     pub(super) handle: WindowHandle,
+    /// The bar as a drop target that accepts nothing, revoked while the
+    /// window still exists.
+    _drop_target: Option<DropTargetRegistration>,
     pub(super) appbar_reservation: AppbarReservation,
     pub(super) surface: WindowSurface,
     pub(super) bar: Bar,
@@ -73,6 +77,7 @@ impl BarInstance {
         bar.on_clock_tick(clock_reading());
 
         Ok(BarInstance {
+            _drop_target: DropTargetRegistration::register(handle),
             handle,
             appbar_reservation,
             surface,

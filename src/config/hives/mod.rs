@@ -1,10 +1,30 @@
-//! Hives' side of `settings.ini` and `config.ini`: the `[hives]` keys.
+//! Hives' side of `settings.ini` and `config.ini`: the `[hives]` keys, and
+//! the `[hive.*]` records with their members and arrangements, as read and
+//! as edited.
 
 // Submodules.
+mod arrangement;
+mod arrangement_choice;
+mod capture;
+mod hive;
+mod hive_edits;
 mod hive_keys;
+mod hive_record_edits;
+#[cfg(test)]
+mod hive_tests;
+mod member;
+mod screen_capture;
 
-pub use hive_keys::HivesLayer;
+pub use arrangement_choice::choose_arrangement;
+pub use capture::{CapturedPlace, CapturedWindow, PixelBox, capture_rect, utc_stamp};
+pub(in crate::config) use hive::read_hives;
+pub use hive::HiveRecord;
+pub use hive_edits::{CaptureContext, NewHive, add_to_hive, create_hive, save_arrangement};
+pub use hive_keys::{EffectiveHives, HiveMode, HivesLayer};
 pub(in crate::config) use hive_keys::{
     KEY_DEFAULT_MODE, KEY_MEMBER_TABS, KEY_OUTLINES, KEY_PUT_BACK_HOTKEY, SECTION_HIVES,
     read_hives_section,
 };
+pub use hive_record_edits::{delete_hive, remove_from_hive, set_hive_look};
+pub use member::HiveMember;
+pub use screen_capture::SeenScreen;

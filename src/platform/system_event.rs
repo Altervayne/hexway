@@ -53,11 +53,16 @@ pub enum SystemEvent {
     /// A window list surface lost activation. Kept as a pending event so a
     /// loss that lands inside a handler call is still heard.
     FlyoutDeactivated,
+    /// A numbered hotkey was pressed: its number waits in the hotkey queue.
+    HotkeyPressed,
+    /// A drag from another app moved over a bar, rested, left or dropped:
+    /// what it did waits in the drag-hover state.
+    DragHovered,
 }
 
 impl SystemEvent {
     /// Every event, in delivery order.
-    const ALL: [SystemEvent; 11] = [
+    const ALL: [SystemEvent; 13] = [
         SystemEvent::ShellRestarted,
         SystemEvent::DisplayChanged,
         SystemEvent::WatchedFilesChanged,
@@ -69,6 +74,8 @@ impl SystemEvent {
         SystemEvent::AppsFolderChanged,
         SystemEvent::WindowsChanged,
         SystemEvent::FlyoutDeactivated,
+        SystemEvent::HotkeyPressed,
+        SystemEvent::DragHovered,
     ];
 
     pub(super) fn bit(self) -> u16 {
@@ -84,6 +91,8 @@ impl SystemEvent {
             SystemEvent::AppsFolderChanged => 1 << 8,
             SystemEvent::WindowsChanged => 1 << 9,
             SystemEvent::FlyoutDeactivated => 1 << 10,
+            SystemEvent::HotkeyPressed => 1 << 11,
+            SystemEvent::DragHovered => 1 << 12,
         }
     }
 

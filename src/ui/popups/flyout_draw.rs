@@ -185,6 +185,15 @@ impl WindowFlyout {
                 self.draw_card(context, palette, index, bounds)
             }
             FlyoutRow::Window { .. } => self.draw_window_row(context, palette, index, head),
+            FlyoutRow::Heading { .. }
+            | FlyoutRow::Name { .. }
+            | FlyoutRow::Check { .. }
+            | FlyoutRow::Swatches { .. }
+            | FlyoutRow::Mode { .. }
+            | FlyoutRow::Note { .. }
+            | FlyoutRow::Member { .. } => self
+                .draw_form_row(context, palette, index, bounds)
+                .map(|_| ()),
             FlyoutRow::App { .. } => self.draw_app_row(context, palette, head, row),
             FlyoutRow::NewWindow { .. } => {
                 let color = if marked {

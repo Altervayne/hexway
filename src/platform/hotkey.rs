@@ -1,9 +1,12 @@
-//! The Start hotkey, registered with `RegisterHotKey` on the host, which lives
-//! for the whole run. `WM_HOTKEY` on the host is noted as a pending event, so a
-//! press that lands inside a nested pump is delayed, never lost. The
-//! registration is released when its guard drops, before the host goes.
+//! Hotkeys, registered with `RegisterHotKey` on the host, which lives for the
+//! whole run: Start's, and numbered ones for hives and putting windows back.
+//! `WM_HOTKEY` on the host is noted as a pending event, so a press that lands
+//! inside a nested pump is delayed, never lost; a numbered press also queues
+//! its number. A registration is released when its guard drops, before the
+//! host goes.
 
 // -- Std Imports --
+use std::cell::RefCell;
 use std::error::Error as StandardError;
 use std::fmt::{self, Display, Formatter};
 
@@ -21,54 +24,62 @@ use crate::config::{HotkeyChord, HotkeyKey};
 
 /// The id the Start hotkey is registered under on the host.
 pub(super) const START_HOTKEY_ID: i32 = 1;
+/// Where numbered hotkeys begin: number `n` is registered as this plus `n`.
+const NUMBERED_HOTKEY_BASE: i32 = 0x100;
+/// The most numbered hotkeys a run registers.
+pub const MOST_NUMBERED_HOTKEYS: u16 = 0x0EFF;
+
+thread_local! {
+    /// The numbered hotkeys pressed and not yet taken, oldest first.
+    static PRESSED: RefCell<Vec<u16>> = const { RefCell::new(Vec::new()) };
+}
+
+/// The number a `WM_HOTKEY` id stands for, if it is a numbered hotkey's.
+pub(super) fn numbered_hotkey(id: usize) -> Option<u16> {
+    let number = id.checked_sub(NUMBERED_HOTKEY_BASE as usize)?;
+    u16::try_from(number)
+        .ok()
+        .filter(|number| *number <= MOST_NUMBERED_HOTKEYS)
+}
+
+/// Note a numbered hotkey's press until the next handler call takes it.
+pub(super) fn note_numbered_hotkey(number: u16) {
+    PRESSED.with(|pressed| pressed.borrow_mut().push(number));
+}
+
+/// Every numbered hotkey pressed since the last call, oldest first.
+pub fn take_pressed_hotkeys() -> Vec<u16> {
+    PRESSED.with(|pressed| std::mem::take(&mut *pressed.borrow_mut()))
+}
 
 // ################
 // # Registration #
 // ################
 
-/// A registered Start hotkey, unregistered on drop.
+/// A registered hotkey, unregistered on drop.
 pub struct HotkeyRegistration {
     host: WindowHandle,
     chord: HotkeyChord,
+    id: i32,
 }
 
 impl HotkeyRegistration {
-    /// Register `chord` on `host`. Holding the chord down does not repeat.
+    /// Register `chord` on `host` as Start's hotkey.
     pub fn register(
         host: WindowHandle,
         chord: HotkeyChord,
     ) -> Result<HotkeyRegistration, HotkeyError> {
-        let mut modifiers = MOD_NOREPEAT;
-        for (held, modifier) in [
-            (chord.control, MOD_CONTROL),
-            (chord.alt, MOD_ALT),
-            (chord.shift, MOD_SHIFT),
-        ] {
-            if held {
-                modifiers |= modifier;
-            }
-        }
-        // SAFETY: the host is a valid window owned by this thread; the id is
-        // ours and released in `drop`.
-        let registered = unsafe {
-            RegisterHotKey(
-                Some(host.hwnd()),
-                START_HOTKEY_ID,
-                HOT_KEY_MODIFIERS(modifiers.0),
-                virtual_key(chord.key),
-            )
-        };
-        match registered {
-            Ok(()) => Ok(HotkeyRegistration { host, chord }),
-            Err(_) => {
-                let code = most_recent_error_code();
-                if code == ERROR_HOTKEY_ALREADY_REGISTERED.0 {
-                    Err(HotkeyError::TakenByAnotherApp)
-                } else {
-                    Err(HotkeyError::RegistrationFailed(code))
-                }
-            }
-        }
+        register_id(host, START_HOTKEY_ID, chord)
+    }
+
+    /// Register `chord` on `host` as the numbered hotkey `number`.
+    pub fn register_numbered(
+        host: WindowHandle,
+        number: u16,
+        chord: HotkeyChord,
+    ) -> Result<HotkeyRegistration, HotkeyError> {
+        let number = number.min(MOST_NUMBERED_HOTKEYS);
+        register_id(host, NUMBERED_HOTKEY_BASE + i32::from(number), chord)
     }
 
     /// The chord this registration holds.
@@ -77,11 +88,51 @@ impl HotkeyRegistration {
     }
 }
 
+/// Register `chord` under `id`. Holding the chord down does not repeat.
+fn register_id(
+    host: WindowHandle,
+    id: i32,
+    chord: HotkeyChord,
+) -> Result<HotkeyRegistration, HotkeyError> {
+    let mut modifiers = MOD_NOREPEAT;
+    for (held, modifier) in [
+        (chord.control, MOD_CONTROL),
+        (chord.alt, MOD_ALT),
+        (chord.shift, MOD_SHIFT),
+    ] {
+        if held {
+            modifiers |= modifier;
+        }
+    }
+    // SAFETY: the host is a valid window owned by this thread; the id is
+    // ours and released in `drop`.
+    let registered = unsafe {
+        RegisterHotKey(
+            Some(host.hwnd()),
+            id,
+            HOT_KEY_MODIFIERS(modifiers.0),
+            virtual_key(chord.key),
+        )
+    };
+    match registered {
+        Ok(()) => Ok(HotkeyRegistration { host, chord, id }),
+        Err(_) => {
+            let code = most_recent_error_code();
+            if code == ERROR_HOTKEY_ALREADY_REGISTERED.0 {
+                Err(HotkeyError::TakenByAnotherApp)
+            } else {
+                Err(HotkeyError::RegistrationFailed(code))
+            }
+        }
+    }
+}
+
 impl Drop for HotkeyRegistration {
     fn drop(&mut self) {
-        // SAFETY: releases the id registered in `register` on the same window.
+        // SAFETY: releases the id registered in `register_id` on the same
+        // window.
         unsafe {
-            let _ = UnregisterHotKey(Some(self.host.hwnd()), START_HOTKEY_ID);
+            let _ = UnregisterHotKey(Some(self.host.hwnd()), self.id);
         }
     }
 }
@@ -127,7 +178,7 @@ impl StandardError for HotkeyError {}
 
 #[cfg(test)]
 mod tests {
-    use super::virtual_key;
+    use super::{MOST_NUMBERED_HOTKEYS, numbered_hotkey, virtual_key};
     use crate::config::HotkeyKey;
 
     #[test]
@@ -137,5 +188,20 @@ mod tests {
         assert_eq!(virtual_key(HotkeyKey::Digit(b'3')), 0x33);
         assert_eq!(virtual_key(HotkeyKey::Function(1)), 0x70);
         assert_eq!(virtual_key(HotkeyKey::Function(24)), 0x87);
+    }
+
+    #[test]
+    fn only_numbered_ids_name_a_number_and_start_is_never_one() {
+        assert_eq!(numbered_hotkey(1), None);
+        assert_eq!(numbered_hotkey(0x100), Some(0));
+        assert_eq!(numbered_hotkey(0x105), Some(5));
+        assert_eq!(
+            numbered_hotkey(0x100 + usize::from(MOST_NUMBERED_HOTKEYS)),
+            Some(MOST_NUMBERED_HOTKEYS)
+        );
+        assert_eq!(
+            numbered_hotkey(0x100 + usize::from(MOST_NUMBERED_HOTKEYS) + 1),
+            None
+        );
     }
 }

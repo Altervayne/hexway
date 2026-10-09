@@ -114,7 +114,7 @@ pub fn is_hexway_window(bits: isize) -> bool {
 }
 
 /// The device name of the screen holding most of `window`.
-fn screen_of(window: HWND) -> Option<String> {
+pub(in crate::platform) fn screen_of(window: HWND) -> Option<String> {
     // SAFETY: the nearest-monitor flag always yields a monitor; the info is
     // sized with `cbSize` set.
     unsafe {

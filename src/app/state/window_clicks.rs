@@ -81,6 +81,12 @@ impl AppState {
                 return;
             }
         };
+        if self.hive_of_key(key).is_some() {
+            if input.button == ClickButton::Primary {
+                self.on_hive_click(bar, key, input.shift);
+            }
+            return;
+        }
         let Some(slot) = self.slot_on(bar, key) else {
             return;
         };

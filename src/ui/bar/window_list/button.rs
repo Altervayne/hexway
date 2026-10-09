@@ -12,10 +12,12 @@ use super::tree::draw_child;
 use super::{WindowChild, WindowSlot};
 use crate::config::Detail;
 use crate::render::theme::Palette;
+use crate::render::theme::{object_colour, object_tint};
 use crate::render::{
     Color, Error as RenderError, Fill, LogicalRect, RenderContext, Shape, ShapeAxis, TextAlignment,
     TextStyle,
 };
+use crate::ui::bar::hives::{draw_hive_button, tab_rect};
 use crate::ui::bar::layout::{ContainerKind, PlacedElement};
 use crate::ui::bar::plates::{draw_open_ticks, draw_plates, plate_shape};
 use crate::ui::bar::spec::BarLook;
@@ -78,6 +80,9 @@ pub(in crate::ui::bar) fn draw_window_button(
         }
         ButtonContent::Child(child) => draw_child(context, element, container, look, child, state),
         ButtonContent::Slot { slot, labelled } => {
+            if slot.hive.is_some() {
+                return draw_hive_button(context, element, container, look, slot, labelled, state);
+            }
             // An app showing its window rows holds the active one's row.
             let held = WidgetState {
                 open: slot.active && !slot.attention && slot.children.is_empty(),
@@ -164,6 +169,14 @@ fn draw_slot(
     draw_icon_box(context, slot, icon, opacity, palette)?;
     if labelled {
         draw_title(context, slot, plate, icon.right + 8.0, palette)?;
+    }
+    if let Some(tint) = slot
+        .hive_tab
+        .as_deref()
+        .and_then(object_colour)
+        .map(object_tint)
+    {
+        context.fill_rect(tab_rect(plate, edge), tint)?;
     }
     let tree_row = look.spec.is_wide();
     if !slot.active && !tree_row && (slot.windows > 0 || slot.starting) {

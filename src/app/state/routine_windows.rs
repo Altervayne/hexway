@@ -110,6 +110,8 @@ impl AppState {
                 window,
                 place,
             } => self.place_step_window(ticket, &label, window, &place),
+            // A rebuild ends in its hive coming forward, not in a step's window.
+            Effect::FinishOn(_) if self.hives.rebuild.is_some() => Vec::new(),
             Effect::FinishOn(found) => {
                 let alive = self
                     .windows
@@ -131,7 +133,7 @@ impl AppState {
                 }
                 Vec::new()
             }
-            Effect::Launch { .. } | Effect::Action { .. } => Vec::new(),
+            Effect::Launch { .. } | Effect::Action { .. } | Effect::Hive { .. } => Vec::new(),
         }
     }
 

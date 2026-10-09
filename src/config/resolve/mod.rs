@@ -13,6 +13,7 @@ use super::config_file::{ConfigFile, LauncherConfig, MonitoringConfig};
 use super::diagnostic::{AccentRefusal, Diagnostic, DiagnosticKind, FilePolicy, report_lines};
 use super::start::HotkeySetting;
 use super::look::BandEntry;
+use super::hives::EffectiveHives;
 use super::windows::EffectiveWindowList;
 use super::look::{
     AccentSeed, AccentSetting, BarForm, BarStyle, BarWidth, Details, SettingKey, LookLayer,
@@ -81,6 +82,7 @@ pub struct EffectiveSettings {
     /// The chips on Start's band, in order.
     pub start_band: Vec<BandEntry>,
     pub window_list: EffectiveWindowList,
+    pub hives: EffectiveHives,
     /// The look keys `config.ini` sets with a valid value.
     locked_keys: Vec<SettingKey>,
     /// Per monitor section, the look keys it sets for its own screen.
@@ -208,6 +210,7 @@ pub fn resolve(
                 .or_else(|| settings_look.start_band.clone())
                 .unwrap_or_else(BandEntry::default_band),
             window_list,
+            hives: EffectiveHives::layered(&config_look.hives, &settings_look.hives),
             locked_keys,
             screen_locked_keys,
         },

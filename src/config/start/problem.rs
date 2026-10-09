@@ -42,6 +42,10 @@ pub enum StartProblem {
     StepKeyIgnored { key: String, why: &'static str },
     /// A reference to a record the file does not hold.
     Dangling { key: &'static str, value: String },
+    /// A hive member with no clause that names its app.
+    MemberWithoutApp,
+    /// An arrangement for the same screens as an earlier one of its hive.
+    SameScreensAsEarlier,
 }
 
 impl Display for StartProblem {
@@ -119,6 +123,15 @@ impl Display for StartProblem {
             StartProblem::Dangling { key, value } => write!(
                 formatter,
                 "{key} '{value}' names nothing in the file; it is ignored (kept in the file)"
+            ),
+            StartProblem::MemberWithoutApp => write!(
+                formatter,
+                "names no app (match_aumid, match_process, match_process_path or \
+                 match_explorer_folder); {KEPT}"
+            ),
+            StartProblem::SameScreensAsEarlier => write!(
+                formatter,
+                "arranges the same screens as an earlier arrangement of its hive; {KEPT}"
             ),
         }
     }

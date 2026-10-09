@@ -139,7 +139,7 @@ pub(super) fn read_window_keys(section: &IniSection, sink: &mut StartRecordSink<
     )
     .map(|(value, _)| value);
     let place = read_place(section, sink);
-    let matcher = read_matcher(section, sink);
+    let matcher = read_matcher(section, NO_MATCHER, sink);
     if wait == Some(false) {
         for key in PLACE_KEYS.iter().chain(MATCH_KEYS.iter()) {
             ignore_key(section, key, "the step sets wait = none", sink);
@@ -208,12 +208,16 @@ fn read_place(section: &IniSection, sink: &mut StartRecordSink<'_>) -> Option<Wi
 }
 
 /// The written clauses, or `None` when one cannot be read.
-fn read_matcher(section: &IniSection, sink: &mut StartRecordSink<'_>) -> Option<WindowMatcher> {
+pub(in crate::config) fn read_matcher(
+    section: &IniSection,
+    dropped: &'static str,
+    sink: &mut StartRecordSink<'_>,
+) -> Option<WindowMatcher> {
     let diagnostics = &mut *sink.diagnostics;
     let mut readable = true;
     let mut text = |key: &str, parse: fn(&str) -> Result<String, &'static str>| {
         let written = non_empty_value(section, key).is_some();
-        let value = read_value(section, key, parse, NO_MATCHER, diagnostics);
+        let value = read_value(section, key, parse, dropped, diagnostics);
         readable &= !written || value.is_some();
         value.map(|(value, _)| value)
     };
@@ -232,7 +236,7 @@ fn read_matcher(section: &IniSection, sink: &mut StartRecordSink<'_>) -> Option<
             section,
             "title_rule",
             |rule| parse_title_rule(rule, title.as_deref()),
-            NO_MATCHER,
+            dropped,
             diagnostics,
         );
         readable &= rule.is_some();

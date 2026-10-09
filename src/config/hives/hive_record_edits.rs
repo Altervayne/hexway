@@ -1,0 +1,109 @@
+//! Hive edits that capture nothing: taking a member out, a hive's name,
+//! colour and mode, and deleting a hive. None touches a window; deleting
+//! leaves its windows exactly where they are.
+
+// -- Crate Imports --
+use super::hive::HiveRecord;
+use super::hive_keys::HiveMode;
+use crate::config::settings::{SettingsStore, StoreOperation};
+use crate::config::start::StepRun;
+
+/// The operations that take `member` out of `hive`: its record, its places in
+/// every arrangement, and `lead` when it named it. No window is touched.
+pub fn remove_from_hive(hive: &HiveRecord, member: &str) -> Vec<StoreOperation> {
+    let mut operations = vec![StoreOperation::RemoveRecord {
+        section: format!("hive_member.{}.{member}", hive.id),
+    }];
+    for arrangement in &hive.arrangements {
+        for field in ["screen", "rect", "state", "rank"] {
+            operations.push(StoreOperation::RemoveKey {
+                section: arrangement.record_name(&hive.id),
+                key: format!("member.{member}.{field}"),
+            });
+        }
+    }
+    if hive.lead.as_deref() == Some(member) {
+        operations.push(StoreOperation::RemoveKey {
+            section: hive.record_name(),
+            key: "lead".to_owned(),
+        });
+    }
+    operations
+}
+
+/// The operations that give `hive` this name and colour, and this mode when
+/// one is given: without one, its mode is left as it is.
+pub fn set_hive_look(
+    hive: &HiveRecord,
+    name: &str,
+    color: Option<&str>,
+    mode: Option<HiveMode>,
+) -> Vec<StoreOperation> {
+    let section = hive.record_name();
+    let mut operations = vec![StoreOperation::SetKey {
+        section: section.clone(),
+        key: "name".to_owned(),
+        value: name.trim().to_owned(),
+    }];
+    operations.push(match color {
+        Some(color) => StoreOperation::SetKey {
+            section: section.clone(),
+            key: "color".to_owned(),
+            value: color.to_owned(),
+        },
+        None => StoreOperation::RemoveKey {
+            section: section.clone(),
+            key: "color".to_owned(),
+        },
+    });
+    if let Some(mode) = mode {
+        operations.push(StoreOperation::SetKey {
+            section,
+            key: "mode".to_owned(),
+            value: mode.token().to_owned(),
+        });
+    }
+    operations
+}
+
+/// Why a hive cannot be deleted: a routine step brings it forward, by the
+/// routine's name.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UsedByRoutine(pub String);
+
+/// The operations that delete `hive`: its record and every member and
+/// arrangement record of it, of any health. Refused while a routine step
+/// brings it forward. No window is touched.
+pub fn delete_hive(
+    store: &SettingsStore,
+    hive: &str,
+) -> Result<Vec<StoreOperation>, UsedByRoutine> {
+    if let Some(routine) = store.start().routines().iter().find(|routine| {
+        routine
+            .steps
+            .iter()
+            .any(|step| matches!(&step.run, StepRun::Hive(id) if id == hive))
+    }) {
+        return Err(UsedByRoutine(routine.name.clone()));
+    }
+    let children = [
+        format!("hive_member.{hive}."),
+        format!("hive_arrangement.{hive}."),
+    ];
+    let mut operations: Vec<StoreOperation> = store
+        .start()
+        .span_names()
+        .iter()
+        .filter(|name| {
+            let lower = name.to_ascii_lowercase();
+            children.iter().any(|prefix| lower.starts_with(prefix))
+        })
+        .map(|name| StoreOperation::RemoveRecord {
+            section: name.clone(),
+        })
+        .collect();
+    operations.push(StoreOperation::RemoveRecord {
+        section: format!("hive.{hive}"),
+    });
+    Ok(operations)
+}

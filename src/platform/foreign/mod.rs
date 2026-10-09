@@ -14,6 +14,8 @@ mod window_arrangement;
 mod window_changes;
 mod window_enumeration;
 mod window_icon;
+mod window_snapshot;
+mod window_stacking;
 mod window_identity;
 mod window_watch;
 
@@ -31,6 +33,10 @@ pub use window_enumeration::{
     Foreground, WindowReading, enumerate_windows, foreground, is_hexway_window, read_window,
 };
 pub use window_icon::window_icon;
+pub use window_snapshot::{SavedPlacement, WindowSnapshot, snapshot_windows};
+pub use window_stacking::{
+    QuietOutcome, maximize_in_front, minimize_quietly, restore_quietly, stack_behind,
+};
 pub use window_identity::{WindowIdentity, window_identity};
 pub use window_watch::WindowWatch;
 pub(super) use window_watch::{is_shell_hook, receive_shell_hook};

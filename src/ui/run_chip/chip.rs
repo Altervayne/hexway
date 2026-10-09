@@ -22,6 +22,9 @@ pub(super) const GAP: f32 = 8.0;
 /// The close and Stop buttons.
 pub(super) const CLOSE_SIDE: f32 = 24.0;
 
+/// The word on the button that undoes what a line says was done.
+pub(super) const UNDO: &str = "Undo";
+
 /// The pause notice's buttons, in order.
 pub(super) const PAUSE_BUTTONS: [(&str, RunChipAction); 3] = [
     ("Retry", RunChipAction::Retry),
@@ -76,9 +79,14 @@ impl RunChip {
                     .sum();
                 12.0 + 10.0 + GAP + caption(notice) + GAP + buttons + caption("30 s") + 12.0
             }
-            Some(RunChipMode::Ended { line, failed }) => {
+            Some(RunChipMode::Ended { line, failed, undo }) => {
                 let pip = if *failed { 10.0 + GAP } else { 0.0 };
-                12.0 + pip + caption(line) + GAP + CLOSE_SIDE + 4.0
+                let undo = if *undo {
+                    caption(UNDO) + BUTTON_PADDING * 2.0 + GAP
+                } else {
+                    0.0
+                };
+                12.0 + pip + caption(line) + GAP + undo + CLOSE_SIDE + 4.0
             }
         };
         width.max(MINIMUM_WIDTH).ceil()

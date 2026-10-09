@@ -1,19 +1,21 @@
 //! Drawing the chip into its window: the raised plate with its elevation in
 //! the margin, then, running, the routine's sequence glyph, its name, the
 //! step, the station strip, "2/5" and Stop; paused, the critical pip, the
-//! notice, Retry, Skip, Stop and the seconds left; ended, the line and close.
+//! notice, Retry, Skip, Stop and the seconds left; ended, the line, Undo when
+//! the line offers it, and close.
 
 // -- Crate Imports --
-use super::chip::{BUTTON_PADDING, CLOSE_SIDE, GAP, HEIGHT, MARGIN, PAUSE_BUTTONS, RunChip};
+use super::buttons::{inset, row};
+use super::chip::{BUTTON_PADDING, GAP, HEIGHT, MARGIN, PAUSE_BUTTONS, RunChip, UNDO};
 use super::marks::{draw_critical_pip, draw_stations};
 use super::{RunChipAction, RunChipMode};
 use crate::config::BarStyle;
 use crate::render::theme::Palette;
 use crate::render::{
-    Error as RenderError, Fill, GlyphFinish, LogicalPoint, LogicalRect, RenderContext, Shadow,
-    Shape, TextAlignment, TextStyle,
+    Error as RenderError, Fill, LogicalPoint, LogicalRect, RenderContext, Shadow, Shape,
+    TextAlignment, TextStyle,
 };
-use crate::ui::glyphs::{glyph_edit, glyph_set};
+use crate::ui::glyphs::glyph_set;
 
 /// The station strip's width on the chip.
 const STRIP_WIDTH: f32 = 64.0;
@@ -169,19 +171,31 @@ impl RunChip {
                     TextAlignment::Leading,
                 )?;
             }
-            RunChipMode::Ended { line, failed } => {
+            RunChipMode::Ended { line, failed, undo } => {
                 let mut left = chip.left + 12.0;
                 if *failed {
                     draw_critical_pip(context, palette, left, center)?;
                     left += 10.0 + GAP;
                 }
-                let right = self.button(
+                let mut right = self.button(
                     context,
                     palette,
                     chip.right - 4.0,
                     center,
                     Some(RunChipAction::Close),
                 )?;
+                if *undo {
+                    let width = context.measure_text(UNDO, TextStyle::Caption).width.ceil()
+                        + BUTTON_PADDING * 2.0;
+                    let bounds = LogicalRect {
+                        left: right - GAP - width,
+                        top: center - 12.0,
+                        right: right - GAP,
+                        bottom: center + 12.0,
+                    };
+                    self.text_button(context, palette, bounds, UNDO, RunChipAction::Undo)?;
+                    right = bounds.left;
+                }
                 context.draw_text(
                     line,
                     TextStyle::Caption,
@@ -192,106 +206,5 @@ impl RunChip {
             }
         }
         Ok(())
-    }
-
-    /// The close-glyph button ending at `right`: Stop, or `action`. Returns
-    /// its left edge.
-    fn button(
-        &mut self,
-        context: &mut RenderContext<'_>,
-        palette: &Palette,
-        right: f32,
-        center: f32,
-        action: Option<RunChipAction>,
-    ) -> Result<f32, RenderError> {
-        let action = action.unwrap_or(RunChipAction::Stop);
-        let bounds = LogicalRect {
-            left: right - CLOSE_SIDE,
-            top: center - CLOSE_SIDE / 2.0,
-            right,
-            bottom: center + CLOSE_SIDE / 2.0,
-        };
-        if self.hover == Some(action) || self.pressed == Some(action) {
-            let fill = if self.pressed == Some(action) {
-                palette.surface_pressed
-            } else {
-                palette.surface_control
-            };
-            context.fill_shape(
-                &Shape::RoundedRect {
-                    bounds,
-                    radius: 6.0,
-                },
-                Fill::Solid(fill),
-            )?;
-        }
-        let glyph = inset(bounds, 7.0);
-        context.stroke_glyph(
-            &glyph_edit::CLOSE,
-            glyph,
-            palette.text_secondary,
-            self.finish(),
-        )?;
-        self.hits.push((bounds, action));
-        Ok(bounds.left)
-    }
-
-    fn text_button(
-        &mut self,
-        context: &mut RenderContext<'_>,
-        palette: &Palette,
-        bounds: LogicalRect,
-        label: &str,
-        action: RunChipAction,
-    ) -> Result<(), RenderError> {
-        let fill = if self.pressed == Some(action) {
-            palette.surface_pressed
-        } else if self.hover == Some(action) {
-            palette.plate_hover
-        } else {
-            palette.surface_control
-        };
-        context.fill_shape(
-            &Shape::RoundedRect {
-                bounds,
-                radius: 6.0,
-            },
-            Fill::Solid(fill),
-        )?;
-        context.draw_text(
-            label,
-            TextStyle::Caption,
-            bounds,
-            palette.text_primary,
-            TextAlignment::Center,
-        )?;
-        self.hits.push((bounds, action));
-        Ok(())
-    }
-
-    fn finish(&self) -> GlyphFinish {
-        match self.style {
-            Some(BarStyle::Console) => GlyphFinish::Square,
-            _ => GlyphFinish::Round,
-        }
-    }
-}
-
-/// A one-line text box from `left` to `right`, centred on `center`.
-fn row(left: f32, right: f32, center: f32) -> LogicalRect {
-    LogicalRect {
-        left,
-        top: center - 10.0,
-        right: right.max(left),
-        bottom: center + 10.0,
-    }
-}
-
-fn inset(bounds: LogicalRect, amount: f32) -> LogicalRect {
-    LogicalRect {
-        left: bounds.left + amount,
-        top: bounds.top + amount,
-        right: bounds.right - amount,
-        bottom: bounds.bottom - amount,
     }
 }

@@ -9,6 +9,7 @@ use std::fmt::{self, Display, Formatter};
 // Submodules.
 mod arranger_jobs;
 mod arranger_watch;
+mod hives;
 mod request_worker;
 mod routine;
 mod settings_watch;

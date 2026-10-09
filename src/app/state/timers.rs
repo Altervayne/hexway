@@ -88,6 +88,14 @@ pub(super) const FLYOUT_MOTION_TIMER: TimerId = TimerId(19);
 pub(super) const DRAG_FLIGHT_TIMER: TimerId = TimerId(20);
 pub(super) const DRAG_FLIGHT: Duration = Duration::from_millis(200);
 
+/// The one-shot end of a drag's rest on a window button, after which its
+/// window comes forward, and how long the rest is.
+pub(super) const DRAG_DWELL_TIMER: TimerId = TimerId(21);
+pub(super) const DRAG_DWELL: Duration = Duration::from_millis(500);
+
+/// The one-shot end of the placement outlines' fade.
+pub(super) const OUTLINE_TIMER: TimerId = TimerId(22);
+
 /// The local time as the bars read it.
 pub(super) fn clock_reading() -> ClockReading {
     let time = current_local_time();
@@ -148,6 +156,10 @@ pub(super) enum TimerTick {
     FlyoutMotion,
     /// Dragged buttons finished flying home.
     DragFlight,
+    /// A drag from another app rested on a window button.
+    DragDwell,
+    /// The placement outlines finished fading.
+    Outline,
     /// No timer of ours: an unknown id, or a tick on a window other than the
     /// host. It is ignored.
     Unrecognized,
@@ -180,6 +192,8 @@ pub(super) fn route_timer_tick(fired_on_host: bool, timer: TimerId) -> TimerTick
         PREVIEW_HIDE_TIMER => TimerTick::PreviewHide,
         FLYOUT_MOTION_TIMER => TimerTick::FlyoutMotion,
         DRAG_FLIGHT_TIMER => TimerTick::DragFlight,
+        DRAG_DWELL_TIMER => TimerTick::DragDwell,
+        OUTLINE_TIMER => TimerTick::Outline,
         _ => TimerTick::Unrecognized,
     }
 }

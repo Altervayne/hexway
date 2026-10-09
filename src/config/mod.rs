@@ -8,7 +8,7 @@
 
 // -- Std Imports --
 use std::io::ErrorKind;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 // Submodules.
 mod config_file;
@@ -23,6 +23,7 @@ mod ini_section;
 mod line_kind;
 mod look;
 mod mapping;
+mod paths;
 mod record_span;
 mod records;
 mod resolve;
@@ -41,7 +42,14 @@ pub use config_file::ConfigFile;
 pub use config_file::ScreenSection;
 pub use diagnostic::AccentRefusal;
 pub use docking::DockEdge;
+pub use hives::{
+    CaptureContext, CapturedPlace, CapturedWindow, HiveMember, HiveMode, HiveRecord, NewHive,
+    PixelBox, SeenScreen, add_to_hive, capture_rect, choose_arrangement, create_hive, delete_hive,
+    remove_from_hive, save_arrangement, set_hive_look, utc_stamp,
+};
 pub use images::{default_images_folder, image_file, store_image};
+use paths::{CONFIG_FILE_NAME, SETTINGS_FILE_NAME, hexway_folder};
+pub use paths::{default_config_path, default_settings_paths};
 #[cfg(test)]
 pub use look::LookLayer;
 pub use look::{
@@ -65,6 +73,7 @@ pub use settings::{
 pub use start::IdSource;
 pub use start::{
     ArrangeRefusal, CellPlacement, CommandRecord, Direction, Frame, GRID_COLUMNS, GRID_ROWS,
+    PlacementRect,
     HotkeyChord, HotkeyKey, HotkeySetting, IconMode, IconShape, IfOpen, ItemAddress, LayoutEdit,
     OnFailure, PageAddress, RoutineRecord, RoutineStep, RunWindow, Runnable, ScreenChoice,
     StartItem, StartLayout, StartPage, StartRecords, StartTile, StepRun, SystemIdSource,
@@ -80,41 +89,6 @@ pub use windows::{
 
 // -- Crate Imports --
 use diagnostic::{FilePolicy, report_lines};
-
-// #########
-// # Paths #
-// #########
-
-const CONFIG_FILE_NAME: &str = "config.ini";
-const SETTINGS_FILE_NAME: &str = "settings.ini";
-
-/// The roaming per-user config path, `%APPDATA%\Hexway\config.ini`.
-///
-/// `%APPDATA%` (Roaming) is the conventional store for hand-editable per-user
-/// application config on Windows, and reading it from the environment keeps
-/// `config` free of any FFI or `windows` dependency. An interactive desktop
-/// session always sets it; if it is somehow absent there is no path to resolve
-/// and the caller has nothing to load, so it falls back to defaults.
-pub fn default_config_path() -> Option<PathBuf> {
-    Some(hexway_folder("APPDATA")?.join(CONFIG_FILE_NAME))
-}
-
-/// Where settings are saved: `%APPDATA%\Hexway\settings.ini`, with its save
-/// points in `%LOCALAPPDATA%\Hexway\backups`, which never roams. `None` when
-/// `%APPDATA%` is unset; a missing `%LOCALAPPDATA%` leaves no backup folder,
-/// and nothing is then saved.
-pub fn default_settings_paths() -> Option<SettingsPaths> {
-    Some(SettingsPaths {
-        settings_file: hexway_folder("APPDATA")?.join(SETTINGS_FILE_NAME),
-        backup_directory: hexway_folder("LOCALAPPDATA").map(|folder| folder.join("backups")),
-    })
-}
-
-/// The `Hexway` folder under the folder an environment variable names.
-pub(super) fn hexway_folder(variable: &str) -> Option<PathBuf> {
-    let base = std::env::var_os(variable).filter(|value| !value.is_empty())?;
-    Some(PathBuf::from(base).join("Hexway"))
-}
 
 // ##############
 // # config.ini #

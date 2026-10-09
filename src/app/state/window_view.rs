@@ -3,7 +3,7 @@
 //! going to the main bar), the pins shown first, grouping, and what each
 //! button shows (icon, title, count, active, attention). A bar repaints only
 //! when what it draws changed; while one of Hexway's own surfaces is in front
-//! no button is active, so the active line fades.
+//! no button is active, so the active line fades. Hives lead every bar.
 
 // -- Std Imports --
 use std::time::Duration;
@@ -57,6 +57,7 @@ impl AppState {
             .iter()
             .map(|bar| bar.monitor_device_name.clone())
             .collect();
+        let (hive_views, tabs) = self.hive_slot_views(surface_in_front);
         let mut slots_by_bar = Vec::with_capacity(self.bars.len());
         let mut views = Vec::with_capacity(self.bars.len());
         for bar in &self.bars {
@@ -99,9 +100,18 @@ impl AppState {
                 WindowButtons::Icons
             };
             let view = WindowListView {
-                slots: slots
+                slots: hive_views
                     .iter()
-                    .map(|slot| self.slot_view(slot, &pins, spec.is_wide(), surface_in_front))
+                    .cloned()
+                    .chain(slots.iter().map(|slot| {
+                        WindowSlot {
+                            hive_tab: tabs
+                                .iter()
+                                .find(|(bits, _)| slot.windows.contains(bits))
+                                .map(|(_, color)| color.clone()),
+                            ..self.slot_view(slot, &pins, spec.is_wide(), surface_in_front)
+                        }
+                    }))
                     .collect(),
                 buttons: Some(buttons),
             };
@@ -223,6 +233,8 @@ impl AppState {
             } else {
                 Vec::new()
             },
+            hive: None,
+            hive_tab: None,
         }
     }
 }

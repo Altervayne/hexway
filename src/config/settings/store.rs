@@ -11,7 +11,7 @@ use super::operation::{Change, StoreOperation};
 use super::section_class::{SECTION_HEXWAY, SettingsSection, classify_settings_section};
 use crate::config::decode::{DecodedLine, DecodedText, TextEncoding, decode};
 use crate::config::diagnostic::{Diagnostic, DiagnosticKind};
-use crate::config::hives::read_hives_section;
+use crate::config::hives::{HiveRecord, read_hives, read_hives_section};
 use crate::config::ini::{IniDocument, parse};
 use crate::config::look::{
     LayerSource, LookLayer, read_colors_section, read_look_section, read_start_section,
@@ -61,6 +61,7 @@ pub struct SettingsStore {
     start: StartRecords,
     pins: Vec<PinRecord>,
     screens: Vec<ScreenRecord>,
+    hives: Vec<HiveRecord>,
     /// The schema the file declares when this build does not support it.
     unsupported_schema: Option<String>,
 }
@@ -107,6 +108,8 @@ impl SettingsStore {
         let start = read_start_records(&document, diagnostics);
         let pins = read_pins(&document, diagnostics);
         let screens = read_screens(&document, diagnostics);
+        let screen_ids: Vec<String> = screens.iter().map(|screen| screen.id.clone()).collect();
+        let hives = read_hives(&document, start.routines(), &screen_ids, diagnostics);
         let unsupported_schema = unsupported_schema(&document);
         SettingsStore {
             source,
@@ -116,6 +119,7 @@ impl SettingsStore {
             start,
             pins,
             screens,
+            hives,
             unsupported_schema,
         }
     }
@@ -142,6 +146,11 @@ impl SettingsStore {
     /// The usable screen records, in file order.
     pub fn screens(&self) -> &[ScreenRecord] {
         &self.screens
+    }
+
+    /// The hives, in the bar's order.
+    pub fn hives(&self) -> &[HiveRecord] {
+        &self.hives
     }
 
     /// The schema the file declares, when this build does not support it.

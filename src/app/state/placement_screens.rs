@@ -10,7 +10,9 @@ use crate::config::{
     ConnectedScreen, Direction, ScreenBox, ScreenChoice, ScreenPosition, match_screens,
     nearest_toward, position_of,
 };
-use crate::platform::{Monitor, ScreenRectangle, enumerate_monitors, screen_identity};
+use crate::platform::{
+    Monitor, ScreenIdentity, ScreenRectangle, enumerate_monitors, screen_identity,
+};
 
 /// The screen a placement goes to, by device name, and what it fell back
 /// from when the screen named is not connected.
@@ -83,22 +85,9 @@ impl AppState {
         let Some(record) = records.iter().position(|record| record.id == id) else {
             return Err(format!("screen.{id}"));
         };
-        let connected: Vec<ConnectedScreen> = monitors
-            .iter()
-            .map(|monitor| {
-                let identity = screen_identity(&monitor.device_name);
-                ConnectedScreen {
-                    device_path: identity.device_path,
-                    manufacturer: identity.manufacturer,
-                    product: identity.product,
-                    serial_number: identity.serial_number,
-                    serial_text: identity.serial_text,
-                    position: Some(position_of(
-                        screen_box(main.bounds),
-                        screen_box(monitor.bounds),
-                    )),
-                }
-            })
+        let connected: Vec<ConnectedScreen> = connected_screens(monitors, main, &screen_identity)
+            .into_iter()
+            .map(|(screen, _)| screen)
             .collect();
         match_screens(records, &connected)
             .into_iter()
@@ -120,4 +109,31 @@ fn screen_box(rectangle: ScreenRectangle) -> ScreenBox {
         right: rectangle.right,
         bottom: rectangle.bottom,
     }
+}
+
+/// Each of `monitors` as screen matching sees it, with the name the monitor
+/// gives itself: its identity clues and where it sits beside `main`.
+pub(super) fn connected_screens(
+    monitors: &[Monitor],
+    main: &Monitor,
+    identity_of: &dyn Fn(&str) -> ScreenIdentity,
+) -> Vec<(ConnectedScreen, Option<String>)> {
+    monitors
+        .iter()
+        .map(|monitor| {
+            let identity = identity_of(&monitor.device_name);
+            let screen = ConnectedScreen {
+                device_path: identity.device_path,
+                manufacturer: identity.manufacturer,
+                product: identity.product,
+                serial_number: identity.serial_number,
+                serial_text: identity.serial_text,
+                position: Some(position_of(
+                    screen_box(main.bounds),
+                    screen_box(monitor.bounds),
+                )),
+            };
+            (screen, identity.name)
+        })
+        .collect()
 }

@@ -531,7 +531,7 @@ mod tests {
         let mut runner = RoutineRunner::default();
         runner.notify("build", "build failed: it is missing.".to_owned(), now);
         match runner.chip_view(now).map(|view| (view.name, view.mode)) {
-            Some((name, RunChipMode::Ended { line, failed })) => {
+            Some((name, RunChipMode::Ended { line, failed, .. })) => {
                 assert_eq!(name, "build");
                 assert_eq!(line, "build failed: it is missing.");
                 assert!(failed);

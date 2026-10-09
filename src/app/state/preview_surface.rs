@@ -18,26 +18,33 @@ const OPEN_TIMING: Timing = Timing::new(200, Easing::Decelerate);
 const CLOSE_TIMING: Timing = Timing::new(120, Easing::Accelerate);
 
 impl AppState {
-    /// Bring up the preview of `key` on `bar`, or its pin's name when it has
-    /// no window: rising from the bar when `rise`, else in place of the one
-    /// up now.
+    /// Bring up the preview of `key` on `bar`, its pin's name when it has
+    /// no window, or a hive's card: rising from the bar when `rise`, else in
+    /// place of the one up now.
     pub(super) fn open_preview(&mut self, bar: WindowHandle, key: u64, rise: bool) {
-        let Some(slot) = self.slot_on(bar, key) else {
-            return;
-        };
         let style = self.settings.effective.look.start_style;
-        let flyout = if slot.windows.is_empty() {
-            let pins = self.settings.session.store().pins();
-            let Some(pin) = slot.pin.and_then(|index| pins.get(index)) else {
+        let card = self
+            .hive_of_key(key)
+            .map(|hive| WindowFlyout::hive_card(self.hive_card_rows(&hive), style, &hive.id));
+        let flyout = if let Some(card) = card {
+            card
+        } else {
+            let Some(slot) = self.slot_on(bar, key) else {
                 return;
             };
-            WindowFlyout::tip(&pin_name(pin), style)
-        } else {
-            let rows = self.picker_rows(bar, &slot);
-            let active = self.windows.model.active().map(|entry| entry.bits());
-            let mark =
-                active.and_then(|bits| slot.windows.iter().position(|window| *window == bits));
-            WindowFlyout::preview(rows, style, mark, self.card_layout(bar))
+            if slot.windows.is_empty() {
+                let pins = self.settings.session.store().pins();
+                let Some(pin) = slot.pin.and_then(|index| pins.get(index)) else {
+                    return;
+                };
+                WindowFlyout::tip(&pin_name(pin), style)
+            } else {
+                let rows = self.picker_rows(bar, &slot);
+                let active = self.windows.model.active().map(|entry| entry.bits());
+                let mark =
+                    active.and_then(|bits| slot.windows.iter().position(|window| *window == bits));
+                WindowFlyout::preview(rows, style, mark, self.card_layout(bar))
+            }
         };
         let was_up = self.flyout.visible;
         self.end_preview_motion();

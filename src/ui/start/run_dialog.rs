@@ -17,7 +17,7 @@ use std::time::Instant;
 use super::commands::{AskAnswer, CommandContent, RunAsk};
 use super::confirm::Arming;
 use super::target::Target;
-use super::{Start, StartAction, StartKey, StartKeyEvent, StartOutcome};
+use super::{Start, StartAction, StartKey, StartKeyEvent, StartOutcome, StartRun};
 use crate::render::{LogicalRect, RenderContext, TextStyle};
 use crate::ui::run_chip::RoutineProgress;
 
@@ -225,10 +225,18 @@ impl Start {
         })
     }
 
-    /// Close the ask. Nothing runs.
+    /// The run the ask on screen is for, if one is up.
+    pub fn asked_run(&self) -> Option<&StartRun> {
+        self.runs.ask.as_ref().map(|dialog| &dialog.ask.run)
+    }
+
+    /// Close the ask. Nothing runs; the application hears which run was
+    /// cancelled.
     pub(super) fn cancel_ask(&mut self) -> StartOutcome {
-        self.runs.ask = None;
+        let Some(dialog) = self.runs.ask.take() else {
+            return StartOutcome::unchanged();
+        };
         self.motion.menu_changed();
-        StartOutcome::redraw(true)
+        StartOutcome::action(StartAction::AskCancelled(dialog.ask.run))
     }
 }

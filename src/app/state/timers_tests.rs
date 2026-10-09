@@ -4,17 +4,17 @@
 #[cfg(test)]
 mod tests {
     use crate::app::state::timers::{
-        APPS_SETTLE_TIMER, ARRANGER_WATCHDOG_TIMER, CLOCK_TIMER, DRAG_FLIGHT_TIMER,
-        FACTS_RETRY_TIMER, FLYOUT_DEADLINE_TIMER, FLYOUT_MOTION_TIMER, LABEL_TIMER,
-        PREVIEW_HIDE_TIMER, PREVIEW_SHOW_TIMER, RENDER_RECOVERY_TIMER, REQUEST_ANSWER_TIMER,
-        ROUTINE_TIMER, SETTLE_TIMER, SHELL_RENEWAL_RETRY_TIMER, START_CLOSE_TIMER,
-        START_DEADLINE_TIMER, STARTING_TIMER, TOPOLOGY_SETTLE_TIMER, TimerTick, WINDOW_FACTS_TIMER,
-        route_timer_tick,
+        APPS_SETTLE_TIMER, ARRANGER_WATCHDOG_TIMER, CLOCK_TIMER, DRAG_DWELL_TIMER,
+        DRAG_FLIGHT_TIMER, FACTS_RETRY_TIMER, FLYOUT_DEADLINE_TIMER, FLYOUT_MOTION_TIMER,
+        LABEL_TIMER, OUTLINE_TIMER, PREVIEW_HIDE_TIMER, PREVIEW_SHOW_TIMER, RENDER_RECOVERY_TIMER,
+        REQUEST_ANSWER_TIMER, ROUTINE_TIMER, SETTLE_TIMER, SHELL_RENEWAL_RETRY_TIMER,
+        START_CLOSE_TIMER, START_DEADLINE_TIMER, STARTING_TIMER, TOPOLOGY_SETTLE_TIMER, TimerTick,
+        WINDOW_FACTS_TIMER, route_timer_tick,
     };
     use crate::platform::TimerId;
 
     /// Every timer id with the work it routes to on the host.
-    const HOST_TIMERS: [(TimerId, TimerTick); 20] = [
+    const HOST_TIMERS: [(TimerId, TimerTick); 22] = [
         (CLOCK_TIMER, TimerTick::Clock),
         (SHELL_RENEWAL_RETRY_TIMER, TimerTick::ShellRenewalRetry),
         (TOPOLOGY_SETTLE_TIMER, TimerTick::TopologySettled),
@@ -35,6 +35,8 @@ mod tests {
         (PREVIEW_HIDE_TIMER, TimerTick::PreviewHide),
         (FLYOUT_MOTION_TIMER, TimerTick::FlyoutMotion),
         (DRAG_FLIGHT_TIMER, TimerTick::DragFlight),
+        (DRAG_DWELL_TIMER, TimerTick::DragDwell),
+        (OUTLINE_TIMER, TimerTick::Outline),
     ];
 
     #[test]

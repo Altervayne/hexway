@@ -13,7 +13,7 @@ use std::time::Instant;
 // -- Crate Imports --
 use super::cards::{CardLayout, cards_panel, close_of};
 use super::preview_mode::FlyoutMode;
-use super::rows::{FlyoutRow, MenuAction, ROW, panel_height, row_boxes, scrolling_rows};
+use super::rows::{FlyoutRow, ROW, panel_height, row_boxes, scrolling_rows};
 use crate::config::BarStyle;
 use crate::render::{LogicalPoint, LogicalRect, LogicalSize};
 use crate::ui::start::Arming;
@@ -33,6 +33,12 @@ pub enum FlyoutKind {
     Overflow,
     /// A pinned app's name, for a button that does not draw it.
     Tip,
+    /// The windows to make a hive of, and its name.
+    Capture,
+    /// A hive's name, colour and mode.
+    Naming,
+    /// A hive's members and what it does, from a hover.
+    HiveCard,
 }
 
 impl FlyoutKind {
@@ -41,52 +47,11 @@ impl FlyoutKind {
             FlyoutKind::Menu => 240.0,
             FlyoutKind::Picker | FlyoutKind::Overflow => 280.0,
             FlyoutKind::Tip => super::preview_mode::TIP_WIDEST,
+            FlyoutKind::Capture => 440.0,
+            FlyoutKind::Naming => 280.0,
+            FlyoutKind::HiveCard => 420.0,
         }
     }
-}
-
-/// A key the surface answers.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FlyoutKey {
-    Up,
-    Down,
-    Home,
-    End,
-    Enter { repeat: bool },
-    EnterReleased,
-    Escape,
-}
-
-/// A pointer event in window DIPs.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum FlyoutPointer {
-    Moved(LogicalPoint),
-    Exited,
-    Pressed(LogicalPoint),
-    Released(LogicalPoint),
-    /// Wheel notches, positive away from the person.
-    Wheel(i32),
-}
-
-/// What the application should do.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FlyoutChoice {
-    Window(u64),
-    CloseWindow(u64),
-    App(u64),
-    NewWindow(u64),
-    Action(MenuAction),
-}
-
-/// What one input asks of the application.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct FlyoutOutcome {
-    pub redraw: bool,
-    pub choice: Option<FlyoutChoice>,
-    /// Close without choosing anything: the focus goes back.
-    pub dismiss: bool,
-    /// Wake then: a confirm arms.
-    pub deadline: Option<Instant>,
 }
 
 /// An open confirm on a row.
@@ -123,6 +88,8 @@ pub struct WindowFlyout {
     pub(super) slot: Option<u64>,
     /// Each previewed window's visible size in DIPs, by its id.
     pub(super) sources: Vec<(u64, LogicalSize)>,
+    /// The hive a naming popover or a hive card is for, by id.
+    pub(super) hive: Option<String>,
 }
 
 impl WindowFlyout {
@@ -147,6 +114,7 @@ impl WindowFlyout {
             mode: FlyoutMode::Held,
             slot: None,
             sources: Vec::new(),
+            hive: None,
         };
         flyout.selected = start_on
             .filter(|index| {

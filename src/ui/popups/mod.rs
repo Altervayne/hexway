@@ -8,12 +8,20 @@
 mod card_draw;
 mod cards;
 mod flyout;
+mod flyout_choose;
 mod flyout_draw;
+mod flyout_events;
 mod flyout_input;
 mod flyout_row_draw;
+mod form_draw;
+mod form_field_draw;
+mod form_input;
+mod placement_outlines;
 mod preview_mode;
 mod rows;
 
 pub use cards::CardLayout;
-pub use flyout::{FlyoutChoice, FlyoutKey, FlyoutKind, FlyoutOutcome, FlyoutPointer, WindowFlyout};
+pub use placement_outlines::OutlinePainter;
+pub use flyout::{FlyoutKind, WindowFlyout};
+pub use flyout_events::{FlyoutChoice, FlyoutKey, FlyoutOutcome, FlyoutPointer};
 pub use rows::{FlyoutRow, MenuAction};

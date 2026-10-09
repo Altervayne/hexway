@@ -1,9 +1,9 @@
 //! A surface's two modes: a preview, which never takes the focus and comes
 //! only from a hover, and a held surface, which takes it. Every surface is
-//! made held except through `WindowFlyout::preview` and `WindowFlyout::tip`,
-//! so no path can open a picker that counts as a preview. A preview shows its
-//! windows as cards when they are few enough, and holding it turns it into
-//! the picker in place.
+//! made held except through `WindowFlyout::preview`, `WindowFlyout::tip` and
+//! `WindowFlyout::hive_card`, so no path can open a picker that counts as a
+//! preview. A preview shows its windows as cards when they are few enough,
+//! and holding it turns it into the picker in place.
 
 // -- Crate Imports --
 use super::cards::{CardLayout, MOST_CARDS};
@@ -48,6 +48,13 @@ impl WindowFlyout {
             text: name.to_owned(),
         }];
         let mut flyout = WindowFlyout::new(FlyoutKind::Tip, rows, style, None);
+        flyout.mode = FlyoutMode::Preview;
+        flyout
+    }
+
+    /// A hive's card, from a hover: what it holds and does, never focused.
+    pub fn hive_card(rows: Vec<FlyoutRow>, style: BarStyle, id: &str) -> WindowFlyout {
+        let mut flyout = WindowFlyout::new(FlyoutKind::HiveCard, rows, style, None).naming(id);
         flyout.mode = FlyoutMode::Preview;
         flyout
     }

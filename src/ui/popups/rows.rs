@@ -16,6 +16,11 @@ pub(super) const NEW_WINDOW_ROW: f32 = 32.0;
 const NEW_WINDOW_GAP: f32 = 8.0;
 /// A tip's line, between the panel's padding.
 const TIP_ROW: f32 = 12.0;
+/// A form row: a heading, the name field, the colours; a window to tick;
+/// a line of text or a hive member.
+pub(super) const FORM_ROW: f32 = 40.0;
+pub(super) const CHECK_ROW: f32 = 32.0;
+pub(super) const LINE_ROW: f32 = 28.0;
 /// A menu separator's height.
 const SEPARATOR: f32 = 9.0;
 /// What a confirming row grows by.
@@ -34,6 +39,36 @@ pub enum MenuAction {
     CloseWindow,
     /// Asks first when it would close two or more windows.
     CloseAll,
+    /// A hive's menu: bring it forward in its mode, or in the other once.
+    BringForward,
+    BringForwardOther,
+    PutBack,
+    SaveArrangement,
+    EditHive,
+    DeleteHive,
+    /// A window's menu: make a hive of it, or of the windows the capture
+    /// panel ticks; add the window the menu showed (`window`, by handle bits,
+    /// of the process `process`) to the hive whose button key is `hive`, or
+    /// take it out of that hive.
+    NewHiveFromWindow,
+    NewHiveFromOpen,
+    AddToHive {
+        hive: u64,
+        window: isize,
+        process: u32,
+    },
+    RemoveFromHive {
+        hive: u64,
+        window: isize,
+        process: u32,
+    },
+    /// A hive card's: open the installed app of the closed member whose key
+    /// within the hive is this.
+    OpenMember(u64),
+    /// The capture panel's and the naming popover's own buttons.
+    CreateHive,
+    Done,
+    Cancel,
 }
 
 /// One row.
@@ -74,6 +109,38 @@ pub enum FlyoutRow {
         /// The question it asks before it acts, if it asks.
         confirm: Option<String>,
     },
+    /// A panel's title, and what it says beside it.
+    Heading { text: String, detail: String },
+    /// The name being typed; `fresh` while all of it is selected, so the
+    /// first key replaces it.
+    Name { text: String, fresh: bool },
+    /// A window to tick, by id; one Hexway cannot arrange says why and
+    /// cannot be ticked.
+    Check {
+        id: u64,
+        icon: Option<IconOf>,
+        initial: char,
+        title: String,
+        ticked: bool,
+        reason: Option<String>,
+    },
+    /// Object colours to choose from, by name, and the one chosen.
+    Swatches {
+        colors: Vec<String>,
+        chosen: Option<usize>,
+    },
+    /// "Minimizes others" or "On top".
+    Mode { only_this: bool },
+    /// A line of quiet text.
+    Note { text: String },
+    /// A hive's member on its card: open or not, and what is worth saying.
+    Member {
+        icon: Option<IconOf>,
+        initial: char,
+        title: String,
+        open: bool,
+        note: Option<String>,
+    },
 }
 
 impl FlyoutRow {
@@ -89,7 +156,11 @@ impl FlyoutRow {
             (FlyoutRow::Action { action, .. }, FlyoutRow::Action { action: other, .. }) => {
                 action == other
             }
-            (FlyoutRow::Tip { .. }, FlyoutRow::Tip { .. }) => true,
+            (FlyoutRow::Check { id, .. }, FlyoutRow::Check { id: other, .. }) => id == other,
+            (FlyoutRow::Tip { .. }, FlyoutRow::Tip { .. })
+            | (FlyoutRow::Name { .. }, FlyoutRow::Name { .. })
+            | (FlyoutRow::Swatches { .. }, FlyoutRow::Swatches { .. })
+            | (FlyoutRow::Mode { .. }, FlyoutRow::Mode { .. }) => true,
             _ => false,
         }
     }
@@ -98,12 +169,23 @@ impl FlyoutRow {
     pub(super) fn is_selectable(&self) -> bool {
         !matches!(
             self,
-            FlyoutRow::Action { note: Some(_), .. } | FlyoutRow::Tip { .. }
+            FlyoutRow::Action { note: Some(_), .. }
+                | FlyoutRow::Tip { .. }
+                | FlyoutRow::Heading { .. }
+                | FlyoutRow::Note { .. }
+                | FlyoutRow::Member { .. }
+                | FlyoutRow::Check {
+                    reason: Some(_),
+                    ..
+                }
         )
     }
 
-    fn scrolls(&self) -> bool {
-        matches!(self, FlyoutRow::Window { .. } | FlyoutRow::App { .. })
+    pub(super) fn scrolls(&self) -> bool {
+        matches!(
+            self,
+            FlyoutRow::Window { .. } | FlyoutRow::App { .. } | FlyoutRow::Check { .. }
+        )
     }
 
     /// The row's own height, and the room before it.
@@ -121,6 +203,11 @@ impl FlyoutRow {
                     height + if confirming { CONFIRM_EXTRA } else { 0.0 },
                 )
             }
+            FlyoutRow::Heading { .. } | FlyoutRow::Name { .. } | FlyoutRow::Swatches { .. } => {
+                (0.0, FORM_ROW)
+            }
+            FlyoutRow::Check { .. } => (0.0, CHECK_ROW),
+            FlyoutRow::Note { .. } | FlyoutRow::Member { .. } => (0.0, LINE_ROW),
             _ => (0.0, ROW),
         }
     }

@@ -3,7 +3,8 @@
 //! it opened from, or the app it was opened for from the overflow list) and
 //! closes when that slot has no window left; the overflow list follows the
 //! bar; a menu checks the windows it showed; a pin's name tip stays while its
-//! pin still has no window, and goes once it has one.
+//! pin still has no window, and goes once it has one; a hive's card rebuilds
+//! its rows while the hive is there, and a hive's form stays as it is.
 
 // -- Crate Imports --
 use crate::ui::{FlyoutKind, WindowButtonHit};
@@ -23,6 +24,8 @@ pub(in crate::app) enum Refresh {
     OverflowRows,
     /// Check that the menu's slot still has the windows it showed.
     CheckMenu(u64),
+    /// Rebuild the card of the hive whose button has this key.
+    CardRows(u64),
     /// Leave the surface as it is.
     Keep,
     Close,
@@ -58,6 +61,11 @@ pub(in crate::app) fn refresh_of(
             Some((_, slot)) if slot.pinned && slot.windows == 0 => Refresh::Keep,
             _ => Refresh::Close,
         },
+        FlyoutKind::HiveCard => match state(opened_from) {
+            Some((key, _)) => Refresh::CardRows(key),
+            None => Refresh::Close,
+        },
+        FlyoutKind::Capture | FlyoutKind::Naming => Refresh::Keep,
     }
 }
 
@@ -148,6 +156,26 @@ mod tests {
                 |_| None
             ),
             Refresh::OverflowRows
+        );
+    }
+    #[test]
+    fn a_hive_form_stays_open_and_its_card_rebuilds_while_the_hive_is_there() {
+        let hit = WindowButtonHit::Slot(3);
+        for kind in [FlyoutKind::Capture, FlyoutKind::Naming] {
+            assert_eq!(
+                refresh_of(kind, hit, None, |_| None),
+                Refresh::Keep,
+                "a window changing never closes a form being filled in"
+            );
+        }
+        assert_eq!(
+            refresh_of(FlyoutKind::HiveCard, hit, None, |_| state(0, false)),
+            Refresh::CardRows(3)
+        );
+        assert_eq!(
+            refresh_of(FlyoutKind::HiveCard, hit, None, |_| None),
+            Refresh::Close,
+            "the hive was deleted"
         );
     }
 }

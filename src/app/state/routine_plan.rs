@@ -12,7 +12,9 @@ use std::time::Duration;
 // -- Crate Imports --
 use super::routine_window_plan::{finish_index, window_work};
 use crate::app::routine::{PlannedStep, RunPlan, StepWork};
-use crate::config::{CommandRecord, RoutineRecord, RunWindow, Runnable, StepRun, TileTarget};
+use crate::config::{
+    CommandRecord, HiveRecord, RoutineRecord, RunWindow, Runnable, StepRun, TileTarget,
+};
 use crate::platform::{InstalledApp, LaunchRequest, LaunchWindow, expand_environment_variables};
 use crate::ui::QuickAction;
 
@@ -139,10 +141,21 @@ pub(super) fn ask_line_of(run: &Runnable) -> String {
     }
 }
 
-/// The plan of a usable routine. A command step runs the command it names.
+/// The name a hive step shows: the hive's own, or its section when the hive
+/// is gone.
+pub(super) fn hive_step_name(hives: &[HiveRecord], id: &str) -> String {
+    hives
+        .iter()
+        .find(|hive| hive.id == id)
+        .map_or_else(|| format!("hive.{id}"), |hive| hive.shown_name().to_owned())
+}
+
+/// The plan of a usable routine. A command step runs the command it names; a
+/// hive step shows the name of one of `hives`.
 pub(super) fn plan_of(
     routine: &RoutineRecord,
     commands: &[CommandRecord],
+    hives: &[HiveRecord],
     apps: &[InstalledApp],
     app_name: &dyn Fn(&str) -> Option<String>,
 ) -> Option<RunPlan> {
@@ -172,10 +185,7 @@ pub(super) fn plan_of(
                     format!("Waiting {}", seconds_text(*milliseconds)),
                     StepWork::Wait(Duration::from_millis(u64::from(*milliseconds))),
                 ),
-                StepRun::Hive(id) => (
-                    format!("hive {id}"),
-                    StepWork::Unavailable("this version cannot bring a hive forward".to_owned()),
-                ),
+                StepRun::Hive(id) => (hive_step_name(hives, id), StepWork::Hive(id.clone())),
             };
             PlannedStep {
                 window: window_work(step, run, &work, apps),

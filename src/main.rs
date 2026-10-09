@@ -24,7 +24,8 @@ use crate::app::{AppState, StartupSettings};
 use crate::config::ConfigFile;
 use crate::error::Error;
 use crate::platform::{
-    ComApartment, enable_per_monitor_dpi_awareness, enumerate_monitors, run_message_loop,
+    ComApartment, OleSession, enable_per_monitor_dpi_awareness, enumerate_monitors,
+    run_message_loop,
 };
 
 fn main() -> Result<(), Error> {
@@ -33,6 +34,9 @@ fn main() -> Result<(), Error> {
     // process's main apartment. Declared first, it drops last: every window,
     // surface and worker is gone before COM leaves this thread.
     let _apartment = ComApartment::enter_single_threaded();
+    // OLE goes inside the apartment and leaves before it; the bars revoke
+    // their drop targets as `AppState` drops, before this does.
+    let _ole = OleSession::enter();
 
     let monitors = enumerate_monitors()?;
 

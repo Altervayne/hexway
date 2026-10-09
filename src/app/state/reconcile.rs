@@ -47,6 +47,7 @@ impl AppState {
         }
         self.reconcile(ReconcileCause::SettingsChange);
         self.sync_start_hotkey();
+        self.sync_hive_hotkeys();
     }
 
     /// Resolve the settings against `monitors`, respawning the metrics worker

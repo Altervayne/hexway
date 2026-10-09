@@ -37,6 +37,9 @@ pub(super) enum WindowRole {
     /// list): activated by the click that opens it, placed by Hexway at each
     /// open.
     Flyout,
+    /// The click-through window that shows, on one screen, where a hive's
+    /// windows land while they move.
+    Outline,
     /// The hidden host: the only window that acts on system broadcasts.
     Host,
 }
@@ -51,6 +54,7 @@ impl WindowRole {
             WindowRole::Popup
                 | WindowRole::Shadow
                 | WindowRole::Drag
+                | WindowRole::Outline
                 | WindowRole::Chip
                 | WindowRole::Flyout
         )
@@ -119,6 +123,23 @@ pub fn create_drag_window(placement: ScreenRectangle) -> Result<Window, Error> {
             | WS_EX_LAYERED
             | WS_EX_TRANSPARENT,
         w!("Hexway Drag"),
+        placement,
+    )
+}
+
+/// Create the window that shows where a hive's windows land on one screen.
+/// Click-through like the drag window, and never activated, so a click aimed
+/// at a window under an outline reaches that window.
+pub fn create_outline_window(placement: ScreenRectangle) -> Result<Window, Error> {
+    create_hexway_window(
+        WindowRole::Outline,
+        WS_EX_TOOLWINDOW
+            | WS_EX_NOACTIVATE
+            | WS_EX_TOPMOST
+            | WS_EX_NOREDIRECTIONBITMAP
+            | WS_EX_LAYERED
+            | WS_EX_TRANSPARENT,
+        w!("Hexway Outline"),
         placement,
     )
 }

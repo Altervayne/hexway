@@ -6,7 +6,7 @@
 //! is, and the application keeps the new order; releasing off the bar, or
 //! losing the pointer, flies every button home, and the application ends the
 //! flight on its own timer. A drag stays among the buttons shown, never into
-//! the overflow tile, and a Wide bar's rows do not drag.
+//! the overflow tile, and a Wide bar's rows and a hive do not drag.
 
 // -- Crate Imports --
 use super::Bar;
@@ -60,7 +60,11 @@ impl Bar {
     pub(super) fn slot_elements(&self) -> Vec<PlacedElement> {
         self.window_elements()
             .filter(|element| element.path.item != OVERFLOW_KEY)
-            .filter(|element| self.window_list.slot(element.path.item).is_some())
+            .filter(|element| {
+                self.window_list
+                    .slot(element.path.item)
+                    .is_some_and(|slot| slot.hive.is_none())
+            })
             .copied()
             .collect()
     }
@@ -68,7 +72,10 @@ impl Bar {
     /// A press went down on the window button with `key`.
     pub(super) fn drag_press(&mut self, key: u64, position: LogicalPoint) {
         let draggable = !self.spec.is_wide()
-            && self.window_list.slot(key).is_some()
+            && self
+                .window_list
+                .slot(key)
+                .is_some_and(|slot| slot.hive.is_none())
             && !self.window_list.is_placeholder(key);
         self.drag = ButtonDrag {
             pressed: draggable.then_some((key, position)),

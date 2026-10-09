@@ -18,6 +18,7 @@ mod argument_quoter;
 mod clipboard;
 mod com;
 mod deferred_operation;
+mod drop_target;
 mod environment;
 mod file_dialog;
 mod folder_watch;
@@ -56,7 +57,8 @@ mod worker_wakeup;
 // Re-exported safe boundary API: the layers above touch these, never windows-rs.
 pub use appbar::{AppbarReservation, hold_appbar_reasserts, reserve_appbar_space};
 pub use clipboard::{copy_text, paste_text};
-pub use com::ComApartment;
+pub use drop_target::{DragHover, DropTargetRegistration, take_drag_hover};
+pub use com::{ComApartment, OleSession};
 pub use environment::expand_environment_variables;
 pub use file_dialog::pick_picture;
 pub use folder_watch::{FolderWatcher, WatchedChanges};
@@ -64,13 +66,15 @@ pub use folder_watch::{FolderWatcher, WatchedChanges};
 pub use foreign::WindowFlags;
 pub use foreign::{
     Activation, Foreground, ForeignWindow, PlaceFrame, PlaceOutcome, PlaceState, PlaceTarget,
-    PostedRequest, ProcessFacts, ThumbnailLink, WindowChange, WindowIdentity, WindowReading,
+    PostedRequest, ProcessFacts, QuietOutcome, SavedPlacement, ThumbnailLink, WindowChange,
+    WindowIdentity, WindowReading, WindowSnapshot, maximize_in_front, minimize_quietly,
+    restore_quietly, snapshot_windows, stack_behind,
     WindowWatch, accepts_messages, allow_foreground, bring_forward, enumerate_windows, foreground,
     is_hexway_window, place_window, process_facts, read_window, request_close, request_minimize,
     return_focus, take_window_changes, window_icon, window_identity, window_process,
 };
 pub use held_chord::forget_hotkey_chord;
-pub use hotkey::{HotkeyError, HotkeyRegistration};
+pub use hotkey::{HotkeyError, HotkeyRegistration, take_pressed_hotkeys};
 pub use image_codec::{decode_picture, import_picture};
 pub use image_pixels::ImagePixels;
 pub use input::{
@@ -89,7 +93,7 @@ pub use monitor::{Monitor, ScreenRectangle, active_monitor, enumerate_monitors};
 pub use motion_settings::{animations_enabled, caret_blink_half_period, double_click_time};
 pub use path_probe::{PathPresence, probe_path};
 pub use picture_rules::{PictureFit, PictureRefusal};
-pub use screen_identity::screen_identity;
+pub use screen_identity::{ScreenIdentity, screen_identity};
 pub use session::{lock_workstation, sign_out};
 pub use session_end::set_session_end_action;
 pub use shell_change::ShellChangeRegistration;
@@ -98,6 +102,7 @@ pub use system_event::SystemEvent;
 pub use window::{PhysicalSize, TimerId, Window, WindowHandle, enable_per_monitor_dpi_awareness};
 pub use window_roles::{
     create_bar_window, create_chip_window, create_drag_window, create_flyout_window,
+    create_outline_window,
     create_host_window, create_popup_window, create_shadow_window,
 };
 pub use worker_wakeup::{WakeupPostError, WorkerMessage, WorkerPoster};

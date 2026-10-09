@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 
 // -- Crate Imports --
 use super::AppState;
+use super::hive_rebuild_ask::AskEnd;
 use super::timers::{START_CLOSE_TIMER, START_DEADLINE_TIMER};
 use crate::platform::{WindowHandle, forget_hotkey_chord};
 use crate::render::{Easing, MotionScale, Presence, Timing};
@@ -86,6 +87,7 @@ impl AppState {
         for edit in edits {
             self.commit_layout_edit(edit);
         }
+        self.rebuild_ask_ended(AskEnd::Dismissed);
     }
 
     /// Start lost activation, as noted after the fact: it stays only while it is

@@ -12,6 +12,8 @@ use crate::render::color::Color;
 
 /// The lowest contrast a label on a coloured plate must reach.
 const MINIMUM_LABEL_CONTRAST: f32 = 4.5;
+/// The lightness of an object colour's tint.
+const TINT_LIGHTNESS: f32 = 0.64;
 
 /// Every named object colour, in the picker's order.
 pub const OBJECT_COLOURS: [(&str, Rgb8); 13] = [
@@ -42,6 +44,14 @@ pub fn object_colour(text: &str) -> Option<Color> {
     let hex = text.strip_prefix('#').filter(|hex| hex.len() == 6)?;
     let channel = |at: usize| u8::from_str_radix(hex.get(at..at + 2)?, 16).ok();
     Some(Rgb8::new(channel(0)?, channel(2)?, channel(4)?).to_color())
+}
+
+/// The lighter shade of an object colour that marks it on the bar: its hue
+/// and saturation kept, its lightness raised to 64 percent.
+pub fn object_tint(colour: Color) -> Color {
+    let mut hsl = Rgb8::from_color(colour).to_hsl();
+    hsl.lightness = TINT_LIGHTNESS;
+    hsl.to_rgb8().to_color()
 }
 
 /// The colour a label takes on `plate`, or `None` when no label reads on it.
@@ -77,6 +87,17 @@ mod tests {
                 label_colour_on(colour.to_color(), &Palette::CORRIDOR).is_some(),
                 "{name}"
             );
+        }
+    }
+
+    #[test]
+    fn every_named_colour_tint_reads_at_three_to_one_on_the_base_surface() {
+        use super::object_tint;
+        use crate::render::theme::color_math::{Rgb8, contrast_ratio};
+        let base = Rgb8::from_color(Palette::CORRIDOR.surface_base);
+        for (name, colour) in OBJECT_COLOURS {
+            let tint = Rgb8::from_color(object_tint(colour.to_color()));
+            assert!(contrast_ratio(tint, base) >= 3.0, "{name}");
         }
     }
 }

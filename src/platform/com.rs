@@ -3,7 +3,8 @@
 //! starts, so it is the process's main apartment: objects that declare no
 //! threading model are created there, on the one thread that pumps messages.
 //! Each shell worker enters its own. Leaving the apartment is the guard's drop,
-//! so it runs after every COM object of the scope it guards.
+//! so it runs after every COM object of the scope it guards. OLE, which drop
+//! targets need, is entered on the UI thread inside its apartment.
 
 // -- Std Imports --
 use std::marker::PhantomData;
@@ -13,6 +14,7 @@ use windows::Win32::Foundation::RPC_E_CHANGED_MODE;
 use windows::Win32::System::Com::{
     COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoUninitialize,
 };
+use windows::Win32::System::Ole::{OleInitialize, OleUninitialize};
 
 // #################
 // # COM apartment #
@@ -63,6 +65,46 @@ impl Drop for ComApartment {
             // `enter_single_threaded`, on the same thread (the guard is not
             // `Send`).
             unsafe { CoUninitialize() };
+        }
+    }
+}
+
+// ###############
+// # OLE session #
+// ###############
+
+/// OLE on the UI thread, which the bars' drop targets need. Entered after the
+/// thread's single-threaded apartment and left before it: its guard is
+/// declared after the apartment's, so it leaves first, once every drop
+/// target is revoked.
+pub struct OleSession {
+    entered: bool,
+    _not_send: PhantomData<*const ()>,
+}
+
+impl OleSession {
+    /// Enter OLE on this thread. Never fatal: without it the bars take no
+    /// drags, and say so.
+    pub fn enter() -> OleSession {
+        // SAFETY: initialises OLE for this thread, already a single-threaded
+        // apartment; the matching `OleUninitialize` runs in `drop`, here.
+        let entered = unsafe { OleInitialize(None) }.is_ok();
+        if !entered {
+            eprintln!("hexway: OLE could not start; dragging a file over the bar does nothing");
+        }
+        OleSession {
+            entered,
+            _not_send: PhantomData,
+        }
+    }
+}
+
+impl Drop for OleSession {
+    fn drop(&mut self) {
+        if self.entered {
+            // SAFETY: balances the successful `OleInitialize` of `enter`, on
+            // the same thread (the guard is not `Send`).
+            unsafe { OleUninitialize() };
         }
     }
 }

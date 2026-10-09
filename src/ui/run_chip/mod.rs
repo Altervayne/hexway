@@ -7,6 +7,7 @@
 //! (`RunChipView`) and draws it here; a click comes back as a `RunChipAction`.
 
 // Submodules.
+mod buttons;
 mod chip;
 mod draw;
 mod marks;
@@ -34,8 +35,13 @@ pub enum RunChipMode {
     Running { line: String },
     /// A step failed and the run waits: why, and the seconds until it stops.
     Paused { notice: String, seconds_left: u32 },
-    /// The run ended: how.
-    Ended { line: String, failed: bool },
+    /// The run ended: how. A line about a change Hexway made may offer to
+    /// undo it.
+    Ended {
+        line: String,
+        failed: bool,
+        undo: bool,
+    },
 }
 
 /// Everything the chip shows.
@@ -57,6 +63,8 @@ pub enum RunChipAction {
     Retry,
     Skip,
     Close,
+    /// Undo what the line says was done.
+    Undo,
 }
 
 /// A routine's run as its tile in Start shows it.

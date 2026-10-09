@@ -31,10 +31,16 @@ impl AppState {
             return;
         };
         let refresh = refresh_of(flyout.kind(), hit, flyout.slot(), |key| {
-            self.slot_on(bar, key).map(|slot| SlotState {
-                windows: slot.windows.len(),
-                pinned: slot.pin.is_some(),
-            })
+            let hive = self.hive_of_key(key).map(|_| SlotState {
+                windows: 0,
+                pinned: false,
+            });
+            self.slot_on(bar, key)
+                .map(|slot| SlotState {
+                    windows: slot.windows.len(),
+                    pinned: slot.pin.is_some(),
+                })
+                .or(hive)
         });
         let rows = match refresh {
             Refresh::PickerRows(key) => match self.slot_on(bar, key) {
@@ -55,6 +61,17 @@ impl AppState {
                     self.close_flyout(true);
                 }
                 return;
+            }
+            Refresh::CardRows(key) => {
+                let Some(hive) = self.hive_of_key(key) else {
+                    self.close_flyout(true);
+                    return;
+                };
+                let rows = self.hive_card_rows(&hive);
+                if flyout.rows() == rows.as_slice() {
+                    return;
+                }
+                rows
             }
             Refresh::Keep => return,
             Refresh::Close => Vec::new(),
@@ -124,6 +141,9 @@ impl AppState {
                 }
             }
             FlyoutChoice::Action(menu_action) => {
+                if self.run_hive_choice(menu_action, bar, hit) {
+                    return;
+                }
                 let Some(slot) = slot else {
                     self.close_flyout(true);
                     return;
@@ -158,6 +178,7 @@ impl AppState {
                     self.arrange(window, ArrangeAct::Close);
                 }
             }
+            _ => self.close_flyout(true),
         }
     }
 }

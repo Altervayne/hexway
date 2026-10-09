@@ -6,7 +6,7 @@
 
 // -- Crate Imports --
 use super::AppState;
-use super::routine_plan::{action_named, label_of, seconds_text};
+use super::routine_plan::{action_named, hive_step_name, label_of, seconds_text};
 use crate::config::{BandEntry, Runnable, StepRun, TileTarget};
 use crate::ui::{BandItem, CommandContent, CommandKind, StartCommand};
 
@@ -46,7 +46,7 @@ impl AppState {
                     StepRun::Wait(milliseconds) => {
                         format!("wait {}", seconds_text(*milliseconds))
                     }
-                    StepRun::Hive(id) => format!("hive {id}"),
+                    StepRun::Hive(id) => hive_step_name(self.settings.session.store().hives(), id),
                 })
                 .collect();
             let line = match routine.step_count {

@@ -58,7 +58,8 @@ pub use layout::{
 };
 pub(in crate::config) use layout_records::{read_order, report_known_keys as report_record_keys};
 pub(in crate::config) use names::is_id as is_record_id;
-pub use placement::{Direction, Frame, ScreenChoice, WindowState};
+pub use placement::{Direction, Frame, PlacementRect, ScreenChoice, WHOLE, WindowState};
+pub(in crate::config) use placement::parse_rect;
 pub use problem::StartProblem;
 pub(in crate::config) use record_id::IdDrawer;
 pub(in crate::config) use record_id::id_part;
@@ -67,6 +68,7 @@ pub use routine::RoutineRecord;
 pub use runnable::{OnFailure, RoutineStep, RunWindow, Runnable, StepRun};
 pub use size::TileSize;
 pub use step_window::WindowPlace;
+pub(in crate::config) use step_window::read_matcher;
 pub use target::TileTarget;
 pub use trust_verdict::{untrusted_records, untrusted_tile};
 pub use window_matcher::{IfOpen, TitleRule, WindowMatcher};
@@ -120,7 +122,7 @@ impl StartRecordSink<'_> {
         self.problem_at(section.line_number, &section.name, problem);
     }
 
-    fn problem_at(&mut self, line_number: usize, record: &str, problem: StartProblem) {
+    pub(in crate::config) fn problem_at(&mut self, line_number: usize, record: &str, problem: StartProblem) {
         self.diagnostics.push(Diagnostic::new(
             line_number,
             DiagnosticKind::StartRecord {

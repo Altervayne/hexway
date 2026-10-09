@@ -17,6 +17,8 @@ use crate::ui::bar::spec::{ModuleKind, Orientation};
 
 /// The gap between docked buttons.
 const DOCKED_GAP: f32 = 4.0;
+/// How far the last hive stands from the first window.
+const HIVE_PARTING: f32 = 16.0;
 
 /// What the layout needs of the window list.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -26,6 +28,9 @@ pub(in crate::ui::bar) struct WindowListInput {
     /// The keys of each slot's rows under it on a Wide bar, by slot.
     pub(in crate::ui::bar) children: Vec<Vec<u64>>,
     pub(in crate::ui::bar) mode: Option<FitMode>,
+    /// How many of the first keys are hives: a group gap parts them from
+    /// the windows.
+    pub(in crate::ui::bar) hives: usize,
 }
 
 impl Plan {
@@ -68,8 +73,12 @@ impl Plan {
             plate_cross
         };
         let gap = if islands { 0.0 } else { DOCKED_GAP };
+        // Hives and windows stand a group apart; hives come first, so the
+        // overflow rule never folds one away before a window.
+        let parted = input.hives > 0 && input.hives < input.keys.len();
+        let parting = if parted { HIVE_PARTING - gap } else { 0.0 };
         let mut fitted = fit(FitInput {
-            run: run_end - run_start,
+            run: run_end - run_start - parting,
             slots: input.keys.len(),
             gap,
             icon_main,
@@ -80,7 +89,8 @@ impl Plan {
             let counts: Vec<usize> = (0..input.keys.len())
                 .map(|index| child_keys(index).len())
                 .collect();
-            (fitted.visible, fitted.overflow) = fit_rows(run_end - run_start, &counts, gap);
+            (fitted.visible, fitted.overflow) =
+                fit_rows(run_end - run_start - parting, &counts, gap);
         }
         if fitted.visible == 0 && !fitted.overflow {
             return None;
@@ -88,51 +98,64 @@ impl Plan {
         let cross = context.element_cross();
         let mut placed: Vec<(Item, AxisRect)> = Vec::new();
         let mut cursor = run_start;
-        let mut push = |key: u64, main_length: f32, placed: &mut Vec<(Item, AxisRect)>| {
-            let rect = AxisRect {
-                main: cursor,
-                main_length,
-                cross,
-                cross_length: plate_cross,
+        let mut push =
+            |key: u64, main_length: f32, before: f32, placed: &mut Vec<(Item, AxisRect)>| {
+                let rect = AxisRect {
+                    main: cursor + before,
+                    main_length,
+                    cross,
+                    cross_length: plate_cross,
+                };
+                cursor = rect.main_end() + gap;
+                placed.push((
+                    Item {
+                        path: WidgetPath {
+                            zone: Zone::Start,
+                            index,
+                            item: key,
+                        },
+                        module: LayoutModule {
+                            kind: ModuleKind::WindowList,
+                            interactive: true,
+                        },
+                    },
+                    rect,
+                ));
             };
-            cursor = rect.main_end() + gap;
-            placed.push((
-                Item {
-                    path: WidgetPath {
-                        zone: Zone::Start,
-                        index,
-                        item: key,
-                    },
-                    module: LayoutModule {
-                        kind: ModuleKind::WindowList,
-                        interactive: true,
-                    },
-                },
-                rect,
-            ));
-        };
         for (index, key) in input.keys.iter().take(fitted.visible).enumerate() {
-            push(*key, fitted.button_main, &mut placed);
+            let before = if parted && index == input.hives {
+                parting
+            } else {
+                0.0
+            };
+            push(*key, fitted.button_main, before, &mut placed);
             if wide {
                 for child in child_keys(index) {
-                    push(child, CHILD, &mut placed);
+                    push(child, CHILD, 0.0, &mut placed);
                 }
             }
         }
         if fitted.overflow {
-            push(OVERFLOW_KEY, icon_main, &mut placed);
+            push(OVERFLOW_KEY, icon_main, 0.0, &mut placed);
         }
-        self.contain_window_list(context, &placed, padding);
+        let parting_at = placed
+            .iter()
+            .find(|(item, _)| input.keys.get(input.hives) == Some(&item.path.item))
+            .filter(|_| parted)
+            .map(|(_, rect)| rect.main - HIVE_PARTING / 2.0);
+        self.contain_window_list(context, &placed, padding, parting_at);
         Some(fitted)
     }
 
     /// The list's container: a hairline on docked premium, its own plate on
-    /// docked console, its own island on islands.
+    /// docked console, its own island on islands. On docked premium a second
+    /// hairline stands at `parting_at`, between the hives and the windows.
     fn contain_window_list(
         &mut self,
         context: &PlanContext<'_>,
         placed: &[(Item, AxisRect)],
         padding: f32,
+        parting_at: Option<f32>,
     ) {
         let (Some(first), Some(last)) = (placed.first(), placed.last()) else {
             return;
@@ -177,6 +200,9 @@ impl Plan {
                 first.1.main - GROUP_GAP / 2.0,
                 element_cross,
             );
+            if let Some(main) = parting_at {
+                self.push_separator(spec, context.frame, main, element_cross);
+            }
         }
         for (item, rect) in placed {
             self.elements.push((*item, *rect, container, false));

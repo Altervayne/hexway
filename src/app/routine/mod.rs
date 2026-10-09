@@ -13,6 +13,7 @@
 
 // Submodules.
 mod chip_text;
+mod notice;
 #[cfg(test)]
 mod runner_tests;
 mod starting;
@@ -29,6 +30,7 @@ use std::time::{Duration, Instant};
 // -- Crate Imports --
 use crate::ui::StationState;
 
+use notice::Notice;
 pub(super) use vocabulary::{
     Answer, Effect, FoundWindow, LaunchReport, PlaceReport, PlannedStep, RunPlan, StepWork, Ticket,
     WindowWork,
@@ -111,14 +113,6 @@ pub(super) struct Run {
     pub(super) on_main_screen: Vec<String>,
 }
 
-/// A notice the chip shows with no run: a quick command that failed.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct Notice {
-    pub(super) name: String,
-    pub(super) line: String,
-    pub(super) until: Instant,
-}
-
 /// The runner.
 #[derive(Debug, Default)]
 pub(super) struct RoutineRunner {
@@ -145,16 +139,6 @@ impl RoutineRunner {
             Some(run) if !matches!(run.phase, Phase::Ended { .. }) => Some(run.ticket),
             _ => None,
         }
-    }
-
-    /// Show a notice on the chip while no run shows: a quick command that
-    /// failed, and why.
-    pub(super) fn notify(&mut self, name: &str, line: String, now: Instant) {
-        self.notice = Some(Notice {
-            name: name.to_owned(),
-            line,
-            until: now + ENDED_SHOWN_FOR,
-        });
     }
 
     /// Start `plan`. `None` when a run is already under way: it carries on,

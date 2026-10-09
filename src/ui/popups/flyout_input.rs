@@ -1,19 +1,18 @@
 //! Keys and the pointer on a window list surface. The pointer and the keys
 //! move one shared mark; a press and a release on the same row choose it (on
-//! a window row's close button, close that window); Enter chooses the marked
-//! row; Esc closes an open confirm first, then the surface. A confirm accepts
-//! only a click or an Enter that began after it armed.
+//! a window row's close button, close that window), as `flyout_choose` says;
+//! Enter chooses the marked row; Esc closes an open confirm first, then the
+//! surface. A confirm accepts only a click or an Enter that began after it
+//! armed. Text goes to a form's name field.
 
 // -- Std Imports --
 use std::time::Instant;
 
 // -- Crate Imports --
-use super::flyout::{
-    CONFIRM_PRESS, FlyoutChoice, FlyoutKey, FlyoutOutcome, FlyoutPointer, RowConfirm, WindowFlyout,
-};
+use super::flyout::{CONFIRM_PRESS, WindowFlyout};
+use super::flyout_events::{FlyoutKey, FlyoutOutcome, FlyoutPointer};
 use super::rows::{FlyoutRow, MOST_ROWS_SHOWN, ROW, scrolling_rows};
 use crate::render::{LogicalPoint, LogicalRect};
-use crate::ui::start::Arming;
 
 /// What a pointer hit on an open confirm is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -23,66 +22,6 @@ enum ConfirmHit {
 }
 
 impl WindowFlyout {
-    /// Choose the row at `index`: a confirming row opens its confirm first.
-    pub(super) fn choose(
-        &mut self,
-        index: usize,
-        on_close: bool,
-        now: Instant,
-        enter: bool,
-    ) -> FlyoutOutcome {
-        let mut outcome = FlyoutOutcome {
-            redraw: true,
-            ..FlyoutOutcome::default()
-        };
-        let Some(row) = self.rows.get(index) else {
-            return FlyoutOutcome::default();
-        };
-        outcome.choice = match row {
-            FlyoutRow::Window { id, .. } if on_close => Some(FlyoutChoice::CloseWindow(*id)),
-            FlyoutRow::Window { id, .. } => Some(FlyoutChoice::Window(*id)),
-            FlyoutRow::App { slot, .. } => Some(FlyoutChoice::App(*slot)),
-            FlyoutRow::Tip { .. } => None,
-            FlyoutRow::NewWindow { slot } => Some(FlyoutChoice::NewWindow(*slot)),
-            FlyoutRow::Action { note: Some(_), .. } => None,
-            FlyoutRow::Action {
-                confirm: Some(question),
-                ..
-            } => {
-                let arming = Arming::begin(now, enter);
-                outcome.deadline = arming.arms_at();
-                self.confirm = Some(RowConfirm {
-                    row: index,
-                    question: question.clone(),
-                    arming,
-                });
-                None
-            }
-            FlyoutRow::Action { action, .. } => Some(FlyoutChoice::Action(*action)),
-        };
-        outcome
-    }
-
-    /// Accept the open confirm when an input that began at `began` may.
-    pub(super) fn accept_confirm(&mut self, began: Instant) -> FlyoutOutcome {
-        let Some(confirm) = &self.confirm else {
-            return FlyoutOutcome::default();
-        };
-        if !confirm.arming.is_armed(began) {
-            return FlyoutOutcome::default();
-        }
-        let action = match self.rows.get(confirm.row) {
-            Some(FlyoutRow::Action { action, .. }) => *action,
-            _ => return FlyoutOutcome::default(),
-        };
-        self.confirm = None;
-        FlyoutOutcome {
-            redraw: true,
-            choice: Some(FlyoutChoice::Action(action)),
-            ..FlyoutOutcome::default()
-        }
-    }
-
     /// Fold one key into the surface.
     pub fn on_key(&mut self, key: FlyoutKey) -> FlyoutOutcome {
         let now = Instant::now();
@@ -115,6 +54,22 @@ impl WindowFlyout {
                 _ => FlyoutOutcome::default(),
             };
         }
+        let typed = match key {
+            // Space on a marked tick, colour or mode changes it, as a click
+            // does; it reaches the name only while the name is marked.
+            FlyoutKey::Character(' ') if self.marks_form_choice() => self
+                .selected
+                .map(|index| self.choose_form_row(index, None, None)),
+            FlyoutKey::Character(character) => Some(self.type_character(character)),
+            FlyoutKey::Backspace => Some(self.erase_character()),
+            _ => None,
+        };
+        if let Some(changed) = typed {
+            return FlyoutOutcome {
+                redraw: changed,
+                ..FlyoutOutcome::default()
+            };
+        }
         let last = self.rows.len().saturating_sub(1);
         let moved = match key {
             FlyoutKey::Escape => {
@@ -129,7 +84,9 @@ impl WindowFlyout {
                     _ => FlyoutOutcome::default(),
                 };
             }
-            FlyoutKey::EnterReleased => return FlyoutOutcome::default(),
+            FlyoutKey::EnterReleased | FlyoutKey::Character(_) | FlyoutKey::Backspace => {
+                return FlyoutOutcome::default();
+            }
             FlyoutKey::Up => self
                 .selected
                 .and_then(|index| index.checked_sub(1))
@@ -191,7 +148,19 @@ impl WindowFlyout {
                     };
                 } else if let (Some(hit), Some((row, close, _))) = (self.hit(position), press) {
                     if hit == (row, close) && self.confirm.is_none() {
-                        outcome = self.choose(row, close, now, false);
+                        outcome = if self.is_form_row(row) {
+                            let row_box = self.boxes().into_iter().find(|(index, _)| *index == row);
+                            FlyoutOutcome {
+                                redraw: self.choose_form_row(
+                                    row,
+                                    Some(position),
+                                    row_box.map(|(_, rect)| rect),
+                                ),
+                                ..FlyoutOutcome::default()
+                            }
+                        } else {
+                            self.choose(row, close, now, false)
+                        };
                     }
                 }
             }
@@ -259,7 +228,7 @@ impl WindowFlyout {
         };
         let position = self.rows[..selected]
             .iter()
-            .filter(|row| matches!(row, FlyoutRow::Window { .. } | FlyoutRow::App { .. }))
+            .filter(|row| row.scrolls())
             .count();
         if position < self.scroll {
             self.scroll = position;
@@ -290,7 +259,8 @@ pub(super) fn confirm_buttons(row: LogicalRect) -> (LogicalRect, LogicalRect) {
 mod tests {
     use std::time::Duration;
 
-    use super::super::flyout::{FlyoutChoice, FlyoutKey, FlyoutKind, FlyoutPointer, WindowFlyout};
+    use super::super::flyout::{FlyoutKind, WindowFlyout};
+    use super::super::flyout_events::{FlyoutChoice, FlyoutKey, FlyoutPointer};
     use super::super::rows::{FlyoutRow, MenuAction, ROW};
     use super::confirm_buttons;
     use crate::config::BarStyle;

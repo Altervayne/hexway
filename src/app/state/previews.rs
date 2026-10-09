@@ -72,6 +72,7 @@ impl AppState {
         let dragging = instance.is_some_and(|instance| instance.bar.is_dragging());
         let titles_drawn = instance.is_some_and(|instance| instance.bar.titles_drawn());
         let over = match hovered {
+            Some(WindowButtonHit::Slot(key)) if self.hive_of_key(key).is_some() => Some(key),
             Some(WindowButtonHit::Slot(key)) => self
                 .slot_on(bar, key)
                 .filter(|slot| !slot.windows.is_empty() || (slot.pin.is_some() && !titles_drawn))

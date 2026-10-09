@@ -113,6 +113,28 @@ pub(in crate::ui::bar) fn indicator_rects(
         .collect()
 }
 
+/// A hive's member segments in the lane: `count` of them, 4 long and 2
+/// apart, centred on the plate.
+pub(in crate::ui::bar) fn segment_rects(
+    plate: LogicalRect,
+    edge: DockEdge,
+    count: usize,
+    scale: DpiScale,
+) -> Vec<LogicalRect> {
+    let center = main_center(plate, edge, scale);
+    let gap = device_length(2.0, scale);
+    let length = device_length(4.0, scale);
+    let thickness = device_length(LANE_THICKNESS, scale);
+    let total = length * count as f32 + gap * count.saturating_sub(1) as f32;
+    let start = center - total / 2.0;
+    (0..count)
+        .map(|index| {
+            let middle = start + index as f32 * (length + gap) + length / 2.0;
+            lane_rect(plate, edge, middle, length, LANE_INSET, thickness)
+        })
+        .collect()
+}
+
 /// The active line in the lane.
 pub(in crate::ui::bar) fn active_line_rect(
     plate: LogicalRect,

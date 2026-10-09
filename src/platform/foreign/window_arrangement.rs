@@ -39,16 +39,18 @@ const SCALE_POLL: Duration = Duration::from_millis(10);
 // # Request #
 // ###########
 
-/// The frame a placement gives, in ten-thousandths of the work area.
+/// The frame a placement gives.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PlaceFrame {
-    /// Left, top, width, height.
+    /// Left, top, width, height, in ten-thousandths of the work area.
     Fractions([u16; 4]),
     /// The window's own size, centred, shrunk to fit.
     Centered,
     /// The window's own size where it is, or centred when it is on another
     /// screen.
     Kept,
+    /// This visible frame, in physical screen pixels: where a window was.
+    Visible(ScreenRectangle),
 }
 
 /// The state a placement leaves the window in.
@@ -127,6 +129,7 @@ pub fn place_window(window: ForeignWindow, target: &PlaceTarget) -> PlaceOutcome
             PlaceFrame::Centered => centered_in(work, before.width(), before.height()),
             PlaceFrame::Kept if overlaps(before, work) => before,
             PlaceFrame::Kept => centered_in(work, before.width(), before.height()),
+            PlaceFrame::Visible(frame) => frame,
         }
     };
     follow_scale(handle, frame, work, monitor.dpi);
@@ -211,7 +214,7 @@ fn leave_minimized_or_maximized(handle: HWND) -> Option<Denied> {
 }
 
 /// Whether the window, or the window owning it, is in front.
-fn is_in_front(handle: HWND) -> bool {
+pub(super) fn is_in_front(handle: HWND) -> bool {
     // SAFETY: reads of the foreground and of the owner chain.
     unsafe {
         let front = GetForegroundWindow();

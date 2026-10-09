@@ -16,12 +16,12 @@ mod widgets;
 // its resolved spec and Start from the settings, translates platform
 // key/pointer events into their ui-level input types, and draws both.
 pub use bar::{
-    Bar, BarPainter, BarSpec, PointerEvent, StartAnchor, WindowButtonHit, WindowChild,
-    WindowListView, WindowSlot, band_thickness,
+    Bar, BarPainter, BarSpec, HiveFace, HiveSegment, PointerEvent, StartAnchor, WindowButtonHit,
+    WindowChild, WindowListView, WindowSlot, band_thickness, hive_monograms,
 };
 pub use popups::{
     CardLayout, FlyoutChoice, FlyoutKey, FlyoutKind, FlyoutOutcome, FlyoutPointer, FlyoutRow,
-    MenuAction, WindowFlyout,
+    MenuAction, OutlinePainter, WindowFlyout,
 };
 pub use run_chip::{
     RoutineProgress, RunChip, RunChipAction, RunChipMode, RunChipView, StationState,

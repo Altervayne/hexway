@@ -21,7 +21,7 @@ use super::appbar::{handle_appbar_callback, handle_appbar_reassert, report_appba
 use super::deferred_operation::run_deferred_operations;
 use super::foreign::{is_shell_hook, receive_shell_hook};
 use super::held_chord::{forget_hotkey_chord, note_hotkey_chord};
-use super::hotkey::START_HOTKEY_ID;
+use super::hotkey::{START_HOTKEY_ID, note_numbered_hotkey, numbered_hotkey};
 use super::input_messages::handle_input_message;
 use super::message_loop::{CloseSource, with_current_handler};
 use super::motion_settings::is_animation_setting;
@@ -223,6 +223,12 @@ pub(super) extern "system" fn window_procedure(
                 wparam,
                 lparam,
             )
+        }
+        WM_HOTKEY if is_host_window(window) => {
+            if let Some(number) = numbered_hotkey(wparam.0) {
+                note_numbered_hotkey(number);
+            }
+            receive_system_broadcast(window, SystemEvent::HotkeyPressed, message, wparam, lparam)
         }
         WM_SETTINGCHANGE if is_animation_setting(wparam.0) => receive_system_broadcast(
             window,

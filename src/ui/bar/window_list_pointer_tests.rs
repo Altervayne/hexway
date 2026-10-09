@@ -25,6 +25,8 @@ fn slot(key: u64, label: &str) -> WindowSlot {
         hung: false,
         starting: false,
         children: Vec::new(),
+        hive: None,
+        hive_tab: None,
     }
 }
 

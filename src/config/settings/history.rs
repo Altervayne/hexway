@@ -60,6 +60,10 @@ pub struct StepPlan {
 pub struct History {
     undo: Vec<Step>,
     redo: Vec<Step>,
+    /// The serial of each step in `undo`, in the same order. A step done
+    /// again takes a new one.
+    serials: Vec<u64>,
+    last_serial: u64,
 }
 
 impl History {
@@ -69,22 +73,46 @@ impl History {
 
     /// Record a new step: it clears what could be redone. A screen record is
     /// never part of a step: another arrangement may name it by then, and
-    /// undoing its creation would leave that arrangement unusable.
-    pub fn record(&mut self, mut step: Step) {
+    /// undoing its creation would leave that arrangement unusable. Returns
+    /// the step's serial, or `None` when nothing was left to record.
+    pub fn record(&mut self, mut step: Step) -> Option<u64> {
         let had_changes = !step.changes.is_empty();
         step.changes
             .retain(|change| record_class_of(change.section()) != Some(RecordClass::Screen));
         if had_changes && step.changes.is_empty() {
-            return;
+            return None;
         }
         self.redo.clear();
-        self.undo.push(step);
-        self.bound();
+        Some(self.push_undo(step))
     }
 
     /// The step to undo, taken off the history.
     pub fn take_undo(&mut self) -> Option<Step> {
+        self.serials.pop();
         self.undo.pop()
+    }
+
+    /// The step with `serial`, taken off the history only while it is the
+    /// newest: an undo never takes a step made after it in its place.
+    pub fn take_undo_of(&mut self, serial: u64) -> Option<Step> {
+        if self.newest_serial() != Some(serial) {
+            return None;
+        }
+        self.take_undo()
+    }
+
+    /// The serial of the step an undo would take now.
+    pub fn newest_serial(&self) -> Option<u64> {
+        self.serials.last().copied()
+    }
+
+    /// Put `step` on top of what can be undone, under a new serial.
+    fn push_undo(&mut self, step: Step) -> u64 {
+        self.last_serial += 1;
+        self.undo.push(step);
+        self.serials.push(self.last_serial);
+        self.bound();
+        self.last_serial
     }
 
     /// The step to redo, taken off the history.
@@ -99,8 +127,7 @@ impl History {
 
     /// A step just redone, ready to be undone again.
     pub fn redone(&mut self, step: Step) {
-        self.undo.push(step);
-        self.bound();
+        self.push_undo(step);
     }
 
     pub fn can_undo(&self) -> bool {
@@ -125,16 +152,74 @@ impl History {
     fn bound(&mut self) {
         while self.undo.len() > MAXIMUM_STEPS {
             self.undo.remove(0);
+            self.serials.remove(0);
         }
         let held = |steps: &[Step]| steps.iter().map(Step::text_length).sum::<usize>();
         while held(&self.undo) + held(&self.redo) > MAXIMUM_TEXT_BYTES {
             if !self.undo.is_empty() {
                 self.undo.remove(0);
+                self.serials.remove(0);
             } else if !self.redo.is_empty() {
                 self.redo.remove(0);
             } else {
                 break;
             }
         }
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{History, Step};
+
+    fn step(label: &str) -> Step {
+        Step {
+            label: label.to_owned(),
+            changes: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn each_step_has_its_own_serial_and_a_step_done_again_takes_a_new_one() {
+        let mut history = History::new();
+        let first = history.record(step("first"));
+        let second = history.record(step("second"));
+        assert_ne!(first, second);
+        assert_eq!(history.newest_serial(), second);
+        let undone = history.take_undo().expect("the second step");
+        assert_eq!(history.newest_serial(), first);
+        history.undone(undone);
+        let redone = history.take_redo().expect("the second step again");
+        history.redone(redone);
+        assert!(
+            history
+                .newest_serial()
+                .is_some_and(|serial| Some(serial) != second),
+            "a line about the step before its undo no longer names it"
+        );
+    }
+
+    #[test]
+    fn a_step_is_undone_by_its_serial_only_while_it_is_the_newest() {
+        let mut history = History::new();
+        let first = history.record(step("first")).expect("recorded");
+        let second = history.record(step("second")).expect("recorded");
+        assert!(
+            history.take_undo_of(first).is_none(),
+            "a step made since stands in the way"
+        );
+        assert_eq!(history.newest_serial(), Some(second), "nothing was taken");
+        assert_eq!(
+            history.take_undo_of(second).map(|step| step.label),
+            Some("second".to_owned())
+        );
+        assert_eq!(
+            history.take_undo_of(first).map(|step| step.label),
+            Some("first".to_owned())
+        );
     }
 }

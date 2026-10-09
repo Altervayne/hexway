@@ -45,6 +45,11 @@ impl Bar {
                 .map(|slot| slot.children.iter().map(|child| child.key).collect())
                 .collect(),
             mode: Some(view.fit_mode(self.spec.orientation() == Orientation::Horizontal)),
+            hives: view
+                .slots
+                .iter()
+                .take_while(|slot| slot.hive.is_some())
+                .count(),
         }
     }
 

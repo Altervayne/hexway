@@ -42,8 +42,24 @@ impl HiveMode {
         (HiveMode::OnTop, "on_top"),
     ];
 
-    fn parse(raw_value: &str) -> Result<HiveMode, &'static str> {
+    pub(in crate::config) fn parse(raw_value: &str) -> Result<HiveMode, &'static str> {
         parse_token(raw_value, &Self::TOKENS, "only_this or on_top")
+    }
+
+    /// The token a record writes.
+    pub fn token(self) -> &'static str {
+        match self {
+            HiveMode::OnlyThis => "only_this",
+            HiveMode::OnTop => "on_top",
+        }
+    }
+
+    /// The other mode: what Shift+click brings a hive forward in.
+    pub fn other(self) -> HiveMode {
+        match self {
+            HiveMode::OnlyThis => HiveMode::OnTop,
+            HiveMode::OnTop => HiveMode::OnlyThis,
+        }
     }
 }
 
@@ -59,6 +75,47 @@ pub struct HivesLayer {
     pub member_tabs: Option<bool>,
     pub outlines: Option<bool>,
     pub put_back_hotkey: Option<HotkeySetting>,
+}
+
+/// What every hive runs on: `config.ini` over `settings.ini` over the
+/// defaults, key by key.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct EffectiveHives {
+    pub default_mode: HiveMode,
+    pub member_tabs: bool,
+    pub outlines: bool,
+    pub put_back_hotkey: HotkeySetting,
+}
+
+impl EffectiveHives {
+    pub const DEFAULT: EffectiveHives = EffectiveHives {
+        default_mode: HiveMode::OnlyThis,
+        member_tabs: true,
+        outlines: true,
+        put_back_hotkey: HotkeySetting::Off,
+    };
+
+    pub(in crate::config) fn layered(config: &HivesLayer, settings: &HivesLayer) -> EffectiveHives {
+        let default = EffectiveHives::DEFAULT;
+        EffectiveHives {
+            default_mode: config
+                .default_mode
+                .or(settings.default_mode)
+                .unwrap_or(default.default_mode),
+            member_tabs: config
+                .member_tabs
+                .or(settings.member_tabs)
+                .unwrap_or(default.member_tabs),
+            outlines: config
+                .outlines
+                .or(settings.outlines)
+                .unwrap_or(default.outlines),
+            put_back_hotkey: config
+                .put_back_hotkey
+                .or(settings.put_back_hotkey)
+                .unwrap_or(default.put_back_hotkey),
+        }
+    }
 }
 
 /// Read the `[hives]` section into a layer, reporting unknown keys and invalid
@@ -114,8 +171,40 @@ pub(in crate::config) fn read_hives_section(
 
 #[cfg(test)]
 mod tests {
-    use super::HiveMode;
+    use super::{EffectiveHives, HiveMode, HivesLayer};
+    use crate::config::start::HotkeySetting;
     use crate::config::store_from_text;
+
+    #[test]
+    fn config_ini_wins_key_by_key_and_nothing_written_is_the_default() {
+        let settings = HivesLayer {
+            default_mode: Some(HiveMode::OnTop),
+            outlines: Some(false),
+            ..HivesLayer::default()
+        };
+        let config = HivesLayer {
+            outlines: Some(true),
+            ..HivesLayer::default()
+        };
+        let effective = EffectiveHives::layered(&config, &settings);
+        assert_eq!(effective.default_mode, HiveMode::OnTop);
+        assert!(effective.outlines);
+        assert!(effective.member_tabs);
+        assert_eq!(effective.put_back_hotkey, HotkeySetting::Off);
+        assert_eq!(
+            EffectiveHives::layered(&HivesLayer::default(), &HivesLayer::default()),
+            EffectiveHives::DEFAULT
+        );
+        let config_mode = HivesLayer {
+            default_mode: Some(HiveMode::OnlyThis),
+            ..HivesLayer::default()
+        };
+        assert_eq!(
+            EffectiveHives::layered(&config_mode, &settings).default_mode,
+            HiveMode::OnlyThis,
+            "config.ini's default_mode wins over settings.ini's"
+        );
+    }
 
     #[test]
     fn the_keys_read_and_an_invalid_one_is_left_unset() {

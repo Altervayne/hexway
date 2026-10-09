@@ -9,6 +9,7 @@ use std::time::Instant;
 
 // -- Crate Imports --
 use super::AppState;
+use super::drag_hover::DwellSpot;
 use super::timers::{LABEL_DELAY, LABEL_TIMER};
 use crate::app::windows::app_lookup::AppLookup;
 use crate::app::windows::clicks::PressSample;
@@ -66,6 +67,8 @@ pub(super) struct WindowTracking {
     pub(super) lookup: AppLookup,
     /// The trailing wait for title changes is running.
     pub(super) label_timer_armed: bool,
+    /// Where a drag from another app rests, by bar.
+    pub(super) drag_dwell: Option<(WindowHandle, DwellSpot)>,
     /// Store frames whose app was not known yet: the try they are on, and
     /// when the next is due (`None` while one is out).
     pub(super) facts_retries: Vec<(FactsWanted, u8, Option<Instant>)>,
@@ -166,6 +169,7 @@ impl AppState {
             self.windows.model.came_forward(*bits);
             lists.note(true);
         }
+        self.note_foreground_for_hives(&came_forward);
         let launched_window = wanted.iter().any(|wanted| {
             self.windows
                 .launched

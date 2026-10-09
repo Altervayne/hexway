@@ -26,6 +26,9 @@ pub(in crate::app) enum StepWork {
         watch_exit: bool,
     },
     Action(QuickAction),
+    /// Bring the hive with this id forward in its own mode, never running
+    /// its rebuild.
+    Hive(String),
     Wait(Duration),
     /// A step this build cannot run, and why.
     Unavailable(String),
@@ -137,6 +140,8 @@ pub(in crate::app) enum Effect {
     },
     /// Run a Hexway action, then report it done.
     Action { ticket: Ticket, action: QuickAction },
+    /// Bring a hive forward, then report it done.
+    Hive { ticket: Ticket, hive: String },
     /// Start looking for the step's window among windows that appear from
     /// now on, and report the first that matches.
     WatchWindows {

@@ -99,6 +99,7 @@ impl AppState {
             StartAction::Close => self.close_start(true),
             StartAction::Run(run) => self.run_or_ask(run),
             StartAction::Asked { ask, answer } => self.on_ask_answered(ask, answer),
+            StartAction::AskCancelled(run) => self.ask_cancelled(&run),
             StartAction::PickPicture => self.pick_picture(),
             StartAction::Paste => self.paste_into_start(),
             StartAction::CannotRun(label) => {

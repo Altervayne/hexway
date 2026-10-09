@@ -1,0 +1,75 @@
+//! What a host timer's tick and a system event do: each is routed to the
+//! work it names. The message loop's handler hands both here, so adding a
+//! timer or an event never grows the routing by window.
+
+// -- Crate Imports --
+use super::AppState;
+use super::timers::{START_DEADLINE_TIMER, TimerTick, clock_reading};
+use crate::platform::SystemEvent;
+
+impl AppState {
+    /// Do what a tick of one of the host's timers asks.
+    pub(super) fn run_timer_tick(&mut self, tick: TimerTick) {
+        match tick {
+            TimerTick::Clock => {
+                // A bar repaints when the time it shows changed, or when its
+                // last frame failed and it still shows an older one. A bar
+                // whose first frame failed is hidden and gets no paints: it
+                // draws here instead, and shows once a frame succeeds.
+                let reading = clock_reading();
+                for index in 0..self.bars.len() {
+                    let changed = self.bars[index].bar.on_clock_tick(reading);
+                    if !self.bars[index].shown {
+                        self.draw_bar_now(index);
+                    } else if changed || self.bars[index].repaint_owed {
+                        self.bars[index].handle.invalidate_all();
+                    }
+                }
+            }
+            TimerTick::ShellRenewalRetry => self.retry_shell_renewal(),
+            TimerTick::TopologySettled => self.finish_topology_settle(),
+            TimerTick::RenderRecovery => self.recover_render_device(),
+            TimerTick::StartClosed => self.hide_start_now(),
+            TimerTick::StartDeadline => {
+                self.host.handle().stop_timer(START_DEADLINE_TIMER);
+                self.on_start_deadline();
+            }
+            TimerTick::AppsSettled => self.on_apps_settled(),
+            TimerTick::Routine => self.on_routine_timer(),
+            TimerTick::WindowFacts => self.on_window_facts_wait_ended(),
+            TimerTick::ArrangerWatchdog => self.on_arranger_watchdog(),
+            TimerTick::FlyoutDeadline => self.on_flyout_deadline(),
+            TimerTick::Label => self.on_label_timer(),
+            TimerTick::FactsRetry => self.on_facts_retry(),
+            TimerTick::Starting => self.on_starting_timer(),
+            TimerTick::RequestAnswer => self.on_request_answer_timer(),
+            TimerTick::Settle => self.on_settle_timer(),
+            TimerTick::PreviewShow => self.on_preview_show_timer(),
+            TimerTick::PreviewHide => self.on_preview_hide_timer(),
+            TimerTick::FlyoutMotion => self.on_flyout_motion_timer(),
+            TimerTick::DragFlight => self.on_drag_flight_timer(),
+            TimerTick::DragDwell => self.on_drag_dwell_timer(),
+            TimerTick::Outline => self.on_outline_timer(),
+            TimerTick::Unrecognized => {}
+        }
+    }
+
+    /// Do what a system event asks.
+    pub(super) fn run_system_event(&mut self, event: SystemEvent) {
+        match event {
+            SystemEvent::ShellRestarted => self.renew_after_shell_restart(),
+            SystemEvent::DisplayChanged => self.begin_topology_settle(),
+            SystemEvent::WatchedFilesChanged => self.on_watched_files_changed(),
+            SystemEvent::SettingsSaveFinished => self.on_settings_save_finished(),
+            SystemEvent::WorkResultsReady => self.drain_work_results(),
+            SystemEvent::StartHotkeyPressed => self.on_start_hotkey(),
+            SystemEvent::MotionSettingChanged => self.read_motion_settings(),
+            SystemEvent::PopupDeactivated => self.on_start_deactivated(),
+            SystemEvent::AppsFolderChanged => self.on_apps_folder_changed(),
+            SystemEvent::WindowsChanged => self.on_windows_changed(),
+            SystemEvent::FlyoutDeactivated => self.on_flyout_deactivated(),
+            SystemEvent::HotkeyPressed => self.on_numbered_hotkeys(),
+            SystemEvent::DragHovered => self.on_drag_hovered(),
+        }
+    }
+}

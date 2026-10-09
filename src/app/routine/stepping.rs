@@ -82,6 +82,13 @@ impl RoutineRunner {
                     action: *action,
                 }]
             }
+            StepWork::Hive(hive) => {
+                run.phase = Phase::Launching;
+                vec![Effect::Hive {
+                    ticket,
+                    hive: hive.clone(),
+                }]
+            }
             StepWork::Wait(duration) => {
                 run.phase = Phase::Waiting {
                     until: now + *duration,

@@ -53,7 +53,8 @@ impl AppState {
         };
         let apps = &self.apps;
         let list = apps.list();
-        let Some(plan) = plan_of(routine, records.commands(), list, &|name| {
+        let hives = self.settings.session.store().hives();
+        let Some(plan) = plan_of(routine, records.commands(), hives, list, &|name| {
             apps.app_name(name)
         }) else {
             eprintln!("hexway: {} did not run: {UNUSABLE_STEP}", routine.name);
@@ -119,7 +120,7 @@ impl AppState {
                 self.request_step_launch(label, request, watch);
             }
             StepWork::Action(action) => self.dispatch_action(WidgetAction::RunQuickAction(action)),
-            StepWork::Wait(_) => {}
+            StepWork::Wait(_) | StepWork::Hive(_) => {}
             StepWork::Unavailable(reason) => eprintln!("hexway: {label} did not run: {reason}"),
         }
     }
@@ -148,7 +149,7 @@ impl AppState {
             }
             RunChipAction::Retry => Answer::Retry,
             RunChipAction::Skip => Answer::Skip,
-            RunChipAction::Close => return,
+            RunChipAction::Close | RunChipAction::Undo => return,
         };
         let effects = self.runs.runner.on_answer(answer, Instant::now());
         self.after_runner_input(effects);
@@ -181,12 +182,17 @@ impl AppState {
                         self.dispatch_action(WidgetAction::RunQuickAction(action));
                         next.extend(self.runs.runner.on_action_done(ticket, Instant::now()));
                     }
+                    Effect::Hive { ticket, hive } => {
+                        self.bring_routine_hive(&hive);
+                        next.extend(self.runs.runner.on_action_done(ticket, Instant::now()));
+                    }
                     window_effect => next.extend(self.on_window_effect(window_effect)),
                 }
             }
             pending = next;
         }
         self.runs.live.set(self.runs.runner.live_ticket());
+        self.after_rebuild_input();
         self.arm_routine_timer();
         self.sync_run_chip();
         let progress = self.runs.runner.progress();

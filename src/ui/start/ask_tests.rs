@@ -134,13 +134,21 @@ fn a_short_ask_fits_whole_and_has_been_read() {
 }
 
 #[test]
-fn esc_runs_nothing() {
-    let mut start = asking(ask(steps(25), true), false);
+fn esc_runs_nothing_and_says_which_run_was_cancelled() {
+    let shown = ask(steps(25), true);
+    let mut start = asking(shown.clone(), false);
+    assert_eq!(start.asked_run(), Some(&shown.run));
     assert_eq!(
         asked(&mut start, press(StartKey::Escape, false)),
-        StartAction::None
+        StartAction::AskCancelled(shown.run)
     );
     assert!(start.runs.ask.is_none());
+    assert_eq!(start.asked_run(), None);
+    assert_eq!(
+        asked(&mut start, press(StartKey::Escape, false)),
+        StartAction::Close,
+        "with no ask up, Esc closes Start as before"
+    );
 }
 
 #[test]

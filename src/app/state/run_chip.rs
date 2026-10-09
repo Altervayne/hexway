@@ -6,7 +6,7 @@
 
 // -- Crate Imports --
 use super::AppState;
-use super::chip_place::chip_placement;
+use super::chip_place::{chip_placement, overlaps};
 use crate::error::Error;
 use crate::platform::{
     Monitor, MouseButton, MouseEvent, PhysicalSize, ScreenRectangle, Window, WindowHandle,
@@ -60,6 +60,11 @@ impl ChipInstance {
             shown: false,
             window,
         })
+    }
+
+    /// Where the chip is on screen, while it shows.
+    pub(super) fn bounds(&self) -> Option<ScreenRectangle> {
+        self.shown.then(|| self.handle.screen_bounds())
     }
 }
 
@@ -141,6 +146,12 @@ impl AppState {
             }
             Err(error) => self.note_render_failure("run chip draw failed", &error),
         }
+        // A surface open from the bar moves off the bar past the chip.
+        let covered =
+            self.flyout.visible && overlaps(self.flyout.handle.screen_bounds(), placement);
+        if covered {
+            self.place_and_draw_flyout();
+        }
     }
 
     /// Draw the chip again where it is, as asked by the system.
@@ -180,6 +191,11 @@ impl AppState {
             Some(RunChipAction::Close) => {
                 self.runs.runner.close();
                 self.after_runner_input(Vec::new());
+            }
+            Some(RunChipAction::Undo) => {
+                self.runs.runner.close();
+                self.after_runner_input(Vec::new());
+                self.undo_from_line();
             }
             Some(action) => self.answer_run(action),
             None if redraw => self.redraw_run_chip(),

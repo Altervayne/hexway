@@ -7,6 +7,7 @@ mod actions;
 mod apps_list;
 mod arranger;
 mod arranger_notices;
+mod bar_history;
 mod bar_instance;
 mod bar_plan;
 #[cfg(test)]
@@ -15,12 +16,37 @@ mod bar_spec;
 mod chip_place;
 mod close_routing;
 mod command_content;
+mod drag_hover;
+#[cfg(test)]
+mod drag_hover_tests;
 mod drag_window;
 mod event_handler;
 mod flyout;
 mod flyout_actions;
 mod flyout_choices;
 mod flyout_input;
+mod hive_capture;
+mod hive_capture_panel;
+mod hive_card;
+mod hive_changes;
+mod hive_hotkeys;
+#[cfg(test)]
+mod hive_hotkeys_tests;
+mod hive_menu;
+mod hive_naming;
+#[cfg(test)]
+mod hive_naming_tests;
+mod hive_outlines;
+mod hive_progress;
+mod hive_put_back;
+mod hive_rebuild;
+mod hive_rebuild_ask;
+#[cfg(test)]
+mod hive_rebuild_ask_tests;
+mod hive_screens;
+mod hive_state;
+mod hive_switch;
+mod hive_view;
 mod imagery;
 mod imagery_work;
 mod launch_serve;
@@ -69,6 +95,7 @@ mod start_lifecycle;
 mod start_runs;
 mod start_windows;
 mod startup;
+mod tick_work;
 mod timers;
 #[cfg(test)]
 mod timers_tests;
@@ -100,6 +127,7 @@ use apps_list::InstalledApps;
 use bar_instance::BarInstance;
 use drag_window::DragWindow;
 use flyout::FlyoutInstance;
+use hive_state::HiveState;
 use imagery::IconState;
 use live_settings::LiveSettings;
 use runs::Runs;
@@ -166,6 +194,8 @@ pub struct AppState {
     runs: Runs,
     /// Other processes' windows, as the window list sees them.
     windows: WindowTracking,
+    /// Hives: bindings, put-back records, the switch under way, hotkeys.
+    hives: HiveState,
     /// The window list's picker, menus and overflow list: one window.
     flyout: FlyoutInstance,
     /// The background workers, declared before `bars` and `host` on purpose:

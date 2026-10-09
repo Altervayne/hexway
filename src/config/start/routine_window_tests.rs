@@ -121,7 +121,8 @@ mod tests {
     fn a_hive_step_drops_its_member_and_a_malformed_member_is_refused() {
         let text = format!(
             "{ROUTINE}[routine_step.work.c]\norder = 3\nkind = hive\ntarget = hive.w\n\
-             member = hive_member.w.notes\n[hive.w]\n[hive_member.w.notes]\n"
+             member = hive_member.w.notes\n[hive.w]\n[hive_member.w.notes]\n\
+             match_process = notepad.exe\n"
         );
         let (routine, lines) = read(&text);
         assert_eq!(routine.steps[2].member, None);

@@ -9,6 +9,7 @@ mod button_drag;
 mod containers;
 mod drag_layers;
 mod drag_return;
+mod hives;
 mod hit_areas;
 mod island_plan;
 mod layout;
@@ -50,6 +51,7 @@ pub use metrics::band_thickness;
 pub use pointer::{PointerEvent, StartAnchor};
 pub use spec::{BarLook, BarSpec, Density, ModuleKind, Orientation, WidgetFrame};
 pub use veil::BarPainter;
+pub use hives::{HiveFace, HiveSegment, hive_monograms};
 pub use window_list::{WindowChild, WindowListView, WindowSlot};
 pub use window_list_bar::WindowButtonHit;
 

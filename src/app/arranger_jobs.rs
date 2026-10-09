@@ -2,13 +2,20 @@
 //! or a placement, each naming the window by its token, and a placement also
 //! by the generation the model gave the window and the routine step it serves.
 //! Serving takes the placement call as a parameter, so a call that never
-//! returns can stand in for a hung window.
+//! returns can stand in for a hung window. A hive switch's steps, a drag's
+//! raise and a late maximize come here too.
+
+// -- Std Imports --
+use std::sync::atomic::AtomicU64;
 
 // -- Crate Imports --
+use crate::app::hives::hive_steps::{HiveStep, HiveStepOutcome, serve_hive_step};
+use crate::app::hives::lift::lift_quietly;
 use crate::app::routine::Ticket;
 use crate::app::windows::request_follow::ArrangeAct;
 use crate::platform::{
-    ForeignWindow, PlaceOutcome, PlaceTarget, PostedRequest, request_close, request_minimize,
+    ForeignWindow, PlaceOutcome, PlaceTarget, PostedRequest, QuietOutcome, SavedPlacement,
+    maximize_in_front, request_close, request_minimize, restore_quietly,
 };
 
 /// One job.
@@ -22,6 +29,17 @@ pub(in crate::app) enum ArrangeJob {
         generation: u32,
         target: PlaceTarget,
     },
+    /// One step of the hive switch or put back numbered `switch`.
+    Hive {
+        switch: u64,
+        step: HiveStep,
+    },
+    /// Bring the window a drag rests over back from minimized and lift it,
+    /// without activating it.
+    Raise,
+    /// Maximize a window put back maximized while not in front, now it has
+    /// come forward, with its own record, while it still fills its screen.
+    Maximize(SavedPlacement),
 }
 
 /// A job for the worker of `worker_generation`.
@@ -42,6 +60,14 @@ pub(in crate::app) enum ArrangeResult {
         target: PlaceTarget,
         outcome: PlaceOutcome,
     },
+    Hive {
+        switch: u64,
+        step: HiveStep,
+        outcome: HiveStepOutcome,
+    },
+    Raised(QuietOutcome),
+    /// `None`: it was not in front, or no longer filled its screen.
+    Maximized(Option<QuietOutcome>),
 }
 
 /// An answer, from the worker of `worker_generation`.
@@ -52,10 +78,12 @@ pub(in crate::app) struct ArrangeOutcome {
     pub(in crate::app) result: ArrangeResult,
 }
 
-/// Serve one job, placing through `place`.
+/// Serve one job, placing through `place`; a hive step runs only while its
+/// switch is the one `live_switch` holds.
 pub(in crate::app) fn serve_arrangement(
     request: ArrangeRequest,
     place: impl Fn(ForeignWindow, &PlaceTarget) -> PlaceOutcome,
+    live_switch: &AtomicU64,
 ) -> ArrangeOutcome {
     let window = request.window;
     let result = match request.job {
@@ -76,6 +104,18 @@ pub(in crate::app) fn serve_arrangement(
             generation,
             target,
         },
+        ArrangeJob::Hive { switch, step } => ArrangeResult::Hive {
+            outcome: serve_hive_step(window, &step, switch, live_switch, &place),
+            switch,
+            step,
+        },
+        ArrangeJob::Raise => ArrangeResult::Raised(match restore_quietly(window) {
+            QuietOutcome::Done => lift_quietly(window),
+            refused => refused,
+        }),
+        ArrangeJob::Maximize(placement) => {
+            ArrangeResult::Maximized(maximize_in_front(window, &placement, true))
+        }
     };
     ArrangeOutcome {
         worker_generation: request.worker_generation,
@@ -96,7 +136,7 @@ mod tests {
     use crate::platform::{
         ForeignWindow, PlaceFrame, PlaceOutcome, PlaceState, PlaceTarget, ScreenRectangle,
     };
-    use std::sync::atomic::AtomicBool;
+    use std::sync::atomic::{AtomicBool, AtomicU64};
     use std::sync::mpsc::{Receiver, Sender, channel};
     use std::sync::{Arc, Mutex};
     use std::time::{Duration, Instant};
@@ -116,6 +156,9 @@ mod tests {
             },
         }
     }
+
+    /// No hive switch is live in these tests.
+    static NO_SWITCH: AtomicU64 = AtomicU64::new(0);
 
     const PLACED: PlaceOutcome = PlaceOutcome::Placed(ScreenRectangle {
         left: 0,
@@ -142,12 +185,16 @@ mod tests {
             Arc::clone(&outcomes),
             || {},
             move |request: ArrangeRequest, _: &AtomicBool| {
-                serve_arrangement(request, |_, _| {
-                    let channels = held.lock().unwrap();
-                    let _ = channels.0.send(());
-                    let _ = channels.1.recv();
-                    PLACED
-                })
+                serve_arrangement(
+                    request,
+                    |_, _| {
+                        let channels = held.lock().unwrap();
+                        let _ = channels.0.send(());
+                        let _ = channels.1.recv();
+                        PLACED
+                    },
+                    &NO_SWITCH,
+                )
             },
         )
         .expect("the worker starts");
@@ -177,7 +224,9 @@ mod tests {
             ServeOrder::InOrder,
             Arc::clone(&fresh_outcomes),
             || {},
-            |request: ArrangeRequest, _: &AtomicBool| serve_arrangement(request, |_, _| PLACED),
+            |request: ArrangeRequest, _: &AtomicBool| {
+                serve_arrangement(request, |_, _| PLACED, &NO_SWITCH)
+            },
         )
         .expect("the fresh worker starts");
         watch.sent(Instant::now());

@@ -87,8 +87,17 @@ windows = { version = "0.62", features = [
     # folder a File Explorer window shows, so two folders of one name are told
     # apart when a routine waits for one.
     "Win32_System_Ole",
+    # `MODIFIERKEYS_FLAGS`, which `IDropTarget`'s callbacks take: the bars
+    # become OLE drop targets that accept nothing, so a window a file is
+    # dragged over comes forward for the drop.
+    "Win32_System_SystemServices",
 ] }
 
 # `Vector2` for Direct2D's `DrawTextLayout`. Already compiled as a transitive
 # dependency of `windows`; pinned to the version `windows` 0.62 resolves.
 windows-numerics = "0.3"
+
+# `#[implement]` writes its COM object code against `windows_core` by name, so
+# the crate `windows` already builds on is named here too, held to the exact
+# version `windows` 0.62 resolves.
+windows-core = "=0.62.2"

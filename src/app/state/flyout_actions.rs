@@ -103,6 +103,10 @@ impl AppState {
 
     /// Open a slot's menu.
     pub(super) fn open_window_menu(&mut self, bar: WindowHandle, key: u64, active: Option<isize>) {
+        if self.hive_of_key(key).is_some() {
+            self.open_hive_menu(bar, key, active);
+            return;
+        }
         let Some(slot) = self.slot_on(bar, key) else {
             return;
         };
@@ -131,6 +135,7 @@ impl AppState {
                 None,
             ));
         }
+        rows.extend(self.hive_rows_for(&slot));
         let windows: Vec<ForeignWindow> = slot
             .windows
             .iter()

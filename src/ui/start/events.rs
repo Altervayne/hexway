@@ -159,6 +159,8 @@ pub enum StartAction {
         ask: RunAsk,
         answer: AskAnswer,
     },
+    /// The ask before a run was cancelled: nothing runs, and Start stays.
+    AskCancelled(StartRun),
     /// Open the system's Open dialog to pick a picture for the picker.
     PickPicture,
     /// Change the layout, as one step.

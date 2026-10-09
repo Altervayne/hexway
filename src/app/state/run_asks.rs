@@ -13,7 +13,7 @@
 
 // -- Crate Imports --
 use super::AppState;
-use super::routine_plan::{ask_line_of, seconds_text, work_of};
+use super::routine_plan::{ask_line_of, hive_step_name, seconds_text, work_of};
 use super::routine_window_plan::window_work;
 use super::run_ask_rules::{ask_of, changed_since_asked, untrusted_of};
 use crate::config::{Runnable, StepRun, TileTarget};
@@ -61,6 +61,9 @@ impl AppState {
             });
             return;
         }
+        if self.rebuild_answered(&ask.run) {
+            return;
+        }
         self.note_run_origin();
         self.close_start(true);
         self.run_from_start(ask.run);
@@ -83,7 +86,7 @@ impl AppState {
     }
 
     /// The ask a run needs, if it needs one.
-    fn ask_before(&self, run: &StartRun) -> Option<RunAsk> {
+    pub(super) fn ask_before(&self, run: &StartRun) -> Option<RunAsk> {
         let untrusted = self.untrusted_for(run);
         let (name, lines, asks_anyway) = self.describe_run(run)?;
         ask_of(run, &name, lines, asks_anyway, untrusted)
@@ -159,7 +162,10 @@ impl AppState {
                                 critical: false,
                             },
                             StepRun::Hive(id) => AskLine {
-                                text: format!("Brings the hive {id} forward"),
+                                text: format!(
+                                    "Brings {} forward",
+                                    hive_step_name(self.settings.session.store().hives(), id)
+                                ),
                                 critical: false,
                             },
                         };

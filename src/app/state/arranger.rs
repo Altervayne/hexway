@@ -45,6 +45,7 @@ impl AppState {
         }
         let outcomes = outcome_queue();
         let poster = self.host.handle().worker_poster();
+        let live = Arc::clone(&self.hives.live);
         let worker = RequestWorker::spawn(
             "arranger",
             ServeOrder::InOrder,
@@ -54,7 +55,7 @@ impl AppState {
                     eprintln!("hexway: a window request could not be reported: {error}");
                 }
             },
-            |request: ArrangeRequest, _| serve_arrangement(request, place_window),
+            move |request: ArrangeRequest, _| serve_arrangement(request, place_window, &live),
         )
         .map_err(crate::app::Error::from)?;
         if let Some(mut stuck) = self.workers.arranger.take() {
@@ -134,6 +135,12 @@ impl AppState {
                     target,
                     outcome: placed,
                 } => self.on_placement(outcome.window, generation, ticket, target, placed),
+                ArrangeResult::Hive {
+                    switch,
+                    step,
+                    outcome: done,
+                } => self.on_hive_step(outcome.window, switch, &step, done),
+                ArrangeResult::Raised(_) | ArrangeResult::Maximized(_) => {}
             }
         }
     }
@@ -155,5 +162,7 @@ impl AppState {
         if let Err(error) = self.spawn_arranger() {
             eprintln!("hexway: the arranger could not be replaced: {error}");
         }
+        // The steps the stuck worker held are gone with it.
+        self.stop_switch("a window is not responding");
     }
 }

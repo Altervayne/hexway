@@ -142,6 +142,8 @@ mod tests {
             hung: false,
             starting: false,
             children: Vec::new(),
+            hive: None,
+            hive_tab: None,
         }
     }
 
