@@ -10,9 +10,10 @@
 use std::time::Duration;
 
 // -- Crate Imports --
+use super::routine_window_plan::{finish_index, window_work};
 use crate::app::routine::{PlannedStep, RunPlan, StepWork};
 use crate::config::{CommandRecord, RoutineRecord, RunWindow, Runnable, StepRun, TileTarget};
-use crate::platform::{LaunchRequest, LaunchWindow, expand_environment_variables};
+use crate::platform::{InstalledApp, LaunchRequest, LaunchWindow, expand_environment_variables};
 use crate::ui::QuickAction;
 
 /// The Hexway action a token names, if this build has it.
@@ -142,6 +143,7 @@ pub(super) fn ask_line_of(run: &Runnable) -> String {
 pub(super) fn plan_of(
     routine: &RoutineRecord,
     commands: &[CommandRecord],
+    apps: &[InstalledApp],
     app_name: &dyn Fn(&str) -> Option<String>,
 ) -> Option<RunPlan> {
     if !routine.usable {
@@ -151,9 +153,15 @@ pub(super) fn plan_of(
         .steps
         .iter()
         .map(|step| {
+            let command = |id: &str| commands.iter().find(|command| command.id == id);
+            let run = match &step.run {
+                StepRun::Do(run) => Some(run),
+                StepRun::Command(id) => command(id).map(|command| &command.run),
+                StepRun::Wait(_) | StepRun::Hive(_) => None,
+            };
             let (label, work) = match &step.run {
                 StepRun::Do(run) => (label_of(run, app_name), work_of(run)),
-                StepRun::Command(id) => match commands.iter().find(|command| command.id == *id) {
+                StepRun::Command(id) => match command(id) {
                     Some(command) => (command.name.clone(), work_of(&command.run)),
                     None => (
                         format!("command.{id}"),
@@ -164,13 +172,17 @@ pub(super) fn plan_of(
                     format!("Waiting {}", seconds_text(*milliseconds)),
                     StepWork::Wait(Duration::from_millis(u64::from(*milliseconds))),
                 ),
+                StepRun::Hive(id) => (
+                    format!("hive {id}"),
+                    StepWork::Unavailable("this version cannot bring a hive forward".to_owned()),
+                ),
             };
             PlannedStep {
+                window: window_work(step, run, &work, apps),
                 label,
                 work,
                 on_failure: step.on_failure,
                 timeout: Duration::from_millis(u64::from(step.timeout_milliseconds)),
-                places_window: step.places_window,
             }
         })
         .collect();
@@ -178,6 +190,7 @@ pub(super) fn plan_of(
         routine: routine.id.clone(),
         name: routine.name.clone(),
         steps,
+        finish_on: finish_index(routine),
     })
 }
 
@@ -189,53 +202,5 @@ pub(super) fn seconds_text(milliseconds: u32) -> String {
         (0, _) if milliseconds > 0 => "under 0.1 s".to_owned(),
         (_, 0) => format!("{} s", tenths / 10),
         (_, tenth) => format!("{}.{tenth} s", tenths / 10),
-    }
-}
-
-// #########
-// # Tests #
-// #########
-
-#[cfg(test)]
-mod tests {
-    use super::{action_named, work_of};
-    use crate::app::routine::StepWork;
-    use crate::config::{RunWindow, Runnable};
-    use crate::platform::LaunchWindow;
-
-    #[test]
-    fn a_hidden_run_is_watched_and_starts_in_its_folder() {
-        let run = Runnable::Run {
-            program: "C:\\Tools\\build.exe".to_owned(),
-            arguments: vec!["--all".to_owned()],
-            folder: None,
-            window: RunWindow::Hidden,
-            elevated: false,
-        };
-        match work_of(&run) {
-            StepWork::Launch {
-                request,
-                watch_exit,
-            } => {
-                assert!(watch_exit);
-                assert_eq!(request.window, LaunchWindow::Hidden);
-                assert_eq!(request.directory.as_deref(), Some("C:\\Tools"));
-                assert_eq!(request.arguments, ["--all"]);
-            }
-            other => panic!("expected a launch, got {other:?}"),
-        }
-    }
-
-    #[test]
-    fn unknown_actions_and_searches_run_nothing() {
-        assert!(matches!(
-            work_of(&Runnable::Action("hive".to_owned())),
-            StepWork::Unavailable(_)
-        ));
-        assert!(matches!(
-            work_of(&Runnable::Search("rust".to_owned())),
-            StepWork::Unavailable(_)
-        ));
-        assert!(action_named("shut_down").is_some());
     }
 }

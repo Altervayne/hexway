@@ -1,12 +1,15 @@
 //! Settling routines once every record is read: each routine gets its steps
 //! in the order they run (by `order`, then by place in the file) and its
 //! fingerprint over its own text and theirs, and is set aside when any step
-//! cannot be used, a command a step names is missing, or a step's lines
-//! cannot be read. A step whose routine does not exist is reported alone.
+//! cannot be used, a command or hive a step names is missing, or a step's
+//! lines cannot be read. A step whose routine does not exist is reported
+//! alone. A member a step names, or a `finish_on` step, that the file does not
+//! hold is reported and ignored.
 
 // -- Crate Imports --
 use super::problem::StartProblem;
 use super::routine::StepRecord;
+use super::runnable::StepRun;
 use super::{StartRecordSink, StartRecords};
 use crate::config::trust::fingerprint_of;
 
@@ -50,6 +53,12 @@ pub(super) fn settle_routines(
             let position = routine_texts.len();
             routine_texts.push(format!("[step {position}]\n{}", step.canonical));
         }
+        let holds = |name: &str| {
+            records
+                .span_names
+                .iter()
+                .any(|held| held.eq_ignore_ascii_case(name))
+        };
         let missing_command = step
             .command
             .as_ref()
@@ -57,12 +66,36 @@ pub(super) fn settle_routines(
             .map(|command| StartProblem::BadExecutableValue {
                 key: format!("target (command.{command} is missing or not used)"),
             });
+        let missing_hive = match &step.verdict {
+            Ok(typed) => match &typed.run {
+                StepRun::Hive(id) if !holds(&format!("hive.{id}")) => {
+                    Some(StartProblem::Dangling {
+                        key: "target",
+                        value: format!("hive.{id}"),
+                    })
+                }
+                _ => None,
+            },
+            Err(_) => None,
+        };
+        let missing = missing_command.or(missing_hive);
         let problem = match step.verdict {
-            Ok(typed) if missing_command.is_none() => {
+            Ok(mut typed) if missing.is_none() => {
+                if let Some(member) = typed.member.take() {
+                    if holds(&member) {
+                        typed.member = Some(member);
+                    } else {
+                        let dangling = StartProblem::Dangling {
+                            key: "member",
+                            value: member,
+                        };
+                        sink.problem_at(step.line_number, &step_name, dangling);
+                    }
+                }
                 routine.steps.push(typed);
                 continue;
             }
-            Ok(_) => missing_command,
+            Ok(_) => missing,
             Err(problem) => Some(problem),
         };
         if let Some(problem) = problem {
@@ -102,6 +135,21 @@ pub(super) fn settle_routines(
         }
         if !routine.usable {
             routine.steps.clear();
+        }
+        let dangling_finish = routine.finish_on.as_ref().filter(|finish| {
+            routine.usable && !routine.steps.iter().any(|step| step.id == **finish)
+        });
+        if let Some(finish) = dangling_finish.cloned() {
+            let record = format!("routine.{}", routine.id);
+            sink.problem_at(
+                routine.line_number,
+                &record,
+                StartProblem::Dangling {
+                    key: "finish_on",
+                    value: finish,
+                },
+            );
+            routine.finish_on = None;
         }
     }
 }

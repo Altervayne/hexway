@@ -30,7 +30,7 @@ mod tests {
             },
             on_failure,
             timeout: Duration::from_secs(15),
-            places_window: false,
+            window: None,
         }
     }
 
@@ -56,6 +56,7 @@ mod tests {
             routine: "work".to_owned(),
             name: "Work".to_owned(),
             steps,
+            finish_on: None,
         }
     }
 

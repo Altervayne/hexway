@@ -36,6 +36,11 @@ impl AppState {
         if self.render_device_lost || self.runs.dialog_open.get() {
             return;
         }
+        // No preview stays up over Start, however Start opens.
+        self.cancel_preview_wait();
+        if self.preview_showing().is_some() {
+            self.close_flyout(false);
+        }
         // Keys reach Start through the hotkey's held modifiers only when the
         // hotkey opened it.
         if !matches!(source, StartSource::Hotkey) {
@@ -198,7 +203,7 @@ fn physical_size(rectangle: ScreenRectangle) -> PhysicalSize {
 }
 
 /// Where Start slides in from: the bar's side, or from below.
-fn slide_offset(edge: Option<DockEdge>) -> LogicalPoint {
+pub(super) fn slide_offset(edge: Option<DockEdge>) -> LogicalPoint {
     match edge {
         Some(DockEdge::Top) => LogicalPoint {
             x: 0.0,

@@ -4,13 +4,15 @@
 //! rows. The marked row takes the control plate; the active window's row a
 //! neutral rail; a marked window row its close button; a menu row that cannot
 //! act says why under it; a confirming row its question and two buttons. The
-//! window and app rows are drawn in `flyout_row_draw`.
+//! window and app rows are drawn in `flyout_row_draw`, and cards in
+//! `card_draw`. A console panel's brackets take the accent once the surface
+//! holds the focus.
 
 // -- Std Imports --
 use std::time::Instant;
 
 // -- Crate Imports --
-use super::flyout::{MARGIN, WindowFlyout};
+use super::flyout::{FlyoutKind, MARGIN, WindowFlyout};
 use super::flyout_input::confirm_buttons;
 use super::rows::{FlyoutRow, ROW};
 use crate::config::BarStyle;
@@ -45,20 +47,22 @@ impl WindowFlyout {
         context: &mut RenderContext<'_>,
         palette: &Palette,
     ) -> Result<(), RenderError> {
+        let size = self.panel_size();
+        let tip = self.kind == FlyoutKind::Tip;
         let panel = LogicalRect {
             left: MARGIN,
             top: MARGIN,
-            right: MARGIN + self.kind.width(),
-            bottom: MARGIN + self.panel_height(),
+            right: MARGIN + size.width,
+            bottom: MARGIN + size.height,
         };
         let shape = match self.style {
             BarStyle::Premium => Shape::RoundedRect {
                 bounds: panel,
-                radius: 12.0,
+                radius: if tip { 8.0 } else { 12.0 },
             },
             BarStyle::Console => Shape::Chamfer {
                 bounds: panel,
-                cut: 12.0,
+                cut: if tip { 4.0 } else { 12.0 },
             },
         };
         context.draw_shadow(
@@ -91,7 +95,12 @@ impl WindowFlyout {
             BarStyle::Console => {
                 context.fill_shape(&shape, Fill::Solid(palette.surface_raised))?;
                 context.outline_shape(&shape, palette.stroke_strong)?;
-                self.draw_brackets(context, panel, palette.accent.with_alpha(0.7))?;
+                let brackets = if self.is_held() {
+                    palette.accent.with_alpha(0.7)
+                } else {
+                    palette.stroke_strong
+                };
+                self.draw_brackets(context, panel, brackets)?;
             }
         }
         for (index, bounds) in self.boxes() {
@@ -159,11 +168,22 @@ impl WindowFlyout {
                 context.fill_rect(line, palette.stroke_subtle)?;
             }
         }
-        if marked && row.is_selectable() {
+        let card = self.cards.is_some() && matches!(row, FlyoutRow::Window { .. });
+        if marked && row.is_selectable() && !card {
             context.fill_shape(&self.plate(head, 6.0), Fill::Solid(palette.surface_control))?;
         }
         let middle = (head.top + head.bottom) / 2.0;
         match row {
+            FlyoutRow::Tip { text } => context.draw_text(
+                text,
+                TextStyle::Caption,
+                bounds,
+                palette.text_primary,
+                TextAlignment::Center,
+            ),
+            FlyoutRow::Window { .. } if self.cards.is_some() => {
+                self.draw_card(context, palette, index, bounds)
+            }
             FlyoutRow::Window { .. } => self.draw_window_row(context, palette, index, head),
             FlyoutRow::App { .. } => self.draw_app_row(context, palette, head, row),
             FlyoutRow::NewWindow { .. } => {

@@ -4,7 +4,8 @@
 //! module: it fits its run, shrinking labels, then dropping to icons, then
 //! folding the last slots into an overflow tile. While the pointer is over the
 //! list nothing reflows: a closed window's button stays as an inert
-//! placeholder and a new one waits until the pointer leaves.
+//! placeholder and a new one waits until the pointer leaves. On a Wide bar an
+//! app's row may open onto a row per window and a "New window" row.
 
 // Submodules.
 mod button;
@@ -12,6 +13,7 @@ mod fit;
 mod freeze;
 mod marks;
 mod placement;
+mod tree;
 
 // -- Crate Imports --
 use crate::config::WindowButtons;
@@ -52,6 +54,20 @@ pub struct WindowSlot {
     pub hung: bool,
     /// A launch from it is in flight.
     pub starting: bool,
+    /// The rows under it on a Wide bar, when its windows show: one per
+    /// window, then "New window".
+    pub children: Vec<WindowChild>,
+}
+
+/// A row under an app's row on a Wide bar.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WindowChild {
+    /// Stable while the row lives, and never a slot's key.
+    pub key: u64,
+    /// The window it stands for, by its handle bits; `None` for "New window".
+    pub window: Option<isize>,
+    pub title: String,
+    pub active: bool,
 }
 
 /// Everything the bar shows of the window list.

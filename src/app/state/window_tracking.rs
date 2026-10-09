@@ -13,10 +13,12 @@ use super::timers::{LABEL_DELAY, LABEL_TIMER};
 use crate::app::windows::app_lookup::AppLookup;
 use crate::app::windows::clicks::PressSample;
 use crate::app::windows::grouping::ListSlot;
-use crate::app::windows::model::{FactsWanted, WindowModel, foreign_foreground};
+use crate::app::windows::model::{FactsWanted, WindowModel};
 use crate::app::windows::request_follow::RequestFollowUp;
 use crate::app::windows::switch_rules::{DoubleClickGuard, SwitchAttempt};
-use crate::app::windows::tracking_rules::{ListChanges, Repaint};
+use crate::app::windows::tracking_rules::{
+    ListChanges, Repaint, foreign_foreground, is_title_only_change,
+};
 use crate::config::History;
 use crate::platform::{
     ForeignWindow, MouseButton, WindowChange, WindowHandle, WindowWatch, enumerate_windows,
@@ -41,6 +43,12 @@ pub(super) struct WindowTracking {
     pub(super) starting: Vec<(u64, Instant)>,
     /// Each bar's slots as last shown, for its clicks.
     pub(super) slots_by_bar: Vec<(WindowHandle, Vec<ListSlot>)>,
+    /// Windows a person is dragging or sizing now: never placed meanwhile.
+    /// Each with when its drag began.
+    pub(super) moving: Vec<(isize, Instant)>,
+    /// The order each bar's slots were dragged into, by key, kept for the
+    /// session.
+    pub(super) order: Vec<(WindowHandle, Vec<u64>)>,
     /// The icons the bars and the open surface want, so an icon arriving
     /// repaints them only then.
     pub(super) bar_icon_keys: Vec<u64>,
@@ -104,7 +112,7 @@ impl AppState {
             match read_window(bits) {
                 Some(reading) => {
                     let process_id = reading.window.process_id();
-                    let title_only = self.windows.model.is_title_only_change(&reading);
+                    let title_only = is_title_only_change(&self.windows.model, &reading);
                     let (shown_changed, asked) = self
                         .windows
                         .model
@@ -116,9 +124,22 @@ impl AppState {
                     {
                         wanted.extend(self.windows.model.unresolved_frame(bits));
                     }
+                    // A File Explorer window's title follows its folder.
+                    if change.contains(WindowChange::REDRAWN) {
+                        wanted.extend(self.windows.model.explorer_facts(bits));
+                    }
+                    if change.contains(WindowChange::MOVE_SIZE_STARTED) {
+                        self.note_moved_by_hand(bits);
+                        self.windows.moving.retain(|(moving, _)| *moving != bits);
+                        self.windows.moving.push((bits, Instant::now()));
+                    }
+                    if change.contains(WindowChange::MOVE_SIZE_ENDED) {
+                        self.windows.moving.retain(|(moving, _)| *moving != bits);
+                    }
                     self.windows.follow.saw(bits, Some(process_id), change);
                 }
                 None => {
+                    self.windows.moving.retain(|(moving, _)| *moving != bits);
                     lists.note(self.windows.model.remove(bits));
                     // A window with no button (an owned prompt) still has a
                     // process; one that names no window is gone.
@@ -140,8 +161,9 @@ impl AppState {
             self.windows.model.replaced(old, new);
             lists.note(true);
         }
-        for bits in foreign_foreground(changes.foreground, is_hexway_window) {
-            self.windows.model.came_forward(bits);
+        let came_forward = foreign_foreground(changes.foreground, is_hexway_window);
+        for bits in &came_forward {
+            self.windows.model.came_forward(*bits);
             lists.note(true);
         }
         let launched_window = wanted.iter().any(|wanted| {
@@ -156,6 +178,7 @@ impl AppState {
             lists.note(true);
         }
         self.request_window_facts(wanted);
+        self.check_window_wait(&came_forward);
         match lists.repaint() {
             Repaint::Now => self.refresh_window_lists(),
             Repaint::Trailing if !self.windows.label_timer_armed => {

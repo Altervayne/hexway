@@ -2,14 +2,17 @@
 //! that lands on the hover colour at its strength. A rounded plate's veil is a
 //! solid layer that glides between neighbours; a chamfered or hexagonal
 //! plate's is painted in its shape and fades in place. The bar keeps
-//! ClearType, since nothing it draws becomes translucent. The veil moves only
-//! when the hovered element changes, never at rest.
+//! ClearType, since nothing it draws becomes translucent. Over an element
+//! that has a plate at rest (the overflow tile) the veil is lighter, so both
+//! land on the same hover colour. The veil moves only when the hovered
+//! element changes, never at rest.
 
 // -- Crate Imports --
 use super::Bar;
 use super::plates::plate_shape;
-use super::spec::BarLook;
-use crate::render::theme::{HOVER_VEIL_ON_SURFACE, Palette};
+use super::spec::{BarLook, ModuleKind};
+use super::window_list::OVERFLOW_KEY;
+use crate::render::theme::{HOVER_VEIL_ON_PLATE, HOVER_VEIL_ON_SURFACE, Palette};
 use crate::render::{
     DpiScale, Easing, Error as RenderError, Fill, LayerKey, LayerMotion, LayerPainter, LayerScene,
     LayerSpec, LogicalPoint, RenderContext, Shape, Timing,
@@ -29,12 +32,14 @@ pub(super) struct BarVeil {
     /// leaving veil fades out over.
     last_solid: Option<Shape>,
     last_painted: Option<Shape>,
+    /// The strength the painted veil was last drawn at.
+    painted_strength: f32,
 }
 
 impl Bar {
     /// The shape of the plate under the pointer, when one is hovered and not
-    /// pressed.
-    fn hovered_plate(&self, palette: &Palette) -> Option<Shape> {
+    /// pressed, and the veil's strength over it.
+    fn hovered_plate(&self, palette: &Palette) -> Option<(Shape, f32)> {
         let hovered = self
             .interaction
             .hovered
@@ -49,12 +54,21 @@ impl Bar {
             palette,
             spec: &self.spec,
         };
-        Some(plate_shape(element, container, &look))
+        let rests_on_plate =
+            element.kind == ModuleKind::WindowList && element.path.item == OVERFLOW_KEY;
+        let strength = if rests_on_plate {
+            HOVER_VEIL_ON_PLATE
+        } else {
+            HOVER_VEIL_ON_SURFACE
+        };
+        Some((plate_shape(element, container, &look), strength))
     }
 
     /// The veil's layers for this frame.
     fn veil_scene(&mut self, palette: &Palette) -> LayerScene {
-        let target = self.hovered_plate(palette);
+        let hovered = self.hovered_plate(palette);
+        let target = hovered.map(|(shape, _)| shape);
+        let strength = hovered.map_or(HOVER_VEIL_ON_SURFACE, |(_, strength)| strength);
         let previous = self.veil.target;
         let changed = target != previous;
         self.veil.target = target;
@@ -83,7 +97,7 @@ impl Bar {
                 } else {
                     arrive
                 });
-                layers.extend(solid(shape, HOVER_VEIL_ON_SURFACE, motion));
+                layers.extend(solid(shape, strength, motion));
                 self.veil.last_solid = Some(shape);
             }
             _ => {
@@ -98,6 +112,7 @@ impl Bar {
                 let spec = LayerSpec::painted(PAINTED_KEY, shape.bounds(), changed);
                 layers.push(spec.with_motion(still(arrive)));
                 self.veil.last_painted = Some(shape);
+                self.veil.painted_strength = strength;
             }
             _ => {
                 if let Some(last) = self.veil.last_painted {
@@ -129,6 +144,7 @@ impl LayerPainter for BarPainter<'_> {
         scene
             .layers
             .extend(self.bar.list_scene(self.palette, self.scale));
+        scene.layers.extend(self.bar.drag_layers());
         scene
     }
 
@@ -137,12 +153,18 @@ impl LayerPainter for BarPainter<'_> {
         key: LayerKey,
         context: &mut RenderContext<'_>,
     ) -> Result<(), RenderError> {
+        if self.bar.paint_drag_layer(key, context, self.palette)? {
+            return Ok(());
+        }
         if key != PAINTED_KEY {
             return self.bar.paint_list_layer(key, context, self.palette);
         }
         match self.bar.veil.last_painted {
             Some(shape) => {
-                let veil = self.palette.hover_veil.with_alpha(HOVER_VEIL_ON_SURFACE);
+                let veil = self
+                    .palette
+                    .hover_veil
+                    .with_alpha(self.bar.veil.painted_strength);
                 context.fill_shape(&shape, Fill::Solid(veil))
             }
             None => Ok(()),

@@ -1,31 +1,35 @@
 //! The window list surface's window: created once, hidden, and opened over a
 //! bar's button by the click that asks for it, taking the foreground then so
-//! its keys arrive here. It closes on Esc, on a click away (the focus stays
-//! where that click put it), and on any bar; closing without choosing a window
-//! gives the focus back to the window that was active when it opened, first,
-//! so Windows never activates whatever is next in between. Field order is drop
-//! order: the surface releases before its window is destroyed.
+//! its keys arrive here, or by a hover as a preview that never takes it. It
+//! closes on Esc, on a click away (the focus stays where that click put it),
+//! and on any bar; closing without choosing a window gives the focus back to
+//! the window that was active when it opened, first, so Windows never
+//! activates whatever is next in between. Field order is drop order: the live
+//! thumbnails unregister, then the surface releases, then the window goes.
 
 // -- Crate Imports --
 use super::AppState;
 use super::chip_place::chip_placement;
 use super::close_routing::{FlyoutCloseStep, flyout_close_steps};
-use super::timers::FLYOUT_DEADLINE_TIMER;
+use super::previews::PreviewState;
+use super::timers::{FLYOUT_DEADLINE_TIMER, FLYOUT_MOTION_TIMER};
 use crate::app::windows::menu_capture::MenuCapture;
 use crate::error::Error;
 use crate::platform::{
-    ForeignWindow, Monitor, PhysicalSize, ScreenRectangle, Window, WindowHandle,
+    ForeignWindow, Monitor, PhysicalSize, ScreenRectangle, ThumbnailLink, Window, WindowHandle,
     create_flyout_window, return_focus,
 };
 use crate::render::{
     Color, DpiScale, LogicalRect, MotionScale, Presence, RenderDevice, SurfaceOpacity,
     WindowSurface,
 };
-use crate::ui::{FlyoutOutcome, WindowButtonHit, WindowFlyout};
+use crate::ui::{WindowButtonHit, WindowFlyout};
 
 /// The surface's window and what it shows.
 pub(super) struct FlyoutInstance {
     pub(super) handle: WindowHandle,
+    /// Live previews of the windows its cards show, by window id.
+    pub(super) thumbnails: Vec<(u64, ThumbnailLink)>,
     pub(super) surface: WindowSurface,
     pub(super) flyout: Option<WindowFlyout>,
     /// The bar and the button it was opened from.
@@ -35,10 +39,15 @@ pub(super) struct FlyoutInstance {
     /// The windows a menu showed when it opened: its close rows act on these
     /// alone, so a window that opened since is never closed from it.
     pub(super) captured: MenuCapture,
+    /// The windows its rows show, each with the generation it had then: a
+    /// card acts only on the window it showed.
+    pub(super) shown: Vec<(ForeignWindow, u32)>,
     /// Wheel movement short of a notch, kept for the next turn.
     pub(super) wheel_rest: i32,
     pub(super) visible: bool,
-    window: Window,
+    /// The hover's hold on a preview, and its motion.
+    pub(super) preview: PreviewState,
+    pub(super) window: Window,
 }
 
 impl FlyoutInstance {
@@ -67,15 +76,19 @@ impl FlyoutInstance {
             SurfaceOpacity::Translucent,
         )?;
         surface.set_presence(Presence::Hidden, MotionScale::Off)?;
+        window.handle().set_activatable(false);
         Ok(FlyoutInstance {
             handle: window.handle(),
+            thumbnails: Vec::new(),
             surface,
             flyout: None,
             opened_for: None,
             return_to: None,
             captured: MenuCapture::default(),
+            shown: Vec::new(),
             wheel_rest: 0,
             visible: false,
+            preview: PreviewState::default(),
             window,
         })
     }
@@ -91,13 +104,20 @@ impl AppState {
         flyout: WindowFlyout,
         return_to: Option<ForeignWindow>,
     ) {
+        self.end_preview_motion();
         self.flyout.flyout = Some(flyout);
         self.flyout.opened_for = Some((bar, hit));
         self.flyout.return_to = return_to;
+        self.flyout.preview.refused.clear();
+        let _ = self
+            .flyout
+            .surface
+            .set_presence(Presence::Rest(1.0), MotionScale::Off);
         self.place_and_draw_flyout();
         if !self.flyout.visible {
             return;
         }
+        self.flyout.handle.set_activatable(true);
         self.flyout.window.show_activated();
         self.flyout.handle.take_keyboard_focus();
         // A top-most surface that does not have the focus would swallow
@@ -132,6 +152,10 @@ impl AppState {
             bottom: 0.0,
         });
         let size = flyout.size();
+        self.capture_flyout_windows(dpi);
+        let Some(flyout) = &self.flyout.flyout else {
+            return;
+        };
         let (width, height) = (
             scale.logical_to_physical(size.width),
             scale.logical_to_physical(size.height),
@@ -155,28 +179,21 @@ impl AppState {
             width: width.max(1) as u32,
             height: height.max(1) as u32,
         };
-        let drawn = instance
-            .surface
-            .resize(physical, dpi)
-            .and_then(|()| {
-                instance
-                    .surface
-                    .set_presence(Presence::Rest(1.0), MotionScale::Off)
-            })
-            .and_then(|()| {
-                let Some(flyout) = &instance.flyout else {
-                    return Ok(());
-                };
-                instance
-                    .surface
-                    .draw(&self.render_device, Color::TRANSPARENT, |context| {
-                        flyout.draw(context, &palette)
-                    })
-            });
+        let drawn = instance.surface.resize(physical, dpi).and_then(|()| {
+            let Some(flyout) = &instance.flyout else {
+                return Ok(());
+            };
+            instance
+                .surface
+                .draw(&self.render_device, Color::TRANSPARENT, |context| {
+                    flyout.draw(context, &palette)
+                })
+        });
         match drawn {
             Ok(()) => instance.visible = true,
             Err(error) => self.note_render_failure("window list surface draw failed", &error),
         }
+        self.sync_thumbnails();
     }
 
     /// Close the surface. When nothing was chosen, the focus goes back first
@@ -186,6 +203,8 @@ impl AppState {
             return;
         }
         self.flyout.visible = false;
+        self.flyout.thumbnails.clear();
+        self.end_preview_motion();
         for step in flyout_close_steps(give_focus_back) {
             match step {
                 FlyoutCloseStep::ReturnFocus => {
@@ -197,52 +216,23 @@ impl AppState {
         self.flyout.flyout = None;
         self.flyout.opened_for = None;
         self.flyout.captured = MenuCapture::default();
+        self.flyout.shown.clear();
         self.flyout.wheel_rest = 0;
         self.host.handle().stop_timer(FLYOUT_DEADLINE_TIMER);
+        self.host.handle().stop_timer(FLYOUT_MOTION_TIMER);
+        self.flyout.handle.set_activatable(false);
         self.refresh_window_lists();
     }
 
-    /// Whether the surface is open for `hit` on `bar`.
+    /// Whether the surface is open and holding the focus for `hit` on `bar`;
+    /// a preview is not.
     pub(super) fn flyout_open_for(&self, bar: WindowHandle, hit: WindowButtonHit) -> bool {
-        self.flyout.visible && self.flyout.opened_for == Some((bar, hit))
-    }
-
-    /// The surface lost activation to something else: it closes and the
-    /// focus stays where that click put it.
-    pub(super) fn on_flyout_deactivated(&mut self) {
-        if self.flyout.visible && !self.flyout.handle.is_foreground() {
-            self.close_flyout(false);
-        }
-    }
-
-    /// Act on what the surface did with an input: repaint, wake for a
-    /// confirm, close, or run a choice.
-    pub(super) fn act_on_flyout_outcome(&mut self, outcome: FlyoutOutcome) {
-        if let Some(deadline) = outcome.deadline {
-            let wait = deadline.saturating_duration_since(std::time::Instant::now());
-            let _ = self
-                .host
-                .handle()
-                .start_interval_timer(FLYOUT_DEADLINE_TIMER, wait);
-        }
-        if outcome.dismiss {
-            self.close_flyout(true);
-            return;
-        }
-        if let Some(choice) = outcome.choice {
-            self.on_flyout_choice(choice);
-            return;
-        }
-        if outcome.redraw {
-            self.place_and_draw_flyout();
-        }
-    }
-
-    /// A confirm armed: show it.
-    pub(super) fn on_flyout_deadline(&mut self) {
-        self.host.handle().stop_timer(FLYOUT_DEADLINE_TIMER);
-        if self.flyout.visible {
-            self.place_and_draw_flyout();
-        }
+        self.flyout.visible
+            && self.flyout.opened_for == Some((bar, hit))
+            && self
+                .flyout
+                .flyout
+                .as_ref()
+                .is_some_and(WindowFlyout::is_held)
     }
 }

@@ -4,19 +4,17 @@
 //! buttons the form's cross size, and an overflow tile when they do not all
 //! fit. Docked premium buttons sit after a hairline; docked console ones on a
 //! plate of their own; island ones in an island of their own. A Wide bar
-//! lists rows across its column instead.
+//! lists rows across its column instead, an app's window rows under it.
 
 // -- Crate Imports --
 use super::OVERFLOW_KEY;
-use super::fit::{Fit, FitInput, FitMode, fit};
+use super::fit::{CHILD, Fit, FitInput, FitMode, ROW, fit, fit_rows};
 use crate::ui::bar::axis_rect::AxisRect;
 use crate::ui::bar::layout::{ContainerKind, IslandShape, LayoutModule, WidgetPath, Zone};
 use crate::ui::bar::metrics::{GROUP_GAP, GROUP_PLATE_REACH, ISLAND_GAP};
 use crate::ui::bar::plan::{Item, Plan, PlanContext};
 use crate::ui::bar::spec::{ModuleKind, Orientation};
 
-/// A Wide bar's row height.
-const ROW_MAIN: f32 = 36.0;
 /// The gap between docked buttons.
 const DOCKED_GAP: f32 = 4.0;
 
@@ -25,6 +23,8 @@ const DOCKED_GAP: f32 = 4.0;
 pub(in crate::ui::bar) struct WindowListInput {
     /// Each slot's key, in order.
     pub(in crate::ui::bar) keys: Vec<u64>,
+    /// The keys of each slot's rows under it on a Wide bar, by slot.
+    pub(in crate::ui::bar) children: Vec<Vec<u64>>,
     pub(in crate::ui::bar) mode: Option<FitMode>,
 }
 
@@ -61,20 +61,27 @@ impl Plan {
         let wide = spec.is_wide();
         let plate_cross = frame.element_cross;
         let icon_main = if wide {
-            ROW_MAIN
+            ROW
         } else if islands && spec.orientation() == Orientation::Horizontal {
             plate_cross + 8.0
         } else {
             plate_cross
         };
         let gap = if islands { 0.0 } else { DOCKED_GAP };
-        let fitted = fit(FitInput {
+        let mut fitted = fit(FitInput {
             run: run_end - run_start,
             slots: input.keys.len(),
             gap,
             icon_main,
             mode: if wide { FitMode::Icons } else { mode },
         });
+        let child_keys = |index: usize| input.children.get(index).cloned().unwrap_or_default();
+        if wide {
+            let counts: Vec<usize> = (0..input.keys.len())
+                .map(|index| child_keys(index).len())
+                .collect();
+            (fitted.visible, fitted.overflow) = fit_rows(run_end - run_start, &counts, gap);
+        }
         if fitted.visible == 0 && !fitted.overflow {
             return None;
         }
@@ -104,8 +111,13 @@ impl Plan {
                 rect,
             ));
         };
-        for key in input.keys.iter().take(fitted.visible) {
+        for (index, key) in input.keys.iter().take(fitted.visible).enumerate() {
             push(*key, fitted.button_main, &mut placed);
+            if wide {
+                for child in child_keys(index) {
+                    push(child, CHILD, &mut placed);
+                }
+            }
         }
         if fitted.overflow {
             push(OVERFLOW_KEY, icon_main, &mut placed);

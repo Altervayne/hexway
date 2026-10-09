@@ -1,0 +1,269 @@
+//! Placing another process's window, for the arranger worker only: every call
+//! here sends to the window and waits for its thread, which a hung app can
+//! hold forever, so the UI thread never makes one. A placement aims at the
+//! visible frame on a work area read fresh. A minimized or maximized window
+//! first returns to its normal state through a round trip of its own
+//! placement, never one computed here. A window moving to a screen of another
+//! scale moves first, waits for its scale to follow, and only then is sized,
+//! with its borders measured on the new screen. Nothing here activates: only
+//! a window already in front may truly maximize; any other gets a frame that
+//! fills the work area.
+
+// -- Std Imports --
+use std::time::{Duration, Instant};
+
+// -- Windows Imports --
+use windows::Win32::Foundation::{ERROR_ACCESS_DENIED, GetLastError, HWND};
+use windows::Win32::UI::HiDpi::{
+    DPI_AWARENESS_PER_MONITOR_AWARE, GetAwarenessFromDpiAwarenessContext, GetDpiForWindow,
+    GetWindowDpiAwarenessContext,
+};
+use windows::Win32::UI::WindowsAndMessaging::{
+    GA_ROOTOWNER, GetAncestor, GetForegroundWindow, GetWindowPlacement, IsHungAppWindow, IsIconic,
+    IsZoomed, SW_MAXIMIZE, SW_SHOWMINNOACTIVE, SW_SHOWNOACTIVATE, SWP_NOACTIVATE,
+    SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER, SetWindowPlacement, SetWindowPos, ShowWindow,
+    WINDOWPLACEMENT,
+};
+
+// -- Crate Imports --
+use super::foreign_window::ForeignWindow;
+use super::frame_bounds::{outer_rect, visible_rect};
+use super::placement_geometry::{Borders, centered_in, frame_in, scale_move_origin};
+use crate::platform::monitor::{ScreenRectangle, enumerate_monitors};
+
+/// How long a move across scales waits for the window's scale to follow.
+const SCALE_WAIT: Duration = Duration::from_millis(250);
+const SCALE_POLL: Duration = Duration::from_millis(10);
+
+// ###########
+// # Request #
+// ###########
+
+/// The frame a placement gives, in ten-thousandths of the work area.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PlaceFrame {
+    /// Left, top, width, height.
+    Fractions([u16; 4]),
+    /// The window's own size, centred, shrunk to fit.
+    Centered,
+    /// The window's own size where it is, or centred when it is on another
+    /// screen.
+    Kept,
+}
+
+/// The state a placement leaves the window in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PlaceState {
+    Normal,
+    Maximized,
+    Minimized,
+}
+
+/// Where to put a window.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PlaceTarget {
+    /// The screen, by device name.
+    pub screen: String,
+    pub frame: PlaceFrame,
+    pub state: PlaceState,
+}
+
+/// What a placement did.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PlaceOutcome {
+    /// The window's visible frame is where it was sent.
+    Placed(ScreenRectangle),
+    /// The window took another frame: its own least or largest size won.
+    Clamped(ScreenRectangle),
+    /// The window refuses Hexway: it runs as administrator.
+    Refused,
+    /// The window took the request and stayed where it was.
+    Unmoved,
+    /// The move failed for a reason other than a refusal.
+    Failed,
+    /// The window is not responding; nothing was sent.
+    Hung,
+    /// The window is gone.
+    Gone,
+    /// The screen is not connected.
+    NoScreen,
+}
+
+// #############
+// # Placement #
+// #############
+
+/// Place `window` at `target`. Worker only.
+pub fn place_window(window: ForeignWindow, target: &PlaceTarget) -> PlaceOutcome {
+    if !window.is_alive() {
+        return PlaceOutcome::Gone;
+    }
+    let handle = window.handle();
+    // SAFETY: a read of the window manager's own record of the window.
+    if unsafe { IsHungAppWindow(handle) }.as_bool() {
+        return PlaceOutcome::Hung;
+    }
+    let monitors = enumerate_monitors().unwrap_or_default();
+    let Some(monitor) = monitors
+        .iter()
+        .find(|monitor| monitor.device_name.eq_ignore_ascii_case(&target.screen))
+    else {
+        return PlaceOutcome::NoScreen;
+    };
+    let work = monitor.work_area;
+    if leave_minimized_or_maximized(handle) == Some(Denied) {
+        return PlaceOutcome::Refused;
+    }
+    let Some(before) = visible_rect(handle) else {
+        return PlaceOutcome::Gone;
+    };
+    let in_front = is_in_front(handle);
+    let fills = target.state == PlaceState::Maximized && !in_front;
+    let frame = if fills {
+        work
+    } else {
+        match target.frame {
+            PlaceFrame::Fractions(fractions) => frame_in(work, fractions),
+            PlaceFrame::Centered => centered_in(work, before.width(), before.height()),
+            PlaceFrame::Kept if overlaps(before, work) => before,
+            PlaceFrame::Kept => centered_in(work, before.width(), before.height()),
+        }
+    };
+    follow_scale(handle, frame, work, monitor.dpi);
+    let (Some(outer), Some(visible)) = (outer_rect(handle), visible_rect(handle)) else {
+        return PlaceOutcome::Gone;
+    };
+    let rect = Borders::between(outer, visible).around(frame);
+    // SAFETY: sends the window its new rectangle and waits for its thread;
+    // neither order nor activation changes.
+    let moved = unsafe {
+        SetWindowPos(
+            handle,
+            None,
+            rect.left,
+            rect.top,
+            rect.width(),
+            rect.height(),
+            SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER,
+        )
+    };
+    if moved.is_err() {
+        // SAFETY: reads this thread's last error right after the call.
+        let denied = unsafe { GetLastError() } == ERROR_ACCESS_DENIED;
+        return match (denied, window.is_alive()) {
+            (true, _) => PlaceOutcome::Refused,
+            (false, true) => PlaceOutcome::Failed,
+            (false, false) => PlaceOutcome::Gone,
+        };
+    }
+    // SAFETY: shows the window in its final state; neither call activates
+    // another window, and the maximize is for the window already in front.
+    unsafe {
+        match target.state {
+            PlaceState::Minimized => {
+                let _ = ShowWindow(handle, SW_SHOWMINNOACTIVE);
+            }
+            PlaceState::Maximized if in_front => {
+                let _ = ShowWindow(handle, SW_MAXIMIZE);
+            }
+            PlaceState::Maximized | PlaceState::Normal => {}
+        }
+    }
+    if target.state != PlaceState::Normal && !fills {
+        return PlaceOutcome::Placed(frame);
+    }
+    match visible_rect(handle) {
+        Some(after) if after == frame => PlaceOutcome::Placed(after),
+        Some(after) if after == before && before != frame => PlaceOutcome::Unmoved,
+        Some(after) => PlaceOutcome::Clamped(after),
+        None => PlaceOutcome::Gone,
+    }
+}
+
+/// A call the window refused: one run as administrator.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Denied;
+
+/// Bring a minimized or maximized window back to its normal state without
+/// activating it. `Some(Denied)` only when the window refused the call; any
+/// other failure lets the placement go on.
+fn leave_minimized_or_maximized(handle: HWND) -> Option<Denied> {
+    // SAFETY: reads of the window's state.
+    let (minimized, maximized) = unsafe { (IsIconic(handle), IsZoomed(handle)) };
+    if !minimized.as_bool() && !maximized.as_bool() {
+        return None;
+    }
+    let mut placement = WINDOWPLACEMENT {
+        length: size_of::<WINDOWPLACEMENT>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: a round trip of the window's own placement, its show command
+    // changed to show it without activation.
+    let placed = unsafe {
+        GetWindowPlacement(handle, &mut placement).and_then(|()| {
+            placement.showCmd = SW_SHOWNOACTIVATE.0 as u32;
+            SetWindowPlacement(handle, &placement)
+        })
+    };
+    // SAFETY: reads this thread's last error right after the calls.
+    let denied = placed.is_err() && unsafe { GetLastError() } == ERROR_ACCESS_DENIED;
+    denied.then_some(Denied)
+}
+
+/// Whether the window, or the window owning it, is in front.
+fn is_in_front(handle: HWND) -> bool {
+    // SAFETY: reads of the foreground and of the owner chain.
+    unsafe {
+        let front = GetForegroundWindow();
+        front == handle || GetAncestor(front, GA_ROOTOWNER) == handle
+    }
+}
+
+/// When `frame` is on a screen of another scale than the window's and the
+/// window follows scales itself, move it onto that screen (`work`) at its own
+/// size and wait for its scale to follow, so its own resize for the new scale
+/// lands before the final size.
+fn follow_scale(handle: HWND, frame: ScreenRectangle, work: ScreenRectangle, dpi: u32) {
+    // SAFETY: reads of the window's scale and its awareness of scales.
+    let (current, follows) = unsafe {
+        let awareness = GetAwarenessFromDpiAwarenessContext(GetWindowDpiAwarenessContext(handle));
+        (
+            GetDpiForWindow(handle),
+            awareness == DPI_AWARENESS_PER_MONITOR_AWARE,
+        )
+    };
+    if current == dpi || !follows {
+        return;
+    }
+    let Some(outer) = outer_rect(handle) else {
+        return;
+    };
+    let (left, top) = scale_move_origin(work, frame, outer.width(), outer.height());
+    // SAFETY: moves the window without sizing, ordering or activating it.
+    let moved = unsafe {
+        SetWindowPos(
+            handle,
+            None,
+            left,
+            top,
+            0,
+            0,
+            SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER,
+        )
+    };
+    if moved.is_err() {
+        return;
+    }
+    let deadline = Instant::now() + SCALE_WAIT;
+    // SAFETY: reads of the window's scale.
+    while unsafe { GetDpiForWindow(handle) } != dpi && Instant::now() < deadline {
+        std::thread::sleep(SCALE_POLL);
+    }
+}
+
+fn overlaps(first: ScreenRectangle, second: ScreenRectangle) -> bool {
+    first.left < second.right
+        && second.left < first.right
+        && first.top < second.bottom
+        && second.top < first.bottom
+}

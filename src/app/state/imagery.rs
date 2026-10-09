@@ -91,10 +91,18 @@ impl AppState {
             if known {
                 continue;
             }
+            let model = &self.windows.model;
+            let window_of = |bits: isize, process_id: u32| {
+                model
+                    .entry(bits)
+                    .map(|entry| entry.window())
+                    .filter(|window| window.process_id() == process_id)
+            };
             let Some(work) = work_of(
                 &request.of,
                 request.pixels,
                 self.runs.images_folder.as_ref(),
+                &window_of,
             ) else {
                 continue;
             };

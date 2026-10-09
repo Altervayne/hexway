@@ -29,6 +29,16 @@ impl WindowListState {
         self.shown.slots.iter().find(|slot| slot.key == key)
     }
 
+    /// The child row with `key`, and the slot it belongs to.
+    pub(in crate::ui::bar) fn child(&self, key: u64) -> Option<(&WindowSlot, &super::WindowChild)> {
+        self.shown.slots.iter().find_map(|slot| {
+            slot.children
+                .iter()
+                .find(|child| child.key == key)
+                .map(|child| (slot, child))
+        })
+    }
+
     pub(in crate::ui::bar) fn is_placeholder(&self, key: u64) -> bool {
         self.placeholders.contains(&key)
     }
@@ -131,6 +141,7 @@ mod tests {
             attention: false,
             hung: false,
             starting: false,
+            children: Vec::new(),
         }
     }
 

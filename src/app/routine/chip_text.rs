@@ -1,7 +1,7 @@
 //! What the chip and a routine's tile say about the run: the step under way
-//! (and how long it has waited, from 3 s on), the pause notice with its count
-//! down, and the one line a run ends on, which always says that what opened
-//! stays open.
+//! (how long it has waited for its app or its window, from 3 s on, and the
+//! placing of its window), the pause notice with its count down, and the line
+//! a stopped run ends on, which always says that what opened stays open.
 
 // -- Std Imports --
 use std::time::Instant;
@@ -43,7 +43,15 @@ impl RoutineRunner {
         let count = run.plan.steps.len();
         let step = (run.index + 1).min(count.max(1));
         let mode = match &run.phase {
-            Phase::Launching | Phase::WaitingExit | Phase::Waiting { .. } => RunChipMode::Running {
+            Phase::Starting { .. } => RunChipMode::Running {
+                line: "Starting...".to_owned(),
+            },
+            Phase::Launching
+            | Phase::WaitingExit
+            | Phase::Waiting { .. }
+            | Phase::FindingOpen
+            | Phase::WaitingWindow
+            | Phase::Placing { .. } => RunChipMode::Running {
                 line: running_line(run, now),
             },
             Phase::Paused { reason, since } => {
@@ -97,18 +105,18 @@ fn running_line(run: &Run, now: Instant) -> String {
         return String::new();
     };
     let waited = now.saturating_duration_since(run.step_started);
-    let mut line = match (&run.phase, &step.work) {
+    match (&run.phase, &step.work) {
         (Phase::Waiting { until }, _) => {
             let left = until.saturating_duration_since(now).as_secs_f32().ceil() as u64;
             format!("Waiting {left} s")
+        }
+        (Phase::Placing { .. }, _) => format!("placing {}", step.label),
+        (Phase::WaitingWindow, StepWork::Wait(_)) => {
+            format!("waiting for a window ({} s)", waited.as_secs())
         }
         (_, StepWork::Launch { .. }) if waited >= WAIT_SHOWN_AFTER => {
             format!("waiting for {} ({} s)", step.label, waited.as_secs())
         }
         _ => step.label.clone(),
-    };
-    if step.places_window {
-        line.push_str("; not placed");
     }
-    line
 }

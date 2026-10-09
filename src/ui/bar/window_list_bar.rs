@@ -11,11 +11,14 @@ use super::window_list::{OVERFLOW_KEY, WindowListView};
 use crate::render::{DpiScale, LogicalPoint, LogicalRect};
 use crate::ui::start::{IconRequest, icon_key};
 
-/// A window button under the pointer: the slot's key, or the overflow tile.
+/// A window button under the pointer: the slot's key, the overflow tile, or
+/// on a Wide bar a window's row or the "New window" row under a slot.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WindowButtonHit {
     Slot(u64),
     Overflow,
+    Child { slot: u64, window: isize },
+    NewWindow(u64),
 }
 
 impl Bar {
@@ -56,22 +59,31 @@ impl Bar {
         wanted
     }
 
+    /// Whether the buttons draw their titles, as laid out last.
+    pub fn titles_drawn(&self) -> bool {
+        self.spec.is_wide() || self.layout.list_labelled
+    }
+
+    /// The window button the pointer rests on, from the last event; a
+    /// placeholder is none.
+    pub fn hovered_window_button(&self) -> Option<WindowButtonHit> {
+        self.interaction
+            .hovered
+            .and_then(|path| self.window_hit(path))
+    }
+
     /// The window button whose hit area holds `position`, in bar-local DIPs.
     pub fn window_button_at(&self, position: LogicalPoint) -> Option<WindowButtonHit> {
         let element = self
             .window_elements()
             .find(|element| element.hit.is_some_and(|hit| hit.contains(position)))?;
-        Some(Self::hit_of(element.path.item))
+        Some(self.hit_of(element.path.item))
     }
 
     /// Where a slot's button sits, or the overflow tile's, in bar-local DIPs.
     pub fn window_button_rect(&self, hit: WindowButtonHit) -> Option<LogicalRect> {
-        let key = match hit {
-            WindowButtonHit::Slot(key) => key,
-            WindowButtonHit::Overflow => OVERFLOW_KEY,
-        };
         self.window_elements()
-            .find(|element| element.path.item == key)
+            .find(|element| self.hit_of(element.path.item) == hit)
             .map(|element| element.visual)
     }
 
@@ -93,11 +105,19 @@ impl Bar {
             .collect()
     }
 
-    pub(super) fn hit_of(item: u64) -> WindowButtonHit {
+    pub(super) fn hit_of(&self, item: u64) -> WindowButtonHit {
         if item == OVERFLOW_KEY {
-            WindowButtonHit::Overflow
-        } else {
-            WindowButtonHit::Slot(item)
+            return WindowButtonHit::Overflow;
+        }
+        match self.window_list.child(item) {
+            Some((slot, child)) => match child.window {
+                Some(window) => WindowButtonHit::Child {
+                    slot: slot.key,
+                    window,
+                },
+                None => WindowButtonHit::NewWindow(slot.key),
+            },
+            None => WindowButtonHit::Slot(item),
         }
     }
 

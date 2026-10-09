@@ -17,6 +17,7 @@ use crate::config::look::{
     LayerSource, LookLayer, read_colors_section, read_look_section, read_start_section,
 };
 use crate::config::record_span::RecordHealth;
+use crate::config::screens::{ScreenRecord, read_screens};
 use crate::config::start::{StartRecords, read_start_records};
 use crate::config::values::report_unknown_keys;
 use crate::config::windows::{PinRecord, read_pins, read_window_list_section};
@@ -59,8 +60,15 @@ pub struct SettingsStore {
     look: LookLayer,
     start: StartRecords,
     pins: Vec<PinRecord>,
+    screens: Vec<ScreenRecord>,
     /// The schema the file declares when this build does not support it.
     unsupported_schema: Option<String>,
+}
+
+/// A store read from `text`, for the tests of the layers above.
+#[cfg(test)]
+pub fn store_from_text(text: &str) -> SettingsStore {
+    SettingsStore::from_bytes(Some(text.as_bytes()), &mut Vec::new()).expect("the fixture decodes")
 }
 
 impl SettingsStore {
@@ -98,6 +106,7 @@ impl SettingsStore {
         let look = read_view(&document, diagnostics);
         let start = read_start_records(&document, diagnostics);
         let pins = read_pins(&document, diagnostics);
+        let screens = read_screens(&document, diagnostics);
         let unsupported_schema = unsupported_schema(&document);
         SettingsStore {
             source,
@@ -106,6 +115,7 @@ impl SettingsStore {
             look,
             start,
             pins,
+            screens,
             unsupported_schema,
         }
     }
@@ -127,6 +137,11 @@ impl SettingsStore {
     /// The bar pins, in effective order.
     pub fn pins(&self) -> &[PinRecord] {
         &self.pins
+    }
+
+    /// The usable screen records, in file order.
+    pub fn screens(&self) -> &[ScreenRecord] {
+        &self.screens
     }
 
     /// The schema the file declares, when this build does not support it.

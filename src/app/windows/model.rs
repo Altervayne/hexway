@@ -47,8 +47,9 @@ impl WindowEntry {
     }
 }
 
-/// The class of a Store app's frame window.
+/// The class of a Store app's frame window, and of a File Explorer window.
 const FRAME_CLASS: &str = "ApplicationFrameWindow";
+const EXPLORER_CLASS: &str = "CabinetWClass";
 
 /// A window whose app the facts worker must read.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -86,6 +87,12 @@ impl WindowModel {
     pub(in crate::app) fn entry_of(&self, window: ForeignWindow) -> Option<&WindowEntry> {
         self.entry(window.bits())
             .filter(|entry| entry.window() == window)
+    }
+
+    /// The serial the newest window got: every window seen later has a
+    /// higher one.
+    pub(in crate::app) fn last_serial(&self) -> u64 {
+        self.next_serial
     }
 
     /// The listed window in front, if any.
@@ -132,18 +139,6 @@ impl WindowModel {
         (true, Some(wanted))
     }
 
-    /// Whether `reading` differs from what is known of its window by its title
-    /// alone.
-    pub(in crate::app) fn is_title_only_change(&self, reading: &WindowReading) -> bool {
-        self.entry_of(reading.window).is_some_and(|entry| {
-            entry.reading.title != reading.title
-                && WindowReading {
-                    title: reading.title.clone(),
-                    ..entry.reading.clone()
-                } == *reading
-        })
-    }
-
     /// The facts to ask again for a Store app's frame whose app is not known
     /// yet: its hosted app may not have been there when it was first read.
     pub(in crate::app) fn unresolved_frame(&self, bits: isize) -> Option<FactsWanted> {
@@ -153,6 +148,16 @@ impl WindowModel {
                 identity.app_user_model_id.is_none() && identity.hosted_image_path.is_none()
             });
         unresolved.then(|| FactsWanted {
+            window: entry.window(),
+            generation: entry.generation,
+            class_name: entry.reading.class_name.clone(),
+        })
+    }
+
+    /// The facts to ask again for a File Explorer window: its folder changed.
+    pub(in crate::app) fn explorer_facts(&self, bits: isize) -> Option<FactsWanted> {
+        let entry = self.entry(bits)?;
+        (entry.reading.class_name == EXPLORER_CLASS).then(|| FactsWanted {
             window: entry.window(),
             generation: entry.generation,
             class_name: entry.reading.class_name.clone(),
@@ -283,17 +288,4 @@ impl WindowModel {
             }
         }
     }
-}
-
-/// The windows that came forward, without Hexway's own and without "no
-/// window": neither a surface of ours in front nor an activation of nothing
-/// replaces the last foreign window in front.
-pub(in crate::app) fn foreign_foreground(
-    foreground: Vec<isize>,
-    is_ours: impl Fn(isize) -> bool,
-) -> Vec<isize> {
-    foreground
-        .into_iter()
-        .filter(|bits| *bits != 0 && !is_ours(*bits))
-        .collect()
 }

@@ -14,6 +14,8 @@ pub(super) const NOTE_ROW: f32 = 52.0;
 /// The "New window" row, below an 8 DIP gap.
 pub(super) const NEW_WINDOW_ROW: f32 = 32.0;
 const NEW_WINDOW_GAP: f32 = 8.0;
+/// A tip's line, between the panel's padding.
+const TIP_ROW: f32 = 12.0;
 /// A menu separator's height.
 const SEPARATOR: f32 = 9.0;
 /// What a confirming row grows by.
@@ -28,6 +30,7 @@ pub enum MenuAction {
     NewWindow,
     PinToBar,
     UnpinFromBar,
+    PinToStart,
     CloseWindow,
     /// Asks first when it would close two or more windows.
     CloseAll,
@@ -36,10 +39,11 @@ pub enum MenuAction {
 /// One row.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FlyoutRow {
-    /// A window: its id, icon, initial and title, whether it is active, not
-    /// responding, and closable from here.
+    /// A window: its id, its own icon and its app's, initial and title,
+    /// whether it is active, not responding, and closable from here.
     Window {
         id: u64,
+        own_icon: Option<IconOf>,
         icon: Option<IconOf>,
         initial: char,
         title: String,
@@ -59,6 +63,8 @@ pub enum FlyoutRow {
     },
     /// Launch the app again.
     NewWindow { slot: u64 },
+    /// A tip's one line of text.
+    Tip { text: String },
     Action {
         action: MenuAction,
         label: String,
@@ -83,13 +89,17 @@ impl FlyoutRow {
             (FlyoutRow::Action { action, .. }, FlyoutRow::Action { action: other, .. }) => {
                 action == other
             }
+            (FlyoutRow::Tip { .. }, FlyoutRow::Tip { .. }) => true,
             _ => false,
         }
     }
 
     /// Whether the mark can rest on the row.
     pub(super) fn is_selectable(&self) -> bool {
-        !matches!(self, FlyoutRow::Action { note: Some(_), .. })
+        !matches!(
+            self,
+            FlyoutRow::Action { note: Some(_), .. } | FlyoutRow::Tip { .. }
+        )
     }
 
     fn scrolls(&self) -> bool {
@@ -100,6 +110,7 @@ impl FlyoutRow {
     fn heights(&self, confirming: bool, first: bool) -> (f32, f32) {
         match self {
             FlyoutRow::NewWindow { .. } => (NEW_WINDOW_GAP, NEW_WINDOW_ROW),
+            FlyoutRow::Tip { .. } => (0.0, TIP_ROW),
             FlyoutRow::Action {
                 note, separated, ..
             } => {
@@ -177,6 +188,7 @@ mod tests {
     fn window(id: u64) -> FlyoutRow {
         FlyoutRow::Window {
             id,
+            own_icon: None,
             icon: None,
             initial: 'A',
             title: format!("Window {id}"),

@@ -17,19 +17,24 @@ mod icon;
 mod layout;
 mod layout_records;
 mod names;
+mod placement;
 mod problem;
 mod record_id;
 mod routine;
 mod routine_settle;
+#[cfg(test)]
+mod routine_window_tests;
 mod runnable;
 mod seed;
-mod step_placement;
 mod size;
 #[cfg(test)]
 mod start_tests;
+mod step_placement;
+mod step_window;
 mod target;
 mod tile_resolve;
 mod trust_verdict;
+mod window_matcher;
 
 // -- Crate Imports --
 use super::diagnostic::{Diagnostic, DiagnosticKind};
@@ -53,15 +58,18 @@ pub use layout::{
 };
 pub(in crate::config) use layout_records::{read_order, report_known_keys as report_record_keys};
 pub(in crate::config) use names::is_id as is_record_id;
+pub use placement::{Direction, Frame, ScreenChoice, WindowState};
 pub use problem::StartProblem;
-pub use record_id::{IdSource, SystemIdSource};
 pub(in crate::config) use record_id::IdDrawer;
 pub(in crate::config) use record_id::id_part;
+pub use record_id::{IdSource, SystemIdSource};
 pub use routine::RoutineRecord;
-pub use runnable::{OnFailure, RunWindow, Runnable, StepRun};
+pub use runnable::{OnFailure, RoutineStep, RunWindow, Runnable, StepRun};
 pub use size::TileSize;
+pub use step_window::WindowPlace;
 pub use target::TileTarget;
 pub use trust_verdict::{untrusted_records, untrusted_tile};
+pub use window_matcher::{IfOpen, TitleRule, WindowMatcher};
 
 // #################
 // # Start records #

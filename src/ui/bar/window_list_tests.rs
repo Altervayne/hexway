@@ -38,6 +38,7 @@ pub(super) fn lay_out_with_list(
     ];
     let input = WindowListInput {
         keys: (1..=slots as u64).collect(),
+        children: Vec::new(),
         mode: Some(FitMode::Adaptive),
     };
     lay_out(spec, size, &start, &end, &input)

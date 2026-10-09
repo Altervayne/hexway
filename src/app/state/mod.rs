@@ -6,6 +6,7 @@
 mod actions;
 mod apps_list;
 mod arranger;
+mod arranger_notices;
 mod bar_instance;
 mod bar_plan;
 #[cfg(test)]
@@ -30,11 +31,22 @@ mod live_settings;
 mod metrics;
 mod pictures;
 mod placement;
+mod placement_screens;
 mod pointer_input;
+mod preview_hold;
+mod preview_surface;
+mod preview_thumbnails;
+mod previews;
 mod reconcile;
 mod render_recovery;
+mod routine_apps_wait;
+mod routine_placement;
 mod routine_plan;
+#[cfg(test)]
+mod routine_plan_tests;
 mod routine_run;
+mod routine_window_plan;
+mod routine_windows;
 mod run_ask_rules;
 mod run_asks;
 #[cfg(test)]
@@ -58,12 +70,17 @@ mod start_runs;
 mod start_windows;
 mod startup;
 mod timers;
+#[cfg(test)]
+mod timers_tests;
 mod topology;
 mod unmatched_monitors;
 mod watch_restart;
+mod wide_rows;
 mod window_clicks;
 mod window_facts;
 mod window_launch;
+mod window_order;
+mod window_start_pin;
 mod window_tracking;
 mod window_view;
 
@@ -94,8 +111,8 @@ pub(super) use apps_list::AppsWorker;
 pub(super) use arranger::Arranger;
 pub(super) use imagery::ImageryWorker;
 pub(super) use launch_serve::Launcher;
-pub(super) use window_facts::WindowFactsWorker;
 pub use live_settings::StartupSettings;
+pub(super) use window_facts::WindowFactsWorker;
 
 // #############
 // # App state #

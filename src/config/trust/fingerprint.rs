@@ -70,7 +70,9 @@ pub(in crate::config) fn resolved_text(run: &Runnable) -> String {
     match run {
         Runnable::Open { target, arguments } => {
             line("open", &target.to_text());
-            arguments.iter().for_each(|argument| line("argument", argument));
+            arguments
+                .iter()
+                .for_each(|argument| line("argument", argument));
         }
         Runnable::Run {
             program,
@@ -80,7 +82,9 @@ pub(in crate::config) fn resolved_text(run: &Runnable) -> String {
             elevated,
         } => {
             line("run", program);
-            arguments.iter().for_each(|argument| line("argument", argument));
+            arguments
+                .iter()
+                .for_each(|argument| line("argument", argument));
             line("folder", folder.as_deref().unwrap_or(""));
             let shown = match window {
                 RunWindow::Normal => "normal",
@@ -102,6 +106,7 @@ pub(in crate::config) fn resolved_step_text(run: &StepRun) -> String {
         StepRun::Do(run) => resolved_text(run),
         StepRun::Command(id) => format!("[runs]\ncommand={id}\n"),
         StepRun::Wait(milliseconds) => format!("[runs]\nwait={milliseconds}\n"),
+        StepRun::Hive(id) => format!("[runs]\nhive={id}\n"),
     }
 }
 

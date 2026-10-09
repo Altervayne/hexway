@@ -1,7 +1,8 @@
 //! What app a window belongs to, read on the `window-facts` worker because
 //! each read can wait on another process: the window's AppUserModelID through
-//! its property store (a COM call), and for a Store app's frame, the process
-//! of the app it hosts, since the frame's own process identifies nothing.
+//! its property store (a COM call), for a Store app's frame the process of the
+//! app it hosts, since the frame's own process identifies nothing, and for a
+//! File Explorer window the folder it shows.
 
 // -- Windows Imports --
 use windows::Win32::Foundation::PROPERTYKEY;
@@ -13,6 +14,7 @@ use windows::core::{GUID, PCWSTR, w};
 
 // -- Crate Imports --
 use super::foreign_window::{ForeignWindow, process_facts, process_of};
+use super::shell_windows::{EXPLORER_CLASS, explorer_folder};
 
 /// `System.AppUserModel.ID`, defined locally as the app list defines it.
 const APP_USER_MODEL_ID: PROPERTYKEY = PROPERTYKEY {
@@ -31,6 +33,8 @@ pub struct WindowIdentity {
     /// For a Store app's frame with no AppUserModelID of its own: the image
     /// path of the app it hosts.
     pub hosted_image_path: Option<String>,
+    /// For a File Explorer window: the folder in view, by its parsing name.
+    pub explorer_folder: Option<String>,
 }
 
 /// Read what app `window` belongs to. Worker only: the property store is a COM
@@ -45,9 +49,13 @@ pub fn window_identity(window: ForeignWindow, class_name: &str) -> WindowIdentit
         .flatten()
         .map(|process_id| process_facts(process_id).image_path)
         .filter(|path| !path.is_empty());
+    let explorer_folder = (class_name == EXPLORER_CLASS)
+        .then(|| explorer_folder(window))
+        .flatten();
     WindowIdentity {
         app_user_model_id,
         hosted_image_path,
+        explorer_folder,
     }
 }
 

@@ -5,16 +5,23 @@
 //! clock. Every launch goes out with a ticket naming its run and its attempt;
 //! an outcome for an abandoned run, a skipped step or an earlier attempt
 //! carries an old ticket and is ignored, which is what keeps Stop, Skip,
-//! Retry and timeouts free of races. Nothing that opened is ever closed:
-//! stopping only drops the steps not yet started, and says so.
+//! Retry and timeouts free of races. A step may wait for its window, found
+//! by the application among the windows that appear, and have it placed;
+//! a window that comes too late or for an old ticket is never placed.
+//! Nothing that opened is ever closed: stopping only drops the steps not yet
+//! started, and says so.
 
 // Submodules.
 mod chip_text;
 #[cfg(test)]
 mod runner_tests;
+mod starting;
 mod stepping;
 mod timing;
 mod vocabulary;
+mod window_steps;
+#[cfg(test)]
+mod window_steps_tests;
 
 // -- Std Imports --
 use std::time::{Duration, Instant};
@@ -22,7 +29,10 @@ use std::time::{Duration, Instant};
 // -- Crate Imports --
 use crate::ui::StationState;
 
-pub(super) use vocabulary::{Answer, Effect, LaunchReport, PlannedStep, RunPlan, StepWork, Ticket};
+pub(super) use vocabulary::{
+    Answer, Effect, FoundWindow, LaunchReport, PlaceReport, PlannedStep, RunPlan, StepWork, Ticket,
+    WindowWork,
+};
 
 /// How long a paused run waits for an answer before it stops.
 pub(super) const PAUSE_LIMIT: Duration = Duration::from_secs(30);
@@ -34,6 +44,8 @@ const DONE_SHOWN_FOR: Duration = Duration::from_millis(1200);
 const ENDED_SHOWN_FOR: Duration = Duration::from_secs(10);
 /// How long a refused second start makes the chip pulse.
 const PULSE_FOR: Duration = Duration::from_millis(2700);
+/// How long a placement may take before its step goes on without it.
+const PLACE_LIMIT: Duration = Duration::from_secs(5);
 
 // #########
 // # State #
@@ -42,10 +54,22 @@ const PULSE_FOR: Duration = Duration::from_millis(2700);
 /// Where the current step is.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Phase {
+    /// About to start: what it needs has not arrived (`starting`).
+    Starting {
+        until: Instant,
+    },
     /// Sent; its outcome has not come.
     Launching,
     /// A hidden run started; its exit has not come.
     WaitingExit,
+    /// Asking whether a window of the step's app is already open.
+    FindingOpen,
+    /// Started; its window has not appeared.
+    WaitingWindow,
+    /// Its window is being put in its place.
+    Placing {
+        until: Instant,
+    },
     Waiting {
         until: Instant,
     },
@@ -75,6 +99,16 @@ pub(super) struct Run {
     /// A hidden run's exit that came before word that it started: applied
     /// when that word comes, if it is for the same attempt.
     early_exit: Option<(Ticket, Option<i32>)>,
+    /// A step's window that appeared before word that it started.
+    early_window: Option<(Ticket, FoundWindow)>,
+    /// Each step's window, once found.
+    pub(super) found: Vec<Option<FoundWindow>>,
+    /// A window of the waiting step's app was open before it started.
+    pub(super) open_existed: bool,
+    /// What the end line says of windows that went elsewhere or stayed.
+    pub(super) not_placed: Vec<String>,
+    /// The screens placements fell back from, one entry per window.
+    pub(super) on_main_screen: Vec<String>,
 }
 
 /// A notice the chip shows with no run: a quick command that failed.
@@ -126,7 +160,7 @@ impl RoutineRunner {
     /// Start `plan`. `None` when a run is already under way: it carries on,
     /// and its chip pulses.
     pub(super) fn start(&mut self, plan: RunPlan, now: Instant) -> Option<Vec<Effect>> {
-        if self.is_running() {
+        if self.is_running() && !self.is_starting(&plan.routine) {
             if let Some(run) = self.run.as_mut() {
                 run.pulse_until = Some(now + PULSE_FOR);
             }
@@ -137,6 +171,7 @@ impl RoutineRunner {
             self.last_failed = None;
         }
         let stations = vec![StationState::Pending; plan.steps.len()];
+        let found = vec![None; plan.steps.len()];
         self.run = Some(Run {
             plan,
             index: 0,
@@ -150,6 +185,11 @@ impl RoutineRunner {
             opened: 0,
             pulse_until: None,
             early_exit: None,
+            early_window: None,
+            found,
+            open_existed: false,
+            not_placed: Vec::new(),
+            on_main_screen: Vec::new(),
         });
         Some(self.begin_step(now))
     }
@@ -165,7 +205,7 @@ impl RoutineRunner {
             return Vec::new();
         }
         match report {
-            LaunchReport::Started => self.advance(true, now),
+            LaunchReport::Started => self.started(ticket, now),
             LaunchReport::Watching => {
                 let early = self.run.as_mut().and_then(|run| {
                     run.phase = Phase::WaitingExit;

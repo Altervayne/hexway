@@ -13,6 +13,7 @@ use std::time::Instant;
 
 // -- Crate Imports --
 use super::launch_serve::LiveTicket;
+use super::routine_windows::RunWindows;
 use super::run_chip::ChipInstance;
 use crate::app::routine::RoutineRunner;
 use crate::config::{TileTarget, TrustFile, default_images_folder, default_trust_path, load_trust};
@@ -36,6 +37,11 @@ pub(super) struct Runs {
     pub(super) live: Arc<LiveTicket>,
     /// The bar whose Start button the run started from: the chip sits by it.
     pub(super) started_from: Option<WindowHandle>,
+    /// The windows the run waits for, took and placed.
+    pub(super) windows: RunWindows,
+    /// A routine waiting for the installed apps before it starts, and when it
+    /// starts regardless.
+    pub(super) apps_wait: Option<(String, Instant)>,
     pub(super) trust: TrustFile,
     pub(super) session_trust: TrustFile,
     pub(super) trust_path: Option<PathBuf>,
@@ -55,6 +61,8 @@ impl Runs {
             runner: RoutineRunner::default(),
             live: Arc::new(LiveTicket::default()),
             started_from: None,
+            windows: RunWindows::default(),
+            apps_wait: None,
             trust: load_trust(trust_path.as_deref()),
             session_trust: TrustFile::default(),
             trust_path,

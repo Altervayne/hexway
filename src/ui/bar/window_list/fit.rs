@@ -42,6 +42,40 @@ pub(in crate::ui::bar) struct Fit {
     pub(in crate::ui::bar) overflow: bool,
 }
 
+/// How many of a Wide bar's app rows fit `run`, each `ROW` long and followed
+/// by its `children` rows `CHILD` long, `gap` apart; and whether an overflow
+/// row holds the rest. An app's rows are never parted.
+pub(in crate::ui::bar) fn fit_rows(run: f32, children: &[usize], gap: f32) -> (usize, bool) {
+    let length = |count: usize| ROW + count as f32 * (CHILD + gap);
+    let total: f32 = children
+        .iter()
+        .map(|count| length(*count) + gap)
+        .sum::<f32>()
+        - gap;
+    if total <= run {
+        return (children.len(), false);
+    }
+    let room = run - ROW;
+    if room < 0.0 {
+        return (0, false);
+    }
+    let mut used = 0.0;
+    let mut visible = 0;
+    for count in children {
+        let next = used + length(*count) + gap;
+        if next > room {
+            break;
+        }
+        used = next;
+        visible += 1;
+    }
+    (visible, true)
+}
+
+/// A Wide bar's app row, and a window or "New window" row under it.
+pub(in crate::ui::bar) const ROW: f32 = 36.0;
+pub(in crate::ui::bar) const CHILD: f32 = 28.0;
+
 /// Fit `input`'s slots into its run.
 pub(in crate::ui::bar) fn fit(input: FitInput) -> Fit {
     let FitInput {
@@ -161,6 +195,16 @@ mod tests {
         }
         let nothing = fit(input(30.0, 3, FitMode::Icons));
         assert_eq!((nothing.visible, nothing.overflow), (0, false));
+    }
+
+    #[test]
+    fn wide_rows_keep_an_app_with_its_windows_and_leave_room_for_overflow() {
+        use super::fit_rows;
+        assert_eq!(fit_rows(1000.0, &[0, 3, 0], 4.0), (3, false));
+        // 36 + 4, then 36 + 3 x 32 + 4, then the overflow row: 40 + 136 + 36.
+        assert_eq!(fit_rows(212.0, &[0, 3, 0, 0], 4.0), (2, true));
+        assert_eq!(fit_rows(211.0, &[0, 3, 0, 0], 4.0), (1, true));
+        assert_eq!(fit_rows(30.0, &[0, 0], 4.0), (0, false));
     }
 
     #[test]

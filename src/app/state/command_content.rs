@@ -46,6 +46,7 @@ impl AppState {
                     StepRun::Wait(milliseconds) => {
                         format!("wait {}", seconds_text(*milliseconds))
                     }
+                    StepRun::Hive(id) => format!("hive {id}"),
                 })
                 .collect();
             let line = match routine.step_count {

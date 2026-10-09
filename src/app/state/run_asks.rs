@@ -4,15 +4,17 @@
 //! person's trust on this machine, checked on the record being activated and
 //! on what it would actually run; a step that cannot be undone, or a command
 //! that asks every time, asks even when trusted. The ask shows every step in
-//! full inside Start and carries the fingerprints of what it showed: Trust
-//! writes exactly those to `trust.ini` (through the writer), Run once trusts
-//! them for this session, and Esc runs nothing. A path with no record to
-//! trust can only be run once. If what runs changed while the ask was open,
-//! the answer trusts what was shown and nothing runs.
+//! full inside Start, saying when a step uses its app's window already open,
+//! and carries the fingerprints of what it showed: Trust writes exactly those
+//! to `trust.ini` (through the writer), Run once trusts them for this
+//! session, and Esc runs nothing. A path with no record to trust can only be
+//! run once. If what runs changed while the ask was open, the answer trusts
+//! what was shown and nothing runs.
 
 // -- Crate Imports --
 use super::AppState;
-use super::routine_plan::{ask_line_of, seconds_text};
+use super::routine_plan::{ask_line_of, seconds_text, work_of};
+use super::routine_window_plan::window_work;
 use super::run_ask_rules::{ask_of, changed_since_asked, untrusted_of};
 use crate::config::{Runnable, StepRun, TileTarget};
 use crate::platform::expand_environment_variables;
@@ -119,7 +121,18 @@ impl AppState {
                     .iter()
                     .map(|step| {
                         asks |= step.ask_first;
-                        match &step.run {
+                        let run = match &step.run {
+                            StepRun::Do(run) => Some(run),
+                            StepRun::Command(command) => {
+                                command_named(command).map(|command| &command.run)
+                            }
+                            StepRun::Wait(_) | StepRun::Hive(_) => None,
+                        };
+                        let uses_open = run.is_some_and(|run| {
+                            window_work(step, Some(run), &work_of(run), self.apps.list())
+                                .is_some_and(|window| window.uses_open_window())
+                        });
+                        let mut line = match &step.run {
                             StepRun::Do(run) => {
                                 asks |= run.is_destructive();
                                 line_of(run)
@@ -145,7 +158,15 @@ impl AppState {
                                 text: format!("Waits {}", seconds_text(*milliseconds)),
                                 critical: false,
                             },
+                            StepRun::Hive(id) => AskLine {
+                                text: format!("Brings the hive {id} forward"),
+                                critical: false,
+                            },
+                        };
+                        if uses_open {
+                            line.text.push_str("; uses the open one if there is one");
                         }
+                        line
                     })
                     .collect();
                 Some((routine.name.clone(), lines, asks))

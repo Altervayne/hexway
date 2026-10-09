@@ -24,7 +24,7 @@ use crate::ui::{StartAnchor, StartRun};
 
 impl AppState {
     /// What launching the slot's app again runs, if Hexway can launch it.
-    fn relaunch_target(&self, slot: &ListSlot) -> Option<(TileTarget, bool)> {
+    pub(super) fn relaunch_target(&self, slot: &ListSlot) -> Option<(TileTarget, bool)> {
         let entry = slot
             .windows
             .first()
@@ -193,7 +193,7 @@ impl AppState {
     }
 
     /// Commit a bar edit as one step of the bar's own history, and show it.
-    fn commit_bar_edit(&mut self, label: &str, operations: &[StoreOperation]) {
+    pub(super) fn commit_bar_edit(&mut self, label: &str, operations: &[StoreOperation]) {
         match self.settings.session.commit_operations(operations, None) {
             Ok(mut committed) => {
                 let changes = std::mem::take(&mut committed.changes);

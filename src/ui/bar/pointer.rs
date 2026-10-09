@@ -55,6 +55,12 @@ pub struct InputOutcome {
     /// A left press and release on the same window button: a click on it. A
     /// placeholder's click does nothing.
     pub window_click: Option<WindowButtonHit>,
+    /// A window button dragged to a new place: its slot's key and its index
+    /// in the new order.
+    pub reorder: Option<(u64, usize)>,
+    /// Dragged buttons began flying home: `end_flight` lets them rest once
+    /// the flight is over.
+    pub flying_home: bool,
 }
 
 /// The bar's transient pointer state: the element under the pointer, and the
@@ -70,6 +76,7 @@ impl Bar {
     /// for only when hover or press changed.
     pub fn on_mouse(&mut self, event: PointerEvent) -> InputOutcome {
         let previous = self.interaction;
+        let was_returning = self.drag.returning;
         let mut outcome = InputOutcome {
             needs_redraw: false,
             action: WidgetAction::None,
@@ -78,12 +85,22 @@ impl Bar {
             pressed_start_toggle: false,
             window_press: None,
             window_click: None,
+            reorder: None,
+            flying_home: false,
         };
+        let mut dragged = false;
         match event {
-            PointerEvent::Moved { position } => self.interaction.hovered = self.hit_test(position),
+            PointerEvent::Moved { position } => {
+                self.interaction.hovered = self.hit_test(position);
+                dragged = self.interaction.pressed.is_some() && self.drag_move(position);
+            }
             // A capture-drag keeps delivering moves, so a leave means the
-            // pointer truly left the bar; a press in flight is kept.
-            PointerEvent::Exited => self.interaction.hovered = None,
+            // pointer truly left the bar; a press in flight is kept, and a
+            // drag goes back.
+            PointerEvent::Exited => {
+                self.interaction.hovered = None;
+                dragged = self.drag_cancel();
+            }
             PointerEvent::Pressed { position } => {
                 let hit = self.hit_test(position);
                 self.interaction.hovered = hit;
@@ -93,8 +110,20 @@ impl Bar {
                     .and_then(|path| self.widget_at(path))
                     .is_some_and(|widget| widget.on_click() == WidgetAction::OpenStart);
                 outcome.window_press = hit.and_then(|path| self.window_hit(path));
+                if let Some(WindowButtonHit::Slot(key)) = outcome.window_press {
+                    self.drag_press(key, position);
+                }
             }
             PointerEvent::Released { position } => {
+                let was_dragging = self.is_dragging();
+                outcome.reorder = self.drag_release(position);
+                if was_dragging {
+                    self.interaction.hovered = self.hit_test(position);
+                    self.interaction.pressed = None;
+                    outcome.needs_redraw = true;
+                    outcome.flying_home = self.drag.returning;
+                    return outcome;
+                }
                 let hit = self.hit_test(position);
                 // A click is a press and a release landing on the same element.
                 if let Some(path) = hit.filter(|path| previous.pressed == Some(*path)) {
@@ -113,7 +142,9 @@ impl Bar {
             .hovered
             .is_some_and(|path| self.is_window_path(path));
         let reflowed = self.window_list.set_frozen(over_list);
+        outcome.flying_home = self.drag.returning && !was_returning;
         outcome.needs_redraw = reflowed
+            || dragged
             || self.interaction.hovered != previous.hovered
             || self.interaction.pressed != previous.pressed;
         outcome
@@ -125,10 +156,10 @@ impl Bar {
     }
 
     /// The window button `path` names, unless it is a placeholder.
-    fn window_hit(&self, path: WidgetPath) -> Option<WindowButtonHit> {
+    pub(super) fn window_hit(&self, path: WidgetPath) -> Option<WindowButtonHit> {
         let item = path.item;
         (self.is_window_path(path) && !self.window_list.is_placeholder(item))
-            .then(|| Self::hit_of(item))
+            .then(|| self.hit_of(item))
     }
 
     /// Where Start opens from this bar's Start button, from the last frame.

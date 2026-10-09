@@ -82,12 +82,14 @@ mod tests {
         browser.identity = Some(WindowIdentity {
             app_user_model_id: Some("Web.App".to_owned()),
             hosted_image_path: None,
+            explorer_folder: None,
         });
         assert_eq!(app_key(&browser), "id:web.app");
         let mut frame = entry_of(2, "C:\\Windows\\System32\\ApplicationFrameHost.exe");
         frame.identity = Some(WindowIdentity {
             app_user_model_id: None,
             hosted_image_path: Some("C:\\Apps\\Calc.exe".to_owned()),
+            explorer_folder: None,
         });
         assert_eq!(app_key(&frame), "path:c:\\apps\\calc.exe");
         assert!(is_program_window(&frame, "c:\\APPS\\calc.exe"));

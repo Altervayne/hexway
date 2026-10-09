@@ -42,6 +42,7 @@ impl WindowFlyout {
             FlyoutRow::Window { id, .. } if on_close => Some(FlyoutChoice::CloseWindow(*id)),
             FlyoutRow::Window { id, .. } => Some(FlyoutChoice::Window(*id)),
             FlyoutRow::App { slot, .. } => Some(FlyoutChoice::App(*slot)),
+            FlyoutRow::Tip { .. } => None,
             FlyoutRow::NewWindow { slot } => Some(FlyoutChoice::NewWindow(*slot)),
             FlyoutRow::Action { note: Some(_), .. } => None,
             FlyoutRow::Action {
@@ -239,6 +240,35 @@ impl WindowFlyout {
     }
 }
 
+impl WindowFlyout {
+    pub(super) fn next_selectable(&self, from: usize, step: isize) -> Option<usize> {
+        let mut index = from as isize;
+        while index >= 0 && (index as usize) < self.rows.len() {
+            if self.rows[index as usize].is_selectable() {
+                return Some(index as usize);
+            }
+            index += step;
+        }
+        None
+    }
+
+    /// Scroll so the marked row shows.
+    pub(super) fn reveal_selected(&mut self) {
+        let Some(selected) = self.selected else {
+            return;
+        };
+        let position = self.rows[..selected]
+            .iter()
+            .filter(|row| matches!(row, FlyoutRow::Window { .. } | FlyoutRow::App { .. }))
+            .count();
+        if position < self.scroll {
+            self.scroll = position;
+        } else if position >= self.scroll + MOST_ROWS_SHOWN {
+            self.scroll = position + 1 - MOST_ROWS_SHOWN;
+        }
+    }
+}
+
 /// A confirming row's accept and cancel buttons, under its head.
 pub(super) fn confirm_buttons(row: LogicalRect) -> (LogicalRect, LogicalRect) {
     let top = row.top + ROW + 6.0;
@@ -358,6 +388,7 @@ mod tests {
         (1..=2)
             .map(|id| FlyoutRow::Window {
                 id,
+                own_icon: None,
                 icon: None,
                 initial: 'C',
                 title: format!("{title} {id}"),

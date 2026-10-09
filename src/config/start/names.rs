@@ -110,6 +110,20 @@ pub(in crate::config) fn parse_reference(text: &str, class: StartClass) -> Optio
     (class_text.eq_ignore_ascii_case(class.token()) && is_id(id)).then(|| id.to_ascii_lowercase())
 }
 
+/// A step's `member`: `hive_member.<hive>.<member>`, in lower case.
+pub(in crate::config) fn parse_member(value: &str) -> Result<String, &'static str> {
+    let mut parts = value.split('.');
+    let named = match (parts.next(), parts.next(), parts.next(), parts.next()) {
+        (Some(class), Some(hive), Some(member), None) => {
+            class.eq_ignore_ascii_case("hive_member") && is_id(hive) && is_id(member)
+        }
+        _ => false,
+    };
+    named
+        .then(|| value.to_ascii_lowercase())
+        .ok_or("hive_member.<hive>.<member>")
+}
+
 // #########
 // # Tests #
 // #########
@@ -179,5 +193,25 @@ mod tests {
         );
         assert_eq!(parse_reference("folder.abc", StartClass::Page), None);
         assert_eq!(parse_reference("page.", StartClass::Page), None);
+    }
+
+    #[test]
+    fn a_member_is_a_hive_member_record_and_nothing_else() {
+        use super::parse_member;
+        assert_eq!(
+            parse_member("Hive_Member.Writing.Notes").as_deref(),
+            Ok("hive_member.writing.notes")
+        );
+        for value in [
+            "hive.writing",
+            "hive_member.writing",
+            "hive_member.writing.notes.extra",
+            "hivemember.writing.notes",
+            "hive_member..notes",
+            "hive_member.writing.no tes",
+            "tile.a.b",
+        ] {
+            assert!(parse_member(value).is_err(), "{value}");
+        }
     }
 }

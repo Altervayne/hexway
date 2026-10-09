@@ -1,11 +1,12 @@
 //! What a quick command or a routine step runs, typed, read from a record the
 //! checks already passed. Arguments stay separate, in number order, and paths
 //! keep their `%VAR%` as written: they are quoted and expanded at the launch
-//! boundary, never here. Placement and window-wait keys are read but run
-//! nothing in this build; a step that sets any of them says so.
+//! boundary, never here. A step also carries its window keys, which decide
+//! which window is its own and where it goes, never what runs.
 
 // -- Crate Imports --
 use super::executable::argument_number;
+use super::step_window::WindowKeys;
 use super::target::TileTarget;
 use crate::config::ini::IniSection;
 use crate::config::values::{non_empty_value, parse_bool};
@@ -15,22 +16,6 @@ use crate::config::values::{non_empty_value, parse_bool};
 const DEFAULT_TIMEOUT_MILLISECONDS: u32 = 15_000;
 const ELEVATED_TIMEOUT_MILLISECONDS: u32 = 60_000;
 const TIMEOUT_RANGE: (u32, u32) = (5_000, 120_000);
-
-/// The keys that place a window or wait for one, read and not acted on.
-const WINDOW_KEYS: [&str; 12] = [
-    "wait",
-    "if_open",
-    "screen",
-    "zone",
-    "rect",
-    "state",
-    "match_process",
-    "match_process_path",
-    "match_aumid",
-    "match_class",
-    "match_explorer_folder",
-    "title_rule",
-];
 
 /// The Hexway actions that cannot be undone: they always confirm first.
 const DESTRUCTIVE_ACTIONS: [&str; 3] = ["sign_out", "restart", "shut_down"];
@@ -82,6 +67,38 @@ impl Runnable {
                 matches!(target, TileTarget::Path(_) | TileTarget::Url(_))
             }
             Runnable::Run { .. } => true,
+            Runnable::Action(_) | Runnable::Search(_) => false,
+        }
+    }
+
+    /// Whether it passes arguments: an app or a program started with them
+    /// may be asked for something new, so it never just reuses a window.
+    pub fn has_arguments(&self) -> bool {
+        match self {
+            Runnable::Open { arguments, .. } | Runnable::Run { arguments, .. } => {
+                !arguments.is_empty()
+            }
+            Runnable::Action(_) | Runnable::Search(_) => false,
+        }
+    }
+
+    /// Whether a window can come of running it at all.
+    pub fn opens_window(&self) -> bool {
+        match self {
+            Runnable::Open { .. } => true,
+            Runnable::Run { window, .. } => *window != RunWindow::Hidden,
+            Runnable::Action(_) | Runnable::Search(_) => false,
+        }
+    }
+
+    /// Whether a step running it waits for its window when `wait` is not
+    /// written: an app or a path opened, a program run in sight.
+    pub fn waits_for_window_by_default(&self) -> bool {
+        match self {
+            Runnable::Open { target, .. } => {
+                matches!(target, TileTarget::App(_) | TileTarget::Path(_))
+            }
+            Runnable::Run { window, .. } => *window != RunWindow::Hidden,
             Runnable::Action(_) | Runnable::Search(_) => false,
         }
     }
@@ -164,8 +181,11 @@ pub enum StepRun {
     Do(Runnable),
     /// The quick command with this id.
     Command(String),
-    /// A fixed pause, in milliseconds.
+    /// A fixed pause, in milliseconds; with `wait = window`, a pause until a
+    /// window appears.
     Wait(u32),
+    /// Bring the hive with this id forward.
+    Hive(String),
 }
 
 /// One routine step, as it runs.
@@ -178,9 +198,11 @@ pub struct RoutineStep {
     pub timeout_milliseconds: u32,
     /// It asks before the routine runs.
     pub ask_first: bool,
-    /// It sets keys that place or wait for a window, which this build reads
-    /// but does not act on.
-    pub places_window: bool,
+    /// Its window keys as written; what it runs decides whether it waits.
+    pub window: WindowKeys,
+    /// The hive member it rebuilds, `hive_member.<hive>.<member>` in lower
+    /// case.
+    pub member: Option<String>,
 }
 
 // ###########
@@ -222,8 +244,13 @@ pub(in crate::config) fn flag(section: &IniSection, key: &str) -> bool {
     non_empty_value(section, key).is_some_and(|value| parse_bool(&value) == Ok(true))
 }
 
-/// A step that the checks passed, with what it runs.
-pub(in crate::config) fn step_of(section: &IniSection, id: &str, run: StepRun) -> RoutineStep {
+/// A step that the checks passed, with what it runs and its window keys.
+pub(in crate::config) fn step_of(
+    section: &IniSection,
+    id: &str,
+    run: StepRun,
+    window: WindowKeys,
+) -> RoutineStep {
     let on_failure =
         match non_empty_value(section, "on_failure").map(|value| value.to_ascii_lowercase()) {
             Some(value) if value == "skip" => OnFailure::Skip,
@@ -241,19 +268,15 @@ pub(in crate::config) fn step_of(section: &IniSection, id: &str, run: StepRun) -
         .map_or(default, |value| {
             value.clamp(TIMEOUT_RANGE.0, TIMEOUT_RANGE.1)
         });
-    let places_window = section.entries().iter().any(|entry| {
-        WINDOW_KEYS
-            .iter()
-            .any(|key| entry.key.eq_ignore_ascii_case(key))
-            || entry.key.eq_ignore_ascii_case("title")
-    });
     RoutineStep {
         id: id.to_owned(),
         run,
         on_failure,
         timeout_milliseconds,
         ask_first: flag(section, "ask_first"),
-        places_window,
+        window,
+        member: non_empty_value(section, "member")
+            .and_then(|member| super::names::parse_member(&member).ok()),
     }
 }
 

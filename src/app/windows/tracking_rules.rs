@@ -1,10 +1,15 @@
 //! The window tracking's rules, apart from any window: how a batch of changes
 //! repaints the lists (a title alone waits for a trailing timer, so a window
 //! rewriting its title many times a second costs a few frames, not one each),
-//! and how often a Store frame whose app is not known yet is asked again.
+//! how often a Store frame whose app is not known yet is asked again, and
+//! which foreground changes name another process's window.
 
 // -- Std Imports --
-use std::time::Duration;
+use std::time::{Duration, Instant};
+
+// -- Crate Imports --
+use super::model::WindowModel;
+use crate::platform::WindowReading;
 
 /// The first and second retry of a Store frame's facts; there is no third.
 const RETRY_WAITS: [Duration; 2] = [Duration::from_millis(500), Duration::from_secs(2)];
@@ -64,6 +69,46 @@ pub(in crate::app) fn retry_wait(attempt: u8) -> Option<Duration> {
 // # Tests #
 // #########
 
+/// How long a drag is believed without word that it ended: a lost end event
+/// never leaves a window counted as moving for good.
+pub(in crate::app) const MOVING_LIMIT: Duration = Duration::from_secs(10);
+
+/// Whether the window with `bits` is being dragged at `now`, by `moving`
+/// (each with when its drag began); drags older than the limit are dropped.
+pub(in crate::app) fn still_moving(
+    moving: &mut Vec<(isize, Instant)>,
+    bits: isize,
+    now: Instant,
+) -> bool {
+    moving.retain(|(_, began)| now.saturating_duration_since(*began) < MOVING_LIMIT);
+    moving.iter().any(|(window, _)| *window == bits)
+}
+
+/// Whether `reading` differs from what `model` knows of its window by its
+/// title alone.
+pub(in crate::app) fn is_title_only_change(model: &WindowModel, reading: &WindowReading) -> bool {
+    model.entry_of(reading.window).is_some_and(|entry| {
+        entry.reading.title != reading.title
+            && WindowReading {
+                title: reading.title.clone(),
+                ..entry.reading.clone()
+            } == *reading
+    })
+}
+
+/// The windows that came forward, without Hexway's own and without "no
+/// window": neither a surface of ours in front nor an activation of nothing
+/// replaces the last foreign window in front.
+pub(in crate::app) fn foreign_foreground(
+    foreground: Vec<isize>,
+    is_ours: impl Fn(isize) -> bool,
+) -> Vec<isize> {
+    foreground
+        .into_iter()
+        .filter(|bits| *bits != 0 && !is_ours(*bits))
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::{ListChanges, Repaint, retry_wait};
@@ -90,5 +135,20 @@ mod tests {
         assert_eq!(retry_wait(1), Some(Duration::from_millis(500)));
         assert_eq!(retry_wait(2), Some(Duration::from_secs(2)));
         assert_eq!(retry_wait(3), None);
+    }
+
+    #[test]
+    fn a_drag_with_no_end_stops_counting_after_the_limit() {
+        use super::{MOVING_LIMIT, still_moving};
+        use std::time::{Duration, Instant};
+        let began = Instant::now();
+        let mut moving = vec![(7, began), (8, began + Duration::from_secs(5))];
+        assert!(still_moving(&mut moving, 7, began + Duration::from_secs(1)));
+        assert!(
+            !still_moving(&mut moving, 7, began + MOVING_LIMIT),
+            "the end was lost"
+        );
+        assert_eq!(moving.len(), 1, "the stale drag is cleared");
+        assert!(still_moving(&mut moving, 8, began + MOVING_LIMIT));
     }
 }

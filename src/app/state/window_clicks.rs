@@ -14,8 +14,8 @@ use std::time::Instant;
 // -- Crate Imports --
 use super::AppState;
 use crate::app::windows::clicks::{
-    ButtonState, ClickAct, ClickInput, ClickStep, PressActive, PressSample, click_active,
-    click_steps, decide_click,
+    ButtonState, ClickAct, ClickButton, ClickInput, ClickStep, PressActive, PressSample,
+    click_active, click_steps, decide_click,
 };
 use crate::app::windows::grouping::ListSlot;
 use crate::app::windows::request_follow::ArrangeAct;
@@ -72,6 +72,14 @@ impl AppState {
                 return;
             }
             WindowButtonHit::Slot(key) => key,
+            WindowButtonHit::Child { slot, window } if input.button == ClickButton::Primary => {
+                self.on_window_row_click(bar, slot, window);
+                return;
+            }
+            WindowButtonHit::Child { slot, .. } | WindowButtonHit::NewWindow(slot) => {
+                self.on_new_window_row_click(bar, slot);
+                return;
+            }
         };
         let Some(slot) = self.slot_on(bar, key) else {
             return;
@@ -117,6 +125,10 @@ impl AppState {
                 }
                 ClickStep::Act(ClickAct::Activate(_) | ClickAct::Nothing) => {}
             }
+        }
+        // A preview the click did not hold goes with the click.
+        if self.preview_showing().is_some() {
+            self.close_flyout(false);
         }
     }
 

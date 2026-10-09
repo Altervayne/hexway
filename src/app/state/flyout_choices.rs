@@ -1,12 +1,13 @@
 //! What the window list surface's choices do, and the open surface following
-//! what it shows. Choosing a window activates it first, then the surface
-//! hides; a window closed from a row asks it to close and the picker drops its
-//! row once it has gone; a menu's close rows close the windows the menu
-//! showed, and only those still alive; a menu whose windows changed, or a
-//! surface whose bar is gone, closes.
+//! what it shows (`refresh_of` decides how). Choosing a window activates it
+//! first, then the surface hides; a window closed from a row asks it to close
+//! and the picker drops its row once it has gone; a menu's close rows close
+//! the windows the menu showed, and only those still alive; a menu whose
+//! windows changed, or a surface whose bar is gone, closes.
 
 // -- Crate Imports --
 use super::AppState;
+use crate::app::windows::flyout_refresh::{Refresh, SlotState, refresh_of};
 use crate::app::windows::grouping::ListSlot;
 use crate::app::windows::request_follow::ArrangeAct;
 use crate::platform::ForeignWindow;
@@ -16,7 +17,8 @@ impl AppState {
     /// The open surface follows what it shows: the picker drops a window
     /// that closed and moves its mark on, closing with the last one; the
     /// overflow list follows the bar; a menu closes when its app's windows are
-    /// no longer the ones it showed; any surface closes with its bar.
+    /// no longer the ones it showed; a pin's tip stays until the pin has a
+    /// window; any surface closes with its bar.
     pub(super) fn refresh_open_flyout(&mut self) {
         let (Some((bar, hit)), true) = (self.flyout.opened_for, self.flyout.visible) else {
             return;
@@ -25,21 +27,26 @@ impl AppState {
             self.close_flyout(true);
             return;
         }
-        let Some(kind) = self.flyout.flyout.as_ref().map(WindowFlyout::kind) else {
+        let Some(flyout) = self.flyout.flyout.as_ref() else {
             return;
         };
-        let slot = match hit {
-            WindowButtonHit::Slot(key) => self.slot_on(bar, key),
-            WindowButtonHit::Overflow => None,
-        };
-        let rows = match (kind, slot) {
-            (FlyoutKind::Picker, Some(slot)) if !slot.windows.is_empty() => {
-                self.picker_rows(bar, &slot)
-            }
-            (FlyoutKind::Overflow, _) => self.overflow_rows(bar),
-            (FlyoutKind::Menu, Some(slot)) => {
-                let now: Vec<ForeignWindow> = slot
-                    .windows
+        let refresh = refresh_of(flyout.kind(), hit, flyout.slot(), |key| {
+            self.slot_on(bar, key).map(|slot| SlotState {
+                windows: slot.windows.len(),
+                pinned: slot.pin.is_some(),
+            })
+        });
+        let rows = match refresh {
+            Refresh::PickerRows(key) => match self.slot_on(bar, key) {
+                Some(slot) => self.picker_rows(bar, &slot),
+                None => Vec::new(),
+            },
+            Refresh::OverflowRows => self.overflow_rows(bar),
+            Refresh::CheckMenu(key) => {
+                let now: Vec<ForeignWindow> = self
+                    .slot_on(bar, key)
+                    .map(|slot| slot.windows)
+                    .unwrap_or_default()
                     .iter()
                     .filter_map(|bits| self.windows.model.entry(*bits))
                     .map(|entry| entry.window())
@@ -49,7 +56,8 @@ impl AppState {
                 }
                 return;
             }
-            _ => Vec::new(),
+            Refresh::Keep => return,
+            Refresh::Close => Vec::new(),
         };
         if rows.is_empty() {
             self.close_flyout(true);
@@ -67,17 +75,20 @@ impl AppState {
             return;
         };
         let slot = match hit {
-            WindowButtonHit::Slot(key) => self.slot_on(bar, key),
+            WindowButtonHit::Slot(key)
+            | WindowButtonHit::Child { slot: key, .. }
+            | WindowButtonHit::NewWindow(key) => self.slot_on(bar, key),
             WindowButtonHit::Overflow => None,
         };
         match choice {
             FlyoutChoice::Window(id) => {
-                self.activate_window(id as isize, slot.as_ref().map(|slot| slot.key));
+                if self.shown_window(id).is_some() {
+                    self.activate_window(id as isize, slot.as_ref().map(|slot| slot.key));
+                }
                 self.close_flyout(false);
             }
             FlyoutChoice::CloseWindow(id) => {
-                if let Some(entry) = self.windows.model.entry(id as isize) {
-                    let window = entry.window();
+                if let Some(window) = self.shown_window(id) {
                     self.arrange(window, ArrangeAct::Close);
                 }
             }
@@ -98,7 +109,8 @@ impl AppState {
                     _ => {
                         let rows = self.picker_rows(bar, &slot);
                         let style = self.settings.effective.look.start_style;
-                        let flyout = WindowFlyout::new(FlyoutKind::Picker, rows, style, None);
+                        let flyout =
+                            WindowFlyout::new(FlyoutKind::Picker, rows, style, None).for_slot(key);
                         self.flyout.flyout = Some(flyout);
                         self.flyout.return_to = return_to;
                         self.place_and_draw_flyout();
@@ -134,6 +146,10 @@ impl AppState {
             MenuAction::UnpinFromBar => {
                 self.close_flyout(true);
                 self.unpin_slot(slot);
+            }
+            MenuAction::PinToStart => {
+                self.close_flyout(true);
+                self.pin_slot_to_start(slot);
             }
             MenuAction::CloseWindow | MenuAction::CloseAll => {
                 let windows = self.flyout.captured.to_close(ForeignWindow::is_alive);

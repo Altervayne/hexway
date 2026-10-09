@@ -75,6 +75,19 @@ pub(super) const STARTING_TIMER: TimerId = TimerId(14);
 /// The one-shot end of the wait for a window to answer a minimize or close.
 pub(super) const REQUEST_ANSWER_TIMER: TimerId = TimerId(15);
 
+/// The one-shot second look at placed windows.
+pub(super) const SETTLE_TIMER: TimerId = TimerId(16);
+
+/// The one-shot end of a hover's rest before a preview, of the wait before a
+/// preview the pointer left goes, and of a preview's arrival or fade.
+pub(super) const PREVIEW_SHOW_TIMER: TimerId = TimerId(17);
+pub(super) const PREVIEW_HIDE_TIMER: TimerId = TimerId(18);
+pub(super) const FLYOUT_MOTION_TIMER: TimerId = TimerId(19);
+
+/// The one-shot end of dragged buttons' flight home, and how long it takes.
+pub(super) const DRAG_FLIGHT_TIMER: TimerId = TimerId(20);
+pub(super) const DRAG_FLIGHT: Duration = Duration::from_millis(200);
+
 /// The local time as the bars read it.
 pub(super) fn clock_reading() -> ClockReading {
     let time = current_local_time();
@@ -125,6 +138,16 @@ pub(super) enum TimerTick {
     Starting,
     /// A minimize or close may have gone unanswered.
     RequestAnswer,
+    /// Placed windows are due a second look.
+    Settle,
+    /// A hover rested long enough for a preview.
+    PreviewShow,
+    /// A preview the pointer left may go.
+    PreviewHide,
+    /// A preview finished arriving or fading.
+    FlyoutMotion,
+    /// Dragged buttons finished flying home.
+    DragFlight,
     /// No timer of ours: an unknown id, or a tick on a window other than the
     /// host. It is ignored.
     Unrecognized,
@@ -152,70 +175,11 @@ pub(super) fn route_timer_tick(fired_on_host: bool, timer: TimerId) -> TimerTick
         FACTS_RETRY_TIMER => TimerTick::FactsRetry,
         STARTING_TIMER => TimerTick::Starting,
         REQUEST_ANSWER_TIMER => TimerTick::RequestAnswer,
+        SETTLE_TIMER => TimerTick::Settle,
+        PREVIEW_SHOW_TIMER => TimerTick::PreviewShow,
+        PREVIEW_HIDE_TIMER => TimerTick::PreviewHide,
+        FLYOUT_MOTION_TIMER => TimerTick::FlyoutMotion,
+        DRAG_FLIGHT_TIMER => TimerTick::DragFlight,
         _ => TimerTick::Unrecognized,
-    }
-}
-
-// #########
-// # Tests #
-// #########
-
-#[cfg(test)]
-mod tests {
-    use super::{
-        APPS_SETTLE_TIMER, ARRANGER_WATCHDOG_TIMER, CLOCK_TIMER, FACTS_RETRY_TIMER,
-        FLYOUT_DEADLINE_TIMER, LABEL_TIMER, RENDER_RECOVERY_TIMER, REQUEST_ANSWER_TIMER,
-        ROUTINE_TIMER, SHELL_RENEWAL_RETRY_TIMER, START_CLOSE_TIMER, START_DEADLINE_TIMER,
-        STARTING_TIMER, TOPOLOGY_SETTLE_TIMER, TimerTick, WINDOW_FACTS_TIMER, route_timer_tick,
-    };
-    use crate::platform::TimerId;
-
-    /// Every timer id with the work it routes to on the host.
-    const HOST_TIMERS: [(TimerId, TimerTick); 15] = [
-        (CLOCK_TIMER, TimerTick::Clock),
-        (SHELL_RENEWAL_RETRY_TIMER, TimerTick::ShellRenewalRetry),
-        (TOPOLOGY_SETTLE_TIMER, TimerTick::TopologySettled),
-        (RENDER_RECOVERY_TIMER, TimerTick::RenderRecovery),
-        (START_CLOSE_TIMER, TimerTick::StartClosed),
-        (START_DEADLINE_TIMER, TimerTick::StartDeadline),
-        (APPS_SETTLE_TIMER, TimerTick::AppsSettled),
-        (ROUTINE_TIMER, TimerTick::Routine),
-        (WINDOW_FACTS_TIMER, TimerTick::WindowFacts),
-        (ARRANGER_WATCHDOG_TIMER, TimerTick::ArrangerWatchdog),
-        (FLYOUT_DEADLINE_TIMER, TimerTick::FlyoutDeadline),
-        (LABEL_TIMER, TimerTick::Label),
-        (FACTS_RETRY_TIMER, TimerTick::FactsRetry),
-        (STARTING_TIMER, TimerTick::Starting),
-        (REQUEST_ANSWER_TIMER, TimerTick::RequestAnswer),
-    ];
-
-    #[test]
-    fn the_clock_timer_on_the_host_is_a_clock_tick() {
-        assert_eq!(route_timer_tick(true, CLOCK_TIMER), TimerTick::Clock);
-    }
-
-    #[test]
-    fn every_host_timer_routes_to_its_own_work() {
-        for (timer, tick) in HOST_TIMERS {
-            assert_eq!(route_timer_tick(true, timer), tick);
-        }
-    }
-
-    #[test]
-    fn a_host_timer_id_on_another_window_is_ignored() {
-        for (timer, _) in HOST_TIMERS {
-            assert_eq!(route_timer_tick(false, timer), TimerTick::Unrecognized);
-        }
-    }
-
-    #[test]
-    fn an_unknown_id_on_the_host_is_ignored() {
-        let highest = HOST_TIMERS
-            .iter()
-            .map(|(timer, _)| timer.0)
-            .max()
-            .unwrap_or(0);
-        let unknown = TimerId(highest + 1);
-        assert_eq!(route_timer_tick(true, unknown), TimerTick::Unrecognized);
     }
 }

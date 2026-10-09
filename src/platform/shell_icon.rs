@@ -88,6 +88,14 @@ pub fn shell_icon(source: &IconSource, pixels: u32, pass: IconPass) -> IconResul
 /// A bitmap's pixels as premultiplied BGRA, top row first. The bitmap is
 /// deleted, whatever happens.
 fn bitmap_pixels(bitmap: HBITMAP) -> Option<ImagePixels> {
+    let (width, height, mut bytes) = bitmap_bytes(bitmap)?;
+    to_premultiplied(&mut bytes);
+    ImagePixels::new(width, height, bytes)
+}
+
+/// A bitmap's width, height and BGRA bytes at 32 bits a pixel, top row first,
+/// as the bitmap holds them. The bitmap is deleted, whatever happens.
+pub(in crate::platform) fn bitmap_bytes(bitmap: HBITMAP) -> Option<(u32, u32, Vec<u8>)> {
     let object = HGDIOBJ(bitmap.0);
     let mut header = BITMAP::default();
     // SAFETY: reads the bitmap's description into a value of its size.
@@ -136,7 +144,6 @@ fn bitmap_pixels(bitmap: HBITMAP) -> Option<ImagePixels> {
     unsafe {
         let _ = DeleteObject(object);
     }
-    let mut bytes = pixels.flatten()?;
-    to_premultiplied(&mut bytes);
-    ImagePixels::new(width as u32, height as u32, bytes)
+    let bytes = pixels.flatten()?;
+    Some((width as u32, height as u32, bytes))
 }

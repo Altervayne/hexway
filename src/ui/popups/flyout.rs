@@ -1,14 +1,18 @@
-//! A window list surface's state: its rows, the one mark that the pointer and
+//! A window list surface's state: its rows, shown as a list or, for a few
+//! windows, as cards with live previews; the one mark that the pointer and
 //! the keys share, the press in flight, the scroll, and the inline confirm a
-//! "Close all" row opens in place. Input folds into it and comes back as what
-//! the application should do: switch to a window, close one, launch again,
-//! run a menu action, or close the surface. Esc closes; a confirm arms only
-//! after 300 ms and after the Enter that opened it is up.
+//! "Close all" row opens in place; a preview is the same surface, not yet
+//! held (`preview_mode`). Input folds into it and comes back as what the
+//! application should do: switch to a window, close one, launch again, run a
+//! menu action, or close the surface. Esc closes; a confirm arms only after
+//! 300 ms and after the Enter that opened it is up.
 
 // -- Std Imports --
 use std::time::Instant;
 
 // -- Crate Imports --
+use super::cards::{CardLayout, cards_panel, close_of};
+use super::preview_mode::FlyoutMode;
 use super::rows::{FlyoutRow, MenuAction, ROW, panel_height, row_boxes, scrolling_rows};
 use crate::config::BarStyle;
 use crate::render::{LogicalPoint, LogicalRect, LogicalSize};
@@ -27,6 +31,8 @@ pub enum FlyoutKind {
     Menu,
     /// The slots that did not fit the bar.
     Overflow,
+    /// A pinned app's name, for a button that does not draw it.
+    Tip,
 }
 
 impl FlyoutKind {
@@ -34,6 +40,7 @@ impl FlyoutKind {
         match self {
             FlyoutKind::Menu => 240.0,
             FlyoutKind::Picker | FlyoutKind::Overflow => 280.0,
+            FlyoutKind::Tip => super::preview_mode::TIP_WIDEST,
         }
     }
 }
@@ -107,6 +114,15 @@ pub struct WindowFlyout {
     pub(super) confirm: Option<RowConfirm>,
     pub(super) style: BarStyle,
     pub(super) press: Option<Press>,
+    /// Its windows show as cards, so laid out.
+    pub(super) cards: Option<CardLayout>,
+    /// A preview, or held with the focus.
+    pub(super) mode: FlyoutMode,
+    /// The slot whose windows a picker shows, when it is not the button it
+    /// was opened from (a picker opened from the overflow list).
+    pub(super) slot: Option<u64>,
+    /// Each previewed window's visible size in DIPs, by its id.
+    pub(super) sources: Vec<(u64, LogicalSize)>,
 }
 
 impl WindowFlyout {
@@ -127,6 +143,10 @@ impl WindowFlyout {
             confirm: None,
             style,
             press: None,
+            cards: None,
+            mode: FlyoutMode::Held,
+            slot: None,
+            sources: Vec::new(),
         };
         flyout.selected = start_on
             .filter(|index| {
@@ -142,6 +162,21 @@ impl WindowFlyout {
 
     pub fn kind(&self) -> FlyoutKind {
         self.kind
+    }
+
+    pub fn rows(&self) -> &[FlyoutRow] {
+        &self.rows
+    }
+
+    /// A picker of the windows of the slot `key`, opened from elsewhere.
+    pub fn for_slot(mut self, key: u64) -> WindowFlyout {
+        self.slot = Some(key);
+        self
+    }
+
+    /// The slot a picker opened from elsewhere shows.
+    pub fn slot(&self) -> Option<u64> {
+        self.slot
     }
 
     /// New rows, as windows came and went or retitled: the mark, a press in
@@ -173,25 +208,40 @@ impl WindowFlyout {
         self.scroll = self
             .scroll
             .min(scrolling_rows(&self.rows).saturating_sub(1));
+        self.keep_card_limit();
         self.reveal_selected();
     }
 
     /// The window's size: the panel and its shadow margin.
     pub fn size(&self) -> LogicalSize {
+        let panel = self.panel_size();
         LogicalSize {
-            width: self.kind.width() + MARGIN * 2.0,
-            height: self.panel_height() + MARGIN * 2.0,
+            width: panel.width + MARGIN * 2.0,
+            height: panel.height + MARGIN * 2.0,
         }
     }
 
-    pub(super) fn panel_height(&self) -> f32 {
-        panel_height(&self.boxes())
+    pub(super) fn panel_size(&self) -> LogicalSize {
+        match self.cards {
+            Some(layout) => cards_panel(self.window_count(), layout),
+            None => LogicalSize {
+                width: self.panel_width(),
+                height: panel_height(&self.list_boxes()),
+            },
+        }
     }
 
     /// Each shown row's index and box, in window DIPs.
     pub(super) fn boxes(&self) -> Vec<(usize, LogicalRect)> {
+        match self.cards {
+            Some(layout) => self.card_boxes(layout),
+            None => self.list_boxes(),
+        }
+    }
+
+    fn list_boxes(&self) -> Vec<(usize, LogicalRect)> {
         let confirming = self.confirm.as_ref().map(|confirm| confirm.row);
-        row_boxes(&self.rows, self.kind.width(), self.scroll, confirming)
+        row_boxes(&self.rows, self.panel_width(), self.scroll, confirming)
             .into_iter()
             .map(|(index, rect)| {
                 (
@@ -225,37 +275,14 @@ impl WindowFlyout {
                 ..rect
             };
             rect.contains(position).then(|| {
+                let close = match self.cards {
+                    Some(_) => close_of(rect),
+                    None => Self::close_box(head),
+                };
                 let on_close = matches!(self.rows[index], FlyoutRow::Window { closable: true, .. })
-                    && Self::close_box(head).contains(position);
+                    && close.contains(position);
                 (index, on_close)
             })
         })
-    }
-
-    pub(super) fn next_selectable(&self, from: usize, step: isize) -> Option<usize> {
-        let mut index = from as isize;
-        while index >= 0 && (index as usize) < self.rows.len() {
-            if self.rows[index as usize].is_selectable() {
-                return Some(index as usize);
-            }
-            index += step;
-        }
-        None
-    }
-
-    /// Scroll so the marked row shows.
-    pub(super) fn reveal_selected(&mut self) {
-        let Some(selected) = self.selected else {
-            return;
-        };
-        let position = self.rows[..selected]
-            .iter()
-            .filter(|row| matches!(row, FlyoutRow::Window { .. } | FlyoutRow::App { .. }))
-            .count();
-        if position < self.scroll {
-            self.scroll = position;
-        } else if position >= self.scroll + super::rows::MOST_ROWS_SHOWN {
-            self.scroll = position + 1 - super::rows::MOST_ROWS_SHOWN;
-        }
     }
 }

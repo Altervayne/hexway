@@ -16,24 +16,24 @@ mod widgets;
 // its resolved spec and Start from the settings, translates platform
 // key/pointer events into their ui-level input types, and draws both.
 pub use bar::{
-    Bar, BarPainter, BarSpec, PointerEvent, StartAnchor, WindowButtonHit, WindowListView,
-    WindowSlot, band_thickness,
+    Bar, BarPainter, BarSpec, PointerEvent, StartAnchor, WindowButtonHit, WindowChild,
+    WindowListView, WindowSlot, band_thickness,
 };
-pub use start::{
-    AskAnswer, AskLine, BandItem, CommandContent, CommandKind, PictureFit, RunAsk, StartCommand,
+pub use popups::{
+    CardLayout, FlyoutChoice, FlyoutKey, FlyoutKind, FlyoutOutcome, FlyoutPointer, FlyoutRow,
+    MenuAction, WindowFlyout,
+};
+pub use run_chip::{
+    RoutineProgress, RunChip, RunChipAction, RunChipMode, RunChipView, StationState,
 };
 pub use start::{
     AppList, IconOf, IconRequest, LIFT_MARGIN, Landing, Rendition, START_SIZE, Start, StartAction,
     StartActionEntry, StartApp, StartButton, StartContent, StartKey, StartKeyEvent, StartModifiers,
-    StartOutcome, StartPainter, StartPlacement, StartPointerEvent, StartRun, StartSeam, StartWindow, TileStatus,
-    draw_start_shadow, page_icon_requests,
+    StartOutcome, StartPainter, StartPlacement, StartPointerEvent, StartRun, StartSeam,
+    StartWindow, TileStatus, draw_start_shadow, page_icon_requests,
 };
-pub use popups::{
-    FlyoutChoice, FlyoutKey, FlyoutKind, FlyoutOutcome, FlyoutPointer, FlyoutRow, MenuAction,
-    WindowFlyout,
-};
-pub use run_chip::{
-    RoutineProgress, RunChip, RunChipAction, RunChipMode, RunChipView, StationState,
+pub use start::{
+    AskAnswer, AskLine, BandItem, CommandContent, CommandKind, PictureFit, RunAsk, StartCommand,
 };
 pub use widget::{QuickAction, WidgetAction};
 pub use widgets::ClockReading;

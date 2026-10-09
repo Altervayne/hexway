@@ -37,12 +37,36 @@ impl AppState {
         let Some(routine) = records.routines().iter().find(|routine| routine.id == id) else {
             return;
         };
+        let (routine, commands) = (routine.clone(), records.commands().to_vec());
+        if self.waits_for_apps(&routine, &commands) {
+            self.after_runner_input(Vec::new());
+            return;
+        }
+        self.start_routine_now(id);
+    }
+
+    /// Start the routine with `id` with what is known now.
+    pub(super) fn start_routine_now(&mut self, id: &str) {
+        let records = self.settings.session.store().start();
+        let Some(routine) = records.routines().iter().find(|routine| routine.id == id) else {
+            return;
+        };
         let apps = &self.apps;
-        let Some(plan) = plan_of(routine, records.commands(), &|name| apps.app_name(name)) else {
+        let list = apps.list();
+        let Some(plan) = plan_of(routine, records.commands(), list, &|name| {
+            apps.app_name(name)
+        }) else {
             eprintln!("hexway: {} did not run: {UNUSABLE_STEP}", routine.name);
             return;
         };
         let now = Instant::now();
+        let held = self.runs.runner.is_starting(id);
+        if !self.runs.runner.is_running() {
+            self.begin_run_windows();
+        }
+        if held {
+            self.runs.apps_wait = None;
+        }
         let effects = self.runs.runner.start(plan, now).unwrap_or_default();
         self.after_runner_input(effects);
     }
@@ -109,6 +133,7 @@ impl AppState {
     /// The runner's timer fired.
     pub(super) fn on_routine_timer(&mut self) {
         self.host.handle().stop_timer(ROUTINE_TIMER);
+        self.start_routine_waiting_for_apps(false);
         let effects = self.runs.runner.tick(Instant::now());
         self.after_runner_input(effects);
     }
@@ -116,7 +141,11 @@ impl AppState {
     /// A chip button: Stop, Retry or Skip.
     pub(super) fn answer_run(&mut self, action: RunChipAction) {
         let answer = match action {
-            RunChipAction::Stop => Answer::Stop,
+            RunChipAction::Stop => {
+                // A run held for the apps list never starts once stopped.
+                self.runs.apps_wait = None;
+                Answer::Stop
+            }
             RunChipAction::Retry => Answer::Retry,
             RunChipAction::Skip => Answer::Skip,
             RunChipAction::Close => return,
@@ -152,6 +181,7 @@ impl AppState {
                         self.dispatch_action(WidgetAction::RunQuickAction(action));
                         next.extend(self.runs.runner.on_action_done(ticket, Instant::now()));
                     }
+                    window_effect => next.extend(self.on_window_effect(window_effect)),
                 }
             }
             pending = next;
@@ -169,7 +199,11 @@ impl AppState {
     fn arm_routine_timer(&mut self) {
         let now = Instant::now();
         let host = self.host.handle();
-        match self.runs.runner.next_wake(now) {
+        let wake = match (self.runs.runner.next_wake(now), self.apps_wait_due()) {
+            (Some(runner), Some(apps)) => Some(runner.min(apps)),
+            (runner, apps) => runner.or(apps),
+        };
+        match wake {
             Some(at) => {
                 let wait = at
                     .saturating_duration_since(now)

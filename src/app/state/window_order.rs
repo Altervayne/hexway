@@ -1,0 +1,61 @@
+//! A window button dragged to a new place on its bar. The new order holds in
+//! memory for the session, for that bar alone; when a pinned button moved,
+//! the pins' order is saved too, as one undoable edit of the bar's own
+//! history. Among pins the saved order always wins (`in_dragged_order`), so
+//! undoing a pin reorder is never hidden by the order kept in memory.
+
+// -- Crate Imports --
+use super::AppState;
+use crate::app::windows::grouping::pins_in_order;
+use crate::config::StoreOperation;
+use crate::platform::WindowHandle;
+
+impl AppState {
+    /// The order the slots of `bar` were dragged into, if any.
+    pub(super) fn dragged_order(&self, bar: WindowHandle) -> &[u64] {
+        self.windows
+            .order
+            .iter()
+            .find(|(handle, _)| *handle == bar)
+            .map_or(&[], |(_, order)| order.as_slice())
+    }
+
+    /// The slot `key` on `bar` was dropped at `index` of the order.
+    pub(super) fn reorder_slot(&mut self, bar: WindowHandle, key: u64, index: usize) {
+        let Some((_, slots)) = self
+            .windows
+            .slots_by_bar
+            .iter()
+            .find(|(handle, _)| *handle == bar)
+        else {
+            return;
+        };
+        let mut order: Vec<u64> = slots.iter().map(|slot| slot.key).collect();
+        let Some(from) = order.iter().position(|slot| *slot == key) else {
+            return;
+        };
+        let moved_pin = slots[from].pin.is_some();
+        order.remove(from);
+        order.insert(index.min(order.len()), key);
+        let pins = pins_in_order(&order, slots);
+        self.windows.order.retain(|(handle, _)| *handle != bar);
+        self.windows.order.push((bar, order));
+        let records = self.settings.session.store().pins().to_vec();
+        let reordered = pins.iter().enumerate().any(|(at, pin)| at != *pin);
+        if moved_pin && reordered {
+            let operations: Vec<StoreOperation> = pins
+                .iter()
+                .enumerate()
+                .filter_map(|(at, pin)| {
+                    records.get(*pin).map(|record| StoreOperation::SetKey {
+                        section: record.record_name(),
+                        key: "order".to_owned(),
+                        value: (at + 1).to_string(),
+                    })
+                })
+                .collect();
+            self.commit_bar_edit("Reorder pins", &operations);
+        }
+        self.refresh_window_lists();
+    }
+}

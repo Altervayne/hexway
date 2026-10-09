@@ -1,12 +1,13 @@
 //! Input for the window list surface: its pointer events, in its own DIPs, and
 //! the keys it takes while it has the focus, folded into the surface and acted
-//! on.
+//! on. The pointer over a preview keeps it up; leaving it starts its hide.
 
 // -- Crate Imports --
 use super::AppState;
+use super::timers::FLYOUT_DEADLINE_TIMER;
 use crate::platform::{Key, KeyEvent, MouseButton, MouseEvent};
 use crate::render::{DpiScale, LogicalPoint};
-use crate::ui::{FlyoutKey, FlyoutPointer};
+use crate::ui::{FlyoutKey, FlyoutOutcome, FlyoutPointer, WindowFlyout};
 
 impl AppState {
     /// A pointer event reached the surface.
@@ -19,6 +20,13 @@ impl AppState {
             x: scale.physical_to_logical(position.x),
             y: scale.physical_to_logical(position.y),
         };
+        match event {
+            MouseEvent::Moved { .. } if !self.flyout.preview.pointer_inside => {
+                self.note_preview_pointer(true);
+            }
+            MouseEvent::Exited => self.note_preview_pointer(false),
+            _ => {}
+        }
         let pointer = match event {
             MouseEvent::Moved { position } => FlyoutPointer::Moved(local(position)),
             MouseEvent::Exited | MouseEvent::CaptureLost => FlyoutPointer::Exited,
@@ -69,5 +77,49 @@ impl AppState {
         };
         let outcome = flyout.on_key(key);
         self.act_on_flyout_outcome(outcome);
+    }
+
+    /// Act on what the surface did with an input: repaint, wake for a
+    /// confirm, close, or run a choice.
+    pub(super) fn act_on_flyout_outcome(&mut self, outcome: FlyoutOutcome) {
+        if let Some(deadline) = outcome.deadline {
+            let wait = deadline.saturating_duration_since(std::time::Instant::now());
+            let _ = self
+                .host
+                .handle()
+                .start_interval_timer(FLYOUT_DEADLINE_TIMER, wait);
+        }
+        if outcome.dismiss {
+            self.close_flyout(true);
+            return;
+        }
+        if let Some(choice) = outcome.choice {
+            self.on_flyout_choice(choice);
+            return;
+        }
+        if outcome.redraw {
+            self.place_and_draw_flyout();
+        }
+    }
+
+    /// A confirm armed: show it.
+    pub(super) fn on_flyout_deadline(&mut self) {
+        self.host.handle().stop_timer(FLYOUT_DEADLINE_TIMER);
+        if self.flyout.visible {
+            self.place_and_draw_flyout();
+        }
+    }
+
+    /// The surface lost activation to something else: it closes and the
+    /// focus stays where that click put it.
+    pub(super) fn on_flyout_deactivated(&mut self) {
+        let held = self
+            .flyout
+            .flyout
+            .as_ref()
+            .is_some_and(WindowFlyout::is_held);
+        if self.flyout.visible && held && !self.flyout.handle.is_foreground() {
+            self.close_flyout(false);
+        }
     }
 }

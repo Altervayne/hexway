@@ -1,5 +1,6 @@
 //! What the imagery worker does, off the UI thread: a shell icon at an exact
-//! size, a tile's own picture decoded for the exact box it fills, and a
+//! size, another app's window's own icon (asking the window, under a short
+//! timeout), a tile's own picture decoded for the exact box it fills, and a
 //! picked picture imported into the images folder (caps checked, shrunk,
 //! encoded as PNG, then written once under its content name). Only a stored
 //! picture's bare name is ever turned into a path, and only inside the images
@@ -12,8 +13,8 @@ use std::sync::atomic::AtomicBool;
 // -- Crate Imports --
 use crate::config::{image_file, store_image};
 use crate::platform::{
-    IconPass, IconResult, IconSource, PictureFit, PictureRefusal, decode_picture, import_picture,
-    shell_icon,
+    ForeignWindow, IconPass, IconResult, IconSource, PictureFit, PictureRefusal, decode_picture,
+    import_picture, shell_icon, window_icon,
 };
 use crate::ui::{IconOf, PictureFit as ShownFit};
 
@@ -24,6 +25,8 @@ pub(in crate::app) enum ImageryWork {
         pixels: u32,
         pass: IconPass,
     },
+    /// A window's own icon.
+    WindowIcon { window: ForeignWindow, pixels: u32 },
     /// A stored picture, for a box of exactly this many pixels.
     Picture {
         path: PathBuf,
@@ -64,6 +67,9 @@ pub(in crate::app) fn serve(job: ImageryJob, _: &AtomicBool) -> ImageryOutcome {
             pixels,
             pass,
         } => ImageryResult::Pixels(shell_icon(source, *pixels, *pass)),
+        ImageryWork::WindowIcon { window, pixels } => {
+            ImageryResult::Pixels(window_icon(*window, *pixels))
+        }
         ImageryWork::Picture { path, size, fit } => {
             ImageryResult::Pixels(match decode_picture(path, *size, *fit) {
                 Ok(pixels) => IconResult::Pixels(pixels),
@@ -87,13 +93,19 @@ pub(in crate::app) fn serve(job: ImageryJob, _: &AtomicBool) -> ImageryOutcome {
 }
 
 /// The work an icon request asks for, or `None` for a picture with no folder
-/// or with a name that is not one.
+/// or with a name that is not one, or a window no longer there. `window_of`
+/// finds a tracked window by its handle bits and process.
 pub(in crate::app) fn work_of(
     of: &IconOf,
     pixels: u32,
     images_folder: Option<&PathBuf>,
+    window_of: &dyn Fn(isize, u32) -> Option<ForeignWindow>,
 ) -> Option<ImageryWork> {
     Some(match of {
+        IconOf::Window { bits, process_id } => ImageryWork::WindowIcon {
+            window: window_of(*bits, *process_id)?,
+            pixels,
+        },
         IconOf::App(name) => ImageryWork::Icon {
             source: IconSource::App(name.clone()),
             pixels,

@@ -1,20 +1,22 @@
 //! Moving a run along: a step begins (a launch or an action goes out with a
-//! new attempt's ticket, a wait starts, or a step that cannot run fails), a
-//! step goes through, a step fails and pauses, skips or stops as it says, and
-//! a run ends where it is, saying what stays open.
+//! new attempt's ticket, a wait starts, a window step first asks whether its
+//! app is open, or a step that cannot run fails), a step goes through, a step
+//! fails and pauses, skips or stops as it says, and a run ends where it is,
+//! saying what stays open.
 
 // -- Std Imports --
 use std::time::Instant;
 
 // -- Crate Imports --
+use super::window_steps::{done, launch_effects};
 use super::{
-    DONE_SHOWN_FOR, ENDED_SHOWN_FOR, Effect, Phase, RoutineRunner, StepWork, Ticket, chip_text,
+    DONE_SHOWN_FOR, ENDED_SHOWN_FOR, Effect, Phase, RoutineRunner, StepWork, Ticket, WindowWork,
+    chip_text,
 };
 use crate::config::OnFailure;
 use crate::ui::StationState;
 
 impl RoutineRunner {
-
     /// Whether `ticket` is the current attempt and the step is in a phase
     /// `expected` accepts.
     pub(super) fn is_current(&self, ticket: Ticket, expected: impl Fn(&Phase) -> bool) -> bool {
@@ -38,49 +40,55 @@ impl RoutineRunner {
             return Vec::new();
         };
         let Some(step) = run.plan.steps.get(run.index).cloned() else {
-            let placed_any = run.plan.steps.iter().any(|step| step.places_window);
-            let line = if placed_any {
-                "Done; windows were not placed (this version opens them only)".to_owned()
-            } else {
-                "Done".to_owned()
-            };
+            let (line, finish) = done(run);
             run.phase = Phase::Ended {
                 line,
                 failed: false,
                 until: now + DONE_SHOWN_FOR,
             };
-            return Vec::new();
+            return finish.map(Effect::FinishOn).into_iter().collect();
         };
         run.ticket.attempt = attempt;
         run.early_exit = None;
+        run.early_window = None;
+        run.open_existed = false;
         run.step_started = now;
         run.stations[run.index] = StationState::Running;
         let ticket = run.ticket;
-        match step.work {
-            StepWork::Launch {
-                request,
-                watch_exit,
-            } => {
-                run.phase = Phase::Launching;
-                vec![Effect::Launch {
+        let window = step.window.as_ref();
+        let asks_first = window.is_some_and(WindowWork::asks_what_is_open);
+        match &step.work {
+            StepWork::Launch { .. } if asks_first => {
+                run.phase = Phase::FindingOpen;
+                vec![Effect::FindOpen {
                     ticket,
-                    label: step.label,
-                    request,
-                    watch_exit,
-                    timeout: step.timeout,
+                    matcher: window
+                        .map(|window| window.matcher.clone())
+                        .unwrap_or_default(),
                 }]
+            }
+            StepWork::Launch { .. } => {
+                run.phase = Phase::Launching;
+                launch_effects(&step, ticket)
+            }
+            StepWork::Wait(_) if window.is_some() => {
+                run.phase = Phase::WaitingWindow;
+                launch_effects(&step, ticket)
             }
             StepWork::Action(action) => {
                 run.phase = Phase::Launching;
-                vec![Effect::Action { ticket, action }]
+                vec![Effect::Action {
+                    ticket,
+                    action: *action,
+                }]
             }
             StepWork::Wait(duration) => {
                 run.phase = Phase::Waiting {
-                    until: now + duration,
+                    until: now + *duration,
                 };
                 Vec::new()
             }
-            StepWork::Unavailable(reason) => self.fail(reason, now),
+            StepWork::Unavailable(reason) => self.fail(reason.clone(), now),
         }
     }
 

@@ -20,24 +20,24 @@ impl WindowFlyout {
     pub fn wanted_icons(&self, scale: DpiScale) -> Vec<IconRequest> {
         let mut wanted: Vec<IconRequest> = Vec::new();
         for row in &self.rows {
-            let (icon, side) = match row {
-                FlyoutRow::Window { icon, .. } => (icon, 16.0),
-                FlyoutRow::App { icon, .. } => (icon, 24.0),
+            let (icons, side) = match row {
+                FlyoutRow::Window { own_icon, icon, .. } => ([own_icon, icon], 16.0),
+                FlyoutRow::App { icon, .. } => ([&None, icon], 24.0),
                 _ => continue,
             };
-            let Some(of) = icon else {
-                continue;
-            };
-            let pixels = scale.logical_to_physical(side).max(1) as u32;
-            let key = icon_key(of, pixels);
-            if !wanted.iter().any(|request| request.key == key) {
-                wanted.push(IconRequest {
-                    key,
-                    of: of.clone(),
-                    pixels,
-                });
+            for of in icons.into_iter().flatten() {
+                let pixels = scale.logical_to_physical(side).max(1) as u32;
+                let key = icon_key(of, pixels);
+                if !wanted.iter().any(|request| request.key == key) {
+                    wanted.push(IconRequest {
+                        key,
+                        of: of.clone(),
+                        pixels,
+                    });
+                }
             }
         }
+        self.wanted_card_icons(scale, &mut wanted);
         wanted
     }
 
@@ -50,6 +50,7 @@ impl WindowFlyout {
         head: LogicalRect,
     ) -> Result<(), RenderError> {
         let FlyoutRow::Window {
+            own_icon,
             icon,
             initial,
             title,
@@ -64,7 +65,8 @@ impl WindowFlyout {
         let marked = self.selected == Some(index);
         let middle = (head.top + head.bottom) / 2.0;
         let text_left = head.left + 8.0 + 16.0 + 12.0;
-        self.draw_icon(context, palette, icon.as_ref(), *initial, head, 16.0)?;
+        let icons = [own_icon.as_ref(), icon.as_ref()];
+        self.draw_icon(context, palette, &icons, *initial, head, 16.0)?;
         if *active {
             let rail = LogicalRect {
                 left: head.left,
@@ -157,7 +159,7 @@ impl WindowFlyout {
         if *attention {
             context.fill_shape(&self.plate(head, 6.0), Fill::Solid(palette.accent_open))?;
         }
-        self.draw_icon(context, palette, icon.as_ref(), *initial, head, 24.0)?;
+        self.draw_icon(context, palette, &[icon.as_ref()], *initial, head, 24.0)?;
         let count = windows.to_string();
         let count_width = context.measure_text(&count, TextStyle::Caption).width;
         let count_box = LogicalRect {
@@ -204,13 +206,13 @@ impl WindowFlyout {
         )
     }
 
-    /// A row's icon, one pixel to one pixel once the device holds it, else
-    /// its initial on a plate.
-    fn draw_icon(
+    /// A row's icon, one pixel to one pixel: the first of `icons` the device
+    /// holds, else its initial on a plate.
+    pub(super) fn draw_icon(
         &self,
         context: &mut RenderContext<'_>,
         palette: &Palette,
-        icon: Option<&IconOf>,
+        icons: &[Option<&IconOf>],
         initial: char,
         head: LogicalRect,
         side: f32,
@@ -222,8 +224,8 @@ impl WindowFlyout {
             right: head.left + 8.0 + side,
             bottom: middle + side / 2.0,
         };
-        if let Some(of) = icon {
-            let pixels = context.dpi_scale().logical_to_physical(side).max(1) as u32;
+        let pixels = context.dpi_scale().logical_to_physical(side).max(1) as u32;
+        for of in icons.iter().flatten() {
             if context.draw_image(icon_key(of, pixels), bounds, 1.0)? {
                 return Ok(());
             }

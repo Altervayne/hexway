@@ -37,6 +37,11 @@ pub enum StartProblem {
     PinTarget { value: String },
     /// A pin of a target an earlier pin already holds.
     DuplicatePin,
+    /// A step key that does nothing on this step: placement keys with
+    /// `wait = none`, or window keys on a step that opens no window.
+    StepKeyIgnored { key: String, why: &'static str },
+    /// A reference to a record the file does not hold.
+    Dangling { key: &'static str, value: String },
 }
 
 impl Display for StartProblem {
@@ -107,6 +112,13 @@ impl Display for StartProblem {
             StartProblem::DuplicatePin => write!(
                 formatter,
                 "pins a target an earlier pin already holds; not shown (kept in the file)"
+            ),
+            StartProblem::StepKeyIgnored { key, why } => {
+                write!(formatter, "{key} is ignored: {why} (kept in the file)")
+            }
+            StartProblem::Dangling { key, value } => write!(
+                formatter,
+                "{key} '{value}' names nothing in the file; it is ignored (kept in the file)"
             ),
         }
     }

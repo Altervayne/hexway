@@ -87,6 +87,11 @@ impl WindowEventHandler for AppState {
             TimerTick::FactsRetry => self.on_facts_retry(),
             TimerTick::Starting => self.on_starting_timer(),
             TimerTick::RequestAnswer => self.on_request_answer_timer(),
+            TimerTick::Settle => self.on_settle_timer(),
+            TimerTick::PreviewShow => self.on_preview_show_timer(),
+            TimerTick::PreviewHide => self.on_preview_hide_timer(),
+            TimerTick::FlyoutMotion => self.on_flyout_motion_timer(),
+            TimerTick::DragFlight => self.on_drag_flight_timer(),
             TimerTick::Unrecognized => {}
         }
     }

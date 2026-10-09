@@ -130,6 +130,7 @@ impl AppState {
         }
         if changed {
             self.refresh_window_lists();
+            self.check_window_wait(&[]);
         }
     }
 

@@ -1,14 +1,16 @@
 //! Pointer routing for the bars: a mouse event delivered to a bar, converted to
-//! its logical space, folded into its ui state, and its outcome acted on.
+//! its logical space, folded into its ui state, and its outcome acted on; the
+//! window button it rests on goes to the previews.
 //! Start's pointer is routed in `start_input`; the window list surface's in
 //! `flyout_input`.
 
 // -- Crate Imports --
 use super::AppState;
 use super::start_lifecycle::StartSource;
+use super::timers::{DRAG_FLIGHT, DRAG_FLIGHT_TIMER};
 use crate::app::windows::clicks::{ClickButton, ClickInput};
 use crate::platform::{MouseButton, MouseEvent, PointerModifiers, WindowHandle};
-use crate::ui::{PointerEvent, WidgetAction};
+use crate::ui::{PointerEvent, WidgetAction, WindowButtonHit};
 
 // #################
 // # Pointer input #
@@ -69,6 +71,20 @@ impl AppState {
         if outcome.needs_redraw {
             window.invalidate_all();
         }
+        let hovered = self
+            .bar_for(window)
+            .and_then(|instance| instance.bar.hovered_window_button());
+        match event {
+            MouseEvent::Moved { .. } | MouseEvent::Exited => self.on_bar_hover(window, hovered),
+            MouseEvent::Pressed { .. } => self.cancel_preview_wait(),
+            _ => {}
+        }
+        let dragging = self
+            .bar_for(window)
+            .is_some_and(|instance| instance.bar.is_dragging());
+        if dragging && self.preview_showing().is_some() {
+            self.close_flyout(false);
+        }
 
         if let Some(hit) = outcome.window_press {
             self.sample_window_press(window, hit);
@@ -77,6 +93,16 @@ impl AppState {
         }
         if self.start.visible && outcome.pressed && !outcome.pressed_start_toggle {
             self.hide_start_now();
+        }
+        if outcome.flying_home {
+            let _ = self
+                .host
+                .handle()
+                .start_interval_timer(DRAG_FLIGHT_TIMER, DRAG_FLIGHT);
+        }
+        if let Some((key, index)) = outcome.reorder {
+            self.reorder_slot(window, key, index);
+            return;
         }
         if let (Some(hit), MouseEvent::Released { modifiers, .. }) = (outcome.window_click, event) {
             self.on_window_button_click(window, hit, click_input(ClickButton::Primary, modifiers));
@@ -149,8 +175,17 @@ impl AppState {
                     click_input(ClickButton::Middle, modifiers),
                 );
             }
-            (MouseButton::Right, crate::ui::WindowButtonHit::Slot(key)) => {
-                let active = self.windows.press.take().and_then(|press| press.active.previous);
+            (
+                MouseButton::Right,
+                WindowButtonHit::Slot(key)
+                | WindowButtonHit::Child { slot: key, .. }
+                | WindowButtonHit::NewWindow(key),
+            ) => {
+                let active = self
+                    .windows
+                    .press
+                    .take()
+                    .and_then(|press| press.active.previous);
                 self.open_window_menu(window, key, active);
             }
             _ => {}
@@ -164,5 +199,17 @@ fn click_input(button: ClickButton, modifiers: PointerModifiers) -> ClickInput {
         button,
         control: modifiers.control,
         shift: modifiers.shift,
+    }
+}
+
+impl AppState {
+    /// Dragged buttons finished flying home: they rest in their bars again.
+    pub(super) fn on_drag_flight_timer(&mut self) {
+        self.host.handle().stop_timer(DRAG_FLIGHT_TIMER);
+        for instance in &mut self.bars {
+            if instance.bar.end_flight() {
+                instance.handle.invalidate_all();
+            }
+        }
     }
 }

@@ -1,0 +1,69 @@
+//! The timer routing: every host timer reaches its own work, and a host id on
+//! another window, or an unknown id, is ignored.
+
+#[cfg(test)]
+mod tests {
+    use crate::app::state::timers::{
+        APPS_SETTLE_TIMER, ARRANGER_WATCHDOG_TIMER, CLOCK_TIMER, DRAG_FLIGHT_TIMER,
+        FACTS_RETRY_TIMER, FLYOUT_DEADLINE_TIMER, FLYOUT_MOTION_TIMER, LABEL_TIMER,
+        PREVIEW_HIDE_TIMER, PREVIEW_SHOW_TIMER, RENDER_RECOVERY_TIMER, REQUEST_ANSWER_TIMER,
+        ROUTINE_TIMER, SETTLE_TIMER, SHELL_RENEWAL_RETRY_TIMER, START_CLOSE_TIMER,
+        START_DEADLINE_TIMER, STARTING_TIMER, TOPOLOGY_SETTLE_TIMER, TimerTick, WINDOW_FACTS_TIMER,
+        route_timer_tick,
+    };
+    use crate::platform::TimerId;
+
+    /// Every timer id with the work it routes to on the host.
+    const HOST_TIMERS: [(TimerId, TimerTick); 20] = [
+        (CLOCK_TIMER, TimerTick::Clock),
+        (SHELL_RENEWAL_RETRY_TIMER, TimerTick::ShellRenewalRetry),
+        (TOPOLOGY_SETTLE_TIMER, TimerTick::TopologySettled),
+        (RENDER_RECOVERY_TIMER, TimerTick::RenderRecovery),
+        (START_CLOSE_TIMER, TimerTick::StartClosed),
+        (START_DEADLINE_TIMER, TimerTick::StartDeadline),
+        (APPS_SETTLE_TIMER, TimerTick::AppsSettled),
+        (ROUTINE_TIMER, TimerTick::Routine),
+        (WINDOW_FACTS_TIMER, TimerTick::WindowFacts),
+        (ARRANGER_WATCHDOG_TIMER, TimerTick::ArrangerWatchdog),
+        (FLYOUT_DEADLINE_TIMER, TimerTick::FlyoutDeadline),
+        (LABEL_TIMER, TimerTick::Label),
+        (FACTS_RETRY_TIMER, TimerTick::FactsRetry),
+        (STARTING_TIMER, TimerTick::Starting),
+        (REQUEST_ANSWER_TIMER, TimerTick::RequestAnswer),
+        (SETTLE_TIMER, TimerTick::Settle),
+        (PREVIEW_SHOW_TIMER, TimerTick::PreviewShow),
+        (PREVIEW_HIDE_TIMER, TimerTick::PreviewHide),
+        (FLYOUT_MOTION_TIMER, TimerTick::FlyoutMotion),
+        (DRAG_FLIGHT_TIMER, TimerTick::DragFlight),
+    ];
+
+    #[test]
+    fn the_clock_timer_on_the_host_is_a_clock_tick() {
+        assert_eq!(route_timer_tick(true, CLOCK_TIMER), TimerTick::Clock);
+    }
+
+    #[test]
+    fn every_host_timer_routes_to_its_own_work() {
+        for (timer, tick) in HOST_TIMERS {
+            assert_eq!(route_timer_tick(true, timer), tick);
+        }
+    }
+
+    #[test]
+    fn a_host_timer_id_on_another_window_is_ignored() {
+        for (timer, _) in HOST_TIMERS {
+            assert_eq!(route_timer_tick(false, timer), TimerTick::Unrecognized);
+        }
+    }
+
+    #[test]
+    fn an_unknown_id_on_the_host_is_ignored() {
+        let highest = HOST_TIMERS
+            .iter()
+            .map(|(timer, _)| timer.0)
+            .max()
+            .unwrap_or(0);
+        let unknown = TimerId(highest + 1);
+        assert_eq!(route_timer_tick(true, unknown), TimerTick::Unrecognized);
+    }
+}

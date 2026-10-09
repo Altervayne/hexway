@@ -40,6 +40,7 @@ mod path_probe;
 mod picture_rules;
 mod reassert_budget;
 mod reserved_messages;
+mod screen_identity;
 mod session;
 mod session_end;
 mod shell_change;
@@ -62,11 +63,11 @@ pub use folder_watch::{FolderWatcher, WatchedChanges};
 #[cfg(test)]
 pub use foreign::WindowFlags;
 pub use foreign::{
-    Activation, Foreground, ForeignWindow, PostedRequest, ProcessFacts, WindowChange,
-    WindowIdentity, WindowReading, WindowWatch, accepts_messages, allow_foreground,
-    bring_forward, enumerate_windows, foreground, is_hexway_window, process_facts, read_window,
-    request_close, request_minimize, return_focus, take_window_changes, window_identity,
-    window_process,
+    Activation, Foreground, ForeignWindow, PlaceFrame, PlaceOutcome, PlaceState, PlaceTarget,
+    PostedRequest, ProcessFacts, ThumbnailLink, WindowChange, WindowIdentity, WindowReading,
+    WindowWatch, accepts_messages, allow_foreground, bring_forward, enumerate_windows, foreground,
+    is_hexway_window, place_window, process_facts, read_window, request_close, request_minimize,
+    return_focus, take_window_changes, window_icon, window_identity, window_process,
 };
 pub use held_chord::forget_hotkey_chord;
 pub use hotkey::{HotkeyError, HotkeyRegistration};
@@ -78,8 +79,7 @@ pub use input::{
 };
 pub use installed_apps::{EnumerationEnd, InstalledApp, enumerate_installed_apps};
 pub use launch::{
-    HiddenExit, LaunchOutcome, LaunchRequest, LaunchWindow, launch,
-    launch_hidden_watched,
+    HiddenExit, LaunchOutcome, LaunchRequest, LaunchWindow, launch, launch_hidden_watched,
 };
 pub use message_loop::{CloseSource, WindowEventHandler, request_exit, run_message_loop};
 pub use metrics::{
@@ -89,18 +89,18 @@ pub use monitor::{Monitor, ScreenRectangle, active_monitor, enumerate_monitors};
 pub use motion_settings::{animations_enabled, caret_blink_half_period, double_click_time};
 pub use path_probe::{PathPresence, probe_path};
 pub use picture_rules::{PictureFit, PictureRefusal};
+pub use screen_identity::screen_identity;
 pub use session::{lock_workstation, sign_out};
 pub use session_end::set_session_end_action;
 pub use shell_change::ShellChangeRegistration;
 pub use shell_icon::{IconPass, IconResult, IconSource, shell_icon};
 pub use system_event::SystemEvent;
 pub use window::{PhysicalSize, TimerId, Window, WindowHandle, enable_per_monitor_dpi_awareness};
-pub use worker_wakeup::{WakeupPostError, WorkerMessage, WorkerPoster};
 pub use window_roles::{
     create_bar_window, create_chip_window, create_drag_window, create_flyout_window,
-    create_host_window,
-    create_popup_window, create_shadow_window,
+    create_host_window, create_popup_window, create_shadow_window,
 };
+pub use worker_wakeup::{WakeupPostError, WorkerMessage, WorkerPoster};
 
 // ##############
 // # Local time #

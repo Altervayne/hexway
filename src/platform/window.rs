@@ -13,9 +13,10 @@ use windows::Win32::UI::HiDpi::{
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::SetFocus;
 use windows::Win32::UI::WindowsAndMessaging::{
-    DestroyWindow, GetForegroundWindow, GetWindowRect, HWND_TOPMOST, KillTimer, SW_HIDE, SW_SHOW,
-    SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SetForegroundWindow, SetTimer,
-    SetWindowPos, ShowWindow,
+    DestroyWindow, GWL_EXSTYLE, GetForegroundWindow, GetWindowLongPtrW, GetWindowRect,
+    HWND_TOPMOST, KillTimer, SW_HIDE, SW_SHOW, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOSIZE,
+    SWP_NOZORDER, SetForegroundWindow, SetTimer, SetWindowLongPtrW, SetWindowPos, ShowWindow,
+    WS_EX_NOACTIVATE,
 };
 
 // -- Crate Imports --
@@ -176,6 +177,26 @@ impl WindowHandle {
         // SAFETY: `self.window` is a valid handle owned by this thread.
         unsafe {
             let _ = SetFocus(Some(self.window));
+        }
+    }
+
+    /// Let this window take activation, or never: a window that never takes
+    /// it leaves the focus where it is when clicked, and is never the window
+    /// Windows activates next when the one in front closes. Windows reads the
+    /// style at each activation, so the change holds at once.
+    pub fn set_activatable(self, activatable: bool) {
+        let flag = WS_EX_NOACTIVATE.0 as isize;
+        // SAFETY: reads and writes this thread's own window's extended style.
+        unsafe {
+            let style = GetWindowLongPtrW(self.window, GWL_EXSTYLE);
+            let wanted = if activatable {
+                style & !flag
+            } else {
+                style | flag
+            };
+            if wanted != style {
+                SetWindowLongPtrW(self.window, GWL_EXSTYLE, wanted);
+            }
         }
     }
 

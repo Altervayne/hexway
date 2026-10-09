@@ -12,7 +12,7 @@ use std::time::Duration;
 use super::AppState;
 use crate::app::windows::app_lookup::pin_holds;
 use crate::app::windows::bar_place::{BarPlace, initial_of, pin_icon, pin_name, program_name};
-use crate::app::windows::grouping::{ListRules, ListSlot, list_slots};
+use crate::app::windows::grouping::{ListRules, ListSlot, in_dragged_order, list_slots};
 use crate::app::windows::identity::program_path;
 use crate::app::windows::model::WindowEntry;
 use crate::config::{PinRecord, WindowButtons};
@@ -44,6 +44,10 @@ impl AppState {
         self.windows
             .starting
             .retain(|(_, at)| at.elapsed() < STARTING_WAIT);
+        let bar_handles: Vec<_> = self.bars.iter().map(|bar| bar.handle).collect();
+        self.windows
+            .order
+            .retain(|(bar, _)| bar_handles.contains(bar));
         let pins: Vec<PinRecord> = self.settings.session.store().pins().to_vec();
         let effective = self.settings.effective.window_list;
         let main = self.main_bar_device().unwrap_or_default();
@@ -82,7 +86,8 @@ impl AppState {
                 on_this_bar: &on_this_bar,
                 pin_of: &pin_of,
             };
-            let slots = list_slots(&self.windows.model, &rules);
+            let mut slots = list_slots(&self.windows.model, &rules);
+            in_dragged_order(&mut slots, self.dragged_order(bar.handle));
             let spec = bar.spec.ui_spec();
             // What the bar draws decides what can repaint it: a bar of icons
             // never repaints for a title.
@@ -213,6 +218,11 @@ impl AppState {
                     .starting
                     .iter()
                     .any(|(key, at)| *key == slot.key && at.elapsed() < STARTING_WAIT),
+            children: if wide {
+                self.wide_children(slot, in_front.is_some())
+            } else {
+                Vec::new()
+            },
         }
     }
 }

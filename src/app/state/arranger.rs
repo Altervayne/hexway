@@ -1,5 +1,6 @@
 //! The `arranger` worker: every request that acts on another process's window
-//! besides activation (minimize, close) runs here, never on the UI thread. A
+//! besides activation (minimize, close, placement) runs here, never on the UI
+//! thread. A
 //! window whose thread stops pumping can hold a synchronous call forever, so
 //! the UI thread keeps when each request went out (`ArrangerWatch`); one
 //! unanswered for 3 s marks the worker stuck, and it is left to the process
@@ -15,33 +16,17 @@ use std::time::Instant;
 
 // -- Crate Imports --
 use super::AppState;
-use super::timers::{ARRANGER_WATCHDOG_TIMER, REQUEST_ANSWER_TIMER};
+use super::timers::ARRANGER_WATCHDOG_TIMER;
+use crate::app::arranger_jobs::{
+    ArrangeJob, ArrangeOutcome, ArrangeRequest, ArrangeResult, serve_arrangement,
+};
 use crate::app::arranger_watch::{ArrangerWatch, STUCK_AFTER};
 use crate::app::request_worker::{
     OutcomeQueue, RequestWorker, ServeOrder, outcome_queue, take_outcomes,
 };
-use crate::app::windows::bar_place::program_name;
-use crate::app::windows::identity::program_path;
-use crate::app::windows::request_follow::{
-    ArrangeAct, ArrangeRoute, Unanswered, arrange_route, unanswered_notice,
-};
+use crate::app::windows::request_follow::{ArrangeAct, ArrangeRoute, arrange_route};
 use crate::error::Error;
-use crate::platform::{
-    ForeignWindow, PostedRequest, SystemEvent, accepts_messages, request_close, request_minimize,
-};
-
-pub(in crate::app) struct ArrangeRequest {
-    worker_generation: u64,
-    window: ForeignWindow,
-    act: ArrangeAct,
-}
-
-pub(in crate::app) struct ArrangeOutcome {
-    worker_generation: u64,
-    window: ForeignWindow,
-    act: ArrangeAct,
-    result: PostedRequest,
-}
+use crate::platform::{ForeignWindow, PostedRequest, SystemEvent, accepts_messages, place_window};
 
 /// The arranger and what the UI thread keeps of it.
 pub(in crate::app) struct Arranger {
@@ -69,15 +54,7 @@ impl AppState {
                     eprintln!("hexway: a window request could not be reported: {error}");
                 }
             },
-            |request: ArrangeRequest, _| ArrangeOutcome {
-                result: match request.act {
-                    ArrangeAct::Minimize => request_minimize(request.window),
-                    ArrangeAct::Close => request_close(request.window),
-                },
-                worker_generation: request.worker_generation,
-                window: request.window,
-                act: request.act,
-            },
+            |request: ArrangeRequest, _| serve_arrangement(request, place_window),
         )
         .map_err(crate::app::Error::from)?;
         if let Some(mut stuck) = self.workers.arranger.take() {
@@ -104,19 +81,24 @@ impl AppState {
             }
             ArrangeRoute::Send => {}
         }
-        let now = Instant::now();
-        self.windows.follow.sent(window, act, now);
+        self.windows.follow.sent(window, act, Instant::now());
         self.arm_request_answer();
+        self.send_arrangement(window, ArrangeJob::Post(act));
+    }
+
+    /// Send `job` for `window` to the arranger, and watch for its answer.
+    pub(super) fn send_arrangement(&mut self, window: ForeignWindow, job: ArrangeJob) -> bool {
+        let now = Instant::now();
         let Some(arranger) = &mut self.workers.arranger else {
-            return;
+            return false;
         };
         let request = ArrangeRequest {
             worker_generation: arranger.watch.generation(),
             window,
-            act,
+            job,
         };
         if !arranger.worker.request(request) {
-            return;
+            return false;
         }
         if arranger.watch.sent(now) {
             let _ = self
@@ -124,106 +106,35 @@ impl AppState {
                 .handle()
                 .start_interval_timer(ARRANGER_WATCHDOG_TIMER, STUCK_AFTER);
         }
+        true
     }
 
-    /// A window refused a request: remember it, so the menus say why, and say
-    /// so now on the run chip.
-    pub(super) fn report_refused(&mut self, window: ForeignWindow, act: ArrangeAct) {
-        if !self.windows.refused.contains(&window) {
-            self.windows.refused.push(window);
-        }
-        let name = self.arranged_name(window);
-        let verb = act.verb();
-        self.say_on_chip(
-            name.clone(),
-            format!("{name} runs as administrator: {verb} it from its own window."),
-        );
-    }
-
-    /// Wait for the next request to run out of time, if any is out.
-    fn arm_request_answer(&mut self) {
-        if let Some(due) = self.windows.follow.next_due() {
-            let wait = due.saturating_duration_since(Instant::now());
-            let _ = self
-                .host
-                .handle()
-                .start_interval_timer(REQUEST_ANSWER_TIMER, wait);
-        }
-    }
-
-    /// Say each request no sign of its window answered in time, as
-    /// `unanswered_notice` decides: a window not responding acts once it
-    /// recovers, since the request waits in its queue; a minimize may have
-    /// been dropped unseen; a close may be waiting on the app's own question.
-    pub(super) fn on_request_answer_timer(&mut self) {
-        self.host.handle().stop_timer(REQUEST_ANSWER_TIMER);
-        for (window, act) in self.windows.follow.overdue(Instant::now()) {
-            if !window.is_alive() {
-                continue;
-            }
-            let hung = self
-                .windows
-                .model
-                .entry_of(window)
-                .is_some_and(|entry| entry.reading.flags.hung);
-            let Some(notice) = unanswered_notice(act, hung) else {
-                continue;
-            };
-            let name = self.arranged_name(window);
-            let verb = act.verb();
-            let line = match notice {
-                Unanswered::NotResponding => {
-                    format!("{name} is not responding: it will {verb} if it recovers.")
-                }
-                Unanswered::MaybeAdministrator => {
-                    format!("{name} did not respond; it may run as administrator.")
-                }
-            };
-            self.say_on_chip(name, line);
-        }
-        self.arm_request_answer();
-    }
-
-    /// The name a window's notice gives it: its app's, else its program's.
-    fn arranged_name(&self, window: ForeignWindow) -> String {
-        self.windows
-            .model
-            .entry_of(window)
-            .map(|entry| {
-                self.windows.lookup.app_of(entry).map_or_else(
-                    || program_name(program_path(entry)),
-                    |app| app.display_name.clone(),
-                )
-            })
-            .filter(|name| !name.is_empty())
-            .unwrap_or_else(|| "The window".to_owned())
-    }
-
-    /// Say `line` about `name` on the run chip, and on the error stream.
-    fn say_on_chip(&mut self, name: String, line: String) {
-        eprintln!("hexway: {line}");
-        self.runs.runner.notify(&name, line, Instant::now());
-        self.after_runner_input(Vec::new());
-    }
-
-    /// Take the arranger's answers, saying which windows refused.
+    /// Take the arranger's answers: say which windows refused, and hand each
+    /// placement to the run it serves.
     pub(super) fn drain_arranger(&mut self) {
         let Some(arranger) = &mut self.workers.arranger else {
             return;
         };
-        let mut refused = Vec::new();
-        for outcome in take_outcomes(&arranger.outcomes) {
-            if arranger.watch.answered(outcome.worker_generation)
-                && outcome.result == PostedRequest::Refused
-            {
-                refused.push((outcome.window, outcome.act));
-            }
-        }
+        let answered: Vec<ArrangeOutcome> = take_outcomes(&arranger.outcomes)
+            .into_iter()
+            .filter(|outcome| arranger.watch.answered(outcome.worker_generation))
+            .collect();
         if arranger.watch.is_idle() {
             self.host.handle().stop_timer(ARRANGER_WATCHDOG_TIMER);
         }
-        for (window, act) in refused {
-            self.report_refused(window, act);
+        for outcome in answered {
+            match outcome.result {
+                ArrangeResult::Posted(act, PostedRequest::Refused) => {
+                    self.report_refused(outcome.window, act);
+                }
+                ArrangeResult::Posted(..) => {}
+                ArrangeResult::Placed {
+                    ticket,
+                    generation,
+                    target,
+                    outcome: placed,
+                } => self.on_placement(outcome.window, generation, ticket, target, placed),
+            }
         }
     }
 

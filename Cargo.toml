@@ -83,6 +83,10 @@ windows = { version = "0.62", features = [
     # `PROPVARIANT` and `PropVariantClear`; `IPropertyStore::GetValue` is gated
     # on this feature.
     "Win32_System_Variant",
+    # `IShellWindows::Item` and the shell browser behind each item: the exact
+    # folder a File Explorer window shows, so two folders of one name are told
+    # apart when a routine waits for one.
+    "Win32_System_Ole",
 ] }
 
 # `Vector2` for Direct2D's `DrawTextLayout`. Already compiled as a transitive

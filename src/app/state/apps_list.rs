@@ -14,10 +14,10 @@ use std::time::{Duration, Instant};
 // -- Crate Imports --
 use super::AppState;
 use super::timers::{APPS_SETTLE_DELAY, APPS_SETTLE_TIMER};
-use crate::app::windows::app_lookup::AppLookup;
 use crate::app::request_worker::{
     OutcomeQueue, RequestWorker, ServeOrder, outcome_queue, take_outcomes,
 };
+use crate::app::windows::app_lookup::AppLookup;
 use crate::config::TileTarget;
 use crate::error::Error;
 use crate::platform::{EnumerationEnd, InstalledApp, SystemEvent, enumerate_installed_apps};
@@ -56,6 +56,11 @@ impl InstalledApps {
     /// Every installed app, as last listed.
     pub(super) fn list(&self) -> &[InstalledApp] {
         &self.apps
+    }
+
+    /// Whether a complete list has arrived.
+    pub(super) fn is_known(&self) -> bool {
+        self.known
     }
 
     /// The name of the installed app with `parsing_name`, if it is listed.
@@ -178,6 +183,7 @@ impl AppState {
             self.windows.lookup = AppLookup::new(&self.apps.apps);
             self.refresh_window_lists();
             self.hand_apps_to_start();
+            self.start_routine_waiting_for_apps(true);
             if first_list {
                 self.prefetch_first_page_icons();
             }

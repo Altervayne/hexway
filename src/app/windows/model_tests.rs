@@ -8,7 +8,8 @@ pub(in crate::app) use tests::entry_of;
 #[cfg(test)]
 mod tests {
     use crate::app::windows::grouping::{ListRules, list_slots};
-    use crate::app::windows::model::{WindowEntry, WindowModel, foreign_foreground};
+    use crate::app::windows::model::{WindowEntry, WindowModel};
+    use crate::app::windows::tracking_rules::{foreign_foreground, is_title_only_change};
     use crate::config::WindowGrouping;
     use crate::platform::{
         ForeignWindow, ProcessFacts, WindowFlags, WindowIdentity, WindowReading,
@@ -159,6 +160,7 @@ mod tests {
         let identity = WindowIdentity {
             app_user_model_id: Some("Stale.App".to_owned()),
             hosted_image_path: None,
+            explorer_folder: None,
         };
         assert!(!model.take_identity(first.window, first.generation, identity));
         let entry = model.entry(5).unwrap();
@@ -196,14 +198,14 @@ mod tests {
             title: "Another".to_owned(),
             ..reading(1, 10)
         };
-        assert!(model.is_title_only_change(&retitled));
-        assert!(!model.is_title_only_change(&reading(1, 10)));
+        assert!(is_title_only_change(&model, &retitled));
+        assert!(!is_title_only_change(&model, &reading(1, 10)));
         let moved = WindowReading {
             screen: Some("DISPLAY2".to_owned()),
             ..retitled.clone()
         };
-        assert!(!model.is_title_only_change(&moved));
-        assert!(!model.is_title_only_change(&reading(9, 10)));
+        assert!(!is_title_only_change(&model, &moved));
+        assert!(!is_title_only_change(&model, &reading(9, 10)));
     }
 
     #[test]
@@ -220,6 +222,7 @@ mod tests {
         let found = WindowIdentity {
             app_user_model_id: Some("Microsoft.WindowsCalculator!App".to_owned()),
             hosted_image_path: None,
+            explorer_folder: None,
         };
         model.take_identity(wanted.window, wanted.generation, found);
         assert!(model.unresolved_frame(1).is_none());

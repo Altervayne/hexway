@@ -2,7 +2,8 @@
 //! faulty, a duplicate, badly named, of an unknown kind or invalid makes the
 //! whole routine not used, never one step shorter. Placement and window-wait
 //! keys are read and checked; they decide where windows go, not what runs, so
-//! a bad one is reported and dropped without touching the routine.
+//! a bad one is reported and dropped without touching the routine. A step may
+//! bring a hive forward, and may name the hive member it rebuilds.
 
 // -- Crate Imports --
 use super::StartRecordSink;
@@ -12,14 +13,15 @@ use super::executable::{
 };
 use super::icon::{ICON_KEYS, check_icon_keys};
 use super::layout_records::read_order;
-use super::names::RecordName;
+use super::names::{RecordName, is_id, parse_member};
 use super::problem::StartProblem;
 use super::runnable::{RoutineStep, Runnable, StepRun, arguments_of, run_of, step_of};
 use super::step_placement::check_soft_keys;
+use super::step_window::{WindowKeys, ignore_key, read_window_keys};
 use super::target::TileTarget;
 use crate::config::ini::IniSection;
 use crate::config::trust::{canonical_text, resolved_step_text};
-use crate::config::values::non_empty_value;
+use crate::config::values::{non_empty_value, read_value};
 
 // ###########
 // # Records #
@@ -35,8 +37,12 @@ pub struct RoutineRecord {
     pub usable: bool,
     pub steps: Vec<RoutineStep>,
     pub fingerprint: String,
+    /// The step whose window comes forward when the run ends, by id; `None`
+    /// for the last step that found a window.
+    pub finish_on: Option<String>,
     /// Its own canonical text, which its steps' join for the fingerprint.
     pub(in crate::config) canonical: String,
+    pub(in crate::config) line_number: usize,
 }
 
 /// A step's verdict and what it runs, kept until its routine is known.
@@ -52,15 +58,16 @@ pub(in crate::config) struct StepRecord {
 }
 
 const ROUTINE_KEYS: [&str; 2] = ["name", "finish_on"];
-const STEP_KEYS: [&str; 6] = [
+const STEP_KEYS: [&str; 7] = [
     "order",
     "kind",
     "target",
     "action",
     "milliseconds",
     "on_failure",
+    "member",
 ];
-const PLACEMENT_KEYS: [&str; 13] = [
+const PLACEMENT_KEYS: [&str; 14] = [
     "timeout_ms",
     "wait",
     "if_open",
@@ -74,6 +81,7 @@ const PLACEMENT_KEYS: [&str; 13] = [
     "match_class",
     "match_explorer_folder",
     "title_rule",
+    "title",
 ];
 
 /// Read a routine's own keys. Its steps decide whether it is used.
@@ -100,7 +108,9 @@ pub(in crate::config) fn read_routine(
         usable: true,
         steps: Vec::new(),
         fingerprint: String::new(),
+        finish_on: non_empty_value(section, "finish_on").map(|step| step.to_ascii_lowercase()),
         canonical: canonical_text("routine", section),
+        line_number: section.line_number,
     }
 }
 
@@ -114,7 +124,6 @@ pub(in crate::config) fn read_step(
         .iter()
         .chain(RUN_KEYS.iter())
         .chain(PLACEMENT_KEYS.iter())
-        .chain(["title"].iter())
         .copied()
         .collect();
     for entry in section.entries() {
@@ -125,8 +134,38 @@ pub(in crate::config) fn read_step(
     }
     let order = read_order(section, sink);
     check_soft_keys(section, sink);
+    read_value(
+        section,
+        "member",
+        parse_member,
+        "no member",
+        sink.diagnostics,
+    );
+    let mut window = read_window_keys(section, sink);
     let mut command = None;
-    let verdict = check_step(section, &mut command).map(|run| step_of(section, &name.id, run));
+    let verdict = check_step(section, &mut command);
+    if let Ok(StepRun::Hive(_)) = verdict {
+        let window_keys = PLACEMENT_KEYS.iter().filter(|key| **key != "timeout_ms");
+        for key in window_keys.chain(["member"].iter()) {
+            ignore_key(
+                section,
+                key,
+                "a hive step brings its hive forward as it is",
+                sink,
+            );
+        }
+        window = WindowKeys {
+            wait: Some(false),
+            ..WindowKeys::default()
+        };
+    }
+    let verdict = verdict.map(|run| {
+        let mut step = step_of(section, &name.id, run, window);
+        if matches!(step.run, StepRun::Hive(_)) {
+            step.member = None;
+        }
+        step
+    });
     let mut canonical = canonical_text("routine_step", section);
     if let Ok(step) = &verdict {
         canonical.push_str(&resolved_step_text(&step.run));
@@ -169,6 +208,17 @@ fn check_step(section: &IniSection, command: &mut Option<String>) -> Result<Step
             let id = check_command_reference(section)?;
             *command = Some(id.clone());
             Ok(StepRun::Command(id))
+        }
+        "hive" => {
+            let target = required(section, "target")?;
+            match target.split_once('.') {
+                Some((class, id)) if class.eq_ignore_ascii_case("hive") && is_id(id) => {
+                    Ok(StepRun::Hive(id.to_ascii_lowercase()))
+                }
+                _ => Err(StartProblem::BadExecutableValue {
+                    key: "target".to_owned(),
+                }),
+            }
         }
         "wait" => {
             let waits_for_window = non_empty_value(section, "wait")

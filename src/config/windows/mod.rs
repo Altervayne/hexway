@@ -10,7 +10,7 @@ pub(in crate::config) use pin::read_pins;
 pub use pin::{PinRecord, untrusted_pin};
 pub use pin_edits::{pin_to_bar, unpin_from_bar};
 pub use window_list_keys::{
-    EffectiveWindowList, WindowButtons, WindowGrouping, WindowListLayer, WindowScope,
+    EffectiveWindowList, WindowButtons, WindowExpand, WindowGrouping, WindowListLayer, WindowScope,
 };
 pub(in crate::config) use window_list_keys::{
     KEY_BUTTONS, KEY_EXPAND_WINDOWS, KEY_GROUPING, KEY_SCOPE, KEY_SHOW_PINS, KEY_WINDOW_SCOPE,

@@ -16,7 +16,7 @@ use crate::ui::widget::WidgetState;
 use crate::ui::widgets::mark_center;
 
 impl Bar {
-    fn modules_for(&self, zone: Zone) -> Vec<LayoutModule> {
+    pub(super) fn modules_for(&self, zone: Zone) -> Vec<LayoutModule> {
         let mut modules: Vec<LayoutModule> = self.zones[zone_index(zone)]
             .iter()
             .map(|(kind, widget)| LayoutModule {
@@ -35,10 +35,15 @@ impl Bar {
         modules
     }
 
-    fn window_list_input(&self) -> WindowListInput {
+    pub(super) fn window_list_input(&self) -> WindowListInput {
         let view = self.window_list.shown();
         WindowListInput {
-            keys: view.slots.iter().map(|slot| slot.key).collect(),
+            keys: self.shown_order(view.slots.iter().map(|slot| slot.key).collect()),
+            children: view
+                .slots
+                .iter()
+                .map(|slot| slot.children.iter().map(|child| child.key).collect())
+                .collect(),
             mode: Some(view.fit_mode(self.spec.orientation() == Orientation::Horizontal)),
         }
     }
@@ -123,6 +128,9 @@ impl Bar {
         look: &BarLook<'_>,
     ) -> Result<(), RenderError> {
         let key = element.path.item;
+        if self.drag_hides(key) {
+            return Ok(());
+        }
         let content = if key == OVERFLOW_KEY {
             let shown: Vec<u64> = layout
                 .elements
@@ -142,6 +150,8 @@ impl Bar {
             ButtonContent::Overflow { count, attention }
         } else if self.window_list.is_placeholder(key) {
             ButtonContent::Placeholder
+        } else if let Some((_, child)) = self.window_list.child(key) {
+            ButtonContent::Child(child)
         } else {
             match self.window_list.slot(key) {
                 Some(slot) => ButtonContent::Slot {

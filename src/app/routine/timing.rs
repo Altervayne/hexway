@@ -1,7 +1,9 @@
 //! When the runner acts on its own: a step that never started times out, a
-//! hidden run that outlives its step counts as started, a wait ends, a pause
-//! stops itself after 30 s, an ended run's line and a notice go, and the chip
-//! counts the seconds of a wait, of a slow start, and of a pause.
+//! window that never appeared fails its step, a placement that never answered
+//! lets its step go on, a hidden run that outlives its step counts as
+//! started, a wait ends, a pause stops itself after 30 s, an ended run's line
+//! and a notice go, and the chip counts the seconds of a wait, of a slow
+//! start, and of a pause.
 
 // -- Std Imports --
 use std::time::{Duration, Instant};
@@ -12,7 +14,11 @@ use super::{Effect, PAUSE_LIMIT, Phase, RoutineRunner, WAIT_SHOWN_AFTER};
 impl RoutineRunner {
     /// The timer woke the runner at `now`: whatever is due happens.
     pub(in crate::app) fn tick(&mut self, now: Instant) -> Vec<Effect> {
-        if self.notice.as_ref().is_some_and(|notice| now >= notice.until) {
+        if self
+            .notice
+            .as_ref()
+            .is_some_and(|notice| now >= notice.until)
+        {
             self.notice = None;
         }
         let Some(run) = self.run.as_mut() else {
@@ -27,11 +33,26 @@ impl RoutineRunner {
             .get(run.index)
             .map_or(Duration::ZERO, |step| step.timeout);
         let timed_out = now >= run.step_started + timeout;
+        let open_existed = run.open_existed;
         match run.phase.clone() {
-            Phase::Launching if timed_out => {
+            Phase::Launching | Phase::FindingOpen if timed_out => {
                 let seconds = timeout.as_secs();
                 let label = self.current_label();
                 self.fail(format!("{label} did not start within {seconds} s"), now)
+            }
+            Phase::WaitingWindow if timed_out => {
+                let seconds = timeout.as_secs();
+                let label = self.current_label();
+                let mut reason = format!("{label} did not open a window within {seconds} s");
+                if open_existed {
+                    reason.push_str("; it may have used an open one");
+                }
+                self.fail(reason, now)
+            }
+            Phase::Placing { until } if now >= until => self.placement_timed_out(now),
+            Phase::Starting { until } if now >= until => {
+                self.run = None;
+                Vec::new()
             }
             Phase::WaitingExit if timed_out => self.advance(true, now),
             Phase::Waiting { until } if now >= until => self.advance(false, now),
@@ -68,12 +89,11 @@ impl RoutineRunner {
             .get(run.index)
             .map_or(Duration::ZERO, |step| step.timeout);
         let due = match &run.phase {
-            Phase::Launching | Phase::WaitingExit => {
+            Phase::Launching | Phase::WaitingExit | Phase::FindingOpen | Phase::WaitingWindow => {
                 (run.step_started + timeout).min(next_second(run.step_started, WAIT_SHOWN_AFTER))
             }
-            Phase::Waiting { until } => {
-                (*until).min(next_second(run.step_started, Duration::ZERO))
-            }
+            Phase::Placing { until } | Phase::Starting { until } => *until,
+            Phase::Waiting { until } => (*until).min(next_second(run.step_started, Duration::ZERO)),
             Phase::Paused { since, .. } => {
                 (*since + PAUSE_LIMIT).min(next_second(*since, Duration::ZERO))
             }

@@ -19,6 +19,9 @@ pub enum IconOf {
     App(String),
     /// A file, folder or program.
     Path(String),
+    /// Another app's window's own icon, by the window's handle bits and the
+    /// process it belongs to.
+    Window { bits: isize, process_id: u32 },
     /// A tile's own picture, decoded for a box of `width` by `height` pixels.
     Picture {
         name: String,
@@ -44,9 +47,14 @@ pub fn icon_key(of: &IconOf, pixels: u32) -> u64 {
         hash ^= u64::from(byte);
         hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
     };
+    let window_text;
     let (kind, text) = match of {
         IconOf::App(name) => (b'a', name.as_str()),
         IconOf::Path(path) => (b'p', path.as_str()),
+        IconOf::Window { bits, process_id } => {
+            window_text = format!("{bits}:{process_id}");
+            (b'w', window_text.as_str())
+        }
         // The width is the request's pixel count, mixed in below.
         IconOf::Picture {
             name,

@@ -207,6 +207,7 @@ mod tests {
         calculator.identity = Some(WindowIdentity {
             app_user_model_id: Some("calc!app".to_owned()),
             hosted_image_path: None,
+            explorer_folder: None,
         });
         assert!(lookup.opens(&TileTarget::App("Calc!App".to_owned()), &calculator));
         assert!(lookup.opens(&TileTarget::Path(r"c:\code\CODE.exe".to_owned()), &editor));
@@ -243,6 +244,7 @@ mod tests {
             entry.identity = Some(WindowIdentity {
                 app_user_model_id: Some(id.to_owned()),
                 hosted_image_path: None,
+                explorer_folder: None,
             });
             entry
         };

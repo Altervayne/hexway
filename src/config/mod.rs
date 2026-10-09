@@ -28,6 +28,7 @@ mod records;
 mod resolve;
 #[cfg(test)]
 mod scratch;
+mod screens;
 mod section_class;
 mod settings;
 mod start;
@@ -40,44 +41,42 @@ pub use config_file::ConfigFile;
 pub use config_file::ScreenSection;
 pub use diagnostic::AccentRefusal;
 pub use docking::DockEdge;
-pub use windows::{
-    PinRecord, WindowButtons, WindowGrouping, WindowScope, pin_to_bar, unpin_from_bar,
-    untrusted_pin,
-};
+pub use images::{default_images_folder, image_file, store_image};
 #[cfg(test)]
 pub use look::LookLayer;
 pub use look::{
-    AccentSeed, BandEntry, BarForm, BarStyle, BarWidth, CuratedAccent, Detail, Details, SettingKey,
-    LookPreset,
+    AccentSeed, BandEntry, BarForm, BarStyle, BarWidth, CuratedAccent, Detail, Details, LookPreset,
+    SettingKey,
 };
 pub use resolve::{
     EffectiveBar, EffectiveLook, EffectiveSettings, ScreenFacts, kept_bar_message, resolve,
 };
-pub use images::{default_images_folder, image_file, store_image};
+pub use screens::{ConnectedScreen, ScreenBox, ScreenPosition, match_screens};
+pub use screens::{nearest_toward, position_of};
 pub use settings::BackupPin;
-pub use trust::{TrustFile, default_trust_path, load_trust, save_trust};
+#[cfg(test)]
+pub use settings::store_from_text;
 pub use settings::{
-    Committed, DiskChange, Edit, EditRefused, History, SaveFailed, SaveOutcome, SaveSnapshot,
-    SettingsPaths, SettingsSession, SettingsStore, Step, StepDirection, StoreOperation, StoreSource,
-    KeptContent, keep_copy, plan_step, read_settings_bytes, save_snapshot,
+    Committed, DiskChange, Edit, EditRefused, History, KeptContent, SaveFailed, SaveOutcome,
+    SaveSnapshot, SettingsPaths, SettingsSession, SettingsStore, Step, StepDirection,
+    StoreOperation, StoreSource, keep_copy, plan_step, read_settings_bytes, save_snapshot,
 };
 #[cfg(test)]
 pub use start::IdSource;
 pub use start::{
-    ArrangeRefusal, CellPlacement, CommandRecord, GRID_COLUMNS, GRID_ROWS, HotkeyChord, HotkeyKey,
-    HotkeySetting, IconMode, IconShape, RoutineRecord, TileAppearance, TileIcon, untrusted_records,
+    ArrangeRefusal, CellPlacement, CommandRecord, Direction, Frame, GRID_COLUMNS, GRID_ROWS,
+    HotkeyChord, HotkeyKey, HotkeySetting, IconMode, IconShape, IfOpen, ItemAddress, LayoutEdit,
+    OnFailure, PageAddress, RoutineRecord, RoutineStep, RunWindow, Runnable, ScreenChoice,
+    StartItem, StartLayout, StartPage, StartRecords, StartTile, StepRun, SystemIdSource,
+    TileAppearance, TileIcon, TileSize, TileTarget, TitleRule, WindowMatcher, WindowPlace,
+    WindowState, arrange, flow_cells, launcher_named, resolve_start_layout, untrusted_records,
     untrusted_tile,
-    ItemAddress, LayoutEdit, OnFailure, PageAddress, RunWindow, Runnable, StartItem,
-    StartLayout, StartPage, StartRecords, StartTile, StepRun,
-    SystemIdSource, TileSize, TileTarget, arrange, flow_cells, launcher_named,
-    resolve_start_layout,
 };
-
-/// A store read from `text`, for the tests of the layers above.
-#[cfg(test)]
-pub fn store_from_text(text: &str) -> SettingsStore {
-    SettingsStore::from_bytes(Some(text.as_bytes()), &mut Vec::new()).expect("the fixture decodes")
-}
+pub use trust::{TrustFile, default_trust_path, load_trust, save_trust};
+pub use windows::{
+    PinRecord, WindowButtons, WindowExpand, WindowGrouping, WindowScope, pin_to_bar,
+    unpin_from_bar, untrusted_pin,
+};
 
 // -- Crate Imports --
 use diagnostic::{FilePolicy, report_lines};

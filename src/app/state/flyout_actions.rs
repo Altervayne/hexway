@@ -2,7 +2,8 @@
 //! lists an app's windows and ends with "New window"; the menu offers "New
 //! window", pinning, and closing (all of an app's windows asking first when
 //! that is two or more, a window run as administrator saying why it cannot);
-//! the overflow list holds the apps that did not fit. A menu captures the
+//! the overflow list holds the apps that did not fit. "Pin to Start" shows
+//! for an app Start does not hold yet. A menu captures the
 //! windows it showed: its close rows act on those alone.
 
 // -- Crate Imports --
@@ -10,7 +11,9 @@ use super::AppState;
 use crate::app::windows::grouping::ListSlot;
 use crate::app::windows::menu_capture::MenuCapture;
 use crate::platform::{ForeignWindow, WindowHandle, accepts_messages};
-use crate::ui::{FlyoutKind, FlyoutRow, MenuAction, WindowButtonHit, WindowFlyout, WindowSlot};
+use crate::ui::{
+    FlyoutKind, FlyoutRow, IconOf, MenuAction, WindowButtonHit, WindowFlyout, WindowSlot,
+};
 
 impl AppState {
     /// The window the focus returns to: the one active at the press.
@@ -38,6 +41,10 @@ impl AppState {
             .filter_map(|bits| self.windows.model.entry(*bits))
             .map(|entry| FlyoutRow::Window {
                 id: entry.bits() as u64,
+                own_icon: Some(IconOf::Window {
+                    bits: entry.bits(),
+                    process_id: entry.window().process_id(),
+                }),
                 icon: shown.as_ref().and_then(|shown| shown.icon.clone()),
                 initial: shown.as_ref().map_or('?', |shown| shown.initial),
                 title: entry.reading.title.clone(),
@@ -53,7 +60,8 @@ impl AppState {
     }
 
     /// Open the picker for a slot of several windows, its mark on the active
-    /// window, else the one used most lately.
+    /// window, else the one used most lately: the preview up for it, held in
+    /// place, or cards for a few windows and a list for more.
     pub(super) fn open_window_picker(
         &mut self,
         bar: WindowHandle,
@@ -71,9 +79,13 @@ impl AppState {
             .filter(|bits| slot.windows.contains(bits))
             .or(recent)
             .and_then(|bits| slot.windows.iter().position(|window| *window == bits));
-        let style = self.settings.effective.look.start_style;
-        let flyout = WindowFlyout::new(FlyoutKind::Picker, rows, style, mark);
         let return_to = self.return_window(active);
+        if self.hold_preview(bar, slot.key, return_to) {
+            return;
+        }
+        let style = self.settings.effective.look.start_style;
+        let layout = self.card_layout(bar);
+        let flyout = WindowFlyout::new(FlyoutKind::Picker, rows, style, mark).with_cards(layout);
         self.open_flyout(bar, WindowButtonHit::Slot(slot.key), flyout, return_to);
     }
 
@@ -110,6 +122,15 @@ impl AppState {
         } else {
             action(MenuAction::PinToBar, "Pin to bar", None, true, None)
         });
+        if self.start_pin_target(&slot).is_some() {
+            rows.push(action(
+                MenuAction::PinToStart,
+                "Pin to Start",
+                None,
+                false,
+                None,
+            ));
+        }
         let windows: Vec<ForeignWindow> = slot
             .windows
             .iter()

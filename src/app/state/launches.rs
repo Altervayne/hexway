@@ -110,6 +110,15 @@ impl AppState {
                             LaunchReport::Failed(format!("{label}: {}", failure_text(code)))
                         }
                     };
+                    if let (
+                        Some(ticket),
+                        LaunchOutcome::Launched {
+                            process_id: Some(id),
+                        },
+                    ) = (step.ticket, &outcome)
+                    {
+                        self.note_step_process(ticket, *id);
+                    }
                     match step.ticket {
                         Some(ticket) => self.on_step_report(ticket, report),
                         None => self.on_command_report(&label, report),

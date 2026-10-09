@@ -37,4 +37,6 @@ pub use save::{
 };
 pub(in crate::config) use save_without_backup::save_without_save_points;
 pub use session::{Committed, DiskChange, KeptContent, SettingsSession};
+#[cfg(test)]
+pub use store::store_from_text;
 pub use store::{SettingsStore, StoreSource};

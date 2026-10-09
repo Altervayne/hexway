@@ -2,12 +2,14 @@
 //! that wants attention, the pressed plate, the app's icon one pixel to one
 //! pixel (its initial on a plate until the icon arrives), the title on a
 //! labelled button or a Wide bar's row, the running marks in the lane, and the
-//! attention pip. The overflow tile is a rest plate with "+N". The active line
-//! and the attention pulse are compositor layers, drawn elsewhere.
+//! attention pip. The overflow tile is a rest plate with "+N"; a Wide bar's
+//! rows under an app are drawn in `tree`. The active line and the attention
+//! pulse are compositor layers, drawn elsewhere.
 
 // -- Crate Imports --
-use super::WindowSlot;
 use super::marks::{icon_rect, indicator_rects, pip_rect};
+use super::tree::draw_child;
+use super::{WindowChild, WindowSlot};
 use crate::config::Detail;
 use crate::render::theme::Palette;
 use crate::render::{
@@ -33,6 +35,8 @@ pub(in crate::ui::bar) enum ButtonContent<'content> {
         count: usize,
         attention: bool,
     },
+    /// A row under an app's row on a Wide bar.
+    Child(&'content WindowChild),
 }
 
 /// Draw one button in `element`'s rect.
@@ -72,9 +76,11 @@ pub(in crate::ui::bar) fn draw_window_button(
                 TextAlignment::Center,
             )
         }
+        ButtonContent::Child(child) => draw_child(context, element, container, look, child, state),
         ButtonContent::Slot { slot, labelled } => {
+            // An app showing its window rows holds the active one's row.
             let held = WidgetState {
-                open: slot.active && !slot.attention,
+                open: slot.active && !slot.attention && slot.children.is_empty(),
                 ..pressed_only(state)
             };
             draw_plates(context, element, container, held, look)?;
@@ -89,7 +95,7 @@ pub(in crate::ui::bar) fn draw_window_button(
 }
 
 /// Only the press: hover is the compositor's veil.
-fn pressed_only(state: WidgetState) -> WidgetState {
+pub(super) fn pressed_only(state: WidgetState) -> WidgetState {
     WidgetState {
         hovered: false,
         pressed: state.pressed,

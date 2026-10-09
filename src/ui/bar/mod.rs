@@ -5,17 +5,20 @@
 
 // Submodules.
 mod axis_rect;
+mod button_drag;
 mod containers;
+mod drag_layers;
+mod drag_return;
 mod hit_areas;
 mod island_plan;
 mod layout;
-mod list_layers;
 #[cfg(test)]
 mod layout_metric_tests;
 #[cfg(test)]
 mod layout_tests;
 #[cfg(test)]
 mod layout_vertical_tests;
+mod list_layers;
 mod metrics;
 mod paint;
 mod plan;
@@ -47,7 +50,7 @@ pub use metrics::band_thickness;
 pub use pointer::{PointerEvent, StartAnchor};
 pub use spec::{BarLook, BarSpec, Density, ModuleKind, Orientation, WidgetFrame};
 pub use veil::BarPainter;
-pub use window_list::{WindowListView, WindowSlot};
+pub use window_list::{WindowChild, WindowListView, WindowSlot};
 pub use window_list_bar::WindowButtonHit;
 
 /// The modules each zone holds, in order. A module with no widget yet is
@@ -93,6 +96,8 @@ pub struct Bar {
     clock: Rc<Cell<Option<ClockReading>>>,
     window_list: window_list::WindowListState,
     list_layers: list_layers::ListLayers,
+    /// A press on a window button, and the reorder drag it became.
+    drag: button_drag::ButtonDrag,
     /// Windows that want attention with no button on any bar: the count on
     /// the Start button's mark.
     start_attention: Rc<Cell<usize>>,
@@ -142,6 +147,7 @@ impl Bar {
             clock,
             window_list: window_list::WindowListState::default(),
             list_layers: list_layers::ListLayers::default(),
+            drag: button_drag::ButtonDrag::default(),
             start_attention,
         }
     }

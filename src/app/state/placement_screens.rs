@@ -1,0 +1,123 @@
+//! Which connected screen a step's `screen` names: the main screen (the one
+//! primary at startup), the screen the run began from, the screen nearest the
+//! main one in a direction, or the screen a `screen.<id>` record matches. A
+//! screen that is not connected falls back to the main screen, and the end
+//! line names what was missing; nothing is written.
+
+// -- Crate Imports --
+use super::AppState;
+use crate::config::{
+    ConnectedScreen, Direction, ScreenBox, ScreenChoice, ScreenPosition, match_screens,
+    nearest_toward, position_of,
+};
+use crate::platform::{Monitor, ScreenRectangle, enumerate_monitors, screen_identity};
+
+/// The screen a placement goes to, by device name, and what it fell back
+/// from when the screen named is not connected.
+pub(super) struct ScreenPick {
+    pub(super) device_name: String,
+    pub(super) missing: Option<String>,
+}
+
+impl AppState {
+    /// The screen `choice` names among the screens connected now.
+    pub(super) fn pick_screen(&self, choice: &ScreenChoice) -> Option<ScreenPick> {
+        let monitors = enumerate_monitors().ok()?;
+        let main_index = self
+            .default_bar_monitor
+            .as_ref()
+            .and_then(|name| {
+                monitors
+                    .iter()
+                    .position(|monitor| monitor.device_name.eq_ignore_ascii_case(name))
+            })
+            .or_else(|| monitors.iter().position(|monitor| monitor.is_primary))
+            .unwrap_or(0);
+        let main = monitors.get(main_index)?;
+        let pick = |index: usize, missing: Option<String>| ScreenPick {
+            device_name: monitors[index].device_name.clone(),
+            missing,
+        };
+        let boxes: Vec<ScreenBox> = monitors
+            .iter()
+            .map(|monitor| screen_box(monitor.bounds))
+            .collect();
+        Some(match choice {
+            ScreenChoice::Main => pick(main_index, None),
+            ScreenChoice::Active => {
+                let active = self.runs.windows.active_screen.as_ref().and_then(|name| {
+                    monitors
+                        .iter()
+                        .position(|monitor| monitor.device_name.eq_ignore_ascii_case(name))
+                });
+                pick(active.unwrap_or(main_index), None)
+            }
+            ScreenChoice::Toward(direction) => {
+                let (position, words) = match direction {
+                    Direction::Left => (ScreenPosition::Left, "the screen on the left"),
+                    Direction::Right => (ScreenPosition::Right, "the screen on the right"),
+                    Direction::Above => (ScreenPosition::Above, "the screen above"),
+                    Direction::Below => (ScreenPosition::Below, "the screen below"),
+                };
+                match nearest_toward(screen_box(main.bounds), &boxes, position) {
+                    Some(index) => pick(index, None),
+                    None => pick(main_index, Some(words.to_owned())),
+                }
+            }
+            ScreenChoice::Record(id) => match self.recorded_screen(id, &monitors, main) {
+                Ok(index) => pick(index, None),
+                Err(name) => pick(main_index, Some(name)),
+            },
+        })
+    }
+
+    /// The connected screen `screen.<id>` matches, or the name to say it by
+    /// when none does.
+    fn recorded_screen(
+        &self,
+        id: &str,
+        monitors: &[Monitor],
+        main: &Monitor,
+    ) -> Result<usize, String> {
+        let records = self.settings.session.store().screens();
+        let Some(record) = records.iter().position(|record| record.id == id) else {
+            return Err(format!("screen.{id}"));
+        };
+        let connected: Vec<ConnectedScreen> = monitors
+            .iter()
+            .map(|monitor| {
+                let identity = screen_identity(&monitor.device_name);
+                ConnectedScreen {
+                    device_path: identity.device_path,
+                    manufacturer: identity.manufacturer,
+                    product: identity.product,
+                    serial_number: identity.serial_number,
+                    serial_text: identity.serial_text,
+                    position: Some(position_of(
+                        screen_box(main.bounds),
+                        screen_box(monitor.bounds),
+                    )),
+                }
+            })
+            .collect();
+        match_screens(records, &connected)
+            .into_iter()
+            .find(|(matched, _)| *matched == record)
+            .map(|(_, screen)| screen)
+            .ok_or_else(|| {
+                records[record]
+                    .name
+                    .clone()
+                    .unwrap_or_else(|| "Display".to_owned())
+            })
+    }
+}
+
+fn screen_box(rectangle: ScreenRectangle) -> ScreenBox {
+    ScreenBox {
+        left: rectangle.left,
+        top: rectangle.top,
+        right: rectangle.right,
+        bottom: rectangle.bottom,
+    }
+}
