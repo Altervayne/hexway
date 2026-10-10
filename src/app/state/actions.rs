@@ -3,12 +3,17 @@
 
 // -- Crate Imports --
 use super::AppState;
-use crate::platform::{LaunchRequest, LaunchWindow, lock_workstation, sign_out};
+use crate::platform::{
+    LaunchRequest, LaunchWindow, SystemPanel, lock_workstation, open_system_panel, sign_out,
+};
 use super::settings_lifecycle::SettingsOpening;
 use crate::ui::{QuickAction, WidgetAction};
 
 /// The shell's own "Show desktop" command, which also brings the windows back.
 const SHOW_DESKTOP_TARGET: &str = "shell:::{3080F90D-D7AD-11D9-BD98-0000947B0257}";
+/// The shell's Run dialog and its Recycle Bin.
+const RUN_DIALOG_TARGET: &str = "shell:::{2559a1f3-21d7-11d4-bdaf-00c04f60b9f0}";
+const RECYCLE_BIN_TARGET: &str = "shell:RecycleBinFolder";
 
 // ###################
 // # Action dispatch #
@@ -57,6 +62,40 @@ impl AppState {
                 None => eprintln!("hexway: no config path to open (APPDATA unset)"),
             },
             QuickAction::OpenHexwaySettings => self.open_settings(SettingsOpening::Requested),
+            QuickAction::TaskManager => {
+                self.request_launch("Task Manager", LaunchRequest::open("taskmgr.exe"));
+            }
+            QuickAction::FileExplorer => {
+                self.request_launch("File Explorer", LaunchRequest::open("explorer.exe"));
+            }
+            QuickAction::Calculator => {
+                self.request_launch("Calculator", LaunchRequest::open("calc.exe"));
+            }
+            QuickAction::RecycleBin => {
+                self.request_launch("Recycle Bin", LaunchRequest::open(RECYCLE_BIN_TARGET));
+            }
+            QuickAction::RunDialog => {
+                self.request_launch("Run", LaunchRequest::open(RUN_DIALOG_TARGET));
+            }
+            QuickAction::ClipboardHistory => self.open_panel(SystemPanel::ClipboardHistory),
+            QuickAction::EmojiPanel => self.open_panel(SystemPanel::Emoji),
+        }
+    }
+
+    /// Open one of Windows' chord panels for the window in front: Start hands
+    /// the foreground back first, and the chord goes out from a posted
+    /// message, once that has happened.
+    fn open_panel(&mut self, panel: SystemPanel) {
+        if self.start.visible {
+            self.hide_start_now();
+        }
+        let scheduled = self.host.handle().run_outside_handler(move || {
+            if let Err(error) = open_system_panel(panel) {
+                eprintln!("hexway: {error}");
+            }
+        });
+        if let Err(error) = scheduled {
+            eprintln!("hexway: the panel did not open: {error}");
         }
     }
 }

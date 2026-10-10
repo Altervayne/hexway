@@ -1,0 +1,174 @@
+//! The glyphs of the Windows tools the Quickbar can open: Task Manager, the
+//! calculator, clipboard history, the emoji panel, the Recycle Bin and the Run
+//! dialog, the editors' step controls, on the same 20-unit canvas as the
+//! rest; and the glyph each built-in action shows.
+
+// -- Crate Imports --
+use crate::render::{Glyph, GlyphStep};
+use crate::ui::widget::QuickAction;
+
+use GlyphStep::{Arc, Close, Line, Move};
+
+/// A clockwise half arc of radius `r` to `(x, y)`.
+const fn half(x: f32, y: f32, r: f32) -> GlyphStep {
+    Arc {
+        x,
+        y,
+        radius: r,
+        clockwise: true,
+        large: false,
+    }
+}
+
+const fn glyph(steps: &'static [GlyphStep]) -> Glyph {
+    Glyph {
+        canvas: 20.0,
+        steps,
+    }
+}
+
+/// A pulse line in a frame: Task Manager.
+pub(in crate::ui) const PULSE: Glyph = glyph(&[
+    Move(2.5, 4.0),
+    Line(17.5, 4.0),
+    Line(17.5, 16.0),
+    Line(2.5, 16.0),
+    Close,
+    Move(4.5, 11.0),
+    Line(7.5, 11.0),
+    Line(9.0, 7.5),
+    Line(11.0, 13.5),
+    Line(12.5, 10.0),
+    Line(15.5, 10.0),
+]);
+
+pub(in crate::ui) const CALCULATOR: Glyph = glyph(&[
+    Move(4.5, 2.5),
+    Line(15.5, 2.5),
+    Line(15.5, 17.5),
+    Line(4.5, 17.5),
+    Close,
+    Move(7.0, 5.5),
+    Line(13.0, 5.5),
+    Line(13.0, 8.0),
+    Line(7.0, 8.0),
+    Close,
+    Move(7.0, 11.0),
+    Line(8.0, 11.0),
+    Move(12.0, 11.0),
+    Line(13.0, 11.0),
+    Move(7.0, 14.5),
+    Line(8.0, 14.5),
+    Move(12.0, 14.5),
+    Line(13.0, 14.5),
+]);
+
+pub(in crate::ui) const CLIPBOARD: Glyph = glyph(&[
+    Move(7.5, 4.0),
+    Line(4.5, 4.0),
+    Line(4.5, 17.5),
+    Line(15.5, 17.5),
+    Line(15.5, 4.0),
+    Line(12.5, 4.0),
+    Move(7.5, 2.5),
+    Line(12.5, 2.5),
+    Line(12.5, 5.5),
+    Line(7.5, 5.5),
+    Close,
+    Move(7.5, 10.0),
+    Line(12.5, 10.0),
+    Move(7.5, 13.5),
+    Line(12.5, 13.5),
+]);
+
+pub(in crate::ui) const EMOJI: Glyph = glyph(&[
+    Move(3.0, 10.0),
+    half(17.0, 10.0, 7.0),
+    half(3.0, 10.0, 7.0),
+    Move(7.5, 8.0),
+    Line(7.5, 8.5),
+    Move(12.5, 8.0),
+    Line(12.5, 8.5),
+    Move(7.0, 12.0),
+    Arc {
+        x: 13.0,
+        y: 12.0,
+        radius: 3.5,
+        clockwise: false,
+        large: false,
+    },
+]);
+
+pub(in crate::ui) const BIN: Glyph = glyph(&[
+    Move(3.5, 5.5),
+    Line(16.5, 5.5),
+    Move(8.0, 5.5),
+    Line(8.0, 3.0),
+    Line(12.0, 3.0),
+    Line(12.0, 5.5),
+    Move(5.0, 5.5),
+    Line(6.0, 17.0),
+    Line(14.0, 17.0),
+    Line(15.0, 5.5),
+    Move(8.5, 8.5),
+    Line(8.5, 14.0),
+    Move(11.5, 8.5),
+    Line(11.5, 14.0),
+]);
+
+/// A frame with a prompt in it: the Run dialog.
+pub(in crate::ui) const RUN: Glyph = glyph(&[
+    Move(2.5, 4.0),
+    Line(17.5, 4.0),
+    Line(17.5, 16.0),
+    Line(2.5, 16.0),
+    Close,
+    Move(5.5, 8.0),
+    Line(8.5, 10.5),
+    Line(5.5, 13.0),
+    Move(10.5, 13.0),
+    Line(14.5, 13.0),
+]);
+
+pub(in crate::ui) const CHEVRON_UP: Glyph =
+    glyph(&[Move(5.0, 12.5), Line(10.0, 7.5), Line(15.0, 12.5)]);
+
+pub(in crate::ui) const CHEVRON_DOWN: Glyph =
+    glyph(&[Move(5.0, 7.5), Line(10.0, 12.5), Line(15.0, 7.5)]);
+
+/// Two plates, one over the other: a copy.
+pub(in crate::ui) const DUPLICATE: Glyph = glyph(&[
+    Move(7.0, 7.0),
+    Line(16.5, 7.0),
+    Line(16.5, 16.5),
+    Line(7.0, 16.5),
+    Close,
+    Move(4.0, 13.0),
+    Line(3.5, 13.0),
+    Line(3.5, 3.5),
+    Line(13.0, 3.5),
+    Line(13.0, 4.0),
+]);
+
+/// The glyph a built-in action shows.
+pub(in crate::ui) fn action_glyph(action: QuickAction) -> &'static Glyph {
+    use super::{glyph_edit, glyph_set, glyph_settings};
+    match action {
+        QuickAction::Lock => &glyph_set::LOCK,
+        QuickAction::ShowDesktop => &glyph_set::DESKTOP,
+        QuickAction::Snip => &glyph_set::SNIP,
+        QuickAction::OpenSettings => &glyph_set::SETTINGS,
+        QuickAction::SignOut => &glyph_set::SIGN_OUT,
+        QuickAction::Restart => &glyph_set::RESTART,
+        QuickAction::ShutDown => &glyph_set::POWER,
+        QuickAction::OpenHexwayConfig => &glyph_set::PAGE,
+        QuickAction::OpenHexwaySettings => &glyph_settings::HEXWAY,
+        QuickAction::TaskManager => &PULSE,
+        QuickAction::FileExplorer => &glyph_edit::FOLDER,
+        QuickAction::Calculator => &CALCULATOR,
+        QuickAction::ClipboardHistory => &CLIPBOARD,
+        QuickAction::EmojiPanel => &EMOJI,
+        QuickAction::RecycleBin => &BIN,
+        QuickAction::RunDialog => &RUN,
+    }
+}

@@ -1,0 +1,78 @@
+//! Trust kept across the person's own edits, and trust given to a record the
+//! person made in an editor. A change made in Hexway (any surface, undo and
+//! redo included) that alters what a trusted record runs keeps it trusted at
+//! its new fingerprint: on this machine when `trust.ini` trusted it, for the
+//! session when "Run once" did. A record no one trusted stays untrusted.
+
+// -- Crate Imports --
+use super::super::AppState;
+use crate::config::{StartRecords, carried_trust, made_routine_trust, trust_fingerprints};
+
+impl AppState {
+    /// Carry trust from `before`, the records just before a change Hexway
+    /// made, to the records now.
+    pub(in crate::app::state) fn carry_trust(&mut self, before: &StartRecords) {
+        let after = self.settings.session.store().start();
+        let saved = carried_trust(before, after, &|record, fingerprint| {
+            self.runs.trust.trusts(record, fingerprint)
+        });
+        let session = carried_trust(before, after, &|record, fingerprint| {
+            self.runs.session_trust.trusts(record, fingerprint)
+        });
+        for (record, fingerprint) in &session {
+            self.runs.session_trust.trust(record, fingerprint);
+        }
+        self.save_trusted(saved);
+    }
+
+    /// Hand command `command`'s verdict, as it stood in `before`, to the
+    /// routine `routine` "Make it a routine" just made of it.
+    pub(in crate::app::state) fn carry_made_routine(
+        &mut self,
+        before: &StartRecords,
+        command: &str,
+        routine: &str,
+    ) {
+        let after = self.settings.session.store().start();
+        let Some((verdict, made)) = made_routine_trust(before, after, command, routine) else {
+            return;
+        };
+        let Some((from, previous)) = verdict else {
+            // The command never asked: neither does the routine that runs it.
+            self.save_trusted(vec![made]);
+            return;
+        };
+        if self.runs.session_trust.trusts(&from, &previous) {
+            self.runs.session_trust.trust(&made.0, &made.1);
+        }
+        if self.runs.trust.trusts(&from, &previous) {
+            self.save_trusted(vec![made]);
+        }
+    }
+
+    /// Trust `section`, a record the person just made in an editor, at its
+    /// fingerprint now.
+    pub(in crate::app::state) fn grant_record_trust(&mut self, section: &str) {
+        let granted: Vec<(String, String)> =
+            trust_fingerprints(self.settings.session.store().start())
+                .into_iter()
+                .filter(|(record, _)| record == section)
+                .collect();
+        self.save_trusted(granted);
+    }
+
+    /// Trust `entries` on this machine, saved to `trust.ini` when it has a
+    /// place, else for the session.
+    fn save_trusted(&mut self, entries: Vec<(String, String)>) {
+        if entries.is_empty() {
+            return;
+        }
+        for (record, fingerprint) in &entries {
+            self.runs.trust.trust(record, fingerprint);
+        }
+        match (&self.runs.trust_path, &self.workers.settings_writer) {
+            (Some(path), Some(writer)) => writer.trust(path.clone(), entries),
+            _ => eprintln!("hexway: trust.ini has no place to go; trusted for this session"),
+        }
+    }
+}

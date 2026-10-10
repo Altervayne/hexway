@@ -10,8 +10,7 @@
 
 // -- Crate Imports --
 use super::edit::EditRefused;
-use super::typed_edit::Edit;
-use super::operation::{Change, StoreOperation};
+use super::operation::StoreOperation;
 use super::pinned_backup::BackupPin;
 use super::save::SaveRefused;
 pub use super::session_change::{Committed, DiskChange, KeptContent};
@@ -19,7 +18,10 @@ use super::store::{SettingsStore, StoreSource};
 use crate::config::diagnostic::Diagnostic;
 
 // Submodules.
+mod commit;
 mod trial;
+
+pub use commit::Applied;
 
 /// A step that removes this many records or more pins a save point.
 const LARGE_DELETE_RECORDS: usize = 10;
@@ -40,6 +42,8 @@ pub struct SettingsSession {
     /// Snapshots handed to the writer and not yet reported saved.
     in_flight: Vec<(u64, Vec<u8>)>,
     next_revision: u64,
+    /// Advances whenever the store changes, by a commit or a reload.
+    generation: u64,
     /// Pinned save points owed, each with the first revision that called for
     /// it: a save of that revision or a later one takes it.
     pending_pins: Vec<(BackupPin, u64)>,
@@ -70,6 +74,7 @@ impl SettingsSession {
             baseline,
             in_flight: Vec::new(),
             next_revision: 1,
+            generation: 0,
             pending_pins,
             backups_available,
             disk_unreadable: false,
@@ -77,52 +82,26 @@ impl SettingsSession {
         }
     }
 
-    pub fn store(&self) -> &SettingsStore {
-        &self.store
-    }
-
-    /// Apply typed look edits as one step.
-    pub fn commit(&mut self, edits: &[Edit]) -> Result<Committed, EditRefused> {
-        let operations: Vec<StoreOperation> = edits.iter().map(|edit| edit.operation()).collect();
-        self.commit_operations(&operations, None)
-    }
-
-    /// Apply one step, all of its operations or none, returning what changed
-    /// and the snapshot to save when saving is allowed. A refused operation
-    /// leaves the store as it was; a step that changed nothing saves nothing.
-    /// `pin` is a save point the step calls for; a step that removes many
-    /// records calls for one of its own.
-    pub fn commit_operations(
-        &mut self,
-        operations: &[StoreOperation],
-        pin: Option<BackupPin>,
-    ) -> Result<Committed, EditRefused> {
-        if operations.is_empty() {
-            return Err(EditRefused::InvalidValue);
-        }
-        let (store, changes) = self.store.with_operations(operations)?;
-        if changes.is_empty() {
-            return Ok(Committed::default());
-        }
-        self.store = store;
+    /// Write the fresh file when there is none, as the first run ends: its
+    /// comment lines, `[hexway]` and `schema = 1`. Nothing when a file exists.
+    pub fn create_fresh_file(&mut self) -> Committed {
+        let Some(fresh) = self.store.as_fresh_file() else {
+            return Committed::default();
+        };
+        self.store = fresh;
+        self.generation += 1;
         let revision = self.next_revision;
         self.next_revision += 1;
-        self.unsaved.extend(
-            operations
-                .iter()
-                .map(|operation| (revision, operation.clone())),
-        );
-        let removed_records = changes
-            .iter()
-            .filter(|change| matches!(change, Change::Record { after: None, .. }))
-            .count();
-        let large = (removed_records >= LARGE_DELETE_RECORDS).then_some(BackupPin::LargeDelete);
-        for pin in pin.into_iter().chain(large) {
-            self.pending_pins.push((pin, revision));
-        }
-        let mut committed = self.snapshot(revision);
-        committed.changes = changes;
-        Ok(committed)
+        self.snapshot(revision)
+    }
+
+    /// The revision the next step that changes something will have.
+    pub fn next_revision(&self) -> u64 {
+        self.next_revision
+    }
+
+    pub fn store(&self) -> &SettingsStore {
+        &self.store
     }
 
     /// The writer put `bytes` on disk for `revision`: that is the new baseline,
@@ -203,6 +182,7 @@ impl SettingsSession {
         let held = self.baseline.take().filter(|_| emptied);
         let kept_content = KeptContent::of(held, bytes.is_none());
         self.store = store;
+        self.generation += 1;
         self.baseline = bytes;
         self.in_flight.clear();
         let committed = self.snapshot_unsaved();
@@ -329,6 +309,20 @@ mod tests {
             EditRefused::SectionFaulted { header_line: 1 }
         );
         assert_eq!(faulted.store().line_texts(), ["[look]", "broken"]);
+    }
+
+    #[test]
+    fn the_fresh_file_is_written_once_and_only_where_there_is_no_file() {
+        let absent = SettingsStore::empty(StoreSource::Absent);
+        let mut absent = SettingsSession::new(absent, None, true);
+        let snapshot = absent.create_fresh_file().snapshot.expect("a fresh file");
+        let text = String::from_utf8(snapshot.bytes).expect("UTF-8");
+        assert!(text.ends_with("[hexway]\r\nschema = 1\r\n"), "{text}");
+        assert!(absent.create_fresh_file().snapshot.is_none());
+        assert!(loaded(b"[look]\r\n").create_fresh_file().snapshot.is_none());
+        let failed = SettingsStore::empty(StoreSource::FailedToLoad);
+        let mut failed = SettingsSession::new(failed, None, true);
+        assert!(failed.create_fresh_file().snapshot.is_none());
     }
 
     #[test]

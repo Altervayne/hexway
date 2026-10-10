@@ -44,6 +44,15 @@ impl LineEditor {
             .any(|span| span.name.eq_ignore_ascii_case(section))
     }
 
+    /// The name of every live record, in file order.
+    pub(super) fn live_names(&self) -> Vec<String> {
+        self.spans
+            .iter()
+            .filter(|span| span.health != RecordHealth::Duplicate)
+            .map(|span| span.name.clone())
+            .collect()
+    }
+
     /// The value of `key` in the live copy of `section`.
     pub(super) fn value_of(&self, section: &str, key: &str) -> Option<String> {
         let (document, _) = self.record(section)?;

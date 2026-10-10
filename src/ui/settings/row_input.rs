@@ -11,7 +11,7 @@ use super::SettingsView;
 use super::capture::Capture;
 use super::copy;
 use super::model::FolderKind;
-use super::outcome::{HotkeyTarget, SettingsAction, SettingsOutcome, StepRow};
+use super::outcome::{SettingsAction, SettingsOutcome, StepRow};
 use super::rows::{Control, RowId, spec_of};
 use super::screen_rows::is_screen_row;
 use super::status::Status;
@@ -24,6 +24,12 @@ use crate::ui::start::Arming;
 impl SettingsView {
     /// Activate `target`; `began` is when the input that activates it began.
     pub(in crate::ui) fn activate(&mut self, target: Target, began: Instant) -> SettingsOutcome {
+        if let Some(outcome) = self.editor_activate(target, began) {
+            return outcome;
+        }
+        if let Some(outcome) = self.setup_activate(target) {
+            return outcome;
+        }
         let act = SettingsOutcome::action;
         match target {
             Target::Caption(command) => act(SettingsAction::Caption(command)),
@@ -129,6 +135,11 @@ impl SettingsView {
                 SettingsOutcome::redraw(true)
             }
             Target::BandChoice(index) => self.add_band_chip(index),
+            Target::BandPath(kind) if !self.band_locked() => {
+                self.band_menu = false;
+                act(SettingsAction::AddPathToBand(kind))
+            }
+            Target::BandPath(_) => SettingsOutcome::unchanged(),
             Target::Line(RowId::Folders, index) => match self.model.folders.get(index) {
                 Some(folder) => act(SettingsAction::OpenPath(folder.path.clone())),
                 None => SettingsOutcome::unchanged(),
@@ -144,6 +155,14 @@ impl SettingsView {
                 SettingsOutcome::redraw(true)
             }
             Target::Result(index) => self.open_result(index),
+            // The editors' own targets answer in `editor_activate` above.
+            Target::Choice(..)
+            | Target::StepAction(..)
+            | Target::KindChip(_)
+            | Target::Template(_)
+            | Target::Zone(..)
+            | Target::Unplace
+            | Target::Browse(_) => SettingsOutcome::unchanged(),
         }
     }
 
@@ -211,6 +230,7 @@ impl SettingsView {
             RowId::ResetPage(page) => SettingsAction::ResetPage(page),
             RowId::ResetAll => SettingsAction::ResetAll,
             RowId::Quit => SettingsAction::Quit,
+            RowId::Handover => SettingsAction::Handover,
             _ => return SettingsOutcome::redraw(true),
         };
         SettingsOutcome::action(action)
@@ -224,20 +244,6 @@ impl SettingsView {
         self.go_to(hit.page);
         self.pending_row = Some(hit.spec.id);
         SettingsOutcome::redraw(true)
-    }
-
-    /// The hotkey a row records.
-    pub(in crate::ui) fn hotkey_target(&self, row: RowId) -> Option<HotkeyTarget> {
-        match row {
-            RowId::StartHotkey => Some(HotkeyTarget::Start),
-            RowId::PutBackHotkey => Some(HotkeyTarget::PutBack),
-            RowId::HiveHotkey(index) => self
-                .model
-                .hive_hotkeys
-                .get(index)
-                .map(|hive| HotkeyTarget::Hive(hive.id.clone())),
-            _ => None,
-        }
     }
 
     /// Hand back `edits` as one change named `label`; a second change from the

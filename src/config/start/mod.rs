@@ -9,8 +9,11 @@
 // Submodules.
 mod appearance;
 mod arrange;
+mod asks_anyway;
 mod command;
 mod default_name;
+mod editor;
+mod empty_start;
 mod executable;
 mod flow;
 mod hotkey;
@@ -20,6 +23,7 @@ mod layout_records;
 mod names;
 mod placement;
 mod problem;
+mod quickbar_path;
 mod record_id;
 mod routine;
 mod routine_settle;
@@ -34,6 +38,7 @@ mod step_placement;
 mod step_window;
 mod target;
 mod tile_resolve;
+mod trust_carry;
 mod trust_verdict;
 mod window_matcher;
 
@@ -53,7 +58,13 @@ pub use appearance::{IconMode, IconShape, TileAppearance, TileIcon};
 pub use arrange::{
     ArrangeRefusal, EditLabel, EditSaid, ItemAddress, LayoutEdit, PageAddress, arrange,
 };
+pub(in crate::config) use arrange::{launcher_tile_operations, materialize_layout};
 pub use default_name::{DefaultName, ItemName};
+pub use empty_start::empty_start_page;
+pub use editor::{
+    EditorRecords, RecordEdit, RecordKeys, RecordRefusal, RoutineEntries, StepEntries,
+    editor_records, join_arguments, record_operations, split_arguments,
+};
 #[cfg(test)]
 pub(crate) use default_name::test_folder_name;
 pub use command::{CommandLine, CommandRecord};
@@ -64,9 +75,12 @@ pub use layout::{
 };
 pub(in crate::config) use layout_records::{read_order, report_known_keys as report_record_keys};
 pub(in crate::config) use names::is_id as is_record_id;
-pub use placement::{Direction, Frame, PlacementRect, ScreenChoice, WHOLE, WindowState};
+pub use placement::{
+    Direction, Frame, PlacementRect, ScreenChoice, WHOLE, WindowState, ZONES, ZonePlace,
+};
 pub(in crate::config) use placement::parse_rect;
 pub use problem::StartProblem;
+pub use quickbar_path::{BandChange, add_path_to_quickbar, band_change, path_name};
 pub(in crate::config) use record_id::IdDrawer;
 pub(in crate::config) use record_id::id_part;
 pub use record_id::{IdSource, SystemIdSource};
@@ -76,6 +90,7 @@ pub use size::TileSize;
 pub use step_window::WindowPlace;
 pub(in crate::config) use step_window::read_matcher;
 pub use target::TileTarget;
+pub use trust_carry::{carried_trust, made_routine_trust, trust_fingerprints};
 pub use trust_verdict::{untrusted_records, untrusted_tile};
 pub use window_matcher::{IfOpen, TitleRule, WindowMatcher};
 
@@ -104,6 +119,11 @@ impl StartRecords {
     /// Every record name the file holds, of any class and any health.
     pub(in crate::config) fn span_names(&self) -> &[String] {
         &self.span_names
+    }
+
+    /// Whether Start shows its first tiles: the file holds no layout record.
+    pub fn shows_seed(&self) -> bool {
+        !self.has_layout
     }
 
     /// The usable quick commands, in file order.

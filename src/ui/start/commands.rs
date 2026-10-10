@@ -7,7 +7,7 @@
 
 // -- Crate Imports --
 use super::{Start, StartAction, StartOutcome, StartRun};
-use crate::config::TileTarget;
+use crate::config::{BandEntry, TileTarget};
 use crate::render::Glyph;
 use crate::ui::glyphs::glyph_set;
 use crate::ui::run_chip::RoutineProgress;
@@ -70,10 +70,29 @@ pub enum BandItem {
     Command(TileTarget),
 }
 
+/// A chip on the Quickbar, with its place among the entries the settings
+/// hold (some of which Start does not show).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BandSlot {
+    pub entry: usize,
+    pub item: BandItem,
+}
+
+/// A chip the Quickbar could take, as edit mode's "+" offers it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BandOffer {
+    pub entry: BandEntry,
+    pub item: BandItem,
+}
+
 /// What Start offers to run beside the tiles.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct CommandContent {
-    pub band: Vec<BandItem>,
+    pub band: Vec<BandSlot>,
+    /// What edit mode's "+" chip offers.
+    pub band_offers: Vec<BandOffer>,
+    /// `config.ini` sets the Quickbar, so edit mode cannot change it.
+    pub band_locked: bool,
     pub commands: Vec<StartCommand>,
     /// What was opened lately, most recent first: results rank it first.
     pub recent: Vec<TileTarget>,
@@ -131,6 +150,30 @@ pub enum AskAnswer {
 }
 
 impl Start {
+    /// What the file makes now, after a change made while Start is open: the
+    /// layout, landing as `landing` says, and the quick commands, routines
+    /// and Quickbar, in place. Start stays open, in edit mode when it was.
+    pub fn show_changes(
+        &mut self,
+        layout: crate::config::StartLayout,
+        commands: CommandContent,
+        landing: super::Landing,
+        now: std::time::Instant,
+    ) {
+        self.set_commands(commands);
+        self.set_layout(layout, landing, now);
+    }
+
+    /// The quick commands, routines and Quickbar as the settings hold them
+    /// now. Reports whether that changed.
+    fn set_commands(&mut self, commands: CommandContent) -> bool {
+        if commands == self.runs.commands {
+            return false;
+        }
+        self.runs.commands = commands;
+        true
+    }
+
     /// The routine running, or the one that stopped on a failure, for its
     /// tile. Reports whether that changed.
     pub fn set_routine_progress(&mut self, progress: Option<RoutineProgress>) -> bool {

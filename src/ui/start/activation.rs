@@ -167,8 +167,11 @@ impl Start {
                 }
                 None => StartOutcome::unchanged(),
             },
+            Target::Chip(_) if self.arrange.editing => StartOutcome::unchanged(),
             Target::Chip(index) => self.activate_chip(index),
             Target::ChipMore => self.open_band_more(),
+            Target::ChipRemove(index) => self.remove_chip(index),
+            Target::ChipAdd | Target::AddTile => self.open_add_menu(target),
             Target::PageDot(page) => self.go_to_page(page),
             Target::Gear => StartOutcome::action(StartAction::Run(StartRun::Quick(
                 QuickAction::OpenHexwaySettings,

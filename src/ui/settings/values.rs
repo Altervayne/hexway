@@ -97,6 +97,10 @@ pub(in crate::ui) fn chosen_option(model: &SettingsModel, id: RowId) -> Option<u
         ),
         RowId::HotkeyScreen => position(&HOTKEY_SCREENS, &settings.hotkey_screen),
         RowId::WindowScope => position(&WINDOW_SCOPES, &window_list.scope),
+        RowId::ImportMode => model
+            .import_preview
+            .as_ref()
+            .map(|preview| usize::from(preview.replace)),
         _ => None,
     }
 }
@@ -168,6 +172,7 @@ pub(in crate::ui) fn toggle_state(model: &SettingsModel, id: RowId) -> bool {
         RowId::LockLayout => settings.start_lock_layout,
         RowId::Outlines => settings.hives.outlines,
         RowId::MemberTabs => settings.hives.member_tabs,
+        RowId::StartWithWindows => model.start_with_windows == Some(true),
         _ => false,
     }
 }

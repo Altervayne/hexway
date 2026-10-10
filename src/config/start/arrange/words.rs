@@ -39,6 +39,9 @@ pub enum EditLabel {
     /// How many tiles went into the folder.
     FolderFromTiles(usize),
     Reset,
+    /// A chip put on the Quickbar, and one taken off it.
+    AddChip(ItemName),
+    RemoveChip(ItemName),
 }
 
 /// One sentence Start's footer says after an edit.
@@ -77,6 +80,8 @@ pub enum EditSaid {
         page: usize,
     },
     StartReset,
+    AddedChip(ItemName),
+    RemovedChip(ItemName),
 }
 
 impl StepLabel for EditLabel {
@@ -86,7 +91,9 @@ impl StepLabel for EditLabel {
             | EditLabel::Unpin(name)
             | EditLabel::Rename(name)
             | EditLabel::ChangeLook(name)
-            | EditLabel::Resize { name, .. } => name.weight(),
+            | EditLabel::Resize { name, .. }
+            | EditLabel::AddChip(name)
+            | EditLabel::RemoveChip(name) => name.weight(),
             EditLabel::MoveInto { name, folder } => name.weight() + folder.weight(),
             EditLabel::MakeFolder { target, dragged } => target.weight() + dragged.weight(),
             EditLabel::Pin(label) => label.len(),

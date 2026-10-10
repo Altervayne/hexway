@@ -15,16 +15,6 @@ use crate::ui::copy::Phrase;
 use crate::ui::settings_copy::{CANNOT_SAVE, save_refusal_reason};
 use crate::ui::{BandChoice, BandItem, FolderKind, FolderLine, HiveHotkey, SettingsModel};
 
-/// The built-in actions a band chip can run, in the order "+ Add" offers them.
-const BUILTINS: [&str; 6] = [
-    "lock",
-    "show_desktop",
-    "snip",
-    "settings",
-    "hexway_settings",
-    "hexway_config",
-];
-
 impl AppState {
     /// The settings window's model now.
     pub(super) fn settings_model(&self) -> SettingsModel {
@@ -35,26 +25,9 @@ impl AppState {
             .iter()
             .map(|entry| self.band_choice(entry))
             .collect();
-        let mut candidates: Vec<BandEntry> = BUILTINS
+        let band_choices = self
+            .band_candidates()
             .iter()
-            .map(|token| BandEntry::Builtin((*token).to_owned()))
-            .collect();
-        let records = store.start();
-        candidates.extend(
-            records
-                .commands()
-                .iter()
-                .map(|command| BandEntry::Command(command.id.clone())),
-        );
-        candidates.extend(
-            records
-                .routines()
-                .iter()
-                .map(|routine| BandEntry::Routine(routine.id.clone())),
-        );
-        let band_choices = candidates
-            .iter()
-            .filter(|entry| !effective.start_band.contains(entry))
             .map(|entry| self.band_choice(entry))
             .collect();
         let unread_details = store
@@ -87,6 +60,7 @@ impl AppState {
                 .collect(),
             save_refusal,
             config_file_exists: self.settings.config_file_bytes.is_some(),
+            settings_file_exists: self.settings.session.has_file(),
             folders: self.folder_lines(),
             undo_label: self.settings_app.history.undo_label().cloned(),
             redo_label: self.settings_app.history.redo_label().cloned(),
@@ -100,6 +74,13 @@ impl AppState {
             windows_language: self.language.windows_choice_name(),
             screens,
             remembered,
+            editor: self.editor_model(),
+            get_started: self.settings_app.get_started,
+            start_with_windows: self.starts_with_windows(),
+            start_seed: store.start().shows_seed(),
+            handover: self.handover_facts(),
+            export_review: self.export_review(),
+            import_preview: self.import_preview(),
         }
     }
 
@@ -153,7 +134,7 @@ impl AppState {
     }
 
     /// The folders and files Hexway uses, as About lists them.
-    fn folder_lines(&self) -> Vec<FolderLine> {
+    pub(super) fn folder_lines(&self) -> Vec<FolderLine> {
         let line = |kind: FolderKind, path: Option<std::path::PathBuf>| {
             path.map(|path| FolderLine {
                 kind,

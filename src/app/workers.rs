@@ -14,7 +14,9 @@ use std::time::Duration;
 // -- Crate Imports --
 use super::request_worker::STOP_DEADLINE;
 use super::settings_writer::SettingsWriter;
-use super::state::{AppsWorker, Arranger, ImageryWorker, Launcher, WindowFactsWorker};
+use super::state::{
+    AppsWorker, Arranger, ImageryWorker, Launcher, SetupIoWorker, WindowFactsWorker,
+};
 use crate::platform::FolderWatcher;
 
 // ##########
@@ -118,6 +120,8 @@ pub struct WorkerSupervisor {
     pub window_facts: Option<WindowFactsWorker>,
     /// Every request that acts on another process's window but activation.
     pub arranger: Option<Arranger>,
+    /// A setup file being written or read, while the job runs.
+    pub setup_io: Option<SetupIoWorker>,
 }
 
 impl WorkerSupervisor {
@@ -131,6 +135,7 @@ impl WorkerSupervisor {
             imagery: None,
             window_facts: None,
             arranger: None,
+            setup_io: None,
         }
     }
 }
@@ -157,6 +162,9 @@ impl Drop for WorkerSupervisor {
         if let Some(arranger) = &self.arranger {
             arranger.worker.signal_stop();
         }
+        if let Some(setup_io) = &self.setup_io {
+            setup_io.worker.signal_stop();
+        }
         if let Some(launcher) = &mut self.launcher {
             launcher.worker.finish_by(deadline);
         }
@@ -171,6 +179,9 @@ impl Drop for WorkerSupervisor {
         }
         if let Some(arranger) = &mut self.arranger {
             arranger.worker.finish_by(deadline);
+        }
+        if let Some(setup_io) = &mut self.setup_io {
+            setup_io.worker.finish_by(deadline);
         }
     }
 }

@@ -23,6 +23,9 @@ pub enum EditRefused {
     RecordMissing { record: String },
     /// The file was emptied outside Hexway before the change was saved.
     FileEmptied,
+    /// The change was made against the settings as they were before another
+    /// change landed.
+    Stale,
 }
 
 impl Display for EditRefused {
@@ -33,6 +36,7 @@ impl Display for EditRefused {
                 "its section at line {header_line} of settings.ini has a line Hexway cannot read"
             ),
             EditRefused::InvalidValue => formatter.write_str("the value cannot be written"),
+            EditRefused::Stale => formatter.write_str("the settings changed while it was made"),
             EditRefused::RecordMissing { record } => {
                 write!(formatter, "{record} is no longer in settings.ini")
             }

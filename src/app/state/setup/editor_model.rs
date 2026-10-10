@@ -1,0 +1,134 @@
+//! What the routine and quick command editors are handed with each settings
+//! model: every command and routine with its keys as written and the line
+//! Start shows for it, and what a step can pick from: the installed apps,
+//! the windows open now, the hives, and Hexway's actions.
+
+// -- Crate Imports --
+use super::super::AppState;
+use super::super::command_content::BAND_BUILTINS;
+use crate::config::{TileTarget, editor_records};
+use crate::ui::copy::builtin_name;
+use crate::ui::{
+    ActionChoice, AppChoice, CommandKind, EditorItem, EditorModel, HiveChoice, WindowChoice,
+};
+
+/// The actions a step can run beyond the Quickbar's: these ask first.
+const ASKING_ACTIONS: [&str; 3] = ["sign_out", "restart", "shut_down"];
+
+impl AppState {
+    /// The editors' part of the settings model.
+    pub(in crate::app::state) fn editor_model(&self) -> EditorModel {
+        let store = self.settings.session.store();
+        let content = self.command_content();
+        let item = |target: &TileTarget, name: &str, line: &str, usable: bool| EditorItem {
+            section: target.to_text(),
+            name: name.to_owned(),
+            line: line.to_owned(),
+            usable,
+        };
+        let (routines, commands): (Vec<_>, Vec<_>) = content
+            .commands
+            .iter()
+            .partition(|command| command.kind == CommandKind::Routine);
+        let apps = self
+            .apps
+            .list()
+            .iter()
+            .map(|app| AppChoice {
+                name: app.display_name.clone(),
+                parsing_name: app.parsing_name.clone(),
+            })
+            .collect();
+        let windows = self
+            .windows
+            .model
+            .entries()
+            .iter()
+            .filter(|entry| entry.is_listed())
+            .map(|entry| {
+                let identity = entry.identity.as_ref();
+                let aumid = identity.and_then(|identity| identity.app_user_model_id.clone());
+                let image = identity
+                    .and_then(|identity| identity.hosted_image_path.clone())
+                    .unwrap_or_else(|| entry.process.image_path.clone());
+                let process = image
+                    .rsplit(['\\', '/'])
+                    .next()
+                    .unwrap_or_default()
+                    .to_owned();
+                let stem = process
+                    .rsplit_once('.')
+                    .map_or(process.as_str(), |(stem, _)| stem);
+                let app_name = aumid
+                    .as_deref()
+                    .and_then(|aumid| self.apps.app_name(aumid))
+                    .unwrap_or_else(|| stem.to_owned());
+                WindowChoice {
+                    title: entry.reading.title.clone(),
+                    app_name,
+                    process,
+                    app_user_model_id: aumid,
+                    explorer_folder: identity.and_then(|identity| identity.explorer_folder.clone()),
+                }
+            })
+            .collect();
+        let unnamed = self
+            .catalog()
+            .text(super::super::hive_words::SUGGESTED_NAME);
+        let hives = store
+            .hives()
+            .iter()
+            .map(|hive| HiveChoice {
+                id: hive.id.clone(),
+                name: hive.name_or(unnamed).to_owned(),
+            })
+            .collect();
+        let actions = BAND_BUILTINS
+            .iter()
+            .chain(ASKING_ACTIONS.iter())
+            .filter_map(|token| {
+                Some(ActionChoice {
+                    token,
+                    name: builtin_name(token)?,
+                })
+            })
+            .collect();
+        EditorModel {
+            records: editor_records(store),
+            routines: routines
+                .into_iter()
+                .map(|command| {
+                    item(
+                        &command.target,
+                        &command.name,
+                        &command.line,
+                        command.usable,
+                    )
+                })
+                .collect(),
+            commands: commands
+                .into_iter()
+                .map(|command| {
+                    item(
+                        &command.target,
+                        &command.name,
+                        &command.line,
+                        command.usable,
+                    )
+                })
+                .collect(),
+            apps,
+            windows,
+            hives,
+            actions,
+            screen_records: self
+                .settings
+                .screens
+                .iter()
+                .map(|screen| screen.record.clone())
+                .collect(),
+            running: None,
+            view: Default::default(),
+        }
+    }
+}

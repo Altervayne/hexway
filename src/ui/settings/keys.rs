@@ -13,7 +13,6 @@ use super::SettingsView;
 use super::band_list::moved;
 use super::copy;
 use super::outcome::{SettingsAction, SettingsOutcome};
-use super::pages::Page;
 use super::rows::RowId;
 use super::target::Target;
 use crate::ui::start::{StartKey, StartKeyEvent, StartModifiers};
@@ -167,16 +166,17 @@ impl SettingsView {
         match self.focus {
             Some(Target::MapScreen(_)) => self.map_arrow(down),
             Some(Target::Nav(page)) => {
-                let index = Page::ALL
+                let pages = self.rail_pages();
+                let index = pages
                     .iter()
                     .position(|candidate| *candidate == page)
                     .unwrap_or(0);
                 let next = if down {
-                    (index + 1).min(Page::ALL.len() - 1)
+                    (index + 1).min(pages.len() - 1)
                 } else {
                     index.saturating_sub(1)
                 };
-                self.go_to(Page::ALL[next]);
+                self.go_to(pages[next]);
                 SettingsOutcome::redraw(true)
             }
             Some(Target::Result(index)) => {

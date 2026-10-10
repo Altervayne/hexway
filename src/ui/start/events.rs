@@ -6,7 +6,7 @@ use std::time::Instant;
 
 // -- Crate Imports --
 use super::commands::{AskAnswer, RunAsk};
-use crate::config::{LayoutEdit, TileTarget};
+use crate::config::{BandEntry, LayoutEdit, TileTarget};
 use crate::render::LogicalPoint;
 use crate::ui::widget::QuickAction;
 
@@ -173,6 +173,41 @@ pub enum StartAction {
     RetrySave,
     /// Turn Lock Start layout on or off.
     LockLayout(bool),
+    /// Change the Quickbar from edit mode, as one step of Start's history.
+    Quickbar(QuickbarChange),
+    /// Pick a file or folder with the system's Open dialog and pin it as a
+    /// tile on `page`.
+    PinPath { kind: PathKind, page: usize },
+    /// Make a quick command or a routine in Hexway's settings; made from a
+    /// page, it lands there as a tile once it is whole.
+    Create {
+        what: Creation,
+        page: Option<usize>,
+    },
+}
+
+/// What the Open dialog picks for a tile or a chip.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PathKind {
+    File,
+    Folder,
+}
+
+/// A change to the Quickbar. An entry is named by its place in the Quickbar
+/// as the settings hold it, so an entry Start does not show is never lost.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum QuickbarChange {
+    Remove { entry: usize },
+    Add(BandEntry),
+    /// An app, file or folder, through a quick command made for it.
+    AddPath(PathKind),
+}
+
+/// What "New ..." makes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Creation {
+    QuickCommand,
+    Routine,
 }
 
 /// The result of one input: whether to draw, what to do, and the next moment

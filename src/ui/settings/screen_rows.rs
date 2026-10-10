@@ -169,6 +169,17 @@ pub(in crate::ui) fn row_shown(model: &SettingsModel, screen: usize, id: RowId) 
     let bar = model.screens.get(screen).map(|line| &line.bar);
     match id {
         RowId::NotConnected => !model.remembered.is_empty(),
+        RowId::StartEmpty => model.start_seed,
+        RowId::Handover => model.handover.is_some(),
+        RowId::ExportParts | RowId::ExportLines | RowId::ExportSave | RowId::ExportCancel => {
+            model.export_review.is_some()
+        }
+        RowId::ImportMode => model.import_preview.as_ref().is_some_and(|preview| preview.has_pages),
+        RowId::ImportConfirm => model
+            .import_preview
+            .as_ref()
+            .is_some_and(|preview| preview.can_import),
+        RowId::ImportLines | RowId::ImportCancel => model.import_preview.is_some(),
         RowId::ScreenThickness => bar.is_some_and(|bar| bar.edge.is_horizontal()),
         RowId::ScreenWidth => bar.is_some_and(|bar| !bar.edge.is_horizontal()),
         RowId::ScreenModule(_) => bar.is_some_and(|bar| bar.profile == BarProfile::Custom),

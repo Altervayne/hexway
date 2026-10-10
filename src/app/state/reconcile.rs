@@ -11,6 +11,7 @@ use super::bar_instance::BarInstance;
 use super::bar_plan::{BarFate, ExistingBar, plan_bars};
 use super::bar_spec::BarSpec;
 use super::screens::KnownScreen;
+use super::settings_effects::{bars_change, start_fate, start_look_of};
 use super::topology::is_render_failure;
 use crate::config::EffectiveBar;
 use crate::platform::enumerate_monitors;
@@ -56,7 +57,7 @@ impl AppState {
 
     /// Resolve the settings against `screens`, respawning the metrics worker
     /// when its interval changed. Returns whether the look changed.
-    fn refresh_settings(&mut self, screens: &[KnownScreen]) -> bool {
+    pub(super) fn refresh_settings(&mut self, screens: &[KnownScreen]) -> bool {
         let previous_interval = self.settings.effective.monitoring.sample_interval;
         let previous_net = self.settings.net;
         let look_changed = self
@@ -79,13 +80,13 @@ impl AppState {
     /// monitor, re-style and re-dock the ones that stay, then build the bars a
     /// screen gained. Dropping first frees the space the survivors' query then
     /// sees. Every bar that changed draws at once, so a staged surface is never
-    /// left undrawn and hit-testing never lags the window. Start hides first:
-    /// its anchor bar may move or go. An enumeration that fails or reports no
+    /// left undrawn and hit-testing never lags the window. Start hides first
+    /// when its anchor bar may move or go, or its look changes. An enumeration that fails or reports no
     /// monitor keeps every bar: sleeping displays and a Remote Desktop switch
     /// can report nothing for a moment.
     pub(super) fn reconcile(&mut self, cause: ReconcileCause) {
         self.reconcile_owed = false;
-        self.hide_start_now();
+        let (start_look, palette) = (start_look_of(&self.settings.effective), self.settings.palette);
         let monitors = match enumerate_monitors() {
             Ok(monitors) if !monitors.is_empty() => monitors,
             Ok(_) => {
@@ -111,6 +112,12 @@ impl AppState {
                 .collect();
             plan_bars(&existing, &screens, &self.settings.effective.bars)
         };
+        let specs: Vec<BarSpec> = self.bars.iter().map(|bar| bar.spec).collect();
+        let bars_change = bars_change(&specs, &plan, &self.settings.effective.look);
+        let restyles_start = start_look != start_look_of(&self.settings.effective);
+        let displays = cause == ReconcileCause::DisplayChange;
+        let recolours = palette != self.settings.palette;
+        self.follow_start_fate(start_fate(displays, bars_change, restyles_start, recolours));
 
         let mut survivors = Vec::with_capacity(self.bars.len());
         for (bar_instance, fate) in std::mem::take(&mut self.bars)
@@ -178,6 +185,9 @@ impl AppState {
         self.refresh_window_lists();
         self.follow_notice_bars();
         self.offer_new_screen_notice();
+        if recolours {
+            self.repaint_with_palette();
+        }
         // A re-dock re-fits a maximized settings window while the reconcile
         // waits on the shell, and that size change was dropped.
         self.sync_settings_window();

@@ -22,6 +22,7 @@ const VALUE_UNWRITABLE: TextKey = TextKey::new("settings.reason.value_unwritable
 const RECORD_MISSING: TemplateKey<1> =
     TemplateKey::new("settings.reason.record_missing", ["record"]);
 const FILE_EMPTIED: TextKey = TextKey::new("settings.reason.file_emptied");
+const STALE: TextKey = TextKey::new("settings.reason.stale");
 
 /// Why saving is refused, for the `{reason}` of a sentence.
 pub fn save_refusal_reason(refusal: &SaveRefused) -> Phrase {
@@ -49,5 +50,6 @@ pub fn edit_refusal_reason(refusal: &EditRefused) -> Phrase {
             Phrase::new(RECORD_MISSING).with("record", record.clone())
         }
         EditRefused::FileEmptied => Phrase::new(FILE_EMPTIED),
+        EditRefused::Stale => Phrase::new(STALE),
     }
 }

@@ -30,6 +30,13 @@ pub(super) const RESET_LAYOUT: TextKey = TextKey::new("start.menu.reset_layout")
 pub(super) const LOCK_LAYOUT: TextKey = TextKey::new("start.menu.lock_layout");
 pub(super) const DONE_EDITING: TextKey = TextKey::new("start.menu.done_editing");
 pub(super) const EDIT_START: TextKey = TextKey::new("start.menu.edit_start");
+pub(super) const ADD_TILE: TextKey = TextKey::new("start.menu.add_tile");
+pub(super) const ADD_APP: TextKey = TextKey::new("start.menu.add_app");
+pub(super) const ADD_FILE: TextKey = TextKey::new("start.menu.add_file");
+pub(super) const ADD_FOLDER: TextKey = TextKey::new("start.menu.add_folder");
+pub(super) const NEW_ROUTINE: TextKey = TextKey::new("start.menu.new_routine");
+pub(super) const NEW_QUICK_COMMAND: TextKey = TextKey::new("start.menu.new_quick_command");
+pub(super) const ADD_APP_OR_FILE: TextKey = TextKey::new("start.menu.add_app_or_file");
 
 // Confirms: their verbs and questions.
 pub(super) const VERB_UNPIN: TextKey = TextKey::new("start.confirm.unpin_verb");

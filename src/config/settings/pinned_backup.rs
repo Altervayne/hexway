@@ -39,14 +39,19 @@ pub enum BackupPin {
     /// The file loaded empty: the copy is the newest rolling save point, the
     /// last one that held anything.
     BeforeEmpty,
+    /// The save takes `config.ini`'s settings over, or imports a setup.
+    BeforeHandover,
+    BeforeImport,
 }
 
 impl BackupPin {
-    const ALL: [BackupPin; 4] = [
+    const ALL: [BackupPin; 6] = [
         BackupPin::BeforeReset,
         BackupPin::LargeDelete,
         BackupPin::Removed,
         BackupPin::BeforeEmpty,
+        BackupPin::BeforeHandover,
+        BackupPin::BeforeImport,
     ];
 
     /// The reason as a file name carries it.
@@ -56,6 +61,8 @@ impl BackupPin {
             BackupPin::LargeDelete => "large-delete",
             BackupPin::Removed => "removed",
             BackupPin::BeforeEmpty => "before-empty",
+            BackupPin::BeforeHandover => "before-handover",
+            BackupPin::BeforeImport => "before-import",
         }
     }
 }
@@ -154,7 +161,11 @@ pub(super) fn take_pinned_backups(
 ) -> io::Result<()> {
     for pin in pins {
         match pin {
-            BackupPin::BeforeReset | BackupPin::LargeDelete | BackupPin::Removed => {
+            BackupPin::BeforeReset
+            | BackupPin::LargeDelete
+            | BackupPin::Removed
+            | BackupPin::BeforeHandover
+            | BackupPin::BeforeImport => {
                 keep_pinned_backup(replaced, backup_directory, now_seconds, *pin)?;
             }
             BackupPin::BeforeEmpty => {

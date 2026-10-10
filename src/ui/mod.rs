@@ -36,15 +36,20 @@ pub use start::{
     StartWindow, TileStatus, draw_start_shadow, page_icon_requests,
 };
 pub use start::{
-    AskAnswer, AskLine, BandItem, CommandContent, CommandKind, PictureFit, RunAsk, StartCommand,
+    AskAnswer, AskLine, BandItem, BandOffer, BandSlot, CommandContent, CommandKind, Creation,
+    PathKind, PictureFit, QuickbarChange, RunAsk, StartCommand,
 };
 pub use overlays::{
     EDGE_LINE_BAND, EdgeLine, IDENTIFY_MARGIN, IDENTIFY_PLATE, NoticeButton, NoticeChip,
     draw_bar_ghost, draw_edge_line, draw_identify,
 };
+pub use settings::editor::{
+    ActionChoice, AppChoice, EditorItem, EditorModel, HiveChoice, WindowChoice,
+};
 pub use settings::{
-    BandChoice, CaptionCommand, ChordKey, ChordKeyEvent, FolderKind, FolderLine, HiveHotkey,
-    HotkeyTarget, RememberedScreen, SETTINGS_MINIMUM_SIZE, SETTINGS_SIZE, ScreenLine,
+    BandChoice, CaptionCommand, ChordKey, ChordKeyEvent, ExportReview, FolderKind, FolderLine,
+    HandoverFacts, HiveHotkey, ImportPreview,
+    HotkeyTarget, Page, RememberedScreen, SETTINGS_MINIMUM_SIZE, SETTINGS_SIZE, ScreenLine,
     SettingsAction, SettingsModel, SettingsOutcome, SettingsPainter, SettingsView, StepRow,
     edge_name, screen_number,
 };

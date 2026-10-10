@@ -18,12 +18,13 @@ pub(super) enum ChipRun {
     Command(TileTarget),
 }
 
-/// One chip as drawn.
+/// One chip as drawn, with its place among the entries the settings hold.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct BandChip {
     pub(super) label: String,
     pub(super) glyph: &'static Glyph,
     pub(super) run: ChipRun,
+    pub(super) entry: usize,
 }
 
 impl Start {
@@ -33,11 +34,12 @@ impl Start {
             .commands
             .band
             .iter()
-            .filter_map(|item| match item {
+            .filter_map(|slot| match &slot.item {
                 BandItem::Action { label, action } => Some(BandChip {
                     label: label.clone(),
                     glyph: super::catalog::action_glyph(*action),
                     run: ChipRun::Quick(*action),
+                    entry: slot.entry,
                 }),
                 BandItem::Command(target) => {
                     let command = self.runs.commands.find(target)?;
@@ -45,6 +47,7 @@ impl Start {
                         label: command.name.clone(),
                         glyph: command.kind.glyph(),
                         run: ChipRun::Command(target.clone()),
+                        entry: slot.entry,
                     })
                 }
             })

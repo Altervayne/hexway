@@ -46,6 +46,13 @@ pub const QUICK_ACTIONS: &[QuickActionCopy] = &[
         QuickAction::OpenHexwayConfig,
         TextKey::new("action.config_file"),
     ),
+    named(
+        QuickAction::ClipboardHistory,
+        TextKey::new("action.clipboard_history"),
+    ),
+    named(QuickAction::EmojiPanel, TextKey::new("action.emoji_panel")),
+    named(QuickAction::RecycleBin, TextKey::new("action.recycle_bin")),
+    named(QuickAction::RunDialog, TextKey::new("action.run_dialog")),
     asked(
         QuickAction::SignOut,
         TextKey::new("action.sign_out"),
@@ -76,6 +83,13 @@ pub fn builtin_name(token: &str) -> Option<TextKey> {
         "sign_out" => TextKey::new("builtin.sign_out"),
         "restart" => TextKey::new("builtin.restart"),
         "shut_down" => TextKey::new("builtin.shut_down"),
+        "task_manager" => TextKey::new("builtin.task_manager"),
+        "file_explorer" => TextKey::new("builtin.file_explorer"),
+        "calculator" => TextKey::new("builtin.calculator"),
+        "clipboard_history" => TextKey::new("builtin.clipboard_history"),
+        "emoji_panel" => TextKey::new("builtin.emoji_panel"),
+        "recycle_bin" => TextKey::new("builtin.recycle_bin"),
+        "run_dialog" => TextKey::new("builtin.run_dialog"),
         _ => return None,
     })
 }

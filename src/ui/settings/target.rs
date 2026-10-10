@@ -44,8 +44,10 @@ pub(in crate::ui) enum Target {
     BandRow(usize),
     BandRemove(usize),
     BandAdd,
-    /// A choice in the band's "+ Add" menu.
+    /// A choice in the band's "+ Add" menu, and its rows that pick an app,
+    /// file or folder for a quick command made behind the scenes.
     BandChoice(usize),
+    BandPath(crate::ui::start::PathKind),
     /// A line's action: a lock's line, a folder's Open.
     Line(RowId, usize),
     ConfirmYes(RowId),
@@ -64,6 +66,16 @@ pub(in crate::ui) enum Target {
     /// The status line's Keep and Revert while a change waits to be kept.
     GuardKeep,
     GuardRevert,
+    /// The editors: a line of a list, a step's glyph button, a kind chip, a
+    /// template, a zone of a screen (both by place), "Where the app puts it",
+    /// and a field's Browse.
+    Choice(RowId, usize),
+    StepAction(usize, super::editor::StepAction),
+    KindChip(usize),
+    Template(usize),
+    Zone(usize, usize),
+    Unplace,
+    Browse(RowId),
 }
 
 impl Target {

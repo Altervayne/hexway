@@ -1,0 +1,63 @@
+//! The settings window's setup actions carried out: an app, file or folder
+//! put on the Quickbar, an editor's change, a step placed on a screen, a
+//! test run, and a path picked for an editor's field.
+
+// -- Crate Imports --
+use super::super::AppState;
+use super::PathUse;
+use crate::config::{RecordEdit, SeenScreen};
+use crate::ui::SettingsAction;
+
+impl AppState {
+    /// Carry out a setup action from the settings window; others are not
+    /// this file's.
+    pub(in crate::app::state) fn act_on_setup_action(&mut self, action: SettingsAction) {
+        match action {
+            SettingsAction::AddPathToBand(kind) => {
+                self.pick_path_for(PathUse::Quickbar { from_start: false }, kind);
+            }
+            SettingsAction::Record {
+                edit,
+                label,
+                coalesce,
+                announce,
+                pin_page,
+            } => self.commit_record((edit, label), coalesce, announce, pin_page),
+            SettingsAction::PlaceStep {
+                step,
+                zone,
+                screen,
+                label,
+                coalesce,
+            } => {
+                let screen = screen.and_then(|index| self.settings.screens.get(index));
+                let screen = screen.map(|screen| SeenScreen {
+                    record: screen.record.clone(),
+                    clues: screen.clues.clone(),
+                    name: screen.name.clone(),
+                });
+                let zone = Some(zone);
+                let edit = RecordEdit::PlaceStep { step, zone, screen };
+                self.commit_record((edit, label), coalesce, false, None);
+            }
+            SettingsAction::TestRecord(section) => self.run_record(&section),
+            SettingsAction::StartEmpty => self.start_empty(),
+            SettingsAction::StartWithWindows(on) => self.set_start_with_windows(on),
+            SettingsAction::FinishGetStarted => self.finish_get_started(),
+            SettingsAction::ShowGetStarted => self.show_get_started(),
+            SettingsAction::Handover => self.hand_over(),
+            SettingsAction::ExportSetup => self.export_setup(),
+            SettingsAction::ImportSetup => self.import_setup(),
+            SettingsAction::ExportPart(index) => self.toggle_export_part(index),
+            SettingsAction::SaveExport => self.save_export(),
+            SettingsAction::CancelExport => self.cancel_export(),
+            SettingsAction::ImportPagesReplace(replace) => self.set_import_mode(replace),
+            SettingsAction::ConfirmImport => self.confirm_import(),
+            SettingsAction::CancelImport => self.cancel_import(),
+            SettingsAction::Browse { row, kind } => {
+                self.pick_path_for(PathUse::EditorField(row), kind)
+            }
+            _ => {}
+        }
+    }
+}

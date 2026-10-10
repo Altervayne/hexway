@@ -42,6 +42,13 @@ pub(super) fn action_named(token: &str) -> Option<QuickAction> {
         "sign_out" => QuickAction::SignOut,
         "restart" => QuickAction::Restart,
         "shut_down" => QuickAction::ShutDown,
+        "task_manager" => QuickAction::TaskManager,
+        "file_explorer" => QuickAction::FileExplorer,
+        "calculator" => QuickAction::Calculator,
+        "clipboard_history" => QuickAction::ClipboardHistory,
+        "emoji_panel" => QuickAction::EmojiPanel,
+        "recycle_bin" => QuickAction::RecycleBin,
+        "run_dialog" => QuickAction::RunDialog,
         _ => return None,
     })
 }

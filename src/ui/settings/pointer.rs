@@ -116,7 +116,7 @@ impl SettingsView {
         if target.is_some_and(Target::takes_focus) {
             self.focus = target;
         }
-        if self.band_menu && !matches!(target, Some(Target::BandAdd | Target::BandChoice(_))) {
+        if self.band_menu && !matches!(target, Some(Target::BandAdd | Target::BandChoice(_) | Target::BandPath(_))) {
             self.band_menu = false;
         }
         match applied {

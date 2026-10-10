@@ -12,7 +12,8 @@ use std::time::Instant;
 // -- Crate Imports --
 use super::AppState;
 use crate::config::{
-    ArrangeRefusal, Edit, LayoutEdit, Step, StepDirection, arrange, plan_step, resolve_start_layout,
+    ArrangeRefusal, BackupPin, Edit, EditLabel, EditSaid, LayoutEdit, SettingsEffect, Step,
+    StepDirection, StoreOperation, arrange, effect_of, plan_step, resolve_start_layout,
 };
 use crate::locale::{PluralKey, TemplateKey, TextKey};
 use crate::ui::Landing;
@@ -58,30 +59,50 @@ impl AppState {
                 return;
             }
         };
-        if !self.leaves_start_alone(&arrangement.operations) {
+        let landing = Landing {
+            page: arrangement.page,
+            focus: arrangement.focus,
+            made_folder: arrangement.made_folder,
+            ..Landing::default()
+        };
+        self.commit_start_step(
+            arrangement.operations,
+            arrangement.pin,
+            arrangement.label,
+            &arrangement.announcement,
+            landing,
+        );
+    }
+
+    /// Commit `operations` as one step of Start's history named `label`,
+    /// weighed first for Start's reach, then hand Start its layout, landing as
+    /// `landing` says, with what the step `said`.
+    pub(super) fn commit_start_step(
+        &mut self,
+        operations: Vec<StoreOperation>,
+        pin: Option<BackupPin>,
+        label: EditLabel,
+        said: &[EditSaid],
+        landing: Landing,
+    ) {
+        if !self.leaves_start_alone(&operations) {
             self.refresh_start_layout(Landing::default());
             return;
         }
-        match self
-            .settings
-            .session
-            .commit_operations(&arrangement.operations, arrangement.pin)
-        {
+        let before = self.settings.session.store().start().clone();
+        match self.settings.session.commit_operations(&operations, pin) {
             Ok(mut committed) => {
                 let changes = std::mem::take(&mut committed.changes);
                 if !changes.is_empty() {
-                    self.start_history.record(Step {
-                        label: arrangement.label,
-                        changes,
-                    });
+                    self.start_history.record(Step { label, changes });
                 }
                 self.hand_to_writer(committed);
+                self.carry_trust(&before);
+                self.resolve_if_settings(&operations);
                 self.refresh_start_layout(Landing {
-                    page: arrangement.page,
-                    focus: arrangement.focus,
-                    made_folder: arrangement.made_folder,
-                    announcement: edit_said(&arrangement.announcement, self.catalog()),
+                    announcement: edit_said(said, self.catalog()),
                     offers_redo: false,
+                    ..landing
                 });
             }
             Err(refused) => {
@@ -126,12 +147,17 @@ impl AppState {
             announcement = catalog.fill(SENTENCES, [&announcement, &kept]);
         }
         if !plan.operations.is_empty() && self.leaves_start_alone(&plan.operations) {
+            let before = self.settings.session.store().start().clone();
             match self
                 .settings
                 .session
                 .commit_operations(&plan.operations, None)
             {
-                Ok(committed) => self.hand_to_writer(committed),
+                Ok(committed) => {
+                    self.hand_to_writer(committed);
+                    self.carry_trust(&before);
+                    self.resolve_if_settings(&plan.operations);
+                }
                 Err(refused) => eprintln!("hexway: the {walk} was not made: {refused}"),
             }
         }
@@ -142,14 +168,33 @@ impl AppState {
         });
     }
 
-    /// Hand Start the layout the records make now, and where to land.
+    /// Carry out what a change from Start asks for (`effect_of`): Start's
+    /// own keys resolve the settings again in place, so Start stays open and
+    /// in edit mode while its chips follow the file; a change that could move
+    /// a bar reconciles, which hides Start only when it must.
+    fn resolve_if_settings(&mut self, operations: &[StoreOperation]) {
+        match effect_of(operations) {
+            SettingsEffect::Nothing => {}
+            SettingsEffect::Resolve => {
+                let screens = self.settings.screens.clone();
+                self.refresh_settings(&screens);
+                self.sync_hotkeys();
+                self.refresh_settings_window();
+            }
+            SettingsEffect::Reconcile => self.apply_settings_change(),
+        }
+    }
+
+    /// Hand Start the layout the records make now, its commands and
+    /// Quickbar as the settings hold them, and where to land.
     pub(super) fn refresh_start_layout(&mut self, landing: Landing) {
         let layout = resolve_start_layout(
             self.settings.session.store().start(),
             &self.settings.effective.launcher.entries,
         );
+        let commands = self.command_content();
         let start = &mut self.start.start;
-        start.set_layout(layout, landing, Instant::now());
+        start.show_changes(layout, commands, landing, Instant::now());
         start.set_history(self.start_history.can_undo(), self.start_history.can_redo());
         if self.start.visible {
             self.start.handle.invalidate_all();
@@ -165,11 +210,14 @@ impl AppState {
         self.hand_to_writer(committed);
     }
 
-    /// Turn Lock Start layout on or off, and save it. Only Start reads it, so
-    /// the bars stay as they are.
+    /// Turn Lock Start layout on or off, save it, and resolve the settings
+    /// again so every edit reads the lock as it is now.
     pub(super) fn lock_start_layout(&mut self, locked: bool) {
         match self.settings.session.commit(&[Edit::LockLayout(locked)]) {
-            Ok(committed) => self.hand_to_writer(committed),
+            Ok(committed) => {
+                self.hand_to_writer(committed);
+                self.resolve_if_settings(&[Edit::LockLayout(locked).operation()]);
+            }
             Err(refused) => eprintln!("hexway: Lock Start layout was not saved: {refused}"),
         }
     }

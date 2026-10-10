@@ -25,6 +25,11 @@ impl AppState {
                 wanted.push((HotkeyUse::Hive(hive.id.clone()), chord));
             }
         }
+        for routine in self.settings.session.store().start().routines() {
+            if let (HotkeySetting::Chord(chord), true) = (routine.hotkey, routine.usable) {
+                wanted.push((HotkeyUse::Routine(routine.id.clone()), chord));
+            }
+        }
         wanted
     }
 
@@ -91,6 +96,24 @@ impl AppState {
                 || format!("hive.{id}"),
                 |hive| hive.name_or(self.catalog().text(SUGGESTED_NAME)).to_owned(),
             ),
+            HotkeyUse::Routine(id) => self.routine_name_of(id),
+        }
+    }
+
+    /// A routine's name as shown, by id.
+    pub(super) fn routine_name_of(&self, id: &str) -> String {
+        let routine = self
+            .settings
+            .session
+            .store()
+            .start()
+            .routines()
+            .iter()
+            .find(|routine| routine.id == id)
+            .map(|routine| routine.name.clone());
+        match routine {
+            Some(name) => crate::ui::copy::routine_name(&name, self.catalog()),
+            None => format!("routine.{id}"),
         }
     }
 
@@ -122,6 +145,9 @@ impl AppState {
                     Some(HotkeyUse::Hive(id)) => {
                         self.hotkey_heard_while_recording(HotkeyTarget::Hive(id))
                     }
+                    Some(HotkeyUse::Routine(id)) => {
+                        self.hotkey_heard_while_recording(HotkeyTarget::Routine(id))
+                    }
                     None => {}
                 }
                 continue;
@@ -136,6 +162,7 @@ impl AppState {
                         self.bring_hive_forward_from(None, &hive, mode);
                     }
                 }
+                Some(HotkeyUse::Routine(id)) => self.run_record(&format!("routine.{id}")),
                 None => {}
             }
         }

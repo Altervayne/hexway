@@ -68,6 +68,16 @@ pub enum QuickAction {
     SignOut,
     Restart,
     ShutDown,
+    TaskManager,
+    FileExplorer,
+    Calculator,
+    /// Windows' clipboard history, as Win+V opens it.
+    ClipboardHistory,
+    /// Windows' emoji panel, as Win+. opens it.
+    EmojiPanel,
+    RecycleBin,
+    /// Windows' Run dialog.
+    RunDialog,
 }
 
 // ##########

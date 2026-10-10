@@ -136,7 +136,7 @@ fn describe_command(section: &IniSection) -> Result<(String, CommandLine, Runnab
 }
 
 fn report_unknown_command_keys(section: &IniSection, sink: &mut StartRecordSink<'_>) {
-    const KEYS: [&str; 5] = ["kind", "name", "target", "action", "query"];
+    const KEYS: [&str; 6] = ["kind", "name", "target", "action", "query", "origin"];
     let known: Vec<&str> = KEYS
         .iter()
         .chain(RUN_KEYS.iter())

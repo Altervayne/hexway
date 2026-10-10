@@ -32,6 +32,9 @@ impl Start {
         if self.arrange.editing {
             self.draw_edit_grid(context, palette, body)?;
         }
+        if let Some(bounds) = self.add_tile_place() {
+            self.draw_add_tile(context, palette, bounds)?;
+        }
         if slots.is_empty() {
             self.draw_empty_page(context, palette, body)?;
             return self.draw_edge_zones(context, palette, body);

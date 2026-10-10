@@ -13,7 +13,8 @@ use super::super::live_settings::screen_facts;
 use super::directory::{KnownScreen, MainScreen, main_away, rematched};
 use super::settings_screens::screen_box;
 use crate::config::{
-    BarContext, ConfigFile, DockEdge, EffectiveSettings, NetFacts, ScreenBox, SettingsStore,
+    Applied, BarContext, ConfigFile, DockEdge, EffectiveSettings, NetFacts, ScreenBox,
+    SettingsStore,
     Step, StepDirection, StoreOperation, plan_step, resolve_with, start_reach,
 };
 
@@ -78,18 +79,33 @@ impl ReachModel<'_> {
         start_reach(&effective.screen_bars, effective.start_hotkey, &facts)
     }
 
-    /// What becomes of `operations` made on `store`, with `walk_back` the
-    /// operations that walk the change on trial back, if one waits.
+    /// What becomes of `operations` made on `store`, applying them first: the
+    /// runs that replay steps weigh them here, through the same `verdict_of`
+    /// the app weighs every change with.
+    #[cfg(test)]
     pub(in crate::app::state) fn verdict(
         &self,
         store: &SettingsStore,
         operations: &[StoreOperation],
         walk_back: Option<&[StoreOperation]>,
     ) -> Verdict {
-        let Ok((after, _)) = store.with_operations(operations) else {
-            return Verdict::Apply;
-        };
-        let (before, after) = (self.reach(store), self.reach(&after));
+        match Applied::of(store, operations) {
+            Ok(applied) => self.verdict_of(store, &applied, operations, walk_back),
+            Err(_) => Verdict::Apply,
+        }
+    }
+
+    /// What becomes of `operations`, already `applied` to `store`, with
+    /// `walk_back` the operations that walk the change on trial back, if one
+    /// waits: the one weigh every change goes through.
+    pub(in crate::app::state) fn verdict_of(
+        &self,
+        store: &SettingsStore,
+        applied: &Applied,
+        operations: &[StoreOperation],
+        walk_back: Option<&[StoreOperation]>,
+    ) -> Verdict {
+        let (before, after) = (self.reach(store), self.reach(applied.store()));
         // No trial may end with no way to Start: keeping it would keep that.
         if after == StartReach::Nowhere && before != StartReach::Nowhere {
             return Verdict::RefuseNowhere;

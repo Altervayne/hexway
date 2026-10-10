@@ -342,7 +342,7 @@ mod tests {
         assert!(announce);
         assert_eq!(
             label.render(Catalog::english()),
-            "Removed Snip from the band"
+            "Removed Snip from the Quickbar"
         );
     }
 }

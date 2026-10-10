@@ -138,7 +138,7 @@ impl LiveSettings {
 
 /// What `store` resolves to against `screens`, with the net keeping Start
 /// reachable and a screen standing in for a main screen not connected.
-fn resolve_live(
+pub(super) fn resolve_live(
     config_file: &ConfigFile,
     store: &SettingsStore,
     screens: &[KnownScreen],

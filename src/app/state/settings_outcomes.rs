@@ -17,6 +17,7 @@ impl AppState {
             match outcome {
                 SaveOutcome::Saved { revision, bytes } => {
                     self.settings.session.saved(revision, bytes);
+                    self.after_save(revision);
                     self.settings.writer_refusal = None;
                     self.start.start.note_saved(true, std::time::Instant::now());
                 }

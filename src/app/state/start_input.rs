@@ -111,6 +111,11 @@ impl AppState {
             StartAction::Redo => self.walk_start_history(false),
             StartAction::RetrySave => self.retry_start_save(),
             StartAction::LockLayout(locked) => self.lock_start_layout(locked),
+            StartAction::Quickbar(change) => self.change_quickbar(change),
+            StartAction::PinPath { kind, page } => {
+                self.pick_path_for(super::setup::PathUse::Tile { page }, kind);
+            }
+            StartAction::Create { what, page } => self.create_from_start(what, page),
         }
         self.sync_drag_window();
         self.request_wanted_icons();
@@ -139,6 +144,8 @@ impl AppState {
         self.drain_app_lists();
         self.drain_icons();
         self.drain_picked();
+        self.drain_picked_path();
+        self.drain_setup_io();
         self.drain_window_facts();
         self.drain_arranger();
         let pasted = self.pasted_text.borrow_mut().take();

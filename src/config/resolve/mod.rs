@@ -15,6 +15,7 @@ mod bars;
 mod defaults;
 mod locks;
 mod reach;
+mod sameness;
 
 // -- Crate Imports --
 use super::config_file::{ConfigFile, LauncherConfig, MonitoringConfig};

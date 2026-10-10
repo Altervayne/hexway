@@ -69,7 +69,7 @@ pub(in crate::config) struct TileRecord {
 
 const PAGE_KEYS: [&str; 2] = ["order", "name"];
 const FOLDER_KEYS: [&str; 4] = ["parent", "order", "size", "name"];
-const TILE_KEYS: [&str; 7] = [
+const TILE_KEYS: [&str; 8] = [
     "parent",
     "order",
     "size",
@@ -77,6 +77,7 @@ const TILE_KEYS: [&str; 7] = [
     "target_path",
     "label",
     "migrated_from",
+    "origin",
 ];
 
 pub(in crate::config) fn read_page(

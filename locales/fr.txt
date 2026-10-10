@@ -44,6 +44,10 @@ config_file = config.ini
 sign_out = Se déconnecter
 restart = Redémarrer
 shut_down = Arrêter
+clipboard_history = Historique du presse-papiers
+emoji_panel = Panneau des emojis
+recycle_bin = Corbeille
+run_dialog = Exécuter
 sign_out_question = Se déconnecter ?
 restart_question = Redémarrer le PC ?
 shut_down_question = Arrêter le PC ?
@@ -58,6 +62,13 @@ hexway_settings = Paramètres Hexway
 sign_out = Se déconnecter
 restart = Redémarrer
 shut_down = Arrêter
+task_manager = Gestionnaire des tâches
+file_explorer = Explorateur
+calculator = Calculatrice
+clipboard_history = Presse-papiers
+emoji_panel = Emojis
+recycle_bin = Corbeille
+run_dialog = Exécuter
 
 [bar_menu]
 task_manager = Gestionnaire des tâches
@@ -173,6 +184,8 @@ december = déc.
 appearance = Apparence
 bar = Barre
 start = Démarrer
+get_started = Premiers pas
+commands = Routines
 hives = Ruches
 keyboard = Clavier
 setup = Configuration
@@ -206,7 +219,7 @@ clock = Horloge
 system_status = État du système
 start = Démarrer
 behaviour = Comportement
-band = La bande
+band = Actions rapides
 hives = Ruches
 hexway_hotkeys = Raccourcis Hexway
 files = Fichiers
@@ -219,6 +232,12 @@ this_screen = Cet écran
 every_screen = Tous les écrans
 not_connected = Non connectés
 visibility = Visibilité
+welcome = Bienvenue
+first_tiles = Les premières vignettes de Démarrer
+your_screens = Vos écrans
+sign_in = À l'ouverture de session
+way_back = Pour revenir en arrière
+handover = Votre config.ini
 
 [settings.row]
 preset.label = Préréglage
@@ -323,9 +342,9 @@ lock_layout.label = Verrouiller la disposition
 lock_layout.help = Hors du mode modification, le glisser-déposer est désactivé.
 lock_layout.keywords = verrouiller disposition glisser vignettes
 lock_layout.step = verrouillage de la disposition
-band.label = La bande
+band.label = Actions rapides
 band.help = Les pastilles sous le champ de recherche de Démarrer, dans l'ordre.
-band.keywords = bande pastilles commandes rapides actions verrouiller capture bureau
+band.keywords = actions rapides bande pastilles commandes rapides verrouiller capture bureau
 start_hotkey.label = Ouvrir Démarrer
 start_hotkey.help = Ouvre ou ferme Démarrer sur l'écran de la fenêtre au premier plan.
 start_hotkey.keywords = raccourci clavier touches démarrer ctrl maj espace
@@ -462,8 +481,65 @@ keep_status_visible.label = Garder l'îlot d'état visible
 keep_status_visible.help = Il recouvre le coin des fenêtres agrandies.
 keep_status_visible.keywords = îlot état horloge heure garder visible toujours rétractable
 keep_status_visible.step = îlot d'état toujours visible
+welcome.label = Hexway fonctionne à côté de la barre des tâches de Windows
+welcome.help = Il ne modifie rien dans Windows. Tout se change plus tard dans les paramètres.
+welcome.keywords = bienvenue premiers pas démarrage commencer
+start_empty.label = Démarrer contient déjà quelques vignettes
+start_empty.help = Fichiers, Paramètres Windows et Paramètres Hexway, jusqu'à ce que vous les changiez.
+start_empty.keywords = démarrer vide vignettes premières
+open_screens.label = Écrans
+open_screens.help = Un écran branché plus tard reçoit une barre secondaire.
+open_screens.keywords = écrans moniteurs affichages
+start_with_windows.label = Démarrer avec Windows
+start_with_windows.help = Hexway démarre à l'ouverture de session. Désactivé tant que vous ne l'activez pas.
+start_with_windows.keywords = démarrage automatique ouverture session lancement
+start_with_windows.unknown = Windows n'a pas indiqué si Hexway démarre avec lui.
+way_back.label = Pour en sortir
+way_back.help = Pour ne plus utiliser Hexway, quittez-le depuis Paramètres, À propos. La barre des tâches de Windows est toujours là ; Hexway ne l'a jamais modifiée. Si Hexway ne répond plus, arrêtez-le dans le Gestionnaire des tâches, et si un vide reste au bord de l'écran, fermez puis rouvrez la session.
+way_back.keywords = quitter arrêter désinstaller sortir
+finish_get_started.label = C'est tout
+finish_get_started.help = Vous pouvez revenir ici depuis À propos.
+finish_get_started.keywords = terminé fin premiers pas
+show_get_started.label = Premiers pas
+show_get_started.help = Les premières étapes, à nouveau. Les afficher ne change rien.
+show_get_started.keywords = premiers pas bienvenue étapes
+handover.label = Céder config.ini
+handover.help = config.ini contient des paramètres.
+handover.keywords = config.ini céder transférer paramètres lanceurs fichier
+export_setup.label = Exporter votre configuration
+export_setup.help = Pages, tuiles, routines, commandes et images, dans un seul fichier à emporter sur un autre PC.
+export_setup.keywords = exporter sauvegarde enregistrer partager fichier configuration pc
+import_setup.label = Importer une configuration
+import_setup.help = Ajoute le contenu du fichier à côté du vôtre. Ce qu'il apporte demande avant sa première exécution.
+import_setup.keywords = importer restaurer charger fichier configuration pc
+export_parts.label = Contenu du fichier
+export_parts.help = Les ruches et les écrans restent ici, sauf si vous les prenez : ils désignent les fenêtres et les écrans de ce PC.
+export_parts.keywords = exporter parties apparence barre démarrer commandes routines clavier ruches écrans
+export_lines.label = Ce qui quitte ce PC
+export_lines.help = Tout ce que le fichier lance, en entier, pour que rien de privé ne parte à votre insu.
+export_lines.keywords = exporter commandes programmes chemins vérifier confidentialité
+export_save.label = Enregistrer le fichier
+export_save.help = Choisissez où. Hexway écrit ce fichier et rien d'autre.
+export_save.keywords = exporter enregistrer fichier
+export_cancel.label = Pas maintenant
+export_cancel.help = Rien n'est écrit.
+export_cancel.keywords = exporter annuler
+import_lines.label = Ce que le fichier apporte
+import_lines.help = Rien n'arrive approuvé : tout ce qui se lance demande avant sa première exécution.
+import_lines.keywords = importer aperçu pages tuiles commandes routines laissé de côté
+import_mode.label = Pages de Démarrer
+import_mode.help = Remplacer garde les tuiles verrouillées par config.ini.
+import_mode.keywords = importer démarrer pages ajouter remplacer disposition
+import_confirm.label = Importer
+import_confirm.help = Une seule étape, avec une sauvegarde avant : Annuler défait tout.
+import_confirm.keywords = importer confirmer
+import_cancel.label = Pas maintenant
+import_cancel.help = Rien ne change.
+import_cancel.keywords = importer annuler
 
 [settings.choice]
+import_add = Ajouter en nouvelles pages
+import_replace = Remplacer mes pages
 preset.corridor = Corridor
 preset.bridge = Passerelle
 preset.dock = Dock
@@ -550,9 +626,21 @@ try_it = Essayer
 open = Ouvrir
 use_it_here = L'utiliser ici à la place
 add_to_band = + Ajouter
+add_app_or_file = Application ou fichier...
+add_folder = Dossier...
 identify = Identifier les écrans
 edge_everywhere = Appliquer à tous
 forget = Oublier
+start_empty = Commencer vide
+open_screens = Ouvrir Écrans
+finish_get_started = Terminé
+show_get_started = Afficher les premiers pas
+handover = Les transférer...
+export_setup = Exporter...
+import_setup = Importer...
+export_save = Enregistrer...
+import_confirm = Importer
+setup_cancel = Annuler
 
 [settings.confirm]
 reset_page = Réinitialiser la page {page} ?
@@ -561,6 +649,8 @@ quit = Quitter Hexway ? Ses barres se ferment et Démarrer ne s'ouvre plus jusqu
 quit_routine_running = Quitter Hexway ? Une routine est en cours : elle s'arrête et ce qu'elle a ouvert reste ouvert.
 reset_verb = Réinitialiser
 quit_verb = Quitter Hexway
+handover = Copier ces réglages dans les paramètres d'Hexway et renommer config.ini en config.before-handover.ini ? Hexway ne le supprime jamais, et Annuler le renomme à nouveau.
+handover_verb = Renommer
 
 [settings.unit]
 dip = DIP
@@ -593,6 +683,7 @@ taken_by_another_app_none = Une autre application utilise déjà {chord}. Ce par
 held_by_start = {chord} ouvre déjà Démarrer.
 held_by_put_back = {chord} remet déjà les fenêtres en place.
 held_by_hive = {chord} active déjà la ruche {hive}.
+held_by_routine = {chord} lance déjà la routine {routine}.
 
 [settings.step]
 choice = {setting} ({choice})
@@ -615,6 +706,9 @@ bar_hidden = barre masquée sur l'écran {number}
 edge_everywhere = bord ({choice}) sur tous les écrans
 forget_screen = écran oublié ({screen})
 move_bar = barre déplacée sur l'écran {number}, bord {edge}
+start_empty = démarrage vide
+handover = transfert de config.ini
+import_setup = import d'une configuration
 
 [settings.status]
 saved = Enregistré
@@ -646,8 +740,8 @@ net_hotkey_only = Aucune barre n'affiche de bouton Démarrer accessible : seul l
 set_in_config = Défini dans config.ini
 set_in_config_by_line = Défini dans config.ini : {line}
 one_screen = Un écran a sa propre valeur : {line}
-band = La bande est définie dans config.ini.
-band_by_line = La bande est définie dans config.ini : {line}
+band = Les actions rapides sont définies dans config.ini.
+band_by_line = Les actions rapides sont définies dans config.ini : {line}
 
 [settings.locks]
 line_number = ligne {number}
@@ -685,7 +779,7 @@ accent_near_alert = Trop proche du rouge d'alerte.
 
 [settings.band]
 chip_unavailable = {chip} (indisponible ici)
-has_every_chip = Toutes les pastilles sont sur la bande.
+has_every_chip = Toutes les pastilles y sont déjà.
 
 [settings.reason]
 unreadable = settings.ini est illisible
@@ -699,6 +793,7 @@ section_faulted = sa section, à la ligne {line} de settings.ini, contient une l
 value_unwritable = la valeur ne peut pas être écrite
 record_missing = {record} n'est plus dans settings.ini
 file_emptied = settings.ini a été vidé par un autre programme ; le dernier point de sauvegarde non vide est conservé au prochain enregistrement
+stale = les paramètres ont changé pendant la modification ; réessayez
 
 [settings.folder]
 settings = Paramètres
@@ -805,6 +900,7 @@ screen_gone = {step} : fenêtre non placée, son écran a disparu
 title = Lancer {name} ?
 intro = Voici tout ce qui sera fait, dans l'ordre :
 intro_new = Nouveau ou modifié sur ce PC. Voici tout ce qui sera fait, dans l'ordre :
+intro_imported = Ceci vient d'une configuration importée et ne s'est jamais lancé sur ce PC. Voici tout ce qui sera fait, dans l'ordre :
 changed = Modifié pendant la confirmation ; rien n'a été lancé.
 button.trust = Faire confiance
 button.run_once = Entrée : Lancer une fois
@@ -920,7 +1016,7 @@ console_named = PAGE {number} // {name}
 all_apps = Toutes les applications
 pinned = Épinglées
 empty_page = Cette page est vide
-empty_page_hint = Glissez ici des applications depuis Toutes les applications, ou appuyez sur Modifier
+empty_page_hint = Appuyez sur Modifier puis + Ajouter, ou glissez ici des applications depuis Toutes les applications
 edit = Modifier
 new_page = Nouvelle page
 
@@ -973,6 +1069,8 @@ delete_page = suppression de la page {page}
 folder_from_tiles[one] = regroupement de {count} vignette en dossier
 folder_from_tiles[other] = regroupement de {count} vignettes en dossier
 reset = réinitialisation de Démarrer
+add_chip = ajout de la pastille {name}
+remove_chip = retrait de la pastille {name}
 
 [start.said]
 added_to = Vignette {name} ajoutée au dossier {folder}.
@@ -991,6 +1089,8 @@ moved_to_page = Vignette {name} déplacée sur la page {page}.
 moved_with_others[one] = Vignette {name} et {count} autre déplacées sur la page {page}.
 moved_with_others[other] = Vignette {name} et {count} autres déplacées sur la page {page}.
 reset = Démarrer a été réinitialisé.
+added_chip = Pastille {name} ajoutée aux actions rapides.
+removed_chip = Pastille {name} retirée des actions rapides.
 
 [start.refusal]
 stale = Démarrer a changé entre-temps ; rien n'a été déplacé.
@@ -1027,6 +1127,13 @@ reset_layout = Réinitialiser la disposition de Démarrer
 lock_layout = Verrouiller la disposition de Démarrer
 done_editing = Terminer la modification
 edit_start = Modifier Démarrer
+add_tile = + Ajouter
+add_app = Application...
+add_file = Fichier...
+add_folder = Dossier...
+new_routine = Nouvelle routine
+new_quick_command = Nouvelle commande rapide
+add_app_or_file = Application ou fichier...
 
 [start.confirm]
 unpin_verb = Désépingler
@@ -1133,6 +1240,8 @@ apps[other] = {count} applications
 title = Choisir une image
 pictures = Images (PNG, JPG, BMP, ICO, GIF)
 all_files = Tous les fichiers
+choose_file = Choisir une application ou un fichier
+choose_folder = Choisir un dossier
 
 [settings.edge]
 top = Haut
@@ -1175,3 +1284,293 @@ pop_out_hotkey = Cette barre se masque quand vous ne l'utilisez pas. Posez le po
 pop_out = Cette barre se masque quand vous ne l'utilisez pas. Posez le pointeur sur le bord.
 move_bar = Faites glisser la barre vers un bord. Échap pour annuler.
 move_bar_no_escape = Faites glisser la barre vers un bord. Échap est pris par une autre application : cliquez sur Annuler.
+
+[editor]
+keywords = routine commande rapide étape modifier
+new_routine_name = Nouvelle routine
+default_mark = {label} (par défaut)
+if_open_skip = Cette étape est ignorée quand l'application est déjà ouverte (défini dans settings.ini).
+no_windows = Aucune fenêtre ouverte à choisir.
+no_choices = Rien à choisir pour l'instant.
+
+[editor.group]
+items = Vos routines et commandes rapides
+routine = Routine
+steps = Étapes
+layout = Disposition
+command = Commande rapide
+
+[editor.row]
+new_routine.label = Nouvelle routine
+new_routine.help = Des étapes qui s'enchaînent : ouvrir des applications et des dossiers, attendre, placer des fenêtres.
+new_routine.keywords = nouvelle routine ajouter créer étapes automatiser
+new_command.label = Nouvelle commande rapide
+new_command.help = Une seule chose en un clic : ouvrir, lancer, une action Hexway ou une recherche.
+new_command.keywords = nouvelle commande rapide ajouter créer lanceur raccourci
+name.label = Nom
+hotkey.label = Raccourci
+hotkey.help = Lance la routine de n'importe où.
+test_run.label = Tester
+test_run.help = La lance maintenant, telle qu'enregistrée. Les fenêtres ouvertes restent ouvertes.
+test.label = Tester
+test.help = La lance maintenant, telle qu'enregistrée.
+delete_routine.label = Supprimer la routine
+delete_routine.help = Ses vignettes et sa pastille disparaissent avec elle.
+delete_command.label = Supprimer la commande rapide
+delete_command.help = Ses vignettes et sa pastille disparaissent avec elle.
+make_routine.label = En faire une routine
+make_routine.help = Une routine d'une étape prend sa place sur les vignettes et dans les actions rapides.
+kind.label = Action
+add_step.label = Ajouter une étape
+add_step.help = Choisissez ce que fait la nouvelle étape.
+draft.label = Nouvelle étape
+stage.label = Disposition
+stage.help = Où chaque étape place sa fenêtre. Cliquez sur une zone pour placer l'étape ouverte.
+
+[editor.button]
+new_routine = + Nouvelle routine
+new_command = + Nouvelle commande rapide
+edit = Modifier
+test_run = Tester
+test = Tester
+delete = Supprimer...
+make_routine = En faire une routine
+where_the_app_puts_it = Là où l'application la place
+choose = Choisir...
+browse = Parcourir...
+
+[editor.confirm]
+delete_routine = Supprimer cette routine ?
+delete_command = Supprimer cette commande rapide ?
+delete_verb = Supprimer
+
+[editor.choice]
+kind_open = Ouvrir
+kind_run = Lancer
+kind_action = Action
+kind_search = Rechercher
+show_normal = Normale
+show_terminal = Dans un terminal
+show_hidden = Masquée
+state_normal = Normale
+state_maximized = Agrandie
+state_minimized = Réduite
+failure_ask = Pause et question
+failure_skip = Ignorer
+failure_stop = Arrêter
+timeout_5 = 5 s
+timeout_15 = 15 s
+timeout_30 = 30 s
+timeout_60 = 60 s
+timeout_120 = 120 s
+wait_half = 0,5 s
+wait_1 = 1 s
+wait_2 = 2 s
+wait_5 = 5 s
+wait_10 = 10 s
+wait_30 = 30 s
+wait_window = Jusqu'à ce qu'une fenêtre s'ouvre
+
+[editor.template]
+halves = Moitiés
+thirds = Tiers
+two_thirds = Deux tiers
+quarters = Quarts
+whole = Écran entier
+
+[editor.step_kind]
+open = Fichier, dossier ou lien
+app = Application
+run = Programme
+command = Commande rapide
+action = Action Hexway
+hive = Ruche
+wait = Attente
+
+[editor.draft]
+path_help = Saisissez un chemin ou un lien, ou parcourez, puis appuyez sur Entrée.
+app_help = Saisissez une partie du nom d'une application, puis choisissez-la.
+run_help = Saisissez le programme à lancer, ou parcourez, puis appuyez sur Entrée.
+command_help = Choisissez-en une.
+search_help = Saisissez ce que Démarrer recherche, puis appuyez sur Entrée.
+
+[editor.field]
+target = Ouvre
+target_help = Un fichier, un dossier ou un lien.
+program = Programme
+arguments = Arguments
+arguments_help = Séparés par des espaces ; mettez entre guillemets celui qui contient un espace.
+folder = Démarrer dans
+show = Affichage
+elevated = En tant qu'administrateur
+ask_first = Demander avant de lancer
+ask_first_help = Demande à chaque fois, même une fois que vous lui faites confiance.
+action = Action
+query = Rechercher
+command = Commande rapide
+hive = Ruche
+wait = Attend
+wait_for_window = Attendre sa fenêtre
+timeout = Jusqu'à
+process = Son programme
+process_help = Le programme de la fenêtre, comme code.exe. Les consoles indiquent cmd.exe.
+title = Le titre contient
+title_help = Une partie du titre de la fenêtre ; laissez vide pour n'importe quel titre.
+capture = Utiliser une fenêtre ouverte
+capture_help = Reprend le programme d'une fenêtre ouverte maintenant.
+place = Placement
+state = État
+if_open = Ouvrir même si c'est déjà ouvert
+on_failure = En cas d'échec
+
+[editor.zone]
+left_half = Moitié gauche
+right_half = Moitié droite
+top_half = Moitié haute
+bottom_half = Moitié basse
+left_third = Tiers gauche
+center_third = Tiers central
+right_third = Tiers droit
+left_two_thirds = Deux tiers gauches
+right_two_thirds = Deux tiers droits
+top_left = En haut à gauche
+top_right = En haut à droite
+bottom_left = En bas à gauche
+bottom_right = En bas à droite
+maximized = Écran entier
+centered = Centrée
+
+[editor.screen]
+main = l'écran principal
+active = l'écran d'où elle est lancée
+left = l'écran à gauche du principal
+right = l'écran à droite du principal
+above = l'écran au-dessus du principal
+below = l'écran sous le principal
+remembered = un écran mémorisé
+
+[editor.says]
+open = Ouvrir {target}
+run = Lancer {program}
+command = Lancer {name}
+hive = Activer la ruche {name}
+wait = Attendre {time}
+wait_window = Attendre une fenêtre
+unreadable = Une étape qu'Hexway ne peut pas lire
+numbered = {number}. {step}
+
+[editor.detail]
+placed = {zone} de {screen}
+waits = attend jusqu'à {time}
+skips = ignorée en cas d'échec
+stops = arrête la routine en cas d'échec
+
+[editor.step]
+new_routine = création d'une routine
+new_command = création de la commande rapide {name}
+field = {field} de {name}
+add_step = ajout d'une étape à {name}
+move_step = déplacement d'une étape de {name}
+duplicate_step = duplication d'une étape de {name}
+remove_step = retrait d'une étape de {name}
+delete = suppression de {name}
+make_routine = transformation de {name} en routine
+
+[editor.refused]
+breaks = Rien n'a changé : {name} ne pourrait plus se lancer.
+in_use = Rien n'a été supprimé : {name} la lance encore.
+missing = Rien n'a changé : elle n'est plus dans settings.ini.
+search = Une recherche ne peut pas devenir une routine.
+
+[settings.handover]
+holds = Votre config.ini définit {settings} et {launchers}. Ils fonctionnent tels quels : config.ini l'emporte.
+settings[one] = {count} paramètre
+settings[other] = {count} paramètres
+launchers[one] = {count} lanceur
+launchers[other] = {count} lanceurs
+screens = Votre config.ini définit la barre propre d'un écran : il n'est donc pas transféré. Modifiez-le à la main.
+not_same = Rien n'a changé : sans config.ini, le résultat ne serait pas identique.
+done = Transfert fait. config.ini s'appelle maintenant {file} ; Annuler lui rend son nom.
+not_renamed = config.ini n'a pas pu être renommé (il est peut-être ouvert dans un autre programme). Rien n'a changé.
+back_taken = Rien n'a été annulé : un config.ini existe de nouveau, et Hexway ne le remplace jamais.
+back_failed = Rien n'a été annulé : config.ini n'a pas pu reprendre son nom.
+stays[one] = {count} ligne illisible pour Hexway reste dans le fichier renommé.
+stays[other] = {count} lignes illisibles pour Hexway restent dans le fichier renommé.
+undo_waits = config.ini est encore en cours de renommage ; Annuler suivra dès que ce sera fait.
+back_only = config.ini a repris son nom et l'emporte de nouveau. Ses copies restent dans settings.ini, car une modification a suivi.
+renamed_only = Transfert fait : tout était déjà copié, config.ini s'appelle donc maintenant {file}.
+
+[settings.setup_file]
+save_title = Exporter votre configuration
+file_type = Configuration Hexway
+file_name = Configuration Hexway {date}
+exported = Exporté vers {file}
+not_exported = Rien n'a été exporté : le fichier n'a pas pu être écrit.
+not_imported = Rien n'a été importé : le fichier n'a pas pu être lu.
+not_a_setup = Rien n'a été importé : ce fichier n'est pas une configuration Hexway.
+newer = Rien n'a été importé : ce fichier vient d'une version plus récente d'Hexway.
+empty = Rien n'a été importé : le fichier ne contient rien à ajouter.
+imported = Importé : {what}.
+adds = Ajoute {what}.
+and = {first}, {next}
+pages[one] = {count} page
+pages[other] = {count} pages
+tiles[one] = {count} tuile
+tiles[other] = {count} tuiles
+routines[one] = {count} routine
+routines[other] = {count} routines
+commands[one] = {count} commande rapide
+commands[other] = {count} commandes rapides
+pins[one] = {count} épingle de barre
+pins[other] = {count} épingles de barre
+settings[one] = {count} paramètre
+settings[other] = {count} paramètres
+pictures[one] = {count} image
+pictures[other] = {count} images
+left_out[one] = {count} laissé de côté : ce qu'il désigne n'est pas dans le fichier, ou il ne peut pas se lancer tel quel.
+left_out[other] = {count} laissés de côté : ce qu'ils désignent n'est pas dans le fichier, ou ils ne peuvent pas se lancer tels quels.
+left_out_there[one] = {count} laissé de côté : votre Démarrer ou votre barre l'a déjà.
+left_out_there[other] = {count} laissés de côté : votre Démarrer ou votre barre les a déjà.
+left_out_not_carried[one] = {count} laissé de côté : Hexway ne l'importe pas, ou le fichier ne liste pas sa partie.
+left_out_not_carried[other] = {count} laissés de côté : Hexway ne les importe pas, ou le fichier ne liste pas leur partie.
+left_out_pictures[one] = {count} garde l'icône de son application : son image manque ou est abîmée.
+left_out_pictures[other] = {count} gardent l'icône de leur application : leurs images manquent ou sont abîmées.
+left_out_chord = {chord} pour {for} laissé de côté : Windows ou vos applications s'en servent.
+left_out_held = {chord} pour {for} laissé de côté : {holder} l'utilise déjà.
+holder_start = Démarrer
+holder_put_back = Remettre les fenêtres en place
+nothing_to_add = Rien à ajouter : tout ce que le fichier apporte reste de côté.
+open_title = Choisir un fichier de configuration
+export_title = Titre de fenêtre : {title}
+export_file_link = Lien vers un fichier de ce PC : {link}
+export_profile_argument = Désigne votre propre dossier, tel quel : {argument}
+runs = Il lance, une fois que vous l'autorisez :
+replanned = Vos paramètres ont changé entre-temps : l'aperçu a été refait.
+hexway_own = Rien n'a été exporté : Hexway y garde ses propres fichiers. Choisissez un autre endroit.
+too_many = Rien n'a été importé : le fichier contient plus de {limit} {what}.
+class_pages = pages
+class_folders = dossiers
+class_tiles = tuiles
+class_commands = commandes rapides
+class_routines = routines
+class_steps = étapes de routine
+class_pins = épingles de barre
+class_pictures = images
+class_records = enregistrements
+part_look = Apparence et couleurs
+part_bar = Barre
+part_start = Disposition de Démarrer, avec les images des tuiles
+part_commands = Commandes rapides et routines
+part_keyboard = Raccourcis clavier
+part_hives = Ruches
+part_screens = Écrans
+part_in = Dans le fichier
+part_out = Reste ici
+part_take = Prendre
+part_leave = Laisser
+export_runs[one] = Il lance {count} chose :
+export_runs[other] = Il lance {count} choses :
+export_pictures[one] = Contient {count} image.
+export_pictures[other] = Contient {count} images.
+export_hive_routine = {name} reste ici : elle active une ruche, et les ruches restent ici.
+export_profile = Vos propres dossiers sont écrits %USERPROFILE%, pour fonctionner chez quelqu'un d'autre.

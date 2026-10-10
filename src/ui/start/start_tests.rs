@@ -134,3 +134,23 @@ fn the_drawn_tiles_are_always_the_first_ones_of_a_page() {
         assert!(shown[count..].iter().all(|drawn| !drawn), "{shown:?}");
     }
 }
+
+#[test]
+fn a_change_shown_in_edit_mode_updates_the_quickbar_in_place_and_stays_editing() {
+    use super::{BandItem, BandSlot, CommandContent, Landing};
+    use crate::config::TileTarget;
+    let mut start = opened(Vec::new());
+    start.enter_edit_mode();
+    let chip = BandSlot {
+        entry: 0,
+        item: BandItem::Command(TileTarget::Command("winver".to_owned())),
+    };
+    let commands = CommandContent {
+        band: vec![chip.clone()],
+        ..CommandContent::default()
+    };
+    let layout = start.layout.clone();
+    start.show_changes(layout, commands, Landing::default(), std::time::Instant::now());
+    assert_eq!(start.runs.commands.band, [chip], "the added chip shows");
+    assert!(start.arrange.editing, "edit mode stays");
+}

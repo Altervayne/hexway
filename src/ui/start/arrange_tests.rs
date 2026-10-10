@@ -226,7 +226,7 @@ mod tests {
                 listed(routine.clone(), "Work", CommandKind::Routine),
                 listed(command.clone(), "Build", CommandKind::Run),
             ],
-            recent: Vec::new(),
+            ..CommandContent::default()
         };
         let now = Instant::now();
         for (index, (target, label)) in [(routine, "Work"), (command, "Build")]

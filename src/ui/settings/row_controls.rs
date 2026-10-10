@@ -32,6 +32,9 @@ impl SettingsView {
     ) -> Result<(), RenderError> {
         let id = row.spec.id;
         let disabled = row.text.disabled();
+        if self.draw_editor_control(context, palette, row, bounds)? {
+            return Ok(());
+        }
         match row.spec.control {
             Control::Segmented(labels) => {
                 let chosen = self.chosen(id);
@@ -167,6 +170,14 @@ impl SettingsView {
                 self.draw_radio_lines(context, palette, bounds, (id, &lines), chosen, disabled)?;
             }
             Control::ScreenMap => self.draw_screen_map(context, palette, bounds)?,
+            // The editors' controls are drawn by `draw_editor_control` above.
+            Control::TextField
+            | Control::PathField(_)
+            | Control::Choices
+            | Control::StepActions
+            | Control::KindChips
+            | Control::ZonePicker
+            | Control::LayoutStage => {}
             Control::EdgeCross => self.draw_edge_cross(context, palette, bounds, disabled)?,
         }
         Ok(())

@@ -100,6 +100,14 @@ impl AppState {
     /// Close the settings window: apply what a field holds, stop recording a
     /// shortcut, and drop the window.
     pub(super) fn close_settings(&mut self) {
+        // Dropping the Open dialog's owner would strand the dialog.
+        if self.runs.dialog_open.get() {
+            return;
+        }
+        if self.settings_app.instance.is_none() {
+            return;
+        }
+        self.finish_get_started();
         let Some(instance) = self.settings_app.instance.as_mut() else {
             return;
         };

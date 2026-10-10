@@ -7,14 +7,32 @@
 // -- Crate Imports --
 use super::AppState;
 use super::routine_plan::{action_named, hive_step_name, label_of};
-use crate::config::{BandEntry, Runnable, StepRun, TileTarget};
+use crate::config::{BandEntry, Runnable, SettingKey, StepRun, TileTarget};
 use crate::locale::{PluralKey, TemplateKey, TextKey};
 use crate::ui::copy::{builtin_name, command_line, list_text, routine_name, seconds_text};
-use crate::ui::{BandItem, CommandContent, CommandKind, StartCommand};
+use crate::ui::{BandItem, BandOffer, BandSlot, CommandContent, CommandKind, StartCommand};
 
 const NO_STEPS: TextKey = TextKey::new("routine.line.no_steps");
 const STEPS: PluralKey<1> = PluralKey::new("routine.line.steps", ["steps"]);
 const WAIT: TemplateKey<1> = TemplateKey::new("routine.line.wait", ["time"]);
+
+/// The built-in actions a Quickbar chip can run, in the order "+ Add" offers
+/// them.
+pub(super) const BAND_BUILTINS: [&str; 13] = [
+    "lock",
+    "show_desktop",
+    "snip",
+    "settings",
+    "hexway_settings",
+    "task_manager",
+    "file_explorer",
+    "calculator",
+    "clipboard_history",
+    "emoji_panel",
+    "recycle_bin",
+    "run_dialog",
+    "hexway_config",
+];
 
 impl AppState {
     /// The quick commands, the routines, the band and the recent launches.
@@ -72,30 +90,74 @@ impl AppState {
                 search: None,
             });
         }
-        let band = self
-            .settings
-            .effective
+        let effective = &self.settings.effective;
+        let band = effective
             .start_band
             .iter()
-            .filter_map(|entry| match entry {
-                BandEntry::Builtin(token) => {
-                    let action = action_named(token)?;
-                    let (label, destructive) = builtin_label(token)?;
-                    (!destructive).then(|| BandItem::Action {
-                        label: catalog.text(label).to_owned(),
-                        action,
-                    })
-                }
-                BandEntry::Command(id) => Some(BandItem::Command(TileTarget::Command(id.clone()))),
-                BandEntry::Routine(id) => Some(BandItem::Command(TileTarget::Routine(id.clone()))),
-                BandEntry::Unreadable(_) => None,
+            .enumerate()
+            .filter_map(|(entry, written)| {
+                let item = self.band_item(written)?;
+                Some(BandSlot { entry, item })
             })
             .collect();
         CommandContent {
             band,
+            band_offers: self.band_offers(),
+            band_locked: effective.is_locked(SettingKey::StartBand),
             commands,
             recent: self.runs.history.recent(),
         }
+    }
+
+    /// What a Quickbar entry runs, or `None` for one Start leaves off: a
+    /// built-in action that cannot be undone, or an entry it cannot read.
+    fn band_item(&self, entry: &BandEntry) -> Option<BandItem> {
+        match entry {
+            BandEntry::Builtin(token) => {
+                let action = action_named(token)?;
+                let (label, destructive) = builtin_label(token)?;
+                (!destructive).then(|| BandItem::Action {
+                    label: self.catalog().text(label).to_owned(),
+                    action,
+                })
+            }
+            BandEntry::Command(id) => Some(BandItem::Command(TileTarget::Command(id.clone()))),
+            BandEntry::Routine(id) => Some(BandItem::Command(TileTarget::Routine(id.clone()))),
+            BandEntry::Unreadable(_) => None,
+        }
+    }
+
+    /// Every entry the Quickbar could take that it does not hold: the
+    /// built-in actions, then the quick commands and routines.
+    pub(super) fn band_candidates(&self) -> Vec<BandEntry> {
+        let records = self.settings.session.store().start();
+        BAND_BUILTINS
+            .iter()
+            .map(|token| BandEntry::Builtin((*token).to_owned()))
+            .chain(
+                records
+                    .commands()
+                    .iter()
+                    .map(|command| BandEntry::Command(command.id.clone())),
+            )
+            .chain(
+                records
+                    .routines()
+                    .iter()
+                    .map(|routine| BandEntry::Routine(routine.id.clone())),
+            )
+            .filter(|entry| !self.settings.effective.start_band.contains(entry))
+            .collect()
+    }
+
+    fn band_offers(&self) -> Vec<BandOffer> {
+        self.band_candidates()
+            .into_iter()
+            .filter_map(|entry| {
+                let item = self.band_item(&entry)?;
+                Some(BandOffer { entry, item })
+            })
+            .collect()
     }
 }
 

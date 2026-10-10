@@ -66,6 +66,24 @@ impl Start {
             .collect()
     }
 
+    /// Where edit mode's "+ Add" tile sits: a medium tile after the page's
+    /// last, when the page has room and nothing is being dragged.
+    pub(super) fn add_tile_place(&self) -> Option<LogicalRect> {
+        let quiet = self.arrange.drag.is_none() && self.arrange.folder.is_none();
+        if !self.arrange.editing || !quiet || self.in_results() || self.arrange.all_apps.is_some() {
+            return None;
+        }
+        let body = StartGeometry::of(self.size).body;
+        let sizes = self
+            .current_items()
+            .iter()
+            .map(|item| item.size())
+            .chain([TileSize::Medium]);
+        let placed = flow(&footprints(sizes), GRID_COLUMNS);
+        let bounds = placed.last()?.bounds(body.left, body.top);
+        (bounds.bottom <= body.bottom).then_some(bounds)
+    }
+
     /// Where each item of the current page is drawn now, in Start's DIPs.
     pub(super) fn item_places(&self) -> Vec<(usize, LogicalRect)> {
         let body = StartGeometry::of(self.size).body;

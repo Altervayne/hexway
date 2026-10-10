@@ -53,11 +53,13 @@ pub(in crate::ui) fn row_text(
     (recording, screen): (bool, usize),
     catalog: &Catalog,
 ) -> RowText {
+    let editor_words = super::editor::row_words(&model.editor, spec.id, catalog);
     let label = match (spec.id, spec.label) {
         (RowId::HiveHotkey(index), _) => model
             .hive_hotkeys
             .get(index)
             .map_or_else(String::new, |hive| hive.name.clone()),
+        _ if editor_words.is_some() => editor_words.clone().map(|words| words.0).unwrap_or_default(),
         (_, Some(label)) => catalog.text(label).to_owned(),
         (_, None) => String::new(),
     };
@@ -79,6 +81,11 @@ pub(in crate::ui) fn row_text(
         (None, RowId::ConfigFile) if !model.config_file_exists => text(copy::NO_CONFIG_FILE),
         (None, RowId::Quit) if model.routine_running => text(copy::QUIT_HELP_ROUTINE_RUNNING),
         (None, RowId::Language) => language_help(model, catalog),
+        (None, RowId::StartWithWindows) if model.start_with_windows.is_none() => {
+            text(copy::START_WITH_WINDOWS_UNKNOWN)
+        }
+        (None, RowId::Handover) => super::get_started::handover_help(model, catalog),
+        (None, _) if editor_words.is_some() => editor_words.map(|words| words.1).unwrap_or_default(),
         (None, _) => spec.help.map(text).unwrap_or_default(),
     };
     let help = match (&lock, screen_lock_note(model, spec, catalog)) {
@@ -111,7 +118,9 @@ pub(in crate::ui) fn row_text(
             .filter(|(row, _)| *row == spec.id)
             .map(|(_, words)| words.render(catalog)),
         resettable,
-        held: screen_words.held,
+        held: screen_words.held
+            || (spec.id == RowId::StartWithWindows && model.start_with_windows.is_none())
+            || (spec.id == RowId::Handover && model.handover.is_some_and(|facts| facts.screens)),
     }
 }
 

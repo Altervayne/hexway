@@ -141,6 +141,8 @@ pub struct SettingsModel {
     /// Why `settings.ini` cannot be saved, when it cannot.
     pub save_refusal: Option<Phrase>,
     pub config_file_exists: bool,
+    /// `settings.ini` is on disk, so the status line may say it is saved.
+    pub settings_file_exists: bool,
     pub folders: Vec<FolderLine>,
     /// What the next Undo and Redo would walk back or forward.
     pub undo_label: Option<Phrase>,
@@ -156,4 +158,50 @@ pub struct SettingsModel {
     /// The connected screens, in Windows' order, and the remembered ones.
     pub screens: Vec<ScreenLine>,
     pub remembered: Vec<RememberedScreen>,
+    /// The routines and quick commands, for their page and editors.
+    pub editor: super::editor::EditorModel,
+    /// Get started shows: the first run, or asked for again from About.
+    pub get_started: bool,
+    /// Whether Hexway starts with Windows; `None` when that cannot be read.
+    pub start_with_windows: Option<bool>,
+    /// Start shows its first tiles, with no layout of its own yet.
+    pub start_seed: bool,
+    /// What `config.ini` holds that a handover moves; `None` when it holds
+    /// nothing to move.
+    pub handover: Option<HandoverFacts>,
+    /// The export being reviewed, and the import being previewed.
+    pub export_review: Option<ExportReview>,
+    pub import_preview: Option<ImportPreview>,
+}
+
+/// An export before its Save dialog: each part with whether the file takes
+/// it, and what the file would carry, worded by the application.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ExportReview {
+    pub parts: Vec<(crate::config::BundlePart, bool)>,
+    pub lines: Vec<String>,
+}
+
+/// An import before anything is written: what the file brings and leaves
+/// out, worded by the application, whether it brings Start pages, and
+/// whether they replace the person's.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ImportPreview {
+    pub lines: Vec<String>,
+    pub has_pages: bool,
+    pub replace: bool,
+    /// It brings something: else everything stays out, and only its lines
+    /// show, saying why.
+    pub can_import: bool,
+}
+
+/// What a handover of `config.ini` would move.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct HandoverFacts {
+    pub settings: usize,
+    pub launchers: usize,
+    /// It sets a screen's own bar, so it is not handed over.
+    pub screens: bool,
+    /// The lines it holds that a handover cannot read, which stay behind.
+    pub stays: usize,
 }

@@ -42,6 +42,9 @@ pub struct RoutineRecord {
     /// The step whose window comes forward when the run ends, by id; `None`
     /// for the last step that found a window.
     pub finish_on: Option<String>,
+    /// The chord that runs it from anywhere; not part of what it runs, so not
+    /// of its fingerprint.
+    pub hotkey: super::hotkey::HotkeySetting,
     /// Its own canonical text, which its steps' join for the fingerprint.
     pub(in crate::config) canonical: String,
     pub(in crate::config) line_number: usize,
@@ -59,7 +62,7 @@ pub(in crate::config) struct StepRecord {
     pub(in crate::config) line_number: usize,
 }
 
-const ROUTINE_KEYS: [&str; 2] = ["name", "finish_on"];
+const ROUTINE_KEYS: [&str; 4] = ["name", "finish_on", "hotkey", "origin"];
 const STEP_KEYS: [&str; 7] = [
     "order",
     "kind",
@@ -111,6 +114,14 @@ pub(in crate::config) fn read_routine(
         steps: Vec::new(),
         fingerprint: String::new(),
         finish_on: non_empty_value(section, "finish_on").map(|step| step.to_ascii_lowercase()),
+        hotkey: read_value(
+            section,
+            "hotkey",
+            super::hotkey::HotkeySetting::parse,
+            "none",
+            sink.diagnostics,
+        )
+        .map_or(super::hotkey::HotkeySetting::Off, |(hotkey, _)| hotkey),
         canonical: canonical_text("routine", section),
         line_number: section.line_number,
     }

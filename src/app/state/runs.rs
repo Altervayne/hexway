@@ -27,6 +27,9 @@ const RECENT_SHOWN: usize = 20;
 
 /// What a pick from the Open dialog came to, waiting for the UI thread.
 pub(super) type PickSlot = Rc<RefCell<Option<Result<Option<PathBuf>, String>>>>;
+/// A path picked for a tile or a chip, with what it is for.
+pub(super) type PathPickSlot =
+    Rc<RefCell<Option<(super::setup::PathUse, Result<Option<PathBuf>, String>)>>>;
 
 /// Running, trusting and picturing. Field order is drop order: the chip's
 /// surface releases before its window.
@@ -50,6 +53,7 @@ pub(super) struct Runs {
     /// The Open dialog is up: Start stays while it is, whatever happens.
     pub(super) dialog_open: Rc<Cell<bool>>,
     pub(super) picked: PickSlot,
+    pub(super) picked_path: PathPickSlot,
     pub(super) chip: ChipInstance,
 }
 
@@ -70,6 +74,7 @@ impl Runs {
             history: LaunchHistory::default(),
             dialog_open: Rc::new(Cell::new(false)),
             picked: Rc::new(RefCell::new(None)),
+            picked_path: Rc::new(RefCell::new(None)),
             chip: ChipInstance::new(render_device, monitors)?,
         })
     }

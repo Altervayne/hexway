@@ -1,0 +1,230 @@
+//! Get started, the first run's page, and the setup rows About shares with
+//! it: the page sits at the top of the rail only while it shows; "Start
+//! empty instead", "Open Screens", Start with Windows, "Done", and About's
+//! way back to the page; and Setup's export review and import preview. Each
+//! hands the application what it asks for.
+
+// -- Crate Imports --
+use super::SettingsView;
+use super::copy;
+use super::model::SettingsModel;
+use super::outcome::{SettingsAction, SettingsOutcome};
+use super::pages::Page;
+use super::rows::RowId;
+use super::target::Target;
+use crate::locale::Catalog;
+use crate::ui::copy::Phrase;
+
+impl SettingsView {
+    /// The pages the rail lists, in order: Get started first while it shows.
+    pub(in crate::ui) fn rail_pages(&self) -> Vec<Page> {
+        Page::ALL
+            .into_iter()
+            .filter(|page| *page != Page::GetStarted || self.model.get_started)
+            .collect()
+    }
+
+    /// What activating a Get started or setup row does; `None` for a target
+    /// that is not one.
+    pub(in crate::ui) fn setup_activate(&mut self, target: Target) -> Option<SettingsOutcome> {
+        let act = SettingsOutcome::action;
+        Some(match target {
+            Target::Button(RowId::StartEmpty) => act(SettingsAction::StartEmpty),
+            Target::Button(RowId::OpenScreens) => {
+                self.go_to(Page::Screens);
+                SettingsOutcome::redraw(true)
+            }
+            Target::Button(RowId::FinishGetStarted) => act(SettingsAction::FinishGetStarted),
+            Target::Button(RowId::ShowGetStarted) => act(SettingsAction::ShowGetStarted),
+            Target::Button(RowId::ExportSetup) => act(SettingsAction::ExportSetup),
+            Target::Button(RowId::ImportSetup) => act(SettingsAction::ImportSetup),
+            Target::Line(RowId::ExportParts, index) => act(SettingsAction::ExportPart(index)),
+            Target::Button(RowId::ExportSave) => act(SettingsAction::SaveExport),
+            Target::Button(RowId::ExportCancel) => act(SettingsAction::CancelExport),
+            Target::Segment(RowId::ImportMode, index) => {
+                act(SettingsAction::ImportPagesReplace(index == 1))
+            }
+            Target::Button(RowId::ImportConfirm) => act(SettingsAction::ConfirmImport),
+            Target::Button(RowId::ImportCancel) => act(SettingsAction::CancelImport),
+            Target::Toggle(RowId::StartWithWindows) => match self.model.start_with_windows {
+                Some(on) => act(SettingsAction::StartWithWindows(!on)),
+                None => SettingsOutcome::unchanged(),
+            },
+            _ => return None,
+        })
+    }
+}
+
+/// The lines of an export review's or an import preview's list row, each
+/// with its word: a part's take or leave, else none.
+pub(in crate::ui) fn setup_file_lines<'a>(
+    model: &SettingsModel,
+    id: RowId,
+    catalog: &'a Catalog,
+) -> Vec<(String, String, &'a str)> {
+    let lines = |lines: &[String]| -> Vec<(String, String, &'a str)> {
+        lines
+            .iter()
+            .map(|line| (line.clone(), String::new(), ""))
+            .collect()
+    };
+    match (id, &model.export_review, &model.import_preview) {
+        (RowId::ExportParts, Some(review), _) => review
+            .parts
+            .iter()
+            .map(|(part, taken)| {
+                let (state, verb) = if *taken {
+                    (copy::PART_IN, copy::PART_LEAVE)
+                } else {
+                    (copy::PART_OUT, copy::PART_TAKE)
+                };
+                let name = catalog.text(copy::part_name(*part)).to_owned();
+                (name, catalog.text(state).to_owned(), catalog.text(verb))
+            })
+            .collect(),
+        (RowId::ExportLines, Some(review), _) => lines(&review.lines),
+        (RowId::ImportLines, _, Some(preview)) => lines(&preview.lines),
+        _ => Vec::new(),
+    }
+}
+
+/// The handover row's help: what `config.ini` holds, or why it stays.
+pub(in crate::ui) fn handover_help(model: &SettingsModel, catalog: &Catalog) -> String {
+    let Some(facts) = model.handover else {
+        return String::new();
+    };
+    if facts.screens {
+        return catalog.text(copy::HANDOVER_SCREENS).to_owned();
+    }
+    Phrase::new(copy::HANDOVER_HOLDS)
+        .with_phrase(
+            "settings",
+            Phrase::counted(copy::HANDOVER_SETTINGS, facts.settings),
+        )
+        .with_phrase(
+            "launchers",
+            Phrase::counted(copy::HANDOVER_LAUNCHERS, facts.launchers),
+        )
+        .render(catalog)
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use crate::config::BarStyle;
+    use crate::locale::Catalog;
+    use crate::ui::settings::SettingsView;
+    use crate::ui::settings::outcome::SettingsAction;
+    use crate::ui::settings::pages::Page;
+    use crate::ui::settings::rows::RowId;
+    use crate::ui::settings::target::Target;
+    use crate::ui::settings::test_model::model;
+    use std::time::Instant;
+
+    #[test]
+    fn get_started_is_on_the_rail_only_while_it_shows() {
+        let view = SettingsView::new(model(), BarStyle::Premium, Catalog::english());
+        assert!(!view.rail_pages().contains(&Page::GetStarted));
+        let mut shown = model();
+        shown.get_started = true;
+        let view = SettingsView::new(shown, BarStyle::Premium, Catalog::english());
+        assert_eq!(view.rail_pages().first(), Some(&Page::GetStarted));
+    }
+
+    #[test]
+    fn start_with_windows_asks_for_the_other_state_and_waits_when_unknown() {
+        let mut view = SettingsView::new(model(), BarStyle::Premium, Catalog::english());
+        let toggle = Target::Toggle(RowId::StartWithWindows);
+        assert_eq!(
+            view.activate(toggle, Instant::now()).action,
+            SettingsAction::StartWithWindows(true)
+        );
+        let mut unknown = model();
+        unknown.start_with_windows = None;
+        let mut view = SettingsView::new(unknown, BarStyle::Premium, Catalog::english());
+        assert_eq!(
+            view.activate(toggle, Instant::now()).action,
+            SettingsAction::None
+        );
+    }
+
+    #[test]
+    fn done_ends_get_started_and_nothing_else_writes_from_the_page() {
+        let mut view = SettingsView::new(model(), BarStyle::Premium, Catalog::english());
+        let now = Instant::now();
+        let done = view.activate(Target::Button(RowId::FinishGetStarted), now);
+        assert_eq!(done.action, SettingsAction::FinishGetStarted);
+        let screens = view.activate(Target::Button(RowId::OpenScreens), now);
+        assert_eq!(screens.action, SettingsAction::None);
+    }
+
+    #[test]
+    fn the_review_and_the_preview_show_only_while_open_and_ask_for_what_they_say() {
+        use crate::config::BundlePart;
+        use crate::ui::settings::model::{ExportReview, ImportPreview};
+        use crate::ui::settings::screen_rows::row_shown;
+        let closed = model();
+        for row in [
+            RowId::ExportParts,
+            RowId::ExportSave,
+            RowId::ImportLines,
+            RowId::ImportMode,
+        ] {
+            assert!(!row_shown(&closed, 0, row), "{row:?}");
+        }
+        let mut open = model();
+        open.export_review = Some(ExportReview {
+            parts: BundlePart::ALL.iter().map(|part| (*part, false)).collect(),
+            lines: vec!["notepad.exe".to_owned()],
+        });
+        open.import_preview = Some(ImportPreview {
+            lines: vec!["Adds 1 page.".to_owned()],
+            has_pages: true,
+            replace: false,
+            can_import: true,
+        });
+        for row in [
+            RowId::ExportParts,
+            RowId::ExportCancel,
+            RowId::ImportLines,
+            RowId::ImportMode,
+        ] {
+            assert!(row_shown(&open, 0, row), "{row:?}");
+        }
+        let lines = super::setup_file_lines(&open, RowId::ExportParts, Catalog::english());
+        assert_eq!(lines.len(), BundlePart::ALL.len());
+        assert!(lines.iter().all(|(_, _, verb)| !verb.is_empty()));
+        let shown = super::setup_file_lines(&open, RowId::ExportLines, Catalog::english());
+        assert!(shown.iter().all(|(_, _, verb)| verb.is_empty()));
+        let mut view = SettingsView::new(open, BarStyle::Premium, Catalog::english());
+        let now = Instant::now();
+        let asked = [
+            (
+                Target::Line(RowId::ExportParts, 5),
+                SettingsAction::ExportPart(5),
+            ),
+            (
+                Target::Button(RowId::ExportSave),
+                SettingsAction::SaveExport,
+            ),
+            (
+                Target::Segment(RowId::ImportMode, 1),
+                SettingsAction::ImportPagesReplace(true),
+            ),
+            (
+                Target::Button(RowId::ImportConfirm),
+                SettingsAction::ConfirmImport,
+            ),
+            (
+                Target::Button(RowId::ImportCancel),
+                SettingsAction::CancelImport,
+            ),
+        ];
+        for (target, action) in asked {
+            assert_eq!(view.activate(target, now).action, action);
+        }
+    }
+}

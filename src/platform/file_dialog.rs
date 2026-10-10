@@ -1,7 +1,7 @@
-//! The system's Open dialog, for picking a picture. It is modal to its owner
-//! and pumps messages until it closes, so it runs on the UI thread only from
-//! `run_outside_handler`, never inside a handler: a modal loop there would
-//! have the re-entrancy guard drop paints, ticks and wakeups.
+//! The system's Open dialog, for picking a picture, any file, or a folder. It
+//! is modal to its owner and pumps messages until it closes, so it runs on the
+//! UI thread only from `run_outside_handler`, never inside a handler: a modal
+//! loop there would have the re-entrancy guard drop paints, ticks and wakeups.
 
 // -- Std Imports --
 use std::path::PathBuf;
@@ -11,8 +11,8 @@ use windows::Win32::Foundation::ERROR_CANCELLED;
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemFree};
 use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
 use windows::Win32::UI::Shell::{
-    FOS_FILEMUSTEXIST, FOS_FORCEFILESYSTEM, FOS_NOCHANGEDIR, FileOpenDialog, IFileOpenDialog,
-    SIGDN_FILESYSPATH,
+    FOS_FILEMUSTEXIST, FOS_FORCEFILESYSTEM, FOS_NOCHANGEDIR, FOS_NODEREFERENCELINKS,
+    FOS_PICKFOLDERS, FileOpenDialog, IFileOpenDialog, SIGDN_FILESYSPATH,
 };
 use windows::core::{HRESULT, PCWSTR, w};
 
@@ -46,6 +46,16 @@ pub struct PickerWords {
     pub all_files: String,
 }
 
+/// What the Open dialog picks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PickKind {
+    /// A picture, with the every-file filter after the pictures one.
+    Picture,
+    /// Any file; a shortcut is picked as itself, not as what it points at.
+    File,
+    Folder,
+}
+
 /// A null-terminated UTF-16 copy of `text`, for a `PCWSTR` argument.
 fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain(std::iter::once(0)).collect()
@@ -58,22 +68,37 @@ pub fn pick_picture(
     owner: WindowHandle,
     words: &PickerWords,
 ) -> Result<Option<PathBuf>, PickFailed> {
+    pick_path(owner, words, PickKind::Picture)
+}
+
+/// Ask for a path of `kind`, as `pick_picture` does.
+pub fn pick_path(
+    owner: WindowHandle,
+    words: &PickerWords,
+    kind: PickKind,
+) -> Result<Option<PathBuf>, PickFailed> {
     let failed = |error: windows::core::Error| PickFailed::Dialog(error.code().0 as u32);
     let (title, pictures, all_files) = (
         wide(&words.title),
         wide(&words.pictures),
         wide(&words.all_files),
     );
-    let filters = [
+    let every_file = COMDLG_FILTERSPEC {
+        pszName: PCWSTR(all_files.as_ptr()),
+        pszSpec: w!("*.*"),
+    };
+    let picture_filters = [
         COMDLG_FILTERSPEC {
             pszName: PCWSTR(pictures.as_ptr()),
             pszSpec: w!("*.png;*.jpg;*.jpeg;*.bmp;*.ico;*.gif;*.tif;*.tiff;*.webp;*.heic"),
         },
-        COMDLG_FILTERSPEC {
-            pszName: PCWSTR(all_files.as_ptr()),
-            pszSpec: w!("*.*"),
-        },
+        every_file,
     ];
+    let (filters, extra): (&[COMDLG_FILTERSPEC], _) = match kind {
+        PickKind::Picture => (&picture_filters, FOS_FILEMUSTEXIST),
+        PickKind::File => (&picture_filters[1..], FOS_FILEMUSTEXIST | FOS_NODEREFERENCELINKS),
+        PickKind::Folder => (&[], FOS_PICKFOLDERS),
+    };
     // SAFETY: the dialog lives in this thread's apartment and is released on
     // return; the filter and title strings outlive every call that reads
     // them; the path the result hands over is copied, then freed with the COM
@@ -83,9 +108,11 @@ pub fn pick_picture(
             CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).map_err(failed)?;
         let options = dialog.GetOptions().map_err(failed)?;
         dialog
-            .SetOptions(options | FOS_FILEMUSTEXIST | FOS_FORCEFILESYSTEM | FOS_NOCHANGEDIR)
+            .SetOptions(options | extra | FOS_FORCEFILESYSTEM | FOS_NOCHANGEDIR)
             .map_err(failed)?;
-        dialog.SetFileTypes(&filters).map_err(failed)?;
+        if !filters.is_empty() {
+            dialog.SetFileTypes(filters).map_err(failed)?;
+        }
         dialog.SetTitle(PCWSTR(title.as_ptr())).map_err(failed)?;
         if let Err(error) = dialog.Show(Some(owner.hwnd())) {
             if error.code() == HRESULT::from_win32(ERROR_CANCELLED.0) {

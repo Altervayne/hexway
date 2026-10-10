@@ -1,4 +1,5 @@
-//! The rows of the Start, Hives, Keyboard, Setup and About pages.
+//! The rows of the Start, Commands and routines, Hives, Keyboard, Setup and
+//! About pages; the editors' rows come from the model (`editor`).
 
 // -- Crate Imports --
 use super::copy;
@@ -7,6 +8,7 @@ use super::rows::{Control, ON_OFF, RowId, RowSpec, row};
 use crate::config::SettingKey;
 
 const RESET: Control = Control::Confirm(copy::RESET_BUTTON);
+const HANDOVER: Control = Control::Confirm(copy::HANDOVER_BUTTON);
 
 pub(super) const START: &[RowSpec] = &[
     row(
@@ -44,6 +46,64 @@ pub(super) const START: &[RowSpec] = &[
         copy::RESET_START,
         None,
         RESET,
+    ),
+];
+
+pub(super) const GET_STARTED: &[RowSpec] = &[
+    row(RowId::Welcome, copy::WELCOME, None, Control::Note),
+    row(
+        RowId::Preset,
+        copy::PRESET,
+        Some(SettingKey::Preset),
+        Control::Segmented(copy::PRESET_CHOICES),
+    ),
+    row(
+        RowId::StartEmpty,
+        copy::START_EMPTY,
+        None,
+        Control::Button(copy::START_EMPTY_BUTTON),
+    ),
+    row(
+        RowId::OpenStart,
+        copy::OPEN_START,
+        None,
+        Control::Button(copy::OPEN_START_BUTTON),
+    ),
+    row(RowId::Handover, copy::HANDOVER, None, HANDOVER),
+    row(
+        RowId::StartHotkey,
+        copy::START_HOTKEY,
+        Some(SettingKey::StartHotkey),
+        Control::Hotkey,
+    ),
+    row(
+        RowId::OpenScreens,
+        copy::OPEN_SCREENS,
+        None,
+        Control::Button(copy::OPEN_SCREENS_BUTTON),
+    ),
+    row(RowId::StartWithWindows, copy::START_WITH_WINDOWS, None, ON_OFF),
+    row(RowId::WayBack, copy::WAY_BACK, None, Control::Note),
+    row(
+        RowId::FinishGetStarted,
+        copy::FINISH_GET_STARTED,
+        None,
+        Control::Button(copy::FINISH_BUTTON),
+    ),
+];
+
+pub(super) const COMMANDS: &[RowSpec] = &[
+    row(
+        RowId::NewRoutine,
+        copy::NEW_ROUTINE,
+        None,
+        Control::Button(copy::NEW_ROUTINE_BUTTON),
+    ),
+    row(
+        RowId::NewCommand,
+        copy::NEW_COMMAND,
+        None,
+        Control::Button(copy::NEW_COMMAND_BUTTON),
     ),
 ];
 
@@ -96,6 +156,7 @@ pub(super) const KEYBOARD: &[RowSpec] = &[
 ];
 
 pub(super) const SETUP: &[RowSpec] = &[
+    row(RowId::Handover, copy::HANDOVER, None, HANDOVER),
     row(
         RowId::ConfigFile,
         copy::CONFIG_FILE,
@@ -103,6 +164,51 @@ pub(super) const SETUP: &[RowSpec] = &[
         Control::Button(copy::CONFIG_FILE_BUTTON),
     ),
     row(RowId::Locks, copy::LOCKS, None, Control::Lines),
+    row(
+        RowId::ExportSetup,
+        copy::EXPORT_SETUP,
+        None,
+        Control::Button(copy::EXPORT_BUTTON),
+    ),
+    row(RowId::ExportParts, copy::EXPORT_PARTS, None, Control::Lines),
+    row(RowId::ExportLines, copy::EXPORT_LINES, None, Control::Lines),
+    row(
+        RowId::ExportSave,
+        copy::EXPORT_SAVE,
+        None,
+        Control::Button(copy::EXPORT_SAVE_BUTTON),
+    ),
+    row(
+        RowId::ExportCancel,
+        copy::EXPORT_CANCEL,
+        None,
+        Control::Button(copy::SETUP_CANCEL_BUTTON),
+    ),
+    row(
+        RowId::ImportSetup,
+        copy::IMPORT_SETUP,
+        None,
+        Control::Button(copy::IMPORT_BUTTON),
+    ),
+    row(RowId::ImportLines, copy::IMPORT_LINES, None, Control::Lines),
+    row(
+        RowId::ImportMode,
+        copy::IMPORT_MODE,
+        None,
+        Control::Segmented(&copy::IMPORT_MODES),
+    ),
+    row(
+        RowId::ImportConfirm,
+        copy::IMPORT_CONFIRM,
+        None,
+        Control::Button(copy::IMPORT_CONFIRM_BUTTON),
+    ),
+    row(
+        RowId::ImportCancel,
+        copy::IMPORT_CANCEL,
+        None,
+        Control::Button(copy::SETUP_CANCEL_BUTTON),
+    ),
     row(
         RowId::Backups,
         copy::BACKUPS,
@@ -120,6 +226,13 @@ pub(super) const ABOUT: &[RowSpec] = &[
         Control::Languages,
     ),
     row(RowId::Folders, copy::FOLDERS, None, Control::Lines),
+    row(RowId::StartWithWindows, copy::START_WITH_WINDOWS, None, ON_OFF),
+    row(
+        RowId::ShowGetStarted,
+        copy::SHOW_GET_STARTED,
+        None,
+        Control::Button(copy::SHOW_GET_STARTED_BUTTON),
+    ),
     row(
         RowId::WindowsTaskbar,
         copy::WINDOWS_TASKBAR,

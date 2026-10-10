@@ -56,6 +56,11 @@ fn content_name(bytes: &[u8]) -> String {
     format!("{hash:016x}")
 }
 
+/// The bare name `bytes` are stored under when no other picture holds it.
+pub fn image_name_of(bytes: &[u8]) -> String {
+    format!("{}.png", content_name(bytes))
+}
+
 /// Store `bytes` (a finished PNG) in `folder` and return its bare name. A file
 /// of that name with the same bytes is reused; one with other bytes (a
 /// collision, or damage) is left alone and `-2`, `-3`... is tried. Nothing

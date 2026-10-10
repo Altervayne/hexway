@@ -50,6 +50,7 @@ pub enum StoreSource {
 // #########
 
 /// The lines of `settings.ini` and what they say.
+#[derive(Clone)]
 pub struct SettingsStore {
     source: StoreSource,
     encoding: TextEncoding,
@@ -231,6 +232,32 @@ impl SettingsStore {
             self.lines.clone()
         };
         LineEditor::new(self.encoding, lines)
+    }
+
+    /// The keys of every intact live record `wanted` picks by name, in file
+    /// order, keys in lower case and values as written: what the editors
+    /// read before they set or remove a key.
+    pub fn record_keys(&self, wanted: &dyn Fn(&str) -> bool) -> Vec<(String, Vec<(String, String)>)> {
+        let editor = self.editor();
+        editor
+            .live_names()
+            .into_iter()
+            .filter(|name| wanted(name))
+            .filter_map(|name| {
+                let keys = editor.entries_of(&name)?;
+                Some((name.to_ascii_lowercase(), keys))
+            })
+            .collect()
+    }
+
+    /// A store with no file as the fresh file it would be written as; `None`
+    /// for a store that has a file or lines.
+    pub(super) fn as_fresh_file(&self) -> Option<SettingsStore> {
+        if self.source != StoreSource::Absent || !self.lines.is_empty() {
+            return None;
+        }
+        let lines = self.editor().into_lines();
+        Some(SettingsStore::from_lines(self.source, self.encoding, lines, &mut Vec::new()))
     }
 
     /// Whether the file holds nothing but blank lines.

@@ -31,7 +31,7 @@ pub(in crate::ui) fn search_rows(query: &str, catalog: &Catalog) -> Vec<SearchHi
     let folded_query: String = needle.iter().collect();
     let words: Vec<&str> = folded_query.split_whitespace().collect();
     let mut hits: Vec<SearchHit> = Vec::new();
-    for page in Page::ALL {
+    for page in Page::ALL.into_iter().filter(|page| *page != Page::GetStarted) {
         for spec in page_rows(page) {
             if hits.iter().any(|hit| hit.spec.id == spec.id) || !finds(spec, &words, catalog) {
                 continue;

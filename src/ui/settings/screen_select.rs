@@ -40,7 +40,9 @@ impl SettingsView {
     /// The option `id` shows as chosen: the selected screen's, for a row
     /// about it.
     pub(in crate::ui) fn chosen(&self, id: RowId) -> Option<usize> {
-        if is_screen_row(id) {
+        if super::editor::is_editor_row(id) {
+            super::editor::editor_chosen(&self.model.editor, id)
+        } else if is_screen_row(id) {
             self.screen_chosen(id)
         } else {
             chosen_option(&self.model, id)
@@ -50,7 +52,9 @@ impl SettingsView {
     /// Whether `id`'s switch or checkbox is on: the selected screen's, for a
     /// row about it.
     pub(in crate::ui) fn toggled(&self, id: RowId) -> bool {
-        if is_screen_row(id) {
+        if super::editor::is_editor_row(id) {
+            super::editor::editor_toggled(&self.model.editor, id)
+        } else if is_screen_row(id) {
             self.screen_toggled(id)
         } else {
             toggle_state(&self.model, id)

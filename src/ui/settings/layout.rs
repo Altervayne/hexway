@@ -168,11 +168,14 @@ pub(in crate::ui) fn lay_out(input: &LayoutInput<'_>) -> ContentLayout {
 
 /// A page's groups and rows.
 fn lay_out_page(layout: &mut ContentLayout, input: &LayoutInput<'_>, mut y: f32) -> f32 {
-    let mut specs: Vec<RowSpec> = page_rows(input.page)
-        .iter()
-        .filter(|spec| row_shown(input.model, input.screen, spec.id))
-        .copied()
-        .collect();
+    let mut specs: Vec<RowSpec> = match input.page {
+        Page::Commands => super::editor::editor_rows(&input.model.editor),
+        page => page_rows(page)
+            .iter()
+            .filter(|spec| row_shown(input.model, input.screen, spec.id))
+            .copied()
+            .collect(),
+    };
     if input.page == Page::Keyboard {
         specs.extend(
             (0..input.model.hive_hotkeys.len())

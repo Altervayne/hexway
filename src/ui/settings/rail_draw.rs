@@ -53,7 +53,7 @@ impl SettingsView {
         self.hits.push((SEARCH_FIELD, Target::Search));
         let regions = self.regions();
         let in_search = !self.search.is_empty();
-        for (index, page) in Page::ALL.into_iter().enumerate() {
+        for (index, page) in self.rail_pages().into_iter().enumerate() {
             let plate = regions.rail_item(index, page == Page::About);
             let target = Target::Nav(page);
             let selected = page == self.page && !in_search;

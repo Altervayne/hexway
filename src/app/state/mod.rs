@@ -76,6 +76,7 @@ mod preview_surface;
 mod preview_thumbnails;
 mod previews;
 mod reconcile;
+mod settings_effects;
 mod render_recovery;
 mod routine_apps_wait;
 mod routine_placement;
@@ -104,6 +105,7 @@ mod settings_placement;
 mod settings_sources;
 mod settings_surface;
 mod settings_window;
+mod setup;
 mod shell_restart;
 mod start_actions;
 #[cfg(test)]
@@ -142,9 +144,7 @@ use std::time::Duration;
 // -- Crate Imports --
 use super::workers::WorkerSupervisor;
 use crate::config::{EditLabel, History, SystemIdSource};
-use crate::platform::{
-    HotkeyRegistration, ShellChangeRegistration, Window, WindowWatch,
-};
+use crate::platform::{HotkeyRegistration, ShellChangeRegistration, Window, WindowWatch};
 use crate::render::{MotionScale, RenderDevice};
 use apps_list::InstalledApps;
 use bar_instance::BarInstance;
@@ -164,6 +164,7 @@ pub(super) use arranger::Arranger;
 pub(super) use imagery::ImageryWorker;
 pub(super) use launch_serve::Launcher;
 pub use live_settings::StartupSettings;
+pub(super) use setup::SetupIoWorker;
 pub(super) use window_facts::WindowFactsWorker;
 
 // #############

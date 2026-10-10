@@ -15,6 +15,7 @@ use crate::locale::Catalog;
 use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, LogicalRect, RenderContext, TextAlignment, TextStyle};
 use crate::ui::controls::{BUTTON_HEIGHT, ButtonKind, button_width, wrap};
+use crate::ui::copy::Phrase;
 
 /// A line of the question, and the gap under it before the buttons.
 const QUESTION_LINE: f32 = 20.0;
@@ -49,6 +50,25 @@ pub(in crate::ui) fn question_of<'catalog>(
         RowId::ResetAll => (
             text(copy::CONFIRM_RESET_ALL),
             catalog.text(copy::RESET_VERB),
+        ),
+        RowId::Handover => {
+            let question = text(copy::HANDOVER_QUESTION);
+            let question = match model.handover.map_or(0, |facts| facts.stays) {
+                0 => question,
+                stays => {
+                    let behind = Phrase::counted(copy::HANDOVER_STAYS, stays).render(catalog);
+                    catalog.fill(copy::THEN, [&question, &behind])
+                }
+            };
+            (question, catalog.text(copy::HANDOVER_VERB))
+        }
+        RowId::Editor(_) if model.editor.open_routine().is_some() => (
+            text(copy::DELETE_ROUTINE_QUESTION),
+            catalog.text(copy::DELETE_VERB),
+        ),
+        RowId::Editor(_) => (
+            text(copy::DELETE_COMMAND_QUESTION),
+            catalog.text(copy::DELETE_VERB),
         ),
         RowId::Quit if model.routine_running => (
             text(copy::CONFIRM_QUIT_ROUTINE_RUNNING),

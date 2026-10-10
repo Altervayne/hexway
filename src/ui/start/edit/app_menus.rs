@@ -18,14 +18,16 @@ use crate::ui::glyphs::{glyph_edit, glyph_set};
 
 impl Start {
     pub(in crate::ui::start) fn grid_rows(&self) -> Vec<MenuRow> {
-        vec![
+        let mut rows = vec![
             self.edit_mode_row(),
             MenuRow::new(
                 self.text(ADD_A_PAGE),
                 Some(&glyph_edit::PLUS),
                 MenuAction::Edit(LayoutEdit::AddPage),
             ),
-        ]
+        ];
+        rows.extend(self.creation_rows(Some(self.page)));
+        rows
     }
 
     /// An app's rows: pin or unpin it, its file's folder, run it elevated
@@ -140,6 +142,7 @@ impl Start {
             lock.note = Some(self.text(SET_IN_START_SECTION).to_owned());
         }
         rows.push(lock);
+        rows.extend(self.creation_rows(Some(self.page)));
         rows
     }
 }

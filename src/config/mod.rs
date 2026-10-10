@@ -11,11 +11,13 @@ use std::io::ErrorKind;
 use std::path::Path;
 
 // Submodules.
+mod bundle;
 mod config_file;
 mod decode;
 mod diagnostic;
 mod diagnostic_message;
 mod docking;
+mod handover;
 mod hives;
 mod images;
 mod ini;
@@ -40,10 +42,13 @@ mod values;
 mod windows;
 
 pub use config_file::ConfigFile;
+#[cfg(test)]
+pub use self::{
+    config_file::ScreenSection, look::LookLayer, resolve::resolve, settings::store_from_text,
+    start::IdSource,
+};
 pub(crate) use decode::split_text_lines;
 pub(crate) use line_kind::{LineKind, classify_line};
-#[cfg(test)]
-pub use config_file::ScreenSection;
 pub use diagnostic::AccentRefusal;
 pub use docking::DockEdge;
 pub use hives::{
@@ -54,8 +59,6 @@ pub use hives::{
 pub use images::{default_images_folder, image_file, store_image};
 use paths::{CONFIG_FILE_NAME, SETTINGS_FILE_NAME, hexway_folder};
 pub use paths::{default_config_path, default_settings_paths};
-#[cfg(test)]
-pub use look::LookLayer;
 pub use look::{
     AccentSeed, BandEntry, BarForm, BarStyle, BarWidth, CuratedAccent, Detail, Details, LookPreset,
     LanguageSetting, MotionSetting, SettingKey,
@@ -64,8 +67,6 @@ pub use resolve::{
     BarContext, EffectiveBar, EffectiveLook, EffectiveSettings, NetFacts, Resolved, ScreenFacts,
     StartNet, StartReach, kept_bar_message, profile_modules, resolve_with, start_reach,
 };
-#[cfg(test)]
-pub use resolve::resolve;
 pub use screens::{
     BarEdit, BarKey, BarKeys, BarModule, BarModules, BarProfile, BarRecord, BarTarget,
     BarVisibility, HiddenLook, IslandsReveal, PopOutSettings,
@@ -74,31 +75,36 @@ pub use screens::{
 };
 pub use screens::{nearest_open_edge, nearest_toward, position_of, touching_screen};
 pub use settings::BackupPin;
-#[cfg(test)]
-pub use settings::store_from_text;
 pub use settings::{
-    Amended, Committed, DiskChange, Edit, EditRefused, History, KeptContent, SaveFailed,
+    Amended, Applied, Committed, DiskChange, Edit, EditRefused, History, KeptContent, SaveFailed,
     SaveOutcome, SaveRefused, SaveSnapshot, SettingsPaths, SettingsSession, SettingsStore, Step,
-    StepDirection, StepLabel,
+    SettingsEffect, StepDirection, StepLabel, effect_of,
     StoreOperation, StoreSource, keep_copy, plan_step, read_settings_bytes, reset_operation,
     save_snapshot,
 };
-#[cfg(test)]
-pub use start::IdSource;
 pub use start::{
-    ArrangeRefusal, CellPlacement, ChordConcern, CommandLine, CommandRecord, DefaultName, Direction,
+    EditorRecords, RecordEdit, RecordKeys, RecordRefusal, RoutineEntries, StepEntries, carried_trust,
+    editor_records, empty_start_page, join_arguments, made_routine_trust, record_operations,
+    split_arguments, trust_fingerprints,
+};
+pub use start::{
+    ArrangeRefusal, BandChange, CellPlacement, ChordConcern, CommandLine, CommandRecord, DefaultName, Direction,
     EditLabel, EditSaid, Frame, GRID_COLUMNS, GRID_ROWS, ItemName,
-    PlacementRect,
+    PlacementRect, WHOLE, ZONES, ZonePlace,
     HotkeyChord, HotkeyKey, HotkeySetting, IconMode, IconShape, IfOpen, ItemAddress, LayoutEdit,
     OnFailure, PageAddress, RoutineRecord, RoutineStep, RunWindow, Runnable, ScreenChoice,
     StartItem, StartLayout, StartPage, StartRecords, StartTile, StepRun, SystemIdSource,
     TileAppearance, TileIcon, TileSize, TileTarget, TitleRule, WindowMatcher, WindowPlace,
-    WindowState, arrange, flow_cells, launcher_named, resolve_start_layout, untrusted_records,
-    quoted_if_spaced, untrusted_tile,
+    WindowState, add_path_to_quickbar, arrange, band_change, flow_cells, launcher_named, path_name,
+    resolve_start_layout, untrusted_records, quoted_if_spaced, untrusted_tile,
 };
-pub use state_file::{
-    NOTICE_NEW_SCREEN, StateFile, default_state_path, load_state, save_dismissed,
-};
+pub use bundle::{BUNDLE_CAP, BundlePart, ChordHolder, ExportPlan, HeldChord, ImportContext};
+pub use bundle::{BundleSaveFailed, ImportMode, ImportPlan, ImportRefusal, LeftOut, PICTURE_CAP};
+pub use bundle::{Personal, RECORD_LIMITS, came_from_import};
+pub use bundle::{export_bundle, image_record, import_bundle, save_bundle};
+pub use handover::{BEFORE_HANDOVER, HandoverRefusal, dated_name, numbered_name};
+pub use handover::{left_behind, plan_handover, same_settings, same_start};
+pub use state_file::{NOTICE_NEW_SCREEN, StateFile, default_state_path, load_state, save_dismissed};
 pub use trust::{TrustFile, default_trust_path, load_trust, save_trust};
 pub use windows::{
     PinRecord, WindowButtons, WindowExpand, WindowGrouping, WindowScope, pin_to_bar,

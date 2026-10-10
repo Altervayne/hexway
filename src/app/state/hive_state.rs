@@ -41,6 +41,8 @@ pub(super) enum HotkeyUse {
     /// Bring the hive with this id forward, as a click does.
     Hive(String),
     PutBack,
+    /// Run the routine with this id, as its tile does.
+    Routine(String),
 }
 
 /// A registered hive or put-back hotkey.

@@ -29,6 +29,12 @@ pub(super) struct SettingsApp {
     pub(super) instance: Option<SettingsInstance>,
     pub(super) history: History<Phrase>,
     pub(super) last_step: Option<LastStep>,
+    /// Get started shows: the first run has not ended, or About asked.
+    pub(super) get_started: bool,
+    /// The handover of `config.ini`, while its step stands.
+    pub(super) handover: super::setup::HandoverState,
+    /// The export under review and the import being previewed.
+    pub(super) setup_files: super::setup::SetupFilesState,
 }
 
 /// The serial of the step a change from `row` at `now` joins, if any: the

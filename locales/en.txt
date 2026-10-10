@@ -68,13 +68,19 @@ config_file = config.ini
 sign_out = Sign out
 restart = Restart
 shut_down = Shut down
+# Windows' own panels and tools, as Start's results name them.
+clipboard_history = Clipboard history
+emoji_panel = Emoji panel
+recycle_bin = Recycle Bin
+# Windows' Run dialog.
+run_dialog = Run
 # The questions the power menu's inline confirm asks.
 sign_out_question = Sign out?
 restart_question = Restart?
 shut_down_question = Shut down?
 
 [builtin]
-# Hexway's actions as a band chip or a tile names them: short, since a chip's
+# Hexway's actions as a Quickbar chip or a tile names them: short, since a chip's
 # room is short.
 lock = Lock
 show_desktop = Show desktop
@@ -87,6 +93,14 @@ hexway_settings = Hexway settings
 sign_out = Sign out
 restart = Restart
 shut_down = Shut down
+task_manager = Task Manager
+file_explorer = File Explorer
+calculator = Calculator
+clipboard_history = Clipboard history
+emoji_panel = Emoji panel
+recycle_bin = Recycle Bin
+# Windows' Run dialog.
+run_dialog = Run
 
 [bar_menu]
 # The bar's own menu.
@@ -234,6 +248,8 @@ december = Dec
 appearance = Appearance
 bar = Bar
 start = Start
+get_started = Get started
+commands = Routines
 hives = Hives
 keyboard = Keyboard
 setup = Setup
@@ -277,7 +293,7 @@ clock = Clock
 system_status = System status
 start = Start
 behaviour = Behaviour
-band = The band
+band = Quickbar
 hives = Hives
 hexway_hotkeys = Hexway hotkeys
 files = Files
@@ -290,6 +306,13 @@ this_screen = This screen
 every_screen = Every screen
 not_connected = Not connected
 visibility = Visibility
+# Get started's groups, and About's way back to it.
+welcome = Welcome
+first_tiles = Start's first tiles
+your_screens = Your screens
+sign_in = When you sign in
+way_back = The way back
+handover = Your config.ini
 
 [settings.row]
 # Each row's label, its help line under it, the words search also finds it by
@@ -399,9 +422,9 @@ lock_layout.label = Lock Start layout
 lock_layout.help = Drags outside edit mode do nothing.
 lock_layout.keywords = lock layout drag tiles
 lock_layout.step = Lock Start layout
-band.label = The band
+band.label = Quickbar
 band.help = The chips under Start's search row, in order.
-band.keywords = band chips quick commands actions lock snip show desktop
+band.keywords = quickbar band chips quick commands actions lock snip show desktop
 start_hotkey.label = Open Start
 start_hotkey.help = Toggles Start on the screen of the window in front.
 start_hotkey.keywords = hotkey shortcut keyboard keys start ctrl shift space
@@ -547,9 +570,66 @@ keep_status_visible.label = Keep the status island visible
 keep_status_visible.help = It covers the corner of maximized windows.
 keep_status_visible.keywords = status island clock time keep visible always pop out
 keep_status_visible.step = Keeping the status island visible
+welcome.label = Hexway runs beside the Windows taskbar
+welcome.help = It changes nothing in Windows. Everything here can be changed later in Settings.
+welcome.keywords = welcome get started first run begin
+start_empty.label = Start comes with a few tiles
+start_empty.help = Files, Windows Settings and Hexway settings, until you change them.
+start_empty.keywords = start empty tiles first
+open_screens.label = Screens
+open_screens.help = A screen you plug in later gets a Secondary bar.
+open_screens.keywords = screens monitors displays
+start_with_windows.label = Start with Windows
+start_with_windows.help = Hexway starts when you sign in. Off until you turn it on.
+start_with_windows.keywords = startup autostart sign in boot login run
+start_with_windows.unknown = Windows did not say whether Hexway starts with it.
+way_back.label = Getting back out
+way_back.help = To stop using Hexway, quit it from Settings, About. The Windows taskbar is still there; Hexway never changed it. If Hexway stops responding, end it in Task Manager, and if a gap stays at the edge, sign out and in again.
+way_back.keywords = quit stop uninstall back out
+finish_get_started.label = That is all
+finish_get_started.help = You can come back here from About.
+finish_get_started.keywords = done finish get started
+show_get_started.label = Get started
+show_get_started.help = The first steps again. Showing them changes nothing.
+show_get_started.keywords = get started welcome first steps
+handover.label = Hand config.ini over
+handover.help = config.ini holds settings.
+handover.keywords = config.ini handover move settings launchers file
+export_setup.label = Export your setup
+export_setup.help = Pages, tiles, routines, commands and pictures, in one file you can bring to another PC.
+export_setup.keywords = export backup save share file setup move pc
+import_setup.label = Import a setup
+import_setup.help = Adds what the file holds next to what you have. What it brings asks before its first run.
+import_setup.keywords = import restore load file setup move pc
+export_parts.label = What goes in the file
+export_parts.help = Hives and screens stay unless you take them: they point at this PC's windows and screens.
+export_parts.keywords = export parts look bar start commands routines keyboard hives screens
+export_lines.label = What leaves this PC
+export_lines.help = Everything the file runs, in full, so nothing private leaves unseen.
+export_lines.keywords = export commands programs paths review privacy
+export_save.label = Save the file
+export_save.help = Choose where. Hexway writes that file and nothing else.
+export_save.keywords = export save file
+export_cancel.label = Not now
+export_cancel.help = Nothing is written.
+export_cancel.keywords = export cancel
+import_lines.label = What the file brings
+import_lines.help = Nothing arrives trusted: whatever runs asks before its first run.
+import_lines.keywords = import preview pages tiles commands routines left out
+import_mode.label = Start pages
+import_mode.help = Replacing keeps the tiles config.ini locks.
+import_mode.keywords = import start pages add replace layout
+import_confirm.label = Import it
+import_confirm.help = One step, with a backup first: Undo takes it all back.
+import_confirm.keywords = import confirm
+import_cancel.label = Not now
+import_cancel.help = Nothing changes.
+import_cancel.keywords = import cancel
 
 [settings.choice]
 # The options of a row's segmented choice.
+import_add = Add as new pages
+import_replace = Replace my pages
 preset.corridor = Corridor
 preset.bridge = Bridge
 preset.dock = Dock
@@ -650,9 +730,22 @@ open = Open
 # Under a refused shortcut that another of Hexway's hotkeys holds: moves it here.
 use_it_here = Use it here instead
 add_to_band = + Add
+# The Quickbar's "+ Add" menu: rows that put an app, file or folder on it.
+add_app_or_file = App or file...
+add_folder = Folder...
 identify = Identify screens
 edge_everywhere = Use on all screens
 forget = Forget
+start_empty = Start empty instead
+open_screens = Open Screens
+finish_get_started = Done
+show_get_started = Show Get started
+handover = Hand them over...
+export_setup = Export...
+import_setup = Import...
+export_save = Save...
+import_confirm = Import
+setup_cancel = Cancel
 
 [settings.confirm]
 # The inline confirms' questions. {page}: a page's name.
@@ -663,6 +756,8 @@ quit_routine_running = Quit Hexway? A routine is running: it stops, and what it 
 # The verbs on the confirms' buttons, inside common.confirm_yes.
 reset_verb = Reset
 quit_verb = Quit Hexway
+handover = Copy these into Hexway's own settings and rename config.ini to config.before-handover.ini? Hexway never deletes it, and Undo renames it back.
+handover_verb = Rename
 
 [settings.unit]
 # After the field a thickness of one's own is typed in.
@@ -708,6 +803,8 @@ held_by_start = {chord} already opens Start.
 held_by_put_back = {chord} already puts windows back.
 # {chord}: the shortcut pressed; {hive}: the hive's name.
 held_by_hive = {chord} already brings {hive} forward.
+# {chord}: the shortcut pressed; {routine}: the routine's name.
+held_by_routine = {chord} already runs {routine}.
 
 [settings.step]
 # What the history calls a change, in the caption's Undo and on the status line.
@@ -718,17 +815,18 @@ choice = {setting} to {choice}
 on = {setting} on
 # {setting}: a row's step name.
 off = {setting} off
+import_setup = Import a setup
 # {setting}: a row's step name.
 reset_setting = Reset {setting}
 # {page}: a page's name.
 reset_page = Reset {page}
 reset_all = Reset all settings
-# {chip}: a band chip's name.
-band_added = Added {chip} to the band
-# {chip}: a band chip's name.
-band_removed = Removed {chip} from the band
-# {chip}: a band chip's name.
-band_moved = Moved {chip} on the band
+# {chip}: a Quickbar chip's name.
+band_added = Added {chip} to the Quickbar
+# {chip}: a Quickbar chip's name.
+band_removed = Removed {chip} from the Quickbar
+# {chip}: a Quickbar chip's name.
+band_moved = Moved {chip} on the Quickbar
 # {hotkey}: the row's step name, or a hive's name; {chord}: the shortcut.
 hotkey_set = {hotkey} hotkey to {chord}
 # {hotkey}: the row's step name, or a hive's name.
@@ -754,6 +852,8 @@ forget_screen = Forgot {screen}
 # A bar dragged to another screen. {number}: that screen's number; {edge}: the edge,
 # as settings.edge_in_sentence words it.
 move_bar = Bar moved to Display {number}, {edge} edge
+start_empty = Start empty
+handover = Hand config.ini over
 
 [settings.status]
 # The status line at the foot of the window.
@@ -809,9 +909,9 @@ set_in_config = Set in config.ini
 set_in_config_by_line = Set in config.ini: {line}
 # After a row's help, for a screen whose own section sets it. {line}: that line.
 one_screen = One screen keeps its own: {line}
-band = The band is set in config.ini.
-# {line}: the config.ini line that sets the band.
-band_by_line = The band is set in config.ini: {line}
+band = The Quickbar is set in config.ini.
+# {line}: the config.ini line that sets the Quickbar.
+band_by_line = The Quickbar is set in config.ini: {line}
 
 [settings.locks]
 # The Set by config.ini row's lines. {number}: the line's number in config.ini.
@@ -865,9 +965,9 @@ accent_unreadable = Text on it would be hard to read.
 accent_near_alert = Too close to the alert red.
 
 [settings.band]
-# A band chip this build cannot run. {chip}: its name as written.
+# A Quickbar chip this build cannot run. {chip}: its name as written.
 chip_unavailable = {chip} (unavailable here)
-has_every_chip = Every chip is on the band.
+has_every_chip = Every chip is on the Quickbar.
 
 [settings.reason]
 # Why saving or a change is refused, for a sentence's {reason}; lower case,
@@ -886,6 +986,7 @@ value_unwritable = the value cannot be written
 # {record}: the record's section name, such as hive.h1.
 record_missing = {record} is no longer in settings.ini
 file_emptied = settings.ini was emptied outside Hexway; the last save point that held anything is kept with the next save
+stale = the settings changed while it was being made; try it again
 
 [settings.folder]
 # The folders About lists.
@@ -1090,6 +1191,8 @@ title = Run {name}?
 intro = It will do all of this, in order:
 # The ask's first line for something new or changed.
 intro_new = This is new or changed on this PC. It will do all of this, in order:
+# The ask's first line for something an imported setup brought.
+intro_imported = This came from an imported setup and has not run on this PC. It will do all of this, in order:
 # Start's line when what the ask showed changed while it was open.
 changed = It changed while you were asked; nothing ran.
 # The ask's buttons.
@@ -1268,7 +1371,7 @@ console_named = PAGE {number} // {name}
 all_apps = All apps
 pinned = Pinned
 empty_page = This page is empty
-empty_page_hint = Drag apps here from All apps, or press Edit
+empty_page_hint = Press Edit, then + Add, or drag apps here from All apps
 edit = Edit
 new_page = New page
 
@@ -1342,6 +1445,10 @@ delete_page = delete page {page}
 folder_from_tiles[one] = put {count} tiles in a folder
 folder_from_tiles[other] = put {count} tiles in a folder
 reset = reset Start
+# {name}: the chip's name.
+add_chip = add {name} to the Quickbar
+# {name}: the chip's name.
+remove_chip = remove {name} from the Quickbar
 
 [start.said]
 # What the footer says after an edit. {name}: the tile's name; {folder}: the
@@ -1371,6 +1478,10 @@ moved_to_page = {name} moved to page {page}.
 moved_with_others[one] = {name} and {count} more moved to page {page}.
 moved_with_others[other] = {name} and {count} more moved to page {page}.
 reset = Start was reset.
+# {name}: the chip's name.
+added_chip = Added {name} to the Quickbar.
+# {name}: the chip's name.
+removed_chip = Removed {name} from the Quickbar.
 
 [start.refusal]
 stale = Start changed meanwhile; nothing was moved.
@@ -1414,6 +1525,15 @@ reset_layout = Reset Start layout
 lock_layout = Lock Start layout
 done_editing = Done editing
 edit_start = Edit Start
+# The "+ Add" tile's name, and its menu's rows.
+add_tile = + Add
+add_app = App...
+add_file = File...
+add_folder = Folder...
+new_routine = New routine
+new_quick_command = New quick command
+# The Quickbar's "+" chip's rows that put an app, file or folder on it.
+add_app_or_file = App or file...
 
 [start.confirm]
 # The verbs of Start's confirms, as their Enter button says them.
@@ -1550,6 +1670,10 @@ title = Choose a picture
 pictures = Pictures (PNG, JPG, BMP, ICO, GIF)
 # The dialog's filter for every file.
 all_files = All files
+# Its title when picking an app or file to open from a tile or a chip.
+choose_file = Choose an app or file
+# Its title when picking a folder to open from a tile or a chip.
+choose_folder = Choose a folder
 
 [settings.edge]
 # The four edges, as the edge cross's buttons and a step's choice name them.
@@ -1617,3 +1741,364 @@ pop_out = This bar hides when you are not using it. Rest the pointer on the edge
 move_bar = Drag the bar to any edge. Esc cancels.
 # The same chip when another app holds Esc.
 move_bar_no_escape = Drag the bar to any edge. Another app holds Esc, so use Cancel.
+
+[editor]
+# Words search also finds the editors' rows by.
+keywords = routine quick command step edit
+# The name a routine made by "New routine" starts with.
+new_routine_name = New routine
+# After a switch's label while it shows its default. {label}: the switch's label.
+default_mark = {label} (default)
+# Under "Open even if already open" when settings.ini says to skip the step.
+if_open_skip = Skips this step when the app is already open (set in settings.ini).
+# A list of open windows with none in it.
+no_windows = No window is open to choose from.
+# A list to pick from with nothing in it.
+no_choices = Nothing to choose from yet.
+
+[editor.group]
+# The Commands and routines page's groups.
+items = Your routines and quick commands
+routine = Routine
+steps = Steps
+layout = Layout
+command = Quick command
+
+[editor.row]
+new_routine.label = New routine
+new_routine.help = Steps that run in order: open apps and folders, wait, place windows.
+new_routine.keywords = new routine add create steps automate
+new_command.label = New quick command
+new_command.help = One thing on one click: open, run, a Hexway action or a search.
+new_command.keywords = new quick command add create launcher shortcut
+name.label = Name
+hotkey.label = Shortcut
+hotkey.help = Runs the routine from anywhere.
+test_run.label = Test run
+test_run.help = Runs it now, as it is saved. Windows it opens stay open.
+test.label = Test
+test.help = Runs it now, as it is saved.
+delete_routine.label = Delete routine
+delete_routine.help = Its tiles and its Quickbar chip go with it.
+delete_command.label = Delete quick command
+delete_command.help = Its tiles and its Quickbar chip go with it.
+make_routine.label = Make it a routine
+make_routine.help = A routine of one step takes its place on tiles and the Quickbar.
+kind.label = Does
+add_step.label = Add a step
+add_step.help = Pick what the new step does.
+draft.label = New step
+stage.label = Layout
+stage.help = Where each step puts its window. Click a zone to place the open step.
+
+[editor.button]
+new_routine = + New routine
+new_command = + New quick command
+edit = Edit
+test_run = Test run
+test = Test
+delete = Delete...
+make_routine = Make it a routine
+where_the_app_puts_it = Where the app puts it
+choose = Choose...
+browse = Browse...
+
+[editor.confirm]
+delete_routine = Delete this routine?
+delete_command = Delete this quick command?
+delete_verb = Delete
+
+[editor.choice]
+# What a quick command does.
+kind_open = Open
+kind_run = Run
+kind_action = Action
+kind_search = Search
+# How a program shows.
+show_normal = Normal
+show_terminal = In a terminal
+show_hidden = Hidden
+# The state a placed window is left in.
+state_normal = Normal
+state_maximized = Maximized
+state_minimized = Minimized
+# What a failed step does.
+failure_ask = Pause and ask
+failure_skip = Skip
+failure_stop = Stop
+# How long a step may take to start.
+timeout_5 = 5 s
+timeout_15 = 15 s
+timeout_30 = 30 s
+timeout_60 = 60 s
+timeout_120 = 120 s
+# How long a wait step waits.
+wait_half = 0.5 s
+wait_1 = 1 s
+wait_2 = 2 s
+wait_5 = 5 s
+wait_10 = 10 s
+wait_30 = 30 s
+wait_window = Until a window appears
+
+[editor.template]
+# The zone templates of the zone picker and the layout stage.
+halves = Halves
+thirds = Thirds
+two_thirds = Two thirds
+quarters = Quarters
+whole = Whole screen
+
+[editor.step_kind]
+# The kinds "Add a step" offers.
+open = File, folder or link
+app = App
+run = Program
+command = Quick command
+action = Hexway action
+hive = Hive
+wait = Wait
+
+[editor.draft]
+path_help = Type a path or a link, or browse, then press Enter.
+app_help = Type part of an app's name, then pick it.
+run_help = Type the program to run, or browse, then press Enter.
+command_help = Pick one.
+search_help = Type what Start searches for, then press Enter.
+
+[editor.field]
+target = Opens
+target_help = A file, a folder or a link.
+program = Program
+arguments = Arguments
+arguments_help = Separated by spaces; put one that holds a space in quotes.
+folder = Start in
+show = Show
+elevated = As administrator
+ask_first = Ask before running
+ask_first_help = Asks every time, even once you trust it.
+action = Action
+query = Search for
+command = Quick command
+hive = Hive
+wait = Waits
+wait_for_window = Wait for its window
+timeout = Up to
+process = Its program
+process_help = The window's program, such as code.exe. Consoles report cmd.exe.
+title = Title contains
+title_help = Part of the window's title; leave it empty for any title.
+capture = Use an open window
+capture_help = Fills in the program from a window open now.
+place = Place
+state = State
+if_open = Open even if already open
+on_failure = If it fails
+
+[editor.zone]
+left_half = Left half
+right_half = Right half
+top_half = Top half
+bottom_half = Bottom half
+left_third = Left third
+center_third = Middle third
+right_third = Right third
+left_two_thirds = Left two thirds
+right_two_thirds = Right two thirds
+top_left = Top left
+top_right = Top right
+bottom_left = Bottom left
+bottom_right = Bottom right
+maximized = Whole screen
+centered = Centred
+
+[editor.screen]
+# The screen a step places its window on.
+main = the main screen
+active = the screen it started from
+left = the screen left of the main one
+right = the screen right of the main one
+above = the screen above the main one
+below = the screen below the main one
+remembered = a remembered screen
+
+[editor.says]
+# What a step does. {target}: what it opens.
+open = Open {target}
+# {program}: the program it runs.
+run = Run {program}
+# {name}: the quick command's name.
+command = Run {name}
+# {name}: the hive's name.
+hive = Bring {name} forward
+# {time}: how long, as a time in seconds.
+wait = Wait {time}
+wait_window = Wait for a window
+unreadable = A step Hexway cannot read
+# A step with its number. {number}: its place, from 1; {step}: what it does.
+numbered = {number}. {step}
+
+[editor.detail]
+# Where a step puts its window. {zone}: the zone's name; {screen}: the screen.
+placed = {zone} of {screen}
+# {time}: how long the step may take to start.
+waits = waits up to {time}
+skips = skipped if it fails
+stops = stops the routine if it fails
+
+[editor.step]
+# Steps of the settings history. {name}: the routine's or command's name.
+new_routine = New routine
+# {name}: the command's name.
+new_command = New quick command {name}
+# {field}: the field's label; {name}: the routine's or command's name.
+field = {field} of {name}
+# {name}: the routine's name.
+add_step = Add a step to {name}
+# {name}: the routine's name.
+move_step = Move a step of {name}
+# {name}: the routine's name.
+duplicate_step = Duplicate a step of {name}
+# {name}: the routine's name.
+remove_step = Remove a step from {name}
+# {name}: the routine's or command's name.
+delete = Delete {name}
+# {name}: the command's name.
+make_routine = Make {name} a routine
+
+[editor.refused]
+# Why an editor change was not made. {name}: the routine or command it is about.
+breaks = Not changed: it would leave {name} unable to run.
+# {name}: the routine that still runs the command.
+in_use = Not deleted: {name} still runs it.
+missing = Not changed: it is no longer in settings.ini.
+search = A search cannot become a routine.
+
+[settings.handover]
+# What config.ini holds. {settings}: how many settings, as settings.handover.settings
+# says it; {launchers}: how many launchers, as settings.handover.launchers says it.
+holds = Your config.ini sets {settings} and {launchers}. They work as they are: config.ini wins.
+# {count}: how many settings config.ini sets.
+settings[one] = {count} setting
+settings[other] = {count} settings
+# {count}: how many launchers config.ini holds.
+launchers[one] = {count} launcher
+launchers[other] = {count} launchers
+screens = Your config.ini sets a screen's own bar, so it is not handed over. Edit it by hand.
+not_same = Nothing changed: without config.ini, the result would not look the same.
+# {file}: the name config.ini took.
+done = Handed over. config.ini is now {file}; Undo renames it back.
+not_renamed = config.ini could not be renamed (it may be open in another program). Nothing changed.
+back_taken = Not undone: a config.ini exists again, and Hexway never replaces it.
+back_failed = Not undone: config.ini could not be renamed back.
+# {count}: how many lines of config.ini a handover cannot read.
+stays[one] = {count} line Hexway cannot read stays behind in the renamed file.
+stays[other] = {count} lines Hexway cannot read stay behind in the renamed file.
+undo_waits = config.ini is still being renamed; Undo runs as soon as it is done.
+back_only = config.ini has its name back and wins again. Its copies stay in settings.ini, since a change was made after them.
+# {file}: the name config.ini took.
+renamed_only = Handed over: everything was copied already, so config.ini is now {file}.
+
+[settings.setup_file]
+# The Save dialog that exports a setup: its title, its file type, the file name it offers.
+save_title = Export your setup
+file_type = Hexway setup
+# {date}: the day, as 2026-10-09.
+file_name = Hexway setup {date}
+# {file}: the file's name.
+exported = Exported to {file}
+not_exported = Not exported: the file could not be written.
+not_imported = Not imported: the file could not be read.
+not_a_setup = Not imported: this file is not a Hexway setup.
+newer = Not imported: a newer Hexway made this file.
+empty = Not imported: the file holds nothing to add.
+# What an import did. {what}: what came in, as settings.setup_file.and joins
+# the counts.
+imported = Imported {what}.
+# What an import brings, in its preview. {what}: the counts, joined.
+adds = Adds {what}.
+# Two parts of a list. {first}: the list so far; {next}: the part added.
+and = {first}, {next}
+# {count}: how many pages came in.
+pages[one] = {count} page
+pages[other] = {count} pages
+# {count}: how many tiles came in.
+tiles[one] = {count} tile
+tiles[other] = {count} tiles
+# {count}: how many routines came in.
+routines[one] = {count} routine
+routines[other] = {count} routines
+# {count}: how many quick commands came in.
+commands[one] = {count} quick command
+commands[other] = {count} quick commands
+# {count}: how many bar pins came in.
+pins[one] = {count} bar pin
+pins[other] = {count} bar pins
+# {count}: how many look, bar and shortcut settings changed.
+settings[one] = {count} setting
+settings[other] = {count} settings
+# {count}: how many pictures came in.
+pictures[one] = {count} picture
+pictures[other] = {count} pictures
+# {count}: how many records stayed out because what they point to was not in the file.
+left_out[one] = {count} left out: what it points to is not in the file, or it cannot run as written.
+left_out[other] = {count} left out: what they point to is not in the file, or they cannot run as written.
+# {count}: how many apps and paths stayed out because Start or the bar already has them.
+left_out_there[one] = {count} left out: your Start or bar already has it.
+left_out_there[other] = {count} left out: your Start or bar already has them.
+# {count}: how many records stayed out because this Hexway does not import them.
+left_out_not_carried[one] = {count} left out: Hexway does not import it, or the file does not list its part.
+left_out_not_carried[other] = {count} left out: Hexway does not import them, or the file does not list their part.
+# {count}: how many records keep their app's icon because their picture is not a whole PNG.
+left_out_pictures[one] = {count} keeps its app's icon: its picture is missing or damaged.
+left_out_pictures[other] = {count} keep their app's icon: their pictures are missing or damaged.
+# A shortcut left out. {chord}: the shortcut as written; {for}: whose it was meant to be.
+left_out_chord = {chord} for {for} left out: Windows or your apps rely on it.
+# A shortcut left out. {chord}: the shortcut; {for}: whose it was meant to be; {holder}: whose it is now.
+left_out_held = {chord} for {for} left out: {holder} already uses it.
+holder_start = Start
+holder_put_back = Put windows back
+nothing_to_add = Nothing to add: everything the file brings stays out.
+open_title = Choose a setup file
+# A window title the file carries. {title}: the title as written.
+export_title = Window title: {title}
+# A link to a file on this PC. {link}: the link as written.
+export_file_link = Link to a file on this PC: {link}
+# An argument that names your own folder. {argument}: the argument as written.
+export_profile_argument = Names your own folder, as written: {argument}
+runs = It runs, once you allow it:
+replanned = Your settings changed while this was open, so the preview was made again.
+hexway_own = Not exported: Hexway keeps its own files there. Choose another place.
+# A file past a limit. {limit}: the most an import takes; {what}: the records,
+# as settings.setup_file.class_* say them.
+too_many = Not imported: the file holds more than {limit} {what}.
+class_pages = pages
+class_folders = folders
+class_tiles = tiles
+class_commands = quick commands
+class_routines = routines
+class_steps = routine steps
+class_pins = bar pins
+class_pictures = pictures
+class_records = records
+# The export review's parts, and what each shows and offers.
+part_look = Look and colours
+part_bar = Bar
+part_start = Start layout, with tile pictures
+part_commands = Quick commands and routines
+part_keyboard = Keyboard shortcuts
+part_hives = Hives
+part_screens = Screens
+part_in = In the file
+part_out = Stays here
+part_take = Take
+part_leave = Leave out
+# {count}: how many commands and routine steps the file would run.
+export_runs[one] = It runs {count} thing:
+export_runs[other] = It runs {count} things:
+# {count}: how many pictures the file would carry.
+export_pictures[one] = Includes {count} picture.
+export_pictures[other] = Includes {count} pictures.
+# {name}: the routine left out.
+export_hive_routine = {name} stays: it brings a hive forward, and hives stay.
+export_profile = Your own folders are written as %USERPROFILE%, so they work for someone else.

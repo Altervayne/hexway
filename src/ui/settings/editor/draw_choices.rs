@@ -1,0 +1,193 @@
+//! A list to pick from: a step's command, action or hive, the apps a new
+//! step can open (those matching what is typed), and the open windows a
+//! matcher is filled from. One line each, the chosen one checked; a list with
+//! nothing in it says so.
+
+// -- Crate Imports --
+use super::model::{AppChoice, DraftKind, EditorModel};
+use super::rows::{EditorRow, Field};
+use super::values::keys_of;
+use crate::locale::{Catalog, folded_text};
+use crate::render::theme::Palette;
+use crate::render::{
+    Error as RenderError, Fill, LogicalRect, RenderContext, TextAlignment, TextStyle,
+};
+use crate::ui::copy::builtin_name;
+use crate::ui::glyphs::glyph_edit;
+use crate::ui::settings::SettingsView;
+use crate::ui::settings::control_size::LINE_ROW;
+use crate::ui::settings::copy;
+use crate::ui::settings::rows::RowId;
+use crate::ui::settings::target::Target;
+
+/// The most apps a new step's list shows.
+const APPS_SHOWN: usize = 8;
+
+/// The installed apps whose name holds `filter`, case and accents aside.
+pub(in crate::ui) fn matching_apps<'a>(model: &'a EditorModel, filter: &str) -> Vec<&'a AppChoice> {
+    let needle = folded_text(filter.trim());
+    if needle.is_empty() {
+        return Vec::new();
+    }
+    model
+        .apps
+        .iter()
+        .filter(|app| folded_text(&app.name).contains(&needle))
+        .take(APPS_SHOWN)
+        .collect()
+}
+
+/// A list row's lines, each a name and whether it is the one chosen.
+pub(in crate::ui) fn choice_lines(
+    model: &EditorModel,
+    id: RowId,
+    filter: &str,
+    catalog: &Catalog,
+) -> Vec<(String, bool)> {
+    let chosen = |key: &str, value: &str| {
+        keys_of(model, id)
+            .and_then(|keys| keys.value(key))
+            .is_some_and(|held| held.eq_ignore_ascii_case(value))
+    };
+    let actions = || {
+        model
+            .actions
+            .iter()
+            .map(|action| {
+                let name = builtin_name(action.token).unwrap_or(action.name);
+                (
+                    catalog.text(name).to_owned(),
+                    chosen("action", action.token),
+                )
+            })
+            .collect()
+    };
+    let commands = || {
+        model
+            .commands
+            .iter()
+            .map(|command| (command.name.clone(), chosen("target", &command.section)))
+            .collect()
+    };
+    let hives = || {
+        model
+            .hives
+            .iter()
+            .map(|hive| {
+                (
+                    hive.name.clone(),
+                    chosen("target", &format!("hive.{}", hive.id)),
+                )
+            })
+            .collect()
+    };
+    match id {
+        RowId::Editor(EditorRow::Field(Field::Action) | EditorRow::StepField(_, Field::Action)) => {
+            actions()
+        }
+        RowId::Editor(EditorRow::StepField(_, Field::Command)) => commands(),
+        RowId::Editor(EditorRow::StepField(_, Field::Hive)) => hives(),
+        RowId::Editor(EditorRow::Windows(_)) => model
+            .windows
+            .iter()
+            .map(|window| (format!("{} - {}", window.app_name, window.title), false))
+            .collect(),
+        RowId::Editor(EditorRow::DraftApps) => matching_apps(model, filter)
+            .into_iter()
+            .map(|app| (app.name.clone(), false))
+            .collect(),
+        RowId::Editor(EditorRow::Draft) => {
+            match model
+                .view
+                .draft
+                .or(model.view.kind_change.map(DraftKind::Command))
+            {
+                Some(DraftKind::StepCommand) => commands(),
+                Some(DraftKind::StepHive) => hives(),
+                _ => actions(),
+            }
+        }
+        _ => Vec::new(),
+    }
+}
+
+/// How many lines a list row draws: one at least, for its empty line.
+pub(in crate::ui) fn choice_height(
+    model: &EditorModel,
+    id: RowId,
+    filter: &str,
+    catalog: &Catalog,
+) -> f32 {
+    choice_lines(model, id, filter, catalog).len().max(1) as f32 * LINE_ROW
+}
+
+impl SettingsView {
+    /// A list row's lines in `bounds`.
+    pub(in crate::ui) fn draw_choices(
+        &mut self,
+        context: &mut RenderContext<'_>,
+        palette: &Palette,
+        id: RowId,
+        bounds: LogicalRect,
+    ) -> Result<(), RenderError> {
+        let editor = &self.model.editor;
+        let lines = choice_lines(editor, id, &editor.view.filter, self.catalog);
+        if lines.is_empty() {
+            let empty = match id {
+                RowId::Editor(EditorRow::Windows(_)) => copy::NO_WINDOWS,
+                _ => copy::NO_CHOICES,
+            };
+            let line = LogicalRect {
+                bottom: bounds.top + LINE_ROW,
+                ..bounds
+            };
+            return context.draw_text(
+                self.catalog.text(empty),
+                TextStyle::Caption,
+                line,
+                palette.text_tertiary,
+                TextAlignment::Leading,
+            );
+        }
+        for (index, (name, chosen)) in lines.iter().enumerate() {
+            let top = bounds.top + index as f32 * LINE_ROW;
+            let line = LogicalRect {
+                top,
+                bottom: top + LINE_ROW,
+                ..bounds
+            };
+            let target = Target::Choice(id, index);
+            if self.hover == Some(target) || self.shows_focus(target) {
+                let plate = LogicalRect {
+                    top: line.top + 2.0,
+                    bottom: line.bottom - 2.0,
+                    ..line
+                };
+                context.fill_shape(&self.plate(plate, 6.0), Fill::Solid(palette.plate_hover))?;
+            }
+            let center = (line.top + line.bottom) / 2.0;
+            if *chosen {
+                let check = LogicalRect {
+                    left: line.left + 8.0,
+                    top: center - 7.0,
+                    right: line.left + 22.0,
+                    bottom: center + 7.0,
+                };
+                context.stroke_glyph(&glyph_edit::CHECK, check, palette.accent, self.finish())?;
+            }
+            let text = LogicalRect {
+                left: line.left + 30.0,
+                right: line.right - 8.0,
+                ..line
+            };
+            let ink = if *chosen {
+                palette.text_primary
+            } else {
+                palette.text_secondary
+            };
+            context.draw_text(name, TextStyle::Body, text, ink, TextAlignment::Leading)?;
+            self.hits.push((line, target));
+        }
+        Ok(())
+    }
+}

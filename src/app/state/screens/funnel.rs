@@ -12,7 +12,7 @@ use std::time::Duration;
 use super::super::AppState;
 use super::super::timers::KEEP_REVERT_TIMER;
 use super::start_reach::{GuardMark, ReachModel, Verdict, walk_back_of};
-use crate::config::{BackupPin, DockEdge, SettingsStore, StartNet, StoreOperation};
+use crate::config::{Applied, BackupPin, DockEdge, SettingsStore, StartNet, StoreOperation};
 use crate::platform::windows_taskbar_edges;
 use crate::ui::StepRow;
 use crate::ui::copy::Phrase;
@@ -69,6 +69,19 @@ impl AppState {
         store: &SettingsStore,
         operations: &[StoreOperation],
     ) -> Verdict {
+        match Applied::of(store, operations) {
+            Ok(applied) => self.weigh_applied(store, &applied, operations),
+            Err(_) => Verdict::Apply,
+        }
+    }
+
+    /// What becomes of `operations`, already `applied` to `store`.
+    fn weigh_applied(
+        &self,
+        store: &SettingsStore,
+        applied: &Applied,
+        operations: &[StoreOperation],
+    ) -> Verdict {
         let taskbars: Vec<Vec<DockEdge>> = self
             .settings
             .screens
@@ -87,7 +100,7 @@ impl AppState {
             .guard
             .as_ref()
             .map(|guard| walk_back_of(&guard.step, guard.mark, store));
-        model.verdict(store, operations, walk_back.as_deref())
+        model.verdict_of(store, applied, operations, walk_back.as_deref())
     }
 
     /// Whether `operations`, made by the bar or Start rather than the
@@ -112,15 +125,22 @@ impl AppState {
         pin: Option<BackupPin>,
         device: Option<&str>,
     ) -> Option<u64> {
-        match self.weigh(self.settings.session.store(), &operations) {
-            Verdict::Apply => self.commit_step(label, operations, coalesce, pin),
+        // Applied once: weighed on that, and committed as it is.
+        let store = self.settings.session.store();
+        let applied = self.settings.session.apply(&operations).ok();
+        let verdict = match &applied {
+            Some(applied) => self.weigh_applied(store, applied, &operations),
+            None => Verdict::Apply,
+        };
+        match verdict {
+            Verdict::Apply => self.commit_step(label, operations, coalesce, (pin, applied)),
             Verdict::Guard => {
                 if !self.start_countdown() {
                     self.refuse_change(Verdict::Guard);
                     return None;
                 }
                 self.screens.guard_pending = true;
-                let serial = self.commit_step(label.clone(), operations, None, pin);
+                let serial = self.commit_step(label.clone(), operations, None, (pin, applied));
                 self.screens.guard_pending = false;
                 let history = &self.settings_app.history;
                 let id = serial.and_then(|serial| history.id_of(serial));

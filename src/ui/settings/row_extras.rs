@@ -3,6 +3,7 @@
 //! for Start's, Try it.
 
 // -- Crate Imports --
+use super::outcome::HotkeyTarget;
 use super::SettingsView;
 use super::control_size::{HOTKEY_GAP, THICKNESS_FIELD_WIDTH, accent_cells, hotkey_parts};
 use super::copy;
@@ -58,7 +59,33 @@ impl SettingsView {
                 .hive_hotkeys
                 .get(index)
                 .map_or(HotkeySetting::Off, |hive| hive.hotkey),
+            RowId::Editor(super::editor::EditorRow::Hotkey) => self
+                .model
+                .editor
+                .open_routine()
+                .and_then(|routine| routine.keys.value("hotkey"))
+                .and_then(|value| HotkeySetting::parse(value).ok())
+                .unwrap_or(HotkeySetting::Off),
             _ => HotkeySetting::Off,
+        }
+    }
+
+    /// The hotkey a row records.
+    pub(in crate::ui) fn hotkey_target(&self, row: RowId) -> Option<HotkeyTarget> {
+        match row {
+            RowId::StartHotkey => Some(HotkeyTarget::Start),
+            RowId::PutBackHotkey => Some(HotkeyTarget::PutBack),
+            RowId::HiveHotkey(index) => self
+                .model
+                .hive_hotkeys
+                .get(index)
+                .map(|hive| HotkeyTarget::Hive(hive.id.clone())),
+            RowId::Editor(super::editor::EditorRow::Hotkey) => self
+                .model
+                .editor
+                .open_routine()
+                .map(|routine| HotkeyTarget::Routine(routine.keys.id.clone())),
+            _ => None,
         }
     }
 

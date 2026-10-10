@@ -24,6 +24,7 @@ mod deferred_operation;
 mod drop_target;
 mod environment;
 mod file_dialog;
+mod file_move;
 mod folder_watch;
 mod foreign;
 mod held_chord;
@@ -49,6 +50,8 @@ mod path_probe;
 mod picture_rules;
 mod reassert_budget;
 mod reserved_messages;
+mod run_at_sign_in;
+mod save_dialog;
 mod screen_identity;
 mod session;
 mod session_end;
@@ -56,6 +59,7 @@ mod shell_change;
 mod shell_icon;
 mod single_instance;
 mod system_caret;
+mod system_panel;
 mod system_event;
 mod window;
 mod window_class;
@@ -76,7 +80,8 @@ pub use clipboard::{copy_text, paste_text};
 pub use drop_target::{DragHover, DropTargetRegistration, take_drag_hover};
 pub use com::{ComApartment, OleSession};
 pub use environment::expand_environment_variables;
-pub use file_dialog::{PickerWords, pick_picture};
+pub use file_dialog::{PickKind, PickerWords, pick_path, pick_picture};
+pub use file_move::{MoveRefused, rename_keeping_others};
 pub use folder_watch::{FolderWatcher, WatchedChanges};
 #[cfg(test)]
 pub use foreign::WindowFlags;
@@ -113,6 +118,8 @@ pub use motion_settings::{animations_enabled, caret_blink_half_period, double_cl
 pub use own_icon::{OwnIcon, icon_sides};
 pub use path_probe::{PathPresence, probe_path};
 pub use picture_rules::{PictureFit, PictureRefusal};
+pub use run_at_sign_in::{SIGN_IN_RUN, hexway_command, read_run_value, write_run_value};
+pub use save_dialog::{SaveWords, pick_save_path};
 pub use screen_identity::{ScreenIdentity, screen_identity};
 pub use session::{lock_workstation, sign_out};
 pub use session_end::set_session_end_action;
@@ -120,6 +127,7 @@ pub use shell_change::ShellChangeRegistration;
 pub use shell_icon::{IconPass, IconResult, IconSource, shell_icon};
 pub use single_instance::{finish_starting, hand_over_to_running_hexway};
 pub use system_event::SystemEvent;
+pub use system_panel::{SystemPanel, open_system_panel};
 pub use window::{PhysicalSize, TimerId, Window, WindowHandle, enable_per_monitor_dpi_awareness};
 pub use window_commands::SystemCommand;
 pub use window_frame::{CaptionButton, CaptionHitMap};
@@ -193,6 +201,7 @@ pub enum Error {
     SignOutFailed(u32),
     ClipboardFailed(u32),
     WorkstationLockFailed(u32),
+    SystemPanelFailed(u32),
 }
 
 impl Display for Error {
@@ -239,6 +248,10 @@ impl Display for Error {
             Error::WorkstationLockFailed(error_code) => write!(
                 formatter,
                 "workstation lock failed (win32 error 0x{error_code:08X})"
+            ),
+            Error::SystemPanelFailed(error_code) => write!(
+                formatter,
+                "the panel did not open (win32 error 0x{error_code:08X})"
             ),
         }
     }

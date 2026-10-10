@@ -9,19 +9,21 @@
 //! to `trust.ini` (through the writer), Run once trusts them for this
 //! session, and Esc runs nothing. A path with no record to trust can only be
 //! run once. If what runs changed while the ask was open, the answer trusts
-//! what was shown and nothing runs.
+//! what was shown and nothing runs. An ask for something an imported setup
+//! brought says it came from one.
 
 // -- Crate Imports --
 use super::AppState;
 use super::routine_plan::{ask_line_of, hive_step_name, with_expansion, work_of};
 use super::routine_window_plan::window_work;
 use super::run_ask_rules::{ask_of, changed_since_asked, untrusted_of};
-use crate::config::{Runnable, StepRun, TileTarget};
+use crate::config::{Runnable, StepRun, TileTarget, came_from_import};
 use crate::locale::{TemplateKey, TextKey};
 use crate::ui::copy::{routine_name, seconds_text};
 use crate::ui::{AskAnswer, AskLine, Landing, RunAsk, StartRun};
 
 const CHANGED: TextKey = TextKey::new("trust.changed");
+const INTRO_IMPORTED: TextKey = TextKey::new("trust.intro_imported");
 const COMMAND_STEP: TemplateKey<2> = TemplateKey::new("trust.step.command", ["name", "line"]);
 const COMMAND_GONE: TemplateKey<1> = TemplateKey::new("trust.step.command_gone", ["command"]);
 const WAITS: TemplateKey<1> = TemplateKey::new("trust.step.waits", ["time"]);
@@ -95,11 +97,20 @@ impl AppState {
         })
     }
 
-    /// The ask a run needs, if it needs one.
+    /// The ask a run needs, if it needs one. One for a record an import
+    /// brought says so.
     pub(super) fn ask_before(&self, run: &StartRun) -> Option<RunAsk> {
         let untrusted = self.untrusted_for(run);
+        let store = self.settings.session.store();
+        let imported = untrusted
+            .iter()
+            .any(|(record, _)| !record.is_empty() && came_from_import(store, record));
         let (name, lines, asks_anyway) = self.describe_run(run)?;
-        ask_of(run, &name, lines, asks_anyway, untrusted, self.catalog())
+        let mut ask = ask_of(run, &name, lines, asks_anyway, untrusted, self.catalog())?;
+        if imported {
+            ask.intro = self.catalog().text(INTRO_IMPORTED).to_owned();
+        }
+        Some(ask)
     }
 
     /// What a run would do, step by step, and whether it asks even when
@@ -118,7 +129,7 @@ impl AppState {
                 ..
             } => {
                 let command = command_named(id)?;
-                let asks = command.ask_first || command.run.is_destructive();
+                let asks = records.asks_anyway(&TileTarget::Command(id.clone()));
                 Some((command.name.clone(), vec![line_of(&command.run)], asks))
             }
             StartRun::Command {
@@ -129,12 +140,11 @@ impl AppState {
                     .routines()
                     .iter()
                     .find(|routine| routine.id == *id)?;
-                let mut asks = false;
+                let asks = records.asks_anyway(&TileTarget::Routine(id.clone()));
                 let lines = routine
                     .steps
                     .iter()
                     .map(|step| {
-                        asks |= step.ask_first;
                         let run = match &step.run {
                             StepRun::Do(run) => Some(run),
                             StepRun::Command(command) => {
@@ -147,13 +157,9 @@ impl AppState {
                                 .is_some_and(|window| window.uses_open_window())
                         });
                         let mut line = match &step.run {
-                            StepRun::Do(run) => {
-                                asks |= run.is_destructive();
-                                line_of(run)
-                            }
+                            StepRun::Do(run) => line_of(run),
                             StepRun::Command(command) => match command_named(command) {
                                 Some(command) => {
-                                    asks |= command.ask_first || command.run.is_destructive();
                                     let line = ask_line_of(&command.run, catalog);
                                     AskLine {
                                         text: catalog.fill(COMMAND_STEP, [&command.name, &line]),

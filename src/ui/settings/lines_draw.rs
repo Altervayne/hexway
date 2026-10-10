@@ -1,6 +1,8 @@
 //! A list row's lines: every `config.ini` lock with the line that sets it,
-//! every folder Hexway uses, each with its Open, or every screen remembered
-//! while it is not connected, each with its Forget.
+//! every folder Hexway uses, each with its Open, every screen remembered
+//! while it is not connected, each with its Forget, an export's parts, each
+//! with the word that takes it or leaves it, and what an export or an import
+//! carries, as lines alone.
 
 // -- Crate Imports --
 use super::SettingsView;
@@ -40,6 +42,9 @@ impl SettingsView {
                     (remembered_line(screen, catalog), String::new(), forget)
                 })
                 .collect(),
+            RowId::ExportParts | RowId::ExportLines | RowId::ImportLines => {
+                super::get_started::setup_file_lines(&self.model, id, catalog)
+            }
             RowId::Locks => self
                 .model
                 .settings
@@ -87,26 +92,30 @@ impl SettingsView {
                 bottom: top + LINE_ROW,
                 ..bounds
             };
-            let action_width = button_width(context, action, true);
-            let button = LogicalRect {
-                left: line.right - action_width,
-                top: top + 6.0,
-                right: line.right,
-                bottom: top + 30.0,
-            };
-            self.draw_row_button(
-                context,
-                palette,
-                button,
-                RowButton {
-                    label: action,
-                    target: Target::Line(id, index),
-                    kind: ButtonKind::Plain,
-                    disabled: false,
-                },
-            )?;
+            let mut words_right = line.right;
+            if !action.is_empty() {
+                let action_width = button_width(context, action, true);
+                let button = LogicalRect {
+                    left: line.right - action_width,
+                    top: top + 6.0,
+                    right: line.right,
+                    bottom: top + 30.0,
+                };
+                self.draw_row_button(
+                    context,
+                    palette,
+                    button,
+                    RowButton {
+                        label: action,
+                        target: Target::Line(id, index),
+                        kind: ButtonKind::Plain,
+                        disabled: false,
+                    },
+                )?;
+                words_right = button.left - 12.0;
+            }
             let words = LogicalRect {
-                right: button.left - 12.0,
+                right: words_right,
                 bottom: top + 20.0,
                 top: top + 2.0,
                 ..line

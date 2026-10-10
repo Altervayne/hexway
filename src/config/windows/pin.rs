@@ -16,7 +16,7 @@ use crate::config::start::{
 use crate::config::trust::{canonical_text, fingerprint_of, resolved_open_text};
 
 /// The keys a pin knows besides the shared icon keys.
-const PIN_KEYS: [&str; 4] = ["order", "target", "target_path", "label"];
+const PIN_KEYS: [&str; 5] = ["order", "target", "target_path", "label", "origin"];
 
 // ##########
 // # Record #

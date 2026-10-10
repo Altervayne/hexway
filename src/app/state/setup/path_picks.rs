@@ -1,0 +1,121 @@
+//! Picking an app, file or folder for a Start tile or a Quickbar chip. The
+//! system's Open dialog is modal to the window that asked and pumps messages,
+//! so it runs outside every handler; while it is up that window stays. The
+//! pick then pins the path as a tile, or puts a quick command opening it on
+//! the Quickbar. A path asks before its first run, as every path does.
+
+// -- Std Imports --
+use std::rc::Rc;
+
+// -- Crate Imports --
+use super::super::AppState;
+use super::super::picture_words::DIALOG_ALL_FILES;
+use crate::config::{ImportMode, LayoutEdit, TileTarget, path_name};
+use crate::locale::TextKey;
+use crate::platform::{PickKind, PickerWords, SystemEvent, pick_path};
+use crate::ui::PathKind;
+
+const CHOOSE_FILE: TextKey = TextKey::new("picture.dialog.choose_file");
+const CHOOSE_FOLDER: TextKey = TextKey::new("picture.dialog.choose_folder");
+const CHOOSE_SETUP: TextKey = TextKey::new("settings.setup_file.open_title");
+
+/// What a picked path is for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::app::state) enum PathUse {
+    /// A tile at the end of this page of Start.
+    Tile {
+        page: usize,
+    },
+    /// A chip on the Quickbar, asked for from Start's edit mode or from
+    /// Settings.
+    Quickbar {
+        from_start: bool,
+    },
+    /// The editors' field of this row.
+    EditorField(crate::ui::StepRow),
+    /// Where a setup file is written, and the one read.
+    ExportSetup,
+    ImportSetup,
+}
+
+impl AppState {
+    /// Show the Open dialog for a path of `kind`, outside the handler, over
+    /// the window `path_use` came from.
+    pub(in crate::app::state) fn pick_path_for(&mut self, path_use: PathUse, kind: PathKind) {
+        if self.runs.dialog_open.get() {
+            return;
+        }
+        let owner = match path_use {
+            PathUse::Quickbar { from_start: false }
+            | PathUse::EditorField(_)
+            | PathUse::ExportSetup
+            | PathUse::ImportSetup => match self.settings_app.instance.as_ref() {
+                Some(instance) => instance.handle,
+                None => return,
+            },
+            _ => self.start.handle,
+        };
+        let catalog = self.catalog();
+        let (title, pick) = match (path_use, kind) {
+            (PathUse::ImportSetup, _) => (CHOOSE_SETUP, PickKind::File),
+            (_, PathKind::File) => (CHOOSE_FILE, PickKind::File),
+            (_, PathKind::Folder) => (CHOOSE_FOLDER, PickKind::Folder),
+        };
+        let words = PickerWords {
+            title: catalog.text(title).to_owned(),
+            pictures: String::new(),
+            all_files: catalog.text(DIALOG_ALL_FILES).to_owned(),
+        };
+        let open = Rc::clone(&self.runs.dialog_open);
+        let slot = Rc::clone(&self.runs.picked_path);
+        let poster = self.host.handle().worker_poster();
+        open.set(true);
+        let scheduled = self.host.handle().run_outside_handler(move || {
+            let picked = pick_path(owner, &words, pick).map_err(|error| error.to_string());
+            open.set(false);
+            *slot.borrow_mut() = Some((path_use, picked));
+            let _ = poster.post_signal(SystemEvent::WorkResultsReady);
+        });
+        if let Err(error) = scheduled {
+            self.runs.dialog_open.set(false);
+            eprintln!("hexway: the Open dialog could not be shown: {error}");
+        }
+    }
+
+    /// The Open dialog closed: use what it picked. Over Start, a pick made
+    /// while another window took the foreground only hides Start.
+    pub(in crate::app::state) fn drain_picked_path(&mut self) {
+        let picked = self.runs.picked_path.borrow_mut().take();
+        let Some((path_use, picked)) = picked else {
+            return;
+        };
+        let over_start = matches!(
+            path_use,
+            PathUse::Tile { .. } | PathUse::Quickbar { from_start: true }
+        );
+        if over_start && self.start.visible && !self.start.handle.is_foreground() {
+            self.hide_start_now();
+            return;
+        }
+        let path = match picked {
+            Ok(Some(path)) => path.to_string_lossy().into_owned(),
+            Ok(None) => return,
+            Err(error) => {
+                eprintln!("hexway: {error}");
+                return;
+            }
+        };
+        match path_use {
+            PathUse::Tile { page } => self.commit_layout_edit(LayoutEdit::Pin {
+                label: path_name(&path),
+                target: TileTarget::Path(path),
+                target_path: None,
+                page,
+            }),
+            PathUse::Quickbar { from_start } => self.add_path_chip(&path, from_start),
+            PathUse::EditorField(row) => self.with_settings_view(|view| view.browsed(row, &path)),
+            PathUse::ExportSetup => self.write_setup(path.into()),
+            PathUse::ImportSetup => self.read_setup(path.into(), ImportMode::AddPages),
+        }
+    }
+}

@@ -14,6 +14,7 @@ mod arrange_tests;
 mod diff;
 mod diff_fields;
 mod edits;
+mod handover_tiles;
 mod operations;
 mod page_edits;
 mod paging;
@@ -32,6 +33,7 @@ use super::target::TileTarget;
 use crate::config::config_file::LauncherEntry;
 use crate::config::settings::{BackupPin, StoreOperation};
 
+pub use handover_tiles::{launcher_tile_operations, materialize_layout};
 pub use words::{EditLabel, EditSaid};
 
 // ###########

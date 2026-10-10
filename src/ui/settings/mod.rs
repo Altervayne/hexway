@@ -17,9 +17,11 @@ mod control_size;
 pub mod copy;
 #[cfg(test)]
 mod copy_budget_tests;
+pub mod editor;
 mod fields;
 mod focus;
 mod frame_draw;
+mod get_started;
 mod geometry;
 mod inline_confirm;
 mod keys;
@@ -80,8 +82,8 @@ pub use capture::{ChordKey, ChordKeyEvent};
 pub use geometry::{SETTINGS_MINIMUM_SIZE, SETTINGS_SIZE};
 pub use layers::SettingsPainter;
 pub use model::{
-    BandChoice, FolderKind, FolderLine, HiveHotkey, RememberedScreen, ScreenLine, SettingsModel,
-    screen_number,
+    BandChoice, ExportReview, FolderKind, FolderLine, HandoverFacts, HiveHotkey, ImportPreview,
+    RememberedScreen, ScreenLine, SettingsModel, screen_number,
 };
 pub use outcome::{CaptionCommand, HotkeyTarget, SettingsAction, SettingsOutcome, StepRow};
 pub use pages::Page;
@@ -128,8 +130,7 @@ pub struct SettingsView {
     field: Option<FieldEdit>,
     capture: Option<Capture>,
     confirm: Option<(RowId, Arming)>,
-    /// A refusal shown under a row, and the chord "Use it here instead" would
-    /// take for it.
+    /// A refusal under a row, and the chord "Use it here instead" would take.
     note: Option<(RowId, Phrase)>,
     swap: Option<(RowId, crate::config::HotkeyChord)>,
     status: Option<Status>,
@@ -137,8 +138,7 @@ pub struct SettingsView {
     band_drag: Option<BandDrag>,
     /// The row a search result or a note leads to, scrolled to at the next layout.
     pending_row: Option<RowId>,
-    /// A row kept where it shows across the next layout: its id and its top
-    /// less the scroll.
+    /// A row kept in place across the next layout: its id, its top less the scroll.
     anchor: Option<(RowId, f32)>,
     /// The row the last recording was for, where a refusal is said.
     last_captured: Option<RowId>,
@@ -191,7 +191,8 @@ impl SettingsView {
 
     /// Take a fresh model. A field whose row `config.ini` now locks loses
     /// what was typed in it, and says so.
-    pub fn set_model(&mut self, model: SettingsModel) {
+    pub fn set_model(&mut self, mut model: SettingsModel) {
+        model.editor.keep_view(std::mem::take(&mut self.model.editor.view));
         self.model = model;
         self.follow_screens();
         let locked = self
@@ -281,8 +282,7 @@ impl SettingsView {
         self.status = Some(Status::new(words, undo, now));
     }
 
-    /// A change was made since the status line spoke: its Undo goes, and its
-    /// words stay.
+    /// A change was made since the status line spoke: its Undo goes, its words stay.
     pub fn drop_status_action(&mut self) -> bool {
         self.status.as_mut().is_some_and(Status::drop_undo)
     }

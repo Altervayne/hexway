@@ -14,7 +14,9 @@ use std::time::Instant;
 use super::AppState;
 use super::screens::{GuardMark, Verdict, walk_ends_guard};
 use super::settings_window::{LastStep, joins};
-use crate::config::{Amended, BackupPin, History, Step, StepDirection, StoreOperation, plan_step};
+use crate::config::{
+    Amended, Applied, BackupPin, History, Step, StepDirection, StoreOperation, plan_step,
+};
 use crate::ui::StepRow;
 use crate::ui::copy::Phrase;
 use crate::ui::settings_copy::{self as copy, edit_refusal_reason};
@@ -43,7 +45,7 @@ impl AppState {
         label: Phrase,
         operations: Vec<StoreOperation>,
         coalesce: Option<StepRow>,
-        pin: Option<BackupPin>,
+        (pin, applied): (Option<BackupPin>, Option<Applied>),
     ) -> Option<u64> {
         let now = Instant::now();
         if let Some(instance) = self.settings_app.instance.as_mut() {
@@ -54,7 +56,9 @@ impl AppState {
         let newest = self.settings_app.history.newest_serial();
         let last = self.settings_app.last_step.as_ref();
         let joined = coalesce.and_then(|row| joins(last, row, now, newest));
-        let mut committed = match self.settings.session.commit_operations(&operations, pin) {
+        let before = self.settings.session.store().start().clone();
+        let session = &mut self.settings.session;
+        let mut committed = match session.commit_applied(&operations, applied, pin) {
             Ok(committed) => committed,
             Err(refused) => {
                 let line = Phrase::new(copy::NOT_CHANGED)
@@ -65,6 +69,7 @@ impl AppState {
         };
         let changes = std::mem::take(&mut committed.changes);
         self.hand_to_writer(committed);
+        self.carry_trust(&before);
         let mut recorded = None;
         if !changes.is_empty() {
             let history = &mut self.settings_app.history;
@@ -131,6 +136,14 @@ impl AppState {
     /// a change, and one refused puts the step back where it was.
     fn walk_settings_step(&mut self, step: Step<Phrase>, id: u64, undo: bool) {
         self.settings_app.last_step = None;
+        if !self.handover_lets_walk(id, undo, &step) {
+            if undo {
+                self.settings_app.history.redone(step);
+            } else {
+                self.settings_app.history.undone(step);
+            }
+            return;
+        }
         let direction = if undo {
             StepDirection::Undo
         } else {
@@ -183,12 +196,16 @@ impl AppState {
         let guarded = verdict == Verdict::Guard;
         if !plan.operations.is_empty() {
             self.screens.guard_pending = guarded;
+            let before = self.settings.session.store().start().clone();
             let committed = self
                 .settings
                 .session
                 .commit_operations(&plan.operations, None);
             match committed {
-                Ok(committed) => self.hand_to_writer(committed),
+                Ok(committed) => {
+                    self.hand_to_writer(committed);
+                    self.carry_trust(&before);
+                }
                 Err(refused) => {
                     let reason = edit_refusal_reason(&refused);
                     line = Phrase::new(copy::NOT_WALKED_BACK).with_phrase("reason", reason);

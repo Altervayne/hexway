@@ -15,6 +15,7 @@ mod answers;
 mod apps;
 mod ask_layout;
 mod band;
+mod band_edit;
 mod catalog;
 mod commands;
 mod confirm;
@@ -64,7 +65,8 @@ use target::Target;
 
 pub use apps::{AppList, StartApp};
 pub use commands::{
-    AskAnswer, AskLine, BandItem, CommandContent, CommandKind, RunAsk, StartCommand,
+    AskAnswer, AskLine, BandItem, BandOffer, BandSlot, CommandContent, CommandKind, RunAsk,
+    StartCommand,
 };
 pub use content::{
     StartActionEntry, StartContent, StartPlacement, StartSeam, StartWindow, TileStatus,
@@ -72,8 +74,8 @@ pub use content::{
 pub use draw::{LIFT_MARGIN, StartPainter, draw_start_shadow};
 pub use edit::{Landing, Rendition};
 pub use events::{
-    StartAction, StartButton, StartKey, StartKeyEvent, StartModifiers, StartOutcome,
-    StartPointerEvent, StartRun,
+    Creation, PathKind, QuickbarChange, StartAction, StartButton, StartKey, StartKeyEvent,
+    StartModifiers, StartOutcome, StartPointerEvent, StartRun,
 };
 pub use geometry::START_SIZE;
 pub use icons::{IconOf, IconRequest, page_icon_requests};

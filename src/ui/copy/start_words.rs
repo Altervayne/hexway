@@ -35,6 +35,8 @@ const REMOVE_EMPTY_PAGES: TextKey = TextKey::new("start.edit.remove_empty_pages"
 const DELETE_PAGE: TemplateKey<1> = TemplateKey::new("start.edit.delete_page", ["page"]);
 const FOLDER_FROM_TILES: PluralKey<0> = PluralKey::new("start.edit.folder_from_tiles", []);
 const RESET: TextKey = TextKey::new("start.edit.reset");
+const ADD_CHIP: TemplateKey<1> = TemplateKey::new("start.edit.add_chip", ["name"]);
+const REMOVE_CHIP: TemplateKey<1> = TemplateKey::new("start.edit.remove_chip", ["name"]);
 
 const ADDED_TO: TemplateKey<2> = TemplateKey::new("start.said.added_to", ["name", "folder"]);
 const MADE_FOLDER_OF: TemplateKey<2> =
@@ -53,6 +55,8 @@ const MOVED_TO_PAGE: TemplateKey<2> =
 const MOVED_WITH_OTHERS: PluralKey<2> =
     PluralKey::new("start.said.moved_with_others", ["name", "page"]);
 const START_RESET: TextKey = TextKey::new("start.said.reset");
+const ADDED_CHIP: TemplateKey<1> = TemplateKey::new("start.said.added_chip", ["name"]);
+const REMOVED_CHIP: TemplateKey<1> = TemplateKey::new("start.said.removed_chip", ["name"]);
 /// One sentence after another.
 pub const SENTENCES: TemplateKey<2> = TemplateKey::new("common.sentences", ["first", "next"]);
 /// Items of a list, one after another.
@@ -149,6 +153,8 @@ pub fn edit_label(label: &EditLabel, catalog: &Catalog) -> String {
         EditLabel::DeletePage(page) => catalog.fill(DELETE_PAGE, [&page.to_string()]),
         EditLabel::FolderFromTiles(count) => catalog.count(FOLDER_FROM_TILES, *count, []),
         EditLabel::Reset => catalog.text(RESET).to_owned(),
+        EditLabel::AddChip(chip) => catalog.fill(ADD_CHIP, [&name(chip)]),
+        EditLabel::RemoveChip(chip) => catalog.fill(REMOVE_CHIP, [&name(chip)]),
     }
 }
 
@@ -184,6 +190,8 @@ fn edit_sentence(said: &EditSaid, catalog: &Catalog) -> String {
             page,
         } => catalog.count(MOVED_WITH_OTHERS, *others, [&name(item), &page.to_string()]),
         EditSaid::StartReset => catalog.text(START_RESET).to_owned(),
+        EditSaid::AddedChip(chip) => catalog.fill(ADDED_CHIP, [&name(chip)]),
+        EditSaid::RemovedChip(chip) => catalog.fill(REMOVED_CHIP, [&name(chip)]),
     }
 }
 

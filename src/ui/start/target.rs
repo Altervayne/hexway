@@ -9,6 +9,12 @@ pub(super) enum Target {
     Chip(usize),
     /// The band's "+N" chip, which opens the chips with no room as a menu.
     ChipMore,
+    /// Edit mode: a chip's remove glyph, by the chip's place, and the "+"
+    /// chip after the last.
+    ChipRemove(usize),
+    ChipAdd,
+    /// Edit mode's "+ Add" tile at the end of the page.
+    AddTile,
     PageDot(usize),
     Gear,
     Power,

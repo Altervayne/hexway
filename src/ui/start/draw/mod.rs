@@ -8,6 +8,7 @@
 
 // Submodules.
 mod all_apps;
+mod band_edit;
 mod context_menu;
 mod controls;
 #[cfg(test)]
@@ -156,6 +157,9 @@ impl Start {
         }
         if self.arrange.editing && self.arrange.drag.is_none() {
             self.record_edit_mark_hits(&places, body);
+        }
+        if let Some(bounds) = self.add_tile_place() {
+            self.hits.push((bounds, Target::AddTile));
         }
     }
 }

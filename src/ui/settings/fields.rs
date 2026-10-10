@@ -33,6 +33,9 @@ impl SettingsView {
                     .map(|value| value.to_string())
                     .unwrap_or_default(),
             ),
+            Some(row) if super::editor::is_editor_row(row) => {
+                TextEdit::with_text(&super::editor::editor_text(&self.model.editor, row))
+            }
             Some(_) => TextEdit::with_text(&self.custom_accent_text()),
         };
         self.field = Some(FieldEdit { row, edit });
@@ -67,8 +70,11 @@ impl SettingsView {
 
     /// The change a row's field makes with `text`, or its refusal.
     fn apply_field(&mut self, row: RowId, text: &str) -> Option<SettingsOutcome> {
-        let text = text.trim();
         self.note = self.note.take().filter(|(noted, _)| *noted != row);
+        if super::editor::is_editor_row(row) {
+            return self.apply_editor_field(row, text);
+        }
+        let text = text.trim();
         if text.is_empty() {
             return None;
         }
@@ -135,6 +141,9 @@ impl SettingsView {
         };
         let changed = change(&mut field.edit);
         self.caret_generation += 1;
+        if field.row == Some(RowId::Editor(super::editor::EditorRow::Draft)) {
+            self.model.editor.view.filter = field.edit.text().to_owned();
+        }
         if field.row.is_none() && changed {
             self.search = field.edit.clone();
             self.search_hits = search_rows(self.search.text(), self.catalog);

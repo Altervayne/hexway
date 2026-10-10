@@ -135,7 +135,19 @@ pub(super) fn launcher_tile(
 fn is_builtin(name: &str) -> bool {
     matches!(
         name,
-        "lock" | "show_desktop" | "snip" | "settings" | "hexway_config" | "hexway_settings"
+        "lock"
+            | "show_desktop"
+            | "snip"
+            | "settings"
+            | "hexway_config"
+            | "hexway_settings"
+            | "task_manager"
+            | "file_explorer"
+            | "calculator"
+            | "clipboard_history"
+            | "emoji_panel"
+            | "recycle_bin"
+            | "run_dialog"
     )
 }
 

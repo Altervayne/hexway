@@ -16,9 +16,9 @@ use super::sha256::sha256_hex;
 use crate::config::ini::IniSection;
 use crate::config::start::{RunWindow, Runnable, StepRun, TileTarget};
 
-/// The keys that change how a record looks or where a window goes, never what
-/// runs.
-const COSMETIC_KEYS: [&str; 17] = [
+/// The keys that change how a record looks or where a window goes, or say
+/// where it came from, never what runs.
+const COSMETIC_KEYS: [&str; 18] = [
     "name",
     "label",
     "icon",
@@ -36,7 +36,11 @@ const COSMETIC_KEYS: [&str; 17] = [
     "zone",
     "rect",
     "state",
+    "origin",
 ];
+
+/// A routine's shortcut decides how it is started, never what it runs.
+const ROUTINE_SHORTCUT: &str = "hotkey";
 
 /// The canonical text of one record of class `class`.
 pub(in crate::config) fn canonical_text(class: &str, section: &IniSection) -> String {
@@ -45,6 +49,7 @@ pub(in crate::config) fn canonical_text(class: &str, section: &IniSection) -> St
         .iter()
         .map(|entry| (entry.key.to_ascii_lowercase(), entry.value.as_str()))
         .filter(|(key, _)| !COSMETIC_KEYS.contains(&key.as_str()))
+        .filter(|(key, _)| !(class == "routine" && key == ROUTINE_SHORTCUT))
         .collect();
     entries.sort();
     let mut text = format!("[{class}]\n");

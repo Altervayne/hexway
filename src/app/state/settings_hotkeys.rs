@@ -11,7 +11,8 @@ use super::hive_words::SUGGESTED_NAME;
 use super::timers::{
     SETTINGS_STATUS, SETTINGS_STATUS_TIMER, SHORTCUT_CAPTURE, SHORTCUT_CAPTURE_TIMER,
 };
-use crate::config::{Edit, HotkeyChord, HotkeySetting, SettingKey, StoreOperation};
+use super::setup::hotkey_operation;
+use crate::config::{HotkeyChord, HotkeySetting, SettingKey};
 use crate::platform::{HotkeyError, probe_hotkey};
 use crate::ui::HotkeyTarget;
 use crate::ui::copy::Phrase;
@@ -147,6 +148,15 @@ impl AppState {
             HotkeyTarget::Hive(id) => self
                 .hive_named(id)
                 .map_or(HotkeySetting::Off, |hive| hive.hotkey),
+            HotkeyTarget::Routine(id) => self
+                .settings
+                .session
+                .store()
+                .start()
+                .routines()
+                .iter()
+                .find(|routine| routine.id == *id)
+                .map_or(HotkeySetting::Off, |routine| routine.hotkey),
         }
     }
 
@@ -159,13 +169,20 @@ impl AppState {
         if self.settings.effective.hives.put_back_hotkey == held {
             return Some(HotkeyTarget::PutBack);
         }
-        self.settings
-            .session
-            .store()
+        let store = self.settings.session.store();
+        let hive = store
             .hives()
             .iter()
             .find(|hive| hive.hotkey == held)
-            .map(|hive| HotkeyTarget::Hive(hive.id.clone()))
+            .map(|hive| HotkeyTarget::Hive(hive.id.clone()));
+        hive.or_else(|| {
+            store
+                .start()
+                .routines()
+                .iter()
+                .find(|routine| routine.hotkey == held)
+                .map(|routine| HotkeyTarget::Routine(routine.id.clone()))
+        })
     }
 
     /// Whether `config.ini` sets `target`'s hotkey.
@@ -176,7 +193,7 @@ impl AppState {
                 .settings
                 .effective
                 .is_locked(SettingKey::HivePutBackHotkey),
-            HotkeyTarget::Hive(_) => false,
+            HotkeyTarget::Hive(_) | HotkeyTarget::Routine(_) => false,
         }
     }
 
@@ -188,6 +205,7 @@ impl AppState {
                 || format!("hive.{id}"),
                 |hive| hive.name_or(self.catalog().text(SUGGESTED_NAME)).to_owned(),
             ),
+            HotkeyTarget::Routine(id) => self.routine_name_of(id),
             _ => String::new(),
         }
     }
@@ -198,7 +216,9 @@ impl AppState {
         match target {
             HotkeyTarget::Start => phrase.with_copy("hotkey", copy::START_HOTKEY_STEP),
             HotkeyTarget::PutBack => phrase.with_copy("hotkey", copy::PUT_BACK_STEP),
-            HotkeyTarget::Hive(_) => phrase.with("hotkey", self.hive_name(target)),
+            HotkeyTarget::Hive(_) | HotkeyTarget::Routine(_) => {
+                phrase.with("hotkey", self.hive_name(target))
+            }
         }
     }
 
@@ -206,23 +226,5 @@ impl AppState {
     fn hotkey_step(&self, target: &HotkeyTarget, chord: HotkeyChord) -> Phrase {
         let step = Phrase::new(copy::STEP_HOTKEY_SET).with_chord("chord", chord);
         self.with_hotkey_name(step, target)
-    }
-}
-
-/// The operation that gives `target` the hotkey `setting`. A hive with none
-/// loses its key.
-fn hotkey_operation(target: &HotkeyTarget, setting: HotkeySetting) -> StoreOperation {
-    match (target, setting) {
-        (HotkeyTarget::Start, _) => Edit::StartHotkey(setting).operation(),
-        (HotkeyTarget::PutBack, _) => Edit::PutBackHotkey(setting).operation(),
-        (HotkeyTarget::Hive(id), HotkeySetting::Off) => StoreOperation::RemoveKey {
-            section: format!("hive.{id}"),
-            key: "hotkey".to_owned(),
-        },
-        (HotkeyTarget::Hive(id), HotkeySetting::Chord(_)) => StoreOperation::SetKey {
-            section: format!("hive.{id}"),
-            key: "hotkey".to_owned(),
-            value: setting.canonical_text(),
-        },
     }
 }

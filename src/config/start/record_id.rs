@@ -6,6 +6,7 @@
 //! or one already drawn for the same step.
 
 // -- Std Imports --
+use std::collections::HashSet;
 use std::collections::hash_map::RandomState;
 use std::hash::BuildHasher;
 
@@ -54,7 +55,7 @@ impl IdSource for SystemIdSource {
 pub(in crate::config) struct IdDrawer<'a> {
     source: &'a mut dyn IdSource,
     /// Ids that may not be drawn, lower case.
-    taken: Vec<String>,
+    taken: HashSet<String>,
 }
 
 impl<'a> IdDrawer<'a> {
@@ -65,7 +66,7 @@ impl<'a> IdDrawer<'a> {
         record_names: &[String],
         held_ids: &[String],
     ) -> IdDrawer<'a> {
-        let mut taken: Vec<String> = record_names
+        let mut taken: HashSet<String> = record_names
             .iter()
             .filter_map(|name| id_part(name))
             .collect();
@@ -77,8 +78,7 @@ impl<'a> IdDrawer<'a> {
     pub(in crate::config) fn draw(&mut self) -> String {
         loop {
             let id = format!("{:08x}", self.source.next_value() as u32);
-            if !self.taken.contains(&id) {
-                self.taken.push(id.clone());
+            if self.taken.insert(id.clone()) {
                 return id;
             }
         }

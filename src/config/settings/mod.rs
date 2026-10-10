@@ -8,6 +8,7 @@
 // Submodules.
 mod backup;
 mod edit;
+mod effect;
 mod history;
 mod history_plan;
 mod line_editor;
@@ -30,6 +31,7 @@ mod store_view;
 mod typed_edit;
 
 pub use edit::EditRefused;
+pub use effect::{SettingsEffect, effect_of};
 pub use typed_edit::{Edit, reset_operation};
 pub use history::{Amended, History, Step, StepDirection};
 pub use step_label::StepLabel;
@@ -42,7 +44,7 @@ pub use save::{
     save_snapshot,
 };
 pub(in crate::config) use save_without_backup::save_without_save_points;
-pub use session::{Committed, DiskChange, KeptContent, SettingsSession};
+pub use session::{Applied, Committed, DiskChange, KeptContent, SettingsSession};
 #[cfg(test)]
 pub use store::store_from_text;
 pub use store::{SettingsStore, StoreSource};

@@ -277,18 +277,4 @@ fn is_routine(commands: &CommandContent, entry: &Entry) -> bool {
         if commands.find(target).is_some_and(|command| command.kind == CommandKind::Routine))
 }
 
-/// The glyph a built-in action shows.
-pub(in crate::ui) fn action_glyph(action: QuickAction) -> &'static crate::render::Glyph {
-    use crate::ui::glyphs::glyph_set;
-    match action {
-        QuickAction::Lock => &glyph_set::LOCK,
-        QuickAction::ShowDesktop => &glyph_set::DESKTOP,
-        QuickAction::Snip => &glyph_set::SNIP,
-        QuickAction::OpenSettings => &glyph_set::SETTINGS,
-        QuickAction::SignOut => &glyph_set::SIGN_OUT,
-        QuickAction::Restart => &glyph_set::RESTART,
-        QuickAction::ShutDown => &glyph_set::POWER,
-        QuickAction::OpenHexwayConfig => &glyph_set::PAGE,
-        QuickAction::OpenHexwaySettings => &crate::ui::glyphs::glyph_settings::HEXWAY,
-    }
-}
+pub(in crate::ui) use crate::ui::glyphs::action_glyph;

@@ -6,7 +6,7 @@
 // -- Crate Imports --
 use super::copy::{self, RowCopy};
 use super::look_rows::{APPEARANCE, BAR};
-use super::other_rows::{ABOUT, HIVES, KEYBOARD, SETUP, START};
+use super::other_rows::{ABOUT, COMMANDS, GET_STARTED, HIVES, KEYBOARD, SETUP, START};
 use super::pages::Page;
 use super::screen_rows::SCREENS;
 use crate::config::{BarModule, Detail, SettingKey};
@@ -78,6 +78,38 @@ pub(in crate::ui) enum RowId {
     KeepStatusVisible,
     HotkeyScreen,
     Fullscreen,
+    /// The Commands and routines page: a routine or command of the list, by
+    /// its place in it, the two buttons that make one, and a row of the open
+    /// record's editor.
+    EditorItem(usize),
+    NewRoutine,
+    NewCommand,
+    Editor(super::editor::EditorRow),
+    /// Get started's own rows, and About's way back to it.
+    Welcome,
+    StartEmpty,
+    OpenScreens,
+    StartWithWindows,
+    WayBack,
+    FinishGetStarted,
+    ShowGetStarted,
+    /// Hand `config.ini` over to Hexway's own settings.
+    Handover,
+    /// Write the setup to a file, and read one in.
+    ExportSetup,
+    ImportSetup,
+    /// The export's review: its parts, what the file would carry, and its
+    /// way on or out.
+    ExportParts,
+    ExportLines,
+    ExportSave,
+    ExportCancel,
+    /// The import's preview: what the file brings and leaves out, how its
+    /// Start pages arrive, and its way on or out.
+    ImportLines,
+    ImportMode,
+    ImportConfirm,
+    ImportCancel,
 }
 
 /// What a row draws as its control.
@@ -111,6 +143,16 @@ pub(in crate::ui) enum Control {
     EdgeCross,
     /// Nothing: the label and help say it all.
     Note,
+    /// The editors' controls: a text field, a path field with Browse, a list
+    /// to pick from, a step's glyph buttons, the kinds a new step starts
+    /// from, a step's zone picker and the layout stage.
+    TextField,
+    PathField(crate::ui::start::PathKind),
+    Choices,
+    StepActions,
+    KindChips,
+    ZonePicker,
+    LayoutStage,
 }
 
 /// One row's description.
@@ -154,10 +196,12 @@ pub(super) const STYLES: Control = Control::Segmented(copy::STYLE_CHOICES);
 /// model, after these.
 pub(in crate::ui) fn page_rows(page: Page) -> &'static [RowSpec] {
     match page {
+        Page::GetStarted => GET_STARTED,
         Page::Appearance => APPEARANCE,
         Page::Screens => SCREENS,
         Page::Bar => BAR,
         Page::Start => START,
+        Page::Commands => COMMANDS,
         Page::Hives => HIVES,
         Page::Keyboard => KEYBOARD,
         Page::Setup => SETUP,

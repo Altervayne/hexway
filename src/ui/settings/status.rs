@@ -79,6 +79,8 @@ impl SettingsView {
         context.fill_rect(rule, palette.stroke_subtle)?;
         let (text, undo) = match &self.status {
             Some(status) => (status.words.render(self.catalog), status.undo.is_some()),
+            // Nothing is saved before `settings.ini` exists.
+            None if !self.model.settings_file_exists => (String::new(), false),
             None => (self.catalog.text(copy::SAVED).to_owned(), false),
         };
         let undo_label = self.catalog.text(copy::UNDO);

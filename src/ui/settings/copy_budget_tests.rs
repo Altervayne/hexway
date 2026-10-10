@@ -8,6 +8,7 @@
 //! Open, never cut.
 
 // Submodules.
+mod editor_budget_tests;
 mod scope_budget_tests;
 
 // -- Crate Imports --

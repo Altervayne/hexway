@@ -198,6 +198,7 @@ impl AppState {
             SettingsAction::IdentifyScreens => self.identify_screens(),
             SettingsAction::KeepChange => self.keep_guarded(),
             SettingsAction::RevertChange => self.revert_guarded(),
+            other => self.act_on_setup_action(other),
         }
     }
 

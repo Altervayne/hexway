@@ -37,6 +37,8 @@ pub(in crate::ui::start) enum MenuAction {
     LeaveEdit,
     /// Turn Lock Start layout on or off.
     LockLayout(bool),
+    /// Hand the application this action as it is.
+    Request(StartAction),
 }
 
 /// One row: its label and glyph, what it does (`None`: shown, but off), a
@@ -67,7 +69,7 @@ impl MenuRow {
         }
     }
 
-    pub(super) fn separated(self) -> MenuRow {
+    pub(in crate::ui::start) fn separated(self) -> MenuRow {
         MenuRow {
             separated: true,
             ..self
@@ -117,6 +119,8 @@ impl Start {
             Some(Target::Row(index)) => self.result_rows(index),
             Some(Target::More) => self.more_rows(),
             Some(Target::ChipMore) => self.band_more_rows(),
+            Some(Target::ChipAdd) => self.band_add_rows(),
+            Some(Target::AddTile) => self.add_tile_rows(),
             Some(Target::Grid) | None if !self.in_results() && self.arrange.all_apps.is_none() => {
                 self.grid_rows()
             }
@@ -205,6 +209,7 @@ impl Start {
                 StartOutcome::action(StartAction::LockLayout(locked))
             }
             MenuAction::ConfirmEdit { .. } => StartOutcome::unchanged(),
+            MenuAction::Request(action) => StartOutcome::action(action),
         }
     }
 

@@ -147,6 +147,10 @@ pub(in crate::ui) fn control_size(
         height,
         forced_wide: true,
     };
+    let editor = super::editor::editor_control_size(&model.editor, spec, room, measure, catalog);
+    if let Some(editor) = editor {
+        return editor;
+    }
     match spec.control {
         Control::Segmented(labels) => {
             let widths: Vec<f32> = option_names(model, spec.id, labels, catalog)
@@ -178,7 +182,7 @@ pub(in crate::ui) fn control_size(
         }
         Control::BandList => {
             let menu = if band_menu {
-                model.band_choices.len().max(1) as f32 * MENU_ROW + 8.0
+                super::band_menu::band_menu_height(model) + 8.0
             } else {
                 0.0
             };
@@ -199,6 +203,14 @@ pub(in crate::ui) fn control_size(
             wide(height)
         }
         Control::ScreenMap => wide(MAP_HEIGHT + MAP_GAP + BUTTON_HEIGHT),
+        // The editors' controls are sized by `editor_control_size` above.
+        Control::TextField
+        | Control::PathField(_)
+        | Control::Choices
+        | Control::StepActions
+        | Control::KindChips
+        | Control::ZonePicker
+        | Control::LayoutStage => size(0.0, 0.0),
         Control::EdgeCross => {
             let measure = |text: &str| measure(text, TextStyle::Caption);
             let side = |edge| catalog.text(edge_name(edge));
@@ -219,6 +231,9 @@ pub(in crate::ui) fn line_count(model: &SettingsModel, id: RowId) -> usize {
         RowId::Locks => model.settings.locks().len(),
         RowId::Folders => model.folders.len(),
         RowId::NotConnected => model.remembered.len(),
+        RowId::ExportParts => model.export_review.as_ref().map_or(0, |review| review.parts.len()),
+        RowId::ExportLines => model.export_review.as_ref().map_or(0, |review| review.lines.len()),
+        RowId::ImportLines => model.import_preview.as_ref().map_or(0, |preview| preview.lines.len()),
         _ => 0,
     }
 }

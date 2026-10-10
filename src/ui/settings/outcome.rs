@@ -37,6 +37,8 @@ pub enum HotkeyTarget {
     PutBack,
     /// A hive's, by its id.
     Hive(String),
+    /// A routine's, by its id.
+    Routine(String),
 }
 
 /// What one input asks of the application.
@@ -111,6 +113,57 @@ pub enum SettingsAction {
     /// Keep, or revert, the change waiting to be kept.
     KeepChange,
     RevertChange,
+    /// Pick an app, file or folder and put a quick command opening it on
+    /// the Quickbar, as one step.
+    AddPathToBand(crate::ui::start::PathKind),
+    /// A change from the routine and quick command editors, as one step,
+    /// named and joined like `Commit`; a record it makes opens in the editor,
+    /// and lands as a tile on `pin_page` when Start asked for it.
+    Record {
+        edit: crate::config::RecordEdit,
+        label: Phrase,
+        coalesce: Option<StepRow>,
+        announce: bool,
+        pin_page: Option<usize>,
+    },
+    /// Place the step written as `step` in `zone` on the connected screen at
+    /// `screen`, the main one when `None`: one record edit, named and joined
+    /// like `Record`.
+    PlaceStep {
+        step: String,
+        zone: String,
+        screen: Option<usize>,
+        label: Phrase,
+        coalesce: Option<StepRow>,
+    },
+    /// Run the routine or command written as this section, as it is saved.
+    TestRecord(String),
+    /// Pick a path of `kind` for the editors' field of `row`.
+    Browse {
+        row: StepRow,
+        kind: crate::ui::start::PathKind,
+    },
+    /// Give Start one empty page, so its first tiles no longer show.
+    StartEmpty,
+    /// Start Hexway with Windows, or stop.
+    StartWithWindows(bool),
+    /// End Get started; show it again.
+    FinishGetStarted,
+    ShowGetStarted,
+    /// Hand `config.ini` over, after its confirm.
+    Handover,
+    /// Review an export, then write it to a file the person picks; preview
+    /// an import from a file the person picks.
+    ExportSetup,
+    ImportSetup,
+    /// Take or leave the export's part at this place in its list.
+    ExportPart(usize),
+    SaveExport,
+    CancelExport,
+    /// The import's Start pages replace the person's (`true`) or follow them.
+    ImportPagesReplace(bool),
+    ConfirmImport,
+    CancelImport,
 }
 
 /// The result of one input.

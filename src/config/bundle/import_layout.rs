@@ -1,0 +1,187 @@
+//! A setup file's Start pages. Added, they go after the person's, a layout
+//! still showing its first tiles written first as it shows, and an app or
+//! path the person's Start already shows is not pinned twice. In place of
+//! the person's, every page, folder and tile goes but a `config.ini`
+//! launcher's locked tile, which moves to the end of the first page the file
+//! brings, and the Quickbar and the layout lock become the file's, each
+//! Quickbar entry naming what the import mapped it to or left out.
+
+// -- Std Imports --
+use std::collections::HashSet;
+
+// -- Crate Imports --
+use super::import::{ImportMode, ImportPlan};
+use super::import_records::{Map, insert, lines_of};
+use crate::config::ini::{IniDocument, IniSection};
+use crate::config::look::SettingKey;
+use crate::config::settings::{SettingsStore, StoreOperation};
+use crate::config::start::{IdDrawer, StartItem, materialize_layout, resolve_start_layout};
+
+/// Plan the file's pages, then their folders and tiles, into `plan`.
+pub(super) fn plan_layout(
+    store: &SettingsStore,
+    document: &IniDocument,
+    mode: ImportMode,
+    ids: &mut IdDrawer<'_>,
+    map: &mut Map,
+    plan: &mut ImportPlan,
+) {
+    let mut pages: Vec<&IniSection> = document
+        .sections()
+        .iter()
+        .filter(|section| section.name.to_ascii_lowercase().starts_with("page."))
+        .collect();
+    if pages.is_empty() {
+        return;
+    }
+    let shown = resolve_start_layout(store.start(), &[]);
+    let replacing = mode == ImportMode::ReplacePages;
+    let pinned: HashSet<String> = if replacing {
+        HashSet::new()
+    } else {
+        shown_targets(&shown)
+    };
+    let mut locked: Vec<String> = Vec::new();
+    if replacing {
+        let records = store.record_keys(&|name| {
+            let lower = name.to_ascii_lowercase();
+            ["page.", "folder.", "tile."]
+                .iter()
+                .any(|class| lower.starts_with(class))
+        });
+        for (section, keys) in records {
+            let launcher = keys.iter().any(|(key, value)| {
+                key == "target"
+                    && value
+                        .get(..7)
+                        .is_some_and(|head| head.eq_ignore_ascii_case("config:"))
+            });
+            if launcher && section.starts_with("tile.") {
+                locked.push(section);
+            } else {
+                plan.operations
+                    .push(StoreOperation::RemoveRecord { section });
+            }
+        }
+    } else if store.start().shows_seed() {
+        plan.operations
+            .extend(materialize_layout(store.start(), ids));
+    }
+    let order_of = |section: &IniSection| {
+        section
+            .entry("order")
+            .and_then(|entry| entry.value.trim().parse::<u32>().ok())
+            .unwrap_or(u32::MAX)
+    };
+    pages.sort_by_key(|section| order_of(section));
+    let first_order = if replacing {
+        0
+    } else {
+        shown.pages.len() as u32
+    };
+    let mut first_page = None;
+    for (index, page) in pages.into_iter().enumerate() {
+        let fresh = format!("page.{}", ids.draw());
+        let order = (first_order + index as u32 + 1).to_string();
+        let rewrite = |key: &str, value: &str| {
+            Some(Some(if key == "order" {
+                order.clone()
+            } else {
+                value.to_owned()
+            }))
+        };
+        if let Some(lines) = lines_of(page, &fresh, map, plan, &rewrite) {
+            map.put(&page.name, fresh.clone());
+            plan.operations.push(insert(&fresh, lines));
+            plan.pages += 1;
+            first_page.get_or_insert(fresh);
+        }
+    }
+    super::import_tiles::plan_children(document, ids, map, &pinned, plan);
+    if replacing {
+        replace_start_keys(store, document, map, plan);
+        if let Some(page) = first_page {
+            for (index, tile) in locked.into_iter().enumerate() {
+                let set = |key: &str, value: String| StoreOperation::SetKey {
+                    section: tile.clone(),
+                    key: key.to_owned(),
+                    value,
+                };
+                plan.operations.push(set("parent", page.clone()));
+                plan.operations
+                    .push(set("order", (10_000 + index).to_string()));
+            }
+        }
+    }
+}
+
+/// What the person's Start shows, by target in lower case.
+fn shown_targets(shown: &crate::config::StartLayout) -> HashSet<String> {
+    shown
+        .pages
+        .iter()
+        .flat_map(|page| page.items.iter())
+        .flat_map(|item| match item {
+            StartItem::Tile(tile) => vec![tile.clone()],
+            StartItem::Folder { tiles, .. } => tiles.clone(),
+        })
+        .filter_map(|tile| {
+            tile.target
+                .map(|target| target.to_text().to_ascii_lowercase())
+        })
+        .collect()
+}
+
+/// The Quickbar and the layout lock made the file's: set as it writes them,
+/// removed where it writes none.
+fn replace_start_keys(
+    store: &SettingsStore,
+    document: &IniDocument,
+    map: &Map,
+    plan: &mut ImportPlan,
+) {
+    let written = |key: SettingKey| {
+        document
+            .section(key.section())
+            .and_then(|section| section.entry(key.name()))
+            .map(|entry| entry.value.trim().to_owned())
+    };
+    let band = written(SettingKey::StartBand).map(|band| {
+        band.split(',')
+            .map(str::trim)
+            .filter(|entry| !entry.is_empty())
+            .filter_map(|entry| {
+                let lower = entry.to_ascii_lowercase();
+                if lower.starts_with("routine.") || lower.starts_with("command.") {
+                    map.get(&lower)
+                } else {
+                    Some(entry.to_owned())
+                }
+            })
+            .collect::<Vec<_>>()
+            .join(", ")
+    });
+    for (key, value) in [
+        (SettingKey::StartBand, band),
+        (
+            SettingKey::StartLockLayout,
+            written(SettingKey::StartLockLayout),
+        ),
+    ] {
+        let section = key.section().to_owned();
+        let name = key.name().to_owned();
+        match value {
+            Some(value) => plan.operations.push(StoreOperation::SetKey {
+                section,
+                key: name,
+                value,
+            }),
+            None if store.setting_text(key).is_some() => {
+                plan.operations
+                    .push(StoreOperation::RemoveKey { section, key: name });
+            }
+            None => continue,
+        }
+        plan.settings += 1;
+    }
+}

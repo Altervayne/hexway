@@ -37,6 +37,7 @@ impl Start {
             BarStyle::Premium => TextStyle::Caption,
             BarStyle::Console => TextStyle::Label,
         };
+        let extra = self.chip_extra();
         let (chips, shown, more) = {
             let measure = |text: &str| context.measure_text(text, style).width;
             let chips: Vec<_> = self
@@ -45,11 +46,11 @@ impl Start {
                 .map(|chip| {
                     let label = self.styled(&chip.label);
                     let text = fit_value(&label, LABEL_CAP, str::to_owned, measure);
-                    let width = chip_width(30.0 + measure(&text) + 12.0);
+                    let width = chip_width(30.0 + measure(&text) + 12.0) + extra;
                     (chip, text, width)
                 })
                 .collect();
-            let room = self.size.width - SIDE_INSET * 2.0;
+            let room = self.size.width - SIDE_INSET * 2.0 - self.band_add_room();
             let more = |hidden: usize| {
                 let text = format!("+{hidden}");
                 let width = chip_width(12.0 + measure(&text) + 12.0);
@@ -98,6 +99,7 @@ impl Start {
             context.stroke_glyph(chip.glyph, glyph_box, palette.text_secondary, self.finish())?;
             let text_bounds = LogicalRect {
                 left: left + 30.0,
+                right: bounds.right - extra,
                 ..bounds
             };
             context.draw_text(
@@ -108,7 +110,14 @@ impl Start {
                 TextAlignment::Leading,
             )?;
             self.hits.push((bounds, target));
+            if extra > 0.0 {
+                self.draw_chip_remove(context, palette, bounds, index)?;
+            }
             left = bounds.right + CHIP_GAP;
+        }
+        if self.arrange.editing {
+            self.draw_band_add(context, palette, left)?;
+            left += self.band_add_room();
         }
         if let Some((text, width)) = more {
             let bounds = LogicalRect {
