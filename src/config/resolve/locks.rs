@@ -6,6 +6,7 @@
 use super::EffectiveSettings;
 use crate::config::lock_lines::LockLine;
 use crate::config::look::SettingKey;
+use crate::config::screens::BarKey;
 
 impl EffectiveSettings {
     /// Whether `config.ini` holds a valid value for a look key, so a value set
@@ -24,15 +25,8 @@ impl EffectiveSettings {
         &self.locks
     }
 
-    /// Whether a value set in the app for `key` would never show on the
-    /// screen named `device_name`: `config.ini` sets it for every screen, or
-    /// that screen's own monitor section sets it.
-    pub fn is_locked_on_screen(&self, key: SettingKey, device_name: &str) -> bool {
-        self.is_locked(key) || self.screen_lock(key, device_name).is_some()
-    }
-
     /// The monitor section line that locks `key` on `device_name`'s screen.
-    pub fn screen_lock(&self, key: SettingKey, device_name: &str) -> Option<&LockLine> {
+    pub fn screen_lock(&self, key: BarKey, device_name: &str) -> Option<&LockLine<BarKey>> {
         self.screen_locks
             .iter()
             .find(|lock| lock.key == key && lock.section.eq_ignore_ascii_case(device_name))
@@ -46,6 +40,7 @@ impl EffectiveSettings {
 #[cfg(test)]
 mod tests {
     use crate::config::look::{LookLayer, SettingKey};
+    use crate::config::screens::BarKey;
     use crate::config::{ScreenFacts, reload_config_file, resolve};
 
     const FIRST: &str = r"\\.\DISPLAY1";
@@ -61,18 +56,19 @@ mod tests {
             device_name,
             is_main: device_name == FIRST,
             is_primary: device_name == FIRST,
+            bar: None,
         });
         let settings = resolve(&LookLayer::default(), &config, &screens, |_, _, _| Ok(())).settings;
         assert!(!settings.is_locked(SettingKey::Form));
-        assert!(settings.is_locked_on_screen(SettingKey::Form, FIRST));
-        assert!(!settings.is_locked_on_screen(SettingKey::Form, SECOND));
+        assert!(settings.screen_lock(BarKey::Form, FIRST).is_some());
+        assert!(settings.screen_lock(BarKey::Form, SECOND).is_none());
         assert!(
-            !settings.is_locked_on_screen(SettingKey::Width, FIRST),
+            settings.screen_lock(BarKey::Width, FIRST).is_none(),
             "an invalid value locks nothing"
         );
-        assert!(settings.is_locked_on_screen(SettingKey::BarStyle, SECOND));
+        assert!(settings.is_locked(SettingKey::BarStyle));
         let line = settings
-            .screen_lock(SettingKey::Form, FIRST)
+            .screen_lock(BarKey::Form, FIRST)
             .expect("its line");
         assert_eq!(
             (line.text(), line.line_number),

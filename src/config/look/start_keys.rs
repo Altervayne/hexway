@@ -1,15 +1,16 @@
-//! The `[start]` keys of the look layer: the Start hotkey, whether drags
-//! outside edit mode do nothing, and the chips on Start's band. Both files
-//! read them through here.
+//! The `[start]` keys of the look layer: the Start hotkey and the screen it
+//! opens Start on, whether drags outside edit mode do nothing, and the chips
+//! on Start's band. Both files read them through here.
 
 // -- Crate Imports --
 use super::look_keys::{KEY_BAND, KEY_HOTKEY, KEY_LOCK_LAYOUT, LayerSource, LookLayer};
 use crate::config::diagnostic::{Diagnostic, DiagnosticKind};
 use crate::config::ini::IniSection;
+use crate::config::screens::{HotkeyScreen, KEY_HOTKEY_SCREEN};
 use crate::config::start::HotkeySetting;
 use crate::config::values::{parse_bool, read_value, report_unknown_keys};
 
-const START_KEYS: &[&str] = &[KEY_HOTKEY, KEY_LOCK_LAYOUT, KEY_BAND];
+const START_KEYS: &[&str] = &[KEY_HOTKEY, KEY_HOTKEY_SCREEN, KEY_LOCK_LAYOUT, KEY_BAND];
 
 /// The built-in actions the default band holds, in order.
 const DEFAULT_BAND: [&str; 4] = ["lock", "show_desktop", "snip", "settings"];
@@ -146,6 +147,18 @@ pub(in crate::config) fn read_start_section(
         diagnostics,
     )
     .map(|(hotkey, _)| hotkey);
+    let fallback = match source {
+        LayerSource::ConfigFile => "settings.ini or active_window",
+        LayerSource::SettingsFile => "active_window",
+    };
+    layer.start_hotkey_screen = read_value(
+        section,
+        KEY_HOTKEY_SCREEN,
+        HotkeyScreen::parse,
+        fallback,
+        diagnostics,
+    )
+    .map(|(screen, _)| screen);
     let fallback = match source {
         LayerSource::ConfigFile => "settings.ini or off",
         LayerSource::SettingsFile => "off",

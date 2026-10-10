@@ -105,6 +105,8 @@ impl AppState {
 
     /// Windows changed: read each marked one again.
     pub(super) fn on_windows_changed(&mut self) {
+        // The window in front may have come to, or left, a fullscreen screen.
+        self.follow_fullscreen();
         let changes = take_window_changes();
         if changes.overflowed {
             self.reconcile_windows();

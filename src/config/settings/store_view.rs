@@ -11,6 +11,7 @@ use crate::config::look::{
     LayerSource, LookLayer, read_clock_section, read_colors_section, read_look_section,
     read_monitoring_section, read_region_section, read_start_section,
 };
+use crate::config::screens::read_screens_section;
 use crate::config::values::report_unknown_keys;
 use crate::config::windows::read_window_list_section;
 
@@ -50,6 +51,9 @@ pub(super) fn read_view(document: &IniDocument, diagnostics: &mut Vec<Diagnostic
             }
             SettingsSection::Region => {
                 read_region_section(section, LayerSource::SettingsFile, &mut look, diagnostics);
+            }
+            SettingsSection::Screens => {
+                read_screens_section(section, LayerSource::SettingsFile, &mut look, diagnostics);
             }
             SettingsSection::Monitoring => {
                 read_monitoring_section(section, LayerSource::SettingsFile, &mut look, diagnostics);

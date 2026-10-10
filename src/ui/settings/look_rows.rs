@@ -122,6 +122,12 @@ pub(super) const BAR: &[RowSpec] = &[
         ON_OFF,
     ),
     row(
+        RowId::WindowScope,
+        copy::WINDOW_SCOPE,
+        Some(SettingKey::WindowScope),
+        Control::Radio(copy::WINDOW_SCOPE_CHOICES),
+    ),
+    row(
         RowId::WideExpand,
         copy::WIDE_EXPAND,
         Some(SettingKey::WindowExpand),

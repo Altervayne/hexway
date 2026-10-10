@@ -8,7 +8,8 @@ use super::copy::{self, RowCopy};
 use super::look_rows::{APPEARANCE, BAR};
 use super::other_rows::{ABOUT, HIVES, KEYBOARD, SETUP, START};
 use super::pages::Page;
-use crate::config::{Detail, SettingKey};
+use super::screen_rows::SCREENS;
+use crate::config::{BarModule, Detail, SettingKey};
 use crate::locale::TextKey;
 
 /// A row of the settings app.
@@ -52,6 +53,31 @@ pub(in crate::ui) enum RowId {
     Language,
     /// The page's own "Reset ... to defaults" row.
     ResetPage(Page),
+    ScreenMap,
+    ScreenBar,
+    ScreenEdge,
+    ScreenThickness,
+    ScreenWidth,
+    ScreenForm,
+    ScreenContent,
+    /// A module's switch on a custom bar.
+    ScreenModule(BarModule),
+    ScreenWindows,
+    EdgeEverywhere,
+    NewScreens,
+    NotConnected,
+    ScreenVisibility,
+    RevealDelay,
+    HideDelay,
+    HiddenLook,
+    CorridorOnLine,
+    AttentionReveal,
+    /// Which windows every bar lists, unless a screen chooses its own.
+    WindowScope,
+    IslandsReveal,
+    KeepStatusVisible,
+    HotkeyScreen,
+    Fullscreen,
 }
 
 /// What a row draws as its control.
@@ -77,6 +103,14 @@ pub(in crate::ui) enum Control {
     Confirm(TextKey),
     /// The languages, Windows' first: one per line.
     Languages,
+    /// One of these, one per line.
+    Radio(&'static [TextKey]),
+    /// The connected screens, each with its bar, and Identify.
+    ScreenMap,
+    /// Four edges round a screen.
+    EdgeCross,
+    /// Nothing: the label and help say it all.
+    Note,
 }
 
 /// One row's description.
@@ -121,6 +155,7 @@ pub(super) const STYLES: Control = Control::Segmented(copy::STYLE_CHOICES);
 pub(in crate::ui) fn page_rows(page: Page) -> &'static [RowSpec] {
     match page {
         Page::Appearance => APPEARANCE,
+        Page::Screens => SCREENS,
         Page::Bar => BAR,
         Page::Start => START,
         Page::Hives => HIVES,

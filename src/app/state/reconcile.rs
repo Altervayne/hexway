@@ -10,9 +10,10 @@ use super::AppState;
 use super::bar_instance::BarInstance;
 use super::bar_plan::{BarFate, ExistingBar, plan_bars};
 use super::bar_spec::BarSpec;
+use super::screens::KnownScreen;
 use super::topology::is_render_failure;
 use crate::config::EffectiveBar;
-use crate::platform::{Monitor, enumerate_monitors};
+use crate::platform::enumerate_monitors;
 
 /// What asked for a reconcile.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -36,7 +37,8 @@ impl AppState {
         if self.topology_settling || self.render_device_lost {
             self.reconcile_owed = true;
             if let Ok(monitors) = enumerate_monitors() {
-                self.refresh_settings(&monitors);
+                let known = self.known_screens(&monitors);
+                self.refresh_settings(&known);
             }
             if !self.render_device_lost {
                 for bar_instance in &self.bars {
@@ -52,16 +54,18 @@ impl AppState {
         self.refresh_settings_window();
     }
 
-    /// Resolve the settings against `monitors`, respawning the metrics worker
+    /// Resolve the settings against `screens`, respawning the metrics worker
     /// when its interval changed. Returns whether the look changed.
-    fn refresh_settings(&mut self, monitors: &[Monitor]) -> bool {
+    fn refresh_settings(&mut self, screens: &[KnownScreen]) -> bool {
         let previous_interval = self.settings.effective.monitoring.sample_interval;
+        let previous_net = self.settings.net;
         let look_changed = self
             .settings
-            .resolve(monitors, self.default_bar_monitor.as_deref());
+            .resolve(screens, self.main_screen.as_ref(), self.start_hotkey_held());
         if self.settings.effective.monitoring.sample_interval != previous_interval {
             self.respawn_metrics_worker();
         }
+        self.say_start_net(previous_net);
         look_changed
     }
 }
@@ -93,7 +97,8 @@ impl AppState {
                 return;
             }
         };
-        let look_changed = self.refresh_settings(&monitors);
+        let screens = self.known_screens(&monitors);
+        let look_changed = self.refresh_settings(&screens);
 
         let plan = {
             let existing: Vec<ExistingBar> = self
@@ -101,9 +106,10 @@ impl AppState {
                 .iter()
                 .map(|bar_instance| ExistingBar {
                     monitor_device_name: &bar_instance.monitor_device_name,
+                    clues: &bar_instance.screen_clues,
                 })
                 .collect();
-            plan_bars(&existing, &monitors, &self.settings.effective.bars)
+            plan_bars(&existing, &screens, &self.settings.effective.bars)
         };
 
         let mut survivors = Vec::with_capacity(self.bars.len());
@@ -139,7 +145,8 @@ impl AppState {
                 // change, or it only resizes the surface and leaves the bar off
                 // its reservation.
                 let dpi = bar_instance.handle.dpi();
-                if let Err(error) = bar_instance.reassert_at(monitors[*monitor_index].bounds, dpi) {
+                let bounds = screens[*monitor_index].monitor.bounds;
+                if let Err(error) = bar_instance.reassert_at(bounds, dpi) {
                     self.note_render_failure("surface resize failed", &error);
                 }
             }
@@ -164,10 +171,13 @@ impl AppState {
                 self.reconcile_owed = true;
                 continue;
             }
-            self.add_bar(&monitors[bar.screen_index], &bar);
+            self.add_bar(&screens[bar.screen_index], &bar);
         }
+        self.follow_pop_outs();
         // New bars, and new window list settings, need their lists.
         self.refresh_window_lists();
+        self.follow_notice_bars();
+        self.offer_new_screen_notice();
         // A re-dock re-fits a maximized settings window while the reconcile
         // waits on the shell, and that size change was dropped.
         self.sync_settings_window();
@@ -178,9 +188,9 @@ impl AppState {
     /// reported and skipped: the other bars stay up. A render failure goes to
     /// the device-lost check, and the bar is owed to the reconcile that follows
     /// a recovery.
-    fn add_bar(&mut self, monitor: &Monitor, bar: &EffectiveBar) {
+    fn add_bar(&mut self, screen: &KnownScreen, bar: &EffectiveBar) {
         let spec = BarSpec::from_effective(bar, &self.settings.effective.look);
-        match BarInstance::new(&self.render_device, monitor, spec, self.catalog()) {
+        match BarInstance::new(&self.render_device, screen, spec, self.catalog()) {
             Ok(bar_instance) => {
                 self.bars.push(bar_instance);
                 self.draw_bar_now(self.bars.len() - 1);
@@ -191,7 +201,7 @@ impl AppState {
             }
             Err(error) => eprintln!(
                 "hexway: bar for {} could not be built: {error}",
-                monitor.device_name
+                screen.monitor.device_name
             ),
         }
     }
@@ -204,10 +214,21 @@ impl AppState {
             return;
         }
         let bar_instance = &mut self.bars[index];
+        // A hidden popped-out bar draws when it next shows.
+        if bar_instance.pop.as_ref().is_some_and(|pop| pop.is_hidden()) {
+            bar_instance.repaint_owed = true;
+            return;
+        }
         match bar_instance.draw(&self.render_device, &self.settings.palette, self.motion_scale) {
             Ok(()) if !bar_instance.shown => {
                 bar_instance.window.show();
                 bar_instance.shown = true;
+            }
+            // Islands that grew or shrank take the pointer where they now are,
+            // and an island that came or went hides as the others do.
+            Ok(()) if bar_instance.pop.is_some() => {
+                self.follow_island_layers(index);
+                self.apply_pop_region(index);
             }
             Ok(()) => {}
             Err(error) => self.note_render_failure("frame draw failed", &error),

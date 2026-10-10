@@ -66,9 +66,11 @@ pub enum MenuAction {
     /// A hive card's: open the installed app of the closed member whose key
     /// within the hive is this.
     OpenMember(u64),
-    /// The bar's menu: Task Manager, and Hexway's settings.
+    /// The bar's menu: Task Manager, Hexway's settings, and moving the bar
+    /// to another edge by dragging it.
     OpenTaskManager,
     OpenHexwaySettings,
+    MoveBar,
     /// The capture panel's and the naming popover's own buttons.
     CreateHive,
     Done,

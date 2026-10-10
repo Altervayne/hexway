@@ -19,6 +19,8 @@ pub(in crate::ui) enum ButtonKind {
     /// Plain, with its outline and label in the critical colour: the button
     /// that ends something.
     Critical,
+    /// Filled with the accent: the one choice a moment asks for.
+    Accent,
 }
 
 /// One button's state.
@@ -76,6 +78,16 @@ pub(in crate::ui) fn draw_button(
                     (palette.stroke_strong, palette.text_primary)
                 };
                 (fill, outline, ink, TextStyle::Caption)
+            }
+            ButtonKind::Accent => {
+                let fill = if state.pressed {
+                    palette.accent_pressed
+                } else if state.hovered {
+                    palette.accent_hover
+                } else {
+                    palette.accent
+                };
+                (fill, fill, palette.on_accent, TextStyle::CaptionStrong)
             }
         }
     };

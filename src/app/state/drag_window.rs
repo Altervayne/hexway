@@ -3,7 +3,8 @@
 //! zones 24 DIP outside Start still show it. It is created once, hidden, and
 //! follows Start's lifted tile after every input: drawn again only when what
 //! it shows changes (its size, outside or over a merge target), otherwise
-//! just moved, with no paint.
+//! just moved, with no paint. Move bar borrows it for the bar's ghost, which
+//! never overlaps a lifted tile: a press on a bar closes Start first.
 
 // -- Crate Imports --
 use super::AppState;
@@ -12,8 +13,8 @@ use crate::platform::{
     Monitor, PhysicalSize, ScreenRectangle, Window, WindowHandle, create_drag_window,
 };
 use crate::render::{
-    Color, DpiScale, LogicalPoint, MotionScale, Presence, RenderDevice, SurfaceOpacity,
-    WindowSurface,
+    Color, DpiScale, Error as RenderError, LogicalPoint, MotionScale, Presence, RenderContext,
+    RenderDevice, SurfaceOpacity, WindowSurface,
 };
 use crate::ui::{LIFT_MARGIN, Rendition};
 
@@ -65,6 +66,37 @@ impl DragWindow {
     /// Forget what it shows: a rebuilt surface draws again.
     pub(super) fn forget(&mut self) {
         self.shown = None;
+    }
+
+    /// Show `paint`'s frame filling `placement` on a screen at `dpi`, as a
+    /// moving bar's ghost.
+    pub(super) fn show_ghost(
+        &mut self,
+        render_device: &RenderDevice,
+        placement: ScreenRectangle,
+        dpi: u32,
+        paint: impl FnOnce(&mut RenderContext<'_>) -> Result<(), RenderError>,
+    ) -> Result<(), RenderError> {
+        self.shown = None;
+        self.handle.move_to(placement);
+        let size = PhysicalSize {
+            width: placement.width().max(1) as u32,
+            height: placement.height().max(1) as u32,
+        };
+        self.surface.resize(size, dpi)?;
+        self.surface
+            .set_presence(Presence::Rest(1.0), MotionScale::Off)?;
+        self.surface.draw(render_device, Color::TRANSPARENT, paint)?;
+        self.window.show();
+        Ok(())
+    }
+
+    /// Hide the ghost.
+    pub(super) fn hide_ghost(&mut self) -> Result<(), RenderError> {
+        self.window.hide();
+        self.surface
+            .set_presence(Presence::Hidden, MotionScale::Off)?;
+        self.surface.commit()
     }
 }
 

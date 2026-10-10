@@ -42,6 +42,9 @@ pub(super) struct WindowState {
     /// While set, every key reaches the window as a raw chord and none
     /// types, opens a menu or closes it: a shortcut being recorded.
     pub(super) key_capture: bool,
+    /// Whether a bar sits below other windows for a fullscreen window on its
+    /// screen.
+    pub(super) stepped_aside: bool,
 }
 
 /// Allocate the per-window state and store its pointer in `GWLP_USERDATA`.
@@ -56,6 +59,7 @@ pub(super) fn attach_window_state(window: HWND, role: WindowRole) {
         caption: None,
         minimum_size: None,
         key_capture: false,
+        stepped_aside: false,
     });
     let state_pointer = Box::into_raw(state);
     // SAFETY: a valid handle; we store the box pointer the procedure reads back.

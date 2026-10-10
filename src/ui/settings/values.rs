@@ -7,8 +7,9 @@ use super::copy;
 use super::model::SettingsModel;
 use super::rows::{Control, RowId, spec_of};
 use crate::config::{
-    BarForm, BarStyle, BarWidth, Details, Edit, HiveMode, LookPreset, MotionSetting, WindowButtons,
-    WindowExpand, WindowGrouping,
+    BarForm, BarStyle, BarWidth, Details, Edit, HiveMode, HotkeyScreen, LookPreset, MotionSetting,
+    NewScreens,
+    WindowButtons, WindowExpand, WindowGrouping, WindowScope,
 };
 use crate::locale::TextKey;
 use crate::ui::copy::Phrase;
@@ -32,6 +33,17 @@ const EXPANDS: [WindowExpand; 3] = [
     WindowExpand::Never,
 ];
 const STYLES: [BarStyle; 2] = [BarStyle::Premium, BarStyle::Console];
+/// The general window list scope's options, in the row's order.
+pub(in crate::ui) const WINDOW_SCOPES: [WindowScope; 3] = [
+    WindowScope::ThisScreen,
+    WindowScope::AllScreens,
+    WindowScope::MainAndThis,
+];
+const HOTKEY_SCREENS: [HotkeyScreen; 3] = [
+    HotkeyScreen::ActiveWindow,
+    HotkeyScreen::Pointer,
+    HotkeyScreen::Main,
+];
 
 fn position<Value: PartialEq>(values: &[Value], value: &Value) -> Option<usize> {
     values.iter().position(|candidate| candidate == value)
@@ -79,6 +91,12 @@ pub(in crate::ui) fn chosen_option(model: &SettingsModel, id: RowId) -> Option<u
             &settings.hives.default_mode,
         ),
         RowId::Language => super::language_row::chosen_language(model),
+        RowId::NewScreens => position(
+            &[NewScreens::Secondary, NewScreens::Nothing],
+            &settings.new_screens,
+        ),
+        RowId::HotkeyScreen => position(&HOTKEY_SCREENS, &settings.hotkey_screen),
+        RowId::WindowScope => position(&WINDOW_SCOPES, &window_list.scope),
         _ => None,
     }
 }
@@ -95,7 +113,7 @@ pub(in crate::ui) fn option_edits(
         return None;
     }
     let spec = spec_of(id)?;
-    let Control::Segmented(labels) = spec.control else {
+    let (Control::Segmented(labels) | Control::Radio(labels)) = spec.control else {
         return None;
     };
     let label = choice_step(spec.step?).with_copy("choice", *labels.get(index)?);
@@ -125,6 +143,11 @@ pub(in crate::ui) fn option_edits(
         RowId::HiveMode => vec![Edit::HiveMode(
             *[HiveMode::OnlyThis, HiveMode::OnTop].get(index)?,
         )],
+        RowId::NewScreens => vec![Edit::NewScreens(
+            *[NewScreens::Secondary, NewScreens::Nothing].get(index)?,
+        )],
+        RowId::HotkeyScreen => vec![Edit::HotkeyScreen(*HOTKEY_SCREENS.get(index)?)],
+        RowId::WindowScope => vec![Edit::WindowScope(*WINDOW_SCOPES.get(index)?)],
         _ => return None,
     };
     Some((edits, label))

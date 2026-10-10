@@ -1,14 +1,19 @@
 //! A list row's lines: every `config.ini` lock with the line that sets it,
-//! or every folder Hexway uses, each with its Open.
+//! every folder Hexway uses, each with its Open, or every screen remembered
+//! while it is not connected, each with its Forget.
 
 // -- Crate Imports --
 use super::SettingsView;
 use super::control_size::LINE_ROW;
 use super::copy;
 use super::layout::RowLayout;
+use super::model::RememberedScreen;
 use super::row_controls::RowButton;
 use super::rows::RowId;
+use super::screen_values::profile_name;
 use super::target::Target;
+use crate::config::{BarProfile, DockEdge};
+use crate::locale::Catalog;
 use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, LogicalRect, RenderContext, TextAlignment, TextStyle};
 use crate::ui::controls::{ButtonKind, button_width};
@@ -26,6 +31,15 @@ impl SettingsView {
         let catalog = self.catalog;
         let open = catalog.text(copy::OPEN);
         let lines: Vec<(String, String, &str)> = match id {
+            RowId::NotConnected => self
+                .model
+                .remembered
+                .iter()
+                .map(|screen| {
+                    let forget = catalog.text(copy::FORGET);
+                    (remembered_line(screen, catalog), String::new(), forget)
+                })
+                .collect(),
             RowId::Locks => self
                 .model
                 .settings
@@ -119,4 +133,21 @@ impl SettingsView {
         }
         Ok(())
     }
+}
+
+/// A remembered screen's line: its name, its content and its edge.
+fn remembered_line(screen: &RememberedScreen, catalog: &Catalog) -> String {
+    let name = screen
+        .name
+        .clone()
+        .unwrap_or_else(|| catalog.text(copy::SOME_SCREEN).to_owned());
+    let content = catalog.text(profile_name(screen.profile.unwrap_or(BarProfile::Secondary)));
+    let edge = match screen.edge.unwrap_or(DockEdge::DEFAULT) {
+        DockEdge::Top => copy::EDGES_IN_SENTENCE[0],
+        DockEdge::Bottom => copy::EDGES_IN_SENTENCE[1],
+        DockEdge::Left => copy::EDGES_IN_SENTENCE[2],
+        DockEdge::Right => copy::EDGES_IN_SENTENCE[3],
+    };
+    let edge = catalog.text(edge);
+    catalog.fill(copy::REMEMBERED, [&name, content, edge])
 }

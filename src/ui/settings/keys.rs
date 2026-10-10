@@ -16,7 +16,6 @@ use super::outcome::{SettingsAction, SettingsOutcome};
 use super::pages::Page;
 use super::rows::RowId;
 use super::target::Target;
-use super::values::chosen_option;
 use crate::ui::start::{StartKey, StartKeyEvent, StartModifiers};
 
 impl SettingsView {
@@ -145,6 +144,9 @@ impl SettingsView {
     /// Esc: close the band's menu, the confirm, or clear the search, the
     /// innermost first.
     fn escape(&mut self) -> SettingsOutcome {
+        if self.status.as_ref().is_some_and(|status| status.guard.is_some()) {
+            return SettingsOutcome::action(SettingsAction::RevertChange);
+        }
         if self.band_menu {
             self.band_menu = false;
         } else if let Some((row, _)) = self.confirm.take() {
@@ -163,6 +165,7 @@ impl SettingsView {
     /// moves it).
     fn vertical_key(&mut self, down: bool, modifiers: StartModifiers) -> SettingsOutcome {
         match self.focus {
+            Some(Target::MapScreen(_)) => self.map_arrow(down),
             Some(Target::Nav(page)) => {
                 let index = Page::ALL
                     .iter()
@@ -225,6 +228,9 @@ impl SettingsView {
 
     /// Left or Right: the option beside the chosen one, applied at once.
     fn horizontal_key(&mut self, right: bool, now: Instant) -> SettingsOutcome {
+        if let Some(Target::MapScreen(_)) = self.focus {
+            return self.map_arrow(right);
+        }
         let Some(Target::Segment(row, _)) = self.focus else {
             return SettingsOutcome::unchanged();
         };
@@ -235,7 +241,7 @@ impl SettingsView {
                 |(_, target)| matches!(target, Target::Segment(candidate, _) if *candidate == row),
             )
             .count();
-        let current = chosen_option(&self.model, row).unwrap_or(0);
+        let current = self.chosen(row).unwrap_or(0);
         let next = if right {
             (current + 1).min(count.saturating_sub(1))
         } else {

@@ -12,6 +12,7 @@ use crate::ui::glyphs::{glyph_edit, glyph_set, glyph_settings};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Page {
     Appearance,
+    Screens,
     Bar,
     Start,
     Hives,
@@ -22,8 +23,9 @@ pub enum Page {
 
 impl Page {
     /// Every page, in rail order; About last.
-    pub const ALL: [Page; 7] = [
+    pub const ALL: [Page; 8] = [
         Page::Appearance,
+        Page::Screens,
         Page::Bar,
         Page::Start,
         Page::Hives,
@@ -35,6 +37,7 @@ impl Page {
     pub fn name(self) -> TextKey {
         match self {
             Page::Appearance => copy::PAGE_APPEARANCE,
+            Page::Screens => copy::PAGE_SCREENS,
             Page::Bar => copy::PAGE_BAR,
             Page::Start => copy::PAGE_START,
             Page::Hives => copy::PAGE_HIVES,
@@ -47,6 +50,7 @@ impl Page {
     pub(in crate::ui) fn glyph(self) -> &'static Glyph {
         match self {
             Page::Appearance => &glyph_edit::PENCIL,
+            Page::Screens => &glyph_set::DESKTOP,
             Page::Bar => &glyph_settings::WINDOW,
             Page::Start => &glyph_set::APPS,
             Page::Hives => &glyph_settings::HONEYCOMB,

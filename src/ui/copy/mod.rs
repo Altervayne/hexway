@@ -28,7 +28,7 @@ pub use key_names::{
 };
 pub use menu_names::{
     ADMINISTRATOR_ONLY_WINDOW, ADMINISTRATOR_SOME, CLOSE_ALL, CLOSE_ALL_QUESTION, CLOSE_WINDOW,
-    HEXWAY_SETTINGS, PIN_TO_BAR, PIN_TO_START, TASK_MANAGER, UNPIN_FROM_BAR,
+    HEXWAY_SETTINGS, MOVE_BAR, PIN_TO_BAR, PIN_TO_START, TASK_MANAGER, UNPIN_FROM_BAR,
 };
 pub use phrase::Phrase;
 pub use run_words::{command_line, describe_run, seconds_phrase, seconds_text};

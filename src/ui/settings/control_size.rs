@@ -3,10 +3,16 @@
 //! it. A list, the band and an open inline confirm always go under.
 
 // -- Crate Imports --
+use super::radio_lines::{option_height, option_lines};
 use super::copy;
 use super::model::SettingsModel;
+use super::edge_cross::{CROSS_HEIGHT, cross_width};
 use super::row_extras::ACCENTS;
 use super::rows::{Control, RowId, RowSpec};
+use super::screen_map_draw::{MAP_GAP, MAP_HEIGHT};
+use super::screen_text::option_names;
+use super::screen_values::edge_name;
+use crate::config::DockEdge;
 use super::values::custom_thickness;
 use crate::locale::Catalog;
 use crate::render::TextStyle;
@@ -143,9 +149,9 @@ pub(in crate::ui) fn control_size(
     };
     match spec.control {
         Control::Segmented(labels) => {
-            let widths: Vec<f32> = labels
+            let widths: Vec<f32> = option_names(model, spec.id, labels, catalog)
                 .iter()
-                .map(|label| measure(catalog.text(*label), TextStyle::Body))
+                .map(|name| measure(name, TextStyle::Body))
                 .collect();
             let field = if spec.id == RowId::Thickness && custom_thickness(model).is_some() {
                 8.0 + THICKNESS_FIELD_WIDTH + unit_width(measure, catalog)
@@ -179,10 +185,26 @@ pub(in crate::ui) fn control_size(
             wide(model.band.len() as f32 * BAND_ROW + 8.0 + BUTTON_HEIGHT + menu)
         }
         Control::Button(label) => size(button(label, false), BUTTON_HEIGHT),
+        Control::Note => size(0.0, 0.0),
         Control::Lines => wide(line_count(model, spec.id).max(1) as f32 * LINE_ROW),
         Control::Confirm(_) if confirming => wide(20.0 + 8.0 + BUTTON_HEIGHT),
         Control::Confirm(label) => size(button(label, false), BUTTON_HEIGHT),
         Control::Languages => wide(language_count() as f32 * LINE_ROW),
+        Control::Radio(labels) => {
+            let body = |text: &str| measure(text, TextStyle::Body);
+            let height = option_names(model, spec.id, labels, catalog)
+                .iter()
+                .map(|name| option_height(option_lines(&body, name, room).len()))
+                .sum();
+            wide(height)
+        }
+        Control::ScreenMap => wide(MAP_HEIGHT + MAP_GAP + BUTTON_HEIGHT),
+        Control::EdgeCross => {
+            let measure = |text: &str| measure(text, TextStyle::Caption);
+            let side = |edge| catalog.text(edge_name(edge));
+            let width = cross_width(&measure, side(DockEdge::Left), side(DockEdge::Right));
+            size(width, CROSS_HEIGHT)
+        }
     }
 }
 
@@ -196,6 +218,7 @@ pub(in crate::ui) fn line_count(model: &SettingsModel, id: RowId) -> usize {
     match id {
         RowId::Locks => model.settings.locks().len(),
         RowId::Folders => model.folders.len(),
+        RowId::NotConnected => model.remembered.len(),
         _ => 0,
     }
 }

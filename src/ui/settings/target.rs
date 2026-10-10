@@ -3,6 +3,7 @@
 
 // -- Crate Imports --
 use super::outcome::CaptionCommand;
+use crate::config::DockEdge;
 use super::pages::Page;
 use super::rows::RowId;
 
@@ -26,6 +27,13 @@ pub(in crate::ui) enum Target {
     Reset(RowId),
     /// "Open" on a row's lock note: `config.ini` in the person's editor.
     LockOpen(RowId),
+    /// The action ending a general row's note on the screens that keep their
+    /// own value: the Screens page, the first such screen selected.
+    GoToScreens(RowId),
+    /// The band over the selected screen's rows, which answers nothing but
+    /// keeps a click from the rows under it, and its action back to the map.
+    Scope,
+    ScopeChange,
     Button(RowId),
     HotkeyChange(RowId),
     HotkeyClear(RowId),
@@ -47,6 +55,15 @@ pub(in crate::ui) enum Target {
     /// The status line's action.
     StatusAction,
     Scrollbar,
+    /// A screen of the map, by its place in the model, and an edge of it.
+    MapScreen(usize),
+    MapEdge(usize, DockEdge),
+    Identify,
+    /// An edge of the selected screen's cross.
+    Edge(DockEdge),
+    /// The status line's Keep and Revert while a change waits to be kept.
+    GuardKeep,
+    GuardRevert,
 }
 
 impl Target {
@@ -54,7 +71,7 @@ impl Target {
     pub(in crate::ui) fn takes_focus(self) -> bool {
         !matches!(
             self,
-            Target::Caption(_) | Target::Undo | Target::Redo | Target::Scrollbar
+            Target::Caption(_) | Target::Undo | Target::Redo | Target::Scrollbar | Target::Scope
         )
     }
 }

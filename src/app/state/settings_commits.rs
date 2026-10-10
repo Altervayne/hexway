@@ -3,13 +3,16 @@
 //! moment joins the step before it, so a burst of clicks is one Undo. Undo
 //! and Redo walk the history with compare-and-set: a key changed since by
 //! hand, by Start or by the bar is skipped and said, never clobbered. A step
-//! the history cannot hold is said too, rather than silently lost.
+//! the history cannot hold is said too, rather than silently lost. Every
+//! change and every walk is weighed for what it does to Start's reach first
+//! (see `screens::guard`).
 
 // -- Std Imports --
 use std::time::Instant;
 
 // -- Crate Imports --
 use super::AppState;
+use super::screens::{GuardMark, Verdict, walk_ends_guard};
 use super::settings_window::{LastStep, joins};
 use crate::config::{Amended, BackupPin, History, Step, StepDirection, StoreOperation, plan_step};
 use crate::ui::StepRow;
@@ -17,13 +20,25 @@ use crate::ui::copy::Phrase;
 use crate::ui::settings_copy::{self as copy, edit_refusal_reason};
 
 impl AppState {
+    /// Commit a change named `label`, weighed first for what it does to
+    /// Start's reach (see `screens::guard`). Returns the serial of the step
+    /// the change is part of, or `None` when it was refused, too large to
+    /// undo, or changed nothing.
+    pub(super) fn commit_settings_change(
+        &mut self,
+        label: Phrase,
+        operations: Vec<StoreOperation>,
+        coalesce: Option<StepRow>,
+        pin: Option<BackupPin>,
+    ) -> Option<u64> {
+        self.commit_checked(label, operations, coalesce, pin, None)
+    }
+
     /// Commit a change named `label`, apply it, and record it as a step of
     /// the settings history, joining the step before it when the `coalesce`
     /// row changed a moment ago. Any older status line loses its Undo, which
-    /// would walk back something else now. Returns the serial of the step the
-    /// change is part of, or `None` when it was refused, too large to undo, or
-    /// changed nothing.
-    pub(super) fn commit_settings_change(
+    /// would walk back something else now. Returns as `commit_settings_change`.
+    pub(super) fn commit_step(
         &mut self,
         label: Phrase,
         operations: Vec<StoreOperation>,
@@ -90,13 +105,13 @@ impl AppState {
     /// Undo (`undo`) or redo the newest step of the settings history.
     pub(super) fn walk_settings_history(&mut self, undo: bool) {
         let history = &mut self.settings_app.history;
-        let step = if undo {
-            history.take_undo()
+        let (id, step) = if undo {
+            (history.newest_undo_id(), history.take_undo())
         } else {
-            history.take_redo()
+            (history.newest_redo_id(), history.take_redo())
         };
-        if let Some(step) = step {
-            self.walk_settings_step(step, undo);
+        if let (Some(id), Some(step)) = (id, step) {
+            self.walk_settings_step(step, id, undo);
         }
     }
 
@@ -104,14 +119,17 @@ impl AppState {
     /// while it is still the newest, so a change made since is never undone
     /// in its place.
     pub(super) fn undo_settings_step(&mut self, serial: u64) {
-        match self.settings_app.history.take_undo_of(serial) {
-            Some(step) => self.walk_settings_step(step, true),
-            None => self.announce_in_settings(Phrase::new(copy::NOT_UNDONE_CHANGED_SINCE), None),
+        let id = self.settings_app.history.id_of(serial);
+        match (id, self.settings_app.history.take_undo_of(serial)) {
+            (Some(id), Some(step)) => self.walk_settings_step(step, id, true),
+            _ => self.announce_in_settings(Phrase::new(copy::NOT_UNDONE_CHANGED_SINCE), None),
         }
     }
 
-    /// Walk `step`, taken off the history, back (`undo`) or forward.
-    fn walk_settings_step(&mut self, step: Step<Phrase>, undo: bool) {
+    /// Walk `step`, taken off the history, back (`undo`) or forward. Walking
+    /// the change on trial back ends its wait; any other walk is weighed like
+    /// a change, and one refused puts the step back where it was.
+    fn walk_settings_step(&mut self, step: Step<Phrase>, id: u64, undo: bool) {
         self.settings_app.last_step = None;
         let direction = if undo {
             StepDirection::Undo
@@ -119,7 +137,33 @@ impl AppState {
             StepDirection::Redo
         };
         let plan = plan_step(&step, self.settings.session.store(), direction);
+        let ends_guard = self
+            .screens
+            .guard_mark()
+            .is_some_and(|mark| walk_ends_guard(mark, id, undo));
+        let verdict = if ends_guard {
+            self.end_guard();
+            Verdict::Apply
+        } else {
+            self.weigh(self.settings.session.store(), &plan.operations)
+        };
+        let refused = match verdict {
+            Verdict::Apply => false,
+            Verdict::Guard => !self.start_countdown(),
+            Verdict::RefuseNowhere | Verdict::RefuseUntilKept => true,
+        };
+        if refused {
+            if undo {
+                self.settings_app.history.redone(step);
+            } else {
+                self.settings_app.history.undone(step);
+            }
+            self.refuse_change(verdict);
+            self.refresh_settings_window();
+            return;
+        }
         let walked = if undo { copy::UNDID } else { copy::REDID };
+        let kept = (verdict == Verdict::Guard).then(|| step.clone());
         let mut line = Phrase::new(walked).with_phrase("step", step.label.clone());
         if undo {
             self.settings_app.history.undone(step);
@@ -136,18 +180,24 @@ impl AppState {
         if locked {
             line = then(line, Phrase::new(copy::STILL_SET_BY_CONFIG));
         }
+        let guarded = verdict == Verdict::Guard;
         if !plan.operations.is_empty() {
-            match self
+            self.screens.guard_pending = guarded;
+            let committed = self
                 .settings
                 .session
-                .commit_operations(&plan.operations, None)
-            {
+                .commit_operations(&plan.operations, None);
+            match committed {
                 Ok(committed) => self.hand_to_writer(committed),
                 Err(refused) => {
                     let reason = edit_refusal_reason(&refused);
                     line = Phrase::new(copy::NOT_WALKED_BACK).with_phrase("reason", reason);
                 }
             }
+            self.screens.guard_pending = false;
+        }
+        if let Some(step) = kept {
+            self.start_guard(GuardMark { id, forward: !undo }, step, None);
         }
         self.apply_settings_change();
         self.announce_in_settings(line, None);
@@ -180,28 +230,4 @@ fn then(first: Phrase, next: Phrase) -> Phrase {
     Phrase::new(copy::THEN)
         .with_phrase("first", first)
         .with_phrase("next", next)
-}
-
-/// The Undo a commit's status line offers: the step it recorded, when it
-/// asks to be announced. A refused change, one too large to undo, or one
-/// that changed nothing offers none, so no line says "Done" with an Undo
-/// that would walk back something else.
-pub(super) fn offered_undo(recorded: Option<u64>, announce: bool) -> Option<u64> {
-    recorded.filter(|_| announce)
-}
-
-// #########
-// # Tests #
-// #########
-
-#[cfg(test)]
-mod tests {
-    use super::offered_undo;
-
-    #[test]
-    fn only_a_recorded_announced_step_offers_an_undo() {
-        assert_eq!(offered_undo(Some(3), true), Some(3));
-        assert_eq!(offered_undo(Some(3), false), None);
-        assert_eq!(offered_undo(None, true), None, "refused or changed nothing");
-    }
 }

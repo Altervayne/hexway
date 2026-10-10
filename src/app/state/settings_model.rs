@@ -69,6 +69,7 @@ impl AppState {
             .map(|refusal| {
                 Phrase::new(CANNOT_SAVE).with_phrase("reason", save_refusal_reason(&refusal))
             });
+        let (screens, remembered) = self.screen_lines();
         SettingsModel {
             settings: effective.clone(),
             away_from_default: effective.away_from_default(),
@@ -97,6 +98,8 @@ impl AppState {
                 .map(|bar| bar.monitor_device_name.clone())
                 .collect(),
             windows_language: self.language.windows_choice_name(),
+            screens,
+            remembered,
         }
     }
 

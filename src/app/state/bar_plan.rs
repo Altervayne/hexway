@@ -1,13 +1,16 @@
-//! Which bars the connected monitors should have: a pure plan from the bars that
-//! exist, the monitors connected now, and the bars the settings resolve to. A
-//! bar is its screen, so a bar whose screen still wants one is kept with its new
-//! keys, whatever its edge was; only a screen that lost its bar or its monitor
-//! drops one. Startup plans from no bars, so startup, a display change, and a
-//! settings change share one path.
+//! Which bars the connected screens should have: a pure plan from the bars that
+//! exist, the screens connected now, and the bars the settings resolve to. A
+//! bar is its screen, so a bar whose screen still wants one is kept with its
+//! new keys, whatever its edge was; only a screen that lost its bar or its
+//! monitor drops one. A bar never moves to another physical screen: when the
+//! device name it was built for now names another monitor (a dock renumbered
+//! them), it is removed and a new one is built on its own screen. Startup
+//! plans from no bars, so startup, a display change, and a settings change
+//! share one path.
 
 // -- Crate Imports --
-use crate::config::EffectiveBar;
-use crate::platform::Monitor;
+use super::screens::KnownScreen;
+use crate::config::{ConnectedScreen, EffectiveBar};
 
 // ############
 // # Bar plan #
@@ -16,6 +19,8 @@ use crate::platform::Monitor;
 /// An existing bar, as the plan sees it.
 pub(super) struct ExistingBar<'bar> {
     pub(super) monitor_device_name: &'bar str,
+    /// The clues of the screen it was built on.
+    pub(super) clues: &'bar ConnectedScreen,
 }
 
 /// What becomes of one existing bar.
@@ -27,7 +32,8 @@ pub(super) enum BarFate {
         monitor_index: usize,
         bar: EffectiveBar,
     },
-    /// The bar goes: its monitor is gone, or its screen no longer has a bar.
+    /// The bar goes: its monitor is gone, its screen no longer has a bar, or
+    /// its device name now names another screen.
     Remove,
 }
 
@@ -40,25 +46,28 @@ pub(super) struct BarPlan {
     pub(super) add: Vec<EffectiveBar>,
 }
 
-/// Plan the bars for `monitors`, given `bars` resolved against those same
-/// monitors. Existing bars match their monitor by device name, ignoring case;
-/// a second bar for one screen is removed.
+/// Plan the bars for `screens`, given `bars` resolved against those same
+/// screens. Existing bars match their screen by device name, ignoring case,
+/// and only while it is still the same screen; a second bar for one screen is
+/// removed.
 pub(super) fn plan_bars(
     existing: &[ExistingBar],
-    monitors: &[Monitor],
+    screens: &[KnownScreen],
     bars: &[EffectiveBar],
 ) -> BarPlan {
     let mut plan = BarPlan::default();
-    let mut screen_has_bar = vec![false; monitors.len()];
+    let mut screen_has_bar = vec![false; screens.len()];
     for existing_bar in existing {
-        let matched = monitors.iter().position(|monitor| {
-            monitor
+        let matched = screens.iter().position(|screen| {
+            screen
+                .monitor
                 .device_name
                 .eq_ignore_ascii_case(existing_bar.monitor_device_name)
+                && same_screen(&screen.clues, existing_bar.clues)
         });
         let wanted = matched
-            .filter(|monitor_index| !screen_has_bar[*monitor_index])
-            .and_then(|monitor_index| bars.iter().find(|bar| bar.screen_index == monitor_index));
+            .filter(|index| !screen_has_bar[*index])
+            .and_then(|index| bars.iter().find(|bar| bar.screen_index == index));
         let fate = match wanted {
             Some(bar) => {
                 screen_has_bar[bar.screen_index] = true;
@@ -78,4 +87,52 @@ pub(super) fn plan_bars(
         .copied()
         .collect();
     plan
+}
+
+/// Whether two sets of clues can be the same physical screen: the device
+/// interface path decides when both give one, else the EDID maker, product
+/// and serial; clues that say nothing never part them.
+pub(super) fn same_screen(first: &ConnectedScreen, second: &ConnectedScreen) -> bool {
+    if let (Some(first), Some(second)) = (&first.device_path, &second.device_path) {
+        return first.eq_ignore_ascii_case(second);
+    }
+    if first.product.is_some() && second.product.is_some() {
+        return first.manufacturer == second.manufacturer
+            && first.product == second.product
+            && first.serial_number == second.serial_number
+            && first.serial_text == second.serial_text;
+    }
+    true
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::same_screen;
+    use crate::config::ConnectedScreen;
+
+    fn path(path: &str) -> ConnectedScreen {
+        ConnectedScreen {
+            device_path: Some(path.to_owned()),
+            ..ConnectedScreen::default()
+        }
+    }
+
+    #[test]
+    fn clues_that_say_nothing_never_part_a_bar_from_its_screen() {
+        assert!(same_screen(&ConnectedScreen::default(), &path("dell")));
+        let edid = |serial| ConnectedScreen {
+            manufacturer: Some("DEL".to_owned()),
+            product: Some("A0B4".to_owned()),
+            serial_number: Some(serial),
+            ..ConnectedScreen::default()
+        };
+        assert!(same_screen(&edid(1), &edid(1)));
+        assert!(!same_screen(&edid(1), &edid(2)));
+        assert!(!same_screen(&path("dell"), &path("lg")));
+        assert!(same_screen(&path("DELL"), &path("dell")));
+    }
 }

@@ -1,7 +1,10 @@
 //! The content of a page, laid out: the save-refusal band, the title, each
-//! group's header and card, and each row in it. A search replaces the page
-//! with its results, by page. Positions are in window DIPs across, and down
-//! from the top of the content, before it scrolls. Measuring is injected, so the layout is tested without a device.
+//! group's header and card, and each row in it. On the Screens page, a band
+//! over the selected screen's rows names the screen they set up, and their
+//! cards carry its rule. A search replaces the page with its results, by
+//! page. Positions are in window DIPs across, and down from the top of the
+//! content, before it scrolls. Measuring is injected, so the layout is tested
+//! without a device.
 
 // -- Crate Imports --
 use super::content::RowText;
@@ -12,6 +15,7 @@ use super::pages::Page;
 use super::results_layout::lay_out_results;
 use super::row_layout::lay_out_row;
 use super::rows::{RowId, RowSpec, page_rows};
+use super::screen_rows::{is_screen_row, row_shown};
 use super::search::SearchHit;
 use crate::locale::{Catalog, TextKey};
 use crate::render::{LogicalRect, TextStyle};
@@ -22,6 +26,12 @@ const TITLE_HEIGHT: f32 = 28.0;
 pub(in crate::ui) const GROUP_HEIGHT: f32 = 32.0;
 pub(in crate::ui) const GROUP_GAP: f32 = 16.0;
 const BANNER_LINE: f32 = 16.0;
+/// Where the scope band's words begin, past its glyph, and the inset at its
+/// right end, before its action.
+pub(in crate::ui) const SCOPE_TEXT_LEFT: f32 = 36.0;
+pub(in crate::ui) const SCOPE_INSET: f32 = 12.0;
+/// The gap between the scope band's words and its action.
+pub(in crate::ui) const SCOPE_ACTION_GAP: f32 = 16.0;
 
 /// One laid-out row.
 #[derive(Clone, Debug, PartialEq)]
@@ -32,6 +42,8 @@ pub(in crate::ui) struct RowLayout {
     /// The label's line; the help lines follow under it.
     pub(in crate::ui) label_box: LogicalRect,
     pub(in crate::ui) help_lines: Vec<String>,
+    /// How many of the help lines are the note before the help.
+    pub(in crate::ui) lead_lines: usize,
     pub(in crate::ui) control: LogicalRect,
     pub(in crate::ui) reset: Option<LogicalRect>,
     /// Whether a separator rule sits above it in its card.
@@ -54,8 +66,16 @@ pub(in crate::ui) enum Block {
         bounds: LogicalRect,
         title: String,
     },
+    /// The band over the selected screen's rows: which bar they set up.
+    Scope {
+        bounds: LogicalRect,
+        lines: Vec<String>,
+    },
     Card {
         bounds: LogicalRect,
+        /// It holds rows about the selected screen alone, so it carries the
+        /// scope band's rule.
+        scope: bool,
     },
     Row(RowLayout),
     /// A search result: the row it leads to.
@@ -103,6 +123,8 @@ pub(in crate::ui) struct LayoutInput<'a> {
     pub(in crate::ui) recording: Option<RowId>,
     /// Whether the band's "+ Add" menu is open.
     pub(in crate::ui) band_menu: bool,
+    /// The screen the Screens page sets up, by its place in the model.
+    pub(in crate::ui) screen: usize,
     pub(in crate::ui) measure: &'a dyn Fn(&str, TextStyle) -> f32,
     pub(in crate::ui) catalog: &'a Catalog,
 }
@@ -146,7 +168,11 @@ pub(in crate::ui) fn lay_out(input: &LayoutInput<'_>) -> ContentLayout {
 
 /// A page's groups and rows.
 fn lay_out_page(layout: &mut ContentLayout, input: &LayoutInput<'_>, mut y: f32) -> f32 {
-    let mut specs: Vec<RowSpec> = page_rows(input.page).to_vec();
+    let mut specs: Vec<RowSpec> = page_rows(input.page)
+        .iter()
+        .filter(|spec| row_shown(input.model, input.screen, spec.id))
+        .copied()
+        .collect();
     if input.page == Page::Keyboard {
         specs.extend(
             (0..input.model.hive_hotkeys.len())
@@ -156,11 +182,16 @@ fn lay_out_page(layout: &mut ContentLayout, input: &LayoutInput<'_>, mut y: f32)
     let mut group: Option<TextKey> = None;
     let mut card_top = y;
     let mut first = true;
+    let mut scoped = false;
     for spec in specs {
         if group != Some(spec.group) {
             if group.is_some() {
                 close_card(layout, input, card_top, y);
                 y += GROUP_GAP;
+            }
+            if !scoped && is_screen_row(spec.id) {
+                y = lay_out_scope(layout, input, y) + GROUP_GAP;
+                scoped = true;
             }
             group = Some(spec.group);
             layout.blocks.push(Block::Group {
@@ -195,6 +226,14 @@ pub(in crate::ui) fn close_card(
     top: f32,
     bottom: f32,
 ) {
+    let first_row = layout
+        .blocks
+        .iter()
+        .rposition(|block| matches!(block, Block::Group { .. }))
+        .map_or(0, |index| index + 1);
+    let scope = layout.blocks[first_row..]
+        .iter()
+        .any(|block| matches!(block, Block::Row(row) if is_screen_row(row.spec.id)));
     let card = Block::Card {
         bounds: rect(
             input.column_left,
@@ -202,13 +241,44 @@ pub(in crate::ui) fn close_card(
             input.column_left + input.column_width,
             bottom,
         ),
+        scope,
     };
-    let first_row = layout
-        .blocks
-        .iter()
-        .rposition(|block| matches!(block, Block::Group { .. }))
-        .map_or(0, |index| index + 1);
     layout.blocks.insert(first_row, card);
+}
+
+/// The scope band at `top`: its words, naming the selected screen and the
+/// monitor's own name when Windows gives one, wrapped short of its action.
+/// Returns its bottom.
+fn lay_out_scope(layout: &mut ContentLayout, input: &LayoutInput<'_>, top: f32) -> f32 {
+    let caption = |text: &str| (input.measure)(text, TextStyle::Caption);
+    let action = caption(input.catalog.text(copy::SCOPE_CHANGE)).ceil();
+    let room = input.column_width - SCOPE_TEXT_LEFT - SCOPE_ACTION_GAP - action - SCOPE_INSET;
+    let lines = wrap(&caption, &scope_words(input), room.max(80.0));
+    let height = (16.0 + lines.len() as f32 * BANNER_LINE).max(40.0);
+    let left = input.column_left;
+    layout.blocks.push(Block::Scope {
+        bounds: rect(left, top, left + input.column_width, top + height),
+        lines,
+    });
+    top + height
+}
+
+/// What the scope band says for the selected screen.
+fn scope_words(input: &LayoutInput<'_>) -> String {
+    let catalog = input.catalog;
+    let Some(line) = input.model.screens.get(input.screen) else {
+        return String::new();
+    };
+    let number = line.number.to_string();
+    match line
+        .name
+        .as_deref()
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+    {
+        Some(name) => catalog.fill(copy::SCOPE_THIS_SCREEN_NAMED, [&number, name]),
+        None => catalog.fill(copy::SCOPE_THIS_SCREEN, [&number]),
+    }
 }
 
 pub(in crate::ui) fn rect(left: f32, top: f32, right: f32, bottom: f32) -> LogicalRect {

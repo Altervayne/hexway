@@ -7,21 +7,18 @@
 // -- Crate Imports --
 use super::config_file::{ConfigFile, LauncherConfig, LauncherEntry, ScreenSection};
 use super::diagnostic::{Diagnostic, DiagnosticKind};
-use super::docking::DockEdge;
 use super::lock_lines::{lock_lines, screen_lock_lines};
 use super::ini::{IniDocument, IniSection};
 use super::look::{
-    BarForm, BarWidth, KEY_FORM, KEY_THICKNESS, KEY_WIDTH, LayerSource, LookLayer,
-    read_clock_section, read_colors_section, read_region_section, read_look_section, read_monitoring_section,
-    read_start_section, read_thickness,
+    LayerSource, LookLayer, read_clock_section, read_colors_section, read_region_section,
+    read_look_section, read_monitoring_section, read_start_section,
 };
 use super::hives::read_hives_section;
 use super::records::is_record_name;
-use super::windows::{KEY_WINDOW_SCOPE, WindowScope, read_window_list_section};
+use super::screens::{BAR_KEYS, BarFallbacks, read_bar_keys, read_screens_section};
+use super::windows::read_window_list_section;
 use super::section_class::{LAUNCHER_SECTION_PREFIX, SectionClass, classify_section};
-use super::values::{
-    edge_name, non_empty_value, parse_bool, parse_edge, read_value, report_unknown_keys,
-};
+use super::values::{non_empty_value, report_unknown_keys};
 
 // #######################
 // # Config file mapping #
@@ -30,24 +27,18 @@ use super::values::{
 // The keys each kind of section knows. Any other key is reported and ignored.
 const KEY_LABEL: &str = "label";
 const KEY_TARGET: &str = "target";
-const KEY_EDGE: &str = "edge";
-const KEY_ENABLED: &str = "enabled";
 
 const LAUNCHER_KEYS: &[&str] = &[KEY_LABEL, KEY_TARGET];
-const MONITOR_KEYS: &[&str] = &[
-    KEY_EDGE,
-    KEY_ENABLED,
-    KEY_FORM,
-    KEY_THICKNESS,
-    KEY_WIDTH,
-    KEY_WINDOW_SCOPE,
-];
 
 // The section earlier versions kept the bar's thickness in.
 const RETIRED_BAR_SECTION: &str = "bar";
 
-// What a monitor section's invalid bar key falls back to: the `[look]` value.
-const INHERITED_FROM_LOOK: &str = "[look]";
+// What a monitor section's invalid bar key falls back to.
+const MONITOR_FALLBACKS: BarFallbacks = BarFallbacks {
+    look: "[look]",
+    scope: "[window_list] scope",
+    profile: "the screen's own",
+};
 
 /// Map a parsed document into the typed config, field by field, reporting every
 /// unknown section, unknown key, and value that falls back.
@@ -88,6 +79,9 @@ pub(super) fn map_document(
             SectionClass::Clock => {
                 read_clock_section(section, LayerSource::ConfigFile, &mut look, diagnostics);
             }
+            SectionClass::Screens => {
+                read_screens_section(section, LayerSource::ConfigFile, &mut look, diagnostics);
+            }
             SectionClass::Region => {
                 read_region_section(section, LayerSource::ConfigFile, &mut look, diagnostics);
             }
@@ -99,7 +93,7 @@ pub(super) fn map_document(
                 }
             }
             SectionClass::Monitor => {
-                report_unknown_keys(section, MONITOR_KEYS, diagnostics);
+                report_unknown_keys(section, BAR_KEYS, diagnostics);
                 // The reader already dropped a second section naming the same
                 // screen, so each screen has at most one.
                 screens.push(map_screen_section(section, diagnostics));
@@ -188,32 +182,10 @@ fn default_launcher_label(section_name: &str) -> String {
 /// the bottom and an invalid `enabled` as true, as an absent one does; an
 /// invalid form, thickness, or width takes the `[look]` value.
 fn map_screen_section(section: &IniSection, diagnostics: &mut Vec<Diagnostic>) -> ScreenSection {
-    let mut screen = ScreenSection::new(section.name.clone());
-    screen.edge = read_value(
-        section,
-        KEY_EDGE,
-        parse_edge,
-        edge_name(DockEdge::DEFAULT),
-        diagnostics,
-    )
-    .map(|(edge, _)| edge);
-    screen.enabled =
-        read_value(section, KEY_ENABLED, parse_bool, true, diagnostics).map(|(enabled, _)| enabled);
-    screen.form = read_value(section, KEY_FORM, BarForm::parse, INHERITED_FROM_LOOK, diagnostics)
-        .map(|(form, _)| form);
-    screen.thickness_logical_pixels =
-        read_thickness(section, KEY_THICKNESS, INHERITED_FROM_LOOK, diagnostics);
-    screen.width = read_value(section, KEY_WIDTH, BarWidth::parse, INHERITED_FROM_LOOK, diagnostics)
-        .map(|(width, _)| width);
-    screen.window_scope = read_value(
-        section,
-        KEY_WINDOW_SCOPE,
-        WindowScope::parse,
-        "[window_list] scope",
-        diagnostics,
-    )
-    .map(|(scope, _)| scope);
-    screen
+    ScreenSection {
+        device_name: section.name.clone(),
+        keys: read_bar_keys(section, &MONITOR_FALLBACKS, diagnostics),
+    }
 }
 
 // #########
@@ -225,11 +197,14 @@ mod tests {
     use super::super::decode::{UndecodableFile, decode};
     use super::super::ini;
     use super::{
-        BarForm, BarWidth, ConfigFile, Diagnostic, DiagnosticKind, DockEdge, IniDocument,
-        LauncherConfig, LauncherEntry, LookLayer, ScreenSection, map_document,
+        ConfigFile, Diagnostic, DiagnosticKind, IniDocument, LauncherConfig, LauncherEntry,
+        LookLayer, ScreenSection, map_document,
     };
+    use crate::config::docking::DockEdge;
+    use crate::config::look::{BarForm, BarWidth};
     use crate::config::config_file::MonitoringConfig;
     use crate::config::look::{AccentSeed, AccentSetting, BarStyle, Detail, Details, LookPreset};
+    use crate::config::screens::BarKeys;
 
     // The raw device name a monitor section is keyed by, backslashes and all:
     // exactly the `[\\.\DISPLAY1]` form the platform reports.
@@ -440,8 +415,8 @@ mod tests {
         let preference = config
             .screen_section(DISPLAY_ONE_DEVICE_NAME)
             .expect("the monitor section is mapped");
-        assert_eq!(preference.edge, None);
-        assert_eq!(preference.enabled, Some(true));
+        assert_eq!(preference.keys.edge, None);
+        assert_eq!(preference.keys.enabled, Some(true));
     }
 
     #[test]
@@ -461,8 +436,8 @@ mod tests {
             .screen_section(DISPLAY_ONE_DEVICE_NAME)
             .expect("the backslash-keyed section is mapped");
         assert_eq!(preference.device_name, DISPLAY_ONE_DEVICE_NAME);
-        assert_eq!(preference.edge, Some(DockEdge::Left));
-        assert_eq!(preference.enabled, Some(false));
+        assert_eq!(preference.keys.edge, Some(DockEdge::Left));
+        assert_eq!(preference.keys.enabled, Some(false));
     }
 
     #[test]
@@ -548,17 +523,23 @@ mod tests {
             },
             screens: vec![
                 ScreenSection {
-                    edge: Some(DockEdge::Top),
-                    enabled: Some(true),
-                    ..ScreenSection::new(DISPLAY_ONE_DEVICE_NAME.to_owned())
+                    device_name: DISPLAY_ONE_DEVICE_NAME.to_owned(),
+                    keys: BarKeys {
+                        edge: Some(DockEdge::Top),
+                        enabled: Some(true),
+                        ..BarKeys::default()
+                    },
                 },
                 ScreenSection {
-                    edge: Some(DockEdge::Left),
-                    enabled: Some(false),
-                    form: Some(BarForm::Docked),
-                    thickness_logical_pixels: Some(40.0),
-                    width: Some(BarWidth::Slim),
-                    ..ScreenSection::new(DISPLAY_TWO_DEVICE_NAME.to_owned())
+                    device_name: DISPLAY_TWO_DEVICE_NAME.to_owned(),
+                    keys: BarKeys {
+                        edge: Some(DockEdge::Left),
+                        enabled: Some(false),
+                        form: Some(BarForm::Docked),
+                        thickness_logical_pixels: Some(40.0),
+                        width: Some(BarWidth::Slim),
+                        ..BarKeys::default()
+                    },
                 },
             ],
             launcher: LauncherConfig {
@@ -682,7 +663,7 @@ mod tests {
         let preference = config
             .screen_section("\\\\.\\DISPLAY12")
             .expect("a multi-digit device name is a monitor");
-        assert_eq!(preference.edge, Some(DockEdge::Top));
+        assert_eq!(preference.keys.edge, Some(DockEdge::Top));
         assert!(diagnostics.is_empty());
     }
 
@@ -692,8 +673,8 @@ mod tests {
         let preference = config
             .screen_section(DISPLAY_ONE_DEVICE_NAME)
             .expect("the lookup ignores case");
-        assert_eq!(preference.edge, Some(DockEdge::Top));
-        assert_eq!(preference.enabled, None);
+        assert_eq!(preference.keys.edge, Some(DockEdge::Top));
+        assert_eq!(preference.keys.enabled, None);
     }
 
     #[test]
@@ -737,7 +718,7 @@ mod tests {
             let preference = config
                 .screen_section(DISPLAY_ONE_DEVICE_NAME)
                 .expect("the monitor section is mapped");
-            assert_eq!(preference.enabled, Some(expected), "{spelling}");
+            assert_eq!(preference.keys.enabled, Some(expected), "{spelling}");
             assert!(diagnostics.is_empty(), "{spelling}");
         }
     }
@@ -749,8 +730,8 @@ mod tests {
         let preference = config
             .screen_section(DISPLAY_ONE_DEVICE_NAME)
             .expect("the monitor section is mapped");
-        assert_eq!(preference.edge, None);
-        assert_eq!(preference.enabled, None);
+        assert_eq!(preference.keys.edge, None);
+        assert_eq!(preference.keys.enabled, None);
         let messages: Vec<String> = diagnostics.iter().map(ToString::to_string).collect();
         assert_eq!(
             messages,
@@ -770,15 +751,15 @@ mod tests {
     #[test]
     fn invalid_monitor_bar_keys_inherit_from_look() {
         let contents = format!(
-            "[{DISPLAY_ONE_DEVICE_NAME}]\nform = isles\nthickness = thick\nwidth = huge\nvisibility = always\n"
+            "[{DISPLAY_ONE_DEVICE_NAME}]\nform = isles\nthickness = thick\nwidth = huge\nopacity = full\n"
         );
         let (config, diagnostics) = read_config(contents.as_bytes());
         let screen = config
             .screen_section(DISPLAY_ONE_DEVICE_NAME)
             .expect("the monitor section is mapped");
-        assert_eq!(screen.form, None);
-        assert_eq!(screen.thickness_logical_pixels, None);
-        assert_eq!(screen.width, None);
+        assert_eq!(screen.keys.form, None);
+        assert_eq!(screen.keys.thickness_logical_pixels, None);
+        assert_eq!(screen.keys.width, None);
         let messages: Vec<String> = diagnostics.iter().map(ToString::to_string).collect();
         assert_eq!(
             messages,
@@ -786,7 +767,7 @@ mod tests {
                 format!("line 2: [{DISPLAY_ONE_DEVICE_NAME}] form 'isles' is not docked or islands; using [look]"),
                 format!("line 3: [{DISPLAY_ONE_DEVICE_NAME}] thickness 'thick' is not a number; using [look]"),
                 format!("line 4: [{DISPLAY_ONE_DEVICE_NAME}] width 'huge' is not slim or wide; using [look]"),
-                format!("line 5: [{DISPLAY_ONE_DEVICE_NAME}] has no setting 'visibility'; ignored"),
+                format!("line 5: [{DISPLAY_ONE_DEVICE_NAME}] has no setting 'opacity'; ignored"),
             ]
         );
     }
@@ -949,7 +930,7 @@ mod tests {
         let preference = config
             .screen_section(DISPLAY_ONE_DEVICE_NAME)
             .expect("the first monitor section is mapped");
-        assert_eq!(preference.edge, Some(DockEdge::Top));
+        assert_eq!(preference.keys.edge, Some(DockEdge::Top));
         assert_eq!(diagnostics.len(), 1);
         assert_eq!(diagnostics[0].line_number, 3);
         assert!(matches!(

@@ -62,7 +62,7 @@ impl SettingsView {
             let region = match target {
                 Target::Caption(_) | Target::Undo | Target::Redo => regions.title,
                 Target::Search | Target::Nav(_) => regions.rail,
-                Target::StatusAction => regions.status,
+                Target::StatusAction | Target::GuardKeep | Target::GuardRevert => regions.status,
                 _ => regions.viewport,
             };
             region.contains(point)
@@ -164,11 +164,11 @@ impl SettingsView {
         }
     }
 
-    /// Scroll so `bounds` (content coordinates) shows, its top 80 below the
-    /// viewport's top when it has to move.
+    /// Scroll so `bounds` (content coordinates) shows clear of the pinned
+    /// scope band, its top 80 below the viewport's top when it has to move.
     pub(in crate::ui) fn scroll_into_view(&mut self, bounds: LogicalRect) {
         let viewport = self.regions().viewport;
-        let visible_top = self.scroll;
+        let visible_top = self.scroll + self.scope_cover(bounds.top);
         let visible_bottom = self.scroll + viewport.height();
         if bounds.top < visible_top || bounds.bottom > visible_bottom {
             self.scroll = (bounds.top - 80.0).max(0.0).round();

@@ -12,6 +12,7 @@ use super::setting_key::SettingKey;
 use super::start_keys::BandEntry;
 use crate::config::diagnostic::{Diagnostic, DiagnosticKind};
 use crate::config::hives::HivesLayer;
+use crate::config::screens::{HotkeyScreen, NewScreens};
 use crate::config::ini::IniSection;
 use crate::config::windows::WindowListLayer;
 use crate::config::start::HotkeySetting;
@@ -79,6 +80,8 @@ pub struct LookLayer {
     /// The look of Start, independent of the bar's.
     pub start_style: Option<BarStyle>,
     pub start_hotkey: Option<HotkeySetting>,
+    /// The screen the hotkey opens Start on.
+    pub start_hotkey_screen: Option<HotkeyScreen>,
     /// Whether drags outside edit mode do nothing.
     pub start_lock_layout: Option<bool>,
     /// The chips on Start's band, in order.
@@ -93,6 +96,8 @@ pub struct LookLayer {
     pub sample_interval: Option<u64>,
     /// The language Hexway shows.
     pub language: Option<LanguageSetting>,
+    /// What a screen with no setup of its own gets.
+    pub new_screens: Option<NewScreens>,
 }
 
 impl LookLayer {
@@ -125,6 +130,8 @@ impl LookLayer {
             SettingKey::ClockSeconds => self.clock_seconds.is_some(),
             SettingKey::SampleInterval => self.sample_interval.is_some(),
             SettingKey::Language => self.language.is_some(),
+            SettingKey::NewScreens => self.new_screens.is_some(),
+            SettingKey::HotkeyScreen => self.start_hotkey_screen.is_some(),
         }
     }
 }

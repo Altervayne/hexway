@@ -1,7 +1,8 @@
 //! The bar's frame: lay out for the bar's current size, then draw shadows,
 //! containers, the console mark's glow, separators, plates, each element's
 //! content clipped to its rect, and the console's open ticks. The layout drawn
-//! is kept as the hit-test cache.
+//! is kept as the hit-test cache. When the islands are layers of their own,
+//! the base draws nothing and each island's layer draws its part.
 
 // -- Crate Imports --
 use super::layout::{BarLayout, LayoutModule, PlacedElement, Zone, lay_out};
@@ -9,6 +10,7 @@ use super::spec::Orientation;
 use super::spec::{BarLook, ModuleKind, WidgetFrame};
 use super::window_list::{ButtonContent, OVERFLOW_KEY, WindowListInput, draw_window_button};
 use super::{Bar, containers, plates, zone_index};
+use crate::config::BarModule;
 use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, LogicalPoint, RenderContext, Shadow};
 use crate::ui::glyphs::mark_hexagon;
@@ -25,8 +27,10 @@ impl Bar {
             })
             .collect();
         // The window list is many elements, not one widget: it is laid out
-        // after the fixed modules, in the run they leave.
-        if zone == Zone::Start {
+        // after the fixed modules, in the run they leave. Hives ride at its
+        // head, so it is there for either.
+        let listed = self.spec.shows(BarModule::Windows) || self.spec.shows(BarModule::Hives);
+        if zone == Zone::Start && listed {
             modules.push(LayoutModule {
                 kind: ModuleKind::WindowList,
                 interactive: true,
@@ -61,9 +65,8 @@ impl Bar {
         }
     }
 
-    /// Draw one frame: shadows, containers, the console mark's glow,
-    /// separators, plates, each element's content clipped to its rect, then
-    /// the console's open ticks. The layout drawn becomes the hit-test cache.
+    /// Lay out one frame and draw it, unless the islands are layers of
+    /// their own. The layout becomes the hit-test cache.
     pub fn draw(
         &mut self,
         context: &mut RenderContext<'_>,
@@ -77,19 +80,37 @@ impl Bar {
             &self.modules_for(Zone::End),
             &self.window_list_input(),
         );
+        if !self.islands_layered() {
+            self.paint_layout(context, palette, &layout)?;
+        }
+        self.layout = layout;
+        self.bar_size = bar_size;
+        Ok(())
+    }
+
+    /// Draw `layout`: shadows, containers, the console mark's glow,
+    /// separators, plates, each element's content clipped to its rect, then
+    /// the console's open ticks.
+    pub(super) fn paint_layout(
+        &self,
+        context: &mut RenderContext<'_>,
+        palette: &Palette,
+        layout: &BarLayout,
+    ) -> Result<(), RenderError> {
         let look = BarLook {
             palette,
             spec: &self.spec,
             catalog: self.catalog,
+            floating: self.floating,
         };
         if self.spec.is_islands() {
-            containers::draw_elevation(context, &layout, &look)?;
+            containers::draw_elevation(context, layout, &look)?;
         }
-        containers::draw_containers(context, &layout, &look)?;
+        containers::draw_containers(context, layout, &look)?;
         if self.spec.is_console() {
-            self.draw_mark_glow(context, &layout, palette)?;
+            self.draw_mark_glow(context, layout, palette)?;
         }
-        containers::draw_separators(context, &layout, palette)?;
+        containers::draw_separators(context, layout, palette)?;
         for element in &layout.elements {
             if element.kind == ModuleKind::WindowList {
                 continue;
@@ -99,7 +120,7 @@ impl Bar {
         }
         for element in &layout.elements {
             if element.kind == ModuleKind::WindowList {
-                self.draw_window_element(context, element, &layout, &look)?;
+                self.draw_window_element(context, element, layout, &look)?;
                 continue;
             }
             let Some(widget) = self.widget_at(element.path) else {
@@ -120,8 +141,6 @@ impl Bar {
                 }
             }
         }
-        self.layout = layout;
-        self.bar_size = bar_size;
         Ok(())
     }
 

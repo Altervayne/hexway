@@ -1,6 +1,7 @@
 //! A window's presence: the opacity and offset of its root visual, which carry
 //! everything the window shows, base and layers alike. Opening fades in and
-//! slides from the bar's side; closing fades out; hiding sets opacity 0 at
+//! slides from the bar's side; closing fades out; leaving fades out while it
+//! slides away, the way a popped-out bar hides; hiding sets opacity 0 at
 //! once, so a window shown again shows nothing until its next frame commits.
 
 // -- Std Imports --
@@ -30,6 +31,11 @@ pub enum Presence {
     },
     /// From where it is now to invisible.
     FadeOut(Timing),
+    /// From where it rests to invisible, sliding toward `offset` (DIPs).
+    LeaveTo {
+        offset: LogicalPoint,
+        timing: Timing,
+    },
     /// Shown at once, at this opacity.
     Rest(f32),
 }
@@ -86,16 +92,30 @@ impl PresenceObjects {
         let instant = Timing::new(0, Easing::Linear);
         let (start, target, offset, timing) = match presence {
             Presence::Hidden => (0.0, 0.0, LogicalPoint { x: 0.0, y: 0.0 }, instant),
-            Presence::ShowFrom { offset, timing } => (current, 1.0, offset, timing),
+            Presence::ShowFrom { offset, timing } | Presence::LeaveTo { offset, timing } => {
+                let target = if matches!(presence, Presence::ShowFrom { .. }) {
+                    1.0
+                } else {
+                    0.0
+                };
+                (current, target, offset, timing)
+            }
             Presence::FadeOut(timing) => (current, 0.0, LogicalPoint { x: 0.0, y: 0.0 }, timing),
             Presence::Rest(opacity) => (opacity, opacity, LogicalPoint { x: 0.0, y: 0.0 }, instant),
         };
         let timing = motion_scale.apply(timing);
         let scale = DpiScale::from_dots_per_inch(dpi);
-        let (start_x, start_y) = (
+        let (offset_x, offset_y) = (
             scale.logical_to_physical(offset.x) as f32,
             scale.logical_to_physical(offset.y) as f32,
         );
+        // Arriving slides from the offset to rest; leaving slides from rest to
+        // the offset.
+        let ((start_x, end_x), (start_y, end_y)) = if matches!(presence, Presence::LeaveTo { .. }) {
+            ((0.0, offset_x), (0.0, offset_y))
+        } else {
+            ((offset_x, 0.0), (offset_y, 0.0))
+        };
         let effect = &self.effect;
         let translate = &self.translate;
         // SAFETY: setters on live objects of this thread's composition device.
@@ -112,7 +132,7 @@ impl PresenceObjects {
                 animate_property(
                     device,
                     start_x,
-                    0.0,
+                    end_x,
                     timing,
                     |value| translate.SetOffsetX2(value),
                     |animation| translate.SetOffsetX(animation),
@@ -120,7 +140,7 @@ impl PresenceObjects {
                 animate_property(
                     device,
                     start_y,
-                    0.0,
+                    end_y,
                     timing,
                     |value| translate.SetOffsetY2(value),
                     |animation| translate.SetOffsetY(animation),

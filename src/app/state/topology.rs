@@ -24,8 +24,9 @@ impl AppState {
     pub(super) fn begin_topology_settle(&mut self) {
         self.topology_settling = true;
         self.stop_switch(Phrase::new(STOP_SCREENS));
+        self.end_move_for_displays();
         self.hives.outlines.clear();
-        self.hives.identities.borrow_mut().clear();
+        self.screens.identities.borrow_mut().clear();
         hold_appbar_reasserts(true);
         let armed = self
             .host

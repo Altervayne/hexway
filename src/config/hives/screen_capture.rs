@@ -20,7 +20,7 @@ pub struct SeenScreen {
 
 /// Each connected screen's record id, drawing one and inserting its record
 /// for every screen the file holds none of.
-pub(super) fn record_screens(
+pub(in crate::config) fn record_screens(
     screens: &[SeenScreen],
     drawer: &mut IdDrawer<'_>,
     operations: &mut Vec<StoreOperation>,

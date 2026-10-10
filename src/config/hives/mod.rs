@@ -30,3 +30,4 @@ pub(in crate::config) use hive_keys::{
 pub use hive_record_edits::{delete_hive, remove_from_hive, set_hive_look};
 pub use member::HiveMember;
 pub use screen_capture::SeenScreen;
+pub(in crate::config) use screen_capture::record_screens;

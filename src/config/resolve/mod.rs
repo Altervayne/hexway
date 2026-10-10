@@ -2,31 +2,37 @@
 //! the presets. For every key, a valid `config.ini` value wins, then a valid
 //! `settings.ini` value, then the effective preset's row; the preset itself is
 //! layered the same way and ends at Corridor. Per-screen bar keys inherit from
-//! the effective look after that overlay. Nothing here is ever written back,
-//! and thickness is clamped here and only here.
+//! the effective look after that overlay. Last, the net keeps Start
+//! reachable (see `reach`). Nothing here is ever written back, and thickness
+//! is clamped here and only here.
 
 // -- Std Imports --
 use std::time::Duration;
 
 // Submodules.
+mod accent;
 mod bars;
 mod defaults;
 mod locks;
+mod reach;
 
 // -- Crate Imports --
 use super::config_file::{ConfigFile, LauncherConfig, MonitoringConfig};
-use super::diagnostic::{AccentRefusal, Diagnostic, DiagnosticKind, FilePolicy, report_lines};
+use super::diagnostic::AccentRefusal;
 use super::start::HotkeySetting;
 use super::look::{BandEntry, LanguageSetting};
 use super::hives::EffectiveHives;
 use super::windows::EffectiveWindowList;
 use super::lock_lines::LockLine;
+use super::screens::{BarKey, HotkeyScreen, NewScreens};
 use super::look::{
-    AccentSeed, AccentSetting, BarForm, BarStyle, BarWidth, Details, LookLayer, LookPreset,
-    MotionSetting, SECTION_COLORS, SettingKey,
+    AccentSeed, BarForm, BarStyle, BarWidth, Details, LookLayer, LookPreset, MotionSetting,
+    SettingKey,
 };
 
-pub use bars::{EffectiveBar, ScreenFacts};
+use accent::resolve_accent;
+pub use bars::{EffectiveBar, ScreenFacts, profile_modules};
+pub use reach::{BarContext, NetFacts, StartNet, StartReach, start_reach};
 
 // ##########
 // # Ranges #
@@ -82,10 +88,17 @@ pub struct EffectiveLook {
 #[derive(Clone, Debug, PartialEq)]
 pub struct EffectiveSettings {
     pub look: EffectiveLook,
+    /// The bars shown, in screen order.
     pub bars: Vec<EffectiveBar>,
+    /// Every connected screen's bar, shown or not, in screen order.
+    pub screen_bars: Vec<EffectiveBar>,
+    /// What a screen with no setup of its own gets.
+    pub new_screens: NewScreens,
     pub launcher: LauncherConfig,
     pub monitoring: MonitoringConfig,
     pub start_hotkey: HotkeySetting,
+    /// The screen the hotkey opens Start on.
+    pub hotkey_screen: HotkeyScreen,
     /// Whether drags outside Start's edit mode do nothing.
     pub start_lock_layout: bool,
     /// The chips on Start's band, in order.
@@ -101,7 +114,7 @@ pub struct EffectiveSettings {
     locked_keys: Vec<SettingKey>,
     locks: Vec<LockLine>,
     /// The bar keys a monitor section locks on its own screen, by line.
-    screen_locks: Vec<LockLine>,
+    screen_locks: Vec<LockLine<BarKey>>,
 }
 
 
@@ -113,17 +126,33 @@ pub struct Resolved {
     pub accent_reports: Vec<String>,
     /// The screen that keeps a bar because every bar resolved disabled.
     pub kept_bar_device_name: Option<String>,
+    /// What the net did to keep Start reachable.
+    pub net: StartNet,
 }
 
 // ###########
 // # Resolve #
 // ###########
 
-/// Resolve the effective settings for `screens`.
+/// Resolve the effective settings for `screens`, knowing nothing beyond
+/// them and with no net.
+#[cfg(test)]
 pub fn resolve(
     settings_look: &LookLayer,
     config_file: &ConfigFile,
     screens: &[ScreenFacts],
+    accent_guard: AccentGuard,
+) -> Resolved {
+    resolve_with(settings_look, config_file, screens, BarContext::default(), accent_guard)
+}
+
+/// Resolve the effective settings for `screens`, with what `context` knows
+/// beyond them.
+pub fn resolve_with(
+    settings_look: &LookLayer,
+    config_file: &ConfigFile,
+    screens: &[ScreenFacts],
+    context: BarContext,
     accent_guard: AccentGuard,
 ) -> Resolved {
     let config_look = &config_file.look;
@@ -164,12 +193,35 @@ pub fn resolve(
 
     let window_list =
         EffectiveWindowList::layered(&config_look.window_list, &settings_look.window_list);
-    let (bars, kept_screen) = bars::resolve_bars(&look, config_file, screens);
+    let new_screens = layered(
+        config_look.new_screens,
+        settings_look.new_screens,
+        NewScreens::default(),
+    );
+    let inputs = bars::BarInputs {
+        look: &look,
+        scope: window_list.scope,
+        config_look,
+        new_screens,
+        main_away: context.main_away,
+    };
+    let (mut screen_bars, kept_screen) = bars::resolve_bars(&inputs, config_file, screens);
+    let start_hotkey = layered(
+        config_look.start_hotkey,
+        settings_look.start_hotkey,
+        HotkeySetting::DEFAULT,
+    );
+    let net = context.net.map_or(StartNet::Clear, |facts| {
+        reach::apply_net(&mut screen_bars, start_hotkey, &facts)
+    });
+    let bars = screen_bars.iter().filter(|bar| bar.enabled).copied().collect();
 
     Resolved {
         settings: EffectiveSettings {
             look,
             bars,
+            screen_bars,
+            new_screens,
             launcher: config_file.launcher.clone(),
             monitoring: MonitoringConfig {
                 sample_interval: Duration::from_millis(layered(
@@ -184,10 +236,11 @@ pub fn resolve(
                 .clone()
                 .or_else(|| settings_look.language.clone())
                 .unwrap_or_default(),
-            start_hotkey: layered(
-                config_look.start_hotkey,
-                settings_look.start_hotkey,
-                HotkeySetting::DEFAULT,
+            start_hotkey,
+            hotkey_screen: layered(
+                config_look.start_hotkey_screen,
+                settings_look.start_hotkey_screen,
+                HotkeyScreen::default(),
             ),
             start_lock_layout: layered(
                 config_look.start_lock_layout,
@@ -210,62 +263,8 @@ pub fn resolve(
         },
         accent_reports,
         kept_bar_device_name: kept_screen.map(|index| screens[index].device_name.to_owned()),
+        net,
     }
-}
-
-/// The first accent that passes the guard, from `config.ini`, then
-/// `settings.ini`, then the preset, with a report for each custom one refused.
-/// Curated accents always pass.
-fn resolve_accent(
-    config_accent: Option<AccentSetting>,
-    settings_accent: Option<AccentSetting>,
-    preset_accent: AccentSeed,
-    accent_guard: AccentGuard,
-) -> (AccentSeed, Vec<String>) {
-    let mut refused: Vec<(FilePolicy, AccentSetting, AccentRefusal)> = Vec::new();
-    let mut chosen = preset_accent;
-    for (policy, setting) in [
-        (FilePolicy::ConfigFile, config_accent),
-        (FilePolicy::SettingsFile, settings_accent),
-    ] {
-        let Some(setting) = setting else {
-            continue;
-        };
-        let verdict = match setting.seed {
-            AccentSeed::Curated(_) => Ok(()),
-            AccentSeed::Custom { red, green, blue } => accent_guard(red, green, blue),
-        };
-        match verdict {
-            Ok(()) => {
-                chosen = setting.seed;
-                break;
-            }
-            Err(reason) => refused.push((policy, setting, reason)),
-        }
-    }
-
-    let used = chosen.canonical_text();
-    let reports = refused
-        .into_iter()
-        .flat_map(|(policy, setting, reason)| {
-            let diagnostic = Diagnostic::new(
-                setting.line_number,
-                DiagnosticKind::AccentRefused {
-                    section: SECTION_COLORS.to_owned(),
-                    key: SettingKey::Accent.name().to_owned(),
-                    value: setting.seed.canonical_text(),
-                    reason,
-                    used: used.clone(),
-                },
-            );
-            let file_name = match policy {
-                FilePolicy::ConfigFile => "config.ini",
-                FilePolicy::SettingsFile => "settings.ini",
-            };
-            report_lines(file_name, policy, vec![diagnostic])
-        })
-        .collect();
-    (chosen, reports)
 }
 
 /// The line for a bar kept because every bar resolved disabled.
@@ -286,6 +285,7 @@ mod tests {
     use crate::config::config_file::{ConfigFile, ScreenSection};
     use crate::config::diagnostic::AccentRefusal;
     use crate::config::docking::DockEdge;
+    use crate::config::screens::BarKeys;
     use crate::config::look::{
         AccentSeed, AccentSetting, BarForm, BarStyle, BarWidth, CuratedAccent, Details, SettingKey,
         LookLayer, LookPreset,
@@ -301,6 +301,7 @@ mod tests {
                 device_name,
                 is_main: *is_main,
                 is_primary: *is_main,
+                bar: None,
             })
             .collect()
     }
@@ -432,9 +433,12 @@ mod tests {
     fn a_screen_thickness_is_clamped_and_a_screen_key_locks_no_row_for_every_screen() {
         let config_file = ConfigFile {
             screens: vec![ScreenSection {
-                thickness_logical_pixels: Some(300.0),
-                form: Some(BarForm::Islands),
-                ..ScreenSection::new(r"\\.\display1".to_owned())
+                device_name: r"\\.\display1".to_owned(),
+                keys: BarKeys {
+                    thickness_logical_pixels: Some(300.0),
+                    form: Some(BarForm::Islands),
+                    ..BarKeys::default()
+                },
             }],
             ..ConfigFile::default()
         };
@@ -521,10 +525,13 @@ mod tests {
                 ..LookLayer::default()
             },
             screens: vec![ScreenSection {
-                edge: Some(DockEdge::Left),
-                form: Some(BarForm::Islands),
-                width: Some(BarWidth::Wide),
-                ..ScreenSection::new(r"\\.\display2".to_owned())
+                device_name: r"\\.\display2".to_owned(),
+                keys: BarKeys {
+                    edge: Some(DockEdge::Left),
+                    form: Some(BarForm::Islands),
+                    width: Some(BarWidth::Wide),
+                    ..BarKeys::default()
+                },
             }],
             ..ConfigFile::default()
         };
@@ -552,9 +559,12 @@ mod tests {
             screens: names
                 .iter()
                 .map(|name| ScreenSection {
-                    enabled: Some(false),
-                    edge: Some(DockEdge::Top),
-                    ..ScreenSection::new((*name).to_owned())
+                    device_name: (*name).to_owned(),
+                    keys: BarKeys {
+                        enabled: Some(false),
+                        edge: Some(DockEdge::Top),
+                        ..BarKeys::default()
+                    },
                 })
                 .collect(),
             ..ConfigFile::default()
@@ -580,6 +590,7 @@ mod tests {
             device_name: SECOND,
             is_main: false,
             is_primary: true,
+            bar: None,
         }];
         let kept = resolve(&none_set, &disabled(&[SECOND]), &main_unplugged, passes);
         assert_eq!(kept.kept_bar_device_name.as_deref(), Some(SECOND));

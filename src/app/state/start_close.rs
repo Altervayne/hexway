@@ -81,6 +81,7 @@ impl AppState {
         if let Some(window) = self.start.opened_from.take() {
             self.mark_start_open_on(window, false);
         }
+        self.release_pop_holds();
         self.sync_drag_window();
         self.trim_icons();
         self.refresh_window_lists();

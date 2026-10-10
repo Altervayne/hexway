@@ -1,5 +1,6 @@
 //! Hotkeys, registered with `RegisterHotKey` on the host, which lives for the
-//! whole run: Start's, and numbered ones for hives and putting windows back.
+//! whole run: Start's, numbered ones for hives and putting windows back, and
+//! plain Esc, held only while a bar is being moved.
 //! `WM_HOTKEY` on the host is noted as a pending event, so a press that lands
 //! inside a nested pump is delayed, never lost; a numbered press also queues
 //! its number. A registration is released when its guard drops, before the
@@ -14,7 +15,7 @@ use std::fmt::{self, Display, Formatter};
 use windows::Win32::Foundation::ERROR_HOTKEY_ALREADY_REGISTERED;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     HOT_KEY_MODIFIERS, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT, RegisterHotKey,
-    UnregisterHotKey, VK_F1, VK_SPACE,
+    UnregisterHotKey, VK_ESCAPE, VK_F1, VK_SPACE,
 };
 
 // -- Crate Imports --
@@ -26,6 +27,8 @@ use crate::config::{HotkeyChord, HotkeyKey};
 pub(super) const START_HOTKEY_ID: i32 = 1;
 /// The id a chord is probed under, never a numbered one.
 const PROBE_HOTKEY_ID: i32 = 2;
+/// The id plain Esc is registered under while a bar is being moved.
+pub(super) const ESCAPE_HOTKEY_ID: i32 = 3;
 /// Where numbered hotkeys begin: number `n` is registered as this plus `n`.
 const NUMBERED_HOTKEY_BASE: i32 = 0x100;
 /// The most numbered hotkeys a run registers.
@@ -87,6 +90,48 @@ impl HotkeyRegistration {
     /// The chord this registration holds.
     pub fn chord(&self) -> HotkeyChord {
         self.chord
+    }
+}
+
+/// Plain Esc, registered on the host while a bar is being moved, and
+/// unregistered when this drops, whichever way the move ends.
+pub struct EscapeHotkey {
+    host: WindowHandle,
+}
+
+impl EscapeHotkey {
+    /// Take plain Esc on `host`. Another app holding it refuses it.
+    pub fn register(host: WindowHandle) -> Result<EscapeHotkey, HotkeyError> {
+        // SAFETY: the host is a valid window owned by this thread; the id is
+        // ours and released in `drop`.
+        let registered = unsafe {
+            RegisterHotKey(
+                Some(host.hwnd()),
+                ESCAPE_HOTKEY_ID,
+                MOD_NOREPEAT,
+                u32::from(VK_ESCAPE.0),
+            )
+        };
+        match registered {
+            Ok(()) => Ok(EscapeHotkey { host }),
+            Err(_) => {
+                let code = most_recent_error_code();
+                if code == ERROR_HOTKEY_ALREADY_REGISTERED.0 {
+                    Err(HotkeyError::TakenByAnotherApp)
+                } else {
+                    Err(HotkeyError::RegistrationFailed(code))
+                }
+            }
+        }
+    }
+}
+
+impl Drop for EscapeHotkey {
+    fn drop(&mut self) {
+        // SAFETY: releases the id registered in `register` on the same window.
+        unsafe {
+            let _ = UnregisterHotKey(Some(self.host.hwnd()), ESCAPE_HOTKEY_ID);
+        }
     }
 }
 

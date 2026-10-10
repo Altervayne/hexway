@@ -1,0 +1,95 @@
+//! Pop out: a bar that reserves nothing and hides on its edge until the
+//! pointer rests there, a press lands on its edge, or Start opens from it.
+//! The bar window keeps its place and size; its window region decides what
+//! takes the pointer (the outermost rows while it hides, the bar or its
+//! islands while it shows), and the bar slides in and out on the compositor;
+//! an islands bar may instead show its islands one by one, or keep its
+//! status island out.
+//! While it hides it repaints nothing, and a click-through strip draws the
+//! line it leaves on the edge. Its timers live on the bar's own window, so a
+//! bar the reconcile removes takes them with it.
+
+// Submodules.
+mod edge_parts;
+mod first_line;
+mod follow;
+mod holds;
+mod island_rules;
+mod islands;
+mod overlay;
+mod pointer;
+mod reveal;
+mod rules;
+
+// -- Crate Imports --
+use crate::config::PopOutSettings;
+use crate::platform::{ScreenRectangle, TimerId};
+use crate::render::{Easing, LogicalPoint, Timing};
+use overlay::EdgeOverlay;
+
+/// A rest on the edge before the bar shows, the linger after the pointer
+/// leaves it, and the end of the slide that hides it: one-shot timers on the
+/// bar's window.
+const REST_TIMER: TimerId = TimerId(40);
+const HIDE_TIMER: TimerId = TimerId(41);
+const SLID_TIMER: TimerId = TimerId(42);
+
+/// How a bar, or an island, slides in, and how it leaves.
+const SHOW: Timing = Timing::new(150, Easing::Decelerate);
+const LEAVE: Timing = Timing::new(200, Easing::Accelerate);
+
+/// What a popped-out bar keeps.
+pub(super) struct PopOut {
+    pub(super) settings: PopOutSettings,
+    /// Whether the bar shows.
+    pub(super) shown: bool,
+    /// Where the pointer began resting on the edge, in the bar's DIPs.
+    rest_from: Option<LogicalPoint>,
+    /// Whether the linger before hiding is under way.
+    hide_armed: bool,
+    /// A bar that just popped out stays out until the pointer first leaves
+    /// it, so the person sees where it went.
+    staying: bool,
+    /// Whether a fullscreen window on its screen put it aside.
+    aside: bool,
+    /// The line it leaves on the edge while it hides.
+    overlay: Option<EdgeOverlay>,
+    /// How many of its buttons wanted attention when it last looked.
+    beads: usize,
+    /// Whether a file dragged from another app is over it.
+    dragged_over: bool,
+    /// Whether its islands are layers of their own, showing one by one or
+    /// keeping one out; and, while it shows, the islands out, `None` being
+    /// every island.
+    layered: bool,
+    out: Option<Vec<usize>>,
+    /// The parts of its window that take the pointer, in window pixels;
+    /// `None` for the whole band.
+    region: Option<Vec<ScreenRectangle>>,
+}
+
+impl PopOut {
+    fn new(settings: PopOutSettings) -> PopOut {
+        PopOut {
+            settings,
+            shown: true,
+            rest_from: None,
+            hide_armed: false,
+            staying: true,
+            aside: false,
+            overlay: None,
+            beads: 0,
+            dragged_over: false,
+            layered: false,
+            out: None,
+            region: None,
+        }
+    }
+
+    /// Whether the bar hides as a whole now, so it repaints nothing. A bar
+    /// whose islands are layers always draws: a hidden island paints nothing,
+    /// and a kept one keeps its clock.
+    pub(super) fn is_hidden(&self) -> bool {
+        !self.shown && !self.layered
+    }
+}

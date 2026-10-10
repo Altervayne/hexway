@@ -1,6 +1,7 @@
 //! The bar's own menu: a right-click on empty bar space or on the Start
-//! button opens it where the pointer is, with Task Manager and Hexway's
-//! settings. It shows no window, so a window coming or going leaves it open.
+//! button opens it where the pointer is, with Task Manager, Hexway's
+//! settings, and Move bar where the bar's edge is the person's to change. It
+//! shows no window, so a window coming or going leaves it open.
 
 // -- Crate Imports --
 use super::AppState;
@@ -9,7 +10,7 @@ use super::settings_lifecycle::SettingsOpening;
 use crate::app::windows::menu_capture::MenuCapture;
 use crate::platform::{LaunchRequest, WindowHandle};
 use crate::render::{LogicalPoint, LogicalRect};
-use crate::ui::copy::{HEXWAY_SETTINGS, TASK_MANAGER};
+use crate::ui::copy::{HEXWAY_SETTINGS, MOVE_BAR, TASK_MANAGER};
 use crate::ui::{FlyoutKind, FlyoutRow, MenuAction, WindowButtonHit, WindowFlyout};
 
 /// What the bar's menu opens for: no button, so the overflow tile and every
@@ -28,10 +29,13 @@ impl AppState {
             separated,
             confirm: None,
         };
-        let rows = vec![
+        let mut rows = vec![
             row(MenuAction::OpenTaskManager, TASK_MANAGER, false),
             row(MenuAction::OpenHexwaySettings, HEXWAY_SETTINGS, true),
         ];
+        if self.can_move_bar(bar) {
+            rows.push(row(MenuAction::MoveBar, MOVE_BAR, false));
+        }
         let style = self.settings.effective.look.start_style;
         let flyout = WindowFlyout::new(FlyoutKind::BarMenu, rows, style, None, self.catalog());
         self.flyout.captured = MenuCapture::default();
@@ -63,6 +67,10 @@ impl AppState {
             MenuAction::OpenHexwaySettings => {
                 self.close_flyout(false);
                 self.open_settings(SettingsOpening::FromBar(bar));
+            }
+            MenuAction::MoveBar => {
+                self.close_flyout(false);
+                self.start_moving_bar(bar);
             }
             _ => return false,
         }

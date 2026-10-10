@@ -38,6 +38,7 @@ pub(super) fn spec(
         vertical_width: width,
         details: Details::ALL,
         clock_seconds: false,
+        modules: crate::config::BarModules::ALL,
     }
 }
 

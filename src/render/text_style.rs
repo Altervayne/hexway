@@ -30,10 +30,12 @@ pub enum TextStyle {
     Readout,
     /// The value on Start's answer card.
     Answer,
+    /// A screen's number as Identify shows it.
+    Numeral,
 }
 
 impl TextStyle {
-    pub(super) const ALL: [TextStyle; 11] = [
+    pub(super) const ALL: [TextStyle; 12] = [
         TextStyle::Heading,
         TextStyle::Search,
         TextStyle::Body,
@@ -45,6 +47,7 @@ impl TextStyle {
         TextStyle::Label,
         TextStyle::Readout,
         TextStyle::Answer,
+        TextStyle::Numeral,
     ];
 
     /// The style's position in `ALL`, which is also its format's index.
@@ -80,6 +83,7 @@ impl TextStyle {
             },
             TextStyle::Readout => row(FontFamily::Small, 11.0, 12.0, false, true),
             TextStyle::Answer => row(FontFamily::Display, 28.0, 36.0, true, true),
+            TextStyle::Numeral => row(FontFamily::Display, 200.0, 200.0, true, true),
         }
     }
 }

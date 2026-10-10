@@ -7,13 +7,14 @@
 // -- Crate Imports --
 use super::config_file::ScreenSection;
 use super::ini::IniDocument;
-use super::look::{KEY_FORM, KEY_THICKNESS, KEY_WIDTH, LookLayer, SettingKey};
-use super::windows::KEY_WINDOW_SCOPE;
+use super::look::{LookLayer, SettingKey};
+use super::screens::BarKey;
 
-/// One key `config.ini` locks, and the line that sets it.
+/// One key `config.ini` locks, and the line that sets it: a singleton key,
+/// or a bar key of a monitor section.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct LockLine {
-    pub key: SettingKey,
+pub struct LockLine<Key = SettingKey> {
+    pub key: Key,
     /// The section's name, the key and the value, each as written.
     pub section: String,
     pub written_key: String,
@@ -21,7 +22,7 @@ pub struct LockLine {
     pub line_number: usize,
 }
 
-impl LockLine {
+impl<Key> LockLine<Key> {
     /// The line as a row quotes it: `[look] thickness = 40`.
     pub fn text(&self) -> String {
         format!("[{}] {} = {}", self.section, self.written_key, self.value)
@@ -48,42 +49,34 @@ pub(super) fn lock_lines(document: &IniDocument, look: &LookLayer) -> Vec<LockLi
 }
 
 /// The line behind every bar key a monitor section sets with a valid value,
-/// in file order. Each line's section is the screen's device name as written.
+/// in file order. Each line's section is the screen's device name as written;
+/// the zone lists lock under their first line.
 pub(super) fn screen_lock_lines(
     document: &IniDocument,
     screens: &[ScreenSection],
-) -> Vec<LockLine> {
+) -> Vec<LockLine<BarKey>> {
     screens
         .iter()
         .flat_map(|screen| {
-            [
-                (SettingKey::Form, KEY_FORM, screen.form.is_some()),
-                (
-                    SettingKey::Thickness,
-                    KEY_THICKNESS,
-                    screen.thickness_logical_pixels.is_some(),
-                ),
-                (SettingKey::Width, KEY_WIDTH, screen.width.is_some()),
-                (
-                    SettingKey::WindowScope,
-                    KEY_WINDOW_SCOPE,
-                    screen.window_scope.is_some(),
-                ),
-            ]
-            .into_iter()
-            .filter(|(_, _, set)| *set)
-            .filter_map(|(key, name, _)| {
-                let section = document.section(&screen.device_name)?;
-                let entry = section.entry(name)?;
-                Some(LockLine {
-                    key,
-                    section: section.name.clone(),
-                    written_key: entry.key.clone(),
-                    value: entry.value.clone(),
-                    line_number: entry.line_number,
+            BarKey::ALL
+                .into_iter()
+                .filter(|key| screen.keys.sets(*key))
+                .filter_map(|key| {
+                    let section = document.section(&screen.device_name)?;
+                    let entry = key
+                        .names()
+                        .iter()
+                        .filter_map(|name| section.entry(name))
+                        .min_by_key(|entry| entry.line_number)?;
+                    Some(LockLine {
+                        key,
+                        section: section.name.clone(),
+                        written_key: entry.key.clone(),
+                        value: entry.value.clone(),
+                        line_number: entry.line_number,
+                    })
                 })
-            })
-            .collect::<Vec<_>>()
+                .collect::<Vec<_>>()
         })
         .collect()
 }

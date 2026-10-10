@@ -12,6 +12,8 @@ use crate::config::look::{
     AccentSeed, BandEntry, BarForm, BarStyle, BarWidth, Details, LanguageSetting, LookPreset,
     MotionSetting, SettingKey,
 };
+use crate::config::screens::{HotkeyScreen, NewScreens};
+use crate::config::windows::WindowScope;
 use crate::config::start::HotkeySetting;
 use crate::config::windows::{WindowButtons, WindowExpand, WindowGrouping};
 
@@ -52,6 +54,9 @@ pub enum Edit {
     Outlines(bool),
     PutBackHotkey(HotkeySetting),
     Language(LanguageSetting),
+    NewScreens(NewScreens),
+    HotkeyScreen(HotkeyScreen),
+    WindowScope(WindowScope),
 }
 
 impl Edit {
@@ -83,6 +88,9 @@ impl Edit {
             Edit::Outlines(_) => SettingKey::HiveOutlines,
             Edit::PutBackHotkey(_) => SettingKey::HivePutBackHotkey,
             Edit::Language(_) => SettingKey::Language,
+            Edit::NewScreens(_) => SettingKey::NewScreens,
+            Edit::HotkeyScreen(_) => SettingKey::HotkeyScreen,
+            Edit::WindowScope(_) => SettingKey::WindowScope,
         }
     }
 
@@ -118,6 +126,9 @@ impl Edit {
             }
             Edit::HiveMode(mode) => mode.token().to_owned(),
             Edit::Language(language) => language.token().to_owned(),
+            Edit::NewScreens(new_screens) => new_screens.token().to_owned(),
+            Edit::HotkeyScreen(screen) => screen.token().to_owned(),
+            Edit::WindowScope(scope) => scope.token().to_owned(),
             Edit::LockLayout(on)
             | Edit::ShowPins(on)
             | Edit::Previews(on)

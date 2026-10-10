@@ -1,4 +1,6 @@
-//! Drawing the bar's containers: the docked strip and its inner-edge line, the
+//! Drawing the bar's containers: the docked strip and its inner-edge line
+//! (strong while the strip floats over windows, popped out, in place of a
+//! shadow that would need a margin taking clicks off what lies under), the
 //! console group plates, the islands (premium glass or flat console, textured
 //! for console telemetry), their elevation, and the hairline separators.
 //! Island shadows fall toward the screen edge, where the band has room for
@@ -154,7 +156,7 @@ fn draw_strip(
             ..bounds
         },
     };
-    let color = if look.spec.is_console() {
+    let color = if look.spec.is_console() || look.floating {
         palette.stroke_strong
     } else {
         palette.stroke_subtle

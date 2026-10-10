@@ -54,6 +54,7 @@ impl Bar {
             palette,
             spec: &self.spec,
             catalog: self.catalog,
+            floating: self.floating,
         };
         let rests_on_plate =
             element.kind == ModuleKind::WindowList && element.path.item == OVERFLOW_KEY;
@@ -141,12 +142,13 @@ impl LayerPainter for BarPainter<'_> {
     }
 
     fn scene(&mut self) -> LayerScene {
-        let mut scene = self.bar.veil_scene(self.palette);
-        scene
-            .layers
-            .extend(self.bar.list_scene(self.palette, self.scale));
-        scene.layers.extend(self.bar.drag_layers());
-        scene
+        let mut layers = self.bar.island_scene();
+        let mut above = self.bar.veil_scene(self.palette).layers;
+        above.extend(self.bar.list_scene(self.palette, self.scale));
+        above.extend(self.bar.drag_layers());
+        above.retain(|layer| !self.bar.on_hidden_island(layer.bounds));
+        layers.extend(above);
+        LayerScene { layers }
     }
 
     fn paint_layer(
@@ -154,7 +156,9 @@ impl LayerPainter for BarPainter<'_> {
         key: LayerKey,
         context: &mut RenderContext<'_>,
     ) -> Result<(), RenderError> {
-        if self.bar.paint_drag_layer(key, context, self.palette)? {
+        if self.bar.paint_island_layer(key, context, self.palette)?
+            || self.bar.paint_drag_layer(key, context, self.palette)?
+        {
             return Ok(());
         }
         if key != PAINTED_KEY {

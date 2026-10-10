@@ -9,6 +9,7 @@ use crate::config::hives::EffectiveHives;
 use crate::config::look::{
     BandEntry, BarWidth, LanguageSetting, LookPreset, MotionSetting, SettingKey,
 };
+use crate::config::screens::{HotkeyScreen, NewScreens};
 use crate::config::start::HotkeySetting;
 use crate::config::windows::EffectiveWindowList;
 
@@ -59,6 +60,8 @@ impl EffectiveSettings {
             SettingKey::HiveOutlines => self.hives.outlines == hives.outlines,
             SettingKey::HivePutBackHotkey => self.hives.put_back_hotkey == hives.put_back_hotkey,
             SettingKey::Language => self.language == LanguageSetting::Auto,
+            SettingKey::NewScreens => self.new_screens == NewScreens::default(),
+            SettingKey::HotkeyScreen => self.hotkey_screen == HotkeyScreen::default(),
         }
     }
 }
@@ -77,6 +80,7 @@ mod tests {
             device_name: r"\\.\DISPLAY1",
             is_main: true,
             is_primary: true,
+            bar: None,
         }];
         resolve(settings, &ConfigFile::default(), &screens, |_, _, _| Ok(()))
             .settings

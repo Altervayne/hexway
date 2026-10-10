@@ -1,7 +1,11 @@
 //! Drawing the content: the page (or the search's results) laid out for the
 //! window's width, scrolled, and clipped to the viewport, then the scroll
 //! thumb while it overflows. The layout drawn is kept, so input and the
-//! keyboard read the same places.
+//! keyboard read the same places. The scope band draws last, over the rows
+//! it pins above.
+
+// Submodules.
+mod scope_draw;
 
 // -- Crate Imports --
 use super::SettingsView;
@@ -16,6 +20,7 @@ use crate::render::{
 };
 use crate::ui::copy::console_upper;
 use crate::ui::glyphs::{glyph_edit, glyph_set};
+use scope_draw::ScopeBand;
 
 /// `rect` moved down by `by`.
 pub(in crate::ui) fn shifted(rect: LogicalRect, by: f32) -> LogicalRect {
@@ -47,10 +52,18 @@ impl SettingsView {
             note: self.note.as_ref().map(|(row, words)| (*row, words)),
             recording: self.capture.map(|capture| capture.row),
             band_menu: self.band_menu,
+            screen: self.selected_screen(),
             measure,
             catalog: self.catalog,
         };
         self.layout = lay_out(&input);
+        if let Some(bounds) = self
+            .pending_row
+            .take()
+            .and_then(|id| self.layout.row(id).map(|row| row.bounds))
+        {
+            self.scroll_into_view(bounds);
+        }
         if let Some((id, shown)) = self.anchor.take()
             && let Some(row) = self.layout.row(id)
         {
@@ -77,10 +90,33 @@ impl SettingsView {
         let by = viewport.top - self.scroll;
         let blocks = std::mem::take(&mut self.layout.blocks);
         let drawn = context.with_clip(viewport, |context| {
+            let mut scope = None;
             for block in &blocks {
-                self.draw_block(context, palette, block, by)?;
+                match block {
+                    Block::Scope { bounds, lines } => {
+                        scope = Some(ScopeBand {
+                            bounds: *bounds,
+                            lines,
+                            until: bounds.bottom,
+                            hits_at: self.hits.len(),
+                        });
+                    }
+                    Block::Card {
+                        bounds,
+                        scope: true,
+                    } => {
+                        if let Some(band) = scope.as_mut() {
+                            band.until = band.until.max(bounds.bottom);
+                        }
+                        self.draw_block(context, palette, block, by)?;
+                    }
+                    _ => self.draw_block(context, palette, block, by)?,
+                }
             }
-            Ok(())
+            match scope {
+                Some(band) => self.draw_scope(context, palette, &band, by),
+                None => Ok(()),
+            }
         });
         self.layout.blocks = blocks;
         drawn?;
@@ -173,22 +209,8 @@ impl SettingsView {
                 };
                 context.fill_rect(rule, palette.stroke_subtle)?;
             }
-            Block::Card { bounds } if on_screen(*bounds) => {
-                let bounds = shifted(*bounds, by);
-                let (card, outline) = match self.style {
-                    BarStyle::Premium => (
-                        Shape::RoundedRect {
-                            bounds,
-                            radius: 8.0,
-                        },
-                        palette.stroke_subtle,
-                    ),
-                    BarStyle::Console => {
-                        (Shape::Chamfer { bounds, cut: 8.0 }, palette.stroke_strong)
-                    }
-                };
-                context.fill_shape(&card, Fill::Solid(palette.surface_raised))?;
-                context.outline_shape(&card, outline)?;
+            Block::Card { bounds, scope } if on_screen(*bounds) => {
+                self.draw_card(context, palette, shifted(*bounds, by), *scope)?;
             }
             Block::Row(row) if on_screen(row.bounds) => self.draw_row(context, palette, row, by)?,
             Block::Result { bounds, index, hit } if on_screen(*bounds) => {

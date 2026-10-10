@@ -47,13 +47,21 @@ pub(super) fn joins(
     joins.then_some(last.serial)
 }
 
+/// The Undo a commit's status line offers: the step it recorded, when it
+/// asks to be announced. A refused change, one too large to undo, or one
+/// that changed nothing offers none, so no line says "Done" with an Undo
+/// that would walk back something else.
+pub(super) fn offered_undo(recorded: Option<u64>, announce: bool) -> Option<u64> {
+    recorded.filter(|_| announce)
+}
+
 // #########
 // # Tests #
 // #########
 
 #[cfg(test)]
 mod tests {
-    use super::{COALESCE_WITHIN, LastStep, joins};
+    use super::{COALESCE_WITHIN, LastStep, joins, offered_undo};
     use crate::ui::StepRow;
     use std::time::Instant;
 
@@ -74,6 +82,13 @@ mod tests {
             None
         );
         assert_eq!(joins(None, thickness, now, newest), None);
+    }
+
+    #[test]
+    fn only_a_recorded_announced_step_offers_an_undo() {
+        assert_eq!(offered_undo(Some(3), true), Some(3));
+        assert_eq!(offered_undo(Some(3), false), None);
+        assert_eq!(offered_undo(None, true), None, "refused or changed nothing");
     }
 
     #[test]

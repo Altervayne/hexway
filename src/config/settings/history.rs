@@ -11,8 +11,13 @@
 // -- Crate Imports --
 use super::operation::{Change, StoreOperation};
 use super::step_label::StepLabel;
-use crate::config::records::{RecordClass, record_class_of};
 use crate::config::start::id_part;
+
+// Submodules.
+mod by_serial;
+mod folding;
+
+use folding::{creates_screen_record, fold_change};
 
 /// The most steps a history keeps.
 const MAXIMUM_STEPS: usize = 50;
@@ -78,6 +83,14 @@ pub struct History<Label = String> {
     /// again takes a new one.
     serials: Vec<u64>,
     last_serial: u64,
+    /// Each step's id, in `undo` and `redo` order: drawn when the step is
+    /// recorded and kept through every undo and redo.
+    undo_ids: Vec<u64>,
+    redo_ids: Vec<u64>,
+    last_id: u64,
+    /// The id of the step last taken off, which it keeps when it is put
+    /// back on the other side.
+    taken_id: Option<u64>,
 }
 
 impl<Label> Default for History<Label> {
@@ -87,6 +100,10 @@ impl<Label> Default for History<Label> {
             redo: Vec::new(),
             serials: Vec::new(),
             last_serial: 0,
+            undo_ids: Vec::new(),
+            redo_ids: Vec::new(),
+            last_id: 0,
+            taken_id: None,
         }
     }
 }
@@ -109,6 +126,8 @@ impl<Label: StepLabel> History<Label> {
             return None;
         }
         self.redo.clear();
+        self.redo_ids.clear();
+        self.taken_id = None;
         if !Self::fits(&step) {
             return None;
         }
@@ -157,6 +176,7 @@ impl<Label: StepLabel> History<Label> {
     /// The step to undo, taken off the history.
     pub fn take_undo(&mut self) -> Option<Step<Label>> {
         self.serials.pop();
+        self.taken_id = self.undo_ids.pop();
         self.undo.pop()
     }
 
@@ -177,20 +197,33 @@ impl<Label: StepLabel> History<Label> {
     /// Put `step` on top of what can be undone, under a new serial.
     fn push_undo(&mut self, step: Step<Label>) -> u64 {
         self.last_serial += 1;
+        let id = self.keep_id();
         self.undo.push(step);
         self.serials.push(self.last_serial);
+        self.undo_ids.push(id);
         self.bound();
         self.last_serial
     }
 
     /// The step to redo, taken off the history.
     pub fn take_redo(&mut self) -> Option<Step<Label>> {
+        self.taken_id = self.redo_ids.pop();
         self.redo.pop()
     }
 
     /// A step just undone, ready to be redone.
     pub fn undone(&mut self, step: Step<Label>) {
+        let id = self.keep_id();
         self.redo.push(step);
+        self.redo_ids.push(id);
+    }
+
+    /// The id of the step last taken off, or a new one.
+    fn keep_id(&mut self) -> u64 {
+        self.taken_id.take().unwrap_or_else(|| {
+            self.last_id += 1;
+            self.last_id
+        })
     }
 
     /// A step just redone, ready to be undone again.
@@ -231,57 +264,22 @@ impl<Label: StepLabel> History<Label> {
         while self.undo.len() > MAXIMUM_STEPS {
             self.undo.remove(0);
             self.serials.remove(0);
+            self.undo_ids.remove(0);
         }
         let held = |steps: &[Step<Label>]| steps.iter().map(Step::text_length).sum::<usize>();
         while held(&self.undo) + held(&self.redo) > MAXIMUM_TEXT_BYTES {
             if !self.undo.is_empty() {
                 self.undo.remove(0);
                 self.serials.remove(0);
+                self.undo_ids.remove(0);
             } else if !self.redo.is_empty() {
                 self.redo.remove(0);
+                self.redo_ids.remove(0);
             } else {
                 break;
             }
         }
     }
-}
-
-/// Whether a change creates a screen record.
-fn creates_screen_record(change: &Change) -> bool {
-    matches!(
-        change,
-        Change::Record {
-            before: None,
-            after: Some(_),
-            ..
-        }
-    ) && record_class_of(change.section()) == Some(RecordClass::Screen)
-}
-
-/// Fold one change into a step's: a later change to a key the step changed
-/// keeps the step's value before and takes the later value after.
-fn fold_change(changes: &mut Vec<Change>, change: Change) {
-    if let Change::Key {
-        section,
-        key,
-        after,
-        ..
-    } = &change
-    {
-        let earlier = changes.iter_mut().find(|earlier| {
-            matches!(earlier, Change::Key { section: earlier_section, key: earlier_key, .. }
-                if earlier_section.eq_ignore_ascii_case(section) && earlier_key.eq_ignore_ascii_case(key))
-        });
-        if let Some(Change::Key {
-            after: earlier_after,
-            ..
-        }) = earlier
-        {
-            *earlier_after = after.clone();
-            return;
-        }
-    }
-    changes.push(change);
 }
 
 // #########

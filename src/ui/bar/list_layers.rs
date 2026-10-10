@@ -56,6 +56,7 @@ impl Bar {
             palette,
             spec: &self.spec,
             catalog: self.catalog,
+            floating: self.floating,
         };
         let mut layers = Vec::new();
 

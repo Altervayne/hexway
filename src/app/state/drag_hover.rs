@@ -42,6 +42,11 @@ impl AppState {
         let Some(hover) = take_drag_hover() else {
             return;
         };
+        let over = match &hover {
+            DragHover::Over { bar, .. } => Some(*bar),
+            DragHover::Ended => None,
+        };
+        self.follow_drag_on_pop(over);
         let DragHover::Over { bar, point } = hover else {
             self.windows.drag_dwell = None;
             self.host.handle().stop_timer(DRAG_DWELL_TIMER);

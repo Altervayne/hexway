@@ -6,7 +6,7 @@
 // -- Crate Imports --
 use super::pages::Page;
 use super::rows::RowId;
-use crate::config::{Edit, HotkeyChord, SettingKey};
+use crate::config::{BarEdit, DockEdge, Edit, HotkeyChord, SettingKey};
 use crate::ui::copy::Phrase;
 
 /// A caption button's command. Maximize restores a maximized window.
@@ -94,6 +94,23 @@ pub enum SettingsAction {
     ClearHotkey(HotkeyTarget),
     /// Open Start the way its hotkey does.
     TryStartHotkey,
+    /// Change the bar of the screen `device_name`, live, as one step, named
+    /// and joined like `Commit`.
+    ScreenEdit {
+        device_name: String,
+        edit: BarEdit,
+        label: Phrase,
+        coalesce: Option<StepRow>,
+    },
+    /// Put every screen's bar on `edge`, as one step.
+    EdgeEverywhere(DockEdge),
+    /// Forget the setup of the screen record with this id.
+    ForgetScreen(String),
+    /// Show each screen's number on it.
+    IdentifyScreens,
+    /// Keep, or revert, the change waiting to be kept.
+    KeepChange,
+    RevertChange,
 }
 
 /// The result of one input.

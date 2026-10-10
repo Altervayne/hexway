@@ -74,6 +74,10 @@ impl WindowScope {
         (WindowScope::MainAndThis, "main_and_this"),
     ];
 
+    pub fn token(self) -> &'static str {
+        token_of(self, &Self::TOKENS)
+    }
+
     pub(in crate::config) fn parse(raw_value: &str) -> Result<WindowScope, &'static str> {
         parse_token(
             raw_value,

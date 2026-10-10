@@ -54,6 +54,10 @@ impl AppState {
             TimerTick::ShortcutCapture => self.on_shortcut_capture_timeout(),
             TimerTick::SettingsStatus => self.on_settings_status_timer(),
             TimerTick::HotkeyRetry => self.on_hotkey_retry(),
+            TimerTick::Identify => self.on_identify_timer(),
+            TimerTick::Notice => self.on_notice_timer(),
+            TimerTick::KeepOrRevert => self.on_guard_timer(),
+            TimerTick::MoveBar => self.on_move_bar_timer(),
             TimerTick::Unrecognized => {}
         }
     }
@@ -77,6 +81,8 @@ impl AppState {
             SystemEvent::SettingsRequested => self.open_settings(SettingsOpening::Requested),
             SystemEvent::SettingsActivationChanged => self.on_settings_activation_changed(),
             SystemEvent::SettingsMoved => self.on_settings_moved(),
+            SystemEvent::FullscreenChanged => self.follow_fullscreen(),
+            SystemEvent::EscapePressed => self.on_move_bar_escape(),
         }
     }
 }

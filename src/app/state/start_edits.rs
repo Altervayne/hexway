@@ -58,6 +58,10 @@ impl AppState {
                 return;
             }
         };
+        if !self.leaves_start_alone(&arrangement.operations) {
+            self.refresh_start_layout(Landing::default());
+            return;
+        }
         match self
             .settings
             .session
@@ -121,7 +125,7 @@ impl AppState {
             let kept = catalog.count(KEPT, plan.skipped, []);
             announcement = catalog.fill(SENTENCES, [&announcement, &kept]);
         }
-        if !plan.operations.is_empty() {
+        if !plan.operations.is_empty() && self.leaves_start_alone(&plan.operations) {
             match self
                 .settings
                 .session

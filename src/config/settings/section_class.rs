@@ -9,6 +9,7 @@ use crate::config::look::{
     SECTION_CLOCK, SECTION_COLORS, SECTION_LOOK, SECTION_MONITORING, SECTION_REGION, SECTION_START,
 };
 use crate::config::records::is_record_name;
+use crate::config::screens::SECTION_SCREENS;
 use crate::config::windows::SECTION_WINDOW_LIST;
 
 // ######################
@@ -28,6 +29,7 @@ pub(super) enum SettingsSection {
     Hives,
     Clock,
     Region,
+    Screens,
     Monitoring,
     /// A record of any class in the record registry, read by its class's
     /// reader.
@@ -53,6 +55,8 @@ pub(super) fn classify_settings_section(name: &str) -> SettingsSection {
         SettingsSection::Clock
     } else if name.eq_ignore_ascii_case(SECTION_REGION) {
         SettingsSection::Region
+    } else if name.eq_ignore_ascii_case(SECTION_SCREENS) {
+        SettingsSection::Screens
     } else if name.eq_ignore_ascii_case(SECTION_MONITORING) {
         SettingsSection::Monitoring
     } else if is_record_name(name) {
@@ -90,7 +94,8 @@ mod tests {
             ("pin.66aa77bb", SettingsSection::Record),
             ("hive_member.writing.notes", SettingsSection::Record),
             ("\\\\.\\DISPLAY1", SettingsSection::Unknown),
-            ("bar.main", SettingsSection::Unknown),
+            ("bar.main", SettingsSection::Record),
+            ("Screens", SettingsSection::Screens),
             ("look\u{E9}", SettingsSection::Unknown),
         ];
         for (name, expected) in cases {

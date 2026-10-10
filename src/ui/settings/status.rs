@@ -1,6 +1,8 @@
 //! The status line at the foot of the content: "Saved", or the last thing a
 //! change said ("Undid Thickness to 40. 1 change was skipped: it was changed
-//! since."), with Undo after it for 5 s when the change offers one.
+//! since."), with Undo after it for 5 s when the change offers one. While a
+//! change waits to be kept it counts down instead, with Keep, filled with the
+//! accent, and Revert.
 
 // -- Std Imports --
 use std::time::{Duration, Instant};
@@ -11,7 +13,7 @@ use super::copy;
 use super::target::Target;
 use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, LogicalRect, RenderContext, TextAlignment, TextStyle};
-use crate::ui::controls::{ButtonKind, ButtonState, button_width, draw_button};
+use crate::ui::controls::{ButtonKind, ButtonState, button_width, draw_button, draw_focus_ring};
 use crate::ui::copy::Phrase;
 
 /// How long a line offers its Undo.
@@ -24,6 +26,8 @@ pub(in crate::ui) struct Status {
     /// The history step its Undo walks back, while it offers one.
     undo: Option<u64>,
     shown_at: Instant,
+    /// A change waiting to be kept, and the seconds before it reverts.
+    pub(in crate::ui) guard: Option<(Phrase, u32)>,
 }
 
 impl Status {
@@ -32,6 +36,7 @@ impl Status {
             words,
             undo,
             shown_at: now,
+            guard: None,
         }
     }
 
@@ -63,6 +68,9 @@ impl SettingsView {
         palette: &Palette,
         bounds: LogicalRect,
     ) -> Result<(), RenderError> {
+        if let Some(guard) = self.status.as_ref().and_then(|status| status.guard.clone()) {
+            return self.draw_guard_line(context, palette, bounds, guard);
+        }
         context.fill_rect(bounds, palette.surface_base)?;
         let rule = LogicalRect {
             bottom: bounds.top + context.dpi_scale().device_pixel(),
@@ -111,6 +119,76 @@ impl SettingsView {
             &text,
             TextStyle::Caption,
             line,
+            palette.text_secondary,
+            TextAlignment::Leading,
+        )
+    }
+}
+
+impl SettingsView {
+    /// Draw the countdown of the change `label`, `seconds` left, in `bounds`.
+    pub(in crate::ui) fn draw_guard_line(
+        &mut self,
+        context: &mut RenderContext<'_>,
+        palette: &Palette,
+        bounds: LogicalRect,
+        (label, seconds): (Phrase, u32),
+    ) -> Result<(), RenderError> {
+        context.fill_rect(bounds, palette.surface_control)?;
+        let rule = LogicalRect {
+            bottom: bounds.top + context.dpi_scale().device_pixel(),
+            ..bounds
+        };
+        context.fill_rect(rule, palette.stroke_subtle)?;
+        let mut right = bounds.right - 32.0;
+        for (key, target, kind) in [
+            (copy::GUARD_REVERT, Target::GuardRevert, ButtonKind::Plain),
+            (copy::GUARD_KEEP, Target::GuardKeep, ButtonKind::Accent),
+        ] {
+            let word = self.catalog.text(key);
+            let width = button_width(context, word, true);
+            let button = LogicalRect {
+                left: right - width,
+                top: bounds.top + 8.0,
+                right,
+                bottom: bounds.bottom - 8.0,
+            };
+            let state = ButtonState {
+                hovered: self.hover == Some(target),
+                pressed: self.pressed == Some(target),
+                small: true,
+                ..ButtonState::default()
+            };
+            draw_button(context, palette, self.style, button, word, kind, state)?;
+            if self.shows_focus(target) {
+                draw_focus_ring(context, palette, self.style, button, 4.0)?;
+            }
+            self.hits.push((button, target));
+            right = button.left - 8.0;
+        }
+        let question = self.catalog.fill(copy::GUARD_LINE, [&seconds.to_string()]);
+        let left = bounds.left + 32.0;
+        let question_width = context.measure_text(&question, TextStyle::Body).width.ceil();
+        context.draw_text(
+            &question,
+            TextStyle::Body,
+            LogicalRect {
+                left,
+                right: right.max(left),
+                ..bounds
+            },
+            palette.text_primary,
+            TextAlignment::Leading,
+        )?;
+        let after = left + question_width + 12.0;
+        context.draw_text(
+            &label.render(self.catalog),
+            TextStyle::Caption,
+            LogicalRect {
+                left: after.min(right),
+                right: right.max(after.min(right)),
+                ..bounds
+            },
             palette.text_secondary,
             TextAlignment::Leading,
         )

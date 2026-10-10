@@ -7,14 +7,16 @@
 use std::sync::{Arc, Mutex};
 
 // -- Crate Imports --
+use super::screens::{KnownScreen, MainScreen, main_away, screen_places};
 use super::watch_restart::WatchRestarts;
 use crate::app::settings_watch::WatchSlot;
 use crate::app::request_worker::OutcomeQueue;
 use crate::config::{
-    AccentRefusal, AccentSeed, ConfigFile, CuratedAccent, EffectiveSettings, SaveOutcome,
-    SaveRefused, ScreenFacts, SettingsPaths, SettingsSession, kept_bar_message, resolve,
+    AccentRefusal, AccentSeed, BarRecord, ConfigFile, CuratedAccent, EffectiveSettings,
+    BarContext, NetFacts, Resolved, SaveOutcome, SaveRefused, ScreenFacts, SettingsPaths,
+    SettingsSession, SettingsStore, StartNet, kept_bar_message, resolve_with,
 };
-use crate::platform::{Monitor, WatchedChanges};
+use crate::platform::WatchedChanges;
 use crate::render::theme::{
     AccentChoice, AccentPreset, AccentRefusalKind, Palette, Rgb8, ThemeChoice, accent_verdict,
 };
@@ -44,6 +46,9 @@ pub(super) struct LiveSettings {
     pub(super) session: SettingsSession,
     pub(super) paths: Option<SettingsPaths>,
     pub(super) effective: EffectiveSettings,
+    /// The screens the settings were last resolved against: the effective
+    /// bars' screen indices point into it.
+    pub(super) screens: Vec<KnownScreen>,
     pub(super) palette: Palette,
     /// Where the watch leaves the bytes it read.
     pub(super) watch_slot: WatchSlot,
@@ -58,6 +63,8 @@ pub(super) struct LiveSettings {
     pub(super) reported_save_problems: Vec<String>,
     /// Why the writer last refused to save, until a save lands.
     pub(super) writer_refusal: Option<SaveRefused>,
+    /// What the net did to keep Start reachable, last resolve.
+    pub(super) net: StartNet,
     /// The resolver lines last printed, so a line is printed when it appears,
     /// not on every resolve.
     shown_reports: Vec<String>,
@@ -66,8 +73,8 @@ pub(super) struct LiveSettings {
 impl LiveSettings {
     pub(super) fn new(
         startup: StartupSettings,
-        monitors: &[Monitor],
-        default_bar_monitor: Option<&str>,
+        screens: &[KnownScreen],
+        main: Option<&MainScreen>,
     ) -> LiveSettings {
         let StartupSettings {
             config_file,
@@ -75,12 +82,7 @@ impl LiveSettings {
             session,
             paths,
         } = startup;
-        let resolved = resolve(
-            session.store().look(),
-            &config_file,
-            &screen_facts(monitors, default_bar_monitor),
-            accent_guard,
-        );
+        let resolved = resolve_live(&config_file, session.store(), screens, main, true);
         let mut live = LiveSettings {
             config_file,
             config_file_bytes,
@@ -88,6 +90,8 @@ impl LiveSettings {
             paths,
             palette: palette_for(resolved.settings.look.accent),
             effective: resolved.settings.clone(),
+            screens: screens.to_vec(),
+            net: resolved.net,
             shown_reports: Vec::new(),
             watch_slot: Arc::new(Mutex::new(None)),
             watching_for: None,
@@ -100,21 +104,21 @@ impl LiveSettings {
         live
     }
 
-    /// Resolve again against `monitors`, returning whether the look changed.
+    /// Resolve again against `screens`, a Start hotkey held or not,
+    /// returning whether the look changed.
     pub(super) fn resolve(
         &mut self,
-        monitors: &[Monitor],
-        default_bar_monitor: Option<&str>,
+        screens: &[KnownScreen],
+        main: Option<&MainScreen>,
+        hotkey_held: bool,
     ) -> bool {
-        let resolved = resolve(
-            self.session.store().look(),
-            &self.config_file,
-            &screen_facts(monitors, default_bar_monitor),
-            accent_guard,
-        );
+        let store = self.session.store();
+        let resolved = resolve_live(&self.config_file, store, screens, main, hotkey_held);
+        self.net = resolved.net;
         let look_changed = resolved.settings.look != self.effective.look;
         self.palette = palette_for(resolved.settings.look.accent);
         self.effective = resolved.settings;
+        self.screens = screens.to_vec();
         self.show_reports(resolved.accent_reports, resolved.kept_bar_device_name);
         look_changed
     }
@@ -132,18 +136,45 @@ impl LiveSettings {
     }
 }
 
-/// What the resolver needs to know about each connected screen.
-fn screen_facts<'a>(
-    monitors: &'a [Monitor],
-    default_bar_monitor: Option<&str>,
+/// What `store` resolves to against `screens`, with the net keeping Start
+/// reachable and a screen standing in for a main screen not connected.
+fn resolve_live(
+    config_file: &ConfigFile,
+    store: &SettingsStore,
+    screens: &[KnownScreen],
+    main: Option<&MainScreen>,
+    hotkey_held: bool,
+) -> Resolved {
+    let (boxes, taskbar_edges) = screen_places(screens);
+    let context = BarContext {
+        main_away: main_away(screens, store.bars()),
+        net: Some(NetFacts {
+            screens: &boxes,
+            taskbar_edges: &taskbar_edges,
+            hotkey_held,
+        }),
+    };
+    let facts = screen_facts(screens, main, store.bars());
+    resolve_with(store.look(), config_file, &facts, context, accent_guard)
+}
+
+/// What the resolver needs to know about each connected screen: its bar
+/// record is the one naming the screen record it matches.
+pub(super) fn screen_facts<'a>(
+    screens: &'a [KnownScreen],
+    main: Option<&MainScreen>,
+    bars: &'a [BarRecord],
 ) -> Vec<ScreenFacts<'a>> {
-    monitors
+    screens
         .iter()
-        .map(|monitor| ScreenFacts {
-            device_name: &monitor.device_name,
-            is_main: default_bar_monitor
-                .is_some_and(|name| name.eq_ignore_ascii_case(&monitor.device_name)),
-            is_primary: monitor.is_primary,
+        .map(|screen| ScreenFacts {
+            device_name: &screen.monitor.device_name,
+            is_main: main.is_some_and(|main| main.is(screen)),
+            is_primary: screen.monitor.is_primary,
+            bar: screen
+                .record
+                .as_ref()
+                .and_then(|record| bars.iter().find(|bar| bar.screen == *record)),
         })
         .collect()
 }

@@ -4,7 +4,7 @@
 //! derived from the thickness here, never stored.
 
 // -- Crate Imports --
-use crate::config::{BarForm, BarStyle, BarWidth, Detail, Details, DockEdge};
+use crate::config::{BarForm, BarModule, BarModules, BarStyle, BarWidth, Detail, Details, DockEdge};
 use crate::locale::Catalog;
 use crate::render::LogicalRect;
 use crate::render::theme::Palette;
@@ -27,12 +27,19 @@ pub struct BarSpec {
     pub details: Details,
     /// Whether the clock shows seconds on premium too; console always does.
     pub clock_seconds: bool,
+    /// What the bar shows.
+    pub modules: BarModules,
 }
 
 impl BarSpec {
     /// Whether the clock shows seconds.
     pub fn shows_seconds(&self) -> bool {
         self.is_console() || self.clock_seconds
+    }
+
+    /// Whether the bar shows `module`.
+    pub fn shows(&self, module: BarModule) -> bool {
+        self.modules.contains(module)
     }
 
     pub fn orientation(&self) -> Orientation {
@@ -139,6 +146,9 @@ pub struct BarLook<'look> {
     pub spec: &'look BarSpec,
     /// The language the bar's words are in.
     pub catalog: &'look Catalog,
+    /// Whether the bar floats over windows, popped out, rather than
+    /// reserving its band.
+    pub floating: bool,
 }
 
 /// What a widget receives at draw time: where it sits, its interaction state,

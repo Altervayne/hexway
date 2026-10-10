@@ -1,0 +1,215 @@
+//! The rules a popped-out bar follows, pure: the outermost row that takes the
+//! pointer while it hides, the caption corner where a rest takes longer, how
+//! far a rest may wander before it starts again, which way the bar slides,
+//! and which parts take the pointer while it shows or hides. Sizes come in as
+//! physical pixels or DIPs as named, so every rule is tested without a window.
+
+// -- Std Imports --
+use std::time::Duration;
+
+// -- Crate Imports --
+use crate::config::DockEdge;
+use crate::platform::ScreenRectangle;
+use crate::render::{LogicalPoint, LogicalRect};
+
+/// The rows of the screen edge that take the pointer while the bar hides,
+/// in device pixels.
+pub(super) const TRIGGER_ROWS: i32 = 2;
+/// How far, in DIPs, the pointer may move while resting before the rest
+/// starts again.
+pub(super) const REST_REACH: f32 = 8.0;
+/// A rest in a caption corner, where maximized windows keep their buttons.
+pub(super) const CORNER_REST: Duration = Duration::from_secs(1);
+/// The caption corner's length along a top bar and down a right one, in DIPs.
+const TOP_CORNER: f32 = 140.0;
+const RIGHT_CORNER: f32 = 48.0;
+/// How far past its own thickness a bar slides, so an island's shadow
+/// leaves with it.
+const SLIDE_PAST: f32 = 12.0;
+
+/// The outermost rows of a bar window `size` wide and high on `edge`, in
+/// window pixels: what takes the pointer while it hides.
+pub(super) fn trigger_row(edge: DockEdge, (width, height): (i32, i32)) -> ScreenRectangle {
+    let rows = TRIGGER_ROWS.min(width).min(height);
+    match edge {
+        DockEdge::Bottom => ScreenRectangle {
+            left: 0,
+            top: height - rows,
+            right: width,
+            bottom: height,
+        },
+        DockEdge::Top => ScreenRectangle {
+            left: 0,
+            top: 0,
+            right: width,
+            bottom: rows,
+        },
+        DockEdge::Left => ScreenRectangle {
+            left: 0,
+            top: 0,
+            right: rows,
+            bottom: height,
+        },
+        DockEdge::Right => ScreenRectangle {
+            left: width - rows,
+            top: 0,
+            right: width,
+            bottom: height,
+        },
+    }
+}
+
+/// Whether `point`, in the bar's DIPs, is in a caption corner: the right end
+/// of a top bar, the top end of a right one. Bars `length` DIPs long.
+pub(super) fn in_caption_corner(edge: DockEdge, point: LogicalPoint, length: f32) -> bool {
+    match edge {
+        DockEdge::Top => point.x >= length - TOP_CORNER,
+        DockEdge::Right => point.y < RIGHT_CORNER,
+        DockEdge::Bottom | DockEdge::Left => false,
+    }
+}
+
+/// Whether a rest that began at `from` still holds at `now`, both in DIPs.
+pub(super) fn rest_holds(from: LogicalPoint, now: LogicalPoint) -> bool {
+    (now.x - from.x).hypot(now.y - from.y) <= REST_REACH
+}
+
+/// Where a bar `thickness` DIPs thick on `edge` slides to as it hides, and
+/// from as it shows: past its own edge.
+pub(super) fn slide_offset(edge: DockEdge, thickness: f32) -> LogicalPoint {
+    let distance = thickness + SLIDE_PAST;
+    match edge {
+        DockEdge::Bottom => LogicalPoint { x: 0.0, y: distance },
+        DockEdge::Top => LogicalPoint { x: 0.0, y: -distance },
+        DockEdge::Left => LogicalPoint { x: -distance, y: 0.0 },
+        DockEdge::Right => LogicalPoint { x: distance, y: 0.0 },
+    }
+}
+
+/// Each island of a bar on `edge` stretched to the screen edge, so a fling
+/// to the edge still lands on it: what takes the pointer while it shows.
+pub(super) fn islands_to_edge(
+    edge: DockEdge,
+    islands: &[LogicalRect],
+    (width, height): (f32, f32),
+) -> Vec<LogicalRect> {
+    islands
+        .iter()
+        .map(|island| match edge {
+            DockEdge::Bottom => LogicalRect {
+                bottom: height,
+                ..*island
+            },
+            DockEdge::Top => LogicalRect {
+                top: 0.0,
+                ..*island
+            },
+            DockEdge::Left => LogicalRect {
+                left: 0.0,
+                ..*island
+            },
+            DockEdge::Right => LogicalRect {
+                right: width,
+                ..*island
+            },
+        })
+        .collect()
+}
+
+/// The outermost rows under one island's stretch, `start` to `end` along a
+/// bar window `size` wide and high on `edge`, in window pixels.
+pub(super) fn trigger_span(
+    edge: DockEdge,
+    size: (i32, i32),
+    (start, end): (i32, i32),
+) -> ScreenRectangle {
+    let row = trigger_row(edge, size);
+    if edge.is_horizontal() {
+        ScreenRectangle {
+            left: start,
+            right: end,
+            ..row
+        }
+    } else {
+        ScreenRectangle {
+            top: start,
+            bottom: end,
+            ..row
+        }
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        in_caption_corner, islands_to_edge, rest_holds, slide_offset, trigger_row, trigger_span,
+    };
+    use crate::config::DockEdge;
+    use crate::platform::ScreenRectangle;
+    use crate::render::{LogicalPoint, LogicalRect};
+
+    #[test]
+    fn the_trigger_is_the_outermost_two_rows_on_every_edge() {
+        let row = |edge| trigger_row(edge, (1920, 72));
+        assert_eq!(
+            row(DockEdge::Bottom),
+            ScreenRectangle {
+                left: 0,
+                top: 70,
+                right: 1920,
+                bottom: 72
+            }
+        );
+        assert_eq!(row(DockEdge::Top).bottom, 2);
+        assert_eq!(trigger_row(DockEdge::Right, (84, 1080)).left, 82);
+        assert_eq!(trigger_row(DockEdge::Left, (84, 1080)).right, 2);
+    }
+
+    #[test]
+    fn only_the_caption_corners_rest_longer() {
+        let point = |x, y| LogicalPoint { x, y };
+        assert!(in_caption_corner(DockEdge::Top, point(1800.0, 1.0), 1920.0));
+        assert!(!in_caption_corner(DockEdge::Top, point(100.0, 1.0), 1920.0));
+        assert!(in_caption_corner(DockEdge::Right, point(1.0, 20.0), 1080.0));
+        assert!(!in_caption_corner(DockEdge::Bottom, point(1900.0, 1.0), 1920.0));
+        assert!(!in_caption_corner(DockEdge::Left, point(1.0, 20.0), 1080.0));
+        assert!(rest_holds(point(10.0, 0.0), point(17.0, 3.0)));
+        assert!(!rest_holds(point(10.0, 0.0), point(19.0, 0.0)));
+    }
+
+    #[test]
+    fn a_bar_slides_past_its_own_edge_and_islands_reach_the_screen_edge() {
+        assert_eq!(slide_offset(DockEdge::Bottom, 48.0), LogicalPoint { x: 0.0, y: 60.0 });
+        assert_eq!(slide_offset(DockEdge::Left, 56.0), LogicalPoint { x: -68.0, y: 0.0 });
+        let island = LogicalRect {
+            left: 8.0,
+            top: 6.0,
+            right: 120.0,
+            bottom: 42.0,
+        };
+        let reached = islands_to_edge(DockEdge::Bottom, &[island], (1920.0, 48.0));
+        assert_eq!(reached[0].bottom, 48.0);
+        assert_eq!(reached[0].top, 6.0);
+        let side = LogicalRect {
+            left: 6.0,
+            top: 8.0,
+            right: 50.0,
+            bottom: 120.0,
+        };
+        assert_eq!(islands_to_edge(DockEdge::Right, &[side], (56.0, 1080.0))[0].right, 56.0);
+        assert_eq!(islands_to_edge(DockEdge::Left, &[side], (56.0, 1080.0))[0].left, 0.0);
+        assert_eq!(islands_to_edge(DockEdge::Top, &[island], (1920.0, 48.0))[0].top, 0.0);
+    }
+
+    #[test]
+    fn a_hidden_islands_trigger_runs_under_its_own_stretch_only() {
+        let span = trigger_span(DockEdge::Bottom, (1920, 72), (10, 120));
+        assert_eq!((span.left, span.top, span.right, span.bottom), (10, 70, 120, 72));
+        let span = trigger_span(DockEdge::Right, (84, 1080), (900, 1070));
+        assert_eq!((span.left, span.top, span.right, span.bottom), (82, 900, 84, 1070));
+    }
+}

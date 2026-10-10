@@ -104,6 +104,14 @@ pub(super) const SETTINGS_STATUS_TIMER: TimerId = TimerId(24);
 pub(super) const SETTINGS_STATUS: Duration = Duration::from_secs(5);
 /// The one-shot retry of hotkeys that could not be registered at startup.
 pub(super) const HOTKEY_RETRY_TIMER: TimerId = TimerId(25);
+/// The one-shot end of Identify's numbers, then of their fade.
+pub(super) const IDENTIFY_TIMER: TimerId = TimerId(26);
+/// The one-shot end of a notice nobody answered.
+pub(super) const NOTICE_TIMER: TimerId = TimerId(27);
+/// The keep or revert countdown's second.
+pub(super) const KEEP_REVERT_TIMER: TimerId = TimerId(28);
+/// The one-shot end of Move bar's wait for a pickup.
+pub(super) const MOVE_BAR_TIMER: TimerId = TimerId(29);
 
 /// The local time as the bars read it.
 pub(super) fn clock_reading() -> ClockReading {
@@ -175,6 +183,14 @@ pub(super) enum TimerTick {
     SettingsStatus,
     /// Hotkeys that could not be registered at startup are tried again.
     HotkeyRetry,
+    /// Identify's numbers have had their time, or finished fading.
+    Identify,
+    /// A notice nobody answered has had its time.
+    Notice,
+    /// A second of the keep or revert countdown passed.
+    KeepOrRevert,
+    /// Move bar waited long enough for a pickup.
+    MoveBar,
     /// No timer of ours: an unknown id, or a tick on a window other than the
     /// host. It is ignored.
     Unrecognized,
@@ -212,6 +228,10 @@ pub(super) fn route_timer_tick(fired_on_host: bool, timer: TimerId) -> TimerTick
         SHORTCUT_CAPTURE_TIMER => TimerTick::ShortcutCapture,
         SETTINGS_STATUS_TIMER => TimerTick::SettingsStatus,
         HOTKEY_RETRY_TIMER => TimerTick::HotkeyRetry,
+        IDENTIFY_TIMER => TimerTick::Identify,
+        NOTICE_TIMER => TimerTick::Notice,
+        KEEP_REVERT_TIMER => TimerTick::KeepOrRevert,
+        MOVE_BAR_TIMER => TimerTick::MoveBar,
         _ => TimerTick::Unrecognized,
     }
 }

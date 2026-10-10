@@ -11,6 +11,7 @@ use super::look_keys::{
 };
 use super::region_keys::{KEY_LANGUAGE, SECTION_REGION};
 use super::status_keys::{KEY_SAMPLE_INTERVAL, KEY_SECONDS, SECTION_CLOCK, SECTION_MONITORING};
+use crate::config::screens::{KEY_HOTKEY_SCREEN, KEY_NEW_SCREENS, SECTION_SCREENS};
 use crate::config::hives::{
     KEY_DEFAULT_MODE, KEY_MEMBER_TABS, KEY_OUTLINES, KEY_PUT_BACK_HOTKEY, SECTION_HIVES,
 };
@@ -48,11 +49,13 @@ pub enum SettingKey {
     ClockSeconds,
     SampleInterval,
     Language,
+    NewScreens,
+    HotkeyScreen,
 }
 
 impl SettingKey {
     /// Every key, for the locks `config.ini` sets.
-    pub const ALL: [SettingKey; 26] = [
+    pub const ALL: [SettingKey; 28] = [
         SettingKey::Preset,
         SettingKey::Form,
         SettingKey::BarStyle,
@@ -79,15 +82,18 @@ impl SettingKey {
         SettingKey::ClockSeconds,
         SettingKey::SampleInterval,
         SettingKey::Language,
+        SettingKey::NewScreens,
+        SettingKey::HotkeyScreen,
     ];
 
     /// The section the key lives in.
     pub(in crate::config) fn section(self) -> &'static str {
         match self {
             SettingKey::Accent => SECTION_COLORS,
-            SettingKey::StartHotkey | SettingKey::StartLockLayout | SettingKey::StartBand => {
-                SECTION_START
-            }
+            SettingKey::StartHotkey
+            | SettingKey::StartLockLayout
+            | SettingKey::StartBand
+            | SettingKey::HotkeyScreen => SECTION_START,
             SettingKey::WindowButtons
             | SettingKey::WindowGrouping
             | SettingKey::WindowShowPins
@@ -98,6 +104,7 @@ impl SettingKey {
             SettingKey::ClockSeconds => SECTION_CLOCK,
             SettingKey::SampleInterval => SECTION_MONITORING,
             SettingKey::Language => SECTION_REGION,
+            SettingKey::NewScreens => SECTION_SCREENS,
             SettingKey::HiveDefaultMode
             | SettingKey::HiveMemberTabs
             | SettingKey::HiveOutlines
@@ -135,6 +142,8 @@ impl SettingKey {
             SettingKey::ClockSeconds => KEY_SECONDS,
             SettingKey::SampleInterval => KEY_SAMPLE_INTERVAL,
             SettingKey::Language => KEY_LANGUAGE,
+            SettingKey::NewScreens => KEY_NEW_SCREENS,
+            SettingKey::HotkeyScreen => KEY_HOTKEY_SCREEN,
         }
     }
 }

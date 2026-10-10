@@ -66,11 +66,16 @@ pub enum SystemEvent {
     /// The person finished moving or sizing the settings window, perhaps onto
     /// another screen.
     SettingsMoved,
+    /// A fullscreen window opened or closed: bars on its screen step aside or
+    /// come back.
+    FullscreenChanged,
+    /// Esc was pressed while a bar is being moved (`WM_HOTKEY` on the host).
+    EscapePressed,
 }
 
 impl SystemEvent {
     /// Every event, in delivery order.
-    const ALL: [SystemEvent; 16] = [
+    const ALL: [SystemEvent; 18] = [
         SystemEvent::ShellRestarted,
         SystemEvent::DisplayChanged,
         SystemEvent::WatchedFilesChanged,
@@ -87,6 +92,8 @@ impl SystemEvent {
         SystemEvent::SettingsRequested,
         SystemEvent::SettingsActivationChanged,
         SystemEvent::SettingsMoved,
+        SystemEvent::FullscreenChanged,
+        SystemEvent::EscapePressed,
     ];
 
     pub(super) fn bit(self) -> u32 {
@@ -107,6 +114,8 @@ impl SystemEvent {
             SystemEvent::SettingsRequested => 1 << 13,
             SystemEvent::SettingsActivationChanged => 1 << 14,
             SystemEvent::SettingsMoved => 1 << 15,
+            SystemEvent::FullscreenChanged => 1 << 16,
+            SystemEvent::EscapePressed => 1 << 17,
         }
     }
 

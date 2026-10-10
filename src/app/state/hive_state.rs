@@ -6,7 +6,6 @@
 //! window list, each under a key no window's slot can have.
 
 // -- Std Imports --
-use std::cell::RefCell;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -22,7 +21,7 @@ use crate::app::windows::model::WindowModel;
 use crate::app::windows::switch_rules::DoubleClickGuard;
 use crate::config::{HiveRecord, HotkeyChord};
 use crate::platform::{
-    ForeignWindow, HotkeyRegistration, SavedPlacement, ScreenIdentity, expand_environment_variables,
+    ForeignWindow, HotkeyRegistration, SavedPlacement, expand_environment_variables,
 };
 use crate::ui::copy::Phrase;
 
@@ -95,9 +94,6 @@ pub(super) struct HiveState {
     pub(super) rebuild: Option<RebuildWaiting>,
     /// Each screen's placement outline window, made when first needed.
     pub(super) outlines: Vec<OutlineInstance>,
-    /// Each connected screen's identity by device name, read once until the
-    /// displays change.
-    pub(super) identities: RefCell<Vec<(String, ScreenIdentity)>>,
 }
 
 /// The key a hive's button has on every bar.

@@ -14,7 +14,9 @@ use windows::Win32::System::SystemInformation::GetLocalTime;
 // Submodules.
 mod activation_messages;
 mod appbar;
+mod appbar_autohide;
 mod appbar_negotiation;
+mod fullscreen;
 mod argument_quoter;
 mod clipboard;
 mod com;
@@ -60,12 +62,16 @@ mod window_class;
 mod window_commands;
 mod window_frame;
 mod window_procedure;
+mod window_region;
 mod window_roles;
 mod window_state;
 mod worker_wakeup;
 
 // Re-exported safe boundary API: the layers above touch these, never windows-rs.
 pub use appbar::{AppbarReservation, hold_appbar_reasserts, reserve_appbar_space};
+pub use appbar_autohide::{PopOutRefusal, windows_taskbar_depths, windows_taskbar_edges};
+pub use fullscreen::follow_fullscreen;
+pub use window_region::{cursor_position, mouse_button_held};
 pub use clipboard::{copy_text, paste_text};
 pub use drop_target::{DragHover, DropTargetRegistration, take_drag_hover};
 pub use com::{ComApartment, OleSession};
@@ -84,7 +90,9 @@ pub use foreign::{
     return_focus, take_window_changes, window_icon, window_identity, window_process,
 };
 pub use held_chord::forget_hotkey_chord;
-pub use hotkey::{HotkeyError, HotkeyRegistration, probe_hotkey, take_pressed_hotkeys};
+pub use hotkey::{
+    EscapeHotkey, HotkeyError, HotkeyRegistration, probe_hotkey, take_pressed_hotkeys,
+};
 pub use image_codec::{decode_picture, import_picture};
 pub use image_pixels::ImagePixels;
 pub use input::{

@@ -1,0 +1,128 @@
+//! Bringing each bar in line with its visibility: a bar set to pop out
+//! releases its band and claims its edge's auto-hide slot, or stays visible
+//! when the Windows taskbar or another app holds that edge; a bar set back
+//! to always visible reserves its band again. A fullscreen window on a
+//! bar's screen puts it aside, its line gone and its edge deaf, until it
+//! closes.
+
+// -- Crate Imports --
+use super::super::AppState;
+use super::PopOut;
+use crate::config::BarVisibility;
+use crate::platform::{PopOutRefusal, follow_fullscreen};
+
+impl AppState {
+    /// Pop the bar at `index` out, or keep it in, as its screen's settings
+    /// say. Returns why it stays visible when it was asked to pop out.
+    pub(in crate::app::state) fn follow_pop_out(&mut self, index: usize) -> Option<PopOutRefusal> {
+        let device = self.bars.get(index)?.monitor_device_name.clone();
+        let screen = self
+            .settings
+            .screens
+            .iter()
+            .position(|screen| screen.monitor.device_name.eq_ignore_ascii_case(&device))?;
+        let bar = *self.settings.effective.screen_bars.get(screen)?;
+        let monitor = self.settings.screens[screen].monitor.bounds;
+        let instance = &mut self.bars[index];
+        let dpi = instance.handle.dpi();
+        if bar.pop_out.visibility == BarVisibility::Always {
+            if instance.pop.take().is_some() {
+                instance.handle.clear_hit_region();
+                instance.handle.stop_timer(super::HIDE_TIMER);
+                instance.handle.stop_timer(super::REST_TIMER);
+                if let Err(error) = instance.stay_out_at(monitor, dpi) {
+                    self.note_render_failure("bar resize failed", &error);
+                }
+                self.follow_island_layers(index);
+                self.show_bar_at_rest(index);
+            }
+            return None;
+        }
+        match instance.pop_out_at(monitor, dpi) {
+            Ok(Ok(())) => {
+                let first = instance.pop.is_none();
+                match instance.pop.as_mut() {
+                    Some(pop) => pop.settings = bar.pop_out,
+                    None => instance.pop = Some(PopOut::new(bar.pop_out)),
+                }
+                if first && self.pop_out_seen(index) {
+                    self.rest_hidden(index);
+                }
+                self.follow_island_layers(index);
+                self.apply_pop_region(index);
+                self.show_edge_line(index);
+                if first {
+                    self.offer_pop_out_line(index);
+                }
+                None
+            }
+            Ok(Err(refusal)) => {
+                if instance.pop.take().is_some() {
+                    instance.handle.clear_hit_region();
+                    if let Err(error) = instance.stay_out_at(monitor, dpi) {
+                        self.note_render_failure("bar resize failed", &error);
+                    }
+                    self.follow_island_layers(index);
+                    self.show_bar_at_rest(index);
+                }
+                Some(refusal)
+            }
+            Err(error) => {
+                self.note_render_failure("bar resize failed", &error);
+                None
+            }
+        }
+    }
+
+    /// Bring every bar in line with fullscreen windows: a bar whose screen
+    /// shows one steps aside, and a popped-out one there neither shows its
+    /// line nor hears its edge.
+    pub(in crate::app::state) fn follow_fullscreen(&mut self) {
+        for index in 0..self.bars.len() {
+            let aside = follow_fullscreen(self.bars[index].handle);
+            let Some(pop) = self.bars[index].pop.as_mut() else {
+                continue;
+            };
+            if pop.aside != aside {
+                pop.aside = aside;
+                self.apply_pop_region(index);
+            }
+        }
+    }
+}
+
+impl AppState {
+    /// Bring every bar in line with its visibility, and keep why a bar
+    /// asked to pop out stays visible, for the Screens page.
+    pub(in crate::app::state) fn follow_pop_outs(&mut self) {
+        let mut refusals = Vec::new();
+        for index in 0..self.bars.len() {
+            if let Some(refusal) = self.follow_pop_out(index) {
+                refusals.push((self.bars[index].monitor_device_name.clone(), refusal));
+            }
+            let instance = &mut self.bars[index];
+            if instance.bar.set_floating(instance.pop.is_some()) {
+                instance.handle.invalidate_all();
+            }
+        }
+        self.screens.pop_refusals = refusals;
+        self.follow_fullscreen();
+        self.follow_pop_out_line();
+    }
+
+    /// The window lists changed: a hidden bar's line follows its beads, and
+    /// a bar whose surface closed may hide.
+    pub(in crate::app::state) fn after_pop_lists(&mut self) {
+        for index in 0..self.bars.len() {
+            if self.bars[index].pop.is_none() {
+                continue;
+            }
+            let beads = self.bars[index].bar.attention_centres().len();
+            self.show_for_attention(index, beads);
+            if self.bars[index].pop.as_ref().is_some_and(|pop| pop.is_hidden() || pop.layered) {
+                self.show_edge_line(index);
+            }
+        }
+        self.release_pop_holds();
+    }
+}

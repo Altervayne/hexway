@@ -204,7 +204,7 @@ impl WindowFlyout {
             Some(layout) => cards_panel(self.window_count(), layout),
             None => LogicalSize {
                 width: self.list_width(),
-                height: panel_height(&self.list_boxes()),
+                height: panel_height(&self.panel_boxes()),
             },
         }
     }
@@ -225,7 +225,8 @@ impl WindowFlyout {
         }
     }
 
-    fn list_boxes(&self) -> Vec<(usize, LogicalRect)> {
+    /// Each shown row's box in the panel, before the window's shadow margin.
+    fn panel_boxes(&self) -> Vec<(usize, LogicalRect)> {
         let confirming = self.confirm.as_ref().map(|confirm| confirm.row);
         let extra = |index: usize| self.fitted.extra_height(index, confirming == Some(index));
         row_boxes(
@@ -235,6 +236,10 @@ impl WindowFlyout {
             confirming,
             &extra,
         )
+    }
+
+    fn list_boxes(&self) -> Vec<(usize, LogicalRect)> {
+        self.panel_boxes()
         .into_iter()
         .map(|(index, rect)| {
             (

@@ -7,9 +7,8 @@
 
 // -- Crate Imports --
 use super::AppState;
-use super::placement_screens::connected_screens;
-use crate::config::{ConnectedScreen, SeenScreen, match_screens};
-use crate::platform::{ScreenIdentity, ScreenRectangle, enumerate_monitors, screen_identity};
+use crate::config::{ConnectedScreen, SeenScreen};
+use crate::platform::{ScreenRectangle, enumerate_monitors};
 
 /// One connected screen as hives see it.
 #[derive(Clone, Debug)]
@@ -40,51 +39,16 @@ impl AppState {
         let Ok(monitors) = enumerate_monitors() else {
             return Vec::new();
         };
-        let Some(main) = monitors
-            .iter()
-            .find(|monitor| monitor.is_primary)
-            .or_else(|| monitors.first())
-        else {
-            return Vec::new();
-        };
-        let identity_of = |device_name: &str| self.cached_identity(device_name);
-        let connected = connected_screens(&monitors, main, &identity_of);
-        let clues: Vec<ConnectedScreen> =
-            connected.iter().map(|(screen, _)| screen.clone()).collect();
-        let records = self.settings.session.store().screens();
-        let pairs = match_screens(records, &clues);
-        monitors
-            .iter()
-            .zip(connected)
-            .enumerate()
-            .map(|(index, (monitor, (clues, name)))| HiveScreen {
-                device_name: monitor.device_name.clone(),
-                work_area: monitor.work_area,
-                dpi: monitor.dpi,
-                record: pairs
-                    .iter()
-                    .find(|(_, screen)| *screen == index)
-                    .map(|(record, _)| records[*record].id.clone()),
-                clues,
-                name,
+        self.known_screens(&monitors)
+            .into_iter()
+            .map(|screen| HiveScreen {
+                device_name: screen.monitor.device_name,
+                work_area: screen.monitor.work_area,
+                dpi: screen.monitor.dpi,
+                record: screen.record,
+                clues: screen.clues,
+                name: screen.name,
             })
             .collect()
-    }
-}
-
-impl AppState {
-    /// A screen's identity, read from the display driver and the registry
-    /// once per screen until the displays change.
-    fn cached_identity(&self, device_name: &str) -> ScreenIdentity {
-        let mut cache = self.hives.identities.borrow_mut();
-        if let Some((_, identity)) = cache
-            .iter()
-            .find(|(name, _)| name.eq_ignore_ascii_case(device_name))
-        {
-            return identity.clone();
-        }
-        let identity = screen_identity(device_name);
-        cache.push((device_name.to_owned(), identity.clone()));
-        identity
     }
 }

@@ -24,6 +24,9 @@ impl AppState {
         operations: &[StoreOperation],
         line: Phrase,
     ) -> bool {
+        if !self.leaves_start_alone(operations) {
+            return false;
+        }
         match self.settings.session.commit_operations(operations, None) {
             Ok(mut committed) => {
                 let changes = std::mem::take(&mut committed.changes);
@@ -66,7 +69,7 @@ impl AppState {
         let plan = plan_step(&step, self.settings.session.store(), StepDirection::Undo);
         let label = step.label.clone();
         self.windows.bar_history.undone(step);
-        if !plan.operations.is_empty() {
+        if !plan.operations.is_empty() && self.leaves_start_alone(&plan.operations) {
             match self
                 .settings
                 .session

@@ -16,7 +16,7 @@ use crate::config::hives::{HiveRecord, read_hives};
 use crate::config::ini::{IniDocument, parse};
 use crate::config::look::{LookLayer, SettingKey};
 use crate::config::record_span::RecordHealth;
-use crate::config::screens::{ScreenRecord, read_screens};
+use crate::config::screens::{BarRecord, ScreenRecord, read_bars, read_screens};
 use crate::config::start::{StartRecords, read_start_records};
 use crate::config::windows::{PinRecord, read_pins};
 
@@ -58,6 +58,7 @@ pub struct SettingsStore {
     start: StartRecords,
     pins: Vec<PinRecord>,
     screens: Vec<ScreenRecord>,
+    bars: Vec<BarRecord>,
     hives: Vec<HiveRecord>,
     /// The schema the file declares when this build does not support it.
     unsupported_schema: Option<String>,
@@ -106,6 +107,7 @@ impl SettingsStore {
         let pins = read_pins(&document, diagnostics);
         let screens = read_screens(&document, diagnostics);
         let screen_ids: Vec<String> = screens.iter().map(|screen| screen.id.clone()).collect();
+        let bars = read_bars(&document, &screen_ids, diagnostics);
         let hives = read_hives(&document, start.routines(), &screen_ids, diagnostics);
         let unsupported_schema = unsupported_schema(&document);
         SettingsStore {
@@ -116,6 +118,7 @@ impl SettingsStore {
             start,
             pins,
             screens,
+            bars,
             hives,
             unsupported_schema,
         }
@@ -143,6 +146,11 @@ impl SettingsStore {
     /// The usable screen records, in file order.
     pub fn screens(&self) -> &[ScreenRecord] {
         &self.screens
+    }
+
+    /// The usable bar records, in file order, one per screen.
+    pub fn bars(&self) -> &[BarRecord] {
+        &self.bars
     }
 
     /// The hives, in the bar's order.

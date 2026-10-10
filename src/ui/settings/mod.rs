@@ -33,15 +33,22 @@ mod other_rows;
 mod outcome;
 mod pages;
 mod pointer;
+mod radio_lines;
 mod rail_draw;
 mod result_label;
 mod results_layout;
 mod row_controls;
+mod edge_cross;
 mod row_draw;
 mod row_extras;
 mod row_input;
 mod row_layout;
 mod rows;
+mod screen_map_draw;
+mod screen_rows;
+mod screen_select;
+mod screen_text;
+mod screen_values;
 mod scroll_thumb;
 mod search;
 mod status;
@@ -72,9 +79,13 @@ use target::Target;
 pub use capture::{ChordKey, ChordKeyEvent};
 pub use geometry::{SETTINGS_MINIMUM_SIZE, SETTINGS_SIZE};
 pub use layers::SettingsPainter;
-pub use model::{BandChoice, FolderKind, FolderLine, HiveHotkey, SettingsModel};
+pub use model::{
+    BandChoice, FolderKind, FolderLine, HiveHotkey, RememberedScreen, ScreenLine, SettingsModel,
+    screen_number,
+};
 pub use outcome::{CaptionCommand, HotkeyTarget, SettingsAction, SettingsOutcome, StepRow};
 pub use pages::Page;
+pub use screen_values::edge_name;
 
 /// A text field with the focus: the search, or a row's.
 #[derive(Clone, Debug, PartialEq)]
@@ -102,6 +113,8 @@ pub struct SettingsView {
     size: LogicalSize,
     model: SettingsModel,
     page: Page,
+    /// The screen the Screens page sets up, by device name.
+    selected: Option<String>,
     scroll: f32,
     layout: ContentLayout,
     hits: Vec<(LogicalRect, Target)>,
@@ -122,7 +135,7 @@ pub struct SettingsView {
     status: Option<Status>,
     band_menu: bool,
     band_drag: Option<BandDrag>,
-    /// The row a search result leads to, scrolled to at the next frame.
+    /// The row a search result or a note leads to, scrolled to at the next layout.
     pending_row: Option<RowId>,
     /// A row kept where it shows across the next layout: its id and its top
     /// less the scroll.
@@ -146,6 +159,7 @@ impl SettingsView {
             size: SETTINGS_SIZE,
             model,
             page: Page::Appearance,
+            selected: None,
             scroll: 0.0,
             layout: ContentLayout::default(),
             hits: Vec::new(),
@@ -179,6 +193,7 @@ impl SettingsView {
     /// what was typed in it, and says so.
     pub fn set_model(&mut self, model: SettingsModel) {
         self.model = model;
+        self.follow_screens();
         let locked = self
             .field
             .as_ref()

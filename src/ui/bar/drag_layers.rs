@@ -92,6 +92,7 @@ impl Bar {
             palette,
             spec: &self.spec,
             catalog: self.catalog,
+            floating: self.floating,
         };
         let content = ButtonContent::Slot {
             slot,

@@ -8,10 +8,10 @@ use std::time::Instant;
 
 // -- Crate Imports --
 use super::AppState;
-use super::settings_commits::offered_undo;
+use super::settings_window::offered_undo;
 use super::start_input::{key_modifiers, pointer_modifiers, start_key};
 use super::start_lifecycle::StartSource;
-use crate::config::{BackupPin, SettingKey, reset_operation};
+use crate::config::{BackupPin, SettingKey, StoreOperation, reset_operation};
 use crate::platform::{
     KeyEvent, KeyModifiers, LaunchRequest, MouseButton, MouseEvent, PointerKind, RawKey,
     SystemCommand,
@@ -141,7 +141,17 @@ impl AppState {
                 self.commit_settings_change(label, operations, None, None);
             }
             SettingsAction::ResetAll => {
-                let operations = SettingKey::ALL.into_iter().map(reset_operation).collect();
+                // Every singleton key and every bar record; screen records stay.
+                let bars = self.settings.session.store().bars().iter().map(|bar| {
+                    StoreOperation::RemoveRecord {
+                        section: format!("bar.{}", bar.id),
+                    }
+                });
+                let operations = SettingKey::ALL
+                    .into_iter()
+                    .map(reset_operation)
+                    .chain(bars)
+                    .collect();
                 let label = Phrase::new(copy::STEP_RESET_ALL);
                 self.commit_settings_change(label, operations, None, Some(BackupPin::BeforeReset));
             }
@@ -177,6 +187,17 @@ impl AppState {
             SettingsAction::TakeChord { target, chord } => self.take_chord(target, chord),
             SettingsAction::ClearHotkey(target) => self.clear_hotkey(target),
             SettingsAction::TryStartHotkey => self.open_start(StartSource::Hotkey),
+            SettingsAction::ScreenEdit {
+                device_name,
+                edit,
+                label,
+                coalesce,
+            } => self.commit_screen_edit(&device_name, edit, label, coalesce),
+            SettingsAction::EdgeEverywhere(edge) => self.put_edge_everywhere(edge),
+            SettingsAction::ForgetScreen(record) => self.forget_remembered_screen(&record),
+            SettingsAction::IdentifyScreens => self.identify_screens(),
+            SettingsAction::KeepChange => self.keep_guarded(),
+            SettingsAction::RevertChange => self.revert_guarded(),
         }
     }
 

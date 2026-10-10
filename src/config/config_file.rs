@@ -8,10 +8,9 @@
 use std::time::Duration;
 
 // -- Crate Imports --
-use super::docking::DockEdge;
 use super::lock_lines::LockLine;
-use super::look::{BarForm, BarWidth, LookLayer};
-use super::windows::WindowScope;
+use super::look::LookLayer;
+use super::screens::{BarKey, BarKeys};
 
 // ###############
 // # Config file #
@@ -30,7 +29,7 @@ pub struct ConfigFile {
     /// The line behind each key it locks.
     pub locks: Vec<LockLine>,
     /// The line behind each bar key a monitor section locks on its screen.
-    pub screen_locks: Vec<LockLine>,
+    pub screen_locks: Vec<LockLine<BarKey>>,
 }
 
 impl ConfigFile {
@@ -43,31 +42,22 @@ impl ConfigFile {
     }
 }
 
-/// One monitor section: the bar keys for the screen it names. Every key is
-/// optional; the resolver fills each one the section leaves out.
+/// One monitor section: the bar keys for the screen it names, over the bar
+/// record and the singletons. Every key is optional; the resolver fills each
+/// one the section leaves out.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ScreenSection {
     /// The device name as the person wrote it.
     pub device_name: String,
-    pub edge: Option<DockEdge>,
-    pub enabled: Option<bool>,
-    pub form: Option<BarForm>,
-    pub thickness_logical_pixels: Option<f32>,
-    pub width: Option<BarWidth>,
-    /// Which windows this screen's bar lists, over `[window_list] scope`.
-    pub window_scope: Option<WindowScope>,
+    pub keys: BarKeys,
 }
 
 impl ScreenSection {
+    #[cfg(test)]
     pub fn new(device_name: String) -> ScreenSection {
         ScreenSection {
             device_name,
-            edge: None,
-            enabled: None,
-            form: None,
-            thickness_logical_pixels: None,
-            width: None,
-            window_scope: None,
+            keys: BarKeys::default(),
         }
     }
 }

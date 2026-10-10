@@ -7,6 +7,7 @@ mod bar;
 mod controls;
 pub mod copy;
 mod glyphs;
+mod overlays;
 mod popups;
 mod run_chip;
 mod settings;
@@ -37,10 +38,15 @@ pub use start::{
 pub use start::{
     AskAnswer, AskLine, BandItem, CommandContent, CommandKind, PictureFit, RunAsk, StartCommand,
 };
+pub use overlays::{
+    EDGE_LINE_BAND, EdgeLine, IDENTIFY_MARGIN, IDENTIFY_PLATE, NoticeButton, NoticeChip,
+    draw_bar_ghost, draw_edge_line, draw_identify,
+};
 pub use settings::{
     BandChoice, CaptionCommand, ChordKey, ChordKeyEvent, FolderKind, FolderLine, HiveHotkey,
-    HotkeyTarget, SETTINGS_MINIMUM_SIZE, SETTINGS_SIZE, SettingsAction, SettingsModel,
-    SettingsOutcome, SettingsPainter, SettingsView, StepRow,
+    HotkeyTarget, RememberedScreen, SETTINGS_MINIMUM_SIZE, SETTINGS_SIZE, ScreenLine,
+    SettingsAction, SettingsModel, SettingsOutcome, SettingsPainter, SettingsView, StepRow,
+    edge_name, screen_number,
 };
 pub use glyphs::paint_own_icon;
 pub use settings::copy as settings_copy;

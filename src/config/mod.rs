@@ -34,6 +34,7 @@ mod screens;
 mod section_class;
 mod settings;
 mod start;
+mod state_file;
 mod trust;
 mod values;
 mod windows;
@@ -60,10 +61,18 @@ pub use look::{
     LanguageSetting, MotionSetting, SettingKey,
 };
 pub use resolve::{
-    EffectiveBar, EffectiveLook, EffectiveSettings, ScreenFacts, kept_bar_message, resolve,
+    BarContext, EffectiveBar, EffectiveLook, EffectiveSettings, NetFacts, Resolved, ScreenFacts,
+    StartNet, StartReach, kept_bar_message, profile_modules, resolve_with, start_reach,
 };
-pub use screens::{ConnectedScreen, ScreenBox, ScreenPosition, match_screens};
-pub use screens::{nearest_toward, position_of};
+#[cfg(test)]
+pub use resolve::resolve;
+pub use screens::{
+    BarEdit, BarKey, BarKeys, BarModule, BarModules, BarProfile, BarRecord, BarTarget,
+    BarVisibility, HiddenLook, IslandsReveal, PopOutSettings,
+    ConnectedScreen, HotkeyScreen, IdContext, NewScreens, ScreenBox, ScreenPosition, ScreenRecord,
+    MoveBars, bar_edit_operations, forget_screen, match_screens, move_bar_operations,
+};
+pub use screens::{nearest_open_edge, nearest_toward, position_of, touching_screen};
 pub use settings::BackupPin;
 #[cfg(test)]
 pub use settings::store_from_text;
@@ -86,6 +95,9 @@ pub use start::{
     TileAppearance, TileIcon, TileSize, TileTarget, TitleRule, WindowMatcher, WindowPlace,
     WindowState, arrange, flow_cells, launcher_named, resolve_start_layout, untrusted_records,
     quoted_if_spaced, untrusted_tile,
+};
+pub use state_file::{
+    NOTICE_NEW_SCREEN, StateFile, default_state_path, load_state, save_dismissed,
 };
 pub use trust::{TrustFile, default_trust_path, load_trust, save_trust};
 pub use windows::{
@@ -426,11 +438,13 @@ mod tests {
                 device_name: r"\\.\DISPLAY1",
                 is_main: true,
                 is_primary: true,
+                bar: None,
             }],
             vec![super::ScreenFacts {
                 device_name: r"\\.\DISPLAY2",
                 is_main: false,
                 is_primary: true,
+                bar: None,
             }],
         ] {
             super::resolve(session.store().look(), &config_file, &screens, |_, _, _| {

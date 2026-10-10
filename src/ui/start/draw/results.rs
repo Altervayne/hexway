@@ -69,11 +69,11 @@ impl Start {
                             context.outline_shape(&swatch_shape, palette.stroke_strong)?;
                             value_left += 32.0;
                         }
-                        let value = LogicalRect { left: value_left, top: card.top + 30.0, right: card.right - 140.0, bottom: card.top + 66.0 };
-                        context.draw_text(&answer.value, TextStyle::Answer, value, palette.text_primary, TextAlignment::Leading)?;
                         let keycap = draw_keycap(context, palette, self.style, self.text(KEY_ENTER), card.right - 16.0, card.top + 48.0, true)?;
-                        let hint = LogicalRect { left: card.right - 160.0, top: card.top + 40.0, right: keycap.left - 8.0, bottom: card.top + 56.0 };
-                        context.draw_text(self.text(ENTER_TO_COPY), TextStyle::Label, hint, palette.text_tertiary, TextAlignment::Trailing)?;
+                        let (hint_text, hint_right) = (self.text(ENTER_TO_COPY), keycap.left - 8.0);
+                        let hint_left = (hint_right - context.measure_text(hint_text, TextStyle::Label).width.ceil()).min(card.right - 160.0);
+                        context.draw_text(hint_text, TextStyle::Label, LogicalRect { left: hint_left, top: card.top + 40.0, right: hint_right, bottom: card.top + 56.0 }, palette.text_tertiary, TextAlignment::Trailing)?;
+                        context.draw_text(&answer.value, TextStyle::Answer, LogicalRect { left: value_left, top: card.top + 30.0, right: (card.right - 140.0).min(hint_left - 8.0), bottom: card.top + 66.0 }, palette.text_primary, TextAlignment::Leading)?;
                         hits.push((card, Target::Row(index)));
                     }
                     ResultLine::Entry(entry) => {

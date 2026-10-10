@@ -1,7 +1,9 @@
 //! Start's words in every language measured with the real fonts: the default
 //! band shows every chip with no "+N" in a shipped language, in both styles;
 //! no menu row is wider than a menu grows; and the ask says why it asks on at
-//! most two lines, its buttons within the dialog, the pseudo-locale included.
+//! most two lines, its buttons within the dialog, the pseudo-locale included;
+//! and the answer card's copy hint, whole beside its keycap, leaves the value
+//! most of the card.
 
 // -- Crate Imports --
 use super::home::{CHIP_GAP, LABEL_CAP, chip_width};
@@ -9,12 +11,12 @@ use super::menu_fit::{LABEL_END, LABEL_INSET, PADDING, WIDEST};
 use crate::locale::{Catalog, PSEUDO_TAG, TextKey, offered_languages};
 use crate::render::{RenderDevice, TextStyle};
 use crate::ui::controls::wrap;
-use crate::ui::copy::{builtin_name, console_upper};
+use crate::ui::copy::{KEY_ENTER, builtin_name, console_upper};
 use crate::ui::start::START_SIZE;
 use crate::ui::start::activation::POWER_ROWS;
 use crate::ui::start::ask_layout::{DIALOG_PADDING, DIALOG_WIDTH};
 use crate::ui::start::geometry::SIDE_INSET;
-use crate::ui::start::start_copy::{ASK_CANCEL, ASK_RUN_ALL, ASK_RUN_ONCE, ASK_TRUST};
+use crate::ui::start::start_copy::{ASK_CANCEL, ASK_RUN_ALL, ASK_RUN_ONCE, ASK_TRUST, ENTER_TO_COPY};
 use crate::ui::start::start_menu_copy::{
     ADD_A_PAGE, DELETE_PAGE, DONE_EDITING, EDIT_START, ICON_AND_IMAGE, LOCK_LAYOUT, OPEN,
     OPEN_FILE_LOCATION, OPEN_FOLDER, PICKED_INTO_FOLDER, PIN_TO_START, REMOVE_FROM_FOLDER, RENAME,
@@ -149,5 +151,22 @@ fn the_ask_says_why_on_two_lines_and_its_buttons_fit() {
                 catalog.tag()
             );
         }
+    }
+}
+
+#[test]
+fn the_answer_cards_copy_hint_stays_whole_and_leaves_the_value_room() {
+    let device = RenderDevice::new().expect("a render device");
+    let context = device.text_core().measure_context();
+    let card = START_SIZE.width - SIDE_INSET * 2.0 - 16.0;
+    for catalog in shipped() {
+        let hint = context.measure_text(catalog.text(ENTER_TO_COPY), TextStyle::Label).width;
+        let keycap = context.measure_text(catalog.text(KEY_ENTER), TextStyle::Label).width + 16.0;
+        let used = 16.0 + keycap + 8.0 + hint;
+        assert!(
+            used <= card / 2.0,
+            "{} the hint and its keycap take {used} of a {card} card",
+            catalog.tag()
+        );
     }
 }

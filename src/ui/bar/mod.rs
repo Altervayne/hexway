@@ -11,12 +11,13 @@ mod drag_layers;
 mod drag_return;
 mod hives;
 mod hit_areas;
+mod island_layers;
 mod island_plan;
 mod layout;
 #[cfg(test)]
 mod layout_metric_tests;
 #[cfg(test)]
-mod layout_tests;
+pub(super) mod layout_tests;
 #[cfg(test)]
 mod layout_vertical_tests;
 mod list_layers;
@@ -25,6 +26,7 @@ mod paint;
 mod plan;
 mod plates;
 mod pointer;
+mod pop_out_shape;
 mod spec;
 mod veil;
 mod window_list;
@@ -41,6 +43,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 // -- Crate Imports --
+use crate::config::BarModule;
 use crate::locale::Catalog;
 use crate::render::LogicalSize;
 use crate::ui::widget::Widget;
@@ -59,7 +62,8 @@ pub use window_list::{WindowChild, WindowListView, WindowSlot};
 pub use window_list_bar::WindowButtonHit;
 
 /// The modules each zone holds, in order. A module with no widget yet is
-/// skipped, so the middle of the bar stays empty.
+/// skipped, so the middle of the bar stays empty, and so is one the bar's
+/// content leaves out.
 const ZONE_MODULES: [(Zone, &[ModuleKind]); 3] = [
     (
         Zone::Start,
@@ -95,6 +99,10 @@ pub struct Bar {
     interaction: InteractionState,
     veil: veil::BarVeil,
     start_open: bool,
+    /// Whether it floats over windows, popped out.
+    floating: bool,
+    /// Its islands as layers of their own, when they show one by one.
+    island_layers: island_layers::IslandLayers,
     /// The last frame's layout and bar size; empty before the first paint,
     /// where hit-tests simply miss.
     layout: BarLayout,
@@ -118,27 +126,44 @@ fn zone_index(zone: Zone) -> usize {
     }
 }
 
+/// Each zone's widgets for what `spec` shows, drawing from the bar's shared
+/// samples.
+fn build_zones(
+    spec: &BarSpec,
+    telemetry: &TelemetryCells,
+    clock: &Rc<Cell<Option<ClockReading>>>,
+    start_attention: &Rc<Cell<usize>>,
+) -> [Vec<(ModuleKind, Box<dyn Widget>)>; 3] {
+    ZONE_MODULES.map(|(_, modules)| {
+        modules
+            .iter()
+            .filter_map(|&kind| {
+                let widget: Box<dyn Widget> = match kind {
+                    ModuleKind::StartButton if spec.shows(BarModule::StartButton) => {
+                        Box::new(StartButton::new(Rc::clone(start_attention)))
+                    }
+                    ModuleKind::Telemetry if spec.shows(BarModule::Telemetry) => {
+                        Box::new(Telemetry::new(telemetry.clone()))
+                    }
+                    ModuleKind::Clock
+                        if spec.shows(BarModule::Clock) || spec.shows(BarModule::Date) =>
+                    {
+                        Box::new(Clock::new(Rc::clone(clock)))
+                    }
+                    _ => return None,
+                };
+                Some((kind, widget))
+            })
+            .collect()
+    })
+}
+
 impl Bar {
     pub fn new(spec: BarSpec, catalog: &'static Catalog) -> Bar {
         let telemetry = TelemetryCells::new();
         let clock = Rc::new(Cell::new(None));
         let start_attention = Rc::new(Cell::new(0));
-        let zones = ZONE_MODULES.map(|(_, modules)| {
-            modules
-                .iter()
-                .filter_map(|&kind| {
-                    let widget: Box<dyn Widget> = match kind {
-                        ModuleKind::StartButton => {
-                            Box::new(StartButton::new(Rc::clone(&start_attention)))
-                        }
-                        ModuleKind::Telemetry => Box::new(Telemetry::new(telemetry.clone())),
-                        ModuleKind::Clock => Box::new(Clock::new(Rc::clone(&clock))),
-                        _ => return None,
-                    };
-                    Some((kind, widget))
-                })
-                .collect()
-        });
+        let zones = build_zones(&spec, &telemetry, &clock, &start_attention);
         Bar {
             spec,
             catalog,
@@ -146,6 +171,8 @@ impl Bar {
             interaction: InteractionState::default(),
             veil: veil::BarVeil::default(),
             start_open: false,
+            floating: false,
+            island_layers: island_layers::IslandLayers::default(),
             layout: BarLayout::default(),
             bar_size: LogicalSize {
                 width: 0.0,
@@ -164,6 +191,9 @@ impl Bar {
     /// layout belong to a look that is gone; the samples and Start's open
     /// state are kept.
     pub fn apply(&mut self, spec: BarSpec) {
+        if spec.modules != self.spec.modules {
+            self.zones = build_zones(&spec, &self.telemetry, &self.clock, &self.start_attention);
+        }
         self.spec = spec;
         self.interaction = InteractionState::default();
         self.layout = BarLayout::default();
@@ -202,6 +232,13 @@ impl Bar {
     /// How many windows want attention with no button on any bar.
     pub fn set_start_attention(&self, count: usize) -> bool {
         self.start_attention.replace(count) != count
+    }
+
+    /// Mark whether the bar floats over windows, popped out.
+    pub fn set_floating(&mut self, floating: bool) -> bool {
+        let changed = self.floating != floating;
+        self.floating = floating;
+        changed
     }
 
     /// Mark whether Start, opened from this bar's Start button, is on screen.

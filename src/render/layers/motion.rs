@@ -85,7 +85,7 @@ pub enum MotionScale {
 
 impl MotionScale {
     /// The timing a motion actually runs with.
-    pub(in crate::render) fn apply(self, timing: Timing) -> Timing {
+    pub fn apply(self, timing: Timing) -> Timing {
         match self {
             MotionScale::Full => timing,
             MotionScale::Reduced => Timing {

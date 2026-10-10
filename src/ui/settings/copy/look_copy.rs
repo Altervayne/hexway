@@ -160,6 +160,18 @@ pub const RESET_APPEARANCE: RowCopy = copy(
     TextKey::new("settings.row.reset_appearance.keywords"),
 );
 
+pub const WINDOW_SCOPE: RowCopy = copy(
+    GROUP_WINDOW_LIST,
+    TextKey::new("settings.row.window_scope.label"),
+    TextKey::new("settings.row.window_scope.help"),
+    TextKey::new("settings.row.window_scope.keywords"),
+)
+.with_step(TextKey::new("settings.row.window_scope.step"));
+pub const WINDOW_SCOPE_CHOICES: &[TextKey] = &[
+    TextKey::new("settings.choice.screen_windows.this_screen"),
+    TextKey::new("settings.choice.screen_windows.all_screens"),
+    TextKey::new("settings.choice.screen_windows.main_and_this"),
+];
 pub const WINDOW_BUTTONS: RowCopy = copy(
     GROUP_WINDOW_LIST,
     TextKey::new("settings.row.window_buttons.label"),

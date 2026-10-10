@@ -6,6 +6,7 @@
 
 // -- Crate Imports --
 use super::hives::SECTION_HIVES;
+use super::screens::SECTION_SCREENS;
 use super::look::{
     SECTION_CLOCK, SECTION_COLORS, SECTION_LOOK, SECTION_MONITORING, SECTION_REGION, SECTION_START,
 };
@@ -33,6 +34,7 @@ pub(super) enum SectionClass {
     Monitoring,
     Clock,
     Region,
+    Screens,
     Start,
     WindowList,
     Hives,
@@ -57,6 +59,8 @@ pub(super) fn classify_section(name: &str) -> SectionClass {
         SectionClass::Clock
     } else if name.eq_ignore_ascii_case(SECTION_REGION) {
         SectionClass::Region
+    } else if name.eq_ignore_ascii_case(SECTION_SCREENS) {
+        SectionClass::Screens
     } else if name.eq_ignore_ascii_case(SECTION_START) {
         SectionClass::Start
     } else if name.eq_ignore_ascii_case(SECTION_WINDOW_LIST) {

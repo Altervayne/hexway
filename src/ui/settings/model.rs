@@ -7,7 +7,10 @@
 
 // -- Crate Imports --
 use super::copy;
-use crate::config::{BandEntry, EffectiveSettings, HotkeySetting, SettingKey};
+use crate::config::{
+    BandEntry, BarKeys, BarProfile, DockEdge, EffectiveBar, EffectiveSettings, HotkeySetting,
+    ScreenBox, SettingKey,
+};
 use crate::locale::TextKey;
 use crate::ui::copy::Phrase;
 use crate::ui::start::BandItem;
@@ -71,6 +74,57 @@ impl FolderKind {
     }
 }
 
+/// A connected screen as the Screens page shows it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ScreenLine {
+    /// Its number, from its Windows device name.
+    pub number: usize,
+    pub device_name: String,
+    /// The monitor's own name.
+    pub name: Option<String>,
+    /// Where it is on the desktop, in physical pixels.
+    pub bounds: ScreenBox,
+    pub scale_percent: u32,
+    /// Its bar, resolved, shown or not.
+    pub bar: EffectiveBar,
+    /// The keys its bar record writes.
+    pub written: BarKeys,
+    /// Whether a record could find it again.
+    pub identifiable: bool,
+    /// The edges the Windows taskbar holds on it, where no bar pops out.
+    pub taskbar_edges: Vec<DockEdge>,
+    /// Its bar was asked to pop out and another app's bar holds the edge.
+    pub pop_out_refused: bool,
+    /// Its bar shows, however its settings say, so Start stays reachable.
+    pub net_shown: bool,
+}
+
+/// A screen's number: the digits ending its Windows device name, as Windows
+/// counts its displays, else `fallback`.
+pub fn screen_number(device_name: &str, fallback: usize) -> usize {
+    let digits: String = device_name
+        .chars()
+        .rev()
+        .take_while(char::is_ascii_digit)
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .collect();
+    digits.parse().unwrap_or(fallback)
+}
+
+/// A screen with a setup of its own that is not connected now.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RememberedScreen {
+    /// Its screen record, by id.
+    pub record: String,
+    pub name: Option<String>,
+    pub profile: Option<BarProfile>,
+    pub edge: Option<DockEdge>,
+    /// The keys its bar record writes.
+    pub written: BarKeys,
+}
+
 /// The settings window's model.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SettingsModel {
@@ -99,4 +153,7 @@ pub struct SettingsModel {
     pub bar_screens: Vec<String>,
     /// The language following Windows shows, in its own name.
     pub windows_language: String,
+    /// The connected screens, in Windows' order, and the remembered ones.
+    pub screens: Vec<ScreenLine>,
+    pub remembered: Vec<RememberedScreen>,
 }

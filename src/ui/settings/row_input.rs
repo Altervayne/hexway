@@ -13,6 +13,7 @@ use super::copy;
 use super::model::FolderKind;
 use super::outcome::{HotkeyTarget, SettingsAction, SettingsOutcome, StepRow};
 use super::rows::{Control, RowId, spec_of};
+use super::screen_rows::is_screen_row;
 use super::status::Status;
 use super::target::Target;
 use super::values::{choice_step, option_edits, toggle_edit};
@@ -46,14 +47,35 @@ impl SettingsView {
                     None => SettingsOutcome::redraw(true),
                 }
             }
+            Target::Segment(row, index) if is_screen_row(row) => {
+                let change = self.screen_option(row, index);
+                self.screen_change(row, change)
+            }
             Target::Segment(row, index) => match option_edits(&self.model, row, index) {
                 Some((edits, label)) => self.commit_edits((edits, label), Some(row)),
                 None => SettingsOutcome::redraw(true),
             },
+            Target::Toggle(row) if is_screen_row(row) => {
+                let change = self.screen_toggle(row);
+                self.screen_change(row, change)
+            }
             Target::Toggle(row) => match toggle_edit(&self.model, row) {
                 Some((edit, label)) => self.commit_edits((vec![edit], label), Some(row)),
                 None => SettingsOutcome::unchanged(),
             },
+            Target::MapScreen(index) => self.select_screen(index),
+            Target::MapEdge(index, edge) => {
+                let change = self.edge_action(index, edge);
+                self.select_screen(index);
+                self.screen_change(RowId::ScreenEdge, change)
+            }
+            Target::Edge(edge) => {
+                let change = self.edge_action(self.selected_screen(), edge);
+                self.screen_change(RowId::ScreenEdge, change)
+            }
+            Target::Identify => act(SettingsAction::IdentifyScreens),
+            Target::GuardKeep => act(SettingsAction::KeepChange),
+            Target::GuardRevert => act(SettingsAction::RevertChange),
             Target::Swatch(index) => match super::row_extras::ACCENTS.get(index) {
                 Some((accent, _, name)) if self.chosen_swatch() != index => {
                     let edit = Edit::Accent(AccentSeed::Curated(*accent));
@@ -64,6 +86,10 @@ impl SettingsView {
                 None => self.begin_field(Some(RowId::CustomAccent)),
             },
             Target::Field(row) => self.begin_field(Some(row)),
+            Target::Reset(row) if is_screen_row(row) => {
+                let change = self.screen_option(row, 0);
+                self.screen_change(row, change)
+            }
             Target::Reset(row) => {
                 match spec_of(row).and_then(|spec| Some((spec.step?, spec.key?))) {
                     Some((step, key)) => act(SettingsAction::Reset {
@@ -74,6 +100,9 @@ impl SettingsView {
                 }
             }
             Target::LockOpen(_) => act(SettingsAction::OpenConfigFile),
+            Target::GoToScreens(row) => self.go_to_own_screen(row),
+            Target::Scope => SettingsOutcome::unchanged(),
+            Target::ScopeChange => self.change_screen(),
             Target::Button(row) => self.activate_button(row),
             Target::HotkeyChange(row) => {
                 self.capture = Some(Capture::new(row));
@@ -104,6 +133,10 @@ impl SettingsView {
                 Some(folder) => act(SettingsAction::OpenPath(folder.path.clone())),
                 None => SettingsOutcome::unchanged(),
             },
+            Target::Line(RowId::NotConnected, index) => match self.model.remembered.get(index) {
+                Some(screen) => act(SettingsAction::ForgetScreen(screen.record.clone())),
+                None => SettingsOutcome::unchanged(),
+            },
             Target::Line(_, _) => act(SettingsAction::OpenConfigFile),
             Target::ConfirmYes(row) => self.accept_confirm(row, began),
             Target::ConfirmNo(_) => {
@@ -122,6 +155,10 @@ impl SettingsView {
             RowId::EditLayout => act(SettingsAction::EditStartLayout),
             RowId::ConfigFile => act(SettingsAction::OpenConfigFile),
             RowId::WindowsTaskbar => act(SettingsAction::OpenWindowsTaskbarSettings),
+            RowId::EdgeEverywhere => match self.model.screens.get(self.selected_screen()) {
+                Some(line) => act(SettingsAction::EdgeEverywhere(line.bar.edge)),
+                None => SettingsOutcome::unchanged(),
+            },
             RowId::Backups => match self
                 .model
                 .folders
@@ -137,6 +174,25 @@ impl SettingsView {
                 SettingsOutcome::redraw(true)
             }
             _ => SettingsOutcome::unchanged(),
+        }
+    }
+
+    /// A screen row's change handed back, or its refusal said under the row.
+    fn screen_change(
+        &mut self,
+        row: RowId,
+        change: Option<Result<SettingsAction, Phrase>>,
+    ) -> SettingsOutcome {
+        match change {
+            Some(Ok(action)) => {
+                self.note = None;
+                SettingsOutcome::action(action)
+            }
+            Some(Err(reason)) => {
+                self.note = Some((row, reason));
+                SettingsOutcome::redraw(true)
+            }
+            None => SettingsOutcome::redraw(true),
         }
     }
 

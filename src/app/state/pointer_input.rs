@@ -25,7 +25,10 @@ impl AppState {
     /// active is read at a press on a window button before anything moves the
     /// foreground; the click acts at the release.
     pub(super) fn on_bar_mouse_input(&mut self, window: WindowHandle, event: MouseEvent) {
-        if self.on_bar_other_button(window, event) {
+        if self.on_move_bar_mouse(window, event)
+            || self.on_pop_mouse(window, event)
+            || self.on_bar_other_button(window, event)
+        {
             return;
         }
         // Fold the event into the bar in a tight scope, so the bar's borrow ends

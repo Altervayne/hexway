@@ -16,7 +16,7 @@ use crate::app::windows::bar_place::{BarPlace, initial_of, pin_icon, pin_name, p
 use crate::app::windows::grouping::{ListRules, ListSlot, in_dragged_order, list_slots};
 use crate::app::windows::identity::program_path;
 use crate::app::windows::model::WindowEntry;
-use crate::config::{PinRecord, WindowButtons};
+use crate::config::{BarModule, PinRecord, WindowButtons};
 use crate::platform::{Foreground, foreground};
 use crate::render::DpiScale;
 use crate::ui::{IconOf, WindowListView, WindowSlot};
@@ -26,18 +26,14 @@ use crate::ui::{IconOf, WindowListView, WindowSlot};
 pub(super) const STARTING_WAIT: Duration = Duration::from_secs(15);
 
 impl AppState {
-    /// The device name of the main bar's screen: the one primary at startup
-    /// when it has a bar, else the first bar's.
+    /// The device name of the main bar's screen: the main screen's when it
+    /// has a bar, else the first bar's.
     pub(super) fn main_bar_device(&self) -> Option<String> {
-        self.default_bar_monitor
-            .as_ref()
-            .filter(|name| {
-                self.bars
-                    .iter()
-                    .any(|bar| bar.monitor_device_name.eq_ignore_ascii_case(name))
-            })
-            .cloned()
-            .or_else(|| self.bars.first().map(|bar| bar.monitor_device_name.clone()))
+        self.bars
+            .iter()
+            .find(|bar| bar.spec.is_main)
+            .or_else(|| self.bars.first())
+            .map(|bar| bar.monitor_device_name.clone())
     }
 
     /// Make every bar's list again, and repaint the bars whose list changed.
@@ -53,9 +49,12 @@ impl AppState {
         let effective = self.settings.effective.window_list;
         let main = self.main_bar_device().unwrap_or_default();
         let surface_in_front = matches!(foreground(), Foreground::Hexway);
+        // A window on a screen whose bar lists no windows goes to the main
+        // bar, as one on a screen with no bar does.
         let bar_screens: Vec<String> = self
             .bars
             .iter()
+            .filter(|bar| bar.spec.modules.contains(BarModule::Windows))
             .map(|bar| bar.monitor_device_name.clone())
             .collect();
         let (hive_views, tabs) = self.hive_slot_views(surface_in_front);
@@ -67,13 +66,12 @@ impl AppState {
                 screen: &bar.monitor_device_name,
                 main: &main,
                 bar_screens: &bar_screens,
-                scope: self
-                    .settings
-                    .config_file
-                    .screen_section(&bar.monitor_device_name)
-                    .and_then(|section| section.window_scope)
-                    .unwrap_or(effective.scope),
+                scope: bar.spec.window_scope,
             };
+            let (lists_windows, lists_hives) = (
+                bar.spec.modules.contains(BarModule::Windows),
+                bar.spec.modules.contains(BarModule::Hives),
+            );
             let pin_ids: Vec<String> = if place.shows_pins(effective.show_pins) {
                 pins.iter().map(|pin| pin.id.clone()).collect()
             } else {
@@ -89,7 +87,11 @@ impl AppState {
                 on_this_bar: &on_this_bar,
                 pin_of: &pin_of,
             };
-            let mut slots = list_slots(&self.windows.model, &rules);
+            let mut slots = if lists_windows {
+                list_slots(&self.windows.model, &rules)
+            } else {
+                Vec::new()
+            };
             in_dragged_order(&mut slots, self.dragged_order(bar.handle));
             let spec = bar.spec.ui_spec();
             // What the bar draws decides what can repaint it: a bar of icons
@@ -104,8 +106,10 @@ impl AppState {
             let own = settings_slot
                 .iter()
                 .filter(|(screen, _)| screen.eq_ignore_ascii_case(&bar.monitor_device_name))
+                .filter(|_| lists_windows)
                 .map(|(_, slot)| slot.clone());
-            let others = hive_views.iter().cloned().chain(slots.iter().map(|slot| {
+            let hives = hive_views.iter().filter(|_| lists_hives).cloned();
+            let others = hives.chain(slots.iter().map(|slot| {
                 WindowSlot {
                     hive_tab: tabs
                         .iter()
@@ -149,6 +153,7 @@ impl AppState {
         self.windows.bar_icon_keys = wanted_icons.iter().map(|request| request.key).collect();
         self.request_icons(wanted_icons);
         self.refresh_open_flyout();
+        self.after_pop_lists();
     }
 
     /// The name of a slot's app: the installed app's, the pin's, else the

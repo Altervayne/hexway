@@ -11,6 +11,7 @@ use std::rc::Rc;
 // -- Crate Imports --
 use super::clock_text::{ClockReading, clock_lines};
 use crate::render::{Error as RenderError, LogicalRect, RenderContext, TextAlignment, TextStyle};
+use crate::config::BarModule;
 use crate::ui::bar::{Density, Orientation, WidgetFrame};
 use crate::ui::widget::Widget;
 
@@ -51,9 +52,28 @@ impl Widget for Clock {
         let spec = frame.look.spec;
         let palette = frame.look.palette;
         let bounds = frame.bounds;
-        let lines = clock_lines(self.reading.get(), spec, frame.look.catalog);
+        let mut lines = clock_lines(self.reading.get(), spec, frame.look.catalog);
         let height = bounds.height();
         let center = TextAlignment::Center;
+        let (time_shown, date_shown) = (spec.shows(BarModule::Clock), spec.shows(BarModule::Date));
+        if !date_shown {
+            lines.date.clear();
+            lines.extra = None;
+        }
+        if !time_shown {
+            lines.time.clear();
+        }
+        // The time or the date alone sits centred in the element; a Wide
+        // clock keeps its heading layout and leaves the other line out.
+        if time_shown != date_shown && !spec.is_wide() {
+            let (text, style, colour) = match (time_shown, spec.is_slim()) {
+                (true, true) => (&lines.time, TextStyle::SlimBarValue, palette.text_primary),
+                (true, false) => (&lines.time, TextStyle::BarValue, palette.text_primary),
+                (false, true) => (&lines.date, TextStyle::Label, palette.text_secondary),
+                (false, false) => (&lines.date, TextStyle::Caption, palette.text_secondary),
+            };
+            return context.draw_text(text, style, bounds, colour, center);
+        }
 
         if spec.orientation() == Orientation::Vertical {
             if spec.is_slim() {
@@ -207,6 +227,7 @@ mod tests {
             vertical_width: width,
             details: Details::NONE,
             clock_seconds: false,
+            modules: crate::config::BarModules::ALL,
         }
     }
 

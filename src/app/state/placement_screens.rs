@@ -35,14 +35,11 @@ impl AppState {
     /// The screen `choice` names among the screens connected now.
     pub(super) fn pick_screen(&self, choice: &ScreenChoice) -> Option<ScreenPick> {
         let monitors = enumerate_monitors().ok()?;
+        let known = self.known_screens(&monitors);
         let main_index = self
-            .default_bar_monitor
+            .main_screen
             .as_ref()
-            .and_then(|name| {
-                monitors
-                    .iter()
-                    .position(|monitor| monitor.device_name.eq_ignore_ascii_case(name))
-            })
+            .and_then(|main| known.iter().position(|screen| main.is(screen)))
             .or_else(|| monitors.iter().position(|monitor| monitor.is_primary))
             .unwrap_or(0);
         let main = monitors.get(main_index)?;

@@ -9,9 +9,11 @@
 use super::SettingsView;
 use super::control_size::{THICKNESS_FIELD_WIDTH, unit_width};
 use super::layout::RowLayout;
+use super::radio_lines::RadioLine;
 use super::rows::{Control, RowId};
+use super::screen_text::option_names;
 use super::target::Target;
-use super::values::{chosen_option, custom_thickness, toggle_state};
+use super::values::custom_thickness;
 use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, LogicalRect, RenderContext};
 use crate::ui::controls::{
@@ -29,10 +31,10 @@ impl SettingsView {
         bounds: LogicalRect,
     ) -> Result<(), RenderError> {
         let id = row.spec.id;
-        let disabled = row.text.locked();
+        let disabled = row.text.disabled();
         match row.spec.control {
             Control::Segmented(labels) => {
-                let chosen = chosen_option(&self.model, id);
+                let chosen = self.chosen(id);
                 let hovered = match self.hover {
                     Some(Target::Segment(row, index)) if row == id => Some(index),
                     _ => None,
@@ -48,10 +50,8 @@ impl SettingsView {
                     right: bounds.left + track_width,
                     ..bounds
                 };
-                let names: Vec<&str> = labels
-                    .iter()
-                    .map(|label| self.catalog.text(*label))
-                    .collect();
+                let owned = option_names(&self.model, id, labels, self.catalog);
+                let names: Vec<&str> = owned.iter().map(String::as_str).collect();
                 let look = SegmentedLook {
                     labels: &names,
                     chosen,
@@ -79,7 +79,7 @@ impl SettingsView {
                 }
             }
             Control::Switch | Control::Checkbox => {
-                let on = toggle_state(&self.model, id);
+                let on = self.toggled(id);
                 if row.spec.control == Control::Switch {
                     draw_switch(context, palette, self.style, bounds, on, disabled)?;
                 } else {
@@ -137,6 +137,7 @@ impl SettingsView {
                 )?;
             }
             Control::Lines => self.draw_lines(context, palette, row, bounds)?,
+            Control::Note => {}
             Control::Confirm(label) => match self.confirm.as_ref().map(|(row, _)| *row) {
                 Some(confirming) if confirming == id => {
                     self.draw_inline_confirm(context, palette, id, bounds)?;
@@ -156,6 +157,17 @@ impl SettingsView {
                 }
             },
             Control::Languages => self.draw_languages(context, palette, bounds, disabled)?,
+            Control::Radio(labels) => {
+                let names = option_names(&self.model, id, labels, self.catalog);
+                let lines: Vec<RadioLine<'_>> = names
+                    .iter()
+                    .map(|name| RadioLine { name, after: None })
+                    .collect();
+                let chosen = self.chosen(id);
+                self.draw_radio_lines(context, palette, bounds, (id, &lines), chosen, disabled)?;
+            }
+            Control::ScreenMap => self.draw_screen_map(context, palette, bounds)?,
+            Control::EdgeCross => self.draw_edge_cross(context, palette, bounds, disabled)?,
         }
         Ok(())
     }

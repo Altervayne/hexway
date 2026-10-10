@@ -68,6 +68,7 @@ mod picture_words;
 mod pictures;
 mod placement;
 mod placement_screens;
+mod pop_out;
 mod quit;
 mod pointer_input;
 mod preview_hold;
@@ -91,6 +92,7 @@ mod run_asks_tests;
 mod run_chip;
 mod run_words;
 mod runs;
+mod screens;
 mod settings_commits;
 mod settings_hotkeys;
 mod settings_input;
@@ -179,10 +181,10 @@ pub struct AppState {
     settings: LiveSettings,
     /// The language everything draws in, and why it is that one.
     language: language::Language,
-    /// The device name of the monitor that was primary at startup: the one a
-    /// screen with no monitor section gets its bar on. Fixed for the run, so the
-    /// default bar does not follow a primary change.
-    default_bar_monitor: Option<String>,
+    /// The screen that was primary at startup, by its identity: the main one
+    /// unless the settings name another. Fixed for the run, so the main bar
+    /// does not follow a primary change or a renumbering.
+    main_screen: Option<screens::MainScreen>,
     /// True from a display change until the displays have been still for the
     /// settle delay. Bars do not re-assert from their stored bounds meanwhile.
     topology_settling: bool,
@@ -225,6 +227,7 @@ pub struct AppState {
     flyout: FlyoutInstance,
     /// The settings window while it is open, and its history.
     settings_app: SettingsApp,
+    screens: screens::ScreenState,
     /// The background workers, declared before `bars` and `host` on purpose:
     /// fields drop in declaration order, so every worker is stopped and joined
     /// before a bar or the host is destroyed. A worker posts only to the host, and

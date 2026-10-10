@@ -34,6 +34,9 @@ impl WindowEventHandler for AppState {
             self.redraw_run_chip();
             return;
         }
+        if self.redraw_notice(window) {
+            return;
+        }
         if window == self.flyout.handle {
             if self.flyout.visible {
                 self.place_and_draw_flyout();
@@ -58,6 +61,9 @@ impl WindowEventHandler for AppState {
     }
 
     fn on_timer(&mut self, window: WindowHandle, timer: TimerId) {
+        if self.on_pop_timer(window, timer) {
+            return;
+        }
         let tick = route_timer_tick(window == self.host.handle(), timer);
         self.run_timer_tick(tick);
     }
@@ -105,6 +111,8 @@ impl WindowEventHandler for AppState {
             self.on_flyout_mouse_input(event);
         } else if self.is_settings_window(window) {
             self.on_settings_mouse_input(event);
+        } else {
+            self.on_notice_mouse(window, event);
         }
     }
 
@@ -214,5 +222,11 @@ impl WindowEventHandler for AppState {
             self.note_render_failure("surface resize failed", &error);
         }
         self.draw_bar_now(index);
+        // A hidden popped-out bar draws nothing, so its rows and its line
+        // follow the new size here.
+        if self.bars[index].pop.is_some() {
+            self.apply_pop_region(index);
+            self.show_edge_line(index);
+        }
     }
 }

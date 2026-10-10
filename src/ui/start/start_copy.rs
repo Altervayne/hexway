@@ -31,7 +31,7 @@ pub(super) const UNREADABLE_STEP: TextKey = TextKey::new("start.results.unreadab
 pub(super) const NO_MATCHES: TemplateKey<1> =
     TemplateKey::new("start.results.no_matches", ["query"]);
 pub(super) const NO_MATCHES_HINT: TextKey = TextKey::new("start.results.no_matches_hint");
-pub(super) const ENTER_TO_COPY: TextKey = TextKey::new("start.results.enter_to_copy");
+pub(in crate::ui) const ENTER_TO_COPY: TextKey = TextKey::new("start.results.enter_to_copy");
 pub(super) const RESULT_COUNT: PluralKey<0> = PluralKey::new("start.results.count", []);
 pub(super) const KEY_SELECT: TextKey = TextKey::new("start.footer.select");
 pub(super) const KEY_OPEN: TextKey = TextKey::new("start.footer.open");

@@ -200,6 +200,9 @@ impl AppState {
 
     /// Commit a bar edit as one step of the bar's own history, and show it.
     pub(super) fn commit_bar_edit(&mut self, label: TextKey, operations: &[StoreOperation]) {
+        if !self.leaves_start_alone(operations) {
+            return;
+        }
         match self.settings.session.commit_operations(operations, None) {
             Ok(mut committed) => {
                 let changes = std::mem::take(&mut committed.changes);

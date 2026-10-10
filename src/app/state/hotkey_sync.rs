@@ -76,6 +76,9 @@ impl AppState {
         };
         self.sync_hotkeys();
         self.follow_retry();
+        self.follow_pop_outs();
+        self.offer_new_screen_notice();
+        self.say_start_net(crate::config::StartNet::Clear);
     }
 
     /// A startup retry is due.
@@ -95,10 +98,16 @@ impl AppState {
                     .handle()
                     .start_interval_timer(HOTKEY_RETRY_TIMER, delay);
             }
-            RetryStep::Done => self.hotkey_retry.quiet = false,
+            RetryStep::Done => {
+                self.hotkey_retry.quiet = false;
+                self.apply_settings_change();
+            }
             RetryStep::Report => {
                 self.hotkey_retry.quiet = false;
                 self.sync_hotkeys();
+                // A hotkey lost for good may leave the net to keep Start
+                // reachable.
+                self.apply_settings_change();
             }
         }
     }

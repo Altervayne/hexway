@@ -165,27 +165,8 @@ impl AppState {
     /// A pointer event reached the chip: hover and press, and a button's
     /// answer to the runner.
     pub(super) fn on_chip_mouse_input(&mut self, event: MouseEvent) {
-        let local = |position| self.runs.chip.surface.to_bar_local(position);
-        let event = match event {
-            MouseEvent::Moved { position } => PointerEvent::Moved {
-                position: local(position),
-            },
-            MouseEvent::Exited | MouseEvent::CaptureLost => PointerEvent::Exited,
-            MouseEvent::Pressed {
-                button: MouseButton::Left,
-                position,
-                ..
-            } => PointerEvent::Pressed {
-                position: local(position),
-            },
-            MouseEvent::Released {
-                button: MouseButton::Left,
-                position,
-                ..
-            } => PointerEvent::Released {
-                position: local(position),
-            },
-            _ => return,
+        let Some(event) = chip_pointer_event(&self.runs.chip.surface, event) else {
+            return;
         };
         let (redraw, chosen) = self.runs.chip.chip.on_pointer(event);
         match chosen {
@@ -203,4 +184,31 @@ impl AppState {
             None => {}
         }
     }
+}
+
+/// A mouse event on a chip's window as the chip reads it, in its DIPs: moves,
+/// leaving, and the left button.
+pub(super) fn chip_pointer_event(surface: &WindowSurface, event: MouseEvent) -> Option<PointerEvent> {
+    let local = |position| surface.to_bar_local(position);
+    Some(match event {
+        MouseEvent::Moved { position } => PointerEvent::Moved {
+            position: local(position),
+        },
+        MouseEvent::Exited | MouseEvent::CaptureLost => PointerEvent::Exited,
+        MouseEvent::Pressed {
+            button: MouseButton::Left,
+            position,
+            ..
+        } => PointerEvent::Pressed {
+            position: local(position),
+        },
+        MouseEvent::Released {
+            button: MouseButton::Left,
+            position,
+            ..
+        } => PointerEvent::Released {
+            position: local(position),
+        },
+        _ => return None,
+    })
 }

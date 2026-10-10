@@ -5,9 +5,9 @@
 //! confirm's two buttons fit side by side or stacked.
 
 // -- Crate Imports --
-use super::flyout::{FlyoutKind, WindowFlyout};
+use super::flyout::{FlyoutKind, MARGIN, RowConfirm, WindowFlyout};
 use super::flyout_fit::{LABEL_END, LABEL_INSET, MENU_WIDEST, NOTE_LINES, QUESTION_LINES};
-use super::rows::{FlyoutRow, MenuAction, PADDING};
+use super::rows::{FlyoutRow, MenuAction, PADDING, ROW};
 use crate::config::BarStyle;
 use crate::locale::{Catalog, PSEUDO_TAG, offered_languages};
 use crate::render::{RenderDevice, TextStyle};
@@ -133,5 +133,46 @@ fn the_window_menu_fits_in_every_language() {
             accept.max(cancel) <= inner,
             "{tag} the confirm's buttons {accept} and {cancel} in {inner}"
         );
+    }
+}
+
+#[test]
+fn a_menu_keeps_the_same_padding_below_its_rows_as_above_with_or_without_a_confirm() {
+    let device = RenderDevice::new().expect("a render device");
+    let context = device.text_core().measure_context();
+    let measure = |text: &str, style| context.measure_text(text, style).width;
+    for tag in offered_languages() {
+        let catalog = Catalog::bundled(tag).expect("bundled");
+        for style in [BarStyle::Premium, BarStyle::Console] {
+            let rows = vec![
+                row(catalog.text(CLOSE_WINDOW).to_owned(), None, None),
+                row(catalog.text(PIN_TO_BAR).to_owned(), None, None),
+                row(
+                    catalog.count(CLOSE_ALL, 3, []),
+                    None,
+                    Some(Phrase::counted(CLOSE_ALL_QUESTION, 3).with("name", LONG_NAME)),
+                ),
+            ];
+            let mut flyout = WindowFlyout::new(FlyoutKind::Menu, rows, style, None, catalog);
+            flyout.fit_text(&measure);
+            let size = flyout.size();
+            assert_eq!(
+                size.height,
+                MARGIN * 2.0 + PADDING * 2.0 + 3.0 * ROW,
+                "{tag} {style:?}: the rows and the padding, nothing more"
+            );
+            let boxes = flyout.boxes();
+            let (first, last) = (boxes[0].1, boxes[boxes.len() - 1].1);
+            assert_eq!(first.top - MARGIN, PADDING, "{tag} {style:?} top");
+            assert_eq!(size.height - MARGIN - last.bottom, PADDING, "{tag} {style:?} bottom");
+            flyout.confirm = Some(RowConfirm {
+                row: 2,
+                question: String::new(),
+                arming: crate::ui::start::Arming::begin(std::time::Instant::now(), false),
+            });
+            let size = flyout.size();
+            let last = flyout.boxes()[2].1;
+            assert_eq!(size.height - MARGIN - last.bottom, PADDING, "{tag} {style:?} confirming");
+        }
     }
 }

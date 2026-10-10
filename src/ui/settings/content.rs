@@ -1,15 +1,18 @@
 //! A row's words as the model makes them: its label (a hive's name for a
 //! hive's hotkey), its help line, or the `config.ini` line that locks it, a
 //! refusal under it, and whether it offers a reset. A locked row offers none:
-//! its value is `config.ini`'s.
+//! its value is `config.ini`'s. A general row some screen does not follow
+//! names those screens before its help.
 
 // -- Crate Imports --
 use super::copy;
 use super::model::SettingsModel;
 use super::rows::{RowId, RowSpec};
-use crate::config::SettingKey;
+use super::screen_rows::inherits;
+use super::screen_text::screen_words;
+use crate::config::{BarKey, SettingKey};
 use crate::locale::{Catalog, LanguageReason, choose_language};
-use crate::ui::copy::Phrase;
+use crate::ui::copy::{Phrase, list_text};
 
 /// A row's words.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -17,26 +20,37 @@ pub(in crate::ui) struct RowText {
     pub(in crate::ui) label: String,
     /// The help line, or the lock's line when `config.ini` sets the key.
     pub(in crate::ui) help: String,
+    /// Before the help, the screens that keep a value of their own for the
+    /// key: it ends with the action to the Screens page.
+    pub(in crate::ui) lead: Option<String>,
     /// "Set in config.ini: [look] thickness = 40", when it is locked.
     pub(in crate::ui) lock: Option<String>,
     /// A refusal under the row, said in the critical colour.
     pub(in crate::ui) note: Option<String>,
     pub(in crate::ui) resettable: bool,
+    /// Its control answers nothing, though `config.ini` does not lock it.
+    pub(in crate::ui) held: bool,
 }
 
 impl RowText {
     pub(in crate::ui) fn locked(&self) -> bool {
         self.lock.is_some()
     }
+
+    /// Whether its control draws disabled and answers nothing.
+    pub(in crate::ui) fn disabled(&self) -> bool {
+        self.locked() || self.held
+    }
 }
 
 /// The words `spec`'s row shows, with `note` when it is the row's; while
-/// its shortcut is `recording`, its help says how.
+/// its shortcut is `recording`, its help says how. A Screens row speaks for
+/// the screen at `screen` in the model.
 pub(in crate::ui) fn row_text(
     model: &SettingsModel,
     spec: RowSpec,
     note: Option<(RowId, &Phrase)>,
-    recording: bool,
+    (recording, screen): (bool, usize),
     catalog: &Catalog,
 ) -> RowText {
     let label = match (spec.id, spec.label) {
@@ -47,16 +61,19 @@ pub(in crate::ui) fn row_text(
         (_, Some(label)) => catalog.text(label).to_owned(),
         (_, None) => String::new(),
     };
+    let screen_words = screen_words(model, screen, spec.id, catalog);
     let lock = spec
         .key
         .filter(|key| model.settings.is_locked(*key))
         .map(|key| match model.settings.lock(key) {
             Some(line) => catalog.fill(copy::SET_IN_CONFIG_BY_LINE, [&line.text()]),
             None => catalog.text(copy::SET_IN_CONFIG).to_owned(),
-        });
+        })
+        .or(screen_words.lock);
     let text = |key| catalog.text(key).to_owned();
     let help = match (&lock, spec.id) {
         (None, _) if recording => text(copy::RECORDING_HELP),
+        (None, _) if screen_words.help.is_some() => screen_words.help.unwrap_or_default(),
         (Some(_), RowId::Band) => band_lock(model, catalog),
         (Some(line), _) => line.clone(),
         (None, RowId::ConfigFile) if !model.config_file_exists => text(copy::NO_CONFIG_FILE),
@@ -69,30 +86,42 @@ pub(in crate::ui) fn row_text(
         (None, Some(note)) => catalog.fill(copy::THEN, [&help, &note]),
         _ => help,
     };
+    // A bar the net shows says why, whatever else its rows say.
+    let help = match screen_words.net {
+        Some(net) if help.is_empty() => net,
+        Some(net) => catalog.fill(copy::THEN, [&net, &help]),
+        None => help,
+    };
     let resettable = lock.is_none()
-        && may_reset(spec)
-        && spec
-            .key
-            .is_some_and(|key| model.away_from_default.contains(&key));
+        && (screen_words.resettable
+            || (may_reset(spec)
+                && spec
+                    .key
+                    .is_some_and(|key| model.away_from_default.contains(&key))));
+    let lead = match lock {
+        None => own_screens_note(model, spec, catalog),
+        Some(_) => None,
+    };
     RowText {
         label,
         help,
+        lead,
         lock,
         note: note
             .filter(|(row, _)| *row == spec.id)
             .map(|(_, words)| words.render(catalog)),
         resettable,
+        held: screen_words.held,
     }
 }
 
 /// The lines of the monitor sections that set `spec`'s key for a screen of
 /// their own: the row still sets it for the other screens.
 fn screen_lock_note(model: &SettingsModel, spec: RowSpec, catalog: &Catalog) -> Option<String> {
-    let key = spec.key?;
+    let key = BarKey::inheriting(spec.key?)?;
     let lines: Vec<String> = model
         .bar_screens
         .iter()
-        .filter(|screen| model.settings.is_locked_on_screen(key, screen))
         .filter_map(|screen| model.settings.screen_lock(key, screen))
         .map(|line| catalog.fill(copy::SET_IN_CONFIG_FOR_ONE_SCREEN, [&line.text()]))
         .collect();
@@ -101,11 +130,41 @@ fn screen_lock_note(model: &SettingsModel, spec: RowSpec, catalog: &Catalog) -> 
         .reduce(|first, next| catalog.fill(copy::THEN, [&first, &next]))
 }
 
-/// Whether `spec`'s row can ever offer a reset: it writes a key of its own.
-/// A details checkbox shares its key, and the custom accent shares the
+/// The screens whose bars keep a value of their own for `spec`'s key,
+/// connected or remembered, as the note before its help names them.
+fn own_screens_note(model: &SettingsModel, spec: RowSpec, catalog: &Catalog) -> Option<String> {
+    let note = match spec.key? {
+        SettingKey::Thickness | SettingKey::Width => copy::NOTE_OWN_SIZE,
+        SettingKey::Form => copy::NOTE_OWN_FORM,
+        _ => return None,
+    };
+    let key = BarKey::inheriting(spec.key?)?;
+    let connected = model
+        .screens
+        .iter()
+        .filter(|line| line.written.sets(key))
+        .map(|line| catalog.fill(copy::DISPLAY, [&line.number.to_string()]));
+    let remembered = model
+        .remembered
+        .iter()
+        .filter(|screen| screen.written.sets(key))
+        .map(|screen| {
+            screen
+                .name
+                .clone()
+                .unwrap_or_else(|| catalog.text(copy::SOME_SCREEN).to_owned())
+        });
+    let names: Vec<String> = connected.chain(remembered).collect();
+    (!names.is_empty()).then(|| catalog.count(note, names.len(), [&list_text(&names, catalog)]))
+}
+
+/// Whether `spec`'s row can ever offer a reset: it writes a key of its own,
+/// or it is a screen row that can keep a value of its own over the general
+/// one. A details checkbox shares its key, and the custom accent shares the
 /// accent's.
 pub(in crate::ui) fn may_reset(spec: RowSpec) -> bool {
-    spec.key.is_some() && !matches!(spec.id, RowId::Detail(_) | RowId::CustomAccent)
+    (spec.key.is_some() && !matches!(spec.id, RowId::Detail(_) | RowId::CustomAccent))
+        || inherits(spec.id)
 }
 
 /// The band row's help while `config.ini` sets the band.
@@ -139,9 +198,13 @@ fn language_help(model: &SettingsModel, catalog: &Catalog) -> String {
 #[cfg(test)]
 mod tests {
     use super::row_text;
-    use crate::config::reload_config_file;
+    use crate::config::{BarKeys, ConfigFile, reload_config_file};
+    use crate::locale::Catalog;
+    use crate::ui::copy::list_text;
+    use crate::ui::settings::copy;
+    use crate::ui::settings::model::RememberedScreen;
     use crate::ui::settings::rows::{RowId, spec_of};
-    use crate::ui::settings::test_model::{SCREEN, model_with};
+    use crate::ui::settings::test_model::{SCREEN, model_on_screens, model_with};
 
     #[test]
     fn a_monitor_section_key_names_its_line_and_leaves_the_row_open() {
@@ -153,7 +216,7 @@ mod tests {
             &model,
             spec_of(RowId::Form).expect("a row"),
             None,
-            false,
+            (false, 0),
             english,
         );
         assert!(!form.locked());
@@ -162,9 +225,39 @@ mod tests {
             &model,
             spec_of(RowId::Width).expect("a row"),
             None,
-            false,
+            (false, 0),
             english,
         );
         assert!(!width.help.contains("islands"));
+    }
+
+    #[test]
+    fn a_general_row_names_first_the_screens_that_keep_their_own_value() {
+        let mut model = model_on_screens(&ConfigFile::default(), 2);
+        model.screens[1].written.thickness_logical_pixels = Some(48.0);
+        model.remembered = vec![RememberedScreen {
+            record: "1".to_owned(),
+            name: Some("DELL U2720Q".to_owned()),
+            profile: None,
+            edge: None,
+            written: BarKeys {
+                thickness_logical_pixels: Some(32.0),
+                ..BarKeys::default()
+            },
+        }];
+        let english = Catalog::english();
+        let text = |id| {
+            row_text(
+                &model,
+                spec_of(id).expect("a row"),
+                None,
+                (false, 0),
+                english,
+            )
+        };
+        let names = [english.fill(copy::DISPLAY, ["2"]), "DELL U2720Q".to_owned()];
+        let note = english.count(copy::NOTE_OWN_SIZE, 2, [&list_text(&names, english)]);
+        assert_eq!(text(RowId::Thickness).lead, Some(note));
+        assert_eq!(text(RowId::Form).lead, None);
     }
 }

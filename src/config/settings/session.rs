@@ -13,10 +13,13 @@ use super::edit::EditRefused;
 use super::typed_edit::Edit;
 use super::operation::{Change, StoreOperation};
 use super::pinned_backup::BackupPin;
-use super::save::{SaveRefused, SaveSnapshot};
+use super::save::SaveRefused;
 pub use super::session_change::{Committed, DiskChange, KeptContent};
 use super::store::{SettingsStore, StoreSource};
 use crate::config::diagnostic::Diagnostic;
+
+// Submodules.
+mod trial;
 
 /// A step that removes this many records or more pins a save point.
 const LARGE_DELETE_RECORDS: usize = 10;
@@ -202,10 +205,7 @@ impl SettingsSession {
         self.store = store;
         self.baseline = bytes;
         self.in_flight.clear();
-        let committed = match self.unsaved.last() {
-            Some((revision, _)) => self.snapshot(*revision),
-            None => Committed::default(),
-        };
+        let committed = self.snapshot_unsaved();
         DiskChange::Reloaded {
             committed,
             dropped_edits,
@@ -245,23 +245,8 @@ impl SettingsSession {
             self.saved(revision, bytes);
             return Committed::default();
         }
-        self.in_flight.push((revision, bytes.clone()));
-        let mut pins: Vec<BackupPin> = Vec::new();
-        for (pin, _) in &self.pending_pins {
-            if !pins.contains(pin) {
-                pins.push(*pin);
-            }
-        }
-        Committed {
-            snapshot: Some(SaveSnapshot {
-                revision,
-                bytes,
-                lines: self.store.line_texts(),
-                baseline: self.baseline.clone(),
-                pins,
-            }),
-            ..Committed::default()
-        }
+        let lines = self.store.line_texts();
+        self.handed(revision, bytes, lines)
     }
 
     /// Why this store may not be saved, if it may not.

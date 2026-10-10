@@ -20,7 +20,7 @@ use super::request_worker::OutcomeQueue;
 use super::workers::WorkerSpawnError;
 use crate::config::{
     BackupPin, KeptContent, SaveFailed, SaveOutcome, SaveSnapshot, SettingsPaths, keep_copy,
-    save_snapshot, save_trust,
+    save_dismissed, save_snapshot, save_trust,
 };
 use crate::platform::{SystemEvent, WorkerPoster};
 
@@ -55,6 +55,8 @@ pub enum WriterCommand {
         path: PathBuf,
         trusted: Vec<(String, String)>,
     },
+    /// Write the notice named here as dismissed in the `state.ini` at the path.
+    Dismiss(PathBuf, String),
     Stop,
 }
 
@@ -163,6 +165,11 @@ impl SettingsWriter {
         }
     }
 
+    /// Write `notice` as dismissed in the `state.ini` at `path`.
+    pub fn dismiss(&self, path: PathBuf, notice: String) {
+        let _ = self.commands.send(WriterCommand::Dismiss(path, notice));
+    }
+
     /// A sender that can ask for a flush from anywhere, such as the session-end
     /// action.
     pub fn command_sender(&self) -> Sender<WriterCommand> {
@@ -216,6 +223,11 @@ fn write_until_stopped(
                 });
             }
             Ok(WriterCommand::KeepCopy(kept)) => keep(&kept),
+            Ok(WriterCommand::Dismiss(path, notice)) => {
+                if let Err(error) = save_dismissed(&path, &notice) {
+                    eprintln!("hexway: state.ini was not saved ({error}); the notice may show again");
+                }
+            }
             Ok(WriterCommand::Trust { path, trusted }) => {
                 if let Err(error) = save_trust(&path, &trusted) {
                     eprintln!(

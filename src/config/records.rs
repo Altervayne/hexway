@@ -25,6 +25,7 @@ pub(in crate::config) enum RecordClass {
     HiddenApp,
     Pin,
     Screen,
+    Bar,
     Hive,
     HiveMember,
     HiveArrangement,
@@ -48,7 +49,7 @@ struct ClassRow {
     part: RecordPart,
 }
 
-const CLASSES: [ClassRow; 12] = [
+const CLASSES: [ClassRow; 13] = [
     row(RecordClass::Page, "page", None, RecordPart::Start),
     row(RecordClass::Folder, "folder", None, RecordPart::Start),
     row(RecordClass::Tile, "tile", None, RecordPart::Start),
@@ -68,6 +69,7 @@ const CLASSES: [ClassRow; 12] = [
     ),
     row(RecordClass::Pin, "pin", None, RecordPart::Bar),
     row(RecordClass::Screen, "screen", None, RecordPart::Screens),
+    row(RecordClass::Bar, "bar", None, RecordPart::Screens),
     row(RecordClass::Hive, "hive", None, RecordPart::Hives),
     row(
         RecordClass::HiveMember,
@@ -174,6 +176,7 @@ mod tests {
             ("hidden_app.a", RecordClass::HiddenApp),
             ("Pin.66aa77bb", RecordClass::Pin),
             ("screen.3fa2", RecordClass::Screen),
+            ("BAR.7c21e0aa", RecordClass::Bar),
             ("hive.writing", RecordClass::Hive),
             ("hive_member.writing.notes", RecordClass::HiveMember),
             ("HIVE_ARRANGEMENT.writing.a0", RecordClass::HiveArrangement),
@@ -185,6 +188,8 @@ mod tests {
             "look",
             "window_list",
             "hives",
+            "screens",
+            "bar",
             "pins.x",
             "hivemember.a",
             "\\\\.\\DISPLAY1",

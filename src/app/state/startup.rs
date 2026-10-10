@@ -14,6 +14,7 @@ use super::apps_list::InstalledApps;
 use super::bar_instance::BarInstance;
 use super::bar_plan::plan_bars;
 use super::bar_spec::BarSpec;
+use super::screens::MainScreen;
 use super::drag_window::DragWindow;
 use super::flyout::FlyoutInstance;
 use super::hive_state::HiveState;
@@ -21,6 +22,7 @@ use super::imagery::IconState;
 use super::language::Language;
 use super::live_settings::{LiveSettings, StartupSettings};
 use super::runs::Runs;
+use super::screens::ScreenState;
 use super::settings_window::SettingsApp;
 use super::start_instance::StartInstance;
 use super::timers::{CLOCK_TICK, CLOCK_TIMER};
@@ -51,18 +53,17 @@ impl AppState {
         if let Some(report) = unmatched_monitor_report(&startup.config_file, &monitors) {
             eprintln!("{report}");
         }
-        let default_bar_monitor = monitors
-            .iter()
-            .find(|monitor| monitor.is_primary)
-            .map(|monitor| monitor.device_name.clone());
-        let settings = LiveSettings::new(startup, &monitors, default_bar_monitor.as_deref());
+        let screens = ScreenState::new();
+        let known = screens.known(&monitors, startup.session.store().screens());
+        let main_screen = MainScreen::of(&known);
+        let settings = LiveSettings::new(startup, &known, main_screen.as_ref());
         let language = Language::new(&settings.effective.language);
-        let plan = plan_bars(&[], &monitors, &settings.effective.bars);
+        let plan = plan_bars(&[], &known, &settings.effective.bars);
         let mut bars = Vec::with_capacity(plan.add.len());
         for bar in &plan.add {
             bars.push(BarInstance::new(
                 &render_device,
-                &monitors[bar.screen_index],
+                &known[bar.screen_index],
                 BarSpec::from_effective(bar, &settings.effective.look),
                 language.catalog,
             )?);
@@ -77,7 +78,7 @@ impl AppState {
         Ok(AppState {
             language,
             settings,
-            default_bar_monitor,
+            main_screen,
             topology_settling: false,
             reconcile_owed: false,
             render_device_lost: false,
@@ -99,6 +100,7 @@ impl AppState {
             hives: HiveState::default(),
             flyout,
             settings_app: SettingsApp::default(),
+            screens,
             workers: WorkerSupervisor::new(),
             hotkey: None,
             shell_change: None,

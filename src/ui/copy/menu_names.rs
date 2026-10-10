@@ -7,6 +7,7 @@ use crate::locale::{PluralKey, TextKey};
 /// menu row that opens it.
 pub const HEXWAY_SETTINGS: TextKey = TextKey::new("common.hexway_settings");
 pub const TASK_MANAGER: TextKey = TextKey::new("bar_menu.task_manager");
+pub const MOVE_BAR: TextKey = TextKey::new("bar_menu.move_bar");
 pub const CLOSE_WINDOW: TextKey = TextKey::new("window_menu.close_window");
 
 /// A window's menu, from its button.

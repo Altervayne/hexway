@@ -2,8 +2,9 @@
 //! screen space on a docking edge, and release it on `Drop`. The appbar's side
 //! of the shell contract lives here too, driven by the message loop: a layout
 //! change notification becomes one posted re-assert that renegotiates only when
-//! the result would differ from what was last granted, a fullscreen window makes
-//! the bar step aside, and every move of the window is reported back.
+//! the result would differ from what was last granted, a fullscreen window on
+//! its screen makes the bar step aside, and every move of the window is
+//! reported back.
 
 // -- Std Imports --
 use std::cell::Cell;
@@ -15,13 +16,16 @@ use windows::Win32::UI::Shell::{
     ABM_WINDOWPOSCHANGED, ABN_FULLSCREENAPP, ABN_POSCHANGED, APPBARDATA, SHAppBarMessage,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    ChangeWindowMessageFilterEx, HWND_BOTTOM, HWND_TOPMOST, MSGFLT_ALLOW, PostMessageW,
-    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetWindowPos,
+    ChangeWindowMessageFilterEx, MSGFLT_ALLOW, PostMessageW,
 };
 
 // -- Crate Imports --
 use crate::config::DockEdge;
 use super::Error;
+use super::appbar_autohide::{release_auto_hide, set_auto_hide};
+use super::fullscreen::{follow_fullscreen, note_fullscreen};
+use super::system_event::{SystemEvent, note_system_event};
+use super::window::WindowHandle;
 use super::appbar_negotiation::{
     RepositionMode, register_appbar, reposition_appbar, unregister_appbar,
 };
@@ -45,6 +49,9 @@ pub(super) struct AppbarPlacement {
     /// never `desired`: a bar stacked beside another appbar never gets `desired`
     /// back, so comparing with it would renegotiate on every notification.
     pub(super) granted: Option<ScreenRectangle>,
+    /// The screen whose auto-hide slot on `edge` the bar holds while it pops
+    /// out, reserving nothing.
+    pub(super) auto_hide: Option<ScreenRectangle>,
 }
 
 // ######################
@@ -54,13 +61,14 @@ pub(super) struct AppbarPlacement {
 /// A live appbar registration. Releases the reserved screen space (`ABM_REMOVE`)
 /// on `Drop`, so drop it before the window it belongs to.
 pub struct AppbarReservation {
-    window: HWND,
+    pub(super) window: HWND,
 }
 
 impl Drop for AppbarReservation {
     fn drop(&mut self) {
         // Forget the placement first, so a re-assert still queued for this window
         // and the window's last moves no longer speak for a removed appbar.
+        release_auto_hide(self.window);
         if let Some(state) = window_state_mut(self.window) {
             state.appbar = None;
         }
@@ -72,12 +80,15 @@ impl AppbarReservation {
     /// Re-assert the reserved space with a new rectangle, for example after a
     /// per-monitor DPI change rescales the bar's thickness. Updates the stored
     /// placement and re-runs the query/set/move negotiation, returning the final
-    /// reserved rectangle the system granted.
+    /// reserved rectangle the system granted. A bar that hid on an edge gives
+    /// that edge's slot back first, so a reserved bar never holds one.
     pub fn reassert(&self, edge: DockEdge, placement: ScreenRectangle) -> ScreenRectangle {
+        release_auto_hide(self.window);
         let stored = AppbarPlacement {
             edge,
             desired: placement,
             granted: None,
+            auto_hide: None,
         };
         if let Some(state) = window_state_mut(self.window) {
             state.appbar = Some(stored);
@@ -101,6 +112,21 @@ impl AppbarReservation {
         let Some(placement) = placement else {
             return Err(Error::AppbarRegistrationFailed);
         };
+        // A bar that hid on its edge claims its slot again, or falls back to
+        // its band.
+        if let Some(monitor) = placement.auto_hide {
+            if set_auto_hide(self.window, placement.edge, monitor, true) {
+                return Ok(placement.desired);
+            }
+            let reserved = AppbarPlacement {
+                auto_hide: None,
+                ..placement
+            };
+            if let Some(state) = window_state_mut(self.window) {
+                state.appbar = Some(reserved);
+            }
+            return Ok(reposition_appbar(self.window, reserved, RepositionMode::Forced));
+        }
         Ok(reposition_appbar(
             self.window,
             placement,
@@ -134,15 +160,14 @@ pub fn reserve_appbar_space(
         edge,
         desired: placement,
         granted: None,
+        auto_hide: None,
     };
     if let Some(state) = window_state_mut(raw) {
         state.appbar = Some(stored);
     }
     reposition_appbar(raw, stored, RepositionMode::Forced);
-    // A bar built while a fullscreen window is open joins the others below it.
-    if FULLSCREEN_OPEN.with(Cell::get) {
-        step_aside_for_fullscreen(raw, true);
-    }
+    // A bar built while a fullscreen window covers its screen starts aside.
+    follow_fullscreen(window.handle());
 
     Ok(AppbarReservation { window: raw })
 }
@@ -154,9 +179,6 @@ pub fn reserve_appbar_space(
 thread_local! {
     /// Set while the caller holds the posted re-asserts back.
     static REASSERTS_HELD: Cell<bool> = const { Cell::new(false) };
-    /// Set from the shell's report that a fullscreen window opened until it
-    /// reports that the window closed.
-    static FULLSCREEN_OPEN: Cell<bool> = const { Cell::new(false) };
 }
 
 /// Hold back, or release, the re-asserts that layout notifications post. While
@@ -173,7 +195,7 @@ pub fn hold_appbar_reasserts(held: bool) {
 /// a second negotiation inside the first. The re-asserts are also capped per
 /// bar, so two appbars that disagree cannot answer each other forever. A
 /// fullscreen window opening or closing moves the bar out of the topmost band
-/// and back.
+/// and back when it covers the bar's own screen, and the app hears of it.
 pub(super) fn handle_appbar_callback(window: HWND, wparam: WPARAM, lparam: LPARAM) {
     let Some(state) = window_state_mut(window) else {
         return;
@@ -202,9 +224,9 @@ pub(super) fn handle_appbar_callback(window: HWND, wparam: WPARAM, lparam: LPARA
             }
         }
         ABN_FULLSCREENAPP => {
-            let fullscreen_opened = lparam.0 != 0;
-            FULLSCREEN_OPEN.with(|fullscreen_open| fullscreen_open.set(fullscreen_opened));
-            step_aside_for_fullscreen(window, fullscreen_opened);
+            note_fullscreen(lparam.0 != 0);
+            follow_fullscreen(WindowHandle::from_raw(window));
+            note_system_event(SystemEvent::FullscreenChanged);
         }
         _ => {}
     }
@@ -220,7 +242,8 @@ pub(super) fn handle_appbar_reassert(window: HWND) {
     if REASSERTS_HELD.with(Cell::get) {
         return;
     }
-    if let Some(placement) = placement {
+    // A bar that pops out reserves nothing, so it has nothing to re-assert.
+    if let Some(placement) = placement.filter(|placement| placement.auto_hide.is_none()) {
         reposition_appbar(window, placement, RepositionMode::IfChanged);
     }
 }
@@ -240,31 +263,5 @@ pub(super) fn report_appbar_moved(window: HWND) {
     // SAFETY: `data` is a correctly sized APPBARDATA naming this window.
     unsafe {
         SHAppBarMessage(ABM_WINDOWPOSCHANGED, &mut data);
-    }
-}
-
-/// Leave the topmost band while a fullscreen window is open, and rejoin it when
-/// the window closes. `HWND_BOTTOM` is deliberate: `HWND_NOTOPMOST` would put
-/// the bar at the top of the normal band, still above a borderless fullscreen
-/// window. The notification does not say which monitor went fullscreen, so
-/// every bar steps aside.
-fn step_aside_for_fullscreen(window: HWND, fullscreen_opened: bool) {
-    let insert_after = if fullscreen_opened {
-        HWND_BOTTOM
-    } else {
-        HWND_TOPMOST
-    };
-    // SAFETY: a valid window owned by this thread; only the z-order changes, so
-    // the position and size passed are ignored under SWP_NOMOVE | SWP_NOSIZE.
-    unsafe {
-        let _ = SetWindowPos(
-            window,
-            Some(insert_after),
-            0,
-            0,
-            0,
-            0,
-            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
-        );
     }
 }

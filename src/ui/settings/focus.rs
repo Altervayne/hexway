@@ -7,7 +7,6 @@
 use super::SettingsView;
 use super::outcome::SettingsOutcome;
 use super::target::Target;
-use super::values::chosen_option;
 use crate::render::LogicalRect;
 
 impl SettingsView {
@@ -57,7 +56,9 @@ impl SettingsView {
     fn is_focus_stop(&self, target: Target) -> bool {
         match target {
             Target::Nav(page) => page == self.page,
-            Target::Segment(row, index) => chosen_option(&self.model, row).unwrap_or(0) == index,
+            Target::Segment(row, index) => self.chosen(row).unwrap_or(0) == index,
+            Target::MapScreen(index) => index == self.selected_screen(),
+            Target::MapEdge(..) => false,
             Target::Swatch(index) => index == self.chosen_swatch(),
             other => other.takes_focus(),
         }
@@ -68,6 +69,7 @@ impl SettingsView {
             (Target::Nav(_), Target::Nav(_)) => true,
             (Target::Segment(row, _), Target::Segment(focused, _)) => row == focused,
             (Target::Swatch(_), Target::Swatch(_)) => true,
+            (Target::MapScreen(_), Target::MapScreen(_)) => true,
             _ => stop == focus,
         }
     }

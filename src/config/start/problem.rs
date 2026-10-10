@@ -46,6 +46,10 @@ pub enum StartProblem {
     MemberWithoutApp,
     /// An arrangement for the same screens as an earlier one of its hive.
     SameScreensAsEarlier,
+    /// A bar on a screen an earlier bar already sits on.
+    SecondBarOnScreen,
+    /// A bar naming itself main after an earlier bar did.
+    SecondMain,
 }
 
 impl Display for StartProblem {
@@ -132,6 +136,14 @@ impl Display for StartProblem {
             StartProblem::SameScreensAsEarlier => write!(
                 formatter,
                 "arranges the same screens as an earlier arrangement of its hive; {KEPT}"
+            ),
+            StartProblem::SecondBarOnScreen => write!(
+                formatter,
+                "sits on a screen an earlier bar already sits on; one bar per screen; {KEPT}"
+            ),
+            StartProblem::SecondMain => write!(
+                formatter,
+                "names itself main after an earlier bar does; the earlier one is the main bar"
             ),
         }
     }

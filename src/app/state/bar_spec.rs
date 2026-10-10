@@ -6,7 +6,10 @@
 //! window.
 
 // -- Crate Imports --
-use crate::config::{BarForm, BarStyle, BarWidth, Details, DockEdge, EffectiveBar, EffectiveLook};
+use crate::config::{
+    BarForm, BarModules, BarStyle, BarWidth, Details, DockEdge, EffectiveBar, EffectiveLook,
+    WindowScope,
+};
 use crate::render::SurfaceOpacity;
 use crate::ui::{BarSpec as UiBarSpec, band_thickness};
 
@@ -27,6 +30,11 @@ pub(super) struct BarSpec {
     /// The band's cross-axis size in DIPs: the thickness of a top or bottom bar,
     /// the width class of a left or right one. The same for both forms.
     pub(super) band_thickness_logical: f32,
+    /// What the bar shows, which windows it lists, and whether it is the main
+    /// screen's.
+    pub(super) modules: BarModules,
+    pub(super) window_scope: WindowScope,
+    pub(super) is_main: bool,
 }
 
 impl BarSpec {
@@ -45,6 +53,9 @@ impl BarSpec {
                 bar.thickness_logical_pixels,
                 bar.width,
             ),
+            modules: bar.modules,
+            window_scope: bar.window_scope,
+            is_main: bar.is_main,
         }
     }
 
@@ -58,6 +69,7 @@ impl BarSpec {
             vertical_width: self.width,
             details: self.details,
             clock_seconds: self.clock_seconds,
+            modules: self.modules,
         }
     }
 
@@ -109,7 +121,7 @@ pub(super) fn classify_bar_change(old: BarSpec, new: BarSpec) -> BarChange {
 #[cfg(test)]
 mod tests {
     use super::{BarChange, BarSpec, classify_bar_change};
-    use crate::config::{BarForm, BarStyle, BarWidth, Details, DockEdge};
+    use crate::config::{BarForm, BarModules, BarStyle, BarWidth, Details, DockEdge, WindowScope};
     use crate::render::SurfaceOpacity;
 
     fn spec(edge: DockEdge, form: BarForm, band: f32) -> BarSpec {
@@ -122,6 +134,9 @@ mod tests {
             width: BarWidth::Slim,
             clock_seconds: false,
             band_thickness_logical: band,
+            modules: BarModules::ALL,
+            window_scope: WindowScope::ThisScreen,
+            is_main: true,
         }
     }
 

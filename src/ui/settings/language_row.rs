@@ -6,18 +6,14 @@
 
 // -- Crate Imports --
 use super::SettingsView;
-use super::control_size::LINE_ROW;
 use super::copy;
 use super::model::SettingsModel;
+use super::radio_lines::RadioLine;
 use super::rows::RowId;
-use super::target::Target;
 use crate::config::{Edit, LanguageSetting};
 use crate::locale::{Catalog, offered_languages};
 use crate::render::theme::Palette;
-use crate::render::{
-    Error as RenderError, Fill, LogicalRect, RenderContext, Shape, TextAlignment, TextStyle,
-};
-use crate::ui::controls::draw_focus_ring;
+use crate::render::{Error as RenderError, LogicalRect, RenderContext};
 use crate::ui::copy::Phrase;
 
 /// The settings each line of the row writes, in order.
@@ -87,7 +83,8 @@ impl SettingsView {
         self.search_hits = super::search::search_rows(self.search.text(), catalog);
     }
 
-    /// The Language row's lines in `bounds`, each with its mark.
+    /// The Language row's lines in `bounds`, each with its mark, Windows'
+    /// own followed by the language it gives.
     pub(in crate::ui) fn draw_languages(
         &mut self,
         context: &mut RenderContext<'_>,
@@ -96,86 +93,26 @@ impl SettingsView {
         disabled: bool,
     ) -> Result<(), RenderError> {
         let chosen = chosen_language(&self.model);
-        for (index, choice) in choices().iter().enumerate() {
-            let top = bounds.top + index as f32 * LINE_ROW;
-            let line = LogicalRect {
-                top,
-                bottom: top + LINE_ROW,
-                ..bounds
-            };
-            let target = Target::Segment(RowId::Language, index);
-            let hovered = self.hover == Some(target);
-            if hovered && !disabled {
-                context.fill_shape(&self.plate(line, 6.0), Fill::Solid(palette.plate_hover))?;
-            }
-            let center = (line.top + line.bottom) / 2.0;
-            let ring = LogicalRect {
-                left: line.left + 8.0,
-                top: center - 8.0,
-                right: line.left + 24.0,
-                bottom: center + 8.0,
-            };
-            let on = chosen == Some(index);
-            let ink = if disabled {
-                palette.text_disabled
-            } else if on {
-                palette.accent
-            } else {
-                palette.text_secondary
-            };
-            let circle = |bounds: LogicalRect| Shape::RoundedRect {
-                bounds,
-                radius: bounds.width() / 2.0,
-            };
-            context.outline_shape(&circle(ring), ink)?;
-            if on {
-                let dot = LogicalRect {
-                    left: ring.left + 4.0,
-                    top: ring.top + 4.0,
-                    right: ring.right - 4.0,
-                    bottom: ring.bottom - 4.0,
-                };
-                context.fill_shape(&circle(dot), Fill::Solid(ink))?;
-            }
-            let name = choice_name(choice, self.catalog);
-            let text_ink = if disabled {
-                palette.text_disabled
-            } else {
-                palette.text_primary
-            };
-            let label = LogicalRect {
-                left: ring.right + 12.0,
-                ..line
-            };
-            context.draw_text(
-                &name,
-                TextStyle::Body,
-                label,
-                text_ink,
-                TextAlignment::Leading,
-            )?;
-            if choice.tag().is_none() {
-                let width = context.measure_text(&name, TextStyle::Body).width.ceil();
-                let after = LogicalRect {
-                    left: label.left + width + 8.0,
-                    ..label
-                };
-                context.draw_text(
-                    &self.model.windows_language,
-                    TextStyle::Body,
-                    after,
-                    palette.text_tertiary,
-                    TextAlignment::Leading,
-                )?;
-            }
-            if self.shows_focus(target) {
-                draw_focus_ring(context, palette, self.style, line, 6.0)?;
-            }
-            if !disabled {
-                self.hits.push((line, target));
-            }
-        }
-        Ok(())
+        let names: Vec<(String, bool)> = choices()
+            .iter()
+            .map(|choice| (choice_name(choice, self.catalog), choice.tag().is_none()))
+            .collect();
+        let windows_language = self.model.windows_language.clone();
+        let lines: Vec<RadioLine<'_>> = names
+            .iter()
+            .map(|(name, follows_windows)| RadioLine {
+                name,
+                after: follows_windows.then_some(windows_language.as_str()),
+            })
+            .collect();
+        self.draw_radio_lines(
+            context,
+            palette,
+            bounds,
+            (RowId::Language, &lines),
+            chosen,
+            disabled,
+        )
     }
 }
 

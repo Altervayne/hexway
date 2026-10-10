@@ -1,7 +1,8 @@
 //! Drawing one row: the rule between it and the row above, its label, its
-//! help line, or the lock's line with "Open" when `config.ini` sets it, a
-//! refusal under it in the critical colour, the reset glyph when its value
-//! differs from the default, and its control.
+//! help line (after a note naming the screens that keep their own value,
+//! with its action to the Screens page), or the lock's line with "Open" when
+//! `config.ini` sets it, a refusal under it in the critical colour, the reset
+//! glyph when its value differs from the default, and its control.
 
 // -- Crate Imports --
 use super::SettingsView;
@@ -73,6 +74,22 @@ impl SettingsView {
                 palette.text_secondary,
                 TextAlignment::Leading,
             )?;
+            if index + 1 == row.lead_lines {
+                let width = context.measure_text(line, TextStyle::Caption).width.ceil();
+                let action = LogicalRect {
+                    left: line_box.left + width + 8.0,
+                    top: line_top - 2.0,
+                    right: line_box.left + width + 8.0,
+                    bottom: line_top + 18.0,
+                };
+                self.draw_text_action(
+                    context,
+                    palette,
+                    action,
+                    self.catalog.text(copy::GO_TO_SCREENS),
+                    Target::GoToScreens(row.spec.id),
+                )?;
+            }
             let last = index + 1 == row.help_lines.len();
             if locked && last {
                 let width = context.measure_text(line, TextStyle::Caption).width.ceil();

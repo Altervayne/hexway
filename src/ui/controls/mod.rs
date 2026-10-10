@@ -10,6 +10,7 @@ mod chord_well;
 mod flow;
 mod focus_ring;
 mod keycap;
+mod screen_map;
 mod segmented;
 mod swatches;
 mod switch;
@@ -25,6 +26,7 @@ pub(super) use chord_well::{WELL_HEIGHT, WellContent, draw_chord_well, well_widt
 pub(super) use flow::{flow, widest_line};
 pub(super) use focus_ring::draw_focus_ring;
 pub(super) use keycap::draw_keycap;
+pub(super) use screen_map::{desktop_layout, edge_strip};
 pub(super) use segmented::{
     SegmentedLook, draw_corner_ticks, draw_segmented, segmented_size,
 };

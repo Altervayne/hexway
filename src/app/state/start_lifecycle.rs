@@ -9,9 +9,7 @@ use super::AppState;
 use super::start_frame::StartFrame;
 use super::timers::START_CLOSE_TIMER;
 use crate::config::DockEdge;
-use crate::platform::{
-    PhysicalSize, ScreenRectangle, WindowHandle, active_monitor, forget_hotkey_chord,
-};
+use crate::platform::{PhysicalSize, ScreenRectangle, WindowHandle, forget_hotkey_chord};
 use crate::render::{DpiScale, Easing, LogicalPoint, Presence, Timing};
 use crate::ui::{StartAnchor, StartPlacement, StartSeam};
 
@@ -50,6 +48,9 @@ impl AppState {
             StartSource::Hotkey => self.hotkey_source(),
             bar => Some(bar),
         };
+        if let Some(StartSource::Bar { window, .. }) = source {
+            self.show_bar_for_start(window);
+        }
         let (frame, seam, flush_edge, opened_from, edge) = match source {
             Some(StartSource::Bar { window, anchor }) => {
                 let Some(bar) = self.bars.iter().find(|bar| bar.handle == window) else {
@@ -73,7 +74,7 @@ impl AppState {
                 )
             }
             _ => {
-                let Some(monitor) = active_monitor() else {
+                let Some(monitor) = self.hotkey_monitor() else {
                     return;
                 };
                 let frame = StartFrame::centred(monitor.work_area, monitor.dpi);
@@ -176,21 +177,6 @@ impl AppState {
         self.request_wanted_icons();
         // No button shows as active while Start is in front.
         self.refresh_window_lists();
-    }
-
-    /// Where the hotkey opens Start: at the Start button of the bar on the
-    /// screen the person works on, or centred when that screen has no bar.
-    fn hotkey_source(&self) -> Option<StartSource> {
-        let monitor = active_monitor()?;
-        let bar = self.bars.iter().find(|bar| {
-            bar.monitor_device_name
-                .eq_ignore_ascii_case(&monitor.device_name)
-        })?;
-        let anchor = bar.bar.start_button_anchor()?;
-        Some(StartSource::Bar {
-            window: bar.handle,
-            anchor,
-        })
     }
 }
 

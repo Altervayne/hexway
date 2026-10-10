@@ -2,8 +2,8 @@
 //! one screen, with no lock unless a `config.ini` is given.
 
 // -- Crate Imports --
-use super::model::SettingsModel;
-use crate::config::{ConfigFile, LookLayer, ScreenFacts, resolve};
+use super::model::{ScreenLine, SettingsModel};
+use crate::config::{ConfigFile, LookLayer, ScreenBox, ScreenFacts, resolve};
 
 /// The one screen the tests resolve against.
 pub(in crate::ui) const SCREEN: &str = r"\\.\DISPLAY1";
@@ -19,6 +19,7 @@ pub(in crate::ui) fn model_with(config_file: &ConfigFile) -> SettingsModel {
         device_name: SCREEN,
         is_main: true,
         is_primary: true,
+        bar: None,
     }];
     let settings = resolve(&LookLayer::default(), config_file, &screens, |_, _, _| {
         Ok(())
@@ -40,5 +41,35 @@ pub(in crate::ui) fn model_with(config_file: &ConfigFile) -> SettingsModel {
         routine_running: false,
         bar_screens: vec![SCREEN.to_owned()],
         windows_language: "English".to_owned(),
+        screens: Vec::new(),
+        remembered: Vec::new(),
     }
+}
+
+/// The model with `count` screens side by side, each with the main screen's
+/// bar and nothing written for it.
+pub(in crate::ui) fn model_on_screens(config_file: &ConfigFile, count: usize) -> SettingsModel {
+    let mut model = model_with(config_file);
+    let bar = model.settings.screen_bars[0];
+    model.screens = (0..count)
+        .map(|index| ScreenLine {
+            number: index + 1,
+            device_name: format!(r"\\.\DISPLAY{}", index + 1),
+            name: None,
+            bounds: ScreenBox {
+                left: index as i32 * 1920,
+                top: 0,
+                right: (index as i32 + 1) * 1920,
+                bottom: 1080,
+            },
+            scale_percent: 100,
+            bar,
+            written: Default::default(),
+            identifiable: true,
+            taskbar_edges: Vec::new(),
+            pop_out_refused: false,
+            net_shown: false,
+        })
+        .collect();
+    model
 }

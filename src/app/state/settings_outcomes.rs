@@ -87,6 +87,12 @@ impl AppState {
     /// Report a refusal to save, once per reason, and send a snapshot to the
     /// writer.
     pub(super) fn hand_to_writer(&mut self, committed: Committed) {
+        if self.withheld_for_trial(&committed) {
+            if let Some(refused) = committed.refused {
+                eprintln!("{refused}");
+            }
+            return;
+        }
         if let Some(refused) = committed.refused {
             eprintln!("{refused}");
         }
