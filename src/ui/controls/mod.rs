@@ -11,6 +11,7 @@ mod flow;
 mod focus_ring;
 mod keycap;
 mod screen_map;
+mod seed_track;
 mod segmented;
 mod swatches;
 mod switch;
@@ -34,6 +35,10 @@ pub(super) use segmented::{
 pub(super) use swatches::SWATCH_CELL_WIDTH;
 pub(super) use swatches::{
     SWATCH_GAP, Swatch, draw_swatches, swatch_cell_width, swatch_cells, swatches_size,
+};
+pub(super) use seed_track::{
+    ChannelRange, SeedChannel, TrackLook, channel_values, colour_of, draw_seed_track, fraction_at,
+    track_stops,
 };
 pub(super) use switch::{SWITCH_HEIGHT, SWITCH_WIDTH, draw_switch};
 pub(super) use text_edit::TextEdit;

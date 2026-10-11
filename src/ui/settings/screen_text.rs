@@ -258,7 +258,7 @@ mod tests {
             &LookLayer::default(),
             &ConfigFile::default(),
             &facts,
-            |_, _, _| Ok(()),
+            crate::config::ThemeRules::UNCHECKED,
         )
         .settings
         .screen_bars;

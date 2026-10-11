@@ -4,6 +4,7 @@
 //! the wheel and the slider zoom from 100 to 400 percent, and the arrows
 //! nudge by one percent (ten with Shift). The frame is the same cover the
 //! picture is decoded with, so what the stage frames is what the tile shows.
+//! Settings frames the Start button's picture with the same pieces.
 
 // -- Crate Imports --
 use crate::config::{TileAppearance, TileSize};
@@ -11,13 +12,13 @@ use crate::render::{LogicalPoint, LogicalRect};
 use crate::ui::start::tile_face::fill_box;
 
 /// The stage's size.
-pub(super) const STAGE_WIDTH: f32 = 376.0;
-pub(super) const STAGE_HEIGHT: f32 = 188.0;
+pub(in crate::ui) const STAGE_WIDTH: f32 = 376.0;
+pub(in crate::ui) const STAGE_HEIGHT: f32 = 188.0;
 
 /// A drag under way: on the stage, from where and from which focal point; or
 /// on the zoom slider.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(in crate::ui::start) enum CropDrag {
+pub(in crate::ui) enum CropDrag {
     Focus {
         from: LogicalPoint,
         focus: (u16, u16),
@@ -26,7 +27,7 @@ pub(in crate::ui::start) enum CropDrag {
 }
 
 /// Where a picture of `picture` pixels sits letterboxed in `stage`.
-pub(super) fn letterbox(picture: (u32, u32), stage: LogicalRect) -> LogicalRect {
+pub(in crate::ui) fn letterbox(picture: (u32, u32), stage: LogicalRect) -> LogicalRect {
     let (width, height) = (picture.0.max(1) as f32, picture.1.max(1) as f32);
     let scale = (stage.width() / width).min(stage.height() / height);
     let (shown_width, shown_height) = (width * scale, height * scale);
@@ -43,14 +44,24 @@ pub(super) fn letterbox(picture: (u32, u32), stage: LogicalRect) -> LogicalRect 
 /// The part of the letterboxed picture `fit` a box of `size` shows, covered
 /// around `look`'s focal point at its zoom.
 pub(super) fn frame(fit: LogicalRect, size: TileSize, look: &TileAppearance) -> LogicalRect {
-    let (box_width, box_height) = fill_box(size);
+    box_frame(fit, fill_box(size), look.focus, look.zoom)
+}
+
+/// The part of the letterboxed picture `fit` a box of `box_size` DIPs shows,
+/// covered around `focus` at `zoom`, both in percent.
+pub(in crate::ui) fn box_frame(
+    fit: LogicalRect,
+    (box_width, box_height): (f32, f32),
+    focus: (u16, u16),
+    zoom: u16,
+) -> LogicalRect {
     let (width, height) = (fit.width().max(1.0), fit.height().max(1.0));
-    let zoom = f32::from(look.zoom.max(100)) / 100.0;
+    let zoom = f32::from(zoom.max(100)) / 100.0;
     let scale = (box_width / width).max(box_height / height) * zoom;
     let shown_width = (box_width / scale).min(width);
     let shown_height = (box_height / scale).min(height);
-    let focus_x = f32::from(look.focus.0) / 100.0 * width;
-    let focus_y = f32::from(look.focus.1) / 100.0 * height;
+    let focus_x = f32::from(focus.0) / 100.0 * width;
+    let focus_y = f32::from(focus.1) / 100.0 * height;
     let left = (focus_x - shown_width / 2.0).clamp(0.0, width - shown_width);
     let top = (focus_y - shown_height / 2.0).clamp(0.0, height - shown_height);
     LogicalRect {
@@ -63,7 +74,7 @@ pub(super) fn frame(fit: LogicalRect, size: TileSize, look: &TileAppearance) -> 
 
 /// The focal point after a drag from `from` to `to` over the letterboxed
 /// picture `fit`, starting at `focus`.
-pub(super) fn dragged_focus(
+pub(in crate::ui) fn dragged_focus(
     fit: LogicalRect,
     from: LogicalPoint,
     to: LogicalPoint,
@@ -81,7 +92,7 @@ pub(super) fn dragged_focus(
 }
 
 /// The zoom a press at `x` on the slider `track` sets, in percent.
-pub(super) fn zoom_at(track: LogicalRect, x: f32) -> u16 {
+pub(in crate::ui) fn zoom_at(track: LogicalRect, x: f32) -> u16 {
     let fraction = ((x - track.left) / track.width().max(1.0)).clamp(0.0, 1.0);
     (100.0 + fraction * 300.0).round() as u16
 }

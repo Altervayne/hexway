@@ -164,6 +164,25 @@ pub enum SettingsAction {
     ImportPagesReplace(bool),
     ConfirmImport,
     CancelImport,
+    /// Move the pictures nothing uses aside; put the removed ones back.
+    RemoveUnusedPictures,
+    RestorePictures,
+    /// Pick a picture for the Start button.
+    PickStartButtonPicture,
+    /// Draw every surface with this seed while a slider is held; `None`
+    /// puts back the colours as they are.
+    PreviewSeed(Option<super::colours::SeedDraft>),
+    /// Save the look as a new preset; name, delete the preset with this id;
+    /// take the accent, surfaces and text back to Corridor. Each one step.
+    SavePreset,
+    RenamePreset {
+        id: String,
+        name: String,
+    },
+    DeletePreset(String),
+    ResetColours,
+    /// A hive editor change, as one step of the bar's history.
+    Hive(super::editor::HiveAction),
 }
 
 /// The result of one input.

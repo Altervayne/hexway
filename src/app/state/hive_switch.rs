@@ -99,6 +99,9 @@ impl AppState {
             .collect();
         let (members, away, titles) = {
             let candidates = candidates_of(&self.windows.model);
+            let guessed = self.hives.bindings.guessed(&hive, &candidates, &expanded_path);
+            self.hives.guessed.retain(|(id, _)| *id != hive.id);
+            self.hives.guessed.extend(guessed.into_iter().map(|member| (hive.id.clone(), member)));
             let bound = self.hives.bindings.bind(&hive, &candidates, &expanded_path);
             let (members, away) = switch_members(&hive, &bound, &candidates, &screens);
             let titles: Vec<(String, String)> = bound
@@ -133,15 +136,7 @@ impl AppState {
             return;
         }
         let number = self.next_switch();
-        // The window really in front, read now: the model's last word may lag
-        // a shell surface that took the foreground and gave it back. With the
-        // desktop or such a surface in front there is no front window; with
-        // one of Hexway's own (Start, a menu), the window under it is.
-        let front = match foreground() {
-            Foreground::Window(bits) => self.windows.model.entry(bits).map(|entry| entry.window()),
-            Foreground::Hexway => self.windows.model.active().map(|entry| entry.window()),
-            Foreground::Nothing => None,
-        };
+        let front = self.window_in_front();
         let changed = plan.changed();
         self.hives
             .put_back
@@ -182,6 +177,18 @@ impl AppState {
         self.hives.switch = Some(switch);
         self.finish_switch_if_done();
         self.refresh_window_lists();
+    }
+
+    /// The window really in front, read now: the model's last word may lag
+    /// a shell surface that took the foreground and gave it back. With the
+    /// desktop or such a surface in front there is no front window; with one
+    /// of Hexway's own (Start, a menu), the window under it is.
+    pub(super) fn window_in_front(&self) -> Option<ForeignWindow> {
+        match foreground() {
+            Foreground::Window(bits) => self.windows.model.entry(bits).map(|entry| entry.window()),
+            Foreground::Hexway => self.windows.model.active().map(|entry| entry.window()),
+            Foreground::Nothing => None,
+        }
     }
 
     /// Send a switch's steps to the arranger, in order.

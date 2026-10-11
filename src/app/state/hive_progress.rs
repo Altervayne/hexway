@@ -43,6 +43,7 @@ impl AppState {
             return;
         };
         switch.waiting = switch.waiting.saturating_sub(1);
+        let places_a_hive = switch.hive.is_some();
         let note = if outcome.refused() {
             Some(Phrase::new(SKIPPED_ADMINISTRATOR).with_phrase("window", title))
         } else if outcome.hung() {
@@ -68,6 +69,9 @@ impl AppState {
         if outcome.refused() && !self.windows.refused.contains(&window) {
             self.windows.refused.push(window);
         }
+        if places_a_hive {
+            self.note_hive_placement(window, number, (step, outcome));
+        }
         self.finish_switch_if_done();
         self.refresh_window_lists();
     }
@@ -92,7 +96,9 @@ impl AppState {
             parts.insert(0, Phrase::counted(MINIMIZED, switch.minimized));
         }
         if parts.is_empty() {
-            self.withdraw_line_undo();
+            if switch.withdraws_line_undo() {
+                self.withdraw_line_undo();
+            }
             return;
         }
         let undo = switch

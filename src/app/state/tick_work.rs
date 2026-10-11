@@ -45,6 +45,8 @@ impl AppState {
             TimerTick::Starting => self.on_starting_timer(),
             TimerTick::RequestAnswer => self.on_request_answer_timer(),
             TimerTick::Settle => self.on_settle_timer(),
+            TimerTick::HiveSettle => self.on_hive_settle_timer(),
+            TimerTick::DragMerge => self.on_drag_merge_timer(),
             TimerTick::PreviewShow => self.on_preview_show_timer(),
             TimerTick::PreviewHide => self.on_preview_hide_timer(),
             TimerTick::FlyoutMotion => self.on_flyout_motion_timer(),
@@ -82,7 +84,11 @@ impl AppState {
             SystemEvent::SettingsActivationChanged => self.on_settings_activation_changed(),
             SystemEvent::SettingsMoved => self.on_settings_moved(),
             SystemEvent::FullscreenChanged => self.follow_fullscreen(),
-            SystemEvent::EscapePressed => self.on_move_bar_escape(),
+            SystemEvent::EscapePressed => {
+                if !self.cancel_button_drag() {
+                    self.on_move_bar_escape();
+                }
+            }
         }
     }
 }

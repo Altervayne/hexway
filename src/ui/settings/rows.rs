@@ -110,6 +110,46 @@ pub(in crate::ui) enum RowId {
     ImportMode,
     ImportConfirm,
     ImportCancel,
+    /// Move the pictures nothing uses aside, and put them back.
+    RemoveUnusedPictures,
+    RestorePictures,
+    /// The Start button: Appearance's way to its page, the page's way back,
+    /// how it looks, what it shows, its glyph, letters and picture, where a
+    /// picture filling it sits, and the line under it.
+    StartButtonPage,
+    StartButtonBack,
+    StartButtonCrops,
+    StartButton,
+    StartButtonGlyphs,
+    StartButtonLetters,
+    StartButtonPicture,
+    StartButtonCrop,
+    StartButtonUnderline,
+    /// The colours: Appearance's surfaces and its way to the Colours page,
+    /// that page's rows, and the person's presets by their place.
+    Surfaces,
+    CustomizeColours,
+    ColoursBack,
+    ThemePreview,
+    Seed(super::colours::Seed),
+    ThemeChecks,
+    ObjectColours,
+    AddObjectColour,
+    SavePreset,
+    ResetColours,
+    UserPreset(usize),
+    /// The hive editor: the list of hives (or the note when there are none),
+    /// and the open hive's rows.
+    NoHives,
+    HiveItem(usize),
+    HiveName,
+    HiveColour,
+    HiveOwnMode,
+    HiveMember(usize),
+    HiveArrangement,
+    HiveSaveArrangement,
+    HiveBringForward,
+    HiveDelete,
 }
 
 /// What a row draws as its control.
@@ -153,6 +193,12 @@ pub(in crate::ui) enum Control {
     KindChips,
     ZonePicker,
     LayoutStage,
+    /// The colours' own controls: the preview, a seed's field and sliders,
+    /// the checks, the object colours, a user preset's field and buttons.
+    Theme,
+    /// The hive editor's own controls: a hive's Edit, the name field, the
+    /// colours, a member's buttons, the arrangement map.
+    HiveEditor,
 }
 
 /// One row's description.
@@ -206,6 +252,8 @@ pub(in crate::ui) fn page_rows(page: Page) -> &'static [RowSpec] {
         Page::Keyboard => KEYBOARD,
         Page::Setup => SETUP,
         Page::About => ABOUT,
+        Page::Colours => super::colours::COLOURS,
+        Page::StartButton => super::colours::START_BUTTON_PAGE,
     }
 }
 
@@ -217,26 +265,6 @@ pub(in crate::ui) const HIVE_HOTKEY: RowSpec = row(
     Control::Hotkey,
 );
 
-impl Page {
-    /// The keys the page's rows write, each once: what resetting the page
-    /// takes out.
-    pub fn keys(self) -> Vec<SettingKey> {
-        let mut keys: Vec<SettingKey> = Vec::new();
-        for spec in page_rows(self) {
-            let written = match spec.id {
-                RowId::PreviewDelay => vec![SettingKey::WindowPreviews, SettingKey::PreviewDelay],
-                _ => spec.key.into_iter().collect(),
-            };
-            for key in written {
-                if !keys.contains(&key) {
-                    keys.push(key);
-                }
-            }
-        }
-        keys
-    }
-}
-
 /// The row `id` is on its own page, or on the Keyboard page for a hive.
 pub(in crate::ui) fn spec_of(id: RowId) -> Option<RowSpec> {
     if let RowId::HiveHotkey(index) = id {
@@ -244,6 +272,9 @@ pub(in crate::ui) fn spec_of(id: RowId) -> Option<RowSpec> {
             id: RowId::HiveHotkey(index),
             ..HIVE_HOTKEY
         });
+    }
+    if let Some(spec) = super::colours::model_spec(id) {
+        return Some(spec);
     }
     Page::ALL
         .into_iter()

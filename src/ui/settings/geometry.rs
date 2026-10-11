@@ -149,7 +149,10 @@ mod tests {
     #[test]
     fn every_rail_item_fits_above_about_at_the_smallest_size() {
         let regions = Regions::of(SETTINGS_MINIMUM_SIZE);
-        let pages = crate::ui::settings::pages::Page::ALL.len();
+        let pages = crate::ui::settings::pages::Page::ALL
+            .into_iter()
+            .filter(|page| page.on_rail())
+            .count();
         let last = regions.rail_item(pages - 2, false);
         let about = regions.rail_item(pages - 1, true);
         assert!(last.bottom <= about.top);

@@ -5,26 +5,30 @@
 //! zoom), and Recent (the pictures picked lately). Every choice applies at
 //! once as one undoable layout edit; a drag on the crop stage or the zoom is
 //! one edit when it ends. Esc puts back what the tile had when the picker
-//! opened; Done or Enter keeps what it has now.
+//! opened; Done or Enter keeps what it has now. It can pick for an app
+//! everywhere Hexway shows it as well (`subject`).
 
 pub(super) use draw::PICKER_KEY;
 
 // Submodules.
+mod applying;
 mod controls;
 mod crop;
 mod draw;
 mod image_tab;
 mod input;
+mod subject;
 mod tabs;
+
+pub(super) use subject::PickerSubject;
+pub(in crate::ui) use crop::{CropDrag, STAGE_HEIGHT, STAGE_WIDTH, box_frame, dragged_focus, letterbox, zoom_at};
 
 // -- Std Imports --
 use std::time::Instant;
 
 // -- Crate Imports --
-use super::{Start, StartAction, StartOutcome};
-use crate::config::{
-    IconMode, IconShape, LayoutEdit, StartItem, StartTile, TileAppearance, TileIcon, TileSize,
-};
+use super::{Start, StartOutcome};
+use crate::config::{IconMode, IconShape, StartItem, StartTile, TileAppearance, TileIcon, TileSize};
 use crate::locale::TextKey;
 use crate::render::LogicalRect;
 use super::start_menu_copy::{TAB_GLYPHS, TAB_IMAGE, TAB_RECENT};
@@ -66,6 +70,8 @@ pub(super) enum PickerHit {
     Remove,
     Recent(usize),
     Reset,
+    /// Pick for this tile, or for its app everywhere.
+    Scope(bool),
     Done,
     Panel,
     Scrim,
@@ -83,11 +89,13 @@ pub(super) enum PickStatus {
 /// An open picker.
 #[derive(Clone, Debug)]
 pub(super) struct ImagePicker {
-    /// The tile, by its place: on the page, and in a folder when it is in one.
-    pub(super) index: usize,
-    pub(super) folder_index: Option<usize>,
-    /// What the tile had when the picker opened, for Esc.
+    pub(super) subject: PickerSubject,
+    /// It picks for the app everywhere, not for its tile alone.
+    pub(super) everywhere: bool,
+    /// What the tile had when the picker opened, for Esc, and what its app
+    /// had.
     pub(super) original: TileAppearance,
+    pub(super) original_app: Option<TileAppearance>,
     pub(super) tab: PickerTab,
     pub(super) status: PickStatus,
     /// A drag on the crop stage or the zoom: the look it shows until it ends.
@@ -130,11 +138,22 @@ impl Start {
             Some(TileIcon::Image(_)) => PickerTab::Image,
             _ => PickerTab::Glyphs,
         };
+        let everywhere = tile.appearance.from_app;
+        let original_app = super::app_faces::target_of(tile.target.as_ref())
+            .map(|target| self.app_look(&target));
+        let original = match tile.appearance.from_app {
+            true => TileAppearance::default(),
+            false => tile.appearance.clone(),
+        };
         self.close_menu();
         self.picker.open = Some(ImagePicker {
-            index,
-            folder_index,
-            original: tile.appearance.clone(),
+            subject: PickerSubject::Tile {
+                index,
+                folder_index,
+            },
+            everywhere,
+            original,
+            original_app,
             tab,
             status: PickStatus::Idle,
             transient: None,
@@ -155,17 +174,26 @@ impl Start {
         }
     }
 
-    /// The tile the open picker is for, as the layout has it now.
+    /// The tile the open picker is for, as the layout has it now: an app's
+    /// as its own medium tile.
     pub(super) fn picker_tile(&self) -> Option<StartTile> {
-        let picker = self.picker.open.as_ref()?;
-        self.picker_tile_at(picker.index, picker.folder_index)
+        match &self.picker.open.as_ref()?.subject {
+            PickerSubject::Tile {
+                index,
+                folder_index,
+            } => self.picker_tile_at(*index, *folder_index),
+            PickerSubject::App { target, name } => Some(self.app_tile(target, name)),
+            PickerSubject::Hive { name, look, .. } => Some(Start::hive_tile(name, look)),
+        }
     }
 
-    /// The look the picker shows: a drag's, else the tile's.
+    /// The look the picker shows: a drag's, else the app's when it picks for
+    /// the app everywhere, else the tile's.
     pub(super) fn picker_look(&self) -> Option<TileAppearance> {
         let picker = self.picker.open.as_ref()?;
         match &picker.transient {
             Some(look) => Some(look.clone()),
+            None if picker.everywhere => self.everywhere_look(),
             None => self.picker_tile().map(|tile| tile.appearance),
         }
     }
@@ -174,56 +202,6 @@ impl Start {
     pub(super) fn picker_size(&self) -> TileSize {
         self.picker_tile()
             .map_or(TileSize::Medium, |tile| tile.size)
-    }
-
-    /// Apply `look` to the tile as one edit.
-    pub(super) fn apply_look(&mut self, look: TileAppearance) -> StartOutcome {
-        let Some(picker) = self.picker.open.as_mut() else {
-            return StartOutcome::unchanged();
-        };
-        picker.transient = None;
-        let (index, folder_index) = (picker.index, picker.folder_index);
-        let Some(item) = self.address_of(index, folder_index) else {
-            return StartOutcome::unchanged();
-        };
-        self.motion.menu_repaint();
-        StartOutcome::action(StartAction::Edit(LayoutEdit::SetAppearance {
-            item,
-            appearance: look,
-        }))
-    }
-
-    /// Close the picker, keeping what the tile has.
-    pub(super) fn close_picker(&mut self) -> StartOutcome {
-        self.picker.open = None;
-        self.motion.menu_changed();
-        StartOutcome::redraw(true)
-    }
-
-    /// Esc: put back what the tile had, and close.
-    pub(super) fn cancel_picker(&mut self) -> StartOutcome {
-        let original = self
-            .picker
-            .open
-            .as_ref()
-            .map(|picker| picker.original.clone());
-        let unchanged =
-            original.as_ref() == self.picker_tile().map(|tile| tile.appearance).as_ref();
-        let outcome = match original {
-            Some(look) if !unchanged => self.apply_look(look),
-            _ => StartOutcome::redraw(true),
-        };
-        self.picker.open = None;
-        self.motion.menu_changed();
-        outcome
-    }
-
-    /// The system's Open dialog is about to ask for a picture.
-    pub(super) fn choose_picture(&mut self) -> StartOutcome {
-        if let Some(picker) = self.picker.open.as_mut() {
-            picker.status = PickStatus::Idle;
-        }
-        StartOutcome::action(StartAction::PickPicture)
     }
 
     /// Whether the picker's tile is large, so a picture filling it is stored

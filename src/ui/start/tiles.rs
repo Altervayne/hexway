@@ -20,9 +20,11 @@ use crate::ui::widget::QuickAction;
 
 /// What stands in a tile's icon box.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) enum TileGlyph {
+pub enum TileGlyph {
     /// An app's initial on a plate.
     Letter(char),
+    /// Two letters the person chose for an app.
+    Pair(char, char),
     Glyph(&'static Glyph),
 }
 

@@ -4,6 +4,7 @@
 
 // -- Crate Imports --
 use super::accent::{AccentSeed, CuratedAccent};
+use super::colors::{SurfaceFamilyToken, SurfaceSetting};
 use super::details::{Detail, Details};
 use super::vocabulary::{BarForm, BarStyle, LookPreset};
 
@@ -22,7 +23,11 @@ pub struct PresetRow {
     pub accent: AccentSeed,
     /// The cross-axis size of a top or bottom bar, in DIPs.
     pub thickness_logical_pixels: f32,
+    pub surfaces: SurfaceSetting,
 }
+
+const VOID: SurfaceSetting = SurfaceSetting::Family(SurfaceFamilyToken::Void);
+const GRAPHITE: SurfaceSetting = SurfaceSetting::Family(SurfaceFamilyToken::Graphite);
 
 // Corridor is docked: islands reserve their band like a docked bar and are
 // always visible, so docked stays the default until islands can pop out.
@@ -33,6 +38,7 @@ const CORRIDOR: PresetRow = PresetRow {
     details: Details::ALL,
     accent: AccentSeed::Curated(CuratedAccent::Corridor),
     thickness_logical_pixels: 48.0,
+    surfaces: SurfaceSetting::WARM,
 };
 
 const BRIDGE: PresetRow = PresetRow {
@@ -42,6 +48,7 @@ const BRIDGE: PresetRow = PresetRow {
     details: Details::ALL,
     accent: AccentSeed::Curated(CuratedAccent::Corridor),
     thickness_logical_pixels: 48.0,
+    surfaces: SurfaceSetting::WARM,
 };
 
 const DOCK: PresetRow = PresetRow {
@@ -51,6 +58,7 @@ const DOCK: PresetRow = PresetRow {
     details: Details::NONE,
     accent: AccentSeed::Curated(CuratedAccent::Corridor),
     thickness_logical_pixels: 40.0,
+    surfaces: SurfaceSetting::WARM,
 };
 
 const NIGHT_SHIFT: PresetRow = PresetRow {
@@ -60,6 +68,7 @@ const NIGHT_SHIFT: PresetRow = PresetRow {
     details: Details::NONE.with(Detail::HexagonIsland),
     accent: AccentSeed::Curated(CuratedAccent::Corridor),
     thickness_logical_pixels: 40.0,
+    surfaces: VOID,
 };
 
 const DEEP_SPACE: PresetRow = PresetRow {
@@ -69,6 +78,7 @@ const DEEP_SPACE: PresetRow = PresetRow {
     details: Details::ALL,
     accent: AccentSeed::Curated(CuratedAccent::Ion),
     thickness_logical_pixels: 48.0,
+    surfaces: GRAPHITE,
 };
 
 const MONO: PresetRow = PresetRow {
@@ -78,6 +88,7 @@ const MONO: PresetRow = PresetRow {
     details: Details::NONE,
     accent: AccentSeed::Curated(CuratedAccent::Mono),
     thickness_logical_pixels: 32.0,
+    surfaces: VOID,
 };
 
 impl LookPreset {

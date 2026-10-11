@@ -29,6 +29,9 @@ pub enum IconOf {
         height: u32,
         fit: PictureFit,
     },
+    /// The picture the person chose for an app, decoded square for whatever
+    /// box it is drawn in.
+    AppPicture { name: String, fit: PictureFit },
 }
 
 /// An icon the view wants, at its exact pixel size, under its key.
@@ -48,6 +51,15 @@ pub fn icon_key(of: &IconOf, pixels: u32) -> u64 {
         hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
     };
     let window_text;
+    let crop_of = |fit: &PictureFit| match fit {
+        PictureFit::Contain => [0; 6],
+        PictureFit::Cover { focus, zoom } => {
+            let [across_low, across_high] = focus.0.to_le_bytes();
+            let [down_low, down_high] = focus.1.to_le_bytes();
+            let [zoom_low, zoom_high] = zoom.to_le_bytes();
+            [across_low, across_high, down_low, down_high, zoom_low, zoom_high]
+        }
+    };
     let (kind, text) = match of {
         IconOf::App(name) => (b'a', name.as_str()),
         IconOf::Path(path) => (b'p', path.as_str()),
@@ -62,26 +74,15 @@ pub fn icon_key(of: &IconOf, pixels: u32) -> u64 {
             height,
             fit,
         } => {
-            let crop = match fit {
-                PictureFit::Contain => [0; 6],
-                PictureFit::Cover { focus, zoom } => {
-                    let [across_low, across_high] = focus.0.to_le_bytes();
-                    let [down_low, down_high] = focus.1.to_le_bytes();
-                    let [zoom_low, zoom_high] = zoom.to_le_bytes();
-                    [
-                        across_low,
-                        across_high,
-                        down_low,
-                        down_high,
-                        zoom_low,
-                        zoom_high,
-                    ]
-                }
-            };
             height.to_le_bytes().into_iter().for_each(&mut mix);
-            crop.into_iter().for_each(&mut mix);
+            crop_of(fit).into_iter().for_each(&mut mix);
             mix(u8::from(matches!(fit, PictureFit::Cover { .. })));
             (b'i', name.as_str())
+        }
+        IconOf::AppPicture { name, fit } => {
+            crop_of(fit).into_iter().for_each(&mut mix);
+            mix(u8::from(matches!(fit, PictureFit::Cover { .. })));
+            (b'q', name.as_str())
         }
     };
     mix(kind);
@@ -179,12 +180,12 @@ impl Start {
         }
         if self.arrange.all_apps.is_some() {
             for app in visible_app_rows(self) {
-                push_request(
-                    &mut wanted,
-                    IconOf::App(app.parsing_name.clone()),
-                    24.0,
-                    scale,
-                );
+                let of = IconOf::App(app.parsing_name.clone());
+                let glyph = super::tiles::TileGlyph::Letter('?');
+                let (icon, _) = super::app_faces::shown_face(&self.layout.app_icons, Some(of), glyph);
+                if let Some(of) = icon {
+                    push_request(&mut wanted, of, 24.0, scale);
+                }
             }
             return wanted;
         }

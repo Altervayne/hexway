@@ -1,23 +1,24 @@
 //! The `setup-io` worker: a setup file's reading, planning and writing, the
-//! pictures an import stores, and the handover's renames of `config.ini`,
-//! all off the UI thread, since the place may be a slow or redirected drive
-//! and a large file takes a moment to plan. It is started for the jobs at
+//! pictures an import stores, unused pictures moved aside and back, and the
+//! handover's renames of `config.ini`, all off the UI thread, since the place
+//! may be a slow or redirected drive and a large file takes a moment to plan. It is started for the jobs at
 //! hand and dropped once every outcome is taken, so no thread waits while
 //! nothing is being exported, imported or handed over.
 
 // -- Std Imports --
 use std::path::PathBuf;
+use std::time::SystemTime;
 
 // -- Crate Imports --
 use super::super::AppState;
-use super::handover_files::{HandoverMove, rename_aside};
+use super::handover_files::{HandoverMove, rename_aside, rename_never_replacing};
 use crate::app::request_worker::{
     OutcomeQueue, RequestWorker, ServeOrder, outcome_queue, take_outcomes,
 };
 use crate::config::{
-    BUNDLE_CAP, BundleSaveFailed, HeldChord, ImportContext, ImportMode, ImportPlan, ImportRefusal,
-    PICTURE_CAP, SettingsStore, SystemIdSource, image_record, import_bundle, save_bundle,
-    store_image,
+    BUNDLE_CAP, BundleSaveFailed, HeldChord, ImageRestore, ImageSweep, ImportContext, ImportMode, KeepingRename,
+    ImportPlan, ImportRefusal, PICTURE_CAP, SettingsStore, SystemIdSource, image_record,
+    import_bundle, remove_unused_images, restore_images, save_bundle, store_image,
 };
 use crate::platform::{MoveRefused, SystemEvent, rename_keeping_others};
 
@@ -61,6 +62,23 @@ pub(in crate::app) enum SetupIoJob {
         from: PathBuf,
         to: PathBuf,
     },
+    /// Move the pictures of `images` nothing names into `held`: not `used`,
+    /// nor named by any of `places`, a file or the files directly in a
+    /// folder.
+    RemoveUnusedImages {
+        images: PathBuf,
+        held: PathBuf,
+        used: Vec<String>,
+        places: Vec<PathBuf>,
+    },
+    /// Put the pictures `held` keeps back into `images`: every one when the
+    /// person asks, else those of `only`, which became named while a sweep
+    /// moved them.
+    RestoreImages {
+        images: PathBuf,
+        held: PathBuf,
+        only: Option<Vec<String>>,
+    },
 }
 
 /// Why an export was not written.
@@ -94,6 +112,9 @@ pub(in crate::app) enum SetupIoOutcome {
     HandedOver(Result<PathBuf, HandoverMove>),
     /// The file renamed back, with its bytes read at once, or why not.
     HandedBack(Result<Option<Vec<u8>>, MoveRefused>),
+    ImagesRemoved(Result<ImageSweep, String>),
+    /// Pictures put back, and whether the person asked for every one.
+    ImagesRestored(Result<ImageRestore, String>, bool),
 }
 
 /// The worker while jobs run, and how many have no outcome yet.
@@ -148,6 +169,21 @@ fn serve(job: SetupIoJob) -> SetupIoOutcome {
         SetupIoJob::HandBack { from, to } => SetupIoOutcome::HandedBack(
             rename_keeping_others(&from, &to).map(|()| std::fs::read(&to).ok()),
         ),
+        SetupIoJob::RemoveUnusedImages {
+            images,
+            held,
+            used,
+            places,
+        } => {
+            let now = (SystemTime::now(), rename_never_replacing as KeepingRename);
+            let swept = remove_unused_images(&images, &held, (used, &places), now);
+            SetupIoOutcome::ImagesRemoved(swept.map_err(|error| error.to_string()))
+        }
+        SetupIoJob::RestoreImages { images, held, only } => {
+            let now = (SystemTime::now(), rename_never_replacing as KeepingRename);
+            let restored = restore_images(&images, &held, only.as_deref(), now);
+            SetupIoOutcome::ImagesRestored(restored.map_err(|error| error.to_string()), only.is_none())
+        }
     }
 }
 
@@ -248,6 +284,8 @@ impl AppState {
                 SetupIoOutcome::PicturesStored(stored) => self.on_pictures_stored(stored),
                 SetupIoOutcome::HandedOver(moved) => self.on_handed_over(moved),
                 SetupIoOutcome::HandedBack(moved) => self.on_handed_back(moved),
+                SetupIoOutcome::ImagesRemoved(swept) => self.on_images_removed(swept),
+                SetupIoOutcome::ImagesRestored(restored, asked) => self.on_images_restored(restored, asked),
             }
         }
     }

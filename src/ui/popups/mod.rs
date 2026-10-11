@@ -6,6 +6,7 @@
 
 // Submodules.
 mod action_row_draw;
+mod card_miniature;
 mod card_draw;
 mod cards;
 #[cfg(test)]
@@ -21,12 +22,15 @@ mod flyout_row_draw;
 mod form_draw;
 mod form_field_draw;
 mod form_input;
+mod form_sections;
 mod placement_outlines;
 mod preview_mode;
 mod rows;
 
+pub use card_miniature::{CardMiniature, CardZone};
 pub use cards::CardLayout;
 pub use placement_outlines::OutlinePainter;
 pub use flyout::{FlyoutKind, WindowFlyout};
 pub use flyout_events::{FlyoutChoice, FlyoutKey, FlyoutOutcome, FlyoutPointer};
+pub use form_input::FIRST_COLOURS;
 pub use rows::{FlyoutRow, MenuAction};

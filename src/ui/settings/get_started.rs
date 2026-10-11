@@ -26,12 +26,20 @@ impl SettingsView {
         Page::ALL
             .into_iter()
             .filter(|page| *page != Page::GetStarted || self.model.get_started)
+            .filter(|page| page.on_rail())
             .collect()
     }
 
     /// What activating a Get started or setup row does; `None` for a target
     /// that is not one.
     pub(in crate::ui) fn setup_activate(&mut self, target: Target) -> Option<SettingsOutcome> {
+        if let Some(outcome) = self
+            .colours_activate(target)
+            .or_else(|| self.start_button_activate(target))
+            .or_else(|| self.hive_activate(target))
+        {
+            return Some(outcome);
+        }
         let act = SettingsOutcome::action;
         Some(match target {
             Target::Button(RowId::StartEmpty) => act(SettingsAction::StartEmpty),
@@ -64,6 +72,9 @@ impl SettingsView {
                 SettingsOutcome::redraw(true)
             }
             Target::Button(RowId::ImportCancel) => act(SettingsAction::CancelImport),
+            Target::Button(RowId::RemoveUnusedPictures) => act(SettingsAction::RemoveUnusedPictures),
+            Target::Button(RowId::RestorePictures) => act(SettingsAction::RestorePictures),
+            Target::Button(RowId::StartButtonPicture) => act(SettingsAction::PickStartButtonPicture),
             Target::Toggle(RowId::StartWithWindows) => match self.model.start_with_windows {
                 Some(on) => act(SettingsAction::StartWithWindows(!on)),
                 None => SettingsOutcome::unchanged(),

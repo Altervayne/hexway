@@ -2,7 +2,10 @@
 //! it when the text would be left too narrow. The reset cell's room is kept
 //! whether or not it shows, so its coming and going never moves the control
 //! under the pointer; a control too wide for the row wraps inside it. A note
-//! before the help wraps short of the action that ends it.
+//! before the help wraps short of the action that ends it. A colour field
+//! keeps the room of its longest refusal in the language shown, wrapped,
+//! and of the remedy line under it, whether or not one shows, so a refusal
+//! never moves the field being typed in.
 
 // -- Crate Imports --
 use super::content::{may_reset, row_text};
@@ -10,7 +13,8 @@ use super::control_size::control_size;
 use super::copy;
 use super::inline_confirm::confirm_height;
 use super::layout::{LayoutInput, RowLayout, rect};
-use super::rows::RowSpec;
+use super::colours::refusals_of;
+use super::rows::{Control, RowId, RowSpec};
 use crate::render::TextStyle;
 use crate::ui::controls::wrap;
 
@@ -19,7 +23,9 @@ const ROW_PADDING_X: f32 = 16.0;
 pub(in crate::ui) const ROW_MINIMUM: f32 = 56.0;
 const LABEL_LINE: f32 = 20.0;
 const HELP_LINE: f32 = 16.0;
-const NOTE_LINE: f32 = 20.0;
+pub(in crate::ui) const NOTE_LINE: f32 = 20.0;
+/// The room a note's glyph keeps before its words.
+pub(in crate::ui) const NOTE_INSET: f32 = 18.0;
 /// The room a lock's line keeps for its glyph and for its Open action.
 pub(in crate::ui) const LOCK_GLYPH_ROOM: f32 = 20.0;
 pub(in crate::ui) const LOCK_OPEN_ROOM: f32 = 48.0;
@@ -100,9 +106,25 @@ pub(in crate::ui) fn lay_out_row(
     if !help_lines.is_empty() {
         text_height += 2.0 + help_lines.len() as f32 * HELP_LINE;
     }
-    if text.note.is_some() {
-        text_height += NOTE_LINE;
-    }
+    let note_width = (text_width - NOTE_INSET).max(80.0);
+    let note_lines = match &text.note {
+        Some(note) if keeps_note_room(spec) => wrap(&caption, note, note_width),
+        Some(note) => vec![note.clone()],
+        None => Vec::new(),
+    };
+    let note_room = if keeps_note_room(spec) {
+        let (refusals, remedy) = refusals_of(spec.id);
+        let longest = refusals
+            .iter()
+            .map(|key| wrap(&caption, input.catalog.text(*key), note_width).len())
+            .chain([note_lines.len(), 1])
+            .max()
+            .unwrap_or(1);
+        longest + usize::from(remedy)
+    } else {
+        note_lines.len()
+    };
+    text_height += note_room as f32 * NOTE_LINE;
     let text_left = left + ROW_PADDING_X;
     let content_top = top + ROW_PADDING_Y;
     let (height, control_box) = if wide {
@@ -157,6 +179,7 @@ pub(in crate::ui) fn lay_out_row(
             label_top + LABEL_LINE,
         ),
         help_lines,
+        note_lines,
         lead_lines,
         bounds: rect(left, top, right, top + height),
         control: control_box,
@@ -164,6 +187,12 @@ pub(in crate::ui) fn lay_out_row(
         separated,
         text,
     }
+}
+
+/// Whether `spec` is a colour field, which keeps its refusals' room and
+/// draws its remedy under the note.
+pub(in crate::ui) fn keeps_note_room(spec: RowSpec) -> bool {
+    spec.control == Control::HexField || matches!(spec.id, RowId::Seed(_))
 }
 
 /// The room a note's action keeps at the end of its last line: the gap

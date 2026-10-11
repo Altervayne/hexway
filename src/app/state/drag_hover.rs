@@ -2,10 +2,16 @@
 //! rested 500 ms on one button, that button's window comes forward without
 //! being activated, so the drop lands in it, as Windows' own taskbar does.
 //! Over an app's button the window used most lately comes forward, and over
-//! a Wide bar's window row, that row's window. A hive's button, the overflow
-//! tile and the bar's empty space do nothing, and a drop on the bar itself
-//! does nothing either. The raise goes to the arranger, checked against the
+//! a Wide bar's window row, that row's window. Over a button holding several
+//! windows, its picker opens instead, never focused; the drag resting 500 ms
+//! on a card brings that window forward, and leaving both the button and the
+//! picker for 300 ms closes it. A hive's button, the overflow tile and the
+//! bar's empty space do nothing, and a drop on the bar or the picker does
+//! nothing either. The raise goes to the arranger, checked against the
 //! window the model knows.
+
+// Submodules.
+mod drag_picker;
 
 // -- Crate Imports --
 use super::AppState;
@@ -50,16 +56,37 @@ impl AppState {
         let DragHover::Over { bar, point } = hover else {
             self.windows.drag_dwell = None;
             self.host.handle().stop_timer(DRAG_DWELL_TIMER);
+            self.leave_drag_picker();
             return;
         };
-        let spot = self.bar_for(bar).and_then(|instance| {
-            button_under(point, instance.handle.screen_bounds(), |relative| {
-                instance
-                    .bar
-                    .window_button_at(instance.surface.to_bar_local(relative))
-            })
-        });
-        let over = spot.map(|spot| (bar, spot));
+        let over = match self.drag_picker() {
+            Some(rest) if bar == self.flyout.handle => self.card_under(point).map(|window| {
+                let spot = DwellSpot {
+                    slot: rest.1,
+                    window: Some(window),
+                };
+                (rest.0, spot)
+            }),
+            _ => {
+                let spot = self.bar_for(bar).and_then(|instance| {
+                    button_under(point, instance.handle.screen_bounds(), |relative| {
+                        instance
+                            .bar
+                            .window_button_at(instance.surface.to_bar_local(relative))
+                    })
+                });
+                spot.map(|spot| (bar, spot))
+            }
+        };
+        let rested = self.drag_picker();
+        let on_picker = bar == self.flyout.handle
+            || over.is_some_and(|(on, spot)| Some((on, spot.slot)) == rested);
+        if rested.is_some() && on_picker {
+            self.flyout.preview.drag_left = false;
+        } else if rested.is_some() {
+            self.leave_drag_picker();
+            return;
+        }
         let change = dwell_change(&self.windows.drag_dwell, &over);
         if change == DwellChange::Same {
             return;
@@ -72,9 +99,14 @@ impl AppState {
         }
     }
 
-    /// The drag rested long enough: its button's window comes forward.
+    /// The drag rested long enough: its button's window comes forward, or
+    /// a group's picker opens; or it stayed off the picker, which closes.
     pub(super) fn on_drag_dwell_timer(&mut self) {
         self.host.handle().stop_timer(DRAG_DWELL_TIMER);
+        if self.drag_picker().is_some() && self.flyout.preview.drag_left {
+            self.close_flyout(false);
+            return;
+        }
         let Some((bar, spot)) = self.windows.drag_dwell else {
             return;
         };
@@ -89,6 +121,13 @@ impl AppState {
         let Some(slot) = self.slot_on(bar, key) else {
             return;
         };
+        if !is_hive && spot.window.is_none() && slot.windows.len() > 1 {
+            if self.drag_picker() == Some((bar, key)) {
+                return;
+            }
+            self.open_drag_picker(bar, key);
+            return;
+        }
         let entries = slot
             .windows
             .iter()

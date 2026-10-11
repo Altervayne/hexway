@@ -10,12 +10,21 @@ mod guards;
 mod object_colours;
 mod palette;
 mod presets;
+mod surfaces;
 #[cfg(test)]
 mod theme_tests;
 
-pub use color_math::Rgb8;
+pub use color_math::{Hsl, Rgb8};
 pub use derive::{AccentChoice, ThemeChoice};
-pub use guards::{AccentRefusalKind, accent_verdict};
+#[cfg(test)]
+use guards::accent_verdict;
+pub use guards::{
+    AccentRefusalKind, CheckKind, accent_suggestions, accent_verdict_on, check_theme, choice_verdict,
+};
+pub use surfaces::{
+    SURFACE_CHROMA, SURFACE_LIGHTNESS, SurfaceChoice, SurfaceFamily, TEXT_CHROMA, TEXT_LIGHTNESS,
+    clamp_surface_seed, clamp_text_seed,
+};
 pub use object_colours::{OBJECT_COLOURS, label_colour_on, object_colour, object_tint};
 pub use palette::{HOVER_VEIL_ON_PLATE, HOVER_VEIL_ON_SURFACE, Palette};
 pub use presets::AccentPreset;

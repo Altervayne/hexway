@@ -3,8 +3,9 @@
 //! end (an island gap and the island's padding on islands), filled with
 //! buttons the form's cross size, and an overflow tile when they do not all
 //! fit. Docked premium buttons sit after a hairline; docked console ones on a
-//! plate of their own; island ones in an island of their own. A Wide bar
-//! lists rows across its column instead, an app's window rows under it.
+//! plate of their own; island ones in an island of their own, the hives in
+//! one more before it. A Wide bar lists rows across its column instead, an
+//! app's window rows under it.
 
 // -- Crate Imports --
 use super::OVERFLOW_KEY;
@@ -76,7 +77,11 @@ impl Plan {
         // Hives and windows stand a group apart; hives come first, so the
         // overflow rule never folds one away before a window.
         let parted = input.hives > 0 && input.hives < input.keys.len();
-        let parting = if parted { HIVE_PARTING - gap } else { 0.0 };
+        let parting = match (parted, islands) {
+            (false, _) => 0.0,
+            (true, true) => ISLAND_GAP + padding * 2.0,
+            (true, false) => HIVE_PARTING - gap,
+        };
         let mut fitted = fit(FitInput {
             run: run_end - run_start - parting,
             slots: input.keys.len(),
@@ -138,11 +143,17 @@ impl Plan {
         if fitted.overflow {
             push(OVERFLOW_KEY, icon_main, 0.0, &mut placed);
         }
-        let parting_at = placed
+        let first_window = placed
             .iter()
-            .find(|(item, _)| input.keys.get(input.hives) == Some(&item.path.item))
-            .filter(|_| parted)
-            .map(|(_, rect)| rect.main - HIVE_PARTING / 2.0);
+            .position(|(item, _)| input.keys.get(input.hives) == Some(&item.path.item))
+            .filter(|_| parted);
+        if let (true, Some(split)) = (islands, first_window) {
+            // The hives stand in an island of their own before the windows'.
+            self.contain_window_list(context, &placed[..split], padding, None);
+            self.contain_window_list(context, &placed[split..], padding, None);
+            return Some(fitted);
+        }
+        let parting_at = first_window.map(|at| placed[at].1.main - HIVE_PARTING / 2.0);
         self.contain_window_list(context, &placed, padding, parting_at);
         Some(fitted)
     }

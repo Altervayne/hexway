@@ -122,21 +122,26 @@ impl Start {
         if waiting {
             return Ok(());
         }
+        let style = if side >= 32.0 {
+            TextStyle::BodyStrong
+        } else {
+            TextStyle::CaptionStrong
+        };
         match glyph {
-            TileGlyph::Letter(letter) => {
-                let style = if side >= 32.0 {
-                    TextStyle::BodyStrong
-                } else {
-                    TextStyle::CaptionStrong
-                };
-                context.draw_text(
-                    &letter.to_string(),
-                    style,
-                    bounds,
-                    dim(palette.text_secondary),
-                    TextAlignment::Center,
-                )
-            }
+            TileGlyph::Letter(letter) => context.draw_text(
+                &letter.to_string(),
+                style,
+                bounds,
+                dim(palette.text_secondary),
+                TextAlignment::Center,
+            ),
+            TileGlyph::Pair(first, second) => context.draw_text(
+                &format!("{first}{second}"),
+                style,
+                bounds,
+                dim(palette.text_secondary),
+                TextAlignment::Center,
+            ),
             TileGlyph::Glyph(glyph) => {
                 let inset = (side * 0.2).round();
                 let glyph_box = LogicalRect {

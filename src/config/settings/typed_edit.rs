@@ -10,11 +10,11 @@ use super::operation::StoreOperation;
 use crate::config::hives::HiveMode;
 use crate::config::look::{
     AccentSeed, BandEntry, BarForm, BarStyle, BarWidth, Details, LanguageSetting, LookPreset,
-    MotionSetting, SettingKey,
+    HexColour, MotionSetting, SettingKey, StartButtonMode, SurfaceSetting, object_colours_text,
 };
 use crate::config::screens::{HotkeyScreen, NewScreens};
 use crate::config::windows::WindowScope;
-use crate::config::start::HotkeySetting;
+use crate::config::start::{HotkeySetting, TileIcon, fraction_text, icon_text};
 use crate::config::windows::{WindowButtons, WindowExpand, WindowGrouping};
 
 /// One change to a singleton key, as a typed value.
@@ -57,6 +57,18 @@ pub enum Edit {
     NewScreens(NewScreens),
     HotkeyScreen(HotkeyScreen),
     WindowScope(WindowScope),
+    StartButton(StartButtonMode),
+    StartButtonIcon(TileIcon),
+    /// Where a fill centres, in percent across and down, and how far it
+    /// zooms, in percent.
+    StartButtonFocus((u16, u16)),
+    StartButtonZoom(u16),
+    StartButtonUnderline(bool),
+    Surfaces(SurfaceSetting),
+    Text(HexColour),
+    ObjectColors(Vec<HexColour>),
+    /// Choose the person's preset with this id.
+    UserPreset(String),
 }
 
 impl Edit {
@@ -91,6 +103,15 @@ impl Edit {
             Edit::NewScreens(_) => SettingKey::NewScreens,
             Edit::HotkeyScreen(_) => SettingKey::HotkeyScreen,
             Edit::WindowScope(_) => SettingKey::WindowScope,
+            Edit::StartButton(_) => SettingKey::StartButton,
+            Edit::StartButtonIcon(_) => SettingKey::StartButtonIcon,
+            Edit::StartButtonFocus(_) => SettingKey::StartButtonFocus,
+            Edit::StartButtonZoom(_) => SettingKey::StartButtonZoom,
+            Edit::StartButtonUnderline(_) => SettingKey::StartButtonUnderline,
+            Edit::Surfaces(_) => SettingKey::Surfaces,
+            Edit::Text(_) => SettingKey::Text,
+            Edit::ObjectColors(_) => SettingKey::ObjectColors,
+            Edit::UserPreset(_) => SettingKey::Preset,
         }
     }
 
@@ -129,12 +150,23 @@ impl Edit {
             Edit::NewScreens(new_screens) => new_screens.token().to_owned(),
             Edit::HotkeyScreen(screen) => screen.token().to_owned(),
             Edit::WindowScope(scope) => scope.token().to_owned(),
+            Edit::StartButton(mode) => mode.token().to_owned(),
+            Edit::StartButtonIcon(icon) => icon_text(icon),
+            Edit::StartButtonFocus((across, down)) => {
+                format!("{}, {}", fraction_text(*across), fraction_text(*down))
+            }
+            Edit::StartButtonZoom(zoom) => fraction_text(*zoom),
+            Edit::Surfaces(surfaces) => surfaces.canonical_text(),
+            Edit::Text(text) => text.canonical_text(),
+            Edit::ObjectColors(colours) => object_colours_text(colours),
+            Edit::UserPreset(id) => format!("preset.{id}"),
             Edit::LockLayout(on)
             | Edit::ShowPins(on)
             | Edit::Previews(on)
             | Edit::ClockSeconds(on)
             | Edit::MemberTabs(on)
-            | Edit::Outlines(on) => flag(*on),
+            | Edit::Outlines(on)
+            | Edit::StartButtonUnderline(on) => flag(*on),
         }
     }
 }
@@ -169,6 +201,23 @@ mod tests {
             edit.value_text()
         );
         store_from_text(&text).look().clone()
+    }
+
+    #[test]
+    fn the_colour_and_preset_edits_read_back_as_they_wrote() {
+        use crate::config::look::{HexColour, SurfaceSetting};
+        let colour = HexColour {
+            red: 0x1A,
+            green: 0x16,
+            blue: 0x12,
+        };
+        let seeds = round_trip(&Edit::Surfaces(SurfaceSetting::Custom(colour))).colour_seeds;
+        assert_eq!(seeds.surfaces, Some(SurfaceSetting::Custom(colour)));
+        let seeds = round_trip(&Edit::ObjectColors(vec![colour])).colour_seeds;
+        assert_eq!(seeds.object_colors, Some(vec![colour]));
+        assert_eq!(Edit::ObjectColors(Vec::new()).value_text(), "none");
+        let chosen = round_trip(&Edit::UserPreset("0a1b2c3d".to_owned()));
+        assert_eq!(chosen.user_preset.as_deref(), Some("0a1b2c3d"));
     }
 
     #[test]

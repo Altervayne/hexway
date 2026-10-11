@@ -8,8 +8,8 @@ use super::model::SettingsModel;
 use super::rows::{Control, RowId, spec_of};
 use crate::config::{
     BarForm, BarStyle, BarWidth, Details, Edit, HiveMode, HotkeyScreen, LookPreset, MotionSetting,
-    NewScreens,
-    WindowButtons, WindowExpand, WindowGrouping, WindowScope,
+    NewScreens, StartButtonMode, SurfaceFamilyToken, SurfaceSetting, WindowButtons, WindowExpand,
+    WindowGrouping, WindowScope,
 };
 use crate::locale::TextKey;
 use crate::ui::copy::Phrase;
@@ -38,6 +38,16 @@ pub(in crate::ui) const WINDOW_SCOPES: [WindowScope; 3] = [
     WindowScope::ThisScreen,
     WindowScope::AllScreens,
     WindowScope::MainAndThis,
+];
+const FAMILIES: [SurfaceFamilyToken; 3] = [
+    SurfaceFamilyToken::Warm,
+    SurfaceFamilyToken::Graphite,
+    SurfaceFamilyToken::Void,
+];
+const START_BUTTONS: [StartButtonMode; 3] = [
+    StartButtonMode::Mark,
+    StartButtonMode::Icon,
+    StartButtonMode::Fill,
 ];
 const HOTKEY_SCREENS: [HotkeyScreen; 3] = [
     HotkeyScreen::ActiveWindow,
@@ -97,6 +107,12 @@ pub(in crate::ui) fn chosen_option(model: &SettingsModel, id: RowId) -> Option<u
         ),
         RowId::HotkeyScreen => position(&HOTKEY_SCREENS, &settings.hotkey_screen),
         RowId::WindowScope => position(&WINDOW_SCOPES, &window_list.scope),
+        RowId::StartButton => position(&START_BUTTONS, &look.start_button.mode),
+        RowId::HiveOwnMode => super::editor::hive_editor::chosen_mode(model),
+        RowId::Surfaces => Some(match look.surfaces {
+            SurfaceSetting::Family(family) => position(&FAMILIES, &family).unwrap_or(0),
+            SurfaceSetting::Custom(_) => 3,
+        }),
         RowId::ImportMode => model
             .import_preview
             .as_ref()
@@ -152,9 +168,17 @@ pub(in crate::ui) fn option_edits(
         )],
         RowId::HotkeyScreen => vec![Edit::HotkeyScreen(*HOTKEY_SCREENS.get(index)?)],
         RowId::WindowScope => vec![Edit::WindowScope(*WINDOW_SCOPES.get(index)?)],
+        RowId::StartButton => vec![Edit::StartButton(*START_BUTTONS.get(index)?)],
+        RowId::Surfaces => vec![Edit::Surfaces(SurfaceSetting::Family(*FAMILIES.get(index)?))],
         _ => return None,
     };
     Some((edits, label))
+}
+
+/// A built-in preset's name, as the preset row offers it.
+pub(in crate::ui) fn preset_choice_name(preset: LookPreset) -> TextKey {
+    let index = position(&LookPreset::ALL, &preset).unwrap_or(0);
+    copy::PRESET_CHOICES[index]
 }
 
 /// A step setting `setting` to a choice the caller adds: "Thickness to 40".
@@ -173,6 +197,7 @@ pub(in crate::ui) fn toggle_state(model: &SettingsModel, id: RowId) -> bool {
         RowId::Outlines => settings.hives.outlines,
         RowId::MemberTabs => settings.hives.member_tabs,
         RowId::StartWithWindows => model.start_with_windows == Some(true),
+        RowId::StartButtonUnderline => settings.look.start_button.underline,
         _ => false,
     }
 }
@@ -199,6 +224,7 @@ pub(in crate::ui) fn toggle_edit(model: &SettingsModel, id: RowId) -> Option<(Ed
         RowId::LockLayout => Edit::LockLayout(on),
         RowId::Outlines => Edit::Outlines(on),
         RowId::MemberTabs => Edit::MemberTabs(on),
+        RowId::StartButtonUnderline => Edit::StartButtonUnderline(on),
         _ => return None,
     };
     let step = if on { copy::STEP_ON } else { copy::STEP_OFF };
@@ -239,6 +265,24 @@ mod tests {
         assert_eq!(chosen_option(&model, RowId::PreviewDelay), Some(3));
         let (edits, _) = option_edits(&model, RowId::PreviewDelay, 2).expect("an edit");
         assert_eq!(edits, [Edit::Previews(true), Edit::PreviewDelay(700)]);
+    }
+
+    #[test]
+    fn the_start_button_rows_choose_its_look_and_flip_its_line() {
+        let model = model();
+        assert_eq!(chosen_option(&model, RowId::StartButton), Some(0));
+        let (edits, label) = option_edits(&model, RowId::StartButton, 2).expect("an edit");
+        assert_eq!(edits, [Edit::StartButton(crate::config::StartButtonMode::Fill)]);
+        assert_eq!(
+            label.render(crate::locale::Catalog::english()),
+            "Start button to Image fill"
+        );
+        let (edit, label) = toggle_edit(&model, RowId::StartButtonUnderline).expect("an edit");
+        assert_eq!(edit, Edit::StartButtonUnderline(false));
+        assert_eq!(
+            label.render(crate::locale::Catalog::english()),
+            "Corridor line under the picture off"
+        );
     }
 
     #[test]

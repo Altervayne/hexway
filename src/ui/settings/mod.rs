@@ -11,6 +11,7 @@ mod band_list;
 mod band_menu;
 mod capture;
 mod capture_input;
+mod colours;
 mod content;
 mod content_draw;
 mod control_size;
@@ -80,6 +81,7 @@ use status::Status;
 use target::Target;
 
 pub use capture::{ChordKey, ChordKeyEvent};
+pub use colours::SeedDraft;
 pub use geometry::{SETTINGS_MINIMUM_SIZE, SETTINGS_SIZE};
 pub use layers::SettingsPainter;
 pub use model::{
@@ -131,6 +133,7 @@ pub struct SettingsView {
     status: Option<Status>,
     band_menu: bool,
     band_drag: Option<BandDrag>,
+    colours: colours::ColoursState,
     /// The row a search result or a note leads to, scrolled to at the next layout.
     pending_row: Option<RowId>,
     /// A row kept in place across the next layout: its id, its top less the scroll.
@@ -174,6 +177,7 @@ impl SettingsView {
             status: None,
             band_menu: false,
             band_drag: None,
+            colours: colours::ColoursState::default(),
             pending_row: None,
             anchor: None,
             last_captured: None,

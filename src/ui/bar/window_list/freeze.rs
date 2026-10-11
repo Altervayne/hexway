@@ -145,6 +145,7 @@ mod tests {
             hive: None,
             hive_tab: None,
             own: false,
+            face: None,
         }
     }
 

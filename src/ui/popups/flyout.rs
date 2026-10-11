@@ -92,8 +92,10 @@ pub struct WindowFlyout {
     pub(super) slot: Option<u64>,
     /// Each previewed window's visible size in DIPs, by its id.
     pub(super) sources: Vec<(u64, LogicalSize)>,
-    /// The hive a naming popover or a hive card is for, by id.
+    /// The hive a naming popover or a hive card is for, by id, and the
+    /// member a pick of its windows is for.
     pub(super) hive: Option<String>,
+    pub(super) member: Option<String>,
     /// The language its own words are in, and its rows' text fitted to it.
     pub(super) catalog: &'static Catalog,
     pub(super) fitted: FittedText,
@@ -123,6 +125,7 @@ impl WindowFlyout {
             slot: None,
             sources: Vec::new(),
             hive: None,
+            member: None,
             catalog,
             fitted: FittedText::default(),
         };

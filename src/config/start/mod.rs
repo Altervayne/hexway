@@ -7,6 +7,7 @@
 //! holds no layout at all.
 
 // Submodules.
+mod app_icon;
 mod appearance;
 mod arrange;
 mod asks_anyway;
@@ -47,8 +48,8 @@ mod trust_verdict;
 mod window_matcher;
 
 // -- Crate Imports --
-use super::diagnostic::{Diagnostic, DiagnosticKind};
-use super::ini::{IniDocument, IniEntry, IniSection};
+use super::diagnostic::Diagnostic;
+use super::ini::IniDocument;
 use super::record_span::RecordHealth;
 use command::{check_hidden_app, read_command};
 use layout_records::{
@@ -58,7 +59,10 @@ use names::{StartClass, parse_record_name, start_class_of};
 use routine::{StepRecord, read_routine, read_step};
 use routine_settle::settle_routines;
 
+pub use app_icon::{AppIcon, AppIconTarget, app_icon_for};
+pub(in crate::config) use app_icon::app_icon_operations;
 pub use appearance::{IconMode, IconShape, TileAppearance, TileIcon};
+pub(in crate::config) use appearance::{fraction_text, icon_text, parse_focus, parse_icon, parse_percent};
 pub use arrange::{
     ArrangeRefusal, EditLabel, EditSaid, ItemAddress, LayoutEdit, PageAddress, arrange,
 };
@@ -71,6 +75,11 @@ pub use editor::{
 };
 #[cfg(test)]
 pub(crate) use default_name::test_folder_name;
+#[cfg(test)]
+pub(in crate::config) use self::{
+    app_icon::APP_ICON_KEYS, executable::RUN_KEYS, layout_records::TILE_KEYS, routine::PLACEMENT_KEYS,
+    step_window::MATCH_KEYS,
+};
 pub use command::{CommandLine, CommandRecord};
 pub use flow::{CellPlacement, GRID_COLUMNS, GRID_ROWS, flow_cells};
 pub use grid::{Anchor, at as cell_at, first_free, inside as on_grid, kept_inside, make_room};
@@ -86,6 +95,7 @@ pub use placement::{
 };
 pub(in crate::config) use placement::parse_rect;
 pub use problem::StartProblem;
+pub(in crate::config) use problem::StartRecordSink;
 pub use quickbar_path::{BandChange, add_path_to_quickbar, band_change, path_name};
 pub(in crate::config) use record_id::IdDrawer;
 pub(in crate::config) use record_id::id_part;
@@ -112,6 +122,8 @@ pub struct StartRecords {
     tiles: Vec<TileRecord>,
     commands: Vec<CommandRecord>,
     routines: Vec<RoutineRecord>,
+    /// The person's icons for apps, the first for each app.
+    app_icons: Vec<AppIcon>,
     /// Whether the file holds any page, folder or tile record, of any health.
     /// Only a file with none shows the seed.
     has_layout: bool,
@@ -141,38 +153,10 @@ impl StartRecords {
     pub fn routines(&self) -> &[RoutineRecord] {
         &self.routines
     }
-}
 
-/// Where record problems go while a file is read.
-pub(in crate::config) struct StartRecordSink<'a> {
-    pub(in crate::config) diagnostics: &'a mut Vec<Diagnostic>,
-}
-
-impl StartRecordSink<'_> {
-    /// A problem with the record `section` opens.
-    pub(in crate::config) fn problem(&mut self, section: &IniSection, problem: StartProblem) {
-        self.problem_at(section.line_number, &section.name, problem);
-    }
-
-    pub(in crate::config) fn problem_at(&mut self, line_number: usize, record: &str, problem: StartProblem) {
-        self.diagnostics.push(Diagnostic::new(
-            line_number,
-            DiagnosticKind::StartRecord {
-                record: record.to_owned(),
-                problem,
-            },
-        ));
-    }
-
-    /// A key the record's class does not know.
-    pub(in crate::config) fn unknown_key(&mut self, section: &IniSection, entry: &IniEntry) {
-        self.diagnostics.push(Diagnostic::new(
-            entry.line_number,
-            DiagnosticKind::UnknownKey {
-                section: section.name.clone(),
-                key: entry.key.clone(),
-            },
-        ));
+    /// The person's icons for apps, in file order.
+    pub fn app_icons(&self) -> &[AppIcon] {
+        &self.app_icons
     }
 }
 
@@ -239,6 +223,7 @@ pub(in crate::config) fn read_start_records(
         }
     }
 
+    records.app_icons = app_icon::read_app_icons(document, &mut sink);
     settle_routines(&mut records, steps, broken_steps, &mut sink);
     report_orphans(&records, &mut sink);
     cell_report::report_cell_clashes(&records, &mut sink);

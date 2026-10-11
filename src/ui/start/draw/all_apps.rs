@@ -14,6 +14,7 @@ use crate::render::{
 use crate::ui::copy::upper_letter;
 use crate::ui::glyphs::glyph_edit;
 use crate::ui::start::all_apps::AppLine;
+use crate::ui::start::app_faces::shown_face;
 use crate::ui::start::apps::pinned_place;
 use crate::ui::start::icons::IconOf;
 use crate::ui::start::start_copy::{LOADING_APPS, NEW_APP};
@@ -160,14 +161,8 @@ impl Start {
             .unwrap_or('?');
         let letter = upper_letter(letter);
         let of = IconOf::App(app.parsing_name.clone());
-        self.draw_icon(
-            context,
-            palette,
-            TileGlyph::Letter(letter),
-            icon,
-            1.0,
-            Some(&of),
-        )?;
+        let (of, glyph) = shown_face(&self.layout.app_icons, Some(of), TileGlyph::Letter(letter));
+        self.draw_icon(context, palette, glyph, icon, 1.0, of.as_ref())?;
         let name_width = context.measure_text(&app.name, TextStyle::Body).width;
         let name_box = LogicalRect {
             left: bounds.left + 52.0,

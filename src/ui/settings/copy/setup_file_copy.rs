@@ -127,6 +127,7 @@ pub const SETUP_TILES: PluralKey<0> = PluralKey::new("settings.setup_file.tiles"
 pub const SETUP_ROUTINES: PluralKey<0> = PluralKey::new("settings.setup_file.routines", []);
 pub const SETUP_COMMANDS: PluralKey<0> = PluralKey::new("settings.setup_file.commands", []);
 pub const SETUP_PINS: PluralKey<0> = PluralKey::new("settings.setup_file.pins", []);
+pub const SETUP_PRESETS: PluralKey<0> = PluralKey::new("settings.setup_file.presets", []);
 pub const SETUP_SETTINGS: PluralKey<0> = PluralKey::new("settings.setup_file.settings", []);
 pub const SETUP_PICTURES: PluralKey<0> = PluralKey::new("settings.setup_file.pictures", []);
 pub const SETUP_LEFT_OUT: PluralKey<0> = PluralKey::new("settings.setup_file.left_out", []);

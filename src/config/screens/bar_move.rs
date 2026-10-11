@@ -179,9 +179,7 @@ mod tests {
                     .and_then(|record| store.bars().iter().find(|bar| bar.screen == *record)),
             })
             .collect();
-        resolve(store.look(), &ConfigFile::default(), &facts, |_, _, _| {
-            Ok(())
-        })
+        resolve(store.look(), &ConfigFile::default(), &facts, crate::config::ThemeRules::UNCHECKED)
         .settings
         .screen_bars
     }

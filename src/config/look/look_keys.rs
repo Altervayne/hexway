@@ -1,23 +1,24 @@
 //! The look key table: every `[look]` and `[colors]` key, defined once, and the
-//! one reader both files go through, so `config.ini` and `settings.ini` can never
-//! disagree on a key's spelling, type, or range. A value that does not parse is
-//! reported and left unset, so the next layer applies.
+//! layer both files are read into (see `look_readers`), so `config.ini` and
+//! `settings.ini` can never disagree on a key's spelling, type, or range.
 
 // -- Crate Imports --
 use super::region_keys::LanguageSetting;
 use super::accent::AccentSeed;
 use super::details::Details;
 use super::vocabulary::{BarForm, BarStyle, BarWidth, LookPreset, MotionSetting};
+use super::colors::{ColourSeeds, KEY_OBJECT_COLORS, KEY_SURFACES, KEY_TEXT};
 use super::setting_key::SettingKey;
+use super::user_preset::UserPreset;
+use super::start_button::{
+    KEY_START_BUTTON, KEY_START_BUTTON_FOCUS, KEY_START_BUTTON_ICON, KEY_START_BUTTON_UNDERLINE,
+    KEY_START_BUTTON_ZOOM, StartButtonLayer,
+};
 use super::start_keys::BandEntry;
-use crate::config::diagnostic::{Diagnostic, DiagnosticKind};
 use crate::config::hives::HivesLayer;
 use crate::config::screens::{HotkeyScreen, NewScreens};
-use crate::config::ini::IniSection;
 use crate::config::windows::WindowListLayer;
 use crate::config::start::HotkeySetting;
-use crate::config::resolve::{MAXIMUM_THICKNESS_LOGICAL_PIXELS, MINIMUM_THICKNESS_LOGICAL_PIXELS};
-use crate::config::values::{clamp_reported, parse_thickness, read_value, report_unknown_keys};
 
 // ########
 // # Keys #
@@ -41,7 +42,7 @@ pub(in crate::config) const KEY_HOTKEY: &str = "hotkey";
 pub(in crate::config) const KEY_LOCK_LAYOUT: &str = "lock_layout";
 pub(in crate::config) const KEY_BAND: &str = "band";
 
-const LOOK_KEYS: &[&str] = &[
+pub(in crate::config) const LOOK_KEYS: &[&str] = &[
     KEY_PRESET,
     KEY_FORM,
     KEY_BAR_STYLE,
@@ -50,8 +51,14 @@ const LOOK_KEYS: &[&str] = &[
     KEY_WIDTH,
     KEY_START_STYLE,
     KEY_MOTION,
+    KEY_START_BUTTON,
+    KEY_START_BUTTON_ICON,
+    KEY_START_BUTTON_FOCUS,
+    KEY_START_BUTTON_ZOOM,
+    KEY_START_BUTTON_UNDERLINE,
 ];
-const COLORS_KEYS: &[&str] = &[KEY_ACCENT];
+pub(in crate::config) const COLORS_KEYS: &[&str] =
+    &[KEY_ACCENT, KEY_SURFACES, KEY_TEXT, KEY_OBJECT_COLORS];
 
 // ##############
 // # Look layer #
@@ -98,13 +105,22 @@ pub struct LookLayer {
     pub language: Option<LanguageSetting>,
     /// What a screen with no setup of its own gets.
     pub new_screens: Option<NewScreens>,
+    /// The Start button's own look.
+    pub start_button: StartButtonLayer,
+    /// The surfaces, text and object colour seeds.
+    pub colour_seeds: ColourSeeds,
+    /// The person's preset `[look] preset` chooses, by id; `preset` is then
+    /// unset.
+    pub user_preset: Option<String>,
+    /// The person's presets: only `settings.ini` holds them.
+    pub user_presets: Vec<UserPreset>,
 }
 
 impl LookLayer {
     /// Whether this layer sets a key with a valid value.
     pub fn sets(&self, key: SettingKey) -> bool {
         match key {
-            SettingKey::Preset => self.preset.is_some(),
+            SettingKey::Preset => self.preset.is_some() || self.user_preset.is_some(),
             SettingKey::Form => self.form.is_some(),
             SettingKey::BarStyle => self.bar_style.is_some(),
             SettingKey::Details => self.details.is_some(),
@@ -132,6 +148,14 @@ impl LookLayer {
             SettingKey::Language => self.language.is_some(),
             SettingKey::NewScreens => self.new_screens.is_some(),
             SettingKey::HotkeyScreen => self.start_hotkey_screen.is_some(),
+            SettingKey::StartButton => self.start_button.mode.is_some(),
+            SettingKey::StartButtonIcon => self.start_button.icon.is_some(),
+            SettingKey::StartButtonFocus => self.start_button.focus.is_some(),
+            SettingKey::StartButtonZoom => self.start_button.zoom.is_some(),
+            SettingKey::StartButtonUnderline => self.start_button.underline.is_some(),
+            SettingKey::Surfaces => self.colour_seeds.surfaces.is_some(),
+            SettingKey::Text => self.colour_seeds.text.is_some(),
+            SettingKey::ObjectColors => self.colour_seeds.object_colors.is_some(),
         }
     }
 }
@@ -146,7 +170,7 @@ pub(in crate::config) enum LayerSource {
 
 impl LayerSource {
     /// What applies in place of an invalid look key.
-    fn look_fallback(self) -> &'static str {
+    pub(super) fn look_fallback(self) -> &'static str {
         match self {
             LayerSource::ConfigFile => "settings.ini or the preset",
             LayerSource::SettingsFile => "the preset",
@@ -154,129 +178,10 @@ impl LayerSource {
     }
 
     /// What applies in place of an invalid preset.
-    fn preset_fallback(self) -> &'static str {
+    pub(super) fn preset_fallback(self) -> &'static str {
         match self {
             LayerSource::ConfigFile => "settings.ini or corridor",
             LayerSource::SettingsFile => "corridor",
         }
     }
-}
-
-// ##########
-// # Reader #
-// ##########
-
-/// Read the `[look]` section into a layer, reporting unknown keys and invalid
-/// values.
-pub(in crate::config) fn read_look_section(
-    section: &IniSection,
-    source: LayerSource,
-    layer: &mut LookLayer,
-    diagnostics: &mut Vec<Diagnostic>,
-) {
-    report_unknown_keys(section, LOOK_KEYS, diagnostics);
-    let fallback = source.look_fallback();
-    layer.preset = read_value(
-        section,
-        KEY_PRESET,
-        LookPreset::parse,
-        source.preset_fallback(),
-        diagnostics,
-    )
-    .map(|(preset, _)| preset);
-    layer.form =
-        read_value(section, KEY_FORM, BarForm::parse, fallback, diagnostics).map(|(form, _)| form);
-    layer.bar_style = read_value(
-        section,
-        KEY_BAR_STYLE,
-        BarStyle::parse,
-        fallback,
-        diagnostics,
-    )
-    .map(|(style, _)| style);
-    layer.details = read_details(section, diagnostics);
-    layer.thickness_logical_pixels = read_thickness(section, KEY_THICKNESS, fallback, diagnostics);
-    layer.width = read_value(section, KEY_WIDTH, BarWidth::parse, fallback, diagnostics)
-        .map(|(width, _)| width);
-    layer.start_style = read_value(
-        section,
-        KEY_START_STYLE,
-        BarStyle::parse,
-        fallback,
-        diagnostics,
-    )
-    .map(|(style, _)| style);
-    layer.motion = read_value(
-        section,
-        KEY_MOTION,
-        MotionSetting::parse,
-        match source {
-            LayerSource::ConfigFile => "settings.ini or follow_windows",
-            LayerSource::SettingsFile => "follow_windows",
-        },
-        diagnostics,
-    )
-    .map(|(motion, _)| motion);
-}
-
-/// Read the `[colors]` section into a layer, reporting unknown keys and invalid
-/// values. The renderer's guard runs later, in the resolver.
-pub(in crate::config) fn read_colors_section(
-    section: &IniSection,
-    source: LayerSource,
-    layer: &mut LookLayer,
-    diagnostics: &mut Vec<Diagnostic>,
-) {
-    report_unknown_keys(section, COLORS_KEYS, diagnostics);
-    layer.accent = read_value(
-        section,
-        KEY_ACCENT,
-        AccentSeed::parse,
-        source.look_fallback(),
-        diagnostics,
-    )
-    .map(|(seed, entry)| AccentSetting {
-        seed,
-        line_number: entry.line_number,
-    });
-}
-
-/// Read a thickness, reporting a value outside the effective range with the
-/// value the resolver will use, and keeping the value as written.
-pub(in crate::config) fn read_thickness(
-    section: &IniSection,
-    key: &str,
-    fallback: &str,
-    diagnostics: &mut Vec<Diagnostic>,
-) -> Option<f32> {
-    let (thickness, entry) = read_value(section, key, parse_thickness, fallback, diagnostics)?;
-    clamp_reported(
-        section,
-        entry,
-        thickness,
-        MINIMUM_THICKNESS_LOGICAL_PIXELS,
-        MAXIMUM_THICKNESS_LOGICAL_PIXELS,
-        diagnostics,
-    );
-    Some(thickness)
-}
-
-/// Read the details list, reporting each token that names no detail. A blank
-/// value counts as absent, as for every key.
-fn read_details(section: &IniSection, diagnostics: &mut Vec<Diagnostic>) -> Option<Details> {
-    let entry = section
-        .entry(KEY_DETAILS)
-        .filter(|entry| !entry.value.is_empty())?;
-    let parsed = Details::parse(&entry.value);
-    for token in parsed.unknown_tokens {
-        diagnostics.push(Diagnostic::new(
-            entry.line_number,
-            DiagnosticKind::UnknownToken {
-                section: section.name.clone(),
-                key: entry.key.clone(),
-                token,
-            },
-        ));
-    }
-    Some(parsed.details)
 }

@@ -27,7 +27,7 @@ const SCREENS: [ScreenFacts<'static>; 1] = [ScreenFacts {
 }];
 
 fn settings(store: &SettingsStore, config_file: &ConfigFile) -> crate::config::EffectiveSettings {
-    resolve(store.look(), config_file, &SCREENS, |_, _, _| Ok(())).settings
+    resolve(store.look(), config_file, &SCREENS, crate::config::ThemeRules::UNCHECKED).settings
 }
 
 fn config(text: &str) -> ConfigFile {

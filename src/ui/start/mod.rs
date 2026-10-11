@@ -11,6 +11,7 @@
 // Submodules.
 mod activation;
 mod all_apps;
+mod app_faces;
 mod answers;
 mod apps;
 mod ask_layout;
@@ -68,9 +69,7 @@ pub use commands::{
     AskAnswer, AskLine, BandItem, BandOffer, BandSlot, CommandContent, CommandKind, RunAsk,
     StartCommand,
 };
-pub use content::{
-    StartActionEntry, StartContent, StartPlacement, StartSeam, StartWindow, TileStatus,
-};
+pub use content::{StartActionEntry, StartContent, StartPlacement, StartSeam, StartWindow, TileStatus};
 pub use draw::{LIFT_MARGIN, StartPainter, draw_start_shadow};
 pub use edit::{Landing, Rendition, layout_notice_words};
 pub use events::{
@@ -78,9 +77,12 @@ pub use events::{
     StartModifiers, StartOutcome, StartPointerEvent, StartRun,
 };
 pub use geometry::START_SIZE;
+pub use app_faces::button_face;
 pub use icons::{IconOf, IconRequest, page_icon_requests};
 pub(crate) use icons::icon_key;
-pub use tile_face::PictureFit;
+pub use tile_face::{PictureFit, picture_request};
+pub use tiles::TileGlyph;
+pub(in crate::ui) use picker::{CropDrag, STAGE_HEIGHT, STAGE_WIDTH, box_frame, dragged_focus, letterbox, zoom_at};
 
 // #########
 // # Start #

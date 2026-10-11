@@ -53,12 +53,14 @@ pub(in crate::ui) fn row_text(
     (recording, screen): (bool, usize),
     catalog: &Catalog,
 ) -> RowText {
-    let editor_words = super::editor::row_words(&model.editor, spec.id, catalog);
+    let editor_words = super::editor::row_words(&model.editor, spec.id, catalog)
+        .or_else(|| super::editor::hive_editor::row_words(model, spec.id, catalog));
     let label = match (spec.id, spec.label) {
         (RowId::HiveHotkey(index), _) => model
             .hive_hotkeys
             .get(index)
             .map_or_else(String::new, |hive| hive.name.clone()),
+        (RowId::UserPreset(index), _) => user_preset_name(model, index, catalog),
         _ if editor_words.is_some() => editor_words.clone().map(|words| words.0).unwrap_or_default(),
         (_, Some(label)) => catalog.text(label).to_owned(),
         (_, None) => String::new(),
@@ -85,8 +87,17 @@ pub(in crate::ui) fn row_text(
             text(copy::START_WITH_WINDOWS_UNKNOWN)
         }
         (None, RowId::Handover) => super::get_started::handover_help(model, catalog),
+        (None, RowId::UserPreset(index)) => user_preset_help(model, index, catalog),
+        (None, RowId::StartButtonPicture) if model.settings.look.start_button.icon.is_some() => {
+            text(copy::START_BUTTON_PICTURE_SET)
+        }
         (None, _) if editor_words.is_some() => editor_words.map(|words| words.1).unwrap_or_default(),
         (None, _) => spec.help.map(text).unwrap_or_default(),
+    };
+    let help = match (&lock, super::colours::colour_note(model, spec.id, catalog)) {
+        (None, Some(note)) if help.is_empty() => note,
+        (None, Some(note)) => catalog.fill(copy::THEN, [&note, &help]),
+        _ => help,
     };
     let help = match (&lock, screen_lock_note(model, spec, catalog)) {
         (None, Some(note)) if help.is_empty() => note,
@@ -122,6 +133,28 @@ pub(in crate::ui) fn row_text(
             || (spec.id == RowId::StartWithWindows && model.start_with_windows.is_none())
             || (spec.id == RowId::Handover && model.handover.is_some_and(|facts| facts.screens)),
     }
+}
+
+/// A user preset's name: its own, else a numbered one.
+fn user_preset_name(model: &SettingsModel, index: usize, catalog: &Catalog) -> String {
+    model
+        .user_presets
+        .get(index)
+        .and_then(|preset| preset.name.clone())
+        .unwrap_or_else(|| catalog.fill(copy::PRESET_NAMED, [&(index + 1).to_string()]))
+}
+
+/// A user preset's help: that it is in use, else the built-in it starts
+/// from.
+fn user_preset_help(model: &SettingsModel, index: usize, catalog: &Catalog) -> String {
+    let Some(preset) = model.user_presets.get(index) else {
+        return String::new();
+    };
+    if model.settings.look.user_preset.as_deref() == Some(preset.id.as_str()) {
+        return catalog.text(copy::USER_PRESET_IN_USE).to_owned();
+    }
+    let base = super::values::preset_choice_name(preset.base);
+    catalog.fill(copy::USER_PRESET_BASED, [catalog.text(base)])
 }
 
 /// The lines of the monitor sections that set `spec`'s key for a screen of
@@ -169,10 +202,19 @@ fn own_screens_note(model: &SettingsModel, spec: RowSpec, catalog: &Catalog) -> 
 
 /// Whether `spec`'s row can ever offer a reset: it writes a key of its own,
 /// or it is a screen row that can keep a value of its own over the general
-/// one. A details checkbox shares its key, and the custom accent shares the
-/// accent's.
+/// one. A details checkbox shares its key, the custom accent shares the
+/// accent's, and the Start button's glyph and letters share its picture's;
+/// its position resets from its own action.
 pub(in crate::ui) fn may_reset(spec: RowSpec) -> bool {
-    (spec.key.is_some() && !matches!(spec.id, RowId::Detail(_) | RowId::CustomAccent))
+    let shares_key = matches!(
+        spec.id,
+        RowId::Detail(_)
+            | RowId::CustomAccent
+            | RowId::StartButtonGlyphs
+            | RowId::StartButtonLetters
+            | RowId::StartButtonCrop
+    );
+    (spec.key.is_some() && !shares_key)
         || inherits(spec.id)
 }
 

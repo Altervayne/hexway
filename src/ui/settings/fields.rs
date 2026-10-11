@@ -14,7 +14,7 @@ use super::target::Target;
 use super::values::{choice_step, custom_thickness};
 use super::SettingsView;
 use crate::config::{AccentSeed, Edit};
-use crate::render::theme::{AccentRefusalKind, Rgb8, accent_verdict};
+use crate::render::theme::{AccentRefusalKind, Rgb8, accent_verdict_on};
 use crate::ui::controls::TextEdit;
 use crate::ui::copy::Phrase;
 
@@ -34,7 +34,9 @@ impl SettingsView {
             return SettingsOutcome::unchanged();
         }
         let applied = self.leave_field();
+        let typed = row.and_then(|row| self.typed_text(row)).map(str::to_owned);
         let edit = match row {
+            _ if typed.is_some() => TextEdit::with_text(&typed.unwrap_or_default()),
             None => self.search.clone(),
             Some(RowId::Thickness) => TextEdit::with_text(
                 &custom_thickness(&self.model)
@@ -43,6 +45,9 @@ impl SettingsView {
             ),
             Some(row) if super::editor::is_editor_row(row) => {
                 TextEdit::with_text(&super::editor::editor_text(&self.model.editor, row))
+            }
+            Some(row) if self.colours_field_text(row).is_some() => {
+                TextEdit::with_text(&self.colours_field_text(row).unwrap_or_default())
             }
             Some(_) => TextEdit::with_text(&self.custom_accent_text()),
         };
@@ -60,7 +65,25 @@ impl SettingsView {
     pub(in crate::ui) fn leave_field(&mut self) -> Option<SettingsOutcome> {
         let field = self.field.take()?;
         let row = field.row?;
-        self.apply_field(row, field.edit.text())
+        let applied = self.apply_field(row, field.edit.text());
+        let refused = self.note.as_ref().is_some_and(|(noted, _)| *noted == row);
+        if refused && is_colour_field(row) {
+            self.colours.typed = Some((row, field.edit.text().to_owned()));
+        } else if self.colours.typed.as_ref().is_some_and(|(typed, _)| *typed == row) {
+            self.colours.typed = None;
+        }
+        applied
+    }
+
+    /// What the colour field of `row` held when it was refused, while the
+    /// refusal stands.
+    pub(in crate::ui) fn typed_text(&self, row: RowId) -> Option<&str> {
+        let refused = self.note.as_ref().is_some_and(|(noted, _)| *noted == row);
+        self.colours
+            .typed
+            .as_ref()
+            .filter(|(typed, _)| refused && *typed == row)
+            .map(|(_, text)| text.as_str())
     }
 
     /// Put a row's field back as it was and leave it.
@@ -71,6 +94,7 @@ impl SettingsView {
                 .is_some_and(|row| self.note.as_ref().is_some_and(|(noted, _)| *noted == row))
             {
                 self.note = None;
+                self.colours.typed = None;
             }
         }
         SettingsOutcome::redraw(true)
@@ -81,6 +105,9 @@ impl SettingsView {
         self.note = self.note.take().filter(|(noted, _)| *noted != row);
         if super::editor::is_editor_row(row) {
             return self.apply_editor_field(row, text);
+        }
+        if let Some(outcome) = self.apply_colours_field(row, text) {
+            return outcome;
         }
         let text = text.trim();
         if text.is_empty() {
@@ -112,7 +139,10 @@ impl SettingsView {
                 }
                 let refusal = match AccentSeed::parse_custom(text) {
                     Some(seed @ AccentSeed::Custom { red, green, blue }) => {
-                        match accent_verdict(Rgb8::new(red, green, blue)) {
+                        let colour = Rgb8::new(red, green, blue);
+                        self.colours.remedy =
+                            super::colours::accent_remedy(RowId::CustomAccent, colour, &self.colours.drawn);
+                        match accent_verdict_on(&self.colours.drawn, colour) {
                             Ok(()) => {
                                 let edit = Edit::Accent(seed);
                                 let label = choice_step(copy::ACCENT_STEP)
@@ -160,4 +190,9 @@ impl SettingsView {
         }
         SettingsOutcome::redraw(true)
     }
+}
+
+/// Whether `row` is a `#RRGGBB` field, whose refused text stays in it.
+fn is_colour_field(row: RowId) -> bool {
+    matches!(row, RowId::Seed(_) | RowId::CustomAccent | RowId::AddObjectColour)
 }

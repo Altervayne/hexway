@@ -121,6 +121,25 @@ impl Change {
         }
     }
 
+    /// The pictures the change's text names, before and after.
+    pub(super) fn image_names(&self, names: &mut Vec<String>) {
+        let mut texts: Vec<&str> = Vec::new();
+        match self {
+            Change::Key { before, after, .. } => {
+                texts.extend(before.as_deref());
+                texts.extend(after.as_deref());
+            }
+            Change::Record { before, after, .. } => {
+                for lines in before.iter().chain(after) {
+                    texts.extend(lines.lines.iter().map(String::as_str));
+                }
+            }
+        }
+        for text in texts {
+            crate::config::image_names_in(text, names);
+        }
+    }
+
     /// The text the change holds, for the history's bound.
     pub(super) fn text_length(&self) -> usize {
         match self {

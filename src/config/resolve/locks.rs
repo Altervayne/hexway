@@ -58,7 +58,7 @@ mod tests {
             is_primary: device_name == FIRST,
             bar: None,
         });
-        let settings = resolve(&LookLayer::default(), &config, &screens, |_, _, _| Ok(())).settings;
+        let settings = resolve(&LookLayer::default(), &config, &screens, crate::config::ThemeRules::UNCHECKED).settings;
         assert!(!settings.is_locked(SettingKey::Form));
         assert!(settings.screen_lock(BarKey::Form, FIRST).is_some());
         assert!(settings.screen_lock(BarKey::Form, SECOND).is_none());

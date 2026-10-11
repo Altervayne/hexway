@@ -24,8 +24,9 @@ impl AppState {
     pub(super) fn open_preview(&mut self, bar: WindowHandle, key: u64, rise: bool) {
         let style = self.settings.effective.look.start_style;
         let catalog = self.catalog();
-        let card = self.hive_of_key(key).map(|hive| {
-            WindowFlyout::hive_card(self.hive_card_rows(&hive), style, &hive.id, catalog)
+        let hive = self.hive_of_key(key);
+        let card = hive.as_ref().map(|hive| {
+            WindowFlyout::hive_card(self.hive_card_rows(hive), style, &hive.id, catalog)
         });
         let flyout = if let Some(card) = card {
             card
@@ -47,6 +48,16 @@ impl AppState {
                 WindowFlyout::preview(rows, style, mark, self.card_layout(bar), catalog)
             }
         };
+        self.show_passive_flyout(bar, key, flyout, rise);
+        match hive {
+            Some(hive) if self.flyout.visible => self.underline_hive_members(bar, &hive),
+            _ => self.clear_member_underline(),
+        }
+    }
+
+    /// Show `flyout` beside `key`'s button on `bar`, never focused, rising
+    /// when `rise` asks and motion allows.
+    pub(super) fn show_passive_flyout(&mut self, bar: WindowHandle, key: u64, flyout: WindowFlyout, rise: bool) {
         let was_up = self.flyout.visible;
         self.end_preview_motion();
         self.flyout.thumbnails.clear();

@@ -64,7 +64,7 @@ impl ReachModel<'_> {
             main_away: main_away(&screens, store.bars()),
             net: None,
         };
-        resolve_with(store.look(), self.config_file, &facts, context, |_, _, _| Ok(())).settings
+        resolve_with(store.look(), self.config_file, &facts, context, crate::config::ThemeRules::UNCHECKED).settings
     }
 
     /// How Start can be reached with `store` in effect, net aside.

@@ -1,10 +1,15 @@
 //! What can be wrong with a Start record, worded for `settings.ini`: Hexway
 //! saves that file and never throws a line away, so whatever it cannot use is
 //! kept in the file. A value problem uses the shared wording instead; these
-//! are the problems of a whole record.
+//! are the problems of a whole record, and the sink they go to while a file
+//! is read.
 
 // -- Std Imports --
 use std::fmt::{self, Display, Formatter};
+
+// -- Crate Imports --
+use crate::config::diagnostic::{Diagnostic, DiagnosticKind};
+use crate::config::ini::{IniEntry, IniSection};
 
 /// A record-level problem. The record's name comes with it in the diagnostic.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -56,6 +61,45 @@ pub enum StartProblem {
     CellMoved { taken: bool },
     /// No room on its page: it shows on this later page, counted from 1.
     NoRoom { page: usize },
+    /// An app icon for an app an earlier one is already for.
+    SecondAppIcon,
+    /// An app icon whose target is no `app:` or `path:` target.
+    AppIconWithoutApp,
+    /// An app icon with no icon Hexway can show.
+    AppIconWithoutIcon,
+}
+
+/// Where record problems go while a file is read.
+pub(in crate::config) struct StartRecordSink<'a> {
+    pub(in crate::config) diagnostics: &'a mut Vec<Diagnostic>,
+}
+
+impl StartRecordSink<'_> {
+    /// A problem with the record `section` opens.
+    pub(in crate::config) fn problem(&mut self, section: &IniSection, problem: StartProblem) {
+        self.problem_at(section.line_number, &section.name, problem);
+    }
+
+    pub(in crate::config) fn problem_at(&mut self, line_number: usize, record: &str, problem: StartProblem) {
+        self.diagnostics.push(Diagnostic::new(
+            line_number,
+            DiagnosticKind::StartRecord {
+                record: record.to_owned(),
+                problem,
+            },
+        ));
+    }
+
+    /// A key the record's class does not know.
+    pub(in crate::config) fn unknown_key(&mut self, section: &IniSection, entry: &IniEntry) {
+        self.diagnostics.push(Diagnostic::new(
+            entry.line_number,
+            DiagnosticKind::UnknownKey {
+                section: section.name.clone(),
+                key: entry.key.clone(),
+            },
+        ));
+    }
 }
 
 impl Display for StartProblem {
@@ -167,6 +211,15 @@ impl Display for StartProblem {
                 "has no room on its page; it shows on page {page} until Start is next edited \
                  (kept in the file)"
             ),
+            StartProblem::SecondAppIcon => {
+                write!(formatter, "is for an app an earlier app icon is for; {KEPT}")
+            }
+            StartProblem::AppIconWithoutApp => {
+                write!(formatter, "has no app: or path: target; {KEPT}")
+            }
+            StartProblem::AppIconWithoutIcon => {
+                write!(formatter, "has no icon Hexway can show; {KEPT}")
+            }
         }
     }
 }

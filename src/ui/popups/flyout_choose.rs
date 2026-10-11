@@ -55,6 +55,10 @@ impl WindowFlyout {
                 self.choose_form_row(index, None, None);
                 None
             }
+            FlyoutRow::Section { .. } => {
+                self.toggle_section(index);
+                None
+            }
             // Enter in the name field does what the form's own button does.
             FlyoutRow::Name { .. } => self.rows.iter().find_map(|row| match row {
                 FlyoutRow::Action {
@@ -64,7 +68,10 @@ impl WindowFlyout {
                 } => Some(FlyoutChoice::Action(*action)),
                 _ => None,
             }),
-            FlyoutRow::Heading { .. } | FlyoutRow::Note { .. } | FlyoutRow::Member { .. } => None,
+            FlyoutRow::Heading { .. }
+            | FlyoutRow::Note { .. }
+            | FlyoutRow::Member { .. }
+            | FlyoutRow::Miniature(_) => None,
         };
         outcome
     }

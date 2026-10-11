@@ -191,6 +191,15 @@ impl WindowFlyout {
             | FlyoutRow::Member { .. } => self
                 .draw_form_row(context, palette, index, bounds)
                 .map(|_| ()),
+            FlyoutRow::Section { count, open, .. } => {
+                self.draw_section(context, palette, (*count, *open), bounds)
+            }
+            FlyoutRow::Miniature(miniature) => super::card_miniature::draw_miniature(
+                context,
+                (palette, self.style),
+                bounds,
+                miniature,
+            ),
             FlyoutRow::App { .. } => self.draw_app_row(context, palette, head, row),
             FlyoutRow::NewWindow { .. } => {
                 let color = if marked {

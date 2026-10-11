@@ -1,6 +1,7 @@
 //! What a step of operations asks of the running app, decided from the
 //! operations alone. Start's own records (pages, folders, tiles, commands,
-//! routine steps) ask for nothing beyond Start's own refresh. Start's own
+//! routine steps) ask for nothing beyond Start's own refresh. The person's
+//! icons for apps ask the window lists to show their apps again. Start's own
 //! keys (the Quickbar and the layout lock) and routines, whose shortcuts the
 //! hotkeys follow, ask for the settings to be resolved again, in place: no
 //! bar moves and nothing closes. Anything else may move or restyle a bar, so
@@ -16,6 +17,8 @@ use crate::config::records::{RecordClass, record_class_of};
 pub enum SettingsEffect {
     /// Start's own refresh is all it takes.
     Nothing,
+    /// The window lists show their apps again, with the icons chosen now.
+    Icons,
     /// Resolve the settings again, in place.
     Resolve,
     /// Resolve the settings and put every bar right.
@@ -44,6 +47,7 @@ fn operation_effect(operation: &StoreOperation) -> SettingsEffect {
     };
     match record_class_of(section) {
         Some(RecordClass::Routine) => SettingsEffect::Resolve,
+        Some(RecordClass::AppIcon) => SettingsEffect::Icons,
         Some(
             RecordClass::Page
             | RecordClass::Folder

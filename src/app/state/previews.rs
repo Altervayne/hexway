@@ -36,6 +36,12 @@ pub(super) struct PreviewState {
     /// Windows whose thumbnail DWM refused while this surface is up: their
     /// cards show icons.
     pub(super) refused: Vec<u64>,
+    /// The bar and group button a file drag's rest opened this surface for,
+    /// and whether the drag has left both, so it closes when the wait ends.
+    pub(super) drag_rest: Option<(WindowHandle, u64)>,
+    pub(super) drag_left: bool,
+    /// The surface takes drags too while a drag's rest opened it.
+    pub(super) drop_target: Option<crate::platform::DropTargetRegistration>,
 }
 
 impl AppState {
@@ -67,6 +73,9 @@ impl AppState {
 
     /// The pointer over `bar` rests on `hovered`, or on no window button.
     pub(super) fn on_bar_hover(&mut self, bar: WindowHandle, hovered: Option<WindowButtonHit>) {
+        if self.merge_tip_shown() {
+            return;
+        }
         let instance = self.bars.iter().find(|instance| instance.handle == bar);
         let dragging = instance.is_some_and(|instance| instance.bar.is_dragging());
         let titles_drawn = instance.is_some_and(|instance| instance.bar.titles_drawn());
@@ -184,15 +193,50 @@ impl AppState {
         self.host.handle().stop_timer(PREVIEW_SHOW_TIMER);
     }
 
-    /// Stop a preview's waits and timers: what opens next starts fresh.
+    /// Stop a preview's waits and timers, and forget the drag's rest that
+    /// opened a picker: what opens next, or the surface closing by any path,
+    /// starts fresh.
     pub(super) fn end_preview_motion(&mut self) {
         let host = self.host.handle();
         for timer in [PREVIEW_SHOW_TIMER, PREVIEW_HIDE_TIMER, FLYOUT_MOTION_TIMER] {
             host.stop_timer(timer);
         }
-        let preview = &mut self.flyout.preview;
-        preview.pending = None;
-        preview.hide_armed = false;
-        preview.motion.hold();
+        self.flyout.preview.settle();
+    }
+}
+
+impl PreviewState {
+    /// Nothing waits, nothing moves, and no drag's rest holds the surface.
+    fn settle(&mut self) {
+        self.pending = None;
+        self.hide_armed = false;
+        self.motion.hold();
+        self.drag_rest = None;
+        self.drag_left = false;
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::PreviewState;
+    use crate::platform::WindowHandle;
+
+    #[test]
+    fn settling_forgets_the_drags_rest_and_every_wait() {
+        let bar = WindowHandle::for_test(0x40);
+        let mut preview = PreviewState {
+            pending: Some((bar, 3)),
+            hide_armed: true,
+            drag_rest: Some((bar, 3)),
+            drag_left: true,
+            ..PreviewState::default()
+        };
+        preview.settle();
+        assert!(preview.pending.is_none() && !preview.hide_armed);
+        assert!(preview.drag_rest.is_none() && !preview.drag_left);
     }
 }

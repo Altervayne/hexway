@@ -43,7 +43,9 @@ pub(in crate::app) fn refresh_of(
     let opened_from = match hit {
         WindowButtonHit::Slot(key)
         | WindowButtonHit::Child { slot: key, .. }
-        | WindowButtonHit::NewWindow(key) => Some(key),
+        | WindowButtonHit::NewWindow(key)
+        | WindowButtonHit::Expand(key)
+        | WindowButtonHit::ClosedMember { hive: key, .. } => Some(key),
         WindowButtonHit::Overflow => None,
     };
     let state = |key: Option<u64>| key.and_then(|key| slot_state(key).map(|state| (key, state)));

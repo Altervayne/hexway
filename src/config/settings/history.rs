@@ -259,6 +259,16 @@ impl<Label: StepLabel> History<Label> {
             .collect()
     }
 
+    /// Every picture a step still names, so none is moved aside while an
+    /// undo or a redo could bring its reference back.
+    pub fn held_image_names(&self) -> Vec<String> {
+        let mut names = Vec::new();
+        for change in self.undo.iter().chain(&self.redo).flat_map(|step| &step.changes) {
+            change.image_names(&mut names);
+        }
+        names
+    }
+
     /// Drop the oldest steps past the bounds.
     fn bound(&mut self) {
         while self.undo.len() > MAXIMUM_STEPS {
@@ -290,6 +300,31 @@ impl<Label: StepLabel> History<Label> {
 mod tests {
     use super::{Amended, Change, History, MAXIMUM_TEXT_BYTES, Step};
     use crate::config::settings::operation::RecordLines;
+
+    #[test]
+    fn a_picture_a_step_could_bring_back_is_held() {
+        let mut history: History = History::new();
+        let lines = vec![
+            "[tile.1]".to_owned(),
+            "icon = image:9f3c0a17e2b4d861.png".to_owned(),
+        ];
+        let removal = Change::Record {
+            section: "tile.1".to_owned(),
+            before: Some(RecordLines {
+                lines,
+                preceding: None,
+            }),
+            after: None,
+        };
+        history.record(Step {
+            label: "Remove".to_owned(),
+            changes: vec![removal],
+        });
+        assert_eq!(history.held_image_names(), ["9f3c0a17e2b4d861.png"]);
+        let undone = history.take_undo().expect("a step");
+        history.undone(undone);
+        assert_eq!(history.held_image_names(), ["9f3c0a17e2b4d861.png"]);
+    }
 
     fn step(label: &str) -> Step {
         Step {

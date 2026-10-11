@@ -9,7 +9,12 @@ use super::look_keys::{
     KEY_MOTION, KEY_PRESET, KEY_START_STYLE, KEY_THICKNESS, KEY_WIDTH, SECTION_COLORS,
     SECTION_LOOK, SECTION_START,
 };
+use super::colors::{KEY_OBJECT_COLORS, KEY_SURFACES, KEY_TEXT};
 use super::region_keys::{KEY_LANGUAGE, SECTION_REGION};
+use super::start_button::{
+    KEY_START_BUTTON, KEY_START_BUTTON_FOCUS, KEY_START_BUTTON_ICON, KEY_START_BUTTON_UNDERLINE,
+    KEY_START_BUTTON_ZOOM,
+};
 use super::status_keys::{KEY_SAMPLE_INTERVAL, KEY_SECONDS, SECTION_CLOCK, SECTION_MONITORING};
 use crate::config::screens::{KEY_HOTKEY_SCREEN, KEY_NEW_SCREENS, SECTION_SCREENS};
 use crate::config::hives::{
@@ -51,11 +56,19 @@ pub enum SettingKey {
     Language,
     NewScreens,
     HotkeyScreen,
+    StartButton,
+    StartButtonIcon,
+    StartButtonFocus,
+    StartButtonZoom,
+    StartButtonUnderline,
+    Surfaces,
+    Text,
+    ObjectColors,
 }
 
 impl SettingKey {
     /// Every key, for the locks `config.ini` sets.
-    pub const ALL: [SettingKey; 28] = [
+    pub const ALL: [SettingKey; 36] = [
         SettingKey::Preset,
         SettingKey::Form,
         SettingKey::BarStyle,
@@ -84,12 +97,23 @@ impl SettingKey {
         SettingKey::Language,
         SettingKey::NewScreens,
         SettingKey::HotkeyScreen,
+        SettingKey::StartButton,
+        SettingKey::StartButtonIcon,
+        SettingKey::StartButtonFocus,
+        SettingKey::StartButtonZoom,
+        SettingKey::StartButtonUnderline,
+        SettingKey::Surfaces,
+        SettingKey::Text,
+        SettingKey::ObjectColors,
     ];
 
     /// The section the key lives in.
     pub(in crate::config) fn section(self) -> &'static str {
         match self {
-            SettingKey::Accent => SECTION_COLORS,
+            SettingKey::Accent
+            | SettingKey::Surfaces
+            | SettingKey::Text
+            | SettingKey::ObjectColors => SECTION_COLORS,
             SettingKey::StartHotkey
             | SettingKey::StartLockLayout
             | SettingKey::StartBand
@@ -144,6 +168,14 @@ impl SettingKey {
             SettingKey::Language => KEY_LANGUAGE,
             SettingKey::NewScreens => KEY_NEW_SCREENS,
             SettingKey::HotkeyScreen => KEY_HOTKEY_SCREEN,
+            SettingKey::StartButton => KEY_START_BUTTON,
+            SettingKey::StartButtonIcon => KEY_START_BUTTON_ICON,
+            SettingKey::StartButtonFocus => KEY_START_BUTTON_FOCUS,
+            SettingKey::StartButtonZoom => KEY_START_BUTTON_ZOOM,
+            SettingKey::StartButtonUnderline => KEY_START_BUTTON_UNDERLINE,
+            SettingKey::Surfaces => KEY_SURFACES,
+            SettingKey::Text => KEY_TEXT,
+            SettingKey::ObjectColors => KEY_OBJECT_COLORS,
         }
     }
 }

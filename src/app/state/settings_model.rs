@@ -79,6 +79,8 @@ impl AppState {
             start_with_windows: self.starts_with_windows(),
             start_seed: store.start().shows_seed(),
             handover: self.handover_facts(),
+            user_presets: store.look().user_presets.clone(),
+            hives: self.hive_lines(),
             export_review: self.export_review(),
             import_preview: self.import_preview(),
         }

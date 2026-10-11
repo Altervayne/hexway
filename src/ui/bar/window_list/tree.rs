@@ -1,6 +1,6 @@
 //! A Wide bar's rows under an app's row: a window's title on a guide down the
 //! icon's column, the active window's row held, and "New window" as a plus
-//! and the words.
+//! and the words. A hive's member rows are drawn in `member_row`.
 
 // -- Crate Imports --
 use super::WindowChild;
@@ -25,6 +25,9 @@ pub(super) fn draw_child(
     child: &WindowChild,
     state: WidgetState,
 ) -> Result<(), RenderError> {
+    if let Some(member) = &child.member {
+        return super::member_row::draw_member_row(context, (element, container), look, (child, member), state);
+    }
     let palette = look.palette;
     let row = element.visual;
     let held = WidgetState {

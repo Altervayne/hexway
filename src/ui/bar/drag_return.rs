@@ -41,6 +41,7 @@ impl Bar {
         self.drag.order = original;
         self.drag.pressed = None;
         self.drag.returning = true;
+        self.drag.merge = None;
     }
 
     /// The flight home is over: the buttons rest in the base. Returns

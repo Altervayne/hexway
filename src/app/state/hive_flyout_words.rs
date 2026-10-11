@@ -11,6 +11,7 @@ pub(super) const CARD_DETAIL: TemplateKey<2> =
     TemplateKey::new("hive.card.detail", ["open", "mode"]);
 pub(super) const CARD_UNREADABLE: TextKey = TextKey::new("hive.card.unreadable");
 pub(super) const CARD_NOT_OPEN: TextKey = TextKey::new("hive.card.not_open");
+pub(super) const CARD_PICK: TextKey = TextKey::new("hive.card.pick");
 pub(super) const CARD_OTHER_DESKTOP: TextKey = TextKey::new("hive.card.other_desktop");
 pub(super) const CARD_ADMINISTRATOR: TextKey = TextKey::new("hive.card.administrator");
 pub(super) const CARD_LEAD: TextKey = TextKey::new("hive.card.lead");
@@ -47,3 +48,4 @@ pub(super) const CANCEL: TextKey = TextKey::new("common.cancel");
 
 // The naming popover.
 pub(super) const NAMING_DONE: TextKey = TextKey::new("hive.naming.done");
+pub(super) const NAMING_ICON: TextKey = TextKey::new("hive.naming.icon");

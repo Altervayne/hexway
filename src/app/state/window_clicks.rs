@@ -74,6 +74,18 @@ impl AppState {
                 return;
             }
             WindowButtonHit::Slot(key) => key,
+            WindowButtonHit::Expand(key) => {
+                self.toggle_hive_rows(key);
+                return;
+            }
+            WindowButtonHit::ClosedMember { hive, row } => {
+                self.on_member_row_click(hive, None, row);
+                return;
+            }
+            WindowButtonHit::Child { slot, window } if self.hive_of_key(slot).is_some() => {
+                self.on_member_row_click(slot, Some(window), 0);
+                return;
+            }
             WindowButtonHit::Child { slot, window } if input.button == ClickButton::Primary => {
                 self.on_window_row_click(bar, slot, window);
                 return;

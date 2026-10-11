@@ -51,6 +51,7 @@ fn a_hives_button_stays_fixed_and_a_drop_counts_only_the_windows_buttons() {
     let mut slots: Vec<WindowSlot> = (1..=4).map(|key| slot(key, "a")).collect();
     slots[0].hive = Some(HiveFace {
         monogram: "W".to_owned(),
+        glyph: None,
         color: None,
         segments: Vec::new(),
         count: None,

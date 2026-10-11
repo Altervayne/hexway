@@ -41,10 +41,12 @@ pub(super) fn finish_index(routine: &RoutineRecord) -> Option<usize> {
     routine.steps.iter().position(|step| step.id == *finish)
 }
 
-/// The written clauses, with paths' `%VAR%` expanded.
+/// The written clauses, with the `%VAR%` of paths and of the app id, which a
+/// setup file writes for a program in the profile folder, expanded.
 fn expanded(matcher: WindowMatcher) -> WindowMatcher {
     let expand = |path: Option<String>| path.map(|path| expand_environment_variables(&path));
     WindowMatcher {
+        app_user_model_id: expand(matcher.app_user_model_id),
         process_path: expand(matcher.process_path),
         explorer_folder: expand(matcher.explorer_folder),
         ..matcher
@@ -59,6 +61,7 @@ fn derived_identity(run: &Runnable, apps: &[InstalledApp]) -> DerivedIdentity {
             target: TileTarget::App(name),
             ..
         } => {
+            let name = &expand_environment_variables(name);
             let app = apps
                 .iter()
                 .find(|app| app.parsing_name.eq_ignore_ascii_case(name));
@@ -152,5 +155,31 @@ mod tests {
             derived_identity(&run, &[]).process_name.as_deref(),
             Some("conhost.exe")
         );
+    }
+
+    #[test]
+    fn a_written_app_id_path_and_folder_expand_as_an_imported_app_name_does() {
+        let Ok(profile) = std::env::var("USERPROFILE") else {
+            return;
+        };
+        let written = crate::config::WindowMatcher {
+            app_user_model_id: Some("%USERPROFILE%/Apps/x.exe".to_owned()),
+            process_path: Some("%USERPROFILE%/Apps/x.exe".to_owned()),
+            explorer_folder: Some("%USERPROFILE%/Docs".to_owned()),
+            ..Default::default()
+        };
+        let matcher = super::expanded(written);
+        let expected = format!("{profile}/Apps/x.exe");
+        assert_eq!(matcher.app_user_model_id.as_deref(), Some(expected.as_str()));
+        assert_eq!(matcher.process_path.as_deref(), Some(expected.as_str()));
+        assert_eq!(matcher.explorer_folder, Some(format!("{profile}/Docs")));
+        let apps = [InstalledApp {
+            display_name: "X".to_owned(),
+            parsing_name: expected.clone(),
+            app_user_model_id: None,
+            link_target: Some(expected.clone()),
+        }];
+        let app = derived_identity(&open(TileTarget::App("%USERPROFILE%/Apps/x.exe".to_owned())), &apps);
+        assert_eq!(app.image_path.as_deref(), Some(expected.as_str()));
     }
 }

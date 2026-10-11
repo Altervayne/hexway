@@ -80,7 +80,7 @@ pub(super) fn icon_fit(shape: IconShape) -> PictureFit {
 }
 
 /// The request for `name` decoded for a box `size` DIPs at `scale`.
-pub(super) fn picture_request(
+pub fn picture_request(
     name: &str,
     fit: PictureFit,
     size: (f32, f32),

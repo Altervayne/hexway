@@ -147,6 +147,7 @@ impl LayerPainter for BarPainter<'_> {
         let mut layers = self.bar.island_scene();
         let mut above = self.bar.veil_scene(self.palette).layers;
         above.extend(self.bar.list_scene(self.palette, self.scale));
+        above.extend(self.bar.underline_scene(self.palette, self.scale));
         above.extend(self.bar.drag_layers());
         above.retain(|layer| !self.bar.on_hidden_island(layer.bounds));
         layers.extend(above);

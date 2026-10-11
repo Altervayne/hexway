@@ -216,7 +216,7 @@ mod tests {
     fn the_band_start_shows_is_the_band_the_file_holds_after_every_commit_and_walk() {
         use crate::config::{ConfigFile, Step, StepDirection, plan_step, resolve};
         let shown = |store: &crate::config::SettingsStore| {
-            resolve(store.look(), &ConfigFile::default(), &[], |_, _, _| Ok(()))
+            resolve(store.look(), &ConfigFile::default(), &[], crate::config::ThemeRules::UNCHECKED)
                 .settings
                 .start_band
         };

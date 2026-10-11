@@ -50,6 +50,7 @@ impl AppState {
         }
         self.reconcile(ReconcileCause::SettingsChange);
         self.apply_language();
+        self.apply_start_picture();
         self.sync_hotkeys();
         self.read_motion_settings();
         self.refresh_settings_window();
@@ -243,5 +244,6 @@ impl AppState {
             Ok(()) => {}
             Err(error) => self.note_render_failure("frame draw failed", &error),
         }
+        self.follow_start_picture(index);
     }
 }

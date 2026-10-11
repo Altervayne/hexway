@@ -19,6 +19,10 @@ pub enum WindowButtonHit {
     Overflow,
     Child { slot: u64, window: isize },
     NewWindow(u64),
+    /// The cell that folds a hive's member rows out or back.
+    Expand(u64),
+    /// A closed member's row under its hive, by the row's key.
+    ClosedMember { hive: u64, row: u64 },
 }
 
 impl Bar {
@@ -31,7 +35,8 @@ impl Bar {
         self.window_list.offer(view, titles_drawn)
     }
 
-    /// The icons the list's buttons want, at the pixel size they draw at.
+    /// The icons the list's buttons and the Start button want, at the
+    /// pixel size they draw at.
     pub fn wanted_window_icons(&self, scale: DpiScale) -> Vec<IconRequest> {
         let cross = cross_frame(&self.spec).element_cross;
         let side = if self.spec.is_wide() || cross >= 32.0 {
@@ -56,7 +61,35 @@ impl Bar {
                 });
             }
         }
+        // A hive's member rows show their apps' icons at 16.
+        let row_pixels = scale.logical_to_physical(16.0).max(1) as u32;
+        let rows = self.window_list.shown().slots.iter().flat_map(|slot| &slot.children);
+        for of in rows.filter_map(|child| child.member.as_ref()?.icon.as_ref()) {
+            let key = icon_key(of, row_pixels);
+            if !wanted.iter().any(|request| request.key == key) {
+                wanted.push(IconRequest {
+                    key,
+                    of: of.clone(),
+                    pixels: row_pixels,
+                });
+            }
+        }
+        wanted.extend(self.wanted_start_picture(scale));
         wanted
+    }
+
+    /// The Start button's own picture as the last frame placed it, at
+    /// `scale`; none before the first frame.
+    pub fn wanted_start_picture(&self, scale: DpiScale) -> Option<IconRequest> {
+        let picture = self.start_picture.borrow();
+        let element = self
+            .layout
+            .elements
+            .iter()
+            .find(|element| element.kind == ModuleKind::StartButton)?;
+        picture
+            .as_ref()?
+            .request(&self.spec, (element.visual, element.compact), scale)
     }
 
     /// Whether the buttons draw their titles, as laid out last.
@@ -115,9 +148,30 @@ impl Bar {
                     slot: slot.key,
                     window,
                 },
+                None if child.member.is_some() => WindowButtonHit::ClosedMember {
+                    hive: slot.key,
+                    row: child.key,
+                },
                 None => WindowButtonHit::NewWindow(slot.key),
             },
             None => WindowButtonHit::Slot(item),
+        }
+    }
+
+    /// A click on a Wide bar's hive row at `position`: on its far cell, the
+    /// cell that folds its members out.
+    pub(super) fn expand_hit(&self, hit: WindowButtonHit, position: LogicalPoint) -> WindowButtonHit {
+        let WindowButtonHit::Slot(key) = hit else {
+            return hit;
+        };
+        let hive = self.window_list.slot(key).is_some_and(|slot| slot.hive.is_some());
+        let on_cell = self.window_elements().any(|element| {
+            element.path.item == key && super::hives::expand_cell(element.visual).contains(position)
+        });
+        if self.spec.is_wide() && hive && on_cell {
+            WindowButtonHit::Expand(key)
+        } else {
+            hit
         }
     }
 

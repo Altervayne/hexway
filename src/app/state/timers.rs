@@ -112,6 +112,11 @@ pub(super) const NOTICE_TIMER: TimerId = TimerId(27);
 pub(super) const KEEP_REVERT_TIMER: TimerId = TimerId(28);
 /// The one-shot end of Move bar's wait for a pickup.
 pub(super) const MOVE_BAR_TIMER: TimerId = TimerId(29);
+/// The one-shot second look at a hive's placed members.
+pub(super) const HIVE_SETTLE_TIMER: TimerId = TimerId(30);
+/// The one-shot end of a dragged button's rest over another or a hive.
+pub(super) const DRAG_MERGE_TIMER: TimerId = TimerId(31);
+pub(super) const DRAG_MERGE: Duration = Duration::from_millis(500);
 
 /// The local time as the bars read it.
 pub(super) fn clock_reading() -> ClockReading {
@@ -191,6 +196,10 @@ pub(super) enum TimerTick {
     KeepOrRevert,
     /// Move bar waited long enough for a pickup.
     MoveBar,
+    /// A hive's placed members are due a second look.
+    HiveSettle,
+    /// A dragged button rested long enough over another or a hive.
+    DragMerge,
     /// No timer of ours: an unknown id, or a tick on a window other than the
     /// host. It is ignored.
     Unrecognized,
@@ -232,6 +241,8 @@ pub(super) fn route_timer_tick(fired_on_host: bool, timer: TimerId) -> TimerTick
         NOTICE_TIMER => TimerTick::Notice,
         KEEP_REVERT_TIMER => TimerTick::KeepOrRevert,
         MOVE_BAR_TIMER => TimerTick::MoveBar,
+        HIVE_SETTLE_TIMER => TimerTick::HiveSettle,
+        DRAG_MERGE_TIMER => TimerTick::DragMerge,
         _ => TimerTick::Unrecognized,
     }
 }

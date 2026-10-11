@@ -1,16 +1,19 @@
 //! From a theme choice to a palette. Curated accents are exact; a custom accent
 //! derives its ramp, washes, glow, text-on-accent, and active line by fixed
-//! rules, after the guards. A seed the guards refuse is replaced by the
-//! Corridor value for that seed, and the refusal is returned.
+//! rules, after the guards. The surfaces and the text come from a family or a
+//! seed, clamped into their ranges at use. An accent the guards refuse on
+//! the surfaces it would be drawn on is replaced by the Corridor accent, and
+//! the refusal is returned.
 
 // -- Crate Imports --
 use super::color_math::{Rgb8, contrast_ratio};
-use super::guards::{ThemeRefusal, accent_refusal};
+use super::guards::{ThemeRefusal, accent_refusal_on};
 use super::palette::{
     ACCENT_GLOW_ALPHA, ACCENT_OPEN_ALPHA, ACCENT_WASH_ALPHA, ACCENT_WASH_STRONG_ALPHA,
     Palette, TEXT_SELECTION_ALPHA,
 };
 use super::presets::AccentPreset;
+use super::surfaces::{SurfaceChoice, with_surfaces};
 
 // Lightness steps of a derived accent ramp.
 const HOVER_LIGHTNESS_STEP: f32 = 0.08;
@@ -38,22 +41,48 @@ pub enum AccentChoice {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ThemeChoice {
     pub accent: AccentChoice,
+    pub surfaces: SurfaceChoice,
+    /// The primary text's seed; `None` keeps the kept text.
+    pub text: Option<Rgb8>,
+}
+
+impl ThemeChoice {
+    /// `accent` on the Warm surfaces with the kept text.
+    #[cfg(test)]
+    pub fn with_accent(accent: AccentChoice) -> ThemeChoice {
+        ThemeChoice {
+            accent,
+            surfaces: SurfaceChoice::default(),
+            text: None,
+        }
+    }
 }
 
 impl Palette {
     /// The palette for a choice, after the guards.
     pub fn resolve(choice: &ThemeChoice) -> (Palette, Vec<ThemeRefusal>) {
-        match choice.accent {
-            AccentChoice::Preset(preset) => (preset_palette(preset), Vec::new()),
-            AccentChoice::Custom(accent) => match accent_refusal(accent) {
-                Some(refusal) => (Palette::CORRIDOR, vec![refusal]),
-                None => (palette_with_accent(accent, None), Vec::new()),
-            },
+        let surfaces = with_surfaces(Palette::CORRIDOR, choice.surfaces, choice.text);
+        let (accent, ramp) = match choice.accent {
+            AccentChoice::Preset(preset) => {
+                let ramp = preset.ramp();
+                (ramp.base, ramp.exact_hover_and_pressed)
+            }
+            AccentChoice::Custom(accent) => (accent, None),
+        };
+        match accent_refusal_on(&surfaces, accent) {
+            Some(refusal) => {
+                let corridor = AccentPreset::Corridor.ramp();
+                let palette =
+                    palette_on(surfaces, corridor.base, corridor.exact_hover_and_pressed);
+                (palette, vec![refusal])
+            }
+            None => (palette_on(surfaces, accent, ramp), Vec::new()),
         }
     }
 }
 
 /// The palette of a curated accent.
+#[cfg(test)]
 pub(super) fn preset_palette(preset: AccentPreset) -> Palette {
     let ramp = preset.ramp();
     palette_with_accent(ramp.base, ramp.exact_hover_and_pressed)
@@ -61,8 +90,13 @@ pub(super) fn preset_palette(preset: AccentPreset) -> Palette {
 
 /// The Corridor surfaces and text with `accent` and everything derived from it.
 /// `exact_ramp` replaces the derived hover and pressed values when given.
+#[cfg(test)]
 pub(super) fn palette_with_accent(accent: Rgb8, exact_ramp: Option<(Rgb8, Rgb8)>) -> Palette {
-    let base = Palette::CORRIDOR;
+    palette_on(Palette::CORRIDOR, accent, exact_ramp)
+}
+
+/// `base`'s surfaces and text with `accent` and everything derived from it.
+pub(super) fn palette_on(base: Palette, accent: Rgb8, exact_ramp: Option<(Rgb8, Rgb8)>) -> Palette {
     let accent_hsl = accent.to_hsl();
     let (hover, pressed) = exact_ramp.unwrap_or_else(|| {
         (

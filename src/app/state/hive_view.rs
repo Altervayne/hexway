@@ -13,8 +13,8 @@ use super::hive_screens::HiveScreen;
 use super::hive_state::{expanded_path, hive_key};
 use super::hive_words::SUGGESTED_NAME;
 use crate::app::hives::binding::{BoundMembers, Candidate};
-use crate::config::{HiveRecord, capture_rect, choose_arrangement};
-use crate::ui::{HiveFace, HiveSegment, WindowSlot, hive_monograms};
+use crate::config::{HiveRecord, TileIcon, capture_rect, choose_arrangement};
+use crate::ui::{HiveFace, HiveSegment, IconOf, PictureFit, WindowSlot, hive_monograms};
 
 /// The most segments a button shows.
 const MOST_SEGMENTS: usize = 5;
@@ -122,9 +122,10 @@ impl AppState {
                 }
             })
             .collect();
+        let (icon, monogram, glyph) = hive_mark(hive, monogram);
         WindowSlot {
             key: hive_key(&hive.id),
-            icon: None,
+            icon,
             initial: monogram.chars().next().unwrap_or('H'),
             label: hive.name_or(self.catalog().text(SUGGESTED_NAME)).to_owned(),
             windows: open,
@@ -132,11 +133,13 @@ impl AppState {
             attention: false,
             hung: false,
             starting: landing.is_some(),
-            children: Vec::new(),
+            children: self.hive_member_rows(hive, candidates),
             hive_tab: None,
             own: false,
+            face: None,
             hive: Some(HiveFace {
                 monogram,
+                glyph,
                 color: hive.appearance.color.clone(),
                 segments,
                 count: (open > 0 && open < usable.len()).then_some((open, usable.len())),
@@ -194,5 +197,19 @@ impl AppState {
             !flags.maximized
                 && capture_rect(pixel_box(frame), pixel_box(screen.work_area)) != placement.rect
         })
+    }
+}
+
+/// A hive's mark: its own picture, as an icon to ask for, its own letters
+/// in place of the monogram, or its own glyph.
+fn hive_mark(hive: &HiveRecord, monogram: String) -> (Option<IconOf>, String, Option<String>) {
+    match &hive.appearance.icon {
+        Some(TileIcon::Image(name)) => {
+            let fit = PictureFit::Contain;
+            (Some(IconOf::AppPicture { name: name.clone(), fit }), monogram, None)
+        }
+        Some(TileIcon::Letters(letters)) => (None, letters.to_uppercase(), None),
+        Some(TileIcon::Glyph(token)) => (None, monogram, Some(token.clone())),
+        None => (None, monogram, None),
     }
 }

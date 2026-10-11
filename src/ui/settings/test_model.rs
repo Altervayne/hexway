@@ -21,9 +21,7 @@ pub(in crate::ui) fn model_with(config_file: &ConfigFile) -> SettingsModel {
         is_primary: true,
         bar: None,
     }];
-    let settings = resolve(&LookLayer::default(), config_file, &screens, |_, _, _| {
-        Ok(())
-    })
+    let settings = resolve(&LookLayer::default(), config_file, &screens, crate::config::ThemeRules::UNCHECKED)
     .settings;
     SettingsModel {
         settings,
@@ -36,6 +34,8 @@ pub(in crate::ui) fn model_with(config_file: &ConfigFile) -> SettingsModel {
         start_with_windows: Some(false),
         start_seed: true,
         handover: None,
+        user_presets: Vec::new(),
+        hives: Vec::new(),
         export_review: None,
         import_preview: None,
         hive_hotkeys: Vec::new(),

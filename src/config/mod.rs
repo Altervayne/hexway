@@ -17,9 +17,14 @@ mod decode;
 mod diagnostic;
 mod diagnostic_message;
 mod docking;
+mod environment;
 mod handover;
+mod held_images;
 mod hives;
+mod image_users;
 mod images;
+#[cfg(test)]
+mod image_reference_tests;
 mod ini;
 mod ini_section;
 mod line_kind;
@@ -35,6 +40,7 @@ mod scratch;
 mod screens;
 mod section_class;
 mod settings;
+mod settings_reload;
 mod start;
 mod state_file;
 mod trust;
@@ -51,22 +57,36 @@ pub(crate) use decode::split_text_lines;
 pub(crate) use line_kind::{LineKind, classify_line};
 pub use diagnostic::AccentRefusal;
 pub use docking::DockEdge;
+pub use environment::expand_environment_variables;
 pub use hives::{
     ArrangementUnreadable, CaptureContext, CapturedPlace, CapturedWindow, HiveMember, HiveMode, HiveRecord, NewHive,
-    PixelBox, SeenScreen, add_to_hive, capture_rect, choose_arrangement, create_hive, delete_hive,
-    remove_from_hive, save_arrangement, set_hive_look, utc_stamp,
+    PixelBox, SeenScreen, add_all_to_hive, capture_rect, choose_arrangement, create_hive, delete_hive,
+    remove_from_hive, save_arrangement, set_hive_lead, set_hive_look, set_hive_mode, utc_stamp,
 };
-pub use images::{default_images_folder, image_file, store_image};
+pub use held_images::{
+    ImageRestore, ImageSweep, KeepingRename, default_held_images_folder, remove_unused_images, restore_images,
+};
+pub use image_users::{image_places, used_image_names};
+pub use images::{
+    default_images_folder, image_file, image_names_in, image_reference, image_reference_text,
+    store_image,
+};
 use paths::{CONFIG_FILE_NAME, SETTINGS_FILE_NAME, hexway_folder};
 pub use paths::{default_config_path, default_settings_paths};
+pub use settings_reload::settings_changed_on_disk;
 pub use look::{
     AccentSeed, BandEntry, BarForm, BarStyle, BarWidth, CuratedAccent, Detail, Details, LookPreset,
-    LanguageSetting, MotionSetting, SettingKey,
+    LanguageSetting, MotionSetting, SettingKey, StartButtonLook, StartButtonMode,
+    HexColour, SurfaceFamilyToken, SurfaceSetting, UserPreset, delete_preset, preset_entries,
+    rename_preset, save_preset, with_object_colour,
 };
 pub use resolve::{
     BarContext, EffectiveBar, EffectiveLook, EffectiveSettings, NetFacts, Resolved, ScreenFacts,
     StartNet, StartReach, kept_bar_message, profile_modules, resolve_with, start_reach,
 };
+pub use resolve::{ClampedSeed, ThemeGround, ThemeRules};
+#[cfg(test)]
+pub use resolve::RefusedAccent;
 pub use screens::{
     BarEdit, BarKey, BarKeys, BarModule, BarModules, BarProfile, BarRecord, BarTarget,
     BarVisibility, HiddenLook, IslandsReveal, PopOutSettings,
@@ -88,6 +108,7 @@ pub use start::{
     split_arguments, trust_fingerprints,
 };
 pub use start::{Anchor, LayoutNotice, cell_at, first_free, kept_inside, make_room, on_grid};
+pub use start::{AppIcon, AppIconTarget, app_icon_for};
 pub use start::{
     ArrangeRefusal, BandChange, CellPlacement, ChordConcern, CommandLine, CommandRecord, DefaultName, Direction,
     EditLabel, EditSaid, Frame, GRID_COLUMNS, GRID_ROWS, ItemName,
@@ -238,51 +259,6 @@ pub fn load_settings(paths: Option<&SettingsPaths>) -> SettingsSession {
         }
         Err(undecodable) => failed_to_load(&undecodable),
     }
-}
-
-/// Bring the session up to date with `settings.ini` as it is on disk now,
-/// reporting the problems of a file that reloads.
-pub fn settings_changed_on_disk(
-    session: &mut SettingsSession,
-    bytes: Option<Vec<u8>>,
-) -> DiskChange {
-    let mut diagnostics = Vec::new();
-    let change = session.changed_on_disk(bytes, &mut diagnostics);
-    if let DiskChange::Unreadable { reason } = &change {
-        eprintln!(
-            "hexway: settings.ini changed outside Hexway and now {reason}; it cannot be read, \
-             so Hexway keeps the settings it read before and does not save over it"
-        );
-    }
-    if let DiskChange::Reloaded {
-        committed,
-        dropped_edits,
-        ..
-    } = &change
-    {
-        let replay = if committed.snapshot.is_some() {
-            ", then saved your change on top"
-        } else {
-            ""
-        };
-        eprintln!("hexway: settings.ini changed outside Hexway; reloaded it{replay}");
-        print_report(SETTINGS_FILE_NAME, FilePolicy::SettingsFile, diagnostics);
-        let emptied = dropped_edits
-            .iter()
-            .filter(|(_, refused)| *refused == EditRefused::FileEmptied)
-            .count();
-        if emptied > 0 {
-            let refused = EditRefused::FileEmptied;
-            eprintln!("hexway: {emptied} unsaved change(s) were not kept: {refused}");
-        }
-        for (operation, refused) in dropped_edits {
-            if *refused != EditRefused::FileEmptied {
-                let subject = operation.subject();
-                eprintln!("hexway: the change to {subject} was not kept: {refused}");
-            }
-        }
-    }
-    change
 }
 
 /// Print one file's report.
@@ -454,9 +430,7 @@ mod tests {
                 bar: None,
             }],
         ] {
-            super::resolve(session.store().look(), &config_file, &screens, |_, _, _| {
-                Ok(())
-            });
+            super::resolve(session.store().look(), &config_file, &screens, crate::config::ThemeRules::UNCHECKED);
         }
         assert!(matches!(
             super::settings_changed_on_disk(&mut session, Some(bytes.clone())),

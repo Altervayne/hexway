@@ -6,14 +6,14 @@
 
 // -- Crate Imports --
 use super::flyout::WindowFlyout;
-use super::form_input::{mode_halves, swatch_boxes};
+use super::form_input::{mode_halves, more_box, swatch_boxes};
 use super::rows::FlyoutRow;
 use crate::render::theme::{Palette, label_colour_on, object_colour};
 use crate::render::{
     Error as RenderError, Fill, LogicalRect, RenderContext, Shape, ShapeAxis, TextAlignment,
     TextStyle,
 };
-use crate::ui::copy::{MODE_ON_TOP, MODE_ONLY_THIS};
+use crate::ui::copy::{FEWER_COLOURS, MODE_ON_TOP, MODE_ONLY_THIS, MORE_COLOURS};
 
 impl WindowFlyout {
     /// A form row in its box. Returns false for a row of another kind.
@@ -59,8 +59,22 @@ impl WindowFlyout {
                 self.draw_name_field(context, palette, bounds, text, *fresh)?
             }
             FlyoutRow::Check { .. } => self.draw_check_row(context, palette, index, bounds)?,
-            FlyoutRow::Swatches { colors, chosen } => {
-                for (at, (swatch, name)) in swatch_boxes(bounds, colors.len())
+            FlyoutRow::Swatches {
+                colors,
+                chosen,
+                more,
+            } => {
+                if let Some(cell) = more_box(bounds, colors.len(), *more) {
+                    let words = if *more == Some(true) { FEWER_COLOURS } else { MORE_COLOURS };
+                    context.draw_text(
+                        self.catalog.text(words),
+                        TextStyle::Caption,
+                        cell,
+                        palette.text_secondary,
+                        TextAlignment::Leading,
+                    )?;
+                }
+                for (at, (swatch, name)) in swatch_boxes(bounds, colors.len(), *more)
                     .into_iter()
                     .zip(colors)
                     .enumerate()

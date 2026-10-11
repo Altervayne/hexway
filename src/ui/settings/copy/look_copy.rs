@@ -4,9 +4,9 @@
 use super::row_copy::{GROUP_RESET, RESET_PAGE_HELP, RowCopy, copy};
 use crate::locale::TextKey;
 
-const GROUP_PRESETS: TextKey = TextKey::new("settings.group.presets");
+pub const GROUP_PRESETS: TextKey = TextKey::new("settings.group.presets");
 const GROUP_LOOK: TextKey = TextKey::new("settings.group.look");
-const GROUP_COLOUR: TextKey = TextKey::new("settings.group.colour");
+pub const GROUP_COLOUR: TextKey = TextKey::new("settings.group.colour");
 const GROUP_SIZE: TextKey = TextKey::new("settings.group.size");
 const GROUP_MOTION: TextKey = TextKey::new("settings.group.motion");
 const GROUP_WINDOW_LIST: TextKey = TextKey::new("settings.group.window_list");

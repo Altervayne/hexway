@@ -71,6 +71,12 @@ impl WindowHandle {
         Self { window }
     }
 
+    /// A token for tests of the layers above, naming no real window.
+    #[cfg(test)]
+    pub fn for_test(bits: isize) -> WindowHandle {
+        Self::from_raw(HWND(bits as *mut core::ffi::c_void))
+    }
+
     /// The underlying `HWND`. Restricted to the crate so only the `render`
     /// boundary (to bind a composition target) and `platform` itself call it.
     pub(crate) fn hwnd(self) -> HWND {

@@ -1,39 +1,42 @@
 //! The naming popover: a hive's name, colour and mode, over its button. It
 //! opens on a hive just made, which Esc and Done both keep (Esc with the
-//! name it was made with), and from "Edit hive...", where Esc changes
-//! nothing. Done saves what it shows as one step of the bar's history; a
+//! name it was made with); "Edit hive..." opens the hive editor in Settings
+//! instead. Done saves what it shows as one step of the bar's history; a
 //! hive that follows the default mode keeps following it unless the person
-//! picks the other one.
+//! picks the other one. "Icon..." saves what it shows too, then the hive's
+//! icon is picked in Start, as a later step.
 
 // -- Crate Imports --
 use super::AppState;
-use super::hive_flyout_words::NAMING_DONE;
+use super::hive_flyout_words::{NAMING_DONE, NAMING_ICON};
 use super::hive_state::hive_key;
 use super::hive_words::SUGGESTED_NAME;
 use crate::config::{HiveMode, HiveRecord};
 use crate::platform::WindowHandle;
 use crate::render::theme::OBJECT_COLOURS;
-use crate::ui::{FlyoutKind, FlyoutRow, MenuAction, WindowButtonHit, WindowFlyout};
-
-/// How many colours the popover offers.
-const COLOURS_OFFERED: usize = 6;
+use crate::ui::{FIRST_COLOURS, FlyoutKind, FlyoutRow, MenuAction, WindowButtonHit, WindowFlyout};
 
 impl AppState {
     /// Open the naming popover over `hive`'s button on `bar`; `made` says the
     /// hive was just made, so its name shows selected for typing over.
     pub(super) fn open_naming_popover(&mut self, bar: WindowHandle, hive: &HiveRecord, made: bool) {
+        // The hive's own colour first, then Hexway's, then the person's own;
+        // the first six show until "More" opens the rest.
         let mut colors: Vec<String> = Vec::new();
-        if let Some(color) = &hive.appearance.color {
-            colors.push(color.clone());
-        }
-        for (name, _) in OBJECT_COLOURS {
-            if colors.len() == COLOURS_OFFERED {
-                break;
+        let own = self.settings.effective.look.object_colors.iter().map(|colour| colour.canonical_text());
+        let offered = hive
+            .appearance
+            .color
+            .clone()
+            .into_iter()
+            .chain(OBJECT_COLOURS.iter().map(|(name, _)| (*name).to_owned()))
+            .chain(own);
+        for color in offered {
+            if !colors.iter().any(|kept| kept.eq_ignore_ascii_case(&color)) {
+                colors.push(color);
             }
-            if !colors.iter().any(|color| color.eq_ignore_ascii_case(name)) {
-                colors.push((*name).to_owned());
-            }
         }
+        let more = (colors.len() > FIRST_COLOURS).then_some(false);
         let mode = hive.mode_or(self.settings.effective.hives.default_mode);
         let rows = vec![
             FlyoutRow::Name {
@@ -43,15 +46,23 @@ impl AppState {
             FlyoutRow::Swatches {
                 chosen: hive.appearance.color.is_some().then_some(0),
                 colors,
+                more,
             },
             FlyoutRow::Mode {
                 only_this: mode == HiveMode::OnlyThis,
             },
             FlyoutRow::Action {
+                action: MenuAction::HiveIcon,
+                label: self.catalog().text(NAMING_ICON).to_owned(),
+                note: None,
+                separated: true,
+                confirm: None,
+            },
+            FlyoutRow::Action {
                 action: MenuAction::Done,
                 label: self.catalog().text(NAMING_DONE).to_owned(),
                 note: None,
-                separated: true,
+                separated: false,
                 confirm: None,
             },
         ];

@@ -157,13 +157,23 @@ pub(in crate::app) fn work_of(
         } => ImageryWork::Picture {
             path: image_file(images_folder?, name)?,
             size: (*width, *height),
-            fit: match fit {
-                ShownFit::Contain => PictureFit::Contain,
-                ShownFit::Cover { focus, zoom } => PictureFit::Cover {
-                    focus: (f32::from(focus.0) / 100.0, f32::from(focus.1) / 100.0),
-                    zoom: f32::from(*zoom) / 100.0,
-                },
-            },
+            fit: picture_fit(*fit),
+        },
+        IconOf::AppPicture { name, fit } => ImageryWork::Picture {
+            path: image_file(images_folder?, name)?,
+            size: (pixels, pixels),
+            fit: picture_fit(*fit),
         },
     })
+}
+
+/// How a picture covers its box, in the codec's terms.
+fn picture_fit(fit: ShownFit) -> PictureFit {
+    match fit {
+        ShownFit::Contain => PictureFit::Contain,
+        ShownFit::Cover { focus, zoom } => PictureFit::Cover {
+            focus: (f32::from(focus.0) / 100.0, f32::from(focus.1) / 100.0),
+            zoom: f32::from(zoom) / 100.0,
+        },
+    }
 }

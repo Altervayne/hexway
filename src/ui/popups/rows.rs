@@ -37,6 +37,8 @@ pub enum MenuAction {
     PinToBar,
     UnpinFromBar,
     PinToStart,
+    /// The icon Hexway shows for the app, wherever it shows it.
+    AppIcon,
     CloseWindow,
     /// Asks first when it would close two or more windows.
     CloseAll,
@@ -47,6 +49,7 @@ pub enum MenuAction {
     SaveArrangement,
     EditHive,
     DeleteHive,
+    HiveIcon,
     /// A window's menu: make a hive of it, or of the windows the capture
     /// panel ticks; add the window the menu showed (`window`, by handle bits,
     /// of the process `process`) to the hive whose button key is `hive`, or
@@ -64,13 +67,15 @@ pub enum MenuAction {
         process: u32,
     },
     /// A hive card's: open the installed app of the closed member whose key
-    /// within the hive is this.
+    /// within the hive is this, or pick the window a guessed one is.
     OpenMember(u64),
-    /// The bar's menu: Task Manager, Hexway's settings, and moving the bar
-    /// to another edge by dragging it.
+    PickMember(u64),
+    /// The bar's menu: Task Manager, Hexway's settings, moving the bar.
     OpenTaskManager,
     OpenHexwaySettings,
     MoveBar,
+    /// A hive of every window on the bar's screen.
+    HiveAllOnScreen,
     /// The capture panel's and the naming popover's own buttons.
     CreateHive,
     Done,
@@ -131,10 +136,13 @@ pub enum FlyoutRow {
         ticked: bool,
         reason: Option<String>,
     },
-    /// Object colours to choose from, by name, and the one chosen.
+    /// Object colours to choose from, by name, and the one chosen; `more`
+    /// is whether every colour shows, `None` when there are no more than
+    /// fit at first.
     Swatches {
         colors: Vec<String>,
         chosen: Option<usize>,
+        more: Option<bool>,
     },
     /// "Minimizes others" or "On top".
     Mode { only_this: bool },
@@ -148,6 +156,11 @@ pub enum FlyoutRow {
         open: bool,
         note: Option<String>,
     },
+    /// A hive's screens and its members' zones, on its card.
+    Miniature(super::card_miniature::CardMiniature),
+    /// The capture panel's windows on other screens, `count` of them: open,
+    /// their rows follow it; folded, they wait in `folded`.
+    Section { count: usize, open: bool, folded: Vec<FlyoutRow> },
 }
 
 impl FlyoutRow {
@@ -181,6 +194,7 @@ impl FlyoutRow {
                 | FlyoutRow::Heading { .. }
                 | FlyoutRow::Note { .. }
                 | FlyoutRow::Member { .. }
+                | FlyoutRow::Miniature(_)
                 | FlyoutRow::Check {
                     reason: Some(_),
                     ..
@@ -191,7 +205,10 @@ impl FlyoutRow {
     pub(super) fn scrolls(&self) -> bool {
         matches!(
             self,
-            FlyoutRow::Window { .. } | FlyoutRow::App { .. } | FlyoutRow::Check { .. }
+            FlyoutRow::Window { .. }
+                | FlyoutRow::App { .. }
+                | FlyoutRow::Check { .. }
+                | FlyoutRow::Section { .. }
         )
     }
 
@@ -211,11 +228,13 @@ impl FlyoutRow {
                     height + if confirming { CONFIRM_EXTRA } else { 0.0 },
                 )
             }
-            FlyoutRow::Heading { .. } | FlyoutRow::Name { .. } | FlyoutRow::Swatches { .. } => {
-                (0.0, FORM_ROW)
+            FlyoutRow::Swatches { colors, more, .. } => {
+                (0.0, super::form_input::swatches_height(colors.len(), *more))
             }
+            FlyoutRow::Heading { .. } | FlyoutRow::Name { .. } => (0.0, FORM_ROW),
             FlyoutRow::Check { .. } => (0.0, CHECK_ROW),
             FlyoutRow::Note { .. } | FlyoutRow::Member { .. } => (0.0, LINE_ROW),
+            FlyoutRow::Miniature(_) => (0.0, super::card_miniature::MINIATURE_ROW),
             _ => (0.0, ROW),
         }
     }

@@ -94,10 +94,18 @@ impl AppState {
         let slot = match hit {
             WindowButtonHit::Slot(key)
             | WindowButtonHit::Child { slot: key, .. }
-            | WindowButtonHit::NewWindow(key) => self.slot_on(bar, key),
+            | WindowButtonHit::NewWindow(key)
+            | WindowButtonHit::Expand(key)
+            | WindowButtonHit::ClosedMember { hive: key, .. } => self.slot_on(bar, key),
             WindowButtonHit::Overflow => None,
         };
+        let picking = self.flyout.flyout.as_ref().and_then(|flyout| flyout.picking());
+        let picking = picking.map(|(hive, member)| (hive.to_owned(), member.to_owned()));
         match choice {
+            FlyoutChoice::Window(id) if picking.is_some() => {
+                let (hive, member) = picking.unwrap_or_default();
+                self.on_member_picked(&hive, &member, id as isize);
+            }
             FlyoutChoice::Window(id) => {
                 if self.shown_window(id).is_some() {
                     self.activate_window(id as isize, slot.as_ref().map(|slot| slot.key));
@@ -178,6 +186,10 @@ impl AppState {
             MenuAction::PinToStart => {
                 self.close_flyout(true);
                 self.pin_slot_to_start(slot);
+            }
+            MenuAction::AppIcon => {
+                self.close_flyout(false);
+                self.pick_slot_app_icon(slot);
             }
             MenuAction::CloseWindow | MenuAction::CloseAll => {
                 let windows = self.flyout.captured.to_close(ForeignWindow::is_alive);

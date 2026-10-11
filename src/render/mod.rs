@@ -29,6 +29,7 @@ mod surface;
 mod text;
 mod text_format;
 mod text_style;
+mod viewport;
 pub mod theme;
 
 // Re-exported render API consumed by `app` and the bar drawing in `ui`.

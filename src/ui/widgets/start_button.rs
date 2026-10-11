@@ -6,7 +6,7 @@
 //! the mark says how many windows want attention with no button on any bar.
 
 // -- Std Imports --
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 // -- Crate Imports --
@@ -18,6 +18,7 @@ use crate::render::{
     TextStyle,
 };
 use crate::ui::bar::WidgetFrame;
+use super::start_picture::{StartPicture, draw_start_picture};
 use crate::ui::glyphs::{MarkLook, draw_mark, mark_width};
 use crate::ui::widget::{Widget, WidgetAction};
 
@@ -64,11 +65,16 @@ pub(in crate::ui) fn mark_center(
 pub(in crate::ui) struct StartButton {
     /// Windows that want attention with no button on any bar.
     attention: Rc<Cell<usize>>,
+    /// The person's own picture in place of the mark.
+    picture: Rc<RefCell<Option<StartPicture>>>,
 }
 
 impl StartButton {
-    pub(in crate::ui) fn new(attention: Rc<Cell<usize>>) -> StartButton {
-        StartButton { attention }
+    pub(in crate::ui) fn new(
+        attention: Rc<Cell<usize>>,
+        picture: Rc<RefCell<Option<StartPicture>>>,
+    ) -> StartButton {
+        StartButton { attention, picture }
     }
 }
 
@@ -114,7 +120,19 @@ impl Widget for StartButton {
             context.fill_shape(&shape, Fill::Solid(palette.surface_raised))?;
             context.outline_shape(&shape, palette.stroke_subtle)?;
         }
-        draw_mark(context, center, look, palette)?;
+        let pictured = match self.picture.borrow().as_ref() {
+            Some(picture) => draw_start_picture(
+                context,
+                (spec, palette),
+                picture,
+                (bounds, frame.compact, frame.state.open),
+                center,
+            )?,
+            None => false,
+        };
+        if !pictured {
+            draw_mark(context, center, look, palette)?;
+        }
         draw_attention_count(
             context,
             self.attention.get(),

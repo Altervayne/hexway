@@ -13,13 +13,14 @@ mod fit;
 mod freeze;
 mod icon_box;
 mod marks;
+mod member_row;
 mod placement;
 mod tree;
 
 // -- Crate Imports --
 use crate::config::WindowButtons;
 use crate::ui::bar::hives::HiveFace;
-use crate::ui::start::IconOf;
+use crate::ui::start::{IconOf, TileGlyph};
 
 pub(super) use button::{ButtonContent, draw_window_button};
 pub(super) use fit::FitMode;
@@ -66,17 +67,48 @@ pub struct WindowSlot {
     pub hive_tab: Option<String>,
     /// One of Hexway's own windows: the mark stands in for its icon.
     pub own: bool,
+    /// The glyph or letters the person chose for its app, in place of its
+    /// icon.
+    pub face: Option<SlotFace>,
 }
 
-/// A row under an app's row on a Wide bar.
+/// A glyph or letters standing for an app on its button.
+#[derive(Clone, Copy, Debug)]
+pub struct SlotFace(pub TileGlyph);
+
+// Glyphs are statics: two faces show the same glyph when it is the same one.
+impl PartialEq for SlotFace {
+    fn eq(&self, other: &SlotFace) -> bool {
+        match (self.0, other.0) {
+            (TileGlyph::Glyph(one), TileGlyph::Glyph(two)) => std::ptr::eq(one, two),
+            (one, two) => one == two,
+        }
+    }
+}
+
+impl Eq for SlotFace {}
+
+/// A row under an app's or a hive's row on a Wide bar.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WindowChild {
     /// Stable while the row lives, and never a slot's key.
     pub key: u64,
-    /// The window it stands for, by its handle bits; `None` for "New window".
+    /// The window it stands for, by its handle bits; `None` for "New window"
+    /// or a closed member.
     pub window: Option<isize>,
     pub title: String,
     pub active: bool,
+    /// What a hive member's row shows besides its title.
+    pub member: Option<MemberRow>,
+}
+
+/// A hive member's row: its icon and its hive's colour, the rail down the
+/// group.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MemberRow {
+    pub icon: Option<IconOf>,
+    pub initial: char,
+    pub color: Option<String>,
 }
 
 /// Everything the bar shows of the window list.

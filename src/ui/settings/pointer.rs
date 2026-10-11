@@ -49,7 +49,9 @@ impl SettingsView {
             StartPointerEvent::CaptureLost => {
                 self.band_drag = None;
                 let changed = self.pressed.take().is_some();
-                SettingsOutcome::redraw(changed)
+                self.seed_cancel()
+                    .or_else(|| self.crop_cancel())
+                    .unwrap_or(SettingsOutcome::redraw(changed))
             }
             _ => SettingsOutcome::unchanged(),
         }
@@ -83,6 +85,12 @@ impl SettingsView {
                 .clamp(0.0, limit)
                 .round();
             return SettingsOutcome::redraw(true);
+        }
+        if self.colours.drag.is_some() {
+            return self.seed_follow(position).unwrap_or(SettingsOutcome::unchanged());
+        }
+        if self.colours.start_button.drag.is_some() {
+            return self.crop_follow(position).unwrap_or(SettingsOutcome::unchanged());
         }
         if let Some(drag) = self.band_drag.as_mut() {
             drag.y = position.y;
@@ -119,6 +127,14 @@ impl SettingsView {
         if self.band_menu && !matches!(target, Some(Target::BandAdd | Target::BandChoice(_) | Target::BandPath(_))) {
             self.band_menu = false;
         }
+        if applied.is_none() {
+            if let Some(outcome) = self
+                .seed_press(target, position)
+                .or_else(|| self.crop_press(target, position))
+            {
+                return outcome;
+            }
+        }
         match applied {
             Some(outcome) => outcome,
             None => SettingsOutcome::redraw(true),
@@ -127,6 +143,9 @@ impl SettingsView {
 
     fn pointer_released(&mut self, position: LogicalPoint, now: Instant) -> SettingsOutcome {
         let pressed = self.pressed.take();
+        if let Some(outcome) = self.seed_release().or_else(|| self.crop_release()) {
+            return outcome;
+        }
         if let Some(drag) = self.band_drag.take() {
             if drag.lifted {
                 return self.drop_band_chip(drag);

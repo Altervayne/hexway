@@ -12,6 +12,9 @@ impl AppState {
     /// Carry out a setup action from the settings window; others are not
     /// this file's.
     pub(in crate::app::state) fn act_on_setup_action(&mut self, action: SettingsAction) {
+        if self.act_on_colour_action(&action) {
+            return;
+        }
         match action {
             SettingsAction::AddPathToBand(kind) => {
                 self.pick_path_for(PathUse::Quickbar { from_start: false }, kind);
@@ -54,6 +57,12 @@ impl AppState {
             SettingsAction::ImportPagesReplace(replace) => self.set_import_mode(replace),
             SettingsAction::ConfirmImport => self.confirm_import(),
             SettingsAction::CancelImport => self.cancel_import(),
+            SettingsAction::RemoveUnusedPictures => self.remove_unused_pictures(),
+            SettingsAction::RestorePictures => self.restore_pictures(),
+            SettingsAction::Hive(action) => self.act_on_hive_editor(action),
+            SettingsAction::PickStartButtonPicture => {
+                self.pick_path_for(PathUse::StartButtonPicture, crate::ui::PathKind::File)
+            }
             SettingsAction::Browse { row, kind } => {
                 self.pick_path_for(PathUse::EditorField(row), kind)
             }

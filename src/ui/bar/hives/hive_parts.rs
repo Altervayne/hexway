@@ -8,12 +8,17 @@ use super::HiveFace;
 use crate::config::DockEdge;
 use crate::render::theme::{Palette, label_colour_on, object_colour, object_tint};
 use crate::render::{
-    Color, Error as RenderError, Fill, LogicalRect, RenderContext, Shape, ShapeAxis, TextAlignment,
-    TextStyle,
+    Color, Error as RenderError, Fill, Glyph, GlyphFinish, LogicalRect, RenderContext, Shape,
+    ShapeAxis, TextAlignment, TextStyle,
 };
 use crate::ui::bar::spec::BarLook;
+use crate::ui::glyphs::glyph_tokens::glyph_for_token;
+use crate::ui::glyphs::glyph_tools::{CHEVRON_DOWN, CHEVRON_UP};
 use crate::ui::bar::window_list::WindowSlot;
 use crate::ui::copy::{HIVE_ACTIVE, HIVE_ALL_OPEN, HIVE_NONE_OPEN, HIVE_OPEN_OF};
+
+/// The side of the cell that folds a hive's member rows out.
+const EXPAND_SIDE: f32 = 24.0;
 
 /// The tab's length along the far edge, and its thickness.
 const TAB_LENGTH: f32 = 20.0;
@@ -52,7 +57,7 @@ pub(super) fn draw_mark(
     context: &mut RenderContext<'_>,
     center: (f32, f32),
     size: (f32, f32),
-    monogram: &str,
+    (monogram, glyph): (&str, Option<&Glyph>),
     colours: &MarkColours,
 ) -> Result<(), RenderError> {
     let bounds = LogicalRect {
@@ -68,6 +73,16 @@ pub(super) fn draw_mark(
     };
     context.fill_shape(&hexagon, Fill::Solid(colours.fill))?;
     context.outline_shape(&hexagon, colours.tint)?;
+    if let Some(glyph) = glyph {
+        let inset = (size.1 * 0.2).round();
+        let glyph_box = LogicalRect {
+            left: (center.0 - size.1 / 2.0 + inset).round(),
+            top: bounds.top + inset,
+            right: (center.0 + size.1 / 2.0 - inset).round(),
+            bottom: bounds.bottom - inset,
+        };
+        return context.stroke_glyph(glyph, glyph_box, colours.ink, GlyphFinish::Round);
+    }
     context.draw_text(
         monogram,
         TextStyle::Label,
@@ -125,7 +140,7 @@ pub(in crate::ui::bar) fn tab_rect(plate: LogicalRect, edge: DockEdge) -> Logica
 }
 
 /// The "3/4" pill in the far-side corner at the end of the bar, inset 1.
-pub(super) fn draw_count(
+pub(in crate::ui::bar) fn draw_count(
     context: &mut RenderContext<'_>,
     plate: LogicalRect,
     edge: DockEdge,
@@ -160,8 +175,21 @@ pub(super) fn draw_count(
     )
 }
 
+/// The cell at a Wide bar's hive row's far end that folds its member rows
+/// out and back.
+pub(in crate::ui::bar) fn expand_cell(row: LogicalRect) -> LogicalRect {
+    let left = row.right - 3.0 - 4.0 - EXPAND_SIDE;
+    LogicalRect {
+        left,
+        top: row.top + 6.0,
+        right: left + EXPAND_SIDE,
+        bottom: row.top + 6.0 + EXPAND_SIDE,
+    }
+}
+
 /// A Wide bar's hive row: a rail of its tint on the far edge, the mark at
-/// 12, the name, and how many of its windows are open.
+/// 12, the name, how many of its windows are open, and the cell that folds
+/// its members out.
 pub(super) fn draw_hive_row(
     context: &mut RenderContext<'_>,
     row: LogicalRect,
@@ -177,7 +205,7 @@ pub(super) fn draw_hive_row(
         context,
         (row.left + 12.0 + 12.0, middle),
         (24.0, 20.0),
-        &face.monogram,
+        (&face.monogram, face.glyph.as_deref().and_then(glyph_for_token)),
         colours,
     )?;
     context.fill_rect(
@@ -197,9 +225,23 @@ pub(super) fn draw_hive_row(
         .measure_text(&status, TextStyle::Caption)
         .width
         .ceil();
+    let cell = expand_cell(row);
+    let expandable = !face.segments.is_empty();
+    let status_end = if expandable { cell.left - 8.0 } else { row.right - 8.0 };
+    if expandable {
+        let chevron = if slot.children.is_empty() { &CHEVRON_DOWN } else { &CHEVRON_UP };
+        let glyph = LogicalRect {
+            left: cell.left + 6.0,
+            top: cell.top + 6.0,
+            right: cell.right - 6.0,
+            bottom: cell.bottom - 6.0,
+        };
+        let finish = if look.spec.is_console() { GlyphFinish::Square } else { GlyphFinish::Round };
+        context.stroke_glyph(chevron, glyph, palette.text_secondary, finish)?;
+    }
     let status_rect = LogicalRect {
-        left: row.right - 8.0 - status_width,
-        right: row.right - 8.0,
+        left: status_end - status_width,
+        right: status_end,
         ..row
     };
     context.draw_text(

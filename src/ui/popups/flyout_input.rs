@@ -110,6 +110,15 @@ impl WindowFlyout {
         }
     }
 
+    /// The window whose row or card lies under `position`, by its id.
+    pub fn window_at(&self, position: LogicalPoint) -> Option<u64> {
+        let (index, _) = self.hit(position)?;
+        match self.rows.get(index)? {
+            FlyoutRow::Window { id, .. } => Some(*id),
+            _ => None,
+        }
+    }
+
     /// Fold one pointer event into the surface.
     pub fn on_pointer(&mut self, event: FlyoutPointer) -> FlyoutOutcome {
         let now = Instant::now();

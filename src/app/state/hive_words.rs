@@ -44,6 +44,7 @@ pub(super) const HISTORY_DELETE: TextKey = TextKey::new("hive.history.delete");
 
 pub(super) const CREATED: PluralKey<1> = PluralKey::new("hive.line.created", ["hive"]);
 pub(super) const ADDED: TemplateKey<2> = TemplateKey::new("hive.line.added", ["window", "hive"]);
+pub(super) const ADDED_MANY: PluralKey<1> = PluralKey::new("hive.line.added_many", ["hive"]);
 pub(super) const NOT_ADDED: TemplateKey<1> = TemplateKey::new("hive.line.not_added", ["reason"]);
 pub(super) const REMOVED: TemplateKey<2> =
     TemplateKey::new("hive.line.removed", ["window", "hive"]);

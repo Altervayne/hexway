@@ -1,0 +1,317 @@
+//! The Start button's own picture, in place of the mark: an icon centred where
+//! the mark sits with the corridor line under it, or, in a compact container,
+//! a picture filling the container's shape with the line on a halo. The line
+//! stays horizontal on every edge. While Start is open, a compact container
+//! takes the open look the mark would. A picture the device does not hold,
+//! or whose file is gone, leaves the mark.
+
+// -- Crate Imports --
+use crate::config::{StartButtonLook, StartButtonMode, TileIcon};
+use crate::render::theme::Palette;
+use crate::render::{
+    DpiScale, Error as RenderError, Fill, GlyphFinish, LogicalPoint, LogicalRect, RenderContext,
+    Shape, ShapeAxis, TextAlignment, TextStyle,
+};
+use crate::ui::bar::{BarSpec, Density, Orientation};
+use crate::ui::glyphs::glyph_tokens::glyph_for_token;
+use crate::ui::start::{IconRequest, PictureFit, picture_request};
+
+/// The corridor line under an icon.
+const UNDERLINE_WIDTH: f32 = 16.0;
+const UNDERLINE_HEIGHT: f32 = 2.0;
+/// The halo the line sits on over a fill, and its strength over the base.
+const HALO_WIDTH: f32 = 20.0;
+const HALO_HEIGHT: f32 = 6.0;
+const HALO_ALPHA: f32 = 0.72;
+/// The accent inside a filled container while Start is open.
+const OPEN_STROKE: f32 = 2.0;
+
+/// What the Start button shows in place of the mark.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StartPicture {
+    pub icon: TileIcon,
+    /// It fills a compact container rather than sitting where the mark is.
+    pub fill: bool,
+    /// Where a fill centres, in percent, and how far it zooms.
+    pub focus: (u16, u16),
+    pub zoom: u16,
+    pub underline: bool,
+}
+
+impl StartPicture {
+    /// What `look` shows instead of the mark; none for the mark.
+    pub fn of(look: &StartButtonLook) -> Option<StartPicture> {
+        Some(StartPicture {
+            icon: look.shown_icon()?.clone(),
+            fill: look.mode == StartButtonMode::Fill,
+            focus: look.focus,
+            zoom: look.zoom,
+            underline: look.underline,
+        })
+    }
+
+    /// Whether it fills the element: a fill in a compact container only.
+    fn fills(&self, compact: bool) -> bool {
+        self.fill && compact && matches!(self.icon, TileIcon::Image(_))
+    }
+
+    /// The decoded picture the element at `bounds` draws at `scale`, if it
+    /// draws one.
+    pub(in crate::ui) fn request(
+        &self,
+        spec: &BarSpec,
+        (bounds, compact): (LogicalRect, bool),
+        scale: DpiScale,
+    ) -> Option<IconRequest> {
+        let TileIcon::Image(name) = &self.icon else {
+            return None;
+        };
+        Some(if self.fills(compact) {
+            let fit = PictureFit::Cover {
+                focus: self.focus,
+                zoom: self.zoom,
+            };
+            picture_request(name, fit, (bounds.width(), bounds.height()), scale)
+        } else {
+            let (side, _) = icon_metrics(spec);
+            picture_request(name, PictureFit::Contain, (side, side), scale)
+        })
+    }
+}
+
+/// The icon's side and the gap above the line: 24 and 4 where the element
+/// is at least 32 across, else 20 and 2.
+fn icon_metrics(spec: &BarSpec) -> (f32, f32) {
+    let roomy = spec.orientation() == Orientation::Vertical
+        || spec.density() == Density::Comfortable
+        || (!spec.is_islands() && spec.density() == Density::Compact);
+    if roomy { (24.0, 4.0) } else { (20.0, 2.0) }
+}
+
+/// Draw `picture` for the element at `bounds` whose mark centres on
+/// `center`, Start `open` or not. Returns false, drawing nothing, when the
+/// mark should show.
+pub(in crate::ui) fn draw_start_picture(
+    context: &mut RenderContext<'_>,
+    (spec, palette): (&BarSpec, &Palette),
+    picture: &StartPicture,
+    (bounds, compact, open): (LogicalRect, bool, bool),
+    center: LogicalPoint,
+) -> Result<bool, RenderError> {
+    let scale = context.dpi_scale();
+    let shown = match &picture.icon {
+        TileIcon::Image(_) => picture
+            .request(spec, (bounds, compact), scale)
+            .is_some_and(|request| context.image_size(request.key).is_some()),
+        TileIcon::Glyph(token) => glyph_for_token(token).is_some(),
+        TileIcon::Letters(_) => true,
+    };
+    if !shown {
+        return Ok(false);
+    }
+    let fills = picture.fills(compact);
+    if open && compact && !fills {
+        let shape = container(spec, bounds);
+        context.fill_shape(&shape, Fill::Solid(palette.accent_open))?;
+        context.outline_shape(&shape, palette.accent)?;
+    }
+    let (side, gap) = icon_metrics(spec);
+    let stack = if picture.underline {
+        side + gap + UNDERLINE_HEIGHT
+    } else {
+        side
+    };
+    let top = center.y - stack / 2.0;
+    let line_top = top + side + gap;
+    if fills {
+        let key = picture.request(spec, (bounds, compact), scale).map(|request| request.key);
+        let shape = container(spec, bounds);
+        let filled = match key {
+            Some(key) => context.fill_shape_with_image(&shape, key, 1.0)?,
+            None => false,
+        };
+        if filled && open {
+            context.stroke_shape(&shape, OPEN_STROKE, palette.accent)?;
+        }
+        if filled && picture.underline {
+            let halo = centred(center.x, line_top + UNDERLINE_HEIGHT / 2.0, HALO_WIDTH, HALO_HEIGHT);
+            let halo = Shape::RoundedRect {
+                bounds: halo,
+                radius: HALO_HEIGHT / 2.0,
+            };
+            context.fill_shape(&halo, Fill::Solid(palette.surface_base.with_alpha(HALO_ALPHA)))?;
+            draw_underline(context, palette, center.x, line_top)?;
+        }
+        return Ok(filled);
+    }
+    let icon_box = LogicalRect {
+        left: center.x - side / 2.0,
+        top,
+        right: center.x + side / 2.0,
+        bottom: top + side,
+    };
+    let drawn = match &picture.icon {
+        TileIcon::Image(_) => match picture.request(spec, (bounds, compact), scale) {
+            Some(request) => context.draw_image(request.key, icon_box, 1.0)?,
+            None => false,
+        },
+        TileIcon::Glyph(token) => match glyph_for_token(token) {
+            Some(glyph) => {
+                let finish = if spec.is_console() {
+                    GlyphFinish::Square
+                } else {
+                    GlyphFinish::Round
+                };
+                context.stroke_glyph(glyph, icon_box, palette.text_primary, finish)?;
+                true
+            }
+            None => false,
+        },
+        TileIcon::Letters(letters) => {
+            context.draw_text(
+                letters,
+                TextStyle::BodyStrong,
+                icon_box,
+                palette.text_primary,
+                TextAlignment::Center,
+            )?;
+            true
+        }
+    };
+    if drawn && picture.underline {
+        draw_underline(context, palette, center.x, line_top)?;
+    }
+    Ok(drawn)
+}
+
+/// The corridor line, a flat hexagon bar in the accent, centred on `x`.
+fn draw_underline(
+    context: &mut RenderContext<'_>,
+    palette: &Palette,
+    x: f32,
+    top: f32,
+) -> Result<(), RenderError> {
+    let line = Shape::Hexagon {
+        bounds: LogicalRect {
+            left: x - UNDERLINE_WIDTH / 2.0,
+            top,
+            right: x + UNDERLINE_WIDTH / 2.0,
+            bottom: top + UNDERLINE_HEIGHT,
+        },
+        point_depth: 1.0,
+        axis: ShapeAxis::Horizontal,
+    };
+    context.fill_shape(&line, Fill::Solid(palette.accent))
+}
+
+/// The compact container's shape over the element: the docked plate, the
+/// hexagon island, or the round island inside its inset.
+pub(in crate::ui) fn container(spec: &BarSpec, bounds: LogicalRect) -> Shape {
+    let vertical = spec.orientation() == Orientation::Vertical;
+    match (spec.is_islands(), spec.hexagon_start(), spec.is_console()) {
+        (true, true, _) => Shape::Hexagon {
+            bounds,
+            point_depth: 10.0,
+            axis: if vertical {
+                ShapeAxis::Vertical
+            } else {
+                ShapeAxis::Horizontal
+            },
+        },
+        (true, false, _) => Shape::RoundedRect { bounds, radius: 10.0 },
+        (false, _, true) => Shape::Chamfer { bounds, cut: 4.0 },
+        (false, _, false) => Shape::RoundedRect { bounds, radius: 6.0 },
+    }
+}
+
+fn centred(x: f32, y: f32, width: f32, height: f32) -> LogicalRect {
+    LogicalRect {
+        left: x - width / 2.0,
+        top: y - height / 2.0,
+        right: x + width / 2.0,
+        bottom: y + height / 2.0,
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{StartPicture, icon_metrics};
+    use crate::config::{
+        BarForm, BarModules, BarStyle, BarWidth, Details, DockEdge, StartButtonLook,
+        StartButtonMode, TileIcon,
+    };
+    use crate::render::{DpiScale, LogicalRect};
+    use crate::ui::bar::BarSpec;
+
+    fn spec(edge: DockEdge, form: BarForm, thickness: f32) -> BarSpec {
+        BarSpec {
+            edge,
+            form,
+            aesthetic: BarStyle::Premium,
+            thickness,
+            vertical_width: BarWidth::Slim,
+            details: Details::default(),
+            clock_seconds: false,
+            modules: BarModules::default(),
+        }
+    }
+
+    fn look(mode: StartButtonMode) -> StartButtonLook {
+        StartButtonLook {
+            mode,
+            icon: Some(TileIcon::Image("9f3c0a17e2b4d861.png".to_owned())),
+            focus: (50, 50),
+            zoom: 100,
+            underline: true,
+        }
+    }
+
+    #[test]
+    fn the_icon_is_24_where_the_element_is_32_across_and_20_below() {
+        let roomy = [
+            spec(DockEdge::Bottom, BarForm::Docked, 48.0),
+            spec(DockEdge::Bottom, BarForm::Docked, 40.0),
+            spec(DockEdge::Top, BarForm::Islands, 48.0),
+            spec(DockEdge::Left, BarForm::Islands, 48.0),
+            spec(DockEdge::Right, BarForm::Docked, 32.0),
+        ];
+        for spec in roomy {
+            assert_eq!(icon_metrics(&spec), (24.0, 4.0), "{spec:?}");
+        }
+        let tight = [
+            spec(DockEdge::Bottom, BarForm::Docked, 32.0),
+            spec(DockEdge::Bottom, BarForm::Islands, 40.0),
+            spec(DockEdge::Top, BarForm::Islands, 32.0),
+        ];
+        for spec in tight {
+            assert_eq!(icon_metrics(&spec), (20.0, 2.0), "{spec:?}");
+        }
+    }
+
+    #[test]
+    fn the_mark_shows_no_picture_and_a_fill_fills_only_a_compact_element() {
+        assert_eq!(StartPicture::of(&look(StartButtonMode::Mark)), None);
+        let fill = StartPicture::of(&look(StartButtonMode::Fill)).expect("a picture");
+        let bar = spec(DockEdge::Bottom, BarForm::Docked, 48.0);
+        let scale = DpiScale::from_dots_per_inch(144);
+        let plate = LogicalRect {
+            left: 8.0,
+            top: 4.0,
+            right: 48.0,
+            bottom: 44.0,
+        };
+        let filled = fill.request(&bar, (plate, true), scale).expect("a request");
+        assert_eq!(filled.pixels, 60);
+        let field = fill.request(&bar, (plate, false), scale).expect("a request");
+        assert_eq!(field.pixels, 36);
+        let glyph = StartPicture {
+            icon: TileIcon::Glyph("star".to_owned()),
+            ..fill
+        };
+        assert_eq!(glyph.request(&bar, (plate, true), scale), None);
+    }
+}

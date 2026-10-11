@@ -6,7 +6,7 @@
 // -- Crate Imports --
 use super::names::is_id;
 use crate::config::diagnostic::Diagnostic;
-use crate::config::images::is_image_name;
+use crate::config::images::image_reference;
 use crate::config::ini::IniSection;
 use crate::config::values::read_value;
 
@@ -59,9 +59,11 @@ pub(in crate::config) fn check_icon_keys(section: &IniSection, diagnostics: &mut
 /// one or two characters.
 fn parse_icon(value: &str) -> Result<(), &'static str> {
     const EXPECTED: &str = "image:<16 hex>.png, glyph:<name>, or letters:<1 or 2 characters>";
+    if image_reference(value).is_some() {
+        return Ok(());
+    }
     let (kind, rest) = value.split_once(':').ok_or(EXPECTED)?;
     let valid = match kind.to_ascii_lowercase().as_str() {
-        "image" => is_image_name(rest),
         "glyph" => is_id(rest),
         "letters" => (1..=2).contains(&rest.chars().count()) && !rest.contains(char::is_whitespace),
         _ => false,

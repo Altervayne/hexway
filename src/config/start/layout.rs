@@ -134,6 +134,8 @@ pub struct LayoutNotice {
 pub struct StartLayout {
     pub pages: Vec<StartPage>,
     pub notice: LayoutNotice,
+    /// The person's icons for apps, for what shows an app outside a tile.
+    pub app_icons: Vec<super::AppIcon>,
 }
 
 /// One child of a page or folder as its records place it: shown, or a tile
@@ -202,6 +204,7 @@ pub fn resolve_start_layout(records: &StartRecords, launchers: &[LauncherEntry])
             spilled: cells.spilled.len(),
             landed_on: cells.first_landing(),
         },
+        app_icons: records.app_icons.clone(),
     }
 }
 

@@ -85,6 +85,7 @@ impl SettingsView {
         palette: &Palette,
     ) -> Result<(), RenderError> {
         self.relayout(context);
+        self.colours.drawn = *palette;
         let viewport = self.regions().viewport;
         context.fill_rect(viewport, palette.surface_base)?;
         let by = viewport.top - self.scroll;

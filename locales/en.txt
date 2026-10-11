@@ -107,6 +107,8 @@ run_dialog = Run
 task_manager = Task Manager
 # The row that lets the person drag the bar to another edge of its screen.
 move_bar = Move bar...
+# The row that makes a hive of every window on the bar's screen.
+hive_all_on_screen = Hive all windows on this screen
 
 [window_menu]
 # A window's menu: closes the one window it lists.
@@ -114,6 +116,8 @@ close_window = Close window
 pin_to_bar = Pin to bar
 unpin_from_bar = Unpin from bar
 pin_to_start = Pin to Start
+# Opens Start's picker for the icon Hexway shows for the app everywhere.
+app_icon = Change icon...
 # Closes every window the menu listed. {count}: how many, two or more.
 close_all[one] = Close all {count} windows
 close_all[other] = Close all {count} windows
@@ -145,6 +149,8 @@ open_of[one] = {count} of {all} open
 open_of[other] = {count} of {all} open
 all_open = all open
 none_open = none open
+# Under the pointer on a closed member's row: a click opens its app.
+open = Open
 
 [hive.stop_reason]
 # Why a hive switch stopped, after the hive's name on the chip.
@@ -255,6 +261,8 @@ keyboard = Keyboard
 setup = Setup
 about = About
 screens = Screens
+colours = Colours
+start_button = Start button
 
 [settings.rail]
 # The search field at the top of the rail.
@@ -313,6 +321,19 @@ your_screens = Your screens
 sign_in = When you sign in
 way_back = The way back
 handover = Your config.ini
+pictures = Pictures
+start_button = Start button
+colours_back = Appearance
+colours_preview = Preview
+start_button_preview = Preview
+start_button_icon = Its icon
+seeds = Seeds
+checks = Checks
+object_colours = Tile and hive colours
+your_hives = Your hives
+open_hive = This hive
+hive_members = Its windows
+hive_arrangement = Where they go
 
 [settings.row]
 # Each row's label, its help line under it, the words search also finds it by
@@ -625,6 +646,117 @@ import_confirm.keywords = import confirm
 import_cancel.label = Not now
 import_cancel.help = Nothing changes.
 import_cancel.keywords = import cancel
+remove_unused_pictures.label = Remove unused pictures
+remove_unused_pictures.help = Moves the pictures nothing uses aside, where Restore finds them for 30 days. Pictures added in the last 7 days stay.
+remove_unused_pictures.keywords = pictures images clean unused storage space folder
+restore_pictures.label = Restore removed pictures
+restore_pictures.help = Puts back every picture removed in the last 30 days.
+restore_pictures.keywords = pictures images restore undo removed folder
+start_button.label = Start button
+start_button.help = What the Start button shows on every bar. Image fill covers the button where it is compact; in a search field the picture shows as an icon.
+start_button.keywords = start button mark logo icon picture image custom
+start_button.step = Start button
+start_button_picture.label = Picture
+start_button_picture.help = No picture yet: the button shows the Hexway mark.
+start_button_picture.set = Your own picture. Choose another, or reset it to go back to the mark.
+start_button_picture.keywords = start button picture image icon logo custom
+start_button_picture.step = Start button picture
+start_button_underline.label = Corridor line under my picture
+start_button_underline.help = Keeps the accent line under your icon, so the button still reads as Start.
+start_button_underline.keywords = start button corridor line underline accent
+start_button_underline.step = Corridor line under the picture
+start_button_page.label = Start button
+start_button_page.help = Your own glyph, letters or picture on the button that opens Start, and how it looks on every bar.
+start_button_page.keywords = start button mark logo icon picture image glyph letters custom
+start_button_crops.label = How it looks
+start_button_crops.help = Your button on a docked bar, on islands in both styles, and on a slim bar at the side.
+start_button_crops.keywords = start button preview look islands docked console
+start_button_glyphs.label = Glyph
+start_button_glyphs.help = One of Hexway's glyphs as the button's icon.
+start_button_glyphs.keywords = start button glyph symbol icon
+start_button_letters.label = Letters
+start_button_letters.help = One or two letters as the button's icon. Enter applies.
+start_button_letters.keywords = start button letters initials monogram icon
+start_button_crop.label = Picture position
+start_button_crop.help = Drag the frame to the part the button shows; the slider zooms. The button takes it when you let go.
+start_button_crop.keywords = start button picture position crop focus zoom
+surfaces.label = Surfaces
+surfaces.help = The dark panels every bar, Start and this window are drawn on.
+surfaces.keywords = surfaces background dark panels warm graphite void theme colours
+surfaces.step = Surfaces
+customize_colours.label = Customize colours
+customize_colours.help = Your own accent, surfaces and text, checked as you go so everything stays readable.
+customize_colours.keywords = colours colors theme custom accent surfaces text editor
+colours_back.label = Back to Appearance
+colours_back.help = Presets, look, the Start button, size and motion.
+colours_back.keywords = appearance back
+theme_preview.label = How it looks
+theme_preview.help = Start, the controls and the results, in your colours. The bar itself changes as you go.
+theme_preview.keywords = preview colours theme specimen
+seed_accent.label = Accent
+seed_accent.help = The corridor line, selections, switches and the open Start button.
+seed_accent.keywords = accent colour colors hue saturation lightness slider
+seed_accent.step = Accent
+seed_surfaces.label = Surfaces
+seed_surfaces.help = What everything sits on, held dark enough for text to read.
+seed_surfaces.keywords = surfaces background dark hue chroma lightness slider
+seed_surfaces.step = Surfaces
+seed_text.label = Text
+seed_text.help = The main text, held light enough to read on every surface.
+seed_text.keywords = text font colour hue chroma lightness slider
+seed_text.step = Text
+theme_checks.label = Readability
+theme_checks.help = Each rule your colours keep, measured as you go.
+theme_checks.keywords = contrast readability checks accessibility
+object_colours.label = Colours
+object_colours.help = The colours tiles and hives can take. Yours are outlined.
+object_colours.keywords = tile hive colours colors swatches object
+add_object_colour.label = Add a colour
+add_object_colour.help = Type #RRGGBB and press Enter. Up to 8 of your own; past that the oldest goes.
+add_object_colour.keywords = add colour color tile hive swatch custom
+save_preset.label = Save as a preset
+save_preset.help = Keeps this whole look, colours and Start button included, with your presets on Appearance.
+save_preset.keywords = preset save look theme
+reset_colours.label = Reset colours to Corridor
+reset_colours.help = Takes out your accent, surfaces and text. Your tile and hive colours stay.
+reset_colours.keywords = reset colours colors corridor default
+user_preset.keywords = preset mine look theme
+# A preset of the person's own. {base}: the built-in preset it starts from, as the preset row names it.
+user_preset.based = Starts from {base}. Type a new name and press Enter to rename it.
+user_preset.in_use = In use. Type a new name and press Enter to rename it.
+hive_item.keywords = hive hives group windows edit
+# A hive in the list. {count}: how many windows it holds.
+hive_item.windows[one] = {count} window
+hive_item.windows[other] = {count} windows
+no_hives.label = No hives yet
+no_hives.help = Right-click a window's button on the bar and choose "New hive from this window", or "New hive from open windows..." in the same menu.
+no_hives.keywords = hive hives new group windows
+hive_name.label = Name
+hive_name.help = Press Enter to keep a new name.
+hive_name.keywords = hive name rename
+hive_colour.label = Colour
+hive_colour.help = Its plate on the bar and the line on its windows' buttons.
+hive_colour.keywords = hive colour color tint
+hive_own_mode.label = When it comes forward
+hive_own_mode.help = What happens to the other windows on its screens.
+hive_own_mode.keywords = hive mode minimize others on top only this
+hive_member.keywords = hive member window lead remove
+hive_member.lead = Comes to the front first.
+hive_member.open = Open now.
+hive_member.closed = Not open.
+hive_arrangement.label = Arrangement
+hive_arrangement.help = Each window in its place on these screens, the one in front outlined.
+hive_arrangement.none = No arrangement for these screens yet: place its windows, then save where they are.
+hive_arrangement.keywords = hive arrangement layout screens map zones
+hive_save_arrangement.label = Save where the windows are now
+hive_save_arrangement.help = Keeps where its open windows stand, for these screens. Closed ones keep their last place.
+hive_save_arrangement.keywords = hive save arrangement layout capture
+hive_bring_forward.label = Bring forward now
+hive_bring_forward.help = Does what a click on its button does.
+hive_bring_forward.keywords = hive bring forward switch
+hive_delete.label = Delete this hive
+hive_delete.help = Its windows stay exactly where they are. The bar's Undo brings it back.
+hive_delete.keywords = hive delete remove
 
 [settings.choice]
 # The options of a row's segmented choice.
@@ -712,6 +844,16 @@ islands_reveal.each = Each on its own
 hotkey_screen.active_window = The screen with the active window
 hotkey_screen.pointer = The screen with the pointer
 hotkey_screen.main = The main screen
+start_button.mark = Hexway mark
+start_button.icon = Icon
+start_button.fill = Image fill
+surfaces.warm = Warm
+surfaces.graphite = Graphite
+surfaces.void = Void
+surfaces.custom = Custom
+hive_own_mode.default = Use the default
+hive_own_mode.only_this = Only this hive
+hive_own_mode.on_top = On top
 
 [settings.button]
 # Buttons rows carry.
@@ -746,6 +888,23 @@ import_setup = Import...
 export_save = Save...
 import_confirm = Import
 setup_cancel = Cancel
+remove_unused_pictures = Remove unused
+restore_pictures = Restore
+start_button_picture = Choose picture...
+start_button_page = Customize...
+customize_colours = Customize colours...
+colours_back = Back
+save_preset = Save as preset
+reset_colours = Reset colours
+use_preset = Use
+delete_preset = Delete
+edit_hive = Edit
+close_hive = Close
+make_lead = Make it lead
+remove_member = Take out
+hive_save_arrangement = Save
+hive_bring_forward = Bring forward
+hive_delete = Delete hive
 
 [settings.confirm]
 # The inline confirms' questions. {page}: a page's name.
@@ -858,6 +1017,17 @@ forget_screen = Forgot {screen}
 move_bar = Bar moved to Display {number}, {edge} edge
 start_empty = Start empty
 handover = Hand config.ini over
+start_button_picture = Start button picture
+start_button_position = Start button picture position
+# {colour}: the colour added, as #RRGGBB.
+object_colour = New colour {colour}
+reset_colours = Colours back to Corridor
+# {name}: the preset's name.
+preset_saved = Preset {name} saved
+# {name}: the preset's new name.
+preset_renamed = Preset renamed to {name}
+# {name}: the preset's name.
+preset_deleted = Preset {name} deleted
 
 [settings.status]
 # The status line at the foot of the window.
@@ -967,6 +1137,8 @@ accent_not_a_colour = Type a colour as #RRGGBB.
 accent_too_dark = Too dark: it would not stand out from the panels.
 accent_unreadable = Text on it would be hard to read.
 accent_near_alert = Too close to the alert red.
+object_colour = No label reads on that colour: try a darker or a lighter one.
+start_button_letters = Type one or two letters or digits.
 
 [settings.band]
 # A Quickbar chip this build cannot run. {chip}: its name as written.
@@ -1021,6 +1193,9 @@ administrator = Runs as administrator; Hexway cannot move it
 not_responding = Not responding
 # The note above the panel's buttons.
 note = Saves where each ticked window is now. Nothing moves.
+# The capture panel row folding the windows on other screens. {count}: how many.
+other_screens[one] = Other screens ({count})
+other_screens[other] = Other screens ({count})
 
 [name]
 # The name Hexway gives the seed tile that opens File Explorer.
@@ -1284,6 +1459,13 @@ created[one] = Hive {hive} created with {count} window.
 created[other] = Hive {hive} created with {count} windows.
 # {window}: the window's title; {hive}: the hive's name.
 added = {window} added to {hive}.
+# {count}: how many windows; {hive}: the hive's name.
+added_many[one] = {count} window added to {hive}.
+added_many[other] = {count} windows added to {hive}.
+# {hive}: the hive's name.
+icon_changed = {hive} has a new icon.
+# {hive}: the hive's name.
+icon_reset = {hive} shows its monogram again.
 # {window}: the window's title; {hive}: the hive's name.
 removed = {window} removed from {hive}.
 # {hive}: the hive's name.
@@ -1306,6 +1488,12 @@ undone = Undone: {step}.
 # {step}: the step undone; {count}: how many changes were kept.
 undone_kept[one] = Undone: {step}. {count} change kept: it was changed in settings.ini since.
 undone_kept[other] = Undone: {step}. {count} changes kept: they were changed in settings.ini since.
+# After a hive of every window on a screen. {count}: how many windows were left out.
+left_out_unarrangeable[one] = {count} left out: it runs as administrator or does not respond.
+left_out_unarrangeable[other] = {count} left out: they run as administrator or do not respond.
+# {count}: how many windows did not fit; {most}: the most windows a hive holds.
+left_out_full[one] = {count} more left out: a hive holds {most} windows.
+left_out_full[other] = {count} more left out: a hive holds {most} windows.
 
 [hive.reason]
 # Why a capture did not write. {hive}: the hive's name; {line}: the line in
@@ -1326,6 +1514,7 @@ remove = Remove from hive
 save_arrangement = Save arrangement
 edit = Edit hive
 delete = Delete hive
+icon = Hive icon
 
 [start.search]
 # The search box before anything is typed.
@@ -1566,6 +1755,10 @@ reset_layout = Reset every page to the default?
 title = Icon: {name}
 reset = Reset
 done = Done
+# Whom a pick is for, side by side in the picker's foot: the tile alone, or its app
+# wherever Hexway shows it (tiles, window buttons, results, All apps).
+this_tile = This tile
+everywhere = Everywhere
 # The picker's help line, longest first; the first that fits shows.
 help = Applies at once. Ctrl+Z undoes; Esc puts back.
 help_short = Ctrl+Z undoes; Esc puts back.
@@ -1724,6 +1917,8 @@ not_open = Not open
 other_desktop = On another desktop
 administrator = Runs as administrator
 lead = Comes to the front
+# Under a member the click bound by guess: a list of the windows it could be.
+pick = Not this one? Pick...
 # A row that opens a closed member's app. {app}: the app's name.
 open_app = Open {app}
 # The card's note on Shift+click.
@@ -1756,9 +1951,25 @@ remove_from = Remove from {hive}
 # {hive}: the hive's name.
 add_to = Add to {hive}
 
+[hive.drag]
+# The tip beside a button a dragged one rests on: a release makes a hive of both.
+new_hive = New hive
+# The tip beside a hive a dragged button rests on. {app}: the dragged app's name; {hive}:
+# the hive's name.
+add_one = Add {app} to {hive}
+# As add_one, for a button holding several windows. {count}: how many; {app}: the app's
+# name; {hive}: the hive's name.
+add_many[one] = Add {count} {app} window to {hive}
+add_many[other] = Add {count} {app} windows to {hive}
+
 [hive.naming]
 # The naming popover's button.
 done = Done
+# The naming popover's way to the hive's own icon, picked in Start.
+icon = Icon...
+# The naming popover cell that shows every colour, and the one that folds them back.
+more = More
+fewer = Fewer
 
 [picture]
 # Why the picker refuses a picture.
@@ -2160,6 +2371,9 @@ commands[other] = {count} quick commands
 # {count}: how many bar pins came in.
 pins[one] = {count} bar pin
 pins[other] = {count} bar pins
+# {count}: how many presets came in.
+presets[one] = {count} preset
+presets[other] = {count} presets
 # {count}: how many look, bar and shortcut settings changed.
 settings[one] = {count} setting
 settings[other] = {count} settings
@@ -2233,3 +2447,79 @@ export_pictures[other] = Includes {count} pictures.
 # {name}: the routine left out.
 export_hive_routine = {name} stays: it brings a hive forward, and hives stay.
 export_profile = Your own folders are written as %USERPROFILE%, so they work for someone else.
+
+[settings.pictures]
+# Said after Remove unused pictures. {count}: how many pictures moved aside.
+moved[one] = {count} unused picture moved aside. Restore brings it back for 30 days.
+moved[other] = {count} unused pictures moved aside. Restore brings them back for 30 days.
+none_unused = Nothing moved: every picture is in use or was added in the last 7 days.
+# Said after Restore removed pictures. {count}: how many pictures came back.
+restored[one] = {count} picture restored.
+restored[other] = {count} pictures restored.
+none_held = No removed pictures to restore.
+# {count}: how many removed pictures stay aside, since a picture of the same name is back.
+kept_aside[one] = {count} removed picture stays aside: a picture of the same name is already back.
+kept_aside[other] = {count} removed pictures stay aside: pictures of the same name are already back.
+not_moved = Pictures could not be moved: their folder could not be read.
+# {count}: how many removed pictures could not be put back.
+not_restored[one] = {count} removed picture could not be put back. It stays aside.
+not_restored[other] = {count} removed pictures could not be put back. They stay aside.
+# {line}: what moving or restoring did. {count}: how many held pictures were deleted after 30 days.
+expired[one] = {line} {count} picture held over 30 days was deleted.
+expired[other] = {line} {count} pictures held over 30 days were deleted.
+
+[settings.colours]
+crop_start = Start
+crop_controls = Controls
+crop_results = Results
+specimen_search = Search
+specimen_chip = On
+specimen_tile = Files
+specimen_done = Done
+specimen_failed = Step 2 failed
+specimen_selected = Selected
+specimen_row = A result
+specimen_confirm = Restart now?
+crop_docked = Docked
+crop_islands = Islands
+crop_console = Islands, console
+crop_slim = Slim, at the side
+zoom = Zoom
+# The zoom's value. {value}: how much, as a percentage number.
+zoom_value = {value}%
+reset_position = Reset position
+hue = Hue
+saturation = Saturation
+chroma = Colourfulness
+lightness = Lightness
+stopped = Stopped here: past this the accent would be hard to read.
+# An accent refused on the surfaces and text in use. {accent}: the accent asked for, its
+# name or #RRGGBB; {used}: the accent Hexway shows instead, the same way.
+accent_refused_dark = {accent} is too dark on these surfaces, so Hexway shows {used}.
+# As accent_refused_dark. {accent}: the accent asked for; {used}: the one shown.
+accent_refused_unreadable = Text on {accent} is hard to read with these colours, so Hexway shows {used}.
+# As accent_refused_dark. {accent}: the accent asked for; {used}: the one shown.
+accent_refused_alert = {accent} is too close to the alert red with these colours, so Hexway shows {used}.
+# A surface or text colour held in the range that keeps text readable. {used}: the colour
+# drawn; {seed}: the colour written. Both #RRGGBB.
+seed_clamped = Drawn as {used}: {seed} is past the range that keeps text readable.
+use_nearest = Use nearest readable
+nearest_hint = Keeps your hue, moves the lightness.
+check_text = Text on panels
+check_hints = Hints on panels
+check_accent = Accent on panels
+check_on_accent = Text on the accent
+check_alert_distance = Accent apart from alerts
+check_alert = Alerts on panels
+check_active_line = Active line apart from the accent
+check_pass = Pass
+check_fail = Fails
+check_moved = Moved to the secondary text
+# A preset's name when it has none, and the name a saved one starts with. {number}: its number.
+preset_named = My look {number}
+# A contrast ratio. {value}: the number, with one decimal.
+check_ratio = {value}:1
+# A distance between hues. {value}: whole degrees.
+check_degrees = {value}°
+# A distance between lightnesses. {value}: whole percent.
+check_points = {value}%

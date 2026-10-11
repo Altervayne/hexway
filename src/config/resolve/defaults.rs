@@ -7,7 +7,7 @@ use super::EffectiveSettings;
 use crate::config::config_file::MonitoringConfig;
 use crate::config::hives::EffectiveHives;
 use crate::config::look::{
-    BandEntry, BarWidth, LanguageSetting, LookPreset, MotionSetting, SettingKey,
+    BandEntry, BarWidth, LanguageSetting, LookPreset, MotionSetting, SettingKey, StartButtonMode,
 };
 use crate::config::screens::{HotkeyScreen, NewScreens};
 use crate::config::start::HotkeySetting;
@@ -62,6 +62,14 @@ impl EffectiveSettings {
             SettingKey::Language => self.language == LanguageSetting::Auto,
             SettingKey::NewScreens => self.new_screens == NewScreens::default(),
             SettingKey::HotkeyScreen => self.hotkey_screen == HotkeyScreen::default(),
+            SettingKey::StartButton => look.start_button.mode == StartButtonMode::Mark,
+            SettingKey::StartButtonIcon => look.start_button.icon.is_none(),
+            SettingKey::StartButtonFocus => look.start_button.focus == (50, 50),
+            SettingKey::StartButtonZoom => look.start_button.zoom == 100,
+            SettingKey::StartButtonUnderline => look.start_button.underline,
+            SettingKey::Surfaces => look.surfaces == row.surfaces,
+            SettingKey::Text => look.text.is_none(),
+            SettingKey::ObjectColors => look.object_colors.is_empty(),
         }
     }
 }
@@ -82,7 +90,7 @@ mod tests {
             is_primary: true,
             bar: None,
         }];
-        resolve(settings, &ConfigFile::default(), &screens, |_, _, _| Ok(()))
+        resolve(settings, &ConfigFile::default(), &screens, crate::config::ThemeRules::UNCHECKED)
             .settings
             .away_from_default()
     }

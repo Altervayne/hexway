@@ -69,10 +69,11 @@ impl AppLookup {
         lookup
     }
 
-    /// The installed app with this AppsFolder name or AppUserModelID.
+    /// The installed app with this AppsFolder name or AppUserModelID, its
+    /// `%VAR%` expanded, as a setup file writes a name in the profile folder.
     pub(in crate::app) fn app_named(&self, name: &str) -> Option<&InstalledApp> {
         self.by_id
-            .get(&name.to_lowercase())
+            .get(&expand_environment_variables(name).to_lowercase())
             .map(|index| &self.apps[*index])
     }
 
@@ -93,7 +94,7 @@ impl AppLookup {
         match target {
             TileTarget::App(name) => self
                 .app_of(entry)
-                .is_some_and(|app| app.parsing_name.eq_ignore_ascii_case(name)),
+                .is_some_and(|app| app.parsing_name.eq_ignore_ascii_case(&expand_environment_variables(name))),
             TileTarget::Path(path) => is_program_window(entry, &expand_environment_variables(path)),
             _ => false,
         }

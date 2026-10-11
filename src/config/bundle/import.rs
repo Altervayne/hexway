@@ -58,6 +58,8 @@ pub struct ImportPlan {
     pub commands: usize,
     pub routines: usize,
     pub pins: usize,
+    pub presets: usize,
+    pub app_icons: usize,
     /// Look, bar and shortcut keys set or taken out.
     pub settings: usize,
     /// Each picture to store, by the name its records give it, with its

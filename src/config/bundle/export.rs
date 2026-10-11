@@ -19,7 +19,7 @@ use super::base64::encode_base64;
 use super::paths::portable_value;
 use super::{BUNDLE_SCHEMA, BundlePart, key_part, record_part};
 use crate::config::config_file::LauncherEntry;
-use crate::config::images::is_image_name;
+use crate::config::images::{image_reference, names_image_kind};
 use crate::config::look::SettingKey;
 use crate::config::settings::SettingsStore;
 use crate::config::start::{Runnable, StepRun};
@@ -61,7 +61,9 @@ fn personal_of(key: &str, value: &str, profile: Option<&str>) -> Option<Personal
         .is_some_and(|profile| !profile.is_empty() && lower.contains(&profile));
     match key {
         "title" => Some(Personal::Title(value.to_owned())),
-        "target" if lower.starts_with("url:file:") => Some(Personal::FileLink(value.to_owned())),
+        "target" if lower.starts_with("url:file:") || (lower.starts_with("url:") && in_profile) => {
+            Some(Personal::FileLink(value.to_owned()))
+        }
         _ if key.starts_with("argument.") && in_profile => {
             Some(Personal::ProfileArgument(value.to_owned()))
         }
@@ -177,11 +179,15 @@ pub fn export_bundle(
         tokens.join(", ")
     );
     let mut section = "";
+    let mut images: Vec<String> = Vec::new();
     for key in SettingKey::ALL {
         let taken = key_part(key).is_some_and(|part| parts.contains(&part));
         let Some(value) = store.setting_text(key).filter(|_| taken) else {
             continue;
         };
+        if let Some(image) = image_reference(&value) {
+            images.push(image.to_owned());
+        }
         if section != key.section() {
             section = key.section();
             text.push_str(&format!("\n[{section}]\n"));
@@ -190,7 +196,6 @@ pub fn export_bundle(
     }
     let hives = parts.contains(&BundlePart::Hives);
     let (records, naming_hive) = chosen_records(store, parts);
-    let mut images: Vec<String> = Vec::new();
     let mut screens: Vec<String> = Vec::new();
     let mut personal: Vec<Personal> = Vec::new();
     for (name, keys) in &records {
@@ -210,10 +215,11 @@ pub fn export_bundle(
                 ("target", Some(launcher)) => format!("path:{}", launcher.target),
                 _ => portable_value(key, value, profile),
             };
-            if let Some(image) = value.strip_prefix("image:").filter(|_| key == "icon") {
-                if !is_image_name(image) {
+            let names_picture = key == "icon" || key == "start_button_icon";
+            if names_picture && names_image_kind(&value) {
+                let Some(image) = image_reference(&value) else {
                     continue;
-                }
+                };
                 images.push(image.to_owned());
             }
             personal.extend(personal_of(key, &value, profile));

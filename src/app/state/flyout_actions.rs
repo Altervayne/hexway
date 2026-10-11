@@ -15,7 +15,7 @@ use crate::locale::Catalog;
 use crate::platform::{ForeignWindow, WindowHandle, accepts_messages};
 use crate::ui::copy::{
     ADMINISTRATOR_ONLY_WINDOW, ADMINISTRATOR_SOME, CLOSE_ALL, CLOSE_ALL_QUESTION, CLOSE_WINDOW,
-    NEW_WINDOW, PIN_TO_BAR, PIN_TO_START, Phrase, UNPIN_FROM_BAR,
+    APP_ICON, NEW_WINDOW, PIN_TO_BAR, PIN_TO_START, Phrase, UNPIN_FROM_BAR,
 };
 use crate::ui::{
     FlyoutKind, FlyoutRow, IconOf, MenuAction, WindowButtonHit, WindowFlyout, WindowSlot,
@@ -125,13 +125,7 @@ impl AppState {
         let text = |key| catalog.text(key);
         let mut rows = Vec::new();
         if self.can_launch_again(&slot) {
-            rows.push(action(
-                MenuAction::NewWindow,
-                text(NEW_WINDOW),
-                None,
-                false,
-                None,
-            ));
+            rows.push(action(MenuAction::NewWindow, text(NEW_WINDOW), None, false, None));
         }
         let pinned = slot.pin.is_some();
         rows.push(if pinned {
@@ -153,6 +147,9 @@ impl AppState {
                 false,
                 None,
             ));
+        }
+        if self.slot_app_icon_target(&slot).is_some() {
+            rows.push(action(MenuAction::AppIcon, text(APP_ICON), None, false, None));
         }
         rows.extend(self.hive_rows_for(&slot));
         let windows: Vec<ForeignWindow> = slot

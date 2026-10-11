@@ -15,6 +15,7 @@ use std::time::{Duration, Instant};
 // -- Crate Imports --
 use super::AppState;
 use super::imagery_work::{ImageryJob, ImageryOutcome, ImageryResult, ImageryWork, work_of};
+use super::setup::START_BUTTON_IMPORT;
 use crate::app::request_worker::take_outcomes;
 use crate::config::resolve_start_layout;
 use crate::platform::{IconPass, IconResult, ImagePixels};
@@ -119,6 +120,10 @@ impl AppState {
         for ImageryOutcome { job, result } in outcomes {
             let result = match result {
                 ImageryResult::Pixels(result) => result,
+                ImageryResult::Imported(imported) if job.key == START_BUTTON_IMPORT => {
+                    self.on_start_button_imported(imported);
+                    continue;
+                }
                 ImageryResult::Imported(imported) => {
                     self.on_picture_imported(imported);
                     continue;
@@ -185,6 +190,9 @@ impl AppState {
         if settled && self.start.visible {
             self.start.start.icons_arrived();
             self.start.handle.invalidate_all();
+        }
+        if let (true, Some(instance)) = (settled, self.settings_app.instance.as_ref()) {
+            instance.handle.invalidate_all();
         }
     }
 

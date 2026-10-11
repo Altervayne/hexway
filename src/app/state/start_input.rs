@@ -102,6 +102,7 @@ impl AppState {
             StartAction::Asked { ask, answer } => self.on_ask_answered(ask, answer),
             StartAction::AskCancelled(run) => self.ask_cancelled(&run),
             StartAction::PickPicture => self.pick_picture(),
+            StartAction::HiveIcon { hive, icon } => self.set_hive_icon(&hive, icon),
             StartAction::Paste => self.paste_into_start(),
             StartAction::CannotRun(label) => {
                 eprintln!("hexway: {label} did not run: {UNUSABLE_STEP}");

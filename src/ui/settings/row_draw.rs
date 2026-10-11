@@ -9,6 +9,7 @@ use super::SettingsView;
 use super::content_draw::shifted;
 use super::copy;
 use super::layout::RowLayout;
+use super::row_layout::{NOTE_INSET, NOTE_LINE, keeps_note_room};
 use super::target::Target;
 use crate::render::theme::Palette;
 use crate::render::{
@@ -109,7 +110,7 @@ impl SettingsView {
             }
             line_top += 16.0;
         }
-        if let Some(note) = &row.text.note {
+        if let Some(note) = row.note_lines.last() {
             let glyph = LogicalRect {
                 left: label_box.left,
                 top: line_top + 4.0,
@@ -122,27 +123,39 @@ impl SettingsView {
                 palette.status_critical,
                 GlyphFinish::Round,
             )?;
-            let note_box = LogicalRect {
-                left: label_box.left + 18.0,
+            let mut note_box = LogicalRect {
+                left: label_box.left + NOTE_INSET,
                 top: line_top + 2.0,
                 right: label_box.right,
                 bottom: line_top + 18.0,
             };
-            context.draw_text(
-                note,
-                TextStyle::Caption,
-                note_box,
-                palette.status_critical,
-                TextAlignment::Leading,
-            )?;
+            for line in &row.note_lines {
+                context.draw_text(line, TextStyle::Caption, note_box, palette.status_critical, TextAlignment::Leading)?;
+                note_box.top += NOTE_LINE;
+                note_box.bottom += NOTE_LINE;
+            }
+            // A colour field's remedy takes the line under its note; any
+            // other follows the note on its line.
+            let (after, action_top) = if keeps_note_room(row.spec) {
+                (note_box.left, note_box.top - 2.0)
+            } else {
+                let width = context.measure_text(note, TextStyle::Caption).width.ceil();
+                (note_box.left + width + 8.0, note_box.top - 2.0 - NOTE_LINE)
+            };
+            let action_line = LogicalRect {
+                top: action_top,
+                bottom: action_top + NOTE_LINE,
+                ..note_box
+            };
+            self.draw_remedy(context, palette, (row.spec.id, after), action_line)?;
             if let Some((swap_row, _)) = self.swap {
                 if swap_row == row.spec.id {
                     let width = context.measure_text(note, TextStyle::Caption).width.ceil();
                     let action = LogicalRect {
                         left: note_box.left + width + 8.0,
-                        top: note_box.top - 2.0,
+                        top: note_box.top - 2.0 - NOTE_LINE,
                         right: note_box.left + width + 8.0,
-                        bottom: note_box.bottom + 2.0,
+                        bottom: note_box.bottom + 2.0 - NOTE_LINE,
                     };
                     self.draw_text_action(
                         context,

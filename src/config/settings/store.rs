@@ -14,7 +14,7 @@ use crate::config::decode::{DecodedLine, DecodedText, TextEncoding, decode};
 use crate::config::diagnostic::Diagnostic;
 use crate::config::hives::{HiveRecord, read_hives};
 use crate::config::ini::{IniDocument, parse};
-use crate::config::look::{LookLayer, SettingKey};
+use crate::config::look::{LookLayer, SettingKey, read_user_presets};
 use crate::config::record_span::RecordHealth;
 use crate::config::screens::{BarRecord, ScreenRecord, read_bars, read_screens};
 use crate::config::start::{StartRecords, read_start_records};
@@ -103,7 +103,8 @@ impl SettingsStore {
     ) -> SettingsStore {
         let text = DecodedText { encoding, lines };
         let document = parse(&text, diagnostics);
-        let look = read_view(&document, diagnostics);
+        let mut look = read_view(&document, diagnostics);
+        look.user_presets = read_user_presets(&document, diagnostics);
         let start = read_start_records(&document, diagnostics);
         let pins = read_pins(&document, diagnostics);
         let screens = read_screens(&document, diagnostics);

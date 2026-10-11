@@ -7,6 +7,8 @@ mod pin_edits;
 mod window_list_keys;
 mod window_list_vocabulary;
 
+#[cfg(test)]
+pub(in crate::config) use pin::PIN_KEYS;
 pub(in crate::config) use pin::read_pins;
 pub use pin::{PinRecord, untrusted_pin};
 pub use pin_edits::{pin_to_bar, unpin_from_bar};

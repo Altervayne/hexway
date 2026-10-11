@@ -8,7 +8,7 @@
 //! take it) is kept, never rewritten.
 
 // -- Crate Imports --
-use crate::config::images::is_image_name;
+use crate::config::images::{image_reference, image_reference_text};
 use crate::config::ini::IniSection;
 use crate::config::values::non_empty_value;
 
@@ -72,6 +72,9 @@ pub struct TileAppearance {
     pub plate: Option<String>,
     /// The tile's own plate colour, by name or `#RRGGBB`.
     pub color: Option<String>,
+    /// The icon is the one the person chose for its app everywhere, not
+    /// the tile's own; never written.
+    pub from_app: bool,
 }
 
 impl Default for TileAppearance {
@@ -84,6 +87,7 @@ impl Default for TileAppearance {
             zoom: 100,
             plate: None,
             color: None,
+            from_app: false,
         }
     }
 }
@@ -126,11 +130,12 @@ impl TileAppearance {
                 .unwrap_or(default.zoom),
             plate: value("icon_plate"),
             color: value("color"),
+            from_app: false,
         }
     }
 
     /// The keys and values a record writes for it; a default is not written.
-    pub(in crate::config) fn entries(&self) -> Vec<(&'static str, String)> {
+    pub fn entries(&self) -> Vec<(&'static str, String)> {
         let mut entries = Vec::new();
         if let Some(icon) = &self.icon {
             entries.push(("icon", icon_text(icon)));
@@ -159,19 +164,21 @@ impl TileAppearance {
     }
 }
 
-fn icon_text(icon: &TileIcon) -> String {
+pub(in crate::config) fn icon_text(icon: &TileIcon) -> String {
     match icon {
-        TileIcon::Image(name) => format!("image:{name}"),
+        TileIcon::Image(name) => image_reference_text(name),
         TileIcon::Glyph(token) => format!("glyph:{token}"),
         TileIcon::Letters(letters) => format!("letters:{letters}"),
     }
 }
 
 /// `image:<name>`, `glyph:<token>` or `letters:<1 or 2 characters>`.
-fn parse_icon(text: &str) -> Option<TileIcon> {
+pub(in crate::config) fn parse_icon(text: &str) -> Option<TileIcon> {
+    if let Some(name) = image_reference(text) {
+        return Some(TileIcon::Image(name.to_owned()));
+    }
     let (kind, rest) = text.split_once(':')?;
     match kind.to_ascii_lowercase().as_str() {
-        "image" if is_image_name(rest) => Some(TileIcon::Image(rest.to_owned())),
         "glyph" if super::names::is_id(rest) => Some(TileIcon::Glyph(rest.to_ascii_lowercase())),
         "letters"
             if (1..=2).contains(&rest.chars().count()) && !rest.contains(char::is_whitespace) =>
@@ -183,7 +190,7 @@ fn parse_icon(text: &str) -> Option<TileIcon> {
 }
 
 /// `x, y` as fractions from 0 to 1, in percent.
-fn parse_focus(text: &str) -> Option<(u16, u16)> {
+pub(in crate::config) fn parse_focus(text: &str) -> Option<(u16, u16)> {
     let (across, down) = text.split_once(',')?;
     let across = parse_percent(across.trim()).filter(|value| *value <= 100)?;
     let down = parse_percent(down.trim()).filter(|value| *value <= 100)?;
@@ -191,7 +198,7 @@ fn parse_focus(text: &str) -> Option<(u16, u16)> {
 }
 
 /// A number written as a fraction (`0.35`, `1.4`), in whole percent.
-fn parse_percent(text: &str) -> Option<u16> {
+pub(in crate::config) fn parse_percent(text: &str) -> Option<u16> {
     let number = text
         .parse::<f32>()
         .ok()
@@ -202,7 +209,7 @@ fn parse_percent(text: &str) -> Option<u16> {
 }
 
 /// Whole percent as the fraction a file holds: 135 is `1.35`, 50 is `0.5`.
-fn fraction_text(percent: u16) -> String {
+pub(in crate::config) fn fraction_text(percent: u16) -> String {
     let text = format!("{}.{:02}", percent / 100, percent % 100);
     let trimmed = text.trim_end_matches('0');
     if trimmed.ends_with('.') {

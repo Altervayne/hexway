@@ -70,6 +70,9 @@ pub(super) struct SwitchUnderWay {
     /// What the end line names: windows skipped, and why.
     pub(super) notes: Vec<Phrase>,
     pub(super) minimized: usize,
+    /// A pick placing one member: ending with nothing to say leaves the
+    /// line, and the Undo it offers, as they are.
+    pub(super) keeps_line: bool,
 }
 
 /// Everything hives keep.
@@ -96,11 +99,27 @@ pub(super) struct HiveState {
     pub(super) rebuild: Option<RebuildWaiting>,
     /// Each screen's placement outline window, made when first needed.
     pub(super) outlines: Vec<OutlineInstance>,
+    /// Members placed by a switch, waiting for their second look.
+    pub(super) settle: super::hive_extras::HiveSettle,
+    /// A dragged button resting over another or a hive.
+    pub(super) merge: super::hive_extras::DragMerge,
+    /// The hives whose member rows a Wide bar shows.
+    pub(super) wide: super::hive_extras::WideHives,
+    /// Members the last switch of their hive bound by guess, by hive and
+    /// member id, until the person picks or the hive switches again.
+    pub(super) guessed: Vec<(String, String)>,
 }
 
 /// The key a hive's button has on every bar.
 pub(super) fn hive_key(id: &str) -> u64 {
     text_key(&format!("hive:{id}"))
+}
+
+impl HiveState {
+    /// A fresh switch number, which stops the switch under way.
+    pub(super) fn next_switch(&self) -> u64 {
+        self.live.fetch_add(1, Ordering::SeqCst) + 1
+    }
 }
 
 impl AppState {
@@ -129,7 +148,7 @@ impl AppState {
     /// A fresh switch number: whatever switch was under way stops between its
     /// next two steps.
     pub(super) fn next_switch(&mut self) -> u64 {
-        self.hives.live.fetch_add(1, Ordering::SeqCst) + 1
+        self.hives.next_switch()
     }
 
     /// The window a slot's menu stands for: its window used most lately.
@@ -177,3 +196,4 @@ pub(super) fn candidates_of(model: &WindowModel) -> Vec<Candidate<'_>> {
 pub(super) fn expanded_path(path: &str) -> String {
     expand_environment_variables(path)
 }
+

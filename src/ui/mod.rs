@@ -19,8 +19,9 @@ mod widgets;
 // its resolved spec and Start from the settings, translates platform
 // key/pointer events into their ui-level input types, and draws both.
 pub use bar::{
-    Bar, BarPainter, BarSpec, HiveFace, HiveSegment, PointerEvent, StartAnchor, WindowButtonHit,
-    WindowChild, WindowListView, WindowSlot, band_thickness, hive_monograms,
+    Bar, BarPainter, BarSpec, HiveFace, HiveSegment, MemberRow, MergeDrop, MergeTarget, PointerEvent,
+    StartAnchor, WindowButtonHit,
+    SlotFace, WindowChild, WindowListView, WindowSlot, band_thickness, hive_monograms,
 };
 pub use popups::{
     CardLayout, FlyoutChoice, FlyoutKey, FlyoutKind, FlyoutOutcome, FlyoutPointer, FlyoutRow,
@@ -39,24 +40,27 @@ pub use start::{
     AskAnswer, AskLine, BandItem, BandOffer, BandSlot, CommandContent, CommandKind, Creation,
     PathKind, PictureFit, QuickbarChange, RunAsk, StartCommand,
 };
+pub use start::button_face;
 pub use overlays::{
     EDGE_LINE_BAND, EdgeLine, IDENTIFY_MARGIN, IDENTIFY_PLATE, NoticeButton, NoticeChip,
     draw_bar_ghost, draw_edge_line, draw_identify,
 };
 pub use settings::editor::{
-    ActionChoice, AppChoice, EditorItem, EditorModel, HiveChoice, WindowChoice,
+    ActionChoice, AppChoice, EditorItem, EditorModel, HiveAction, HiveChoice, HiveLine, HiveZone,
+    MemberLine, WindowChoice,
 };
 pub use settings::{
     BandChoice, CaptionCommand, ChordKey, ChordKeyEvent, ExportReview, FolderKind, FolderLine,
-    HandoverFacts, HiveHotkey, ImportPreview,
+    HandoverFacts, HiveHotkey, ImportPreview, SeedDraft,
     HotkeyTarget, Page, RememberedScreen, SETTINGS_MINIMUM_SIZE, SETTINGS_SIZE, ScreenLine,
     SettingsAction, SettingsModel, SettingsOutcome, SettingsPainter, SettingsView, StepRow,
     edge_name, screen_number,
 };
 pub use glyphs::paint_own_icon;
+pub use popups::{CardMiniature, CardZone, FIRST_COLOURS};
 pub use settings::copy as settings_copy;
 pub use widget::{QuickAction, WidgetAction};
-pub use widgets::ClockReading;
+pub use widgets::{ClockReading, StartPicture};
 
 // ##############
 // # Line guard #

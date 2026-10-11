@@ -8,6 +8,9 @@ mod axis_rect;
 mod button_drag;
 mod containers;
 mod drag_layers;
+mod drag_merge;
+#[cfg(test)]
+mod hive_gesture_tests;
 mod drag_return;
 mod hives;
 mod hit_areas;
@@ -21,6 +24,7 @@ pub(super) mod layout_tests;
 #[cfg(test)]
 mod layout_vertical_tests;
 mod list_layers;
+mod member_underline;
 mod metrics;
 mod paint;
 mod plan;
@@ -39,7 +43,7 @@ mod window_list_pointer_tests;
 mod window_list_tests;
 
 // -- Std Imports --
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 // -- Crate Imports --
@@ -49,17 +53,18 @@ use crate::render::LogicalSize;
 use crate::ui::glyphs::LoadingBoxes;
 use crate::ui::widget::Widget;
 use crate::ui::widgets::{
-    Clock, ClockReading, StartButton, Telemetry, TelemetryCells, clock_lines,
+    Clock, ClockReading, StartButton, StartPicture, Telemetry, TelemetryCells, clock_lines,
 };
 use layout::{BarLayout, WidgetPath, Zone};
 use pointer::InteractionState;
 
 pub use metrics::band_thickness;
+pub use drag_merge::{MergeDrop, MergeTarget};
 pub use pointer::{PointerEvent, StartAnchor};
 pub use spec::{BarLook, BarSpec, Density, ModuleKind, Orientation, WidgetFrame};
 pub use veil::BarPainter;
 pub use hives::{HiveFace, HiveSegment, hive_monograms};
-pub use window_list::{WindowChild, WindowListView, WindowSlot};
+pub use window_list::{MemberRow, SlotFace, WindowChild, WindowListView, WindowSlot};
 pub use window_list_bar::WindowButtonHit;
 
 /// The modules each zone holds, in order. A module with no widget yet is
@@ -112,11 +117,14 @@ pub struct Bar {
     clock: Rc<Cell<Option<ClockReading>>>,
     window_list: window_list::WindowListState,
     list_layers: list_layers::ListLayers,
+    underline: member_underline::MemberUnderline,
     /// A press on a window button, and the reorder drag it became.
     drag: button_drag::ButtonDrag,
     /// Windows that want attention with no button on any bar: the count on
     /// the Start button's mark.
     start_attention: Rc<Cell<usize>>,
+    /// The person's own picture on the Start button.
+    start_picture: Rc<RefCell<Option<StartPicture>>>,
     /// The window buttons' icons on their way, and their spinners.
     loading: LoadingBoxes,
 }
@@ -130,12 +138,12 @@ fn zone_index(zone: Zone) -> usize {
 }
 
 /// Each zone's widgets for what `spec` shows, drawing from the bar's shared
-/// samples.
+/// samples and the Start button's attention count and picture.
 fn build_zones(
     spec: &BarSpec,
     telemetry: &TelemetryCells,
     clock: &Rc<Cell<Option<ClockReading>>>,
-    start_attention: &Rc<Cell<usize>>,
+    start: (&Rc<Cell<usize>>, &Rc<RefCell<Option<StartPicture>>>),
 ) -> [Vec<(ModuleKind, Box<dyn Widget>)>; 3] {
     ZONE_MODULES.map(|(_, modules)| {
         modules
@@ -143,7 +151,7 @@ fn build_zones(
             .filter_map(|&kind| {
                 let widget: Box<dyn Widget> = match kind {
                     ModuleKind::StartButton if spec.shows(BarModule::StartButton) => {
-                        Box::new(StartButton::new(Rc::clone(start_attention)))
+                        Box::new(StartButton::new(Rc::clone(start.0), Rc::clone(start.1)))
                     }
                     ModuleKind::Telemetry if spec.shows(BarModule::Telemetry) => {
                         Box::new(Telemetry::new(telemetry.clone()))
@@ -166,7 +174,8 @@ impl Bar {
         let telemetry = TelemetryCells::new();
         let clock = Rc::new(Cell::new(None));
         let start_attention = Rc::new(Cell::new(0));
-        let zones = build_zones(&spec, &telemetry, &clock, &start_attention);
+        let start_picture = Rc::new(RefCell::new(None));
+        let zones = build_zones(&spec, &telemetry, &clock, (&start_attention, &start_picture));
         Bar {
             spec,
             catalog,
@@ -185,8 +194,10 @@ impl Bar {
             clock,
             window_list: window_list::WindowListState::default(),
             list_layers: list_layers::ListLayers::default(),
+            underline: member_underline::MemberUnderline::default(),
             drag: button_drag::ButtonDrag::default(),
             start_attention,
+            start_picture,
             loading: LoadingBoxes::default(),
         }
     }
@@ -196,7 +207,8 @@ impl Bar {
     /// state are kept.
     pub fn apply(&mut self, spec: BarSpec) {
         if spec.modules != self.spec.modules {
-            self.zones = build_zones(&spec, &self.telemetry, &self.clock, &self.start_attention);
+            let start = (&self.start_attention, &self.start_picture);
+            self.zones = build_zones(&spec, &self.telemetry, &self.clock, start);
         }
         self.spec = spec;
         self.interaction = InteractionState::default();
@@ -236,6 +248,13 @@ impl Bar {
     /// How many windows want attention with no button on any bar.
     pub fn set_start_attention(&self, count: usize) -> bool {
         self.start_attention.replace(count) != count
+    }
+
+    /// What the Start button shows in place of the mark.
+    pub fn set_start_picture(&self, picture: Option<StartPicture>) -> bool {
+        let changed = *self.start_picture.borrow() != picture;
+        self.start_picture.replace(picture);
+        changed
     }
 
     /// Mark whether the bar floats over windows, popped out.

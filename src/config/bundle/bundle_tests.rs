@@ -216,3 +216,29 @@ fn a_file_that_is_not_a_setup_or_is_newer_is_refused() {
         Some(ImportRefusal::Unreadable)
     );
 }
+
+#[test]
+fn a_preset_comes_in_with_a_fresh_id_and_the_look_chooses_it_there() {
+    let text = "[export]\nschema = 1\nparts = look\n\n[look]\npreset = preset.0a1b2c3d\n\n\
+                [preset.0a1b2c3d]\nname = Night desk\nbase = dock\nthickness = 40\n\
+                start_button_icon = image:fedcba9876543210.png\n";
+    let target = store_from_text("[preset.0a1b2c3d]\nname = Mine\n");
+    let plan = import(&target, text.as_bytes(), 0x2000, &[]).expect("an import");
+    assert_eq!(plan.presets, 1);
+    let after = super::bundle_hostile_tests::applied(&target, &plan);
+    let presets = &after.look().user_presets;
+    assert_eq!(presets.len(), 2);
+    let imported = presets.iter().find(|preset| preset.id != "0a1b2c3d").expect("a fresh one");
+    assert_eq!(imported.name.as_deref(), Some("Night desk"));
+    assert_eq!(after.look().user_preset.as_deref(), Some(imported.id.as_str()));
+    // The picture is not in the file, so the preset keeps the mark.
+    assert_eq!(imported.look.start_button.icon, None);
+    assert_eq!(plan.left_out_count(), 1);
+    let dangling = "[export]\nschema = 1\nparts = look\n\n[look]\npreset = preset.0f0f0f0f\nthickness = 32\n";
+    let plan = import(&target, dangling.as_bytes(), 0x2000, &[]).expect("an import");
+    assert!(
+        plan.operations.iter().all(|operation| !format!("{operation:?}").contains("0f0f0f0f")),
+        "{:?}",
+        plan.operations
+    );
+}

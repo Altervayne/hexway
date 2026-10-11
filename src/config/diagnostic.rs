@@ -141,6 +141,13 @@ pub(super) enum DiagnosticKind {
         reason: AccentRefusal,
         used: String,
     },
+    /// A surface or text seed the renderer draws held in its range.
+    SeedClamped {
+        section: String,
+        key: String,
+        value: String,
+        used: String,
+    },
 }
 
 impl DiagnosticKind {
@@ -167,7 +174,8 @@ impl DiagnosticKind {
             | DiagnosticKind::ValueOutOfRange { .. }
             | DiagnosticKind::RecordInConfigFile { .. }
             | DiagnosticKind::StartRecord { .. }
-            | DiagnosticKind::AccentRefused { .. } => false,
+            | DiagnosticKind::AccentRefused { .. }
+            | DiagnosticKind::SeedClamped { .. } => false,
         }
     }
 }

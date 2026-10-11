@@ -149,7 +149,7 @@ mod tests {
             &LookLayer::default(),
             &ConfigFile::default(),
             &facts,
-            |_, _, _| Ok(()),
+            crate::config::ThemeRules::UNCHECKED,
         )
         .settings
         .screen_bars;
@@ -246,7 +246,7 @@ mod tests {
                 hotkey_held,
             }),
         };
-        let resolved = resolve_with(store.look(), config, &facts, context, |_, _, _| Ok(()));
+        let resolved = resolve_with(store.look(), config, &facts, context, crate::config::ThemeRules::UNCHECKED);
         (resolved.settings.screen_bars, resolved.net)
     }
 

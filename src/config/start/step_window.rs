@@ -23,7 +23,7 @@ use crate::config::values::{non_empty_value, read_value};
 /// The keys that place a window.
 const PLACE_KEYS: [&str; 4] = ["screen", "zone", "rect", "state"];
 /// The keys that say which window is the step's.
-const MATCH_KEYS: [&str; 7] = [
+pub(in crate::config) const MATCH_KEYS: [&str; 7] = [
     "match_aumid",
     "match_process",
     "match_process_path",

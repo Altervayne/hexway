@@ -95,6 +95,7 @@ impl AppState {
     /// Bring out the island `at` of the bar at `index` (with each on its own)
     /// or every island.
     pub(super) fn show_islands(&mut self, index: usize, at: Option<usize>) {
+        let partners = at.map(|island| self.bars[index].bar.island_partners(island)).unwrap_or_default();
         let Some(pop) = self.bars[index].pop.as_mut() else {
             return;
         };
@@ -102,7 +103,14 @@ impl AppState {
             return;
         }
         let each = pop.settings.islands_reveal == IslandsReveal::Each;
-        let out = out_after_reveal(each, pop.shown, pop.out.as_deref(), at);
+        let out = out_after_reveal(each, pop.shown, pop.out.as_deref(), at).map(|mut out| {
+            for partner in partners {
+                if !out.contains(&partner) {
+                    out.push(partner);
+                }
+            }
+            out
+        });
         if pop.shown && out == pop.out {
             return;
         }

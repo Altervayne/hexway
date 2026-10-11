@@ -28,8 +28,8 @@ use windows::core::{PCWSTR, w};
 
 // -- Crate Imports --
 use super::argument_quoter::quote_arguments;
-use super::environment::expand_environment_variables;
 use super::most_recent_error_code;
+use crate::config::expand_environment_variables;
 
 // ###########
 // # Request #

@@ -80,7 +80,7 @@ fn bars_for(
             bar: None,
         })
         .collect();
-    resolve(&LookLayer::default(), config_file, &facts, |_, _, _| Ok(()))
+    resolve(&LookLayer::default(), config_file, &facts, crate::config::ThemeRules::UNCHECKED)
         .settings
         .bars
 }

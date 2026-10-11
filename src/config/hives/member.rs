@@ -13,7 +13,7 @@ use crate::config::start::{
 use crate::config::values::non_empty_value;
 
 /// The keys a member knows besides the shared icon keys.
-const MEMBER_KEYS: [&str; 9] = [
+pub(in crate::config) const MEMBER_KEYS: [&str; 9] = [
     "order",
     "app",
     "match_aumid",

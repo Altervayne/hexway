@@ -32,7 +32,10 @@ impl SettingsView {
     ) -> Result<(), RenderError> {
         let id = row.spec.id;
         let disabled = row.text.disabled();
-        if self.draw_editor_control(context, palette, row, bounds)? {
+        if self.draw_editor_control(context, palette, row, bounds)?
+            || self.draw_colours_control(context, palette, row, bounds)?
+            || self.draw_hive_control(context, palette, row, bounds)?
+        {
             return Ok(());
         }
         match row.spec.control {
@@ -103,13 +106,33 @@ impl SettingsView {
                 }
             }
             Control::Swatches => self.draw_accent_swatches(context, palette, bounds, disabled)?,
+            Control::HexField if id == RowId::AddObjectColour => {
+                let editing = self
+                    .field
+                    .as_ref()
+                    .filter(|field| field.row == Some(id))
+                    .map(|field| &field.edit);
+                let look = FieldLook {
+                    text: self.typed_text(id).unwrap_or_default(),
+                    placeholder: "#RRGGBB",
+                    editing,
+                    refused: self.note.as_ref().is_some_and(|(row, _)| *row == id),
+                    disabled,
+                    lead: 0.0,
+                };
+                let caret = draw_text_field(context, palette, self.style, bounds, &look)?;
+                if editing.is_some() {
+                    self.caret = caret;
+                }
+                self.field_hit(context, palette, bounds, id, disabled)?;
+            }
             Control::HexField => {
                 let editing = self
                     .field
                     .as_ref()
                     .filter(|field| field.row == Some(id))
                     .map(|field| &field.edit);
-                let current = self.custom_accent_text();
+                let current = self.typed_text(id).map_or_else(|| self.custom_accent_text(), str::to_owned);
                 let look = FieldLook {
                     text: &current,
                     placeholder: "#RRGGBB",
@@ -177,7 +200,9 @@ impl SettingsView {
             | Control::StepActions
             | Control::KindChips
             | Control::ZonePicker
-            | Control::LayoutStage => {}
+            | Control::LayoutStage
+            | Control::Theme
+            | Control::HiveEditor => {}
             Control::EdgeCross => self.draw_edge_cross(context, palette, bounds, disabled)?,
         }
         Ok(())

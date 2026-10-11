@@ -54,6 +54,19 @@ impl WindowFlyout {
         flyout
     }
 
+    /// The surface picking the window the member `member` of the hive `hive`
+    /// is: held with the focus, as any picker.
+    pub fn for_member(mut self, hive: &str, member: &str) -> WindowFlyout {
+        self.hive = Some(hive.to_owned());
+        self.member = Some(member.to_owned());
+        self
+    }
+
+    /// The hive and member a pick is for.
+    pub fn picking(&self) -> Option<(&str, &str)> {
+        Some((self.hive.as_deref()?, self.member.as_deref()?))
+    }
+
     /// A hive's card, from a hover: what it holds and does, never focused.
     pub fn hive_card(
         rows: Vec<FlyoutRow>,

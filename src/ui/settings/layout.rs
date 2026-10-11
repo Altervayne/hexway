@@ -42,6 +42,8 @@ pub(in crate::ui) struct RowLayout {
     /// The label's line; the help lines follow under it.
     pub(in crate::ui) label_box: LogicalRect,
     pub(in crate::ui) help_lines: Vec<String>,
+    /// The refusal under the help, wrapped on a colour field's row.
+    pub(in crate::ui) note_lines: Vec<String>,
     /// How many of the help lines are the note before the help.
     pub(in crate::ui) lead_lines: usize,
     pub(in crate::ui) control: LogicalRect,
@@ -176,12 +178,7 @@ fn lay_out_page(layout: &mut ContentLayout, input: &LayoutInput<'_>, mut y: f32)
             .copied()
             .collect(),
     };
-    if input.page == Page::Keyboard {
-        specs.extend(
-            (0..input.model.hive_hotkeys.len())
-                .filter_map(|index| super::rows::spec_of(RowId::HiveHotkey(index))),
-        );
-    }
+    specs = super::colours::with_model_rows(input.page, input.model, specs);
     let mut group: Option<TextKey> = None;
     let mut card_top = y;
     let mut first = true;

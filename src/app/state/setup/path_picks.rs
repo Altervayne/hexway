@@ -1,4 +1,5 @@
-//! Picking an app, file or folder for a Start tile or a Quickbar chip. The
+//! Picking an app, file or folder for a Start tile or a Quickbar chip, and a
+//! picture for the Start button. The
 //! system's Open dialog is modal to the window that asked and pumps messages,
 //! so it runs outside every handler; while it is up that window stays. The
 //! pick then pins the path as a tile, or puts a quick command opening it on
@@ -9,7 +10,7 @@ use std::rc::Rc;
 
 // -- Crate Imports --
 use super::super::AppState;
-use super::super::picture_words::DIALOG_ALL_FILES;
+use super::super::picture_words::{DIALOG_ALL_FILES, DIALOG_PICTURES, DIALOG_TITLE};
 use crate::config::{ImportMode, LayoutEdit, TileTarget, path_name};
 use crate::locale::TextKey;
 use crate::platform::{PickKind, PickerWords, SystemEvent, pick_path};
@@ -36,6 +37,8 @@ pub(in crate::app::state) enum PathUse {
     /// Where a setup file is written, and the one read.
     ExportSetup,
     ImportSetup,
+    /// The Start button's own picture.
+    StartButtonPicture,
 }
 
 impl AppState {
@@ -49,7 +52,8 @@ impl AppState {
             PathUse::Quickbar { from_start: false }
             | PathUse::EditorField(_)
             | PathUse::ExportSetup
-            | PathUse::ImportSetup => match self.settings_app.instance.as_ref() {
+            | PathUse::ImportSetup
+            | PathUse::StartButtonPicture => match self.settings_app.instance.as_ref() {
                 Some(instance) => instance.handle,
                 None => return,
             },
@@ -58,12 +62,13 @@ impl AppState {
         let catalog = self.catalog();
         let (title, pick) = match (path_use, kind) {
             (PathUse::ImportSetup, _) => (CHOOSE_SETUP, PickKind::File),
+            (PathUse::StartButtonPicture, _) => (DIALOG_TITLE, PickKind::Picture),
             (_, PathKind::File) => (CHOOSE_FILE, PickKind::File),
             (_, PathKind::Folder) => (CHOOSE_FOLDER, PickKind::Folder),
         };
         let words = PickerWords {
             title: catalog.text(title).to_owned(),
-            pictures: String::new(),
+            pictures: catalog.text(DIALOG_PICTURES).to_owned(),
             all_files: catalog.text(DIALOG_ALL_FILES).to_owned(),
         };
         let open = Rc::clone(&self.runs.dialog_open);
@@ -116,6 +121,7 @@ impl AppState {
             PathUse::EditorField(row) => self.with_settings_view(|view| view.browsed(row, &path)),
             PathUse::ExportSetup => self.write_setup(path.into()),
             PathUse::ImportSetup => self.read_setup(path.into(), ImportMode::AddPages),
+            PathUse::StartButtonPicture => self.import_start_button_picture(path.into()),
         }
     }
 }

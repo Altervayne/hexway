@@ -147,7 +147,9 @@ pub(in crate::ui) fn control_size(
         height,
         forced_wide: true,
     };
-    let editor = super::editor::editor_control_size(&model.editor, spec, room, measure, catalog);
+    let editor = super::editor::editor_control_size(&model.editor, spec, room, measure, catalog)
+        .or_else(|| super::colours::colours_control_size(model, spec, room, measure, catalog))
+        .or_else(|| super::editor::hive_editor::hive_control_size(model, spec, room, measure, catalog));
     if let Some(editor) = editor {
         return editor;
     }
@@ -210,7 +212,9 @@ pub(in crate::ui) fn control_size(
         | Control::StepActions
         | Control::KindChips
         | Control::ZonePicker
-        | Control::LayoutStage => size(0.0, 0.0),
+        | Control::LayoutStage
+        | Control::Theme
+        | Control::HiveEditor => size(0.0, 0.0),
         Control::EdgeCross => {
             let measure = |text: &str| measure(text, TextStyle::Caption);
             let side = |edge| catalog.text(edge_name(edge));

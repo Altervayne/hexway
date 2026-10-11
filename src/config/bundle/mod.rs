@@ -24,6 +24,7 @@ mod import;
 mod import_chords;
 mod import_layout;
 mod import_pictures;
+mod import_look;
 mod import_records;
 mod import_routines;
 mod import_tiles;
@@ -139,6 +140,7 @@ fn record_part(name: &str) -> Option<BundlePart> {
         RecordClass::Hive | RecordClass::HiveMember | RecordClass::HiveArrangement => {
             BundlePart::Hives
         }
+        RecordClass::Preset | RecordClass::AppIcon => BundlePart::Look,
     })
 }
 

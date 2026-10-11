@@ -17,7 +17,9 @@ use super::super::routine_plan::ask_line_of;
 use super::PathUse;
 use super::setup_io::{ImportJob, PlanFailed, Planned, SetupIoJob};
 use super::setup_words::{import_counts, left_out_lines, refusal_line, removed_counts};
-use crate::config::{BackupPin, ImportMode, ImportPlan, StoreOperation};
+use crate::config::{
+    BackupPin, ImportMode, ImportPlan, StoreOperation, image_reference, image_reference_text,
+};
 use crate::ui::copy::Phrase;
 use crate::ui::settings_copy as copy;
 use crate::ui::{ImportPreview, PathKind};
@@ -252,19 +254,61 @@ impl AppState {
 
 /// `operation` with each picture of `renamed` named as it was stored.
 fn rename_pictures(operation: &mut StoreOperation, renamed: &[(String, String)]) {
-    let rename = |value: &mut String| {
-        for (planned, stored) in renamed.iter().filter(|(planned, stored)| planned != stored) {
-            let planned = format!("image:{planned}");
-            if value.trim() == planned {
-                *value = format!("image:{stored}");
-            } else if let Some(key) = value.strip_suffix(&planned) {
-                *value = format!("{key}image:{stored}");
-            }
-        }
+    let stored_as = |value: &str| {
+        let named = image_reference(value)?;
+        renamed
+            .iter()
+            .find(|(planned, stored)| planned == named && planned != stored)
+            .map(|(_, stored)| image_reference_text(stored))
     };
     match operation {
-        StoreOperation::InsertRecord { lines, .. } => lines.iter_mut().for_each(rename),
-        StoreOperation::SetKey { value, .. } => rename(value),
+        StoreOperation::InsertRecord { lines, .. } => {
+            for line in lines.iter_mut() {
+                let renamed_line = line
+                    .split_once(" = ")
+                    .and_then(|(key, value)| stored_as(value).map(|value| format!("{key} = {value}")));
+                if let Some(renamed_line) = renamed_line {
+                    *line = renamed_line;
+                }
+            }
+        }
+        StoreOperation::SetKey { value, .. } => {
+            if let Some(stored) = stored_as(value) {
+                *value = stored;
+            }
+        }
         _ => {}
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::rename_pictures;
+    use crate::config::StoreOperation;
+
+    #[test]
+    fn a_picture_stored_under_another_name_is_renamed_whatever_the_case_of_its_kind() {
+        let renamed = [("9f3c0a17e2b4d861.png".to_owned(), "9f3c0a17e2b4d861-2.png".to_owned())];
+        let mut record = StoreOperation::InsertRecord {
+            section: "tile.t".to_owned(),
+            lines: vec!["[tile.t]".to_owned(), "icon = Image:9f3c0a17e2b4d861.png".to_owned()],
+            after: None,
+        };
+        rename_pictures(&mut record, &renamed);
+        let StoreOperation::InsertRecord { lines, .. } = &record else {
+            panic!("a record");
+        };
+        assert_eq!(lines[1], "icon = image:9f3c0a17e2b4d861-2.png");
+        let mut key = StoreOperation::SetKey {
+            section: "look".to_owned(),
+            key: "start_button_icon".to_owned(),
+            value: "IMAGE:9f3c0a17e2b4d861.png".to_owned(),
+        };
+        rename_pictures(&mut key, &renamed);
+        assert!(matches!(&key, StoreOperation::SetKey { value, .. } if value == "image:9f3c0a17e2b4d861-2.png"));
     }
 }

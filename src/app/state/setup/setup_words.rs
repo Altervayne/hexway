@@ -13,14 +13,16 @@ use crate::ui::copy::{Phrase, routine_name};
 use crate::ui::settings_copy as copy;
 
 /// The counts an import adds or changes, joined into one list: pages,
-/// tiles, commands, routines, pins, settings, pictures, each only when some.
+/// tiles, commands, routines, pins, presets, settings, pictures, each only
+/// when some.
 pub(super) fn import_counts(plan: &ImportPlan, catalog: &Catalog) -> String {
-    let counts: [(PluralKey<0>, usize); 7] = [
+    let counts: [(PluralKey<0>, usize); 8] = [
         (copy::SETUP_PAGES, plan.pages),
         (copy::SETUP_TILES, plan.tiles),
         (copy::SETUP_COMMANDS, plan.commands),
         (copy::SETUP_ROUTINES, plan.routines),
         (copy::SETUP_PINS, plan.pins),
+        (copy::SETUP_PRESETS, plan.presets),
         (copy::SETUP_SETTINGS, plan.settings),
         (copy::SETUP_PICTURES, plan.pictures.len()),
     ];

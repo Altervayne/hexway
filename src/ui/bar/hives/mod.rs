@@ -7,9 +7,10 @@
 mod hive_button;
 mod hive_parts;
 mod monogram;
+mod outer_marks;
 
 pub(super) use hive_button::draw_hive_button;
-pub(super) use hive_parts::tab_rect;
+pub(super) use hive_parts::{expand_cell, tab_rect};
 pub use monogram::hive_monograms;
 
 /// One member's mark on a hive's button.
@@ -25,8 +26,10 @@ pub enum HiveSegment {
 /// What a hive's button shows besides the list's own marks.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HiveFace {
-    /// One or two letters.
+    /// One or two letters: its own, or its monogram.
     pub monogram: String,
+    /// Its own glyph, by token, in place of the letters.
+    pub glyph: Option<String>,
     /// The hive's object colour, by name or `#RRGGBB`.
     pub color: Option<String>,
     /// One per member, up to five.

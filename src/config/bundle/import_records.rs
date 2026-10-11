@@ -19,6 +19,7 @@ use super::import_chords::ChordScreen;
 use super::import_pictures::plan_pictures;
 use super::{BundlePart, record_part};
 use crate::config::diagnostic::DiagnosticKind;
+use crate::config::images::{image_reference, image_reference_text, names_image_kind};
 use crate::config::ini::{IniDocument, IniSection};
 use crate::config::records::{RecordClass, record_class_of};
 use crate::config::settings::{SettingsStore, StoreOperation};
@@ -60,13 +61,11 @@ pub(super) fn lines_of(
     plan: &mut ImportPlan,
     rewrite: &dyn Fn(&str, &str) -> Option<Option<String>>,
 ) -> Option<Vec<String>> {
-    let picture = section.entry("icon").and_then(|entry| {
-        entry
-            .value
-            .trim()
-            .strip_prefix("image:")
-            .map(str::to_ascii_lowercase)
-    });
+    // A reference whose name is no picture's is a picture the file lacks.
+    let picture = section
+        .entry("icon")
+        .filter(|entry| names_image_kind(&entry.value))
+        .map(|entry| image_reference(&entry.value).unwrap_or_default().to_owned());
     let carried = picture
         .as_ref()
         .and_then(|picture| map.pictures.get(picture));
@@ -85,7 +84,7 @@ pub(super) fn lines_of(
             continue;
         }
         let value = match (key.as_str(), carried) {
-            ("icon", Some(name)) => Some(format!("image:{name}")),
+            ("icon", Some(name)) => Some(image_reference_text(name)),
             _ => rewrite(&key, entry.value.trim())?,
         };
         if let Some(value) = value {
@@ -149,7 +148,7 @@ pub(super) fn plan_records(
                 takes(part)
                     && matches!(
                         part,
-                        BundlePart::Start | BundlePart::Commands | BundlePart::Bar
+                        BundlePart::Start | BundlePart::Commands | BundlePart::Bar | BundlePart::Look
                     )
             }),
             None => {
@@ -164,8 +163,15 @@ pub(super) fn plan_records(
         }
     }
     plan_pictures(document, &mut map, plan);
+    if takes(BundlePart::Look) {
+        super::import_look::follow_start_button_picture(&map, plan);
+    }
     if takes(BundlePart::Bar) {
         super::import_tiles::plan_pins(store, document, &mut ids, &map, plan);
+    }
+    if takes(BundlePart::Look) {
+        super::import_look::plan_presets(document, &mut ids, &mut map, plan);
+        super::import_look::plan_app_icons(store, (&bundle, document), &mut ids, &map, plan);
     }
     if !records_wanted {
         return;

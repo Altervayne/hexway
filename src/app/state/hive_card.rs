@@ -1,23 +1,23 @@
 //! A hive's card, from a hover on its button: its name, how many of its
 //! windows are open and what a click does, a row per member (open or not,
-//! the one that comes to the front, the one Hexway cannot arrange), and what
-//! can be done from here, opening the installed app of a closed member
+//! the one that comes to the front, the one Hexway cannot arrange), its
+//! miniature on the screens connected now, and what can be done from here, opening the installed app of a closed member
 //! among it. Like a window's preview it never takes the focus.
 
 // -- Crate Imports --
 use super::AppState;
 use super::hive_flyout_words::{
     BRING_FORWARD, CARD_ADMINISTRATOR, CARD_ALL_OPEN, CARD_DETAIL, CARD_EDIT, CARD_LEAD,
-    CARD_NOT_OPEN, CARD_OPEN_APP, CARD_OTHER_DESKTOP, CARD_SHIFT_KEEP, CARD_SHIFT_MINIMIZE,
+    CARD_NOT_OPEN, CARD_OPEN_APP, CARD_OTHER_DESKTOP, CARD_PICK, CARD_SHIFT_KEEP, CARD_SHIFT_MINIMIZE,
     CARD_UNREADABLE, PUT_BACK, SAVE_ARRANGEMENT,
 };
 use super::hive_state::{candidates_of, expanded_path};
 use super::hive_words::SUGGESTED_NAME;
 use crate::app::windows::grouping::text_key;
-use crate::config::{HiveMode, HiveRecord, TileTarget};
+use crate::config::{HiveMode, HiveRecord, ScreenBox, TileTarget};
 use crate::locale::TextKey;
 use crate::ui::copy::{HIVE_OPEN_OF, MODE_ON_TOP, MODE_ONLY_THIS};
-use crate::ui::{FlyoutRow, IconOf, MenuAction};
+use crate::ui::{CardMiniature, CardZone, FlyoutRow, IconOf, MenuAction, button_face};
 
 impl AppState {
     /// The rows of `hive`'s card.
@@ -76,13 +76,27 @@ impl AppState {
                         bits: candidate.window.bits(),
                         process_id: candidate.window.process_id(),
                     })
-                    .or_else(|| app.map(|app| IconOf::App(app.parsing_name.clone()))),
+                    .or_else(|| {
+                        let of = app.map(|app| IconOf::App(app.parsing_name.clone()));
+                        button_face(self.settings.session.store().start().app_icons(), of).0
+                    }),
                 initial: title.chars().next().unwrap_or('?'),
                 title,
                 open: candidate.is_some(),
                 note,
             });
+            let guessed = self.hives.guessed.contains(&(hive.id.clone(), member.id.clone()));
+            if guessed && candidate.is_some() {
+                rows.push(FlyoutRow::Action {
+                    action: MenuAction::PickMember(member_key(&member.id)),
+                    label: text(CARD_PICK),
+                    note: None,
+                    separated: false,
+                    confirm: None,
+                });
+            }
         }
+        rows.extend(self.hive_miniature(hive).map(FlyoutRow::Miniature));
         for (member, (_, at)) in hive.members.iter().zip(&bound) {
             let installed = member
                 .app
@@ -148,7 +162,49 @@ impl AppState {
     }
 }
 
+impl AppState {
+    /// `hive`'s screens and its members' zones for its card, when it has an
+    /// arrangement for the screens connected now.
+    fn hive_miniature(&self, hive: &HiveRecord) -> Option<CardMiniature> {
+        let line = self.hive_lines().into_iter().find(|line| line.id == hive.id)?;
+        let screens: Vec<ScreenBox> = self
+            .settings
+            .screens
+            .iter()
+            .map(|screen| {
+                let bounds = screen.monitor.bounds;
+                ScreenBox {
+                    left: bounds.left,
+                    top: bounds.top,
+                    right: bounds.right,
+                    bottom: bounds.bottom,
+                }
+            })
+            .collect();
+        let zones: Vec<CardZone> = line
+            .zones
+            .iter()
+            .filter_map(|zone| {
+                let member = line.members.get(zone.member)?;
+                let screen = self
+                    .settings
+                    .screens
+                    .iter()
+                    .position(|screen| screen.monitor.device_name.eq_ignore_ascii_case(&zone.screen))?;
+                Some(CardZone {
+                    screen,
+                    rect: zone.rect.map(|part| (part * 10_000.0).round() as u16),
+                    title: member.title.clone(),
+                    open: member.open,
+                    lead: member.lead,
+                })
+            })
+            .collect();
+        (!zones.is_empty()).then_some(CardMiniature { screens, zones })
+    }
+}
+
 /// The key a member's "Open" row names it by, within its hive.
-fn member_key(id: &str) -> u64 {
+pub(super) fn member_key(id: &str) -> u64 {
     text_key(id)
 }

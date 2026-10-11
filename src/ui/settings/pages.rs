@@ -4,6 +4,8 @@
 
 // -- Crate Imports --
 use super::copy;
+use super::rows::{RowId, page_rows};
+use crate::config::SettingKey;
 use crate::locale::TextKey;
 use crate::render::Glyph;
 use crate::ui::glyphs::{glyph_edit, glyph_set, glyph_settings};
@@ -22,13 +24,20 @@ pub enum Page {
     Keyboard,
     Setup,
     About,
+    /// The colours and the Start button, reached from Appearance; the rail
+    /// lists neither.
+    Colours,
+    StartButton,
 }
 
 impl Page {
-    /// Every page, in rail order; About last.
-    pub const ALL: [Page; 10] = [
+    /// Every page, in rail order, Colours and the Start button after the
+    /// Appearance they belong to; About last.
+    pub const ALL: [Page; 12] = [
         Page::GetStarted,
         Page::Appearance,
+        Page::Colours,
+        Page::StartButton,
         Page::Screens,
         Page::Bar,
         Page::Start,
@@ -51,6 +60,8 @@ impl Page {
             Page::Keyboard => copy::PAGE_KEYBOARD,
             Page::Setup => copy::PAGE_SETUP,
             Page::About => copy::PAGE_ABOUT,
+            Page::Colours => copy::PAGE_COLOURS,
+            Page::StartButton => copy::PAGE_START_BUTTON,
         }
     }
 
@@ -66,6 +77,31 @@ impl Page {
             Page::Keyboard => &glyph_settings::KEYBOARD,
             Page::Setup => &glyph_set::PAGE,
             Page::About => &glyph_edit::EXTERNAL,
+            Page::Colours | Page::StartButton => &glyph_edit::PENCIL,
         }
     }
+
+    /// Whether the rail lists the page: the look's own pages it does not.
+    pub(in crate::ui) fn on_rail(self) -> bool {
+        !matches!(self, Page::Colours | Page::StartButton)
+    }
+
+    /// The keys the page's rows write, each once: what resetting the page
+    /// takes out.
+    pub fn keys(self) -> Vec<SettingKey> {
+        let mut keys: Vec<SettingKey> = Vec::new();
+        for spec in page_rows(self) {
+            let written = match spec.id {
+                RowId::PreviewDelay => vec![SettingKey::WindowPreviews, SettingKey::PreviewDelay],
+                _ => spec.key.into_iter().collect(),
+            };
+            for key in written {
+                if !keys.contains(&key) {
+                    keys.push(key);
+                }
+            }
+        }
+        keys
+    }
 }
+

@@ -1,6 +1,5 @@
-//! `AppState`: owns the live settings, render device, Start, workers, bars, and
-//! the hidden host window. It builds a bar on every screen the settings give one;
-//! nothing here assumes one monitor or a fixed edge.
+//! `AppState`: owns the live settings, render device, Start, workers, bars and the
+//! hidden host window, and builds a bar on every screen the settings give one.
 
 // Submodules.
 mod actions;
@@ -31,6 +30,7 @@ mod flyout_input;
 mod held_ids;
 mod hive_capture;
 mod hive_capture_panel;
+mod hive_extras;
 mod hive_card;
 mod hive_changes;
 mod hive_hotkeys;

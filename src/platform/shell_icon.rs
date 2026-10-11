@@ -17,9 +17,9 @@ use windows::Win32::UI::Shell::{
 use windows::core::PCWSTR;
 
 // -- Crate Imports --
-use super::environment::expand_environment_variables;
 use super::image_pixels::{ImagePixels, to_premultiplied};
 use super::path_probe::is_network_path;
+use crate::config::expand_environment_variables;
 
 /// What an icon is of.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -52,7 +52,9 @@ pub enum IconResult {
 /// The icon of `source`, `pixels` square.
 pub fn shell_icon(source: &IconSource, pixels: u32, pass: IconPass) -> IconResult {
     let parsing = match source {
-        IconSource::App(parsing_name) => format!("shell:AppsFolder\\{parsing_name}"),
+        IconSource::App(parsing_name) => {
+            format!("shell:AppsFolder\\{}", expand_environment_variables(parsing_name))
+        }
         IconSource::Path(path) => {
             let expanded = expand_environment_variables(path.trim());
             if is_network_path(&expanded) {

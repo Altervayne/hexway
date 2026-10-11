@@ -76,7 +76,7 @@ pub(in crate::config) struct TileRecord {
 
 const PAGE_KEYS: [&str; 2] = ["order", "name"];
 const FOLDER_KEYS: [&str; 6] = ["parent", "order", "size", "name", "col", "row"];
-const TILE_KEYS: [&str; 10] = [
+pub(in crate::config) const TILE_KEYS: [&str; 10] = [
     "parent",
     "order",
     "col",

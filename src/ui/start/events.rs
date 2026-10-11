@@ -148,6 +148,11 @@ pub enum StartRun {
 #[derive(Clone, Debug, PartialEq)]
 pub enum StartAction {
     None,
+    /// The hive `hive` shows `icon`, or its monogram again.
+    HiveIcon {
+        hive: String,
+        icon: Option<(crate::config::TileIcon, crate::config::IconShape)>,
+    },
     /// Close with the fade.
     Close,
     /// Run it and close with the fade; the run starts with the fade.

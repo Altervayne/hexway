@@ -46,7 +46,7 @@ impl AppState {
             return;
         };
         if matches!(choice, MenuAction::AddToHive { .. }) {
-            self.add_window_to_hive(&hive, bits);
+            self.add_windows_to_hive(&hive, &[bits]);
         } else {
             self.remove_window_from_hive(&hive, bits);
         }

@@ -5,13 +5,20 @@
 //! reference can only ever name a file directly inside the images folder. An
 //! image file is created exclusively, so nothing that exists is ever
 //! replaced; it must read back as written, and is never changed or deleted
-//! afterwards.
+//! afterwards. A reference's kind is read in any case (`Image:` names the
+//! same picture as `image:`) and always written in lower case, and every
+//! reader and writer of a reference goes through `image_reference`,
+//! `image_reference_text` and `image_names_in`, so what shows a picture and
+//! what keeps it agree.
 
 // -- Std Imports --
 use std::io::{self, ErrorKind, Write};
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 const IMAGES_FOLDER_NAME: &str = "images";
+/// The kind a picture reference starts with, as written.
+const IMAGE_KIND: &str = "image:";
 /// The most `-N` suffixes tried when names collide.
 const MAXIMUM_SUFFIX: u32 = 999;
 
@@ -37,6 +44,47 @@ pub fn is_image_name(name: &str) -> bool {
         (1..=3).contains(&suffix.len()) && suffix.bytes().all(|byte| byte.is_ascii_digit())
     });
     hash_valid && suffix_valid
+}
+
+/// The bare picture name `value` refers to, `image:<name>` with the kind in
+/// any case and padding trimmed; `None` for anything else.
+pub fn image_reference(value: &str) -> Option<&str> {
+    let value = value.trim();
+    let kind = value.get(..IMAGE_KIND.len())?;
+    let name = &value[IMAGE_KIND.len()..];
+    (kind.eq_ignore_ascii_case(IMAGE_KIND) && is_image_name(name)).then_some(name)
+}
+
+/// Whether `value` is written as a picture reference, whatever follows the
+/// kind.
+pub fn names_image_kind(value: &str) -> bool {
+    value
+        .trim()
+        .get(..IMAGE_KIND.len())
+        .is_some_and(|kind| kind.eq_ignore_ascii_case(IMAGE_KIND))
+}
+
+/// The reference to the picture `name`, as a file holds it.
+pub fn image_reference_text(name: &str) -> String {
+    format!("{IMAGE_KIND}{name}")
+}
+
+/// Every picture `text` names as `image:<name>`, the kind in any case,
+/// wherever it stands, added to `names`. A reference is any such word, so a
+/// name that only looks used is kept rather than moved.
+pub fn image_names_in(text: &str, names: &mut Vec<String>) {
+    let lower = text.to_ascii_lowercase();
+    for (start, _) in lower.match_indices(IMAGE_KIND) {
+        let rest = &text[start + IMAGE_KIND.len()..];
+        let length = rest
+            .bytes()
+            .take_while(|byte| byte.is_ascii_alphanumeric() || *byte == b'-' || *byte == b'.')
+            .count();
+        let candidate = &rest[..length];
+        if is_image_name(candidate) {
+            names.push(candidate.to_owned());
+        }
+    }
 }
 
 /// The file a bare image name refers to in `folder`, or `None` when the name
@@ -76,7 +124,7 @@ pub fn store_image(folder: &Path, bytes: &[u8]) -> io::Result<String> {
         };
         let path = folder.join(&name);
         match std::fs::read(&path) {
-            Ok(existing) if existing == bytes => return Ok(name),
+            Ok(existing) if existing == bytes => return Ok(reused(&path, name)),
             Ok(_) => continue,
             Err(error) if error.kind() == ErrorKind::NotFound => match write_once(&path, bytes) {
                 Ok(()) => return Ok(name),
@@ -84,7 +132,7 @@ pub fn store_image(folder: &Path, bytes: &[u8]) -> io::Result<String> {
                 // the same picture, else try the next name.
                 Err(error) if error.kind() == ErrorKind::AlreadyExists => {
                     if std::fs::read(&path)? == bytes {
-                        return Ok(name);
+                        return Ok(reused(&path, name));
                     }
                 }
                 Err(error) => return Err(error),
@@ -95,10 +143,22 @@ pub fn store_image(folder: &Path, bytes: &[u8]) -> io::Result<String> {
     Err(io::Error::other("every name for this image is taken"))
 }
 
+/// `name`, the picture at `path` reused, now counting as new: the sweep only
+/// moves a picture untouched for a week, so one picked again while it runs
+/// stays. A picture whose time cannot change is still reused; the sweep's
+/// own check after it moves pictures brings back any that became named.
+fn reused(path: &Path, name: String) -> String {
+    let _ = std::fs::File::options()
+        .write(true)
+        .open(path)
+        .and_then(|file| file.set_modified(SystemTime::now()));
+    name
+}
+
 /// Write `bytes` into a new file at `path`, which must not exist: the file
 /// is created exclusively, so an image that appeared meanwhile is never
 /// replaced, and it must read back as written or it is removed again.
-fn write_once(path: &Path, bytes: &[u8]) -> io::Result<()> {
+pub(super) fn write_once(path: &Path, bytes: &[u8]) -> io::Result<()> {
     let mut file = std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -127,6 +187,7 @@ mod tests {
     use super::{content_name, image_file, is_image_name, store_image};
     use crate::config::scratch::ScratchDirectory;
     use std::path::Path;
+    use std::time::{Duration, SystemTime};
 
     const NAME: &str = "9f3c0a17e2b4d861.png";
 
@@ -219,5 +280,18 @@ mod tests {
             .filter(|entry| entry.path().extension().is_some_and(|ext| ext == "tmp"))
             .count();
         assert_eq!(leftovers, 0);
+    }
+
+    #[test]
+    fn a_picture_stored_again_counts_as_new_so_the_sweep_leaves_it() {
+        let scratch = ScratchDirectory::new("images-reuse-touch");
+        let folder = scratch.path.join("images");
+        let name = store_image(&folder, b"picture").unwrap();
+        let path = folder.join(&name);
+        let old = SystemTime::now() - Duration::from_secs(40 * 24 * 60 * 60);
+        std::fs::File::options().write(true).open(&path).unwrap().set_modified(old).unwrap();
+        assert_eq!(store_image(&folder, b"picture").unwrap(), name);
+        let modified = std::fs::metadata(&path).unwrap().modified().unwrap();
+        assert!(SystemTime::now().duration_since(modified).unwrap_or_default() < Duration::from_secs(60 * 60));
     }
 }

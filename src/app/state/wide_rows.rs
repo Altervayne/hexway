@@ -36,6 +36,7 @@ impl AppState {
                 window: Some(entry.bits()),
                 title: entry.reading.title.clone(),
                 active: in_front == Some(entry.bits()),
+                member: None,
             })
             .collect();
         if self.can_launch_again(slot) {
@@ -44,6 +45,7 @@ impl AppState {
                 window: None,
                 title: String::new(),
                 active: false,
+                member: None,
             });
         }
         children

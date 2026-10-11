@@ -8,12 +8,14 @@ use crate::locale::{PluralKey, TextKey};
 pub const HEXWAY_SETTINGS: TextKey = TextKey::new("common.hexway_settings");
 pub const TASK_MANAGER: TextKey = TextKey::new("bar_menu.task_manager");
 pub const MOVE_BAR: TextKey = TextKey::new("bar_menu.move_bar");
+pub const HIVE_ALL_ON_SCREEN: TextKey = TextKey::new("bar_menu.hive_all_on_screen");
 pub const CLOSE_WINDOW: TextKey = TextKey::new("window_menu.close_window");
 
 /// A window's menu, from its button.
 pub const PIN_TO_BAR: TextKey = TextKey::new("window_menu.pin_to_bar");
 pub const UNPIN_FROM_BAR: TextKey = TextKey::new("window_menu.unpin_from_bar");
 pub const PIN_TO_START: TextKey = TextKey::new("window_menu.pin_to_start");
+pub const APP_ICON: TextKey = TextKey::new("window_menu.app_icon");
 pub const CLOSE_ALL: PluralKey<0> = PluralKey::new("window_menu.close_all", []);
 pub const CLOSE_ALL_QUESTION: PluralKey<1> =
     PluralKey::new("window_menu.close_all_question", ["name"]);

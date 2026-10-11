@@ -1,63 +1,156 @@
-//! The accent: the first that passes the renderer's guard, from `config.ini`,
-//! then `settings.ini`, then the preset, with a line for each custom one the
-//! guard refused, worded for its file. Curated accents always pass.
+//! The colours as they resolve: the surfaces and the text seed first, each
+//! from `config.ini`, then `settings.ini`, then the chosen user preset, then
+//! the preset row, with a line when the renderer draws a seed with another
+//! value than the one written; then the accent, the first that passes the
+//! renderer's guard on those surfaces and that text, so the accent the
+//! settings keep is the one the palette draws. A refused accent is reported
+//! in its file and kept in the look, so the settings can say so.
 
 // -- Crate Imports --
-use super::AccentGuard;
 use crate::config::diagnostic::{AccentRefusal, Diagnostic, DiagnosticKind, FilePolicy, report_lines};
-use crate::config::look::{AccentSeed, AccentSetting, SECTION_COLORS, SettingKey};
+use crate::config::look::{
+    AccentSeed, AccentSetting, CuratedAccent, HexColour, SECTION_COLORS, SettingKey, SurfaceSetting,
+};
 
-/// The first accent that passes the guard, from `config.ini`, then
-/// `settings.ini`, then the preset, with a report for each custom one refused.
-/// Curated accents always pass.
+/// The surfaces and the text an accent is drawn on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ThemeGround {
+    pub surfaces: SurfaceSetting,
+    pub text: Option<HexColour>,
+}
+
+/// A seed the renderer holds in a range.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ClampedSeed {
+    Surfaces,
+    Text,
+}
+
+/// The renderer's colour rules, injected by the app so `config` names no
+/// render type: its verdict on an accent over a ground, and the colour it
+/// draws a surface or text seed with.
+#[derive(Clone, Copy, Debug)]
+pub struct ThemeRules {
+    pub accent: fn(AccentSeed, &ThemeGround) -> Result<(), AccentRefusal>,
+    pub seed: fn(ClampedSeed, HexColour) -> HexColour,
+}
+
+impl ThemeRules {
+    /// Rules that pass every accent and draw every seed as written, for
+    /// resolving what never draws a colour.
+    pub const UNCHECKED: ThemeRules = ThemeRules {
+        accent: |_, _| Ok(()),
+        seed: |_, colour| colour,
+    };
+}
+
+/// The accent the files chose, refused on the ground it would be drawn on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RefusedAccent {
+    pub asked: AccentSeed,
+    pub reason: AccentRefusal,
+}
+
+/// One layer's value for a colour key: which file, which section, and the
+/// line it is written on.
+pub(super) struct Written<Value> {
+    pub(super) policy: FilePolicy,
+    pub(super) section: String,
+    pub(super) value: Value,
+    pub(super) line_number: usize,
+}
+
+/// A seed as written and the colour it is drawn with when that differs,
+/// with the line saying so.
+pub(super) fn drawn_seed(
+    written: Option<&Written<HexColour>>,
+    seed: ClampedSeed,
+    rules: ThemeRules,
+) -> (Option<HexColour>, Vec<String>) {
+    let Some(written) = written else {
+        return (None, Vec::new());
+    };
+    let used = (rules.seed)(seed, written.value);
+    if used == written.value {
+        return (None, Vec::new());
+    }
+    let key = match seed {
+        ClampedSeed::Surfaces => SettingKey::Surfaces,
+        ClampedSeed::Text => SettingKey::Text,
+    };
+    let diagnostic = Diagnostic::new(
+        written.line_number,
+        DiagnosticKind::SeedClamped {
+            section: written.section.clone(),
+            key: key.name().to_owned(),
+            value: written.value.canonical_text(),
+            used: used.canonical_text(),
+        },
+    );
+    (Some(used), report_lines(file_name(written.policy), written.policy, vec![diagnostic]))
+}
+
+/// The first accent that passes the guard on `ground`, from `config.ini`,
+/// then `settings.ini`, then the user preset, then the preset row, else
+/// Corridor's; the first the files wrote that was refused, and a line for
+/// each refused.
 pub(super) fn resolve_accent(
-    config_accent: Option<AccentSetting>,
-    settings_accent: Option<AccentSetting>,
-    preset_accent: AccentSeed,
-    accent_guard: AccentGuard,
-) -> (AccentSeed, Vec<String>) {
-    let mut refused: Vec<(FilePolicy, AccentSetting, AccentRefusal)> = Vec::new();
-    let mut chosen = preset_accent;
-    for (policy, setting) in [
-        (FilePolicy::ConfigFile, config_accent),
-        (FilePolicy::SettingsFile, settings_accent),
-    ] {
-        let Some(setting) = setting else {
-            continue;
-        };
-        let verdict = match setting.seed {
-            AccentSeed::Curated(_) => Ok(()),
-            AccentSeed::Custom { red, green, blue } => accent_guard(red, green, blue),
-        };
-        match verdict {
+    written: [Option<Written<AccentSeed>>; 3],
+    row_accent: AccentSeed,
+    ground: &ThemeGround,
+    rules: ThemeRules,
+) -> (AccentSeed, Option<RefusedAccent>, Vec<String>) {
+    let passes = |seed: AccentSeed| (rules.accent)(seed, ground);
+    let mut refused: Vec<(Written<AccentSeed>, AccentRefusal)> = Vec::new();
+    let mut chosen = None;
+    for layer in written.into_iter().flatten() {
+        match passes(layer.value) {
             Ok(()) => {
-                chosen = setting.seed;
+                chosen = Some(layer.value);
                 break;
             }
-            Err(reason) => refused.push((policy, setting, reason)),
+            Err(reason) => refused.push((layer, reason)),
         }
     }
-
+    let corridor = AccentSeed::Curated(CuratedAccent::Corridor);
+    let chosen = chosen.unwrap_or(if passes(row_accent).is_ok() { row_accent } else { corridor });
+    let first_refused = refused.first().map(|(layer, reason)| RefusedAccent {
+        asked: layer.value,
+        reason: *reason,
+    });
     let used = chosen.canonical_text();
     let reports = refused
         .into_iter()
-        .flat_map(|(policy, setting, reason)| {
+        .flat_map(|(layer, reason)| {
             let diagnostic = Diagnostic::new(
-                setting.line_number,
+                layer.line_number,
                 DiagnosticKind::AccentRefused {
-                    section: SECTION_COLORS.to_owned(),
+                    section: layer.section,
                     key: SettingKey::Accent.name().to_owned(),
-                    value: setting.seed.canonical_text(),
+                    value: layer.value.canonical_text(),
                     reason,
                     used: used.clone(),
                 },
             );
-            let file_name = match policy {
-                FilePolicy::ConfigFile => "config.ini",
-                FilePolicy::SettingsFile => "settings.ini",
-            };
-            report_lines(file_name, policy, vec![diagnostic])
+            report_lines(file_name(layer.policy), layer.policy, vec![diagnostic])
         })
         .collect();
-    (chosen, reports)
+    (chosen, first_refused, reports)
+}
+
+/// An accent setting as one layer writes it in `[colors]`.
+pub(super) fn written_accent(policy: FilePolicy, setting: Option<AccentSetting>) -> Option<Written<AccentSeed>> {
+    setting.map(|setting| Written {
+        policy,
+        section: SECTION_COLORS.to_owned(),
+        value: setting.seed,
+        line_number: setting.line_number,
+    })
+}
+
+fn file_name(policy: FilePolicy) -> &'static str {
+    match policy {
+        FilePolicy::ConfigFile => "config.ini",
+        FilePolicy::SettingsFile => "settings.ini",
+    }
 }

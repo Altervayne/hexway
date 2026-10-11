@@ -14,12 +14,12 @@ mod accent;
 mod bars;
 mod defaults;
 mod locks;
+mod look;
 mod reach;
 mod sameness;
 
 // -- Crate Imports --
 use super::config_file::{ConfigFile, LauncherConfig, MonitoringConfig};
-use super::diagnostic::AccentRefusal;
 use super::start::HotkeySetting;
 use super::look::{BandEntry, LanguageSetting};
 use super::hives::EffectiveHives;
@@ -27,12 +27,15 @@ use super::windows::EffectiveWindowList;
 use super::lock_lines::LockLine;
 use super::screens::{BarKey, HotkeyScreen, NewScreens};
 use super::look::{
-    AccentSeed, BarForm, BarStyle, BarWidth, Details, LookLayer, LookPreset, MotionSetting,
+    LookLayer, MotionSetting,
     SettingKey,
 };
 
-use accent::resolve_accent;
+pub use accent::{ClampedSeed, ThemeGround, ThemeRules};
+#[cfg(test)]
+pub use accent::RefusedAccent;
 pub use bars::{EffectiveBar, ScreenFacts, profile_modules};
+pub use look::EffectiveLook;
 pub use reach::{BarContext, NetFacts, StartNet, StartReach, start_reach};
 
 // ##########
@@ -61,29 +64,10 @@ fn clamp_thickness(thickness: f32) -> f32 {
     )
 }
 
-/// The renderer's verdict on a custom accent, injected by the app so `config`
-/// names no render type.
-pub type AccentGuard = fn(red: u8, green: u8, blue: u8) -> Result<(), AccentRefusal>;
 
 // ######################
 // # Effective settings #
 // ######################
-
-/// The look every bar and Start draw from.
-#[derive(Clone, Debug, PartialEq)]
-pub struct EffectiveLook {
-    pub preset: LookPreset,
-    pub form: BarForm,
-    pub bar_style: BarStyle,
-    pub start_style: BarStyle,
-    pub details: Details,
-    pub accent: AccentSeed,
-    pub thickness_logical_pixels: f32,
-    pub width: BarWidth,
-    /// Whether the clock shows seconds: a bar draws them, though no preset
-    /// sets them.
-    pub clock_seconds: bool,
-}
 
 /// Everything the app runs on.
 #[derive(Clone, Debug, PartialEq)]
@@ -123,8 +107,9 @@ pub struct EffectiveSettings {
 #[derive(Debug)]
 pub struct Resolved {
     pub settings: EffectiveSettings,
-    /// One line per custom accent the guard refused, worded for its file.
-    pub accent_reports: Vec<String>,
+    /// One line per accent the guard refused and per seed drawn held in
+    /// its range, worded for its file.
+    pub colour_reports: Vec<String>,
     /// The screen that keeps a bar because every bar resolved disabled.
     pub kept_bar_device_name: Option<String>,
     /// What the net did to keep Start reachable.
@@ -142,9 +127,9 @@ pub fn resolve(
     settings_look: &LookLayer,
     config_file: &ConfigFile,
     screens: &[ScreenFacts],
-    accent_guard: AccentGuard,
+    rules: ThemeRules,
 ) -> Resolved {
-    resolve_with(settings_look, config_file, screens, BarContext::default(), accent_guard)
+    resolve_with(settings_look, config_file, screens, BarContext::default(), rules)
 }
 
 /// Resolve the effective settings for `screens`, with what `context` knows
@@ -154,43 +139,10 @@ pub fn resolve_with(
     config_file: &ConfigFile,
     screens: &[ScreenFacts],
     context: BarContext,
-    accent_guard: AccentGuard,
+    rules: ThemeRules,
 ) -> Resolved {
     let config_look = &config_file.look;
-    let preset = config_look
-        .preset
-        .or(settings_look.preset)
-        .unwrap_or(LookPreset::DEFAULT);
-    let row = preset.row();
-    let (accent, accent_reports) = resolve_accent(
-        config_look.accent,
-        settings_look.accent,
-        row.accent,
-        accent_guard,
-    );
-    let look = EffectiveLook {
-        preset,
-        form: layered(config_look.form, settings_look.form, row.form),
-        bar_style: layered(
-            config_look.bar_style,
-            settings_look.bar_style,
-            row.bar_style,
-        ),
-        start_style: layered(
-            config_look.start_style,
-            settings_look.start_style,
-            row.start_style,
-        ),
-        details: layered(config_look.details, settings_look.details, row.details),
-        accent,
-        thickness_logical_pixels: clamp_thickness(layered(
-            config_look.thickness_logical_pixels,
-            settings_look.thickness_logical_pixels,
-            row.thickness_logical_pixels,
-        )),
-        width: layered(config_look.width, settings_look.width, BarWidth::DEFAULT),
-        clock_seconds: layered(config_look.clock_seconds, settings_look.clock_seconds, false),
-    };
+    let (look, colour_reports) = look::resolve_look(config_look, settings_look, rules);
 
     let window_list =
         EffectiveWindowList::layered(&config_look.window_list, &settings_look.window_list);
@@ -262,7 +214,7 @@ pub fn resolve_with(
             locks: config_file.locks.clone(),
             screen_locks: config_file.screen_locks.clone(),
         },
-        accent_reports,
+        colour_reports,
         kept_bar_device_name: kept_screen.map(|index| screens[index].device_name.to_owned()),
         net,
     }
@@ -282,7 +234,7 @@ pub fn kept_bar_message(device_name: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{EffectiveLook, Resolved, ScreenFacts, resolve};
+    use super::{EffectiveLook, Resolved, ScreenFacts, ThemeGround, ThemeRules, resolve};
     use crate::config::config_file::{ConfigFile, ScreenSection};
     use crate::config::diagnostic::AccentRefusal;
     use crate::config::docking::DockEdge;
@@ -307,20 +259,26 @@ mod tests {
             .collect()
     }
 
-    fn passes(_: u8, _: u8, _: u8) -> Result<(), AccentRefusal> {
-        Ok(())
-    }
+    const PASSES: ThemeRules = ThemeRules::UNCHECKED;
 
-    fn refuses_dark(red: u8, green: u8, blue: u8) -> Result<(), AccentRefusal> {
-        if u16::from(red) + u16::from(green) + u16::from(blue) < 200 {
-            Err(AccentRefusal::TooDark)
-        } else {
-            Ok(())
+    fn refuses_dark_accent(seed: AccentSeed, _: &ThemeGround) -> Result<(), AccentRefusal> {
+        match seed {
+            AccentSeed::Custom { red, green, blue }
+                if u16::from(red) + u16::from(green) + u16::from(blue) < 200 =>
+            {
+                Err(AccentRefusal::TooDark)
+            }
+            _ => Ok(()),
         }
     }
 
+    const REFUSES_DARK: ThemeRules = ThemeRules {
+        accent: refuses_dark_accent,
+        ..ThemeRules::UNCHECKED
+    };
+
     fn resolved(settings: &LookLayer, config_file: &ConfigFile) -> Resolved {
-        resolve(settings, config_file, &screens(&[(FIRST, true)]), passes)
+        resolve(settings, config_file, &screens(&[(FIRST, true)]), PASSES)
     }
 
     fn look_of(settings: &LookLayer, config_file: &ConfigFile) -> EffectiveLook {
@@ -483,7 +441,7 @@ mod tests {
             ..ConfigFile::default()
         };
         let one_screen = screens(&[(FIRST, true)]);
-        let resolved = resolve(&settings, &config_file, &one_screen, refuses_dark);
+        let resolved = resolve(&settings, &config_file, &one_screen, REFUSES_DARK);
         assert_eq!(
             resolved.settings.look.accent,
             AccentSeed::Custom {
@@ -493,7 +451,7 @@ mod tests {
             }
         );
         assert_eq!(
-            resolved.accent_reports,
+            resolved.colour_reports,
             [
                 "hexway: config.ini line 9: [colors] accent '#202020' is too dark to read on the \
               bar; using #3CC4D8"
@@ -508,14 +466,14 @@ mod tests {
             &only_dark,
             &ConfigFile::default(),
             &one_screen,
-            refuses_dark,
+            REFUSES_DARK,
         );
         assert_eq!(
             resolved.settings.look.accent,
             AccentSeed::Curated(CuratedAccent::Corridor)
         );
-        assert!(resolved.accent_reports[0].starts_with("hexway: settings.ini line 4:"));
-        assert!(resolved.accent_reports[0].ends_with("using corridor"));
+        assert!(resolved.colour_reports[0].starts_with("hexway: settings.ini line 4:"));
+        assert!(resolved.colour_reports[0].ends_with("using corridor"));
     }
 
     #[test]
@@ -541,7 +499,7 @@ mod tests {
             ..LookLayer::default()
         };
         let two_screens = screens(&[(FIRST, true), (SECOND, false)]);
-        let bars = resolve(&settings, &config_file, &two_screens, passes)
+        let bars = resolve(&settings, &config_file, &two_screens, PASSES)
             .settings
             .bars;
         assert_eq!(bars.len(), 2);
@@ -576,14 +534,14 @@ mod tests {
             &none_set,
             &disabled(&[FIRST]),
             &screens(&[(FIRST, true)]),
-            passes,
+            PASSES,
         );
         assert_eq!(one.settings.bars.len(), 1);
         assert_eq!(one.settings.bars[0].edge, DockEdge::Top);
         assert_eq!(one.kept_bar_device_name.as_deref(), Some(FIRST));
 
         let two_screens = screens(&[(FIRST, false), (SECOND, true)]);
-        let two = resolve(&none_set, &disabled(&[FIRST, SECOND]), &two_screens, passes);
+        let two = resolve(&none_set, &disabled(&[FIRST, SECOND]), &two_screens, PASSES);
         assert_eq!(two.settings.bars.len(), 1);
         assert_eq!(two.settings.bars[0].screen_index, 1);
 
@@ -593,11 +551,11 @@ mod tests {
             is_primary: true,
             bar: None,
         }];
-        let kept = resolve(&none_set, &disabled(&[SECOND]), &main_unplugged, passes);
+        let kept = resolve(&none_set, &disabled(&[SECOND]), &main_unplugged, PASSES);
         assert_eq!(kept.kept_bar_device_name.as_deref(), Some(SECOND));
 
         assert!(
-            resolve(&none_set, &ConfigFile::default(), &[], passes)
+            resolve(&none_set, &ConfigFile::default(), &[], PASSES)
                 .settings
                 .bars
                 .is_empty()
@@ -606,8 +564,81 @@ mod tests {
             &none_set,
             &ConfigFile::default(),
             &screens(&[(FIRST, true)]),
-            passes,
+            PASSES,
         );
         assert_eq!(normal.kept_bar_device_name, None);
+    }
+
+    #[test]
+    fn colour_seeds_layer_config_ini_then_settings_then_the_presets_own() {
+        use crate::config::look::ColourSeeds;
+        use crate::config::{HexColour, SurfaceSetting, UserPreset};
+        let grey = |level: u8| HexColour {
+            red: level,
+            green: level,
+            blue: level,
+        };
+        let seeds = |level: u8| ColourSeeds {
+            surfaces: Some(SurfaceSetting::Custom(grey(level))),
+            text: Some(grey(level + 1)),
+            object_colors: Some(vec![grey(level + 2)]),
+            ..ColourSeeds::default()
+        };
+        let layer = |level: Option<u8>| LookLayer {
+            colour_seeds: level.map(seeds).unwrap_or_default(),
+            ..LookLayer::default()
+        };
+        let with_preset = |settings: Option<u8>| LookLayer {
+            user_preset: Some("p1".to_owned()),
+            user_presets: vec![UserPreset {
+                id: "p1".to_owned(),
+                name: None,
+                base: LookPreset::Corridor,
+                look: layer(Some(0x30)),
+            }],
+            ..layer(settings)
+        };
+        let config = |level: Option<u8>| ConfigFile {
+            look: layer(level),
+            ..ConfigFile::default()
+        };
+        for (settings, config_file, winner) in [
+            (with_preset(Some(0x20)), config(Some(0x10)), 0x10),
+            (with_preset(Some(0x20)), config(None), 0x20),
+            (with_preset(None), config(None), 0x30),
+        ] {
+            let look = look_of(&settings, &config_file);
+            assert_eq!(look.surfaces, SurfaceSetting::Custom(grey(winner)), "{winner:#x}");
+            assert_eq!(look.text, Some(grey(winner + 1)), "{winner:#x}");
+            assert_eq!(look.object_colors, [grey(winner + 2)], "{winner:#x}");
+        }
+    }
+
+    #[test]
+    fn a_rows_own_accent_that_would_not_read_falls_to_the_corridor() {
+        fn only_corridor(seed: AccentSeed, _: &ThemeGround) -> Result<(), AccentRefusal> {
+            match seed {
+                AccentSeed::Curated(CuratedAccent::Corridor) => Ok(()),
+                _ => Err(AccentRefusal::TooDark),
+            }
+        }
+        let corridor = AccentSeed::Curated(CuratedAccent::Corridor);
+        let preset = LookPreset::ALL
+            .into_iter()
+            .find(|preset| preset.row().accent != corridor)
+            .expect("a preset with an accent of its own");
+        let settings = LookLayer {
+            preset: Some(preset),
+            ..LookLayer::default()
+        };
+        let one_screen = screens(&[(FIRST, true)]);
+        let passes = resolve(&settings, &ConfigFile::default(), &one_screen, PASSES);
+        assert_eq!(passes.settings.look.accent, preset.row().accent, "{preset:?}");
+        let rules = ThemeRules {
+            accent: only_corridor,
+            ..ThemeRules::UNCHECKED
+        };
+        let refused = resolve(&settings, &ConfigFile::default(), &one_screen, rules);
+        assert_eq!(refused.settings.look.accent, corridor, "{preset:?}");
     }
 }

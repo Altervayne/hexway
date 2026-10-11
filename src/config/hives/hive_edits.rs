@@ -106,38 +106,46 @@ pub fn create_hive(context: CaptureContext<'_>, hive: &NewHive) -> (String, Vec<
 
 /// The operations that add `window` to the hive `hive`, placed where it is
 /// now in this screen setup's arrangement, ranked behind the others.
+#[cfg(test)]
 pub fn add_to_hive(
     context: CaptureContext<'_>,
     hive: &HiveRecord,
     window: &CapturedWindow,
 ) -> Result<Vec<StoreOperation>, ArrangementUnreadable> {
+    add_all_to_hive(context, hive, std::slice::from_ref(window))
+}
+
+/// The operations that add every one of `windows` to the hive `hive`, in
+/// order, each placed where it is now and ranked behind the ones before it.
+pub fn add_all_to_hive(
+    context: CaptureContext<'_>,
+    hive: &HiveRecord,
+    windows: &[CapturedWindow],
+) -> Result<Vec<StoreOperation>, ArrangementUnreadable> {
     let store = context.store;
     let mut drawer = IdDrawer::new(context.source, store.start().span_names(), context.held_ids);
     let mut operations = Vec::new();
     let screens = record_screens(context.screens, &mut drawer, &mut operations);
-    let member = drawer.draw();
-    let alone = !hive.members.iter().any(|known| {
-        known.matcher.as_ref().is_some_and(|matcher| {
-            matcher
-                .process
-                .as_deref()
-                .is_some_and(|process| process.eq_ignore_ascii_case(&window.process_name))
-        })
-    });
-    let mut record = vec![format!("[hive_member.{}.{member}]", hive.id)];
-    record.extend(member_lines(window, hive.members.len() + 1, alone));
-    operations.push(StoreOperation::InsertRecord {
-        section: format!("hive_member.{}.{member}", hive.id),
-        lines: record,
-        after: None,
-    });
-    let rank = hive.members.len() + 1;
-    let entries = placement_entries(
-        &member,
-        screen_of(&window.place, &screens),
-        &window.place,
-        rank,
-    );
+    let mut entries = Vec::new();
+    for (index, window) in windows.iter().enumerate() {
+        let member = drawer.draw();
+        let same_process = |process: &str| process.eq_ignore_ascii_case(&window.process_name);
+        let alone = !hive.members.iter().any(|known| {
+            known
+                .matcher
+                .as_ref()
+                .is_some_and(|matcher| matcher.process.as_deref().is_some_and(same_process))
+        }) && !windows.iter().enumerate().any(|(other, seen)| other != index && same_process(&seen.process_name));
+        let rank = hive.members.len() + 1 + index;
+        let mut record = vec![format!("[hive_member.{}.{member}]", hive.id)];
+        record.extend(member_lines(window, rank, alone));
+        operations.push(StoreOperation::InsertRecord {
+            section: format!("hive_member.{}.{member}", hive.id),
+            lines: record,
+            after: None,
+        });
+        entries.extend(placement_entries(&member, screen_of(&window.place, &screens), &window.place, rank));
+    }
     write_arrangement(
         &mut operations,
         hive,

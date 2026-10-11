@@ -128,3 +128,46 @@ fn a_tiny_run_shows_no_list_rather_than_half_a_tile() {
         }
     }
 }
+
+#[test]
+fn on_islands_the_hives_stand_in_an_island_of_their_own_and_docked_keeps_one_group() {
+    use super::layout::ContainerKind;
+    for spec in every_spec().into_iter().filter(|spec| !spec.is_wide()) {
+        let size = bar_size(&spec, 1920.0, 1080.0);
+        let start = [
+            LayoutModule {
+                kind: ModuleKind::StartButton,
+                interactive: true,
+            },
+            LayoutModule {
+                kind: ModuleKind::WindowList,
+                interactive: true,
+            },
+        ];
+        let input = WindowListInput {
+            keys: vec![1, 2, 3, 4],
+            children: Vec::new(),
+            mode: Some(FitMode::Icons),
+            hives: 2,
+        };
+        let layout = lay_out(&spec, size, &start, &[], &input);
+        let container_of = |key: u64| {
+            layout
+                .elements
+                .iter()
+                .find(|element| element.kind == ModuleKind::WindowList && element.path.item == key)
+                .map(|element| element.container)
+        };
+        let (hive, window) = (container_of(1), container_of(3));
+        assert_eq!(container_of(2), hive, "{spec:?}");
+        if spec.is_islands() {
+            assert_ne!(hive, window, "{spec:?}");
+            let island = |container: Option<usize>| {
+                container.is_some_and(|index| matches!(layout.containers[index].kind, ContainerKind::Island { .. }))
+            };
+            assert!(island(hive) && island(window), "{spec:?}");
+        } else {
+            assert_eq!(hive, window, "{spec:?}");
+        }
+    }
+}

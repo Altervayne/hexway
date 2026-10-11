@@ -180,11 +180,13 @@ impl AppState {
     fn resolve_if_settings(&mut self, operations: &[StoreOperation]) {
         match effect_of(operations) {
             SettingsEffect::Nothing => {}
+            SettingsEffect::Icons => self.refresh_window_lists(),
             SettingsEffect::Resolve => {
                 let screens = self.settings.screens.clone();
                 self.refresh_settings(&screens);
                 self.sync_hotkeys();
                 self.refresh_settings_window();
+                self.refresh_window_lists();
             }
             SettingsEffect::Reconcile => self.apply_settings_change(),
         }

@@ -106,6 +106,8 @@ pub struct EditorView {
     pub filter: String,
     /// The step or command whose app is being picked, by section.
     pub choosing_app: Option<String>,
+    /// The hive open in the hive editor, by id.
+    pub hive: Option<String>,
 }
 
 /// Everything the editors show.

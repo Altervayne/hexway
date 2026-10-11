@@ -72,7 +72,7 @@ const STEP_KEYS: [&str; 7] = [
     "on_failure",
     "member",
 ];
-const PLACEMENT_KEYS: [&str; 14] = [
+pub(in crate::config) const PLACEMENT_KEYS: [&str; 14] = [
     "timeout_ms",
     "wait",
     "if_open",

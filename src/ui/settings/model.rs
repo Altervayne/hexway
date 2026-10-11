@@ -169,6 +169,10 @@ pub struct SettingsModel {
     /// What `config.ini` holds that a handover moves; `None` when it holds
     /// nothing to move.
     pub handover: Option<HandoverFacts>,
+    /// The hives, for the hive editor.
+    pub hives: Vec<super::editor::HiveLine>,
+    /// The person's own presets, in file order.
+    pub user_presets: Vec<crate::config::UserPreset>,
     /// The export being reviewed, and the import being previewed.
     pub export_review: Option<ExportReview>,
     pub import_preview: Option<ImportPreview>,

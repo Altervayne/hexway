@@ -238,7 +238,7 @@ pub(super) fn apply(tree: &mut Tree, edit: &LayoutEdit) -> Result<Applied, Arran
             }
             Ok(Applied::labelled(EditLabel::RemoveEmptyPages))
         }
-        LayoutEdit::Reset => Err(ArrangeRefusal::NotAllowed),
+        LayoutEdit::Reset | LayoutEdit::SetAppIcon { .. } => Err(ArrangeRefusal::NotAllowed),
     }
 }
 

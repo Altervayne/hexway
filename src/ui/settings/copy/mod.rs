@@ -6,30 +6,38 @@
 
 // Submodules.
 mod chrome;
+mod colours_copy;
 mod editor_copy;
+mod hive_editor_copy;
 mod hotkey_copy;
 mod look_copy;
 mod messages;
 mod page_copy;
+mod pictures_copy;
 mod reasons;
 mod row_copy;
 mod scope_copy;
 mod screen_copy;
 mod setup_copy;
 mod setup_file_copy;
+mod start_button_copy;
 mod visibility_copy;
 
 pub use crate::ui::copy::{KEY_ALT, KEY_CTRL, KEY_SHIFT, KEY_SPACE, KEY_WIN};
 pub use chrome::*;
+pub use colours_copy::*;
 pub use editor_copy::*;
+pub use hive_editor_copy::*;
 pub use hotkey_copy::*;
 pub use look_copy::*;
 pub use messages::*;
 pub use page_copy::*;
+pub use pictures_copy::*;
 pub use reasons::{edit_refusal_reason, save_refusal_reason};
 pub use row_copy::RowCopy;
 pub use scope_copy::*;
 pub use screen_copy::*;
 pub use setup_copy::*;
 pub use setup_file_copy::*;
+pub use start_button_copy::*;
 pub use visibility_copy::*;

@@ -1,7 +1,8 @@
-//! The capture panel: "New hive from open windows". It lists the windows on
-//! its bar's screen first, the visible ones ticked and the right-clicked one
-//! always, then the windows on other screens; a window Hexway cannot arrange
-//! says why and cannot be ticked. Create makes a hive of the ticked windows,
+//! The capture panel: "New hive from open windows", floating by the bar's
+//! Start button. It lists the windows on its bar's screen first, the visible
+//! ones ticked and the right-clicked one always, then the windows on other
+//! screens under one row, folded unless the right-clicked one is there; a
+//! window Hexway cannot arrange says why and cannot be ticked. Create makes a hive of the ticked windows,
 //! front first, led by the window that was in front before the panel opened
 //! and took the focus. Nothing moves.
 
@@ -79,7 +80,28 @@ impl AppState {
             }
         }
         rows.extend(here);
-        rows.extend(elsewhere);
+        if !elsewhere.is_empty() {
+            // Another screen's window shows at once only when it was the one
+            // right-clicked, ticked.
+            let open = elsewhere
+                .iter()
+                .any(|row| matches!(row, FlyoutRow::Check { ticked: true, .. }));
+            let count = elsewhere.len();
+            if open {
+                rows.push(FlyoutRow::Section {
+                    count,
+                    open,
+                    folded: Vec::new(),
+                });
+                rows.extend(elsewhere);
+            } else {
+                rows.push(FlyoutRow::Section {
+                    count,
+                    open,
+                    folded: elsewhere,
+                });
+            }
+        }
         rows.push(FlyoutRow::Note {
             text: self.catalog().text(CAPTURE_NOTE).to_owned(),
         });
@@ -101,6 +123,13 @@ impl AppState {
         let mut flyout =
             WindowFlyout::new(FlyoutKind::Capture, rows, style, Some(1), self.catalog());
         flyout.recount();
+        // It floats by the bar's Start button, as Start does.
+        self.flyout.anchor = self
+            .bars
+            .iter()
+            .find(|instance| instance.handle == bar)
+            .and_then(|instance| instance.bar.start_button_anchor())
+            .map(|anchor| anchor.rect);
         self.open_flyout(bar, hit, flyout, return_to);
     }
 
@@ -142,6 +171,6 @@ impl AppState {
             .position(|(window, _)| Some(*window) == lead_window)
             .unwrap_or(0);
         let windows = captured.into_iter().map(|(_, window)| window).collect();
-        self.make_hive(bar, windows, lead, name);
+        self.make_hive(bar, windows, lead, (name, None));
     }
 }

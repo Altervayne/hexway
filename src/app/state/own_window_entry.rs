@@ -85,6 +85,7 @@ impl AppState {
             hive: None,
             hive_tab: None,
             own: true,
+            face: None,
         };
         Some((screen, slot))
     }
@@ -174,6 +175,7 @@ mod tests {
             hive: None,
             hive_tab: None,
             own: key == SETTINGS_SLOT_KEY,
+            face: None,
         }
     }
 

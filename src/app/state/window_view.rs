@@ -10,6 +10,7 @@ use std::time::Duration;
 
 // -- Crate Imports --
 use super::AppState;
+use super::hive_extras::narrowed;
 use super::own_window_entry::own_first;
 use crate::app::windows::app_lookup::pin_holds;
 use crate::app::windows::bar_place::{BarPlace, initial_of, pin_icon, pin_name, program_name};
@@ -19,7 +20,7 @@ use crate::app::windows::model::WindowEntry;
 use crate::config::{BarModule, PinRecord, WindowButtons};
 use crate::platform::{Foreground, foreground};
 use crate::render::DpiScale;
-use crate::ui::{IconOf, WindowListView, WindowSlot};
+use crate::ui::{IconOf, SlotFace, WindowListView, WindowSlot, button_face};
 
 /// How long a launch from a slot waits for its window before the slot stops
 /// showing it as starting.
@@ -108,7 +109,7 @@ impl AppState {
                 .filter(|(screen, _)| screen.eq_ignore_ascii_case(&bar.monitor_device_name))
                 .filter(|_| lists_windows)
                 .map(|(_, slot)| slot.clone());
-            let hives = hive_views.iter().filter(|_| lists_hives).cloned();
+            let hives = hive_views.iter().filter(|_| lists_hives).map(|hive| narrowed(hive, spec.is_wide()));
             let others = hives.chain(slots.iter().map(|slot| {
                 WindowSlot {
                     hive_tab: tabs
@@ -154,6 +155,7 @@ impl AppState {
         self.request_icons(wanted_icons);
         self.refresh_open_flyout();
         self.after_pop_lists();
+        self.hold_escape_while_dragging();
     }
 
     /// The name of a slot's app: the installed app's, the pin's, else the
@@ -215,12 +217,10 @@ impl AppState {
             .map(|app| IconOf::App(app.parsing_name.clone()))
             .or_else(|| pin.map(pin_icon))
             .or_else(|| {
-                entries
-                    .first()
-                    .map(|entry| program_path(entry))
-                    .filter(|path| !path.is_empty())
-                    .map(|path| IconOf::Path(path.to_owned()))
+                let path = program_path(entries.first()?);
+                (!path.is_empty()).then(|| IconOf::Path(path.to_owned()))
             });
+        let (icon, face) = button_face(self.settings.session.store().start().app_icons(), icon);
         WindowSlot {
             key: slot.key,
             icon,
@@ -244,6 +244,7 @@ impl AppState {
             hive: None,
             hive_tab: None,
             own: false,
+            face: face.map(SlotFace),
         }
     }
 }

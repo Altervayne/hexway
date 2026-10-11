@@ -11,7 +11,7 @@ use windows::Win32::Storage::FileSystem::GetDriveTypeW;
 use windows::core::PCWSTR;
 
 // -- Crate Imports --
-use super::environment::expand_environment_variables;
+use crate::config::expand_environment_variables;
 
 // `GetDriveTypeW` results, defined locally: their bindings live behind a
 // feature this crate does not pull in.

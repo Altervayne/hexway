@@ -108,7 +108,7 @@ impl AppState {
         return_to: Option<ForeignWindow>,
     ) {
         self.end_preview_motion();
-        if flyout.kind() != FlyoutKind::BarMenu {
+        if !matches!(flyout.kind(), FlyoutKind::BarMenu | FlyoutKind::Capture) {
             self.flyout.anchor = None;
         }
         self.flyout.flyout = Some(flyout);
@@ -232,6 +232,7 @@ impl AppState {
         self.host.handle().stop_timer(FLYOUT_DEADLINE_TIMER);
         self.host.handle().stop_timer(FLYOUT_MOTION_TIMER);
         self.flyout.handle.set_activatable(false);
+        self.clear_member_underline();
         self.refresh_window_lists();
     }
 

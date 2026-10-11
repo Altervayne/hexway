@@ -15,6 +15,10 @@ pub const WANTS_YOU: TextKey = TextKey::new("window_list.wants_you");
 pub const TITLE_NOT_RESPONDING: TemplateKey<1> =
     TemplateKey::new("preview.title_not_responding", ["title"]);
 
+/// The naming popover's cell that shows every colour, and the one that
+/// folds them back.
+pub const MORE_COLOURS: TextKey = TextKey::new("hive.naming.more");
+pub const FEWER_COLOURS: TextKey = TextKey::new("hive.naming.fewer");
 /// The naming popover's two modes.
 pub const MODE_ONLY_THIS: TextKey = TextKey::new("hive.mode.minimizes_others");
 pub const MODE_ON_TOP: TextKey = TextKey::new("hive.mode.on_top");
@@ -27,3 +31,6 @@ pub const HIVE_ACTIVE: TextKey = TextKey::new("hive.row.active");
 pub const HIVE_OPEN_OF: PluralKey<1> = PluralKey::new("hive.row.open_of", ["all"]);
 pub const HIVE_ALL_OPEN: TextKey = TextKey::new("hive.row.all_open");
 pub const HIVE_NONE_OPEN: TextKey = TextKey::new("hive.row.none_open");
+/// A closed member's row on a Wide bar, and what its click does.
+pub const HIVE_MEMBER_NOT_OPEN: TextKey = TextKey::new("hive.card.not_open");
+pub const HIVE_MEMBER_OPEN: TextKey = TextKey::new("hive.row.open");

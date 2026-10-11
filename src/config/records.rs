@@ -29,6 +29,8 @@ pub(in crate::config) enum RecordClass {
     Hive,
     HiveMember,
     HiveArrangement,
+    Preset,
+    AppIcon,
 }
 
 /// Which part of the file a class belongs to, for naming where it lives.
@@ -38,6 +40,7 @@ pub(in crate::config) enum RecordPart {
     Bar,
     Screens,
     Hives,
+    Look,
 }
 
 /// One row: the class, its token, the class its header names as parent, and
@@ -49,7 +52,7 @@ struct ClassRow {
     part: RecordPart,
 }
 
-const CLASSES: [ClassRow; 13] = [
+const CLASSES: [ClassRow; 15] = [
     row(RecordClass::Page, "page", None, RecordPart::Start),
     row(RecordClass::Folder, "folder", None, RecordPart::Start),
     row(RecordClass::Tile, "tile", None, RecordPart::Start),
@@ -83,6 +86,8 @@ const CLASSES: [ClassRow; 13] = [
         Some(RecordClass::Hive),
         RecordPart::Hives,
     ),
+    row(RecordClass::Preset, "preset", None, RecordPart::Look),
+    row(RecordClass::AppIcon, "app_icon", None, RecordPart::Look),
 ];
 
 const fn row(

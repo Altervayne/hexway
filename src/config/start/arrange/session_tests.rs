@@ -617,10 +617,10 @@ mod tests {
     // # Cost, scale #
     // ###############
 
-    #[test]
-    fn undoing_a_reset_of_a_large_layout_is_quick() {
+    /// A layout of `pages` pages of twelve tiles each.
+    fn large_layout(pages: usize) -> String {
         let mut text = String::from("[look]\r\nform = docked\r\n");
-        for page in 0..40 {
+        for page in 0..pages {
             text.push_str(&format!("\r\n[page.p{page}]\r\norder = {}\r\n", page + 1));
             for tile in 0..12 {
                 text.push_str(&format!(
@@ -630,32 +630,67 @@ mod tests {
                 ));
             }
         }
-        let mut session = session(&text);
-        let mut history = History::new();
-        // The fastest of three runs, so a busy machine's one slow run does
-        // not count against the undo itself.
-        let mut fastest = Duration::MAX;
-        for _ in 0..3 {
+        text
+    }
+
+    /// A layout under test: its session and history, its text, and how many
+    /// tiles it shows.
+    struct Timed {
+        session: SettingsSession,
+        history: History<EditLabel>,
+        text: String,
+        tiles: usize,
+    }
+
+    impl Timed {
+        fn new(pages: usize) -> Timed {
+            let text = large_layout(pages);
+            Timed {
+                session: session(&text),
+                history: History::new(),
+                text,
+                tiles: pages * 12,
+            }
+        }
+
+        /// One reset, and how long its undo takes; the undo brings back every
+        /// tile and the very bytes.
+        fn undo_of_a_reset(&mut self) -> Duration {
             commit_edit(
-                &mut session,
-                &mut history,
+                &mut self.session,
+                &mut self.history,
                 &[],
                 &LayoutEdit::Reset,
                 &mut Counter(0),
             )
             .expect("the reset is saved");
             let started = Instant::now();
-            walk(&mut session, &mut history, StepDirection::Undo).expect("the undo is saved");
-            fastest = fastest.min(started.elapsed());
-            let shown = layout(&session, &[]);
+            walk(&mut self.session, &mut self.history, StepDirection::Undo).expect("the undo is saved");
+            let took = started.elapsed();
+            let shown = layout(&self.session, &[]);
             let count: usize = shown.pages.iter().map(|page| page.items.len()).sum();
-            assert_eq!(count, 480);
-            assert_eq!(session.store().serialise(), text.as_bytes());
+            assert_eq!(count, self.tiles);
+            assert_eq!(self.session.store().serialise(), self.text.as_bytes());
+            took
         }
-        assert!(
-            fastest < Duration::from_millis(100),
-            "the undo took {fastest:?}"
-        );
+    }
+
+    #[test]
+    fn undoing_a_reset_grows_with_the_layout_and_no_faster() {
+        let (mut small, mut large) = (Timed::new(10), Timed::new(40));
+        // Taken in turn, the best of five each, so a busy moment weighs on
+        // both sizes alike and one slow run counts against neither.
+        let (mut fastest_small, mut fastest_large) = (Duration::MAX, Duration::MAX);
+        for _ in 0..5 {
+            fastest_small = fastest_small.min(small.undo_of_a_reset());
+            fastest_large = fastest_large.min(large.undo_of_a_reset());
+        }
+        // Four times the tiles: a cost growing with the layout stays near
+        // four times, one growing with its square reaches sixteen.
+        let ratio = fastest_large.as_secs_f64() / fastest_small.as_secs_f64().max(0.000_5);
+        assert!(ratio < 10.0, "120 tiles {fastest_small:?}, 480 tiles {fastest_large:?}");
+        #[cfg(not(debug_assertions))]
+        assert!(fastest_large < Duration::from_millis(100), "the undo took {fastest_large:?}");
     }
 
     // ##########

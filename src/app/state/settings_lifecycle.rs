@@ -187,6 +187,8 @@ impl AppState {
             ],
             controls: layout.controls.into_iter().map(physical).collect(),
         });
+        let pictures = instance.view.wanted_pictures();
+        self.request_icons(pictures);
         self.place_system_caret();
     }
 

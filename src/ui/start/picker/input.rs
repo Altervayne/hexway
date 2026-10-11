@@ -134,6 +134,14 @@ impl Start {
                 }
             }
             PickerHit::Reset => TileAppearance::default(),
+            PickerHit::Scope(everywhere) => {
+                if let Some(picker) = self.picker.open.as_mut() {
+                    picker.everywhere = everywhere;
+                    picker.transient = None;
+                }
+                self.motion.menu_repaint();
+                return StartOutcome::redraw(true);
+            }
             PickerHit::Done | PickerHit::Scrim => return self.close_picker(),
             PickerHit::Stage | PickerHit::Zoom | PickerHit::Panel => {
                 return StartOutcome::unchanged();

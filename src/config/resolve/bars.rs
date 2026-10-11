@@ -309,7 +309,7 @@ mod tests {
     }
 
     fn bars(settings: &LookLayer, config: &ConfigFile, screens: &[ScreenFacts]) -> Vec<EffectiveBar> {
-        resolve(settings, config, screens, |_, _, _| Ok(()))
+        resolve(settings, config, screens, crate::config::ThemeRules::UNCHECKED)
             .settings
             .screen_bars
     }

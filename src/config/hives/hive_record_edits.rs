@@ -1,5 +1,5 @@
 //! Hive edits that capture nothing: taking a member out, a hive's name,
-//! colour and mode, and deleting a hive. None touches a window; deleting
+//! colour, mode and lead, and deleting a hive. None touches a window; deleting
 //! leaves its windows exactly where they are.
 
 // -- Crate Imports --
@@ -64,6 +64,31 @@ pub fn set_hive_look(
         });
     }
     operations
+}
+
+/// The operation that makes `member` the member of `hive` that comes to the
+/// front first.
+pub fn set_hive_lead(hive: &HiveRecord, member: &str) -> Vec<StoreOperation> {
+    vec![StoreOperation::SetKey {
+        section: hive.record_name(),
+        key: "lead".to_owned(),
+        value: member.to_owned(),
+    }]
+}
+
+/// The operation that gives `hive` its own mode, or takes its mode out so
+/// it follows the default.
+pub fn set_hive_mode(hive: &HiveRecord, mode: Option<HiveMode>) -> Vec<StoreOperation> {
+    let section = hive.record_name();
+    let key = "mode".to_owned();
+    vec![match mode {
+        Some(mode) => StoreOperation::SetKey {
+            section,
+            key,
+            value: mode.token().to_owned(),
+        },
+        None => StoreOperation::RemoveKey { section, key },
+    }]
 }
 
 /// Why a hive cannot be deleted: a routine step brings it forward, by the

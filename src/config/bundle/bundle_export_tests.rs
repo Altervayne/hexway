@@ -104,3 +104,85 @@ fn the_review_lists_every_personal_value_the_file_carries() {
             .contains(&Personal::Title("Inbox - lena@corp.example".to_owned()))
     );
 }
+
+#[test]
+fn icons_for_apps_travel_with_the_look_and_the_persons_own_stays_on_import() {
+    let store = store_from_text(
+        "[app_icon.a1]\ntarget = app:Pkg!Code\nicon = image:9f3c0a17e2b4d861.png\n\n\
+         [app_icon.a2]\ntarget = app:Pkg!Mail\nicon = letters:M\n\n\
+         [preset.p1]\nname = Night\nstart_button_icon = image:0123456789abcdef.png\n",
+    );
+    let plan = export_bundle(&store, &[BundlePart::Look], &[], None, STAMP);
+    assert!(plan.text.contains("[app_icon.a1]") && plan.text.contains("[app_icon.a2]"));
+    assert!(plan.images.contains(&"9f3c0a17e2b4d861.png".to_owned()));
+    assert!(plan.images.contains(&"0123456789abcdef.png".to_owned()));
+    let mine = store_from_text("[app_icon.z9]\ntarget = app:pkg!code\nicon = glyph:bolt\n");
+    let imported = super::bundle_tests::import(&mine, plan.text.as_bytes(), 0x3000, &[]).expect("an import");
+    assert_eq!(imported.app_icons, 1);
+    let after = super::bundle_hostile_tests::applied(&mine, &imported);
+    let icons = after.start().app_icons();
+    assert_eq!(icons.len(), 2);
+    assert!(icons.iter().all(|icon| icon.record != "app_icon.a2"));
+    assert_eq!(icons[0].record, "app_icon.z9");
+}
+
+#[test]
+fn no_key_of_any_record_carries_the_profile_folder_but_those_the_review_lists() {
+    use super::Personal;
+    use crate::config::hives::MEMBER_KEYS;
+    use crate::config::start::{APP_ICON_KEYS, MATCH_KEYS, PLACEMENT_KEYS, RUN_KEYS, TILE_KEYS};
+    use crate::config::windows::PIN_KEYS;
+    const PROFILE: &str = r"C:\Users\Fake";
+    let value = |key: &str| match key {
+        "target" => format!(r"path:{PROFILE}\x"),
+        "app" => format!(r"app:{PROFILE}\x"),
+        _ => format!(r"{PROFILE}\x"),
+    };
+    let record = |header: &str, keys: &[&str]| {
+        let lines: String = keys.iter().map(|key| format!("{key} = {}\n", value(key))).collect();
+        format!("[{header}]\n{lines}")
+    };
+    let runs: Vec<&str> = RUN_KEYS.iter().copied().chain(["argument.1"]).collect();
+    let mut step: Vec<&str> = MATCH_KEYS.iter().chain(PLACEMENT_KEYS.iter()).copied().collect();
+    step.sort_unstable();
+    step.dedup();
+    let text = [
+        "[hive.h]\nname = H\n".to_owned(),
+        record("hive_member.h.m", &MEMBER_KEYS),
+        record("app_icon.a", &APP_ICON_KEYS),
+        record("command.c", &runs),
+        record("pin.p", &PIN_KEYS),
+        "[page.p]\norder = 1\n".to_owned(),
+        record("tile.t", &TILE_KEYS),
+        "[routine.r]\nname = R\n".to_owned(),
+        record("routine_step.r.s", &step),
+        format!("[tile.app]\nparent = page.p\norder = 2\ntarget = app:{PROFILE}\\Apps\\stremio.exe\n"),
+        format!("[pin.app]\norder = 2\ntarget = app:{PROFILE}\\Apps\\stremio.exe\n"),
+        format!("[app_icon.app]\ntarget = app:{PROFILE}\\Apps\\stremio.exe\nicon = glyph:bolt\n"),
+        format!("[command.long]\nkind = run\nname = Long\nprogram = \\\\?\\{PROFILE}\\bin\\x.exe\n"),
+    ]
+    .join("\n");
+    let store = store_from_text(&text);
+    let plan = export_bundle(&store, &BundlePart::ALL, &[], Some(PROFILE), STAMP);
+    let profile = PROFILE.to_ascii_lowercase();
+    let mut kept: Vec<&str> = Vec::new();
+    for line in plan.text.lines().filter(|line| line.to_ascii_lowercase().contains(&profile)) {
+        let key = line.split_once(" = ").map_or(line, |(key, _)| key);
+        assert!(key == "title" || key.starts_with("argument."), "{line}");
+        kept.push(key);
+    }
+    kept.sort_unstable();
+    assert_eq!(kept, ["argument.1", "title", "title"], "{}", plan.text);
+    let listed = |wanted: &dyn Fn(&Personal) -> bool| plan.personal.iter().filter(|personal| wanted(personal)).count();
+    assert_eq!(listed(&|personal| matches!(personal, Personal::Title(_))), 2);
+    assert_eq!(listed(&|personal| matches!(personal, Personal::ProfileArgument(_))), 1);
+    for written in [
+        r"app = app:%USERPROFILE%\x",
+        r"program = %USERPROFILE%\x",
+        r"label = %USERPROFILE%\x",
+        r"target = app:%USERPROFILE%\Apps\stremio.exe",
+        r"program = \\?\%USERPROFILE%\bin\x.exe",
+    ] {
+        assert!(plan.text.contains(written), "{written}: {}", plan.text);
+    }
+}

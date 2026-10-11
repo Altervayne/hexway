@@ -97,6 +97,65 @@ impl HiveBindings {
         chosen
     }
 
+    /// The members of `hive` a click would bind by guess: not bound to a
+    /// window still there, and matching more than one window it could take.
+    pub(in crate::app) fn guessed(
+        &self,
+        hive: &HiveRecord,
+        candidates: &[Candidate<'_>],
+        expand: &dyn Fn(&str) -> String,
+    ) -> Vec<String> {
+        let bound = self.tentative(hive, candidates, expand);
+        hive.members
+            .iter()
+            .filter(|member| self.still_bound(&hive.id, member, candidates).is_none())
+            .filter(|member| self.choices(hive, &member.id, candidates, &bound, expand).len() > 1)
+            .map(|member| member.id.clone())
+            .collect()
+    }
+
+    /// The windows the member `member` of `hive` could be, by candidate:
+    /// on this desktop, matching it, and held by no other member in `bound`.
+    pub(in crate::app) fn choices(
+        &self,
+        hive: &HiveRecord,
+        member: &str,
+        candidates: &[Candidate<'_>],
+        bound: &BoundMembers,
+        expand: &dyn Fn(&str) -> String,
+    ) -> Vec<usize> {
+        let Some(record) = hive.members.iter().find(|known| known.id == member) else {
+            return Vec::new();
+        };
+        let taken: Vec<usize> = bound
+            .iter()
+            .filter(|(other, _)| other != member)
+            .filter_map(|(_, at)| *at)
+            .collect();
+        candidates
+            .iter()
+            .enumerate()
+            .filter(|(at, candidate)| {
+                candidate.listed && !taken.contains(at) && member_matches(record, &candidate.facts, expand)
+            })
+            .map(|(at, _)| at)
+            .collect()
+    }
+
+    /// Bind the member `member` of the hive `hive` to `candidate`, which no
+    /// other member of it holds afterwards. Memory only.
+    pub(in crate::app) fn rebind(&mut self, hive: &str, member: &str, candidate: &Candidate<'_>) {
+        self.bindings.retain(|binding| {
+            binding.hive != hive || (binding.member != member && binding.window != candidate.window)
+        });
+        self.bindings.push(Binding {
+            hive: hive.to_owned(),
+            member: member.to_owned(),
+            window: candidate.window,
+            generation: candidate.generation,
+        });
+    }
+
     /// What a click would bind now, binding nothing.
     pub(in crate::app) fn tentative(
         &self,
@@ -152,7 +211,9 @@ pub(in crate::app) fn member_matches(
         return false;
     };
     let mut written = matcher.clone();
+    written.app_user_model_id = written.app_user_model_id.map(|id| expand(&id));
     written.process_path = written.process_path.map(|path| expand(&path));
+    written.explorer_folder = written.explorer_folder.map(|path| expand(&path));
     StepMatcher {
         written,
         derived: Default::default(),
@@ -254,6 +315,30 @@ mod tests {
     }
 
     #[test]
+    fn a_member_matching_several_windows_is_a_guess_until_one_is_picked() {
+        let store = store_from_text(HIVE);
+        let hive = &store.hives()[0];
+        let mut bindings = HiveBindings::default();
+        let three = [
+            candidate(1, "notes.md - hexway", 2, true),
+            candidate(5, "main.rs - hexway", 9, true),
+            candidate(2, "hub.rs - hexway", 1, true),
+        ];
+        assert_eq!(bindings.guessed(hive, &three, &same), ["any"]);
+        let bound = bindings.bind(hive, &three, &same);
+        assert_eq!(bound[0].1, Some(1), "the most recent binds");
+        assert_eq!(bindings.choices(hive, "any", &three, &bound, &same), [0, 1]);
+        bindings.rebind("h", "any", &three[0]);
+        assert_eq!(bindings.tentative(hive, &three, &same)[0].1, Some(0));
+        assert!(bindings.guessed(hive, &three, &same).is_empty(), "a pick is no guess");
+        assert_eq!(bindings.tentative(hive, &three, &same)[1].1, Some(2), "hub holds its window");
+        bindings.rebind("h", "any", &three[2]);
+        let bound = bindings.tentative(hive, &three, &same);
+        assert_eq!(bound[0].1, Some(2), "the pick holds");
+        assert_eq!(bound[1].1, None, "no other member keeps the window picked");
+    }
+
+    #[test]
     fn a_handle_used_again_by_another_window_is_not_the_bound_one() {
         let store = store_from_text(HIVE);
         let hive = &store.hives()[0];
@@ -304,5 +389,25 @@ mod tests {
             Some(1),
             "nothing was bound, so the most recent window is chosen afresh"
         );
+    }
+
+    #[test]
+    fn a_members_app_id_and_folder_expand_before_they_match() {
+        let store = store_from_text(
+            "[hive.h]\n\
+             [hive_member.h.docs]\norder = 1\nmatch_explorer_folder = %P%/Docs\n\
+             [hive_member.h.app]\norder = 2\nmatch_aumid = %P%/Apps/x.exe\n",
+        );
+        let hive = &store.hives()[0];
+        let expand = |text: &str| text.replace("%P%", "C:/Users/L");
+        let mut folder = candidate(1, "Docs", 1, true);
+        folder.facts.class = "CabinetWClass";
+        folder.facts.explorer_folder = Some("C:/Users/L/Docs");
+        let mut app = candidate(2, "X", 1, true);
+        app.facts.app_user_model_id = Some("C:/Users/L/Apps/x.exe");
+        assert!(super::member_matches(&hive.members[0], &folder.facts, &expand));
+        assert!(super::member_matches(&hive.members[1], &app.facts, &expand));
+        assert!(!super::member_matches(&hive.members[0], &folder.facts, &same));
+        assert!(!super::member_matches(&hive.members[1], &app.facts, &same));
     }
 }

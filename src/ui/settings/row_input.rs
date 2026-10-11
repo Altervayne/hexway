@@ -162,7 +162,9 @@ impl SettingsView {
             | Target::Template(_)
             | Target::Zone(..)
             | Target::Unplace
-            | Target::Browse(_) => SettingsOutcome::unchanged(),
+            | Target::Browse(_)
+            | Target::SeedTrack(..) => SettingsOutcome::unchanged(),
+            Target::UseColour(row, colour) => self.use_colour(row, colour),
         }
     }
 

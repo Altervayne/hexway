@@ -1,4 +1,4 @@
-//! Making hives from windows that are open, and adding a window to one. A
+//! Making hives from windows that are open, and adding windows to one. A
 //! capture records where each window stands now (its visible frame as a
 //! share of its screen's work area, or its restored place while minimized)
 //! and the rule that finds it again; it moves, restores and activates
@@ -10,18 +10,18 @@
 use super::AppState;
 use super::hive_screens::HiveScreen;
 use super::hive_words::{
-    ADDED, CREATED, HISTORY_ADD, HISTORY_NEW, NOT_ADDED, SUGGESTED_NAME, hive_phrase,
+    ADDED, ADDED_MANY, CREATED, HISTORY_ADD, HISTORY_NEW, NOT_ADDED, SUGGESTED_NAME, hive_phrase,
     unreadable_reason,
 };
 use crate::app::windows::identity::{app_user_model_id, program_path};
 use crate::app::windows::model::WindowEntry;
 use crate::config::{
-    CaptureContext, CapturedPlace, CapturedWindow, NewHive, PixelBox, SeenScreen, add_to_hive,
+    CaptureContext, CapturedPlace, CapturedWindow, NewHive, PixelBox, SeenScreen, add_all_to_hive,
     capture_rect, create_hive, utc_stamp,
 };
 use crate::platform::{ScreenRectangle, WindowHandle, WindowSnapshot, snapshot_windows};
 use crate::render::theme::OBJECT_COLOURS;
-use crate::ui::copy::Phrase;
+use crate::ui::copy::{Phrase, SENTENCES};
 
 impl AppState {
     /// What a capture writes for `entry` as it stands now, on one of
@@ -123,17 +123,18 @@ impl AppState {
             return;
         };
         let name = self.catalog().text(SUGGESTED_NAME).to_owned();
-        self.make_hive(bar, vec![window], 0, name);
+        self.make_hive(bar, vec![window], 0, (name, None));
     }
 
-    /// Make a hive of `windows`, front first, led by the one at `lead`, then
-    /// open the naming popover over it.
+    /// Make a hive of `windows`, front first, led by the one at `lead`, named
+    /// `name` and its line saying `also` after it, then open the naming
+    /// popover over it.
     pub(super) fn make_hive(
         &mut self,
         bar: WindowHandle,
         windows: Vec<CapturedWindow>,
         lead: usize,
-        name: String,
+        (name, also): (String, Option<Phrase>),
     ) {
         let screens = self.hive_screens();
         let count = windows.len();
@@ -149,6 +150,12 @@ impl AppState {
         };
         let (id, operations) = self.capture_with(&screens, |context| create_hive(context, &hive));
         let line = Phrase::counted(CREATED, count).with("hive", hive.name.clone());
+        let line = match also {
+            Some(also) => Phrase::new(SENTENCES)
+                .with_phrase("first", line)
+                .with_phrase("next", also),
+            None => line,
+        };
         if !self.commit_hive_edit(HISTORY_NEW, &operations, line) {
             return;
         }
@@ -161,19 +168,28 @@ impl AppState {
     }
 
     /// Add the window `bits` to `hive`, placed where it stands now.
-    pub(super) fn add_window_to_hive(&mut self, hive: &crate::config::HiveRecord, bits: isize) {
+    pub(super) fn add_windows_to_hive(&mut self, hive: &crate::config::HiveRecord, windows: &[isize]) {
         let screens = self.hive_screens();
-        let Some(entry) = self.windows.model.entry(bits).cloned() else {
+        let snapshots = snapshot_windows();
+        let entries: Vec<WindowEntry> = windows
+            .iter()
+            .filter_map(|bits| self.windows.model.entry(*bits).cloned())
+            .collect();
+        let captured: Vec<CapturedWindow> = entries
+            .iter()
+            .filter_map(|entry| self.captured_window(entry, &screens, &snapshots))
+            .collect();
+        let Some(first) = entries.first().filter(|_| !captured.is_empty()) else {
             return;
         };
-        let Some(window) = self.captured_window(&entry, &screens, &snapshot_windows()) else {
-            return;
-        };
-        match self.capture_with(&screens, |context| add_to_hive(context, hive, &window)) {
+        match self.capture_with(&screens, |context| add_all_to_hive(context, hive, &captured)) {
             Ok(operations) => {
-                let line = Phrase::new(ADDED)
-                    .with("window", entry.reading.title.clone())
-                    .with_phrase("hive", hive_phrase(hive.name.as_deref()));
+                let named = hive_phrase(hive.name.as_deref());
+                let line = match captured.len() {
+                    1 => Phrase::new(ADDED).with("window", first.reading.title.clone()),
+                    count => Phrase::counted(ADDED_MANY, count),
+                }
+                .with_phrase("hive", named);
                 self.commit_hive_edit(HISTORY_ADD, &operations, line);
             }
             Err(unreadable) => {

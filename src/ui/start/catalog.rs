@@ -6,6 +6,7 @@
 // -- Crate Imports --
 use super::Start;
 use super::answers::{Answer, answer};
+use super::app_faces::shown_face;
 use super::apps::{AppList, StartApp};
 use super::commands::{CommandContent, CommandKind};
 use super::content::{StartActionEntry, StartWindow};
@@ -123,7 +124,12 @@ pub(super) fn find(query: &str, searched: &Searched<'_>) -> Vec<ResultLine> {
         return lines;
     }
     let recent = &commands.recent;
-    let found_windows = window_entries(windows, &needle, catalog);
+    let mut found_windows = window_entries(windows, &needle, catalog);
+    for entry in &mut found_windows {
+        let (icon, glyph) = shown_face(&layout.app_icons, entry.icon.take(), entry.glyph);
+        entry.icon = icon;
+        entry.glyph = glyph;
+    }
     if !found_windows.is_empty() {
         lines.push(ResultLine::Header(HEADER_WINDOWS));
         lines.extend(found_windows.into_iter().map(ResultLine::Entry));
@@ -267,6 +273,11 @@ fn app_entries(layout: &StartLayout, apps: &AppList, catalog: &Catalog) -> Vec<E
                 app: Some(Box::new(app.clone())),
             });
         }
+    }
+    for entry in &mut entries {
+        let (icon, glyph) = shown_face(&layout.app_icons, entry.icon.take(), entry.glyph);
+        entry.icon = icon;
+        entry.glyph = glyph;
     }
     entries
 }

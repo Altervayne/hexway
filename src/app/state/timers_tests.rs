@@ -4,9 +4,9 @@
 #[cfg(test)]
 mod tests {
     use crate::app::state::timers::{
-        APPS_SETTLE_TIMER, ARRANGER_WATCHDOG_TIMER, CLOCK_TIMER, DRAG_DWELL_TIMER,
+        APPS_SETTLE_TIMER, ARRANGER_WATCHDOG_TIMER, CLOCK_TIMER, DRAG_DWELL_TIMER, DRAG_MERGE_TIMER,
         DRAG_FLIGHT_TIMER, FACTS_RETRY_TIMER, FLYOUT_DEADLINE_TIMER, FLYOUT_MOTION_TIMER,
-        HOTKEY_RETRY_TIMER, IDENTIFY_TIMER, KEEP_REVERT_TIMER, LABEL_TIMER, MOVE_BAR_TIMER,
+        HIVE_SETTLE_TIMER, HOTKEY_RETRY_TIMER, IDENTIFY_TIMER, KEEP_REVERT_TIMER, LABEL_TIMER, MOVE_BAR_TIMER,
         NOTICE_TIMER, OUTLINE_TIMER, PREVIEW_HIDE_TIMER, PREVIEW_SHOW_TIMER, RENDER_RECOVERY_TIMER,
         REQUEST_ANSWER_TIMER, ROUTINE_TIMER, SETTINGS_STATUS_TIMER, SETTLE_TIMER,
         SHELL_RENEWAL_RETRY_TIMER, SHORTCUT_CAPTURE_TIMER, START_CLOSE_TIMER, START_DEADLINE_TIMER,
@@ -15,7 +15,7 @@ mod tests {
     use crate::platform::TimerId;
 
     /// Every timer id with the work it routes to on the host.
-    const HOST_TIMERS: [(TimerId, TimerTick); 29] = [
+    const HOST_TIMERS: [(TimerId, TimerTick); 31] = [
         (CLOCK_TIMER, TimerTick::Clock),
         (SHELL_RENEWAL_RETRY_TIMER, TimerTick::ShellRenewalRetry),
         (TOPOLOGY_SETTLE_TIMER, TimerTick::TopologySettled),
@@ -45,6 +45,8 @@ mod tests {
         (NOTICE_TIMER, TimerTick::Notice),
         (KEEP_REVERT_TIMER, TimerTick::KeepOrRevert),
         (MOVE_BAR_TIMER, TimerTick::MoveBar),
+        (HIVE_SETTLE_TIMER, TimerTick::HiveSettle),
+        (DRAG_MERGE_TIMER, TimerTick::DragMerge),
     ];
 
     #[test]

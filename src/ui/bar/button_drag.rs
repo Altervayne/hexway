@@ -6,7 +6,8 @@
 //! is, and the application keeps the new order; releasing off the bar, or
 //! losing the pointer, flies every button home, and the application ends the
 //! flight on its own timer. A drag stays among the buttons shown, never into
-//! the overflow tile, and a Wide bar's rows and a hive do not drag.
+//! the overflow tile, and a Wide bar's rows and a hive do not drag. Resting
+//! over another button or a hive also aims there (`drag_merge`).
 
 // -- Crate Imports --
 use super::Bar;
@@ -46,6 +47,10 @@ pub(super) struct ButtonDrag {
     pub(super) ridden_painted: bool,
     /// The buttons are flying home until `end_flight`.
     pub(super) returning: bool,
+    /// Another button or a hive the dragged one rests over.
+    pub(super) merge: Option<super::drag_merge::MergeAim>,
+    /// A new aim began this move: its rest starts timing.
+    pub(super) merge_began: bool,
 }
 
 impl Bar {
@@ -123,6 +128,8 @@ impl Bar {
             self.slide_to(&order, &places);
             self.drag.order = order;
         }
+        let aim = ridden.and_then(|rect| self.merge_target(key, rect, &places));
+        self.drag.merge_began |= self.aim_merge(aim);
         true
     }
 

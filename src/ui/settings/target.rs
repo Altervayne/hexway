@@ -76,6 +76,11 @@ pub(in crate::ui) enum Target {
     Zone(usize, usize),
     Unplace,
     Browse(RowId),
+    /// A seed's slider, by its channel's place.
+    SeedTrack(super::colours::Seed, usize),
+    /// A colour offered for a row whose typed colour was refused: a
+    /// suggestion, or the nearest readable.
+    UseColour(RowId, crate::render::theme::Rgb8),
 }
 
 impl Target {

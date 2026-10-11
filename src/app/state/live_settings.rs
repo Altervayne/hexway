@@ -1,6 +1,6 @@
 //! The settings the app runs on, kept live: the last good `config.ini`, the
 //! `settings.ini` session, and what they resolve to against the connected
-//! screens, with the palette drawn from it. The renderer's accent guard is
+//! screens, with the palette drawn from it. The renderer's colour rules are
 //! injected into the resolver here, so `config` never names a render type.
 
 // -- Std Imports --
@@ -11,15 +11,14 @@ use super::screens::{KnownScreen, MainScreen, main_away, screen_places};
 use super::watch_restart::WatchRestarts;
 use crate::app::settings_watch::WatchSlot;
 use crate::app::request_worker::OutcomeQueue;
+use crate::app::theme_choice::{THEME_RULES, palette_for};
 use crate::config::{
-    AccentRefusal, AccentSeed, BarRecord, ConfigFile, CuratedAccent, EffectiveSettings,
+    BarRecord, ConfigFile, EffectiveSettings,
     BarContext, NetFacts, Resolved, SaveOutcome, SaveRefused, ScreenFacts, SettingsPaths,
     SettingsSession, SettingsStore, StartNet, kept_bar_message, resolve_with,
 };
 use crate::platform::WatchedChanges;
-use crate::render::theme::{
-    AccentChoice, AccentPreset, AccentRefusalKind, Palette, Rgb8, ThemeChoice, accent_verdict,
-};
+use crate::render::theme::Palette;
 
 // ####################
 // # Startup settings #
@@ -88,7 +87,7 @@ impl LiveSettings {
             config_file_bytes,
             session,
             paths,
-            palette: palette_for(resolved.settings.look.accent),
+            palette: palette_for(&resolved.settings.look),
             effective: resolved.settings.clone(),
             screens: screens.to_vec(),
             net: resolved.net,
@@ -100,7 +99,7 @@ impl LiveSettings {
             reported_save_problems: Vec::new(),
             writer_refusal: None,
         };
-        live.show_reports(resolved.accent_reports, resolved.kept_bar_device_name);
+        live.show_reports(resolved.colour_reports, resolved.kept_bar_device_name);
         live
     }
 
@@ -116,16 +115,16 @@ impl LiveSettings {
         let resolved = resolve_live(&self.config_file, store, screens, main, hotkey_held);
         self.net = resolved.net;
         let look_changed = resolved.settings.look != self.effective.look;
-        self.palette = palette_for(resolved.settings.look.accent);
+        self.palette = palette_for(&resolved.settings.look);
         self.effective = resolved.settings;
         self.screens = screens.to_vec();
-        self.show_reports(resolved.accent_reports, resolved.kept_bar_device_name);
+        self.show_reports(resolved.colour_reports, resolved.kept_bar_device_name);
         look_changed
     }
 
     /// Print each resolver line that was not printed last time.
-    fn show_reports(&mut self, accent_reports: Vec<String>, kept_bar: Option<String>) {
-        let mut reports = accent_reports;
+    fn show_reports(&mut self, colour_reports: Vec<String>, kept_bar: Option<String>) {
+        let mut reports = colour_reports;
         reports.extend(kept_bar.as_deref().map(kept_bar_message));
         for line in &reports {
             if !self.shown_reports.contains(line) {
@@ -155,7 +154,7 @@ pub(super) fn resolve_live(
         }),
     };
     let facts = screen_facts(screens, main, store.bars());
-    resolve_with(store.look(), config_file, &facts, context, accent_guard)
+    resolve_with(store.look(), config_file, &facts, context, THEME_RULES)
 }
 
 /// What the resolver needs to know about each connected screen: its bar
@@ -177,64 +176,4 @@ pub(super) fn screen_facts<'a>(
                 .and_then(|record| bars.iter().find(|bar| bar.screen == *record)),
         })
         .collect()
-}
-
-// ##########
-// # Accent #
-// ##########
-
-/// The palette an accent seed resolves to.
-fn palette_for(accent: AccentSeed) -> Palette {
-    let accent = match accent {
-        AccentSeed::Curated(curated) => AccentChoice::Preset(match curated {
-            CuratedAccent::Corridor => AccentPreset::Corridor,
-            CuratedAccent::Signal => AccentPreset::Signal,
-            CuratedAccent::Ion => AccentPreset::Ion,
-            CuratedAccent::Verdant => AccentPreset::Verdant,
-            CuratedAccent::Nebula => AccentPreset::Nebula,
-            CuratedAccent::Mono => AccentPreset::Mono,
-        }),
-        AccentSeed::Custom { red, green, blue } => {
-            AccentChoice::Custom(Rgb8::new(red, green, blue))
-        }
-    };
-    Palette::resolve(&ThemeChoice { accent }).0
-}
-
-/// The renderer's verdict on a custom accent, in the resolver's terms.
-fn accent_guard(red: u8, green: u8, blue: u8) -> Result<(), AccentRefusal> {
-    accent_verdict(Rgb8::new(red, green, blue)).map_err(|refusal| match refusal {
-        AccentRefusalKind::TooDark => AccentRefusal::TooDark,
-        AccentRefusalKind::NoReadableText => AccentRefusal::NoReadableText,
-        AccentRefusalKind::TooCloseToAlert => AccentRefusal::TooCloseToAlert,
-    })
-}
-
-// #########
-// # Tests #
-// #########
-
-#[cfg(test)]
-mod tests {
-    use super::{accent_guard, palette_for};
-    use crate::config::{AccentRefusal, AccentSeed, CuratedAccent};
-    use crate::render::theme::Palette;
-
-    #[test]
-    fn the_corridor_accent_resolves_to_the_brand_palette() {
-        assert_eq!(
-            palette_for(AccentSeed::Curated(CuratedAccent::Corridor)),
-            Palette::CORRIDOR
-        );
-    }
-
-    #[test]
-    fn the_guard_passes_a_readable_accent_and_names_why_it_refuses_one() {
-        assert_eq!(accent_guard(0x3C, 0xC4, 0xD8), Ok(()));
-        assert_eq!(accent_guard(0x20, 0x20, 0x20), Err(AccentRefusal::TooDark));
-        assert_eq!(
-            accent_guard(0xE0, 0x53, 0x3B),
-            Err(AccentRefusal::TooCloseToAlert)
-        );
-    }
 }

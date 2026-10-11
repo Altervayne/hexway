@@ -51,6 +51,9 @@ pub(super) const RESET_LAYOUT_QUESTION: TextKey = TextKey::new("start.confirm.re
 pub(super) const PICKER_TITLE: TemplateKey<1> = TemplateKey::new("picker.title", ["name"]);
 pub(super) const PICKER_RESET: TextKey = TextKey::new("picker.reset");
 pub(super) const PICKER_DONE: TextKey = TextKey::new("picker.done");
+/// Whom a pick is for: the tile, or its app wherever Hexway shows it.
+pub(super) const PICKER_THIS_TILE: TextKey = TextKey::new("picker.this_tile");
+pub(super) const PICKER_EVERYWHERE: TextKey = TextKey::new("picker.everywhere");
 pub(super) const PICKER_HELP: TextKey = TextKey::new("picker.help");
 pub(super) const PICKER_HELP_SHORT: TextKey = TextKey::new("picker.help_short");
 pub(super) const PICKER_HELP_SHORTEST: TextKey = TextKey::new("picker.help_shortest");

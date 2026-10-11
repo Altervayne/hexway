@@ -183,6 +183,7 @@ impl AppState {
 
     /// A person started dragging or sizing `bits`: it is theirs now.
     pub(super) fn note_moved_by_hand(&mut self, bits: isize) {
+        self.forget_hive_settle(bits);
         self.runs
             .windows
             .settling

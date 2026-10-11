@@ -15,7 +15,8 @@ use crate::ui::copy::fit_value;
 use crate::ui::start::Start;
 use crate::ui::start::icons::IconRequest;
 use crate::ui::start::start_menu_copy::{
-    PICKER_DONE, PICKER_HELP, PICKER_HELP_SHORT, PICKER_HELP_SHORTEST, PICKER_RESET, PICKER_TITLE,
+    PICKER_DONE, PICKER_EVERYWHERE, PICKER_HELP, PICKER_HELP_SHORT, PICKER_HELP_SHORTEST,
+    PICKER_RESET, PICKER_THIS_TILE, PICKER_TITLE,
 };
 use crate::ui::start::target::Target;
 use crate::ui::start::tile_face::{PictureFit, icon_fit, picture_request};
@@ -199,6 +200,9 @@ impl Start {
             true,
         )?;
         let room = done_left - 8.0 - inner_left;
+        if self.scope_offered() {
+            return self.draw_scope(context, palette, rect(inner_left, footer_top, room, 28.0));
+        }
         let hint = [self.text(PICKER_HELP), self.text(PICKER_HELP_SHORT)]
             .into_iter()
             .find(|hint| context.measure_text(hint, TextStyle::Caption).width <= room)
@@ -210,6 +214,28 @@ impl Start {
             palette.text_tertiary,
             TextAlignment::Leading,
         )
+    }
+
+    /// Whom a pick is for, in the foot: this tile, or its app everywhere.
+    fn draw_scope(
+        &mut self,
+        context: &mut RenderContext<'_>,
+        palette: &Palette,
+        room: LogicalRect,
+    ) -> Result<(), RenderError> {
+        let everywhere = self.picker.open.as_ref().is_some_and(|picker| picker.everywhere);
+        let labels = [self.text(PICKER_THIS_TILE).to_owned(), self.text(PICKER_EVERYWHERE).to_owned()];
+        let width = labels
+            .iter()
+            .map(|label| context.measure_text(label, TextStyle::Caption).width.ceil() + 24.0)
+            .fold(0.0_f32, f32::max)
+            .min((room.width() / 2.0).floor());
+        for (index, label) in labels.iter().enumerate() {
+            let on = (index == 1) == everywhere;
+            let bounds = rect(room.left + index as f32 * width, room.top, width, room.height());
+            self.segment(context, palette, bounds, label, on, PickerHit::Scope(index == 1))?;
+        }
+        Ok(())
     }
 
     fn panel_plate(&self, bounds: LogicalRect) -> Shape {

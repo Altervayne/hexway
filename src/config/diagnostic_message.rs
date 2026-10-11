@@ -26,6 +26,7 @@ fn record_part_noun(name: &str) -> &'static str {
         Some(RecordPart::Bar) => "bar pins",
         Some(RecordPart::Screens) => "screens",
         Some(RecordPart::Hives) => "hives",
+        Some(RecordPart::Look) => "presets",
         Some(RecordPart::Start) | None => "Start tiles",
     }
 }
@@ -241,6 +242,18 @@ impl Display for DiagnosticText<'_> {
             } => write!(
                 formatter,
                 "[{}] {} '{}' {reason}; using {used}",
+                Echoed(section),
+                Echoed(key),
+                Echoed(value)
+            ),
+            DiagnosticKind::SeedClamped {
+                section,
+                key,
+                value,
+                used,
+            } => write!(
+                formatter,
+                "[{}] {} '{}' is outside the range that keeps text readable; drawn as {used}",
                 Echoed(section),
                 Echoed(key),
                 Echoed(value)
@@ -563,6 +576,22 @@ mod tests {
         assert_eq!(
             settings_text(&refused),
             "line 4: [colors] accent '#202020' is too dark to read on the bar; using corridor"
+        );
+        let clamped = Diagnostic::new(
+            5,
+            DiagnosticKind::SeedClamped {
+                section: "colors".to_owned(),
+                key: "surfaces".to_owned(),
+                value: "#FF8000".to_owned(),
+                used: "#1F1205".to_owned(),
+            },
+        );
+        assert_eq!(
+            settings_text(&clamped),
+            concat!(
+                "line 5: [colors] surfaces '#FF8000' is outside the range that keeps text ",
+                "readable; drawn as #1F1205"
+            )
         );
     }
 }

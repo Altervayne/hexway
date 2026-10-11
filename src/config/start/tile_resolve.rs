@@ -5,6 +5,7 @@
 
 // -- Crate Imports --
 use super::StartRecords;
+use super::app_icon::with_app_icon;
 use super::appearance::TileAppearance;
 use super::command::{last_part, url_host};
 use super::default_name::DefaultName;
@@ -40,7 +41,7 @@ pub(super) fn tile_slot(
             label_from_app: label_from_app && tile.label.is_none(),
             default_name,
             target_path: tile.target_path.clone(),
-            appearance: tile.appearance.clone(),
+            appearance: with_app_icon(&records.app_icons, &tile.appearance, tile.target.as_ref()),
         }
     };
     let unavailable = || Name::Worded(DefaultName::Unavailable);

@@ -18,7 +18,7 @@ use crate::app::request_worker::{
     OutcomeQueue, RequestWorker, ServeOrder, outcome_queue, take_outcomes,
 };
 use crate::app::windows::app_lookup::AppLookup;
-use crate::config::TileTarget;
+use crate::config::{TileTarget, expand_environment_variables};
 use crate::error::Error;
 use crate::locale::folded_text;
 use crate::platform::{EnumerationEnd, InstalledApp, SystemEvent, enumerate_installed_apps};
@@ -64,11 +64,13 @@ impl InstalledApps {
         self.known
     }
 
-    /// The name of the installed app with `parsing_name`, if it is listed.
+    /// The name of the installed app with `parsing_name`, its `%VAR%`
+    /// expanded, if it is listed.
     pub(super) fn app_name(&self, parsing_name: &str) -> Option<String> {
+        let parsing_name = expand_environment_variables(parsing_name);
         self.apps
             .iter()
-            .find(|app| app.parsing_name.eq_ignore_ascii_case(parsing_name))
+            .find(|app| app.parsing_name.eq_ignore_ascii_case(&parsing_name))
             .map(|app| app.display_name.clone())
     }
 }

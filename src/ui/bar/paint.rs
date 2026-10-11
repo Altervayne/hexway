@@ -107,7 +107,7 @@ impl Bar {
             containers::draw_elevation(context, layout, &look)?;
         }
         containers::draw_containers(context, layout, &look)?;
-        if self.spec.is_console() {
+        if self.spec.is_console() && self.start_picture.borrow().is_none() {
             self.draw_mark_glow(context, layout, palette)?;
         }
         containers::draw_separators(context, layout, palette)?;
@@ -134,6 +134,8 @@ impl Bar {
             };
             context.with_clip(element.visual, |context| widget.draw(context, &frame))?;
         }
+        self.draw_outer_marks(context, layout, &look)?;
+        self.draw_merge_ring(context, layout, palette)?;
         if self.spec.is_console() {
             for element in &layout.elements {
                 if self.state_for(element).open {

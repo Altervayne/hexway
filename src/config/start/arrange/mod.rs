@@ -33,7 +33,8 @@ mod words;
 // -- Crate Imports --
 use super::StartRecords;
 use super::record_id::{IdDrawer, IdSource};
-use super::appearance::TileAppearance;
+use super::app_icon::AppIconTarget;
+use super::appearance::{IconShape, TileAppearance, TileIcon};
 use super::grid::Anchor;
 use super::size::TileSize;
 use super::target::TileTarget;
@@ -138,6 +139,13 @@ pub enum LayoutEdit {
     },
     /// Remove every page, folder and tile record: the seed shows again.
     Reset,
+    /// The icon Hexway shows for an app everywhere, or its own again with
+    /// `None`; `name` is the app's, for the step's words.
+    SetAppIcon {
+        target: AppIconTarget,
+        icon: Option<(TileIcon, IconShape)>,
+        name: String,
+    },
 }
 
 /// Why an edit was not made.
@@ -193,6 +201,22 @@ pub fn arrange(
     held_ids: &[String],
     app_name: &dyn Fn(&str) -> Option<String>,
 ) -> Result<Arrangement, ArrangeRefusal> {
+    if let LayoutEdit::SetAppIcon { target, icon, name } = edit {
+        let icon = icon.as_ref().map(|(icon, shape)| (icon, *shape));
+        let operations = super::app_icon_operations(records, target, icon, source, held_ids);
+        if operations.is_empty() {
+            return Err(ArrangeRefusal::NothingChanged);
+        }
+        return Ok(Arrangement {
+            operations,
+            label: EditLabel::ChangeLook(super::ItemName::Own(name.clone())),
+            announcement: Vec::new(),
+            pin: None,
+            page: None,
+            focus: None,
+            made_folder: None,
+        });
+    }
     if *edit == LayoutEdit::Reset {
         let arrangement = reset(records);
         if arrangement.operations.is_empty() {

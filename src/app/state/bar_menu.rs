@@ -1,6 +1,7 @@
 //! The bar's own menu: a right-click on empty bar space or on the Start
 //! button opens it where the pointer is, with Task Manager, Hexway's
-//! settings, and Move bar where the bar's edge is the person's to change. It
+//! settings, Move bar where the bar's edge is the person's to change, and a
+//! hive of every window on the bar's screen. It
 //! shows no window, so a window coming or going leaves it open.
 
 // -- Crate Imports --
@@ -10,7 +11,7 @@ use super::settings_lifecycle::SettingsOpening;
 use crate::app::windows::menu_capture::MenuCapture;
 use crate::platform::{LaunchRequest, WindowHandle};
 use crate::render::{LogicalPoint, LogicalRect};
-use crate::ui::copy::{HEXWAY_SETTINGS, MOVE_BAR, TASK_MANAGER};
+use crate::ui::copy::{HEXWAY_SETTINGS, HIVE_ALL_ON_SCREEN, MOVE_BAR, TASK_MANAGER};
 use crate::ui::{FlyoutKind, FlyoutRow, MenuAction, WindowButtonHit, WindowFlyout};
 
 /// What the bar's menu opens for: no button, so the overflow tile and every
@@ -36,6 +37,7 @@ impl AppState {
         if self.can_move_bar(bar) {
             rows.push(row(MenuAction::MoveBar, MOVE_BAR, false));
         }
+        rows.push(row(MenuAction::HiveAllOnScreen, HIVE_ALL_ON_SCREEN, true));
         let style = self.settings.effective.look.start_style;
         let flyout = WindowFlyout::new(FlyoutKind::BarMenu, rows, style, None, self.catalog());
         self.flyout.captured = MenuCapture::default();
@@ -71,6 +73,10 @@ impl AppState {
             MenuAction::MoveBar => {
                 self.close_flyout(false);
                 self.start_moving_bar(bar);
+            }
+            MenuAction::HiveAllOnScreen => {
+                self.close_flyout(false);
+                self.hive_all_on_screen(bar);
             }
             _ => return false,
         }

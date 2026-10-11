@@ -189,7 +189,7 @@ impl AppState {
                 let Some(hive) = hive else {
                     return false;
                 };
-                self.open_naming_popover(bar, &hive, false);
+                self.edit_hive_in_settings(bar, &hive);
             }
             MenuAction::DeleteHive => {
                 self.close_flyout(true);
@@ -215,6 +215,7 @@ impl AppState {
                 self.close_flyout(true);
                 self.change_membership(choice);
             }
+            MenuAction::PickMember(member) => self.pick_member_window(bar, key, member),
             MenuAction::OpenMember(member) => {
                 self.close_flyout(false);
                 if let Some(hive) = hive {
@@ -223,6 +224,13 @@ impl AppState {
             }
             MenuAction::CreateHive => self.create_hive_from_panel(bar),
             MenuAction::Done => self.finish_naming(),
+            MenuAction::HiveIcon => {
+                let id = self.flyout.flyout.as_ref().and_then(|flyout| flyout.hive().map(str::to_owned));
+                self.finish_naming();
+                if let Some(id) = id {
+                    self.pick_hive_icon(&id);
+                }
+            }
             MenuAction::Cancel => self.close_flyout(true),
             _ => return false,
         }

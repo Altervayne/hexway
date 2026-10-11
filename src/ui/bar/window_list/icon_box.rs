@@ -7,10 +7,11 @@
 use super::WindowSlot;
 use crate::render::theme::Palette;
 use crate::render::{
-    Color, Error as RenderError, Fill, LogicalRect, RenderContext, Shape, TextAlignment, TextStyle,
+    Color, Error as RenderError, Fill, GlyphFinish, LogicalRect, RenderContext, Shape, TextAlignment,
+    TextStyle,
 };
 use crate::ui::glyphs::{draw_own_mark, waits_for};
-use crate::ui::start::icon_key;
+use crate::ui::start::{TileGlyph, icon_key};
 
 /// The icon one pixel to one pixel, its plate while it is on its way, or the
 /// app's initial on the plate.
@@ -45,8 +46,24 @@ pub(super) fn draw_icon_box(
     if waiting {
         return Ok(());
     }
+    let text = match slot.face.map(|face| face.0) {
+        Some(TileGlyph::Glyph(glyph)) => {
+            let inset = (bounds.width() * 0.2).round();
+            let glyph_box = LogicalRect {
+                left: bounds.left + inset,
+                top: bounds.top + inset,
+                right: bounds.right - inset,
+                bottom: bounds.bottom - inset,
+            };
+            let ink = dim(palette.text_secondary);
+            return context.stroke_glyph(glyph, glyph_box, ink, GlyphFinish::Round);
+        }
+        Some(TileGlyph::Pair(first, second)) => format!("{first}{second}"),
+        Some(TileGlyph::Letter(letter)) => letter.to_string(),
+        None => slot.initial.to_string(),
+    };
     context.draw_text(
-        &slot.initial.to_string(),
+        &text,
         TextStyle::CaptionStrong,
         bounds,
         dim(palette.text_secondary),

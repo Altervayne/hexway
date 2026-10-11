@@ -16,6 +16,8 @@ use crate::ui::bar::layout::{ContainerKind, PlacedElement};
 use crate::ui::bar::plates::{draw_open_ticks, draw_plates, plate_shape};
 use crate::ui::bar::spec::BarLook;
 use crate::ui::bar::window_list::{WindowSlot, icon_rect, pip_rect, segment_rects};
+use crate::ui::glyphs::glyph_tokens::glyph_for_token;
+use crate::ui::start::icon_key;
 use crate::ui::widget::WidgetState;
 
 /// Draw a hive's button in `element`'s rect.
@@ -101,8 +103,25 @@ pub(in crate::ui::bar) fn draw_hive_button(
     } else {
         face.monogram.clone()
     };
-    draw_mark(context, center, (width, height), &monogram, &colours)?;
-    context.fill_rect(tab_rect(plate, edge), colours.tint)?;
+    let glyph = face.glyph.as_deref().and_then(glyph_for_token);
+    // The window buttons' icon side, which the bar asks the picture for.
+    let side = if cross >= 32.0 {
+        24.0
+    } else if cross >= 28.0 {
+        20.0
+    } else {
+        16.0
+    };
+    let pictured = draw_hive_picture(context, slot, center, side)?;
+    if !pictured {
+        draw_mark(context, center, (width, height), (&monogram, glyph), &colours)?;
+    }
+    // On a bar with room past the plate, the tab and the count are drawn
+    // outside it, after every element (see `outer_marks`).
+    let outside = super::outer_marks::marks_outside(look.spec);
+    if !outside {
+        context.fill_rect(tab_rect(plate, edge), colours.tint)?;
+    }
     if !slot.active {
         let scale = context.dpi_scale();
         let marks = segment_rects(plate, edge, face.segments.len().min(5), scale);
@@ -123,7 +142,9 @@ pub(in crate::ui::bar) fn draw_hive_button(
         }
     }
     if let Some((open, all)) = face.count {
-        draw_count(context, plate, edge, &format!("{open}/{all}"), palette)?;
+        if !outside {
+            draw_count(context, plate, edge, &format!("{open}/{all}"), palette)?;
+        }
     } else if face.changed {
         let ring = pip_rect(plate, edge);
         let middle = (
@@ -147,4 +168,25 @@ pub(in crate::ui::bar) fn draw_hive_button(
         )?;
     }
     Ok(())
+}
+
+/// The hive's own picture, in a square of `side` centred on `center`, once
+/// the device holds it; false, drawing nothing, until then or without one.
+fn draw_hive_picture(
+    context: &mut RenderContext<'_>,
+    slot: &WindowSlot,
+    center: (f32, f32),
+    side: f32,
+) -> Result<bool, RenderError> {
+    let Some(of) = &slot.icon else {
+        return Ok(false);
+    };
+    let bounds = LogicalRect {
+        left: (center.0 - side / 2.0).round(),
+        top: (center.1 - side / 2.0).round(),
+        right: (center.0 - side / 2.0).round() + side,
+        bottom: (center.1 - side / 2.0).round() + side,
+    };
+    let pixels = context.dpi_scale().logical_to_physical(side).max(1) as u32;
+    context.draw_image(icon_key(of, pixels), bounds, 1.0)
 }

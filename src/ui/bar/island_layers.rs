@@ -74,6 +74,26 @@ impl Bar {
             .collect()
     }
 
+    /// The islands that come out with `island`: the hives' island and the
+    /// windows' island go together, so the hives never show on their own.
+    pub fn island_partners(&self, island: usize) -> Vec<usize> {
+        let containers = self.island_containers();
+        let island_of = |hive: bool| {
+            self.window_elements()
+                .find(|element| {
+                    self.window_list
+                        .slot(element.path.item)
+                        .is_some_and(|slot| slot.hive.is_some() == hive)
+                })
+                .and_then(|element| containers.iter().position(|container| *container == element.container))
+        };
+        match (island_of(true), island_of(false)) {
+            (Some(hives), Some(windows)) if hives != windows && island == hives => vec![windows],
+            (Some(hives), Some(windows)) if hives != windows && island == windows => vec![hives],
+            _ => Vec::new(),
+        }
+    }
+
     /// The island whose stretch of the bar holds `along`.
     pub fn island_at(&self, along: f32) -> Option<usize> {
         self.island_spans()

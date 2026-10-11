@@ -61,6 +61,11 @@ pub struct InputOutcome {
     /// Dragged buttons began flying home: `end_flight` lets them rest once
     /// the flight is over.
     pub flying_home: bool,
+    /// The dragged button began resting over another or a hive: the rest
+    /// arms it after its time (`arm_merge`).
+    pub merge_rest: bool,
+    /// A release on an armed target, and what it makes.
+    pub merge: Option<super::MergeDrop>,
 }
 
 /// The bar's transient pointer state: the element under the pointer, and the
@@ -87,12 +92,15 @@ impl Bar {
             window_click: None,
             reorder: None,
             flying_home: false,
+            merge_rest: false,
+            merge: None,
         };
         let mut dragged = false;
         match event {
             PointerEvent::Moved { position } => {
                 self.interaction.hovered = self.hit_test(position);
                 dragged = self.interaction.pressed.is_some() && self.drag_move(position);
+                outcome.merge_rest = std::mem::take(&mut self.drag.merge_began);
             }
             // A capture-drag keeps delivering moves, so a leave means the
             // pointer truly left the bar; a press in flight is kept, and a
@@ -116,7 +124,10 @@ impl Bar {
             }
             PointerEvent::Released { position } => {
                 let was_dragging = self.is_dragging();
-                outcome.reorder = self.drag_release(position);
+                outcome.merge = self.merge_release();
+                if outcome.merge.is_none() {
+                    outcome.reorder = self.drag_release(position);
+                }
                 if was_dragging {
                     self.interaction.hovered = self.hit_test(position);
                     self.interaction.pressed = None;
@@ -131,7 +142,7 @@ impl Bar {
                         outcome.action = widget.on_click();
                         outcome.anchor = self.start_anchor(path);
                     }
-                    outcome.window_click = self.window_hit(path);
+                    outcome.window_click = self.window_hit(path).map(|hit| self.expand_hit(hit, position));
                 }
                 self.interaction.hovered = hit;
                 self.interaction.pressed = None;
