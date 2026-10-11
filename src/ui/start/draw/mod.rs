@@ -62,11 +62,18 @@ pub struct StartPainter<'a> {
 
 impl LayerPainter for StartPainter<'_> {
     fn paint_base(&mut self, context: &mut RenderContext<'_>) -> Result<(), RenderError> {
-        self.start.draw_base(context, self.palette)
+        self.start.draw_base(context, self.palette)?;
+        self.start.motion.loading.take_from(None, context);
+        Ok(())
     }
 
     fn scene(&mut self) -> LayerScene {
         self.start.build_scene(self.palette)
+    }
+
+    fn settled_scene(&mut self) -> Option<LayerScene> {
+        let shown = self.start.spinner_hosts();
+        self.start.motion.loading.settled(&shown)
     }
 
     fn paint_layer(
@@ -75,14 +82,22 @@ impl LayerPainter for StartPainter<'_> {
         context: &mut RenderContext<'_>,
     ) -> Result<(), RenderError> {
         let start = &mut *self.start;
-        if PAGE_KEYS.contains(&key) {
-            start.draw_page(context, self.palette)
+        let (ink, finish) = (self.palette.text_secondary, start.finish());
+        if start.motion.loading.paint(key, context, ink, finish)? {
+            return Ok(());
+        }
+        if PAGE_KEYS.contains(&key) || key == OVERLAY_KEY {
+            if key == OVERLAY_KEY {
+                start.draw_folder_panel(context, self.palette)?;
+            } else {
+                start.draw_page(context, self.palette)?;
+            }
+            start.motion.loading.take_from(Some(key), context);
+            Ok(())
         } else if key == MENU_KEY {
             start.draw_power_menu(context, self.palette)
         } else if key == CONTEXT_KEY {
             start.draw_context_menu(context, self.palette)
-        } else if key == OVERLAY_KEY {
-            start.draw_folder_panel(context, self.palette)
         } else if key == FIELD_KEY {
             start.draw_name_field(context, self.palette)
         } else if key == run_dialog::ASK_KEY {

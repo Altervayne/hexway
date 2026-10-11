@@ -2,7 +2,11 @@
 //! it: the page sits at the top of the rail only while it shows; "Start
 //! empty instead", "Open Screens", Start with Windows, "Done", and About's
 //! way back to the page; and Setup's export review and import preview. Each
-//! hands the application what it asks for.
+//! hands the application what it asks for. An import that replaces pages
+//! and tiles asks through the inline confirm first.
+
+// -- Std Imports --
+use std::time::Instant;
 
 // -- Crate Imports --
 use super::SettingsView;
@@ -14,6 +18,7 @@ use super::rows::RowId;
 use super::target::Target;
 use crate::locale::Catalog;
 use crate::ui::copy::Phrase;
+use crate::ui::start::Arming;
 
 impl SettingsView {
     /// The pages the rail lists, in order: Get started first while it shows.
@@ -44,7 +49,20 @@ impl SettingsView {
             Target::Segment(RowId::ImportMode, index) => {
                 act(SettingsAction::ImportPagesReplace(index == 1))
             }
-            Target::Button(RowId::ImportConfirm) => act(SettingsAction::ConfirmImport),
+            Target::Button(RowId::ImportConfirm) => {
+                let asks = self
+                    .model
+                    .import_preview
+                    .as_ref()
+                    .is_some_and(|preview| preview.replace && !preview.removes.is_empty());
+                if !asks {
+                    return Some(act(SettingsAction::ConfirmImport));
+                }
+                let row = RowId::ImportConfirm;
+                self.confirm = Some((row, Arming::begin(Instant::now(), false)));
+                self.focus = Some(Target::ConfirmNo(row));
+                SettingsOutcome::redraw(true)
+            }
             Target::Button(RowId::ImportCancel) => act(SettingsAction::CancelImport),
             Target::Toggle(RowId::StartWithWindows) => match self.model.start_with_windows {
                 Some(on) => act(SettingsAction::StartWithWindows(!on)),
@@ -184,6 +202,7 @@ mod tests {
             lines: vec!["Adds 1 page.".to_owned()],
             has_pages: true,
             replace: false,
+            removes: String::new(),
             can_import: true,
         });
         for row in [
@@ -226,5 +245,38 @@ mod tests {
         for (target, action) in asked {
             assert_eq!(view.activate(target, now).action, action);
         }
+    }
+
+    #[test]
+    fn a_replacing_import_asks_first_and_an_adding_one_does_not() {
+        use crate::ui::settings::model::ImportPreview;
+        let preview = |replace: bool, removes: &str| {
+            let mut open = model();
+            open.import_preview = Some(ImportPreview {
+                lines: vec!["Adds 1 page.".to_owned()],
+                has_pages: true,
+                replace,
+                removes: removes.to_owned(),
+                can_import: true,
+            });
+            SettingsView::new(open, BarStyle::Premium, Catalog::english())
+        };
+        let confirm = Target::Button(RowId::ImportConfirm);
+        let now = Instant::now();
+        let mut adding = preview(false, "");
+        assert_eq!(adding.activate(confirm, now).action, SettingsAction::ConfirmImport);
+        let mut empty = preview(true, "");
+        assert_eq!(empty.activate(confirm, now).action, SettingsAction::ConfirmImport);
+        let mut replacing = preview(true, "2 pages, 9 tiles");
+        assert_eq!(replacing.activate(confirm, now).action, SettingsAction::None);
+        let (question, _) = super::super::inline_confirm::question_of(
+            &replacing.model,
+            RowId::ImportConfirm,
+            Catalog::english(),
+        );
+        assert!(question.contains("2 pages, 9 tiles"), "{question}");
+        let later = now + std::time::Duration::from_secs(1);
+        let yes = Target::ConfirmYes(RowId::ImportConfirm);
+        assert_eq!(replacing.activate(yes, later).action, SettingsAction::ConfirmImport);
     }
 }

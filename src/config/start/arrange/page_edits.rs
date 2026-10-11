@@ -1,18 +1,19 @@
 //! The edits that work on more than one item: deleting a page, whose
-//! `config.ini` tiles move to the first page rather than away, and making a
-//! folder of the picked tiles.
+//! `config.ini` tiles move to the first free cells of the first page rather
+//! than away, and making a folder of the picked tiles.
 
 // -- Crate Imports --
 use super::edits::{Applied, focus_on};
 use super::operations::{find, make_folder, move_into_folder};
-use super::paging::cascade;
+use super::cells::settle_overflow;
 use super::places::{announce, identity, resolve, resolve_page};
 use super::tree::{Node, NodeId, Tree};
 use super::words::{EditLabel, EditSaid};
 use super::{ArrangeRefusal, ItemAddress, PageAddress};
 use crate::config::start::size::TileSize;
 
-/// Delete a page; its `config.ini` tiles move to the first page.
+/// Delete a page; its `config.ini` tiles move to the first page, or on to a
+/// later one with room. Refused when only a page made again would hold them.
 pub(super) fn delete_page(
     tree: &mut Tree,
     address: &PageAddress,
@@ -27,11 +28,15 @@ pub(super) fn delete_page(
     let mut kept: Vec<Node> = Vec::new();
     for child in page.children {
         match child {
-            Node::Tile(tile) if tile.locked => kept.push(Node::Tile(tile)),
+            Node::Tile(mut tile) if tile.locked => {
+                tile.cell = None;
+                kept.push(Node::Tile(tile));
+            }
             Node::Folder(folder) => {
                 kept.extend(folder.children.into_iter().filter(|tile| tile.locked).map(
                     |mut tile| {
                         tile.size = TileSize::Medium;
+                        tile.cell = None;
                         Node::Tile(tile)
                     },
                 ))
@@ -40,8 +45,21 @@ pub(super) fn delete_page(
         }
     }
     let moved = !kept.is_empty();
-    tree.pages[0].children.extend(kept);
-    let cascaded = if moved { cascade(tree, 0) } else { Vec::new() };
+    for node in kept {
+        tree.pages[0].children.push(node);
+        let last = tree.pages[0].children.len() - 1;
+        // With no free cell it waits for the overflow to carry it on.
+        let _ = super::cells::place_free(tree, 0, last);
+    }
+    let pages = tree.pages.len();
+    let cascaded = if moved {
+        settle_overflow(tree, 0)
+    } else {
+        Vec::new()
+    };
+    if tree.pages.len() > pages {
+        return Err(ArrangeRefusal::LauncherNoRoom);
+    }
     let mut applied = Applied::labelled(EditLabel::DeletePage(index + 1));
     let said = moved.then_some(EditSaid::LaunchersMovedToFirstPage);
     applied.announcement = announce(tree, said, None, &cascaded);

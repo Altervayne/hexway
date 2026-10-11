@@ -1,8 +1,10 @@
 //! The GPU images Start draws, kept by key in a byte-counted cache that drops
 //! the least recently used past its budget. It lives inside the render device,
 //! so a rebuilt device starts empty and no bitmap of a lost device is ever
-//! drawn; a key missing here is simply asked for again. The cache is generic
-//! over what it holds, so its bookkeeping is tested without a GPU.
+//! drawn; a key missing here is simply asked for again. Keys whose image will
+//! not come are marked, so drawing knows to stand something in for them
+//! rather than show them loading. The cache is generic over what it holds, so
+//! its bookkeeping is tested without a GPU.
 
 /// The most bytes of image the cache holds.
 const BUDGET_BYTES: usize = 24 * 1024 * 1024;
@@ -28,6 +30,8 @@ pub(super) struct ImageCache<Bitmap> {
     entries: Vec<Cached<Bitmap>>,
     budget: usize,
     clock: u64,
+    /// Keys whose image will not come, until stored or forgotten.
+    failed: Vec<u64>,
 }
 
 impl<Bitmap: Clone> ImageCache<Bitmap> {
@@ -40,6 +44,7 @@ impl<Bitmap: Clone> ImageCache<Bitmap> {
             entries: Vec::new(),
             budget,
             clock: 0,
+            failed: Vec::new(),
         }
     }
 
@@ -47,6 +52,7 @@ impl<Bitmap: Clone> ImageCache<Bitmap> {
     /// least recently used past the budget, never the one just stored.
     pub(super) fn insert(&mut self, key: u64, bitmap: Bitmap, width: u32, height: u32) {
         self.clock += 1;
+        self.failed.retain(|failed| *failed != key);
         self.entries.retain(|entry| entry.key != key);
         self.entries.push(Cached {
             key,
@@ -86,6 +92,22 @@ impl<Bitmap: Clone> ImageCache<Bitmap> {
     /// Keep only the images under `keys`.
     pub(super) fn retain(&mut self, keys: &[u64]) {
         self.entries.retain(|entry| keys.contains(&entry.key));
+    }
+
+    /// Mark `key` as an image that will not come.
+    pub(super) fn mark_failed(&mut self, key: u64) {
+        if !self.failed.contains(&key) {
+            self.failed.push(key);
+        }
+    }
+
+    pub(super) fn is_failed(&self, key: u64) -> bool {
+        self.failed.contains(&key)
+    }
+
+    /// Forget every mark: each image may come after all.
+    pub(super) fn forget_failed(&mut self) {
+        self.failed.clear();
     }
 
     fn held_bytes(&self) -> usize {
@@ -133,5 +155,19 @@ mod tests {
         cache.retain(&[2]);
         assert!(!cache.contains(1));
         assert!(cache.contains(2));
+    }
+
+    #[test]
+    fn a_failed_mark_holds_through_a_trim_and_goes_when_the_image_comes() {
+        let mut cache: ImageCache<char> = ImageCache::new();
+        cache.mark_failed(7);
+        cache.mark_failed(7);
+        cache.retain(&[]);
+        assert!(cache.is_failed(7));
+        cache.insert(7, 'a', 8, 8);
+        assert!(!cache.is_failed(7), "an image stored is no longer failed");
+        cache.mark_failed(8);
+        cache.forget_failed();
+        assert!(!cache.is_failed(8));
     }
 }

@@ -14,8 +14,8 @@ use super::spec::{BarLook, ModuleKind};
 use super::window_list::OVERFLOW_KEY;
 use crate::render::theme::{HOVER_VEIL_ON_PLATE, HOVER_VEIL_ON_SURFACE, Palette};
 use crate::render::{
-    DpiScale, Easing, Error as RenderError, Fill, LayerKey, LayerMotion, LayerPainter, LayerScene,
-    LayerSpec, LogicalPoint, RenderContext, Shape, Timing,
+    DpiScale, Easing, Error as RenderError, Fill, GlyphFinish, LayerKey, LayerMotion, LayerPainter,
+    LayerScene, LayerSpec, LogicalPoint, RenderContext, Shape, Timing,
 };
 
 const SOLID_KEY: LayerKey = LayerKey(20);
@@ -138,7 +138,9 @@ pub struct BarPainter<'a> {
 
 impl LayerPainter for BarPainter<'_> {
     fn paint_base(&mut self, context: &mut RenderContext<'_>) -> Result<(), RenderError> {
-        self.bar.draw(context, self.palette)
+        self.bar.draw(context, self.palette)?;
+        self.bar.loading.take_from(None, context);
+        Ok(())
     }
 
     fn scene(&mut self) -> LayerScene {
@@ -148,7 +150,19 @@ impl LayerPainter for BarPainter<'_> {
         above.extend(self.bar.drag_layers());
         above.retain(|layer| !self.bar.on_hidden_island(layer.bounds));
         layers.extend(above);
+        let mut loading = std::mem::take(&mut self.bar.loading);
+        let bar = &*self.bar;
+        loading.place(&mut layers, &|_, bounds| !bar.on_hidden_island(bounds));
+        self.bar.loading = loading;
         LayerScene { layers }
+    }
+
+    fn settled_scene(&mut self) -> Option<LayerScene> {
+        let mut loading = std::mem::take(&mut self.bar.loading);
+        let bar = &*self.bar;
+        let settled = loading.settled(&|_, bounds| !bar.on_hidden_island(bounds));
+        self.bar.loading = loading;
+        settled
     }
 
     fn paint_layer(
@@ -156,9 +170,20 @@ impl LayerPainter for BarPainter<'_> {
         key: LayerKey,
         context: &mut RenderContext<'_>,
     ) -> Result<(), RenderError> {
-        if self.bar.paint_island_layer(key, context, self.palette)?
-            || self.bar.paint_drag_layer(key, context, self.palette)?
-        {
+        let finish = if self.bar.spec.is_console() {
+            GlyphFinish::Square
+        } else {
+            GlyphFinish::Round
+        };
+        let ink = self.palette.text_secondary;
+        if self.bar.loading.paint(key, context, ink, finish)? {
+            return Ok(());
+        }
+        if self.bar.paint_island_layer(key, context, self.palette)? {
+            self.bar.loading.take_from(Some(key), context);
+            return Ok(());
+        }
+        if self.bar.paint_drag_layer(key, context, self.palette)? {
             return Ok(());
         }
         if key != PAINTED_KEY {

@@ -21,9 +21,11 @@ pub(in crate::ui) const WAITS: [u32; 6] = [500, 1_000, 2_000, 5_000, 10_000, 30_
 /// The keys a row's field belongs to: the open command's, or a step's.
 pub(in crate::ui) fn keys_of(model: &EditorModel, id: RowId) -> Option<&RecordKeys> {
     match id {
-        RowId::Editor(EditorRow::StepField(index, _) | EditorRow::Windows(index)) => {
-            model.step(index).map(|step| &step.keys)
-        }
+        RowId::Editor(
+            EditorRow::StepField(index, _)
+            | EditorRow::Windows(index)
+            | EditorRow::Apps(Some(index)),
+        ) => model.step(index).map(|step| &step.keys),
         RowId::Editor(EditorRow::Name) => match model.open_routine() {
             Some(routine) => Some(&routine.keys),
             None => model.open_command(),
@@ -124,6 +126,30 @@ pub(in crate::ui) fn editor_toggled(model: &EditorModel, id: RowId) -> bool {
     }
 }
 
+/// Let the apps list follow `text`, typed in the field of `row`: the field
+/// of what is being made, or an app field, which picks for its record.
+pub(in crate::ui) fn follow_typing(model: &mut EditorModel, row: RowId, text: &str) {
+    match row {
+        RowId::Editor(EditorRow::Draft) => model.view.filter = text.to_owned(),
+        RowId::Editor(EditorRow::Field(Field::App) | EditorRow::StepField(_, Field::App)) => {
+            let section = keys_of(model, row).map(|keys| keys.section.clone());
+            model.view.filter = text.to_owned();
+            model.view.choosing_app = section;
+        }
+        _ => {}
+    }
+}
+
+/// The name the app `parsing_name` is listed by, or the name itself for an
+/// app not installed here.
+pub(in crate::ui) fn app_name_of(model: &EditorModel, parsing_name: &str) -> String {
+    model
+        .apps
+        .iter()
+        .find(|app| app.parsing_name.eq_ignore_ascii_case(parsing_name))
+        .map_or_else(|| parsing_name.to_owned(), |app| app.name.clone())
+}
+
 /// The text an editor row's field shows when it takes the focus.
 pub(in crate::ui) fn editor_text(model: &EditorModel, id: RowId) -> String {
     let Some(keys) = keys_of(model, id) else {
@@ -137,6 +163,7 @@ pub(in crate::ui) fn editor_text(model: &EditorModel, id: RowId) -> String {
     };
     match field {
         Field::Target => bare_target(keys),
+        Field::App => app_name_of(model, &bare_target(keys)),
         Field::Program => value("program"),
         Field::Folder => value("folder"),
         Field::Query => value("query"),

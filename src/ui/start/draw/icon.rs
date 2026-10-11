@@ -9,6 +9,7 @@ use crate::render::{
     Color, Error as RenderError, Fill, LogicalRect, RenderContext, Shape, ShapeAxis, TextAlignment,
     TextStyle,
 };
+use crate::ui::glyphs::waits_for;
 use crate::ui::start::icons::{IconOf, icon_key, tile_icon};
 use crate::ui::start::start_copy::{ALL_APPS, EDIT, EMPTY_PAGE, EMPTY_PAGE_HINT};
 use crate::ui::start::tiles::{TileGlyph, tile_glyph};
@@ -84,7 +85,9 @@ impl Start {
     }
 
     /// The icon box: the icon itself, one pixel to one pixel, once the device
-    /// holds it; until then an app's initial or a glyph on a plate.
+    /// holds it; its plate alone while it is on its way, which the window's
+    /// spinner turns above; an app's initial or a glyph on a plate when it
+    /// has none, or none will come.
     pub(super) fn draw_icon(
         &self,
         context: &mut RenderContext<'_>,
@@ -95,11 +98,14 @@ impl Start {
         icon: Option<&IconOf>,
     ) -> Result<(), RenderError> {
         let side = bounds.width();
+        let mut waiting = false;
         if let Some(of) = icon {
             let pixels = context.dpi_scale().logical_to_physical(side).max(1) as u32;
-            if context.draw_image(icon_key(of, pixels), bounds, alpha)? {
+            let key = icon_key(of, pixels);
+            if context.draw_image(key, bounds, alpha)? {
                 return Ok(());
             }
+            waiting = waits_for(context, key, bounds);
         }
         let plate = match self.style {
             BarStyle::Premium => Shape::RoundedRect {
@@ -113,6 +119,9 @@ impl Start {
         };
         let dim = |color: Color| color.with_alpha(color.alpha * alpha);
         context.fill_shape(&plate, Fill::Solid(dim(palette.surface_control)))?;
+        if waiting {
+            return Ok(());
+        }
         match glyph {
             TileGlyph::Letter(letter) => {
                 let style = if side >= 32.0 {

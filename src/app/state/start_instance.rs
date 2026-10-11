@@ -12,6 +12,7 @@ use crate::platform::{
     create_shadow_window,
 };
 use crate::platform::{animations_enabled, caret_blink_half_period};
+use crate::config::LayoutNotice;
 use crate::render::theme::Palette;
 use crate::render::{
     Color, DpiScale, LogicalRect, MotionScale, RenderDevice, SurfaceOpacity, WindowSurface,
@@ -41,6 +42,8 @@ pub(super) struct StartInstance {
     pub(super) shadow_panel: LogicalRect,
     pub(super) shadow_window: Window,
     pub(super) window: Window,
+    /// What reading the layout last moved, as Settings last said it.
+    pub(super) layout_notice: LayoutNotice,
 }
 
 impl StartInstance {
@@ -104,6 +107,7 @@ impl StartInstance {
             },
             shadow_window,
             window,
+            layout_notice: LayoutNotice::default(),
         })
     }
 

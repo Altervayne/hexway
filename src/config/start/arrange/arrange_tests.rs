@@ -204,10 +204,10 @@ mod tests {
             labels(&before, 0),
             ["Files", "Settings", "Hexway settings", "Term"]
         );
-        let edit = LayoutEdit::Move {
+        let edit = LayoutEdit::Place {
             item: address(&before, 0, "Files"),
             page: 0,
-            index: 2,
+            cell: Some((8, 0)),
         };
         let (after, operations) = edited(&start, &launchers, &edit, &mut Counter(0)).unwrap();
         assert!(
@@ -221,9 +221,9 @@ mod tests {
         // Start shows the installed app's own name in place of these.
         assert_eq!(
             labels(&shown, 0),
-            ["immersivecontrolpanel", "Hexway settings", "Explorer", "Term"]
+            ["immersivecontrolpanel", "Hexway settings", "Term", "Explorer"]
         );
-        let StartItem::Tile(files) = &shown.pages[0].items[2] else {
+        let StartItem::Tile(files) = &shown.pages[0].items[3] else {
             panic!("a tile");
         };
         assert!(files.label_from_app && files.default_name.is_none());
@@ -300,10 +300,10 @@ mod tests {
             Err(ArrangeRefusal::NothingChanged)
         );
 
-        let out = LayoutEdit::Move {
+        let out = LayoutEdit::Place {
             item: address(&shown, 0, "Mail"),
             page: 0,
-            index: 3,
+            cell: Some((8, 0)),
         };
         let arrangement =
             arrange(with_folder.start(), &[], &out, &mut ids, &[], &|_| None).unwrap();
@@ -343,34 +343,46 @@ mod tests {
         );
     }
 
-    #[test]
-    fn a_resize_that_overflows_cascades_to_a_new_page() {
+    fn mediums(count: usize) -> String {
         let mut text = String::from("[page.p1]\norder = 1\n");
-        for index in 1..=24 {
+        for index in 1..=count {
             text.push_str(&format!(
             "[tile.t{index}]\nparent = page.p1\norder = {index}\nsize = medium\ntarget = app:A{index}!App\nlabel = T{index}\n"
         ));
         }
-        let start = store(&text);
-        let before = layout(&start, &[]);
+        text
+    }
+
+    #[test]
+    fn a_resize_pushes_the_tiles_it_grows_over_or_is_refused_with_no_room() {
+        let full = store(&mediums(24));
         let edit = LayoutEdit::Resize {
-            item: address(&before, 0, "T1"),
+            item: address(&layout(&full, &[]), 0, "T1"),
             size: TileSize::Large,
         };
-        let arrangement =
-            arrange(start.start(), &[], &edit, &mut Counter(0), &[], &|_| None).unwrap();
         assert_eq!(
-            arrangement.announcement,
-            [EditSaid::MovedToPage {
-                name: ItemName::Own("T24".to_owned()),
-                others: 2,
-                page: 2,
-            }]
+            arrange(full.start(), &[], &edit, &mut Counter(0), &[], &|_| None),
+            Err(ArrangeRefusal::NoRoom)
         );
-        let (after, _) = start.with_operations(&arrangement.operations).unwrap();
+        let start = store(&mediums(20));
+        let before = layout(&start, &[]);
+        let edit = LayoutEdit::Resize {
+            item: address(&before, 0, "T6"),
+            size: TileSize::Large,
+        };
+        let (after, _) = edited(&start, &[], &edit, &mut Counter(0)).unwrap();
         let shown = layout(&after, &[]);
-        assert_eq!(shown.pages.len(), 2);
-        assert_eq!(labels(&shown, 1), ["T22", "T23", "T24"]);
+        assert_eq!(shown.pages.len(), 1, "a push never sends a tile to another page");
+        let cell_of = |label: &str| {
+            let index = labels(&shown, 0).iter().position(|name| name == label).expect("shown");
+            let cell = shown.pages[0].cells[index];
+            (cell.column, cell.row, cell.columns, cell.rows)
+        };
+        assert_eq!(cell_of("T6"), (8, 0, 4, 4), "shifted inward at the edge");
+        for pushed in ["T5", "T11", "T12"] {
+            assert_eq!(cell_of(pushed).1, 6, "{pushed} went to a free cell");
+        }
+        assert_eq!(cell_of("T1"), (0, 0, 2, 2), "an uncovered tile stays");
         assert_stored_invariants(&after);
     }
 
@@ -424,10 +436,10 @@ mod tests {
         [tile.d]\nparent = page.p2\norder = 2\nsize = medium\ntarget = app:D!App\nlabel = D\n";
         let start = store(text);
         let before = layout(&start, &[]);
-        let edit = LayoutEdit::Move {
+        let edit = LayoutEdit::Place {
             item: address(&before, 1, "D"),
             page: 1,
-            index: 0,
+            cell: Some((0, 0)),
         };
         let (_, operations) = edited(&start, &[], &edit, &mut Counter(0)).unwrap();
         assert!(
@@ -457,15 +469,18 @@ mod tests {
         let start = store(text);
         let before = layout(&start, &[]);
         assert_eq!(labels(&before, 0), ["A", "B"]);
-        let edit = LayoutEdit::Move {
+        let edit = LayoutEdit::Place {
             item: address(&before, 0, "A"),
             page: 0,
-            index: 1,
+            cell: Some((4, 0)),
         };
         let (after, _) = edited(&start, &[], &edit, &mut Counter(0)).unwrap();
         assert_eq!(labels(&layout(&after, &[]), 0), ["B", "A"]);
         let back = [launcher("launcher.Gone", "Gone")];
-        assert_eq!(labels(&layout(&after, &back), 0), ["Gone", "B", "A"]);
+        let returned = layout(&after, &back);
+        assert_eq!(labels(&returned, 0), ["Gone", "B", "A"]);
+        let gone = &returned.pages[0].cells[0];
+        assert_eq!((gone.column, gone.row), (0, 0), "back at the first free cell");
         assert_stored_invariants(&after);
     }
 
@@ -553,10 +568,10 @@ mod tests {
                     record: items[other_index].record().map(str::to_owned),
                 };
                 let edit = match next(7) {
-                    0 => LayoutEdit::Move {
+                    0 => LayoutEdit::Place {
                         item,
                         page: next(shown.pages.len() + 1),
-                        index: next(6),
+                        cell: [None, Some((next(12) as u32, next(8) as u32))][next(2)],
                     },
                     1 => LayoutEdit::MakeFolder {
                         target: other,

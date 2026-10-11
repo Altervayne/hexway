@@ -34,13 +34,21 @@ fn arguments_text(arguments: &[String]) -> String {
         .collect()
 }
 
-/// What `run` does, in full, as written.
-pub fn describe_run(run: &Runnable, catalog: &Catalog) -> String {
+/// What `run` does, in full, as written; an app by the name `app_name`
+/// lists it by, or as written when it is not installed here.
+pub fn describe_run(
+    run: &Runnable,
+    catalog: &Catalog,
+    app_name: &dyn Fn(&str) -> Option<String>,
+) -> String {
     match run {
         Runnable::Open { target, arguments } => {
             let arguments = arguments_text(arguments);
             match target {
-                TileTarget::App(name) => catalog.fill(OPENS_APP, [name, &arguments]),
+                TileTarget::App(name) => {
+                    let shown = app_name(name).unwrap_or_else(|| name.clone());
+                    catalog.fill(OPENS_APP, [&shown, &arguments])
+                }
                 TileTarget::Path(path) | TileTarget::Url(path) => {
                     catalog.fill(OPENS, [path, &arguments])
                 }
@@ -132,7 +140,7 @@ mod tests {
             elevated: false,
         };
         assert_eq!(
-            describe_run(&run, Catalog::english()),
+            describe_run(&run, Catalog::english(), &|_| None),
             "Runs hidden: cargo build \"my crate\" (in %USERPROFILE%\\Dev)"
         );
     }
@@ -142,12 +150,29 @@ mod tests {
         let known = Runnable::Action("shut_down".to_owned());
         let unknown = Runnable::Action("foo_bar".to_owned());
         assert_eq!(
-            describe_run(&known, Catalog::english()),
+            describe_run(&known, Catalog::english(), &|_| None),
             "Hexway action: Shut down"
         );
         assert_eq!(
-            describe_run(&unknown, Catalog::english()),
+            describe_run(&unknown, Catalog::english(), &|_| None),
             "Hexway action: foo bar"
+        );
+    }
+
+    #[test]
+    fn an_app_reads_by_its_listed_name_or_as_written() {
+        let run = Runnable::Open {
+            target: crate::config::TileTarget::App("Contoso.App!Main".to_owned()),
+            arguments: Vec::new(),
+        };
+        let listed = |_: &str| Some("Contoso".to_owned());
+        assert_eq!(
+            describe_run(&run, Catalog::english(), &listed),
+            "Opens app Contoso"
+        );
+        assert_eq!(
+            describe_run(&run, Catalog::english(), &|_| None),
+            "Opens app Contoso.App!Main"
         );
     }
 

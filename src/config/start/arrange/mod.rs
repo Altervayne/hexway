@@ -11,9 +11,14 @@
 // Submodules.
 #[cfg(test)]
 mod arrange_tests;
+mod cells;
+#[cfg(test)]
+mod cells_tests;
 mod diff;
 mod diff_fields;
 mod edits;
+#[cfg(test)]
+mod freeform_tests;
 mod handover_tiles;
 mod operations;
 mod page_edits;
@@ -22,12 +27,14 @@ mod places;
 #[cfg(test)]
 mod session_tests;
 mod tree;
+mod tree_build;
 mod words;
 
 // -- Crate Imports --
 use super::StartRecords;
 use super::record_id::{IdDrawer, IdSource};
 use super::appearance::TileAppearance;
+use super::grid::Anchor;
 use super::size::TileSize;
 use super::target::TileTarget;
 use crate::config::config_file::LauncherEntry;
@@ -65,12 +72,13 @@ pub struct PageAddress {
 /// One edit to Start's layout.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum LayoutEdit {
-    /// To the `index`-th shown place of `page`, counted without the item; a
-    /// page past the last is made for it.
-    Move {
+    /// To `cell` (its column, then its row) of `page`, pushing the tiles it
+    /// covers to the nearest free cells, or to the first free cell; a page
+    /// past the last is made for it.
+    Place {
         item: ItemAddress,
         page: usize,
-        index: usize,
+        cell: Option<Anchor>,
     },
     /// Into a folder, at `index` among its shown tiles or at its end.
     MoveIntoFolder {
@@ -145,6 +153,11 @@ pub enum ArrangeRefusal {
     LastPage,
     /// The edit does not apply to what it names.
     NotAllowed,
+    /// The page has no room for what it would push aside.
+    NoRoom,
+    /// A deleted page's `config.ini` tile would have no room but on a page
+    /// made again for it.
+    LauncherNoRoom,
 }
 
 // ###############

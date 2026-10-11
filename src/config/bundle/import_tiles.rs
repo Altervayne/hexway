@@ -4,9 +4,9 @@
 //! folder), or aiming at what a tile or pin cannot open; a tile that runs a
 //! command or routine runs the one its import mapped to, or stays out; a pin
 //! opens an app or a path only; an app or path the person already has on
-//! Start, or on
-//! the bar, is not pinned again. A tile or pin that opens a path or a link
-//! is marked as imported, which its first ask says.
+//! Start, or on the bar, is not pinned again. A tile or pin that opens a path
+//! or a link is marked as imported, which its first ask says. A cell a child
+//! does not fit the grid at stays out of the import.
 
 // -- Std Imports --
 use std::collections::HashSet;
@@ -16,7 +16,8 @@ use super::import::{ImportPlan, LeftOut};
 use super::import_records::{Map, insert, lines_of, marked};
 use crate::config::ini::{IniDocument, IniSection};
 use crate::config::settings::SettingsStore;
-use crate::config::start::{IdDrawer, TileTarget};
+use crate::config::start::{IdDrawer, TileSize, TileTarget};
+use crate::config::{cell_at, on_grid};
 
 /// Whether the section `value` names is of one of `classes`.
 fn is_of(value: &str, classes: &[&str]) -> bool {
@@ -48,10 +49,12 @@ pub(super) fn plan_children(
     };
     for folder in of_class("folder.") {
         let fresh = format!("folder.{}", ids.draw());
+        let fits = cell_fits(folder);
         let parent = |key: &str, value: &str| -> Option<Option<String>> {
             match key {
                 "parent" if is_of(value, &["page."]) => Some(Some(map.get(value)?)),
                 "parent" => None,
+                "col" | "row" if !fits => Some(None),
                 _ => Some(Some(value.to_owned())),
             }
         };
@@ -75,11 +78,13 @@ pub(super) fn plan_children(
             continue;
         }
         let fresh = format!("tile.{}", ids.draw());
+        let fits = cell_fits(tile);
         let rewrite = |key: &str, value: &str| -> Option<Option<String>> {
             let lower = value.to_ascii_lowercase();
             match key {
                 "parent" if is_of(value, &["page.", "folder."]) => Some(Some(map.get(value)?)),
                 "parent" => None,
+                "col" | "row" if !fits => Some(None),
                 "target" => match TileTarget::parse(value).ok()? {
                     TileTarget::Routine(_) | TileTarget::Command(_) => Some(Some(map.get(&lower)?)),
                     TileTarget::Launcher(_) => None,
@@ -158,5 +163,24 @@ pub(super) fn plan_pins(
             plan.operations.push(insert(&fresh, lines));
             plan.pins += 1;
         }
+    }
+}
+
+/// Whether `section` names a cell its tile fits on the grid at: both `col`
+/// and `row`, whole numbers, at its size. A cell that does not is left out
+/// of the import, so the tile takes the first free place.
+fn cell_fits(section: &IniSection) -> bool {
+    let number = |key: &str| {
+        section
+            .entry(key)
+            .and_then(|entry| entry.value.trim().parse::<u32>().ok())
+    };
+    let size = section
+        .entry("size")
+        .and_then(|entry| TileSize::parse(entry.value.trim()).ok())
+        .unwrap_or(TileSize::Medium);
+    match (number("col"), number("row")) {
+        (Some(column), Some(row)) => on_grid(cell_at((column, row), size.cells())),
+        _ => false,
     }
 }

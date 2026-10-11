@@ -194,11 +194,10 @@ impl AppState {
             let Some(flyout) = &instance.flyout else {
                 return Ok(());
             };
-            instance
-                .surface
-                .draw(&self.render_device, Color::TRANSPARENT, |context| {
-                    flyout.draw(context, &palette)
-                })
+            let mut painter = flyout.painter(&palette);
+            let (device, motion) = (&self.render_device, self.motion_scale);
+            let surface = &mut instance.surface;
+            surface.draw_with_layers(device, Color::TRANSPARENT, motion, &mut painter)
         });
         match drawn {
             Ok(()) => instance.visible = true,

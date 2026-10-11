@@ -72,7 +72,7 @@ pub use content::{
     StartActionEntry, StartContent, StartPlacement, StartSeam, StartWindow, TileStatus,
 };
 pub use draw::{LIFT_MARGIN, StartPainter, draw_start_shadow};
-pub use edit::{Landing, Rendition};
+pub use edit::{Landing, Rendition, layout_notice_words};
 pub use events::{
     Creation, PathKind, QuickbarChange, StartAction, StartButton, StartKey, StartKeyEvent,
     StartModifiers, StartOutcome, StartPointerEvent, StartRun,
@@ -136,7 +136,7 @@ impl Start {
         Start {
             catalog,
             style: BarStyle::Premium,
-            layout: StartLayout { pages: Vec::new() },
+            layout: StartLayout::default(),
             statuses: Vec::new(),
             actions: Vec::new(),
             apps: AppList::default(),
@@ -186,9 +186,6 @@ impl Start {
         self.runs.commands = commands;
         self.runs.ask = None;
         self.picker.open = None;
-        self.layout = layout;
-        apps::name_app_tiles(&mut self.layout, &self.apps);
-        tiles::name_worded_items(&mut self.layout, catalog);
         self.actions = actions;
         self.style = style;
         self.size = placement.size;
@@ -197,6 +194,7 @@ impl Start {
         self.page = 0;
         self.focus = None;
         self.arrange.reset_for_open();
+        self.take_layout(layout, std::time::Instant::now());
         self.arrange.layout_locked = lock_layout;
         self.arrange.lock_set_in_config = lock_layout_in_config;
         self.query.clear();

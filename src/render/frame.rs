@@ -112,6 +112,7 @@ pub(super) fn draw_frame(
             scale,
             frame_clip: clip,
             clip_depth: 0,
+            loading: Vec::new(),
         };
         let paint_result = paint(&mut render_context);
         context.PopAxisAlignedClip();

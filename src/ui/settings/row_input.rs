@@ -231,6 +231,7 @@ impl SettingsView {
             RowId::ResetAll => SettingsAction::ResetAll,
             RowId::Quit => SettingsAction::Quit,
             RowId::Handover => SettingsAction::Handover,
+            RowId::ImportConfirm => SettingsAction::ConfirmImport,
             _ => return SettingsOutcome::redraw(true),
         };
         SettingsOutcome::action(action)

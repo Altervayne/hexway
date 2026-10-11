@@ -115,10 +115,7 @@ impl Start {
             }
             left = bounds.right + CHIP_GAP;
         }
-        if self.arrange.editing {
-            self.draw_band_add(context, palette, left)?;
-            left += self.band_add_room();
-        }
+        // The overflow chip belongs to the chips, so the "+" chip ends the row.
         if let Some((text, width)) = more {
             let bounds = LogicalRect {
                 left,
@@ -143,6 +140,10 @@ impl Start {
                 TextAlignment::Center,
             )?;
             self.hits.push((bounds, target));
+            left = bounds.right + CHIP_GAP;
+        }
+        if self.arrange.editing {
+            self.draw_band_add(context, palette, left)?;
         }
         Ok(())
     }

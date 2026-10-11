@@ -70,7 +70,7 @@ pub(in crate::ui) fn row_words(
             );
             Some((says, step_details(&step.keys, catalog)))
         }
-        RowId::Editor(EditorRow::Windows(_)) | RowId::Editor(EditorRow::DraftApps) => {
+        RowId::Editor(EditorRow::Windows(_) | EditorRow::DraftApps | EditorRow::Apps(_)) => {
             Some((String::new(), String::new()))
         }
         RowId::Editor(EditorRow::Draft) => {
@@ -100,14 +100,13 @@ pub(in crate::ui) fn row_words(
         RowId::Editor(EditorRow::StepField(index, Field::IfOpen)) => {
             let step = model.step(index)?;
             let label = catalog.text(field_label(Field::IfOpen));
-            let help = match step.keys.value("if_open") {
+            Some(match step.keys.value("if_open") {
                 Some(value) if value.eq_ignore_ascii_case("skip") => {
-                    catalog.text(copy::IF_OPEN_SKIP).to_owned()
+                    (label.to_owned(), catalog.text(copy::IF_OPEN_SKIP).to_owned())
                 }
-                Some(_) => String::new(),
-                None => catalog.fill(copy::DEFAULT_MARK, [label]),
-            };
-            Some((label.to_owned(), help))
+                Some(_) => (label.to_owned(), String::new()),
+                None => (catalog.fill(copy::DEFAULT_MARK, [label]), String::new()),
+            })
         }
         _ => None,
     }
@@ -129,12 +128,7 @@ pub(in crate::ui) fn step_says(
             catalog.fill(copy::SAYS_OPEN, [&bare_target(keys)])
         }
         StepKind::OpenApp => {
-            let parsing = bare_target(keys);
-            let name = model
-                .apps
-                .iter()
-                .find(|app| app.parsing_name.eq_ignore_ascii_case(&parsing))
-                .map_or(parsing.clone(), |app| app.name.clone());
+            let name = super::values::app_name_of(model, &bare_target(keys));
             catalog.fill(copy::SAYS_OPEN, [&name])
         }
         StepKind::Run => {

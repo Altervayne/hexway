@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 
 // -- Crate Imports --
 use crate::render::{LogicalRect, MotionScale};
+use crate::ui::glyphs::LoadingBoxes;
 
 /// Motion bookkeeping between frames.
 #[derive(Debug)]
@@ -40,6 +41,8 @@ pub(super) struct Motion {
     pub(super) overlay_dirty: bool,
     /// A flight home to start in the next scene.
     pub(super) flight_started: bool,
+    /// The icon boxes waiting for their images, and their spinners.
+    pub(super) loading: LoadingBoxes,
 }
 
 /// A tile sliding from where it was drawn to where it is now.
@@ -82,6 +85,7 @@ impl Default for Motion {
             overlay_opened: false,
             overlay_dirty: false,
             flight_started: false,
+            loading: LoadingBoxes::default(),
         }
     }
 }

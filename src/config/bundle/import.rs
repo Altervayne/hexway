@@ -66,6 +66,17 @@ pub struct ImportPlan {
     /// What each imported command and routine step runs, in full.
     pub runs: Vec<Runnable>,
     pub left_out: Vec<LeftOut>,
+    /// What of the person's Start goes when the file's pages replace theirs.
+    pub removes: Removed,
+}
+
+/// The person's pages and tiles a replacing import takes out, the tiles a
+/// handover wrote among them, and the first tiles when only those show.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Removed {
+    pub pages: usize,
+    pub tiles: usize,
+    pub handed_over: usize,
 }
 
 impl ImportPlan {

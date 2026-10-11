@@ -12,11 +12,19 @@ use super::rows::RowId;
 use super::search::search_rows;
 use super::target::Target;
 use super::values::{choice_step, custom_thickness};
-use super::{FieldEdit, SettingsView};
+use super::SettingsView;
 use crate::config::{AccentSeed, Edit};
 use crate::render::theme::{AccentRefusalKind, Rgb8, accent_verdict};
 use crate::ui::controls::TextEdit;
 use crate::ui::copy::Phrase;
+
+/// A text field with the focus: the search, or a row's.
+#[derive(Clone, Debug, PartialEq)]
+pub(in crate::ui) struct FieldEdit {
+    /// The row it belongs to; `None` for the search.
+    pub(in crate::ui) row: Option<RowId>,
+    pub(in crate::ui) edit: TextEdit,
+}
 
 impl SettingsView {
     /// Give a field the focus: the search keeps its text; a row's field takes
@@ -141,8 +149,8 @@ impl SettingsView {
         };
         let changed = change(&mut field.edit);
         self.caret_generation += 1;
-        if field.row == Some(RowId::Editor(super::editor::EditorRow::Draft)) {
-            self.model.editor.view.filter = field.edit.text().to_owned();
+        if let Some(row) = field.row {
+            super::editor::follow_typing(&mut self.model.editor, row, field.edit.text());
         }
         if field.row.is_none() && changed {
             self.search = field.edit.clone();

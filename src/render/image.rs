@@ -65,9 +65,37 @@ impl RenderDevice {
     pub fn trim_images(&self, keys: &[u64]) {
         self.images().borrow_mut().retain(keys);
     }
+
+    /// Mark the image under `key` as one that will not come, so drawing
+    /// stands its placeholder in rather than showing it loading. Uploading
+    /// it clears the mark.
+    pub fn mark_image_failed(&self, key: u64) {
+        self.images().borrow_mut().mark_failed(key);
+    }
+
+    /// Forget every failed mark: each image may come after all.
+    pub fn forget_failed_images(&self) {
+        self.images().borrow_mut().forget_failed();
+    }
 }
 
 impl RenderContext<'_> {
+    /// Whether the image under `key` is marked as one that will not come.
+    pub fn image_failed(&self, key: u64) -> bool {
+        self.device.images().borrow().is_failed(key)
+    }
+
+    /// Note that `bounds` (window DIPs) waits for the image under `key`, so
+    /// the window can show it loading above the frame.
+    pub fn note_loading(&mut self, key: u64, bounds: LogicalRect) {
+        self.loading.push((key, bounds));
+    }
+
+    /// The boxes noted as waiting for an image in this frame, taken.
+    pub fn take_loading(&mut self) -> Vec<(u64, LogicalRect)> {
+        std::mem::take(&mut self.loading)
+    }
+
     /// Draw the image under `key` one pixel to one pixel, centred in `bounds`
     /// (window DIPs) on whole device pixels, at `opacity`. Returns false, and
     /// draws nothing, when the device does not hold it.

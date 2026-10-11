@@ -239,6 +239,18 @@ impl SettingsView {
             }
             return Some(self.finish_draft(text.to_owned()));
         }
+        if let RowId::Editor(EditorRow::Field(Field::App) | EditorRow::StepField(_, Field::App)) =
+            row
+        {
+            // An app is picked from the list, which typing filters; a typed
+            // path or link opens that instead.
+            if !super::step_kind::names_a_path(text.trim()) {
+                return None;
+            }
+            let view = &mut self.model.editor.view;
+            view.choosing_app = None;
+            view.filter.clear();
+        }
         let shown = super::values::editor_text(&self.model.editor, row);
         if shown == text.trim() {
             return None;

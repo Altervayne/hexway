@@ -1,6 +1,6 @@
 //! A list to pick from: a step's command, action or hive, the apps a new
-//! step can open (those matching what is typed), and the open windows a
-//! matcher is filled from. One line each, the chosen one checked; a list with
+//! step or an app field can open (those matching what is typed), and the
+//! open windows a matcher is filled from. One line each, the chosen one checked; a list with
 //! nothing in it says so.
 
 // -- Crate Imports --
@@ -96,6 +96,13 @@ pub(in crate::ui) fn choice_lines(
             .into_iter()
             .map(|app| (app.name.clone(), false))
             .collect(),
+        RowId::Editor(EditorRow::Apps(_)) => matching_apps(model, filter)
+            .into_iter()
+            .map(|app| {
+                let target = format!("app:{}", app.parsing_name);
+                (app.name.clone(), chosen("target", &target))
+            })
+            .collect(),
         RowId::Editor(EditorRow::Draft) => {
             match model
                 .view
@@ -132,6 +139,10 @@ impl SettingsView {
     ) -> Result<(), RenderError> {
         let editor = &self.model.editor;
         let lines = choice_lines(editor, id, &editor.view.filter, self.catalog);
+        if let RowId::Editor(EditorRow::Apps(_) | EditorRow::DraftApps) = id {
+            let apps = matching_apps(editor, &editor.view.filter);
+            self.listed_apps = Some(apps.iter().map(|app| app.parsing_name.clone()).collect());
+        }
         if lines.is_empty() {
             let empty = match id {
                 RowId::Editor(EditorRow::Windows(_)) => copy::NO_WINDOWS,

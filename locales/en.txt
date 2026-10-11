@@ -614,7 +614,7 @@ export_cancel.label = Not now
 export_cancel.help = Nothing is written.
 export_cancel.keywords = export cancel
 import_lines.label = What the file brings
-import_lines.help = Nothing arrives trusted: whatever runs asks before its first run.
+import_lines.help = Trust does not come with the file: whatever runs asks before its first run.
 import_lines.keywords = import preview pages tiles commands routines left out
 import_mode.label = Start pages
 import_mode.help = Replacing keeps the tiles config.ini locks.
@@ -758,6 +758,10 @@ reset_verb = Reset
 quit_verb = Quit Hexway
 handover = Copy these into Hexway's own settings and rename config.ini to config.before-handover.ini? Hexway never deletes it, and Undo renames it back.
 handover_verb = Rename
+# A replacing import's question. {what}: the person's pages and tiles it takes out, as
+# settings.setup_file.and joins them.
+import_replace = Replace your pages? This removes {what} from your Start, and Undo brings them back.
+import_replace_verb = Replace
 
 [settings.unit]
 # After the field a thickness of one's own is typed in.
@@ -1487,8 +1491,19 @@ removed_chip = Removed {name} from the Quickbar.
 stale = Start changed meanwhile; nothing was moved.
 locked = That tile is defined in config.ini; it stays as it is.
 last_page = The last page cannot be deleted.
+no_room = There is no room on this page for that; nothing moved.
+launcher_no_room = This page holds a tile config.ini defines, and no other page has room for it; nothing was deleted.
 # {reason}: why, as settings.reason words it.
 not_changed = Could not change Start: {reason}.
+
+[start.layout]
+# Tiles settings.ini placed with no room on their page. {count}: how many; {page}: the page the
+# first one shows on, from 1.
+spilled[one] = {count} tile had no room on its page; it shows on page {page}.
+spilled[other] = {count} tiles had no room on their page; they show on page {page}.
+# {count}: how many tiles settings.ini placed on a cell another tile holds, or off the grid.
+moved[one] = {count} tile could not take the place settings.ini gives it; it moved to the nearest free one.
+moved[other] = {count} tiles could not take the place settings.ini gives them; they moved to the nearest free ones.
 
 [start.history]
 # What the footer says after Undo. {step}: the step, as start.edit names it.
@@ -1586,6 +1601,115 @@ reset_position = Reset position
 echo = {expression} =
 # The word a percentage of a number is written with, as in "15% of 80".
 percent_of = of
+# The words that ask for a unit, as in "10 km in mi", separated by commas.
+convert_into = in, to
+# A data conversion's echo. {expression}: what was typed; {note}: what its units are.
+echo_note = {expression} ({note}) =
+decimal_units = decimal units
+binary_units = binary units
+mixed_units = decimal and binary units
+# A number too large or too small to show plainly. {mantissa}: six figures; {exponent}: the power of ten.
+power = {mantissa} x 10^{exponent}
+
+[unit]
+# Each unit: how an answer shows it after its number, a bar, then the names and
+# abbreviations it is typed as, separated by commas. Case and accents do not matter, but for
+# a name written after =, typed exactly as written (B is a byte, b a bit). English's names
+# always work too; a name two units share gives no answer.
+mm = mm | mm, millimetre, millimetres, millimeter, millimeters
+cm = cm | cm, centimetre, centimetres, centimeter, centimeters
+m = m | m, metre, metres, meter, meters
+km = km | km, kilometre, kilometres, kilometer, kilometers
+in = in | in, inch, inches
+ft = ft | ft, foot, feet
+yd = yd | yd, yard, yards
+mi = mi | mi, mile, miles
+nmi = nmi | nmi, nautical mile, nautical miles
+mm2 = mm² | mm², mm2, square millimetre, square millimetres, square millimeter, square millimeters
+cm2 = cm² | cm², cm2, square centimetre, square centimetres, square centimeter, square centimeters
+m2 = m² | m², m2, sq m, square metre, square metres, square meter, square meters
+ha = ha | ha, hectare, hectares
+km2 = km² | km², km2, sq km, square kilometre, square kilometres, square kilometer, square kilometers
+in2 = in² | in², in2, sq in, square inch, square inches
+ft2 = ft² | ft², ft2, sq ft, square foot, square feet
+yd2 = yd² | yd², yd2, sq yd, square yard, square yards
+acre = ac | ac, acre, acres
+mi2 = mi² | mi², mi2, sq mi, square mile, square miles
+ml = ml | ml, millilitre, millilitres, milliliter, milliliters
+cl = cl | cl, centilitre, centilitres, centiliter, centiliters
+dl = dl | dl, decilitre, decilitres, deciliter, deciliters
+l = l | l, litre, litres, liter, liters
+cm3 = cm3 | cm3, cc, cubic centimetre, cubic centimetres, cubic centimeter, cubic centimeters
+m3 = m3 | m3, cubic metre, cubic metres, cubic meter, cubic meters
+tsp = tsp | tsp, teaspoon, teaspoons
+tbsp = tbsp | tbsp, tablespoon, tablespoons
+cup = cup | cup, cups
+floz_us = US fl oz | fl oz, fluid ounce, fluid ounces, us fl oz, fl oz us
+floz_uk = UK fl oz | fl oz, fluid ounce, fluid ounces, uk fl oz, fl oz uk, imperial fl oz
+pt_us = US pt | us pt, pt, pint, pints, us pint, us pints, pint us
+pt_uk = UK pt | uk pt, pt, pint, pints, uk pint, uk pints, imperial pint, pint uk
+qt = qt | qt, quart, quarts
+gal_us = US gal | gal, gallon, gallons, us gal, us gallon, us gallons, gal us
+gal_uk = UK gal | gal, gallon, gallons, uk gal, uk gallon, uk gallons, imperial gallon, imperial gallons, gal uk
+mg = mg | mg, milligram, milligrams, milligramme, milligrammes
+g = g | g, gram, grams, gramme, grammes
+kg = kg | kg, kilo, kilos, kilogram, kilograms, kilogramme, kilogrammes
+t = t | t, tonne, tonnes, metric ton, metric tons
+ton_us = short ton | ton, tons, short ton, short tons, us ton, us tons
+ton_uk = long ton | ton, tons, long ton, long tons, uk ton, uk tons
+oz = oz | oz, ounce, ounces
+lb = lb | lb, lbs, pound, pounds
+st = st | st, stone, stones
+c = °C | c, °c, degc, celsius, degree celsius, degrees celsius
+f = °F | f, °f, degf, fahrenheit, degree fahrenheit, degrees fahrenheit
+k = K | k, kelvin, kelvins
+mps = m/s | m/s, mps, metre per second, metres per second, meter per second, meters per second
+kmh = km/h | km/h, kmh, kph, kmph, kilometre per hour, kilometres per hour, kilometer per hour, kilometers per hour
+mph = mph | mph, mi/h, mile per hour, miles per hour
+kn = kn | kn, kt, knot, knots
+fps = ft/s | ft/s, foot per second, feet per second
+ms = ms | ms, millisecond, milliseconds
+s = s | s, sec, secs, second, seconds
+min = min | min, mins, minute, minutes
+h = h | h, hr, hrs, hour, hours
+d = d | d, day, days
+wk = wk | wk, week, weeks
+byte = B | =B, byte, bytes
+kb = kB | =kB, =KB, kilobyte, kilobytes
+mb = MB | =MB, megabyte, megabytes
+gb = GB | =GB, gigabyte, gigabytes
+tb = TB | =TB, terabyte, terabytes
+pb = PB | =PB, petabyte, petabytes
+kib = KiB | kib, kibibyte, kibibytes
+mib = MiB | mib, mebibyte, mebibytes
+gib = GiB | gib, gibibyte, gibibytes
+tib = TiB | tib, tebibyte, tebibytes
+pib = PiB | pib, pebibyte, pebibytes
+bit = bit | bit, bits, =b
+kbit = kbit | kbit, kbits, =kb, =Kb, kilobit, kilobits
+mbit = Mbit | mbit, mbits, =Mb, megabit, megabits
+gbit = Gbit | gbit, gbits, =Gb, gigabit, gigabits
+j = J | j, joule, joules
+kj = kJ | kj, kilojoule, kilojoules
+cal = cal | =cal, calorie, calories
+kcal = kcal | kcal, =Cal, kilocalorie, kilocalories
+wh = Wh | wh, watt hour, watt hours, watt-hour, watt-hours
+kwh = kWh | kwh, kilowatt hour, kilowatt hours, kilowatt-hour, kilowatt-hours
+btu = BTU | btu, btus, british thermal unit, british thermal units
+pa = Pa | pa, pascal, pascals
+hpa = hPa | hpa, hectopascal, hectopascals
+kpa = kPa | kpa, kilopascal, kilopascals
+bar = bar | bar, bars
+mbar = mbar | mbar, millibar, millibars
+atm = atm | atm, atmosphere, atmospheres
+psi = psi | psi, pound per square inch, pounds per square inch
+mmhg = mmHg | mmhg, millimetre of mercury, millimetres of mercury, millimeter of mercury, millimeters of mercury
+deg = ° | °, deg, degree, degrees
+rad = rad | rad, radian, radians
+gon = gon | gon, grad, grads, gradian, gradians
+turn = turn | turn, turns, revolution, revolutions
+arcmin = arcmin | arcmin, arcminute, arcminutes, minute of arc, minutes of arc
+arcsec = arcsec | arcsec, arcsecond, arcseconds, second of arc, seconds of arc
 
 [hive.card]
 # A hive's card heading when every window is open. {count}: how many.
@@ -1869,6 +1993,8 @@ search_help = Type what Start searches for, then press Enter.
 [editor.field]
 target = Opens
 target_help = A file, a folder or a link.
+app = App
+app_help = Type part of another app's name to pick it, or a path or link to open that instead.
 program = Program
 arguments = Arguments
 arguments_help = Separated by spaces; put one that holds a space in quotes.
@@ -2068,6 +2194,11 @@ export_file_link = Link to a file on this PC: {link}
 export_profile_argument = Names your own folder, as written: {argument}
 runs = It runs, once you allow it:
 replanned = Your settings changed while this was open, so the preview was made again.
+# What a replacing import takes out, in its preview. {what}: the person's pages and tiles, joined.
+removes = Replacing removes {what} from your Start.
+# {count}: how many of the tiles taken out came from config.ini through the handover.
+removes_handed_over[one] = {count} of them came over from config.ini.
+removes_handed_over[other] = {count} of them came over from config.ini.
 hexway_own = Not exported: Hexway keeps its own files there. Choose another place.
 # A file past a limit. {limit}: the most an import takes; {what}: the records,
 # as settings.setup_file.class_* say them.

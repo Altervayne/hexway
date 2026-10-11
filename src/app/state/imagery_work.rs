@@ -1,4 +1,5 @@
-//! What the imagery worker does, off the UI thread: a shell icon at an exact
+//! The imagery worker, started with the application, and what it does off
+//! the UI thread: a shell icon at an exact
 //! size, another app's window's own icon (asking the window, under a short
 //! timeout), a tile's own picture decoded for the exact box it fills, and a
 //! picked picture imported into the images folder (caps checked, shrunk,
@@ -11,14 +12,45 @@ use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
 
 // -- Crate Imports --
+use super::AppState;
 use super::picture_words::{not_stored, refusal_phrase};
+use crate::app::request_worker::{OutcomeQueue, RequestWorker, ServeOrder, outcome_queue};
+use crate::error::Error;
 use crate::config::{image_file, store_image};
 use crate::platform::{
-    ForeignWindow, IconPass, IconResult, IconSource, PictureFit, decode_picture, import_picture,
-    shell_icon, window_icon,
+    ForeignWindow, IconPass, IconResult, IconSource, PictureFit, SystemEvent, decode_picture,
+    import_picture, shell_icon, window_icon,
 };
 use crate::ui::copy::Phrase;
 use crate::ui::{IconOf, PictureFit as ShownFit};
+
+/// The imagery worker and the queue it answers through.
+pub(in crate::app) struct ImageryWorker {
+    pub(in crate::app) worker: RequestWorker<ImageryJob>,
+    pub(in crate::app) outcomes: OutcomeQueue<ImageryOutcome>,
+}
+
+impl AppState {
+    /// Start the imagery worker.
+    pub(super) fn spawn_imagery_worker(&mut self) -> Result<(), Error> {
+        let outcomes = outcome_queue();
+        let poster = self.host.handle().worker_poster();
+        let worker = RequestWorker::spawn(
+            "imagery",
+            ServeOrder::NewestFirst,
+            std::sync::Arc::clone(&outcomes),
+            move || {
+                if let Err(error) = poster.post_signal(SystemEvent::WorkResultsReady) {
+                    eprintln!("hexway: an icon could not be reported: {error}");
+                }
+            },
+            serve,
+        )
+        .map_err(crate::app::Error::from)?;
+        self.workers.imagery = Some(ImageryWorker { worker, outcomes });
+        Ok(())
+    }
+}
 
 /// One piece of work for the worker.
 pub(in crate::app) enum ImageryWork {

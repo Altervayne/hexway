@@ -1,16 +1,19 @@
-//! The edits as operations on the tree: move, move into a folder, make a
-//! folder, remove, resize, rename, and the page edits. A tile taken out of a
-//! folder leaves a folder of one as that tile and an empty folder as nothing;
-//! a tile entering or leaving a folder becomes medium; a folder's target is
-//! found before anything is taken out, so a folder can never dissolve under
-//! its own incoming tile. A page that overflows pushes its last tiles to the
-//! start of the next page, made when needed: pages never grow.
+//! The edits as operations on the tree: put at a cell, move into a folder,
+//! make a folder, remove, resize, rename, and the page edits. A tile taken
+//! out of a folder leaves a folder of one as that tile, in the folder's cell,
+//! and an empty folder as nothing; a tile entering or leaving a folder
+//! becomes medium; a folder's target is found before anything is taken out,
+//! so a folder can never dissolve under its own incoming tile. A tile taken
+//! off a page leaves its cells free: gaps stay.
 
 // -- Crate Imports --
 use super::ArrangeRefusal;
-use super::paging::{add_page, cascade};
-use super::tree::{FolderNode, Node, NodeId, PageNode, Tree};
+use super::cells::{place_at, place_free};
+use super::paging::add_page;
+use super::tree::{FolderNode, Node, NodeId, Tree};
+use crate::config::start::grid::Anchor;
 use crate::config::start::default_name::ItemName;
+use crate::config::start::flow::CellPlacement;
 use crate::config::start::size::TileSize;
 
 /// Where a node sits in the tree: its page, its index among the page's
@@ -79,11 +82,6 @@ pub(super) fn tree_index<Item>(
         .map_or(children.len(), |(index, _)| index)
 }
 
-fn insert_shown(page: &mut PageNode, visible: usize, node: Node) {
-    let index = tree_index(&page.children, Node::is_hidden, visible);
-    page.children.insert(index, node);
-}
-
 // ##########
 // # Detach #
 // ##########
@@ -100,7 +98,8 @@ pub(super) fn detach(tree: &mut Tree, path: NodePath) -> Taken {
     let Node::Folder(folder) = &mut page.children[path.child] else {
         unreachable!("an inner path points into a folder");
     };
-    let tile = folder.children.remove(inner);
+    let mut tile = folder.children.remove(inner);
+    tile.cell = None;
     let name = super::places::folder_name(folder.name.as_deref());
     let dissolved = match folder.children.len() {
         0 => {
@@ -110,6 +109,11 @@ pub(super) fn detach(tree: &mut Tree, path: NodePath) -> Taken {
         1 if !folder.children[0].hidden => {
             let mut last = folder.children.remove(0);
             last.size = TileSize::Medium;
+            last.cell = folder.cell.map(|cell| CellPlacement {
+                columns: 2,
+                rows: 2,
+                ..cell
+            });
             let into = ItemName::of(&last.shown_name, last.default_name.as_ref());
             page.children[path.child] = Node::Tile(last);
             Some((name, Some(into)))
@@ -126,14 +130,15 @@ pub(super) fn detach(tree: &mut Tree, path: NodePath) -> Taken {
 // # Operations #
 // ##############
 
-/// Move the node at `path` to the `visible`-th place of `page_index`, a page
-/// past the last one being made for it.
-pub(super) fn move_to_page(
+/// Put the node at `path` at `cell` of `page_index`, pushing the tiles it
+/// covers, or at the first free cell; a page past the last one is made for
+/// it. Refused when there is no room.
+pub(super) fn place_on_page(
     tree: &mut Tree,
     path: NodePath,
     page_index: usize,
-    visible: usize,
-) -> (Dissolved, Cascaded) {
+    cell: Option<Anchor>,
+) -> Result<(NodeId, Dissolved), ArrangeRefusal> {
     let Taken {
         mut node,
         dissolved,
@@ -143,12 +148,21 @@ pub(super) fn move_to_page(
             tile.size = TileSize::Medium;
         }
     }
+    let id = node.id().clone();
+    let vacated = node.cell().filter(|_| path.inner.is_none() && path.page == page_index);
     if page_index >= tree.pages.len() {
         add_page(tree, None);
     }
     let page_index = page_index.min(tree.pages.len() - 1);
-    insert_shown(&mut tree.pages[page_index], visible, node);
-    (dissolved, cascade(tree, page_index))
+    let page = &mut tree.pages[page_index];
+    page.children.push(node);
+    let last = page.children.len() - 1;
+    let placed = match cell {
+        Some(cell) => place_at(tree, page_index, last, cell, vacated),
+        None => place_free(tree, page_index, last),
+    };
+    placed?;
+    Ok((id, dissolved))
 }
 
 /// Move the tile at `path` into the folder `folder_id`, at `index` among its
@@ -186,6 +200,7 @@ pub(super) fn move_into_folder(
         return Err(ArrangeRefusal::NotAllowed);
     };
     tile.size = TileSize::Medium;
+    tile.cell = None;
     let destination = find(tree, folder_id).ok_or(ArrangeRefusal::NotAllowed)?;
     let Node::Folder(folder) = &mut tree.pages[destination.page].children[destination.child] else {
         return Err(ArrangeRefusal::NotAllowed);
@@ -237,6 +252,8 @@ pub(super) fn make_folder(
     };
     target_tile.size = TileSize::Medium;
     dragged_tile.size = TileSize::Medium;
+    let anchor = target_tile.cell.map(|cell| (cell.column, cell.row));
+    target_tile.cell = None;
     let id = tree.fresh();
     let folder = FolderNode {
         id: id.clone(),
@@ -244,7 +261,10 @@ pub(super) fn make_folder(
         size,
         name: None,
         children: vec![target_tile, dragged_tile],
+        cell: None,
     };
     tree.pages[target.page].children[target.child] = Node::Folder(folder);
+    // A folder grown past a small tile's cell takes room as a drop does.
+    place_at(tree, target.page, target.child, anchor.unwrap_or((0, 0)), None)?;
     Ok((id, taken.dissolved))
 }

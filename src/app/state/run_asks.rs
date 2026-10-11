@@ -119,8 +119,9 @@ impl AppState {
         let records = self.settings.session.store().start();
         let catalog = self.catalog();
         let command_named = |id: &str| records.commands().iter().find(|command| command.id == id);
+        let app_name = |name: &str| self.apps.app_name(name);
         let line_of = |run: &Runnable| AskLine {
-            text: ask_line_of(run, catalog),
+            text: ask_line_of(run, catalog, &app_name),
             critical: run.is_destructive(),
         };
         match run {
@@ -160,7 +161,7 @@ impl AppState {
                             StepRun::Do(run) => line_of(run),
                             StepRun::Command(command) => match command_named(command) {
                                 Some(command) => {
-                                    let line = ask_line_of(&command.run, catalog);
+                                    let line = ask_line_of(&command.run, catalog, &app_name);
                                     AskLine {
                                         text: catalog.fill(COMMAND_STEP, [&command.name, &line]),
                                         critical: command.run.is_destructive(),

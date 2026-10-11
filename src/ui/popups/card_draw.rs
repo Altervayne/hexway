@@ -20,6 +20,7 @@ use crate::render::{
 };
 use crate::ui::copy::TITLE_NOT_RESPONDING;
 use crate::ui::glyphs::glyph_edit::CLOSE;
+use crate::ui::glyphs::waits_for;
 use crate::ui::start::{IconRequest, icon_key};
 
 /// The fallback icon's side in a card's well.
@@ -113,7 +114,11 @@ impl WindowFlyout {
         card: LogicalRect,
     ) -> Result<(), RenderError> {
         let FlyoutRow::Window {
-            id, icon, active, ..
+            id,
+            icon,
+            active,
+            initial,
+            ..
         } = &self.rows[index]
         else {
             return Ok(());
@@ -151,7 +156,10 @@ impl WindowFlyout {
                 });
                 if let Some(of) = icon {
                     let pixels = scale.logical_to_physical(LARGE_ICON).max(1) as u32;
-                    context.draw_image(icon_key(of, pixels), bounds, 1.0)?;
+                    let key = icon_key(of, pixels);
+                    if !context.draw_image(key, bounds, 1.0)? && !waits_for(context, key, bounds) {
+                        self.draw_initial(context, palette, *initial, bounds)?;
+                    }
                 }
             }
         }

@@ -101,9 +101,11 @@ pub struct EditorView {
     pub stage_template: usize,
     /// A record made from Start's "+ Add" lands as a tile on this page.
     pub pin_page: Option<usize>,
-    /// What is typed in the field of what is being made, which the apps list
-    /// follows.
+    /// What is typed in the field of what is being made, or in an app
+    /// field, which the apps list follows.
     pub filter: String,
+    /// The step or command whose app is being picked, by section.
+    pub choosing_app: Option<String>,
 }
 
 /// Everything the editors show.
@@ -171,6 +173,11 @@ impl EditorModel {
             .map(|item| item.name.as_str())
     }
 
+    /// Whether the apps list shows under the app field of `section`.
+    pub fn chooses_app(&self, section: &str) -> bool {
+        self.view.choosing_app.as_deref() == Some(section) && !self.view.filter.trim().is_empty()
+    }
+
     /// Keep what the window had open, where it still exists.
     pub fn keep_view(&mut self, view: EditorView) {
         let exists = |section: &Option<String>| {
@@ -202,6 +209,10 @@ impl EditorModel {
         }
         if !held(&self.view.capturing) {
             self.view.capturing = None;
+        }
+        let picking = self.view.choosing_app.clone();
+        if !held(&picking) && picking != self.view.selected {
+            self.view.choosing_app = None;
         }
     }
 }

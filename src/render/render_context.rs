@@ -55,6 +55,8 @@ pub struct RenderContext<'frame> {
     pub(super) frame_clip: D2D_RECT_F,
     /// How many `with_clip` scopes are open.
     pub(super) clip_depth: usize,
+    /// The boxes that wait for an image in this frame, by the image's key.
+    pub(super) loading: Vec<(u64, LogicalRect)>,
 }
 
 impl RenderContext<'_> {

@@ -1,7 +1,9 @@
 //! The open folder's panel, painted into the overlay layer above the dimmed
 //! page: a raised plate with its shadow, the folder's name (a click renames
-//! it) and how many apps it holds, and its tiles, clipped as they scroll. The
-//! dimmed page around it answers a click by closing it.
+//! it) and how many apps it holds, and its tiles, clipped as they scroll, in
+//! their ordered flow; a drag into it shows the ghost and an insertion marker
+//! where the tile goes in. The dimmed page around it answers a click by
+//! closing it.
 
 // -- Crate Imports --
 use crate::config::{BarStyle, StartItem};
@@ -147,6 +149,14 @@ impl Start {
                         let shape = self.tile_shape(bounds, crate::config::TileSize::Medium);
                         context.fill_shape(&shape, Fill::Solid(palette.accent_wash))?;
                         context.outline_shape(&shape, palette.accent)?;
+                        // The insertion marker, on the edge the tile goes in at.
+                        let marker = LogicalRect {
+                            left: bounds.left - 5.0,
+                            top: bounds.top + 4.0,
+                            right: bounds.left - 3.0,
+                            bottom: bounds.bottom - 4.0,
+                        };
+                        context.fill_rect(marker, palette.accent)?;
                     }
                 }
             }

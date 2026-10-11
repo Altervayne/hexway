@@ -1,22 +1,28 @@
 //! The effective Start layout: pages in order, each with its folders and tiles
-//! in order, plus what has no record. The truth is `parent` and `order`: per
-//! parent, records sort by `order`, and ties and absent orders by their place
-//! in the file, absent after present. The `config.ini` launchers no tile names
-//! join the end of the first page as locked tiles, and a file with no layout
-//! at all shows the seed. Every shown item names the record it comes from, or
-//! none for what has no record yet. Nothing here is ever written back.
+//! in order and the cell each sits at, plus what has no record. The truth is
+//! `parent` and `order`: per parent, records sort by `order`, and ties and
+//! absent orders by their place in the file, absent after present; a page's
+//! cells come from its records' `col` and `row` (`grid`), or from the ordered
+//! flow on a page that names none, and a tile with no room on its page shows
+//! on a later one, never out of sight (`grid_pages`). The `config.ini`
+//! launchers no tile names join the first page as locked tiles, and a file
+//! with no layout at all shows the seed. Every shown item names the record it comes from, or none
+//! for what has no record yet. Nothing here is ever written back.
 
 // -- Crate Imports --
 use super::StartRecords;
 use super::appearance::TileAppearance;
 use super::default_name::DefaultName;
-use super::layout_records::{FolderRecord, TileParent, TileRecord};
+use super::flow::CellPlacement;
+use super::grid::{Anchor, Wanted};
+use super::grid_pages::{distribute, resolve_pages};
 use super::seed::seed_tiles;
 use super::size::TileSize;
 use super::target::TileTarget;
-use super::tile_resolve::{launcher_tile, same_launcher, tile_slot};
+use super::tile_resolve::{launcher_tile, same_launcher};
 use crate::config::config_file::LauncherEntry;
 
+pub(in crate::config) use super::layout_slots::{folder_slots, in_order, page_slots};
 pub use super::tile_resolve::launcher_named;
 
 // ##########
@@ -58,6 +64,8 @@ pub enum StartItem {
         name: String,
         size: TileSize,
         tiles: Vec<StartTile>,
+        /// How many more tiles it holds that do not show.
+        hidden: usize,
         /// Its record, `folder.<id>`.
         record: String,
     },
@@ -88,12 +96,44 @@ pub struct StartPage {
     /// Its record, `page.<id>`, or `None` for the seed's page and the empty
     /// page shown when no page can be read.
     pub record: Option<String>,
+    /// Where each item sits, in the items' order, always on the grid.
+    pub cells: Vec<CellPlacement>,
+}
+
+impl StartPage {
+    /// A page of `items` in the ordered flow, as one naming no cell shows.
+    #[cfg(test)]
+    pub fn flowing(
+        name: Option<String>,
+        items: Vec<StartItem>,
+        record: Option<String>,
+    ) -> StartPage {
+        let footprints: Vec<(u32, u32)> = items.iter().map(|item| item.size().cells()).collect();
+        let cells = super::flow::flow_cells(&footprints, super::flow::GRID_COLUMNS);
+        StartPage {
+            name,
+            items,
+            record,
+            cells,
+        }
+    }
+}
+
+/// What reading the layout had to move: tiles off a cell they named, and
+/// tiles with no room on their page, shown on a later one (the first such
+/// page by its place). Nothing is written until the next edit.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct LayoutNotice {
+    pub moved: usize,
+    pub spilled: usize,
+    pub landed_on: Option<usize>,
 }
 
 /// Every page, in order. There is always at least one.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct StartLayout {
     pub pages: Vec<StartPage>,
+    pub notice: LayoutNotice,
 }
 
 /// One child of a page or folder as its records place it: shown, or a tile
@@ -124,42 +164,93 @@ impl<Item> Slot<Item> {
 // # Resolve #
 // ###########
 
+/// A page's name, its items with the cells their records name, and its record.
+pub(super) type PageParts = (
+    Option<String>,
+    Vec<(StartItem, Option<Anchor>)>,
+    Option<String>,
+);
+
 /// The layout `records` and the `config.ini` launchers make.
 pub fn resolve_start_layout(records: &StartRecords, launchers: &[LauncherEntry]) -> StartLayout {
-    let mut pages: Vec<StartPage> = if records.has_layout {
+    let pages = shown_pages(records, launchers);
+    let cells = resolve_pages(&page_wants(&pages));
+    let mut named: Vec<(Option<String>, Option<String>)> = Vec::with_capacity(cells.pages);
+    let mut items: Vec<Vec<StartItem>> = Vec::with_capacity(pages.len());
+    for (name, page_items, record) in pages {
+        named.push((name, record));
+        items.push(page_items.into_iter().map(|(item, _)| item).collect());
+    }
+    named.resize(cells.pages, (None, None));
+    let pages = distribute(items, &cells)
+        .into_iter()
+        .zip(named)
+        .map(|(placed, (name, record))| {
+            let (items, cells) = placed.into_iter().unzip();
+            StartPage {
+                name,
+                items,
+                record,
+                cells,
+            }
+        })
+        .collect();
+    StartLayout {
+        pages,
+        notice: LayoutNotice {
+            moved: cells.moved.len(),
+            spilled: cells.spilled.len(),
+            landed_on: cells.first_landing(),
+        },
+    }
+}
+
+/// Every page and the items it shows, before any is placed: the unnamed
+/// launchers join the first page, and a file with no layout shows the seed.
+pub(super) fn shown_pages(records: &StartRecords, launchers: &[LauncherEntry]) -> Vec<PageParts> {
+    let mut pages: Vec<PageParts> = if records.has_layout {
         in_order(&records.pages, |page| page.order)
             .into_iter()
-            .map(|page| StartPage {
-                name: page.name.clone(),
-                items: page_slots(records, &page.id, launchers)
+            .map(|page| {
+                let items = page_slots(records, &page.id, launchers)
                     .into_iter()
-                    .filter_map(Slot::shown)
-                    .collect(),
-                record: Some(format!("page.{}", page.id)),
+                    .filter_map(|(slot, cell)| slot.shown().map(|item| (item, cell)))
+                    .collect();
+                (page.name.clone(), items, Some(format!("page.{}", page.id)))
             })
             .collect()
     } else {
-        vec![StartPage {
-            name: None,
-            items: seed_tiles().into_iter().map(StartItem::Tile).collect(),
-            record: None,
-        }]
+        let seed = seed_tiles()
+            .into_iter()
+            .map(|tile| (StartItem::Tile(tile), None));
+        vec![(None, seed.collect(), None)]
     };
     if pages.is_empty() {
-        pages.push(StartPage {
-            name: None,
-            items: Vec::new(),
-            record: None,
-        });
+        pages.push((None, Vec::new(), None));
     }
     for launcher in unnamed_launchers(records, launchers) {
-        pages[0].items.push(StartItem::Tile(launcher_tile(
-            launcher,
-            TileSize::Medium,
-            None,
-        )));
+        let tile = launcher_tile(launcher, TileSize::Medium, None);
+        pages[0].1.push((StartItem::Tile(tile), None));
     }
-    StartLayout { pages }
+    pages
+}
+
+/// Where each item of `pages` wants to be: its size and cell, a locked
+/// launcher tile giving way to the person's own.
+pub(super) fn page_wants(pages: &[PageParts]) -> Vec<Vec<Wanted>> {
+    pages
+        .iter()
+        .map(|(_, items, _)| {
+            items
+                .iter()
+                .map(|(item, cell)| Wanted {
+                    size: item.size(),
+                    cell: *cell,
+                    yields: matches!(item, StartItem::Tile(tile) if tile.locked),
+                })
+                .collect()
+        })
+        .collect()
 }
 
 /// The launchers no tile record names, in `config.ini` order: they show as
@@ -184,91 +275,4 @@ pub(in crate::config) fn unnamed_launchers<'a>(
                 .any(|section| same_launcher(section, &launcher.section_name))
         })
         .collect()
-}
-
-/// The children of one page: its folders and tiles, merged in order.
-pub(in crate::config) fn page_slots(
-    records: &StartRecords,
-    page_id: &str,
-    launchers: &[LauncherEntry],
-) -> Vec<Slot<StartItem>> {
-    enum Child<'a> {
-        Folder(&'a FolderRecord),
-        Tile(&'a TileRecord),
-    }
-    let mut children: Vec<(Option<u32>, usize, Child<'_>)> = Vec::new();
-    for folder in records
-        .folders
-        .iter()
-        .filter(|folder| folder.page == page_id)
-    {
-        children.push((folder.order, folder.line_number, Child::Folder(folder)));
-    }
-    for tile in records
-        .tiles
-        .iter()
-        .filter(|tile| tile.parent == TileParent::Page(page_id.to_owned()))
-    {
-        children.push((tile.order, tile.line_number, Child::Tile(tile)));
-    }
-    children
-        .sort_by_key(|(order, line_number, _)| (order.is_none(), order.unwrap_or(0), *line_number));
-    children
-        .into_iter()
-        .map(|(_, _, child)| match child {
-            Child::Tile(tile) => tile_slot(records, tile, launchers).map(StartItem::Tile),
-            Child::Folder(folder) => Slot::Shown(StartItem::Folder {
-                name: folder.name.clone().unwrap_or_default(),
-                size: folder.size,
-                tiles: folder_slots(records, &folder.id, launchers)
-                    .into_iter()
-                    .filter_map(Slot::shown)
-                    .collect(),
-                record: format!("folder.{}", folder.id),
-            }),
-        })
-        .collect()
-}
-
-/// The tiles of one folder, in order. Inside a folder every tile is medium.
-pub(in crate::config) fn folder_slots(
-    records: &StartRecords,
-    folder_id: &str,
-    launchers: &[LauncherEntry],
-) -> Vec<Slot<StartTile>> {
-    let mut tiles: Vec<&TileRecord> = records
-        .tiles
-        .iter()
-        .filter(|tile| tile.parent == TileParent::Folder(folder_id.to_owned()))
-        .collect();
-    tiles.sort_by_key(|tile| {
-        (
-            tile.order.is_none(),
-            tile.order.unwrap_or(0),
-            tile.line_number,
-        )
-    });
-    tiles
-        .into_iter()
-        .map(|tile| match tile_slot(records, tile, launchers) {
-            Slot::Shown(shown) => Slot::Shown(StartTile {
-                size: TileSize::Medium,
-                ..shown
-            }),
-            hidden => hidden,
-        })
-        .collect()
-}
-
-/// Records sorted by `order`, then by their place in the file.
-pub(in crate::config) fn in_order<Record>(
-    records: &[Record],
-    order: impl Fn(&Record) -> Option<u32>,
-) -> Vec<&Record> {
-    let mut indexed: Vec<(usize, &Record)> = records.iter().enumerate().collect();
-    indexed.sort_by_key(|(index, record)| {
-        let order = order(record);
-        (order.is_none(), order.unwrap_or(0), *index)
-    });
-    indexed.into_iter().map(|(_, record)| record).collect()
 }

@@ -119,6 +119,7 @@ impl Harness {
                                     Catalog::english(),
                                 ),
                                 offers_redo: false,
+                                refusal: false,
                             }
                         }
                         Err(_) => Landing::default(),

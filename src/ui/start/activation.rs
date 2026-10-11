@@ -21,7 +21,8 @@ impl Start {
     /// that activates it began.
     pub(super) fn activate_line(&mut self, index: usize, began: Instant) -> StartOutcome {
         let run = match self.lines.get(index) {
-            Some(ResultLine::Answer(answer)) => StartRun::Copy(answer.value.clone()),
+            // A unit keeps to its number on screen; the copy takes a plain space.
+            Some(ResultLine::Answer(answer)) => StartRun::Copy(answer.value.replace('\u{a0}', " ")),
             Some(ResultLine::Entry(entry)) => match &entry.run {
                 EntryRun::Open(target, label) => StartRun::Open {
                     target: target.clone(),

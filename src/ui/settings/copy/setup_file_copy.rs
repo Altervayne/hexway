@@ -146,6 +146,15 @@ pub const LEFT_OUT_HELD: TemplateKey<3> = TemplateKey::new(
 );
 pub const HOLDER_START: TextKey = TextKey::new("settings.setup_file.holder_start");
 pub const HOLDER_PUT_BACK: TextKey = TextKey::new("settings.setup_file.holder_put_back");
+/// What a replacing import takes out of Start. What: the counts, joined.
+pub const IMPORT_REMOVES: TemplateKey<1> =
+    TemplateKey::new("settings.setup_file.removes", ["what"]);
+pub const IMPORT_REMOVES_HANDED_OVER: PluralKey<0> =
+    PluralKey::new("settings.setup_file.removes_handed_over", []);
+/// The confirm a replacing import asks through. What: the counts, joined.
+pub const IMPORT_REPLACE_QUESTION: TemplateKey<1> =
+    TemplateKey::new("settings.confirm.import_replace", ["what"]);
+pub const IMPORT_REPLACE_VERB: TextKey = TextKey::new("settings.confirm.import_replace_verb");
 pub const SETUP_REPLANNED: TextKey = TextKey::new("settings.setup_file.replanned");
 /// What an import did. What: the counts, joined.
 pub const SETUP_IMPORTED: TemplateKey<1> =

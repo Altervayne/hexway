@@ -18,8 +18,8 @@ mod tests {
         SettingsSession, SettingsStore, Step, StepDirection, plan_step, save_snapshot,
     };
     use crate::config::start::{
-        EditLabel, IdSource, ItemAddress, LayoutEdit, PageAddress, StartItem, StartLayout,
-        TileSize, TileTarget, arrange, resolve_start_layout,
+        CellPlacement, EditLabel, IdSource, ItemAddress, LayoutEdit, PageAddress, StartItem,
+        StartLayout, TileSize, TileTarget, arrange, on_grid, resolve_start_layout,
     };
 
     struct Counter(u64);
@@ -200,10 +200,10 @@ mod tests {
         let mut history = History::new();
         let mut writer = Writer::new(LAYOUT);
         let mail = address(&layout(&session, &[]), 0, 0);
-        let edit = LayoutEdit::Move {
+        let edit = LayoutEdit::Place {
             item: mail,
             page: 0,
-            index: 2,
+            cell: Some((6, 2)),
         };
         writer.hand(commit_edit(
             &mut session,
@@ -219,6 +219,26 @@ mod tests {
         writer.fire(&mut session);
         assert_eq!(writer.disk, LAYOUT.as_bytes(), "the file stays as it was");
         assert_eq!(format!("{:?}", layout(&session, &[]).pages), shown);
+    }
+
+    #[test]
+    fn a_drop_that_pushes_is_one_step_and_undo_puts_every_tile_back() {
+        let mut session = session(LAYOUT);
+        let mut history = History::new();
+        let before = layout(&session, &[]);
+        let edit = LayoutEdit::Place {
+            item: address(&before, 0, 0),
+            page: 0,
+            cell: Some((2, 0)),
+        };
+        commit_edit(&mut session, &mut history, &[], &edit, &mut Counter(0))
+            .expect("the drop is handed over");
+        assert_ne!(layout(&session, &[]), before);
+        walk(&mut session, &mut history, StepDirection::Undo).expect("one undo");
+        assert_eq!(layout(&session, &[]), before, "cells included");
+        assert!(!history.can_undo(), "the drop was one step");
+        walk(&mut session, &mut history, StepDirection::Redo).expect("one redo");
+        assert_ne!(layout(&session, &[]), before);
     }
 
     #[test]
@@ -254,10 +274,10 @@ mod tests {
         let mut session = session(LAYOUT);
         let mut history = History::new();
         let mail = address(&layout(&session, &[]), 0, 0);
-        let edit = LayoutEdit::Move {
+        let edit = LayoutEdit::Place {
             item: mail,
             page: 1,
-            index: 0,
+            cell: Some((0, 0)),
         };
         let moved = commit_edit(&mut session, &mut history, &[], &edit, &mut Counter(0))
             .expect("the move is handed over");
@@ -353,10 +373,10 @@ mod tests {
         let other = any_address(layout, next)?;
         let kinds = if unpins { 10 } else { 7 };
         Some(match next(kinds) {
-            0 => LayoutEdit::Move {
+            0 => LayoutEdit::Place {
                 item,
                 page: next(layout.pages.len() + 1),
-                index: next(8),
+                cell: [None, Some((next(12) as u32, next(8) as u32))][next(2)],
             },
             1 => LayoutEdit::MakeFolder {
                 target: other,
@@ -442,18 +462,83 @@ mod tests {
         }
     }
 
-    /// Mix edits, undo, redo, the writer's saves and hand edits; every tile
-    /// stays (unless `unpins`), nothing is orphaned, and undoing everything
-    /// shows the tiles as they began.
-    fn fuzz(rounds: usize, unpins: bool) {
+    /// The layout with twenty-two more tiles of mixed sizes, so pages fill
+    /// and pushes and spills happen.
+    fn dense() -> String {
+        let mut text = LAYOUT.to_owned();
+        let sizes = ["medium", "small", "wide", "medium"];
+        for index in 0..22 {
+            let (page, order) = match index {
+                0..16 => (if index < 8 { "p1" } else { "p2" }, index + 4),
+                _ => ("p2", index - 13),
+            };
+            text.push_str(&format!(
+                "[tile.x{index}]\r\nparent = page.{page}\r\norder = {order}\r\nsize = {}\r\n\
+                 target = app:X{index}!App\r\n",
+                sizes[index % 4]
+            ));
+        }
+        text
+    }
+
+    /// Every item's record and cell, page by page.
+    fn cells(layout: &StartLayout) -> Vec<Vec<(Option<String>, CellPlacement)>> {
+        layout
+            .pages
+            .iter()
+            .map(|page| {
+                let records = page.items.iter().map(|item| item.record().map(str::to_owned));
+                records.zip(page.cells.iter().copied()).collect()
+            })
+            .collect()
+    }
+
+    /// Read back as written, the file draws no clash report, and every
+    /// tile sits on the grid, overlapping none.
+    fn assert_settled(
+        session: &SettingsSession,
+        launchers: &[LauncherEntry],
+        round: usize,
+        log: &[String],
+    ) {
+        let text = session.store().line_texts().join("\n");
+        let mut diagnostics = Vec::new();
+        let reread =
+            SettingsStore::from_bytes(Some(text.as_bytes()), &mut diagnostics).expect("decodes");
+        let clashes: Vec<String> = diagnostics
+            .iter()
+            .map(|diagnostic| format!("{:?}", diagnostic.kind))
+            .filter(|kind| kind.contains("CellMoved") || kind.contains("NoRoom"))
+            .collect();
+        assert!(clashes.is_empty(), "round {round}: {clashes:?}\n{log:#?}\n{text}");
+        for page in &resolve_start_layout(reread.start(), launchers).pages {
+            for (first, cell) in page.cells.iter().enumerate() {
+                assert!(on_grid(*cell), "round {round}: {cell:?}\n{log:#?}\n{text}");
+                for other in &page.cells[first + 1..] {
+                    let apart = cell.column + cell.columns <= other.column
+                        || other.column + other.columns <= cell.column
+                        || cell.row + cell.rows <= other.row
+                        || other.row + other.rows <= cell.row;
+                    assert!(apart, "round {round}: {cell:?} {other:?}\n{log:#?}\n{text}");
+                }
+            }
+        }
+    }
+
+    /// Mix edits, undo, redo, the writer's saves and hand edits on `text`;
+    /// every tile stays (unless `unpins`), settled on the grid, nothing is
+    /// orphaned, and undoing everything shows the tiles as they began, each
+    /// where it was.
+    fn fuzz(text: &str, rounds: usize, unpins: bool) {
         let mut next = random(0xA5A5_1234);
         let launchers = launchers();
         for round in 0..rounds {
-            let mut session = session(LAYOUT);
+            let mut session = session(text);
             let mut history = History::new();
             let mut ids = Counter(round as u64 * 10_000);
-            let mut writer = Writer::new(LAYOUT);
+            let mut writer = Writer::new(text);
             let expected = targets(&layout(&session, &launchers));
+            let expected_cells = cells(&layout(&session, &launchers));
             let mut log: Vec<String> = Vec::new();
             for _ in 0..40 {
                 let shown = layout(&session, &launchers);
@@ -487,6 +572,7 @@ mod tests {
                     }
                 }
                 assert_no_orphans(&session, round, &log);
+                assert_settled(&session, &launchers, round, &log);
                 if !unpins {
                     let now = targets(&layout(&session, &launchers));
                     assert_eq!(now, expected, "round {round}: {log:#?}");
@@ -502,18 +588,29 @@ mod tests {
                 restored, expected,
                 "round {round} after undoing all: {log:#?}"
             );
+            let restored = cells(&layout(&session, &launchers));
+            assert_eq!(
+                restored, expected_cells,
+                "round {round} after undoing all: {log:#?}"
+            );
             assert_no_orphans(&session, round, &log);
         }
     }
 
     #[test]
     fn moves_folders_resizes_undo_redo_saves_and_hand_edits_keep_every_tile() {
-        fuzz(300, false);
+        fuzz(LAYOUT, 300, false);
+    }
+
+    #[test]
+    fn on_crowded_pages_every_edit_settles_on_the_grid_and_undo_puts_each_tile_back() {
+        fuzz(&dense(), 50, false);
+        fuzz(&dense(), 50, true);
     }
 
     #[test]
     fn with_unpins_pins_and_page_deletes_nothing_is_orphaned_and_undo_restores_all() {
-        fuzz(400, true);
+        fuzz(LAYOUT, 400, true);
     }
 
     // ###############
@@ -746,10 +843,10 @@ mod tests {
         let mut session = session(LAYOUT);
         let mut history = History::new();
         let mail = address(&layout(&session, &[]), 0, 0);
-        let edit = LayoutEdit::Move {
+        let edit = LayoutEdit::Place {
             item: mail,
             page: 5,
-            index: 0,
+            cell: None,
         };
         commit_edit(&mut session, &mut history, &[], &edit, &mut Counter(0))
             .expect("the move is handed over");

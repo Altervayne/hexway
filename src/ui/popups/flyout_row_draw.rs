@@ -14,6 +14,7 @@ use crate::render::{
 };
 use crate::ui::copy::{NOT_RESPONDING, WANTS_YOU};
 use crate::ui::glyphs::glyph_edit::CLOSE;
+use crate::ui::glyphs::waits_for;
 use crate::ui::start::{IconOf, IconRequest, icon_key};
 
 impl WindowFlyout {
@@ -208,7 +209,9 @@ impl WindowFlyout {
     }
 
     /// A row's icon, one pixel to one pixel: the first of `icons` the device
-    /// holds, else its initial on a plate.
+    /// holds; else its plate while the first that may still come is on its
+    /// way, which the surface's spinner turns above; else its initial on the
+    /// plate.
     pub(super) fn draw_icon(
         &self,
         context: &mut RenderContext<'_>,
@@ -231,13 +234,40 @@ impl WindowFlyout {
                 return Ok(());
             }
         }
+        let coming = icons
+            .iter()
+            .flatten()
+            .map(|of| icon_key(of, pixels))
+            .find(|key| !context.image_failed(*key));
+        if coming.is_some_and(|key| waits_for(context, key, bounds)) {
+            return context.fill_shape(
+                &self.plate(bounds, (side * 0.22).round()),
+                Fill::Solid(palette.surface_control),
+            );
+        }
+        self.draw_initial(context, palette, initial, bounds)
+    }
+
+    /// `initial` on an icon plate in `bounds`, for an icon that will not come.
+    pub(super) fn draw_initial(
+        &self,
+        context: &mut RenderContext<'_>,
+        palette: &Palette,
+        initial: char,
+        bounds: LogicalRect,
+    ) -> Result<(), RenderError> {
         context.fill_shape(
-            &self.plate(bounds, (side * 0.22).round()),
+            &self.plate(bounds, (bounds.width() * 0.22).round()),
             Fill::Solid(palette.surface_control),
         )?;
+        let style = if bounds.width() >= 32.0 {
+            TextStyle::BodyStrong
+        } else {
+            TextStyle::CaptionStrong
+        };
         context.draw_text(
             &initial.to_string(),
-            TextStyle::CaptionStrong,
+            style,
             bounds,
             palette.text_secondary,
             TextAlignment::Center,

@@ -16,6 +16,7 @@ mod flyout_draw;
 mod flyout_events;
 mod flyout_fit;
 mod flyout_input;
+mod flyout_painter;
 mod flyout_row_draw;
 mod form_draw;
 mod form_field_draw;

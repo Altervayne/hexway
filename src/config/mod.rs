@@ -87,6 +87,7 @@ pub use start::{
     editor_records, empty_start_page, join_arguments, made_routine_trust, record_operations,
     split_arguments, trust_fingerprints,
 };
+pub use start::{Anchor, LayoutNotice, cell_at, first_free, kept_inside, make_room, on_grid};
 pub use start::{
     ArrangeRefusal, BandChange, CellPlacement, ChordConcern, CommandLine, CommandRecord, DefaultName, Direction,
     EditLabel, EditSaid, Frame, GRID_COLUMNS, GRID_ROWS, ItemName,

@@ -32,6 +32,9 @@ pub(in crate::ui) enum EditorRow {
     /// The step or command being made, and the apps it can pick from.
     Draft,
     DraftApps,
+    /// The apps matching what is typed in an app field: a step's, by its
+    /// place, or the open command's.
+    Apps(Option<usize>),
     /// The open windows a step's matcher can be filled from.
     Windows(usize),
     Stage,
@@ -81,6 +84,10 @@ pub(in crate::ui) fn editor_rows(model: &EditorModel) -> Vec<RowSpec> {
                 for field in step_fields(model, index) {
                     let row_kind = EditorRow::StepField(index, field);
                     rows.push(editor(row_kind, field.words(true), field.control()));
+                    if field == Field::App && model.chooses_app(&step.keys.section) {
+                        let apps = EditorRow::Apps(Some(index));
+                        rows.push(editor(apps, copy::NAMED_STEP, Control::Choices));
+                    }
                     if field == Field::Capture
                         && model.view.capturing.as_deref() == Some(step.keys.section.as_str())
                     {
@@ -113,12 +120,17 @@ pub(in crate::ui) fn editor_rows(model: &EditorModel) -> Vec<RowSpec> {
         let kinds = Control::Segmented(copy::KIND_CHOICES);
         rows.push(editor(EditorRow::Kind, copy::KIND, kinds));
         if model.open_command().is_some() && model.view.kind_change.is_none() {
+            let section = model.view.selected.clone().unwrap_or_default();
             for field in command_fields(model) {
                 rows.push(editor(
                     EditorRow::Field(field),
                     field.words(false),
                     field.control(),
                 ));
+                if field == Field::App && model.chooses_app(&section) {
+                    let apps = EditorRow::Apps(None);
+                    rows.push(editor(apps, copy::NAMED_STEP, Control::Choices));
+                }
             }
             let test = Control::Button(copy::TEST_BUTTON);
             rows.push(editor(EditorRow::TestRun, copy::TEST_COMMAND, test));
@@ -164,12 +176,12 @@ fn push_draft(model: &EditorModel, rows: &mut Vec<RowSpec>) {
 
 /// A command's fields, by its kind.
 pub(in crate::ui) fn command_fields(model: &EditorModel) -> Vec<Field> {
-    let kind = model
-        .open_command()
-        .and_then(|command| command.value("kind"))
-        .unwrap_or_default()
-        .to_ascii_lowercase();
+    let Some(command) = model.open_command() else {
+        return Vec::new();
+    };
+    let kind = command.value("kind").unwrap_or_default().to_ascii_lowercase();
     match kind.as_str() {
+        "open" if step_kind(command) == StepKind::OpenApp => vec![Field::App, Field::AskFirst],
         "open" => vec![Field::Target, Field::AskFirst],
         "run" => vec![
             Field::Program,
@@ -194,7 +206,7 @@ pub(in crate::ui) fn step_fields(model: &EditorModel, index: usize) -> Vec<Field
     let kind = step_kind(&step.keys);
     let mut fields = match kind {
         StepKind::OpenPath | StepKind::OpenLink => vec![Field::Target],
-        StepKind::OpenApp => vec![Field::Target, Field::Arguments],
+        StepKind::OpenApp => vec![Field::App, Field::Arguments],
         StepKind::Run => vec![
             Field::Program,
             Field::Arguments,

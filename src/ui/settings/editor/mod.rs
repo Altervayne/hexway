@@ -12,6 +12,8 @@ mod draw_choices;
 mod draw_steps;
 mod draw_zones;
 #[cfg(test)]
+mod editor_app_tests;
+#[cfg(test)]
 mod editor_view_tests;
 mod edits;
 mod field;
@@ -31,5 +33,5 @@ pub(in crate::ui) use draw_zones::template_widths;
 pub use model::{ActionChoice, AppChoice, EditorItem, EditorModel, HiveChoice, WindowChoice};
 pub(in crate::ui) use rows::{EditorRow, editor_rows, is_editor_row};
 pub(in crate::ui) use size::editor_control_size;
-pub(in crate::ui) use values::{editor_chosen, editor_text, editor_toggled};
+pub(in crate::ui) use values::{editor_chosen, editor_text, editor_toggled, follow_typing};
 pub(in crate::ui) use words::row_words;

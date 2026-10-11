@@ -11,6 +11,8 @@ use crate::ui::start::PathKind;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::ui) enum Field {
     Target,
+    /// The app an app step or command opens, picked by its name.
+    App,
     Program,
     Arguments,
     Folder,
@@ -40,6 +42,10 @@ impl Field {
             Field::Target => (
                 TextKey::new("editor.field.target"),
                 Some(TextKey::new("editor.field.target_help")),
+            ),
+            Field::App => (
+                TextKey::new("editor.field.app"),
+                Some(TextKey::new("editor.field.app_help")),
             ),
             Field::Program => (TextKey::new("editor.field.program"), None),
             Field::Arguments => (
@@ -86,14 +92,17 @@ impl Field {
             Field::Target => Control::PathField(PathKind::File),
             Field::Program => Control::PathField(PathKind::File),
             Field::Folder => Control::PathField(PathKind::Folder),
-            Field::Arguments | Field::Query | Field::Process | Field::Title => Control::TextField,
+            Field::App | Field::Arguments | Field::Query | Field::Process | Field::Title => {
+                Control::TextField
+            }
             Field::Show => Control::Segmented(copy::SHOW_CHOICES),
             Field::State => Control::Segmented(copy::STATE_CHOICES),
             Field::OnFailure => Control::Segmented(copy::FAILURE_CHOICES),
             Field::Timeout => Control::Segmented(copy::TIMEOUT_CHOICES),
             Field::Wait => Control::Segmented(copy::WAIT_CHOICES),
-            Field::Elevated => Control::Checkbox,
-            Field::AskFirst | Field::WaitForWindow | Field::IfOpen => Control::Switch,
+            Field::Elevated | Field::AskFirst | Field::WaitForWindow | Field::IfOpen => {
+                Control::Switch
+            }
             Field::Action | Field::Command | Field::Hive => Control::Choices,
             Field::Capture => Control::Button(copy::CHOOSE_BUTTON),
             Field::Place => Control::ZonePicker,

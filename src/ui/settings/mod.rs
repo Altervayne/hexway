@@ -71,6 +71,7 @@ use crate::ui::copy::Phrase;
 use crate::ui::start::Arming;
 use band_list::BandDrag;
 use capture::Capture;
+use fields::FieldEdit;
 use geometry::Regions;
 use layout::ContentLayout;
 use rows::RowId;
@@ -88,14 +89,6 @@ pub use model::{
 pub use outcome::{CaptionCommand, HotkeyTarget, SettingsAction, SettingsOutcome, StepRow};
 pub use pages::Page;
 pub use screen_values::edge_name;
-
-/// A text field with the focus: the search, or a row's.
-#[derive(Clone, Debug, PartialEq)]
-pub(in crate::ui) struct FieldEdit {
-    /// The row it belongs to; `None` for the search.
-    pub(in crate::ui) row: Option<RowId>,
-    pub(in crate::ui) edit: TextEdit,
-}
 
 /// Where the caption's parts sit, for the window's hit test.
 #[derive(Clone, Debug, PartialEq)]
@@ -120,6 +113,8 @@ pub struct SettingsView {
     scroll: f32,
     layout: ContentLayout,
     hits: Vec<(LogicalRect, Target)>,
+    /// The apps list as last drawn, by parsing name, which a pick goes by.
+    listed_apps: Option<Vec<String>>,
     hover: Option<Target>,
     pressed: Option<Target>,
     focus: Option<Target>,
@@ -163,6 +158,7 @@ impl SettingsView {
             scroll: 0.0,
             layout: ContentLayout::default(),
             hits: Vec::new(),
+            listed_apps: None,
             hover: None,
             pressed: None,
             focus: Some(Target::Nav(Page::Appearance)),

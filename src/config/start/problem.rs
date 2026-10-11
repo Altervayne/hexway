@@ -50,6 +50,12 @@ pub enum StartProblem {
     SecondBarOnScreen,
     /// A bar naming itself main after an earlier bar did.
     SecondMain,
+    /// `col` without `row`, or `row` without `col`.
+    HalfCell,
+    /// A cell that leaves the grid, or one an earlier tile on the page holds.
+    CellMoved { taken: bool },
+    /// No room on its page: it shows on this later page, counted from 1.
+    NoRoom { page: usize },
 }
 
 impl Display for StartProblem {
@@ -144,6 +150,22 @@ impl Display for StartProblem {
             StartProblem::SecondMain => write!(
                 formatter,
                 "names itself main after an earlier bar does; the earlier one is the main bar"
+            ),
+            StartProblem::HalfCell => formatter.write_str(
+                "names a col or a row but not both; it takes a free place (kept in the file)",
+            ),
+            StartProblem::CellMoved { taken: true } => formatter.write_str(
+                "names a cell an earlier tile on its page holds; it shows at the nearest free \
+                 place on its page (kept in the file)",
+            ),
+            StartProblem::CellMoved { taken: false } => formatter.write_str(
+                "names a cell off the 12 x 8 grid; it shows at the nearest free place on its \
+                 page (kept in the file)",
+            ),
+            StartProblem::NoRoom { page } => write!(
+                formatter,
+                "has no room on its page; it shows on page {page} until Start is next edited \
+                 (kept in the file)"
             ),
         }
     }

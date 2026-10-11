@@ -7,7 +7,10 @@ use super::{
     START_SIZE, Start, StartActionEntry, StartContent, StartKey, StartKeyEvent, StartModifiers,
     StartPlacement, Target,
 };
-use crate::config::{BarStyle, StartItem, StartLayout, StartPage, StartTile, TileSize};
+use crate::config::{
+    BarStyle, CellPlacement, GRID_ROWS, LayoutNotice, StartItem, StartLayout, StartPage, StartTile,
+    TileSize,
+};
 use crate::ui::widget::QuickAction;
 
 /// Start opened on one page of `items`, with Lock and a Restart that asks
@@ -23,11 +26,8 @@ pub(super) fn opened(items: Vec<StartItem>) -> Start {
         StartContent {
             catalog: crate::locale::Catalog::english(),
             layout: StartLayout {
-                pages: vec![StartPage {
-                    name: None,
-                    items,
-                    record: None,
-                }],
+                pages: vec![StartPage::flowing(None, items, None)],
+                ..StartLayout::default()
             },
             actions: vec![
                 entry("Lock", QuickAction::Lock, None),
@@ -79,7 +79,7 @@ fn small_tiles(count: usize) -> Vec<StartItem> {
 fn the_keys_reach_only_the_tiles_the_grid_draws() {
     // Twelve columns by eight rows of small tiles: 96 drawn, 24 below the grid.
     let mut start = opened(small_tiles(120));
-    assert_eq!(start.shown_tiles(), 96);
+    assert_eq!(start.drawn_tiles().len(), 96);
     start.on_key(press(StartKey::End, false));
     assert_eq!(start.focus, Some(Target::Tile(95)));
     start.on_key(press(StartKey::Down, false));
@@ -121,11 +121,7 @@ fn the_drawn_tiles_are_always_the_first_ones_of_a_page() {
                 })
             })
             .collect();
-        let page = StartPage {
-            name: None,
-            items,
-            record: None,
-        };
+        let page = StartPage::flowing(None, items, None);
         let shown: Vec<bool> = placements(&page)
             .into_iter()
             .map(|placed| is_shown(placed, body))
@@ -153,4 +149,134 @@ fn a_change_shown_in_edit_mode_updates_the_quickbar_in_place_and_stays_editing()
     start.show_changes(layout, commands, Landing::default(), std::time::Instant::now());
     assert_eq!(start.runs.commands.band, [chip], "the added chip shows");
     assert!(start.arrange.editing, "edit mode stays");
+}
+
+#[test]
+fn enter_on_a_conversion_copies_it_with_a_plain_space() {
+    let mut start = opened(small_tiles(2));
+    for character in "10 km in mi".chars() {
+        start.on_key(StartKeyEvent::Character(character));
+    }
+    let outcome = start.on_key(press(StartKey::Enter, false));
+    assert_eq!(
+        outcome.action,
+        super::StartAction::Run(super::StartRun::Copy("6.21371 mi".to_owned()))
+    );
+}
+
+
+#[test]
+fn a_tile_not_drawn_ahead_of_the_drawn_ones_is_never_reached_by_the_keys() {
+    let tile = |label: &str, size| {
+        StartItem::Tile(StartTile {
+            size,
+            label: label.to_owned(),
+            target: None,
+            locked: false,
+            record: Some(format!("tile.{label}")),
+            label_from_app: false,
+            default_name: None,
+            target_path: None,
+            appearance: Default::default(),
+        })
+    };
+    let at = |column, row, side| CellPlacement {
+        column,
+        row,
+        columns: side,
+        rows: side,
+    };
+    let mut items = vec![tile("first", TileSize::Medium)];
+    let mut cells = vec![at(0, GRID_ROWS, 2)];
+    for index in 0..6u32 {
+        items.push(tile(&format!("t{index}"), TileSize::Large));
+        cells.push(at((index % 3) * 4, (index / 3) * 4, 4));
+    }
+    let second = StartPage {
+        name: None,
+        items: vec![tile("z", TileSize::Medium)],
+        record: None,
+        cells: vec![at(0, 0, 2)],
+    };
+    let mut start = opened(Vec::new());
+    start.layout = StartLayout {
+        pages: vec![StartPage { name: None, items, record: None, cells }, second],
+        ..StartLayout::default()
+    };
+    assert_eq!(start.drawn_tiles(), [1, 2, 3, 4, 5, 6]);
+    start.on_key(press(StartKey::Home, false));
+    assert_eq!(start.focus, Some(Target::Tile(1)));
+    for _ in 0..40 {
+        start.on_key(press(StartKey::Tab, false));
+        assert_ne!(start.focus, Some(Target::Tile(0)));
+    }
+    start.on_key(press(StartKey::PageDown, false));
+    start.on_key(press(StartKey::PageUp, false));
+    assert_ne!(start.focus, Some(Target::Tile(0)), "a page flip lands on a drawn tile");
+    start.focus = Some(Target::Tile(0));
+    let outcome = start.on_key(press(StartKey::Enter, false));
+    assert_eq!(outcome.action, super::StartAction::None, "Enter opens nothing undrawn");
+}
+
+#[test]
+fn what_reading_the_layout_moved_is_said_once_with_nothing_to_undo() {
+    let mut start = opened(small_tiles(2));
+    let layout = StartLayout {
+        notice: LayoutNotice {
+            moved: 0,
+            spilled: 2,
+            landed_on: Some(1),
+        },
+        ..start.layout.clone()
+    };
+    let now = std::time::Instant::now();
+    start.take_layout(layout.clone(), now);
+    let footer = start.arrange.footer.take().expect("the footer says it");
+    assert_eq!(footer.text, "2 tiles had no room on their page; they show on page 2.");
+    assert!(!footer.offers_step);
+    start.take_layout(layout, now);
+    assert!(start.arrange.footer.is_none(), "said once");
+}
+
+#[test]
+fn tab_walks_the_tiles_in_reading_order_whatever_their_order_in_the_file() {
+    let tile = |label: &str| {
+        StartItem::Tile(StartTile {
+            size: TileSize::Medium,
+            label: label.to_owned(),
+            target: None,
+            locked: false,
+            record: Some(format!("tile.{label}")),
+            label_from_app: false,
+            default_name: None,
+            target_path: None,
+            appearance: Default::default(),
+        })
+    };
+    let at = |column, row| CellPlacement {
+        column,
+        row,
+        columns: 2,
+        rows: 2,
+    };
+    let mut start = opened(Vec::new());
+    start.layout = StartLayout {
+        pages: vec![StartPage {
+            name: None,
+            items: vec![tile("low"), tile("first"), tile("second"), tile("middle")],
+            record: None,
+            cells: vec![at(6, 4), at(0, 0), at(4, 0), at(2, 2)],
+        }],
+        ..StartLayout::default()
+    };
+    let mut reached = Vec::new();
+    for _ in 0..20 {
+        start.on_key(press(StartKey::Tab, false));
+        if let Some(Target::Tile(index)) = start.focus {
+            if !reached.contains(&index) {
+                reached.push(index);
+            }
+        }
+    }
+    assert_eq!(reached, [1, 2, 3, 0]);
 }

@@ -1,5 +1,6 @@
 //! Offline answers to what is typed: arithmetic (`+ - * / ^` and brackets),
-//! `N% of M`, and colours (`#RRGGBB` to `rgb(...)` and back). Evaluation runs
+//! `N% of M`, colours (`#RRGGBB` to `rgb(...)` and back), and units
+//! (`10 km in mi`, in `units`). Evaluation runs
 //! on the UI thread as the person types, so it is bounded: a capped input, one
 //! linear pass, a capped nesting depth, and a capped exponent. Numbers read
 //! and show in the active language's way: where the decimal mark is a comma,
@@ -7,8 +8,16 @@
 //! groups thousands, strictly. A number whose reading is not certain has no
 //! answer, never a guess. Colours stay CSS in every language.
 
+// Submodules.
+mod number_reading;
+mod unit_table;
+mod units;
+#[cfg(test)]
+mod units_tests;
+
 // -- Crate Imports --
 use crate::locale::{Catalog, TemplateKey, TextKey};
+use number_reading::{Parser, read_number_prefix, whole_number_value};
 
 /// What was understood, before the answer. {expression}: the query with its
 /// decimal marks as the language writes them.
@@ -18,10 +27,8 @@ const PERCENT_OF: TextKey = TextKey::new("answer.percent_of");
 /// English's word, understood in every language.
 const PERCENT_OF_ENGLISH: &str = "of";
 
-/// The longest query evaluated, and the deepest bracket nesting.
+/// The longest query evaluated.
 const MAXIMUM_LENGTH: usize = 128;
-const MAXIMUM_DEPTH: usize = 32;
-const MAXIMUM_EXPONENT: f64 = 1024.0;
 
 /// An answer: what was understood, the value, and a colour to show beside it.
 #[derive(Clone, Debug, PartialEq)]
@@ -39,7 +46,7 @@ pub(super) fn answer(query: &str, catalog: &Catalog) -> Option<Answer> {
         return None;
     }
     let comma_decimal = catalog.decimal() == ',';
-    let shown = |value: f64| catalog.decimal_text(&format_number(value));
+    let shown = |value: f64| number_text(value, catalog);
     let echo = || {
         let expression = if comma_decimal {
             query.replace('.', ",")
@@ -49,6 +56,9 @@ pub(super) fn answer(query: &str, catalog: &Catalog) -> Option<Answer> {
         catalog.fill(ECHO, [&expression])
     };
     if let Some(found) = colour_answer(query) {
+        return Some(found);
+    }
+    if let Some(found) = units::conversion(query, catalog) {
         return Some(found);
     }
     let value = percent_value(query, catalog, comma_decimal)
@@ -94,23 +104,6 @@ fn percent_value(query: &str, catalog: &Catalog, comma_decimal: bool) -> Option<
     value.is_finite().then_some(value)
 }
 
-/// `read` over the whole of `text`, which must leave nothing unread.
-fn whole_number_value(
-    text: &str,
-    comma_decimal: bool,
-    read: fn(&mut Parser<'_>) -> Option<f64>,
-) -> Option<f64> {
-    let mut parser = Parser {
-        text: text.as_bytes(),
-        position: 0,
-        depth: 0,
-        comma_decimal,
-    };
-    let value = read(&mut parser)?;
-    parser.skip_spaces();
-    (parser.position == parser.text.len()).then_some(value)
-}
-
 /// `#RRGGBB` gives `rgb(r, g, b)`; `rgb(r, g, b)` gives `#RRGGBB`.
 fn colour_answer(query: &str) -> Option<Answer> {
     let hex = query
@@ -144,154 +137,23 @@ fn colour_answer(query: &str) -> Option<Answer> {
     })
 }
 
-/// A number as an answer shows it: whole numbers plain, others to at most ten
-/// significant decimals with trailing zeros cut.
-pub(super) fn format_number(value: f64) -> String {
-    if value == value.trunc() && value.abs() < 1e15 {
-        return format!("{}", value as i64);
+/// `value` in `catalog`'s numbers: plainly from a millionth up to a million
+/// billion, as six figures times a power of ten past that.
+pub(super) fn number_text(value: f64, catalog: &Catalog) -> String {
+    if value != 0.0 && !(1e-6..1e15).contains(&value.abs()) {
+        return units::shown_number(value, catalog);
     }
-    if value.abs() >= 1e15 || value.abs() < 1e-6 {
-        return format!("{value:e}");
+    catalog.decimal_text(&format_number(value))
+}
+
+/// A number in the plain range as an answer shows it: whole numbers plain,
+/// others to at most ten decimals with trailing zeros cut.
+pub(super) fn format_number(value: f64) -> String {
+    if value == value.trunc() {
+        return format!("{}", value as i64);
     }
     let text = format!("{value:.10}");
     text.trim_end_matches('0').trim_end_matches('.').to_owned()
-}
-
-// ##########
-// # Parser #
-// ##########
-
-/// A recursive-descent parser over ASCII arithmetic.
-struct Parser<'a> {
-    text: &'a [u8],
-    position: usize,
-    depth: usize,
-    /// A comma marks decimals, as a point does; otherwise it groups thousands.
-    comma_decimal: bool,
-}
-
-impl Parser<'_> {
-    fn skip_spaces(&mut self) {
-        while self.text.get(self.position) == Some(&b' ') {
-            self.position += 1;
-        }
-    }
-
-    fn take(&mut self, byte: u8) -> bool {
-        self.skip_spaces();
-        let found = self.text.get(self.position) == Some(&byte);
-        if found {
-            self.position += 1;
-        }
-        found
-    }
-
-    /// `term (('+' | '-') term)*`
-    fn expression(&mut self) -> Option<f64> {
-        let mut value = self.term()?;
-        loop {
-            if self.take(b'+') {
-                value += self.term()?;
-            } else if self.take(b'-') {
-                value -= self.term()?;
-            } else {
-                return Some(value);
-            }
-        }
-    }
-
-    /// `power (('*' | '/') power)*`
-    fn term(&mut self) -> Option<f64> {
-        let mut value = self.power()?;
-        loop {
-            if self.take(b'*') {
-                value *= self.power()?;
-            } else if self.take(b'/') {
-                let divisor = self.power()?;
-                if divisor == 0.0 {
-                    return None;
-                }
-                value /= divisor;
-            } else {
-                return Some(value);
-            }
-        }
-    }
-
-    /// `unary ('^' power)?`, right-associative, with a capped exponent.
-    fn power(&mut self) -> Option<f64> {
-        let base = self.unary()?;
-        if self.take(b'^') {
-            let exponent = self.power()?;
-            if exponent.abs() > MAXIMUM_EXPONENT {
-                return None;
-            }
-            return Some(base.powf(exponent));
-        }
-        Some(base)
-    }
-
-    /// `'-' unary | '(' expression ')' | number`
-    fn unary(&mut self) -> Option<f64> {
-        if self.take(b'-') {
-            return self.unary().map(|value| -value);
-        }
-        if self.take(b'(') {
-            self.depth += 1;
-            if self.depth > MAXIMUM_DEPTH {
-                return None;
-            }
-            let value = self.expression()?;
-            self.depth -= 1;
-            return self.take(b')').then_some(value);
-        }
-        self.number()
-    }
-
-    /// A number: digits, one decimal mark, and in a point-decimal language,
-    /// thousands grouped by commas in strict place only (`1,000`, `12,345.5`).
-    fn number(&mut self) -> Option<f64> {
-        self.skip_spaces();
-        let mut digits = String::new();
-        let mut decimal = false;
-        // Digits since the number began or since the last group's comma.
-        let mut run = 0usize;
-        let mut grouped = false;
-        while let Some(&byte) = self.text.get(self.position) {
-            let is_mark = byte == b'.' || (byte == b',' && self.comma_decimal);
-            if byte.is_ascii_digit() {
-                digits.push(byte as char);
-                run += 1;
-            } else if is_mark {
-                if decimal || (grouped && run != 3) {
-                    return None;
-                }
-                decimal = true;
-                digits.push('.');
-            } else if byte == b',' {
-                let rest = &self.text[self.position + 1..];
-                let three = rest.len() >= 3 && rest[..3].iter().all(u8::is_ascii_digit);
-                let first = (1..=3).contains(&run) && !grouped;
-                let next = run == 3 && grouped;
-                if decimal
-                    || !three
-                    || !(first || next)
-                    || rest.get(3).is_some_and(u8::is_ascii_digit)
-                {
-                    return None;
-                }
-                grouped = true;
-                run = 0;
-            } else {
-                break;
-            }
-            self.position += 1;
-        }
-        if grouped && !decimal && run != 3 {
-            return None;
-        }
-        digits.parse().ok()
-    }
 }
 
 // #########

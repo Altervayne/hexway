@@ -16,13 +16,15 @@ use crate::config::{
     StepDirection, StoreOperation, arrange, effect_of, plan_step, resolve_start_layout,
 };
 use crate::locale::{PluralKey, TemplateKey, TextKey};
-use crate::ui::Landing;
+use crate::ui::{Landing, layout_notice_words};
 use crate::ui::copy::{SENTENCES, edit_label, edit_said};
 use crate::ui::settings_copy::edit_refusal_reason;
 
 const STALE: TextKey = TextKey::new("start.refusal.stale");
 const LOCKED: TextKey = TextKey::new("start.refusal.locked");
 const LAST_PAGE: TextKey = TextKey::new("start.refusal.last_page");
+const NO_ROOM: TextKey = TextKey::new("start.refusal.no_room");
+const LAUNCHER_NO_ROOM: TextKey = TextKey::new("start.refusal.launcher_no_room");
 const NOT_CHANGED: TemplateKey<1> = TemplateKey::new("start.refusal.not_changed", ["reason"]);
 const UNDID: TemplateKey<1> = TemplateKey::new("start.history.undid", ["step"]);
 const REDID: TemplateKey<1> = TemplateKey::new("start.history.redid", ["step"]);
@@ -49,10 +51,13 @@ impl AppState {
                     ArrangeRefusal::Stale => Some(STALE),
                     ArrangeRefusal::Locked => Some(LOCKED),
                     ArrangeRefusal::LastPage => Some(LAST_PAGE),
+                    ArrangeRefusal::NoRoom => Some(NO_ROOM),
+                    ArrangeRefusal::LauncherNoRoom => Some(LAUNCHER_NO_ROOM),
                     ArrangeRefusal::NotAllowed => None,
                 };
                 let landing = Landing {
                     announcement: announcement.map(|key| self.catalog().text(key).to_owned()),
+                    refusal: true,
                     ..Landing::default()
                 };
                 self.refresh_start_layout(landing);
@@ -192,6 +197,13 @@ impl AppState {
             self.settings.session.store().start(),
             &self.settings.effective.launcher.entries,
         );
+        let notice = layout.notice;
+        if notice != self.start.layout_notice {
+            self.start.layout_notice = notice;
+            if let Some(words) = layout_notice_words(&notice) {
+                self.announce_in_settings(words, None);
+            }
+        }
         let commands = self.command_content();
         let start = &mut self.start.start;
         start.show_changes(layout, commands, landing, Instant::now());

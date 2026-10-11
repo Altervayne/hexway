@@ -1,14 +1,17 @@
 //! An edited tree as store operations against the records it was built from.
 //! A node with no record is inserted with every structural key (`parent`,
-//! `order`, `size`, `target`), so a default that changes later never moves
-//! it; a record no longer in the tree is removed; a stored field the edit
-//! changed is set. Orders are renumbered 1..n only for the parents the edit
-//! touched, and only where a child's order differs, so an untouched parent
-//! keeps whatever its file says.
+//! `order`, its cell, `size`, `target`), so a default that changes later never
+//! moves it; a record no longer in the tree is removed; a stored field the
+//! edit changed is set. Orders are renumbered 1..n, and a page's cells
+//! written, only for the parents the edit touched, and only where a child's
+//! value differs, so an untouched parent keeps whatever its file says; the
+//! first edit to a page that only flowed writes every cell it shows.
 
 // -- Crate Imports --
-use super::diff_fields::{appearance_changes, name_change, placement_changes};
+use super::diff_fields::{appearance_changes, child_orders, name_change, placement_changes};
 use super::tree::{FolderNode, Node, NodeId, TileNode, Tree};
+use crate::config::start::flow::CellPlacement;
+use crate::config::start::grid::inside;
 use crate::config::settings::StoreOperation;
 use crate::config::start::record_id::IdDrawer;
 
@@ -61,11 +64,41 @@ pub(super) fn diff(
             .map(|old| old.children.iter().map(Node::id).collect::<Vec<_>>());
         let new_children: Vec<&NodeId> = page.children.iter().map(Node::id).collect();
         let touched = old_children.as_ref() != Some(&new_children);
-        for (child_index, child) in page.children.iter().enumerate() {
+        let old_cells = before
+            .pages
+            .iter()
+            .flat_map(|old| &old.children)
+            .map(|child| (child.id(), child.cell()));
+        let cells_touched = page.children.iter().any(|child| {
+            old_cells
+                .clone()
+                .find(|(id, _)| *id == child.id())
+                .is_none_or(|(_, cell)| cell != child.cell())
+        });
+        // A child whose record names another parent showed here only because
+        // its own page had no room: writing it here writes the whole page.
+        let received = page.children.iter().any(|child| {
+            child
+                .stored()
+                .is_some_and(|stored| !stored.parent.eq_ignore_ascii_case(&section))
+        });
+        let page_touched = touched || cells_touched || received;
+        // Cells are written only on a page the edit touched or that already
+        // names them, so a page that flows keeps flowing.
+        let writes_cells = page_touched
+            || page
+                .children
+                .iter()
+                .any(|child| child.stored().is_some_and(|stored| stored.cell.is_some()));
+        let orders = child_orders(&page.children, page_touched);
+        for (child, order) in page.children.iter().zip(orders) {
             let place = Place {
                 parent: &section,
-                order: child_index as u32 + 1,
-                touched,
+                order,
+                touched: page_touched,
+                cell: child
+                    .cell()
+                    .filter(|cell| writes_cells && inside(*cell)),
             };
             match child {
                 Node::Tile(tile) => tile_operations(tile, place, ids, &mut kept, &mut operations),
@@ -84,13 +117,16 @@ pub(super) fn diff(
     (operations, std::mem::take(&mut ids.drawn))
 }
 
-/// Where a child goes: its parent's section, its order, and whether the
-/// parent's children changed.
+/// Where a child goes: its parent's section, its order (none to write for
+/// one that must keep sorting after records with no order), whether the
+/// parent's children or their cells changed, and the cell it sits at on a
+/// page, to write.
 #[derive(Clone, Copy)]
 pub(super) struct Place<'a> {
     pub(super) parent: &'a str,
-    pub(super) order: u32,
+    pub(super) order: Option<u32>,
     pub(super) touched: bool,
+    pub(super) cell: Option<CellPlacement>,
 }
 
 fn folder_operations(
@@ -108,9 +144,10 @@ fn folder_operations(
             let mut lines = vec![
                 format!("[{section}]"),
                 format!("parent = {}", place.parent),
-                format!("order = {}", place.order),
-                format!("size = {}", folder.size.token()),
             ];
+            lines.extend(place.order.map(|order| format!("order = {order}")));
+            lines.extend(cell_lines(place));
+            lines.push(format!("size = {}", folder.size.token()));
             if let Some(name) = &folder.name {
                 lines.push(format!("name = {name}"));
             }
@@ -136,8 +173,9 @@ fn folder_operations(
     for (index, tile) in folder.children.iter().enumerate() {
         let place = Place {
             parent: &section,
-            order: index as u32 + 1,
+            order: Some(index as u32 + 1),
             touched,
+            cell: None,
         };
         tile_operations(tile, place, ids, kept, operations);
     }
@@ -157,9 +195,10 @@ fn tile_operations(
             let mut lines = vec![
                 format!("[{section}]"),
                 format!("parent = {}", place.parent),
-                format!("order = {}", place.order),
-                format!("size = {}", tile.size.token()),
             ];
+            lines.extend(place.order.map(|order| format!("order = {order}")));
+            lines.extend(cell_lines(place));
+            lines.push(format!("size = {}", tile.size.token()));
             if let Some(target) = &tile.target {
                 lines.push(format!("target = {}", target.to_text()));
             }
@@ -180,6 +219,13 @@ fn tile_operations(
             appearance_changes(&section, stored, tile, operations);
         }
     }
+}
+
+/// The `col` and `row` lines of a page child's cell.
+fn cell_lines(place: Place<'_>) -> Vec<String> {
+    place.cell.map_or_else(Vec::new, |cell| {
+        vec![format!("col = {}", cell.column), format!("row = {}", cell.row)]
+    })
 }
 
 /// The sections new nodes are written as, drawn as they are first needed.

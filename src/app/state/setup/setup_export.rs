@@ -45,8 +45,10 @@ impl AppState {
         )
     }
 
-    /// Open the export's review, its parts as the default takes them.
+    /// Open the export's review, its parts as the default takes them, in
+    /// place of an import's preview.
     pub(in crate::app::state) fn export_setup(&mut self) {
+        self.settings_app.setup_files.close_import();
         self.settings_app.setup_files.export = Some(BundlePart::DEFAULT.to_vec());
         self.refresh_settings_window();
     }
@@ -75,7 +77,8 @@ impl AppState {
         let plan = self.export_plan(parts);
         let catalog = self.catalog();
         let mut lines = vec![Phrase::counted(copy::EXPORT_RUNS, plan.runs.len()).render(catalog)];
-        lines.extend(plan.runs.iter().map(|run| ask_line_of(run, catalog)));
+        let app_name = |name: &str| self.apps.app_name(name);
+        lines.extend(plan.runs.iter().map(|run| ask_line_of(run, catalog, &app_name)));
         if !plan.images.is_empty() {
             lines.push(Phrase::counted(copy::EXPORT_PICTURES, plan.images.len()).render(catalog));
         }

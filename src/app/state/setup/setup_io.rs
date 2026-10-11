@@ -92,7 +92,8 @@ pub(in crate::app) enum SetupIoOutcome {
     /// under, which differs only when another picture held that name.
     PicturesStored(Result<Vec<(String, String)>, String>),
     HandedOver(Result<PathBuf, HandoverMove>),
-    HandedBack(Result<(), MoveRefused>),
+    /// The file renamed back, with its bytes read at once, or why not.
+    HandedBack(Result<Option<Vec<u8>>, MoveRefused>),
 }
 
 /// The worker while jobs run, and how many have no outcome yet.
@@ -144,9 +145,9 @@ fn serve(job: SetupIoJob) -> SetupIoOutcome {
             expected,
             seconds,
         } => SetupIoOutcome::HandedOver(rename_aside(&config, &expected, seconds)),
-        SetupIoJob::HandBack { from, to } => {
-            SetupIoOutcome::HandedBack(rename_keeping_others(&from, &to))
-        }
+        SetupIoJob::HandBack { from, to } => SetupIoOutcome::HandedBack(
+            rename_keeping_others(&from, &to).map(|()| std::fs::read(&to).ok()),
+        ),
     }
 }
 

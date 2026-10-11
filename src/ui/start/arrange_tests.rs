@@ -88,6 +88,20 @@ mod tests {
     }
 
     #[test]
+    fn a_refusal_in_the_footer_offers_no_undo() {
+        let mut harness = Harness::new(&page_of(3), false);
+        let layout = harness.start.layout.clone();
+        let landing = Landing {
+            announcement: Some("The last page cannot be deleted.".to_owned()),
+            refusal: true,
+            ..Landing::default()
+        };
+        harness.start.set_layout(layout, landing, Instant::now());
+        let footer = harness.start.arrange.footer.as_ref().expect("said");
+        assert!(!footer.offers_step);
+    }
+
+    #[test]
     fn after_an_undo_the_footer_chip_offers_redo() {
         let mut harness = Harness::new(&page_of(3), false);
         let layout = harness.start.layout.clone();
@@ -217,6 +231,7 @@ mod tests {
             name: "Runs".to_owned(),
             size: TileSize::Medium,
             tiles,
+            hidden: 0,
             record: "folder.runs".to_owned(),
         });
         let mut start = opened(items);

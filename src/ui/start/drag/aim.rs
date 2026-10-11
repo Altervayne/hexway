@@ -1,24 +1,29 @@
-//! Where a lifted tile is aimed. Over a tile only its left and right quarters
-//! insert; its middle half is the merge zone, so a tile never slides out from
-//! under a pointer aiming at its centre. An insertion reflows only after
-//! 150 ms of stillness in its zone, and for 400 ms after a reflow targets are
-//! hit against the places the eye was still following. A merge dwell measures
-//! stillness: it starts again whenever the pointer moves more than 4 DIP. The
-//! page-flip zones sit in Start's side margins and up to 24 DIP beyond its
-//! edge, at grid height, never over a tile. Off the grid the ghost hides and a
-//! release cancels.
+//! Where a lifted tile is aimed. Over the grid it snaps to the cell nearest
+//! its top-left, keeping the pointer where it holds the tile, and the drop is
+//! planned there at once: the tiles it covers go to their nearest free cells,
+//! or the drop is refused when one has nowhere to go. The plan is made from
+//! where the tiles sit, never from where it shows them, so it holds still
+//! under a still pointer. In edit mode a tile's middle half is the merge zone
+//! instead, so a tile never slides away from a pointer aiming at its centre;
+//! a merge dwell measures stillness: it starts again whenever the pointer
+//! moves more than 4 DIP. The page-flip zones sit in Start's side margins and
+//! up to 24 DIP beyond its edge, at grid height, never over a tile. Off the
+//! grid the ghost hides and a release cancels.
 
 // -- Std Imports --
 use std::time::{Duration, Instant};
 
 // -- Crate Imports --
 use super::{
-    AIM_MEMORY, AimSlot, DOT_DWELL, DragFrame, DragSession, DragSource, DragTarget, Dwell,
-    DwellZone, EDGE_DWELL, EDGE_ZONE, FOLDER_DWELL, Pending, STILL_DISTANCE,
+    DOT_DWELL, DragFrame, DragSession, DragSource, DragTarget, DropPlan, Dwell, DwellZone,
+    EDGE_DWELL, EDGE_ZONE, FOLDER_DWELL, STILL_DISTANCE,
 };
-use crate::config::{GRID_ROWS, StartItem};
-use crate::render::{LogicalPoint, LogicalRect};
-use crate::ui::start::flow::{PITCH, flow, footprints};
+use crate::config::{
+    Anchor, CellPlacement, GRID_COLUMNS, GRID_ROWS, StartItem, TileSize, cell_at, make_room,
+    on_grid as inside,
+};
+use crate::render::LogicalPoint;
+use crate::ui::start::flow::{PITCH, Placed};
 
 /// A folder's tiles sit on a pitch of 96 DIP, four across, each 88 wide.
 const FOLDER_PITCH: f32 = 96.0;
@@ -34,35 +39,86 @@ pub(super) fn distance(first: LogicalPoint, second: LogicalPoint) -> f32 {
 impl DragSession {
     /// The page indices of the current page's items other than the lifted one.
     pub(in crate::ui::start) fn others(&self, frame: &DragFrame<'_>) -> Vec<usize> {
-        let lifted_here = self.source == DragSource::Page && self.item.page == frame.page;
+        let lifted_here = matches!(self.source, DragSource::Page | DragSource::Resize)
+            && self.item.page == frame.page;
         (0..frame.items.len())
             .filter(|index| !(lifted_here && *index == self.item.index))
             .collect()
     }
 
-    /// The page's slots with the ghost at the insertion, relative to the grid.
-    pub(super) fn slots(&self, frame: &DragFrame<'_>) -> Vec<AimSlot> {
-        let mut order: Vec<Option<usize>> = self.others(frame).into_iter().map(Some).collect();
-        let at = self.insert_index.min(order.len());
-        order.insert(at, None);
-        let sizes = order.iter().map(|slot| match slot {
-            Some(index) => frame.items[*index].size(),
-            None => self.size,
-        });
-        let placed = flow(&footprints(sizes), crate::config::GRID_COLUMNS);
-        order
+    /// The cells of the other items on the grid, by page index, as the drop
+    /// leaves them, counting a folder's hidden tiles as the edit does: a
+    /// folder the lifted tile leaves holding one shown tile alone becomes
+    /// that tile, medium, at the folder's place, and one it leaves empty goes.
+    fn other_cells(&self, frame: &DragFrame<'_>) -> Vec<(usize, CellPlacement)> {
+        let left_behind = match frame.items.get(self.item.index) {
+            Some(StartItem::Folder { tiles, hidden, .. })
+                if self.source == DragSource::Folder && self.item.page == frame.page =>
+            {
+                Some((tiles.len().saturating_sub(1), *hidden))
+            }
+            _ => None,
+        };
+        self.others(frame)
             .into_iter()
-            .zip(placed)
-            .map(|(item, placed)| AimSlot {
-                item,
-                rect: placed.bounds(0.0, 0.0),
-                overflows: placed.row + placed.rows > GRID_ROWS,
+            .filter_map(|index| {
+                let mut cell = *frame.cells.get(index)?;
+                if index == self.item.index {
+                    match left_behind {
+                        Some((0, 0)) => return None,
+                        Some((1, 0)) => (cell.columns, cell.rows) = TileSize::Medium.cells(),
+                        _ => {}
+                    }
+                }
+                Some((index, cell))
             })
+            .filter(|(_, cell)| inside(*cell))
             .collect()
     }
 
-    /// Aim over the page: the pointer is inside Start, or beside it.
-    pub(super) fn aim_page(&mut self, frame: &DragFrame<'_>, point: LogicalPoint, now: Instant) {
+    /// The drop of the lifted tile at `anchor`: where every other item goes,
+    /// pushed aside or swapped into the place the tile left on this page.
+    pub(super) fn plan_at(&self, frame: &DragFrame<'_>, anchor: Anchor) -> DropPlan {
+        let others = self.other_cells(frame);
+        let cells: Vec<CellPlacement> = others.iter().map(|(_, cell)| *cell).collect();
+        let dropped = cell_at(anchor, self.size.cells());
+        let lifted_here = matches!(self.source, DragSource::Page | DragSource::Resize)
+            && self.item.page == frame.page;
+        let vacated = frame
+            .cells
+            .get(self.item.index)
+            .copied()
+            .filter(|_| lifted_here);
+        DropPlan {
+            anchor,
+            cells: make_room(&cells, dropped, vacated)
+                .map(|pushed| others.iter().map(|(index, _)| *index).zip(pushed).collect()),
+        }
+    }
+
+    /// Plan the drop at `anchor`; whether the plan changed.
+    pub(super) fn replan(&mut self, frame: &DragFrame<'_>, anchor: Option<Anchor>) -> bool {
+        let plan = anchor.map(|anchor| self.plan_at(frame, anchor));
+        let changed = plan != self.plan;
+        self.plan = plan;
+        changed
+    }
+
+    /// The cell nearest the lifted tile's top-left, kept on the grid.
+    fn anchor_under(&self, frame: &DragFrame<'_>) -> Anchor {
+        let (columns, rows) = self.size.cells();
+        let cell = |offset: f32, last: u32| (offset / PITCH).round().clamp(0.0, last as f32) as u32;
+        let left = self.pointer.x - self.grab.x - frame.body.left;
+        let top = self.pointer.y - self.grab.y - frame.body.top;
+        (
+            cell(left, GRID_COLUMNS.saturating_sub(columns)),
+            cell(top, GRID_ROWS.saturating_sub(rows)),
+        )
+    }
+
+    /// Aim over the page: the pointer is inside Start, or beside it. Returns
+    /// whether the drop's plan changed.
+    pub(super) fn aim_page(&mut self, frame: &DragFrame<'_>, point: LogicalPoint, now: Instant) -> bool {
         self.over_tile = None;
         self.target = DragTarget::Page;
         let dot = frame
@@ -72,11 +128,10 @@ impl DragSession {
             .map(|(_, page)| *page);
         if let Some(dot) = dot {
             self.target = DragTarget::OffGrid;
-            self.pending = None;
             if dot != frame.page {
                 self.set_dwell(DwellZone::Dot(dot), DOT_DWELL, None, now);
             }
-            return;
+            return self.replan(frame, None);
         }
         let body = frame.body;
         let grid = LogicalPoint {
@@ -89,93 +144,47 @@ impl DragSession {
         let outer = body.left + EDGE_ZONE;
         let last = frame.page + 1 >= frame.page_count;
         if in_body && grid.x < 0.0 && grid.x >= -outer {
-            self.pending = None;
             if frame.page > 0 {
                 self.set_dwell(DwellZone::LeftEdge, EDGE_DWELL, None, now);
             } else {
                 self.clear_dwell(false);
             }
-            return;
+            return self.replan(frame, None);
         }
         if in_body && grid.x >= width && grid.x < width + outer {
-            self.pending = None;
             if !last || !self.others(frame).is_empty() {
                 let zone = DwellZone::RightEdge { new_page: last };
                 self.set_dwell(zone, EDGE_DWELL, None, now);
             } else {
                 self.clear_dwell(false);
             }
-            return;
+            return self.replan(frame, None);
         }
         if !in_body || grid.x < 0.0 || grid.x >= width {
             self.target = DragTarget::OffGrid;
             self.clear_dwell(false);
-            self.pending = None;
-            return;
+            return self.replan(frame, None);
         }
-        let current = self.slots(frame);
-        let remembered = self
-            .aim
-            .as_ref()
-            .filter(|(_, until)| now < *until)
-            .map(|(slots, _)| slots.as_slice());
-        let find = |slots: &[AimSlot]| {
-            slots
-                .iter()
-                .copied()
-                .find(|slot| !slot.overflows && slot.rect.contains(grid))
-        };
-        let mut over = remembered.and_then(find);
-        if over.is_none_or(|slot| slot.item.is_none()) {
-            over = find(&current);
-        }
-        let Some(over) = over else {
-            self.clear_dwell(false);
-            let row = (grid.y / PITCH).floor();
-            let column = (grid.x / PITCH).floor();
-            let before = current
-                .iter()
-                .filter(|slot| slot.item.is_some())
-                .filter(|slot| {
-                    let slot_row = (slot.rect.top / PITCH).round();
-                    let slot_column = (slot.rect.left / PITCH).round();
-                    slot_row < row || (slot_row == row && slot_column < column)
-                })
-                .count();
-            self.settle(before, point, now);
-            return;
-        };
-        let Some(tile) = over.item else {
-            // Over the ghost: nothing changes, and only a merge dwell lingers.
-            self.pending = None;
-            if self
-                .dwell
-                .is_some_and(|dwell| !matches!(dwell.zone, DwellZone::Merge(_)))
-            {
-                self.clear_dwell(true);
-            }
-            return;
-        };
-        self.over_tile = Some(tile);
-        let fraction = (grid.x - over.rect.left) / over.rect.width();
-        if (0.25..=0.75).contains(&fraction) {
-            self.pending = None;
+        let over = self
+            .other_cells(frame)
+            .into_iter()
+            .find(|(_, cell)| Placed::from(*cell).bounds(0.0, 0.0).contains(grid));
+        if let Some((tile, cell)) = over {
+            self.over_tile = Some(tile);
+            let rect = Placed::from(cell).bounds(0.0, 0.0);
+            let fraction = (grid.x - rect.left) / rect.width();
             let mergeable = frame.edit && !self.is_folder;
-            if mergeable {
+            if mergeable && (0.25..=0.75).contains(&fraction) {
                 self.merge_dwell(tile, point, now);
-            } else {
-                self.clear_dwell(false);
+                return self.replan(frame, None);
             }
-            return;
         }
         self.clear_dwell(false);
-        let rest = self.others(frame);
-        let index = rest
-            .iter()
-            .position(|item| *item == tile)
-            .unwrap_or(rest.len());
-        let candidate = if fraction < 0.25 { index } else { index + 1 };
-        self.settle(candidate, point, now)
+        let anchor = self.anchor_under(frame);
+        if self.plan.as_ref().is_some_and(|plan| plan.anchor == anchor) {
+            return false;
+        }
+        self.replan(frame, Some(anchor))
     }
 
     /// Aim inside the open folder, or report that the pointer left its panel.
@@ -185,7 +194,7 @@ impl DragSession {
             return None;
         }
         self.clear_dwell(false);
-        self.pending = None;
+        self.plan = None;
         self.target = DragTarget::Folder;
         let own = self.source == DragSource::Folder
             && self.item.page == frame.page
@@ -247,31 +256,6 @@ impl DragSession {
         self.set_dwell(DwellZone::Merge(tile), FOLDER_DWELL, Some(point), now);
     }
 
-    /// Ask for the insertion at `candidate` once the pointer rests in its zone.
-    fn settle(&mut self, candidate: usize, point: LogicalPoint, now: Instant) {
-        if candidate == self.insert_index {
-            self.pending = None;
-            return;
-        }
-        if let Some(pending) = self.pending {
-            if pending.index == candidate && distance(point, pending.point) <= STILL_DISTANCE {
-                return;
-            }
-        }
-        self.pending = Some(Pending {
-            index: candidate,
-            point,
-            since: now,
-        });
-    }
-
-    /// Apply a settled insertion, remembering the slots the eye followed.
-    pub(super) fn apply_insertion(&mut self, frame: &DragFrame<'_>, index: usize, now: Instant) {
-        self.aim = Some((self.slots(frame), now + AIM_MEMORY));
-        self.insert_index = index;
-        self.pending = None;
-    }
-
     /// Whether the pointer is beside Start: within 24 DIP of its left or right
     /// edge, at grid height.
     pub(super) fn is_beside(frame: &DragFrame<'_>, point: LogicalPoint) -> bool {
@@ -287,14 +271,4 @@ impl DragSession {
 /// Whether the item at `index` is a folder.
 pub(super) fn is_folder(items: &[StartItem], index: usize) -> bool {
     matches!(items.get(index), Some(StartItem::Folder { .. }))
-}
-
-/// A rectangle relative to the grid, moved into Start's DIPs.
-pub(in crate::ui::start) fn on_grid(rect: LogicalRect, body: LogicalRect) -> LogicalRect {
-    LogicalRect {
-        left: rect.left + body.left,
-        top: rect.top + body.top,
-        right: rect.right + body.left,
-        bottom: rect.bottom + body.top,
-    }
 }

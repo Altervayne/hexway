@@ -5,7 +5,7 @@
 // -- Crate Imports --
 use super::draft_edits::{draft_change, draft_pick};
 use super::draw_steps::StepAction;
-use super::edits::choice_change;
+use super::edits::{app_change, choice_change};
 use super::model::DraftKind;
 use super::rows::EditorRow;
 use super::zones::template_of;
@@ -40,8 +40,8 @@ impl SettingsView {
     /// A pick from a list: what is being made, or a field of the record.
     pub(super) fn choose(&mut self, row: RowId, index: usize) -> SettingsOutcome {
         if matches!(row, RowId::Editor(EditorRow::Draft | EditorRow::DraftApps)) {
-            let filter = self.model.editor.view.filter.clone();
-            return match draft_pick(&self.model.editor, index, &filter) {
+            let listed = self.listed_app(index);
+            return match draft_pick(&self.model.editor, index, listed) {
                 Some(value) => {
                     self.field = None;
                     self.finish_draft(value)
@@ -52,8 +52,30 @@ impl SettingsView {
         if let RowId::Editor(EditorRow::Windows(_)) = row {
             self.model.editor.view.capturing = None;
         }
+        if let RowId::Editor(EditorRow::Apps(_)) = row {
+            self.field = None;
+            let change = self
+                .listed_app(index)
+                .and_then(|app| app_change(&self.model.editor, row, &app, self.catalog));
+            let view = &mut self.model.editor.view;
+            view.choosing_app = None;
+            view.filter.clear();
+            return self.record(change, Some(row), false);
+        }
         let change = choice_change(&self.model.editor, row, index, self.catalog);
         self.record(change, Some(row), false)
+    }
+
+    /// The app at `index` of the apps list as last drawn, by parsing name,
+    /// so a pick names the app seen even if the list changed since; before
+    /// any drawing, of the apps matching what is typed.
+    fn listed_app(&self, index: usize) -> Option<String> {
+        if let Some(drawn) = &self.listed_apps {
+            return drawn.get(index).cloned();
+        }
+        let editor = &self.model.editor;
+        let apps = super::draw_choices::matching_apps(editor, &editor.view.filter);
+        apps.get(index).map(|app| app.parsing_name.clone())
     }
 
     /// A command's kind choice: a new command's kind, or a kind change that

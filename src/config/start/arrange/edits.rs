@@ -3,9 +3,10 @@
 //! label, what Start announces, and where Start looks afterwards).
 
 // -- Crate Imports --
-use super::operations::{detach, make_folder, move_into_folder, move_to_page};
+use super::cells::place_at;
+use super::operations::{detach, make_folder, move_into_folder, place_on_page};
 use super::page_edits::{delete_page, folder_from_selection};
-use super::paging::{add_page, cascade, pin};
+use super::paging::{add_page, pin};
 use super::places::{address_of, announce, identity, locks, resolve, resolve_page};
 use super::tree::{Node, NodeId, TileNode, Tree};
 use super::words::{EditLabel, EditSaid};
@@ -40,12 +41,12 @@ impl Applied {
 /// Apply `edit` to `tree`.
 pub(super) fn apply(tree: &mut Tree, edit: &LayoutEdit) -> Result<Applied, ArrangeRefusal> {
     match edit {
-        LayoutEdit::Move { item, page, index } => {
+        LayoutEdit::Place { item, page, cell } => {
             let path = resolve(tree, item)?;
-            let (id, name) = identity(tree, path);
-            let (dissolved, cascaded) = move_to_page(tree, path, *page, *index);
+            let (_, name) = identity(tree, path);
+            let (id, dissolved) = place_on_page(tree, path, *page, *cell)?;
             let mut applied = Applied::labelled(EditLabel::Move(name));
-            applied.announcement = announce(tree, None, dissolved, &cascaded);
+            applied.announcement = announce(tree, None, dissolved, &[]);
             focus_on(tree, &id, &mut applied);
             Ok(applied)
         }
@@ -117,16 +118,20 @@ pub(super) fn apply(tree: &mut Tree, edit: &LayoutEdit) -> Result<Applied, Arran
                 return Err(ArrangeRefusal::NotAllowed);
             }
             let (id, name) = identity(tree, path);
-            match &mut tree.pages[path.page].children[path.child] {
+            let node = &mut tree.pages[path.page].children[path.child];
+            let before = node.cell();
+            let anchor = before.map_or((0, 0), |cell| (cell.column, cell.row));
+            match node {
                 Node::Tile(tile) => tile.size = *size,
                 Node::Folder(_) if *size == TileSize::Small => {
                     return Err(ArrangeRefusal::NotAllowed);
                 }
                 Node::Folder(folder) => folder.size = *size,
             }
-            let cascaded = cascade(tree, path.page);
+            // Grown, it pushes as a drop does, shifted inward at the edge.
+            place_at(tree, path.page, path.child, anchor, before)?;
             let mut applied = Applied::labelled(EditLabel::Resize { name, size: *size });
-            applied.announcement = announce(tree, None, None, &cascaded);
+            applied.announcement = announce(tree, None, None, &[]);
             focus_on(tree, &id, &mut applied);
             Ok(applied)
         }
@@ -207,6 +212,7 @@ pub(super) fn apply(tree: &mut Tree, edit: &LayoutEdit) -> Result<Applied, Arran
                 locked: false,
                 hidden: false,
                 appearance: TileAppearance::default(),
+                cell: None,
             };
             let landed = pin(tree, tile, *page);
             let mut applied = Applied::labelled(EditLabel::Pin(label.clone()));

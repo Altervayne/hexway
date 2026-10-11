@@ -63,11 +63,15 @@ impl Start {
         };
         let middle = (footer.top + footer.bottom) / 2.0;
         let undo_label = self.text(if line.offers_redo { REDO } else { UNDO });
-        let undo_width = (context
-            .measure_text(undo_label, TextStyle::CaptionStrong)
-            .width
-            + 16.0)
-            .ceil();
+        let undo_width = if line.offers_step {
+            (context
+                .measure_text(undo_label, TextStyle::CaptionStrong)
+                .width
+                + 16.0)
+                .ceil()
+        } else {
+            0.0
+        };
         let right = footer.right - SIDE_INSET - BUTTONS_WIDTH;
         let text_box = LogicalRect {
             left: footer.left + SIDE_INSET,
@@ -85,6 +89,9 @@ impl Start {
             palette.text_primary,
             TextAlignment::Leading,
         )?;
+        if !line.offers_step {
+            return Ok(());
+        }
         let chip_left = text_box.left + text_width + 8.0;
         let chip = LogicalRect {
             left: chip_left,

@@ -7,7 +7,7 @@
 use std::time::Instant;
 
 // -- Crate Imports --
-use super::drag::{DragEffect, DragFrame, DragSource, DragTarget, FolderFrame, on_grid};
+use super::drag::{DragEffect, DragFrame, DragSource, DragTarget, FolderFrame};
 use super::edit::{LiftedTile, Rendition};
 use super::folder_panel::FOLDER_BODY_TOP;
 use super::geometry::StartGeometry;
@@ -22,55 +22,46 @@ impl Start {
         let Some(mut session) = self.arrange.drag.take() else {
             return;
         };
+        let before = self.item_places();
         let effects = session.advance(&self.drag_frame(), now);
         self.arrange.drag = Some(session);
         if !effects.is_empty() {
-            self.apply_drag_effects(effects, now);
+            self.apply_drag_effects(effects, &before, now);
             self.motion.page_changed_in_place();
         }
     }
 
     /// Carry out what the drag asked for, then aim again from where the
-    /// pointer rests.
-    pub(super) fn apply_drag_effects(&mut self, effects: Vec<DragEffect>, now: Instant) {
+    /// pointer rests. The tiles a new plan moves slide from `before`, where
+    /// the page drew them.
+    pub(super) fn apply_drag_effects(
+        &mut self,
+        effects: Vec<DragEffect>,
+        before: &[(usize, LogicalRect)],
+        now: Instant,
+    ) {
         let mut aim_again = false;
+        let mut reflowed = false;
         for effect in effects {
             match effect {
-                DragEffect::GoToPage { page, at_end } => {
-                    self.flip_during_drag(page, at_end);
+                DragEffect::GoToPage(page) => {
+                    self.flip_during_drag(page);
                     aim_again = true;
                 }
                 DragEffect::AddPage => {
                     let page = self.layout.pages.len();
-                    self.flip_during_drag(page, false);
+                    self.flip_during_drag(page);
                     aim_again = true;
                 }
                 DragEffect::OpenFolder(index) => {
                     self.open_folder(index);
                     aim_again = true;
                 }
-                DragEffect::MemoryExpired => aim_again = true,
                 DragEffect::CloseFolder => {
                     self.arrange.folder = None;
                     self.motion.overlay_changed(false);
                 }
-                DragEffect::Reflowed => {
-                    let before = self
-                        .arrange
-                        .drag
-                        .as_ref()
-                        .and_then(|drag| drag.aim.as_ref())
-                        .map(|(slots, _)| {
-                            let body = StartGeometry::of(self.size).body;
-                            slots
-                                .iter()
-                                .filter_map(|slot| Some((slot.item?, on_grid(slot.rect, body))))
-                                .collect::<Vec<_>>()
-                        });
-                    if let Some(before) = before {
-                        self.reflow_from(&before, now);
-                    }
-                }
+                DragEffect::Reflowed => reflowed = true,
             }
         }
         if aim_again {
@@ -80,12 +71,16 @@ impl Start {
                 if more.contains(&DragEffect::CloseFolder) {
                     self.arrange.folder = None;
                 }
+                reflowed |= more.contains(&DragEffect::Reflowed);
             }
+        }
+        if reflowed {
+            self.reflow_from(before, now);
         }
     }
 
-    /// Show `page` mid-drag; the insertion goes to its end or its start.
-    fn flip_during_drag(&mut self, page: usize, at_end: bool) {
+    /// Show `page` mid-drag; the drop is planned again on it.
+    fn flip_during_drag(&mut self, page: usize) {
         if page == self.page || page >= self.page_count() {
             return;
         }
@@ -94,15 +89,8 @@ impl Start {
         self.hover = None;
         self.arrange.folder = None;
         self.motion.page_flipped(forward);
-        if let Some(mut session) = self.arrange.drag.take() {
-            session.insert_index = if at_end {
-                session.others(&self.drag_frame()).len()
-            } else {
-                0
-            };
-            session.aim = None;
-            session.pending = None;
-            self.arrange.drag = Some(session);
+        if let Some(session) = self.arrange.drag.as_mut() {
+            session.plan = None;
         }
     }
 
@@ -137,6 +125,7 @@ impl Start {
             size: self.size,
             body,
             items: self.current_items(),
+            cells: self.current_cells(),
             page: self.page,
             page_count: self.page_count(),
             edit: self.arrange.editing,

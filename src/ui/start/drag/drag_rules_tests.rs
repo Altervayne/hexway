@@ -1,10 +1,10 @@
 //! The drag rules one at a time, each at its threshold: the lift distance, the
 //! merge dwell and the stillness that restarts it, the edge and page-dot
 //! dwells and how far beside Start the edge zones reach, where a page flip or
-//! a new page is never offered, the aim memory after a reflow, a still pointer
-//! that never keeps reflowing, the release that takes a pending insertion, the
-//! folder's halves and spring, the resize mapping, use mode (no merges, no
-//! unpinning or resizing keys) and Lock Start layout.
+//! a new page is never offered, a drop that snaps to its cell and pushes the
+//! tiles it covers (or is refused with no room), a still pointer that never
+//! keeps replanning, the folder's halves and spring, the resize mapping, use
+//! mode (no merges, no unpinning or resizing keys) and Lock Start layout.
 
 #[cfg(test)]
 mod tests {
@@ -136,7 +136,7 @@ mod tests {
     }
 
     #[test]
-    fn passing_an_edge_zone_onto_the_ghost_keeps_the_merge_ring() {
+    fn passing_an_edge_zone_onto_free_cells_plans_a_drop_there_instead_of_the_merge() {
         let mut harness = Harness::new(&page_of(8), true);
         harness.lift_to(centre(0), centre(5));
         harness.rest(600);
@@ -153,7 +153,14 @@ mod tests {
             Some(DwellZone::RightEdge { .. })
         ));
         harness.move_to(centre(0));
-        assert_eq!(merge(&harness), Some(5), "the ghost keeps the merge");
+        assert_eq!(merge(&harness), None, "free cells drop rather than merge");
+        let planned = harness
+            .start
+            .arrange
+            .drag
+            .as_ref()
+            .and_then(|drag| drag.plan.as_ref().map(|plan| plan.anchor));
+        assert!(planned.is_some());
     }
 
     // #################
@@ -222,56 +229,239 @@ mod tests {
         assert_eq!(harness.start.page, 1);
     }
 
-    // #############
-    // # Insertion #
-    // #############
+    // #########
+    // # Drops #
+    // #########
 
-    #[test]
-    fn for_a_moment_after_a_reflow_targets_are_the_places_the_eye_followed() {
-        let mut harness = Harness::new(&page_of(8), true);
-        // The left quarter of T3: the insertion moves before it.
-        harness.lift_to(centre(0), point(16.0 + 3.0 * 96.0 + 7.0, centre(3).y));
-        harness.rest(160);
-        let drag = harness.start.arrange.drag.as_ref().expect("lifted");
-        assert_eq!(drag.insert_index, 2, "the insertion settled");
-        // Where T2 was before the reflow, the ghost is now; the eye still
-        // follows T2 there.
-        harness.move_to(point(16.0 + 2.0 * 96.0 + 30.0, centre(2).y));
-        let drag = harness.start.arrange.drag.as_ref().expect("lifted");
-        assert_eq!(drag.over_tile, Some(2));
-        assert_eq!(
-            drag.dwell.map(|dwell| dwell.zone),
-            Some(DwellZone::Merge(2))
-        );
+    /// Where the pointer holds T0, lifted by `lift_to` from its centre, so
+    /// its top-left sits on `cell`.
+    fn holding_first_at(column: u32, row: u32) -> crate::render::LogicalPoint {
+        point(16.0 + column as f32 * 48.0 + 54.0, 144.0 + row as f32 * 48.0 + 44.0)
+    }
+
+    fn cell_of(harness: &Harness, label: &str) -> (u32, u32) {
+        let layout = crate::config::resolve_start_layout(harness.store.start(), &[]);
+        let page = &layout.pages[0];
+        let index = page
+            .items
+            .iter()
+            .position(|item| match item {
+                crate::config::StartItem::Tile(tile) => tile.label == label,
+                _ => false,
+            })
+            .expect("on the first page");
+        (page.cells[index].column, page.cells[index].row)
     }
 
     #[test]
-    fn where_the_ghost_was_before_a_reflow_the_tile_there_now_is_aimed_at() {
+    fn a_drop_on_free_cells_lands_where_the_tile_snaps_and_the_gap_stays() {
         let mut harness = Harness::new(&page_of(8), true);
-        harness.lift_to(centre(0), point(16.0 + 3.0 * 96.0 + 7.0, centre(3).y));
-        harness.rest(160);
-        // The ghost sat in the first slot before the reflow; T1 sits there now.
-        harness.move_to(centre(0));
-        let drag = harness.start.arrange.drag.as_ref().expect("lifted");
-        assert_eq!(drag.over_tile, Some(1));
-    }
-
-    #[test]
-    fn a_quick_release_takes_the_pending_insertion() {
-        let mut harness = Harness::new(&page_of(8), true);
-        harness.lift_to(centre(0), point(centre(5).x, centre(5).y + 60.0));
-        harness.rest(200);
-        let quarter = point(centre(3).x - 36.0, centre(3).y);
-        harness.glide(point(centre(5).x, centre(5).y + 60.0), quarter, 4);
-        harness.release(quarter);
+        let target = holding_first_at(4, 4);
+        harness.lift_to(centre(0), point(target.x + 9.0, target.y - 7.0));
+        harness.release(point(target.x + 9.0, target.y - 7.0));
         assert!(
             matches!(
                 harness.edits.last(),
-                Some(LayoutEdit::Move { index: 2, .. })
+                Some(LayoutEdit::Place {
+                    cell: Some((4, 4)),
+                    ..
+                })
             ),
             "{:?}",
             harness.edits
         );
+        assert_eq!(cell_of(&harness, "T0"), (4, 4));
+        assert_eq!(cell_of(&harness, "T1"), (2, 0), "nothing closes the gap");
+    }
+
+    #[test]
+    fn a_drop_on_a_tile_shows_it_pushed_aside_before_the_release() {
+        let mut harness = Harness::new(&page_of(8), false);
+        harness.lift_to(centre(0), holding_first_at(2, 0));
+        let ghost = harness
+            .start
+            .preview_slots()
+            .into_iter()
+            .find(|slot| slot.item.is_none())
+            .expect("the ghost");
+        assert_eq!((ghost.placed.column, ghost.placed.row), (2, 0));
+        let pushed = harness
+            .start
+            .preview_slots()
+            .into_iter()
+            .find(|slot| slot.item == Some(1))
+            .expect("T1");
+        assert!(pushed.pushed);
+        assert_eq!((pushed.placed.column, pushed.placed.row), (0, 0), "its nearest free cell");
+        assert!(!harness.start.motion.reflow.is_empty(), "it slides there");
+        harness.release(holding_first_at(2, 0));
+        assert_eq!(cell_of(&harness, "T0"), (2, 0));
+        assert_eq!(cell_of(&harness, "T1"), (0, 0));
+    }
+
+    #[test]
+    fn a_drop_the_page_has_no_room_for_is_refused_and_the_tile_flies_home() {
+        let mut harness = Harness::new(&page_of(24), false);
+        let before = harness.targets();
+        harness.lift_to(centre(0), holding_first_at(1, 0));
+        let plan = harness
+            .start
+            .arrange
+            .drag
+            .as_ref()
+            .and_then(|drag| drag.plan.clone())
+            .expect("a plan");
+        assert!(!plan.fits(), "T1 has nowhere to go");
+        harness.release(holding_first_at(1, 0));
+        assert!(harness.edits.is_empty(), "{:?}", harness.edits);
+        assert_eq!(harness.targets(), before);
+        assert!(harness.start.arrange.flight.is_some(), "it flies home");
+        let footer = harness.start.arrange.footer.as_ref().expect("and Start says why");
+        assert!(!footer.offers_step, "with nothing to undo");
+    }
+
+    #[test]
+    fn a_move_key_steps_the_focused_tile_by_its_size_making_room_as_a_drop_does() {
+        let mut harness = Harness::new(&page_of(4), true);
+        harness.start.focus = Some(Target::Tile(0));
+        let move_key = StartModifiers {
+            alt: true,
+            shift: true,
+            ..StartModifiers::default()
+        };
+        key(&mut harness, StartKey::Right, move_key);
+        assert!(
+            matches!(
+                harness.edits.last(),
+                Some(LayoutEdit::Place {
+                    cell: Some((2, 0)),
+                    ..
+                })
+            ),
+            "{:?}",
+            harness.edits
+        );
+        assert_eq!(cell_of(&harness, "T0"), (2, 0), "a medium steps two cells");
+        assert_eq!(cell_of(&harness, "T1"), (0, 0), "the tile it lands on takes its place");
+        assert_eq!(harness.start.focus, Some(Target::Tile(1)), "the focus follows it");
+        key(&mut harness, StartKey::Up, move_key);
+        assert_eq!(harness.edits.len(), 1, "at the top it stays");
+    }
+
+    #[test]
+    fn a_move_key_on_a_full_page_swaps_the_tile_with_the_one_it_lands_on() {
+        let mut harness = Harness::new(&page_of_sizes(&["large"; 6]), true);
+        harness.start.focus = Some(Target::Tile(0));
+        let move_key = StartModifiers {
+            alt: true,
+            shift: true,
+            ..StartModifiers::default()
+        };
+        key(&mut harness, StartKey::Right, move_key);
+        assert_eq!(cell_of(&harness, "T0"), (4, 0), "{:?}", harness.edits);
+        assert_eq!(cell_of(&harness, "T1"), (0, 0));
+    }
+
+    #[test]
+    fn a_move_key_at_the_right_edge_takes_the_tile_to_the_next_page() {
+        let mut text = page_of_sizes(&["medium"]);
+        text.push_str("[page.p2]\norder = 2\n");
+        text = text.replace("label = T0\n", "label = T0\ncol = 10\nrow = 2\n");
+        let mut harness = Harness::new(&text, true);
+        harness.start.focus = Some(Target::Tile(0));
+        let move_key = StartModifiers {
+            alt: true,
+            shift: true,
+            ..StartModifiers::default()
+        };
+        key(&mut harness, StartKey::Right, move_key);
+        assert!(
+            matches!(
+                harness.edits.last(),
+                Some(LayoutEdit::Place {
+                    page: 1,
+                    cell: Some((0, 2)),
+                    ..
+                })
+            ),
+            "{:?}",
+            harness.edits
+        );
+    }
+
+    #[test]
+    fn a_tile_lifted_out_of_a_folder_of_two_previews_what_the_drop_commits() {
+        let text = "[page.p1]\norder = 1\n\
+            [folder.f]\nparent = page.p1\norder = 1\nsize = wide\ncol = 0\nrow = 0\nname = Box\n\
+            [tile.a]\nparent = folder.f\norder = 1\nsize = medium\ntarget = app:A!App\nlabel = A\n\
+            [tile.b]\nparent = folder.f\norder = 2\nsize = medium\ntarget = app:B!App\nlabel = B\n\
+            [tile.c]\nparent = page.p1\norder = 2\nsize = medium\ntarget = app:C!App\nlabel = C\n\
+            col = 4\nrow = 0\n";
+        let mut harness = Harness::new(text, true);
+        harness.start.open_folder(0);
+        harness.refresh_hits();
+        let slot = harness.start.folder_item_rect(0).expect("the panel shows");
+        let target = holding_first_at(1, 0);
+        let below = point(target.x, 560.0);
+        harness.lift_to(point(slot.left + 44.0, slot.top + 44.0), below);
+        harness.glide(below, target, 6);
+        let preview = harness.start.preview_slots();
+        let cell_shown = |item: Option<usize>| {
+            let slot = preview.iter().find(|slot| slot.item == item);
+            let slot = slot.unwrap_or_else(|| panic!("{item:?} in {preview:?}"));
+            (slot.placed.column, slot.placed.row)
+        };
+        let (ghost, folder, other) = (cell_shown(None), cell_shown(Some(0)), cell_shown(Some(1)));
+        harness.release(target);
+        assert!(!harness.edits.is_empty(), "the drop commits");
+        assert_eq!(cell_of(&harness, "A"), ghost);
+        assert_eq!(cell_of(&harness, "B"), folder, "the folder's last tile where it showed");
+        assert_eq!(cell_of(&harness, "C"), other);
+    }
+
+    #[test]
+    fn a_folder_left_with_a_hidden_tile_previews_staying_as_the_drop_keeps_it() {
+        let text = "[page.p1]\norder = 1\n\
+            [folder.f]\nparent = page.p1\norder = 1\nsize = wide\ncol = 0\nrow = 0\nname = Box\n\
+            [tile.a]\nparent = folder.f\norder = 1\nsize = medium\ntarget = app:A!App\nlabel = A\n\
+            [tile.b]\nparent = folder.f\norder = 2\nsize = medium\ntarget = app:B!App\nlabel = B\n\
+            [tile.h]\nparent = folder.f\norder = 3\nsize = medium\ntarget = config:launcher.gone\n\
+            [tile.c]\nparent = page.p1\norder = 2\nsize = medium\ntarget = app:C!App\nlabel = C\n\
+            col = 4\nrow = 0\n";
+        let mut harness = Harness::new(text, true);
+        harness.start.open_folder(0);
+        harness.refresh_hits();
+        let slot = harness.start.folder_item_rect(0).expect("the panel shows");
+        let target = holding_first_at(3, 1);
+        let below = point(target.x, 560.0);
+        harness.lift_to(point(slot.left + 44.0, slot.top + 44.0), below);
+        harness.glide(below, target, 6);
+        let preview = harness.start.preview_slots();
+        let folder = preview
+            .iter()
+            .find(|slot| slot.item == Some(0))
+            .map(|slot| (slot.placed.column, slot.placed.row, slot.placed.columns))
+            .expect("the folder previewed");
+        harness.release(target);
+        assert!(!harness.edits.is_empty(), "the drop commits");
+        let layout = crate::config::resolve_start_layout(harness.store.start(), &[]);
+        let page = &layout.pages[0];
+        let index = page
+            .items
+            .iter()
+            .position(|item| matches!(item, crate::config::StartItem::Folder { .. }))
+            .expect("the folder stays, holding B and the hidden tile");
+        let cell = page.cells[index];
+        assert_eq!((cell.column, cell.row, cell.columns), folder);
+        assert_eq!(folder.2, 4, "still wide");
+    }
+
+    #[test]
+    fn a_tile_dropped_back_on_its_own_cell_changes_nothing() {
+        let mut harness = Harness::new(&page_of(4), true);
+        harness.lift_to(centre(0), holding_first_at(0, 0));
+        harness.release(holding_first_at(0, 0));
+        assert!(harness.edits.is_empty(), "{:?}", harness.edits);
     }
 
     /// From random places on a page of `sizes`, a pointer that stops reflows
@@ -298,7 +488,7 @@ mod tests {
                     .arrange
                     .drag
                     .as_ref()
-                    .map(|drag| drag.insert_index)
+                    .and_then(|drag| drag.plan.as_ref().map(|plan| plan.anchor))
             };
             let mut last = insertion(&harness);
             let mut changes = 0;
@@ -495,7 +685,7 @@ mod tests {
         harness.release(point(centre(3).x + 36.0, centre(3).y));
         assert!(matches!(
             harness.edits.last(),
-            Some(LayoutEdit::Move { .. })
+            Some(LayoutEdit::Place { .. })
         ));
         assert!(matches!(
             harness

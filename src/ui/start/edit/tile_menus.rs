@@ -117,10 +117,10 @@ impl Start {
         else {
             return Vec::new();
         };
-        let out = LayoutEdit::Move {
+        let out = LayoutEdit::Place {
             item: address.clone(),
             page: self.page,
-            index: open.index + 1,
+            cell: None,
         };
         let mut rows = vec![
             MenuRow::new(

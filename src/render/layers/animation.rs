@@ -75,6 +75,39 @@ pub(super) fn pulse_animation(
     build(device, &pulse_curve(rest, peak, period, cycles))
 }
 
+/// A spin: still until `delay`, then a full turn in degrees every `period`,
+/// `turns` times, ending unturned.
+pub(super) fn spin_animation(
+    device: &IDCompositionDevice,
+    period: Duration,
+    turns: u32,
+    delay: Duration,
+) -> Result<IDCompositionAnimation, Error> {
+    let period = period.as_secs_f64().max(f64::EPSILON);
+    let delay = delay.as_secs_f64();
+    let degrees_per_second = (360.0 / period) as f32;
+    // SAFETY: as in `build`; the repeat covers the one turn before it, and
+    // `End` stops it.
+    unsafe {
+        let animation = device.CreateAnimation().map_err(draw_error)?;
+        if delay > 0.0 {
+            animation
+                .AddCubic(0.0, 0.0, 0.0, 0.0, 0.0)
+                .map_err(draw_error)?;
+        }
+        animation
+            .AddCubic(delay, 0.0, degrees_per_second, 0.0, 0.0)
+            .map_err(draw_error)?;
+        animation
+            .AddRepeat(delay + period, period)
+            .map_err(draw_error)?;
+        animation
+            .End(delay + period * f64::from(turns.max(1)), 0.0)
+            .map_err(draw_error)?;
+        Ok(animation)
+    }
+}
+
 /// A blink: on for `half_period`, off for the next, repeating, then steady on
 /// from `steady_after`. The repeat is bounded by its end.
 pub(super) fn blink_animation(

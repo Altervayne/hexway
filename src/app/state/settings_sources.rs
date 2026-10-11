@@ -139,14 +139,7 @@ impl AppState {
             }
         };
         match read.config {
-            Ok(bytes) if bytes != self.settings.config_file_bytes => {
-                if let Some(config_file) = reload_config_file(bytes.as_deref()) {
-                    self.settings.config_file = config_file;
-                    changed = true;
-                }
-                self.settings.config_file_bytes = bytes;
-            }
-            Ok(_) => {}
+            Ok(bytes) => changed |= self.take_config_bytes(bytes),
             Err(error) => eprintln!(
                 "hexway: config.ini could not be read after a change ({error}); keeping the \
                  last good config.ini"
@@ -161,5 +154,20 @@ impl AppState {
         if changed {
             self.apply_settings_change();
         }
+    }
+
+    /// Take `bytes` as `config.ini` when they differ from the last read;
+    /// whether its model changed.
+    pub(super) fn take_config_bytes(&mut self, bytes: Option<Vec<u8>>) -> bool {
+        if bytes == self.settings.config_file_bytes {
+            return false;
+        }
+        let mut changed = false;
+        if let Some(config_file) = reload_config_file(bytes.as_deref()) {
+            self.settings.config_file = config_file;
+            changed = true;
+        }
+        self.settings.config_file_bytes = bytes;
+        changed
     }
 }

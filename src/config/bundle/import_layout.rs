@@ -2,9 +2,10 @@
 //! still showing its first tiles written first as it shows, and an app or
 //! path the person's Start already shows is not pinned twice. In place of
 //! the person's, every page, folder and tile goes but a `config.ini`
-//! launcher's locked tile, which moves to the end of the first page the file
-//! brings, and the Quickbar and the layout lock become the file's, each
-//! Quickbar entry naming what the import mapped it to or left out.
+//! launcher's locked tile, which moves to the first free cell of the first
+//! page the file brings, and the Quickbar and the layout lock become the
+//! file's, each Quickbar entry naming what the import mapped it to or left
+//! out.
 
 // -- Std Imports --
 use std::collections::HashSet;
@@ -41,7 +42,8 @@ pub(super) fn plan_layout(
     } else {
         shown_targets(&shown)
     };
-    let mut locked: Vec<String> = Vec::new();
+    // Each locked tile, and the cell keys it holds from the page it leaves.
+    let mut locked: Vec<(String, Vec<String>)> = Vec::new();
     if replacing {
         let records = store.record_keys(&|name| {
             let lower = name.to_ascii_lowercase();
@@ -57,11 +59,28 @@ pub(super) fn plan_layout(
                         .is_some_and(|head| head.eq_ignore_ascii_case("config:"))
             });
             if launcher && section.starts_with("tile.") {
-                locked.push(section);
-            } else {
-                plan.operations
-                    .push(StoreOperation::RemoveRecord { section });
+                let cell_keys = keys
+                    .iter()
+                    .map(|(key, _)| key.to_ascii_lowercase())
+                    .filter(|key| key == "col" || key == "row")
+                    .collect();
+                locked.push((section, cell_keys));
+                continue;
             }
+            if section.starts_with("page.") {
+                plan.removes.pages += 1;
+            } else if section.starts_with("tile.") {
+                plan.removes.tiles += 1;
+                if keys.iter().any(|(key, _)| key.eq_ignore_ascii_case("migrated_from")) {
+                    plan.removes.handed_over += 1;
+                }
+            }
+            plan.operations
+                .push(StoreOperation::RemoveRecord { section });
+        }
+        if store.start().shows_seed() {
+            plan.removes.pages += shown.pages.len();
+            plan.removes.tiles += shown.pages.iter().map(|page| page.items.len()).sum::<usize>();
         }
     } else if store.start().shows_seed() {
         plan.operations
@@ -101,7 +120,7 @@ pub(super) fn plan_layout(
     if replacing {
         replace_start_keys(store, document, map, plan);
         if let Some(page) = first_page {
-            for (index, tile) in locked.into_iter().enumerate() {
+            for (index, (tile, cell_keys)) in locked.into_iter().enumerate() {
                 let set = |key: &str, value: String| StoreOperation::SetKey {
                     section: tile.clone(),
                     key: key.to_owned(),
@@ -110,6 +129,13 @@ pub(super) fn plan_layout(
                 plan.operations.push(set("parent", page.clone()));
                 plan.operations
                     .push(set("order", (10_000 + index).to_string()));
+                // On the file's page it takes the first free cell, not its old one.
+                for key in cell_keys {
+                    plan.operations.push(StoreOperation::RemoveKey {
+                        section: tile.clone(),
+                        key,
+                    });
+                }
             }
         }
     }

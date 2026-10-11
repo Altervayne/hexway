@@ -31,11 +31,8 @@ impl Start {
             StartKey::PageDown => self.flip_page(1),
             StartKey::Tab => self.tab(if modifiers.shift { -1 } else { 1 }),
             StartKey::Enter => self.activate_focus(),
-            StartKey::Home => {
-                let first = (self.shown_tiles() > 0).then_some(0);
-                self.focus_tile(first)
-            }
-            StartKey::End => self.focus_tile(self.shown_tiles().checked_sub(1)),
+            StartKey::Home => self.focus_tile(self.drawn_tiles().first().copied()),
+            StartKey::End => self.focus_tile(self.drawn_tiles().last().copied()),
             StartKey::Up | StartKey::Down | StartKey::Left | StartKey::Right => self.arrow(key),
             _ => StartOutcome::unchanged(),
         }
@@ -99,17 +96,27 @@ impl Start {
             .map_or(&[], |page| page.items.as_slice())
     }
 
-    /// How many of the current page's tiles are drawn. The flow only moves
-    /// forward, so they are the page's first ones.
-    pub(super) fn shown_tiles(&self) -> usize {
+    /// The cell each of the current page's items sits at.
+    pub(super) fn current_cells(&self) -> &[crate::config::CellPlacement] {
+        self.layout
+            .pages
+            .get(self.page)
+            .map_or(&[], |page| page.cells.as_slice())
+    }
+
+    /// The current page's drawn tiles, by index, in reading order: row by
+    /// row, wherever their records list them. Only these take the focus.
+    pub(super) fn drawn_tiles(&self) -> Vec<usize> {
         let Some(page) = self.layout.pages.get(self.page) else {
-            return 0;
+            return Vec::new();
         };
         let body = StartGeometry::of(self.size).body;
-        placements(page)
-            .into_iter()
-            .take_while(|placed| is_shown(*placed, body))
-            .count()
+        let placed = placements(page);
+        let mut drawn: Vec<usize> = (0..placed.len())
+            .filter(|index| is_shown(placed[*index], body))
+            .collect();
+        drawn.sort_by_key(|index| (placed[*index].row, placed[*index].column));
+        drawn
     }
 
     fn focus_tile(&mut self, index: Option<usize>) -> StartOutcome {
@@ -126,7 +133,7 @@ impl Start {
     pub(super) fn neighbour(&self, current: usize, key: StartKey) -> Option<usize> {
         let page = self.layout.pages.get(self.page)?;
         let placed = placements(page);
-        let shown = self.shown_tiles();
+        let drawn = self.drawn_tiles();
         let center = |index: usize| {
             let p = placed[index];
             (
@@ -135,7 +142,8 @@ impl Start {
             )
         };
         let (x, y) = center(current);
-        (0..shown)
+        drawn
+            .into_iter()
             .filter(|index| *index != current)
             .filter_map(|index| {
                 let (cx, cy) = center(index);
@@ -156,9 +164,10 @@ impl Start {
     fn arrow(&mut self, key: StartKey) -> StartOutcome {
         let Some(Target::Tile(current)) = self.focus else {
             return match key {
-                StartKey::Down | StartKey::Right if self.shown_tiles() > 0 => {
-                    self.focus_tile(Some(0))
-                }
+                StartKey::Down | StartKey::Right => match self.drawn_tiles().first() {
+                    Some(first) => self.focus_tile(Some(*first)),
+                    None => StartOutcome::unchanged(),
+                },
                 _ => StartOutcome::unchanged(),
             };
         };
@@ -187,7 +196,7 @@ impl Start {
         let forward = page > self.page;
         self.page = page;
         if matches!(self.focus, Some(Target::Tile(_) | Target::FolderItem(_))) {
-            self.focus = Some(Target::Tile(0)).filter(|_| !self.current_items().is_empty());
+            self.focus = self.drawn_tiles().first().map(|first| Target::Tile(*first));
         }
         self.hover = None;
         self.arrange.folder = None;
@@ -202,7 +211,7 @@ impl Start {
         if self.band_shown() < self.band_chips().len() {
             order.push(Target::ChipMore);
         }
-        order.extend((0..self.shown_tiles()).map(Target::Tile));
+        order.extend(self.drawn_tiles().into_iter().map(Target::Tile));
         if self.page_count() > 1 {
             order.extend((0..self.page_count()).map(Target::PageDot));
         }
@@ -231,6 +240,9 @@ impl Start {
     /// Activate the focused control.
     fn activate_focus(&mut self) -> StartOutcome {
         match self.focus {
+            Some(Target::Tile(index)) if !self.drawn_tiles().contains(&index) => {
+                StartOutcome::unchanged()
+            }
             Some(target) => self.activate_target(target, Instant::now()),
             None => StartOutcome::unchanged(),
         }

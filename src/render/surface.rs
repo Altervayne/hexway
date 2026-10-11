@@ -225,6 +225,16 @@ impl WindowSurface {
             frame,
             &mut |key, context| painter.paint_layer(key, context),
         )?;
+        if let Some(settled) = painter.settled_scene() {
+            self.layers.apply(
+                render_device,
+                &self.root,
+                &self.base,
+                &settled,
+                frame,
+                &mut |key, context| painter.paint_layer(key, context),
+            )?;
+        }
         self.commit()
     }
 

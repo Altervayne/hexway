@@ -10,16 +10,20 @@
 mod appearance;
 mod arrange;
 mod asks_anyway;
+mod cell_report;
 mod command;
 mod default_name;
 mod editor;
 mod empty_start;
 mod executable;
 mod flow;
+mod grid;
+mod grid_pages;
 mod hotkey;
 mod icon;
 mod layout;
 mod layout_records;
+mod layout_slots;
 mod names;
 mod placement;
 mod problem;
@@ -69,9 +73,11 @@ pub use editor::{
 pub(crate) use default_name::test_folder_name;
 pub use command::{CommandLine, CommandRecord};
 pub use flow::{CellPlacement, GRID_COLUMNS, GRID_ROWS, flow_cells};
+pub use grid::{Anchor, at as cell_at, first_free, inside as on_grid, kept_inside, make_room};
 pub use hotkey::{ChordConcern, HotkeyChord, HotkeyKey, HotkeySetting};
 pub use layout::{
-    StartItem, StartLayout, StartPage, StartTile, launcher_named, resolve_start_layout,
+    LayoutNotice, StartItem, StartLayout, StartPage, StartTile, launcher_named,
+    resolve_start_layout,
 };
 pub(in crate::config) use layout_records::{read_order, report_known_keys as report_record_keys};
 pub(in crate::config) use names::is_id as is_record_id;
@@ -235,6 +241,7 @@ pub(in crate::config) fn read_start_records(
 
     settle_routines(&mut records, steps, broken_steps, &mut sink);
     report_orphans(&records, &mut sink);
+    cell_report::report_cell_clashes(&records, &mut sink);
     records
 }
 

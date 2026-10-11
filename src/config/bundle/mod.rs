@@ -8,6 +8,8 @@
 // Submodules.
 mod base64;
 #[cfg(test)]
+mod bundle_cells_tests;
+#[cfg(test)]
 mod bundle_export_tests;
 #[cfg(test)]
 mod bundle_garbage_tests;

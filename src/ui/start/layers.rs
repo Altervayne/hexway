@@ -187,7 +187,20 @@ impl Start {
                     .with_motion(motion),
             );
         }
+        let shown = self.spinner_hosts();
+        self.motion.loading.place(&mut layers, &shown);
         LayerScene { layers }
+    }
+
+    /// Which drawers' waiting icons get spinners: the base, the page showing
+    /// on Home, and the folder's panel.
+    pub(super) fn spinner_hosts(&self) -> impl Fn(Option<LayerKey>, LogicalRect) -> bool + use<> {
+        let page = PAGE_KEYS[self.motion.page_slot];
+        let home = !self.in_results();
+        move |host, _| match host {
+            Some(key) if PAGE_KEYS.contains(&key) => home && key == page,
+            _ => true,
+        }
     }
 
     /// The veil for the hovered control, if it takes one.

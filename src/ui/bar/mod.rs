@@ -46,6 +46,7 @@ use std::rc::Rc;
 use crate::config::BarModule;
 use crate::locale::Catalog;
 use crate::render::LogicalSize;
+use crate::ui::glyphs::LoadingBoxes;
 use crate::ui::widget::Widget;
 use crate::ui::widgets::{
     Clock, ClockReading, StartButton, Telemetry, TelemetryCells, clock_lines,
@@ -116,6 +117,8 @@ pub struct Bar {
     /// Windows that want attention with no button on any bar: the count on
     /// the Start button's mark.
     start_attention: Rc<Cell<usize>>,
+    /// The window buttons' icons on their way, and their spinners.
+    loading: LoadingBoxes,
 }
 
 fn zone_index(zone: Zone) -> usize {
@@ -184,6 +187,7 @@ impl Bar {
             list_layers: list_layers::ListLayers::default(),
             drag: button_drag::ButtonDrag::default(),
             start_attention,
+            loading: LoadingBoxes::default(),
         }
     }
 

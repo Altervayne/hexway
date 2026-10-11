@@ -1,5 +1,7 @@
 //! The page layer: the tiles as the page shows them now (during a drag, the
-//! other tiles with the ghost at the insertion), the merge ring and its live
+//! other tiles where the drop pushes them, each outlined in the accent, and
+//! the ghost at the cell the tile snaps to, outlined in the critical colour
+//! when the page has no room for the drop), the merge ring and its live
 //! preview over the tile a release would merge with, and the empty page.
 //! The tiles of a reflow under way are left to their own layers.
 
@@ -55,7 +57,10 @@ impl Start {
                 }
                 let Some(index) = slot.item else {
                     if drag.is_some_and(|drag| drag.target == DragTarget::Page) {
-                        self.draw_ghost(context, palette, bounds, slot.size)?;
+                        let fits = drag
+                            .and_then(|drag| drag.plan.as_ref())
+                            .is_none_or(|plan| plan.fits());
+                        self.draw_ghost(context, palette, bounds, slot.size, fits)?;
                     }
                     continue;
                 };
@@ -73,6 +78,9 @@ impl Start {
                     continue;
                 }
                 self.draw_item(context, palette, item, bounds, Target::Tile(index))?;
+                if slot.pushed {
+                    context.outline_shape(&self.tile_shape(bounds, slot.size), palette.accent)?;
+                }
                 if self.arrange.editing && drag.is_none() {
                     self.draw_edit_marks(context, palette, item, bounds, index)?;
                 }
@@ -82,15 +90,20 @@ impl Start {
         self.draw_edge_zones(context, palette, body)
     }
 
-    /// The ghost: where the lifted tile lands, in its size.
+    /// The ghost: where the lifted tile lands, in its size; in the critical
+    /// colour, with no wash, where the page has no room for the drop.
     fn draw_ghost(
         &self,
         context: &mut RenderContext<'_>,
         palette: &Palette,
         bounds: LogicalRect,
         size: TileSize,
+        fits: bool,
     ) -> Result<(), RenderError> {
         let shape = self.tile_shape(bounds, size);
+        if !fits {
+            return context.stroke_shape(&shape, 2.0, palette.status_critical);
+        }
         context.fill_shape(&shape, Fill::Solid(palette.accent_wash))?;
         context.outline_shape(&shape, palette.accent)
     }

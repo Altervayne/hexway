@@ -4,11 +4,7 @@
 //! large tile leaves stays a hole, and reading order is keyboard order is saved
 //! order. With only even footprints on a page this is, cell for cell, the same
 //! flow on a grid twice as coarse, six units across, which the parity test
-//! holds. Drawing maps the cells to DIPs; the edits use the same function to
-//! tell whether a page overflows.
-
-// -- Crate Imports --
-use super::size::TileSize;
+//! holds. A page whose records name no cell shows in this flow (`grid`).
 
 /// The compact grid: 12 columns of cells by 8 rows.
 pub const GRID_COLUMNS: u32 = 12;
@@ -21,13 +17,6 @@ pub struct CellPlacement {
     pub row: u32,
     pub columns: u32,
     pub rows: u32,
-}
-
-impl CellPlacement {
-    /// Whether any of the tile's cells fall below the grid's last row.
-    pub fn overflows(self, rows: u32) -> bool {
-        self.row + self.rows > rows
-    }
 }
 
 /// Place footprints of `(columns, rows)` cells on a grid `columns` wide, in
@@ -84,22 +73,13 @@ pub fn flow_cells(footprints: &[(u32, u32)], columns: u32) -> Vec<CellPlacement>
         .collect()
 }
 
-/// Whether tiles of `sizes`, in order, all fit on the compact grid.
-pub fn page_fits(sizes: impl Iterator<Item = TileSize>) -> bool {
-    let footprints: Vec<(u32, u32)> = sizes.map(TileSize::cells).collect();
-    flow_cells(&footprints, GRID_COLUMNS)
-        .iter()
-        .all(|placed| !placed.overflows(GRID_ROWS))
-}
-
 // #########
 // # Tests #
 // #########
 
 #[cfg(test)]
 mod tests {
-    use super::{flow_cells, page_fits};
-    use crate::config::start::size::TileSize;
+    use super::flow_cells;
 
     /// The flow on a grid twice as coarse, written as directly as it reads: a
     /// tile goes at the first free place from the cursor on, and a tile that
@@ -202,15 +182,5 @@ mod tests {
         assert_eq!((placed[1].column, placed[1].row), (4, 0));
         assert_eq!((placed[2].column, placed[2].row), (6, 0));
         assert_eq!((placed[3].column, placed[3].row), (7, 0));
-    }
-
-    #[test]
-    fn a_page_fits_until_a_tile_falls_below_the_last_row() {
-        let mediums = |count| std::iter::repeat_n(TileSize::Medium, count);
-        // Six mediums across, four rows of them: twenty-four fill the grid.
-        assert!(page_fits(mediums(24)));
-        assert!(!page_fits(mediums(25)));
-        assert!(page_fits(std::iter::repeat_n(TileSize::Large, 6)));
-        assert!(!page_fits(std::iter::repeat_n(TileSize::Large, 7)));
     }
 }

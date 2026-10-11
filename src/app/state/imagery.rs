@@ -3,8 +3,9 @@
 //! no request is out for goes to the worker, first from the shell's cache and
 //! then, if that misses, extracted. The pixels upload on the UI thread. The
 //! first page's icons keep a copy in memory, so a rebuilt device shows them
-//! at once; everything else is asked for again as it is wanted. A source the
-//! shell cannot give an icon for keeps its initial. A tile's own picture goes
+//! at once; everything else is asked for again as it is wanted. An icon on
+//! its way shows as loading; a source the shell cannot give an icon for is
+//! marked on the device and keeps its initial. A tile's own picture goes
 //! the same way, decoded for its exact box; one that cannot be read leaves
 //! the tile its automatic look.
 
@@ -13,25 +14,16 @@ use std::time::{Duration, Instant};
 
 // -- Crate Imports --
 use super::AppState;
-use super::imagery_work::{ImageryJob, ImageryOutcome, ImageryResult, ImageryWork, serve, work_of};
-use crate::app::request_worker::{
-    OutcomeQueue, RequestWorker, ServeOrder, outcome_queue, take_outcomes,
-};
+use super::imagery_work::{ImageryJob, ImageryOutcome, ImageryResult, ImageryWork, work_of};
+use crate::app::request_worker::take_outcomes;
 use crate::config::resolve_start_layout;
-use crate::error::Error;
-use crate::platform::{IconPass, IconResult, ImagePixels, SystemEvent};
+use crate::platform::{IconPass, IconResult, ImagePixels};
 use crate::render::DpiScale;
 use crate::ui::{IconRequest, page_icon_requests};
 
 /// How long a source the shell had no icon for keeps its initial before the
 /// icon is asked for again: a drive may come back, an app may be repaired.
 const UNAVAILABLE_RETRY: Duration = Duration::from_secs(60);
-
-/// The imagery worker and the queue it answers through.
-pub(in crate::app) struct ImageryWorker {
-    pub(in crate::app) worker: RequestWorker<ImageryJob>,
-    pub(in crate::app) outcomes: OutcomeQueue<ImageryOutcome>,
-}
 
 /// What the UI thread tracks of icons.
 #[derive(Default)]
@@ -46,26 +38,6 @@ pub(super) struct IconState {
 }
 
 impl AppState {
-    /// Start the imagery worker.
-    pub(super) fn spawn_imagery_worker(&mut self) -> Result<(), Error> {
-        let outcomes = outcome_queue();
-        let poster = self.host.handle().worker_poster();
-        let worker = RequestWorker::spawn(
-            "imagery",
-            ServeOrder::NewestFirst,
-            std::sync::Arc::clone(&outcomes),
-            move || {
-                if let Err(error) = poster.post_signal(SystemEvent::WorkResultsReady) {
-                    eprintln!("hexway: an icon could not be reported: {error}");
-                }
-            },
-            serve,
-        )
-        .map_err(crate::app::Error::from)?;
-        self.workers.imagery = Some(ImageryWorker { worker, outcomes });
-        Ok(())
-    }
-
     /// Ask for every icon Start's view wants that the device lacks.
     pub(super) fn request_wanted_icons(&mut self) {
         if !self.start.visible || self.render_device_lost {
@@ -104,6 +76,7 @@ impl AppState {
                 self.runs.images_folder.as_ref(),
                 &window_of,
             ) else {
+                self.render_device.mark_image_failed(request.key);
                 continue;
             };
             let job = ImageryJob {
@@ -139,8 +112,8 @@ impl AppState {
             return;
         };
         let outcomes = take_outcomes(&imagery.outcomes);
-        let mut uploaded = false;
-        let mut uploaded_for_bars = false;
+        let mut settled = false;
+        let mut settled_for_bars = false;
         let mut failure = None;
         let mut again = Vec::new();
         for ImageryOutcome { job, result } in outcomes {
@@ -161,12 +134,12 @@ impl AppState {
                         failure = Some(error);
                         continue;
                     }
-                    uploaded_for_bars |= self.windows.bar_icon_keys.contains(&job.key);
+                    settled_for_bars |= self.windows.bar_icon_keys.contains(&job.key);
                     if self.icons.first_page.contains(&job.key) {
                         self.icons.kept.retain(|(key, _)| *key != job.key);
                         self.icons.kept.push((job.key, pixels));
                     }
-                    uploaded = true;
+                    settled = true;
                 }
                 IconResult::NotCached => {
                     if let ImageryWork::Icon { source, pixels, .. } = job.work {
@@ -181,6 +154,9 @@ impl AppState {
                 IconResult::Unavailable => {
                     self.icons.unavailable.retain(|(key, _)| *key != job.key);
                     self.icons.unavailable.push((job.key, Instant::now()));
+                    self.render_device.mark_image_failed(job.key);
+                    settled_for_bars |= self.windows.bar_icon_keys.contains(&job.key);
+                    settled = true;
                 }
             }
         }
@@ -198,7 +174,7 @@ impl AppState {
         if let Some(error) = failure {
             self.note_render_failure("icon upload failed", &error);
         }
-        if uploaded_for_bars {
+        if settled_for_bars {
             for bar in &self.bars {
                 bar.handle.invalidate_all();
             }
@@ -206,7 +182,7 @@ impl AppState {
                 self.flyout.handle.invalidate_all();
             }
         }
-        if uploaded && self.start.visible {
+        if settled && self.start.visible {
             self.start.start.icons_arrived();
             self.start.handle.invalidate_all();
         }
@@ -216,12 +192,16 @@ impl AppState {
     /// now.
     pub(super) fn forget_unavailable_icons(&mut self) {
         self.icons.unavailable.clear();
+        self.render_device.forget_failed_images();
     }
 
     /// A new device holds no image: put the first page's back, and let every
     /// other icon be asked for again.
     pub(super) fn restore_icons(&mut self) {
         self.icons.in_flight.clear();
+        for (key, _) in &self.icons.unavailable {
+            self.render_device.mark_image_failed(*key);
+        }
         for (key, pixels) in &self.icons.kept {
             if let Err(error) = self.render_device.upload_image(*key, pixels) {
                 eprintln!("hexway: an icon could not be restored: {error}");

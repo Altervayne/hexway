@@ -1,8 +1,9 @@
 //! The pointer's side of arranging: a primary press on a tile, a folder's
 //! tile or a size handle arms; 8 DIP of movement lifts it into a drag; the
 //! drag follows every move and wakes on its deadlines; the release ends it as
-//! one layout edit, or sends the tile home. A capture lost mid-drag (Alt+Tab,
-//! an elevation prompt, a display change) cancels like Esc does.
+//! one layout edit, or sends the tile home, saying why when the page had no
+//! room for it. A capture lost mid-drag (Alt+Tab, an elevation prompt, a
+//! display change) cancels like Esc does.
 
 // -- Std Imports --
 use std::time::Instant;
@@ -10,6 +11,7 @@ use std::time::Instant;
 // -- Crate Imports --
 use super::drag::{DragDrop, DragSession, DragSource, FLIGHT, LIFT_DISTANCE, Press, PressTarget};
 use super::edit::Flight;
+use super::start_copy::NO_ROOM;
 use super::{Start, StartAction, StartOutcome, Target};
 use crate::config::{ItemAddress, LayoutEdit, StartItem, TileSize};
 use crate::render::LogicalPoint;
@@ -63,10 +65,11 @@ impl Start {
             }
             self.lift(press, position)?;
         }
+        let before = self.item_places();
         let mut session = self.arrange.drag.take()?;
         let effects = session.update(&self.drag_frame(), position, now);
         self.arrange.drag = Some(session);
-        self.apply_drag_effects(effects, now);
+        self.apply_drag_effects(effects, &before, now);
         self.motion.page_changed_in_place();
         Some(StartOutcome {
             redraw: true,
@@ -112,9 +115,8 @@ impl Start {
                 )
             }
         };
-        let count = self.current_items().len();
         self.arrange.drag = Some(DragSession::begin(
-            source, address, is_folder, size, origin, position, count,
+            source, address, is_folder, size, origin, position,
         ));
         self.arrange.menu = None;
         self.pressed = None;
@@ -149,7 +151,17 @@ impl Start {
                 self.cancel_drag(now);
                 return Some(StartOutcome::redraw(true));
             }
-            DragDrop::Move { page, index } => Some(LayoutEdit::Move { item, page, index }),
+            DragDrop::Refused => {
+                self.arrange.drag = Some(session);
+                self.cancel_drag(now);
+                self.say(self.text(NO_ROOM).to_owned(), now);
+                return Some(StartOutcome::redraw(true));
+            }
+            DragDrop::Place { page, cell } => Some(LayoutEdit::Place {
+                item,
+                page,
+                cell: Some(cell),
+            }),
             DragDrop::IntoFolder { folder, index } => Some(LayoutEdit::MoveIntoFolder {
                 item,
                 folder: address(folder),

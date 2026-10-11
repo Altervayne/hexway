@@ -73,6 +73,19 @@ pub(in crate::ui) fn bare_target(keys: &RecordKeys) -> String {
     target.to_owned()
 }
 
+/// Whether typed `text` has the shape of a path or a link rather than part
+/// of an app's name: a drive (`C:`), a share (`\\server`), a scheme
+/// (`https://`), or a start in `.`, `~` or `%`. A slash alone is not one: an
+/// app's name may hold it.
+pub(in crate::ui) fn names_a_path(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    let drive = bytes.first().is_some_and(u8::is_ascii_alphabetic) && bytes.get(1) == Some(&b':');
+    let scheme = text.split_once("://").is_some_and(|(scheme, _)| {
+        !scheme.is_empty() && scheme.bytes().all(|byte| byte.is_ascii_alphabetic())
+    });
+    drive || scheme || text.starts_with("\\\\") || text.starts_with(['.', '~', '%'])
+}
+
 /// A typed path or link as a target: a link when it names a scheme of the
 /// web, else a path.
 pub(in crate::ui) fn typed_target(text: &str) -> String {
@@ -90,7 +103,7 @@ pub(in crate::ui) fn typed_target(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{StepKind, bare_target, step_kind, typed_target};
+    use super::{StepKind, bare_target, names_a_path, step_kind, typed_target};
     use crate::config::RecordKeys;
 
     fn keys(pairs: &[(&str, &str)]) -> RecordKeys {
@@ -134,5 +147,24 @@ mod tests {
         assert_eq!(typed_target("https://a.b"), "url:https://a.b");
         assert_eq!(typed_target("F:\\Dev"), "path:F:\\Dev");
         assert_eq!(bare_target(&keys(&[("target", "PATH:F:\\Dev")])), "F:\\Dev");
+    }
+
+    #[test]
+    fn only_the_shape_of_a_path_or_a_link_names_one() {
+        let paths = [
+            "F:\\Dev\\a.exe",
+            "F:",
+            "https://a.b",
+            "\\\\server\\share",
+            ".\\tools\\a.exe",
+            "~/notes.txt",
+            "%APPDATA%\\Hexway",
+        ];
+        for path in paths {
+            assert!(names_a_path(path), "{path}");
+        }
+        for name in ["Mail", "Visual Studio Code", "C", "Mail: Inbox", "AC/DC", "1: Notes"] {
+            assert!(!names_a_path(name), "{name}");
+        }
     }
 }

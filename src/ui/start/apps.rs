@@ -138,15 +138,16 @@ mod tests {
     fn an_app_tile_without_its_own_label_shows_the_app_name() {
         let calculator = "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App";
         let mut layout = StartLayout {
-            pages: vec![StartPage {
-                name: None,
-                items: vec![
+            pages: vec![StartPage::flowing(
+                None,
+                vec![
                     app_tile("WindowsCalculator", calculator, true),
                     app_tile("Sums", calculator, false),
                     app_tile("Paint", "Microsoft.Paint_8wekyb3d8bbwe!App", true),
                 ],
-                record: None,
-            }],
+                None,
+            )],
+            ..StartLayout::default()
         };
         let apps = AppList {
             apps: vec![StartApp {

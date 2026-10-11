@@ -7,7 +7,7 @@
 // -- Crate Imports --
 use super::model::EditorModel;
 use super::rows::{EditorRow, Field, field_label};
-use super::step_kind::{StepKind, step_kind, typed_target};
+use super::step_kind::{StepKind, names_a_path, step_kind, typed_target};
 use super::values::{FAILURES, SHOWS, STATES, TIMEOUTS, WAITS, editor_toggled, keys_of};
 use super::words::open_name;
 use crate::config::{RecordEdit, split_arguments};
@@ -78,6 +78,7 @@ pub(in crate::ui) fn text_change(
             });
             vec![set("target", value)]
         }
+        Field::App if names_a_path(text) => vec![set("target", Some(typed_target(text)))],
         Field::Program => vec![set("program", filled)],
         Field::Folder => vec![set("folder", filled)],
         Field::Query => vec![set("query", filled)],
@@ -201,6 +202,22 @@ pub(in crate::ui) fn choice_change(
         _ => return None,
     };
     keys_change(model, id, changed, label, catalog)
+}
+
+/// The change picking the app `parsing_name` makes: the step or command
+/// opens that app.
+pub(in crate::ui) fn app_change(
+    model: &EditorModel,
+    id: RowId,
+    parsing_name: &str,
+    catalog: &Catalog,
+) -> Option<Change> {
+    let target = format!("app:{parsing_name}");
+    if keys_of(model, id)?.value("target") == Some(target.as_str()) {
+        return None;
+    }
+    let keys = vec![set("target", Some(target))];
+    keys_change(model, id, keys, field_label(Field::App), catalog)
 }
 
 /// The change leaving a step's window where the app puts it.

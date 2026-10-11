@@ -228,8 +228,12 @@ pub(super) fn merging_icon_side(size: crate::config::TileSize) -> f32 {
     (width.min(height) / 4.0).round().max(12.0)
 }
 
-/// A page's placements, in its items' order.
+/// A page's placements, in its items' order: the cells the layout gives
+/// them, or the ordered flow for a page made without its cells.
 pub(super) fn placements(page: &StartPage) -> Vec<Placed> {
+    if page.cells.len() == page.items.len() {
+        return page.cells.iter().copied().map(Placed::from).collect();
+    }
     flow(
         &footprints(page.items.iter().map(StartItem::size)),
         super::flow::COLUMNS,

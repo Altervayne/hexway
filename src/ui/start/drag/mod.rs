@@ -3,13 +3,13 @@
 //! handle; 8 DIP of movement lifts it; a pen or a finger held still for
 //! 600 ms enters edit mode instead, and a slow mouse click is still a click.
 //! While lifted, where the pointer is decides what a release does (`aim`):
-//! only a tile's outer quarters insert and its middle half merges, an
-//! insertion waits for 150 ms of stillness, and for 400 ms after a reflow
-//! targets are hit against the places the eye was following. Dwells (a
-//! folder's merge, its spring-open, a page flip at the edge or on a page dot)
-//! measure stillness against deadlines the caller wakes Start for. Every way a
-//! drag ends other than a drop on the grid sends the tile home, and nothing
-//! but an explicit unpin ever removes one.
+//! on the grid the tile snaps to the nearest cell and the drop is planned
+//! there, the tiles it covers pushed to their nearest free cells, or refused
+//! when one has nowhere to go; in edit mode a tile's middle half merges
+//! instead. Dwells (a folder's merge, its spring-open, a page flip at the
+//! edge or on a page dot) measure stillness against deadlines the caller
+//! wakes Start for. Every way a drag ends other than a drop on the grid sends
+//! the tile home, and nothing but an explicit unpin ever removes one.
 
 // Submodules.
 mod aim;
@@ -25,10 +25,9 @@ mod session;
 use std::time::{Duration, Instant};
 
 // -- Crate Imports --
-use crate::config::{ItemAddress, StartItem, TileSize};
+use crate::config::{Anchor, CellPlacement, ItemAddress, StartItem, TileSize};
 use crate::render::{LogicalPoint, LogicalRect, LogicalSize};
 
-pub(in crate::ui::start) use aim::on_grid;
 pub(super) use session::DragDrop;
 
 /// Movement that lifts a pressed tile.
@@ -45,10 +44,6 @@ const EDGE_DWELL: Duration = Duration::from_millis(600);
 const DOT_DWELL: Duration = Duration::from_millis(400);
 /// How far beside Start the edge zones reach.
 pub(super) const EDGE_ZONE: f32 = 24.0;
-/// Stillness before an insertion reflows the page.
-const SETTLE: Duration = Duration::from_millis(150);
-/// How long targets hit against the places before a reflow.
-const AIM_MEMORY: Duration = Duration::from_millis(400);
 /// Movement that still counts as still.
 const STILL_DISTANCE: f32 = 4.0;
 /// The flight home after a cancel.
@@ -117,8 +112,9 @@ pub(super) struct DragFrame<'a> {
     pub(super) size: LogicalSize,
     /// The grid's area: its cells start at its top-left.
     pub(super) body: LogicalRect,
-    /// The current page's items.
+    /// The current page's items, and the cell each sits at.
     pub(super) items: &'a [StartItem],
+    pub(super) cells: &'a [CellPlacement],
     pub(super) page: usize,
     pub(super) page_count: usize,
     pub(super) edit: bool,
@@ -172,40 +168,35 @@ pub(super) struct Dwell {
     pub(super) anchor: Option<LogicalPoint>,
 }
 
-/// An insertion waiting for the pointer to rest.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) struct Pending {
-    pub(super) index: usize,
-    pub(super) point: LogicalPoint,
-    pub(super) since: Instant,
+/// Where a drop on the page lands: the lifted tile's anchor, and each other
+/// item by its page index at its cell once the tiles the drop covers are
+/// pushed aside, or none when one of them has nowhere to go.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct DropPlan {
+    pub(super) anchor: Anchor,
+    pub(super) cells: Option<Vec<(usize, CellPlacement)>>,
 }
 
-/// A slot of the page as a drag sees it: an item by its page index, or the
-/// ghost (`None`), its box relative to the grid's top-left.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) struct AimSlot {
-    pub(super) item: Option<usize>,
-    pub(super) rect: LogicalRect,
-    pub(super) overflows: bool,
+impl DropPlan {
+    /// Whether the page has room for the drop.
+    pub(super) fn fits(&self) -> bool {
+        self.cells.is_some()
+    }
 }
 
 /// What a page flip a dwell fired asks for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum DragEffect {
-    /// Show `page`; the insertion goes to its end, or to its start.
-    GoToPage { page: usize, at_end: bool },
+    /// Show `page`; the drop is planned again on it.
+    GoToPage(usize),
     /// Add an empty page after the last, then show it.
     AddPage,
     /// Open the folder at this page index, to place the tile precisely.
     OpenFolder(usize),
     /// The pointer left the open folder's panel.
     CloseFolder,
-    /// The insertion moved: the page reflows.
+    /// The drop's plan moved: the tiles it pushes slide to their cells.
     Reflowed,
-    /// The places before the last reflow stopped counting: the merge ring and
-    /// the dwells follow what is under the pointer now, and the insertion
-    /// waits for the pointer to move.
-    MemoryExpired,
 }
 
 /// A lifted tile.
@@ -222,16 +213,15 @@ pub(super) struct DragSession {
     /// Where the pointer holds it, from its top-left.
     pub(super) grab: LogicalPoint,
     pub(super) pointer: LogicalPoint,
-    pub(super) insert_index: usize,
+    /// Where a drop on the page lands now, while the pointer is over the
+    /// grid and not merging.
+    pub(super) plan: Option<DropPlan>,
     pub(super) target: DragTarget,
     pub(super) dwell: Option<Dwell>,
     /// The page index of the tile a release merges with.
     pub(super) merge: Option<usize>,
     /// When the folder being merged with springs open.
     pub(super) spring_at: Option<(Instant, usize)>,
-    pub(super) pending: Option<Pending>,
-    /// The slots before the last reflow, and until when they count.
-    pub(super) aim: Option<(Vec<AimSlot>, Instant)>,
     pub(super) folder_insert: usize,
     /// The page index of the tile under the pointer.
     pub(super) over_tile: Option<usize>,

@@ -87,23 +87,34 @@ impl AppState {
         }
     }
 
-    /// The worker renamed the file back, or could not: once it has, the
+    /// The worker renamed the file back, or could not: once it has, its
+    /// bytes are taken at once rather than when the watch notices, and the
     /// handover's Undo walks its step, while it is still the newest.
-    pub(in crate::app::state) fn on_handed_back(&mut self, moved: Result<(), MoveRefused>) {
+    pub(in crate::app::state) fn on_handed_back(
+        &mut self,
+        moved: Result<Option<Vec<u8>>, MoveRefused>,
+    ) {
         self.settings_app.handover.back_landed(moved.is_ok());
-        if let Err(error) = moved {
-            eprintln!("hexway: config.ini could not be renamed back: {error}");
-            let line = match error {
-                MoveRefused::NameTaken => copy::HANDOVER_BACK_TAKEN,
-                MoveRefused::Failed(_) => copy::HANDOVER_BACK_FAILED,
-            };
-            self.announce_in_settings(Phrase::new(line), None);
-            return;
-        }
+        let bytes = match moved {
+            Ok(bytes) => bytes,
+            Err(error) => {
+                eprintln!("hexway: config.ini could not be renamed back: {error}");
+                let line = match error {
+                    MoveRefused::NameTaken => copy::HANDOVER_BACK_TAKEN,
+                    MoveRefused::Failed(_) => copy::HANDOVER_BACK_FAILED,
+                };
+                self.announce_in_settings(Phrase::new(line), None);
+                return;
+            }
+        };
+        let changed = self.take_config_bytes(bytes);
         let step = self.settings_app.handover.step.as_ref().map(|(id, _)| *id);
         if step.is_some() && self.settings_app.history.newest_undo_id() == step {
             self.walk_settings_history(true);
         } else {
+            if changed {
+                self.apply_settings_change();
+            }
             // config.ini has its name back and wins again; the copies stay.
             self.announce_in_settings(Phrase::new(copy::HANDOVER_BACK_ONLY), None);
         }

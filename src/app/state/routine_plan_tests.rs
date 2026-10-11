@@ -50,7 +50,7 @@ mod tests {
     fn the_ask_says_an_action_by_its_name() {
         let shut_down = Runnable::Action("shut_down".to_owned());
         assert_eq!(
-            ask_line_of(&shut_down, Catalog::english()),
+            ask_line_of(&shut_down, Catalog::english(), &|_| None),
             "Hexway action: Shut down"
         );
     }

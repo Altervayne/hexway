@@ -16,7 +16,7 @@ use super::super::AppState;
 use super::super::routine_plan::ask_line_of;
 use super::PathUse;
 use super::setup_io::{ImportJob, PlanFailed, Planned, SetupIoJob};
-use super::setup_words::{import_counts, left_out_lines, refusal_line};
+use super::setup_words::{import_counts, left_out_lines, refusal_line, removed_counts};
 use crate::config::{BackupPin, ImportMode, ImportPlan, StoreOperation};
 use crate::ui::copy::Phrase;
 use crate::ui::settings_copy as copy;
@@ -32,16 +32,30 @@ pub(in crate::app::state) struct ImportPreviewState {
     confirmed: bool,
 }
 
-/// The export under review, by the parts it takes, and the import shown.
+/// The export under review, by the parts it takes, and the import shown;
+/// one at a time.
 #[derive(Default)]
 pub(in crate::app::state) struct SetupFilesState {
     pub(in crate::app::state) export: Option<Vec<crate::config::BundlePart>>,
     import: Option<ImportPreviewState>,
 }
 
+impl SetupFilesState {
+    /// Close the import's preview, unless it was confirmed and is landing.
+    pub(super) fn close_import(&mut self) {
+        if !self.import.as_ref().is_some_and(|shown| shown.confirmed) {
+            self.import = None;
+        }
+    }
+}
+
 impl AppState {
-    /// "Import...": the Open dialog over Settings, for the file to read.
+    /// "Import...": the export's review closes, and the Open dialog over
+    /// Settings asks for the file to read.
     pub(in crate::app::state) fn import_setup(&mut self) {
+        if self.settings_app.setup_files.export.take().is_some() {
+            self.refresh_settings_window();
+        }
         self.pick_path_for(PathUse::ImportSetup, PathKind::File);
     }
 
@@ -118,13 +132,29 @@ impl AppState {
         }];
         if !plan.runs.is_empty() {
             lines.push(catalog.text(copy::IMPORT_RUNS).to_owned());
-            lines.extend(plan.runs.iter().map(|run| ask_line_of(run, catalog)));
+            let app_name = |name: &str| self.apps.app_name(name);
+            lines.extend(plan.runs.iter().map(|run| ask_line_of(run, catalog, &app_name)));
         }
         lines.extend(left_out_lines(plan, catalog));
+        let replace = shown.mode == ImportMode::ReplacePages;
+        let removes = if replace {
+            removed_counts(plan, catalog)
+        } else {
+            String::new()
+        };
+        if !removes.is_empty() {
+            lines.insert(1, catalog.fill(copy::IMPORT_REMOVES, [&removes]));
+            if plan.removes.handed_over > 0 {
+                let handed_over = copy::IMPORT_REMOVES_HANDED_OVER;
+                let count = plan.removes.handed_over;
+                lines.insert(2, Phrase::counted(handed_over, count).render(catalog));
+            }
+        }
         Some(ImportPreview {
             lines,
-            has_pages: plan.pages > 0 || shown.mode == ImportMode::ReplacePages,
-            replace: shown.mode == ImportMode::ReplacePages,
+            has_pages: plan.pages > 0 || replace,
+            replace,
+            removes,
             can_import,
         })
     }

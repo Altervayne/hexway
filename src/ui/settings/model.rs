@@ -190,6 +190,9 @@ pub struct ImportPreview {
     pub lines: Vec<String>,
     pub has_pages: bool,
     pub replace: bool,
+    /// The person's pages and tiles replacing takes out, worded as a list;
+    /// empty when it takes nothing, and then Import asks no question.
+    pub removes: String,
     /// It brings something: else everything stays out, and only its lines
     /// show, saying why.
     pub can_import: bool,

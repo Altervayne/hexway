@@ -23,7 +23,7 @@ fn held_start() -> Vec<HeldChord> {
     }]
 }
 
-fn import_with(
+pub(super) fn import_with(
     store: &SettingsStore,
     text: &str,
     chords: &[HeldChord],
@@ -39,7 +39,7 @@ fn import_with(
 }
 
 /// Every operation as one line of text, for searching.
-fn written(plan: &ImportPlan) -> String {
+pub(super) fn written(plan: &ImportPlan) -> String {
     plan.operations
         .iter()
         .map(|operation| format!("{operation:?}"))
@@ -47,7 +47,7 @@ fn written(plan: &ImportPlan) -> String {
         .join("\n")
 }
 
-fn applied(store: &SettingsStore, plan: &ImportPlan) -> SettingsStore {
+pub(super) fn applied(store: &SettingsStore, plan: &ImportPlan) -> SettingsStore {
     store
         .with_operations(&plan.operations)
         .expect("it applies")
@@ -229,7 +229,8 @@ fn a_whole_picture_comes_along_and_anything_else_stays_behind() {
 fn replacing_start_keeps_the_locked_tiles_and_maps_the_quickbar() {
     let store = store_from_text(
         "[start]\nband = builtin:lock\n[page.p]\norder = 1\n[tile.mine]\nparent = page.p\norder = 1\ntarget = app:Mail\n\
-         [tile.locked]\nparent = page.p\norder = 2\ntarget = config:launcher.Terminal\n",
+         [tile.locked]\nparent = page.p\norder = 2\ntarget = config:launcher.Terminal\n\
+         [tile.handed]\nparent = page.p\norder = 3\ntarget = path:notes.txt\nmigrated_from = launcher.x\n",
     );
     let text = format!(
         "{HEAD}[start]\nband = builtin:search, routine.r, command.gone\n\
@@ -245,6 +246,10 @@ fn replacing_start_keeps_the_locked_tiles_and_maps_the_quickbar() {
     );
     assert!(names.contains("tile.locked"), "{names}");
     assert_eq!(plan.tiles, 1, "the person's Mail goes, so the file's comes");
+    let removes = (plan.removes.pages, plan.removes.tiles, plan.removes.handed_over);
+    assert_eq!(removes, (1, 2, 1), "the locked tile stays out of the count");
+    let seed = import_with(&store_from_text(""), &text, &[], ImportMode::ReplacePages);
+    assert_eq!((seed.removes.pages, seed.removes.tiles), (1, 3), "the first tiles go too");
     let band = after
         .setting_text(crate::config::SettingKey::StartBand)
         .expect("a band");

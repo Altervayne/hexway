@@ -95,16 +95,19 @@ pub(in crate::ui) fn draft_change(
     ))
 }
 
-/// What the draft's pick at `index` stands for.
-pub(in crate::ui) fn draft_pick(model: &EditorModel, index: usize, filter: &str) -> Option<String> {
+/// What the draft's pick at `index` stands for; for an app, `listed_app`,
+/// the app listed there.
+pub(in crate::ui) fn draft_pick(
+    model: &EditorModel,
+    index: usize,
+    listed_app: Option<String>,
+) -> Option<String> {
     let draft = model
         .view
         .draft
         .or(model.view.kind_change.map(DraftKind::Command))?;
     match draft {
-        DraftKind::OpenApp => super::draw_choices::matching_apps(model, filter)
-            .get(index)
-            .map(|app| app.parsing_name.clone()),
+        DraftKind::OpenApp => listed_app,
         DraftKind::StepCommand => model.commands.get(index).map(|item| item.section.clone()),
         DraftKind::StepAction | DraftKind::Command(2) => model
             .actions

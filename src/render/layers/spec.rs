@@ -64,6 +64,17 @@ pub enum LayerMotion {
         fade: Timing,
         generation: u64,
     },
+    /// Painted only: shows at its resting opacity once `delay` has passed,
+    /// turning about its centre a turn every `period`, `turns` times, then
+    /// rests unturned. With animations off it shows after the same delay and
+    /// holds still.
+    /// Once per `generation`; a layer already turning keeps turning.
+    Spin {
+        period: std::time::Duration,
+        turns: u32,
+        delay: std::time::Duration,
+        generation: u64,
+    },
 }
 
 /// One layer as the window wants it.

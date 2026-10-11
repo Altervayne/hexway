@@ -1,15 +1,18 @@
 //! The fields of a kept record an edit changed: its place (`parent`,
-//! `order`, `size`), its name, and a tile's look. Each is set only where the
-//! record differs, so an untouched record is never rewritten.
+//! `order`, `col` and `row`, `size`), its name, and a tile's look. Each is set
+//! only where the record differs, so an untouched record is never rewritten.
+//! A tile gone into a folder keeps the cell it had on its page, which a
+//! folder's tiles never use, so undoing the step finds the record as it was.
 
 // -- Crate Imports --
 use super::diff::{Place, set};
-use super::tree::{Stored, TileNode};
+use super::tree::{Node, Stored, TileNode};
 use crate::config::settings::StoreOperation;
 use crate::config::start::appearance::APPEARANCE_KEYS;
 use crate::config::start::size::TileSize;
 
-/// Set `parent`, `order` and `size` where the record differs from the place.
+/// Set `parent`, `order`, the cell and `size` where the record differs from
+/// the place.
 pub(super) fn placement_changes(
     section: &str,
     stored: &Stored,
@@ -20,10 +23,13 @@ pub(super) fn placement_changes(
     if !stored.parent.eq_ignore_ascii_case(place.parent) {
         operations.push(set(section, "parent", place.parent.to_owned()));
     }
-    if (place.touched || !stored.parent.eq_ignore_ascii_case(place.parent))
-        && stored.order != Some(place.order)
-    {
-        operations.push(set(section, "order", place.order.to_string()));
+    let moved = place.touched || !stored.parent.eq_ignore_ascii_case(place.parent);
+    if let Some(order) = place.order.filter(|order| moved && stored.order != Some(*order)) {
+        operations.push(set(section, "order", order.to_string()));
+    }
+    if let Some(cell) = place.cell.filter(|cell| moved && stored.cell != Some((cell.column, cell.row))) {
+        operations.push(set(section, "col", cell.column.to_string()));
+        operations.push(set(section, "row", cell.row.to_string()));
     }
     if stored.size != size {
         operations.push(set(section, "size", size.token().to_owned()));
@@ -71,4 +77,31 @@ pub(super) fn appearance_changes(
             }),
         }
     }
+}
+
+/// The order each child of a page is written with: 1..n on a page the edit
+/// touched; on any other, a child keeps its own, and one written for the
+/// first time takes the next after those before it, so it sorts where it
+/// shows, or none after a child that has none.
+pub(super) fn child_orders(children: &[Node], touched: bool) -> Vec<Option<u32>> {
+    if touched {
+        return (1..=children.len() as u32).map(Some).collect();
+    }
+    let mut last = Some(0u32);
+    children
+        .iter()
+        .map(|child| match child.stored() {
+            Some(stored) => {
+                last = match (last, stored.order) {
+                    (Some(held), Some(order)) => Some(held.max(order)),
+                    _ => None,
+                };
+                stored.order
+            }
+            None => {
+                last = last.map(|held| held + 1);
+                last
+            }
+        })
+        .collect()
 }

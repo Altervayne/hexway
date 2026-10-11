@@ -1,7 +1,7 @@
 //! Whether a handover leaves the setup as it was: the settings as they
 //! resolve, `config.ini`'s own locks and launchers aside, and Start's pages,
-//! each tile at its size opening the same thing, a launcher's tile counting
-//! as the path it opens. Names are not compared: a tile written for the first
+//! each tile at its size and its cell opening the same thing, a launcher's
+//! tile counting as the path it opens. Names are not compared: a tile written for the first
 //! time shows its app's name, as after any first edit of Start. A launcher a
 //! handover already copied is left out of the comparison: its locked tile
 //! goes, and its copy already stands on both sides.
@@ -20,24 +20,35 @@ pub fn same_settings(before: &EffectiveSettings, after: &EffectiveSettings) -> b
 /// launchers still to hand over; a launcher's tile not among them counts as
 /// nothing on either side.
 pub fn same_start(before: &StartLayout, launchers: &[LauncherEntry], after: &StartLayout) -> bool {
+    // Each page's items as text, cell first, sorted: the order records sort
+    // in may change, where each item shows must not.
     let shape = |layout: &StartLayout, launchers: &[LauncherEntry]| -> Vec<Vec<String>> {
         layout
             .pages
             .iter()
             .map(|page| {
-                page.items
+                let mut items: Vec<String> = page
+                    .items
                     .iter()
-                    .filter_map(|item| match item {
-                        StartItem::Tile(tile) => tile_shape(tile, launchers),
-                        StartItem::Folder { size, tiles, .. } => {
-                            let inner: Vec<String> = tiles
-                                .iter()
-                                .filter_map(|tile| tile_shape(tile, launchers))
-                                .collect();
-                            Some(format!("folder {} [{}]", size.token(), inner.join("; ")))
+                    .zip(&page.cells)
+                    .filter_map(|(item, cell)| {
+                        let at = format!("{},{}", cell.column, cell.row);
+                        match item {
+                            StartItem::Tile(tile) => {
+                                tile_shape(tile, launchers).map(|shape| format!("{at} {shape}"))
+                            }
+                            StartItem::Folder { size, tiles, .. } => {
+                                let inner: Vec<String> = tiles
+                                    .iter()
+                                    .filter_map(|tile| tile_shape(tile, launchers))
+                                    .collect();
+                                Some(format!("{at} folder {} [{}]", size.token(), inner.join("; ")))
+                            }
                         }
                     })
-                    .collect()
+                    .collect();
+                items.sort();
+                items
             })
             .collect()
     };

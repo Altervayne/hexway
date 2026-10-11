@@ -10,7 +10,7 @@
 use super::super::start_menu_copy::UNPIN_FOLDER;
 use super::super::{Start, StartAction, StartKey, StartModifiers, StartOutcome, Target};
 use super::NameSubject;
-use crate::config::{LayoutEdit, StartItem, TileSize};
+use crate::config::{GRID_COLUMNS, GRID_ROWS, LayoutEdit, StartItem, TileSize};
 use crate::render::LogicalPoint;
 
 impl Start {
@@ -164,25 +164,31 @@ impl Start {
         Some(outcome)
     }
 
-    /// Move the tile at `index` one place: across with Left and Right, past
-    /// the page's edges, or to the tile above or below.
+    /// Move the tile at `index` by its own footprint, pushing the tiles it
+    /// covers as a drop does, or swapping them into the place it left; Left
+    /// and Right past the grid's edge carry it to the next page's edge, at
+    /// the same row. At the top or the bottom it stays.
     fn move_focused(&mut self, index: usize, key: StartKey) -> Option<StartOutcome> {
         let item = self.address_of(index, None)?;
-        let count = self.current_items().len();
-        let (page, target) = match key {
-            StartKey::Right if index + 1 < count => (self.page, index + 1),
-            StartKey::Right => (self.page + 1, 0),
-            StartKey::Left if index > 0 => (self.page, index - 1),
-            StartKey::Left => {
-                let page = self.page.checked_sub(1)?;
-                (page, self.layout.pages.get(page)?.items.len())
+        let cell = *self.current_cells().get(index)?;
+        let (column, row, columns, rows) = (cell.column, cell.row, cell.columns, cell.rows);
+        let last_column = GRID_COLUMNS.saturating_sub(columns);
+        let last_row = GRID_ROWS.saturating_sub(rows);
+        let (page, anchor) = match key {
+            StartKey::Right if column < last_column => {
+                (self.page, ((column + columns).min(last_column), row))
             }
-            _ => (self.page, self.neighbour(index, key)?),
+            StartKey::Right => (self.page + 1, (0, row)),
+            StartKey::Left if column > 0 => (self.page, (column.saturating_sub(columns), row)),
+            StartKey::Left => (self.page.checked_sub(1)?, (last_column, row)),
+            StartKey::Down if row < last_row => (self.page, (column, (row + rows).min(last_row))),
+            StartKey::Up if row > 0 => (self.page, (column, row.saturating_sub(rows))),
+            _ => return Some(StartOutcome::unchanged()),
         };
-        Some(StartOutcome::action(StartAction::Edit(LayoutEdit::Move {
+        Some(StartOutcome::action(StartAction::Edit(LayoutEdit::Place {
             item,
             page,
-            index: target,
+            cell: Some(anchor),
         })))
     }
 

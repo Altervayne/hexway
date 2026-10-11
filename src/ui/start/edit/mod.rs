@@ -10,6 +10,7 @@
 mod app_menus;
 mod deadlines;
 mod edit_keys;
+mod layout_notice;
 mod menus;
 mod naming;
 mod targets;
@@ -27,6 +28,7 @@ use super::{Start, StartAction, StartOutcome, Target};
 use crate::config::{ItemAddress, LayoutEdit, PageAddress, StartItem, StartLayout};
 use crate::render::LogicalRect;
 
+pub use layout_notice::layout_notice_words;
 pub(super) use menus::{ContextMenu, MenuAction, MenuRow};
 
 /// How long the footer line stays.
@@ -54,12 +56,14 @@ pub(super) struct NameField {
 }
 
 /// A line in the footer, announcing a change, with its Undo, or with Redo
-/// when it announces an undo.
+/// when it announces an undo; or saying what nothing can undo, with neither.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct FooterLine {
     pub(super) text: String,
     pub(super) until: Instant,
     pub(super) offers_redo: bool,
+    /// It offers a step of the history, Undo or Redo.
+    pub(super) offers_step: bool,
 }
 
 /// A tile flying home after a cancelled drag.
@@ -115,6 +119,8 @@ pub(super) struct Arrange {
     pub(super) layout_locked: bool,
     /// `config.ini` sets the lock, so the app cannot change it.
     pub(super) lock_set_in_config: bool,
+    /// What reading the layout last moved, as the footer last said it.
+    pub(super) notice: crate::config::LayoutNotice,
 }
 
 impl Arrange {
@@ -129,6 +135,7 @@ impl Arrange {
             save_failed,
             layout_locked,
             lock_set_in_config,
+            notice: self.notice,
             ..Arrange::default()
         };
     }
@@ -148,6 +155,8 @@ pub struct Landing {
     pub announcement: Option<String>,
     /// The announcement says an undo: its chip offers Redo.
     pub offers_redo: bool,
+    /// The announcement says why nothing changed: it offers no Undo.
+    pub refusal: bool,
 }
 
 // ###########################
@@ -163,9 +172,7 @@ impl Start {
         }
         self.arrange.press = None;
         let old_page = self.layout.pages.get(self.page).cloned();
-        self.layout = layout;
-        super::apps::name_app_tiles(&mut self.layout, &self.apps);
-        super::tiles::name_worded_items(&mut self.layout, self.catalog);
+        self.take_layout(layout, now);
         let page = landing.page.unwrap_or(self.page);
         let page = page.min(self.layout.pages.len().saturating_sub(1));
         if page != self.page {
@@ -205,6 +212,7 @@ impl Start {
             self.announce(text, now);
             if let Some(footer) = self.arrange.footer.as_mut() {
                 footer.offers_redo = landing.offers_redo;
+                footer.offers_step = !landing.refusal;
             }
         }
         if self.in_results() {
@@ -218,8 +226,10 @@ impl Start {
             text,
             until: now + FOOTER_LINE,
             offers_redo: false,
+            offers_step: true,
         });
     }
+
 
     /// Whether there is a step to undo and one to redo.
     pub fn set_history(&mut self, can_undo: bool, can_redo: bool) -> bool {

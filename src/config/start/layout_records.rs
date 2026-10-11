@@ -1,12 +1,15 @@
 //! Pages, folders and tiles as `settings.ini` writes them, read one record at
-//! a time. Structure comes from `parent` and `order`; grid positions are never
-//! stored. A record that cannot be placed is not used; a tile whose target
+//! a time. Structure comes from `parent` and `order`; a page's tiles and
+//! folders may also name their cell (`col`, `row`), which a folder's tiles
+//! never use. A record that cannot be placed is not used; a tile whose target
 //! cannot be read keeps its slot and shows as unavailable, so a newer build's
 //! tile kinds never shift anyone else's tiles.
 
 // -- Crate Imports --
 use super::StartRecordSink;
 use super::appearance::TileAppearance;
+use super::flow::{GRID_COLUMNS, GRID_ROWS};
+use super::grid::Anchor;
 use super::icon::{ICON_KEYS, check_icon_keys};
 use super::names::{RecordName, StartClass, parse_reference};
 use super::problem::StartProblem;
@@ -36,6 +39,8 @@ pub(in crate::config) struct FolderRecord {
     pub(in crate::config) order: Option<u32>,
     pub(in crate::config) size: TileSize,
     pub(in crate::config) name: Option<String>,
+    /// The cell it names on its page, `col` then `row`.
+    pub(in crate::config) cell: Option<Anchor>,
     pub(in crate::config) line_number: usize,
 }
 
@@ -60,6 +65,8 @@ pub(in crate::config) struct TileRecord {
     /// Its canonical text, which the fingerprint of what it runs builds on.
     pub(in crate::config) canonical: String,
     pub(in crate::config) appearance: TileAppearance,
+    /// The cell it names on its page, `col` then `row`.
+    pub(in crate::config) cell: Option<Anchor>,
     pub(in crate::config) line_number: usize,
 }
 
@@ -68,10 +75,12 @@ pub(in crate::config) struct TileRecord {
 // ###########
 
 const PAGE_KEYS: [&str; 2] = ["order", "name"];
-const FOLDER_KEYS: [&str; 4] = ["parent", "order", "size", "name"];
-const TILE_KEYS: [&str; 8] = [
+const FOLDER_KEYS: [&str; 6] = ["parent", "order", "size", "name", "col", "row"];
+const TILE_KEYS: [&str; 10] = [
     "parent",
     "order",
+    "col",
+    "row",
     "size",
     "target",
     "target_path",
@@ -127,6 +136,7 @@ pub(in crate::config) fn read_folder(
             size => size,
         },
         name: non_empty_value(section, "name"),
+        cell: read_cell(section, sink),
         line_number: section.line_number,
     })
 }
@@ -191,6 +201,7 @@ pub(in crate::config) fn read_tile(
         canonical: canonical_text("tile", section),
         appearance: TileAppearance::read(section),
         target,
+        cell: read_cell(section, sink),
         line_number: section.line_number,
     })
 }
@@ -228,6 +239,31 @@ pub(in crate::config) fn read_order(
         sink.diagnostics,
     )
     .map(|(order, _)| order)
+}
+
+/// `col` and `row`, whole numbers from 0, read together: one without the
+/// other names no cell.
+fn read_cell(section: &IniSection, sink: &mut StartRecordSink<'_>) -> Option<Anchor> {
+    let read = |key: &'static str, sink: &mut StartRecordSink<'_>| {
+        read_value(
+            section,
+            key,
+            |value| value.parse::<u32>().map_err(|_| "a whole number, 0 or more"),
+            "no cell",
+            sink.diagnostics,
+        )
+        .map(|(value, _)| value)
+    };
+    match (read("col", sink), read("row", sink)) {
+        // A cell at or past the grid's edge is read as just past it: off the
+        // grid, so it is resolved and reported, and no sum ever overflows.
+        (Some(column), Some(row)) => Some((column.min(GRID_COLUMNS), row.min(GRID_ROWS))),
+        (None, None) => None,
+        _ => {
+            sink.problem(section, StartProblem::HalfCell);
+            None
+        }
+    }
 }
 
 /// `size`, medium when absent or unreadable.

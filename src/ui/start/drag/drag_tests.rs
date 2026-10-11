@@ -204,26 +204,19 @@ mod tests {
     }
 
     #[test]
-    fn an_insertion_waits_for_stillness_and_a_merge_dwell_restarts_on_movement() {
+    fn a_drop_is_planned_at_once_and_a_merge_dwell_restarts_on_movement() {
         let mut harness = Harness::new(&page_of(8), true);
         harness.lift_to(centre(0), centre(5));
-        // The outer left quarter of tile 3 inserts, after 150 ms of stillness.
+        // The outer left quarter of tile 3 plans a drop there at once.
         let quarter = point(centre(3).x - 36.0, centre(3).y);
         harness.glide(centre(5), quarter, 8);
-        let insert_before = harness
+        let planned = harness
             .start
             .arrange
             .drag
             .as_ref()
-            .map(|drag| drag.insert_index);
-        harness.rest(160);
-        let insert_after = harness
-            .start
-            .arrange
-            .drag
-            .as_ref()
-            .map(|drag| drag.insert_index);
-        assert_ne!(insert_before, insert_after, "the insertion settled");
+            .and_then(|drag| drag.plan.as_ref().map(|plan| plan.anchor));
+        assert!(planned.is_some(), "the drop is planned");
         // A dwell over a middle restarts while the pointer wanders past 4 DIP.
         let middle = centre(6);
         harness.glide(quarter, middle, 8);

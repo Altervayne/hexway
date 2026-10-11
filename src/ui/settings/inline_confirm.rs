@@ -1,8 +1,8 @@
 //! The inline confirm a few rows ask through: resetting a page or
-//! everything, and quitting Hexway. It replaces the row's button with the
-//! question and two buttons, the one that acts in the critical colour; it
-//! accepts only an input that began after it armed. Quitting also says a
-//! running routine stops.
+//! everything, the handover, a replacing import, and quitting Hexway. It
+//! replaces the row's button with the question and two buttons, the one that
+//! acts in the critical colour; it accepts only an input that began after it
+//! armed. Quitting also says a running routine stops.
 
 // -- Crate Imports --
 use super::SettingsView;
@@ -61,6 +61,16 @@ pub(in crate::ui) fn question_of<'catalog>(
                 }
             };
             (question, catalog.text(copy::HANDOVER_VERB))
+        }
+        RowId::ImportConfirm => {
+            let removes = model
+                .import_preview
+                .as_ref()
+                .map_or("", |preview| preview.removes.as_str());
+            (
+                catalog.fill(copy::IMPORT_REPLACE_QUESTION, [removes]),
+                catalog.text(copy::IMPORT_REPLACE_VERB),
+            )
         }
         RowId::Editor(_) if model.editor.open_routine().is_some() => (
             text(copy::DELETE_ROUTINE_QUESTION),

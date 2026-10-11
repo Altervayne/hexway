@@ -32,6 +32,20 @@ pub(super) fn import_counts(plan: &ImportPlan, catalog: &Catalog) -> String {
         .unwrap_or_default()
 }
 
+/// The person's pages and tiles a replacing import takes out, joined into
+/// one list; empty when it takes none.
+pub(super) fn removed_counts(plan: &ImportPlan, catalog: &Catalog) -> String {
+    [
+        (copy::SETUP_PAGES, plan.removes.pages),
+        (copy::SETUP_TILES, plan.removes.tiles),
+    ]
+    .into_iter()
+    .filter(|(_, count)| *count > 0)
+    .map(|(key, count)| Phrase::counted(key, count).render(catalog))
+    .reduce(|first, next| catalog.fill(copy::LIST_AND, [&first, &next]))
+    .unwrap_or_default()
+}
+
 /// Whose a shortcut is, as a sentence names it.
 fn holder_name(holder: &ChordHolder, catalog: &Catalog) -> String {
     match holder {

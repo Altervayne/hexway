@@ -4,19 +4,20 @@
 //! shows, and it asks for the foreground the request gave Hexway. Opened
 //! again, it comes forward, restored when minimized. Size and show changes
 //! made inside a handler lose their own `WM_SIZE`, so the client size is
-//! read back after each. Closing drops it, after applying any typing.
+//! read back after each. Opening says what reading the Start layout moved,
+//! if anything. Closing drops it, after applying any typing.
 
 // -- Crate Imports --
 use super::AppState;
 use super::settings_instance::SettingsInstance;
 use super::settings_placement::centred_client;
-use crate::config::BarStyle;
+use crate::config::{BarStyle, resolve_start_layout};
 use crate::platform::{
     CaptionButton, CaptionHitMap, Monitor, ScreenRectangle, SystemCommand, WindowHandle,
     active_monitor, enumerate_monitors,
 };
 use crate::render::{DpiScale, LogicalRect};
-use crate::ui::SettingsOutcome;
+use crate::ui::{SettingsOutcome, layout_notice_words};
 
 /// Where a request to open the settings came from.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -67,6 +68,12 @@ impl AppState {
         );
         instance.follow_own_icon(&self.render_device, &self.settings.palette);
         self.settings_app.instance = Some(instance);
+        let start = self.settings.session.store().start();
+        let notice = resolve_start_layout(start, &self.settings.effective.launcher.entries).notice;
+        self.start.layout_notice = notice;
+        if let Some(words) = layout_notice_words(&notice) {
+            self.announce_in_settings(words, None);
+        }
         self.draw_settings_now();
         if let Some(instance) = &self.settings_app.instance {
             instance.handle.show_normal();

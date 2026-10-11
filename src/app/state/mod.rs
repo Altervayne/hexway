@@ -161,7 +161,7 @@ use window_tracking::WindowTracking;
 // Re-exported for `main` to load the settings into.
 pub(super) use apps_list::AppsWorker;
 pub(super) use arranger::Arranger;
-pub(super) use imagery::ImageryWorker;
+pub(super) use imagery_work::ImageryWorker;
 pub(super) use launch_serve::Launcher;
 pub use live_settings::StartupSettings;
 pub(super) use setup::SetupIoWorker;

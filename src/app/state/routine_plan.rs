@@ -152,10 +152,14 @@ pub(super) fn label_of(run: &Runnable, app_name: &dyn Fn(&str) -> Option<String>
     Phrase::verbatim(label)
 }
 
-/// The full line of what `run` does, with every `%VAR%` it holds also shown
-/// expanded.
-pub(super) fn ask_line_of(run: &Runnable, catalog: &Catalog) -> String {
-    let line = describe_run(run, catalog);
+/// The full line of what `run` does, an app by its listed name, with every
+/// `%VAR%` it holds also shown expanded.
+pub(super) fn ask_line_of(
+    run: &Runnable,
+    catalog: &Catalog,
+    app_name: &dyn Fn(&str) -> Option<String>,
+) -> String {
+    let line = describe_run(run, catalog, app_name);
     let expanding = line.clone();
     with_expansion(line, &expanding, catalog)
 }

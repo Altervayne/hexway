@@ -33,7 +33,7 @@ pub use start::{
     AppList, IconOf, IconRequest, LIFT_MARGIN, Landing, Rendition, START_SIZE, Start, StartAction,
     StartActionEntry, StartApp, StartButton, StartContent, StartKey, StartKeyEvent, StartModifiers,
     StartOutcome, StartPainter, StartPlacement, StartPointerEvent, StartRun, StartSeam,
-    StartWindow, TileStatus, draw_start_shadow, page_icon_requests,
+    StartWindow, TileStatus, draw_start_shadow, layout_notice_words, page_icon_requests,
 };
 pub use start::{
     AskAnswer, AskLine, BandItem, BandOffer, BandSlot, CommandContent, CommandKind, Creation,

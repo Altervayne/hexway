@@ -11,7 +11,7 @@ use std::time::Instant;
 // -- Windows Imports --
 use windows::Win32::Graphics::DirectComposition::{
     DCOMPOSITION_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR, IDCompositionEffectGroup,
-    IDCompositionRectangleClip, IDCompositionVisual,
+    IDCompositionRectangleClip, IDCompositionRotateTransform, IDCompositionVisual,
 };
 
 // -- Crate Imports --
@@ -63,8 +63,13 @@ pub(super) struct RealizedLayer {
     pub(super) width: Tween,
     pub(super) height: Tween,
     pub(super) opacity: Tween,
-    /// The blink or sweep generation last started.
+    /// The blink, pulse, sweep or spin generation last started.
     pub(super) generation: Option<u64>,
+    /// The turn a spinning layer takes about its centre, made on its first
+    /// spin.
+    pub(super) rotation: Option<IDCompositionRotateTransform>,
+    /// When a spinning layer shows, set on its first spin.
+    pub(super) shown_at: Option<Instant>,
 }
 
 impl RealizedLayer {
@@ -106,6 +111,8 @@ impl RealizedLayer {
             height: Tween::resting(placement.height, now),
             opacity: Tween::resting(0.0, now),
             generation: None,
+            rotation: None,
+            shown_at: None,
         })
     }
 
@@ -133,7 +140,8 @@ impl RealizedLayer {
         let generation = match spec.motion {
             LayerMotion::Blink { generation, .. }
             | LayerMotion::Sweep { generation, .. }
-            | LayerMotion::Pulse { generation, .. } => Some(generation),
+            | LayerMotion::Pulse { generation, .. }
+            | LayerMotion::Spin { generation, .. } => Some(generation),
             _ => None,
         };
         let changed = created

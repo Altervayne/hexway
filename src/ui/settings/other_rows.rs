@@ -201,7 +201,7 @@ pub(super) const SETUP: &[RowSpec] = &[
         RowId::ImportConfirm,
         copy::IMPORT_CONFIRM,
         None,
-        Control::Button(copy::IMPORT_CONFIRM_BUTTON),
+        Control::Confirm(copy::IMPORT_CONFIRM_BUTTON),
     ),
     row(
         RowId::ImportCancel,

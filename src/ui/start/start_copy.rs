@@ -36,6 +36,8 @@ pub(super) const RESULT_COUNT: PluralKey<0> = PluralKey::new("start.results.coun
 pub(super) const KEY_SELECT: TextKey = TextKey::new("start.footer.select");
 pub(super) const KEY_OPEN: TextKey = TextKey::new("start.footer.open");
 pub(super) const KEY_CLOSE: TextKey = TextKey::new("start.footer.close");
+/// A drop or a move the page has no room for.
+pub(super) const NO_ROOM: TextKey = TextKey::new("start.refusal.no_room");
 
 // Home and All apps.
 pub(super) const PAGE_NUMBER: TemplateKey<1> = TemplateKey::new("start.page.number", ["number"]);
