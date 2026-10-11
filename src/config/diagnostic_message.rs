@@ -201,6 +201,16 @@ impl Display for DiagnosticText<'_> {
                 Echoed(key),
                 Echoed(token)
             ),
+            DiagnosticKind::UnknownModule { section, key, token } => {
+                let (section, key, token) = (Echoed(section), Echoed(key), Echoed(token));
+                let known = "is not a module this build knows";
+                write!(formatter, "[{section}] {key} '{token}' {known}; {unused}")
+            }
+            DiagnosticKind::RepeatedModule { section, key, token } => {
+                let (section, key, token) = (Echoed(section), Echoed(key), Echoed(token));
+                let first = "again; its first place is used and this one is";
+                write!(formatter, "[{section}] {key} lists '{token}' {first} {unused}")
+            }
             DiagnosticKind::LauncherWithoutTarget { section } => write!(
                 formatter,
                 "[{}] has no target; not shown in Start",

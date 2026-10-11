@@ -61,6 +61,7 @@ impl Harness {
                 lock_layout_in_config: false,
                 commands: Default::default(),
                 windows: Vec::new(),
+                answer_sources: crate::ui::start::answers::utc_sources(),
             },
             StartPlacement {
                 size: START_SIZE,

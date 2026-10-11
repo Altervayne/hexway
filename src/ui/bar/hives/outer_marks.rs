@@ -105,7 +105,7 @@ impl Bar {
 #[cfg(test)]
 mod tests {
     use super::{count_plate, marks_outside, outer_tab_rect};
-    use crate::config::{BarForm, BarModules, BarStyle, BarWidth, Details, DockEdge};
+    use crate::config::{BarForm, BarLineup, BarStyle, BarWidth, Details, DockEdge};
     use crate::render::LogicalRect;
     use crate::ui::bar::BarSpec;
 
@@ -118,7 +118,7 @@ mod tests {
             vertical_width: BarWidth::Slim,
             details: Details::default(),
             clock_seconds: false,
-            modules: BarModules::default(),
+            lineup: BarLineup::default(),
         }
     }
 

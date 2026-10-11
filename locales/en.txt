@@ -1803,6 +1803,55 @@ binary_units = binary units
 mixed_units = decimal and binary units
 # A number too large or too small to show plainly. {mantissa}: six figures; {exponent}: the power of ten.
 power = {mantissa} x 10^{exponent}
+# Date answers. The words that ask how many days until a date, as in "days until 24 Dec",
+# separated by commas.
+until_words = days until, days till, days to, until
+# The word before a count ahead, as in "in 90 days".
+in_word = in
+# The words for days and for weeks after a number, separated by commas.
+day_words = day, days
+week_words = week, weeks, wk
+# The words that ask which week it is now, separated by commas.
+this_week_words = week, this week, what week, which week, current week
+# A date in an answer. {weekday_short}: clock.weekday_short; {day}: clock.day;
+# {month_short}: clock.month_short; {year}: the year.
+date = {weekday_short} {day} {month_short} {year}
+# The first day of a week, with no year. {weekday_short}, {day}, {month_short}: as in answer.date.
+day_month = {weekday_short} {day} {month_short}
+# A date in full. {day}: clock.day; {month}: clock.month; {year}: the year.
+date_long = {day} {month} {year}
+# How many days away a date is. {count}: the days.
+days[=0] = Today
+days[one] = {count} day
+days[other] = {count} days
+# How many days ago a date was. {count}: the days.
+days_ago[one] = {count} day ago
+days_ago[other] = {count} days ago
+# The echo of "days until 24 Dec". {date}: answer.date.
+days_until_echo = Days until {date} =
+# The echo of "in 90 days" and "in 3 weeks". {count}: the days or weeks.
+in_days_echo[one] = In {count} day =
+in_days_echo[other] = In {count} days =
+# {count}: the weeks.
+in_weeks_echo[one] = In {count} week =
+in_weeks_echo[other] = In {count} weeks =
+# A week's first and last days. {first}: answer.day_month; {last}: answer.date.
+week_span = {first} to {last}
+# A week by its number, as the regional format counts weeks. {number}: the week.
+week_echo = Week {number} =
+# This week, by its number. {number}: the week.
+week = Week {number}
+this_week_echo = This week =
+# The echo of a date asked for its weekday. {date}: answer.date_long.
+date_echo = {date} =
+# The words that ask the time in a place, as in "time in Tokyo", separated by commas.
+time_words = time in, time at
+# The echo of the time in a place. {place}: its name; {offset}: its offset from UTC, as UTC+9.
+time_echo = Time in {place} ({offset}) =
+# The time in a place on the day after or before the local one. {time}: as 23:52.
+time_tomorrow = {time}, tomorrow
+# {time}: as 23:52.
+time_yesterday = {time}, yesterday
 
 [unit]
 # Each unit: how an answer shows it after its number, a bar, then the names and
@@ -2523,3 +2572,43 @@ check_ratio = {value}:1
 check_degrees = {value}°
 # A distance between lightnesses. {value}: whole percent.
 check_points = {value}%
+
+[place]
+# The places "time in" answers for. Each: the name an answer shows, a bar, then the names it is
+# typed as, separated by commas. Case and accents do not matter; English's names always work too.
+london = London | london
+dublin = Dublin | dublin
+lisbon = Lisbon | lisbon
+paris = Paris | paris
+brussels = Brussels | brussels
+amsterdam = Amsterdam | amsterdam
+geneva = Geneva | geneva, zurich
+berlin = Berlin | berlin
+madrid = Madrid | madrid
+rome = Rome | rome
+athens = Athens | athens
+istanbul = Istanbul | istanbul
+moscow = Moscow | moscow
+cairo = Cairo | cairo
+johannesburg = Johannesburg | johannesburg
+dubai = Dubai | dubai
+mumbai = Mumbai | mumbai, delhi, india
+bangkok = Bangkok | bangkok
+singapore = Singapore | singapore
+hong_kong = Hong Kong | hong kong
+beijing = Beijing | beijing, shanghai, china
+seoul = Seoul | seoul
+tokyo = Tokyo | tokyo, japan
+sydney = Sydney | sydney
+auckland = Auckland | auckland, new zealand
+honolulu = Honolulu | honolulu, hawaii
+los_angeles = Los Angeles | los angeles, la, san francisco, seattle
+denver = Denver | denver
+chicago = Chicago | chicago
+mexico_city = Mexico City | mexico city, mexico
+new_york = New York | new york, nyc, washington, boston
+toronto = Toronto | toronto
+montreal = Montreal | montreal, quebec
+sao_paulo = Sao Paulo | sao paulo, brazil
+reunion = Reunion | reunion
+noumea = Noumea | noumea, new caledonia

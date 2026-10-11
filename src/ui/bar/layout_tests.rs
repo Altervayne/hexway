@@ -38,7 +38,7 @@ pub(super) fn spec(
         vertical_width: width,
         details: Details::ALL,
         clock_seconds: false,
-        modules: crate::config::BarModules::ALL,
+        lineup: crate::config::BarLineup::home(crate::config::BarModules::of(&crate::config::BarModule::ALL)),
     }
 }
 

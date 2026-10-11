@@ -178,9 +178,14 @@ impl Template {
 }
 
 /// The placeholders that hold a number a unit may follow.
-const NUMBERS: [&str; 3] = ["count", "value", "number"];
-/// The units a number keeps beside it: seconds, sizes, percent, pixels.
-const UNITS: [&str; 11] = ["s", "ms", "K", "M", "G", "Ko", "Mo", "Go", "%", "px", "DIP"];
+const NUMBERS: [&str; 7] = [
+    "count", "value", "number", "scale", "hours", "minutes", "seconds",
+];
+/// The units a number keeps beside it: hours, minutes, seconds, sizes,
+/// percent, pixels.
+pub(super) const UNITS: [&str; 13] = [
+    "h", "min", "s", "ms", "K", "M", "G", "Ko", "Mo", "Go", "%", "px", "DIP",
+];
 
 /// Whether `rest` starts with a unit, as a word of its own.
 fn unit_follows(rest: &[char]) -> bool {
@@ -264,6 +269,11 @@ mod tests {
             .with_french_spacing();
         let text = template.render(|name| Some(if name == "count" { "15" } else { "a ? b" }));
         assert_eq!(text, "Lancer a ? b\u{a0}? 15\u{a0}s\u{a0}: fin");
+        let duration = Template::parse("{hours} h {minutes} min, {scale} %")
+            .expect("reads")
+            .with_french_spacing()
+            .render(|name| Some(if name == "scale" { "150" } else { "3" }));
+        assert_eq!(duration, "3\u{a0}h 3\u{a0}min, 150\u{a0}%");
     }
 
     #[test]

@@ -15,7 +15,7 @@ use super::rows::RowId;
 use super::screen_rows::{bar_key_of, inherits, is_screen_row};
 use super::values::chosen_option;
 use crate::config::touching_screen as touching;
-use crate::config::{BarModule, BarModules, BarProfile, BarVisibility, profile_modules};
+use crate::config::{BarModule, BarModules, BarProfile, BarVisibility, profile_lineup};
 use crate::locale::{Catalog, TemplateKey, TextKey};
 
 /// What a screen row says.
@@ -168,7 +168,7 @@ pub(in crate::ui) fn option_names(
 /// Whether a shown bar other than `screen`'s has a Start button.
 pub(super) fn others_show_start(model: &SettingsModel, screen: usize) -> bool {
     model.screens.iter().enumerate().any(|(index, line)| {
-        index != screen && line.bar.enabled && line.bar.modules.contains(BarModule::StartButton)
+        index != screen && line.bar.enabled && line.bar.lineup.contains(BarModule::StartButton)
     })
 }
 
@@ -183,9 +183,10 @@ pub(super) fn modules_as(
             .screens
             .iter()
             .find(|other| other.bar.is_main)
-            .map_or(line.bar.modules, |main| main.bar.modules),
-        BarProfile::Custom => line.bar.modules,
-        named => profile_modules(named).unwrap_or_default(),
+            .map_or(line.bar.lineup, |main| main.bar.lineup)
+            .modules(),
+        BarProfile::Custom => line.bar.lineup.modules(),
+        named => profile_lineup(named).unwrap_or_default().modules(),
     }
 }
 
@@ -213,7 +214,7 @@ pub(in crate::ui) fn screen_hold(
             Some(copy::TASKBAR_EDGE)
         }
         RowId::ScreenModule(BarModule::StartButton)
-            if line.bar.modules.contains(BarModule::StartButton)
+            if line.bar.lineup.contains(BarModule::StartButton)
                 && !others_show_start(model, screen) =>
         {
             Some(copy::START_STAYS)
@@ -324,7 +325,7 @@ mod tests {
     fn a_content_without_start_is_refused_when_no_other_bar_shows_it() {
         let alone = two_screens(|index, line| {
             if index == 1 {
-                line.bar.modules = BarModules::of(&[BarModule::Clock]);
+                line.bar.lineup = crate::config::BarLineup::home(BarModules::of(&[BarModule::Clock]));
                 line.bar.profile = BarProfile::Custom;
             }
         });

@@ -19,6 +19,7 @@ use crate::config::hives::HivesLayer;
 use crate::config::screens::{HotkeyScreen, NewScreens};
 use crate::config::windows::WindowListLayer;
 use crate::config::start::HotkeySetting;
+use crate::config::status::CalendarLayer;
 
 // ########
 // # Keys #
@@ -95,6 +96,8 @@ pub struct LookLayer {
     pub start_band: Option<Vec<BandEntry>>,
     pub window_list: WindowListLayer,
     pub hives: HivesLayer,
+    /// The calendar files, which stay on this PC.
+    pub calendar: CalendarLayer,
     /// How much Hexway animates.
     pub motion: Option<MotionSetting>,
     /// Whether the clock shows seconds.
@@ -140,6 +143,9 @@ impl LookLayer {
             SettingKey::HiveMemberTabs => self.hives.member_tabs.is_some(),
             SettingKey::HiveOutlines => self.hives.outlines.is_some(),
             SettingKey::HivePutBackHotkey => self.hives.put_back_hotkey.is_some(),
+            SettingKey::CalendarFile(slot) => {
+                self.calendar.files.get(usize::from(slot)).is_some_and(Option::is_some)
+            }
             SettingKey::Motion => self.motion.is_some(),
             SettingKey::WindowPreviews => self.window_list.previews.is_some(),
             SettingKey::PreviewDelay => self.window_list.preview_delay.is_some(),

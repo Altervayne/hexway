@@ -52,9 +52,8 @@ pub trait WindowEventHandler {
     /// appbar reposition, or a DPI change via `WM_DPICHANGED`'s reposition).
     fn on_resize(&mut self, window: WindowHandle, physical_size: PhysicalSize, dpi: u32);
     /// The pointer moved, entered a button, left the client area, clicked, or
-    /// turned the wheel. The position is physical pixels: client-space for every
-    /// variant except `Wheel`, whose position is screen-space; the layer above
-    /// converts as needed.
+    /// turned the wheel. The position is physical pixels, client-space for every
+    /// variant.
     fn on_mouse_input(&mut self, window: WindowHandle, event: MouseEvent);
     /// A keyboard interaction reached `window`: a resolved character (from
     /// `WM_CHAR`) or a recognized command key going down or coming up (from

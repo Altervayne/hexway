@@ -111,7 +111,7 @@ impl SettingsView {
         };
         match id {
             RowId::ScreenBar => line.bar.enabled,
-            RowId::ScreenModule(module) => line.bar.modules.contains(module),
+            RowId::ScreenModule(module) => line.bar.lineup.contains(module),
             RowId::CorridorOnLine => line.bar.pop_out.corridor_on_line,
             RowId::AttentionReveal => line.bar.pop_out.attention_reveal,
             RowId::KeepStatusVisible => line.bar.pop_out.keep_status_visible,

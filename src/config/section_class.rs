@@ -6,6 +6,7 @@
 
 // -- Crate Imports --
 use super::hives::SECTION_HIVES;
+use super::status::SECTION_CALENDAR;
 use super::screens::SECTION_SCREENS;
 use super::look::{
     SECTION_CLOCK, SECTION_COLORS, SECTION_LOOK, SECTION_MONITORING, SECTION_REGION, SECTION_START,
@@ -38,6 +39,7 @@ pub(super) enum SectionClass {
     Start,
     WindowList,
     Hives,
+    Calendar,
     BareLauncher,
     NamedLauncher,
     Monitor,
@@ -67,6 +69,8 @@ pub(super) fn classify_section(name: &str) -> SectionClass {
         SectionClass::WindowList
     } else if name.eq_ignore_ascii_case(SECTION_HIVES) {
         SectionClass::Hives
+    } else if name.eq_ignore_ascii_case(SECTION_CALENDAR) {
+        SectionClass::Calendar
     } else if name.eq_ignore_ascii_case(SECTION_LAUNCHER) {
         SectionClass::BareLauncher
     } else if has_prefix_ignoring_ascii_case(name, LAUNCHER_SECTION_PREFIX) {

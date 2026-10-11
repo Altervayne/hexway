@@ -5,7 +5,8 @@
 //! capture loss our own release causes always follows the drop it ends.
 
 // -- Windows Imports --
-use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+use windows::Win32::Foundation::{HWND, LPARAM, POINT, WPARAM};
+use windows::Win32::Graphics::Gdi::ClientToScreen;
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_MENU};
 use windows::Win32::UI::WindowsAndMessaging::{
     GetMessageExtraInfo, WM_CAPTURECHANGED, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN,
@@ -96,7 +97,8 @@ pub(super) fn decode_mouse_message(
         WM_MOUSEWHEEL => only(MouseEvent::Wheel {
             // The signed movement is the high word of `wparam`.
             delta: (wparam.0 >> 16) as i16 as i32,
-            position,
+            // A wheel message alone carries its point in screen coordinates.
+            position: relative_to(position, client_origin(window)),
             modifiers: modifiers_of(wparam.0),
         }),
         WM_MOUSELEAVE => {
@@ -152,6 +154,25 @@ fn button_of(message: u32) -> MouseButton {
     }
 }
 
+/// Where `window`'s client area starts on the screen.
+fn client_origin(window: HWND) -> PhysicalPoint {
+    let mut origin = POINT { x: 0, y: 0 };
+    // SAFETY: maps one point for a window this thread owns.
+    let _ = unsafe { ClientToScreen(window, &mut origin) };
+    PhysicalPoint {
+        x: origin.x,
+        y: origin.y,
+    }
+}
+
+/// A screen point relative to a client area that starts at `origin`.
+fn relative_to(screen: PhysicalPoint, origin: PhysicalPoint) -> PhysicalPoint {
+    PhysicalPoint {
+        x: screen.x - origin.x,
+        y: screen.y - origin.y,
+    }
+}
+
 /// Decode a mouse message's position from `lparam`. The coordinates are signed
 /// 16-bit and go negative under a capture-drag or across a multi-monitor virtual
 /// desktop, so each is sign-extended, unlike the unsigned dimensions carried by
@@ -169,8 +190,8 @@ fn mouse_position_from(lparam: LPARAM) -> PhysicalPoint {
 
 #[cfg(test)]
 mod tests {
-    use super::kind_from_extra_information;
-    use crate::platform::input::PointerKind;
+    use super::{kind_from_extra_information, relative_to};
+    use crate::platform::input::{PhysicalPoint, PointerKind};
 
     #[test]
     fn the_extra_information_tells_a_finger_and_a_pen_from_a_mouse() {
@@ -178,5 +199,14 @@ mod tests {
         assert_eq!(kind_from_extra_information(0xFF51_5780), PointerKind::Touch);
         assert_eq!(kind_from_extra_information(0xFF51_5701), PointerKind::Pen);
         assert_eq!(kind_from_extra_information(0x1234_5680), PointerKind::Mouse);
+    }
+
+    #[test]
+    fn a_wheel_point_on_any_screen_lands_in_client_coordinates() {
+        let point = |x, y| PhysicalPoint { x, y };
+        assert_eq!(relative_to(point(1950, 1060), point(1920, 1032)), point(30, 28));
+        // A screen left of or above the primary one starts at negative coordinates.
+        assert_eq!(relative_to(point(-1890, -20), point(-1920, -48)), point(30, 28));
+        assert_eq!(relative_to(point(5, 5), point(0, 0)), point(5, 5));
     }
 }

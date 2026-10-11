@@ -43,6 +43,7 @@ mod settings;
 mod settings_reload;
 mod start;
 mod state_file;
+mod status;
 mod trust;
 mod values;
 mod windows;
@@ -82,18 +83,20 @@ pub use look::{
 };
 pub use resolve::{
     BarContext, EffectiveBar, EffectiveLook, EffectiveSettings, NetFacts, Resolved, ScreenFacts,
-    StartNet, StartReach, kept_bar_message, profile_modules, resolve_with, start_reach,
+    StartNet, StartReach, kept_bar_message, profile_lineup, resolve_with, start_reach,
 };
 pub use resolve::{ClampedSeed, ThemeGround, ThemeRules};
 #[cfg(test)]
 pub use resolve::RefusedAccent;
 pub use screens::{
-    BarEdit, BarKey, BarKeys, BarModule, BarModules, BarProfile, BarRecord, BarTarget,
-    BarVisibility, HiddenLook, IslandsReveal, PopOutSettings,
+    BarEdit, BarKey, BarKeys, BarLineup, BarModule, BarModules, BarProfile, BarRecord, BarTarget,
+    BarVisibility, BarZone, HiddenLook, IslandsReveal, PopOutSettings,
     ConnectedScreen, HotkeyScreen, IdContext, NewScreens, ScreenBox, ScreenPosition, ScreenRecord,
     MoveBars, bar_edit_operations, forget_screen, match_screens, move_bar_operations,
 };
 pub use screens::{nearest_open_edge, nearest_toward, position_of, touching_screen};
+#[cfg(test)]
+pub use screens::{BarZones, ZoneEntry, zone_text};
 pub use settings::BackupPin;
 pub use settings::{
     Amended, Applied, Committed, DiskChange, Edit, EditRefused, History, KeptContent, SaveFailed,

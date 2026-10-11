@@ -241,7 +241,7 @@ fn centred(x: f32, y: f32, width: f32, height: f32) -> LogicalRect {
 mod tests {
     use super::{StartPicture, icon_metrics};
     use crate::config::{
-        BarForm, BarModules, BarStyle, BarWidth, Details, DockEdge, StartButtonLook,
+        BarForm, BarLineup, BarStyle, BarWidth, Details, DockEdge, StartButtonLook,
         StartButtonMode, TileIcon,
     };
     use crate::render::{DpiScale, LogicalRect};
@@ -256,7 +256,7 @@ mod tests {
             vertical_width: BarWidth::Slim,
             details: Details::default(),
             clock_seconds: false,
-            modules: BarModules::default(),
+            lineup: BarLineup::default(),
         }
     }
 

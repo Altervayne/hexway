@@ -7,7 +7,9 @@
 use crate::locale::{Catalog, PluralKey, TemplateKey, TextKey};
 use crate::ui::bar::BarSpec;
 
-const WEEKDAYS: [TextKey; 7] = [
+/// Day names, Sunday first, as `ClockReading::day_of_week` counts them; the
+/// short names below follow the same order.
+pub(in crate::ui) const WEEKDAYS: [TextKey; 7] = [
     TextKey::new("clock.weekday.sunday"),
     TextKey::new("clock.weekday.monday"),
     TextKey::new("clock.weekday.tuesday"),
@@ -16,7 +18,7 @@ const WEEKDAYS: [TextKey; 7] = [
     TextKey::new("clock.weekday.friday"),
     TextKey::new("clock.weekday.saturday"),
 ];
-const WEEKDAYS_SHORT: [TextKey; 7] = [
+pub(in crate::ui) const WEEKDAYS_SHORT: [TextKey; 7] = [
     TextKey::new("clock.weekday_short.sunday"),
     TextKey::new("clock.weekday_short.monday"),
     TextKey::new("clock.weekday_short.tuesday"),
@@ -34,7 +36,7 @@ const WEEKDAYS_CONSOLE: [TextKey; 7] = [
     TextKey::new("clock.weekday_console.friday"),
     TextKey::new("clock.weekday_console.saturday"),
 ];
-const MONTHS: [TextKey; 12] = [
+pub(in crate::ui) const MONTHS: [TextKey; 12] = [
     TextKey::new("clock.month.january"),
     TextKey::new("clock.month.february"),
     TextKey::new("clock.month.march"),
@@ -48,7 +50,7 @@ const MONTHS: [TextKey; 12] = [
     TextKey::new("clock.month.november"),
     TextKey::new("clock.month.december"),
 ];
-const MONTHS_SHORT: [TextKey; 12] = [
+pub(in crate::ui) const MONTHS_SHORT: [TextKey; 12] = [
     TextKey::new("clock.month_short.january"),
     TextKey::new("clock.month_short.february"),
     TextKey::new("clock.month_short.march"),
@@ -63,7 +65,7 @@ const MONTHS_SHORT: [TextKey; 12] = [
     TextKey::new("clock.month_short.december"),
 ];
 
-const DAY: PluralKey<0> = PluralKey::new("clock.day", []);
+pub(in crate::ui) const DAY: PluralKey<0> = PluralKey::new("clock.day", []);
 const DATE_DOCKED: TemplateKey<3> =
     TemplateKey::new("clock.date_docked", ["weekday_short", "day", "month_short"]);
 const DATE_WIDE: TemplateKey<3> = TemplateKey::new("clock.date_wide", ["weekday", "day", "month"]);

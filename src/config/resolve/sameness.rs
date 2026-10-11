@@ -23,6 +23,7 @@ impl EffectiveSettings {
             start_band,
             window_list,
             hives,
+            calendar_files,
             motion,
             language,
             locked_keys: _,
@@ -40,6 +41,7 @@ impl EffectiveSettings {
             && *start_band == other.start_band
             && *window_list == other.window_list
             && *hives == other.hives
+            && *calendar_files == other.calendar_files
             && *motion == other.motion
             && *language == other.language
     }

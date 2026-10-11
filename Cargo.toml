@@ -93,8 +93,15 @@ windows = { version = "0.62", features = [
     "Win32_System_SystemServices",
     # -- Languages --
     # `GetUserPreferredUILanguages`: Windows' display language and the ones
-    # after it, so Hexway shows the first one it has a catalog for.
+    # after it, so Hexway shows the first one it has a catalog for. Also
+    # `GetLocaleInfoEx` for the regional week rule, and ICU's `ucal_*` calls
+    # for the offsets of named time zones.
     "Win32_Globalization",
+    # -- Time zones --
+    # `GetDynamicTimeZoneInformation`: the key of the zone Windows is set to
+    # now, so local times follow a change of zone while Hexway runs (ICU's own
+    # default zone is fixed for the life of the process).
+    "Win32_System_Time",
 ] }
 
 # `Vector2` for Direct2D's `DrawTextLayout`. Already compiled as a transitive

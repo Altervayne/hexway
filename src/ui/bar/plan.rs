@@ -208,18 +208,19 @@ impl Plan {
     }
 }
 
-/// The End zone's groups in order: telemetry; the tray; quick settings, the
-/// clock, and the bell. Empty groups are dropped.
+/// The End zone's groups, in the zone's order: telemetry makes a group, the
+/// system modules (quick settings, the clock) another, and neighbours of one
+/// group share it.
 fn end_groups(items: Vec<Item>) -> Vec<Vec<Item>> {
-    let group_of = |kind: ModuleKind| match kind {
-        ModuleKind::Telemetry => 0,
-        ModuleKind::Tray => 1,
-        _ => 2,
-    };
-    let mut groups: Vec<Vec<Item>> = vec![Vec::new(), Vec::new(), Vec::new()];
+    let group_of = |kind: ModuleKind| kind == ModuleKind::Telemetry;
+    let mut groups: Vec<Vec<Item>> = Vec::new();
     for item in items {
-        groups[group_of(item.module.kind)].push(item);
+        match groups.last_mut() {
+            Some(group) if group_of(group[0].module.kind) == group_of(item.module.kind) => {
+                group.push(item);
+            }
+            _ => groups.push(vec![item]),
+        }
     }
-    groups.retain(|group| !group.is_empty());
     groups
 }

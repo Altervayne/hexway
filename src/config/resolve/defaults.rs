@@ -70,6 +70,10 @@ impl EffectiveSettings {
             SettingKey::Surfaces => look.surfaces == row.surfaces,
             SettingKey::Text => look.text.is_none(),
             SettingKey::ObjectColors => look.object_colors.is_empty(),
+            SettingKey::CalendarFile(slot) => self
+                .calendar_files
+                .get(usize::from(slot))
+                .is_none_or(Option::is_none),
         }
     }
 }

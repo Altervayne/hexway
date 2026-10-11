@@ -105,6 +105,19 @@ pub(super) enum DiagnosticKind {
         key: String,
         token: String,
     },
+    /// A zone list token that names no module of this build and no reserved
+    /// one.
+    UnknownModule {
+        section: String,
+        key: String,
+        token: String,
+    },
+    /// A module a bar's lists name a second time; its first place is used.
+    RepeatedModule {
+        section: String,
+        key: String,
+        token: String,
+    },
     LauncherWithoutTarget {
         section: String,
     },
@@ -169,6 +182,8 @@ impl DiagnosticKind {
             | DiagnosticKind::RetiredBarSection { .. }
             | DiagnosticKind::UnknownKey { .. }
             | DiagnosticKind::UnknownToken { .. }
+            | DiagnosticKind::UnknownModule { .. }
+            | DiagnosticKind::RepeatedModule { .. }
             | DiagnosticKind::LauncherWithoutTarget { .. }
             | DiagnosticKind::InvalidValue { .. }
             | DiagnosticKind::ValueOutOfRange { .. }

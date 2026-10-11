@@ -23,6 +23,7 @@ use super::config_file::{ConfigFile, LauncherConfig, MonitoringConfig};
 use super::start::HotkeySetting;
 use super::look::{BandEntry, LanguageSetting};
 use super::hives::EffectiveHives;
+use super::status::CALENDAR_FILE_SLOTS;
 use super::windows::EffectiveWindowList;
 use super::lock_lines::LockLine;
 use super::screens::{BarKey, HotkeyScreen, NewScreens};
@@ -34,7 +35,7 @@ use super::look::{
 pub use accent::{ClampedSeed, ThemeGround, ThemeRules};
 #[cfg(test)]
 pub use accent::RefusedAccent;
-pub use bars::{EffectiveBar, ScreenFacts, profile_modules};
+pub use bars::{EffectiveBar, ScreenFacts, profile_lineup};
 pub use look::EffectiveLook;
 pub use reach::{BarContext, NetFacts, StartNet, StartReach, start_reach};
 
@@ -90,6 +91,8 @@ pub struct EffectiveSettings {
     pub start_band: Vec<BandEntry>,
     pub window_list: EffectiveWindowList,
     pub hives: EffectiveHives,
+    /// Each calendar file slot's path, `config.ini`'s over `settings.ini`'s.
+    pub calendar_files: [Option<String>; CALENDAR_FILE_SLOTS],
     /// How much Hexway animates.
     pub motion: MotionSetting,
     /// The language Hexway shows.
@@ -207,6 +210,10 @@ pub fn resolve_with(
                 .unwrap_or_else(BandEntry::default_band),
             window_list,
             hives: EffectiveHives::layered(&config_look.hives, &settings_look.hives),
+            calendar_files: std::array::from_fn(|slot| {
+                let file = |layer: &LookLayer| layer.calendar.files[slot].clone();
+                file(config_look).or_else(|| file(settings_look))
+            }),
             locked_keys: SettingKey::ALL
                 .into_iter()
                 .filter(|key| config_look.sets(*key))

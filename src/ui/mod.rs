@@ -20,7 +20,7 @@ mod widgets;
 // key/pointer events into their ui-level input types, and draws both.
 pub use bar::{
     Bar, BarPainter, BarSpec, HiveFace, HiveSegment, MemberRow, MergeDrop, MergeTarget, PointerEvent,
-    StartAnchor, WindowButtonHit,
+    StartAnchor, StatusPointer, WindowButtonHit,
     SlotFace, WindowChild, WindowListView, WindowSlot, band_thickness, hive_monograms,
 };
 pub use popups::{
@@ -40,7 +40,7 @@ pub use start::{
     AskAnswer, AskLine, BandItem, BandOffer, BandSlot, CommandContent, CommandKind, Creation,
     PathKind, PictureFit, QuickbarChange, RunAsk, StartCommand,
 };
-pub use start::button_face;
+pub use start::{AnswerSources, button_face};
 pub use overlays::{
     EDGE_LINE_BAND, EdgeLine, IDENTIFY_MARGIN, IDENTIFY_PLATE, NoticeButton, NoticeChip,
     draw_bar_ghost, draw_edge_line, draw_identify,

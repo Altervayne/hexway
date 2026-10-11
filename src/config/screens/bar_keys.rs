@@ -11,6 +11,7 @@ use super::pop_out_keys::{
     KEY_ISLANDS_REVEAL, KEY_KEEP_STATUS_VISIBLE, KEY_REVEAL_DELAY, KEY_VISIBILITY, PopOutKeys,
     read_pop_out_keys,
 };
+use super::zone_report::report_zone_tokens;
 use crate::config::diagnostic::Diagnostic;
 use crate::config::docking::DockEdge;
 use crate::config::ini::IniSection;
@@ -245,6 +246,9 @@ pub(in crate::config) fn read_bar_keys(
         center: center.unwrap_or_default(),
         end: end.unwrap_or_default(),
     });
+    if let Some(zones) = &zones {
+        report_zone_tokens(section, zones, diagnostics);
+    }
     BarKeys {
         edge: read_value(
             section,

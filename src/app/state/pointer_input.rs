@@ -10,7 +10,7 @@ use super::start_lifecycle::StartSource;
 use super::timers::{DRAG_FLIGHT, DRAG_FLIGHT_TIMER};
 use crate::app::windows::clicks::{ClickButton, ClickInput};
 use crate::platform::{MouseButton, MouseEvent, PointerModifiers, WindowHandle};
-use crate::ui::{PointerEvent, WidgetAction, WindowButtonHit};
+use crate::ui::{PointerEvent, StatusPointer, WidgetAction, WindowButtonHit};
 
 // #################
 // # Pointer input #
@@ -39,8 +39,8 @@ impl AppState {
             };
             // Convert the physical client point to bar-local DIPs with the surface's
             // stored DPI (not a fresh query), so the hit-test space matches the
-            // drawn frame across any brief DPI-change/repaint gap. A bar has
-            // nothing to scroll, so a wheel notch is ignored.
+            // drawn frame across any brief DPI-change/repaint gap. The wheel goes
+            // only to a status element.
             let local = |position| bar_instance.surface.to_bar_local(position);
             let pointer_event = match event {
                 MouseEvent::Moved { position } => PointerEvent::Moved {
@@ -61,11 +61,14 @@ impl AppState {
                 } => PointerEvent::Released {
                     position: local(position),
                 },
-                MouseEvent::Pressed { .. }
-                | MouseEvent::Released { .. }
-                | MouseEvent::Wheel { .. } => {
+                MouseEvent::Wheel { position, delta, .. } => {
+                    let position = local(position);
+                    bar_instance
+                        .bar
+                        .on_status_pointer(StatusPointer::Wheel { position, delta });
                     return;
                 }
+                MouseEvent::Pressed { .. } | MouseEvent::Released { .. } => return,
             };
             bar_instance.bar.on_mouse(pointer_event)
         };
@@ -144,8 +147,9 @@ impl AppState {
 
     /// A middle or right press or release on a bar: a press samples what was
     /// active and hides Start; a release on the button it went down on opens
-    /// a new window (middle) or the button's menu (right). Returns whether the
-    /// event was one of these.
+    /// a new window (middle) or the button's menu (right). Off the window
+    /// buttons, the middle button goes to a status element. Returns whether
+    /// the event was one of these.
     fn on_bar_other_button(&mut self, window: WindowHandle, event: MouseEvent) -> bool {
         let (button, position, modifiers, pressed) = match event {
             MouseEvent::Pressed {
@@ -163,7 +167,15 @@ impl AppState {
         };
         let hit = self.bar_for(window).and_then(|bar_instance| {
             let local = bar_instance.surface.to_bar_local(position);
-            bar_instance.bar.window_button_at(local)
+            let hit = bar_instance.bar.window_button_at(local);
+            if hit.is_none() && button == MouseButton::Middle {
+                bar_instance.bar.on_status_pointer(if pressed {
+                    StatusPointer::MiddlePressed { position: local }
+                } else {
+                    StatusPointer::MiddleReleased { position: local }
+                });
+            }
+            hit
         });
         if pressed {
             self.windows.other_press = hit.map(|hit| (window, hit, button));

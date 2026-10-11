@@ -1,13 +1,18 @@
 //! What Start shows, built from the settings at each open: the layout (pages,
 //! tiles, the `config.ini` launchers, the seed on a first run), its look, and
-//! the actions results offer.
+//! the actions results offer, and the zones and regional format that date and
+//! time answers read.
+
+// -- Std Imports --
+use std::rc::Rc;
 
 // -- Crate Imports --
 use super::AppState;
 use crate::config::{SettingKey, resolve_start_layout};
 use crate::locale::Catalog;
+use crate::platform::{WindowsZones, regional_format};
 use crate::ui::copy::QUICK_ACTIONS;
-use crate::ui::{StartActionEntry, StartContent};
+use crate::ui::{AnswerSources, StartActionEntry, StartContent};
 
 impl AppState {
     /// Start's content for an open.
@@ -34,6 +39,10 @@ impl AppState {
             lock_layout_in_config,
             commands: self.command_content(),
             windows: self.start_windows(),
+            answer_sources: AnswerSources {
+                zones: Rc::new(WindowsZones),
+                region: regional_format(),
+            },
         }
     }
 }

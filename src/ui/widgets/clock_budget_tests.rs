@@ -60,7 +60,7 @@ fn spec(
         vertical_width: width,
         details: Details::ALL,
         clock_seconds: false,
-        modules: crate::config::BarModules::ALL,
+        lineup: crate::config::BarLineup::home(crate::config::BarModules::of(&crate::config::BarModule::ALL)),
     }
 }
 
@@ -199,7 +199,7 @@ fn clock_lines_fit(measure: &dyn Fn(&str, TextStyle) -> f32, catalog: &Catalog) 
     ];
     let seconds = |spec: BarSpec| BarSpec {
         clock_seconds: true,
-        modules: crate::config::BarModules::ALL,
+        lineup: crate::config::BarLineup::home(crate::config::BarModules::of(&crate::config::BarModule::ALL)),
         ..spec
     };
     let premium =

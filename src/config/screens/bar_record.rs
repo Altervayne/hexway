@@ -127,7 +127,7 @@ mod tests {
     fn a_bar_reads_its_screen_and_keys() {
         let store = store_from_text(&format!(
             "{SCREENS}[bar.01]\nscreen = Screen.AA\nedge = left\nprofile = custom\n\
-             start = start_button, media\nwidth = wide\n"
+             start = start_button, tray\nwidth = wide\n"
         ));
         let bar = &store.bars()[0];
         assert_eq!((bar.id.as_str(), bar.screen.as_str()), ("01", "aa"));
@@ -138,7 +138,7 @@ mod tests {
             zones.start,
             [
                 ZoneEntry::Module(BarModule::StartButton),
-                ZoneEntry::Unreadable("media".to_owned())
+                ZoneEntry::Unreadable("tray".to_owned())
             ]
         );
         assert!(zones.end.is_empty());

@@ -1,7 +1,7 @@
 //! One key of a singleton section, named for locks and edits: the look and
-//! colours, `[start]`, `[window_list]`, `[hives]`, `[clock]`, `[monitoring]`
-//! and `[region]`. Both files read every one of them through the same key
-//! table, so a key is spelled once.
+//! colours, `[start]`, `[window_list]`, `[hives]`, `[clock]`, `[monitoring]`,
+//! `[region]` and `[calendar]`. Both files read every one of them through the
+//! same key table, so a key is spelled once.
 
 // -- Crate Imports --
 use super::look_keys::{
@@ -17,6 +17,7 @@ use super::start_button::{
 };
 use super::status_keys::{KEY_SAMPLE_INTERVAL, KEY_SECONDS, SECTION_CLOCK, SECTION_MONITORING};
 use crate::config::screens::{KEY_HOTKEY_SCREEN, KEY_NEW_SCREENS, SECTION_SCREENS};
+use crate::config::status::{SECTION_CALENDAR, calendar_file_key};
 use crate::config::hives::{
     KEY_DEFAULT_MODE, KEY_MEMBER_TABS, KEY_OUTLINES, KEY_PUT_BACK_HOTKEY, SECTION_HIVES,
 };
@@ -64,11 +65,13 @@ pub enum SettingKey {
     Surfaces,
     Text,
     ObjectColors,
+    /// One calendar file slot, from 0.
+    CalendarFile(u8),
 }
 
 impl SettingKey {
     /// Every key, for the locks `config.ini` sets.
-    pub const ALL: [SettingKey; 36] = [
+    pub const ALL: [SettingKey; 40] = [
         SettingKey::Preset,
         SettingKey::Form,
         SettingKey::BarStyle,
@@ -105,6 +108,10 @@ impl SettingKey {
         SettingKey::Surfaces,
         SettingKey::Text,
         SettingKey::ObjectColors,
+        SettingKey::CalendarFile(0),
+        SettingKey::CalendarFile(1),
+        SettingKey::CalendarFile(2),
+        SettingKey::CalendarFile(3),
     ];
 
     /// The section the key lives in.
@@ -133,6 +140,7 @@ impl SettingKey {
             | SettingKey::HiveMemberTabs
             | SettingKey::HiveOutlines
             | SettingKey::HivePutBackHotkey => SECTION_HIVES,
+            SettingKey::CalendarFile(_) => SECTION_CALENDAR,
             _ => SECTION_LOOK,
         }
     }
@@ -176,6 +184,7 @@ impl SettingKey {
             SettingKey::Surfaces => KEY_SURFACES,
             SettingKey::Text => KEY_TEXT,
             SettingKey::ObjectColors => KEY_OBJECT_COLORS,
+            SettingKey::CalendarFile(slot) => calendar_file_key(usize::from(slot)),
         }
     }
 }

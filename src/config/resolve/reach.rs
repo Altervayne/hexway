@@ -64,7 +64,7 @@ pub fn start_button_reachable(
     taskbar_edges: &[Vec<DockEdge>],
 ) -> bool {
     bars.iter()
-        .filter(|bar| bar.enabled && bar.modules.contains(BarModule::StartButton))
+        .filter(|bar| bar.enabled && bar.lineup.contains(BarModule::StartButton))
         .any(|bar| {
             bar.pop_out.visibility == BarVisibility::Always
                 || taskbar_edges
@@ -109,7 +109,7 @@ pub(super) fn apply_net(
     let bar = &mut bars[index];
     bar.enabled = true;
     bar.pop_out.visibility = BarVisibility::Always;
-    bar.modules = bar.modules.with(BarModule::StartButton);
+    bar.lineup = bar.lineup.with(BarModule::StartButton);
     if !open(bar.edge) {
         let edges = [
             DockEdge::DEFAULT,
@@ -133,7 +133,7 @@ pub(super) fn apply_net(
 mod tests {
     use super::{BarContext, NetFacts, StartNet, StartReach, start_button_reachable, start_reach};
     use crate::config::{
-        BarModule, BarModules, BarProfile, BarVisibility, ConfigFile, DockEdge, EffectiveBar,
+        BarLineup, BarModule, BarModules, BarProfile, BarVisibility, ConfigFile, DockEdge, EffectiveBar,
         HotkeySetting, LookLayer, ScreenBox, ScreenFacts, SettingsStore, reload_config_file,
         resolve, resolve_with, store_from_text,
     };
@@ -207,7 +207,7 @@ mod tests {
         );
         let mut startless = bars([DockEdge::Bottom, DockEdge::Bottom], BarVisibility::Always);
         for bar in &mut startless {
-            bar.modules = BarModules::of(&[BarModule::Clock]);
+            bar.lineup = BarLineup::home(BarModules::of(&[BarModule::Clock]));
         }
         assert!(
             !start_button_reachable(&startless, &SCREENS, &NO_TASKBARS),
@@ -276,11 +276,11 @@ mod tests {
             BarProfile::Main,
             "the stand-in shows main's content"
         );
-        assert!(alone[0].modules.contains(BarModule::StartButton));
+        assert!(alone[0].lineup.contains(BarModule::StartButton));
         assert_eq!(net, StartNet::Clear, "no net needed");
         let (unaware, _) = resolve_free(&store, &config);
         assert!(
-            !unaware[0].modules.contains(BarModule::StartButton),
+            !unaware[0].lineup.contains(BarModule::StartButton),
             "it writes nothing"
         );
         assert_eq!(store.bars()[0].keys.profile, Some(BarProfile::Minimal));
@@ -328,9 +328,9 @@ mod tests {
         );
         let (alone, net) = resolved(&store, &config, true, false, Some(true));
         assert_eq!(net, StartNet::HotkeyOnly, "the hotkey reaches Start");
-        assert!(!alone[0].modules.contains(BarModule::StartButton));
+        assert!(!alone[0].lineup.contains(BarModule::StartButton));
         let (lost, net) = resolved(&store, &config, true, false, Some(false));
         assert_eq!(net, StartNet::ShowedMain(0), "the hotkey lost too");
-        assert!(lost[0].enabled && lost[0].modules.contains(BarModule::StartButton));
+        assert!(lost[0].enabled && lost[0].lineup.contains(BarModule::StartButton));
     }
 }

@@ -6,7 +6,7 @@
 // -- Crate Imports --
 use super::super::super::SettingsView;
 use super::super::super::copy;
-use crate::config::{BarForm, BarModules, BarStyle, BarWidth, Details, DockEdge};
+use crate::config::{BarForm, BarLineup, BarStyle, BarWidth, Details, DockEdge};
 use crate::render::theme::Palette;
 use crate::render::{
     Error as RenderError, Fill, LogicalPoint, LogicalRect, RenderContext, TextAlignment, TextStyle,
@@ -34,7 +34,7 @@ fn crop_spec(form: BarForm, style: BarStyle, edge: DockEdge) -> BarSpec {
         vertical_width: BarWidth::Slim,
         details: Details::default(),
         clock_seconds: false,
-        modules: BarModules::default(),
+        lineup: BarLineup::default(),
     }
 }
 

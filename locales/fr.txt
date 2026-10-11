@@ -1370,6 +1370,33 @@ decimal_units = unités décimales
 binary_units = unités binaires
 mixed_units = unités décimales et binaires
 power = {mantissa} x 10^{exponent}
+until_words = jours avant le, jours avant, jours jusqu'au, jusqu'au
+in_word = dans
+day_words = jour, jours
+week_words = semaine, semaines, sem.
+this_week_words = semaine, cette semaine, quelle semaine, semaine actuelle
+date = {weekday_short} {day} {month_short} {year}
+day_month = {weekday_short} {day} {month_short}
+date_long = {day} {month} {year}
+days[=0] = Aujourd'hui
+days[one] = {count} jour
+days[other] = {count} jours
+days_ago[one] = il y a {count} jour
+days_ago[other] = il y a {count} jours
+days_until_echo = Jours avant le {date} =
+in_days_echo[one] = Dans {count} jour =
+in_days_echo[other] = Dans {count} jours =
+in_weeks_echo[one] = Dans {count} semaine =
+in_weeks_echo[other] = Dans {count} semaines =
+week_span = du {first} au {last}
+week_echo = Semaine {number} =
+week = Semaine {number}
+this_week_echo = Cette semaine =
+date_echo = {date} =
+time_words = heure à, quelle heure à, l'heure à
+time_echo = Heure à {place} ({offset}) =
+time_tomorrow = {time}, demain
+time_yesterday = {time}, hier
 
 [unit]
 mm = mm | mm, millimètre, millimètres
@@ -1939,3 +1966,41 @@ preset_named = Mon aspect {number}
 check_ratio = {value}:1
 check_degrees = {value}°
 check_points = {value} %
+
+[place]
+london = Londres | londres
+dublin = Dublin | dublin
+lisbon = Lisbonne | lisbonne
+paris = Paris | paris
+brussels = Bruxelles | bruxelles
+amsterdam = Amsterdam | amsterdam
+geneva = Genève | genève, zurich
+berlin = Berlin | berlin
+madrid = Madrid | madrid
+rome = Rome | rome
+athens = Athènes | athènes
+istanbul = Istanbul | istanbul
+moscow = Moscou | moscou
+cairo = Le Caire | le caire, caire
+johannesburg = Johannesbourg | johannesbourg
+dubai = Dubaï | dubaï
+mumbai = Bombay | bombay, mumbai, delhi, inde
+bangkok = Bangkok | bangkok
+singapore = Singapour | singapour
+hong_kong = Hong Kong | hong kong
+beijing = Pékin | pékin, shanghai, chine
+seoul = Séoul | séoul
+tokyo = Tokyo | tokyo, japon
+sydney = Sydney | sydney
+auckland = Auckland | auckland, nouvelle-zélande
+honolulu = Honolulu | honolulu, hawaï
+los_angeles = Los Angeles | los angeles, san francisco, seattle
+denver = Denver | denver
+chicago = Chicago | chicago
+mexico_city = Mexico | mexico
+new_york = New York | new york, washington, boston
+toronto = Toronto | toronto
+montreal = Montréal | montréal, québec
+sao_paulo = São Paulo | são paulo, brésil
+reunion = La Réunion | la réunion, réunion
+noumea = Nouméa | nouméa, nouvelle-calédonie

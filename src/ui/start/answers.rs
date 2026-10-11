@@ -1,15 +1,22 @@
 //! Offline answers to what is typed: arithmetic (`+ - * / ^` and brackets),
-//! `N% of M`, colours (`#RRGGBB` to `rgb(...)` and back), and units
-//! (`10 km in mi`, in `units`). Evaluation runs
-//! on the UI thread as the person types, so it is bounded: a capped input, one
-//! linear pass, a capped nesting depth, and a capped exponent. Numbers read
-//! and show in the active language's way: where the decimal mark is a comma,
-//! a comma and a point both mark decimals; where it is a point, a comma only
-//! groups thousands, strictly. A number whose reading is not certain has no
-//! answer, never a guess. Colours stay CSS in every language.
+//! `N% of M`, colours (`#RRGGBB` to `rgb(...)` and back), units (`10 km in
+//! mi`, in `units`), dates (`days until 24 Dec`, in `dates`) and the time in
+//! a place (`time in Tokyo`, in `place_times`). Evaluation runs on the UI
+//! thread as the person types, so it is bounded: a capped input, one linear
+//! pass, a capped nesting depth, and a capped exponent. Numbers read and show
+//! in the active language's way: where the decimal mark is a comma, a comma
+//! and a point both mark decimals; where it is a point, a comma only groups
+//! thousands, strictly. A number or a date whose reading is not certain has
+//! no answer, never a guess. Colours stay CSS in every language.
 
 // Submodules.
+mod date_reading;
+mod dates;
+#[cfg(test)]
+mod dates_tests;
+mod moment;
 mod number_reading;
+mod place_times;
 mod unit_table;
 mod units;
 #[cfg(test)]
@@ -18,6 +25,11 @@ mod units_tests;
 // -- Crate Imports --
 use crate::locale::{Catalog, TemplateKey, TextKey};
 use number_reading::{Parser, read_number_prefix, whole_number_value};
+
+pub use moment::AnswerSources;
+pub(super) use moment::Moment;
+#[cfg(test)]
+pub(in crate::ui) use moment::utc_sources;
 
 /// What was understood, before the answer. {expression}: the query with its
 /// decimal marks as the language writes them.
@@ -68,6 +80,18 @@ pub(super) fn answer(query: &str, catalog: &Catalog) -> Option<Answer> {
         value: shown(value),
         swatch: None,
     })
+}
+
+/// The answer to `query` if it asks about a date or the time in a place, at
+/// `moment`. Asked before the others, so "2026-12-24" is a date, not a
+/// subtraction; numbers alone are a date only after a word that asks for
+/// one, so "12/10" stays a division.
+pub(super) fn moment_answer(query: &str, catalog: &Catalog, moment: Moment<'_>) -> Option<Answer> {
+    let query = query.trim();
+    if query.is_empty() || query.len() > MAXIMUM_LENGTH {
+        return None;
+    }
+    dates::date_answer(query, catalog, moment).or_else(|| place_times::time_answer(query, catalog, moment))
 }
 
 fn arithmetic_value(query: &str, comma_decimal: bool) -> Option<f64> {

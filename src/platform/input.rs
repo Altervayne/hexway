@@ -78,8 +78,8 @@ pub enum MouseEvent {
         modifiers: PointerModifiers,
     },
     /// A wheel notch. `delta` is the signed wheel movement (one detent is `120`,
-    /// positive away from the user). `position` is *screen*-space, not
-    /// client-space like the other variants.
+    /// positive away from the user). `position` is client-space, as for every
+    /// other variant.
     Wheel {
         delta: i32,
         position: PhysicalPoint,

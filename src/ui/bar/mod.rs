@@ -26,12 +26,14 @@ mod layout_vertical_tests;
 mod list_layers;
 mod member_underline;
 mod metrics;
+mod module_order;
 mod paint;
 mod plan;
 mod plates;
 mod pointer;
 mod pop_out_shape;
 mod spec;
+mod status_input;
 mod veil;
 mod window_list;
 mod window_list_bar;
@@ -47,7 +49,6 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 // -- Crate Imports --
-use crate::config::BarModule;
 use crate::locale::Catalog;
 use crate::render::LogicalSize;
 use crate::ui::glyphs::LoadingBoxes;
@@ -61,36 +62,12 @@ use pointer::InteractionState;
 pub use metrics::band_thickness;
 pub use drag_merge::{MergeDrop, MergeTarget};
 pub use pointer::{PointerEvent, StartAnchor};
+pub use status_input::StatusPointer;
 pub use spec::{BarLook, BarSpec, Density, ModuleKind, Orientation, WidgetFrame};
 pub use veil::BarPainter;
 pub use hives::{HiveFace, HiveSegment, hive_monograms};
 pub use window_list::{MemberRow, SlotFace, WindowChild, WindowListView, WindowSlot};
 pub use window_list_bar::WindowButtonHit;
-
-/// The modules each zone holds, in order. A module with no widget yet is
-/// skipped, so the middle of the bar stays empty, and so is one the bar's
-/// content leaves out.
-const ZONE_MODULES: [(Zone, &[ModuleKind]); 3] = [
-    (
-        Zone::Start,
-        &[
-            ModuleKind::StartButton,
-            ModuleKind::Hives,
-            ModuleKind::WindowList,
-        ],
-    ),
-    (Zone::Center, &[ModuleKind::Media]),
-    (
-        Zone::End,
-        &[
-            ModuleKind::Telemetry,
-            ModuleKind::Tray,
-            ModuleKind::QuickSettings,
-            ModuleKind::Clock,
-            ModuleKind::Bell,
-        ],
-    ),
-];
 
 // #######
 // # Bar #
@@ -120,6 +97,8 @@ pub struct Bar {
     underline: member_underline::MemberUnderline,
     /// A press on a window button, and the reorder drag it became.
     drag: button_drag::ButtonDrag,
+    /// What the wheel and the middle button left on a status element.
+    status_hold: status_input::StatusHold,
     /// Windows that want attention with no button on any bar: the count on
     /// the Start button's mark.
     start_attention: Rc<Cell<usize>>,
@@ -137,30 +116,25 @@ fn zone_index(zone: Zone) -> usize {
     }
 }
 
-/// Each zone's widgets for what `spec` shows, drawing from the bar's shared
-/// samples and the Start button's attention count and picture.
+/// Each zone's widgets for what `spec` shows, in its lineup's order, drawing
+/// from the bar's shared samples and the Start button's attention count and
+/// picture. A module with no widget yet is skipped.
 fn build_zones(
     spec: &BarSpec,
     telemetry: &TelemetryCells,
     clock: &Rc<Cell<Option<ClockReading>>>,
     start: (&Rc<Cell<usize>>, &Rc<RefCell<Option<StartPicture>>>),
 ) -> [Vec<(ModuleKind, Box<dyn Widget>)>; 3] {
-    ZONE_MODULES.map(|(_, modules)| {
-        modules
-            .iter()
-            .filter_map(|&kind| {
+    module_order::drawn_kinds(&spec.lineup).map(|(_, kinds)| {
+        kinds
+            .into_iter()
+            .filter_map(|kind| {
                 let widget: Box<dyn Widget> = match kind {
-                    ModuleKind::StartButton if spec.shows(BarModule::StartButton) => {
+                    ModuleKind::StartButton => {
                         Box::new(StartButton::new(Rc::clone(start.0), Rc::clone(start.1)))
                     }
-                    ModuleKind::Telemetry if spec.shows(BarModule::Telemetry) => {
-                        Box::new(Telemetry::new(telemetry.clone()))
-                    }
-                    ModuleKind::Clock
-                        if spec.shows(BarModule::Clock) || spec.shows(BarModule::Date) =>
-                    {
-                        Box::new(Clock::new(Rc::clone(clock)))
-                    }
+                    ModuleKind::Telemetry => Box::new(Telemetry::new(telemetry.clone())),
+                    ModuleKind::Clock => Box::new(Clock::new(Rc::clone(clock))),
                     _ => return None,
                 };
                 Some((kind, widget))
@@ -196,6 +170,7 @@ impl Bar {
             list_layers: list_layers::ListLayers::default(),
             underline: member_underline::MemberUnderline::default(),
             drag: button_drag::ButtonDrag::default(),
+            status_hold: status_input::StatusHold::default(),
             start_attention,
             start_picture,
             loading: LoadingBoxes::default(),
@@ -206,7 +181,7 @@ impl Bar {
     /// layout belong to a look that is gone; the samples and Start's open
     /// state are kept.
     pub fn apply(&mut self, spec: BarSpec) {
-        if spec.modules != self.spec.modules {
+        if spec.lineup != self.spec.lineup {
             let start = (&self.start_attention, &self.start_picture);
             self.zones = build_zones(&spec, &self.telemetry, &self.clock, start);
         }

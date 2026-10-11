@@ -17,6 +17,7 @@
 
 // -- Crate Imports --
 mod app;
+mod calendar;
 mod config;
 mod error;
 #[cfg(test)]

@@ -15,12 +15,39 @@ action.snip = Snip
 action.windows_settings = Windows Settings
 answer.binary_units = binary units
 answer.convert_into = in, to
+answer.date = {weekday_short} {day} {month_short} {year}
+answer.date_echo = {date} =
+answer.date_long = {day} {month} {year}
+answer.day_month = {weekday_short} {day} {month_short}
+answer.day_words = day, days
+answer.days[=0] = Today
+answer.days[one] = {count} day
+answer.days[other] = {count} days
+answer.days_ago[one] = {count} day ago
+answer.days_ago[other] = {count} days ago
+answer.days_until_echo = Days until {date} =
 answer.decimal_units = decimal units
 answer.echo = {expression} =
 answer.echo_note = {expression} ({note}) =
+answer.in_days_echo[one] = In {count} day =
+answer.in_days_echo[other] = In {count} days =
+answer.in_weeks_echo[one] = In {count} week =
+answer.in_weeks_echo[other] = In {count} weeks =
+answer.in_word = in
 answer.mixed_units = decimal and binary units
 answer.percent_of = of
 answer.power = {mantissa} x 10^{exponent}
+answer.this_week_echo = This week =
+answer.this_week_words = week, this week, what week, which week, current week
+answer.time_echo = Time in {place} ({offset}) =
+answer.time_tomorrow = {time}, tomorrow
+answer.time_words = time in, time at
+answer.time_yesterday = {time}, yesterday
+answer.until_words = days until, days till, days to, until
+answer.week = Week {number}
+answer.week_echo = Week {number} =
+answer.week_span = {first} to {last}
+answer.week_words = week, weeks, wk
 arranger.hung_close = {window} is not responding: it will close if it recovers.
 arranger.hung_minimize = {window} is not responding: it will minimize if it recovers.
 arranger.no_response = {window} did not respond; it may run as administrator.
@@ -450,18 +477,54 @@ picture.too_large = That file is over 20 MB.
 picture.too_many_pixels = That picture is over 8192 px on a side.
 picture.unreadable = That file is not a picture Hexway can read.
 place.administrator = {step} runs as administrator, so the app placed it
+place.amsterdam = Amsterdam | amsterdam
+place.athens = Athens | athens
+place.auckland = Auckland | auckland, new zealand
+place.bangkok = Bangkok | bangkok
+place.beijing = Beijing | beijing, shanghai, china
 place.being_moved = {step} was being moved, so it stays where you put it
+place.berlin = Berlin | berlin
+place.brussels = Brussels | brussels
+place.cairo = Cairo | cairo
+place.chicago = Chicago | chicago
 place.closed = {step} closed before it was placed
+place.denver = Denver | denver
+place.dubai = Dubai | dubai
+place.dublin = Dublin | dublin
+place.geneva = Geneva | geneva, zurich
+place.hong_kong = Hong Kong | hong kong
+place.honolulu = Honolulu | honolulu, hawaii
+place.istanbul = Istanbul | istanbul
+place.johannesburg = Johannesburg | johannesburg
+place.lisbon = Lisbon | lisbon
+place.london = London | london
+place.los_angeles = Los Angeles | los angeles, la, san francisco, seattle
+place.madrid = Madrid | madrid
+place.mexico_city = Mexico City | mexico city, mexico
+place.montreal = Montreal | montreal, quebec
+place.moscow = Moscow | moscow
+place.mumbai = Mumbai | mumbai, delhi, india
+place.new_york = New York | new york, nyc, washington, boston
 place.no_arranger = {step} was not placed: the arranger is not running
 place.no_screen_read = {step} was not placed: no screen could be read
 place.not_moved = {step} could not be moved
 place.not_responding = {step} is not responding, so it was not placed
+place.noumea = Noumea | noumea, new caledonia
+place.paris = Paris | paris
+place.reunion = Reunion | reunion
+place.rome = Rome | rome
+place.sao_paulo = Sao Paulo | sao paulo, brazil
 place.screen.above = the screen above
 place.screen.below = the screen below
 place.screen.display = Display
 place.screen.left = the screen on the left
 place.screen.right = the screen on the right
 place.screen_gone = {step} was not placed: its screen went away
+place.seoul = Seoul | seoul
+place.singapore = Singapore | singapore
+place.sydney = Sydney | sydney
+place.tokyo = Tokyo | tokyo, japan
+place.toronto = Toronto | toronto
 place.unmoved = {step} did not move, so it keeps its own place
 preview.title_not_responding = {title} - Not responding
 routine.declined = the administrator prompt was declined

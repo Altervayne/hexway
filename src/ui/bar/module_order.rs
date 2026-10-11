@@ -1,0 +1,141 @@
+//! Where each module of a bar's lineup draws. A zone draws its modules in
+//! the order its list gives. A module this layout cannot hold where it is
+//! written draws in its home zone instead, after that zone's own modules:
+//! effective only, the list is never rewritten. The start zone holds the
+//! Start button (the window list follows the fixed modules on its own), the
+//! center holds media, the end holds telemetry, the status modules and the
+//! clock. The clock and the date are one element, placed where the first of
+//! them is.
+
+// -- Crate Imports --
+use super::layout::Zone;
+use super::spec::ModuleKind;
+use crate::config::{BarLineup, BarModule, BarZone};
+
+/// The written zones, start to end, and the zone each draws as.
+const ZONES: [(BarZone, Zone); 3] = [
+    (BarZone::Start, Zone::Start),
+    (BarZone::Center, Zone::Center),
+    (BarZone::End, Zone::End),
+];
+
+fn zone_index(zone: BarZone) -> usize {
+    ZONES
+        .iter()
+        .position(|(written, _)| *written == zone)
+        .unwrap_or(0)
+}
+
+/// The element a module draws as, if it is one element of its own; the
+/// window list draws `hives` and `windows` together, apart from these.
+fn kind_of(module: BarModule) -> Option<ModuleKind> {
+    match module {
+        BarModule::StartButton => Some(ModuleKind::StartButton),
+        BarModule::Media => Some(ModuleKind::Media),
+        BarModule::Telemetry => Some(ModuleKind::Telemetry),
+        BarModule::QuickSettings => Some(ModuleKind::QuickSettings),
+        BarModule::Clock | BarModule::Date => Some(ModuleKind::Clock),
+        BarModule::Hives | BarModule::Windows => None,
+    }
+}
+
+/// Each zone's elements, start, center and end, in drawing order.
+pub(super) fn drawn_kinds(lineup: &BarLineup) -> [(Zone, Vec<ModuleKind>); 3] {
+    let mut written: Vec<(BarZone, BarModule)> = Vec::new();
+    let mut homed: Vec<BarModule> = Vec::new();
+    for (zone, _) in ZONES {
+        for module in lineup.zone(zone).iter() {
+            if module.home() == zone {
+                written.push((zone, module));
+            } else {
+                homed.push(module);
+            }
+        }
+    }
+    let placed = written
+        .into_iter()
+        .chain(homed.into_iter().map(|module| (module.home(), module)));
+    let mut zones = ZONES.map(|(_, zone)| (zone, Vec::new()));
+    for (zone, module) in placed {
+        let kinds = &mut zones[zone_index(zone)].1;
+        if let Some(kind) = kind_of(module).filter(|kind| !kinds.contains(kind)) {
+            kinds.push(kind);
+        }
+    }
+    zones
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::drawn_kinds;
+    use crate::config::{BarLineup, BarModule, BarModules, BarZones};
+    use crate::config::{ZoneEntry, zone_text};
+    use crate::ui::bar::ModuleKind;
+
+    fn lineup(start: &[crate::config::BarModule], end: &[crate::config::BarModule]) -> BarLineup {
+        let entries = |modules: &[crate::config::BarModule]| {
+            modules.iter().map(|module| ZoneEntry::Module(*module)).collect()
+        };
+        BarLineup::of_zones(&BarZones {
+            start: entries(start),
+            center: Vec::new(),
+            end: entries(end),
+        })
+    }
+
+    #[test]
+    fn the_end_zone_draws_in_the_order_its_list_gives() {
+        use crate::config::BarModule::{Clock, Date, StartButton, Telemetry, Windows};
+        let zones = drawn_kinds(&lineup(&[StartButton, Windows], &[Date, Telemetry, Clock]));
+        assert_eq!(zones[0].1, [ModuleKind::StartButton]);
+        assert_eq!(zones[2].1, [ModuleKind::Clock, ModuleKind::Telemetry]);
+        let usual = drawn_kinds(&BarLineup::home(BarModules::of(&BarModule::ALL)));
+        assert_eq!(usual[0].1, [ModuleKind::StartButton]);
+        assert_eq!(usual[1].1, [ModuleKind::Media]);
+        assert_eq!(
+            usual[2].1,
+            [ModuleKind::Telemetry, ModuleKind::QuickSettings, ModuleKind::Clock]
+        );
+        assert_eq!(zone_text(&BarLineup::home(BarModules::of(&BarModule::ALL)).zones().center), "media");
+    }
+
+    #[test]
+    fn a_bar_lays_its_end_out_in_the_written_order() {
+        use crate::config::BarModule::{Clock, StartButton, Telemetry};
+        use crate::config::{BarForm, BarStyle, BarWidth, DockEdge};
+        use crate::render::LogicalSize;
+        use crate::ui::bar::layout::{Zone, lay_out};
+        use crate::ui::bar::layout_tests::spec;
+        use crate::ui::bar::window_list::WindowListInput;
+        let mut look = spec(DockEdge::Bottom, BarForm::Docked, BarStyle::Premium, 48.0, BarWidth::Slim);
+        look.lineup = lineup(&[StartButton], &[Clock, Telemetry]);
+        let bar = crate::ui::bar::Bar::new(look, crate::locale::Catalog::english());
+        let end = bar.modules_for(Zone::End);
+        let size = LogicalSize {
+            width: 1920.0,
+            height: 48.0,
+        };
+        let layout = lay_out(&look, size, &bar.modules_for(Zone::Start), &end, &WindowListInput::default());
+        let left_of = |kind: ModuleKind| {
+            layout
+                .elements
+                .iter()
+                .find(|element| element.kind == kind)
+                .map(|element| element.visual.left)
+        };
+        assert!(left_of(ModuleKind::Clock) < left_of(ModuleKind::Telemetry));
+    }
+
+    #[test]
+    fn a_module_written_where_the_layout_cannot_hold_it_draws_home() {
+        use crate::config::BarModule::{Clock, StartButton, Telemetry};
+        let zones = drawn_kinds(&lineup(&[Clock, Telemetry], &[StartButton]));
+        assert_eq!(zones[0].1, [ModuleKind::StartButton]);
+        assert_eq!(zones[2].1, [ModuleKind::Clock, ModuleKind::Telemetry]);
+        assert!(zones[1].1.is_empty());
+    }
+}

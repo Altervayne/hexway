@@ -142,12 +142,7 @@ pub(super) fn footprint(kind: ModuleKind, spec: &BarSpec, compact: bool) -> Opti
         },
         ModuleKind::Clock if spec.is_wide() => 64.0,
         ModuleKind::Clock => 52.0,
-        ModuleKind::Hives
-        | ModuleKind::WindowList
-        | ModuleKind::Media
-        | ModuleKind::Tray
-        | ModuleKind::QuickSettings
-        | ModuleKind::Bell => return None,
+        ModuleKind::WindowList | ModuleKind::Media | ModuleKind::QuickSettings => return None,
     };
     Some(main)
 }

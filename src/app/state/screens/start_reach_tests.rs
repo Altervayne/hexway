@@ -101,7 +101,7 @@ impl World {
                 name: None,
             },
             edge: bar.edge,
-            modules: bar.modules,
+            lineup: bar.lineup,
         };
         let ids = IdContext {
             source: &mut self.ids,

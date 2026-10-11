@@ -5,7 +5,7 @@
 
 // -- Crate Imports --
 use super::Start;
-use super::answers::{Answer, answer};
+use super::answers::{Answer, Moment, answer, moment_answer};
 use super::app_faces::shown_face;
 use super::apps::{AppList, StartApp};
 use super::commands::{CommandContent, CommandKind};
@@ -89,6 +89,8 @@ pub(super) struct Searched<'a> {
     pub(super) commands: &'a CommandContent,
     pub(super) windows: &'a [StartWindow],
     pub(super) catalog: &'a Catalog,
+    /// The sources date and time answers read, once Start has opened.
+    pub(super) moment: Option<Moment<'a>>,
 }
 
 impl Start {
@@ -101,6 +103,7 @@ impl Start {
             commands: &self.runs.commands,
             windows: &self.windows,
             catalog: self.catalog,
+            moment: self.answer_sources.as_ref().map(Moment::now),
         }
     }
 }
@@ -114,9 +117,11 @@ pub(super) fn find(query: &str, searched: &Searched<'_>) -> Vec<ResultLine> {
         commands,
         windows,
         catalog,
+        moment,
     } = *searched;
     let mut lines = Vec::new();
-    if let Some(found) = answer(query, catalog) {
+    let timely = moment.and_then(|moment| moment_answer(query, catalog, moment));
+    if let Some(found) = timely.or_else(|| answer(query, catalog)) {
         lines.push(ResultLine::Answer(found));
     }
     let needle = folded_needle(query);

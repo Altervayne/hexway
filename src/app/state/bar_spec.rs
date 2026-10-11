@@ -7,7 +7,7 @@
 
 // -- Crate Imports --
 use crate::config::{
-    BarForm, BarModules, BarStyle, BarWidth, Details, DockEdge, EffectiveBar, EffectiveLook,
+    BarForm, BarLineup, BarStyle, BarWidth, Details, DockEdge, EffectiveBar, EffectiveLook,
     WindowScope,
 };
 use crate::render::SurfaceOpacity;
@@ -32,7 +32,7 @@ pub(super) struct BarSpec {
     pub(super) band_thickness_logical: f32,
     /// What the bar shows, which windows it lists, and whether it is the main
     /// screen's.
-    pub(super) modules: BarModules,
+    pub(super) lineup: BarLineup,
     pub(super) window_scope: WindowScope,
     pub(super) is_main: bool,
 }
@@ -53,7 +53,7 @@ impl BarSpec {
                 bar.thickness_logical_pixels,
                 bar.width,
             ),
-            modules: bar.modules,
+            lineup: bar.lineup,
             window_scope: bar.window_scope,
             is_main: bar.is_main,
         }
@@ -69,7 +69,7 @@ impl BarSpec {
             vertical_width: self.width,
             details: self.details,
             clock_seconds: self.clock_seconds,
-            modules: self.modules,
+            lineup: self.lineup,
         }
     }
 
@@ -121,7 +121,10 @@ pub(super) fn classify_bar_change(old: BarSpec, new: BarSpec) -> BarChange {
 #[cfg(test)]
 mod tests {
     use super::{BarChange, BarSpec, classify_bar_change};
-    use crate::config::{BarForm, BarModules, BarStyle, BarWidth, Details, DockEdge, WindowScope};
+    use crate::config::{
+        BarForm, BarLineup, BarModule, BarModules, BarStyle, BarWidth, Details, DockEdge,
+        WindowScope,
+    };
     use crate::render::SurfaceOpacity;
 
     fn spec(edge: DockEdge, form: BarForm, band: f32) -> BarSpec {
@@ -134,7 +137,7 @@ mod tests {
             width: BarWidth::Slim,
             clock_seconds: false,
             band_thickness_logical: band,
-            modules: BarModules::ALL,
+            lineup: BarLineup::home(BarModules::of(&BarModule::ALL)),
             window_scope: WindowScope::ThisScreen,
             is_main: true,
         }

@@ -1,0 +1,56 @@
+//! Each open of Start: the content the application hands over, where Start
+//! sits, and a fresh state for the open.
+
+// -- Crate Imports --
+use super::Start;
+use super::content::{StartContent, StartPlacement};
+
+impl Start {
+    /// Prepare one open: the content, the look, where Start sits, and a fresh
+    /// state (first page, no query, caret in search, out of edit mode). The
+    /// sweep and the caret start again.
+    pub fn prepare_open(&mut self, content: StartContent, placement: StartPlacement) {
+        let StartContent {
+            catalog,
+            layout,
+            actions,
+            style,
+            lock_layout,
+            lock_layout_in_config,
+            commands,
+            windows,
+            answer_sources,
+        } = content;
+        self.catalog = catalog;
+        self.answer_sources = Some(answer_sources);
+        self.windows = windows;
+        self.runs.commands = commands;
+        self.runs.ask = None;
+        self.picker.open = None;
+        self.actions = actions;
+        self.style = style;
+        self.size = placement.size;
+        self.seam = placement.seam;
+        self.flush_edge = placement.flush_edge;
+        self.page = 0;
+        self.focus = None;
+        self.arrange.reset_for_open();
+        self.take_layout(layout, std::time::Instant::now());
+        self.arrange.layout_locked = lock_layout;
+        self.arrange.lock_set_in_config = lock_layout_in_config;
+        self.query.clear();
+        self.lines.clear();
+        self.selected = None;
+        self.scroll = 0.0;
+        self.hover = None;
+        self.pressed = None;
+        self.press_began = None;
+        self.enter_down = false;
+        self.power_menu_open = false;
+        self.confirm = None;
+        self.closing = false;
+        self.last_wheel = None;
+        self.motion.on_open();
+    }
+
+}

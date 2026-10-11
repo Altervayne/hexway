@@ -14,6 +14,7 @@ use super::look::{
     read_look_section, read_monitoring_section, read_start_section,
 };
 use super::hives::read_hives_section;
+use super::status::read_calendar_section;
 use super::records::is_record_name;
 use super::screens::{BAR_KEYS, BarFallbacks, read_bar_keys, read_screens_section};
 use super::windows::read_window_list_section;
@@ -70,6 +71,12 @@ pub(super) fn map_document(
             SectionClass::Hives => {
                 read_hives_section(section, LayerSource::ConfigFile, &mut look.hives, diagnostics);
             }
+            SectionClass::Calendar => read_calendar_section(
+                section,
+                LayerSource::ConfigFile,
+                &mut look.calendar,
+                diagnostics,
+            ),
             SectionClass::Monitoring => read_monitoring_section(
                 section,
                 LayerSource::ConfigFile,

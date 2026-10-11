@@ -3,14 +3,15 @@
 //! step, since another record may come to name it), then a bar record holding
 //! the screen, the edge the bar has now, and the edited key, so nothing is
 //! written for a screen until the person changes it. Choosing Main takes
-//! `main` off every other bar; choosing Custom copies the modules shown now
-//! into the zone lists; a module switch edits those lists, keeping every
-//! token it cannot read. Forgetting a screen removes its bar record, and the
-//! screen record too when nothing else names it.
+//! `main` off every other bar; choosing Custom copies the modules shown now,
+//! in their order, into the zone lists; a module switch edits those lists,
+//! keeping every token it cannot read. Forgetting a screen removes its bar
+//! record, and the screen record too when nothing else names it.
 
 // -- Crate Imports --
 use super::bar_keys::{BarProfile, KEY_CENTER, KEY_EDGE, KEY_END, KEY_ENABLED, KEY_PROFILE, KEY_START};
-use super::bar_modules::{BarModule, BarModules, BarZones, zone_text};
+use super::bar_lineup::BarLineup;
+use super::bar_modules::{BarModule, BarZones, zone_text};
 use super::bar_record::KEY_SCREEN;
 use super::pop_out_keys::{
     BarVisibility, HiddenLook, IslandsReveal, KEY_ATTENTION_REVEAL, KEY_CORRIDOR_ON_LINE,
@@ -64,8 +65,9 @@ pub struct BarTarget {
     pub screen: SeenScreen,
     /// The edge its bar has now, written when the bar record is made.
     pub edge: DockEdge,
-    /// What its bar shows now, copied when it turns Custom.
-    pub modules: BarModules,
+    /// What its bar shows now, zone by zone, copied in order when it turns
+    /// Custom.
+    pub lineup: BarLineup,
 }
 
 /// Where new ids come from, and the ids no new record may take.
@@ -174,7 +176,7 @@ fn bar_entries(
             vec![(KEY_WINDOW_SCOPE, scope.map(|scope| scope.token().to_owned()))]
         }
         BarEdit::Profile(BarProfile::Custom) => {
-            let zones = zones.unwrap_or_else(|| BarZones::of(target.modules));
+            let zones = zones.unwrap_or_else(|| target.lineup.zones());
             let mut entries = vec![(KEY_PROFILE, Some(BarProfile::Custom.token().to_owned()))];
             entries.extend(zone_entries(&zones));
             entries
@@ -194,7 +196,7 @@ fn bar_entries(
         BarEdit::KeepStatusVisible(on) => vec![(KEY_KEEP_STATUS_VISIBLE, Some(on.to_string()))],
         BarEdit::Module(module, on) => {
             let zones = zones
-                .unwrap_or_else(|| BarZones::of(target.modules))
+                .unwrap_or_else(|| target.lineup.zones())
                 .switched(module, on);
             let mut entries = vec![(KEY_PROFILE, Some(BarProfile::Custom.token().to_owned()))];
             entries.extend(zone_entries(&zones));
@@ -265,7 +267,7 @@ mod tests {
     use crate::config::docking::DockEdge;
     use crate::config::hives::SeenScreen;
     use crate::config::screens::{
-        BarModule, BarModules, BarProfile, ConnectedScreen, ZoneEntry, zone_text,
+        BarLineup, BarModule, BarModules, BarProfile, ConnectedScreen, ZoneEntry, zone_text,
     };
     use crate::config::settings::SettingsStore;
     use crate::config::start::IdSource;
@@ -294,7 +296,7 @@ mod tests {
                 name: Some("Wide".to_owned()),
             },
             edge: DockEdge::Top,
-            modules: BarModules::of(&[BarModule::StartButton, BarModule::Clock]),
+            lineup: BarLineup::home(BarModules::of(&[BarModule::StartButton, BarModule::Clock])),
         }
     }
 
@@ -345,7 +347,7 @@ mod tests {
     fn custom_copies_what_shows_and_a_switch_keeps_unread_tokens() {
         let store = store_from_text(
             "[screen.aa]\nedid_product = A0B4\n[bar.b1]\nscreen = screen.aa\nedge = left\n\
-             profile = custom\nstart = start_button, media\nend = clock\n",
+             profile = custom\nstart = start_button, tray\nend = clock\n",
         );
         let edited = applied(
             &store,
@@ -353,7 +355,7 @@ mod tests {
             BarEdit::Module(BarModule::Windows, true),
         );
         let zones = edited.bars()[0].keys.zones.clone().expect("zones");
-        assert_eq!(zone_text(&zones.start), "start_button, media, windows");
+        assert_eq!(zone_text(&zones.start), "start_button, tray, windows");
         let fresh = applied(
             &store_from_text(""),
             &target(None),

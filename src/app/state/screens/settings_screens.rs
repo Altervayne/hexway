@@ -193,7 +193,7 @@ pub(super) fn bar_target(screen: &KnownScreen, bar: &EffectiveBar) -> BarTarget 
             name: screen.name.clone(),
         },
         edge: bar.edge,
-        modules: bar.modules,
+        lineup: bar.lineup,
     }
 }
 

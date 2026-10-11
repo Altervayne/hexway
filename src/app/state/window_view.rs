@@ -55,7 +55,7 @@ impl AppState {
         let bar_screens: Vec<String> = self
             .bars
             .iter()
-            .filter(|bar| bar.spec.modules.contains(BarModule::Windows))
+            .filter(|bar| bar.spec.lineup.contains(BarModule::Windows))
             .map(|bar| bar.monitor_device_name.clone())
             .collect();
         let (hive_views, tabs) = self.hive_slot_views(surface_in_front);
@@ -70,8 +70,8 @@ impl AppState {
                 scope: bar.spec.window_scope,
             };
             let (lists_windows, lists_hives) = (
-                bar.spec.modules.contains(BarModule::Windows),
-                bar.spec.modules.contains(BarModule::Hives),
+                bar.spec.lineup.contains(BarModule::Windows),
+                bar.spec.lineup.contains(BarModule::Hives),
             );
             let pin_ids: Vec<String> = if place.shows_pins(effective.show_pins) {
                 pins.iter().map(|pin| pin.id.clone()).collect()

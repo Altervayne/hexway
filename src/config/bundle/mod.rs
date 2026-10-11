@@ -8,6 +8,8 @@
 // Submodules.
 mod base64;
 #[cfg(test)]
+mod bundle_calendar_tests;
+#[cfg(test)]
 mod bundle_cells_tests;
 #[cfg(test)]
 mod bundle_export_tests;
@@ -144,8 +146,24 @@ fn record_part(name: &str) -> Option<BundlePart> {
     })
 }
 
+/// The keys that stay on this PC: no part carries them, so an export leaves
+/// them out and an import never sets or removes them. The language is the
+/// person's own; calendar paths name files on this PC, and an import that
+/// replaced its part's keys would erase the person's list whenever the
+/// exporting PC had none.
+const STAYS_LOCAL: [SettingKey; 5] = [
+    SettingKey::Language,
+    SettingKey::CalendarFile(0),
+    SettingKey::CalendarFile(1),
+    SettingKey::CalendarFile(2),
+    SettingKey::CalendarFile(3),
+];
+
 /// The part a settings key belongs to, by its section and name.
 fn key_part(key: SettingKey) -> Option<BundlePart> {
+    if STAYS_LOCAL.contains(&key) {
+        return None;
+    }
     Some(match (key.section(), key.name()) {
         ("look" | "colors", _) => BundlePart::Look,
         ("window_list" | "clock" | "monitoring", _) => BundlePart::Bar,
@@ -155,4 +173,24 @@ fn key_part(key: SettingKey) -> Option<BundlePart> {
         ("hives", _) => BundlePart::Hives,
         _ => return None,
     })
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{STAYS_LOCAL, key_part};
+    use crate::config::look::SettingKey;
+
+    #[test]
+    fn every_key_travels_in_a_part_or_stays_on_this_pc() {
+        for key in SettingKey::ALL {
+            assert!(
+                key_part(key).is_some() != STAYS_LOCAL.contains(&key),
+                "{key:?} has no part and is not listed as staying local"
+            );
+        }
+    }
 }

@@ -227,7 +227,7 @@ mod tests {
             vertical_width: width,
             details: Details::NONE,
             clock_seconds: false,
-            modules: crate::config::BarModules::ALL,
+            lineup: crate::config::BarLineup::home(crate::config::BarModules::of(&crate::config::BarModule::ALL)),
         }
     }
 

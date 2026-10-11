@@ -6,6 +6,7 @@
 // Submodules.
 mod bar_edits;
 mod bar_keys;
+mod bar_lineup;
 mod bar_modules;
 mod bar_move;
 mod bar_record;
@@ -13,13 +14,17 @@ mod pop_out_keys;
 mod screen_match;
 mod screen_record;
 mod screens_section;
+mod zone_report;
 
 pub use bar_edits::{BarEdit, BarTarget, IdContext, bar_edit_operations, forget_screen};
 pub use bar_keys::{BarKey, BarKeys, BarProfile};
-pub use bar_modules::{BarModule, BarModules};
+pub use bar_lineup::BarLineup;
+pub use bar_modules::{BarModule, BarModules, BarZone};
 pub use bar_move::{MoveBars, move_bar_operations};
 #[cfg(test)]
 pub use bar_modules::{BarZones, ZoneEntry, zone_text};
+#[cfg(test)]
+pub(in crate::config) use bar_modules::parse_zone;
 pub(in crate::config) use bar_keys::{BAR_KEYS, BarFallbacks, read_bar_keys};
 pub use bar_record::BarRecord;
 pub use pop_out_keys::{BarVisibility, HiddenLook, IslandsReveal, PopOutSettings};

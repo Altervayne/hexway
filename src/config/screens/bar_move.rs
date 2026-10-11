@@ -154,7 +154,7 @@ mod tests {
                 name: None,
             },
             edge,
-            modules: BarModules::of(&[BarModule::StartButton]),
+            lineup: crate::config::BarLineup::home(BarModules::of(&[BarModule::StartButton])),
         }
     }
 

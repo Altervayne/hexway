@@ -4,7 +4,7 @@
 //! derived from the thickness here, never stored.
 
 // -- Crate Imports --
-use crate::config::{BarForm, BarModule, BarModules, BarStyle, BarWidth, Detail, Details, DockEdge};
+use crate::config::{BarForm, BarLineup, BarModule, BarStyle, BarWidth, Detail, Details, DockEdge};
 use crate::locale::Catalog;
 use crate::render::LogicalRect;
 use crate::render::theme::Palette;
@@ -27,8 +27,8 @@ pub struct BarSpec {
     pub details: Details,
     /// Whether the clock shows seconds on premium too; console always does.
     pub clock_seconds: bool,
-    /// What the bar shows.
-    pub modules: BarModules,
+    /// What the bar shows, zone by zone, in order.
+    pub lineup: BarLineup,
 }
 
 impl BarSpec {
@@ -39,7 +39,7 @@ impl BarSpec {
 
     /// Whether the bar shows `module`.
     pub fn shows(&self, module: BarModule) -> bool {
-        self.modules.contains(module)
+        self.lineup.contains(module)
     }
 
     pub fn orientation(&self) -> Orientation {
@@ -122,18 +122,15 @@ impl From<DockEdge> for Orientation {
 // # Module kind #
 // ###############
 
-/// Every module a bar can hold. A kind with no widget yet is skipped.
+/// Every element kind a bar lays out. A kind with no widget yet is skipped.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ModuleKind {
     StartButton,
-    Hives,
     WindowList,
     Media,
     Telemetry,
-    Tray,
     QuickSettings,
     Clock,
-    Bell,
 }
 
 // ################

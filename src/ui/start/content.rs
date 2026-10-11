@@ -3,6 +3,7 @@
 //! band), where it opens, and what the probes found of path tiles.
 
 // -- Crate Imports --
+use super::answers::AnswerSources;
 use super::commands::CommandContent;
 use super::icons::IconOf;
 use crate::config::{BarStyle, DockEdge, StartLayout, TileTarget};
@@ -74,6 +75,8 @@ pub struct StartContent {
     /// The open windows on this desktop, apps in their order, each app's
     /// windows together.
     pub windows: Vec<StartWindow>,
+    /// The zones and regional format date and time answers read.
+    pub answer_sources: AnswerSources,
 }
 
 /// Where Start opens: its size, the seam toward a docked bar, and the side it

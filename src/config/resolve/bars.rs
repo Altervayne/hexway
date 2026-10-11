@@ -15,7 +15,7 @@ use crate::config::config_file::{ConfigFile, ScreenSection};
 use crate::config::docking::DockEdge;
 use crate::config::look::{BarForm, BarWidth, LookLayer};
 use crate::config::screens::{
-    BarModule, BarModules, BarProfile, BarRecord, NewScreens, PopOutSettings,
+    BarLineup, BarModule, BarModules, BarProfile, BarRecord, NewScreens, PopOutSettings,
 };
 use crate::config::windows::WindowScope;
 
@@ -55,8 +55,8 @@ pub struct EffectiveBar {
     /// The content as chosen or derived; `same_as_main` on the main bar reads
     /// as `main`.
     pub profile: BarProfile,
-    /// What the bar shows.
-    pub modules: BarModules,
+    /// What the bar shows, zone by zone, in order.
+    pub lineup: BarLineup,
     /// The bar is on the main screen.
     pub is_main: bool,
     /// The screen has a bar record of its own.
@@ -76,16 +76,19 @@ pub(super) struct BarInputs<'a> {
     pub(super) main_away: bool,
 }
 
-/// The modules a named profile shows; `None` for one that takes them from
-/// elsewhere.
-pub fn profile_modules(profile: BarProfile) -> Option<BarModules> {
-    use BarModule::{Clock, StartButton, Windows};
-    match profile {
-        BarProfile::Main => Some(BarModules::ALL),
-        BarProfile::Secondary => Some(BarModules::of(&[StartButton, Windows, Clock])),
-        BarProfile::Minimal => Some(BarModules::of(&[Windows, Clock])),
-        BarProfile::SameAsMain | BarProfile::Custom => None,
-    }
+/// What a named profile shows, each module in its home zone; `None` for one
+/// that takes its modules from elsewhere.
+pub fn profile_lineup(profile: BarProfile) -> Option<BarLineup> {
+    use BarModule::{Clock, Date, Hives, StartButton, Telemetry, Windows};
+    let modules = match profile {
+        BarProfile::Main => {
+            BarModules::of(&[StartButton, Hives, Windows, Telemetry, Clock, Date])
+        }
+        BarProfile::Secondary => BarModules::of(&[StartButton, Windows, Clock]),
+        BarProfile::Minimal => BarModules::of(&[Windows, Clock]),
+        BarProfile::SameAsMain | BarProfile::Custom => return None,
+    };
+    Some(BarLineup::home(modules))
 }
 
 // ########
@@ -116,8 +119,8 @@ pub(super) fn resolve_bars(
     let main_edge = main.map_or(DockEdge::DEFAULT, |index| {
         written_edge(&sections, screens, index).unwrap_or(DockEdge::DEFAULT)
     });
-    let main_modules = main.map_or_else(
-        || profile_modules(BarProfile::Main).unwrap_or_default(),
+    let main_lineup = main.map_or_else(
+        || profile_lineup(BarProfile::Main).unwrap_or_default(),
         |index| content_of(index, layered_profile(index), &sections, screens, None).1,
     );
 
@@ -147,10 +150,10 @@ pub(super) fn resolve_bars(
             if profile == Some(BarProfile::Main) && !is_main {
                 profile = Some(BarProfile::Secondary);
             }
-            let (profile, modules) = if is_main {
+            let (profile, lineup) = if is_main {
                 content_of(index, profile, &sections, screens, None)
             } else {
-                content_of(index, profile, &sections, screens, Some(main_modules))
+                content_of(index, profile, &sections, screens, Some(main_lineup))
             };
             EffectiveBar {
                 screen_index: index,
@@ -179,7 +182,7 @@ pub(super) fn resolve_bars(
                     .or_else(|| record.and_then(|keys| keys.window_scope))
                     .unwrap_or(inputs.scope),
                 profile,
-                modules,
+                lineup,
                 is_main,
                 recorded: record.is_some(),
                 pop_out: section
@@ -234,36 +237,36 @@ fn written_edge(
         .or_else(|| screens[index].bar.and_then(|bar| bar.keys.edge))
 }
 
-/// A bar's profile and modules from the profile written for it, if any. A
-/// bar that copies the main one takes `main_modules`; the main bar itself
+/// A bar's profile and lineup from the profile written for it, if any. A
+/// bar that copies the main one takes `main_lineup`; the main bar itself
 /// passes none, and reads `same_as_main` as `main`.
 fn content_of(
     index: usize,
     written: Option<BarProfile>,
     sections: &[Option<&ScreenSection>],
     screens: &[ScreenFacts],
-    main_modules: Option<BarModules>,
-) -> (BarProfile, BarModules) {
-    let derived = if main_modules.is_none() {
+    main_lineup: Option<BarLineup>,
+) -> (BarProfile, BarLineup) {
+    let derived = if main_lineup.is_none() {
         BarProfile::Main
     } else {
         BarProfile::Secondary
     };
     let profile = match written {
-        Some(BarProfile::SameAsMain) if main_modules.is_none() => BarProfile::Main,
+        Some(BarProfile::SameAsMain) if main_lineup.is_none() => BarProfile::Main,
         Some(profile) => profile,
         None => derived,
     };
-    let modules = match profile {
-        BarProfile::SameAsMain => main_modules.unwrap_or_default(),
+    let lineup = match profile {
+        BarProfile::SameAsMain => main_lineup.unwrap_or_default(),
         BarProfile::Custom => sections[index]
             .and_then(|section| section.keys.zones.as_ref())
             .or_else(|| screens[index].bar.and_then(|bar| bar.keys.zones.as_ref()))
-            .map(|zones| zones.modules())
+            .map(BarLineup::of_zones)
             .unwrap_or_default(),
-        named => profile_modules(named).unwrap_or_default(),
+        named => profile_lineup(named).unwrap_or_default(),
     };
-    (profile, modules)
+    (profile, lineup)
 }
 
 // #########
@@ -276,9 +279,10 @@ mod tests {
     use crate::config::docking::DockEdge;
     use crate::config::look::{BarForm, LookLayer};
     use crate::config::screens::{
-        BarKeys, BarModule, BarModules, BarProfile, BarRecord, BarVisibility, BarZones, NewScreens,
+        BarKeys, BarLineup, BarModule, BarProfile, BarRecord, BarVisibility, BarZones, NewScreens,
     };
-    use crate::config::{EffectiveBar, ScreenFacts, profile_modules, resolve};
+    use crate::config::screens::parse_zone;
+    use crate::config::{EffectiveBar, ScreenFacts, profile_lineup, resolve};
 
     const FIRST: &str = r"\.\DISPLAY1";
     const SECOND: &str = r"\.\DISPLAY2";
@@ -334,8 +338,8 @@ mod tests {
         assert_eq!((resolved[1].enabled, resolved[1].edge), (true, DockEdge::Left));
         assert_eq!(resolved[1].profile, BarProfile::Secondary);
         assert_eq!(
-            Some(resolved[1].modules),
-            profile_modules(BarProfile::Secondary)
+            Some(resolved[1].lineup),
+            profile_lineup(BarProfile::Secondary)
         );
         assert!(resolved[0].is_main && !resolved[1].recorded);
         let none = LookLayer {
@@ -452,7 +456,13 @@ mod tests {
 
     #[test]
     fn a_copy_follows_the_main_bar_and_custom_reads_its_zones() {
-        let zones = BarZones::of(BarModules::of(&[BarModule::Windows, BarModule::Date]));
+        // A custom main bar written out of home order: the order is what shows.
+        let zones = BarZones {
+            start: parse_zone("clock, windows"),
+            center: Vec::new(),
+            end: parse_zone("date, start_button, date"),
+        };
+        let lineup = BarLineup::of_zones(&zones);
         let main = record(
             BarKeys {
                 profile: Some(BarProfile::Custom),
@@ -469,8 +479,12 @@ mod tests {
             1,
         );
         let resolved = bars(&LookLayer::default(), &ConfigFile::default(), &facts([Some(&main), Some(&copy)]));
-        assert_eq!(resolved[0].modules, zones.modules());
-        assert_eq!(resolved[1].modules, zones.modules());
+        assert_eq!(resolved[0].lineup, lineup);
+        assert_eq!(resolved[1].lineup, lineup);
+        let start: Vec<BarModule> = resolved[0].lineup.start.iter().collect();
+        assert_eq!(start, [BarModule::Clock, BarModule::Windows]);
+        let end: Vec<BarModule> = resolved[0].lineup.end.iter().collect();
+        assert_eq!(end, [BarModule::Date, BarModule::StartButton]);
         assert_eq!(resolved[1].profile, BarProfile::SameAsMain);
         let lone = record(
             BarKeys {

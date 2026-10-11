@@ -10,6 +10,7 @@ use super::catalog::{Catalog, Value};
 use super::catalog_build::{CatalogProblems, build_catalog};
 use super::catalog_read::{RawEntry, note_above, read_catalog};
 use super::keys::{PluralKey, TemplateKey, TextKey};
+use super::template::{Piece, Template, UNITS};
 
 /// Build each bundled catalog fresh, with what it did not use.
 fn every_catalog() -> Vec<(&'static str, &'static str, Option<Catalog>, CatalogProblems)> {
@@ -210,4 +211,38 @@ fn the_pseudo_locale_covers_every_english_key() {
     let english: Vec<&str> = Catalog::english().keys().collect();
     assert_eq!(pseudo.keys().collect::<Vec<_>>(), english);
     assert_eq!(pseudo.decimal(), ',');
+}
+
+#[test]
+fn every_french_unit_after_a_number_stays_beside_it() {
+    let french = Catalog::bundled("fr").expect("bundled");
+    for entry in &french.entries {
+        let templates: Vec<&Template> = match &entry.value {
+            Value::Single(template) => vec![template],
+            Value::Counted { forms, exact, .. } => forms
+                .iter()
+                .map(|(_, template)| template)
+                .chain(exact.iter().map(|(_, template)| template))
+                .collect(),
+        };
+        for template in templates {
+            for pair in template.pieces().windows(2) {
+                let [Piece::Slot(name), Piece::Literal(text)] = pair else {
+                    continue;
+                };
+                let rest = text.strip_prefix(' ').unwrap_or_default();
+                let word: String = rest
+                    .chars()
+                    .take_while(|character| character.is_alphanumeric() || *character == '%')
+                    .collect();
+                // An elided word, such as the s' of a French verb, is no unit.
+                let elided = rest[word.len()..].starts_with('\'');
+                assert!(
+                    elided || !UNITS.contains(&word.as_str()),
+                    "fr {}: {{{name}}} and its unit {word} may part at a wrap",
+                    entry.key
+                );
+            }
+        }
+    }
 }
