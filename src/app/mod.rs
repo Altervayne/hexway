@@ -15,6 +15,7 @@ mod routine;
 mod settings_watch;
 mod settings_writer;
 mod state;
+mod status;
 mod theme_choice;
 mod windows;
 mod workers;

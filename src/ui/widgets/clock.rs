@@ -2,10 +2,12 @@
 //! placement (two lines on a docked bar, one line on islands, a stacked column
 //! on a slim bar, a heading on a Wide one). The reading is pushed in by the
 //! bar, which repaints only when a shown line changes: once a minute on
-//! premium, once a second on console, which shows seconds.
+//! premium, once a second on console, which shows seconds. A click opens the
+//! calendar; in the ten minutes before an event, when the person asked for
+//! it, the date line names the event instead, in the time's colour.
 
 // -- Std Imports --
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 // -- Crate Imports --
@@ -13,7 +15,7 @@ use super::clock_text::{ClockReading, clock_lines};
 use crate::render::{Error as RenderError, LogicalRect, RenderContext, TextAlignment, TextStyle};
 use crate::config::BarModule;
 use crate::ui::bar::{Density, Orientation, WidgetFrame};
-use crate::ui::widget::Widget;
+use crate::ui::widget::{Widget, WidgetAction};
 
 /// The gap between the time and the date on one line.
 const ONE_LINE_GAP: f32 = 8.0;
@@ -26,11 +28,19 @@ const WIDE_INSET: f32 = 8.0;
 
 pub(in crate::ui) struct Clock {
     reading: Rc<Cell<Option<ClockReading>>>,
+    /// The event the date line names in its place.
+    next_event: Rc<RefCell<Option<String>>>,
 }
 
 impl Clock {
-    pub(in crate::ui) fn new(reading: Rc<Cell<Option<ClockReading>>>) -> Clock {
-        Clock { reading }
+    pub(in crate::ui) fn new(
+        reading: Rc<Cell<Option<ClockReading>>>,
+        next_event: Rc<RefCell<Option<String>>>,
+    ) -> Clock {
+        Clock {
+            reading,
+            next_event,
+        }
     }
 }
 
@@ -44,6 +54,14 @@ fn line(bounds: LogicalRect, top: f32, height: f32) -> LogicalRect {
 }
 
 impl Widget for Clock {
+    fn is_interactive(&self) -> bool {
+        true
+    }
+
+    fn on_click(&self) -> WidgetAction {
+        WidgetAction::OpenCalendar
+    }
+
     fn draw(
         &self,
         context: &mut RenderContext<'_>,
@@ -53,6 +71,15 @@ impl Widget for Clock {
         let palette = frame.look.palette;
         let bounds = frame.bounds;
         let mut lines = clock_lines(self.reading.get(), spec, frame.look.catalog);
+        let named = self.next_event.borrow().clone().filter(|_| !spec.is_slim());
+        let date_colour = if named.is_some() {
+            palette.text_primary
+        } else {
+            palette.text_secondary
+        };
+        if let Some(event) = named {
+            lines.date = event;
+        }
         let height = bounds.height();
         let center = TextAlignment::Center;
         let (time_shown, date_shown) = (spec.shows(BarModule::Clock), spec.shows(BarModule::Date));
@@ -70,7 +97,7 @@ impl Widget for Clock {
                 (true, true) => (&lines.time, TextStyle::SlimBarValue, palette.text_primary),
                 (true, false) => (&lines.time, TextStyle::BarValue, palette.text_primary),
                 (false, true) => (&lines.date, TextStyle::Label, palette.text_secondary),
-                (false, false) => (&lines.date, TextStyle::Caption, palette.text_secondary),
+                (false, false) => (&lines.date, TextStyle::Caption, date_colour),
             };
             return context.draw_text(text, style, bounds, colour, center);
         }
@@ -126,7 +153,7 @@ impl Widget for Clock {
                 &lines.date,
                 date_style,
                 line(inset, top + 28.0, date_height),
-                palette.text_secondary,
+                date_colour,
                 leading,
             );
         }
@@ -159,7 +186,7 @@ impl Widget for Clock {
                 &lines.date,
                 TextStyle::Caption,
                 date_rect,
-                palette.text_secondary,
+                date_colour,
                 TextAlignment::Leading,
             );
         }
@@ -190,7 +217,7 @@ impl Widget for Clock {
                     &lines.date,
                     TextStyle::Caption,
                     line(bounds, top + time_height, 16.0),
-                    palette.text_secondary,
+                    date_colour,
                     center,
                 )
             }

@@ -32,6 +32,14 @@ const SETTLE_DELAY_MILLISECONDS: u32 = 250;
 // # Folder watcher #
 // ##################
 
+/// What a watch is for, as its error-stream lines name it: the settings
+/// folder by its path, a calendar file's folder never by its path.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WatchPurpose {
+    Settings,
+    CalendarFolder,
+}
+
 /// What a watch wakes for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WatchedChanges {
@@ -58,16 +66,18 @@ impl FolderWatcher {
     /// that cannot be watched, or a watch that fails later (the folder deleted,
     /// a share gone), ends the watch with one `hexway:` line and a call to
     /// `on_end`, so the owner can decide whether to watch again. A watch
-    /// stopped by its owner never calls `on_end`.
+    /// stopped by its owner never calls `on_end`. `purpose` names the watch in
+    /// that line, so a folder the person keeps private is never printed.
     pub fn spawn(
         folder: &Path,
         changes: WatchedChanges,
+        purpose: WatchPurpose,
         mut on_change: impl FnMut() + Send + 'static,
         on_end: impl FnOnce() + Send + 'static,
     ) -> io::Result<FolderWatcher> {
         let (stop_sender, stop_receiver) = channel::<()>();
         let sentinel = thread::Builder::new()
-            .name("settings-watch-stop".to_owned())
+            .name("folder-watch-stop".to_owned())
             .spawn(move || {
                 // Returns once the sender drops; nothing is ever sent.
                 let _ = stop_receiver.recv();
@@ -76,13 +86,17 @@ impl FolderWatcher {
         // bits stay valid while `sentinel` is held here.
         let stop_bits = sentinel.as_raw_handle() as isize;
         let folder_wide = wide_path(folder.as_os_str());
-        let shown = folder.display().to_string();
+        let described = match purpose {
+            WatchPurpose::Settings => format!("{} for settings changes", folder.display()),
+            WatchPurpose::CalendarFolder => "a calendar file's folder".to_owned(),
+        };
 
         let watcher = thread::Builder::new()
-            .name("settings-watch".to_owned())
+            .name("folder-watch".to_owned())
             .spawn(move || {
                 let stop = HANDLE(stop_bits as *mut core::ffi::c_void);
-                let ended = watch_until_stopped(&folder_wide, &shown, changes, stop, &mut on_change);
+                let ended =
+                    watch_until_stopped(&folder_wide, &described, changes, stop, &mut on_change);
                 if ended {
                     on_end();
                 }
@@ -126,7 +140,7 @@ fn wide_path(path: &OsStr) -> Vec<u16> {
 /// on its own rather than by the stop.
 fn watch_until_stopped(
     folder_wide: &[u16],
-    shown: &str,
+    described: &str,
     changes: WatchedChanges,
     stop: HANDLE,
     on_change: &mut impl FnMut(),
@@ -143,7 +157,7 @@ fn watch_until_stopped(
     } {
         Ok(change) => change,
         Err(error) => {
-            eprintln!("hexway: cannot watch {shown} for settings changes ({error})");
+            eprintln!("hexway: cannot watch {described} ({error})");
             return true;
         }
     };
@@ -160,7 +174,7 @@ fn watch_until_stopped(
         let event = if woken == WAIT_OBJECT_0 {
             // SAFETY: re-arms the notification this thread owns.
             if let Err(error) = unsafe { FindNextChangeNotification(change) } {
-                eprintln!("hexway: watching {shown} for settings changes stopped ({error})");
+                eprintln!("hexway: watching {described} stopped ({error})");
                 break true;
             }
             WatchEvent::Changed

@@ -1,5 +1,7 @@
-//! `[calendar] file_1` to `file_4`: the local `.ics` files the calendar reads,
-//! one fixed slot each, so a path holding a comma is never split and adding
+//! `[calendar] file_1` to `file_4`: the local `.ics` files the calendar reads;
+//! `agenda`, whether the calendar shows their agenda at all (off, it is the
+//! date-only calendar, with no link to add a file); and `next_event`, whether
+//! the bar names an event in the ten minutes before it starts. One fixed slot per file, so a path holding a comma is never split and adding
 //! or removing one file never rewrites another. A path is written as the
 //! person gives it, `%VAR%` allowed (expanded when the file is read); a
 //! relative path or a URL of any scheme is refused, since the calendar reads
@@ -10,7 +12,7 @@
 use crate::config::diagnostic::{Diagnostic, DiagnosticKind};
 use crate::config::ini::IniSection;
 use crate::config::look::LayerSource;
-use crate::config::values::report_unknown_keys;
+use crate::config::values::{parse_bool, read_value, report_unknown_keys};
 
 pub(in crate::config) const SECTION_CALENDAR: &str = "calendar";
 
@@ -18,6 +20,8 @@ pub(in crate::config) const SECTION_CALENDAR: &str = "calendar";
 pub const CALENDAR_FILE_SLOTS: usize = 4;
 
 const KEY_FILES: [&str; CALENDAR_FILE_SLOTS] = ["file_1", "file_2", "file_3", "file_4"];
+pub(in crate::config) const KEY_NEXT_EVENT: &str = "next_event";
+pub(in crate::config) const KEY_AGENDA: &str = "agenda";
 
 /// What a refused path is shown as in a report, in place of the path.
 const NOT_SHOWN: &str = "(a path, not shown)";
@@ -33,19 +37,29 @@ pub(in crate::config) fn calendar_file_key(slot: usize) -> &'static str {
 pub struct CalendarLayer {
     /// Each slot's path, as written.
     pub files: [Option<String>; CALENDAR_FILE_SLOTS],
+    /// Whether the bar names the next event.
+    pub next_event: Option<bool>,
+    /// Whether the calendar shows the agenda.
+    pub agenda: Option<bool>,
 }
 
-/// Whether `path` is one the calendar may read: a drive path, a share, or
-/// one that starts with a `%VAR%`; never a relative path or a URL.
-fn is_local_path(path: &str) -> bool {
+/// Whether `path` is a full path on this PC: a drive path or a share, never
+/// a relative path or a URL.
+pub(in crate::config) fn is_full_path(path: &str) -> bool {
     let bytes = path.as_bytes();
     let drive = bytes.len() >= 3
         && bytes[0].is_ascii_alphabetic()
         && bytes[1] == b':'
         && matches!(bytes[2], b'\\' | b'/');
     let share = path.starts_with(r"\\") && !path.starts_with(r"\\?\");
+    (drive || share) && !path.contains("://")
+}
+
+/// Whether `path` is one the calendar may read: a full path, or one that
+/// starts with a `%VAR%`, checked again once expanded.
+fn is_local_path(path: &str) -> bool {
     let variable = path.starts_with('%') && path[1..].contains('%');
-    (drive || share || variable) && !path.contains("://")
+    is_full_path(path) || (variable && !path.contains("://"))
 }
 
 /// Read the `[calendar]` section into a layer.
@@ -55,7 +69,21 @@ pub(in crate::config) fn read_calendar_section(
     layer: &mut CalendarLayer,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
-    report_unknown_keys(section, &KEY_FILES, diagnostics);
+    let mut keys = KEY_FILES.to_vec();
+    keys.push(KEY_NEXT_EVENT);
+    keys.push(KEY_AGENDA);
+    report_unknown_keys(section, &keys, diagnostics);
+    let fallback = match source {
+        LayerSource::ConfigFile => "settings.ini or off",
+        LayerSource::SettingsFile => "off",
+    };
+    layer.next_event = read_value(section, KEY_NEXT_EVENT, parse_bool, fallback, diagnostics)
+        .map(|(on, _)| on);
+    let agenda_fallback = match source {
+        LayerSource::ConfigFile => "settings.ini or on",
+        LayerSource::SettingsFile => "on",
+    };
+    layer.agenda = read_value(section, KEY_AGENDA, parse_bool, agenda_fallback, diagnostics).map(|(on, _)| on);
     let used = match source {
         LayerSource::ConfigFile => "settings.ini's file, if any",
         LayerSource::SettingsFile => "no file",
@@ -129,7 +157,10 @@ mod tests {
         assert_eq!(diagnostics.len(), 2, "the refused path and the unknown key");
         let reported = format!("{diagnostics:?}");
         assert!(!reported.contains("secret"));
-        let upper = store_from_text("[Calendar]\nFILE_2 = C:\\x.ics\n");
+        let upper = store_from_text("[Calendar]\nFILE_2 = C:\\x.ics\nnext_event = yes\n");
         assert!(upper.look().calendar.files[1].is_some());
+        assert_eq!(upper.look().calendar.next_event, Some(true));
+        let off = store_from_text("[calendar]\nagenda = off\n");
+        assert_eq!(off.look().calendar.agenda, Some(false));
     }
 }

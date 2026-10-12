@@ -180,6 +180,18 @@ pub fn create_flyout_window(placement: ScreenRectangle) -> Result<Window, Error>
     )
 }
 
+/// Create the status panels' window: a surface of its own beside the window
+/// list's, taking the foreground as that one does when a click opens it.
+pub fn create_status_window(placement: ScreenRectangle) -> Result<Window, Error> {
+    create_hexway_window(
+        WindowRole::Flyout,
+        WS_POPUP,
+        WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOREDIRECTIONBITMAP,
+        w!("Hexway Status"),
+        placement,
+    )
+}
+
 /// Create the never-shown host window: the stable target for worker wakeups and
 /// the owner of the app-wide timers, alive for as long as the app runs, and the
 /// one window that acts on system broadcasts. It is a zero-size, no-activate tool

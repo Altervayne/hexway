@@ -130,6 +130,8 @@ pub enum ModuleKind {
     Media,
     Telemetry,
     QuickSettings,
+    /// The world clocks before the clock, by how many show.
+    WorldClocks(u8),
     Clock,
 }
 

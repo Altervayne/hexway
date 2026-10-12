@@ -131,6 +131,7 @@ impl AppState {
             windows: open,
             active: self.hives.active.as_deref() == Some(hive.id.as_str()) && !surface_in_front,
             attention: false,
+            watched: false,
             hung: false,
             starting: landing.is_some(),
             children: self.hive_member_rows(hive, candidates),

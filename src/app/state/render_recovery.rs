@@ -60,6 +60,8 @@ impl AppState {
             || self.start.shadow_surface.rebind(&render_device).is_err()
             || self.drag_window.surface.rebind(&render_device).is_err()
             || self.runs.chip.surface.rebind(&render_device).is_err()
+            || self.flyout.surface.rebind(&render_device).is_err()
+            || self.status_flyout.surface.rebind(&render_device).is_err()
             || self
                 .settings_app
                 .instance
@@ -93,6 +95,12 @@ impl AppState {
         }
         self.redraw_run_chip();
         self.draw_settings_now();
+        if self.flyout.visible {
+            self.place_and_draw_flyout();
+        }
+        if self.status_flyout.visible {
+            self.place_and_draw_status();
+        }
         self.pay_owed_reconcile();
     }
 }

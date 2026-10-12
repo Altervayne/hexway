@@ -91,7 +91,7 @@ impl AppState {
         let state = &self.flyout.preview;
         let act = hover_act(Hover {
             surface: self.surface_for(bar),
-            blocked: self.start.visible || dragging,
+            blocked: self.start.visible || self.status_flyout.visible || dragging,
             pending: state
                 .pending
                 .filter(|(on, _)| *on == bar)
@@ -133,7 +133,9 @@ impl AppState {
             instance.bar.hovered_window_button() == Some(WindowButtonHit::Slot(key))
                 && !instance.bar.is_dragging()
         });
-        let busy = self.start.visible || matches!(self.surface_for(bar), Surface::Held);
+        let busy = self.start.visible
+            || self.status_flyout.visible
+            || matches!(self.surface_for(bar), Surface::Held);
         if still && !busy {
             self.open_preview(bar, key, true);
         }

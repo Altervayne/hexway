@@ -78,6 +78,21 @@ impl BarModule {
         }
     }
 
+    /// The module drawn as one element with it: the clock and the date.
+    pub fn drawn_with(self) -> Option<BarModule> {
+        match self {
+            BarModule::Clock => Some(BarModule::Date),
+            BarModule::Date => Some(BarModule::Clock),
+            _ => None,
+        }
+    }
+
+    /// Whether this build draws it: media and quick settings are listed, in
+    /// their place, but take no room yet.
+    pub fn draws(self) -> bool {
+        !matches!(self, BarModule::Media | BarModule::QuickSettings)
+    }
+
     /// Its place in the table.
     pub fn table_index(self) -> usize {
         self as usize
@@ -192,6 +207,44 @@ impl BarZones {
         zones
     }
 
+    /// The lists with `module` moved past the drawn module beside it in its
+    /// zone, toward the zone's end when `later`; every other entry, unreadable
+    /// ones and modules that take no room included, keeps its order. A module
+    /// drawn as one element with another (the clock and the date) moves with
+    /// it, from where the pair draws; a move with nothing to pass changes
+    /// nothing at all.
+    pub fn moved(&self, module: BarModule, later: bool) -> BarZones {
+        let mut zones = self.clone();
+        for zone in [&mut zones.start, &mut zones.center, &mut zones.end] {
+            let Some(own) = zone.iter().position(|entry| *entry == ZoneEntry::Module(module)) else {
+                continue;
+            };
+            let mate = module
+                .drawn_with()
+                .and_then(|mate| zone.iter().position(|entry| *entry == ZoneEntry::Module(mate)));
+            let mut pair = vec![zone[own].clone()];
+            pair.extend(mate.map(|mate| zone[mate].clone()));
+            let at = own.min(mate.unwrap_or(own));
+            let mut taken = [Some(own), mate];
+            taken.sort_unstable_by(|first, second| second.cmp(first));
+            for index in taken.into_iter().flatten() {
+                zone.remove(index);
+            }
+            let is_module = |index: &usize| matches!(zone[*index], ZoneEntry::Module(beside) if beside.draws());
+            let beside = if later {
+                (at..zone.len()).find(is_module).map(|beside| beside + 1)
+            } else {
+                (0..at).rev().find(is_module)
+            };
+            let Some(to) = beside else {
+                return self.clone();
+            };
+            zone.splice(to..to, pair);
+            break;
+        }
+        zones
+    }
+
     pub(in crate::config) fn list_mut(&mut self, zone: BarZone) -> &mut Vec<ZoneEntry> {
         match zone {
             BarZone::Start => &mut self.start,
@@ -208,6 +261,46 @@ impl BarZones {
 #[cfg(test)]
 mod tests {
     use super::{BarModule, BarZone, BarZones, RESERVED_TOKENS, ZoneEntry, parse_zone, zone_text};
+
+    #[test]
+    fn a_move_steps_past_the_module_beside_and_keeps_every_other_entry_in_order() {
+        let zones = BarZones {
+            start: parse_zone("start_button, windows"),
+            center: Vec::new(),
+            end: parse_zone("telemetry, tray, clock, date"),
+        };
+        assert_eq!(zone_text(&zones.moved(BarModule::Telemetry, true).end), "tray, clock, telemetry, date");
+        assert_eq!(zone_text(&zones.moved(BarModule::Clock, false).end), "clock, date, telemetry, tray");
+        assert_eq!(zone_text(&zones.moved(BarModule::Date, true).end), "telemetry, tray, clock, date");
+        assert_eq!(zones.moved(BarModule::Media, true), zones, "a module not listed moves nothing");
+        let start = BarZones {
+            start: parse_zone("start_button, hives, windows"),
+            center: Vec::new(),
+            end: parse_zone("telemetry, quick_settings, clock"),
+        };
+        let earlier = start.moved(BarModule::Windows, false);
+        assert_eq!(zone_text(&earlier.start), "start_button, windows, hives", "past the nearest");
+        let past_hidden = start.moved(BarModule::Telemetry, true);
+        assert_eq!(zone_text(&past_hidden.end), "quick_settings, clock, telemetry", "past what takes room");
+    }
+
+    #[test]
+    fn the_clock_and_the_date_move_as_the_one_element_they_draw_as() {
+        let zones = |end: &str| BarZones {
+            start: Vec::new(),
+            center: Vec::new(),
+            end: parse_zone(end),
+        };
+        let together = zones("clock, date, telemetry");
+        assert_eq!(together.moved(BarModule::Date, false), together, "nothing to pass: no change");
+        assert_eq!(together.moved(BarModule::Clock, false), together);
+        assert_eq!(zone_text(&together.moved(BarModule::Clock, true).end), "telemetry, clock, date");
+        assert_eq!(zone_text(&together.moved(BarModule::Date, true).end), "telemetry, date, clock");
+        let apart = zones("telemetry, date, tray, clock");
+        assert_eq!(zone_text(&apart.moved(BarModule::Clock, false).end), "clock, date, telemetry, tray");
+        let alone = zones("date, telemetry");
+        assert_eq!(zone_text(&alone.moved(BarModule::Date, true).end), "telemetry, date");
+    }
 
     #[test]
     fn a_zone_list_keeps_what_it_cannot_read_in_place() {

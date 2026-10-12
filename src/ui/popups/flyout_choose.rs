@@ -11,7 +11,8 @@ use std::time::Instant;
 // -- Crate Imports --
 use super::flyout::{RowConfirm, WindowFlyout};
 use super::flyout_events::{FlyoutChoice, FlyoutOutcome};
-use super::rows::{FlyoutRow, MenuAction};
+use super::menu_action::MenuAction;
+use super::rows::FlyoutRow;
 use crate::ui::start::Arming;
 
 impl WindowFlyout {

@@ -74,6 +74,9 @@ pub enum FileState {
     Ready,
     /// A re-read met a write or ran out of time: the last good events show.
     Stale,
+    /// Another program held the file through every read so far, and nothing
+    /// was ever read from it.
+    InUse,
     Missing,
     NoAccess,
     TooLarge,
@@ -110,6 +113,12 @@ fn identity_of(path: &Path) -> Result<Option<FileIdentity>, Fetched> {
         size: metadata.len(),
         modified: metadata.modified().ok(),
     }))
+}
+
+/// The identity of the file `path` names now, `None` when there is none to
+/// read: a worker compares it with the last read's before reading again.
+pub fn identity_now(path: &Path) -> Option<FileIdentity> {
+    identity_of(path).ok().flatten()
 }
 
 fn refusal(error: &std::io::Error) -> Fetched {
@@ -206,14 +215,36 @@ impl CalendarFile {
         }
         self.state = FileState::Stale;
         // With nothing good to keep, what did read shows, marked stale.
-        if let (None, Some((parsed, identity))) = (&self.agenda, partial) {
-            let clock = stopwatch();
-            let mut budget = Budget::new(clock.as_ref(), READ_TIME);
-            let agenda = expand_calendar(&parsed, zones, window, &mut budget);
-            self.identity = Some(identity);
-            self.agenda = (!agenda.out_of_time).then_some(agenda);
-            self.parsed = Some(parsed);
+        match (&self.agenda, partial) {
+            (None, Some((parsed, identity))) => {
+                let clock = stopwatch();
+                let mut budget = Budget::new(clock.as_ref(), READ_TIME);
+                let agenda = expand_calendar(&parsed, zones, window, &mut budget);
+                self.identity = Some(identity);
+                if agenda.out_of_time {
+                    self.state = FileState::TooSlow;
+                } else {
+                    self.agenda = Some(agenda);
+                }
+                self.parsed = Some(parsed);
+            }
+            (None, None) => self.state = FileState::InUse,
+            (Some(_), _) => {}
         }
+    }
+
+    /// The last good read expanded over `window`, kept apart from the
+    /// agenda held: a month browsed beyond the usual window.
+    pub fn expand_over(
+        &self,
+        zones: &dyn ZoneProvider,
+        window: Window,
+        stopwatch: &dyn Stopwatch,
+    ) -> Option<FileAgenda> {
+        let parsed = self.parsed.as_ref()?;
+        let mut budget = Budget::new(stopwatch, READ_TIME);
+        let agenda = expand_calendar(parsed, zones, window, &mut budget);
+        (!agenda.out_of_time).then_some(agenda)
     }
 
     /// Expand the last good read over a new window or in a new zone.

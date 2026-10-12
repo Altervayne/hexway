@@ -1,16 +1,19 @@
 //! Pointer routing for the bars: a mouse event delivered to a bar, converted to
 //! its logical space, folded into its ui state, and its outcome acted on; the
-//! window button it rests on goes to the previews.
-//! Start's pointer is routed in `start_input`; the window list surface's in
-//! `flyout_input`.
+//! window button it rests on goes to the previews, and its left presses and
+//! releases to the status window's toggle. Start's pointer is routed in
+//! `start_input`; the window list surface's in `flyout_input`; the other
+//! buttons in `bar_other_buttons`.
 
 // -- Crate Imports --
 use super::AppState;
+use super::bar_other_buttons::click_input;
 use super::start_lifecycle::StartSource;
+use super::status::StatusKind;
 use super::timers::{DRAG_FLIGHT, DRAG_FLIGHT_TIMER};
-use crate::app::windows::clicks::{ClickButton, ClickInput};
-use crate::platform::{MouseButton, MouseEvent, PointerModifiers, WindowHandle};
-use crate::ui::{PointerEvent, StatusPointer, WidgetAction, WindowButtonHit};
+use crate::app::windows::clicks::ClickButton;
+use crate::platform::{MouseButton, MouseEvent, WindowHandle};
+use crate::ui::{PointerEvent, StatusPointer, WidgetAction};
 
 // #################
 // # Pointer input #
@@ -98,6 +101,20 @@ impl AppState {
             self.close_flyout(false);
         }
 
+        if outcome.pressed {
+            let kind = outcome.pressed_calendar.then_some(StatusKind::Calendar);
+            self.status_press(window, kind);
+        }
+        if let MouseEvent::Released {
+            button: MouseButton::Left,
+            ..
+        } = event
+        {
+            let clicked = (outcome.action == WidgetAction::OpenCalendar).then_some(StatusKind::Calendar);
+            if self.status_release(window, clicked, outcome.anchor) {
+                return;
+            }
+        }
         if let Some(hit) = outcome.window_press {
             self.sample_window_press(window, hit);
         } else if outcome.pressed && self.flyout.visible {
@@ -142,108 +159,6 @@ impl AppState {
                 }
             }
             action => self.dispatch_action(action),
-        }
-    }
-
-    /// A middle or right press or release on a bar: a press samples what was
-    /// active and hides Start; a release on the button it went down on opens
-    /// a new window (middle) or the button's menu (right). Off the window
-    /// buttons, the middle button goes to a status element. Returns whether
-    /// the event was one of these.
-    fn on_bar_other_button(&mut self, window: WindowHandle, event: MouseEvent) -> bool {
-        let (button, position, modifiers, pressed) = match event {
-            MouseEvent::Pressed {
-                button,
-                position,
-                modifiers,
-                ..
-            } if button != MouseButton::Left => (button, position, modifiers, true),
-            MouseEvent::Released {
-                button,
-                position,
-                modifiers,
-            } if button != MouseButton::Left => (button, position, modifiers, false),
-            _ => return false,
-        };
-        let hit = self.bar_for(window).and_then(|bar_instance| {
-            let local = bar_instance.surface.to_bar_local(position);
-            let hit = bar_instance.bar.window_button_at(local);
-            if hit.is_none() && button == MouseButton::Middle {
-                bar_instance.bar.on_status_pointer(if pressed {
-                    StatusPointer::MiddlePressed { position: local }
-                } else {
-                    StatusPointer::MiddleReleased { position: local }
-                });
-            }
-            hit
-        });
-        if pressed {
-            self.windows.other_press = hit.map(|hit| (window, hit, button));
-            self.windows.menu_press = (hit.is_none() && button == MouseButton::Right).then_some(window);
-            match hit {
-                Some(hit) => self.sample_window_press(window, hit),
-                None => self.close_flyout(true),
-            }
-            if self.start.visible {
-                self.hide_start_now();
-            }
-            return true;
-        }
-        let pressed_here = self.windows.other_press.take();
-        let menu_press = self.windows.menu_press.take();
-        if hit.is_none() && button == MouseButton::Right && menu_press == Some(window) {
-            let at = self.bar_for(window).map(|bar| bar.surface.to_bar_local(position));
-            if let Some(at) = at {
-                self.open_bar_menu(window, at);
-            }
-            return true;
-        }
-        let Some(hit) = hit.filter(|hit| pressed_here == Some((window, *hit, button))) else {
-            return true;
-        };
-        match (button, hit) {
-            (MouseButton::Middle, _) => {
-                self.on_window_button_click(
-                    window,
-                    hit,
-                    click_input(ClickButton::Middle, modifiers),
-                );
-            }
-            (
-                MouseButton::Right,
-                WindowButtonHit::Slot(key)
-                | WindowButtonHit::Child { slot: key, .. }
-                | WindowButtonHit::NewWindow(key),
-            ) => {
-                let active = self
-                    .windows
-                    .press
-                    .take()
-                    .and_then(|press| press.active.previous);
-                self.open_window_menu(window, key, active);
-            }
-            _ => {}
-        }
-        true
-    }
-}
-
-fn click_input(button: ClickButton, modifiers: PointerModifiers) -> ClickInput {
-    ClickInput {
-        button,
-        control: modifiers.control,
-        shift: modifiers.shift,
-    }
-}
-
-impl AppState {
-    /// Dragged buttons finished flying home: they rest in their bars again.
-    pub(super) fn on_drag_flight_timer(&mut self) {
-        self.host.handle().stop_timer(DRAG_FLIGHT_TIMER);
-        for instance in &mut self.bars {
-            if instance.bar.end_flight() {
-                instance.handle.invalidate_all();
-            }
         }
     }
 }

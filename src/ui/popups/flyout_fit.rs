@@ -1,5 +1,5 @@
 //! A list surface's words fitted to the language they are in: a menu as wide
-//! as its widest row, between 240 and 336 DIPs; a disabled row's note and a
+//! as its widest row or note line, between 240 and 336 DIPs; a disabled row's note and a
 //! confirm's question wrapped to whole lines, the row growing by each line, so
 //! the consequence a question exists to say is never cut; and the confirm's
 //! two buttons measured, side by side, or one over the other when the menu
@@ -134,6 +134,7 @@ impl WindowFlyout {
                     .iter()
                     .filter_map(|row| match row {
                         FlyoutRow::Action { label, .. } => Some(measure(label, TextStyle::Body)),
+                        FlyoutRow::Note { text } => Some(measure(text, TextStyle::Caption)),
                         _ => None,
                     })
                     .fold(0.0, f32::max);

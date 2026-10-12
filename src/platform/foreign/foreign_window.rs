@@ -6,7 +6,7 @@
 //! stale token must never act on an unrelated window.
 
 // -- Windows Imports --
-use windows::Win32::Foundation::{CloseHandle, FILETIME, HWND};
+use windows::Win32::Foundation::{CloseHandle, FILETIME, HANDLE, HWND};
 use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
 use windows::Win32::System::Threading::{
     GetProcessTimes, OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
@@ -103,6 +103,13 @@ impl ForeignWindow {
     }
 }
 
+impl crate::platform::WindowHandle {
+    /// One of Hexway's own windows as a window focus can go back to.
+    pub fn as_foreign(self) -> Option<ForeignWindow> {
+        ForeignWindow::from_handle(self.hwnd())
+    }
+}
+
 /// What a window is doing now.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct WindowFlags {
@@ -116,6 +123,25 @@ pub struct WindowFlags {
 /// name no window. A local read; nothing is sent to the window.
 pub fn window_process(bits: isize) -> Option<u32> {
     process_of(HWND(bits as *mut core::ffi::c_void))
+}
+
+/// Who owns a window: its process and when that process started, so a
+/// handle or a process id used again later names someone else.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct WindowOwner {
+    pub process_id: u32,
+    /// In 100 ns ticks since 1601; zero when it cannot be read.
+    pub process_start: u64,
+}
+
+/// The owner of the window with handle bits `bits`, or `None` when they name
+/// no window, hidden or not. Local reads; nothing is sent to the window.
+pub fn window_owner(bits: isize) -> Option<WindowOwner> {
+    let process_id = window_process(bits)?;
+    Some(WindowOwner {
+        process_id,
+        process_start: process_start(process_id),
+    })
 }
 
 /// The process owning `window`, or `None` when it names no window.
@@ -194,17 +220,35 @@ pub fn process_facts(process_id: u32) -> ProcessFacts {
     } else {
         String::new()
     };
-    let (mut created, mut exited, mut kernel, mut user) = Default::default();
-    // SAFETY: four times written into locals; the handle is closed after.
-    let start_time = unsafe {
-        let timed = GetProcessTimes(process, &mut created, &mut exited, &mut kernel, &mut user);
-        let _ = CloseHandle(process);
-        if timed.is_ok() { ticks(created) } else { 0 }
-    };
+    let start_time = start_of(process);
+    // SAFETY: the handle opened above, closed once.
+    let _ = unsafe { CloseHandle(process) };
     ProcessFacts {
         image_path,
         start_time,
     }
+}
+
+/// When `process_id` started, zero when it cannot be read.
+fn process_start(process_id: u32) -> u64 {
+    // SAFETY: opens a query-only handle, closed below.
+    let Ok(process) =
+        (unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, process_id) })
+    else {
+        return 0;
+    };
+    let start = start_of(process);
+    // SAFETY: the handle opened above, closed once.
+    let _ = unsafe { CloseHandle(process) };
+    start
+}
+
+/// When the open `process` started, zero when it cannot be read.
+fn start_of(process: HANDLE) -> u64 {
+    let (mut created, mut exited, mut kernel, mut user) = Default::default();
+    // SAFETY: four times written into locals, on a handle the caller holds open.
+    let timed = unsafe { GetProcessTimes(process, &mut created, &mut exited, &mut kernel, &mut user) };
+    if timed.is_ok() { ticks(created) } else { 0 }
 }
 
 fn ticks(time: FILETIME) -> u64 {
@@ -227,7 +271,7 @@ fn printable(raw: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{ForeignWindow, printable};
+    use super::{ForeignWindow, printable, window_owner};
     use windows::Win32::UI::WindowsAndMessaging::GetDesktopWindow;
 
     #[test]
@@ -248,5 +292,14 @@ mod tests {
         let recycled = ForeignWindow::for_test(token.bits(), token.process_id().wrapping_add(4));
         assert!(!recycled.is_alive());
         assert!(!ForeignWindow::for_test(0, token.process_id()).is_alive());
+    }
+
+    #[test]
+    fn a_window_has_an_owner_until_its_handle_names_nothing() {
+        // SAFETY: returns the desktop window's handle and takes nothing.
+        let desktop = unsafe { GetDesktopWindow() };
+        let owner = window_owner(desktop.0 as isize).expect("the desktop window has an owner");
+        assert_eq!(window_owner(desktop.0 as isize), Some(owner), "read twice, the same owner");
+        assert_eq!(window_owner(0), None);
     }
 }

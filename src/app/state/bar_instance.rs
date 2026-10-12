@@ -8,7 +8,7 @@
 use super::AppState;
 use super::bar_spec::{BarChange, BarSpec, classify_bar_change};
 use super::placement::docked_placement;
-use super::pop_out::PopOut;
+use super::pop_out::{PopOut, pop_band};
 use super::screens::KnownScreen;
 use super::timers::clock_reading;
 use crate::config::ConnectedScreen;
@@ -120,15 +120,16 @@ impl BarInstance {
         dpi: u32,
     ) -> Result<(), Error> {
         let placement = self.placement_at(monitor_bounds, dpi);
+        let popped = self.pop_placement(placement, monitor_bounds);
         self.monitor_bounds = monitor_bounds;
         self.dpi = dpi;
         if self.appbar_reservation.is_popped_out()
             && self
                 .appbar_reservation
-                .pop_out(self.spec.edge, placement, monitor_bounds)
+                .pop_out(self.spec.edge, popped, monitor_bounds)
                 .is_ok()
         {
-            return self.resize_surface_to(placement);
+            return self.resize_surface_to(popped);
         }
         let reserved = self.appbar_reservation.reassert(self.spec.edge, placement);
         self.resize_surface_to(reserved)
@@ -141,7 +142,7 @@ impl BarInstance {
         monitor_bounds: ScreenRectangle,
         dpi: u32,
     ) -> Result<Result<(), PopOutRefusal>, Error> {
-        let placement = self.placement_at(monitor_bounds, dpi);
+        let placement = self.pop_placement(self.placement_at(monitor_bounds, dpi), monitor_bounds);
         self.monitor_bounds = monitor_bounds;
         self.dpi = dpi;
         if let Err(refusal) = self
@@ -161,6 +162,12 @@ impl BarInstance {
         self.monitor_bounds = monitor_bounds;
         self.dpi = dpi;
         self.resize_surface_to(reserved)
+    }
+
+    /// The band `placement` as a popped-out bar spans it, clear of the other
+    /// appbars along its edge.
+    fn pop_placement(&self, placement: ScreenRectangle, monitor_bounds: ScreenRectangle) -> ScreenRectangle {
+        pop_band(placement, self.spec.edge, monitor_bounds, self.handle.monitor_work_area())
     }
 
     /// The band on `monitor_bounds` at `dpi`, before any other bar moves it.

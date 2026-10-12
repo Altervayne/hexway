@@ -36,8 +36,7 @@ pub(super) struct FlyoutInstance {
     pub(super) opened_for: Option<(WindowHandle, WindowButtonHit)>,
     /// The window active when it opened: the focus goes back to it.
     pub(super) return_to: Option<ForeignWindow>,
-    /// The windows a menu showed when it opened: its close rows act on these
-    /// alone, so a window that opened since is never closed from it.
+    /// The windows a menu showed when it opened: its close rows act on these alone.
     pub(super) captured: MenuCapture,
     /// The windows its rows show, each with the generation it had then: a
     /// card acts only on the window it showed.
@@ -108,6 +107,7 @@ impl AppState {
         return_to: Option<ForeignWindow>,
     ) {
         self.end_preview_motion();
+        self.close_status_flyout(false);
         if !matches!(flyout.kind(), FlyoutKind::BarMenu | FlyoutKind::Capture) {
             self.flyout.anchor = None;
         }

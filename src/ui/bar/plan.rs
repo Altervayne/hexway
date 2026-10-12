@@ -21,6 +21,8 @@ pub(super) struct PlanContext<'plan> {
     pub(super) compact: bool,
     /// Telemetry is left out to make room.
     pub(super) drop_telemetry: bool,
+    /// The world clocks are left out to make room, after telemetry.
+    pub(super) drop_world: bool,
 }
 
 impl PlanContext<'_> {
@@ -74,6 +76,7 @@ impl Plan {
             band,
             compact,
             drop_telemetry,
+            drop_world,
         } = *context;
         let mut plan = Plan {
             containers: Vec::new(),
@@ -88,6 +91,7 @@ impl Plan {
                 .enumerate()
                 .filter(|(_, module)| footprint(module.kind, spec, compact).is_some())
                 .filter(|(_, module)| !(drop_telemetry && module.kind == ModuleKind::Telemetry))
+                .filter(|(_, module)| !(drop_world && matches!(module.kind, ModuleKind::WorldClocks(_))))
                 .map(|(index, module)| Item {
                     path: WidgetPath {
                         zone,

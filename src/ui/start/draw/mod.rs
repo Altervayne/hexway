@@ -53,6 +53,7 @@ pub use lifted::LIFT_MARGIN;
 pub(super) use menu::MENU_MARGIN;
 pub(super) use menu_fit::MenuFit;
 pub use panel_shape::draw_start_shadow;
+pub(in crate::ui) use panel_shape::{PREMIUM_RADIUS, corner_strip, panel_shape};
 
 /// Draws one frame of Start with its layers.
 pub struct StartPainter<'a> {

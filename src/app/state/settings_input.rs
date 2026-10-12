@@ -141,7 +141,7 @@ impl AppState {
                 self.commit_settings_change(label, operations, None, None);
             }
             SettingsAction::ResetAll => {
-                // Every singleton key and every bar record; screen records stay.
+                // Every key but the calendar files, and every bar record; screens stay.
                 let bars = self.settings.session.store().bars().iter().map(|bar| {
                     StoreOperation::RemoveRecord {
                         section: format!("bar.{}", bar.id),
@@ -149,6 +149,7 @@ impl AppState {
                 });
                 let operations = SettingKey::ALL
                     .into_iter()
+                    .filter(|key| !matches!(key, SettingKey::CalendarFile(_)))
                     .map(reset_operation)
                     .chain(bars)
                     .collect();

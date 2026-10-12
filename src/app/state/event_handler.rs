@@ -43,6 +43,12 @@ impl WindowEventHandler for AppState {
             }
             return;
         }
+        if window == self.status_flyout.handle {
+            if self.status_flyout.visible {
+                self.place_and_draw_status();
+            }
+            return;
+        }
         if window == self.start.shadow_handle {
             if self.start.visible {
                 let style = self.settings.effective.look.start_style;
@@ -109,6 +115,8 @@ impl WindowEventHandler for AppState {
             self.on_chip_mouse_input(event);
         } else if window == self.flyout.handle {
             self.on_flyout_mouse_input(event);
+        } else if window == self.status_flyout.handle {
+            self.on_status_mouse_input(event);
         } else if self.is_settings_window(window) {
             self.on_settings_mouse_input(event);
         } else {
@@ -117,12 +125,14 @@ impl WindowEventHandler for AppState {
     }
 
     fn on_key_input(&mut self, window: WindowHandle, event: KeyEvent) {
-        // Only Start, the window list surface and the settings window take
-        // focus; a stray key for any other window is ignored.
+        // Only Start, the window list surface, the status window and the
+        // settings window take focus; a stray key for any other is ignored.
         if window == self.start.handle && self.start.visible {
             self.on_start_key(event);
         } else if window == self.flyout.handle && self.flyout.visible {
             self.on_flyout_key(event);
+        } else if window == self.status_flyout.handle && self.status_flyout.visible {
+            self.on_status_key(event);
         } else if self.is_settings_window(window) {
             self.on_settings_key(event);
         }
@@ -140,6 +150,10 @@ impl WindowEventHandler for AppState {
         // routing, which hides, toggles, or moves it.
         if window == self.flyout.handle && !becoming_active {
             self.on_flyout_deactivated();
+            return;
+        }
+        if window == self.status_flyout.handle && !becoming_active {
+            self.on_status_deactivated();
             return;
         }
         if window != self.start.handle || becoming_active || self.runs.dialog_open.get() {
@@ -169,6 +183,7 @@ impl WindowEventHandler for AppState {
                 self.close_start(true);
             }
             CloseAction::CloseFlyout => self.close_flyout(true),
+            CloseAction::CloseStatus => self.close_status_flyout(true),
             CloseAction::CloseSettings => self.close_settings(),
             CloseAction::Ignore => {}
             CloseAction::Exit => request_exit(),

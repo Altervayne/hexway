@@ -25,7 +25,9 @@ pub use activation::{
 };
 #[cfg(test)]
 pub use foreign_window::WindowFlags;
-pub use foreign_window::{ForeignWindow, ProcessFacts, process_facts, window_process};
+pub use foreign_window::{
+    ForeignWindow, ProcessFacts, WindowOwner, process_facts, window_owner, window_process,
+};
 pub use thumbnail::ThumbnailLink;
 pub use window_arrangement::{PlaceFrame, PlaceOutcome, PlaceState, PlaceTarget, place_window};
 pub use window_changes::{WindowChange, take_window_changes};

@@ -74,7 +74,8 @@ impl WindowFlyout {
         let moved = match key {
             FlyoutKey::Escape => {
                 return FlyoutOutcome {
-                    dismiss: true,
+                    dismiss: !self.go_back(),
+                    redraw: true,
                     ..FlyoutOutcome::default()
                 };
             }
@@ -253,7 +254,8 @@ mod tests {
 
     use super::super::flyout::{FlyoutKind, WindowFlyout};
     use super::super::flyout_events::{FlyoutChoice, FlyoutKey, FlyoutPointer};
-    use super::super::rows::{FlyoutRow, MenuAction, ROW};
+    use super::super::menu_action::MenuAction;
+    use super::super::rows::{FlyoutRow, ROW};
     use crate::config::BarStyle;
     use crate::locale::Catalog;
     use crate::render::{LogicalPoint, LogicalRect};

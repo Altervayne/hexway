@@ -7,7 +7,8 @@
 
 // -- Crate Imports --
 use super::flyout::WindowFlyout;
-use super::rows::{FORM_ROW, FlyoutRow, MenuAction};
+use super::menu_action::MenuAction;
+use super::rows::{FORM_ROW, FlyoutRow};
 use crate::render::{LogicalPoint, LogicalRect};
 use crate::ui::copy::{CREATE_HIVE, TICK_A_WINDOW};
 
@@ -296,7 +297,8 @@ impl WindowFlyout {
 mod tests {
     use super::super::flyout::{FlyoutKind, WindowFlyout};
     use super::super::flyout_events::{FlyoutChoice, FlyoutKey};
-    use super::super::rows::{FlyoutRow, MenuAction};
+    use super::super::menu_action::MenuAction;
+    use super::super::rows::FlyoutRow;
     use crate::config::BarStyle;
     use crate::locale::Catalog;
 

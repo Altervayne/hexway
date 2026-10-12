@@ -83,17 +83,17 @@ pub use com::{ComApartment, OleSession};
 pub use crate::config::expand_environment_variables;
 pub use file_dialog::{PickKind, PickerWords, pick_path, pick_picture};
 pub use file_move::{MoveRefused, rename_keeping_others};
-pub use folder_watch::{FolderWatcher, WatchedChanges};
+pub use folder_watch::{FolderWatcher, WatchPurpose, WatchedChanges};
 #[cfg(test)]
 pub use foreign::WindowFlags;
 pub use foreign::{
     Activation, Foreground, ForeignWindow, PlaceFrame, PlaceOutcome, PlaceState, PlaceTarget,
     PostedRequest, ProcessFacts, QuietOutcome, SavedPlacement, ThumbnailLink, WindowChange,
-    WindowIdentity, WindowReading, WindowSnapshot, maximize_in_front, minimize_quietly,
+    WindowIdentity, WindowOwner, WindowReading, WindowSnapshot, maximize_in_front, minimize_quietly,
     restore_quietly, snapshot_windows, stack_behind,
     WindowWatch, accepts_messages, allow_foreground, bring_forward, enumerate_windows, foreground,
     is_hexway_window, place_window, process_facts, read_window, request_close, request_minimize,
-    return_focus, take_window_changes, window_icon, window_identity, window_process,
+    return_focus, take_window_changes, window_icon, window_identity, window_owner, window_process,
 };
 pub use held_chord::forget_hotkey_chord;
 pub use hotkey::{
@@ -136,8 +136,8 @@ pub use window_commands::SystemCommand;
 pub use window_frame::{CaptionButton, CaptionHitMap};
 pub use window_roles::{
     create_bar_window, create_chip_window, create_drag_window, create_flyout_window,
-    create_outline_window,
-    create_host_window, create_popup_window, create_settings_window, create_shadow_window,
+    create_host_window, create_outline_window, create_popup_window, create_settings_window,
+    create_shadow_window, create_status_window,
 };
 pub use worker_wakeup::{WakeupPostError, WorkerMessage, WorkerPoster};
 
@@ -156,6 +156,7 @@ pub struct LocalTime {
     pub month: u8,
     /// 0 for Sunday.
     pub day_of_week: u8,
+    pub year: u16,
 }
 
 /// The current local time. Infallible: `GetLocalTime` always returns a value.
@@ -169,6 +170,7 @@ pub fn current_local_time() -> LocalTime {
         day: system_time.wDay as u8,
         month: system_time.wMonth as u8,
         day_of_week: system_time.wDayOfWeek as u8,
+        year: system_time.wYear,
     }
 }
 

@@ -1,7 +1,8 @@
 //! The bar's pointer handling: events in bar-local DIPs folded into hover and
 //! press, a click as a press and release on the same element, and Start
 //! anchor a Start click hands up. Hit-testing reads the last frame's layout,
-//! so it always matches what is on screen.
+//! so it always matches what is on screen. A click on the far corner's sliver
+//! shows the desktop, as Windows' own does.
 
 // -- Crate Imports --
 use super::Bar;
@@ -10,7 +11,7 @@ use super::spec::Orientation;
 use super::window_list_bar::WindowButtonHit;
 use crate::config::DockEdge;
 use crate::render::{LogicalPoint, LogicalRect};
-use crate::ui::widget::WidgetAction;
+use crate::ui::widget::{QuickAction, WidgetAction};
 use crate::ui::widgets::mark_center;
 
 /// How far Start stands off an island it opens from.
@@ -50,6 +51,8 @@ pub struct InputOutcome {
     pub pressed: bool,
     /// The press landed on an element whose click opens Start.
     pub pressed_start_toggle: bool,
+    /// The press landed on an element whose click opens the calendar.
+    pub pressed_calendar: bool,
     /// A left press went down on a window button.
     pub window_press: Option<WindowButtonHit>,
     /// A left press and release on the same window button: a click on it. A
@@ -74,6 +77,8 @@ pub struct InputOutcome {
 pub(super) struct InteractionState {
     pub(super) hovered: Option<WidgetPath>,
     pub(super) pressed: Option<WidgetPath>,
+    /// A left press went down on the Show desktop sliver.
+    pub(super) sliver_pressed: bool,
 }
 
 impl Bar {
@@ -88,6 +93,7 @@ impl Bar {
             anchor: None,
             pressed: false,
             pressed_start_toggle: false,
+            pressed_calendar: false,
             window_press: None,
             window_click: None,
             reorder: None,
@@ -113,10 +119,11 @@ impl Bar {
                 let hit = self.hit_test(position);
                 self.interaction.hovered = hit;
                 self.interaction.pressed = hit;
+                self.interaction.sliver_pressed = self.on_sliver(position);
                 outcome.pressed = true;
-                outcome.pressed_start_toggle = hit
-                    .and_then(|path| self.widget_at(path))
-                    .is_some_and(|widget| widget.on_click() == WidgetAction::OpenStart);
+                let click = hit.and_then(|path| self.widget_at(path)).map(|widget| widget.on_click());
+                outcome.pressed_start_toggle = click == Some(WidgetAction::OpenStart);
+                outcome.pressed_calendar = click == Some(WidgetAction::OpenCalendar);
                 outcome.window_press = hit.and_then(|path| self.window_hit(path));
                 if let Some(WindowButtonHit::Slot(key)) = outcome.window_press {
                     self.drag_press(key, position);
@@ -136,6 +143,9 @@ impl Bar {
                     return outcome;
                 }
                 let hit = self.hit_test(position);
+                if std::mem::take(&mut self.interaction.sliver_pressed) && self.on_sliver(position) {
+                    outcome.action = WidgetAction::RunQuickAction(QuickAction::ShowDesktop);
+                }
                 // A click is a press and a release landing on the same element.
                 if let Some(path) = hit.filter(|path| previous.pressed == Some(*path)) {
                     if let Some(widget) = self.widget_at(path) {
@@ -224,6 +234,13 @@ impl Bar {
             rect,
             seam_center: Some(mark_center(visual, element.compact, false)),
         })
+    }
+
+    /// Whether `position` is on the Show desktop sliver of the last frame.
+    fn on_sliver(&self, position: LogicalPoint) -> bool {
+        self.layout
+            .show_desktop
+            .is_some_and(|sliver| sliver.contains(position))
     }
 
     /// The element whose hit area holds `position`, from the last frame. The

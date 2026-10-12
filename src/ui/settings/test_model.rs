@@ -51,6 +51,7 @@ pub(in crate::ui) fn model_with(config_file: &ConfigFile) -> SettingsModel {
         windows_language: "English".to_owned(),
         screens: Vec::new(),
         remembered: Vec::new(),
+        calendar: Default::default(),
     }
 }
 

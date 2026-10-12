@@ -24,6 +24,9 @@ impl EffectiveSettings {
             window_list,
             hives,
             calendar_files,
+            calendar_next_event,
+            calendar_agenda,
+            world_clocks,
             motion,
             language,
             locked_keys: _,
@@ -42,6 +45,9 @@ impl EffectiveSettings {
             && *window_list == other.window_list
             && *hives == other.hives
             && *calendar_files == other.calendar_files
+            && *calendar_next_event == other.calendar_next_event
+            && *calendar_agenda == other.calendar_agenda
+            && *world_clocks == other.world_clocks
             && *motion == other.motion
             && *language == other.language
     }

@@ -4,8 +4,8 @@
 //! the screen, the edge the bar has now, and the edited key, so nothing is
 //! written for a screen until the person changes it. Choosing Main takes
 //! `main` off every other bar; choosing Custom copies the modules shown now,
-//! in their order, into the zone lists; a module switch edits those lists,
-//! keeping every token it cannot read. Forgetting a screen removes its bar
+//! in their order, into the zone lists; a module switch or move edits those
+//! lists, keeping every token it cannot read. Forgetting a screen removes its bar
 //! record, and the screen record too when nothing else names it.
 
 // -- Crate Imports --
@@ -46,6 +46,9 @@ pub enum BarEdit {
     Profile(BarProfile),
     /// A module switched on or off on a custom bar.
     Module(BarModule, bool),
+    /// A module moved past the one beside it in its zone, toward the zone's
+    /// end when `true`.
+    MoveModule(BarModule, bool),
     Visibility(BarVisibility),
     /// `None` rests by edge.
     RevealDelay(Option<u32>),
@@ -198,6 +201,12 @@ fn bar_entries(
             let zones = zones
                 .unwrap_or_else(|| target.lineup.zones())
                 .switched(module, on);
+            let mut entries = vec![(KEY_PROFILE, Some(BarProfile::Custom.token().to_owned()))];
+            entries.extend(zone_entries(&zones));
+            entries
+        }
+        BarEdit::MoveModule(module, later) => {
+            let zones = zones.unwrap_or_else(|| target.lineup.zones()).moved(module, later);
             let mut entries = vec![(KEY_PROFILE, Some(BarProfile::Custom.token().to_owned()))];
             entries.extend(zone_entries(&zones));
             entries

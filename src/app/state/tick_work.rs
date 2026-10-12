@@ -18,6 +18,7 @@ impl AppState {
                 // whose first frame failed is hidden and gets no paints: it
                 // draws here instead, and shows once a frame succeeds.
                 let reading = clock_reading();
+                self.calendar_moment_ticked();
                 for index in 0..self.bars.len() {
                     let changed = self.bars[index].bar.on_clock_tick(reading);
                     if !self.bars[index].shown {
@@ -47,6 +48,8 @@ impl AppState {
             TimerTick::Settle => self.on_settle_timer(),
             TimerTick::HiveSettle => self.on_hive_settle_timer(),
             TimerTick::DragMerge => self.on_drag_merge_timer(),
+            TimerTick::Watch => self.on_watch_timer(),
+            TimerTick::CalendarRetry => self.on_agenda_retry(),
             TimerTick::PreviewShow => self.on_preview_show_timer(),
             TimerTick::PreviewHide => self.on_preview_hide_timer(),
             TimerTick::FlyoutMotion => self.on_flyout_motion_timer(),
@@ -77,13 +80,18 @@ impl AppState {
             SystemEvent::PopupDeactivated => self.on_start_deactivated(),
             SystemEvent::AppsFolderChanged => self.on_apps_folder_changed(),
             SystemEvent::WindowsChanged => self.on_windows_changed(),
-            SystemEvent::FlyoutDeactivated => self.on_flyout_deactivated(),
+            SystemEvent::FlyoutDeactivated => {
+                self.on_flyout_deactivated();
+                self.on_status_deactivated();
+            }
             SystemEvent::HotkeyPressed => self.on_numbered_hotkeys(),
             SystemEvent::DragHovered => self.on_drag_hovered(),
             SystemEvent::SettingsRequested => self.open_settings(SettingsOpening::Requested),
             SystemEvent::SettingsActivationChanged => self.on_settings_activation_changed(),
             SystemEvent::SettingsMoved => self.on_settings_moved(),
             SystemEvent::FullscreenChanged => self.follow_fullscreen(),
+            SystemEvent::TimeChanged => self.on_time_changed(),
+            SystemEvent::CalendarFolderChanged => self.on_calendar_folder_changed(),
             SystemEvent::EscapePressed => {
                 if !self.cancel_button_drag() {
                     self.on_move_bar_escape();

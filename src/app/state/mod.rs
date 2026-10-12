@@ -11,10 +11,12 @@ mod arranger_notices;
 mod bar_history;
 mod bar_instance;
 mod bar_menu;
+mod bar_other_buttons;
 mod bar_plan;
 #[cfg(test)]
 mod bar_plan_tests;
 mod bar_spec;
+mod calendar;
 mod chip_place;
 mod close_routing;
 mod command_content;
@@ -120,13 +122,16 @@ mod start_lifecycle;
 mod start_runs;
 mod start_windows;
 mod startup;
+mod status;
 mod tick_work;
 mod timers;
 #[cfg(test)]
 mod timers_tests;
 mod topology;
 mod unmatched_monitors;
+mod watch_menu;
 mod watch_restart;
+mod watches;
 mod wide_rows;
 mod window_clicks;
 mod window_facts;
@@ -164,7 +169,7 @@ pub(super) use arranger::Arranger;
 pub(super) use imagery_work::ImageryWorker;
 pub(super) use launch_serve::Launcher;
 pub use live_settings::StartupSettings;
-pub(super) use setup::SetupIoWorker;
+pub(super) use {calendar::AgendaWorker, setup::SetupIoWorker};
 pub(super) use window_facts::WindowFactsWorker;
 
 // #############
@@ -175,28 +180,22 @@ pub(super) use window_facts::WindowFactsWorker;
 /// and host window, and is the single `WindowEventHandler` that routes events to the
 /// right bar, Start, or the host by window handle. Field order is drop order.
 pub struct AppState {
-    /// Both settings files, what they resolve to, and the palette drawn from
-    /// it. Kept for the run: a change on disk or in the app re-resolves it, the
-    /// workers read the sample interval from it, and Start refills its content
-    /// from it on each open.
+    /// Both settings files, what they resolve to, and the palette drawn from it,
+    /// kept for the run and resolved again on every change.
     settings: LiveSettings,
     /// The language everything draws in, and why it is that one.
     language: language::Language,
-    /// The screen that was primary at startup, by its identity: the main one
-    /// unless the settings name another. Fixed for the run, so the main bar
-    /// does not follow a primary change or a renumbering.
+    /// The screen that was primary at startup, by its identity, unless the settings
+    /// name another: fixed for the run, so the main bar never follows a renumbering.
     main_screen: Option<screens::MainScreen>,
     /// True from a display change until the displays have been still for the
     /// settle delay. Bars do not re-assert from their stored bounds meanwhile.
     topology_settling: bool,
-    /// True when a reconcile could not build a bar because the render device was
-    /// lost. The reconcile that follows a recovery builds it.
+    /// A reconcile could not build a bar for a lost device: the next one builds it.
     reconcile_owed: bool,
-    /// True from a failure that found the render device lost until a rebuilt
-    /// device replaces it. Nothing draws meanwhile.
+    /// From a failure that found the render device lost until a rebuilt one replaces it.
     render_device_lost: bool,
-    /// Whether Windows animates, and the caret's blink: read at startup and
-    /// when Windows says they changed.
+    /// Whether Windows animates, and the caret's blink, as Windows last said.
     motion_scale: MotionScale,
     caret_blink: Option<Duration>,
     /// Text read from the clipboard outside a handler, waiting for Start.
@@ -226,14 +225,16 @@ pub struct AppState {
     hives: HiveState,
     /// The window list's picker, menus and overflow list: one window.
     flyout: FlyoutInstance,
+    /// The status window, the calendar it shows, and the windows watched.
+    status_flyout: status::StatusFlyoutInstance,
+    calendar: calendar::CalendarState,
+    watches: Vec<crate::app::status::Watch>,
     /// The settings window while it is open, and its history.
     settings_app: SettingsApp,
     screens: screens::ScreenState,
-    /// The background workers, declared before `bars` and `host` on purpose:
-    /// fields drop in declaration order, so every worker is stopped and joined
-    /// before a bar or the host is destroyed. A worker posts only to the host, and
-    /// this makes the otherwise-harmless shutdown race (a final sample posted to
-    /// an already-destroyed window) impossible rather than merely survivable.
+    /// The background workers, before `bars` and `host` on purpose: fields drop in
+    /// declaration order, so every worker is joined before a bar or the host is
+    /// destroyed, and no final post can reach a destroyed window.
     workers: WorkerSupervisor,
     /// The Start hotkey, registered on the host: released before the host goes.
     hotkey: Option<HotkeyRegistration>,
@@ -243,8 +244,7 @@ pub struct AppState {
     /// before the host they report to.
     window_watch: Option<WindowWatch>,
     bars: Vec<BarInstance>,
-    /// The never-shown host window: the workers' wakeup target and the owner of
-    /// the app-wide timers. Created first and declared last, so it outlives every
-    /// worker's final post and every bar's appbar release.
+    /// The never-shown host: the workers' wakeup target and the timers' owner, made
+    /// first and declared last, so it outlives every final post and appbar release.
     host: Window,
 }

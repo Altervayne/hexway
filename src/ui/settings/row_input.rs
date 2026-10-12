@@ -24,10 +24,8 @@ use crate::ui::start::Arming;
 impl SettingsView {
     /// Activate `target`; `began` is when the input that activates it began.
     pub(in crate::ui) fn activate(&mut self, target: Target, began: Instant) -> SettingsOutcome {
-        if let Some(outcome) = self.editor_activate(target, began) {
-            return outcome;
-        }
-        if let Some(outcome) = self.setup_activate(target) {
+        let hooked = self.editor_activate(target, began).or_else(|| self.setup_activate(target));
+        if let Some(outcome) = hooked.or_else(|| self.status_activate(target)) {
             return outcome;
         }
         let act = SettingsOutcome::action;

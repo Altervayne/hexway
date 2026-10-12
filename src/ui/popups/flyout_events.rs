@@ -6,7 +6,7 @@
 use std::time::Instant;
 
 // -- Crate Imports --
-use super::rows::MenuAction;
+use super::menu_action::MenuAction;
 use crate::render::LogicalPoint;
 
 /// A key the surface answers.

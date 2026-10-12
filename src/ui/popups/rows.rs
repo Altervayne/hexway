@@ -7,6 +7,7 @@
 use crate::render::LogicalRect;
 use crate::ui::copy::Phrase;
 use crate::ui::start::IconOf;
+use super::menu_action::MenuAction;
 
 /// A window row's height, and a menu row's.
 pub(super) const ROW: f32 = 36.0;
@@ -29,58 +30,6 @@ pub(super) const CONFIRM_EXTRA: f32 = 40.0;
 /// The panel's inner padding, and the most window rows shown at once.
 pub(super) const PADDING: f32 = 8.0;
 pub(super) const MOST_ROWS_SHOWN: usize = 12;
-
-/// What a menu row does.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum MenuAction {
-    NewWindow,
-    PinToBar,
-    UnpinFromBar,
-    PinToStart,
-    /// The icon Hexway shows for the app, wherever it shows it.
-    AppIcon,
-    CloseWindow,
-    /// Asks first when it would close two or more windows.
-    CloseAll,
-    /// A hive's menu: bring it forward in its mode, or in the other once.
-    BringForward,
-    BringForwardOther,
-    PutBack,
-    SaveArrangement,
-    EditHive,
-    DeleteHive,
-    HiveIcon,
-    /// A window's menu: make a hive of it, or of the windows the capture
-    /// panel ticks; add the window the menu showed (`window`, by handle bits,
-    /// of the process `process`) to the hive whose button key is `hive`, or
-    /// take it out of that hive.
-    NewHiveFromWindow,
-    NewHiveFromOpen,
-    AddToHive {
-        hive: u64,
-        window: isize,
-        process: u32,
-    },
-    RemoveFromHive {
-        hive: u64,
-        window: isize,
-        process: u32,
-    },
-    /// A hive card's: open the installed app of the closed member whose key
-    /// within the hive is this, or pick the window a guessed one is.
-    OpenMember(u64),
-    PickMember(u64),
-    /// The bar's menu: Task Manager, Hexway's settings, moving the bar.
-    OpenTaskManager,
-    OpenHexwaySettings,
-    MoveBar,
-    /// A hive of every window on the bar's screen.
-    HiveAllOnScreen,
-    /// The capture panel's and the naming popover's own buttons.
-    CreateHive,
-    Done,
-    Cancel,
-}
 
 /// One row.
 #[derive(Clone, Debug, PartialEq, Eq)]

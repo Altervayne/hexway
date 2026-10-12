@@ -12,6 +12,7 @@ mod popups;
 mod run_chip;
 mod settings;
 mod start;
+mod status;
 mod widget;
 mod widgets;
 
@@ -41,6 +42,11 @@ pub use start::{
     PathKind, PictureFit, QuickbarChange, RunAsk, StartCommand,
 };
 pub use start::{AnswerSources, button_face};
+pub use status::{
+    AgendaFeed, AgendaFile, AgendaFileState, CalendarFeed, CalendarNow, CalendarPanel,
+    PANEL_MARGIN, PanelAction, PanelFrame, PanelKey, PanelOutcome, PanelPointer, WorldClockLine,
+    event_title,
+};
 pub use overlays::{
     EDGE_LINE_BAND, EdgeLine, IDENTIFY_MARGIN, IDENTIFY_PLATE, NoticeButton, NoticeChip,
     draw_bar_ghost, draw_edge_line, draw_identify,
@@ -50,7 +56,8 @@ pub use settings::editor::{
     MemberLine, WindowChoice,
 };
 pub use settings::{
-    BandChoice, CaptionCommand, ChordKey, ChordKeyEvent, ExportReview, FolderKind, FolderLine,
+    BandChoice, CalendarFileLine, CalendarModel, CaptionCommand, ChordKey, ChordKeyEvent,
+    ExportReview, FolderKind, FolderLine,
     HandoverFacts, HiveHotkey, ImportPreview, SeedDraft,
     HotkeyTarget, Page, RememberedScreen, SETTINGS_MINIMUM_SIZE, SETTINGS_SIZE, ScreenLine,
     SettingsAction, SettingsModel, SettingsOutcome, SettingsPainter, SettingsView, StepRow,
@@ -60,7 +67,7 @@ pub use glyphs::paint_own_icon;
 pub use popups::{CardMiniature, CardZone, FIRST_COLOURS};
 pub use settings::copy as settings_copy;
 pub use widget::{QuickAction, WidgetAction};
-pub use widgets::{ClockReading, StartPicture};
+pub use widgets::{ClockReading, StartPicture, WorldReading};
 
 // ##############
 // # Line guard #

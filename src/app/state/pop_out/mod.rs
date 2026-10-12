@@ -27,6 +27,8 @@ use crate::platform::{ScreenRectangle, TimerId};
 use crate::render::{Easing, LogicalPoint, Timing};
 use overlay::EdgeOverlay;
 
+pub(super) use rules::pop_band;
+
 /// A rest on the edge before the bar shows, the linger after the pointer
 /// leaves it, and the end of the slide that hides it: one-shot timers on the
 /// bar's window.

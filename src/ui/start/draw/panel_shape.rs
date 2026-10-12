@@ -10,11 +10,11 @@ use crate::render::{
     Color, Error as RenderError, Fill, LogicalPoint, LogicalRect, RenderContext, Shadow, Shape,
 };
 
-pub(super) const PREMIUM_RADIUS: f32 = 12.0;
+pub(in crate::ui) const PREMIUM_RADIUS: f32 = 12.0;
 const CONSOLE_CUT: f32 = 12.0;
 
 /// The panel's shape in `bounds`.
-pub(super) fn panel_shape(style: BarStyle, bounds: LogicalRect) -> Shape {
+pub(in crate::ui) fn panel_shape(style: BarStyle, bounds: LogicalRect) -> Shape {
     match style {
         BarStyle::Premium => Shape::RoundedRect {
             bounds,
@@ -28,7 +28,7 @@ pub(super) fn panel_shape(style: BarStyle, bounds: LogicalRect) -> Shape {
 }
 
 /// The strip along `edge` as deep as the corner radius.
-pub(super) fn corner_strip(bounds: LogicalRect, edge: DockEdge) -> LogicalRect {
+pub(in crate::ui) fn corner_strip(bounds: LogicalRect, edge: DockEdge) -> LogicalRect {
     match edge {
         DockEdge::Bottom => LogicalRect {
             top: bounds.bottom - PREMIUM_RADIUS,

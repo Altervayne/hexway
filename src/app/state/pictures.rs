@@ -39,6 +39,7 @@ impl AppState {
             title: catalog.text(DIALOG_TITLE).to_owned(),
             pictures: catalog.text(DIALOG_PICTURES).to_owned(),
             all_files: catalog.text(DIALOG_ALL_FILES).to_owned(),
+            calendars: String::new(),
         };
         open.set(true);
         let scheduled = self.host.handle().run_outside_handler(move || {

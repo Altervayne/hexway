@@ -19,7 +19,7 @@ use crate::config::hives::HivesLayer;
 use crate::config::screens::{HotkeyScreen, NewScreens};
 use crate::config::windows::WindowListLayer;
 use crate::config::start::HotkeySetting;
-use crate::config::status::CalendarLayer;
+use crate::config::status::{CalendarLayer, WorldClockLayer};
 
 // ########
 // # Keys #
@@ -98,6 +98,8 @@ pub struct LookLayer {
     pub hives: HivesLayer,
     /// The calendar files, which stay on this PC.
     pub calendar: CalendarLayer,
+    /// The places the world clocks show.
+    pub world_clocks: WorldClockLayer,
     /// How much Hexway animates.
     pub motion: Option<MotionSetting>,
     /// Whether the clock shows seconds.
@@ -145,6 +147,14 @@ impl LookLayer {
             SettingKey::HivePutBackHotkey => self.hives.put_back_hotkey.is_some(),
             SettingKey::CalendarFile(slot) => {
                 self.calendar.files.get(usize::from(slot)).is_some_and(Option::is_some)
+            }
+            SettingKey::CalendarNextEvent => self.calendar.next_event.is_some(),
+            SettingKey::CalendarAgenda => self.calendar.agenda.is_some(),
+            SettingKey::WorldZone(slot) => {
+                self.world_clocks.zones.get(usize::from(slot)).is_some_and(Option::is_some)
+            }
+            SettingKey::WorldLabel(slot) => {
+                self.world_clocks.labels.get(usize::from(slot)).is_some_and(Option::is_some)
             }
             SettingKey::Motion => self.motion.is_some(),
             SettingKey::WindowPreviews => self.window_list.previews.is_some(),

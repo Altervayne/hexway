@@ -69,6 +69,15 @@ pub enum Edit {
     ObjectColors(Vec<HexColour>),
     /// Choose the person's preset with this id.
     UserPreset(String),
+    /// A calendar file slot's path, as the person gave it.
+    CalendarFile { slot: u8, path: String },
+    /// Whether the bar names the next event, and whether the calendar shows
+    /// the agenda.
+    CalendarNextEvent(bool),
+    CalendarAgenda(bool),
+    /// A world clock's zone, and the name it shows in place of the zone's.
+    WorldZone { slot: u8, zone: String },
+    WorldLabel { slot: u8, label: String },
 }
 
 impl Edit {
@@ -112,16 +121,28 @@ impl Edit {
             Edit::Text(_) => SettingKey::Text,
             Edit::ObjectColors(_) => SettingKey::ObjectColors,
             Edit::UserPreset(_) => SettingKey::Preset,
+            Edit::CalendarFile { slot, .. } => SettingKey::CalendarFile(*slot),
+            Edit::CalendarNextEvent(_) => SettingKey::CalendarNextEvent,
+            Edit::CalendarAgenda(_) => SettingKey::CalendarAgenda,
+            Edit::WorldZone { slot, .. } => SettingKey::WorldZone(*slot),
+            Edit::WorldLabel { slot, .. } => SettingKey::WorldLabel(*slot),
         }
     }
 
-    /// The edit as the store operation that makes it.
+    /// The edit as the store operation that makes it: an empty world clock
+    /// zone or name removes its key rather than writing it blank.
     pub fn operation(&self) -> StoreOperation {
         let key = self.key();
-        StoreOperation::SetKey {
-            section: key.section().to_owned(),
-            key: key.name().to_owned(),
-            value: self.value_text(),
+        let (section, name) = (key.section().to_owned(), key.name().to_owned());
+        match self {
+            Edit::WorldZone { zone: text, .. } | Edit::WorldLabel { label: text, .. } if text.trim().is_empty() => {
+                StoreOperation::RemoveKey { section, key: name }
+            }
+            _ => StoreOperation::SetKey {
+                section,
+                key: name,
+                value: self.value_text(),
+            },
         }
     }
 
@@ -160,13 +181,18 @@ impl Edit {
             Edit::Text(text) => text.canonical_text(),
             Edit::ObjectColors(colours) => object_colours_text(colours),
             Edit::UserPreset(id) => format!("preset.{id}"),
+            Edit::CalendarFile { path: text, .. }
+            | Edit::WorldZone { zone: text, .. }
+            | Edit::WorldLabel { label: text, .. } => text.clone(),
             Edit::LockLayout(on)
             | Edit::ShowPins(on)
             | Edit::Previews(on)
             | Edit::ClockSeconds(on)
             | Edit::MemberTabs(on)
             | Edit::Outlines(on)
-            | Edit::StartButtonUnderline(on) => flag(*on),
+            | Edit::StartButtonUnderline(on)
+            | Edit::CalendarNextEvent(on)
+            | Edit::CalendarAgenda(on) => flag(*on),
         }
     }
 }
@@ -186,7 +212,7 @@ pub fn reset_operation(key: SettingKey) -> StoreOperation {
 
 #[cfg(test)]
 mod tests {
-    use super::Edit;
+    use super::{Edit, StoreOperation};
     use crate::config::look::{AccentSeed, BandEntry, Detail, Details, SettingKey};
     use crate::config::start::HotkeySetting;
     use crate::config::store_from_text;
@@ -259,6 +285,20 @@ mod tests {
             BandEntry::Unreadable("live:clock".to_owned()),
         ];
         assert_eq!(round_trip(&Edit::Band(band.clone())).start_band, Some(band));
+    }
+
+    #[test]
+    fn the_calendar_and_world_clock_slots_read_back_as_they_wrote() {
+        let path = r"%USERPROFILE%\Calendars\work, team.ics".to_owned();
+        let calendar = round_trip(&Edit::CalendarFile { slot: 2, path: path.clone() }).calendar;
+        assert_eq!(calendar.files[2], Some(path));
+        let zone = Edit::WorldZone { slot: 1, zone: "Asia/Tokyo".to_owned() };
+        assert_eq!(round_trip(&zone).world_clocks.zones[1].as_deref(), Some("Asia/Tokyo"));
+        let label = Edit::WorldLabel { slot: 0, label: "Montreal".to_owned() };
+        assert_eq!(round_trip(&label).world_clocks.labels[0].as_deref(), Some("Montreal"));
+        assert_eq!(label.key(), SettingKey::WorldLabel(0));
+        let cleared = Edit::WorldLabel { slot: 0, label: " ".to_owned() };
+        assert!(matches!(cleared.operation(), StoreOperation::RemoveKey { ref key, .. } if key == "world_label_1"));
     }
 
     #[test]

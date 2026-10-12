@@ -1,7 +1,8 @@
-//! The system's Open dialog, for picking a picture, any file, or a folder. It
-//! is modal to its owner and pumps messages until it closes, so it runs on the
-//! UI thread only from `run_outside_handler`, never inside a handler: a modal
-//! loop there would have the re-entrancy guard drop paints, ticks and wakeups.
+//! The system's Open dialog, for picking a picture, a calendar file, any file,
+//! or a folder. It is modal to its owner and pumps messages until it closes,
+//! so it runs on the UI thread only from `run_outside_handler`, never inside a
+//! handler: a modal loop there would have the re-entrancy guard drop paints,
+//! ticks and wakeups.
 
 // -- Std Imports --
 use std::path::PathBuf;
@@ -44,6 +45,8 @@ pub struct PickerWords {
     pub pictures: String,
     /// The every-file filter's name.
     pub all_files: String,
+    /// The calendar files' filter's name.
+    pub calendars: String,
 }
 
 /// What the Open dialog picks.
@@ -53,6 +56,8 @@ pub enum PickKind {
     Picture,
     /// Any file; a shortcut is picked as itself, not as what it points at.
     File,
+    /// A calendar file, with the every-file filter after the calendars one.
+    Calendar,
     Folder,
 }
 
@@ -78,10 +83,11 @@ pub fn pick_path(
     kind: PickKind,
 ) -> Result<Option<PathBuf>, PickFailed> {
     let failed = |error: windows::core::Error| PickFailed::Dialog(error.code().0 as u32);
-    let (title, pictures, all_files) = (
+    let (title, pictures, all_files, calendars) = (
         wide(&words.title),
         wide(&words.pictures),
         wide(&words.all_files),
+        wide(&words.calendars),
     );
     let every_file = COMDLG_FILTERSPEC {
         pszName: PCWSTR(all_files.as_ptr()),
@@ -94,7 +100,15 @@ pub fn pick_path(
         },
         every_file,
     ];
+    let calendar_filters = [
+        COMDLG_FILTERSPEC {
+            pszName: PCWSTR(calendars.as_ptr()),
+            pszSpec: w!("*.ics"),
+        },
+        every_file,
+    ];
     let (filters, extra): (&[COMDLG_FILTERSPEC], _) = match kind {
+        PickKind::Calendar => (&calendar_filters, FOS_FILEMUSTEXIST),
         PickKind::Picture => (&picture_filters, FOS_FILEMUSTEXIST),
         PickKind::File => (&picture_filters[1..], FOS_FILEMUSTEXIST | FOS_NODEREFERENCELINKS),
         PickKind::Folder => (&[], FOS_PICKFOLDERS),

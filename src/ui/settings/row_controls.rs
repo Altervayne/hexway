@@ -35,6 +35,7 @@ impl SettingsView {
         if self.draw_editor_control(context, palette, row, bounds)?
             || self.draw_colours_control(context, palette, row, bounds)?
             || self.draw_hive_control(context, palette, row, bounds)?
+            || self.draw_status_control(context, palette, row, bounds)?
         {
             return Ok(());
         }
@@ -202,7 +203,8 @@ impl SettingsView {
             | Control::ZonePicker
             | Control::LayoutStage
             | Control::Theme
-            | Control::HiveEditor => {}
+            | Control::HiveEditor
+            | Control::Status => {}
             Control::EdgeCross => self.draw_edge_cross(context, palette, bounds, disabled)?,
         }
         Ok(())

@@ -22,11 +22,12 @@ use crate::ui::{
 };
 
 impl AppState {
-    /// The window the focus returns to: the one active at the press.
-    fn return_window(&self, active: Option<isize>) -> Option<ForeignWindow> {
-        active
-            .and_then(|bits| self.windows.model.entry(bits))
-            .map(|entry| entry.window())
+    /// The window the focus returns to: Hexway's settings when they are in
+    /// front, else the one active at the press.
+    pub(super) fn return_window(&self, active: Option<isize>) -> Option<ForeignWindow> {
+        let settings = self.settings_app.instance.as_ref().map(|instance| instance.handle);
+        let own = settings.filter(|handle| handle.is_foreground()).and_then(|handle| handle.as_foreign());
+        own.or_else(|| active.and_then(|bits| self.windows.model.entry(bits)).map(|entry| entry.window()))
     }
 
     /// What a slot's button shows, as last made for `bar`.
@@ -152,6 +153,7 @@ impl AppState {
             rows.push(action(MenuAction::AppIcon, text(APP_ICON), None, false, None));
         }
         rows.extend(self.hive_rows_for(&slot));
+        rows.extend(self.watch_rows(&slot));
         let windows: Vec<ForeignWindow> = slot
             .windows
             .iter()

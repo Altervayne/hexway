@@ -139,6 +139,7 @@ mod tests {
             windows: 1,
             active: false,
             attention: false,
+            watched: false,
             hung: false,
             starting: false,
             children: Vec::new(),

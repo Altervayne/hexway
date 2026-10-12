@@ -6,6 +6,7 @@
 // Submodules.
 mod axis_rect;
 mod button_drag;
+mod clock_state;
 mod containers;
 mod drag_layers;
 mod drag_merge;
@@ -19,6 +20,8 @@ mod island_plan;
 mod layout;
 #[cfg(test)]
 mod layout_metric_tests;
+#[cfg(test)]
+mod layout_status_tests;
 #[cfg(test)]
 pub(super) mod layout_tests;
 #[cfg(test)]
@@ -54,7 +57,8 @@ use crate::render::LogicalSize;
 use crate::ui::glyphs::LoadingBoxes;
 use crate::ui::widget::Widget;
 use crate::ui::widgets::{
-    Clock, ClockReading, StartButton, StartPicture, Telemetry, TelemetryCells, clock_lines,
+    Clock, ClockReading, StartButton, StartPicture, Telemetry, TelemetryCells, WorldClocks,
+    clock_lines,
 };
 use layout::{BarLayout, WidgetPath, Zone};
 use pointer::InteractionState;
@@ -92,6 +96,9 @@ pub struct Bar {
     bar_size: LogicalSize,
     telemetry: TelemetryCells,
     clock: Rc<Cell<Option<ClockReading>>>,
+    /// The clock's shared state: the event its date line names, the world
+    /// clocks' readings, and whether its calendar is open.
+    clock_state: clock_state::ClockState,
     window_list: window_list::WindowListState,
     list_layers: list_layers::ListLayers,
     underline: member_underline::MemberUnderline,
@@ -117,15 +124,16 @@ fn zone_index(zone: Zone) -> usize {
 }
 
 /// Each zone's widgets for what `spec` shows, in its lineup's order, drawing
-/// from the bar's shared samples and the Start button's attention count and
-/// picture. A module with no widget yet is skipped.
+/// from the bar's shared samples, the clock's state and the Start button's
+/// attention count and picture. A module with no widget yet is skipped.
 fn build_zones(
     spec: &BarSpec,
     telemetry: &TelemetryCells,
-    clock: &Rc<Cell<Option<ClockReading>>>,
+    clock: (&Rc<Cell<Option<ClockReading>>>, &clock_state::ClockState),
     start: (&Rc<Cell<usize>>, &Rc<RefCell<Option<StartPicture>>>),
 ) -> [Vec<(ModuleKind, Box<dyn Widget>)>; 3] {
-    module_order::drawn_kinds(&spec.lineup).map(|(_, kinds)| {
+    let (reading, state) = clock;
+    module_order::drawn_kinds(&spec.lineup, state.world_count()).map(|(_, kinds)| {
         kinds
             .into_iter()
             .filter_map(|kind| {
@@ -134,7 +142,10 @@ fn build_zones(
                         Box::new(StartButton::new(Rc::clone(start.0), Rc::clone(start.1)))
                     }
                     ModuleKind::Telemetry => Box::new(Telemetry::new(telemetry.clone())),
-                    ModuleKind::Clock => Box::new(Clock::new(Rc::clone(clock))),
+                    ModuleKind::Clock => {
+                        Box::new(Clock::new(Rc::clone(reading), Rc::clone(&state.next_event)))
+                    }
+                    ModuleKind::WorldClocks(_) => Box::new(WorldClocks::new(Rc::clone(&state.world))),
                     _ => return None,
                 };
                 Some((kind, widget))
@@ -149,7 +160,13 @@ impl Bar {
         let clock = Rc::new(Cell::new(None));
         let start_attention = Rc::new(Cell::new(0));
         let start_picture = Rc::new(RefCell::new(None));
-        let zones = build_zones(&spec, &telemetry, &clock, (&start_attention, &start_picture));
+        let clock_state = clock_state::ClockState::default();
+        let zones = build_zones(
+            &spec,
+            &telemetry,
+            (&clock, &clock_state),
+            (&start_attention, &start_picture),
+        );
         Bar {
             spec,
             catalog,
@@ -166,6 +183,7 @@ impl Bar {
             },
             telemetry,
             clock,
+            clock_state,
             window_list: window_list::WindowListState::default(),
             list_layers: list_layers::ListLayers::default(),
             underline: member_underline::MemberUnderline::default(),
@@ -182,8 +200,7 @@ impl Bar {
     /// state are kept.
     pub fn apply(&mut self, spec: BarSpec) {
         if spec.lineup != self.spec.lineup {
-            let start = (&self.start_attention, &self.start_picture);
-            self.zones = build_zones(&spec, &self.telemetry, &self.clock, start);
+            self.rebuild_zones(&spec);
         }
         self.spec = spec;
         self.interaction = InteractionState::default();
@@ -244,6 +261,13 @@ impl Bar {
         let changed = self.start_open != open;
         self.start_open = open;
         changed
+    }
+
+    /// Build the zones' widgets again for `spec`.
+    fn rebuild_zones(&mut self, spec: &BarSpec) {
+        let start = (&self.start_attention, &self.start_picture);
+        let clock = (&self.clock, &self.clock_state);
+        self.zones = build_zones(spec, &self.telemetry, clock, start);
     }
 
     fn widget_at(&self, path: WidgetPath) -> Option<&dyn Widget> {

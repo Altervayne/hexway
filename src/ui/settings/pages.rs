@@ -18,6 +18,7 @@ pub enum Page {
     Appearance,
     Screens,
     Bar,
+    Calendar,
     Start,
     Commands,
     Hives,
@@ -33,13 +34,14 @@ pub enum Page {
 impl Page {
     /// Every page, in rail order, Colours and the Start button after the
     /// Appearance they belong to; About last.
-    pub const ALL: [Page; 12] = [
+    pub const ALL: [Page; 13] = [
         Page::GetStarted,
         Page::Appearance,
         Page::Colours,
         Page::StartButton,
         Page::Screens,
         Page::Bar,
+        Page::Calendar,
         Page::Start,
         Page::Commands,
         Page::Hives,
@@ -54,6 +56,7 @@ impl Page {
             Page::Appearance => copy::PAGE_APPEARANCE,
             Page::Screens => copy::PAGE_SCREENS,
             Page::Bar => copy::PAGE_BAR,
+            Page::Calendar => copy::PAGE_CALENDAR,
             Page::Start => copy::PAGE_START,
             Page::Commands => copy::PAGE_COMMANDS,
             Page::Hives => copy::PAGE_HIVES,
@@ -71,6 +74,7 @@ impl Page {
             Page::Appearance => &glyph_edit::PENCIL,
             Page::Screens => &glyph_set::DESKTOP,
             Page::Bar => &glyph_settings::WINDOW,
+            Page::Calendar => &glyph_settings::CALENDAR,
             Page::Start => &glyph_set::APPS,
             Page::Commands => &glyph_set::SEQUENCE,
             Page::Hives => &glyph_settings::HONEYCOMB,
@@ -83,7 +87,7 @@ impl Page {
 
     /// Whether the rail lists the page: the look's own pages it does not.
     pub(in crate::ui) fn on_rail(self) -> bool {
-        !matches!(self, Page::Colours | Page::StartButton)
+        !matches!(self, Page::Colours | Page::StartButton | Page::Calendar)
     }
 
     /// The keys the page's rows write, each once: what resetting the page
@@ -93,6 +97,7 @@ impl Page {
         for spec in page_rows(self) {
             let written = match spec.id {
                 RowId::PreviewDelay => vec![SettingKey::WindowPreviews, SettingKey::PreviewDelay],
+                RowId::WorldClocks => super::status_page::RESET_KEYS.to_vec(),
                 _ => spec.key.into_iter().collect(),
             };
             for key in written {

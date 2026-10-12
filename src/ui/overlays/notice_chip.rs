@@ -20,8 +20,10 @@ const MARGIN: f32 = 8.0;
 const BUTTON_HEIGHT: f32 = 22.0;
 const BUTTON_PADDING: f32 = 8.0;
 const GAP: f32 = 8.0;
-/// The widest a chip grows for its words.
-const WIDEST: f32 = 600.0;
+/// The widest a chip grows for its words, and the room its line takes on
+/// top of the words.
+pub(super) const WIDEST: f32 = 600.0;
+pub(super) const LINE_ROOM: f32 = 12.0 + GAP + 4.0;
 
 /// A button on the chip.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -68,7 +70,7 @@ impl NoticeChip {
             .iter()
             .map(|button| caption(&button.label) + BUTTON_PADDING * 2.0 + GAP)
             .sum();
-        let chip = (12.0 + caption(&self.line) + GAP + buttons + 4.0)
+        let chip = (caption(&self.line) + LINE_ROOM + buttons)
             .min(WIDEST)
             .min(maximum_width - MARGIN * 2.0);
         (chip.ceil() + MARGIN * 2.0, HEIGHT + MARGIN * 2.0)

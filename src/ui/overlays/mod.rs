@@ -8,6 +8,8 @@ mod bar_ghost;
 mod edge_line;
 mod identify;
 mod notice_chip;
+#[cfg(test)]
+mod notice_budget_tests;
 
 pub use bar_ghost::draw_bar_ghost;
 pub use edge_line::{EDGE_LINE_BAND, EdgeLine, draw_edge_line};

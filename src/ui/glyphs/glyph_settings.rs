@@ -38,6 +38,21 @@ pub(in crate::ui) const WINDOW: Glyph = glyph(&[
     Line(17.0, 7.5),
 ]);
 
+/// A calendar page with its two rings.
+pub(in crate::ui) const CALENDAR: Glyph = glyph(&[
+    Move(3.0, 4.5),
+    Line(17.0, 4.5),
+    Line(17.0, 17.0),
+    Line(3.0, 17.0),
+    Close,
+    Move(3.0, 8.5),
+    Line(17.0, 8.5),
+    Move(7.0, 2.5),
+    Line(7.0, 5.5),
+    Move(13.0, 2.5),
+    Line(13.0, 5.5),
+]);
+
 pub(in crate::ui) const KEYBOARD: Glyph = glyph(&[
     Move(2.5, 5.5),
     Line(17.5, 5.5),

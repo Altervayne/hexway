@@ -34,6 +34,9 @@ impl AppState {
         if self.render_device_lost || self.runs.dialog_open.get() {
             return;
         }
+        // Only one of Start, the window list surface and a status panel is
+        // open; Start takes the foreground at once, so none gives it back.
+        self.close_status_flyout(false);
         // No preview stays up over Start, however Start opens.
         self.cancel_preview_wait();
         if self.preview_showing().is_some() {

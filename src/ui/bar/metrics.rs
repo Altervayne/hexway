@@ -142,9 +142,21 @@ pub(super) fn footprint(kind: ModuleKind, spec: &BarSpec, compact: bool) -> Opti
         },
         ModuleKind::Clock if spec.is_wide() => 64.0,
         ModuleKind::Clock => 52.0,
+        ModuleKind::WorldClocks(count) => f32::from(count) * world_clock_main(spec),
         ModuleKind::WindowList | ModuleKind::Media | ModuleKind::QuickSettings => return None,
     };
     Some(main)
+}
+
+/// One world clock's extent along the bar: the time over the place on a
+/// docked bar 40 DIP or more, one line on the others, a slim cell, a Wide row.
+fn world_clock_main(spec: &BarSpec) -> f32 {
+    match spec.orientation() {
+        Orientation::Vertical if spec.is_wide() => 28.0,
+        Orientation::Vertical => 36.0,
+        Orientation::Horizontal if !spec.is_islands() && spec.density() != Density::Thin => 64.0,
+        Orientation::Horizontal => 96.0,
+    }
 }
 
 /// Whether the Start button is compact however long the bar is: a slim bar

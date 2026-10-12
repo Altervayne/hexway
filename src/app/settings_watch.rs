@@ -92,6 +92,7 @@ pub fn spawn_settings_watch(
     FolderWatcher::spawn(
         &folder,
         changes,
+        crate::platform::WatchPurpose::Settings,
         move || reporter.report(false),
         move || on_end.report(true),
     )

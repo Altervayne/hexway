@@ -4,33 +4,29 @@
 //! repeat rules, a file's own zones, the agenda and the file source) turns a
 //! local `.ics` file into the instances a window of days needs, under caps a
 //! hostile file cannot pass: 16 MB, 20,000 events, 100,000 steps per repeat
-//! and 2 s of worker time per file.
+//! and 2 s of worker time per file. The merged agenda and the six-row month
+//! are what the calendar panel draws from.
 
 // Submodules.
-#[cfg(test)]
 mod agenda;
-#[cfg(test)]
 mod budget;
 mod civil;
-#[cfg(test)]
 mod file_zone;
 #[cfg(test)]
 mod hostile_tests;
-#[cfg(test)]
 mod ics;
-#[cfg(test)]
 mod instances;
+mod merged;
+#[cfg(test)]
+mod merged_tests;
+mod month_grid;
 mod place_time;
 #[cfg(test)]
 mod reader_tests;
-#[cfg(test)]
 mod reader_time;
-#[cfg(test)]
 mod recurrence;
 mod regional;
-#[cfg(test)]
 mod report;
-#[cfg(test)]
 mod source;
 #[cfg(test)]
 mod source_tests;
@@ -38,18 +34,18 @@ mod source_tests;
 mod test_support;
 mod weeks;
 mod zone;
-#[cfg(test)]
 mod zone_book;
 
+pub use agenda::Window;
+pub use budget::Stopwatch;
 pub use civil::{CivilDate, WallTime, Weekday};
+pub use merged::{AgendaItem, MergedAgenda};
+pub use month_grid::{GRID_DAYS, month_grid, month_step};
 pub use place_time::PlaceTime;
 pub use regional::{DateOrder, RegionalFormat};
+pub use source::{CalendarFile, Fetched, FileIdentity, FileState, fetch, identity_now};
 pub use weeks::{FirstWeek, WeekRule};
 pub use zone::{FixedOffset, ZoneProvider, ZoneRules, wall_of_instant};
-
-// TODO: drop `cfg(test)` from the reader's modules above when the agenda
-// worker calls `CalendarFile::refresh`; nothing in the running app reads a
-// calendar file before then, so they compile for their tests alone.
 
 // ##############
 // # Line guard #

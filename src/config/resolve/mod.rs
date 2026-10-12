@@ -23,7 +23,7 @@ use super::config_file::{ConfigFile, LauncherConfig, MonitoringConfig};
 use super::start::HotkeySetting;
 use super::look::{BandEntry, LanguageSetting};
 use super::hives::EffectiveHives;
-use super::status::CALENDAR_FILE_SLOTS;
+use super::status::{CALENDAR_FILE_SLOTS, WORLD_CLOCK_SLOTS, WorldClock, WorldClockLayer};
 use super::windows::EffectiveWindowList;
 use super::lock_lines::LockLine;
 use super::screens::{BarKey, HotkeyScreen, NewScreens};
@@ -93,6 +93,12 @@ pub struct EffectiveSettings {
     pub hives: EffectiveHives,
     /// Each calendar file slot's path, `config.ini`'s over `settings.ini`'s.
     pub calendar_files: [Option<String>; CALENDAR_FILE_SLOTS],
+    /// Whether the bar names the next event, and whether the calendar shows
+    /// the agenda.
+    pub calendar_next_event: bool,
+    pub calendar_agenda: bool,
+    /// The places the world clocks show, by slot.
+    pub world_clocks: [Option<WorldClock>; WORLD_CLOCK_SLOTS],
     /// How much Hexway animates.
     pub motion: MotionSetting,
     /// The language Hexway shows.
@@ -214,6 +220,13 @@ pub fn resolve_with(
                 let file = |layer: &LookLayer| layer.calendar.files[slot].clone();
                 file(config_look).or_else(|| file(settings_look))
             }),
+            calendar_next_event: layered(
+                config_look.calendar.next_event,
+                settings_look.calendar.next_event,
+                false,
+            ),
+            calendar_agenda: layered(config_look.calendar.agenda, settings_look.calendar.agenda, true),
+            world_clocks: WorldClockLayer::layered(&config_look.world_clocks, &settings_look.world_clocks),
             locked_keys: SettingKey::ALL
                 .into_iter()
                 .filter(|key| config_look.sets(*key))

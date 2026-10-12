@@ -50,6 +50,7 @@ impl AppState {
         }
         self.reconcile(ReconcileCause::SettingsChange);
         self.apply_language();
+        self.after_status_settings();
         self.apply_start_picture();
         self.sync_hotkeys();
         self.read_motion_settings();
@@ -184,6 +185,7 @@ impl AppState {
         self.follow_pop_outs();
         // New bars, and new window list settings, need their lists.
         self.refresh_window_lists();
+        self.after_bars_changed();
         self.follow_notice_bars();
         self.offer_new_screen_notice();
         if recolours {
@@ -195,10 +197,9 @@ impl AppState {
     }
 
     /// Build a bar a screen gained and draw it; it shows with that frame. A
-    /// failure is
-    /// reported and skipped: the other bars stay up. A render failure goes to
-    /// the device-lost check, and the bar is owed to the reconcile that follows
-    /// a recovery.
+    /// failure is reported and skipped: the other bars stay up. A render
+    /// failure goes to the device-lost check, and the bar is owed to the
+    /// reconcile that follows a recovery.
     fn add_bar(&mut self, screen: &KnownScreen, bar: &EffectiveBar) {
         let spec = BarSpec::from_effective(bar, &self.settings.effective.look);
         match BarInstance::new(&self.render_device, screen, spec, self.catalog()) {

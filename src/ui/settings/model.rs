@@ -176,6 +176,8 @@ pub struct SettingsModel {
     /// The export being reviewed, and the import being previewed.
     pub export_review: Option<ExportReview>,
     pub import_preview: Option<ImportPreview>,
+    /// The calendar files' states and the world clocks' zones.
+    pub calendar: super::status_page::CalendarModel,
 }
 
 /// An export before its Save dialog: each part with whether the file takes

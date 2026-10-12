@@ -74,6 +74,7 @@ impl AppState {
         let drag_window = DragWindow::new(&render_device, &monitors)?;
         let runs = Runs::new(&render_device, &monitors)?;
         let flyout = FlyoutInstance::new(&render_device, &monitors)?;
+        let status_flyout = super::status::StatusFlyoutInstance::new(&render_device, &monitors)?;
 
         Ok(AppState {
             language,
@@ -99,6 +100,9 @@ impl AppState {
             windows: WindowTracking::default(),
             hives: HiveState::default(),
             flyout,
+            status_flyout,
+            calendar: super::calendar::CalendarState::new(),
+            watches: Vec::new(),
             settings_app: SettingsApp::default(),
             screens,
             workers: WorkerSupervisor::new(),

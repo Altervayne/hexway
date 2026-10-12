@@ -7,7 +7,8 @@
 // -- Crate Imports --
 use super::flyout::{FlyoutKind, MARGIN, RowConfirm, WindowFlyout};
 use super::flyout_fit::{LABEL_END, LABEL_INSET, MENU_WIDEST, NOTE_LINES, QUESTION_LINES};
-use super::rows::{FlyoutRow, MenuAction, PADDING, ROW};
+use super::menu_action::MenuAction;
+use super::rows::{FlyoutRow, PADDING, ROW};
 use crate::config::BarStyle;
 use crate::locale::{Catalog, PSEUDO_TAG, offered_languages};
 use crate::render::{RenderDevice, TextStyle};

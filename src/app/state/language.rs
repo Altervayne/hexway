@@ -85,7 +85,8 @@ impl AppState {
     }
 
     /// Follow the language the settings resolve to, swapping the catalog in
-    /// this turn when it changed.
+    /// this turn when it changed; the world clocks and the next event take
+    /// their names in it at once, not at the next minute.
     pub(super) fn apply_language(&mut self) {
         if !self.language.choose(&self.settings.effective.language) {
             return;
@@ -93,10 +94,13 @@ impl AppState {
         let catalog = self.catalog();
         self.hide_start_now();
         self.close_flyout(false);
+        self.close_status_flyout(false);
         for bar_instance in &mut self.bars {
             bar_instance.bar.set_catalog(catalog);
             bar_instance.handle.invalidate_all();
         }
+        self.refresh_world_clocks();
+        self.refresh_next_events();
         self.sync_run_chip();
         self.retitle_settings_window();
         self.refresh_window_lists();

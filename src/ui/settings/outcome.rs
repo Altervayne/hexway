@@ -60,6 +60,13 @@ pub enum SettingsAction {
         label: Phrase,
         key: SettingKey,
     },
+    /// Take several keys out, as one step: a world clock's zone and name.
+    ResetKeys {
+        label: Phrase,
+        keys: Vec<SettingKey>,
+    },
+    /// Pick a calendar file for the slot at this place, from 0.
+    PickCalendarFile(u8),
     /// Take every key a page's rows write, as one step.
     ResetPage(Page),
     /// Take every singleton key, as one step, with a save point first.

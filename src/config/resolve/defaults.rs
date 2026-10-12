@@ -74,6 +74,16 @@ impl EffectiveSettings {
                 .calendar_files
                 .get(usize::from(slot))
                 .is_none_or(Option::is_none),
+            SettingKey::CalendarNextEvent => !self.calendar_next_event,
+            SettingKey::CalendarAgenda => self.calendar_agenda,
+            SettingKey::WorldZone(slot) => self
+                .world_clocks
+                .get(usize::from(slot))
+                .is_none_or(Option::is_none),
+            SettingKey::WorldLabel(slot) => self
+                .world_clocks
+                .get(usize::from(slot))
+                .is_none_or(|clock| clock.as_ref().is_none_or(|clock| clock.label.is_none())),
         }
     }
 }

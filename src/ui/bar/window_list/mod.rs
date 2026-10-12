@@ -53,6 +53,8 @@ pub struct WindowSlot {
     pub active: bool,
     /// A window of it asked for attention.
     pub attention: bool,
+    /// Its window is watched.
+    pub watched: bool,
     /// Its window is not responding.
     pub hung: bool,
     /// A launch from it is in flight.

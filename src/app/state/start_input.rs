@@ -149,6 +149,7 @@ impl AppState {
         self.drain_setup_io();
         self.drain_window_facts();
         self.drain_arranger();
+        self.drain_agenda();
         let pasted = self.pasted_text.borrow_mut().take();
         if let Some(text) = pasted {
             if self.start.visible && !self.start.closing {

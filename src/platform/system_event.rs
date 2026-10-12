@@ -71,11 +71,17 @@ pub enum SystemEvent {
     FullscreenChanged,
     /// Esc was pressed while a bar is being moved (`WM_HOTKEY` on the host).
     EscapePressed,
+    /// The clock, the time zone or the regional format changed
+    /// (`WM_TIMECHANGE`, or `WM_SETTINGCHANGE` for "intl"): dates, weeks and
+    /// the agenda are worked out again.
+    TimeChanged,
+    /// A watched calendar file's folder changed: a worker's signal.
+    CalendarFolderChanged,
 }
 
 impl SystemEvent {
     /// Every event, in delivery order.
-    const ALL: [SystemEvent; 18] = [
+    const ALL: [SystemEvent; 20] = [
         SystemEvent::ShellRestarted,
         SystemEvent::DisplayChanged,
         SystemEvent::WatchedFilesChanged,
@@ -94,6 +100,8 @@ impl SystemEvent {
         SystemEvent::SettingsMoved,
         SystemEvent::FullscreenChanged,
         SystemEvent::EscapePressed,
+        SystemEvent::TimeChanged,
+        SystemEvent::CalendarFolderChanged,
     ];
 
     pub(super) fn bit(self) -> u32 {
@@ -116,6 +124,8 @@ impl SystemEvent {
             SystemEvent::SettingsMoved => 1 << 15,
             SystemEvent::FullscreenChanged => 1 << 16,
             SystemEvent::EscapePressed => 1 << 17,
+            SystemEvent::TimeChanged => 1 << 18,
+            SystemEvent::CalendarFolderChanged => 1 << 19,
         }
     }
 

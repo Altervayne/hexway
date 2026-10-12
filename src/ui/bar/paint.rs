@@ -1,5 +1,6 @@
 //! The bar's frame: lay out for the bar's current size, then draw shadows,
-//! containers, the console mark's glow, separators, plates, each element's
+//! containers, the console mark's glow, separators, the docked Show desktop
+//! sliver's rule, plates, each element's
 //! content clipped to its rect, and the console's open ticks. The layout drawn
 //! is kept as the hit-test cache. When the islands are layers of their own,
 //! the base draws nothing and each island's layer draws its part.
@@ -61,7 +62,8 @@ impl Bar {
         WidgetState {
             hovered: self.interaction.hovered == Some(element.path),
             pressed: self.interaction.pressed == Some(element.path),
-            open: self.start_open && element.kind == ModuleKind::StartButton,
+            open: (self.start_open && element.kind == ModuleKind::StartButton)
+                || (self.calendar_open() && element.kind == ModuleKind::Clock),
         }
     }
 
@@ -111,6 +113,9 @@ impl Bar {
             self.draw_mark_glow(context, layout, palette)?;
         }
         containers::draw_separators(context, layout, palette)?;
+        if let Some(sliver) = layout.show_desktop.filter(|_| !self.spec.is_islands()) {
+            containers::draw_sliver_rule(context, sliver, self.spec.orientation(), palette)?;
+        }
         for element in &layout.elements {
             if element.kind == ModuleKind::WindowList {
                 continue;

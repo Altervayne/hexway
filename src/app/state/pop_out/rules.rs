@@ -1,8 +1,10 @@
 //! The rules a popped-out bar follows, pure: the outermost row that takes the
 //! pointer while it hides, the caption corner where a rest takes longer, how
 //! far a rest may wander before it starts again, which way the bar slides,
-//! and which parts take the pointer while it shows or hides. Sizes come in as
-//! physical pixels or DIPs as named, so every rule is tested without a window.
+//! and which parts take the pointer while it shows or hides, and the band it
+//! spans: along its edge only what the other appbars leave, as a docked bar
+//! gets. Sizes come in as physical pixels or DIPs as named, so every rule is
+//! tested without a window.
 
 // -- Std Imports --
 use std::time::Duration;
@@ -26,6 +28,39 @@ const RIGHT_CORNER: f32 = 48.0;
 /// How far past its own thickness a bar slides, so an island's shadow
 /// leaves with it.
 const SLIDE_PAST: f32 = 12.0;
+
+/// The band of a popped-out bar on `edge` of `monitor`: its length kept to
+/// the work area's, so it never runs under another appbar such as Explorer's
+/// taskbar on a side the bar is not on, and its thickness on the screen's
+/// edge, since it reserves nothing. The work area can only shrink the length:
+/// the bar's own reservation, when it had one, lies across it, never along.
+/// A work area off `monitor` (read before the bar moved) is not used.
+pub(in crate::app::state) fn pop_band(
+    band: ScreenRectangle,
+    edge: DockEdge,
+    monitor: ScreenRectangle,
+    work_area: Option<ScreenRectangle>,
+) -> ScreenRectangle {
+    let inside = |work: &ScreenRectangle| {
+        work.left >= monitor.left && work.top >= monitor.top && work.right <= monitor.right && work.bottom <= monitor.bottom
+    };
+    let Some(work) = work_area.filter(inside) else {
+        return band;
+    };
+    let clamped = match edge {
+        DockEdge::Left | DockEdge::Right => ScreenRectangle {
+            top: band.top.max(work.top),
+            bottom: band.bottom.min(work.bottom),
+            ..band
+        },
+        DockEdge::Top | DockEdge::Bottom => ScreenRectangle {
+            left: band.left.max(work.left),
+            right: band.right.min(work.right),
+            ..band
+        },
+    };
+    if clamped.width() > 0 && clamped.height() > 0 { clamped } else { band }
+}
 
 /// The outermost rows of a bar window `size` wide and high on `edge`, in
 /// window pixels: what takes the pointer while it hides.
@@ -211,5 +246,23 @@ mod tests {
         assert_eq!((span.left, span.top, span.right, span.bottom), (10, 70, 120, 72));
         let span = trigger_span(DockEdge::Right, (84, 1080), (900, 1070));
         assert_eq!((span.left, span.top, span.right, span.bottom), (82, 900, 84, 1070));
+    }
+
+    #[test]
+    fn a_popped_out_side_bar_stops_where_the_taskbar_starts() {
+        use super::pop_band;
+        let monitor = ScreenRectangle { left: 1920, top: -45, right: 3840, bottom: 1035 };
+        let band = ScreenRectangle { left: 3784, ..monitor };
+        // Explorer's taskbar holds the bottom 48 px; another bar the left 56.
+        let work = ScreenRectangle { left: 1976, top: -45, right: 3840, bottom: 987 };
+        let placed = pop_band(band, DockEdge::Right, monitor, Some(work));
+        assert_eq!(placed, ScreenRectangle { bottom: 987, ..band }, "the length stops at the taskbar");
+        assert_eq!((placed.left, placed.right), (3784, 3840), "the thickness stays on the edge");
+        let bottom = ScreenRectangle { top: 987, ..monitor };
+        let across = pop_band(bottom, DockEdge::Bottom, monitor, Some(work));
+        assert_eq!((across.left, across.right, across.top, across.bottom), (1976, 3840, 987, 1035));
+        let elsewhere = ScreenRectangle { left: 0, top: 0, right: 1920, bottom: 1032 };
+        assert_eq!(pop_band(band, DockEdge::Right, monitor, Some(elsewhere)), band, "another screen's area");
+        assert_eq!(pop_band(band, DockEdge::Right, monitor, None), band);
     }
 }

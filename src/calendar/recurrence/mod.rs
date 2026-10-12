@@ -9,4 +9,6 @@ mod recurrence_tests;
 mod rule;
 
 pub use expand::{Expanded, WallRange, expand_rule};
-pub use rule::{RecurrenceRule, RuleEnd, parse_rule};
+#[cfg(test)]
+pub use rule::RecurrenceRule;
+pub use rule::{RuleEnd, parse_rule};

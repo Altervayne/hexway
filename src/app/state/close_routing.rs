@@ -5,7 +5,8 @@
 //! close from anywhere, its own caption, a taskbar or another tool, closes it
 //! and nothing else. Only an external close of any other window ends the app,
 //! so a surface added later can never quit Hexway by default. Closing the
-//! window list surface gives the focus back before it hides.
+//! window list surface or the status window gives the focus back before it
+//! hides.
 
 // -- Crate Imports --
 use super::AppState;
@@ -21,6 +22,8 @@ pub(super) enum Surface {
     Start,
     /// The window list's picker, menus and overflow list.
     Flyout,
+    /// The status window: the calendar.
+    Status,
     /// The never-shown host.
     Host,
     /// The settings window.
@@ -36,6 +39,8 @@ pub(super) enum CloseAction {
     HideStart,
     /// Close the window list surface, the focus going back, as Escape does.
     CloseFlyout,
+    /// Close the status window, the focus going back, as Escape does.
+    CloseStatus,
     /// Close the settings window, and only it.
     CloseSettings,
     /// Nothing to dismiss.
@@ -52,6 +57,7 @@ pub(super) fn route_close_request(surface: Surface, source: CloseSource) -> Clos
         (_, CloseSource::External) => CloseAction::Exit,
         (Surface::Start, CloseSource::User) => CloseAction::HideStart,
         (Surface::Flyout, CloseSource::User) => CloseAction::CloseFlyout,
+        (Surface::Status, CloseSource::User) => CloseAction::CloseStatus,
         (Surface::Host | Surface::Other, CloseSource::User) => CloseAction::Ignore,
     }
 }
@@ -81,6 +87,9 @@ fn surface_named<Window: PartialEq>(
 impl AppState {
     /// Which of Hexway's surfaces `window` is.
     pub(super) fn surface_of(&self, window: WindowHandle) -> Surface {
+        if window == self.status_flyout.handle {
+            return Surface::Status;
+        }
         surface_named(
             window,
             self.start.handle,
@@ -131,6 +140,7 @@ mod tests {
         for surface in [
             Surface::Start,
             Surface::Flyout,
+            Surface::Status,
             Surface::Host,
             Surface::Other,
         ] {
@@ -147,6 +157,7 @@ mod tests {
         let user = |surface| route_close_request(surface, CloseSource::User);
         assert_eq!(user(Surface::Start), CloseAction::HideStart);
         assert_eq!(user(Surface::Flyout), CloseAction::CloseFlyout);
+        assert_eq!(user(Surface::Status), CloseAction::CloseStatus);
         assert_eq!(user(Surface::Other), CloseAction::Ignore);
         assert_eq!(user(Surface::Host), CloseAction::Ignore);
     }

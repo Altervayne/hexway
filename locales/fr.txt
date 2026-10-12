@@ -403,7 +403,7 @@ backups.label = Sauvegardes
 backups.help = Avant chaque enregistrement, Hexway crée un point de sauvegarde dans son dossier de sauvegardes.
 backups.keywords = sauvegardes restaurer hier annuler anciennes points de sauvegarde
 reset_all.label = Réinitialiser tous les paramètres Hexway
-reset_all.help = Une sauvegarde est faite d'abord. La disposition de Démarrer, les ruches, les éléments épinglés et les réglages de config.ini sont conservés.
+reset_all.help = Une sauvegarde est faite d'abord. La disposition de Démarrer, les ruches, les éléments épinglés, les fichiers de calendrier et les réglages de config.ini sont conservés.
 reset_all.keywords = réinitialiser tout défaut usine
 folders.label = Dossiers utilisés par Hexway
 folders.keywords = dossiers appdata localappdata paramètres fichiers sauvegardes chemins
@@ -1605,8 +1605,8 @@ added = Barre ajoutée sur cet écran.
 settings = Paramètres
 close = Fermer
 guard = Conserver ? Retour dans {seconds} s
-pop_out_hotkey = Cette barre se masque quand vous ne l'utilisez pas. Posez le pointeur sur le bord ou appuyez sur {chord}.
-pop_out = Cette barre se masque quand vous ne l'utilisez pas. Posez le pointeur sur le bord.
+pop_out_hotkey = Cette barre se masque au repos. Posez le pointeur sur le bord ou appuyez sur {chord}.
+pop_out = Cette barre se masque au repos. Posez le pointeur sur le bord pour l'afficher.
 move_bar = Faites glisser la barre vers un bord. Échap pour annuler.
 move_bar_no_escape = Faites glisser la barre vers un bord. Échap est pris par une autre application : cliquez sur Annuler.
 
@@ -2004,3 +2004,147 @@ montreal = Montréal | montréal, québec
 sao_paulo = São Paulo | são paulo, brésil
 reunion = La Réunion | la réunion, réunion
 noumea = Nouméa | nouméa, nouvelle-calédonie
+
+[calendar]
+header = {weekday} {day} {month} {year}
+month_year = {month} {year}
+day_line = {weekday} {day} {month}
+short_day = {weekday_short} {day} {month_short}
+short_date = {day} {month_short}
+today = Aujourd'hui
+all_day = Toute la journée
+now = En cours
+in_minutes = dans {minutes} min
+no_events = Aucun événement
+nothing_else = Plus rien aujourd'hui
+next = Prochain : {day}, {time} {title}
+source = {file}, mis à jour le {date}
+stale = {file}, pas mis à jour depuis le {date}
+add_file = Ajouter un fichier de calendrier...
+missing = Fichier de calendrier introuvable : {file}
+unreadable = Fichier de calendrier illisible : {file}
+choose = En choisir un autre...
+zone_unknown = Fuseau horaire inconnu
+repeats_once = Répétition que Hexway ne sait pas lire : affiché une fois
+no_title = (Sans titre)
+in_use = Utilisé par un autre programme, nouvel essai : {file}
+details = {time}, {location}
+range = {start} - {end}
+world_tomorrow = {place}, demain
+world_yesterday = {place}, hier
+world_offset = {hours} h
+
+[calendar.weekday_initial]
+monday = lu
+tuesday = ma
+wednesday = me
+thursday = je
+friday = ve
+saturday = sa
+sunday = di
+
+[watch]
+menu = Surveiller...
+stop = Arrêter la surveillance
+header = Surveiller "{name}"
+until_closes = Jusqu'à sa fermeture
+until_title = Jusqu'au changement de titre
+fired_closed = "{name}" : fermée après {duration}.
+fired_title = "{name}" : nouveau titre "{title}".
+limit = Hexway surveille 8 fenêtres au plus.
+pick = Surveiller quelle fenêtre ?
+stop_title = Ne plus surveiller "{title}"
+title_note = Lancez d'abord la commande : le titre doit tenir 3 s.
+back = Retour
+duration_seconds = {seconds} s
+duration_minutes = {minutes} min {seconds} s
+duration_hours = {hours} h {minutes} min
+
+[settings.page]
+calendar = Calendrier
+
+[settings.group]
+calendar_files = Fichiers de calendrier
+world_clocks = Horloges du monde
+on_the_bar = Sur la barre
+
+[settings.row]
+calendar_files.label = Fichiers de calendrier
+calendar_files.help = Hexway lit ces fichiers .ics sans jamais les modifier. Il ne les synchronise pas : les événements changent quand un fichier change.
+calendar_files.keywords = calendrier agenda ics fichier événements réunions outlook google
+agenda.label = Agenda dans le calendrier
+agenda.help = Les événements du jour sous le mois. Désactivé, le calendrier montre le mois seul, sans son lien pour ajouter un fichier.
+agenda.keywords = agenda événements calendrier fichier jour liste ics
+agenda.step = Agenda dans le calendrier
+next_event.label = Prochain événement sur la barre
+next_event.help = 10 minutes avant, la ligne de date de l'horloge nomme l'événement. Toute personne qui voit votre écran le voit aussi.
+next_event.keywords = prochain événement agenda réunion horloge date rappel
+next_event.step = Prochain événement sur la barre
+world_clocks.label = Horloges du monde
+world_clocks.help = Deux lieux au plus, avant l'horloge sur la barre et sous la date dans le calendrier.
+world_clocks.keywords = horloge monde fuseau horaire ville lieu heure
+world_place.label = Ajouter un lieu
+world_place.help = Une ville, comme Tokyo ou Montréal, ou un fuseau horaire, comme Asia/Tokyo. Entrée l'ajoute.
+world_place.keywords = ajouter horloge monde ville lieu fuseau horaire
+reset_calendar.label = Réinitialiser le calendrier
+reset_calendar.keywords = réinitialiser calendrier défaut horloges monde
+on_the_bar.label = Sur la barre
+on_the_bar.help = L'écran principal et ses copies les affichent dans cet ordre. Les autres écrans suivent leur contenu dans la page Écrans.
+on_the_bar.keywords = ordre modules monter descendre horloge date état système fin
+
+[settings.calendar]
+choose_file = Choisir un fichier...
+add_file = Ajouter un fichier...
+remove = Retirer
+updated = Mis à jour le {date}
+stale = Pas mis à jour depuis le {date}
+not_read = Lu à l'ouverture du calendrier
+missing = Fichier introuvable
+unreadable = Illisible
+same_as = Le même fichier que le fichier {number} : non lu
+own_folder = Dans le dossier de Hexway : non lu
+not_local = Pas un chemin complet sur ce PC : non lu
+in_use = Utilisé par un autre programme : nouvel essai
+no_files = Aucun fichier de calendrier.
+open_title = Choisir un fichier de calendrier
+filter = Fichiers de calendrier
+
+[settings.world]
+none = Aucune horloge du monde.
+unknown_zone = Windows ne connaît pas ce fuseau horaire
+placeholder = Tokyo, ou Asia/Tokyo
+not_a_place = Hexway ne connaît ni ce lieu ni ce fuseau horaire.
+full = Deux horloges du monde au plus.
+
+[settings.on_the_bar]
+move_up = Monter
+move_down = Descendre
+
+[settings.step]
+calendar_file_chosen = choix du fichier de calendrier {number}
+calendar_file_removed = retrait du fichier de calendrier {number}
+world_clock_added = ajout de l'horloge {place}
+world_clock_removed = retrait de l'horloge {place}
+on_the_bar_shown = {module} (sur la barre)
+on_the_bar_hidden = {module} (hors de la barre)
+on_the_bar_up = {module} (vers le haut)
+on_the_bar_down = {module} (vers le bas)
+
+[settings.group]
+calendar = Calendrier
+calendar_back = Barre
+
+[settings.row]
+calendar_page.label = Calendrier et horloges du monde
+calendar_page.help = Les fichiers que lit le calendrier de l'horloge, le prochain événement sur la barre et les horloges du monde.
+calendar_page.keywords = calendrier agenda ics horloges monde prochain événement fuseau horaire
+calendar_back.label = Retour à Barre
+calendar_back.help = La liste des fenêtres, l'horloge et l'ordre de la fin de la barre.
+calendar_back.keywords = barre retour
+
+[settings.button]
+calendar_page = Calendrier...
+
+[settings.calendar]
+left_out[one] = {count} événement illisible
+left_out[other] = {count} événements illisibles

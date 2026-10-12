@@ -83,6 +83,7 @@ impl AppState {
             hives: self.hive_lines(),
             export_review: self.export_review(),
             import_preview: self.import_preview(),
+            calendar: self.calendar_settings_model(),
         }
     }
 

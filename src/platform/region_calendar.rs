@@ -2,13 +2,16 @@
 //! week starts on, the rule for a year's first week, and the order of a short
 //! date, read from Windows' regional format (Settings > Time and language >
 //! Language and region), deliberately not from Hexway's language. A part that
-//! does not read is ISO 8601's, with the day before the month.
+//! does not read is ISO 8601's, with the day before the month. Windows says
+//! when the format changes, and the app reads it again then.
 
 // -- Windows Imports --
+use windows::Win32::Foundation::LPARAM;
 use windows::Win32::Globalization::{
     GetLocaleInfoEx, LOCALE_IFIRSTDAYOFWEEK, LOCALE_IFIRSTWEEKOFYEAR, LOCALE_RETURN_NUMBER,
     LOCALE_SSHORTDATE,
 };
+use windows::Win32::UI::WindowsAndMessaging::WM_TIMECHANGE;
 use windows::core::PCWSTR;
 
 // -- Crate Imports --
@@ -32,6 +35,21 @@ fn short_date_pattern() -> Option<String> {
     let written = unsafe { GetLocaleInfoEx(PCWSTR::null(), LOCALE_SSHORTDATE, Some(&mut pattern)) };
     let length = usize::try_from(written).ok()?.checked_sub(1)?;
     Some(String::from_utf16_lossy(pattern.get(..length)?))
+}
+
+/// Whether `message` reports a change to the clock or the zone, or, as a
+/// `WM_SETTINGCHANGE` naming "intl", to the regional format.
+pub(super) fn is_time_or_region_change(message: u32, lparam: LPARAM) -> bool {
+    if message == WM_TIMECHANGE {
+        return true;
+    }
+    let name = PCWSTR(lparam.0 as *const u16);
+    if name.is_null() {
+        return false;
+    }
+    // SAFETY: a `WM_SETTINGCHANGE` that names a section passes it as a
+    // NUL-terminated string valid for the message's handling.
+    unsafe { name.to_string() }.is_ok_and(|name| name.eq_ignore_ascii_case("intl"))
 }
 
 /// The regional format, its fallback where a part does not read.
@@ -61,8 +79,24 @@ pub fn regional_format() -> RegionalFormat {
 
 #[cfg(test)]
 mod tests {
-    use super::{LOCALE_IFIRSTDAYOFWEEK, LOCALE_IFIRSTWEEKOFYEAR, regional_number, short_date_pattern};
+    use super::{
+        LOCALE_IFIRSTDAYOFWEEK, LOCALE_IFIRSTWEEKOFYEAR, LPARAM, WM_TIMECHANGE, is_time_or_region_change,
+        regional_number, short_date_pattern,
+    };
     use crate::calendar::DateOrder;
+    use windows::Win32::UI::WindowsAndMessaging::WM_SETTINGCHANGE;
+
+    #[test]
+    fn a_clock_change_or_the_regional_section_is_noticed_and_nothing_else() {
+        let wide = |text: &str| text.encode_utf16().chain([0]).collect::<Vec<u16>>();
+        let (intl, upper, other) = (wide("intl"), wide("Intl"), wide("Environment"));
+        let named = |name: &[u16]| LPARAM(name.as_ptr() as isize);
+        assert!(is_time_or_region_change(WM_TIMECHANGE, LPARAM(0)));
+        assert!(is_time_or_region_change(WM_SETTINGCHANGE, named(&intl)));
+        assert!(is_time_or_region_change(WM_SETTINGCHANGE, named(&upper)));
+        assert!(!is_time_or_region_change(WM_SETTINGCHANGE, named(&other)));
+        assert!(!is_time_or_region_change(WM_SETTINGCHANGE, LPARAM(0)));
+    }
 
     #[test]
     fn the_regional_format_answers_a_day_a_rule_and_a_date_order() {

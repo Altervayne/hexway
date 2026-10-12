@@ -94,6 +94,16 @@ pub(in crate::ui::bar) fn draw_window_button(
             } else if slot.active && look.spec.is_console() {
                 draw_open_ticks(context, plate, palette)?;
             }
+            if slot.watched && !slot.attention {
+                // The watch's mark, hollow in the pip's own corner: the
+                // filled pip takes its place when the watch fires.
+                let mark = Shape::Hexagon {
+                    bounds: pip_rect(plate, look.spec.edge),
+                    point_depth: 2.5,
+                    axis: ShapeAxis::Horizontal,
+                };
+                context.outline_shape(&mark, palette.text_secondary)?;
+            }
             draw_slot(context, slot, plate, labelled, look)
         }
     }

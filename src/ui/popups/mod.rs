@@ -17,15 +17,19 @@ mod flyout_draw;
 mod flyout_events;
 mod flyout_fit;
 mod flyout_input;
+mod flyout_levels;
 mod flyout_painter;
 mod flyout_row_draw;
 mod form_draw;
 mod form_field_draw;
 mod form_input;
 mod form_sections;
+mod menu_action;
 mod placement_outlines;
 mod preview_mode;
 mod rows;
+#[cfg(test)]
+mod watch_budget_tests;
 
 pub use card_miniature::{CardMiniature, CardZone};
 pub use cards::CardLayout;
@@ -33,4 +37,5 @@ pub use placement_outlines::OutlinePainter;
 pub use flyout::{FlyoutKind, WindowFlyout};
 pub use flyout_events::{FlyoutChoice, FlyoutKey, FlyoutOutcome, FlyoutPointer};
 pub use form_input::FIRST_COLOURS;
-pub use rows::{FlyoutRow, MenuAction};
+pub use menu_action::MenuAction;
+pub use rows::FlyoutRow;

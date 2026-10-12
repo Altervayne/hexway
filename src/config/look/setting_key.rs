@@ -17,7 +17,9 @@ use super::start_button::{
 };
 use super::status_keys::{KEY_SAMPLE_INTERVAL, KEY_SECONDS, SECTION_CLOCK, SECTION_MONITORING};
 use crate::config::screens::{KEY_HOTKEY_SCREEN, KEY_NEW_SCREENS, SECTION_SCREENS};
-use crate::config::status::{SECTION_CALENDAR, calendar_file_key};
+use crate::config::status::{
+    KEY_AGENDA, KEY_NEXT_EVENT, SECTION_CALENDAR, calendar_file_key, world_label_key, world_zone_key,
+};
 use crate::config::hives::{
     KEY_DEFAULT_MODE, KEY_MEMBER_TABS, KEY_OUTLINES, KEY_PUT_BACK_HOTKEY, SECTION_HIVES,
 };
@@ -67,11 +69,18 @@ pub enum SettingKey {
     ObjectColors,
     /// One calendar file slot, from 0.
     CalendarFile(u8),
+    /// Whether the bar names the next event, and whether the calendar shows
+    /// the agenda.
+    CalendarNextEvent,
+    CalendarAgenda,
+    /// A world clock's zone and its own name, by slot from 0.
+    WorldZone(u8),
+    WorldLabel(u8),
 }
 
 impl SettingKey {
     /// Every key, for the locks `config.ini` sets.
-    pub const ALL: [SettingKey; 40] = [
+    pub const ALL: [SettingKey; 46] = [
         SettingKey::Preset,
         SettingKey::Form,
         SettingKey::BarStyle,
@@ -112,6 +121,12 @@ impl SettingKey {
         SettingKey::CalendarFile(1),
         SettingKey::CalendarFile(2),
         SettingKey::CalendarFile(3),
+        SettingKey::CalendarNextEvent,
+        SettingKey::CalendarAgenda,
+        SettingKey::WorldZone(0),
+        SettingKey::WorldZone(1),
+        SettingKey::WorldLabel(0),
+        SettingKey::WorldLabel(1),
     ];
 
     /// The section the key lives in.
@@ -132,7 +147,9 @@ impl SettingKey {
             | SettingKey::WindowExpand
             | SettingKey::WindowPreviews
             | SettingKey::PreviewDelay => SECTION_WINDOW_LIST,
-            SettingKey::ClockSeconds => SECTION_CLOCK,
+            SettingKey::ClockSeconds | SettingKey::WorldZone(_) | SettingKey::WorldLabel(_) => {
+                SECTION_CLOCK
+            }
             SettingKey::SampleInterval => SECTION_MONITORING,
             SettingKey::Language => SECTION_REGION,
             SettingKey::NewScreens => SECTION_SCREENS,
@@ -140,7 +157,9 @@ impl SettingKey {
             | SettingKey::HiveMemberTabs
             | SettingKey::HiveOutlines
             | SettingKey::HivePutBackHotkey => SECTION_HIVES,
-            SettingKey::CalendarFile(_) => SECTION_CALENDAR,
+            SettingKey::CalendarFile(_) | SettingKey::CalendarNextEvent | SettingKey::CalendarAgenda => {
+                SECTION_CALENDAR
+            }
             _ => SECTION_LOOK,
         }
     }
@@ -185,6 +204,10 @@ impl SettingKey {
             SettingKey::Text => KEY_TEXT,
             SettingKey::ObjectColors => KEY_OBJECT_COLORS,
             SettingKey::CalendarFile(slot) => calendar_file_key(usize::from(slot)),
+            SettingKey::CalendarNextEvent => KEY_NEXT_EVENT,
+            SettingKey::CalendarAgenda => KEY_AGENDA,
+            SettingKey::WorldZone(slot) => world_zone_key(usize::from(slot)),
+            SettingKey::WorldLabel(slot) => world_label_key(usize::from(slot)),
         }
     }
 }

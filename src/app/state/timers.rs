@@ -1,8 +1,7 @@
 //! The app-wide timers: their ids and periods, and the routing that turns a tick
 //! into work. Every timer lives on the host window, so a tick is matched by the
 //! window it fired on and then by its id. A one-shot timer is stopped by the work
-//! its tick runs, not on receipt, so a tick dropped while a handler is on the
-//! stack simply fires again.
+//! its tick runs, so a tick dropped while a handler is on the stack fires again.
 
 // -- Std Imports --
 use std::time::Duration;
@@ -11,26 +10,20 @@ use std::time::Duration;
 use crate::platform::{TimerId, current_local_time};
 use crate::ui::ClockReading;
 
-/// The clock's repeating timer on the host, and its one-second period. One tick
-/// reaches every bar, each repainting only when its shown time changed, so a
-/// bar never owns a timer of its own.
+/// The clock's one-second timer: each bar repaints only when its time changed.
 pub(super) const CLOCK_TIMER: TimerId = TimerId(1);
 pub(super) const CLOCK_TICK: Duration = Duration::from_secs(1);
 
-/// The one-shot retry of the appbar renewal after Explorer restarts, and its
-/// delay: a shell that refused the first renewal gets this long to finish
-/// starting.
+/// The one-shot retry of a refused appbar renewal after Explorer restarts.
 pub(super) const SHELL_RENEWAL_RETRY_TIMER: TimerId = TimerId(2);
 pub(super) const SHELL_RENEWAL_RETRY_DELAY: Duration = Duration::from_secs(2);
 
-/// The one-shot settle timer after a display change, and how long the displays
-/// must stay still before the bars are reconciled. Each further change restarts
-/// it, so a burst of changes reconciles once.
+/// The one-shot settle after a display change: a burst reconciles the bars once.
 pub(super) const TOPOLOGY_SETTLE_TIMER: TimerId = TimerId(3);
 pub(super) const TOPOLOGY_SETTLE_DELAY: Duration = Duration::from_secs(2);
 
 /// The repeating render-recovery timer while the render device is lost, and its
-/// period: each tick tries to rebuild the device until one attempt succeeds.
+/// period: each tick tries to rebuild the device until one succeeds.
 pub(super) const RENDER_RECOVERY_TIMER: TimerId = TimerId(4);
 pub(super) const RENDER_RECOVERY_PERIOD: Duration = Duration::from_secs(1);
 
@@ -117,6 +110,10 @@ pub(super) const HIVE_SETTLE_TIMER: TimerId = TimerId(30);
 /// The one-shot end of a dragged button's rest over another or a hive.
 pub(super) const DRAG_MERGE_TIMER: TimerId = TimerId(31);
 pub(super) const DRAG_MERGE: Duration = Duration::from_millis(500);
+/// The one-shot wake for a watched window's new title to have held.
+pub(super) const WATCH_TIMER: TimerId = TimerId(32);
+/// The one-shot wait before a calendar file another program holds is read.
+pub(super) const CALENDAR_RETRY_TIMER: TimerId = TimerId(33);
 
 /// The local time as the bars read it.
 pub(super) fn clock_reading() -> ClockReading {
@@ -200,8 +197,11 @@ pub(super) enum TimerTick {
     HiveSettle,
     /// A dragged button rested long enough over another or a hive.
     DragMerge,
-    /// No timer of ours: an unknown id, or a tick on a window other than the
-    /// host. It is ignored.
+    /// A watched window's new title may have held.
+    Watch,
+    /// A calendar file another program held is due to be read again.
+    CalendarRetry,
+    /// No timer of ours: an unknown id or a tick on another window; ignored.
     Unrecognized,
 }
 
@@ -243,6 +243,8 @@ pub(super) fn route_timer_tick(fired_on_host: bool, timer: TimerId) -> TimerTick
         MOVE_BAR_TIMER => TimerTick::MoveBar,
         HIVE_SETTLE_TIMER => TimerTick::HiveSettle,
         DRAG_MERGE_TIMER => TimerTick::DragMerge,
+        WATCH_TIMER => TimerTick::Watch,
+        CALENDAR_RETRY_TIMER => TimerTick::CalendarRetry,
         _ => TimerTick::Unrecognized,
     }
 }

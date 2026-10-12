@@ -1,10 +1,8 @@
-//! The settings window's state: the page shown and where it is scrolled, the
-//! search, the pointer and the keyboard focus, a text field being typed in, a
-//! shortcut being recorded, an inline confirm, the band's menu and drag, and
-//! the status line. The application hands it a fresh model after every
-//! change and draws it; the window holds no settings of its own. Changes
-//! apply live: a choice gives back its edit at once, a text field on Enter or
-//! when it loses the focus.
+//! The settings window's state: the page shown and its scroll, the search, the
+//! pointer and the focus, a field being typed in, a shortcut being recorded, an
+//! inline confirm, the band's menu and drag, the status line. A fresh model comes
+//! after every change; the window holds no settings of its own. A choice applies
+//! at once, a text field on Enter or when it loses the focus.
 
 // Submodules.
 mod band_list;
@@ -55,6 +53,7 @@ mod screen_values;
 mod scroll_thumb;
 mod search;
 mod status;
+mod status_page;
 mod target;
 #[cfg(test)]
 mod test_model;
@@ -90,6 +89,7 @@ pub use model::{
 };
 pub use outcome::{CaptionCommand, HotkeyTarget, SettingsAction, SettingsOutcome, StepRow};
 pub use pages::Page;
+pub use status_page::{CalendarFileLine, CalendarModel};
 pub use screen_values::edge_name;
 
 /// Where the caption's parts sit, for the window's hit test.

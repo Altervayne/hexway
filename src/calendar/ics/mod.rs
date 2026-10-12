@@ -12,7 +12,11 @@ mod records;
 mod unfold;
 mod values;
 
-pub use reader::{EVENT_CAP, read_calendar};
-pub use records::{EventEnd, EventRecord, ObservanceRecord, ParsedCalendar, ZoneRecord};
+#[cfg(test)]
+pub use reader::EVENT_CAP;
+pub use reader::read_calendar;
+#[cfg(test)]
+pub use records::ObservanceRecord;
+pub use records::{EventEnd, EventRecord, ParsedCalendar, ZoneRecord};
 pub use unfold::{opens_as_calendar, without_mark};
 pub use values::{DateValue, parse_date, parse_date_time};

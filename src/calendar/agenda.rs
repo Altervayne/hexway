@@ -37,6 +37,11 @@ impl Window {
         })
     }
 
+    /// Whether `date` lies in it.
+    pub fn contains(self, date: CivilDate) -> bool {
+        self.first <= date && date <= self.last
+    }
+
     /// The wall times of its first midnight and of the midnight after it.
     fn walls(self) -> (i64, i64) {
         let first = self.first.day_number() * SECONDS_PER_DAY;
@@ -58,6 +63,8 @@ pub struct EventFlags {
 /// An event's words and how it is shown.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AgendaEvent {
+    /// Its `UID`, when the file gives one.
+    pub uid: Option<PrivateText>,
     pub summary: PrivateText,
     pub location: PrivateText,
     pub description: PrivateText,
@@ -176,6 +183,7 @@ pub fn expand_calendar(
             keep_earliest(&mut agenda);
         }
         agenda.events.push(AgendaEvent {
+            uid: record.uid.clone(),
             summary: record.summary.clone(),
             location: record.location.clone(),
             description: record.description.clone(),

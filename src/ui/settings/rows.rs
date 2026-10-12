@@ -138,8 +138,7 @@ pub(in crate::ui) enum RowId {
     SavePreset,
     ResetColours,
     UserPreset(usize),
-    /// The hive editor: the list of hives (or the note when there are none),
-    /// and the open hive's rows.
+    /// The hive editor: the list of hives (or the note when none), and the open hive's rows.
     NoHives,
     HiveItem(usize),
     HiveName,
@@ -150,6 +149,15 @@ pub(in crate::ui) enum RowId {
     HiveSaveArrangement,
     HiveBringForward,
     HiveDelete,
+    /// The Calendar page's rows, its way in and back, and the Bar page's order.
+    CalendarPage,
+    CalendarBack,
+    CalendarFiles,
+    Agenda,
+    NextEvent,
+    WorldClocks,
+    WorldPlace,
+    OnTheBar,
 }
 
 /// What a row draws as its control.
@@ -199,6 +207,8 @@ pub(in crate::ui) enum Control {
     /// The hive editor's own controls: a hive's Edit, the name field, the
     /// colours, a member's buttons, the arrangement map.
     HiveEditor,
+    /// The calendar files, the world clocks and the bar's order: own lines.
+    Status,
 }
 
 /// One row's description.
@@ -249,6 +259,7 @@ pub(in crate::ui) fn page_rows(page: Page) -> &'static [RowSpec] {
         Page::Start => START,
         Page::Commands => COMMANDS,
         Page::Hives => HIVES,
+        Page::Calendar => super::status_page::CALENDAR,
         Page::Keyboard => KEYBOARD,
         Page::Setup => SETUP,
         Page::About => ABOUT,

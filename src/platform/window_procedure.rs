@@ -13,8 +13,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
     DefWindowProcW, GWLP_USERDATA, GetWindowLongPtrW, SC_CLOSE, SC_KEYMENU, SIZE_MINIMIZED,
     SWP_NOACTIVATE, SWP_NOZORDER, SetWindowLongPtrW, SetWindowPos, WM_ACTIVATE, WM_CLOSE,
     WM_DISPLAYCHANGE, WM_DPICHANGED, WM_ENDSESSION, WM_HOTKEY, WM_MOUSEACTIVATE, WM_NCDESTROY,
-    WM_PAINT, WM_QUERYENDSESSION, WM_SETTINGCHANGE, WM_SIZE, WM_SYSCOMMAND, WM_TIMER,
-    WM_WINDOWPOSCHANGED,
+    WM_PAINT, WM_QUERYENDSESSION, WM_SETTINGCHANGE, WM_SIZE, WM_SYSCOMMAND, WM_TIMECHANGE,
+    WM_TIMER, WM_WINDOWPOSCHANGED,
 };
 
 // -- Crate Imports --
@@ -28,6 +28,7 @@ use super::input_messages::handle_input_message;
 use super::message_loop::{CloseSource, with_current_handler};
 use super::motion_settings::is_animation_setting;
 use super::mouse_activation::answer_mouse_activate;
+use super::region_calendar::is_time_or_region_change;
 use super::reserved_messages::{
     APPBAR_CALLBACK_MESSAGE, APPBAR_REASSERT_MESSAGE, DEFERRED_OPERATION_MESSAGE,
     SHELL_CHANGE_MESSAGE, WATCH_SIGNAL_MESSAGE, WORKER_MESSAGE,
@@ -230,6 +231,9 @@ pub(super) extern "system" fn window_procedure(
             wparam,
             lparam,
         ),
+        WM_TIMECHANGE | WM_SETTINGCHANGE if is_time_or_region_change(message, lparam) => {
+            receive_system_broadcast(window, SystemEvent::TimeChanged, message, wparam, lparam)
+        }
         // Hexway never blocks a sign-out.
         WM_QUERYENDSESSION => LRESULT(1),
         WM_ENDSESSION => {

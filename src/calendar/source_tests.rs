@@ -78,6 +78,16 @@ fn a_file_cut_short_twice_with_nothing_kept_shows_what_read_marked_stale() {
 }
 
 #[test]
+fn a_file_held_through_its_first_reads_is_in_use_not_stale() {
+    let mut file = CalendarFile::default();
+    refresh(&mut file, vec![Fetched::Busy, Fetched::Busy]);
+    assert_eq!(file.state, FileState::InUse);
+    assert!(file.agenda.is_none() && file.identity.is_none());
+    refresh(&mut file, vec![Fetched::Bytes(GOOD.to_vec(), IDENTITY)]);
+    assert_eq!(file.state, FileState::Ready);
+}
+
+#[test]
 fn a_permanent_failure_drops_the_events() {
     for (failure, state) in [
         (Fetched::Missing, FileState::Missing),

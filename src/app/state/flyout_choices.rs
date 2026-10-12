@@ -7,6 +7,7 @@
 
 // -- Crate Imports --
 use super::AppState;
+use crate::app::status::WatchUntil;
 use crate::app::windows::flyout_refresh::{Refresh, SlotState, refresh_of};
 use crate::app::windows::grouping::ListSlot;
 use crate::app::windows::request_follow::ArrangeAct;
@@ -190,6 +191,22 @@ impl AppState {
             MenuAction::AppIcon => {
                 self.close_flyout(false);
                 self.pick_slot_app_icon(slot);
+            }
+            MenuAction::Watch => self.show_watch_choices(slot),
+            MenuAction::WatchWindow(bits) => self.show_watch_window(slot, bits),
+            MenuAction::WatchBack => self.watch_back(),
+            MenuAction::WatchUntilCloses(bits) | MenuAction::WatchUntilTitle(bits) => {
+                self.close_flyout(true);
+                let until = if matches!(menu_action, MenuAction::WatchUntilCloses(_)) {
+                    WatchUntil::Closes
+                } else {
+                    WatchUntil::TitleChanges
+                };
+                self.start_watch(slot, bits, until);
+            }
+            MenuAction::StopWatching(bits) => {
+                self.close_flyout(true);
+                self.stop_watch(bits);
             }
             MenuAction::CloseWindow | MenuAction::CloseAll => {
                 let windows = self.flyout.captured.to_close(ForeignWindow::is_alive);

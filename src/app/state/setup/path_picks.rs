@@ -1,5 +1,5 @@
-//! Picking an app, file or folder for a Start tile or a Quickbar chip, and a
-//! picture for the Start button. The
+//! Picking an app, file or folder for a Start tile or a Quickbar chip, a
+//! picture for the Start button, and a calendar file. The
 //! system's Open dialog is modal to the window that asked and pumps messages,
 //! so it runs outside every handler; while it is up that window stays. The
 //! pick then pins the path as a tile, or puts a quick command opening it on
@@ -19,6 +19,8 @@ use crate::ui::PathKind;
 const CHOOSE_FILE: TextKey = TextKey::new("picture.dialog.choose_file");
 const CHOOSE_FOLDER: TextKey = TextKey::new("picture.dialog.choose_folder");
 const CHOOSE_SETUP: TextKey = TextKey::new("settings.setup_file.open_title");
+const CHOOSE_CALENDAR: TextKey = TextKey::new("settings.calendar.open_title");
+const DIALOG_CALENDARS: TextKey = TextKey::new("settings.calendar.filter");
 
 /// What a picked path is for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,6 +41,8 @@ pub(in crate::app::state) enum PathUse {
     ImportSetup,
     /// The Start button's own picture.
     StartButtonPicture,
+    /// The calendar file of this slot, from 0.
+    CalendarFile(u8),
 }
 
 impl AppState {
@@ -53,7 +57,8 @@ impl AppState {
             | PathUse::EditorField(_)
             | PathUse::ExportSetup
             | PathUse::ImportSetup
-            | PathUse::StartButtonPicture => match self.settings_app.instance.as_ref() {
+            | PathUse::StartButtonPicture
+            | PathUse::CalendarFile(_) => match self.settings_app.instance.as_ref() {
                 Some(instance) => instance.handle,
                 None => return,
             },
@@ -63,6 +68,7 @@ impl AppState {
         let (title, pick) = match (path_use, kind) {
             (PathUse::ImportSetup, _) => (CHOOSE_SETUP, PickKind::File),
             (PathUse::StartButtonPicture, _) => (DIALOG_TITLE, PickKind::Picture),
+            (PathUse::CalendarFile(_), _) => (CHOOSE_CALENDAR, PickKind::Calendar),
             (_, PathKind::File) => (CHOOSE_FILE, PickKind::File),
             (_, PathKind::Folder) => (CHOOSE_FOLDER, PickKind::Folder),
         };
@@ -70,6 +76,7 @@ impl AppState {
             title: catalog.text(title).to_owned(),
             pictures: catalog.text(DIALOG_PICTURES).to_owned(),
             all_files: catalog.text(DIALOG_ALL_FILES).to_owned(),
+            calendars: catalog.text(DIALOG_CALENDARS).to_owned(),
         };
         let open = Rc::clone(&self.runs.dialog_open);
         let slot = Rc::clone(&self.runs.picked_path);
@@ -122,6 +129,7 @@ impl AppState {
             PathUse::ExportSetup => self.write_setup(path.into()),
             PathUse::ImportSetup => self.read_setup(path.into(), ImportMode::AddPages),
             PathUse::StartButtonPicture => self.import_start_button_picture(path.into()),
+            PathUse::CalendarFile(slot) => self.commit_calendar_file(slot, path),
         }
     }
 }

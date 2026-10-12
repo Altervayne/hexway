@@ -22,6 +22,7 @@ pub(super) fn slot(key: u64, label: &str) -> WindowSlot {
         windows: 1,
         active: false,
         attention: false,
+        watched: false,
         hung: false,
         starting: false,
         children: Vec::new(),

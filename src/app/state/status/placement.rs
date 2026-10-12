@@ -1,0 +1,153 @@
+//! Where a status panel goes, in physical screen pixels: on the bar's inner
+//! side, against the band on a docked bar and 8 DIP off the island on
+//! islands (the anchor already stands that far off). Along a horizontal bar
+//! it is centred on the element; beside a vertical bar its start lines up
+//! with the element's, or its end with the element's end when it would run
+//! off the screen. The window adds the shadow's margin on every side but a
+//! docked bar's, and stays inside the work area.
+
+// -- Crate Imports --
+use crate::config::DockEdge;
+use crate::platform::ScreenRectangle;
+
+/// The window around a panel, and the seam's centre along the panel's flush
+/// side from the panel's own start, both in physical pixels.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct PanelPlacement {
+    pub(super) window: ScreenRectangle,
+    pub(super) seam: Option<i32>,
+}
+
+/// The margins around the panel, per side, in physical pixels.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Margins {
+    pub(super) left: i32,
+    pub(super) top: i32,
+    pub(super) right: i32,
+    pub(super) bottom: i32,
+}
+
+/// A panel of `(width, height)` opened from `element` on a bar docked on
+/// `edge`, against `anchor` (the band, or the island and its gap), its window
+/// widened by `margins`, inside `work_area`.
+pub(super) fn panel_placement(
+    edge: DockEdge,
+    anchor: ScreenRectangle,
+    element: ScreenRectangle,
+    (width, height): (i32, i32),
+    margins: Margins,
+    work_area: ScreenRectangle,
+) -> PanelPlacement {
+    let clamp = |start: i32, length: i32, low: i32, high: i32| start.clamp(low, (high - length).max(low));
+    let window_width = width + margins.left + margins.right;
+    let window_height = height + margins.top + margins.bottom;
+    let (panel_left, panel_top) = match edge {
+        DockEdge::Bottom | DockEdge::Top => {
+            let center = (element.left + element.right) / 2;
+            let window_left = clamp(
+                center - width / 2 - margins.left,
+                window_width,
+                work_area.left,
+                work_area.right,
+            );
+            let top = if edge == DockEdge::Bottom { anchor.top - height } else { anchor.bottom };
+            (window_left + margins.left, top)
+        }
+        DockEdge::Left | DockEdge::Right => {
+            let mut top = element.top;
+            if top + height + margins.bottom > work_area.bottom {
+                top = element.bottom - height;
+            }
+            let window_top = clamp(top - margins.top, window_height, work_area.top, work_area.bottom);
+            let left = if edge == DockEdge::Left { anchor.right } else { anchor.left - width };
+            (left, window_top + margins.top)
+        }
+    };
+    let window = ScreenRectangle {
+        left: panel_left - margins.left,
+        top: panel_top - margins.top,
+        right: panel_left + width + margins.right,
+        bottom: panel_top + height + margins.bottom,
+    };
+    let seam = match edge {
+        DockEdge::Bottom | DockEdge::Top => (element.left + element.right) / 2 - panel_left,
+        DockEdge::Left | DockEdge::Right => (element.top + element.bottom) / 2 - panel_top,
+    };
+    PanelPlacement {
+        window,
+        seam: Some(seam),
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{Margins, panel_placement};
+    use crate::config::DockEdge;
+    use crate::platform::ScreenRectangle;
+
+    fn rectangle(left: i32, top: i32, right: i32, bottom: i32) -> ScreenRectangle {
+        ScreenRectangle {
+            left,
+            top,
+            right,
+            bottom,
+        }
+    }
+
+    const FLUSH_BOTTOM: Margins = Margins {
+        left: 8,
+        top: 8,
+        right: 8,
+        bottom: 0,
+    };
+
+    #[test]
+    fn a_docked_panel_sits_on_the_band_centred_on_its_element() {
+        let band = rectangle(0, 1032, 1920, 1080);
+        let clock = rectangle(1800, 1032, 1880, 1080);
+        let work = rectangle(0, 0, 1920, 1032);
+        let placed = panel_placement(DockEdge::Bottom, band, clock, (336, 404), FLUSH_BOTTOM, work);
+        // Centred on 1840 would run off the right edge: held inside.
+        assert_eq!(placed.window, rectangle(1568, 620, 1920, 1032));
+        assert_eq!(placed.seam, Some(1840 - 1576));
+        let middle = rectangle(900, 1032, 980, 1080);
+        let centred = panel_placement(DockEdge::Bottom, band, middle, (336, 404), FLUSH_BOTTOM, work);
+        assert_eq!((centred.window.left, centred.seam), (764, Some(168)));
+    }
+
+    #[test]
+    fn a_top_panel_hangs_below_and_a_side_panel_lines_up_with_its_element() {
+        let band = rectangle(0, 0, 1920, 48);
+        let clock = rectangle(1800, 0, 1880, 48);
+        let work = rectangle(0, 48, 1920, 1080);
+        let flush_top = Margins {
+            top: 0,
+            bottom: 8,
+            ..FLUSH_BOTTOM
+        };
+        let placed = panel_placement(DockEdge::Top, band, clock, (336, 404), flush_top, work);
+        assert_eq!((placed.window.top, placed.window.bottom), (48, 460));
+        let side = rectangle(0, 0, 56, 1080);
+        let work = rectangle(56, 0, 1920, 1080);
+        let flush_left = Margins {
+            left: 0,
+            bottom: 8,
+            ..FLUSH_BOTTOM
+        };
+        let low = rectangle(0, 1000, 56, 1052);
+        let placed = panel_placement(DockEdge::Left, side, low, (336, 404), flush_left, work);
+        assert_eq!(placed.window.left, 56);
+        assert_eq!(placed.window.bottom - 8, 1052, "its end lines up with the element's end");
+        let high = rectangle(0, 100, 56, 152);
+        let placed = panel_placement(DockEdge::Left, side, high, (336, 404), flush_left, work);
+        assert_eq!(placed.window.top + 8, 100, "its start lines up with the element's start");
+        let fits_exactly = rectangle(0, 668, 56, 720);
+        let placed = panel_placement(DockEdge::Left, side, fits_exactly, (336, 404), flush_left, work);
+        assert_eq!(placed.window.top + 8, 668, "a panel that just fits keeps to the start");
+        assert_eq!(placed.window.bottom, 1080);
+    }
+}

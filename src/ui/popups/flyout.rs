@@ -99,6 +99,8 @@ pub struct WindowFlyout {
     /// The language its own words are in, and its rows' text fitted to it.
     pub(super) catalog: &'static Catalog,
     pub(super) fitted: FittedText,
+    /// The rows of the levels above the one shown, nearest last.
+    pub(super) earlier: Vec<Vec<FlyoutRow>>,
 }
 
 impl WindowFlyout {
@@ -128,6 +130,7 @@ impl WindowFlyout {
             member: None,
             catalog,
             fitted: FittedText::default(),
+            earlier: Vec::new(),
         };
         flyout.selected = start_on
             .filter(|index| {

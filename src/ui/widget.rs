@@ -38,6 +38,8 @@ pub enum WidgetAction {
     RunQuickAction(QuickAction),
     /// Open Start. The bar's Start button reports this: Start opens against it.
     OpenStart,
+    /// Open the calendar. The bar's clock reports this: it opens against it.
+    OpenCalendar,
 }
 
 // ################

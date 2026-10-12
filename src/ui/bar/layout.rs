@@ -1,9 +1,10 @@
 //! The bar's layout: pure arithmetic over the fixed metrics, written in main
 //! and cross axis terms so one pass serves all four edges. The Start zone packs
 //! from the bar's start, the End zone's groups pack back from its end, and the
-//! middle stays empty. Cross positions are measured from the screen edge, so a
-//! top bar is a bottom bar mirrored and a right bar a left one. Positions are
-//! DPI-free; the primitives snap at draw time.
+//! middle stays empty. The far end's margin is the Show desktop sliver. Cross
+//! positions are measured from the screen edge, so a top bar is a bottom bar
+//! mirrored and a right bar a left one. Positions are DPI-free; the primitives
+//! snap at draw time.
 
 // -- Crate Imports --
 use super::axis_rect::AxisRect;
@@ -105,6 +106,8 @@ pub(super) struct BarLayout {
     pub(super) elements: Vec<PlacedElement>,
     /// The window buttons carry their titles.
     pub(super) list_labelled: bool,
+    /// The Show desktop sliver in the bar's far corner.
+    pub(super) show_desktop: Option<LogicalRect>,
 }
 
 // ##########
@@ -114,7 +117,8 @@ pub(super) struct BarLayout {
 /// Lay out a bar of `bar_size`. `start` and `end` are the two zones' modules
 /// in order; a module with no footprint is skipped. A bar too short for its
 /// content collapses the Start field to its compact form first, then drops
-/// telemetry; the Start button and the clock always stay.
+/// telemetry, then the world clocks; the Start button and the clock always
+/// stay.
 pub(super) fn lay_out(
     spec: &BarSpec,
     bar_size: LogicalSize,
@@ -129,6 +133,7 @@ pub(super) fn lay_out(
     let frame = cross_frame(spec);
     let mut compact = start_always_compact(spec);
     let mut drop_telemetry = false;
+    let mut drop_world = false;
     loop {
         let context = PlanContext {
             spec,
@@ -137,9 +142,10 @@ pub(super) fn lay_out(
             band,
             compact,
             drop_telemetry,
+            drop_world,
         };
         let mut plan = Plan::build(&context, start, end);
-        if plan.fits() || (compact && drop_telemetry) {
+        if plan.fits() || (compact && drop_telemetry && drop_world) {
             // The window list fits the run the fixed modules leave and never
             // takes part in their ladder.
             let list_index = start
@@ -147,11 +153,13 @@ pub(super) fn lay_out(
                 .position(|module| module.kind == ModuleKind::WindowList);
             let fitted =
                 list_index.and_then(|index| plan.place_window_list(&context, index, window_list));
-            let mut layout = finish(plan, spec.edge, length, band);
+            let mut layout = finish(plan, spec.edge, length, band, frame.end_margin);
             layout.list_labelled = spec.is_wide() || fitted.is_some_and(|fitted| fitted.labelled);
             return layout;
         }
-        if compact {
+        if drop_telemetry {
+            drop_world = true;
+        } else if compact {
             drop_telemetry = true;
         } else {
             compact = true;
@@ -159,8 +167,10 @@ pub(super) fn lay_out(
     }
 }
 
-/// Map every rect onto the edge and partition the band into hit areas.
-fn finish(mut plan: Plan, edge: DockEdge, length: f32, band: f32) -> BarLayout {
+/// Map every rect onto the edge and partition the band into hit areas. The
+/// far end's margin, `sliver` long, is the Show desktop sliver, apart from
+/// every element's hit area.
+fn finish(mut plan: Plan, edge: DockEdge, length: f32, band: f32, sliver: f32) -> BarLayout {
     plan.elements
         .sort_by(|first, second| first.1.main.total_cmp(&second.1.main));
     let spans: Vec<Span> = plan
@@ -171,7 +181,7 @@ fn finish(mut plan: Plan, edge: DockEdge, length: f32, band: f32) -> BarLayout {
             end: rect.main_end(),
         })
         .collect();
-    let hits = partition(&spans, length);
+    let hits = partition(&spans, length - sliver);
     let vertical = matches!(edge, DockEdge::Left | DockEdge::Right);
     BarLayout {
         containers: plan
@@ -229,5 +239,14 @@ fn finish(mut plan: Plan, edge: DockEdge, length: f32, band: f32) -> BarLayout {
             })
             .collect(),
         list_labelled: false,
+        show_desktop: Some(
+            AxisRect {
+                main: length - sliver,
+                main_length: sliver,
+                cross: 0.0,
+                cross_length: band,
+            }
+            .to_rect(edge, band),
+        ),
     }
 }

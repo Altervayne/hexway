@@ -73,6 +73,7 @@ pub use commands::{
 };
 pub use content::{StartActionEntry, StartContent, StartPlacement, StartSeam, StartWindow, TileStatus};
 pub use draw::{LIFT_MARGIN, StartPainter, draw_start_shadow};
+pub(in crate::ui) use draw::{PREMIUM_RADIUS, corner_strip, panel_shape};
 pub use edit::{Landing, Rendition, layout_notice_words};
 pub use events::{
     Creation, PathKind, QuickbarChange, StartAction, StartButton, StartKey, StartKeyEvent,

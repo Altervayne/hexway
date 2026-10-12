@@ -486,7 +486,7 @@ backups.label = Backups
 backups.help = Hexway keeps a save point before each save it makes, in its backups folder.
 backups.keywords = backups restore yesterday undo older save points
 reset_all.label = Reset all Hexway settings
-reset_all.help = A backup is taken first. Start's layout, hives and pins stay. Settings set by config.ini stay too.
+reset_all.help = A backup is taken first. Start's layout, hives, pins and calendar files stay. Settings set by config.ini stay too.
 reset_all.keywords = reset everything defaults factory all
 folders.label = Folders Hexway uses
 folders.keywords = folders appdata localappdata settings files backups paths
@@ -2118,9 +2118,9 @@ close = Close
 # The chip on the bar while a change waits to be kept. {seconds}: the seconds left.
 guard = Keep this? {seconds} s
 # The line a bar says the first time it pops out on a screen. {chord}: Start's hotkey.
-pop_out_hotkey = This bar hides when you are not using it. Rest the pointer on the edge, or press {chord}.
+pop_out_hotkey = This bar hides while unused. Rest the pointer on the edge, or press {chord}.
 # The same line when Start has no hotkey.
-pop_out = This bar hides when you are not using it. Rest the pointer on the edge.
+pop_out = This bar hides while unused. Rest the pointer on the edge to show it.
 # The chip while the bar waits to be dragged to another edge of its screen.
 move_bar = Drag the bar to any edge. Esc cancels.
 # The same chip when another app holds Esc.
@@ -2612,3 +2612,219 @@ montreal = Montreal | montreal, quebec
 sao_paulo = Sao Paulo | sao paulo, brazil
 reunion = Reunion | reunion
 noumea = Noumea | noumea, new caledonia
+
+[calendar]
+# The calendar panel's header: today's date. {weekday}: clock.weekday;
+# {day}: clock.day; {month}: clock.month; {year}: the year in plain digits.
+header = {weekday}, {day} {month} {year}
+# The month the panel shows, over its days. {month}: clock.month; {year}: the
+# year in plain digits.
+month_year = {month} {year}
+# The agenda's line naming the day selected. {weekday}: clock.weekday; {day}:
+# clock.day; {month}: clock.month.
+day_line = {weekday} {day} {month}
+# A day in the agenda's lines. {weekday_short}: clock.weekday_short; {day}:
+# clock.day; {month_short}: clock.month_short.
+short_day = {weekday_short} {day} {month_short}
+# The day a calendar file was last written. {day}: clock.day; {month_short}:
+# clock.month_short.
+short_date = {day} {month_short}
+# The agenda's day line when the day selected is today.
+today = Today
+# An event lasting whole days, at the end of its row.
+all_day = All day
+# The pill on the event under way.
+now = Now
+# The pill on today's next event. {minutes}: minutes until it starts, 1 to 60.
+in_minutes = in {minutes} min
+# A day with no event.
+no_events = No events
+# Today with every event over.
+nothing_else = Nothing else today
+# Under "Nothing else today": the next event. {day}: calendar.short_day;
+# {time}: its start, as 09:30; {title}: its title, from the file.
+next = Next: {day}, {time} {title}
+# The agenda's foot. {file}: the calendar file's name; {date}:
+# calendar.short_date, the day the file was last written.
+source = {file}, updated {date}
+# The foot when the file is more than a week old. {file}: its name; {date}:
+# calendar.short_date.
+stale = {file}, not updated since {date}
+# The link in the foot when no calendar file is set: it opens Hexway settings.
+add_file = Add a calendar file...
+# When no file reads: it is not there. {file}: the file's name.
+missing = Calendar file not found: {file}
+# When no file reads: it is refused or not a calendar. {file}: the file's name.
+unreadable = Calendar file could not be read: {file}
+# The link under a file that does not read: it opens Hexway settings.
+choose = Choose another...
+# In an event's details: its time zone is known to nothing.
+zone_unknown = Time zone unknown
+# In an event's details: it repeats in a way Hexway cannot read, so it shows
+# once.
+repeats_once = Repeats in a way Hexway cannot read: shown once
+# An event whose file gives it no title.
+no_title = (No title)
+# When no file reads yet: another program holds it. {file}: the file's name.
+in_use = In use by another program, trying again: {file}
+# An event's details. {time}: calendar.range or calendar.all_day; {location}:
+# its place, from the file.
+details = {time}, {location}
+# An event's times. {start}, {end}: as 09:30.
+range = {start} - {end}
+# A world clock whose day is tomorrow there. {place}: the place's name.
+world_tomorrow = {place}, tomorrow
+# A world clock whose day is yesterday there. {place}: the place's name.
+world_yesterday = {place}, yesterday
+# A place's time against the local one. {hours}: as +7 or -3:30.
+world_offset = {hours} h
+
+[calendar.weekday_initial]
+# The weekdays over the calendar's columns, two letters each.
+monday = Mo
+tuesday = Tu
+wednesday = We
+thursday = Th
+friday = Fr
+saturday = Sa
+sunday = Su
+
+[watch]
+# A window's menu: shows the watch's choices.
+menu = Watch...
+# A window's menu, while the window is watched.
+stop = Stop watching
+# Over the watch's choices. {name}: the window's title.
+header = Watch "{name}"
+until_closes = Until it closes
+until_title = Until its title changes
+# On the run chip when a watched window closed. {name}: its title when the
+# watch began; {duration}: how long it was watched, as watch.duration_*.
+fired_closed = "{name}" closed after {duration}.
+# On the run chip when a watched window's title changed and held. {name}: its
+# title when the watch began; {title}: its new title.
+fired_title = "{name}" is now "{title}".
+# On the run chip when a ninth window would be watched.
+limit = Hexway watches up to 8 windows.
+# Over a button's windows, to watch one of them.
+pick = Watch which window?
+# A window already watched, among a button's windows. {title}: its title.
+stop_title = Stop watching "{title}"
+# Under the choices: a console's title changes when a command starts.
+title_note = Start the command first: it fires when a new title holds 3 s.
+# The row that goes back from the watch's choices.
+back = Back
+# A length of time. {seconds}: 0 to 59.
+duration_seconds = {seconds} s
+# A length of time. {minutes}: 1 to 59; {seconds}: 0 to 59.
+duration_minutes = {minutes} min {seconds} s
+# A length of time. {hours}: 1 or more; {minutes}: 0 to 59.
+duration_hours = {hours} h {minutes} min
+
+[settings.page]
+calendar = Calendar
+
+[settings.group]
+calendar_files = Calendar files
+world_clocks = World clocks
+on_the_bar = On the bar
+
+[settings.row]
+calendar_files.label = Calendar files
+calendar_files.help = Hexway reads these .ics files and never changes them. It does not sync them: events change when a file changes.
+calendar_files.keywords = calendar agenda ics file events outlook google meetings
+agenda.label = Agenda in the calendar
+agenda.help = The day's events under the month. Off, the calendar shows the month alone, without its link to add a file.
+agenda.keywords = agenda events calendar file day list ics
+agenda.step = Agenda in the calendar
+next_event.label = Next event on the bar
+next_event.help = 10 minutes before, the clock's date line names the event. Anyone who can see your screen sees it too.
+next_event.keywords = next event agenda meeting clock date reminder
+next_event.step = Next event on the bar
+world_clocks.label = World clocks
+world_clocks.help = Up to two places, before the clock on the bar and under the date in the calendar.
+world_clocks.keywords = world clock time zone city place second clock
+world_place.label = Add a place
+world_place.help = A city, such as Tokyo or Montreal, or a time zone, such as Asia/Tokyo. Enter adds it.
+world_place.keywords = add world clock city place time zone
+reset_calendar.label = Reset Calendar to defaults
+reset_calendar.keywords = reset calendar defaults world clocks
+on_the_bar.label = On the bar
+on_the_bar.help = Main and its copies show these, in this order. Other screens follow their content on the Screens page.
+on_the_bar.keywords = order modules move up down clock date system status telemetry end
+
+[settings.calendar]
+# A calendar file's buttons.
+choose_file = Choose file...
+add_file = Add file...
+remove = Remove
+# Under a calendar file. {date}: calendar.short_date, the day it was last written.
+updated = Updated {date}
+# Under a file more than a week old. {date}: calendar.short_date.
+stale = Not updated since {date}
+# Under a file not read yet.
+not_read = Read when the calendar opens
+missing = File not found
+unreadable = Could not be read
+# Under a slot naming a file another slot names. {number}: that slot, from 1.
+same_as = The same file as file {number}: not read
+own_folder = In Hexway's own folder: not read
+# Under a slot whose path, once its %VAR% parts are filled in, is not a full
+# path on this PC.
+not_local = Not a full path on this PC: not read
+# Under a file another program holds; it is read again shortly.
+in_use = In use by another program: trying again
+no_files = No calendar file.
+# The Open dialog's title, and its filter's name.
+open_title = Choose a calendar file
+filter = Calendar files
+
+[settings.world]
+none = No world clock.
+unknown_zone = Windows does not know this time zone
+# In the empty field that adds a world clock.
+placeholder = Tokyo, or Asia/Tokyo
+not_a_place = Not a place or a time zone Hexway knows.
+full = Two world clocks at most.
+
+[settings.on_the_bar]
+move_up = Move up
+move_down = Move down
+
+[settings.step]
+# {number}: the calendar file's slot, from 1.
+calendar_file_chosen = Calendar file {number} chosen
+# {number}: the calendar file's slot, from 1.
+calendar_file_removed = Calendar file {number} removed
+# {place}: the world clock's place.
+world_clock_added = World clock {place} added
+# {place}: the world clock's place.
+world_clock_removed = World clock {place} removed
+# {module}: a module's name, as the Screens page names it.
+on_the_bar_shown = {module} on the bar
+# {module}: a module's name.
+on_the_bar_hidden = {module} off the bar
+# {module}: a module's name.
+on_the_bar_up = {module} moved up
+# {module}: a module's name.
+on_the_bar_down = {module} moved down
+
+[settings.group]
+calendar = Calendar
+calendar_back = Bar
+
+[settings.row]
+calendar_page.label = Calendar and world clocks
+calendar_page.help = The files the clock's calendar reads, the next event on the bar, and the world clocks.
+calendar_page.keywords = calendar agenda ics world clocks next event time zone
+calendar_back.label = Back to Bar
+calendar_back.help = The window list, the clock and the order of the bar's end.
+calendar_back.keywords = bar back
+
+[settings.button]
+calendar_page = Calendar...
+
+[settings.calendar]
+# Under a calendar file whose last read left events out. {count}: how many.
+left_out[one] = {count} event could not be read
+left_out[other] = {count} events could not be read

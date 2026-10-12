@@ -9,52 +9,13 @@ use super::Answer;
 use super::moment::{Moment, after_phrase, phrases};
 use crate::calendar::{PlaceTime, ZoneRules};
 use crate::locale::{Catalog, TemplateKey, TextKey, folded_text};
+use crate::ui::copy::PLACES;
 
 /// The words that ask the time in a place, as in "time in Tokyo".
 const TIME_WORDS: TextKey = TextKey::new("answer.time_words");
 const TIME_ECHO: TemplateKey<2> = TemplateKey::new("answer.time_echo", ["place", "offset"]);
 const TIME_TOMORROW: TemplateKey<1> = TemplateKey::new("answer.time_tomorrow", ["time"]);
 const TIME_YESTERDAY: TemplateKey<1> = TemplateKey::new("answer.time_yesterday", ["time"]);
-
-/// Each place's catalog entry, "Shown | typed names", and its zone.
-const PLACES: [(TextKey, &str); 36] = [
-    (TextKey::new("place.london"), "Europe/London"),
-    (TextKey::new("place.dublin"), "Europe/Dublin"),
-    (TextKey::new("place.lisbon"), "Europe/Lisbon"),
-    (TextKey::new("place.paris"), "Europe/Paris"),
-    (TextKey::new("place.brussels"), "Europe/Brussels"),
-    (TextKey::new("place.amsterdam"), "Europe/Amsterdam"),
-    (TextKey::new("place.geneva"), "Europe/Zurich"),
-    (TextKey::new("place.berlin"), "Europe/Berlin"),
-    (TextKey::new("place.madrid"), "Europe/Madrid"),
-    (TextKey::new("place.rome"), "Europe/Rome"),
-    (TextKey::new("place.athens"), "Europe/Athens"),
-    (TextKey::new("place.istanbul"), "Europe/Istanbul"),
-    (TextKey::new("place.moscow"), "Europe/Moscow"),
-    (TextKey::new("place.cairo"), "Africa/Cairo"),
-    (TextKey::new("place.johannesburg"), "Africa/Johannesburg"),
-    (TextKey::new("place.dubai"), "Asia/Dubai"),
-    (TextKey::new("place.mumbai"), "Asia/Kolkata"),
-    (TextKey::new("place.bangkok"), "Asia/Bangkok"),
-    (TextKey::new("place.singapore"), "Asia/Singapore"),
-    (TextKey::new("place.hong_kong"), "Asia/Hong_Kong"),
-    (TextKey::new("place.beijing"), "Asia/Shanghai"),
-    (TextKey::new("place.seoul"), "Asia/Seoul"),
-    (TextKey::new("place.tokyo"), "Asia/Tokyo"),
-    (TextKey::new("place.sydney"), "Australia/Sydney"),
-    (TextKey::new("place.auckland"), "Pacific/Auckland"),
-    (TextKey::new("place.honolulu"), "Pacific/Honolulu"),
-    (TextKey::new("place.los_angeles"), "America/Los_Angeles"),
-    (TextKey::new("place.denver"), "America/Denver"),
-    (TextKey::new("place.chicago"), "America/Chicago"),
-    (TextKey::new("place.mexico_city"), "America/Mexico_City"),
-    (TextKey::new("place.new_york"), "America/New_York"),
-    (TextKey::new("place.toronto"), "America/Toronto"),
-    (TextKey::new("place.montreal"), "America/Toronto"),
-    (TextKey::new("place.sao_paulo"), "America/Sao_Paulo"),
-    (TextKey::new("place.reunion"), "Indian/Reunion"),
-    (TextKey::new("place.noumea"), "Pacific/Noumea"),
-];
 
 /// The place `folded` names, by the catalog's names or English's: its shown
 /// name and its zone.
@@ -65,9 +26,7 @@ fn named_place(folded: &str, catalog: &Catalog) -> Option<(String, &'static str)
             let names = entry.split_once('|').map_or(entry, |(_, names)| names);
             names.split(',').any(|name| folded_text(name.trim()) == folded)
         });
-        let entry = catalog.text(*key);
-        let shown = entry.split_once('|').map_or(entry, |(shown, _)| shown).trim();
-        named.then(|| (shown.to_owned(), *zone))
+        named.then(|| (crate::ui::copy::place_name(*key, catalog), *zone))
     })
 }
 

@@ -66,6 +66,13 @@ impl AppState {
             SettingsAction::Browse { row, kind } => {
                 self.pick_path_for(PathUse::EditorField(row), kind)
             }
+            SettingsAction::ResetKeys { label, keys } => {
+                let operations = keys.into_iter().map(crate::config::reset_operation).collect();
+                self.commit_settings_change(label, operations, None, None);
+            }
+            SettingsAction::PickCalendarFile(slot) => {
+                self.pick_path_for(PathUse::CalendarFile(slot), crate::ui::PathKind::File)
+            }
             _ => {}
         }
     }

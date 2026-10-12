@@ -1,13 +1,15 @@
 //! The keys of the bar's status: `[clock] seconds`, whether the clock shows
-//! them, and `[monitoring] sample_interval`, how often the system status is
-//! read. Both files read them through here. The interval is clamped as it is
-//! read, away from a busy-spin floor, and the clamp is reported.
+//! them, with the world clocks of the same section, and `[monitoring]
+//! sample_interval`, how often the system status is read. Both files read them
+//! through here. The interval is clamped as it is read, away from a busy-spin
+//! floor, and the clamp is reported.
 
 // -- Crate Imports --
 use super::look_keys::{LayerSource, LookLayer};
 use crate::config::config_file::MonitoringConfig;
 use crate::config::diagnostic::Diagnostic;
 use crate::config::ini::IniSection;
+use crate::config::status::{WORLD_CLOCK_KEYS, read_world_clocks};
 use crate::config::values::{
     clamp_reported, parse_bool, parse_milliseconds, read_value, report_unknown_keys,
 };
@@ -24,7 +26,10 @@ pub(in crate::config) fn read_clock_section(
     layer: &mut LookLayer,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
-    report_unknown_keys(section, &[KEY_SECONDS], diagnostics);
+    let mut keys = vec![KEY_SECONDS];
+    keys.extend(WORLD_CLOCK_KEYS);
+    report_unknown_keys(section, &keys, diagnostics);
+    read_world_clocks(section, &mut layer.world_clocks, diagnostics);
     let fallback = match source {
         LayerSource::ConfigFile => "settings.ini or off",
         LayerSource::SettingsFile => "off",

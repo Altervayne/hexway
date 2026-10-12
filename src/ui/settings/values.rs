@@ -193,6 +193,8 @@ pub(in crate::ui) fn toggle_state(model: &SettingsModel, id: RowId) -> bool {
         RowId::Detail(detail) => settings.look.details.contains(detail),
         RowId::ShowPins => settings.window_list.show_pins,
         RowId::ClockSeconds => settings.look.clock_seconds,
+        RowId::NextEvent => settings.calendar_next_event,
+        RowId::Agenda => settings.calendar_agenda,
         RowId::LockLayout => settings.start_lock_layout,
         RowId::Outlines => settings.hives.outlines,
         RowId::MemberTabs => settings.hives.member_tabs,
@@ -221,6 +223,8 @@ pub(in crate::ui) fn toggle_edit(model: &SettingsModel, id: RowId) -> Option<(Ed
         }
         RowId::ShowPins => Edit::ShowPins(on),
         RowId::ClockSeconds => Edit::ClockSeconds(on),
+        RowId::NextEvent => Edit::CalendarNextEvent(on),
+        RowId::Agenda => Edit::CalendarAgenda(on),
         RowId::LockLayout => Edit::LockLayout(on),
         RowId::Outlines => Edit::Outlines(on),
         RowId::MemberTabs => Edit::MemberTabs(on),

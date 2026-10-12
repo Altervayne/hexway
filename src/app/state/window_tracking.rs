@@ -188,6 +188,7 @@ impl AppState {
         }
         self.request_window_facts(wanted);
         self.check_window_wait(&came_forward);
+        self.check_watches();
         match lists.repaint() {
             Repaint::Now => self.refresh_window_lists(),
             Repaint::Trailing if !self.windows.label_timer_armed => {

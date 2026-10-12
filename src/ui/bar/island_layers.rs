@@ -260,6 +260,7 @@ fn island_part(layout: &BarLayout, container: usize) -> BarLayout {
             })
             .collect(),
         list_labelled: layout.list_labelled,
+        show_desktop: None,
     }
 }
 

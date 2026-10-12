@@ -38,6 +38,7 @@ impl SettingsView {
         let edit = match row {
             _ if typed.is_some() => TextEdit::with_text(&typed.unwrap_or_default()),
             None => self.search.clone(),
+            Some(RowId::WorldPlace) => TextEdit::default(),
             Some(RowId::Thickness) => TextEdit::with_text(
                 &custom_thickness(&self.model)
                     .map(|value| value.to_string())
@@ -108,6 +109,9 @@ impl SettingsView {
         }
         if let Some(outcome) = self.apply_colours_field(row, text) {
             return outcome;
+        }
+        if row == RowId::WorldPlace {
+            return self.apply_place_field(text);
         }
         let text = text.trim();
         if text.is_empty() {

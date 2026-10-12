@@ -133,6 +133,8 @@ pub(super) const APPEARANCE: &[RowSpec] = &[
 ];
 
 pub(super) const BAR: &[RowSpec] = &[
+    super::status_page::ON_THE_BAR,
+    super::status_page::CALENDAR_PAGE,
     row(
         RowId::WindowButtons,
         copy::WINDOW_BUTTONS,

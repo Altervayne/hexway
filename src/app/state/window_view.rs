@@ -1,9 +1,9 @@
 //! Each bar's window list, made from the model: which windows belong on which
 //! bar (its own screen's by default, with windows on a screen that has no bar
 //! going to the main bar), the pins shown first, grouping, and what each
-//! button shows (icon, title, count, active, attention). A bar repaints only
-//! when what it draws changed; while one of Hexway's own surfaces is in front
-//! no button is active, so the active line fades. Hives lead every bar.
+//! button shows (icon, title, count, active, attention, a watch). A bar
+//! repaints only when what it draws changed; while one of Hexway's own
+//! surfaces is in front no button is active. Hives lead every bar.
 
 // -- Std Imports --
 use std::time::Duration;
@@ -22,8 +22,7 @@ use crate::platform::{Foreground, foreground};
 use crate::render::DpiScale;
 use crate::ui::{IconOf, SlotFace, WindowListView, WindowSlot, button_face};
 
-/// How long a launch from a slot waits for its window before the slot stops
-/// showing it as starting.
+/// How long a launch from a slot shows as starting while its window is awaited.
 pub(super) const STARTING_WAIT: Duration = Duration::from_secs(15);
 
 impl AppState {
@@ -229,6 +228,7 @@ impl AppState {
             windows: entries.len(),
             active: in_front.is_some() && !surface_in_front,
             attention: entries.iter().any(|entry| entry.attention),
+            watched: entries.iter().any(|entry| self.is_watched(entry.bits())),
             hung: entries.len() == 1 && entries[0].reading.flags.hung,
             starting: entries.is_empty()
                 && self
