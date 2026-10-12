@@ -6,7 +6,8 @@
 // -- Crate Imports --
 use super::axis_rect::AxisRect;
 use super::layout::{ContainerKind, LayoutModule, WidgetPath, Zone};
-use super::metrics::{CrossFrame, GROUP_GAP, GROUP_PLATE_REACH, SEPARATOR_LENGTH, footprint};
+use super::media_fit::{MediaFit, media_main};
+use super::metrics::{CrossFrame, GROUP_GAP, GROUP_PLATE_REACH, ISLAND_GAP, SEPARATOR_LENGTH, footprint};
 use super::spec::{BarSpec, ModuleKind, Orientation};
 
 /// What one placement try works from: the bar, its cross frame and size, and
@@ -23,6 +24,11 @@ pub(super) struct PlanContext<'plan> {
     pub(super) drop_telemetry: bool,
     /// The world clocks are left out to make room, after telemetry.
     pub(super) drop_world: bool,
+    /// How much of the media controls shows; `None` when they take no room.
+    pub(super) media: Option<MediaFit>,
+    /// The room the window list keeps for one button and its "+N" tile;
+    /// zero when it has nothing to show.
+    pub(super) floor: f32,
 }
 
 impl PlanContext<'_> {
@@ -61,6 +67,8 @@ pub(super) struct Plan {
     /// Where the Start zone's content ends and the End zone's begins.
     pub(super) start_end: f32,
     pub(super) end_start: f32,
+    /// The line the media controls' progress runs on, in axis terms.
+    pub(super) progress_line: Option<AxisRect>,
 }
 
 impl Plan {
@@ -77,6 +85,7 @@ impl Plan {
             compact,
             drop_telemetry,
             drop_world,
+            ..
         } = *context;
         let mut plan = Plan {
             containers: Vec::new(),
@@ -84,6 +93,7 @@ impl Plan {
             elements: Vec::new(),
             start_end: 0.0,
             end_start: length,
+            progress_line: None,
         };
         let items = |zone: Zone, modules: &[LayoutModule]| -> Vec<Item> {
             modules
@@ -206,9 +216,27 @@ impl Plan {
             .push((main, element_cross + frame.element_cross / 2.0, length));
     }
 
-    /// Whether the Start zone and the End zone keep at least a group gap apart.
-    pub(super) fn fits(&self) -> bool {
-        self.start_end + GROUP_GAP <= self.end_start
+    /// Whether the Start zone and the End zone keep at least a group gap
+    /// apart, with the window list's floor and the media controls between
+    /// them when they take room.
+    pub(super) fn fits(&self, context: &PlanContext<'_>) -> bool {
+        let spec = context.spec;
+        let padding = context.frame.island_padding.max(4.0);
+        let (list_margin, separation, media_padding) = if spec.is_islands() {
+            (ISLAND_GAP + padding, ISLAND_GAP, context.frame.island_padding * 2.0)
+        } else {
+            (GROUP_GAP, GROUP_GAP, 0.0)
+        };
+        let list = if context.floor > 0.0 { list_margin * 2.0 + context.floor } else { 0.0 };
+        let media = context.media.map_or(0.0, |fit| media_main(spec, fit) + media_padding + separation);
+        let between = if list == 0.0 && media == 0.0 {
+            GROUP_GAP
+        } else if list == 0.0 {
+            separation + media
+        } else {
+            list + media
+        };
+        self.start_end + between <= self.end_start
     }
 }
 

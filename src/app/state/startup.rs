@@ -64,7 +64,7 @@ impl AppState {
             bars.push(BarInstance::new(
                 &render_device,
                 &known[bar.screen_index],
-                BarSpec::from_effective(bar, &settings.effective.look),
+                BarSpec::from_effective(bar, &settings.effective),
                 language.catalog,
             )?);
         }
@@ -101,6 +101,7 @@ impl AppState {
             hives: HiveState::default(),
             flyout,
             status_flyout,
+            status: super::status::StatusSide::new(),
             calendar: super::calendar::CalendarState::new(),
             watches: Vec::new(),
             settings_app: SettingsApp::default(),

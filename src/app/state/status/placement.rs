@@ -4,7 +4,8 @@
 //! it is centred on the element; beside a vertical bar its start lines up
 //! with the element's, or its end with the element's end when it would run
 //! off the screen. The window adds the shadow's margin on every side but a
-//! docked bar's, and stays inside the work area.
+//! docked bar's, and stays inside the work area. The volume popup stands
+//! off the bar's inner side, centred on the volume's glyph.
 
 // -- Crate Imports --
 use crate::config::DockEdge;
@@ -79,13 +80,30 @@ pub(super) fn panel_placement(
     }
 }
 
+/// Where the popup of `size` stands by `anchor` on a bar docked on `edge`:
+/// off the bar's inner side, centred on the anchor along the bar.
+pub(super) fn volume_chip_placement(edge: DockEdge, bar: ScreenRectangle, anchor: ScreenRectangle, (width, height): (i32, i32), off: i32) -> ScreenRectangle {
+    let (left, top) = match edge {
+        DockEdge::Bottom => ((anchor.left + anchor.right - width) / 2, bar.top - off - height),
+        DockEdge::Top => ((anchor.left + anchor.right - width) / 2, bar.bottom + off),
+        DockEdge::Left => (bar.right + off, (anchor.top + anchor.bottom - height) / 2),
+        DockEdge::Right => (bar.left - off - width, (anchor.top + anchor.bottom - height) / 2),
+    };
+    ScreenRectangle {
+        left,
+        top,
+        right: left + width,
+        bottom: top + height,
+    }
+}
+
 // #########
 // # Tests #
 // #########
 
 #[cfg(test)]
 mod tests {
-    use super::{Margins, panel_placement};
+    use super::{Margins, panel_placement, volume_chip_placement};
     use crate::config::DockEdge;
     use crate::platform::ScreenRectangle;
 
@@ -149,5 +167,19 @@ mod tests {
         let placed = panel_placement(DockEdge::Left, side, fits_exactly, (336, 404), flush_left, work);
         assert_eq!(placed.window.top + 8, 668, "a panel that just fits keeps to the start");
         assert_eq!(placed.window.bottom, 1080);
+    }
+
+    #[test]
+    fn the_popup_stands_off_the_bar_centred_on_its_anchor() {
+        let bar = rectangle(0, 1032, 1920, 1080);
+        let glyph = rectangle(1700, 1046, 1720, 1066);
+        assert_eq!(volume_chip_placement(DockEdge::Bottom, bar, glyph, (36, 28), 8), rectangle(1692, 996, 1728, 1024));
+        let top = rectangle(0, 0, 1920, 48);
+        assert_eq!(volume_chip_placement(DockEdge::Top, top, glyph, (36, 28), 8).top, 56);
+        let left = rectangle(0, 0, 56, 1080);
+        let side_glyph = rectangle(18, 900, 38, 920);
+        assert_eq!(volume_chip_placement(DockEdge::Left, left, side_glyph, (36, 28), 8), rectangle(64, 896, 100, 924));
+        let right = rectangle(1864, 0, 1920, 1080);
+        assert_eq!(volume_chip_placement(DockEdge::Right, right, side_glyph, (36, 28), 8).right, 1856);
     }
 }

@@ -48,6 +48,7 @@ impl SettingsView {
             RowId::WorldClocks => self.draw_world_clocks(context, palette, bounds)?,
             RowId::WorldPlace => self.draw_place_field(context, palette, bounds, disabled)?,
             RowId::OnTheBar => self.draw_on_the_bar(context, palette, bounds, disabled)?,
+            RowId::HiddenPlayers => self.draw_hidden_players(context, palette, bounds, disabled)?,
             _ => {}
         }
         Ok(true)

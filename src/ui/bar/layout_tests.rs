@@ -23,7 +23,7 @@ pub(super) const THICKNESSES: [f32; 3] = [48.0, 40.0, 32.0];
 pub(super) const WIDTHS: [BarWidth; 2] = [BarWidth::Slim, BarWidth::Wide];
 pub(super) const TOLERANCE: f32 = 1e-3;
 
-pub(super) fn spec(
+pub(in crate::ui) fn spec(
     edge: DockEdge,
     form: BarForm,
     aesthetic: BarStyle,
@@ -39,6 +39,7 @@ pub(super) fn spec(
         details: Details::ALL,
         clock_seconds: false,
         lineup: crate::config::BarLineup::home(crate::config::BarModules::of(&crate::config::BarModule::ALL)),
+        media_titles: true,
     }
 }
 

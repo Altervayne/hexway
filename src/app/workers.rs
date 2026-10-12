@@ -16,7 +16,8 @@ use std::time::Duration;
 use super::request_worker::STOP_DEADLINE;
 use super::settings_writer::SettingsWriter;
 use super::state::{
-    AgendaWorker, AppsWorker, Arranger, ImageryWorker, Launcher, SetupIoWorker, WindowFactsWorker,
+    AgendaWorker, AppsWorker, Arranger, ImageryWorker, Launcher, MediaWorker, SetupIoWorker,
+    SoundWorker, WindowFactsWorker,
 };
 use crate::platform::FolderWatcher;
 
@@ -127,6 +128,9 @@ pub struct WorkerSupervisor {
     pub agenda: Option<AgendaWorker>,
     /// The calendar files' folders, watched while a bar names the next event.
     pub agenda_watch: Vec<(PathBuf, FolderWatcher)>,
+    /// Core Audio and the media sessions, while a bar shows them.
+    pub sound: Option<SoundWorker>,
+    pub media: Option<MediaWorker>,
 }
 
 impl WorkerSupervisor {
@@ -143,6 +147,8 @@ impl WorkerSupervisor {
             setup_io: None,
             agenda: None,
             agenda_watch: Vec::new(),
+            sound: None,
+            media: None,
         }
     }
 }
@@ -175,6 +181,12 @@ impl Drop for WorkerSupervisor {
         if let Some(agenda) = &self.agenda {
             agenda.worker.signal_stop();
         }
+        if let Some(sound) = &self.sound {
+            sound.signal_stop();
+        }
+        if let Some(media) = &self.media {
+            media.signal_stop();
+        }
         if let Some(launcher) = &mut self.launcher {
             launcher.worker.finish_by(deadline);
         }
@@ -195,6 +207,12 @@ impl Drop for WorkerSupervisor {
         }
         if let Some(agenda) = &mut self.agenda {
             agenda.worker.finish_by(deadline);
+        }
+        if let Some(sound) = &mut self.sound {
+            sound.finish_by(deadline);
+        }
+        if let Some(media) = &mut self.media {
+            media.finish_by(deadline);
         }
     }
 }

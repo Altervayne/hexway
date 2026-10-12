@@ -10,7 +10,7 @@ use std::rc::Rc;
 // -- Crate Imports --
 use super::calendar_tests::{ICS, agenda_of, date, feed, panel, read_over, titles};
 use super::feed::AgendaFeed;
-use super::input::PanelKey;
+use crate::ui::status::panel_input::PanelKey;
 use super::{Target, View};
 use crate::calendar::{CivilDate, Weekday, Window};
 use crate::locale::Catalog;
@@ -173,7 +173,7 @@ fn a_selection_near_the_month_shown_is_read_with_it() {
     let window = Window::around(date(10, 5)).expect("a window");
     assert!(window.contains(panel.days[0]) && !window.contains(panel.days[41]), "a grid half read");
     assert!(panel.wanted_range().is_some(), "half read is not read");
-    panel.on_key(PanelKey::PageDown);
+    panel.step(1);
     assert_eq!(panel.selected, chosen, "near enough: it stays");
     let range = panel.wanted_range().expect("a range to read");
     assert!(range.contains(chosen) && range.contains(panel.days[41]));
@@ -181,4 +181,21 @@ fn a_selection_near_the_month_shown_is_read_with_it() {
         panic!("the focus is on a day");
     };
     assert_eq!(panel.days[cell], CivilDate::new(2027, 12, 1).expect("a day"), "off the grid: on the 1st");
+}
+
+#[test]
+fn page_keys_move_the_selection_a_month_keeping_its_day_number_held_to_the_month() {
+    // 31 October 2026, then the shorter November, then back.
+    let mut panel = moved(&[(PanelKey::Down, 3), (PanelKey::Right, 5)]);
+    let last = CivilDate::new(2026, 10, 31).expect("a day");
+    assert_eq!(panel.selected, last);
+    panel.on_key(PanelKey::PageDown);
+    assert_eq!(panel.selected, CivilDate::new(2026, 11, 30).expect("a day"), "held to the month's last");
+    assert_eq!(panel.shown, (2026, 11), "the grid shows the day the agenda names");
+    panel.on_key(PanelKey::PageUp);
+    assert_eq!(panel.selected, CivilDate::new(2026, 10, 30).expect("a day"), "the day number held, not the old one");
+    for _ in 0..14 {
+        panel.on_key(PanelKey::PageUp);
+    }
+    assert_eq!(panel.shown, (panel.selected.year, panel.selected.month), "never a day from another month");
 }

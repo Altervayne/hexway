@@ -143,7 +143,11 @@ pub(super) fn footprint(kind: ModuleKind, spec: &BarSpec, compact: bool) -> Opti
         ModuleKind::Clock if spec.is_wide() => 64.0,
         ModuleKind::Clock => 52.0,
         ModuleKind::WorldClocks(count) => f32::from(count) * world_clock_main(spec),
-        ModuleKind::WindowList | ModuleKind::Media | ModuleKind::QuickSettings => return None,
+        // The volume's glyph on its plate.
+        ModuleKind::QuickSettings if horizontal => 40.0,
+        ModuleKind::QuickSettings => 28.0,
+        // The media controls sit in the centre zone, at the ladder's length.
+        ModuleKind::WindowList | ModuleKind::Media => return None,
     };
     Some(main)
 }

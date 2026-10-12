@@ -131,7 +131,7 @@ pub use handover::{BEFORE_HANDOVER, HandoverRefusal, dated_name, numbered_name};
 pub use handover::{left_behind, plan_handover, same_settings, same_start};
 pub use state_file::{NOTICE_NEW_SCREEN, StateFile, default_state_path, load_state, save_dismissed};
 pub use status::{
-    CALENDAR_FILE_SLOTS, CalendarPath, WORLD_CLOCK_SLOTS, WorldClock, calendar_file_name,
+    CALENDAR_FILE_SLOTS, CalendarPath, MOST_HIDDEN_PLAYERS, MediaLinger, WORLD_CLOCK_SLOTS, WorldClock, calendar_file_name,
     calendar_paths, hexway_folders,
 };
 pub use trust::{TrustFile, default_trust_path, load_trust, save_trust};

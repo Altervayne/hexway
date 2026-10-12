@@ -4,14 +4,16 @@
 //! the window list changes nothing on screen. A part notch from a smooth
 //! wheel or a touchpad waits for the rest of its notch while the pointer
 //! stays over the same element; a middle click is a press and a release on
-//! the same element. Neither starts anything on its own: what a status
-//! element does with a whole notch or a click is the element's.
+//! the same element. Each whole notch and each click is handed up with the
+//! place the volume popup stands by: the volume's glyph in the cluster, the
+//! media controls themselves.
 
 // -- Crate Imports --
 use super::Bar;
 use super::layout::WidgetPath;
 use super::spec::ModuleKind;
-use crate::render::LogicalPoint;
+use crate::render::{LogicalPoint, LogicalRect};
+use crate::ui::widgets::volume_glyph_rect;
 
 /// One wheel notch, as Windows counts the wheel.
 const NOTCH: i32 = 120;
@@ -25,6 +27,15 @@ pub enum StatusPointer {
     MiddleReleased { position: LogicalPoint },
 }
 
+/// What a status element was asked to do with the volume, and the rect, in
+/// bar DIPs, the volume popup stands by.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum StatusGesture {
+    /// Whole notches, positive away from the person.
+    Notches { notches: i32, anchor: LogicalRect },
+    MiddleClick { anchor: LogicalRect },
+}
+
 /// What the wheel and the middle button left on a status element.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) struct StatusHold {
@@ -36,23 +47,56 @@ pub(super) struct StatusHold {
 }
 
 impl Bar {
-    /// Fold the wheel or the middle button into the status element under it.
-    pub fn on_status_pointer(&mut self, event: StatusPointer) {
+    /// Fold the wheel or the middle button into the status element under it,
+    /// and hand up what it makes: whole notches, or a middle click.
+    pub fn on_status_pointer(&mut self, event: StatusPointer) -> Option<StatusGesture> {
         match event {
             StatusPointer::Wheel { position, delta } => {
+                let mut notches = 0;
                 self.status_hold.wheel = self.status_at(position).map(|path| {
                     let rest = match self.status_hold.wheel {
                         Some((last, rest)) if last == path => rest,
                         _ => 0,
                     };
-                    (path, rest.saturating_add(delta) % NOTCH)
+                    let total = rest.saturating_add(delta);
+                    notches = total / NOTCH;
+                    (path, total % NOTCH)
                 });
+                let path = self.status_hold.wheel.map(|(path, _)| path)?;
+                (notches != 0).then(|| StatusGesture::Notches {
+                    notches,
+                    anchor: self.volume_anchor(path),
+                })
             }
             StatusPointer::MiddlePressed { position } => {
                 self.status_hold.middle = self.status_at(position);
+                None
             }
-            StatusPointer::MiddleReleased { .. } => self.status_hold.middle = None,
+            StatusPointer::MiddleReleased { position } => {
+                let pressed = self.status_hold.middle.take()?;
+                (self.status_at(position) == Some(pressed)).then(|| StatusGesture::MiddleClick {
+                    anchor: self.volume_anchor(pressed),
+                })
+            }
         }
+    }
+
+    /// The rect the volume popup stands by for the element at `path`.
+    fn volume_anchor(&self, path: WidgetPath) -> LogicalRect {
+        let element = self.layout.elements.iter().find(|element| element.path == path);
+        match element {
+            Some(element) if element.kind == ModuleKind::QuickSettings => {
+                volume_glyph_rect(element.visual, self.spec.is_wide())
+            }
+            Some(element) => element.visual,
+            None => LogicalRect::default(),
+        }
+    }
+
+    /// Which status element is under `position`, from the last frame.
+    pub fn status_kind_at(&self, position: LogicalPoint) -> Option<ModuleKind> {
+        let path = self.status_at(position)?;
+        self.layout.elements.iter().find(|element| element.path == path).map(|element| element.kind)
     }
 
     /// The status element whose hit area holds `position`, from the last
@@ -126,10 +170,20 @@ mod tests {
             delta: 90,
         });
         assert_eq!(bar.status_hold.wheel, None, "off the element nothing is kept");
+        let wheel = bar.on_status_pointer(StatusPointer::Wheel {
+            position: at(130.0),
+            delta: 300,
+        });
+        assert!(matches!(wheel, Some(super::StatusGesture::Notches { notches: 2, .. })));
+        assert_eq!(bar.status_hold.wheel.map(|(_, rest)| rest), Some(60));
         bar.on_status_pointer(StatusPointer::MiddlePressed { position: at(150.0) });
         assert!(bar.status_hold.middle.is_some());
-        bar.on_status_pointer(StatusPointer::MiddleReleased { position: at(150.0) });
+        let click = bar.on_status_pointer(StatusPointer::MiddleReleased { position: at(150.0) });
+        assert!(matches!(click, Some(super::StatusGesture::MiddleClick { .. })));
         assert!(bar.status_hold.middle.is_none());
+        bar.on_status_pointer(StatusPointer::MiddlePressed { position: at(150.0) });
+        let elsewhere = bar.on_status_pointer(StatusPointer::MiddleReleased { position: at(20.0) });
+        assert_eq!(elsewhere, None, "a release off the element is no click");
     }
 
     #[test]

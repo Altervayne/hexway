@@ -1,14 +1,16 @@
-//! The widget set: the Start button, telemetry, the world clocks and the
-//! clock.
+//! The widget set: the Start button, telemetry, the status cluster, the
+//! media controls, the world clocks and the clock.
 
 // Submodules.
 mod clock;
 #[cfg(test)]
 mod clock_budget_tests;
 mod clock_text;
+mod media;
 mod rate_format;
 mod start_button;
 mod start_picture;
+mod status_cluster;
 mod telemetry;
 mod telemetry_slot;
 mod telemetry_vertical;
@@ -26,3 +28,9 @@ pub(in crate::ui) use start_picture::{container as start_container, draw_start_p
 pub(super) use telemetry::{Telemetry, TelemetryCells};
 pub(super) use world_clock::WorldClocks;
 pub use world_clock::WorldReading;
+pub use media::MediaPart;
+pub(in crate::ui) use media::art_key;
+pub(in crate::ui) use media::{
+    MediaChip, MediaChipState, button_plate, chip_parts, draw_art, draw_progress, fill_length, fill_moved,
+};
+pub(in crate::ui) use status_cluster::{ClusterSound, StatusCluster, volume_glyph_rect};

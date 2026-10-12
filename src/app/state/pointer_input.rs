@@ -66,9 +66,12 @@ impl AppState {
                 },
                 MouseEvent::Wheel { position, delta, .. } => {
                     let position = local(position);
-                    bar_instance
+                    let gesture = bar_instance
                         .bar
                         .on_status_pointer(StatusPointer::Wheel { position, delta });
+                    if let Some(gesture) = gesture {
+                        self.on_status_gesture(window, gesture);
+                    }
                     return;
                 }
                 MouseEvent::Pressed { .. } | MouseEvent::Released { .. } => return,
@@ -102,7 +105,7 @@ impl AppState {
         }
 
         if outcome.pressed {
-            let kind = outcome.pressed_calendar.then_some(StatusKind::Calendar);
+            let kind = outcome.pressed_opens.and_then(StatusKind::of_action);
             self.status_press(window, kind);
         }
         if let MouseEvent::Released {
@@ -110,7 +113,7 @@ impl AppState {
             ..
         } = event
         {
-            let clicked = (outcome.action == WidgetAction::OpenCalendar).then_some(StatusKind::Calendar);
+            let clicked = StatusKind::of_action(outcome.action);
             if self.status_release(window, clicked, outcome.anchor) {
                 return;
             }
@@ -149,6 +152,7 @@ impl AppState {
             {
                 self.hide_start_now();
             }
+            WidgetAction::Media(part) => self.on_media_button(window, part),
             WidgetAction::OpenStart => {
                 if self.start.visible {
                     self.hide_start_now();

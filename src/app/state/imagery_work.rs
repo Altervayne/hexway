@@ -1,7 +1,8 @@
 //! The imagery worker, started with the application, and what it does off
 //! the UI thread: a shell icon at an exact
 //! size, another app's window's own icon (asking the window, under a short
-//! timeout), a tile's own picture decoded for the exact box it fills, and a
+//! timeout), a tile's own picture decoded for the exact box it fills, a media
+//! session's art decoded from memory for its box, and a
 //! picked picture imported into the images folder (caps checked, shrunk,
 //! encoded as PNG, then written once under its content name). Only a stored
 //! picture's bare name is ever turned into a path, and only inside the images
@@ -18,7 +19,7 @@ use crate::app::request_worker::{OutcomeQueue, RequestWorker, ServeOrder, outcom
 use crate::error::Error;
 use crate::config::{image_file, store_image};
 use crate::platform::{
-    ForeignWindow, IconPass, IconResult, IconSource, PictureFit, SystemEvent, decode_picture,
+    ForeignWindow, IconPass, IconResult, IconSource, PictureFit, SystemEvent, decode_art, decode_picture,
     import_picture, shell_icon, window_icon,
 };
 use crate::ui::copy::Phrase;
@@ -67,6 +68,11 @@ pub(in crate::app) enum ImageryWork {
         size: (u32, u32),
         fit: PictureFit,
     },
+    /// A media session's art, from its bytes, for a square box of `pixels`.
+    Art {
+        bytes: std::sync::Arc<[u8]>,
+        pixels: u32,
+    },
     /// A picked file, to store no larger than `longest_side`.
     Import {
         path: PathBuf,
@@ -110,6 +116,10 @@ pub(in crate::app) fn serve(job: ImageryJob, _: &AtomicBool) -> ImageryOutcome {
                 Err(_) => IconResult::Unavailable,
             })
         }
+        ImageryWork::Art { bytes, pixels } => ImageryResult::Pixels(match decode_art(bytes, (*pixels, *pixels)) {
+            Ok(pixels) => IconResult::Pixels(pixels),
+            Err(_) => IconResult::Unavailable,
+        }),
         ImageryWork::Import {
             path,
             folder,

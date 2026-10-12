@@ -2,68 +2,19 @@
 //! press and a release on the same target; the wheel stepping months over the
 //! grid and scrolling the agenda over it; and the keys while the panel holds
 //! the focus: arrows move the selected day (crossing into another month
-//! turns the grid), Page Up and Page Down turn months, Home goes back to
-//! today, Tab walks the targets, Enter or Space presses one, Esc closes.
+//! turns the grid), Page Up and Page Down move it a month, keeping its day
+//! number held to the month's last, Home goes back to today, Tab walks the
+//! targets, Enter or Space presses one, Esc closes.
 
 // -- Crate Imports --
 use super::geometry::ROW;
 use super::{CalendarPanel, Target, View};
+use crate::ui::status::panel_input::{PanelAction, PanelKey, PanelOutcome, PanelPointer};
 use crate::calendar::{CivilDate, month_grid, month_step};
 use crate::render::{LogicalPoint, LogicalSize};
 
 /// One wheel notch, as Windows counts the wheel.
 const NOTCH: i32 = 120;
-
-/// A pointer event in the panel window's DIPs; the wheel's `delta` is
-/// positive away from the person.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum PanelPointer {
-    Moved(LogicalPoint),
-    Exited,
-    Pressed(LogicalPoint),
-    Released(LogicalPoint),
-    Wheel { position: LogicalPoint, delta: i32 },
-}
-
-/// A key the panel answers.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PanelKey {
-    Left,
-    Right,
-    Up,
-    Down,
-    PageUp,
-    PageDown,
-    Home,
-    Enter,
-    Space,
-    Tab { back: bool },
-    Escape,
-}
-
-/// What the panel asks of the application.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PanelAction {
-    /// Close, and open Hexway's settings on the calendar files.
-    OpenCalendarSettings,
-}
-
-/// The result of one input.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct PanelOutcome {
-    pub redraw: bool,
-    pub dismiss: bool,
-    pub action: Option<PanelAction>,
-}
-
-impl PanelOutcome {
-    fn redraw(redraw: bool) -> PanelOutcome {
-        PanelOutcome {
-            redraw,
-            ..PanelOutcome::default()
-        }
-    }
-}
 
 impl CalendarPanel {
     /// Fold a pointer event in.
@@ -109,9 +60,10 @@ impl CalendarPanel {
             PanelKey::Right => self.move_selection(1),
             PanelKey::Up => self.move_selection(-7),
             PanelKey::Down => self.move_selection(7),
-            PanelKey::PageUp => self.step(-1),
-            PanelKey::PageDown => self.step(1),
+            PanelKey::PageUp => self.page(-1),
+            PanelKey::PageDown => self.page(1),
             PanelKey::Home => self.back_to_today(),
+            PanelKey::End => {}
             PanelKey::Enter | PanelKey::Space => return self.activate(self.focus),
             PanelKey::Tab { back } => self.focus = self.next_focus(back),
         }
@@ -165,7 +117,7 @@ impl CalendarPanel {
                 return PanelOutcome {
                     redraw: false,
                     dismiss: true,
-                    action: Some(super::PanelAction::OpenCalendarSettings),
+                    action: Some(PanelAction::OpenCalendarSettings),
                 };
             }
         }
@@ -201,7 +153,7 @@ impl CalendarPanel {
 
     /// Turn the grid `steps` months, or years in the year view; at the
     /// years' bound it stays.
-    fn step(&mut self, steps: i32) {
+    pub(super) fn step(&mut self, steps: i32) {
         match self.view {
             View::Year(year) => {
                 // A year whose middle a grid can show has months to pick.
@@ -238,6 +190,18 @@ impl CalendarPanel {
         self.scrolled = false;
         self.refresh();
         self.focus = self.selected_target();
+    }
+
+    /// Move the selection `steps` months, keeping its day number held to
+    /// the month's last; in the year view, turn the years.
+    fn page(&mut self, steps: i32) {
+        if self.view != View::Month {
+            return self.step(steps);
+        }
+        let (year, month) = month_step(self.selected.year, self.selected.month, steps);
+        if let Some(day) = (1..=self.selected.day).rev().find_map(|day| CivilDate::new(year, month, day)) {
+            self.select(day);
+        }
     }
 
     fn move_selection(&mut self, days: i64) {

@@ -7,7 +7,7 @@
 
 // -- Crate Imports --
 use crate::config::{
-    BarForm, BarLineup, BarStyle, BarWidth, Details, DockEdge, EffectiveBar, EffectiveLook,
+    BarForm, BarLineup, BarStyle, BarWidth, Details, DockEdge, EffectiveBar, EffectiveSettings,
     WindowScope,
 };
 use crate::render::SurfaceOpacity;
@@ -35,11 +35,14 @@ pub(super) struct BarSpec {
     pub(super) lineup: BarLineup,
     pub(super) window_scope: WindowScope,
     pub(super) is_main: bool,
+    /// The media controls show the title when there is room.
+    pub(super) media_titles: bool,
 }
 
 impl BarSpec {
-    /// A bar's spec from its own keys and the look every bar shares.
-    pub(super) fn from_effective(bar: &EffectiveBar, look: &EffectiveLook) -> BarSpec {
+    /// A bar's spec from its own keys and what every bar shares.
+    pub(super) fn from_effective(bar: &EffectiveBar, settings: &EffectiveSettings) -> BarSpec {
+        let look = &settings.look;
         BarSpec {
             edge: bar.edge,
             form: bar.form,
@@ -56,6 +59,7 @@ impl BarSpec {
             lineup: bar.lineup,
             window_scope: bar.window_scope,
             is_main: bar.is_main,
+            media_titles: settings.media.titles,
         }
     }
 
@@ -70,6 +74,7 @@ impl BarSpec {
             details: self.details,
             clock_seconds: self.clock_seconds,
             lineup: self.lineup,
+            media_titles: self.media_titles,
         }
     }
 
@@ -140,6 +145,7 @@ mod tests {
             lineup: BarLineup::home(BarModules::of(&BarModule::ALL)),
             window_scope: WindowScope::ThisScreen,
             is_main: true,
+            media_titles: true,
         }
     }
 

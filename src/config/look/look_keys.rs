@@ -19,7 +19,7 @@ use crate::config::hives::HivesLayer;
 use crate::config::screens::{HotkeyScreen, NewScreens};
 use crate::config::windows::WindowListLayer;
 use crate::config::start::HotkeySetting;
-use crate::config::status::{CalendarLayer, WorldClockLayer};
+use crate::config::status::{CalendarLayer, MediaLayer, QuickSettingsLayer, WorldClockLayer};
 
 // ########
 // # Keys #
@@ -100,6 +100,10 @@ pub struct LookLayer {
     pub calendar: CalendarLayer,
     /// The places the world clocks show.
     pub world_clocks: WorldClockLayer,
+    /// The volume's gestures and the per-app mixer.
+    pub quick_settings: QuickSettingsLayer,
+    /// The bar's media controls.
+    pub media: MediaLayer,
     /// How much Hexway animates.
     pub motion: Option<MotionSetting>,
     /// Whether the clock shows seconds.
@@ -150,6 +154,12 @@ impl LookLayer {
             }
             SettingKey::CalendarNextEvent => self.calendar.next_event.is_some(),
             SettingKey::CalendarAgenda => self.calendar.agenda.is_some(),
+            SettingKey::QuickWheel => self.quick_settings.wheel.is_some(),
+            SettingKey::QuickMiddleClick => self.quick_settings.middle_click.is_some(),
+            SettingKey::QuickMixer => self.quick_settings.mixer.is_some(),
+            SettingKey::MediaTitles => self.media.titles.is_some(),
+            SettingKey::MediaLinger => self.media.linger.is_some(),
+            SettingKey::MediaHidden => self.media.hidden_apps.is_some(),
             SettingKey::WorldZone(slot) => {
                 self.world_clocks.zones.get(usize::from(slot)).is_some_and(Option::is_some)
             }

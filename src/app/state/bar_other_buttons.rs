@@ -31,11 +31,12 @@ impl AppState {
             } if button != MouseButton::Left => (button, position, modifiers, false),
             _ => return false,
         };
+        let mut gesture = None;
         let hit = self.bar_for(window).and_then(|bar_instance| {
             let local = bar_instance.surface.to_bar_local(position);
             let hit = bar_instance.bar.window_button_at(local);
             if hit.is_none() && button == MouseButton::Middle {
-                bar_instance.bar.on_status_pointer(if pressed {
+                gesture = bar_instance.bar.on_status_pointer(if pressed {
                     StatusPointer::MiddlePressed { position: local }
                 } else {
                     StatusPointer::MiddleReleased { position: local }
@@ -43,6 +44,9 @@ impl AppState {
             }
             hit
         });
+        if let Some(gesture) = gesture {
+            self.on_status_gesture(window, gesture);
+        }
         if pressed {
             self.windows.other_press = hit.map(|hit| (window, hit, button));
             self.windows.menu_press = (hit.is_none() && button == MouseButton::Right).then_some(window);
@@ -60,7 +64,8 @@ impl AppState {
         if hit.is_none() && button == MouseButton::Right && menu_press == Some(window) {
             let at = self.bar_for(window).map(|bar| bar.surface.to_bar_local(position));
             if let Some(at) = at {
-                self.open_bar_menu(window, at);
+                let status = self.bar_for(window).and_then(|bar| bar.bar.status_kind_at(at));
+                self.open_bar_menu(window, at, status);
             }
             return true;
         }

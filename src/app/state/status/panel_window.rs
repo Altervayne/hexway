@@ -1,0 +1,173 @@
+//! Showing a panel in the status window: the panel takes the window, the
+//! element that opened it shows as open on its bar, and the window is placed
+//! on that bar's inner side with its screen's DPI applied before the first
+//! frame (a move inside a handler loses the nested DPI change), then takes
+//! the foreground so its keys arrive here. A panel shown in place of another
+//! keeps the window and the focus. A window that cannot take the foreground
+//! stays closed: a top-most surface without the focus would swallow clicks
+//! and never hear Esc.
+
+// -- Crate Imports --
+use super::super::AppState;
+use super::StatusKind;
+use super::placement::{Margins, panel_placement};
+use crate::config::DockEdge;
+use crate::platform::{ForeignWindow, PhysicalSize, ScreenRectangle, WindowHandle};
+use crate::render::{Color, DpiScale, MotionScale, Presence};
+use crate::ui::{PANEL_MARGIN, PanelFrame, StartAnchor, StatusPanel};
+
+impl AppState {
+    /// Show `panel`, of `kind`, opened from `bar` at `anchor`; the focus goes
+    /// back to `return_to` when it closes. `in_place` keeps the window and
+    /// the focus a panel already holds.
+    pub(in crate::app::state) fn show_status_panel(
+        &mut self,
+        (bar, kind): (WindowHandle, StatusKind),
+        panel: StatusPanel,
+        anchor: StartAnchor,
+        return_to: Option<ForeignWindow>,
+        in_place: bool,
+    ) {
+        if self.start.visible {
+            self.hide_start_now();
+        }
+        self.close_flyout(false);
+        let previous = self.status_flyout.opened_for.replace((bar, kind));
+        if let Some((previous_bar, previous_kind)) = previous.filter(|opened| *opened != (bar, kind)) {
+            self.mark_panel_open_on(previous_bar, previous_kind, false);
+        }
+        let instance = &mut self.status_flyout;
+        let focused = in_place && instance.panel.as_ref().is_some_and(|held| held.frame().focused);
+        instance.panel = Some(panel);
+        instance.anchor = Some(anchor);
+        if !in_place {
+            instance.return_to = return_to;
+        }
+        instance.toggle.opened((bar, kind));
+        self.show_bar_for_start(bar);
+        let presence = Presence::Rest(1.0);
+        let _ = self.status_flyout.surface.set_presence(presence, MotionScale::Off);
+        self.set_panel_focused(focused);
+        self.place_and_draw_status();
+        if !self.status_flyout.visible {
+            return;
+        }
+        self.mark_panel_open_on(bar, kind, true);
+        self.request_panel_images();
+        if in_place {
+            return;
+        }
+        let instance = &mut self.status_flyout;
+        instance.handle.set_activatable(true);
+        instance.window.show_activated();
+        instance.handle.take_keyboard_focus();
+        if !instance.handle.is_foreground() {
+            self.close_status_flyout(false);
+            eprintln!("hexway: a status panel could not take the focus, so it stays closed");
+            return;
+        }
+        self.set_panel_focused(true);
+        self.place_and_draw_status();
+        self.refresh_window_lists();
+    }
+
+    /// Mark whether the panel holds the focus.
+    fn set_panel_focused(&mut self, focused: bool) {
+        if let Some(panel) = self.status_flyout.panel.as_mut() {
+            panel.set_frame(PanelFrame {
+                focused,
+                ..panel.frame()
+            });
+        }
+    }
+
+    /// Place the status window beside its element and draw it; close it
+    /// when its bar is gone.
+    pub(in crate::app::state) fn place_and_draw_status(&mut self) {
+        let (Some((bar_window, _)), Some(anchor)) = (self.status_flyout.opened_for, self.status_flyout.anchor) else {
+            return;
+        };
+        let Some(bar) = self.bars.iter().find(|bar| bar.handle == bar_window) else {
+            self.close_status_flyout(false);
+            return;
+        };
+        let (dpi, edge, bar_bounds) = (bar.dpi, bar.spec.edge, bar.handle.screen_bounds());
+        let docked = bar.spec.form == crate::config::BarForm::Docked;
+        let work_area = bar.handle.monitor_work_area().unwrap_or(bar.monitor_bounds);
+        let scale = DpiScale::from_dots_per_inch(dpi);
+        let to_screen = |rect: crate::render::LogicalRect| ScreenRectangle {
+            left: bar_bounds.left + scale.logical_to_physical(rect.left),
+            top: bar_bounds.top + scale.logical_to_physical(rect.top),
+            right: bar_bounds.left + scale.logical_to_physical(rect.right),
+            bottom: bar_bounds.top + scale.logical_to_physical(rect.bottom),
+        };
+        let anchor_rect = to_screen(anchor.rect);
+        let measure = self.render_device.text_core().measure_context();
+        let Some(panel) = self.status_flyout.panel.as_mut() else {
+            return;
+        };
+        let focused = panel.frame().focused;
+        let flush = docked.then_some(edge);
+        panel.set_frame(PanelFrame {
+            flush,
+            seam: None,
+            focused,
+        });
+        let most = scale.physical_to_logical(work_area.height()) - 16.0;
+        panel.fit_height(most);
+        panel.fit_text(&|text, style| measure.measure_text(text, style).width);
+        let window_size = panel.size();
+        let margin = |side: DockEdge| {
+            if flush == Some(side) { 0 } else { scale.logical_to_physical(PANEL_MARGIN) }
+        };
+        let margins = Margins {
+            left: margin(DockEdge::Left),
+            top: margin(DockEdge::Top),
+            right: margin(DockEdge::Right),
+            bottom: margin(DockEdge::Bottom),
+        };
+        let panel_size = (
+            scale.logical_to_physical(window_size.width) - margins.left - margins.right,
+            scale.logical_to_physical(window_size.height) - margins.top - margins.bottom,
+        );
+        let placed = panel_placement(edge, anchor_rect, anchor_rect, panel_size, margins, work_area);
+        let seam = placed.seam.filter(|_| docked).map(|seam| scale.physical_to_logical(seam));
+        panel.set_frame(PanelFrame { flush, seam, focused });
+        let window = super::super::chip_place::clear_of_chip(edge, placed.window, self.runs.chip.bounds(), work_area);
+        self.draw_status_at(window, dpi);
+    }
+
+    fn draw_status_at(&mut self, window: ScreenRectangle, dpi: u32) {
+        let palette = self.settings.palette;
+        let instance = &mut self.status_flyout;
+        instance.handle.move_to(window);
+        let physical = PhysicalSize {
+            width: window.width().max(1) as u32,
+            height: window.height().max(1) as u32,
+        };
+        let drawn = instance.surface.resize(physical, dpi).and_then(|()| {
+            let Some(panel) = &instance.panel else {
+                return Ok(());
+            };
+            let mut painter = panel.painter(&palette);
+            let (device, motion) = (&self.render_device, self.motion_scale);
+            instance.surface.draw_with_layers(device, Color::TRANSPARENT, motion, painter.as_mut())
+        });
+        match drawn {
+            Ok(()) => instance.visible = true,
+            Err(error) => self.note_render_failure("status surface draw failed", &error),
+        }
+    }
+
+    /// The bars changed: their world clocks follow, an open panel moves with
+    /// its bar, or closes with it, and the workers follow the modules shown.
+    pub(in crate::app::state) fn after_bars_changed(&mut self) {
+        self.refresh_world_clocks();
+        self.follow_status_modules();
+        self.refresh_bar_status();
+        self.refresh_status_feed();
+        if self.status_flyout.visible {
+            self.place_and_draw_status();
+        }
+    }
+}

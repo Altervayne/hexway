@@ -6,7 +6,7 @@
 use super::section_class::{SettingsSection, classify_settings_section};
 use crate::config::diagnostic::{Diagnostic, DiagnosticKind};
 use crate::config::hives::read_hives_section;
-use crate::config::status::read_calendar_section;
+use crate::config::status::{read_calendar_section, read_media_section, read_quick_settings_section};
 use crate::config::ini::IniDocument;
 use crate::config::look::{
     LayerSource, LookLayer, read_clock_section, read_colors_section, read_look_section,
@@ -53,6 +53,15 @@ pub(super) fn read_view(document: &IniDocument, diagnostics: &mut Vec<Diagnostic
                 &mut look.calendar,
                 diagnostics,
             ),
+            SettingsSection::QuickSettings => read_quick_settings_section(
+                section,
+                LayerSource::SettingsFile,
+                &mut look.quick_settings,
+                diagnostics,
+            ),
+            SettingsSection::Media => {
+                read_media_section(section, LayerSource::SettingsFile, &mut look.media, diagnostics);
+            }
             SettingsSection::Clock => {
                 read_clock_section(section, LayerSource::SettingsFile, &mut look, diagnostics);
             }

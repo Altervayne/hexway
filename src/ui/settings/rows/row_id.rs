@@ -1,0 +1,166 @@
+//! The name of every row of the settings app: what the row table, the
+//! targets, the values and the drawing all refer to a row by.
+
+// -- Crate Imports --
+use super::super::pages::Page;
+use crate::config::{BarModule, Detail};
+
+/// A row of the settings app.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::ui) enum RowId {
+    Preset,
+    Form,
+    BarStyle,
+    StartStyle,
+    Detail(Detail),
+    Accent,
+    CustomAccent,
+    Thickness,
+    Width,
+    Motion,
+    WindowButtons,
+    Grouping,
+    ShowPins,
+    WideExpand,
+    PreviewDelay,
+    ClockSeconds,
+    SampleInterval,
+    OpenStart,
+    EditLayout,
+    LockLayout,
+    Band,
+    StartHotkey,
+    HiveMode,
+    Outlines,
+    MemberTabs,
+    PutBackHotkey,
+    /// A hive's hotkey, by its place in the model's list.
+    HiveHotkey(usize),
+    ConfigFile,
+    Locks,
+    Backups,
+    ResetAll,
+    Folders,
+    WindowsTaskbar,
+    Quit,
+    Language,
+    /// The page's own "Reset ... to defaults" row.
+    ResetPage(Page),
+    ScreenMap,
+    ScreenBar,
+    ScreenEdge,
+    ScreenThickness,
+    ScreenWidth,
+    ScreenForm,
+    ScreenContent,
+    /// A module's switch on a custom bar.
+    ScreenModule(BarModule),
+    ScreenWindows,
+    EdgeEverywhere,
+    NewScreens,
+    NotConnected,
+    ScreenVisibility,
+    RevealDelay,
+    HideDelay,
+    HiddenLook,
+    CorridorOnLine,
+    AttentionReveal,
+    /// Which windows every bar lists, unless a screen chooses its own.
+    WindowScope,
+    IslandsReveal,
+    KeepStatusVisible,
+    HotkeyScreen,
+    Fullscreen,
+    /// The Commands and routines page: a routine or command of the list, by
+    /// its place in it, the two buttons that make one, and a row of the open
+    /// record's editor.
+    EditorItem(usize),
+    NewRoutine,
+    NewCommand,
+    Editor(super::super::editor::EditorRow),
+    /// Get started's own rows, and About's way back to it.
+    Welcome,
+    StartEmpty,
+    OpenScreens,
+    StartWithWindows,
+    WayBack,
+    FinishGetStarted,
+    ShowGetStarted,
+    /// Hand `config.ini` over to Hexway's own settings.
+    Handover,
+    /// Write the setup to a file, and read one in.
+    ExportSetup,
+    ImportSetup,
+    /// The export's review: its parts, what the file would carry, and its
+    /// way on or out.
+    ExportParts,
+    ExportLines,
+    ExportSave,
+    ExportCancel,
+    /// The import's preview: what the file brings and leaves out, how its
+    /// Start pages arrive, and its way on or out.
+    ImportLines,
+    ImportMode,
+    ImportConfirm,
+    ImportCancel,
+    /// Move the pictures nothing uses aside, and put them back.
+    RemoveUnusedPictures,
+    RestorePictures,
+    /// The Quick settings page: the Bar page's way to it, its way back, the
+    /// volume's gestures and mixer, the media controls on the bar, their
+    /// titles and stay, and the players kept off the bar.
+    QuickSettingsPage,
+    QuickSettingsBack,
+    VolumeWheel,
+    MiddleClick,
+    VolumePerApp,
+    MediaControls,
+    MediaTitles,
+    MediaLinger,
+    HiddenPlayers,
+    /// The Start button: Appearance's way to its page, the page's way back,
+    /// how it looks, what it shows, its glyph, letters and picture, where a
+    /// picture filling it sits, and the line under it.
+    StartButtonPage,
+    StartButtonBack,
+    StartButtonCrops,
+    StartButton,
+    StartButtonGlyphs,
+    StartButtonLetters,
+    StartButtonPicture,
+    StartButtonCrop,
+    StartButtonUnderline,
+    /// The colours: Appearance's surfaces and its way to the Colours page,
+    /// that page's rows, and the person's presets by their place.
+    Surfaces,
+    CustomizeColours,
+    ColoursBack,
+    ThemePreview,
+    Seed(super::super::colours::Seed),
+    ThemeChecks,
+    ObjectColours,
+    AddObjectColour,
+    SavePreset,
+    ResetColours,
+    UserPreset(usize),
+    /// The hive editor: the list of hives (or the note when none), and the open hive's rows.
+    NoHives,
+    HiveItem(usize),
+    HiveName,
+    HiveColour,
+    HiveOwnMode,
+    HiveMember(usize),
+    HiveArrangement,
+    HiveSaveArrangement,
+    HiveBringForward,
+    HiveDelete,
+    /// The Calendar page's rows, its way in and back, and the Bar page's order.
+    CalendarPage,
+    CalendarBack,
+    CalendarFiles,
+    Agenda,
+    NextEvent,
+    WorldClocks,
+    WorldPlace,
+    OnTheBar,
+}

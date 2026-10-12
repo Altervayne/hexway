@@ -18,6 +18,7 @@ mod appbar_autohide;
 mod appbar_negotiation;
 mod fullscreen;
 mod argument_quoter;
+mod bounded_wait;
 mod clipboard;
 mod com;
 mod deferred_operation;
@@ -29,6 +30,7 @@ mod foreign;
 mod held_chord;
 mod hotkey;
 mod image_codec;
+mod image_decode;
 mod image_pixels;
 mod input;
 mod input_messages;
@@ -37,6 +39,7 @@ mod installed_apps;
 mod key_decode;
 mod languages;
 mod launch;
+mod media;
 mod message_loop;
 mod metrics;
 mod monitor;
@@ -58,6 +61,7 @@ mod session_end;
 mod shell_change;
 mod shell_icon;
 mod single_instance;
+mod sound;
 mod system_caret;
 mod system_panel;
 mod system_event;
@@ -99,7 +103,8 @@ pub use held_chord::forget_hotkey_chord;
 pub use hotkey::{
     EscapeHotkey, HotkeyError, HotkeyRegistration, probe_hotkey, take_pressed_hotkeys,
 };
-pub use image_codec::{decode_picture, import_picture};
+pub use image_codec::import_picture;
+pub use image_decode::{decode_art, decode_picture};
 pub use image_pixels::ImagePixels;
 pub use input::{
     Key, KeyEvent, KeyModifiers, RawKey, MouseButton, MouseEvent, PhysicalPoint, PointerKind,
@@ -109,6 +114,11 @@ pub use installed_apps::{EnumerationEnd, InstalledApp, enumerate_installed_apps}
 pub use languages::preferred_ui_languages;
 pub use launch::{
     HiddenExit, LaunchOutcome, LaunchRequest, LaunchWindow, launch, launch_hidden_watched,
+};
+#[cfg(test)]
+pub use media::ArtReading;
+pub use media::{
+    MediaAction, MediaReading, MediaSessions, PlaybackState, SessionReading, TimelineReading, system_ticks,
 };
 pub use message_loop::{CloseSource, WindowEventHandler, request_exit, run_message_loop};
 pub use metrics::{
@@ -128,6 +138,9 @@ pub use session_end::set_session_end_action;
 pub use shell_change::ShellChangeRegistration;
 pub use shell_icon::{IconPass, IconResult, IconSource, shell_icon};
 pub use single_instance::{finish_starting, hand_over_to_running_hexway};
+pub use sound::{
+    AudioDevices, AudioMixer, AudioOutput, MixerReading, Nudge, OutputFault, OutputKind, OutputReading,
+};
 pub use system_event::SystemEvent;
 pub use system_panel::{SystemPanel, open_system_panel};
 pub use time_zone::WindowsZones;
@@ -137,7 +150,7 @@ pub use window_frame::{CaptionButton, CaptionHitMap};
 pub use window_roles::{
     create_bar_window, create_chip_window, create_drag_window, create_flyout_window,
     create_host_window, create_outline_window, create_popup_window, create_settings_window,
-    create_shadow_window, create_status_window,
+    create_shadow_window, create_status_window, create_volume_window,
 };
 pub use worker_wakeup::{WakeupPostError, WorkerMessage, WorkerPoster};
 

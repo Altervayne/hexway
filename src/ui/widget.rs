@@ -6,6 +6,7 @@
 // -- Crate Imports --
 use crate::render::{Error as RenderError, RenderContext};
 use crate::ui::bar::WidgetFrame;
+use crate::ui::widgets::MediaPart;
 
 // ################
 // # Widget state #
@@ -40,6 +41,13 @@ pub enum WidgetAction {
     OpenStart,
     /// Open the calendar. The bar's clock reports this: it opens against it.
     OpenCalendar,
+    /// Open the quick settings panel, from the status cluster.
+    OpenQuickSettings,
+    /// Open the media panel, from the media controls' title area.
+    OpenMedia,
+    /// A media button on the bar: act on Windows' current session, with no
+    /// panel and no focus.
+    Media(MediaPart),
 }
 
 // ################

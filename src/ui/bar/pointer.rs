@@ -12,7 +12,7 @@ use super::window_list_bar::WindowButtonHit;
 use crate::config::DockEdge;
 use crate::render::{LogicalPoint, LogicalRect};
 use crate::ui::widget::{QuickAction, WidgetAction};
-use crate::ui::widgets::mark_center;
+use crate::ui::widgets::{MediaPart, mark_center};
 
 /// How far Start stands off an island it opens from.
 const START_ISLAND_GAP: f32 = 8.0;
@@ -51,8 +51,9 @@ pub struct InputOutcome {
     pub pressed: bool,
     /// The press landed on an element whose click opens Start.
     pub pressed_start_toggle: bool,
-    /// The press landed on an element whose click opens the calendar.
-    pub pressed_calendar: bool,
+    /// The press landed on an element whose click opens a status panel:
+    /// the action that opens it.
+    pub pressed_opens: Option<WidgetAction>,
     /// A left press went down on a window button.
     pub window_press: Option<WindowButtonHit>,
     /// A left press and release on the same window button: a click on it. A
@@ -86,6 +87,12 @@ impl Bar {
     /// for only when hover or press changed.
     pub fn on_mouse(&mut self, event: PointerEvent) -> InputOutcome {
         let previous = self.interaction;
+        let event_position = match event {
+            PointerEvent::Moved { position } | PointerEvent::Pressed { position } | PointerEvent::Released { position } => {
+                Some(position)
+            }
+            PointerEvent::Exited => None,
+        };
         let was_returning = self.drag.returning;
         let mut outcome = InputOutcome {
             needs_redraw: false,
@@ -93,7 +100,7 @@ impl Bar {
             anchor: None,
             pressed: false,
             pressed_start_toggle: false,
-            pressed_calendar: false,
+            pressed_opens: None,
             window_press: None,
             window_click: None,
             reorder: None,
@@ -123,7 +130,12 @@ impl Bar {
                 outcome.pressed = true;
                 let click = hit.and_then(|path| self.widget_at(path)).map(|widget| widget.on_click());
                 outcome.pressed_start_toggle = click == Some(WidgetAction::OpenStart);
-                outcome.pressed_calendar = click == Some(WidgetAction::OpenCalendar);
+                let media_part = if self.is_media_path(hit) { self.press_media_part(position) } else { None };
+                outcome.pressed_opens = match click {
+                    Some(WidgetAction::OpenCalendar | WidgetAction::OpenQuickSettings) => click,
+                    Some(WidgetAction::OpenMedia) => (media_part == Some(MediaPart::Title)).then_some(WidgetAction::OpenMedia),
+                    _ => None,
+                };
                 outcome.window_press = hit.and_then(|path| self.window_hit(path));
                 if let Some(WindowButtonHit::Slot(key)) = outcome.window_press {
                     self.drag_press(key, position);
@@ -152,6 +164,9 @@ impl Bar {
                         outcome.action = widget.on_click();
                         outcome.anchor = self.start_anchor(path);
                     }
+                    if self.is_media_path(Some(path)) {
+                        outcome.action = self.release_media_part(position).unwrap_or(WidgetAction::None);
+                    }
                     outcome.window_click = self.window_hit(path).map(|hit| self.expand_hit(hit, position));
                 }
                 self.interaction.hovered = hit;
@@ -162,9 +177,15 @@ impl Bar {
             .interaction
             .hovered
             .is_some_and(|path| self.is_window_path(path));
-        let reflowed = self.window_list.set_frozen(over_list);
+        let reflowed = self.window_list.set_frozen(over_list) | self.land_pending_media();
+        let hovered_media = self.is_media_path(self.interaction.hovered);
+        let media_hover = match event_position {
+            Some(position) if hovered_media => self.hover_media_part(Some(position)),
+            _ => self.hover_media_part(None),
+        };
         outcome.flying_home = self.drag.returning && !was_returning;
         outcome.needs_redraw = reflowed
+            || media_hover
             || dragged
             || self.interaction.hovered != previous.hovered
             || self.interaction.pressed != previous.pressed;

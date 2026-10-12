@@ -255,6 +255,7 @@ mod tests {
             details: Details::NONE,
             clock_seconds: false,
             lineup: crate::config::BarLineup::home(crate::config::BarModules::of(&crate::config::BarModule::ALL)),
+            media_titles: true,
         }
     }
 

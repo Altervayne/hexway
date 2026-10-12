@@ -257,6 +257,7 @@ mod tests {
             details: Details::default(),
             clock_seconds: false,
             lineup: BarLineup::default(),
+            media_titles: true,
         }
     }
 

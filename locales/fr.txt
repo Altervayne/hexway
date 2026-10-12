@@ -2148,3 +2148,88 @@ calendar_page = Calendrier...
 [settings.calendar]
 left_out[one] = {count} événement illisible
 left_out[other] = {count} événements illisibles
+
+[status]
+muted = Son coupé
+no_output = Aucune sortie audio
+chip_no_output = Aucune sortie
+opens_sound = Ouvre les paramètres du son
+output_unnamed = Sortie audio
+system_sounds = Sons système
+runs_as_administrator = S'exécute en tant qu'administrateur
+sound_settings = Paramètres du son
+volume_mixer = Mélangeur de volume
+
+[media]
+playing = En lecture
+paused = En pause
+live = En direct
+nothing_playing = Aucune lecture en cours
+other_players = Autres lecteurs
+unnamed_player = Lecteur multimédia
+go_to = Aller à {app}
+hide_on_bar = Masquer {app} sur la barre
+hidden_full = 64 lecteurs masqués au plus.
+
+[settings.page]
+quick_settings = Paramètres rapides
+
+[settings.group]
+quick_settings = Paramètres rapides
+quick_settings_back = Barre
+sound = Son
+media = Contrôles multimédias
+
+[settings.row]
+quick_settings_page.label = Paramètres rapides et multimédia
+quick_settings_page.help = La molette et le clic central sur le volume, le volume par application, et les contrôles multimédias sur la barre.
+quick_settings_page.keywords = paramètres rapides volume son molette couper mélangeur multimédia musique lecteur contrôles
+quick_settings_back.label = Retour à Barre
+quick_settings_back.help = La liste des fenêtres, l'horloge et l'ordre de la fin de la barre.
+quick_settings_back.keywords = barre retour
+volume_wheel.label = La molette règle le volume
+volume_wheel.help = Faites défiler sur les icônes des paramètres rapides ou les contrôles multimédias ; chaque cran ajoute ou retire 2. Si le défilement des fenêtres inactives est désactivé dans Windows, la molette agit sur votre application.
+volume_wheel.keywords = molette défiler volume son plus fort moins fort cran
+volume_wheel.step = molette sur le volume
+middle_click.label = Le clic central coupe le son
+middle_click.help = Un clic central sur les icônes des paramètres rapides ou les contrôles multimédias coupe le son, un autre le rétablit.
+middle_click.keywords = clic central couper rétablir son molette bouton
+middle_click.step = clic central sur le volume
+volume_per_app.label = Volume par application dans le panneau
+volume_per_app.help = Un niveau pour chaque application qui joue ou a joué dans la dernière minute, et pour les sons de Windows.
+volume_per_app.keywords = volume par application mélangeur son session niveau
+volume_per_app.step = volume par application
+media_controls.label = Contrôles multimédias sur la barre
+media_controls.help = Le lecteur que pilotent vos touches multimédias, avec son titre et ses boutons. L'écran principal et ses copies les affichent.
+media_controls.keywords = multimédia musique lecteur contrôles lecture pause suivant morceau piste spotify
+media_titles.label = Titres sur la barre
+media_titles.help = Désactivé : la barre affiche l'icône du lecteur et les boutons ; le titre n'apparaît que dans le panneau.
+media_titles.keywords = multimédia titre morceau piste artiste nom confidentialité
+media_titles.step = titres sur la barre
+media_linger.label = Garder un lecteur en pause sur la barre
+media_linger.help = Un lecteur apparaît dès qu'il joue.
+media_linger.keywords = pause lecteur garder rester partir minutes multimédia
+media_linger.step = lecteur en pause sur la barre
+hidden_players.label = Lecteurs masqués
+hidden_players.help = Les lecteurs masqués depuis leur menu sur la barre. Ils restent dans les paramètres rapides et le panneau multimédia.
+hidden_players.keywords = lecteurs masqués masquer multimédia application réafficher
+reset_quick_settings.label = Réinitialiser les paramètres rapides
+reset_quick_settings.keywords = réinitialiser paramètres rapides multimédia volume défaut
+screen_module.media = Contrôles multimédias
+screen_module.quick_settings = Paramètres rapides
+
+[settings.choice]
+media_linger.ten_minutes = 10 minutes
+media_linger.until_closed = Jusqu'à sa fermeture
+media_linger.off = Non
+
+[settings.button]
+quick_settings_page = Paramètres rapides...
+
+[settings.media]
+show_again = Réafficher sur la barre
+none_hidden = Aucun lecteur n'est masqué.
+
+[settings.step]
+player_hidden = {app} masqué sur la barre
+player_shown = {app} réaffiché sur la barre

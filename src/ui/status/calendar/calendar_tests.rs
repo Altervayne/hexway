@@ -8,7 +8,7 @@ use std::rc::Rc;
 
 // -- Crate Imports --
 use super::feed::{AgendaFeed, AgendaFile, AgendaFileState, CalendarFeed, CalendarNow};
-use super::input::{PanelKey, PanelPointer};
+use crate::ui::status::panel_input::{PanelKey, PanelPointer};
 use super::{CalendarPanel, Target, View};
 use crate::calendar::{CivilDate, FirstWeek, MergedAgenda, WeekRule, Weekday, Window};
 use crate::config::BarStyle;
@@ -186,7 +186,7 @@ fn the_wheel_turns_months_over_the_grid_and_the_link_asks_for_settings() {
     };
     panel.on_pointer(PanelPointer::Pressed(foot));
     let clicked = panel.on_pointer(PanelPointer::Released(foot));
-    assert_eq!(clicked.action, Some(super::PanelAction::OpenCalendarSettings));
+    assert_eq!(clicked.action, Some(crate::ui::PanelAction::OpenCalendarSettings));
     assert!(clicked.dismiss);
 }
 

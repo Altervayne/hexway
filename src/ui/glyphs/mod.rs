@@ -10,6 +10,7 @@ pub(super) mod glyph_tokens;
 mod loading;
 mod mark;
 mod own_mark;
+pub(super) mod status_glyphs;
 
 pub(super) use glyph_tools::action_glyph;
 pub(super) use loading::{LoadingBoxes, waits_for};

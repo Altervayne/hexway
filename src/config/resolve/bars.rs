@@ -79,13 +79,12 @@ pub(super) struct BarInputs<'a> {
 /// What a named profile shows, each module in its home zone; `None` for one
 /// that takes its modules from elsewhere.
 pub fn profile_lineup(profile: BarProfile) -> Option<BarLineup> {
-    use BarModule::{Clock, Date, Hives, StartButton, Telemetry, Windows};
     let modules = match profile {
-        BarProfile::Main => {
-            BarModules::of(&[StartButton, Hives, Windows, Telemetry, Clock, Date])
+        BarProfile::Main => BarModules::of(&BarModule::ALL),
+        BarProfile::Secondary => {
+            BarModules::of(&[BarModule::StartButton, BarModule::Windows, BarModule::Clock])
         }
-        BarProfile::Secondary => BarModules::of(&[StartButton, Windows, Clock]),
-        BarProfile::Minimal => BarModules::of(&[Windows, Clock]),
+        BarProfile::Minimal => BarModules::of(&[BarModule::Windows, BarModule::Clock]),
         BarProfile::SameAsMain | BarProfile::Custom => return None,
     };
     Some(BarLineup::home(modules))

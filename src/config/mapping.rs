@@ -14,7 +14,7 @@ use super::look::{
     read_look_section, read_monitoring_section, read_start_section,
 };
 use super::hives::read_hives_section;
-use super::status::read_calendar_section;
+use super::status::{read_calendar_section, read_media_section, read_quick_settings_section};
 use super::records::is_record_name;
 use super::screens::{BAR_KEYS, BarFallbacks, read_bar_keys, read_screens_section};
 use super::windows::read_window_list_section;
@@ -77,6 +77,15 @@ pub(super) fn map_document(
                 &mut look.calendar,
                 diagnostics,
             ),
+            SectionClass::QuickSettings => read_quick_settings_section(
+                section,
+                LayerSource::ConfigFile,
+                &mut look.quick_settings,
+                diagnostics,
+            ),
+            SectionClass::Media => {
+                read_media_section(section, LayerSource::ConfigFile, &mut look.media, diagnostics);
+            }
             SectionClass::Monitoring => read_monitoring_section(
                 section,
                 LayerSource::ConfigFile,

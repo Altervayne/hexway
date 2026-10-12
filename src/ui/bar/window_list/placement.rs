@@ -9,17 +9,13 @@
 
 // -- Crate Imports --
 use super::OVERFLOW_KEY;
-use super::fit::{CHILD, Fit, FitInput, FitMode, ROW, fit, fit_rows};
+use super::fit::{CHILD, Fit, FitInput, FitMode, fit, fit_rows};
+use super::room::{HIVE_PARTING, button_gap, icon_main};
 use crate::ui::bar::axis_rect::AxisRect;
 use crate::ui::bar::layout::{ContainerKind, IslandShape, LayoutModule, WidgetPath, Zone};
 use crate::ui::bar::metrics::{GROUP_GAP, GROUP_PLATE_REACH, ISLAND_GAP};
 use crate::ui::bar::plan::{Item, Plan, PlanContext};
 use crate::ui::bar::spec::{ModuleKind, Orientation};
-
-/// The gap between docked buttons.
-const DOCKED_GAP: f32 = 4.0;
-/// How far the last hive stands from the first window.
-const HIVE_PARTING: f32 = 16.0;
 
 /// What the layout needs of the window list.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -66,14 +62,8 @@ impl Plan {
         };
         let wide = spec.is_wide();
         let plate_cross = frame.element_cross;
-        let icon_main = if wide {
-            ROW
-        } else if islands && spec.orientation() == Orientation::Horizontal {
-            plate_cross + 8.0
-        } else {
-            plate_cross
-        };
-        let gap = if islands { 0.0 } else { DOCKED_GAP };
+        let icon_main = icon_main(context);
+        let gap = button_gap(context);
         // Hives and windows stand a group apart; hives come first, so the
         // overflow rule never folds one away before a window.
         let parted = input.hives > 0 && input.hives < input.keys.len();

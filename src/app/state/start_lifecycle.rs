@@ -34,6 +34,9 @@ impl AppState {
         if self.render_device_lost || self.runs.dialog_open.get() {
             return;
         }
+        if !self.start.visible {
+            self.start.return_to = self.return_window(self.press_active_now().previous);
+        }
         // Only one of Start, the window list surface and a status panel is
         // open; Start takes the foreground at once, so none gives it back.
         self.close_status_flyout(false);

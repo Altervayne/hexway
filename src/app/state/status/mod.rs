@@ -10,9 +10,29 @@
 
 // Submodules.
 mod calendar_panel;
+mod core_audio;
+mod media_worker;
+#[cfg(test)]
+mod media_worker_tests;
+mod mixer_rows;
+mod panel_actions;
+mod panel_window;
 mod placement;
+mod quick_settings_panel;
+mod sound_worker;
+#[cfg(test)]
+mod sound_worker_tests;
+mod status_images;
 mod status_input;
+mod status_menu;
 mod status_press;
+mod status_side;
+mod status_view;
+mod volume_chip;
+
+pub(in crate::app) use media_worker::MediaWorker;
+pub(in crate::app) use sound_worker::SoundWorker;
+pub(super) use status_side::StatusSide;
 
 // -- Crate Imports --
 use super::AppState;
@@ -23,20 +43,36 @@ use crate::platform::{
     create_status_window, return_focus,
 };
 use crate::render::{MotionScale, Presence, RenderDevice, SurfaceOpacity, WindowSurface};
-use crate::ui::{CalendarPanel, StartAnchor};
+use crate::ui::{ModuleKind, StartAnchor, StatusPanel, WidgetAction};
 
 /// What a status element opens.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::app) enum StatusKind {
     /// The clock's calendar.
     Calendar,
+    /// The status cluster's quick settings.
+    QuickSettings,
+    /// The media controls' panel.
+    Media,
+}
+
+impl StatusKind {
+    /// The panel a bar click asks for, if it asks for one.
+    pub(in crate::app) fn of_action(action: WidgetAction) -> Option<StatusKind> {
+        match action {
+            WidgetAction::OpenCalendar => Some(StatusKind::Calendar),
+            WidgetAction::OpenQuickSettings => Some(StatusKind::QuickSettings),
+            WidgetAction::OpenMedia => Some(StatusKind::Media),
+            _ => None,
+        }
+    }
 }
 
 /// The status window and what it shows.
 pub(super) struct StatusFlyoutInstance {
     pub(super) handle: WindowHandle,
     pub(super) surface: WindowSurface,
-    pub(super) panel: Option<CalendarPanel>,
+    pub(super) panel: Option<StatusPanel>,
     /// The bar and the element it was opened from, and where on the bar.
     pub(super) opened_for: Option<(WindowHandle, StatusKind)>,
     pub(super) anchor: Option<StartAnchor>,
@@ -115,18 +151,25 @@ impl AppState {
         instance.anchor = None;
         instance.wheel_rest = 0;
         instance.handle.set_activatable(false);
-        if let Some((bar, _)) = instance.opened_for.take() {
-            self.mark_calendar_open_on(bar, false);
+        if let Some((bar, kind)) = instance.opened_for.take() {
+            self.mark_panel_open_on(bar, kind, false);
         }
+        self.status_panel_closed();
         self.want_browse(None);
         self.release_pop_holds();
         self.refresh_window_lists();
     }
 
-    /// Show on a bar's clock whether its calendar is open.
-    pub(super) fn mark_calendar_open_on(&mut self, bar_window: WindowHandle, open: bool) {
+    /// Show on a bar's element whether the panel of `kind` is open.
+    pub(super) fn mark_panel_open_on(&mut self, bar_window: WindowHandle, kind: StatusKind, open: bool) {
         if let Some(bar_instance) = self.bar_for(bar_window) {
-            if bar_instance.bar.set_calendar_open(open) {
+            let bar = &mut bar_instance.bar;
+            let changed = match kind {
+                StatusKind::Calendar => bar.set_calendar_open(open),
+                StatusKind::QuickSettings => bar.set_status_panel_open(open.then_some(ModuleKind::QuickSettings)),
+                StatusKind::Media => bar.set_status_panel_open(open.then_some(ModuleKind::Media)),
+            };
+            if changed {
                 bar_instance.handle.invalidate_all();
             }
         }

@@ -33,10 +33,12 @@ impl AppState {
         }
     }
 
-    /// After a frame of bar `index`: a bar that drew without the current
-    /// picture (one just built) draws again with it; otherwise the pixels
-    /// of the picture the frame placed are asked for.
-    pub(in crate::app::state) fn follow_start_picture(&mut self, index: usize) {
+    /// After a frame of bar `index`: the pictures its status elements placed
+    /// are asked for; a bar that drew without the Start button's current
+    /// picture (one just built) draws again with it; otherwise the pixels of
+    /// the picture the frame placed are asked for.
+    pub(in crate::app::state) fn follow_bar_pictures(&mut self, index: usize) {
+        self.request_bar_images(index);
         let picture = StartPicture::of(&self.settings.effective.look.start_button);
         let Some(bar_instance) = self.bars.get(index) else {
             return;

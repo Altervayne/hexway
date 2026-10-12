@@ -15,6 +15,7 @@ use crate::config::look::{
 use crate::config::screens::{HotkeyScreen, NewScreens};
 use crate::config::windows::WindowScope;
 use crate::config::start::{HotkeySetting, TileIcon, fraction_text, icon_text};
+use crate::config::status::{MediaLinger, hidden_apps_text};
 use crate::config::windows::{WindowButtons, WindowExpand, WindowGrouping};
 
 /// One change to a singleton key, as a typed value.
@@ -78,6 +79,13 @@ pub enum Edit {
     /// A world clock's zone, and the name it shows in place of the zone's.
     WorldZone { slot: u8, zone: String },
     WorldLabel { slot: u8, label: String },
+    QuickWheel(bool),
+    QuickMiddleClick(bool),
+    QuickMixer(bool),
+    MediaTitles(bool),
+    MediaLinger(MediaLinger),
+    /// The players kept off the bar, by app id.
+    MediaHidden(Vec<String>),
 }
 
 impl Edit {
@@ -126,6 +134,12 @@ impl Edit {
             Edit::CalendarAgenda(_) => SettingKey::CalendarAgenda,
             Edit::WorldZone { slot, .. } => SettingKey::WorldZone(*slot),
             Edit::WorldLabel { slot, .. } => SettingKey::WorldLabel(*slot),
+            Edit::QuickWheel(_) => SettingKey::QuickWheel,
+            Edit::QuickMiddleClick(_) => SettingKey::QuickMiddleClick,
+            Edit::QuickMixer(_) => SettingKey::QuickMixer,
+            Edit::MediaTitles(_) => SettingKey::MediaTitles,
+            Edit::MediaLinger(_) => SettingKey::MediaLinger,
+            Edit::MediaHidden(_) => SettingKey::MediaHidden,
         }
     }
 
@@ -181,6 +195,8 @@ impl Edit {
             Edit::Text(text) => text.canonical_text(),
             Edit::ObjectColors(colours) => object_colours_text(colours),
             Edit::UserPreset(id) => format!("preset.{id}"),
+            Edit::MediaLinger(linger) => linger.token().to_owned(),
+            Edit::MediaHidden(apps) => hidden_apps_text(apps),
             Edit::CalendarFile { path: text, .. }
             | Edit::WorldZone { zone: text, .. }
             | Edit::WorldLabel { label: text, .. } => text.clone(),
@@ -192,7 +208,11 @@ impl Edit {
             | Edit::Outlines(on)
             | Edit::StartButtonUnderline(on)
             | Edit::CalendarNextEvent(on)
-            | Edit::CalendarAgenda(on) => flag(*on),
+            | Edit::CalendarAgenda(on)
+            | Edit::QuickWheel(on)
+            | Edit::QuickMiddleClick(on)
+            | Edit::QuickMixer(on)
+            | Edit::MediaTitles(on) => flag(*on),
         }
     }
 }

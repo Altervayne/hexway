@@ -9,10 +9,11 @@
 // -- Crate Imports --
 use super::axis_rect::AxisRect;
 use super::hit_areas::{Span, partition};
+use super::media_fit::{MediaFit, ladder};
 use super::metrics::{cross_frame, start_always_compact};
 use super::plan::{Plan, PlanContext};
 use super::spec::{BarSpec, ModuleKind, Orientation};
-use super::window_list::WindowListInput;
+use super::window_list::{WindowListInput, list_floor};
 use crate::config::DockEdge;
 use crate::render::{LogicalPoint, LogicalRect, LogicalSize, ShapeAxis};
 
@@ -108,17 +109,18 @@ pub(super) struct BarLayout {
     pub(super) list_labelled: bool,
     /// The Show desktop sliver in the bar's far corner.
     pub(super) show_desktop: Option<LogicalRect>,
+    /// How much of the media controls shows, and the line their progress
+    /// runs on along a horizontal bar's screen edge.
+    pub(super) media_fit: MediaFit,
+    pub(super) progress_line: Option<LogicalRect>,
 }
 
 // ##########
 // # Layout #
 // ##########
 
-/// Lay out a bar of `bar_size`. `start` and `end` are the two zones' modules
-/// in order; a module with no footprint is skipped. A bar too short for its
-/// content collapses the Start field to its compact form first, then drops
-/// telemetry, then the world clocks; the Start button and the clock always
-/// stay.
+/// Lay out a bar of `bar_size` with nothing in its centre zone.
+#[cfg(test)]
 pub(super) fn lay_out(
     spec: &BarSpec,
     bar_size: LogicalSize,
@@ -126,45 +128,65 @@ pub(super) fn lay_out(
     end: &[LayoutModule],
     window_list: &WindowListInput,
 ) -> BarLayout {
+    lay_out_zones(spec, bar_size, [start, &[], end], window_list)
+}
+
+/// Lay out a bar of `bar_size`. `zones` are the start, centre and end
+/// zones' modules in order; a module with no footprint is skipped. A bar too
+/// short for its content gives way down the ladder (`media_fit`), keeping the
+/// window list's floor; the Start button, the status cluster and the clock
+/// always stay.
+pub(super) fn lay_out_zones(
+    spec: &BarSpec,
+    bar_size: LogicalSize,
+    [start, center, end]: [&[LayoutModule]; 3],
+    window_list: &WindowListInput,
+) -> BarLayout {
     let (length, band) = match spec.orientation() {
         Orientation::Horizontal => (bar_size.width, bar_size.height),
         Orientation::Vertical => (bar_size.height, bar_size.width),
     };
     let frame = cross_frame(spec);
-    let mut compact = start_always_compact(spec);
-    let mut drop_telemetry = false;
-    let mut drop_world = false;
-    loop {
-        let context = PlanContext {
+    let list_index = start
+        .iter()
+        .position(|module| module.kind == ModuleKind::WindowList);
+    let media = center
+        .iter()
+        .position(|module| module.kind == ModuleKind::Media)
+        .map(|index| (index, center[index]));
+    let steps: Vec<_> = ladder(spec, start_always_compact(spec)).collect();
+    for (number, step) in steps.iter().enumerate() {
+        let mut context = PlanContext {
             spec,
             frame: &frame,
             length,
             band,
-            compact,
-            drop_telemetry,
-            drop_world,
+            compact: step.compact,
+            drop_telemetry: step.drop_telemetry,
+            drop_world: step.drop_world,
+            media: media.map(|_| step.media),
+            floor: 0.0,
         };
+        let listed = list_index.is_some() && !window_list.keys.is_empty() && window_list.mode.is_some();
+        context.floor = if listed { list_floor(&context) } else { 0.0 };
         let mut plan = Plan::build(&context, start, end);
-        if plan.fits() || (compact && drop_telemetry && drop_world) {
+        if plan.fits(&context) || number + 1 == steps.len() {
+            if let Some((index, module)) = media {
+                plan.place_media(&context, index, module, list_index.map(|_| window_list));
+            }
             // The window list fits the run the fixed modules leave and never
             // takes part in their ladder.
-            let list_index = start
-                .iter()
-                .position(|module| module.kind == ModuleKind::WindowList);
             let fitted =
                 list_index.and_then(|index| plan.place_window_list(&context, index, window_list));
+            let progress_line = plan.progress_line;
             let mut layout = finish(plan, spec.edge, length, band, frame.end_margin);
             layout.list_labelled = spec.is_wide() || fitted.is_some_and(|fitted| fitted.labelled);
+            layout.media_fit = step.media;
+            layout.progress_line = progress_line.map(|line| line.to_rect(spec.edge, band));
             return layout;
         }
-        if drop_telemetry {
-            drop_world = true;
-        } else if compact {
-            drop_telemetry = true;
-        } else {
-            compact = true;
-        }
     }
+    BarLayout::default()
 }
 
 /// Map every rect onto the edge and partition the band into hit areas. The
@@ -239,6 +261,8 @@ fn finish(mut plan: Plan, edge: DockEdge, length: f32, band: f32, sliver: f32) -
             })
             .collect(),
         list_labelled: false,
+        media_fit: MediaFit::Full,
+        progress_line: None,
         show_desktop: Some(
             AxisRect {
                 main: length - sliver,

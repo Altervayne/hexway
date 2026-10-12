@@ -1,12 +1,13 @@
 //! The `config.ini` section classifier. A section's class comes from its name
 //! alone, ignoring ASCII case: the scalar `[look]`, `[colors]`, `[monitoring]`,
-//! `[clock]`, `[start]`, `[window_list]` and `[hives]` sections, the bare `[launcher]` and named `[launcher.<name>]`
+//! `[clock]`, `[start]`, `[window_list]`, `[hives]`, `[calendar]`, `[quick_settings]` and `[media]`
+//! sections, the bare `[launcher]` and named `[launcher.<name>]`
 //! entries, and monitor sections shaped `\\.\DISPLAY<digits>`. Any other name
 //! is unknown, never a preference for a monitor that does not exist.
 
 // -- Crate Imports --
 use super::hives::SECTION_HIVES;
-use super::status::SECTION_CALENDAR;
+use super::status::{SECTION_CALENDAR, SECTION_MEDIA, SECTION_QUICK_SETTINGS};
 use super::screens::SECTION_SCREENS;
 use super::look::{
     SECTION_CLOCK, SECTION_COLORS, SECTION_LOOK, SECTION_MONITORING, SECTION_REGION, SECTION_START,
@@ -40,6 +41,8 @@ pub(super) enum SectionClass {
     WindowList,
     Hives,
     Calendar,
+    QuickSettings,
+    Media,
     BareLauncher,
     NamedLauncher,
     Monitor,
@@ -71,6 +74,10 @@ pub(super) fn classify_section(name: &str) -> SectionClass {
         SectionClass::Hives
     } else if name.eq_ignore_ascii_case(SECTION_CALENDAR) {
         SectionClass::Calendar
+    } else if name.eq_ignore_ascii_case(SECTION_QUICK_SETTINGS) {
+        SectionClass::QuickSettings
+    } else if name.eq_ignore_ascii_case(SECTION_MEDIA) {
+        SectionClass::Media
     } else if name.eq_ignore_ascii_case(SECTION_LAUNCHER) {
         SectionClass::BareLauncher
     } else if has_prefix_ignoring_ascii_case(name, LAUNCHER_SECTION_PREFIX) {

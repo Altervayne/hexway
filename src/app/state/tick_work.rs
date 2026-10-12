@@ -19,6 +19,7 @@ impl AppState {
                 // draws here instead, and shows once a frame succeeds.
                 let reading = clock_reading();
                 self.calendar_moment_ticked();
+                self.tick_status();
                 for index in 0..self.bars.len() {
                     let changed = self.bars[index].bar.on_clock_tick(reading);
                     if !self.bars[index].shown {
@@ -50,6 +51,7 @@ impl AppState {
             TimerTick::DragMerge => self.on_drag_merge_timer(),
             TimerTick::Watch => self.on_watch_timer(),
             TimerTick::CalendarRetry => self.on_agenda_retry(),
+            TimerTick::VolumeChip => self.on_volume_chip_timer(),
             TimerTick::PreviewShow => self.on_preview_show_timer(),
             TimerTick::PreviewHide => self.on_preview_hide_timer(),
             TimerTick::FlyoutMotion => self.on_flyout_motion_timer(),
@@ -92,6 +94,7 @@ impl AppState {
             SystemEvent::FullscreenChanged => self.follow_fullscreen(),
             SystemEvent::TimeChanged => self.on_time_changed(),
             SystemEvent::CalendarFolderChanged => self.on_calendar_folder_changed(),
+            SystemEvent::StatusChanged => self.on_status_changed(),
             SystemEvent::EscapePressed => {
                 if !self.cancel_button_drag() {
                     self.on_move_bar_escape();

@@ -58,16 +58,12 @@ pub(super) const FLYOUT_DEADLINE_TIMER: TimerId = TimerId(11);
 /// draw titles repaint.
 pub(super) const LABEL_TIMER: TimerId = TimerId(12);
 pub(super) const LABEL_DELAY: Duration = Duration::from_millis(250);
-
 /// The one-shot retry of the facts of Store frames whose app was not known.
 pub(super) const FACTS_RETRY_TIMER: TimerId = TimerId(13);
-
 /// The one-shot end of the longest launch still shown as starting.
 pub(super) const STARTING_TIMER: TimerId = TimerId(14);
-
 /// The one-shot end of the wait for a window to answer a minimize or close.
 pub(super) const REQUEST_ANSWER_TIMER: TimerId = TimerId(15);
-
 /// The one-shot second look at placed windows.
 pub(super) const SETTLE_TIMER: TimerId = TimerId(16);
 
@@ -85,7 +81,6 @@ pub(super) const DRAG_FLIGHT: Duration = Duration::from_millis(200);
 /// window comes forward, and how long the rest is.
 pub(super) const DRAG_DWELL_TIMER: TimerId = TimerId(21);
 pub(super) const DRAG_DWELL: Duration = Duration::from_millis(500);
-
 /// The one-shot end of the placement outlines' fade.
 pub(super) const OUTLINE_TIMER: TimerId = TimerId(22);
 
@@ -114,6 +109,8 @@ pub(super) const DRAG_MERGE: Duration = Duration::from_millis(500);
 pub(super) const WATCH_TIMER: TimerId = TimerId(32);
 /// The one-shot wait before a calendar file another program holds is read.
 pub(super) const CALENDAR_RETRY_TIMER: TimerId = TimerId(33);
+/// The one-shot end of a wheel gesture, then of the volume popup's stay.
+pub(super) const VOLUME_CHIP_TIMER: TimerId = TimerId(34);
 
 /// The local time as the bars read it.
 pub(super) fn clock_reading() -> ClockReading {
@@ -201,6 +198,8 @@ pub(super) enum TimerTick {
     Watch,
     /// A calendar file another program held is due to be read again.
     CalendarRetry,
+    /// A wheel gesture ended, or the volume popup has had its time.
+    VolumeChip,
     /// No timer of ours: an unknown id or a tick on another window; ignored.
     Unrecognized,
 }
@@ -245,6 +244,7 @@ pub(super) fn route_timer_tick(fired_on_host: bool, timer: TimerId) -> TimerTick
         DRAG_MERGE_TIMER => TimerTick::DragMerge,
         WATCH_TIMER => TimerTick::Watch,
         CALENDAR_RETRY_TIMER => TimerTick::CalendarRetry,
+        VOLUME_CHIP_TIMER => TimerTick::VolumeChip,
         _ => TimerTick::Unrecognized,
     }
 }

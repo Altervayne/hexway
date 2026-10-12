@@ -5,7 +5,7 @@
 
 // -- Crate Imports --
 use crate::config::hives::SECTION_HIVES;
-use crate::config::status::SECTION_CALENDAR;
+use crate::config::status::{SECTION_CALENDAR, SECTION_MEDIA, SECTION_QUICK_SETTINGS};
 use crate::config::look::{
     SECTION_CLOCK, SECTION_COLORS, SECTION_LOOK, SECTION_MONITORING, SECTION_REGION, SECTION_START,
 };
@@ -29,6 +29,8 @@ pub(super) enum SettingsSection {
     WindowList,
     Hives,
     Calendar,
+    QuickSettings,
+    Media,
     Clock,
     Region,
     Screens,
@@ -55,6 +57,10 @@ pub(super) fn classify_settings_section(name: &str) -> SettingsSection {
         SettingsSection::Hives
     } else if name.eq_ignore_ascii_case(SECTION_CALENDAR) {
         SettingsSection::Calendar
+    } else if name.eq_ignore_ascii_case(SECTION_QUICK_SETTINGS) {
+        SettingsSection::QuickSettings
+    } else if name.eq_ignore_ascii_case(SECTION_MEDIA) {
+        SettingsSection::Media
     } else if name.eq_ignore_ascii_case(SECTION_CLOCK) {
         SettingsSection::Clock
     } else if name.eq_ignore_ascii_case(SECTION_REGION) {

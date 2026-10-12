@@ -1,7 +1,8 @@
 //! The controls every surface draws with: the keycap, the focus ring, the
 //! segmented choice, the switch and the checkbox, buttons, the accent
 //! swatches, the text field with the text model every field edits through,
-//! the hotkey well, and the word breaker.
+//! the hotkey well, the slider, the icon button and the link row, and the
+//! word breaker.
 
 // Submodules.
 mod button;
@@ -9,9 +10,11 @@ mod checkbox;
 mod chord_well;
 mod flow;
 mod focus_ring;
+mod icon_button;
 mod keycap;
 mod screen_map;
 mod seed_track;
+mod slider;
 mod segmented;
 mod swatches;
 mod switch;
@@ -26,6 +29,9 @@ pub(super) use checkbox::{CHECKBOX_SIDE, draw_checkbox};
 pub(super) use chord_well::{WELL_HEIGHT, WellContent, draw_chord_well, well_width};
 pub(super) use flow::{flow, widest_line};
 pub(super) use focus_ring::draw_focus_ring;
+pub(super) use icon_button::{
+    PressLook, centred_box, control_plate, draw_icon_button, draw_link_row, draw_press_plate,
+};
 pub(super) use keycap::draw_keycap;
 pub(super) use screen_map::{desktop_layout, edge_strip};
 pub(super) use segmented::{
@@ -40,6 +46,7 @@ pub(super) use seed_track::{
     ChannelRange, SeedChannel, TrackLook, channel_values, colour_of, draw_seed_track, fraction_at,
     track_stops,
 };
+pub(super) use slider::{SliderLook, draw_slider, slider_track, slider_value_at};
 pub(super) use switch::{SWITCH_HEIGHT, SWITCH_WIDTH, draw_switch};
 pub(super) use text_edit::TextEdit;
 pub(super) use text_field::{FIELD_HEIGHT, FieldLook, draw_text_field};

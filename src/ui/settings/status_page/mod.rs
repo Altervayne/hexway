@@ -1,15 +1,20 @@
-//! The Calendar page and the Bar page's "On the bar": the calendar files,
-//! each with its state and age and a way to choose another or remove it; the
-//! next event on the bar; the world clocks and the field that adds one, by a
-//! city's name or a time zone; and the order of the bar's end on the main
-//! screen, whose lists every change copies before it edits them. Their lines
-//! are drawn and answered here, apart from the shared row machinery.
+//! The Calendar and Quick settings pages and the Bar page's "On the bar":
+//! the calendar files, each with its state and age and a way to choose
+//! another or remove it; the next event on the bar; the world clocks and the
+//! field that adds one, by a city's name or a time zone; the volume's
+//! gestures, the media controls and the players kept off the bar; and the
+//! order of the bar's end on the main screen, whose lists every change copies
+//! before it edits them. Their lines are drawn and answered here, apart from
+//! the shared row machinery.
 
 // Submodules.
 mod bar_order_draw;
 mod draw;
 mod input;
 mod places;
+mod players_draw;
+
+pub(in crate::ui) use input::main_shows;
 
 // -- Crate Imports --
 use super::copy;
@@ -48,7 +53,35 @@ pub(in crate::ui) const CALENDAR: &[RowSpec] = &[
     ),
 ];
 
-/// "On the bar", on the Bar page, and the way to the Calendar page.
+pub(in crate::ui) const QUICK_SETTINGS: &[RowSpec] = &[
+    row(
+        RowId::QuickSettingsBack,
+        copy::QUICK_SETTINGS_BACK,
+        None,
+        Control::Button(copy::COLOURS_BACK_BUTTON),
+    ),
+    row(RowId::VolumeWheel, copy::VOLUME_WHEEL, Some(SettingKey::QuickWheel), ON_OFF),
+    row(RowId::MiddleClick, copy::MIDDLE_CLICK, Some(SettingKey::QuickMiddleClick), ON_OFF),
+    row(RowId::VolumePerApp, copy::VOLUME_PER_APP, Some(SettingKey::QuickMixer), ON_OFF),
+    row(RowId::MediaControls, copy::MEDIA_CONTROLS, None, ON_OFF),
+    row(RowId::MediaTitles, copy::MEDIA_TITLES, Some(SettingKey::MediaTitles), ON_OFF),
+    row(
+        RowId::MediaLinger,
+        copy::MEDIA_LINGER,
+        Some(SettingKey::MediaLinger),
+        Control::Segmented(copy::LINGER_CHOICES),
+    ),
+    row(RowId::HiddenPlayers, copy::HIDDEN_PLAYERS, Some(SettingKey::MediaHidden), Control::Status),
+    row(
+        RowId::ResetPage(Page::QuickSettings),
+        copy::RESET_QUICK_SETTINGS,
+        None,
+        Control::Confirm(copy::RESET_BUTTON),
+    ),
+];
+
+/// "On the bar", on the Bar page, and the ways to the Calendar and Quick
+/// settings pages.
 pub(in crate::ui) const ON_THE_BAR: RowSpec =
     row(RowId::OnTheBar, copy::ON_THE_BAR, None, Control::Status);
 pub(in crate::ui) const CALENDAR_PAGE: RowSpec = row(
@@ -57,10 +90,17 @@ pub(in crate::ui) const CALENDAR_PAGE: RowSpec = row(
     None,
     Control::Button(copy::CALENDAR_PAGE_BUTTON),
 );
+pub(in crate::ui) const QUICK_SETTINGS_PAGE: RowSpec = row(
+    RowId::QuickSettingsPage,
+    copy::QUICK_SETTINGS_PAGE,
+    None,
+    Control::Button(copy::QUICK_SETTINGS_PAGE_BUTTON),
+);
 
-/// The modules "On the bar" orders: the end of the bar, those with
-/// something to draw.
-pub(super) const ORDERED: [BarModule; 3] = [BarModule::Telemetry, BarModule::Clock, BarModule::Date];
+/// The modules "On the bar" lists: the media controls, which keep their own
+/// place in the centre, and the end of the bar, which it orders.
+pub(super) const ORDERED: [BarModule; 5] =
+    [BarModule::Media, BarModule::Telemetry, BarModule::QuickSettings, BarModule::Clock, BarModule::Date];
 
 /// What "Reset" takes out on the Calendar page besides its switches: the
 /// world clocks. The calendar files are the person's own and stay.
@@ -99,6 +139,8 @@ pub struct CalendarModel {
     pub today: Option<CivilDate>,
     /// Whether Windows knows each world clock slot's zone.
     pub zones_known: Vec<bool>,
+    /// The players kept off the bar, by name, in the settings' order.
+    pub player_names: Vec<String>,
 }
 
 /// A module's name, as "On the bar" lists it.
@@ -106,6 +148,8 @@ pub(super) fn module_name(module: BarModule) -> crate::locale::TextKey {
     match module {
         BarModule::Telemetry => copy::MODULE_TELEMETRY.label,
         BarModule::Date => copy::MODULE_DATE.label,
+        BarModule::Media => copy::MODULE_MEDIA.label,
+        BarModule::QuickSettings => copy::MODULE_QUICK_SETTINGS.label,
         _ => copy::MODULE_CLOCK.label,
     }
     .unwrap_or(copy::PAGE_CALENDAR)
@@ -122,6 +166,7 @@ pub(in crate::ui) fn status_lines(model: &super::SettingsModel, id: RowId) -> Op
         RowId::WorldClocks => model.settings.world_clocks.iter().flatten().count().max(1),
         RowId::WorldPlace => 1,
         RowId::OnTheBar => ORDERED.len(),
+        RowId::HiddenPlayers => model.settings.media.hidden_apps.len().max(1),
         _ => return None,
     })
 }

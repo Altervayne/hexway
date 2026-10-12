@@ -1,7 +1,7 @@
 //! One key of a singleton section, named for locks and edits: the look and
 //! colours, `[start]`, `[window_list]`, `[hives]`, `[clock]`, `[monitoring]`,
-//! `[region]` and `[calendar]`. Both files read every one of them through the
-//! same key table, so a key is spelled once.
+//! `[region]`, `[calendar]`, `[quick_settings]` and `[media]`. Both files read
+//! every one of them through the same key table, so a key is spelled once.
 
 // -- Crate Imports --
 use super::look_keys::{
@@ -18,7 +18,9 @@ use super::start_button::{
 use super::status_keys::{KEY_SAMPLE_INTERVAL, KEY_SECONDS, SECTION_CLOCK, SECTION_MONITORING};
 use crate::config::screens::{KEY_HOTKEY_SCREEN, KEY_NEW_SCREENS, SECTION_SCREENS};
 use crate::config::status::{
-    KEY_AGENDA, KEY_NEXT_EVENT, SECTION_CALENDAR, calendar_file_key, world_label_key, world_zone_key,
+    KEY_AGENDA, KEY_HIDDEN_APPS, KEY_LINGER, KEY_MIDDLE_CLICK, KEY_MIXER, KEY_NEXT_EVENT, KEY_TITLES,
+    KEY_WHEEL, SECTION_CALENDAR, SECTION_MEDIA, SECTION_QUICK_SETTINGS, calendar_file_key,
+    world_label_key, world_zone_key,
 };
 use crate::config::hives::{
     KEY_DEFAULT_MODE, KEY_MEMBER_TABS, KEY_OUTLINES, KEY_PUT_BACK_HOTKEY, SECTION_HIVES,
@@ -76,11 +78,21 @@ pub enum SettingKey {
     /// A world clock's zone and its own name, by slot from 0.
     WorldZone(u8),
     WorldLabel(u8),
+    /// The wheel changes the volume, a middle click mutes, and the panel
+    /// offers each app's volume.
+    QuickWheel,
+    QuickMiddleClick,
+    QuickMixer,
+    /// The media controls' titles, how long a paused player stays, and the
+    /// players kept off the bar.
+    MediaTitles,
+    MediaLinger,
+    MediaHidden,
 }
 
 impl SettingKey {
     /// Every key, for the locks `config.ini` sets.
-    pub const ALL: [SettingKey; 46] = [
+    pub const ALL: [SettingKey; 52] = [
         SettingKey::Preset,
         SettingKey::Form,
         SettingKey::BarStyle,
@@ -127,6 +139,12 @@ impl SettingKey {
         SettingKey::WorldZone(1),
         SettingKey::WorldLabel(0),
         SettingKey::WorldLabel(1),
+        SettingKey::QuickWheel,
+        SettingKey::QuickMiddleClick,
+        SettingKey::QuickMixer,
+        SettingKey::MediaTitles,
+        SettingKey::MediaLinger,
+        SettingKey::MediaHidden,
     ];
 
     /// The section the key lives in.
@@ -160,6 +178,10 @@ impl SettingKey {
             SettingKey::CalendarFile(_) | SettingKey::CalendarNextEvent | SettingKey::CalendarAgenda => {
                 SECTION_CALENDAR
             }
+            SettingKey::QuickWheel | SettingKey::QuickMiddleClick | SettingKey::QuickMixer => {
+                SECTION_QUICK_SETTINGS
+            }
+            SettingKey::MediaTitles | SettingKey::MediaLinger | SettingKey::MediaHidden => SECTION_MEDIA,
             _ => SECTION_LOOK,
         }
     }
@@ -208,6 +230,12 @@ impl SettingKey {
             SettingKey::CalendarAgenda => KEY_AGENDA,
             SettingKey::WorldZone(slot) => world_zone_key(usize::from(slot)),
             SettingKey::WorldLabel(slot) => world_label_key(usize::from(slot)),
+            SettingKey::QuickWheel => KEY_WHEEL,
+            SettingKey::QuickMiddleClick => KEY_MIDDLE_CLICK,
+            SettingKey::QuickMixer => KEY_MIXER,
+            SettingKey::MediaTitles => KEY_TITLES,
+            SettingKey::MediaLinger => KEY_LINGER,
+            SettingKey::MediaHidden => KEY_HIDDEN_APPS,
         }
     }
 }

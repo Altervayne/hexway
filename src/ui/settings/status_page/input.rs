@@ -12,7 +12,9 @@ use super::super::pages::Page;
 use super::super::rows::RowId;
 use super::super::target::Target;
 use super::{ORDERED, module_name};
-use crate::config::{BarEdit, BarKey, BarModule, BarZone, CALENDAR_FILE_SLOTS, SettingKey, WORLD_CLOCK_SLOTS};
+use crate::config::{
+    BarEdit, BarKey, BarLineup, BarModule, BarZone, CALENDAR_FILE_SLOTS, Edit, SettingKey, WORLD_CLOCK_SLOTS,
+};
 use crate::ui::copy::{Phrase, world_clock_name};
 
 impl SettingsView {
@@ -20,12 +22,17 @@ impl SettingsView {
     pub(in crate::ui) fn status_activate(&mut self, target: Target) -> Option<SettingsOutcome> {
         let page = match target {
             Target::Button(RowId::CalendarPage) => Some(Page::Calendar),
-            Target::Button(RowId::CalendarBack) => Some(Page::Bar),
+            Target::Button(RowId::QuickSettingsPage) => Some(Page::QuickSettings),
+            Target::Button(RowId::CalendarBack | RowId::QuickSettingsBack) => Some(Page::Bar),
             _ => None,
         };
         if let Some(page) = page {
             self.go_to(page);
             return Some(SettingsOutcome::redraw(true));
+        }
+        if target == Target::Toggle(RowId::MediaControls) {
+            let line = self.bar_order().iter().position(|(module, _)| *module == BarModule::Media)?;
+            return Some(self.on_the_bar(line, 0));
         }
         let Target::Line(id, code) = target else {
             return None;
@@ -71,6 +78,7 @@ impl SettingsView {
                 })
             }
             RowId::OnTheBar => self.on_the_bar(line, action),
+            RowId::HiddenPlayers => self.show_player_again(line),
             _ => return None,
         })
     }
@@ -93,22 +101,18 @@ impl SettingsView {
         })
     }
 
-    /// The main screen's end modules in the order its bar draws them, shown
-    /// ones first, each with whether it shows.
+    /// The media controls, then the main screen's end modules in the order
+    /// its bar draws them, shown ones first, each with whether it shows.
     pub(super) fn bar_order(&self) -> Vec<(BarModule, bool)> {
-        let lineup = self
-            .model
-            .screens
-            .iter()
-            .find(|line| line.bar.is_main)
-            .map(|line| line.bar.lineup)
-            .unwrap_or_else(|| self.model.settings.screen_bars.first().map(|bar| bar.lineup).unwrap_or_default());
-        let mut order: Vec<(BarModule, bool)> = lineup
-            .zone(BarZone::End)
-            .iter()
-            .filter(|module| ORDERED.contains(module))
-            .map(|module| (module, true))
-            .collect();
+        let lineup = main_lineup(&self.model);
+        let mut order: Vec<(BarModule, bool)> = vec![(BarModule::Media, lineup.contains(BarModule::Media))];
+        order.extend(
+            lineup
+                .zone(BarZone::End)
+                .iter()
+                .filter(|module| ORDERED.contains(module) && *module != BarModule::Media)
+                .map(|module| (module, true)),
+        );
         for module in ORDERED {
             if !order.iter().any(|(listed, _)| *listed == module) {
                 order.push((module, lineup.contains(module)));
@@ -136,7 +140,7 @@ impl SettingsView {
             self.note = Some((RowId::OnTheBar, reason));
             return SettingsOutcome::redraw(true);
         }
-        if action > 0 && Self::moves_with_clock(&self.bar_order(), module) {
+        if action > 0 && (Self::moves_with_clock(&self.bar_order(), module) || module == BarModule::Media) {
             return SettingsOutcome::unchanged();
         }
         let name = module_name(module);
@@ -154,4 +158,33 @@ impl SettingsView {
             coalesce: Some(StepRow(RowId::OnTheBar)),
         })
     }
+}
+
+impl SettingsView {
+    /// Bring the hidden player of line `line` back onto the bar, as one step.
+    fn show_player_again(&mut self, line: usize) -> SettingsOutcome {
+        let mut hidden = self.model.settings.media.hidden_apps.clone();
+        if line >= hidden.len() {
+            return SettingsOutcome::unchanged();
+        }
+        let app = hidden.remove(line);
+        let name = self.model.calendar.player_names.get(line).cloned().unwrap_or(app);
+        let label = Phrase::new(copy::STEP_PLAYER_SHOWN).with("app", name);
+        self.commit_edits((vec![Edit::MediaHidden(hidden)], label), Some(RowId::HiddenPlayers))
+    }
+}
+
+/// The main screen's bar's lineup, or the first bar's.
+fn main_lineup(model: &super::super::SettingsModel) -> BarLineup {
+    model
+        .screens
+        .iter()
+        .find(|line| line.bar.is_main)
+        .map(|line| line.bar.lineup)
+        .unwrap_or_else(|| model.settings.screen_bars.first().map(|bar| bar.lineup).unwrap_or_default())
+}
+
+/// Whether the main screen's bar shows `module`.
+pub(in crate::ui) fn main_shows(model: &super::super::SettingsModel, module: BarModule) -> bool {
+    main_lineup(model).contains(module)
 }

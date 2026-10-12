@@ -48,7 +48,9 @@ pub(super) const SCREENS: &[RowSpec] = &[
     module(BarModule::StartButton, copy::MODULE_START_BUTTON),
     module(BarModule::Hives, copy::MODULE_HIVES),
     module(BarModule::Windows, copy::MODULE_WINDOWS),
+    module(BarModule::Media, copy::MODULE_MEDIA),
     module(BarModule::Telemetry, copy::MODULE_TELEMETRY),
+    module(BarModule::QuickSettings, copy::MODULE_QUICK_SETTINGS),
     module(BarModule::Clock, copy::MODULE_CLOCK),
     module(BarModule::Date, copy::MODULE_DATE),
     row(

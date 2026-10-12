@@ -82,6 +82,7 @@ impl AppState {
         self.spawn_arranger()?;
         self.spawn_settings_workers()?;
         self.start_window_tracking();
+        self.follow_status_modules();
         Ok(())
     }
 

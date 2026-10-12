@@ -19,6 +19,7 @@ pub enum Page {
     Screens,
     Bar,
     Calendar,
+    QuickSettings,
     Start,
     Commands,
     Hives,
@@ -34,7 +35,7 @@ pub enum Page {
 impl Page {
     /// Every page, in rail order, Colours and the Start button after the
     /// Appearance they belong to; About last.
-    pub const ALL: [Page; 13] = [
+    pub const ALL: [Page; 14] = [
         Page::GetStarted,
         Page::Appearance,
         Page::Colours,
@@ -42,6 +43,7 @@ impl Page {
         Page::Screens,
         Page::Bar,
         Page::Calendar,
+        Page::QuickSettings,
         Page::Start,
         Page::Commands,
         Page::Hives,
@@ -57,6 +59,7 @@ impl Page {
             Page::Screens => copy::PAGE_SCREENS,
             Page::Bar => copy::PAGE_BAR,
             Page::Calendar => copy::PAGE_CALENDAR,
+            Page::QuickSettings => copy::PAGE_QUICK_SETTINGS,
             Page::Start => copy::PAGE_START,
             Page::Commands => copy::PAGE_COMMANDS,
             Page::Hives => copy::PAGE_HIVES,
@@ -75,6 +78,7 @@ impl Page {
             Page::Screens => &glyph_set::DESKTOP,
             Page::Bar => &glyph_settings::WINDOW,
             Page::Calendar => &glyph_settings::CALENDAR,
+            Page::QuickSettings => &glyph_set::SETTINGS,
             Page::Start => &glyph_set::APPS,
             Page::Commands => &glyph_set::SEQUENCE,
             Page::Hives => &glyph_settings::HONEYCOMB,
@@ -87,7 +91,7 @@ impl Page {
 
     /// Whether the rail lists the page: the look's own pages it does not.
     pub(in crate::ui) fn on_rail(self) -> bool {
-        !matches!(self, Page::Colours | Page::StartButton | Page::Calendar)
+        !matches!(self, Page::Colours | Page::StartButton | Page::Calendar | Page::QuickSettings)
     }
 
     /// The keys the page's rows write, each once: what resetting the page

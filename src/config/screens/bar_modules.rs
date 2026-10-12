@@ -87,12 +87,6 @@ impl BarModule {
         }
     }
 
-    /// Whether this build draws it: media and quick settings are listed, in
-    /// their place, but take no room yet.
-    pub fn draws(self) -> bool {
-        !matches!(self, BarModule::Media | BarModule::QuickSettings)
-    }
-
     /// Its place in the table.
     pub fn table_index(self) -> usize {
         self as usize
@@ -209,11 +203,15 @@ impl BarZones {
 
     /// The lists with `module` moved past the drawn module beside it in its
     /// zone, toward the zone's end when `later`; every other entry, unreadable
-    /// ones and modules that take no room included, keeps its order. A module
+    /// ones included, keeps its order. A module
     /// drawn as one element with another (the clock and the date) moves with
     /// it, from where the pair draws; a move with nothing to pass changes
-    /// nothing at all.
+    /// nothing at all. The media controls draw in the centre wherever they
+    /// are written, so they are never passed and never move.
     pub fn moved(&self, module: BarModule, later: bool) -> BarZones {
+        if module == BarModule::Media {
+            return self.clone();
+        }
         let mut zones = self.clone();
         for zone in [&mut zones.start, &mut zones.center, &mut zones.end] {
             let Some(own) = zone.iter().position(|entry| *entry == ZoneEntry::Module(module)) else {
@@ -230,7 +228,7 @@ impl BarZones {
             for index in taken.into_iter().flatten() {
                 zone.remove(index);
             }
-            let is_module = |index: &usize| matches!(zone[*index], ZoneEntry::Module(beside) if beside.draws());
+            let is_module = |index: &usize| matches!(zone[*index], ZoneEntry::Module(beside) if beside != BarModule::Media);
             let beside = if later {
                 (at..zone.len()).find(is_module).map(|beside| beside + 1)
             } else {
@@ -278,10 +276,24 @@ mod tests {
             center: Vec::new(),
             end: parse_zone("telemetry, quick_settings, clock"),
         };
+        let written = BarZones {
+            start: Vec::new(),
+            center: Vec::new(),
+            end: parse_zone("telemetry, media, quick_settings"),
+        };
+        let past = written.moved(BarModule::QuickSettings, false);
+        assert_eq!(zone_text(&past.end), "quick_settings, telemetry, media", "media written in End is never passed");
+        assert_eq!(written.moved(BarModule::Telemetry, false), written);
+        let last = BarZones {
+            end: parse_zone("telemetry, media"),
+            ..written.clone()
+        };
+        assert_eq!(last.moved(BarModule::Telemetry, true), last, "only media beside: nothing to pass");
+        assert_eq!(written.moved(BarModule::Media, true), written, "media itself never moves");
         let earlier = start.moved(BarModule::Windows, false);
         assert_eq!(zone_text(&earlier.start), "start_button, windows, hives", "past the nearest");
-        let past_hidden = start.moved(BarModule::Telemetry, true);
-        assert_eq!(zone_text(&past_hidden.end), "quick_settings, clock, telemetry", "past what takes room");
+        let past_settings = start.moved(BarModule::Telemetry, true);
+        assert_eq!(zone_text(&past_settings.end), "quick_settings, telemetry, clock", "past the next module only");
     }
 
     #[test]

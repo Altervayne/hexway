@@ -21,6 +21,11 @@ pub(in crate::ui::bar) struct WindowListState {
 }
 
 impl WindowListState {
+    /// Whether the list holds still under the pointer.
+    pub(in crate::ui::bar) fn frozen(&self) -> bool {
+        self.frozen
+    }
+
     pub(in crate::ui::bar) fn shown(&self) -> &WindowListView {
         &self.shown
     }

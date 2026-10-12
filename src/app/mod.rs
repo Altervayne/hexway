@@ -10,6 +10,7 @@ use std::fmt::{self, Display, Formatter};
 mod arranger_jobs;
 mod arranger_watch;
 mod hives;
+mod loop_worker;
 mod request_worker;
 mod routine;
 mod settings_watch;

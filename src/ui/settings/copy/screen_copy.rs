@@ -79,7 +79,9 @@ pub const MODULE_START_BUTTON: RowCopy =
     module(TextKey::new("settings.row.screen_module.start_button"));
 pub const MODULE_HIVES: RowCopy = module(TextKey::new("settings.row.screen_module.hives"));
 pub const MODULE_WINDOWS: RowCopy = module(TextKey::new("settings.row.screen_module.windows"));
+pub const MODULE_MEDIA: RowCopy = module(TextKey::new("settings.row.screen_module.media"));
 pub const MODULE_TELEMETRY: RowCopy = module(TextKey::new("settings.row.screen_module.telemetry"));
+pub const MODULE_QUICK_SETTINGS: RowCopy = module(TextKey::new("settings.row.screen_module.quick_settings"));
 pub const MODULE_CLOCK: RowCopy = module(TextKey::new("settings.row.screen_module.clock"));
 pub const MODULE_DATE: RowCopy = module(TextKey::new("settings.row.screen_module.date"));
 

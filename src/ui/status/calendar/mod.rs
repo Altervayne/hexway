@@ -37,7 +37,6 @@ use geometry::{Geometry, MOST_ROWS};
 use rows::{DayRows, EventKey};
 
 pub use feed::{AgendaFeed, AgendaFile, AgendaFileState, CalendarFeed, CalendarNow, WorldClockLine};
-pub use input::{PanelAction, PanelKey, PanelOutcome, PanelPointer};
 pub use words::event_title;
 pub(in crate::ui) use words::short_date;
 

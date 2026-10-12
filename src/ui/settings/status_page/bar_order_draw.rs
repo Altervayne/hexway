@@ -10,6 +10,7 @@ use super::super::copy;
 use super::super::rows::RowId;
 use super::draw::line_target;
 use super::module_name;
+use crate::config::BarModule;
 use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, LogicalRect, RenderContext, TextAlignment, TextStyle};
 use crate::ui::controls::{CHECKBOX_SIDE, draw_checkbox};
@@ -29,7 +30,7 @@ impl SettingsView {
             let passes = |other: usize| order[other].1 && Some(order[other].0) != module.drawn_with();
             let first = !(0..index).any(passes);
             let last = !(index + 1..order.len()).any(passes);
-            let fixed = disabled || !shown || Self::moves_with_clock(&order, *module);
+            let fixed = disabled || !shown || *module == BarModule::Media || Self::moves_with_clock(&order, *module);
             let buttons = [
                 (catalog.text(copy::MOVE_UP), line_target(RowId::OnTheBar, index, 1), fixed || first),
                 (catalog.text(copy::MOVE_DOWN), line_target(RowId::OnTheBar, index, 2), fixed || last),

@@ -7,9 +7,9 @@ use super::copy;
 use super::model::SettingsModel;
 use super::rows::{Control, RowId, spec_of};
 use crate::config::{
-    BarForm, BarStyle, BarWidth, Details, Edit, HiveMode, HotkeyScreen, LookPreset, MotionSetting,
-    NewScreens, StartButtonMode, SurfaceFamilyToken, SurfaceSetting, WindowButtons, WindowExpand,
-    WindowGrouping, WindowScope,
+    BarForm, BarModule, BarStyle, BarWidth, Details, Edit, HiveMode, HotkeyScreen, LookPreset, MediaLinger,
+    MotionSetting, NewScreens, StartButtonMode, SurfaceFamilyToken, SurfaceSetting, WindowButtons,
+    WindowExpand, WindowGrouping, WindowScope,
 };
 use crate::locale::TextKey;
 use crate::ui::copy::Phrase;
@@ -49,6 +49,7 @@ const START_BUTTONS: [StartButtonMode; 3] = [
     StartButtonMode::Icon,
     StartButtonMode::Fill,
 ];
+const LINGERS: [MediaLinger; 3] = [MediaLinger::TenMinutes, MediaLinger::UntilClosed, MediaLinger::Off];
 const HOTKEY_SCREENS: [HotkeyScreen; 3] = [
     HotkeyScreen::ActiveWindow,
     HotkeyScreen::Pointer,
@@ -92,6 +93,7 @@ pub(in crate::ui) fn chosen_option(model: &SettingsModel, id: RowId) -> Option<u
         RowId::WideExpand => position(&EXPANDS, &window_list.expand_windows),
         RowId::PreviewDelay if !window_list.previews => Some(3),
         RowId::PreviewDelay => position(&PREVIEW_DELAYS, &window_list.preview_delay),
+        RowId::MediaLinger => position(&LINGERS, &settings.media.linger),
         RowId::SampleInterval => position(
             &SAMPLE_INTERVALS,
             &(settings.monitoring.sample_interval.as_millis() as u64),
@@ -160,6 +162,7 @@ pub(in crate::ui) fn option_edits(
             edits
         }
         RowId::SampleInterval => vec![Edit::SampleInterval(*SAMPLE_INTERVALS.get(index)?)],
+        RowId::MediaLinger => vec![Edit::MediaLinger(*LINGERS.get(index)?)],
         RowId::HiveMode => vec![Edit::HiveMode(
             *[HiveMode::OnlyThis, HiveMode::OnTop].get(index)?,
         )],
@@ -200,6 +203,11 @@ pub(in crate::ui) fn toggle_state(model: &SettingsModel, id: RowId) -> bool {
         RowId::MemberTabs => settings.hives.member_tabs,
         RowId::StartWithWindows => model.start_with_windows == Some(true),
         RowId::StartButtonUnderline => settings.look.start_button.underline,
+        RowId::VolumeWheel => settings.quick_settings.wheel,
+        RowId::MiddleClick => settings.quick_settings.middle_click,
+        RowId::VolumePerApp => settings.quick_settings.mixer,
+        RowId::MediaTitles => settings.media.titles,
+        RowId::MediaControls => super::status_page::main_shows(model, BarModule::Media),
         _ => false,
     }
 }
@@ -229,6 +237,10 @@ pub(in crate::ui) fn toggle_edit(model: &SettingsModel, id: RowId) -> Option<(Ed
         RowId::Outlines => Edit::Outlines(on),
         RowId::MemberTabs => Edit::MemberTabs(on),
         RowId::StartButtonUnderline => Edit::StartButtonUnderline(on),
+        RowId::VolumeWheel => Edit::QuickWheel(on),
+        RowId::MiddleClick => Edit::QuickMiddleClick(on),
+        RowId::VolumePerApp => Edit::QuickMixer(on),
+        RowId::MediaTitles => Edit::MediaTitles(on),
         _ => return None,
     };
     let step = if on { copy::STEP_ON } else { copy::STEP_OFF };

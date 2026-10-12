@@ -1,8 +1,9 @@
-//! The bar's own menu: a right-click on empty bar space or on the Start
-//! button opens it where the pointer is, with Task Manager, Hexway's
-//! settings, Move bar where the bar's edge is the person's to change, and a
-//! hive of every window on the bar's screen. It
-//! shows no window, so a window coming or going leaves it open.
+//! The bar's own menu: a right-click on empty bar space, the Start button
+//! or a status element opens it where the pointer is, with the element's own
+//! entries first, then Task Manager, Hexway's settings, Move bar where the
+//! bar's edge is the person's to change, and a hive of every window on the
+//! bar's screen. It shows no window, so a window coming or going leaves it
+//! open.
 
 // -- Crate Imports --
 use super::AppState;
@@ -12,7 +13,7 @@ use crate::app::windows::menu_capture::MenuCapture;
 use crate::platform::{LaunchRequest, WindowHandle};
 use crate::render::{LogicalPoint, LogicalRect};
 use crate::ui::copy::{HEXWAY_SETTINGS, HIVE_ALL_ON_SCREEN, MOVE_BAR, TASK_MANAGER};
-use crate::ui::{FlyoutKind, FlyoutRow, MenuAction, WindowButtonHit, WindowFlyout};
+use crate::ui::{FlyoutKind, FlyoutRow, MenuAction, ModuleKind, WindowButtonHit, WindowFlyout};
 
 /// What the bar's menu opens for: no button, so the overflow tile and every
 /// window button still answer as themselves while it is open.
@@ -20,24 +21,27 @@ const BAR_MENU_KEY: u64 = 0x4845_5857_4159_4D4E;
 const BAR_MENU_HIT: WindowButtonHit = WindowButtonHit::Slot(BAR_MENU_KEY);
 
 impl AppState {
-    /// Open the bar's menu on `bar` at `at`, in the bar's DIPs.
-    pub(super) fn open_bar_menu(&mut self, bar: WindowHandle, at: LogicalPoint) {
+    /// Open the bar's menu on `bar` at `at`, in the bar's DIPs, its status
+    /// element's entries first when it opened over one.
+    pub(super) fn open_bar_menu(&mut self, bar: WindowHandle, at: LogicalPoint, status: Option<ModuleKind>) {
         let catalog = self.catalog();
-        let row = |action, label, separated| FlyoutRow::Action {
+        let row = |action, label: &str, separated| FlyoutRow::Action {
             action,
-            label: catalog.text(label).to_owned(),
+            label: label.to_owned(),
             note: None,
             separated,
             confirm: None,
         };
-        let mut rows = vec![
-            row(MenuAction::OpenTaskManager, TASK_MANAGER, false),
-            row(MenuAction::OpenHexwaySettings, HEXWAY_SETTINGS, true),
-        ];
+        let mut rows = self.status_menu_rows(bar, status);
+        rows.extend([
+            // A line parts it from a status element's rows; first, it has none.
+            row(MenuAction::OpenTaskManager, catalog.text(TASK_MANAGER), true),
+            row(MenuAction::OpenHexwaySettings, catalog.text(HEXWAY_SETTINGS), true),
+        ]);
         if self.can_move_bar(bar) {
-            rows.push(row(MenuAction::MoveBar, MOVE_BAR, false));
+            rows.push(row(MenuAction::MoveBar, catalog.text(MOVE_BAR), false));
         }
-        rows.push(row(MenuAction::HiveAllOnScreen, HIVE_ALL_ON_SCREEN, true));
+        rows.push(row(MenuAction::HiveAllOnScreen, catalog.text(HIVE_ALL_ON_SCREEN), true));
         let style = self.settings.effective.look.start_style;
         let flyout = WindowFlyout::new(FlyoutKind::BarMenu, rows, style, None, self.catalog());
         self.flyout.captured = MenuCapture::default();
@@ -77,6 +81,10 @@ impl AppState {
             MenuAction::HiveAllOnScreen => {
                 self.close_flyout(false);
                 self.hive_all_on_screen(bar);
+            }
+            MenuAction::SoundSettings | MenuAction::VolumeMixer | MenuAction::GoToPlayer | MenuAction::HidePlayer => {
+                self.close_flyout(false);
+                self.run_status_menu_choice(choice, bar);
             }
             _ => return false,
         }

@@ -27,6 +27,8 @@ impl EffectiveSettings {
             calendar_next_event,
             calendar_agenda,
             world_clocks,
+            quick_settings,
+            media,
             motion,
             language,
             locked_keys: _,
@@ -48,6 +50,8 @@ impl EffectiveSettings {
             && *calendar_next_event == other.calendar_next_event
             && *calendar_agenda == other.calendar_agenda
             && *world_clocks == other.world_clocks
+            && *quick_settings == other.quick_settings
+            && *media == other.media
             && *motion == other.motion
             && *language == other.language
     }

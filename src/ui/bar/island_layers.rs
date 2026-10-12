@@ -242,6 +242,8 @@ fn island_part(layout: &BarLayout, container: usize) -> BarLayout {
         x >= bounds.left && x <= bounds.right && y >= bounds.top && y <= bounds.bottom
     };
     BarLayout {
+        media_fit: layout.media_fit,
+        progress_line: layout.progress_line.filter(|line| inside(line.left, line.top)),
         containers: vec![island],
         separators: layout
             .separators

@@ -102,6 +102,21 @@ windows = { version = "0.62", features = [
     # now, so local times follow a change of zone while Hexway runs (ICU's own
     # default zone is fixed for the life of the process).
     "Win32_System_Time",
+    # -- Sound --
+    # Core Audio: the device enumerator and its notification client (the
+    # default output followed live), the per-app session manager, its
+    # sessions and their events, and each session's simple volume.
+    "Win32_Media_Audio",
+    # `IAudioEndpointVolume` and its change callback: the default output's
+    # level and mute, read, set and heard changing.
+    "Win32_Media_Audio_Endpoints",
+    # -- Media --
+    # Windows' media sessions (`GlobalSystemMediaTransportControlsSession`
+    # and its manager): what plays, its timeline, and the transport commands.
+    "Media_Control",
+    # A session's thumbnail is a stream reference: its art is read through
+    # `DataReader`.
+    "Storage_Streams",
 ] }
 
 # `Vector2` for Direct2D's `DrawTextLayout`. Already compiled as a transitive

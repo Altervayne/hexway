@@ -115,7 +115,7 @@ impl AppState {
             plan_bars(&existing, &screens, &self.settings.effective.bars)
         };
         let specs: Vec<BarSpec> = self.bars.iter().map(|bar| bar.spec).collect();
-        let bars_change = bars_change(&specs, &plan, &self.settings.effective.look);
+        let bars_change = bars_change(&specs, &plan, &self.settings.effective);
         let restyles_start = start_look != start_look_of(&self.settings.effective);
         let displays = cause == ReconcileCause::DisplayChange;
         let recolours = palette != self.settings.palette;
@@ -136,7 +136,7 @@ impl AppState {
         }
         let mut touched = Vec::with_capacity(survivors.len());
         for (bar_instance, monitor_index, bar) in &mut survivors {
-            let spec = BarSpec::from_effective(bar, &self.settings.effective.look);
+            let spec = BarSpec::from_effective(bar, &self.settings.effective);
             let change = match bar_instance.restyle(spec) {
                 Ok(change) => change,
                 Err(error) => {
@@ -201,7 +201,7 @@ impl AppState {
     /// failure goes to the device-lost check, and the bar is owed to the
     /// reconcile that follows a recovery.
     fn add_bar(&mut self, screen: &KnownScreen, bar: &EffectiveBar) {
-        let spec = BarSpec::from_effective(bar, &self.settings.effective.look);
+        let spec = BarSpec::from_effective(bar, &self.settings.effective);
         match BarInstance::new(&self.render_device, screen, spec, self.catalog()) {
             Ok(bar_instance) => {
                 self.bars.push(bar_instance);
@@ -245,6 +245,6 @@ impl AppState {
             Ok(()) => {}
             Err(error) => self.note_render_failure("frame draw failed", &error),
         }
-        self.follow_start_picture(index);
+        self.follow_bar_pictures(index);
     }
 }

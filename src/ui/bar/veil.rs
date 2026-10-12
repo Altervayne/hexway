@@ -9,10 +9,12 @@
 
 // -- Crate Imports --
 use super::Bar;
+use super::layout::PlacedElement;
 use super::plates::plate_shape;
 use super::spec::{BarLook, ModuleKind};
 use super::window_list::OVERFLOW_KEY;
 use crate::render::theme::{HOVER_VEIL_ON_PLATE, HOVER_VEIL_ON_SURFACE, Palette};
+use crate::ui::widgets::{MediaPart, button_plate};
 use crate::render::{
     DpiScale, Easing, Error as RenderError, Fill, GlyphFinish, LayerKey, LayerMotion, LayerPainter,
     LayerScene, LayerSpec, LogicalPoint, RenderContext, Shape, Timing,
@@ -63,6 +65,13 @@ impl Bar {
         } else {
             HOVER_VEIL_ON_SURFACE
         };
+        if element.kind == ModuleKind::Media {
+            let shape = match self.media_hover_target(element)? {
+                (MediaPart::Title, visual) => plate_shape(&PlacedElement { visual, ..*element }, container, &look),
+                (_, rect) => button_plate(&self.spec, rect),
+            };
+            return Some((shape, strength));
+        }
         Some((plate_shape(element, container, &look), strength))
     }
 

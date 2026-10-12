@@ -23,7 +23,10 @@ use super::config_file::{ConfigFile, LauncherConfig, MonitoringConfig};
 use super::start::HotkeySetting;
 use super::look::{BandEntry, LanguageSetting};
 use super::hives::EffectiveHives;
-use super::status::{CALENDAR_FILE_SLOTS, WORLD_CLOCK_SLOTS, WorldClock, WorldClockLayer};
+use super::status::{
+    CALENDAR_FILE_SLOTS, EffectiveMedia, EffectiveQuickSettings, WORLD_CLOCK_SLOTS, WorldClock,
+    WorldClockLayer,
+};
 use super::windows::EffectiveWindowList;
 use super::lock_lines::LockLine;
 use super::screens::{BarKey, HotkeyScreen, NewScreens};
@@ -99,6 +102,9 @@ pub struct EffectiveSettings {
     pub calendar_agenda: bool,
     /// The places the world clocks show, by slot.
     pub world_clocks: [Option<WorldClock>; WORLD_CLOCK_SLOTS],
+    /// The volume's gestures and the mixer, and the bar's media controls.
+    pub quick_settings: EffectiveQuickSettings,
+    pub media: EffectiveMedia,
     /// How much Hexway animates.
     pub motion: MotionSetting,
     /// The language Hexway shows.
@@ -227,6 +233,8 @@ pub fn resolve_with(
             ),
             calendar_agenda: layered(config_look.calendar.agenda, settings_look.calendar.agenda, true),
             world_clocks: WorldClockLayer::layered(&config_look.world_clocks, &settings_look.world_clocks),
+            quick_settings: EffectiveQuickSettings::layered(&config_look.quick_settings, &settings_look.quick_settings),
+            media: EffectiveMedia::layered(&config_look.media, &settings_look.media),
             locked_keys: SettingKey::ALL
                 .into_iter()
                 .filter(|key| config_look.sets(*key))

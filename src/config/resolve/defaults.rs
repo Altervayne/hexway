@@ -11,6 +11,7 @@ use crate::config::look::{
 };
 use crate::config::screens::{HotkeyScreen, NewScreens};
 use crate::config::start::HotkeySetting;
+use crate::config::status::{EffectiveMedia, EffectiveQuickSettings};
 use crate::config::windows::EffectiveWindowList;
 
 impl EffectiveSettings {
@@ -76,6 +77,14 @@ impl EffectiveSettings {
                 .is_none_or(Option::is_none),
             SettingKey::CalendarNextEvent => !self.calendar_next_event,
             SettingKey::CalendarAgenda => self.calendar_agenda,
+            SettingKey::QuickWheel => self.quick_settings.wheel == EffectiveQuickSettings::DEFAULT.wheel,
+            SettingKey::QuickMiddleClick => {
+                self.quick_settings.middle_click == EffectiveQuickSettings::DEFAULT.middle_click
+            }
+            SettingKey::QuickMixer => self.quick_settings.mixer == EffectiveQuickSettings::DEFAULT.mixer,
+            SettingKey::MediaTitles => self.media.titles == EffectiveMedia::default().titles,
+            SettingKey::MediaLinger => self.media.linger == EffectiveMedia::default().linger,
+            SettingKey::MediaHidden => self.media.hidden_apps.is_empty(),
             SettingKey::WorldZone(slot) => self
                 .world_clocks
                 .get(usize::from(slot))

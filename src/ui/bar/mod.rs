@@ -6,6 +6,7 @@
 // Submodules.
 mod axis_rect;
 mod button_drag;
+mod center_zone;
 mod clock_state;
 mod containers;
 mod drag_layers;
@@ -23,10 +24,14 @@ mod layout_metric_tests;
 #[cfg(test)]
 mod layout_status_tests;
 #[cfg(test)]
-pub(super) mod layout_tests;
+pub(in crate::ui) mod layout_tests;
 #[cfg(test)]
 mod layout_vertical_tests;
 mod list_layers;
+mod media_fit;
+#[cfg(test)]
+mod media_fit_tests;
+mod media_pointer;
 mod member_underline;
 mod metrics;
 mod module_order;
@@ -37,6 +42,8 @@ mod pointer;
 mod pop_out_shape;
 mod spec;
 mod status_input;
+mod status_paint;
+mod status_state;
 mod veil;
 mod window_list;
 mod window_list_bar;
@@ -57,8 +64,8 @@ use crate::render::LogicalSize;
 use crate::ui::glyphs::LoadingBoxes;
 use crate::ui::widget::Widget;
 use crate::ui::widgets::{
-    Clock, ClockReading, StartButton, StartPicture, Telemetry, TelemetryCells, WorldClocks,
-    clock_lines,
+    Clock, ClockReading, MediaChip, StartButton, StartPicture, StatusCluster, Telemetry, TelemetryCells,
+    WorldClocks, clock_lines,
 };
 use layout::{BarLayout, WidgetPath, Zone};
 use pointer::InteractionState;
@@ -66,7 +73,10 @@ use pointer::InteractionState;
 pub use metrics::band_thickness;
 pub use drag_merge::{MergeDrop, MergeTarget};
 pub use pointer::{PointerEvent, StartAnchor};
-pub use status_input::StatusPointer;
+pub use media_fit::MediaFit;
+pub(crate) use media_fit::{media_button, title_area};
+pub use status_input::{StatusGesture, StatusPointer};
+pub use status_state::StatusImage;
 pub use spec::{BarLook, BarSpec, Density, ModuleKind, Orientation, WidgetFrame};
 pub use veil::BarPainter;
 pub use hives::{HiveFace, HiveSegment, hive_monograms};
@@ -106,6 +116,8 @@ pub struct Bar {
     drag: button_drag::ButtonDrag,
     /// What the wheel and the middle button left on a status element.
     status_hold: status_input::StatusHold,
+    /// The sound and the session the status elements show.
+    status: status_state::StatusState,
     /// Windows that want attention with no button on any bar: the count on
     /// the Start button's mark.
     start_attention: Rc<Cell<usize>>,
@@ -131,6 +143,7 @@ fn build_zones(
     telemetry: &TelemetryCells,
     clock: (&Rc<Cell<Option<ClockReading>>>, &clock_state::ClockState),
     start: (&Rc<Cell<usize>>, &Rc<RefCell<Option<StartPicture>>>),
+    status: &status_state::StatusState,
 ) -> [Vec<(ModuleKind, Box<dyn Widget>)>; 3] {
     let (reading, state) = clock;
     module_order::drawn_kinds(&spec.lineup, state.world_count()).map(|(_, kinds)| {
@@ -146,6 +159,8 @@ fn build_zones(
                         Box::new(Clock::new(Rc::clone(reading), Rc::clone(&state.next_event)))
                     }
                     ModuleKind::WorldClocks(_) => Box::new(WorldClocks::new(Rc::clone(&state.world))),
+                    ModuleKind::QuickSettings => Box::new(StatusCluster::new(Rc::clone(&status.sound))),
+                    ModuleKind::Media => Box::new(MediaChip::new(Rc::clone(&status.media))),
                     _ => return None,
                 };
                 Some((kind, widget))
@@ -161,11 +176,13 @@ impl Bar {
         let start_attention = Rc::new(Cell::new(0));
         let start_picture = Rc::new(RefCell::new(None));
         let clock_state = clock_state::ClockState::default();
+        let status = status_state::StatusState::default();
         let zones = build_zones(
             &spec,
             &telemetry,
             (&clock, &clock_state),
             (&start_attention, &start_picture),
+            &status,
         );
         Bar {
             spec,
@@ -189,6 +206,7 @@ impl Bar {
             underline: member_underline::MemberUnderline::default(),
             drag: button_drag::ButtonDrag::default(),
             status_hold: status_input::StatusHold::default(),
+            status,
             start_attention,
             start_picture,
             loading: LoadingBoxes::default(),
@@ -267,7 +285,7 @@ impl Bar {
     fn rebuild_zones(&mut self, spec: &BarSpec) {
         let start = (&self.start_attention, &self.start_picture);
         let clock = (&self.clock, &self.clock_state);
-        self.zones = build_zones(spec, &self.telemetry, clock, start);
+        self.zones = build_zones(spec, &self.telemetry, clock, start, &self.status);
     }
 
     fn widget_at(&self, path: WidgetPath) -> Option<&dyn Widget> {

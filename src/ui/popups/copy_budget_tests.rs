@@ -1,5 +1,6 @@
 //! The window menu's words in every language, the pseudo-locale included,
-//! measured with the real fonts: no row is wider than a menu grows, a
+//! measured with the real fonts: no row is wider than a menu grows (the
+//! volume's and the media controls' rows with a usual player's name too), a
 //! confirm's question and a row's note wrap within their lines with nothing
 //! dropped (a long name trims, the question around it stays whole), and the
 //! confirm's two buttons fit side by side or stacked.
@@ -15,7 +16,8 @@ use crate::render::{RenderDevice, TextStyle};
 use crate::ui::controls::wrap;
 use crate::ui::copy::{
     ADMINISTRATOR_ONLY_WINDOW, ADMINISTRATOR_SOME, CLOSE_ALL, CLOSE_ALL_QUESTION, CLOSE_WINDOW,
-    HEXWAY_SETTINGS, NEW_WINDOW, PIN_TO_BAR, PIN_TO_START, Phrase, TASK_MANAGER, UNPIN_FROM_BAR,
+    GO_TO_PLAYER, HEXWAY_SETTINGS, HIDDEN_FULL, HIDE_PLAYER, NEW_WINDOW, PIN_TO_BAR, PIN_TO_START, Phrase,
+    SOUND_SETTINGS, TASK_MANAGER, UNPIN_FROM_BAR, VOLUME_MIXER,
 };
 
 /// A window title a question names, as a placeholder's worst case, and one
@@ -25,6 +27,9 @@ const NINETY: &str =
     "Quarterly report for the north region, final draft, reviewed by legal and finance, v12";
 /// The most windows a count is checked at.
 const MANY: usize = 999;
+/// A player's usual name, as the media controls' menu names it; a longer
+/// one trims.
+const PLAYER: &str = "Media Player";
 /// The mark a trimmed name ends with.
 const TRIM_MARK: char = '\u{2026}';
 
@@ -56,15 +61,19 @@ fn the_window_menu_fits_in_every_language() {
             UNPIN_FROM_BAR,
             PIN_TO_START,
             NEW_WINDOW,
+            SOUND_SETTINGS,
+            VOLUME_MIXER,
         ]
         .iter()
         .map(|key| catalog.text(*key).to_owned())
         .chain([1, 2, MANY].map(|count| catalog.count(CLOSE_ALL, count, [])))
+        .chain([GO_TO_PLAYER, HIDE_PLAYER].map(|key| catalog.fill(key, [PLAYER])))
         .collect();
         let question = |name: &str| Phrase::counted(CLOSE_ALL_QUESTION, MANY).with("name", name);
         let notes = [
             catalog.text(ADMINISTRATOR_ONLY_WINDOW).to_owned(),
             catalog.count(ADMINISTRATOR_SOME, MANY, []),
+            catalog.text(HIDDEN_FULL).to_owned(),
         ];
         let mut rows: Vec<FlyoutRow> = labels
             .iter()

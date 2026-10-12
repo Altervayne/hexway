@@ -2,9 +2,12 @@
 //! enters a single-threaded apartment first thing in `main`, before any worker
 //! starts, so it is the process's main apartment: objects that declare no
 //! threading model are created there, on the one thread that pumps messages.
-//! Each shell worker enters its own. Leaving the apartment is the guard's drop,
-//! so it runs after every COM object of the scope it guards. OLE, which drop
-//! targets need, is entered on the UI thread inside its apartment.
+//! Each shell worker enters its own. The sound and media workers enter the
+//! multithreaded apartment instead: Core Audio's session manager and WinRT's
+//! media sessions want it, and their callbacks then arrive on any thread with
+//! no pump to wait for. Leaving the apartment is the guard's drop, so it runs
+//! after every COM object of the scope it guards. OLE, which drop targets
+//! need, is entered on the UI thread inside its apartment.
 
 // -- Std Imports --
 use std::marker::PhantomData;
@@ -12,7 +15,8 @@ use std::marker::PhantomData;
 // -- Windows Imports --
 use windows::Win32::Foundation::RPC_E_CHANGED_MODE;
 use windows::Win32::System::Com::{
-    COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoUninitialize,
+    COINIT, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, COINIT_MULTITHREADED, CoInitializeEx,
+    CoUninitialize,
 };
 use windows::Win32::System::Ole::{OleInitialize, OleUninitialize};
 
@@ -20,8 +24,8 @@ use windows::Win32::System::Ole::{OleInitialize, OleUninitialize};
 // # COM apartment #
 // #################
 
-/// A thread's membership of a single-threaded COM apartment. Not `Send`: it
-/// can only leave on the thread that entered.
+/// A thread's membership of a COM apartment. Not `Send`: it can only leave on
+/// the thread that entered.
 pub struct ComApartment {
     /// Whether this guard owes a `CoUninitialize`.
     entered: bool,
@@ -33,10 +37,19 @@ impl ComApartment {
     /// already in a multithreaded apartment owes nothing and is reported, and
     /// whatever needs COM there reports its own failure later.
     pub fn enter_single_threaded() -> ComApartment {
+        Self::enter(COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE)
+    }
+
+    /// Enter the process's multithreaded apartment on this thread. Never
+    /// fatal, as above.
+    pub fn enter_multithreaded() -> ComApartment {
+        Self::enter(COINIT_MULTITHREADED | COINIT_DISABLE_OLE1DDE)
+    }
+
+    fn enter(model: COINIT) -> ComApartment {
         // SAFETY: initialises COM for this thread only; the matching
         // `CoUninitialize` runs in `drop`, on this thread.
-        let result =
-            unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) };
+        let result = unsafe { CoInitializeEx(None, model) };
         // `S_OK` and `S_FALSE` (already initialised) both owe one uninitialise.
         let entered = result.is_ok();
         if result == RPC_E_CHANGED_MODE {
@@ -61,9 +74,8 @@ impl ComApartment {
 impl Drop for ComApartment {
     fn drop(&mut self) {
         if self.entered {
-            // SAFETY: balances the successful `CoInitializeEx` of
-            // `enter_single_threaded`, on the same thread (the guard is not
-            // `Send`).
+            // SAFETY: balances the successful `CoInitializeEx` of `enter`, on
+            // the same thread (the guard is not `Send`).
             unsafe { CoUninitialize() };
         }
     }

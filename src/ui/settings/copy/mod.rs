@@ -21,6 +21,7 @@ mod scope_copy;
 mod screen_copy;
 mod setup_copy;
 mod setup_file_copy;
+mod sound_copy;
 mod start_button_copy;
 mod visibility_copy;
 
@@ -41,5 +42,6 @@ pub use scope_copy::*;
 pub use screen_copy::*;
 pub use setup_copy::*;
 pub use setup_file_copy::*;
+pub use sound_copy::*;
 pub use start_button_copy::*;
 pub use visibility_copy::*;

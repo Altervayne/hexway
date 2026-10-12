@@ -9,7 +9,7 @@
 use super::AppState;
 use super::bar_plan::{BarFate, BarPlan};
 use super::bar_spec::BarSpec;
-use crate::config::{BarStyle, EffectiveLook, EffectiveSettings, LanguageSetting};
+use crate::config::{BarStyle, EffectiveSettings, LanguageSetting};
 
 /// What a reconcile does with an open Start.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -48,15 +48,15 @@ pub(super) fn start_look_of(effective: &EffectiveSettings) -> (BarStyle, Languag
 
 /// Whether carrying out `plan` changes a bar: one goes, one comes, or one
 /// that stays takes another look or place than `current`, the specs the
-/// bars have now in plan order, under `look`.
-pub(super) fn bars_change(current: &[BarSpec], plan: &BarPlan, look: &EffectiveLook) -> bool {
+/// bars have now in plan order, under `settings`.
+pub(super) fn bars_change(current: &[BarSpec], plan: &BarPlan, settings: &EffectiveSettings) -> bool {
     !plan.add.is_empty()
         || plan
             .existing
             .iter()
             .zip(current)
             .any(|(fate, spec)| match fate {
-                BarFate::Keep { bar, .. } => BarSpec::from_effective(bar, look) != *spec,
+                BarFate::Keep { bar, .. } => BarSpec::from_effective(bar, settings) != *spec,
                 BarFate::Remove => true,
             })
 }

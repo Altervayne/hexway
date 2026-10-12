@@ -1,0 +1,109 @@
+//! What every status panel takes and asks: the pointer in the window's DIPs,
+//! the keys it answers while it holds the focus, and what an input asks of
+//! the application, from a repaint to closing and opening something else.
+
+// -- Crate Imports --
+use crate::render::LogicalPoint;
+
+/// A pointer event in the panel window's DIPs; the wheel's `delta` is
+/// positive away from the person.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum PanelPointer {
+    Moved(LogicalPoint),
+    Exited,
+    Pressed(LogicalPoint),
+    Released(LogicalPoint),
+    Wheel { position: LogicalPoint, delta: i32 },
+}
+
+/// A key the panel answers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PanelKey {
+    Left,
+    Right,
+    Up,
+    Down,
+    PageUp,
+    PageDown,
+    Home,
+    End,
+    Enter,
+    Space,
+    Tab { back: bool },
+    Escape,
+}
+
+/// A transport command from the media panel or the quick settings' media
+/// row.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MediaPanelCommand {
+    TogglePlayPause,
+    Next,
+    Previous,
+    /// Seek to a position, in milliseconds from the start.
+    Seek(u64),
+}
+
+/// What the panel asks of the application.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PanelAction {
+    /// Close, and open Hexway's settings on the calendar files.
+    OpenCalendarSettings,
+    /// The output's level, from 0 to 100, and its mute.
+    SetVolume(u8),
+    SetMuted(bool),
+    /// The wheel over the volume row turned this many notches, positive
+    /// away from the person: the level moves under the bar wheel's ear
+    /// guard, never straight to a level read from a lagging feed.
+    VolumeNotches(i32),
+    /// A mixer session's level and mute, by its key.
+    SetSessionVolume { key: u64, level: u8 },
+    SetSessionMuted { key: u64, muted: bool },
+    /// Read the per-app sessions while the mixer shows, or stop.
+    Mixer(bool),
+    /// Close, and open Windows' sound settings.
+    OpenSoundSettings,
+    /// Close, and open Hexway's settings on the quick settings page.
+    OpenQuickSettingsSettings,
+    /// Show the media panel in place of quick settings.
+    ShowMedia,
+    /// Send a session a transport command.
+    Media { token: u64, command: MediaPanelCommand },
+    /// Close, and switch to the session's player.
+    GoToPlayer(u64),
+}
+
+/// The result of one input.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct PanelOutcome {
+    pub redraw: bool,
+    pub dismiss: bool,
+    pub action: Option<PanelAction>,
+}
+
+impl PanelOutcome {
+    pub(in crate::ui) fn redraw(redraw: bool) -> PanelOutcome {
+        PanelOutcome {
+            redraw,
+            ..PanelOutcome::default()
+        }
+    }
+
+    /// Ask for `action`, repainting.
+    pub(in crate::ui) fn asking(action: PanelAction) -> PanelOutcome {
+        PanelOutcome {
+            redraw: true,
+            dismiss: false,
+            action: Some(action),
+        }
+    }
+
+    /// Close, asking for `action` when given.
+    pub(in crate::ui) fn closing(action: Option<PanelAction>) -> PanelOutcome {
+        PanelOutcome {
+            redraw: false,
+            dismiss: true,
+            action,
+        }
+    }
+}

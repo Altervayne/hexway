@@ -3,162 +3,18 @@
 //! it writes, and its control. Pages, search and drawing all read this one
 //! table, so a row is described once.
 
+// Submodules.
+mod row_id;
+
 // -- Crate Imports --
 use super::copy::{self, RowCopy};
 use super::look_rows::{APPEARANCE, BAR};
 use super::other_rows::{ABOUT, COMMANDS, GET_STARTED, HIVES, KEYBOARD, SETUP, START};
 use super::pages::Page;
 use super::screen_rows::SCREENS;
-use crate::config::{BarModule, Detail, SettingKey};
+pub(in crate::ui) use row_id::RowId;
+use crate::config::SettingKey;
 use crate::locale::TextKey;
-
-/// A row of the settings app.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::ui) enum RowId {
-    Preset,
-    Form,
-    BarStyle,
-    StartStyle,
-    Detail(Detail),
-    Accent,
-    CustomAccent,
-    Thickness,
-    Width,
-    Motion,
-    WindowButtons,
-    Grouping,
-    ShowPins,
-    WideExpand,
-    PreviewDelay,
-    ClockSeconds,
-    SampleInterval,
-    OpenStart,
-    EditLayout,
-    LockLayout,
-    Band,
-    StartHotkey,
-    HiveMode,
-    Outlines,
-    MemberTabs,
-    PutBackHotkey,
-    /// A hive's hotkey, by its place in the model's list.
-    HiveHotkey(usize),
-    ConfigFile,
-    Locks,
-    Backups,
-    ResetAll,
-    Folders,
-    WindowsTaskbar,
-    Quit,
-    Language,
-    /// The page's own "Reset ... to defaults" row.
-    ResetPage(Page),
-    ScreenMap,
-    ScreenBar,
-    ScreenEdge,
-    ScreenThickness,
-    ScreenWidth,
-    ScreenForm,
-    ScreenContent,
-    /// A module's switch on a custom bar.
-    ScreenModule(BarModule),
-    ScreenWindows,
-    EdgeEverywhere,
-    NewScreens,
-    NotConnected,
-    ScreenVisibility,
-    RevealDelay,
-    HideDelay,
-    HiddenLook,
-    CorridorOnLine,
-    AttentionReveal,
-    /// Which windows every bar lists, unless a screen chooses its own.
-    WindowScope,
-    IslandsReveal,
-    KeepStatusVisible,
-    HotkeyScreen,
-    Fullscreen,
-    /// The Commands and routines page: a routine or command of the list, by
-    /// its place in it, the two buttons that make one, and a row of the open
-    /// record's editor.
-    EditorItem(usize),
-    NewRoutine,
-    NewCommand,
-    Editor(super::editor::EditorRow),
-    /// Get started's own rows, and About's way back to it.
-    Welcome,
-    StartEmpty,
-    OpenScreens,
-    StartWithWindows,
-    WayBack,
-    FinishGetStarted,
-    ShowGetStarted,
-    /// Hand `config.ini` over to Hexway's own settings.
-    Handover,
-    /// Write the setup to a file, and read one in.
-    ExportSetup,
-    ImportSetup,
-    /// The export's review: its parts, what the file would carry, and its
-    /// way on or out.
-    ExportParts,
-    ExportLines,
-    ExportSave,
-    ExportCancel,
-    /// The import's preview: what the file brings and leaves out, how its
-    /// Start pages arrive, and its way on or out.
-    ImportLines,
-    ImportMode,
-    ImportConfirm,
-    ImportCancel,
-    /// Move the pictures nothing uses aside, and put them back.
-    RemoveUnusedPictures,
-    RestorePictures,
-    /// The Start button: Appearance's way to its page, the page's way back,
-    /// how it looks, what it shows, its glyph, letters and picture, where a
-    /// picture filling it sits, and the line under it.
-    StartButtonPage,
-    StartButtonBack,
-    StartButtonCrops,
-    StartButton,
-    StartButtonGlyphs,
-    StartButtonLetters,
-    StartButtonPicture,
-    StartButtonCrop,
-    StartButtonUnderline,
-    /// The colours: Appearance's surfaces and its way to the Colours page,
-    /// that page's rows, and the person's presets by their place.
-    Surfaces,
-    CustomizeColours,
-    ColoursBack,
-    ThemePreview,
-    Seed(super::colours::Seed),
-    ThemeChecks,
-    ObjectColours,
-    AddObjectColour,
-    SavePreset,
-    ResetColours,
-    UserPreset(usize),
-    /// The hive editor: the list of hives (or the note when none), and the open hive's rows.
-    NoHives,
-    HiveItem(usize),
-    HiveName,
-    HiveColour,
-    HiveOwnMode,
-    HiveMember(usize),
-    HiveArrangement,
-    HiveSaveArrangement,
-    HiveBringForward,
-    HiveDelete,
-    /// The Calendar page's rows, its way in and back, and the Bar page's order.
-    CalendarPage,
-    CalendarBack,
-    CalendarFiles,
-    Agenda,
-    NextEvent,
-    WorldClocks,
-    WorldPlace,
-    OnTheBar,
-}
 
 /// What a row draws as its control.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -260,6 +116,7 @@ pub(in crate::ui) fn page_rows(page: Page) -> &'static [RowSpec] {
         Page::Commands => COMMANDS,
         Page::Hives => HIVES,
         Page::Calendar => super::status_page::CALENDAR,
+        Page::QuickSettings => super::status_page::QUICK_SETTINGS,
         Page::Keyboard => KEYBOARD,
         Page::Setup => SETUP,
         Page::About => ABOUT,

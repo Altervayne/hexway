@@ -166,7 +166,9 @@ fn key_part(key: SettingKey) -> Option<BundlePart> {
     }
     Some(match (key.section(), key.name()) {
         ("look" | "colors", _) => BundlePart::Look,
-        ("window_list" | "clock" | "monitoring" | "calendar", _) => BundlePart::Bar,
+        ("window_list" | "clock" | "monitoring" | "calendar" | "quick_settings" | "media", _) => {
+            BundlePart::Bar
+        }
         ("start", "hotkey") | ("hives", "put_back_hotkey") => BundlePart::Keyboard,
         ("start", "hotkey_screen") | ("screens", _) => BundlePart::Screens,
         ("start", _) => BundlePart::Start,

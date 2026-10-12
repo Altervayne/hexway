@@ -4,9 +4,8 @@
 //! declare a huge image), by the rules in `picture_rules`, takes one frame
 //! (an icon's largest, an animation's first), shrinks it to fit a longest
 //! side without ever enlarging it, and encodes it as PNG in memory for the
-//! write-once store. Showing one decodes Hexway's own stored PNG straight to
-//! the exact pixel size of the box it fills: covering the box around a focal
-//! point at a zoom, or contained in it.
+//! write-once store. Showing one is `image_decode`'s, through the same
+//! decoder and frame choice.
 
 // -- Std Imports --
 use std::path::Path;
@@ -15,10 +14,9 @@ use std::path::Path;
 use windows::Win32::Foundation::{GENERIC_READ, WINCODEC_ERR_COMPONENTNOTFOUND};
 use windows::Win32::Graphics::Imaging::{
     CLSID_WICImagingFactory, GUID_ContainerFormatIco, GUID_ContainerFormatPng,
-    GUID_WICPixelFormat32bppBGRA, GUID_WICPixelFormat32bppPBGRA, IWICBitmapDecoder,
-    IWICBitmapFrameDecode, IWICBitmapSource, IWICImagingFactory, WICBitmapDitherTypeNone,
-    WICBitmapEncoderNoCache, WICBitmapInterpolationModeFant, WICBitmapPaletteTypeCustom,
-    WICDecodeMetadataCacheOnDemand, WICRect,
+    GUID_WICPixelFormat32bppBGRA, IWICBitmapDecoder, IWICBitmapFrameDecode, IWICBitmapSource,
+    IWICImagingFactory, WICBitmapDitherTypeNone, WICBitmapEncoderNoCache,
+    WICBitmapInterpolationModeFant, WICBitmapPaletteTypeCustom, WICDecodeMetadataCacheOnDemand,
 };
 use windows::Win32::System::Com::{
     CLSCTX_INPROC_SERVER, CoCreateInstance, STREAM_SEEK_END, STREAM_SEEK_SET,
@@ -27,14 +25,7 @@ use windows::Win32::UI::Shell::SHCreateMemStream;
 use windows::core::{HSTRING, Interface};
 
 // -- Crate Imports --
-use super::image_pixels::ImagePixels;
-use super::picture_rules::{
-    MAXIMUM_IMPORT_BYTES, MAXIMUM_SIDE, PictureFit, PictureRefusal, check_import_caps,
-    contain_size, cover_crop, import_size,
-};
-
-/// The largest stored picture Hexway decodes for display.
-const MAXIMUM_STORED_BYTES: u64 = 8 * 1024 * 1024;
+use super::picture_rules::{MAXIMUM_IMPORT_BYTES, PictureRefusal, check_import_caps, import_size};
 
 // ##########
 // # Import #
@@ -146,101 +137,17 @@ unsafe fn encode_png(
     }
 }
 
-// ##########
-// # Decode #
-// ##########
-
-/// Hexway's stored PNG at `path`, decoded for a `box_width` by `box_height`
-/// pixel box as `fit` says: premultiplied BGRA at exactly the size it draws.
-pub fn decode_picture(
-    path: &Path,
-    (box_width, box_height): (u32, u32),
-    fit: PictureFit,
-) -> Result<ImagePixels, PictureRefusal> {
-    let file_bytes = std::fs::metadata(path)
-        .map_err(|_| PictureRefusal::Unreadable)?
-        .len();
-    if file_bytes > MAXIMUM_STORED_BYTES {
-        return Err(PictureRefusal::TooLarge);
-    }
-    let factory = imaging_factory()?;
-    let decoder = open_decoder(&factory, path)?;
-    // SAFETY: reads the container format of this thread's decoder.
-    let container = unsafe { decoder.GetContainerFormat() }.map_err(unreadable)?;
-    if container != GUID_ContainerFormatPng {
-        return Err(PictureRefusal::Unreadable);
-    }
-    let (frame, width, height) = chosen_frame(&decoder)?;
-    if width > MAXIMUM_SIDE || height > MAXIMUM_SIDE {
-        return Err(PictureRefusal::TooManyPixels);
-    }
-    let box_size = (box_width.max(1), box_height.max(1));
-    // SAFETY: WIC objects of one factory on this thread; the pixel buffer is
-    // sized for the stride and height it is copied with.
-    unsafe {
-        let (source, out_width, out_height): (IWICBitmapSource, u32, u32) = match fit {
-            PictureFit::Cover { focus, zoom } => {
-                let (left, top, shown_width, shown_height) =
-                    cover_crop((width, height), box_size, focus, zoom);
-                let clipper = factory.CreateBitmapClipper().map_err(unreadable)?;
-                let rectangle = WICRect {
-                    X: left as i32,
-                    Y: top as i32,
-                    Width: shown_width as i32,
-                    Height: shown_height as i32,
-                };
-                clipper.Initialize(&frame, &rectangle).map_err(unreadable)?;
-                (clipper.cast().map_err(unreadable)?, box_size.0, box_size.1)
-            }
-            PictureFit::Contain => {
-                let (fitted_width, fitted_height) = contain_size((width, height), box_size);
-                (
-                    frame.cast().map_err(unreadable)?,
-                    fitted_width,
-                    fitted_height,
-                )
-            }
-        };
-        let scaler = factory.CreateBitmapScaler().map_err(unreadable)?;
-        scaler
-            .Initialize(
-                &source,
-                out_width,
-                out_height,
-                WICBitmapInterpolationModeFant,
-            )
-            .map_err(unreadable)?;
-        let converter = factory.CreateFormatConverter().map_err(unreadable)?;
-        converter
-            .Initialize(
-                &scaler,
-                &GUID_WICPixelFormat32bppPBGRA,
-                WICBitmapDitherTypeNone,
-                None,
-                0.0,
-                WICBitmapPaletteTypeCustom,
-            )
-            .map_err(unreadable)?;
-        let stride = out_width * 4;
-        let mut bytes = vec![0u8; stride as usize * out_height as usize];
-        converter
-            .CopyPixels(std::ptr::null(), stride, &mut bytes)
-            .map_err(unreadable)?;
-        ImagePixels::new(out_width, out_height, bytes).ok_or(PictureRefusal::Unreadable)
-    }
-}
-
 // ###########
 // # Helpers #
 // ###########
 
-fn imaging_factory() -> Result<IWICImagingFactory, PictureRefusal> {
+pub(super) fn imaging_factory() -> Result<IWICImagingFactory, PictureRefusal> {
     // SAFETY: creates WIC's in-process factory in this thread's apartment.
     unsafe { CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER) }
         .map_err(unreadable)
 }
 
-fn open_decoder(
+pub(super) fn open_decoder(
     factory: &IWICImagingFactory,
     path: &Path,
 ) -> Result<IWICBitmapDecoder, PictureRefusal> {
@@ -261,7 +168,7 @@ fn open_decoder(
 
 /// The frame a picture is taken from, with its declared size: an icon's
 /// largest, any other picture's first. Reading a size decodes no pixel.
-fn chosen_frame(
+pub(super) fn chosen_frame(
     decoder: &IWICBitmapDecoder,
 ) -> Result<(IWICBitmapFrameDecode, u32, u32), PictureRefusal> {
     // SAFETY: reads frames and their declared sizes from this thread's
@@ -287,7 +194,7 @@ fn chosen_frame(
     }
 }
 
-fn unreadable(_: windows::core::Error) -> PictureRefusal {
+pub(super) fn unreadable(_: windows::core::Error) -> PictureRefusal {
     PictureRefusal::Unreadable
 }
 
@@ -297,7 +204,7 @@ fn unreadable(_: windows::core::Error) -> PictureRefusal {
 
 #[cfg(test)]
 mod tests {
-    use super::PictureRefusal;
+    use crate::platform::{PictureFit, PictureRefusal, decode_art, decode_picture};
 
     /// A 24-bit bottom-up BMP of `width` by `height`, every pixel `bgr`.
     fn bitmap_file(width: u32, height: u32, bgr: [u8; 3]) -> Vec<u8> {
@@ -334,19 +241,19 @@ mod tests {
         assert!(png.starts_with(b"\x89PNG\r\n\x1a\n"));
         let stored = folder.join("stored.png");
         std::fs::write(&stored, &png).unwrap();
-        let cover = super::PictureFit::Cover {
+        let cover = PictureFit::Cover {
             focus: (0.5, 0.5),
             zoom: 1.0,
         };
-        let shown = super::decode_picture(&stored, (88, 88), cover).unwrap();
+        let shown = decode_picture(&stored, (88, 88), cover).unwrap();
         assert_eq!((shown.width(), shown.height()), (88, 88));
         assert_eq!(&shown.bytes()[..4], &[40, 120, 200, 255]);
-        let contained = super::decode_picture(&stored, (32, 32), super::PictureFit::Contain);
+        let contained = decode_picture(&stored, (32, 32), PictureFit::Contain);
         let contained = contained.unwrap();
         assert_eq!((contained.width(), contained.height()), (32, 16));
         // Only Hexway's own PNGs are shown: anything else is refused.
         assert_eq!(
-            super::decode_picture(&source, (32, 32), super::PictureFit::Contain),
+            decode_picture(&source, (32, 32), PictureFit::Contain),
             Err(PictureRefusal::Unreadable)
         );
         let tall = folder.join("tall.bmp");
@@ -359,5 +266,32 @@ mod tests {
         std::fs::write(&text, b"just some text").unwrap();
         assert!(super::import_picture(&text, 512).is_err());
         let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn a_players_art_is_decoded_from_memory_and_cropped_to_its_box() {
+        let _apartment = crate::platform::ComApartment::enter_single_threaded();
+        let art = bitmap_file(60, 30, [10, 20, 30]);
+        let shown = decode_art(&art, (16, 16)).expect("a plain bitmap decodes");
+        assert_eq!((shown.width(), shown.height()), (16, 16));
+        assert_eq!(&shown.bytes()[..4], &[10, 20, 30, 255]);
+        assert_eq!(decode_art(&[], (16, 16)), Err(PictureRefusal::TooLarge));
+        assert_eq!(decode_art(b"just some text", (16, 16)), Err(PictureRefusal::Unreadable));
+        let huge = vec![0u8; 8 * 1024 * 1024 + 1];
+        assert_eq!(decode_art(&huge, (16, 16)), Err(PictureRefusal::TooLarge));
+        // An icon Windows could decode is still not art: only a PNG, a JPEG,
+        // a BMP or a GIF is read.
+        let folder = std::env::temp_dir().join(format!("hexway-art-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let source = folder.join("art.bmp");
+        std::fs::write(&source, bitmap_file(32, 32, [10, 20, 30])).unwrap();
+        let png = super::import_picture(&source, 512).expect("a plain bitmap imports");
+        let _ = std::fs::remove_dir_all(&folder);
+        assert!(decode_art(&png, (16, 16)).is_ok());
+        let mut icon = vec![0, 0, 1, 0, 1, 0, 32, 32, 0, 0, 1, 0, 32, 0];
+        icon.extend_from_slice(&(png.len() as u32).to_le_bytes());
+        icon.extend_from_slice(&22u32.to_le_bytes());
+        icon.extend_from_slice(&png);
+        assert_eq!(decode_art(&icon, (16, 16)), Err(PictureRefusal::Unreadable));
     }
 }

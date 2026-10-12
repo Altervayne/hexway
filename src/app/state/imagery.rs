@@ -139,7 +139,7 @@ impl AppState {
                         failure = Some(error);
                         continue;
                     }
-                    settled_for_bars |= self.windows.bar_icon_keys.contains(&job.key);
+                    settled_for_bars |= self.windows.bar_icon_keys.contains(&job.key) | self.status_image_arrived(job.key);
                     if self.icons.first_page.contains(&job.key) {
                         self.icons.kept.retain(|(key, _)| *key != job.key);
                         self.icons.kept.push((job.key, pixels));
@@ -160,7 +160,7 @@ impl AppState {
                     self.icons.unavailable.retain(|(key, _)| *key != job.key);
                     self.icons.unavailable.push((job.key, Instant::now()));
                     self.render_device.mark_image_failed(job.key);
-                    settled_for_bars |= self.windows.bar_icon_keys.contains(&job.key);
+                    settled_for_bars |= self.windows.bar_icon_keys.contains(&job.key) | self.status_image_refused(job.key);
                     settled = true;
                 }
             }

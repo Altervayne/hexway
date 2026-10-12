@@ -77,11 +77,14 @@ pub enum SystemEvent {
     TimeChanged,
     /// A watched calendar file's folder changed: a worker's signal.
     CalendarFolderChanged,
+    /// The sound or the media changed: a worker's signal. What changed waits
+    /// in the status snapshot.
+    StatusChanged,
 }
 
 impl SystemEvent {
     /// Every event, in delivery order.
-    const ALL: [SystemEvent; 20] = [
+    const ALL: [SystemEvent; 21] = [
         SystemEvent::ShellRestarted,
         SystemEvent::DisplayChanged,
         SystemEvent::WatchedFilesChanged,
@@ -102,6 +105,7 @@ impl SystemEvent {
         SystemEvent::EscapePressed,
         SystemEvent::TimeChanged,
         SystemEvent::CalendarFolderChanged,
+        SystemEvent::StatusChanged,
     ];
 
     pub(super) fn bit(self) -> u32 {
@@ -126,6 +130,7 @@ impl SystemEvent {
             SystemEvent::EscapePressed => 1 << 17,
             SystemEvent::TimeChanged => 1 << 18,
             SystemEvent::CalendarFolderChanged => 1 << 19,
+            SystemEvent::StatusChanged => 1 << 20,
         }
     }
 
@@ -277,6 +282,22 @@ mod tests {
             "room for more events"
         );
         assert_eq!(SystemEvent::from_bit(0), None);
+    }
+
+    #[test]
+    fn the_bits_follow_the_delivery_order_with_no_gap_and_status_is_the_newest() {
+        let bits: Vec<u32> = SystemEvent::ALL.iter().map(|event| event.bit()).collect();
+        let expected: Vec<u32> = (0..SystemEvent::ALL.len() as u32).map(|shift| 1 << shift).collect();
+        assert_eq!(bits, expected);
+        assert_eq!(SystemEvent::StatusChanged.bit(), 1 << 20);
+        let pending = PendingSystemEvents::default()
+            .with(SystemEvent::StatusChanged)
+            .with(SystemEvent::CalendarFolderChanged)
+            .with(SystemEvent::StatusChanged);
+        assert_eq!(
+            pending.events().collect::<Vec<_>>(),
+            [SystemEvent::CalendarFolderChanged, SystemEvent::StatusChanged]
+        );
     }
 
     #[test]

@@ -5,7 +5,8 @@
 //! and its release on that element shows its panel in the same window, so
 //! the person's app never sees the focus bounce; any other press closes it.
 //! What was in front is read at a press on a status element, before anything
-//! moves the foreground.
+//! moves the foreground; with Start in front, it is what was in front before
+//! Start.
 
 // -- Crate Imports --
 use super::super::AppState;
@@ -20,8 +21,13 @@ impl AppState {
     /// on one.
     pub(in crate::app::state) fn status_press(&mut self, bar: WindowHandle, kind: Option<StatusKind>) {
         if kind.is_some() {
-            let previous = self.press_active_now().previous;
-            self.status_flyout.press_return = self.return_window(previous);
+            // Start in front at the press closes with it: the focus goes back
+            // to what was in front before Start, never to Start.
+            self.status_flyout.press_return = if self.start.visible {
+                self.start.return_to
+            } else {
+                self.return_window(self.press_active_now().previous)
+            };
         }
         match self.status_flyout.toggle.on_press(bar, kind) {
             PressEffect::Nothing => {}
@@ -52,11 +58,15 @@ impl AppState {
             }
             effect @ (ReleaseEffect::Open | ReleaseEffect::OpenInPlace) => {
                 let in_place = effect == ReleaseEffect::OpenInPlace && self.status_flyout.visible;
-                match anchor {
-                    Some(anchor) => {
-                        let return_to = self.status_flyout.press_return.take();
-                        self.open_calendar(bar, anchor, return_to, in_place);
-                    }
+                let Some(anchor) = anchor else {
+                    self.close_status_flyout(true);
+                    return true;
+                };
+                let return_to = self.status_flyout.press_return.take();
+                match clicked {
+                    Some(StatusKind::Calendar) => self.open_calendar(bar, anchor, return_to, in_place),
+                    Some(StatusKind::QuickSettings) => self.open_quick_settings(bar, anchor, return_to, in_place),
+                    Some(StatusKind::Media) => self.open_media_panel(bar, anchor, return_to, in_place),
                     None => self.close_status_flyout(true),
                 }
                 true

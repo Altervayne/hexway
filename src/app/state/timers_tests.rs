@@ -10,12 +10,13 @@ mod tests {
         NOTICE_TIMER, OUTLINE_TIMER, PREVIEW_HIDE_TIMER, PREVIEW_SHOW_TIMER, RENDER_RECOVERY_TIMER,
         REQUEST_ANSWER_TIMER, ROUTINE_TIMER, SETTINGS_STATUS_TIMER, SETTLE_TIMER,
         SHELL_RENEWAL_RETRY_TIMER, SHORTCUT_CAPTURE_TIMER, START_CLOSE_TIMER, START_DEADLINE_TIMER,
-        STARTING_TIMER, TOPOLOGY_SETTLE_TIMER, TimerTick, WATCH_TIMER, WINDOW_FACTS_TIMER, route_timer_tick,
+        STARTING_TIMER, TOPOLOGY_SETTLE_TIMER, TimerTick, VOLUME_CHIP_TIMER, WATCH_TIMER, WINDOW_FACTS_TIMER,
+        route_timer_tick,
     };
     use crate::platform::TimerId;
 
     /// Every timer id with the work it routes to on the host.
-    const HOST_TIMERS: [(TimerId, TimerTick); 33] = [
+    const HOST_TIMERS: [(TimerId, TimerTick); 34] = [
         (CLOCK_TIMER, TimerTick::Clock),
         (SHELL_RENEWAL_RETRY_TIMER, TimerTick::ShellRenewalRetry),
         (TOPOLOGY_SETTLE_TIMER, TimerTick::TopologySettled),
@@ -49,6 +50,7 @@ mod tests {
         (DRAG_MERGE_TIMER, TimerTick::DragMerge),
         (WATCH_TIMER, TimerTick::Watch),
         (CALENDAR_RETRY_TIMER, TimerTick::CalendarRetry),
+        (VOLUME_CHIP_TIMER, TimerTick::VolumeChip),
     ];
 
     #[test]

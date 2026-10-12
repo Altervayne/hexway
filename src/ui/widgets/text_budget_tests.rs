@@ -7,11 +7,13 @@
 
 // -- Crate Imports --
 use super::rate_format::every_rate_label;
+use super::status_cluster::WIDE_WORDS;
 use super::telemetry::{
     PREMIUM_SLOT_WIDTH, PREMIUM_VALUE_WIDTH, ROW_SLOT_WIDTHS, SLOT_GAP, STACKED_SLOT_WIDTHS,
 };
 use super::telemetry_slot::{CPU_LABEL, MEMORY_LABEL, PERCENT, RECEIVED, SENT};
 use crate::locale::Catalog;
+use crate::ui::copy::{VOLUME_MUTED_WORD, VOLUME_NO_OUTPUT};
 use crate::render::{RenderDevice, TextStyle};
 
 /// The least room kept between a one-row label and its value.
@@ -106,3 +108,20 @@ fn telemetry_slots_hold(measure: &dyn Fn(&str, TextStyle) -> f32, catalog: &Cata
     assert!(52.0 + 96.0 + 4.0 + plain <= 224.0 - 8.0, "{language} wide row");
 }
 
+#[test]
+fn a_wide_volume_row_keeps_room_for_the_device_in_every_language() {
+    let device = RenderDevice::new().expect("a render device");
+    let measure_context = device.text_core().measure_context();
+    let measure = |text: &str| measure_context.measure_text(text, TextStyle::Caption).width;
+    let room = WIDE_WORDS.1 - WIDE_WORDS.0;
+    for tag in crate::locale::offered_languages() {
+        let catalog = Catalog::bundled(tag).expect("bundled");
+        let no_output = catalog.text(VOLUME_NO_OUTPUT);
+        assert!(measure(no_output) <= room, "{tag} {no_output:?}");
+        // The muted word stands where the level does; the name keeps at
+        // least half the row.
+        let muted = catalog.text(VOLUME_MUTED_WORD);
+        assert!(measure(muted) + 6.0 <= room / 2.0, "{tag} {muted:?}");
+        assert!(measure("100") + 6.0 <= room / 2.0);
+    }
+}

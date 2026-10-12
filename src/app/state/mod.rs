@@ -169,7 +169,7 @@ pub(super) use arranger::Arranger;
 pub(super) use imagery_work::ImageryWorker;
 pub(super) use launch_serve::Launcher;
 pub use live_settings::StartupSettings;
-pub(super) use {calendar::AgendaWorker, setup::SetupIoWorker};
+pub(super) use {calendar::AgendaWorker, setup::SetupIoWorker, status::{MediaWorker, SoundWorker}};
 pub(super) use window_facts::WindowFactsWorker;
 
 // #############
@@ -225,16 +225,16 @@ pub struct AppState {
     hives: HiveState,
     /// The window list's picker, menus and overflow list: one window.
     flyout: FlyoutInstance,
-    /// The status window, the calendar it shows, and the windows watched.
+    /// The status window, the sound and media it shows, and the windows watched.
     status_flyout: status::StatusFlyoutInstance,
+    status: status::StatusSide,
     calendar: calendar::CalendarState,
     watches: Vec<crate::app::status::Watch>,
     /// The settings window while it is open, and its history.
     settings_app: SettingsApp,
     screens: screens::ScreenState,
-    /// The background workers, before `bars` and `host` on purpose: fields drop in
-    /// declaration order, so every worker is joined before a bar or the host is
-    /// destroyed, and no final post can reach a destroyed window.
+    /// The background workers: declared before `bars` and `host`, so every worker
+    /// is joined before a bar or the host is destroyed and no final post reaches one.
     workers: WorkerSupervisor,
     /// The Start hotkey, registered on the host: released before the host goes.
     hotkey: Option<HotkeyRegistration>,

@@ -6,7 +6,7 @@
 //! the base draws nothing and each island's layer draws its part.
 
 // -- Crate Imports --
-use super::layout::{BarLayout, LayoutModule, PlacedElement, Zone, lay_out};
+use super::layout::{BarLayout, LayoutModule, PlacedElement, Zone, lay_out_zones};
 use super::spec::Orientation;
 use super::spec::{BarLook, ModuleKind, WidgetFrame};
 use super::window_list::{ButtonContent, OVERFLOW_KEY, WindowListInput, draw_window_button};
@@ -22,6 +22,7 @@ impl Bar {
     pub(super) fn modules_for(&self, zone: Zone) -> Vec<LayoutModule> {
         let mut modules: Vec<LayoutModule> = self.zones[zone_index(zone)]
             .iter()
+            .filter(|(kind, _)| *kind != ModuleKind::Media || self.media_present())
             .map(|(kind, widget)| LayoutModule {
                 kind: *kind,
                 interactive: widget.is_interactive(),
@@ -63,7 +64,8 @@ impl Bar {
             hovered: self.interaction.hovered == Some(element.path),
             pressed: self.interaction.pressed == Some(element.path),
             open: (self.start_open && element.kind == ModuleKind::StartButton)
-                || (self.calendar_open() && element.kind == ModuleKind::Clock),
+                || (self.calendar_open() && element.kind == ModuleKind::Clock)
+                || self.status_panel_open(element.kind),
         }
     }
 
@@ -75,11 +77,11 @@ impl Bar {
         palette: &Palette,
     ) -> Result<(), RenderError> {
         let bar_size = context.bar_size();
-        let layout = lay_out(
+        let zones = [Zone::Start, Zone::Center, Zone::End].map(|zone| self.modules_for(zone));
+        let layout = lay_out_zones(
             &self.spec,
             bar_size,
-            &self.modules_for(Zone::Start),
-            &self.modules_for(Zone::End),
+            [&zones[0], &zones[1], &zones[2]],
             &self.window_list_input(),
         );
         if !self.islands_layered() {
@@ -117,7 +119,7 @@ impl Bar {
             containers::draw_sliver_rule(context, sliver, self.spec.orientation(), palette)?;
         }
         for element in &layout.elements {
-            if element.kind == ModuleKind::WindowList {
+            if matches!(element.kind, ModuleKind::WindowList | ModuleKind::Media) {
                 continue;
             }
             let container = layout.containers[element.container].kind;
@@ -135,10 +137,12 @@ impl Bar {
                 bounds: element.visual,
                 state: self.state_for(element),
                 compact: element.compact,
+                media_fit: layout.media_fit,
                 look: &look,
             };
             context.with_clip(element.visual, |context| widget.draw(context, &frame))?;
         }
+        self.draw_progress_line(context, layout, palette)?;
         self.draw_outer_marks(context, layout, &look)?;
         self.draw_merge_ring(context, layout, palette)?;
         if self.spec.is_console() {

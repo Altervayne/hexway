@@ -28,6 +28,7 @@ mod menu_action;
 mod placement_outlines;
 mod preview_mode;
 mod rows;
+mod volume_chip;
 #[cfg(test)]
 mod watch_budget_tests;
 
@@ -39,3 +40,4 @@ pub use flyout_events::{FlyoutChoice, FlyoutKey, FlyoutOutcome, FlyoutPointer};
 pub use form_input::FIRST_COLOURS;
 pub use menu_action::MenuAction;
 pub use rows::FlyoutRow;
+pub use volume_chip::{VOLUME_CHIP_SIZE, VolumeChipContent, VolumeChipPainter, VolumeChipView};

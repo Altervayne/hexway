@@ -27,7 +27,12 @@ impl AppState {
     /// run here; Hexway's own settings open in their window.
     pub(super) fn dispatch_action(&mut self, action: WidgetAction) {
         let quick = match action {
-            WidgetAction::None | WidgetAction::OpenStart | WidgetAction::OpenCalendar => return,
+            WidgetAction::None
+            | WidgetAction::OpenStart
+            | WidgetAction::OpenCalendar
+            | WidgetAction::OpenQuickSettings
+            | WidgetAction::OpenMedia
+            | WidgetAction::Media(_) => return,
             WidgetAction::RunQuickAction(quick) => quick,
         };
         match quick {

@@ -8,7 +8,7 @@ use crate::config::{BarStyle, MotionSetting};
 use crate::error::Error;
 use crate::locale::Catalog;
 use crate::platform::{
-    Monitor, PhysicalSize, ScreenRectangle, Window, WindowHandle, create_popup_window,
+    ForeignWindow, Monitor, PhysicalSize, ScreenRectangle, Window, WindowHandle, create_popup_window,
     create_shadow_window,
 };
 use crate::platform::{animations_enabled, caret_blink_half_period};
@@ -37,6 +37,9 @@ pub(super) struct StartInstance {
     pub(super) closing: bool,
     /// The bar whose Start button opened it.
     pub(super) opened_from: Option<WindowHandle>,
+    /// What was in front before Start opened: a status panel opened from a
+    /// bar while Start shows gives the focus back there.
+    pub(super) return_to: Option<ForeignWindow>,
     pub(super) dpi: u32,
     /// Where the panel sits inside the shadow window, in its DIPs.
     pub(super) shadow_panel: LogicalRect,
@@ -98,6 +101,7 @@ impl StartInstance {
             visible: false,
             closing: false,
             opened_from: None,
+            return_to: None,
             dpi,
             shadow_panel: LogicalRect {
                 left: 0.0,

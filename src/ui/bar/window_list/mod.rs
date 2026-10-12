@@ -15,6 +15,7 @@ mod icon_box;
 mod marks;
 mod member_row;
 mod placement;
+mod room;
 mod tree;
 
 // -- Crate Imports --
@@ -27,6 +28,7 @@ pub(super) use fit::FitMode;
 pub(super) use freeze::WindowListState;
 pub(super) use marks::{active_line_rect, icon_rect, pip_rect, segment_rects};
 pub(super) use placement::WindowListInput;
+pub(super) use room::{list_floor, whole_list_run};
 
 /// The key of the overflow tile, which no slot ever has.
 pub(super) const OVERFLOW_KEY: u64 = u64::MAX;

@@ -9,6 +9,7 @@ use crate::locale::Catalog;
 use crate::render::LogicalRect;
 use crate::render::theme::Palette;
 use crate::ui::widget::WidgetState;
+use super::media_fit::MediaFit;
 
 // ############
 // # Bar spec #
@@ -29,6 +30,8 @@ pub struct BarSpec {
     pub clock_seconds: bool,
     /// What the bar shows, zone by zone, in order.
     pub lineup: BarLineup,
+    /// The media controls show the title when there is room.
+    pub media_titles: bool,
 }
 
 impl BarSpec {
@@ -158,5 +161,7 @@ pub struct WidgetFrame<'frame> {
     /// The element sits at its compact footprint: always on a slim bar, and
     /// on any bar too short for the full one.
     pub compact: bool,
+    /// How much of the media controls shows.
+    pub media_fit: MediaFit,
     pub look: &'frame BarLook<'frame>,
 }

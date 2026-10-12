@@ -7,7 +7,7 @@
 use super::super::AppState;
 use crate::platform::{Key, KeyEvent, MouseButton, MouseEvent, PhysicalPoint};
 use crate::render::{DpiScale, LogicalPoint};
-use crate::ui::{CalendarPanel, Page, PanelAction, PanelKey, PanelOutcome, PanelPointer};
+use crate::ui::{PanelKey, PanelOutcome, PanelPointer, StatusPanel};
 
 impl AppState {
     /// A pointer event reached the status window.
@@ -60,6 +60,7 @@ impl AppState {
             Key::PageUp => PanelKey::PageUp,
             Key::PageDown => PanelKey::PageDown,
             Key::Home => PanelKey::Home,
+            Key::End => PanelKey::End,
             Key::Enter => PanelKey::Enter,
             Key::Space => PanelKey::Space,
             Key::Tab => PanelKey::Tab { back: shift },
@@ -78,16 +79,23 @@ impl AppState {
     /// a month browsed past the agenda asks for its range.
     fn act_on_panel_outcome(&mut self, outcome: PanelOutcome) {
         if outcome.dismiss {
-            let opens_settings = outcome.action == Some(PanelAction::OpenCalendarSettings);
-            self.close_status_flyout(!opens_settings);
-            if opens_settings {
-                self.open_settings_on(Page::Calendar);
+            // What opens a window of its own keeps the focus the click gave it.
+            let opens = outcome.action.is_some();
+            self.close_status_flyout(!opens);
+            if let Some(action) = outcome.action {
+                self.run_panel_action(action);
             }
             return;
         }
-        let wanted = self.status_flyout.panel.as_ref().and_then(CalendarPanel::wanted_range);
+        let wanted = match self.status_flyout.panel.as_ref() {
+            Some(StatusPanel::Calendar(panel)) => panel.wanted_range(),
+            _ => None,
+        };
         self.want_browse(wanted);
-        if outcome.redraw {
+        if let Some(action) = outcome.action {
+            self.run_panel_action(action);
+        }
+        if outcome.redraw && self.status_flyout.visible {
             self.place_and_draw_status();
         }
     }

@@ -20,13 +20,14 @@ mod widgets;
 // its resolved spec and Start from the settings, translates platform
 // key/pointer events into their ui-level input types, and draws both.
 pub use bar::{
-    Bar, BarPainter, BarSpec, HiveFace, HiveSegment, MemberRow, MergeDrop, MergeTarget, PointerEvent,
-    StartAnchor, StatusPointer, WindowButtonHit,
+    Bar, BarPainter, BarSpec, HiveFace, HiveSegment, MemberRow, MergeDrop, MergeTarget, ModuleKind,
+    PointerEvent, StartAnchor, StatusGesture, StatusImage, StatusPointer, WindowButtonHit,
     SlotFace, WindowChild, WindowListView, WindowSlot, band_thickness, hive_monograms,
 };
 pub use popups::{
     CardLayout, FlyoutChoice, FlyoutKey, FlyoutKind, FlyoutOutcome, FlyoutPointer, FlyoutRow,
-    MenuAction, OutlinePainter, WindowFlyout,
+    MenuAction, OutlinePainter, VOLUME_CHIP_SIZE, VolumeChipContent, VolumeChipPainter, VolumeChipView,
+    WindowFlyout,
 };
 pub use run_chip::{
     RoutineProgress, RunChip, RunChipAction, RunChipMode, RunChipView, StationState,
@@ -46,6 +47,10 @@ pub use status::{
     AgendaFeed, AgendaFile, AgendaFileState, CalendarFeed, CalendarNow, CalendarPanel,
     PANEL_MARGIN, PanelAction, PanelFrame, PanelKey, PanelOutcome, PanelPointer, WorldClockLine,
     event_title,
+};
+pub use status::{
+    MediaFeed, MediaPanel, MediaPanelCommand, MediaShown, MixerFeed, MixerLine, OutputKind, Playback,
+    QuickSettingsFeed, QuickSettingsPanel, StatusPanel, TimelineAnchor, Transport, VolumeShown,
 };
 pub use overlays::{
     EDGE_LINE_BAND, EdgeLine, IDENTIFY_MARGIN, IDENTIFY_PLATE, NoticeButton, NoticeChip,
@@ -67,6 +72,7 @@ pub use glyphs::paint_own_icon;
 pub use popups::{CardMiniature, CardZone, FIRST_COLOURS};
 pub use settings::copy as settings_copy;
 pub use widget::{QuickAction, WidgetAction};
+pub use widgets::MediaPart;
 pub use widgets::{ClockReading, StartPicture, WorldReading};
 
 // ##############

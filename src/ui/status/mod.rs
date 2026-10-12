@@ -1,14 +1,28 @@
 //! The status panels: what the status window shows, opened from a bar's
-//! status element and held with the focus. The calendar is the clock's;
+//! status element and held with the focus. The calendar is the clock's,
+//! quick settings the status cluster's, the media panel the media controls';
 //! every panel shares the popup family's chrome and its flush seam.
 
 // Submodules.
 mod calendar;
 mod chrome;
+mod media_panel;
+mod panel;
+mod panel_input;
+mod quick_settings;
+mod status_view;
 
 pub use calendar::{
-    AgendaFeed, AgendaFile, AgendaFileState, CalendarFeed, CalendarNow, CalendarPanel,
-    PanelAction, PanelKey, PanelOutcome, PanelPointer, WorldClockLine, event_title,
+    AgendaFeed, AgendaFile, AgendaFileState, CalendarFeed, CalendarNow, CalendarPanel, WorldClockLine,
+    event_title,
 };
+pub use media_panel::MediaPanel;
+pub use panel::StatusPanel;
+pub use panel_input::{MediaPanelCommand, PanelAction, PanelKey, PanelOutcome, PanelPointer};
+pub use quick_settings::QuickSettingsPanel;
 pub use chrome::{PANEL_MARGIN, PanelFrame};
+pub use status_view::{
+    MediaFeed, MediaShown, MixerFeed, MixerLine, OutputKind, Playback, QuickSettingsFeed, TimelineAnchor,
+    Transport, VolumeShown,
+};
 pub(in crate::ui) use calendar::short_date;

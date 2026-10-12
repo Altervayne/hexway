@@ -135,6 +135,7 @@ pub(super) const APPEARANCE: &[RowSpec] = &[
 pub(super) const BAR: &[RowSpec] = &[
     super::status_page::ON_THE_BAR,
     super::status_page::CALENDAR_PAGE,
+    super::status_page::QUICK_SETTINGS_PAGE,
     row(
         RowId::WindowButtons,
         copy::WINDOW_BUTTONS,

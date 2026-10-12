@@ -1,0 +1,89 @@
+//! The panel the status window shows: the calendar, quick settings or the
+//! media panel, one at a time. Each answers the same calls, so the window
+//! places, sizes, feeds input to and draws whichever it holds the same way.
+
+// -- Crate Imports --
+use super::calendar::CalendarPanel;
+use super::chrome::PanelFrame;
+use super::media_panel::MediaPanel;
+use super::panel_input::{PanelKey, PanelOutcome, PanelPointer};
+use super::quick_settings::QuickSettingsPanel;
+use crate::render::theme::Palette;
+use crate::render::{LayerPainter, LogicalSize, TextStyle};
+
+/// The panel the status window holds.
+pub enum StatusPanel {
+    Calendar(Box<CalendarPanel>),
+    QuickSettings(QuickSettingsPanel),
+    Media(MediaPanel),
+}
+
+impl StatusPanel {
+    pub fn on_pointer(&mut self, event: PanelPointer) -> PanelOutcome {
+        match self {
+            StatusPanel::Calendar(panel) => panel.on_pointer(event),
+            StatusPanel::QuickSettings(panel) => panel.on_pointer(event),
+            StatusPanel::Media(panel) => panel.on_pointer(event),
+        }
+    }
+
+    pub fn on_key(&mut self, key: PanelKey) -> PanelOutcome {
+        match self {
+            StatusPanel::Calendar(panel) => panel.on_key(key),
+            StatusPanel::QuickSettings(panel) => panel.on_key(key),
+            StatusPanel::Media(panel) => panel.on_key(key),
+        }
+    }
+
+    pub fn frame(&self) -> PanelFrame {
+        match self {
+            StatusPanel::Calendar(panel) => panel.frame(),
+            StatusPanel::QuickSettings(panel) => panel.frame(),
+            StatusPanel::Media(panel) => panel.frame(),
+        }
+    }
+
+    pub fn set_frame(&mut self, frame: PanelFrame) {
+        match self {
+            StatusPanel::Calendar(panel) => panel.set_frame(frame),
+            StatusPanel::QuickSettings(panel) => panel.set_frame(frame),
+            StatusPanel::Media(panel) => panel.set_frame(frame),
+        }
+    }
+
+    /// Fit a panel no taller than `most`.
+    pub fn fit_height(&mut self, most: f32) {
+        match self {
+            StatusPanel::Calendar(panel) => panel.fit_height(most),
+            StatusPanel::QuickSettings(panel) => panel.fit_height(most),
+            StatusPanel::Media(panel) => panel.fit_height(most),
+        }
+    }
+
+    /// Measure the words that size their own boxes.
+    pub fn fit_text(&mut self, measure: &dyn Fn(&str, TextStyle) -> f32) {
+        match self {
+            StatusPanel::Calendar(panel) => panel.fit_text(measure),
+            StatusPanel::QuickSettings(_) => {}
+            StatusPanel::Media(panel) => panel.fit_text(measure),
+        }
+    }
+
+    /// The window's size.
+    pub fn size(&self) -> LogicalSize {
+        match self {
+            StatusPanel::Calendar(panel) => panel.size(),
+            StatusPanel::QuickSettings(panel) => panel.size(),
+            StatusPanel::Media(panel) => panel.size(),
+        }
+    }
+
+    /// The painter for a frame in `palette`.
+    pub fn painter<'a>(&'a self, palette: &'a Palette) -> Box<dyn LayerPainter + 'a> {
+        match self {
+            StatusPanel::Calendar(panel) => Box::new(panel.painter(palette)),
+            StatusPanel::QuickSettings(panel) => Box::new(panel.painter(palette)),
+            StatusPanel::Media(panel) => Box::new(panel.painter(palette)),
+        }
+    }
+}

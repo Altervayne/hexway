@@ -62,6 +62,14 @@ impl AppState {
                 .iter()
                 .map(|clock| clock.as_ref().is_none_or(|clock| zones.resolve(&clock.zone).is_some()))
                 .collect(),
+            player_names: self
+                .settings
+                .effective
+                .media
+                .hidden_apps
+                .iter()
+                .map(|app| self.name_player(app).0.as_str().to_owned())
+                .collect(),
         }
     }
 
