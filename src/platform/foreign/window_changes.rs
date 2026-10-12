@@ -132,6 +132,7 @@ const HSHELL_WINDOWCREATED: u32 = 1;
 const HSHELL_WINDOWDESTROYED: u32 = 2;
 const HSHELL_WINDOWACTIVATED: u32 = 4;
 const HSHELL_REDRAW: u32 = 6;
+const HSHELL_LANGUAGE: u32 = 8;
 const HSHELL_WINDOWREPLACED: u32 = 13;
 const HSHELL_WINDOWREPLACING: u32 = 14;
 const HSHELL_MONITORCHANGED: u32 = 16;
@@ -145,6 +146,8 @@ pub(in crate::platform) enum ShellHookNotice {
     /// The window is about to be replaced by its ghost, or the ghost by it.
     Replacing,
     Replaced,
+    /// The input language changed.
+    Language,
 }
 
 /// Decode a shell hook notification's `wParam`: its code in the low 15 bits,
@@ -162,6 +165,7 @@ pub(in crate::platform) fn decode_shell_hook(wparam: usize) -> Option<ShellHookN
         HSHELL_MONITORCHANGED => WindowChange::MOVED_SCREEN,
         HSHELL_WINDOWREPLACING => return Some(ShellHookNotice::Replacing),
         HSHELL_WINDOWREPLACED => return Some(ShellHookNotice::Replaced),
+        HSHELL_LANGUAGE => return Some(ShellHookNotice::Language),
         _ => return None,
     };
     Some(ShellHookNotice::Changed(change))
@@ -232,7 +236,9 @@ mod tests {
             Some(ShellHookNotice::Changed(WindowChange::ACTIVATED))
         );
         assert_eq!(decode_shell_hook(14), Some(ShellHookNotice::Replacing));
-        for code in [3, 5, 7, 8, 9, 10, 11, 12] {
+        assert_eq!(decode_shell_hook(8), Some(ShellHookNotice::Language));
+        assert_eq!(decode_shell_hook(0x8008), Some(ShellHookNotice::Language));
+        for code in [3, 5, 7, 9, 10, 11, 12] {
             assert_eq!(decode_shell_hook(code), None, "{code}");
         }
     }

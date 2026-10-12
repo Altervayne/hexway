@@ -32,6 +32,7 @@ impl AppState {
             self.hide_start_now();
         }
         self.close_flyout(false);
+        self.drop_hover_card();
         let previous = self.status_flyout.opened_for.replace((bar, kind));
         if let Some((previous_bar, previous_kind)) = previous.filter(|opened| *opened != (bar, kind)) {
             self.mark_panel_open_on(previous_bar, previous_kind, false);
@@ -162,6 +163,7 @@ impl AppState {
     /// The bars changed: their world clocks follow, an open panel moves with
     /// its bar, or closes with it, and the workers follow the modules shown.
     pub(in crate::app::state) fn after_bars_changed(&mut self) {
+        self.drop_hover_card();
         self.refresh_world_clocks();
         self.follow_status_modules();
         self.refresh_bar_status();

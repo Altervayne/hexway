@@ -21,6 +21,7 @@ mod argument_quoter;
 mod bounded_wait;
 mod clipboard;
 mod com;
+mod consent;
 mod deferred_operation;
 mod drop_target;
 mod file_dialog;
@@ -33,6 +34,7 @@ mod image_codec;
 mod image_decode;
 mod image_pixels;
 mod input;
+mod input_language;
 mod input_messages;
 mod key_capture;
 mod installed_apps;
@@ -52,6 +54,7 @@ mod nonclient_mouse;
 mod path_probe;
 mod power_status;
 mod picture_rules;
+mod presentation;
 mod reassert_budget;
 mod region_calendar;
 mod reserved_messages;
@@ -86,6 +89,7 @@ pub use window_region::{cursor_position, mouse_button_held};
 pub use clipboard::{copy_text, paste_text};
 pub use drop_target::{DragHover, DropTargetRegistration, take_drag_hover};
 pub use com::{ComApartment, OleSession};
+pub use consent::{ConsentCapability, ConsentEntry, ConsentWatch, read_consent};
 pub use crate::config::expand_environment_variables;
 pub use file_dialog::{PickKind, PickerWords, pick_path, pick_picture};
 pub use file_move::{MoveRefused, rename_keeping_others};
@@ -112,6 +116,7 @@ pub use input::{
     Key, KeyEvent, KeyModifiers, RawKey, MouseButton, MouseEvent, PhysicalPoint, PointerKind,
     PointerModifiers,
 };
+pub use input_language::{InputLanguage, foreground_input_language};
 pub use installed_apps::{EnumerationEnd, InstalledApp, enumerate_installed_apps};
 pub use languages::preferred_ui_languages;
 pub use launch::{
@@ -137,6 +142,7 @@ pub use path_probe::{PathPresence, probe_path};
 pub use power_status::BatteryReading;
 pub use power_status::{PowerMode, PowerNotifications, PowerReading, power_mode, read_power_status};
 pub use picture_rules::{PictureFit, PictureRefusal};
+pub use presentation::presenting_now;
 pub use region_calendar::regional_format;
 pub use run_at_sign_in::{SIGN_IN_RUN, hexway_command, read_run_value, write_run_value};
 pub use save_dialog::{SaveWords, pick_save_path};
@@ -158,7 +164,7 @@ pub use window_frame::{CaptionButton, CaptionHitMap};
 pub use window_roles::{
     create_bar_window, create_chip_window, create_drag_window, create_flyout_window,
     create_host_window, create_outline_window, create_popup_window, create_settings_window,
-    create_shadow_window, create_status_window, create_volume_window,
+    create_card_window, create_shadow_window, create_status_window, create_volume_window,
 };
 pub use worker_wakeup::{WakeupPostError, WorkerMessage, WorkerPoster};
 

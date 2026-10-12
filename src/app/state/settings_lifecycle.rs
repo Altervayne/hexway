@@ -33,6 +33,7 @@ impl AppState {
     /// Open the settings window, or bring it forward when it is open.
     pub(super) fn open_settings(&mut self, opening: SettingsOpening) {
         self.hide_start_now();
+        self.drop_hover_card();
         if let Some(instance) = &self.settings_app.instance {
             let handle = instance.handle;
             handle.request_foreground();

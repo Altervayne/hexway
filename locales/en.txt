@@ -2447,6 +2447,7 @@ left_out_chord = {chord} for {for} left out: Windows or your apps rely on it.
 left_out_held = {chord} for {for} left out: {holder} already uses it.
 holder_start = Start
 holder_put_back = Put windows back
+holder_quiet = Quiet mode
 nothing_to_add = Nothing to add: everything the file brings stays out.
 open_title = Choose a setup file
 # A window title the file carries. {title}: the title as written.
@@ -3041,3 +3042,110 @@ startup_reveal.label = Startup reveal
 startup_reveal.help = When Hexway starts, the bars fade in and a line runs along them. Not with animations off.
 startup_reveal.keywords = startup reveal animation start fade
 startup_reveal.step = Startup reveal
+
+[shell]
+# The Notifications element's card and its Wide row while Quiet mode and
+# Focus are off. Clicking the element opens Windows' notification center.
+notifications = Notifications
+# The element's card and Wide row while Quiet mode is on. {time}: the local
+# time it ends, such as 15:40.
+quiet_until = Quiet until {time}
+quiet_until_off = Quiet until you turn it off
+# Quiet mode on by itself because Windows says the person is presenting.
+quiet_presenting = Quiet while presenting
+# During a focus session. {minutes}: whole minutes left, 1 or more.
+focus_left = Focus: {minutes} min left
+# Under the element's state while Quiet mode or Focus is on: Hexway cannot
+# silence other apps' banners; Windows' own Do not disturb does.
+honest_line = Windows still shows its banners. Turn on Do not disturb for those.
+# The element's menu. A row ending in ... opens a list of lengths.
+quiet_menu = Quiet mode...
+quiet_turn_off = Turn off quiet mode
+focus_menu = Start a focus session...
+focus_end = End focus
+notification_settings = Notification settings
+# The headings of the two lists of lengths.
+quiet_mode = Quiet mode
+focus = Focus
+# Quiet mode's lengths. {time}: tomorrow's local time it ends, 08:00.
+quiet_half_hour = For 30 minutes
+quiet_hour = For 1 hour
+# {time}: the local time it ends tomorrow, 08:00.
+quiet_tomorrow = Until tomorrow {time}
+quiet_until_turned_off = Until you turn it off
+# A focus session's length. {minutes}: 25, 50 or 90.
+focus_for = {minutes} minutes
+# The row that goes back to the menu.
+back = Back
+# The run chip's line when Quiet mode ends.
+quiet_ended = Quiet mode ended.
+# The run chip's line when a focus session ends. {minutes}: how long it ran.
+focus_done = Focus session done after {minutes} min.
+# After the line above. {names}: the apps that asked for attention, joined
+# by commas.
+wanted_you = {names} wanted you.
+# Hexway's indicators' cards: a device in use, by default without naming
+# the apps.
+microphone_in_use = Your microphone is in use
+camera_in_use = Your camera is in use
+location_in_use = Your location is in use
+# How many apps use it, under the line above. {count}: the number of apps.
+in_use_by[one] = In use by {count} app
+in_use_by[other] = In use by {count} apps
+# With the apps named, as the person asked. {app}: an app's name as Windows
+# records it.
+microphone_named = {app} is using your microphone
+# {app}: an app's name as Windows records it.
+camera_named = {app} is using your camera
+# {app}: an app's name as Windows records it.
+location_named = {app} is using your location
+# A Wide bar's indicator rows.
+microphone_short = Microphone in use
+camera_short = Camera in use
+location_short = Location in use
+# The language indicator's card, and its Wide row. {language}: the
+# language's name, or its three letters on a Wide row.
+input_language = Input language: {language}
+# The clock's card, under its long date. {week}: the week's number.
+card_week = Week {week}
+# A world clock on the clock's card. {time}: its time; {place}: its name.
+card_world = {time} {place}
+# The status cluster's card. {kind}: Wi-Fi, Ethernet or the network's name;
+# {verdict}: Internet access or No internet; {device}: the output's name or
+# Volume.
+card_network = {kind}: {verdict}
+# {device}: the output's name, or Volume; {value}: the level, 0 to 100.
+card_volume = {device}: {value}%
+# {device}: the output's name, or Volume.
+card_muted = {device}: muted
+volume = Volume
+
+[settings.group]
+indicators = Privacy indicators
+quiet = Quiet mode and Focus
+
+[settings.row]
+indicator_apps.label = Name the apps using the microphone, camera or location
+indicator_apps.help = The indicators by the status icons say which apps use them. Names show only on the bar and are never kept.
+indicator_apps.keywords = microphone camera webcam location privacy indicator app name in use
+indicator_apps.step = App names on the privacy indicators
+quiet_presenting.label = Quiet while presenting
+quiet_presenting.help = Turns on when Windows says you are presenting or your screen is duplicated.
+quiet_presenting.keywords = quiet presenting presentation duplicate projector screen share calm
+quiet_presenting.step = Quiet while presenting
+quiet_hotkey.label = Quiet mode shortcut
+quiet_hotkey.help = Turns Quiet mode on for an hour, or off.
+quiet_hotkey.keywords = quiet mode shortcut hotkey keyboard calm
+quiet_hotkey.step = Quiet mode shortcut
+keyboard_quiet_hotkey.keywords = hotkey shortcut keyboard quiet
+quiet_windows.label = Windows' banners
+quiet_windows.help = Windows still shows its banners. Turn on Do not disturb for those.
+quiet_windows.keywords = do not disturb banners notifications windows quiet focus
+screen_module.bell = Notifications
+
+[settings.button]
+open_windows_settings = Open Windows settings
+
+[settings.hotkey]
+# {chord}: the shortcut pressed.
+held_by_quiet = {chord} already turns quiet mode on and off.

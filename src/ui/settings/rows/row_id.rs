@@ -127,6 +127,12 @@ pub(in crate::ui) enum RowId {
     LivingMark,
     CalmOnSaver,
     StartupReveal,
+    /// The indicators name the apps; Quiet mode while presenting, its
+    /// shortcut, and the way to Windows' Do not disturb.
+    IndicatorApps,
+    QuietPresenting,
+    QuietHotkey,
+    QuietWindows,
     /// The Start button: Appearance's way to its page, the page's way back,
     /// how it looks, what it shows, its glyph, letters and picture, where a
     /// picture filling it sits, and the line under it.

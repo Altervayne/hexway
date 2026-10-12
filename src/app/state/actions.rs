@@ -7,6 +7,7 @@ use crate::platform::{
     LaunchRequest, LaunchWindow, SystemPanel, lock_workstation, open_system_panel, sign_out,
 };
 use super::settings_lifecycle::SettingsOpening;
+use crate::app::status::privacy_page;
 use crate::ui::{QuickAction, WidgetAction};
 
 /// The shell's own "Show desktop" command, which also brings the windows back.
@@ -33,6 +34,11 @@ impl AppState {
             | WidgetAction::OpenQuickSettings
             | WidgetAction::OpenMedia
             | WidgetAction::Media(_) => return,
+            WidgetAction::OpenNotifications => return self.open_panel(SystemPanel::Notifications),
+            WidgetAction::OpenPrivacy(kind) => {
+                let page = privacy_page(kind);
+                return self.request_launch(page, LaunchRequest::open(page));
+            }
             WidgetAction::RunQuickAction(quick) => quick,
         };
         match quick {

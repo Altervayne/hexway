@@ -95,8 +95,12 @@ impl Bar {
 
     /// Which status element is under `position`, from the last frame.
     pub fn status_kind_at(&self, position: LogicalPoint) -> Option<ModuleKind> {
-        let path = self.status_at(position)?;
-        self.layout.elements.iter().find(|element| element.path == path).map(|element| element.kind)
+        self.layout
+            .elements
+            .iter()
+            .filter(|element| matches!(element.kind, ModuleKind::QuickSettings | ModuleKind::Media | ModuleKind::Bell))
+            .find(|element| element.hit.is_some_and(|hit| hit.contains(position)))
+            .map(|element| element.kind)
     }
 
     /// The status element whose hit area holds `position`, from the last

@@ -54,6 +54,7 @@ impl AppState {
                 }
                 rows
             }
+            Some(ModuleKind::Bell) => self.bell_menu_rows(),
             Some(ModuleKind::Media) => {
                 let Some(shown) = self.bars.iter().find(|instance| instance.handle == bar).and_then(|instance| instance.bar.media_shown()) else {
                     return Vec::new();

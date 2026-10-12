@@ -20,7 +20,9 @@ use crate::render::{DpiScale, MotionScale};
 use crate::ui::copy::ShownText;
 use crate::ui::start::{IconRequest, icon_key};
 use crate::ui::glyphs::MarkState;
-use crate::ui::status::{BatteryShown, MediaShown, NetworkShown, OutputKind, VolumeShown};
+use crate::ui::status::{
+    AttentionShown, BatteryShown, IndicatorsShown, MediaShown, NetworkShown, OutputKind, QuietShown, VolumeShown,
+};
 use crate::ui::widgets::{ClusterState, MediaChipState, art_key, chip_parts, fill_length};
 
 /// The status elements' shared state.
@@ -34,6 +36,11 @@ pub(super) struct StatusState {
     pub(super) panel_open: Option<ModuleKind>,
     /// The state the Start button's mark carries.
     pub(super) mark: Rc<Cell<MarkState>>,
+    /// Quiet mode and Focus, Hexway's indicators, and how much of a call
+    /// for attention plays.
+    pub(super) quiet: Rc<Cell<QuietShown>>,
+    pub(super) indicators: Rc<RefCell<IndicatorsShown>>,
+    pub(super) attention: AttentionShown,
 }
 
 /// A picture a bar's status element wants, at its exact pixel size.

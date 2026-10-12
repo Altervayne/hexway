@@ -10,7 +10,20 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use super::CalendarState;
 use crate::calendar::{CivilDate, RegionalFormat, WallTime};
 use crate::platform::{LocalTime, current_local_time};
-use crate::ui::CalendarNow;
+use crate::ui::{CalendarNow, ClockReading};
+
+/// The local time as the bars read it.
+pub(in crate::app::state) fn clock_reading() -> ClockReading {
+    let time = current_local_time();
+    ClockReading {
+        hour: time.hour,
+        minute: time.minute,
+        second: time.second,
+        day: time.day,
+        month: time.month,
+        day_of_week: time.day_of_week,
+    }
+}
 
 /// The local day, minute and offset from UTC at one tick.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

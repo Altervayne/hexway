@@ -1,0 +1,53 @@
+//! Building a bar's widgets: one per element its lineup draws, each sharing
+//! the bar's state it reads (the samples, the clock's state, the Start
+//! button's attention count and picture, the status elements' state).
+
+// -- Std Imports --
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+
+// -- Crate Imports --
+use super::spec::{BarSpec, ModuleKind};
+use super::{clock_state, module_order, status_state};
+use crate::ui::widget::Widget;
+use crate::ui::widgets::{
+    Bell, Clock, ClockReading, Indicator, MediaChip, StartButton, StartPicture, StatusCluster, Telemetry,
+    TelemetryCells, WorldClocks,
+};
+
+/// Each zone's widgets for what `spec` shows, in its lineup's order, drawing
+/// from the bar's shared samples, the clock's state and the Start button's
+/// attention count and picture. A module with no widget yet is skipped.
+pub(super) fn build_zones(
+    spec: &BarSpec,
+    telemetry: &TelemetryCells,
+    clock: (&Rc<Cell<Option<ClockReading>>>, &clock_state::ClockState),
+    start: (&Rc<Cell<usize>>, &Rc<RefCell<Option<StartPicture>>>),
+    status: &status_state::StatusState,
+) -> [Vec<(ModuleKind, Box<dyn Widget>)>; 3] {
+    let (reading, state) = clock;
+    let indicators = status.indicators.borrow().kinds();
+    module_order::drawn_kinds(&spec.lineup, state.world_count(), &indicators).map(|(_, kinds)| {
+        kinds
+            .into_iter()
+            .filter_map(|kind| {
+                let widget: Box<dyn Widget> = match kind {
+                    ModuleKind::StartButton => {
+                        Box::new(StartButton::new(Rc::clone(start.0), Rc::clone(start.1), Rc::clone(&status.mark)))
+                    }
+                    ModuleKind::Telemetry => Box::new(Telemetry::new(telemetry.clone())),
+                    ModuleKind::Clock => {
+                        Box::new(Clock::new(Rc::clone(reading), Rc::clone(&state.next_event)))
+                    }
+                    ModuleKind::WorldClocks(_) => Box::new(WorldClocks::new(Rc::clone(&state.world))),
+                    ModuleKind::QuickSettings => Box::new(StatusCluster::new(Rc::clone(&status.cluster))),
+                    ModuleKind::Media => Box::new(MediaChip::new(Rc::clone(&status.media))),
+                    ModuleKind::Bell => Box::new(Bell::new(Rc::clone(&status.quiet))),
+                    ModuleKind::Indicator(kind) => Box::new(Indicator::new(kind, Rc::clone(&status.indicators))),
+                    _ => return None,
+                };
+                Some((kind, widget))
+            })
+            .collect()
+    })
+}

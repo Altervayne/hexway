@@ -26,7 +26,7 @@ use windows::Win32::System::Threading::{INFINITE, WaitForMultipleObjects};
 use windows::core::PCWSTR;
 
 /// How long the folder must stay quiet after a change before the callback runs.
-const SETTLE_DELAY_MILLISECONDS: u32 = 250;
+pub(in crate::platform) const SETTLE_DELAY_MILLISECONDS: u32 = 250;
 
 // ##################
 // # Folder watcher #
@@ -203,7 +203,7 @@ fn watch_until_stopped(
 
 /// What woke the watch.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum WatchEvent {
+pub(in crate::platform) enum WatchEvent {
     Changed,
     /// The settle delay passed with no change.
     Quiet,
@@ -211,14 +211,14 @@ enum WatchEvent {
 
 /// Whether a burst of changes is settling.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Debounce {
+pub(in crate::platform) enum Debounce {
     Idle,
     Settling,
 }
 
 impl Debounce {
     /// How long the next wait may last before it counts as quiet.
-    fn wait_milliseconds(self) -> u32 {
+    pub(in crate::platform) fn wait_milliseconds(self) -> u32 {
         match self {
             Debounce::Idle => INFINITE,
             Debounce::Settling => SETTLE_DELAY_MILLISECONDS,
@@ -226,7 +226,7 @@ impl Debounce {
     }
 
     /// The next state, and whether the callback runs now.
-    fn step(self, event: WatchEvent) -> (Debounce, bool) {
+    pub(in crate::platform) fn step(self, event: WatchEvent) -> (Debounce, bool) {
         match (self, event) {
             (_, WatchEvent::Changed) => (Debounce::Settling, false),
             (Debounce::Settling, WatchEvent::Quiet) => (Debounce::Idle, true),

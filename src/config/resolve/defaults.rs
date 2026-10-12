@@ -11,7 +11,7 @@ use crate::config::look::{
 };
 use crate::config::screens::{HotkeyScreen, NewScreens};
 use crate::config::start::HotkeySetting;
-use crate::config::status::{EffectiveMedia, EffectivePersonality, EffectiveQuickSettings};
+use crate::config::status::{EffectiveMedia, EffectivePersonality, EffectiveQuickSettings, EffectiveQuiet};
 use crate::config::windows::EffectiveWindowList;
 
 impl EffectiveSettings {
@@ -97,6 +97,11 @@ impl EffectiveSettings {
             SettingKey::StartupReveal => {
                 self.personality.startup_reveal == EffectivePersonality::DEFAULT.startup_reveal
             }
+            SettingKey::QuickIndicatorApps => {
+                self.quick_settings.indicator_apps == EffectiveQuickSettings::DEFAULT.indicator_apps
+            }
+            SettingKey::QuietPresenting => self.quiet.presenting == EffectiveQuiet::DEFAULT.presenting,
+            SettingKey::QuietHotkey => self.quiet.hotkey == EffectiveQuiet::DEFAULT.hotkey,
             SettingKey::WorldZone(slot) => self
                 .world_clocks
                 .get(usize::from(slot))

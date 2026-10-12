@@ -72,4 +72,16 @@ pub enum MenuAction {
     WatchUntilTitle(isize),
     StopWatching(isize),
     WatchBack,
+    /// The Notifications element's menu: show Quiet mode's lengths, turn it
+    /// on for the one at this place, or off; show Focus's lengths, start it
+    /// for these minutes, or end it; open Windows' notification settings;
+    /// and go back a level.
+    QuietChoices,
+    QuietFor(u8),
+    QuietOff,
+    FocusChoices,
+    FocusFor(u32),
+    FocusEnd,
+    NotificationSettings,
+    LevelBack,
 }

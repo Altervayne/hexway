@@ -38,7 +38,7 @@ mod zone_book;
 
 pub use agenda::Window;
 pub use budget::Stopwatch;
-pub use civil::{CivilDate, WallTime, Weekday};
+pub use civil::{CivilDate, SECONDS_PER_DAY, WallTime, Weekday};
 pub use merged::{AgendaItem, MergedAgenda};
 pub use month_grid::{GRID_DAYS, month_grid, month_step};
 pub use place_time::PlaceTime;

@@ -108,6 +108,7 @@ impl AppState {
     ) {
         self.end_preview_motion();
         self.close_status_flyout(false);
+        self.drop_hover_card();
         if !matches!(flyout.kind(), FlyoutKind::BarMenu | FlyoutKind::Capture) {
             self.flyout.anchor = None;
         }
@@ -115,10 +116,7 @@ impl AppState {
         self.flyout.opened_for = Some((bar, hit));
         self.flyout.return_to = return_to;
         self.flyout.preview.refused.clear();
-        let _ = self
-            .flyout
-            .surface
-            .set_presence(Presence::Rest(1.0), MotionScale::Off);
+        let _ = self.flyout.surface.set_presence(Presence::Rest(1.0), MotionScale::Off);
         self.place_and_draw_flyout();
         if !self.flyout.visible {
             return;

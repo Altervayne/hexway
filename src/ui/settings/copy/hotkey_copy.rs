@@ -35,6 +35,7 @@ pub const TAKEN_BY_ANOTHER_APP_NONE: TemplateKey<1> =
 const HELD_BY_START: TemplateKey<1> = TemplateKey::new("settings.hotkey.held_by_start", ["chord"]);
 const HELD_BY_PUT_BACK: TemplateKey<1> =
     TemplateKey::new("settings.hotkey.held_by_put_back", ["chord"]);
+const HELD_BY_QUIET: TemplateKey<1> = TemplateKey::new("settings.hotkey.held_by_quiet", ["chord"]);
 const HELD_BY_HIVE: TemplateKey<2> =
     TemplateKey::new("settings.hotkey.held_by_hive", ["chord", "hive"]);
 const HELD_BY_ROUTINE: TemplateKey<2> =
@@ -46,6 +47,7 @@ pub fn held_by(owner: &HotkeyTarget, chord: HotkeyChord, hive_name: &str) -> Phr
     match owner {
         HotkeyTarget::Start => Phrase::new(HELD_BY_START),
         HotkeyTarget::PutBack => Phrase::new(HELD_BY_PUT_BACK),
+        HotkeyTarget::Quiet => Phrase::new(HELD_BY_QUIET),
         HotkeyTarget::Hive(_) => Phrase::new(HELD_BY_HIVE).with("hive", hive_name),
         HotkeyTarget::Routine(_) => Phrase::new(HELD_BY_ROUTINE).with("routine", hive_name),
     }

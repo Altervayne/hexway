@@ -5,7 +5,7 @@
 
 // -- Crate Imports --
 use super::geometry::{Geometry, ICON_BUTTON};
-use super::words::{WORLD_TOMORROW, WORLD_YESTERDAY, time_text};
+use super::words::time_text;
 use super::{CalendarPanel, Target};
 use crate::config::BarStyle;
 use crate::render::theme::Palette;
@@ -150,11 +150,7 @@ impl CalendarPanel {
             let line = shifted(geometry.world_line(index), origin);
             let wall = world.time.wall;
             let time = time_text(wall.hour(), wall.minute());
-            let place = match world.time.days_from_local {
-                0 => world.name.clone(),
-                days if days > 0 => self.catalog.fill(WORLD_TOMORROW, [&world.name]),
-                _ => self.catalog.fill(WORLD_YESTERDAY, [&world.name]),
-            };
+            let place = super::words::world_place(world, self.catalog);
             let offset = crate::ui::copy::offset_hours(world.from_local, self.catalog);
             let parts: [(&str, Color); 3] = [
                 (&time, palette.text_secondary),

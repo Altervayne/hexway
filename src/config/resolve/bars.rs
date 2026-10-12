@@ -82,7 +82,7 @@ pub fn profile_lineup(profile: BarProfile) -> Option<BarLineup> {
     let modules = match profile {
         BarProfile::Main => BarModules::of(&BarModule::ALL),
         BarProfile::Secondary => {
-            BarModules::of(&[BarModule::StartButton, BarModule::Windows, BarModule::Clock])
+            BarModules::of(&[BarModule::StartButton, BarModule::Windows, BarModule::Clock, BarModule::Bell])
         }
         BarProfile::Minimal => BarModules::of(&[BarModule::Windows, BarModule::Clock]),
         BarProfile::SameAsMain | BarProfile::Custom => return None,

@@ -5,7 +5,8 @@
 // -- Crate Imports --
 use super::AppState;
 use super::settings_lifecycle::SettingsOpening;
-use super::timers::{START_DEADLINE_TIMER, TimerTick, clock_reading};
+use super::calendar::clock_reading;
+use super::timers::{START_DEADLINE_TIMER, TimerTick};
 use crate::platform::SystemEvent;
 
 impl AppState {
@@ -38,7 +39,10 @@ impl AppState {
                 self.on_start_deadline();
             }
             TimerTick::AppsSettled => self.on_apps_settled(),
-            TimerTick::Routine => self.on_routine_timer(),
+            TimerTick::Routine => {
+                self.on_routine_timer();
+                self.deliver_held_line();
+            }
             TimerTick::WindowFacts => self.on_window_facts_wait_ended(),
             TimerTick::ArrangerWatchdog => self.on_arranger_watchdog(),
             TimerTick::FlyoutDeadline => self.on_flyout_deadline(),
@@ -52,6 +56,7 @@ impl AppState {
             TimerTick::Watch => self.on_watch_timer(),
             TimerTick::CalendarRetry => self.on_agenda_retry(),
             TimerTick::VolumeChip => self.on_volume_chip_timer(),
+            TimerTick::HoverCard => self.on_hover_card_timer(),
             TimerTick::PreviewShow => self.on_preview_show_timer(),
             TimerTick::PreviewHide => self.on_preview_hide_timer(),
             TimerTick::FlyoutMotion => self.on_flyout_motion_timer(),
@@ -73,7 +78,10 @@ impl AppState {
     pub(super) fn run_system_event(&mut self, event: SystemEvent) {
         match event {
             SystemEvent::ShellRestarted => self.renew_after_shell_restart(),
-            SystemEvent::DisplayChanged => self.begin_topology_settle(),
+            SystemEvent::DisplayChanged => {
+                self.begin_topology_settle();
+                self.read_presenting();
+            }
             SystemEvent::WatchedFilesChanged => self.on_watched_files_changed(),
             SystemEvent::SettingsSaveFinished => self.on_settings_save_finished(),
             SystemEvent::WorkResultsReady => self.drain_work_results(),
@@ -91,7 +99,11 @@ impl AppState {
             SystemEvent::SettingsRequested => self.open_settings(SettingsOpening::Requested),
             SystemEvent::SettingsActivationChanged => self.on_settings_activation_changed(),
             SystemEvent::SettingsMoved => self.on_settings_moved(),
-            SystemEvent::FullscreenChanged => self.follow_fullscreen(),
+            SystemEvent::FullscreenChanged => {
+                self.follow_fullscreen();
+                self.read_presenting();
+            }
+            SystemEvent::InputLanguageChanged => self.follow_input_language(),
             SystemEvent::TimeChanged => self.on_time_changed(),
             SystemEvent::CalendarFolderChanged => self.on_calendar_folder_changed(),
             SystemEvent::StatusChanged => self.on_status_changed(),

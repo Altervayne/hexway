@@ -127,6 +127,10 @@ windows = { version = "0.62", features = [
     # `GetSystemPowerStatus`, the power setting notifications (the battery,
     # the power source, energy saver) and the effective power mode.
     "Win32_System_Power",
+    # -- Privacy indicators --
+    # `CreateEventW` takes a `SECURITY_ATTRIBUTES` and is gated on this
+    # feature: the consent store's change watch signals an event object.
+    "Win32_Security",
 ] }
 
 # `Vector2` for Direct2D's `DrawTextLayout`. Already compiled as a transitive

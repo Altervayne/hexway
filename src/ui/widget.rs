@@ -6,6 +6,7 @@
 // -- Crate Imports --
 use crate::render::{Error as RenderError, RenderContext};
 use crate::ui::bar::WidgetFrame;
+use crate::ui::status::IndicatorKind;
 use crate::ui::widgets::MediaPart;
 
 // ################
@@ -48,6 +49,10 @@ pub enum WidgetAction {
     /// A media button on the bar: act on Windows' current session, with no
     /// panel and no focus.
     Media(MediaPart),
+    /// Open Windows' notification center, from the Notifications element.
+    OpenNotifications,
+    /// Open Windows' settings page for what an indicator shows.
+    OpenPrivacy(IndicatorKind),
 }
 
 // ################

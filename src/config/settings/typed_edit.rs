@@ -97,6 +97,9 @@ pub enum Edit {
     LivingMark(bool),
     CalmOnSaver(bool),
     StartupReveal(bool),
+    IndicatorApps(bool),
+    QuietPresenting(bool),
+    QuietHotkey(HotkeySetting),
 }
 
 impl Edit {
@@ -154,6 +157,9 @@ impl Edit {
             Edit::LivingMark(_) => SettingKey::LivingMark,
             Edit::CalmOnSaver(_) => SettingKey::CalmOnSaver,
             Edit::StartupReveal(_) => SettingKey::StartupReveal,
+            Edit::IndicatorApps(_) => SettingKey::QuickIndicatorApps,
+            Edit::QuietPresenting(_) => SettingKey::QuietPresenting,
+            Edit::QuietHotkey(_) => SettingKey::QuietHotkey,
             Edit::MediaTitles(_) => SettingKey::MediaTitles,
             Edit::MediaLinger(_) => SettingKey::MediaLinger,
             Edit::MediaHidden(_) => SettingKey::MediaHidden,
@@ -190,7 +196,9 @@ impl Edit {
             Edit::Accent(accent) => accent.canonical_text(),
             Edit::Motion(motion) => motion.token().to_owned(),
             Edit::Band(band) => BandEntry::band_text(band),
-            Edit::StartHotkey(hotkey) | Edit::PutBackHotkey(hotkey) => hotkey.canonical_text(),
+            Edit::StartHotkey(hotkey) | Edit::PutBackHotkey(hotkey) | Edit::QuietHotkey(hotkey) => {
+                hotkey.canonical_text()
+            }
             Edit::WindowButtons(buttons) => buttons.token().to_owned(),
             Edit::WindowGrouping(grouping) => grouping.token().to_owned(),
             Edit::WindowExpand(expand) => expand.token().to_owned(),
@@ -235,7 +243,9 @@ impl Edit {
             | Edit::QuickBluetoothGuard(on)
             | Edit::LivingMark(on)
             | Edit::CalmOnSaver(on)
-            | Edit::StartupReveal(on) => flag(*on),
+            | Edit::StartupReveal(on)
+            | Edit::IndicatorApps(on)
+            | Edit::QuietPresenting(on) => flag(*on),
         }
     }
 }
@@ -368,6 +378,11 @@ mod tests {
         assert_eq!(round_trip(&Edit::CalmOnSaver(false)).personality.calm_on_saver, Some(false));
         assert_eq!(round_trip(&Edit::StartupReveal(true)).personality.startup_reveal, Some(true));
         assert_eq!(Edit::StartupReveal(true).key(), SettingKey::StartupReveal);
+        assert_eq!(round_trip(&Edit::IndicatorApps(true)).quick_settings.indicator_apps, Some(true));
+        assert_eq!(round_trip(&Edit::QuietPresenting(false)).quiet.presenting, Some(false));
+        let chord = HotkeySetting::parse("ctrl+shift+q").expect("a chord");
+        assert_eq!(round_trip(&Edit::QuietHotkey(chord)).quiet.hotkey, Some(chord));
+        assert_eq!(round_trip(&Edit::QuietHotkey(HotkeySetting::Off)).quiet.hotkey, Some(HotkeySetting::Off));
         assert!(matches!(
             Edit::LivingMark(true).operation(),
             StoreOperation::SetKey { ref section, ref key, .. } if section == "personality" && key == "living_mark"

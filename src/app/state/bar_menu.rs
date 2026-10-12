@@ -82,6 +82,14 @@ impl AppState {
                 self.close_flyout(false);
                 self.hive_all_on_screen(bar);
             }
+            MenuAction::QuietChoices
+            | MenuAction::QuietFor(_)
+            | MenuAction::QuietOff
+            | MenuAction::FocusChoices
+            | MenuAction::FocusFor(_)
+            | MenuAction::FocusEnd
+            | MenuAction::NotificationSettings
+            | MenuAction::LevelBack => return self.run_quiet_menu_choice(choice),
             MenuAction::NetworkSettings
             | MenuAction::SoundSettings
             | MenuAction::PowerSettings

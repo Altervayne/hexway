@@ -11,7 +11,7 @@ use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{BeginPaint, EndPaint, PAINTSTRUCT};
 use windows::Win32::UI::WindowsAndMessaging::{
     DefWindowProcW, SC_CLOSE, SC_KEYMENU, SIZE_MINIMIZED, SWP_NOACTIVATE, SWP_NOZORDER, SetWindowPos,
-    WM_ACTIVATE, WM_CLOSE, WM_POWERBROADCAST,
+    WM_ACTIVATE, WM_CLOSE, WM_INPUTLANGCHANGE, WM_POWERBROADCAST,
     WM_DISPLAYCHANGE, WM_DPICHANGED, WM_ENDSESSION, WM_HOTKEY, WM_MOUSEACTIVATE, WM_NCDESTROY,
     WM_PAINT, WM_QUERYENDSESSION, WM_SETTINGCHANGE, WM_SIZE, WM_SYSCOMMAND, WM_TIMECHANGE,
     WM_TIMER, WM_WINDOWPOSCHANGED,
@@ -236,6 +236,13 @@ pub(super) extern "system" fn window_procedure(
             receive_system_broadcast(window, SystemEvent::TimeChanged, message, wparam, lparam)
         }
         WM_POWERBROADCAST => receive_power_broadcast(window, wparam, lparam),
+        // Whichever window hears it, the indicator reads the language again.
+        WM_INPUTLANGCHANGE => {
+            note_system_event(SystemEvent::InputLanguageChanged);
+            with_current_handler(|_| {});
+            // SAFETY: default processing, which passes it on to the children.
+            unsafe { DefWindowProcW(window, message, wparam, lparam) }
+        }
         // Hexway never blocks a sign-out.
         WM_QUERYENDSESSION => LRESULT(1),
         WM_ENDSESSION => {

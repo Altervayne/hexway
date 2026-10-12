@@ -97,13 +97,37 @@ pub(super) fn volume_chip_placement(edge: DockEdge, bar: ScreenRectangle, anchor
     }
 }
 
+/// Where the hover card's window of `size` stands by `anchor` on a bar on
+/// `edge`: the window, which carries `margin` around the panel on every
+/// side, puts the panel `off` from the bar's inner side, centred on the
+/// anchor along the bar and held inside `work_area` along it.
+pub(super) fn card_placement(
+    (edge, bar, anchor): (DockEdge, ScreenRectangle, ScreenRectangle),
+    size: (i32, i32),
+    (off, margin): (i32, i32),
+    work_area: ScreenRectangle,
+) -> ScreenRectangle {
+    let placed = volume_chip_placement(edge, bar, anchor, size, off - margin);
+    let (width, height) = size;
+    match edge {
+        DockEdge::Bottom | DockEdge::Top => {
+            let left = placed.left.min(work_area.right - width).max(work_area.left);
+            ScreenRectangle { left, right: left + width, ..placed }
+        }
+        DockEdge::Left | DockEdge::Right => {
+            let top = placed.top.min(work_area.bottom - height).max(work_area.top);
+            ScreenRectangle { top, bottom: top + height, ..placed }
+        }
+    }
+}
+
 // #########
 // # Tests #
 // #########
 
 #[cfg(test)]
 mod tests {
-    use super::{Margins, panel_placement, volume_chip_placement};
+    use super::{Margins, card_placement, panel_placement, volume_chip_placement};
     use crate::config::DockEdge;
     use crate::platform::ScreenRectangle;
 
@@ -181,5 +205,28 @@ mod tests {
         assert_eq!(volume_chip_placement(DockEdge::Left, left, side_glyph, (36, 28), 8), rectangle(64, 896, 100, 924));
         let right = rectangle(1864, 0, 1920, 1080);
         assert_eq!(volume_chip_placement(DockEdge::Right, right, side_glyph, (36, 28), 8).right, 1856);
+    }
+
+    #[test]
+    fn a_card_stands_off_the_bar_on_every_edge_and_inside_the_work_area() {
+        let size = (136, 44);
+        let bottom = rectangle(0, 1032, 1920, 1080);
+        let work = rectangle(0, 0, 1920, 1032);
+        let clock = rectangle(1800, 1036, 1880, 1076);
+        let placed = card_placement((DockEdge::Bottom, bottom, clock), size, (8, 8), work);
+        assert_eq!(placed, rectangle(1772, 988, 1908, 1032), "the panel 8 above the band, the margin under it");
+        let corner = rectangle(1900, 1036, 1916, 1076);
+        assert_eq!(card_placement((DockEdge::Bottom, bottom, corner), size, (8, 8), work).right, 1920, "held in");
+        let top = rectangle(0, 0, 1920, 48);
+        let at_start = rectangle(4, 4, 20, 44);
+        let placed = card_placement((DockEdge::Top, top, at_start), size, (8, 8), rectangle(0, 48, 1920, 1080));
+        assert_eq!((placed.left, placed.top), (0, 48));
+        let left = rectangle(0, 0, 56, 1080);
+        let cell = rectangle(8, 1060, 48, 1076);
+        let placed = card_placement((DockEdge::Left, left, cell), size, (8, 8), rectangle(56, 0, 1920, 1080));
+        assert_eq!((placed.left, placed.bottom), (56, 1080));
+        let right = rectangle(1864, 0, 1920, 1080);
+        let placed = card_placement((DockEdge::Right, right, cell), size, (8, 8), rectangle(0, 0, 1864, 1080));
+        assert_eq!(placed.right, 1864);
     }
 }

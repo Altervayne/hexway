@@ -1,0 +1,227 @@
+//! Quiet mode and Focus as the UI thread holds them: the state the person
+//! set, whether Windows says the person presents, the lines held back, and
+//! what the bars show of it. What calms the bar is worked out on the clock's
+//! tick, on each act, and when presenting may have changed (a fullscreen
+//! window, a display change, each new minute); a change only repaints what
+//! it touches. When the calm ends, the line saying what came in shows, then
+//! each held line as the run chip frees up. The state reaches `state.ini`
+//! only on the person's act, never when a time passes.
+
+// -- Std Imports --
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+// -- Crate Imports --
+use super::super::AppState;
+use crate::app::quiet::{Calm, HeldLines, LineKind, QuietState, minutes_left};
+use crate::app::settings_writer::WriterCommand;
+use crate::calendar::{WallTime, ZoneProvider, wall_of_instant};
+use crate::config::{QuietRecord, QuietUntil};
+use crate::platform::{WindowsZones, presenting_now};
+use crate::ui::copy::Phrase;
+use crate::ui::{AttentionShown, MarkState, QuietShown};
+
+/// How long a held line, or the line saying what came in, shows.
+const LINE_SHOWN_FOR: Duration = Duration::from_secs(8);
+
+/// Quiet mode and Focus on the UI thread.
+pub(in crate::app::state) struct QuietSide {
+    pub(super) state: QuietState,
+    pub(super) held: HeldLines,
+    /// Windows says the person presents, as last read.
+    presenting: bool,
+    /// What calmed the bar when it was last shown, and how it showed.
+    pub(in crate::app::state) calm: Calm,
+    shown: QuietShown,
+    pub(super) mark: MarkState,
+    /// The minute presenting was last read in.
+    minute: i64,
+    /// Lines to show once the chip is free, in order.
+    waiting: Vec<Phrase>,
+}
+
+/// Now, in seconds since 1970 UTC.
+pub(in crate::app::state) fn now_utc() -> i64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |elapsed| elapsed.as_secs() as i64)
+}
+
+/// The local hour and minute `instant` falls on.
+pub(super) fn local_clock(instant: i64) -> (u8, u8) {
+    let wall = WallTime::from_wall_seconds(wall_of_instant(WindowsZones.local().as_ref(), instant));
+    wall.map_or((0, 0), |wall| (wall.hour() as u8, wall.minute() as u8))
+}
+
+/// What the Notifications element shows of `calm` at `now`, with `clock`
+/// the local hour and minute of an instant.
+pub(super) fn quiet_shown(calm: Calm, now: i64, clock: &dyn Fn(i64) -> (u8, u8)) -> QuietShown {
+    match calm {
+        Calm::Off => QuietShown::Off,
+        Calm::Quiet(QuietUntil::At(instant)) => QuietShown::Quiet { until: Some(clock(instant)) },
+        Calm::Quiet(QuietUntil::ByHand) => QuietShown::Quiet { until: None },
+        Calm::Presenting => QuietShown::Presenting,
+        Calm::Focus { until, .. } => QuietShown::Focus { minutes_left: minutes_left(until, now) },
+    }
+}
+
+/// How much of a call for attention plays under `calm`: Quiet mode keeps
+/// the plate still, Focus keeps the pip alone.
+pub(super) fn attention_shown(calm: Calm) -> AttentionShown {
+    match calm {
+        Calm::Off => AttentionShown::Full,
+        Calm::Quiet(_) | Calm::Presenting => AttentionShown::Still,
+        Calm::Focus { .. } => AttentionShown::PipOnly,
+    }
+}
+
+/// What the mark carries of `calm` at `now`, when nothing outranks it.
+pub(super) fn mark_calm(calm: Calm, now: i64) -> MarkState {
+    match calm {
+        Calm::Off => MarkState::Rest,
+        Calm::Quiet(_) | Calm::Presenting => MarkState::Quiet,
+        Calm::Focus { started, until } => MarkState::focus(until - now, until - started),
+    }
+}
+
+impl QuietSide {
+    /// What `record`, read from `state.ini`, keeps, at this moment.
+    pub(in crate::app::state) fn new(record: &QuietRecord) -> QuietSide {
+        QuietSide {
+            state: QuietState::from_record(record, now_utc()),
+            held: HeldLines::default(),
+            presenting: false,
+            calm: Calm::Off,
+            shown: QuietShown::Off,
+            mark: MarkState::Rest,
+            minute: -1,
+            waiting: Vec::new(),
+        }
+    }
+}
+
+impl AppState {
+    /// Work out what calms the bar now and show it where it changed. When
+    /// the calm ends, what it held comes out.
+    pub(in crate::app::state) fn follow_quiet(&mut self) {
+        let now = now_utc();
+        let side = &mut self.status.quiet;
+        let presenting = side.presenting && self.settings.effective.quiet.presenting;
+        let calm = side.state.calm(now, presenting);
+        let previous = std::mem::replace(&mut side.calm, calm);
+        if calm != previous || matches!(calm, Calm::Focus { .. }) {
+            side.shown = quiet_shown(calm, now, &local_clock);
+        }
+        let (shown, attention, mark) = (side.shown, attention_shown(calm), mark_calm(calm, now));
+        let mark_moved = std::mem::replace(&mut side.mark, mark) != mark;
+        for bar in &mut self.bars {
+            if bar.bar.set_quiet(shown) | bar.bar.set_attention(attention) {
+                bar.handle.invalidate_all();
+            }
+        }
+        if mark_moved {
+            self.refresh_bar_connection();
+        }
+        let focus_ended = matches!(previous, Calm::Focus { .. }) && !matches!(calm, Calm::Focus { .. });
+        if focus_ended || previous.is_on() && !calm.is_on() {
+            let lines = self.status.quiet.held.ended(previous, now, calm);
+            self.status.quiet.waiting.extend(lines);
+            self.deliver_held_line();
+        }
+        if calm != previous {
+            self.refresh_hover_card();
+        }
+    }
+
+    /// The clock's tick: presenting is read again each new minute.
+    pub(in crate::app::state) fn tick_quiet(&mut self) {
+        let minute = now_utc().div_euclid(60);
+        if minute != self.status.quiet.minute {
+            self.status.quiet.minute = minute;
+            self.status.quiet.presenting = presenting_now();
+        }
+        self.follow_quiet();
+    }
+
+    /// A fullscreen window or the displays changed: read presenting again.
+    pub(in crate::app::state) fn read_presenting(&mut self) {
+        self.status.quiet.presenting = presenting_now();
+        self.follow_quiet();
+    }
+
+    /// The next line Quiet mode or Focus held, once the run chip is free.
+    pub(in crate::app::state) fn deliver_held_line(&mut self) {
+        if self.status.quiet.waiting.is_empty() || self.runs.runner.line_offer().is_some() {
+            return;
+        }
+        let line = self.status.quiet.waiting.remove(0);
+        self.runs.runner.note_line(line, None, LINE_SHOWN_FOR, Instant::now());
+        self.after_runner_input(Vec::new());
+    }
+
+    /// Say `line`, of `kind`, on the run chip for `shown_for`, unless the
+    /// calm holds it until it ends. Returns whether it shows now.
+    pub(in crate::app::state) fn say_line(&mut self, kind: LineKind, line: Phrase, shown_for: Duration) -> bool {
+        let calm = self.status.quiet.calm;
+        let Some(line) = self.status.quiet.held.offer(kind, line, calm) else {
+            return false;
+        };
+        self.runs.runner.note_line(line, None, shown_for, Instant::now());
+        self.after_runner_input(Vec::new());
+        true
+    }
+
+    /// The window `bits` newly asked for attention: its app is named when
+    /// the calm ends.
+    pub(in crate::app::state) fn note_wanted(&mut self, bits: isize) {
+        let calm = self.status.quiet.calm;
+        if !calm.is_on() {
+            return;
+        }
+        let Some(window) = self.windows.model.entry(bits).map(|entry| entry.reading.window) else {
+            return;
+        };
+        let name = self.arranged_name(window).render(self.catalog());
+        self.status.quiet.held.wanted(name, calm);
+    }
+
+    /// Keep the state in `state.ini`: the person just acted.
+    pub(super) fn save_quiet_state(&self) {
+        let record = self.status.quiet.state.record();
+        match (&self.workers.settings_writer, &self.screens.state_path) {
+            (Some(writer), Some(path)) => {
+                let _ = writer.command_sender().send(WriterCommand::Quiet(path.clone(), record));
+            }
+            _ => eprintln!("hexway: state.ini is not saved; Quiet mode and Focus end with this run"),
+        }
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{attention_shown, mark_calm, quiet_shown};
+    use crate::app::quiet::Calm;
+    use crate::config::QuietUntil;
+    use crate::ui::{AttentionShown, MarkState, QuietShown};
+
+    const NOW: i64 = 1_791_812_400;
+
+    #[test]
+    fn each_calm_shows_on_the_bell_the_window_list_and_the_mark() {
+        let clock = |instant: i64| (((instant / 3600) % 24) as u8, ((instant / 60) % 60) as u8);
+        assert_eq!(quiet_shown(Calm::Off, NOW, &clock), QuietShown::Off);
+        assert_eq!(quiet_shown(Calm::Quiet(QuietUntil::At(NOW + 1800)), NOW, &clock), QuietShown::Quiet { until: Some((14, 10)) });
+        assert_eq!(quiet_shown(Calm::Quiet(QuietUntil::ByHand), NOW, &clock), QuietShown::Quiet { until: None });
+        assert_eq!(quiet_shown(Calm::Presenting, NOW, &clock), QuietShown::Presenting);
+        let focus = Calm::Focus { started: NOW - 420, until: NOW + 1080 };
+        assert_eq!(quiet_shown(focus, NOW, &clock), QuietShown::Focus { minutes_left: 18 });
+        assert_eq!(attention_shown(Calm::Off), AttentionShown::Full);
+        assert_eq!(attention_shown(Calm::Presenting), AttentionShown::Still);
+        assert_eq!(attention_shown(Calm::Quiet(QuietUntil::ByHand)), AttentionShown::Still);
+        assert_eq!(attention_shown(focus), AttentionShown::PipOnly);
+        assert_eq!(mark_calm(Calm::Off, NOW), MarkState::Rest);
+        assert_eq!(mark_calm(Calm::Presenting, NOW), MarkState::Quiet);
+        assert_eq!(mark_calm(focus, NOW), MarkState::focus(1080, 1500));
+    }
+}

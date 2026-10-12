@@ -1,5 +1,6 @@
-//! Windows' own panels that only a Win chord opens: clipboard history (Win+V)
-//! and the emoji panel (Win+.). The chord goes out as one batch of synthetic
+//! Windows' own panels that only a Win chord opens: clipboard history (Win+V),
+//! the emoji panel (Win+.) and the notification center (Win+N, Windows'
+//! documented way to it). The chord goes out as one batch of synthetic
 //! key events, so no real key can land between its presses and releases, and
 //! the Win key is always released last. The panel opens for the window in
 //! front, so the caller hands the foreground back first.
@@ -18,10 +19,12 @@ use super::{Error, most_recent_error_code};
 pub enum SystemPanel {
     ClipboardHistory,
     Emoji,
+    Notifications,
 }
 
-/// The virtual key `V`.
+/// The virtual keys `V` and `N`.
 const VK_V: u16 = 0x56;
+const VK_N: u16 = 0x4E;
 
 /// The chord's key events in order: each key as a virtual key code and
 /// whether it is a release.
@@ -29,6 +32,7 @@ fn chord_events(panel: SystemPanel) -> [(u16, bool); 4] {
     let key = match panel {
         SystemPanel::ClipboardHistory => VK_V,
         SystemPanel::Emoji => VK_OEM_PERIOD.0,
+        SystemPanel::Notifications => VK_N,
     };
     [
         (VK_LWIN.0, false),
@@ -92,12 +96,12 @@ pub fn open_system_panel(panel: SystemPanel) -> Result<(), Error> {
 
 #[cfg(test)]
 mod tests {
-    use super::{SystemPanel, VK_V, chord_events};
+    use super::{SystemPanel, VK_N, VK_V, chord_events};
     use windows::Win32::UI::Input::KeyboardAndMouse::{VK_LWIN, VK_OEM_PERIOD};
 
     #[test]
     fn every_key_pressed_is_released_and_win_goes_last() {
-        for panel in [SystemPanel::ClipboardHistory, SystemPanel::Emoji] {
+        for panel in [SystemPanel::ClipboardHistory, SystemPanel::Emoji, SystemPanel::Notifications] {
             let events = chord_events(panel);
             assert_eq!(events[0], (VK_LWIN.0, false));
             assert_eq!(events[3], (VK_LWIN.0, true));
@@ -111,7 +115,7 @@ mod tests {
     }
 
     #[test]
-    fn clipboard_history_is_win_v_and_the_emoji_panel_win_period() {
+    fn clipboard_history_is_win_v_the_emoji_panel_win_period_and_notifications_win_n() {
         assert_eq!(
             chord_events(SystemPanel::ClipboardHistory)[1],
             (VK_V, false)
@@ -120,5 +124,6 @@ mod tests {
             chord_events(SystemPanel::Emoji)[1],
             (VK_OEM_PERIOD.0, false)
         );
+        assert_eq!(chord_events(SystemPanel::Notifications)[1], (VK_N, false));
     }
 }

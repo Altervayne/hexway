@@ -43,6 +43,8 @@ pub(super) enum HotkeyUse {
     PutBack,
     /// Run the routine with this id, as its tile does.
     Routine(String),
+    /// Turn Quiet mode on for an hour, or off.
+    Quiet,
 }
 
 /// A registered hive or put-back hotkey.

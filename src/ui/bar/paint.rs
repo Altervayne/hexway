@@ -106,6 +106,7 @@ impl Bar {
             spec: &self.spec,
             catalog: self.catalog,
             floating: self.floating,
+            attention: self.status.attention,
         };
         if self.spec.is_islands() {
             containers::draw_elevation(context, layout, &look)?;

@@ -12,6 +12,7 @@ pub(super) mod link_glyphs;
 mod loading;
 mod mark;
 pub(super) mod network_glyphs;
+pub(super) mod shell_glyphs;
 mod own_mark;
 pub(super) mod status_glyphs;
 

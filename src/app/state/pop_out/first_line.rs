@@ -132,7 +132,8 @@ impl AppState {
         };
         let more = beads > pop.beads;
         pop.beads = beads;
-        if !more || pop.aside || !pop.settings.attention_reveal {
+        // Quiet mode and Focus keep a popped bar where it is.
+        if !more || pop.aside || !pop.settings.attention_reveal || self.status.quiet.calm.is_on() {
             return;
         }
         let (layered, shown) = (pop.layered, pop.shown);

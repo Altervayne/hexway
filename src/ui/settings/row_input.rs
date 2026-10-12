@@ -173,7 +173,8 @@ impl SettingsView {
             RowId::OpenStart => act(SettingsAction::OpenStart),
             RowId::EditLayout => act(SettingsAction::EditStartLayout),
             RowId::ConfigFile => act(SettingsAction::OpenConfigFile),
-            RowId::WindowsTaskbar => act(SettingsAction::OpenWindowsTaskbarSettings),
+            RowId::WindowsTaskbar => act(SettingsAction::OpenWindowsPage("ms-settings:taskbar")),
+            RowId::QuietWindows => act(SettingsAction::OpenWindowsPage("ms-settings:notifications")),
             RowId::EdgeEverywhere => match self.model.screens.get(self.selected_screen()) {
                 Some(line) => act(SettingsAction::EdgeEverywhere(line.bar.edge)),
                 None => SettingsOutcome::unchanged(),

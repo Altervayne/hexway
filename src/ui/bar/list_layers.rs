@@ -57,6 +57,7 @@ impl Bar {
             spec: &self.spec,
             catalog: self.catalog,
             floating: self.floating,
+            attention: self.status.attention,
         };
         let mut layers = Vec::new();
 
@@ -146,7 +147,8 @@ impl Bar {
                     .is_some_and(|slot| slot.attention)
                     && !self.window_list.is_placeholder(key)
             };
-            if !wants {
+            // Quiet mode and Focus keep the plate still.
+            if !wants || !look.attention.pulse() {
                 continue;
             }
             let container = self.layout.containers[element.container].kind;

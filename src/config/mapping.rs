@@ -16,6 +16,7 @@ use super::look::{
 use super::hives::read_hives_section;
 use super::status::{
     read_calendar_section, read_media_section, read_personality_section, read_quick_settings_section,
+    read_quiet_section,
 };
 use super::records::is_record_name;
 use super::screens::{BAR_KEYS, BarFallbacks, read_bar_keys, read_screens_section};
@@ -91,6 +92,7 @@ pub(super) fn map_document(
             SectionClass::Personality => {
                 read_personality_section(section, LayerSource::ConfigFile, &mut look.personality, diagnostics);
             }
+            SectionClass::Quiet => read_quiet_section(section, LayerSource::ConfigFile, &mut look.quiet, diagnostics),
             SectionClass::Monitoring => read_monitoring_section(
                 section,
                 LayerSource::ConfigFile,

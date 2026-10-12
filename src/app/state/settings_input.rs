@@ -172,12 +172,7 @@ impl AppState {
             SettingsAction::OpenPath(path) => {
                 self.request_launch("the folder", LaunchRequest::open(path));
             }
-            SettingsAction::OpenWindowsTaskbarSettings => {
-                self.request_launch(
-                    "Taskbar settings",
-                    LaunchRequest::open("ms-settings:taskbar"),
-                );
-            }
+            SettingsAction::OpenWindowsPage(page) => self.request_launch(page, LaunchRequest::open(page)),
             SettingsAction::Quit => self.quit_hexway(),
             SettingsAction::CaptureStarted => self.begin_shortcut_capture(),
             SettingsAction::CaptureEnded => self.stop_shortcut_capture(),

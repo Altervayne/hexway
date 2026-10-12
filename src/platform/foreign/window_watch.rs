@@ -166,6 +166,11 @@ pub(in crate::platform) fn receive_shell_hook(wparam: usize, lparam: LPARAM) {
         }
         Some(ShellHookNotice::Changed(change)) => mark_window(window, change),
         Some(ShellHookNotice::Replacing) => REPLACING.with(|replacing| replacing.set(window)),
+        Some(ShellHookNotice::Language) => {
+            note_system_event(SystemEvent::InputLanguageChanged);
+            with_current_handler(|_| {});
+            return;
+        }
         Some(ShellHookNotice::Replaced) => {
             let ghost = REPLACING.with(|replacing| replacing.replace(0));
             mark_window(window, WindowChange::REPLACED);

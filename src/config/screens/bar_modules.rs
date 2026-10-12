@@ -23,6 +23,9 @@ pub enum BarModule {
     QuickSettings,
     Clock,
     Date,
+    /// The Notifications element: Windows' notification center, Quiet mode
+    /// and Focus.
+    Bell,
 }
 
 /// Where along a bar a module sits.
@@ -34,13 +37,12 @@ pub enum BarZone {
 }
 
 /// Tokens no module of this build reads, reserved for modules to come: the
-/// tray, the notification bell, the keyboard layout chip, world clocks and
-/// the agenda line. A list holding one keeps it in place, as any token it
-/// cannot read.
-pub const RESERVED_TOKENS: [&str; 5] = ["tray", "bell", "keyboard", "world_clock", "agenda"];
+/// tray, the keyboard layout chip, world clocks and the agenda line. A list
+/// holding one keeps it in place, as any token it cannot read.
+pub const RESERVED_TOKENS: [&str; 4] = ["tray", "keyboard", "world_clock", "agenda"];
 
 impl BarModule {
-    pub const ALL: [BarModule; 8] = [
+    pub const ALL: [BarModule; 9] = [
         BarModule::StartButton,
         BarModule::Hives,
         BarModule::Windows,
@@ -49,9 +51,10 @@ impl BarModule {
         BarModule::QuickSettings,
         BarModule::Clock,
         BarModule::Date,
+        BarModule::Bell,
     ];
 
-    const TOKENS: [(BarModule, &'static str); 8] = [
+    const TOKENS: [(BarModule, &'static str); 9] = [
         (BarModule::StartButton, "start_button"),
         (BarModule::Hives, "hives"),
         (BarModule::Windows, "windows"),
@@ -60,6 +63,7 @@ impl BarModule {
         (BarModule::QuickSettings, "quick_settings"),
         (BarModule::Clock, "clock"),
         (BarModule::Date, "date"),
+        (BarModule::Bell, "bell"),
     ];
 
     pub fn token(self) -> &'static str {
@@ -72,9 +76,11 @@ impl BarModule {
         match self {
             BarModule::StartButton | BarModule::Hives | BarModule::Windows => BarZone::Start,
             BarModule::Media => BarZone::Center,
-            BarModule::Telemetry | BarModule::QuickSettings | BarModule::Clock | BarModule::Date => {
-                BarZone::End
-            }
+            BarModule::Telemetry
+            | BarModule::QuickSettings
+            | BarModule::Clock
+            | BarModule::Date
+            | BarModule::Bell => BarZone::End,
         }
     }
 
@@ -265,11 +271,11 @@ mod tests {
         let zones = BarZones {
             start: parse_zone("start_button, windows"),
             center: Vec::new(),
-            end: parse_zone("telemetry, tray, clock, date"),
+            end: parse_zone("telemetry, zz_unread, clock, date"),
         };
-        assert_eq!(zone_text(&zones.moved(BarModule::Telemetry, true).end), "tray, clock, telemetry, date");
-        assert_eq!(zone_text(&zones.moved(BarModule::Clock, false).end), "clock, date, telemetry, tray");
-        assert_eq!(zone_text(&zones.moved(BarModule::Date, true).end), "telemetry, tray, clock, date");
+        assert_eq!(zone_text(&zones.moved(BarModule::Telemetry, true).end), "zz_unread, clock, telemetry, date");
+        assert_eq!(zone_text(&zones.moved(BarModule::Clock, false).end), "clock, date, telemetry, zz_unread");
+        assert_eq!(zone_text(&zones.moved(BarModule::Date, true).end), "telemetry, zz_unread, clock, date");
         assert_eq!(zones.moved(BarModule::Media, true), zones, "a module not listed moves nothing");
         let start = BarZones {
             start: parse_zone("start_button, hives, windows"),
@@ -308,24 +314,24 @@ mod tests {
         assert_eq!(together.moved(BarModule::Clock, false), together);
         assert_eq!(zone_text(&together.moved(BarModule::Clock, true).end), "telemetry, clock, date");
         assert_eq!(zone_text(&together.moved(BarModule::Date, true).end), "telemetry, date, clock");
-        let apart = zones("telemetry, date, tray, clock");
-        assert_eq!(zone_text(&apart.moved(BarModule::Clock, false).end), "clock, date, telemetry, tray");
+        let apart = zones("telemetry, date, zz_unread, clock");
+        assert_eq!(zone_text(&apart.moved(BarModule::Clock, false).end), "clock, date, telemetry, zz_unread");
         let alone = zones("date, telemetry");
         assert_eq!(zone_text(&alone.moved(BarModule::Date, true).end), "telemetry, date");
     }
 
     #[test]
     fn a_zone_list_keeps_what_it_cannot_read_in_place() {
-        let zone = parse_zone("start_button, Tray , windows,,none");
+        let zone = parse_zone("start_button, Zz_Unread , windows,,none");
         assert_eq!(
             zone,
             [
                 ZoneEntry::Module(BarModule::StartButton),
-                ZoneEntry::Unreadable("Tray".to_owned()),
+                ZoneEntry::Unreadable("Zz_Unread".to_owned()),
                 ZoneEntry::Module(BarModule::Windows),
             ]
         );
-        assert_eq!(zone_text(&zone), "start_button, Tray, windows");
+        assert_eq!(zone_text(&zone), "start_button, Zz_Unread, windows");
         assert_eq!(zone_text(&[]), "none");
         assert!(parse_zone("none").is_empty());
     }
@@ -350,14 +356,14 @@ mod tests {
     #[test]
     fn a_switch_adds_a_module_at_its_place_and_removes_it_from_every_zone() {
         let zones = BarZones {
-            start: parse_zone("start_button, tray, windows"),
+            start: parse_zone("start_button, zz_unread, windows"),
             center: Vec::new(),
             end: parse_zone("clock"),
         };
         let with_hives = zones.switched(BarModule::Hives, true);
         assert_eq!(
             zone_text(&with_hives.start),
-            "start_button, tray, hives, windows"
+            "start_button, zz_unread, hives, windows"
         );
         let with_date = zones.switched(BarModule::Date, true);
         assert_eq!(zone_text(&with_date.end), "clock, date");
@@ -367,6 +373,6 @@ mod tests {
         assert_eq!(zone_text(&with_media.center), "media");
         let without_clock = zones.switched(BarModule::Clock, false);
         assert_eq!(zone_text(&without_clock.end), "none");
-        assert_eq!(zone_text(&without_clock.start), "start_button, tray, windows");
+        assert_eq!(zone_text(&without_clock.start), "start_button, zz_unread, windows");
     }
 }

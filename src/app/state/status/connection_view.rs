@@ -18,7 +18,7 @@ impl AppState {
         let airplane = airplane_like(&self.status.shown.network);
         let power = self.status.power.shown;
         let living = self.settings.effective.personality.living_mark;
-        let mark = MarkState::of(network, power.energy_saver, living);
+        let mark = MarkState::of(network, power.energy_saver, living, self.status.quiet.mark);
         for bar in &mut self.bars {
             let shown = network_on_bar(network, bar.spec.edge, bar.spec.width);
             let connection = bar.bar.set_connection(shown, airplane, power.battery);

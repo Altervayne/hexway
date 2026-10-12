@@ -35,6 +35,7 @@ impl StepRow {
 pub enum HotkeyTarget {
     Start,
     PutBack,
+    Quiet,
     /// A hive's, by its id.
     Hive(String),
     /// A routine's, by its id.
@@ -82,7 +83,8 @@ pub enum SettingsAction {
     EditStartLayout,
     OpenConfigFile,
     OpenPath(String),
-    OpenWindowsTaskbarSettings,
+    /// Open the page of Windows' settings this URI names.
+    OpenWindowsPage(&'static str),
     /// Quit Hexway, after its confirm.
     Quit,
     /// Recording a shortcut began, or ended with nothing recorded.

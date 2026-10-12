@@ -7,7 +7,9 @@
 use super::axis_rect::AxisRect;
 use super::layout::{ContainerKind, LayoutModule, WidgetPath, Zone};
 use super::media_fit::{MediaFit, media_main};
-use super::metrics::{CrossFrame, GROUP_GAP, GROUP_PLATE_REACH, ISLAND_GAP, SEPARATOR_LENGTH, footprint};
+use super::metrics::{
+    CrossFrame, GROUP_GAP, GROUP_PLATE_REACH, ISLAND_GAP, SEPARATOR_LENGTH, footprint, indicator_gap,
+};
 use super::spec::{BarSpec, ModuleKind, Orientation};
 
 /// What one placement try works from: the bar, its cross frame and size, and
@@ -142,7 +144,10 @@ impl Plan {
                 cursor = rect.main_end() + GROUP_GAP;
                 plan.start_end = rect.main_end();
             }
+            let cell_gap = indicator_gap(spec);
+            let inner_gaps: f32 = groups.iter().map(|group| inner_gaps(group, cell_gap)).sum();
             let total: f32 = groups.iter().flatten().map(footprint_of).sum::<f32>()
+                + inner_gaps
                 + GROUP_GAP * groups.len().saturating_sub(1) as f32;
             let mut cursor = length - frame.end_margin - total;
             plan.end_start = cursor;
@@ -152,7 +157,11 @@ impl Plan {
                 }
                 let placed: Vec<(Item, AxisRect)> = group
                     .iter()
-                    .map(|item| {
+                    .enumerate()
+                    .map(|(index, item)| {
+                        if index > 0 && is_cell(item) && is_cell(&group[index - 1]) {
+                            cursor += cell_gap;
+                        }
                         let rect = AxisRect {
                             main: cursor,
                             main_length: footprint_of(item),
@@ -240,11 +249,26 @@ impl Plan {
     }
 }
 
-/// The End zone's groups, in the zone's order: telemetry makes a group, the
-/// system modules (quick settings, the clock) another, and neighbours of one
-/// group share it.
+/// Whether `item` is one of Hexway's indicator cells.
+fn is_cell(item: &Item) -> bool {
+    matches!(item.module.kind, ModuleKind::Indicator(_))
+}
+
+/// The gaps between neighbouring cells of `group`, `gap` each.
+fn inner_gaps(group: &[Item], gap: f32) -> f32 {
+    group.windows(2).filter(|pair| is_cell(&pair[0]) && is_cell(&pair[1])).count() as f32 * gap
+}
+
+/// The End zone's groups, in the zone's order: telemetry makes a group,
+/// Hexway's indicators the tray's, the system modules (quick settings, the
+/// clock, the Notifications element) another, and neighbours of one group
+/// share it.
 fn end_groups(items: Vec<Item>) -> Vec<Vec<Item>> {
-    let group_of = |kind: ModuleKind| kind == ModuleKind::Telemetry;
+    let group_of = |kind: ModuleKind| match kind {
+        ModuleKind::Telemetry => 0,
+        ModuleKind::Indicator(_) => 1,
+        _ => 2,
+    };
     let mut groups: Vec<Vec<Item>> = Vec::new();
     for item in items {
         match groups.last_mut() {

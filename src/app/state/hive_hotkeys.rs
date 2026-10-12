@@ -20,6 +20,9 @@ impl AppState {
         if let HotkeySetting::Chord(chord) = self.settings.effective.hives.put_back_hotkey {
             wanted.push((HotkeyUse::PutBack, chord));
         }
+        if let HotkeySetting::Chord(chord) = self.settings.effective.quiet.hotkey {
+            wanted.push((HotkeyUse::Quiet, chord));
+        }
         for hive in self.settings.session.store().hives() {
             if let HotkeySetting::Chord(chord) = hive.hotkey {
                 wanted.push((HotkeyUse::Hive(hive.id.clone()), chord));
@@ -92,6 +95,7 @@ impl AppState {
     fn hotkey_owner(&self, usage: &HotkeyUse) -> String {
         match usage {
             HotkeyUse::PutBack => "Put windows back".to_owned(),
+            HotkeyUse::Quiet => "Quiet mode".to_owned(),
             HotkeyUse::Hive(id) => self.hive_named(id).map_or_else(
                 || format!("hive.{id}"),
                 |hive| hive.name_or(self.catalog().text(SUGGESTED_NAME)).to_owned(),
@@ -142,6 +146,7 @@ impl AppState {
                     Some(HotkeyUse::PutBack) => {
                         self.hotkey_heard_while_recording(HotkeyTarget::PutBack)
                     }
+                    Some(HotkeyUse::Quiet) => self.hotkey_heard_while_recording(HotkeyTarget::Quiet),
                     Some(HotkeyUse::Hive(id)) => {
                         self.hotkey_heard_while_recording(HotkeyTarget::Hive(id))
                     }
@@ -154,6 +159,7 @@ impl AppState {
             }
             match usage {
                 Some(HotkeyUse::PutBack) => self.put_windows_back(),
+                Some(HotkeyUse::Quiet) => self.toggle_quiet(),
                 Some(HotkeyUse::Hive(id)) => {
                     if self.hives.active.as_deref() == Some(id.as_str()) {
                         self.put_windows_back();

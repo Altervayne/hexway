@@ -19,6 +19,7 @@ use std::time::{Duration, Instant};
 use super::super::AppState;
 use super::network_worker::{NetworkInput, NetworkWorker};
 use super::radio_side::{guard_command, restore_at_session_end};
+use crate::app::quiet::LineKind;
 use crate::app::session_end::SessionEndWork;
 use crate::app::status::GuardStep;
 use crate::platform::set_session_end_action;
@@ -153,6 +154,11 @@ impl AppState {
         }
         let line = Phrase::new(GUARD_LINE).with("seconds", seconds.to_string());
         let shown_for = Duration::from_secs(u64::from(seconds));
+        // A safety line: never held by Quiet mode or Focus.
+        let calm = self.status.quiet.calm;
+        let Some(line) = self.status.quiet.held.offer(LineKind::Safety, line, calm) else {
+            return;
+        };
         self.runs.runner.note_line(line, Some(LineOffer::KeepOff), shown_for, Instant::now());
         self.after_runner_input(Vec::new());
     }

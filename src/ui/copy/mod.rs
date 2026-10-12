@@ -18,6 +18,7 @@ mod menu_names;
 mod phrase;
 mod places;
 mod run_words;
+mod shell_words;
 mod shown_text;
 mod status_words;
 mod start_words;
@@ -39,6 +40,7 @@ pub use menu_names::{
 pub use phrase::Phrase;
 pub use places::{PLACES, offset_hours, place_name, world_clock_name, zone_name};
 pub use run_words::{command_line, describe_run, seconds_phrase, seconds_text};
+pub use shell_words::*;
 pub use shown_text::ShownText;
 pub use status_words::*;
 pub use start_words::{

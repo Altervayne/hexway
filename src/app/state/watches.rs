@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 // -- Crate Imports --
 use super::AppState;
 use super::timers::WATCH_TIMER;
+use crate::app::quiet::LineKind;
 use crate::app::status::{Listed, WATCH_LIMIT, Watch, WatchFired, WatchUntil};
 use crate::app::windows::grouping::ListSlot;
 use crate::locale::{TemplateKey, TextKey};
@@ -132,10 +133,10 @@ impl AppState {
         self.check_watches();
     }
 
-    /// One line on the run chip, while no run shows.
+    /// One line on the run chip, while no run shows; Quiet mode and Focus
+    /// hold it until they end.
     fn say_watch_line(&mut self, line: Phrase) {
-        self.runs.runner.note_line(line, None, LINE_SHOWN_FOR, Instant::now());
-        self.after_runner_input(Vec::new());
+        self.say_line(LineKind::Watch, line, LINE_SHOWN_FOR);
     }
 }
 

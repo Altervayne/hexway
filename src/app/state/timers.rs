@@ -7,8 +7,7 @@
 use std::time::Duration;
 
 // -- Crate Imports --
-use crate::platform::{TimerId, current_local_time};
-use crate::ui::ClockReading;
+use crate::platform::TimerId;
 
 /// The clock's one-second timer: each bar repaints only when its time changed.
 pub(super) const CLOCK_TIMER: TimerId = TimerId(1);
@@ -111,19 +110,8 @@ pub(super) const WATCH_TIMER: TimerId = TimerId(32);
 pub(super) const CALENDAR_RETRY_TIMER: TimerId = TimerId(33);
 /// The one-shot end of a wheel gesture, then of the volume popup's stay.
 pub(super) const VOLUME_CHIP_TIMER: TimerId = TimerId(34);
-
-/// The local time as the bars read it.
-pub(super) fn clock_reading() -> ClockReading {
-    let time = current_local_time();
-    ClockReading {
-        hour: time.hour,
-        minute: time.minute,
-        second: time.second,
-        day: time.day,
-        month: time.month,
-        day_of_week: time.day_of_week,
-    }
-}
+/// The one-shot end of the hover card's rest, then of its stay.
+pub(super) const HOVER_CARD_TIMER: TimerId = TimerId(35);
 
 // #################
 // # Timer routing #
@@ -200,6 +188,8 @@ pub(super) enum TimerTick {
     CalendarRetry,
     /// A wheel gesture ended, or the volume popup has had its time.
     VolumeChip,
+    /// The hover card's rest or stay ended.
+    HoverCard,
     /// No timer of ours: an unknown id or a tick on another window; ignored.
     Unrecognized,
 }
@@ -245,6 +235,7 @@ pub(super) fn route_timer_tick(fired_on_host: bool, timer: TimerId) -> TimerTick
         WATCH_TIMER => TimerTick::Watch,
         CALENDAR_RETRY_TIMER => TimerTick::CalendarRetry,
         VOLUME_CHIP_TIMER => TimerTick::VolumeChip,
+        HOVER_CARD_TIMER => TimerTick::HoverCard,
         _ => TimerTick::Unrecognized,
     }
 }

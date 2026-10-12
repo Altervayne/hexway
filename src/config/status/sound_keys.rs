@@ -1,9 +1,11 @@
 //! `[quick_settings]`: which icons the status cluster shows, whether the
 //! wheel over them and the media controls changes the volume, whether a
 //! middle click there mutes, whether the panel offers the volume of each app,
-//! whether it names the Wi-Fi network, and whether turning Bluetooth off
-//! asks to keep it off. Only display and gesture choices: Windows owns every
-//! level, device, network and radio, and no key here ever holds one.
+//! whether it names the Wi-Fi network, whether turning Bluetooth off asks to
+//! keep it off, and whether Hexway's indicators name the apps using the
+//! microphone, the camera and the location. Only display and gesture
+//! choices: Windows owns every level, device, network and radio, and no key
+//! here ever holds one.
 
 // -- Crate Imports --
 use super::status_icons::{StatusIcons, read_status_icons};
@@ -19,9 +21,17 @@ pub(in crate::config) const KEY_MIDDLE_CLICK: &str = "middle_click";
 pub(in crate::config) const KEY_MIXER: &str = "mixer";
 pub(in crate::config) const KEY_NETWORK_NAME: &str = "network_name";
 pub(in crate::config) const KEY_BLUETOOTH_GUARD: &str = "bluetooth_guard";
+pub(in crate::config) const KEY_INDICATOR_APPS: &str = "indicator_apps";
 
-const QUICK_SETTINGS_KEYS: &[&str] =
-    &[KEY_ICONS, KEY_WHEEL, KEY_MIDDLE_CLICK, KEY_MIXER, KEY_NETWORK_NAME, KEY_BLUETOOTH_GUARD];
+const QUICK_SETTINGS_KEYS: &[&str] = &[
+    KEY_ICONS,
+    KEY_WHEEL,
+    KEY_MIDDLE_CLICK,
+    KEY_MIXER,
+    KEY_NETWORK_NAME,
+    KEY_BLUETOOTH_GUARD,
+    KEY_INDICATOR_APPS,
+];
 
 /// What one file says about quick settings. An absent or invalid key leaves
 /// its field `None`, and the resolver takes the next layer.
@@ -33,6 +43,7 @@ pub struct QuickSettingsLayer {
     pub mixer: Option<bool>,
     pub network_name: Option<bool>,
     pub bluetooth_guard: Option<bool>,
+    pub indicator_apps: Option<bool>,
 }
 
 /// What quick settings run on: `config.ini` over `settings.ini` over the
@@ -51,6 +62,9 @@ pub struct EffectiveQuickSettings {
     pub network_name: bool,
     /// Bluetooth turned off from Hexway turns back on unless kept off.
     pub bluetooth_guard: bool,
+    /// The indicators name the apps using the microphone, the camera and
+    /// the location.
+    pub indicator_apps: bool,
 }
 
 impl EffectiveQuickSettings {
@@ -61,6 +75,7 @@ impl EffectiveQuickSettings {
         mixer: true,
         network_name: false,
         bluetooth_guard: true,
+        indicator_apps: false,
     };
 
     pub(in crate::config) fn layered(
@@ -78,6 +93,7 @@ impl EffectiveQuickSettings {
                 .bluetooth_guard
                 .or(settings.bluetooth_guard)
                 .unwrap_or(default.bluetooth_guard),
+            indicator_apps: config.indicator_apps.or(settings.indicator_apps).unwrap_or(default.indicator_apps),
         }
     }
 }
@@ -106,6 +122,7 @@ pub(in crate::config) fn read_quick_settings_section(
     layer.mixer = flag(KEY_MIXER, true, diagnostics);
     layer.network_name = flag(KEY_NETWORK_NAME, false, diagnostics);
     layer.bluetooth_guard = flag(KEY_BLUETOOTH_GUARD, true, diagnostics);
+    layer.indicator_apps = flag(KEY_INDICATOR_APPS, false, diagnostics);
 }
 
 // #########

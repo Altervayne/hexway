@@ -77,6 +77,7 @@ impl AppState {
             }
         }
         self.refresh_bar_connection();
+        self.refresh_bar_indicators();
         for index in 0..self.bars.len() {
             self.request_bar_images(index);
         }
@@ -218,6 +219,7 @@ impl AppState {
     /// may move a DIP, and the media panel's elapsed time a second.
     pub(in crate::app::state) fn tick_status(&mut self) {
         self.tick_radios();
+        self.tick_quiet();
         let leave = self.status.linger.next_leave(self.settings.effective.media.linger);
         if leave.is_some_and(|leave| leave <= self.status.clock()) {
             let chip = self.chip_session();

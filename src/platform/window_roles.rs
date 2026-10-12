@@ -172,6 +172,24 @@ pub fn create_volume_window(placement: ScreenRectangle) -> Result<Window, Error>
     )
 }
 
+/// Create the hover card's window: click-through and never activated, so a
+/// card over the bar or a face never takes the pointer, a click or the focus
+/// from what is under it.
+pub fn create_card_window(placement: ScreenRectangle) -> Result<Window, Error> {
+    create_hexway_window(
+        WindowRole::Outline,
+        WS_POPUP,
+        WS_EX_TOOLWINDOW
+            | WS_EX_NOACTIVATE
+            | WS_EX_TOPMOST
+            | WS_EX_NOREDIRECTIONBITMAP
+            | WS_EX_LAYERED
+            | WS_EX_TRANSPARENT,
+        w!("Hexway Card"),
+        placement,
+    )
+}
+
 /// Create the run chip's window: a top-most tool window that takes clicks and
 /// never activation, so pressing Stop never takes the focus from the window a
 /// step just opened.

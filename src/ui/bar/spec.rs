@@ -8,6 +8,7 @@ use crate::config::{BarForm, BarLineup, BarModule, BarStyle, BarWidth, Detail, D
 use crate::locale::Catalog;
 use crate::render::LogicalRect;
 use crate::render::theme::Palette;
+use crate::ui::status::{AttentionShown, IndicatorKind};
 use crate::ui::widget::WidgetState;
 use super::media_fit::MediaFit;
 
@@ -138,6 +139,10 @@ pub enum ModuleKind {
     /// The world clocks before the clock, by how many show.
     WorldClocks(u8),
     Clock,
+    /// One of Hexway's own indicators, closing the tray group.
+    Indicator(IndicatorKind),
+    /// The Notifications element, beside the clock.
+    Bell,
 }
 
 // ################
@@ -153,6 +158,8 @@ pub struct BarLook<'look> {
     /// Whether the bar floats over windows, popped out, rather than
     /// reserving its band.
     pub floating: bool,
+    /// How much of a call for attention plays.
+    pub attention: AttentionShown,
 }
 
 /// What a widget receives at draw time: where it sits, its interaction state,

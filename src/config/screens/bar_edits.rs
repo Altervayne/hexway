@@ -356,7 +356,7 @@ mod tests {
     fn custom_copies_what_shows_and_a_switch_keeps_unread_tokens() {
         let store = store_from_text(
             "[screen.aa]\nedid_product = A0B4\n[bar.b1]\nscreen = screen.aa\nedge = left\n\
-             profile = custom\nstart = start_button, tray\nend = clock\n",
+             profile = custom\nstart = start_button, zz_unread\nend = clock\n",
         );
         let edited = applied(
             &store,
@@ -364,7 +364,7 @@ mod tests {
             BarEdit::Module(BarModule::Windows, true),
         );
         let zones = edited.bars()[0].keys.zones.clone().expect("zones");
-        assert_eq!(zone_text(&zones.start), "start_button, tray, windows");
+        assert_eq!(zone_text(&zones.start), "start_button, zz_unread, windows");
         let fresh = applied(
             &store_from_text(""),
             &target(None),

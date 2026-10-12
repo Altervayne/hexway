@@ -139,7 +139,7 @@ mod tests {
     #[test]
     fn a_custom_bar_keeps_its_order_and_a_module_listed_twice_takes_its_first_place() {
         let lineup = BarLineup::of_zones(&lists(
-            "clock, start_button, tray",
+            "clock, start_button, zz_unread",
             "media, start_button",
             "date, telemetry, clock",
         ));
@@ -161,7 +161,7 @@ mod tests {
         assert_eq!(zone_text(&lineup.zones().center), "media");
         assert_eq!(
             zone_text(&lineup.zones().end),
-            "telemetry, quick_settings, clock, date"
+            "telemetry, quick_settings, clock, date, bell"
         );
         assert_eq!(lineup.modules(), BarModules::of(&BarModule::ALL));
         assert_eq!(BarLineup::of_zones(&lineup.zones()), lineup);

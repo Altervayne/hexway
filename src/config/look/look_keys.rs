@@ -19,7 +19,9 @@ use crate::config::hives::HivesLayer;
 use crate::config::screens::{HotkeyScreen, NewScreens};
 use crate::config::windows::WindowListLayer;
 use crate::config::start::HotkeySetting;
-use crate::config::status::{CalendarLayer, MediaLayer, PersonalityLayer, QuickSettingsLayer, WorldClockLayer};
+use crate::config::status::{
+    CalendarLayer, MediaLayer, PersonalityLayer, QuickSettingsLayer, QuietLayer, WorldClockLayer,
+};
 
 // ########
 // # Keys #
@@ -107,6 +109,8 @@ pub struct LookLayer {
     pub media: MediaLayer,
     /// The living mark, the calm on energy saver and the startup reveal.
     pub personality: PersonalityLayer,
+    /// Quiet mode while presenting, and its shortcut.
+    pub quiet: QuietLayer,
     /// How much Hexway animates.
     pub motion: Option<MotionSetting>,
     /// Whether the clock shows seconds.
@@ -163,6 +167,9 @@ impl LookLayer {
             SettingKey::QuickIcons => self.quick_settings.icons.is_some(),
             SettingKey::QuickNetworkName => self.quick_settings.network_name.is_some(),
             SettingKey::QuickBluetoothGuard => self.quick_settings.bluetooth_guard.is_some(),
+            SettingKey::QuickIndicatorApps => self.quick_settings.indicator_apps.is_some(),
+            SettingKey::QuietPresenting => self.quiet.presenting.is_some(),
+            SettingKey::QuietHotkey => self.quiet.hotkey.is_some(),
             SettingKey::LivingMark => self.personality.living_mark.is_some(),
             SettingKey::CalmOnSaver => self.personality.calm_on_saver.is_some(),
             SettingKey::StartupReveal => self.personality.startup_reveal.is_some(),

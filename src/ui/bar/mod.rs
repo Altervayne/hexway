@@ -41,6 +41,7 @@ mod plates;
 mod pointer;
 mod pop_out_shape;
 mod reveal;
+mod shell_state;
 mod spec;
 mod status_input;
 mod status_paint;
@@ -54,6 +55,7 @@ mod window_list_own_tests;
 mod window_list_pointer_tests;
 #[cfg(test)]
 mod window_list_tests;
+mod zones;
 
 // -- Std Imports --
 use std::cell::{Cell, RefCell};
@@ -64,10 +66,8 @@ use crate::locale::Catalog;
 use crate::render::LogicalSize;
 use crate::ui::glyphs::LoadingBoxes;
 use crate::ui::widget::Widget;
-use crate::ui::widgets::{
-    Clock, ClockReading, MediaChip, StartButton, StartPicture, StatusCluster, Telemetry, TelemetryCells,
-    WorldClocks, clock_lines,
-};
+use zones::build_zones;
+use crate::ui::widgets::{ClockReading, StartPicture, TelemetryCells, clock_lines};
 use layout::{BarLayout, WidgetPath, Zone};
 use pointer::InteractionState;
 
@@ -136,40 +136,6 @@ fn zone_index(zone: Zone) -> usize {
         Zone::Center => 1,
         Zone::End => 2,
     }
-}
-
-/// Each zone's widgets for what `spec` shows, in its lineup's order, drawing
-/// from the bar's shared samples, the clock's state and the Start button's
-/// attention count and picture. A module with no widget yet is skipped.
-fn build_zones(
-    spec: &BarSpec,
-    telemetry: &TelemetryCells,
-    clock: (&Rc<Cell<Option<ClockReading>>>, &clock_state::ClockState),
-    start: (&Rc<Cell<usize>>, &Rc<RefCell<Option<StartPicture>>>),
-    status: &status_state::StatusState,
-) -> [Vec<(ModuleKind, Box<dyn Widget>)>; 3] {
-    let (reading, state) = clock;
-    module_order::drawn_kinds(&spec.lineup, state.world_count()).map(|(_, kinds)| {
-        kinds
-            .into_iter()
-            .filter_map(|kind| {
-                let widget: Box<dyn Widget> = match kind {
-                    ModuleKind::StartButton => {
-                        Box::new(StartButton::new(Rc::clone(start.0), Rc::clone(start.1), Rc::clone(&status.mark)))
-                    }
-                    ModuleKind::Telemetry => Box::new(Telemetry::new(telemetry.clone())),
-                    ModuleKind::Clock => {
-                        Box::new(Clock::new(Rc::clone(reading), Rc::clone(&state.next_event)))
-                    }
-                    ModuleKind::WorldClocks(_) => Box::new(WorldClocks::new(Rc::clone(&state.world))),
-                    ModuleKind::QuickSettings => Box::new(StatusCluster::new(Rc::clone(&status.cluster))),
-                    ModuleKind::Media => Box::new(MediaChip::new(Rc::clone(&status.media))),
-                    _ => return None,
-                };
-                Some((kind, widget))
-            })
-            .collect()
-    })
 }
 
 impl Bar {

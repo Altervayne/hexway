@@ -59,7 +59,7 @@ mod tests {
     fn unknown_and_repeated_modules_are_reported_and_reserved_names_are_not() {
         let mut diagnostics = Vec::new();
         let text = "[screen.aa]\nedid_product = A0B4\n[bar.01]\nscreen = screen.aa\nprofile = custom\n\
-                    start = start_button, tray, clokc\ncenter = media, agenda\n\
+                    start = start_button, world_clock, clokc\ncenter = media, agenda\n\
                     end = clock, start_button, bell\n";
         let store = crate::config::SettingsStore::from_bytes(Some(text.as_bytes()), &mut diagnostics)
             .expect("decodes");

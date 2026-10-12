@@ -153,6 +153,7 @@ pub(super) const KEYBOARD: &[RowSpec] = &[
         Some(SettingKey::HivePutBackHotkey),
         Control::Hotkey,
     ),
+    row(RowId::QuietHotkey, copy::KEYBOARD_QUIET_HOTKEY, Some(SettingKey::QuietHotkey), Control::Hotkey),
 ];
 
 pub(super) const SETUP: &[RowSpec] = &[

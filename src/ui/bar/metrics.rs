@@ -6,6 +6,7 @@
 // -- Crate Imports --
 use super::spec::{BarSpec, Density, ModuleKind, Orientation};
 use crate::config::{BarWidth, DockEdge};
+use crate::ui::status::IndicatorKind;
 use crate::ui::widgets::cluster_main;
 
 /// The gap between two groups; a premium hairline sits at its centre.
@@ -146,6 +147,10 @@ pub(super) fn footprint(kind: ModuleKind, spec: &BarSpec, compact: bool) -> Opti
         ModuleKind::WorldClocks(count) => f32::from(count) * world_clock_main(spec),
         // The cluster's glyphs on one plate, by how many show.
         ModuleKind::QuickSettings => cluster_main(spec, spec.status_icons.count()),
+        // A square cell by the clock, or a Wide row.
+        ModuleKind::Bell if horizontal => cross_frame(spec).element_cross,
+        ModuleKind::Bell => 40.0,
+        ModuleKind::Indicator(kind) => indicator_main(spec, kind),
         // The media controls sit in the centre zone, at the ladder's length.
         ModuleKind::WindowList | ModuleKind::Media => return None,
     };
@@ -161,6 +166,25 @@ fn world_clock_main(spec: &BarSpec) -> f32 {
         Orientation::Horizontal if !spec.is_islands() && spec.density() != Density::Thin => 64.0,
         Orientation::Horizontal => 96.0,
     }
+}
+
+/// One indicator's cell along the bar: a tray cell, wider for the input
+/// language's letters; a slim cell or a Wide row on a side bar.
+fn indicator_main(spec: &BarSpec, kind: IndicatorKind) -> f32 {
+    let language = kind == IndicatorKind::Language;
+    match (spec.orientation(), spec.is_islands(), spec.density()) {
+        (Orientation::Vertical, ..) => 28.0,
+        (Orientation::Horizontal, false, Density::Comfortable) => if language { 40.0 } else { 32.0 },
+        (Orientation::Horizontal, false, Density::Compact) => if language { 36.0 } else { 28.0 },
+        (Orientation::Horizontal, true, Density::Comfortable | Density::Compact) => if language { 36.0 } else { 28.0 },
+        (Orientation::Horizontal, _, Density::Thin) => if language { 32.0 } else { 24.0 },
+    }
+}
+
+/// The gap between two indicator cells: a docked horizontal bar spaces them
+/// as its window buttons, every other bar abuts them.
+pub(super) fn indicator_gap(spec: &BarSpec) -> f32 {
+    if spec.orientation() == Orientation::Horizontal && !spec.is_islands() { 4.0 } else { 0.0 }
 }
 
 /// Whether the Start button is compact however long the bar is: a slim bar

@@ -7,6 +7,7 @@ mod calendar_keys;
 mod calendar_paths;
 mod media_keys;
 mod personality_keys;
+mod quiet_keys;
 mod sound_keys;
 mod status_icons;
 mod world_clock_keys;
@@ -22,9 +23,11 @@ pub use personality_keys::{EffectivePersonality, PersonalityLayer};
 pub(in crate::config) use personality_keys::{
     KEY_CALM_ON_SAVER, KEY_LIVING_MARK, KEY_STARTUP_REVEAL, SECTION_PERSONALITY, read_personality_section,
 };
+pub use quiet_keys::{EffectiveQuiet, QuietLayer};
+pub(in crate::config) use quiet_keys::{KEY_PRESENTING, KEY_QUIET_HOTKEY, SECTION_QUIET, read_quiet_section};
 pub use sound_keys::{EffectiveQuickSettings, QuickSettingsLayer};
 pub(in crate::config) use sound_keys::{
-    KEY_BLUETOOTH_GUARD, KEY_ICONS, KEY_MIDDLE_CLICK, KEY_MIXER, KEY_NETWORK_NAME, KEY_WHEEL,
+    KEY_BLUETOOTH_GUARD, KEY_ICONS, KEY_INDICATOR_APPS, KEY_MIDDLE_CLICK, KEY_MIXER, KEY_NETWORK_NAME, KEY_WHEEL,
     SECTION_QUICK_SETTINGS, read_quick_settings_section,
 };
 pub use status_icons::{StatusIcon, StatusIcons};

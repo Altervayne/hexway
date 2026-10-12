@@ -162,12 +162,19 @@ impl AppState {
             }
             if change.contains(WindowChange::FLASHED) {
                 self.note_flash(bits);
-                lists.note(self.windows.model.flashed(bits));
+                let fresh = self.windows.model.flashed(bits);
+                if fresh {
+                    self.note_wanted(bits);
+                }
+                lists.note(fresh);
             }
         }
         for (old, new) in changes.replacements {
             self.windows.model.replaced(old, new);
             lists.note(true);
+        }
+        if !changes.foreground.is_empty() {
+            self.follow_input_language();
         }
         let came_forward = foreign_foreground(changes.foreground, is_hexway_window);
         for bits in &came_forward {

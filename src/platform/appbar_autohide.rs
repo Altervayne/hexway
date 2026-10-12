@@ -14,8 +14,10 @@ use windows::Win32::UI::Shell::{
     APPBARDATA, SHAppBarMessage,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    FindWindowExW, GetWindowRect, IsWindow, SWP_NOACTIVATE, SWP_NOZORDER, SetWindowPos,
+    FindWindowExW, GetWindowRect, GetWindowThreadProcessId, IsWindow, SWP_NOACTIVATE, SWP_NOZORDER,
+    SetWindowPos,
 };
+use windows::Win32::System::Threading::GetCurrentProcessId;
 use windows::core::PCWSTR;
 
 // -- Crate Imports --
@@ -189,10 +191,19 @@ pub fn windows_taskbar_edges(monitor: ScreenRectangle) -> Vec<DockEdge> {
         .collect()
 }
 
+/// Whether a taskbar-class window of the process `owner` is the Windows
+/// taskbar: one of Hexway's own is not, nor a window no process owns.
+fn is_windows_taskbar(owner: u32, own: u32) -> bool {
+    owner != 0 && owner != own
+}
+
 /// Each edge of the screen `monitor` the Windows taskbar sits on, with how
 /// far into the screen it reaches, in pixels: its thickness when shown, a
-/// sliver when auto-hidden.
+/// sliver when auto-hidden. A window of the taskbar's class in Hexway's own
+/// process is never counted.
 pub fn windows_taskbar_depths(monitor: ScreenRectangle) -> Vec<(DockEdge, i32)> {
+    // SAFETY: reads this process's id.
+    let own = unsafe { GetCurrentProcessId() };
     let mut edges = Vec::new();
     for class in TASKBAR_CLASSES {
         let wide: Vec<u16> = class.encode_utf16().chain(Some(0)).collect();
@@ -204,6 +215,13 @@ pub fn windows_taskbar_depths(monitor: ScreenRectangle) -> Vec<(DockEdge, i32)> 
             let Ok(taskbar) = found else {
                 break;
             };
+            after = Some(taskbar);
+            let mut owner = 0;
+            // SAFETY: a window the system just named, and an out process id.
+            unsafe { GetWindowThreadProcessId(taskbar, Some(&mut owner)) };
+            if !is_windows_taskbar(owner, own) {
+                continue;
+            }
             let mut rect = RECT::default();
             // SAFETY: a window the system just named, and an out rectangle.
             if unsafe { GetWindowRect(taskbar, &mut rect) }.is_ok() {
@@ -217,7 +235,6 @@ pub fn windows_taskbar_depths(monitor: ScreenRectangle) -> Vec<(DockEdge, i32)> 
                     edges.push((edge, depth_into(bounds, monitor, edge)));
                 }
             }
-            after = Some(taskbar);
         }
     }
     edges
@@ -283,7 +300,7 @@ pub(super) fn taskbar_edge(taskbar: ScreenRectangle, monitor: ScreenRectangle) -
 
 #[cfg(test)]
 mod tests {
-    use super::taskbar_edge;
+    use super::{is_windows_taskbar, taskbar_edge};
     use crate::config::DockEdge;
     use crate::platform::ScreenRectangle;
 
@@ -336,5 +353,12 @@ mod tests {
         let screen = rect(0, 0, 1920, 1080);
         assert_eq!(taskbar_edge(rect(0, 1000, 100, 1080), screen), Some(DockEdge::Bottom));
         assert_eq!(taskbar_edge(rect(1840, 900, 1920, 1000), screen), Some(DockEdge::Right));
+    }
+
+    #[test]
+    fn a_taskbar_window_of_hexway_s_own_process_is_never_the_windows_taskbar() {
+        assert!(is_windows_taskbar(4120, 9000));
+        assert!(!is_windows_taskbar(9000, 9000), "Hexway's own tray window");
+        assert!(!is_windows_taskbar(0, 9000), "a window that is gone");
     }
 }

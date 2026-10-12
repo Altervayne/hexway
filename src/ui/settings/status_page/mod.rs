@@ -67,6 +67,10 @@ pub(in crate::ui) const QUICK_SETTINGS: &[RowSpec] = &[
     row(RowId::StatusIcon(StatusIcon::Battery), copy::ICON_BATTERY, Some(SettingKey::QuickIcons), Control::Checkbox),
     row(RowId::NetworkName, copy::NETWORK_NAME, Some(SettingKey::QuickNetworkName), ON_OFF),
     row(RowId::BluetoothGuard, copy::BLUETOOTH_GUARD, Some(SettingKey::QuickBluetoothGuard), ON_OFF),
+    row(RowId::IndicatorApps, copy::INDICATOR_APPS, Some(SettingKey::QuickIndicatorApps), ON_OFF),
+    row(RowId::QuietPresenting, copy::QUIET_PRESENTING, Some(SettingKey::QuietPresenting), ON_OFF),
+    row(RowId::QuietHotkey, copy::QUIET_HOTKEY, Some(SettingKey::QuietHotkey), Control::Hotkey),
+    row(RowId::QuietWindows, copy::QUIET_WINDOWS, None, Control::Button(copy::OPEN_WINDOWS_SETTINGS)),
     row(RowId::VolumeWheel, copy::VOLUME_WHEEL, Some(SettingKey::QuickWheel), ON_OFF),
     row(RowId::MiddleClick, copy::MIDDLE_CLICK, Some(SettingKey::QuickMiddleClick), ON_OFF),
     row(RowId::VolumePerApp, copy::VOLUME_PER_APP, Some(SettingKey::QuickMixer), ON_OFF),
@@ -109,8 +113,8 @@ pub(in crate::ui) const QUICK_SETTINGS_PAGE: RowSpec = row(
 
 /// The modules "On the bar" lists: the media controls, which keep their own
 /// place in the centre, and the end of the bar, which it orders.
-pub(super) const ORDERED: [BarModule; 5] =
-    [BarModule::Media, BarModule::Telemetry, BarModule::QuickSettings, BarModule::Clock, BarModule::Date];
+pub(super) const ORDERED: [BarModule; 6] =
+    [BarModule::Media, BarModule::Telemetry, BarModule::QuickSettings, BarModule::Clock, BarModule::Date, BarModule::Bell];
 
 /// What "Reset" takes out on the Calendar page besides its switches: the
 /// world clocks. The calendar files are the person's own and stay.
@@ -160,6 +164,7 @@ pub(super) fn module_name(module: BarModule) -> crate::locale::TextKey {
         BarModule::Date => copy::MODULE_DATE.label,
         BarModule::Media => copy::MODULE_MEDIA.label,
         BarModule::QuickSettings => copy::MODULE_QUICK_SETTINGS.label,
+        BarModule::Bell => copy::MODULE_BELL.label,
         _ => copy::MODULE_CLOCK.label,
     }
     .unwrap_or(copy::PAGE_CALENDAR)

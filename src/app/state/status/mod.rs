@@ -13,6 +13,11 @@ mod calendar_panel;
 mod connection_view;
 mod connectivity;
 mod core_audio;
+mod hover_card;
+mod indicator_view;
+mod indicators_worker;
+#[cfg(test)]
+mod indicators_worker_tests;
 mod media_worker;
 #[cfg(test)]
 mod media_worker_tests;
@@ -25,6 +30,8 @@ mod panel_window;
 mod placement;
 mod power;
 mod quick_settings_panel;
+mod quiet_menu;
+mod quiet_side;
 mod radio_actions;
 mod radio_side;
 #[cfg(test)]
@@ -41,6 +48,7 @@ mod status_side;
 mod status_view;
 mod volume_chip;
 
+pub(in crate::app) use indicators_worker::IndicatorsWorker;
 pub(in crate::app) use media_worker::MediaWorker;
 pub(in crate::app) use network_worker::NetworkWorker;
 pub(in crate::app) use sound_worker::SoundWorker;

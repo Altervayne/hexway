@@ -15,6 +15,7 @@ pub(in crate::app::state) fn hotkey_operation(
     match (target, setting) {
         (HotkeyTarget::Start, _) => Edit::StartHotkey(setting).operation(),
         (HotkeyTarget::PutBack, _) => Edit::PutBackHotkey(setting).operation(),
+        (HotkeyTarget::Quiet, _) => Edit::QuietHotkey(setting).operation(),
         (HotkeyTarget::Hive(id), HotkeySetting::Off) => StoreOperation::RemoveKey {
             section: format!("hive.{id}"),
             key: "hotkey".to_owned(),

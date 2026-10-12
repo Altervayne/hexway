@@ -26,8 +26,10 @@ use crate::app::status::{
     BluetoothGuard, Linger, MediaCommand, RadioToggles, SoundCommand, StatusSection, StatusSlot, StatusSnapshot,
     WheelGesture, network_worker_wanted, next_epoch, status_slot,
 };
-use crate::config::BarModule;
-use crate::platform::{MediaAction, PowerReading};
+use super::hover_card::CardSide;
+use super::quiet_side::QuietSide;
+use crate::config::{BarModule, QuietRecord};
+use crate::platform::{InputLanguage, MediaAction, PowerReading};
 
 /// The status side as the UI thread holds it.
 pub(in crate::app::state) struct StatusSide {
@@ -54,11 +56,16 @@ pub(in crate::app::state) struct StatusSide {
     /// What the session's end reads to turn Bluetooth back on.
     pub(super) session_restore: SessionRestore,
     pub(in crate::app::state) power: PowerSide,
+    /// The input language of the window in front, as last read.
+    pub(super) language: Option<InputLanguage>,
+    pub(in crate::app::state) quiet: QuietSide,
+    pub(in crate::app::state) card: CardSide,
 }
 
 impl StatusSide {
-    /// Nothing read yet but the power, `power` as read at startup.
-    pub(in crate::app::state) fn new(power: PowerReading) -> StatusSide {
+    /// Nothing read yet but the power, `power` as read at startup, and Quiet
+    /// mode and Focus as `quiet` kept them.
+    pub(in crate::app::state) fn new(power: PowerReading, quiet: &QuietRecord) -> StatusSide {
         StatusSide {
             slot: status_slot(),
             shown: StatusSnapshot::default(),
@@ -74,6 +81,9 @@ impl StatusSide {
             refusals_seen: [0; 2],
             session_restore: SessionRestore::default(),
             power: PowerSide::new(power),
+            language: None,
+            quiet: QuietSide::new(quiet),
+            card: CardSide::default(),
         }
     }
 
@@ -90,7 +100,9 @@ impl AppState {
         let mark = (shows(BarModule::StartButton), self.settings.effective.personality.living_mark);
         let network = network_worker_wanted(shows(BarModule::QuickSettings), mark, &self.status.guard);
         let sound_and_media = shows(BarModule::QuickSettings) || shows(BarModule::Media);
+        let indicators = shows(BarModule::QuickSettings);
         self.follow_network_worker(network);
+        self.follow_indicators_worker(indicators);
         if sound_and_media {
             if let Err(error) = self.ensure_sound_worker() {
                 eprintln!("hexway: the volume is unavailable: {error}");

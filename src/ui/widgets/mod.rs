@@ -1,11 +1,14 @@
-//! The widget set: the Start button, telemetry, the status cluster, the
-//! media controls, the world clocks and the clock.
+//! The widget set: the Start button, telemetry, Hexway's indicators, the
+//! status cluster, the media controls, the world clocks, the clock and the
+//! Notifications element.
 
 // Submodules.
+mod bell;
 mod clock;
 #[cfg(test)]
 mod clock_budget_tests;
 mod clock_text;
+mod indicator;
 mod media;
 mod rate_format;
 mod start_button;
@@ -18,6 +21,7 @@ mod world_clock;
 #[cfg(test)]
 mod text_budget_tests;
 
+pub(super) use bell::Bell;
 pub(super) use clock::Clock;
 pub use clock_text::ClockReading;
 pub(super) use clock_text::clock_lines;
@@ -29,6 +33,7 @@ pub(super) use telemetry::{Telemetry, TelemetryCells};
 pub(in crate::ui) use rate_format::format_rate_compact;
 pub(super) use world_clock::WorldClocks;
 pub use world_clock::WorldReading;
+pub(super) use indicator::Indicator;
 pub use media::MediaPart;
 pub(in crate::ui) use media::art_key;
 pub(in crate::ui) use media::{

@@ -209,6 +209,8 @@ pub(in crate::ui) fn toggle_state(model: &SettingsModel, id: RowId) -> bool {
         RowId::MediaTitles => settings.media.titles,
         RowId::StatusIcon(icon) => settings.quick_settings.icons.contains(icon),
         RowId::NetworkName => settings.quick_settings.network_name,
+        RowId::IndicatorApps => settings.quick_settings.indicator_apps,
+        RowId::QuietPresenting => settings.quiet.presenting,
         RowId::BluetoothGuard => settings.quick_settings.bluetooth_guard,
         RowId::LivingMark => settings.personality.living_mark,
         RowId::CalmOnSaver => settings.personality.calm_on_saver,
@@ -256,6 +258,8 @@ pub(in crate::ui) fn toggle_edit(model: &SettingsModel, id: RowId) -> Option<(Ed
             Edit::QuickIcons { icons, unread: model.unread_icons.clone() }
         }
         RowId::NetworkName => Edit::QuickNetworkName(on),
+        RowId::IndicatorApps => Edit::IndicatorApps(on),
+        RowId::QuietPresenting => Edit::QuietPresenting(on),
         RowId::BluetoothGuard => Edit::QuickBluetoothGuard(on),
         RowId::LivingMark => Edit::LivingMark(on),
         RowId::CalmOnSaver => Edit::CalmOnSaver(on),
@@ -356,5 +360,7 @@ mod tests {
         assert_eq!(toggle_edit(&model, RowId::LivingMark).map(|(edit, _)| edit), Some(Edit::LivingMark(false)));
         assert_eq!(toggle_edit(&model, RowId::StartupReveal).map(|(edit, _)| edit), Some(Edit::StartupReveal(true)));
         assert_eq!(toggle_edit(&model, RowId::NetworkName).map(|(edit, _)| edit), Some(Edit::QuickNetworkName(true)));
+        assert_eq!(toggle_edit(&model, RowId::IndicatorApps).map(|(edit, _)| edit), Some(Edit::IndicatorApps(true)));
+        assert_eq!(toggle_edit(&model, RowId::QuietPresenting).map(|(edit, _)| edit), Some(Edit::QuietPresenting(false)));
     }
 }

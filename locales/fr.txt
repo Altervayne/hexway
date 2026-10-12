@@ -2313,3 +2313,77 @@ startup_reveal.label = Apparition au démarrage
 startup_reveal.help = Au démarrage de Hexway, les barres apparaissent en fondu et une ligne les parcourt. Pas avec les animations désactivées.
 startup_reveal.keywords = démarrage apparition animation fondu
 startup_reveal.step = apparition au démarrage
+
+[shell]
+notifications = Notifications
+quiet_until = Discret jusqu'à {time}
+quiet_until_off = Discret jusqu'à désactivation
+quiet_presenting = Discret en présentation
+focus_left = Concentration : encore {minutes} min
+honest_line = Windows affiche toujours ses bannières. Activez Ne pas déranger pour les arrêter.
+quiet_menu = Mode discret...
+quiet_turn_off = Désactiver le mode discret
+focus_menu = Démarrer une session de concentration...
+focus_end = Terminer la session
+notification_settings = Paramètres de notification
+quiet_mode = Mode discret
+focus = Concentration
+quiet_half_hour = Pendant 30 minutes
+quiet_hour = Pendant 1 heure
+quiet_tomorrow = Jusqu'à demain {time}
+quiet_until_turned_off = Jusqu'à désactivation
+focus_for = {minutes} minutes
+back = Retour
+quiet_ended = Mode discret terminé.
+focus_done = Session de concentration terminée après {minutes} min.
+wanted_you = Sollicitations : {names}.
+microphone_in_use = Votre microphone est utilisé
+camera_in_use = Votre caméra est utilisée
+location_in_use = Votre position est utilisée
+in_use_by[one] = {count} application l'utilise
+in_use_by[other] = {count} applications l'utilisent
+microphone_named = {app} utilise votre microphone
+camera_named = {app} utilise votre caméra
+location_named = {app} utilise votre position
+microphone_short = Microphone utilisé
+camera_short = Caméra utilisée
+location_short = Position utilisée
+input_language = Langue de saisie : {language}
+card_week = Semaine {week}
+card_world = {time} {place}
+card_network = {kind} : {verdict}
+card_volume = {device} : {value} %
+card_muted = {device} : son coupé
+volume = Volume
+
+[settings.group]
+indicators = Indicateurs de confidentialité
+quiet = Mode discret et concentration
+
+[settings.row]
+indicator_apps.label = Nommer les applications qui utilisent le microphone, la caméra ou la position
+indicator_apps.help = Les indicateurs près des icônes d'état disent quelles applications les utilisent. Les noms ne s'affichent que sur la barre et ne sont jamais gardés.
+indicator_apps.keywords = microphone caméra webcam position confidentialité indicateur application nom utilisé
+indicator_apps.step = noms des applications sur les indicateurs
+quiet_presenting.label = Discret pendant une présentation
+quiet_presenting.help = S'active quand Windows indique une présentation ou un écran dupliqué.
+quiet_presenting.keywords = discret présentation dupliquer projecteur écran partage calme
+quiet_presenting.step = discret pendant une présentation
+quiet_hotkey.label = Raccourci du mode discret
+quiet_hotkey.help = Active le mode discret pendant une heure, ou le désactive.
+quiet_hotkey.keywords = discret raccourci clavier calme
+quiet_hotkey.step = raccourci du mode discret
+keyboard_quiet_hotkey.keywords = raccourci clavier discret
+quiet_windows.label = Bannières de Windows
+quiet_windows.help = Windows affiche toujours ses bannières. Activez Ne pas déranger pour les arrêter.
+quiet_windows.keywords = ne pas déranger bannières notifications windows discret concentration
+screen_module.bell = Notifications
+
+[settings.button]
+open_windows_settings = Ouvrir les paramètres Windows
+
+[settings.hotkey]
+held_by_quiet = {chord} active et désactive déjà le mode discret.
+
+[settings.setup_file]
+holder_quiet = Mode discret

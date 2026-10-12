@@ -8,6 +8,7 @@ use crate::config::diagnostic::{Diagnostic, DiagnosticKind};
 use crate::config::hives::read_hives_section;
 use crate::config::status::{
     read_calendar_section, read_media_section, read_personality_section, read_quick_settings_section,
+    read_quiet_section,
 };
 use crate::config::ini::IniDocument;
 use crate::config::look::{
@@ -66,6 +67,9 @@ pub(super) fn read_view(document: &IniDocument, diagnostics: &mut Vec<Diagnostic
             }
             SettingsSection::Personality => {
                 read_personality_section(section, LayerSource::SettingsFile, &mut look.personality, diagnostics);
+            }
+            SettingsSection::Quiet => {
+                read_quiet_section(section, LayerSource::SettingsFile, &mut look.quiet, diagnostics);
             }
             SettingsSection::Clock => {
                 read_clock_section(section, LayerSource::SettingsFile, &mut look, diagnostics);

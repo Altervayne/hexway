@@ -11,6 +11,7 @@ mod arranger_jobs;
 mod arranger_watch;
 mod hives;
 mod loop_worker;
+mod quiet;
 mod request_worker;
 mod routine;
 mod session_end;

@@ -48,6 +48,7 @@ impl AppState {
             self.on_status_gesture(window, gesture);
         }
         if pressed {
+            self.follow_card_hover(window, true);
             self.windows.other_press = hit.map(|hit| (window, hit, button));
             self.windows.menu_press = (hit.is_none() && button == MouseButton::Right).then_some(window);
             match hit {

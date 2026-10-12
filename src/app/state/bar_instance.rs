@@ -10,7 +10,7 @@ use super::bar_spec::{BarChange, BarSpec, classify_bar_change};
 use super::placement::docked_placement;
 use super::pop_out::{PopOut, pop_band};
 use super::screens::KnownScreen;
-use super::timers::clock_reading;
+use super::calendar::clock_reading;
 use crate::config::ConnectedScreen;
 use crate::error::Error;
 use crate::locale::Catalog;

@@ -129,7 +129,10 @@ pub use bundle::{Personal, RECORD_LIMITS, came_from_import};
 pub use bundle::{export_bundle, image_record, import_bundle, save_bundle};
 pub use handover::{BEFORE_HANDOVER, HandoverRefusal, dated_name, numbered_name};
 pub use handover::{left_behind, plan_handover, same_settings, same_start};
-pub use state_file::{NOTICE_NEW_SCREEN, StateFile, default_state_path, load_state, save_dismissed};
+pub use state_file::{
+    FOCUS_LENGTHS, NOTICE_NEW_SCREEN, QuietRecord, QuietUntil, StateFile, default_state_path, load_state, save_dismissed,
+    save_quiet,
+};
 pub use status::{
     CALENDAR_FILE_SLOTS, CalendarPath, MOST_HIDDEN_PLAYERS, MediaLinger, StatusIcon, StatusIcons, WORLD_CLOCK_SLOTS,
     WorldClock, calendar_file_name, calendar_paths, hexway_folders,

@@ -12,8 +12,10 @@ use super::source_scan_tests::source_files;
 
 /// Literals that look like text but are not shown to anyone: the reason
 /// each stays where it is.
-const NOT_COPY: [(&str, &str); 16] = [
+const NOT_COPY: [(&str, &str); 18] = [
     ("ApplicationFrameWindow", "a window class name"),
+    ("Windows.UI.Core.CoreWindow", "a window class name"),
+    ("Quiet mode", "a hotkey's owner, in the error stream"),
     ("CabinetWClass", "a window class name"),
     ("HexwayBarWindow", "Hexway's own window class name"),
     ("emptied outside Hexway", "part of an error stream line"),

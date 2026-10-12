@@ -54,6 +54,7 @@ impl SettingsView {
         match id {
             RowId::StartHotkey => self.model.settings.start_hotkey,
             RowId::PutBackHotkey => self.model.settings.hives.put_back_hotkey,
+            RowId::QuietHotkey => self.model.settings.quiet.hotkey,
             RowId::HiveHotkey(index) => self
                 .model
                 .hive_hotkeys
@@ -75,6 +76,7 @@ impl SettingsView {
         match row {
             RowId::StartHotkey => Some(HotkeyTarget::Start),
             RowId::PutBackHotkey => Some(HotkeyTarget::PutBack),
+            RowId::QuietHotkey => Some(HotkeyTarget::Quiet),
             RowId::HiveHotkey(index) => self
                 .model
                 .hive_hotkeys

@@ -84,6 +84,7 @@ pub const MODULE_TELEMETRY: RowCopy = module(TextKey::new("settings.row.screen_m
 pub const MODULE_QUICK_SETTINGS: RowCopy = module(TextKey::new("settings.row.screen_module.quick_settings"));
 pub const MODULE_CLOCK: RowCopy = module(TextKey::new("settings.row.screen_module.clock"));
 pub const MODULE_DATE: RowCopy = module(TextKey::new("settings.row.screen_module.date"));
+pub const MODULE_BELL: RowCopy = module(TextKey::new("settings.row.screen_module.bell"));
 
 pub const EDGE_EVERYWHERE: RowCopy = copy(
     GROUP_EVERY_SCREEN,

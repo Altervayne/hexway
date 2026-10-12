@@ -7,6 +7,7 @@ mod bar;
 mod controls;
 pub mod copy;
 mod glyphs;
+mod hover_card;
 mod overlays;
 mod popups;
 mod run_chip;
@@ -73,6 +74,8 @@ pub use settings::{
     edge_name, screen_number,
 };
 pub use glyphs::{MarkState, paint_own_icon};
+pub use hover_card::{CARD_MARGIN, CardContent, CardTarget, HoverCardLayout, HoverCardPainter, clock_card};
+pub use status::{AttentionShown, InUseShown, IndicatorKind, IndicatorsShown, LanguageShown, QuietShown};
 pub use popups::{CardMiniature, CardZone, FIRST_COLOURS};
 pub use settings::copy as settings_copy;
 pub use widget::{QuickAction, WidgetAction};

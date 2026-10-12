@@ -91,6 +91,7 @@ impl AppState {
             MouseEvent::Pressed { .. } => self.cancel_preview_wait(),
             _ => {}
         }
+        self.follow_card_hover(window, matches!(event, MouseEvent::Pressed { .. }));
         let (dragging, aimed) = self.bar_for(window).map_or((false, false), |instance| {
             (instance.bar.is_dragging(), instance.bar.merge_aim().is_some())
         });

@@ -2,9 +2,11 @@
 //! 28 x 24 box. The line is one device pixel heavier than the hexagon's
 //! outline and is the bar's one orange stroke at rest. The mark never rotates
 //! or mirrors, whatever edge the bar sits on. It can carry one state of the
-//! machine, by priority: with no internet the line breaks at its centre, and
-//! on energy saver the hexagon calms to a secondary outline. A new state
-//! swaps the drawing; nothing moves.
+//! machine, by priority: with no internet the line breaks at its centre, on
+//! energy saver the hexagon calms to a secondary outline, during Focus the
+//! line drains, lit only for the time left, and in Quiet mode it goes quiet
+//! in the tertiary text colour. A new state swaps the drawing; nothing
+//! moves.
 
 // -- Crate Imports --
 use crate::render::theme::Palette;
@@ -21,6 +23,8 @@ const HEXAGON_INSET: f32 = 4.0;
 const HEXAGON_POINT_DEPTH: f32 = 4.5;
 /// The break in the line with no internet, at its centre.
 const BREAK: f32 = 6.0;
+/// The steps a focus session's line drains in.
+pub const FOCUS_STEPS: u8 = 28;
 
 /// How the mark reads.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,19 +46,32 @@ pub enum MarkState {
     Offline,
     /// Energy saver is on: the hexagon calms.
     Saver,
+    /// A focus session runs: the line is lit for `lit` of `FOCUS_STEPS`.
+    Focus { lit: u8 },
+    /// Quiet mode is on: the line goes quiet.
+    Quiet,
 }
 
 impl MarkState {
     /// The state to carry: none when the person turned the living mark off,
-    /// else no internet first, then energy saver. A network not read yet
-    /// says nothing.
-    pub fn of(network: &NetworkShown, energy_saver: bool, living: bool) -> MarkState {
+    /// else no internet first, then energy saver, then `calm`, Focus's or
+    /// Quiet mode's. A network not read yet says nothing.
+    pub fn of(network: &NetworkShown, energy_saver: bool, living: bool, calm: MarkState) -> MarkState {
         match (living, network.offline(), energy_saver) {
             (false, ..) => MarkState::Rest,
             (true, true, _) => MarkState::Offline,
             (true, false, true) => MarkState::Saver,
-            (true, false, false) => MarkState::Rest,
+            (true, false, false) => calm,
         }
+    }
+
+    /// Focus's state with `left` of `total` seconds to go: the steps still
+    /// lit, rounded up, so the line is whole at the start and empty only at
+    /// the end.
+    pub fn focus(left: i64, total: i64) -> MarkState {
+        let steps = i64::from(FOCUS_STEPS);
+        let lit = if total <= 0 { 0 } else { (left.clamp(0, total) * steps + total - 1) / total };
+        MarkState::Focus { lit: lit as u8 }
     }
 
     /// Whether a console bar draws the glow behind the mark: never behind a
@@ -133,14 +150,22 @@ pub(in crate::ui) fn draw_mark_carrying(
 
     // The corridor runs the box's full width, over the hexagon's points.
     let line_thickness = stroke + scale.device_pixel();
-    for (left, right) in line_pieces(center.x - MARK_WIDTH / 2.0, state, scale.device_pixel()) {
-        let piece = LogicalRect {
-            left,
-            top: center.y - line_thickness / 2.0,
-            right,
-            bottom: center.y + line_thickness / 2.0,
-        };
-        context.fill_rect(piece, palette.accent)?;
+    let left = center.x - MARK_WIDTH / 2.0;
+    let piece = |left: f32, right: f32| LogicalRect {
+        left,
+        top: center.y - line_thickness / 2.0,
+        right,
+        bottom: center.y + line_thickness / 2.0,
+    };
+    if let MarkState::Focus { lit } = state {
+        let pixel = scale.device_pixel();
+        let lit_right = left + (MARK_WIDTH * f32::from(lit) / f32::from(FOCUS_STEPS) / pixel).round() * pixel;
+        context.fill_rect(piece(left, left + MARK_WIDTH), palette.stroke_subtle)?;
+        return if lit_right > left { context.fill_rect(piece(left, lit_right), palette.accent) } else { Ok(()) };
+    }
+    let colour = if state == MarkState::Quiet { palette.text_tertiary } else { palette.accent };
+    for (left, right) in line_pieces(left, state, scale.device_pixel()) {
+        context.fill_rect(piece(left, right), colour)?;
     }
     Ok(())
 }
@@ -158,16 +183,21 @@ mod tests {
     fn the_mark_carries_no_internet_first_then_energy_saver_and_nothing_when_off() {
         let online = NetworkShown::Connected { link: LinkShown::Wireless, internet: true, name: None };
         let limited = NetworkShown::Connected { link: LinkShown::Wired, internet: false, name: None };
-        assert_eq!(MarkState::of(&online, false, true), MarkState::Rest);
-        assert_eq!(MarkState::of(&online, true, true), MarkState::Saver);
-        assert_eq!(MarkState::of(&limited, false, true), MarkState::Offline);
-        assert_eq!(MarkState::of(&limited, true, true), MarkState::Offline, "no internet comes first");
-        assert_eq!(MarkState::of(&NetworkShown::NotConnected, true, true), MarkState::Offline);
-        assert_eq!(MarkState::of(&NetworkShown::Unknown, false, true), MarkState::Rest, "not read says nothing");
-        assert_eq!(MarkState::of(&NetworkShown::Unknown, true, true), MarkState::Saver);
-        for network in [online, limited, NetworkShown::NotConnected] {
-            assert_eq!(MarkState::of(&network, true, false), MarkState::Rest, "the switch turns it off");
+        let rest = MarkState::Rest;
+        assert_eq!(MarkState::of(&online, false, true, rest), MarkState::Rest);
+        assert_eq!(MarkState::of(&online, true, true, rest), MarkState::Saver);
+        assert_eq!(MarkState::of(&limited, false, true, rest), MarkState::Offline);
+        assert_eq!(MarkState::of(&limited, true, true, rest), MarkState::Offline, "no internet comes first");
+        assert_eq!(MarkState::of(&NetworkShown::NotConnected, true, true, rest), MarkState::Offline);
+        assert_eq!(MarkState::of(&NetworkShown::Unknown, false, true, rest), MarkState::Rest, "not read says nothing");
+        assert_eq!(MarkState::of(&NetworkShown::Unknown, true, true, rest), MarkState::Saver);
+        for network in [online.clone(), limited.clone(), NetworkShown::NotConnected] {
+            assert_eq!(MarkState::of(&network, true, false, MarkState::Quiet), MarkState::Rest, "the switch turns it off");
         }
+        assert_eq!(MarkState::of(&online, false, true, MarkState::Quiet), MarkState::Quiet, "quiet comes last");
+        assert_eq!(MarkState::of(&online, true, true, MarkState::Quiet), MarkState::Saver);
+        assert_eq!(MarkState::of(&limited, false, true, MarkState::Focus { lit: 3 }), MarkState::Offline);
+        assert_eq!(MarkState::of(&online, false, true, MarkState::Focus { lit: 3 }), MarkState::Focus { lit: 3 });
     }
 
     #[test]
@@ -194,5 +224,17 @@ mod tests {
             assert!(((first / pixel) - (first / pixel).round()).abs() < 1e-3, "whole pixels at {pixel}");
             assert!((first_left + second_right - MARK_WIDTH).abs() < 1e-4, "centred at {pixel}");
         }
+    }
+
+    #[test]
+    fn a_focus_line_drains_in_whole_steps_and_empties_only_at_the_end() {
+        use super::FOCUS_STEPS;
+        assert_eq!(MarkState::focus(1500, 1500), MarkState::Focus { lit: FOCUS_STEPS });
+        assert_eq!(MarkState::focus(1, 1500), MarkState::Focus { lit: 1 }, "a second left still lights a step");
+        assert_eq!(MarkState::focus(0, 1500), MarkState::Focus { lit: 0 });
+        assert_eq!(MarkState::focus(750, 1500), MarkState::Focus { lit: 14 });
+        assert_eq!(MarkState::focus(-5, 1500), MarkState::Focus { lit: 0 });
+        assert_eq!(MarkState::focus(9000, 1500), MarkState::Focus { lit: FOCUS_STEPS });
+        assert_eq!(MarkState::focus(10, 0), MarkState::Focus { lit: 0 });
     }
 }

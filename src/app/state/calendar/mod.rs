@@ -34,7 +34,7 @@ use crate::platform::regional_format;
 use moment::Moment;
 
 pub(in crate::app) use agenda_worker::{AgendaWorker, Refusal, SlotReport};
-pub(super) use moment::local_moment;
+pub(super) use moment::{clock_reading, local_moment};
 
 /// What the UI thread keeps of the calendar.
 pub(super) struct CalendarState {

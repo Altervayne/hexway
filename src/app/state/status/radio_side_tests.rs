@@ -26,7 +26,7 @@ const WAIT: Duration = Duration::from_secs(2);
 
 /// A status side whose snapshot shows `network` and both radios.
 fn side_with(network: NetworkShown, wifi: RadioStateShown, bluetooth: RadioStateShown) -> StatusSide {
-    let mut side = StatusSide::new(PowerReading { on_charger: Some(true), battery: None, energy_saver: false });
+    let mut side = StatusSide::new(PowerReading { on_charger: Some(true), battery: None, energy_saver: false }, &Default::default());
     report(&mut side, network, wifi, bluetooth);
     side
 }
@@ -67,7 +67,7 @@ fn bluetooth_turned_off_from_its_tile_starts_the_guard_and_its_report_arms_it() 
     assert!(matches!(wifi.press_radio(WiFi, true, SECOND), Some(NetworkCommand::SetRadio(WiFi, false))));
     assert!(!wifi.guard.holds(), "Wi-Fi is never guarded");
     assert!(side_with(online(), On, On).press_radio(Bluetooth, true, SECOND).is_some());
-    let mut unlisted = StatusSide::new(PowerReading { on_charger: None, battery: None, energy_saver: false });
+    let mut unlisted = StatusSide::new(PowerReading { on_charger: None, battery: None, energy_saver: false }, &Default::default());
     assert!(unlisted.press_radio(Bluetooth, true, SECOND).is_none(), "no radio listed, no click");
 }
 

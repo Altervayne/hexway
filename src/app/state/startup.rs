@@ -102,7 +102,7 @@ impl AppState {
             hives: HiveState::default(),
             flyout,
             status_flyout,
-            status: super::status::StatusSide::new(power),
+            status: super::status::StatusSide::new(power, &screens.state.quiet),
             calendar: super::calendar::CalendarState::new(),
             watches: Vec::new(),
             settings_app: SettingsApp::default(),
@@ -124,6 +124,8 @@ impl AppState {
         self.read_motion_settings();
         self.listen_to_power();
         self.restore_bluetooth_at_session_end();
+        self.read_presenting();
+        self.follow_input_language();
         self.begin_startup_reveal();
         for index in 0..self.bars.len() {
             self.draw_bar_now(index);

@@ -11,6 +11,7 @@ mod media_panel;
 mod panel;
 mod panel_input;
 mod quick_settings;
+mod shell_shown;
 mod status_view;
 
 pub use calendar::{
@@ -26,8 +27,11 @@ pub use connection_view::{
     BatteryShown, LinkShown, NetworkShown, PowerModeShown, PowerShown, RadioName, RadioShown, RadioStateShown,
     RadioStrip,
 };
+pub use shell_shown::{
+    AttentionShown, InUseShown, IndicatorKind, IndicatorsShown, LanguageShown, QuietShown,
+};
 pub use status_view::{
     MediaFeed, MediaShown, MixerFeed, MixerLine, OutputKind, Playback, QuickSettingsFeed, TimelineAnchor,
     Transport, VolumeShown,
 };
-pub(in crate::ui) use calendar::short_date;
+pub(in crate::ui) use calendar::{header_date as long_date, short_date, world_place};

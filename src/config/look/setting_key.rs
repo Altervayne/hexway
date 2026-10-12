@@ -1,6 +1,6 @@
 //! One key of a singleton section, named for locks and edits: the look and
 //! colours, `[start]`, `[window_list]`, `[hives]`, `[clock]`, `[monitoring]`,
-//! `[region]`, `[calendar]`, `[quick_settings]`, `[media]` and `[personality]`. Both files read
+//! `[region]`, `[calendar]`, `[quick_settings]`, `[media]`, `[personality]` and `[quiet]`. Both files read
 //! every one of them through the same key table, so a key is spelled once.
 
 // -- Crate Imports --
@@ -18,10 +18,10 @@ use super::start_button::{
 use super::status_keys::{KEY_SAMPLE_INTERVAL, KEY_SECONDS, SECTION_CLOCK, SECTION_MONITORING};
 use crate::config::screens::{KEY_HOTKEY_SCREEN, KEY_NEW_SCREENS, SECTION_SCREENS};
 use crate::config::status::{
-    KEY_AGENDA, KEY_BLUETOOTH_GUARD, KEY_CALM_ON_SAVER, KEY_HIDDEN_APPS, KEY_ICONS, KEY_LINGER, KEY_LIVING_MARK,
-    KEY_MIDDLE_CLICK, KEY_MIXER, KEY_NETWORK_NAME, KEY_NEXT_EVENT, KEY_STARTUP_REVEAL, KEY_TITLES,
-    KEY_WHEEL, SECTION_CALENDAR, SECTION_MEDIA, SECTION_PERSONALITY, SECTION_QUICK_SETTINGS, calendar_file_key,
-    world_label_key, world_zone_key,
+    KEY_AGENDA, KEY_BLUETOOTH_GUARD, KEY_CALM_ON_SAVER, KEY_HIDDEN_APPS, KEY_ICONS, KEY_INDICATOR_APPS, KEY_LINGER,
+    KEY_LIVING_MARK, KEY_MIDDLE_CLICK, KEY_MIXER, KEY_NETWORK_NAME, KEY_NEXT_EVENT, KEY_PRESENTING, KEY_QUIET_HOTKEY,
+    KEY_STARTUP_REVEAL, KEY_TITLES, KEY_WHEEL, SECTION_CALENDAR, SECTION_MEDIA, SECTION_PERSONALITY,
+    SECTION_QUICK_SETTINGS, SECTION_QUIET, calendar_file_key, world_label_key, world_zone_key,
 };
 use crate::config::hives::{
     KEY_DEFAULT_MODE, KEY_MEMBER_TABS, KEY_OUTLINES, KEY_PUT_BACK_HOTKEY, SECTION_HIVES,
@@ -97,11 +97,16 @@ pub enum SettingKey {
     LivingMark,
     CalmOnSaver,
     StartupReveal,
+    /// The indicators name the apps using a device.
+    QuickIndicatorApps,
+    /// Quiet mode while presenting, and its shortcut.
+    QuietPresenting,
+    QuietHotkey,
 }
 
 impl SettingKey {
     /// Every key, for the locks `config.ini` sets.
-    pub const ALL: [SettingKey; 58] = [
+    pub const ALL: [SettingKey; 61] = [
         SettingKey::Preset,
         SettingKey::Form,
         SettingKey::BarStyle,
@@ -160,6 +165,9 @@ impl SettingKey {
         SettingKey::LivingMark,
         SettingKey::CalmOnSaver,
         SettingKey::StartupReveal,
+        SettingKey::QuickIndicatorApps,
+        SettingKey::QuietPresenting,
+        SettingKey::QuietHotkey,
     ];
 
     /// The section the key lives in.
@@ -198,7 +206,9 @@ impl SettingKey {
             | SettingKey::QuickMixer
             | SettingKey::QuickIcons
             | SettingKey::QuickNetworkName
-            | SettingKey::QuickBluetoothGuard => SECTION_QUICK_SETTINGS,
+            | SettingKey::QuickBluetoothGuard
+            | SettingKey::QuickIndicatorApps => SECTION_QUICK_SETTINGS,
+            SettingKey::QuietPresenting | SettingKey::QuietHotkey => SECTION_QUIET,
             SettingKey::MediaTitles | SettingKey::MediaLinger | SettingKey::MediaHidden => SECTION_MEDIA,
             SettingKey::LivingMark | SettingKey::CalmOnSaver | SettingKey::StartupReveal => SECTION_PERSONALITY,
             _ => SECTION_LOOK,
@@ -261,6 +271,9 @@ impl SettingKey {
             SettingKey::LivingMark => KEY_LIVING_MARK,
             SettingKey::CalmOnSaver => KEY_CALM_ON_SAVER,
             SettingKey::StartupReveal => KEY_STARTUP_REVEAL,
+            SettingKey::QuickIndicatorApps => KEY_INDICATOR_APPS,
+            SettingKey::QuietPresenting => KEY_PRESENTING,
+            SettingKey::QuietHotkey => KEY_QUIET_HOTKEY,
         }
     }
 }

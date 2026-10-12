@@ -134,6 +134,16 @@ pub(in crate::ui) fn month_name(catalog: &Catalog, month: u8) -> &str {
     catalog.text(MONTHS[usize::from(month.clamp(1, 12) - 1)])
 }
 
+/// A world clock's place, with "tomorrow" or "yesterday" when its date is not
+/// the local one.
+pub(in crate::ui) fn world_place(clock: &super::WorldClockLine, catalog: &Catalog) -> String {
+    match clock.time.days_from_local {
+        0 => clock.name.clone(),
+        days if days > 0 => catalog.fill(WORLD_TOMORROW, [&clock.name]),
+        _ => catalog.fill(WORLD_YESTERDAY, [&clock.name]),
+    }
+}
+
 /// A time of day as 24-hour digits.
 pub(in crate::ui) fn time_text(hour: u32, minute: u32) -> String {
     format!("{hour:02}:{minute:02}")

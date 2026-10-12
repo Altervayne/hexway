@@ -16,8 +16,8 @@ use std::time::Duration;
 use super::request_worker::STOP_DEADLINE;
 use super::settings_writer::SettingsWriter;
 use super::state::{
-    AgendaWorker, AppsWorker, Arranger, ImageryWorker, Launcher, MediaWorker, NetworkWorker, SetupIoWorker,
-    SoundWorker, WindowFactsWorker,
+    AgendaWorker, AppsWorker, Arranger, ImageryWorker, IndicatorsWorker, Launcher, MediaWorker, NetworkWorker,
+    SetupIoWorker, SoundWorker, WindowFactsWorker,
 };
 use crate::platform::FolderWatcher;
 
@@ -133,6 +133,8 @@ pub struct WorkerSupervisor {
     pub sound: Option<SoundWorker>,
     pub media: Option<MediaWorker>,
     pub network: Option<NetworkWorker>,
+    /// The consent store, while a bar shows the status cluster.
+    pub indicators: Option<IndicatorsWorker>,
 }
 
 impl WorkerSupervisor {
@@ -152,6 +154,7 @@ impl WorkerSupervisor {
             sound: None,
             media: None,
             network: None,
+            indicators: None,
         }
     }
 }
@@ -193,6 +196,9 @@ impl Drop for WorkerSupervisor {
         if let Some(media) = &self.media {
             media.signal_stop();
         }
+        if let Some(indicators) = &self.indicators {
+            indicators.signal_stop();
+        }
         if let Some(launcher) = &mut self.launcher {
             launcher.worker.finish_by(deadline);
         }
@@ -222,6 +228,9 @@ impl Drop for WorkerSupervisor {
         }
         if let Some(media) = &mut self.media {
             media.finish_by(deadline);
+        }
+        if let Some(indicators) = &mut self.indicators {
+            indicators.finish_by(deadline);
         }
     }
 }

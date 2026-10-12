@@ -87,11 +87,14 @@ pub enum SystemEvent {
     /// The machine woke from sleep (`WM_POWERBROADCAST`): everything shown is
     /// read again and timers that slept are worked out from the clock.
     Resumed,
+    /// The input language changed (`WM_INPUTLANGCHANGE`, or the shell hook's
+    /// `HSHELL_LANGUAGE`): the indicator reads it again.
+    InputLanguageChanged,
 }
 
 impl SystemEvent {
     /// Every event, in delivery order.
-    const ALL: [SystemEvent; 23] = [
+    const ALL: [SystemEvent; 24] = [
         SystemEvent::ShellRestarted,
         SystemEvent::DisplayChanged,
         SystemEvent::WatchedFilesChanged,
@@ -115,6 +118,7 @@ impl SystemEvent {
         SystemEvent::StatusChanged,
         SystemEvent::PowerChanged,
         SystemEvent::Resumed,
+        SystemEvent::InputLanguageChanged,
     ];
 
     pub(super) fn bit(self) -> u32 {
@@ -142,6 +146,7 @@ impl SystemEvent {
             SystemEvent::StatusChanged => 1 << 20,
             SystemEvent::PowerChanged => 1 << 21,
             SystemEvent::Resumed => 1 << 22,
+            SystemEvent::InputLanguageChanged => 1 << 23,
         }
     }
 
@@ -296,14 +301,16 @@ mod tests {
     }
 
     #[test]
-    fn the_bits_follow_the_delivery_order_with_no_gap_and_resume_is_the_newest() {
+    fn the_bits_follow_the_delivery_order_with_no_gap_and_the_input_language_is_the_newest() {
         let bits: Vec<u32> = SystemEvent::ALL.iter().map(|event| event.bit()).collect();
         let expected: Vec<u32> = (0..SystemEvent::ALL.len() as u32).map(|shift| 1 << shift).collect();
         assert_eq!(bits, expected);
         assert_eq!(SystemEvent::StatusChanged.bit(), 1 << 20);
         assert_eq!(SystemEvent::PowerChanged.bit(), 1 << 21);
         assert_eq!(SystemEvent::Resumed.bit(), 1 << 22);
+        assert_eq!(SystemEvent::InputLanguageChanged.bit(), 1 << 23);
         let pending = PendingSystemEvents::default()
+            .with(SystemEvent::InputLanguageChanged)
             .with(SystemEvent::Resumed)
             .with(SystemEvent::StatusChanged)
             .with(SystemEvent::PowerChanged)
@@ -315,7 +322,8 @@ mod tests {
                 SystemEvent::CalendarFolderChanged,
                 SystemEvent::StatusChanged,
                 SystemEvent::PowerChanged,
-                SystemEvent::Resumed
+                SystemEvent::Resumed,
+                SystemEvent::InputLanguageChanged
             ]
         );
     }

@@ -24,8 +24,8 @@ use super::start::HotkeySetting;
 use super::look::{BandEntry, LanguageSetting};
 use super::hives::EffectiveHives;
 use super::status::{
-    CALENDAR_FILE_SLOTS, EffectiveMedia, EffectivePersonality, EffectiveQuickSettings, WORLD_CLOCK_SLOTS, WorldClock,
-    WorldClockLayer,
+    CALENDAR_FILE_SLOTS, EffectiveMedia, EffectivePersonality, EffectiveQuickSettings, EffectiveQuiet, WORLD_CLOCK_SLOTS,
+    WorldClock, WorldClockLayer,
 };
 use super::windows::EffectiveWindowList;
 use super::lock_lines::LockLine;
@@ -108,6 +108,8 @@ pub struct EffectiveSettings {
     pub media: EffectiveMedia,
     /// The living mark, the calm on energy saver and the startup reveal.
     pub personality: EffectivePersonality,
+    /// Quiet mode while presenting, and its shortcut.
+    pub quiet: EffectiveQuiet,
     /// How much Hexway animates.
     pub motion: MotionSetting,
     /// The language Hexway shows.
@@ -239,6 +241,7 @@ pub fn resolve_with(
             quick_settings: EffectiveQuickSettings::layered(&config_look.quick_settings, &settings_look.quick_settings),
             media: EffectiveMedia::layered(&config_look.media, &settings_look.media),
             personality: EffectivePersonality::layered(&config_look.personality, &settings_look.personality),
+            quiet: EffectiveQuiet::layered(&config_look.quiet, &settings_look.quiet),
             locked_keys: SettingKey::ALL
                 .into_iter()
                 .filter(|key| config_look.sets(*key))

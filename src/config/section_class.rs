@@ -7,7 +7,7 @@
 
 // -- Crate Imports --
 use super::hives::SECTION_HIVES;
-use super::status::{SECTION_CALENDAR, SECTION_MEDIA, SECTION_PERSONALITY, SECTION_QUICK_SETTINGS};
+use super::status::{SECTION_CALENDAR, SECTION_MEDIA, SECTION_PERSONALITY, SECTION_QUICK_SETTINGS, SECTION_QUIET};
 use super::screens::SECTION_SCREENS;
 use super::look::{
     SECTION_CLOCK, SECTION_COLORS, SECTION_LOOK, SECTION_MONITORING, SECTION_REGION, SECTION_START,
@@ -44,6 +44,7 @@ pub(super) enum SectionClass {
     QuickSettings,
     Media,
     Personality,
+    Quiet,
     BareLauncher,
     NamedLauncher,
     Monitor,
@@ -81,6 +82,8 @@ pub(super) fn classify_section(name: &str) -> SectionClass {
         SectionClass::Media
     } else if name.eq_ignore_ascii_case(SECTION_PERSONALITY) {
         SectionClass::Personality
+    } else if name.eq_ignore_ascii_case(SECTION_QUIET) {
+        SectionClass::Quiet
     } else if name.eq_ignore_ascii_case(SECTION_LAUNCHER) {
         SectionClass::BareLauncher
     } else if has_prefix_ignoring_ascii_case(name, LAUNCHER_SECTION_PREFIX) {
@@ -128,6 +131,8 @@ mod tests {
             ("Monitoring", SectionClass::Monitoring),
             ("START", SectionClass::Start),
             ("Personality", SectionClass::Personality),
+            ("QUIET", SectionClass::Quiet),
+            ("quiet.x", SectionClass::Unknown),
             ("quick_settings", SectionClass::QuickSettings),
             ("LAUNCHER", SectionClass::BareLauncher),
             ("launcher.", SectionClass::NamedLauncher),

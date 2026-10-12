@@ -93,6 +93,7 @@ impl Bar {
             spec: &self.spec,
             catalog: self.catalog,
             floating: self.floating,
+            attention: self.status.attention,
         };
         let content = ButtonContent::Slot {
             slot,

@@ -25,6 +25,9 @@ mod line_cap;
 mod locale;
 mod platform;
 mod render;
+// The tray's wire format: no tray window feeds it, so only the tests build it.
+#[cfg(test)]
+mod tray;
 mod ui;
 
 use crate::app::{AppState, StartupSettings};

@@ -3,14 +3,17 @@
 //! written draws in its home zone instead, after that zone's own modules:
 //! effective only, the list is never rewritten. The start zone holds the
 //! Start button (the window list follows the fixed modules on its own), the
-//! center holds media, the end holds telemetry, the status modules and the
-//! clock. The clock and the date are one element, placed where the first of
-//! them is, and the world clocks stand just before it.
+//! center holds media, the end holds telemetry, the status modules, the
+//! clock and the Notifications element. The clock and the date are one
+//! element, placed where the first of them is, and the world clocks stand
+//! just before it. Hexway's indicators stand just before the status cluster,
+//! where the tray group ends.
 
 // -- Crate Imports --
 use super::layout::Zone;
 use super::spec::ModuleKind;
 use crate::config::{BarLineup, BarModule, BarZone};
+use crate::ui::status::IndicatorKind;
 
 /// The written zones, start to end, and the zone each draws as.
 const ZONES: [(BarZone, Zone); 3] = [
@@ -35,13 +38,15 @@ fn kind_of(module: BarModule) -> Option<ModuleKind> {
         BarModule::Telemetry => Some(ModuleKind::Telemetry),
         BarModule::QuickSettings => Some(ModuleKind::QuickSettings),
         BarModule::Clock | BarModule::Date => Some(ModuleKind::Clock),
+        BarModule::Bell => Some(ModuleKind::Bell),
         BarModule::Hives | BarModule::Windows => None,
     }
 }
 
 /// Each zone's elements, start, center and end, in drawing order; `world`
-/// world clocks stand just before the clock.
-pub(super) fn drawn_kinds(lineup: &BarLineup, world: u8) -> [(Zone, Vec<ModuleKind>); 3] {
+/// world clocks stand just before the clock, and the `indicators` that show
+/// just before the status cluster.
+pub(super) fn drawn_kinds(lineup: &BarLineup, world: u8, indicators: &[IndicatorKind]) -> [(Zone, Vec<ModuleKind>); 3] {
     let mut written: Vec<(BarZone, BarModule)> = Vec::new();
     let mut homed: Vec<BarModule> = Vec::new();
     for (zone, _) in ZONES {
@@ -62,6 +67,9 @@ pub(super) fn drawn_kinds(lineup: &BarLineup, world: u8) -> [(Zone, Vec<ModuleKi
         if let Some(kind) = kind_of(module).filter(|kind| !kinds.contains(kind)) {
             if kind == ModuleKind::Clock && world > 0 {
                 kinds.push(ModuleKind::WorldClocks(world));
+            }
+            if kind == ModuleKind::QuickSettings {
+                kinds.extend(indicators.iter().map(|indicator| ModuleKind::Indicator(*indicator)));
             }
             kinds.push(kind);
         }
@@ -94,15 +102,15 @@ mod tests {
     #[test]
     fn the_end_zone_draws_in_the_order_its_list_gives() {
         use crate::config::BarModule::{Clock, Date, StartButton, Telemetry, Windows};
-        let zones = drawn_kinds(&lineup(&[StartButton, Windows], &[Date, Telemetry, Clock]), 0);
+        let zones = drawn_kinds(&lineup(&[StartButton, Windows], &[Date, Telemetry, Clock]), 0, &[]);
         assert_eq!(zones[0].1, [ModuleKind::StartButton]);
         assert_eq!(zones[2].1, [ModuleKind::Clock, ModuleKind::Telemetry]);
-        let usual = drawn_kinds(&BarLineup::home(BarModules::of(&BarModule::ALL)), 0);
+        let usual = drawn_kinds(&BarLineup::home(BarModules::of(&BarModule::ALL)), 0, &[]);
         assert_eq!(usual[0].1, [ModuleKind::StartButton]);
         assert_eq!(usual[1].1, [ModuleKind::Media]);
         assert_eq!(
             usual[2].1,
-            [ModuleKind::Telemetry, ModuleKind::QuickSettings, ModuleKind::Clock]
+            [ModuleKind::Telemetry, ModuleKind::QuickSettings, ModuleKind::Clock, ModuleKind::Bell]
         );
         assert_eq!(zone_text(&BarLineup::home(BarModules::of(&BarModule::ALL)).zones().center), "media");
     }
@@ -137,19 +145,39 @@ mod tests {
     #[test]
     fn world_clocks_stand_just_before_the_clock() {
         use crate::config::BarModule::{Clock, StartButton, Telemetry};
-        let zones = drawn_kinds(&lineup(&[StartButton], &[Telemetry, Clock]), 2);
+        let zones = drawn_kinds(&lineup(&[StartButton], &[Telemetry, Clock]), 2, &[]);
         assert_eq!(
             zones[2].1,
             [ModuleKind::Telemetry, ModuleKind::WorldClocks(2), ModuleKind::Clock]
         );
-        let none = drawn_kinds(&lineup(&[StartButton], &[Telemetry]), 2);
+        let none = drawn_kinds(&lineup(&[StartButton], &[Telemetry]), 2, &[]);
         assert_eq!(none[2].1, [ModuleKind::Telemetry], "no clock, no world clocks");
+    }
+
+    #[test]
+    fn the_indicators_close_the_tray_group_just_before_the_status_cluster() {
+        use crate::config::BarModule::{Bell, Clock, QuickSettings, Telemetry};
+        use crate::ui::status::IndicatorKind::{Language, Microphone};
+        let zones = drawn_kinds(&lineup(&[], &[Telemetry, QuickSettings, Clock, Bell]), 0, &[Microphone, Language]);
+        assert_eq!(
+            zones[2].1,
+            [
+                ModuleKind::Telemetry,
+                ModuleKind::Indicator(Microphone),
+                ModuleKind::Indicator(Language),
+                ModuleKind::QuickSettings,
+                ModuleKind::Clock,
+                ModuleKind::Bell,
+            ]
+        );
+        let none = drawn_kinds(&lineup(&[], &[Telemetry, Clock]), 0, &[Microphone]);
+        assert_eq!(none[2].1, [ModuleKind::Telemetry, ModuleKind::Clock], "no status cluster, no indicators");
     }
 
     #[test]
     fn a_module_written_where_the_layout_cannot_hold_it_draws_home() {
         use crate::config::BarModule::{Clock, StartButton, Telemetry};
-        let zones = drawn_kinds(&lineup(&[Clock, Telemetry], &[StartButton]), 0);
+        let zones = drawn_kinds(&lineup(&[Clock, Telemetry], &[StartButton]), 0, &[]);
         assert_eq!(zones[0].1, [ModuleKind::StartButton]);
         assert_eq!(zones[2].1, [ModuleKind::Clock, ModuleKind::Telemetry]);
         assert!(zones[1].1.is_empty());

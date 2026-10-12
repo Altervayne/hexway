@@ -118,7 +118,8 @@ pub(super) fn pressed_only(state: WidgetState) -> WidgetState {
     }
 }
 
-/// The held attention plate, the console's ticks, and the pip.
+/// The held attention plate, the console's ticks, and the pip; Focus keeps
+/// the pip alone.
 fn draw_attention(
     context: &mut RenderContext<'_>,
     shape: &Shape,
@@ -126,9 +127,11 @@ fn draw_attention(
     look: &BarLook<'_>,
 ) -> Result<(), RenderError> {
     let palette = look.palette;
-    context.fill_shape(shape, Fill::Solid(palette.accent_open))?;
-    if look.spec.is_console() {
-        draw_open_ticks(context, plate, palette)?;
+    if look.attention.plate() {
+        context.fill_shape(shape, Fill::Solid(palette.accent_open))?;
+        if look.spec.is_console() {
+            draw_open_ticks(context, plate, palette)?;
+        }
     }
     let pip = Shape::Hexagon {
         bounds: pip_rect(plate, look.spec.edge),

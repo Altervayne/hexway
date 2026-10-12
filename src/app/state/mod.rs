@@ -169,7 +169,7 @@ pub(super) use arranger::Arranger;
 pub(super) use imagery_work::ImageryWorker;
 pub(super) use launch_serve::Launcher;
 pub use live_settings::StartupSettings;
-pub(super) use {calendar::AgendaWorker, setup::SetupIoWorker, status::{MediaWorker, NetworkWorker, SoundWorker}};
+pub(super) use {calendar::AgendaWorker, setup::SetupIoWorker, status::{IndicatorsWorker, MediaWorker, NetworkWorker, SoundWorker}};
 pub(super) use window_facts::WindowFactsWorker;
 
 // #############

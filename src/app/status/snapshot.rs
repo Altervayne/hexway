@@ -1,5 +1,6 @@
 //! The status snapshot: the newest state of the sound, the media, the network
-//! and the radios, kept in one slot the workers write and the UI thread reads.
+//! and the radios, and the devices in use, kept in one slot the workers write
+//! and the UI thread reads.
 //! Each value is whole, never a change, and "not read yet" is a value of its
 //! own, so a merged or late wakeup costs nothing: the next read finds the
 //! newest state.
@@ -15,6 +16,7 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
 // -- Crate Imports --
+use super::indicators::IndicatorsState;
 use crate::ui::copy::ShownText;
 use crate::ui::{NetworkShown, OutputKind, Playback, RadioName, RadioStateShown, TimelineAnchor, Transport, VolumeShown};
 
@@ -118,10 +120,12 @@ pub(in crate::app) struct StatusSnapshot {
     pub(in crate::app) sound: SoundState,
     pub(in crate::app) media: MediaState,
     pub(in crate::app) network: NetworkState,
+    pub(in crate::app) indicators: IndicatorsState,
     /// The epoch of the worker that may write each section.
     pub(super) sound_epoch: u64,
     pub(super) media_epoch: u64,
     pub(super) network_epoch: u64,
+    pub(super) indicators_epoch: u64,
 }
 
 /// The network and the radios as last read.
@@ -150,6 +154,7 @@ pub(in crate::app) enum StatusSection {
     Sound,
     Media,
     Network,
+    Indicators,
 }
 
 /// The slot the workers write and the UI thread reads.
@@ -178,6 +183,10 @@ pub(in crate::app) fn next_epoch(slot: &StatusSlot, section: StatusSection) -> u
             snapshot.network_epoch += 1;
             std::mem::take(&mut snapshot.network) != NetworkState::default()
         }
+        StatusSection::Indicators => {
+            snapshot.indicators_epoch += 1;
+            std::mem::take(&mut snapshot.indicators) != IndicatorsState::default()
+        }
     };
     if changed {
         snapshot.generation += 1;
@@ -186,7 +195,20 @@ pub(in crate::app) fn next_epoch(slot: &StatusSlot, section: StatusSection) -> u
         StatusSection::Sound => snapshot.sound_epoch,
         StatusSection::Media => snapshot.media_epoch,
         StatusSection::Network => snapshot.network_epoch,
+        StatusSection::Indicators => snapshot.indicators_epoch,
     }
+}
+
+/// Put `indicators` in the slot, from the worker of `epoch`. Returns whether
+/// it changed anything.
+pub(in crate::app) fn publish_indicators(slot: &StatusSlot, epoch: u64, indicators: IndicatorsState) -> bool {
+    let mut snapshot = slot.lock().unwrap_or_else(PoisonError::into_inner);
+    if snapshot.indicators_epoch != epoch || snapshot.indicators == indicators {
+        return false;
+    }
+    snapshot.indicators = indicators;
+    snapshot.generation += 1;
+    true
 }
 
 /// Put `network` in the slot, from the worker of `epoch`. Returns whether it
@@ -305,5 +327,25 @@ mod tests {
         assert!(!publish_network(&slot, first, read.clone()), "a late write of the old worker");
         assert!(publish_network(&slot, after, read));
         assert_eq!(next_epoch(&slot, StatusSection::Sound), 1, "each section counts its own epochs");
+    }
+
+    #[test]
+    fn an_indicators_worker_let_go_keeps_no_say_and_unknown_comes_back() {
+        use super::{IndicatorsState, publish_indicators};
+        use crate::app::status::indicators::DeviceUse;
+        let slot = status_slot();
+        let first = next_epoch(&slot, StatusSection::Indicators);
+        let mut read = IndicatorsState::default();
+        read.devices[0] = DeviceUse::InUse { apps: 1, names: Vec::new() };
+        assert!(publish_indicators(&slot, first, read.clone()));
+        assert!(!publish_indicators(&slot, first, read.clone()), "the same state moves nothing");
+        let seen = newer_than(&slot, 0).expect("a change");
+        assert_eq!(seen.indicators, read);
+        let after = next_epoch(&slot, StatusSection::Indicators);
+        let cleared = newer_than(&slot, seen.generation).expect("letting the worker go is a change");
+        assert_eq!(cleared.indicators.devices[0], DeviceUse::Unknown);
+        assert!(!publish_indicators(&slot, first, read.clone()), "a late write of the old worker");
+        assert!(publish_indicators(&slot, after, read));
+        assert_eq!(next_epoch(&slot, StatusSection::Network), 1, "each section counts its own epochs");
     }
 }

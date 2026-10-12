@@ -257,6 +257,7 @@ fn singleton_operations(
             (BundlePart::Keyboard, Some(value)) => {
                 let holder = match key {
                     SettingKey::StartHotkey => ChordHolder::Start,
+                    SettingKey::QuietHotkey => ChordHolder::Quiet,
                     _ => ChordHolder::PutBack,
                 };
                 chords.take(holder, &value, &mut plan.left_out)
