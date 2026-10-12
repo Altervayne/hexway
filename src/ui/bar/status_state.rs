@@ -1,14 +1,14 @@
-//! What a bar's status elements share with the application: the sound the
-//! cluster draws and the session the media controls show. Each setter says
-//! whether what the bar shows changed, so the caller repaints only then. The
-//! media controls coming onto the bar or leaving it lay the bar out again,
-//! but wait while the pointer is over the window list, so a label never
-//! shrinks under a click. The bar also says which pictures it wants (the art
-//! and the player's icon, at the exact pixel size of its boxes) and when its
-//! progress line would move.
+//! What a bar's status elements share with the application: what the
+//! cluster draws, the session the media controls show, and the state the
+//! Start button's mark carries. Each setter says whether what the bar shows
+//! changed, so the caller repaints only then. The media controls coming onto
+//! the bar or leaving it lay the bar out again, but wait while the pointer is
+//! over the window list, so a label never shrinks under a click. The bar also
+//! says which pictures it wants (the art and the player's icon, at the exact
+//! pixel size of its boxes) and when its progress line would move.
 
 // -- Std Imports --
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Instant;
 
@@ -16,21 +16,24 @@ use std::time::Instant;
 use super::Bar;
 use super::layout::BarLayout;
 use super::spec::ModuleKind;
-use crate::render::DpiScale;
+use crate::render::{DpiScale, MotionScale};
 use crate::ui::copy::ShownText;
 use crate::ui::start::{IconRequest, icon_key};
-use crate::ui::status::{MediaShown, OutputKind, VolumeShown};
-use crate::ui::widgets::{ClusterSound, MediaChipState, art_key, chip_parts, fill_length};
+use crate::ui::glyphs::MarkState;
+use crate::ui::status::{BatteryShown, MediaShown, NetworkShown, OutputKind, VolumeShown};
+use crate::ui::widgets::{ClusterState, MediaChipState, art_key, chip_parts, fill_length};
 
 /// The status elements' shared state.
 #[derive(Default)]
 pub(super) struct StatusState {
-    pub(super) sound: Rc<RefCell<ClusterSound>>,
+    pub(super) cluster: Rc<RefCell<ClusterState>>,
     pub(super) media: Rc<RefCell<MediaChipState>>,
     /// A session that came or left while the window list held still.
     pending_media: Option<Option<MediaShown>>,
     /// The element whose panel is open on this bar.
     pub(super) panel_open: Option<ModuleKind>,
+    /// The state the Start button's mark carries.
+    pub(super) mark: Rc<Cell<MarkState>>,
 }
 
 /// A picture a bar's status element wants, at its exact pixel size.
@@ -46,12 +49,39 @@ pub enum StatusImage {
 impl Bar {
     /// The sound the cluster draws, and the device it names on a Wide bar.
     pub fn set_sound(&mut self, volume: VolumeShown, device: Option<(ShownText, OutputKind)>) -> bool {
-        let sound = ClusterSound { volume, device };
-        if *self.status.sound.borrow() == sound {
+        let mut cluster = self.status.cluster.borrow_mut();
+        if (cluster.volume, &cluster.device) == (volume, &device) {
             return false;
         }
-        self.status.sound.replace(sound);
+        (cluster.volume, cluster.device) = (volume, device);
         self.spec.shows(crate::config::BarModule::QuickSettings)
+    }
+
+    /// The network, whether no radio is on, and the battery, as the cluster
+    /// draws them.
+    pub fn set_connection(&mut self, network: NetworkShown, airplane: bool, battery: Option<BatteryShown>) -> bool {
+        let mut cluster = self.status.cluster.borrow_mut();
+        if (&cluster.network, cluster.airplane, cluster.battery) == (&network, airplane, battery) {
+            return false;
+        }
+        (cluster.network, cluster.airplane, cluster.battery) = (network, airplane, battery);
+        self.spec.shows(crate::config::BarModule::QuickSettings)
+    }
+
+    /// The state the Start button's mark carries.
+    pub fn set_mark(&mut self, mark: MarkState) -> bool {
+        self.status.mark.replace(mark) != mark && self.spec.shows(crate::config::BarModule::StartButton)
+    }
+
+    /// Follow the motion the bars play with: with motion off, the progress
+    /// line stands still between what the player reports.
+    pub fn follow_motion(&self, motion: MotionScale) {
+        self.status.media.borrow().still.set(motion == MotionScale::Off);
+    }
+
+    /// The network's rates the telemetry last took, when it took any.
+    pub fn network_rates(&self) -> Option<(u64, u64)> {
+        self.telemetry.rates()
     }
 
     /// The session the media controls show, `None` to take them off the
@@ -110,7 +140,7 @@ impl Bar {
     /// when last drawn.
     pub fn media_progress_moved(&self, now: Instant) -> bool {
         let state = self.status.media.borrow();
-        let Some(length) = self.progress_length() else {
+        let Some(length) = self.progress_length().filter(|_| !state.still.get()) else {
             return false;
         };
         let timeline = state.shown.as_ref().and_then(|shown| shown.timeline.as_ref());
@@ -173,9 +203,36 @@ mod tests {
     use super::Bar;
     use crate::config::{BarForm, BarStyle, BarWidth, DockEdge};
     use crate::locale::Catalog;
+    use crate::render::MotionScale;
     use crate::ui::bar::layout_tests::spec;
     use crate::ui::copy::ShownText;
-    use crate::ui::status::{MediaShown, Playback, Transport};
+    use crate::ui::status::{MediaShown, Playback, TimelineAnchor, Transport};
+    use std::time::{Duration, Instant};
+
+    #[test]
+    fn with_motion_off_the_progress_line_stands_where_the_player_last_reported() {
+        let look = spec(DockEdge::Bottom, BarForm::Docked, BarStyle::Premium, 48.0, BarWidth::Slim);
+        let mut bar = Bar::new(look, Catalog::english());
+        let reported = Instant::now() - Duration::from_secs(5);
+        let timeline = TimelineAnchor { at: reported, elapsed: Duration::from_secs(30), duration: None, rate: 1.0 };
+        let shown = MediaShown {
+            token: 1,
+            title: ShownText::clean("Song"),
+            artist: ShownText::default(),
+            app_name: ShownText::default(),
+            icon: None,
+            art: None,
+            playback: Playback::Playing,
+            transport: Transport::default(),
+            timeline: Some(timeline),
+        };
+        bar.set_media(Some(shown));
+        bar.follow_motion(MotionScale::Off);
+        assert_eq!(bar.status.media.borrow().moment(), reported);
+        assert!(!bar.media_progress_moved(Instant::now()), "nothing moves between reports");
+        bar.follow_motion(MotionScale::Reduced);
+        assert!(bar.status.media.borrow().moment() > reported, "reduced motion still moves it");
+    }
 
     #[test]
     fn media_that_comes_while_the_list_holds_still_lands_when_it_moves_again() {

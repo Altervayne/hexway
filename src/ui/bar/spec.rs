@@ -4,7 +4,7 @@
 //! derived from the thickness here, never stored.
 
 // -- Crate Imports --
-use crate::config::{BarForm, BarLineup, BarModule, BarStyle, BarWidth, Detail, Details, DockEdge};
+use crate::config::{BarForm, BarLineup, BarModule, BarStyle, BarWidth, Detail, Details, DockEdge, StatusIcons};
 use crate::locale::Catalog;
 use crate::render::LogicalRect;
 use crate::render::theme::Palette;
@@ -32,6 +32,8 @@ pub struct BarSpec {
     pub lineup: BarLineup,
     /// The media controls show the title when there is room.
     pub media_titles: bool,
+    /// The icons the status cluster shows, never none.
+    pub status_icons: StatusIcons,
 }
 
 impl BarSpec {

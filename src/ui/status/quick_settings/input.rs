@@ -1,5 +1,6 @@
 //! The quick settings panel's input: the pointer in its window's DIPs, a
-//! click as a press and a release on the same target, a slider following
+//! click as a press and a release on the same target (a radio tile turning
+//! its radio on or off, a row opening Windows' own page), a slider following
 //! the pointer from its press to its release, the wheel over the volume row
 //! handed on as notches (the application moves the level under the bar
 //! wheel's ear guard) and over the mixer scrolling it; and the keys while
@@ -12,7 +13,10 @@ use super::geometry::{Geometry, ROW};
 use super::{QuickSettingsPanel, Target};
 use crate::render::{LogicalPoint, LogicalRect};
 use crate::ui::controls::{slider_track, slider_value_at};
-use crate::ui::status::panel_input::{MediaPanelCommand, PanelAction, PanelKey, PanelOutcome, PanelPointer};
+use crate::ui::status::connection_view::{RadioName, RadioStateShown};
+use crate::ui::status::panel_input::{
+    MediaPanelCommand, PanelAction, PanelKey, PanelOutcome, PanelPointer, WindowsPage,
+};
 use crate::ui::status::status_view::{MixerFeed, VolumeShown};
 
 /// One wheel notch, as Windows counts the wheel.
@@ -74,7 +78,7 @@ impl QuickSettingsPanel {
             PanelKey::Escape => return PanelOutcome::closing(None),
             PanelKey::Enter | PanelKey::Space => return self.activate(self.focus),
             PanelKey::Tab { back } => {
-                self.focus = self.next_focus(back);
+                self.move_focus(back);
                 return PanelOutcome::redraw(true);
             }
             PanelKey::Left | PanelKey::Down if slider => -STEP,
@@ -84,11 +88,11 @@ impl QuickSettingsPanel {
             PanelKey::Home if slider => -100,
             PanelKey::End if slider => 100,
             PanelKey::Left | PanelKey::Up => {
-                self.focus = self.next_focus(true);
+                self.move_focus(true);
                 return PanelOutcome::redraw(true);
             }
             PanelKey::Right | PanelKey::Down => {
-                self.focus = self.next_focus(false);
+                self.move_focus(false);
                 return PanelOutcome::redraw(true);
             }
             PanelKey::PageUp | PanelKey::PageDown | PanelKey::Home | PanelKey::End => {
@@ -136,10 +140,35 @@ impl QuickSettingsPanel {
                 }
                 _ => PanelOutcome::default(),
             },
+            Target::Tile(name) => self.press_tile(name),
+            Target::WifiList => PanelOutcome::closing(Some(PanelAction::OpenWindowsPage(WindowsPage::WifiList))),
+            Target::KeepOff => PanelOutcome::asking(PanelAction::KeepBluetoothOff),
             Target::Output => PanelOutcome::closing(Some(PanelAction::OpenSoundSettings)),
+            Target::EnergySaver => PanelOutcome::closing(Some(PanelAction::OpenWindowsPage(WindowsPage::EnergySaver))),
+            Target::PowerMode => PanelOutcome::closing(Some(PanelAction::OpenWindowsPage(WindowsPage::PowerMode))),
+            Target::Link(index) => {
+                let page = [WindowsPage::Airplane, WindowsPage::DoNotDisturb, WindowsPage::NightLight];
+                PanelOutcome::closing(page.get(index).copied().map(PanelAction::OpenWindowsPage))
+            }
             Target::Gear => PanelOutcome::closing(Some(PanelAction::OpenQuickSettingsSettings)),
             Target::Volume | Target::SessionVolume(_) => PanelOutcome::redraw(true),
         }
+    }
+
+    /// A click on `name`'s tile: its radio's other state, unless it waits
+    /// for Windows or is unavailable; Windows' own page for a radio Hexway
+    /// may not set.
+    fn press_tile(&mut self, name: RadioName) -> PanelOutcome {
+        let Some(tile) = self.feed.radios.iter().find(|tile| tile.name == name) else {
+            return PanelOutcome::default();
+        };
+        if !tile.settable {
+            return PanelOutcome::closing(Some(PanelAction::OpenWindowsPage(WindowsPage::RadioSettings(name))));
+        }
+        if tile.pending.is_some() || tile.state == RadioStateShown::Unavailable {
+            return PanelOutcome::redraw(true);
+        }
+        PanelOutcome::asking(PanelAction::ToggleRadio(name))
     }
 
     /// The level `target` shows now: the dragged thumb's while it moves.
@@ -206,59 +235,20 @@ impl QuickSettingsPanel {
             return PanelOutcome::default();
         }
         let geometry = self.geometry();
-        if geometry.mixer.is_some_and(|(viewport, _)| viewport.contains(point)) {
+        let in_body = geometry.in_body(point);
+        if in_body && geometry.mixer.is_some_and(|(viewport, _)| viewport.contains(point)) {
             let before = self.scroll;
             self.scroll -= notches as f32 * ROW;
             self.clamp_scroll();
             return PanelOutcome::redraw(self.scroll != before);
         }
         let settable = self.feed.settable && matches!(self.feed.volume, VolumeShown::Level { .. });
-        if geometry.volume.contains(point) && settable {
+        if in_body && geometry.volume.contains(point) && settable {
             return PanelOutcome::asking(PanelAction::VolumeNotches(notches));
         }
-        PanelOutcome::default()
-    }
-
-    /// The target under `point`, in the panel's DIPs.
-    fn target_at(&self, point: LogicalPoint) -> Option<Target> {
-        let geometry = self.geometry();
-        if geometry.media_play().is_some_and(|play| play.contains(point)) {
-            return Some(Target::MediaPlay);
-        }
-        if geometry.media.is_some_and(|row| row.contains(point)) {
-            return Some(Target::MediaRow);
-        }
-        if geometry.mute().contains(point) {
-            return Some(Target::Mute);
-        }
-        if geometry.volume_slider().contains(point) {
-            return Some(Target::Volume);
-        }
-        if self.feed.mixer != MixerFeed::Off && geometry.mixer_chevron().contains(point) {
-            return Some(Target::Mixer);
-        }
-        if let Some((viewport, _)) = geometry.mixer.filter(|(viewport, _)| viewport.contains(point)) {
-            let index = ((point.y - viewport.top + self.scroll) / ROW).floor() as usize;
-            let line = self.mixer_lines().get(index)?;
-            let row = geometry.mixer_row(index, self.scroll)?;
-            let (mute, slider, _) = Geometry::session_parts(row);
-            if mute.contains(point) {
-                return Some(Target::SessionMute(line.key));
-            }
-            return (line.settable && slider.contains(point)).then_some(Target::SessionVolume(line.key));
-        }
-        if geometry.output.contains(point) {
-            return Some(Target::Output);
-        }
-        geometry.gear().contains(point).then_some(Target::Gear)
-    }
-
-    /// The target after (or before, `back`) the focused one, wrapping.
-    fn next_focus(&self, back: bool) -> Target {
-        let targets = self.targets();
-        let at = targets.iter().position(|target| *target == self.focus).unwrap_or(0);
-        let count = targets.len().max(1);
-        let next = if back { (at + count - 1) % count } else { (at + 1) % count };
-        targets.get(next).copied().unwrap_or(self.focus)
+        let before = self.body_scroll;
+        self.body_scroll -= notches as f32 * ROW;
+        self.clamp_scroll();
+        PanelOutcome::redraw(self.body_scroll != before)
     }
 }

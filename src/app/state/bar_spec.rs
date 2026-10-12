@@ -7,7 +7,7 @@
 
 // -- Crate Imports --
 use crate::config::{
-    BarForm, BarLineup, BarStyle, BarWidth, Details, DockEdge, EffectiveBar, EffectiveSettings,
+    BarForm, BarLineup, BarStyle, BarWidth, Details, DockEdge, EffectiveBar, EffectiveSettings, StatusIcon, StatusIcons,
     WindowScope,
 };
 use crate::render::SurfaceOpacity;
@@ -37,11 +37,22 @@ pub(super) struct BarSpec {
     pub(super) is_main: bool,
     /// The media controls show the title when there is room.
     pub(super) media_titles: bool,
+    /// The icons the status cluster shows.
+    pub(super) status_icons: StatusIcons,
+}
+
+/// The icons the status cluster shows of the `wanted` ones: the battery only
+/// when the machine has one, and the volume when none would be left, so the
+/// cluster is never empty.
+pub(super) fn shown_icons(wanted: StatusIcons, battery: bool) -> StatusIcons {
+    let shown = if battery { wanted } else { wanted.without(StatusIcon::Battery) };
+    if shown.is_empty() { StatusIcons::NONE.with(StatusIcon::Volume) } else { shown }
 }
 
 impl BarSpec {
-    /// A bar's spec from its own keys and what every bar shares.
-    pub(super) fn from_effective(bar: &EffectiveBar, settings: &EffectiveSettings) -> BarSpec {
+    /// A bar's spec from its own keys and what every bar shares, on a
+    /// machine with a `battery` or not.
+    pub(super) fn from_effective(bar: &EffectiveBar, settings: &EffectiveSettings, battery: bool) -> BarSpec {
         let look = &settings.look;
         BarSpec {
             edge: bar.edge,
@@ -60,6 +71,7 @@ impl BarSpec {
             window_scope: bar.window_scope,
             is_main: bar.is_main,
             media_titles: settings.media.titles,
+            status_icons: shown_icons(settings.quick_settings.icons, battery),
         }
     }
 
@@ -75,6 +87,7 @@ impl BarSpec {
             clock_seconds: self.clock_seconds,
             lineup: self.lineup,
             media_titles: self.media_titles,
+            status_icons: self.status_icons,
         }
     }
 
@@ -125,10 +138,10 @@ pub(super) fn classify_bar_change(old: BarSpec, new: BarSpec) -> BarChange {
 
 #[cfg(test)]
 mod tests {
-    use super::{BarChange, BarSpec, classify_bar_change};
+    use super::{BarChange, BarSpec, classify_bar_change, shown_icons};
     use crate::config::{
         BarForm, BarLineup, BarModule, BarModules, BarStyle, BarWidth, Details, DockEdge,
-        WindowScope,
+        StatusIcon, StatusIcons, WindowScope,
     };
     use crate::render::SurfaceOpacity;
 
@@ -146,6 +159,7 @@ mod tests {
             window_scope: WindowScope::ThisScreen,
             is_main: true,
             media_titles: true,
+            status_icons: StatusIcons::ALL,
         }
     }
 
@@ -195,6 +209,20 @@ mod tests {
             );
         }
         assert!(!classify_bar_change(docked, docked).is_any());
+    }
+
+    #[test]
+    fn the_cluster_drops_a_battery_the_machine_lacks_and_is_never_empty() {
+        let volume = StatusIcons::NONE.with(StatusIcon::Volume);
+        assert_eq!(shown_icons(StatusIcons::ALL, true), StatusIcons::ALL);
+        assert_eq!(shown_icons(StatusIcons::ALL, false), StatusIcons::ALL.without(StatusIcon::Battery));
+        let battery = StatusIcons::NONE.with(StatusIcon::Battery);
+        assert_eq!(shown_icons(battery, true), battery);
+        assert_eq!(shown_icons(battery, false), volume, "a desktop keeps the volume");
+        assert_eq!(shown_icons(StatusIcons::NONE, true), volume);
+        let docked = spec(DockEdge::Bottom, BarForm::Docked, 48.0);
+        let fewer = BarSpec { status_icons: volume, ..docked };
+        assert!(classify_bar_change(docked, fewer).restyle, "fewer icons lay the bar out again");
     }
 
     #[test]

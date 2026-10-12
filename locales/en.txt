@@ -2938,3 +2938,106 @@ none_hidden = No player is hidden.
 player_hidden = {app} hidden on the bar
 # {app}: the player's name.
 player_shown = {app} shown on the bar again
+
+[status]
+# What carries the connection, and Windows' own verdict on it: the quick
+# settings panel's network row and a Wide bar's network row.
+network.wifi = Wi-Fi
+network.ethernet = Ethernet
+network.not_connected = Not connected
+network.internet = Internet access
+network.no_internet = No internet
+# Today's rates at the end of the network row. {down}, {up}: a rate as the
+# bar's telemetry writes it, such as 412K.
+network.rates = {down} down, {up} up
+# The radio tiles: their names, and their state under the name.
+radio.wifi = Wi-Fi
+radio.bluetooth = Bluetooth
+radio.on = On
+radio.off = Off
+radio.connected = Connected
+radio.turning_on = Turning on...
+radio.turning_off = Turning off...
+radio.unavailable = Unavailable
+# Under the tiles for 3 s when Windows refused to turn a radio on or off.
+radio.refused = Windows did not allow this. Airplane mode may be on.
+# Under the tiles while Bluetooth, turned off from Hexway, waits to be kept
+# off; and its button, also on the run chip.
+guard_question = Off. Keep it off?
+keep_off = Keep off
+# On the run chip while Bluetooth waits to be kept off. {seconds}: the
+# seconds left, 15 to 1.
+guard_line = Bluetooth turns back on in {seconds} s.
+# On the run chip once Bluetooth is kept off.
+kept_off = Bluetooth stays off.
+# On the run chip when Bluetooth could not be turned back on, with Retry.
+guard_failed = Bluetooth could not be turned back on.
+# The second part of a row that opens one of Windows' own pages.
+opens_settings = Opens Settings
+link.airplane = Airplane mode
+link.do_not_disturb = Do not disturb
+link.night_light = Night light
+link.energy_saver = Energy saver
+link.power_mode = Power mode
+# The power mode the row shows, as Windows' slider names it.
+power_mode.efficiency = Best power efficiency
+power_mode.balanced = Balanced
+power_mode.performance = Best performance
+# The battery. {value}: its percent, 0 to 100.
+battery.percent = {value}%
+# Windows' estimate. {hours}: 1 or more; {minutes}: 0 to 59.
+battery.hours = {hours} h {minutes} min
+# Windows' estimate under an hour. {minutes}: 0 to 59.
+battery.minutes = {minutes} min
+# Under the percent in the quick settings footer. {time}: battery.hours or
+# battery.minutes.
+battery.left = {time} left
+battery.charging = Charging
+battery.full = Fully charged
+# A Wide bar's battery row. {percent}: battery.percent; {time}: battery.hours
+# or battery.minutes.
+battery.wide_time = {percent}, {time}
+# A Wide bar's battery row while charging. {percent}: battery.percent.
+battery.wide_charging = {percent}, charging
+# The status cluster's menu: Windows' network and power pages.
+network_settings = Network and internet settings
+power_settings = Power settings
+
+[settings.group]
+status_icons = Icons on the bar
+radios = Network and radios
+personality = Personality
+
+[settings.row]
+icon_network.label = Network
+icon_network.help = Wi-Fi or the cable, and whether Windows reaches the internet.
+icon_network.keywords = network wifi wi-fi ethernet internet icon bar status
+icon_network.step = Network icon
+icon_volume.label = Volume
+icon_volume.help = The level, or the mute. One icon always stays on the bar.
+icon_volume.keywords = volume sound speaker icon bar status
+icon_volume.step = Volume icon
+icon_battery.label = Battery
+icon_battery.help = Its level and whether it charges, on a PC with a battery.
+icon_battery.keywords = battery power charge icon bar status laptop
+icon_battery.step = Battery icon
+network_name.label = Show the Wi-Fi network name
+network_name.help = Names the connected network in quick settings and on a Wide bar, in place of Wi-Fi or Ethernet.
+network_name.keywords = wifi wi-fi network name ssid connected show
+network_name.step = Wi-Fi network name
+bluetooth_guard.label = Confirm turning Bluetooth off
+bluetooth_guard.help = Bluetooth turns back on after 15 s unless you keep it off, so a Bluetooth mouse or keyboard cannot lock you out. Quitting or signing out turns it back on first; ending Hexway from Task Manager, or a crash, cannot.
+bluetooth_guard.keywords = bluetooth off confirm keep mouse keyboard guard radio
+bluetooth_guard.step = Confirm turning Bluetooth off
+living_mark.label = The Hexway mark shows status
+living_mark.help = The line through the mark breaks when there is no internet, and the mark calms on energy saver. Nothing moves. Not on a Start button with its own picture, glyph or letters.
+living_mark.keywords = mark logo start status internet offline energy saver
+living_mark.step = The Hexway mark shows status
+calm_on_saver.label = Calmer on energy saver
+calm_on_saver.help = While Windows' energy saver is on, Hexway's animations stop.
+calm_on_saver.keywords = energy saver battery calm motion animation
+calm_on_saver.step = Calmer on energy saver
+startup_reveal.label = Startup reveal
+startup_reveal.help = When Hexway starts, the bars fade in and a line runs along them. Not with animations off.
+startup_reveal.keywords = startup reveal animation start fade
+startup_reveal.step = Startup reveal

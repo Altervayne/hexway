@@ -15,7 +15,7 @@ use crate::config::look::{
 use crate::config::screens::{HotkeyScreen, NewScreens};
 use crate::config::windows::WindowScope;
 use crate::config::start::{HotkeySetting, TileIcon, fraction_text, icon_text};
-use crate::config::status::{MediaLinger, hidden_apps_text};
+use crate::config::status::{MediaLinger, StatusIcons, hidden_apps_text};
 use crate::config::windows::{WindowButtons, WindowExpand, WindowGrouping};
 
 /// One change to a singleton key, as a typed value.
@@ -82,10 +82,21 @@ pub enum Edit {
     QuickWheel(bool),
     QuickMiddleClick(bool),
     QuickMixer(bool),
+    /// The cluster's icons, and the tokens of the value written now that
+    /// this build cannot read.
+    QuickIcons {
+        icons: StatusIcons,
+        unread: Vec<String>,
+    },
+    QuickNetworkName(bool),
+    QuickBluetoothGuard(bool),
     MediaTitles(bool),
     MediaLinger(MediaLinger),
     /// The players kept off the bar, by app id.
     MediaHidden(Vec<String>),
+    LivingMark(bool),
+    CalmOnSaver(bool),
+    StartupReveal(bool),
 }
 
 impl Edit {
@@ -137,6 +148,12 @@ impl Edit {
             Edit::QuickWheel(_) => SettingKey::QuickWheel,
             Edit::QuickMiddleClick(_) => SettingKey::QuickMiddleClick,
             Edit::QuickMixer(_) => SettingKey::QuickMixer,
+            Edit::QuickIcons { .. } => SettingKey::QuickIcons,
+            Edit::QuickNetworkName(_) => SettingKey::QuickNetworkName,
+            Edit::QuickBluetoothGuard(_) => SettingKey::QuickBluetoothGuard,
+            Edit::LivingMark(_) => SettingKey::LivingMark,
+            Edit::CalmOnSaver(_) => SettingKey::CalmOnSaver,
+            Edit::StartupReveal(_) => SettingKey::StartupReveal,
             Edit::MediaTitles(_) => SettingKey::MediaTitles,
             Edit::MediaLinger(_) => SettingKey::MediaLinger,
             Edit::MediaHidden(_) => SettingKey::MediaHidden,
@@ -197,6 +214,7 @@ impl Edit {
             Edit::UserPreset(id) => format!("preset.{id}"),
             Edit::MediaLinger(linger) => linger.token().to_owned(),
             Edit::MediaHidden(apps) => hidden_apps_text(apps),
+            Edit::QuickIcons { icons, unread } => icons.text(unread),
             Edit::CalendarFile { path: text, .. }
             | Edit::WorldZone { zone: text, .. }
             | Edit::WorldLabel { label: text, .. } => text.clone(),
@@ -212,7 +230,12 @@ impl Edit {
             | Edit::QuickWheel(on)
             | Edit::QuickMiddleClick(on)
             | Edit::QuickMixer(on)
-            | Edit::MediaTitles(on) => flag(*on),
+            | Edit::MediaTitles(on)
+            | Edit::QuickNetworkName(on)
+            | Edit::QuickBluetoothGuard(on)
+            | Edit::LivingMark(on)
+            | Edit::CalmOnSaver(on)
+            | Edit::StartupReveal(on) => flag(*on),
         }
     }
 }
@@ -329,5 +352,25 @@ mod tests {
         };
         assert_eq!(edit.value_text(), "hex_bars, sparkle");
         assert_eq!(edit.key(), SettingKey::Details);
+    }
+
+    #[test]
+    fn the_icons_the_radios_and_the_personality_read_back_as_they_wrote() {
+        use crate::config::status::{StatusIcon, StatusIcons};
+        let icons = StatusIcons::NONE.with(StatusIcon::Battery).with(StatusIcon::Network);
+        let edit = Edit::QuickIcons { icons, unread: vec!["wifi_signal".to_owned()] };
+        assert_eq!(edit.value_text(), "network, battery, wifi_signal");
+        assert_eq!(round_trip(&edit).quick_settings.icons, Some(icons));
+        let quick = round_trip(&Edit::QuickNetworkName(true)).quick_settings;
+        assert_eq!(quick.network_name, Some(true));
+        assert_eq!(round_trip(&Edit::QuickBluetoothGuard(false)).quick_settings.bluetooth_guard, Some(false));
+        assert_eq!(round_trip(&Edit::LivingMark(false)).personality.living_mark, Some(false));
+        assert_eq!(round_trip(&Edit::CalmOnSaver(false)).personality.calm_on_saver, Some(false));
+        assert_eq!(round_trip(&Edit::StartupReveal(true)).personality.startup_reveal, Some(true));
+        assert_eq!(Edit::StartupReveal(true).key(), SettingKey::StartupReveal);
+        assert!(matches!(
+            Edit::LivingMark(true).operation(),
+            StoreOperation::SetKey { ref section, ref key, .. } if section == "personality" && key == "living_mark"
+        ));
     }
 }

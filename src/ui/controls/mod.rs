@@ -1,8 +1,8 @@
 //! The controls every surface draws with: the keycap, the focus ring, the
 //! segmented choice, the switch and the checkbox, buttons, the accent
 //! swatches, the text field with the text model every field edits through,
-//! the hotkey well, the slider, the icon button and the link row, and the
-//! word breaker.
+//! the hotkey well, the slider, the icon button, the link rows and the toggle
+//! tile, and the word breaker.
 
 // Submodules.
 mod button;
@@ -16,10 +16,12 @@ mod screen_map;
 mod seed_track;
 mod slider;
 mod segmented;
+mod settings_link;
 mod swatches;
 mod switch;
 mod text_edit;
 mod text_field;
+mod toggle_tile;
 mod wrap;
 
 pub(super) use button::{
@@ -47,7 +49,9 @@ pub(super) use seed_track::{
     track_stops,
 };
 pub(super) use slider::{SliderLook, draw_slider, slider_track, slider_value_at};
+pub(super) use settings_link::draw_settings_link;
 pub(super) use switch::{SWITCH_HEIGHT, SWITCH_WIDTH, draw_switch};
 pub(super) use text_edit::TextEdit;
 pub(super) use text_field::{FIELD_HEIGHT, FieldLook, draw_text_field};
+pub(super) use toggle_tile::{TileLook, draw_toggle_tile};
 pub(super) use wrap::wrap;

@@ -19,7 +19,7 @@ use crate::render::{
 };
 use crate::ui::bar::WidgetFrame;
 use super::start_picture::{StartPicture, draw_start_picture};
-use crate::ui::glyphs::{MarkLook, draw_mark, mark_width};
+use crate::ui::glyphs::{MarkLook, MarkState, draw_mark_carrying, mark_width};
 use crate::ui::widget::{Widget, WidgetAction};
 
 /// The placeholder in the field.
@@ -67,14 +67,17 @@ pub(in crate::ui) struct StartButton {
     attention: Rc<Cell<usize>>,
     /// The person's own picture in place of the mark.
     picture: Rc<RefCell<Option<StartPicture>>>,
+    /// The state of the machine the mark carries; a picture carries none.
+    mark: Rc<Cell<MarkState>>,
 }
 
 impl StartButton {
     pub(in crate::ui) fn new(
         attention: Rc<Cell<usize>>,
         picture: Rc<RefCell<Option<StartPicture>>>,
+        mark: Rc<Cell<MarkState>>,
     ) -> StartButton {
-        StartButton { attention, picture }
+        StartButton { attention, picture, mark }
     }
 }
 
@@ -131,7 +134,7 @@ impl Widget for StartButton {
             None => false,
         };
         if !pictured {
-            draw_mark(context, center, look, palette)?;
+            draw_mark_carrying(context, center, (look, self.mark.get()), palette)?;
         }
         draw_attention_count(
             context,

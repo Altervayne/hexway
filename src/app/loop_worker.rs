@@ -3,9 +3,10 @@
 //! both the UI's commands and the OS callbacks' nudges, parked at zero CPU
 //! until something arrives. Every object the loop makes lives and drops on
 //! that thread, before it leaves the apartment. It stops on an explicit stop,
-//! never on its channel closing (a callback still holds a sender), and its
-//! owner waits for it against a deadline: a worker stuck in a call to another
-//! process is detached and named, never joined forever.
+//! never on its channel closing (a callback still holds a sender), and only
+//! once it served what arrived before the stop. Its owner waits for it
+//! against a deadline: a worker stuck in a call to another process is
+//! detached and named, never joined forever.
 
 // -- Std Imports --
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
@@ -59,6 +60,32 @@ pub(in crate::app) fn next_batch<Input>(receiver: &Receiver<LoopInput<Input>>, w
     batch
 }
 
+/// Serve batches until a stop: the first with nothing waiting, then each as
+/// it comes, waiting at most what `serve` returns. A batch that carries the
+/// stop is still served when it brought inputs, so nothing sent before the
+/// stop is lost.
+pub(in crate::app) fn serve_batches<Input>(
+    receiver: &Receiver<LoopInput<Input>>,
+    mut serve: impl FnMut(Batch<Input>) -> Option<Duration>,
+) {
+    let mut batch = Batch {
+        inputs: Vec::new(),
+        stop: false,
+        timed_out: false,
+    };
+    loop {
+        let stop = batch.stop;
+        if stop && batch.inputs.is_empty() {
+            return;
+        }
+        let wait = serve(batch);
+        if stop {
+            return;
+        }
+        batch = next_batch(receiver, wait);
+    }
+}
+
 /// A running loop worker. Dropping it stops it and waits up to the stop
 /// deadline.
 pub(in crate::app) struct LoopWorker<Input: Send + 'static> {
@@ -103,6 +130,12 @@ impl<Input: Send + 'static> LoopWorker<Input> {
     /// Hand the worker an input. Returns false when it has stopped.
     pub(in crate::app) fn send(&self, input: Input) -> bool {
         self.inputs.send(LoopInput::Work(input)).is_ok()
+    }
+
+    /// A sender to the worker, for what must reach it without the worker at
+    /// hand.
+    pub(in crate::app) fn sender(&self) -> Sender<LoopInput<Input>> {
+        self.inputs.clone()
     }
 
     /// Ask the worker to stop at its next chance, without waiting.
@@ -153,7 +186,7 @@ impl<Input: Send + 'static> Drop for LoopWorker<Input> {
 
 #[cfg(test)]
 mod tests {
-    use super::{LoopInput, LoopWorker, next_batch};
+    use super::{LoopInput, LoopWorker, next_batch, serve_batches};
     use std::sync::mpsc::channel;
     use std::time::{Duration, Instant};
 
@@ -171,6 +204,27 @@ mod tests {
         assert!(empty.timed_out && empty.inputs.is_empty() && !empty.stop);
         drop(sender);
         assert!(next_batch::<u8>(&receiver, None).stop, "no sender left is a stop");
+    }
+
+    #[test]
+    fn inputs_sent_before_a_stop_are_served_before_the_loop_ends() {
+        let (sender, receiver) = channel();
+        sender.send(LoopInput::Work(7)).unwrap();
+        sender.send(LoopInput::Stop).unwrap();
+        let mut served = Vec::new();
+        serve_batches(&receiver, |batch| {
+            served.push(batch.inputs);
+            None
+        });
+        assert_eq!(served, [Vec::new(), vec![7]], "the first pass, then the batch the stop came with");
+        let (sender, receiver) = channel::<LoopInput<u8>>();
+        sender.send(LoopInput::Stop).unwrap();
+        let mut passes = 0;
+        serve_batches(&receiver, |_| {
+            passes += 1;
+            None
+        });
+        assert_eq!(passes, 1, "a stop alone is not served");
     }
 
     #[test]

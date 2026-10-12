@@ -4,7 +4,8 @@
 
 // -- Crate Imports --
 use super::AppState;
-use crate::config::{BarStyle, MotionSetting};
+use crate::app::status::effective_motion;
+use crate::config::BarStyle;
 use crate::error::Error;
 use crate::locale::Catalog;
 use crate::platform::{
@@ -169,15 +170,12 @@ impl AppState {
 
     /// Read what Windows says about motion, animations on or off, and the
     /// caret's blink, under what the motion setting asks: Reduced halves
-    /// what Windows allows, Off stops it.
+    /// what Windows allows, Off stops it, and so does energy saver when the
+    /// person wants Hexway calmer then.
     pub(super) fn read_motion_settings(&mut self) {
-        let windows_animates = animations_enabled();
-        self.motion_scale = match self.settings.effective.motion {
-            _ if !windows_animates => MotionScale::Off,
-            MotionSetting::FollowWindows => MotionScale::Full,
-            MotionSetting::Reduced => MotionScale::Reduced,
-            MotionSetting::Off => MotionScale::Off,
-        };
+        let effective = &self.settings.effective;
+        let calm = effective.personality.calm_on_saver && self.status.power.energy_saver();
+        self.motion_scale = effective_motion(effective.motion, animations_enabled(), calm);
         self.caret_blink = caret_blink_half_period();
     }
 }

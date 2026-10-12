@@ -4,7 +4,7 @@
 //! an end line is as wide as its text, within the width the screen leaves it.
 
 // -- Crate Imports --
-use super::{RunChipAction, RunChipView, WordedMode};
+use super::{LineOffer, RunChipAction, RunChipView, WordedMode};
 use crate::config::BarStyle;
 use crate::locale::{Catalog, TextKey};
 use crate::render::{LogicalPoint, LogicalRect, MeasureContext, TextStyle};
@@ -24,12 +24,24 @@ pub(super) const GAP: f32 = 8.0;
 /// The close and Stop buttons.
 pub(super) const CLOSE_SIDE: f32 = 24.0;
 
-/// The word on the button that undoes what a line says was done.
-pub(super) const UNDO: TextKey = TextKey::new("common.undo");
+/// The word on the button that undoes what a line says was done, on the one
+/// that keeps Bluetooth off, and on Retry, a pause's and a failed revert's.
+const UNDO: TextKey = TextKey::new("common.undo");
+const KEEP_OFF: TextKey = TextKey::new("status.keep_off");
+const RETRY: TextKey = TextKey::new("run_chip.retry");
+
+/// The word on the button a line offers.
+pub(super) fn offer_label(offer: LineOffer) -> TextKey {
+    match offer {
+        LineOffer::Undo => UNDO,
+        LineOffer::KeepOff => KEEP_OFF,
+        LineOffer::RetryBluetooth => RETRY,
+    }
+}
 
 /// The pause notice's buttons, in order.
 pub(super) const PAUSE_BUTTONS: [(TextKey, RunChipAction); 3] = [
-    (TextKey::new("run_chip.retry"), RunChipAction::Retry),
+    (RETRY, RunChipAction::Retry),
     (TextKey::new("run_chip.skip"), RunChipAction::Skip),
     (TextKey::new("run_chip.stop"), RunChipAction::Stop),
 ];
@@ -105,14 +117,11 @@ impl RunChip {
                 let count_down = caption(&seconds_text(LONGEST_COUNT_DOWN, catalog));
                 12.0 + 10.0 + GAP + caption(notice) + GAP + buttons + count_down + 12.0
             }
-            Some(WordedMode::Ended { line, failed, undo }) => {
+            Some(WordedMode::Ended { line, failed, offer }) => {
                 let pip = if *failed { 10.0 + GAP } else { 0.0 };
-                let undo = if *undo {
-                    caption(catalog.text(UNDO)) + BUTTON_PADDING * 2.0 + GAP
-                } else {
-                    0.0
-                };
-                12.0 + pip + caption(line) + GAP + undo + CLOSE_SIDE + 4.0
+                let label = |offer| caption(catalog.text(offer_label(offer))) + BUTTON_PADDING * 2.0 + GAP;
+                let button = offer.map_or(0.0, label);
+                12.0 + pip + caption(line) + GAP + button + CLOSE_SIDE + 4.0
             }
         };
         width.max(MINIMUM_WIDTH).ceil()

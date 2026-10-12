@@ -3,6 +3,7 @@
 //! the application, from a repaint to closing and opening something else.
 
 // -- Crate Imports --
+use super::connection_view::RadioName;
 use crate::render::LogicalPoint;
 
 /// A pointer event in the panel window's DIPs; the wheel's `delta` is
@@ -44,6 +45,21 @@ pub enum MediaPanelCommand {
     Seek(u64),
 }
 
+/// One of Windows' own pages a status panel opens, where Hexway shows a
+/// state it cannot set itself.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WindowsPage {
+    /// Windows' own list of Wi-Fi networks.
+    WifiList,
+    /// A radio's page, for a radio Windows does not let Hexway set.
+    RadioSettings(RadioName),
+    Airplane,
+    EnergySaver,
+    PowerMode,
+    DoNotDisturb,
+    NightLight,
+}
+
 /// What the panel asks of the application.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PanelAction {
@@ -69,6 +85,12 @@ pub enum PanelAction {
     ShowMedia,
     /// Send a session a transport command.
     Media { token: u64, command: MediaPanelCommand },
+    /// Turn a radio on or off, as its tile asks.
+    ToggleRadio(RadioName),
+    /// Keep Bluetooth off, as the strip under the tiles asks.
+    KeepBluetoothOff,
+    /// Close, and open one of Windows' own pages.
+    OpenWindowsPage(WindowsPage),
     /// Close, and switch to the session's player.
     GoToPlayer(u64),
 }

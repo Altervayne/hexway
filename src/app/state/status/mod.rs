@@ -10,16 +10,27 @@
 
 // Submodules.
 mod calendar_panel;
+mod connection_view;
+mod connectivity;
 mod core_audio;
 mod media_worker;
 #[cfg(test)]
 mod media_worker_tests;
 mod mixer_rows;
+mod network_worker;
+#[cfg(test)]
+mod network_worker_tests;
 mod panel_actions;
 mod panel_window;
 mod placement;
+mod power;
 mod quick_settings_panel;
+mod radio_actions;
+mod radio_side;
+#[cfg(test)]
+mod radio_side_tests;
 mod sound_worker;
+mod startup_reveal;
 #[cfg(test)]
 mod sound_worker_tests;
 mod status_images;
@@ -31,6 +42,7 @@ mod status_view;
 mod volume_chip;
 
 pub(in crate::app) use media_worker::MediaWorker;
+pub(in crate::app) use network_worker::NetworkWorker;
 pub(in crate::app) use sound_worker::SoundWorker;
 pub(super) use status_side::StatusSide;
 

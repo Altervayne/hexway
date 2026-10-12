@@ -48,15 +48,20 @@ pub(super) fn start_look_of(effective: &EffectiveSettings) -> (BarStyle, Languag
 
 /// Whether carrying out `plan` changes a bar: one goes, one comes, or one
 /// that stays takes another look or place than `current`, the specs the
-/// bars have now in plan order, under `settings`.
-pub(super) fn bars_change(current: &[BarSpec], plan: &BarPlan, settings: &EffectiveSettings) -> bool {
+/// bars have now in plan order, under `settings` on a machine with a battery
+/// or not.
+pub(super) fn bars_change(
+    current: &[BarSpec],
+    plan: &BarPlan,
+    (settings, battery): (&EffectiveSettings, bool),
+) -> bool {
     !plan.add.is_empty()
         || plan
             .existing
             .iter()
             .zip(current)
             .any(|(fate, spec)| match fate {
-                BarFate::Keep { bar, .. } => BarSpec::from_effective(bar, settings) != *spec,
+                BarFate::Keep { bar, .. } => BarSpec::from_effective(bar, settings, battery) != *spec,
                 BarFate::Remove => true,
             })
 }

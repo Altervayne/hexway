@@ -107,6 +107,7 @@ pub(in crate::ui) enum RowId {
     RemoveUnusedPictures,
     RestorePictures,
     /// The Quick settings page: the Bar page's way to it, its way back, the
+    /// cluster's icons, the network's name and the Bluetooth guard, the
     /// volume's gestures and mixer, the media controls on the bar, their
     /// titles and stay, and the players kept off the bar.
     QuickSettingsPage,
@@ -118,6 +119,14 @@ pub(in crate::ui) enum RowId {
     MediaTitles,
     MediaLinger,
     HiddenPlayers,
+    StatusIcon(crate::config::StatusIcon),
+    NetworkName,
+    BluetoothGuard,
+    /// The personality: the living mark, the calm on energy saver, and the
+    /// startup reveal.
+    LivingMark,
+    CalmOnSaver,
+    StartupReveal,
     /// The Start button: Appearance's way to its page, the page's way back,
     /// how it looks, what it shows, its glyph, letters and picture, where a
     /// picture filling it sits, and the line under it.

@@ -11,7 +11,7 @@ use crate::config::look::{
 };
 use crate::config::screens::{HotkeyScreen, NewScreens};
 use crate::config::start::HotkeySetting;
-use crate::config::status::{EffectiveMedia, EffectiveQuickSettings};
+use crate::config::status::{EffectiveMedia, EffectivePersonality, EffectiveQuickSettings};
 use crate::config::windows::EffectiveWindowList;
 
 impl EffectiveSettings {
@@ -85,6 +85,18 @@ impl EffectiveSettings {
             SettingKey::MediaTitles => self.media.titles == EffectiveMedia::default().titles,
             SettingKey::MediaLinger => self.media.linger == EffectiveMedia::default().linger,
             SettingKey::MediaHidden => self.media.hidden_apps.is_empty(),
+            SettingKey::QuickIcons => self.quick_settings.icons == EffectiveQuickSettings::DEFAULT.icons,
+            SettingKey::QuickNetworkName => {
+                self.quick_settings.network_name == EffectiveQuickSettings::DEFAULT.network_name
+            }
+            SettingKey::QuickBluetoothGuard => {
+                self.quick_settings.bluetooth_guard == EffectiveQuickSettings::DEFAULT.bluetooth_guard
+            }
+            SettingKey::LivingMark => self.personality.living_mark == EffectivePersonality::DEFAULT.living_mark,
+            SettingKey::CalmOnSaver => self.personality.calm_on_saver == EffectivePersonality::DEFAULT.calm_on_saver,
+            SettingKey::StartupReveal => {
+                self.personality.startup_reveal == EffectivePersonality::DEFAULT.startup_reveal
+            }
             SettingKey::WorldZone(slot) => self
                 .world_clocks
                 .get(usize::from(slot))

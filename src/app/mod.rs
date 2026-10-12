@@ -13,6 +13,7 @@ mod hives;
 mod loop_worker;
 mod request_worker;
 mod routine;
+mod session_end;
 mod settings_watch;
 mod settings_writer;
 mod state;

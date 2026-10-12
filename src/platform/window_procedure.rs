@@ -10,8 +10,8 @@
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{BeginPaint, EndPaint, PAINTSTRUCT};
 use windows::Win32::UI::WindowsAndMessaging::{
-    DefWindowProcW, GWLP_USERDATA, GetWindowLongPtrW, SC_CLOSE, SC_KEYMENU, SIZE_MINIMIZED,
-    SWP_NOACTIVATE, SWP_NOZORDER, SetWindowLongPtrW, SetWindowPos, WM_ACTIVATE, WM_CLOSE,
+    DefWindowProcW, SC_CLOSE, SC_KEYMENU, SIZE_MINIMIZED, SWP_NOACTIVATE, SWP_NOZORDER, SetWindowPos,
+    WM_ACTIVATE, WM_CLOSE, WM_POWERBROADCAST,
     WM_DISPLAYCHANGE, WM_DPICHANGED, WM_ENDSESSION, WM_HOTKEY, WM_MOUSEACTIVATE, WM_NCDESTROY,
     WM_PAINT, WM_QUERYENDSESSION, WM_SETTINGCHANGE, WM_SIZE, WM_SYSCOMMAND, WM_TIMECHANGE,
     WM_TIMER, WM_WINDOWPOSCHANGED,
@@ -28,6 +28,7 @@ use super::input_messages::handle_input_message;
 use super::message_loop::{CloseSource, with_current_handler};
 use super::motion_settings::is_animation_setting;
 use super::mouse_activation::answer_mouse_activate;
+use super::power_status::receive_power_broadcast;
 use super::region_calendar::is_time_or_region_change;
 use super::reserved_messages::{
     APPBAR_CALLBACK_MESSAGE, APPBAR_REASSERT_MESSAGE, DEFERRED_OPERATION_MESSAGE,
@@ -40,7 +41,7 @@ use super::system_event::{SystemEvent, is_taskbar_created, note_system_event};
 use super::window::{PhysicalSize, TimerId, WindowHandle};
 use super::window_frame::handle_settings_message;
 use super::window_roles::WindowRole;
-use super::window_state::{WindowState, is_host_window, window_role};
+use super::window_state::{free_window_state, is_host_window, window_role};
 use super::worker_wakeup::WorkerMessage;
 
 // ####################
@@ -234,6 +235,7 @@ pub(super) extern "system" fn window_procedure(
         WM_TIMECHANGE | WM_SETTINGCHANGE if is_time_or_region_change(message, lparam) => {
             receive_system_broadcast(window, SystemEvent::TimeChanged, message, wparam, lparam)
         }
+        WM_POWERBROADCAST => receive_power_broadcast(window, wparam, lparam),
         // Hexway never blocks a sign-out.
         WM_QUERYENDSESSION => LRESULT(1),
         WM_ENDSESSION => {
@@ -282,17 +284,4 @@ fn receive_system_broadcast(
     note_system_event(event);
     with_current_handler(|_| {});
     LRESULT(0)
-}
-
-/// Reclaim the per-window state box installed at creation.
-fn free_window_state(window: HWND) {
-    // SAFETY: `GWLP_USERDATA` holds the `Box<WindowState>` pointer set in
-    // `attach_window_state`; reclaim it exactly once, here at end of life.
-    let pointer = unsafe { GetWindowLongPtrW(window, GWLP_USERDATA) } as *mut WindowState;
-    if !pointer.is_null() {
-        unsafe {
-            drop(Box::from_raw(pointer));
-            SetWindowLongPtrW(window, GWLP_USERDATA, 0);
-        }
-    }
 }

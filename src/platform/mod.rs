@@ -47,8 +47,10 @@ mod motion_settings;
 mod mouse_activation;
 mod own_icon;
 mod mouse_decode;
+mod network;
 mod nonclient_mouse;
 mod path_probe;
+mod power_status;
 mod picture_rules;
 mod reassert_budget;
 mod region_calendar;
@@ -127,7 +129,13 @@ pub use metrics::{
 pub use monitor::{Monitor, ScreenRectangle, active_monitor, enumerate_monitors};
 pub use motion_settings::{animations_enabled, caret_blink_half_period, double_click_time};
 pub use own_icon::{OwnIcon, icon_sides};
+pub use network::{
+    Connectivity, LinkKind, NetworkList, NetworkReading, RadioAnswer, RadioKind, RadioReading, RadioState, Radios,
+};
 pub use path_probe::{PathPresence, probe_path};
+#[cfg(test)]
+pub use power_status::BatteryReading;
+pub use power_status::{PowerMode, PowerNotifications, PowerReading, power_mode, read_power_status};
 pub use picture_rules::{PictureFit, PictureRefusal};
 pub use region_calendar::regional_format;
 pub use run_at_sign_in::{SIGN_IN_RUN, hexway_command, read_run_value, write_run_value};

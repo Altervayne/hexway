@@ -2,13 +2,19 @@
 //! or close a status panel, when a watched window has done what it was
 //! watched for, the status snapshot the workers fill, the volume by the
 //! wheel, a media session's timeline and how long it stays on the bar, which
-//! app a session belongs to, and the commands the workers serve.
+//! app a session belongs to, the commands the workers serve, the network,
+//! the radios and the power as shown, a radio tile's wait for Windows, and
+//! the Bluetooth guard.
 
 // Submodules.
 mod bar_status;
 mod commands;
 mod media_linger;
+mod network_shown;
 mod players;
+mod power_shown;
+mod radio_guard;
+mod radio_toggle;
 mod snapshot;
 mod timeline;
 mod toggle_press;
@@ -18,10 +24,18 @@ mod wheel_volume;
 pub(in crate::app) use bar_status::{BarShows, bar_status, media_shown};
 pub(in crate::app) use commands::{MediaCommand, SoundCommand, coalesce_media, coalesce_sound};
 pub(in crate::app) use media_linger::{Linger, bar_session};
+pub(in crate::app) use network_shown::{
+    airplane_like, network_on_bar, network_shown, radio_kind, radio_shown,
+};
 pub(in crate::app) use players::{current_token, player_matches, player_name};
+pub(in crate::app) use power_shown::{effective_motion, power_change, power_shown};
+#[cfg(test)]
+pub(in crate::app) use radio_guard::GUARD_TIME;
+pub(in crate::app) use radio_guard::{BluetoothGuard, GuardStep, network_worker_wanted};
+pub(in crate::app) use radio_toggle::{RadioToggles, refused_since};
 pub(in crate::app) use snapshot::{
-    Art, MediaSession, MediaState, MixerSession, SoundState, StatusSection, StatusSlot, StatusSnapshot, newer_than,
-    next_epoch, publish_media, publish_sound, status_slot,
+    Art, MediaSession, MediaState, MixerSession, NetworkState, SoundState, StatusSection, StatusSlot, StatusSnapshot,
+    newer_than, next_epoch, publish_media, publish_network, publish_sound, status_slot,
 };
 pub(in crate::app) use timeline::anchor_of;
 pub(in crate::app) use toggle_press::{PanelToggle, PressEffect, ReleaseEffect};

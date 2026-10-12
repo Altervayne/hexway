@@ -15,7 +15,7 @@ use crate::platform::{
 use crate::render::{
     Color, DpiScale, MotionScale, Presence, RenderDevice, SurfaceOpacity, WindowSurface,
 };
-use crate::ui::{PointerEvent, RunChip, RunChipAction};
+use crate::ui::{LineOffer, PointerEvent, RunChip, RunChipAction};
 
 /// The chip's window and what it shows. Field order is drop order: the
 /// surface releases before its window is destroyed.
@@ -171,14 +171,20 @@ impl AppState {
         let (redraw, chosen) = self.runs.chip.chip.on_pointer(event);
         match chosen {
             Some(RunChipAction::Close) => {
+                let failure = self.runs.runner.line_offer() == Some(Some(LineOffer::RetryBluetooth));
                 self.runs.runner.close();
                 self.after_runner_input(Vec::new());
+                if failure {
+                    self.dismiss_bluetooth_failure();
+                }
             }
             Some(RunChipAction::Undo) => {
                 self.runs.runner.close();
                 self.after_runner_input(Vec::new());
                 self.undo_from_line();
             }
+            Some(RunChipAction::KeepOff) => self.keep_bluetooth_off(),
+            Some(RunChipAction::RetryBluetooth) => self.retry_bluetooth(),
             Some(action) => self.answer_run(action),
             None if redraw => self.redraw_run_chip(),
             None => {}

@@ -2,7 +2,9 @@
 //! artist, play or pause), the volume row (the mute button carrying the
 //! volume's glyph, the slider, the number, the mixer's chevron), the mixer's
 //! rows clipped to their viewport, the output row, and the footer on the
-//! panel's base colour with the gear. Focus rings show only after a key.
+//! panel's base colour with the gear; the radios, the network, the power
+//! and the rows to Windows' pages draw from their own files. Focus rings show
+//! only after a key.
 
 // -- Crate Imports --
 use super::geometry::Geometry;
@@ -47,14 +49,14 @@ impl QuickSettingsPanel {
         QuickSettingsPainter { panel: self, palette }
     }
 
-    fn finish(&self) -> GlyphFinish {
+    pub(super) fn finish(&self) -> GlyphFinish {
         match self.style {
             BarStyle::Premium => GlyphFinish::Round,
             BarStyle::Console => GlyphFinish::Square,
         }
     }
 
-    fn look(&self, target: Target, disabled: bool) -> PressLook {
+    pub(super) fn look(&self, target: Target, disabled: bool) -> PressLook {
         PressLook {
             hovered: self.hovered == Some(target),
             pressed: self.pressed == Some(target),
@@ -62,7 +64,7 @@ impl QuickSettingsPanel {
         }
     }
 
-    fn focus_ring(&self, context: &mut RenderContext<'_>, palette: &Palette, target: Target, bounds: LogicalRect) -> Result<(), RenderError> {
+    pub(super) fn focus_ring(&self, context: &mut RenderContext<'_>, palette: &Palette, target: Target, bounds: LogicalRect) -> Result<(), RenderError> {
         if self.keyboard && self.focus == target {
             draw_focus_ring(context, palette, self.style, bounds, 6.0)?;
         }
@@ -77,15 +79,29 @@ impl QuickSettingsPanel {
             y: panel.top,
         };
         self.frame.draw_under(context, palette, self.style, panel)?;
-        self.draw_media(context, palette, &geometry, origin)?;
-        self.draw_volume_row(context, palette, &geometry, origin)?;
-        if let Some((viewport, _)) = geometry.mixer {
-            let clip = shifted(viewport, origin);
-            context.with_clip(clip, |context| self.draw_mixer(context, palette, &geometry, origin))?;
-        }
-        self.draw_output(context, palette, &geometry, origin)?;
+        // The rows above the footer scroll under it on a short screen.
+        let body = LogicalRect {
+            bottom: origin.y + geometry.footer.top,
+            ..panel
+        };
+        context.with_clip(body, |context| self.draw_body(context, palette, &geometry, origin))?;
         self.draw_footer(context, palette, &geometry, panel, origin)?;
         self.frame.draw_over(context, palette, self.style, panel)
+    }
+
+    fn draw_body(&self, context: &mut RenderContext<'_>, palette: &Palette, geometry: &Geometry, origin: LogicalPoint) -> Result<(), RenderError> {
+        self.draw_media(context, palette, geometry, origin)?;
+        self.draw_tiles(context, palette, geometry, origin)?;
+        self.draw_strip(context, palette, geometry, origin)?;
+        self.draw_volume_row(context, palette, geometry, origin)?;
+        if let Some((viewport, _)) = geometry.mixer {
+            let clip = shifted(viewport, origin);
+            context.with_clip(clip, |context| self.draw_mixer(context, palette, geometry, origin))?;
+        }
+        self.draw_output(context, palette, geometry, origin)?;
+        self.draw_network_row(context, palette, geometry, origin)?;
+        self.draw_power_rows(context, palette, geometry, origin)?;
+        self.draw_link_rows(context, palette, geometry, origin)
     }
 
     fn draw_media(&self, context: &mut RenderContext<'_>, palette: &Palette, geometry: &Geometry, origin: LogicalPoint) -> Result<(), RenderError> {
@@ -254,6 +270,7 @@ impl QuickSettingsPanel {
             BarStyle::Console => &SETTINGS_CONSOLE,
         };
         draw_icon_button(context, palette, self.style, gear, (glyph, 16.0, palette.text_secondary), self.look(Target::Gear, false))?;
+        self.draw_footer_battery(context, palette, footer)?;
         self.focus_ring(context, palette, Target::Gear, gear)
     }
 }

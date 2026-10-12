@@ -93,6 +93,14 @@ impl WorkerPoster {
     }
 }
 
+impl WorkerPoster {
+    /// A poster for the window whose raw bits are `target_window`, for a
+    /// callback of Windows' that was handed them as its context.
+    pub(super) fn for_bits(target_window: isize) -> WorkerPoster {
+        WorkerPoster { target_window }
+    }
+}
+
 impl WindowHandle {
     /// Mint a `Send` poster for this window, to hand to a background worker so it
     /// can wake this UI thread. Called on the UI thread, where the handle lives.

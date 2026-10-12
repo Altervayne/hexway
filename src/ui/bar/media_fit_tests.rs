@@ -176,3 +176,38 @@ fn island_media_is_an_island_and_vertical_media_packs_against_the_end() {
         assert_eq!(layout.progress_line, None, "{width:?}: a vertical bar has no progress line");
     }
 }
+
+#[test]
+fn every_set_of_cluster_icons_keeps_the_ladder_and_its_footprint() {
+    use crate::config::{StatusIcon, StatusIcons};
+    let sets: Vec<StatusIcons> = (1..8_u8)
+        .map(|bits| {
+            StatusIcon::ALL
+                .into_iter()
+                .enumerate()
+                .filter(|(index, _)| bits & (1 << index) != 0)
+                .fold(StatusIcons::NONE, |icons, (_, icon)| icons.with(icon))
+        })
+        .collect();
+    for edge in [DockEdge::Bottom, DockEdge::Right] {
+        for form in [BarForm::Docked, BarForm::Islands] {
+            for width in [BarWidth::Slim, BarWidth::Wide] {
+                for icons in &sets {
+                    let mut spec = spec(edge, form, BarStyle::Console, 40.0, width);
+                    spec.status_icons = *icons;
+                    let mut last = 0;
+                    for screen in (0..=24).map(|step| 2200.0 - step as f32 * 70.0) {
+                        let layout = lay_out_main(&spec, (screen, screen), &windows(5));
+                        let step = step_of(&spec, &layout).unwrap_or_else(|| panic!("{spec:?} at {screen}"));
+                        assert!(step >= last, "{icons:?} {edge:?} {form:?} {width:?} at {screen}: back a step");
+                        last = step;
+                        let cluster = find(&layout, ModuleKind::QuickSettings).expect("the cluster never leaves");
+                        let (start, end) = along(&spec, cluster);
+                        let wanted = super::metrics::footprint(ModuleKind::QuickSettings, &spec, false).expect("a footprint");
+                        assert!((end - start - wanted).abs() < TOLERANCE, "{icons:?} {edge:?} {width:?}: {}", end - start);
+                    }
+                }
+            }
+        }
+    }
+}

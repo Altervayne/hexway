@@ -1,23 +1,30 @@
 //! The status elements' own entries in the bar's menu. Over the status
-//! cluster: Windows' sound settings and its volume per app, each opening
-//! Windows' own page. Over the media controls: going to the player's window,
-//! offered only when one is on the bar, and keeping the player off the bar,
-//! which stores its app id (never what it plays) as one step Settings can
-//! undo, and lists it there to bring back. Hiding says why it cannot when
-//! config.ini sets the hidden players or the most are hidden already, and
-//! then does nothing.
+//! cluster: Windows' network settings when the network shows, its sound
+//! settings and its volume per app, and its power settings when the battery
+//! shows, each opening Windows' own page. Over the media controls: going to
+//! the player's window, offered only when one is on the bar, and keeping the
+//! player off the bar, which stores its app id (never what it plays) as one
+//! step Settings can undo, and lists it there to bring back. Hiding says why
+//! it cannot when config.ini sets the hidden players or the most are hidden
+//! already, and then does nothing.
 
 // -- Crate Imports --
 use super::super::AppState;
-use super::panel_actions::{APPS_VOLUME_PAGE, SOUND_SETTINGS_PAGE};
+use super::panel_actions::{APPS_VOLUME_PAGE, SOUND_SETTINGS_PAGE, windows_page};
 use crate::app::status::player_matches;
 use crate::app::windows::identity::program_path;
-use crate::config::{Edit, MOST_HIDDEN_PLAYERS, SettingKey};
+use crate::config::{Edit, MOST_HIDDEN_PLAYERS, SettingKey, StatusIcon};
 use crate::platform::{LaunchRequest, WindowHandle};
-use crate::ui::copy::{GO_TO_PLAYER, HIDDEN_FULL, HIDE_PLAYER, Phrase, SOUND_SETTINGS, UNNAMED_PLAYER, VOLUME_MIXER};
+use crate::ui::copy::{
+    GO_TO_PLAYER, HIDDEN_FULL, HIDE_PLAYER, NETWORK_SETTINGS, POWER_SETTINGS, Phrase, SOUND_SETTINGS, UNNAMED_PLAYER,
+    VOLUME_MIXER,
+};
 use crate::ui::settings_copy::{SET_IN_CONFIG, STEP_PLAYER_HIDDEN};
 use crate::locale::TextKey;
-use crate::ui::{FlyoutRow, MenuAction, ModuleKind};
+use crate::ui::{FlyoutRow, MenuAction, ModuleKind, WindowsPage};
+
+/// Windows' network and internet page.
+const NETWORK_PAGE: &str = "ms-settings:network-status";
 
 impl AppState {
     /// The rows a status element of `kind` puts first in `bar`'s menu, one
@@ -33,10 +40,20 @@ impl AppState {
         };
         let refused = self.hiding_refused().map(|why| catalog.text(why).to_owned());
         match kind {
-            Some(ModuleKind::QuickSettings) => vec![
-                row(MenuAction::SoundSettings, catalog.text(SOUND_SETTINGS).to_owned(), false),
-                row(MenuAction::VolumeMixer, catalog.text(VOLUME_MIXER).to_owned(), false),
-            ],
+            Some(ModuleKind::QuickSettings) => {
+                let icons = self.bars.iter().find(|instance| instance.handle == bar).map(|instance| instance.spec.status_icons);
+                let shows = |icon| icons.is_some_and(|icons| icons.contains(icon));
+                let mut rows = Vec::new();
+                if shows(StatusIcon::Network) {
+                    rows.push(row(MenuAction::NetworkSettings, catalog.text(NETWORK_SETTINGS).to_owned(), false));
+                }
+                rows.push(row(MenuAction::SoundSettings, catalog.text(SOUND_SETTINGS).to_owned(), false));
+                rows.push(row(MenuAction::VolumeMixer, catalog.text(VOLUME_MIXER).to_owned(), false));
+                if shows(StatusIcon::Battery) {
+                    rows.push(row(MenuAction::PowerSettings, catalog.text(POWER_SETTINGS).to_owned(), false));
+                }
+                rows
+            }
             Some(ModuleKind::Media) => {
                 let Some(shown) = self.bars.iter().find(|instance| instance.handle == bar).and_then(|instance| instance.bar.media_shown()) else {
                     return Vec::new();
@@ -69,6 +86,11 @@ impl AppState {
         match choice {
             MenuAction::SoundSettings => self.request_launch("Sound settings", LaunchRequest::open(SOUND_SETTINGS_PAGE)),
             MenuAction::VolumeMixer => self.request_launch("Volume mixer", LaunchRequest::open(APPS_VOLUME_PAGE)),
+            MenuAction::NetworkSettings => self.request_launch("Network settings", LaunchRequest::open(NETWORK_PAGE)),
+            MenuAction::PowerSettings => {
+                let page = windows_page(WindowsPage::PowerMode);
+                self.request_launch(page, LaunchRequest::open(page));
+            }
             MenuAction::GoToPlayer => {
                 if let Some(token) = chip {
                     self.go_to_player(token);

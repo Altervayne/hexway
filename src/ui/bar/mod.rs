@@ -40,6 +40,7 @@ mod plan;
 mod plates;
 mod pointer;
 mod pop_out_shape;
+mod reveal;
 mod spec;
 mod status_input;
 mod status_paint;
@@ -125,6 +126,8 @@ pub struct Bar {
     start_picture: Rc<RefCell<Option<StartPicture>>>,
     /// The window buttons' icons on their way, and their spinners.
     loading: LoadingBoxes,
+    /// The startup reveal's run, once it was asked for; none at 0.
+    reveal: u64,
 }
 
 fn zone_index(zone: Zone) -> usize {
@@ -152,14 +155,14 @@ fn build_zones(
             .filter_map(|kind| {
                 let widget: Box<dyn Widget> = match kind {
                     ModuleKind::StartButton => {
-                        Box::new(StartButton::new(Rc::clone(start.0), Rc::clone(start.1)))
+                        Box::new(StartButton::new(Rc::clone(start.0), Rc::clone(start.1), Rc::clone(&status.mark)))
                     }
                     ModuleKind::Telemetry => Box::new(Telemetry::new(telemetry.clone())),
                     ModuleKind::Clock => {
                         Box::new(Clock::new(Rc::clone(reading), Rc::clone(&state.next_event)))
                     }
                     ModuleKind::WorldClocks(_) => Box::new(WorldClocks::new(Rc::clone(&state.world))),
-                    ModuleKind::QuickSettings => Box::new(StatusCluster::new(Rc::clone(&status.sound))),
+                    ModuleKind::QuickSettings => Box::new(StatusCluster::new(Rc::clone(&status.cluster))),
                     ModuleKind::Media => Box::new(MediaChip::new(Rc::clone(&status.media))),
                     _ => return None,
                 };
@@ -194,10 +197,7 @@ impl Bar {
             floating: false,
             island_layers: island_layers::IslandLayers::default(),
             layout: BarLayout::default(),
-            bar_size: LogicalSize {
-                width: 0.0,
-                height: 0.0,
-            },
+            bar_size: LogicalSize { width: 0.0, height: 0.0 },
             telemetry,
             clock,
             clock_state,
@@ -210,6 +210,7 @@ impl Bar {
             start_attention,
             start_picture,
             loading: LoadingBoxes::default(),
+            reveal: 0,
         }
     }
 

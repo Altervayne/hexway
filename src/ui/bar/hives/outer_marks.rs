@@ -120,6 +120,7 @@ mod tests {
             clock_seconds: false,
             lineup: BarLineup::default(),
             media_titles: true,
+            status_icons: crate::config::StatusIcons::ALL,
         }
     }
 

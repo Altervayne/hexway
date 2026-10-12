@@ -26,6 +26,7 @@ pub(super) use start_button::{StartButton, mark_center};
 pub use start_picture::StartPicture;
 pub(in crate::ui) use start_picture::{container as start_container, draw_start_picture};
 pub(super) use telemetry::{Telemetry, TelemetryCells};
+pub(in crate::ui) use rate_format::format_rate_compact;
 pub(super) use world_clock::WorldClocks;
 pub use world_clock::WorldReading;
 pub use media::MediaPart;
@@ -33,4 +34,4 @@ pub(in crate::ui) use media::art_key;
 pub(in crate::ui) use media::{
     MediaChip, MediaChipState, button_plate, chip_parts, draw_art, draw_progress, fill_length, fill_moved,
 };
-pub(in crate::ui) use status_cluster::{ClusterSound, StatusCluster, volume_glyph_rect};
+pub(in crate::ui) use status_cluster::{ClusterState, StatusCluster, cluster_main, volume_glyph_rect};

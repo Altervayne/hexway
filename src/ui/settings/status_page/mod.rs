@@ -1,11 +1,13 @@
 //! The Calendar and Quick settings pages and the Bar page's "On the bar":
 //! the calendar files, each with its state and age and a way to choose
 //! another or remove it; the next event on the bar; the world clocks and the
-//! field that adds one, by a city's name or a time zone; the volume's
-//! gestures, the media controls and the players kept off the bar; and the
-//! order of the bar's end on the main screen, whose lists every change copies
-//! before it edits them. Their lines are drawn and answered here, apart from
-//! the shared row machinery.
+//! field that adds one, by a city's name or a time zone; the status
+//! cluster's icons, naming the network and the guard on Bluetooth off; the
+//! volume's gestures, the media controls and the players kept off the bar;
+//! the mark showing status, calm on energy saver and the startup reveal; and
+//! the order of the bar's end on the main screen, whose lists every change
+//! copies before it edits them. Their lines are drawn and answered here,
+//! apart from the shared row machinery.
 
 // Submodules.
 mod bar_order_draw;
@@ -21,7 +23,7 @@ use super::copy;
 use super::pages::Page;
 use super::rows::{Control, ON_OFF, RowId, RowSpec, row};
 use crate::calendar::CivilDate;
-use crate::config::{BarModule, SettingKey};
+use crate::config::{BarModule, SettingKey, StatusIcon};
 use crate::locale::Catalog;
 use crate::ui::AgendaFileState;
 
@@ -60,6 +62,11 @@ pub(in crate::ui) const QUICK_SETTINGS: &[RowSpec] = &[
         None,
         Control::Button(copy::COLOURS_BACK_BUTTON),
     ),
+    row(RowId::StatusIcon(StatusIcon::Network), copy::ICON_NETWORK, Some(SettingKey::QuickIcons), Control::Checkbox),
+    row(RowId::StatusIcon(StatusIcon::Volume), copy::ICON_VOLUME, Some(SettingKey::QuickIcons), Control::Checkbox),
+    row(RowId::StatusIcon(StatusIcon::Battery), copy::ICON_BATTERY, Some(SettingKey::QuickIcons), Control::Checkbox),
+    row(RowId::NetworkName, copy::NETWORK_NAME, Some(SettingKey::QuickNetworkName), ON_OFF),
+    row(RowId::BluetoothGuard, copy::BLUETOOTH_GUARD, Some(SettingKey::QuickBluetoothGuard), ON_OFF),
     row(RowId::VolumeWheel, copy::VOLUME_WHEEL, Some(SettingKey::QuickWheel), ON_OFF),
     row(RowId::MiddleClick, copy::MIDDLE_CLICK, Some(SettingKey::QuickMiddleClick), ON_OFF),
     row(RowId::VolumePerApp, copy::VOLUME_PER_APP, Some(SettingKey::QuickMixer), ON_OFF),
@@ -72,6 +79,9 @@ pub(in crate::ui) const QUICK_SETTINGS: &[RowSpec] = &[
         Control::Segmented(copy::LINGER_CHOICES),
     ),
     row(RowId::HiddenPlayers, copy::HIDDEN_PLAYERS, Some(SettingKey::MediaHidden), Control::Status),
+    row(RowId::LivingMark, copy::LIVING_MARK, Some(SettingKey::LivingMark), ON_OFF),
+    row(RowId::CalmOnSaver, copy::CALM_ON_SAVER, Some(SettingKey::CalmOnSaver), ON_OFF),
+    row(RowId::StartupReveal, copy::STARTUP_REVEAL, Some(SettingKey::StartupReveal), ON_OFF),
     row(
         RowId::ResetPage(Page::QuickSettings),
         copy::RESET_QUICK_SETTINGS,

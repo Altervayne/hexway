@@ -68,6 +68,11 @@ impl TelemetryCells {
         self.memory.replace(Some(percent)) != Some(percent)
     }
 
+    /// The network's rates last stored, received then sent.
+    pub(in crate::ui) fn rates(&self) -> Option<(u64, u64)> {
+        self.received.get().zip(self.sent.get())
+    }
+
     /// Store the received and sent rates; reports whether a shown label
     /// changed, which it never does on a bar that does not show the rates.
     pub(in crate::ui) fn set_network(&self, received: u64, sent: u64, shown: bool) -> bool {

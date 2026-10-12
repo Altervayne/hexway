@@ -10,6 +10,7 @@ use std::sync::Arc;
 // -- Crate Imports --
 use super::AppState;
 use crate::app::settings_watch::{WatchedFiles, spawn_settings_watch, take_watched_bytes};
+use crate::app::session_end::SessionEndWork;
 use crate::app::settings_writer::{FLUSH_TIMEOUT, SettingsWriter, flush_writer};
 use crate::config::{default_config_path, reload_config_file};
 use crate::error::Error;
@@ -34,7 +35,7 @@ impl AppState {
                 // Windows may end the process soon after the session ends, so
                 // the edits the debounce holds are saved then, bounded in time.
                 let commands = writer.command_sender();
-                set_session_end_action(move || flush_writer(&commands, FLUSH_TIMEOUT));
+                set_session_end_action(SessionEndWork::SaveSettings.rank(), move || flush_writer(&commands, FLUSH_TIMEOUT));
                 self.workers.settings_writer = Some(writer);
             }
         }

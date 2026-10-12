@@ -24,7 +24,7 @@ use super::start::HotkeySetting;
 use super::look::{BandEntry, LanguageSetting};
 use super::hives::EffectiveHives;
 use super::status::{
-    CALENDAR_FILE_SLOTS, EffectiveMedia, EffectiveQuickSettings, WORLD_CLOCK_SLOTS, WorldClock,
+    CALENDAR_FILE_SLOTS, EffectiveMedia, EffectivePersonality, EffectiveQuickSettings, WORLD_CLOCK_SLOTS, WorldClock,
     WorldClockLayer,
 };
 use super::windows::EffectiveWindowList;
@@ -102,9 +102,12 @@ pub struct EffectiveSettings {
     pub calendar_agenda: bool,
     /// The places the world clocks show, by slot.
     pub world_clocks: [Option<WorldClock>; WORLD_CLOCK_SLOTS],
-    /// The volume's gestures and the mixer, and the bar's media controls.
+    /// The cluster's icons, the volume's gestures, the mixer, the network's name,
+    /// the Bluetooth guard, and the bar's media controls.
     pub quick_settings: EffectiveQuickSettings,
     pub media: EffectiveMedia,
+    /// The living mark, the calm on energy saver and the startup reveal.
+    pub personality: EffectivePersonality,
     /// How much Hexway animates.
     pub motion: MotionSetting,
     /// The language Hexway shows.
@@ -235,6 +238,7 @@ pub fn resolve_with(
             world_clocks: WorldClockLayer::layered(&config_look.world_clocks, &settings_look.world_clocks),
             quick_settings: EffectiveQuickSettings::layered(&config_look.quick_settings, &settings_look.quick_settings),
             media: EffectiveMedia::layered(&config_look.media, &settings_look.media),
+            personality: EffectivePersonality::layered(&config_look.personality, &settings_look.personality),
             locked_keys: SettingKey::ALL
                 .into_iter()
                 .filter(|key| config_look.sets(*key))

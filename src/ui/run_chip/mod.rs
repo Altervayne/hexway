@@ -39,9 +39,10 @@ pub enum RunChipMode<Text = Phrase> {
     Running { line: Text },
     /// A step failed and the run waits: why, and the seconds until it stops.
     Paused { notice: Text, seconds_left: u32 },
-    /// The run ended: how. A line about a change Hexway made may offer to
-    /// undo it.
-    Ended { line: Text, failed: bool, undo: bool },
+    /// The run ended, or a line with no run: how. A line may offer one button:
+    /// undo the change it names, keep Bluetooth off, or try turning it back
+    /// on.
+    Ended { line: Text, failed: bool, offer: Option<LineOffer> },
 }
 
 /// What the chip says once worded.
@@ -73,10 +74,10 @@ impl RunChipView {
                 notice: notice.render(catalog),
                 seconds_left: *seconds_left,
             },
-            RunChipMode::Ended { line, failed, undo } => WordedMode::Ended {
+            RunChipMode::Ended { line, failed, offer } => WordedMode::Ended {
                 line: line.render(catalog),
                 failed: *failed,
-                undo: *undo,
+                offer: *offer,
             },
         };
         RunChipView {
@@ -98,6 +99,36 @@ pub enum RunChipAction {
     Close,
     /// Undo what the line says was done.
     Undo,
+    /// Keep Bluetooth off, as the line asks.
+    KeepOff,
+    /// Try again to turn Bluetooth back on.
+    RetryBluetooth,
+}
+
+/// The one button a line may offer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LineOffer {
+    Undo,
+    KeepOff,
+    RetryBluetooth,
+}
+
+impl LineOffer {
+    /// What a click on the button asks for.
+    pub(super) fn action(self) -> RunChipAction {
+        match self {
+            LineOffer::Undo => RunChipAction::Undo,
+            LineOffer::KeepOff => RunChipAction::KeepOff,
+            LineOffer::RetryBluetooth => RunChipAction::RetryBluetooth,
+        }
+    }
+
+    /// Whether the line keeps its close button. The guard's countdown has
+    /// none: waiting it out is the safe answer, and closing it would only
+    /// hide a change still to come.
+    pub(super) fn closable(self) -> bool {
+        self != LineOffer::KeepOff
+    }
 }
 
 /// A routine's run as its tile in Start shows it.
@@ -109,4 +140,21 @@ pub struct RoutineProgress {
     /// It stopped on a failure: the tile wears the critical pip until it runs
     /// again.
     pub failed: bool,
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{LineOffer, RunChipAction};
+
+    #[test]
+    fn only_the_guards_countdown_goes_without_a_close_button() {
+        assert!(!LineOffer::KeepOff.closable());
+        assert!(LineOffer::Undo.closable() && LineOffer::RetryBluetooth.closable());
+        assert_eq!(LineOffer::RetryBluetooth.action(), RunChipAction::RetryBluetooth);
+        assert_eq!(LineOffer::KeepOff.action(), RunChipAction::KeepOff);
+    }
 }

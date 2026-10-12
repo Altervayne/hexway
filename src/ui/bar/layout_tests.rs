@@ -40,6 +40,7 @@ pub(in crate::ui) fn spec(
         clock_seconds: false,
         lineup: crate::config::BarLineup::home(crate::config::BarModules::of(&crate::config::BarModule::ALL)),
         media_titles: true,
+        status_icons: crate::config::StatusIcons::ALL,
     }
 }
 

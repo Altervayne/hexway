@@ -13,7 +13,10 @@ use super::telemetry::{
 };
 use super::telemetry_slot::{CPU_LABEL, MEMORY_LABEL, PERCENT, RECEIVED, SENT};
 use crate::locale::Catalog;
-use crate::ui::copy::{VOLUME_MUTED_WORD, VOLUME_NO_OUTPUT};
+use crate::ui::copy::{
+    NETWORK_ETHERNET, NETWORK_NOT_CONNECTED, NETWORK_WIFI, VOLUME_MUTED_WORD, VOLUME_NO_OUTPUT, battery_wide,
+};
+use crate::ui::status::BatteryShown;
 use crate::render::{RenderDevice, TextStyle};
 
 /// The least room kept between a one-row label and its value.
@@ -123,5 +126,24 @@ fn a_wide_volume_row_keeps_room_for_the_device_in_every_language() {
         let muted = catalog.text(VOLUME_MUTED_WORD);
         assert!(measure(muted) + 6.0 <= room / 2.0, "{tag} {muted:?}");
         assert!(measure("100") + 6.0 <= room / 2.0);
+    }
+}
+
+#[test]
+fn a_wide_network_and_battery_row_fits_its_words_in_every_language() {
+    let device = RenderDevice::new().expect("a render device");
+    let measure_context = device.text_core().measure_context();
+    let measure = |text: &str| measure_context.measure_text(text, TextStyle::Caption).width;
+    let room = WIDE_WORDS.1 - WIDE_WORDS.0;
+    let battery = |charging, minutes_left| BatteryShown { percent: Some(100), charging, full: false, minutes_left };
+    for tag in crate::locale::offered_languages() {
+        let catalog = Catalog::bundled(tag).expect("bundled");
+        for key in [NETWORK_WIFI, NETWORK_ETHERNET, NETWORK_NOT_CONNECTED] {
+            assert!(measure(catalog.text(key)) <= room, "{tag} {:?}", catalog.text(key));
+        }
+        for shown in [battery(false, Some(23 * 60 + 59)), battery(true, None)] {
+            let words = battery_wide(&shown, catalog);
+            assert!(measure(&words) <= room, "{tag} {words:?}");
+        }
     }
 }

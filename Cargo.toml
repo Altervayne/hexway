@@ -117,6 +117,16 @@ windows = { version = "0.62", features = [
     # A session's thumbnail is a stream reference: its art is read through
     # `DataReader`.
     "Storage_Streams",
+    # -- Network, radios and power --
+    # The network list manager: whether Windows reaches the internet, the
+    # connected network's kind and name, and its change events.
+    "Win32_Networking_NetworkListManager",
+    # `Windows.Devices.Radios`: the Wi-Fi and Bluetooth radios' state, their
+    # change events, and turning them on and off.
+    "Devices_Radios",
+    # `GetSystemPowerStatus`, the power setting notifications (the battery,
+    # the power source, energy saver) and the effective power mode.
+    "Win32_System_Power",
 ] }
 
 # `Vector2` for Direct2D's `DrawTextLayout`. Already compiled as a transitive

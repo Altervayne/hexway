@@ -1,6 +1,7 @@
 //! What the status side shows, as the bar and the panels are fed it: the
 //! volume's level and mute, or why there is none; the output device; a media
-//! session's words, art, buttons and timeline; the per-app mixer's rows.
+//! session's words, art, buttons and timeline; the per-app mixer's rows; and
+//! for quick settings, the network, the radio tiles and the power.
 //! Every value is whole: a feed replaces the last one, nothing accumulates.
 //! Text another app gave is `ShownText`, drawn as written.
 
@@ -8,6 +9,7 @@
 use std::time::{Duration, Instant};
 
 // -- Crate Imports --
+use super::connection_view::{NetworkShown, PowerShown, RadioShown, RadioStrip};
 use crate::ui::copy::ShownText;
 use crate::ui::start::IconOf;
 
@@ -167,6 +169,13 @@ pub struct QuickSettingsFeed {
     /// Windows' current session, for the media row.
     pub media: Option<MediaShown>,
     pub mixer: MixerFeed,
+    pub network: NetworkShown,
+    /// Today's rates, received then sent, when telemetry took them.
+    pub rates: Option<(u64, u64)>,
+    /// The radio tiles, Wi-Fi then Bluetooth, each only when Windows lists it.
+    pub radios: Vec<RadioShown>,
+    pub strip: RadioStrip,
+    pub power: PowerShown,
 }
 
 /// What the media panel shows: every session, Windows' current one first.

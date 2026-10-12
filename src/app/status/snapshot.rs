@@ -1,7 +1,8 @@
-//! The status snapshot: the newest state of the sound and the media, kept
-//! in one slot the two workers write and the UI thread reads. Each value is
-//! whole, never a change, and "not read yet" is a value of its own, so a
-//! merged or late wakeup costs nothing: the next read finds the newest state.
+//! The status snapshot: the newest state of the sound, the media, the network
+//! and the radios, kept in one slot the workers write and the UI thread reads.
+//! Each value is whole, never a change, and "not read yet" is a value of its
+//! own, so a merged or late wakeup costs nothing: the next read finds the
+//! newest state.
 //! A section is replaced only when it differs, and every replacement moves
 //! the generation on, so the UI takes a snapshot only when something is new.
 //! Each section is written only by the worker of its current epoch: a worker
@@ -15,7 +16,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 // -- Crate Imports --
 use crate::ui::copy::ShownText;
-use crate::ui::{OutputKind, Playback, TimelineAnchor, Transport, VolumeShown};
+use crate::ui::{NetworkShown, OutputKind, Playback, RadioName, RadioStateShown, TimelineAnchor, Transport, VolumeShown};
 
 /// The sound as last read.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -116,9 +117,31 @@ pub(in crate::app) struct StatusSnapshot {
     pub(in crate::app) generation: u64,
     pub(in crate::app) sound: SoundState,
     pub(in crate::app) media: MediaState,
+    pub(in crate::app) network: NetworkState,
     /// The epoch of the worker that may write each section.
     pub(super) sound_epoch: u64,
     pub(super) media_epoch: u64,
+    pub(super) network_epoch: u64,
+}
+
+/// The network and the radios as last read.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(in crate::app) struct NetworkState {
+    pub(in crate::app) network: NetworkShown,
+    /// The radios Windows lists; `None` before they were read.
+    pub(in crate::app) radios: Option<Vec<(RadioName, RadioStateShown)>>,
+    /// Windows lets Hexway turn them on and off.
+    pub(in crate::app) radios_settable: bool,
+    /// How many changes Windows refused, per radio, since the worker began:
+    /// a count, so a refusal is a whole value a merged wakeup cannot lose.
+    pub(in crate::app) refusals: [u32; 2],
+}
+
+impl NetworkState {
+    /// The state of the radio `name`, when Windows lists one.
+    pub(in crate::app) fn radio(&self, name: RadioName) -> Option<RadioStateShown> {
+        self.radios.iter().flatten().find(|(listed, _)| *listed == name).map(|(_, state)| *state)
+    }
 }
 
 /// One section of the snapshot.
@@ -126,6 +149,7 @@ pub(in crate::app) struct StatusSnapshot {
 pub(in crate::app) enum StatusSection {
     Sound,
     Media,
+    Network,
 }
 
 /// The slot the workers write and the UI thread reads.
@@ -150,6 +174,10 @@ pub(in crate::app) fn next_epoch(slot: &StatusSlot, section: StatusSection) -> u
             snapshot.media_epoch += 1;
             std::mem::take(&mut snapshot.media) != MediaState::Unknown
         }
+        StatusSection::Network => {
+            snapshot.network_epoch += 1;
+            std::mem::take(&mut snapshot.network) != NetworkState::default()
+        }
     };
     if changed {
         snapshot.generation += 1;
@@ -157,7 +185,20 @@ pub(in crate::app) fn next_epoch(slot: &StatusSlot, section: StatusSection) -> u
     match section {
         StatusSection::Sound => snapshot.sound_epoch,
         StatusSection::Media => snapshot.media_epoch,
+        StatusSection::Network => snapshot.network_epoch,
     }
+}
+
+/// Put `network` in the slot, from the worker of `epoch`. Returns whether it
+/// changed anything.
+pub(in crate::app) fn publish_network(slot: &StatusSlot, epoch: u64, network: NetworkState) -> bool {
+    let mut snapshot = slot.lock().unwrap_or_else(PoisonError::into_inner);
+    if snapshot.network_epoch != epoch || snapshot.network == network {
+        return false;
+    }
+    snapshot.network = network;
+    snapshot.generation += 1;
+    true
 }
 
 /// Put `sound` in the slot, from the worker of `epoch`. Returns whether it
@@ -196,7 +237,11 @@ pub(in crate::app) fn newer_than(slot: &StatusSlot, seen: u64) -> Option<StatusS
 
 #[cfg(test)]
 mod tests {
-    use super::{MediaState, SoundState, StatusSection, newer_than, next_epoch, publish_media, publish_sound, status_slot};
+    use super::{
+        MediaState, NetworkState, SoundState, StatusSection, newer_than, next_epoch, publish_media, publish_network,
+        publish_sound, status_slot,
+    };
+    use crate::ui::{NetworkShown, RadioName, RadioStateShown};
     use crate::ui::VolumeShown;
 
     #[test]
@@ -237,5 +282,28 @@ mod tests {
         assert!(publish_sound(&slot, old_sound, level.clone()));
         assert_eq!(next_epoch(&slot, StatusSection::Sound), old_sound + 1);
         assert!(!publish_sound(&slot, old_sound, level), "a late write of the old sound worker");
+    }
+
+    #[test]
+    fn a_network_worker_let_go_keeps_no_say_and_its_radios_read_as_not_read() {
+        let slot = status_slot();
+        let first = next_epoch(&slot, StatusSection::Network);
+        let read = NetworkState {
+            network: NetworkShown::NotConnected,
+            radios: Some(vec![(RadioName::Bluetooth, RadioStateShown::Off)]),
+            radios_settable: true,
+            refusals: [0, 1],
+        };
+        assert!(publish_network(&slot, first, read.clone()));
+        assert!(!publish_network(&slot, first, read.clone()), "the same state moves nothing");
+        let seen = newer_than(&slot, 0).expect("a change");
+        assert_eq!(seen.network.radio(RadioName::Bluetooth), Some(RadioStateShown::Off));
+        assert_eq!(seen.network.radio(RadioName::WiFi), None);
+        let after = next_epoch(&slot, StatusSection::Network);
+        let cleared = newer_than(&slot, seen.generation).expect("letting the worker go is a change");
+        assert_eq!(cleared.network, NetworkState::default());
+        assert!(!publish_network(&slot, first, read.clone()), "a late write of the old worker");
+        assert!(publish_network(&slot, after, read));
+        assert_eq!(next_epoch(&slot, StatusSection::Sound), 1, "each section counts its own epochs");
     }
 }

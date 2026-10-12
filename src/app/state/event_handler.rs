@@ -9,7 +9,7 @@ use super::timers::route_timer_tick;
 use crate::error::Error;
 use crate::platform::{
     CloseSource, KeyEvent, MouseEvent, PhysicalSize, SystemEvent, TimerId, WindowEventHandler,
-    WindowHandle, WorkerMessage, request_exit,
+    WindowHandle, WorkerMessage,
 };
 
 // #################
@@ -100,14 +100,13 @@ impl WindowEventHandler for AppState {
                 bar_instance.handle.invalidate_all();
             }
         }
+        if matches!(metric_kind, MetricKind::Network) {
+            self.follow_network_rates();
+        }
     }
 
     fn on_mouse_input(&mut self, window: WindowHandle, event: MouseEvent) {
-        if self
-            .bars
-            .iter()
-            .any(|bar_instance| bar_instance.handle == window)
-        {
+        if self.bars.iter().any(|bar_instance| bar_instance.handle == window) {
             self.on_bar_mouse_input(window, event);
         } else if window == self.start.handle && self.start.visible {
             self.on_start_mouse_input(event);
@@ -186,7 +185,7 @@ impl WindowEventHandler for AppState {
             CloseAction::CloseStatus => self.close_status_flyout(true),
             CloseAction::CloseSettings => self.close_settings(),
             CloseAction::Ignore => {}
-            CloseAction::Exit => request_exit(),
+            CloseAction::Exit => self.exit_from_outside(),
         }
     }
 

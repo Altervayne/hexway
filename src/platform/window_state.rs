@@ -68,6 +68,19 @@ pub(super) fn attach_window_state(window: HWND, role: WindowRole) {
     }
 }
 
+/// Reclaim the per-window state box installed at creation.
+pub(super) fn free_window_state(window: HWND) {
+    // SAFETY: `GWLP_USERDATA` holds the `Box<WindowState>` pointer set in
+    // `attach_window_state`; reclaim it exactly once, at end of life.
+    let pointer = unsafe { GetWindowLongPtrW(window, GWLP_USERDATA) } as *mut WindowState;
+    if !pointer.is_null() {
+        unsafe {
+            drop(Box::from_raw(pointer));
+            SetWindowLongPtrW(window, GWLP_USERDATA, 0);
+        }
+    }
+}
+
 /// Whether `window` is the hidden host.
 pub(super) fn is_host_window(window: HWND) -> bool {
     window_role(window) == Some(WindowRole::Host)

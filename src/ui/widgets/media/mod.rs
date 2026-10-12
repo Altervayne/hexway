@@ -48,9 +48,21 @@ pub(in crate::ui) struct MediaChipState {
     pub(in crate::ui) hovered: Option<MediaPart>,
     pub(in crate::ui) pressed: Option<MediaPart>,
     pub(in crate::ui) drawn_fill: Cell<Option<f32>>,
+    /// Motion is off: the progress line stands where the player last
+    /// reported, moving only on what it reports.
+    pub(in crate::ui) still: Cell<bool>,
 }
 
 impl MediaChipState {
+    /// The moment the progress line is drawn for: now, or with motion off
+    /// the moment the player last reported.
+    pub(in crate::ui) fn moment(&self) -> Instant {
+        match self.shown.as_ref().and_then(|shown| shown.timeline) {
+            Some(anchor) if self.still.get() => anchor.at,
+            _ => Instant::now(),
+        }
+    }
+
     /// Whether the player takes `part` now.
     pub(in crate::ui) fn allows(&self, part: MediaPart) -> bool {
         let Some(shown) = &self.shown else {
@@ -97,7 +109,7 @@ impl Widget for MediaChip {
         }
         draw_buttons(context, spec, &parts, &state, palette)?;
         if spec.is_slim() || spec.is_wide() {
-            vertical::draw_inner_progress(context, spec, frame.bounds, frame.media_fit, &state, palette, Instant::now())?;
+            vertical::draw_inner_progress(context, spec, frame.bounds, frame.media_fit, &state, palette, state.moment())?;
         }
         Ok(())
     }

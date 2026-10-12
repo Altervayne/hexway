@@ -27,6 +27,7 @@ pub(in crate::ui) fn model_with(config_file: &ConfigFile) -> SettingsModel {
         settings,
         away_from_default: Vec::new(),
         unread_details: Vec::new(),
+        unread_icons: Vec::new(),
         band: Vec::new(),
         band_choices: Vec::new(),
         editor: crate::ui::settings::editor::EditorModel::default(),

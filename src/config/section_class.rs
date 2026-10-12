@@ -1,13 +1,13 @@
 //! The `config.ini` section classifier. A section's class comes from its name
 //! alone, ignoring ASCII case: the scalar `[look]`, `[colors]`, `[monitoring]`,
-//! `[clock]`, `[start]`, `[window_list]`, `[hives]`, `[calendar]`, `[quick_settings]` and `[media]`
-//! sections, the bare `[launcher]` and named `[launcher.<name>]`
+//! `[clock]`, `[start]`, `[window_list]`, `[hives]`, `[calendar]`, `[quick_settings]`, `[media]`
+//! and `[personality]` sections, the bare `[launcher]` and named `[launcher.<name>]`
 //! entries, and monitor sections shaped `\\.\DISPLAY<digits>`. Any other name
 //! is unknown, never a preference for a monitor that does not exist.
 
 // -- Crate Imports --
 use super::hives::SECTION_HIVES;
-use super::status::{SECTION_CALENDAR, SECTION_MEDIA, SECTION_QUICK_SETTINGS};
+use super::status::{SECTION_CALENDAR, SECTION_MEDIA, SECTION_PERSONALITY, SECTION_QUICK_SETTINGS};
 use super::screens::SECTION_SCREENS;
 use super::look::{
     SECTION_CLOCK, SECTION_COLORS, SECTION_LOOK, SECTION_MONITORING, SECTION_REGION, SECTION_START,
@@ -43,6 +43,7 @@ pub(super) enum SectionClass {
     Calendar,
     QuickSettings,
     Media,
+    Personality,
     BareLauncher,
     NamedLauncher,
     Monitor,
@@ -78,6 +79,8 @@ pub(super) fn classify_section(name: &str) -> SectionClass {
         SectionClass::QuickSettings
     } else if name.eq_ignore_ascii_case(SECTION_MEDIA) {
         SectionClass::Media
+    } else if name.eq_ignore_ascii_case(SECTION_PERSONALITY) {
+        SectionClass::Personality
     } else if name.eq_ignore_ascii_case(SECTION_LAUNCHER) {
         SectionClass::BareLauncher
     } else if has_prefix_ignoring_ascii_case(name, LAUNCHER_SECTION_PREFIX) {
@@ -124,6 +127,8 @@ mod tests {
             ("Colors", SectionClass::Colors),
             ("Monitoring", SectionClass::Monitoring),
             ("START", SectionClass::Start),
+            ("Personality", SectionClass::Personality),
+            ("quick_settings", SectionClass::QuickSettings),
             ("LAUNCHER", SectionClass::BareLauncher),
             ("launcher.", SectionClass::NamedLauncher),
             ("Launcher.Terminal", SectionClass::NamedLauncher),

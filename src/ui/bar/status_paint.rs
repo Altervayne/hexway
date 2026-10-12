@@ -4,9 +4,6 @@
 //! bar knows when it would next move; and the open plate under the element
 //! whose panel is on screen.
 
-// -- Std Imports --
-use std::time::Instant;
-
 // -- Crate Imports --
 use super::Bar;
 use super::layout::BarLayout;
@@ -29,7 +26,7 @@ impl Bar {
             return Ok(());
         };
         let timeline = state.shown.as_ref().and_then(|shown| shown.timeline.as_ref());
-        let fill = fill_length(timeline, Instant::now(), line.width());
+        let fill = fill_length(timeline, state.moment(), line.width());
         state.drawn_fill.set(fill);
         match fill {
             Some(fill) => draw_progress(context, line, fill, palette),

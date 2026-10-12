@@ -82,7 +82,12 @@ impl AppState {
                 self.close_flyout(false);
                 self.hive_all_on_screen(bar);
             }
-            MenuAction::SoundSettings | MenuAction::VolumeMixer | MenuAction::GoToPlayer | MenuAction::HidePlayer => {
+            MenuAction::NetworkSettings
+            | MenuAction::SoundSettings
+            | MenuAction::PowerSettings
+            | MenuAction::VolumeMixer
+            | MenuAction::GoToPlayer
+            | MenuAction::HidePlayer => {
                 self.close_flyout(false);
                 self.run_status_menu_choice(choice, bar);
             }

@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 
 // -- Crate Imports --
 use super::super::AppState;
-use crate::app::loop_worker::{Batch, LoopInput, LoopWorker, next_batch};
+use crate::app::loop_worker::{LoopInput, LoopWorker, serve_batches};
 use crate::app::status::{
     Art, MediaCommand, MediaSession, MediaState, StatusSection, StatusSlot, anchor_of, coalesce_media, current_token,
     next_epoch, publish_media,
@@ -212,16 +212,11 @@ impl AppState {
 /// manager with nothing waiting.
 fn run_loop(receiver: &Receiver<LoopInput<MediaInput>>, system: &mut dyn MediaSystem, (slot, epoch): (&StatusSlot, u64), notify: &dyn Fn()) {
     let mut state = MediaLoop::default();
-    let mut batch = Batch {
-        inputs: Vec::new(),
-        stop: false,
-        timed_out: false,
-    };
-    while !batch.stop {
+    serve_batches(receiver, |batch| {
         let media = serve(system, &mut state, &batch.inputs, system_ticks(), Instant::now());
         if publish_media(slot, epoch, media) {
             notify();
         }
-        batch = next_batch(receiver, state.wait());
-    }
+        state.wait()
+    });
 }

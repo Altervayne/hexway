@@ -14,7 +14,7 @@ use crate::render::{LayerPainter, LogicalSize, TextStyle};
 /// The panel the status window holds.
 pub enum StatusPanel {
     Calendar(Box<CalendarPanel>),
-    QuickSettings(QuickSettingsPanel),
+    QuickSettings(Box<QuickSettingsPanel>),
     Media(MediaPanel),
 }
 
@@ -64,7 +64,7 @@ impl StatusPanel {
     pub fn fit_text(&mut self, measure: &dyn Fn(&str, TextStyle) -> f32) {
         match self {
             StatusPanel::Calendar(panel) => panel.fit_text(measure),
-            StatusPanel::QuickSettings(_) => {}
+            StatusPanel::QuickSettings(panel) => panel.fit_text(measure),
             StatusPanel::Media(panel) => panel.fit_text(measure),
         }
     }

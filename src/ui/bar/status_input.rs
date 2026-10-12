@@ -86,7 +86,7 @@ impl Bar {
         let element = self.layout.elements.iter().find(|element| element.path == path);
         match element {
             Some(element) if element.kind == ModuleKind::QuickSettings => {
-                volume_glyph_rect(element.visual, self.spec.is_wide())
+                volume_glyph_rect(element.visual, &self.spec)
             }
             Some(element) => element.visual,
             None => LogicalRect::default(),

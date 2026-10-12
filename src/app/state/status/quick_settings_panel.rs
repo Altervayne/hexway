@@ -2,6 +2,7 @@
 //! status cluster and the media controls' title area, fed from the snapshot
 //! held, and fed again whenever a worker changes it. The media row of quick
 //! settings shows the media panel in the same window, keeping the focus. The
+//! radios are listed again at each open, so a radio plugged in since shows. The
 //! mixer is read only while quick settings shows it.
 
 // -- Std Imports --
@@ -10,6 +11,7 @@ use std::time::Instant;
 // -- Crate Imports --
 use super::super::AppState;
 use super::StatusKind;
+use super::network_worker::NetworkCommand;
 use crate::app::status::SoundCommand;
 use crate::platform::{ForeignWindow, WindowHandle};
 use crate::ui::{MediaPanel, QuickSettingsPanel, StartAnchor, StatusPanel};
@@ -25,7 +27,10 @@ impl AppState {
     ) {
         let style = self.settings.effective.look.start_style;
         let panel = QuickSettingsPanel::new(self.quick_settings_feed(), self.catalog(), style);
-        self.show_status_panel((bar, StatusKind::QuickSettings), StatusPanel::QuickSettings(panel), anchor, return_to, in_place);
+        // An adapter plugged in since the radios were last listed gets its tile.
+        self.send_network(NetworkCommand::Refresh);
+        let panel = StatusPanel::QuickSettings(Box::new(panel));
+        self.show_status_panel((bar, StatusKind::QuickSettings), panel, anchor, return_to, in_place);
     }
 
     /// Open the media panel from the media controls of `bar`.

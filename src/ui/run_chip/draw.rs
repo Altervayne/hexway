@@ -6,9 +6,9 @@
 
 // -- Crate Imports --
 use super::buttons::{inset, row};
-use super::chip::{BUTTON_PADDING, GAP, HEIGHT, MARGIN, PAUSE_BUTTONS, RunChip, UNDO};
+use super::chip::{BUTTON_PADDING, GAP, HEIGHT, MARGIN, PAUSE_BUTTONS, RunChip, offer_label};
 use super::marks::{draw_critical_pip, draw_stations};
-use super::{RunChipAction, WordedMode};
+use super::{LineOffer, RunChipAction, WordedMode};
 use crate::config::BarStyle;
 use crate::render::theme::Palette;
 use crate::render::{
@@ -174,23 +174,21 @@ impl RunChip {
                     TextAlignment::Leading,
                 )?;
             }
-            WordedMode::Ended { line, failed, undo } => {
+            WordedMode::Ended { line, failed, offer } => {
                 let mut left = chip.left + 12.0;
                 if *failed {
                     draw_critical_pip(context, palette, left, center)?;
                     left += 10.0 + GAP;
                 }
-                let mut right = self.button(
-                    context,
-                    palette,
-                    chip.right - 4.0,
-                    center,
-                    Some(RunChipAction::Close),
-                )?;
-                if *undo {
-                    let undo_label = catalog.text(UNDO);
+                let mut right = if offer.is_none_or(LineOffer::closable) {
+                    self.button(context, palette, chip.right - 4.0, center, Some(RunChipAction::Close))?
+                } else {
+                    chip.right - 4.0
+                };
+                if let Some(offer) = *offer {
+                    let label = catalog.text(offer_label(offer));
                     let width = context
-                        .measure_text(undo_label, TextStyle::Caption)
+                        .measure_text(label, TextStyle::Caption)
                         .width
                         .ceil()
                         + BUTTON_PADDING * 2.0;
@@ -200,7 +198,7 @@ impl RunChip {
                         right: right - GAP,
                         bottom: center + 12.0,
                     };
-                    self.text_button(context, palette, bounds, undo_label, RunChipAction::Undo)?;
+                    self.text_button(context, palette, bounds, label, offer.action())?;
                     right = bounds.left;
                 }
                 context.draw_text(

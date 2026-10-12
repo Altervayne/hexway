@@ -134,7 +134,7 @@ impl AppState {
 
     /// One line on the run chip, while no run shows.
     fn say_watch_line(&mut self, line: Phrase) {
-        self.runs.runner.note_line(line, false, LINE_SHOWN_FOR, Instant::now());
+        self.runs.runner.note_line(line, None, LINE_SHOWN_FOR, Instant::now());
         self.after_runner_input(Vec::new());
     }
 }

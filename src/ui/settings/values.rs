@@ -207,6 +207,12 @@ pub(in crate::ui) fn toggle_state(model: &SettingsModel, id: RowId) -> bool {
         RowId::MiddleClick => settings.quick_settings.middle_click,
         RowId::VolumePerApp => settings.quick_settings.mixer,
         RowId::MediaTitles => settings.media.titles,
+        RowId::StatusIcon(icon) => settings.quick_settings.icons.contains(icon),
+        RowId::NetworkName => settings.quick_settings.network_name,
+        RowId::BluetoothGuard => settings.quick_settings.bluetooth_guard,
+        RowId::LivingMark => settings.personality.living_mark,
+        RowId::CalmOnSaver => settings.personality.calm_on_saver,
+        RowId::StartupReveal => settings.personality.startup_reveal,
         RowId::MediaControls => super::status_page::main_shows(model, BarModule::Media),
         _ => false,
     }
@@ -241,6 +247,19 @@ pub(in crate::ui) fn toggle_edit(model: &SettingsModel, id: RowId) -> Option<(Ed
         RowId::MiddleClick => Edit::QuickMiddleClick(on),
         RowId::VolumePerApp => Edit::QuickMixer(on),
         RowId::MediaTitles => Edit::MediaTitles(on),
+        RowId::StatusIcon(icon) => {
+            let icons = model.settings.quick_settings.icons;
+            let icons = if on { icons.with(icon) } else { icons.without(icon) };
+            if icons.is_empty() {
+                return None;
+            }
+            Edit::QuickIcons { icons, unread: model.unread_icons.clone() }
+        }
+        RowId::NetworkName => Edit::QuickNetworkName(on),
+        RowId::BluetoothGuard => Edit::QuickBluetoothGuard(on),
+        RowId::LivingMark => Edit::LivingMark(on),
+        RowId::CalmOnSaver => Edit::CalmOnSaver(on),
+        RowId::StartupReveal => Edit::StartupReveal(on),
         _ => return None,
     };
     let step = if on { copy::STEP_ON } else { copy::STEP_OFF };
@@ -316,5 +335,26 @@ mod tests {
             label.render(crate::locale::Catalog::english()),
             "Hex-bar indicators off"
         );
+    }
+
+    #[test]
+    fn an_icon_flips_alone_keeps_what_it_cannot_read_and_the_last_one_stays() {
+        use crate::config::{StatusIcon, StatusIcons};
+        let mut model = model();
+        model.unread_icons = vec!["wifi_signal".to_owned()];
+        let (edit, label) = toggle_edit(&model, RowId::StatusIcon(StatusIcon::Network)).expect("an edit");
+        let Edit::QuickIcons { icons, unread } = edit else {
+            panic!("an icons edit");
+        };
+        assert_eq!(icons, StatusIcons::ALL.without(StatusIcon::Network));
+        assert_eq!(unread, ["wifi_signal"]);
+        assert_eq!(label.render(crate::locale::Catalog::english()), "Network icon off");
+        model.settings.quick_settings.icons = StatusIcons::NONE.with(StatusIcon::Volume);
+        assert!(toggle_edit(&model, RowId::StatusIcon(StatusIcon::Volume)).is_none(), "the last icon stays");
+        let (edit, _) = toggle_edit(&model, RowId::StatusIcon(StatusIcon::Battery)).expect("an edit");
+        assert!(matches!(edit, Edit::QuickIcons { icons, .. } if icons.contains(StatusIcon::Battery) && icons.count() == 2));
+        assert_eq!(toggle_edit(&model, RowId::LivingMark).map(|(edit, _)| edit), Some(Edit::LivingMark(false)));
+        assert_eq!(toggle_edit(&model, RowId::StartupReveal).map(|(edit, _)| edit), Some(Edit::StartupReveal(true)));
+        assert_eq!(toggle_edit(&model, RowId::NetworkName).map(|(edit, _)| edit), Some(Edit::QuickNetworkName(true)));
     }
 }

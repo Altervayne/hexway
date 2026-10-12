@@ -555,6 +555,27 @@ mod tests {
     }
 
     #[test]
+    fn a_line_keeps_its_one_button_and_goes_only_when_it_offers_the_one_asked() {
+        use crate::ui::LineOffer;
+        let now = Instant::now();
+        let mut runner = RoutineRunner::default();
+        runner.note_line(Phrase::verbatim("Bluetooth"), Some(LineOffer::KeepOff), Duration::from_secs(15), now);
+        assert_eq!(runner.line_offer(), Some(Some(LineOffer::KeepOff)));
+        assert!(matches!(runner.chip_view(now).map(|view| view.mode), Some(RunChipMode::Ended { offer: Some(LineOffer::KeepOff), .. })));
+        assert!(!runner.withdraw_undo(), "no Undo to take back");
+        runner.withdraw_line(LineOffer::Undo);
+        assert!(runner.chip_view(now).is_some(), "another button's line stays");
+        runner.withdraw_line(LineOffer::KeepOff);
+        assert_eq!(runner.line_offer(), None);
+        runner.note_line(Phrase::verbatim("hive"), Some(LineOffer::Undo), Duration::from_secs(8), now);
+        assert!(runner.withdraw_undo());
+        assert_eq!(runner.line_offer(), Some(None), "the line stays without its Undo");
+        runner.note_failed_line(Phrase::verbatim("Bluetooth"), Some(LineOffer::RetryBluetooth), Duration::from_secs(60), now);
+        let failed = runner.chip_view(now).map(|view| view.mode);
+        assert!(matches!(failed, Some(RunChipMode::Ended { failed: true, offer: Some(LineOffer::RetryBluetooth), .. })));
+    }
+
+    #[test]
     fn a_notice_shows_on_the_chip_with_no_run_and_goes_on_its_own() {
         let now = Instant::now();
         let mut runner = RoutineRunner::default();

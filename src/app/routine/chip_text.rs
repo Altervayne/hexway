@@ -84,7 +84,7 @@ impl RoutineRunner {
                 mode: RunChipMode::Ended {
                     line: notice.line.clone(),
                     failed: notice.failed,
-                    undo: notice.undo,
+                    offer: notice.offer,
                 },
                 pulsing: false,
             });
@@ -119,7 +119,7 @@ impl RoutineRunner {
             Phase::Ended { line, failed, .. } => RunChipMode::Ended {
                 line: line.clone(),
                 failed: *failed,
-                undo: false,
+                offer: None,
             },
         };
         Some(RunChipView {

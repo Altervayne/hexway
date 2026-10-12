@@ -19,6 +19,7 @@ use super::hive_words::{
 use crate::app::hives::hive_steps::{HiveStep, HiveStepOutcome};
 use crate::config::HiveRecord;
 use crate::platform::ForeignWindow;
+use crate::ui::LineOffer;
 use crate::ui::copy::Phrase;
 
 /// How long a hive's line stays on the chip.
@@ -159,7 +160,7 @@ impl AppState {
         self.hives.line_undo = undo;
         self.runs
             .runner
-            .note_line(line, undo.is_some(), LINE_SHOWN_FOR, Instant::now());
+            .note_line(line, undo.is_some().then_some(LineOffer::Undo), LINE_SHOWN_FOR, Instant::now());
         self.after_runner_input(Vec::new());
     }
 

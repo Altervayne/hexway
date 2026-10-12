@@ -95,6 +95,8 @@ impl AppState {
             SystemEvent::TimeChanged => self.on_time_changed(),
             SystemEvent::CalendarFolderChanged => self.on_calendar_folder_changed(),
             SystemEvent::StatusChanged => self.on_status_changed(),
+            SystemEvent::PowerChanged => self.on_power_changed(),
+            SystemEvent::Resumed => self.on_resumed(),
             SystemEvent::EscapePressed => {
                 if !self.cancel_button_drag() {
                     self.on_move_bar_escape();

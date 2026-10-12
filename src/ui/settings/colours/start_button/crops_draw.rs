@@ -36,6 +36,7 @@ fn crop_spec(form: BarForm, style: BarStyle, edge: DockEdge) -> BarSpec {
         clock_seconds: false,
         lineup: BarLineup::default(),
         media_titles: true,
+        status_icons: crate::config::StatusIcons::ALL,
     }
 }
 

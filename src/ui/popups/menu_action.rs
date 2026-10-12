@@ -48,9 +48,11 @@ pub enum MenuAction {
     MoveBar,
     /// A hive of every window on the bar's screen.
     HiveAllOnScreen,
-    /// The status cluster's menu: Windows' sound settings and its volume
-    /// per app.
+    /// The status cluster's menu: Windows' network, sound and power settings,
+    /// and its volume per app.
+    NetworkSettings,
     SoundSettings,
+    PowerSettings,
     VolumeMixer,
     /// The media controls' menu: the player's window, or the player kept off
     /// the bar.

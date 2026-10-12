@@ -158,6 +158,7 @@ impl LayerPainter for BarPainter<'_> {
         above.extend(self.bar.list_scene(self.palette, self.scale));
         above.extend(self.bar.underline_scene(self.palette, self.scale));
         above.extend(self.bar.drag_layers());
+        above.extend(self.bar.reveal_scene(self.palette, self.scale));
         above.retain(|layer| !self.bar.on_hidden_island(layer.bounds));
         layers.extend(above);
         let mut loading = std::mem::take(&mut self.bar.loading);

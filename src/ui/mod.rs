@@ -30,7 +30,7 @@ pub use popups::{
     WindowFlyout,
 };
 pub use run_chip::{
-    RoutineProgress, RunChip, RunChipAction, RunChipMode, RunChipView, StationState,
+    LineOffer, RoutineProgress, RunChip, RunChipAction, RunChipMode, RunChipView, StationState,
 };
 pub use start::{
     AppList, IconOf, IconRequest, LIFT_MARGIN, Landing, Rendition, START_SIZE, Start, StartAction,
@@ -45,12 +45,16 @@ pub use start::{
 pub use start::{AnswerSources, button_face};
 pub use status::{
     AgendaFeed, AgendaFile, AgendaFileState, CalendarFeed, CalendarNow, CalendarPanel,
-    PANEL_MARGIN, PanelAction, PanelFrame, PanelKey, PanelOutcome, PanelPointer, WorldClockLine,
+    PANEL_MARGIN, PanelAction, PanelFrame, PanelKey, PanelOutcome, PanelPointer, WindowsPage, WorldClockLine,
     event_title,
 };
 pub use status::{
     MediaFeed, MediaPanel, MediaPanelCommand, MediaShown, MixerFeed, MixerLine, OutputKind, Playback,
     QuickSettingsFeed, QuickSettingsPanel, StatusPanel, TimelineAnchor, Transport, VolumeShown,
+};
+pub use status::{
+    BatteryShown, LinkShown, NetworkShown, PowerModeShown, PowerShown, RadioName, RadioShown, RadioStateShown,
+    RadioStrip,
 };
 pub use overlays::{
     EDGE_LINE_BAND, EdgeLine, IDENTIFY_MARGIN, IDENTIFY_PLATE, NoticeButton, NoticeChip,
@@ -68,7 +72,7 @@ pub use settings::{
     SettingsAction, SettingsModel, SettingsOutcome, SettingsPainter, SettingsView, StepRow,
     edge_name, screen_number,
 };
-pub use glyphs::paint_own_icon;
+pub use glyphs::{MarkState, paint_own_icon};
 pub use popups::{CardMiniature, CardZone, FIRST_COLOURS};
 pub use settings::copy as settings_copy;
 pub use widget::{QuickAction, WidgetAction};

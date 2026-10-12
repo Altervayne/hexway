@@ -111,7 +111,7 @@ impl Bar {
             containers::draw_elevation(context, layout, &look)?;
         }
         containers::draw_containers(context, layout, &look)?;
-        if self.spec.is_console() && self.start_picture.borrow().is_none() {
+        if self.status.mark.get().glows(self.spec.is_console(), self.start_picture.borrow().is_some()) {
             self.draw_mark_glow(context, layout, palette)?;
         }
         containers::draw_separators(context, layout, palette)?;

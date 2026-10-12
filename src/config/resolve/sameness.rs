@@ -29,6 +29,7 @@ impl EffectiveSettings {
             world_clocks,
             quick_settings,
             media,
+            personality,
             motion,
             language,
             locked_keys: _,
@@ -52,6 +53,7 @@ impl EffectiveSettings {
             && *world_clocks == other.world_clocks
             && *quick_settings == other.quick_settings
             && *media == other.media
+            && *personality == other.personality
             && *motion == other.motion
             && *language == other.language
     }

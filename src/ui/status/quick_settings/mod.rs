@@ -1,43 +1,66 @@
 //! The quick settings panel the status cluster opens: Windows' current media
 //! session as one row (a click shows the media panel in its place), the
-//! volume with its mute, its slider and its number, the volume of each app
-//! one level deeper, the output device as a row that opens Windows' sound
-//! settings, and the footer's way to Hexway's own settings. While a slider is
-//! dragged its thumb follows the pointer, not the readings, so it never jumps
-//! back on an echo. While the pointer is over the mixer its rows hold still:
-//! a session that ends greys out there and leaves once the pointer does.
+//! Wi-Fi and Bluetooth tiles that turn their radios on and off (Wi-Fi's end
+//! opening Windows' own list), the strip under them while Bluetooth waits to
+//! be kept off or Windows refused a change, the volume with its mute, its
+//! slider and its number, the volume of each app one level deeper, the
+//! output device, the network with Windows' verdict and today's rates,
+//! energy saver and the power mode, Airplane mode, Do not disturb and Night
+//! light as rows that open Windows' own pages and say so, and the footer
+//! with the battery and the way to Hexway's own settings. Only real toggles
+//! look like toggles. While a slider is dragged its thumb follows the
+//! pointer, not the readings, so it never jumps back on an echo. While the
+//! pointer is over the mixer its rows hold still: a session that ends greys
+//! out there and leaves once the pointer does.
 
 // Submodules.
 #[cfg(test)]
 mod copy_budget_tests;
+#[cfg(test)]
+mod connection_budget_tests;
 mod draw;
+mod draw_connection;
+mod draw_links;
 mod geometry;
 mod input;
 #[cfg(test)]
 mod input_tests;
+#[cfg(test)]
+mod radio_input_tests;
+mod targets;
 
 // -- Crate Imports --
 use super::chrome::PanelFrame;
+use super::connection_view::{RadioName, RadioStrip};
 use super::status_view::{MixerFeed, MixerLine, QuickSettingsFeed};
 use crate::config::BarStyle;
 use crate::locale::Catalog;
-use crate::render::{DpiScale, LogicalSize};
+use crate::render::{DpiScale, LogicalSize, TextStyle};
 use crate::ui::bar::StatusImage;
+use crate::ui::copy::{KEEP_OFF, RADIO_REFUSED};
 use crate::ui::start::{IconRequest, icon_key};
-use crate::ui::widgets::art_key;
-use geometry::Geometry;
+use crate::ui::widgets::{art_key, format_rate_compact};
+use geometry::{Geometry, STRIP_LINE, STRIP_MORE, Sections};
 
 /// What the pointer or the keys can land on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Target {
     MediaRow,
     MediaPlay,
+    Tile(RadioName),
+    /// Wi-Fi's end: Windows' own list.
+    WifiList,
+    KeepOff,
     Mute,
     Volume,
     Mixer,
     SessionMute(u64),
     SessionVolume(u64),
     Output,
+    EnergySaver,
+    PowerMode,
+    /// Airplane mode, Do not disturb, Night light, by place.
+    Link(usize),
     Gear,
 }
 
@@ -59,6 +82,14 @@ pub struct QuickSettingsPanel {
     /// The mixer's scroll, in DIPs.
     scroll: f32,
     wheel_rest: i32,
+    /// The strip's button as wide as its word, and the lines a refusal
+    /// wraps to, as measured.
+    keep_off_width: f32,
+    refusal_lines: usize,
+    /// The tallest the panel may be, and how far its rows above the footer
+    /// are scrolled when it is taller.
+    most: f32,
+    body_scroll: f32,
 }
 
 impl QuickSettingsPanel {
@@ -76,8 +107,14 @@ impl QuickSettingsPanel {
             mixer_rows: geometry::MIXER_ROWS,
             scroll: 0.0,
             wheel_rest: 0,
+            keep_off_width: 80.0,
+            refusal_lines: 2,
+            most: f32::INFINITY,
+            body_scroll: 0.0,
         };
-        panel.focus = panel.targets().first().copied().unwrap_or(Target::Mute);
+        let targets = panel.targets();
+        let first_tile = targets.iter().find(|target| matches!(target, Target::Tile(_)));
+        panel.focus = first_tile.or(targets.first()).copied().unwrap_or(Target::Mute);
         panel
     }
 
@@ -104,6 +141,12 @@ impl QuickSettingsPanel {
         }
     }
 
+    /// Whether the network row writes `rates` as it writes the rates it has.
+    pub fn shows_rates(&self, rates: Option<(u64, u64)>) -> bool {
+        let written = |rates: Option<(u64, u64)>| rates.map(|(down, up)| (format_rate_compact(down), format_rate_compact(up)));
+        written(rates) == written(self.feed.rates)
+    }
+
     /// Whether the mixer shows.
     pub fn mixer_open(&self) -> bool {
         matches!(self.feed.mixer, MixerFeed::Open(_))
@@ -118,12 +161,28 @@ impl QuickSettingsPanel {
         self.frame
     }
 
-    /// Show as many mixer rows as fit a panel no taller than `most`.
+    /// Show as many mixer rows as fit a panel no taller than `most`; past
+    /// them, the rows above the footer scroll.
     pub fn fit_height(&mut self, most: f32) {
-        let most = most - self.frame.margins_across();
+        self.most = most - self.frame.margins_across();
+        self.fit_rows();
+    }
+
+    /// The mixer rows that fit the height the panel has, for the sections
+    /// it shows.
+    fn fit_rows(&mut self) {
         let wanted = self.mixer_lines().len();
-        self.mixer_rows = Geometry::mixer_rows_within(self.feed.media.is_some(), wanted, most);
+        self.mixer_rows = Geometry::mixer_rows_within(self.sections(), wanted, self.most);
         self.clamp_scroll();
+    }
+
+    /// Measure the strip's button and how many lines a refusal takes.
+    pub fn fit_text(&mut self, measure: &dyn Fn(&str, TextStyle) -> f32) {
+        let caption = |text: &str| measure(text, TextStyle::Caption).ceil();
+        self.keep_off_width = caption(self.catalog.text(KEEP_OFF)) + 16.0;
+        let room = geometry::WIDTH - 32.0 - 24.0;
+        self.refusal_lines = if caption(self.catalog.text(RADIO_REFUSED)) <= room { 1 } else { 2 };
+        self.fit_rows();
     }
 
     /// The window's size: the panel and its shadow's margin.
@@ -154,9 +213,24 @@ impl QuickSettingsPanel {
         wanted
     }
 
+    /// Which of the panel's optional sections show.
+    fn sections(&self) -> Sections {
+        let strip = match self.feed.strip {
+            RadioStrip::None => None,
+            RadioStrip::KeepOff => Some(STRIP_LINE),
+            RadioStrip::Refused => Some(STRIP_LINE + STRIP_MORE * (self.refusal_lines.max(1) - 1) as f32),
+        };
+        Sections {
+            media: self.feed.media.is_some(),
+            tiles: self.feed.radios.len().min(2),
+            strip,
+            battery: self.feed.power.battery.is_some(),
+        }
+    }
+
     fn geometry(&self) -> Geometry {
         let mixer = self.mixer_open().then(|| self.mixer_lines().len().min(self.mixer_rows));
-        Geometry::new(self.feed.media.is_some(), mixer)
+        Geometry::new(self.sections(), mixer).within(self.most, self.body_scroll)
     }
 
     fn mixer_lines(&self) -> &[MixerLine] {
@@ -166,30 +240,13 @@ impl QuickSettingsPanel {
         }
     }
 
-    /// Every target in reading order, for Tab.
-    fn targets(&self) -> Vec<Target> {
-        let mut targets = Vec::new();
-        if self.feed.media.is_some() {
-            targets.extend([Target::MediaRow, Target::MediaPlay]);
-        }
-        targets.extend([Target::Mute, Target::Volume]);
-        if self.feed.mixer != MixerFeed::Off {
-            targets.push(Target::Mixer);
-        }
-        for line in self.mixer_lines() {
-            targets.push(Target::SessionMute(line.key));
-            if line.settable {
-                targets.push(Target::SessionVolume(line.key));
-            }
-        }
-        targets.extend([Target::Output, Target::Gear]);
-        targets
-    }
-
-    /// Keep the mixer's scroll inside its rows.
+    /// Keep the mixer's scroll inside its rows, and the body's inside what
+    /// overflows.
     fn clamp_scroll(&mut self) {
         let hidden = self.mixer_lines().len().saturating_sub(self.mixer_rows);
         self.scroll = self.scroll.clamp(0.0, hidden as f32 * geometry::ROW);
+        let overflow = self.geometry().overflow;
+        self.body_scroll = self.body_scroll.clamp(0.0, overflow);
     }
 }
 

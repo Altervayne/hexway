@@ -1,6 +1,7 @@
-//! The chip's buttons: a close glyph (Stop while running, close on a line)
-//! and the text buttons (Retry, Skip, Stop, Undo), each kept with where it
-//! was drawn so a click lands on what shows, and the boxes they sit in.
+//! The chip's buttons: a close glyph (Stop while running, close on a line
+//! other than the Bluetooth guard's countdown) and the text buttons (Retry,
+//! Skip, Stop, Undo, Keep off), each kept with where it was drawn so a click
+//! lands on what shows, and the boxes they sit in.
 
 // -- Crate Imports --
 use super::RunChipAction;

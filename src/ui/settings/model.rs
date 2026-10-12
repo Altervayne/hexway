@@ -134,6 +134,9 @@ pub struct SettingsModel {
     pub away_from_default: Vec<SettingKey>,
     /// The `details` tokens `settings.ini` holds that this build cannot read.
     pub unread_details: Vec<String>,
+    /// The `[quick_settings] icons` tokens `settings.ini` holds that this build
+    /// cannot read.
+    pub unread_icons: Vec<String>,
     pub band: Vec<BandChoice>,
     /// What "+ Add" offers: the band's chips not on it now.
     pub band_choices: Vec<BandChoice>,

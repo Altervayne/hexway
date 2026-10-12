@@ -156,7 +156,7 @@ impl AppState {
             }
             RunChipAction::Retry => Answer::Retry,
             RunChipAction::Skip => Answer::Skip,
-            RunChipAction::Close | RunChipAction::Undo => return,
+            RunChipAction::Close | RunChipAction::Undo | RunChipAction::KeepOff | RunChipAction::RetryBluetooth => return,
         };
         let effects = self.runs.runner.on_answer(answer, Instant::now());
         self.after_runner_input(effects);

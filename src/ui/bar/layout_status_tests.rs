@@ -151,3 +151,33 @@ fn a_new_count_of_world_clocks_rebuilds_the_zones_and_a_new_reading_does_not() {
     assert_eq!(world(&bar), Some(1));
     assert!(!bar.set_world_clocks(vec![reading("Tokyo", "09:01")]), "nothing new, nothing to paint");
 }
+
+#[test]
+fn the_cluster_footprint_is_pinned_for_every_set_of_icons_and_placement() {
+    use crate::config::{StatusIcon, StatusIcons};
+    let set = |icons: &[StatusIcon]| icons.iter().fold(StatusIcons::NONE, |set, icon| set.with(*icon));
+    let three = StatusIcons::ALL;
+    let two = [set(&[StatusIcon::Network, StatusIcon::Volume]), set(&[StatusIcon::Volume, StatusIcon::Battery])];
+    let one = [set(&[StatusIcon::Network]), set(&[StatusIcon::Volume]), set(&[StatusIcon::Battery])];
+    for mut spec in every_spec() {
+        let wanted: [f32; 3] = match (spec.edge.is_horizontal(), spec.is_wide()) {
+            (true, _) => [40.0, 66.0, 92.0],
+            (false, false) => [28.0, 48.0, 76.0],
+            (false, true) => [28.0, 60.0, 92.0],
+        };
+        let lengths = |spec: &super::spec::BarSpec| {
+            let end = [module(ModuleKind::QuickSettings), module(ModuleKind::Clock)];
+            let layout = lay_out(spec, bar_size(spec, 1920.0, 1080.0), &[], &end, &WindowListInput::default());
+            let cluster = layout.elements.iter().find(|element| element.kind == ModuleKind::QuickSettings);
+            let visual = cluster.expect("the cluster").visual;
+            if spec.edge.is_horizontal() { visual.width() } else { visual.height() }
+        };
+        for (icons, length) in [(vec![three], wanted[2]), (two.to_vec(), wanted[1]), (one.to_vec(), wanted[0])] {
+            for set in icons {
+                spec.status_icons = set;
+                let found = lengths(&spec);
+                assert!((found - length).abs() < TOLERANCE, "{spec:?}: {found}, not {length}");
+            }
+        }
+    }
+}

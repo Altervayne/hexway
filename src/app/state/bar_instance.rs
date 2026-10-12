@@ -215,6 +215,7 @@ impl BarInstance {
         palette: &Palette,
         motion_scale: MotionScale,
     ) -> Result<(), Error> {
+        self.bar.follow_motion(motion_scale);
         let mut painter = BarPainter {
             bar: &mut self.bar,
             palette,

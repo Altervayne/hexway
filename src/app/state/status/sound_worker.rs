@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 
 // -- Crate Imports --
 use super::super::AppState;
-use crate::app::loop_worker::{Batch, LoopInput, LoopWorker, next_batch};
+use crate::app::loop_worker::{LoopInput, LoopWorker, serve_batches};
 use super::core_audio::CoreAudio;
 use super::mixer_rows::MixerRows;
 use crate::app::status::{SoundCommand, SoundState, StatusSection, StatusSlot, coalesce_sound, next_epoch, publish_sound};
@@ -260,16 +260,11 @@ fn run_loop(
     notify: &dyn Fn(),
 ) {
     let mut state = SoundLoop::default();
-    let mut batch = Batch {
-        inputs: Vec::new(),
-        stop: false,
-        timed_out: false,
-    };
-    while !batch.stop {
+    serve_batches(receiver, |batch| {
         let sound = serve(system, &mut state, &batch.inputs, batch.timed_out, Instant::now());
         if publish_sound(slot, epoch, sound) {
             notify();
         }
-        batch = next_batch(receiver, state.wait(Instant::now()));
-    }
+        state.wait(Instant::now())
+    });
 }

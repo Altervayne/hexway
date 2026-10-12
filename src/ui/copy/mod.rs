@@ -6,6 +6,7 @@
 
 // Submodules.
 mod action_names;
+mod connection_words;
 mod console_case;
 mod fit;
 #[cfg(test)]
@@ -23,6 +24,7 @@ mod start_words;
 mod window_names;
 
 pub use action_names::{QUICK_ACTIONS, builtin_name};
+pub use connection_words::*;
 pub use console_case::{console_upper, upper_letter};
 pub use fit::fit_value;
 pub use key_names::{

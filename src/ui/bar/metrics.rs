@@ -6,6 +6,7 @@
 // -- Crate Imports --
 use super::spec::{BarSpec, Density, ModuleKind, Orientation};
 use crate::config::{BarWidth, DockEdge};
+use crate::ui::widgets::cluster_main;
 
 /// The gap between two groups; a premium hairline sits at its centre.
 pub(super) const GROUP_GAP: f32 = 16.0;
@@ -143,9 +144,8 @@ pub(super) fn footprint(kind: ModuleKind, spec: &BarSpec, compact: bool) -> Opti
         ModuleKind::Clock if spec.is_wide() => 64.0,
         ModuleKind::Clock => 52.0,
         ModuleKind::WorldClocks(count) => f32::from(count) * world_clock_main(spec),
-        // The volume's glyph on its plate.
-        ModuleKind::QuickSettings if horizontal => 40.0,
-        ModuleKind::QuickSettings => 28.0,
+        // The cluster's glyphs on one plate, by how many show.
+        ModuleKind::QuickSettings => cluster_main(spec, spec.status_icons.count()),
         // The media controls sit in the centre zone, at the ladder's length.
         ModuleKind::WindowList | ModuleKind::Media => return None,
     };

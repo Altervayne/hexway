@@ -9,7 +9,7 @@ use super::command_content::builtin_label;
 use super::hive_words::SUGGESTED_NAME;
 use super::routine_plan::action_named;
 use crate::config::{
-    BandEntry, Details, SettingKey, TileTarget, default_config_path, default_trust_path,
+    BandEntry, Details, SettingKey, StatusIcons, TileTarget, default_config_path, default_trust_path,
 };
 use crate::ui::copy::Phrase;
 use crate::ui::settings_copy::{CANNOT_SAVE, save_refusal_reason};
@@ -47,6 +47,10 @@ impl AppState {
             settings: effective.clone(),
             away_from_default: effective.away_from_default(),
             unread_details,
+            unread_icons: store
+                .setting_text(SettingKey::QuickIcons)
+                .map(|raw| StatusIcons::unread_tokens(&raw))
+                .unwrap_or_default(),
             band,
             band_choices,
             hive_hotkeys: store

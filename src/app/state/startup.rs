@@ -31,7 +31,7 @@ use super::window_tracking::WindowTracking;
 use crate::app::workers::WorkerSupervisor;
 use crate::config::{History, SystemIdSource};
 use crate::error::Error;
-use crate::platform::{Monitor, ShellChangeRegistration, Window};
+use crate::platform::{Monitor, ShellChangeRegistration, Window, read_power_status};
 use crate::render::{MotionScale, RenderDevice};
 
 impl AppState {
@@ -59,12 +59,13 @@ impl AppState {
         let settings = LiveSettings::new(startup, &known, main_screen.as_ref());
         let language = Language::new(&settings.effective.language);
         let plan = plan_bars(&[], &known, &settings.effective.bars);
+        let power = read_power_status();
         let mut bars = Vec::with_capacity(plan.add.len());
         for bar in &plan.add {
             bars.push(BarInstance::new(
                 &render_device,
                 &known[bar.screen_index],
-                BarSpec::from_effective(bar, &settings.effective),
+                BarSpec::from_effective(bar, &settings.effective, power.battery.is_some()),
                 language.catalog,
             )?);
         }
@@ -101,7 +102,7 @@ impl AppState {
             hives: HiveState::default(),
             flyout,
             status_flyout,
-            status: super::status::StatusSide::new(),
+            status: super::status::StatusSide::new(power),
             calendar: super::calendar::CalendarState::new(),
             watches: Vec::new(),
             settings_app: SettingsApp::default(),
@@ -115,18 +116,21 @@ impl AppState {
         })
     }
 
-    /// Draw every bar, each showing with its first frame, start the clock on the
-    /// host, and read the motion settings. Call before the message loop; the
-    /// hotkeys register in `after_started`, once this Hexway is the one that
-    /// stays.
+    /// Read the motion settings and the power, begin the startup reveal when it
+    /// is asked for, draw every bar, each showing with its first frame, and
+    /// start the clock on the host. Call before the message loop; the hotkeys
+    /// register in `after_started`, once this Hexway is the one that stays.
     pub fn start(&mut self) -> Result<(), Error> {
+        self.read_motion_settings();
+        self.listen_to_power();
+        self.restore_bluetooth_at_session_end();
+        self.begin_startup_reveal();
         for index in 0..self.bars.len() {
             self.draw_bar_now(index);
         }
         self.host
             .handle()
             .start_interval_timer(CLOCK_TIMER, CLOCK_TICK)?;
-        self.read_motion_settings();
         self.shell_change = ShellChangeRegistration::register(self.host.handle());
         if self.shell_change.is_none() {
             eprintln!("hexway: installs and removals reach All apps when Start next opens");

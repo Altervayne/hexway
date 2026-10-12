@@ -6,6 +6,7 @@
 // Submodules.
 mod calendar;
 mod chrome;
+mod connection_view;
 mod media_panel;
 mod panel;
 mod panel_input;
@@ -18,9 +19,13 @@ pub use calendar::{
 };
 pub use media_panel::MediaPanel;
 pub use panel::StatusPanel;
-pub use panel_input::{MediaPanelCommand, PanelAction, PanelKey, PanelOutcome, PanelPointer};
+pub use panel_input::{MediaPanelCommand, PanelAction, PanelKey, PanelOutcome, PanelPointer, WindowsPage};
 pub use quick_settings::QuickSettingsPanel;
 pub use chrome::{PANEL_MARGIN, PanelFrame};
+pub use connection_view::{
+    BatteryShown, LinkShown, NetworkShown, PowerModeShown, PowerShown, RadioName, RadioShown, RadioStateShown,
+    RadioStrip,
+};
 pub use status_view::{
     MediaFeed, MediaShown, MixerFeed, MixerLine, OutputKind, Playback, QuickSettingsFeed, TimelineAnchor,
     Transport, VolumeShown,

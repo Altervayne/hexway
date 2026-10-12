@@ -1,16 +1,18 @@
 //! What a status panel asks of the application: a level, a mute or the
-//! mixer for the sound worker, a transport command for the media worker,
-//! Windows' sound settings, Hexway's own settings on a page, the media panel
-//! in place of quick settings, or the player's window brought forward.
-//! Windows' pages open through the launcher, so a slow Settings never holds
-//! the bar.
+//! mixer for the sound worker, a transport command for the media worker, a
+//! radio turned on or off or Bluetooth kept off, one of Windows' own pages
+//! (sound, a radio's, Wi-Fi's list, Airplane mode, energy saver, the power
+//! mode, Do not disturb, Night light), Hexway's own settings on a page, the
+//! media panel in place of quick settings, or the player's window brought
+//! forward. Windows' pages open through the launcher, so a slow Settings
+//! never holds the bar.
 
 // -- Crate Imports --
 use super::super::AppState;
 use crate::app::status::{SoundCommand, player_matches};
 use crate::app::windows::identity::program_path;
 use crate::platform::{LaunchRequest, MediaAction};
-use crate::ui::{MediaPanelCommand, Page, PanelAction};
+use crate::ui::{MediaPanelCommand, Page, PanelAction, RadioName, WindowsPage};
 
 /// Windows' own sound settings and per-app volume pages.
 pub(super) const SOUND_SETTINGS_PAGE: &str = "ms-settings:sound";
@@ -49,6 +51,12 @@ impl AppState {
                 self.send_media(token, action);
             }
             PanelAction::GoToPlayer(token) => self.go_to_player(token),
+            PanelAction::ToggleRadio(name) => self.toggle_radio(name),
+            PanelAction::KeepBluetoothOff => self.keep_bluetooth_off(),
+            PanelAction::OpenWindowsPage(page) => {
+                let page = windows_page(page);
+                self.request_launch(page, LaunchRequest::open(page));
+            }
         }
     }
 
@@ -66,5 +74,20 @@ impl AppState {
         if let Some(bits) = found.map(|entry| entry.bits()) {
             self.activate_window(bits, None);
         }
+    }
+}
+
+/// The address of Windows' page `page`, which also names its launch in the
+/// error stream.
+pub(super) fn windows_page(page: WindowsPage) -> &'static str {
+    match page {
+        WindowsPage::WifiList => "ms-availablenetworks:",
+        WindowsPage::RadioSettings(RadioName::WiFi) => "ms-settings:network-wifi",
+        WindowsPage::RadioSettings(RadioName::Bluetooth) => "ms-settings:bluetooth",
+        WindowsPage::Airplane => "ms-settings:network-airplanemode",
+        WindowsPage::EnergySaver => "ms-settings:batterysaver",
+        WindowsPage::PowerMode => "ms-settings:powersleep",
+        WindowsPage::DoNotDisturb => "ms-settings:notifications",
+        WindowsPage::NightLight => "ms-settings:nightlight",
     }
 }

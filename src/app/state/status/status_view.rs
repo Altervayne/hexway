@@ -1,10 +1,11 @@
 //! The snapshot shown: when a worker signals, the UI thread takes the newest
-//! snapshot, notes which sessions play, and hands each bar what its status
-//! elements draw, repainting only a bar whose elements changed; the open
-//! panel takes its feed again. Players and apps are named here, from the
-//! installed apps and the windows on the bar, never from what plays. The
-//! clock's tick lets a paused player's stay run out and moves a progress
-//! line by a whole DIP when it would.
+//! snapshot, notes which sessions play and what the radios report, and hands
+//! each bar what its status elements draw, repainting only a bar whose
+//! elements changed; the open panel takes its feed again. Players and apps
+//! are named here, from the installed apps and the windows on the bar, never
+//! from what plays. The clock's tick lets a paused player's stay run out,
+//! moves a progress line by a whole DIP when it would (never with motion
+//! off), and moves the radio tiles' waits and the guard's countdown on.
 
 // -- Std Imports --
 use std::time::Instant;
@@ -28,6 +29,7 @@ impl AppState {
             return;
         };
         self.status.shown = snapshot;
+        self.observe_radios();
         let sessions: Vec<(u64, Playback)> = self
             .status
             .shown
@@ -74,6 +76,7 @@ impl AppState {
                 bar.handle.invalidate_all();
             }
         }
+        self.refresh_bar_connection();
         for index in 0..self.bars.len() {
             self.request_bar_images(index);
         }
@@ -130,6 +133,8 @@ impl AppState {
                 MixerFeed::Open(lines)
             }
         };
+        let (radios, strip) = self.radio_feed();
+        let (network, rates, power) = self.connection_feed();
         QuickSettingsFeed {
             volume: sound.volume,
             device: sound.device.clone(),
@@ -137,6 +142,11 @@ impl AppState {
             settable: sound.settable,
             media: current.map(|session| media_shown(session, &naming)),
             mixer,
+            network,
+            rates,
+            radios,
+            strip,
+            power,
         }
     }
 
@@ -207,6 +217,7 @@ impl AppState {
     /// The clock ticked: a paused player's stay may be over, a progress line
     /// may move a DIP, and the media panel's elapsed time a second.
     pub(in crate::app::state) fn tick_status(&mut self) {
+        self.tick_radios();
         let leave = self.status.linger.next_leave(self.settings.effective.media.linger);
         if leave.is_some_and(|leave| leave <= self.status.clock()) {
             let chip = self.chip_session();
@@ -219,6 +230,7 @@ impl AppState {
         }
         let now = Instant::now();
         for bar in &self.bars {
+            bar.bar.follow_motion(self.motion_scale);
             if bar.shown && bar.bar.media_progress_moved(now) {
                 bar.handle.invalidate_all();
             }
