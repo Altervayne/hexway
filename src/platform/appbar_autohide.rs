@@ -12,7 +12,7 @@
 use windows::Win32::Foundation::{HWND, LPARAM, RECT};
 use windows::Win32::UI::Shell::{
     ABE_BOTTOM, ABE_LEFT, ABE_RIGHT, ABE_TOP, ABM_GETAUTOHIDEBAREX, ABM_SETAUTOHIDEBAREX,
-    APPBARDATA, SHAppBarMessage,
+    APPBARDATA,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     IsWindow, SWP_NOACTIVATE, SWP_NOZORDER, SetWindowPos,
@@ -20,6 +20,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 // -- Crate Imports --
 use super::appbar::AppbarReservation;
+use super::appbar_direct::appbar_message;
 use super::appbar_negotiation::{
     RepositionMode, register_appbar, reposition_appbar, unregister_appbar,
 };
@@ -139,16 +140,14 @@ fn store(window: HWND, placement: super::appbar::AppbarPlacement) {
 pub(super) fn set_auto_hide(window: HWND, edge: DockEdge, monitor: ScreenRectangle, on: bool) -> bool {
     let mut data = slot_data(window, edge, monitor);
     data.lParam = LPARAM(isize::from(on));
-    // SAFETY: a correctly sized APPBARDATA naming this window and a monitor.
-    unsafe { SHAppBarMessage(ABM_SETAUTOHIDEBAREX, &mut data) != 0 }
+    appbar_message(ABM_SETAUTOHIDEBAREX, &mut data) != 0
 }
 
 /// Whether another live window holds the auto-hide slot of `edge` on
 /// `monitor`. A holder that is gone frees the slot.
 fn slot_taken(window: HWND, edge: DockEdge, monitor: ScreenRectangle) -> bool {
     let mut data = slot_data(window, edge, monitor);
-    // SAFETY: a correctly sized APPBARDATA; the answer is a window handle.
-    let holder = HWND(unsafe { SHAppBarMessage(ABM_GETAUTOHIDEBAREX, &mut data) } as _);
+    let holder = HWND(appbar_message(ABM_GETAUTOHIDEBAREX, &mut data) as _);
     // SAFETY: `IsWindow` only checks the handle.
     !holder.0.is_null() && holder != window && unsafe { IsWindow(Some(holder)) }.as_bool()
 }

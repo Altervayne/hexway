@@ -36,6 +36,8 @@ pub enum HotkeyTarget {
     Start,
     PutBack,
     Quiet,
+    /// The tray's keyboard panel's.
+    Tray,
     /// A hive's, by its id.
     Hive(String),
     /// A routine's, by its id.

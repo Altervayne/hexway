@@ -3,8 +3,9 @@
 //! closed only once its handle names no window of the same process, so a
 //! hidden window is still watched. When a watch fires, the window's button
 //! takes the attention treatment and the run chip shows one line, never with
-//! the focus and never with a sound. Watches live in memory only, eight at
-//! most, and end when they fire.
+//! the focus and never with a sound; a window whose title changed is one
+//! Switch to away from that line, and one gone since says so. Watches live
+//! in memory only, eight at most, and end when they fire.
 
 // -- Std Imports --
 use std::time::{Duration, Instant};
@@ -17,11 +18,13 @@ use crate::app::status::{Listed, WATCH_LIMIT, Watch, WatchFired, WatchUntil};
 use crate::app::windows::grouping::ListSlot;
 use crate::locale::{TemplateKey, TextKey};
 use crate::platform::window_owner;
+use crate::ui::LineOffer;
 use crate::ui::copy::Phrase;
 
 const FIRED_CLOSED: TemplateKey<2> = TemplateKey::new("watch.fired_closed", ["name", "duration"]);
 const FIRED_TITLE: TemplateKey<2> = TemplateKey::new("watch.fired_title", ["name", "title"]);
 const LIMIT: TextKey = TextKey::new("watch.limit");
+const GONE: TextKey = TextKey::new("watch.gone");
 const SECONDS: TemplateKey<1> = TemplateKey::new("watch.duration_seconds", ["seconds"]);
 const MINUTES: TemplateKey<2> = TemplateKey::new("watch.duration_minutes", ["minutes", "seconds"]);
 const HOURS: TemplateKey<2> = TemplateKey::new("watch.duration_hours", ["hours", "minutes"]);
@@ -44,6 +47,17 @@ fn duration_phrase(elapsed: Duration) -> Phrase {
     }
 }
 
+/// A fired watch's line, and the window its Switch to brings forward: one
+/// whose title changed; one that closed has none.
+fn fired_line(bits: isize, name: String, event: WatchFired) -> (Phrase, Option<isize>) {
+    match event {
+        WatchFired::Closed(elapsed) => {
+            (Phrase::new(FIRED_CLOSED).with("name", name).with_phrase("duration", duration_phrase(elapsed)), None)
+        }
+        WatchFired::Retitled(title) => (Phrase::new(FIRED_TITLE).with("name", name).with("title", title), Some(bits)),
+    }
+}
+
 impl AppState {
     /// Whether the window `bits` is watched.
     pub(super) fn is_watched(&self, bits: isize) -> bool {
@@ -56,7 +70,7 @@ impl AppState {
             return;
         };
         if self.watches.len() >= WATCH_LIMIT && !self.is_watched(bits) {
-            self.say_watch_line(Phrase::new(LIMIT));
+            self.say_watch_line(Phrase::new(LIMIT), None);
             return;
         }
         let name = entry.reading.title.clone();
@@ -111,16 +125,11 @@ impl AppState {
         }
         let refresh = !fired.is_empty();
         for (bits, name, event) in fired {
-            let line = match event {
-                WatchFired::Closed(elapsed) => Phrase::new(FIRED_CLOSED)
-                    .with("name", name)
-                    .with_phrase("duration", duration_phrase(elapsed)),
-                WatchFired::Retitled(title) => {
-                    self.windows.model.flashed(bits);
-                    Phrase::new(FIRED_TITLE).with("name", name).with("title", title)
-                }
-            };
-            self.say_watch_line(line);
+            if matches!(event, WatchFired::Retitled(_)) {
+                self.windows.model.flashed(bits);
+            }
+            let (line, window) = fired_line(bits, name, event);
+            self.say_watch_line(line, window);
         }
         if refresh {
             self.refresh_window_lists();
@@ -133,10 +142,26 @@ impl AppState {
         self.check_watches();
     }
 
-    /// One line on the run chip, while no run shows; Quiet mode and Focus
-    /// hold it until they end.
-    fn say_watch_line(&mut self, line: Phrase) {
-        self.say_line(LineKind::Watch, line, LINE_SHOWN_FOR);
+    /// One line on the run chip, while no run shows, offering Switch to
+    /// for a `window` still open; Quiet mode and Focus hold it until they
+    /// end, without the offer.
+    fn say_watch_line(&mut self, line: Phrase, window: Option<isize>) {
+        let offer = window.map(|_| LineOffer::SwitchTo);
+        if self.say_line(LineKind::Watch, line, offer, LINE_SHOWN_FOR) {
+            self.runs.switch_to = window;
+        }
+    }
+
+    /// The watch line's Switch to: the window comes forward, or the chip
+    /// says it is gone.
+    pub(super) fn switch_to_watched(&mut self) {
+        let window = self.runs.switch_to.take();
+        self.runs.runner.close();
+        self.after_runner_input(Vec::new());
+        match window.filter(|bits| self.windows.model.entry(*bits).is_some()) {
+            Some(bits) => self.activate_window(bits, None),
+            None => self.say_watch_line(Phrase::new(GONE), None),
+        }
     }
 }
 
@@ -146,7 +171,8 @@ impl AppState {
 
 #[cfg(test)]
 mod tests {
-    use super::duration_phrase;
+    use super::{duration_phrase, fired_line};
+    use crate::app::status::WatchFired;
     use crate::locale::Catalog;
     use std::time::Duration;
 
@@ -157,5 +183,16 @@ mod tests {
         assert_eq!(said(42), "42 s");
         assert_eq!(said(182), "3 min 2 s");
         assert_eq!(said(3900), "1 h 5 min");
+    }
+
+    #[test]
+    fn only_a_retitled_window_is_offered_to_switch_to() {
+        let english = Catalog::english();
+        let (line, window) = fired_line(42, "cargo".to_owned(), WatchFired::Retitled("done".to_owned()));
+        assert_eq!(window, Some(42));
+        assert_eq!(line.render(english), "\"cargo\" is now \"done\".");
+        let (line, window) = fired_line(42, "cargo".to_owned(), WatchFired::Closed(Duration::from_secs(5)));
+        assert_eq!(window, None, "a closed window cannot come forward");
+        assert!(line.render(english).contains("5 s"));
     }
 }

@@ -71,6 +71,9 @@ pub(super) fn read_view(document: &IniDocument, diagnostics: &mut Vec<Diagnostic
             SettingsSection::Quiet => {
                 read_quiet_section(section, LayerSource::SettingsFile, &mut look.quiet, diagnostics);
             }
+            SettingsSection::Tray => {
+                crate::config::tray::read_tray_section(section, LayerSource::SettingsFile, &mut look.tray, diagnostics);
+            }
             SettingsSection::Clock => {
                 read_clock_section(section, LayerSource::SettingsFile, &mut look, diagnostics);
             }

@@ -12,7 +12,8 @@
 mod cells;
 mod draw;
 
-pub(in crate::ui) use draw::{TrayCell, TrayChevron, draw_unreadable};
+pub(in crate::ui) use draw::{TrayCell, TrayChevron, draw_drop_marker, draw_unreadable};
+pub use draw::draw_lifted_tray_icon;
 
 // -- Crate Imports --
 use super::Bar;
@@ -48,6 +49,9 @@ pub struct TrayShown {
     /// The text colour a dark glyph is re-inked to, packed as 0xRRGGBB: a
     /// picture's key changes with it.
     pub ink: u32,
+    /// Where a dragged icon would land on the bar: before the icon at this
+    /// place, or after the last one.
+    pub drop_at: Option<usize>,
 }
 
 impl TrayShown {

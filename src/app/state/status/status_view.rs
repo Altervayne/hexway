@@ -136,6 +136,7 @@ impl AppState {
         };
         let (radios, strip) = self.radio_feed();
         let (network, rates, power) = self.connection_feed();
+        let (quiet, focus) = self.calm_tiles();
         QuickSettingsFeed {
             volume: sound.volume,
             device: sound.device.clone(),
@@ -148,6 +149,8 @@ impl AppState {
             radios,
             strip,
             power,
+            quiet,
+            focus,
         }
     }
 

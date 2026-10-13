@@ -44,6 +44,9 @@ pub enum CardTarget {
     TrayChevron,
     /// A tray icon, by its id.
     TrayIcon(u64),
+    /// A pinned app with no window, by its button's key, where the bar
+    /// draws no titles: its name.
+    PinnedApp(u64),
 }
 
 /// What a card says: a title for a Hexway card, none for a tip.

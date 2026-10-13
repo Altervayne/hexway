@@ -143,6 +143,8 @@ impl QuickSettingsPanel {
             Target::Tile(name) => self.press_tile(name),
             Target::WifiList => PanelOutcome::closing(Some(PanelAction::OpenWindowsPage(WindowsPage::WifiList))),
             Target::KeepOff => PanelOutcome::asking(PanelAction::KeepBluetoothOff),
+            Target::Quiet => PanelOutcome::asking(PanelAction::ToggleQuiet),
+            Target::Focus => PanelOutcome::asking(PanelAction::ToggleFocus),
             Target::Output => PanelOutcome::closing(Some(PanelAction::OpenSoundSettings)),
             Target::EnergySaver => PanelOutcome::closing(Some(PanelAction::OpenWindowsPage(WindowsPage::EnergySaver))),
             Target::PowerMode => PanelOutcome::closing(Some(PanelAction::OpenWindowsPage(WindowsPage::PowerMode))),

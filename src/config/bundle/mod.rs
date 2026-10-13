@@ -173,7 +173,7 @@ fn key_part(key: SettingKey) -> Option<BundlePart> {
         ("window_list" | "clock" | "monitoring" | "calendar" | "quick_settings" | "media" | "personality", _) => {
             BundlePart::Bar
         }
-        ("start", "hotkey") | ("hives", "put_back_hotkey") | ("quiet", "hotkey") => BundlePart::Keyboard,
+        ("start", "hotkey") | ("hives", "put_back_hotkey") | ("quiet" | "tray", "hotkey") => BundlePart::Keyboard,
         ("quiet", _) => BundlePart::Bar,
         ("start", "hotkey_screen") | ("screens", _) => BundlePart::Screens,
         ("start", _) => BundlePart::Start,

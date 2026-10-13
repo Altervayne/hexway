@@ -99,6 +99,18 @@ pub enum QuickAction {
     RunDialog,
     /// The tray's icons, in a panel that takes the keyboard.
     TrayIcons,
+    /// One tray icon, by its id while it lives: its app hears the keyboard's
+    /// select.
+    TrayIcon(u64),
+    /// Quiet mode on for an hour, or off while it is on.
+    QuietMode,
+    /// A focus session of the length chosen last, or its end while one runs.
+    FocusSession,
+    /// The Windows taskbar page in Hexway's settings: it never hides the
+    /// Windows taskbar by itself.
+    ReplaceTaskbar,
+    /// The Windows taskbar back at once, while Hexway holds its place.
+    BringBackTaskbar,
 }
 
 // ##########

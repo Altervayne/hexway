@@ -1,7 +1,9 @@
 //! Recovery from a lost render device. Every render failure goes through one
 //! check that asks the device whether it is lost; a lost device stops all
 //! drawing and starts a recovery timer on the host, and each tick tries to build
-//! a new device and move every surface onto it.
+//! a new device and move every surface onto it, the notice chips by the bars
+//! too; Identify's numbers and the popped-out bars' edge lines are made again
+//! on it.
 
 // -- Std Imports --
 use std::fmt::Display;
@@ -63,6 +65,8 @@ impl AppState {
             || self.flyout.surface.rebind(&render_device).is_err()
             || self.status_flyout.surface.rebind(&render_device).is_err()
             || self.status.card.rebind(&render_device).is_err()
+            || self.rebind_notices(&render_device).is_err()
+            || self.rebind_banners(&render_device).is_err()
             || self
                 .settings_app
                 .instance
@@ -104,6 +108,8 @@ impl AppState {
         if self.status_flyout.visible {
             self.place_and_draw_status();
         }
+        self.redraw_floating_surfaces();
+        self.restack_banners();
         self.pay_owed_reconcile();
     }
 }

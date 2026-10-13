@@ -5,7 +5,8 @@
 //! with the element's, or its end with the element's end when it would run
 //! off the screen. The window adds the shadow's margin on every side but a
 //! docked bar's, and stays inside the work area. The volume popup stands
-//! off the bar's inner side, centred on the volume's glyph.
+//! off the bar's inner side, centred on the volume's glyph. A tray icon's
+//! balloon banner stands at the bar's end corner, older ones further off.
 
 // -- Crate Imports --
 use crate::config::DockEdge;
@@ -153,13 +154,34 @@ pub(super) fn card_placement(
     }
 }
 
+/// Where a banner window of `size` goes on a bar at `edge` filling `bar`,
+/// `stacked` pixels further from it than the first: at the bar's end corner,
+/// off its inner edge, held inside `work_area`.
+pub(in crate::app::state) fn banner_placement(
+    (edge, bar, work_area): (DockEdge, ScreenRectangle, ScreenRectangle),
+    (width, height): (i32, i32),
+    (gap, stacked): (i32, i32),
+) -> ScreenRectangle {
+    let end_x = bar.right.min(work_area.right) - gap;
+    let end_y = bar.bottom.min(work_area.bottom) - gap;
+    let (left, top) = match edge {
+        DockEdge::Bottom => (end_x - width, bar.top - gap - stacked - height),
+        DockEdge::Top => (end_x - width, bar.bottom + gap + stacked),
+        DockEdge::Left => (bar.right + gap, end_y - stacked - height),
+        DockEdge::Right => (bar.left - gap - width, end_y - stacked - height),
+    };
+    let left = left.min(work_area.right - width).max(work_area.left);
+    let top = top.min(work_area.bottom - height).max(work_area.top);
+    ScreenRectangle { left, top, right: left + width, bottom: top + height }
+}
+
 // #########
 // # Tests #
 // #########
 
 #[cfg(test)]
 mod tests {
-    use super::{Margins, card_placement, centred_panel_placement, panel_placement, volume_chip_placement};
+    use super::{Margins, banner_placement, card_placement, centred_panel_placement, panel_placement, volume_chip_placement};
     use crate::config::DockEdge;
     use crate::platform::ScreenRectangle;
 
@@ -297,5 +319,30 @@ mod tests {
         let right = rectangle(1864, 0, 1920, 1080);
         let placed = card_placement((DockEdge::Right, right, cell), size, (8, 8), rectangle(0, 0, 1864, 1080));
         assert_eq!(placed.right, 1864);
+    }
+
+    #[test]
+    fn a_banner_sits_at_the_bar_s_end_corner_off_its_inner_edge_on_every_edge() {
+        let size = (376, 128);
+        let bottom = banner_placement((DockEdge::Bottom, rectangle(0, 1032, 1920, 1080), rectangle(0, 0, 1920, 1032)), size, (0, 0));
+        assert_eq!(bottom, rectangle(1544, 904, 1920, 1032), "over the bar, at its right end");
+        let top = banner_placement((DockEdge::Top, rectangle(0, 0, 1920, 48), rectangle(0, 48, 1920, 1080)), size, (0, 0));
+        assert_eq!(top, rectangle(1544, 48, 1920, 176), "under the bar, stacking down");
+        let left = banner_placement((DockEdge::Left, rectangle(0, 0, 56, 1080), rectangle(56, 0, 1920, 1080)), size, (0, 0));
+        assert_eq!(left, rectangle(56, 952, 432, 1080), "beside the bar, at its bottom");
+        let right = banner_placement((DockEdge::Right, rectangle(1864, 0, 1920, 1080), rectangle(0, 0, 1864, 1080)), size, (0, 0));
+        assert_eq!(right, rectangle(1488, 952, 1864, 1080));
+    }
+
+    #[test]
+    fn older_banners_stack_further_from_the_bar_and_stay_on_the_screen() {
+        let bar = rectangle(0, 1032, 1920, 1080);
+        let work = rectangle(0, 0, 1920, 1032);
+        let second = banner_placement((DockEdge::Bottom, bar, work), (376, 128), (0, 120));
+        assert_eq!((second.top, second.bottom), (784, 912), "a banner's height further up");
+        let far = banner_placement((DockEdge::Bottom, bar, work), (376, 128), (0, 2000));
+        assert_eq!(far.top, 0, "held inside the work area");
+        let top_bar = banner_placement((DockEdge::Top, rectangle(0, 0, 1920, 48), rectangle(0, 48, 1920, 1080)), (376, 128), (0, 120));
+        assert_eq!(top_bar.top, 168, "down from a top bar");
     }
 }

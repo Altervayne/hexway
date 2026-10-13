@@ -93,6 +93,7 @@ impl QuickSettingsPanel {
         self.draw_media(context, palette, geometry, origin)?;
         self.draw_tiles(context, palette, geometry, origin)?;
         self.draw_strip(context, palette, geometry, origin)?;
+        self.draw_calm_tiles(context, palette, geometry, origin)?;
         self.draw_volume_row(context, palette, geometry, origin)?;
         if let Some((viewport, _)) = geometry.mixer {
             let clip = shifted(viewport, origin);

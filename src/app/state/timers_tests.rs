@@ -4,21 +4,28 @@
 #[cfg(test)]
 mod tests {
     use crate::app::state::timers::{
-        APPS_SETTLE_TIMER, ARRANGER_WATCHDOG_TIMER, CALENDAR_RETRY_TIMER, CLOCK_TIMER, DRAG_DWELL_TIMER,
+        APPS_SETTLE_TIMER, ARRANGER_WATCHDOG_TIMER, BAND_CHECK_TIMER, CALENDAR_RETRY_TIMER, CLOCK_TIMER, DRAG_DWELL_TIMER,
         DRAG_FLIGHT_TIMER, DRAG_MERGE_TIMER, FACTS_RETRY_TIMER, FLYOUT_DEADLINE_TIMER, FLYOUT_MOTION_TIMER,
         HIVE_SETTLE_TIMER, HOTKEY_RETRY_TIMER, IDENTIFY_TIMER, KEEP_REVERT_TIMER, LABEL_TIMER, MOVE_BAR_TIMER,
         NOTICE_TIMER, OUTLINE_TIMER, PREVIEW_HIDE_TIMER, PREVIEW_SHOW_TIMER, RENDER_RECOVERY_TIMER,
         REQUEST_ANSWER_TIMER, ROUTINE_TIMER, SETTINGS_STATUS_TIMER, SETTLE_TIMER,
         SHELL_RENEWAL_RETRY_TIMER, SHORTCUT_CAPTURE_TIMER, START_CLOSE_TIMER, START_DEADLINE_TIMER,
         STARTING_TIMER, TOPOLOGY_SETTLE_TIMER, TimerTick, VOLUME_CHIP_TIMER, WATCH_TIMER, WINDOW_FACTS_TIMER,
-        HOVER_CARD_TIMER, TRAY_BLINK_TIMER, route_timer_tick,
+        route_timer_tick,
+    };
+    use crate::app::state::timers::surface_timers::{
+        BALLOON_TIMER, CARD_FADED_TIMER, HOVER_CARD_TIMER, SurfaceTick, TRAY_BLINK_TIMER, TRAY_DRAG_REST_TIMER,
     };
     use crate::platform::TimerId;
 
     /// Every timer id with the work it routes to on the host.
-    const HOST_TIMERS: [(TimerId, TimerTick); 36] = [
-        (HOVER_CARD_TIMER, TimerTick::HoverCard),
-        (TRAY_BLINK_TIMER, TimerTick::TrayBlink),
+    const HOST_TIMERS: [(TimerId, TimerTick); 40] = [
+        (BAND_CHECK_TIMER, TimerTick::BandCheck),
+        (CARD_FADED_TIMER, TimerTick::Surface(SurfaceTick::CardFaded)),
+        (TRAY_DRAG_REST_TIMER, TimerTick::Surface(SurfaceTick::TrayDragRest)),
+        (BALLOON_TIMER, TimerTick::Surface(SurfaceTick::Balloon)),
+        (HOVER_CARD_TIMER, TimerTick::Surface(SurfaceTick::HoverCard)),
+        (TRAY_BLINK_TIMER, TimerTick::Surface(SurfaceTick::TrayBlink)),
         (CLOCK_TIMER, TimerTick::Clock),
         (SHELL_RENEWAL_RETRY_TIMER, TimerTick::ShellRenewalRetry),
         (TOPOLOGY_SETTLE_TIMER, TimerTick::TopologySettled),

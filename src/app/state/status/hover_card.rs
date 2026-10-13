@@ -1,19 +1,22 @@
 //! The hover card on the UI thread: one never-activated, click-through
 //! window shared by every element that carries a card (the clock, the
-//! status cluster, the Notifications element, Hexway's indicators). The
-//! pointer's moves over a bar feed the card's timing; a press, Start, a menu,
-//! a status panel or a drag sends it away. It stands 8 DIP off the bar,
-//! centred on its element, held inside the work area, on the element's
-//! screen at that screen's DPI. A card whose words change while it shows
-//! may grow, never shrink. Its surface moves to a rebuilt render device
-//! with every other surface.
+//! status cluster, the Notifications element, Hexway's indicators, the
+//! tray's icons). The pointer's moves over a bar, and over the tray's open
+//! face, feed the card's timing; a press, Start, a menu, a drag or any other
+//! status panel sends it away. It stands 8 DIP off the bar, or off a face's
+//! cell over the face's other cells, centred on its element, held inside the
+//! work area, on the element's screen at that screen's DPI. A card whose
+//! words change while it shows may grow, never shrink. Once its fade has
+//! run, its window hides. Its surface moves to a rebuilt render device with
+//! every other surface.
 
 // -- Std Imports --
 use std::time::Instant;
 
 // -- Crate Imports --
 use super::super::AppState;
-use super::super::timers::HOVER_CARD_TIMER;
+use super::super::timers::surface_timers::{CARD_FADED_TIMER, HOVER_CARD_TIMER};
+use super::card_owners::CardOwner;
 use super::placement::card_placement;
 use crate::app::status::{CardStep, CardTiming, TimerAsk};
 use crate::error::Error;
@@ -29,9 +32,6 @@ const ARRIVE: Timing = Timing::new(83, Easing::Linear);
 const FADE: Timing = Timing::new(120, Easing::Accelerate);
 /// How far off the bar the panel stands.
 const OFF_BAR: f32 = 8.0;
-
-/// What a card belongs to: its bar and its element.
-type CardOwner = (WindowHandle, CardTarget);
 
 /// The card's window. Field order is drop order: the surface releases
 /// before the window is destroyed.
@@ -71,7 +71,7 @@ impl AppState {
     /// The pointer moved over, left or pressed on `bar`: the card follows.
     pub(in crate::app::state) fn follow_card_hover(&mut self, bar: WindowHandle, pressed: bool) {
         let instance = self.bars.iter().find(|instance| instance.handle == bar);
-        let step = if pressed || self.card_held_off() {
+        let step = if pressed || self.card_blockers().block(false) {
             self.status.card.timing.cancel()
         } else {
             let over = instance.and_then(|instance| instance.bar.hovered_card()).map(|(target, _)| (bar, target));
@@ -88,21 +88,25 @@ impl AppState {
         self.apply_card_step(step);
     }
 
-    /// Whether something held is up that no card may show over: Start, a
-    /// menu or the window list's surface, a status panel, a drag, or a lost
-    /// render device.
-    fn card_held_off(&self) -> bool {
-        self.start.visible
-            || self.flyout.visible
-            || self.status_flyout.visible
-            || self.render_device_lost
-            || self.bars.iter().any(|instance| instance.bar.is_dragging())
+    /// The pointer moved over, left or pressed on the tray's open face: a
+    /// hidden icon's card follows, over the face's other cells.
+    pub(in crate::app::state) fn follow_face_card_hover(&mut self, pressed: bool) {
+        let step = if pressed || self.card_blockers().block(true) {
+            self.status.card.timing.cancel()
+        } else {
+            let face = self.status_flyout.handle;
+            let over = self.tray_face_hovered().map(|(id, _)| (face, CardTarget::TrayIcon(id)));
+            let now = self.status.card.now();
+            self.status.card.timing.hover(over, now)
+        };
+        self.apply_card_step(step);
     }
 
     /// The card's timer fired.
     pub(in crate::app::state) fn on_hover_card_timer(&mut self) {
         let now = self.status.card.now();
-        let busy = self.card_held_off();
+        let on_face = self.status.card.timing.current().is_some_and(|owner| self.on_face(owner));
+        let busy = self.card_blockers().block(on_face);
         let step = self.status.card.timing.timer(now, busy);
         self.apply_card_step(step);
     }
@@ -117,9 +121,8 @@ impl AppState {
             }
         }
         if let Some(owner) = step.show.filter(|owner| !self.tray_popup_instead(owner.1)) {
-            let rect = self.bar_for(owner.0).and_then(|instance| instance.bar.hovered_card());
-            match rect.filter(|(target, _)| *target == owner.1) {
-                Some((_, rect)) => {
+            match self.card_anchor(owner) {
+                Some(rect) => {
                     self.status.card.showing = Some((owner, rect, 0.0));
                     self.draw_hover_card();
                 }
@@ -133,6 +136,9 @@ impl AppState {
 
     /// What `owner`'s card says now; `None` when it says nothing.
     fn card_content(&self, (bar, target): CardOwner) -> Option<CardContent> {
+        if self.on_face((bar, target)) {
+            return self.tray_card_content(target);
+        }
         if target != CardTarget::Clock {
             let instance = self.bars.iter().find(|instance| instance.handle == bar);
             return instance.and_then(|instance| instance.bar.card_content(target));
@@ -170,15 +176,13 @@ impl AppState {
         let measure = self.render_device.text_core().measure_context();
         let layout = content.layout(&|text, style| measure.measure_text(text, style).width, width);
         self.status.card.showing = Some((owner, anchor, layout.size.width));
-        self.place_card(owner.0, anchor, &layout);
+        self.place_card(owner, anchor, &layout);
     }
 
-    fn place_card(&mut self, bar_window: WindowHandle, anchor: LogicalRect, layout: &HoverCardLayout) {
-        let Some(bar) = self.bars.iter().find(|bar| bar.handle == bar_window) else {
+    fn place_card(&mut self, owner: CardOwner, anchor: LogicalRect, layout: &HoverCardLayout) {
+        let Some((edge, dpi, bounds, work_area, on_face)) = self.card_ground(owner) else {
             return;
         };
-        let (edge, dpi, bounds) = (bar.spec.edge, bar.dpi, bar.handle.screen_bounds());
-        let work_area = bar.handle.monitor_work_area().unwrap_or(bar.monitor_bounds);
         let scale = DpiScale::from_dots_per_inch(dpi);
         let physical = |value: f32| scale.logical_to_physical(value);
         let window_size = layout.window_size();
@@ -189,7 +193,9 @@ impl AppState {
             right: bounds.left + physical(anchor.right),
             bottom: bounds.top + physical(anchor.bottom),
         };
-        let placed = card_placement((edge, bounds, anchor_screen), size, (physical(OFF_BAR), physical(CARD_MARGIN)), work_area);
+        // A face's card stands off its cell, over the face's other cells.
+        let inner = if on_face { anchor_screen } else { bounds };
+        let placed = card_placement((edge, inner, anchor_screen), size, (physical(OFF_BAR), physical(CARD_MARGIN)), work_area);
         let style = self.settings.effective.look.start_style;
         let palette = self.settings.palette;
         let motion = self.motion_scale;
@@ -231,6 +237,16 @@ impl AppState {
         card.shown = false;
         let faded = card.surface.set_presence(Presence::FadeOut(FADE), motion).and_then(|()| card.surface.commit());
         if faded.is_err() || motion == MotionScale::Off {
+            card.window.hide();
+        } else {
+            let _ = self.host.handle().start_interval_timer(CARD_FADED_TIMER, FADE.duration);
+        }
+    }
+
+    /// The card's fade has run: its window hides, unless a card came back.
+    pub(in crate::app::state) fn on_hover_card_faded(&mut self) {
+        self.host.handle().stop_timer(CARD_FADED_TIMER);
+        if let Some(card) = self.status.card.window.as_mut().filter(|card| !card.shown) {
             card.window.hide();
         }
     }

@@ -35,6 +35,7 @@ pub(super) enum SettingsSection {
     Media,
     Personality,
     Quiet,
+    Tray,
     Clock,
     Region,
     Screens,
@@ -69,6 +70,8 @@ pub(super) fn classify_settings_section(name: &str) -> SettingsSection {
         SettingsSection::Personality
     } else if name.eq_ignore_ascii_case(SECTION_QUIET) {
         SettingsSection::Quiet
+    } else if name.eq_ignore_ascii_case(crate::config::tray::SECTION_TRAY) {
+        SettingsSection::Tray
     } else if name.eq_ignore_ascii_case(SECTION_CLOCK) {
         SettingsSection::Clock
     } else if name.eq_ignore_ascii_case(SECTION_REGION) {
@@ -118,7 +121,7 @@ mod tests {
             ("personality.mark", SettingsSection::Unknown),
             ("Quiet", SettingsSection::Quiet),
             ("quiet.x", SettingsSection::Unknown),
-            ("tray", SettingsSection::Unknown),
+            ("tray", SettingsSection::Tray),
             ("tray.x", SettingsSection::Unknown),
             ("look\u{E9}", SettingsSection::Unknown),
         ];

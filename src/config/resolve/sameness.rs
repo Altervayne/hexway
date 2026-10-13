@@ -31,6 +31,7 @@ impl EffectiveSettings {
             media,
             personality,
             quiet,
+            tray,
             motion,
             language,
             locked_keys: _,
@@ -56,6 +57,7 @@ impl EffectiveSettings {
             && *media == other.media
             && *personality == other.personality
             && *quiet == other.quiet
+            && *tray == other.tray
             && *motion == other.motion
             && *language == other.language
     }

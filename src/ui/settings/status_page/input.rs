@@ -78,6 +78,7 @@ impl SettingsView {
                     keys: vec![SettingKey::WorldZone(slot), SettingKey::WorldLabel(slot)],
                 })
             }
+            RowId::WorldCities => self.add_world_city(line),
             RowId::OnTheBar => self.on_the_bar(line, action),
             RowId::HiddenPlayers => self.show_player_again(line),
             RowId::TrayIcons => match self.model.calendar.tray.get(line) {

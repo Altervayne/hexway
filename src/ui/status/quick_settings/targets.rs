@@ -25,7 +25,7 @@ impl QuickSettingsPanel {
         if self.feed.strip == RadioStrip::KeepOff {
             targets.push(Target::KeepOff);
         }
-        targets.extend([Target::Mute, Target::Volume]);
+        targets.extend([Target::Quiet, Target::Focus, Target::Mute, Target::Volume]);
         if self.feed.mixer != MixerFeed::Off {
             targets.push(Target::Mixer);
         }
@@ -81,6 +81,8 @@ impl QuickSettingsPanel {
             Target::Tile(name) => tile(name),
             Target::WifiList => tile(RadioName::WiFi),
             Target::KeepOff => geometry.strip,
+            Target::Quiet => Some(geometry.calm[0]),
+            Target::Focus => Some(geometry.calm[1]),
             Target::Mute | Target::Volume | Target::Mixer => Some(geometry.volume),
             Target::SessionMute(_) | Target::SessionVolume(_) => geometry.mixer.map(|(viewport, _)| viewport),
             Target::Output => Some(geometry.output),
@@ -117,6 +119,9 @@ impl QuickSettingsPanel {
             if Geometry::strip_button(strip, self.keep_off_width).contains(point) {
                 return Some(Target::KeepOff);
             }
+        }
+        if let Some(index) = geometry.calm.iter().position(|tile| tile.contains(point)) {
+            return Some([Target::Quiet, Target::Focus][index]);
         }
         if geometry.mute().contains(point) {
             return Some(Target::Mute);

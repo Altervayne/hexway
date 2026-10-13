@@ -54,6 +54,8 @@ pub(super) struct Runs {
     pub(super) dialog_open: Rc<Cell<bool>>,
     pub(super) picked: PickSlot,
     pub(super) picked_path: PathPickSlot,
+    /// The window a watch line's Switch to brings forward.
+    pub(super) switch_to: Option<isize>,
     pub(super) chip: ChipInstance,
 }
 
@@ -75,6 +77,7 @@ impl Runs {
             dialog_open: Rc::new(Cell::new(false)),
             picked: Rc::new(RefCell::new(None)),
             picked_path: Rc::new(RefCell::new(None)),
+            switch_to: None,
             chip: ChipInstance::new(render_device, monitors)?,
         })
     }

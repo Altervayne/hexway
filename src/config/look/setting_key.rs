@@ -102,11 +102,13 @@ pub enum SettingKey {
     /// Quiet mode while presenting, and its shortcut.
     QuietPresenting,
     QuietHotkey,
+    /// The shortcut to the tray's keyboard panel.
+    TrayHotkey,
 }
 
 impl SettingKey {
     /// Every key, for the locks `config.ini` sets.
-    pub const ALL: [SettingKey; 61] = [
+    pub const ALL: [SettingKey; 62] = [
         SettingKey::Preset,
         SettingKey::Form,
         SettingKey::BarStyle,
@@ -168,6 +170,7 @@ impl SettingKey {
         SettingKey::QuickIndicatorApps,
         SettingKey::QuietPresenting,
         SettingKey::QuietHotkey,
+        SettingKey::TrayHotkey,
     ];
 
     /// The section the key lives in.
@@ -209,6 +212,7 @@ impl SettingKey {
             | SettingKey::QuickBluetoothGuard
             | SettingKey::QuickIndicatorApps => SECTION_QUICK_SETTINGS,
             SettingKey::QuietPresenting | SettingKey::QuietHotkey => SECTION_QUIET,
+            SettingKey::TrayHotkey => crate::config::tray::SECTION_TRAY,
             SettingKey::MediaTitles | SettingKey::MediaLinger | SettingKey::MediaHidden => SECTION_MEDIA,
             SettingKey::LivingMark | SettingKey::CalmOnSaver | SettingKey::StartupReveal => SECTION_PERSONALITY,
             _ => SECTION_LOOK,
@@ -274,6 +278,7 @@ impl SettingKey {
             SettingKey::QuickIndicatorApps => KEY_INDICATOR_APPS,
             SettingKey::QuietPresenting => KEY_PRESENTING,
             SettingKey::QuietHotkey => KEY_QUIET_HOTKEY,
+            SettingKey::TrayHotkey => crate::config::tray::KEY_TRAY_HOTKEY,
         }
     }
 }

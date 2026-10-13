@@ -3,15 +3,17 @@
 //! icons on the bar too and the focus on the first. It shows the main bar's
 //! folded icons first, then the hidden ones, follows every hand-over while
 //! it is open, and marks every balloon seen as it opens, so the chevron's
-//! dot goes. A gesture on an icon closes it and goes to the icon's app.
+//! dot goes. A gesture on an icon closes it and goes to the icon's app, as
+//! Start's result for an icon does.
 
 // -- Crate Imports --
 use super::super::AppState;
 use super::super::status::StatusKind;
 use crate::platform::{ForeignWindow, Key, KeyEvent, MouseButton, MouseEvent, PhysicalPoint, WindowHandle};
-use crate::render::{DpiScale, LogicalPoint};
+use crate::render::{DpiScale, LogicalPoint, LogicalRect};
 use crate::tray::TrayGesture;
-use crate::ui::{PanelOutcome, StartAnchor, StatusPanel, TrayCellShown, TrayPanel};
+use crate::ui::copy::tray_icon_name;
+use crate::ui::{CardContent, CardTarget, PanelOutcome, StartAnchor, StatusPanel, TrayCellShown, TrayPanel};
 
 impl AppState {
     /// Whether the hidden icons' face is open.
@@ -30,6 +32,13 @@ impl AppState {
         let mut hidden = shown.on_bar[..folded].to_vec();
         hidden.extend(shown.hidden);
         (shown.on_bar, hidden)
+    }
+
+    /// Each tray icon's id and its tooltip's first line, the bar's first:
+    /// Start finds them by it.
+    pub(in crate::app::state) fn tray_icon_names(&self) -> Vec<(u64, String)> {
+        let (shown, _, _) = self.tray_shown();
+        shown.on_bar.iter().chain(&shown.hidden).map(|cell| (cell.id, tray_icon_name(&cell.tip))).collect()
     }
 
     /// Open the face from the chevron of `bar`, or from the keyboard.
@@ -63,6 +72,21 @@ impl AppState {
         self.open_tray_panel(handle, anchor, return_to, (false, true));
     }
 
+    /// The icon the pointer is over on the open face, and its cell in the
+    /// face's DIPs.
+    pub(in crate::app::state) fn tray_face_hovered(&self) -> Option<(u64, LogicalRect)> {
+        match self.status_flyout.panel.as_ref() {
+            Some(StatusPanel::Tray(panel)) if self.tray_panel_open() => panel.hovered_icon(),
+            _ => None,
+        }
+    }
+
+    /// A tray element's card, as the main bar words it: a hidden icon's too.
+    pub(in crate::app::state) fn tray_card_content(&self, target: CardTarget) -> Option<CardContent> {
+        let bar = self.bars.get(self.tray_bar()?)?;
+        bar.bar.card_content(target)
+    }
+
     /// Close the face when it is open.
     pub(super) fn close_tray_panel(&mut self) {
         if self.tray_panel_open() {
@@ -76,9 +100,12 @@ impl AppState {
             return;
         }
         let cells = self.tray_face_cells();
-        let ink = self.tray_bar().and_then(|index| self.bars.get(index)).map_or(0, |bar| bar.bar.tray_shown().ink);
+        let bar = self.tray_bar().and_then(|index| self.bars.get(index));
+        let (ink, folded) = bar.map_or((0, 0), |bar| (bar.bar.tray_shown().ink, bar.bar.tray_folded()));
+        let (shown, _, _) = self.tray_shown();
+        let marker = self.drop_markers(&shown).1.map(|at| folded.min(shown.on_bar.len()) + at);
         let changed = match self.status_flyout.panel.as_mut() {
-            Some(StatusPanel::Tray(panel)) => panel.set_cells(cells, ink),
+            Some(StatusPanel::Tray(panel)) => panel.set_cells(cells, ink) | panel.set_drop_at(marker),
             _ => false,
         };
         if changed {
@@ -138,6 +165,15 @@ impl AppState {
             KeyEvent::Pressed { key: Key::F10, modifiers, .. } if modifiers.shift => Some(panel.on_menu_key()),
             _ => None,
         }
+    }
+
+    /// Start's result for the tray icon `id`: Start goes, then the icon's
+    /// app hears the keyboard's select at the tray, with the foreground.
+    pub(in crate::app::state) fn select_tray_icon_from_start(&mut self, id: u64) {
+        if self.start.visible {
+            self.hide_start_now();
+        }
+        self.on_tray_face_gesture(id, TrayGesture::KeySelect);
     }
 
     /// The face asked for a gesture on the icon `id`.

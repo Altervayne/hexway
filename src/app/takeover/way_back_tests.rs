@@ -1,6 +1,7 @@
 //! The take and every way back, on hands that only record: the record is
-//! written before any Windows setting changes, a
-//! take that cannot record changes nothing, a give-back shows the taskbar
+//! written before any Windows setting changes, a take that cannot record
+//! changes nothing, the bands settle once the taskbar is hidden and before
+//! Hexway's tray is first, a give-back shows the taskbar
 //! first, lets the tray go, and puts auto-hide back last, checked and tried
 //! once more, and only a checked give-back records the release, with the end
 //! each way back names. A record nobody gave back is settled the same way.
@@ -65,6 +66,9 @@ impl ShellHands for Recorder {
     fn taskbar_hidden(&mut self) -> bool {
         self.hidden
     }
+    fn settle_bands(&mut self) {
+        self.steps.push("bands".to_owned());
+    }
     fn take_tray(&mut self) -> bool {
         self.steps.push("take tray".to_owned());
         self.tray_takes
@@ -96,11 +100,23 @@ fn steps(hands: &Recorder) -> Vec<&str> {
 fn a_take_records_before_it_changes_anything() {
     let mut hands = Recorder::default();
     let hold = take_over(&mut hands, (14212, 99), 1_000).expect("taken");
-    assert_eq!(steps(&hands), ["read", "hold 2 3", "set 3", "hide", "take tray"]);
+    assert_eq!(steps(&hands), ["read", "hold 2 3", "set 3", "hide", "bands", "take tray"]);
     assert_eq!(hold, Hold { owner_id: 14212, owner_started: 99, before: 2, applied: 2 | AUTO_HIDE, taken_at: 1_000 });
     let mut already = Recorder { state: Some(3), ..Recorder::default() };
     take_over(&mut already, (1, 1), 0).expect("taken");
     assert_eq!(already.steps[1], "hold 3 3", "auto-hide already on is put back on");
+}
+
+#[test]
+fn a_take_settles_the_bands_once_the_taskbar_is_hidden_and_before_the_tray_is_first() {
+    let mut hands = Recorder::default();
+    take_over(&mut hands, (1, 1), 0).expect("taken");
+    let at = |step: &str| hands.steps.iter().position(|taken| taken == step).expect(step);
+    assert!(at("set 3") < at("bands") && at("hide") < at("bands"), "after auto-hide and the hide");
+    assert!(at("bands") < at("take tray"), "while the shell's appbar calls still reach Explorer");
+    let mut not_hidden = Recorder { taskbars: false, ..Recorder::default() };
+    assert_eq!(take_over(&mut not_hidden, (1, 1), 0), Err(TakeRefusal::NotHidden));
+    assert!(!steps(&not_hidden).contains(&"bands"), "a take that hides nothing settles no band");
 }
 
 #[test]
@@ -130,7 +146,7 @@ fn a_take_whose_tray_is_not_taken_gives_everything_back() {
     assert_eq!(take_over(&mut hands, (1, 1), 0), Err(TakeRefusal::NoTray));
     assert_eq!(
         steps(&hands),
-        ["read", "hold 2 3", "set 3", "hide", "take tray", "show", "tray", "set 2", "read", "release Clean"]
+        ["read", "hold 2 3", "set 3", "hide", "bands", "take tray", "show", "tray", "set 2", "read", "release Clean"]
     );
     assert!(!hands.hidden && hands.state == Some(2), "no taskbar is left hidden with no tray");
 }

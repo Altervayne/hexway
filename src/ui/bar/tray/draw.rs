@@ -4,7 +4,8 @@
 //! An icon cell draws its app's picture as decoded for the bar's screen, one
 //! pixel to one pixel; a picture still on its way leaves the cell empty, and
 //! an icon with no picture that reads shows a hollow hexagon. The bar draws
-//! the plates; a click hands up the cell.
+//! the plates; a click hands up the cell. An icon lifted for a drag draws on
+//! its own held plate, in the drag window.
 
 // -- Std Imports --
 use std::cell::RefCell;
@@ -100,13 +101,68 @@ impl Widget for TrayCell {
             let dot = unread_dot(icon, look.spec.edge, context.dpi_scale().device_pixel());
             context.fill_shape(&Shape::RoundedRect { bounds: dot, radius: 2.0 }, Fill::Solid(look.palette.accent))?;
         }
-        Ok(())
+        let horizontal = look.spec.edge.is_horizontal();
+        draw_drop_marker(context, look.palette, frame.bounds, horizontal, (self.slot, shown.on_bar.len(), shown.drop_at))
     }
 
     fn on_click(&self) -> WidgetAction {
         let shown = self.shown.borrow();
         shown.on_bar.get(self.slot).map_or(WidgetAction::None, |cell| WidgetAction::TrayIcon(cell.id))
     }
+}
+
+/// A tray icon lifted for a drag, filling its window: its plate held, and
+/// its picture, by its serial and the ink a dark one is re-inked to, or the
+/// hollow hexagon of one that never read.
+pub fn draw_lifted_tray_icon(
+    context: &mut RenderContext<'_>,
+    palette: &crate::render::theme::Palette,
+    style: crate::config::BarStyle,
+    picture: Option<(u64, u32)>,
+) -> Result<(), RenderError> {
+    let size = context.bar_size();
+    let bounds = LogicalRect { left: 0.0, top: 0.0, right: size.width, bottom: size.height };
+    let plate = match style {
+        crate::config::BarStyle::Premium => Shape::RoundedRect { bounds, radius: 6.0 },
+        crate::config::BarStyle::Console => Shape::Chamfer { bounds, cut: 4.0 },
+    };
+    context.fill_shape(&plate, Fill::Solid(palette.surface_control))?;
+    match picture {
+        Some((serial, ink)) => {
+            let pixels = context.dpi_scale().logical_to_physical(TRAY_ICON).max(1) as u32;
+            context.draw_image(tray_picture_key(serial, pixels, ink), bounds, 1.0)?;
+        }
+        None => draw_unreadable(context, centred_box(bounds, TRAY_ICON), palette.text_tertiary)?,
+    }
+    Ok(())
+}
+
+/// The line where a dragged icon would land, at the leading edge of the
+/// cell at `slot` of `count`, or the trailing edge of the last, when `drop_at`
+/// names it: across the bar on a horizontal one, along it on a side one.
+pub(in crate::ui) fn draw_drop_marker(
+    context: &mut RenderContext<'_>,
+    palette: &crate::render::theme::Palette,
+    cell: LogicalRect,
+    horizontal: bool,
+    (slot, count, drop_at): (usize, usize, Option<usize>),
+) -> Result<(), RenderError> {
+    let edge = match drop_at {
+        Some(at) if at == slot => Some(true),
+        Some(at) if at == count && slot + 1 == count => Some(false),
+        _ => None,
+    };
+    let Some(leading) = edge else {
+        return Ok(());
+    };
+    let (width, inset) = (2.0, 6.0);
+    let marker = match (horizontal, leading) {
+        (true, true) => LogicalRect { left: cell.left - width / 2.0, right: cell.left + width / 2.0, top: cell.top + inset, bottom: cell.bottom - inset },
+        (true, false) => LogicalRect { left: cell.right - width / 2.0, right: cell.right + width / 2.0, top: cell.top + inset, bottom: cell.bottom - inset },
+        (false, true) => LogicalRect { top: cell.top - width / 2.0, bottom: cell.top + width / 2.0, left: cell.left + inset, right: cell.right - inset },
+        (false, false) => LogicalRect { top: cell.bottom - width / 2.0, bottom: cell.bottom + width / 2.0, left: cell.left + inset, right: cell.right - inset },
+    };
+    context.fill_rect(marker, palette.accent)
 }
 
 /// The hollow hexagon of a picture that never read, centred in `icon`.

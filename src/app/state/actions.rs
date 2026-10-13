@@ -91,6 +91,11 @@ impl AppState {
                 self.request_launch("Run", LaunchRequest::open(RUN_DIALOG_TARGET));
             }
             QuickAction::TrayIcons => self.open_tray_panel_by_keyboard(),
+            QuickAction::TrayIcon(id) => self.select_tray_icon_from_start(id),
+            QuickAction::QuietMode => self.toggle_quiet(),
+            QuickAction::FocusSession => self.toggle_focus(),
+            QuickAction::ReplaceTaskbar => self.open_taskbar_flow(),
+            QuickAction::BringBackTaskbar => self.bring_taskbar_back(crate::app::takeover::WayBack::TurnedOff),
             QuickAction::ClipboardHistory => self.open_panel(SystemPanel::ClipboardHistory),
             QuickAction::EmojiPanel => self.open_panel(SystemPanel::Emoji),
         }

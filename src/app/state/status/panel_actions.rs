@@ -53,6 +53,8 @@ impl AppState {
             PanelAction::GoToPlayer(token) => self.go_to_player(token),
             PanelAction::ToggleRadio(name) => self.toggle_radio(name),
             PanelAction::KeepBluetoothOff => self.keep_bluetooth_off(),
+            PanelAction::ToggleQuiet => self.toggle_quiet(),
+            PanelAction::ToggleFocus => self.toggle_focus(),
             PanelAction::OpenWindowsPage(page) => {
                 let page = windows_page(page);
                 self.request_launch(page, LaunchRequest::open(page));

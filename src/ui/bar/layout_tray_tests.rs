@@ -133,7 +133,7 @@ fn a_picture_is_asked_for_at_the_exact_device_size_of_every_scale() {
     let look = spec(DockEdge::Bottom, BarForm::Docked, BarStyle::Premium, 48.0, BarWidth::Slim);
     let mut bar = super::Bar::new(look, crate::locale::Catalog::english());
     let cell = crate::ui::bar::TrayCellShown { id: 1, picture: Some(9), ..Default::default() };
-    bar.set_tray(crate::ui::bar::TrayShown { on_bar: vec![cell], hidden: Vec::new(), ink: 0xE8E6E2 });
+    bar.set_tray(crate::ui::bar::TrayShown { on_bar: vec![cell], hidden: Vec::new(), ink: 0xE8E6E2, drop_at: None });
     for (dpi, pixels) in [(96, 16), (120, 20), (144, 24), (192, 32)] {
         let wanted = bar.wanted_tray_pictures(DpiScale::from_dots_per_inch(dpi));
         assert_eq!(wanted.len(), 1);

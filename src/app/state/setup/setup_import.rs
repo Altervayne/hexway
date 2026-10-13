@@ -138,6 +138,7 @@ impl AppState {
             lines.extend(plan.runs.iter().map(|run| ask_line_of(run, catalog, &app_name)));
         }
         lines.extend(left_out_lines(plan, catalog));
+        lines.push(catalog.text(copy::IMPORT_TAKEOVER).to_owned());
         let replace = shown.mode == ImportMode::ReplacePages;
         let removes = if replace {
             removed_counts(plan, catalog)

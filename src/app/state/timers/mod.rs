@@ -3,6 +3,9 @@
 //! window it fired on and then by its id. A one-shot timer is stopped by the work
 //! its tick runs, so a tick dropped while a handler is on the stack fires again.
 
+// Submodules.
+pub(super) mod surface_timers;
+
 // -- Std Imports --
 use std::time::Duration;
 
@@ -110,10 +113,8 @@ pub(super) const WATCH_TIMER: TimerId = TimerId(32);
 pub(super) const CALENDAR_RETRY_TIMER: TimerId = TimerId(33);
 /// The one-shot end of a wheel gesture, then of the volume popup's stay.
 pub(super) const VOLUME_CHIP_TIMER: TimerId = TimerId(34);
-/// The one-shot end of the hover card's rest, then of its stay.
-pub(super) const HOVER_CARD_TIMER: TimerId = TimerId(35);
-/// The end of a tray icon's blink: a slot its app hid closes after it.
-pub(super) const TRAY_BLINK_TIMER: TimerId = TimerId(36);
+/// The one-shot look at the bars' bands after Explorer's taskbar changed.
+pub(super) const BAND_CHECK_TIMER: TimerId = TimerId(43);
 
 // #################
 // # Timer routing #
@@ -190,10 +191,10 @@ pub(super) enum TimerTick {
     CalendarRetry,
     /// A wheel gesture ended, or the volume popup has had its time.
     VolumeChip,
-    /// The hover card's rest or stay ended.
-    HoverCard,
-    /// A tray icon its app hid has been gone long enough to close its slot.
-    TrayBlink,
+    /// A look at the bars' bands after Explorer's taskbar changed is due.
+    BandCheck,
+    /// A timer of the hover card's or the tray's own surfaces.
+    Surface(surface_timers::SurfaceTick),
     /// No timer of ours: an unknown id or a tick on another window; ignored.
     Unrecognized,
 }
@@ -239,8 +240,7 @@ pub(super) fn route_timer_tick(fired_on_host: bool, timer: TimerId) -> TimerTick
         WATCH_TIMER => TimerTick::Watch,
         CALENDAR_RETRY_TIMER => TimerTick::CalendarRetry,
         VOLUME_CHIP_TIMER => TimerTick::VolumeChip,
-        HOVER_CARD_TIMER => TimerTick::HoverCard,
-        TRAY_BLINK_TIMER => TimerTick::TrayBlink,
-        _ => TimerTick::Unrecognized,
+        BAND_CHECK_TIMER => TimerTick::BandCheck,
+        other => surface_timers::surface_tick(other).map_or(TimerTick::Unrecognized, TimerTick::Surface),
     }
 }

@@ -23,14 +23,14 @@ pub(super) const TRAY_CLASS: PCWSTR = w!("Shell_TrayWnd");
 /// Explorer's own tray window, remembered once found, so a look costs no
 /// process query while it lives.
 #[derive(Default)]
-pub(super) struct ExplorerTray {
+pub(in crate::platform) struct ExplorerTray {
     known: Option<isize>,
 }
 
 impl ExplorerTray {
     /// Explorer's tray window by its handle bits, found again when the one
     /// known is gone.
-    pub(super) fn find(&mut self) -> Option<isize> {
+    pub(in crate::platform) fn find(&mut self) -> Option<isize> {
         if let Some(bits) = self.known {
             // SAFETY: asks whether a handle names a window; any value is safe.
             if unsafe { IsWindow(Some(HWND(bits as *mut core::ffi::c_void))) }.as_bool() {

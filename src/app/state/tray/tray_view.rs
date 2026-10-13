@@ -9,7 +9,7 @@ use super::super::AppState;
 use crate::config::{AppIconTarget, TrayIdentity, TraySlot, tray_record_for};
 use crate::platform::{ScreenRectangle, TrayIconCopy, resolved_program};
 use crate::render::{DpiScale, LogicalRect};
-use crate::tray::{LiveIcon, LiveIconKey, PlaceFacts, RectBook, TrayPicture, arrange, windows_promotes};
+use crate::tray::{LiveIcon, LiveIconKey, PlaceFacts, RectBook, TrayPicture, arrange, balloon_unread, windows_promotes};
 use crate::ui::{TrayCellShown, TrayLine, TrayShown};
 
 /// A live icon's id while it lives: FNV-1a over its key, the same for the
@@ -78,11 +78,13 @@ impl AppState {
         let cell = |index: &usize| self.tray_cell(&live.icons[*index]);
         let ink = self.settings.palette.text_primary;
         let packed = |channel: f32| u32::from((channel * 255.0).round().clamp(0.0, 255.0) as u8);
-        let shown = TrayShown {
+        let mut shown = TrayShown {
             on_bar: arranged.bar.iter().map(cell).collect(),
             hidden: arranged.hidden.iter().map(cell).collect(),
             ink: (packed(ink.red) << 16) | (packed(ink.green) << 8) | packed(ink.blue),
+            drop_at: None,
         };
+        shown.drop_at = self.drop_markers(&shown).0;
         (shown, arranged.bar, arranged.hidden)
     }
 
@@ -93,7 +95,9 @@ impl AppState {
             id,
             picture: readable.then_some(icon.picture_serial),
             tip: icon.tip.clone(),
-            unread: icon.balloon.as_ref().is_some_and(|balloon| balloon.serial > self.tray.seen_balloon),
+            unread: icon.balloon.as_ref().is_some_and(|balloon| {
+                balloon_unread(balloon.serial, self.tray.seen_balloon, self.tray.balloons.answered())
+            }),
             refused: self.tray.refused.contains(&id),
             blank: icon.hidden,
         }

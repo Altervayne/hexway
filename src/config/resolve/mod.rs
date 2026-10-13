@@ -110,6 +110,8 @@ pub struct EffectiveSettings {
     pub personality: EffectivePersonality,
     /// Quiet mode while presenting, and its shortcut.
     pub quiet: EffectiveQuiet,
+    /// The shortcut to the tray's keyboard panel.
+    pub tray: crate::config::tray::EffectiveTray,
     /// How much Hexway animates.
     pub motion: MotionSetting,
     /// The language Hexway shows.
@@ -242,6 +244,7 @@ pub fn resolve_with(
             media: EffectiveMedia::layered(&config_look.media, &settings_look.media),
             personality: EffectivePersonality::layered(&config_look.personality, &settings_look.personality),
             quiet: EffectiveQuiet::layered(&config_look.quiet, &settings_look.quiet),
+            tray: crate::config::tray::EffectiveTray::layered(&config_look.tray, &settings_look.tray),
             locked_keys: SettingKey::ALL
                 .into_iter()
                 .filter(|key| config_look.sets(*key))

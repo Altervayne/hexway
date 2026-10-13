@@ -47,6 +47,7 @@ impl SettingsView {
             RowId::CalendarFiles => self.draw_calendar_files(context, palette, bounds)?,
             RowId::WorldClocks => self.draw_world_clocks(context, palette, bounds)?,
             RowId::WorldPlace => self.draw_place_field(context, palette, bounds, disabled)?,
+            RowId::WorldCities => self.draw_world_cities(context, palette, bounds, disabled)?,
             RowId::OnTheBar => self.draw_on_the_bar(context, palette, bounds, disabled)?,
             RowId::HiddenPlayers => self.draw_hidden_players(context, palette, bounds, disabled)?,
             RowId::TrayIcons => self.draw_tray_icons(context, palette, bounds, disabled)?,

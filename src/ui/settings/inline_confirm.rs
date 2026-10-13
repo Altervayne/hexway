@@ -2,7 +2,8 @@
 //! everything, the handover, a replacing import, and quitting Hexway. It
 //! replaces the row's button with the question and two buttons, the one that
 //! acts in the critical colour; it accepts only an input that began after it
-//! armed. Quitting also says a running routine stops.
+//! armed. Quitting also says a running routine stops, and that the Windows
+//! taskbar comes back while Hexway holds its place.
 
 // -- Crate Imports --
 use super::SettingsView;
@@ -11,6 +12,7 @@ use super::model::SettingsModel;
 use super::row_controls::RowButton;
 use super::rows::RowId;
 use super::target::Target;
+use super::taskbar_page::replaces;
 use crate::locale::Catalog;
 use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, LogicalRect, RenderContext, TextAlignment, TextStyle};
@@ -80,11 +82,14 @@ pub(in crate::ui) fn question_of<'catalog>(
             text(copy::DELETE_COMMAND_QUESTION),
             catalog.text(copy::DELETE_VERB),
         ),
-        RowId::Quit if model.routine_running => (
-            text(copy::CONFIRM_QUIT_ROUTINE_RUNNING),
-            catalog.text(copy::QUIT_VERB),
-        ),
-        _ => (text(copy::CONFIRM_QUIT), catalog.text(copy::QUIT_VERB)),
+        _ => {
+            let question = text(if model.routine_running { copy::CONFIRM_QUIT_ROUTINE_RUNNING } else { copy::CONFIRM_QUIT });
+            let question = match replaces(model) {
+                true => catalog.fill(copy::THEN, [&question, catalog.text(copy::QUIT_TASKBAR_BACK)]),
+                false => question,
+            };
+            (question, catalog.text(copy::QUIT_VERB))
+        }
     }
 }
 

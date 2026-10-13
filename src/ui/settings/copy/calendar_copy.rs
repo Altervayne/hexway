@@ -61,6 +61,14 @@ pub const WORLD_PLACE: RowCopy = copy(
     TextKey::new("settings.row.world_place.help"),
     TextKey::new("settings.row.world_place.keywords"),
 );
+pub const WORLD_CITIES: RowCopy = copy(
+    GROUP_WORLD_CLOCKS,
+    TextKey::new("settings.row.world_cities.label"),
+    TextKey::new("settings.row.world_cities.help"),
+    TextKey::new("settings.row.world_cities.keywords"),
+);
+/// The cities when what the field holds names none.
+pub const WORLD_NO_CITY: TextKey = TextKey::new("settings.row.world_cities.none");
 pub const RESET_CALENDAR: RowCopy = copy(
     GROUP_RESET,
     TextKey::new("settings.row.reset_calendar.label"),

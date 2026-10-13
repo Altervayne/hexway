@@ -10,6 +10,7 @@
 
 // Submodules.
 mod calendar_panel;
+mod card_owners;
 mod connection_view;
 mod connectivity;
 mod core_audio;
@@ -52,6 +53,8 @@ pub(in crate::app) use indicators_worker::IndicatorsWorker;
 pub(in crate::app) use media_worker::MediaWorker;
 pub(in crate::app) use network_worker::NetworkWorker;
 pub(in crate::app) use sound_worker::SoundWorker;
+pub(super) use placement::banner_placement;
+pub(super) use quiet_side::now_utc;
 pub(super) use status_side::StatusSide;
 
 // -- Crate Imports --
@@ -160,6 +163,7 @@ impl AppState {
         if !self.status_flyout.visible {
             return;
         }
+        self.drop_hover_card();
         let instance = &mut self.status_flyout;
         instance.visible = false;
         instance.toggle.closed();

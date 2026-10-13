@@ -1,6 +1,7 @@
 //! The words of the Tray page, reached from the Bar page: the way there and
 //! back, and the icons Hexway holds now, each with the move that puts it on
-//! the bar or among the hidden icons.
+//! the bar or among the hidden icons; and the Keyboard page's shortcut to
+//! the tray's keyboard panel.
 
 // -- Crate Imports --
 use super::row_copy::{RowCopy, copy};
@@ -30,3 +31,12 @@ pub const TRAY_ICONS: RowCopy = copy(
     TextKey::new("settings.row.tray_icons.help"),
     TextKey::new("settings.row.tray_icons.keywords"),
 );
+
+pub const TRAY_HOTKEY_STEP: TextKey = TextKey::new("settings.row.tray_hotkey.step");
+pub const TRAY_HOTKEY: RowCopy = copy(
+    TextKey::new("settings.group.hexway_hotkeys"),
+    TextKey::new("settings.row.tray_hotkey.label"),
+    TextKey::new("settings.row.tray_hotkey.help"),
+    TextKey::new("settings.row.tray_hotkey.keywords"),
+)
+.with_step(TRAY_HOTKEY_STEP);

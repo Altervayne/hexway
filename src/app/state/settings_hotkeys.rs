@@ -146,6 +146,7 @@ impl AppState {
             HotkeyTarget::Start => self.settings.effective.start_hotkey,
             HotkeyTarget::PutBack => self.settings.effective.hives.put_back_hotkey,
             HotkeyTarget::Quiet => self.settings.effective.quiet.hotkey,
+            HotkeyTarget::Tray => self.settings.effective.tray.hotkey,
             HotkeyTarget::Hive(id) => self
                 .hive_named(id)
                 .map_or(HotkeySetting::Off, |hive| hive.hotkey),
@@ -173,6 +174,9 @@ impl AppState {
         if self.settings.effective.quiet.hotkey == held {
             return Some(HotkeyTarget::Quiet);
         }
+        if self.settings.effective.tray.hotkey == held {
+            return Some(HotkeyTarget::Tray);
+        }
         let store = self.settings.session.store();
         let hive = store
             .hives()
@@ -198,6 +202,7 @@ impl AppState {
                 .effective
                 .is_locked(SettingKey::HivePutBackHotkey),
             HotkeyTarget::Quiet => self.settings.effective.is_locked(SettingKey::QuietHotkey),
+            HotkeyTarget::Tray => self.settings.effective.is_locked(SettingKey::TrayHotkey),
             HotkeyTarget::Hive(_) | HotkeyTarget::Routine(_) => false,
         }
     }
@@ -222,6 +227,7 @@ impl AppState {
             HotkeyTarget::Start => phrase.with_copy("hotkey", copy::START_HOTKEY_STEP),
             HotkeyTarget::PutBack => phrase.with_copy("hotkey", copy::PUT_BACK_STEP),
             HotkeyTarget::Quiet => phrase.with_copy("hotkey", copy::QUIET_HOTKEY_STEP),
+            HotkeyTarget::Tray => phrase.with_copy("hotkey", copy::TRAY_HOTKEY_STEP),
             HotkeyTarget::Hive(_) | HotkeyTarget::Routine(_) => {
                 phrase.with("hotkey", self.hive_name(target))
             }

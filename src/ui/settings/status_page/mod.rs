@@ -3,6 +3,7 @@
 //! another or remove it; the next event on the bar; the world clocks and the
 //! field that adds one, by a city's name or a time zone; the status
 //! cluster's icons, naming the network and the guard on Bluetooth off; the
+//! cities the field can add, browsed and narrowed by what it holds; the
 //! volume's gestures, the media controls and the players kept off the bar;
 //! the mark showing status, calm on energy saver and the startup reveal; and
 //! the order of the bar's end on the main screen, whose lists every change
@@ -11,6 +12,7 @@
 
 // Submodules.
 mod bar_order_draw;
+mod cities;
 mod draw;
 mod input;
 mod places;
@@ -48,6 +50,7 @@ pub(in crate::ui) const CALENDAR: &[RowSpec] = &[
     ),
     row(RowId::WorldClocks, copy::WORLD_CLOCKS, None, Control::Status),
     row(RowId::WorldPlace, copy::WORLD_PLACE, None, Control::Status),
+    row(RowId::WorldCities, copy::WORLD_CITIES, None, Control::Status),
     row(
         RowId::ResetPage(Page::Calendar),
         copy::RESET_CALENDAR,
@@ -208,6 +211,7 @@ pub(in crate::ui) fn status_lines(model: &super::SettingsModel, id: RowId) -> Op
         }
         RowId::WorldClocks => model.settings.world_clocks.iter().flatten().count().max(1),
         RowId::WorldPlace => 1,
+        RowId::WorldCities => crate::ui::copy::PLACES.len(),
         RowId::OnTheBar => ORDERED.len(),
         RowId::HiddenPlayers => model.settings.media.hidden_apps.len().max(1),
         RowId::TrayIcons => model.calendar.tray.len().max(1),
@@ -228,10 +232,10 @@ pub(in crate::ui) fn status_control_size(
         return None;
     }
     let lines = status_lines(model, spec.id)?;
-    let height = if spec.id == RowId::WorldPlace {
-        crate::ui::controls::FIELD_HEIGHT
-    } else {
-        lines as f32 * LINE
+    let height = match spec.id {
+        RowId::WorldPlace => crate::ui::controls::FIELD_HEIGHT,
+        RowId::WorldCities => cities::cities_height(),
+        _ => lines as f32 * LINE,
     };
     Some(super::control_size::ControlSize {
         width: room,

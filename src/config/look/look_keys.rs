@@ -111,6 +111,8 @@ pub struct LookLayer {
     pub personality: PersonalityLayer,
     /// Quiet mode while presenting, and its shortcut.
     pub quiet: QuietLayer,
+    /// The shortcut to the tray's keyboard panel.
+    pub tray: crate::config::tray::TrayLayer,
     /// How much Hexway animates.
     pub motion: Option<MotionSetting>,
     /// Whether the clock shows seconds.
@@ -170,6 +172,7 @@ impl LookLayer {
             SettingKey::QuickIndicatorApps => self.quick_settings.indicator_apps.is_some(),
             SettingKey::QuietPresenting => self.quiet.presenting.is_some(),
             SettingKey::QuietHotkey => self.quiet.hotkey.is_some(),
+            SettingKey::TrayHotkey => self.tray.hotkey.is_some(),
             SettingKey::LivingMark => self.personality.living_mark.is_some(),
             SettingKey::CalmOnSaver => self.personality.calm_on_saver.is_some(),
             SettingKey::StartupReveal => self.personality.startup_reveal.is_some(),

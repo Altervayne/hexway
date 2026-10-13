@@ -45,6 +45,17 @@ impl AppState {
         self.refresh_settings_window();
     }
 
+    /// Start's "Replace the Windows taskbar": the settings page, its flow
+    /// unfolded as the switch unfolds it, unless a lock or a hold says
+    /// otherwise. Nothing is hidden from a search result.
+    pub(in crate::app::state) fn open_taskbar_flow(&mut self) {
+        if !self.takeover.phase.holds() && !self.takeover_barred() {
+            self.takeover.flow_open = true;
+        }
+        self.open_settings_on(crate::ui::Page::Taskbar);
+        self.refresh_settings_window();
+    }
+
     /// The person asked, from the run chip, to hide the Windows taskbar again.
     pub(in crate::app::state) fn hide_taskbar_again(&mut self) {
         if self.replace_taskbar(Some(false)) {
@@ -162,7 +173,9 @@ impl AppState {
         if !back.put_back {
             eprintln!("hexway: the Windows taskbar's auto-hide could not be put back");
             self.say_taskbar_line(copy::TASKBAR_NOT_PUT_BACK, None);
-        } else if matches!(way, WayBack::TurnedOff | WayBack::TrialRanOut | WayBack::ResetAll) {
+        } else if way == WayBack::ResetAll {
+            self.announce_in_settings(Phrase::new(copy::RESET_ALL_TASKBAR_BACK), None);
+        } else if matches!(way, WayBack::TurnedOff | WayBack::TrialRanOut) {
             self.announce_in_settings(Phrase::new(copy::TASKBAR_BACK_LINE), None);
         } else if matches!(way, WayBack::TrayLost | WayBack::Panic) {
             self.say_taskbar_line(copy::TASKBAR_FAILED, Some(LineOffer::RetryTaskbar));

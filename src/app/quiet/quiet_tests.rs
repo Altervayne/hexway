@@ -194,3 +194,17 @@ fn a_record_from_the_future_reads_as_off() {
     let started = QuietRecord { focus: Some((NOW - 60, NOW + LONGEST_FOCUS - 60)), ..QuietRecord::default() };
     assert!(QuietState::from_record(&started, NOW).focus_on(NOW), "a session under way within its bounds");
 }
+
+#[test]
+fn each_switch_shows_its_own_calm_apart_from_the_other() {
+    let mut state = QuietState::from_record(&QuietRecord::default(), NOW);
+    assert_eq!(state.apart(NOW, false), (Calm::Off, Calm::Off));
+    assert_eq!(state.apart(NOW, true), (Calm::Presenting, Calm::Off), "presenting shows on Quiet mode's switch");
+    state.start_focus(25, NOW);
+    let focus = Calm::Focus { started: NOW, until: NOW + 1500 };
+    assert_eq!(state.apart(NOW, false), (Calm::Off, focus), "Focus never lights Quiet mode's switch");
+    state.quiet_for(QuietChoice::UntilOff, NOW, &FixedOffset(0));
+    assert_eq!(state.apart(NOW, true), (Calm::Quiet(QuietUntil::ByHand), focus), "both, each its own");
+    assert_eq!(state.calm(NOW, true), focus, "while the bar shows Focus over Quiet mode");
+    assert_eq!(state.apart(NOW + 1500, false), (Calm::Quiet(QuietUntil::ByHand), Calm::Off), "the session ended");
+}

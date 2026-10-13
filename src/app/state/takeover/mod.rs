@@ -4,13 +4,16 @@
 //! the choice. While Hexway holds it, the taskbar is hidden again whenever
 //! Explorer shows it, until Explorer fights every hide for 10 s, and the
 //! status net keeps the tray, quick settings, the clock and the bell on a
-//! bar. Turning it off, quitting, a close from outside, the session ending,
+//! bar. Meanwhile Windows' auto-hide is Hexway's: a change to it is not
+//! kept, and the setting recorded before the take is what comes back.
+//! Turning it off, quitting, a close from outside, the session ending,
 //! Reset all, a panic on any thread and a tray that stops give it back, each
 //! through the one owner of the hold; a start puts back a hold nobody gave
 //! back and never hides it again by itself after that. The app state is the
 //! hands the steps run on.
 
 // Submodules.
+mod takeover_bands;
 mod takeover_chip;
 mod takeover_flow;
 mod takeover_start;
@@ -22,7 +25,7 @@ use std::time::{Duration, Instant};
 // -- Crate Imports --
 use super::AppState;
 use super::screens::NoticeWindow;
-use crate::app::takeover::{BandFollow, HELD, Held, RehideWatch, RestoreGuard, ShellHands, TakeoverPhase, unix_now};
+use crate::app::takeover::{BandCheck, BandFollow, HELD, Held, RehideWatch, RestoreGuard, ShellHands, TakeoverPhase, unix_now};
 use crate::config::{Hold, LastEnd, RecordWriteError, RestoreFile, SetAside};
 use crate::platform::{
     TaskbarShowWatch, hide_windows_taskbars, set_taskbar_state, show_windows_taskbars, taskbar_state,
@@ -48,6 +51,8 @@ pub(super) struct TakeoverSide {
     /// how their bands settle after it.
     pub(super) redocked_at: Option<Duration>,
     pub(super) band: BandFollow,
+    /// The looks at the bands after the taskbar's last change.
+    pub(super) band_check: BandCheck,
     /// The trial's chip on the main bar.
     pub(super) chip: Option<NoticeWindow>,
     /// The last hold ended without Hexway giving the taskbar back.
@@ -71,6 +76,7 @@ impl Default for TakeoverSide {
             rehide: RehideWatch::default(),
             redocked_at: None,
             band: BandFollow::default(),
+            band_check: BandCheck::default(),
             chip: None,
             unclean: false,
             origin: Instant::now(),
@@ -105,6 +111,10 @@ impl ShellHands for AppState {
 
     fn taskbar_hidden(&mut self) -> bool {
         windows_taskbar_hidden()
+    }
+
+    fn settle_bands(&mut self) {
+        self.renegotiate_bands();
     }
 
     fn take_tray(&mut self) -> bool {

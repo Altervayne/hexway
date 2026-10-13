@@ -47,6 +47,7 @@ mod start_menu_copy;
 mod target;
 mod tile_face;
 mod tiles;
+mod tray_results;
 mod window_results;
 
 // -- Std Imports --

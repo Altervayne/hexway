@@ -1,7 +1,7 @@
 //! The shell's glyphs, on the set's 20-unit canvas: the Notifications
 //! element's bell and the slash Quiet mode and Focus cross it with, and
 //! Hexway's indicators for the microphone, the camera and the location in
-//! use. The microphone's capsule squares off on console, as the set's
+//! use; and the warning and error marks on a balloon's banner. The microphone's capsule squares off on console, as the set's
 //! rounded corners do; the location pin's dot is filled.
 
 // -- Crate Imports --
@@ -39,6 +39,30 @@ pub(in crate::ui) const BELL: Glyph = glyph(&[
 
 /// The slash across the bell while Quiet mode or Focus is on.
 pub(in crate::ui) const BELL_SLASH: Glyph = glyph(&[Move(3.0, 3.0), Line(17.0, 17.0)]);
+
+/// A balloon's warning: a triangle with its stroke and point.
+pub(in crate::ui) const BALLOON_WARNING: Glyph = glyph(&[
+    Move(10.0, 3.0),
+    Line(18.0, 17.0),
+    Line(2.0, 17.0),
+    Close,
+    Move(10.0, 8.0),
+    Line(10.0, 12.0),
+    Move(10.0, 14.5),
+    Line(10.0, 15.0),
+]);
+
+/// A balloon's error: a circle with its stroke and point.
+pub(in crate::ui) const BALLOON_ERROR: Glyph = glyph(&[
+    Move(3.0, 10.0),
+    arc(17.0, 10.0, 7.0),
+    arc(3.0, 10.0, 7.0),
+    Close,
+    Move(10.0, 6.0),
+    Line(10.0, 11.0),
+    Move(10.0, 13.5),
+    Line(10.0, 14.0),
+]);
 
 /// The microphone's stand under either capsule.
 const MICROPHONE_STAND: [GlyphStep; 4] = [

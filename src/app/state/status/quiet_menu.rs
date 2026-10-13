@@ -3,7 +3,8 @@
 //! "Start a focus session..." shows 25, 50 and 90 minutes, or ends the one
 //! under way; "Notification settings" opens Windows' own page. Each level
 //! has a Back row. Every act is the person's, so it is kept in `state.ini`
-//! at once; Quiet mode's shortcut turns it on for an hour, or off.
+//! at once; Quiet mode's shortcut turns it on for an hour, or off, and
+//! Start's focus result starts the length chosen last, or ends it.
 
 // -- Crate Imports --
 use super::super::AppState;
@@ -132,6 +133,20 @@ impl AppState {
             state.quiet_off();
         } else {
             state.quiet_for(QuietChoice::Hour, now, WindowsZones.local().as_ref());
+        }
+        self.after_quiet_act();
+    }
+
+    /// Start's focus result: a session of the length chosen last, or the end
+    /// of the one under way.
+    pub(in crate::app::state) fn toggle_focus(&mut self) {
+        let now = now_utc();
+        let state = &mut self.status.quiet.state;
+        if state.focus_on(now) {
+            state.end_focus();
+        } else {
+            let minutes = state.focus_minutes();
+            state.start_focus(minutes, now);
         }
         self.after_quiet_act();
     }

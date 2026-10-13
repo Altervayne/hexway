@@ -36,6 +36,7 @@ const HELD_BY_START: TemplateKey<1> = TemplateKey::new("settings.hotkey.held_by_
 const HELD_BY_PUT_BACK: TemplateKey<1> =
     TemplateKey::new("settings.hotkey.held_by_put_back", ["chord"]);
 const HELD_BY_QUIET: TemplateKey<1> = TemplateKey::new("settings.hotkey.held_by_quiet", ["chord"]);
+const HELD_BY_TRAY: TemplateKey<1> = TemplateKey::new("settings.hotkey.held_by_tray", ["chord"]);
 const HELD_BY_HIVE: TemplateKey<2> =
     TemplateKey::new("settings.hotkey.held_by_hive", ["chord", "hive"]);
 const HELD_BY_ROUTINE: TemplateKey<2> =
@@ -48,6 +49,7 @@ pub fn held_by(owner: &HotkeyTarget, chord: HotkeyChord, hive_name: &str) -> Phr
         HotkeyTarget::Start => Phrase::new(HELD_BY_START),
         HotkeyTarget::PutBack => Phrase::new(HELD_BY_PUT_BACK),
         HotkeyTarget::Quiet => Phrase::new(HELD_BY_QUIET),
+        HotkeyTarget::Tray => Phrase::new(HELD_BY_TRAY),
         HotkeyTarget::Hive(_) => Phrase::new(HELD_BY_HIVE).with("hive", hive_name),
         HotkeyTarget::Routine(_) => Phrase::new(HELD_BY_ROUTINE).with("routine", hive_name),
     }

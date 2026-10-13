@@ -1,5 +1,5 @@
-//! Hover previews of a bar's windows, and a pinned app's name tip where the
-//! button does not draw it. A preview comes up 400 ms after the pointer rests
+//! Hover previews of a bar's windows; a pinned app with no window says its
+//! name on the hover card instead. A preview comes up 400 ms after the pointer rests
 //! on a button; once one is up, moving to another swaps it at once; it goes
 //! 300 ms after the pointer has left both the buttons and the preview, judged
 //! when that time is up, since the bar's leave and the preview's enter can
@@ -78,13 +78,12 @@ impl AppState {
         }
         let instance = self.bars.iter().find(|instance| instance.handle == bar);
         let dragging = instance.is_some_and(|instance| instance.bar.is_dragging());
-        let titles_drawn = instance.is_some_and(|instance| instance.bar.titles_drawn());
         let over = match hovered {
             Some(WindowButtonHit::Slot(key)) if self.hive_of_key(key).is_some() => Some(key),
             Some(WindowButtonHit::Slot(_)) if !self.settings.effective.window_list.previews => None,
             Some(WindowButtonHit::Slot(key)) => self
                 .slot_on(bar, key)
-                .filter(|slot| !slot.windows.is_empty() || (slot.pin.is_some() && !titles_drawn))
+                .filter(|slot| !slot.windows.is_empty())
                 .map(|slot| slot.key),
             _ => None,
         };

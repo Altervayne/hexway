@@ -259,6 +259,7 @@ fn singleton_operations(
                 let holder = match key {
                     SettingKey::StartHotkey => ChordHolder::Start,
                     SettingKey::QuietHotkey => ChordHolder::Quiet,
+                    SettingKey::TrayHotkey => ChordHolder::Tray,
                     _ => ChordHolder::PutBack,
                 };
                 chords.take(holder, &value, &mut plan.left_out)

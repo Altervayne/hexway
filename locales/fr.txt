@@ -2452,7 +2452,7 @@ kept = Hexway est votre barre des tâches. Pour retrouver la barre des tâches W
 back = La barre des tâches Windows est revenue.
 change_hidden = La barre des tâches Windows est masquée sur tous les écrans uniquement tant que Hexway fonctionne. Quand Hexway se ferme, ou quand son propre code échoue, elle revient.
 change_ended = Si Hexway est arrêté depuis le Gestionnaire des tâches, plante brutalement ou ne répond plus, elle revient au prochain lancement de Hexway, ou désactivez "Masquer automatiquement la barre des tâches" dans les Paramètres Windows, ou lancez explorer.exe depuis le Gestionnaire des tâches.
-change_auto_hide = Tant que Hexway fonctionne, l'option Windows "Masquer automatiquement la barre des tâches" est activée. Hexway la remet comme avant quand il s'arrête.
+change_auto_hide = Tant que Hexway remplace la barre des tâches Windows, l'option Windows "Masquer automatiquement la barre des tâches" appartient à Hexway : elle reste activée, et un changement n'est pas conservé. Votre propre réglage revient quand Hexway s'arrête.
 change_tray = Les icônes de la zone de notification passent sur la barre Hexway.
 change_start = Le menu Démarrer de Windows, la recherche et les notifications restent, et la touche Windows ouvre toujours le menu Démarrer de Windows.
 change_missing = Absents de la barre Hexway : les widgets, la vue des tâches et la zone de recherche. Leurs raccourcis fonctionnent toujours. Pour retirer un périphérique en toute sécurité, faites un clic droit sur le lecteur dans l'Explorateur de fichiers, puis Éjecter.
@@ -2524,3 +2524,58 @@ taskbar_page = Barre des tâches Windows...
 
 [settings.screen]
 pop_out_taskbar_slot = Windows garde la place cachée de ce bord pour sa propre barre des tâches masquée : la barre Hexway reste visible ici.
+
+[action]
+quiet_on = Activer le mode discret
+quiet_off = Désactiver le mode discret
+focus_start = Démarrer une session de concentration
+focus_end = Terminer la session de concentration
+replace_taskbar = Remplacer la barre des tâches Windows
+bring_back_taskbar = Retrouver la barre des tâches Windows
+
+[taskbar]
+quit = La barre des tâches Windows revient.
+import = Le remplacement de la barre des tâches Windows se règle sur chaque PC : une importation ne l'active jamais.
+back_reset_all = La barre des tâches Windows est revenue. Annuler rétablit vos paramètres, pas ceci : activez Remplacer la barre des tâches Windows pour la masquer à nouveau.
+
+[settings.row]
+taskbar_later.label = La barre des tâches Windows
+taskbar_later.help = Plus tard, Hexway peut remplacer la barre des tâches Windows : Paramètres > Barre des tâches Windows.
+taskbar_later.keywords = remplacer barre des tâches windows plus tard
+
+[settings.setup_file]
+holder_tray = Icônes de la zone de notification
+
+[settings.hotkey]
+held_by_tray = {chord} ouvre déjà les icônes de la zone de notification.
+
+[settings.row]
+tray_hotkey.label = Raccourci des icônes de la zone de notification
+tray_hotkey.help = Ouvre les icônes de la zone de notification dans un panneau utilisable au clavier, tant que Hexway tient la zone de notification. Win+B reste à Windows.
+tray_hotkey.keywords = icônes zone de notification raccourci clavier
+tray_hotkey.step = raccourci des icônes de la zone de notification
+
+[run_chip]
+switch_to = Basculer
+
+[watch]
+gone = Cette fenêtre a été fermée.
+
+[settings.row]
+world_cities.label = Villes
+world_cities.help = Cliquez sur une ville pour l'ajouter. Saisir dans le champ ci-dessus réduit la liste, en anglais ou en français.
+world_cities.keywords = villes liste parcourir horloge mondiale lieu
+world_cities.none = Aucune ville de la liste ne correspond. Entrée l'essaie comme fuseau horaire.
+
+[shell]
+calm_until = Jusqu'à {time}
+calm_until_off = Jusqu'à désactivation
+calm_presenting = En présentation
+calm_focus_left = Encore {minutes} min
+
+[tray]
+balloon_now = maintenant
+
+[start.results]
+tray = Icônes de la zone de notification
+kind_tray_icon = Icône de la zone de notification

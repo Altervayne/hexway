@@ -1,7 +1,7 @@
 //! What the query finds, as the lines Results draws: an answer card first when
 //! the query is a question, then the matching apps (every tile Start holds),
-//! the matching quick commands and routines, and the matching actions, each
-//! ranked as `match_rank` says.
+//! the matching quick commands and routines, the matching actions, and the
+//! tray's icons last, each ranked as `match_rank` says.
 
 // -- Crate Imports --
 use super::Start;
@@ -17,6 +17,7 @@ use super::start_copy::{
     HINT_RUN, HINT_SWITCH, KIND_ACTION, KIND_APP, KIND_LAUNCHER, UNREADABLE_STEP,
 };
 use super::tiles::{TileGlyph, tile_glyph};
+use super::tray_results::{is_tray_icon, tray_lines};
 use super::window_results::window_entries;
 use crate::config::{StartItem, StartLayout, StartTile, TileTarget};
 use crate::locale::{Catalog, TextKey, folded_needle};
@@ -180,7 +181,7 @@ pub(super) fn find(query: &str, searched: &Searched<'_>) -> Vec<ResultLine> {
         lines.push(ResultLine::Header(header));
         lines.extend(found_commands.into_iter().map(ResultLine::Entry));
     }
-    let action_entries = actions.iter().map(|action| Entry {
+    let action_entries = actions.iter().filter(|action| !is_tray_icon(action)).map(|action| Entry {
         title: action.label.clone(),
         subtitle: catalog.text(KIND_ACTION).to_owned(),
         hint: HINT_RUN,
@@ -196,6 +197,7 @@ pub(super) fn find(query: &str, searched: &Searched<'_>) -> Vec<ResultLine> {
         lines.push(ResultLine::Header(HEADER_ACTIONS));
         lines.extend(found_actions.into_iter().map(ResultLine::Entry));
     }
+    lines.extend(tray_lines(actions, &needle, recent, catalog));
     lines
 }
 

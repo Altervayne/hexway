@@ -160,7 +160,8 @@ impl AppState {
             | RunChipAction::Undo
             | RunChipAction::KeepOff
             | RunChipAction::RetryBluetooth
-            | RunChipAction::HideTaskbar => return,
+            | RunChipAction::HideTaskbar
+            | RunChipAction::SwitchTo => return,
         };
         let effects = self.runs.runner.on_answer(answer, Instant::now());
         self.after_runner_input(effects);

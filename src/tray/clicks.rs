@@ -6,7 +6,9 @@
 //! `lParam`; older icons are told their id in `wParam` and the event in
 //! `lParam`. A click is delivered on release, so a drag or a slip off the
 //! icon runs nothing; the caller decides that. Only a click lets the app take
-//! the foreground, so its menu holds the keyboard; a hover never does.
+//! the foreground, so its menu holds the keyboard; a hover never does. When
+//! Hexway shows an app's balloon itself, the app hears it shown, clicked or
+//! timed out, as Explorer would tell it.
 
 /// The window messages a gesture is spelled in.
 const WM_CONTEXTMENU: u32 = 0x007B;
@@ -21,6 +23,9 @@ const WM_MBUTTONUP: u32 = 0x0208;
 /// The tray's own notifications, from `WM_USER`.
 const NIN_SELECT: u32 = 0x0400;
 const NIN_KEYSELECT: u32 = 0x0401;
+const NIN_BALLOONSHOW: u32 = 0x0402;
+const NIN_BALLOONTIMEOUT: u32 = 0x0404;
+const NIN_BALLOONUSERCLICK: u32 = 0x0405;
 const NIN_POPUPOPEN: u32 = 0x0406;
 const NIN_POPUPCLOSE: u32 = 0x0407;
 
@@ -44,13 +49,25 @@ pub(crate) enum TrayGesture {
     /// then left.
     PopupOpen,
     PopupClose,
+    /// Hexway showed the icon's balloon on its own banner; the person
+    /// clicked the banner; the banner ran out or was closed.
+    BalloonShown,
+    BalloonClicked,
+    BalloonTimedOut,
 }
 
 impl TrayGesture {
     /// Whether the app may take the foreground for it: every click and key,
-    /// never a hover or a popup.
+    /// never a hover, a popup or a balloon coming and going.
     pub(crate) fn grants_foreground(self) -> bool {
-        !matches!(self, TrayGesture::Hover | TrayGesture::PopupOpen | TrayGesture::PopupClose)
+        !matches!(
+            self,
+            TrayGesture::Hover
+                | TrayGesture::PopupOpen
+                | TrayGesture::PopupClose
+                | TrayGesture::BalloonShown
+                | TrayGesture::BalloonTimedOut
+        )
     }
 }
 
@@ -80,6 +97,9 @@ pub(crate) fn callback_posts(version: u32, uid: u32, gesture: TrayGesture, ancho
         TrayGesture::PopupOpen if version == 4 => &[NIN_POPUPOPEN],
         TrayGesture::PopupClose if version == 4 => &[NIN_POPUPCLOSE],
         TrayGesture::PopupOpen | TrayGesture::PopupClose => &[],
+        TrayGesture::BalloonShown => &[NIN_BALLOONSHOW],
+        TrayGesture::BalloonClicked => &[NIN_BALLOONUSERCLICK],
+        TrayGesture::BalloonTimedOut => &[NIN_BALLOONTIMEOUT],
     };
     events.iter().map(|event| encode(version, uid, *event, anchor)).collect()
 }
@@ -169,6 +189,18 @@ mod tests {
         for gesture in [TrayGesture::Hover, TrayGesture::PopupOpen, TrayGesture::PopupClose] {
             assert!(!gesture.grants_foreground(), "{gesture:?}");
         }
+    }
+
+    #[test]
+    fn a_banner_s_app_hears_it_shown_clicked_and_timed_out_and_only_the_click_grants_the_foreground() {
+        let modern = |gesture| read_modern(callback_posts(4, 6, gesture, (0, 0))[0]);
+        assert_eq!(modern(TrayGesture::BalloonShown).0, 0x402);
+        assert_eq!(modern(TrayGesture::BalloonClicked), (0x405, 6, 0, 0));
+        assert_eq!(modern(TrayGesture::BalloonTimedOut).0, 0x404);
+        let legacy = callback_posts(0, 6, TrayGesture::BalloonClicked, (0, 0));
+        assert_eq!(legacy, [CallbackPost { wparam: 6, lparam: 0x405 }], "every version hears its balloon");
+        assert!(TrayGesture::BalloonClicked.grants_foreground());
+        assert!(!TrayGesture::BalloonShown.grants_foreground() && !TrayGesture::BalloonTimedOut.grants_foreground());
     }
 
     #[test]

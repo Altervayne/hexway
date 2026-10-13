@@ -84,6 +84,17 @@ impl AppState {
         }
     }
 
+    /// Make every popped-out bar's edge line again, on a rebuilt render
+    /// device: the old windows go, and each line shows again where it did.
+    pub(in crate::app::state) fn remake_edge_lines(&mut self) {
+        for index in 0..self.bars.len() {
+            if let Some(pop) = self.bars[index].pop.as_mut() {
+                pop.overlay = None;
+            }
+            self.show_edge_line(index);
+        }
+    }
+
     /// Draw the hidden bar's line on its edge: the rule and the corridor
     /// unless the bar leaves nothing, and a bead per app that wants
     /// attention; on an islands bar, under the hidden islands alone.

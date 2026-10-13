@@ -6,6 +6,7 @@
 //! `--restore-shell`.
 
 // Submodules.
+mod band_check;
 mod band_follow;
 mod commands;
 mod process_hands;
@@ -16,6 +17,7 @@ mod way_back;
 #[cfg(test)]
 mod way_back_tests;
 
+pub(in crate::app) use band_check::{BandCheck, BandLook, band_matches};
 pub(in crate::app) use band_follow::{BandFollow, BandStep};
 pub use commands::{LaunchMode, launch_mode, restore_shell};
 pub(in crate::app) use commands::this_installation;

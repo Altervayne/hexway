@@ -6,12 +6,13 @@
 use windows::Win32::Foundation::{HWND, RECT};
 use windows::Win32::UI::Shell::{
     ABE_BOTTOM, ABE_LEFT, ABE_RIGHT, ABE_TOP, ABM_NEW, ABM_QUERYPOS, ABM_REMOVE, ABM_SETPOS,
-    APPBARDATA, SHAppBarMessage,
+    APPBARDATA,
 };
 use windows::Win32::UI::WindowsAndMessaging::{SWP_NOACTIVATE, SWP_NOZORDER, SetWindowPos};
 
 // -- Crate Imports --
 use super::appbar::AppbarPlacement;
+use super::appbar_direct::appbar_message;
 use super::monitor::ScreenRectangle;
 use super::reserved_messages::APPBAR_CALLBACK_MESSAGE;
 use super::window::WindowHandle;
@@ -38,7 +39,7 @@ pub(super) enum RepositionMode {
 
 /// Run the query/set/move negotiation that reserves space and positions the
 /// window, returning the reserved rectangle. `placement` is a copy: no borrow of
-/// the window state is held across `SHAppBarMessage` or `SetWindowPos`, since
+/// the window state is held across an appbar message or `SetWindowPos`, since
 /// both can dispatch nested messages that borrow the same state.
 pub(super) fn reposition_appbar(
     window: HWND,
@@ -55,11 +56,8 @@ pub(super) fn reposition_appbar(
         ..Default::default()
     };
 
-    // SAFETY: a valid APPBARDATA. ABM_QUERYPOS adjusts `rc` to avoid other
-    // appbars.
-    unsafe {
-        SHAppBarMessage(ABM_QUERYPOS, &mut data);
-    }
+    // ABM_QUERYPOS adjusts `rc` to avoid other appbars.
+    appbar_message(ABM_QUERYPOS, &mut data);
     let candidate = granted_candidate(screen_rectangle_from(data.rc), placement.edge, thickness);
     let window_rectangle = WindowHandle::from_raw(window).screen_bounds();
     if mode == RepositionMode::IfChanged
@@ -69,10 +67,7 @@ pub(super) fn reposition_appbar(
     }
 
     data.rc = rect_from(candidate);
-    // SAFETY: a valid APPBARDATA; ABM_SETPOS commits the space.
-    unsafe {
-        SHAppBarMessage(ABM_SETPOS, &mut data);
-    }
+    appbar_message(ABM_SETPOS, &mut data);
     let reserved = screen_rectangle_from(data.rc);
     if let Some(stored) = window_state_mut(window).and_then(|state| state.appbar.as_mut()) {
         stored.granted = Some(reserved);
@@ -132,8 +127,7 @@ pub(super) fn register_appbar(window: HWND) -> bool {
         uCallbackMessage: APPBAR_CALLBACK_MESSAGE,
         ..Default::default()
     };
-    // SAFETY: `data` names this window and the callback message.
-    unsafe { SHAppBarMessage(ABM_NEW, &mut data) != 0 }
+    appbar_message(ABM_NEW, &mut data) != 0
 }
 
 /// Remove `window`'s appbar registration, releasing its space (`ABM_REMOVE`).
@@ -143,10 +137,7 @@ pub(super) fn unregister_appbar(window: HWND) {
         hWnd: window,
         ..Default::default()
     };
-    // SAFETY: `data` is a correctly sized APPBARDATA naming this window.
-    unsafe {
-        SHAppBarMessage(ABM_REMOVE, &mut data);
-    }
+    appbar_message(ABM_REMOVE, &mut data);
 }
 
 fn edge_to_appbar_edge(edge: DockEdge) -> u32 {

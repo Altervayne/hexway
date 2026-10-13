@@ -126,3 +126,18 @@ pub const TASKBAR_NOT_PUT_BACK: TextKey = TextKey::new("taskbar.not_put_back");
 pub const TASKBAR_UNREADABLE: TextKey = TextKey::new("taskbar.unreadable");
 pub const STATUS_NET_REFUSED: TextKey = TextKey::new("taskbar.status_net");
 pub const NET_STATUS_SHOWED: TemplateKey<1> = TemplateKey::new("taskbar.net_showed", ["number"]);
+
+// The takeover's words on other pages.
+/// After Quit Hexway's question while Hexway holds the taskbar's place.
+pub const QUIT_TASKBAR_BACK: TextKey = TextKey::new("taskbar.quit");
+/// Get started's way to the page, after the way back.
+pub const TASKBAR_LATER: RowCopy = copy(
+    TextKey::new("settings.group.way_back"),
+    TextKey::new("settings.row.taskbar_later.label"),
+    TextKey::new("settings.row.taskbar_later.help"),
+    TextKey::new("settings.row.taskbar_later.keywords"),
+);
+/// An import's preview: the takeover never travels.
+pub const IMPORT_TAKEOVER: TextKey = TextKey::new("taskbar.import");
+/// Reset all gave the Windows taskbar back: its Undo does not hide it again.
+pub const RESET_ALL_TASKBAR_BACK: TextKey = TextKey::new("taskbar.back_reset_all");

@@ -1,8 +1,8 @@
 //! The shortcuts a setup file brings, screened as the capture box screens a
 //! chord pressed: one that does not read, that Windows keeps, or that would
 //! take a shortcut apps rely on (Ctrl+C, a bare F5) is left out. One another
-//! of Hexway's shortcuts holds (Start's, Put windows back, Quiet mode's, a
-//! hive's or a routine's) is left out too, never taken from its owner; nor
+//! of Hexway's shortcuts holds (Start's, Put windows back, Quiet mode's, the
+//! tray's, a hive's or a routine's) is left out too, never taken from its owner; nor
 //! may two that the file brings share a chord. Each left out is listed with
 //! whose it was.
 
@@ -10,14 +10,15 @@
 use super::import::LeftOut;
 use crate::config::start::{HotkeyChord, HotkeySetting};
 
-/// Whose a shortcut is: Start's, Put windows back, Quiet mode's, or a
-/// hive's or a routine's, by its id and the name it shows (empty for a
-/// routine with none).
+/// Whose a shortcut is: Start's, Put windows back, Quiet mode's, the
+/// tray's, or a hive's or a routine's, by its id and the name it shows
+/// (empty for a routine with none).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ChordHolder {
     Start,
     PutBack,
     Quiet,
+    Tray,
     Hive { id: String, name: String },
     Routine { id: String, name: String },
 }
@@ -145,5 +146,26 @@ mod tests {
         assert_eq!(screen.take(ChordHolder::Quiet, "ctrl+alt+f8", &mut left_out), Some("ctrl+alt+f8".to_owned()));
         assert_eq!(screen.take(ChordHolder::PutBack, "ctrl+alt+f8", &mut left_out), None, "Quiet mode holds it now");
         assert_eq!(left_out.len(), 3);
+    }
+
+    #[test]
+    fn the_tray_s_shortcut_is_screened_against_every_holder_and_holds_its_own() {
+        let chord = |text: &str| match crate::config::start::HotkeySetting::parse(text) {
+            Ok(crate::config::start::HotkeySetting::Chord(chord)) => chord,
+            other => panic!("{text}: {other:?}"),
+        };
+        let held = [
+            HeldChord { holder: ChordHolder::Start, chord: HotkeyChord::DEFAULT },
+            HeldChord { holder: ChordHolder::Quiet, chord: chord("ctrl+shift+q") },
+        ];
+        let mut screen = ChordScreen::new(&held);
+        let mut left_out = Vec::new();
+        assert_eq!(screen.take(ChordHolder::Tray, "ctrl+shift+space", &mut left_out), None, "Start holds it");
+        assert_eq!(screen.take(ChordHolder::Tray, "ctrl+shift+q", &mut left_out), None, "Quiet mode holds it");
+        assert_eq!(screen.take(ChordHolder::Tray, "win+b", &mut left_out), None, "Win+B stays Windows'");
+        assert_eq!(screen.take(ChordHolder::Tray, "ctrl+c", &mut left_out), None, "apps rely on it");
+        assert_eq!(screen.take(ChordHolder::Tray, "ctrl+shift+b", &mut left_out), Some("ctrl+shift+b".to_owned()));
+        assert_eq!(screen.take(ChordHolder::Quiet, "ctrl+shift+b", &mut left_out), None, "the tray holds it now");
+        assert_eq!(left_out.len(), 5);
     }
 }

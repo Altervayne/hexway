@@ -58,6 +58,8 @@ impl ShellHands for ProcessHands {
         windows_taskbar_hidden()
     }
 
+    fn settle_bands(&mut self) {}
+
     fn take_tray(&mut self) -> bool {
         false
     }

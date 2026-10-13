@@ -1,17 +1,21 @@
-//! The tray's records in `settings.ini`: `[tray_icon.<id>]`, where the
-//! person placed an icon, read, matched to the live icons and written only
-//! when the person moves one. The live tray itself is memory only.
+//! The tray in `settings.ini`: `[tray]`, the shortcut to its keyboard
+//! panel, and the records `[tray_icon.<id>]`, where the person placed an
+//! icon, read, matched to the live icons and written only when the person
+//! moves one. The live tray itself is memory only.
 
 // Submodules.
 mod guid_text;
 mod tray_edits;
 mod tray_icon;
+mod tray_keys;
 mod tray_match;
 
 pub use guid_text::parse_guid;
 pub use tray_edits::tray_move_operations;
 pub use tray_icon::{TrayIconRecord, TrayPlace, TraySlot};
 pub(in crate::config) use tray_icon::read_tray_icons;
+pub use tray_keys::{EffectiveTray, TrayLayer};
+pub(in crate::config) use tray_keys::{KEY_TRAY_HOTKEY, SECTION_TRAY, read_tray_section};
 pub use tray_match::{TrayIdentity, tray_record_for};
 
 // #########

@@ -95,6 +95,7 @@ pub(super) fn map_document(
                 read_personality_section(section, LayerSource::ConfigFile, &mut look.personality, diagnostics);
             }
             SectionClass::Quiet => read_quiet_section(section, LayerSource::ConfigFile, &mut look.quiet, diagnostics),
+            SectionClass::Tray => super::tray::read_tray_section(section, LayerSource::ConfigFile, &mut look.tray, diagnostics),
             SectionClass::Shell => shell_lock = read_shell_section(section, diagnostics),
             SectionClass::Monitoring => read_monitoring_section(
                 section,

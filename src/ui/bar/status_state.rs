@@ -40,6 +40,8 @@ pub(super) struct StatusState {
     /// for attention plays.
     pub(super) quiet: Rc<Cell<QuietShown>>,
     pub(super) indicators: Rc<RefCell<IndicatorsShown>>,
+    /// A new set of indicators that waits for the pointer.
+    pub(super) pending_indicators: Option<IndicatorsShown>,
     pub(super) attention: AttentionShown,
     /// The tray, and a change of its cells that waits for the pointer.
     pub(super) tray: Rc<RefCell<super::tray::TrayShown>>,

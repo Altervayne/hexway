@@ -26,6 +26,11 @@ pub const FOCUS_END: TextKey = TextKey::new("shell.focus_end");
 pub const NOTIFICATION_SETTINGS: TextKey = TextKey::new("shell.notification_settings");
 pub const QUIET_MODE: TextKey = TextKey::new("shell.quiet_mode");
 pub const FOCUS: TextKey = TextKey::new("shell.focus");
+/// Quiet mode's and Focus's tiles in quick settings, under their names.
+pub const CALM_UNTIL: TemplateKey<1> = TemplateKey::new("shell.calm_until", ["time"]);
+pub const CALM_UNTIL_OFF: TextKey = TextKey::new("shell.calm_until_off");
+pub const CALM_PRESENTING: TextKey = TextKey::new("shell.calm_presenting");
+pub const CALM_FOCUS_LEFT: TemplateKey<1> = TemplateKey::new("shell.calm_focus_left", ["minutes"]);
 pub const QUIET_FOR_HALF_HOUR: TextKey = TextKey::new("shell.quiet_half_hour");
 pub const QUIET_FOR_HOUR: TextKey = TextKey::new("shell.quiet_hour");
 pub const QUIET_UNTIL_TOMORROW: TemplateKey<1> = TemplateKey::new("shell.quiet_tomorrow", ["time"]);

@@ -1,7 +1,7 @@
 //! Where the quick settings panel's rows sit, in the panel's own DIPs, top
 //! to bottom: the media row while a session exists, the radio tiles while
 //! Windows lists a radio, the strip under them while it has something to
-//! say, the volume row, the mixer's rows while it is open (four at most in
+//! say, Quiet mode's and Focus's tiles, the volume row, the mixer's rows while it is open (four at most in
 //! view, the rest scrolled), the output row, the network row, energy saver
 //! (with a battery) and the power mode, the rows to Airplane mode, Do not
 //! disturb and Night light, and the footer. Nothing here is sized by the
@@ -56,6 +56,8 @@ pub(super) struct Geometry {
     pub(super) media: Option<LogicalRect>,
     pub(super) tiles: [Option<LogicalRect>; 2],
     pub(super) strip: Option<LogicalRect>,
+    /// Quiet mode's tile and Focus's, always there.
+    pub(super) calm: [LogicalRect; 2],
     pub(super) volume: LogicalRect,
     /// The mixer's viewport and how many rows it holds in view.
     pub(super) mixer: Option<(LogicalRect, usize)>,
@@ -104,6 +106,10 @@ impl Geometry {
             top += height + SECTION_GAP;
             strip
         });
+        let calm = std::array::from_fn(|index| {
+            rect(CONTENT_LEFT + index as f32 * (TILE_WIDTH + TILE_GAP), top + 4.0, TILE_WIDTH, TILE_HEIGHT)
+        });
+        top += TILE_HEIGHT + SECTION_GAP;
         let volume = rect(0.0, top, WIDTH, ROW);
         top += ROW;
         let mixer = mixer_rows.map(|rows| {
@@ -130,6 +136,7 @@ impl Geometry {
             media,
             tiles,
             strip,
+            calm,
             volume,
             mixer,
             output,
@@ -166,6 +173,7 @@ impl Geometry {
             media: self.media.map(lift),
             tiles: self.tiles.map(|tile| tile.map(lift)),
             strip: self.strip.map(lift),
+            calm: self.calm.map(lift),
             volume: lift(self.volume),
             mixer: self.mixer.map(|(viewport, rows)| (lift(viewport), rows)),
             output: lift(self.output),
@@ -295,9 +303,23 @@ mod tests {
     #[test]
     fn the_panel_without_media_or_mixer_is_as_tall_as_its_rows_say() {
         let laptop = Sections { media: false, tiles: 2, strip: None, battery: true };
-        assert_eq!(Geometry::new(laptop, None).height, 504.0);
+        assert_eq!(Geometry::new(laptop, None).height, 584.0);
         let desktop = Sections { battery: false, ..laptop };
-        assert_eq!(Geometry::new(desktop, None).height, 456.0, "no battery: no energy saver row");
+        assert_eq!(Geometry::new(desktop, None).height, 536.0, "no battery: no energy saver row");
+    }
+
+    #[test]
+    fn quiet_mode_and_focus_tiles_sit_under_the_radios_and_over_the_volume_always() {
+        let full = Geometry::new(Sections { tiles: 2, strip: Some(40.0), ..Sections::default() }, None);
+        let [quiet, focus] = full.calm;
+        let strip = full.strip.expect("the strip");
+        assert!(strip.bottom <= quiet.top && quiet.bottom <= full.volume.top, "under the strip, over the volume");
+        assert_eq!((quiet.left, quiet.width(), quiet.height()), (16.0, TILE_WIDTH, 72.0));
+        assert_eq!((focus.left, focus.right, focus.top), (16.0 + TILE_WIDTH + 8.0, 344.0, quiet.top), "beside it");
+        let bare = Geometry::new(Sections::default(), None);
+        assert_eq!(bare.calm[0].top, 12.0, "with no radio they lead the panel");
+        let tall = Geometry::new(Sections { tiles: 2, ..Sections::default() }, None);
+        assert_eq!(tall.within(200.0, 40.0).calm[0].top, tall.calm[0].top - 40.0, "they scroll with the rows");
     }
 
     #[test]

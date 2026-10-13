@@ -170,6 +170,8 @@ pub(in crate::ui) fn action_glyph(action: QuickAction) -> &'static Glyph {
         QuickAction::EmojiPanel => &EMOJI,
         QuickAction::RecycleBin => &BIN,
         QuickAction::RunDialog => &RUN,
-        QuickAction::TrayIcons => &CHEVRON_UP,
+        QuickAction::TrayIcons | QuickAction::TrayIcon(_) => &CHEVRON_UP,
+        QuickAction::QuietMode | QuickAction::FocusSession => &super::shell_glyphs::BELL,
+        QuickAction::ReplaceTaskbar | QuickAction::BringBackTaskbar => &glyph_set::DESKTOP,
     }
 }

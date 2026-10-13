@@ -5,13 +5,15 @@
 //! menu holds the keyboard), middle its middle click; Shift with right opens
 //! Hexway's own menu for the icon instead. The pointer passing over an icon
 //! tells its app, at most every 250 ms, and entering the tray clears ghosts.
-//! A click on an icon whose app is gone does nothing but remove it.
+//! A click on an icon whose app is gone does nothing but remove it. A left
+//! press on an icon may become its drag (`tray_drag`).
 
 // -- Std Imports --
 use std::time::{Duration, Instant};
 
 // -- Crate Imports --
 use super::super::AppState;
+use super::tray_drag::on_screen;
 use super::{TrayPress, cell_id};
 use crate::platform::{MouseButton, MouseEvent, PostedRequest, WindowHandle, cursor_position, deliver_tray_gesture, double_click_time};
 use crate::render::LogicalPoint;
@@ -35,6 +37,9 @@ impl AppState {
         let position = match event {
             MouseEvent::Moved { position } | MouseEvent::Pressed { position, .. } | MouseEvent::Released { position, .. } => position,
             MouseEvent::Exited | MouseEvent::CaptureLost => {
+                if event == MouseEvent::CaptureLost {
+                    self.cancel_tray_drag();
+                }
                 self.tray.hovered = None;
                 self.close_tray_popup();
                 return false;
@@ -43,9 +48,15 @@ impl AppState {
         };
         let at = instance.surface.to_bar_local(position);
         let hit = instance.bar.tray_at(at);
+        let screen = on_screen(bar, position);
         match event {
             MouseEvent::Moved { .. } => {
+                self.move_tray_drag(screen);
                 self.follow_tray_hover(hit);
+                false
+            }
+            MouseEvent::Released { button: MouseButton::Left, .. } => {
+                self.end_tray_drag(screen);
                 false
             }
             MouseEvent::Pressed { button, .. } => {
@@ -55,6 +66,9 @@ impl AppState {
                 };
                 self.tray.press = Some(TrayPress { bar, hit, button, at });
                 if button == MouseButton::Left {
+                    if let TrayHit::Icon(id) = hit {
+                        self.begin_tray_drag(id, bar, position);
+                    }
                     return false;
                 }
                 self.follow_card_hover(bar, true);

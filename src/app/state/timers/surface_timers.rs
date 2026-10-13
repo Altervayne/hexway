@@ -1,0 +1,47 @@
+//! The host timers of the hover card and the tray's own surfaces: the
+//! card's rest and stay, then its window hiding once its fade has run; a
+//! tray icon's blink, the rest over the chevron while a tray icon is
+//! dragged, and Hexway's own balloon banners running out. They route
+//! through one tick of the app-wide table.
+
+// -- Std Imports --
+use std::time::Duration;
+
+// -- Crate Imports --
+use crate::platform::TimerId;
+
+/// The one-shot end of the hover card's rest, then of its stay.
+pub(in crate::app::state) const HOVER_CARD_TIMER: TimerId = TimerId(35);
+/// The end of a tray icon's blink: a slot its app hid closes after it.
+pub(in crate::app::state) const TRAY_BLINK_TIMER: TimerId = TimerId(36);
+/// The one-shot end of the hover card's fade: its window hides.
+pub(in crate::app::state) const CARD_FADED_TIMER: TimerId = TimerId(37);
+/// The one-shot end of a dragged tray icon's rest over the chevron.
+pub(in crate::app::state) const TRAY_DRAG_REST_TIMER: TimerId = TimerId(38);
+pub(in crate::app::state) const TRAY_DRAG_REST: Duration = Duration::from_millis(500);
+/// The one-shot end of the oldest balloon banner's time.
+pub(in crate::app::state) const BALLOON_TIMER: TimerId = TimerId(39);
+
+/// The work one of these timers asks for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::app::state) enum SurfaceTick {
+    /// The hover card's rest or stay ended.
+    HoverCard,
+    /// A tray icon its app hid has been gone long enough to close its slot.
+    TrayBlink,
+    CardFaded,
+    TrayDragRest,
+    Balloon,
+}
+
+/// The work `timer` asks for, when it is one of these.
+pub(in crate::app::state) fn surface_tick(timer: TimerId) -> Option<SurfaceTick> {
+    match timer {
+        HOVER_CARD_TIMER => Some(SurfaceTick::HoverCard),
+        TRAY_BLINK_TIMER => Some(SurfaceTick::TrayBlink),
+        CARD_FADED_TIMER => Some(SurfaceTick::CardFaded),
+        TRAY_DRAG_REST_TIMER => Some(SurfaceTick::TrayDragRest),
+        BALLOON_TIMER => Some(SurfaceTick::Balloon),
+        _ => None,
+    }
+}

@@ -75,6 +75,7 @@ impl AppState {
         self.hide_taskbars();
         self.watch_taskbar();
         self.tray_look_again();
+        self.start_band_check();
     }
 
     /// Explorer's taskbar changed under the bars: they renegotiate their
@@ -85,6 +86,7 @@ impl AppState {
         if self.takeover.band.taskbar_changed(now) == BandStep::Renegotiate {
             self.renegotiate_bands();
         }
+        self.start_band_check();
         self.tray_look_again();
     }
 
@@ -105,7 +107,7 @@ impl AppState {
 
     /// Run every bar's full negotiation with the shell again: query, set,
     /// move.
-    fn renegotiate_bands(&mut self) {
+    pub(super) fn renegotiate_bands(&mut self) {
         for index in 0..self.bars.len() {
             let (bounds, dpi) = (self.bars[index].monitor_bounds, self.bars[index].handle.dpi());
             if let Err(error) = self.bars[index].reassert_at(bounds, dpi) {

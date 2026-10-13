@@ -203,6 +203,9 @@ mod tests {
     use super::super::model::SettingsModel;
     use super::super::rows::RowId;
     use super::{TaskbarFacts, TaskbarState, replace_on, taskbar_help, taskbar_held, taskbar_row_shown};
+    use super::super::inline_confirm::question_of;
+    use super::super::pages::Page;
+    use super::super::rows::{Control, page_rows};
     use super::super::search::search_rows;
     use super::super::test_model::model;
     use crate::locale::Catalog;
@@ -288,5 +291,35 @@ mod tests {
         }
         let beside = with(TaskbarFacts::default());
         assert_eq!(taskbar_help(&beside, RowId::Welcome, english), None, "beside it, the shipped words stand");
+    }
+
+    #[test]
+    fn quitting_says_the_windows_taskbar_comes_back_only_while_hexway_holds_it() {
+        let english = Catalog::english();
+        let comes_back = "The Windows taskbar comes back.";
+        let asked = |model: &SettingsModel| question_of(model, RowId::Quit, english);
+        for beside in [TaskbarState::Beside, TaskbarState::Flow] {
+            let (question, verb) = asked(&with(TaskbarFacts { state: beside, ..TaskbarFacts::default() }));
+            assert!(!question.contains(comes_back), "{beside:?}: {question}");
+            assert_eq!(verb, "Quit Hexway");
+        }
+        for held in [TaskbarState::Kept, TaskbarState::Trial { seconds: 4, updated: false }] {
+            let (question, _) = asked(&with(TaskbarFacts { state: held, ..TaskbarFacts::default() }));
+            assert!(question.starts_with("Quit Hexway?") && question.ends_with(comes_back), "{held:?}: {question}");
+        }
+        let running = SettingsModel { routine_running: true, ..with(TaskbarFacts { state: TaskbarState::Kept, ..TaskbarFacts::default() }) };
+        let (question, _) = asked(&running);
+        assert!(question.contains("A routine is running") && question.ends_with(comes_back), "{question}");
+    }
+
+    #[test]
+    fn get_started_ends_with_a_way_to_the_windows_taskbar_page_after_the_way_back() {
+        let rows: Vec<RowId> = page_rows(Page::GetStarted).iter().map(|row| row.id).collect();
+        let at = |id| rows.iter().position(|row| *row == id).expect("on Get started");
+        assert!(at(RowId::WayBack) < at(RowId::TaskbarPage) && at(RowId::TaskbarPage) < at(RowId::FinishGetStarted));
+        let spec = page_rows(Page::GetStarted)[at(RowId::TaskbarPage)];
+        assert!(matches!(spec.control, Control::Button(_)), "a link to the page, never a switch");
+        let help = Catalog::english().text(spec.help.expect("its line"));
+        assert!(help.starts_with("Later, Hexway can take the Windows taskbar's place"), "{help}");
     }
 }

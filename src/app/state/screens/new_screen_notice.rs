@@ -95,6 +95,7 @@ impl AppState {
         if self.on_guard_chip_mouse(window, event)
             || self.on_move_bar_chip_mouse(window, event)
             || self.on_takeover_chip_mouse(window, event)
+            || self.on_banner_mouse(window, event)
         {
             return true;
         }

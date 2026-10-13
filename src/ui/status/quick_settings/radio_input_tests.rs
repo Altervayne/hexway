@@ -128,10 +128,11 @@ fn the_focus_starts_on_the_first_tile_and_the_keys_press_it() {
     panel.on_key(PanelKey::Tab { back: false });
     assert_eq!(panel.on_key(PanelKey::Space).action, Some(PanelAction::ToggleRadio(RadioName::Bluetooth)));
     let without = panel_with(Vec::new(), RadioStrip::None, false);
-    assert_eq!(without.focus, Target::Mute, "no radio: the first target");
+    assert_eq!(without.focus, Target::Quiet, "no radio: the first target, Quiet mode's tile");
     let order = panel_with(both(), RadioStrip::KeepOff, true).targets();
     let at = |target| order.iter().position(|found| *found == target).expect("listed");
-    assert!(at(Target::Tile(RadioName::Bluetooth)) < at(Target::KeepOff) && at(Target::KeepOff) < at(Target::Mute));
+    assert!(at(Target::Tile(RadioName::Bluetooth)) < at(Target::KeepOff) && at(Target::KeepOff) < at(Target::Quiet));
+    assert!(at(Target::Quiet) < at(Target::Focus) && at(Target::Focus) < at(Target::Mute));
     assert!(at(Target::Output) < at(Target::EnergySaver) && at(Target::PowerMode) < at(Target::Link(0)));
     assert_eq!(order.last(), Some(&Target::Gear));
 }

@@ -45,6 +45,8 @@ pub(super) enum HotkeyUse {
     Routine(String),
     /// Turn Quiet mode on for an hour, or off.
     Quiet,
+    /// Open the tray's icons in the panel the keyboard uses.
+    Tray,
 }
 
 /// A registered hive or put-back hotkey.

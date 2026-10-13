@@ -2,7 +2,8 @@
 //! session as one row (a click shows the media panel in its place), the
 //! Wi-Fi and Bluetooth tiles that turn their radios on and off (Wi-Fi's end
 //! opening Windows' own list), the strip under them while Bluetooth waits to
-//! be kept off or Windows refused a change, the volume with its mute, its
+//! be kept off or Windows refused a change, Hexway's own Quiet mode and Focus
+//! tiles, the volume with its mute, its
 //! slider and its number, the volume of each app one level deeper, the
 //! output device, the network with Windows' verdict and today's rates,
 //! energy saver and the power mode, Airplane mode, Do not disturb and Night
@@ -19,6 +20,7 @@ mod copy_budget_tests;
 #[cfg(test)]
 mod connection_budget_tests;
 mod draw;
+mod draw_calm;
 mod draw_connection;
 mod draw_links;
 mod geometry;
@@ -51,6 +53,9 @@ enum Target {
     /// Wi-Fi's end: Windows' own list.
     WifiList,
     KeepOff,
+    /// Quiet mode's tile and Focus's.
+    Quiet,
+    Focus,
     Mute,
     Volume,
     Mixer,

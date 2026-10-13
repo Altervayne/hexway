@@ -20,6 +20,12 @@ impl AppState {
             x: scale.physical_to_logical(position.x),
             y: scale.physical_to_logical(position.y),
         };
+        if self.tray_panel_open() && self.on_face_drag(event, &local) {
+            if self.status_flyout.visible {
+                self.place_and_draw_status();
+            }
+            return;
+        }
         if let Some(outcome) = self.tray_face_mouse(event, &local) {
             self.act_on_panel_outcome(outcome);
             return;
@@ -48,6 +54,9 @@ impl AppState {
         };
         let outcome = panel.on_pointer(pointer);
         self.act_on_panel_outcome(outcome);
+        if self.tray_panel_open() {
+            self.follow_face_card_hover(matches!(pointer, PanelPointer::Pressed(_)));
+        }
     }
 
     /// A key reached the status window.

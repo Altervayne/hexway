@@ -3,7 +3,10 @@
 //! card shows, or within 150 ms of one going, another element's card swaps
 //! in at once; a card goes 150 ms after the pointer leaves, at once on a
 //! press or while something held is open. Each step says what to show,
-//! whether to hide, and what to do with the one timer.
+//! whether to hide, and what to do with the one timer. What is held: Start,
+//! a menu, a drag, a lost render device, and a status panel, but for a card
+//! over the tray's own face, which is the only way to read a hidden icon's
+//! tip.
 
 // -- Std Imports --
 use std::time::Duration;
@@ -118,6 +121,15 @@ impl<Target: Copy + PartialEq> CardTiming<Target> {
         CardStep { show: None, hide: showing, timer: TimerAsk::Stop }
     }
 
+    /// The element the pointer rests on before its first card, or whose
+    /// card shows: the one a tick is about.
+    pub(in crate::app) fn current(&self) -> Option<Target> {
+        match self.phase {
+            Phase::Waiting(target) | Phase::Shown(target) | Phase::Leaving(target) => Some(target),
+            Phase::Idle | Phase::Gone(_) => None,
+        }
+    }
+
     /// The card showing now, if one is.
     pub(in crate::app) fn shown(&self) -> Option<Target> {
         match self.phase {
@@ -127,13 +139,37 @@ impl<Target: Copy + PartialEq> CardTiming<Target> {
     }
 }
 
+/// What is up when a card would show.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(in crate::app) struct CardBlockers {
+    pub(in crate::app) start: bool,
+    pub(in crate::app) menu: bool,
+    /// A status panel is open: `Some(true)` when it is the tray's face.
+    pub(in crate::app) panel: Option<bool>,
+    pub(in crate::app) drag: bool,
+    pub(in crate::app) device_lost: bool,
+}
+
+impl CardBlockers {
+    /// Whether no card may show for an element of a bar, or of the tray's
+    /// face when `on_face`: a face's card shows only over that open face, a
+    /// bar's never over any panel.
+    pub(in crate::app) fn block(self, on_face: bool) -> bool {
+        let panel = match self.panel {
+            None => on_face,
+            Some(tray_face) => !(on_face && tray_face),
+        };
+        self.start || self.menu || self.drag || self.device_lost || panel
+    }
+}
+
 // #########
 // # Tests #
 // #########
 
 #[cfg(test)]
 mod tests {
-    use super::{CardStep, CardTiming, FIRST_REST, HIDE_AFTER, TimerAsk};
+    use super::{CardBlockers, CardStep, CardTiming, FIRST_REST, HIDE_AFTER, TimerAsk};
     use std::time::Duration;
 
     fn at(milliseconds: u64) -> Duration {
@@ -220,5 +256,39 @@ mod tests {
         let mut waiting = CardTiming::default();
         waiting.hover(Some(1), at(0));
         assert!(!waiting.cancel().hide, "nothing showed, nothing hides");
+    }
+
+    #[test]
+    fn the_current_element_is_the_one_resting_or_shown_and_none_once_gone() {
+        let mut timing = CardTiming::default();
+        assert_eq!(timing.current(), None);
+        timing.hover(Some(4), at(0));
+        assert_eq!((timing.current(), timing.shown()), (Some(4), None), "resting");
+        timing.timer(at(400), false);
+        assert_eq!(timing.current(), Some(4));
+        timing.hover(None, at(500));
+        assert_eq!(timing.current(), Some(4), "leaving");
+        timing.timer(at(650), false);
+        assert_eq!(timing.current(), None, "gone");
+    }
+
+    #[test]
+    fn a_face_card_shows_only_over_the_open_tray_face_and_a_bar_card_over_no_panel() {
+        let clear = CardBlockers::default();
+        assert!(!clear.block(false), "a bar's card with nothing up");
+        assert!(clear.block(true), "no face open, no face card");
+        let tray_face = CardBlockers { panel: Some(true), ..CardBlockers::default() };
+        assert!(!tray_face.block(true), "over the tray's own face");
+        assert!(tray_face.block(false), "a bar's card never over a panel");
+        let calendar = CardBlockers { panel: Some(false), ..CardBlockers::default() };
+        assert!(calendar.block(true) && calendar.block(false));
+        for held in [
+            CardBlockers { start: true, ..tray_face },
+            CardBlockers { menu: true, ..tray_face },
+            CardBlockers { drag: true, ..tray_face },
+            CardBlockers { device_lost: true, ..tray_face },
+        ] {
+            assert!(held.block(true) && held.block(false), "{held:?}");
+        }
     }
 }

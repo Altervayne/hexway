@@ -2,8 +2,8 @@
 //! any window: a picker rebuilds its rows from the slot it shows (the button
 //! it opened from, or the app it was opened for from the overflow list) and
 //! closes when that slot has no window left; the overflow list follows the
-//! bar; a menu checks the windows it showed; a pin's name tip stays while its
-//! pin still has no window, and goes once it has one; a hive's card rebuilds
+//! bar; a menu checks the windows it showed; a tip stays only while the
+//! button it opened on is a pin with no window; a hive's card rebuilds
 //! its rows while the hive is there, and a hive's form stays as it is.
 
 // -- Crate Imports --

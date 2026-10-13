@@ -1,9 +1,12 @@
 //! What a bar's shell elements share with the application: Quiet mode and
 //! Focus on the Notifications element, Hexway's indicators, and how much of
 //! a call for attention the window list plays. A new set of indicators lays
-//! the bar out again; each setter says whether what the bar shows changed.
+//! the bar out again, so it waits while the pointer is over the bar's
+//! elements or the window list holds still, and lands once it moves away;
+//! each setter says whether what the bar shows changed.
 //! The bar also names the element under the pointer that carries a hover
-//! card, and says what the card of its own status elements reads.
+//! card, and says what the card of its own elements reads: a pinned app with
+//! no window gives its name there where the bar draws no titles.
 
 // -- Crate Imports --
 use super::Bar;
@@ -21,8 +24,37 @@ impl Bar {
         self.status.quiet.replace(quiet) != quiet && self.spec.shows(BarModule::Bell)
     }
 
-    /// The indicators that show; a new set lays the bar out again.
+    /// The indicators that show; a new set lays the bar out again, once the
+    /// pointer is off the bar's elements.
     pub fn set_indicators(&mut self, shown: IndicatorsShown) -> bool {
+        let relaid = self.status.indicators.borrow().kinds() != shown.kinds();
+        if relaid && self.indicators_frozen() {
+            self.status.pending_indicators = Some(shown);
+            return false;
+        }
+        self.status.pending_indicators = None;
+        self.put_indicators(shown)
+    }
+
+    /// Land a set of indicators that waited for the pointer to leave.
+    pub(super) fn land_pending_indicators(&mut self) -> bool {
+        match self.status.pending_indicators.take() {
+            Some(shown) if !self.indicators_frozen() => self.put_indicators(shown),
+            Some(shown) => {
+                self.status.pending_indicators = Some(shown);
+                false
+            }
+            None => false,
+        }
+    }
+
+    /// Whether a new set of indicators waits: the pointer is over one of the
+    /// bar's elements, or the window list holds still.
+    fn indicators_frozen(&self) -> bool {
+        self.window_list.frozen() || self.interaction.hovered.is_some()
+    }
+
+    fn put_indicators(&mut self, shown: IndicatorsShown) -> bool {
         if *self.status.indicators.borrow() == shown {
             return false;
         }
@@ -54,11 +86,19 @@ impl Bar {
             ModuleKind::Indicator(kind) => CardTarget::Indicator(kind),
             ModuleKind::TrayChevron => CardTarget::TrayChevron,
             ModuleKind::TrayIcon(slot) => CardTarget::TrayIcon(self.status.tray.borrow().on_bar.get(usize::from(slot))?.id),
+            ModuleKind::WindowList if self.pin_named_by_card(element.path.item) => CardTarget::PinnedApp(element.path.item),
             ModuleKind::StartButton | ModuleKind::WindowList | ModuleKind::Media | ModuleKind::Telemetry => {
                 return None;
             }
         };
         Some((target, element.visual))
+    }
+
+    /// Whether the window button `key` is a pinned app with no window whose
+    /// name only its card says: the bar draws no titles.
+    fn pin_named_by_card(&self, key: u64) -> bool {
+        let pinned = self.window_list.slot(key).is_some_and(|slot| slot.windows == 0 && slot.hive.is_none() && !slot.label.is_empty());
+        pinned && !self.titles_drawn() && !self.window_list.is_placeholder(key)
     }
 
     /// What the card of `target` reads, for the elements whose state the
@@ -87,7 +127,62 @@ impl Bar {
                 let cell = shown.on_bar.iter().chain(&shown.hidden).find(|cell| cell.id == id)?;
                 CardContent { title: None, lines: tray_icon_lines(&cell.tip, cell.picture.is_none(), cell.refused, catalog) }
             }
+            CardTarget::PinnedApp(key) => {
+                let name = self.window_list.slot(key).filter(|_| self.pin_named_by_card(key))?.label.clone();
+                CardContent { title: None, lines: vec![name] }
+            }
         };
         (!content.lines.is_empty() || content.title.is_some()).then_some(content)
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::super::Bar;
+    use super::super::layout::{WidgetPath, Zone};
+    use super::super::layout_tests::spec;
+    use crate::config::{BarForm, BarStyle, BarWidth, DockEdge};
+    use crate::locale::Catalog;
+    use crate::ui::status::{InUseShown, IndicatorKind, IndicatorsShown};
+
+    fn microphone(apps: usize) -> IndicatorsShown {
+        IndicatorsShown { in_use: vec![InUseShown { kind: IndicatorKind::Microphone, apps, names: Vec::new() }], language: None }
+    }
+
+    fn bar() -> Bar {
+        Bar::new(spec(DockEdge::Bottom, BarForm::Docked, BarStyle::Premium, 48.0, BarWidth::Slim), Catalog::english())
+    }
+
+    const OVER: Option<WidgetPath> = Some(WidgetPath { zone: Zone::End, index: 0, item: 0 });
+
+    #[test]
+    fn a_new_set_of_indicators_waits_while_the_pointer_is_over_the_bar_and_lands_once_it_leaves() {
+        let mut bar = bar();
+        bar.interaction.hovered = OVER;
+        assert!(!bar.set_indicators(microphone(1)), "nothing moves under the pointer");
+        assert!(bar.status.indicators.borrow().kinds().is_empty());
+        assert!(!bar.land_pending_indicators(), "still over the bar");
+        bar.interaction.hovered = None;
+        assert!(bar.land_pending_indicators(), "the pointer left: it lands");
+        assert_eq!(bar.status.indicators.borrow().kinds(), [IndicatorKind::Microphone]);
+        assert!(!bar.land_pending_indicators(), "nothing waits any more");
+    }
+
+    #[test]
+    fn a_change_within_the_same_set_lands_at_once_and_a_set_that_goes_back_drops_the_wait() {
+        let mut bar = bar();
+        assert!(bar.set_indicators(microphone(1)), "the pointer is away");
+        bar.interaction.hovered = OVER;
+        assert!(bar.set_indicators(microphone(2)), "the same indicators, nothing moves");
+        assert_eq!(bar.status.indicators.borrow().in_use[0].apps, 2);
+        assert!(!bar.set_indicators(IndicatorsShown::default()), "the microphone leaving waits");
+        assert!(!bar.set_indicators(microphone(2)), "back to what shows");
+        bar.interaction.hovered = None;
+        assert!(!bar.land_pending_indicators(), "the wait was dropped");
+        assert_eq!(bar.status.indicators.borrow().kinds(), [IndicatorKind::Microphone]);
     }
 }

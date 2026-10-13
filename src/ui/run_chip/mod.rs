@@ -105,6 +105,8 @@ pub enum RunChipAction {
     RetryBluetooth,
     /// Hide the Windows taskbar again, as the person asks after it came back.
     HideTaskbar,
+    /// Bring forward the window the line is about.
+    SwitchTo,
 }
 
 /// The one button a line may offer.
@@ -117,6 +119,8 @@ pub enum LineOffer {
     HideTaskbarAgain,
     /// After the Windows taskbar could not be hidden.
     RetryTaskbar,
+    /// A watched window's title changed: it comes forward.
+    SwitchTo,
 }
 
 impl LineOffer {
@@ -127,6 +131,7 @@ impl LineOffer {
             LineOffer::KeepOff => RunChipAction::KeepOff,
             LineOffer::RetryBluetooth => RunChipAction::RetryBluetooth,
             LineOffer::HideTaskbarAgain | LineOffer::RetryTaskbar => RunChipAction::HideTaskbar,
+            LineOffer::SwitchTo => RunChipAction::SwitchTo,
         }
     }
 
@@ -163,5 +168,12 @@ mod tests {
         assert!(LineOffer::Undo.closable() && LineOffer::RetryBluetooth.closable());
         assert_eq!(LineOffer::RetryBluetooth.action(), RunChipAction::RetryBluetooth);
         assert_eq!(LineOffer::KeepOff.action(), RunChipAction::KeepOff);
+    }
+
+    #[test]
+    fn a_watch_lines_switch_to_brings_its_window_and_the_line_still_closes() {
+        assert_eq!(LineOffer::SwitchTo.action(), RunChipAction::SwitchTo);
+        assert!(LineOffer::SwitchTo.closable());
+        assert_eq!(super::chip::offer_label(LineOffer::SwitchTo).key(), "run_chip.switch_to");
     }
 }

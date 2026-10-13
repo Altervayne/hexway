@@ -6,6 +6,7 @@
 use super::AppState;
 use super::settings_lifecycle::SettingsOpening;
 use super::calendar::clock_reading;
+use super::timers::surface_timers::SurfaceTick;
 use super::timers::{START_DEADLINE_TIMER, TimerTick};
 use crate::platform::SystemEvent;
 
@@ -57,8 +58,8 @@ impl AppState {
             TimerTick::Watch => self.on_watch_timer(),
             TimerTick::CalendarRetry => self.on_agenda_retry(),
             TimerTick::VolumeChip => self.on_volume_chip_timer(),
-            TimerTick::HoverCard => self.on_hover_card_timer(),
-            TimerTick::TrayBlink => self.on_tray_blink_timer(),
+            TimerTick::BandCheck => self.on_band_check_timer(),
+            TimerTick::Surface(tick) => self.run_surface_tick(tick),
             TimerTick::PreviewShow => self.on_preview_show_timer(),
             TimerTick::PreviewHide => self.on_preview_hide_timer(),
             TimerTick::FlyoutMotion => self.on_flyout_motion_timer(),
@@ -73,6 +74,17 @@ impl AppState {
             TimerTick::KeepOrRevert => self.on_guard_timer(),
             TimerTick::MoveBar => self.on_move_bar_timer(),
             TimerTick::Unrecognized => {}
+        }
+    }
+
+    /// Do what a tick of the hover card's or the tray's own timers asks.
+    fn run_surface_tick(&mut self, tick: SurfaceTick) {
+        match tick {
+            SurfaceTick::HoverCard => self.on_hover_card_timer(),
+            SurfaceTick::TrayBlink => self.on_tray_blink_timer(),
+            SurfaceTick::CardFaded => self.on_hover_card_faded(),
+            SurfaceTick::Balloon => self.on_balloon_timer(),
+            SurfaceTick::TrayDragRest => self.on_tray_drag_rest(),
         }
     }
 
@@ -115,7 +127,7 @@ impl AppState {
             SystemEvent::PowerChanged => self.on_power_changed(),
             SystemEvent::Resumed => self.on_resumed(),
             SystemEvent::EscapePressed => {
-                if !self.cancel_button_drag() {
+                if !self.cancel_button_drag() && !self.cancel_tray_drag() {
                     self.on_move_bar_escape();
                 }
             }

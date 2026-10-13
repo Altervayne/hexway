@@ -17,6 +17,7 @@ mod new_screen_notice;
 mod notice_window;
 mod settings_screens;
 mod start_reach;
+mod surface_rebind;
 #[cfg(test)]
 mod start_reach_run_tests;
 #[cfg(test)]

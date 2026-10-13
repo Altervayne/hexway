@@ -102,6 +102,7 @@ impl EffectiveSettings {
             }
             SettingKey::QuietPresenting => self.quiet.presenting == EffectiveQuiet::DEFAULT.presenting,
             SettingKey::QuietHotkey => self.quiet.hotkey == EffectiveQuiet::DEFAULT.hotkey,
+            SettingKey::TrayHotkey => self.tray.hotkey == crate::config::tray::EffectiveTray::DEFAULT.hotkey,
             SettingKey::WorldZone(slot) => self
                 .world_clocks
                 .get(usize::from(slot))

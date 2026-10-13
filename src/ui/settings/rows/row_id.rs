@@ -152,6 +152,8 @@ pub(in crate::ui) enum RowId {
     QuietPresenting,
     QuietHotkey,
     QuietWindows,
+    /// The shortcut to the tray's keyboard panel.
+    TrayHotkey,
     /// The Start button: Appearance's way to its page, the page's way back,
     /// how it looks, what it shows, its glyph, letters and picture, where a
     /// picture filling it sits, and the line under it.
@@ -196,5 +198,7 @@ pub(in crate::ui) enum RowId {
     NextEvent,
     WorldClocks,
     WorldPlace,
+    /// The world clock cities, browsed and narrowed by the place field.
+    WorldCities,
     OnTheBar,
 }

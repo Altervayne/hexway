@@ -89,6 +89,10 @@ pub enum PanelAction {
     ToggleRadio(RadioName),
     /// Keep Bluetooth off, as the strip under the tiles asks.
     KeepBluetoothOff,
+    /// Quiet mode on for an hour, or off; a focus session of the length
+    /// chosen last, or its end: as their tiles ask.
+    ToggleQuiet,
+    ToggleFocus,
     /// Close, and open one of Windows' own pages.
     OpenWindowsPage(WindowsPage),
     /// Close, and switch to the session's player.

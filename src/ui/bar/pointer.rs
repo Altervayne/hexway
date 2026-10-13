@@ -177,7 +177,10 @@ impl Bar {
             .interaction
             .hovered
             .is_some_and(|path| self.is_window_path(path));
-        let reflowed = self.window_list.set_frozen(over_list) | self.land_pending_media() | self.land_pending_tray();
+        let reflowed = self.window_list.set_frozen(over_list)
+            | self.land_pending_media()
+            | self.land_pending_tray()
+            | self.land_pending_indicators();
         let hovered_media = self.is_media_path(self.interaction.hovered);
         let media_hover = match event_position {
             Some(position) if hovered_media => self.hover_media_part(Some(position)),

@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 // -- Crate Imports --
 use super::super::AppState;
-use super::super::timers::TRAY_BLINK_TIMER;
+use super::super::timers::surface_timers::TRAY_BLINK_TIMER;
 use super::cell_id;
 use crate::platform::TraySnapshot;
 

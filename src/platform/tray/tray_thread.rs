@@ -187,12 +187,16 @@ pub(super) fn receive_copy(kind: usize, wparam: usize, bytes: Vec<u8>) -> isize 
         let book = if asks_where { state.shared.book.lock().map(|book| book.clone()).unwrap_or_default() } else { RectBook::default() };
         let mut copy = |bits: u32| TrayIconCopy::copy_of(bits).map(Arc::new);
         let facts = SystemFacts::with_sender(wparam);
+        let newest = |model: &TrayModel<Arc<TrayIconCopy>>| model.icons().iter().filter_map(|icon| Some(icon.balloon.as_ref()?.serial)).max();
+        let before = newest(&state.model);
         let taken = take_payload(payload_kind(kind), &bytes, (&mut state.model, &book), &facts, &mut copy);
+        // A balloon this copy brought is the newest the model holds.
+        let balloon = newest(&state.model).filter(|after| before.is_none_or(|before| *after > before));
         let now = state.now();
         let step = state.model.take_change().map(|change| state.pacer.note(change, now));
-        (taken, step, Arc::clone(&state.lane))
+        (taken, step, Arc::clone(&state.lane), balloon)
     });
-    let Some((taken, step, lane)) = taken else {
+    let Some((taken, step, lane, balloon)) = taken else {
         return 0;
     };
     if taken.missed {
@@ -200,12 +204,12 @@ pub(super) fn receive_copy(kind: usize, wparam: usize, bytes: Vec<u8>) -> isize 
     }
     let reply = match taken.routing {
         Routing::Notice => {
-            lane.with_queue(|queue| queue.push_notice(Outgoing { kind, wparam, bytes, answer: None }));
+            lane.with_queue(|queue| queue.push_notice(Outgoing { kind, wparam, bytes, answer: None, balloon }));
             taken.reply.unwrap_or(0)
         }
         Routing::Request => {
             let slot = Arc::new(AnswerSlot::default());
-            let outgoing = Outgoing { kind, wparam, bytes, answer: Some(Arc::clone(&slot)) };
+            let outgoing = Outgoing { kind, wparam, bytes, answer: Some(Arc::clone(&slot)), balloon };
             let queued = lane.with_queue(|queue| queue.push_request(outgoing)).unwrap_or(false);
             if queued { slot.wait(REQUEST_WAIT) as isize } else { 0 }
         }

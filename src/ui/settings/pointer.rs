@@ -109,7 +109,9 @@ impl SettingsView {
         let target = self.hit_at(position);
         self.focus_visible = false;
         self.pressed = target;
-        let on_field = matches!(target, Some(Target::Search) | Some(Target::Field(_)));
+        // A city the place field narrows to keeps the field and what it
+        // holds until the click lands, so the city pressed stays in place.
+        let on_field = matches!(target, Some(Target::Search | Target::Field(_) | Target::Line(RowId::WorldCities, _)));
         let applied = if on_field { None } else { self.leave_field() };
         if let Some(Target::BandRow(index)) = target {
             if !self.band_locked() {

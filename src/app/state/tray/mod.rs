@@ -5,9 +5,12 @@
 //! thread is a whole value: the UI arranges it against the person's records
 //! and Windows' own choices, feeds the main bar, asks for each picture at the
 //! bar's exact size, and tells the tray thread where the icons now draw.
+//! The tray panel's shortcut is registered only while the role is held.
 
 // Submodules.
+mod tray_balloons;
 mod tray_blink;
+mod tray_drag;
 mod tray_input;
 mod tray_menu;
 mod tray_panel;
@@ -107,6 +110,10 @@ pub(super) struct TraySide {
     pub(super) keyboard_menu: Option<(u64, Instant)>,
     /// Icons their apps hid in the last second, and when: their slots stay.
     pub(super) blinking: Vec<(u64, Instant)>,
+    /// Hexway's own banners for balloons Windows could not be told of.
+    pub(super) balloons: tray_balloons::BalloonSide,
+    /// A press on an icon, and the drag it may become.
+    pub(super) drag: Option<tray_drag::TrayDrag>,
 }
 
 impl AppState {
@@ -127,6 +134,7 @@ impl AppState {
         // A new tray thread starts at full pace: it hears energy saver anew.
         self.tray.calm = None;
         self.follow_tray_calm();
+        self.sync_hive_hotkeys();
     }
 
     /// Give the tray role back: the tray thread lets go and the bar's tray
@@ -134,8 +142,10 @@ impl AppState {
     pub(super) fn give_back_tray_role(&mut self) {
         self.tray.role.give_back();
         self.tray.live = TraySnapshot::default();
+        self.close_all_banners();
         self.close_tray_panel();
         self.refresh_tray();
+        self.sync_hive_hotkeys();
     }
 
     /// The tray thread handed over a new model.
@@ -154,6 +164,7 @@ impl AppState {
         self.tray.live = snapshot;
         let live: Vec<u64> = self.tray.live.icons.iter().map(|icon| cell_id(icon.key)).collect();
         self.tray.refused.retain(|id| live.contains(id));
+        self.follow_balloons();
         self.refresh_tray();
         self.refresh_hover_card();
         if let Some(id) = asked_focus {

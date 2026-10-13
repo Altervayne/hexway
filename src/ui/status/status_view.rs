@@ -176,6 +176,9 @@ pub struct QuickSettingsFeed {
     pub radios: Vec<RadioShown>,
     pub strip: RadioStrip,
     pub power: PowerShown,
+    /// Quiet mode's tile and Focus's, each with its own state alone.
+    pub quiet: super::QuietShown,
+    pub focus: super::QuietShown,
 }
 
 /// What the media panel shows: every session, Windows' current one first.

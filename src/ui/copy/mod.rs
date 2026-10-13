@@ -25,7 +25,10 @@ mod start_words;
 mod tray_words;
 mod window_names;
 
-pub use action_names::{QUICK_ACTIONS, builtin_name};
+pub use action_names::{
+    BRING_BACK_TASKBAR_ACTION, FOCUS_END_ACTION, FOCUS_START_ACTION, QUICK_ACTIONS, QUIET_TURN_OFF_ACTION,
+    QUIET_TURN_ON_ACTION, REPLACE_TASKBAR_ACTION, builtin_name,
+};
 pub use connection_words::*;
 pub use console_case::{console_upper, upper_letter};
 pub use fit::fit_value;

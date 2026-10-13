@@ -1,5 +1,6 @@
 //! What Windows says about motion and timing: whether client-area animations
-//! are on, the caret's blink period, and the double-click time. A change to the
+//! are on, the caret's blink period, the double-click time, and how long a
+//! notification stays. A change to the
 //! animation setting arrives as a `WM_SETTINGCHANGE` broadcast, which the host
 //! notes as a pending event.
 
@@ -9,7 +10,7 @@ use std::time::Duration;
 // -- Windows Imports --
 use windows::Win32::UI::Input::KeyboardAndMouse::GetDoubleClickTime;
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetCaretBlinkTime, SPI_GETCLIENTAREAANIMATION, SPI_SETCLIENTAREAANIMATION,
+    GetCaretBlinkTime, SPI_GETCLIENTAREAANIMATION, SPI_GETMESSAGEDURATION, SPI_SETCLIENTAREAANIMATION,
     SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SystemParametersInfoW,
 };
 use windows::core::BOOL;
@@ -45,6 +46,23 @@ pub fn caret_blink_half_period() -> Option<Duration> {
 /// setting.
 pub(super) fn is_animation_setting(setting: usize) -> bool {
     setting == SPI_SETCLIENTAREAANIMATION.0 as usize
+}
+
+/// How long Windows keeps a notification up ("Show notifications for"),
+/// five seconds when it cannot be read.
+pub fn message_duration() -> Duration {
+    let mut seconds = 0u32;
+    // SAFETY: the out-parameter is a valid `u32` for this query.
+    let queried = unsafe {
+        SystemParametersInfoW(
+            SPI_GETMESSAGEDURATION,
+            0,
+            Some((&mut seconds as *mut u32).cast()),
+            SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
+        )
+    };
+    let seconds = if queried.is_ok() && seconds > 0 { seconds } else { 5 };
+    Duration::from_secs(u64::from(seconds))
 }
 
 /// The system double-click time: a second click on a window button inside it

@@ -1,10 +1,10 @@
-//! Appbar registration via `SHAppBarMessage`: register the window, reserve
-//! screen space on a docking edge, and release it on `Drop`. The appbar's side
-//! of the shell contract lives here too, driven by the message loop: a layout
-//! change notification becomes one posted re-assert that renegotiates only when
-//! the result would differ from what was last granted, a fullscreen window on
-//! its screen makes the bar step aside, and every move of the window is
-//! reported back.
+//! Appbar registration through the shell's appbar messages: register the
+//! window, reserve screen space on a docking edge, and release it on `Drop`.
+//! The appbar's side of the shell contract lives here too, driven by the
+//! message loop: a layout change notification becomes one posted re-assert
+//! that renegotiates only when the result would differ from what was last
+//! granted, a fullscreen window on its screen makes the bar step aside, and
+//! every move of the window is reported back.
 
 // -- Std Imports --
 use std::cell::Cell;
@@ -13,7 +13,7 @@ use std::time::Instant;
 // -- Windows Imports --
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::UI::Shell::{
-    ABM_WINDOWPOSCHANGED, ABN_FULLSCREENAPP, ABN_POSCHANGED, APPBARDATA, SHAppBarMessage,
+    ABM_WINDOWPOSCHANGED, ABN_FULLSCREENAPP, ABN_POSCHANGED, APPBARDATA,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     ChangeWindowMessageFilterEx, MSGFLT_ALLOW, PostMessageW,
@@ -23,6 +23,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use crate::config::DockEdge;
 use super::Error;
 use super::appbar_autohide::{release_auto_hide, set_auto_hide};
+use super::appbar_direct::appbar_message;
+use super::appbar_landing::note_position_changed;
 use super::fullscreen::{follow_fullscreen, note_fullscreen};
 use super::message_loop::with_current_handler;
 use super::system_event::{SystemEvent, note_system_event};
@@ -206,6 +208,7 @@ pub(super) fn handle_appbar_callback(window: HWND, wparam: WPARAM, lparam: LPARA
     }
     match wparam.0 as u32 {
         ABN_POSCHANGED => {
+            note_position_changed();
             note_system_event(SystemEvent::AppbarLayout);
             with_current_handler(|_| {});
             if state.appbar_reassert_pending
@@ -263,8 +266,5 @@ pub(super) fn report_appbar_moved(window: HWND) {
         hWnd: window,
         ..Default::default()
     };
-    // SAFETY: `data` is a correctly sized APPBARDATA naming this window.
-    unsafe {
-        SHAppBarMessage(ABM_WINDOWPOSCHANGED, &mut data);
-    }
+    appbar_message(ABM_WINDOWPOSCHANGED, &mut data);
 }

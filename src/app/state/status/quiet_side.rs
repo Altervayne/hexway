@@ -18,7 +18,7 @@ use crate::calendar::{WallTime, ZoneProvider, wall_of_instant};
 use crate::config::{QuietRecord, QuietUntil};
 use crate::platform::{WindowsZones, presenting_now};
 use crate::ui::copy::Phrase;
-use crate::ui::{AttentionShown, MarkState, QuietShown};
+use crate::ui::{AttentionShown, LineOffer, MarkState, QuietShown};
 
 /// How long a held line, or the line saying what came in, shows.
 const LINE_SHOWN_FOR: Duration = Duration::from_secs(8);
@@ -32,6 +32,8 @@ pub(in crate::app::state) struct QuietSide {
     /// What calmed the bar when it was last shown, and how it showed.
     pub(in crate::app::state) calm: Calm,
     shown: QuietShown,
+    /// Quiet mode's tile and Focus's in quick settings, as last shown.
+    tiles: (QuietShown, QuietShown),
     pub(super) mark: MarkState,
     /// The minute presenting was last read in.
     minute: i64,
@@ -90,10 +92,16 @@ impl QuietSide {
             presenting: false,
             calm: Calm::Off,
             shown: QuietShown::Off,
+            tiles: (QuietShown::Off, QuietShown::Off),
             mark: MarkState::Rest,
             minute: -1,
             waiting: Vec::new(),
         }
+    }
+
+    /// Whether Quiet mode, and whether a focus session, runs at `now`.
+    pub(in crate::app::state) fn running(&self, now: i64) -> (bool, bool) {
+        (self.state.quiet_on(now), self.state.focus_on(now))
     }
 }
 
@@ -128,6 +136,20 @@ impl AppState {
         if calm != previous {
             self.refresh_hover_card();
         }
+        let tiles = self.calm_tiles();
+        if std::mem::replace(&mut self.status.quiet.tiles, tiles) != tiles {
+            self.refresh_status_feed();
+        }
+    }
+
+    /// Quiet mode's tile and Focus's in quick settings, each as its own
+    /// switch shows it.
+    pub(super) fn calm_tiles(&self) -> (QuietShown, QuietShown) {
+        let now = now_utc();
+        let side = &self.status.quiet;
+        let presenting = side.presenting && self.settings.effective.quiet.presenting;
+        let (quiet, focus) = side.state.apart(now, presenting);
+        (quiet_shown(quiet, now, &local_clock), quiet_shown(focus, now, &local_clock))
     }
 
     /// The clock's tick: presenting is read again each new minute.
@@ -156,14 +178,21 @@ impl AppState {
         self.after_runner_input(Vec::new());
     }
 
-    /// Say `line`, of `kind`, on the run chip for `shown_for`, unless the
-    /// calm holds it until it ends. Returns whether it shows now.
-    pub(in crate::app::state) fn say_line(&mut self, kind: LineKind, line: Phrase, shown_for: Duration) -> bool {
+    /// Say `line`, of `kind`, on the run chip for `shown_for`, offering the
+    /// button `offer` names, unless the calm holds it until it ends: then it
+    /// comes out later without the offer. Returns whether it shows now.
+    pub(in crate::app::state) fn say_line(
+        &mut self,
+        kind: LineKind,
+        line: Phrase,
+        offer: Option<LineOffer>,
+        shown_for: Duration,
+    ) -> bool {
         let calm = self.status.quiet.calm;
         let Some(line) = self.status.quiet.held.offer(kind, line, calm) else {
             return false;
         };
-        self.runs.runner.note_line(line, None, shown_for, Instant::now());
+        self.runs.runner.note_line(line, offer, shown_for, Instant::now());
         self.after_runner_input(Vec::new());
         true
     }

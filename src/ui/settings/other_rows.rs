@@ -84,6 +84,7 @@ pub(super) const GET_STARTED: &[RowSpec] = &[
     ),
     row(RowId::StartWithWindows, copy::START_WITH_WINDOWS, None, ON_OFF),
     row(RowId::WayBack, copy::WAY_BACK, None, Control::Note),
+    row(RowId::TaskbarPage, copy::TASKBAR_LATER, None, Control::Button(copy::TASKBAR_PAGE_BUTTON)),
     row(
         RowId::FinishGetStarted,
         copy::FINISH_GET_STARTED,
@@ -154,6 +155,7 @@ pub(super) const KEYBOARD: &[RowSpec] = &[
         Control::Hotkey,
     ),
     row(RowId::QuietHotkey, copy::KEYBOARD_QUIET_HOTKEY, Some(SettingKey::QuietHotkey), Control::Hotkey),
+    row(RowId::TrayHotkey, copy::TRAY_HOTKEY, Some(SettingKey::TrayHotkey), Control::Hotkey),
 ];
 
 pub(super) const SETUP: &[RowSpec] = &[

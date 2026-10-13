@@ -48,6 +48,8 @@ pub struct TrayPanel {
     hovered: Option<Target>,
     pressed: Option<(Target, bool)>,
     ink: u32,
+    /// Where a dragged icon would land among the hidden icons shown.
+    drop_at: Option<usize>,
     wheel_rest: i32,
     catalog: &'static Catalog,
     style: BarStyle,
@@ -75,6 +77,7 @@ impl TrayPanel {
             hovered: None,
             pressed: None,
             ink,
+            drop_at: None,
             wheel_rest: 0,
             catalog,
             style,
@@ -96,6 +99,38 @@ impl TrayPanel {
         self.focus = focused.and_then(|id| entries.iter().position(|(_, cell)| cell.id == id)).unwrap_or(0);
         self.first_line = self.first_line.min(self.lines().len().saturating_sub(1));
         true
+    }
+
+    /// Show where a dragged icon would land among the hidden icons, before
+    /// the one at that place or after the last. Returns whether it moved.
+    pub fn set_drop_at(&mut self, drop_at: Option<usize>) -> bool {
+        std::mem::replace(&mut self.drop_at, drop_at) != drop_at
+    }
+
+    /// Each icon in view with its cell, in window DIPs.
+    pub fn icon_cells(&self) -> Vec<(u64, LogicalRect)> {
+        self.cells_in_view()
+    }
+
+    /// The icon at `position`, in window DIPs.
+    pub fn icon_at(&self, position: LogicalPoint) -> Option<u64> {
+        match self.target_at(position) {
+            Some(Target::Icon(id)) => Some(id),
+            _ => None,
+        }
+    }
+
+    /// A press that lifted its icon for a drag is no click.
+    pub fn forget_press(&mut self) {
+        self.pressed = None;
+    }
+
+    /// The icon the pointer is over, and its cell in window DIPs.
+    pub fn hovered_icon(&self) -> Option<(u64, LogicalRect)> {
+        let Some(Target::Icon(id)) = self.hovered else {
+            return None;
+        };
+        self.cells_in_view().into_iter().find(|(cell, _)| *cell == id)
     }
 
     /// Put the focus on the icon `id`. Returns whether the face shows it.

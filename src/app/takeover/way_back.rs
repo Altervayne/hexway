@@ -4,7 +4,9 @@
 //! restore command when a hold was never given back. The order is the
 //! safety. A take records how Windows was before it changes anything, and
 //! with no record nothing changes, so whatever ends Hexway afterwards, its
-//! next start can put the taskbar back. A give-back shows the taskbar before
+//! next start can put the taskbar back. Its bars settle their bands once the
+//! taskbar is hidden and before Hexway's tray is first, while the shell's
+//! appbar calls still reach Explorer. A give-back shows the taskbar before
 //! anything else, lets the tray go, and
 //! puts auto-hide back last, checking it landed; only a checked give-back
 //! writes the record clean, so a failed one is tried again at the next
@@ -31,6 +33,8 @@ pub(in crate::app) trait ShellHands {
     fn show_taskbars(&mut self);
     /// Whether the Windows taskbar's main window is hidden now.
     fn taskbar_hidden(&mut self) -> bool;
+    /// Negotiate every bar's band again with the shell.
+    fn settle_bands(&mut self);
     /// Take the tray role. Returns whether Hexway's tray now holds it.
     fn take_tray(&mut self) -> bool;
     fn give_back_tray(&mut self);
@@ -69,7 +73,8 @@ pub(in crate::app) struct GiveBack {
 
 /// Take the Windows taskbar's place for the process `owner` (its id and
 /// start time) at `now`, in seconds since 1970 UTC: read, record, set,
-/// hide, take the tray; a tray that is not taken gives everything back.
+/// hide, settle the bands, take the tray; a tray that is not taken gives
+/// everything back.
 pub(in crate::app) fn take_over(hands: &mut impl ShellHands, owner: (u32, u64), now: i64) -> Result<Hold, TakeRefusal> {
     let before = hands.taskbar_state().ok_or(TakeRefusal::StateUnread)?;
     let hold = Hold { owner_id: owner.0, owner_started: owner.1, before, applied: before | AUTO_HIDE, taken_at: now };
@@ -81,6 +86,7 @@ pub(in crate::app) fn take_over(hands: &mut impl ShellHands, owner: (u32, u64), 
         give_back(hands, Some(before), LastEnd::Clean);
         return Err(TakeRefusal::NotHidden);
     }
+    hands.settle_bands();
     if !hands.take_tray() {
         give_back(hands, Some(before), LastEnd::Clean);
         return Err(TakeRefusal::NoTray);

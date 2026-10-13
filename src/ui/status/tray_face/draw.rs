@@ -62,6 +62,10 @@ impl TrayPanel {
                         if let Some(entry) = list.get(first + slot) {
                             let bounds = shifted(cell(slot, top), origin);
                             self.draw_cell(context, palette, entry, bounds, focused == Some(entry.id))?;
+                            if hidden {
+                                let marker = (first + slot, list.len(), self.drop_at);
+                                crate::ui::bar::draw_tray_drop_marker(context, palette, bounds, true, marker)?;
+                            }
                         }
                     }
                 }

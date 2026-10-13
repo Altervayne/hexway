@@ -20,7 +20,7 @@ mod widgets;
 // Re-exported UI API consumed by `app`. The application builds each bar from
 // its resolved spec and Start from the settings, translates platform
 // key/pointer events into their ui-level input types, and draws both.
-pub use bar::{TrayCellShown, TrayHit, TrayShown};
+pub use bar::{TrayCellShown, TrayHit, TrayShown, draw_lifted_tray_icon};
 pub use bar::{
     Bar, BarPainter, BarSpec, HiveFace, HiveSegment, MemberRow, MergeDrop, MergeTarget, ModuleKind,
     PointerEvent, StartAnchor, StatusGesture, StatusImage, StatusPointer, WindowButtonHit,
@@ -59,8 +59,8 @@ pub use status::{
     RadioStrip,
 };
 pub use overlays::{
-    EDGE_LINE_BAND, EdgeLine, IDENTIFY_MARGIN, IDENTIFY_PLATE, NoticeButton, NoticeChip,
-    draw_bar_ghost, draw_edge_line, draw_identify,
+    BalloonBanner, BannerPart, EDGE_LINE_BAND, EdgeLine, IDENTIFY_MARGIN, IDENTIFY_PLATE, NoticeButton,
+    NoticeChip, draw_bar_ghost, draw_edge_line, draw_identify,
 };
 pub use settings::editor::{
     ActionChoice, AppChoice, EditorItem, EditorModel, HiveAction, HiveChoice, HiveLine, HiveZone,

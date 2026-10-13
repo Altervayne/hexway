@@ -1,8 +1,8 @@
 //! The sound's words in every shipped language, measured with the real fonts:
 //! the output row's name and its second line beside the external glyph, the
 //! mixer's system sounds and its administrator note across a row, and the
-//! volume popup with no output staying a chip. English keeps a third more
-//! room for a translation still to come.
+//! volume popup with no output staying a chip, and Quiet mode's and Focus's
+//! tiles. English keeps a third more room for a translation still to come.
 
 // -- Crate Imports --
 use super::geometry::{Geometry, WIDTH};
@@ -60,5 +60,35 @@ fn the_sound_words_fit_their_slots_in_every_language() {
         let plain = |text: &str, style| context.measure_text(text, style).width;
         let width = chip.width(catalog, &plain) * growth;
         assert!(width <= CHIP_WIDEST, "{tag} {:?}: a popup {width} wide", catalog.text(CHIP_NO_OUTPUT));
+    }
+}
+
+#[test]
+fn quiet_mode_and_focus_tiles_say_their_names_and_states_in_every_language() {
+    use super::draw_calm::calm_state;
+    use crate::ui::copy::{FOCUS, QUIET_MODE};
+    use crate::ui::status::QuietShown;
+    let device = RenderDevice::new().expect("a render device");
+    let context = device.text_core().measure_context();
+    // A tile's words start 12 in and end 12 short of its edge.
+    let room = super::geometry::TILE_WIDTH - 24.0;
+    let states = [
+        QuietShown::Off,
+        QuietShown::Quiet { until: Some((23, 59)) },
+        QuietShown::Quiet { until: None },
+        QuietShown::Presenting,
+        QuietShown::Focus { minutes_left: 90 },
+    ];
+    for (catalog, growth) in shipped() {
+        let tag = catalog.tag();
+        for name in [QUIET_MODE, FOCUS] {
+            let width = context.measure_text(catalog.text(name), TextStyle::CaptionStrong).width * growth;
+            assert!(width <= room, "{tag} {:?} needs {width}, has {room}", catalog.text(name));
+        }
+        for state in states {
+            let words = calm_state(state, catalog);
+            let width = context.measure_text(&words, TextStyle::Caption).width * growth;
+            assert!(width <= room, "{tag} {words:?} needs {width}, has {room}");
+        }
     }
 }

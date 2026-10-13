@@ -1,6 +1,7 @@
 //! Hive hotkeys: one per hive that names a `hotkey`, and the `[hives]`
 //! "Put windows back" hotkey, none by default, registered on the host and
-//! kept in step with the settings. A press grants Hexway the foreground as a
+//! kept in step with the settings; Quiet mode's, a routine's, and the tray's
+//! panel's, that one only while Hexway holds the tray. A press grants Hexway the foreground as a
 //! click does, so a hive's hotkey brings it forward lead first, and pressing
 //! the active hive's own puts the windows back. A chord Start, another hive
 //! or another app holds is said once, naming which, and left unregistered.
@@ -12,6 +13,7 @@ use super::hive_words::SUGGESTED_NAME;
 use crate::config::{HotkeyChord, HotkeySetting};
 use crate::platform::{HotkeyError, HotkeyRegistration, take_pressed_hotkeys};
 use crate::ui::HotkeyTarget;
+use crate::ui::settings_copy as copy;
 
 impl AppState {
     /// The put-back and hive hotkeys the settings ask for.
@@ -22,6 +24,9 @@ impl AppState {
         }
         if let HotkeySetting::Chord(chord) = self.settings.effective.quiet.hotkey {
             wanted.push((HotkeyUse::Quiet, chord));
+        }
+        if let Some(chord) = tray_chord(self.settings.effective.tray.hotkey, self.tray.role.holds()) {
+            wanted.push((HotkeyUse::Tray, chord));
         }
         for hive in self.settings.session.store().hives() {
             if let HotkeySetting::Chord(chord) = hive.hotkey {
@@ -94,8 +99,9 @@ impl AppState {
     /// What a hotkey is for, as its refusal names it.
     fn hotkey_owner(&self, usage: &HotkeyUse) -> String {
         match usage {
-            HotkeyUse::PutBack => "Put windows back".to_owned(),
-            HotkeyUse::Quiet => "Quiet mode".to_owned(),
+            HotkeyUse::PutBack => self.catalog().text(copy::HOLDER_PUT_BACK).to_owned(),
+            HotkeyUse::Quiet => self.catalog().text(copy::HOLDER_QUIET).to_owned(),
+            HotkeyUse::Tray => self.catalog().text(copy::HOLDER_TRAY).to_owned(),
             HotkeyUse::Hive(id) => self.hive_named(id).map_or_else(
                 || format!("hive.{id}"),
                 |hive| hive.name_or(self.catalog().text(SUGGESTED_NAME)).to_owned(),
@@ -147,6 +153,7 @@ impl AppState {
                         self.hotkey_heard_while_recording(HotkeyTarget::PutBack)
                     }
                     Some(HotkeyUse::Quiet) => self.hotkey_heard_while_recording(HotkeyTarget::Quiet),
+                    Some(HotkeyUse::Tray) => self.hotkey_heard_while_recording(HotkeyTarget::Tray),
                     Some(HotkeyUse::Hive(id)) => {
                         self.hotkey_heard_while_recording(HotkeyTarget::Hive(id))
                     }
@@ -160,6 +167,7 @@ impl AppState {
             match usage {
                 Some(HotkeyUse::PutBack) => self.put_windows_back(),
                 Some(HotkeyUse::Quiet) => self.toggle_quiet(),
+                Some(HotkeyUse::Tray) => self.open_tray_panel_by_keyboard(),
                 Some(HotkeyUse::Hive(id)) => {
                     if self.hives.active.as_deref() == Some(id.as_str()) {
                         self.put_windows_back();
@@ -189,6 +197,15 @@ pub(super) fn clash_of(
         .iter()
         .find(|(_, held)| *held == chord)
         .map(|(owner, _)| format!("the hotkey for {owner} already uses it"))
+}
+
+/// The tray panel's chord, wanted only while Hexway holds the tray: until
+/// then there is no panel, and the chord stays other apps'.
+pub(super) fn tray_chord(setting: HotkeySetting, tray_held: bool) -> Option<HotkeyChord> {
+    match setting {
+        HotkeySetting::Chord(chord) if tray_held => Some(chord),
+        _ => None,
+    }
 }
 
 /// Why Windows refused a chord.

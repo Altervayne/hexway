@@ -100,6 +100,7 @@ pub enum Edit {
     IndicatorApps(bool),
     QuietPresenting(bool),
     QuietHotkey(HotkeySetting),
+    TrayHotkey(HotkeySetting),
 }
 
 impl Edit {
@@ -160,6 +161,7 @@ impl Edit {
             Edit::IndicatorApps(_) => SettingKey::QuickIndicatorApps,
             Edit::QuietPresenting(_) => SettingKey::QuietPresenting,
             Edit::QuietHotkey(_) => SettingKey::QuietHotkey,
+            Edit::TrayHotkey(_) => SettingKey::TrayHotkey,
             Edit::MediaTitles(_) => SettingKey::MediaTitles,
             Edit::MediaLinger(_) => SettingKey::MediaLinger,
             Edit::MediaHidden(_) => SettingKey::MediaHidden,
@@ -196,7 +198,7 @@ impl Edit {
             Edit::Accent(accent) => accent.canonical_text(),
             Edit::Motion(motion) => motion.token().to_owned(),
             Edit::Band(band) => BandEntry::band_text(band),
-            Edit::StartHotkey(hotkey) | Edit::PutBackHotkey(hotkey) | Edit::QuietHotkey(hotkey) => {
+            Edit::StartHotkey(hotkey) | Edit::PutBackHotkey(hotkey) | Edit::QuietHotkey(hotkey) | Edit::TrayHotkey(hotkey) => {
                 hotkey.canonical_text()
             }
             Edit::WindowButtons(buttons) => buttons.token().to_owned(),
@@ -383,6 +385,8 @@ mod tests {
         let chord = HotkeySetting::parse("ctrl+shift+q").expect("a chord");
         assert_eq!(round_trip(&Edit::QuietHotkey(chord)).quiet.hotkey, Some(chord));
         assert_eq!(round_trip(&Edit::QuietHotkey(HotkeySetting::Off)).quiet.hotkey, Some(HotkeySetting::Off));
+        assert_eq!(round_trip(&Edit::TrayHotkey(chord)).tray.hotkey, Some(chord));
+        assert_eq!(round_trip(&Edit::TrayHotkey(HotkeySetting::Off)).tray.hotkey, Some(HotkeySetting::Off));
         assert!(matches!(
             Edit::LivingMark(true).operation(),
             StoreOperation::SetKey { ref section, ref key, .. } if section == "personality" && key == "living_mark"

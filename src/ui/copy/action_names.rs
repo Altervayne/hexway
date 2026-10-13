@@ -71,6 +71,15 @@ pub const QUICK_ACTIONS: &[QuickActionCopy] = &[
     ),
 ];
 
+/// The results whose names follow a state: Quiet mode on or off, a focus
+/// session to start or end, the Windows taskbar to replace or bring back.
+pub const QUIET_TURN_ON_ACTION: TextKey = TextKey::new("action.quiet_on");
+pub const QUIET_TURN_OFF_ACTION: TextKey = TextKey::new("action.quiet_off");
+pub const FOCUS_START_ACTION: TextKey = TextKey::new("action.focus_start");
+pub const FOCUS_END_ACTION: TextKey = TextKey::new("action.focus_end");
+pub const REPLACE_TASKBAR_ACTION: TextKey = TextKey::new("action.replace_taskbar");
+pub const BRING_BACK_TASKBAR_ACTION: TextKey = TextKey::new("action.bring_back_taskbar");
+
 /// A built-in action's name on a band chip or a tile, by its `builtin:`
 /// token. Shorter than its name in results where a chip needs it.
 pub fn builtin_name(token: &str) -> Option<TextKey> {

@@ -4,6 +4,8 @@
 
 // Submodules.
 mod admission_tests;
+mod appbar_copy_tests;
+mod appbar_exchange_tests;
 mod forward_tests;
 mod hostile_tests;
 mod layout_tests;

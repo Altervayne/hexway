@@ -21,12 +21,14 @@ pub(super) const HEADER_APPS: TextKey = TextKey::new("start.results.apps");
 pub(super) const HEADER_COMMANDS: TextKey = TextKey::new("start.results.commands");
 pub(super) const HEADER_ROUTINES: TextKey = TextKey::new("start.results.routines");
 pub(super) const HEADER_ACTIONS: TextKey = TextKey::new("start.results.actions");
+pub(super) const HEADER_TRAY: TextKey = TextKey::new("start.results.tray");
 pub(super) const HINT_OPEN: TextKey = TextKey::new("start.results.hint_open");
 pub(super) const HINT_RUN: TextKey = TextKey::new("start.results.hint_run");
 pub(super) const HINT_SWITCH: TextKey = TextKey::new("start.results.hint_switch");
 pub(super) const KIND_APP: TextKey = TextKey::new("start.results.kind_app");
 pub(super) const KIND_LAUNCHER: TextKey = TextKey::new("start.results.kind_launcher");
 pub(super) const KIND_ACTION: TextKey = TextKey::new("start.results.kind_action");
+pub(super) const KIND_TRAY_ICON: TextKey = TextKey::new("start.results.kind_tray_icon");
 pub(super) const UNREADABLE_STEP: TextKey = TextKey::new("start.results.unreadable_step");
 pub(super) const NO_MATCHES: TemplateKey<1> =
     TemplateKey::new("start.results.no_matches", ["query"]);

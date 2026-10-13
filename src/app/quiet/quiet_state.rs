@@ -89,6 +89,15 @@ impl QuietState {
         }
     }
 
+    /// Quiet mode's calm and Focus's at `now`, each apart from the other, as
+    /// their own switches show them: Quiet mode, or presenting as the setting
+    /// lets it, beside a focus session; and the session alone.
+    pub(in crate::app) fn apart(&self, now: i64, presenting: bool) -> (Calm, Calm) {
+        let quiet = QuietState { focus: None, ..*self }.calm(now, presenting);
+        let focus = self.focus.filter(|(_, until)| *until > now);
+        (quiet, focus.map_or(Calm::Off, |(started, until)| Calm::Focus { started, until }))
+    }
+
     /// Whether Quiet mode itself is on at `now`, apart from Focus and
     /// presenting.
     pub(in crate::app) fn quiet_on(&self, now: i64) -> bool {

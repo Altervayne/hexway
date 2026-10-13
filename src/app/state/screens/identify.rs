@@ -33,8 +33,8 @@ pub(in crate::app::state) struct IdentifyPlate {
 /// The plates showing now, and whether they are fading.
 #[derive(Default)]
 pub(in crate::app::state) struct Identify {
-    plates: Vec<IdentifyPlate>,
-    fading: bool,
+    pub(super) plates: Vec<IdentifyPlate>,
+    pub(super) fading: bool,
 }
 
 impl AppState {

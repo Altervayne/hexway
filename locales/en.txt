@@ -3234,7 +3234,7 @@ back = The Windows taskbar is back.
 # What changes, said before Replace now, one sentence each.
 change_hidden = The Windows taskbar is hidden on every screen only while Hexway runs. When Hexway quits, or when Hexway's own code fails, it comes back.
 change_ended = If Hexway is ended from Task Manager, crashes hard or stops responding, it comes back on Hexway's next start, or turn off "Automatically hide the taskbar" in Windows Settings, or run explorer.exe from Task Manager.
-change_auto_hide = While Hexway runs, Windows' "Automatically hide the taskbar" is on. Hexway puts it back as it was when it stops.
+change_auto_hide = While Hexway replaces the Windows taskbar, Windows' "Automatically hide the taskbar" is Hexway's: it stays on, and a change to it is not kept. Your own setting comes back when Hexway stops.
 change_tray = Tray icons move to Hexway's bar.
 change_start = Windows' Start, search and notifications stay, and the Windows key still opens Windows' Start.
 change_missing = Not on Hexway's bar: Widgets, Task view and the search box. Their shortcuts still work. To safely remove hardware, right-click the drive in File Explorer, then Eject.
@@ -3311,3 +3311,71 @@ taskbar_page = Windows taskbar...
 
 [settings.screen]
 pop_out_taskbar_slot = Windows keeps this edge's hiding place for its own hidden taskbar, so Hexway's bar stays visible here.
+
+[action]
+# Start's results whose names follow a state: Quiet mode on or off, a focus
+# session to start or end, the Windows taskbar to replace or bring back.
+quiet_on = Turn on quiet mode
+quiet_off = Turn off quiet mode
+focus_start = Start a focus session
+focus_end = End focus
+replace_taskbar = Replace the Windows taskbar
+bring_back_taskbar = Bring back the Windows taskbar
+
+[taskbar]
+# Said after Quit Hexway's question while Hexway replaces the Windows taskbar.
+quit = The Windows taskbar comes back.
+# A line of every import's preview.
+import = Replacing the Windows taskbar is set on each PC, so an import never turns it on.
+# The status line after Reset all gave the Windows taskbar back.
+back_reset_all = The Windows taskbar is back. Undo brings your settings back, not this: turn on Replace the Windows taskbar to hide it again.
+
+[settings.row]
+taskbar_later.label = The Windows taskbar
+taskbar_later.help = Later, Hexway can take the Windows taskbar's place: Settings > Windows taskbar.
+taskbar_later.keywords = replace windows taskbar later takeover
+
+[settings.setup_file]
+# Whose a shortcut is, in an import's line about a shortcut left out.
+holder_tray = Tray icons
+
+[settings.hotkey]
+# {chord}: the shortcut, as keys.
+held_by_tray = {chord} already opens the tray's icons.
+
+[settings.row]
+tray_hotkey.label = Tray icons shortcut
+tray_hotkey.help = Opens the tray's icons in a panel the keyboard can use, while Hexway holds the tray. Win+B stays Windows'.
+tray_hotkey.keywords = tray icons shortcut hotkey keyboard systray notification area
+tray_hotkey.step = Tray icons shortcut
+
+[run_chip]
+# The button on a watch's line that brings the watched window forward.
+switch_to = Switch to
+
+[watch]
+# Said when the watched window closed before its line's Switch to.
+gone = That window has closed.
+
+[settings.row]
+world_cities.label = Cities
+world_cities.help = Click one to add it. Typing in the field above narrows them, in English or French.
+world_cities.keywords = cities list browse world clock place
+world_cities.none = No city in the list matches. Enter tries it as a time zone.
+
+[shell]
+# Under Quiet mode's and Focus's tiles in quick settings. {time}: a local time.
+calm_until = Until {time}
+calm_until_off = Until you turn it off
+calm_presenting = While presenting
+# {minutes}: whole minutes left in the focus session.
+calm_focus_left = {minutes} min left
+
+[tray]
+# Beside the app's name on Hexway's own banner for a tray icon's balloon.
+balloon_now = now
+
+[start.results]
+# The header over the tray's icons among the results, and the line under each.
+tray = Tray icons
+kind_tray_icon = Tray icon

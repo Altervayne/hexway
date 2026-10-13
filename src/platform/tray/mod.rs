@@ -24,7 +24,7 @@ pub(crate) use callbacks::deliver_tray_gesture;
 /// Windows taskbar back: the shell would ask Hexway's own tray window, which
 /// they hold up, and the answer could not be trusted.
 pub(crate) const TRAY_THREAD_NAMES: [&str; 2] = ["tray", "tray-forward"];
-pub(in crate::platform) use shell_trays::broadcast_taskbar_created;
+pub(in crate::platform) use shell_trays::{ExplorerTray, broadcast_taskbar_created};
 pub(crate) use tray_facts::{TrayIconCopy, resolved_program};
 
 // -- Std Imports --
@@ -78,6 +78,16 @@ pub(crate) enum TrayOrder {
     LookAgain,
     /// Give the role back.
     GiveBack,
+}
+
+/// Set while a `TrayHost` lives: Hexway's tray window may then be the one
+/// `SHAppBarMessage` finds.
+static HOST_LIVE: AtomicBool = AtomicBool::new(false);
+
+/// Whether Hexway holds the tray role, so the shell's appbar calls may reach
+/// Hexway's own tray window instead of Explorer's.
+pub(in crate::platform) fn tray_role_held() -> bool {
+    HOST_LIVE.load(Ordering::Relaxed)
 }
 
 /// What the UI and the tray thread share.
@@ -147,6 +157,7 @@ impl TrayHost {
         match ready.recv_timeout(READY_WAIT) {
             Ok(Ok(tray)) => {
                 host.tray = tray;
+                HOST_LIVE.store(true, Ordering::Relaxed);
                 Ok(host)
             }
             Ok(Err(code)) => Err(TrayError::WindowsFailed(code)),
@@ -178,6 +189,13 @@ impl TrayHost {
         self.shared.snapshot.lock().ok()?.take()
     }
 
+    /// Whether the app's balloon `serial` reached Explorer's own tray, so
+    /// Windows shows it as its own notification; `None` while it has not
+    /// been sent.
+    pub(crate) fn balloon_landed(&self, serial: u64) -> Option<bool> {
+        self.lane.balloon_landed(serial)
+    }
+
     /// Where the bar now draws the tray, for apps that ask where their icon is.
     pub(crate) fn set_rect_book(&self, book: RectBook) {
         if let Ok(mut held) = self.shared.book.lock() {
@@ -194,6 +212,7 @@ impl TrayHost {
     /// draining then is left to end on its own, and every app is told to add
     /// its icons again, since its queue may not reach Explorer.
     fn stop(&mut self) {
+        HOST_LIVE.store(false, Ordering::Relaxed);
         if self.tray != 0 {
             self.order(TrayOrder::GiveBack);
             self.tray = 0;

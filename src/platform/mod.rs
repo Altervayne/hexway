@@ -15,6 +15,8 @@ use windows::Win32::System::SystemInformation::GetLocalTime;
 mod activation_messages;
 mod appbar;
 mod appbar_autohide;
+mod appbar_direct;
+mod appbar_landing;
 mod appbar_negotiation;
 mod fullscreen;
 mod argument_quoter;
@@ -129,7 +131,7 @@ pub use media::{
 pub use message_loop::{CloseSource, WindowEventHandler, request_exit, run_message_loop};
 pub use metrics::{CpuLoadSampler, NetworkRate, NetworkThroughputSampler, sample_system_memory_load};
 pub use monitor::{Monitor, ScreenRectangle, active_monitor, enumerate_monitors};
-pub use motion_settings::{animations_enabled, caret_blink_half_period, double_click_time};
+pub use motion_settings::{animations_enabled, caret_blink_half_period, double_click_time, message_duration};
 pub use own_icon::{OwnIcon, icon_sides};
 pub use network::{
     Connectivity, LinkKind, NetworkList, NetworkReading, RadioAnswer, RadioKind, RadioReading, RadioState, Radios,
