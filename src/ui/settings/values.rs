@@ -202,6 +202,7 @@ pub(in crate::ui) fn toggle_state(model: &SettingsModel, id: RowId) -> bool {
         RowId::Outlines => settings.hives.outlines,
         RowId::MemberTabs => settings.hives.member_tabs,
         RowId::StartWithWindows => model.start_with_windows == Some(true),
+        RowId::ReplaceTaskbar => super::taskbar_page::replace_on(model),
         RowId::StartButtonUnderline => settings.look.start_button.underline,
         RowId::VolumeWheel => settings.quick_settings.wheel,
         RowId::MiddleClick => settings.quick_settings.middle_click,

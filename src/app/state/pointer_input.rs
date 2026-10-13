@@ -30,6 +30,7 @@ impl AppState {
     pub(super) fn on_bar_mouse_input(&mut self, window: WindowHandle, event: MouseEvent) {
         if self.on_move_bar_mouse(window, event)
             || self.on_pop_mouse(window, event)
+            || self.on_tray_mouse(window, event)
             || self.on_bar_other_button(window, event)
         {
             return;
@@ -154,6 +155,7 @@ impl AppState {
                 self.hide_start_now();
             }
             WidgetAction::Media(part) => self.on_media_button(window, part),
+            WidgetAction::TrayIcon(id) => self.on_tray_click(window, id),
             WidgetAction::OpenStart => {
                 if self.start.visible {
                     self.hide_start_now();

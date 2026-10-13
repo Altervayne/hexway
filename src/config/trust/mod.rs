@@ -24,6 +24,7 @@ use super::settings::{
     save_without_save_points,
 };
 
+pub(in crate::config) use sha256::sha256_hex;
 pub(in crate::config) use fingerprint::{
     canonical_text, fingerprint_of, resolved_open_text, resolved_step_text, resolved_text,
 };

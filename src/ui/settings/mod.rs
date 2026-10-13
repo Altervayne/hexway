@@ -55,6 +55,7 @@ mod search;
 mod status;
 mod status_page;
 mod target;
+mod taskbar_page;
 #[cfg(test)]
 mod test_model;
 mod values;
@@ -79,18 +80,17 @@ use search::SearchHit;
 use status::Status;
 use target::Target;
 
-pub use capture::{ChordKey, ChordKeyEvent};
-pub use colours::SeedDraft;
-pub use geometry::{SETTINGS_MINIMUM_SIZE, SETTINGS_SIZE};
-pub use layers::SettingsPainter;
+pub use {capture::{ChordKey, ChordKeyEvent}, colours::SeedDraft};
+pub use {geometry::{SETTINGS_MINIMUM_SIZE, SETTINGS_SIZE}, layers::SettingsPainter};
 pub use model::{
     BandChoice, ExportReview, FolderKind, FolderLine, HandoverFacts, HiveHotkey, ImportPreview,
     RememberedScreen, ScreenLine, SettingsModel, screen_number,
 };
 pub use outcome::{CaptionCommand, HotkeyTarget, SettingsAction, SettingsOutcome, StepRow};
 pub use pages::Page;
-pub use status_page::{CalendarFileLine, CalendarModel};
+pub use status_page::{CalendarFileLine, CalendarModel, TrayLine};
 pub use screen_values::edge_name;
+pub use taskbar_page::{TaskbarAction, TaskbarFacts, TaskbarState};
 
 /// Where the caption's parts sit, for the window's hit test.
 #[derive(Clone, Debug, PartialEq)]

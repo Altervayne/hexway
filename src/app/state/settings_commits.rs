@@ -163,7 +163,7 @@ impl AppState {
         let refused = match verdict {
             Verdict::Apply => false,
             Verdict::Guard => !self.start_countdown(),
-            Verdict::RefuseNowhere | Verdict::RefuseUntilKept => true,
+            Verdict::RefuseNowhere | Verdict::RefuseUntilKept | Verdict::RefuseStatus => true,
         };
         if refused {
             if undo {

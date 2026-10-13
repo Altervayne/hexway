@@ -15,6 +15,7 @@ mod draw;
 mod input;
 mod places;
 mod players_draw;
+mod tray_draw;
 
 pub(in crate::ui) use input::main_shows;
 
@@ -94,8 +95,13 @@ pub(in crate::ui) const QUICK_SETTINGS: &[RowSpec] = &[
     ),
 ];
 
-/// "On the bar", on the Bar page, and the ways to the Calendar and Quick
-/// settings pages.
+pub(in crate::ui) const TRAY: &[RowSpec] = &[
+    row(RowId::TrayBack, copy::TRAY_BACK, None, Control::Button(copy::COLOURS_BACK_BUTTON)),
+    row(RowId::TrayIcons, copy::TRAY_ICONS, None, Control::Status),
+];
+
+/// "On the bar", on the Bar page, and the ways to the Calendar, Quick
+/// settings and Tray pages.
 pub(in crate::ui) const ON_THE_BAR: RowSpec =
     row(RowId::OnTheBar, copy::ON_THE_BAR, None, Control::Status);
 pub(in crate::ui) const CALENDAR_PAGE: RowSpec = row(
@@ -104,6 +110,8 @@ pub(in crate::ui) const CALENDAR_PAGE: RowSpec = row(
     None,
     Control::Button(copy::CALENDAR_PAGE_BUTTON),
 );
+pub(in crate::ui) const TRAY_PAGE: RowSpec =
+    row(RowId::TrayPage, copy::TRAY_PAGE, None, Control::Button(copy::TRAY_PAGE_BUTTON));
 pub(in crate::ui) const QUICK_SETTINGS_PAGE: RowSpec = row(
     RowId::QuickSettingsPage,
     copy::QUICK_SETTINGS_PAGE,
@@ -113,8 +121,15 @@ pub(in crate::ui) const QUICK_SETTINGS_PAGE: RowSpec = row(
 
 /// The modules "On the bar" lists: the media controls, which keep their own
 /// place in the centre, and the end of the bar, which it orders.
-pub(super) const ORDERED: [BarModule; 6] =
-    [BarModule::Media, BarModule::Telemetry, BarModule::QuickSettings, BarModule::Clock, BarModule::Date, BarModule::Bell];
+pub(super) const ORDERED: [BarModule; 7] = [
+    BarModule::Media,
+    BarModule::Telemetry,
+    BarModule::Tray,
+    BarModule::QuickSettings,
+    BarModule::Clock,
+    BarModule::Date,
+    BarModule::Bell,
+];
 
 /// What "Reset" takes out on the Calendar page besides its switches: the
 /// world clocks. The calendar files are the person's own and stay.
@@ -155,6 +170,18 @@ pub struct CalendarModel {
     pub zones_known: Vec<bool>,
     /// The players kept off the bar, by name, in the settings' order.
     pub player_names: Vec<String>,
+    /// The tray icons Hexway holds now, for the Tray page.
+    pub tray: Vec<TrayLine>,
+}
+
+/// A tray icon as the Tray page lists it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TrayLine {
+    /// The icon's id while it lives.
+    pub id: u64,
+    /// Its tooltip's first line, as its app wrote it.
+    pub name: String,
+    pub on_bar: bool,
 }
 
 /// A module's name, as "On the bar" lists it.
@@ -165,6 +192,7 @@ pub(super) fn module_name(module: BarModule) -> crate::locale::TextKey {
         BarModule::Media => copy::MODULE_MEDIA.label,
         BarModule::QuickSettings => copy::MODULE_QUICK_SETTINGS.label,
         BarModule::Bell => copy::MODULE_BELL.label,
+        BarModule::Tray => copy::MODULE_TRAY.label,
         _ => copy::MODULE_CLOCK.label,
     }
     .unwrap_or(copy::PAGE_CALENDAR)
@@ -182,6 +210,7 @@ pub(in crate::ui) fn status_lines(model: &super::SettingsModel, id: RowId) -> Op
         RowId::WorldPlace => 1,
         RowId::OnTheBar => ORDERED.len(),
         RowId::HiddenPlayers => model.settings.media.hidden_apps.len().max(1),
+        RowId::TrayIcons => model.calendar.tray.len().max(1),
         _ => return None,
     })
 }

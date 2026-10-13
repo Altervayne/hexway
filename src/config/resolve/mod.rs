@@ -40,7 +40,7 @@ pub use accent::{ClampedSeed, ThemeGround, ThemeRules};
 pub use accent::RefusedAccent;
 pub use bars::{EffectiveBar, ScreenFacts, profile_lineup};
 pub use look::EffectiveLook;
-pub use reach::{BarContext, NetFacts, StartNet, StartReach, start_reach};
+pub use reach::{BarContext, NetFacts, StartNet, StartReach, start_reach, status_reachable};
 
 // ##########
 // # Ranges #

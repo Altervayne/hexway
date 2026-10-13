@@ -211,7 +211,7 @@ pub(in crate::ui) fn screen_hold(
     match id {
         RowId::ScreenBar if only_bar => Some(copy::LAST_BAR),
         RowId::ScreenVisibility if line.taskbar_edges.contains(&line.bar.edge) => {
-            Some(copy::TASKBAR_EDGE)
+            Some(if line.pop_out_kept_by_taskbar { copy::POP_OUT_TASKBAR_SLOT } else { copy::TASKBAR_EDGE })
         }
         RowId::ScreenModule(BarModule::StartButton)
             if line.bar.lineup.contains(BarModule::StartButton)
@@ -284,6 +284,7 @@ mod tests {
                     identifiable: true,
                     taskbar_edges: Vec::new(),
                     pop_out_refused: false,
+                    pop_out_kept_by_taskbar: false,
                     net_shown: false,
                 };
                 adjust(index, &mut line);
@@ -319,6 +320,15 @@ mod tests {
         );
         let free = two_screens(|_, line| line.taskbar_edges = vec![DockEdge::Top]);
         assert_eq!(screen_hold(&free, 0, RowId::ScreenVisibility), None);
+        let hidden = two_screens(|_, line| {
+            line.taskbar_edges = vec![DockEdge::Bottom];
+            line.pop_out_kept_by_taskbar = true;
+        });
+        assert_eq!(
+            screen_hold(&hidden, 0, RowId::ScreenVisibility),
+            Some(copy::POP_OUT_TASKBAR_SLOT),
+            "the taskbar Hexway hides still keeps its edge"
+        );
     }
 
     #[test]

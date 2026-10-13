@@ -230,7 +230,7 @@ pub fn process_facts(process_id: u32) -> ProcessFacts {
 }
 
 /// When `process_id` started, zero when it cannot be read.
-fn process_start(process_id: u32) -> u64 {
+pub(in crate::platform) fn process_start(process_id: u32) -> u64 {
     // SAFETY: opens a query-only handle, closed below.
     let Ok(process) =
         (unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, process_id) })

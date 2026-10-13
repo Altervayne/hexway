@@ -3,7 +3,10 @@
 //! otherwise: a screen unplugged, a hand edit, a hotkey lost. With no Start
 //! button the pointer can get to and no working hotkey, the main bar shows,
 //! always visible on an edge the pointer can reach, with its Start button.
-//! Nothing is written: the net shapes the effective settings alone. Pure.
+//! While Hexway replaces the Windows taskbar, the net also keeps the tray,
+//! quick settings, the clock and the bell on a bar the pointer can reach:
+//! with none, the main bar shows them. Nothing is written: the net shapes
+//! the effective settings alone. Pure.
 
 // -- Crate Imports --
 use super::bars::EffectiveBar;
@@ -30,6 +33,8 @@ pub struct NetFacts<'a> {
     pub taskbar_edges: &'a [Vec<DockEdge>],
     /// Whether a Start hotkey is registered, or still being tried.
     pub hotkey_held: bool,
+    /// Hexway replaces the Windows taskbar: the status modules are kept too.
+    pub status_net: bool,
 }
 
 /// What the resolver knows beyond the connected screens.
@@ -52,6 +57,31 @@ pub enum StartNet {
     HotkeyOnly,
     /// No way reached Start, so the bar on the screen at this place shows.
     ShowedMain(usize),
+    /// Start was reachable, but no bar the pointer can reach showed the
+    /// status modules while Hexway replaces the Windows taskbar, so the bar
+    /// on the screen at this place shows them.
+    ShowedStatus(usize),
+}
+
+/// What a bar the pointer can reach must show while Hexway replaces the
+/// Windows taskbar, besides Start.
+pub const STATUS_MODULES: [BarModule; 4] = [BarModule::Tray, BarModule::QuickSettings, BarModule::Clock, BarModule::Bell];
+
+/// Whether the pointer can reach `bar`, laid on `screens` with `taskbar_edges`:
+/// shown and visible, or popping out on an edge the pointer can be flung to.
+/// A bar asked to pop out on the taskbar's edge stays visible.
+fn pointer_reaches(bar: &EffectiveBar, screens: &[ScreenBox], taskbar_edges: &[Vec<DockEdge>]) -> bool {
+    bar.enabled
+        && (bar.pop_out.visibility == BarVisibility::Always
+            || taskbar_edges.get(bar.screen_index).is_some_and(|edges| edges.contains(&bar.edge))
+            || touching_screen(screens, bar.screen_index, bar.edge).is_none())
+}
+
+/// Whether one bar the pointer can reach shows every status module.
+pub fn status_reachable(bars: &[EffectiveBar], screens: &[ScreenBox], taskbar_edges: &[Vec<DockEdge>]) -> bool {
+    bars.iter().any(|bar| {
+        STATUS_MODULES.iter().all(|module| bar.lineup.contains(*module)) && pointer_reaches(bar, screens, taskbar_edges)
+    })
 }
 
 /// Whether the pointer can reach the Start button on one of `bars`, laid on
@@ -64,14 +94,8 @@ pub fn start_button_reachable(
     taskbar_edges: &[Vec<DockEdge>],
 ) -> bool {
     bars.iter()
-        .filter(|bar| bar.enabled && bar.lineup.contains(BarModule::StartButton))
-        .any(|bar| {
-            bar.pop_out.visibility == BarVisibility::Always
-                || taskbar_edges
-                    .get(bar.screen_index)
-                    .is_some_and(|edges| edges.contains(&bar.edge))
-                || touching_screen(screens, bar.screen_index, bar.edge).is_none()
-        })
+        .filter(|bar| bar.lineup.contains(BarModule::StartButton))
+        .any(|bar| pointer_reaches(bar, screens, taskbar_edges))
 }
 
 /// How Start can be reached with `bars` and the hotkey setting `hotkey`.
@@ -87,17 +111,23 @@ pub fn start_reach(bars: &[EffectiveBar], hotkey: HotkeySetting, facts: &NetFact
 
 /// Catch `bars` when no way reaches Start: the main bar shows, always
 /// visible with its Start button, on its edge unless that edge leads to
-/// another screen, then on the first edge that does not.
+/// another screen, then on the first edge that does not. While Hexway
+/// replaces the Windows taskbar, the bar the net shows carries the status
+/// modules too, and a bar the pointer can reach must show them even when
+/// Start is in reach.
 pub(super) fn apply_net(
     bars: &mut [EffectiveBar],
     hotkey: HotkeySetting,
     facts: &NetFacts,
 ) -> StartNet {
-    match start_reach(bars, hotkey, facts) {
+    let status_lost = facts.status_net && !status_reachable(bars, facts.screens, facts.taskbar_edges);
+    let reach = start_reach(bars, hotkey, facts);
+    let (modules, net): (&[BarModule], fn(usize) -> StartNet) = match reach {
+        StartReach::Nowhere => (&[BarModule::StartButton], StartNet::ShowedMain),
+        _ if status_lost => (&STATUS_MODULES, StartNet::ShowedStatus),
         StartReach::Button => return StartNet::Clear,
         StartReach::HotkeyOnly => return StartNet::HotkeyOnly,
-        StartReach::Nowhere => {}
-    }
+    };
     let Some(index) = bars
         .iter()
         .position(|bar| bar.is_main)
@@ -105,11 +135,23 @@ pub(super) fn apply_net(
     else {
         return StartNet::Clear;
     };
+    show_net_bar(bars, index, facts, modules);
+    if facts.status_net {
+        show_net_bar(bars, index, facts, &STATUS_MODULES);
+    }
+    net(index)
+}
+
+/// Show the bar at `index` always visible with `modules`, on an edge that
+/// leads to no other screen.
+fn show_net_bar(bars: &mut [EffectiveBar], index: usize, facts: &NetFacts, modules: &[BarModule]) {
     let open = |edge: DockEdge| touching_screen(facts.screens, index, edge).is_none();
     let bar = &mut bars[index];
     bar.enabled = true;
     bar.pop_out.visibility = BarVisibility::Always;
-    bar.lineup = bar.lineup.with(BarModule::StartButton);
+    for module in modules {
+        bar.lineup = bar.lineup.with(*module);
+    }
     if !open(bar.edge) {
         let edges = [
             DockEdge::DEFAULT,
@@ -122,7 +164,6 @@ pub(super) fn apply_net(
             .find(|edge| open(*edge))
             .unwrap_or(DockEdge::DEFAULT);
     }
-    StartNet::ShowedMain(index)
 }
 
 // #########
@@ -175,6 +216,35 @@ mod tests {
         },
     ];
     const NO_TASKBARS: [Vec<DockEdge>; 2] = [Vec::new(), Vec::new()];
+
+    #[test]
+    fn while_hexway_replaces_the_taskbar_the_net_brings_the_status_modules_to_the_main_bar() {
+        // Start stays reachable on the second screen's bar, but the main bar,
+        // the only one with the tray and quick settings, hides on an edge
+        // the pointer cannot be flung to.
+        let mut lost = bars([DockEdge::Right, DockEdge::Bottom], BarVisibility::Always);
+        lost[0].pop_out.visibility = BarVisibility::PopOut;
+        let taskbars = NO_TASKBARS;
+        let facts = |status_net| NetFacts { screens: &SCREENS, taskbar_edges: &taskbars, hotkey_held: true, status_net };
+        assert!(start_button_reachable(&lost, &SCREENS, &NO_TASKBARS));
+        assert!(!super::status_reachable(&lost, &SCREENS, &NO_TASKBARS));
+        let mut beside = lost.clone();
+        assert_eq!(super::apply_net(&mut beside, HotkeySetting::DEFAULT, &facts(false)), StartNet::Clear);
+        assert_eq!(beside, lost, "beside the Windows taskbar the net leaves it be");
+        let mut held = lost.clone();
+        assert_eq!(super::apply_net(&mut held, HotkeySetting::DEFAULT, &facts(true)), StartNet::ShowedStatus(0));
+        assert_eq!(held[0].pop_out.visibility, BarVisibility::Always);
+        assert!(super::STATUS_MODULES.iter().all(|module| held[0].lineup.contains(*module)));
+        assert_ne!(held[0].edge, DockEdge::Right, "off the edge that leads to the other screen");
+        assert!(super::status_reachable(&held, &SCREENS, &NO_TASKBARS));
+    }
+
+    #[test]
+    fn the_freed_edge_still_keeps_a_bar_visible_so_it_counts_as_reachable() {
+        let popped = bars([DockEdge::Bottom, DockEdge::Left], BarVisibility::PopOut);
+        let taskbar_on_bottom = [vec![DockEdge::Bottom], Vec::new()];
+        assert!(super::status_reachable(&popped, &SCREENS, &taskbar_on_bottom), "it stays shown there");
+    }
 
     #[test]
     fn a_visible_bar_or_one_popped_out_on_an_outer_edge_is_reachable() {
@@ -244,6 +314,7 @@ mod tests {
                 screens: &SCREENS[..count],
                 taskbar_edges: &taskbars,
                 hotkey_held,
+                status_net: false,
             }),
         };
         let resolved = resolve_with(store.look(), config, &facts, context, crate::config::ThemeRules::UNCHECKED);
@@ -256,6 +327,7 @@ mod tests {
             screens: &SCREENS[..count],
             taskbar_edges: &taskbars,
             hotkey_held,
+            status_net: false,
         };
         start_reach(bars, HotkeySetting::DEFAULT, &facts)
     }

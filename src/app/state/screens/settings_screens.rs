@@ -45,6 +45,7 @@ impl AppState {
                     pop_out_refused: self.screens.pop_refusals.iter().any(|(device, _)| {
                         device.eq_ignore_ascii_case(&screen.monitor.device_name)
                     }),
+                    pop_out_kept_by_taskbar: self.takeover_holds(),
                 })
                 .collect();
         let connected: Vec<&String> = known

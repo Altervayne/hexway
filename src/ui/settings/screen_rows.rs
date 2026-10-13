@@ -50,6 +50,7 @@ pub(super) const SCREENS: &[RowSpec] = &[
     module(BarModule::Windows, copy::MODULE_WINDOWS),
     module(BarModule::Media, copy::MODULE_MEDIA),
     module(BarModule::Telemetry, copy::MODULE_TELEMETRY),
+    module(BarModule::Tray, copy::MODULE_TRAY),
     module(BarModule::QuickSettings, copy::MODULE_QUICK_SETTINGS),
     module(BarModule::Clock, copy::MODULE_CLOCK),
     module(BarModule::Date, copy::MODULE_DATE),
@@ -169,6 +170,9 @@ pub(in crate::ui) fn inherits(id: RowId) -> bool {
 
 /// Whether row `id` shows with screen `screen` selected.
 pub(in crate::ui) fn row_shown(model: &SettingsModel, screen: usize, id: RowId) -> bool {
+    if let Some(shown) = super::taskbar_page::taskbar_row_shown(model, id) {
+        return shown;
+    }
     let bar = model.screens.get(screen).map(|line| &line.bar);
     match id {
         RowId::NotConnected => !model.remembered.is_empty(),

@@ -20,6 +20,7 @@ mod widgets;
 // Re-exported UI API consumed by `app`. The application builds each bar from
 // its resolved spec and Start from the settings, translates platform
 // key/pointer events into their ui-level input types, and draws both.
+pub use bar::{TrayCellShown, TrayHit, TrayShown};
 pub use bar::{
     Bar, BarPainter, BarSpec, HiveFace, HiveSegment, MemberRow, MergeDrop, MergeTarget, ModuleKind,
     PointerEvent, StartAnchor, StatusGesture, StatusImage, StatusPointer, WindowButtonHit,
@@ -51,7 +52,7 @@ pub use status::{
 };
 pub use status::{
     MediaFeed, MediaPanel, MediaPanelCommand, MediaShown, MixerFeed, MixerLine, OutputKind, Playback,
-    QuickSettingsFeed, QuickSettingsPanel, StatusPanel, TimelineAnchor, Transport, VolumeShown,
+    QuickSettingsFeed, QuickSettingsPanel, StatusPanel, TimelineAnchor, Transport, TrayPanel, VolumeShown,
 };
 pub use status::{
     BatteryShown, LinkShown, NetworkShown, PowerModeShown, PowerShown, RadioName, RadioShown, RadioStateShown,
@@ -66,12 +67,12 @@ pub use settings::editor::{
     MemberLine, WindowChoice,
 };
 pub use settings::{
-    BandChoice, CalendarFileLine, CalendarModel, CaptionCommand, ChordKey, ChordKeyEvent,
+    BandChoice, CalendarFileLine, CalendarModel, CaptionCommand, TrayLine, ChordKey, ChordKeyEvent,
     ExportReview, FolderKind, FolderLine,
     HandoverFacts, HiveHotkey, ImportPreview, SeedDraft,
     HotkeyTarget, Page, RememberedScreen, SETTINGS_MINIMUM_SIZE, SETTINGS_SIZE, ScreenLine,
     SettingsAction, SettingsModel, SettingsOutcome, SettingsPainter, SettingsView, StepRow,
-    edge_name, screen_number,
+    TaskbarAction, TaskbarFacts, TaskbarState, edge_name, screen_number,
 };
 pub use glyphs::{MarkState, paint_own_icon};
 pub use hover_card::{CARD_MARGIN, CardContent, CardTarget, HoverCardLayout, HoverCardPainter, clock_card};

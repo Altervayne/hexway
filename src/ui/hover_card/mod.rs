@@ -40,6 +40,10 @@ pub enum CardTarget {
     QuickSettings,
     Bell,
     Indicator(IndicatorKind),
+    /// The tray's chevron.
+    TrayChevron,
+    /// A tray icon, by its id.
+    TrayIcon(u64),
 }
 
 /// What a card says: a title for a Hexway card, none for a tip.

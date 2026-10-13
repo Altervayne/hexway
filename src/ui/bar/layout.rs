@@ -42,6 +42,14 @@ pub struct WidgetPath {
     pub item: u64,
 }
 
+/// What the layout knows of the tray: how many of its icons sit on the bar,
+/// and whether any is hidden, so its chevron shows.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct TrayFit {
+    pub(super) icons: usize,
+    pub(super) hidden: bool,
+}
+
 /// A module as the layout sees it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct LayoutModule {
@@ -113,6 +121,8 @@ pub(super) struct BarLayout {
     /// runs on along a horizontal bar's screen edge.
     pub(super) media_fit: MediaFit,
     pub(super) progress_line: Option<LogicalRect>,
+    /// How many tray icons fold behind the chevron.
+    pub(super) tray_fold: usize,
 }
 
 // ##########
@@ -128,19 +138,21 @@ pub(super) fn lay_out(
     end: &[LayoutModule],
     window_list: &WindowListInput,
 ) -> BarLayout {
-    lay_out_zones(spec, bar_size, [start, &[], end], window_list)
+    lay_out_zones(spec, bar_size, [start, &[], end], window_list, TrayFit::default())
 }
 
 /// Lay out a bar of `bar_size`. `zones` are the start, centre and end
 /// zones' modules in order; a module with no footprint is skipped. A bar too
 /// short for its content gives way down the ladder (`media_fit`), keeping the
 /// window list's floor; the Start button, the status cluster and the clock
-/// always stay.
+/// always stay, and tray icons fold behind the chevron before the world
+/// clocks drop.
 pub(super) fn lay_out_zones(
     spec: &BarSpec,
     bar_size: LogicalSize,
     [start, center, end]: [&[LayoutModule]; 3],
     window_list: &WindowListInput,
+    tray: TrayFit,
 ) -> BarLayout {
     let (length, band) = match spec.orientation() {
         Orientation::Horizontal => (bar_size.width, bar_size.height),
@@ -154,7 +166,7 @@ pub(super) fn lay_out_zones(
         .iter()
         .position(|module| module.kind == ModuleKind::Media)
         .map(|index| (index, center[index]));
-    let steps: Vec<_> = ladder(spec, start_always_compact(spec)).collect();
+    let steps: Vec<_> = ladder(spec, start_always_compact(spec), tray.icons).collect();
     for (number, step) in steps.iter().enumerate() {
         let mut context = PlanContext {
             spec,
@@ -166,6 +178,8 @@ pub(super) fn lay_out_zones(
             drop_world: step.drop_world,
             media: media.map(|_| step.media),
             floor: 0.0,
+            tray_fold: step.tray_fold,
+            tray_hidden: tray.hidden,
         };
         let listed = list_index.is_some() && !window_list.keys.is_empty() && window_list.mode.is_some();
         context.floor = if listed { list_floor(&context) } else { 0.0 };
@@ -182,6 +196,7 @@ pub(super) fn lay_out_zones(
             let mut layout = finish(plan, spec.edge, length, band, frame.end_margin);
             layout.list_labelled = spec.is_wide() || fitted.is_some_and(|fitted| fitted.labelled);
             layout.media_fit = step.media;
+            layout.tray_fold = step.tray_fold;
             layout.progress_line = progress_line.map(|line| line.to_rect(spec.edge, band));
             return layout;
         }
@@ -263,6 +278,7 @@ fn finish(mut plan: Plan, edge: DockEdge, length: f32, band: f32, sliver: f32) -
         list_labelled: false,
         media_fit: MediaFit::Full,
         progress_line: None,
+        tray_fold: 0,
         show_desktop: Some(
             AxisRect {
                 main: length - sliver,

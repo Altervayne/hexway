@@ -4,8 +4,11 @@
 
 // Submodules.
 mod admission_tests;
+mod forward_tests;
 mod hostile_tests;
 mod layout_tests;
+mod model_tests;
+mod role_tests;
 mod support;
 
 #[test]

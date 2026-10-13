@@ -41,6 +41,9 @@ pub(super) struct StatusState {
     pub(super) quiet: Rc<Cell<QuietShown>>,
     pub(super) indicators: Rc<RefCell<IndicatorsShown>>,
     pub(super) attention: AttentionShown,
+    /// The tray, and a change of its cells that waits for the pointer.
+    pub(super) tray: Rc<RefCell<super::tray::TrayShown>>,
+    pub(super) pending_tray: Option<super::tray::TrayShown>,
 }
 
 /// A picture a bar's status element wants, at its exact pixel size.

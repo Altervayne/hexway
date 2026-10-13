@@ -19,6 +19,7 @@ mod appbar_negotiation;
 mod fullscreen;
 mod argument_quoter;
 mod bounded_wait;
+mod callback_guard;
 mod clipboard;
 mod com;
 mod consent;
@@ -70,7 +71,9 @@ mod sound;
 mod system_caret;
 mod system_panel;
 mod system_event;
+mod taskbar;
 mod time_zone;
+mod tray;
 mod window;
 mod window_class;
 mod window_commands;
@@ -83,7 +86,7 @@ mod worker_wakeup;
 
 // Re-exported safe boundary API: the layers above touch these, never windows-rs.
 pub use appbar::{AppbarReservation, hold_appbar_reasserts, reserve_appbar_space};
-pub use appbar_autohide::{PopOutRefusal, windows_taskbar_depths, windows_taskbar_edges};
+pub use appbar_autohide::PopOutRefusal;
 pub use fullscreen::follow_fullscreen;
 pub use window_region::{cursor_position, mouse_button_held};
 pub use clipboard::{copy_text, paste_text};
@@ -106,9 +109,7 @@ pub use foreign::{
     return_focus, take_window_changes, window_icon, window_identity, window_owner, window_process,
 };
 pub use held_chord::forget_hotkey_chord;
-pub use hotkey::{
-    EscapeHotkey, HotkeyError, HotkeyRegistration, probe_hotkey, take_pressed_hotkeys,
-};
+pub use hotkey::{EscapeHotkey, HotkeyError, HotkeyRegistration, probe_hotkey, take_pressed_hotkeys};
 pub use image_codec::import_picture;
 pub use image_decode::{decode_art, decode_picture};
 pub use image_pixels::ImagePixels;
@@ -119,18 +120,14 @@ pub use input::{
 pub use input_language::{InputLanguage, foreground_input_language};
 pub use installed_apps::{EnumerationEnd, InstalledApp, enumerate_installed_apps};
 pub use languages::preferred_ui_languages;
-pub use launch::{
-    HiddenExit, LaunchOutcome, LaunchRequest, LaunchWindow, launch, launch_hidden_watched,
-};
+pub use launch::{HiddenExit, LaunchOutcome, LaunchRequest, LaunchWindow, launch, launch_hidden_watched};
 #[cfg(test)]
 pub use media::ArtReading;
 pub use media::{
     MediaAction, MediaReading, MediaSessions, PlaybackState, SessionReading, TimelineReading, system_ticks,
 };
 pub use message_loop::{CloseSource, WindowEventHandler, request_exit, run_message_loop};
-pub use metrics::{
-    CpuLoadSampler, NetworkRate, NetworkThroughputSampler, sample_system_memory_load,
-};
+pub use metrics::{CpuLoadSampler, NetworkRate, NetworkThroughputSampler, sample_system_memory_load};
 pub use monitor::{Monitor, ScreenRectangle, active_monitor, enumerate_monitors};
 pub use motion_settings::{animations_enabled, caret_blink_half_period, double_click_time};
 pub use own_icon::{OwnIcon, icon_sides};
@@ -157,7 +154,11 @@ pub use sound::{
 };
 pub use system_event::SystemEvent;
 pub use system_panel::{SystemPanel, open_system_panel};
+pub use taskbar::{TaskbarShowWatch, announce_taskbar_to_apps, hide_shown_taskbars, hide_windows_taskbars, machine_guid};
+pub use taskbar::{own_process, process_runs, set_taskbar_state, show_windows_taskbars, taskbar_state, windows_build};
+pub use taskbar::{windows_taskbar_depths, windows_taskbar_edges, windows_taskbar_hidden, windows_taskbar_process};
 pub use time_zone::WindowsZones;
+pub(crate) use tray::{TRAY_THREAD_NAMES, TrayHost, TrayIconCopy, TrayOrder, TraySnapshot, deliver_tray_gesture, resolved_program};
 pub use window::{PhysicalSize, TimerId, Window, WindowHandle, enable_per_monitor_dpi_awareness};
 pub use window_commands::SystemCommand;
 pub use window_frame::{CaptionButton, CaptionHitMap};

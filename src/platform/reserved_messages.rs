@@ -13,7 +13,8 @@ use windows::Win32::UI::WindowsAndMessaging::WM_APP;
 // `APPBAR_REASSERT_MESSAGE` is the re-assert a layout change posts to a bar;
 // `DEFERRED_OPERATION_MESSAGE` runs the operations queued outside the handler;
 // `WATCH_SIGNAL_MESSAGE` is a worker's signal noted as a pending event;
-// `SHELL_CHANGE_MESSAGE` is the shell's report of a change to the app shortcuts.
+// `SHELL_CHANGE_MESSAGE` is the shell's report of a change to the app shortcuts;
+// `TRAY_ORDER_MESSAGE` wakes the tray thread to read the orders left for it.
 
 pub(super) const APPBAR_CALLBACK_MESSAGE: u32 = WM_APP + 0x0001;
 pub(super) const WORKER_MESSAGE: u32 = WM_APP + 0x0002;
@@ -21,6 +22,7 @@ pub(super) const APPBAR_REASSERT_MESSAGE: u32 = WM_APP + 0x0003;
 pub(super) const DEFERRED_OPERATION_MESSAGE: u32 = WM_APP + 0x0004;
 pub(super) const WATCH_SIGNAL_MESSAGE: u32 = WM_APP + 0x0005;
 pub(super) const SHELL_CHANGE_MESSAGE: u32 = WM_APP + 0x0006;
+pub(super) const TRAY_ORDER_MESSAGE: u32 = WM_APP + 0x0007;
 
 // #########
 // # Tests #
@@ -30,7 +32,7 @@ pub(super) const SHELL_CHANGE_MESSAGE: u32 = WM_APP + 0x0006;
 mod tests {
     use super::{
         APPBAR_CALLBACK_MESSAGE, APPBAR_REASSERT_MESSAGE, DEFERRED_OPERATION_MESSAGE,
-        SHELL_CHANGE_MESSAGE, WATCH_SIGNAL_MESSAGE, WORKER_MESSAGE,
+        SHELL_CHANGE_MESSAGE, TRAY_ORDER_MESSAGE, WATCH_SIGNAL_MESSAGE, WORKER_MESSAGE,
     };
     use windows::Win32::UI::WindowsAndMessaging::WM_APP;
 
@@ -43,6 +45,7 @@ mod tests {
             DEFERRED_OPERATION_MESSAGE,
             WATCH_SIGNAL_MESSAGE,
             SHELL_CHANGE_MESSAGE,
+            TRAY_ORDER_MESSAGE,
         ];
         for (index, message) in reserved.iter().enumerate() {
             assert!(*message >= WM_APP && *message < 0xC000);

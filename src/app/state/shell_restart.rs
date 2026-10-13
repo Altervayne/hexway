@@ -45,6 +45,7 @@ impl AppState {
 
     /// Renew every bar's reservation, scheduling the one retry if any refused.
     pub(super) fn renew_after_shell_restart(&mut self) {
+        self.rehide_after_shell_restart();
         if self.renew(&AFTER_RESTART).is_ok() {
             return;
         }

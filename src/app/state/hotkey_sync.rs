@@ -80,6 +80,7 @@ impl AppState {
         self.offer_new_screen_notice();
         self.say_start_net(crate::config::StartNet::Clear);
         self.offer_get_started();
+        self.start_takeover();
     }
 
     /// A startup retry is due.

@@ -67,6 +67,14 @@ pub enum StartProblem {
     AppIconWithoutApp,
     /// An app icon with no icon Hexway can show.
     AppIconWithoutIcon,
+    /// A tray icon record for an icon an earlier record is for.
+    SecondTrayIcon,
+    /// The first tray icon record past the cap; it and the rest are unused.
+    TrayIconsOverCap,
+    /// A tray icon record naming both a GUID and an id: the GUID names it.
+    TrayIdBesideGuid,
+    /// A tray icon record with no place: the icon takes its default place.
+    NoTrayPlace,
 }
 
 /// Where record problems go while a file is read.
@@ -219,6 +227,19 @@ impl Display for StartProblem {
             }
             StartProblem::AppIconWithoutIcon => {
                 write!(formatter, "has no icon Hexway can show; {KEPT}")
+            }
+            StartProblem::SecondTrayIcon => {
+                write!(formatter, "is for a tray icon an earlier record is for; {KEPT}")
+            }
+            StartProblem::TrayIconsOverCap => write!(
+                formatter,
+                "and every tray icon record after it are past the 256 Hexway uses; not used (kept in the file)"
+            ),
+            StartProblem::TrayIdBesideGuid => {
+                formatter.write_str("uid is ignored beside guid, which names the icon (kept in the file)")
+            }
+            StartProblem::NoTrayPlace => {
+                formatter.write_str("has no place; the icon takes its default place (kept in the file)")
             }
         }
     }

@@ -68,6 +68,8 @@ pub enum SettingsAction {
     },
     /// Pick a calendar file for the slot at this place, from 0.
     PickCalendarFile(u8),
+    /// Put the tray icon `id` on the bar, or among the hidden icons.
+    MoveTrayIcon { id: u64, to_bar: bool },
     /// Take every key a page's rows write, as one step.
     ResetPage(Page),
     /// Take every singleton key, as one step, with a save point first.
@@ -192,6 +194,8 @@ pub enum SettingsAction {
     ResetColours,
     /// A hive editor change, as one step of the bar's history.
     Hive(super::editor::HiveAction),
+    /// What the Windows taskbar page asks for.
+    Taskbar(super::taskbar_page::TaskbarAction),
 }
 
 /// The result of one input.

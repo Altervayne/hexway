@@ -18,6 +18,7 @@ use crate::config::look::{LookLayer, SettingKey, read_user_presets};
 use crate::config::record_span::RecordHealth;
 use crate::config::screens::{BarRecord, ScreenRecord, read_bars, read_screens};
 use crate::config::start::{StartRecords, read_start_records};
+use crate::config::tray::{TrayIconRecord, read_tray_icons};
 use crate::config::windows::{PinRecord, read_pins};
 
 // The only schema this build writes.
@@ -58,6 +59,7 @@ pub struct SettingsStore {
     look: LookLayer,
     start: StartRecords,
     pins: Vec<PinRecord>,
+    tray_icons: Vec<TrayIconRecord>,
     screens: Vec<ScreenRecord>,
     bars: Vec<BarRecord>,
     hives: Vec<HiveRecord>,
@@ -107,6 +109,7 @@ impl SettingsStore {
         look.user_presets = read_user_presets(&document, diagnostics);
         let start = read_start_records(&document, diagnostics);
         let pins = read_pins(&document, diagnostics);
+        let tray_icons = read_tray_icons(&document, diagnostics);
         let screens = read_screens(&document, diagnostics);
         let screen_ids: Vec<String> = screens.iter().map(|screen| screen.id.clone()).collect();
         let bars = read_bars(&document, &screen_ids, diagnostics);
@@ -119,6 +122,7 @@ impl SettingsStore {
             look,
             start,
             pins,
+            tray_icons,
             screens,
             bars,
             hives,
@@ -143,6 +147,11 @@ impl SettingsStore {
     /// The bar pins, in effective order.
     pub fn pins(&self) -> &[PinRecord] {
         &self.pins
+    }
+
+    /// Where the person placed tray icons, in file order.
+    pub fn tray_icons(&self) -> &[TrayIconRecord] {
+        &self.tray_icons
     }
 
     /// The usable screen records, in file order.

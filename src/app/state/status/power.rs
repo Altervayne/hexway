@@ -79,6 +79,7 @@ impl AppState {
         }
         if change.energy_saver {
             self.read_motion_settings();
+            self.follow_tray_calm();
         }
         self.refresh_bar_status();
         self.refresh_status_feed();

@@ -49,6 +49,7 @@ impl SettingsView {
             RowId::WorldPlace => self.draw_place_field(context, palette, bounds, disabled)?,
             RowId::OnTheBar => self.draw_on_the_bar(context, palette, bounds, disabled)?,
             RowId::HiddenPlayers => self.draw_hidden_players(context, palette, bounds, disabled)?,
+            RowId::TrayIcons => self.draw_tray_icons(context, palette, bounds, disabled)?,
             _ => {}
         }
         Ok(true)

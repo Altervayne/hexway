@@ -67,6 +67,7 @@ impl AppState {
                     Some(StatusKind::Calendar) => self.open_calendar(bar, anchor, return_to, in_place),
                     Some(StatusKind::QuickSettings) => self.open_quick_settings(bar, anchor, return_to, in_place),
                     Some(StatusKind::Media) => self.open_media_panel(bar, anchor, return_to, in_place),
+                    Some(StatusKind::Tray) => self.open_tray_panel(bar, anchor, return_to, (in_place, false)),
                     None => self.close_status_flyout(true),
                 }
                 true

@@ -21,11 +21,11 @@ const MOST_ENTRIES: usize = 4096;
 const NAME_ROOM: usize = 256;
 
 /// A registry key opened for reading, closed on drop.
-pub(super) struct OpenKey(pub(super) HKEY);
+pub(in crate::platform) struct OpenKey(pub(in crate::platform) HKEY);
 
 impl OpenKey {
     /// Open `path` (NUL-terminated) under `parent` for reading.
-    pub(super) fn open(parent: HKEY, path: &[u16]) -> Option<OpenKey> {
+    pub(in crate::platform) fn open(parent: HKEY, path: &[u16]) -> Option<OpenKey> {
         let mut key = HKEY::default();
         // SAFETY: a NUL-terminated path that outlives the call; `key` is
         // written only on success.
@@ -45,7 +45,7 @@ impl Drop for OpenKey {
 
 /// The name of `key`'s subkey at `index`, NUL-terminated, until there are
 /// no more.
-fn subkey_name(key: &OpenKey, index: u32) -> Option<Vec<u16>> {
+pub(in crate::platform) fn subkey_name(key: &OpenKey, index: u32) -> Option<Vec<u16>> {
     let mut name = [0u16; NAME_ROOM];
     let mut length = NAME_ROOM as u32;
     // SAFETY: `name` holds `length` characters; the call writes at most that

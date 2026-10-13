@@ -85,6 +85,7 @@ pub const MODULE_QUICK_SETTINGS: RowCopy = module(TextKey::new("settings.row.scr
 pub const MODULE_CLOCK: RowCopy = module(TextKey::new("settings.row.screen_module.clock"));
 pub const MODULE_DATE: RowCopy = module(TextKey::new("settings.row.screen_module.date"));
 pub const MODULE_BELL: RowCopy = module(TextKey::new("settings.row.screen_module.bell"));
+pub const MODULE_TRAY: RowCopy = module(TextKey::new("settings.row.screen_module.tray"));
 
 pub const EDGE_EVERYWHERE: RowCopy = copy(
     GROUP_EVERY_SCREEN,
@@ -203,6 +204,7 @@ pub const UNIDENTIFIABLE: TextKey = TextKey::new("settings.screen.unidentifiable
 pub const SCREEN_NUMBERS: TextKey = TextKey::new("settings.screen.numbers_change");
 pub const TASKBAR_EDGE: TextKey = TextKey::new("settings.screen.taskbar_edge");
 pub const POP_OUT_REFUSED: TextKey = TextKey::new("settings.screen.pop_out_refused");
+pub const POP_OUT_TASKBAR_SLOT: TextKey = TextKey::new("settings.screen.pop_out_taskbar_slot");
 pub const POP_OUT_INNER: TextKey = TextKey::new("settings.screen.pop_out_inner");
 
 // Steps.

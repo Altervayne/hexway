@@ -1,0 +1,155 @@
+//! Taking the Windows taskbar's place and giving it back, as steps in their
+//! order, asked of whoever holds the hands: the app while it runs, the
+//! restore guard when it ends by a panic or with the session, a start or the
+//! restore command when a hold was never given back. The order is the
+//! safety. A take records how Windows was before it changes anything, and
+//! with no record nothing changes, so whatever ends Hexway afterwards, its
+//! next start can put the taskbar back. A give-back shows the taskbar before
+//! anything else, lets the tray go, and
+//! puts auto-hide back last, checking it landed; only a checked give-back
+//! writes the record clean, so a failed one is tried again at the next
+//! start. A record that cannot be read changes no persistent setting.
+
+// -- Std Imports --
+use std::time::Duration;
+
+// -- Crate Imports --
+use crate::config::{Hold, LastEnd, SetAside};
+
+/// The `ABM_GETSTATE` bit for "Automatically hide the taskbar".
+pub(in crate::app) const AUTO_HIDE: u32 = 1;
+/// How long a give-back waits before it sets auto-hide once more.
+pub(in crate::app) const RETRY_AFTER: Duration = Duration::from_secs(2);
+
+/// What taking and giving back ask of Windows, the tray and the record.
+pub(in crate::app) trait ShellHands {
+    /// The Windows taskbar's auto-hide bits now, `None` when unread.
+    fn taskbar_state(&mut self) -> Option<u32>;
+    fn set_taskbar_state(&mut self, bits: u32);
+    /// Hide every window of the Windows taskbar. Returns whether one was.
+    fn hide_taskbars(&mut self) -> bool;
+    fn show_taskbars(&mut self);
+    /// Whether the Windows taskbar's main window is hidden now.
+    fn taskbar_hidden(&mut self) -> bool;
+    /// Take the tray role. Returns whether Hexway's tray now holds it.
+    fn take_tray(&mut self) -> bool;
+    fn give_back_tray(&mut self);
+    /// Write `hold` to the record and read it back. Returns whether it is
+    /// there.
+    fn write_hold(&mut self, hold: &Hold) -> bool;
+    /// Write the hold released with `end`. Returns whether it landed.
+    fn write_release(&mut self, end: LastEnd) -> bool;
+    /// Rename the record out of the way as `kind`, never deleting it.
+    fn set_record_aside(&mut self, kind: SetAside);
+    fn pause(&mut self, wait: Duration);
+}
+
+/// Why a take changed nothing in the end.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::app) enum TakeRefusal {
+    /// The taskbar's state could not be read: nothing to record.
+    StateUnread,
+    /// The record could not be written and read back.
+    NoRecord,
+    /// There was no Windows taskbar to hide; what was set is put back.
+    NotHidden,
+    /// Hexway's tray could not take the role: a taskbar with no tray is no
+    /// taskbar, so what was set is put back.
+    NoTray,
+}
+
+/// How a give-back went.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::app) struct GiveBack {
+    /// Auto-hide reads as put back, or nothing was to be put back.
+    pub(in crate::app) put_back: bool,
+    /// The record says released.
+    pub(in crate::app) recorded: bool,
+}
+
+/// Take the Windows taskbar's place for the process `owner` (its id and
+/// start time) at `now`, in seconds since 1970 UTC: read, record, set,
+/// hide, take the tray; a tray that is not taken gives everything back.
+pub(in crate::app) fn take_over(hands: &mut impl ShellHands, owner: (u32, u64), now: i64) -> Result<Hold, TakeRefusal> {
+    let before = hands.taskbar_state().ok_or(TakeRefusal::StateUnread)?;
+    let hold = Hold { owner_id: owner.0, owner_started: owner.1, before, applied: before | AUTO_HIDE, taken_at: now };
+    if !hands.write_hold(&hold) {
+        return Err(TakeRefusal::NoRecord);
+    }
+    hands.set_taskbar_state(hold.applied);
+    if !hands.hide_taskbars() {
+        give_back(hands, Some(before), LastEnd::Clean);
+        return Err(TakeRefusal::NotHidden);
+    }
+    if !hands.take_tray() {
+        give_back(hands, Some(before), LastEnd::Clean);
+        return Err(TakeRefusal::NoTray);
+    }
+    Ok(hold)
+}
+
+/// Give the Windows taskbar back: show it, let the tray go, then put
+/// auto-hide back to `original` when it is known, checked and tried once
+/// more; a checked give-back records the release with `end`.
+pub(in crate::app) fn give_back(hands: &mut impl ShellHands, original: Option<u32>, end: LastEnd) -> GiveBack {
+    hands.show_taskbars();
+    hands.give_back_tray();
+    let put_back = match original {
+        None => true,
+        Some(original) => {
+            hands.set_taskbar_state(original);
+            hands.taskbar_state() == Some(original) || {
+                hands.pause(RETRY_AFTER);
+                hands.set_taskbar_state(original);
+                hands.taskbar_state() == Some(original)
+            }
+        }
+    };
+    let recorded = put_back && hands.write_release(end);
+    GiveBack { put_back, recorded }
+}
+
+/// What to put back for `hold`, the taskbar's state reading `live`: when it
+/// still reads as Hexway set it, the state found before; when someone
+/// changed it since, their newer choice stands.
+pub(in crate::app) fn original_of(hold: &Hold, live: Option<u32>) -> u32 {
+    match live {
+        Some(live) if live != hold.applied => live,
+        _ => hold.before,
+    }
+}
+
+/// Every way the Windows taskbar comes back.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::app) enum WayBack {
+    TurnedOff,
+    TrialRanOut,
+    Quit,
+    ClosedFromOutside,
+    SessionEnd,
+    ResetAll,
+    /// Explorer kept showing it again at once, over and over.
+    ShownAgain,
+    /// Hexway's tray let the role go on its own, or failed.
+    TrayLost,
+    /// `hexway.exe --restore-shell`, for the uninstaller and by hand.
+    RestoreCommand,
+    /// Hexway's own code panicked on any thread: the restore guard puts it
+    /// back.
+    Panic,
+    /// A start found a hold nobody gave back: Task Manager's End task, a
+    /// native crash, a hang, power lost.
+    NextLaunch,
+}
+
+impl WayBack {
+    /// How the hold ended, as the record keeps it.
+    pub(in crate::app) fn last_end(self) -> LastEnd {
+        match self {
+            WayBack::Panic => LastEnd::Crash,
+            // Nothing says how a hold nobody gave back ended.
+            WayBack::NextLaunch | WayBack::RestoreCommand => LastEnd::Unknown,
+            _ => LastEnd::Clean,
+        }
+    }
+}

@@ -185,6 +185,7 @@ impl AppState {
             }
             Some(RunChipAction::KeepOff) => self.keep_bluetooth_off(),
             Some(RunChipAction::RetryBluetooth) => self.retry_bluetooth(),
+            Some(RunChipAction::HideTaskbar) => self.hide_taskbar_again(),
             Some(action) => self.answer_run(action),
             None if redraw => self.redraw_run_chip(),
             None => {}

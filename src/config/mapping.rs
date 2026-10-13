@@ -20,6 +20,7 @@ use super::status::{
 };
 use super::records::is_record_name;
 use super::screens::{BAR_KEYS, BarFallbacks, read_bar_keys, read_screens_section};
+use super::shell_lock::read_shell_section;
 use super::windows::read_window_list_section;
 use super::section_class::{LAUNCHER_SECTION_PREFIX, SectionClass, classify_section};
 use super::values::{non_empty_value, report_unknown_keys};
@@ -53,6 +54,7 @@ pub(super) fn map_document(
     let mut look = LookLayer::default();
     let mut screens: Vec<ScreenSection> = Vec::new();
     let mut launcher_entries: Vec<LauncherEntry> = Vec::new();
+    let mut shell_lock = None;
 
     for section in document.sections() {
         match classify_section(&section.name) {
@@ -93,6 +95,7 @@ pub(super) fn map_document(
                 read_personality_section(section, LayerSource::ConfigFile, &mut look.personality, diagnostics);
             }
             SectionClass::Quiet => read_quiet_section(section, LayerSource::ConfigFile, &mut look.quiet, diagnostics),
+            SectionClass::Shell => shell_lock = read_shell_section(section, diagnostics),
             SectionClass::Monitoring => read_monitoring_section(
                 section,
                 LayerSource::ConfigFile,
@@ -145,6 +148,7 @@ pub(super) fn map_document(
         look,
         screens,
         launcher,
+        shell_lock,
     }
 }
 
@@ -574,6 +578,7 @@ mod tests {
             },
             locks: Vec::new(),
             screen_locks: Vec::new(),
+            shell_lock: None,
         };
 
         // The lines behind the locks are pinned on their own.

@@ -30,6 +30,8 @@ pub struct ConfigFile {
     pub locks: Vec<LockLine>,
     /// The line behind each bar key a monitor section locks on its screen.
     pub screen_locks: Vec<LockLine<BarKey>>,
+    /// `[shell] replace = never`: the takeover is locked off on this PC.
+    pub shell_lock: Option<LockLine<()>>,
 }
 
 impl ConfigFile {

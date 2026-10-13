@@ -20,6 +20,8 @@ pub enum BarModule {
     Windows,
     Media,
     Telemetry,
+    /// Other apps' icons, while Hexway holds the tray role.
+    Tray,
     QuickSettings,
     Clock,
     Date,
@@ -37,29 +39,31 @@ pub enum BarZone {
 }
 
 /// Tokens no module of this build reads, reserved for modules to come: the
-/// tray, the keyboard layout chip, world clocks and the agenda line. A list
-/// holding one keeps it in place, as any token it cannot read.
-pub const RESERVED_TOKENS: [&str; 4] = ["tray", "keyboard", "world_clock", "agenda"];
+/// keyboard layout chip, world clocks and the agenda line. A list holding one
+/// keeps it in place, as any token it cannot read.
+pub const RESERVED_TOKENS: [&str; 3] = ["keyboard", "world_clock", "agenda"];
 
 impl BarModule {
-    pub const ALL: [BarModule; 9] = [
+    pub const ALL: [BarModule; 10] = [
         BarModule::StartButton,
         BarModule::Hives,
         BarModule::Windows,
         BarModule::Media,
         BarModule::Telemetry,
+        BarModule::Tray,
         BarModule::QuickSettings,
         BarModule::Clock,
         BarModule::Date,
         BarModule::Bell,
     ];
 
-    const TOKENS: [(BarModule, &'static str); 9] = [
+    const TOKENS: [(BarModule, &'static str); 10] = [
         (BarModule::StartButton, "start_button"),
         (BarModule::Hives, "hives"),
         (BarModule::Windows, "windows"),
         (BarModule::Media, "media"),
         (BarModule::Telemetry, "telemetry"),
+        (BarModule::Tray, "tray"),
         (BarModule::QuickSettings, "quick_settings"),
         (BarModule::Clock, "clock"),
         (BarModule::Date, "date"),
@@ -77,6 +81,7 @@ impl BarModule {
             BarModule::StartButton | BarModule::Hives | BarModule::Windows => BarZone::Start,
             BarModule::Media => BarZone::Center,
             BarModule::Telemetry
+            | BarModule::Tray
             | BarModule::QuickSettings
             | BarModule::Clock
             | BarModule::Date
@@ -339,12 +344,16 @@ mod tests {
     #[test]
     fn the_new_modules_read_and_the_reserved_names_stay_unread() {
         assert_eq!(
-            parse_zone("media, Quick_Settings"),
+            parse_zone("media, Quick_Settings, TRAY"),
             [
                 ZoneEntry::Module(BarModule::Media),
-                ZoneEntry::Module(BarModule::QuickSettings)
+                ZoneEntry::Module(BarModule::QuickSettings),
+                ZoneEntry::Module(BarModule::Tray),
             ]
         );
+        assert_eq!(BarModule::Tray.home(), BarZone::End);
+        let zones = BarZones { start: Vec::new(), center: Vec::new(), end: parse_zone("telemetry, quick_settings, clock") };
+        assert_eq!(zone_text(&zones.switched(BarModule::Tray, true).end), "telemetry, tray, quick_settings, clock");
         for reserved in RESERVED_TOKENS {
             assert_eq!(parse_zone(reserved), [ZoneEntry::Unreadable(reserved.to_owned())]);
             assert!(BarModule::ALL.iter().all(|module| module.token() != reserved));

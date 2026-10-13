@@ -168,6 +168,7 @@ pub(super) fn plan_records(
     }
     if takes(BundlePart::Bar) {
         super::import_tiles::plan_pins(store, document, &mut ids, &map, plan);
+        super::import_tray::plan_tray_icons(store, (&bundle, document), &mut ids, &map, plan);
     }
     if takes(BundlePart::Look) {
         super::import_look::plan_presets(document, &mut ids, &mut map, plan);

@@ -83,6 +83,8 @@ mod tests {
                 drop_world: false,
                 media: None,
                 floor: 0.0,
+                tray_fold: 0,
+                tray_hidden: false,
             };
             assert_eq!(list_floor(&context), floor, "{form:?}");
             let input = WindowListInput {

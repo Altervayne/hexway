@@ -33,6 +33,8 @@ impl AppState {
             | WidgetAction::OpenCalendar
             | WidgetAction::OpenQuickSettings
             | WidgetAction::OpenMedia
+            | WidgetAction::OpenTray
+            | WidgetAction::TrayIcon(_)
             | WidgetAction::Media(_) => return,
             WidgetAction::OpenNotifications => return self.open_panel(SystemPanel::Notifications),
             WidgetAction::OpenPrivacy(kind) => {
@@ -88,6 +90,7 @@ impl AppState {
             QuickAction::RunDialog => {
                 self.request_launch("Run", LaunchRequest::open(RUN_DIALOG_TARGET));
             }
+            QuickAction::TrayIcons => self.open_tray_panel_by_keyboard(),
             QuickAction::ClipboardHistory => self.open_panel(SystemPanel::ClipboardHistory),
             QuickAction::EmojiPanel => self.open_panel(SystemPanel::Emoji),
         }

@@ -73,6 +73,11 @@ impl AppState {
             SettingsAction::PickCalendarFile(slot) => {
                 self.pick_path_for(PathUse::CalendarFile(slot), crate::ui::PathKind::File)
             }
+            SettingsAction::MoveTrayIcon { id, to_bar } => {
+                let place = if to_bar { crate::config::TrayPlace::Bar } else { crate::config::TrayPlace::Hidden };
+                self.move_tray_icon(id, place, None);
+            }
+            SettingsAction::Taskbar(action) => self.act_on_taskbar_action(action),
             _ => {}
         }
     }

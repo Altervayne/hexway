@@ -29,23 +29,31 @@ pub(super) struct FitStep {
     pub(super) media: MediaFit,
     pub(super) drop_telemetry: bool,
     pub(super) drop_world: bool,
+    /// How many tray icons fold behind the chevron.
+    pub(super) tray_fold: usize,
 }
 
 /// The ladder, from everything at full size to everything that can give way
 /// given way.
 pub(super) const LADDER: [FitStep; 6] = [
-    FitStep { compact: false, media: MediaFit::Full, drop_telemetry: false, drop_world: false },
-    FitStep { compact: true, media: MediaFit::Full, drop_telemetry: false, drop_world: false },
-    FitStep { compact: true, media: MediaFit::Untitled, drop_telemetry: false, drop_world: false },
-    FitStep { compact: true, media: MediaFit::Untitled, drop_telemetry: true, drop_world: false },
-    FitStep { compact: true, media: MediaFit::Minimal, drop_telemetry: true, drop_world: false },
-    FitStep { compact: true, media: MediaFit::Minimal, drop_telemetry: true, drop_world: true },
+    FitStep { compact: false, media: MediaFit::Full, drop_telemetry: false, drop_world: false, tray_fold: 0 },
+    FitStep { compact: true, media: MediaFit::Full, drop_telemetry: false, drop_world: false, tray_fold: 0 },
+    FitStep { compact: true, media: MediaFit::Untitled, drop_telemetry: false, drop_world: false, tray_fold: 0 },
+    FitStep { compact: true, media: MediaFit::Untitled, drop_telemetry: true, drop_world: false, tray_fold: 0 },
+    FitStep { compact: true, media: MediaFit::Minimal, drop_telemetry: true, drop_world: false, tray_fold: 0 },
+    FitStep { compact: true, media: MediaFit::Minimal, drop_telemetry: true, drop_world: true, tray_fold: 0 },
 ];
 
 /// The ladder's steps for `spec`: a slim bar's Start is always compact, and
-/// with titles turned off the media controls never show one.
-pub(super) fn ladder(spec: &BarSpec, always_compact: bool) -> impl Iterator<Item = FitStep> + '_ {
-    LADDER.into_iter().map(move |step| FitStep {
+/// with titles turned off the media controls never show one. After the
+/// media controls go minimal, the `tray_icons` on the bar fold one at a
+/// time before the world clocks drop, which keep every icon folded.
+pub(super) fn ladder(spec: &BarSpec, always_compact: bool, tray_icons: usize) -> impl Iterator<Item = FitStep> + '_ {
+    let minimal = LADDER[4];
+    let folds = (1..=tray_icons).map(move |tray_fold| FitStep { tray_fold, ..minimal });
+    let mut last = LADDER[5];
+    last.tray_fold = tray_icons;
+    LADDER[..5].iter().copied().chain(folds).chain(std::iter::once(last)).map(move |step| FitStep {
         compact: step.compact || always_compact,
         media: if spec.media_titles { step.media } else { step.media.max(MediaFit::Untitled) },
         ..step
@@ -109,8 +117,16 @@ mod tests {
         );
         let mut untitled = spec(DockEdge::Bottom, BarForm::Docked, BarStyle::Premium, 48.0, BarWidth::Slim);
         untitled.media_titles = false;
-        assert!(ladder(&untitled, false).all(|step| step.media != MediaFit::Full));
-        assert!(ladder(&untitled, true).all(|step| step.compact));
+        assert!(ladder(&untitled, false, 0).all(|step| step.media != MediaFit::Full));
+        assert!(ladder(&untitled, true, 0).all(|step| step.compact));
+        let folds: Vec<(usize, bool)> =
+            ladder(&untitled, false, 3).map(|step| (step.tray_fold, step.drop_world)).collect();
+        assert_eq!(
+            folds,
+            [(0, false), (0, false), (0, false), (0, false), (0, false), (1, false), (2, false), (3, false), (3, true)],
+            "the tray folds one icon at a time after media goes minimal, before the world clocks drop"
+        );
+        assert!(ladder(&untitled, false, 3).skip(5).all(|step| step.drop_telemetry && step.media == MediaFit::Minimal));
     }
 
     #[test]

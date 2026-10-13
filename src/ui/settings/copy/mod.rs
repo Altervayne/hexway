@@ -25,6 +25,8 @@ mod setup_copy;
 mod setup_file_copy;
 mod sound_copy;
 mod start_button_copy;
+mod taskbar_copy;
+mod tray_copy;
 mod visibility_copy;
 
 pub use crate::ui::copy::{KEY_ALT, KEY_CTRL, KEY_SHIFT, KEY_SPACE, KEY_WIN};
@@ -48,4 +50,6 @@ pub use setup_copy::*;
 pub use setup_file_copy::*;
 pub use sound_copy::*;
 pub use start_button_copy::*;
+pub use taskbar_copy::*;
+pub use tray_copy::*;
 pub use visibility_copy::*;

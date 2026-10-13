@@ -64,6 +64,8 @@ pub(super) struct LiveSettings {
     pub(super) writer_refusal: Option<SaveRefused>,
     /// What the net did to keep Start reachable, last resolve.
     pub(super) net: StartNet,
+    /// Hexway replaces the Windows taskbar: the net keeps the status modules.
+    pub(super) status_net: bool,
     /// The resolver lines last printed, so a line is printed when it appears,
     /// not on every resolve.
     shown_reports: Vec<String>,
@@ -81,7 +83,7 @@ impl LiveSettings {
             session,
             paths,
         } = startup;
-        let resolved = resolve_live(&config_file, session.store(), screens, main, true);
+        let resolved = resolve_live(&config_file, session.store(), screens, main, (true, false));
         let mut live = LiveSettings {
             config_file,
             config_file_bytes,
@@ -98,6 +100,7 @@ impl LiveSettings {
             save_outcomes: Arc::new(Mutex::new(Vec::new())),
             reported_save_problems: Vec::new(),
             writer_refusal: None,
+            status_net: false,
         };
         live.show_reports(resolved.colour_reports, resolved.kept_bar_device_name);
         live
@@ -112,7 +115,7 @@ impl LiveSettings {
         hotkey_held: bool,
     ) -> bool {
         let store = self.session.store();
-        let resolved = resolve_live(&self.config_file, store, screens, main, hotkey_held);
+        let resolved = resolve_live(&self.config_file, store, screens, main, (hotkey_held, self.status_net));
         self.net = resolved.net;
         let look_changed = resolved.settings.look != self.effective.look;
         self.palette = palette_for(&resolved.settings.look);
@@ -136,13 +139,15 @@ impl LiveSettings {
 }
 
 /// What `store` resolves to against `screens`, with the net keeping Start
-/// reachable and a screen standing in for a main screen not connected.
+/// reachable, and the status modules while Hexway replaces the Windows
+/// taskbar (`status_net`), and a screen standing in for a main screen not
+/// connected.
 pub(super) fn resolve_live(
     config_file: &ConfigFile,
     store: &SettingsStore,
     screens: &[KnownScreen],
     main: Option<&MainScreen>,
-    hotkey_held: bool,
+    (hotkey_held, status_net): (bool, bool),
 ) -> Resolved {
     let (boxes, taskbar_edges) = screen_places(screens);
     let context = BarContext {
@@ -151,6 +156,7 @@ pub(super) fn resolve_live(
             screens: &boxes,
             taskbar_edges: &taskbar_edges,
             hotkey_held,
+            status_net,
         }),
     };
     let facts = screen_facts(screens, main, store.bars());

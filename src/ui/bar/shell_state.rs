@@ -11,6 +11,7 @@ use super::layout::BarLayout;
 use super::spec::ModuleKind;
 use crate::config::{BarModule, StatusIcon};
 use crate::render::LogicalRect;
+use crate::ui::copy::{chevron_lines, tray_icon_lines};
 use crate::ui::hover_card::{CardContent, CardTarget, bell_card, cluster_card, indicator_card};
 use crate::ui::status::{AttentionShown, IndicatorsShown, QuietShown};
 
@@ -51,6 +52,8 @@ impl Bar {
             ModuleKind::QuickSettings => CardTarget::QuickSettings,
             ModuleKind::Bell => CardTarget::Bell,
             ModuleKind::Indicator(kind) => CardTarget::Indicator(kind),
+            ModuleKind::TrayChevron => CardTarget::TrayChevron,
+            ModuleKind::TrayIcon(slot) => CardTarget::TrayIcon(self.status.tray.borrow().on_bar.get(usize::from(slot))?.id),
             ModuleKind::StartButton | ModuleKind::WindowList | ModuleKind::Media | ModuleKind::Telemetry => {
                 return None;
             }
@@ -75,6 +78,15 @@ impl Bar {
             }
             CardTarget::Bell => bell_card(self.status.quiet.get(), catalog),
             CardTarget::Indicator(kind) => indicator_card(kind, &self.status.indicators.borrow(), catalog),
+            CardTarget::TrayChevron => {
+                let unread = self.status.tray.borrow().hidden.iter().filter(|cell| cell.unread).count();
+                CardContent { title: None, lines: chevron_lines(unread, catalog) }
+            }
+            CardTarget::TrayIcon(id) => {
+                let shown = self.status.tray.borrow();
+                let cell = shown.on_bar.iter().chain(&shown.hidden).find(|cell| cell.id == id)?;
+                CardContent { title: None, lines: tray_icon_lines(&cell.tip, cell.picture.is_none(), cell.refused, catalog) }
+            }
         };
         (!content.lines.is_empty() || content.title.is_some()).then_some(content)
     }

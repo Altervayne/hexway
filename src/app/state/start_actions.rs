@@ -12,7 +12,7 @@ use crate::config::{SettingKey, resolve_start_layout};
 use crate::locale::Catalog;
 use crate::platform::{WindowsZones, regional_format};
 use crate::ui::copy::QUICK_ACTIONS;
-use crate::ui::{AnswerSources, StartActionEntry, StartContent};
+use crate::ui::{AnswerSources, QuickAction, StartActionEntry, StartContent};
 
 impl AppState {
     /// Start's content for an open.
@@ -33,7 +33,7 @@ impl AppState {
                 self.settings.session.store().start(),
                 &effective.launcher.entries,
             ),
-            actions: build_start_actions(self.catalog()),
+            actions: build_start_actions(self.catalog(), self.tray.role.holds()),
             style: effective.look.start_style,
             lock_layout,
             lock_layout_in_config,
@@ -47,10 +47,12 @@ impl AppState {
     }
 }
 
-/// The actions results offer, in the order they rank among equals.
-pub(super) fn build_start_actions(catalog: &Catalog) -> Vec<StartActionEntry> {
+/// The actions results offer, in the order they rank among equals; the
+/// tray's icons only while Hexway holds the tray.
+pub(super) fn build_start_actions(catalog: &Catalog, tray_held: bool) -> Vec<StartActionEntry> {
     QUICK_ACTIONS
         .iter()
+        .filter(|copy| tray_held || copy.action != QuickAction::TrayIcons)
         .map(|copy| StartActionEntry {
             label: catalog.text(copy.name).to_owned(),
             action: copy.action,

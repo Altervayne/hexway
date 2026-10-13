@@ -70,6 +70,7 @@ impl AppState {
                 .iter()
                 .map(|app| self.name_player(app).0.as_str().to_owned())
                 .collect(),
+            tray: self.tray_lines(),
         }
     }
 

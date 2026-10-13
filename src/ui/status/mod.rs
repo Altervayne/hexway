@@ -13,6 +13,7 @@ mod panel_input;
 mod quick_settings;
 mod shell_shown;
 mod status_view;
+mod tray_face;
 
 pub use calendar::{
     AgendaFeed, AgendaFile, AgendaFileState, CalendarFeed, CalendarNow, CalendarPanel, WorldClockLine,
@@ -22,6 +23,7 @@ pub use media_panel::MediaPanel;
 pub use panel::StatusPanel;
 pub use panel_input::{MediaPanelCommand, PanelAction, PanelKey, PanelOutcome, PanelPointer, WindowsPage};
 pub use quick_settings::QuickSettingsPanel;
+pub use tray_face::TrayPanel;
 pub use chrome::{PANEL_MARGIN, PanelFrame};
 pub use connection_view::{
     BatteryShown, LinkShown, NetworkShown, PowerModeShown, PowerShown, RadioName, RadioShown, RadioStateShown,

@@ -123,11 +123,13 @@ mod start_runs;
 mod start_windows;
 mod startup;
 mod status;
+mod takeover;
 mod tick_work;
 mod timers;
 #[cfg(test)]
 mod timers_tests;
 mod topology;
+mod tray;
 mod unmatched_monitors;
 mod watch_menu;
 mod watch_restart;
@@ -164,13 +166,9 @@ use start_instance::StartInstance;
 use window_tracking::WindowTracking;
 
 // Re-exported for `main` to load the settings into.
-pub(super) use apps_list::AppsWorker;
-pub(super) use arranger::Arranger;
-pub(super) use imagery_work::ImageryWorker;
-pub(super) use launch_serve::Launcher;
+pub(super) use {apps_list::AppsWorker, arranger::Arranger, imagery_work::ImageryWorker, launch_serve::Launcher};
 pub use live_settings::StartupSettings;
-pub(super) use {calendar::AgendaWorker, setup::SetupIoWorker, status::{IndicatorsWorker, MediaWorker, NetworkWorker, SoundWorker}};
-pub(super) use window_facts::WindowFactsWorker;
+pub(super) use {calendar::AgendaWorker, setup::SetupIoWorker, status::{IndicatorsWorker, MediaWorker, NetworkWorker, SoundWorker}, window_facts::WindowFactsWorker};
 
 // #############
 // # App state #
@@ -188,8 +186,7 @@ pub struct AppState {
     /// The screen that was primary at startup, by its identity, unless the settings
     /// name another: fixed for the run, so the main bar never follows a renumbering.
     main_screen: Option<screens::MainScreen>,
-    /// True from a display change until the displays have been still for the
-    /// settle delay. Bars do not re-assert from their stored bounds meanwhile.
+    /// From a display change until the displays settle: bars do not re-assert meanwhile.
     topology_settling: bool,
     /// A reconcile could not build a bar for a lost device: the next one builds it.
     reconcile_owed: bool,
@@ -203,8 +200,7 @@ pub struct AppState {
     /// The last hotkey failure said, so it is said once.
     hotkey_failure: Option<String>,
     hotkey_retry: hotkey_sync::HotkeyRetry,
-    /// Start's own undo history, apart from the settings history, and where
-    /// new record ids come from.
+    /// Start's own undo history, apart from the settings', and where new record ids come from.
     start_history: History<EditLabel>,
     record_ids: SystemIdSource,
     /// The installed apps, and the icons asked for and kept.
@@ -233,6 +229,10 @@ pub struct AppState {
     /// The settings window while it is open, and its history.
     settings_app: SettingsApp,
     screens: screens::ScreenState,
+    /// The Windows taskbar's place: given back first as the state drops.
+    takeover: takeover::TakeoverSide,
+    /// The tray role, given back before any bar goes: a bar's last appbar call reaches Explorer's tray.
+    tray: tray::TraySide,
     /// The background workers: declared before `bars` and `host`, so every worker
     /// is joined before a bar or the host is destroyed and no final post reaches one.
     workers: WorkerSupervisor,

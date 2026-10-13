@@ -170,5 +170,6 @@ pub(in crate::ui) fn action_glyph(action: QuickAction) -> &'static Glyph {
         QuickAction::EmojiPanel => &EMOJI,
         QuickAction::RecycleBin => &BIN,
         QuickAction::RunDialog => &RUN,
+        QuickAction::TrayIcons => &CHEVRON_UP,
     }
 }

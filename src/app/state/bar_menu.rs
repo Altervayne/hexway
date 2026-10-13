@@ -90,6 +90,9 @@ impl AppState {
             | MenuAction::FocusEnd
             | MenuAction::NotificationSettings
             | MenuAction::LevelBack => return self.run_quiet_menu_choice(choice),
+            MenuAction::TrayShowOnBar | MenuAction::TrayMoveHidden | MenuAction::TraySettings => {
+                return self.run_tray_menu_choice(choice);
+            }
             MenuAction::NetworkSettings
             | MenuAction::SoundSettings
             | MenuAction::PowerSettings

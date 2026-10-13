@@ -29,6 +29,7 @@ use super::window_changes::{
     ShellHookNotice, WindowChange, decode_shell_hook, mark_replacement, mark_window,
 };
 use super::window_enumeration::is_hexway_window;
+use crate::platform::callback_guard::caught;
 use crate::platform::message_loop::with_current_handler;
 use crate::platform::system_event::{SystemEvent, note_system_event};
 use crate::platform::window::WindowHandle;
@@ -207,6 +208,12 @@ unsafe extern "system" fn receive_window_event(
     _thread: u32,
     _time: u32,
 ) {
+    // A panic here answers nothing: unwinding into Windows would end Hexway.
+    let _ = caught(|| note_window_event(event, window, object, child));
+}
+
+/// Mark `window` with the change `event` makes and deliver it.
+fn note_window_event(event: u32, window: HWND, object: i32, child: i32) {
     if window.0.is_null() || object != OBJID_WINDOW.0 || child != CHILDID_SELF as i32 {
         return;
     }

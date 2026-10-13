@@ -73,6 +73,16 @@ pub(in crate::app) enum ImageryWork {
         bytes: std::sync::Arc<[u8]>,
         pixels: u32,
     },
+    /// A tray icon's picture of `serial`, from the tray's own copy, for a
+    /// square box of `pixels`; re-inked to `ink` when it is a dark grey
+    /// glyph against a surface of relative luminance `surface`.
+    TrayPicture {
+        copy: std::sync::Arc<crate::platform::TrayIconCopy>,
+        pixels: u32,
+        ink: (u8, u8, u8),
+        surface: f32,
+        serial: u64,
+    },
     /// A picked file, to store no larger than `longest_side`.
     Import {
         path: PathBuf,
@@ -120,6 +130,7 @@ pub(in crate::app) fn serve(job: ImageryJob, _: &AtomicBool) -> ImageryOutcome {
             Ok(pixels) => IconResult::Pixels(pixels),
             Err(_) => IconResult::Unavailable,
         }),
+        ImageryWork::TrayPicture { copy, pixels, ink, surface, .. } => ImageryResult::Pixels(tray_pixels(copy, *pixels, *ink, *surface)),
         ImageryWork::Import {
             path,
             folder,
@@ -133,6 +144,19 @@ pub(in crate::app) fn serve(job: ImageryJob, _: &AtomicBool) -> ImageryOutcome {
         ),
     };
     ImageryOutcome { job, result }
+}
+
+/// A tray icon's copy at `pixels` square, re-inked to `ink` when it is a
+/// dark grey glyph against a surface of relative luminance `surface`.
+fn tray_pixels(copy: &crate::platform::TrayIconCopy, pixels: u32, ink: (u8, u8, u8), surface: f32) -> IconResult {
+    let Some(decoded) = copy.pixels(pixels) else {
+        return IconResult::Unavailable;
+    };
+    if !crate::tray::wants_reink(decoded.bytes(), surface) {
+        return IconResult::Pixels(decoded);
+    }
+    let inked = crate::tray::reinked(decoded.bytes(), ink);
+    crate::platform::ImagePixels::new(decoded.width(), decoded.height(), inked).map_or(IconResult::Unavailable, IconResult::Pixels)
 }
 
 /// The work an icon request asks for, or `None` for a picture with no folder

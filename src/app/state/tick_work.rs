@@ -21,6 +21,7 @@ impl AppState {
                 let reading = clock_reading();
                 self.calendar_moment_ticked();
                 self.tick_status();
+                self.tick_takeover();
                 for index in 0..self.bars.len() {
                     let changed = self.bars[index].bar.on_clock_tick(reading);
                     if !self.bars[index].shown {
@@ -57,6 +58,7 @@ impl AppState {
             TimerTick::CalendarRetry => self.on_agenda_retry(),
             TimerTick::VolumeChip => self.on_volume_chip_timer(),
             TimerTick::HoverCard => self.on_hover_card_timer(),
+            TimerTick::TrayBlink => self.on_tray_blink_timer(),
             TimerTick::PreviewShow => self.on_preview_show_timer(),
             TimerTick::PreviewHide => self.on_preview_hide_timer(),
             TimerTick::FlyoutMotion => self.on_flyout_motion_timer(),
@@ -104,6 +106,9 @@ impl AppState {
                 self.read_presenting();
             }
             SystemEvent::InputLanguageChanged => self.follow_input_language(),
+            SystemEvent::TrayChanged => self.on_tray_changed(),
+            SystemEvent::TaskbarShown => self.on_taskbar_shown(),
+            SystemEvent::AppbarLayout => self.on_appbar_layout(),
             SystemEvent::TimeChanged => self.on_time_changed(),
             SystemEvent::CalendarFolderChanged => self.on_calendar_folder_changed(),
             SystemEvent::StatusChanged => self.on_status_changed(),

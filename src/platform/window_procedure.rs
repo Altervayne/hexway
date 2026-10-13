@@ -14,7 +14,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WM_ACTIVATE, WM_CLOSE, WM_INPUTLANGCHANGE, WM_POWERBROADCAST,
     WM_DISPLAYCHANGE, WM_DPICHANGED, WM_ENDSESSION, WM_HOTKEY, WM_MOUSEACTIVATE, WM_NCDESTROY,
     WM_PAINT, WM_QUERYENDSESSION, WM_SETTINGCHANGE, WM_SIZE, WM_SYSCOMMAND, WM_TIMECHANGE,
-    WM_TIMER, WM_WINDOWPOSCHANGED,
+    SPI_SETWORKAREA, WM_TIMER, WM_WINDOWPOSCHANGED,
 };
 
 // -- Crate Imports --
@@ -37,7 +37,7 @@ use super::reserved_messages::{
 use super::session_end::run_session_end_action;
 use super::shell_change::release_shell_change;
 use super::single_instance::{is_show_settings, remove_started_mark};
-use super::system_event::{SystemEvent, is_taskbar_created, note_system_event};
+use super::system_event::{SystemEvent, is_taskbar_created, note_system_event, take_own_taskbar_created};
 use super::window::{PhysicalSize, TimerId, WindowHandle};
 use super::window_frame::handle_settings_message;
 use super::window_roles::WindowRole;
@@ -232,6 +232,9 @@ pub(super) extern "system" fn window_procedure(
             wparam,
             lparam,
         ),
+        WM_SETTINGCHANGE if wparam.0 as u32 == SPI_SETWORKAREA.0 => {
+            receive_system_broadcast(window, SystemEvent::AppbarLayout, message, wparam, lparam)
+        }
         WM_TIMECHANGE | WM_SETTINGCHANGE if is_time_or_region_change(message, lparam) => {
             receive_system_broadcast(window, SystemEvent::TimeChanged, message, wparam, lparam)
         }
@@ -257,14 +260,15 @@ pub(super) extern "system" fn window_procedure(
             receive_shell_hook(wparam.0, lparam);
             LRESULT(0)
         }
-        message if is_show_settings(message) => receive_system_broadcast(
-            window,
-            SystemEvent::SettingsRequested,
-            message,
-            wparam,
-            lparam,
-        ),
+        message if is_show_settings(message) => {
+            receive_system_broadcast(window, SystemEvent::SettingsRequested, message, wparam, lparam)
+        }
         message if is_taskbar_created(message) => {
+            // Hexway's own broadcast, holding the tray role, is no Explorer
+            // restart: every reservation still stands.
+            if is_host_window(window) && take_own_taskbar_created() {
+                return LRESULT(0);
+            }
             receive_system_broadcast(window, SystemEvent::ShellRestarted, message, wparam, lparam)
         }
         _ => {

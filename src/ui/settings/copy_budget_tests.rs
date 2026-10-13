@@ -235,7 +235,7 @@ fn locked_screen_model() -> SettingsModel {
         written: Default::default(),
         identifiable: true,
         taskbar_edges: Vec::new(),
-        pop_out_refused: false,
+        pop_out_refused: false, pop_out_kept_by_taskbar: false,
         net_shown: false,
     }];
     model

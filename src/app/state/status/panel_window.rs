@@ -10,7 +10,7 @@
 // -- Crate Imports --
 use super::super::AppState;
 use super::StatusKind;
-use super::placement::{Margins, panel_placement};
+use super::placement::{Margins, centred_panel_placement, panel_placement};
 use crate::config::DockEdge;
 use crate::platform::{ForeignWindow, PhysicalSize, ScreenRectangle, WindowHandle};
 use crate::render::{Color, DpiScale, MotionScale, Presence};
@@ -103,6 +103,9 @@ impl AppState {
             bottom: bar_bounds.top + scale.logical_to_physical(rect.bottom),
         };
         let anchor_rect = to_screen(anchor.rect);
+        let tray = matches!(self.status_flyout.opened_for, Some((_, StatusKind::Tray)));
+        let rects = bar.bar.tray_rects();
+        let element_rect = rects.chevron.or(rects.first).filter(|_| tray).map_or(anchor_rect, to_screen);
         let measure = self.render_device.text_core().measure_context();
         let Some(panel) = self.status_flyout.panel.as_mut() else {
             return;
@@ -131,7 +134,11 @@ impl AppState {
             scale.logical_to_physical(window_size.width) - margins.left - margins.right,
             scale.logical_to_physical(window_size.height) - margins.top - margins.bottom,
         );
-        let placed = panel_placement(edge, anchor_rect, anchor_rect, panel_size, margins, work_area);
+        let placed = if tray {
+            centred_panel_placement(edge, anchor_rect, element_rect, panel_size, margins, work_area)
+        } else {
+            panel_placement(edge, anchor_rect, anchor_rect, panel_size, margins, work_area)
+        };
         let seam = placed.seam.filter(|_| docked).map(|seam| scale.physical_to_logical(seam));
         panel.set_frame(PanelFrame { flush, seam, focused });
         let window = super::super::chip_place::clear_of_chip(edge, placed.window, self.runs.chip.bounds(), work_area);
@@ -168,6 +175,7 @@ impl AppState {
         self.follow_status_modules();
         self.refresh_bar_status();
         self.refresh_status_feed();
+        self.refresh_tray();
         if self.status_flyout.visible {
             self.place_and_draw_status();
         }

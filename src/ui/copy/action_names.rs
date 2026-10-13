@@ -53,6 +53,7 @@ pub const QUICK_ACTIONS: &[QuickActionCopy] = &[
     named(QuickAction::EmojiPanel, TextKey::new("action.emoji_panel")),
     named(QuickAction::RecycleBin, TextKey::new("action.recycle_bin")),
     named(QuickAction::RunDialog, TextKey::new("action.run_dialog")),
+    named(QuickAction::TrayIcons, TextKey::new("action.tray_icons")),
     asked(
         QuickAction::SignOut,
         TextKey::new("action.sign_out"),

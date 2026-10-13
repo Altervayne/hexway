@@ -31,6 +31,7 @@ pub(in crate::config) enum RecordClass {
     HiveArrangement,
     Preset,
     AppIcon,
+    TrayIcon,
 }
 
 /// Which part of the file a class belongs to, for naming where it lives.
@@ -52,7 +53,7 @@ struct ClassRow {
     part: RecordPart,
 }
 
-const CLASSES: [ClassRow; 15] = [
+const CLASSES: [ClassRow; 16] = [
     row(RecordClass::Page, "page", None, RecordPart::Start),
     row(RecordClass::Folder, "folder", None, RecordPart::Start),
     row(RecordClass::Tile, "tile", None, RecordPart::Start),
@@ -88,6 +89,7 @@ const CLASSES: [ClassRow; 15] = [
     ),
     row(RecordClass::Preset, "preset", None, RecordPart::Look),
     row(RecordClass::AppIcon, "app_icon", None, RecordPart::Look),
+    row(RecordClass::TrayIcon, "tray_icon", None, RecordPart::Bar),
 ];
 
 const fn row(

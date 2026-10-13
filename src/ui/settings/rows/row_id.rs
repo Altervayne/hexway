@@ -112,6 +112,25 @@ pub(in crate::ui) enum RowId {
     /// titles and stay, and the players kept off the bar.
     QuickSettingsPage,
     QuickSettingsBack,
+    /// The Tray page: the Bar page's way to it, its way back, and the icons
+    /// with their moves.
+    TrayPage,
+    TrayBack,
+    TrayIcons,
+    /// The Windows taskbar page: About's way to it, its way back, the switch,
+    /// the flow's rows, the trial's answers, the way back and Windows' own
+    /// taskbar settings.
+    TaskbarPage,
+    TaskbarBack,
+    ReplaceTaskbar,
+    TaskbarChanges,
+    TaskbarChecklist,
+    ReplaceNow,
+    NotNow,
+    KeepTaskbar,
+    BringTaskbarBack,
+    TaskbarWayBack,
+    TaskbarWindows,
     VolumeWheel,
     MiddleClick,
     VolumePerApp,

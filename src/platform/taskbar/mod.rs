@@ -1,0 +1,27 @@
+//! The Windows taskbar from Hexway's side: reading where it sits, hiding it
+//! and putting it back with its auto-hide setting, hearing it show again,
+//! what binds the takeover to this installation and build, and which
+//! process holds it.
+
+// Submodules.
+mod holder;
+mod machine;
+mod taskbar_hide;
+mod taskbar_watch;
+mod windows_taskbar;
+
+pub use machine::{machine_guid, windows_build};
+pub use holder::{own_process, process_runs};
+pub use taskbar_hide::{
+    hide_shown_taskbars, hide_windows_taskbars, set_taskbar_state, show_windows_taskbars, taskbar_state,
+    windows_taskbar_hidden, windows_taskbar_process,
+};
+pub use taskbar_watch::TaskbarShowWatch;
+pub use windows_taskbar::{windows_taskbar_depths, windows_taskbar_edges};
+
+/// Tell every app to add its icons again, to whichever tray it finds first:
+/// when Hexway gives the taskbar back without its tray thread's own
+/// give-back, Explorer's tray may lack icons Hexway heard.
+pub fn announce_taskbar_to_apps() {
+    super::tray::broadcast_taskbar_created();
+}

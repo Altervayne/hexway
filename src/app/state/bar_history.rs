@@ -84,6 +84,7 @@ impl AppState {
             .keep_only(self.settings.session.store().hives());
         self.sync_hive_hotkeys();
         self.refresh_window_lists();
+        self.refresh_tray();
         let line = match plan.skipped {
             0 => Phrase::new(UNDONE).with_phrase("step", label),
             count => Phrase::counted(UNDONE_KEPT, count).with_phrase("step", label),

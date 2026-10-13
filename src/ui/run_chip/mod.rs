@@ -103,6 +103,8 @@ pub enum RunChipAction {
     KeepOff,
     /// Try again to turn Bluetooth back on.
     RetryBluetooth,
+    /// Hide the Windows taskbar again, as the person asks after it came back.
+    HideTaskbar,
 }
 
 /// The one button a line may offer.
@@ -111,6 +113,10 @@ pub enum LineOffer {
     Undo,
     KeepOff,
     RetryBluetooth,
+    /// After the Windows taskbar came back by itself.
+    HideTaskbarAgain,
+    /// After the Windows taskbar could not be hidden.
+    RetryTaskbar,
 }
 
 impl LineOffer {
@@ -120,6 +126,7 @@ impl LineOffer {
             LineOffer::Undo => RunChipAction::Undo,
             LineOffer::KeepOff => RunChipAction::KeepOff,
             LineOffer::RetryBluetooth => RunChipAction::RetryBluetooth,
+            LineOffer::HideTaskbarAgain | LineOffer::RetryTaskbar => RunChipAction::HideTaskbar,
         }
     }
 

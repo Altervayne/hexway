@@ -112,6 +112,8 @@ pub(super) const CALENDAR_RETRY_TIMER: TimerId = TimerId(33);
 pub(super) const VOLUME_CHIP_TIMER: TimerId = TimerId(34);
 /// The one-shot end of the hover card's rest, then of its stay.
 pub(super) const HOVER_CARD_TIMER: TimerId = TimerId(35);
+/// The end of a tray icon's blink: a slot its app hid closes after it.
+pub(super) const TRAY_BLINK_TIMER: TimerId = TimerId(36);
 
 // #################
 // # Timer routing #
@@ -190,6 +192,8 @@ pub(super) enum TimerTick {
     VolumeChip,
     /// The hover card's rest or stay ended.
     HoverCard,
+    /// A tray icon its app hid has been gone long enough to close its slot.
+    TrayBlink,
     /// No timer of ours: an unknown id or a tick on another window; ignored.
     Unrecognized,
 }
@@ -236,6 +240,7 @@ pub(super) fn route_timer_tick(fired_on_host: bool, timer: TimerId) -> TimerTick
         CALENDAR_RETRY_TIMER => TimerTick::CalendarRetry,
         VOLUME_CHIP_TIMER => TimerTick::VolumeChip,
         HOVER_CARD_TIMER => TimerTick::HoverCard,
+        TRAY_BLINK_TIMER => TimerTick::TrayBlink,
         _ => TimerTick::Unrecognized,
     }
 }

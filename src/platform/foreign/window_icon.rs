@@ -10,7 +10,7 @@
 use windows::Win32::Foundation::{HANDLE, LPARAM, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::{
     CopyImage, DestroyIcon, GCLP_HICON, GCLP_HICONSM, GetClassLongPtrW, GetIconInfo, HICON,
-    ICON_BIG, ICON_SMALL2, ICONINFO, IMAGE_ICON, IsHungAppWindow, LR_COPYFROMRESOURCE,
+    ICON_BIG, ICON_SMALL2, ICONINFO, IMAGE_FLAGS, IMAGE_ICON, IsHungAppWindow, LR_COPYFROMRESOURCE,
     SMTO_ABORTIFHUNG, SMTO_BLOCK, SMTO_ERRORONEXIT, SendMessageTimeoutW, WM_GETICON,
 };
 
@@ -67,13 +67,17 @@ pub fn window_icon(window: ForeignWindow, pixels: u32) -> IconResult {
         .map_or(IconResult::Unavailable, IconResult::Pixels)
 }
 
-/// `icon` copied at `pixels` square, as premultiplied BGRA. The copy and its
-/// bitmaps are freed; the original is left to its owner.
-fn icon_pixels(icon: HICON, pixels: u32) -> Option<ImagePixels> {
+/// `icon` copied at `pixels` square, as premultiplied BGRA: from its
+/// resource when it has one, else scaled from the image it holds. The copy
+/// and its bitmaps are freed; the original is left to its owner.
+pub(in crate::platform) fn icon_pixels(icon: HICON, pixels: u32) -> Option<ImagePixels> {
     let side = pixels.clamp(1, 256) as i32;
     // SAFETY: copies the icon at the size wanted; the copy is ours to free.
-    let copy =
-        unsafe { CopyImage(HANDLE(icon.0), IMAGE_ICON, side, side, LR_COPYFROMRESOURCE) }.ok()?;
+    let copy = unsafe {
+        CopyImage(HANDLE(icon.0), IMAGE_ICON, side, side, LR_COPYFROMRESOURCE)
+            .or_else(|_| CopyImage(HANDLE(icon.0), IMAGE_ICON, side, side, IMAGE_FLAGS(0)))
+    }
+    .ok()?;
     let copy = HICON(copy.0);
     let mut information = ICONINFO::default();
     // SAFETY: reads the copy's bitmaps, which become ours to delete, and

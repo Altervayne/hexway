@@ -1,17 +1,22 @@
 //! `%LOCALAPPDATA%\Hexway\state.ini`: the one-time notices the person has
-//! dismissed, each `name = shown` under `[notices]`, and when Quiet mode and
-//! Focus end, under `[quiet]`. It is state, not intent: it never roams, keeps
+//! dismissed, each `name = shown` under `[notices]`, when Quiet mode and
+//! Focus end, under `[quiet]`, and whether Hexway was kept as the taskbar on
+//! this PC, under `[shell]`. It is state, not intent: it never roams, keeps
 //! no save point, and is written only on the person's act (dismissing a
-//! notice, turning Quiet mode or Focus on or off), never when a screen is
-//! plugged in or a time passes. Each writer touches only its own section. A
-//! file that cannot be read counts as empty and is replaced by the next
-//! write; losing it costs a notice shown once more and turns Quiet mode and
-//! Focus off.
+//! notice, turning Quiet mode or Focus on or off, keeping the takeover or
+//! turning it off), never when a screen is plugged in or a time passes. Each
+//! writer touches only its own section. A file that cannot be read counts as
+//! empty and is replaced by the next write; losing it costs a notice shown
+//! once more, turns Quiet mode and Focus off, and brings the Windows taskbar
+//! back.
 
 // Submodules.
 mod quiet_record;
+mod shell_choice;
 
 pub use quiet_record::{FOCUS_LENGTHS, QuietRecord, QuietUntil, save_quiet};
+pub(in crate::config) use quiet_record::{format_instant, parse_instant};
+pub use shell_choice::{ShellChoice, installation_of, save_shell_kept, save_shell_off};
 
 // -- Std Imports --
 use std::path::{Path, PathBuf};
@@ -27,8 +32,9 @@ use super::settings::{
 const STATE_FILE_NAME: &str = "state.ini";
 const SECTION_NOTICES: &str = "notices";
 const SHOWN: &str = "shown";
-const HEADER: &str = "; Hexway keeps here the notices you have dismissed and when Quiet mode and Focus end. \
-                      Deleting it shows the notices again and turns both off.";
+const HEADER: &str = "; Hexway keeps here the notices you have dismissed, when Quiet mode and Focus end, and \
+                      whether it replaces the Windows taskbar on this PC. Deleting it shows the notices again, \
+                      turns both off and brings the Windows taskbar back.";
 
 /// The notice a screen gets the first time Hexway gives it a bar of its own.
 pub const NOTICE_NEW_SCREEN: &str = "new_screen";
@@ -44,6 +50,7 @@ pub fn default_state_path() -> Option<PathBuf> {
 pub struct StateFile {
     dismissed: Vec<String>,
     pub quiet: QuietRecord,
+    pub shell: ShellChoice,
 }
 
 impl StateFile {
@@ -78,7 +85,8 @@ impl StateFile {
             })
             .unwrap_or_default();
         let quiet = QuietRecord::from_document(&document);
-        StateFile { dismissed, quiet }
+        let shell = ShellChoice::from_document(&document);
+        StateFile { dismissed, quiet, shell }
     }
 }
 
@@ -111,7 +119,7 @@ fn save_state_operations(path: &Path, operations: &[StoreOperation]) -> Result<(
     };
     for _ in 0..2 {
         let current = read_settings_bytes(path).map_err(|error| error.to_string())?;
-        let snapshot = state_snapshot(current, operations)?;
+        let snapshot = snapshot_with(current, operations, HEADER)?;
         match save_without_save_points(&paths, &snapshot) {
             SaveOutcome::Saved { .. } => return Ok(()),
             SaveOutcome::ChangedOnDisk { .. } => continue,
@@ -122,8 +130,13 @@ fn save_state_operations(path: &Path, operations: &[StoreOperation]) -> Result<(
     Err("state.ini kept changing while Hexway saved it".to_owned())
 }
 
-/// The file `current` becomes with `operations` applied.
-fn state_snapshot(current: Option<Vec<u8>>, operations: &[StoreOperation]) -> Result<SaveSnapshot, String> {
+/// The file `current` becomes with `operations` applied; a file that does
+/// not read starts afresh under `header`.
+pub(in crate::config) fn snapshot_with(
+    current: Option<Vec<u8>>,
+    operations: &[StoreOperation],
+    header: &str,
+) -> Result<SaveSnapshot, String> {
     let readable = current
         .as_ref()
         .and_then(|bytes| decode(bytes).ok())
@@ -132,7 +145,7 @@ fn state_snapshot(current: Option<Vec<u8>>, operations: &[StoreOperation]) -> Re
         Some(text) => (text.encoding, text.lines),
         None => (
             TextEncoding::Utf8,
-            vec![DecodedLine::from_text(HEADER.to_owned())],
+            vec![DecodedLine::from_text(header.to_owned())],
         ),
     };
     let mut editor = LineEditor::new(encoding, lines);

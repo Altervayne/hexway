@@ -42,7 +42,7 @@ pub struct QuietRecord {
 }
 
 /// `instant`, in seconds since 1970 UTC, as written.
-fn format_instant(instant: i64) -> Option<String> {
+pub(in crate::config) fn format_instant(instant: i64) -> Option<String> {
     let date = CivilDate::from_day_number(instant.div_euclid(SECONDS_PER_DAY))?;
     let second = instant.rem_euclid(SECONDS_PER_DAY);
     Some(format!(
@@ -57,7 +57,7 @@ fn format_instant(instant: i64) -> Option<String> {
 }
 
 /// An instant as written, or `None` for anything else.
-fn parse_instant(text: &str) -> Option<i64> {
+pub(in crate::config) fn parse_instant(text: &str) -> Option<i64> {
     let text = text.trim();
     let bytes = text.as_bytes();
     if bytes.len() != 20 || !text.is_ascii() || bytes[19] != b'Z' || bytes[10] != b'T' {

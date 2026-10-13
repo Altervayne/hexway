@@ -20,6 +20,8 @@ mod start_reach;
 #[cfg(test)]
 mod start_reach_run_tests;
 #[cfg(test)]
+mod start_reach_status_tests;
+#[cfg(test)]
 mod start_reach_tests;
 #[cfg(test)]
 mod start_reach_trial_tests;

@@ -53,6 +53,7 @@ pub(in crate::ui) fn model_with(config_file: &ConfigFile) -> SettingsModel {
         screens: Vec::new(),
         remembered: Vec::new(),
         calendar: Default::default(),
+        taskbar: Default::default(),
     }
 }
 
@@ -78,6 +79,7 @@ pub(in crate::ui) fn model_on_screens(config_file: &ConfigFile, count: usize) ->
             identifiable: true,
             taskbar_edges: Vec::new(),
             pop_out_refused: false,
+            pop_out_kept_by_taskbar: false,
             net_shown: false,
         })
         .collect();

@@ -44,7 +44,7 @@ fn lay_out_main(spec: &BarSpec, screen: (f32, f32), list: &WindowListInput) -> B
         module(ModuleKind::QuickSettings),
         module(ModuleKind::Clock),
     ];
-    lay_out_zones(spec, bar_size(spec, screen.0, screen.1), [&start, &center, &end], list)
+    lay_out_zones(spec, bar_size(spec, screen.0, screen.1), [&start, &center, &end], list, Default::default())
 }
 
 fn find(layout: &BarLayout, kind: ModuleKind) -> Option<LogicalRect> {
@@ -60,7 +60,7 @@ fn step_of(spec: &BarSpec, layout: &BarLayout) -> Option<usize> {
         find(layout, ModuleKind::Telemetry).is_none(),
         find(layout, ModuleKind::WorldClocks(2)).is_none(),
     );
-    ladder(spec, start_always_compact(spec))
+    ladder(spec, start_always_compact(spec), 0)
         .position(|step| (step.compact, step.media, step.drop_telemetry, step.drop_world) == shown)
 }
 

@@ -58,6 +58,8 @@ pub(super) struct World {
     main: Option<MainScreen>,
     taskbars: Vec<Vec<DockEdge>>,
     hotkey_held: bool,
+    /// Hexway replaces the Windows taskbar.
+    pub(super) status_net: bool,
     ids: Counting,
 }
 
@@ -70,6 +72,7 @@ impl World {
             screens,
             taskbars: vec![Vec::new(), Vec::new()],
             hotkey_held,
+            status_net: false,
             ids: Counting(0),
         }
     }
@@ -81,6 +84,7 @@ impl World {
             main: self.main.as_ref(),
             taskbar_edges: &self.taskbars,
             hotkey_held: self.hotkey_held,
+            status_net: self.status_net,
         }
     }
 

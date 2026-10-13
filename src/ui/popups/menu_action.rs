@@ -84,4 +84,9 @@ pub enum MenuAction {
     FocusEnd,
     NotificationSettings,
     LevelBack,
+    /// Hexway's own menu for a tray icon: put it on the bar or among the
+    /// hidden icons, or open the tray's settings.
+    TrayShowOnBar,
+    TrayMoveHidden,
+    TraySettings,
 }

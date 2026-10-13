@@ -8,6 +8,7 @@ use std::rc::Rc;
 
 // -- Crate Imports --
 use super::spec::{BarSpec, ModuleKind};
+use super::tray::{TrayCell, TrayChevron};
 use super::{clock_state, module_order, status_state};
 use crate::ui::widget::Widget;
 use crate::ui::widgets::{
@@ -27,7 +28,9 @@ pub(super) fn build_zones(
 ) -> [Vec<(ModuleKind, Box<dyn Widget>)>; 3] {
     let (reading, state) = clock;
     let indicators = status.indicators.borrow().kinds();
-    module_order::drawn_kinds(&spec.lineup, state.world_count(), &indicators).map(|(_, kinds)| {
+    let tray = status.tray.borrow().on_bar.len();
+    let tray = (!status.tray.borrow().is_empty()).then_some(tray);
+    module_order::drawn_kinds(&spec.lineup, state.world_count(), &indicators, tray).map(|(_, kinds)| {
         kinds
             .into_iter()
             .filter_map(|kind| {
@@ -44,6 +47,8 @@ pub(super) fn build_zones(
                     ModuleKind::Media => Box::new(MediaChip::new(Rc::clone(&status.media))),
                     ModuleKind::Bell => Box::new(Bell::new(Rc::clone(&status.quiet))),
                     ModuleKind::Indicator(kind) => Box::new(Indicator::new(kind, Rc::clone(&status.indicators))),
+                    ModuleKind::TrayChevron => Box::new(TrayChevron::new(Rc::clone(&status.tray))),
+                    ModuleKind::TrayIcon(slot) => Box::new(TrayCell::new(usize::from(slot), Rc::clone(&status.tray))),
                     _ => return None,
                 };
                 Some((kind, widget))

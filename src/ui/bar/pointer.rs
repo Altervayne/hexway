@@ -132,7 +132,7 @@ impl Bar {
                 outcome.pressed_start_toggle = click == Some(WidgetAction::OpenStart);
                 let media_part = if self.is_media_path(hit) { self.press_media_part(position) } else { None };
                 outcome.pressed_opens = match click {
-                    Some(WidgetAction::OpenCalendar | WidgetAction::OpenQuickSettings) => click,
+                    Some(WidgetAction::OpenCalendar | WidgetAction::OpenQuickSettings | WidgetAction::OpenTray) => click,
                     Some(WidgetAction::OpenMedia) => (media_part == Some(MediaPart::Title)).then_some(WidgetAction::OpenMedia),
                     _ => None,
                 };
@@ -177,7 +177,7 @@ impl Bar {
             .interaction
             .hovered
             .is_some_and(|path| self.is_window_path(path));
-        let reflowed = self.window_list.set_frozen(over_list) | self.land_pending_media();
+        let reflowed = self.window_list.set_frozen(over_list) | self.land_pending_media() | self.land_pending_tray();
         let hovered_media = self.is_media_path(self.interaction.hovered);
         let media_hover = match event_position {
             Some(position) if hovered_media => self.hover_media_part(Some(position)),
@@ -218,7 +218,7 @@ impl Bar {
     /// Where Start opens from the element at `path`: an island's own outline,
     /// standing off it toward the work area; on a docked bar the element's
     /// span across the whole band, so Start sits flush on the band's edge.
-    fn start_anchor(&self, path: WidgetPath) -> Option<StartAnchor> {
+    pub(super) fn start_anchor(&self, path: WidgetPath) -> Option<StartAnchor> {
         let element = self
             .layout
             .elements

@@ -2,7 +2,8 @@
 // # Hexway #
 // ##########
 //
-// Entry point: enable DPI awareness, create the host and hand over to a Hexway
+// Entry point: run the restore command when asked to, with no window at all;
+// otherwise enable DPI awareness, create the host and hand over to a Hexway
 // already running, enumerate monitors, load `config.ini` and `settings.ini`,
 // build the application state (the host window, one bar per
 // screen the settings give one, plus Start), start the bars and the clock,
@@ -25,12 +26,10 @@ mod line_cap;
 mod locale;
 mod platform;
 mod render;
-// The tray's wire format: no tray window feeds it, so only the tests build it.
-#[cfg(test)]
 mod tray;
 mod ui;
 
-use crate::app::{AppState, StartupSettings};
+use crate::app::{AppState, LaunchMode, StartupSettings};
 use crate::config::ConfigFile;
 use crate::error::Error;
 use crate::platform::{
@@ -39,6 +38,12 @@ use crate::platform::{
 };
 
 fn main() -> Result<(), Error> {
+    // The restore command touches no window and no setting and never meets
+    // another Hexway: it puts the Windows taskbar back and ends.
+    if app::launch_mode(std::env::args_os()) == LaunchMode::RestoreShell {
+        app::restore_shell();
+        return Ok(());
+    }
     enable_per_monitor_dpi_awareness()?;
     // The host comes first, before COM and OLE, so a Hexway launched in the
     // same instant sees this one as early as it can. A Hexway already running

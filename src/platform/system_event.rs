@@ -8,7 +8,8 @@
 
 // -- Std Imports --
 use std::cell::Cell;
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant};
 
 // -- Windows Imports --
 use windows::Win32::Foundation::HWND;
@@ -90,11 +91,20 @@ pub enum SystemEvent {
     /// The input language changed (`WM_INPUTLANGCHANGE`, or the shell hook's
     /// `HSHELL_LANGUAGE`): the indicator reads it again.
     InputLanguageChanged,
+    /// The tray thread handed over a new model of the live tray icons: a
+    /// worker's signal.
+    TrayChanged,
+    /// A window of the Windows taskbar showed while Hexway hides it.
+    TaskbarShown,
+    /// An appbar moved, docked or left, or the work area changed
+    /// (`ABN_POSCHANGED`, `WM_SETTINGCHANGE` with `SPI_SETWORKAREA`): a
+    /// layout pass, after which Explorer may have raised its tray window.
+    AppbarLayout,
 }
 
 impl SystemEvent {
     /// Every event, in delivery order.
-    const ALL: [SystemEvent; 24] = [
+    const ALL: [SystemEvent; 27] = [
         SystemEvent::ShellRestarted,
         SystemEvent::DisplayChanged,
         SystemEvent::WatchedFilesChanged,
@@ -119,6 +129,9 @@ impl SystemEvent {
         SystemEvent::PowerChanged,
         SystemEvent::Resumed,
         SystemEvent::InputLanguageChanged,
+        SystemEvent::TrayChanged,
+        SystemEvent::TaskbarShown,
+        SystemEvent::AppbarLayout,
     ];
 
     pub(super) fn bit(self) -> u32 {
@@ -147,6 +160,9 @@ impl SystemEvent {
             SystemEvent::PowerChanged => 1 << 21,
             SystemEvent::Resumed => 1 << 22,
             SystemEvent::InputLanguageChanged => 1 << 23,
+            SystemEvent::TrayChanged => 1 << 24,
+            SystemEvent::TaskbarShown => 1 << 25,
+            SystemEvent::AppbarLayout => 1 << 26,
         }
     }
 
@@ -203,7 +219,7 @@ pub(super) fn take_pending_system_events() -> PendingSystemEvents {
 /// The registered `TaskbarCreated` message id, or zero when registration failed.
 static TASKBAR_CREATED_MESSAGE: OnceLock<u32> = OnceLock::new();
 
-fn taskbar_created_message() -> u32 {
+pub(super) fn taskbar_created_message() -> u32 {
     // SAFETY: registers (or looks up) a named message; the string is static.
     *TASKBAR_CREATED_MESSAGE.get_or_init(|| unsafe { RegisterWindowMessageW(w!("TaskbarCreated")) })
 }
@@ -218,6 +234,28 @@ pub(super) fn is_taskbar_created(message: u32) -> bool {
 /// read as a broadcast.
 fn matches_registered_message(message: u32, registered: u32) -> bool {
     registered != 0 && message == registered
+}
+
+/// When Hexway itself last broadcast `TaskbarCreated`, until the host hears it.
+static OWN_TASKBAR_CREATED: Mutex<Option<Instant>> = Mutex::new(None);
+/// How long the host takes a `TaskbarCreated` for Hexway's own broadcast.
+const OWN_BROADCAST_WINDOW: Duration = Duration::from_secs(3);
+
+/// Hexway is about to broadcast `TaskbarCreated` itself, holding the tray
+/// role: the host must not take it for an Explorer restart.
+pub(super) fn note_own_taskbar_created() {
+    if let Ok(mut noted) = OWN_TASKBAR_CREATED.lock() {
+        *noted = Some(Instant::now());
+    }
+}
+
+/// Whether a `TaskbarCreated` the host just heard is Hexway's own, noted in
+/// the last few seconds: each noted broadcast is heard once.
+pub(super) fn take_own_taskbar_created() -> bool {
+    let Ok(mut noted) = OWN_TASKBAR_CREATED.lock() else {
+        return false;
+    };
+    noted.take().is_some_and(|at| at.elapsed() < OWN_BROADCAST_WINDOW)
 }
 
 /// Let `TaskbarCreated` reach `window` even when Hexway runs elevated, where
@@ -301,7 +339,7 @@ mod tests {
     }
 
     #[test]
-    fn the_bits_follow_the_delivery_order_with_no_gap_and_the_input_language_is_the_newest() {
+    fn the_bits_follow_the_delivery_order_with_no_gap_and_the_tray_is_the_newest() {
         let bits: Vec<u32> = SystemEvent::ALL.iter().map(|event| event.bit()).collect();
         let expected: Vec<u32> = (0..SystemEvent::ALL.len() as u32).map(|shift| 1 << shift).collect();
         assert_eq!(bits, expected);
@@ -309,6 +347,7 @@ mod tests {
         assert_eq!(SystemEvent::PowerChanged.bit(), 1 << 21);
         assert_eq!(SystemEvent::Resumed.bit(), 1 << 22);
         assert_eq!(SystemEvent::InputLanguageChanged.bit(), 1 << 23);
+        assert_eq!(SystemEvent::TrayChanged.bit(), 1 << 24);
         let pending = PendingSystemEvents::default()
             .with(SystemEvent::InputLanguageChanged)
             .with(SystemEvent::Resumed)
@@ -326,6 +365,15 @@ mod tests {
                 SystemEvent::InputLanguageChanged
             ]
         );
+    }
+
+    #[test]
+    fn hexway_s_own_broadcast_is_heard_once_and_never_after_its_window() {
+        use super::{note_own_taskbar_created, take_own_taskbar_created};
+        assert!(!take_own_taskbar_created());
+        note_own_taskbar_created();
+        assert!(take_own_taskbar_created());
+        assert!(!take_own_taskbar_created(), "the next one is Explorer's");
     }
 
     #[test]

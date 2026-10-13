@@ -29,6 +29,8 @@ pub(super) const CLOSE_SIDE: f32 = 24.0;
 const UNDO: TextKey = TextKey::new("common.undo");
 const KEEP_OFF: TextKey = TextKey::new("status.keep_off");
 const RETRY: TextKey = TextKey::new("run_chip.retry");
+const HIDE_AGAIN: TextKey = TextKey::new("taskbar.hide_again");
+const TRY_AGAIN: TextKey = TextKey::new("taskbar.try_again");
 
 /// The word on the button a line offers.
 pub(super) fn offer_label(offer: LineOffer) -> TextKey {
@@ -36,6 +38,8 @@ pub(super) fn offer_label(offer: LineOffer) -> TextKey {
         LineOffer::Undo => UNDO,
         LineOffer::KeepOff => KEEP_OFF,
         LineOffer::RetryBluetooth => RETRY,
+        LineOffer::HideTaskbarAgain => HIDE_AGAIN,
+        LineOffer::RetryTaskbar => TRY_AGAIN,
     }
 }
 

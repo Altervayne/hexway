@@ -11,6 +11,7 @@ mod consent_watch;
 mod registry_watch;
 
 pub use consent_store::read_consent;
+pub(in crate::platform) use consent_store::{OpenKey, subkey_name};
 pub use consent_watch::ConsentWatch;
 
 /// A capability whose use the consent store records.

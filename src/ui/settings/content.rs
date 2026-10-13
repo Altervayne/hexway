@@ -55,12 +55,14 @@ pub(in crate::ui) fn row_text(
 ) -> RowText {
     let editor_words = super::editor::row_words(&model.editor, spec.id, catalog)
         .or_else(|| super::editor::hive_editor::row_words(model, spec.id, catalog));
+    let taskbar_words = super::taskbar_page::taskbar_help(model, spec.id, catalog);
     let label = match (spec.id, spec.label) {
         (RowId::HiveHotkey(index), _) => model
             .hive_hotkeys
             .get(index)
             .map_or_else(String::new, |hive| hive.name.clone()),
         (RowId::UserPreset(index), _) => user_preset_name(model, index, catalog),
+        (RowId::Welcome, _) if super::taskbar_page::replaces(model) => catalog.text(copy::WELCOME_REPLACING).to_owned(),
         _ if editor_words.is_some() => editor_words.clone().map(|words| words.0).unwrap_or_default(),
         (_, Some(label)) => catalog.text(label).to_owned(),
         (_, None) => String::new(),
@@ -87,6 +89,7 @@ pub(in crate::ui) fn row_text(
             text(copy::START_WITH_WINDOWS_UNKNOWN)
         }
         (None, RowId::Handover) => super::get_started::handover_help(model, catalog),
+        (None, _) if taskbar_words.is_some() => taskbar_words.unwrap_or_default(),
         (None, RowId::UserPreset(index)) => user_preset_help(model, index, catalog),
         (None, RowId::StartButtonPicture) if model.settings.look.start_button.icon.is_some() => {
             text(copy::START_BUTTON_PICTURE_SET)
@@ -131,7 +134,8 @@ pub(in crate::ui) fn row_text(
         resettable,
         held: screen_words.held
             || (spec.id == RowId::StartWithWindows && model.start_with_windows.is_none())
-            || (spec.id == RowId::Handover && model.handover.is_some_and(|facts| facts.screens)),
+            || (spec.id == RowId::Handover && model.handover.is_some_and(|facts| facts.screens))
+            || super::taskbar_page::taskbar_held(model, spec.id),
     }
 }
 

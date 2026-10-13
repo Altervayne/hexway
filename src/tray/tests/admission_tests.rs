@@ -76,6 +76,10 @@ fn the_tally_counts_by_reason_and_names_no_app() {
         Refusal::NilGuid,
         Refusal::Owner,
         Refusal::Sender,
+        Refusal::Binding,
+        Refusal::Program,
+        Refusal::Unknown,
+        Refusal::Flood,
     ]
     .into_iter()
     .map(Refusal::word)

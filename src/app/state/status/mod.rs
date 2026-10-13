@@ -74,6 +74,8 @@ pub(in crate::app) enum StatusKind {
     QuickSettings,
     /// The media controls' panel.
     Media,
+    /// The tray's hidden icons, from its chevron.
+    Tray,
 }
 
 impl StatusKind {
@@ -83,6 +85,7 @@ impl StatusKind {
             WidgetAction::OpenCalendar => Some(StatusKind::Calendar),
             WidgetAction::OpenQuickSettings => Some(StatusKind::QuickSettings),
             WidgetAction::OpenMedia => Some(StatusKind::Media),
+            WidgetAction::OpenTray => Some(StatusKind::Tray),
             _ => None,
         }
     }
@@ -188,6 +191,7 @@ impl AppState {
                 StatusKind::Calendar => bar.set_calendar_open(open),
                 StatusKind::QuickSettings => bar.set_status_panel_open(open.then_some(ModuleKind::QuickSettings)),
                 StatusKind::Media => bar.set_status_panel_open(open.then_some(ModuleKind::Media)),
+                StatusKind::Tray => bar.set_status_panel_open(open.then_some(ModuleKind::TrayChevron)),
             };
             if changed {
                 bar_instance.handle.invalidate_all();

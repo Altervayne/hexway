@@ -139,6 +139,11 @@ pub enum ModuleKind {
     /// The world clocks before the clock, by how many show.
     WorldClocks(u8),
     Clock,
+    /// The tray's "Show hidden icons" chevron, while an icon is hidden or
+    /// folded.
+    TrayChevron,
+    /// A tray icon on the bar, by its place in the bar's order.
+    TrayIcon(u8),
     /// One of Hexway's own indicators, closing the tray group.
     Indicator(IndicatorKind),
     /// The Notifications element, beside the clock.

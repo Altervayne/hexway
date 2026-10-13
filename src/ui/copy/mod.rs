@@ -22,6 +22,7 @@ mod shell_words;
 mod shown_text;
 mod status_words;
 mod start_words;
+mod tray_words;
 mod window_names;
 
 pub use action_names::{QUICK_ACTIONS, builtin_name};
@@ -43,6 +44,7 @@ pub use run_words::{command_line, describe_run, seconds_phrase, seconds_text};
 pub use shell_words::*;
 pub use shown_text::ShownText;
 pub use status_words::*;
+pub use tray_words::*;
 pub use start_words::{
     default_name, edit_label, edit_said, folder_name, list_text, routine_name, routine_phrase,
 };

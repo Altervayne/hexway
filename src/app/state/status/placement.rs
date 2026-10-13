@@ -80,6 +80,38 @@ pub(super) fn panel_placement(
     }
 }
 
+/// The tray's hidden icons' face, of `(width, height)`: centred on
+/// `element` (the chevron) along the bar, horizontally on a top or bottom
+/// bar and vertically on a side bar, against `anchor` across it, its window
+/// held inside `work_area`, which leaves the panel its margin to spare.
+pub(super) fn centred_panel_placement(
+    edge: DockEdge,
+    anchor: ScreenRectangle,
+    element: ScreenRectangle,
+    (width, height): (i32, i32),
+    margins: Margins,
+    work_area: ScreenRectangle,
+) -> PanelPlacement {
+    if matches!(edge, DockEdge::Bottom | DockEdge::Top) {
+        return panel_placement(edge, anchor, element, (width, height), margins, work_area);
+    }
+    let window_height = height + margins.top + margins.bottom;
+    let centre = (element.top + element.bottom) / 2;
+    let high = (work_area.bottom - window_height).max(work_area.top);
+    let window_top = (centre - height / 2 - margins.top).clamp(work_area.top, high);
+    let panel_top = window_top + margins.top;
+    let left = if edge == DockEdge::Left { anchor.right } else { anchor.left - width };
+    PanelPlacement {
+        window: ScreenRectangle {
+            left: left - margins.left,
+            top: window_top,
+            right: left + width + margins.right,
+            bottom: panel_top + height + margins.bottom,
+        },
+        seam: Some(centre - panel_top),
+    }
+}
+
 /// Where the popup of `size` stands by `anchor` on a bar docked on `edge`:
 /// off the bar's inner side, centred on the anchor along the bar.
 pub(super) fn volume_chip_placement(edge: DockEdge, bar: ScreenRectangle, anchor: ScreenRectangle, (width, height): (i32, i32), off: i32) -> ScreenRectangle {
@@ -127,7 +159,7 @@ pub(super) fn card_placement(
 
 #[cfg(test)]
 mod tests {
-    use super::{Margins, card_placement, panel_placement, volume_chip_placement};
+    use super::{Margins, card_placement, centred_panel_placement, panel_placement, volume_chip_placement};
     use crate::config::DockEdge;
     use crate::platform::ScreenRectangle;
 
@@ -191,6 +223,43 @@ mod tests {
         let placed = panel_placement(DockEdge::Left, side, fits_exactly, (336, 404), flush_left, work);
         assert_eq!(placed.window.top + 8, 668, "a panel that just fits keeps to the start");
         assert_eq!(placed.window.bottom, 1080);
+    }
+
+    #[test]
+    fn the_hidden_icons_face_is_centred_on_its_chevron_on_every_edge_and_clamped_at_both_ends() {
+        let face = (188, 220);
+        let bottom = rectangle(0, 1032, 1920, 1080);
+        let work = rectangle(0, 0, 1920, 1032);
+        let chevron = rectangle(1500, 1036, 1532, 1076);
+        let placed = centred_panel_placement(DockEdge::Bottom, bottom, chevron, face, FLUSH_BOTTOM, work);
+        assert_eq!((placed.window.left + 8 + 94, placed.window.bottom), (1516, 1032), "centred on the chevron, on the band");
+        assert_eq!(placed.seam, Some(94), "the seam under the chevron");
+        let at_start = rectangle(10, 1036, 42, 1076);
+        let clamped = centred_panel_placement(DockEdge::Bottom, bottom, at_start, face, FLUSH_BOTTOM, work);
+        assert_eq!(clamped.window.left, 0, "held in, the panel 8 inside");
+        assert_eq!(clamped.seam, Some(26 - 8), "the seam stays under the chevron");
+        let at_end = rectangle(1880, 1036, 1912, 1076);
+        assert_eq!(centred_panel_placement(DockEdge::Bottom, bottom, at_end, face, FLUSH_BOTTOM, work).window.right, 1920);
+        let top = rectangle(0, 0, 1920, 48);
+        let flush_top = Margins { top: 0, bottom: 8, ..FLUSH_BOTTOM };
+        let placed = centred_panel_placement(DockEdge::Top, top, rectangle(900, 4, 932, 44), face, flush_top, rectangle(0, 48, 1920, 1080));
+        assert_eq!((placed.window.top, placed.window.left + 8 + 94), (48, 916));
+        let left = rectangle(0, 0, 56, 1080);
+        let flush_left = Margins { left: 0, bottom: 8, ..FLUSH_BOTTOM };
+        let side_work = rectangle(56, 0, 1920, 1080);
+        let cell = rectangle(8, 600, 48, 628);
+        let placed = centred_panel_placement(DockEdge::Left, left, cell, face, flush_left, side_work);
+        assert_eq!((placed.window.left, placed.window.top + 8 + 110), (56, 614), "centred vertically beside the bar");
+        assert_eq!(placed.seam, Some(110));
+        let low = rectangle(8, 1050, 48, 1078);
+        let placed = centred_panel_placement(DockEdge::Left, left, low, face, flush_left, side_work);
+        assert_eq!(placed.window.bottom, 1080, "clamped at the screen's end");
+        let high = rectangle(8, 2, 48, 30);
+        assert_eq!(centred_panel_placement(DockEdge::Left, left, high, face, flush_left, side_work).window.top, 0);
+        let right = rectangle(1864, 0, 1920, 1080);
+        let flush_right = Margins { right: 0, left: 8, ..FLUSH_BOTTOM };
+        let placed = centred_panel_placement(DockEdge::Right, right, cell, face, flush_right, rectangle(0, 0, 1864, 1080));
+        assert_eq!(placed.window.right, 1864, "flush against a right bar");
     }
 
     #[test]

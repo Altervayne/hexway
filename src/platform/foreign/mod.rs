@@ -35,6 +35,8 @@ pub use window_enumeration::{
     Foreground, WindowReading, enumerate_windows, foreground, is_hexway_window, read_window,
 };
 pub use window_icon::window_icon;
+pub(in crate::platform) use foreign_window::process_start;
+pub(in crate::platform) use window_icon::icon_pixels;
 pub use window_snapshot::{SavedPlacement, WindowSnapshot, snapshot_windows};
 pub use window_stacking::{
     QuietOutcome, maximize_in_front, minimize_quietly, restore_quietly, stack_behind,

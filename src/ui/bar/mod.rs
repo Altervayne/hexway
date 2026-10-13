@@ -24,6 +24,8 @@ mod layout_metric_tests;
 #[cfg(test)]
 mod layout_status_tests;
 #[cfg(test)]
+mod layout_tray_tests;
+#[cfg(test)]
 pub(in crate::ui) mod layout_tests;
 #[cfg(test)]
 mod layout_vertical_tests;
@@ -46,6 +48,7 @@ mod spec;
 mod status_input;
 mod status_paint;
 mod status_state;
+mod tray;
 mod veil;
 mod window_list;
 mod window_list_bar;
@@ -78,6 +81,8 @@ pub use media_fit::MediaFit;
 pub(crate) use media_fit::{media_button, title_area};
 pub use status_input::{StatusGesture, StatusPointer};
 pub use status_state::StatusImage;
+pub use tray::{TRAY_ICON, TrayCellShown, TrayHit, TrayShown, tray_picture_key};
+pub(in crate::ui) use tray::draw_unreadable as draw_unreadable_picture;
 pub use spec::{BarLook, BarSpec, Density, ModuleKind, Orientation, WidgetFrame};
 pub use veil::BarPainter;
 pub use hives::{HiveFace, HiveSegment, hive_monograms};

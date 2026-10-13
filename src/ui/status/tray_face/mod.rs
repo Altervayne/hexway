@@ -1,0 +1,203 @@
+//! The hidden icons' face: a face of the status window, opened by the
+//! chevron, centred on it, showing the icons folded off the bar first, then
+//! the hidden ones, four to a row, with a foot that opens the tray's
+//! settings. Opened from the keyboard it shows the icons on the bar too, in
+//! sections, a filter that finds an icon by its tooltip, and the focus on the
+//! first icon: arrows move, Enter or Space selects, Shift+F10 or the menu key
+//! opens the app's menu at the icon. A click or a key on an icon closes the
+//! face and hands the icon up, so its app's window or menu takes the
+//! foreground.
+
+// Submodules.
+#[cfg(test)]
+mod budget_tests;
+mod draw;
+mod input;
+#[cfg(test)]
+mod input_tests;
+mod layout;
+
+// -- Crate Imports --
+use super::chrome::PanelFrame;
+
+use crate::config::BarStyle;
+use crate::locale::{Catalog, folded_needle, folded_text};
+use crate::render::{DpiScale, LogicalPoint, LogicalRect, LogicalSize, TextStyle};
+use crate::ui::bar::{TrayCellShown, tray_picture_key};
+use layout::{Line, cell, foot_link, lines, panel_size, placed, view_height};
+
+/// What the pointer or the keys can land on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Target {
+    Icon(u64),
+    Foot,
+}
+
+/// The face's state.
+pub struct TrayPanel {
+    on_bar: Vec<TrayCellShown>,
+    hidden: Vec<TrayCellShown>,
+    /// Opened from the keyboard: the icons on the bar too, in sections, and
+    /// a filter.
+    sections: bool,
+    /// A key moved the focus: its ring shows.
+    focus_shown: bool,
+    query: String,
+    focus: usize,
+    first_line: usize,
+    hovered: Option<Target>,
+    pressed: Option<(Target, bool)>,
+    ink: u32,
+    wheel_rest: i32,
+    catalog: &'static Catalog,
+    style: BarStyle,
+    frame: PanelFrame,
+}
+
+impl TrayPanel {
+    /// A face showing `hidden` (folded icons first), and from the keyboard
+    /// `on_bar` too, its pictures re-inked to `ink`.
+    pub fn new(
+        (on_bar, hidden): (Vec<TrayCellShown>, Vec<TrayCellShown>),
+        keyboard: bool,
+        ink: u32,
+        catalog: &'static Catalog,
+        style: BarStyle,
+    ) -> TrayPanel {
+        TrayPanel {
+            on_bar,
+            hidden,
+            sections: keyboard,
+            focus_shown: keyboard,
+            query: String::new(),
+            focus: 0,
+            first_line: 0,
+            hovered: None,
+            pressed: None,
+            ink,
+            wheel_rest: 0,
+            catalog,
+            style,
+            frame: PanelFrame::default(),
+        }
+    }
+
+    /// Take the tray as it now is; the focus stays on its icon when it can.
+    /// Returns whether anything the face shows changed.
+    pub fn set_cells(&mut self, (on_bar, hidden): (Vec<TrayCellShown>, Vec<TrayCellShown>), ink: u32) -> bool {
+        if (&on_bar, &hidden, ink) == (&self.on_bar, &self.hidden, self.ink) {
+            return false;
+        }
+        let focused = self.entries().get(self.focus).map(|(_, cell)| cell.id);
+        self.on_bar = on_bar;
+        self.hidden = hidden;
+        self.ink = ink;
+        let entries = self.entries();
+        self.focus = focused.and_then(|id| entries.iter().position(|(_, cell)| cell.id == id)).unwrap_or(0);
+        self.first_line = self.first_line.min(self.lines().len().saturating_sub(1));
+        true
+    }
+
+    /// Put the focus on the icon `id`. Returns whether the face shows it.
+    pub fn focus_on(&mut self, id: u64) -> bool {
+        let Some(index) = self.entries().iter().position(|(_, cell)| cell.id == id) else {
+            return false;
+        };
+        self.focus = index;
+        self.focus_shown = true;
+        true
+    }
+
+    pub fn frame(&self) -> PanelFrame {
+        self.frame
+    }
+
+    pub fn set_frame(&mut self, frame: PanelFrame) {
+        self.frame = frame;
+    }
+
+    /// The face is short: at most four rows of cells show whatever the screen.
+    pub fn fit_height(&mut self, _most: f32) {}
+
+    pub fn fit_text(&mut self, _measure: &dyn Fn(&str, TextStyle) -> f32) {}
+
+    /// The window's size.
+    pub fn size(&self) -> LogicalSize {
+        self.frame.window_size(panel_size(&self.lines(), self.first_line))
+    }
+
+    /// The pictures the face draws at `scale`, as `(serial, pixels, key)`.
+    pub fn wanted_pictures(&self, scale: DpiScale) -> Vec<(u64, u32, u64)> {
+        let pixels = scale.logical_to_physical(crate::ui::bar::TRAY_ICON).max(1) as u32;
+        self.on_bar
+            .iter()
+            .chain(&self.hidden)
+            .filter_map(|cell| cell.picture)
+            .map(|serial| (serial, pixels, tray_picture_key(serial, pixels, self.ink)))
+            .collect()
+    }
+
+    /// The icons shown, in order, each with whether it is hidden; filtered
+    /// by what was typed.
+    fn entries(&self) -> Vec<(bool, &TrayCellShown)> {
+        let needle = folded_needle(&self.query);
+        let matches = |cell: &&TrayCellShown| {
+            needle.is_empty()
+                || cell.tip.iter().any(|line| {
+                    let folded: Vec<char> = folded_text(line.as_str()).chars().collect();
+                    folded.windows(needle.len()).any(|window| window == needle.as_slice())
+                })
+        };
+        let on_bar = self.on_bar.iter().filter(matches).filter(|_| self.sections).map(|cell| (false, cell));
+        let hidden = self.hidden.iter().filter(matches).map(|cell| (true, cell));
+        on_bar.chain(hidden).collect()
+    }
+
+    fn lines(&self) -> Vec<Line> {
+        let entries = self.entries();
+        let on_bar = entries.iter().filter(|(hidden, _)| !hidden).count();
+        lines(on_bar, entries.len() - on_bar, self.sections)
+    }
+
+    /// Where the panel starts in its window.
+    fn origin(&self) -> LogicalPoint {
+        let panel = self.frame.panel_rect(panel_size(&self.lines(), self.first_line));
+        LogicalPoint { x: panel.left, y: panel.top }
+    }
+
+    /// Each icon in view with its cell, in window DIPs.
+    fn cells_in_view(&self) -> Vec<(u64, LogicalRect)> {
+        let origin = self.origin();
+        let entries = self.entries();
+        let mut cells = Vec::new();
+        for (line, top) in placed(&self.lines(), self.first_line) {
+            let Line::Cells { hidden, first, count } = line else {
+                continue;
+            };
+            let list: Vec<&TrayCellShown> = entries.iter().filter(|(in_hidden, _)| *in_hidden == hidden).map(|(_, cell)| *cell).collect();
+            for slot in 0..count {
+                if let Some(entry) = list.get(first + slot) {
+                    let rect = cell(slot, top);
+                    cells.push((entry.id, shifted(rect, origin)));
+                }
+            }
+        }
+        cells
+    }
+
+    fn foot(&self) -> LogicalRect {
+        shifted(foot_link(view_height(&self.lines(), self.first_line)), self.origin())
+    }
+
+    fn target_at(&self, position: LogicalPoint) -> Option<Target> {
+        if let Some((id, _)) = self.cells_in_view().into_iter().find(|(_, rect)| rect.contains(position)) {
+            return Some(Target::Icon(id));
+        }
+        self.foot().contains(position).then_some(Target::Foot)
+    }
+}
+
+/// A rect moved by `origin`.
+fn shifted(rect: LogicalRect, origin: LogicalPoint) -> LogicalRect {
+    LogicalRect { left: rect.left + origin.x, top: rect.top + origin.y, right: rect.right + origin.x, bottom: rect.bottom + origin.y }
+}

@@ -5,8 +5,11 @@
 //! person keeps it. Every change to the settings is weighed here before it
 //! applies: against the file it would leave, with the screens matched again
 //! against that file, and while a change waits to be kept, against the file
-//! with that change walked back. Pure: the screens, their taskbars and
-//! whether a hotkey is held come in.
+//! with that change walked back. While Hexway replaces the Windows taskbar,
+//! a change that takes the tray, quick settings, the clock or the bell off
+//! the last bar the pointer can reach that shows them all is refused: unlike
+//! Start, nothing about it needs trying. Pure: the screens, their taskbars,
+//! whether a hotkey is held and whether Hexway replaces the taskbar come in.
 
 // -- Crate Imports --
 use super::super::live_settings::screen_facts;
@@ -15,7 +18,7 @@ use super::settings_screens::screen_box;
 use crate::config::{
     Applied, BarContext, ConfigFile, DockEdge, EffectiveSettings, NetFacts, ScreenBox,
     SettingsStore,
-    Step, StepDirection, StoreOperation, plan_step, resolve_with, start_reach,
+    Step, StepDirection, StoreOperation, plan_step, resolve_with, start_reach, status_reachable,
 };
 
 pub(in crate::app::state) use crate::config::StartReach;
@@ -32,6 +35,10 @@ pub(in crate::app::state) enum Verdict {
     /// A change waits to be kept, and this one would leave Start out of
     /// reach even with that change walked back.
     RefuseUntilKept,
+    /// Hexway replaces the Windows taskbar, and the change would leave no bar
+    /// the pointer can reach with the tray, quick settings, the clock and the
+    /// bell.
+    RefuseStatus,
 }
 
 /// The change on trial: its step, by the id it keeps through undo and redo,
@@ -51,6 +58,8 @@ pub(in crate::app::state) struct ReachModel<'a> {
     pub(in crate::app::state) taskbar_edges: &'a [Vec<DockEdge>],
     /// Whether a Start hotkey is registered now.
     pub(in crate::app::state) hotkey_held: bool,
+    /// Hexway replaces the Windows taskbar.
+    pub(in crate::app::state) status_net: bool,
 }
 
 impl ReachModel<'_> {
@@ -75,8 +84,17 @@ impl ReachModel<'_> {
             screens: &boxes,
             taskbar_edges: self.taskbar_edges,
             hotkey_held: self.hotkey_held,
+            status_net: self.status_net,
         };
         start_reach(&effective.screen_bars, effective.start_hotkey, &facts)
+    }
+
+    /// Whether a bar the pointer can reach shows every status module with
+    /// `store` in effect, net aside.
+    pub(in crate::app::state) fn status_shown(&self, store: &SettingsStore) -> bool {
+        let effective = self.effective(store);
+        let boxes: Vec<ScreenBox> = self.screens.iter().map(screen_box).collect();
+        status_reachable(&effective.screen_bars, &boxes, self.taskbar_edges)
     }
 
     /// What becomes of `operations` made on `store`, applying them first: the
@@ -109,6 +127,9 @@ impl ReachModel<'_> {
         // No trial may end with no way to Start: keeping it would keep that.
         if after == StartReach::Nowhere && before != StartReach::Nowhere {
             return Verdict::RefuseNowhere;
+        }
+        if self.status_net && self.status_shown(store) && !self.status_shown(applied.store()) {
+            return Verdict::RefuseStatus;
         }
         if let Some(walk_back) = walk_back {
             let settled = store.with_operations(walk_back).and_then(|(settled, _)| {

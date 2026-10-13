@@ -93,6 +93,10 @@ pub enum PanelAction {
     OpenWindowsPage(WindowsPage),
     /// Close, and switch to the session's player.
     GoToPlayer(u64),
+    /// Close, and hand the tray icon `id` the gesture.
+    TrayGesture { id: u64, gesture: crate::tray::TrayGesture },
+    /// Close, and open the tray's settings.
+    OpenTraySettings,
 }
 
 /// The result of one input.

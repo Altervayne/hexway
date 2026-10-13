@@ -41,9 +41,12 @@ mod screens;
 mod section_class;
 mod settings;
 mod settings_reload;
+mod shell_lock;
+mod shell_restore;
 mod start;
 mod state_file;
 mod status;
+mod tray;
 mod trust;
 mod values;
 mod windows;
@@ -83,7 +86,7 @@ pub use look::{
 };
 pub use resolve::{
     BarContext, EffectiveBar, EffectiveLook, EffectiveSettings, NetFacts, Resolved, ScreenFacts,
-    StartNet, StartReach, kept_bar_message, profile_lineup, resolve_with, start_reach,
+    StartNet, StartReach, kept_bar_message, profile_lineup, resolve_with, start_reach, status_reachable,
 };
 pub use resolve::{ClampedSeed, ThemeGround, ThemeRules};
 #[cfg(test)]
@@ -130,13 +133,15 @@ pub use bundle::{export_bundle, image_record, import_bundle, save_bundle};
 pub use handover::{BEFORE_HANDOVER, HandoverRefusal, dated_name, numbered_name};
 pub use handover::{left_behind, plan_handover, same_settings, same_start};
 pub use state_file::{
-    FOCUS_LENGTHS, NOTICE_NEW_SCREEN, QuietRecord, QuietUntil, StateFile, default_state_path, load_state, save_dismissed,
-    save_quiet,
+    FOCUS_LENGTHS, NOTICE_NEW_SCREEN, QuietRecord, QuietUntil, StateFile, default_state_path,
+    installation_of, load_state, save_dismissed, save_quiet, save_shell_kept, save_shell_off,
 };
+pub use shell_restore::{Hold, LastEnd, RecordRead, RecordWriteError, RestoreFile, RestoreRecord, SetAside, default_restore_path};
 pub use status::{
     CALENDAR_FILE_SLOTS, CalendarPath, MOST_HIDDEN_PLAYERS, MediaLinger, StatusIcon, StatusIcons, WORLD_CLOCK_SLOTS,
     WorldClock, calendar_file_name, calendar_paths, hexway_folders,
 };
+pub use tray::{TrayIdentity, TrayPlace, TraySlot, parse_guid, tray_move_operations, tray_record_for};
 pub use trust::{TrustFile, default_trust_path, load_trust, save_trust};
 pub use windows::{
     PinRecord, WindowButtons, WindowExpand, WindowGrouping, WindowScope, pin_to_bar,

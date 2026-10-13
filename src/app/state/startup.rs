@@ -107,6 +107,8 @@ impl AppState {
             watches: Vec::new(),
             settings_app: SettingsApp::default(),
             screens,
+            takeover: Default::default(),
+            tray: Default::default(),
             workers: WorkerSupervisor::new(),
             hotkey: None,
             shell_change: None,
@@ -124,8 +126,10 @@ impl AppState {
         self.read_motion_settings();
         self.listen_to_power();
         self.restore_bluetooth_at_session_end();
+        self.guard_taskbar();
         self.read_presenting();
         self.follow_input_language();
+        self.follow_tray_role();
         self.begin_startup_reveal();
         for index in 0..self.bars.len() {
             self.draw_bar_now(index);

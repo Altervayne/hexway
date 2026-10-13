@@ -101,7 +101,7 @@ pub(super) const fn row(
     }
 }
 
-pub(super) const ON_OFF: Control = Control::Switch;
+pub(in crate::ui) const ON_OFF: Control = Control::Switch;
 pub(super) const STYLES: Control = Control::Segmented(copy::STYLE_CHOICES);
 
 /// The rows of `page`, in order. The Keyboard page's hive rows come from the
@@ -117,6 +117,8 @@ pub(in crate::ui) fn page_rows(page: Page) -> &'static [RowSpec] {
         Page::Hives => HIVES,
         Page::Calendar => super::status_page::CALENDAR,
         Page::QuickSettings => super::status_page::QUICK_SETTINGS,
+        Page::Tray => super::status_page::TRAY,
+        Page::Taskbar => super::taskbar_page::TASKBAR,
         Page::Keyboard => KEYBOARD,
         Page::Setup => SETUP,
         Page::About => ABOUT,

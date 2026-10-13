@@ -27,10 +27,20 @@ pub(crate) enum Refusal {
     Owner,
     /// The owner window belongs to another process than the sender.
     Sender,
+    /// A GUID icon another live process added, or reached with no owner
+    /// window to tell who sends.
+    Binding,
+    /// The program the sender names is not the one its owner window's
+    /// process runs.
+    Program,
+    /// A change or a delete for an icon the tray does not hold.
+    Unknown,
+    /// One process's icons, or every icon, at the cap.
+    Flood,
 }
 
 impl Refusal {
-    const ALL: [Refusal; 8] = [
+    const ALL: [Refusal; 12] = [
         Refusal::Size,
         Refusal::Signature,
         Refusal::Command,
@@ -39,6 +49,10 @@ impl Refusal {
         Refusal::NilGuid,
         Refusal::Owner,
         Refusal::Sender,
+        Refusal::Binding,
+        Refusal::Program,
+        Refusal::Unknown,
+        Refusal::Flood,
     ];
 
     /// The reason as the error stream names it.
@@ -52,6 +66,10 @@ impl Refusal {
             Refusal::NilGuid => "guid",
             Refusal::Owner => "owner",
             Refusal::Sender => "sender",
+            Refusal::Binding => "binding",
+            Refusal::Program => "program",
+            Refusal::Unknown => "unknown icon",
+            Refusal::Flood => "flood",
         }
     }
 
@@ -63,13 +81,24 @@ impl Refusal {
 /// How many messages were refused, by reason: counts only, never an app.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct RefusalTally {
-    counts: [u32; 8],
+    counts: [u32; 12],
 }
 
 impl RefusalTally {
     pub(crate) fn note(&mut self, refusal: Refusal) {
         let count = &mut self.counts[refusal.index()];
         *count = count.saturating_add(1);
+    }
+
+    /// Add `other`'s counts to these.
+    pub(crate) fn absorb(&mut self, other: RefusalTally) {
+        for (count, more) in self.counts.iter_mut().zip(other.counts) {
+            *count = count.saturating_add(more);
+        }
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.counts.iter().all(|count| *count == 0)
     }
 
     pub(crate) fn count(&self, refusal: Refusal) -> u32 {

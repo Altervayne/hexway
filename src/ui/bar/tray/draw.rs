@@ -1,0 +1,122 @@
+//! The tray's cells on the bar. The chevron draws in the secondary text
+//! colour, pointing away from the screen edge, toward it while the overflow
+//! is open, with an accent dot while a hidden icon's balloon waits unread.
+//! An icon cell draws its app's picture as decoded for the bar's screen, one
+//! pixel to one pixel; a picture still on its way leaves the cell empty, and
+//! an icon with no picture that reads shows a hollow hexagon. The bar draws
+//! the plates; a click hands up the cell.
+
+// -- Std Imports --
+use std::cell::RefCell;
+use std::rc::Rc;
+
+// -- Crate Imports --
+use super::cells::{ChevronPoint, chevron_glyph_toward, unread_dot};
+use super::{TRAY_ICON, TrayShown, tray_picture_key};
+use crate::render::{Error as RenderError, Fill, GlyphFinish, LogicalRect, RenderContext, Shape, ShapeAxis};
+use crate::ui::bar::WidgetFrame;
+use crate::ui::controls::centred_box;
+use crate::ui::glyphs::glyph_edit::{CHEVRON_LEFT, CHEVRON_RIGHT};
+use crate::ui::glyphs::glyph_tools::{CHEVRON_DOWN, CHEVRON_UP};
+use crate::ui::widget::{Widget, WidgetAction};
+
+/// The hollow hexagon an unreadable picture shows: its box, and how deep
+/// its points are.
+const HEXAGON: (f32, f32) = (14.0, 9.0);
+const HEXAGON_POINT: f32 = 3.0;
+
+/// The "Show hidden icons" chevron.
+pub(in crate::ui) struct TrayChevron {
+    shown: Rc<RefCell<TrayShown>>,
+}
+
+impl TrayChevron {
+    pub(in crate::ui) fn new(shown: Rc<RefCell<TrayShown>>) -> TrayChevron {
+        TrayChevron { shown }
+    }
+}
+
+impl Widget for TrayChevron {
+    fn is_interactive(&self) -> bool {
+        true
+    }
+
+    fn draw(&self, context: &mut RenderContext<'_>, frame: &WidgetFrame<'_>) -> Result<(), RenderError> {
+        let shown = self.shown.borrow();
+        let look = frame.look;
+        let glyph = match chevron_glyph_toward(look.spec.edge, frame.state.open) {
+            ChevronPoint::Up => &CHEVRON_UP,
+            ChevronPoint::Down => &CHEVRON_DOWN,
+            ChevronPoint::Left => &CHEVRON_LEFT,
+            ChevronPoint::Right => &CHEVRON_RIGHT,
+        };
+        let finish = if look.spec.is_console() { GlyphFinish::Square } else { GlyphFinish::Round };
+        let icon = centred_box(frame.bounds, TRAY_ICON);
+        context.stroke_glyph(glyph, icon, look.palette.text_secondary, finish)?;
+        if shown.hidden.iter().any(|cell| cell.unread) {
+            let dot = unread_dot(icon, look.spec.edge, context.dpi_scale().device_pixel());
+            context.fill_shape(&Shape::RoundedRect { bounds: dot, radius: 2.0 }, Fill::Solid(look.palette.accent))?;
+        }
+        Ok(())
+    }
+
+    fn on_click(&self) -> WidgetAction {
+        WidgetAction::OpenTray
+    }
+}
+
+/// One icon on the bar, by its place in the bar's order.
+pub(in crate::ui) struct TrayCell {
+    slot: usize,
+    shown: Rc<RefCell<TrayShown>>,
+}
+
+impl TrayCell {
+    pub(in crate::ui) fn new(slot: usize, shown: Rc<RefCell<TrayShown>>) -> TrayCell {
+        TrayCell { slot, shown }
+    }
+}
+
+impl Widget for TrayCell {
+    fn is_interactive(&self) -> bool {
+        true
+    }
+
+    fn draw(&self, context: &mut RenderContext<'_>, frame: &WidgetFrame<'_>) -> Result<(), RenderError> {
+        let shown = self.shown.borrow();
+        let Some(cell) = shown.on_bar.get(self.slot).filter(|cell| !cell.blank) else {
+            return Ok(());
+        };
+        let look = frame.look;
+        let icon = centred_box(frame.bounds, TRAY_ICON);
+        match cell.picture {
+            Some(serial) => {
+                let pixels = context.dpi_scale().logical_to_physical(TRAY_ICON).max(1) as u32;
+                context.draw_image(tray_picture_key(serial, pixels, shown.ink), frame.bounds, 1.0)?;
+            }
+            None => draw_unreadable(context, icon, look.palette.text_tertiary)?,
+        }
+        if cell.unread {
+            let dot = unread_dot(icon, look.spec.edge, context.dpi_scale().device_pixel());
+            context.fill_shape(&Shape::RoundedRect { bounds: dot, radius: 2.0 }, Fill::Solid(look.palette.accent))?;
+        }
+        Ok(())
+    }
+
+    fn on_click(&self) -> WidgetAction {
+        let shown = self.shown.borrow();
+        shown.on_bar.get(self.slot).map_or(WidgetAction::None, |cell| WidgetAction::TrayIcon(cell.id))
+    }
+}
+
+/// The hollow hexagon of a picture that never read, centred in `icon`.
+pub(in crate::ui) fn draw_unreadable(
+    context: &mut RenderContext<'_>,
+    icon: LogicalRect,
+    ink: crate::render::Color,
+) -> Result<(), RenderError> {
+    let (width, height) = HEXAGON;
+    let (x, y) = ((icon.left + icon.right) / 2.0, (icon.top + icon.bottom) / 2.0);
+    let bounds = LogicalRect { left: x - width / 2.0, top: y - height / 2.0, right: x + width / 2.0, bottom: y + height / 2.0 };
+    context.outline_shape(&Shape::Hexagon { bounds, point_depth: HEXAGON_POINT, axis: ShapeAxis::Horizontal }, ink)
+}

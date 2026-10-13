@@ -240,6 +240,7 @@ pub(super) const ABOUT: &[RowSpec] = &[
         None,
         Control::Button(copy::WINDOWS_TASKBAR_BUTTON),
     ),
+    super::taskbar_page::TASKBAR_PAGE,
     row(
         RowId::Quit,
         copy::QUIT,

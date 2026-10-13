@@ -243,6 +243,7 @@ fn island_part(layout: &BarLayout, container: usize) -> BarLayout {
     };
     BarLayout {
         media_fit: layout.media_fit,
+        tray_fold: layout.tray_fold,
         progress_line: layout.progress_line.filter(|line| inside(line.left, line.top)),
         containers: vec![island],
         separators: layout

@@ -1,0 +1,26 @@
+//! Replacing the Windows taskbar, apart from the app state that runs it:
+//! taking its place and every way it comes back, as ordered steps over
+//! hands a test can fake; the one owner of the hold, which gives the
+//! taskbar back however Hexway ends; what a start does about a hold nobody
+//! gave back; the trial and the cap on hiding it again; and the windowless
+//! `--restore-shell`.
+
+// Submodules.
+mod band_follow;
+mod commands;
+mod process_hands;
+mod recovery;
+mod restore_guard;
+mod trial;
+mod way_back;
+#[cfg(test)]
+mod way_back_tests;
+
+pub(in crate::app) use band_follow::{BandFollow, BandStep};
+pub use commands::{LaunchMode, launch_mode, restore_shell};
+pub(in crate::app) use commands::this_installation;
+pub(in crate::app) use process_hands::unix_now;
+pub(in crate::app) use recovery::{Settled, may_take, may_take_by_itself, settle};
+pub(in crate::app) use restore_guard::{HELD, Held, RestoreGuard, restore_held, restore_on_panic};
+pub(in crate::app) use trial::{RehideStep, RehideWatch, TakeoverPhase, TrialStep};
+pub(in crate::app) use way_back::{GiveBack, ShellHands, WayBack, give_back, original_of, take_over};

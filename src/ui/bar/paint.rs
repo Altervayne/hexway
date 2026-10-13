@@ -6,7 +6,7 @@
 //! the base draws nothing and each island's layer draws its part.
 
 // -- Crate Imports --
-use super::layout::{BarLayout, LayoutModule, PlacedElement, Zone, lay_out_zones};
+use super::layout::{BarLayout, LayoutModule, PlacedElement, TrayFit, Zone, lay_out_zones};
 use super::spec::Orientation;
 use super::spec::{BarLook, ModuleKind, WidgetFrame};
 use super::window_list::{ButtonContent, OVERFLOW_KEY, WindowListInput, draw_window_button};
@@ -78,11 +78,16 @@ impl Bar {
     ) -> Result<(), RenderError> {
         let bar_size = context.bar_size();
         let zones = [Zone::Start, Zone::Center, Zone::End].map(|zone| self.modules_for(zone));
+        let tray = {
+            let shown = self.status.tray.borrow();
+            TrayFit { icons: shown.on_bar.len(), hidden: !shown.hidden.is_empty() }
+        };
         let layout = lay_out_zones(
             &self.spec,
             bar_size,
             [&zones[0], &zones[1], &zones[2]],
             &self.window_list_input(),
+            tray,
         );
         if !self.islands_layered() {
             self.paint_layout(context, palette, &layout)?;

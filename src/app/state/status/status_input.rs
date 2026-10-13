@@ -20,6 +20,10 @@ impl AppState {
             x: scale.physical_to_logical(position.x),
             y: scale.physical_to_logical(position.y),
         };
+        if let Some(outcome) = self.tray_face_mouse(event, &local) {
+            self.act_on_panel_outcome(outcome);
+            return;
+        }
         let pointer = match event {
             MouseEvent::Moved { position } => PanelPointer::Moved(local(position)),
             MouseEvent::Exited | MouseEvent::CaptureLost => PanelPointer::Exited,
@@ -48,6 +52,10 @@ impl AppState {
 
     /// A key reached the status window.
     pub(in crate::app::state) fn on_status_key(&mut self, event: KeyEvent) {
+        if let Some(outcome) = self.tray_face_key(event) {
+            self.act_on_panel_outcome(outcome);
+            return;
+        }
         let KeyEvent::Pressed { key, modifiers, .. } = event else {
             return;
         };

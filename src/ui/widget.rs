@@ -53,6 +53,10 @@ pub enum WidgetAction {
     OpenNotifications,
     /// Open Windows' settings page for what an indicator shows.
     OpenPrivacy(IndicatorKind),
+    /// Open the tray's hidden icons, from the chevron.
+    OpenTray,
+    /// A left click on a tray icon, by its id.
+    TrayIcon(u64),
 }
 
 // ################
@@ -93,6 +97,8 @@ pub enum QuickAction {
     RecycleBin,
     /// Windows' Run dialog.
     RunDialog,
+    /// The tray's icons, in a panel that takes the keyboard.
+    TrayIcons,
 }
 
 // ##########

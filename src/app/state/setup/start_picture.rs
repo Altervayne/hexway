@@ -39,6 +39,7 @@ impl AppState {
     /// the picture the frame placed are asked for.
     pub(in crate::app::state) fn follow_bar_pictures(&mut self, index: usize) {
         self.request_bar_images(index);
+        self.follow_tray_drawn(index);
         let picture = StartPicture::of(&self.settings.effective.look.start_button);
         let Some(bar_instance) = self.bars.get(index) else {
             return;

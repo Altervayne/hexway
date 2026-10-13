@@ -31,6 +31,10 @@ pub(super) struct PlanContext<'plan> {
     /// The room the window list keeps for one button and its "+N" tile;
     /// zero when it has nothing to show.
     pub(super) floor: f32,
+    /// How many tray icons fold behind the chevron, and whether any is
+    /// hidden: the chevron shows for either.
+    pub(super) tray_fold: usize,
+    pub(super) tray_hidden: bool,
 }
 
 impl PlanContext<'_> {
@@ -87,6 +91,8 @@ impl Plan {
             compact,
             drop_telemetry,
             drop_world,
+            tray_fold,
+            tray_hidden,
             ..
         } = *context;
         let mut plan = Plan {
@@ -104,6 +110,11 @@ impl Plan {
                 .filter(|(_, module)| footprint(module.kind, spec, compact).is_some())
                 .filter(|(_, module)| !(drop_telemetry && module.kind == ModuleKind::Telemetry))
                 .filter(|(_, module)| !(drop_world && matches!(module.kind, ModuleKind::WorldClocks(_))))
+                .filter(|(_, module)| match module.kind {
+                    ModuleKind::TrayIcon(slot) => usize::from(slot) >= tray_fold,
+                    ModuleKind::TrayChevron => tray_hidden || tray_fold > 0,
+                    _ => true,
+                })
                 .map(|(index, module)| Item {
                     path: WidgetPath {
                         zone,
@@ -249,9 +260,10 @@ impl Plan {
     }
 }
 
-/// Whether `item` is one of Hexway's indicator cells.
+/// Whether `item` is a cell of the tray group: the chevron, a tray icon, or
+/// one of Hexway's indicators.
 fn is_cell(item: &Item) -> bool {
-    matches!(item.module.kind, ModuleKind::Indicator(_))
+    matches!(item.module.kind, ModuleKind::Indicator(_) | ModuleKind::TrayChevron | ModuleKind::TrayIcon(_))
 }
 
 /// The gaps between neighbouring cells of `group`, `gap` each.
@@ -260,13 +272,13 @@ fn inner_gaps(group: &[Item], gap: f32) -> f32 {
 }
 
 /// The End zone's groups, in the zone's order: telemetry makes a group,
-/// Hexway's indicators the tray's, the system modules (quick settings, the
+/// the tray's cells and Hexway's indicators the tray's, the system modules (quick settings, the
 /// clock, the Notifications element) another, and neighbours of one group
 /// share it.
 fn end_groups(items: Vec<Item>) -> Vec<Vec<Item>> {
     let group_of = |kind: ModuleKind| match kind {
         ModuleKind::Telemetry => 0,
-        ModuleKind::Indicator(_) => 1,
+        ModuleKind::Indicator(_) | ModuleKind::TrayChevron | ModuleKind::TrayIcon(_) => 1,
         _ => 2,
     };
     let mut groups: Vec<Vec<Item>> = Vec::new();

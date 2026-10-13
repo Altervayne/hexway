@@ -50,6 +50,12 @@ impl AppState {
                 eprintln!("hexway: showing the bar on display {number} so Start stays reachable");
                 Phrase::new(copy::NET_SHOWED).with("number", number.to_string())
             }
+            StartNet::ShowedStatus(index) => {
+                let device = self.settings.screens.get(index).map(|screen| screen.monitor.device_name.clone()).unwrap_or_default();
+                let number = screen_number(&device, index + 1);
+                eprintln!("hexway: showing the bar on display {number} so the tray, quick settings and the clock stay reachable");
+                Phrase::new(copy::NET_STATUS_SHOWED).with("number", number.to_string())
+            }
             StartNet::HotkeyOnly => {
                 if self.screens.guard.is_some() || self.screens.reach_accepted {
                     return;
@@ -94,6 +100,7 @@ impl AppState {
             main: self.main_screen.as_ref(),
             taskbar_edges: &taskbars,
             hotkey_held: self.hotkey.is_some(),
+            status_net: self.settings.status_net,
         };
         let walk_back = self
             .screens
@@ -167,6 +174,7 @@ impl AppState {
         let reason = match verdict {
             Verdict::RefuseUntilKept => copy::KEEP_FIRST,
             Verdict::RefuseNowhere => copy::START_UNREACHABLE,
+            Verdict::RefuseStatus => copy::STATUS_NET_REFUSED,
             Verdict::Guard | Verdict::Apply => copy::GUARD_IMPOSSIBLE,
         };
         self.announce_in_settings(Phrase::new(reason), None);

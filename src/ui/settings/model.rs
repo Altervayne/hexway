@@ -95,6 +95,9 @@ pub struct ScreenLine {
     pub taskbar_edges: Vec<DockEdge>,
     /// Its bar was asked to pop out and another app's bar holds the edge.
     pub pop_out_refused: bool,
+    /// Hexway hides the Windows taskbar, which still keeps its edges' hiding
+    /// places: a bar on one of `taskbar_edges` stays visible for that.
+    pub pop_out_kept_by_taskbar: bool,
     /// Its bar shows, however its settings say, so Start stays reachable.
     pub net_shown: bool,
 }
@@ -181,6 +184,8 @@ pub struct SettingsModel {
     pub import_preview: Option<ImportPreview>,
     /// The calendar files' states and the world clocks' zones.
     pub calendar: super::status_page::CalendarModel,
+    /// Where replacing the Windows taskbar stands.
+    pub taskbar: super::taskbar_page::TaskbarFacts,
 }
 
 /// An export before its Save dialog: each part with whether the file takes

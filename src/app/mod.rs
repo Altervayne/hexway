@@ -19,12 +19,14 @@ mod settings_watch;
 mod settings_writer;
 mod state;
 mod status;
+mod takeover;
 mod theme_choice;
 mod windows;
 mod workers;
 
 // Re-exported for `main` to build and run.
 pub use state::{AppState, StartupSettings};
+pub use takeover::{LaunchMode, launch_mode, restore_shell};
 
 // -- Crate Imports --
 use workers::WorkerSpawnError;

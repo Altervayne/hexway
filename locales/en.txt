@@ -3149,3 +3149,165 @@ open_windows_settings = Open Windows settings
 [settings.hotkey]
 # {chord}: the shortcut pressed.
 held_by_quiet = {chord} already turns quiet mode on and off.
+
+[shell]
+# The tray's chevron's card. Clicking the chevron shows the hidden icons.
+tray_chevron = Show hidden icons
+# The chevron's card while hidden icons' messages wait unread. {count}: how
+# many, 1 or more.
+tray_chevron_unread[one] = Show hidden icons, {count} new message
+tray_chevron_unread[other] = Show hidden icons, {count} new messages
+# Under a tray icon's own words when its app runs as administrator and a
+# click could not reach it.
+tray_elevated = Runs as administrator: open it from its own window
+# A tray icon whose picture could not be read. {name}: the first line of the
+# app's own words for its icon.
+tray_unreadable = {name}: its icon could not be read
+tray_unreadable_unnamed = An app's icon could not be read
+# Hexway's own menu for a tray icon, opened by Shift+right-click.
+tray_show_on_bar = Show on the bar
+tray_move_hidden = Move to hidden icons
+tray_settings = Tray settings...
+# The hidden icons' panel: its link to the tray's settings, and what it says
+# with every icon on the bar.
+tray_settings_short = Tray settings...
+tray_no_hidden = No hidden icons
+# The hidden icons' panel opened from the keyboard: its two sections, the
+# hint of its search, and what it says with nothing to show.
+tray_on_the_bar = On the bar
+tray_hidden_icons = Hidden icons
+tray_filter_hint = Type to find an icon
+# {query}: what was typed to find an icon.
+tray_no_match = No icon matches "{query}"
+tray_no_icons = No tray icons yet
+# The line after a move. {app}: the first line of the app's own words for
+# its icon.
+tray_moved_bar = Moved to the bar: {app}
+# {app}: the first line of the app's own words for its icon.
+tray_moved_hidden = Moved to hidden icons: {app}
+
+[action]
+# Start's result that opens the tray's icons in a panel the keyboard can use.
+tray_icons = Tray icons
+
+[settings.page]
+tray = Tray
+
+[settings.group]
+tray = Tray
+tray_back = Bar
+
+[settings.row]
+tray_page.label = Tray
+tray_page.help = Other apps' icons, while Hexway replaces the Windows taskbar: which show on the bar and which stay under the arrow.
+tray_page.keywords = tray systray notification area icons hidden overflow chevron arrow
+tray_back.label = Back to Bar
+tray_back.help = The window list, the clock and the order of the bar's end.
+tray_back.keywords = bar back
+tray_icons.label = Icons on the bar
+tray_icons.help = Hidden icons stay one click away under the arrow.
+tray_icons.keywords = tray icons hidden show bar move notification area
+screen_module.tray = Tray
+
+[settings.button]
+tray_page = Tray...
+
+[settings.step]
+tray_moved = Tray icon moved
+
+[settings.setup_file]
+class_tray_icons = tray icon places
+# {count}: how many tray icon places the file brings.
+tray_icons[one] = {count} tray icon place
+tray_icons[other] = {count} tray icon places
+
+[taskbar]
+# The trial after Replace now, on the chip by the main bar and on the Windows
+# taskbar page. {seconds}: the seconds left before the Windows taskbar comes back.
+trial = Keep Hexway as your taskbar? The Windows taskbar comes back in {seconds} s.
+# The same after a Windows feature update. {seconds}: the seconds left.
+update_trial = Windows was updated. Keep Hexway as your taskbar? The Windows taskbar comes back in {seconds} s.
+keep = Keep
+bring_back = Bring it back
+kept = Hexway is your taskbar. To bring back the Windows taskbar, turn this off or quit Hexway.
+back = The Windows taskbar is back.
+# What changes, said before Replace now, one sentence each.
+change_hidden = The Windows taskbar is hidden on every screen only while Hexway runs. When Hexway quits, or when Hexway's own code fails, it comes back.
+change_ended = If Hexway is ended from Task Manager, crashes hard or stops responding, it comes back on Hexway's next start, or turn off "Automatically hide the taskbar" in Windows Settings, or run explorer.exe from Task Manager.
+change_auto_hide = While Hexway runs, Windows' "Automatically hide the taskbar" is on. Hexway puts it back as it was when it stops.
+change_tray = Tray icons move to Hexway's bar.
+change_start = Windows' Start, search and notifications stay, and the Windows key still opens Windows' Start.
+change_missing = Not on Hexway's bar: Widgets, Task view and the search box. Their shortcuts still work. To safely remove hardware, right-click the drive in File Explorer, then Eject.
+# What must be on the main bar before Replace now.
+checklist = Start, the tray, quick settings, the clock and the bell are on your Main bar.
+checklist_ready = Ready.
+checklist_missing = Some are missing, so Replace now waits.
+add_them = Add them
+replace_now = Replace now
+not_now = Not now
+way_back = To bring back the Windows taskbar, turn this off or quit Hexway. If Hexway is ended from Task Manager, crashes hard or stops responding, it comes back when Hexway starts again; until then, or if it ever does not, turn off "Automatically hide the taskbar" in Windows Settings, run explorer.exe from Task Manager, or sign out and in again.
+# Get started's first line while Hexway replaces the Windows taskbar.
+welcome = Hexway replaces the Windows taskbar while it runs
+# The run chip's lines and buttons.
+crash = Hexway stopped unexpectedly, so the Windows taskbar came back.
+hide_again = Hide it again
+could_not_hide = The Windows taskbar could not be hidden, so Hexway runs beside it.
+try_again = Try again
+keeps_coming_back = The Windows taskbar keeps coming back, so Hexway stopped hiding it.
+failed = Part of Hexway stopped working, so the Windows taskbar came back.
+not_put_back = The Windows taskbar is back, but its auto-hide could not be put back as it was. Change it in Windows' taskbar settings.
+unreadable = Hexway could not read its note about the Windows taskbar, so it showed it and changed nothing else. If it still hides, turn off "Automatically hide the taskbar" in Windows' taskbar settings.
+# Why a change was not made, and what the net did, while Hexway replaces the
+# Windows taskbar.
+status_net = Hexway keeps the tray, quick settings and the clock on one bar while it replaces the Windows taskbar.
+# {number}: the number of the screen whose bar shows.
+net_showed = Showing the bar on Display {number} so the tray, quick settings and the clock stay reachable.
+
+[settings.page]
+taskbar = Windows taskbar
+
+[settings.group]
+taskbar = Windows taskbar
+taskbar_way_back = The way back
+taskbar_back = About
+
+[settings.row]
+taskbar_page.label = Replace the Windows taskbar
+taskbar_page.help = Hexway's bar and tray in its place, only while Hexway runs.
+taskbar_page.keywords = replace windows taskbar hide takeover shell tray
+taskbar_back.label = Back to About
+taskbar_back.help = Language, folders, starting with Windows and quitting.
+taskbar_back.keywords = about back
+replace_taskbar.label = Replace the Windows taskbar
+replace_taskbar.help = Hexway runs beside it and changes nothing in Windows.
+replace_taskbar.keywords = replace windows taskbar hide takeover shell auto-hide
+replace_taskbar.flow = Nothing changes yet. Read what changes below, then Replace now.
+replace_taskbar.unavailable = Hexway cannot keep its note about the Windows taskbar on this PC, so it runs beside it.
+# {line}: the config.ini line that locks the takeover off.
+replace_taskbar.locked = Set in config.ini: {line}. Hexway runs beside the Windows taskbar on this PC.
+taskbar_changes.label = What changes
+taskbar_changes.keywords = changes hidden tray start auto-hide task manager explorer
+taskbar_checklist.keywords = checklist start tray quick settings clock main bar
+replace_now.label = Hide the Windows taskbar now
+replace_now.help = It hides at once. Keep it within 15 s, or it comes back.
+replace_now.keywords = replace now hide
+not_now.label = Not now
+not_now.help = Nothing changes.
+not_now.keywords = not now cancel
+keep_taskbar.label = Keep Hexway as your taskbar
+keep_taskbar.help = Hexway hides the Windows taskbar again each time it starts on this PC.
+keep_taskbar.keywords = keep
+bring_taskbar_back.label = Bring back the Windows taskbar
+bring_taskbar_back.help = It comes back at once.
+bring_taskbar_back.keywords = bring back windows taskbar
+taskbar_way_back.label = Getting the Windows taskbar back
+taskbar_way_back.keywords = way back quit crash task manager explorer sign out auto-hide
+taskbar_windows.label = Windows' taskbar settings
+taskbar_windows.help = "Automatically hide the taskbar" is there.
+taskbar_windows.keywords = windows taskbar settings auto-hide automatically hide
+
+[settings.button]
+taskbar_page = Windows taskbar...
+
+[settings.screen]
+pop_out_taskbar_slot = Windows keeps this edge's hiding place for its own hidden taskbar, so Hexway's bar stays visible here.

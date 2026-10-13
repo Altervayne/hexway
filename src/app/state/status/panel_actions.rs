@@ -57,6 +57,8 @@ impl AppState {
                 let page = windows_page(page);
                 self.request_launch(page, LaunchRequest::open(page));
             }
+            PanelAction::TrayGesture { id, gesture } => self.on_tray_face_gesture(id, gesture),
+            PanelAction::OpenTraySettings => self.open_tray_settings(),
         }
     }
 

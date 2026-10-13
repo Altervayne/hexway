@@ -153,6 +153,7 @@ impl AppState {
                     .map(reset_operation)
                     .chain(bars)
                     .collect();
+                self.bring_taskbar_back(crate::app::takeover::WayBack::ResetAll);
                 let label = Phrase::new(copy::STEP_RESET_ALL);
                 self.commit_settings_change(label, operations, None, Some(BackupPin::BeforeReset));
             }

@@ -24,6 +24,7 @@ use crate::config::DockEdge;
 use super::Error;
 use super::appbar_autohide::{release_auto_hide, set_auto_hide};
 use super::fullscreen::{follow_fullscreen, note_fullscreen};
+use super::message_loop::with_current_handler;
 use super::system_event::{SystemEvent, note_system_event};
 use super::window::WindowHandle;
 use super::appbar_negotiation::{
@@ -205,6 +206,8 @@ pub(super) fn handle_appbar_callback(window: HWND, wparam: WPARAM, lparam: LPARA
     }
     match wparam.0 as u32 {
         ABN_POSCHANGED => {
+            note_system_event(SystemEvent::AppbarLayout);
+            with_current_handler(|_| {});
             if state.appbar_reassert_pending
                 || !state.appbar_reassert_budget.try_spend(Instant::now())
             {

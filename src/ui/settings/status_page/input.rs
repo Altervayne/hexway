@@ -23,7 +23,8 @@ impl SettingsView {
         let page = match target {
             Target::Button(RowId::CalendarPage) => Some(Page::Calendar),
             Target::Button(RowId::QuickSettingsPage) => Some(Page::QuickSettings),
-            Target::Button(RowId::CalendarBack | RowId::QuickSettingsBack) => Some(Page::Bar),
+            Target::Button(RowId::TrayPage) => Some(Page::Tray),
+            Target::Button(RowId::CalendarBack | RowId::QuickSettingsBack | RowId::TrayBack) => Some(Page::Bar),
             _ => None,
         };
         if let Some(page) = page {
@@ -79,6 +80,10 @@ impl SettingsView {
             }
             RowId::OnTheBar => self.on_the_bar(line, action),
             RowId::HiddenPlayers => self.show_player_again(line),
+            RowId::TrayIcons => match self.model.calendar.tray.get(line) {
+                Some(icon) => act(SettingsAction::MoveTrayIcon { id: icon.id, to_bar: !icon.on_bar }),
+                None => SettingsOutcome::unchanged(),
+            },
             _ => return None,
         })
     }

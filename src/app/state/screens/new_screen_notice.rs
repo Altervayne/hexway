@@ -92,7 +92,10 @@ impl AppState {
         window: WindowHandle,
         event: MouseEvent,
     ) -> bool {
-        if self.on_guard_chip_mouse(window, event) || self.on_move_bar_chip_mouse(window, event) {
+        if self.on_guard_chip_mouse(window, event)
+            || self.on_move_bar_chip_mouse(window, event)
+            || self.on_takeover_chip_mouse(window, event)
+        {
             return true;
         }
         let Some(notice) = self
@@ -127,7 +130,7 @@ impl AppState {
     /// Draw a notice again where it is, if `window` is one. Returns whether
     /// it was.
     pub(in crate::app::state) fn redraw_notice(&mut self, window: WindowHandle) -> bool {
-        if self.redraw_guard_chip(window) || self.redraw_move_bar_chip(window) {
+        if self.redraw_guard_chip(window) || self.redraw_move_bar_chip(window) || self.redraw_takeover_chip(window) {
             return true;
         }
         let Some(notice) = self

@@ -116,7 +116,7 @@ impl AppState {
                 let _ = host.start_interval_timer(HOVER_CARD_TIMER, wait);
             }
         }
-        if let Some(owner) = step.show {
+        if let Some(owner) = step.show.filter(|owner| !self.tray_popup_instead(owner.1)) {
             let rect = self.bar_for(owner.0).and_then(|instance| instance.bar.hovered_card());
             match rect.filter(|(target, _)| *target == owner.1) {
                 Some((_, rect)) => {
@@ -223,6 +223,7 @@ impl AppState {
     /// The card goes: it fades, then its window hides.
     pub(in crate::app::state) fn hide_hover_card(&mut self) {
         self.status.card.showing = None;
+        self.close_tray_popup();
         let motion = self.motion_scale;
         let Some(card) = self.status.card.window.as_mut().filter(|card| card.shown) else {
             return;

@@ -154,7 +154,7 @@ impl AppState {
         let none = ConfigFile::default();
         let hotkey_held = self.start_hotkey_held();
         let main = self.main_screen.as_ref();
-        let resolved = resolve_live(&none, &after, &self.settings.screens, main, hotkey_held);
+        let resolved = resolve_live(&none, &after, &self.settings.screens, main, (hotkey_held, self.settings.status_net));
         let launchers = &self.settings.config_file.launcher.entries;
         let left: Vec<_> = launchers
             .iter()
