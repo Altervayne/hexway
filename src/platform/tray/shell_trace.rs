@@ -1,0 +1,150 @@
+//! The shell trace, on only while `HEXWAY_TRACE_SHELL=1`: one stderr line
+//! for each message the tray windows receive that the tray does not handle,
+//! and for each registered message a bar receives and leaves to the default.
+//! A known copy kind is said once. It reads and writes nothing but stderr
+//! and never changes how a message is answered. The tray thread and the UI
+//! thread share one limiter, so the trace stays within 50 lines a second
+//! across both.
+
+// -- Std Imports --
+use std::io::Write;
+use std::sync::{Mutex, MutexGuard, OnceLock};
+use std::time::Instant;
+
+// -- Windows Imports --
+use windows::Win32::Foundation::{LPARAM, WPARAM};
+use windows::Win32::System::DataExchange::{COPYDATASTRUCT, GetClipboardFormatNameW};
+
+// -- Crate Imports --
+use super::trace_lines::{
+    CopyHeader, SHOWN_BYTES, TraceLimiter, TraceWindow, TracedMessage, held_back_line, is_registered_message,
+    known_kind_line, message_line,
+};
+use crate::tray::payload_kind;
+
+/// The environment variable that turns the trace on.
+const TRACE_VARIABLE: &str = "HEXWAY_TRACE_SHELL";
+/// The longest registered name read; atom names stop at 255 characters.
+const LONGEST_NAME: usize = 256;
+
+static ENABLED: OnceLock<bool> = OnceLock::new();
+static TRACE: OnceLock<Mutex<TraceState>> = OnceLock::new();
+
+struct TraceState {
+    origin: Instant,
+    limiter: TraceLimiter,
+    /// The known copy kinds already said, per window.
+    said_kinds: Vec<(TraceWindow, usize)>,
+}
+
+/// Whether the trace is on, read once.
+fn shell_trace_enabled() -> bool {
+    *ENABLED.get_or_init(|| std::env::var_os(TRACE_VARIABLE).is_some_and(|value| value == "1"))
+}
+
+/// Trace a message a tray window leaves to the default.
+pub(super) fn trace_tray_message(window: TraceWindow, message: u32, wparam: WPARAM, lparam: LPARAM) {
+    if shell_trace_enabled() {
+        write_message(window, message, wparam, lparam, None);
+    }
+}
+
+/// Trace a registered message a window leaves to the default, when
+/// `is_bar` says it is a bar; asked only while the trace is on.
+pub(in crate::platform) fn trace_bar_message(
+    is_bar: impl FnOnce() -> bool,
+    message: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) {
+    if shell_trace_enabled() && is_registered_message(message) && is_bar() {
+        write_message(TraceWindow::Bar, message, wparam, lparam, None);
+    }
+}
+
+/// Trace a `WM_COPYDATA` a tray window received. A kind the tray window
+/// handles is said the first time only; any other copy is said every time,
+/// with its header and first bytes.
+pub(super) fn trace_tray_copy(window: TraceWindow, message: u32, wparam: WPARAM, lparam: LPARAM) {
+    if !shell_trace_enabled() {
+        return;
+    }
+    let Some(copy) = copy_header(lparam) else {
+        write_message(window, message, wparam, lparam, None);
+        return;
+    };
+    if window != TraceWindow::Tray || payload_kind(copy.kind).is_none() {
+        write_message(window, message, wparam, lparam, Some(&copy));
+        return;
+    }
+    let Some(mut state) = trace_state() else {
+        return;
+    };
+    if state.said_kinds.contains(&(window, copy.kind)) {
+        return;
+    }
+    state.said_kinds.push((window, copy.kind));
+    write_admitted(&mut state, || known_kind_line(window, copy.kind));
+}
+
+fn write_message(window: TraceWindow, message: u32, wparam: WPARAM, lparam: LPARAM, copy: Option<&CopyHeader>) {
+    let Some(mut state) = trace_state() else {
+        return;
+    };
+    write_admitted(&mut state, || {
+        let name = is_registered_message(message).then(|| registered_name(message)).flatten();
+        let name = name.as_deref();
+        message_line(&TracedMessage { window, message, name, wparam: wparam.0, lparam: lparam.0, copy })
+    });
+}
+
+fn trace_state() -> Option<MutexGuard<'static, TraceState>> {
+    let trace = TRACE.get_or_init(|| {
+        Mutex::new(TraceState { origin: Instant::now(), limiter: TraceLimiter::default(), said_kinds: Vec::new() })
+    });
+    trace.lock().ok()
+}
+
+/// Write the line `line` makes when the limiter lets it through, after the
+/// count the last second held back. Written under the lock, so lines from
+/// both threads keep their order; a failed write is dropped.
+fn write_admitted(state: &mut TraceState, line: impl FnOnce() -> String) {
+    let now = state.origin.elapsed().as_millis() as u64;
+    let admission = state.limiter.admit(now);
+    let mut stderr = std::io::stderr().lock();
+    if let Some(count) = admission.held_back {
+        let _ = writeln!(stderr, "{}", held_back_line(count));
+    }
+    if admission.write {
+        let _ = writeln!(stderr, "{}", line());
+    }
+}
+
+/// The name a registered message was registered under, read from the atom
+/// table it shares with clipboard formats.
+fn registered_name(message: u32) -> Option<String> {
+    let mut buffer = [0u16; LONGEST_NAME];
+    // SAFETY: a writable buffer whose length the call is given.
+    let length = unsafe { GetClipboardFormatNameW(message, &mut buffer) };
+    let length = usize::try_from(length).ok().filter(|length| *length > 0)?;
+    Some(String::from_utf16_lossy(&buffer[..length.min(LONGEST_NAME)]))
+}
+
+/// A copy's kind, its length and its first bytes, read without keeping any.
+fn copy_header(lparam: LPARAM) -> Option<CopyHeader> {
+    let data = lparam.0 as *const COPYDATASTRUCT;
+    if data.is_null() {
+        return None;
+    }
+    // SAFETY: the system keeps the structure valid while the message is
+    // handled; it is read here, before the message is answered.
+    let data = unsafe { &*data };
+    let shown = (data.cbData as usize).min(SHOWN_BYTES);
+    let first_bytes = if shown == 0 || data.lpData.is_null() {
+        Vec::new()
+    } else {
+        // SAFETY: at most `cbData` bytes at `lpData`, valid for the message.
+        unsafe { std::slice::from_raw_parts(data.lpData as *const u8, shown) }.to_vec()
+    };
+    Some(CopyHeader { kind: data.dwData, length: data.cbData, first_bytes })
+}

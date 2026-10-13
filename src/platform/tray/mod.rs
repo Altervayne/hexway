@@ -11,7 +11,9 @@
 mod callbacks;
 mod forwarder;
 mod promoted_read;
+mod shell_trace;
 mod shell_trays;
+mod trace_lines;
 mod tray_events;
 mod tray_facts;
 mod tray_thread;
@@ -24,6 +26,7 @@ pub(crate) use callbacks::deliver_tray_gesture;
 /// Windows taskbar back: the shell would ask Hexway's own tray window, which
 /// they hold up, and the answer could not be trusted.
 pub(crate) const TRAY_THREAD_NAMES: [&str; 2] = ["tray", "tray-forward"];
+pub(in crate::platform) use shell_trace::trace_bar_message;
 pub(in crate::platform) use shell_trays::{ExplorerTray, broadcast_taskbar_created};
 pub(crate) use tray_facts::{TrayIconCopy, resolved_program};
 

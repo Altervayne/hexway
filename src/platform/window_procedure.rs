@@ -38,6 +38,7 @@ use super::session_end::run_session_end_action;
 use super::shell_change::release_shell_change;
 use super::single_instance::{is_show_settings, remove_started_mark};
 use super::system_event::{SystemEvent, is_taskbar_created, note_system_event, take_own_taskbar_created};
+use super::tray::trace_bar_message;
 use super::window::{PhysicalSize, TimerId, WindowHandle};
 use super::window_frame::handle_settings_message;
 use super::window_roles::WindowRole;
@@ -270,6 +271,7 @@ pub(super) extern "system" fn window_procedure(
             receive_system_broadcast(window, SystemEvent::ShellRestarted, message, wparam, lparam)
         }
         _ => {
+            trace_bar_message(|| window_role(window) == Some(WindowRole::Bar), message, wparam, lparam);
             // SAFETY: default processing for every unhandled message.
             unsafe { DefWindowProcW(window, message, wparam, lparam) }
         }

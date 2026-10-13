@@ -3,7 +3,8 @@
 //! `WM_COPYDATA` and Explorer's `TaskbarCreated` are let through. Its window
 //! procedure answers the tray's traffic and nothing else: a close sent by
 //! another process never ends it, every other message is the default's, and
-//! a message that panics the tray ends its loop, never the process.
+//! a message that panics the tray ends its loop, never the process. Both
+//! windows tell the shell trace what they leave to the default.
 
 // -- Std Imports --
 use std::sync::OnceLock;
@@ -20,7 +21,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::{PCWSTR, w};
 
 // -- Crate Imports --
+use super::shell_trace::{trace_tray_copy, trace_tray_message};
 use super::shell_trays::TRAY_CLASS;
+use super::trace_lines::TraceWindow;
 use super::tray_events::{explorer_broadcast, take_orders, timer_fired};
 use super::tray_thread::receive_copy;
 use crate::platform::callback_guard::caught;
@@ -101,7 +104,7 @@ fn register_classes() -> Result<(), u32> {
     let instance = module_instance()?;
     for (name, procedure) in [
         (TRAY_CLASS, tray_window_procedure as unsafe extern "system" fn(HWND, u32, WPARAM, LPARAM) -> LRESULT),
-        (NOTIFY_CLASS, default_procedure),
+        (NOTIFY_CLASS, notify_window_procedure),
     ] {
         let class = WNDCLASSEXW {
             cbSize: size_of::<WNDCLASSEXW>() as u32,
@@ -124,7 +127,16 @@ fn module_instance() -> Result<HINSTANCE, u32> {
     Ok(HINSTANCE(module.0))
 }
 
-unsafe extern "system" fn default_procedure(window: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+unsafe extern "system" fn notify_window_procedure(
+    window: HWND,
+    message: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> LRESULT {
+    let _ = caught(|| match message {
+        WM_COPYDATA => trace_tray_copy(TraceWindow::Notify, message, wparam, lparam),
+        _ => trace_tray_message(TraceWindow::Notify, message, wparam, lparam),
+    });
     // SAFETY: the default processing for a window that does nothing itself.
     unsafe { DefWindowProcW(window, message, wparam, lparam) }
 }
@@ -146,10 +158,13 @@ unsafe extern "system" fn tray_window_procedure(
 
 fn answer_message(window: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     match message {
-        WM_COPYDATA => match copied(lparam) {
-            Some((kind, bytes)) => LRESULT(receive_copy(kind, wparam.0, bytes)),
-            None => LRESULT(0),
-        },
+        WM_COPYDATA => {
+            trace_tray_copy(TraceWindow::Tray, message, wparam, lparam);
+            match copied(lparam) {
+                Some((kind, bytes)) => LRESULT(receive_copy(kind, wparam.0, bytes)),
+                None => LRESULT(0),
+            }
+        }
         TRAY_ORDER_MESSAGE => {
             take_orders();
             LRESULT(0)
@@ -163,8 +178,11 @@ fn answer_message(window: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) ->
             explorer_broadcast();
             LRESULT(0)
         }
-        // SAFETY: the default processing for everything the tray leaves.
-        _ => unsafe { DefWindowProcW(window, message, wparam, lparam) },
+        _ => {
+            trace_tray_message(TraceWindow::Tray, message, wparam, lparam);
+            // SAFETY: the default processing for everything the tray leaves.
+            unsafe { DefWindowProcW(window, message, wparam, lparam) }
+        }
     }
 }
 

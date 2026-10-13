@@ -171,9 +171,9 @@ mod tests {
         let store = store_from_text("[keys]\nleave_win_key_to = mstsc.exe, vmconnect.exe\n");
         let layer = &store.look().keys;
         let config = KeysLayer { leave_win_key_to: Some(WinKeyExclusions::Empty) };
-        assert!(EffectiveKeys::layered(&config, &layer).win_key_exclusions.is_empty(), "config.ini wins");
+        assert!(EffectiveKeys::layered(&config, layer).win_key_exclusions.is_empty(), "config.ini wins");
         assert_eq!(
-            EffectiveKeys::layered(&KeysLayer::default(), &layer).win_key_exclusions,
+            EffectiveKeys::layered(&KeysLayer::default(), layer).win_key_exclusions,
             ["mstsc.exe", "vmconnect.exe"]
         );
     }
@@ -183,7 +183,7 @@ mod tests {
         let store = store_from_text("[KEYS]\nLEAVE_WIN_KEY_TO = none\n");
         let none = &store.look().keys;
         assert_eq!(none.leave_win_key_to, Some(WinKeyExclusions::Empty));
-        let empty = EffectiveKeys::layered(&KeysLayer::default(), &none);
+        let empty = EffectiveKeys::layered(&KeysLayer::default(), none);
         assert!(empty.win_key_exclusions.is_empty());
     }
 
