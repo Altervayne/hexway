@@ -113,6 +113,8 @@ pub struct LookLayer {
     pub quiet: QuietLayer,
     /// The shortcut to the tray's keyboard panel.
     pub tray: crate::config::tray::TrayLayer,
+    /// The apps that keep the Windows key while they are in front.
+    pub keys: crate::config::keys::KeysLayer,
     /// How much Hexway animates.
     pub motion: Option<MotionSetting>,
     /// Whether the clock shows seconds.
@@ -173,6 +175,7 @@ impl LookLayer {
             SettingKey::QuietPresenting => self.quiet.presenting.is_some(),
             SettingKey::QuietHotkey => self.quiet.hotkey.is_some(),
             SettingKey::TrayHotkey => self.tray.hotkey.is_some(),
+            SettingKey::LeaveWinKeyTo => self.keys.leave_win_key_to.is_some(),
             SettingKey::LivingMark => self.personality.living_mark.is_some(),
             SettingKey::CalmOnSaver => self.personality.calm_on_saver.is_some(),
             SettingKey::StartupReveal => self.personality.startup_reveal.is_some(),

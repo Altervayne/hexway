@@ -107,6 +107,9 @@ impl AppState {
     pub(super) fn on_windows_changed(&mut self) {
         // The window in front may have come to, or left, a fullscreen screen.
         self.follow_fullscreen();
+        // Explorer's hidden taskbar may have taken the keyboard (a Win+T or
+        // Win+B that stayed Windows'): give it back (WK-6).
+        self.give_back_hidden_taskbar_focus();
         let changes = take_window_changes();
         if changes.overflowed {
             self.reconcile_windows();

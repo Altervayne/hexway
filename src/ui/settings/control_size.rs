@@ -206,6 +206,8 @@ pub(in crate::ui) fn control_size(
             wide(height)
         }
         Control::ScreenMap => wide(MAP_HEIGHT + MAP_GAP + BUTTON_HEIGHT),
+        // A settings row's text field (the apps that keep the Windows key).
+        Control::TextField if spec.id == RowId::LeaveWinKeyTo => wide(FIELD_HEIGHT),
         // The editors' controls are sized by `editor_control_size` above.
         Control::TextField
         | Control::PathField(_)

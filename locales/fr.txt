@@ -2454,7 +2454,7 @@ change_hidden = La barre des tâches Windows est masquée sur tous les écrans u
 change_ended = Si Hexway est arrêté depuis le Gestionnaire des tâches, plante brutalement ou ne répond plus, elle revient au prochain lancement de Hexway, ou désactivez "Masquer automatiquement la barre des tâches" dans les Paramètres Windows, ou lancez explorer.exe depuis le Gestionnaire des tâches.
 change_auto_hide = Tant que Hexway remplace la barre des tâches Windows, l'option Windows "Masquer automatiquement la barre des tâches" appartient à Hexway : elle reste activée, et un changement n'est pas conservé. Votre propre réglage revient quand Hexway s'arrête.
 change_tray = Les icônes de la zone de notification passent sur la barre Hexway.
-change_start = Le menu Démarrer de Windows, la recherche et les notifications restent, et la touche Windows ouvre toujours le menu Démarrer de Windows.
+change_start = Le menu Démarrer de Windows, la recherche et les notifications restent, et la touche Windows reste celle de Windows, sauf si vous choisissez celle de Hexway ci-dessous.
 change_missing = Absents de la barre Hexway : les widgets, la vue des tâches et la zone de recherche. Leurs raccourcis fonctionnent toujours. Pour retirer un périphérique en toute sécurité, faites un clic droit sur le lecteur dans l'Explorateur de fichiers, puis Éjecter.
 checklist = Démarrer, la zone de notification, les paramètres rapides, l'horloge et la cloche sont sur la barre de l'écran principal.
 checklist_ready = Prêt.
@@ -2483,6 +2483,7 @@ taskbar = Barre des tâches Windows
 taskbar = Barre des tâches Windows
 taskbar_way_back = Le retour
 taskbar_back = À propos
+windows_key = La touche Windows
 
 [settings.row]
 taskbar_page.label = Remplacer la barre des tâches Windows
@@ -2518,6 +2519,29 @@ taskbar_way_back.keywords = retour quitter plantage gestionnaire des tâches exp
 taskbar_windows.label = Paramètres de la barre des tâches Windows
 taskbar_windows.help = "Masquer automatiquement la barre des tâches" s'y trouve.
 taskbar_windows.keywords = paramètres barre des tâches windows masquer automatiquement
+# Les boutons de la touche Windows, sur la page Clavier et comme choix du flux.
+win_key_start.label = La touche Windows ouvre Démarrer de Hexway
+win_key_start.help = Un appui sur la touche Windows ouvre et ferme Démarrer de Hexway. Hexway surveille la touche Windows pour cela. Certains programmes de sécurité l'indiquent.
+win_key_start.keywords = touche windows démarrer ouvrir
+win_key_shortcuts.label = Les raccourcis avec la touche Windows suivent la barre de Hexway
+win_key_shortcuts.help = Win+1 à 9 ouvrent les boutons de la barre, Win+T liste les fenêtres ouvertes et Win+B ouvre la zone de notification. Win+Maj+chiffre ouvre une nouvelle fenêtre, Win+Ctrl+chiffre fait défiler les fenêtres d'un bouton et Win+Alt+chiffre ouvre son menu. Hexway surveille la touche Windows pour cela. Certains programmes de sécurité l'indiquent.
+win_key_shortcuts.keywords = win+1 touche windows raccourcis chiffre barre zone de notification
+# Ce que disent les choix du clavier du flux.
+win_key.flow_help = Ces choix s'appliquent pendant que Hexway remplace la barre des tâches Windows ; les mêmes boutons sont sur la page Clavier.
+leave_win_key_to.label = Laisser la touche Windows à ces applications
+leave_win_key_to.help = Quand l'un de ces programmes est au premier plan, la touche Windows lui parvient : Bureau à distance et les machines virtuelles la gardent. Une liste de noms de programmes ou de chemins complets, séparés par des virgules, ou none.
+leave_win_key_to.keywords = laisser touche windows bureau à distance machine virtuelle mstsc vmconnect exclusions
+leave_win_key_to.step = Laisser la touche Windows à
+# Ce que dit le champ sous sa ligne quand le texte n'est pas une liste.
+leave_win_key_to.not_a_list = Écrivez une liste de noms de programmes ou de chemins complets, séparés par des virgules, ou none.
+# Les notes honnêtes : une fenêtre d'administrateur aveugle le crochet (WK-10),
+# et le crochet ne regarde que la touche Windows, rien d'autre (WK-11).
+win_key_administrator.label = Quand un programme ouvert en tant qu'administrateur est au premier plan
+win_key_administrator.help = Windows n'alors permet pas à Hexway de voir les touches : la touche Windows reste celle de Windows jusqu'à ce qu'une autre fenêtre soit au premier plan. Hexway ne demande jamais à s'exécuter en tant qu'administrateur.
+win_key_administrator.keywords = administrateur élevé touche windows sécurité
+win_key_watched.label = Ce que Hexway surveille
+win_key_watched.help = Hexway surveille la touche Windows et les raccourcis qu'il prend, rien d'autre : aucune autre touche n'est jamais regardée ni conservée. Ctrl+Échap ouvre toujours Démarrer de Windows.
+win_key_watched.keywords = touche windows surveillée crochet ctrl+échap confidentialité sécurité
 
 [settings.button]
 taskbar_page = Barre des tâches Windows...
@@ -2535,6 +2559,15 @@ bring_back_taskbar = Retrouver la barre des tâches Windows
 
 [taskbar]
 quit = La barre des tâches Windows revient.
+# Windows a retiré le crochet de la touche Windows sans un mot ; Hexway l'a réinstallé (WK-12).
+win_key_hook_back = Windows a interrompu un instant les raccourcis avec la touche Windows de Hexway. Ils fonctionnent à nouveau.
+# Windows l'a retiré une seconde fois en une minute : il reste désactivé jusqu'au
+# prochain lancement de Hexway (WK-12).
+win_key_hook_gone = Windows a de nouveau interrompu les raccourcis avec la touche Windows de Hexway : ils restent désactivés jusqu'au prochain lancement de Hexway.
+# {line} : la ligne de config.ini qui verrouille un bouton de la touche Windows.
+win_key_locked = Défini dans config.ini : {line}.
+# Démarrer est resté fermé plutôt que d'ouvrir sans le clavier (WK-3).
+win_key.no_keyboard = Démarrer n'a pas pu prendre le clavier : il est resté fermé.
 import = Le remplacement de la barre des tâches Windows se règle sur chaque PC : une importation ne l'active jamais.
 back_reset_all = La barre des tâches Windows est revenue. Annuler rétablit vos paramètres, pas ceci : activez Remplacer la barre des tâches Windows pour la masquer à nouveau.
 

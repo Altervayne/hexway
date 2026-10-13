@@ -19,3 +19,4 @@ pub(super) mod preview_rules;
 pub(super) mod request_follow;
 pub(super) mod switch_rules;
 pub(super) mod tracking_rules;
+pub(super) mod win_number;

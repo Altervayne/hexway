@@ -112,6 +112,8 @@ pub struct EffectiveSettings {
     pub quiet: EffectiveQuiet,
     /// The shortcut to the tray's keyboard panel.
     pub tray: crate::config::tray::EffectiveTray,
+    /// The apps that keep the Windows key while they are in front.
+    pub keys: crate::config::keys::EffectiveKeys,
     /// How much Hexway animates.
     pub motion: MotionSetting,
     /// The language Hexway shows.
@@ -245,6 +247,7 @@ pub fn resolve_with(
             personality: EffectivePersonality::layered(&config_look.personality, &settings_look.personality),
             quiet: EffectiveQuiet::layered(&config_look.quiet, &settings_look.quiet),
             tray: crate::config::tray::EffectiveTray::layered(&config_look.tray, &settings_look.tray),
+            keys: crate::config::keys::EffectiveKeys::layered(&config_look.keys, &settings_look.keys),
             locked_keys: SettingKey::ALL
                 .into_iter()
                 .filter(|key| config_look.sets(*key))

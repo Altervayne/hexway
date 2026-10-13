@@ -115,6 +115,9 @@ pub struct Start {
     lines: Vec<ResultLine>,
     selected: Option<usize>,
     scroll: f32,
+    /// Win+T's view: the Windows section with every window, the first
+    /// selected; cleared by the first typed character.
+    windows_view: bool,
     // Pointer and transients.
     hover: Option<Target>,
     pressed: Option<Target>,
@@ -161,6 +164,7 @@ impl Start {
             lines: Vec::new(),
             selected: None,
             scroll: 0.0,
+            windows_view: false,
             hover: None,
             pressed: None,
             press_began: None,
@@ -245,7 +249,7 @@ impl Start {
     }
 
     fn in_results(&self) -> bool {
-        !self.query.is_empty()
+        !self.query.is_empty() || self.windows_view
     }
 }
 

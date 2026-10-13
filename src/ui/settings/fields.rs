@@ -50,6 +50,7 @@ impl SettingsView {
             Some(row) if self.colours_field_text(row).is_some() => {
                 TextEdit::with_text(&self.colours_field_text(row).unwrap_or_default())
             }
+            Some(RowId::LeaveWinKeyTo) => TextEdit::with_text(&self.leave_win_key_to_text()),
             Some(_) => TextEdit::with_text(&self.custom_accent_text()),
         };
         self.field = Some(FieldEdit { row, edit });
@@ -113,6 +114,9 @@ impl SettingsView {
         if row == RowId::WorldPlace {
             return self.apply_place_field(text);
         }
+        if row == RowId::LeaveWinKeyTo {
+            return self.apply_leave_win_key_to(text);
+        }
         let text = text.trim();
         if text.is_empty() {
             return None;
@@ -166,6 +170,37 @@ impl SettingsView {
                 Some(SettingsOutcome::redraw(true))
             }
         }
+    }
+
+    /// The text the "leave the Windows key to" field shows and starts from:
+    /// the programs the key is left to, or `none`.
+    pub(in crate::ui) fn leave_win_key_to_text(&self) -> String {
+        let exclusions = &self.model.settings.keys.win_key_exclusions;
+        if exclusions.is_empty() {
+            "none".to_owned()
+        } else {
+            exclusions.join(", ")
+        }
+    }
+
+    /// Apply the "leave the Windows key to" field: a comma-separated list of
+    /// program names or `none`; anything else is refused under the row.
+    fn apply_leave_win_key_to(&mut self, text: &str) -> Option<SettingsOutcome> {
+        let text = text.trim();
+        if text.is_empty() {
+            return None;
+        }
+        if !text.eq_ignore_ascii_case("none")
+            && crate::config::parse_leave_win_key_to(text).is_err()
+        {
+            self.note = Some((RowId::LeaveWinKeyTo, Phrase::new(copy::LEAVE_WIN_KEY_TO_NOT_A_LIST)));
+            return Some(SettingsOutcome::redraw(true));
+        }
+        if text.eq_ignore_ascii_case(&self.leave_win_key_to_text()) {
+            return None;
+        }
+        let label = super::values::choice_step(copy::LEAVE_WIN_KEY_TO_STEP).with("choice", text);
+        Some(self.commit_edits((vec![Edit::LeaveWinKeyTo(text.to_owned())], label), Some(RowId::LeaveWinKeyTo)))
     }
 
     /// Apply the field being typed in before the window closes.

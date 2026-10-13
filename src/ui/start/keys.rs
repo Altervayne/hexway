@@ -14,6 +14,7 @@ use std::time::Instant;
 use super::catalog::{CONFIRM_ROW_HEIGHT, ROW_HEIGHT, ResultLine, find};
 use super::confirm::Confirm;
 use super::geometry::{RESULTS_PADDING, StartGeometry};
+use super::window_results::windows_lines;
 use super::{Start, StartAction, StartKey, StartKeyEvent, StartModifiers, StartOutcome, Target};
 
 impl Start {
@@ -177,7 +178,13 @@ impl Start {
     }
 
     pub(super) fn refilter(&mut self) {
-        self.lines = find(self.query.text(), &self.searched());
+        // The first typed character leaves Win+T's view for a normal search.
+        self.windows_view &= self.query.is_empty();
+        self.lines = if self.windows_view {
+            windows_lines(&self.searched())
+        } else {
+            find(self.query.text(), &self.searched())
+        };
         self.selected = self.lines.iter().position(ResultLine::is_selectable);
         self.scroll = 0.0;
         self.confirm = None;

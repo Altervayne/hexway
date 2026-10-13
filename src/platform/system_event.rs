@@ -100,11 +100,20 @@ pub enum SystemEvent {
     /// (`ABN_POSCHANGED`, `WM_SETTINGCHANGE` with `SPI_SETWORKAREA`): a
     /// layout pass, after which Explorer may have raised its tray window.
     AppbarLayout,
+    /// The Windows key hook took a chord: what it took waits in the chord
+    /// queue (`take_pressed_win_chords`).
+    WinChordPressed,
+    /// Windows silently removed the Windows key hook; Hexway reinstalled it
+    /// once and it works again (WK-12).
+    WinKeyHookBack,
+    /// Windows removed the hook a second time within a minute: the shortcuts
+    /// stay off until the next start (WK-12).
+    WinKeyHookGone,
 }
 
 impl SystemEvent {
     /// Every event, in delivery order.
-    const ALL: [SystemEvent; 27] = [
+    const ALL: [SystemEvent; 30] = [
         SystemEvent::ShellRestarted,
         SystemEvent::DisplayChanged,
         SystemEvent::WatchedFilesChanged,
@@ -132,6 +141,9 @@ impl SystemEvent {
         SystemEvent::TrayChanged,
         SystemEvent::TaskbarShown,
         SystemEvent::AppbarLayout,
+        SystemEvent::WinChordPressed,
+        SystemEvent::WinKeyHookBack,
+        SystemEvent::WinKeyHookGone,
     ];
 
     pub(super) fn bit(self) -> u32 {
@@ -163,6 +175,9 @@ impl SystemEvent {
             SystemEvent::TrayChanged => 1 << 24,
             SystemEvent::TaskbarShown => 1 << 25,
             SystemEvent::AppbarLayout => 1 << 26,
+            SystemEvent::WinChordPressed => 1 << 27,
+            SystemEvent::WinKeyHookBack => 1 << 28,
+            SystemEvent::WinKeyHookGone => 1 << 29,
         }
     }
 

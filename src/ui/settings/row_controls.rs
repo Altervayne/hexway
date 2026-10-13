@@ -194,7 +194,30 @@ impl SettingsView {
                 self.draw_radio_lines(context, palette, bounds, (id, &lines), chosen, disabled)?;
             }
             Control::ScreenMap => self.draw_screen_map(context, palette, bounds)?,
-            // The editors' controls are drawn by `draw_editor_control` above.
+            // A settings row's text field (the apps that keep the Windows
+            // key); the editors' own controls are drawn by
+            // `draw_editor_control` above.
+            Control::TextField if id == RowId::LeaveWinKeyTo => {
+                let editing = self
+                    .field
+                    .as_ref()
+                    .filter(|field| field.row == Some(id))
+                    .map(|field| &field.edit);
+                let text = self.leave_win_key_to_text();
+                let look = FieldLook {
+                    text: &text,
+                    placeholder: "",
+                    editing,
+                    refused: self.note.as_ref().is_some_and(|(row, _)| *row == id),
+                    disabled,
+                    lead: 0.0,
+                };
+                let caret = draw_text_field(context, palette, self.style, bounds, &look)?;
+                if editing.is_some() {
+                    self.caret = caret;
+                }
+                self.field_hit(context, palette, bounds, id, disabled)?;
+            }
             Control::TextField
             | Control::PathField(_)
             | Control::Choices

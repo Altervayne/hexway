@@ -72,7 +72,7 @@ pub use settings::{
     HandoverFacts, HiveHotkey, ImportPreview, SeedDraft,
     HotkeyTarget, Page, RememberedScreen, SETTINGS_MINIMUM_SIZE, SETTINGS_SIZE, ScreenLine,
     SettingsAction, SettingsModel, SettingsOutcome, SettingsPainter, SettingsView, StepRow,
-    TaskbarAction, TaskbarFacts, TaskbarState, edge_name, screen_number,
+    TaskbarAction, TaskbarFacts, TaskbarState, WinKeySwitch, edge_name, screen_number,
 };
 pub use glyphs::{MarkState, paint_own_icon};
 pub use hover_card::{CARD_MARGIN, CardContent, CardTarget, HoverCardLayout, HoverCardPainter, clock_card};

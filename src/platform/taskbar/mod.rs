@@ -17,7 +17,7 @@ pub use taskbar_hide::{
     windows_taskbar_hidden, windows_taskbar_process,
 };
 pub use taskbar_watch::TaskbarShowWatch;
-pub use windows_taskbar::{windows_taskbar_depths, windows_taskbar_edges};
+pub use windows_taskbar::{hidden_taskbar_front, windows_taskbar_depths, windows_taskbar_edges};
 
 /// Tell every app to add its icons again, to whichever tray it finds first:
 /// when Hexway gives the taskbar back without its tray thread's own

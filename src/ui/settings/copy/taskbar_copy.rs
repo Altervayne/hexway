@@ -130,6 +130,15 @@ pub const NET_STATUS_SHOWED: TemplateKey<1> = TemplateKey::new("taskbar.net_show
 // The takeover's words on other pages.
 /// After Quit Hexway's question while Hexway holds the taskbar's place.
 pub const QUIT_TASKBAR_BACK: TextKey = TextKey::new("taskbar.quit");
+/// Windows silently removed the Windows key hook; it was reinstalled (WK-12).
+pub const WIN_KEY_HOOK_BACK: TextKey = TextKey::new("taskbar.win_key_hook_back");
+/// Windows removed it a second time within a minute: it stays off until the
+/// next start (WK-12).
+pub const WIN_KEY_HOOK_GONE: TextKey = TextKey::new("taskbar.win_key_hook_gone");
+/// `{line}`: the config.ini line that locks a Windows key switch off.
+pub const WIN_KEY_LOCKED: TemplateKey<1> = TemplateKey::new("taskbar.win_key_locked", ["line"]);
+/// Start stayed closed rather than open without the keyboard (WK-3).
+pub const WIN_KEY_NO_KEYBOARD: TextKey = TextKey::new("taskbar.win_key.no_keyboard");
 /// Get started's way to the page, after the way back.
 pub const TASKBAR_LATER: RowCopy = copy(
     TextKey::new("settings.group.way_back"),

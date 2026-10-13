@@ -104,11 +104,13 @@ pub enum SettingKey {
     QuietHotkey,
     /// The shortcut to the tray's keyboard panel.
     TrayHotkey,
+    /// The apps that keep the Windows key while they are in front.
+    LeaveWinKeyTo,
 }
 
 impl SettingKey {
     /// Every key, for the locks `config.ini` sets.
-    pub const ALL: [SettingKey; 62] = [
+    pub const ALL: [SettingKey; 63] = [
         SettingKey::Preset,
         SettingKey::Form,
         SettingKey::BarStyle,
@@ -171,6 +173,7 @@ impl SettingKey {
         SettingKey::QuietPresenting,
         SettingKey::QuietHotkey,
         SettingKey::TrayHotkey,
+        SettingKey::LeaveWinKeyTo,
     ];
 
     /// The section the key lives in.
@@ -213,6 +216,7 @@ impl SettingKey {
             | SettingKey::QuickIndicatorApps => SECTION_QUICK_SETTINGS,
             SettingKey::QuietPresenting | SettingKey::QuietHotkey => SECTION_QUIET,
             SettingKey::TrayHotkey => crate::config::tray::SECTION_TRAY,
+            SettingKey::LeaveWinKeyTo => crate::config::keys::SECTION_KEYS,
             SettingKey::MediaTitles | SettingKey::MediaLinger | SettingKey::MediaHidden => SECTION_MEDIA,
             SettingKey::LivingMark | SettingKey::CalmOnSaver | SettingKey::StartupReveal => SECTION_PERSONALITY,
             _ => SECTION_LOOK,
@@ -279,6 +283,7 @@ impl SettingKey {
             SettingKey::QuietPresenting => KEY_PRESENTING,
             SettingKey::QuietHotkey => KEY_QUIET_HOTKEY,
             SettingKey::TrayHotkey => crate::config::tray::KEY_TRAY_HOTKEY,
+            SettingKey::LeaveWinKeyTo => crate::config::keys::KEY_LEAVE_WIN_KEY_TO,
         }
     }
 }

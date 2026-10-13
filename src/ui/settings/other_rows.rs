@@ -156,6 +156,11 @@ pub(super) const KEYBOARD: &[RowSpec] = &[
     ),
     row(RowId::QuietHotkey, copy::KEYBOARD_QUIET_HOTKEY, Some(SettingKey::QuietHotkey), Control::Hotkey),
     row(RowId::TrayHotkey, copy::TRAY_HOTKEY, Some(SettingKey::TrayHotkey), Control::Hotkey),
+    row(RowId::WinKeyStart, copy::WIN_KEY_START, None, ON_OFF),
+    row(RowId::WinKeyShortcuts, copy::WIN_KEY_SHORTCUTS, None, ON_OFF),
+    row(RowId::LeaveWinKeyTo, copy::LEAVE_WIN_KEY_TO, Some(SettingKey::LeaveWinKeyTo), Control::TextField),
+    row(RowId::WinKeyAdministrator, copy::WIN_KEY_ADMINISTRATOR, None, Control::Note),
+    row(RowId::WinKeyWatched, copy::WIN_KEY_WATCHED, None, Control::Note),
 ];
 
 pub(super) const SETUP: &[RowSpec] = &[

@@ -90,7 +90,7 @@ pub use outcome::{CaptionCommand, HotkeyTarget, SettingsAction, SettingsOutcome,
 pub use pages::Page;
 pub use status_page::{CalendarFileLine, CalendarModel, TrayLine};
 pub use screen_values::edge_name;
-pub use taskbar_page::{TaskbarAction, TaskbarFacts, TaskbarState};
+pub use taskbar_page::{TaskbarAction, TaskbarFacts, TaskbarState, WinKeySwitch};
 
 /// Where the caption's parts sit, for the window's hit test.
 #[derive(Clone, Debug, PartialEq)]

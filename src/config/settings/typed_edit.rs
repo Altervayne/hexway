@@ -101,6 +101,9 @@ pub enum Edit {
     QuietPresenting(bool),
     QuietHotkey(HotkeySetting),
     TrayHotkey(HotkeySetting),
+    /// The apps that keep the Windows key, as the key's text (`none` or the
+    /// comma-separated list).
+    LeaveWinKeyTo(String),
 }
 
 impl Edit {
@@ -162,6 +165,7 @@ impl Edit {
             Edit::QuietPresenting(_) => SettingKey::QuietPresenting,
             Edit::QuietHotkey(_) => SettingKey::QuietHotkey,
             Edit::TrayHotkey(_) => SettingKey::TrayHotkey,
+            Edit::LeaveWinKeyTo(_) => SettingKey::LeaveWinKeyTo,
             Edit::MediaTitles(_) => SettingKey::MediaTitles,
             Edit::MediaLinger(_) => SettingKey::MediaLinger,
             Edit::MediaHidden(_) => SettingKey::MediaHidden,
@@ -227,7 +231,8 @@ impl Edit {
             Edit::QuickIcons { icons, unread } => icons.text(unread),
             Edit::CalendarFile { path: text, .. }
             | Edit::WorldZone { zone: text, .. }
-            | Edit::WorldLabel { label: text, .. } => text.clone(),
+            | Edit::WorldLabel { label: text, .. }
+            | Edit::LeaveWinKeyTo(text) => text.clone(),
             Edit::LockLayout(on)
             | Edit::ShowPins(on)
             | Edit::Previews(on)
@@ -387,6 +392,15 @@ mod tests {
         assert_eq!(round_trip(&Edit::QuietHotkey(HotkeySetting::Off)).quiet.hotkey, Some(HotkeySetting::Off));
         assert_eq!(round_trip(&Edit::TrayHotkey(chord)).tray.hotkey, Some(chord));
         assert_eq!(round_trip(&Edit::TrayHotkey(HotkeySetting::Off)).tray.hotkey, Some(HotkeySetting::Off));
+        let exclusions = round_trip(&Edit::LeaveWinKeyTo("mstsc.exe, vmconnect.exe".to_owned())).keys;
+        assert_eq!(
+            exclusions.leave_win_key_to,
+            Some(crate::config::keys::WinKeyExclusions::List(vec![
+                "mstsc.exe".to_owned(),
+                "vmconnect.exe".to_owned()
+            ]))
+        );
+        assert_eq!(Edit::LeaveWinKeyTo("none".to_owned()).key(), SettingKey::LeaveWinKeyTo);
         assert!(matches!(
             Edit::LivingMark(true).operation(),
             StoreOperation::SetKey { ref section, ref key, .. } if section == "personality" && key == "living_mark"

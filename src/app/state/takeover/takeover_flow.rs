@@ -12,6 +12,7 @@ use super::super::AppState;
 use crate::app::takeover::{
     GiveBack, HELD, ShellHands, TakeoverPhase, WayBack, give_back, may_take, original_of, take_over, unix_now,
 };
+use super::takeover_choices::owner_of;
 use crate::config::{BarEdit, BarModule, save_shell_kept, save_shell_off};
 use crate::locale::TextKey;
 use crate::platform::own_process;
@@ -30,7 +31,15 @@ impl AppState {
     /// Do what the Windows taskbar page asks.
     pub(in crate::app::state) fn act_on_taskbar_action(&mut self, action: TaskbarAction) {
         match action {
-            TaskbarAction::OpenFlow => self.takeover.flow_open = true,
+            TaskbarAction::OpenFlow => {
+                // The choices the flow offers start from what is stored.
+                self.takeover.flow_win_keys = self
+                    .screens
+                    .state
+                    .shell
+                    .win_keys_here(self.takeover.installation.as_deref());
+                self.takeover.flow_open = true;
+            }
             TaskbarAction::CloseFlow => {
                 self.takeover.flow_open = false;
                 self.forget_kept_taskbar();
@@ -41,6 +50,8 @@ impl AppState {
             TaskbarAction::Keep => self.keep_taskbar(),
             TaskbarAction::BringBack => self.bring_taskbar_back(WayBack::TurnedOff),
             TaskbarAction::AddStatusModules => self.add_checklist_modules(),
+            TaskbarAction::ChooseWinKey(chosen) => self.choose_win_key(owner_of(chosen)),
+            TaskbarAction::ChooseShortcuts(chosen) => self.choose_shortcuts(owner_of(chosen)),
         }
         self.refresh_settings_window();
     }
@@ -50,6 +61,11 @@ impl AppState {
     /// otherwise. Nothing is hidden from a search result.
     pub(in crate::app::state) fn open_taskbar_flow(&mut self) {
         if !self.takeover.phase.holds() && !self.takeover_barred() {
+            self.takeover.flow_win_keys = self
+                .screens
+                .state
+                .shell
+                .win_keys_here(self.takeover.installation.as_deref());
             self.takeover.flow_open = true;
         }
         self.open_settings_on(crate::ui::Page::Taskbar);
@@ -74,7 +90,7 @@ impl AppState {
     /// its note about the taskbar.
     fn takeover_barred(&self) -> bool {
         let side = &self.takeover;
-        self.settings.config_file.shell_lock.is_some() || side.record.is_none() || side.installation.is_none()
+        self.settings.config_file.shell_lock.replace.is_some() || side.record.is_none() || side.installation.is_none()
     }
 
     /// Take the Windows taskbar's place: on a trial when `trial` says so
@@ -111,6 +127,7 @@ impl AppState {
         self.follow_status_net();
         self.after_taskbar_changed();
         self.show_takeover_chip();
+        self.sync_win_key_hook();
         true
     }
 
@@ -123,8 +140,9 @@ impl AppState {
         let side = &self.takeover;
         // No place for the choice, or no installation to bind it to: it cannot
         // be kept, and the Windows taskbar comes back.
+        let keys = self.takeover.flow_win_keys;
         let saved = match (self.screens.state_path.as_deref(), side.installation.as_deref()) {
-            (Some(path), Some(installation)) => save_shell_kept(path, installation, side.build),
+            (Some(path), Some(installation)) => save_shell_kept(path, installation, side.build, &keys),
             _ => Err(String::new()),
         };
         match saved {
@@ -148,6 +166,9 @@ impl AppState {
         if matches!(way, WayBack::TurnedOff | WayBack::ResetAll) {
             self.forget_kept_taskbar();
         }
+        if way == WayBack::ResetAll {
+            self.forget_win_keys();
+        }
         let held = HELD.take();
         if held.is_none() && !self.takeover.phase.holds() {
             return;
@@ -170,6 +191,7 @@ impl AppState {
         side.flow_open = false;
         self.follow_status_net();
         self.after_taskbar_changed();
+        self.sync_win_key_hook();
         if !back.put_back {
             eprintln!("hexway: the Windows taskbar's auto-hide could not be put back");
             self.say_taskbar_line(copy::TASKBAR_NOT_PUT_BACK, None);
@@ -259,10 +281,12 @@ impl AppState {
         let main = self.settings.effective.screen_bars.iter().find(|bar| bar.is_main);
         TaskbarFacts {
             state,
-            locked: self.settings.config_file.shell_lock.as_ref().map(|line| line.text()),
+            locked: self.settings.config_file.shell_lock.replace.as_ref().map(|line| line.text()),
             unavailable: side.record.is_none() || side.installation.is_none(),
             unclean: side.unclean,
             checklist_met: main.is_some_and(|bar| bar.enabled && CHECKLIST.iter().all(|module| bar.lineup.contains(*module))),
+            win_key: self.win_key_switch(true),
+            shortcuts: self.win_key_switch(false),
         }
     }
 }

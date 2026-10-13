@@ -27,6 +27,7 @@ mod images;
 mod image_reference_tests;
 mod ini;
 mod ini_section;
+mod keys;
 mod line_kind;
 mod lock_lines;
 mod look;
@@ -71,6 +72,7 @@ pub use held_images::{
     ImageRestore, ImageSweep, KeepingRename, default_held_images_folder, remove_unused_images, restore_images,
 };
 pub use image_users::{image_places, used_image_names};
+pub use keys::parse_leave_win_key_to;
 pub use images::{
     default_images_folder, image_file, image_names_in, image_reference, image_reference_text,
     store_image,
@@ -133,8 +135,9 @@ pub use bundle::{export_bundle, image_record, import_bundle, save_bundle};
 pub use handover::{BEFORE_HANDOVER, HandoverRefusal, dated_name, numbered_name};
 pub use handover::{left_behind, plan_handover, same_settings, same_start};
 pub use state_file::{
-    FOCUS_LENGTHS, NOTICE_NEW_SCREEN, QuietRecord, QuietUntil, StateFile, default_state_path,
-    installation_of, load_state, save_dismissed, save_quiet, save_shell_kept, save_shell_off,
+    FOCUS_LENGTHS, NOTICE_NEW_SCREEN, QuietRecord, QuietUntil, ShellWinKeys, StateFile,
+    WinKeyOwner, default_state_path, installation_of, load_state, save_dismissed, save_quiet,
+    save_shell_kept, save_shell_keys_off, save_shell_off, save_shell_win_keys,
 };
 pub use shell_restore::{Hold, LastEnd, RecordRead, RecordWriteError, RestoreFile, RestoreRecord, SetAside, default_restore_path};
 pub use status::{

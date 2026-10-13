@@ -131,6 +131,9 @@ impl AppState {
                     self.on_move_bar_escape();
                 }
             }
+            SystemEvent::WinChordPressed => self.on_win_chords(),
+            SystemEvent::WinKeyHookBack => self.on_win_key_hook_back(),
+            SystemEvent::WinKeyHookGone => self.on_win_key_hook_gone(),
         }
     }
 }

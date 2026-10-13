@@ -103,6 +103,9 @@ impl EffectiveSettings {
             SettingKey::QuietPresenting => self.quiet.presenting == EffectiveQuiet::DEFAULT.presenting,
             SettingKey::QuietHotkey => self.quiet.hotkey == EffectiveQuiet::DEFAULT.hotkey,
             SettingKey::TrayHotkey => self.tray.hotkey == crate::config::tray::EffectiveTray::DEFAULT.hotkey,
+            SettingKey::LeaveWinKeyTo => {
+                self.keys.win_key_exclusions == crate::config::keys::built_in_win_key_exclusions()
+            }
             SettingKey::WorldZone(slot) => self
                 .world_clocks
                 .get(usize::from(slot))

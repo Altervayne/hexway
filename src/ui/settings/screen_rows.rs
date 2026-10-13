@@ -187,6 +187,13 @@ pub(in crate::ui) fn row_shown(model: &SettingsModel, screen: usize, id: RowId) 
             .as_ref()
             .is_some_and(|preview| preview.can_import),
         RowId::ImportLines | RowId::ImportCancel => model.import_preview.is_some(),
+        // The Windows key rows matter only while Hexway holds the taskbar's
+        // place: the hook exists only then.
+        RowId::WinKeyStart
+        | RowId::WinKeyShortcuts
+        | RowId::LeaveWinKeyTo
+        | RowId::WinKeyAdministrator
+        | RowId::WinKeyWatched => super::taskbar_page::replaces(model),
         RowId::ScreenThickness => bar.is_some_and(|bar| bar.edge.is_horizontal()),
         RowId::ScreenWidth => bar.is_some_and(|bar| !bar.edge.is_horizontal()),
         RowId::ScreenModule(_) => bar.is_some_and(|bar| bar.profile == BarProfile::Custom),

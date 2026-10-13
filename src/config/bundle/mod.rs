@@ -174,6 +174,7 @@ fn key_part(key: SettingKey) -> Option<BundlePart> {
             BundlePart::Bar
         }
         ("start", "hotkey") | ("hives", "put_back_hotkey") | ("quiet" | "tray", "hotkey") => BundlePart::Keyboard,
+        ("keys", _) => BundlePart::Keyboard,
         ("quiet", _) => BundlePart::Bar,
         ("start", "hotkey_screen") | ("screens", _) => BundlePart::Screens,
         ("start", _) => BundlePart::Start,

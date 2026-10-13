@@ -32,6 +32,7 @@ thread_local! {
 /// The shell reported a fullscreen window opening (`open`) or closing.
 pub(super) fn note_fullscreen(open: bool) {
     FULLSCREEN_OPEN.with(|fullscreen_open| fullscreen_open.set(open));
+    crate::platform::win_key::note_fullscreen_front(open);
 }
 
 /// Put `window` aside while a fullscreen window covers its screen, and back
@@ -93,6 +94,32 @@ fn rectangle(rect: RECT) -> ScreenRectangle {
         top: rect.top,
         right: rect.right,
         bottom: rect.bottom,
+    }
+}
+
+/// Whether the foreground window covers the whole screen it is on: what the
+/// Windows key hook stands aside for (WK-7). Plain queries only; the hook
+/// calls this on Windows key and chord presses.
+pub fn foreground_covers_any_screen() -> bool {
+    // SAFETY: plain queries; the shell and the desktop never count as in front.
+    unsafe {
+        let foreground = GetForegroundWindow();
+        if foreground.0.is_null() || foreground == GetShellWindow() || foreground == GetDesktopWindow() {
+            return false;
+        }
+        let mut frame = RECT::default();
+        if GetWindowRect(foreground, &mut frame).is_err() {
+            return false;
+        }
+        let monitor = MonitorFromWindow(foreground, MONITOR_DEFAULTTONEAREST);
+        let mut information = MONITORINFO {
+            cbSize: size_of::<MONITORINFO>() as u32,
+            ..Default::default()
+        };
+        if !GetMonitorInfoW(monitor, &mut information).as_bool() {
+            return false;
+        }
+        covers(rectangle(frame), rectangle(information.rcMonitor))
     }
 }
 

@@ -74,6 +74,9 @@ pub(super) fn read_view(document: &IniDocument, diagnostics: &mut Vec<Diagnostic
             SettingsSection::Tray => {
                 crate::config::tray::read_tray_section(section, LayerSource::SettingsFile, &mut look.tray, diagnostics);
             }
+            SettingsSection::Keys => {
+                crate::config::keys::read_keys_section(section, LayerSource::SettingsFile, &mut look.keys, diagnostics);
+            }
             SettingsSection::Clock => {
                 read_clock_section(section, LayerSource::SettingsFile, &mut look, diagnostics);
             }

@@ -47,6 +47,7 @@ pub(super) enum SectionClass {
     Personality,
     Quiet,
     Tray,
+    Keys,
     Shell,
     BareLauncher,
     NamedLauncher,
@@ -89,6 +90,8 @@ pub(super) fn classify_section(name: &str) -> SectionClass {
         SectionClass::Quiet
     } else if name.eq_ignore_ascii_case(super::tray::SECTION_TRAY) {
         SectionClass::Tray
+    } else if name.eq_ignore_ascii_case(super::keys::SECTION_KEYS) {
+        SectionClass::Keys
     } else if name.eq_ignore_ascii_case(SECTION_SHELL) {
         SectionClass::Shell
     } else if name.eq_ignore_ascii_case(SECTION_LAUNCHER) {
@@ -142,6 +145,8 @@ mod tests {
             ("quiet.x", SectionClass::Unknown),
             ("Tray", SectionClass::Tray),
             ("tray.x", SectionClass::Unknown),
+            ("Keys", SectionClass::Keys),
+            ("keys.x", SectionClass::Unknown),
             ("tray_icon.x", SectionClass::Unknown),
             ("Shell", SectionClass::Shell),
             ("shell.x", SectionClass::Unknown),

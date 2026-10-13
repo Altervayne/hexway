@@ -172,6 +172,8 @@ impl AppState {
         }
         self.sync_start_hotkey(released_start);
         self.sync_hive_hotkeys();
+        // The exclusion list the settings resolve to feeds the hook too.
+        self.sync_win_key_hook();
     }
 }
 

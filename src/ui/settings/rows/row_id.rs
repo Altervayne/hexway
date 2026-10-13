@@ -107,8 +107,7 @@ pub(in crate::ui) enum RowId {
     RemoveUnusedPictures,
     RestorePictures,
     /// The Quick settings page: the Bar page's way to it, its way back, the
-    /// cluster's icons, the network's name and the Bluetooth guard, the
-    /// volume's gestures and mixer, the media controls on the bar, their
+    /// cluster's icons, the network's name and the Bluetooth guard, the volume's gestures and mixer, the media controls on the bar, their
     /// titles and stay, and the players kept off the bar.
     QuickSettingsPage,
     QuickSettingsBack,
@@ -154,6 +153,18 @@ pub(in crate::ui) enum RowId {
     QuietWindows,
     /// The shortcut to the tray's keyboard panel.
     TrayHotkey,
+    /// The Windows key switches: the key alone opens Hexway's Start, and the
+    /// Win chords follow Hexway's bar; on the Keyboard page, and in the
+    /// takeover flow as its choices. The apps that keep the key.
+    WinKeyStart,
+    WinKeyShortcuts,
+    WinKeyStartFlow,
+    WinKeyShortcutsFlow,
+    LeaveWinKeyTo,
+    /// The Keyboard page's honest notes: an administrator window blinds the
+    /// hook, and the hook watches the Windows key.
+    WinKeyAdministrator,
+    WinKeyWatched,
     /// The Start button: Appearance's way to its page, the page's way back,
     /// how it looks, what it shows, its glyph, letters and picture, where a
     /// picture filling it sits, and the line under it.

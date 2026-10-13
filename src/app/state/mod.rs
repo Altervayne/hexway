@@ -141,22 +141,18 @@ mod window_launch;
 mod window_order;
 mod window_start_pin;
 mod window_tracking;
+mod win_key;
 mod window_view;
 
 // -- Std Imports --
-use std::cell::RefCell;
-use std::rc::Rc;
-use std::time::Duration;
+use std::{cell::RefCell, rc::Rc, time::Duration};
 
 // -- Crate Imports --
 use super::workers::WorkerSupervisor;
 use crate::config::{EditLabel, History, SystemIdSource};
-use crate::platform::{HotkeyRegistration, ShellChangeRegistration, Window, WindowWatch};
+use crate::platform::{HotkeyRegistration, ShellChangeRegistration, WinKeyHook, WinKeyMaskChord, Window, WindowWatch};
 use crate::render::{MotionScale, RenderDevice};
-use apps_list::InstalledApps;
-use bar_instance::BarInstance;
-use drag_window::DragWindow;
-use flyout::FlyoutInstance;
+use {apps_list::InstalledApps, bar_instance::BarInstance, drag_window::DragWindow, flyout::FlyoutInstance};
 use hive_state::HiveState;
 use imagery::IconState;
 use live_settings::LiveSettings;
@@ -238,6 +234,9 @@ pub struct AppState {
     workers: WorkerSupervisor,
     /// The Start hotkey, registered on the host: released before the host goes.
     hotkey: Option<HotkeyRegistration>,
+    /// The Windows key hook and its masking chord, stopped before the host.
+    win_key_hook: Option<WinKeyHook>,
+    win_key_mask: Option<WinKeyMaskChord>,
     /// The shell's change reports for the app shortcuts, on the host.
     shell_change: Option<ShellChangeRegistration>,
     /// The shell hook and the window event hooks: dropped on this thread,

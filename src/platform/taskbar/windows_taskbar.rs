@@ -46,6 +46,24 @@ pub(super) fn windows_taskbar_windows() -> Vec<(HWND, u32)> {
 
 /// The edges of the screen `monitor` the Windows taskbar sits on, shown,
 /// auto-hidden, or hidden by Hexway.
+/// Whether Explorer's hidden taskbar window took the foreground (WK-6): what
+/// Hexway gives back to the window that had the keyboard, so a Win+T or Win+B
+/// that reached the hidden taskbar loses nothing.
+pub fn hidden_taskbar_front() -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::{GetClassNameW, GetForegroundWindow, IsWindowVisible};
+    // SAFETY: plain queries about the foreground window.
+    unsafe {
+        let front = GetForegroundWindow();
+        if front.0.is_null() || IsWindowVisible(front).as_bool() {
+            return false;
+        }
+        let mut name = [0u16; 32];
+        let length = GetClassNameW(front, &mut name);
+        let name = String::from_utf16_lossy(&name[..length as usize]);
+        TASKBAR_CLASSES.iter().any(|class| name.eq_ignore_ascii_case(class))
+    }
+}
+
 pub fn windows_taskbar_edges(monitor: ScreenRectangle) -> Vec<DockEdge> {
     taskbars_on(monitor, false).into_iter().map(|(edge, _)| edge).collect()
 }

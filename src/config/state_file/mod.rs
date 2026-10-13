@@ -16,7 +16,10 @@ mod shell_choice;
 
 pub use quiet_record::{FOCUS_LENGTHS, QuietRecord, QuietUntil, save_quiet};
 pub(in crate::config) use quiet_record::{format_instant, parse_instant};
-pub use shell_choice::{ShellChoice, installation_of, save_shell_kept, save_shell_off};
+pub use shell_choice::{
+    ShellChoice, ShellWinKeys, WinKeyOwner, installation_of, save_shell_kept, save_shell_keys_off,
+    save_shell_off, save_shell_win_keys,
+};
 
 // -- Std Imports --
 use std::path::{Path, PathBuf};

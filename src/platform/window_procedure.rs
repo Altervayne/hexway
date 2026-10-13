@@ -11,10 +11,10 @@ use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{BeginPaint, EndPaint, PAINTSTRUCT};
 use windows::Win32::UI::WindowsAndMessaging::{
     DefWindowProcW, SC_CLOSE, SC_KEYMENU, SIZE_MINIMIZED, SWP_NOACTIVATE, SWP_NOZORDER, SetWindowPos,
-    WM_ACTIVATE, WM_CLOSE, WM_INPUTLANGCHANGE, WM_POWERBROADCAST,
-    WM_DISPLAYCHANGE, WM_DPICHANGED, WM_ENDSESSION, WM_HOTKEY, WM_MOUSEACTIVATE, WM_NCDESTROY,
-    WM_PAINT, WM_QUERYENDSESSION, WM_SETTINGCHANGE, WM_SIZE, WM_SYSCOMMAND, WM_TIMECHANGE,
-    SPI_SETWORKAREA, WM_TIMER, WM_WINDOWPOSCHANGED,
+    WM_ACTIVATE, WM_CLOSE, WM_INPUTLANGCHANGE, WM_POWERBROADCAST, WM_DISPLAYCHANGE, WM_DPICHANGED,
+    WM_ENDSESSION, WM_HOTKEY, WM_MOUSEACTIVATE, WM_NCDESTROY, WM_PAINT, WM_QUERYENDSESSION,
+    WM_SETTINGCHANGE, WM_SIZE, WM_SYSCOMMAND, WM_TIMECHANGE, SPI_SETWORKAREA, WM_TIMER,
+    WM_WINDOWPOSCHANGED,
 };
 
 // -- Crate Imports --
@@ -31,8 +31,8 @@ use super::mouse_activation::answer_mouse_activate;
 use super::power_status::receive_power_broadcast;
 use super::region_calendar::is_time_or_region_change;
 use super::reserved_messages::{
-    APPBAR_CALLBACK_MESSAGE, APPBAR_REASSERT_MESSAGE, DEFERRED_OPERATION_MESSAGE,
-    SHELL_CHANGE_MESSAGE, WATCH_SIGNAL_MESSAGE, WORKER_MESSAGE,
+    APPBAR_CALLBACK_MESSAGE, APPBAR_REASSERT_MESSAGE, DEFERRED_OPERATION_MESSAGE, SHELL_CHANGE_MESSAGE,
+    WATCH_SIGNAL_MESSAGE, WORKER_MESSAGE,
 };
 use super::session_end::run_session_end_action;
 use super::shell_change::release_shell_change;
@@ -42,6 +42,7 @@ use super::window::{PhysicalSize, TimerId, WindowHandle};
 use super::window_frame::handle_settings_message;
 use super::window_roles::WindowRole;
 use super::window_state::{free_window_state, is_host_window, window_role};
+use super::win_key;
 use super::worker_wakeup::WorkerMessage;
 
 // ####################
@@ -208,17 +209,14 @@ pub(super) extern "system" fn window_procedure(
         WM_HOTKEY if wparam.0 == START_HOTKEY_ID as usize => {
             // The low word of `lparam` names the chord's modifiers.
             note_hotkey_chord((lparam.0 & 0xFFFF) as u32);
-            receive_system_broadcast(
-                window,
-                SystemEvent::StartHotkeyPressed,
-                message,
-                wparam,
-                lparam,
-            )
+            receive_system_broadcast(window, SystemEvent::StartHotkeyPressed, message, wparam, lparam)
         }
         WM_HOTKEY if wparam.0 == ESCAPE_HOTKEY_ID as usize => {
             receive_system_broadcast(window, SystemEvent::EscapePressed, message, wparam, lparam)
         }
+        // The masking chord the hook injects: its press granted the
+        // foreground; consuming the message is all it asks.
+        WM_HOTKEY if wparam.0 == win_key::WIN_KEY_MASK_HOTKEY_ID as usize => LRESULT(0),
         WM_HOTKEY if is_host_window(window) => {
             if let Some(number) = numbered_hotkey(wparam.0) {
                 note_numbered_hotkey(number);

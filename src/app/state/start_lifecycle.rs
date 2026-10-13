@@ -26,6 +26,8 @@ pub(super) enum StartSource {
         anchor: StartAnchor,
     },
     Hotkey,
+    /// The Windows key's Win+T chord: Start opens on its Windows section.
+    WinTaskbar,
 }
 
 impl AppState {
@@ -51,8 +53,9 @@ impl AppState {
         if !matches!(source, StartSource::Hotkey) {
             forget_hotkey_chord();
         }
+        let windows_view = matches!(source, StartSource::WinTaskbar);
         let source = match source {
-            StartSource::Hotkey => self.hotkey_source(),
+            StartSource::Hotkey | StartSource::WinTaskbar => self.hotkey_source(),
             bar => Some(bar),
         };
         if let Some(StartSource::Bar { window, .. }) = source {
@@ -107,6 +110,9 @@ impl AppState {
                     flush_edge,
                 },
             );
+            if windows_view {
+                instance.start.show_windows_view();
+            }
         }
         instance
             .start
@@ -142,6 +148,9 @@ impl AppState {
         if !instance.handle.is_foreground() {
             self.hide_start_now();
             eprintln!("hexway: Windows did not let Start take the foreground, so it stays closed");
+            // Start never opens without the keyboard (WK-3): say so where the
+            // press that asked for it can be seen.
+            self.say_taskbar_line(crate::ui::settings_copy::WIN_KEY_NO_KEYBOARD, None);
             return;
         }
         instance.shadow_window.show();

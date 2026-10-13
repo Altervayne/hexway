@@ -15,7 +15,7 @@ use std::fmt::{self, Display, Formatter};
 use windows::Win32::Foundation::ERROR_HOTKEY_ALREADY_REGISTERED;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     HOT_KEY_MODIFIERS, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT, RegisterHotKey,
-    UnregisterHotKey, VK_ESCAPE, VK_F1, VK_SPACE,
+    UnregisterHotKey, VK_ESCAPE, VK_F1, VK_F24, VK_SPACE,
 };
 
 // -- Crate Imports --
@@ -90,6 +90,54 @@ impl HotkeyRegistration {
     /// The chord this registration holds.
     pub fn chord(&self) -> HotkeyChord {
         self.chord
+    }
+}
+
+/// The masking chord the Windows key hook injects around a taken Windows key
+/// release: Ctrl+Alt+Shift+F24. The injection both keeps Explorer from seeing
+/// a solo release and fires this hotkey, whose press grants Hexway the
+/// foreground (WK-3). Registered while the hook runs; consumed silently by
+/// the window procedure.
+pub struct WinKeyMaskChord {
+    host: WindowHandle,
+}
+
+impl WinKeyMaskChord {
+    /// Register the masking chord on `host`.
+    pub fn register(host: WindowHandle) -> Result<WinKeyMaskChord, HotkeyError> {
+        // SAFETY: the host is a valid window owned by this thread; the id is
+        // ours and released in `drop`.
+        let registered = unsafe {
+            RegisterHotKey(
+                Some(host.hwnd()),
+                super::win_key::WIN_KEY_MASK_HOTKEY_ID,
+                HOT_KEY_MODIFIERS((MOD_CONTROL | MOD_ALT | MOD_SHIFT | MOD_NOREPEAT).0),
+                u32::from(VK_F24.0),
+            )
+        };
+        match registered {
+            Ok(()) => Ok(WinKeyMaskChord { host }),
+            Err(_) => {
+                let code = most_recent_error_code();
+                if code == ERROR_HOTKEY_ALREADY_REGISTERED.0 {
+                    Err(HotkeyError::TakenByAnotherApp)
+                } else {
+                    Err(HotkeyError::RegistrationFailed(code))
+                }
+            }
+        }
+    }
+}
+
+impl Drop for WinKeyMaskChord {
+    fn drop(&mut self) {
+        // SAFETY: releases the id registered in `register` on the same window.
+        unsafe {
+            let _ = UnregisterHotKey(
+                Some(self.host.hwnd()),
+                super::win_key::WIN_KEY_MASK_HOTKEY_ID,
+            );
+        }
     }
 }
 

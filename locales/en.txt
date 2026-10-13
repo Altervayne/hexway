@@ -3236,7 +3236,7 @@ change_hidden = The Windows taskbar is hidden on every screen only while Hexway 
 change_ended = If Hexway is ended from Task Manager, crashes hard or stops responding, it comes back on Hexway's next start, or turn off "Automatically hide the taskbar" in Windows Settings, or run explorer.exe from Task Manager.
 change_auto_hide = While Hexway replaces the Windows taskbar, Windows' "Automatically hide the taskbar" is Hexway's: it stays on, and a change to it is not kept. Your own setting comes back when Hexway stops.
 change_tray = Tray icons move to Hexway's bar.
-change_start = Windows' Start, search and notifications stay, and the Windows key still opens Windows' Start.
+change_start = Windows' Start, search and notifications stay, and the Windows key stays Windows' unless you choose Hexway's below.
 change_missing = Not on Hexway's bar: Widgets, Task view and the search box. Their shortcuts still work. To safely remove hardware, right-click the drive in File Explorer, then Eject.
 # What must be on the main bar before Replace now.
 checklist = Start, the tray, quick settings, the clock and the bell are on your Main bar.
@@ -3270,6 +3270,7 @@ taskbar = Windows taskbar
 taskbar = Windows taskbar
 taskbar_way_back = The way back
 taskbar_back = About
+windows_key = The Windows key
 
 [settings.row]
 taskbar_page.label = Replace the Windows taskbar
@@ -3305,6 +3306,29 @@ taskbar_way_back.keywords = way back quit crash task manager explorer sign out a
 taskbar_windows.label = Windows' taskbar settings
 taskbar_windows.help = "Automatically hide the taskbar" is there.
 taskbar_windows.keywords = windows taskbar settings auto-hide automatically hide
+# The Windows key switches, on the Keyboard page and as the flow's choices.
+win_key_start.label = The Windows key opens Hexway's Start
+win_key_start.help = A tap on the Windows key opens and closes Hexway's Start. Hexway watches the Windows key to do this. Some security programs warn about it.
+win_key_start.keywords = windows key start open
+win_key_shortcuts.label = Windows key shortcuts follow Hexway's bar
+win_key_shortcuts.help = Win+1 to 9 open the bar's buttons, Win+T lists the open windows, and Win+B opens the tray. Win+Shift+number opens a new window, Win+Ctrl+number cycles a button's windows, and Win+Alt+number opens its menu. Hexway watches the Windows key to do this. Some security programs warn about it.
+win_key_shortcuts.keywords = win+1 windows key shortcuts number taskbar tray
+# What the flow's keyboard choices say.
+win_key.flow_help = These work while Hexway replaces the Windows taskbar; the same switches are on the Keyboard page.
+leave_win_key_to.label = Leave the Windows key to these apps
+leave_win_key_to.help = While one of these programs is in front, the Windows key reaches it: Remote Desktop and virtual machines keep it. A comma-separated list of program names or full paths, or none.
+leave_win_key_to.keywords = leave windows key remote desktop virtual machine mstsc vmconnect exclusions
+leave_win_key_to.step = Leave the Windows key to
+# What the field says under its row when the text is not a list.
+leave_win_key_to.not_a_list = Write a comma-separated list of program names or full paths, or none.
+# The honest notes: an administrator window blinds the hook (WK-10), and the
+# hook watches the Windows key, nothing else (WK-11).
+win_key_administrator.label = While a program running as administrator is in front
+win_key_administrator.help = Windows does not let Hexway see the keys then: the Windows key stays Windows' until another window is in front. Hexway never asks to run as administrator.
+win_key_administrator.keywords = administrator elevated windows key security
+win_key_watched.label = What Hexway watches
+win_key_watched.help = Hexway watches the Windows key and the chords it takes, nothing else: no other key is ever looked at or stored. Ctrl+Esc always opens Windows' Start.
+win_key_watched.keywords = windows key watched hook ctrl+esc privacy security
 
 [settings.button]
 taskbar_page = Windows taskbar...
@@ -3325,6 +3349,15 @@ bring_back_taskbar = Bring back the Windows taskbar
 [taskbar]
 # Said after Quit Hexway's question while Hexway replaces the Windows taskbar.
 quit = The Windows taskbar comes back.
+# Windows silently removed the Windows key hook; Hexway reinstalled it (WK-12).
+win_key_hook_back = Windows stopped Hexway's Windows key shortcuts for a moment. They work again.
+# Windows removed the hook a second time within a minute: it stays off until
+# Hexway restarts (WK-12).
+win_key_hook_gone = Windows stopped Hexway's Windows key shortcuts again, so they stay off until Hexway restarts.
+# {line}: the config.ini line that locks a Windows key switch off.
+win_key_locked = Set in config.ini: {line}.
+# Start stayed closed rather than open without the keyboard (WK-3).
+win_key.no_keyboard = Start could not take the keyboard, so it stayed closed.
 # A line of every import's preview.
 import = Replacing the Windows taskbar is set on each PC, so an import never turns it on.
 # The status line after Reset all gave the Windows taskbar back.

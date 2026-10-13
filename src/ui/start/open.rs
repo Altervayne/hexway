@@ -42,6 +42,7 @@ impl Start {
         self.lines.clear();
         self.selected = None;
         self.scroll = 0.0;
+        self.windows_view = false;
         self.hover = None;
         self.pressed = None;
         self.press_began = None;
@@ -53,4 +54,10 @@ impl Start {
         self.motion.on_open();
     }
 
+    /// Open on the Windows section (Win+T): every window, the first selected,
+    /// until the first typed character.
+    pub fn show_windows_view(&mut self) {
+        self.windows_view = true;
+        self.refilter();
+    }
 }

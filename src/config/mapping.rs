@@ -54,7 +54,7 @@ pub(super) fn map_document(
     let mut look = LookLayer::default();
     let mut screens: Vec<ScreenSection> = Vec::new();
     let mut launcher_entries: Vec<LauncherEntry> = Vec::new();
-    let mut shell_lock = None;
+    let mut shell_lock = super::shell_lock::ShellLocks::default();
 
     for section in document.sections() {
         match classify_section(&section.name) {
@@ -96,6 +96,7 @@ pub(super) fn map_document(
             }
             SectionClass::Quiet => read_quiet_section(section, LayerSource::ConfigFile, &mut look.quiet, diagnostics),
             SectionClass::Tray => super::tray::read_tray_section(section, LayerSource::ConfigFile, &mut look.tray, diagnostics),
+            SectionClass::Keys => super::keys::read_keys_section(section, LayerSource::ConfigFile, &mut look.keys, diagnostics),
             SectionClass::Shell => shell_lock = read_shell_section(section, diagnostics),
             SectionClass::Monitoring => read_monitoring_section(
                 section,
@@ -579,7 +580,7 @@ mod tests {
             },
             locks: Vec::new(),
             screen_locks: Vec::new(),
-            shell_lock: None,
+            shell_lock: crate::config::shell_lock::ShellLocks::default(),
         };
 
         // The lines behind the locks are pinned on their own.

@@ -84,6 +84,7 @@ mod window_procedure;
 mod window_region;
 mod window_roles;
 mod window_state;
+mod win_key;
 mod worker_wakeup;
 
 // Re-exported safe boundary API: the layers above touch these, never windows-rs.
@@ -102,23 +103,20 @@ pub use folder_watch::{FolderWatcher, WatchPurpose, WatchedChanges};
 #[cfg(test)]
 pub use foreign::WindowFlags;
 pub use foreign::{
-    Activation, Foreground, ForeignWindow, PlaceFrame, PlaceOutcome, PlaceState, PlaceTarget,
-    PostedRequest, ProcessFacts, QuietOutcome, SavedPlacement, ThumbnailLink, WindowChange,
-    WindowIdentity, WindowOwner, WindowReading, WindowSnapshot, maximize_in_front, minimize_quietly,
-    restore_quietly, snapshot_windows, stack_behind,
-    WindowWatch, accepts_messages, allow_foreground, bring_forward, enumerate_windows, foreground,
+    Activation, Foreground, ForeignWindow, PlaceFrame, PlaceOutcome, PlaceState, PlaceTarget, PostedRequest,
+    ProcessFacts, QuietOutcome, SavedPlacement, ThumbnailLink, WindowChange, WindowIdentity, WindowOwner,
+    WindowReading, WindowSnapshot, maximize_in_front, minimize_quietly, restore_quietly, snapshot_windows,
+    stack_behind, WindowWatch, accepts_messages, allow_foreground, bring_forward, enumerate_windows, foreground,
     is_hexway_window, place_window, process_facts, read_window, request_close, request_minimize,
     return_focus, take_window_changes, window_icon, window_identity, window_owner, window_process,
 };
 pub use held_chord::forget_hotkey_chord;
-pub use hotkey::{EscapeHotkey, HotkeyError, HotkeyRegistration, probe_hotkey, take_pressed_hotkeys};
+pub use hotkey::{EscapeHotkey, HotkeyError, HotkeyRegistration, WinKeyMaskChord, probe_hotkey, take_pressed_hotkeys};
+pub use win_key::{WinChord, WinChordMods, WinKeyConfig, WinKeyHook, take_pressed_win_chords};
 pub use image_codec::import_picture;
 pub use image_decode::{decode_art, decode_picture};
 pub use image_pixels::ImagePixels;
-pub use input::{
-    Key, KeyEvent, KeyModifiers, RawKey, MouseButton, MouseEvent, PhysicalPoint, PointerKind,
-    PointerModifiers,
-};
+pub use input::{Key, KeyEvent, KeyModifiers, MouseButton, MouseEvent, PhysicalPoint, PointerKind, PointerModifiers, RawKey};
 pub use input_language::{InputLanguage, foreground_input_language};
 pub use installed_apps::{EnumerationEnd, InstalledApp, enumerate_installed_apps};
 pub use languages::preferred_ui_languages;
@@ -156,9 +154,10 @@ pub use sound::{
 };
 pub use system_event::SystemEvent;
 pub use system_panel::{SystemPanel, open_system_panel};
-pub use taskbar::{TaskbarShowWatch, announce_taskbar_to_apps, hide_shown_taskbars, hide_windows_taskbars, machine_guid};
-pub use taskbar::{own_process, process_runs, set_taskbar_state, show_windows_taskbars, taskbar_state, windows_build};
-pub use taskbar::{windows_taskbar_depths, windows_taskbar_edges, windows_taskbar_hidden, windows_taskbar_process};
+pub use taskbar::{TaskbarShowWatch, announce_taskbar_to_apps, hide_shown_taskbars, hidden_taskbar_front};
+pub use taskbar::{hide_windows_taskbars, machine_guid, own_process, process_runs, set_taskbar_state, show_windows_taskbars};
+pub use taskbar::{taskbar_state, windows_build, windows_taskbar_depths, windows_taskbar_edges, windows_taskbar_hidden, windows_taskbar_process};
+pub use win_key::{start as start_win_key_hook, set_config as set_win_key_config};
 pub use time_zone::WindowsZones;
 pub(crate) use tray::{TRAY_THREAD_NAMES, TrayHost, TrayIconCopy, TrayOrder, TraySnapshot, deliver_tray_gesture, resolved_program};
 pub use window::{PhysicalSize, TimerId, Window, WindowHandle, enable_per_monitor_dpi_awareness};

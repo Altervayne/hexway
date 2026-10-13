@@ -111,6 +111,8 @@ impl AppState {
             tray: Default::default(),
             workers: WorkerSupervisor::new(),
             hotkey: None,
+            win_key_hook: None,
+            win_key_mask: None,
             shell_change: None,
             window_watch: None,
             bars,
