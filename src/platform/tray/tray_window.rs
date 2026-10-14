@@ -4,24 +4,27 @@
 //! procedure answers the tray's traffic and nothing else: a close sent by
 //! another process never ends it, every other message is the default's, and
 //! a message that panics the tray ends its loop, never the process. Both
-//! windows tell the shell trace what they leave to the default.
+//! windows tell the shell trace what they leave to the default. While the
+//! trace is on, the tray window also names itself as the taskbar list's
+//! target, so apps' overlay, progress and thumbnail calls reach the trace.
 
 // -- Std Imports --
 use std::sync::OnceLock;
 
 // -- Windows Imports --
-use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, WPARAM};
+use windows::Win32::Foundation::{HANDLE, HINSTANCE, HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::DataExchange::COPYDATASTRUCT;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::{
     ChangeWindowMessageFilterEx, CreateWindowExW, DefWindowProcW, DestroyWindow, HWND_BOTTOM, MSGFLT_ALLOW,
-    PostQuitMessage, RegisterClassExW, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetWindowPos, WINDOW_EX_STYLE, WM_CLOSE,
+    PostQuitMessage, RegisterClassExW, RemovePropW, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetPropW, SetWindowPos,
+    WINDOW_EX_STYLE, WM_CLOSE,
     WM_COPYDATA, WM_TIMER, WNDCLASSEXW, WS_CHILD, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
 use windows::core::{PCWSTR, w};
 
 // -- Crate Imports --
-use super::shell_trace::{trace_tray_copy, trace_tray_message};
+use super::shell_trace::{shell_trace_enabled, trace_tray_copy, trace_tray_message};
 use super::shell_trays::TRAY_CLASS;
 use super::trace_lines::TraceWindow;
 use super::tray_events::{explorer_broadcast, take_orders, timer_fired};
@@ -33,6 +36,9 @@ use crate::platform::system_event::{allow_taskbar_created, is_taskbar_created};
 
 /// The child apps walk to for the tray's place.
 const NOTIFY_CLASS: PCWSTR = w!("TrayNotifyWnd");
+/// The property shell32's taskbar list reads on the first `Shell_TrayWnd` to
+/// find the window its overlay, progress and thumbnail calls are sent to.
+const TASKBAND_PROPERTY: PCWSTR = w!("TaskbandHWND");
 /// The most bytes of one payload copied; a larger one is answered with
 /// nothing and goes nowhere.
 const MOST_COPIED: usize = 64 * 1024;
@@ -81,6 +87,13 @@ pub(super) fn create_tray_windows() -> Result<TrayWindows, u32> {
         let _ = ChangeWindowMessageFilterEx(tray, WM_COPYDATA, MSGFLT_ALLOW, None);
     }
     allow_taskbar_created(tray);
+    if shell_trace_enabled() {
+        // SAFETY: a property on a window this thread owns, removed before
+        // the window is destroyed.
+        unsafe {
+            let _ = SetPropW(tray, TASKBAND_PROPERTY, Some(HANDLE(tray.0)));
+        }
+    }
     Ok(TrayWindows { tray })
 }
 
@@ -94,8 +107,10 @@ pub(super) fn lower_tray_window(windows: TrayWindows) {
 
 /// Destroy the windows; the child goes with its parent.
 pub(super) fn destroy_tray_windows(windows: TrayWindows) {
-    // SAFETY: a window this thread created, destroyed once.
+    // SAFETY: a window this thread created, destroyed once; its property is
+    // removed first, absent or not.
     unsafe {
+        let _ = RemovePropW(windows.tray, TASKBAND_PROPERTY);
         let _ = DestroyWindow(windows.tray);
     }
 }

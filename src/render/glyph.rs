@@ -63,13 +63,26 @@ impl RenderContext<'_> {
         color: Color,
         finish: GlyphFinish,
     ) -> Result<(), Error> {
+        let stroke = self.scale.glyph_stroke();
+        self.stroke_glyph_at(glyph, bounds, color, finish, stroke)
+    }
+
+    /// Stroke `glyph` as `stroke_glyph` does, `stroke` DIPs wide instead of
+    /// the frame's glyph weight: for glyphs that sit beside one-pixel drawings.
+    pub fn stroke_glyph_at(
+        &mut self,
+        glyph: &Glyph,
+        bounds: LogicalRect,
+        color: Color,
+        finish: GlyphFinish,
+        stroke: f32,
+    ) -> Result<(), Error> {
         let brush = self.solid_brush(color)?;
         let style = match finish {
             GlyphFinish::Round => self.device.round_style().clone(),
             GlyphFinish::Square => self.device.glyph_style().clone(),
         };
         let path = self.glyph_path(glyph, bounds, D2D1_FIGURE_BEGIN_HOLLOW)?;
-        let stroke = self.scale.glyph_stroke();
         // SAFETY: a closed path stroked on the bound context.
         unsafe { self.context.DrawGeometry(&path, &brush, stroke, &style) };
         Ok(())

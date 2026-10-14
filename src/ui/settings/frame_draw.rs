@@ -11,8 +11,8 @@ use super::outcome::CaptionCommand;
 use super::target::Target;
 use crate::render::theme::Palette;
 use crate::render::{
-    Error as RenderError, Fill, GlyphFinish, LogicalPoint, LogicalRect, RenderContext, Shape,
-    TextAlignment, TextStyle,
+    Error as RenderError, Fill, Glyph, GlyphFinish, GlyphStep, LogicalPoint, LogicalRect,
+    RenderContext, Shape, TextAlignment, TextStyle,
 };
 use crate::ui::copy::{HEXWAY_SETTINGS, Phrase};
 use crate::ui::glyphs::{MarkLook, draw_mark, glyph_edit};
@@ -218,9 +218,72 @@ impl SettingsView {
                 context.fill_rect(back_side, ink)
             }
             CaptionCommand::Maximize => context.outline_shape(&Shape::Rect(glyph), ink),
-            CaptionCommand::Close => {
-                context.stroke_glyph(&glyph_edit::CLOSE, glyph, ink, GlyphFinish::Square)
-            }
+            CaptionCommand::Close => context.stroke_glyph_at(
+                &glyph_edit::CLOSE,
+                box_spanning(&glyph_edit::CLOSE, glyph),
+                ink,
+                GlyphFinish::Square,
+                pixel,
+            ),
         }
+    }
+}
+
+/// The box to draw `glyph` in so its strokes span exactly `square`, as the
+/// other caption glyphs do: the drawing covers only part of its canvas.
+fn box_spanning(glyph: &Glyph, square: LogicalRect) -> LogicalRect {
+    let (low, high) = glyph
+        .steps
+        .iter()
+        .filter_map(|step| match *step {
+            GlyphStep::Move(x, y) | GlyphStep::Line(x, y) => Some((x, y)),
+            _ => None,
+        })
+        .fold((glyph.canvas, 0.0_f32), |(low, high), (x, y)| {
+            (low.min(x).min(y), high.max(x).max(y))
+        });
+    if high <= low {
+        return square;
+    }
+    let unit = square.width() / (high - low);
+    let left = square.left - low * unit;
+    let top = square.top - low * unit;
+    LogicalRect {
+        left,
+        top,
+        right: left + glyph.canvas * unit,
+        bottom: top + glyph.canvas * unit,
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::box_spanning;
+    use crate::render::LogicalRect;
+    use crate::ui::glyphs::glyph_edit;
+
+    #[test]
+    fn the_close_cross_spans_the_same_square_as_its_neighbours() {
+        let square = LogicalRect {
+            left: 100.0,
+            top: 40.0,
+            right: 110.0,
+            bottom: 50.0,
+        };
+        let drawn = box_spanning(&glyph_edit::CLOSE, square);
+        assert_eq!(
+            drawn,
+            LogicalRect {
+                left: 95.0,
+                top: 35.0,
+                right: 115.0,
+                bottom: 55.0,
+            },
+            "the cross's 5 to 15 on its 20 canvas lands on the 10 DIP square"
+        );
     }
 }

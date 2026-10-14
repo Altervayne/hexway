@@ -38,7 +38,7 @@ struct TraceState {
 }
 
 /// Whether the trace is on, read once.
-fn shell_trace_enabled() -> bool {
+pub(super) fn shell_trace_enabled() -> bool {
     *ENABLED.get_or_init(|| std::env::var_os(TRACE_VARIABLE).is_some_and(|value| value == "1"))
 }
 
