@@ -170,6 +170,38 @@ pub(in crate::ui::bar) fn pip_rect(plate: LogicalRect, edge: DockEdge) -> Logica
     }
 }
 
+/// A window button's icon box: 24 DIP on plates whose cross is 32 or more,
+/// 20 from 28, 16 below; 8 in from the start on a labelled button, else
+/// centred.
+pub(super) fn slot_icon_rect(plate: LogicalRect, edge: DockEdge, labelled: bool) -> LogicalRect {
+    let cross = if edge.is_horizontal() {
+        plate.height()
+    } else {
+        plate.width()
+    };
+    let side = if cross >= 32.0 {
+        24.0
+    } else if cross >= 28.0 {
+        20.0
+    } else {
+        16.0
+    };
+    if !labelled {
+        return icon_rect(plate, edge, side);
+    }
+    let square = LogicalRect {
+        right: plate.left + plate.height(),
+        ..plate
+    };
+    let centred = icon_rect(square, edge, side);
+    let left = plate.left + 8.0;
+    LogicalRect {
+        left,
+        right: left + side,
+        ..centred
+    }
+}
+
 /// The icon box of `side` in `plate`: centred, then moved toward the far side
 /// until it clears the lane.
 pub(in crate::ui::bar) fn icon_rect(plate: LogicalRect, edge: DockEdge, side: f32) -> LogicalRect {

@@ -11,7 +11,7 @@ use super::own_window_entry::SETTINGS_SLOT_KEY;
 use super::start_lifecycle::StartSource;
 use crate::app::windows::request_follow::ArrangeAct;
 use crate::app::windows::win_number::{WinNumberAct, WinNumberInput, win_number_plan};
-use crate::config::{ShellWinKeys, WinKeyOwner, save_shell_win_keys};
+use crate::config::{ShellWinKeys, WinKeyOwner};
 use crate::platform::{
     WinChord, WinChordMods, WinKeyConfig, hidden_taskbar_front, set_win_key_config,
     start_win_key_hook, take_pressed_win_chords,
@@ -19,14 +19,11 @@ use crate::platform::{
 use crate::ui::settings_copy as copy;
 
 impl AppState {
-    /// The switches as they stand on this PC: the choice in `state.ini`
-    /// (bound to this installation) unless `config.ini` locks one off.
+    /// The switches as they stand on this PC: the keys that hold (the
+    /// trial's pending choice, else `state.ini`'s for this installation)
+    /// unless `config.ini` locks one off.
     pub(in crate::app::state) fn effective_win_keys(&self) -> ShellWinKeys {
-        let chosen = self
-            .screens
-            .state
-            .shell
-            .win_keys_here(self.takeover.installation.as_deref());
+        let chosen = self.chosen_win_keys();
         let locks = &self.settings.config_file.shell_lock;
         ShellWinKeys {
             win_key: if locks.win_key.is_some() { WinKeyOwner::Windows } else { chosen.win_key },
@@ -103,28 +100,6 @@ impl AppState {
     /// the next start (WK-12).
     pub(super) fn on_win_key_hook_gone(&mut self) {
         self.say_taskbar_line(copy::WIN_KEY_HOOK_GONE, None);
-    }
-
-    /// The Keyboard page's switch asked for `keys`: written at once, while
-    /// held; the flow's pending choice changes with it either way.
-    pub(in crate::app::state) fn choose_win_keys(&mut self, keys: ShellWinKeys) {
-        self.takeover.flow_win_keys = keys;
-        let Some(path) = self.screens.state_path.as_deref() else {
-            return;
-        };
-        let Some(installation) = self.takeover.installation.as_deref() else {
-            return;
-        };
-        match save_shell_win_keys(path, installation, &keys) {
-            Ok(()) => {
-                self.screens.state.shell.win_keys = keys;
-                self.sync_win_key_hook();
-                self.refresh_settings_window();
-            }
-            Err(error) => {
-                eprintln!("hexway: the Windows key choice could not be saved: {error}");
-            }
-        }
     }
 
     /// Win+number: the main bar's `number`th window button in visual order.

@@ -3,7 +3,9 @@
 //! change writes the file as any change does; Done, or closing the window,
 //! ends the first run and writes the fresh file when there still is none.
 //! Start with Windows lives in the registry, read fresh and written only by
-//! its switch.
+//! its switch. The takeover's facts are read before Get started opens, so the
+//! Windows taskbar page it leads to knows at once whether the taskbar can be
+//! replaced on this PC.
 
 // -- Crate Imports --
 use super::super::AppState;
@@ -13,6 +15,47 @@ use crate::platform::{SIGN_IN_RUN, hexway_command, read_run_value, write_run_val
 use crate::ui::Page;
 use crate::ui::copy::Phrase;
 use crate::ui::settings_copy as copy;
+
+/// The steps of a start that Get started and the Windows taskbar page rest
+/// on.
+pub(in crate::app::state) trait SetupSteps {
+    /// Read this installation, Windows' build and the restore record's place.
+    fn read_takeover(&mut self);
+    /// Open Get started on a first run.
+    fn offer_setup(&mut self);
+    /// Put back a hold nobody gave back; take the taskbar's place again when
+    /// kept here.
+    fn start_takeover_now(&mut self);
+    /// Hand an open settings window a fresh model.
+    fn refresh_settings(&mut self);
+}
+
+/// Open Get started on a first run and start the takeover: its facts first,
+/// and the settings window following whatever the takeover's start changed.
+pub(in crate::app::state) fn open_setup_and_takeover(steps: &mut impl SetupSteps) {
+    steps.read_takeover();
+    steps.offer_setup();
+    steps.start_takeover_now();
+    steps.refresh_settings();
+}
+
+impl SetupSteps for AppState {
+    fn read_takeover(&mut self) {
+        self.read_takeover_facts();
+    }
+
+    fn offer_setup(&mut self) {
+        self.offer_get_started();
+    }
+
+    fn start_takeover_now(&mut self) {
+        self.start_takeover();
+    }
+
+    fn refresh_settings(&mut self) {
+        self.refresh_settings_window();
+    }
+}
 
 impl AppState {
     /// Once started: with no `settings.ini` on disk, open Get started.
@@ -74,5 +117,56 @@ impl AppState {
             eprintln!("hexway: Start with Windows was not changed: {error}");
         }
         self.refresh_settings_window();
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{SetupSteps, open_setup_and_takeover};
+
+    /// A start that records each step, and what Get started would find.
+    #[derive(Default)]
+    struct Start {
+        steps: Vec<&'static str>,
+        takeover_read: bool,
+        /// Whether the Windows taskbar page knew its facts when Get started
+        /// opened.
+        page_knew: Option<bool>,
+    }
+
+    impl SetupSteps for Start {
+        fn read_takeover(&mut self) {
+            self.takeover_read = true;
+            self.steps.push("read the takeover");
+        }
+
+        fn offer_setup(&mut self) {
+            self.page_knew = Some(self.takeover_read);
+            self.steps.push("get started");
+        }
+
+        fn start_takeover_now(&mut self) {
+            self.steps.push("start the takeover");
+        }
+
+        fn refresh_settings(&mut self) {
+            self.steps.push("refresh settings");
+        }
+    }
+
+    #[test]
+    fn on_a_first_run_get_started_opens_with_the_takeovers_facts_read() {
+        let mut start = Start::default();
+        open_setup_and_takeover(&mut start);
+        assert_eq!(start.page_knew, Some(true), "the page can offer Replace the Windows taskbar");
+        assert_eq!(
+            start.steps,
+            ["read the takeover", "get started", "start the takeover", "refresh settings"],
+            "the settings window follows what the takeover's start changed"
+        );
     }
 }

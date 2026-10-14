@@ -29,12 +29,18 @@ impl AppState {
         });
     }
 
-    /// Settle the record, say how the last hold ended, and take the taskbar's
-    /// place again when the person kept that here.
-    pub(in crate::app::state) fn start_takeover(&mut self) {
+    /// Read what the takeover rests on: this installation, Windows' build
+    /// and the restore record's place.
+    pub(in crate::app::state) fn read_takeover_facts(&mut self) {
         self.takeover.installation = this_installation();
         self.takeover.build = windows_build();
         self.takeover.record = default_restore_path().map(RestoreFile::new);
+    }
+
+    /// Settle the record, say how the last hold ended, and take the taskbar's
+    /// place again when the person kept that here. The takeover's facts are
+    /// read first.
+    pub(in crate::app::state) fn start_takeover(&mut self) {
         let settled = self.settle_taskbar_record();
         match settled {
             Settled::ShownOnly => self.say_taskbar_line(copy::TASKBAR_UNREADABLE, None),

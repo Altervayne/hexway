@@ -14,6 +14,7 @@ mod freeze;
 mod icon_box;
 mod marks;
 mod member_row;
+mod paint_order;
 mod placement;
 mod room;
 mod tree;

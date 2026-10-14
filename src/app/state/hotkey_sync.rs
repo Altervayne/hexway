@@ -79,8 +79,7 @@ impl AppState {
         self.follow_pop_outs();
         self.offer_new_screen_notice();
         self.say_start_net(crate::config::StartNet::Clear);
-        self.offer_get_started();
-        self.start_takeover();
+        super::setup::open_setup_and_takeover(self);
     }
 
     /// A startup retry is due.

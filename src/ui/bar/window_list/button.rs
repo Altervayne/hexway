@@ -2,13 +2,15 @@
 //! that wants attention, the pressed plate, the app's icon one pixel to one
 //! pixel (its initial on a plate until the icon arrives), the title on a
 //! labelled button or a Wide bar's row, the running marks in the lane, and the
-//! attention pip. The overflow tile is a rest plate with "+N"; a Wide bar's
+//! attention pip in front of them all, in the order `paint_order` gives. The
+//! overflow tile is a rest plate with "+N"; a Wide bar's
 //! rows under an app are drawn in `tree`. The active line and the attention
 //! pulse are compositor layers, drawn elsewhere.
 
 // -- Crate Imports --
 use super::icon_box::draw_icon_box;
-use super::marks::{icon_rect, indicator_rects, pip_rect};
+use super::marks::{indicator_rects, pip_rect, slot_icon_rect};
+use super::paint_order::{ButtonLayer, button_layers};
 use super::tree::draw_child;
 use super::{WindowChild, WindowSlot};
 use crate::config::Detail;
@@ -61,22 +63,20 @@ pub(in crate::ui::bar) fn draw_window_button(
                 context.outline_shape(&shape, palette.stroke_subtle)?;
             }
             draw_plates(context, element, container, pressed_only(state), look)?;
-            if attention {
-                draw_attention(context, &shape, plate, look)?;
+            for layer in button_layers(attention, false, false) {
+                if layer != ButtonLayer::Face {
+                    draw_layer(context, layer, &shape, plate, look)?;
+                    continue;
+                }
+                let style = if plate.height().min(plate.width()) >= 32.0 {
+                    TextStyle::BarValue
+                } else {
+                    TextStyle::CaptionStrong
+                };
+                let text = format!("+{}", count.min(99));
+                context.draw_text(&text, style, plate, palette.text_secondary, TextAlignment::Center)?;
             }
-            let style = if plate.height().min(plate.width()) >= 32.0 {
-                TextStyle::BarValue
-            } else {
-                TextStyle::CaptionStrong
-            };
-            let text = format!("+{}", count.min(99));
-            context.draw_text(
-                &text,
-                style,
-                plate,
-                palette.text_secondary,
-                TextAlignment::Center,
-            )
+            Ok(())
         }
         ButtonContent::Child(child) => draw_child(context, element, container, look, child, state),
         ButtonContent::Slot { slot, labelled } => {
@@ -89,22 +89,14 @@ pub(in crate::ui::bar) fn draw_window_button(
                 ..pressed_only(state)
             };
             draw_plates(context, element, container, held, look)?;
-            if slot.attention {
-                draw_attention(context, &shape, plate, look)?;
-            } else if slot.active && look.spec.is_console() {
-                draw_open_ticks(context, plate, palette)?;
+            let open_ticks = slot.active && look.spec.is_console();
+            for layer in button_layers(slot.attention, slot.watched, open_ticks) {
+                match layer {
+                    ButtonLayer::Face => draw_slot(context, slot, plate, labelled, look)?,
+                    other => draw_layer(context, other, &shape, plate, look)?,
+                }
             }
-            if slot.watched && !slot.attention {
-                // The watch's mark, hollow in the pip's own corner: the
-                // filled pip takes its place when the watch fires.
-                let mark = Shape::Hexagon {
-                    bounds: pip_rect(plate, look.spec.edge),
-                    point_depth: 2.5,
-                    axis: ShapeAxis::Horizontal,
-                };
-                context.outline_shape(&mark, palette.text_secondary)?;
-            }
-            draw_slot(context, slot, plate, labelled, look)
+            Ok(())
         }
     }
 }
@@ -118,27 +110,35 @@ pub(super) fn pressed_only(state: WidgetState) -> WidgetState {
     }
 }
 
-/// The held attention plate, the console's ticks, and the pip; Focus keeps
-/// the pip alone.
-fn draw_attention(
+/// One of a button's layers but its face. Quiet mode and Focus keep the
+/// attention plate off and the pip alone; the watch's mark is hollow in the
+/// pip's own corner, and the filled pip takes its place when the watch fires.
+fn draw_layer(
     context: &mut RenderContext<'_>,
+    layer: ButtonLayer,
     shape: &Shape,
     plate: LogicalRect,
     look: &BarLook<'_>,
 ) -> Result<(), RenderError> {
     let palette = look.palette;
-    if look.attention.plate() {
-        context.fill_shape(shape, Fill::Solid(palette.accent_open))?;
-        if look.spec.is_console() {
-            draw_open_ticks(context, plate, palette)?;
-        }
-    }
-    let pip = Shape::Hexagon {
+    let corner = Shape::Hexagon {
         bounds: pip_rect(plate, look.spec.edge),
         point_depth: 2.5,
         axis: ShapeAxis::Horizontal,
     };
-    context.fill_shape(&pip, Fill::Solid(palette.accent))
+    match layer {
+        ButtonLayer::AttentionPlate if look.attention.plate() => {
+            context.fill_shape(shape, Fill::Solid(palette.accent_open))?;
+            if look.spec.is_console() {
+                draw_open_ticks(context, plate, palette)?;
+            }
+            Ok(())
+        }
+        ButtonLayer::OpenTicks => draw_open_ticks(context, plate, palette),
+        ButtonLayer::Pip => context.fill_shape(&corner, Fill::Solid(palette.accent)),
+        ButtonLayer::WatchMark => context.outline_shape(&corner, palette.text_secondary),
+        ButtonLayer::AttentionPlate | ButtonLayer::Face => Ok(()),
+    }
 }
 
 /// The icon, the title when labelled, and the running marks.
@@ -151,34 +151,8 @@ fn draw_slot(
 ) -> Result<(), RenderError> {
     let palette = look.palette;
     let edge = look.spec.edge;
-    let cross = if edge.is_horizontal() {
-        plate.height()
-    } else {
-        plate.width()
-    };
-    let side = if cross >= 32.0 {
-        24.0
-    } else if cross >= 28.0 {
-        20.0
-    } else {
-        16.0
-    };
     let opacity = if slot.hung { 0.5 } else { 1.0 };
-    let icon = if labelled {
-        let square = LogicalRect {
-            right: plate.left + plate.height(),
-            ..plate
-        };
-        let centred = icon_rect(square, edge, side);
-        let left = plate.left + 8.0;
-        LogicalRect {
-            left,
-            right: left + side,
-            ..centred
-        }
-    } else {
-        icon_rect(plate, edge, side)
-    };
+    let icon = slot_icon_rect(plate, edge, labelled);
     draw_icon_box(context, slot, icon, opacity, palette)?;
     if labelled {
         draw_title(context, slot, plate, icon.right + 8.0, look)?;

@@ -8,6 +8,10 @@
 //! application decides everything; the page shows its facts and hands back
 //! what was asked.
 
+// Submodules.
+#[cfg(test)]
+mod taskbar_harness;
+
 // -- Crate Imports --
 use super::SettingsView;
 use super::copy;

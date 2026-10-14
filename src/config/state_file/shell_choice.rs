@@ -3,8 +3,11 @@
 //! its `MachineGuid` (`installation`), and the Windows build it was kept on
 //! (`kept_on_build`), so a feature update asks again. A section whose
 //! `installation` does not match this installation counts as absent: a
-//! profile copied to another PC never brings the takeover with it. Written
-//! only when the person keeps the takeover or turns it off.
+//! profile copied to another PC never brings the takeover with it, and a
+//! write that binds the section to this installation drops the kept choice
+//! it carried from elsewhere, so only Keep on this PC keeps the takeover
+//! here (TK-3). Written only on the person's act: Keep, turning it off, a
+//! Windows key switch.
 
 // -- Std Imports --
 use std::path::Path;
@@ -107,6 +110,31 @@ impl ShellChoice {
             ShellWinKeys::default()
         }
     }
+
+    /// Hold what `save_shell_win_keys` wrote: the keys, on the installation
+    /// the section is now bound to, a kept choice from elsewhere dropped.
+    pub fn note_win_keys(&mut self, installation: &str, keys: ShellWinKeys) {
+        if !self.bound_to(installation) {
+            self.kept = false;
+            self.kept_on_build = None;
+        }
+        self.installation = Some(installation.to_owned());
+        self.win_keys = keys;
+    }
+
+    /// Hold what `save_shell_kept` wrote.
+    pub fn note_kept(&mut self, installation: &str, build: Option<u32>, keys: ShellWinKeys) {
+        self.note_win_keys(installation, keys);
+        self.kept = true;
+        self.kept_on_build = build;
+    }
+
+    /// Whether the section is bound to `installation`.
+    fn bound_to(&self, installation: &str) -> bool {
+        self.installation
+            .as_deref()
+            .is_some_and(|bound| bound.eq_ignore_ascii_case(installation))
+    }
 }
 
 /// Whether `text` reads as an installation: 16 hex digits.
@@ -132,43 +160,66 @@ pub fn save_shell_kept(
     build: Option<u32>,
     keys: &ShellWinKeys,
 ) -> Result<(), String> {
-    let set = |key: &str, value: String| StoreOperation::SetKey { section: SECTION_SHELL.to_owned(), key: key.to_owned(), value };
-    let mut operations = vec![
-        set(KEY_REPLACE, KEPT.to_owned()),
-        set(KEY_INSTALLATION, installation.to_owned()),
-        set(KEY_WIN_KEY, keys.win_key.token().to_owned()),
-        set(KEY_SHORTCUTS, keys.shortcuts.token().to_owned()),
-    ];
-    operations.push(match build {
-        Some(build) => set(KEY_KEPT_ON_BUILD, build.to_string()),
-        None => StoreOperation::RemoveKey { section: SECTION_SHELL.to_owned(), key: KEY_KEPT_ON_BUILD.to_owned() },
-    });
-    super::save_state_operations(path, &operations)
+    super::save_state_planned(path, |state| {
+        let mut operations = bind_to(&state.shell, installation);
+        operations.extend([
+            set(KEY_REPLACE, KEPT.to_owned()),
+            set(KEY_WIN_KEY, keys.win_key.token().to_owned()),
+            set(KEY_SHORTCUTS, keys.shortcuts.token().to_owned()),
+            match build {
+                Some(build) => set(KEY_KEPT_ON_BUILD, build.to_string()),
+                None => remove(KEY_KEPT_ON_BUILD),
+            },
+        ]);
+        operations
+    })
 }
 
 /// Write the Windows key switches on `installation` into the `state.ini` at
 /// `path`: the Keyboard page's act, binding the section to this PC when it
-/// makes it.
+/// makes it. A switch never keeps the takeover.
 pub fn save_shell_win_keys(path: &Path, installation: &str, keys: &ShellWinKeys) -> Result<(), String> {
-    let set = |key: &str, value: String| StoreOperation::SetKey { section: SECTION_SHELL.to_owned(), key: key.to_owned(), value };
-    super::save_state_operations(path, &[
-        set(KEY_WIN_KEY, keys.win_key.token().to_owned()),
-        set(KEY_SHORTCUTS, keys.shortcuts.token().to_owned()),
-        set(KEY_INSTALLATION, installation.to_owned()),
-    ])
+    super::save_state_planned(path, |state| {
+        let mut operations = vec![
+            set(KEY_WIN_KEY, keys.win_key.token().to_owned()),
+            set(KEY_SHORTCUTS, keys.shortcuts.token().to_owned()),
+        ];
+        operations.extend(bind_to(&state.shell, installation));
+        operations
+    })
 }
 
-/// Take the kept takeover out of the `state.ini` at `path`.
+/// Take the kept takeover out of the `state.ini` at `path`. It binds the
+/// section to no installation.
 pub fn save_shell_off(path: &Path) -> Result<(), String> {
-    let operation = StoreOperation::RemoveKey { section: SECTION_SHELL.to_owned(), key: KEY_REPLACE.to_owned() };
-    super::save_state_operations(path, &[operation])
+    super::save_state_operations(path, &[remove(KEY_REPLACE)])
 }
 
 /// Take the Windows key switches out of the `state.ini` at `path`: Reset all
-/// leaves them Windows' with the taskbar itself.
+/// leaves them Windows' with the taskbar itself. It binds the section to no
+/// installation.
 pub fn save_shell_keys_off(path: &Path) -> Result<(), String> {
-    let remove = |key: &str| StoreOperation::RemoveKey { section: SECTION_SHELL.to_owned(), key: key.to_owned() };
     super::save_state_operations(path, &[remove(KEY_WIN_KEY), remove(KEY_SHORTCUTS)])
+}
+
+fn set(key: &str, value: String) -> StoreOperation {
+    StoreOperation::SetKey { section: SECTION_SHELL.to_owned(), key: key.to_owned(), value }
+}
+
+fn remove(key: &str) -> StoreOperation {
+    StoreOperation::RemoveKey { section: SECTION_SHELL.to_owned(), key: key.to_owned() }
+}
+
+/// What binds `[shell]` to `installation` in a file whose section reads as
+/// `stored`: a section bound to another installation, or to none, loses its
+/// kept choice in the same write.
+fn bind_to(stored: &ShellChoice, installation: &str) -> Vec<StoreOperation> {
+    let mut operations = Vec::new();
+    if !stored.bound_to(installation) {
+        operations.extend([remove(KEY_REPLACE), remove(KEY_KEPT_ON_BUILD)]);
+    }
+    operations.push(set(KEY_INSTALLATION, installation.to_owned()));
+    operations
 }
 
 // #########
@@ -257,6 +308,69 @@ mod tests {
         let reset = load_state(Some(&path)).shell;
         assert_eq!(reset.win_keys, ShellWinKeys::default());
         assert_eq!(reset.win_keys_here(Some(&here)), ShellWinKeys::default());
+    }
+
+    #[test]
+    fn what_hexway_holds_after_each_write_is_what_the_next_start_reads() {
+        let folder = ScratchDirectory::new("state_shell_noted");
+        let path = folder.write("state.ini", b"[quiet]\r\nuntil = off_by_hand\r\n");
+        let here = installation_of("here");
+        let mut held = load_state(Some(&path)).shell;
+        let keys = ShellWinKeys { win_key: WinKeyOwner::Hexway, shortcuts: WinKeyOwner::Windows };
+        save_shell_win_keys(&path, &here, &keys).expect("saved");
+        held.note_win_keys(&here, keys);
+        assert_eq!(held, load_state(Some(&path)).shell, "a switch written during the trial");
+        assert_eq!(held.win_keys_here(Some(&here)), keys, "and it shows at once");
+        let kept_keys = ShellWinKeys { win_key: WinKeyOwner::Windows, shortcuts: WinKeyOwner::Hexway };
+        save_shell_kept(&path, &here, Some(26200), &kept_keys).expect("saved");
+        held.note_kept(&here, Some(26200), kept_keys);
+        assert_eq!(held, load_state(Some(&path)).shell, "Keep");
+        save_shell_kept(&path, &here, None, &kept_keys).expect("saved");
+        held.note_kept(&here, None, kept_keys);
+        assert_eq!(held, load_state(Some(&path)).shell, "Keep on a build that cannot be read");
+    }
+
+    #[test]
+    fn a_switch_on_a_section_from_another_pc_never_keeps_the_takeover_here() {
+        let folder = ScratchDirectory::new("state_shell_copied");
+        let elsewhere = installation_of("another pc");
+        let copied = format!("[shell]\r\nreplace = kept\r\ninstallation = {elsewhere}\r\nkept_on_build = 22631\r\n");
+        let here = installation_of("here");
+        let keys = ShellWinKeys { win_key: WinKeyOwner::Hexway, shortcuts: WinKeyOwner::Hexway };
+        for unbound in [copied.as_str(), "[shell]\r\nreplace = kept\r\n"] {
+            let path = folder.write("state.ini", unbound.as_bytes());
+            let mut held = load_state(Some(&path)).shell;
+            assert!(!held.kept_here(Some(&here)));
+            save_shell_win_keys(&path, &here, &keys).expect("saved");
+            held.note_win_keys(&here, keys);
+            let read = load_state(Some(&path)).shell;
+            assert!(!read.kept && !read.kept_here(Some(&here)), "the next start leaves the taskbar alone: {unbound}");
+            assert_eq!(read.kept_on_build, None);
+            assert_eq!(read.win_keys_here(Some(&here)), keys, "the switch itself holds");
+            assert_eq!(held, read, "what Hexway holds is what was written");
+        }
+        save_shell_kept(&path_of(&folder), &here, Some(26200), &keys).expect("saved");
+        save_shell_win_keys(&path_of(&folder), &here, &ShellWinKeys::default()).expect("saved");
+        let kept = load_state(Some(&path_of(&folder))).shell;
+        assert!(kept.kept_here(Some(&here)), "a switch on this PC's own section keeps Keep");
+        assert_eq!(kept.kept_on_build, Some(26200));
+    }
+
+    fn path_of(folder: &ScratchDirectory) -> std::path::PathBuf {
+        folder.path.join("state.ini")
+    }
+
+    #[test]
+    fn keep_on_a_section_from_another_pc_binds_it_here_alone() {
+        let folder = ScratchDirectory::new("state_shell_copied_keep");
+        let elsewhere = installation_of("another pc");
+        let copied = format!("[shell]\r\nreplace = kept\r\ninstallation = {elsewhere}\r\nkept_on_build = 22631\r\n");
+        let path = folder.write("state.ini", copied.as_bytes());
+        let here = installation_of("here");
+        save_shell_kept(&path, &here, None, &ShellWinKeys::default()).expect("saved");
+        let read = load_state(Some(&path)).shell;
+        assert!(read.kept_here(Some(&here)) && !read.kept_here(Some(&elsewhere)));
+        assert_eq!(read.kept_on_build, None, "the other PC's build goes with it");
     }
 
     #[test]

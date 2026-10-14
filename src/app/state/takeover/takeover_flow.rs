@@ -10,9 +10,9 @@ use std::time::{Duration, Instant};
 // -- Crate Imports --
 use super::super::AppState;
 use crate::app::takeover::{
-    GiveBack, HELD, ShellHands, TakeoverPhase, WayBack, give_back, may_take, original_of, take_over, unix_now,
+    GiveBack, HELD, KeySwitch, ShellHands, TakeoverPhase, WayBack, give_back, may_take, original_of, owner_of,
+    take_over, unix_now,
 };
-use super::takeover_choices::owner_of;
 use crate::config::{BarEdit, BarModule, save_shell_kept, save_shell_off};
 use crate::locale::TextKey;
 use crate::platform::own_process;
@@ -32,12 +32,7 @@ impl AppState {
     pub(in crate::app::state) fn act_on_taskbar_action(&mut self, action: TaskbarAction) {
         match action {
             TaskbarAction::OpenFlow => {
-                // The choices the flow offers start from what is stored.
-                self.takeover.flow_win_keys = self
-                    .screens
-                    .state
-                    .shell
-                    .win_keys_here(self.takeover.installation.as_deref());
+                self.seed_flow_win_keys();
                 self.takeover.flow_open = true;
             }
             TaskbarAction::CloseFlow => {
@@ -50,8 +45,8 @@ impl AppState {
             TaskbarAction::Keep => self.keep_taskbar(),
             TaskbarAction::BringBack => self.bring_taskbar_back(WayBack::TurnedOff),
             TaskbarAction::AddStatusModules => self.add_checklist_modules(),
-            TaskbarAction::ChooseWinKey(chosen) => self.choose_win_key(owner_of(chosen)),
-            TaskbarAction::ChooseShortcuts(chosen) => self.choose_shortcuts(owner_of(chosen)),
+            TaskbarAction::ChooseWinKey(chosen) => self.choose_win_key(KeySwitch::WinKey, owner_of(&chosen)),
+            TaskbarAction::ChooseShortcuts(chosen) => self.choose_win_key(KeySwitch::Shortcuts, owner_of(&chosen)),
         }
         self.refresh_settings_window();
     }
@@ -61,11 +56,7 @@ impl AppState {
     /// otherwise. Nothing is hidden from a search result.
     pub(in crate::app::state) fn open_taskbar_flow(&mut self) {
         if !self.takeover.phase.holds() && !self.takeover_barred() {
-            self.takeover.flow_win_keys = self
-                .screens
-                .state
-                .shell
-                .win_keys_here(self.takeover.installation.as_deref());
+            self.seed_flow_win_keys();
             self.takeover.flow_open = true;
         }
         self.open_settings_on(crate::ui::Page::Taskbar);
@@ -115,6 +106,11 @@ impl AppState {
                 return false;
             }
         };
+        // A take with no flow open (a start, Hide it again) tries on the
+        // stored keys, so Keep writes them back as they were.
+        if !self.takeover.flow_open {
+            self.seed_flow_win_keys();
+        }
         let side = &mut self.takeover;
         side.hold = Some(hold);
         side.flow_open = false;
@@ -147,9 +143,9 @@ impl AppState {
         };
         match saved {
             Ok(()) => {
-                self.screens.state.shell.kept = true;
-                self.screens.state.shell.installation = self.takeover.installation.clone();
-                self.screens.state.shell.kept_on_build = self.takeover.build;
+                if let Some(installation) = self.takeover.installation.as_deref() {
+                    self.screens.state.shell.note_kept(installation, self.takeover.build, keys);
+                }
                 self.announce_in_settings(Phrase::new(copy::REPLACE_KEPT), None);
             }
             Err(error) => {
@@ -285,8 +281,8 @@ impl AppState {
             unavailable: side.record.is_none() || side.installation.is_none(),
             unclean: side.unclean,
             checklist_met: main.is_some_and(|bar| bar.enabled && CHECKLIST.iter().all(|module| bar.lineup.contains(*module))),
-            win_key: self.win_key_switch(true),
-            shortcuts: self.win_key_switch(false),
+            win_key: self.win_key_switch(KeySwitch::WinKey),
+            shortcuts: self.win_key_switch(KeySwitch::Shortcuts),
         }
     }
 }

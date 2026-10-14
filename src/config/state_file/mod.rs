@@ -116,13 +116,20 @@ pub fn save_dismissed(path: &Path, notice: &str) -> Result<(), String> {
 /// line; a file that cannot be read is started afresh. A file another
 /// writer changed meanwhile is read again once.
 fn save_state_operations(path: &Path, operations: &[StoreOperation]) -> Result<(), String> {
+    save_state_planned(path, |_| operations.to_vec())
+}
+
+/// As `save_state_operations`, with the operations `plan` makes of the file
+/// as it reads at the moment it is written.
+fn save_state_planned(path: &Path, plan: impl Fn(&StateFile) -> Vec<StoreOperation>) -> Result<(), String> {
     let paths = SettingsPaths {
         settings_file: path.to_path_buf(),
         backup_directory: None,
     };
     for _ in 0..2 {
         let current = read_settings_bytes(path).map_err(|error| error.to_string())?;
-        let snapshot = snapshot_with(current, operations, HEADER)?;
+        let state = current.as_deref().map(StateFile::from_bytes).unwrap_or_default();
+        let snapshot = snapshot_with(current, &plan(&state), HEADER)?;
         match save_without_save_points(&paths, &snapshot) {
             SaveOutcome::Saved { .. } => return Ok(()),
             SaveOutcome::ChangedOnDisk { .. } => continue,
