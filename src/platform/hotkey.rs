@@ -111,7 +111,7 @@ impl WinKeyMaskChord {
             RegisterHotKey(
                 Some(host.hwnd()),
                 super::win_key::WIN_KEY_MASK_HOTKEY_ID,
-                HOT_KEY_MODIFIERS((MOD_CONTROL | MOD_ALT | MOD_SHIFT | MOD_NOREPEAT).0),
+                HOT_KEY_MODIFIERS((MOD_CONTROL | MOD_ALT | MOD_NOREPEAT).0),
                 u32::from(VK_F24.0),
             )
         };

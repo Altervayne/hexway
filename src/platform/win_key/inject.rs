@@ -17,7 +17,6 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 use super::rules::InjectedKey;
 
 const VK_LCONTROL: u32 = 0xA2;
-const VK_LSHIFT: u32 = 0xA0;
 const VK_LMENU: u32 = 0xA4;
 
 /// Hexway's own injected keys are ignored for this long after their
@@ -102,13 +101,11 @@ pub(super) fn foreground_excluded(excluded: &[String]) -> bool {
 pub(super) fn mask_release(win_vk: u32) {
     for (vk, down) in [
         (VK_LCONTROL, true),
-        (VK_LSHIFT, true),
         (VK_LMENU, true),
         (win_vk, false),
         (u32::from(VK_F24.0), true),
         (u32::from(VK_F24.0), false),
         (VK_LMENU, false),
-        (VK_LSHIFT, false),
         (VK_LCONTROL, false),
     ] {
         inject_key(vk, down);
