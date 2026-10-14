@@ -9,7 +9,7 @@
 // -- Std Imports --
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, Mutex, RwLock};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -47,9 +47,11 @@ pub fn note_fullscreen_front(open: bool) {
     FULLSCREEN_FRONT.store(open, Ordering::Relaxed);
 }
 
+/// The chords pressed and not yet taken, oldest first. The hook thread notes
+/// them and the UI thread takes them, so the queue is shared, never per thread.
+static PRESSED: Mutex<Vec<WinChord>> = Mutex::new(Vec::new());
+
 thread_local! {
-    /// The chords pressed and not yet taken, oldest first.
-    static PRESSED: RefCell<Vec<WinChord>> = const { RefCell::new(Vec::new()) };
     static RULES: RefCell<HookRules> = RefCell::new(HookRules::default());
 }
 
@@ -68,12 +70,17 @@ thread_local! {
 
 /// Note a chord the app takes at the next handler call.
 fn note_chord(chord: WinChord) {
-    PRESSED.with(|pressed| pressed.borrow_mut().push(chord));
+    if let Ok(mut pressed) = PRESSED.lock() {
+        pressed.push(chord);
+    }
 }
 
 /// Every chord pressed since the last call, oldest first.
 pub(super) fn take_pressed_chords() -> Vec<WinChord> {
-    PRESSED.with(|pressed| std::mem::take(&mut *pressed.borrow_mut()))
+    let Ok(mut pressed) = PRESSED.lock() else {
+        return Vec::new();
+    };
+    std::mem::take(&mut *pressed)
 }
 
 /// Start the hook thread with `config`, waking `poster`'s window with
@@ -265,4 +272,30 @@ fn gate_open(config: &WinKeyConfig) -> bool {
 /// foreground covers the screen it is on.
 fn fullscreen_front() -> bool {
     FULLSCREEN_FRONT.load(Ordering::Relaxed) && crate::platform::fullscreen::foreground_covers_any_screen()
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::super::rules::WinChordMods;
+    use super::{WinChord, note_chord, take_pressed_chords};
+
+    #[test]
+    fn a_chord_noted_on_the_hook_thread_is_taken_on_another_thread() {
+        let _ = take_pressed_chords();
+        std::thread::spawn(|| {
+            note_chord(WinChord::Start);
+            note_chord(WinChord::Number(2, WinChordMods::default()));
+        })
+        .join()
+        .expect("the noting thread");
+        assert_eq!(
+            take_pressed_chords(),
+            vec![WinChord::Start, WinChord::Number(2, WinChordMods::default())]
+        );
+        assert!(take_pressed_chords().is_empty(), "each chord is taken once");
+    }
 }
