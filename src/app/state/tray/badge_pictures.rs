@@ -156,7 +156,7 @@ mod tests {
                 progress: None,
             })
             .collect();
-        BadgeSnapshot { role_epoch: 1, held: true, records }
+        BadgeSnapshot { role_epoch: 1, held: true, round: 0, records }
     }
 
     fn overlay_job(key: u64) -> ImageryJob {
@@ -232,6 +232,7 @@ mod tests {
             asked: vec![20],
             refused: vec![21],
             held: vec![(10, 9), (11, 5)],
+            calls: Default::default(),
         };
         assert!(!side.turns_away(&overlay_job(20)), "awaited");
         assert!(side.give_back(&shelf), "a badge showed");

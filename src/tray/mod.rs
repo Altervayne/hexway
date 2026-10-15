@@ -55,7 +55,7 @@ pub(crate) use badge_message::{
 };
 pub(crate) use badge_pacing::BadgePacer;
 pub(crate) use badge_replay::{Replay, ReplayPlan};
-pub(crate) use badges::{BadgeBook, BadgeRecord, Progress};
+pub(crate) use badges::{BadgeBook, BadgeRecord, Progress, REPLAY_GRACE};
 pub(crate) use banners::{BalloonFate, BannerStack, balloon_fate, balloon_unread};
 pub(crate) use clicks::{CallbackPost, TrayGesture, callback_posts};
 pub(crate) use drag::{DragGround, DropAim, ScreenBox, aim, drop_move, lifts, marker_slot};
@@ -77,7 +77,7 @@ pub(crate) use {
     admission::admit,
     appbar_copy::{appbar_copy, rect_read_back},
     appbar_exchange::Exchanged,
-    badges::{BadgeChange, MOST_BADGES, MOST_BADGES_PER_PROCESS, Overlay, REPLAY_GRACE},
+    badges::{BadgeChange, MOST_BADGES, MOST_BADGES_PER_PROCESS, Overlay},
     forward::{Pushed, routing},
     icon_message::{IconMessage, TrayCommand, decode_icon_message},
     rect_request::{RectPart, decode_rect_request, rect_reply},

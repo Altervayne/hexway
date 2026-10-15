@@ -13,6 +13,7 @@
 
 // -- Crate Imports --
 use super::marks::{LANE_INSET, LANE_THICKNESS, device_length, lane_rect, main_center, slot_icon_rect};
+use super::call_plates::CallShown;
 use super::progress_lane::ProgressShown;
 use crate::config::DockEdge;
 use crate::render::{DpiScale, LogicalRect};
@@ -28,11 +29,13 @@ pub struct OverlayShown {
     pub previous: Option<u64>,
 }
 
-/// What an app's badges show on one button or row.
+/// What an app's badges show on one button or row, and the call its
+/// windows make there.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SlotBadge {
     pub overlay: Option<OverlayShown>,
     pub progress: Option<ProgressShown>,
+    pub call: Option<CallShown>,
 }
 
 /// What the bar's badges draw with: whether overlays show (Focus and
@@ -402,7 +405,7 @@ mod tests {
     #[test]
     fn an_overlay_draws_only_while_overlays_show() {
         let overlay = OverlayShown { epoch: 1, sequence: 2, previous: None };
-        let badge = SlotBadge { overlay: Some(overlay), progress: None };
+        let badge = SlotBadge { overlay: Some(overlay), progress: None, call: None };
         assert_eq!(BadgeLook::default().overlay_of(badge), Some(overlay));
         assert_eq!(BadgeLook { overlays: false, ..BadgeLook::default() }.overlay_of(badge), None);
         assert_eq!(BadgeLook::default().overlay_of(SlotBadge::default()), None);

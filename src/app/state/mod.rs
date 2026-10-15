@@ -10,6 +10,7 @@ mod arranger;
 mod arranger_notices;
 mod bar_history;
 mod bar_instance;
+mod breath_timer;
 mod bar_menu;
 mod bar_other_buttons;
 mod bar_plan;

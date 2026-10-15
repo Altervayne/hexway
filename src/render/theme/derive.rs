@@ -13,7 +13,7 @@ use super::palette::{
     Palette, TEXT_SELECTION_ALPHA,
 };
 use super::presets::AccentPreset;
-use super::surfaces::{SurfaceChoice, with_surfaces};
+use super::surfaces::{SurfaceChoice, paused_on, with_surfaces};
 
 // Lightness steps of a derived accent ramp.
 const HOVER_LIGHTNESS_STEP: f32 = 0.08;
@@ -130,6 +130,7 @@ pub(super) fn palette_on(base: Palette, accent: Rgb8, exact_ramp: Option<(Rgb8, 
         accent_open: accent_color.with_alpha(ACCENT_OPEN_ALPHA),
         accent_glow: accent_color.with_alpha(ACCENT_GLOW_ALPHA),
         text_selection: accent_color.with_alpha(TEXT_SELECTION_ALPHA),
+        status_paused: paused_on(Rgb8::from_color(base.surface_raised), accent_hsl),
         active_line,
         ..base
     }

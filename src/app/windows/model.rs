@@ -7,6 +7,7 @@
 //! touches a window itself.
 
 // -- Crate Imports --
+use super::calls::WindowCalls;
 use crate::platform::{ForeignWindow, ProcessFacts, WindowIdentity, WindowReading};
 
 // #########
@@ -25,6 +26,8 @@ pub(in crate::app) struct WindowEntry {
     /// What app the window belongs to, once the facts worker answers.
     pub(in crate::app) identity: Option<WindowIdentity>,
     pub(in crate::app) attention: bool,
+    /// Its app's progress error or pause not yet seen, and its breaths.
+    pub(in crate::app) calls: WindowCalls,
     /// When it last came forward, on the model's own clock; zero for never.
     pub(in crate::app) last_active: u64,
     /// New and waiting for its app, briefly, so its button appears once and
@@ -66,7 +69,7 @@ pub(in crate::app) struct FactsWanted {
 /// Every tracked window, in the order first seen.
 #[derive(Debug, Default)]
 pub(in crate::app) struct WindowModel {
-    entries: Vec<WindowEntry>,
+    pub(super) entries: Vec<WindowEntry>,
     next_generation: u32,
     next_serial: u64,
     clock: u64,
@@ -133,6 +136,7 @@ impl WindowModel {
             serial: self.next_serial,
             identity: None,
             attention: false,
+            calls: WindowCalls::default(),
             last_active: 0,
             held: true,
         });

@@ -117,8 +117,8 @@ impl AppState {
             if self.bars[index].pop.is_none() {
                 continue;
             }
-            let beads = self.bars[index].bar.attention_centres().len();
-            self.show_for_attention(index, beads);
+            let called = self.bars[index].bar.newly_called();
+            self.show_for_attention(index, called);
             if self.bars[index].pop.as_ref().is_some_and(|pop| pop.is_hidden() || pop.layered) {
                 self.show_edge_line(index);
             }

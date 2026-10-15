@@ -96,8 +96,8 @@ impl AppState {
     }
 
     /// Draw the hidden bar's line on its edge: the rule and the corridor
-    /// unless the bar leaves nothing, and a bead per app that wants
-    /// attention; on an islands bar, under the hidden islands alone.
+    /// unless the bar leaves nothing, and a bead per app that calls for the
+    /// person; on an islands bar, under the hidden islands alone.
     pub(in crate::app::state) fn show_edge_line(&mut self, index: usize) {
         let instance = &self.bars[index];
         let Some(pop) = instance.pop.as_ref() else {
@@ -133,9 +133,9 @@ impl AppState {
                 .filter(|centre| within(*centre)),
             beads: instance
                 .bar
-                .attention_centres()
+                .call_beads()
                 .into_iter()
-                .filter(|centre| within(*centre))
+                .filter(|(centre, _)| within(*centre))
                 .collect(),
             spans,
         };

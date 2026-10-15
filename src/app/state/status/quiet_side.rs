@@ -12,11 +12,12 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 // -- Crate Imports --
 use super::super::AppState;
+use super::super::tray::name_calls_at_calm_end;
 use crate::app::quiet::{Calm, HeldLines, LineKind, QuietState, minutes_left};
 use crate::app::settings_writer::WriterCommand;
 use crate::calendar::{WallTime, ZoneProvider, wall_of_instant};
 use crate::config::{QuietRecord, QuietUntil};
-use crate::platform::{WindowsZones, presenting_now};
+use crate::platform::{ForeignWindow, WindowsZones, presenting_now};
 use crate::ui::copy::Phrase;
 use crate::ui::{AttentionShown, LineOffer, MarkState, QuietShown};
 
@@ -131,6 +132,7 @@ impl AppState {
         }
         let focus_ended = matches!(previous, Calm::Focus { .. }) && !matches!(calm, Calm::Focus { .. });
         if focus_ended || previous.is_on() && !calm.is_on() {
+            name_calls_at_calm_end(self, previous);
             let lines = self.status.quiet.held.ended(previous, now, calm);
             self.status.quiet.waiting.extend(lines);
             self.deliver_held_line();
@@ -211,6 +213,13 @@ impl AppState {
         };
         let name = self.arranged_name(window).render(self.catalog());
         self.status.quiet.held.wanted(name, calm);
+    }
+
+    /// The calm `ended` held the call of `window`, still unseen: its app is
+    /// named with those that asked for attention.
+    pub(in crate::app::state) fn name_at_calm_end(&mut self, window: ForeignWindow, ended: Calm) {
+        let name = self.arranged_name(window).render(self.catalog());
+        self.status.quiet.held.wanted(name, ended);
     }
 
     /// Keep the state in `state.ini`: the person just acted.

@@ -24,7 +24,7 @@ pub enum Easing {
 
 impl Easing {
     /// Progress at `u` from 0 to 1.
-    pub(super) fn progress(self, u: f32) -> f32 {
+    pub fn progress(self, u: f32) -> f32 {
         let u = u.clamp(0.0, 1.0);
         match self {
             Easing::Decelerate => 1.0 - (1.0 - u).powi(3),

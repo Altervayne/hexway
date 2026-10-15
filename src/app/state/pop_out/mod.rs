@@ -56,8 +56,6 @@ pub(super) struct PopOut {
     aside: bool,
     /// The line it leaves on the edge while it hides.
     overlay: Option<EdgeOverlay>,
-    /// How many of its buttons wanted attention when it last looked.
-    beads: usize,
     /// Whether a file dragged from another app is over it.
     dragged_over: bool,
     /// Whether its islands are layers of their own, showing one by one or
@@ -80,7 +78,6 @@ impl PopOut {
             staying: true,
             aside: false,
             overlay: None,
-            beads: 0,
             dragged_over: false,
             layered: false,
             out: None,

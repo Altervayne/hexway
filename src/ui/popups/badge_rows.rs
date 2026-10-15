@@ -5,15 +5,19 @@
 //! row's end and the title trims before them. The overlay icon sits on the
 //! row's icon corner, 12 on a 16 icon and 16 on a 24, half seen on a window
 //! that stopped responding. An overlay arrives
-//! here already left out while Focus or Windows' own switch hide it.
+//! here already left out while Focus or Windows' own switch hide it. A row
+//! holds the plate of the call it makes, glowing from its bottom, where its
+//! lane runs; it arrives still, and none during Focus.
 
 // -- Crate Imports --
 use super::flyout::WindowFlyout;
 use super::rows::FlyoutRow;
-use crate::config::DockEdge;
+use crate::config::{BarStyle, DockEdge};
 use crate::render::theme::Palette;
 use crate::render::{DpiScale, Error as RenderError, LogicalRect, RenderContext, TextAlignment, TextStyle};
-use crate::ui::bar::{OverlayShown, ProgressShown, SlotBadge, corner_rect, draw_overlay, overlay_opacity};
+use crate::ui::bar::{
+    CallPlate, OverlayShown, ProgressShown, SlotBadge, call_plate, corner_rect, draw_call_plate, draw_overlay, overlay_opacity,
+};
 use crate::ui::copy::progress_words;
 
 /// The title line and the words under it in a grown title row.
@@ -81,6 +85,13 @@ fn row_overlay_corner(head: LogicalRect, side: f32, scale: DpiScale) -> LogicalR
     corner_rect(head, DockEdge::Bottom, icon, overlay_side, scale)
 }
 
+/// The plate of the call `row` makes on a `console` surface or a premium
+/// one, glowing from the row's bottom, where its lane runs.
+fn row_call_plate(row: Option<&FlyoutRow>, palette: &Palette, console: bool) -> Option<CallPlate> {
+    let call = row_badge(row).call?;
+    Some(call_plate(call.kind, palette, console, DockEdge::Bottom))
+}
+
 impl WindowFlyout {
     /// Whether any window row shows its app's progress.
     pub(super) fn shows_progress(&self) -> bool {
@@ -128,6 +139,14 @@ impl WindowFlyout {
         Ok(title_end)
     }
 
+    /// The plate of the call the row makes in `head`, under all it shows.
+    pub(super) fn draw_row_call(&self, context: &mut RenderContext<'_>, palette: &Palette, index: usize, head: LogicalRect) -> Result<(), RenderError> {
+        let Some(plate) = row_call_plate(self.rows.get(index), palette, self.style == BarStyle::Console) else {
+            return Ok(());
+        };
+        draw_call_plate(context, &self.plate(head, 6.0), plate)
+    }
+
     /// The row's overlay on its icon of `side`, the icon 8 in from `head`'s
     /// start and centred across it.
     pub(super) fn draw_row_overlay(&self, context: &mut RenderContext<'_>, index: usize, head: LogicalRect, side: f32) -> Result<(), RenderError> {
@@ -144,11 +163,16 @@ impl WindowFlyout {
 
 #[cfg(test)]
 mod tests {
-    use super::{card_progress, row_badge, row_overlay, row_overlay_corner, row_words_box, rows_show_progress, title_line, words_line};
+    use super::{
+        card_progress, row_badge, row_call_plate, row_overlay, row_overlay_corner, row_words_box, rows_show_progress, title_line,
+        words_line,
+    };
     use crate::config::BarStyle;
     use crate::locale::Catalog;
     use crate::render::{DpiScale, LogicalRect};
-    use crate::ui::bar::{LaneState, OverlayShown, ProgressShown, SlotBadge};
+    use crate::render::Fill;
+    use crate::render::theme::Palette;
+    use crate::ui::bar::{CallKind, CallShown, LaneState, OverlayShown, ProgressShown, SlotBadge, call_plate};
     use crate::ui::popups::flyout::{FlyoutKind, WindowFlyout};
     use crate::ui::popups::rows::FlyoutRow;
 
@@ -169,9 +193,9 @@ mod tests {
 
     #[test]
     fn only_a_window_row_s_progress_grows_the_cards() {
-        let with = SlotBadge { overlay: None, progress: Some(PROGRESS) };
+        let with = SlotBadge { overlay: None, progress: Some(PROGRESS), call: None };
         assert!(rows_show_progress(&[window(SlotBadge::default(), false), window(with, false)]));
-        assert!(!rows_show_progress(&[window(SlotBadge { overlay: Some(OVERLAY), progress: None }, false)]));
+        assert!(!rows_show_progress(&[window(SlotBadge { overlay: Some(OVERLAY), progress: None, call: None }, false)]));
         assert!(!rows_show_progress(&[app(with, false), FlyoutRow::NewWindow { slot: 1 }]), "an app row is no card");
         assert_eq!(row_badge(Some(&app(with, false))), with);
         assert_eq!(row_badge(Some(&FlyoutRow::NewWindow { slot: 1 })), SlotBadge::default());
@@ -180,7 +204,7 @@ mod tests {
 
     #[test]
     fn the_cards_grow_once_a_card_shows_progress_and_stay_grown_while_open() {
-        let busy = || window(SlotBadge { overlay: None, progress: Some(PROGRESS) }, false);
+        let busy = || window(SlotBadge { overlay: None, progress: Some(PROGRESS), call: None }, false);
         let idle = || window(SlotBadge::default(), false);
         let open = |rows: Vec<FlyoutRow>| WindowFlyout::new(FlyoutKind::Picker, rows, BarStyle::Premium, None, Catalog::english());
         assert!(open(vec![idle(), busy()]).grown);
@@ -194,7 +218,7 @@ mod tests {
 
     #[test]
     fn a_hung_row_s_overlay_is_half_seen_and_a_row_without_one_draws_none() {
-        let dotted = SlotBadge { overlay: Some(OVERLAY), progress: None };
+        let dotted = SlotBadge { overlay: Some(OVERLAY), progress: None, call: None };
         assert_eq!(row_overlay(Some(&window(dotted, false))), Some((OVERLAY, 1.0)));
         assert_eq!(row_overlay(Some(&window(dotted, true))), Some((OVERLAY, 0.5)));
         assert_eq!(row_overlay(Some(&app(dotted, true))), Some((OVERLAY, 0.5)));
@@ -209,8 +233,8 @@ mod tests {
         assert_eq!(title_line(title_box, false), title_box);
         assert_eq!(title_line(title_box, true), rect(40.0, 140.0, 216.0, 160.0));
         assert_eq!(words_line(title_box), rect(40.0, 160.0, 216.0, 176.0));
-        assert_eq!(card_progress(SlotBadge { overlay: None, progress: Some(PROGRESS) }, true), Some(PROGRESS));
-        assert_eq!(card_progress(SlotBadge { overlay: None, progress: Some(PROGRESS) }, false), None, "no words in a short row");
+        assert_eq!(card_progress(SlotBadge { overlay: None, progress: Some(PROGRESS), call: None }, true), Some(PROGRESS));
+        assert_eq!(card_progress(SlotBadge { overlay: None, progress: Some(PROGRESS), call: None }, false), None, "no words in a short row");
     }
 
     #[test]
@@ -229,5 +253,20 @@ mod tests {
         assert_eq!(small, rect(24.0, 24.0, 36.0, 36.0), "4 past the 16 icon's end, 2 below it");
         let large = row_overlay_corner(head, 24.0, scale);
         assert_eq!(large, rect(28.0, 22.0, 44.0, 38.0), "1 clear of the lane under the 24 icon");
+    }
+
+    #[test]
+    fn a_list_row_holds_its_call_s_plate_glowing_from_its_bottom() {
+        let palette = Palette::CORRIDOR;
+        let calling = |kind| SlotBadge { call: Some(CallShown { kind, breath: None }), ..SlotBadge::default() };
+        let plate = row_call_plate(Some(&window(calling(CallKind::Error), false)), &palette, false).expect("a plate");
+        assert_eq!(plate, call_plate(CallKind::Error, &palette, false, crate::config::DockEdge::Bottom));
+        assert!(matches!(plate.fill, Fill::VerticalGradient { top, bottom } if bottom.alpha > top.alpha), "strong at the bottom");
+        let framed = row_call_plate(Some(&app(calling(CallKind::Paused), false)), &palette, true).expect("a plate");
+        assert_eq!(framed.frame, Some(palette.status_paused.with_alpha(0.70)), "console frames it");
+        let attention = row_call_plate(Some(&app(calling(CallKind::Attention), false)), &palette, false);
+        assert_eq!(attention.map(|plate| plate.fill), Some(Fill::Solid(palette.accent_open)));
+        assert_eq!(row_call_plate(Some(&window(SlotBadge::default(), false)), &palette, false), None);
+        assert_eq!(row_call_plate(Some(&FlyoutRow::NewWindow { slot: 1 }), &palette, false), None);
     }
 }

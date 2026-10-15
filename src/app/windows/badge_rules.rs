@@ -95,6 +95,7 @@ mod tests {
             process: ProcessFacts { image_path: String::new(), start_time },
             identity: None,
             attention: false,
+            calls: Default::default(),
             last_active: 0,
             held: false,
         }

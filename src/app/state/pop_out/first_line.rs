@@ -3,8 +3,9 @@
 //! it back ("Rest the pointer on the edge, or press" Start's hotkey); the
 //! line goes when the pointer first leaves the bar, and that screen never
 //! says it again: every later launch or rebuild starts the bar hidden. And when an app
-//! wants attention and the person asked for it, a hidden bar shows for a
-//! few seconds, unless the pointer is already near that edge.
+//! newly asks for attention, or newly fails or pauses, and the person asked
+//! for it, a hidden bar shows for a few seconds, unless the pointer is
+//! already near that edge; a call sent again after a restart shows nothing.
 
 // -- Std Imports --
 use std::time::Duration;
@@ -124,26 +125,25 @@ impl AppState {
         }
     }
 
-    /// An app wants attention: each hidden bar asked to show for it, whose
-    /// edge the pointer is not near, shows for a few seconds.
-    pub(super) fn show_for_attention(&mut self, index: usize, beads: usize) {
-        let Some(pop) = self.bars[index].pop.as_mut() else {
+    /// A new call reached the bar at `index` with the last list (`called`):
+    /// shown for a few seconds when asked for and hidden, unless the pointer
+    /// is near its edge. A call that only came back, sent again after a
+    /// restart, rings nothing.
+    pub(super) fn show_for_attention(&mut self, index: usize, called: bool) {
+        let Some(pop) = self.bars[index].pop.as_ref() else {
             return;
         };
-        let more = beads > pop.beads;
-        pop.beads = beads;
-        // Quiet mode and Focus keep a popped bar where it is.
-        if !more || pop.aside || !pop.settings.attention_reveal || self.status.quiet.calm.is_on() {
+        if !reveals(called, pop.aside, pop.settings.attention_reveal, self.status.quiet.calm.is_on()) {
             return;
         }
         let (layered, shown) = (pop.layered, pop.shown);
-        // The island of the first button that wants attention, when the
+        // The island of the first button that calls for the person, when the
         // islands show one by one; it shows unless it is out already.
         let bar = &self.bars[index].bar;
         let island = bar
-            .attention_centres()
+            .call_beads()
             .first()
-            .and_then(|centre| bar.island_at(*centre));
+            .and_then(|(centre, _)| bar.island_at(*centre));
         let hidden = match island {
             Some(island) if layered => self.hiding_islands(index).contains(&island),
             _ => !shown,
@@ -190,6 +190,13 @@ impl AppState {
     }
 }
 
+/// Whether a bar shows for a call: one new with the last list (`called`),
+/// the bar not stepped aside, the person asked for it (`asked`), and nothing
+/// calms the bar.
+fn reveals(called: bool, aside: bool, asked: bool, calm: bool) -> bool {
+    called && !aside && asked && !calm
+}
+
 /// Whether a bar whose first line goes under `notice` popped out before:
 /// that line was answered, or there is no record to remember it by.
 fn seen(notice: Option<String>, state: &StateFile) -> bool {
@@ -202,7 +209,7 @@ fn seen(notice: Option<String>, state: &StateFile) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::seen;
+    use super::{reveals, seen};
     use crate::config::StateFile;
 
     #[test]
@@ -219,5 +226,14 @@ mod tests {
             !seen(Some("pop_out.bb".to_owned()), &state),
             "another screen"
         );
+    }
+
+    #[test]
+    fn only_a_new_call_reveals_the_bar_and_never_a_replayed_one() {
+        assert!(reveals(true, false, true, false));
+        assert!(!reveals(false, false, true, false), "sent again after a restart: no reveal, switch on or not");
+        assert!(!reveals(true, true, true, false), "stepped aside for a fullscreen app");
+        assert!(!reveals(true, false, false, false), "attention_reveal off");
+        assert!(!reveals(true, false, true, true), "calm");
     }
 }

@@ -113,8 +113,8 @@ pub const THEME_CHECKS: RowCopy = copy(
     TextKey::new("settings.row.theme_checks.help"),
     TextKey::new("settings.row.theme_checks.keywords"),
 );
-/// The seven rules, in the guards' order.
-pub const CHECK_NAMES: [TextKey; 7] = [
+/// The nine rules, in the guards' order.
+pub const CHECK_NAMES: [TextKey; 9] = [
     TextKey::new("settings.colours.check_text"),
     TextKey::new("settings.colours.check_hints"),
     TextKey::new("settings.colours.check_accent"),
@@ -122,6 +122,8 @@ pub const CHECK_NAMES: [TextKey; 7] = [
     TextKey::new("settings.colours.check_alert_distance"),
     TextKey::new("settings.colours.check_alert"),
     TextKey::new("settings.colours.check_active_line"),
+    TextKey::new("settings.colours.check_paused"),
+    TextKey::new("settings.colours.check_paused_distance"),
 ];
 /// A check's measure: a contrast ratio, a hue distance in degrees, a
 /// lightness distance in points. Each value: the number.

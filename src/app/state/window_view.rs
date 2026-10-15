@@ -1,8 +1,8 @@
 //! Each bar's window list, made from the model: which windows belong on which
 //! bar (its own screen's by default, with windows on a screen that has no bar
 //! going to the main bar), the pins shown first, grouping, and what each
-//! button shows (icon, title, count, active, attention, a watch). A bar
-//! repaints only when what it draws changed; while one of Hexway's own
+//! button shows (icon, title, count, active, attention, a watch, its call).
+//! A bar repaints only when what it draws changed; while one of Hexway's own
 //! surfaces is in front no button is active. Hives lead every bar.
 
 // -- Std Imports --
@@ -12,8 +12,10 @@ use std::time::Duration;
 use super::AppState;
 use super::hive_extras::narrowed;
 use super::own_window_entry::own_first;
+use super::tray::refresh_lists;
 use crate::app::windows::app_lookup::pin_holds;
 use crate::app::windows::bar_place::{BarPlace, initial_of, pin_icon, pin_name, program_name};
+use crate::app::windows::calls::unseen_without_button;
 use crate::app::windows::grouping::{ListRules, ListSlot, in_dragged_order, list_slots};
 use crate::app::windows::identity::program_path;
 use crate::app::windows::model::WindowEntry;
@@ -36,8 +38,15 @@ impl AppState {
             .map(|bar| bar.monitor_device_name.clone())
     }
 
-    /// Make every bar's list again, and repaint the bars whose list changed.
+    /// Make every bar's list again, the calls followed first, and repaint the
+    /// bars whose list changed.
     pub(super) fn refresh_window_lists(&mut self) {
+        refresh_lists(self);
+    }
+
+    /// Make every bar's list and hand it over, repainting the bars whose list
+    /// changed.
+    pub(in crate::app::state) fn show_window_lists(&mut self) {
         self.windows.starting.retain(|(_, at)| at.elapsed() < STARTING_WAIT);
         let bar_handles: Vec<_> = self.bars.iter().map(|bar| bar.handle).collect();
         self.windows
@@ -123,19 +132,8 @@ impl AppState {
             slots_by_bar.push((bar.handle, slots));
             views.push(view);
         }
-        let unseen = self
-            .windows
-            .model
-            .entries()
-            .iter()
-            .filter(|entry| entry.attention && entry.is_listed())
-            .filter(|entry| {
-                !slots_by_bar
-                    .iter()
-                    .flat_map(|(_, slots)| slots)
-                    .any(|slot: &ListSlot| slot.windows.contains(&entry.bits()))
-            })
-            .count();
+        let on_bars = |bits| slots_by_bar.iter().flat_map(|(_, slots)| slots).any(|slot: &ListSlot| slot.windows.contains(&bits));
+        let unseen = unseen_without_button(self.windows.model.entries(), on_bars);
         self.windows.slots_by_bar = slots_by_bar;
         let mut wanted_icons = Vec::new();
         for (bar, view) in self.bars.iter_mut().zip(views) {

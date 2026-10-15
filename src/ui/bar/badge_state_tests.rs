@@ -16,7 +16,7 @@ use crate::render::DpiScale;
 use crate::ui::status::AttentionShown;
 
 fn with_progress(key: u64, state: LaneState, value: Option<u16>) -> WindowSlot {
-    WindowSlot { badge: SlotBadge { overlay: None, progress: Some(ProgressShown { state, value }) }, ..slot(key, "a") }
+    WindowSlot { badge: SlotBadge { overlay: None, progress: Some(ProgressShown { state, value }), call: None }, ..slot(key, "a") }
 }
 
 fn bar_with(slot: WindowSlot) -> Bar {
@@ -74,7 +74,7 @@ fn an_unknown_length_ticks_the_bar_only_while_it_moves() {
 #[test]
 fn focus_and_windows_switch_hide_overlays_and_leave_progress() {
     let overlay = WindowSlot {
-        badge: SlotBadge { overlay: Some(OverlayShown { epoch: 1, sequence: 4, previous: None }), progress: None },
+        badge: SlotBadge { overlay: Some(OverlayShown { epoch: 1, sequence: 4, previous: None }), progress: None, call: None },
         ..slot(1, "a")
     };
     let mut bar = bar_with(overlay);
@@ -107,7 +107,7 @@ fn presenting_or_the_switch_repaint_only_a_bar_whose_badges_they_change() {
     assert!(!bar.set_overlays_hidden(true), "no overlay shows");
     let mut filled = bar_with(with_progress(1, LaneState::Normal, Some(9)));
     assert!(!filled.set_presenting(true), "a fill never moves");
-    let overlay = SlotBadge { overlay: Some(OverlayShown { epoch: 1, sequence: 4, previous: None }), progress: None };
+    let overlay = SlotBadge { overlay: Some(OverlayShown { epoch: 1, sequence: 4, previous: None }), progress: None, call: None };
     let mut dotted = bar_with(WindowSlot { badge: overlay, ..slot(1, "a") });
     assert!(dotted.set_overlays_hidden(true));
     assert!(!dotted.set_overlays_hidden(true), "no change");
@@ -133,24 +133,27 @@ fn a_value_on_a_button_not_laid_out_repaints_nothing() {
 }
 
 #[test]
-fn on_a_wide_bar_a_member_row_s_lane_repaints_and_a_window_row_draws_none() {
+fn on_a_wide_bar_member_and_window_rows_each_repaint_for_their_own_lane() {
     let member = Some(MemberRow { icon: None, initial: 'A', color: None });
     let mut bar = wide_bar_with(|value| [child(10, member.clone(), Some(value)), child(11, None, Some(value))]);
     let offer_rows = |bar: &mut Bar, member_value: u16, window_value: u16| {
         bar.set_window_list(wide_view([child(10, member.clone(), Some(member_value)), child(11, None, Some(window_value))]))
     };
-    assert!(!offer_rows(&mut bar, 30_000, 60_000), "a window row under its app draws no lane");
-    assert!(!offer_rows(&mut bar, 30_010, 60_000), "the member's same pixels");
-    assert!(offer_rows(&mut bar, 60_000, 60_000), "the member's lane moved");
+    assert!(offer_rows(&mut bar, 30_000, 60_000), "a window row draws its own lane");
+    assert!(!offer_rows(&mut bar, 30_000, 60_010), "the window row's same pixels");
+    assert!(!offer_rows(&mut bar, 30_010, 60_010), "the member's same pixels");
+    assert!(offer_rows(&mut bar, 60_000, 60_010), "the member's lane moved");
     bar.follow_motion(crate::render::MotionScale::Full);
     let unknown = |member: Option<MemberRow>| WindowChild {
-        badge: SlotBadge { overlay: None, progress: Some(ProgressShown { state: LaneState::Unknown, value: None }) },
+        badge: SlotBadge { overlay: None, progress: Some(ProgressShown { state: LaneState::Unknown, value: None }), call: None },
         ..child(11, member, None)
     };
     bar.set_window_list(wide_view([child(10, None, None), unknown(None)]));
-    assert!(!bar.badge_tick(1), "a window row's unknown length never ticks");
+    assert!(bar.badge_tick(1), "a window row's unknown length ticks");
     bar.set_window_list(wide_view([child(10, None, None), unknown(member.clone())]));
     assert!(bar.badge_tick(2), "a member's does");
+    bar.set_window_list(wide_view([child(10, None, None), child(11, None, None)]));
+    assert!(!bar.badge_tick(3), "no lane, no tick");
 }
 
 fn hive_face() -> crate::ui::bar::HiveFace {
@@ -159,7 +162,7 @@ fn hive_face() -> crate::ui::bar::HiveFace {
 
 fn child(key: u64, member: Option<MemberRow>, value: Option<u16>) -> WindowChild {
     let progress = value.map(|value| ProgressShown { state: LaneState::Normal, value: Some(value) });
-    WindowChild { key, window: Some(key as isize), title: "Notes".to_owned(), active: false, member, badge: SlotBadge { overlay: None, progress }, hung: false }
+    WindowChild { key, window: Some(key as isize), title: "Notes".to_owned(), active: false, member, badge: SlotBadge { overlay: None, progress, call: None }, hung: false }
 }
 
 fn wide_view(children: [WindowChild; 2]) -> crate::ui::bar::WindowListView {

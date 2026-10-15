@@ -3,12 +3,14 @@
 //! member its icon dimmed and "Not open", or under the pointer "Open" with a
 //! line under it. An open member's window shows its overlay icon at 12 on
 //! its icon's corner, half seen while the window stopped responding, and its
-//! progress in a lane under its title.
+//! progress in a lane under its title, and the plate of the call it makes,
+//! as a window row under an app holds it.
 
 // -- Crate Imports --
 use super::badge_draw::{LaneLook, child_overlay, draw_lane, draw_overlay};
 use super::badges::{corner_rect, member_lane};
 use super::button::pressed_only;
+use super::tree::draw_row_call;
 use super::{MemberRow, WindowChild};
 use crate::config::DockEdge;
 use crate::render::theme::{object_colour, object_tint};
@@ -43,10 +45,11 @@ pub(super) fn draw_member_row(
     let palette = look.palette;
     let row = element.visual;
     let held = WidgetState {
-        open: child.active,
+        open: child.active && child.badge.call.is_none(),
         ..pressed_only(state)
     };
     draw_plates(context, element, container, held, look)?;
+    draw_row_call(context, (element, container), look, child.badge.call)?;
     let rail = LogicalRect {
         left: row.right - RAIL,
         ..row

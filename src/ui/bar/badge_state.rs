@@ -72,16 +72,14 @@ impl Bar {
         self.window_elements().any(|element| self.drawn_badge(element).as_ref().is_some_and(&wanted))
     }
 
-    /// The badge a laid-out element draws: its slot's, or its row's; a
-    /// window's row under its app draws no lane.
+    /// The badge a laid-out element draws: its slot's, or its row's.
     fn drawn_badge(&self, element: &PlacedElement) -> Option<SlotBadge> {
         let key = element.path.item;
         if self.window_list.is_placeholder(key) {
             return None;
         }
         match self.window_list.child(key) {
-            Some((_, child)) if child.member.is_some() => Some(child.badge),
-            Some((_, child)) => Some(SlotBadge { progress: None, ..child.badge }),
+            Some((_, child)) => Some(child.badge),
             None => self.window_list.slot(key).filter(|slot| slot.hive.is_none()).map(|slot| slot.badge),
         }
     }
@@ -118,10 +116,10 @@ impl Bar {
             return fresh == old;
         };
         let pixels = if let Some((_, child)) = self.window_list.child(key) {
-            if child.member.is_none() {
-                return true;
+            match child.member {
+                Some(_) => member_lane(element.visual, scale).pixels,
+                None => wide_lane(element.visual, scale).pixels,
             }
-            member_lane(element.visual, scale).pixels
         } else if self.spec.is_wide() {
             wide_lane(element.visual, scale).pixels
         } else {

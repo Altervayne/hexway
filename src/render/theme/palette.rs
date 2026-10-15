@@ -51,6 +51,8 @@ pub struct Palette {
     pub accent_glow: Color,
     /// The alert colour every accent must stay clear of.
     pub status_critical: Color,
+    /// A paused job's call: a calm blue, or a lavender beside a blue accent.
+    pub status_paused: Color,
     /// The active line under a window: the primary text, or the secondary text
     /// when the accent is too close to it in lightness.
     pub active_line: Color,
@@ -113,6 +115,7 @@ impl Palette {
         accent_open: CORRIDOR_ORANGE.with_alpha(ACCENT_OPEN_ALPHA),
         accent_glow: CORRIDOR_ORANGE.with_alpha(ACCENT_GLOW_ALPHA),
         status_critical: Color::from_rgb8(0xE0, 0x53, 0x3B),
+        status_paused: Color::from_rgb8(0x50, 0x83, 0xBD),
         active_line: TEXT_PRIMARY,
         shadow_key: BLACK.with_alpha(0.40),
         shadow_ambient: BLACK.with_alpha(0.30),

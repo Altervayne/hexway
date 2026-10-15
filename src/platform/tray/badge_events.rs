@@ -37,6 +37,9 @@ pub(crate) struct BadgeSnapshot {
     pub(crate) role_epoch: u64,
     /// Whether the tray thread still holds the role.
     pub(crate) held: bool,
+    /// The round of asks the apps answer: a new one means what comes next
+    /// is sent again, not new.
+    pub(crate) round: u32,
     pub(crate) records: Vec<BadgeRecord<Arc<TrayIconCopy>>>,
 }
 
@@ -117,6 +120,7 @@ pub(super) fn publish_badges(state: &mut TrayThread) {
     let snapshot = BadgeSnapshot {
         role_epoch: state.shared.role_epoch,
         held: state.role.holds(),
+        round: state.badges.book.round(),
         records: state.badges.book.records().to_vec(),
     };
     if let Ok(mut slot) = state.shared.badges.lock() {
@@ -130,24 +134,31 @@ pub(super) fn publish_badges(state: &mut TrayThread) {
 
 /// Ask every tracked window to send its badges again, Hexway's tray being
 /// first; `Replay::Again` keeps the book's badges through the grace first.
+/// Either way a new round begins, and the book goes out at once, so the bar
+/// takes the answers as sent again.
 pub(super) fn replay_badges(replay: Replay) {
-    let grace = with_thread(|state| {
+    let asked = with_thread(|state| {
         if !state.badges.on {
             return None;
         }
-        if replay == Replay::Ask {
-            return Some(None);
-        }
-        state.badges.book.prune(&badge_owner);
         let now = state.now();
-        Some(Some(state.badges.book.begin_replay(now)))
+        let grace = if replay == Replay::Ask {
+            state.badges.book.begin_round();
+            None
+        } else {
+            state.badges.book.prune(&badge_owner);
+            Some(state.badges.book.begin_replay(now))
+        };
+        let step = state.badges.book.take_change().map(|change| state.badges.pacer.note(change, now));
+        Some((grace, step))
     });
-    let Some(grace) = grace.flatten() else {
+    let Some((grace, step)) = asked.flatten() else {
         return;
     };
     if let Some(milliseconds) = grace {
         arm(REPLAY_GRACE_TIMER, milliseconds);
     }
+    pace_badges(step.unwrap_or(PaceStep::Idle));
     post_button_created(&tracked_handles());
 }
 

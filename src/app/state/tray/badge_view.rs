@@ -15,11 +15,12 @@ use super::super::AppState;
 use super::super::imagery_work::{ImageryJob, ImageryWork};
 use crate::app::quiet::Calm;
 use crate::app::windows::badge_rules::{badge_of, group_overlay, group_progress};
+use crate::app::windows::calls::group_call;
 use crate::app::windows::model::WindowEntry;
 use crate::platform::{BadgeSnapshot, TrayIconCopy};
 use crate::render::DpiScale;
 use crate::tray::{BadgeRecord, Progress, ProgressState};
-use crate::ui::{LaneState, OverlayShown, ProgressShown, SlotBadge, overlay_picture_key, progress_percent};
+use crate::ui::{CallShown, LaneState, OverlayShown, ProgressShown, SlotBadge, overlay_picture_key, progress_percent};
 
 /// The sides an overlay draws at, in DIPs.
 const OVERLAY_SIDES: [f32; 2] = [12.0, 16.0];
@@ -48,9 +49,11 @@ fn as_words(progress: ProgressShown) -> ProgressShown {
 }
 
 /// `badge` as a window list surface shows it: no overlay while `hidden`,
-/// and the progress only as precise as its words.
-fn surface_view(badge: SlotBadge, hidden: bool) -> SlotBadge {
-    SlotBadge { overlay: badge.overlay.filter(|_| !hidden), progress: badge.progress.map(as_words) }
+/// the progress only as precise as its words, and its call as a still plate,
+/// none during `focus`.
+fn surface_view(badge: SlotBadge, hidden: bool, focus: bool) -> SlotBadge {
+    let call = badge.call.filter(|_| !focus).map(|call| CallShown { breath: None, ..call });
+    SlotBadge { overlay: badge.overlay.filter(|_| !hidden), progress: badge.progress.map(as_words), call }
 }
 
 /// Whether overlays hide: during Focus, or with Windows' own switch off.
@@ -87,19 +90,22 @@ fn overlay_jobs(book: &BadgeSnapshot, scales: &[u32], skip: impl Fn(u64) -> bool
 
 impl AppState {
     /// What the windows `entries` show together: the newest overlay, the
-    /// worst progress.
+    /// worst progress, and the first call in order over that progress.
     pub(in crate::app::state) fn entries_badge(&self, entries: &[&WindowEntry]) -> SlotBadge {
         let side = &self.tray.badges;
         let records: Vec<_> = entries.iter().filter_map(|entry| badge_of(entry, &side.book.records)).collect();
         let overlay = group_overlay(&records).and_then(|record| overlay_shown(&side.book, record, &side.previous));
-        SlotBadge { overlay, progress: group_progress(&records).map(shown) }
+        let progress = group_progress(&records);
+        let call = group_call(entries, progress.map(|progress| progress.state));
+        SlotBadge { overlay, progress: progress.map(shown), call }
     }
 
     /// `badge` as a window list surface shows it: no overlay while Focus or
     /// Windows' own switch hides them, and the progress only as its words
     /// read, so a surface draws again only when they change.
     pub(in crate::app::state) fn surface_badge(&self, badge: SlotBadge) -> SlotBadge {
-        surface_view(badge, overlays_hidden(self.status.quiet.calm, self.tray.badges.overlays_hidden))
+        let calm = self.status.quiet.calm;
+        surface_view(badge, overlays_hidden(calm, self.tray.badges.overlays_hidden), matches!(calm, Calm::Focus { .. }))
     }
 
     /// What the window with `bits` shows.
@@ -175,7 +181,7 @@ mod tests {
     use crate::config::QuietUntil;
     use crate::platform::{BadgeSnapshot, TrayIconCopy};
     use crate::tray::{BadgeRecord, Overlay, ProcessStamp, Progress, ProgressState};
-    use crate::ui::{LaneState, OverlayShown, ProgressShown, SlotBadge, overlay_picture_key, progress_percent};
+    use crate::ui::{CallKind, CallShown, LaneState, OverlayShown, ProgressShown, SlotBadge, overlay_picture_key, progress_percent};
     use std::sync::Arc;
 
     /// A device that writes down the pictures it lets go of.
@@ -195,7 +201,7 @@ mod tests {
     fn book_of(role_epoch: u64, window: isize, sequence: u64, picture: &Arc<TrayIconCopy>) -> BadgeSnapshot {
         let overlay = Overlay { picture: Arc::clone(picture), sequence, confirmed: 0 };
         let record = BadgeRecord { window, process: ProcessStamp { id: 1, started: 1 }, overlay: Some(overlay), progress: None };
-        BadgeSnapshot { role_epoch, held: true, records: vec![record] }
+        BadgeSnapshot { role_epoch, held: true, round: 0, records: vec![record] }
     }
 
     #[test]
@@ -277,10 +283,19 @@ mod tests {
         let badge = SlotBadge {
             overlay: Some(OverlayShown { epoch: 1, sequence: 2, previous: None }),
             progress: Some(ProgressShown { state: LaneState::Error, value: None }),
+            call: None,
         };
-        let hidden = surface_view(badge, true);
+        let hidden = surface_view(badge, true, false);
         assert_eq!((hidden.overlay, hidden.progress), (None, badge.progress));
-        assert_eq!(surface_view(badge, false).overlay, badge.overlay);
+        assert_eq!(surface_view(badge, false, false).overlay, badge.overlay);
+    }
+
+    #[test]
+    fn a_surface_shows_a_call_still_and_none_during_focus() {
+        let calling = SlotBadge { call: Some(CallShown { kind: CallKind::Error, breath: Some(4) }), ..SlotBadge::default() };
+        assert_eq!(surface_view(calling, false, false).call, Some(CallShown { kind: CallKind::Error, breath: None }));
+        assert_eq!(surface_view(calling, true, false).call.map(|call| call.kind), Some(CallKind::Error), "the switch hides overlays only");
+        assert_eq!(surface_view(calling, true, true).call, None, "Focus shows the lane alone");
     }
 
     #[test]

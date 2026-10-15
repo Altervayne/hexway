@@ -91,3 +91,18 @@ fn the_first_take_needs_no_grace_and_each_round_counts_from_its_own_start() {
     assert_eq!(overlay_of(&book, WINDOW), Some(8));
 }
 
+
+#[test]
+fn each_ask_begins_a_round_the_book_sends_out_and_only_a_re_ask_holds_a_grace() {
+    let mut book = after(&[overlay(WINDOW, 5)]);
+    book.take_change();
+    let first = book.round();
+    book.begin_round();
+    assert_eq!(book.round(), first + 1);
+    assert_eq!(book.take_change(), Some(BadgeChange::default()), "it goes out at once");
+    assert_eq!(book.end_replay(1_000_000), None, "no grace runs");
+    assert_eq!(overlay_of(&book, WINDOW), Some(5), "nothing is dropped after a first ask");
+    book.begin_replay(0);
+    assert_eq!(book.round(), first + 2);
+    assert_eq!(book.take_change(), Some(BadgeChange::default()));
+}

@@ -121,6 +121,13 @@ mod tests {
     use super::AttentionShown;
 
     #[test]
+    fn quiet_mode_keeps_the_plate_still_and_focus_keeps_no_plate() {
+        assert!(AttentionShown::Full.plate() && AttentionShown::Full.pulse());
+        assert!(AttentionShown::Still.plate() && !AttentionShown::Still.pulse());
+        assert!(!AttentionShown::PipOnly.plate() && !AttentionShown::PipOnly.pulse());
+    }
+
+    #[test]
     fn focus_alone_hides_the_badge_corner() {
         assert!(AttentionShown::Full.shows_badge_corner());
         assert!(AttentionShown::Still.shows_badge_corner());

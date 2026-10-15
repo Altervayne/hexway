@@ -2,8 +2,8 @@
 //! one pixel (the initial on a plate until it arrives), the title, the active
 //! window's neutral rail, "Not responding" after a hung window's title, the
 //! close button on a marked window row, and an app's window count with
-//! "wants you" when it wants attention, its app's badges on each; and the
-//! icons those rows want.
+//! "wants you" when it wants attention, its app's badges and the plate of its
+//! call on each; and the icons those rows want.
 
 // -- Crate Imports --
 use super::flyout::WindowFlyout;
@@ -69,6 +69,7 @@ impl WindowFlyout {
         let middle = (head.top + head.bottom) / 2.0;
         let text_left = head.left + 8.0 + 16.0 + 12.0;
         let icons = [own_icon.as_ref(), icon.as_ref()];
+        self.draw_row_call(context, palette, index, head)?;
         self.draw_icon(context, palette, &icons, *initial, head, 16.0)?;
         self.draw_row_overlay(context, index, head, 16.0)?;
         if *active {
@@ -161,9 +162,7 @@ impl WindowFlyout {
         else {
             return Ok(());
         };
-        if *attention {
-            context.fill_shape(&self.plate(head, 6.0), Fill::Solid(palette.accent_open))?;
-        }
+        self.draw_row_call(context, palette, index, head)?;
         self.draw_icon(context, palette, &[icon.as_ref()], *initial, head, 24.0)?;
         self.draw_row_overlay(context, index, head, 24.0)?;
         let count = windows.to_string();

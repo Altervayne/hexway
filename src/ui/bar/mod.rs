@@ -9,6 +9,7 @@ mod badge_state;
 #[cfg(test)]
 mod badge_state_tests;
 mod button_drag;
+mod call_breaths;
 mod center_zone;
 mod clock_state;
 mod containers;
@@ -91,10 +92,11 @@ pub use spec::{BarLook, BarSpec, Density, ModuleKind, Orientation, WidgetFrame};
 pub use veil::BarPainter;
 pub use hives::{HiveFace, HiveSegment, hive_monograms};
 pub use window_list::{
-    LaneState, MemberRow, OverlayShown, ProgressShown, SlotBadge, SlotFace, WindowChild, WindowListView, WindowSlot,
+    CallKind, CallShown, LaneState, MemberRow, OverlayShown, ProgressShown, SlotBadge, SlotFace, WindowChild,
+    WindowListView, WindowSlot,
     overlay_picture_key, progress_percent,
 };
-pub(in crate::ui) use window_list::{corner_rect, draw_overlay, overlay_opacity};
+pub(in crate::ui) use window_list::{CallPlate, call_plate, corner_rect, draw_call_plate, draw_overlay, overlay_opacity};
 pub use window_list_bar::WindowButtonHit;
 
 // #######

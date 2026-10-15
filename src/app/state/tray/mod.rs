@@ -10,6 +10,7 @@
 // Submodules.
 mod badge_pictures;
 mod badge_view;
+mod call_view;
 mod tray_badges;
 mod tray_balloons;
 mod tray_blink;
@@ -20,6 +21,7 @@ mod tray_panel;
 mod tray_pictures;
 mod tray_view;
 
+pub(super) use call_view::{name_calls_at_calm_end, refresh_lists};
 pub(super) use tray_view::cell_id;
 
 // -- Std Imports --

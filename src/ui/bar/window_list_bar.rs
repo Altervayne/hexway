@@ -1,10 +1,15 @@
-//! The bar's side of the window list: taking the application's view of it,
-//! saying which icons its buttons want at the bar's scale, finding the button
-//! under a point and where a button sits, and which slots the overflow tile
-//! holds. Everything reads the last frame's layout, so it matches the screen.
+//! The bar's side of the window list: taking the application's view of it
+//! and the breaths it hands over, saying which icons its buttons want at the
+//! bar's scale, finding the button under a point and where a button sits,
+//! and which slots the overflow tile holds. Everything reads the last frame's
+//! layout, so it matches the screen.
+
+// -- Std Imports --
+use std::time::Instant;
 
 // -- Crate Imports --
 use super::Bar;
+use super::call_breaths::take_breaths;
 use super::metrics::cross_frame;
 use super::spec::ModuleKind;
 use super::window_list::{OVERFLOW_KEY, WindowListView};
@@ -32,10 +37,17 @@ impl Bar {
     /// always do, adaptive buttons only while their labels fit).
     pub fn set_window_list(&mut self, view: WindowListView) -> bool {
         let titles_drawn = self.spec.is_wide() || self.layout.list_labelled;
+        // The breaths it hands over are taken at once, and the view is kept
+        // still: a breath alone repaints, once.
+        let (handed, view) = take_breaths(view);
+        let breathes = !handed.is_empty();
+        self.list_layers.called = breathes;
+        let now = Instant::now();
+        self.list_layers.handed.extend(handed.into_iter().map(|(key, generation)| (key, generation, now)));
         // A progress value that draws the same lanes is taken but repaints
         // nothing.
         let alike = self.only_lanes_alike(&view);
-        self.window_list.offer(view, titles_drawn) && !alike
+        (self.window_list.offer(view, titles_drawn) && !alike) || breathes
     }
 
     /// The icons the list's buttons and the Start button want, at the

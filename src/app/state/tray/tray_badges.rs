@@ -10,6 +10,7 @@
 
 // -- Crate Imports --
 use super::super::AppState;
+use super::call_view::{CallLedger, give_back_calls};
 use crate::platform::{BadgeSnapshot, taskbar_badges_shown};
 
 /// What the UI thread keeps of the badges.
@@ -27,6 +28,8 @@ pub(in crate::app::state) struct BadgeSide {
     pub(in crate::app::state) refused: Vec<u64>,
     /// Overlay pictures on the device, by key and the sequence they show.
     pub(in crate::app::state) held: Vec<(u64, u64)>,
+    /// What following the calls keeps.
+    pub(in crate::app::state) calls: CallLedger,
 }
 
 /// Whether `book` belongs to the take of the role `role_epoch` names and
@@ -72,17 +75,21 @@ impl AppState {
         if !belongs(&book, role_epoch) {
             return;
         }
+        let calls = &mut self.tray.badges.calls;
+        let now = calls.now();
+        if calls.note_round((book.role_epoch, book.round), now) {
+            self.windows.model.keep_calls(now);
+        }
         self.tray.badges.take_book(book, &self.render_device);
         self.refresh_window_lists();
     }
 
     /// Forget every badge, let go of their pictures and of what was asked of
     /// them: the role was given back, and the next take's book numbers its
-    /// pictures from the start again under its own take.
+    /// pictures from the start again under its own take. The progress calls
+    /// go with them, unseen or not, and the next take's answers start over.
     pub(super) fn clear_badges(&mut self) {
-        if self.tray.badges.give_back(&self.render_device) {
-            self.refresh_window_lists();
-        }
+        give_back_calls(self);
     }
 
     /// Read Windows' badge switch onto every bar.
@@ -108,7 +115,7 @@ mod tests {
     use std::sync::Arc;
 
     fn book(role_epoch: u64, held: bool) -> BadgeSnapshot {
-        BadgeSnapshot { role_epoch, held, records: Vec::new() }
+        BadgeSnapshot { role_epoch, held, round: 0, records: Vec::new() }
     }
 
     /// A book of no pictures with each window's overlay sequence.
@@ -122,7 +129,7 @@ mod tests {
                 progress: None,
             })
             .collect();
-        BadgeSnapshot { role_epoch: 1, held: true, records }
+        BadgeSnapshot { role_epoch: 1, held: true, round: 0, records }
     }
 
     fn fake_picture() -> crate::platform::TrayIconCopy {

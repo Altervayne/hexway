@@ -9,7 +9,7 @@ use super::derive::{
     palette_on,
 };
 use super::palette::Palette;
-use super::surfaces::with_surfaces;
+use super::surfaces::{PAUSED_ACCENT_DISTANCE, PAUSED_CONTRAST, with_surfaces};
 
 // The lowest contrasts on the raised surface.
 const MINIMUM_TEXT_CONTRAST: f32 = 7.0;
@@ -20,7 +20,7 @@ const MINIMUM_ALERT_CONTRAST: f32 = 4.5;
 // How far the accent's hue must stay from the alert's, unless the accent is
 // nearly grey.
 const MINIMUM_ALERT_HUE_DISTANCE: f32 = 15.0;
-const GREY_SATURATION: f32 = 0.15;
+pub(super) const GREY_SATURATION: f32 = 0.15;
 
 // The alert's hue, and how far either side of it the suggested accents sit.
 const ALERT_HUE: f32 = 9.0;
@@ -41,6 +41,10 @@ pub enum CheckKind {
     AlertOnPanels,
     /// Never refuses: the active line moves to the secondary text instead.
     ActiveLineVersusAccent,
+    /// Met by construction: the paused call reads on the panels.
+    PausedOnPanels,
+    /// Never refuses: the paused call moves away from a blue accent instead.
+    PausedVersusAccent,
 }
 
 /// One rule measured on a palette.
@@ -85,6 +89,12 @@ pub fn check_theme(palette: &Palette) -> ThemeChecks {
         MINIMUM_ALERT_HUE_DISTANCE,
     );
     alert_distance.passes |= accent_hsl.saturation < GREY_SATURATION;
+    let mut paused_distance = measured_against(
+        CheckKind::PausedVersusAccent,
+        hue_distance_degrees(accent_hsl.hue, Rgb8::from_color(palette.status_paused).to_hsl().hue),
+        PAUSED_ACCENT_DISTANCE,
+    );
+    paused_distance.passes |= accent_hsl.saturation < GREY_SATURATION;
     let active_line_lightness = Rgb8::from_color(palette.active_line).to_hsl().lightness;
 
     ThemeChecks {
@@ -120,6 +130,12 @@ pub fn check_theme(palette: &Palette) -> ThemeChecks {
                 (active_line_lightness - accent_hsl.lightness).abs(),
                 ACTIVE_LINE_LIGHTNESS_SEPARATION,
             ),
+            measured_against(
+                CheckKind::PausedOnPanels,
+                on_raised(palette.status_paused),
+                PAUSED_CONTRAST,
+            ),
+            paused_distance,
         ],
     }
 }

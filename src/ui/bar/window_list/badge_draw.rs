@@ -134,7 +134,7 @@ mod tests {
             title: "Notes".to_owned(),
             active: false,
             member: None,
-            badge: SlotBadge { overlay: Some(overlay), progress: None },
+            badge: SlotBadge { overlay: Some(overlay), progress: None, call: None },
             hung: false,
         };
         let look = BadgeLook::default();

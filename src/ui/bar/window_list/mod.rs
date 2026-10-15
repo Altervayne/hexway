@@ -12,6 +12,7 @@
 mod badge_draw;
 mod badges;
 mod button;
+mod call_plates;
 mod fit;
 mod freeze;
 mod icon_box;
@@ -32,7 +33,9 @@ use crate::ui::start::{IconOf, TileGlyph};
 pub use badges::{BadgeLook, OverlayShown, SlotBadge, overlay_picture_key};
 pub(in crate::ui) use badge_draw::{draw_overlay, overlay_opacity};
 pub(in crate::ui) use badges::{button_lane, corner_rect, member_lane, wide_lane};
-pub(super) use button::{ButtonContent, draw_window_button};
+pub(super) use button::{ButtonContent, draw_window_button, slot_call};
+pub use call_plates::{CallKind, CallShown};
+pub(in crate::ui) use call_plates::{CallPlate, call_plate, draw_call_plate, worst_call};
 pub(super) use fit::FitMode;
 pub(super) use freeze::WindowListState;
 pub(super) use marks::{active_line_rect, icon_rect, pip_rect, segment_rects};

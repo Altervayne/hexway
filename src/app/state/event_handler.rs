@@ -67,7 +67,7 @@ impl WindowEventHandler for AppState {
     }
 
     fn on_timer(&mut self, window: WindowHandle, timer: TimerId) {
-        if self.on_pop_timer(window, timer) {
+        if self.on_pop_timer(window, timer) || self.on_breath_timer(window, timer) {
             return;
         }
         let tick = route_timer_tick(window == self.host.handle(), timer);

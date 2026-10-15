@@ -9,6 +9,8 @@ mod derive;
 mod guards;
 mod object_colours;
 mod palette;
+#[cfg(test)]
+mod paused_tests;
 mod presets;
 mod surfaces;
 #[cfg(test)]

@@ -155,9 +155,21 @@ impl<P: Clone> BadgeBook<P> {
     /// begins, its grace ending `REPLAY_GRACE` later. A round begun while
     /// another's grace runs replaces it.
     pub(crate) fn begin_replay(&mut self, now: u64) -> u64 {
-        self.epoch = self.epoch.wrapping_add(1);
+        self.begin_round();
         self.grace_until = Some(now + REPLAY_GRACE);
         REPLAY_GRACE
+    }
+
+    /// A new round of asks begins, with no grace: the book goes out again so
+    /// the bar knows what comes next is sent again.
+    pub(crate) fn begin_round(&mut self) {
+        self.epoch = self.epoch.wrapping_add(1);
+        self.mark(BadgeChange::default());
+    }
+
+    /// The round of asks the book is in.
+    pub(crate) fn round(&self) -> u32 {
+        self.epoch
     }
 
     /// The grace may have ended at `now`: every part not sent again in the
