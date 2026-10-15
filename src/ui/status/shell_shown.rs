@@ -104,4 +104,27 @@ impl AttentionShown {
     pub fn pulse(self) -> bool {
         self == AttentionShown::Full
     }
+
+    /// An app's overlay icon draws in its button's corner. Progress always
+    /// draws.
+    #[cfg_attr(not(test), expect(dead_code, reason = "read by the bar's badge drawing"))]
+    pub fn shows_badge_corner(self) -> bool {
+        self != AttentionShown::PipOnly
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::AttentionShown;
+
+    #[test]
+    fn focus_alone_hides_the_badge_corner() {
+        assert!(AttentionShown::Full.shows_badge_corner());
+        assert!(AttentionShown::Still.shows_badge_corner());
+        assert!(!AttentionShown::PipOnly.shows_badge_corner());
+    }
 }

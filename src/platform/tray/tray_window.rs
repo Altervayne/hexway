@@ -1,12 +1,15 @@
 //! The windows apps look for: a `Shell_TrayWnd`, topmost and never shown,
-//! with a `TrayNotifyWnd` child, created on the tray thread. Elevated apps'
-//! `WM_COPYDATA` and Explorer's `TaskbarCreated` are let through. Its window
-//! procedure answers the tray's traffic and nothing else: a close sent by
-//! another process never ends it, every other message is the default's, and
-//! a message that panics the tray ends its loop, never the process. Both
-//! windows tell the shell trace what they leave to the default. While the
-//! trace is on, the tray window also names itself as the taskbar list's
-//! target, so apps' overlay, progress and thumbnail calls reach the trace.
+//! with a `TrayNotifyWnd` child, created on the tray thread. The tray window
+//! names itself as the taskbar list's target in its own `TaskbandHWND`
+//! property, so apps' overlay and progress calls reach it; without the
+//! property badges stay off. When Hexway runs at a higher integrity than an
+//! app, UIPI would block that app's `WM_COPYDATA` and taskbar list calls and
+//! Explorer's `TaskbarCreated`; the message filter lets them through. Its
+//! window procedure answers the tray's traffic and nothing else: a close
+//! sent by another process never ends it, every other message is the
+//! default's, and a message that panics the tray ends its loop, never the
+//! process. Both windows tell the shell trace what they leave to the
+//! default.
 
 // -- Std Imports --
 use std::sync::OnceLock;
@@ -24,8 +27,10 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::{PCWSTR, w};
 
 // -- Crate Imports --
-use super::shell_trace::{shell_trace_enabled, trace_tray_copy, trace_tray_message};
+use super::badge_events::badge_timer_fired;
+use super::shell_trace::{trace_tray_copy, trace_tray_message};
 use super::shell_trays::TRAY_CLASS;
+use super::taskband::{TASKBAND_PROPERTY, note_thumb_bar, receive_taskband};
 use super::trace_lines::TraceWindow;
 use super::tray_events::{explorer_broadcast, take_orders, timer_fired};
 use super::tray_thread::receive_copy;
@@ -33,12 +38,15 @@ use crate::platform::callback_guard::caught;
 use crate::platform::most_recent_error_code;
 use crate::platform::reserved_messages::TRAY_ORDER_MESSAGE;
 use crate::platform::system_event::{allow_taskbar_created, is_taskbar_created};
+use crate::tray::{
+    OVERLAY_DESCRIPTION_MESSAGE, OVERLAY_MESSAGE, PROGRESS_STATE_MESSAGE, PROGRESS_VALUE_MESSAGE, THUMB_BAR_ADD_MESSAGE,
+};
 
 /// The child apps walk to for the tray's place.
 const NOTIFY_CLASS: PCWSTR = w!("TrayNotifyWnd");
-/// The property shell32's taskbar list reads on the first `Shell_TrayWnd` to
-/// find the window its overlay, progress and thumbnail calls are sent to.
-const TASKBAND_PROPERTY: PCWSTR = w!("TaskbandHWND");
+/// The messages apps of a lower integrity may send the tray window.
+const ALLOWED_MESSAGES: [u32; 5] =
+    [WM_COPYDATA, OVERLAY_MESSAGE, OVERLAY_DESCRIPTION_MESSAGE, PROGRESS_STATE_MESSAGE, PROGRESS_VALUE_MESSAGE];
 /// The most bytes of one payload copied; a larger one is answered with
 /// nothing and goes nowhere.
 const MOST_COPIED: usize = 64 * 1024;
@@ -49,6 +57,8 @@ static CLASSES: OnceLock<Result<(), u32>> = OnceLock::new();
 #[derive(Clone, Copy)]
 pub(super) struct TrayWindows {
     pub(super) tray: HWND,
+    /// The tray window names itself to the taskbar list.
+    pub(super) taskband: bool,
 }
 
 /// Create the windows on the calling thread, which owns them from here on.
@@ -79,22 +89,32 @@ pub(super) fn create_tray_windows() -> Result<TrayWindows, u32> {
     };
     if notify.is_err() {
         let code = most_recent_error_code();
-        destroy_tray_windows(TrayWindows { tray });
+        destroy_tray_windows(TrayWindows { tray, taskband: false });
         return Err(code);
     }
-    // SAFETY: a window this thread owns; the filter struct is optional.
-    unsafe {
-        let _ = ChangeWindowMessageFilterEx(tray, WM_COPYDATA, MSGFLT_ALLOW, None);
-    }
-    allow_taskbar_created(tray);
-    if shell_trace_enabled() {
-        // SAFETY: a property on a window this thread owns, removed before
-        // the window is destroyed.
+    for message in ALLOWED_MESSAGES {
+        // SAFETY: a window this thread owns; the filter struct is optional.
         unsafe {
-            let _ = SetPropW(tray, TASKBAND_PROPERTY, Some(HANDLE(tray.0)));
+            let _ = ChangeWindowMessageFilterEx(tray, message, MSGFLT_ALLOW, None);
         }
     }
-    Ok(TrayWindows { tray })
+    allow_taskbar_created(tray);
+    // SAFETY: a property on a window this thread owns, removed before the
+    // window is destroyed.
+    let taskband = unsafe { SetPropW(tray, TASKBAND_PROPERTY, Some(HANDLE(tray.0))) }.is_ok();
+    if !taskband {
+        eprintln!("hexway: the tray window could not name itself to the taskbar list; app badges stay off");
+    }
+    Ok(TrayWindows { tray, taskband })
+}
+
+/// Stop naming the tray window to the taskbar list, so apps' calls go to
+/// Explorer's again; harmless when it is not named.
+pub(super) fn remove_taskband_property(windows: TrayWindows) {
+    // SAFETY: a property of a window this thread owns, absent or not.
+    unsafe {
+        let _ = RemovePropW(windows.tray, TASKBAND_PROPERTY);
+    }
 }
 
 /// Move the tray window below every other, so apps find Explorer's first.
@@ -107,10 +127,9 @@ pub(super) fn lower_tray_window(windows: TrayWindows) {
 
 /// Destroy the windows; the child goes with its parent.
 pub(super) fn destroy_tray_windows(windows: TrayWindows) {
-    // SAFETY: a window this thread created, destroyed once; its property is
-    // removed first, absent or not.
+    remove_taskband_property(windows);
+    // SAFETY: a window this thread created, destroyed once.
     unsafe {
-        let _ = RemovePropW(windows.tray, TASKBAND_PROPERTY);
         let _ = DestroyWindow(windows.tray);
     }
 }
@@ -185,8 +204,13 @@ fn answer_message(window: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) ->
             LRESULT(0)
         }
         WM_TIMER => {
-            timer_fired(wparam.0);
+            if !badge_timer_fired(wparam.0) {
+                timer_fired(wparam.0);
+            }
             LRESULT(0)
+        }
+        OVERLAY_MESSAGE | OVERLAY_DESCRIPTION_MESSAGE | PROGRESS_STATE_MESSAGE | PROGRESS_VALUE_MESSAGE => {
+            receive_taskband(message, wparam, lparam)
         }
         WM_CLOSE => LRESULT(0),
         message if is_taskbar_created(message) => {
@@ -194,6 +218,9 @@ fn answer_message(window: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) ->
             LRESULT(0)
         }
         _ => {
+            if message == THUMB_BAR_ADD_MESSAGE {
+                note_thumb_bar(wparam);
+            }
             trace_tray_message(TraceWindow::Tray, message, wparam, lparam);
             // SAFETY: the default processing for everything the tray leaves.
             unsafe { DefWindowProcW(window, message, wparam, lparam) }

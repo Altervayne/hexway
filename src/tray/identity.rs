@@ -16,6 +16,13 @@ pub(crate) struct ProcessStamp {
     pub(crate) started: u64,
 }
 
+/// A 32-bit handle value as this process holds handles: a handle from
+/// another process arrives as 32 bits, and a 32-bit app's is zero-extended,
+/// so both are sign-extended alike.
+pub(crate) fn handle_bits(value: u32) -> isize {
+    value as i32 as isize
+}
+
 /// The name an icon goes by while it lives.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum LiveIconKey {

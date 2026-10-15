@@ -36,6 +36,7 @@ pub use window_enumeration::{
 };
 pub use window_icon::window_icon;
 pub(in crate::platform) use foreign_window::process_start;
+pub(in crate::platform) use window_enumeration::{is_tracked_top_level, tracked_handles};
 pub(in crate::platform) use window_icon::icon_pixels;
 pub use window_snapshot::{SavedPlacement, WindowSnapshot, snapshot_windows};
 pub use window_stacking::{

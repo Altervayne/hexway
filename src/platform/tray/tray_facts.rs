@@ -20,10 +20,7 @@ use crate::platform::ImagePixels;
 use crate::platform::foreign::{icon_pixels, process_facts, process_start, window_process};
 use crate::tray::{ProcessStamp, SenderPath, TrayFacts, same_program};
 
-/// A 32-bit handle value as this process holds handles.
-pub(super) fn handle_bits(value: u32) -> isize {
-    value as i32 as isize
-}
+pub(super) use crate::tray::handle_bits;
 
 /// The system's answers, read on the tray thread for one message or one
 /// look, each process's start read once.
@@ -110,6 +107,11 @@ impl TrayIconCopy {
         // non-icon value fails the copy.
         let copy = unsafe { CopyIcon(icon) }.ok()?;
         Some(TrayIconCopy { bits: copy.0 as isize })
+    }
+
+    /// The copy's own handle value, as another process may be handed it.
+    pub(super) fn bits(&self) -> isize {
+        self.bits
     }
 
     /// The icon at `side` pixels square, premultiplied. Called on the imagery

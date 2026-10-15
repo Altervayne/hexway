@@ -4,6 +4,7 @@
 
 // Submodules.
 pub(super) mod app_lookup;
+pub(super) mod badge_rules;
 pub(super) mod bar_place;
 pub(super) mod clicks;
 pub(super) mod finish_rules;

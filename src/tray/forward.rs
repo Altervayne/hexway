@@ -7,7 +7,9 @@
 //! an app's call. An icon message is a notice, sent and forgotten. An appbar
 //! message is a request: its answer is Explorer's, so it goes ahead of the
 //! notices and the tray thread waits for it, bounded. A rect request is
-//! answered from Hexway's own layout and never forwarded. The queue is
+//! answered from Hexway's own layout and never forwarded. An overlay or
+//! progress call is a notice too, and only the newest per window and call
+//! waits, so a progress flood never fills the queue. The queue is
 //! bounded: past it the oldest notice is dropped, and any copy that is
 //! dropped or does not land marks forwarding incomplete, which giving the
 //! role back answers with a `TaskbarCreated` broadcast.
@@ -50,11 +52,21 @@ pub(crate) fn routing(kind: Option<PayloadKind>) -> Routing {
     }
 }
 
-/// One copy on its way.
+/// One copy on its way. A badge notice carries its window and message: a
+/// newer one for the same pair replaces it.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Forward<T> {
     pub(crate) request: bool,
+    pub(crate) key: Option<(isize, u32)>,
     pub(crate) payload: T,
+}
+
+/// What queueing a notice did: whether it was taken, and the oldest notice
+/// it pushed out past the bound.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Pushed<T> {
+    pub(crate) taken: bool,
+    pub(crate) evicted: Option<T>,
 }
 
 /// The copies waiting, in the order they go.
@@ -72,27 +84,42 @@ impl<T> Default for ForwardQueue<T> {
 }
 
 impl<T> ForwardQueue<T> {
-    /// Queue a notice at the back. Returns whether it was taken; past the
-    /// bound the oldest notice makes room.
-    pub(crate) fn push_notice(&mut self, payload: T) -> bool {
+    /// Queue a notice at the back. Past the bound the oldest notice makes
+    /// room and is handed back, so the caller can tell what was lost.
+    pub(crate) fn push_notice(&mut self, payload: T) -> Pushed<T> {
         if self.closed {
             self.incomplete = true;
-            return false;
+            return Pushed { taken: false, evicted: None };
         }
+        let mut evicted = None;
         if self.items.len() >= MOST_QUEUED {
-            match self.items.iter().position(|item| !item.request) {
-                Some(oldest) => {
-                    self.items.remove(oldest);
-                    self.incomplete = true;
-                }
-                None => {
-                    self.incomplete = true;
-                    return false;
-                }
-            }
+            self.incomplete = true;
+            let Some(oldest) = self.items.iter().position(|item| !item.request) else {
+                return Pushed { taken: false, evicted: None };
+            };
+            evicted = self.items.remove(oldest).map(|item| item.payload);
         }
-        self.items.push_back(Forward { request: false, payload });
-        true
+        self.items.push_back(Forward { request: false, key: None, payload });
+        Pushed { taken: true, evicted }
+    }
+
+    /// Queue a badge notice for `key`, its window and message, at the back,
+    /// dropping the one still waiting for the same pair: only the newest
+    /// matters, and keeping each pair's newest in order keeps the end state
+    /// Explorer reaches. A closed queue takes nothing and leaves the miss to
+    /// the caller, as does one full of requests.
+    pub(crate) fn push_keyed_notice(&mut self, key: (isize, u32), payload: T) -> Pushed<T> {
+        if self.closed {
+            return Pushed { taken: false, evicted: None };
+        }
+        if let Some(waiting) = self.items.iter().position(|item| item.key == Some(key)) {
+            self.items.remove(waiting);
+        }
+        let pushed = self.push_notice(payload);
+        if let Some(last) = self.items.back_mut().filter(|_| pushed.taken) {
+            last.key = Some(key);
+        }
+        pushed
     }
 
     /// Queue a request ahead of every notice, after the requests already
@@ -102,7 +129,7 @@ impl<T> ForwardQueue<T> {
             return false;
         }
         let at = self.items.iter().take_while(|item| item.request).count();
-        self.items.insert(at, Forward { request: true, payload });
+        self.items.insert(at, Forward { request: true, key: None, payload });
         true
     }
 
@@ -130,12 +157,13 @@ impl<T> ForwardQueue<T> {
         self.closed && self.items.is_empty()
     }
 
-    /// Drop what still waits after the drain ran out of time.
-    pub(crate) fn abandon(&mut self) {
+    /// Drop what still waits after the drain ran out of time, handing it
+    /// back so its badge notices can be told apart.
+    pub(crate) fn abandon(&mut self) -> Vec<T> {
         if !self.items.is_empty() {
-            self.items.clear();
             self.incomplete = true;
         }
+        self.items.drain(..).map(|item| item.payload).collect()
     }
 
     /// Whether any copy was dropped or did not land.

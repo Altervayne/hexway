@@ -13,9 +13,7 @@ use std::time::{Duration, Instant};
 
 // -- Windows Imports --
 use windows::Win32::Foundation::HWND;
-use windows::Win32::UI::WindowsAndMessaging::{
-    ChangeWindowMessageFilterEx, MSGFLT_ALLOW, RegisterWindowMessageW,
-};
+use windows::Win32::UI::WindowsAndMessaging::{ChangeWindowMessageFilterEx, MSGFLT_ALLOW, RegisterWindowMessageW};
 use windows::core::w;
 
 // ################
@@ -91,8 +89,8 @@ pub enum SystemEvent {
     /// The input language changed (`WM_INPUTLANGCHANGE`, or the shell hook's
     /// `HSHELL_LANGUAGE`): the indicator reads it again.
     InputLanguageChanged,
-    /// The tray thread handed over a new model of the live tray icons: a
-    /// worker's signal.
+    /// The tray thread handed over new tray icons or a new badge book (a
+    /// worker's signal), or Windows' switch for taskbar badges changed.
     TrayChanged,
     /// A window of the Windows taskbar showed while Hexway hides it.
     TaskbarShown,
@@ -237,6 +235,15 @@ static TASKBAR_CREATED_MESSAGE: OnceLock<u32> = OnceLock::new();
 pub(super) fn taskbar_created_message() -> u32 {
     // SAFETY: registers (or looks up) a named message; the string is static.
     *TASKBAR_CREATED_MESSAGE.get_or_init(|| unsafe { RegisterWindowMessageW(w!("TaskbarCreated")) })
+}
+
+static TASKBAR_BUTTON_CREATED_MESSAGE: OnceLock<u32> = OnceLock::new();
+
+/// The `TaskbarButtonCreated` message id, zero when registration failed: an
+/// app sets its overlay and progress again when its window hears it.
+pub(super) fn taskbar_button_created_message() -> u32 {
+    // SAFETY: registers (or looks up) a named message; the string is static.
+    *TASKBAR_BUTTON_CREATED_MESSAGE.get_or_init(|| unsafe { RegisterWindowMessageW(w!("TaskbarButtonCreated")) })
 }
 
 /// Whether `message` is Explorer's `TaskbarCreated` broadcast.

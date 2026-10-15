@@ -2,23 +2,30 @@
 //! own, every message it receives passed on to Explorer's tray by a second
 //! thread, the live icons handed to the UI as whole values. `TrayHost` is the
 //! running role, taken by `take` and given back by `give_back` or a drop,
+//! its badge book handed over beside the icons through a slot of its own,
 //! which waits at most 2 s for both threads and leaves a slower one to end
 //! on its own; nothing in the UI ever waits on an app. A tray that starts
 //! after the UI stopped waiting for it lets the role go at once. Only `std` types and the tray's own copies of icons cross to
 //! the UI. The wire format and every rule are `crate::tray`'s.
 
 // Submodules.
+mod badge_events;
 mod callbacks;
+mod description_probe;
 mod forwarder;
 mod promoted_read;
 mod shell_trace;
 mod shell_trays;
+mod taskband;
+mod taskband_forward;
 mod trace_lines;
 mod tray_events;
 mod tray_facts;
 mod tray_thread;
 mod tray_window;
+mod value_probe;
 
+pub(crate) use badge_events::BadgeSnapshot;
 pub(crate) use callbacks::deliver_tray_gesture;
 
 /// The tray's two threads: the one that owns Hexway's tray window, and the
@@ -32,7 +39,7 @@ pub(crate) use tray_facts::{TrayIconCopy, resolved_program};
 
 // -- Std Imports --
 use std::fmt::{self, Display, Formatter};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, channel};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
@@ -86,6 +93,8 @@ pub(crate) enum TrayOrder {
 /// Set while a `TrayHost` lives: Hexway's tray window may then be the one
 /// `SHAppBarMessage` finds.
 static HOST_LIVE: AtomicBool = AtomicBool::new(false);
+/// The newest take of the role, counted from one.
+static ROLE_EPOCH: AtomicU64 = AtomicU64::new(0);
 
 /// Whether Hexway holds the tray role, so the shell's appbar calls may reach
 /// Hexway's own tray window instead of Explorer's.
@@ -97,6 +106,9 @@ pub(in crate::platform) fn tray_role_held() -> bool {
 #[derive(Default)]
 pub(crate) struct TrayShared {
     snapshot: Mutex<Option<TraySnapshot>>,
+    badges: Mutex<Option<BadgeSnapshot>>,
+    /// The take of the role this tray serves.
+    role_epoch: u64,
     book: Mutex<RectBook>,
     orders: Mutex<Vec<TrayOrder>>,
     /// The UI stopped waiting for the tray to start: a tray that starts
@@ -141,7 +153,8 @@ impl TrayHost {
     /// Take the tray role, waking `poster`'s window with `TrayChanged` at
     /// each hand-over.
     pub(crate) fn take(poster: WorkerPoster) -> Result<TrayHost, TrayError> {
-        let shared = Arc::new(TrayShared::default());
+        let role_epoch = ROLE_EPOCH.fetch_add(1, Ordering::Relaxed) + 1;
+        let shared = Arc::new(TrayShared { role_epoch, ..TrayShared::default() });
         let lane = Arc::new(ForwardLane::default());
         let (forwarder_sender, forwarder_done) = channel::<()>();
         let forwarder = spawn_forwarder(Arc::clone(&lane), forwarder_sender).map_err(|_| TrayError::ThreadFailed)?;
@@ -190,6 +203,16 @@ impl TrayHost {
     /// The newest hand-over not taken yet.
     pub(crate) fn take_snapshot(&self) -> Option<TraySnapshot> {
         self.shared.snapshot.lock().ok()?.take()
+    }
+
+    /// The newest badge book not taken yet.
+    pub(crate) fn take_badges(&self) -> Option<BadgeSnapshot> {
+        self.shared.badges.lock().ok()?.take()
+    }
+
+    /// The take of the role this host holds; a book of another is stale.
+    pub(crate) fn role_epoch(&self) -> u64 {
+        self.shared.role_epoch
     }
 
     /// Whether the app's balloon `serial` reached Explorer's own tray, so

@@ -16,6 +16,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 // -- Crate Imports --
+use super::badge_events::{badge_owner, replay_badges};
 use super::promoted_read::read_promoted_icons;
 use super::shell_trays::{broadcast_taskbar_created, look, raise};
 use super::tray_facts::SystemFacts;
@@ -48,8 +49,12 @@ pub(super) fn take_orders() {
             match order {
                 TrayOrder::Prune => {
                     state.model.prune(&SystemFacts::default());
+                    state.badges.book.prune(&badge_owner);
                 }
-                TrayOrder::SetCalm(calm) => state.pacer.set_calm(calm),
+                TrayOrder::SetCalm(calm) => {
+                    state.pacer.set_calm(calm);
+                    state.badges.pacer.set_calm(calm);
+                }
                 TrayOrder::ReadPromoted => {
                     state.promoted = read_promoted_icons();
                     return state.pacer.note(crate::tray::Change::Structure, now);
@@ -225,6 +230,7 @@ pub(super) fn perform(actions: Vec<RoleAction>) {
         // SAFETY: a timer on this thread's own window.
         unsafe { SetTimer(Some(tray), id, milliseconds.min(u64::from(u32::MAX)) as u32, None) };
     };
+    let replay = with_thread(|state| state.badges.replay.after(&actions, state.now())).flatten();
     for action in actions {
         match action {
             RoleAction::Raise => raise(tray),
@@ -246,6 +252,9 @@ pub(super) fn perform(actions: Vec<RoleAction>) {
             }
             RoleAction::ArmRetake(milliseconds) => arm(RETAKE_TIMER, milliseconds),
         }
+    }
+    if let Some(replay) = replay {
+        replay_badges(replay);
     }
 }
 
@@ -280,6 +289,7 @@ pub(super) fn publish(state: &mut TrayThread) {
         eprintln!("hexway: the tray could not wake the bar: {error}");
     }
     state.unsaid.absorb(state.model.take_tally());
+    state.unsaid.absorb(state.badges.book.take_tally());
     let due = state.said.is_none_or(|said| said.elapsed() >= SAY_REFUSALS_EVERY);
     if !state.unsaid.is_empty() && due {
         let reasons: Vec<String> = state.unsaid.reasons().iter().map(|(reason, count)| format!("{reason} {count}")).collect();

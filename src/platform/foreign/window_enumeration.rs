@@ -9,7 +9,7 @@ use windows::Win32::Graphics::Gdi::{
     GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MONITORINFOEXW, MonitorFromWindow,
 };
 use windows::Win32::System::Threading::GetCurrentProcessId;
-use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GetForegroundWindow, IsWindow};
+use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GA_ROOT, GetAncestor, GetForegroundWindow, IsWindow};
 use windows::core::BOOL;
 
 // -- Crate Imports --
@@ -72,6 +72,27 @@ pub fn enumerate_windows() -> Vec<WindowReading> {
         );
     }
     handles.into_iter().filter_map(read_window).collect()
+}
+
+/// Every top-level window the list tracks, by its handle bits, Hexway's own
+/// left out; nothing else is read of them.
+pub(in crate::platform) fn tracked_handles() -> Vec<isize> {
+    let mut handles: Vec<isize> = Vec::new();
+    // SAFETY: as in `enumerate_windows`.
+    unsafe {
+        let _ = EnumWindows(Some(receive_window), LPARAM(&mut handles as *mut Vec<isize> as isize));
+    }
+    handles.retain(|bits| is_tracked(read_traits(HWND(*bits as *mut core::ffi::c_void))));
+    handles
+}
+
+/// Whether `bits` name a window the list tracks that is its own root: a
+/// top-level window, never one of Hexway's.
+pub(in crate::platform) fn is_tracked_top_level(bits: isize) -> bool {
+    let handle = HWND(bits as *mut core::ffi::c_void);
+    // SAFETY: `IsWindow` and `GetAncestor` take any value and read locally.
+    let root = unsafe { IsWindow(Some(handle)).as_bool().then(|| GetAncestor(handle, GA_ROOT)) };
+    root == Some(handle) && is_tracked(read_traits(handle))
 }
 
 unsafe extern "system" fn receive_window(window: HWND, context: LPARAM) -> BOOL {

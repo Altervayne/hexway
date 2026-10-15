@@ -1,5 +1,6 @@
 //! The tray thread: it owns the tray windows, the model of live icons, the
-//! role's hold and the foreground hook, and pumps its own messages, so a
+//! badge book, the role's hold and the foreground hook, and pumps its own
+//! messages, so a
 //! nested pump on the UI thread can never drop an app's message and nothing
 //! an app sends ever waits on the UI. It answers an app before anything is
 //! forwarded, queues the copy for the forwarding thread, and hands the model
@@ -24,14 +25,16 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 // -- Crate Imports --
 use super::TrayShared;
-use super::forwarder::{AnswerSlot, ForwardLane, Outgoing};
+use super::badge_events::{BadgeDesk, give_back_badges, publish_badges};
+use super::forwarder::{AnswerSlot, CopyOutgoing, ForwardLane, Outgoing};
 use super::shell_trays::{ExplorerTray, broadcast_taskbar_created, look};
 use super::tray_events::{arm_missed_icon, follow_explorer_reorders, foreground_changed, pace, perform, publish};
 use super::tray_facts::{SystemFacts, TrayIconCopy};
-use super::tray_window::{TrayWindows, create_tray_windows, destroy_tray_windows, lower_tray_window};
+use super::tray_window::{TrayWindows, create_tray_windows, destroy_tray_windows, lower_tray_window, remove_taskband_property};
+use super::value_probe::start_value_probe;
 use crate::platform::WorkerPoster;
 use crate::tray::{
-    DRAIN_WAIT, ForwardQueue, PaceStep, PublishPacer, PromotedEntry, REQUEST_WAIT, RefusalTally, RoleHold, Routing,
+    BadgeBook, DRAIN_WAIT, ForwardQueue, PaceStep, PublishPacer, PromotedEntry, REQUEST_WAIT, RefusalTally, RoleHold, Routing,
     PayloadKind, RectBook, TrayModel, payload_kind, take_payload,
 };
 
@@ -53,6 +56,7 @@ pub(super) struct TrayThread {
     pub(super) promoted: Vec<PromotedEntry>,
     pub(super) unsaid: RefusalTally,
     pub(super) said: Option<Instant>,
+    pub(super) badges: BadgeDesk,
 }
 
 impl TrayThread {
@@ -109,6 +113,7 @@ pub(super) fn run_tray_thread(
         promoted: Vec::new(),
         unsaid: RefusalTally::default(),
         said: None,
+        badges: BadgeDesk::new(windows.taskband),
     };
     TRAY_THREAD.with(|cell| *cell.borrow_mut() = Some(state));
     let heard = ready.send(Ok(windows.tray.0 as isize)).is_ok();
@@ -125,6 +130,7 @@ pub(super) fn run_tray_thread(
     });
     perform(taken.unwrap_or_default());
     follow_explorer_reorders();
+    with_thread(|state| state.badges.probe = start_value_probe());
     pump();
     let Some(state) = TRAY_THREAD.with(|cell| cell.borrow_mut().take()) else {
         return;
@@ -149,8 +155,10 @@ fn pump() {
     }
 }
 
-/// Give the role back: unhook, lower, drain, destroy, then broadcast only
-/// when forwarding was ever incomplete.
+/// Give the role back: unhook, lower, stop naming the tray window to the
+/// taskbar list, drain, destroy, ask the windows whose badges Explorer may
+/// lack to send them again, then broadcast only when the tray's own
+/// forwarding was ever incomplete.
 fn let_go(mut state: TrayThread) {
     // SAFETY: the hook this thread set, removed once.
     unsafe {
@@ -159,19 +167,25 @@ fn let_go(mut state: TrayThread) {
             let _ = UnhookWinEvent(state.reorder_hook);
         }
     }
+    state.badges.probe = None;
     lower_tray_window(state.windows);
+    remove_taskband_property(state.windows);
     state.lane.with_queue(ForwardQueue::close);
+    let mut dropped = Vec::new();
     if !state.lane.wait_drained(DRAIN_WAIT) {
-        state.lane.with_queue(ForwardQueue::abandon);
+        dropped = state.lane.with_queue(ForwardQueue::abandon).unwrap_or_default();
     }
     destroy_tray_windows(state.windows);
+    give_back_badges(&mut state, dropped);
     if state.lane.with_queue(|queue| queue.incomplete()).unwrap_or(true) {
         broadcast_taskbar_created();
     }
     state.model = TrayModel::default();
+    state.badges.book = BadgeBook::default();
     state.promoted.clear();
     state.role.give_back();
     publish(&mut state);
+    publish_badges(&mut state);
 }
 
 /// A payload of `kind` arrived with `wparam`: answer it, then queue its copy.
@@ -204,12 +218,13 @@ pub(super) fn receive_copy(kind: usize, wparam: usize, bytes: Vec<u8>) -> isize 
     }
     let reply = match taken.routing {
         Routing::Notice => {
-            lane.with_queue(|queue| queue.push_notice(Outgoing { kind, wparam, bytes, answer: None, balloon }));
+            let pushed = lane.with_queue(|queue| queue.push_notice(Outgoing::Copy(CopyOutgoing { kind, wparam, bytes, answer: None, balloon })));
+            lane.badge_misses.note_lost(pushed.and_then(|pushed| pushed.evicted));
             taken.reply.unwrap_or(0)
         }
         Routing::Request => {
             let slot = Arc::new(AnswerSlot::default());
-            let outgoing = Outgoing { kind, wparam, bytes, answer: Some(Arc::clone(&slot)), balloon };
+            let outgoing = Outgoing::Copy(CopyOutgoing { kind, wparam, bytes, answer: Some(Arc::clone(&slot)), balloon });
             let queued = lane.with_queue(|queue| queue.push_request(outgoing)).unwrap_or(false);
             if queued { slot.wait(REQUEST_WAIT) as isize } else { 0 }
         }

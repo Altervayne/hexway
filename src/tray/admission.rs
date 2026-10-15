@@ -35,12 +35,20 @@ pub(crate) enum Refusal {
     Program,
     /// A change or a delete for an icon the tray does not hold.
     Unknown,
-    /// One process's icons, or every icon, at the cap.
+    /// One process's icons or badges, or every icon or badge, at the cap.
     Flood,
+    /// A progress state outside the known flags, or a value past 65535.
+    Progress,
+    /// A badge for a window that is no tracked top-level window of a live
+    /// process other than Hexway.
+    BadgeWindow,
+    /// An overlay icon that cannot be read or is larger than allowed: taken
+    /// as a clear.
+    Overlay,
 }
 
 impl Refusal {
-    const ALL: [Refusal; 12] = [
+    const ALL: [Refusal; 15] = [
         Refusal::Size,
         Refusal::Signature,
         Refusal::Command,
@@ -53,6 +61,9 @@ impl Refusal {
         Refusal::Program,
         Refusal::Unknown,
         Refusal::Flood,
+        Refusal::Progress,
+        Refusal::BadgeWindow,
+        Refusal::Overlay,
     ];
 
     /// The reason as the error stream names it.
@@ -70,6 +81,9 @@ impl Refusal {
             Refusal::Program => "program",
             Refusal::Unknown => "unknown icon",
             Refusal::Flood => "flood",
+            Refusal::Progress => "progress",
+            Refusal::BadgeWindow => "badge window",
+            Refusal::Overlay => "overlay icon",
         }
     }
 
@@ -81,7 +95,7 @@ impl Refusal {
 /// How many messages were refused, by reason: counts only, never an app.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct RefusalTally {
-    counts: [u32; 12],
+    counts: [u32; Refusal::ALL.len()],
 }
 
 impl RefusalTally {

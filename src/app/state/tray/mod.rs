@@ -8,6 +8,7 @@
 //! The tray panel's shortcut is registered only while the role is held.
 
 // Submodules.
+mod tray_badges;
 mod tray_balloons;
 mod tray_blink;
 mod tray_drag;
@@ -114,6 +115,9 @@ pub(super) struct TraySide {
     pub(super) balloons: tray_balloons::BalloonSide,
     /// A press on an icon, and the drag it may become.
     pub(super) drag: Option<tray_drag::TrayDrag>,
+    /// The apps' overlay icons and progress, as the tray thread last handed
+    /// them over.
+    pub(super) badges: tray_badges::BadgeSide,
 }
 
 impl AppState {
@@ -142,14 +146,17 @@ impl AppState {
     pub(super) fn give_back_tray_role(&mut self) {
         self.tray.role.give_back();
         self.tray.live = TraySnapshot::default();
+        self.clear_badges();
         self.close_all_banners();
         self.close_tray_panel();
         self.refresh_tray();
         self.sync_hive_hotkeys();
     }
 
-    /// The tray thread handed over a new model.
+    /// The tray thread handed over a new model or a new badge book: each is
+    /// taken on its own.
     pub(super) fn on_tray_changed(&mut self) {
+        self.take_badges();
         let Some(snapshot) = self.tray.role.host().and_then(TrayHost::take_snapshot) else {
             return;
         };

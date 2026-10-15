@@ -5,7 +5,7 @@
 
 use super::support::{IconPayload, rect_payload, wide};
 use crate::tray::{
-    DRAIN_WAIT, ForwardQueue, LiveIconKey, NOTICE_TIMEOUT, PayloadKind, ProcessStamp, RectBook, REQUEST_TIMEOUT,
+    DRAIN_WAIT, ForwardQueue, LiveIconKey, NOTICE_TIMEOUT, PayloadKind, ProcessStamp, Pushed, RectBook, REQUEST_TIMEOUT,
     REQUEST_WAIT, Routing, SenderPath, TrayFacts, TrayModel, payload_kind, routing, take_payload,
 };
 
@@ -76,11 +76,11 @@ fn a_rect_request_is_answered_from_the_bar_and_never_forwarded() {
 #[test]
 fn notices_go_in_order_and_requests_ahead_of_them_in_their_own_order() {
     let mut queue = ForwardQueue::default();
-    assert!(queue.push_notice(1));
-    assert!(queue.push_notice(2));
+    assert!(queue.push_notice(1).taken);
+    assert!(queue.push_notice(2).taken);
     assert!(queue.push_request(10));
     assert!(queue.push_request(11));
-    assert!(queue.push_notice(3));
+    assert!(queue.push_notice(3).taken);
     let order: Vec<(bool, i32)> = std::iter::from_fn(|| queue.pop()).map(|item| (item.request, item.payload)).collect();
     assert_eq!(order, [(true, 10), (true, 11), (false, 1), (false, 2), (false, 3)]);
     assert!(!queue.incomplete());
@@ -90,10 +90,10 @@ fn notices_go_in_order_and_requests_ahead_of_them_in_their_own_order() {
 fn past_the_bound_the_oldest_notice_makes_room_and_forwarding_is_incomplete() {
     let mut queue = ForwardQueue::default();
     for index in 0..256 {
-        assert!(queue.push_notice(index));
+        assert!(queue.push_notice(index).taken);
     }
     assert!(!queue.incomplete());
-    assert!(queue.push_notice(256));
+    assert_eq!(queue.push_notice(256), Pushed { taken: true, evicted: Some(0) }, "the oldest is handed back");
     assert!(queue.incomplete());
     assert_eq!((queue.len(), queue.pop().map(|item| item.payload)), (256, Some(1)));
     let mut full_of_requests = ForwardQueue::default();
@@ -101,7 +101,7 @@ fn past_the_bound_the_oldest_notice_makes_room_and_forwarding_is_incomplete() {
         assert!(full_of_requests.push_request(index));
     }
     assert!(!full_of_requests.push_request(256), "a request is never dropped for another");
-    assert!(!full_of_requests.push_notice(257));
+    assert!(!full_of_requests.push_notice(257).taken);
     assert!(full_of_requests.incomplete());
 }
 
@@ -112,7 +112,7 @@ fn giving_back_closes_the_queue_and_drains_what_waits() {
     queue.push_notice(2);
     queue.close();
     assert!(queue.is_closed() && !queue.is_drained());
-    assert!(!queue.push_notice(3), "nothing more is taken");
+    assert!(!queue.push_notice(3).taken, "nothing more is taken");
     assert!(!queue.push_request(4));
     assert!(queue.incomplete(), "a message that reached Hexway after the close is one Explorer never had");
     let mut drained = ForwardQueue::default();
@@ -129,6 +129,50 @@ fn giving_back_closes_the_queue_and_drains_what_waits() {
     let mut failed = ForwardQueue::<i32>::default();
     failed.note_failed();
     assert!(failed.incomplete());
+}
+
+#[test]
+fn a_badge_notice_replaces_the_one_waiting_for_its_window_and_call_and_goes_last() {
+    let mut queue = ForwardQueue::default();
+    assert!(queue.push_keyed_notice((7, 0x441), 1).taken);
+    assert!(queue.push_keyed_notice((7, 0x440), 2).taken);
+    assert!(queue.push_notice(3).taken);
+    assert!(queue.push_keyed_notice((7, 0x441), 4).taken);
+    assert!(queue.push_keyed_notice((8, 0x441), 5).taken);
+    let order: Vec<i32> = std::iter::from_fn(|| queue.pop()).map(|item| item.payload).collect();
+    assert_eq!(order, [2, 3, 4, 5], "the newest state goes after the value it followed");
+    assert!(!queue.incomplete(), "a replaced notice is no loss");
+    let mut flood = ForwardQueue::default();
+    for value in 0..10_000 {
+        flood.push_keyed_notice((7, 0x440), value);
+    }
+    assert_eq!((flood.len(), flood.pop().map(|item| item.payload)), (1, Some(9999)));
+    flood.close();
+    assert!(!flood.push_keyed_notice((7, 0x440), 1).taken);
+    assert!(!flood.incomplete(), "a badge notice after the close is the caller's miss");
+    let mut late = ForwardQueue::default();
+    late.push_keyed_notice((7, 0x440), 1);
+    late.push_notice(2);
+    late.close();
+    assert_eq!(late.abandon(), [1, 2], "what was dropped comes back");
+    assert!(late.incomplete());
+}
+
+#[test]
+fn a_badge_notice_pushed_out_past_the_bound_is_handed_back_whoever_pushed() {
+    let mut queue = ForwardQueue::default();
+    assert!(queue.push_keyed_notice((7, 0x441), -1).taken);
+    for index in 0..255 {
+        assert_eq!(queue.push_notice(index).evicted, None);
+    }
+    assert_eq!(queue.push_notice(255), Pushed { taken: true, evicted: Some(-1) }, "a tray copy pushed the badge out");
+    assert_eq!(queue.push_keyed_notice((8, 0x440), 256), Pushed { taken: true, evicted: Some(0) }, "a badge pushes out the oldest too");
+    assert_eq!(queue.len(), 256);
+    let mut requests = ForwardQueue::default();
+    for index in 0..256 {
+        requests.push_request(index);
+    }
+    assert_eq!(requests.push_keyed_notice((7, 0x441), 999), Pushed { taken: false, evicted: None }, "the caller's miss");
 }
 
 #[test]

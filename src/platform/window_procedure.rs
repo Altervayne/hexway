@@ -38,6 +38,7 @@ use super::session_end::run_session_end_action;
 use super::shell_change::release_shell_change;
 use super::single_instance::{is_show_settings, remove_started_mark};
 use super::system_event::{SystemEvent, is_taskbar_created, note_system_event, take_own_taskbar_created};
+use super::taskbar::reread_taskbar_badges;
 use super::tray::trace_bar_message;
 use super::window::{PhysicalSize, TimerId, WindowHandle};
 use super::window_frame::handle_settings_message;
@@ -135,13 +136,7 @@ pub(super) extern "system" fn window_procedure(
             // Unlocked here, in the arm, whatever the handler does: the shell's
             // report sits in memory it shares until it is unlocked.
             release_shell_change(wparam, lparam);
-            receive_system_broadcast(
-                window,
-                SystemEvent::AppsFolderChanged,
-                message,
-                wparam,
-                lparam,
-            )
+            receive_system_broadcast(window, SystemEvent::AppsFolderChanged, message, wparam, lparam)
         }
         DEFERRED_OPERATION_MESSAGE => {
             // Deliberately not inside `with_current_handler`: the operations run
@@ -204,9 +199,7 @@ pub(super) extern "system" fn window_procedure(
             // SAFETY: default processing for the final lifetime message.
             unsafe { DefWindowProcW(window, message, wparam, lparam) }
         }
-        WM_DISPLAYCHANGE => {
-            receive_system_broadcast(window, SystemEvent::DisplayChanged, message, wparam, lparam)
-        }
+        WM_DISPLAYCHANGE => receive_system_broadcast(window, SystemEvent::DisplayChanged, message, wparam, lparam),
         WM_HOTKEY if wparam.0 == START_HOTKEY_ID as usize => {
             // The low word of `lparam` names the chord's modifiers.
             note_hotkey_chord((lparam.0 & 0xFFFF) as u32);
@@ -224,15 +217,19 @@ pub(super) extern "system" fn window_procedure(
             }
             receive_system_broadcast(window, SystemEvent::HotkeyPressed, message, wparam, lparam)
         }
-        WM_SETTINGCHANGE if is_animation_setting(wparam.0) => receive_system_broadcast(
-            window,
-            SystemEvent::MotionSettingChanged,
-            message,
-            wparam,
-            lparam,
-        ),
+        WM_SETTINGCHANGE if is_animation_setting(wparam.0) => {
+            receive_system_broadcast(window, SystemEvent::MotionSettingChanged, message, wparam, lparam)
+        }
         WM_SETTINGCHANGE if wparam.0 as u32 == SPI_SETWORKAREA.0 => {
             receive_system_broadcast(window, SystemEvent::AppbarLayout, message, wparam, lparam)
+        }
+        // Windows' badge switch: the tray's wake carries it to the bars, and
+        // a time or region change in the same message is still heard.
+        WM_SETTINGCHANGE if is_host_window(window) && reread_taskbar_badges() => {
+            note_system_event(SystemEvent::TrayChanged);
+            let time = is_time_or_region_change(message, lparam);
+            let event = if time { SystemEvent::TimeChanged } else { SystemEvent::TrayChanged };
+            receive_system_broadcast(window, event, message, wparam, lparam)
         }
         WM_TIMECHANGE | WM_SETTINGCHANGE if is_time_or_region_change(message, lparam) => {
             receive_system_broadcast(window, SystemEvent::TimeChanged, message, wparam, lparam)

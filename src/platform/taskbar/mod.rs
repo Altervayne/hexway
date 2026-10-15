@@ -1,15 +1,18 @@
 //! The Windows taskbar from Hexway's side: reading where it sits, hiding it
 //! and putting it back with its auto-hide setting, hearing it show again,
-//! what binds the takeover to this installation and build, and which
-//! process holds it.
+//! what binds the takeover to this installation and build, which process
+//! holds it, and whether it shows apps' badges.
 
 // Submodules.
+mod badge_switch;
 mod holder;
 mod machine;
 mod taskbar_hide;
 mod taskbar_watch;
 mod windows_taskbar;
 
+pub use badge_switch::taskbar_badges_shown;
+pub(in crate::platform) use badge_switch::reread_taskbar_badges;
 pub use machine::{machine_guid, windows_build};
 pub use holder::{own_process, process_runs};
 pub use taskbar_hide::{

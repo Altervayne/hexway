@@ -7,7 +7,8 @@
 //! of whether it landed, so Hexway shows that balloon itself only when
 //! Windows never heard of it. A request whose app was already answered
 //! with nothing, its wait run out, is never sent: the app has freed what it
-//! named. The thread ends once the queue is closed and everything in it
+//! named. An app's overlay and progress calls take the same lane to the
+//! window Explorer names for them. The thread ends once the queue is closed and everything in it
 //! went. A panic on the way marks the lane broken and
 //! abandons the queue, and the tray thread then lets the role go.
 
@@ -28,6 +29,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 // -- Crate Imports --
 use super::shell_trays::ExplorerTray;
+use super::taskband_forward::{BadgeMisses, TaskbandOutgoing, send_taskband};
 use crate::platform::callback_guard::caught;
 use crate::tray::{ForwardQueue, NOTICE_TIMEOUT, REQUEST_TIMEOUT};
 
@@ -67,9 +69,16 @@ impl AnswerSlot {
     }
 }
 
+/// One message on its way: an app's tray copy, or an overlay or progress
+/// call.
+pub(super) enum Outgoing {
+    Copy(CopyOutgoing),
+    Taskband(TaskbandOutgoing),
+}
+
 /// One copy on its way: the payload's kind, the `wParam` it came with, its
 /// bytes, and for a request the slot its answer goes to.
-pub(super) struct Outgoing {
+pub(super) struct CopyOutgoing {
     pub(super) kind: usize,
     pub(super) wparam: usize,
     pub(super) bytes: Vec<u8>,
@@ -90,6 +99,8 @@ pub(super) struct ForwardLane {
     pub(super) broken: AtomicBool,
     /// The newest balloons sent on, by their serial, and whether each landed.
     pub(super) balloons: Mutex<VecDeque<(u64, bool)>>,
+    /// The overlay and progress calls that did not reach Explorer.
+    pub(super) badge_misses: BadgeMisses,
 }
 
 impl ForwardLane {
@@ -140,32 +151,43 @@ pub(super) fn spawn_forwarder(lane: Arc<ForwardLane>, done: Sender<()>) -> std::
     })
 }
 
-/// Forward every copy in order until the queue is closed and empty.
+/// Forward every message in order until the queue is closed and empty.
 fn forward_all(lane: &ForwardLane) {
     let mut explorer = ExplorerTray::default();
     while let Some(outgoing) = next(lane) {
-        if !still_wanted(&outgoing) {
-            lane.with_queue(ForwardQueue::note_failed);
-            continue;
-        }
-        let timeout = if outgoing.answer.is_some() { REQUEST_TIMEOUT } else { NOTICE_TIMEOUT };
-        let answer = explorer.find().and_then(|target| send(target, &outgoing, timeout));
-        if let Some(serial) = outgoing.balloon {
-            lane.note_balloon(serial, answer.is_some());
-        }
-        if answer.is_none() {
-            lane.with_queue(ForwardQueue::note_failed);
-        }
-        if let Some(slot) = &outgoing.answer {
-            slot.put(answer);
+        match outgoing {
+            Outgoing::Copy(copy) => forward_copy(lane, &mut explorer, &copy),
+            Outgoing::Taskband(call) => {
+                if !send_taskband(&mut explorer, &call) {
+                    lane.badge_misses.note(call.window);
+                }
+            }
         }
         lane.wake.notify_all();
     }
 }
 
+fn forward_copy(lane: &ForwardLane, explorer: &mut ExplorerTray, outgoing: &CopyOutgoing) {
+    if !still_wanted(outgoing) {
+        lane.with_queue(ForwardQueue::note_failed);
+        return;
+    }
+    let timeout = if outgoing.answer.is_some() { REQUEST_TIMEOUT } else { NOTICE_TIMEOUT };
+    let answer = explorer.find().and_then(|target| send(target, outgoing, timeout));
+    if let Some(serial) = outgoing.balloon {
+        lane.note_balloon(serial, answer.is_some());
+    }
+    if answer.is_none() {
+        lane.with_queue(ForwardQueue::note_failed);
+    }
+    if let Some(slot) = &outgoing.answer {
+        slot.put(answer);
+    }
+}
+
 /// Whether `outgoing` still has someone to answer: a notice always, a
 /// request while its app still waits.
-fn still_wanted(outgoing: &Outgoing) -> bool {
+fn still_wanted(outgoing: &CopyOutgoing) -> bool {
     outgoing.answer.as_ref().is_none_or(|slot| !slot.given_up())
 }
 
@@ -186,7 +208,7 @@ fn next(lane: &ForwardLane) -> Option<Outgoing> {
 
 /// Send `outgoing` to the tray window `target`; Explorer's answer, or `None`
 /// when it did not land.
-fn send(target: isize, outgoing: &Outgoing, timeout: u32) -> Option<usize> {
+fn send(target: isize, outgoing: &CopyOutgoing, timeout: u32) -> Option<usize> {
     let data = COPYDATASTRUCT {
         dwData: outgoing.kind,
         cbData: outgoing.bytes.len() as u32,
@@ -216,11 +238,11 @@ fn send(target: isize, outgoing: &Outgoing, timeout: u32) -> Option<usize> {
 
 #[cfg(test)]
 mod tests {
-    use super::{AnswerSlot, BALLOONS_KEPT, ForwardLane, Outgoing, still_wanted};
+    use super::{AnswerSlot, BALLOONS_KEPT, CopyOutgoing, ForwardLane, still_wanted};
     use std::sync::Arc;
 
-    fn request(slot: &Arc<AnswerSlot>) -> Outgoing {
-        Outgoing { kind: 0, wparam: 0, bytes: vec![0; 64], answer: Some(Arc::clone(slot)), balloon: None }
+    fn request(slot: &Arc<AnswerSlot>) -> CopyOutgoing {
+        CopyOutgoing { kind: 0, wparam: 0, bytes: vec![0; 64], answer: Some(Arc::clone(slot)), balloon: None }
     }
 
     #[test]
@@ -229,7 +251,7 @@ mod tests {
         assert!(still_wanted(&request(&slot)), "its app still waits");
         assert_eq!(slot.wait(0), 0, "the wait runs out");
         assert!(!still_wanted(&request(&slot)), "the app has freed what the copy names");
-        let notice = Outgoing { answer: None, ..request(&slot) };
+        let notice = CopyOutgoing { answer: None, ..request(&slot) };
         assert!(still_wanted(&notice), "a notice always goes");
     }
 
