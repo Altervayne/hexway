@@ -83,8 +83,10 @@ pub struct WindowFlyout {
     pub(super) confirm: Option<RowConfirm>,
     pub(super) style: BarStyle,
     pub(super) press: Option<Press>,
-    /// Its windows show as cards, so laid out.
+    /// Its windows show as cards, so laid out; their title rows grown once
+    /// a card showed progress, until the surface closes.
     pub(super) cards: Option<CardLayout>,
+    pub(super) grown: bool,
     /// A preview, or held with the focus.
     pub(super) mode: FlyoutMode,
     /// The slot whose windows a picker shows, when it is not the button it
@@ -123,6 +125,7 @@ impl WindowFlyout {
             style,
             press: None,
             cards: None,
+            grown: false,
             mode: FlyoutMode::Held,
             slot: None,
             sources: Vec::new(),
@@ -141,6 +144,7 @@ impl WindowFlyout {
             })
             .or_else(|| flyout.next_selectable(0, 1));
         flyout.reveal_selected();
+        flyout.grown = flyout.shows_progress();
         flyout
     }
 
@@ -194,6 +198,7 @@ impl WindowFlyout {
             .min(scrolling_rows(&self.rows).saturating_sub(1));
         self.keep_card_limit();
         self.reveal_selected();
+        self.grown |= self.shows_progress();
     }
 
     /// The window's size: the panel and its shadow margin.
@@ -207,7 +212,7 @@ impl WindowFlyout {
 
     pub(super) fn panel_size(&self) -> LogicalSize {
         match self.cards {
-            Some(layout) => cards_panel(self.window_count(), layout),
+            Some(layout) => cards_panel(self.window_count(), layout, self.grown),
             None => LogicalSize {
                 width: self.list_width(),
                 height: panel_height(&self.panel_boxes()),

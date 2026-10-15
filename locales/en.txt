@@ -1174,6 +1174,15 @@ trust = Trust
 [preview]
 # A hung window's title on its preview card. {title}: the window's title.
 title_not_responding = {title} - Not responding
+# An app's progress, under a window's title on its preview card and at the
+# end of its row. {value}: the percent done, a whole number.
+progress = {value}%
+# The app paused its progress. {value}: the percent done, a whole number.
+progress_paused = Paused at {value}%
+# The app reports an error in its progress.
+progress_error = Error
+# The app is busy with no known length.
+progress_working = Working...
 
 [hive.mode]
 # The naming popover's two modes: the other windows are minimized, or stay.
@@ -3235,7 +3244,7 @@ back = The Windows taskbar is back.
 change_hidden = The Windows taskbar is hidden on every screen only while Hexway runs. When Hexway quits, or when Hexway's own code fails, it comes back.
 change_ended = If Hexway is ended from Task Manager, crashes hard or stops responding, it comes back on Hexway's next start, or turn off "Automatically hide the taskbar" in Windows Settings, or run explorer.exe from Task Manager.
 change_auto_hide = While Hexway replaces the Windows taskbar, Windows' "Automatically hide the taskbar" is Hexway's: it stays on, and a change to it is not kept. Your own setting comes back when Hexway stops.
-change_tray = Tray icons move to Hexway's bar.
+change_tray = Tray icons, app badges and progress move to Hexway's bar.
 change_start = Windows' Start, search and notifications stay, and the Windows key stays Windows' unless you choose Hexway's below.
 change_missing = Not on Hexway's bar: Widgets, Task view and the search box. Their shortcuts still work. To safely remove hardware, right-click the drive in File Explorer, then Eject.
 # What must be on the main bar before Replace now.
@@ -3281,13 +3290,13 @@ taskbar_back.help = Language, folders, starting with Windows and quitting.
 taskbar_back.keywords = about back
 replace_taskbar.label = Replace the Windows taskbar
 replace_taskbar.help = Hexway runs beside it and changes nothing in Windows.
-replace_taskbar.keywords = replace windows taskbar hide takeover shell auto-hide
+replace_taskbar.keywords = replace windows taskbar hide takeover shell auto-hide badges progress
 replace_taskbar.flow = Nothing changes yet. Read what changes below, then Replace now.
 replace_taskbar.unavailable = Hexway cannot keep its note about the Windows taskbar on this PC, so it runs beside it.
 # {line}: the config.ini line that locks the takeover off.
 replace_taskbar.locked = Set in config.ini: {line}. Hexway runs beside the Windows taskbar on this PC.
 taskbar_changes.label = What changes
-taskbar_changes.keywords = changes hidden tray start auto-hide task manager explorer
+taskbar_changes.keywords = changes hidden tray start auto-hide task manager explorer badges progress
 taskbar_checklist.keywords = checklist start tray quick settings clock main bar
 replace_now.label = Hide the Windows taskbar now
 replace_now.help = It hides at once. Keep it within 15 s, or it comes back.

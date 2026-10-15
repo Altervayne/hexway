@@ -38,9 +38,7 @@ impl AppState {
 
     /// Make every bar's list again, and repaint the bars whose list changed.
     pub(super) fn refresh_window_lists(&mut self) {
-        self.windows
-            .starting
-            .retain(|(_, at)| at.elapsed() < STARTING_WAIT);
+        self.windows.starting.retain(|(_, at)| at.elapsed() < STARTING_WAIT);
         let bar_handles: Vec<_> = self.bars.iter().map(|bar| bar.handle).collect();
         self.windows
             .order
@@ -152,6 +150,7 @@ impl AppState {
         }
         self.windows.bar_icon_keys = wanted_icons.iter().map(|request| request.key).collect();
         self.request_icons(wanted_icons);
+        self.request_overlay_pictures();
         self.refresh_open_flyout();
         self.after_pop_lists();
         self.hold_escape_while_dragging();
@@ -245,6 +244,7 @@ impl AppState {
             hive_tab: None,
             own: false,
             face: face.map(SlotFace),
+            badge: self.entries_badge(&entries),
         }
     }
 }

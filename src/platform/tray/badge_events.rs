@@ -37,7 +37,6 @@ pub(crate) struct BadgeSnapshot {
     pub(crate) role_epoch: u64,
     /// Whether the tray thread still holds the role.
     pub(crate) held: bool,
-    #[cfg_attr(not(test), expect(dead_code, reason = "read by the bar's badge drawing"))]
     pub(crate) records: Vec<BadgeRecord<Arc<TrayIconCopy>>>,
 }
 

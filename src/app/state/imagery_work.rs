@@ -1,7 +1,8 @@
 //! The imagery worker, started with the application, and what it does off
 //! the UI thread: a shell icon at an exact
 //! size, another app's window's own icon (asking the window, under a short
-//! timeout), a tile's own picture decoded for the exact box it fills, a media
+//! timeout), a tray icon or an app's overlay icon from the tray's own copy,
+//! a tile's own picture decoded for the exact box it fills, a media
 //! session's art decoded from memory for its box, and a
 //! picked picture imported into the images folder (caps checked, shrunk,
 //! encoded as PNG, then written once under its content name). Only a stored
@@ -83,6 +84,14 @@ pub(in crate::app) enum ImageryWork {
         surface: f32,
         serial: u64,
     },
+    /// An app's overlay icon, from the tray's own copy, for a square box of
+    /// `pixels`, as the app drew it; `sequence` is its place in the badge
+    /// book.
+    OverlayPicture {
+        copy: std::sync::Arc<crate::platform::TrayIconCopy>,
+        pixels: u32,
+        sequence: u64,
+    },
     /// A picked file, to store no larger than `longest_side`.
     Import {
         path: PathBuf,
@@ -131,6 +140,9 @@ pub(in crate::app) fn serve(job: ImageryJob, _: &AtomicBool) -> ImageryOutcome {
             Err(_) => IconResult::Unavailable,
         }),
         ImageryWork::TrayPicture { copy, pixels, ink, surface, .. } => ImageryResult::Pixels(tray_pixels(copy, *pixels, *ink, *surface)),
+        ImageryWork::OverlayPicture { copy, pixels, .. } => {
+            ImageryResult::Pixels(copy.pixels(*pixels).map_or(IconResult::Unavailable, IconResult::Pixels))
+        }
         ImageryWork::Import {
             path,
             folder,

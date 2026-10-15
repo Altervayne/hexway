@@ -87,6 +87,7 @@ impl AppState {
             hive_tab: None,
             own: true,
             face: None,
+            badge: Default::default(),
         };
         Some((screen, slot))
     }
@@ -178,6 +179,7 @@ mod tests {
             hive_tab: None,
             own: key == SETTINGS_SLOT_KEY,
             face: None,
+            badge: Default::default(),
         }
     }
 

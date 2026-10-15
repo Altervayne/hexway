@@ -1,9 +1,10 @@
 //! Drawing one window button: the held plate of the active window or of one
 //! that wants attention, the pressed plate, the app's icon one pixel to one
 //! pixel (its initial on a plate until the icon arrives), the title on a
-//! labelled button or a Wide bar's row, the running marks in the lane, and the
-//! attention pip in front of them all, in the order `paint_order` gives. The
-//! overflow tile is a rest plate with "+N"; a Wide bar's
+//! labelled button or a Wide bar's row, the running marks in the lane or the
+//! app's progress in their place, the app's overlay icon, and the attention
+//! pip in front of them all, in the order `paint_order` gives. The overflow
+//! tile is a rest plate with "+N"; a Wide bar's
 //! rows under an app are drawn in `tree`. The active line and the attention
 //! pulse are compositor layers, drawn elsewhere.
 
@@ -11,6 +12,7 @@
 use super::icon_box::draw_icon_box;
 use super::marks::{indicator_rects, pip_rect, slot_icon_rect};
 use super::paint_order::{ButtonLayer, button_layers};
+use super::slot_badges::{draw_overflow_disc, draw_slot_lane, draw_slot_overlay};
 use super::tree::draw_child;
 use super::{WindowChild, WindowSlot};
 use crate::config::Detail;
@@ -38,9 +40,29 @@ pub(in crate::ui::bar) enum ButtonContent<'content> {
     Overflow {
         count: usize,
         attention: bool,
+        /// An app inside it has an overlay icon.
+        overlay: bool,
     },
     /// A row under an app's row on a Wide bar.
     Child(&'content WindowChild),
+}
+
+impl ButtonContent<'static> {
+    /// The overflow tile holding `hidden`: how many, and whether one wants
+    /// attention or shows an overlay icon.
+    pub(in crate::ui::bar) fn overflow<'slot>(hidden: impl Iterator<Item = &'slot WindowSlot>) -> ButtonContent<'static> {
+        let (count, attention, overlay) = hidden.fold((0, false, false), |(count, attention, overlay), slot| {
+            (count + 1, attention || slot.attention, overlay || slot.badge.overlay.is_some())
+        });
+        ButtonContent::Overflow { count, attention, overlay }
+    }
+}
+
+/// Whether `slot` draws its running marks: while its windows run or one
+/// starts, but not on the active window, under a progress `lane` or on a
+/// Wide bar's `tree_row`.
+fn shows_running_marks(slot: &WindowSlot, lane: bool, tree_row: bool) -> bool {
+    !lane && !slot.active && !tree_row && (slot.windows > 0 || slot.starting)
 }
 
 /// Draw one button in `element`'s rect.
@@ -57,13 +79,17 @@ pub(in crate::ui::bar) fn draw_window_button(
     let shape = plate_shape(element, container, look);
     match content {
         ButtonContent::Placeholder => Ok(()),
-        ButtonContent::Overflow { count, attention } => {
+        ButtonContent::Overflow { count, attention, overlay } => {
             context.fill_shape(&shape, Fill::Solid(palette.plate_rest))?;
             if look.spec.is_console() {
                 context.outline_shape(&shape, palette.stroke_subtle)?;
             }
             draw_plates(context, element, container, pressed_only(state), look)?;
-            for layer in button_layers(attention, false, false) {
+            for layer in button_layers(attention, false, false, overlay && look.badges.overlays) {
+                if layer == ButtonLayer::Overlay {
+                    draw_overflow_disc(context, plate, look)?;
+                    continue;
+                }
                 if layer != ButtonLayer::Face {
                     draw_layer(context, layer, &shape, plate, look)?;
                     continue;
@@ -90,9 +116,11 @@ pub(in crate::ui::bar) fn draw_window_button(
             };
             draw_plates(context, element, container, held, look)?;
             let open_ticks = slot.active && look.spec.is_console();
-            for layer in button_layers(slot.attention, slot.watched, open_ticks) {
+            let overlay = look.badges.overlay_of(slot.badge).is_some();
+            for layer in button_layers(slot.attention, slot.watched, open_ticks, overlay) {
                 match layer {
                     ButtonLayer::Face => draw_slot(context, slot, plate, labelled, look)?,
+                    ButtonLayer::Overlay => draw_slot_overlay(context, slot, plate, labelled, look)?,
                     other => draw_layer(context, other, &shape, plate, look)?,
                 }
             }
@@ -137,7 +165,7 @@ fn draw_layer(
         ButtonLayer::OpenTicks => draw_open_ticks(context, plate, palette),
         ButtonLayer::Pip => context.fill_shape(&corner, Fill::Solid(palette.accent)),
         ButtonLayer::WatchMark => context.outline_shape(&corner, palette.text_secondary),
-        ButtonLayer::AttentionPlate | ButtonLayer::Face => Ok(()),
+        ButtonLayer::AttentionPlate | ButtonLayer::Face | ButtonLayer::Overlay => Ok(()),
     }
 }
 
@@ -166,7 +194,8 @@ fn draw_slot(
         context.fill_rect(tab_rect(plate, edge), tint)?;
     }
     let tree_row = look.spec.is_wide();
-    if !slot.active && !tree_row && (slot.windows > 0 || slot.starting) {
+    let lane = draw_slot_lane(context, slot, plate, labelled, look)?;
+    if shows_running_marks(slot, lane, tree_row) {
         let color = if slot.starting {
             palette.stroke_strong
         } else if slot.hung {
@@ -245,4 +274,50 @@ fn draw_title(
         palette.text_primary,
         TextAlignment::Leading,
     )
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{ButtonContent, shows_running_marks};
+    use crate::ui::bar::window_list::{OverlayShown, SlotBadge, WindowSlot};
+    use crate::ui::bar::window_list_pointer_tests::slot;
+
+    fn summary(slots: &[WindowSlot]) -> Option<(usize, bool, bool)> {
+        match ButtonContent::overflow(slots.iter()) {
+            ButtonContent::Overflow { count, attention, overlay } => Some((count, attention, overlay)),
+            _ => None,
+        }
+    }
+
+    #[test]
+    fn the_overflow_tile_counts_its_apps_and_marks_any_attention_or_overlay_inside() {
+        let plain = || slot(1, "a");
+        let calling = WindowSlot { attention: true, ..slot(2, "b") };
+        let dotted = WindowSlot {
+            badge: SlotBadge { overlay: Some(OverlayShown { epoch: 1, sequence: 3, previous: None }), progress: None },
+            ..slot(3, "c")
+        };
+        assert_eq!(summary(&[]), Some((0, false, false)));
+        assert_eq!(summary(&[plain(), plain()]), Some((2, false, false)));
+        assert_eq!(summary(&[calling.clone(), plain()]), Some((2, true, false)));
+        assert_eq!(summary(&[plain(), dotted.clone()]), Some((2, false, true)), "one overlay is enough");
+        assert_eq!(summary(&[dotted, plain(), calling]), Some((3, true, true)));
+    }
+
+    #[test]
+    fn the_running_marks_stand_down_under_a_lane_on_the_active_window_and_on_a_tree_row() {
+        let running = slot(1, "a");
+        assert!(shows_running_marks(&running, false, false));
+        assert!(!shows_running_marks(&running, true, false), "the lane takes their place");
+        assert!(!shows_running_marks(&running, false, true), "a Wide bar's row");
+        assert!(!shows_running_marks(&WindowSlot { active: true, ..running.clone() }, false, false), "the active line");
+        let pinned = WindowSlot { windows: 0, ..running.clone() };
+        assert!(!shows_running_marks(&pinned, false, false), "nothing runs");
+        assert!(shows_running_marks(&WindowSlot { starting: true, ..pinned.clone() }, false, false), "starting");
+        assert!(!shows_running_marks(&WindowSlot { starting: true, ..pinned }, true, false));
+    }
 }

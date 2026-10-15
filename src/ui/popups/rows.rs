@@ -5,6 +5,7 @@
 
 // -- Crate Imports --
 use crate::render::LogicalRect;
+use crate::ui::bar::SlotBadge;
 use crate::ui::copy::Phrase;
 use crate::ui::start::IconOf;
 use super::menu_action::MenuAction;
@@ -35,7 +36,8 @@ pub(super) const MOST_ROWS_SHOWN: usize = 12;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FlyoutRow {
     /// A window: its id, its own icon and its app's, initial and title,
-    /// whether it is active, not responding, and closable from here.
+    /// whether it is active, not responding, and closable from here, and its
+    /// app's badges on it.
     Window {
         id: u64,
         own_icon: Option<IconOf>,
@@ -45,9 +47,11 @@ pub enum FlyoutRow {
         active: bool,
         hung: bool,
         closable: bool,
+        badge: SlotBadge,
     },
     /// An app in the overflow list: its slot, icon, name and window count,
-    /// and whether it wants attention.
+    /// whether it wants attention, whether its one window stopped
+    /// responding, and its badges.
     App {
         slot: u64,
         icon: Option<IconOf>,
@@ -55,6 +59,8 @@ pub enum FlyoutRow {
         name: String,
         windows: usize,
         attention: bool,
+        hung: bool,
+        badge: SlotBadge,
     },
     /// Launch the app again.
     NewWindow { slot: u64 },
@@ -261,6 +267,7 @@ mod tests {
             active: false,
             hung: false,
             closable: true,
+            badge: Default::default(),
         }
     }
 

@@ -109,6 +109,12 @@ impl TrayIconCopy {
         Some(TrayIconCopy { bits: copy.0 as isize })
     }
 
+    /// A copy of no icon, for tests of the layers above.
+    #[cfg(test)]
+    pub(crate) fn for_test() -> TrayIconCopy {
+        TrayIconCopy { bits: 0 }
+    }
+
     /// The copy's own handle value, as another process may be handed it.
     pub(super) fn bits(&self) -> isize {
         self.bits

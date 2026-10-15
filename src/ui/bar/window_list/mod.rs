@@ -5,9 +5,12 @@
 //! folding the last slots into an overflow tile. While the pointer is over the
 //! list nothing reflows: a closed window's button stays as an inert
 //! placeholder and a new one waits until the pointer leaves. On a Wide bar an
-//! app's row may open onto a row per window and a "New window" row.
+//! app's row may open onto a row per window and a "New window" row. Each
+//! button and row carries its app's badges: an overlay icon and progress.
 
 // Submodules.
+mod badge_draw;
+mod badges;
 mod button;
 mod fit;
 mod freeze;
@@ -16,7 +19,9 @@ mod marks;
 mod member_row;
 mod paint_order;
 mod placement;
+mod progress_lane;
 mod room;
+mod slot_badges;
 mod tree;
 
 // -- Crate Imports --
@@ -24,11 +29,16 @@ use crate::config::WindowButtons;
 use crate::ui::bar::hives::HiveFace;
 use crate::ui::start::{IconOf, TileGlyph};
 
+pub use badges::{BadgeLook, OverlayShown, SlotBadge, overlay_picture_key};
+pub(in crate::ui) use badge_draw::{draw_overlay, overlay_opacity};
+pub(in crate::ui) use badges::{button_lane, corner_rect, member_lane, wide_lane};
 pub(super) use button::{ButtonContent, draw_window_button};
 pub(super) use fit::FitMode;
 pub(super) use freeze::WindowListState;
 pub(super) use marks::{active_line_rect, icon_rect, pip_rect, segment_rects};
 pub(super) use placement::WindowListInput;
+pub use progress_lane::{LaneState, ProgressShown, progress_percent};
+pub(in crate::ui) use progress_lane::lane_matches;
 pub(super) use room::{list_floor, whole_list_run};
 
 /// The key of the overflow tile, which no slot ever has.
@@ -75,6 +85,9 @@ pub struct WindowSlot {
     /// The glyph or letters the person chose for its app, in place of its
     /// icon.
     pub face: Option<SlotFace>,
+    /// Its app's overlay icon and progress: the newest overlay and the worst
+    /// progress of its windows.
+    pub badge: SlotBadge,
 }
 
 /// A glyph or letters standing for an app on its button.
@@ -105,6 +118,10 @@ pub struct WindowChild {
     pub active: bool,
     /// What a hive member's row shows besides its title.
     pub member: Option<MemberRow>,
+    /// Its window's overlay icon and progress.
+    pub badge: SlotBadge,
+    /// Its window stopped responding: its overlay is half seen.
+    pub hung: bool,
 }
 
 /// A hive member's row: its icon and its hive's colour, the rail down the

@@ -23,24 +23,21 @@ fn same_window<P>(record: &BadgeRecord<P>, bits: isize, process_id: u32, started
 }
 
 /// The badge record of `entry` in `records`, when one is its.
-#[cfg_attr(not(test), expect(dead_code, reason = "read by the bar's badge drawing"))]
 pub(in crate::app) fn badge_of<'a, P>(entry: &WindowEntry, records: &'a [BadgeRecord<P>]) -> Option<&'a BadgeRecord<P>> {
     let window = entry.window();
     records.iter().find(|record| same_window(record, window.bits(), window.process_id(), entry.process.start_time))
 }
 
-/// The overlay a slot of `records` shows: the newest set.
-#[cfg_attr(not(test), expect(dead_code, reason = "read by the bar's badge drawing"))]
-pub(in crate::app) fn group_overlay<'a, P>(records: &[&'a BadgeRecord<P>]) -> Option<&'a P> {
+/// The record whose overlay a slot of `records` shows: the newest set.
+pub(in crate::app) fn group_overlay<'a, P>(records: &[&'a BadgeRecord<P>]) -> Option<&'a BadgeRecord<P>> {
     records
         .iter()
-        .filter_map(|record| record.overlay.as_ref())
-        .max_by_key(|overlay| overlay.sequence)
-        .map(|overlay| &overlay.picture)
+        .copied()
+        .filter(|record| record.overlay.is_some())
+        .max_by_key(|record| record.overlay.as_ref().map_or(0, |overlay| overlay.sequence))
 }
 
 /// The progress a slot of `records` shows: the worst.
-#[cfg_attr(not(test), expect(dead_code, reason = "read by the bar's badge drawing"))]
 pub(in crate::app) fn group_progress<P>(records: &[&BadgeRecord<P>]) -> Option<Progress> {
     records
         .iter()
@@ -125,11 +122,12 @@ mod tests {
     #[test]
     fn the_newest_overlay_wins_and_an_older_one_shows_once_it_is_cleared() {
         let (old, new, plain) = (with_overlay(1, 3), with_overlay(2, 7), record(1, 1, 1));
-        assert_eq!(group_overlay(&[&old, &new, &plain]), Some(&2));
-        assert_eq!(group_overlay(&[&new, &old]), Some(&2), "order of the windows does not matter");
-        assert_eq!(group_overlay(&[&old, &plain]), Some(&1), "the newest cleared: the older shows");
-        assert_eq!(group_overlay::<u32>(&[&plain]), None);
-        assert_eq!(group_overlay::<u32>(&[]), None);
+        let picture = |records: &[&BadgeRecord<u32>]| group_overlay(records).and_then(|record| record.overlay.as_ref()).map(|overlay| overlay.picture);
+        assert_eq!(picture(&[&old, &new, &plain]), Some(2));
+        assert_eq!(picture(&[&new, &old]), Some(2), "order of the windows does not matter");
+        assert_eq!(picture(&[&old, &plain]), Some(1), "the newest cleared: the older shows");
+        assert_eq!(picture(&[&plain]), None);
+        assert_eq!(picture(&[]), None);
     }
 
     #[test]

@@ -968,6 +968,10 @@ trust = Confiance
 
 [preview]
 title_not_responding = {title} - Ne répond pas
+progress = {value} %
+progress_paused = En pause à {value} %
+progress_error = Erreur
+progress_working = En cours...
 
 [hive.mode]
 minimizes_others = Réduit les autres
@@ -2453,7 +2457,7 @@ back = La barre des tâches Windows est revenue.
 change_hidden = La barre des tâches Windows est masquée sur tous les écrans uniquement tant que Hexway fonctionne. Quand Hexway se ferme, ou quand son propre code échoue, elle revient.
 change_ended = Si Hexway est arrêté depuis le Gestionnaire des tâches, plante brutalement ou ne répond plus, elle revient au prochain lancement de Hexway, ou désactivez "Masquer automatiquement la barre des tâches" dans les Paramètres Windows, ou lancez explorer.exe depuis le Gestionnaire des tâches.
 change_auto_hide = Tant que Hexway remplace la barre des tâches Windows, l'option Windows "Masquer automatiquement la barre des tâches" appartient à Hexway : elle reste activée, et un changement n'est pas conservé. Votre propre réglage revient quand Hexway s'arrête.
-change_tray = Les icônes de la zone de notification passent sur la barre Hexway.
+change_tray = Les icônes de la zone de notification, les badges et la progression des applications passent sur la barre Hexway.
 change_start = Le menu Démarrer de Windows, la recherche et les notifications restent, et la touche Windows reste celle de Windows, sauf si vous choisissez celle de Hexway ci-dessous.
 change_missing = Absents de la barre Hexway : les widgets, la vue des tâches et la zone de recherche. Leurs raccourcis fonctionnent toujours. Pour retirer un périphérique en toute sécurité, faites un clic droit sur le lecteur dans l'Explorateur de fichiers, puis Éjecter.
 checklist = Démarrer, la zone de notification, les paramètres rapides, l'horloge et la cloche sont sur la barre de l'écran principal.
@@ -2494,13 +2498,13 @@ taskbar_back.help = La langue, les dossiers, le lancement avec Windows et quitte
 taskbar_back.keywords = à propos retour
 replace_taskbar.label = Remplacer la barre des tâches Windows
 replace_taskbar.help = Hexway fonctionne à côté et ne change rien dans Windows.
-replace_taskbar.keywords = remplacer barre des tâches windows masquer masquage automatique
+replace_taskbar.keywords = remplacer barre des tâches windows masquer masquage automatique badges progression
 replace_taskbar.flow = Rien ne change encore. Lisez ce qui change ci-dessous, puis Remplacer maintenant.
 replace_taskbar.unavailable = Hexway ne peut pas garder sa note sur la barre des tâches Windows sur ce PC : il fonctionne à côté.
 # {line} : la ligne de config.ini qui verrouille le remplacement.
 replace_taskbar.locked = Défini dans config.ini : {line}. Hexway fonctionne à côté de la barre des tâches Windows sur ce PC.
 taskbar_changes.label = Ce qui change
-taskbar_changes.keywords = changements masquée zone de notification démarrer gestionnaire des tâches explorer
+taskbar_changes.keywords = changements masquée zone de notification démarrer gestionnaire des tâches explorer badges progression
 taskbar_checklist.keywords = liste démarrer zone de notification paramètres rapides horloge barre principale
 replace_now.label = Masquer la barre des tâches Windows maintenant
 replace_now.help = Elle se masque aussitôt. Conservez-le dans les 15 s, sinon elle revient.

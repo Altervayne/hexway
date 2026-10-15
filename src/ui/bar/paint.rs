@@ -77,6 +77,7 @@ impl Bar {
         palette: &Palette,
     ) -> Result<(), RenderError> {
         let bar_size = context.bar_size();
+        self.badges.scale.set(Some(context.dpi_scale()));
         let zones = [Zone::Start, Zone::Center, Zone::End].map(|zone| self.modules_for(zone));
         let tray = {
             let shown = self.status.tray.borrow();
@@ -112,6 +113,7 @@ impl Bar {
             catalog: self.catalog,
             floating: self.floating,
             attention: self.status.attention,
+            badges: self.badge_look(),
         };
         if self.spec.is_islands() {
             containers::draw_elevation(context, layout, &look)?;
@@ -186,10 +188,7 @@ impl Bar {
                 .slots
                 .iter()
                 .filter(|slot| !shown.contains(&slot.key));
-            let (count, attention) = hidden.fold((0, false), |(count, attention), slot| {
-                (count + 1, attention || slot.attention)
-            });
-            ButtonContent::Overflow { count, attention }
+            ButtonContent::overflow(hidden)
         } else if self.window_list.is_placeholder(key) {
             ButtonContent::Placeholder
         } else if let Some((_, child)) = self.window_list.child(key) {

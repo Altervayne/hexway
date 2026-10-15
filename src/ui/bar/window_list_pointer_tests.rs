@@ -30,6 +30,7 @@ pub(super) fn slot(key: u64, label: &str) -> WindowSlot {
         hive_tab: None,
         own: false,
         face: None,
+        badge: Default::default(),
     }
 }
 
@@ -142,6 +143,8 @@ fn a_wide_app_row_opens_onto_its_window_rows_and_new_window() {
         title: "Notes".to_owned(),
         active: false,
         member: None,
+        badge: Default::default(),
+        hung: false,
     };
     let mut app = slot(1, "Code");
     app.windows = 2;

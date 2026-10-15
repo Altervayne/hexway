@@ -200,7 +200,7 @@ impl WindowFlyout {
                 bounds,
                 miniature,
             ),
-            FlyoutRow::App { .. } => self.draw_app_row(context, palette, head, row),
+            FlyoutRow::App { .. } => self.draw_app_row(context, palette, (index, head), row),
             FlyoutRow::NewWindow { .. } => {
                 let color = if marked {
                     palette.text_primary

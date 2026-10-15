@@ -30,7 +30,7 @@ impl WindowFlyout {
     /// Each row's box when the windows show as cards, in window DIPs.
     pub(super) fn card_boxes(&self, layout: CardLayout) -> Vec<(usize, LogicalRect)> {
         let count = self.window_count();
-        let panel = cards_panel(count, layout);
+        let panel = cards_panel(count, layout, self.grown);
         let mut card = 0;
         self.rows
             .iter()
@@ -39,9 +39,9 @@ impl WindowFlyout {
                 let rect = match row {
                     FlyoutRow::Window { .. } => {
                         card += 1;
-                        card_box(card - 1, layout)
+                        card_box(card - 1, layout, self.grown)
                     }
-                    _ => new_window_box(count, layout, panel.width),
+                    _ => new_window_box(count, layout, panel.width, self.grown),
                 };
                 (index, shifted(rect, MARGIN))
             })
@@ -183,8 +183,9 @@ impl WindowFlyout {
         self.draw_card_title(context, palette, index, card)
     }
 
-    /// A card's title row: the icon, the title, and the close button while
-    /// the card is marked.
+    /// A card's title row: the icon and its app's overlay, the title, the
+    /// app's progress words under it, and the close button while the card is
+    /// marked.
     fn draw_card_title(
         &self,
         context: &mut RenderContext<'_>,
@@ -207,6 +208,7 @@ impl WindowFlyout {
         let row = title_row_of(card);
         let icons = [own_icon.as_ref(), icon.as_ref()];
         self.draw_icon(context, palette, &icons, *initial, row, 16.0)?;
+        self.draw_row_overlay(context, index, row, 16.0)?;
         let mut right = row.right - 8.0;
         if self.selected == Some(index) && *closable {
             let close = close_of(card);
@@ -244,10 +246,11 @@ impl WindowFlyout {
         context.draw_text(
             &shown,
             TextStyle::Body,
-            title_box,
+            self.card_title_line(title_box),
             palette.text_primary,
             TextAlignment::Leading,
-        )
+        )?;
+        self.draw_card_words(context, palette, index, title_box)
     }
 }
 

@@ -5,6 +5,9 @@
 
 // Submodules.
 mod axis_rect;
+mod badge_state;
+#[cfg(test)]
+mod badge_state_tests;
 mod button_drag;
 mod center_zone;
 mod clock_state;
@@ -87,7 +90,11 @@ pub(in crate::ui) use tray::draw_drop_marker as draw_tray_drop_marker;
 pub use spec::{BarLook, BarSpec, Density, ModuleKind, Orientation, WidgetFrame};
 pub use veil::BarPainter;
 pub use hives::{HiveFace, HiveSegment, hive_monograms};
-pub use window_list::{MemberRow, SlotFace, WindowChild, WindowListView, WindowSlot};
+pub use window_list::{
+    LaneState, MemberRow, OverlayShown, ProgressShown, SlotBadge, SlotFace, WindowChild, WindowListView, WindowSlot,
+    overlay_picture_key, progress_percent,
+};
+pub(in crate::ui) use window_list::{corner_rect, draw_overlay, overlay_opacity};
 pub use window_list_bar::WindowButtonHit;
 
 // #######
@@ -134,6 +141,8 @@ pub struct Bar {
     loading: LoadingBoxes,
     /// The startup reveal's run, once it was asked for; none at 0.
     reveal: u64,
+    /// What the apps' badges draw with.
+    badges: badge_state::BadgeState,
 }
 
 fn zone_index(zone: Zone) -> usize {
@@ -183,6 +192,7 @@ impl Bar {
             start_picture,
             loading: LoadingBoxes::default(),
             reveal: 0,
+            badges: badge_state::BadgeState::default(),
         }
     }
 
@@ -217,10 +227,12 @@ impl Bar {
         self.telemetry.set_network(received, sent, shown)
     }
 
+    /// The clock ticked: whether the time shown changed, or a lane of
+    /// unknown length moved.
     pub fn on_clock_tick(&self, reading: ClockReading) -> bool {
         let previous = self.clock.replace(Some(reading));
-        clock_lines(previous, &self.spec, self.catalog)
-            != clock_lines(Some(reading), &self.spec, self.catalog)
+        let lane_moved = self.badge_tick(reading.second);
+        clock_lines(previous, &self.spec, self.catalog) != clock_lines(Some(reading), &self.spec, self.catalog) || lane_moved
     }
 
     /// Draw in `catalog`'s language from the next frame.

@@ -131,6 +131,8 @@ fn a_wide_hive_row_folds_its_members_out_from_its_cell_and_a_closed_one_names_it
             initial: 'N',
             color: None,
         }),
+        badge: Default::default(),
+        hung: false,
     };
     let mut hive = slot(1, "Writing");
     hive.hive = Some(HiveFace {

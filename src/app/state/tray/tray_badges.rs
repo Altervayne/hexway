@@ -3,7 +3,10 @@
 //! book from an earlier take of the role, or one sent after the tray let go,
 //! is dropped, and giving the role back empties the book in the same step as
 //! the tray. Windows' badge switch is read here too: off hides overlays when
-//! drawn, never progress, and the book keeps every badge either way.
+//! drawn, never progress, and the book keeps every badge either way. A new
+//! book lays the window lists out again, and a window whose overlay changed
+//! keeps showing the one before until the new one is decoded. What becomes
+//! of the overlay pictures is kept in `badge_pictures`.
 
 // -- Crate Imports --
 use super::super::AppState;
@@ -16,6 +19,14 @@ pub(in crate::app::state) struct BadgeSide {
     pub(in crate::app::state) book: BadgeSnapshot,
     /// Windows' "Show badges on taskbar apps" is off: overlays are not drawn.
     pub(in crate::app::state) overlays_hidden: bool,
+    /// Each window's overlay before its newest, by the window's bits.
+    pub(in crate::app::state) previous: Vec<(isize, u64)>,
+    /// Overlay pictures asked of the imagery worker, and those that never
+    /// decode, by key.
+    pub(in crate::app::state) asked: Vec<u64>,
+    pub(in crate::app::state) refused: Vec<u64>,
+    /// Overlay pictures on the device, by key and the sequence they show.
+    pub(in crate::app::state) held: Vec<(u64, u64)>,
 }
 
 /// Whether `book` belongs to the take of the role `role_epoch` names and
@@ -24,11 +35,33 @@ fn belongs(book: &BadgeSnapshot, role_epoch: u64) -> bool {
     book.held && book.role_epoch == role_epoch
 }
 
+/// Each window's overlay before its newest, from the book that shows
+/// (`before`) to the one that comes (`after`): a window whose overlay
+/// changed keeps the one it showed, a cleared or unchanged one keeps what it
+/// kept, and a window with no overlay keeps nothing.
+pub(super) fn previous_overlays(before: &BadgeSnapshot, after: &BadgeSnapshot, kept: &[(isize, u64)]) -> Vec<(isize, u64)> {
+    let overlay_of = |book: &BadgeSnapshot, window: isize| {
+        let record = book.records.iter().find(|record| record.window == window)?;
+        record.overlay.as_ref().map(|overlay| overlay.sequence)
+    };
+    after
+        .records
+        .iter()
+        .filter_map(|record| {
+            let newest = record.overlay.as_ref()?.sequence;
+            match overlay_of(before, record.window) {
+                Some(shown) if shown != newest => Some((record.window, shown)),
+                _ => kept.iter().find(|(window, _)| *window == record.window).copied(),
+            }
+        })
+        .collect()
+}
+
 impl AppState {
     /// Take the newest badge book, when the tray thread left one for this
     /// take of the role; read Windows' badge switch again.
     pub(super) fn take_badges(&mut self) {
-        self.tray.badges.overlays_hidden = !taskbar_badges_shown();
+        self.follow_badge_switch();
         let Some(host) = self.tray.role.host() else {
             return;
         };
@@ -36,14 +69,31 @@ impl AppState {
         let Some(book) = host.take_badges() else {
             return;
         };
-        if belongs(&book, role_epoch) {
-            self.tray.badges.book = book;
+        if !belongs(&book, role_epoch) {
+            return;
+        }
+        self.tray.badges.take_book(book, &self.render_device);
+        self.refresh_window_lists();
+    }
+
+    /// Forget every badge, let go of their pictures and of what was asked of
+    /// them: the role was given back, and the next take's book numbers its
+    /// pictures from the start again under its own take.
+    pub(super) fn clear_badges(&mut self) {
+        if self.tray.badges.give_back(&self.render_device) {
+            self.refresh_window_lists();
         }
     }
 
-    /// Forget every badge: the role was given back.
-    pub(super) fn clear_badges(&mut self) {
-        self.tray.badges.book = BadgeSnapshot::default();
+    /// Read Windows' badge switch onto every bar.
+    pub(super) fn follow_badge_switch(&mut self) {
+        let hidden = !taskbar_badges_shown();
+        self.tray.badges.overlays_hidden = hidden;
+        for bar in &mut self.bars {
+            if bar.bar.set_overlays_hidden(hidden) {
+                bar.handle.invalidate_all();
+            }
+        }
     }
 }
 
@@ -53,10 +103,30 @@ impl AppState {
 
 #[cfg(test)]
 mod tests {
-    use super::{BadgeSide, BadgeSnapshot, belongs};
+    use super::{BadgeSide, BadgeSnapshot, belongs, previous_overlays};
+    use crate::tray::{BadgeRecord, Overlay, ProcessStamp};
+    use std::sync::Arc;
 
     fn book(role_epoch: u64, held: bool) -> BadgeSnapshot {
         BadgeSnapshot { role_epoch, held, records: Vec::new() }
+    }
+
+    /// A book of no pictures with each window's overlay sequence.
+    fn overlays(windows: &[(isize, Option<u64>)]) -> BadgeSnapshot {
+        let records = windows
+            .iter()
+            .map(|(window, sequence)| BadgeRecord {
+                window: *window,
+                process: ProcessStamp { id: 1, started: 1 },
+                overlay: sequence.map(|sequence| Overlay { picture: Arc::new(fake_picture()), sequence, confirmed: 0 }),
+                progress: None,
+            })
+            .collect();
+        BadgeSnapshot { role_epoch: 1, held: true, records }
+    }
+
+    fn fake_picture() -> crate::platform::TrayIconCopy {
+        crate::platform::TrayIconCopy::for_test()
     }
 
     #[test]
@@ -70,5 +140,15 @@ mod tests {
     fn the_side_starts_empty_with_overlays_shown() {
         let side = BadgeSide::default();
         assert!(side.book.records.is_empty() && !side.overlays_hidden && !side.book.held);
+    }
+
+    #[test]
+    fn a_changed_overlay_keeps_the_one_it_showed_and_a_clear_keeps_nothing() {
+        let before = overlays(&[(1, Some(5)), (2, Some(6)), (3, Some(7))]);
+        let after = overlays(&[(1, Some(9)), (2, Some(6)), (3, None)]);
+        assert_eq!(previous_overlays(&before, &after, &[]), [(1, 5)]);
+        let kept = previous_overlays(&before, &after, &[(2, 4), (3, 2)]);
+        assert_eq!(kept, [(1, 5), (2, 4)], "unchanged keeps what it kept; a clear shows nothing at once");
+        assert!(previous_overlays(&after, &overlays(&[]), &kept).is_empty(), "gone windows keep nothing");
     }
 }

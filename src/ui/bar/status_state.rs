@@ -86,9 +86,11 @@ impl Bar {
     }
 
     /// Follow the motion the bars play with: with motion off, the progress
-    /// line stands still between what the player reports.
+    /// line stands still between what the player reports, and an app's
+    /// unknown length stands in its lane's middle.
     pub fn follow_motion(&self, motion: MotionScale) {
         self.status.media.borrow().still.set(motion == MotionScale::Off);
+        self.badges.motion_off.set(motion == MotionScale::Off);
     }
 
     /// The network's rates the telemetry last took, when it took any.

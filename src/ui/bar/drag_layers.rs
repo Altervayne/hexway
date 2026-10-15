@@ -94,6 +94,7 @@ impl Bar {
             catalog: self.catalog,
             floating: self.floating,
             attention: self.status.attention,
+            badges: self.badge_look(),
         };
         let content = ButtonContent::Slot {
             slot,

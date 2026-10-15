@@ -1,9 +1,13 @@
 //! A Wide bar's rows under an app's row: a window's title on a guide down the
-//! icon's column, the active window's row held, and "New window" as a plus
-//! and the words. A hive's member rows are drawn in `member_row`.
+//! icon's column, the active window's row held, its window's overlay icon at
+//! 12 before the row's end (half seen while the window stopped responding),
+//! and "New window" as a plus and the words. A hive's member rows are drawn
+//! in `member_row`.
 
 // -- Crate Imports --
 use super::WindowChild;
+use super::badge_draw::{child_overlay, draw_overlay};
+use super::badges::row_end_overlay;
 use super::button::pressed_only;
 use crate::render::{
     Error as RenderError, GlyphFinish, LogicalRect, RenderContext, TextAlignment, TextStyle,
@@ -42,11 +46,16 @@ pub(super) fn draw_child(
         ..row
     };
     context.fill_rect(guide, palette.stroke_subtle)?;
-    let text = LogicalRect {
+    let mut text = LogicalRect {
         left: row.left + 40.0,
         right: row.right - 12.0,
         ..row
     };
+    if let Some((overlay, opacity)) = child_overlay(child, look.badges) {
+        let corner = row_end_overlay(row, context.dpi_scale());
+        draw_overlay(context, overlay, corner, opacity)?;
+        text.right = corner.left - 8.0;
+    }
     if child.window.is_some() {
         return context.draw_text(
             &child.title,

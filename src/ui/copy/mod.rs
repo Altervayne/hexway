@@ -6,6 +6,7 @@
 
 // Submodules.
 mod action_names;
+mod badge_words;
 mod connection_words;
 mod console_case;
 mod fit;
@@ -29,6 +30,7 @@ pub use action_names::{
     BRING_BACK_TASKBAR_ACTION, FOCUS_END_ACTION, FOCUS_START_ACTION, QUICK_ACTIONS, QUIET_TURN_OFF_ACTION,
     QUIET_TURN_ON_ACTION, REPLACE_TASKBAR_ACTION, builtin_name,
 };
+pub use badge_words::progress_words;
 pub use connection_words::*;
 pub use console_case::{console_upper, upper_letter};
 pub use fit::fit_value;

@@ -58,6 +58,7 @@ impl Bar {
             catalog: self.catalog,
             floating: self.floating,
             attention: self.status.attention,
+            badges: self.badge_look(),
         };
         let rests_on_plate =
             element.kind == ModuleKind::WindowList && element.path.item == OVERFLOW_KEY;

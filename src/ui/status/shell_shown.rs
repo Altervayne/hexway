@@ -107,7 +107,6 @@ impl AttentionShown {
 
     /// An app's overlay icon draws in its button's corner. Progress always
     /// draws.
-    #[cfg_attr(not(test), expect(dead_code, reason = "read by the bar's badge drawing"))]
     pub fn shows_badge_corner(self) -> bool {
         self != AttentionShown::PipOnly
     }

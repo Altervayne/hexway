@@ -119,8 +119,10 @@ impl AppState {
         }
         let (shown, attention, mark) = (side.shown, attention_shown(calm), mark_calm(calm, now));
         let mark_moved = std::mem::replace(&mut side.mark, mark) != mark;
+        let (presenting, badges_hidden) = (side.presenting, self.tray.badges.overlays_hidden);
         for bar in &mut self.bars {
-            if bar.bar.set_quiet(shown) | bar.bar.set_attention(attention) {
+            let badges = bar.bar.set_presenting(presenting) | bar.bar.set_overlays_hidden(badges_hidden);
+            if bar.bar.set_quiet(shown) | bar.bar.set_attention(attention) | badges {
                 bar.handle.invalidate_all();
             }
         }

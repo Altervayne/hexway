@@ -42,10 +42,7 @@ impl AppState {
     pub(super) fn picker_rows(&self, bar: WindowHandle, slot: &ListSlot) -> Vec<FlyoutRow> {
         let shown = self.shown_slot(bar, slot.key);
         let active = self.windows.model.active().map(|entry| entry.bits());
-        let mut rows: Vec<FlyoutRow> = slot
-            .windows
-            .iter()
-            .filter_map(|bits| self.windows.model.entry(*bits))
+        let mut rows: Vec<FlyoutRow> = slot.windows.iter().filter_map(|bits| self.windows.model.entry(*bits))
             .map(|entry| FlyoutRow::Window {
                 id: entry.bits() as u64,
                 own_icon: Some(IconOf::Window {
@@ -58,6 +55,7 @@ impl AppState {
                 active: active == Some(entry.bits()),
                 hung: entry.reading.flags.hung,
                 closable: !self.windows.refused.contains(&entry.window()),
+                badge: self.surface_badge(self.window_badge(entry.bits())),
             })
             .collect();
         if self.can_launch_again(slot) {
@@ -215,6 +213,8 @@ impl AppState {
                 name: slot.label,
                 windows: slot.windows,
                 attention: slot.attention,
+                hung: slot.hung,
+                badge: self.surface_badge(slot.badge),
             })
             .collect()
     }

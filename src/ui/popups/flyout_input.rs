@@ -374,6 +374,7 @@ mod tests {
                 active: false,
                 hung: false,
                 closable: true,
+                badge: Default::default(),
             })
             .collect()
     }

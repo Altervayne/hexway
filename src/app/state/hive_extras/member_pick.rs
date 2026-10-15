@@ -81,6 +81,7 @@ impl AppState {
                         active: Some(*at) == held,
                         hung: false,
                         closable: false,
+                        badge: Default::default(),
                     }
                 })
                 .collect();

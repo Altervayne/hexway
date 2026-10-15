@@ -32,7 +32,10 @@ impl Bar {
     /// always do, adaptive buttons only while their labels fit).
     pub fn set_window_list(&mut self, view: WindowListView) -> bool {
         let titles_drawn = self.spec.is_wide() || self.layout.list_labelled;
-        self.window_list.offer(view, titles_drawn)
+        // A progress value that draws the same lanes is taken but repaints
+        // nothing.
+        let alike = self.only_lanes_alike(&view);
+        self.window_list.offer(view, titles_drawn) && !alike
     }
 
     /// The icons the list's buttons and the Start button want, at the

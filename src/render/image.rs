@@ -66,6 +66,11 @@ impl RenderDevice {
         self.images().borrow_mut().retain(keys);
     }
 
+    /// Drop the images under `keys`; any other image stays.
+    pub fn drop_images(&self, keys: &[u64]) {
+        self.images().borrow_mut().remove(keys);
+    }
+
     /// Mark the image under `key` as one that will not come, so drawing
     /// stands its placeholder in rather than showing it loading. Uploading
     /// it clears the mark.
@@ -76,6 +81,11 @@ impl RenderDevice {
     /// Forget every failed mark: each image may come after all.
     pub fn forget_failed_images(&self) {
         self.images().borrow_mut().forget_failed();
+    }
+
+    /// Forget the failed marks of `keys` alone.
+    pub fn forget_failed_images_of(&self, keys: &[u64]) {
+        self.images().borrow_mut().forget_failed_of(keys);
     }
 }
 

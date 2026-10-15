@@ -58,6 +58,8 @@ impl AppState {
                         color: hive.appearance.color.clone(),
                     }),
                     title,
+                    badge: window.map_or_else(Default::default, |bits| self.window_badge(bits)),
+                    hung: window.and_then(|bits| self.windows.model.entry(bits)).is_some_and(|entry| entry.reading.flags.hung),
                 }
             })
             .collect()

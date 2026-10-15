@@ -2,7 +2,8 @@
 //! one pixel (the initial on a plate until it arrives), the title, the active
 //! window's neutral rail, "Not responding" after a hung window's title, the
 //! close button on a marked window row, and an app's window count with
-//! "wants you" when it wants attention; and the icons those rows want.
+//! "wants you" when it wants attention, its app's badges on each; and the
+//! icons those rows want.
 
 // -- Crate Imports --
 use super::flyout::WindowFlyout;
@@ -69,6 +70,7 @@ impl WindowFlyout {
         let text_left = head.left + 8.0 + 16.0 + 12.0;
         let icons = [own_icon.as_ref(), icon.as_ref()];
         self.draw_icon(context, palette, &icons, *initial, head, 16.0)?;
+        self.draw_row_overlay(context, index, head, 16.0)?;
         if *active {
             let rail = LogicalRect {
                 left: head.left,
@@ -125,6 +127,7 @@ impl WindowFlyout {
             )?;
             right = suffix_box.left - 6.0;
         }
+        right = self.draw_row_words(context, palette, index, head, right)?;
         let title_box = LogicalRect {
             left: text_left,
             right: right.max(text_left),
@@ -144,7 +147,7 @@ impl WindowFlyout {
         &self,
         context: &mut RenderContext<'_>,
         palette: &Palette,
-        head: LogicalRect,
+        (index, head): (usize, LogicalRect),
         row: &FlyoutRow,
     ) -> Result<(), RenderError> {
         let FlyoutRow::App {
@@ -162,6 +165,7 @@ impl WindowFlyout {
             context.fill_shape(&self.plate(head, 6.0), Fill::Solid(palette.accent_open))?;
         }
         self.draw_icon(context, palette, &[icon.as_ref()], *initial, head, 24.0)?;
+        self.draw_row_overlay(context, index, head, 24.0)?;
         let count = windows.to_string();
         let count_width = context.measure_text(&count, TextStyle::Caption).width;
         let count_box = LogicalRect {
@@ -194,6 +198,7 @@ impl WindowFlyout {
             )?;
             right = note_box.left - 8.0;
         }
+        right = self.draw_row_words(context, palette, index, head, right)?;
         let name_box = LogicalRect {
             left: head.left + 8.0 + 24.0 + 12.0,
             right: right.max(head.left + 44.0),

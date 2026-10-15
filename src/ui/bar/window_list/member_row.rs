@@ -1,11 +1,16 @@
 //! A hive member's row under its hive on a Wide bar: the member's icon at the
 //! icon column, its title, the hive's rail down the group, and for a closed
 //! member its icon dimmed and "Not open", or under the pointer "Open" with a
-//! line under it.
+//! line under it. An open member's window shows its overlay icon at 12 on
+//! its icon's corner, half seen while the window stopped responding, and its
+//! progress in a lane under its title.
 
 // -- Crate Imports --
+use super::badge_draw::{LaneLook, child_overlay, draw_lane, draw_overlay};
+use super::badges::{corner_rect, member_lane};
 use super::button::pressed_only;
 use super::{MemberRow, WindowChild};
+use crate::config::DockEdge;
 use crate::render::theme::{object_colour, object_tint};
 use crate::render::{
     Error as RenderError, Fill, LogicalRect, RenderContext, Shape, TextAlignment, TextStyle,
@@ -24,6 +29,8 @@ const TITLE_LEFT: f32 = 52.0;
 const RAIL: f32 = 3.0;
 /// How far in from the rail the state words end.
 const WORDS_END: f32 = 12.0;
+/// The overlay's side on the member's icon.
+const MEMBER_OVERLAY: f32 = 12.0;
 
 /// Draw a member's row in `element`'s rect.
 pub(super) fn draw_member_row(
@@ -73,6 +80,9 @@ pub(super) fn draw_member_row(
         let initial = member.initial.to_string();
         context.draw_text(&initial, TextStyle::Label, icon, ink.with_alpha(ink.alpha * alpha), TextAlignment::Center)?;
     }
+    if open {
+        draw_member_badges(context, row, icon, child, look)?;
+    }
     let words_right = rail.left - WORDS_END;
     let state_words = (!open).then(|| match state.hovered {
         true => (look.catalog.text(HIVE_MEMBER_OPEN), palette.text_primary),
@@ -107,4 +117,23 @@ pub(super) fn draw_member_row(
         context.fill_rect(under, palette.text_primary)?;
     }
     Ok(())
+}
+
+/// An open member's progress under its title and its overlay on its icon.
+fn draw_member_badges(
+    context: &mut RenderContext<'_>,
+    row: LogicalRect,
+    icon: LogicalRect,
+    child: &WindowChild,
+    look: &BarLook<'_>,
+) -> Result<(), RenderError> {
+    let scale = context.dpi_scale();
+    if let Some(progress) = child.badge.progress {
+        let lane = LaneLook { still: look.badges.still, step: look.badges.step, active: child.active };
+        draw_lane(context, member_lane(row, scale), progress, lane, look.palette)?;
+    }
+    match child_overlay(child, look.badges) {
+        Some((overlay, opacity)) => draw_overlay(context, overlay, corner_rect(row, DockEdge::Bottom, icon, MEMBER_OVERLAY, scale), opacity),
+        None => Ok(()),
+    }
 }

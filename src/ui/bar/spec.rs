@@ -165,6 +165,8 @@ pub struct BarLook<'look> {
     pub floating: bool,
     /// How much of a call for attention plays.
     pub attention: AttentionShown,
+    /// What the apps' badges draw with.
+    pub badges: super::window_list::BadgeLook,
 }
 
 /// What a widget receives at draw time: where it sits, its interaction state,

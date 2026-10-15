@@ -91,6 +91,7 @@ impl AppState {
         };
         eprintln!("hexway: render device rebuilt ({renderer} renderer)");
         self.restore_icons();
+        self.request_pictures_again();
         // A rebound surface shows nothing until it draws, so every bar draws now.
         // Start draws when it next opens, or now when it is open.
         for index in 0..self.bars.len() {

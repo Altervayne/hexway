@@ -3,7 +3,7 @@
 //! is a dark grey glyph against the bar's surface. A picture is asked for
 //! once per serial, size and ink; one that never decodes shows the hollow
 //! hexagon from then on. When one the tray asked for arrives, its bar draws
-//! again.
+//! again; one the device could not take is asked for again.
 
 // -- Std Imports --
 use std::sync::Arc;
@@ -16,6 +16,13 @@ use crate::tray::{TrayPicture, relative_luminance};
 
 /// How many pictures that never read are remembered.
 const UNREADABLE_KEPT: usize = 64;
+
+/// The picture under `key` is no longer asked for: whether it was.
+fn answered(asked: &mut Vec<u64>, key: u64) -> bool {
+    let before = asked.len();
+    asked.retain(|held| *held != key);
+    before != asked.len()
+}
 
 impl AppState {
     /// Ask for every tray picture the bar at `index` draws that the device
@@ -59,9 +66,22 @@ impl AppState {
     /// A tray picture under `key` arrived: its bar draws again. Returns
     /// whether the tray asked for it.
     pub(in crate::app::state) fn tray_picture_arrived(&mut self, key: u64) -> bool {
-        let before = self.tray.asked.len();
-        self.tray.asked.retain(|asked| *asked != key);
-        before != self.tray.asked.len()
+        answered(&mut self.tray.asked, key)
+    }
+
+    /// A tray picture under `key` came while the device could not take it:
+    /// the tray asks for it again with its bar's next layout.
+    pub(in crate::app::state) fn tray_picture_not_taken(&mut self, key: u64) {
+        answered(&mut self.tray.asked, key);
+    }
+
+    /// The device was made again and holds no picture: ask again for the
+    /// tray's and the badges' pictures.
+    pub(in crate::app::state) fn request_pictures_again(&mut self) {
+        if let Some(index) = self.tray_bar() {
+            self.request_tray_pictures(index);
+        }
+        self.request_overlay_pictures();
     }
 
     /// The tray picture of `serial` never decodes: its icon shows the hollow
@@ -76,5 +96,23 @@ impl AppState {
         self.tray.unreadable.push(serial);
         self.refresh_tray();
         true
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::answered;
+
+    #[test]
+    fn a_picture_answered_is_no_longer_asked_for_and_only_once() {
+        let mut asked = vec![4, 7, 9];
+        assert!(answered(&mut asked, 7));
+        assert_eq!(asked, [4, 9], "free to be asked for again");
+        assert!(!answered(&mut asked, 7));
+        assert!(!answered(&mut asked, 5), "never asked");
     }
 }

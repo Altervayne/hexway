@@ -8,6 +8,8 @@
 //! The tray panel's shortcut is registered only while the role is held.
 
 // Submodules.
+mod badge_pictures;
+mod badge_view;
 mod tray_badges;
 mod tray_balloons;
 mod tray_blink;

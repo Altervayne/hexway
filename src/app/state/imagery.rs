@@ -129,19 +129,27 @@ impl AppState {
                     continue;
                 }
             };
+            if self.badge_picture_stale(&job) {
+                continue;
+            }
             self.icons.in_flight.retain(|key| *key != job.key);
             match result {
                 IconResult::Pixels(pixels) => {
-                    if self.render_device_lost {
-                        continue;
-                    }
-                    if let Err(error) = self.render_device.upload_image(job.key, &pixels) {
+                    let upload = (!self.render_device_lost).then(|| self.render_device.upload_image(job.key, &pixels));
+                    let taken = matches!(upload, Some(Ok(())));
+                    if let Some(Err(error)) = upload {
                         failure = Some(error);
+                    }
+                    if !taken {
+                        // The device could not take it: asked for again once it can.
+                        self.tray_picture_not_taken(job.key);
+                        self.badge_picture_not_taken(&job);
                         continue;
                     }
                     settled_for_bars |= self.windows.bar_icon_keys.contains(&job.key)
                         | self.status_image_arrived(job.key)
-                        | self.tray_picture_arrived(job.key);
+                        | self.tray_picture_arrived(job.key)
+                        | self.badge_picture_settled(&job);
                     if self.icons.first_page.contains(&job.key) {
                         self.icons.kept.retain(|(key, _)| *key != job.key);
                         self.icons.kept.push((job.key, pixels));
@@ -166,7 +174,8 @@ impl AppState {
                         ImageryWork::TrayPicture { serial, .. } => self.tray_picture_refused(job.key, *serial),
                         _ => false,
                     };
-                    settled_for_bars |= self.windows.bar_icon_keys.contains(&job.key) | self.status_image_refused(job.key) | tray;
+                    let badge = self.badge_picture_refused(job.key);
+                    settled_for_bars |= self.windows.bar_icon_keys.contains(&job.key) | self.status_image_refused(job.key) | tray | badge;
                     settled = true;
                 }
             }

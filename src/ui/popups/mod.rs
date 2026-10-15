@@ -6,6 +6,9 @@
 
 // Submodules.
 mod action_row_draw;
+#[cfg(test)]
+mod badge_budget_tests;
+mod badge_rows;
 mod card_miniature;
 mod card_draw;
 mod cards;

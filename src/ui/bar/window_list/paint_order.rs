@@ -1,7 +1,8 @@
 //! The order a window button paints in over its pressed or held plate, back
 //! to front: the attention plate or the console's open ticks, then the face
-//! (the app's icon, the title, the hive tab and the running marks, or the
-//! overflow's count), then the corner mark last, so the attention pip and the
+//! (the app's icon, the title, the hive tab and the running marks or the
+//! progress lane, or the overflow's count), then the app's overlay icon in
+//! its corner, then the corner mark last, so the attention pip and the
 //! watch's mark show whole in their corner over an icon that reaches it. One
 //! order serves every form, edge and style, single and grouped buttons alike.
 
@@ -14,6 +15,8 @@ pub(super) enum ButtonLayer {
     OpenTicks,
     /// The icon or the count, the title and the marks along the plate.
     Face,
+    /// The app's overlay icon, or the overflow's disc for one inside it.
+    Overlay,
     /// The filled attention pip.
     Pip,
     /// The watch's hollow mark, in the pip's corner.
@@ -21,15 +24,19 @@ pub(super) enum ButtonLayer {
 }
 
 /// What a button paints over its plate, back to front: for a window that
-/// wants `attention`, one `watched`, or the active one with `open_ticks`.
-pub(super) fn button_layers(attention: bool, watched: bool, open_ticks: bool) -> Vec<ButtonLayer> {
-    let mut layers = Vec::with_capacity(3);
+/// wants `attention`, one `watched`, the active one with `open_ticks`, or
+/// one showing an `overlay`.
+pub(super) fn button_layers(attention: bool, watched: bool, open_ticks: bool, overlay: bool) -> Vec<ButtonLayer> {
+    let mut layers = Vec::with_capacity(4);
     if attention {
         layers.push(ButtonLayer::AttentionPlate);
     } else if open_ticks {
         layers.push(ButtonLayer::OpenTicks);
     }
     layers.push(ButtonLayer::Face);
+    if overlay {
+        layers.push(ButtonLayer::Overlay);
+    }
     if attention {
         layers.push(ButtonLayer::Pip);
     } else if watched {
@@ -75,23 +82,40 @@ mod tests {
         for attention in [false, true] {
             for watched in [false, true] {
                 for open_ticks in [false, true] {
-                    let layers = button_layers(attention, watched, open_ticks);
-                    let face = at(&layers, ButtonLayer::Face).expect("every button has a face");
-                    let mark = at(&layers, ButtonLayer::Pip).or(at(&layers, ButtonLayer::WatchMark));
-                    assert_eq!(mark.is_some(), attention || watched, "{layers:?}");
-                    assert!(mark.is_none_or(|mark| mark == layers.len() - 1 && mark > face), "{layers:?}");
-                    for under in [ButtonLayer::AttentionPlate, ButtonLayer::OpenTicks] {
-                        assert!(at(&layers, under).is_none_or(|plate| plate < face), "{layers:?}");
+                    for overlay in [false, true] {
+                        let layers = button_layers(attention, watched, open_ticks, overlay);
+                        let face = at(&layers, ButtonLayer::Face).expect("every button has a face");
+                        let mark = at(&layers, ButtonLayer::Pip).or(at(&layers, ButtonLayer::WatchMark));
+                        assert_eq!(mark.is_some(), attention || watched, "{layers:?}");
+                        assert!(mark.is_none_or(|mark| mark == layers.len() - 1 && mark > face), "{layers:?}");
+                        for under in [ButtonLayer::AttentionPlate, ButtonLayer::OpenTicks] {
+                            assert!(at(&layers, under).is_none_or(|plate| plate < face), "{layers:?}");
+                        }
+                        assert_eq!(at(&layers, ButtonLayer::Pip).is_some(), attention, "the pip, filled, wins the corner");
+                        let corner = at(&layers, ButtonLayer::Overlay);
+                        assert_eq!(corner.is_some(), overlay);
+                        assert!(corner.is_none_or(|corner| corner > face && mark.is_none_or(|mark| mark > corner)), "{layers:?}");
                     }
-                    assert_eq!(at(&layers, ButtonLayer::Pip).is_some(), attention, "the pip, filled, wins the corner");
                 }
             }
         }
     }
 
     #[test]
+    fn each_layer_paints_exactly_when_its_button_has_it() {
+        use ButtonLayer::{AttentionPlate, Face, OpenTicks, Overlay, Pip, WatchMark};
+        assert_eq!(button_layers(false, false, false, false), [Face]);
+        assert_eq!(button_layers(false, false, false, true), [Face, Overlay]);
+        assert_eq!(button_layers(false, false, true, false), [OpenTicks, Face]);
+        assert_eq!(button_layers(false, true, false, false), [Face, WatchMark]);
+        assert_eq!(button_layers(true, false, false, false), [AttentionPlate, Face, Pip]);
+        assert_eq!(button_layers(false, true, true, true), [OpenTicks, Face, Overlay, WatchMark]);
+        assert_eq!(button_layers(true, true, true, true), [AttentionPlate, Face, Overlay, Pip], "attention wins both corners");
+    }
+
+    #[test]
     fn wherever_the_pip_meets_the_icon_it_shows_whole_in_its_corner_in_front() {
-        let layers = button_layers(true, false, false);
+        let layers = button_layers(true, false, false, true);
         let in_front = at(&layers, ButtonLayer::Pip) > at(&layers, ButtonLayer::Face);
         let mut met = 0;
         for edge in EDGES {

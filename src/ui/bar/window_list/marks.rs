@@ -10,8 +10,8 @@ use crate::config::DockEdge;
 use crate::render::{DpiScale, LogicalRect};
 
 /// The lane's distance from the plate's screen-edge side, and its thickness.
-const LANE_INSET: f32 = 2.0;
-const LANE_THICKNESS: f32 = 3.0;
+pub(super) const LANE_INSET: f32 = 2.0;
+pub(super) const LANE_THICKNESS: f32 = 3.0;
 /// The pip's box and its inset from the corner.
 const PIP_WIDTH: f32 = 10.0;
 const PIP_HEIGHT: f32 = 9.0;
@@ -20,14 +20,14 @@ const PIP_INSET: f32 = 3.0;
 const ACTIVE_LINE_LENGTH: f32 = 18.0;
 
 /// A length rounded to whole device pixels, at least one.
-fn device_length(length: f32, scale: DpiScale) -> f32 {
+pub(super) fn device_length(length: f32, scale: DpiScale) -> f32 {
     let pixel = scale.device_pixel();
     ((length / pixel).round().max(1.0)) * pixel
 }
 
 /// A rect `length` long along the bar and `thickness` across it, centred on
 /// the plate along the bar, `inset` in from the plate's screen-edge side.
-fn lane_rect(
+pub(super) fn lane_rect(
     plate: LogicalRect,
     edge: DockEdge,
     center_main: f32,
@@ -65,7 +65,7 @@ fn lane_rect(
 }
 
 /// The plate's centre along the bar, on the device grid.
-fn main_center(plate: LogicalRect, edge: DockEdge, scale: DpiScale) -> f32 {
+pub(super) fn main_center(plate: LogicalRect, edge: DockEdge, scale: DpiScale) -> f32 {
     let center = if edge.is_horizontal() {
         (plate.left + plate.right) / 2.0
     } else {

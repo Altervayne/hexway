@@ -94,6 +94,11 @@ impl<Bitmap: Clone> ImageCache<Bitmap> {
         self.entries.retain(|entry| keys.contains(&entry.key));
     }
 
+    /// Drop the images under `keys`.
+    pub(super) fn remove(&mut self, keys: &[u64]) {
+        self.entries.retain(|entry| !keys.contains(&entry.key));
+    }
+
     /// Mark `key` as an image that will not come.
     pub(super) fn mark_failed(&mut self, key: u64) {
         if !self.failed.contains(&key) {
@@ -108,6 +113,11 @@ impl<Bitmap: Clone> ImageCache<Bitmap> {
     /// Forget every mark: each image may come after all.
     pub(super) fn forget_failed(&mut self) {
         self.failed.clear();
+    }
+
+    /// Forget the marks of `keys` alone.
+    pub(super) fn forget_failed_of(&mut self, keys: &[u64]) {
+        self.failed.retain(|key| !keys.contains(key));
     }
 
     fn held_bytes(&self) -> usize {
@@ -158,6 +168,16 @@ mod tests {
     }
 
     #[test]
+    fn dropping_some_images_keeps_the_others() {
+        let mut cache: ImageCache<char> = ImageCache::new();
+        cache.insert(1, 'a', 8, 8);
+        cache.insert(2, 'b', 8, 8);
+        cache.remove(&[1, 3]);
+        assert!(!cache.contains(1));
+        assert!(cache.contains(2));
+    }
+
+    #[test]
     fn a_failed_mark_holds_through_a_trim_and_goes_when_the_image_comes() {
         let mut cache: ImageCache<char> = ImageCache::new();
         cache.mark_failed(7);
@@ -169,5 +189,15 @@ mod tests {
         cache.mark_failed(8);
         cache.forget_failed();
         assert!(!cache.is_failed(8));
+    }
+
+    #[test]
+    fn forgetting_some_marks_keeps_the_others() {
+        let mut cache: ImageCache<char> = ImageCache::new();
+        cache.mark_failed(1);
+        cache.mark_failed(2);
+        cache.forget_failed_of(&[1, 3]);
+        assert!(!cache.is_failed(1));
+        assert!(cache.is_failed(2));
     }
 }

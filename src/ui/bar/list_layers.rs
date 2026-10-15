@@ -1,6 +1,7 @@
 //! The window list's compositor layers, above the hover veil: the active line,
 //! which glides 150 ms between buttons on rounded plates and fades in place as
-//! a hex-bar on console bars, and one attention pulse per slot that wants
+//! a hex-bar on console bars and stands down on a button whose lane shows its
+//! app's progress, and one attention pulse per slot that wants
 //! attention, three breaths once per transition into attention, resting
 //! invisible. Nothing moves at rest.
 
@@ -58,27 +59,24 @@ impl Bar {
             catalog: self.catalog,
             floating: self.floating,
             attention: self.status.attention,
+            badges: self.badge_look(),
         };
         let mut layers = Vec::new();
 
         // The active line: on the active slot's button, or on the overflow
-        // tile when that slot is inside it.
-        let active_key = self
-            .window_list
-            .shown()
-            .slots
-            .iter()
-            .find(|slot| slot.active)
-            .map(|slot| slot.key);
-        let target = active_key.and_then(|key| {
+        // tile when that slot is inside it. It stands down on a button whose
+        // lane shows the app's progress.
+        let active = self.window_list.shown().slots.iter().find(|slot| slot.active);
+        let target = active.and_then(|slot| {
             let element = self
                 .window_elements()
-                .find(|element| element.path.item == key)
+                .find(|element| element.path.item == slot.key)
                 .or_else(|| {
                     self.window_elements()
                         .find(|element| element.path.item == OVERFLOW_KEY)
                 })?;
-            Some(active_line_rect(element.visual, self.spec.edge, scale))
+            let lane_shown = element.path.item == slot.key && slot.badge.progress.is_some();
+            (!lane_shown).then(|| active_line_rect(element.visual, self.spec.edge, scale))
         });
         let previous = self.list_layers.active;
         let changed = target != previous;
@@ -244,7 +242,27 @@ fn pulse_generation(attention: &[(u64, u64, Shape)], key: u64, next: &mut u64) -
 #[cfg(test)]
 mod tests {
     use super::pulse_generation;
-    use crate::render::{LogicalRect, Shape};
+    use crate::config::WindowButtons;
+    use crate::render::theme::Palette;
+    use crate::render::{DpiScale, LogicalRect, Shape};
+    use crate::ui::bar::window_list::{LaneState, ProgressShown, SlotBadge, WindowSlot};
+    use crate::ui::bar::window_list_pointer_tests::{laid_out_bar, slot, view};
+
+    #[test]
+    fn the_active_line_stands_down_on_a_button_whose_lane_shows_progress() {
+        let busy = SlotBadge { overlay: None, progress: Some(ProgressShown { state: LaneState::Normal, value: Some(9) }) };
+        let mut bar = laid_out_bar(2);
+        let scale = DpiScale::from_dots_per_inch(96);
+        let mut active_line = |first: WindowSlot, second: WindowSlot| {
+            bar.set_window_list(view(vec![first, second], WindowButtons::Icons));
+            bar.list_scene(&Palette::CORRIDOR, scale);
+            bar.list_layers.active
+        };
+        let active = |key: u64| WindowSlot { active: true, ..slot(key, "a") };
+        assert!(active_line(active(1), slot(2, "b")).is_some());
+        assert_eq!(active_line(WindowSlot { badge: busy, ..active(1) }, slot(2, "b")), None);
+        assert!(active_line(WindowSlot { badge: busy, ..slot(1, "a") }, active(2)).is_some(), "another button's lane");
+    }
 
     #[test]
     fn a_slot_staying_in_attention_keeps_its_pulse_and_a_new_one_gets_its_own() {

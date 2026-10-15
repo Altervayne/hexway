@@ -37,6 +37,8 @@ impl AppState {
                 title: entry.reading.title.clone(),
                 active: in_front == Some(entry.bits()),
                 member: None,
+                badge: self.window_badge(entry.bits()),
+                hung: entry.reading.flags.hung,
             })
             .collect();
         if self.can_launch_again(slot) {
@@ -46,6 +48,8 @@ impl AppState {
                 title: String::new(),
                 active: false,
                 member: None,
+                badge: Default::default(),
+                hung: false,
             });
         }
         children
