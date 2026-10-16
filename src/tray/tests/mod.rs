@@ -6,6 +6,7 @@
 mod admission_tests;
 mod appbar_copy_tests;
 mod appbar_exchange_tests;
+mod badge_description_tests;
 mod badge_grace_tests;
 mod badge_tests;
 mod forward_tests;
@@ -13,7 +14,10 @@ mod hostile_tests;
 mod layout_tests;
 mod model_tests;
 mod role_tests;
+mod section_fuzz_tests;
 mod support;
+mod thumb_bar_tests;
+mod window_marks_tests;
 
 #[test]
 fn every_tray_file_stays_within_the_line_cap() {

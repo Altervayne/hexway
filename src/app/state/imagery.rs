@@ -149,7 +149,8 @@ impl AppState {
                     settled_for_bars |= self.windows.bar_icon_keys.contains(&job.key)
                         | self.status_image_arrived(job.key)
                         | self.tray_picture_arrived(job.key)
-                        | self.badge_picture_settled(&job);
+                        | self.badge_picture_settled(&job)
+                        | self.thumb_picture_answered(job.key);
                     if self.icons.first_page.contains(&job.key) {
                         self.icons.kept.retain(|(key, _)| *key != job.key);
                         self.icons.kept.push((job.key, pixels));
@@ -174,7 +175,7 @@ impl AppState {
                         ImageryWork::TrayPicture { serial, .. } => self.tray_picture_refused(job.key, *serial),
                         _ => false,
                     };
-                    let badge = self.badge_picture_refused(job.key);
+                    let badge = self.badge_picture_refused(job.key) | self.thumb_picture_answered(job.key);
                     settled_for_bars |= self.windows.bar_icon_keys.contains(&job.key) | self.status_image_refused(job.key) | tray | badge;
                     settled = true;
                 }

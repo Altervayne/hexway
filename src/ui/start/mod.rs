@@ -45,6 +45,7 @@ mod run_dialog;
 mod start_copy;
 mod start_menu_copy;
 mod target;
+mod tile_badges;
 mod tile_face;
 mod tiles;
 mod tray_results;
@@ -141,6 +142,8 @@ pub struct Start {
     /// The zones and regional format date and time answers read, from the
     /// first open on.
     answer_sources: Option<AnswerSources>,
+    /// The badges of the apps whose tiles show running.
+    tile_badges: tile_badges::TileBadges,
 }
 
 impl Start {
@@ -178,6 +181,7 @@ impl Start {
             runs: run_dialog::RunState::default(),
             picker: picker::PickerState::default(),
             answer_sources: None,
+            tile_badges: tile_badges::TileBadges::default(),
         }
     }
 

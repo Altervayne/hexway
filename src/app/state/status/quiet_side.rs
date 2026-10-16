@@ -29,7 +29,7 @@ pub(in crate::app::state) struct QuietSide {
     pub(super) state: QuietState,
     pub(super) held: HeldLines,
     /// Windows says the person presents, as last read.
-    presenting: bool,
+    pub(in crate::app::state) presenting: bool,
     /// What calmed the bar when it was last shown, and how it showed.
     pub(in crate::app::state) calm: Calm,
     shown: QuietShown,
@@ -127,6 +127,7 @@ impl AppState {
                 bar.handle.invalidate_all();
             }
         }
+        self.refresh_start_badges();
         if mark_moved {
             self.refresh_bar_connection();
         }

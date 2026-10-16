@@ -1,7 +1,8 @@
-//! What a hover card belongs to and stands on: an element of a bar, or a
-//! hidden icon's cell on the tray's open face; what is up that holds a card
-//! off; where its element is now; and the bar edge, DPI, window and work
-//! area it is placed against. A face's card stands off the bar the face
+//! What a hover card belongs to and stands on: an element of a bar, a
+//! hidden icon's cell on the tray's open face, or a toolbar button on the
+//! window list's preview; what is up that holds a card off; where its
+//! element is now; and the bar edge, DPI, window and work area it is placed
+//! against. A face's or a preview's card stands off the bar the surface
 //! opened from.
 
 // -- Crate Imports --
@@ -33,6 +34,19 @@ impl AppState {
         owner.0 == self.status_flyout.handle
     }
 
+    /// Whether `owner` is a toolbar button on the window list's preview.
+    pub(super) fn on_preview(&self, owner: CardOwner) -> bool {
+        owner.0 == self.flyout.handle
+    }
+
+    /// Whether no card may show for `owner` now: a toolbar button's shows
+    /// over its own preview, where any other is held off.
+    pub(super) fn card_busy(&self, owner: Option<CardOwner>) -> bool {
+        let mut blockers = self.card_blockers();
+        blockers.menu &= !owner.is_some_and(|owner| self.on_preview(owner));
+        blockers.block(owner.is_some_and(|owner| self.on_face(owner)))
+    }
+
     /// Where `owner`'s element is now, in its window's DIPs; `None` once the
     /// pointer is off it.
     pub(super) fn card_anchor(&self, (window, target): CardOwner) -> Option<LogicalRect> {
@@ -40,19 +54,30 @@ impl AppState {
             let (id, rect) = self.tray_face_hovered()?;
             return (CardTarget::TrayIcon(id) == target).then_some(rect);
         }
+        if self.on_preview((window, target)) {
+            let (rect, shown, id) = self.flyout.flyout.as_ref()?.hovered_toolbar_button()?;
+            return (CardTarget::ThumbButton { window: shown, id } == target).then_some(rect);
+        }
         let instance = self.bars.iter().find(|instance| instance.handle == window)?;
         instance.bar.hovered_card().filter(|(hovered, _)| *hovered == target).map(|(_, rect)| rect)
     }
 
     /// What `owner`'s card stands on: its bar's edge, the DPI and the screen
     /// rect of the window its element is in, that screen's work area, and
-    /// whether that window is the tray's face.
+    /// whether that window is a surface off the bar (the tray's face or the
+    /// preview), whose card stands off its element over the rest.
     pub(super) fn card_ground(&self, owner: CardOwner) -> Option<(DockEdge, u32, ScreenRectangle, ScreenRectangle, bool)> {
-        let on_face = self.on_face(owner);
-        let bar_window = if on_face { self.status_flyout.opened_for?.0 } else { owner.0 };
+        let surface = if self.on_face(owner) {
+            Some((self.status_flyout.handle, self.status_flyout.opened_for?.0))
+        } else if self.on_preview(owner) {
+            Some((self.flyout.handle, self.flyout.opened_for?.0))
+        } else {
+            None
+        };
+        let bar_window = surface.map_or(owner.0, |(_, bar)| bar);
         let bar = self.bars.iter().find(|bar| bar.handle == bar_window)?;
-        let (window, dpi) = if on_face { (self.status_flyout.handle, self.status_flyout.handle.dpi()) } else { (bar.handle, bar.dpi) };
+        let (window, dpi) = surface.map_or((bar.handle, bar.dpi), |(window, _)| (window, window.dpi()));
         let work_area = window.monitor_work_area().unwrap_or(bar.monitor_bounds);
-        Some((bar.spec.edge, dpi, window.screen_bounds(), work_area, on_face))
+        Some((bar.spec.edge, dpi, window.screen_bounds(), work_area, surface.is_some()))
     }
 }

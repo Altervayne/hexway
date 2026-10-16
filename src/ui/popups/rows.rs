@@ -8,6 +8,7 @@ use crate::render::LogicalRect;
 use crate::ui::bar::SlotBadge;
 use crate::ui::copy::Phrase;
 use crate::ui::start::IconOf;
+use super::card_toolbar::WindowCard;
 use super::menu_action::MenuAction;
 
 /// A window row's height, and a menu row's.
@@ -36,8 +37,8 @@ pub(super) const MOST_ROWS_SHOWN: usize = 12;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FlyoutRow {
     /// A window: its id, its own icon and its app's, initial and title,
-    /// whether it is active, not responding, and closable from here, and its
-    /// app's badges on it.
+    /// whether it is active, not responding, and closable from here, its
+    /// app's badges on it, and its card's overlay words and toolbar.
     Window {
         id: u64,
         own_icon: Option<IconOf>,
@@ -48,6 +49,8 @@ pub enum FlyoutRow {
         hung: bool,
         closable: bool,
         badge: SlotBadge,
+        /// What its preview card carries beside its badges.
+        card: WindowCard,
     },
     /// An app in the overflow list: its slot, icon, name and window count,
     /// whether it wants attention, whether its one window stopped
@@ -268,6 +271,7 @@ mod tests {
             hung: false,
             closable: true,
             badge: Default::default(),
+            card: Default::default(),
         }
     }
 

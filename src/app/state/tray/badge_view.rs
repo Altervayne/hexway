@@ -57,7 +57,7 @@ fn surface_view(badge: SlotBadge, hidden: bool, focus: bool) -> SlotBadge {
 }
 
 /// Whether overlays hide: during Focus, or with Windows' own switch off.
-fn overlays_hidden(calm: Calm, switch_off: bool) -> bool {
+pub(super) fn overlays_hidden(calm: Calm, switch_off: bool) -> bool {
     switch_off || matches!(calm, Calm::Focus { .. })
 }
 
@@ -116,10 +116,13 @@ impl AppState {
         }
     }
 
-    /// Ask for every overlay picture the book holds, at both sides and every
-    /// bar's scale, that the device lacks and no request is out for.
+    /// Ask for every overlay picture the book holds, at both sides and the
+    /// scale of every bar and of Start, that the device lacks and no request
+    /// is out for.
     pub(in crate::app::state) fn request_overlay_pictures(&mut self) {
         let mut scales: Vec<u32> = self.bars.iter().map(|bar| bar.dpi).collect();
+        self.request_thumb_pictures(&scales);
+        scales.push(self.start.dpi);
         scales.sort_unstable();
         scales.dedup();
         let Some(imagery) = &self.workers.imagery else {
@@ -158,11 +161,17 @@ impl AppState {
         self.tray.badges.refuse(key, &self.render_device)
     }
 
-    /// The overlay picture of `job` came while the device could not take
-    /// it: it is asked for again once the device can.
+    /// The overlay or toolbar picture of `job` came while the device could
+    /// not take it: it is asked for again once the device can.
     pub(in crate::app::state) fn badge_picture_not_taken(&mut self, job: &ImageryJob) {
-        if matches!(job.work, ImageryWork::OverlayPicture { .. }) {
-            self.tray.badges.not_taken(job.key);
+        match job.work {
+            ImageryWork::OverlayPicture { .. } => {
+                self.tray.badges.not_taken(job.key);
+            }
+            ImageryWork::ThumbPicture { .. } => {
+                self.thumb_picture_answered(job.key);
+            }
+            _ => {}
         }
     }
 }
@@ -199,9 +208,9 @@ mod tests {
     /// The book of the take `role_epoch` with `window`'s overlay `picture`
     /// at `sequence`.
     fn book_of(role_epoch: u64, window: isize, sequence: u64, picture: &Arc<TrayIconCopy>) -> BadgeSnapshot {
-        let overlay = Overlay { picture: Arc::clone(picture), sequence, confirmed: 0 };
+        let overlay = Overlay { picture: Arc::clone(picture), sequence, confirmed: 0, description: None };
         let record = BadgeRecord { window, process: ProcessStamp { id: 1, started: 1 }, overlay: Some(overlay), progress: None };
-        BadgeSnapshot { role_epoch, held: true, round: 0, records: vec![record] }
+        BadgeSnapshot { role_epoch, held: true, round: 0, records: vec![record], ..BadgeSnapshot::default() }
     }
 
     #[test]

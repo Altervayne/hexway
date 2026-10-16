@@ -82,6 +82,7 @@ impl AppState {
                         hung: false,
                         closable: false,
                         badge: Default::default(),
+                        card: Default::default(),
                     }
                 })
                 .collect();

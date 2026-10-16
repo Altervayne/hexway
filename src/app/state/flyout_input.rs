@@ -54,6 +54,7 @@ impl AppState {
             return;
         };
         let outcome = flyout.on_pointer(pointer);
+        self.follow_toolbar_card(matches!(pointer, FlyoutPointer::Pressed(_)));
         self.act_on_flyout_outcome(outcome);
     }
 

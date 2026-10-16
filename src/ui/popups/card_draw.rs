@@ -180,7 +180,8 @@ impl WindowFlyout {
             };
             context.fill_rect(line, palette.active_line)?;
         }
-        self.draw_card_title(context, palette, index, card)
+        self.draw_card_title(context, palette, index, card)?;
+        self.draw_toolbar(context, palette, index, card)
     }
 
     /// A card's title row: the icon and its app's overlay, the title, the
@@ -205,7 +206,7 @@ impl WindowFlyout {
         else {
             return Ok(());
         };
-        let row = title_row_of(card);
+        let row = title_row_of(card, self.grown);
         let icons = [own_icon.as_ref(), icon.as_ref()];
         self.draw_icon(context, palette, &icons, *initial, row, 16.0)?;
         self.draw_row_overlay(context, index, row, 16.0)?;

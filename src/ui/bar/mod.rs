@@ -96,7 +96,10 @@ pub use window_list::{
     WindowListView, WindowSlot,
     overlay_picture_key, progress_percent,
 };
-pub(in crate::ui) use window_list::{CallPlate, call_plate, corner_rect, draw_call_plate, draw_overlay, overlay_opacity};
+pub(in crate::ui) use window_list::{
+    CallPlate, LaneLook, LaneTrack, call_plate, corner_rect, draw_call_plate, draw_lane, draw_overlay, lane_matches,
+    overlay_opacity,
+};
 pub use window_list_bar::WindowButtonHit;
 
 // #######

@@ -3,8 +3,9 @@
 //! names itself as the taskbar list's target in its own `TaskbandHWND`
 //! property, so apps' overlay and progress calls reach it; without the
 //! property badges stay off. When Hexway runs at a higher integrity than an
-//! app, UIPI would block that app's `WM_COPYDATA` and taskbar list calls and
-//! Explorer's `TaskbarCreated`; the message filter lets them through. Its
+//! app, UIPI would block that app's `WM_COPYDATA`, taskbar list calls and
+//! the shell hook copies they make, and Explorer's `TaskbarCreated`; the
+//! message filter lets them through. Its
 //! window procedure answers the tray's traffic and nothing else: a close
 //! sent by another process never ends it, every other message is the
 //! default's, and a message that panics the tray ends its loop, never the
@@ -30,23 +31,36 @@ use windows::core::{PCWSTR, w};
 use super::badge_events::badge_timer_fired;
 use super::shell_trace::{trace_tray_copy, trace_tray_message};
 use super::shell_trays::TRAY_CLASS;
-use super::taskband::{TASKBAND_PROPERTY, note_thumb_bar, receive_taskband};
+use super::taskband::{TASKBAND_PROPERTY, receive_taskband};
+use super::taskband_payloads::{receive_description, receive_thumb_bar, receive_window_request};
 use super::trace_lines::TraceWindow;
 use super::tray_events::{explorer_broadcast, take_orders, timer_fired};
 use super::tray_thread::receive_copy;
 use crate::platform::callback_guard::caught;
+use crate::platform::foreign::{is_shell_hook, shell_hook_message};
 use crate::platform::most_recent_error_code;
 use crate::platform::reserved_messages::TRAY_ORDER_MESSAGE;
 use crate::platform::system_event::{allow_taskbar_created, is_taskbar_created};
 use crate::tray::{
-    OVERLAY_DESCRIPTION_MESSAGE, OVERLAY_MESSAGE, PROGRESS_STATE_MESSAGE, PROGRESS_VALUE_MESSAGE, THUMB_BAR_ADD_MESSAGE,
+    FULLSCREEN_MARK_MESSAGE, OVERLAY_DESCRIPTION_MESSAGE, OVERLAY_MESSAGE, PROGRESS_STATE_MESSAGE, PROGRESS_VALUE_MESSAGE,
+    THUMB_BAR_ADD_MESSAGE, THUMB_BAR_IMAGES_MESSAGE, THUMB_BAR_UPDATE_MESSAGE, fullscreen_request, tab_request,
 };
 
 /// The child apps walk to for the tray's place.
 const NOTIFY_CLASS: PCWSTR = w!("TrayNotifyWnd");
-/// The messages apps of a lower integrity may send the tray window.
-const ALLOWED_MESSAGES: [u32; 5] =
-    [WM_COPYDATA, OVERLAY_MESSAGE, OVERLAY_DESCRIPTION_MESSAGE, PROGRESS_STATE_MESSAGE, PROGRESS_VALUE_MESSAGE];
+/// The messages apps of a lower integrity may send the tray window, the
+/// shell hook's own beside them.
+const ALLOWED_MESSAGES: [u32; 9] = [
+    WM_COPYDATA,
+    OVERLAY_MESSAGE,
+    OVERLAY_DESCRIPTION_MESSAGE,
+    PROGRESS_STATE_MESSAGE,
+    PROGRESS_VALUE_MESSAGE,
+    THUMB_BAR_ADD_MESSAGE,
+    THUMB_BAR_UPDATE_MESSAGE,
+    THUMB_BAR_IMAGES_MESSAGE,
+    FULLSCREEN_MARK_MESSAGE,
+];
 /// The most bytes of one payload copied; a larger one is answered with
 /// nothing and goes nowhere.
 const MOST_COPIED: usize = 64 * 1024;
@@ -92,7 +106,7 @@ pub(super) fn create_tray_windows() -> Result<TrayWindows, u32> {
         destroy_tray_windows(TrayWindows { tray, taskband: false });
         return Err(code);
     }
-    for message in ALLOWED_MESSAGES {
+    for message in ALLOWED_MESSAGES.into_iter().chain(Some(shell_hook_message()).filter(|message| *message != 0)) {
         // SAFETY: a window this thread owns; the filter struct is optional.
         unsafe {
             let _ = ChangeWindowMessageFilterEx(tray, message, MSGFLT_ALLOW, None);
@@ -209,18 +223,23 @@ fn answer_message(window: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) ->
             }
             LRESULT(0)
         }
-        OVERLAY_MESSAGE | OVERLAY_DESCRIPTION_MESSAGE | PROGRESS_STATE_MESSAGE | PROGRESS_VALUE_MESSAGE => {
-            receive_taskband(message, wparam, lparam)
+        OVERLAY_MESSAGE | PROGRESS_STATE_MESSAGE | PROGRESS_VALUE_MESSAGE => receive_taskband(message, wparam, lparam),
+        OVERLAY_DESCRIPTION_MESSAGE => receive_description(wparam, lparam),
+        THUMB_BAR_ADD_MESSAGE | THUMB_BAR_UPDATE_MESSAGE | THUMB_BAR_IMAGES_MESSAGE => receive_thumb_bar(message, wparam, lparam),
+        FULLSCREEN_MARK_MESSAGE => {
+            trace_tray_message(TraceWindow::Tray, message, wparam, lparam);
+            receive_window_request(fullscreen_request(wparam.0, lparam.0))
         }
         WM_CLOSE => LRESULT(0),
         message if is_taskbar_created(message) => {
             explorer_broadcast();
             LRESULT(0)
         }
+        message if is_shell_hook(message) => {
+            trace_tray_message(TraceWindow::Tray, message, wparam, lparam);
+            receive_window_request(tab_request(wparam.0, lparam.0))
+        }
         _ => {
-            if message == THUMB_BAR_ADD_MESSAGE {
-                note_thumb_bar(wparam);
-            }
             trace_tray_message(TraceWindow::Tray, message, wparam, lparam);
             // SAFETY: the default processing for everything the tray leaves.
             unsafe { DefWindowProcW(window, message, wparam, lparam) }

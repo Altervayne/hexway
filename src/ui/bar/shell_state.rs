@@ -106,7 +106,7 @@ impl Bar {
     pub fn card_content(&self, target: CardTarget) -> Option<CardContent> {
         let catalog = self.catalog;
         let content = match target {
-            CardTarget::Clock => return None,
+            CardTarget::Clock | CardTarget::ThumbButton { .. } => return None,
             CardTarget::QuickSettings => {
                 let cluster = self.status.cluster.borrow();
                 let icons = self.spec.status_icons;

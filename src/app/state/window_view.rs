@@ -150,6 +150,7 @@ impl AppState {
         self.request_icons(wanted_icons);
         self.request_overlay_pictures();
         self.refresh_open_flyout();
+        self.refresh_start_badges();
         self.after_pop_lists();
         self.hold_escape_while_dragging();
     }

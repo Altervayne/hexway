@@ -45,6 +45,9 @@ pub enum FlyoutChoice {
     App(u64),
     NewWindow(u64),
     Action(MenuAction),
+    /// A toolbar button under a window's preview: the window, the button's
+    /// id, and whether the preview closes after it.
+    ThumbButton { window: u64, id: u32, dismiss: bool },
 }
 
 /// What one input asks of the application.

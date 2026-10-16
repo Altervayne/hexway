@@ -146,6 +146,7 @@ mod tests {
                 hung: false,
                 closable: true,
                 badge: Default::default(),
+                card: Default::default(),
             })
             .collect()
     }

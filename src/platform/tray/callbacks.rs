@@ -3,17 +3,21 @@
 //! never holds the bar. The window must still be the process the icon was
 //! added by, so a click never lands in a recycled window; a click lets the
 //! app take the foreground first, from the input Hexway just received, so
-//! its menu holds the keyboard and closes on a click elsewhere.
+//! its menu holds the keyboard and closes on a click elsewhere. A click on a
+//! window's thumbnail toolbar button goes to that window the same way.
 
 // -- Windows Imports --
 use windows::Win32::Foundation::{ERROR_ACCESS_DENIED, GetLastError, HWND, LPARAM, WPARAM};
-use windows::Win32::UI::WindowsAndMessaging::PostMessageW;
+use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_COMMAND};
 
 // -- Crate Imports --
 use super::tray_facts::handle_bits;
-use crate::platform::PostedRequest;
-use crate::platform::foreign::{allow_foreground, window_owner};
+use crate::platform::foreign::{allow_foreground, window_owner, window_process};
+use crate::platform::{ForeignWindow, PostedRequest};
 use crate::tray::{CallbackPost, ProcessStamp};
+
+/// The notice a toolbar button's click carries in `WM_COMMAND`'s high word.
+const THUMB_BUTTON_CLICKED: usize = 0x1800;
 
 /// Post `posts` under `callback` to the icon's owner window `owner`, which
 /// `process` must still own; `grant` lets the app take the foreground first.
@@ -44,4 +48,22 @@ pub(crate) fn deliver_tray_gesture(
         }
     }
     PostedRequest::Posted
+}
+
+/// Tell `window`'s app the person clicked its toolbar button `id`, as the
+/// taskbar does: a `WM_COMMAND` with `THBN_CLICKED` and the id, posted after
+/// its process may take the foreground. A window gone, or now another
+/// process's, hears nothing; an app running as administrator may drop it,
+/// as it may Explorer's.
+pub(crate) fn press_thumb_button(window: ForeignWindow, id: u32) {
+    let bits = window.bits();
+    if window_process(bits) != Some(window.process_id()) {
+        return;
+    }
+    allow_foreground(window.process_id());
+    let command = (THUMB_BUTTON_CLICKED << 16) | (id as usize & 0xFFFF);
+    // SAFETY: only enqueues; a window that went meanwhile fails the post.
+    unsafe {
+        let _ = PostMessageW(Some(HWND(bits as *mut core::ffi::c_void)), WM_COMMAND, WPARAM(command), LPARAM(0));
+    }
 }

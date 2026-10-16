@@ -6,12 +6,15 @@
 //! drawn, never progress, and the book keeps every badge either way. A new
 //! book lays the window lists out again, and a window whose overlay changed
 //! keeps showing the one before until the new one is decoded. What becomes
-//! of the overlay pictures is kept in `badge_pictures`.
+//! of the overlay pictures is kept in `badge_pictures`. The windows apps
+//! asked off the taskbar, or marked fullscreen, are followed before each
+//! layout of the lists.
 
 // -- Crate Imports --
 use super::super::AppState;
 use super::call_view::{CallLedger, give_back_calls};
-use crate::platform::{BadgeSnapshot, taskbar_badges_shown};
+use crate::app::windows::taskbar_marks::{AskedOffMemory, marked_fullscreen};
+use crate::platform::{BadgeSnapshot, set_marked_fullscreen, taskbar_badges_shown};
 
 /// What the UI thread keeps of the badges.
 #[derive(Default)]
@@ -30,6 +33,15 @@ pub(in crate::app::state) struct BadgeSide {
     pub(in crate::app::state) held: Vec<(u64, u64)>,
     /// What following the calls keeps.
     pub(in crate::app::state) calls: CallLedger,
+    /// The windows marked fullscreen, as last handed to the bars' rule.
+    pub(in crate::app::state) fullscreen: Vec<isize>,
+    /// Toolbar icons asked of the imagery worker, by key, and every toolbar
+    /// picture asked for or put on the device, by key and its toolbar's
+    /// change.
+    pub(in crate::app::state) thumb_asked: Vec<u64>,
+    pub(in crate::app::state) thumb_held: Vec<(u64, u64)>,
+    /// What following the requests to leave windows off remembers.
+    pub(in crate::app::state) asked_off: AskedOffMemory,
 }
 
 /// Whether `book` belongs to the take of the role `role_epoch` names and
@@ -92,6 +104,19 @@ impl AppState {
         give_back_calls(self);
     }
 
+    /// Follow what apps asked the taskbar about their windows, from the
+    /// newest book: the windows asked off leave the lists, and those marked
+    /// fullscreen step the bars of their screen aside while in front.
+    pub(super) fn follow_window_marks(&mut self) {
+        self.windows.model.follow_asked_off(&self.tray.badges.book.marks, &mut self.tray.badges.asked_off);
+        let fullscreen = marked_fullscreen(self.windows.model.entries(), &self.tray.badges.book.marks);
+        if fullscreen != self.tray.badges.fullscreen {
+            self.tray.badges.fullscreen.clone_from(&fullscreen);
+            set_marked_fullscreen(fullscreen);
+            self.follow_fullscreen();
+        }
+    }
+
     /// Read Windows' badge switch onto every bar.
     pub(super) fn follow_badge_switch(&mut self) {
         let hidden = !taskbar_badges_shown();
@@ -101,6 +126,7 @@ impl AppState {
                 bar.handle.invalidate_all();
             }
         }
+        self.refresh_start_badges();
     }
 }
 
@@ -115,7 +141,7 @@ mod tests {
     use std::sync::Arc;
 
     fn book(role_epoch: u64, held: bool) -> BadgeSnapshot {
-        BadgeSnapshot { role_epoch, held, round: 0, records: Vec::new() }
+        BadgeSnapshot { role_epoch, held, round: 0, ..BadgeSnapshot::default() }
     }
 
     /// A book of no pictures with each window's overlay sequence.
@@ -125,11 +151,11 @@ mod tests {
             .map(|(window, sequence)| BadgeRecord {
                 window: *window,
                 process: ProcessStamp { id: 1, started: 1 },
-                overlay: sequence.map(|sequence| Overlay { picture: Arc::new(fake_picture()), sequence, confirmed: 0 }),
+                overlay: sequence.map(|sequence| Overlay { picture: Arc::new(fake_picture()), sequence, confirmed: 0, description: None }),
                 progress: None,
             })
             .collect();
-        BadgeSnapshot { role_epoch: 1, held: true, round: 0, records }
+        BadgeSnapshot { role_epoch: 1, held: true, round: 0, records, ..BadgeSnapshot::default() }
     }
 
     fn fake_picture() -> crate::platform::TrayIconCopy {

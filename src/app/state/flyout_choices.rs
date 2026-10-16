@@ -149,6 +149,16 @@ impl AppState {
                     }
                 }
             }
+            FlyoutChoice::ThumbButton { window, id, dismiss } => {
+                if let Some(window) = self.shown_window(window) {
+                    self.press_thumb_button(window, id);
+                }
+                if dismiss {
+                    self.close_flyout(false);
+                } else {
+                    self.place_and_draw_flyout();
+                }
+            }
             FlyoutChoice::NewWindow(key) => {
                 self.close_flyout(false);
                 if let Some(slot) = self.slot_on(bar, key) {

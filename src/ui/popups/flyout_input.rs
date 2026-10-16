@@ -10,7 +10,7 @@ use std::time::Instant;
 
 // -- Crate Imports --
 use super::flyout::{CONFIRM_PRESS, WindowFlyout};
-use super::flyout_events::{FlyoutKey, FlyoutOutcome, FlyoutPointer};
+use super::flyout_events::{FlyoutChoice, FlyoutKey, FlyoutOutcome, FlyoutPointer};
 use super::rows::{FlyoutRow, MOST_ROWS_SHOWN, scrolling_rows};
 use crate::render::LogicalPoint;
 
@@ -123,11 +123,17 @@ impl WindowFlyout {
     /// Fold one pointer event into the surface.
     pub fn on_pointer(&mut self, event: FlyoutPointer) -> FlyoutOutcome {
         let now = Instant::now();
-        let previous = (self.selected, self.close_hovered, self.scroll);
+        let previous = (self.selected, self.close_hovered, self.scroll, self.toolbar);
         let mut outcome = FlyoutOutcome::default();
         match event {
-            FlyoutPointer::Moved(position) => self.mark_at(position),
-            FlyoutPointer::Exited => self.close_hovered = false,
+            FlyoutPointer::Moved(position) => {
+                self.mark_at(position);
+                self.toolbar.hovered = self.toolbar_button_at(position);
+            }
+            FlyoutPointer::Exited => {
+                self.close_hovered = false;
+                self.toolbar.hovered = None;
+            }
             FlyoutPointer::Wheel(notches) => {
                 let most = scrolling_rows(&self.rows).saturating_sub(MOST_ROWS_SHOWN);
                 self.scroll = if notches > 0 {
@@ -137,14 +143,25 @@ impl WindowFlyout {
                 };
             }
             FlyoutPointer::Pressed(position) => {
+                // A press on a toolbar button never presses its card, even
+                // on a button that takes no click.
+                let on_toolbar = self.toolbar_button_at(position);
+                let ids = on_toolbar.and_then(|hit| self.button_ids(hit));
+                self.toolbar.pressed = ids.filter(|ids| self.pressable(*ids).is_some());
                 self.press = self
                     .confirm_hit(position)
                     .map(|_| (CONFIRM_PRESS, false, now))
-                    .or_else(|| self.hit(position).map(|(index, close)| (index, close, now)));
+                    .or_else(|| self.hit(position).map(|(index, close)| (index, close, now)))
+                    .filter(|_| on_toolbar.is_none());
             }
             FlyoutPointer::Released(position) => {
                 let press = self.press.take();
-                if let Some(hit) = self.confirm_hit(position) {
+                if let Some(pressed) = self.toolbar.pressed.take() {
+                    let released_on = self.toolbar_button_at(position).and_then(|hit| self.button_ids(hit));
+                    if released_on == Some(pressed) {
+                        outcome = self.click_toolbar(pressed);
+                    }
+                } else if let Some(hit) = self.confirm_hit(position) {
                     outcome = match (hit, press) {
                         (ConfirmHit::Accept, Some((_, _, began))) => self.accept_confirm(began),
                         (ConfirmHit::Cancel, Some(_)) => {
@@ -175,8 +192,21 @@ impl WindowFlyout {
                 }
             }
         }
-        outcome.redraw |= (self.selected, self.close_hovered, self.scroll) != previous;
+        outcome.redraw |= (self.selected, self.close_hovered, self.scroll, self.toolbar) != previous;
         outcome
+    }
+
+    /// The button of window `window` with `id` was clicked: its app hears it,
+    /// while the button still takes clicks.
+    fn click_toolbar(&self, (window, id): (u64, u32)) -> FlyoutOutcome {
+        let Some(button) = self.pressable((window, id)) else {
+            return FlyoutOutcome { redraw: true, ..FlyoutOutcome::default() };
+        };
+        FlyoutOutcome {
+            redraw: true,
+            choice: Some(FlyoutChoice::ThumbButton { window, id, dismiss: button.dismiss }),
+            ..FlyoutOutcome::default()
+        }
     }
 
     /// Put the mark on the row under `position`.
@@ -375,6 +405,7 @@ mod tests {
                 hung: false,
                 closable: true,
                 badge: Default::default(),
+                card: Default::default(),
             })
             .collect()
     }

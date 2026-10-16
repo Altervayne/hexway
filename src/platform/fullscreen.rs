@@ -1,12 +1,14 @@
 //! Stepping aside for a fullscreen window, screen by screen. The shell says
 //! only that some window went fullscreen, so a bar steps aside, to the bottom
 //! of the z-order, only while the window in front covers its own screen; bars
-//! on the other screens stay. The rule is checked again whenever the window
-//! in front changes, and every bar rejoins the topmost band when the shell
-//! says the fullscreen window closed.
+//! on the other screens stay. A window its app marked fullscreen through the
+//! taskbar list counts while it is in front on the bar's screen, whatever it
+//! covers. The rule is checked again whenever the window in front changes,
+//! and every bar rejoins the topmost band when the shell says the fullscreen
+//! window closed.
 
 // -- Std Imports --
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 
 // -- Windows Imports --
 use windows::Win32::Foundation::{HWND, RECT};
@@ -27,6 +29,13 @@ thread_local! {
     /// Set from the shell's report that a fullscreen window opened until it
     /// reports that the window closed.
     static FULLSCREEN_OPEN: Cell<bool> = const { Cell::new(false) };
+    /// The windows their apps marked fullscreen, by their bits.
+    static MARKED: RefCell<Vec<isize>> = const { RefCell::new(Vec::new()) };
+}
+
+/// The windows their apps marked fullscreen are `windows`, by their bits.
+pub fn set_marked_fullscreen(windows: Vec<isize>) {
+    MARKED.with(|marked| *marked.borrow_mut() = windows);
 }
 
 /// The shell reported a fullscreen window opening (`open`) or closing.
@@ -40,7 +49,7 @@ pub(super) fn note_fullscreen(open: bool) {
 /// changes only when that changed.
 pub fn follow_fullscreen(window: WindowHandle) -> bool {
     let raw = window.hwnd();
-    let aside = FULLSCREEN_OPEN.with(Cell::get) && foreground_covers_screen_of(raw);
+    let aside = (FULLSCREEN_OPEN.with(Cell::get) && foreground_covers_screen_of(raw)) || marked_in_front_on_screen_of(raw);
     let changed = window_state_mut(raw).is_some_and(|state| {
         std::mem::replace(&mut state.stepped_aside, aside) != aside
     });
@@ -61,6 +70,18 @@ pub fn follow_fullscreen(window: WindowHandle) -> bool {
         }
     }
     aside
+}
+
+/// Whether the window in front is one its app marked fullscreen, on the
+/// screen `window` is on.
+fn marked_in_front_on_screen_of(window: HWND) -> bool {
+    // SAFETY: plain queries of the window in front and the screens two
+    // windows are on.
+    unsafe {
+        let foreground = GetForegroundWindow();
+        let marked = MARKED.with(|marked| marked.borrow().contains(&(foreground.0 as isize)));
+        marked && MonitorFromWindow(foreground, MONITOR_DEFAULTTONEAREST) == MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST)
+    }
 }
 
 /// Whether the window in front covers the whole screen `window` is on.

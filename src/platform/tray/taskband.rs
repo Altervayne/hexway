@@ -2,15 +2,14 @@
 //! itself in its own `TaskbandHWND` property, so shell32 sends it every
 //! app's `ITaskbarList3` call as a plain message with the app's window in
 //! `wParam`. The overlay icon and the two progress calls go into the badge
-//! book and on to Explorer; the overlay's description is never kept. All of
-//! it is done inside the call, since shell32 frees what it sent when the
-//! call returns, and answered 0. Nothing here waits on another process or
+//! book and on to Explorer; the calls that carry a section are
+//! `taskband_payloads`'. All of it is done inside the call, since shell32
+//! frees what it sent when the call returns, and answered 0. Nothing here waits on another process or
 //! can panic: an overlay icon is checked for its size, then copied at once,
 //! and one that cannot be read or is larger than 256 pixels a side is taken
 //! as a clear. Every call for a window of another process goes on to
 //! Explorer; only the book asks that it be a top-level window the window
-//! list tracks. The windows that add thumbnail buttons are only
-//! noted, so they can be asked to add them again once the role goes back.
+//! list tracks.
 
 // -- Std Imports --
 use std::sync::Arc;
@@ -23,7 +22,6 @@ use windows::core::{PCWSTR, w};
 
 // -- Crate Imports --
 use super::badge_events::pace_badges;
-use super::description_probe::probe_description;
 use super::forwarder::{ForwardLane, Outgoing};
 use super::shell_trace::trace_tray_message;
 use super::taskband_forward::TaskbandOutgoing;
@@ -31,7 +29,7 @@ use super::trace_lines::TraceWindow;
 use super::tray_facts::{SystemFacts, TrayIconCopy, handle_bits};
 use super::tray_thread::with_thread;
 use crate::platform::foreign::{is_hexway_window, is_tracked_top_level, window_process};
-use crate::tray::{BadgeMessage, OVERLAY_DESCRIPTION_MESSAGE, PaceStep, Refusal, TrayFacts, decode_badge_message};
+use crate::tray::{BadgeMessage, PaceStep, Refusal, TrayFacts, decode_badge_message};
 
 /// The property shell32's taskbar list reads on the first `Shell_TrayWnd` to
 /// find the window its overlay, progress and thumbnail calls are sent to.
@@ -39,13 +37,9 @@ pub(super) const TASKBAND_PROPERTY: PCWSTR = w!("TaskbandHWND");
 /// The largest overlay icon taken, in pixels a side.
 const LARGEST_OVERLAY: i32 = 256;
 
-/// An overlay, overlay description or progress call arrived: take it.
+/// An overlay or progress call arrived: take it.
 pub(super) fn receive_taskband(message: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     trace_tray_message(TraceWindow::Tray, message, wparam, lparam);
-    if message == OVERLAY_DESCRIPTION_MESSAGE {
-        probe_description(wparam.0, lparam.0);
-        return LRESULT(0);
-    }
     let Some(decoded) = decode_badge_message(message, wparam.0, lparam.0) else {
         return LRESULT(0);
     };
@@ -89,14 +83,8 @@ pub(super) fn receive_taskband(message: u32, wparam: WPARAM, lparam: LPARAM) -> 
 }
 
 /// Whether `bits` name a window of a process other than Hexway's.
-fn is_other_process_window(bits: isize) -> bool {
+pub(super) fn is_other_process_window(bits: isize) -> bool {
     window_process(bits).is_some() && !is_hexway_window(bits)
-}
-
-/// A `ThumbBarAddButtons` arrived from `wparam`'s window: remember it.
-pub(super) fn note_thumb_bar(wparam: WPARAM) {
-    let window = handle_bits(wparam.0 as u32);
-    with_thread(|state| state.badges.note_thumb_bar(window));
 }
 
 /// Queue `call` for Explorer, replacing the one still waiting for its window
@@ -112,7 +100,7 @@ fn forward(lane: &ForwardLane, call: TaskbandOutgoing) {
 
 /// The tray's own copy of the overlay icon an app sent as `value`, when it
 /// reads and is no larger than `LARGEST_OVERLAY` a side.
-fn checked_copy(value: u32) -> Option<TrayIconCopy> {
+pub(super) fn checked_copy(value: u32) -> Option<TrayIconCopy> {
     let mut info = ICONINFO::default();
     // SAFETY: the system checks the handle; the bitmaps it makes for the
     // answer are this process's and deleted below.

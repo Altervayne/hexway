@@ -3,8 +3,9 @@
 //! paced on a timer of its own, the asks that the apps send their badges
 //! again, the grace after one, and the asks made once the role is given
 //! back, so Explorer's taskbar is whole again: to the windows that added
-//! thumbnail buttons while Hexway held the role, and to those whose calls
-//! did not reach Explorer.
+//! thumbnail buttons or asked the taskbar about themselves while Hexway held
+//! the role, and to those whose calls did not reach Explorer. The thumbnail
+//! toolbars and the windows' marks go out with the book.
 
 // -- Std Imports --
 use std::sync::Arc;
@@ -17,11 +18,13 @@ use windows::Win32::UI::WindowsAndMessaging::{KillTimer, SendNotifyMessageW, Set
 use super::forwarder::Outgoing;
 use super::tray_facts::{SystemFacts, TrayIconCopy};
 use super::tray_thread::{TrayThread, with_thread};
-use super::value_probe::ValueProbe;
 use crate::platform::SystemEvent;
 use crate::platform::foreign::tracked_handles;
 use crate::platform::system_event::taskbar_button_created_message;
-use crate::tray::{BadgeBook, BadgePacer, BadgeRecord, PaceStep, ProcessStamp, Replay, ReplayPlan, TrayFacts};
+use crate::tray::{
+    BadgeBook, BadgePacer, BadgeRecord, PaceStep, ProcessStamp, Replay, ReplayPlan, ThumbBar, ThumbBars, TrayFacts, WindowMark,
+    WindowMarks,
+};
 
 /// The tray window's badge timers: the next hand-over, and the end of a
 /// re-ask's grace. The tray's own timers use the ids below these.
@@ -41,6 +44,10 @@ pub(crate) struct BadgeSnapshot {
     /// is sent again, not new.
     pub(crate) round: u32,
     pub(crate) records: Vec<BadgeRecord<Arc<TrayIconCopy>>>,
+    /// The thumbnail toolbars, and the windows asked off the taskbar or
+    /// marked fullscreen.
+    pub(crate) thumb_bars: Vec<ThumbBar<Arc<TrayIconCopy>>>,
+    pub(crate) marks: Vec<WindowMark>,
 }
 
 /// What the tray thread keeps for badges.
@@ -53,8 +60,8 @@ pub(super) struct BadgeDesk {
     pub(super) on: bool,
     /// The windows that added thumbnail buttons while the role was held.
     thumb_bar: Vec<isize>,
-    /// The copy progress trace, while the shell trace is on.
-    pub(super) probe: Option<ValueProbe>,
+    pub(super) thumbs: ThumbBars<Arc<TrayIconCopy>>,
+    pub(super) marks: WindowMarks,
 }
 
 impl BadgeDesk {
@@ -117,11 +124,15 @@ pub(super) fn pace_badges(step: PaceStep) {
 
 /// Hand the whole book to the UI and wake it; its refusals join the tray's.
 pub(super) fn publish_badges(state: &mut TrayThread) {
+    state.badges.thumbs.prune(&badge_owner);
+    state.badges.marks.prune(&badge_owner);
     let snapshot = BadgeSnapshot {
         role_epoch: state.shared.role_epoch,
         held: state.role.holds(),
         round: state.badges.book.round(),
         records: state.badges.book.records().to_vec(),
+        thumb_bars: state.badges.thumbs.bars().to_vec(),
+        marks: state.badges.marks.marks().to_vec(),
     };
     if let Ok(mut slot) = state.shared.badges.lock() {
         *slot = Some(snapshot);
@@ -162,12 +173,20 @@ pub(super) fn replay_badges(replay: Replay) {
     post_button_created(&tracked_handles());
 }
 
-/// Once the windows are gone: ask the windows that added thumbnail buttons,
-/// and those whose calls did not reach Explorer, to send them again, now to
-/// Explorer's taskbar. `dropped` is what the lane gave up undelivered.
+/// Once the windows are gone: ask the windows that added thumbnail buttons
+/// or asked the taskbar about themselves, and those whose calls did not
+/// reach Explorer, to send them again, now to Explorer's taskbar. `dropped`
+/// is what the lane gave up undelivered.
 pub(super) fn give_back_badges(state: &mut TrayThread, dropped: Vec<Outgoing>) {
     state.lane.badge_misses.note_lost(dropped);
     let mut windows = std::mem::take(&mut state.badges.thumb_bar);
+    for window in state.badges.thumbs.windows().into_iter().chain(state.badges.marks.windows()) {
+        if !windows.contains(&window) {
+            windows.push(window);
+        }
+    }
+    state.badges.thumbs.clear();
+    state.badges.marks.clear();
     if state.lane.badge_misses.incomplete() {
         for window in state.lane.badge_misses.take() {
             if !windows.contains(&window) {

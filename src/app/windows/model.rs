@@ -33,6 +33,8 @@ pub(in crate::app) struct WindowEntry {
     /// New and waiting for its app, briefly, so its button appears once and
     /// in its group rather than alone and then moving.
     pub(in crate::app) held: bool,
+    /// Its app asked the taskbar to leave it off.
+    pub(in crate::app) asked_off: bool,
 }
 
 impl WindowEntry {
@@ -44,9 +46,9 @@ impl WindowEntry {
         self.reading.window.bits()
     }
 
-    /// Listed on this desktop: not cloaked.
+    /// Listed on this desktop: not cloaked, and not asked off the taskbar.
     pub(in crate::app) fn is_listed(&self) -> bool {
-        !self.reading.cloaked
+        !self.reading.cloaked && !self.asked_off
     }
 }
 
@@ -139,6 +141,7 @@ impl WindowModel {
             calls: WindowCalls::default(),
             last_active: 0,
             held: true,
+            asked_off: false,
         });
         (true, Some(wanted))
     }

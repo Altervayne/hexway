@@ -2,7 +2,8 @@
 //! of the imagery worker, those on the device and those that never decode.
 //! A picture leaves the device once no overlay of the book shows it, newest
 //! or the one before it, and every one of a take's leaves when the role is
-//! given back. One that comes after its take ended is turned away; one the
+//! given back. A thumbnail toolbar's pictures leave once the book holds no
+//! toolbar of their change, and at give-back too. One that comes after its take ended is turned away; one the
 //! device could not take is asked for again with the next layout.
 
 // -- Crate Imports --
@@ -80,10 +81,28 @@ impl BadgeSide {
         on_device || self.refused.contains(&key) || self.asked.contains(&key)
     }
 
-    /// Whether `job` is an overlay picture no request is out for any more:
-    /// one of a take of the role since given back.
+    /// Whether `job` is an overlay or toolbar picture no request is out for
+    /// any more: one of a take of the role since given back, or of a toolbar
+    /// changed since.
     pub(super) fn turns_away(&self, job: &ImageryJob) -> bool {
-        matches!(job.work, ImageryWork::OverlayPicture { .. }) && !self.asked.contains(&job.key)
+        match job.work {
+            ImageryWork::OverlayPicture { .. } => !self.asked.contains(&job.key),
+            ImageryWork::ThumbPicture { .. } => !self.thumb_asked.contains(&job.key),
+            _ => false,
+        }
+    }
+
+    /// Let go of the toolbar pictures on `shelf` of a change no toolbar of
+    /// the book shows any more, and of any request still out for them.
+    fn let_go_of_old_toolbars(&mut self, shelf: &impl PictureShelf) {
+        let shown = |sequence: u64| self.book.thumb_bars.iter().any(|bar| bar.sequence == sequence);
+        let (kept, gone): (Vec<_>, Vec<_>) = self.thumb_held.iter().partition(|(_, sequence)| shown(*sequence));
+        self.thumb_held = kept;
+        let gone: Vec<u64> = gone.into_iter().map(|(key, _)| key).collect();
+        self.thumb_asked.retain(|key| !gone.contains(key));
+        if !gone.is_empty() {
+            shelf.drop_pictures(&gone);
+        }
     }
 
     /// Take `book` as the newest, and let go of the pictures on `shelf` that
@@ -98,14 +117,17 @@ impl BadgeSide {
         let (kept, gone): (Vec<_>, Vec<_>) = self.held.iter().partition(|(_, sequence)| shown(*sequence));
         self.held = kept;
         shelf.drop_pictures(&gone.into_iter().map(|(key, _)| key).collect::<Vec<_>>());
+        self.let_go_of_old_toolbars(shelf);
     }
 
-    /// The role was given back: every badge is forgotten, and `shelf` lets
-    /// go of every picture of the take and of its never decoding marks.
-    /// Returns whether any badge showed.
+    /// The role was given back: every badge, toolbar and window mark is
+    /// forgotten, and `shelf` lets go of every overlay picture of the take
+    /// and of its never decoding marks. Returns whether any of them showed.
     pub(super) fn give_back(&mut self, shelf: &impl PictureShelf) -> bool {
-        let had = !self.book.records.is_empty();
-        let held: Vec<u64> = self.held.drain(..).map(|(key, _)| key).collect();
+        let book = &self.book;
+        let had = !(book.records.is_empty() && book.thumb_bars.is_empty() && book.marks.is_empty());
+        self.thumb_asked.clear();
+        let held: Vec<u64> = self.held.drain(..).chain(self.thumb_held.drain(..)).map(|(key, _)| key).collect();
         shelf.drop_pictures(&held);
         shelf.forget_refusals(&std::mem::take(&mut self.refused));
         self.book = BadgeSnapshot::default();
@@ -152,15 +174,57 @@ mod tests {
             .map(|(window, sequence)| BadgeRecord {
                 window: *window,
                 process: ProcessStamp { id: 1, started: 1 },
-                overlay: sequence.map(|sequence| Overlay { picture: Arc::new(TrayIconCopy::for_test()), sequence, confirmed: 0 }),
+                overlay: sequence.map(|sequence| Overlay { picture: Arc::new(TrayIconCopy::for_test()), sequence, confirmed: 0, description: None }),
                 progress: None,
             })
             .collect();
-        BadgeSnapshot { role_epoch: 1, held: true, round: 0, records }
+        BadgeSnapshot { role_epoch: 1, held: true, round: 0, records, ..BadgeSnapshot::default() }
     }
 
     fn overlay_job(key: u64) -> ImageryJob {
         ImageryJob { key, work: ImageryWork::OverlayPicture { copy: Arc::new(TrayIconCopy::for_test()), pixels: 16, sequence: 1 } }
+    }
+
+    #[test]
+    fn giving_back_a_book_of_marks_or_toolbars_alone_lays_the_lists_out_again() {
+        let shelf = Shelf::default();
+        let stamp = crate::tray::ProcessStamp { id: 1, started: 1 };
+        let mark = crate::tray::WindowMark { window: 5, process: stamp, asked_off: true, fullscreen: false, asked: 1 };
+        let mut side = BadgeSide { book: BadgeSnapshot { marks: vec![mark], ..BadgeSnapshot::default() }, thumb_asked: vec![4], ..BadgeSide::default() };
+        assert!(side.give_back(&shelf), "an asked-off window comes back");
+        assert!(side.book.marks.is_empty() && side.thumb_asked.is_empty());
+        let bar = crate::tray::ThumbBar { window: 5, process: stamp, buttons: Vec::new(), strip: None, sequence: 1 };
+        side.book.thumb_bars.push(bar);
+        assert!(side.give_back(&shelf));
+        assert!(!side.give_back(&shelf), "nothing left");
+    }
+
+    /// A book whose one toolbar took the change `sequence`.
+    fn toolbar(sequence: u64) -> BadgeSnapshot {
+        let bar = crate::tray::ThumbBar { window: 5, process: ProcessStamp { id: 1, started: 1 }, buttons: Vec::new(), strip: None, sequence };
+        BadgeSnapshot { thumb_bars: vec![bar], ..BadgeSnapshot::default() }
+    }
+
+    fn thumb_job(key: u64) -> ImageryJob {
+        ImageryJob { key, work: ImageryWork::ThumbPicture { copy: Arc::new(TrayIconCopy::for_test()), pixels: 16 } }
+    }
+
+    #[test]
+    fn a_toolbar_s_pictures_leave_once_no_toolbar_shows_their_change_and_all_at_give_back() {
+        let shelf = Shelf::default();
+        let mut side = BadgeSide { book: toolbar(1), thumb_held: vec![(30, 1), (31, 1)], thumb_asked: vec![31], ..BadgeSide::default() };
+        side.take_book(toolbar(1), &shelf);
+        assert!(shelf.dropped.borrow().is_empty(), "the same change keeps its pictures");
+        assert!(!side.turns_away(&thumb_job(31)), "awaited");
+        side.thumb_held.push((40, 2));
+        side.take_book(toolbar(2), &shelf);
+        assert_eq!(*shelf.dropped.borrow(), [30, 31], "the old change's pictures leave");
+        assert_eq!(side.thumb_held, [(40, 2)]);
+        assert!(side.thumb_asked.is_empty() && side.turns_away(&thumb_job(31)), "a late one is turned away");
+        side.give_back(&shelf);
+        assert_eq!(*shelf.dropped.borrow(), [30, 31, 40], "every one at give-back");
+        assert!(side.thumb_held.is_empty());
+        assert!(!side.turns_away(&ImageryJob { key: 9, work: ImageryWork::Art { bytes: Arc::from(vec![0u8]), pixels: 16 } }), "not a badge's");
     }
 
     #[test]
@@ -232,7 +296,7 @@ mod tests {
             asked: vec![20],
             refused: vec![21],
             held: vec![(10, 9), (11, 5)],
-            calls: Default::default(),
+            ..BadgeSide::default()
         };
         assert!(!side.turns_away(&overlay_job(20)), "awaited");
         assert!(side.give_back(&shelf), "a badge showed");

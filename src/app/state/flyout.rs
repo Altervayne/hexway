@@ -211,6 +211,7 @@ impl AppState {
             return;
         }
         self.flyout.visible = false;
+        self.drop_hover_card();
         self.flyout.thumbnails.clear();
         self.end_preview_motion();
         for step in flyout_close_steps(give_focus_back) {

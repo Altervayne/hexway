@@ -11,22 +11,22 @@
 // Submodules.
 mod badge_events;
 mod callbacks;
-mod description_probe;
 mod forwarder;
 mod promoted_read;
+mod shared_section;
 mod shell_trace;
 mod shell_trays;
 mod taskband;
 mod taskband_forward;
+mod taskband_payloads;
 mod trace_lines;
 mod tray_events;
 mod tray_facts;
 mod tray_thread;
 mod tray_window;
-mod value_probe;
 
 pub(crate) use badge_events::BadgeSnapshot;
-pub(crate) use callbacks::deliver_tray_gesture;
+pub(crate) use callbacks::{deliver_tray_gesture, press_thumb_button};
 
 /// The tray's two threads: the one that owns Hexway's tray window, and the
 /// one that passes its traffic on to Explorer's. Neither may ever give the

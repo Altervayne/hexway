@@ -31,7 +31,6 @@ use super::shell_trays::{ExplorerTray, broadcast_taskbar_created, look};
 use super::tray_events::{arm_missed_icon, follow_explorer_reorders, foreground_changed, pace, perform, publish};
 use super::tray_facts::{SystemFacts, TrayIconCopy};
 use super::tray_window::{TrayWindows, create_tray_windows, destroy_tray_windows, lower_tray_window, remove_taskband_property};
-use super::value_probe::start_value_probe;
 use crate::platform::WorkerPoster;
 use crate::tray::{
     BadgeBook, DRAIN_WAIT, ForwardQueue, PaceStep, PublishPacer, PromotedEntry, REQUEST_WAIT, RefusalTally, RoleHold, Routing,
@@ -130,7 +129,6 @@ pub(super) fn run_tray_thread(
     });
     perform(taken.unwrap_or_default());
     follow_explorer_reorders();
-    with_thread(|state| state.badges.probe = start_value_probe());
     pump();
     let Some(state) = TRAY_THREAD.with(|cell| cell.borrow_mut().take()) else {
         return;
@@ -167,7 +165,6 @@ fn let_go(mut state: TrayThread) {
             let _ = UnhookWinEvent(state.reorder_hook);
         }
     }
-    state.badges.probe = None;
     lower_tray_window(state.windows);
     remove_taskband_property(state.windows);
     state.lane.with_queue(ForwardQueue::close);

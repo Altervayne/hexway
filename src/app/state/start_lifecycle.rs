@@ -135,6 +135,7 @@ impl AppState {
             .resize(physical_size(placement), dpi)
             .and_then(|()| instance.shadow_surface.resize(physical_size(shadow), dpi));
         instance.dpi = dpi;
+        self.show_start_badges();
         if let Err(error) = resized {
             self.note_render_failure("Start surface resize failed", &error);
             self.hide_start_now();

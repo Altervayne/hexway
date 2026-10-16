@@ -1,9 +1,11 @@
 //! What shell32's taskbar list sends the window named by the topmost tray's
 //! `TaskbandHWND` property: each call an app makes on `ITaskbarList3` arrives
-//! as a sent `WM_USER + n` message with the app's window in `wParam`. Only
+//! as a sent `WM_USER + n` message with the app's window in `wParam`. Here
 //! the overlay icon and the two progress calls are decoded; the overlay's
-//! description, the thumbnail toolbar and every other number decode to
-//! nothing. Progress arrives already scaled by shell32 to 0..=65535.
+//! description and the thumbnail toolbar carry a shared section, read by the
+//! tray inside the call (`section`, `thumb_bar`), and every other number
+//! decodes to nothing. Progress arrives already scaled by shell32 to
+//! 0..=65535.
 
 // -- Crate Imports --
 use super::admission::Refusal;
@@ -14,12 +16,16 @@ const WM_USER: u32 = 0x0400;
 pub(crate) const PROGRESS_VALUE_MESSAGE: u32 = WM_USER + 64;
 /// `SetProgressState`: `lParam` is a `TBPF_` flag.
 pub(crate) const PROGRESS_STATE_MESSAGE: u32 = WM_USER + 65;
-/// `ThumbBarAddButtons`: never decoded; only its sender is noted.
+/// `ThumbBarAddButtons` and `ThumbBarUpdateButtons`: `lParam` is a
+/// section holding the buttons.
 pub(crate) const THUMB_BAR_ADD_MESSAGE: u32 = WM_USER + 76;
+pub(crate) const THUMB_BAR_UPDATE_MESSAGE: u32 = WM_USER + 77;
+/// `ThumbBarSetImageList`: `lParam` is a section holding the image list.
+pub(crate) const THUMB_BAR_IMAGES_MESSAGE: u32 = WM_USER + 78;
 /// `SetOverlayIcon`'s icon: `lParam` is the `HICON`, zero to clear.
 pub(crate) const OVERLAY_MESSAGE: u32 = WM_USER + 79;
 /// `SetOverlayIcon`'s description: `lParam` is a shell32 section handle,
-/// valid only during the call. Never decoded.
+/// valid only during the call, or zero for none.
 pub(crate) const OVERLAY_DESCRIPTION_MESSAGE: u32 = WM_USER + 85;
 
 /// A progress that shows: the `TBPF_` flags other than none.

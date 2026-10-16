@@ -11,6 +11,7 @@ use crate::render::{
     Color, Error as RenderError, Fill, LogicalRect, RenderContext, TextAlignment, TextStyle,
 };
 use crate::ui::glyphs::glyph_set;
+use crate::ui::start::tile_badges::face_box;
 use crate::ui::start::tiles::{tile_line, tile_problem};
 use crate::ui::start::{Start, Target};
 
@@ -22,6 +23,13 @@ pub(super) fn square(tile: LogicalRect, x: f32, y: f32, size: f32) -> LogicalRec
         right: tile.left + x + size,
         bottom: tile.top + y + size,
     }
+}
+
+/// The icon box of a tile of `size` in `tile`, where its badges' corner
+/// sits too.
+fn face_square(tile: LogicalRect, size: TileSize) -> LogicalRect {
+    let (x, y, side) = face_box(size);
+    square(tile, x, y, side)
 }
 
 /// A text line at `(x, y)` in `tile`, `width` wide and `height` tall.
@@ -73,7 +81,7 @@ impl Start {
             context.outline_shape(&shape, frame)?;
         }
         if let StartItem::Tile(tile) = item {
-            self.draw_running_plate(context, palette, tile, &shape)?;
+            self.draw_running_plate(context, palette, tile, &shape, bounds)?;
         }
         match item {
             StartItem::Tile(tile) => self.draw_tile(context, palette, tile, bounds)?,
@@ -118,13 +126,7 @@ impl Start {
         match tile.size {
             _ if filled => {}
             TileSize::Small => {
-                self.draw_face(
-                    context,
-                    palette,
-                    tile,
-                    square(bounds, 8.0, 8.0, 24.0),
-                    alpha,
-                )?;
+                self.draw_face(context, palette, tile, face_square(bounds, tile.size), alpha)?;
             }
             TileSize::Medium if problem.is_some() => {
                 self.draw_face(
@@ -145,23 +147,11 @@ impl Start {
                 )?;
             }
             TileSize::Medium => {
-                self.draw_face(
-                    context,
-                    palette,
-                    tile,
-                    square(bounds, 28.0, 16.0, 32.0),
-                    alpha,
-                )?;
+                self.draw_face(context, palette, tile, face_square(bounds, tile.size), alpha)?;
                 caption(context, label, line(bounds, 6.0, 58.0, 76.0, 16.0))?;
             }
             TileSize::Wide => {
-                self.draw_face(
-                    context,
-                    palette,
-                    tile,
-                    square(bounds, 16.0, 16.0, 32.0),
-                    alpha,
-                )?;
+                self.draw_face(context, palette, tile, face_square(bounds, tile.size), alpha)?;
                 context.draw_text(
                     label,
                     TextStyle::BodyStrong,
@@ -171,13 +161,7 @@ impl Start {
                 )?;
             }
             TileSize::Large => {
-                self.draw_face(
-                    context,
-                    palette,
-                    tile,
-                    square(bounds, 16.0, 16.0, 24.0),
-                    alpha,
-                )?;
+                self.draw_face(context, palette, tile, face_square(bounds, tile.size), alpha)?;
                 context.draw_text(
                     label,
                     TextStyle::BodyStrong,

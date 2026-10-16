@@ -137,7 +137,7 @@ impl Drop for WindowWatch {
 // #############
 
 /// The registered shell hook message id, or zero when registration failed.
-fn shell_hook_message() -> u32 {
+pub(in crate::platform) fn shell_hook_message() -> u32 {
     static SHELL_HOOK_MESSAGE: OnceLock<u32> = OnceLock::new();
     // SAFETY: registers (or looks up) a named message; the string is static.
     *SHELL_HOOK_MESSAGE.get_or_init(|| unsafe { RegisterWindowMessageW(w!("SHELLHOOK")) })

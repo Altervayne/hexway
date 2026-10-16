@@ -7,9 +7,11 @@
 //! answering where an icon is, what a click on an icon sends its app, where
 //! each icon shows and where a dragged one lands, how a dark glyph is
 //! re-inked, and when Hexway shows an app's balloon itself. Beside the icons,
-//! the badge book: the overlay icons and progress apps set on their windows
-//! through the taskbar list, when the bar is handed it, and when the apps
-//! are asked to send them again. Every byte from
+//! the badge book: the overlay icons, their descriptions and progress apps
+//! set on their windows through the taskbar list, when the bar is handed it,
+//! and when the apps are asked to send them again; the thumbnail toolbars
+//! apps add under their previews; and the windows apps ask to leave off the
+//! taskbar or to treat as fullscreen. Every byte from
 //! another process is untrusted: a size, a code, a string or a handle that
 //! is not what the layout allows refuses the whole message, never panics and
 //! never reads past what arrived. Strings come out as `ShownText`. Which
@@ -24,6 +26,7 @@ mod appbar_exchange;
 mod badge_message;
 mod badge_pacing;
 mod badge_replay;
+mod badge_rounds;
 mod badges;
 mod banners;
 mod clicks;
@@ -41,9 +44,13 @@ mod rect_answer;
 mod rect_request;
 mod reink;
 mod role;
+mod section;
 #[cfg(test)]
 mod tests;
 mod text;
+mod thumb_bar;
+mod thumb_bars;
+mod window_marks;
 mod wire;
 
 pub(crate) use admission::{Refusal, RefusalTally};
@@ -51,11 +58,11 @@ pub(crate) use appbar_copy::{APPBAR_COPY_SIZE, APPBAR_DATA_SIZE, AppbarData, App
 pub(crate) use appbar_exchange::{ExchangeHands, exchange};
 pub(crate) use badge_message::{
     BadgeMessage, OVERLAY_DESCRIPTION_MESSAGE, OVERLAY_MESSAGE, PROGRESS_STATE_MESSAGE, PROGRESS_VALUE_MESSAGE, ProgressState,
-    THUMB_BAR_ADD_MESSAGE, decode_badge_message,
+    THUMB_BAR_ADD_MESSAGE, THUMB_BAR_IMAGES_MESSAGE, THUMB_BAR_UPDATE_MESSAGE, decode_badge_message,
 };
 pub(crate) use badge_pacing::BadgePacer;
 pub(crate) use badge_replay::{Replay, ReplayPlan};
-pub(crate) use badges::{BadgeBook, BadgeRecord, Progress, REPLAY_GRACE};
+pub(crate) use badges::{BadgeBook, BadgeChange, BadgeRecord, Progress, REPLAY_GRACE};
 pub(crate) use banners::{BalloonFate, BannerStack, balloon_fate, balloon_unread};
 pub(crate) use clicks::{CallbackPost, TrayGesture, callback_posts};
 pub(crate) use drag::{DragGround, DropAim, ScreenBox, aim, drop_move, lifts, marker_slot};
@@ -70,14 +77,22 @@ pub(crate) use promoted::{PromotedEntry, windows_promotes};
 pub(crate) use rect_answer::RectBook;
 pub(crate) use reink::{relative_luminance, reinked, wants_reink};
 pub(crate) use role::{FIRST_RECHECK, RoleAction, RoleHold, SECOND_RECHECK, TrayLook};
+pub(crate) use section::{description_of, section_data};
 pub(crate) use text::SenderPath;
+pub(crate) use thumb_bar::{ButtonCall, ImageStrip, decode_buttons, decode_image_list};
+pub(crate) use thumb_bars::{
+    BUTTON_DISABLED, BUTTON_DISMISSES, BUTTON_HIDDEN, BUTTON_NO_PLATE, BUTTON_SHOWS_ONLY, ThumbBar, ThumbBars, ThumbButton,
+};
+pub(crate) use window_marks::{FULLSCREEN_MARK_MESSAGE, MarkRequest, WindowMark, WindowMarks, fullscreen_request, tab_request};
 pub(crate) use wire::{PayloadKind, payload_kind};
 #[cfg(test)]
 pub(crate) use {
     admission::admit,
     appbar_copy::{appbar_copy, rect_read_back},
     appbar_exchange::Exchanged,
-    badges::{BadgeChange, MOST_BADGES, MOST_BADGES_PER_PROCESS, Overlay},
+    badges::{MOST_BADGES, MOST_BADGES_PER_PROCESS, Overlay},
+    thumb_bars::MOST_THUMB_BARS,
+    window_marks::MOST_MARKED,
     forward::{Pushed, routing},
     icon_message::{IconMessage, TrayCommand, decode_icon_message},
     rect_request::{RectPart, decode_rect_request, rect_reply},

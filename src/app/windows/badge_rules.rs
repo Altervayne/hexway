@@ -13,7 +13,7 @@ use std::cmp::Reverse;
 
 // -- Crate Imports --
 use super::model::WindowEntry;
-use crate::tray::{BadgeRecord, Progress, ProgressState};
+use crate::tray::{BadgeRecord, ProcessStamp, Progress, ProgressState};
 
 /// Whether `record` is the badge of the window with handle `bits`, owned by
 /// `process_id` that started at `started` (zero when unknown).
@@ -26,6 +26,13 @@ fn same_window<P>(record: &BadgeRecord<P>, bits: isize, process_id: u32, started
 pub(in crate::app) fn badge_of<'a, P>(entry: &WindowEntry, records: &'a [BadgeRecord<P>]) -> Option<&'a BadgeRecord<P>> {
     let window = entry.window();
     records.iter().find(|record| same_window(record, window.bits(), window.process_id(), entry.process.start_time))
+}
+
+/// Whether the window `window` of the process `process` is `entry`, by the
+/// rule a badge record belongs to a window.
+pub(in crate::app) fn is_entry(entry: &WindowEntry, window: isize, process: ProcessStamp) -> bool {
+    let named = BadgeRecord::<()> { window, process, overlay: None, progress: None };
+    badge_of(entry, std::slice::from_ref(&named)).is_some()
 }
 
 /// The record whose overlay a slot of `records` shows: the newest set.
@@ -73,7 +80,7 @@ mod tests {
     }
 
     fn with_overlay(picture: u32, sequence: u64) -> BadgeRecord<u32> {
-        BadgeRecord { overlay: Some(Overlay { picture, sequence, confirmed: 0 }), ..record(1, 1, 1) }
+        BadgeRecord { overlay: Some(Overlay { picture, sequence, confirmed: 0, description: None }), ..record(1, 1, 1) }
     }
 
     fn with_progress(state: ProgressState, value: Option<u16>, sequence: u64) -> BadgeRecord<u32> {
@@ -98,6 +105,7 @@ mod tests {
             calls: Default::default(),
             last_active: 0,
             held: false,
+            asked_off: false,
         }
     }
 

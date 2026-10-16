@@ -9,7 +9,7 @@
 //! holds the focus.
 
 // -- Crate Imports --
-use super::flyout::{FlyoutKind, MARGIN, WindowFlyout};
+use super::flyout::{CLOSE_SIDE, FlyoutKind, MARGIN, WindowFlyout};
 use super::rows::{FlyoutRow, ROW};
 use crate::config::BarStyle;
 use crate::render::theme::Palette;
@@ -25,6 +25,17 @@ impl WindowFlyout {
         match self.style {
             BarStyle::Premium => GlyphFinish::Round,
             BarStyle::Console => GlyphFinish::Square,
+        }
+    }
+
+    /// The close button of a window row's box.
+    pub(super) fn close_box(row: LogicalRect) -> LogicalRect {
+        let middle = (row.top + row.bottom) / 2.0;
+        LogicalRect {
+            left: row.right - 6.0 - CLOSE_SIDE,
+            top: middle - CLOSE_SIDE / 2.0,
+            right: row.right - 6.0,
+            bottom: middle + CLOSE_SIDE / 2.0,
         }
     }
 

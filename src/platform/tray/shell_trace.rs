@@ -87,17 +87,6 @@ pub(super) fn trace_tray_copy(window: TraceWindow, message: u32, wparam: WPARAM,
     write_admitted(&mut state, || known_kind_line(window, copy.kind));
 }
 
-/// Write the line `line` makes, under the same limiter, while the trace is
-/// on; nothing is read to make it otherwise.
-pub(super) fn trace_line(line: impl FnOnce() -> String) {
-    if !shell_trace_enabled() {
-        return;
-    }
-    if let Some(mut state) = trace_state() {
-        write_admitted(&mut state, line);
-    }
-}
-
 fn write_message(window: TraceWindow, message: u32, wparam: WPARAM, lparam: LPARAM, copy: Option<&CopyHeader>) {
     let Some(mut state) = trace_state() else {
         return;

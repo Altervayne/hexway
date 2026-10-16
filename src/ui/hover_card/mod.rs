@@ -47,6 +47,9 @@ pub enum CardTarget {
     /// A pinned app with no window, by its button's key, where the bar
     /// draws no titles: its name.
     PinnedApp(u64),
+    /// A toolbar button under a window's preview, by the window and the
+    /// button's id: the app's words for it.
+    ThumbButton { window: u64, id: u32 },
 }
 
 /// What a card says: a title for a Hexway card, none for a tip.

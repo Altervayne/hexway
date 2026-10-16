@@ -90,7 +90,7 @@ mod worker_wakeup;
 // Re-exported safe boundary API: the layers above touch these, never windows-rs.
 pub use appbar::{AppbarReservation, hold_appbar_reasserts, reserve_appbar_space};
 pub use appbar_autohide::PopOutRefusal;
-pub use fullscreen::follow_fullscreen;
+pub use fullscreen::{follow_fullscreen, set_marked_fullscreen};
 pub use window_region::{cursor_position, mouse_button_held};
 pub use clipboard::{copy_text, paste_text};
 pub use drop_target::{DragHover, DropTargetRegistration, take_drag_hover};
@@ -159,7 +159,7 @@ pub use taskbar::{hide_windows_taskbars, machine_guid, own_process, process_runs
 pub use taskbar::{taskbar_badges_shown, taskbar_state, windows_build, windows_taskbar_depths, windows_taskbar_edges, windows_taskbar_hidden, windows_taskbar_process};
 pub use win_key::{start as start_win_key_hook, set_config as set_win_key_config};
 pub use time_zone::WindowsZones;
-pub(crate) use tray::{BadgeSnapshot, TrayHost, TrayIconCopy, TrayOrder, TraySnapshot, deliver_tray_gesture};
+pub(crate) use tray::{BadgeSnapshot, TrayHost, TrayIconCopy, TrayOrder, TraySnapshot, deliver_tray_gesture, press_thumb_button};
 pub(crate) use tray::{TRAY_THREAD_NAMES, resolved_program};
 pub use window::{PhysicalSize, TimerId, Window, WindowHandle, enable_per_monitor_dpi_awareness};
 pub use window_commands::SystemCommand;

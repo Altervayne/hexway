@@ -110,6 +110,7 @@ impl CallSteps for AppState {
     }
 
     fn show_lists(&mut self) {
+        self.follow_window_marks();
         self.show_window_lists();
     }
 

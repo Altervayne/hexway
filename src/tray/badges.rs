@@ -23,6 +23,7 @@
 use super::admission::{Refusal, RefusalTally};
 use super::badge_message::{BadgeMessage, ProgressState};
 use super::identity::ProcessStamp;
+use crate::ui::copy::ShownText;
 
 /// The most badge records one process may hold, and the book in all.
 pub(crate) const MOST_BADGES_PER_PROCESS: usize = 32;
@@ -37,6 +38,8 @@ pub(crate) struct Overlay<P> {
     pub(crate) sequence: u64,
     /// The re-ask round it was last sent in.
     pub(crate) confirmed: u32,
+    /// The app's words for it, sent right after it; none until then.
+    pub(crate) description: Option<ShownText>,
 }
 
 /// A progress as the book holds it: the raw value, 0..=65535.
@@ -58,7 +61,7 @@ pub(crate) struct BadgeRecord<P> {
 }
 
 impl<P> BadgeRecord<P> {
-    fn is_empty(&self) -> bool {
+    pub(super) fn is_empty(&self) -> bool {
         self.overlay.is_none() && self.progress.is_none()
     }
 }
@@ -80,11 +83,11 @@ impl BadgeChange {
 
 /// Every window's badges, in the order they first came.
 pub(crate) struct BadgeBook<P> {
-    records: Vec<BadgeRecord<P>>,
+    pub(super) records: Vec<BadgeRecord<P>>,
     sequence: u64,
     /// The re-ask round, and when its grace ends.
-    epoch: u32,
-    grace_until: Option<u64>,
+    pub(super) epoch: u32,
+    pub(super) grace_until: Option<u64>,
     tally: RefusalTally,
     change: Option<BadgeChange>,
 }
@@ -151,55 +154,6 @@ impl<P: Clone> BadgeBook<P> {
         pruned
     }
 
-    /// The apps are asked to send their badges again at `now`: a new round
-    /// begins, its grace ending `REPLAY_GRACE` later. A round begun while
-    /// another's grace runs replaces it.
-    pub(crate) fn begin_replay(&mut self, now: u64) -> u64 {
-        self.begin_round();
-        self.grace_until = Some(now + REPLAY_GRACE);
-        REPLAY_GRACE
-    }
-
-    /// A new round of asks begins, with no grace: the book goes out again so
-    /// the bar knows what comes next is sent again.
-    pub(crate) fn begin_round(&mut self) {
-        self.epoch = self.epoch.wrapping_add(1);
-        self.mark(BadgeChange::default());
-    }
-
-    /// The round of asks the book is in.
-    pub(crate) fn round(&self) -> u32 {
-        self.epoch
-    }
-
-    /// The grace may have ended at `now`: every part not sent again in the
-    /// round goes. Returns the time still left when it has not ended; the
-    /// timer that asks can come early.
-    pub(crate) fn end_replay(&mut self, now: u64) -> Option<u64> {
-        let until = self.grace_until?;
-        if now < until {
-            return Some(until - now);
-        }
-        self.grace_until = None;
-        let epoch = self.epoch;
-        let (mut overlay_gone, mut progress_gone) = (false, false);
-        for record in &mut self.records {
-            if record.overlay.as_ref().is_some_and(|overlay| overlay.confirmed != epoch) {
-                record.overlay = None;
-                overlay_gone = true;
-            }
-            if record.progress.is_some_and(|progress| progress.confirmed != epoch) {
-                record.progress = None;
-                progress_gone = true;
-            }
-        }
-        self.records.retain(|record| !record.is_empty());
-        if overlay_gone || progress_gone {
-            self.mark(BadgeChange { born: false, overlay: overlay_gone });
-        }
-        None
-    }
-
     fn take_message(
         &mut self,
         message: BadgeMessage,
@@ -256,7 +210,7 @@ impl<P: Clone> BadgeBook<P> {
         let changed = match part {
             Part::Overlay(picture) => {
                 let had = record.overlay.is_some();
-                record.overlay = picture.map(|picture| Overlay { picture, sequence: next, confirmed: epoch });
+                record.overlay = picture.map(|picture| Overlay { picture, sequence: next, confirmed: epoch, description: None });
                 (had || record.overlay.is_some()).then_some(true)
             }
             Part::State(None) => record.progress.take().map(|_| false),
@@ -282,7 +236,7 @@ impl<P: Clone> BadgeBook<P> {
         }
     }
 
-    fn mark(&mut self, change: BadgeChange) {
+    pub(super) fn mark(&mut self, change: BadgeChange) {
         self.change = Some(self.change.map_or(change, |held| held.with(change)));
     }
 }

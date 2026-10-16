@@ -11,7 +11,8 @@
 use std::time::Instant;
 
 // -- Crate Imports --
-use super::cards::{CardLayout, cards_panel, close_of};
+use super::card_toolbar::ToolbarPointer;
+use super::cards::{CardLayout, CardRows, cards_panel, close_of};
 use super::flyout_fit::FittedText;
 use super::preview_mode::FlyoutMode;
 use super::rows::{FlyoutRow, ROW, panel_height, row_boxes, scrolling_rows};
@@ -83,10 +84,11 @@ pub struct WindowFlyout {
     pub(super) confirm: Option<RowConfirm>,
     pub(super) style: BarStyle,
     pub(super) press: Option<Press>,
-    /// Its windows show as cards, so laid out; their title rows grown once
-    /// a card showed progress, until the surface closes.
+    /// Its windows show as cards, so laid out; the rows they add once a card
+    /// needed them, until the surface closes; the pointer on their toolbars.
     pub(super) cards: Option<CardLayout>,
-    pub(super) grown: bool,
+    pub(super) grown: CardRows,
+    pub(super) toolbar: ToolbarPointer,
     /// A preview, or held with the focus.
     pub(super) mode: FlyoutMode,
     /// The slot whose windows a picker shows, when it is not the button it
@@ -125,7 +127,8 @@ impl WindowFlyout {
             style,
             press: None,
             cards: None,
-            grown: false,
+            grown: CardRows::default(),
+            toolbar: ToolbarPointer::default(),
             mode: FlyoutMode::Held,
             slot: None,
             sources: Vec::new(),
@@ -144,7 +147,7 @@ impl WindowFlyout {
             })
             .or_else(|| flyout.next_selectable(0, 1));
         flyout.reveal_selected();
-        flyout.grown = flyout.shows_progress();
+        flyout.grown = flyout.card_rows();
         flyout
     }
 
@@ -198,7 +201,8 @@ impl WindowFlyout {
             .min(scrolling_rows(&self.rows).saturating_sub(1));
         self.keep_card_limit();
         self.reveal_selected();
-        self.grown |= self.shows_progress();
+        self.grown = self.grown.with(self.card_rows());
+        self.keep_toolbar_pointer();
     }
 
     /// The window's size: the panel and its shadow margin.
@@ -264,17 +268,6 @@ impl WindowFlyout {
             )
         })
         .collect()
-    }
-
-    /// The close button of a window row's box.
-    pub(super) fn close_box(row: LogicalRect) -> LogicalRect {
-        let middle = (row.top + row.bottom) / 2.0;
-        LogicalRect {
-            left: row.right - 6.0 - CLOSE_SIDE,
-            top: middle - CLOSE_SIDE / 2.0,
-            right: row.right - 6.0,
-            bottom: middle + CLOSE_SIDE / 2.0,
-        }
     }
 
     pub(super) fn hit(&self, position: LogicalPoint) -> Option<(usize, bool)> {

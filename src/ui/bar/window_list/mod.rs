@@ -31,8 +31,8 @@ use crate::ui::bar::hives::HiveFace;
 use crate::ui::start::{IconOf, TileGlyph};
 
 pub use badges::{BadgeLook, OverlayShown, SlotBadge, overlay_picture_key};
-pub(in crate::ui) use badge_draw::{draw_overlay, overlay_opacity};
-pub(in crate::ui) use badges::{button_lane, corner_rect, member_lane, wide_lane};
+pub(in crate::ui) use badge_draw::{LaneLook, draw_lane, draw_overlay, overlay_opacity};
+pub(in crate::ui) use badges::{LaneTrack, button_lane, corner_rect, member_lane, wide_lane};
 pub(super) use button::{ButtonContent, draw_window_button, slot_call};
 pub use call_plates::{CallKind, CallShown};
 pub(in crate::ui) use call_plates::{CallPlate, call_plate, draw_call_plate, worst_call};

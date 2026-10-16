@@ -45,10 +45,13 @@ pub(crate) enum Refusal {
     /// An overlay icon that cannot be read or is larger than allowed: taken
     /// as a clear.
     Overlay,
+    /// A shared section that does not map, or whose contents run past its
+    /// region or the layout's bounds.
+    Section,
 }
 
 impl Refusal {
-    const ALL: [Refusal; 15] = [
+    const ALL: [Refusal; 16] = [
         Refusal::Size,
         Refusal::Signature,
         Refusal::Command,
@@ -64,6 +67,7 @@ impl Refusal {
         Refusal::Progress,
         Refusal::BadgeWindow,
         Refusal::Overlay,
+        Refusal::Section,
     ];
 
     /// The reason as the error stream names it.
@@ -84,6 +88,7 @@ impl Refusal {
             Refusal::Progress => "progress",
             Refusal::BadgeWindow => "badge window",
             Refusal::Overlay => "overlay icon",
+            Refusal::Section => "section",
         }
     }
 

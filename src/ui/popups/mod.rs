@@ -11,6 +11,7 @@ mod badge_budget_tests;
 mod badge_rows;
 mod card_miniature;
 mod card_draw;
+mod card_toolbar;
 mod cards;
 #[cfg(test)]
 mod copy_budget_tests;
@@ -36,6 +37,7 @@ mod volume_chip;
 mod watch_budget_tests;
 
 pub use card_miniature::{CardMiniature, CardZone};
+pub use card_toolbar::{ThumbButtonShown, ThumbPicture, WindowCard, thumb_image_key, thumb_picture_key};
 pub use cards::CardLayout;
 pub use placement_outlines::OutlinePainter;
 pub use flyout::{FlyoutKind, WindowFlyout};

@@ -66,7 +66,9 @@ windows = { version = "0.62", features = [
     # `CloseClipboard`, to copy an answer and paste into search.
     "Win32_System_DataExchange",
     # `GlobalAlloc`, `GlobalLock` and `GlobalUnlock`: clipboard text lives in a
-    # global memory block.
+    # global memory block. Also `MapViewOfFile`, `VirtualQuery` and
+    # `UnmapViewOfFile`: the sections shell32 hands the tray for an overlay's
+    # words and a thumbnail toolbar, read inside the call.
     "Win32_System_Memory",
     # -- The window list --
     # `DwmGetWindowAttribute`: `DWMWA_CLOAKED` keeps windows on other virtual

@@ -31,8 +31,8 @@ pub use bar::{
 };
 pub use popups::{
     CardLayout, FlyoutChoice, FlyoutKey, FlyoutKind, FlyoutOutcome, FlyoutPointer, FlyoutRow,
-    MenuAction, OutlinePainter, VOLUME_CHIP_SIZE, VolumeChipContent, VolumeChipPainter, VolumeChipView,
-    WindowFlyout,
+    MenuAction, OutlinePainter, ThumbButtonShown, ThumbPicture, VOLUME_CHIP_SIZE, VolumeChipContent, VolumeChipPainter,
+    VolumeChipView, WindowCard, WindowFlyout, thumb_image_key, thumb_picture_key,
 };
 pub use run_chip::{
     LineOffer, RoutineProgress, RunChip, RunChipAction, RunChipMode, RunChipView, StationState,

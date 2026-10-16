@@ -56,6 +56,7 @@ impl AppState {
                 hung: entry.reading.flags.hung,
                 closable: !self.windows.refused.contains(&entry.window()),
                 badge: self.surface_badge(self.window_badge(entry.bits())),
+                card: self.window_card(entry.bits()),
             })
             .collect();
         if self.can_launch_again(slot) {

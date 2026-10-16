@@ -11,6 +11,8 @@
 mod badge_pictures;
 mod badge_view;
 mod call_view;
+mod start_badges;
+mod thumb_view;
 mod tray_badges;
 mod tray_balloons;
 mod tray_blink;

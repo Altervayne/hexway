@@ -44,4 +44,4 @@ pub use window_stacking::{
 };
 pub use window_identity::{WindowIdentity, window_identity};
 pub use window_watch::WindowWatch;
-pub(super) use window_watch::{is_shell_hook, receive_shell_hook};
+pub(super) use window_watch::{is_shell_hook, receive_shell_hook, shell_hook_message};

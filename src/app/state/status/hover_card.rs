@@ -1,8 +1,9 @@
 //! The hover card on the UI thread: one never-activated, click-through
 //! window shared by every element that carries a card (the clock, the
 //! status cluster, the Notifications element, Hexway's indicators, the
-//! tray's icons). The pointer's moves over a bar, and over the tray's open
-//! face, feed the card's timing; a press, Start, a menu, a drag or any other
+//! tray's icons, the toolbar buttons under a preview). The pointer's moves
+//! over a bar, over the tray's open face and over a preview feed the card's
+//! timing; a press, Start, a menu, a drag or any other
 //! status panel sends it away. It stands 8 DIP off the bar, or off a face's
 //! cell over the face's other cells, centred on its element, held inside the
 //! work area, on the element's screen at that screen's DPI. A card whose
@@ -102,11 +103,25 @@ impl AppState {
         self.apply_card_step(step);
     }
 
+    /// The pointer moved over, left or pressed on the window list's preview:
+    /// a toolbar button's words follow, over the card's other parts.
+    pub(in crate::app::state) fn follow_toolbar_card(&mut self, pressed: bool) {
+        let preview = self.flyout.handle;
+        let hovered = self.flyout.flyout.as_ref().and_then(|flyout| flyout.hovered_toolbar_button());
+        let over = hovered.map(|(_, window, id)| (preview, CardTarget::ThumbButton { window, id }));
+        let step = if pressed || over.is_some_and(|owner| self.card_busy(Some(owner))) {
+            self.status.card.timing.cancel()
+        } else {
+            let now = self.status.card.now();
+            self.status.card.timing.hover(over, now)
+        };
+        self.apply_card_step(step);
+    }
+
     /// The card's timer fired.
     pub(in crate::app::state) fn on_hover_card_timer(&mut self) {
         let now = self.status.card.now();
-        let on_face = self.status.card.timing.current().is_some_and(|owner| self.on_face(owner));
-        let busy = self.card_blockers().block(on_face);
+        let busy = self.card_busy(self.status.card.timing.current());
         let step = self.status.card.timing.timer(now, busy);
         self.apply_card_step(step);
     }
@@ -138,6 +153,10 @@ impl AppState {
     fn card_content(&self, (bar, target): CardOwner) -> Option<CardContent> {
         if self.on_face((bar, target)) {
             return self.tray_card_content(target);
+        }
+        if let (true, CardTarget::ThumbButton { window, id }) = (self.on_preview((bar, target)), target) {
+            let tip = self.flyout.flyout.as_ref()?.toolbar_tip(window, id)?;
+            return Some(CardContent { title: None, lines: vec![tip] });
         }
         if target != CardTarget::Clock {
             let instance = self.bars.iter().find(|instance| instance.handle == bar);
