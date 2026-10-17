@@ -1,5 +1,6 @@
-//! The content of a page, laid out: the save-refusal band, the title, each
-//! group's header and card, and each row in it. On the Screens page, a band
+//! The content of a page, laid out: the save-refusal band, each group's
+//! header and card, the one line a waiting group opens with, and each row in
+//! it; the page's name is the pinned header's. On the Screens page, a band
 //! over the selected screen's rows names the screen they set up, and their
 //! cards carry its rule. A search replaces the page with its results, by
 //! page. Positions are in window DIPs across, and down from the top of the
@@ -8,30 +9,27 @@
 
 // -- Crate Imports --
 use super::content::RowText;
-use super::copy;
 use super::geometry::PAGE_PADDING;
 use super::model::SettingsModel;
 use super::pages::Page;
 use super::results_layout::lay_out_results;
 use super::row_layout::lay_out_row;
 use super::rows::{RowId, RowSpec, page_rows};
-use super::screen_rows::{is_screen_row, row_shown};
+use super::row_rule::{Reason, group_condition, row_shown};
+use super::screen_rows::is_screen_row;
 use super::search::SearchHit;
 use crate::locale::{Catalog, TextKey};
 use crate::render::{LogicalRect, TextStyle};
 use crate::ui::controls::wrap;
 use crate::ui::copy::Phrase;
 
-const TITLE_HEIGHT: f32 = 28.0;
 pub(in crate::ui) const GROUP_HEIGHT: f32 = 32.0;
+/// The line a waiting group's card opens with, at least, and where its words
+/// begin past its hexagon.
+const CONDITION_HEIGHT: f32 = 40.0;
+pub(in crate::ui) const CONDITION_TEXT_LEFT: f32 = 36.0;
 pub(in crate::ui) const GROUP_GAP: f32 = 16.0;
-const BANNER_LINE: f32 = 16.0;
-/// Where the scope band's words begin, past its glyph, and the inset at its
-/// right end, before its action.
-pub(in crate::ui) const SCOPE_TEXT_LEFT: f32 = 36.0;
-pub(in crate::ui) const SCOPE_INSET: f32 = 12.0;
-/// The gap between the scope band's words and its action.
-pub(in crate::ui) const SCOPE_ACTION_GAP: f32 = 16.0;
+pub(in crate::ui) const BANNER_LINE: f32 = 16.0;
 
 /// One laid-out row.
 #[derive(Clone, Debug, PartialEq)]
@@ -60,9 +58,13 @@ pub(in crate::ui) enum Block {
         bounds: LogicalRect,
         lines: Vec<String>,
     },
-    Title {
+    /// What the card under it waits on, atop the card: it opens with the
+    /// row `row`.
+    Condition {
         bounds: LogicalRect,
-        text: String,
+        row: RowId,
+        reason: Reason,
+        lines: Vec<String>,
     },
     Group {
         bounds: LogicalRect,
@@ -151,15 +153,6 @@ pub(in crate::ui) fn lay_out(input: &LayoutInput<'_>) -> ContentLayout {
         });
         y += height + 16.0;
     }
-    let title = match input.search {
-        Some(_) => input.catalog.text(copy::SEARCH_TITLE).to_owned(),
-        None => input.catalog.text(input.page.name()).to_owned(),
-    };
-    layout.blocks.push(Block::Title {
-        bounds: rect(left, y, right, y + TITLE_HEIGHT),
-        text: title,
-    });
-    y += TITLE_HEIGHT + 16.0;
     y = match input.search {
         Some((query, hits)) => lay_out_results(&mut layout, input, query, hits, y),
         None => lay_out_page(&mut layout, input, y),
@@ -174,7 +167,7 @@ fn lay_out_page(layout: &mut ContentLayout, input: &LayoutInput<'_>, mut y: f32)
         Page::Commands => super::editor::editor_rows(&input.model.editor),
         page => page_rows(page)
             .iter()
-            .filter(|spec| row_shown(input.model, input.screen, spec.id))
+            .filter(|spec| row_shown(input.model, input.page, input.screen, spec.id))
             .copied()
             .collect(),
     };
@@ -190,7 +183,7 @@ fn lay_out_page(layout: &mut ContentLayout, input: &LayoutInput<'_>, mut y: f32)
                 y += GROUP_GAP;
             }
             if !scoped && is_screen_row(spec.id) {
-                y = lay_out_scope(layout, input, y) + GROUP_GAP;
+                y = super::scope_layout::lay_out_scope(layout, input, y) + GROUP_GAP;
                 scoped = true;
             }
             group = Some(spec.group);
@@ -206,6 +199,9 @@ fn lay_out_page(layout: &mut ContentLayout, input: &LayoutInput<'_>, mut y: f32)
             y += GROUP_HEIGHT;
             card_top = y;
             first = true;
+            if let Some(reason) = group_condition(input.model, input.page, spec.id) {
+                y = lay_out_condition(layout, input, (spec.id, reason), y);
+            }
         }
         let row = lay_out_row(input, spec, y, !first);
         y = row.bounds.bottom;
@@ -216,6 +212,24 @@ fn lay_out_page(layout: &mut ContentLayout, input: &LayoutInput<'_>, mut y: f32)
         close_card(layout, input, card_top, y);
     }
     y
+}
+
+/// A waiting card's opening line at `top`, its words wrapped short of the
+/// hexagon before them and the link after them. Returns its bottom.
+fn lay_out_condition(
+    layout: &mut ContentLayout,
+    input: &LayoutInput<'_>,
+    (row, reason): (RowId, Reason),
+    top: f32,
+) -> f32 {
+    let caption = |text: &str| (input.measure)(text, TextStyle::Caption);
+    let link = reason.link.map_or(0.0, |page| caption(input.catalog.text(page.name())).ceil() + 24.0);
+    let room = input.column_width - CONDITION_TEXT_LEFT - link - 12.0;
+    let lines = wrap(&caption, input.catalog.text(reason.text), room.max(80.0));
+    let height = (24.0 + lines.len() as f32 * BANNER_LINE).max(CONDITION_HEIGHT);
+    let bounds = rect(input.column_left, top, input.column_left + input.column_width, top + height);
+    layout.blocks.push(Block::Condition { bounds, row, reason, lines });
+    top + height
 }
 
 /// Put the card behind the rows from `top` to `bottom`, under them in
@@ -244,41 +258,6 @@ pub(in crate::ui) fn close_card(
         scope,
     };
     layout.blocks.insert(first_row, card);
-}
-
-/// The scope band at `top`: its words, naming the selected screen and the
-/// monitor's own name when Windows gives one, wrapped short of its action.
-/// Returns its bottom.
-fn lay_out_scope(layout: &mut ContentLayout, input: &LayoutInput<'_>, top: f32) -> f32 {
-    let caption = |text: &str| (input.measure)(text, TextStyle::Caption);
-    let action = caption(input.catalog.text(copy::SCOPE_CHANGE)).ceil();
-    let room = input.column_width - SCOPE_TEXT_LEFT - SCOPE_ACTION_GAP - action - SCOPE_INSET;
-    let lines = wrap(&caption, &scope_words(input), room.max(80.0));
-    let height = (16.0 + lines.len() as f32 * BANNER_LINE).max(40.0);
-    let left = input.column_left;
-    layout.blocks.push(Block::Scope {
-        bounds: rect(left, top, left + input.column_width, top + height),
-        lines,
-    });
-    top + height
-}
-
-/// What the scope band says for the selected screen.
-fn scope_words(input: &LayoutInput<'_>) -> String {
-    let catalog = input.catalog;
-    let Some(line) = input.model.screens.get(input.screen) else {
-        return String::new();
-    };
-    let number = line.number.to_string();
-    match line
-        .name
-        .as_deref()
-        .map(str::trim)
-        .filter(|name| !name.is_empty())
-    {
-        Some(name) => catalog.fill(copy::SCOPE_THIS_SCREEN_NAMED, [&number, name]),
-        None => catalog.fill(copy::SCOPE_THIS_SCREEN, [&number]),
-    }
 }
 
 pub(in crate::ui) fn rect(left: f32, top: f32, right: f32, bottom: f32) -> LogicalRect {

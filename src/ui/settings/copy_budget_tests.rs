@@ -9,6 +9,7 @@
 
 // Submodules.
 mod editor_budget_tests;
+mod navigation_budget_tests;
 mod scope_budget_tests;
 
 // -- Crate Imports --
@@ -79,12 +80,7 @@ fn fixed_widths_hold_their_words_with_room_to_translate() {
 
     let pages: Vec<TextKey> = Page::ALL.iter().map(|page| page.name()).collect();
     assert_fits(&measure, &pages, TextStyle::Body, RAIL_LABEL_ROOM);
-    assert_fits(
-        &measure,
-        &[copy::FIND_A_SETTING],
-        TextStyle::Body,
-        SEARCH_TEXT_ROOM,
-    );
+    assert_fits(&measure, &[copy::FIND_A_SETTING], TextStyle::Body, SEARCH_TEXT_ROOM);
 
     let swatches: Vec<TextKey> = ACCENTS
         .iter()

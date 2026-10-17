@@ -2,7 +2,8 @@
 //! change said ("Undid Thickness to 40. 1 change was skipped: it was changed
 //! since."), with Undo after it for 5 s when the change offers one. While a
 //! change waits to be kept it counts down instead, with Keep, filled with the
-//! accent, and Revert.
+//! accent, and Revert; while the taskbar's trial runs, its countdown and Keep
+//! follow the person to every page (`trial_line`).
 
 // -- Std Imports --
 use std::time::{Duration, Instant};
@@ -11,6 +12,7 @@ use std::time::{Duration, Instant};
 use super::SettingsView;
 use super::copy;
 use super::target::Target;
+use super::taskbar_page::TaskbarState;
 use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, LogicalRect, RenderContext, TextAlignment, TextStyle};
 use crate::ui::controls::{ButtonKind, ButtonState, button_width, draw_button, draw_focus_ring};
@@ -22,7 +24,7 @@ pub(in crate::ui) const ACTION_LASTS: Duration = Duration::from_secs(5);
 /// What the status line says.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(in crate::ui) struct Status {
-    words: Phrase,
+    pub(in crate::ui) words: Phrase,
     /// The history step its Undo walks back, while it offers one.
     undo: Option<u64>,
     shown_at: Instant,
@@ -50,6 +52,12 @@ impl Status {
         self.undo.take().is_some()
     }
 
+    /// Whether it was said in the last moments, so it shows even over the
+    /// taskbar trial's countdown.
+    pub(in crate::ui) fn fresh(&self, now: Instant) -> bool {
+        now < self.shown_at + ACTION_LASTS
+    }
+
     /// Take the Undo away once its time is up. Returns whether it went.
     pub(in crate::ui) fn expire(&mut self, now: Instant) -> bool {
         let gone = self.undo.is_some() && now >= self.shown_at + ACTION_LASTS;
@@ -61,6 +69,24 @@ impl Status {
 }
 
 impl SettingsView {
+    /// Say `words` on the status line, with an Undo after it that walks back
+    /// the history step `undo` names.
+    pub fn announce(&mut self, words: Phrase, undo: Option<u64>, now: Instant) {
+        self.status = Some(Status::new(words, undo, now));
+    }
+
+    /// A change was made since the status line spoke: its Undo goes, its words stay.
+    pub fn drop_status_action(&mut self) -> bool {
+        self.status.as_mut().is_some_and(Status::drop_undo)
+    }
+
+    /// The status line's Undo has had its time: it goes.
+    pub fn expire_status_action(&mut self, now: Instant) -> bool {
+        self.status
+            .as_mut()
+            .is_some_and(|status| status.expire(now))
+    }
+
     /// Draw the status line in `bounds`.
     pub(in crate::ui) fn draw_status(
         &mut self,
@@ -70,6 +96,11 @@ impl SettingsView {
     ) -> Result<(), RenderError> {
         if let Some(guard) = self.status.as_ref().and_then(|status| status.guard.clone()) {
             return self.draw_guard_line(context, palette, bounds, guard);
+        }
+        if let TaskbarState::Trial { seconds, updated } = self.model.taskbar.state {
+            let said = self.status.as_ref().filter(|status| status.fresh(Instant::now()));
+            let said = said.map(|status| (status.words.render(self.catalog), status.undo.is_some()));
+            return self.draw_trial_line(context, palette, bounds, (seconds, updated), said);
         }
         context.fill_rect(bounds, palette.surface_base)?;
         let rule = LogicalRect {

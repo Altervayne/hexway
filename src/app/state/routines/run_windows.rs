@@ -11,8 +11,8 @@
 use std::time::Instant;
 
 // -- Crate Imports --
-use super::AppState;
-use super::routine_placement::{PendingPlacement, Settling};
+use super::super::AppState;
+use super::placement::{PendingPlacement, Settling};
 use crate::app::routine::{Effect, FoundWindow, Ticket};
 use crate::app::windows::finish_rules::taken_over;
 use crate::app::windows::identity::program_path;
@@ -21,7 +21,7 @@ use crate::app::windows::model::WindowEntry;
 use crate::platform::{ForeignWindow, active_monitor, bring_forward};
 
 /// The step waiting for its window.
-pub(super) struct WindowWait {
+pub(in crate::app::state) struct WindowWait {
     ticket: Ticket,
     matcher: StepMatcher,
     /// Windows seen after this serial appeared after the step began.
@@ -32,26 +32,26 @@ pub(super) struct WindowWait {
 
 /// What the UI thread keeps of a run's windows.
 #[derive(Default)]
-pub(super) struct RunWindows {
-    pub(super) wait: Option<WindowWait>,
+pub(in crate::app::state) struct RunWindows {
+    pub(in crate::app::state) wait: Option<WindowWait>,
     /// Windows the run's steps took.
-    pub(super) claimed: Vec<ForeignWindow>,
+    pub(in crate::app::state) claimed: Vec<ForeignWindow>,
     /// Windows that came forward while the run ran.
-    pub(super) came_forward: Vec<(isize, Instant)>,
+    pub(in crate::app::state) came_forward: Vec<(isize, Instant)>,
     /// The window in front when the run began (before Start, when Start
     /// started it), and when the run began.
-    pub(super) returned_to: Option<isize>,
-    pub(super) started: Option<Instant>,
+    pub(in crate::app::state) returned_to: Option<isize>,
+    pub(in crate::app::state) started: Option<Instant>,
     /// The screen the run began from, by device name.
-    pub(super) active_screen: Option<String>,
+    pub(in crate::app::state) active_screen: Option<String>,
     /// Placements out on the arranger.
-    pub(super) placing: Vec<PendingPlacement>,
+    pub(in crate::app::state) placing: Vec<PendingPlacement>,
     /// Placed windows to look at once more, kept across runs.
-    pub(super) settling: Vec<Settling>,
+    pub(in crate::app::state) settling: Vec<Settling>,
 }
 
 /// What the matcher knows of `entry`.
-pub(super) fn facts_of(entry: &WindowEntry) -> WindowFacts<'_> {
+pub(in crate::app::state) fn facts_of(entry: &WindowEntry) -> WindowFacts<'_> {
     let identity = entry.identity.as_ref();
     WindowFacts {
         app_user_model_id: identity.and_then(|identity| identity.app_user_model_id.as_deref()),
@@ -65,7 +65,7 @@ pub(super) fn facts_of(entry: &WindowEntry) -> WindowFacts<'_> {
 
 impl AppState {
     /// A run began: nothing is claimed, and what is open now was open before.
-    pub(super) fn begin_run_windows(&mut self) {
+    pub(in crate::app::state) fn begin_run_windows(&mut self) {
         let settling = std::mem::take(&mut self.runs.windows.settling);
         self.runs.windows = RunWindows {
             returned_to: self.windows.model.active().map(|entry| entry.bits()),
@@ -78,7 +78,7 @@ impl AppState {
 
     /// Carry out a window effect of the runner; returns what the runner asks
     /// next.
-    pub(super) fn on_window_effect(&mut self, effect: Effect) -> Vec<Effect> {
+    pub(in crate::app::state) fn on_window_effect(&mut self, effect: Effect) -> Vec<Effect> {
         match effect {
             Effect::WatchWindows { ticket, matcher } => {
                 let open =
@@ -158,7 +158,7 @@ impl AppState {
     }
 
     /// A step's launch started process `process_id`.
-    pub(super) fn note_step_process(&mut self, ticket: Ticket, process_id: u32) {
+    pub(in crate::app::state) fn note_step_process(&mut self, ticket: Ticket, process_id: u32) {
         if let Some(wait) = self
             .runs
             .windows
@@ -172,7 +172,7 @@ impl AppState {
 
     /// Windows changed, or their facts arrived: the waiting step takes the
     /// first new window that matches, and windows that came forward are seen.
-    pub(super) fn check_window_wait(&mut self, came_forward: &[isize]) {
+    pub(in crate::app::state) fn check_window_wait(&mut self, came_forward: &[isize]) {
         let live = self.runs.runner.live_ticket();
         if live.is_some() {
             let now = Instant::now();

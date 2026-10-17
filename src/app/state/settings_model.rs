@@ -7,7 +7,7 @@
 use super::AppState;
 use super::command_content::builtin_label;
 use super::hive_words::SUGGESTED_NAME;
-use super::routine_plan::action_named;
+use super::routines::plan::action_named;
 use crate::config::{
     BandEntry, Details, SettingKey, StatusIcons, TileTarget, default_config_path, default_trust_path,
 };

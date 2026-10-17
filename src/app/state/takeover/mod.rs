@@ -27,7 +27,7 @@ use std::time::{Duration, Instant};
 use super::AppState;
 use super::screens::NoticeWindow;
 use crate::app::takeover::{BandCheck, BandFollow, HELD, Held, RehideWatch, RestoreGuard, ShellHands, TakeoverPhase, unix_now};
-use crate::config::{Hold, LastEnd, RecordWriteError, RestoreFile, SetAside, ShellWinKeys, WinKeyOwner};
+use crate::config::{Hold, LastEnd, RecordWriteError, RestoreFile, SetAside};
 use crate::platform::{
     TaskbarShowWatch, hide_windows_taskbars, set_taskbar_state, show_windows_taskbars, taskbar_state,
     windows_taskbar_hidden,
@@ -56,10 +56,9 @@ pub(super) struct TakeoverSide {
     pub(super) band_check: BandCheck,
     /// The trial's chip on the main bar.
     pub(super) chip: Option<NoticeWindow>,
-    /// The keyboard choices the flow took, written on Keep: the shortcuts
-    /// follow Hexway's bar unless the person says otherwise; the Windows key
-    /// alone stays Windows' unless chosen.
-    pub(super) flow_win_keys: ShellWinKeys,
+    /// The Windows key switch whose last write `state.ini` refused: its row
+    /// says so until a write lands or the window closes.
+    pub(super) keys_refused: Option<crate::app::takeover::KeySwitch>,
     /// The last hold ended without Hexway giving the taskbar back.
     pub(super) unclean: bool,
     /// The clock the trial and the re-hide budget count on.
@@ -83,10 +82,7 @@ impl Default for TakeoverSide {
             band: BandFollow::default(),
             band_check: BandCheck::default(),
             chip: None,
-            flow_win_keys: ShellWinKeys {
-                win_key: WinKeyOwner::Windows,
-                shortcuts: WinKeyOwner::Hexway,
-            },
+            keys_refused: None,
             unclean: false,
             origin: Instant::now(),
             _guard: RestoreGuard,

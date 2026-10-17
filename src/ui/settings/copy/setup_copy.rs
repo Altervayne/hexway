@@ -3,7 +3,7 @@
 //! showing Get started again.
 
 // -- Crate Imports --
-use super::row_copy::{RowCopy, copy};
+use super::row_copy::{RowCopy, copy, page_help, page_label};
 use crate::locale::{PluralKey, TemplateKey, TextKey};
 
 pub const PAGE_GET_STARTED: TextKey = TextKey::new("settings.page.get_started");
@@ -27,13 +27,11 @@ pub const START_EMPTY: RowCopy = copy(
 );
 pub const START_EMPTY_BUTTON: TextKey = TextKey::new("settings.button.start_empty");
 pub const STEP_START_EMPTY: TextKey = TextKey::new("settings.step.start_empty");
-pub const OPEN_SCREENS: RowCopy = copy(
+pub const OPEN_SCREENS: RowCopy = page_label(
     GROUP_YOUR_SCREENS,
-    TextKey::new("settings.row.open_screens.label"),
     TextKey::new("settings.row.open_screens.help"),
     TextKey::new("settings.row.open_screens.keywords"),
 );
-pub const OPEN_SCREENS_BUTTON: TextKey = TextKey::new("settings.button.open_screens");
 pub const START_WITH_WINDOWS: RowCopy = copy(
     GROUP_SIGN_IN,
     TextKey::new("settings.row.start_with_windows.label"),
@@ -43,16 +41,14 @@ pub const START_WITH_WINDOWS: RowCopy = copy(
 /// Under the switch when the registry cannot be read.
 pub const START_WITH_WINDOWS_UNKNOWN: TextKey =
     TextKey::new("settings.row.start_with_windows.unknown");
-pub const WAY_BACK: RowCopy = copy(
+pub const WAY_BACK: RowCopy = page_help(
     GROUP_WAY_BACK,
     TextKey::new("settings.row.way_back.label"),
-    TextKey::new("settings.row.way_back.help"),
     TextKey::new("settings.row.way_back.keywords"),
 );
-pub const FINISH_GET_STARTED: RowCopy = copy(
+pub const FINISH_GET_STARTED: RowCopy = page_help(
     GROUP_WAY_BACK,
     TextKey::new("settings.row.finish_get_started.label"),
-    TextKey::new("settings.row.finish_get_started.help"),
     TextKey::new("settings.row.finish_get_started.keywords"),
 );
 pub const FINISH_BUTTON: TextKey = TextKey::new("settings.button.finish_get_started");

@@ -1,7 +1,8 @@
 //! Where Tab and Shift+Tab take the focus: every control that answers in the
-//! order it is drawn, a segmented choice and the swatches once each (on what
-//! is chosen), the rail once (on the page shown), scrolling a stop in the
-//! content into view.
+//! order it is drawn (Back while it can go back, the search, the rail, the
+//! header's parent page, the rows, the status line), a segmented choice and
+//! the swatches once each (on what is chosen), the rail once (on the page
+//! shown), scrolling a stop in the content into view.
 
 // -- Crate Imports --
 use super::SettingsView;
@@ -39,7 +40,14 @@ impl SettingsView {
             .map(|(bounds, _)| *bounds)
         {
             let viewport = self.regions().viewport;
-            if !matches!(stops[next], Target::Nav(_) | Target::Search) {
+            // Only a stop in the content scrolls it; the rail scrolls its own.
+            self.rail_reveal = matches!(stops[next], Target::Nav(_));
+            let outside = matches!(
+                stops[next],
+                Target::Back | Target::Search | Target::Nav(_) | Target::Crumb(_)
+                    | Target::GuardKeep | Target::GuardRevert | Target::TrialKeep | Target::StatusAction
+            );
+            if !outside {
                 let content = bounds.top - viewport.top + self.scroll;
                 self.scroll_into_view(LogicalRect {
                     top: content,
@@ -56,6 +64,7 @@ impl SettingsView {
     fn is_focus_stop(&self, target: Target) -> bool {
         match target {
             Target::Nav(page) => page == self.page,
+            Target::Back => self.can_go_back(),
             Target::Segment(row, index) => self.chosen(row).unwrap_or(0) == index,
             Target::MapScreen(index) => index == self.selected_screen(),
             Target::MapEdge(..) => false,

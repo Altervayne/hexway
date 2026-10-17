@@ -10,8 +10,8 @@ use std::time::{Duration, Instant};
 // -- Crate Imports --
 use super::super::AppState;
 use crate::app::takeover::{
-    GiveBack, HELD, KeySwitch, ShellHands, TakeoverPhase, WayBack, give_back, may_take, original_of, owner_of,
-    take_over, unix_now,
+    GiveBack, HELD, KeySwitch, ShellHands, TakeoverPhase, WayBack, give_back, keep_keys, may_take, original_of,
+    owner_of, take_over, unix_now,
 };
 use crate::config::{BarEdit, BarModule, save_shell_kept, save_shell_off};
 use crate::locale::TextKey;
@@ -31,10 +31,7 @@ impl AppState {
     /// Do what the Windows taskbar page asks.
     pub(in crate::app::state) fn act_on_taskbar_action(&mut self, action: TaskbarAction) {
         match action {
-            TaskbarAction::OpenFlow => {
-                self.seed_flow_win_keys();
-                self.takeover.flow_open = true;
-            }
+            TaskbarAction::OpenFlow => self.takeover.flow_open = true,
             TaskbarAction::CloseFlow => {
                 self.takeover.flow_open = false;
                 self.forget_kept_taskbar();
@@ -56,7 +53,6 @@ impl AppState {
     /// otherwise. Nothing is hidden from a search result.
     pub(in crate::app::state) fn open_taskbar_flow(&mut self) {
         if !self.takeover.phase.holds() && !self.takeover_barred() {
-            self.seed_flow_win_keys();
             self.takeover.flow_open = true;
         }
         self.open_settings_on(crate::ui::Page::Taskbar);
@@ -106,11 +102,6 @@ impl AppState {
                 return false;
             }
         };
-        // A take with no flow open (a start, Hide it again) tries on the
-        // stored keys, so Keep writes them back as they were.
-        if !self.takeover.flow_open {
-            self.seed_flow_win_keys();
-        }
         let side = &mut self.takeover;
         side.hold = Some(hold);
         side.flow_open = false;
@@ -127,27 +118,20 @@ impl AppState {
         true
     }
 
-    /// Keep the trial: the choice is written for this installation and build.
+    /// Keep the trial: the choice is written for this installation and build,
+    /// with the Windows key switches as they are stored.
     fn keep_taskbar(&mut self) {
         if !self.takeover.phase.keep() {
             return;
         }
         self.close_takeover_chip();
-        let side = &self.takeover;
         // No place for the choice, or no installation to bind it to: it cannot
         // be kept, and the Windows taskbar comes back.
-        let keys = self.takeover.flow_win_keys;
-        let saved = match (self.screens.state_path.as_deref(), side.installation.as_deref()) {
-            (Some(path), Some(installation)) => save_shell_kept(path, installation, side.build, &keys),
-            _ => Err(String::new()),
-        };
+        let side = &self.takeover;
+        let here = (side.installation.as_deref(), side.build);
+        let saved = keep_keys(&mut self.screens.state.shell, here, self.screens.state_path.as_deref(), save_shell_kept);
         match saved {
-            Ok(()) => {
-                if let Some(installation) = self.takeover.installation.as_deref() {
-                    self.screens.state.shell.note_kept(installation, self.takeover.build, keys);
-                }
-                self.announce_in_settings(Phrase::new(copy::REPLACE_KEPT), None);
-            }
+            Ok(()) => self.announce_in_settings(Phrase::new(copy::REPLACE_KEPT), None),
             Err(error) => {
                 eprintln!("hexway: replacing the Windows taskbar could not be kept: {error}");
                 self.bring_taskbar_back(WayBack::TurnedOff);
@@ -283,6 +267,9 @@ impl AppState {
             checklist_met: main.is_some_and(|bar| bar.enabled && CHECKLIST.iter().all(|module| bar.lineup.contains(*module))),
             win_key: self.win_key_switch(KeySwitch::WinKey),
             shortcuts: self.win_key_switch(KeySwitch::Shortcuts),
+            keys_unsaved: self.win_keys_unsaved(),
+            win_key_refused: side.keys_refused == Some(KeySwitch::WinKey),
+            shortcuts_refused: side.keys_refused == Some(KeySwitch::Shortcuts),
         }
     }
 }

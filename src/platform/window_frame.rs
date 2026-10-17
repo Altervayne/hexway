@@ -29,6 +29,7 @@ use windows::core::BOOL;
 
 // -- Crate Imports --
 use super::monitor::ScreenRectangle;
+use super::input::navigation_buttons::handle_navigation_message;
 use super::nonclient_mouse::handle_nonclient_mouse;
 use super::system_event::{SystemEvent, note_system_event};
 use super::window::WindowHandle;
@@ -117,7 +118,9 @@ pub(super) fn handle_settings_message(
     wparam: WPARAM,
     lparam: LPARAM,
 ) -> Option<LRESULT> {
-    if let Some(result) = handle_nonclient_mouse(window, message, wparam, lparam) {
+    if let Some(result) = handle_nonclient_mouse(window, message, wparam, lparam)
+        .or_else(|| handle_navigation_message(window, message, wparam, lparam))
+    {
         return Some(result);
     }
     match message {

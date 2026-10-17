@@ -4,28 +4,18 @@
 //! players kept off the bar; and the steps each change makes.
 
 // -- Crate Imports --
-use super::row_copy::{GROUP_RESET, RESET_PAGE_HELP, RowCopy, copy};
+use super::row_copy::{GROUP_RESET, RESET_PAGE_HELP, RowCopy, copy, page_label};
 use crate::locale::{TemplateKey, TextKey};
 
 pub const PAGE_QUICK_SETTINGS: TextKey = TextKey::new("settings.page.quick_settings");
 
-const GROUP_QUICK_SETTINGS: TextKey = TextKey::new("settings.group.quick_settings");
-const GROUP_QUICK_SETTINGS_BACK: TextKey = TextKey::new("settings.group.quick_settings_back");
 const GROUP_SOUND: TextKey = TextKey::new("settings.group.sound");
 const GROUP_MEDIA: TextKey = TextKey::new("settings.group.media");
 
-pub const QUICK_SETTINGS_PAGE: RowCopy = copy(
-    GROUP_QUICK_SETTINGS,
-    TextKey::new("settings.row.quick_settings_page.label"),
+pub const QUICK_SETTINGS_PAGE: RowCopy = page_label(
+    super::nav_copy::GROUP_BAR_END,
     TextKey::new("settings.row.quick_settings_page.help"),
     TextKey::new("settings.row.quick_settings_page.keywords"),
-);
-pub const QUICK_SETTINGS_PAGE_BUTTON: TextKey = TextKey::new("settings.button.quick_settings_page");
-pub const QUICK_SETTINGS_BACK: RowCopy = copy(
-    GROUP_QUICK_SETTINGS_BACK,
-    TextKey::new("settings.row.quick_settings_back.label"),
-    TextKey::new("settings.row.quick_settings_back.help"),
-    TextKey::new("settings.row.quick_settings_back.keywords"),
 );
 pub const VOLUME_WHEEL: RowCopy = copy(
     GROUP_SOUND,
@@ -79,9 +69,8 @@ pub const HIDDEN_PLAYERS: RowCopy = copy(
     TextKey::new("settings.row.hidden_players.help"),
     TextKey::new("settings.row.hidden_players.keywords"),
 );
-pub const RESET_QUICK_SETTINGS: RowCopy = copy(
+pub const RESET_QUICK_SETTINGS: RowCopy = page_label(
     GROUP_RESET,
-    TextKey::new("settings.row.reset_quick_settings.label"),
     RESET_PAGE_HELP,
     TextKey::new("settings.row.reset_quick_settings.keywords"),
 );

@@ -3,6 +3,13 @@
 //! decodes them into these windows-rs-free types and hands them up through
 //! `WindowEventHandler`, so no message decoding leaks past `platform`.
 
+// Submodules.
+mod key_capture;
+pub(super) mod key_decode;
+pub(super) mod messages;
+mod mouse_decode;
+pub(super) mod navigation_buttons;
+
 // #################
 // # Pointer point #
 // #################
@@ -127,6 +134,10 @@ pub enum Key {
     Minus,
     /// An upper-case ASCII letter, with Ctrl held.
     Letter(char),
+    /// Back and Forward from a mouse's side buttons or a keyboard's Browser
+    /// keys, in the settings window only.
+    GoBack,
+    GoForward,
 }
 
 /// The modifiers held when a command key went down.

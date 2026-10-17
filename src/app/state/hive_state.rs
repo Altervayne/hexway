@@ -13,7 +13,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use super::AppState;
 use super::hive_outlines::OutlineInstance;
 use super::hive_rebuild::RebuildWaiting;
-use super::routine_windows::facts_of;
+use super::routines::run_windows::facts_of;
 use crate::app::hives::binding::{Candidate, HiveBindings};
 use crate::app::hives::put_back::PutBackStack;
 use crate::app::windows::grouping::{ListSlot, text_key};

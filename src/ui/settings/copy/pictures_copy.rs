@@ -5,7 +5,7 @@
 use super::row_copy::{RowCopy, copy};
 use crate::locale::{PluralKey, TextKey};
 
-const GROUP_PICTURES: TextKey = TextKey::new("settings.group.pictures");
+const GROUP_PICTURES: TextKey = TextKey::new("settings.group.files");
 
 pub const REMOVE_UNUSED_PICTURES: RowCopy = copy(
     GROUP_PICTURES,

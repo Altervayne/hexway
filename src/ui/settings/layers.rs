@@ -34,6 +34,7 @@ impl LayerPainter for SettingsPainter<'_> {
         let regions = view.regions();
         view.draw_title_bar(context, palette, regions.title)?;
         view.draw_rail(context, palette, regions.rail)?;
+        view.draw_header(context, palette)?;
         view.draw_content(context, palette)?;
         view.draw_status(context, palette, regions.status)
     }

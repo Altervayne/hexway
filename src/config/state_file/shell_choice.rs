@@ -56,8 +56,8 @@ impl WinKeyOwner {
     }
 }
 
-/// The two Windows key switches, as the flow offers them and the Keyboard
-/// page writes them: the Windows key alone, and the Win chords.
+/// The two Windows key switches, as the Windows taskbar and Keyboard pages
+/// write them: the Windows key alone, and the Win chords.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ShellWinKeys {
     pub win_key: WinKeyOwner,
@@ -152,7 +152,7 @@ pub fn installation_of(machine_guid: &str) -> String {
 }
 
 /// Write the takeover as kept on `installation`, on the Windows build
-/// `build` when it reads, with the keyboard choices `keys` the flow took,
+/// `build` when it reads, with the Windows key switches `keys` as stored,
 /// into the `state.ini` at `path`.
 pub fn save_shell_kept(
     path: &Path,
@@ -176,8 +176,8 @@ pub fn save_shell_kept(
 }
 
 /// Write the Windows key switches on `installation` into the `state.ini` at
-/// `path`: the Keyboard page's act, binding the section to this PC when it
-/// makes it. A switch never keeps the takeover.
+/// `path`: a switch's act, in any phase, binding the section to this PC when
+/// it makes it. A switch never keeps the takeover.
 pub fn save_shell_win_keys(path: &Path, installation: &str, keys: &ShellWinKeys) -> Result<(), String> {
     super::save_state_planned(path, |state| {
         let mut operations = vec![

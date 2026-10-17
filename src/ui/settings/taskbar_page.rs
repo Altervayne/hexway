@@ -1,12 +1,12 @@
-//! The Windows taskbar page, reached from About: one switch that replaces
-//! the Windows taskbar, and the flow it unfolds in place. Turning it on
-//! changes nothing yet: the page says what changes, what must be on the main
-//! bar first, and offers Replace now or Not now. Replace now hides the
-//! taskbar at once on a 15 s trial, kept from the page or the chip on the
-//! main bar; turning the switch off brings it back at once and never asks.
-//! The way back and Windows' own taskbar settings are always there. The
-//! application decides everything; the page shows its facts and hands back
-//! what was asked.
+//! The Windows taskbar page: one switch that replaces the Windows taskbar,
+//! and the flow it unfolds in place. Turning it on changes nothing yet: the
+//! page says what changes and what must be on the main bar first, then the
+//! Windows key choices, then Replace now or Not now. Replace now hides the
+//! taskbar at once on a 15 s trial, kept from the page, the status line or
+//! the chip on the main bar; turning the switch off brings it back at once
+//! and never asks. The Windows key group, the way back and Windows' own
+//! taskbar settings are always there. The application decides everything;
+//! the page shows its facts and hands back what was asked.
 
 // Submodules.
 #[cfg(test)]
@@ -17,9 +17,9 @@ use super::SettingsView;
 use super::copy;
 use super::model::SettingsModel;
 use super::outcome::{SettingsAction, SettingsOutcome};
-use super::pages::Page;
 use super::rows::{Control, ON_OFF, RowId, RowSpec, row};
 use super::target::Target;
+use crate::config::SettingKey;
 use crate::locale::Catalog;
 
 /// Where the takeover stands, as the page shows it.
@@ -48,9 +48,15 @@ pub struct TaskbarFacts {
     pub unclean: bool,
     /// Start, the tray, quick settings and the clock are on the main bar.
     pub checklist_met: bool,
-    /// The Windows key switches: what the flow offers, or what holds now.
+    /// The Windows key switches as they hold now.
     pub win_key: WinKeySwitch,
     pub shortcuts: WinKeySwitch,
+    /// `state.ini` can never take a Windows key switch on this PC.
+    pub keys_unsaved: bool,
+    /// The save refused that switch's last write: its row says so, and the
+    /// next click tries again.
+    pub win_key_refused: bool,
+    pub shortcuts_refused: bool,
 }
 
 /// A Windows key switch as the page shows it: on, off, or locked off with the
@@ -82,63 +88,29 @@ pub enum TaskbarAction {
     BringBack,
     /// Put what the checklist asks for on the main bar.
     AddStatusModules,
-    /// A Windows key switch took a new value: the flow's choice, or the
-    /// Keyboard page's at once.
+    /// A Windows key switch took a new value, written at once in every
+    /// phase.
     ChooseWinKey(WinKeySwitch),
     ChooseShortcuts(WinKeySwitch),
 }
 
 pub(in crate::ui) const TASKBAR: &[RowSpec] = &[
-    row(RowId::TaskbarBack, copy::TASKBAR_BACK, None, Control::Button(copy::COLOURS_BACK_BUTTON)),
     row(RowId::ReplaceTaskbar, copy::REPLACE_TASKBAR, None, ON_OFF),
-    row(RowId::TaskbarChanges, copy::TASKBAR_CHANGES, None, Control::Note),
-    row(RowId::WinKeyShortcutsFlow, copy::WIN_KEY_SHORTCUTS, None, ON_OFF),
-    row(RowId::WinKeyStartFlow, copy::WIN_KEY_START, None, ON_OFF),
-    row(RowId::TaskbarChecklist, copy::TASKBAR_CHECKLIST, None, Control::Button(copy::ADD_THEM)),
-    row(RowId::StartWithWindows, copy::START_WITH_WINDOWS, None, ON_OFF),
-    row(RowId::ReplaceNow, copy::REPLACE_NOW, None, Control::Button(copy::REPLACE_NOW_BUTTON)),
-    row(RowId::NotNow, copy::NOT_NOW, None, Control::Button(copy::NOT_NOW_BUTTON)),
     row(RowId::KeepTaskbar, copy::KEEP_TASKBAR, None, Control::Button(copy::KEEP_BUTTON)),
     row(RowId::BringTaskbarBack, copy::BRING_TASKBAR_BACK, None, Control::Button(copy::BRING_BACK_BUTTON)),
+    row(RowId::TaskbarChanges, copy::TASKBAR_CHANGES, None, Control::Note),
+    row(RowId::TaskbarChecklist, copy::TASKBAR_CHECKLIST, None, Control::Button(copy::ADD_THEM)),
+    row(RowId::StartWithWindows, copy::START_WITH_WINDOWS, None, ON_OFF),
+    row(RowId::WinKeyStart, copy::WIN_KEY_START, None, ON_OFF),
+    row(RowId::WinKeyShortcuts, copy::WIN_KEY_SHORTCUTS, None, ON_OFF),
+    row(RowId::LeaveWinKeyTo, copy::LEAVE_WIN_KEY_TO, Some(SettingKey::LeaveWinKeyTo), Control::TextField),
+    row(RowId::WinKeyAdministrator, copy::WIN_KEY_ADMINISTRATOR, None, Control::Note),
+    row(RowId::WinKeyWatched, copy::WIN_KEY_WATCHED, None, Control::Note),
+    row(RowId::ReplaceNow, copy::REPLACE_NOW, None, Control::Button(copy::REPLACE_NOW_BUTTON)),
+    row(RowId::NotNow, copy::NOT_NOW, None, Control::Button(copy::NOT_NOW_BUTTON)),
     row(RowId::TaskbarWayBack, copy::TASKBAR_WAY_BACK, None, Control::Note),
     row(RowId::TaskbarWindows, copy::TASKBAR_WINDOWS, None, Control::Button(copy::WINDOWS_TASKBAR_BUTTON)),
 ];
-
-/// About's way to the page.
-pub(in crate::ui) const TASKBAR_PAGE: RowSpec =
-    row(RowId::TaskbarPage, copy::TASKBAR_PAGE, None, Control::Button(copy::TASKBAR_PAGE_BUTTON));
-
-/// Whether the page's row `id` shows; `None` for a row of another page.
-pub(in crate::ui) fn taskbar_row_shown(model: &SettingsModel, id: RowId) -> Option<bool> {
-    let state = model.taskbar.state;
-    Some(match id {
-        RowId::TaskbarChanges
-        | RowId::TaskbarChecklist
-        | RowId::ReplaceNow
-        | RowId::NotNow
-        | RowId::WinKeyStartFlow
-        | RowId::WinKeyShortcutsFlow => state == TaskbarState::Flow,
-        RowId::KeepTaskbar => matches!(state, TaskbarState::Trial { .. }),
-        RowId::BringTaskbarBack => matches!(state, TaskbarState::Trial { .. }),
-        _ => return None,
-    })
-}
-
-/// Whether search may offer the row `id`: the flow's and the trial's rows
-/// answer only once the switch unfolded them, so search leads to the switch.
-pub(in crate::ui) fn searchable(id: RowId) -> bool {
-    !matches!(
-        id,
-        RowId::TaskbarChanges
-            | RowId::TaskbarChecklist
-            | RowId::ReplaceNow
-            | RowId::NotNow
-            | RowId::KeepTaskbar
-            | RowId::BringTaskbarBack
-            | RowId::WinKeyStartFlow
-            | RowId::WinKeyShortcutsFlow
-    )
-}
 
 /// Whether Hexway holds the Windows taskbar's place now.
 pub(in crate::ui) fn replaces(model: &SettingsModel) -> bool {
@@ -157,8 +129,8 @@ pub(in crate::ui) fn taskbar_held(model: &SettingsModel, id: RowId) -> bool {
         RowId::ReplaceTaskbar => facts.state == TaskbarState::Beside && (facts.locked.is_some() || facts.unavailable),
         RowId::ReplaceNow => !facts.checklist_met || facts.locked.is_some() || facts.unavailable,
         RowId::TaskbarChecklist => facts.checklist_met,
-        RowId::WinKeyStartFlow | RowId::WinKeyStart => matches!(facts.win_key, WinKeySwitch::Locked(_)),
-        RowId::WinKeyShortcutsFlow | RowId::WinKeyShortcuts => matches!(facts.shortcuts, WinKeySwitch::Locked(_)),
+        RowId::WinKeyStart => matches!(facts.win_key, WinKeySwitch::Locked(_)),
+        RowId::WinKeyShortcuts => matches!(facts.shortcuts, WinKeySwitch::Locked(_)),
         _ => false,
     }
 }
@@ -189,21 +161,18 @@ pub(in crate::ui) fn taskbar_help(model: &SettingsModel, id: RowId, catalog: &Ca
             }))
         }
         RowId::TaskbarChecklist if !facts.checklist_met => Some(catalog.text(copy::CHECKLIST_MISSING).to_owned()),
-        // The keyboard switches: a locked one names its line, wherever it
-        // shows; the flow's choices say what they mean in the flow.
-        RowId::WinKeyStartFlow | RowId::WinKeyStart => match (&facts.win_key, id) {
-            (WinKeySwitch::Locked(line), _) => Some(catalog.fill(copy::WIN_KEY_LOCKED, [line])),
-            (_, RowId::WinKeyStartFlow) => Some(catalog.text(copy::WIN_KEY_FLOW_HELP).to_owned()),
+        // A locked keyboard switch names its line, on both pages.
+        RowId::WinKeyStart => match &facts.win_key {
+            WinKeySwitch::Locked(line) => Some(catalog.fill(copy::WIN_KEY_LOCKED, [line])),
             _ => None,
         },
-        RowId::WinKeyShortcutsFlow | RowId::WinKeyShortcuts => match (&facts.shortcuts, id) {
-            (WinKeySwitch::Locked(line), _) => Some(catalog.fill(copy::WIN_KEY_LOCKED, [line])),
-            (_, RowId::WinKeyShortcutsFlow) => Some(catalog.text(copy::WIN_KEY_FLOW_HELP).to_owned()),
+        RowId::WinKeyShortcuts => match &facts.shortcuts {
+            WinKeySwitch::Locked(line) => Some(catalog.fill(copy::WIN_KEY_LOCKED, [line])),
             _ => None,
         },
-        // Rows elsewhere that say Hexway changes nothing in Windows say what
-        // it does while it holds the taskbar's place.
-        RowId::Welcome | RowId::WindowsTaskbar if replaces(model) => Some(catalog.text(copy::REPLACE_KEPT).to_owned()),
+        // Get started's first line says what Hexway does while it holds the
+        // taskbar's place.
+        RowId::Welcome if replaces(model) => Some(catalog.text(copy::REPLACE_KEPT).to_owned()),
         RowId::WayBack if replaces(model) => Some(catalog.text(copy::TASKBAR_WAY_BACK_HELP).to_owned()),
         _ => None,
     }
@@ -214,19 +183,17 @@ impl SettingsView {
     pub(in crate::ui) fn taskbar_activate(&mut self, target: Target) -> Option<SettingsOutcome> {
         let facts = &self.model.taskbar;
         let action = match target {
-            Target::Button(RowId::TaskbarPage) => return Some(self.open_page(Page::Taskbar)),
-            Target::Button(RowId::TaskbarBack) => return Some(self.open_page(Page::About)),
             Target::Toggle(RowId::ReplaceTaskbar) => match facts.state {
                 TaskbarState::Beside if taskbar_held(&self.model, RowId::ReplaceTaskbar) => return Some(SettingsOutcome::unchanged()),
                 TaskbarState::Beside => TaskbarAction::OpenFlow,
                 TaskbarState::Flow => TaskbarAction::CloseFlow,
                 TaskbarState::Trial { .. } | TaskbarState::Kept => TaskbarAction::BringBack,
             },
-            Target::Toggle(RowId::WinKeyStartFlow) | Target::Toggle(RowId::WinKeyStart) => {
+            Target::Toggle(RowId::WinKeyStart) => {
                 let next = !facts.win_key.is_on();
                 TaskbarAction::ChooseWinKey(if next { WinKeySwitch::On } else { WinKeySwitch::Off })
             }
-            Target::Toggle(RowId::WinKeyShortcutsFlow) | Target::Toggle(RowId::WinKeyShortcuts) => {
+            Target::Toggle(RowId::WinKeyShortcuts) => {
                 let next = !facts.shortcuts.is_on();
                 TaskbarAction::ChooseShortcuts(if next { WinKeySwitch::On } else { WinKeySwitch::Off })
             }
@@ -243,11 +210,6 @@ impl SettingsView {
         };
         Some(SettingsOutcome::action(SettingsAction::Taskbar(action)))
     }
-
-    fn open_page(&mut self, page: Page) -> SettingsOutcome {
-        self.go_to(page);
-        SettingsOutcome::redraw(true)
-    }
 }
 
 // #########
@@ -259,7 +221,8 @@ mod tests {
     // -- Crate Imports --
     use super::super::model::SettingsModel;
     use super::super::rows::RowId;
-    use super::{TaskbarFacts, TaskbarState, replace_on, taskbar_help, taskbar_held, taskbar_row_shown};
+    use super::{TaskbarFacts, TaskbarState, replace_on, taskbar_help, taskbar_held};
+    use super::super::row_rule::row_shown;
     use super::super::inline_confirm::question_of;
     use super::super::pages::Page;
     use super::super::rows::{Control, page_rows};
@@ -273,24 +236,32 @@ mod tests {
 
     const FLOW_ROWS: [RowId; 4] = [RowId::TaskbarChanges, RowId::TaskbarChecklist, RowId::ReplaceNow, RowId::NotNow];
 
+    fn shown(model: &SettingsModel, row: RowId) -> bool {
+        row_shown(model, Page::Taskbar, 0, row)
+    }
+
     #[test]
     fn the_flow_shows_only_after_the_switch_and_the_trial_only_during_it() {
         let beside = with(TaskbarFacts::default());
         assert!(!replace_on(&beside));
         for row in FLOW_ROWS.into_iter().chain([RowId::KeepTaskbar, RowId::BringTaskbarBack]) {
-            assert_eq!(taskbar_row_shown(&beside, row), Some(false), "{row:?}");
+            assert!(!shown(&beside, row), "{row:?}");
         }
         let flow = with(TaskbarFacts { state: TaskbarState::Flow, checklist_met: true, ..TaskbarFacts::default() });
         assert!(replace_on(&flow));
         for row in FLOW_ROWS {
-            assert_eq!(taskbar_row_shown(&flow, row), Some(true), "{row:?}");
+            assert!(shown(&flow, row), "{row:?}");
         }
-        assert_eq!(taskbar_row_shown(&flow, RowId::KeepTaskbar), Some(false));
+        assert!(!shown(&flow, RowId::KeepTaskbar));
         let trial = with(TaskbarFacts { state: TaskbarState::Trial { seconds: 9, updated: false }, ..TaskbarFacts::default() });
-        assert_eq!(taskbar_row_shown(&trial, RowId::KeepTaskbar), Some(true));
-        assert_eq!(taskbar_row_shown(&trial, RowId::BringTaskbarBack), Some(true));
-        assert_eq!(taskbar_row_shown(&trial, RowId::ReplaceNow), Some(false));
-        assert_eq!(taskbar_row_shown(&trial, RowId::Quit), None, "another page's row");
+        assert!(shown(&trial, RowId::KeepTaskbar) && shown(&trial, RowId::BringTaskbarBack));
+        assert!(!shown(&trial, RowId::ReplaceNow));
+        for state in [TaskbarState::Beside, TaskbarState::Flow, TaskbarState::Kept] {
+            let model = with(TaskbarFacts { state, ..TaskbarFacts::default() });
+            for row in [RowId::WinKeyStart, RowId::WinKeyShortcuts, RowId::LeaveWinKeyTo] {
+                assert!(shown(&model, row), "the Windows key group in every state: {state:?} {row:?}");
+            }
+        }
     }
 
     #[test]
@@ -329,20 +300,21 @@ mod tests {
     }
 
     #[test]
-    fn search_finds_the_switch_never_a_step_of_the_flow() {
+    fn search_finds_the_flow_and_trial_rows_in_every_state() {
         let english = Catalog::english();
         let hits = search_rows("hide the windows taskbar now", english);
-        assert!(hits.iter().all(|hit| hit.spec.id != RowId::ReplaceNow), "Replace now waits for the flow");
+        assert!(hits.iter().any(|hit| hit.spec.id == RowId::ReplaceNow));
         let hits = search_rows("replace the windows taskbar", english);
         assert!(hits.iter().any(|hit| hit.spec.id == RowId::ReplaceTaskbar));
-        assert!(hits.iter().all(|hit| hit.spec.id != RowId::KeepTaskbar && hit.spec.id != RowId::NotNow));
+        assert!(search_rows("keep", english).iter().any(|hit| hit.spec.id == RowId::KeepTaskbar));
+        assert!(search_rows("not now", english).iter().any(|hit| hit.spec.id == RowId::NotNow));
     }
 
     #[test]
     fn rows_that_say_hexway_changes_nothing_say_otherwise_while_it_holds_the_taskbar() {
         let english = Catalog::english();
         let held = with(TaskbarFacts { state: TaskbarState::Kept, ..TaskbarFacts::default() });
-        for row in [RowId::Welcome, RowId::WindowsTaskbar, RowId::WayBack] {
+        for row in [RowId::Welcome, RowId::WayBack] {
             let help = taskbar_help(&held, row, english).expect("its own words while held");
             assert!(!help.contains("changes nothing") && !help.contains("never changed"), "{row:?}: {help}");
         }
@@ -375,8 +347,8 @@ mod tests {
         let at = |id| rows.iter().position(|row| *row == id).expect("on Get started");
         assert!(at(RowId::WayBack) < at(RowId::TaskbarPage) && at(RowId::TaskbarPage) < at(RowId::FinishGetStarted));
         let spec = page_rows(Page::GetStarted)[at(RowId::TaskbarPage)];
-        assert!(matches!(spec.control, Control::Button(_)), "a link to the page, never a switch");
+        assert_eq!(spec.control, Control::Door(Page::Taskbar), "a way to the page, never a switch");
         let help = Catalog::english().text(spec.help.expect("its line"));
-        assert!(help.starts_with("Later, Hexway can take the Windows taskbar's place"), "{help}");
+        assert!(help.starts_with("Later, Hexway can take its place"), "{help}");
     }
 }

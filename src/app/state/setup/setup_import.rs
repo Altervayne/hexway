@@ -13,7 +13,7 @@ use std::path::PathBuf;
 
 // -- Crate Imports --
 use super::super::AppState;
-use super::super::routine_plan::ask_line_of;
+use super::super::routines::plan::ask_line_of;
 use super::PathUse;
 use super::setup_io::{ImportJob, PlanFailed, Planned, SetupIoJob};
 use super::setup_words::{import_counts, left_out_lines, refusal_line, removed_counts};

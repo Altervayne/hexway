@@ -29,10 +29,9 @@ fn edits_of(action: SettingsAction) -> Vec<Edit> {
 #[test]
 fn the_page_opens_from_appearance_and_a_glyph_or_letters_become_the_icon() {
     let mut view = view();
-    let opened = view.start_button_activate(Target::Button(RowId::StartButtonPage));
-    assert!(opened.is_some());
+    view.activate(Target::Button(RowId::StartButtonPage), std::time::Instant::now());
     assert_eq!(view.page, Page::StartButton);
-    assert!(!view.rail_pages().contains(&Page::StartButton));
+    assert_eq!(Page::StartButton.parent(), Some(Page::Appearance));
     let glyph = view
         .start_button_activate(Target::Line(RowId::StartButtonGlyphs, 5))
         .expect("a glyph");

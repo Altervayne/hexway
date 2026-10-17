@@ -21,12 +21,13 @@ use crate::ui::copy::Phrase;
 use crate::ui::start::Arming;
 
 impl SettingsView {
-    /// The pages the rail lists, in order: Get started first while it shows.
+    /// The pages the rail lists with their own entry, in order, About last:
+    /// Get started first while it shows. Subpages hang under their parent.
     pub(in crate::ui) fn rail_pages(&self) -> Vec<Page> {
         Page::ALL
             .into_iter()
             .filter(|page| *page != Page::GetStarted || self.model.get_started)
-            .filter(|page| page.on_rail())
+            .filter(|page| page.parent().is_none())
             .collect()
     }
 
@@ -43,10 +44,6 @@ impl SettingsView {
         let act = SettingsOutcome::action;
         Some(match target {
             Target::Button(RowId::StartEmpty) => act(SettingsAction::StartEmpty),
-            Target::Button(RowId::OpenScreens) => {
-                self.go_to(Page::Screens);
-                SettingsOutcome::redraw(true)
-            }
             Target::Button(RowId::FinishGetStarted) => act(SettingsAction::FinishGetStarted),
             Target::Button(RowId::ShowGetStarted) => act(SettingsAction::ShowGetStarted),
             Target::Button(RowId::ExportSetup) => act(SettingsAction::ExportSetup),
@@ -188,13 +185,14 @@ mod tests {
         assert_eq!(done.action, SettingsAction::FinishGetStarted);
         let screens = view.activate(Target::Button(RowId::OpenScreens), now);
         assert_eq!(screens.action, SettingsAction::None);
+        assert_eq!(view.page, Page::Screens, "a door to the page");
     }
 
     #[test]
     fn the_review_and_the_preview_show_only_while_open_and_ask_for_what_they_say() {
         use crate::config::BundlePart;
         use crate::ui::settings::model::{ExportReview, ImportPreview};
-        use crate::ui::settings::screen_rows::row_shown;
+        use crate::ui::settings::row_rule::row_shown;
         let closed = model();
         for row in [
             RowId::ExportParts,
@@ -202,7 +200,7 @@ mod tests {
             RowId::ImportLines,
             RowId::ImportMode,
         ] {
-            assert!(!row_shown(&closed, 0, row), "{row:?}");
+            assert!(!row_shown(&closed, Page::Setup, 0, row), "{row:?}");
         }
         let mut open = model();
         open.export_review = Some(ExportReview {
@@ -222,7 +220,7 @@ mod tests {
             RowId::ImportLines,
             RowId::ImportMode,
         ] {
-            assert!(row_shown(&open, 0, row), "{row:?}");
+            assert!(row_shown(&open, Page::Setup, 0, row), "{row:?}");
         }
         let lines = super::setup_file_lines(&open, RowId::ExportParts, Catalog::english());
         assert_eq!(lines.len(), BundlePart::ALL.len());

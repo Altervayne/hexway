@@ -24,8 +24,18 @@ use crate::ui::start::Arming;
 impl SettingsView {
     /// Activate `target`; `began` is when the input that activates it began.
     pub(in crate::ui) fn activate(&mut self, target: Target, began: Instant) -> SettingsOutcome {
+        self.fresh = false;
+        if let Some(outcome) = self.navigation_activate(target) {
+            return outcome;
+        }
+        // Opening a record from its list is a step.
+        let record = self.record_here();
+        if matches!(target, Target::Button(RowId::EditorItem(_) | RowId::HiveItem(_))) {
+            self.keep_step();
+        }
         let hooked = self.editor_activate(target, began).or_else(|| self.setup_activate(target));
         if let Some(outcome) = hooked.or_else(|| self.status_activate(target)).or_else(|| self.taskbar_activate(target)) {
+            self.step_to_record(record);
             return outcome;
         }
         let act = SettingsOutcome::action;
@@ -38,10 +48,6 @@ impl SettingsView {
             },
             Target::Redo => act(SettingsAction::Redo),
             Target::Search => self.begin_field(None),
-            Target::Nav(page) => {
-                self.go_to(page);
-                SettingsOutcome::redraw(true)
-            }
             Target::Segment(RowId::Thickness, 3) => self.begin_field(Some(RowId::Thickness)),
             Target::Segment(RowId::Language, index) => {
                 match super::language_row::language_edit(&self.model, index, self.catalog) {
@@ -152,7 +158,13 @@ impl SettingsView {
                 self.confirm = None;
                 SettingsOutcome::redraw(true)
             }
-            Target::Result(index) => self.open_result(index),
+            // The ways around answer in `navigation_activate` above.
+            Target::Back
+            | Target::Nav(_)
+            | Target::Crumb(_)
+            | Target::Link(..)
+            | Target::TrialKeep
+            | Target::Result(_) => SettingsOutcome::unchanged(),
             // The editors' own targets answer in `editor_activate` above.
             Target::Choice(..)
             | Target::StepAction(..)
@@ -173,7 +185,6 @@ impl SettingsView {
             RowId::OpenStart => act(SettingsAction::OpenStart),
             RowId::EditLayout => act(SettingsAction::EditStartLayout),
             RowId::ConfigFile => act(SettingsAction::OpenConfigFile),
-            RowId::WindowsTaskbar => act(SettingsAction::OpenWindowsPage("ms-settings:taskbar")),
             RowId::QuietWindows => act(SettingsAction::OpenWindowsPage("ms-settings:notifications")),
             RowId::EdgeEverywhere => match self.model.screens.get(self.selected_screen()) {
                 Some(line) => act(SettingsAction::EdgeEverywhere(line.bar.edge)),
@@ -238,16 +249,6 @@ impl SettingsView {
         SettingsOutcome::action(action)
     }
 
-    /// Go to a search result's row: its page, scrolled to it, the focus on it.
-    fn open_result(&mut self, index: usize) -> SettingsOutcome {
-        let Some(hit) = self.search_hits.get(index).cloned() else {
-            return SettingsOutcome::unchanged();
-        };
-        self.go_to(hit.page);
-        self.pending_row = Some(hit.spec.id);
-        SettingsOutcome::redraw(true)
-    }
-
     /// Hand back `edits` as one change named `label`; a second change from the
     /// `coalesce` row within a moment joins it.
     pub(in crate::ui) fn commit_edits(
@@ -261,38 +262,5 @@ impl SettingsView {
             coalesce: coalesce.map(StepRow),
             announce: false,
         })
-    }
-
-    fn remove_band_chip(&mut self, index: usize) -> SettingsOutcome {
-        let mut band = self.band_entries();
-        if index >= band.len() || self.band_locked() {
-            return SettingsOutcome::unchanged();
-        }
-        band.remove(index);
-        let chip = self.model.band.get(index).cloned();
-        self.focus = None;
-        let (edits, label) = Self::band_edit(band, copy::STEP_BAND_REMOVED, chip.as_ref());
-        SettingsOutcome::action(SettingsAction::Commit {
-            label,
-            edits,
-            coalesce: None,
-            announce: true,
-        })
-    }
-
-    fn add_band_chip(&mut self, index: usize) -> SettingsOutcome {
-        let Some(choice) = self.model.band_choices.get(index).cloned() else {
-            return SettingsOutcome::unchanged();
-        };
-        if self.band_locked() {
-            return SettingsOutcome::unchanged();
-        }
-        self.band_menu = false;
-        let mut band = self.band_entries();
-        band.push(choice.entry.clone());
-        self.commit_edits(
-            Self::band_edit(band, copy::STEP_BAND_ADDED, Some(&choice)),
-            None,
-        )
     }
 }

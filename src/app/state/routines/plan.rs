@@ -10,8 +10,8 @@
 use std::time::Duration;
 
 // -- Crate Imports --
-use super::hive_words::hive_phrase;
-use super::routine_window_plan::{finish_index, window_work};
+use super::super::hive_words::hive_phrase;
+use super::window_plan::{finish_index, window_work};
 use crate::app::routine::{PlannedStep, RunPlan, StepWork};
 use crate::config::{
     CommandRecord, HiveRecord, RoutineRecord, RunWindow, Runnable, StepRun, TileTarget,
@@ -31,7 +31,7 @@ const WAITING: TemplateKey<1> = TemplateKey::new("routine.waiting", ["time"]);
 const EXPANDED: TemplateKey<2> = TemplateKey::new("trust.step.expanded", ["line", "expanded"]);
 
 /// The Hexway action a token names, if this build has it.
-pub(super) fn action_named(token: &str) -> Option<QuickAction> {
+pub(in crate::app::state) fn action_named(token: &str) -> Option<QuickAction> {
     Some(match token {
         "lock" => QuickAction::Lock,
         "show_desktop" => QuickAction::ShowDesktop,
@@ -54,7 +54,7 @@ pub(super) fn action_named(token: &str) -> Option<QuickAction> {
 }
 
 /// What running `run` does.
-pub(super) fn work_of(run: &Runnable) -> StepWork {
+pub(in crate::app::state) fn work_of(run: &Runnable) -> StepWork {
     match run {
         Runnable::Open { target, arguments } => {
             let opened = match target {
@@ -117,7 +117,7 @@ pub(super) fn work_of(run: &Runnable) -> StepWork {
 }
 
 /// A short name for what `run` does: the app, the file or the program.
-pub(super) fn label_of(run: &Runnable, app_name: &dyn Fn(&str) -> Option<String>) -> Phrase {
+pub(in crate::app::state) fn label_of(run: &Runnable, app_name: &dyn Fn(&str) -> Option<String>) -> Phrase {
     let last_part = |text: &str| {
         let trimmed = text.trim_end_matches(['\\', '/']);
         trimmed
@@ -154,7 +154,7 @@ pub(super) fn label_of(run: &Runnable, app_name: &dyn Fn(&str) -> Option<String>
 
 /// The full line of what `run` does, an app by its listed name, with every
 /// `%VAR%` it holds also shown expanded.
-pub(super) fn ask_line_of(
+pub(in crate::app::state) fn ask_line_of(
     run: &Runnable,
     catalog: &Catalog,
     app_name: &dyn Fn(&str) -> Option<String>,
@@ -166,7 +166,7 @@ pub(super) fn ask_line_of(
 
 /// `line`, followed by what `expanding` expands to here when it holds a
 /// `%VAR%`.
-pub(super) fn with_expansion(line: String, expanding: &str, catalog: &Catalog) -> String {
+pub(in crate::app::state) fn with_expansion(line: String, expanding: &str, catalog: &Catalog) -> String {
     let expanded = expand_environment_variables(expanding);
     if expanded == expanding {
         line
@@ -177,7 +177,7 @@ pub(super) fn with_expansion(line: String, expanding: &str, catalog: &Catalog) -
 
 /// The name a hive step shows: the hive's own, or its section when the hive
 /// is gone.
-pub(super) fn hive_step_name(hives: &[HiveRecord], id: &str) -> Phrase {
+pub(in crate::app::state) fn hive_step_name(hives: &[HiveRecord], id: &str) -> Phrase {
     hives.iter().find(|hive| hive.id == id).map_or_else(
         || Phrase::verbatim(format!("hive.{id}")),
         |hive| hive_phrase(hive.name.as_deref()),
@@ -186,7 +186,7 @@ pub(super) fn hive_step_name(hives: &[HiveRecord], id: &str) -> Phrase {
 
 /// The plan of a usable routine. A command step runs the command it names; a
 /// hive step shows the name of one of `hives`.
-pub(super) fn plan_of(
+pub(in crate::app::state) fn plan_of(
     routine: &RoutineRecord,
     commands: &[CommandRecord],
     hives: &[HiveRecord],

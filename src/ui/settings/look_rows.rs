@@ -86,14 +86,17 @@ pub(super) const APPEARANCE: &[RowSpec] = &[
         RowId::CustomizeColours,
         copy::CUSTOMIZE_COLOURS,
         None,
-        Control::Button(copy::CUSTOMIZE_COLOURS_BUTTON),
+        Control::Door(Page::Colours),
     ),
     row(
         RowId::StartButtonPage,
         copy::START_BUTTON_PAGE,
         None,
-        Control::Button(copy::START_BUTTON_PAGE_BUTTON),
+        Control::Door(Page::StartButton),
     ),
+    row(RowId::LivingMark, copy::LIVING_MARK, Some(SettingKey::LivingMark), ON_OFF),
+    row(RowId::CalmOnSaver, copy::CALM_ON_SAVER, Some(SettingKey::CalmOnSaver), ON_OFF),
+    row(RowId::StartupReveal, copy::STARTUP_REVEAL, Some(SettingKey::StartupReveal), ON_OFF),
     row(
         RowId::Thickness,
         copy::THICKNESS,
@@ -111,18 +114,6 @@ pub(super) const APPEARANCE: &[RowSpec] = &[
         copy::MOTION,
         Some(SettingKey::Motion),
         Control::Segmented(copy::MOTION_CHOICES),
-    ),
-    row(
-        RowId::RemoveUnusedPictures,
-        copy::REMOVE_UNUSED_PICTURES,
-        None,
-        Control::Button(copy::REMOVE_UNUSED_BUTTON),
-    ),
-    row(
-        RowId::RestorePictures,
-        copy::RESTORE_PICTURES,
-        None,
-        Control::Button(copy::RESTORE_PICTURES_BUTTON),
     ),
     row(
         RowId::ResetPage(Page::Appearance),

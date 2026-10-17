@@ -6,7 +6,7 @@
 
 // -- Crate Imports --
 use super::AppState;
-use super::routine_plan::{action_named, hive_step_name, label_of};
+use super::routines::plan::{action_named, hive_step_name, label_of};
 use crate::config::{BandEntry, Runnable, SettingKey, StepRun, TileTarget};
 use crate::locale::{PluralKey, TemplateKey, TextKey};
 use crate::ui::copy::{builtin_name, command_line, list_text, routine_name, seconds_text};

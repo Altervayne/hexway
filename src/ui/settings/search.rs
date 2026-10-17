@@ -4,11 +4,16 @@
 //! language, plus the English words, so "taskbar" still finds a row in any
 //! language. Case, accents and ligatures fold away. Every word of the query
 //! has to be found; the run of the label the whole query matches is bold.
-//! Results keep the page order, each row once.
+//! Results keep the page order, each row once, on its home page. Every row
+//! is found whatever the state; one revealed in place leads to what reveals
+//! it.
 
 // -- Crate Imports --
+use super::SettingsView;
+use super::page_words::{row_help, row_label};
+use super::row_rule::{revealer, row_shown};
 use super::pages::Page;
-use super::rows::{RowSpec, page_rows};
+use super::rows::{RowId, RowSpec, home_of, page_rows};
 use crate::locale::{Catalog, folded_needle, folded_text, locate};
 
 /// One row a query found.
@@ -34,7 +39,8 @@ pub(in crate::ui) fn search_rows(query: &str, catalog: &Catalog) -> Vec<SearchHi
     for page in Page::ALL.into_iter().filter(|page| *page != Page::GetStarted) {
         for spec in page_rows(page) {
             if hits.iter().any(|hit| hit.spec.id == spec.id)
-                || !super::taskbar_page::searchable(spec.id)
+                || !searched(spec.id)
+                || home_of(spec.id).is_some_and(|home| home != page)
                 || !finds(spec, &words, catalog)
             {
                 continue;
@@ -42,9 +48,8 @@ pub(in crate::ui) fn search_rows(query: &str, catalog: &Catalog) -> Vec<SearchHi
             hits.push(SearchHit {
                 spec: *spec,
                 page,
-                matched: spec
-                    .label
-                    .and_then(|label| locate(catalog.text(label), &needle))
+                matched: row_label(spec, catalog)
+                    .and_then(|label| locate(&label, &needle))
                     .map(|(start, end, _)| (start, end)),
             });
         }
@@ -52,13 +57,34 @@ pub(in crate::ui) fn search_rows(query: &str, catalog: &Catalog) -> Vec<SearchHi
     hits
 }
 
+impl SettingsView {
+    /// The rows `query` finds that lead somewhere now: each shown where it
+    /// lives, or revealed in place by a row that is. A row with nothing to
+    /// choose between, or one only a preview holds, is left out while it is
+    /// absent.
+    pub(in crate::ui) fn find(&self, query: &str) -> Vec<SearchHit> {
+        let screen = self.selected_screen();
+        let lands = |hit: &SearchHit| {
+            let row = revealer(&self.model, screen, hit.spec.id).map_or(hit.spec.id, |by| by.row);
+            row_shown(&self.model, hit.page, screen, row)
+        };
+        search_rows(query, self.catalog).into_iter().filter(lands).collect()
+    }
+}
+
+/// Whether search offers row `id`: not "What changes", whose words the flow
+/// shows in full, nor an empty list's line, nor the width that the
+/// thickness row already stands for.
+fn searched(id: RowId) -> bool {
+    !matches!(id, RowId::TaskbarChanges | RowId::HiveHotkeysEmpty | RowId::ScreenWidth)
+}
+
 /// Whether every (folded) word is somewhere in the row's words.
 fn finds(spec: &RowSpec, words: &[&str], catalog: &Catalog) -> bool {
-    let text = |key: Option<crate::locale::TextKey>| key.map_or("", |key| catalog.text(key));
     let haystack = folded_text(&format!(
         "{} {} {} {} {}",
-        text(spec.label),
-        text(spec.help),
+        row_label(spec, catalog).unwrap_or_default(),
+        row_help(spec, catalog).unwrap_or_default(),
         catalog.text(spec.keywords),
         catalog.text(spec.group),
         Catalog::english().text(spec.keywords),
@@ -117,6 +143,25 @@ mod tests {
         assert_eq!(accent[0].matched, Some((0, 6)));
         assert!(search_rows("   ", english).is_empty());
         assert!(search_rows("wallpaper", english).is_empty());
+    }
+
+    #[test]
+    fn every_row_is_found_whatever_its_state_once_on_its_home_page() {
+        use crate::ui::settings::pages::Page;
+        let english = Catalog::english();
+        let page_of = |query: &str, row: RowId| {
+            let hits = search_rows(query, english);
+            assert_eq!(hits.iter().filter(|hit| hit.spec.id == row).count(), 1, "{query}: {row:?} once");
+            hits.into_iter().find(|hit| hit.spec.id == row).map(|hit| hit.page)
+        };
+        assert_eq!(page_of("windows key opens", RowId::WinKeyStart), Some(Page::Taskbar));
+        assert_eq!(page_of("leave the windows key", RowId::LeaveWinKeyTo), Some(Page::Taskbar));
+        assert_eq!(page_of("quiet mode shortcut", RowId::QuietHotkey), Some(Page::QuickSettings));
+        assert_eq!(page_of("put windows back", RowId::PutBackHotkey), Some(Page::Hives));
+        assert_eq!(page_of("reveal delay", RowId::RevealDelay), Some(Page::Screens), "revealed in place, still found");
+        assert_eq!(page_of("mark shows status", RowId::LivingMark), Some(Page::Appearance), "moved with its row");
+        assert_eq!(page_of("remove unused pictures", RowId::RemoveUnusedPictures), Some(Page::Setup));
+        assert_eq!(page_of("tray", RowId::TrayPage), Some(Page::Bar), "a door, by its page's own name");
     }
 
     #[test]

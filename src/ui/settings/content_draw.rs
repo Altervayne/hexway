@@ -11,6 +11,8 @@ mod scope_draw;
 use super::SettingsView;
 use super::copy;
 use super::layout::{Block, LayoutInput, lay_out};
+use super::page_words::{row_help, row_label};
+use super::row_rule::revealer;
 use super::target::Target;
 use crate::config::BarStyle;
 use crate::render::theme::Palette;
@@ -178,14 +180,8 @@ impl SettingsView {
                     )?;
                 }
             }
-            Block::Title { bounds, text } if on_screen(*bounds) => {
-                context.draw_text(
-                    text,
-                    TextStyle::Heading,
-                    shifted(*bounds, by),
-                    palette.text_primary,
-                    TextAlignment::Leading,
-                )?;
+            Block::Condition { bounds, row, reason, lines } if on_screen(*bounds) => {
+                self.draw_condition(context, palette, (shifted(*bounds, by), lines), (*row, *reason))?;
             }
             Block::Group { bounds, title } if on_screen(*bounds) => {
                 let bounds = shifted(*bounds, by);
@@ -240,20 +236,24 @@ impl SettingsView {
                     copy::RESULT_PATH,
                     [catalog.text(hit.page.name()), catalog.text(hit.spec.group)],
                 );
-                let label_text = hit.spec.label.map_or("", |label| catalog.text(label));
-                self.draw_matched_label(context, palette, label, label_text, hit.matched, &path)?;
-                let help = LogicalRect {
+                let label_text = row_label(&hit.spec, catalog).unwrap_or_default();
+                self.draw_matched_label(context, palette, label, &label_text, hit.matched, &path)?;
+                let mut help = LogicalRect {
                     top: bounds.top + 30.0,
                     bottom: bounds.top + 46.0,
                     ..label
                 };
-                context.draw_text(
-                    hit.spec.help.map_or("", |help| catalog.text(help)),
-                    TextStyle::Caption,
-                    help,
-                    palette.text_secondary,
-                    TextAlignment::Leading,
-                )?;
+                // A row revealed in place says what reveals it.
+                let revealed = revealer(&self.model, self.selected_screen(), hit.spec.id).and_then(|by| by.condition);
+                let words = match revealed {
+                    Some(condition) => {
+                        self.draw_reason_mark(context, palette, help)?;
+                        help.left += 20.0;
+                        condition.render(catalog)
+                    }
+                    None => row_help(&hit.spec, catalog).unwrap_or_default(),
+                };
+                context.draw_text(&words, TextStyle::Caption, help, palette.text_secondary, TextAlignment::Leading)?;
                 let center = (bounds.top + bounds.bottom) / 2.0;
                 let chevron = LogicalRect {
                     left: bounds.right - 28.0,

@@ -76,15 +76,10 @@ pub(super) const GET_STARTED: &[RowSpec] = &[
         Some(SettingKey::StartHotkey),
         Control::Hotkey,
     ),
-    row(
-        RowId::OpenScreens,
-        copy::OPEN_SCREENS,
-        None,
-        Control::Button(copy::OPEN_SCREENS_BUTTON),
-    ),
+    row(RowId::OpenScreens, copy::OPEN_SCREENS, None, Control::Door(Page::Screens)),
     row(RowId::StartWithWindows, copy::START_WITH_WINDOWS, None, ON_OFF),
     row(RowId::WayBack, copy::WAY_BACK, None, Control::Note),
-    row(RowId::TaskbarPage, copy::TASKBAR_LATER, None, Control::Button(copy::TASKBAR_PAGE_BUTTON)),
+    row(RowId::TaskbarPage, copy::TASKBAR_LATER, None, Control::Door(Page::Taskbar)),
     row(
         RowId::FinishGetStarted,
         copy::FINISH_GET_STARTED,
@@ -161,6 +156,7 @@ pub(super) const KEYBOARD: &[RowSpec] = &[
     row(RowId::LeaveWinKeyTo, copy::LEAVE_WIN_KEY_TO, Some(SettingKey::LeaveWinKeyTo), Control::TextField),
     row(RowId::WinKeyAdministrator, copy::WIN_KEY_ADMINISTRATOR, None, Control::Note),
     row(RowId::WinKeyWatched, copy::WIN_KEY_WATCHED, None, Control::Note),
+    row(RowId::HiveHotkeysEmpty, copy::HIVE_HOTKEYS, None, Control::Note),
 ];
 
 pub(super) const SETUP: &[RowSpec] = &[
@@ -223,6 +219,18 @@ pub(super) const SETUP: &[RowSpec] = &[
         None,
         Control::Button(copy::BACKUPS_BUTTON),
     ),
+    row(
+        RowId::RemoveUnusedPictures,
+        copy::REMOVE_UNUSED_PICTURES,
+        None,
+        Control::Button(copy::REMOVE_UNUSED_BUTTON),
+    ),
+    row(
+        RowId::RestorePictures,
+        copy::RESTORE_PICTURES,
+        None,
+        Control::Button(copy::RESTORE_PICTURES_BUTTON),
+    ),
     row(RowId::ResetAll, copy::RESET_ALL, None, RESET),
 ];
 
@@ -241,13 +249,6 @@ pub(super) const ABOUT: &[RowSpec] = &[
         None,
         Control::Button(copy::SHOW_GET_STARTED_BUTTON),
     ),
-    row(
-        RowId::WindowsTaskbar,
-        copy::WINDOWS_TASKBAR,
-        None,
-        Control::Button(copy::WINDOWS_TASKBAR_BUTTON),
-    ),
-    super::taskbar_page::TASKBAR_PAGE,
     row(
         RowId::Quit,
         copy::QUIT,

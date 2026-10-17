@@ -7,7 +7,7 @@
 
 // -- Crate Imports --
 use super::AppState;
-use super::routine_run::UNUSABLE_STEP;
+use super::routines::run::UNUSABLE_STEP;
 use crate::platform::{
     Key, KeyEvent, KeyModifiers, MouseButton, MouseEvent, PathPresence, PointerKind,
     PointerModifiers, paste_text,
@@ -215,7 +215,7 @@ pub(super) fn start_key(key: Key, modifiers: KeyModifiers) -> Option<StartKey> {
         Key::Letter('Z') if modifiers.shift => StartKey::Redo,
         Key::Letter('Z') => StartKey::Undo,
         Key::Letter('Y') => StartKey::Redo,
-        Key::Letter(_) => return None,
+        Key::Letter(_) | Key::GoBack | Key::GoForward => return None,
     };
     Some(key)
 }

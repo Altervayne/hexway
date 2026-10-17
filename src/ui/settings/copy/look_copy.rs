@@ -1,7 +1,7 @@
 //! The words of the Appearance and Bar pages' rows, and their choices.
 
 // -- Crate Imports --
-use super::row_copy::{GROUP_RESET, RESET_PAGE_HELP, RowCopy, copy};
+use super::row_copy::{GROUP_RESET, RESET_PAGE_HELP, RowCopy, copy, page_help, page_label};
 use crate::locale::TextKey;
 
 pub const GROUP_PRESETS: TextKey = TextKey::new("settings.group.presets");
@@ -153,17 +153,15 @@ pub const MOTION_CHOICES: &[TextKey] = &[
     TextKey::new("settings.choice.motion.off"),
 ];
 
-pub const RESET_APPEARANCE: RowCopy = copy(
+pub const RESET_APPEARANCE: RowCopy = page_label(
     GROUP_RESET,
-    TextKey::new("settings.row.reset_appearance.label"),
     RESET_PAGE_HELP,
     TextKey::new("settings.row.reset_appearance.keywords"),
 );
 
-pub const WINDOW_SCOPE: RowCopy = copy(
+pub const WINDOW_SCOPE: RowCopy = page_help(
     GROUP_WINDOW_LIST,
     TextKey::new("settings.row.window_scope.label"),
-    TextKey::new("settings.row.window_scope.help"),
     TextKey::new("settings.row.window_scope.keywords"),
 )
 .with_step(TextKey::new("settings.row.window_scope.step"));
@@ -252,9 +250,8 @@ pub const SAMPLE_INTERVAL_CHOICES: &[TextKey] = &[
     TextKey::new("settings.choice.sample_interval.five_seconds"),
 ];
 
-pub const RESET_BAR: RowCopy = copy(
+pub const RESET_BAR: RowCopy = page_label(
     GROUP_RESET,
-    TextKey::new("settings.row.reset_bar.label"),
     RESET_PAGE_HELP,
     TextKey::new("settings.row.reset_bar.keywords"),
 );

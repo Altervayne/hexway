@@ -47,6 +47,8 @@ pub(in crate::ui) enum Control {
     EdgeCross,
     /// Nothing: the label and help say it all.
     Note,
+    /// The whole row opens this page, marked with a chevron.
+    Door(Page),
     /// The editors' controls: a text field, a path field with Browse, a list
     /// to pick from, a step's glyph buttons, the kinds a new step starts
     /// from, a step's zone picker and the layout stage.
@@ -127,6 +129,25 @@ pub(in crate::ui) fn page_rows(page: Page) -> &'static [RowSpec] {
     }
 }
 
+/// The one page a row shown on several pages belongs to, for Reset and
+/// search; `None` for a row on one page.
+pub(in crate::ui) fn home_of(id: RowId) -> Option<Page> {
+    Some(match id {
+        RowId::Preset => Page::Appearance,
+        RowId::StartHotkey | RowId::OpenStart => Page::Start,
+        RowId::PutBackHotkey => Page::Hives,
+        RowId::QuietHotkey => Page::QuickSettings,
+        RowId::StartWithWindows => Page::About,
+        RowId::Handover => Page::Setup,
+        RowId::WinKeyStart
+        | RowId::WinKeyShortcuts
+        | RowId::LeaveWinKeyTo
+        | RowId::WinKeyAdministrator
+        | RowId::WinKeyWatched => Page::Taskbar,
+        _ => return None,
+    })
+}
+
 /// A hive's hotkey row, for the Keyboard page.
 pub(in crate::ui) const HIVE_HOTKEY: RowSpec = row(
     RowId::HiveHotkey(0),
@@ -175,7 +196,8 @@ mod tests {
                 if let Control::Segmented(options) = spec.control {
                     assert!(options.len() >= 2, "{:?}", spec.id);
                 }
-                assert!(spec.label.is_some(), "{:?}", spec.id);
+                let label = super::super::page_words::row_label(spec, crate::locale::Catalog::english());
+                assert!(label.is_some_and(|label| !label.is_empty()), "{:?}", spec.id);
             }
         }
     }

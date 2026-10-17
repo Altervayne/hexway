@@ -202,6 +202,12 @@ find_a_setting = Rechercher un paramètre
 search_title = Recherche
 
 [settings.search]
+crumbs = {parent} > {page}
+shows_when = Visible quand {setting} est sur {value}
+shows_while_replacing = Visible pendant le remplacement de la barre des tâches Windows
+shows_before_replacing = Visible avant que Hexway remplace la barre des tâches Windows
+shows_during_trial = Visible pendant l'essai de 15 s qui suit Remplacer maintenant
+revealed_status = {label} : {condition}.
 nothing_matches = Rien ne correspond à "{query}". Essayez bord, raccourci ou couleur.
 result_path = {page} > {group}
 result_label = {label} - {path}
@@ -211,6 +217,8 @@ undo_step = Annuler : {step}
 redo_step = Rétablir : {step}
 
 [settings.group]
+ready = Quand vous êtes prêt
+bar_end = La fin de la barre
 reset = Réinitialiser
 hotkey = Raccourci
 defaults = Réglages par défaut
@@ -230,7 +238,6 @@ hexway_hotkeys = Raccourcis Hexway
 files = Fichiers
 folders = Dossiers
 language = Langue
-windows_taskbar = La barre des tâches Windows
 quit = Quitter
 screens = Vos écrans
 this_screen = Cet écran
@@ -243,9 +250,7 @@ your_screens = Vos écrans
 sign_in = À l'ouverture de session
 way_back = Pour revenir en arrière
 handover = Votre config.ini
-pictures = Images
 start_button = Bouton Démarrer
-colours_back = Apparence
 colours_preview = Aperçu
 start_button_preview = Aperçu
 start_button_icon = Son icône
@@ -258,6 +263,10 @@ hive_members = Ses fenêtres
 hive_arrangement = Leur place
 
 [settings.row]
+reset_page.label = Réinitialiser la page {page}
+page_door.label = {page}
+hive_hotkeys.label = Raccourcis des ruches
+hive_hotkeys.keywords = raccourcis ruches touches clavier
 preset.label = Préréglage
 preset.help = Tout un style d'un coup. Les réglages que vous avez changés vous-même restent tels quels.
 preset.keywords = thème préréglage style apparence corridor passerelle dock quart de nuit espace lointain mono
@@ -313,7 +322,6 @@ motion.label = Animations
 motion.help = Réduites : animations deux fois plus courtes. Aucune : pas d'animation.
 motion.keywords = animations mouvement effets réduire désactiver accessibilité
 motion.step = animations
-reset_appearance.label = Réinitialiser l'apparence
 reset_appearance.keywords = réinitialiser apparence défaut
 reset_page.help = Les réglages définis dans config.ini ne changent pas.
 window_buttons.label = Boutons des fenêtres
@@ -333,7 +341,7 @@ wide_expand.help = Application active : l'arborescence reste dégagée.
 wide_expand.keywords = arbre déplier large verticale fenêtres titres groupe
 wide_expand.step = fenêtres sous leur application
 window_scope.label = Fenêtres listées
-window_scope.help = Les fenêtres que liste chaque barre. Un écran peut choisir les siennes dans la page Écrans.
+window_scope.help = Les fenêtres que liste chaque barre. Un écran peut choisir les siennes dans {page}.
 window_scope.keywords = fenêtres boutons cet écran tous les écrans liste barre des tâches où les fenêtres sont ouvertes
 window_scope.step = fenêtres listées
 preview_delay.label = Délai avant l'aperçu
@@ -348,7 +356,6 @@ sample_interval.label = Fréquence de mesure
 sample_interval.help = Pour le processeur, la mémoire et le réseau.
 sample_interval.keywords = fréquence intervalle mesure télémétrie rafraîchissement processeur mémoire cpu ram
 sample_interval.step = fréquence de mesure
-reset_bar.label = Réinitialiser la barre
 reset_bar.keywords = réinitialiser barre défaut
 open_start.label = Ouvrir Démarrer
 open_start.help = Démarrer s'ouvre par-dessus cette fenêtre.
@@ -368,7 +375,6 @@ start_hotkey.help = Ouvre ou ferme Démarrer sur l'écran de la fenêtre au prem
 start_hotkey.keywords = raccourci clavier touches démarrer ctrl maj espace
 start_hotkey.step = Ouvrir Démarrer
 keyboard_start_hotkey.keywords = raccourci clavier touches démarrer
-reset_start.label = Réinitialiser Démarrer
 reset_start.help = Vos vignettes, pages et dossiers sont conservés, tout comme les réglages de config.ini.
 reset_start.keywords = réinitialiser démarrer défaut
 hive_mode.label = Quand une ruche est activée
@@ -388,7 +394,6 @@ put_back_hotkey.help = Remet en place les fenêtres déplacées par la dernière
 put_back_hotkey.keywords = raccourci clavier remettre en place fenêtres annuler ruche
 put_back_hotkey.step = Remettre les fenêtres en place
 keyboard_put_back_hotkey.keywords = raccourci clavier remettre en place fenêtres
-reset_hives.label = Réinitialiser les ruches
 reset_hives.help = Vos ruches sont conservées, tout comme les réglages de config.ini.
 reset_hives.keywords = réinitialiser ruches défaut
 hive_hotkey.help = Active la ruche ; si elle l'est déjà, remet ses fenêtres en place.
@@ -411,9 +416,6 @@ language.label = Langue
 language.help = Une langue sans traduction s'affiche en anglais.
 language.keywords = langue traduction français anglais
 language.step = langue
-windows_taskbar.label = La barre des tâches Windows
-windows_taskbar.help = Hexway fonctionne à côté et ne change rien dans Windows.
-windows_taskbar.keywords = windows barre des tâches paramètres à côté masquer automatiquement
 quit.label = Quitter Hexway
 quit.help = Ses barres se ferment et Démarrer ne s'ouvre plus jusqu'à ce que vous relanciez Hexway depuis le menu Démarrer de Windows.
 quit.keywords = quitter sortir fermer hexway arrêter
@@ -428,11 +430,11 @@ screen_edge.help = Position de la barre sur cet écran.
 screen_edge.keywords = bord position haut bas gauche droite emplacement barre des tâches alignement
 screen_edge.step = bord
 screen_size.label = Taille sur cet écran
-screen_size.help = Général reprend Apparence > Taille. Choisissez une taille propre à cette barre.
+screen_size.help = Général reprend {page}. Choisissez une taille propre à cette barre.
 screen_size.keywords = taille épaisseur hauteur largeur fine large cet écran
 screen_size.step = taille
 screen_form.label = Forme sur cet écran
-screen_form.help = Général reprend Apparence > Forme. Choisissez une forme propre à cette barre.
+screen_form.help = Général reprend {page}. Choisissez une forme propre à cette barre.
 screen_form.keywords = forme barre îlots cet écran
 screen_form.step = forme
 screen_content.label = Contenu
@@ -505,7 +507,6 @@ welcome.keywords = bienvenue premiers pas démarrage commencer
 start_empty.label = Démarrer contient déjà quelques vignettes
 start_empty.help = Fichiers, Paramètres Windows et Paramètres Hexway, jusqu'à ce que vous les changiez.
 start_empty.keywords = démarrer vide vignettes premières
-open_screens.label = Écrans
 open_screens.help = Un écran branché plus tard reçoit une barre secondaire.
 open_screens.keywords = écrans moniteurs affichages
 start_with_windows.label = Démarrer avec Windows
@@ -513,10 +514,10 @@ start_with_windows.help = Hexway démarre à l'ouverture de session. Désactivé
 start_with_windows.keywords = démarrage automatique ouverture session lancement
 start_with_windows.unknown = Windows n'a pas indiqué si Hexway démarre avec lui.
 way_back.label = Pour en sortir
-way_back.help = Pour ne plus utiliser Hexway, quittez-le depuis Paramètres, À propos. La barre des tâches de Windows est toujours là ; Hexway ne l'a jamais modifiée. Si Hexway ne répond plus, arrêtez-le dans le Gestionnaire des tâches, et si un vide reste au bord de l'écran, fermez puis rouvrez la session.
+way_back.help = Pour ne plus utiliser Hexway, quittez-le depuis {page}. La barre des tâches de Windows est toujours là ; Hexway ne l'a jamais modifiée. Si Hexway ne répond plus, arrêtez-le dans le Gestionnaire des tâches, et si un vide reste au bord de l'écran, fermez puis rouvrez la session.
 way_back.keywords = quitter arrêter désinstaller sortir
 finish_get_started.label = C'est tout
-finish_get_started.help = Vous pouvez revenir ici depuis À propos.
+finish_get_started.help = Vous pouvez revenir ici depuis {page}.
 finish_get_started.keywords = terminé fin premiers pas
 show_get_started.label = Premiers pas
 show_get_started.help = Les premières étapes, à nouveau. Les afficher ne change rien.
@@ -573,7 +574,6 @@ start_button_underline.label = Ligne du corridor sous mon image
 start_button_underline.help = Garde la ligne d'accent sous votre icône, pour que le bouton se lise toujours comme Démarrer.
 start_button_underline.keywords = démarrer bouton corridor ligne soulignement accent
 start_button_underline.step = ligne du corridor sous l'image
-start_button_page.label = Bouton Démarrer
 start_button_page.help = Votre glyphe, vos lettres ou votre image sur le bouton qui ouvre Démarrer, et son aspect sur chaque barre.
 start_button_page.keywords = démarrer bouton marque logo icône image glyphe lettres personnalisé
 start_button_crops.label = Aperçu
@@ -592,12 +592,8 @@ surfaces.label = Surfaces
 surfaces.help = Les panneaux sombres sur lesquels sont dessinées chaque barre, Démarrer et cette fenêtre.
 surfaces.keywords = surfaces fond sombre panneaux chaud graphite vide thème couleurs
 surfaces.step = surfaces
-customize_colours.label = Personnaliser les couleurs
 customize_colours.help = Votre accent, vos surfaces et votre texte, vérifiés au fur et à mesure pour que tout reste lisible.
 customize_colours.keywords = couleurs thème personnaliser accent surfaces texte éditeur
-colours_back.label = Retour à Apparence
-colours_back.help = Préréglages, aspect, bouton Démarrer, taille et animations.
-colours_back.keywords = apparence retour
 theme_preview.label = Le rendu
 theme_preview.help = Démarrer, les commandes et les résultats, dans vos couleurs. La barre elle-même change au fur et à mesure.
 theme_preview.keywords = aperçu couleurs thème exemple
@@ -623,7 +619,7 @@ add_object_colour.label = Ajouter une couleur
 add_object_colour.help = Tapez #RRGGBB puis Entrée. Jusqu'à 8 couleurs à vous ; au-delà, la plus ancienne part.
 add_object_colour.keywords = ajouter couleur vignette ruche personnalisée
 save_preset.label = Enregistrer comme préréglage
-save_preset.help = Garde tout cet aspect, couleurs et bouton Démarrer compris, avec vos préréglages dans Apparence.
+save_preset.help = Garde tout cet aspect, couleurs et bouton Démarrer compris, avec vos préréglages dans {page}.
 save_preset.keywords = préréglage enregistrer aspect thème
 reset_colours.label = Revenir aux couleurs Corridor
 reset_colours.help = Retire votre accent, vos surfaces et votre texte. Vos couleurs de vignettes et de ruches restent.
@@ -769,7 +765,6 @@ identify = Identifier les écrans
 edge_everywhere = Appliquer à tous
 forget = Oublier
 start_empty = Commencer vide
-open_screens = Ouvrir Écrans
 finish_get_started = Terminé
 show_get_started = Afficher les premiers pas
 handover = Les transférer...
@@ -781,9 +776,6 @@ setup_cancel = Annuler
 remove_unused_pictures = Retirer
 restore_pictures = Restaurer
 start_button_picture = Choisir une image...
-start_button_page = Personnaliser...
-customize_colours = Personnaliser...
-colours_back = Retour
 save_preset = Enregistrer
 reset_colours = Réinitialiser
 use_preset = Utiliser
@@ -922,7 +914,6 @@ own_size[other] = {count} écrans ont leur propre taille : {screens}.
 own_form[=1] = {screens} a sa propre forme.
 own_form[one] = {count} écran a sa propre forme : {screens}.
 own_form[other] = {count} écrans ont leur propre forme : {screens}.
-go_to_screens = Écrans
 
 [settings.help]
 screen_own_size = Taille propre à cette barre. Général : {value}.
@@ -947,6 +938,11 @@ chip_unavailable = {chip} (indisponible ici)
 has_every_chip = Toutes les pastilles y sont déjà.
 
 [settings.reason]
+works_while_replacing = Fonctionne quand Hexway remplace la barre des tâches Windows.
+keys_not_kept = Impossible à enregistrer : Hexway ne peut pas écrire state.ini sur ce PC.
+nothing_to_move = config.ini ne contient rien à transférer.
+tray_beside = Elles s'affichent ici quand Hexway remplace la barre des tâches Windows.
+hive_hotkeys_empty = Créez une ruche : son raccourci s'affichera ici.
 unreadable = settings.ini est illisible
 extra_byte_order_mark = settings.ini commence par une marque d'ordre des octets en trop
 line_unreadable = la ligne {line} de settings.ini est illisible
@@ -2072,7 +2068,6 @@ calendar = Calendrier
 [settings.group]
 calendar_files = Fichiers de calendrier
 world_clocks = Horloges du monde
-on_the_bar = Sur la barre
 
 [settings.row]
 calendar_files.label = Fichiers de calendrier
@@ -2092,10 +2087,9 @@ world_clocks.keywords = horloge monde fuseau horaire ville lieu heure
 world_place.label = Ajouter un lieu
 world_place.help = Une ville, comme Tokyo ou Montréal, ou un fuseau horaire, comme Asia/Tokyo. Entrée l'ajoute.
 world_place.keywords = ajouter horloge monde ville lieu fuseau horaire
-reset_calendar.label = Réinitialiser le calendrier
 reset_calendar.keywords = réinitialiser calendrier défaut horloges monde
 on_the_bar.label = Sur la barre
-on_the_bar.help = L'écran principal et ses copies les affichent dans cet ordre. Les autres écrans suivent leur contenu dans la page Écrans.
+on_the_bar.help = L'écran principal et ses copies les affichent dans cet ordre. Les autres écrans suivent leur contenu dans {page}.
 on_the_bar.keywords = ordre modules monter descendre horloge date état système fin
 
 [settings.calendar]
@@ -2137,19 +2131,13 @@ on_the_bar_up = {module} (vers le haut)
 on_the_bar_down = {module} (vers le bas)
 
 [settings.group]
-calendar = Calendrier
-calendar_back = Barre
 
 [settings.row]
-calendar_page.label = Calendrier et horloges du monde
+calendar_page.label = {page} et horloges du monde
 calendar_page.help = Les fichiers que lit le calendrier de l'horloge, le prochain événement sur la barre et les horloges du monde.
 calendar_page.keywords = calendrier agenda ics horloges monde prochain événement fuseau horaire
-calendar_back.label = Retour à Barre
-calendar_back.help = La liste des fenêtres, l'horloge et l'ordre de la fin de la barre.
-calendar_back.keywords = barre retour
 
 [settings.button]
-calendar_page = Calendrier...
 
 [settings.calendar]
 left_out[one] = {count} événement illisible
@@ -2181,18 +2169,13 @@ hidden_full = 64 lecteurs masqués au plus.
 quick_settings = Paramètres rapides
 
 [settings.group]
-quick_settings = Paramètres rapides
-quick_settings_back = Barre
 sound = Son
 media = Contrôles multimédias
 
 [settings.row]
-quick_settings_page.label = Paramètres rapides et multimédia
+quick_settings_page.label = {page} et multimédia
 quick_settings_page.help = La molette et le clic central sur le volume, le volume par application, et les contrôles multimédias sur la barre.
 quick_settings_page.keywords = paramètres rapides volume son molette couper mélangeur multimédia musique lecteur contrôles
-quick_settings_back.label = Retour à Barre
-quick_settings_back.help = La liste des fenêtres, l'horloge et l'ordre de la fin de la barre.
-quick_settings_back.keywords = barre retour
 volume_wheel.label = La molette règle le volume
 volume_wheel.help = Faites défiler sur les icônes des paramètres rapides ou les contrôles multimédias ; chaque cran ajoute ou retire 2. Si le défilement des fenêtres inactives est désactivé dans Windows, la molette agit sur votre application.
 volume_wheel.keywords = molette défiler volume son plus fort moins fort cran
@@ -2219,7 +2202,6 @@ media_linger.step = lecteur en pause sur la barre
 hidden_players.label = Lecteurs masqués
 hidden_players.help = Les lecteurs masqués depuis leur menu sur la barre. Ils restent dans les paramètres rapides et le panneau multimédia.
 hidden_players.keywords = lecteurs masqués masquer multimédia application réafficher
-reset_quick_settings.label = Réinitialiser les paramètres rapides
 reset_quick_settings.keywords = réinitialiser paramètres rapides multimédia volume défaut
 screen_module.media = Contrôles multimédias
 screen_module.quick_settings = Paramètres rapides
@@ -2230,7 +2212,6 @@ media_linger.until_closed = Jusqu'à sa fermeture
 media_linger.off = Non
 
 [settings.button]
-quick_settings_page = Paramètres rapides...
 
 [settings.media]
 show_again = Réafficher sur la barre
@@ -2422,22 +2403,16 @@ tray = Zone de notification
 
 [settings.group]
 tray = Zone de notification
-tray_back = Barre
 
 [settings.row]
-tray_page.label = Zone de notification
 tray_page.help = Les icônes des autres applications, quand Hexway remplace la barre des tâches Windows : celles qui s'affichent sur la barre et celles qui restent sous la flèche.
 tray_page.keywords = zone de notification systray icônes cachées débordement chevron flèche tray
-tray_back.label = Retour à Barre
-tray_back.help = La liste des fenêtres, l'horloge et l'ordre de la fin de la barre.
-tray_back.keywords = barre retour
 tray_icons.label = Icônes sur la barre
 tray_icons.help = Les icônes cachées restent à un clic, sous la flèche.
 tray_icons.keywords = icônes zone de notification cachées afficher barre déplacer
 screen_module.tray = Zone de notification
 
 [settings.button]
-tray_page = Zone de notification...
 
 [settings.step]
 tray_moved = Icône de la zone de notification déplacée
@@ -2488,16 +2463,9 @@ taskbar = Barre des tâches Windows
 [settings.group]
 taskbar = Barre des tâches Windows
 taskbar_way_back = Le retour
-taskbar_back = À propos
 windows_key = La touche Windows
 
 [settings.row]
-taskbar_page.label = Remplacer la barre des tâches Windows
-taskbar_page.help = La barre et la zone de notification de Hexway à sa place, uniquement tant que Hexway fonctionne.
-taskbar_page.keywords = remplacer barre des tâches windows masquer zone de notification
-taskbar_back.label = Retour à À propos
-taskbar_back.help = La langue, les dossiers, le lancement avec Windows et quitter.
-taskbar_back.keywords = à propos retour
 replace_taskbar.label = Remplacer la barre des tâches Windows
 replace_taskbar.help = Hexway fonctionne à côté et ne change rien dans Windows.
 replace_taskbar.keywords = remplacer barre des tâches windows masquer masquage automatique badges progression
@@ -2525,15 +2493,13 @@ taskbar_way_back.keywords = retour quitter plantage gestionnaire des tâches exp
 taskbar_windows.label = Paramètres de la barre des tâches Windows
 taskbar_windows.help = "Masquer automatiquement la barre des tâches" s'y trouve.
 taskbar_windows.keywords = paramètres barre des tâches windows masquer automatiquement
-# Les boutons de la touche Windows, sur la page Clavier et comme choix du flux.
+# Les boutons de la touche Windows, sur les pages Barre des tâches Windows et Clavier.
 win_key_start.label = La touche Windows ouvre Démarrer de Hexway
 win_key_start.help = Un appui sur la touche Windows ouvre et ferme Démarrer de Hexway. Hexway surveille la touche Windows pour cela. Certains programmes de sécurité l'indiquent.
 win_key_start.keywords = touche windows démarrer ouvrir
 win_key_shortcuts.label = Les raccourcis avec la touche Windows suivent la barre de Hexway
 win_key_shortcuts.help = Win+1 à 9 ouvrent les boutons de la barre, Win+T liste les fenêtres ouvertes et Win+B ouvre la zone de notification. Win+Maj+chiffre ouvre une nouvelle fenêtre, Win+Ctrl+chiffre fait défiler les fenêtres d'un bouton et Win+Alt+chiffre ouvre son menu. Hexway surveille la touche Windows pour cela. Certains programmes de sécurité l'indiquent.
 win_key_shortcuts.keywords = win+1 touche windows raccourcis chiffre barre zone de notification
-# Ce que disent les choix du clavier du flux.
-win_key.flow_help = Ces choix s'appliquent pendant que Hexway remplace la barre des tâches Windows ; les mêmes boutons sont sur la page Clavier.
 leave_win_key_to.label = Laisser la touche Windows à ces applications
 leave_win_key_to.help = Quand l'un de ces programmes est au premier plan, la touche Windows lui parvient : Bureau à distance et les machines virtuelles la gardent. Une liste de noms de programmes ou de chemins complets, séparés par des virgules, ou none.
 leave_win_key_to.keywords = laisser touche windows bureau à distance machine virtuelle mstsc vmconnect exclusions
@@ -2543,14 +2509,13 @@ leave_win_key_to.not_a_list = Écrivez une liste de noms de programmes ou de che
 # Les notes honnêtes : une fenêtre d'administrateur aveugle le crochet (WK-10),
 # et le crochet ne regarde que la touche Windows, rien d'autre (WK-11).
 win_key_administrator.label = Quand un programme ouvert en tant qu'administrateur est au premier plan
-win_key_administrator.help = Windows n'alors permet pas à Hexway de voir les touches : la touche Windows reste celle de Windows jusqu'à ce qu'une autre fenêtre soit au premier plan. Hexway ne demande jamais à s'exécuter en tant qu'administrateur.
+win_key_administrator.help = Windows ne permet alors pas à Hexway de voir les touches : la touche Windows reste celle de Windows jusqu'à ce qu'une autre fenêtre soit au premier plan. Hexway ne demande jamais à s'exécuter en tant qu'administrateur.
 win_key_administrator.keywords = administrateur élevé touche windows sécurité
 win_key_watched.label = Ce que Hexway surveille
 win_key_watched.help = Hexway surveille la touche Windows et les raccourcis qu'il prend, rien d'autre : aucune autre touche n'est jamais regardée ni conservée. Ctrl+Échap ouvre toujours Démarrer de Windows.
 win_key_watched.keywords = touche windows surveillée crochet ctrl+échap confidentialité sécurité
 
 [settings.button]
-taskbar_page = Barre des tâches Windows...
 
 [settings.screen]
 pop_out_taskbar_slot = Windows garde la place cachée de ce bord pour sa propre barre des tâches masquée : la barre Hexway reste visible ici.
@@ -2578,8 +2543,7 @@ import = Le remplacement de la barre des tâches Windows se règle sur chaque PC
 back_reset_all = La barre des tâches Windows est revenue. Annuler rétablit vos paramètres, pas ceci : activez Remplacer la barre des tâches Windows pour la masquer à nouveau.
 
 [settings.row]
-taskbar_later.label = La barre des tâches Windows
-taskbar_later.help = Plus tard, Hexway peut remplacer la barre des tâches Windows : Paramètres > Barre des tâches Windows.
+taskbar_later.help = Plus tard, Hexway peut prendre sa place.
 taskbar_later.keywords = remplacer barre des tâches windows plus tard
 
 [settings.setup_file]

@@ -128,6 +128,7 @@ impl AppState {
             instance.handle.place_system_caret(None);
         }
         self.settings_app.instance = None;
+        self.takeover.keys_refused = None;
         self.refresh_window_lists();
     }
 

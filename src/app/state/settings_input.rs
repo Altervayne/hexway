@@ -1,7 +1,7 @@
-//! The settings window's input and what its outcomes do: platform keys and
-//! pointer events in the vocabulary Start and the window share, a recorded
-//! shortcut's raw keys, and each action carried out: a change committed, the
-//! history walked, a caption command posted, something opened, Quit.
+//! The settings window's pointer input and what its outcomes do: pointer
+//! events in the vocabulary Start and the window share, and each action
+//! carried out: a change committed, the history walked, a caption command
+//! posted, something opened, Quit.
 
 // -- Std Imports --
 use std::time::Instant;
@@ -9,59 +9,18 @@ use std::time::Instant;
 // -- Crate Imports --
 use super::AppState;
 use super::settings_window::offered_undo;
-use super::start_input::{key_modifiers, pointer_modifiers, start_key};
+use super::start_input::pointer_modifiers;
 use super::start_lifecycle::StartSource;
 use crate::config::{BackupPin, SettingKey, StoreOperation, reset_operation};
-use crate::platform::{
-    KeyEvent, KeyModifiers, LaunchRequest, MouseButton, MouseEvent, PointerKind, RawKey,
-    SystemCommand,
-};
+use crate::platform::{LaunchRequest, MouseButton, MouseEvent, PointerKind, SystemCommand};
 use crate::ui::copy::Phrase;
 use crate::ui::settings_copy as copy;
 use crate::ui::{
-    CaptionCommand, ChordKey, ChordKeyEvent, QuickAction, SettingsAction, SettingsOutcome,
-    StartButton, StartKeyEvent, StartPointerEvent, WidgetAction,
+    CaptionCommand, QuickAction, SettingsAction, SettingsOutcome, StartButton, StartPointerEvent,
+    WidgetAction,
 };
 
 impl AppState {
-    /// A key reached the settings window.
-    pub(super) fn on_settings_key(&mut self, event: KeyEvent) {
-        let now = Instant::now();
-        if let KeyEvent::Captured(captured) = event {
-            let chord_key = ChordKeyEvent {
-                key: chord_key(captured.key),
-                control: captured.modifiers.control,
-                alt: captured.modifiers.alt,
-                shift: captured.modifiers.shift,
-                windows: captured.windows,
-                released: captured.released,
-            };
-            self.with_settings_view(|view| view.on_chord_key(chord_key));
-            return;
-        }
-        let event = match event {
-            KeyEvent::Character(character) => StartKeyEvent::Character(character),
-            KeyEvent::Pressed {
-                key,
-                modifiers,
-                repeat,
-            } => match start_key(key, modifiers) {
-                Some(key) => StartKeyEvent::Pressed {
-                    key,
-                    modifiers: key_modifiers(modifiers),
-                    repeat,
-                },
-                None => return,
-            },
-            KeyEvent::Released { key } => match start_key(key, KeyModifiers::default()) {
-                Some(key) => StartKeyEvent::Released(key),
-                None => return,
-            },
-            KeyEvent::Captured(_) => return,
-        };
-        self.with_settings_view(|view| view.on_key(event, now));
-    }
-
     /// A pointer event reached the settings window.
     pub(super) fn on_settings_mouse_input(&mut self, event: MouseEvent) {
         let Some(instance) = self.settings_app.instance.as_ref() else {
@@ -227,20 +186,5 @@ impl AppState {
             let folder = folder.to_string_lossy().into_owned();
             self.request_launch("the settings folder", LaunchRequest::open(folder));
         }
-    }
-}
-
-/// A raw key as a recorded shortcut reads it.
-fn chord_key(key: RawKey) -> ChordKey {
-    match key {
-        RawKey::Modifier => ChordKey::Modifier,
-        RawKey::Letter(code) => ChordKey::Letter(code),
-        RawKey::Digit(code) => ChordKey::Digit(code),
-        RawKey::Function(number) => ChordKey::Function(number),
-        RawKey::Space => ChordKey::Space,
-        RawKey::Escape => ChordKey::Escape,
-        RawKey::Tab => ChordKey::Tab,
-        RawKey::Command => ChordKey::Command,
-        RawKey::Other => ChordKey::Other,
     }
 }

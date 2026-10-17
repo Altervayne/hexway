@@ -37,12 +37,6 @@ pub(in crate::ui) use start_button::START_BUTTON_PAGE;
 
 /// The rows of the Colours page.
 pub(in crate::ui) const COLOURS: &[RowSpec] = &[
-    row(
-        RowId::ColoursBack,
-        copy::COLOURS_BACK,
-        None,
-        Control::Button(copy::COLOURS_BACK_BUTTON),
-    ),
     row(RowId::ThemePreview, copy::THEME_PREVIEW, None, Control::Theme),
     row(
         RowId::Seed(Seed::Accent),

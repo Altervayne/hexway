@@ -14,7 +14,8 @@ use crate::ui::controls::draw_focus_ring;
 use crate::ui::glyphs::glyph_set;
 use crate::ui::settings::SettingsView;
 use crate::ui::settings::copy;
-use crate::ui::settings::layout::{Block, SCOPE_INSET, SCOPE_TEXT_LEFT};
+use crate::ui::settings::layout::Block;
+use crate::ui::settings::scope_layout::{SCOPE_INSET, SCOPE_TEXT_LEFT};
 use crate::ui::settings::target::Target;
 
 /// The band's gap under the viewport's top while it is pinned.

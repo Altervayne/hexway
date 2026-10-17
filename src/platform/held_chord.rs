@@ -20,7 +20,7 @@ use windows::Win32::UI::WindowsAndMessaging::{WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOW
 
 // -- Crate Imports --
 use super::input::KeyModifiers;
-use super::key_decode::command_key;
+use super::input::key_decode::command_key;
 
 thread_local! {
     static HELD: Cell<ChordModifiers> = const { Cell::new(ChordModifiers::NONE) };
@@ -231,7 +231,7 @@ mod tests {
         with_chord_up,
     };
     use crate::platform::input::KeyModifiers;
-    use crate::platform::key_decode::command_key;
+    use crate::platform::input::key_decode::command_key;
     use std::cell::Cell;
     use windows::Win32::UI::Input::KeyboardAndMouse::{
         MOD_ALT, MOD_CONTROL, MOD_SHIFT, VIRTUAL_KEY, VK_CONTROL, VK_LCONTROL, VK_LMENU, VK_LSHIFT,

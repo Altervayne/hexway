@@ -9,6 +9,7 @@ use super::band_list::BAND_MENU_WIDTH;
 use super::control_size::MENU_ROW;
 use super::copy;
 use super::model::{BandChoice, SettingsModel};
+use super::outcome::SettingsOutcome;
 use super::target::Target;
 use crate::config::TileTarget;
 use crate::locale::TextKey;
@@ -147,5 +148,24 @@ pub(in crate::ui) fn chip_glyph(choice: &BandChoice) -> &'static Glyph {
         Some(BandItem::Command(TileTarget::Routine(_))) => &glyph_set::SEQUENCE,
         Some(BandItem::Command(_)) => &glyph_set::BOLT,
         None => &glyph_edit::CLOSE,
+    }
+}
+
+impl SettingsView {
+    /// Put the menu's choice at `index` on the band, as one step.
+    pub(in crate::ui) fn add_band_chip(&mut self, index: usize) -> SettingsOutcome {
+        let Some(choice) = self.model.band_choices.get(index).cloned() else {
+            return SettingsOutcome::unchanged();
+        };
+        if self.band_locked() {
+            return SettingsOutcome::unchanged();
+        }
+        self.band_menu = false;
+        let mut band = self.band_entries();
+        band.push(choice.entry.clone());
+        self.commit_edits(
+            Self::band_edit(band, copy::STEP_BAND_ADDED, Some(&choice)),
+            None,
+        )
     }
 }

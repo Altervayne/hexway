@@ -4,7 +4,7 @@
 //! `visibility_copy`.
 
 // -- Crate Imports --
-use super::row_copy::{RowCopy, copy};
+use super::row_copy::{RowCopy, copy, page_help};
 use crate::locale::{TemplateKey, TextKey};
 
 pub const PAGE_SCREENS: TextKey = TextKey::new("settings.page.screens");
@@ -35,18 +35,16 @@ pub const SCREEN_EDGE: RowCopy = copy(
     TextKey::new("settings.row.screen_edge.keywords"),
 )
 .with_step(TextKey::new("settings.row.screen_edge.step"));
-pub const SCREEN_THICKNESS: RowCopy = copy(
+pub const SCREEN_THICKNESS: RowCopy = page_help(
     GROUP_THIS_SCREEN,
     TextKey::new("settings.row.screen_size.label"),
-    TextKey::new("settings.row.screen_size.help"),
     TextKey::new("settings.row.screen_size.keywords"),
 )
 .with_step(TextKey::new("settings.row.screen_size.step"));
 pub const SCREEN_WIDTH: RowCopy = SCREEN_THICKNESS;
-pub const SCREEN_FORM: RowCopy = copy(
+pub const SCREEN_FORM: RowCopy = page_help(
     GROUP_THIS_SCREEN,
     TextKey::new("settings.row.screen_form.label"),
-    TextKey::new("settings.row.screen_form.help"),
     TextKey::new("settings.row.screen_form.keywords"),
 )
 .with_step(TextKey::new("settings.row.screen_form.step"));

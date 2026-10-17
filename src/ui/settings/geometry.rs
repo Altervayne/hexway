@@ -1,12 +1,15 @@
 //! Where the settings window's regions sit, in window-local DIPs: the title
 //! bar across the top with its three caption cells at the right, the page
-//! rail down the left, the scrolling content beside it with the status line
-//! under it. The content column is centred past its widest.
+//! rail down the left, the pinned header over the scrolling content beside
+//! it, and the status line under it. The content column is centred past its
+//! widest.
 
 // -- Crate Imports --
 use crate::render::{LogicalRect, LogicalSize};
 
 pub(in crate::ui) const TITLE_HEIGHT: f32 = 40.0;
+/// The header that names the page shown, pinned over the content.
+pub(in crate::ui) const HEADER_HEIGHT: f32 = 56.0;
 pub(in crate::ui) const RAIL_WIDTH: f32 = 248.0;
 pub(in crate::ui) const STATUS_HEIGHT: f32 = 40.0;
 /// A caption button's cell.
@@ -25,21 +28,20 @@ pub const SETTINGS_MINIMUM_SIZE: LogicalSize = LogicalSize {
 const COLUMN_PADDING: f32 = 32.0;
 const COLUMN_WIDEST: f32 = 680.0;
 pub(in crate::ui) const PAGE_PADDING: f32 = 24.0;
-/// The search field and the rail's items.
+/// The search field, as far below the caption as it is in from the sides.
 pub(in crate::ui) const SEARCH_FIELD: LogicalRect = LogicalRect {
     left: 12.0,
-    top: TITLE_HEIGHT + 4.0,
+    top: TITLE_HEIGHT + 12.0,
     right: 236.0,
-    bottom: TITLE_HEIGHT + 40.0,
+    bottom: TITLE_HEIGHT + 48.0,
 };
-pub(in crate::ui) const RAIL_ITEMS_TOP: f32 = 92.0;
-pub(in crate::ui) const RAIL_ITEM_HEIGHT: f32 = 40.0;
 
 /// The window's regions at one size.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(in crate::ui) struct Regions {
     pub(in crate::ui) title: LogicalRect,
     pub(in crate::ui) rail: LogicalRect,
+    pub(in crate::ui) header: LogicalRect,
     pub(in crate::ui) viewport: LogicalRect,
     pub(in crate::ui) status: LogicalRect,
     /// The content column, across the viewport.
@@ -67,11 +69,17 @@ impl Regions {
                 right: RAIL_WIDTH,
                 bottom: size.height,
             },
-            viewport: LogicalRect {
+            header: LogicalRect {
                 left: content_left,
                 top: TITLE_HEIGHT,
                 right: size.width,
-                bottom: (size.height - STATUS_HEIGHT).max(TITLE_HEIGHT),
+                bottom: TITLE_HEIGHT + HEADER_HEIGHT,
+            },
+            viewport: LogicalRect {
+                left: content_left,
+                top: TITLE_HEIGHT + HEADER_HEIGHT,
+                right: size.width,
+                bottom: (size.height - STATUS_HEIGHT).max(TITLE_HEIGHT + HEADER_HEIGHT),
             },
             status: LogicalRect {
                 left: content_left,
@@ -93,21 +101,6 @@ impl Regions {
             bottom: TITLE_HEIGHT,
         };
         [cell(0.0), cell(1.0), cell(2.0)]
-    }
-
-    /// A rail item's plate, `index` from the top, or About's at the foot.
-    pub(in crate::ui) fn rail_item(&self, index: usize, pinned_to_foot: bool) -> LogicalRect {
-        let top = if pinned_to_foot {
-            self.rail.bottom - 12.0 - RAIL_ITEM_HEIGHT
-        } else {
-            RAIL_ITEMS_TOP + index as f32 * RAIL_ITEM_HEIGHT
-        };
-        LogicalRect {
-            left: 12.0,
-            top,
-            right: RAIL_WIDTH - 12.0,
-            bottom: top + RAIL_ITEM_HEIGHT,
-        }
     }
 }
 
@@ -144,17 +137,5 @@ mod tests {
         assert_eq!(cells[2].right, 960.0);
         assert_eq!(cells[0].right, cells[1].left);
         assert_eq!(cells[1].right, cells[2].left);
-    }
-
-    #[test]
-    fn every_rail_item_fits_above_about_at_the_smallest_size() {
-        let regions = Regions::of(SETTINGS_MINIMUM_SIZE);
-        let pages = crate::ui::settings::pages::Page::ALL
-            .into_iter()
-            .filter(|page| page.on_rail())
-            .count();
-        let last = regions.rail_item(pages - 2, false);
-        let about = regions.rail_item(pages - 1, true);
-        assert!(last.bottom <= about.top);
     }
 }

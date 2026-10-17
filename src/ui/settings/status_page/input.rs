@@ -8,7 +8,6 @@
 use super::super::SettingsView;
 use super::super::copy;
 use super::super::outcome::{SettingsAction, SettingsOutcome, StepRow};
-use super::super::pages::Page;
 use super::super::rows::RowId;
 use super::super::target::Target;
 use super::{ORDERED, module_name};
@@ -20,17 +19,6 @@ use crate::ui::copy::{Phrase, world_clock_name};
 impl SettingsView {
     /// Activate a status row's target; `None` for any other target.
     pub(in crate::ui) fn status_activate(&mut self, target: Target) -> Option<SettingsOutcome> {
-        let page = match target {
-            Target::Button(RowId::CalendarPage) => Some(Page::Calendar),
-            Target::Button(RowId::QuickSettingsPage) => Some(Page::QuickSettings),
-            Target::Button(RowId::TrayPage) => Some(Page::Tray),
-            Target::Button(RowId::CalendarBack | RowId::QuickSettingsBack | RowId::TrayBack) => Some(Page::Bar),
-            _ => None,
-        };
-        if let Some(page) = page {
-            self.go_to(page);
-            return Some(SettingsOutcome::redraw(true));
-        }
         if target == Target::Toggle(RowId::MediaControls) {
             let line = self.bar_order().iter().position(|(module, _)| *module == BarModule::Media)?;
             return Some(self.on_the_bar(line, 0));

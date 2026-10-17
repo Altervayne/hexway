@@ -193,6 +193,7 @@ pub(in crate::ui) fn control_size(
         }
         Control::Button(label) => size(button(label, false), BUTTON_HEIGHT),
         Control::Note => size(0.0, 0.0),
+        Control::Door(_) => size(12.0, 12.0),
         Control::Lines => wide(line_count(model, spec.id).max(1) as f32 * LINE_ROW),
         Control::Confirm(_) if confirming => wide(20.0 + 8.0 + BUTTON_HEIGHT),
         Control::Confirm(label) => size(button(label, false), BUTTON_HEIGHT),

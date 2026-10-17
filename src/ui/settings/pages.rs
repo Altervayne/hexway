@@ -1,10 +1,11 @@
 //! The settings app's pages, in the order the rail lists them, each with its
-//! name and glyph. A page whose features are not built yet is absent, never
-//! a page that says "coming soon". About sits apart, at the rail's foot.
+//! name and glyph, and the subpages listed under their parent. A page whose
+//! features are not built yet is absent, never a page that says "coming
+//! soon". About sits apart, at the rail's foot.
 
 // -- Crate Imports --
 use super::copy;
-use super::rows::{RowId, page_rows};
+use super::rows::{RowId, home_of, page_rows};
 use crate::config::SettingKey;
 use crate::locale::TextKey;
 use crate::render::Glyph;
@@ -24,21 +25,20 @@ pub enum Page {
     Commands,
     Hives,
     Keyboard,
+    /// Replacing the Windows taskbar.
+    Taskbar,
     Setup,
     About,
-    /// The colours and the Start button, reached from Appearance; the rail
-    /// lists neither.
+    /// The colours and the Start button, under Appearance.
     Colours,
     StartButton,
-    /// The tray's icons, reached from the Bar page.
+    /// The tray's icons, under Bar.
     Tray,
-    /// Replacing the Windows taskbar, reached from About.
-    Taskbar,
 }
 
 impl Page {
-    /// Every page, in rail order, Colours and the Start button after the
-    /// Appearance they belong to; About last.
+    /// Every page, in rail order, each subpage after the page it belongs to;
+    /// About last.
     pub const ALL: [Page; 16] = [
         Page::GetStarted,
         Page::Appearance,
@@ -53,9 +53,9 @@ impl Page {
         Page::Commands,
         Page::Hives,
         Page::Keyboard,
+        Page::Taskbar,
         Page::Setup,
         Page::About,
-        Page::Taskbar,
     ];
 
     pub fn name(self) -> TextKey {
@@ -92,21 +92,35 @@ impl Page {
             Page::Hives => &glyph_settings::HONEYCOMB,
             Page::Keyboard => &glyph_settings::KEYBOARD,
             Page::Setup => &glyph_set::PAGE,
-            Page::About | Page::Taskbar => &glyph_edit::EXTERNAL,
+            Page::Taskbar => &glyph_settings::TASKBAR,
+            Page::About => &glyph_edit::EXTERNAL,
             Page::Colours | Page::StartButton => &glyph_edit::PENCIL,
         }
     }
 
-    /// Whether the rail lists the page: the look's own pages it does not.
-    pub(in crate::ui) fn on_rail(self) -> bool {
-        !matches!(self, Page::Colours | Page::StartButton | Page::Calendar | Page::QuickSettings | Page::Tray | Page::Taskbar)
+    /// The page a subpage is listed under; `None` for a page of its own.
+    pub(in crate::ui) fn parent(self) -> Option<Page> {
+        match self {
+            Page::Colours | Page::StartButton => Some(Page::Appearance),
+            Page::Calendar | Page::QuickSettings | Page::Tray => Some(Page::Bar),
+            _ => None,
+        }
+    }
+
+    /// The subpages listed under the page, in order.
+    pub(in crate::ui) fn children(self) -> &'static [Page] {
+        match self {
+            Page::Appearance => &[Page::Colours, Page::StartButton],
+            Page::Bar => &[Page::Calendar, Page::QuickSettings, Page::Tray],
+            _ => &[],
+        }
     }
 
     /// The keys the page's rows write, each once: what resetting the page
-    /// takes out.
+    /// takes out. A row whose home is another page leaves its key there.
     pub fn keys(self) -> Vec<SettingKey> {
         let mut keys: Vec<SettingKey> = Vec::new();
-        for spec in page_rows(self) {
+        for spec in page_rows(self).iter().filter(|spec| home_of(spec.id).is_none_or(|home| home == self)) {
             let written = match spec.id {
                 RowId::PreviewDelay => vec![SettingKey::WindowPreviews, SettingKey::PreviewDelay],
                 RowId::WorldClocks => super::status_page::RESET_KEYS.to_vec(),
@@ -122,3 +136,64 @@ impl Page {
     }
 }
 
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::Page;
+    use crate::config::SettingKey::{self, *};
+
+    /// Each page's reset, pinned: a row that moves shows here in review.
+    #[test]
+    fn each_page_resets_exactly_its_own_settings() {
+        let pinned: [(Page, &[SettingKey]); 6] = [
+            (
+                Page::Appearance,
+                &[
+                    Preset, Form, BarStyle, StartStyle, Details, Accent, Surfaces, LivingMark, CalmOnSaver,
+                    StartupReveal, Thickness, Width, Motion,
+                ],
+            ),
+            (
+                Page::Bar,
+                &[
+                    WindowButtons, WindowGrouping, WindowShowPins, WindowScope, WindowExpand, WindowPreviews,
+                    PreviewDelay, ClockSeconds, SampleInterval,
+                ],
+            ),
+            (Page::Start, &[StartLockLayout, StartBand, StartHotkey]),
+            (Page::Hives, &[HiveDefaultMode, HiveOutlines, HiveMemberTabs, HivePutBackHotkey]),
+            (
+                Page::Calendar,
+                &[CalendarAgenda, CalendarNextEvent, WorldZone(0), WorldZone(1), WorldLabel(0), WorldLabel(1)],
+            ),
+            (
+                Page::QuickSettings,
+                &[
+                    QuickIcons, QuickNetworkName, QuickBluetoothGuard, QuickIndicatorApps, QuietPresenting,
+                    QuietHotkey, QuickWheel, QuickMiddleClick, QuickMixer, MediaTitles, MediaLinger, MediaHidden,
+                ],
+            ),
+        ];
+        for (page, keys) in pinned {
+            assert_eq!(page.keys(), keys, "{page:?}");
+        }
+        assert_eq!(Page::Keyboard.keys(), [TrayHotkey], "the shortcuts shown there belong to their own pages");
+        assert_eq!(Page::Taskbar.keys(), [LeaveWinKeyTo], "the Windows key group's home");
+    }
+
+    #[test]
+    fn every_subpage_hangs_under_a_page_of_its_own() {
+        for page in Page::ALL {
+            if let Some(parent) = page.parent() {
+                assert!(parent.parent().is_none() && parent.children().contains(&page), "{page:?}");
+            }
+            for child in page.children() {
+                assert_eq!(child.parent(), Some(page));
+            }
+        }
+    }
+}

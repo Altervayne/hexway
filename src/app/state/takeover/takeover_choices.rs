@@ -1,27 +1,24 @@
-//! The takeover's keyboard choices: the two Windows key switches as the flow
-//! offers them and the Keyboard page writes them, Reset all's clearing of
-//! them, and the facts the pages show. While Hexway holds the taskbar a
-//! switch writes `state.ini` at once (WK-15); in the flow it is a pending
-//! choice, written on Keep, and the trial tries it on.
+//! The takeover's keyboard choices: the two Windows key switches as both
+//! pages write them, at once and in every phase, Reset all's clearing of
+//! them, and the facts the pages show, a switch `state.ini` refused
+//! included.
 
 // -- Crate Imports --
 use super::super::AppState;
-use crate::app::takeover::{KeyChoice, KeySwitch, chosen_keys, key_switch};
+use crate::app::takeover::{KeyChoice, KeySwitch, key_switch};
 use crate::config::{ShellWinKeys, WinKeyOwner, save_shell_keys_off, save_shell_win_keys};
 use crate::ui::WinKeySwitch;
 
 impl AppState {
-    /// A Windows key switch took a new owner: written at once while held,
-    /// else the flow's pending choice. A choice `state.ini` does not take is
-    /// said, and the switch keeps showing what holds.
+    /// A Windows key switch took a new owner, written at once. A choice
+    /// `state.ini` does not take is said, on stderr and on the page, and the
+    /// switch keeps showing what holds.
     pub(super) fn choose_win_key(&mut self, switch: KeySwitch, owner: WinKeyOwner) {
         let mut choice = KeyChoice {
-            phase: self.takeover.phase,
-            flow_open: self.takeover.flow_open,
-            pending: &mut self.takeover.flow_win_keys,
             stored: &mut self.screens.state.shell,
             installation: self.takeover.installation.as_deref(),
             state_path: self.screens.state_path.as_deref(),
+            refused: &mut self.takeover.keys_refused,
         };
         match choice.choose(switch, owner, save_shell_win_keys) {
             Ok(()) => self.sync_win_key_hook(),
@@ -31,23 +28,13 @@ impl AppState {
 
     /// The switches' keys as they hold now, before any `config.ini` lock.
     pub(in crate::app::state) fn chosen_win_keys(&self) -> ShellWinKeys {
-        let side = &self.takeover;
-        chosen_keys(
-            side.phase,
-            side.flow_open,
-            side.flow_win_keys,
-            &self.screens.state.shell,
-            side.installation.as_deref(),
-        )
+        self.screens.state.shell.win_keys_here(self.takeover.installation.as_deref())
     }
 
-    /// The flow starts from the keys stored for this installation.
-    pub(super) fn seed_flow_win_keys(&mut self) {
-        self.takeover.flow_win_keys = self
-            .screens
-            .state
-            .shell
-            .win_keys_here(self.takeover.installation.as_deref());
+    /// Whether `state.ini` can never take a switch on this PC: no place for
+    /// it, or no installation to bind it to.
+    pub(super) fn win_keys_unsaved(&self) -> bool {
+        self.takeover.installation.is_none() || self.screens.state_path.is_none()
     }
 
     /// Reset all also leaves the Windows key switches Windows' (their Undo

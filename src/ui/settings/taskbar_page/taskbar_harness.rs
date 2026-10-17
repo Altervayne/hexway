@@ -1,7 +1,7 @@
 //! The Windows key switches driven as a person drives them, for tests outside
-//! the settings window: a click on the switch the page shows now (the flow's
-//! while the flow shows, else the Keyboard page's), through the same
-//! activation a click or Space takes, and whether that switch draws on.
+//! the settings window: a click on the switch, the same on both pages and in
+//! every phase, through the same activation a click or Space takes, and
+//! whether that switch draws on.
 
 // -- Std Imports --
 use std::time::Instant;
@@ -13,7 +13,7 @@ use super::super::outcome::SettingsOutcome;
 use super::super::rows::RowId;
 use super::super::target::Target;
 use super::super::test_model::model;
-use super::{TaskbarFacts, TaskbarState};
+use super::TaskbarFacts;
 use crate::config::BarStyle;
 use crate::locale::Catalog;
 
@@ -34,17 +34,22 @@ impl SettingsView {
         self.activate(Target::Toggle(self.win_key_row(shortcuts)), Instant::now())
     }
 
+    /// Whether that switch answers a click on the Windows taskbar page.
+    pub(crate) fn win_key_switch_live(&mut self, shortcuts: bool) -> bool {
+        self.go_to(super::super::pages::Page::Taskbar);
+        self.relayout_with(&|text, _| text.len() as f32 * 7.0);
+        self.layout.row(self.win_key_row(shortcuts)).is_some_and(|row| !row.text.disabled())
+    }
+
     /// Whether that switch draws on.
     pub(crate) fn win_key_switch_on(&self, shortcuts: bool) -> bool {
         self.toggled(self.win_key_row(shortcuts))
     }
 
     fn win_key_row(&self, shortcuts: bool) -> RowId {
-        match (self.model.taskbar.state == TaskbarState::Flow, shortcuts) {
-            (true, false) => RowId::WinKeyStartFlow,
-            (true, true) => RowId::WinKeyShortcutsFlow,
-            (false, false) => RowId::WinKeyStart,
-            (false, true) => RowId::WinKeyShortcuts,
+        match shortcuts {
+            false => RowId::WinKeyStart,
+            true => RowId::WinKeyShortcuts,
         }
     }
 }

@@ -5,8 +5,7 @@
 //! cluster's icons, naming the network and the guard on Bluetooth off; the
 //! cities the field can add, browsed and narrowed by what it holds; the
 //! volume's gestures, the media controls and the players kept off the bar;
-//! the mark showing status, calm on energy saver and the startup reveal; and
-//! the order of the bar's end on the main screen, whose lists every change
+//! and the order of the bar's end on the main screen, whose lists every change
 //! copies before it edits them. Their lines are drawn and answered here,
 //! apart from the shared row machinery.
 
@@ -34,12 +33,6 @@ use crate::ui::AgendaFileState;
 pub(super) const LINE: f32 = 44.0;
 
 pub(in crate::ui) const CALENDAR: &[RowSpec] = &[
-    row(
-        RowId::CalendarBack,
-        copy::CALENDAR_BACK,
-        None,
-        Control::Button(copy::COLOURS_BACK_BUTTON),
-    ),
     row(RowId::CalendarFiles, copy::CALENDAR_FILES, None, Control::Status),
     row(RowId::Agenda, copy::AGENDA, Some(SettingKey::CalendarAgenda), ON_OFF),
     row(
@@ -60,12 +53,6 @@ pub(in crate::ui) const CALENDAR: &[RowSpec] = &[
 ];
 
 pub(in crate::ui) const QUICK_SETTINGS: &[RowSpec] = &[
-    row(
-        RowId::QuickSettingsBack,
-        copy::QUICK_SETTINGS_BACK,
-        None,
-        Control::Button(copy::COLOURS_BACK_BUTTON),
-    ),
     row(RowId::StatusIcon(StatusIcon::Network), copy::ICON_NETWORK, Some(SettingKey::QuickIcons), Control::Checkbox),
     row(RowId::StatusIcon(StatusIcon::Volume), copy::ICON_VOLUME, Some(SettingKey::QuickIcons), Control::Checkbox),
     row(RowId::StatusIcon(StatusIcon::Battery), copy::ICON_BATTERY, Some(SettingKey::QuickIcons), Control::Checkbox),
@@ -87,9 +74,6 @@ pub(in crate::ui) const QUICK_SETTINGS: &[RowSpec] = &[
         Control::Segmented(copy::LINGER_CHOICES),
     ),
     row(RowId::HiddenPlayers, copy::HIDDEN_PLAYERS, Some(SettingKey::MediaHidden), Control::Status),
-    row(RowId::LivingMark, copy::LIVING_MARK, Some(SettingKey::LivingMark), ON_OFF),
-    row(RowId::CalmOnSaver, copy::CALM_ON_SAVER, Some(SettingKey::CalmOnSaver), ON_OFF),
-    row(RowId::StartupReveal, copy::STARTUP_REVEAL, Some(SettingKey::StartupReveal), ON_OFF),
     row(
         RowId::ResetPage(Page::QuickSettings),
         copy::RESET_QUICK_SETTINGS,
@@ -99,7 +83,6 @@ pub(in crate::ui) const QUICK_SETTINGS: &[RowSpec] = &[
 ];
 
 pub(in crate::ui) const TRAY: &[RowSpec] = &[
-    row(RowId::TrayBack, copy::TRAY_BACK, None, Control::Button(copy::COLOURS_BACK_BUTTON)),
     row(RowId::TrayIcons, copy::TRAY_ICONS, None, Control::Status),
 ];
 
@@ -107,20 +90,11 @@ pub(in crate::ui) const TRAY: &[RowSpec] = &[
 /// settings and Tray pages.
 pub(in crate::ui) const ON_THE_BAR: RowSpec =
     row(RowId::OnTheBar, copy::ON_THE_BAR, None, Control::Status);
-pub(in crate::ui) const CALENDAR_PAGE: RowSpec = row(
-    RowId::CalendarPage,
-    copy::CALENDAR_PAGE,
-    None,
-    Control::Button(copy::CALENDAR_PAGE_BUTTON),
-);
-pub(in crate::ui) const TRAY_PAGE: RowSpec =
-    row(RowId::TrayPage, copy::TRAY_PAGE, None, Control::Button(copy::TRAY_PAGE_BUTTON));
-pub(in crate::ui) const QUICK_SETTINGS_PAGE: RowSpec = row(
-    RowId::QuickSettingsPage,
-    copy::QUICK_SETTINGS_PAGE,
-    None,
-    Control::Button(copy::QUICK_SETTINGS_PAGE_BUTTON),
-);
+pub(in crate::ui) const CALENDAR_PAGE: RowSpec =
+    row(RowId::CalendarPage, copy::CALENDAR_PAGE, None, Control::Door(Page::Calendar));
+pub(in crate::ui) const TRAY_PAGE: RowSpec = row(RowId::TrayPage, copy::TRAY_PAGE, None, Control::Door(Page::Tray));
+pub(in crate::ui) const QUICK_SETTINGS_PAGE: RowSpec =
+    row(RowId::QuickSettingsPage, copy::QUICK_SETTINGS_PAGE, None, Control::Door(Page::QuickSettings));
 
 /// The modules "On the bar" lists: the media controls, which keep their own
 /// place in the centre, and the end of the bar, which it orders.
@@ -214,6 +188,8 @@ pub(in crate::ui) fn status_lines(model: &super::SettingsModel, id: RowId) -> Op
         RowId::WorldCities => crate::ui::copy::PLACES.len(),
         RowId::OnTheBar => ORDERED.len(),
         RowId::HiddenPlayers => model.settings.media.hidden_apps.len().max(1),
+        // Beside the Windows taskbar the row's reason stands for the list.
+        RowId::TrayIcons if model.calendar.tray.is_empty() && !super::taskbar_page::replaces(model) => return None,
         RowId::TrayIcons => model.calendar.tray.len().max(1),
         _ => return None,
     })

@@ -1,8 +1,9 @@
-//! Drawing one row: the rule between it and the row above, its label, its
-//! help line (after a note naming the screens that keep their own value,
-//! with its action to the Screens page), or the lock's line with "Open" when
-//! `config.ini` sets it, a refusal under it in the critical colour, the reset
-//! glyph when its value differs from the default, and its control.
+//! Drawing one row: the rule between it and the row above, a door's plate,
+//! its label, its help line (after a note naming the screens that keep their
+//! own value, with its action to the Screens page), the lock's line with
+//! "Open" when `config.ini` sets it or the reason it waits, dimmed, a
+//! refusal under it in the critical colour, the reset glyph when its value
+//! differs from the default, and its control.
 
 // -- Crate Imports --
 use super::SettingsView;
@@ -37,14 +38,14 @@ impl SettingsView {
             };
             context.fill_rect(rule, palette.stroke_subtle)?;
         }
+        self.draw_door(context, palette, row, bounds)?;
         let label_box = shifted(row.label_box, by);
-        context.draw_text(
-            &row.text.label,
-            TextStyle::Body,
-            label_box,
-            palette.text_primary,
-            TextAlignment::Leading,
-        )?;
+        let waits = row.text.waits.filter(|_| !row.text.locked());
+        let label_ink = match waits {
+            Some(waits) if waits.holds => palette.text_tertiary,
+            _ => palette.text_primary,
+        };
+        context.draw_text(&row.text.label, TextStyle::Body, label_box, label_ink, TextAlignment::Leading)?;
         let mut line_top = label_box.bottom + 2.0;
         let locked = row.text.locked();
         for (index, line) in row.help_lines.iter().enumerate() {
@@ -67,6 +68,9 @@ impl SettingsView {
                     self.finish(),
                 )?;
                 line_box.left += 20.0;
+            } else if waits.is_some() && index == 0 {
+                self.draw_reason_mark(context, palette, line_box)?;
+                line_box.left += 20.0;
             }
             context.draw_text(
                 line,
@@ -87,11 +91,14 @@ impl SettingsView {
                     context,
                     palette,
                     action,
-                    self.catalog.text(copy::GO_TO_SCREENS),
+                    self.catalog.text(copy::PAGE_SCREENS),
                     Target::GoToScreens(row.spec.id),
                 )?;
             }
             let last = index + 1 == row.help_lines.len();
+            if let Some(page) = waits.and_then(|waits| waits.link).filter(|_| last) {
+                self.draw_reason_link(context, palette, (line_box, line), (row.spec.id, page))?;
+            }
             if locked && last {
                 let width = context.measure_text(line, TextStyle::Caption).width.ceil();
                 let open = LogicalRect {

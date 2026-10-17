@@ -10,12 +10,12 @@
 use std::time::{Duration, Instant};
 
 // -- Crate Imports --
-use super::AppState;
-use super::run_words::{
+use super::super::AppState;
+use super::super::run_words::{
     ADMINISTRATOR, BEING_MOVED, CLOSED, NO_ARRANGER, NO_SCREEN_READ, NOT_MOVED, NOT_RESPONDING,
     SCREEN_GONE, UNMOVED, not_placed,
 };
-use super::timers::SETTLE_TIMER;
+use super::super::timers::SETTLE_TIMER;
 use crate::app::arranger_jobs::ArrangeJob;
 use crate::app::routine::{Effect, FoundWindow, PlaceReport, Ticket};
 use crate::app::windows::tracking_rules::still_moving;
@@ -31,14 +31,14 @@ const SETTLE_WAIT: Duration = Duration::from_millis(500);
 
 /// A placement out on the arranger: its step's name, and the screen it fell
 /// back from.
-pub(super) struct PendingPlacement {
+pub(in crate::app::state) struct PendingPlacement {
     ticket: Ticket,
     label: Phrase,
     missing: Option<Phrase>,
 }
 
 /// A placed window to look at once more.
-pub(super) struct Settling {
+pub(in crate::app::state) struct Settling {
     window: ForeignWindow,
     generation: u32,
     target: PlaceTarget,
@@ -51,7 +51,7 @@ pub(super) struct Settling {
 impl AppState {
     /// Send the step's window to its place; a window that cannot be placed
     /// is reported at once.
-    pub(super) fn place_step_window(
+    pub(in crate::app::state) fn place_step_window(
         &mut self,
         ticket: Ticket,
         label: &Phrase,
@@ -124,7 +124,7 @@ impl AppState {
     }
 
     /// The arranger placed a window, or could not.
-    pub(super) fn on_placement(
+    pub(in crate::app::state) fn on_placement(
         &mut self,
         window: ForeignWindow,
         generation: u32,
@@ -182,7 +182,7 @@ impl AppState {
     }
 
     /// A person started dragging or sizing `bits`: it is theirs now.
-    pub(super) fn note_moved_by_hand(&mut self, bits: isize) {
+    pub(in crate::app::state) fn note_moved_by_hand(&mut self, bits: isize) {
         self.forget_hive_settle(bits);
         self.runs
             .windows
@@ -191,7 +191,7 @@ impl AppState {
     }
 
     /// Look again at the placements due: one that moved is placed once more.
-    pub(super) fn on_settle_timer(&mut self) {
+    pub(in crate::app::state) fn on_settle_timer(&mut self) {
         self.host.handle().stop_timer(SETTLE_TIMER);
         let now = Instant::now();
         let (due, waiting): (Vec<Settling>, Vec<Settling>) =

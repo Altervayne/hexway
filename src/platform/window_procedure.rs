@@ -24,7 +24,7 @@ use super::deferred_operation::run_deferred_operations;
 use super::foreign::{is_shell_hook, receive_shell_hook};
 use super::held_chord::note_hotkey_chord;
 use super::hotkey::{ESCAPE_HOTKEY_ID, START_HOTKEY_ID, note_numbered_hotkey, numbered_hotkey};
-use super::input_messages::handle_input_message;
+use super::input::messages::handle_input_message;
 use super::message_loop::{CloseSource, with_current_handler};
 use super::motion_settings::is_animation_setting;
 use super::mouse_activation::answer_mouse_activate;

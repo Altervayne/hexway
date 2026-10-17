@@ -1,12 +1,15 @@
 //! A row's words as the model makes them: its label (a hive's name for a
-//! hive's hotkey), its help line, or the `config.ini` line that locks it, a
-//! refusal under it, and whether it offers a reset. A locked row offers none:
-//! its value is `config.ini`'s. A general row some screen does not follow
-//! names those screens before its help.
+//! hive's hotkey), its help line, the `config.ini` line that locks it or the
+//! reason it waits, a refusal under it, and whether it offers a reset. A
+//! locked row offers none: its value is `config.ini`'s. A general row some
+//! screen does not follow names those screens before its help.
 
 // -- Crate Imports --
 use super::copy;
 use super::model::SettingsModel;
+use super::page_words::{row_help, row_label};
+use super::pages::Page;
+use super::row_rule::{Waits, reason};
 use super::rows::{RowId, RowSpec};
 use super::screen_rows::inherits;
 use super::screen_text::screen_words;
@@ -25,6 +28,8 @@ pub(in crate::ui) struct RowText {
     pub(in crate::ui) lead: Option<String>,
     /// "Set in config.ini: [look] thickness = 40", when it is locked.
     pub(in crate::ui) lock: Option<String>,
+    /// It waits on a state: it draws dimmed, its help the reason why.
+    pub(in crate::ui) waits: Option<Waits>,
     /// A refusal under the row, said in the critical colour.
     pub(in crate::ui) note: Option<String>,
     pub(in crate::ui) resettable: bool,
@@ -43,14 +48,14 @@ impl RowText {
     }
 }
 
-/// The words `spec`'s row shows, with `note` when it is the row's; while
-/// its shortcut is `recording`, its help says how. A Screens row speaks for
-/// the screen at `screen` in the model.
+/// The words `spec`'s row shows on `page`, with `note` when it is the row's;
+/// while its shortcut is `recording`, its help says how. A Screens row speaks
+/// for the screen at `screen` in the model.
 pub(in crate::ui) fn row_text(
     model: &SettingsModel,
     spec: RowSpec,
     note: Option<(RowId, &Phrase)>,
-    (recording, screen): (bool, usize),
+    (recording, page, screen): (bool, Page, usize),
     catalog: &Catalog,
 ) -> RowText {
     let editor_words = super::editor::row_words(&model.editor, spec.id, catalog)
@@ -64,8 +69,7 @@ pub(in crate::ui) fn row_text(
         (RowId::UserPreset(index), _) => user_preset_name(model, index, catalog),
         (RowId::Welcome, _) if super::taskbar_page::replaces(model) => catalog.text(copy::WELCOME_REPLACING).to_owned(),
         _ if editor_words.is_some() => editor_words.clone().map(|words| words.0).unwrap_or_default(),
-        (_, Some(label)) => catalog.text(label).to_owned(),
-        (_, None) => String::new(),
+        _ => row_label(&spec, catalog).unwrap_or_default(),
     };
     let screen_words = screen_words(model, screen, spec.id, catalog);
     let lock = spec
@@ -95,8 +99,10 @@ pub(in crate::ui) fn row_text(
             text(copy::START_BUTTON_PICTURE_SET)
         }
         (None, _) if editor_words.is_some() => editor_words.map(|words| words.1).unwrap_or_default(),
-        (None, _) => spec.help.map(text).unwrap_or_default(),
+        (None, _) => row_help(&spec, catalog).unwrap_or_default(),
     };
+    let reason = lock.is_none().then(|| reason(model, page, spec.id)).flatten();
+    let help = reason.map_or(help, |reason| text(reason.text));
     let help = match (&lock, super::colours::colour_note(model, spec.id, catalog)) {
         (None, Some(note)) if help.is_empty() => note,
         (None, Some(note)) => catalog.fill(copy::THEN, [&note, &help]),
@@ -128,6 +134,7 @@ pub(in crate::ui) fn row_text(
         help,
         lead,
         lock,
+        waits: reason.map(|reason| Waits { link: reason.link, holds: reason.holds }),
         note: note
             .filter(|(row, _)| *row == spec.id)
             .map(|(_, words)| words.render(catalog)),
@@ -135,7 +142,8 @@ pub(in crate::ui) fn row_text(
         held: screen_words.held
             || (spec.id == RowId::StartWithWindows && model.start_with_windows.is_none())
             || (spec.id == RowId::Handover && model.handover.is_some_and(|facts| facts.screens))
-            || super::taskbar_page::taskbar_held(model, spec.id),
+            || super::taskbar_page::taskbar_held(model, spec.id)
+            || reason.is_some_and(|reason| reason.holds),
     }
 }
 
@@ -271,7 +279,7 @@ mod tests {
             &model,
             spec_of(RowId::Form).expect("a row"),
             None,
-            (false, 0),
+            (false, crate::ui::settings::pages::Page::Screens, 0),
             english,
         );
         assert!(!form.locked());
@@ -280,7 +288,7 @@ mod tests {
             &model,
             spec_of(RowId::Width).expect("a row"),
             None,
-            (false, 0),
+            (false, crate::ui::settings::pages::Page::Screens, 0),
             english,
         );
         assert!(!width.help.contains("islands"));
@@ -306,7 +314,7 @@ mod tests {
                 &model,
                 spec_of(id).expect("a row"),
                 None,
-                (false, 0),
+                (false, crate::ui::settings::pages::Page::Screens, 0),
                 english,
             )
         };

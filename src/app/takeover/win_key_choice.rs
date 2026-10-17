@@ -1,17 +1,16 @@
-//! The two Windows key switches between the page and `state.ini`. While the
-//! flow shows, and through the trial it leads to, the flow's pending choice
-//! holds, so the trial tries on what Keep writes; beside the Windows taskbar
-//! and once kept, the keys stored for this installation hold. While Hexway
-//! holds the taskbar a switch writes at once (WK-15), and what Hexway holds
-//! follows only what was written, so a switch never shows a choice
-//! `state.ini` did not take.
+//! The two Windows key switches between the pages and `state.ini`. One write
+//! path in every phase: a switch writes the keys for this installation at
+//! once, beside the Windows taskbar, in the flow, through the trial and once
+//! kept, so Not now or Bring it back never lose a choice, and Keep writes
+//! the keys already stored. What Hexway holds follows only what was
+//! written, so a switch never shows a choice `state.ini` did not take. The
+//! hook still arms only while Hexway holds the taskbar.
 
 // -- Std Imports --
 use std::fmt::{self, Display, Formatter};
 use std::path::Path;
 
 // -- Crate Imports --
-use super::TakeoverPhase;
 use crate::config::{ShellChoice, ShellWinKeys, WinKeyOwner};
 use crate::ui::WinKeySwitch;
 
@@ -57,57 +56,56 @@ impl Display for KeysNotWritten {
 
 /// The switches' state, borrowed from the app.
 pub(in crate::app) struct KeyChoice<'a> {
-    pub(in crate::app) phase: TakeoverPhase,
-    pub(in crate::app) flow_open: bool,
-    /// The flow's pending choice, written on Keep.
-    pub(in crate::app) pending: &'a mut ShellWinKeys,
     /// `state.ini`'s `[shell]` as Hexway holds it.
     pub(in crate::app) stored: &'a mut ShellChoice,
     pub(in crate::app) installation: Option<&'a str>,
     pub(in crate::app) state_path: Option<&'a Path>,
+    /// The switch whose last write the save refused, said on its row until a
+    /// write lands.
+    pub(in crate::app) refused: &'a mut Option<KeySwitch>,
 }
 
 impl KeyChoice<'_> {
-    /// Turn `switch` to `owner`, the other switch as it holds now: the
-    /// pending choice in the flow; written through `save` at once while
-    /// Hexway holds the taskbar, the pending choice following so Keep writes
-    /// the same. Nothing changes when it cannot be written.
+    /// Turn `switch` to `owner`, the other switch as it holds now, written
+    /// through `save` at once. Nothing changes when it cannot be written.
     pub(in crate::app) fn choose(
         &mut self,
         switch: KeySwitch,
         owner: WinKeyOwner,
         save: impl FnOnce(&Path, &str, &ShellWinKeys) -> Result<(), String>,
     ) -> Result<(), KeysNotWritten> {
-        let mut keys = chosen_keys(self.phase, self.flow_open, *self.pending, self.stored, self.installation);
+        let mut keys = self.stored.win_keys_here(self.installation);
         match switch {
             KeySwitch::WinKey => keys.win_key = owner,
             KeySwitch::Shortcuts => keys.shortcuts = owner,
         }
-        if self.phase.holds() {
-            let path = self.state_path.ok_or(KeysNotWritten::NoStateFile)?;
-            let installation = self.installation.ok_or(KeysNotWritten::NoInstallation)?;
-            save(path, installation, &keys).map_err(KeysNotWritten::Refused)?;
-            self.stored.note_win_keys(installation, keys);
+        let path = self.state_path.ok_or(KeysNotWritten::NoStateFile)?;
+        let installation = self.installation.ok_or(KeysNotWritten::NoInstallation)?;
+        if let Err(error) = save(path, installation, &keys) {
+            *self.refused = Some(switch);
+            return Err(KeysNotWritten::Refused(error));
         }
-        *self.pending = keys;
+        *self.refused = None;
+        self.stored.note_win_keys(installation, keys);
         Ok(())
     }
 }
 
-/// The keys that hold now: the flow's pending choice while the flow shows or
-/// the trial runs, else the keys stored for `installation`.
-pub(in crate::app) fn chosen_keys(
-    phase: TakeoverPhase,
-    flow_open: bool,
-    pending: ShellWinKeys,
-    stored: &ShellChoice,
-    installation: Option<&str>,
-) -> ShellWinKeys {
-    if matches!(phase, TakeoverPhase::Trial { .. }) || (flow_open && !phase.holds()) {
-        pending
-    } else {
-        stored.win_keys_here(installation)
-    }
+/// Keep the trial: write the takeover as kept on `installation` and the
+/// Windows build `build`, with the switches exactly as `stored` holds them,
+/// through `save`; what Hexway holds follows only a write that landed.
+pub(in crate::app) fn keep_keys(
+    stored: &mut ShellChoice,
+    (installation, build): (Option<&str>, Option<u32>),
+    state_path: Option<&Path>,
+    save: impl FnOnce(&Path, &str, Option<u32>, &ShellWinKeys) -> Result<(), String>,
+) -> Result<(), KeysNotWritten> {
+    let keys = stored.win_keys_here(installation);
+    let path = state_path.ok_or(KeysNotWritten::NoStateFile)?;
+    let installation = installation.ok_or(KeysNotWritten::NoInstallation)?;
+    save(path, installation, build, &keys).map_err(KeysNotWritten::Refused)?;
+    stored.note_kept(installation, build, keys);
+    Ok(())
 }
 
 /// A switch as the page shows it: owned by `owner`, unless `config.ini`'s

@@ -1,12 +1,14 @@
-//! The title bar Hexway draws in place of Windows' caption: the mark and the
-//! window's name, Undo and Redo naming the step each would walk, and the
-//! three caption buttons drawn in device pixels. Close turns the critical
-//! colour under the pointer, as every Windows close does. An inactive window
-//! dims its words and glyphs.
+//! The title bar Hexway draws in place of Windows' caption: Back at its far
+//! left, the mark and the window's name, Undo and Redo naming the step each
+//! would walk, the three caption buttons drawn in device pixels, and a
+//! hairline along its foot. Close turns the critical colour under the
+//! pointer, as every Windows close does. An inactive window dims its words
+//! and glyphs.
 
 // -- Crate Imports --
 use super::SettingsView;
 use super::copy;
+use super::header_draw::BACK_CELL_WIDTH;
 use super::outcome::CaptionCommand;
 use super::target::Target;
 use crate::render::theme::Palette;
@@ -29,11 +31,12 @@ impl SettingsView {
         bounds: LogicalRect,
     ) -> Result<(), RenderError> {
         context.fill_rect(bounds, palette.surface_base)?;
+        self.draw_back_cell(context, palette)?;
         let center_y = (bounds.top + bounds.bottom) / 2.0;
         draw_mark(
             context,
             LogicalPoint {
-                x: 26.0,
+                x: BACK_CELL_WIDTH + 20.0,
                 y: center_y,
             },
             MarkLook::Rest,
@@ -47,8 +50,8 @@ impl SettingsView {
         let title = self.catalog.text(HEXWAY_SETTINGS);
         let title_width = context.measure_text(title, TextStyle::Caption).width.ceil();
         let title_box = LogicalRect {
-            left: 48.0,
-            right: 48.0 + title_width,
+            left: BACK_CELL_WIDTH + 42.0,
+            right: BACK_CELL_WIDTH + 42.0 + title_width,
             ..bounds
         };
         context.draw_text(
@@ -143,7 +146,14 @@ impl SettingsView {
             self.draw_caption_button(context, palette, cell, command)?;
             self.hits.push((cell, Target::Caption(command)));
         }
-        Ok(())
+        // The foot's hairline, in the colour the rail's edge takes.
+        let scale = context.dpi_scale();
+        let foot = LogicalRect {
+            top: scale.snap(bounds.bottom) - scale.device_pixel(),
+            bottom: scale.snap(bounds.bottom),
+            ..bounds
+        };
+        context.fill_rect(foot, self.divider_ink(palette))
     }
 
     /// One caption button: its plate under the pointer, and its glyph.

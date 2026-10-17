@@ -34,14 +34,15 @@ pub(in crate::ui) enum RowId {
     Outlines,
     MemberTabs,
     PutBackHotkey,
-    /// A hive's hotkey, by its place in the model's list.
+    /// A hive's hotkey, by its place in the model's list, and what the
+    /// Keyboard page says while there is no hive.
     HiveHotkey(usize),
+    HiveHotkeysEmpty,
     ConfigFile,
     Locks,
     Backups,
     ResetAll,
     Folders,
-    WindowsTaskbar,
     Quit,
     Language,
     /// The page's own "Reset ... to defaults" row.
@@ -106,21 +107,19 @@ pub(in crate::ui) enum RowId {
     /// Move the pictures nothing uses aside, and put them back.
     RemoveUnusedPictures,
     RestorePictures,
-    /// The Quick settings page: the Bar page's way to it, its way back, the
-    /// cluster's icons, the network's name and the Bluetooth guard, the volume's gestures and mixer, the media controls on the bar, their
-    /// titles and stay, and the players kept off the bar.
+    /// The Quick settings page: the Bar page's way to it, the cluster's
+    /// icons, the network's name and the Bluetooth guard, the volume's
+    /// gestures and mixer, the media controls on the bar, their titles and
+    /// stay, and the players kept off the bar.
     QuickSettingsPage,
-    QuickSettingsBack,
-    /// The Tray page: the Bar page's way to it, its way back, and the icons
-    /// with their moves.
+    /// The Tray page: the Bar page's way to it, and the icons with their
+    /// moves.
     TrayPage,
-    TrayBack,
     TrayIcons,
-    /// The Windows taskbar page: About's way to it, its way back, the switch,
-    /// the flow's rows, the trial's answers, the way back and Windows' own
+    /// The Windows taskbar page: Get started's way to it, the switch, the
+    /// flow's rows, the trial's answers, the way back and Windows' own
     /// taskbar settings.
     TaskbarPage,
-    TaskbarBack,
     ReplaceTaskbar,
     TaskbarChanges,
     TaskbarChecklist,
@@ -154,22 +153,19 @@ pub(in crate::ui) enum RowId {
     /// The shortcut to the tray's keyboard panel.
     TrayHotkey,
     /// The Windows key switches: the key alone opens Hexway's Start, and the
-    /// Win chords follow Hexway's bar; on the Keyboard page, and in the
-    /// takeover flow as its choices. The apps that keep the key.
+    /// Win chords follow Hexway's bar; on the Windows taskbar page and the
+    /// Keyboard page alike. The apps that keep the key.
     WinKeyStart,
     WinKeyShortcuts,
-    WinKeyStartFlow,
-    WinKeyShortcutsFlow,
     LeaveWinKeyTo,
-    /// The Keyboard page's honest notes: an administrator window blinds the
-    /// hook, and the hook watches the Windows key.
+    /// The Windows key group's honest notes: an administrator window blinds
+    /// the hook, and the hook watches the Windows key.
     WinKeyAdministrator,
     WinKeyWatched,
-    /// The Start button: Appearance's way to its page, the page's way back,
-    /// how it looks, what it shows, its glyph, letters and picture, where a
-    /// picture filling it sits, and the line under it.
+    /// The Start button: Appearance's way to its page, how it looks, what it
+    /// shows, its glyph, letters and picture, where a picture filling it
+    /// sits, and the line under it.
     StartButtonPage,
-    StartButtonBack,
     StartButtonCrops,
     StartButton,
     StartButtonGlyphs,
@@ -181,7 +177,6 @@ pub(in crate::ui) enum RowId {
     /// that page's rows, and the person's presets by their place.
     Surfaces,
     CustomizeColours,
-    ColoursBack,
     ThemePreview,
     Seed(super::super::colours::Seed),
     ThemeChecks,
@@ -201,9 +196,8 @@ pub(in crate::ui) enum RowId {
     HiveSaveArrangement,
     HiveBringForward,
     HiveDelete,
-    /// The Calendar page's rows, its way in and back, and the Bar page's order.
+    /// The Calendar page's rows, its way in, and the Bar page's order.
     CalendarPage,
-    CalendarBack,
     CalendarFiles,
     Agenda,
     NextEvent,

@@ -14,8 +14,8 @@
 
 // -- Crate Imports --
 use super::AppState;
-use super::routine_plan::{ask_line_of, hive_step_name, with_expansion, work_of};
-use super::routine_window_plan::window_work;
+use super::routines::plan::{ask_line_of, hive_step_name, with_expansion, work_of};
+use super::routines::window_plan::window_work;
 use super::run_ask_rules::{ask_of, changed_since_asked, untrusted_of};
 use crate::config::{Runnable, StepRun, TileTarget, came_from_import};
 use crate::locale::{TemplateKey, TextKey};

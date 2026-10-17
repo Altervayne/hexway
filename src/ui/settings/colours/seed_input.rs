@@ -159,11 +159,7 @@ impl SettingsView {
     pub(in crate::ui) fn colours_activate(&mut self, target: Target) -> Option<SettingsOutcome> {
         let act = SettingsOutcome::action;
         Some(match target {
-            Target::Button(RowId::ColoursBack) => {
-                self.go_to(Page::Appearance);
-                SettingsOutcome::redraw(true)
-            }
-            Target::Button(RowId::CustomizeColours) | Target::Segment(RowId::Surfaces, 3) => {
+            Target::Segment(RowId::Surfaces, 3) => {
                 self.go_to(Page::Colours);
                 SettingsOutcome::redraw(true)
             }

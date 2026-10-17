@@ -80,7 +80,7 @@ impl SettingsView {
         self.catalog = catalog;
         self.note = None;
         self.swap = None;
-        self.search_hits = super::search::search_rows(self.search.text(), catalog);
+        self.search_hits = self.find(self.search.text());
     }
 
     /// The Language row's lines in `bounds`, each with its mark, Windows'

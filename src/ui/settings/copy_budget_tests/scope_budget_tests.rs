@@ -12,13 +12,12 @@ use crate::locale::Catalog;
 use crate::render::{LogicalSize, RenderDevice, TextStyle};
 use crate::ui::settings::copy;
 use crate::ui::settings::geometry::{Regions, SETTINGS_MINIMUM_SIZE, SETTINGS_SIZE};
-use crate::ui::settings::layout::{
-    Block, ContentLayout, LayoutInput, SCOPE_ACTION_GAP, SCOPE_INSET, SCOPE_TEXT_LEFT, lay_out,
-};
+use crate::ui::settings::layout::{Block, ContentLayout, LayoutInput, lay_out};
 use crate::ui::settings::model::SettingsModel;
 use crate::ui::settings::pages::Page;
 use crate::ui::settings::radio_lines::option_lines;
 use crate::ui::settings::rows::Control;
+use crate::ui::settings::scope_layout::{SCOPE_ACTION_GAP, SCOPE_INSET, SCOPE_TEXT_LEFT};
 use crate::ui::settings::screen_rows::{inherits, is_screen_row};
 use crate::ui::settings::screen_text::option_names;
 use crate::ui::settings::test_model::model_on_screens;
@@ -183,7 +182,7 @@ fn a_general_rows_note_wraps_short_of_its_action_in_every_language() {
     let model = scoped_model();
     for catalog in every_catalog() {
         let tag = catalog.tag();
-        let action = 8.0 + caption(catalog.text(copy::GO_TO_SCREENS)).ceil() + 12.0;
+        let action = 8.0 + caption(catalog.text(copy::PAGE_SCREENS)).ceil() + 12.0;
         for width in WIDTHS {
             let layout = lay_out_page(&model, catalog, (Page::Appearance, 0, width), &measure);
             let mut notes = 0;

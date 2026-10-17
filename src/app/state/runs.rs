@@ -13,7 +13,7 @@ use std::time::Instant;
 
 // -- Crate Imports --
 use super::launch_serve::LiveTicket;
-use super::routine_windows::RunWindows;
+use super::routines::run_windows::RunWindows;
 use super::run_chip::ChipInstance;
 use crate::app::routine::RoutineRunner;
 use crate::config::{TileTarget, TrustFile, default_images_folder, default_trust_path, load_trust};

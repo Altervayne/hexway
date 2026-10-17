@@ -5,7 +5,7 @@
 #[cfg(test)]
 mod tests {
     use crate::app::routine::StepWork;
-    use crate::app::state::routine_plan::{action_named, ask_line_of, work_of};
+    use crate::app::state::routines::plan::{action_named, ask_line_of, work_of};
     use crate::config::{RunWindow, Runnable};
     use crate::locale::Catalog;
     use crate::platform::LaunchWindow;

@@ -16,7 +16,7 @@ use std::time::Instant;
 use super::AppState;
 use super::hive_state::{candidates_of, expanded_path};
 use super::hive_words::SUGGESTED_NAME;
-use super::routine_plan::plan_of;
+use super::routines::plan::plan_of;
 use super::start_lifecycle::StartSource;
 use crate::app::routine::RunPlan;
 use crate::app::windows::matcher::StepMatcher;

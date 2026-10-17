@@ -1,33 +1,17 @@
-//! The words of the Windows taskbar page, reached from About: the switch
-//! that replaces the Windows taskbar, what changes and what must be on the
-//! bar first, Replace now and Not now, the trial's Keep and Bring it back,
-//! the way back with its floor, and the lines the takeover says on the run
-//! chip and the status line.
+//! The words of the Windows taskbar page: the switch that replaces the
+//! Windows taskbar, what changes and what must be on the bar first, Replace
+//! now and Not now, the trial's Keep and Bring it back, the way back with its
+//! floor, and the lines the takeover says on the run chip and the status
+//! line.
 
 // -- Crate Imports --
-use super::row_copy::{RowCopy, copy};
+use super::row_copy::{RowCopy, copy, page_label};
 use crate::locale::{TemplateKey, TextKey};
 
 pub const PAGE_TASKBAR: TextKey = TextKey::new("settings.page.taskbar");
 
 const GROUP_TASKBAR: TextKey = TextKey::new("settings.group.taskbar");
 const GROUP_TASKBAR_WAY_BACK: TextKey = TextKey::new("settings.group.taskbar_way_back");
-const GROUP_TASKBAR_BACK: TextKey = TextKey::new("settings.group.taskbar_back");
-
-// About's way to the page, and the page's way back.
-pub const TASKBAR_PAGE: RowCopy = copy(
-    TextKey::new("settings.group.windows_taskbar"),
-    TextKey::new("settings.row.taskbar_page.label"),
-    TextKey::new("settings.row.taskbar_page.help"),
-    TextKey::new("settings.row.taskbar_page.keywords"),
-);
-pub const TASKBAR_PAGE_BUTTON: TextKey = TextKey::new("settings.button.taskbar_page");
-pub const TASKBAR_BACK: RowCopy = copy(
-    GROUP_TASKBAR_BACK,
-    TextKey::new("settings.row.taskbar_back.label"),
-    TextKey::new("settings.row.taskbar_back.help"),
-    TextKey::new("settings.row.taskbar_back.keywords"),
-);
 
 // The switch, and what its help says in each state.
 pub const REPLACE_TASKBAR: RowCopy = copy(
@@ -69,14 +53,14 @@ pub const ADD_THEM: TextKey = TextKey::new("taskbar.add_them");
 
 // Replace now and Not now.
 pub const REPLACE_NOW: RowCopy = copy(
-    GROUP_TASKBAR,
+    super::nav_copy::GROUP_READY,
     TextKey::new("settings.row.replace_now.label"),
     TextKey::new("settings.row.replace_now.help"),
     TextKey::new("settings.row.replace_now.keywords"),
 );
 pub const REPLACE_NOW_BUTTON: TextKey = TextKey::new("taskbar.replace_now");
 pub const NOT_NOW: RowCopy = copy(
-    GROUP_TASKBAR,
+    super::nav_copy::GROUP_READY,
     TextKey::new("settings.row.not_now.label"),
     TextKey::new("settings.row.not_now.help"),
     TextKey::new("settings.row.not_now.keywords"),
@@ -140,9 +124,8 @@ pub const WIN_KEY_LOCKED: TemplateKey<1> = TemplateKey::new("taskbar.win_key_loc
 /// Start stayed closed rather than open without the keyboard (WK-3).
 pub const WIN_KEY_NO_KEYBOARD: TextKey = TextKey::new("taskbar.win_key.no_keyboard");
 /// Get started's way to the page, after the way back.
-pub const TASKBAR_LATER: RowCopy = copy(
+pub const TASKBAR_LATER: RowCopy = page_label(
     TextKey::new("settings.group.way_back"),
-    TextKey::new("settings.row.taskbar_later.label"),
     TextKey::new("settings.row.taskbar_later.help"),
     TextKey::new("settings.row.taskbar_later.keywords"),
 );

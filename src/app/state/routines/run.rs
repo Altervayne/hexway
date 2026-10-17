@@ -12,11 +12,11 @@
 use std::time::{Duration, Instant};
 
 // -- Crate Imports --
-use super::AppState;
-use super::launch_serve::StepLaunch;
-use super::routine_plan::{plan_of, work_of};
-use super::run_words::{command_failed, declined};
-use super::timers::ROUTINE_TIMER;
+use super::super::AppState;
+use super::super::launch_serve::StepLaunch;
+use super::plan::{plan_of, work_of};
+use super::super::run_words::{command_failed, declined};
+use super::super::timers::ROUTINE_TIMER;
 use crate::app::routine::{Answer, Effect, LaunchReport, StepWork, Ticket};
 use crate::config::TileTarget;
 use crate::ui::copy::Phrase;
@@ -24,7 +24,7 @@ use crate::ui::{RunChipAction, WidgetAction};
 
 /// Why a routine Start shows does not run: the reader set it aside, and
 /// said why when it read the file.
-pub(super) const UNUSABLE_STEP: &str =
+pub(in crate::app::state) const UNUSABLE_STEP: &str =
     "one of its steps in settings.ini is not usable; the warning for that line says why";
 
 /// How long a hidden quick command's exit code is waited for; past it, the
@@ -34,7 +34,7 @@ const COMMAND_WATCH: Duration = Duration::from_secs(15);
 impl AppState {
     /// Start the routine with `id`, from the bar Start opened on. A routine
     /// already running carries on, and its chip pulses.
-    pub(super) fn start_routine(&mut self, id: &str) {
+    pub(in crate::app::state) fn start_routine(&mut self, id: &str) {
         let records = self.settings.session.store().start();
         let Some(routine) = records.routines().iter().find(|routine| routine.id == id) else {
             return;
@@ -48,7 +48,7 @@ impl AppState {
     }
 
     /// Start the routine with `id` with what is known now.
-    pub(super) fn start_routine_now(&mut self, id: &str) {
+    pub(in crate::app::state) fn start_routine_now(&mut self, id: &str) {
         let records = self.settings.session.store().start();
         let Some(routine) = records.routines().iter().find(|routine| routine.id == id) else {
             return;
@@ -75,14 +75,14 @@ impl AppState {
     }
 
     /// A routine step's launch reported.
-    pub(super) fn on_step_report(&mut self, ticket: Ticket, report: LaunchReport) {
+    pub(in crate::app::state) fn on_step_report(&mut self, ticket: Ticket, report: LaunchReport) {
         let effects = self.runs.runner.on_launch(ticket, report, Instant::now());
         self.after_runner_input(effects);
     }
 
     /// A quick command run on its own failed, or its hidden run ended badly:
     /// the chip says so, taking no focus. One that started says nothing.
-    pub(super) fn on_command_report(&mut self, label: &str, report: LaunchReport) {
+    pub(in crate::app::state) fn on_command_report(&mut self, label: &str, report: LaunchReport) {
         let reason = match report {
             LaunchReport::Started | LaunchReport::Watching => return,
             LaunchReport::Declined => declined(),
@@ -100,7 +100,7 @@ impl AppState {
     /// Run a quick command on its own: a launch, watched so a failure, or a
     /// hidden run's exit code that is not 0, shows on the chip; or a Hexway
     /// action. A search never gets here: Start types it itself.
-    pub(super) fn run_quick_command(&mut self, target: &TileTarget, label: &str) {
+    pub(in crate::app::state) fn run_quick_command(&mut self, target: &TileTarget, label: &str) {
         let TileTarget::Command(id) = target else {
             return;
         };
@@ -133,13 +133,13 @@ impl AppState {
     }
 
     /// A watched hidden run ended, or outlived its step.
-    pub(super) fn on_step_exit(&mut self, ticket: Ticket, code: Option<i32>) {
+    pub(in crate::app::state) fn on_step_exit(&mut self, ticket: Ticket, code: Option<i32>) {
         let effects = self.runs.runner.on_exit(ticket, code, Instant::now());
         self.after_runner_input(effects);
     }
 
     /// The runner's timer fired.
-    pub(super) fn on_routine_timer(&mut self) {
+    pub(in crate::app::state) fn on_routine_timer(&mut self) {
         self.host.handle().stop_timer(ROUTINE_TIMER);
         self.start_routine_waiting_for_apps(false);
         let effects = self.runs.runner.tick(Instant::now());
@@ -147,7 +147,7 @@ impl AppState {
     }
 
     /// A chip button: Stop, Retry or Skip.
-    pub(super) fn answer_run(&mut self, action: RunChipAction) {
+    pub(in crate::app::state) fn answer_run(&mut self, action: RunChipAction) {
         let answer = match action {
             RunChipAction::Stop => {
                 // A run held for the apps list never starts once stopped.
@@ -169,7 +169,7 @@ impl AppState {
 
     /// Carry out what the runner asked, then bring the timer, the launcher,
     /// the chip and Start's tile in line with it.
-    pub(super) fn after_runner_input(&mut self, effects: Vec<Effect>) {
+    pub(in crate::app::state) fn after_runner_input(&mut self, effects: Vec<Effect>) {
         let mut pending = effects;
         while !pending.is_empty() {
             let mut next = Vec::new();

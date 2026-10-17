@@ -4,11 +4,10 @@
 
 // -- Crate Imports --
 use super::look_copy::{GROUP_COLOUR, GROUP_PRESETS};
-use super::row_copy::{GROUP_RESET, RowCopy, copy};
+use super::row_copy::{GROUP_RESET, RowCopy, copy, page_help, page_label};
 use crate::locale::{TemplateKey, TextKey};
 
 pub const PAGE_COLOURS: TextKey = TextKey::new("settings.page.colours");
-const GROUP_BACK: TextKey = TextKey::new("settings.group.colours_back");
 const GROUP_PREVIEW: TextKey = TextKey::new("settings.group.colours_preview");
 const GROUP_SEEDS: TextKey = TextKey::new("settings.group.seeds");
 const GROUP_CHECKS: TextKey = TextKey::new("settings.group.checks");
@@ -32,21 +31,12 @@ pub const SURFACES_CHOICES: &[TextKey] = &[
     TextKey::new("settings.choice.surfaces.void"),
     TextKey::new("settings.choice.surfaces.custom"),
 ];
-pub const CUSTOMIZE_COLOURS: RowCopy = copy(
+pub const CUSTOMIZE_COLOURS: RowCopy = page_label(
     GROUP_COLOUR,
-    TextKey::new("settings.row.customize_colours.label"),
     TextKey::new("settings.row.customize_colours.help"),
     TextKey::new("settings.row.customize_colours.keywords"),
 );
-pub const CUSTOMIZE_COLOURS_BUTTON: TextKey = TextKey::new("settings.button.customize_colours");
 
-pub const COLOURS_BACK: RowCopy = copy(
-    GROUP_BACK,
-    TextKey::new("settings.row.colours_back.label"),
-    TextKey::new("settings.row.colours_back.help"),
-    TextKey::new("settings.row.colours_back.keywords"),
-);
-pub const COLOURS_BACK_BUTTON: TextKey = TextKey::new("settings.button.colours_back");
 pub const THEME_PREVIEW: RowCopy = copy(
     GROUP_PREVIEW,
     TextKey::new("settings.row.theme_preview.label"),
@@ -152,10 +142,9 @@ pub const OBJECT_COLOUR_UNREADABLE: TextKey = TextKey::new("settings.refusal.obj
 pub const STEP_OBJECT_COLOUR: TemplateKey<1> =
     TemplateKey::new("settings.step.object_colour", ["colour"]);
 
-pub const SAVE_PRESET: RowCopy = copy(
+pub const SAVE_PRESET: RowCopy = page_help(
     GROUP_PRESETS,
     TextKey::new("settings.row.save_preset.label"),
-    TextKey::new("settings.row.save_preset.help"),
     TextKey::new("settings.row.save_preset.keywords"),
 );
 pub const SAVE_PRESET_BUTTON: TextKey = TextKey::new("settings.button.save_preset");

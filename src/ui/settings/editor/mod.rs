@@ -33,6 +33,8 @@ pub(in crate::ui) use draw_steps::StepAction;
 pub(in crate::ui) use draw_zones::template_widths;
 pub use hive_editor::{HiveAction, HiveLine, HiveZone, MemberLine};
 pub use model::{ActionChoice, AppChoice, EditorItem, EditorModel, HiveChoice, WindowChoice};
+#[cfg(test)]
+pub(in crate::ui) use model::DraftKind;
 pub(in crate::ui) use rows::{EditorRow, editor_rows, is_editor_row};
 pub(in crate::ui) use size::editor_control_size;
 pub(in crate::ui) use values::{editor_chosen, editor_text, editor_toggled, follow_typing};

@@ -19,10 +19,10 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 // -- Crate Imports --
-use super::input::{CapturedKey, KeyEvent, KeyModifiers, RawKey};
-use super::message_loop::with_current_handler;
-use super::window::WindowHandle;
-use super::window_state::window_state_mut;
+use super::{CapturedKey, KeyEvent, KeyModifiers, RawKey};
+use super::super::message_loop::with_current_handler;
+use super::super::window::WindowHandle;
+use super::super::window_state::window_state_mut;
 
 impl WindowHandle {
     /// Start or end recording a shortcut in this window.
@@ -35,7 +35,7 @@ impl WindowHandle {
 
 /// Answer a key message for a window in capture mode, or `None` when the
 /// window is not recording.
-pub(super) fn handle_captured_key(
+pub(in crate::platform) fn handle_captured_key(
     window: HWND,
     message: u32,
     wparam: WPARAM,
@@ -77,7 +77,7 @@ pub(super) fn handle_captured_key(
 }
 
 /// What a virtual key is, as a recorded shortcut reads it.
-pub(super) fn raw_key(virtual_key: u16) -> RawKey {
+pub(in crate::platform) fn raw_key(virtual_key: u16) -> RawKey {
     let key = VIRTUAL_KEY(virtual_key);
     let modifiers = [
         VK_SHIFT,

@@ -2,7 +2,7 @@
 //! of their buttons and choices.
 
 // -- Crate Imports --
-use super::row_copy::{GROUP_DEFAULTS, GROUP_HOTKEY, GROUP_RESET, RowCopy, copy};
+use super::row_copy::{GROUP_DEFAULTS, GROUP_HOTKEY, GROUP_RESET, RowCopy, copy, page_label};
 use crate::locale::TextKey;
 
 const GROUP_START: TextKey = TextKey::new("settings.group.start");
@@ -14,7 +14,6 @@ const GROUP_WINDOWS_KEY: TextKey = TextKey::new("settings.group.windows_key");
 const GROUP_FILES: TextKey = TextKey::new("settings.group.files");
 const GROUP_FOLDERS: TextKey = TextKey::new("settings.group.folders");
 const GROUP_LANGUAGE: TextKey = TextKey::new("settings.group.language");
-const GROUP_WINDOWS_TASKBAR: TextKey = TextKey::new("settings.group.windows_taskbar");
 const GROUP_QUIT: TextKey = TextKey::new("settings.group.quit");
 
 const START_HOTKEY_LABEL: TextKey = TextKey::new("settings.row.start_hotkey.label");
@@ -62,9 +61,8 @@ pub const START_HOTKEY: RowCopy = copy(
     TextKey::new("settings.row.start_hotkey.keywords"),
 )
 .with_step(START_HOTKEY_STEP);
-pub const RESET_START: RowCopy = copy(
+pub const RESET_START: RowCopy = page_label(
     GROUP_RESET,
-    TextKey::new("settings.row.reset_start.label"),
     TextKey::new("settings.row.reset_start.help"),
     TextKey::new("settings.row.reset_start.keywords"),
 );
@@ -102,9 +100,8 @@ pub const PUT_BACK_HOTKEY: RowCopy = copy(
     TextKey::new("settings.row.put_back_hotkey.keywords"),
 )
 .with_step(PUT_BACK_STEP);
-pub const RESET_HIVES: RowCopy = copy(
+pub const RESET_HIVES: RowCopy = page_label(
     GROUP_RESET,
-    TextKey::new("settings.row.reset_hives.label"),
     TextKey::new("settings.row.reset_hives.help"),
     TextKey::new("settings.row.reset_hives.keywords"),
 );
@@ -117,9 +114,8 @@ pub const KEYBOARD_START_HOTKEY: RowCopy = copy(
 )
 .with_step(START_HOTKEY_STEP);
 
-// The Windows key: the two switches (the Keyboard page's, and the takeover
-// flow's choices, which share their words), the apps that keep the key, and
-// the honest notes.
+// The Windows key: the two switches, the same on the Windows taskbar page and
+// the Keyboard page, the apps that keep the key, and the honest notes.
 pub const WIN_KEY_START: RowCopy = copy(
     GROUP_WINDOWS_KEY,
     TextKey::new("settings.row.win_key_start.label"),
@@ -132,8 +128,6 @@ pub const WIN_KEY_SHORTCUTS: RowCopy = copy(
     TextKey::new("settings.row.win_key_shortcuts.help"),
     TextKey::new("settings.row.win_key_shortcuts.keywords"),
 );
-/// The flow's choices say when they apply, in the flow's own words.
-pub const WIN_KEY_FLOW_HELP: TextKey = TextKey::new("settings.row.win_key.flow_help");
 pub const LEAVE_WIN_KEY_TO_STEP: TextKey = TextKey::new("settings.row.leave_win_key_to.step");
 pub const LEAVE_WIN_KEY_TO: RowCopy = copy(
     GROUP_WINDOWS_KEY,
@@ -221,12 +215,6 @@ pub const LANGUAGE: RowCopy = copy(
 /// The Language row's first choice; the languages follow, each in its own.
 pub const LANGUAGE_FOLLOW_WINDOWS: TextKey =
     TextKey::new("settings.choice.language.follow_windows");
-pub const WINDOWS_TASKBAR: RowCopy = copy(
-    GROUP_WINDOWS_TASKBAR,
-    TextKey::new("settings.row.windows_taskbar.label"),
-    TextKey::new("settings.row.windows_taskbar.help"),
-    TextKey::new("settings.row.windows_taskbar.keywords"),
-);
 pub const WINDOWS_TASKBAR_BUTTON: TextKey = TextKey::new("settings.button.windows_taskbar");
 
 pub const QUIT: RowCopy = copy(

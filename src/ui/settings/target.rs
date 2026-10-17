@@ -11,10 +11,18 @@ use super::rows::RowId;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::ui) enum Target {
     Caption(CaptionCommand),
+    /// The title bar's Back.
+    Back,
     Undo,
     Redo,
     Search,
     Nav(Page),
+    /// The header's parent page.
+    Crumb(Page),
+    /// The page a row's reason, or its card's condition, leads to.
+    Link(RowId, Page),
+    /// Keep on the status line while the taskbar's trial counts down.
+    TrialKeep,
     /// An option of a row's segmented choice.
     Segment(RowId, usize),
     /// A switch or a checkbox.

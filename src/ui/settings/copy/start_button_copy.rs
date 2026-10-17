@@ -3,7 +3,7 @@
 //! picture, where a picture filling it sits, and the corridor line under it.
 
 // -- Crate Imports --
-use super::row_copy::{RowCopy, copy};
+use super::row_copy::{RowCopy, copy, page_label};
 use crate::locale::{TemplateKey, TextKey};
 
 const GROUP_START_BUTTON: TextKey = TextKey::new("settings.group.start_button");
@@ -11,13 +11,11 @@ const GROUP_PREVIEW: TextKey = TextKey::new("settings.group.start_button_preview
 const GROUP_ICON: TextKey = TextKey::new("settings.group.start_button_icon");
 
 pub const PAGE_START_BUTTON: TextKey = TextKey::new("settings.page.start_button");
-pub const START_BUTTON_PAGE: RowCopy = copy(
+pub const START_BUTTON_PAGE: RowCopy = page_label(
     GROUP_START_BUTTON,
-    TextKey::new("settings.row.start_button_page.label"),
     TextKey::new("settings.row.start_button_page.help"),
     TextKey::new("settings.row.start_button_page.keywords"),
 );
-pub const START_BUTTON_PAGE_BUTTON: TextKey = TextKey::new("settings.button.start_button_page");
 pub const START_BUTTON_CROPS: RowCopy = copy(
     GROUP_PREVIEW,
     TextKey::new("settings.row.start_button_crops.label"),

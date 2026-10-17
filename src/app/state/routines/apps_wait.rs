@@ -9,7 +9,7 @@
 use std::time::{Duration, Instant};
 
 // -- Crate Imports --
-use super::AppState;
+use super::super::AppState;
 use crate::config::{CommandRecord, RoutineRecord, Runnable, StepRun, TileTarget};
 use crate::ui::copy::routine_phrase;
 
@@ -19,7 +19,7 @@ const APPS_WAIT: Duration = Duration::from_secs(2);
 impl AppState {
     /// Whether `routine` waits for the apps list before it starts; when it
     /// does, it starts once the list lands or the wait ends.
-    pub(super) fn waits_for_apps(
+    pub(in crate::app::state) fn waits_for_apps(
         &mut self,
         routine: &RoutineRecord,
         commands: &[CommandRecord],
@@ -45,13 +45,13 @@ impl AppState {
     }
 
     /// When the waiting run is due to start, if one waits.
-    pub(super) fn apps_wait_due(&self) -> Option<Instant> {
+    pub(in crate::app::state) fn apps_wait_due(&self) -> Option<Instant> {
         self.runs.apps_wait.as_ref().map(|(_, due)| *due)
     }
 
     /// The apps list landed, or the wait for it may have ended: the waiting
     /// run starts.
-    pub(super) fn start_routine_waiting_for_apps(&mut self, landed: bool) {
+    pub(in crate::app::state) fn start_routine_waiting_for_apps(&mut self, landed: bool) {
         let due = self
             .apps_wait_due()
             .is_some_and(|due| landed || Instant::now() >= due);

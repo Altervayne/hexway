@@ -18,7 +18,6 @@ use super::super::control_size::ControlSize;
 use super::super::copy;
 use super::super::model::SettingsModel;
 use super::super::outcome::SettingsOutcome;
-use super::super::pages::Page;
 use super::super::rows::{Control, ON_OFF, RowId, RowSpec, row};
 use super::super::target::Target;
 use crate::config::{Edit, SettingKey, StartButtonMode, TileIcon};
@@ -31,12 +30,6 @@ pub(in crate::ui) use crop_stage::CROP_HEIGHT;
 
 /// The rows of the Start button's page.
 pub(in crate::ui) const START_BUTTON_PAGE: &[RowSpec] = &[
-    row(
-        RowId::StartButtonBack,
-        copy::COLOURS_BACK,
-        None,
-        Control::Button(copy::COLOURS_BACK_BUTTON),
-    ),
     row(RowId::StartButtonCrops, copy::START_BUTTON_CROPS, None, Control::Theme),
     row(
         RowId::StartButton,
@@ -147,14 +140,6 @@ impl SettingsView {
     /// not.
     pub(in crate::ui) fn start_button_activate(&mut self, target: Target) -> Option<SettingsOutcome> {
         Some(match target {
-            Target::Button(RowId::StartButtonPage) => {
-                self.go_to(Page::StartButton);
-                SettingsOutcome::redraw(true)
-            }
-            Target::Button(RowId::StartButtonBack) => {
-                self.go_to(Page::Appearance);
-                SettingsOutcome::redraw(true)
-            }
             Target::Line(RowId::StartButtonGlyphs, index) => {
                 let (token, _) = crate::ui::glyphs::glyph_tokens::GLYPH_TOKENS.get(index)?;
                 self.commit_icon(TileIcon::Glyph((*token).to_owned()))

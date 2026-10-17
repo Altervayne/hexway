@@ -1,5 +1,6 @@
-//! A search's results, laid out: a group per page in page order, a result
-//! row per setting found, or one line saying nothing matched.
+//! A search's results, laid out: a group per page in page order, named as
+//! the header names it ("Bar > Tray"), a result row per setting found, or
+//! one line saying nothing matched.
 
 // -- Crate Imports --
 use super::copy;
@@ -36,7 +37,7 @@ pub(in crate::ui) fn lay_out_results(
             page = Some(hit.page);
             layout.blocks.push(Block::Group {
                 bounds: rect(left, y, right, y + GROUP_HEIGHT),
-                title: input.catalog.text(hit.page.name()).to_owned(),
+                title: crumbs(hit.page, input.catalog),
             });
             y += GROUP_HEIGHT;
             card_top = y;
@@ -50,4 +51,12 @@ pub(in crate::ui) fn lay_out_results(
     }
     close_card(layout, input, card_top, y);
     y
+}
+
+/// A page's name after its parent's, as the header and the results say it.
+pub(in crate::ui) fn crumbs(page: Page, catalog: &crate::locale::Catalog) -> String {
+    match page.parent() {
+        Some(parent) => catalog.fill(copy::CRUMBS, [catalog.text(parent.name()), catalog.text(page.name())]),
+        None => catalog.text(page.name()).to_owned(),
+    }
 }

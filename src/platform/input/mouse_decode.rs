@@ -14,13 +14,13 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 // -- Crate Imports --
-use super::input::{MouseButton, MouseEvent, PhysicalPoint, PointerKind, PointerModifiers};
-use super::window_state::{arm_mouse_leave_tracking, capture_mouse, disarm_mouse_leave_tracking};
+use super::{MouseButton, MouseEvent, PhysicalPoint, PointerKind, PointerModifiers};
+use super::super::window_state::{arm_mouse_leave_tracking, capture_mouse, disarm_mouse_leave_tracking};
 
 /// `WM_MOUSELEAVE`, defined locally. Its `windows` binding lives behind a
 /// UI-controls feature this crate does not pull in, while the value itself is a
 /// stable part of the Win32 message ABI the window procedure receives.
-pub(super) const WM_MOUSELEAVE: u32 = 0x02A3;
+pub(in crate::platform) const WM_MOUSELEAVE: u32 = 0x02A3;
 
 // The button and modifier bits of a mouse message's `wParam`, defined
 // locally: their bindings need a feature this crate does not pull in.
@@ -37,13 +37,13 @@ const PEN_OR_TOUCH_SIGNATURE: usize = 0xFF51_5700;
 const TOUCH_BIT: usize = 0x80;
 
 /// What a mouse message delivers, and whether the capture goes after it.
-pub(super) struct DecodedMouse {
-    pub(super) event: Option<MouseEvent>,
-    pub(super) release_capture_after: bool,
+pub(in crate::platform) struct DecodedMouse {
+    pub(in crate::platform) event: Option<MouseEvent>,
+    pub(in crate::platform) release_capture_after: bool,
 }
 
 /// Whether `message` is one this module decodes.
-pub(super) fn is_mouse_message(message: u32) -> bool {
+pub(in crate::platform) fn is_mouse_message(message: u32) -> bool {
     matches!(
         message,
         WM_MOUSEMOVE
@@ -61,7 +61,7 @@ pub(super) fn is_mouse_message(message: u32) -> bool {
 
 /// Decode one mouse message, arming leave tracking on a move and taking the
 /// capture on a press.
-pub(super) fn decode_mouse_message(
+pub(in crate::platform) fn decode_mouse_message(
     window: HWND,
     message: u32,
     wparam: WPARAM,

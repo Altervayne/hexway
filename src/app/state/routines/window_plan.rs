@@ -13,7 +13,7 @@ use crate::platform::{InstalledApp, expand_environment_variables};
 
 /// The window `step` waits for, when it waits for one. `run` is what it
 /// runs (the command's, for a command step), `work` how it runs.
-pub(super) fn window_work(
+pub(in crate::app::state) fn window_work(
     step: &RoutineStep,
     run: Option<&Runnable>,
     work: &StepWork,
@@ -36,7 +36,7 @@ pub(super) fn window_work(
 }
 
 /// The step whose window comes forward at the end, by its place in the run.
-pub(super) fn finish_index(routine: &RoutineRecord) -> Option<usize> {
+pub(in crate::app::state) fn finish_index(routine: &RoutineRecord) -> Option<usize> {
     let finish = routine.finish_on.as_ref()?;
     routine.steps.iter().position(|step| step.id == *finish)
 }

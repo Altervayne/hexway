@@ -12,6 +12,7 @@ use super::SettingsView;
 use super::band_list::{BandDrag, LIFT_DISTANCE, drop_index, moved};
 use super::copy;
 use super::outcome::SettingsOutcome;
+use super::rail_items::{list_scroll_limit, rail_items};
 use super::rows::RowId;
 use super::target::Target;
 use crate::render::{LogicalPoint, LogicalRect};
@@ -39,6 +40,14 @@ impl SettingsView {
                 button: StartButton::Primary,
                 ..
             } => self.pointer_released(position, now),
+            // The wheel scrolls the rail's list while the pointer is over it.
+            StartPointerEvent::Wheel { delta, .. } if self.pointer_over(self.regions().rail) => {
+                // How far the list goes, on the device pixels it was drawn on.
+                let before = self.rail_scroll;
+                let limit = list_scroll_limit(&rail_items(&self.rail_pages()), self.size.height).min(self.rail_limit);
+                self.rail_scroll = (self.rail_scroll - delta as f32 / 120.0 * NOTCH).clamp(0.0, limit);
+                SettingsOutcome::redraw(self.rail_scroll != before)
+            }
             StartPointerEvent::Wheel { delta, .. } => {
                 let before = self.scroll;
                 self.scroll = (self.scroll - delta as f32 / 120.0 * NOTCH)
@@ -57,14 +66,20 @@ impl SettingsView {
         }
     }
 
+    /// Whether the pointer last moved inside `region`.
+    fn pointer_over(&self, region: LogicalRect) -> bool {
+        self.pointer_at.is_some_and(|at| region.contains(at))
+    }
+
     /// The target under `point`, read only in the region the point is in.
     pub(in crate::ui) fn hit_at(&self, point: LogicalPoint) -> Option<Target> {
         let regions = self.regions();
         let in_region = |target: &Target| {
             let region = match target {
-                Target::Caption(_) | Target::Undo | Target::Redo => regions.title,
+                Target::Caption(_) | Target::Back | Target::Undo | Target::Redo => regions.title,
                 Target::Search | Target::Nav(_) => regions.rail,
-                Target::StatusAction | Target::GuardKeep | Target::GuardRevert => regions.status,
+                Target::Crumb(_) => regions.header,
+                Target::StatusAction | Target::GuardKeep | Target::GuardRevert | Target::TrialKeep => regions.status,
                 _ => regions.viewport,
             };
             region.contains(point)
@@ -76,6 +91,7 @@ impl SettingsView {
     }
 
     fn pointer_moved(&mut self, position: LogicalPoint) -> SettingsOutcome {
+        self.pointer_at = Some(position);
         if self.pressed == Some(Target::Scrollbar) {
             let viewport = self.regions().viewport;
             let limit = self.scroll_limit();
@@ -106,6 +122,7 @@ impl SettingsView {
     }
 
     fn pointer_pressed(&mut self, position: LogicalPoint) -> SettingsOutcome {
+        self.fresh = false;
         let target = self.hit_at(position);
         self.focus_visible = false;
         self.pressed = target;

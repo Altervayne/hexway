@@ -22,6 +22,8 @@ mod focus;
 mod frame_draw;
 mod get_started;
 mod geometry;
+mod header_draw;
+mod history;
 mod inline_confirm;
 mod keys;
 mod language_row;
@@ -30,12 +32,16 @@ mod layout;
 mod lines_draw;
 mod look_rows;
 mod model;
+mod nav_input;
+mod navigation;
 mod other_rows;
 mod outcome;
+mod page_words;
 mod pages;
 mod pointer;
 mod radio_lines;
 mod rail_draw;
+mod rail_items;
 mod result_label;
 mod results_layout;
 mod row_controls;
@@ -44,7 +50,10 @@ mod row_draw;
 mod row_extras;
 mod row_input;
 mod row_layout;
+mod row_rule;
+mod row_state_draw;
 mod rows;
+mod scope_layout;
 mod screen_map_draw;
 mod screen_rows;
 mod screen_select;
@@ -56,6 +65,7 @@ mod status;
 mod status_page;
 mod target;
 mod taskbar_page;
+mod trial_line;
 #[cfg(test)]
 mod test_model;
 mod values;
@@ -66,7 +76,7 @@ use std::time::{Duration, Instant};
 // -- Crate Imports --
 use crate::config::BarStyle;
 use crate::locale::Catalog;
-use crate::render::{LogicalRect, LogicalSize, MotionScale};
+use crate::render::{LogicalPoint, LogicalRect, LogicalSize, MotionScale};
 use crate::ui::controls::TextEdit;
 use crate::ui::copy::Phrase;
 use crate::ui::start::Arming;
@@ -74,6 +84,7 @@ use band_list::BandDrag;
 use capture::Capture;
 use fields::FieldEdit;
 use geometry::Regions;
+use history::{History, Step};
 use layout::ContentLayout;
 use rows::RowId;
 use search::SearchHit;
@@ -110,6 +121,17 @@ pub struct SettingsView {
     size: LogicalSize,
     model: SettingsModel,
     page: Page,
+    /// Where Back and Forward go; the first step is replaced until the
+    /// person first acts in the window.
+    history: History,
+    fresh: bool,
+    /// The rail's own scroll and how far it goes, as last drawn, and whether
+    /// the next frame scrolls the page shown into view there.
+    rail_scroll: f32,
+    rail_limit: f32,
+    rail_reveal: bool,
+    /// Where the pointer last moved, so the wheel scrolls what it is over.
+    pointer_at: Option<LogicalPoint>,
     /// The screen the Screens page sets up, by device name.
     selected: Option<String>,
     scroll: f32,
@@ -157,6 +179,12 @@ impl SettingsView {
             size: SETTINGS_SIZE,
             model,
             page: Page::Appearance,
+            history: History::new(Step::page(Page::Appearance, Some(Target::Nav(Page::Appearance)))),
+            fresh: true,
+            rail_scroll: 0.0,
+            rail_limit: 0.0,
+            rail_reveal: true,
+            pointer_at: None,
             selected: None,
             scroll: 0.0,
             layout: ContentLayout::default(),
@@ -231,20 +259,6 @@ impl SettingsView {
         self.caret_blink = caret_blink;
     }
 
-    /// Show `page`, from its top, the focus on its rail item.
-    pub fn go_to(&mut self, page: Page) {
-        self.page = page;
-        self.scroll = 0.0;
-        self.search = TextEdit::default();
-        self.search_hits.clear();
-        self.field = None;
-        self.confirm = None;
-        self.band_menu = false;
-        self.note = None;
-        self.swap = None;
-        self.focus = Some(Target::Nav(page));
-    }
-
     /// Whether a shortcut is being recorded.
     pub fn capturing(&self) -> bool {
         self.capture.is_some()
@@ -261,7 +275,7 @@ impl SettingsView {
         let controls = self
             .hits
             .iter()
-            .filter(|(_, target)| matches!(target, Target::Undo | Target::Redo))
+            .filter(|(_, target)| matches!(target, Target::Back | Target::Undo | Target::Redo))
             .map(|(bounds, _)| *bounds)
             .collect();
         CaptionLayout {
@@ -274,24 +288,6 @@ impl SettingsView {
     /// Whether `target` draws as holding the keyboard focus.
     pub(in crate::ui) fn shows_focus(&self, target: Target) -> bool {
         self.focus_visible && self.focus == Some(target)
-    }
-
-    /// Say `words` on the status line, with an Undo after it that walks back
-    /// the history step `undo` names.
-    pub fn announce(&mut self, words: Phrase, undo: Option<u64>, now: Instant) {
-        self.status = Some(Status::new(words, undo, now));
-    }
-
-    /// A change was made since the status line spoke: its Undo goes, its words stay.
-    pub fn drop_status_action(&mut self) -> bool {
-        self.status.as_mut().is_some_and(Status::drop_undo)
-    }
-
-    /// The status line's Undo has had its time: it goes.
-    pub fn expire_status_action(&mut self, now: Instant) -> bool {
-        self.status
-            .as_mut()
-            .is_some_and(|status| status.expire(now))
     }
 
     fn regions(&self) -> Regions {

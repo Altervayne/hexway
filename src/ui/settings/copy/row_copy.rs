@@ -9,8 +9,10 @@ use crate::locale::TextKey;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RowCopy {
     pub group: TextKey,
-    /// `None` for a row whose label is a name: a hive's hotkey.
+    /// `None` for a row whose label is a name (a hive's hotkey), or names a
+    /// page.
     pub label: Option<TextKey>,
+    /// `None` for a row with no help, or whose help names a page.
     pub help: Option<TextKey>,
     /// Space-separated words search also finds the row by.
     pub keywords: TextKey,
@@ -28,6 +30,29 @@ pub(super) const fn copy(
         group,
         label: Some(label),
         help: Some(help),
+        keywords,
+        step: None,
+    }
+}
+
+/// A row whose label names a page: the label is a template the page's name
+/// fills (`page_words`).
+pub(super) const fn page_label(group: TextKey, help: TextKey, keywords: TextKey) -> RowCopy {
+    RowCopy {
+        group,
+        label: None,
+        help: Some(help),
+        keywords,
+        step: None,
+    }
+}
+
+/// A row whose help names a page, filled the same way.
+pub(super) const fn page_help(group: TextKey, label: TextKey, keywords: TextKey) -> RowCopy {
+    RowCopy {
+        group,
+        label: Some(label),
+        help: None,
         keywords,
         step: None,
     }

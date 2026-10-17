@@ -12,7 +12,7 @@ use std::rc::Rc;
 
 // -- Crate Imports --
 use super::super::AppState;
-use super::super::routine_plan::ask_line_of;
+use super::super::routines::plan::ask_line_of;
 use super::PathUse;
 use super::setup_io::{ExportFailed, SetupIoJob};
 use crate::config::{BundlePart, ExportPlan, Personal, export_bundle, image_file, utc_stamp};

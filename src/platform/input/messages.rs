@@ -12,14 +12,14 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 // -- Crate Imports --
-use super::input::KeyEvent;
+use super::KeyEvent;
 use super::key_capture::handle_captured_key;
 use super::key_decode::{decode_key_down, decode_key_up, decode_system_key_down};
-use super::message_loop::with_current_handler;
+use super::super::message_loop::with_current_handler;
 use super::mouse_decode::{decode_mouse_message, is_mouse_message};
-use super::window::WindowHandle;
-use super::window_roles::WindowRole;
-use super::window_state::{release_mouse_capture, window_role};
+use super::super::window::WindowHandle;
+use super::super::window_roles::WindowRole;
+use super::super::window_state::{release_mouse_capture, window_role};
 
 thread_local! {
     /// The first half of a character past the basic plane, until its second
@@ -28,7 +28,7 @@ thread_local! {
 }
 
 /// Answer `message` when it is input, or `None` to leave it to the other arms.
-pub(super) fn handle_input_message(
+pub(in crate::platform) fn handle_input_message(
     window: HWND,
     message: u32,
     wparam: WPARAM,

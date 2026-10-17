@@ -29,8 +29,7 @@ pub const HELP_OWN_WINDOWS: TemplateKey<1> =
 pub const STEP_SCREEN_GENERAL: TemplateKey<2> =
     TemplateKey::new("settings.step.screen_general", ["setting", "number"]);
 
-// The note before a general row's help when screens keep their own value,
-// and its action.
+// The note before a general row's help when screens keep their own value;
+// its action names the Screens page.
 pub const NOTE_OWN_SIZE: PluralKey<1> = PluralKey::new("settings.note.own_size", ["screens"]);
 pub const NOTE_OWN_FORM: PluralKey<1> = PluralKey::new("settings.note.own_form", ["screens"]);
-pub const GO_TO_SCREENS: TextKey = TextKey::new("settings.note.go_to_screens");

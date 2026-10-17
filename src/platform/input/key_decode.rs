@@ -15,7 +15,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 };
 
 // -- Crate Imports --
-use super::input::{Key, KeyEvent, KeyModifiers};
+use super::{Key, KeyEvent, KeyModifiers};
 
 /// The modifiers held as of the message being processed.
 fn held_modifiers() -> KeyModifiers {
@@ -32,7 +32,7 @@ fn held_modifiers() -> KeyModifiers {
 /// Decode a `WM_KEYDOWN`'s virtual key, reading the modifiers as they were when
 /// this message was posted. Bit 30 of its `lparam` marks an auto-repeat: the
 /// key was already down.
-pub(super) fn decode_key_down(virtual_key: u16, lparam: isize) -> Option<KeyEvent> {
+pub(in crate::platform) fn decode_key_down(virtual_key: u16, lparam: isize) -> Option<KeyEvent> {
     let modifiers = held_modifiers();
     let key = command_key(virtual_key, modifiers)?;
     Some(KeyEvent::Pressed {
@@ -45,7 +45,7 @@ pub(super) fn decode_key_down(virtual_key: u16, lparam: isize) -> Option<KeyEven
 /// Decode a `WM_SYSKEYDOWN`: one of Start's Alt chords, Alt with an arrow in
 /// the settings window (`alt_arrows`), or nothing, so the keystroke keeps its
 /// default processing.
-pub(super) fn decode_system_key_down(
+pub(in crate::platform) fn decode_system_key_down(
     virtual_key: u16,
     lparam: isize,
     alt_arrows: bool,
@@ -67,7 +67,7 @@ fn is_auto_repeat(lparam: isize) -> bool {
 /// Decode a `WM_KEYUP`'s virtual key: a command key coming up. Chords are
 /// commands only while their modifiers are down, so none is reported coming
 /// up.
-pub(super) fn decode_key_up(virtual_key: u16) -> Option<KeyEvent> {
+pub(in crate::platform) fn decode_key_up(virtual_key: u16) -> Option<KeyEvent> {
     let key = command_key(virtual_key, KeyModifiers::default())?;
     Some(KeyEvent::Released { key })
 }
@@ -75,7 +75,7 @@ pub(super) fn decode_key_up(virtual_key: u16) -> Option<KeyEvent> {
 /// The command a virtual key stands for. A letter, Space, Plus and Minus are
 /// commands only with Ctrl and without Alt: AltGr arrives as Ctrl+Alt, and
 /// AltGr with a key types a character. Anything unlisted is text.
-pub(super) fn command_key(virtual_key: u16, modifiers: KeyModifiers) -> Option<Key> {
+pub(in crate::platform) fn command_key(virtual_key: u16, modifiers: KeyModifiers) -> Option<Key> {
     let chord = modifiers.control && !modifiers.alt;
     let key = match VIRTUAL_KEY(virtual_key) {
         VK_ESCAPE => Key::Escape,
@@ -106,7 +106,7 @@ pub(super) fn command_key(virtual_key: u16, modifiers: KeyModifiers) -> Option<K
 
 /// The command a system key stands for: an arrow with Alt and Shift (or with
 /// Alt alone, when `alt_arrows`), or F10 with Shift.
-pub(super) fn system_command_key(
+pub(in crate::platform) fn system_command_key(
     virtual_key: u16,
     modifiers: KeyModifiers,
     alt_arrows: bool,

@@ -11,6 +11,7 @@ use super::band_menu::chip_glyph;
 use super::control_size::BAND_ROW;
 use super::copy;
 use super::model::BandChoice;
+use super::outcome::{SettingsAction, SettingsOutcome};
 use super::row_controls::RowButton;
 use super::target::Target;
 use crate::config::{BandEntry, Edit};
@@ -255,6 +256,26 @@ impl SettingsView {
         self.model
             .settings
             .is_locked(crate::config::SettingKey::StartBand)
+    }
+}
+
+impl SettingsView {
+    /// Take the band's chip at `index` off, said with its Undo.
+    pub(in crate::ui) fn remove_band_chip(&mut self, index: usize) -> SettingsOutcome {
+        let mut band = self.band_entries();
+        if index >= band.len() || self.band_locked() {
+            return SettingsOutcome::unchanged();
+        }
+        band.remove(index);
+        let chip = self.model.band.get(index).cloned();
+        self.focus = None;
+        let (edits, label) = Self::band_edit(band, copy::STEP_BAND_REMOVED, chip.as_ref());
+        SettingsOutcome::action(SettingsAction::Commit {
+            label,
+            edits,
+            coalesce: None,
+            announce: true,
+        })
     }
 }
 

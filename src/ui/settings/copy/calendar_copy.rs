@@ -4,29 +4,18 @@
 //! and the steps each change makes.
 
 // -- Crate Imports --
-use super::row_copy::{GROUP_RESET, RESET_PAGE_HELP, RowCopy, copy};
+use super::row_copy::{GROUP_RESET, RESET_PAGE_HELP, RowCopy, copy, page_help, page_label};
 use crate::locale::{PluralKey, TemplateKey, TextKey};
 
 pub const PAGE_CALENDAR: TextKey = TextKey::new("settings.page.calendar");
 
 const GROUP_CALENDAR_FILES: TextKey = TextKey::new("settings.group.calendar_files");
 const GROUP_WORLD_CLOCKS: TextKey = TextKey::new("settings.group.world_clocks");
-const GROUP_ON_THE_BAR: TextKey = TextKey::new("settings.group.on_the_bar");
-const GROUP_CALENDAR: TextKey = TextKey::new("settings.group.calendar");
-const GROUP_CALENDAR_BACK: TextKey = TextKey::new("settings.group.calendar_back");
 
-pub const CALENDAR_PAGE: RowCopy = copy(
-    GROUP_CALENDAR,
-    TextKey::new("settings.row.calendar_page.label"),
+pub const CALENDAR_PAGE: RowCopy = page_label(
+    super::nav_copy::GROUP_BAR_END,
     TextKey::new("settings.row.calendar_page.help"),
     TextKey::new("settings.row.calendar_page.keywords"),
-);
-pub const CALENDAR_PAGE_BUTTON: TextKey = TextKey::new("settings.button.calendar_page");
-pub const CALENDAR_BACK: RowCopy = copy(
-    GROUP_CALENDAR_BACK,
-    TextKey::new("settings.row.calendar_back.label"),
-    TextKey::new("settings.row.calendar_back.help"),
-    TextKey::new("settings.row.calendar_back.keywords"),
 );
 
 pub const CALENDAR_FILES: RowCopy = copy(
@@ -69,16 +58,14 @@ pub const WORLD_CITIES: RowCopy = copy(
 );
 /// The cities when what the field holds names none.
 pub const WORLD_NO_CITY: TextKey = TextKey::new("settings.row.world_cities.none");
-pub const RESET_CALENDAR: RowCopy = copy(
+pub const RESET_CALENDAR: RowCopy = page_label(
     GROUP_RESET,
-    TextKey::new("settings.row.reset_calendar.label"),
     RESET_PAGE_HELP,
     TextKey::new("settings.row.reset_calendar.keywords"),
 );
-pub const ON_THE_BAR: RowCopy = copy(
-    GROUP_ON_THE_BAR,
+pub const ON_THE_BAR: RowCopy = page_help(
+    super::nav_copy::GROUP_BAR_END,
     TextKey::new("settings.row.on_the_bar.label"),
-    TextKey::new("settings.row.on_the_bar.help"),
     TextKey::new("settings.row.on_the_bar.keywords"),
 );
 

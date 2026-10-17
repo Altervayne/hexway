@@ -19,9 +19,8 @@ use crate::platform::{
 use crate::ui::settings_copy as copy;
 
 impl AppState {
-    /// The switches as they stand on this PC: the keys that hold (the
-    /// trial's pending choice, else `state.ini`'s for this installation)
-    /// unless `config.ini` locks one off.
+    /// The switches as they stand on this PC: `state.ini`'s keys for this
+    /// installation, unless `config.ini` locks one off.
     pub(in crate::app::state) fn effective_win_keys(&self) -> ShellWinKeys {
         let chosen = self.chosen_win_keys();
         let locks = &self.settings.config_file.shell_lock;

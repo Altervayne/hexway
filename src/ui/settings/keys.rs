@@ -1,9 +1,10 @@
 //! The keyboard in the settings window. A field being typed in takes the
 //! text keys first. Otherwise Tab and Shift+Tab move the focus, Enter and
 //! Space activate it, the arrows walk the rail, a choice's options, the
-//! results and the band (Alt moves a chip), Ctrl+F and F3 go to the search,
-//! and Ctrl+Z and Ctrl+Y walk the history. Esc cancels the innermost thing
-//! open and never closes the window.
+//! results and the band (Alt moves a chip), Alt+Left and Alt+Right go Back
+//! and Forward, Ctrl+F and F3 go to the search, and Ctrl+Z and Ctrl+Y walk
+//! the history. Esc cancels the innermost thing open and never closes the
+//! window or navigates.
 
 // -- Std Imports --
 use std::time::Instant;
@@ -20,6 +21,7 @@ use crate::ui::start::{StartKey, StartKeyEvent, StartModifiers};
 impl SettingsView {
     /// Fold one key in.
     pub fn on_key(&mut self, event: StartKeyEvent, now: Instant) -> SettingsOutcome {
+        self.fresh = false;
         if self.field.is_some() {
             if let Some(outcome) = self.field_key(event) {
                 return outcome;
@@ -57,6 +59,8 @@ impl SettingsView {
             StartKeyEvent::Character(character) => {
                 self.edit_field(|edit| edit.insert(&character.to_string()))
             }
+            // Alt with an arrow is Back or Forward, which apply the field first.
+            StartKeyEvent::Pressed { modifiers, .. } if modifiers.alt => return None,
             StartKeyEvent::Pressed { key, .. } => match key {
                 StartKey::Backspace => self.edit_field(|edit| edit.backspace()),
                 StartKey::Delete => self.edit_field(|edit| edit.delete()),
@@ -124,6 +128,8 @@ impl SettingsView {
                 }
                 None => SettingsOutcome::unchanged(),
             },
+            StartKey::Left if modifiers.alt => self.go_back(),
+            StartKey::Right if modifiers.alt => self.go_forward(),
             StartKey::Up | StartKey::Down => self.vertical_key(key == StartKey::Down, modifiers),
             StartKey::Left | StartKey::Right => self.horizontal_key(key == StartKey::Right, now),
             StartKey::PageUp | StartKey::PageDown => {
@@ -165,20 +171,7 @@ impl SettingsView {
     fn vertical_key(&mut self, down: bool, modifiers: StartModifiers) -> SettingsOutcome {
         match self.focus {
             Some(Target::MapScreen(_)) => self.map_arrow(down),
-            Some(Target::Nav(page)) => {
-                let pages = self.rail_pages();
-                let index = pages
-                    .iter()
-                    .position(|candidate| *candidate == page)
-                    .unwrap_or(0);
-                let next = if down {
-                    (index + 1).min(pages.len() - 1)
-                } else {
-                    index.saturating_sub(1)
-                };
-                self.go_to(pages[next]);
-                SettingsOutcome::redraw(true)
-            }
+            Some(Target::Nav(_)) => self.walk_rail(down),
             Some(Target::Result(index)) => {
                 let next = if down {
                     (index + 1).min(self.search_hits.len().saturating_sub(1))

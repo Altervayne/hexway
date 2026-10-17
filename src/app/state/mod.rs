@@ -79,16 +79,9 @@ mod preview_surface;
 mod preview_thumbnails;
 mod previews;
 mod reconcile;
+mod routines;
 mod settings_effects;
 mod render_recovery;
-mod routine_apps_wait;
-mod routine_placement;
-mod routine_plan;
-#[cfg(test)]
-mod routine_plan_tests;
-mod routine_run;
-mod routine_window_plan;
-mod routine_windows;
 mod run_ask_rules;
 mod run_asks;
 #[cfg(test)]
@@ -100,6 +93,7 @@ mod screens;
 mod settings_commits;
 mod settings_hotkeys;
 mod settings_input;
+mod settings_keys;
 mod settings_instance;
 mod settings_lifecycle;
 mod settings_model;

@@ -9,7 +9,6 @@
 use super::copy;
 use super::outcome::SettingsOutcome;
 use super::rows::RowId;
-use super::search::search_rows;
 use super::target::Target;
 use super::values::{choice_step, custom_thickness};
 use super::SettingsView;
@@ -222,9 +221,15 @@ impl SettingsView {
             super::editor::follow_typing(&mut self.model.editor, row, field.edit.text());
         }
         if field.row.is_none() && changed {
-            self.search = field.edit.clone();
-            self.search_hits = search_rows(self.search.text(), self.catalog);
-            self.scroll = 0.0;
+            let typed = field.edit.clone();
+            // The step under the results keeps where it was left.
+            self.keep_step();
+            self.search = typed;
+            self.search_hits = self.find(self.search.text());
+            self.scroll = match self.search.text().trim().is_empty() {
+                true => self.history.current().scroll,
+                false => 0.0,
+            };
             self.confirm = None;
         }
         SettingsOutcome::redraw(true)

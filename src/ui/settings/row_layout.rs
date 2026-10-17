@@ -50,7 +50,7 @@ pub(in crate::ui) fn lay_out_row(
         input.model,
         spec,
         input.note,
-        (input.recording == Some(spec.id), input.screen),
+        (input.recording == Some(spec.id), input.page, input.screen),
         input.catalog,
     );
     let confirming = input.confirming == Some(spec.id);
@@ -85,10 +85,14 @@ pub(in crate::ui) fn lay_out_row(
     let caption = |text: &str| measure(text, TextStyle::Caption);
     // A lock's line starts after its glyph and ends with Open, so it wraps
     // short of both and is never cut.
-    let help_width = if text.locked() {
-        text_width - LOCK_GLYPH_ROOM - LOCK_OPEN_ROOM
-    } else {
-        text_width
+    let help_width = match (text.locked(), text.waits) {
+        (true, _) => text_width - LOCK_GLYPH_ROOM - LOCK_OPEN_ROOM,
+        // A reason starts after its hexagon and ends with its link.
+        (false, Some(waits)) => {
+            let link = waits.link.map_or(0.0, |page| caption(input.catalog.text(page.name())).ceil() + 20.0);
+            text_width - LOCK_GLYPH_ROOM - link
+        }
+        (false, None) => text_width,
     };
     let mut help_lines = match &text.lead {
         Some(lead) => wrap(
@@ -198,6 +202,6 @@ pub(in crate::ui) fn keeps_note_room(spec: RowSpec) -> bool {
 /// The room a note's action keeps at the end of its last line: the gap
 /// before it and its plate.
 pub(in crate::ui) fn lead_action_room(input: &LayoutInput<'_>) -> f32 {
-    let action = (input.measure)(input.catalog.text(copy::GO_TO_SCREENS), TextStyle::Caption);
+    let action = (input.measure)(input.catalog.text(copy::PAGE_SCREENS), TextStyle::Caption);
     8.0 + action.ceil() + 12.0
 }
