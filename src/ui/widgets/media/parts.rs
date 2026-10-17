@@ -52,7 +52,15 @@ pub(in crate::ui) fn chip_parts(spec: &BarSpec, bounds: LogicalRect, fit: MediaF
     }
     let element = bounds.height();
     let button = media_button(element);
-    let art_side = if element >= 32.0 { 28.0 } else { 24.0 };
+    // The art on a Thin island steps down to clear the island's end: a round
+    // corner on premium, a point on console.
+    let art_side = if element >= 32.0 {
+        28.0
+    } else if element >= 28.0 {
+        24.0
+    } else {
+        20.0
+    };
     let area = match fit {
         MediaFit::Full => title_area(spec),
         MediaFit::Untitled | MediaFit::Minimal => element,

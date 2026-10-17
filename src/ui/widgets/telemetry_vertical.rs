@@ -70,8 +70,39 @@ pub(super) fn draw_slim_cell(
     draw_meter(context, meter, reading, look)
 }
 
-/// A Wide row, 28 tall: the label at 4, a 96 DIP meter (or the segments) at
-/// 52, and the value 8 from the end.
+/// Where a Wide row's label, meter (or the segments' start) and value sit.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(in crate::ui) struct WideRowParts {
+    pub(in crate::ui) label: LogicalRect,
+    pub(in crate::ui) meter: LogicalRect,
+    pub(in crate::ui) value: LogicalRect,
+}
+
+/// A Wide row's parts in `row`, 28 tall, inside telemetry's content: the
+/// label at its start, a 96 DIP meter at 44, and the value at its end.
+pub(in crate::ui) fn wide_row_parts(row: LogicalRect) -> WideRowParts {
+    let middle = row.top + row.height() / 2.0;
+    WideRowParts {
+        label: LogicalRect {
+            left: row.left,
+            right: row.left + 44.0,
+            ..band(row, (row.height() - 14.0) / 2.0, 14.0)
+        },
+        meter: LogicalRect {
+            left: row.left + 44.0,
+            top: middle - METER_HEIGHT / 2.0,
+            right: row.left + 140.0,
+            bottom: middle + METER_HEIGHT / 2.0,
+        },
+        value: LogicalRect {
+            left: row.left + 144.0,
+            right: row.right,
+            ..band(row, (row.height() - 18.0) / 2.0, 18.0)
+        },
+    }
+}
+
+/// A Wide row: the label, the meter or the segments, and the value.
 pub(super) fn draw_wide_row(
     context: &mut RenderContext<'_>,
     row: LogicalRect,
@@ -80,35 +111,25 @@ pub(super) fn draw_wide_row(
 ) -> Result<(), RenderError> {
     let palette = look.palette;
     let console = look.spec.is_console();
-    let middle = row.top + row.height() / 2.0;
-    let label = LogicalRect {
-        left: row.left + 4.0,
-        right: row.left + 52.0,
-        ..band(row, (row.height() - 14.0) / 2.0, 14.0)
-    };
+    let parts = wide_row_parts(row);
     context.draw_text(
         &reading.label_for(look),
         TextStyle::Label,
-        label,
+        parts.label,
         palette.text_secondary,
         TextAlignment::Leading,
     )?;
     if console {
+        let middle = row.top + row.height() / 2.0;
         draw_segments(
             context,
-            row.left + 52.0,
+            parts.meter.left,
             middle - SEGMENT_HEIGHT / 2.0,
             reading,
             look,
         )?;
     } else {
-        let meter = LogicalRect {
-            left: row.left + 52.0,
-            top: middle - METER_HEIGHT / 2.0,
-            right: row.left + 148.0,
-            bottom: middle + METER_HEIGHT / 2.0,
-        };
-        draw_meter(context, meter, reading, look)?;
+        draw_meter(context, parts.meter, reading, look)?;
     }
     let value = if console {
         reading.padded(look.catalog)
@@ -120,15 +141,10 @@ pub(super) fn draw_wide_row(
     } else {
         palette.text_primary
     };
-    let value_rect = LogicalRect {
-        left: row.left + 152.0,
-        right: row.right - 8.0,
-        ..band(row, (row.height() - 18.0) / 2.0, 18.0)
-    };
     context.draw_text(
         &value,
         TextStyle::BarValue,
-        value_rect,
+        parts.value,
         value_color,
         TextAlignment::Trailing,
     )

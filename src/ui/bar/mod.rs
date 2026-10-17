@@ -26,6 +26,8 @@ mod layout;
 #[cfg(test)]
 mod layout_metric_tests;
 #[cfg(test)]
+mod layout_padding_tests;
+#[cfg(test)]
 mod layout_status_tests;
 #[cfg(test)]
 mod layout_tray_tests;

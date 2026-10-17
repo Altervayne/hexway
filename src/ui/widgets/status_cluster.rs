@@ -4,8 +4,8 @@
 //! bar's spec (the battery only on a machine that has one); each keeps its
 //! slot whatever it shows, so the cluster's length never moves with a level,
 //! a connection or a language. Along a horizontal bar the glyphs sit 6
-//! apart inside 10 of padding; a slim bar stacks them 8 apart; a Wide bar
-//! gives each a row with its words, a name trimming, a number never.
+//! apart inside 10 of padding; a slim bar stacks them 8 apart inside 4; a Wide
+//! bar gives each a row with its words, a name trimming, a number never.
 
 // -- Std Imports --
 use std::cell::RefCell;
@@ -27,17 +27,21 @@ use crate::ui::glyphs::status_glyphs::draw_volume;
 use crate::ui::status::{BatteryShown, LinkShown, NetworkShown, OutputKind, VolumeShown};
 use crate::ui::widget::{Widget, WidgetAction};
 
-/// A status glyph's side on the bar, the padding at a horizontal cluster's
-/// ends, and the gaps between glyphs along a horizontal and a slim bar.
+/// A status glyph's side on the bar, the padding at a horizontal and a slim
+/// cluster's ends, and the gaps between glyphs along a horizontal and a slim
+/// bar.
 const GLYPH: f32 = 20.0;
 const PADDING: f32 = 10.0;
+const STACKED_PADDING: f32 = 4.0;
 const GAP: f32 = 6.0;
 const STACKED_GAP: f32 = 8.0;
 /// A Wide row's height and the gap between rows.
 const ROW: f32 = 28.0;
 const ROW_GAP: f32 = 4.0;
-/// Where a Wide row's words start and end, from the element's start.
-pub(super) const WIDE_WORDS: (f32, f32) = (36.0, 216.0);
+/// Where a Wide row's glyph and words start, and where its words end, from
+/// the element's start.
+const WIDE_GLYPH_LEFT: f32 = 10.0;
+pub(in crate::ui) const WIDE_WORDS: (f32, f32) = (40.0, 216.0);
 
 /// What the cluster shows.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -67,8 +71,7 @@ pub(in crate::ui) fn cluster_main(spec: &BarSpec, count: usize) -> f32 {
     match spec.orientation() {
         Orientation::Horizontal => PADDING * 2.0 + GLYPH * count + GAP * (count - 1.0),
         Orientation::Vertical if spec.is_wide() => ROW * count + ROW_GAP * (count - 1.0),
-        Orientation::Vertical if count < 2.0 => ROW,
-        Orientation::Vertical => GLYPH * count + STACKED_GAP * (count - 1.0),
+        Orientation::Vertical => STACKED_PADDING * 2.0 + GLYPH * count + STACKED_GAP * (count - 1.0),
     }
 }
 
@@ -95,7 +98,7 @@ pub(in crate::ui) fn glyph_rects(bounds: LogicalRect, spec: &BarSpec) -> Vec<(St
             let rect = match spec.orientation() {
                 Orientation::Horizontal => square(bounds.left + PADDING + place * (GLYPH + GAP), middle_y),
                 Orientation::Vertical if spec.is_wide() => {
-                    square(bounds.left + 8.0, bounds.top + place * (ROW + ROW_GAP) + (ROW - GLYPH) / 2.0)
+                    square(bounds.left + WIDE_GLYPH_LEFT, bounds.top + place * (ROW + ROW_GAP) + (ROW - GLYPH) / 2.0)
                 }
                 Orientation::Vertical => square(middle_x, stack_top + place * (GLYPH + STACKED_GAP)),
             };
@@ -225,9 +228,9 @@ mod tests {
         bar.status_icons = StatusIcons::NONE.with(StatusIcon::Network);
         assert_eq!(volume_glyph_rect(bounds, &bar).left, 110.0, "no volume: the wheel's popup stands by the first");
         let slim = spec(DockEdge::Left, BarForm::Docked, BarStyle::Console, 48.0, BarWidth::Slim);
-        let cell = LogicalRect { left: 8.0, top: 300.0, right: 48.0, bottom: 376.0 };
+        let cell = LogicalRect { left: 8.0, top: 300.0, right: 48.0, bottom: 300.0 + cluster_main(&slim, 3) };
         let tops: Vec<f32> = glyph_rects(cell, &slim).iter().map(|(_, rect)| rect.top - cell.top).collect();
-        assert_eq!(tops, [0.0, 28.0, 56.0]);
+        assert_eq!(tops, [4.0, 32.0, 60.0], "4 inside the cell's ends");
         assert!(glyph_rects(cell, &slim).iter().all(|(_, rect)| rect.left == 18.0), "centred across");
         let wide = spec(DockEdge::Right, BarForm::Docked, BarStyle::Premium, 48.0, BarWidth::Wide);
         let rows = LogicalRect { left: 8.0, top: 500.0, right: 232.0, bottom: 592.0 };

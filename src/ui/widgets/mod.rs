@@ -25,6 +25,8 @@ mod text_budget_tests;
 pub use avatar::AVATAR_SIDE;
 pub(in crate::ui) use avatar::{avatar_box, avatar_request, draw_avatar};
 pub(super) use bell::Bell;
+#[cfg(test)]
+pub(in crate::ui) use bell::bell_wide_row;
 pub(super) use clock::Clock;
 pub use clock_text::ClockReading;
 pub(super) use clock_text::clock_lines;
@@ -33,13 +35,22 @@ pub(super) use start_button::{StartButton, mark_center};
 pub use start_picture::StartPicture;
 pub(in crate::ui) use start_picture::{container as start_container, draw_start_picture};
 pub(super) use telemetry::{Telemetry, TelemetryCells};
+pub(in crate::ui) use telemetry::telemetry_main;
+#[cfg(test)]
+pub(in crate::ui) use telemetry::{telemetry_cells, telemetry_content, telemetry_slot_rects};
+#[cfg(test)]
+pub(in crate::ui) use telemetry_vertical::wide_row_parts;
 pub(in crate::ui) use rate_format::format_rate_compact;
 pub(super) use world_clock::WorldClocks;
 pub use world_clock::WorldReading;
 pub(super) use indicator::Indicator;
+#[cfg(test)]
+pub(in crate::ui) use indicator::indicator_wide_row;
 pub use media::MediaPart;
 pub(in crate::ui) use media::art_key;
 pub(in crate::ui) use media::{
     MediaChip, MediaChipState, button_plate, chip_parts, draw_art, draw_progress, fill_length, fill_moved,
 };
 pub(in crate::ui) use status_cluster::{ClusterState, StatusCluster, cluster_main, volume_glyph_rect};
+#[cfg(test)]
+pub(in crate::ui) use status_cluster::{WIDE_WORDS as STATUS_WIDE_WORDS, glyph_rects};

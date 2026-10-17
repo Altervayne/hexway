@@ -7,7 +7,7 @@
 use super::spec::{BarSpec, Density, ModuleKind, Orientation};
 use crate::config::{BarWidth, DockEdge};
 use crate::ui::status::IndicatorKind;
-use crate::ui::widgets::cluster_main;
+use crate::ui::widgets::{cluster_main, telemetry_main};
 
 /// The gap between two groups; a premium hairline sits at its centre.
 pub(super) const GROUP_GAP: f32 = 16.0;
@@ -74,8 +74,8 @@ pub(super) fn cross_frame(spec: &BarSpec) -> CrossFrame {
             (Orientation::Horizontal, false, Density::Compact) => (40.0, 32.0, 4.0, 32.0, 0.0),
             (Orientation::Horizontal, false, Density::Thin) => (32.0, 28.0, 2.0, 28.0, 0.0),
             (Orientation::Horizontal, true, Density::Comfortable) => (48.0, 40.0, 6.0, 32.0, 4.0),
-            (Orientation::Horizontal, true, Density::Compact) => (40.0, 32.0, 4.0, 28.0, 2.0),
-            (Orientation::Horizontal, true, Density::Thin) => (32.0, 28.0, 2.0, 24.0, 2.0),
+            (Orientation::Horizontal, true, Density::Compact) => (40.0, 32.0, 4.0, 28.0, 4.0),
+            (Orientation::Horizontal, true, Density::Thin) => (32.0, 28.0, 2.0, 24.0, 4.0),
             (Orientation::Vertical, false, _) => {
                 (band, vertical_container, 8.0, vertical_container, 0.0)
             }
@@ -118,7 +118,6 @@ pub(super) fn start_island_main(spec: &BarSpec, compact: bool) -> f32 {
 /// An element's extent along the bar, or `None` for a module with nothing to
 /// draw yet. `compact` asks for the Start button's compact form.
 pub(super) fn footprint(kind: ModuleKind, spec: &BarSpec, compact: bool) -> Option<f32> {
-    let console = spec.is_console();
     let horizontal = spec.orientation() == Orientation::Horizontal;
     let main = match kind {
         ModuleKind::StartButton if spec.is_islands() => {
@@ -127,14 +126,7 @@ pub(super) fn footprint(kind: ModuleKind, spec: &BarSpec, compact: bool) -> Opti
         ModuleKind::StartButton if horizontal && compact => cross_frame(spec).container_cross,
         ModuleKind::StartButton if horizontal => 220.0,
         ModuleKind::StartButton => 40.0,
-        // Console telemetry on one row needs room for "100%" beside each label.
-        ModuleKind::Telemetry if horizontal && console => match spec.density() {
-            Density::Comfortable => 168.0,
-            Density::Compact | Density::Thin => 204.0,
-        },
-        ModuleKind::Telemetry if horizontal => 140.0,
-        ModuleKind::Telemetry if spec.is_wide() => 56.0,
-        ModuleKind::Telemetry => 76.0,
+        ModuleKind::Telemetry => telemetry_main(spec),
         ModuleKind::Clock if horizontal => match (spec.is_islands(), spec.shows_seconds()) {
             (true, true) => 148.0,
             (true, false) => 120.0,

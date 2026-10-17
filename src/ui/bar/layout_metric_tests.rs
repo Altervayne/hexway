@@ -45,7 +45,7 @@ fn the_corridor_bar_lands_where_the_design_draws_it() {
         .collect();
     assert_eq!(
         spans,
-        vec![(8.0, 228.0), (1676.0, 1816.0), (1832.0, 1912.0)]
+        vec![(8.0, 228.0), (1660.0, 1816.0), (1832.0, 1912.0)]
     );
     assert_eq!(layout.separators.len(), 1);
     assert_eq!(layout.separators[0].center.x, 1824.0);
@@ -69,7 +69,7 @@ fn the_corridor_bar_lands_where_the_design_draws_it() {
         .collect();
     assert_eq!(
         islands_found,
-        vec![(6.0, 242.0, 2.0, 42.0), (1630.0, 1914.0, 2.0, 42.0)]
+        vec![(6.0, 242.0, 2.0, 42.0), (1614.0, 1914.0, 2.0, 42.0)]
     );
     assert_eq!(
         layout.containers[0].kind,
@@ -98,7 +98,7 @@ fn console_islands_give_telemetry_its_own_textured_island() {
             (container.bounds.width(), textured)
         })
         .collect();
-    assert_eq!(widths, vec![(236.0, false), (180.0, false), (200.0, true)]);
+    assert_eq!(widths, vec![(236.0, false), (180.0, false), (208.0, true)]);
 }
 
 #[test]
@@ -172,18 +172,18 @@ fn premium_islands_pad_and_inset_by_density() {
         .collect();
     assert_eq!(
         spans,
-        vec![(8.0, 240.0), (1634.0, 1774.0), (1790.0, 1910.0)]
+        vec![(8.0, 240.0), (1618.0, 1774.0), (1790.0, 1910.0)]
     );
 
     let (_, compact) = bottom(BarForm::Islands, BarStyle::Premium, 40.0);
     assert_eq!(
         container_edges(&compact),
-        vec![(4.0, 4.0, 240.0, 36.0), (1636.0, 4.0, 1916.0, 36.0)]
+        vec![(4.0, 4.0, 240.0, 36.0), (1616.0, 4.0, 1916.0, 36.0)]
     );
     let (_, thin) = bottom(BarForm::Islands, BarStyle::Premium, 32.0);
     assert_eq!(
         container_edges(&thin),
-        vec![(2.0, 2.0, 238.0, 30.0), (1638.0, 2.0, 1918.0, 30.0)]
+        vec![(2.0, 2.0, 238.0, 30.0), (1618.0, 2.0, 1918.0, 30.0)]
     );
 }
 
@@ -196,7 +196,7 @@ fn console_islands_keep_an_island_gap_between_telemetry_and_status() {
     assert_eq!(compact.containers[1].bounds.left, 1736.0);
     assert_eq!(
         edges(compact.containers[2].bounds),
-        (1492.0, 4.0, 1728.0, 36.0)
+        (1476.0, 4.0, 1728.0, 36.0)
     );
 }
 
@@ -215,7 +215,7 @@ fn the_thin_docked_clock_is_narrower_and_one_row_console_telemetry_wider() {
         .iter()
         .find(|element| element.kind == ModuleKind::Telemetry)
         .expect("telemetry");
-    assert_eq!(telemetry.visual.width(), 204.0);
+    assert_eq!(telemetry.visual.width(), 220.0);
 }
 
 #[test]

@@ -88,7 +88,7 @@ fn world_clocks_stand_before_the_clock_and_leave_a_short_bar_last() {
     };
     let wide = shown(1920.0);
     assert!(wide.contains(&ModuleKind::Telemetry) && wide.contains(&ModuleKind::WorldClocks(2)));
-    // 8 + 220 + 16 + 140 + 16 + 128 + 80 + 8 = 616: a shorter bar compacts
+    // 8 + 220 + 16 + 156 + 16 + 128 + 80 + 8 = 632: a shorter bar compacts
     // the Start field, then drops telemetry, then the world clocks.
     let no_telemetry = shown(330.0);
     assert!(!no_telemetry.contains(&ModuleKind::Telemetry));
@@ -162,7 +162,7 @@ fn the_cluster_footprint_is_pinned_for_every_set_of_icons_and_placement() {
     for mut spec in every_spec() {
         let wanted: [f32; 3] = match (spec.edge.is_horizontal(), spec.is_wide()) {
             (true, _) => [40.0, 66.0, 92.0],
-            (false, false) => [28.0, 48.0, 76.0],
+            (false, false) => [28.0, 56.0, 84.0],
             (false, true) => [28.0, 60.0, 92.0],
         };
         let lengths = |spec: &super::spec::BarSpec| {

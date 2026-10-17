@@ -152,7 +152,7 @@ mod tests {
 
     #[test]
     fn icons_fit_until_the_run_is_full_then_overflow_keeps_an_icon_tile() {
-        // Docked 48 on 1920: the run 244..1660 holds 32 buttons at a 44 pitch.
+        // A run of 1416 holds 32 buttons at a 44 pitch.
         let all = fit(input(1416.0, 32, FitMode::Icons));
         assert_eq!((all.visible, all.overflow), (32, false));
         let over = fit(input(1416.0, 40, FitMode::Icons));

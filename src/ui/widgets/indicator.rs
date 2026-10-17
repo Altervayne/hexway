@@ -21,7 +21,7 @@ use crate::ui::widget::{Widget, WidgetAction};
 /// element's start.
 const GLYPH: f32 = 16.0;
 const WIDE_GLYPH_LEFT: f32 = 12.0;
-const WIDE_WORDS: (f32, f32) = (40.0, 12.0);
+const WIDE_WORDS: (f32, f32) = (40.0, 8.0);
 /// Under this cross a language shows two letters.
 const THREE_LETTER_CROSS: f32 = 28.0;
 
@@ -42,6 +42,20 @@ pub(in crate::ui) fn language_letters(letters: &str, cross: f32) -> String {
     letters.chars().take(most).collect()
 }
 
+/// A Wide row's glyph box in an element of `bounds`, and the room for its
+/// words.
+pub(in crate::ui) fn indicator_wide_row(bounds: LogicalRect) -> (LogicalRect, LogicalRect) {
+    let top = bounds.top + (bounds.height() - GLYPH) / 2.0;
+    let left = bounds.left + WIDE_GLYPH_LEFT;
+    let glyph = LogicalRect { left, top, right: left + GLYPH, bottom: top + GLYPH };
+    let room = LogicalRect {
+        left: bounds.left + WIDE_WORDS.0,
+        right: bounds.right - WIDE_WORDS.1,
+        ..bounds
+    };
+    (glyph, room)
+}
+
 impl Widget for Indicator {
     fn is_interactive(&self) -> bool {
         true
@@ -52,14 +66,8 @@ impl Widget for Indicator {
         let palette = look.palette;
         let shown = self.shown.borrow();
         let bounds = frame.bounds;
-        let wide = look.spec.is_wide();
-        let glyph_box = if wide {
-            let top = bounds.top + (bounds.height() - GLYPH) / 2.0;
-            let left = bounds.left + WIDE_GLYPH_LEFT;
-            LogicalRect { left, top, right: left + GLYPH, bottom: top + GLYPH }
-        } else {
-            centred_box(bounds, GLYPH)
-        };
+        let wide = look.spec.is_wide().then(|| indicator_wide_row(bounds));
+        let glyph_box = wide.map_or_else(|| centred_box(bounds, GLYPH), |(glyph, _)| glyph);
         let finish = if look.spec.is_console() { GlyphFinish::Square } else { GlyphFinish::Round };
         let ink = palette.text_primary;
         match self.kind {
@@ -70,7 +78,7 @@ impl Widget for Indicator {
                 context.stroke_glyph(&LOCATION, glyph_box, ink, finish)?;
                 context.fill_glyph(&LOCATION_DOT, glyph_box, ink)?;
             }
-            IndicatorKind::Language if !wide => {
+            IndicatorKind::Language if wide.is_none() => {
                 let cross = match look.spec.orientation() {
                     Orientation::Horizontal => bounds.height(),
                     Orientation::Vertical => bounds.width(),
@@ -81,12 +89,7 @@ impl Widget for Indicator {
             }
             IndicatorKind::Language => {}
         }
-        if wide {
-            let room = LogicalRect {
-                left: bounds.left + WIDE_WORDS.0,
-                right: bounds.right - WIDE_WORDS.1,
-                ..bounds
-            };
+        if let Some((_, room)) = wide {
             let words = indicator_short(self.kind, &shown, look.catalog);
             context.draw_text(&words, TextStyle::Caption, room, palette.text_secondary, TextAlignment::Leading)?;
         }

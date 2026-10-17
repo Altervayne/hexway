@@ -35,7 +35,7 @@ fn vertical_status_islands_take_their_designed_lengths() {
         (
             BarStyle::Premium,
             BarWidth::Slim,
-            (6.0, 922.0, 54.0, 1074.0),
+            (6.0, 906.0, 54.0, 1074.0),
         ),
         (
             BarStyle::Premium,
@@ -45,7 +45,7 @@ fn vertical_status_islands_take_their_designed_lengths() {
         (
             BarStyle::Console,
             BarWidth::Slim,
-            (6.0, 898.0, 54.0, 1074.0),
+            (6.0, 882.0, 54.0, 1074.0),
         ),
         (
             BarStyle::Console,
@@ -107,7 +107,7 @@ fn vertical_telemetry_and_clock_take_their_designed_lengths() {
         lengths,
         vec![
             (ModuleKind::StartButton, 8.0, 48.0),
-            (ModuleKind::Telemetry, 928.0, 1004.0),
+            (ModuleKind::Telemetry, 912.0, 1004.0),
             (ModuleKind::Clock, 1020.0, 1072.0),
         ]
     );

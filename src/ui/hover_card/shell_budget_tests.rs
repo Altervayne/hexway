@@ -14,9 +14,9 @@ use crate::ui::copy::{
 };
 use crate::ui::status::{InUseShown, IndicatorKind, IndicatorsShown, LanguageShown, QuietShown};
 
-/// A Wide row's room for words: the 224 row less the glyph's 40 and 12 at
-/// the end.
-const WIDE_WORDS: f32 = 172.0;
+/// A Wide row's room for words: the 224 row less the glyph's 40 and 8 at the
+/// end.
+const WIDE_WORDS: f32 = 176.0;
 /// The room for a menu row's words and its note in the widest menu.
 const MENU_ROOM: f32 = 312.0;
 

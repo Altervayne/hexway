@@ -9,10 +9,12 @@
 use super::rate_format::every_rate_label;
 use super::status_cluster::WIDE_WORDS;
 use super::telemetry::{
-    PREMIUM_SLOT_WIDTH, PREMIUM_VALUE_WIDTH, ROW_SLOT_WIDTHS, SLOT_GAP, STACKED_SLOT_WIDTHS,
+    PREMIUM_SLOT_WIDTH, PREMIUM_VALUE_WIDTH, ROW_SLOT_WIDTHS, SLOT_GAP, STACKED_SLOT_WIDTHS, telemetry_main,
 };
 use super::telemetry_slot::{CPU_LABEL, MEMORY_LABEL, PERCENT, RECEIVED, SENT};
+use crate::config::{BarForm, BarStyle, BarWidth, DockEdge};
 use crate::locale::Catalog;
+use crate::ui::bar::layout_tests::spec;
 use crate::ui::copy::{
     NETWORK_ETHERNET, NETWORK_NOT_CONNECTED, NETWORK_WIFI, VOLUME_MUTED_WORD, VOLUME_NO_OUTPUT, battery_wide,
 };
@@ -21,9 +23,6 @@ use crate::render::{RenderDevice, TextStyle};
 
 /// The least room kept between a one-row label and its value.
 const LABEL_VALUE_GAP: f32 = 4.0;
-/// Console telemetry's footprints, stacked and on one row.
-const STACKED_FOOTPRINT: f32 = 168.0;
-const ROW_FOOTPRINT: f32 = 204.0;
 
 /// The widest of `texts` in `style`, each measured once.
 pub(super) fn widest(measure: &dyn Fn(&str, TextStyle) -> f32, texts: &[String], style: TextStyle) -> f32 {
@@ -98,12 +97,15 @@ fn telemetry_slots_hold(measure: &dyn Fn(&str, TextStyle) -> f32, catalog: &Cata
         "{language} row {label} + {padded}"
     );
     assert!(rate <= row_network, "{language} row network {rate}");
+    // Console telemetry's footprints, stacked (Comfortable) and on one row,
+    // keep 8 at each end of the slots.
+    let console = |thickness| spec(DockEdge::Bottom, BarForm::Docked, BarStyle::Console, thickness, BarWidth::Slim);
     for (widths, footprint) in [
-        (STACKED_SLOT_WIDTHS, STACKED_FOOTPRINT),
-        (ROW_SLOT_WIDTHS, ROW_FOOTPRINT),
+        (STACKED_SLOT_WIDTHS, telemetry_main(&console(48.0))),
+        (ROW_SLOT_WIDTHS, telemetry_main(&console(40.0))),
     ] {
         let total = widths.iter().sum::<f32>() + SLOT_GAP * 2.0;
-        assert!(total <= footprint, "{total} in {footprint}");
+        assert!(total + 16.0 <= footprint, "{total} in {footprint}");
     }
     // Vertical cells and rows.
     assert!(widest(measure, &percents(true, catalog), TextStyle::CaptionStrong) <= 40.0);

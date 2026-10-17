@@ -20,7 +20,7 @@ use crate::ui::widget::{Widget, WidgetAction};
 /// element's start.
 const GLYPH: f32 = 20.0;
 const WIDE_GLYPH_LEFT: f32 = 10.0;
-const WIDE_WORDS: (f32, f32) = (40.0, 12.0);
+const WIDE_WORDS: (f32, f32) = (40.0, 8.0);
 
 pub(in crate::ui) struct Bell {
     quiet: Rc<Cell<QuietShown>>,
@@ -30,6 +30,20 @@ impl Bell {
     pub(in crate::ui) fn new(quiet: Rc<Cell<QuietShown>>) -> Bell {
         Bell { quiet }
     }
+}
+
+/// A Wide row's glyph box in an element of `bounds`, and the room for its
+/// words.
+pub(in crate::ui) fn bell_wide_row(bounds: LogicalRect) -> (LogicalRect, LogicalRect) {
+    let top = bounds.top + (bounds.height() - GLYPH) / 2.0;
+    let left = bounds.left + WIDE_GLYPH_LEFT;
+    let glyph = LogicalRect { left, top, right: left + GLYPH, bottom: top + GLYPH };
+    let room = LogicalRect {
+        left: bounds.left + WIDE_WORDS.0,
+        right: bounds.right - WIDE_WORDS.1,
+        ..bounds
+    };
+    (glyph, room)
 }
 
 impl Widget for Bell {
@@ -44,25 +58,14 @@ impl Widget for Bell {
         let calmed = quiet != QuietShown::Off;
         let finish = if look.spec.is_console() { GlyphFinish::Square } else { GlyphFinish::Round };
         let ink = if calmed { palette.text_tertiary } else { palette.text_secondary };
-        let bounds = frame.bounds;
-        let glyph_box = if look.spec.is_wide() {
-            let top = bounds.top + (bounds.height() - GLYPH) / 2.0;
-            let left = bounds.left + WIDE_GLYPH_LEFT;
-            LogicalRect { left, top, right: left + GLYPH, bottom: top + GLYPH }
-        } else {
-            centred_box(bounds, GLYPH)
-        };
+        let wide = look.spec.is_wide().then(|| bell_wide_row(frame.bounds));
+        let glyph_box = wide.map_or_else(|| centred_box(frame.bounds, GLYPH), |(glyph, _)| glyph);
         context.stroke_glyph(&BELL, glyph_box, ink, finish)?;
         if calmed {
             context.stroke_glyph(&BELL_SLASH, glyph_box, ink, finish)?;
         }
-        if look.spec.is_wide() {
+        if let Some((_, room)) = wide {
             let words = quiet_words(quiet, look.catalog).unwrap_or_else(|| look.catalog.text(NOTIFICATIONS).to_owned());
-            let room = LogicalRect {
-                left: bounds.left + WIDE_WORDS.0,
-                right: bounds.right - WIDE_WORDS.1,
-                ..bounds
-            };
             context.draw_text(&words, TextStyle::Caption, room, palette.text_secondary, TextAlignment::Leading)?;
         }
         Ok(())
