@@ -154,13 +154,19 @@ fn record_part(name: &str) -> Option<BundlePart> {
 /// them out and an import never sets or removes them. The language is the
 /// person's own; calendar paths name files on this PC, and an import that
 /// replaced its part's keys would erase the person's list whenever the
-/// exporting PC had none.
-const STAYS_LOCAL: [SettingKey; 5] = [
+/// exporting PC had none. The account's name and picture can identify the
+/// person as surely as their real name, and an import that lacked them would
+/// put the real name back on screen.
+pub(in crate::config) const STAYS_LOCAL: [SettingKey; 9] = [
     SettingKey::Language,
     SettingKey::CalendarFile(0),
     SettingKey::CalendarFile(1),
     SettingKey::CalendarFile(2),
     SettingKey::CalendarFile(3),
+    SettingKey::AccountAlias,
+    SettingKey::AccountPicture,
+    SettingKey::AccountPictureFocus,
+    SettingKey::AccountPictureZoom,
 ];
 
 /// The part a settings key belongs to, by its section and name.

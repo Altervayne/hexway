@@ -2,6 +2,7 @@
 //! status glyphs, and the spinner an icon on its way shows.
 
 // Submodules.
+pub(super) mod account_glyphs;
 pub(super) mod battery_glyph;
 pub(super) mod glyph_edit;
 pub(super) mod glyph_set;

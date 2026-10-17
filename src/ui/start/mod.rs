@@ -9,6 +9,7 @@
 //! `layers` describes what moves on the compositor.
 
 // Submodules.
+mod account;
 mod activation;
 mod all_apps;
 mod app_faces;
@@ -40,6 +41,7 @@ mod open;
 mod picker;
 mod pointer;
 mod pointer_drag;
+mod power_menu;
 mod preview;
 mod run_dialog;
 mod start_copy;
@@ -67,6 +69,7 @@ use crate::ui::controls::TextEdit;
 use motion::Motion;
 use target::Target;
 
+pub use account::{AccountView, AvatarPicture, OffReason, PowerRows, SessionRows};
 pub use answers::AnswerSources;
 pub use apps::{AppList, StartApp};
 pub use commands::{
@@ -76,9 +79,10 @@ pub use commands::{
 pub use content::{StartActionEntry, StartContent, StartPlacement, StartSeam, StartWindow, TileStatus};
 pub use draw::{LIFT_MARGIN, StartPainter, draw_start_shadow};
 pub(in crate::ui) use draw::{PREMIUM_RADIUS, corner_strip, panel_shape};
-pub use edit::{Landing, Rendition, layout_notice_words};
+pub use drag_page::Rendition;
+pub use edit::{Landing, layout_notice_words};
 pub use events::{
-    Creation, PathKind, QuickbarChange, StartAction, StartButton, StartKey, StartKeyEvent,
+    AccountPickerEvent, Creation, PathKind, QuickbarChange, StartAction, StartButton, StartKey, StartKeyEvent,
     StartModifiers, StartOutcome, StartPointerEvent, StartRun,
 };
 pub use geometry::START_SIZE;
@@ -103,7 +107,8 @@ pub struct Start {
     actions: Vec<StartActionEntry>,
     apps: AppList,
     windows: Vec<StartWindow>,
-    user_name: String,
+    /// The person in the footer, and what goes with it.
+    account: account::AccountState,
     seam: Option<StartSeam>,
     flush_edge: Option<DockEdge>,
     size: LogicalSize,
@@ -126,6 +131,12 @@ pub struct Start {
     press_began: Option<Instant>,
     /// Enter is down: a confirm it opens waits for it to come up.
     enter_down: bool,
+    /// The Enter that opened the account's or the power menu is still down:
+    /// it runs no row until it comes up.
+    menu_enter_held: bool,
+    /// Windows' double-click time: a confirm a click opens under the
+    /// pointer arms only after it.
+    double_click: Duration,
     power_menu_open: bool,
     confirm: Option<Confirm>,
     /// Where each element was drawn last frame, so the pointer hits what is on
@@ -147,7 +158,7 @@ pub struct Start {
 }
 
 impl Start {
-    pub fn new(user_name: String, catalog: &'static Catalog) -> Start {
+    pub fn new(catalog: &'static Catalog) -> Start {
         Start {
             catalog,
             style: BarStyle::Premium,
@@ -156,7 +167,7 @@ impl Start {
             actions: Vec::new(),
             apps: AppList::default(),
             windows: Vec::new(),
-            user_name,
+            account: account::AccountState::default(),
             seam: None,
             flush_edge: None,
             size: START_SIZE,
@@ -172,6 +183,8 @@ impl Start {
             pressed: None,
             press_began: None,
             enter_down: false,
+            menu_enter_held: false,
+            double_click: Duration::from_millis(500),
             power_menu_open: false,
             confirm: None,
             hits: Vec::new(),
@@ -222,10 +235,11 @@ impl Start {
         self.confirm = None;
     }
 
-    /// Motion settings for the next frames.
-    pub fn set_motion(&mut self, scale: MotionScale, caret_blink: Option<Duration>) {
+    /// Motion settings for the next frames, and Windows' double-click time.
+    pub fn set_motion(&mut self, scale: MotionScale, caret_blink: Option<Duration>, double_click: Duration) {
         self.motion.scale = scale;
         self.motion.caret_blink = caret_blink;
+        self.double_click = double_click;
     }
 
     /// The next moment Start wants to be woken, if any.
@@ -236,7 +250,7 @@ impl Start {
             .ask
             .as_ref()
             .and_then(|dialog| dialog.arming.as_ref().and_then(|arming| arming.arms_at()));
-        [confirm, ask, self.arrange_deadline()]
+        [confirm, ask, self.arrange_deadline(), self.tip_deadline()]
             .into_iter()
             .flatten()
             .min()

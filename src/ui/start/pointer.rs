@@ -1,7 +1,8 @@
 //! Start's pointer: hover follows the pointer (and in Results and All apps
 //! moves the one selection the keys move too), a click is a press and a
 //! release on the same control, a secondary click opens that control's menu,
-//! a press outside an open menu or the power menu only closes it, and the
+//! a press outside an open menu or the power menu only closes it (the
+//! account and the power button are inside their own menus), and the
 //! wheel flips one page per notch on Home or scrolls a list. A primary press
 //! on a tile arms a drag (`pointer_drag`), which then takes the moves and the
 //! release. Hit-testing reads what was drawn last frame.
@@ -106,7 +107,8 @@ impl Start {
                         Target::Tile(_)
                         | Target::AppRow(_)
                         | Target::Row(_)
-                        | Target::FolderItem(_),
+                        | Target::FolderItem(_)
+                        | Target::Account,
                     ) => true,
                     _ => button == StartButton::Primary,
                 };
@@ -130,6 +132,9 @@ impl Start {
             StartPointerEvent::Wheel { delta, .. } => outcome = self.wheel(delta, now),
         }
         let after = (self.hover, self.pressed, self.selected, self.scroll);
+        if before.0 != after.0 {
+            self.follow_tip(now);
+        }
         if before != after {
             outcome.redraw = true;
             if self.power_menu_open || self.arrange.menu.is_some() {
@@ -160,6 +165,8 @@ impl Start {
         now: Instant,
     ) -> StartOutcome {
         let hit = self.hit_test(position);
+        self.account.tip = None;
+        let account_menu = self.arrange.menu.as_ref().and_then(|menu| menu.account);
         let in_context_menu = matches!(
             hit,
             Some(
@@ -168,14 +175,17 @@ impl Start {
                     | Target::ConfirmYes
                     | Target::ConfirmNo
             )
-        );
+        ) || (account_menu.is_some() && hit == Some(Target::Account));
         if self.arrange.menu.is_some() && !in_context_menu {
             self.close_menu();
+            if account_menu == Some(true) {
+                self.focus = Some(Target::Account);
+            }
             return StartOutcome::redraw(true);
         }
         if self.arrange.name.is_some() && hit != Some(Target::NameField) {
-            if let Some(edit) = self.commit_name() {
-                return StartOutcome::action(StartAction::Edit(edit));
+            if let Some(action) = self.commit_name() {
+                return StartOutcome::action(action);
             }
         }
         let in_power_menu = matches!(

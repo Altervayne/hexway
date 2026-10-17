@@ -14,7 +14,8 @@ impl Start {
             return StartOutcome::unchanged();
         };
         picker.transient = None;
-        if let Some(outcome) = self.app_icon_edit(&look).or_else(|| self.hive_icon_edit(&look)) {
+        let edit = self.app_icon_edit(&look).or_else(|| self.hive_icon_edit(&look));
+        if let Some(outcome) = edit.or_else(|| self.account_picture_edit(&look)) {
             self.motion.menu_repaint();
             return outcome;
         }
@@ -37,6 +38,9 @@ impl Start {
 
     /// Close the picker, keeping what the tile has.
     pub(super) fn close_picker(&mut self) -> StartOutcome {
+        if let Some(outcome) = self.account_picker_kept() {
+            return outcome;
+        }
         self.picker.open = None;
         self.motion.menu_changed();
         StartOutcome::redraw(true)
@@ -44,12 +48,17 @@ impl Start {
 
     /// Esc: put back what the tile, or its app, had, and close.
     pub(super) fn cancel_picker(&mut self) -> StartOutcome {
+        if let Some(outcome) = self.account_picker_cancelled() {
+            return outcome;
+        }
         let Some(picker) = self.picker.open.as_ref() else {
             return StartOutcome::redraw(true);
         };
         let everywhere = picker.everywhere;
         let original = match (&picker.subject, everywhere) {
-            (PickerSubject::App { .. } | PickerSubject::Hive { .. }, _) => Some(picker.original.clone()),
+            (PickerSubject::App { .. } | PickerSubject::Hive { .. } | PickerSubject::Account { .. }, _) => {
+                Some(picker.original.clone())
+            }
             (PickerSubject::Tile { .. }, true) => picker.original_app.clone(),
             (PickerSubject::Tile { .. }, false) => Some(picker.original.clone()),
         };

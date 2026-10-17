@@ -117,6 +117,9 @@ impl AppState {
                 self.pick_path_for(super::setup::PathUse::Tile { page }, kind);
             }
             StartAction::Create { what, page } => self.create_from_start(what, page),
+            StartAction::AccountName(alias) => self.set_account_name(alias),
+            StartAction::AccountPicture { picture, picked } => self.set_account_picture(picture, picked),
+            StartAction::AccountPicker(event) => self.on_account_picker(event),
         }
         self.sync_drag_window();
         self.request_wanted_icons();

@@ -34,7 +34,7 @@ impl Start {
         let nudge = match key {
             StartKey::Escape => return Some(self.cancel_picker()),
             StartKey::Enter => return Some(self.close_picker()),
-            StartKey::Undo | StartKey::Redo => return None,
+            StartKey::Undo | StartKey::Redo => return self.account_picker_walk(key == StartKey::Undo),
             StartKey::Left => (-step, 0),
             StartKey::Right => (step, 0),
             StartKey::Up => (0, -step),
@@ -85,11 +85,10 @@ impl Start {
                 }
             }
             PickerHit::Letters => {
-                let letters: String = label
-                    .chars()
-                    .filter(|c| c.is_alphanumeric())
-                    .take(2)
-                    .collect();
+                let letters: String = match self.picking_for_account() {
+                    true => self.alias_letters().unwrap_or_default(),
+                    false => label.chars().filter(|c| c.is_alphanumeric()).take(2).collect(),
+                };
                 if letters.is_empty() {
                     return StartOutcome::unchanged();
                 }
@@ -126,7 +125,7 @@ impl Start {
                 let Some(name) = self.picker.recent.get(index).cloned() else {
                     return StartOutcome::unchanged();
                 };
-                let wide = matches!(self.picker_size(), TileSize::Wide | TileSize::Large);
+                let wide = matches!(self.picker_size(), TileSize::Wide | TileSize::Large) || self.picking_for_account();
                 TileAppearance {
                     icon: Some(TileIcon::Image(name)),
                     mode: if wide { IconMode::Fill } else { IconMode::Icon },

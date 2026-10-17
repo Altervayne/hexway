@@ -1,0 +1,117 @@
+//! The name field in the footer, Start's rename field in the name's place. It
+//! opens holding the alias, all selected, or empty with its placeholder,
+//! never holding the Windows name, so a shared screen shows nothing of it.
+//! Typing keeps the first line and stops at 64 characters. It writes only
+//! when the text changed, through the one normalization the reader uses;
+//! empty means the Windows name. Enter, Tab or a click elsewhere keeps, Esc
+//! puts back. The focus comes back to the account after a key, or after a
+//! click elsewhere when the keyboard opened the field.
+
+// -- Crate Imports --
+use crate::config::{ALIAS_CAP, normalize_alias};
+use crate::render::LogicalRect;
+use crate::ui::start::edit::{NameField, NameSubject};
+use crate::ui::start::geometry::StartGeometry;
+use crate::ui::start::{Start, StartAction, StartOutcome, Target};
+
+/// Where the field sits: over the name, its text 4 DIP right of the name's.
+const FIELD_LEFT: f32 = 48.0;
+const FIELD_WIDTH: f32 = 200.0;
+const FIELD_TOP: f32 = 8.0;
+const FIELD_HEIGHT: f32 = 28.0;
+
+impl Start {
+    /// Turn the footer's name into the field.
+    pub(in crate::ui::start) fn begin_account_name(&mut self, by_keyboard: bool) {
+        self.account.tip = None;
+        self.begin_rename(NameSubject::Account { by_keyboard });
+    }
+
+    /// The field's place in the footer.
+    pub(in crate::ui::start) fn account_field_rect(&self) -> LogicalRect {
+        let footer = StartGeometry::of(self.size).footer;
+        LogicalRect {
+            left: FIELD_LEFT,
+            top: footer.top + FIELD_TOP,
+            right: FIELD_LEFT + FIELD_WIDTH,
+            bottom: footer.top + FIELD_TOP + FIELD_HEIGHT,
+        }
+    }
+
+    /// Whether the name field open is the account's.
+    pub(in crate::ui::start) fn editing_account_name(&self) -> bool {
+        matches!(
+            self.arrange.name.as_ref().map(|field| &field.subject),
+            Some(NameSubject::Account { .. })
+        )
+    }
+
+    /// The field closed: what keeps its text, if it changed. A click
+    /// elsewhere leaves the focus where it lands unless the keyboard opened
+    /// the field.
+    pub(in crate::ui::start) fn account_name_kept(&mut self, field: &NameField) -> Option<StartAction> {
+        let NameSubject::Account { by_keyboard } = field.subject else {
+            return None;
+        };
+        if !by_keyboard && !self.enter_down && !self.account.kept_by_key {
+            self.focus = None;
+        }
+        account_name_change(&field.original, field.text.text()).map(StartAction::AccountName)
+    }
+
+    /// Type `text` into the open name field: the account's keeps the first
+    /// line and stops at the cap. Reports whether the text changed.
+    pub(in crate::ui::start) fn type_into_name(&mut self, text: &str) -> bool {
+        let account = self.editing_account_name();
+        let Some(field) = self.arrange.name.as_mut() else {
+            return false;
+        };
+        let changed = match account {
+            true => {
+                let first_line = text.split(['\r', '\n', '\u{85}', '\u{2028}', '\u{2029}']).next().unwrap_or_default();
+                field.text.insert_within(first_line, ALIAS_CAP)
+            }
+            false => field.text.insert(text),
+        };
+        self.motion.menu_repaint();
+        changed
+    }
+
+    /// Paste into the name field, or the query.
+    pub fn paste(&mut self, text: &str) -> StartOutcome {
+        if self.arrange.name.is_some() {
+            let changed = self.type_into_name(text);
+            return StartOutcome::redraw(changed);
+        }
+        self.close_transients();
+        let changed = self.query.insert(text);
+        self.after_query_edit(changed)
+    }
+
+    /// Tab in the account's field keeps it, as a click elsewhere does.
+    pub(in crate::ui::start) fn tab_out_of_account_name(&mut self) -> StartOutcome {
+        self.account.kept_by_key = true;
+        let kept = self.commit_name();
+        self.account.kept_by_key = false;
+        self.focus = Some(Target::Account);
+        self.motion.page_changed_in_place();
+        match kept {
+            Some(action) => StartOutcome::action(action),
+            None => StartOutcome::redraw(true),
+        }
+    }
+}
+
+/// What keeping `typed` in a field that opened holding `original` writes:
+/// nothing when it did not change, the Windows name back (`Some(None)`) when
+/// it is empty, else the alias. Both go through the one normalization.
+pub(in crate::ui::start) fn account_name_change(original: &str, typed: &str) -> Option<Option<String>> {
+    let (typed, original) = (normalize_alias(typed), normalize_alias(original));
+    if typed == original {
+        None
+    } else if typed.is_empty() {
+        Some(None)
+    } else {
+        Some(Some(typed))
+    }
+}

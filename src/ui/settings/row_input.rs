@@ -101,6 +101,7 @@ impl SettingsView {
                 let change = self.screen_option(row, 0);
                 self.screen_change(row, change)
             }
+            Target::Reset(RowId::AccountPicture) => act(self.account_picture_reset()),
             Target::Reset(row) => {
                 match spec_of(row).and_then(|spec| Some((spec.step?, spec.key?))) {
                     Some((step, key)) => act(SettingsAction::Reset {
@@ -185,6 +186,7 @@ impl SettingsView {
         match row {
             RowId::OpenStart => act(SettingsAction::OpenStart),
             RowId::EditLayout => act(SettingsAction::EditStartLayout),
+            RowId::AccountPicture => act(SettingsAction::OpenAccountPicker),
             RowId::ConfigFile => act(SettingsAction::OpenConfigFile),
             RowId::QuietWindows => act(SettingsAction::OpenWindowsPage("ms-settings:notifications")),
             RowId::EdgeEverywhere => match self.model.screens.get(self.selected_screen()) {

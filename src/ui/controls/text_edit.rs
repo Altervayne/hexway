@@ -59,7 +59,13 @@ impl TextEdit {
 
     /// Replace a selection, then insert `text` at the caret.
     pub(in crate::ui) fn insert(&mut self, text: &str) -> bool {
-        self.changing(|edit| edit.insert_text(text))
+        self.changing(|edit| edit.insert_text(text, MAXIMUM_CHARACTERS))
+    }
+
+    /// Insert as `insert` does, keeping the text to `cap` characters: what
+    /// would pass it is left out.
+    pub(in crate::ui) fn insert_within(&mut self, text: &str, cap: usize) -> bool {
+        self.changing(|edit| edit.insert_text(text, cap.min(MAXIMUM_CHARACTERS)))
     }
 
     /// Remove the selection, or the character before the caret.
@@ -99,9 +105,8 @@ impl TextEdit {
         changed
     }
 
-    fn insert_text(&mut self, text: &str) -> bool {
-        let room =
-            MAXIMUM_CHARACTERS.saturating_sub(if self.all_selected { 0 } else { self.length() });
+    fn insert_text(&mut self, text: &str, cap: usize) -> bool {
+        let room = cap.saturating_sub(if self.all_selected() { 0 } else { self.length() });
         let inserted: String = text
             .chars()
             .filter(|character| !character.is_control())

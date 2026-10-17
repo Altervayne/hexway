@@ -47,7 +47,7 @@ pub(in crate::ui) fn editor_control_size(
     Some(match spec.control {
         // The apps that keep the Windows key are a settings row's list, laid
         // out with the window's other controls.
-        Control::TextField if spec.id == RowId::LeaveWinKeyTo => return None,
+        Control::TextField if matches!(spec.id, RowId::LeaveWinKeyTo | RowId::AccountName) => return None,
         Control::TextField => size(FIELD_WIDTH, FIELD_HEIGHT),
         Control::PathField(_) => {
             let browse = browse_width(measure, catalog);

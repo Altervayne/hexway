@@ -86,6 +86,7 @@ impl AppState {
             SurfaceTick::CardFaded => self.on_hover_card_faded(),
             SurfaceTick::Balloon => self.on_balloon_timer(),
             SurfaceTick::TrayDragRest => self.on_tray_drag_rest(),
+            SurfaceTick::AccountName => self.on_account_name_waited(),
         }
     }
 

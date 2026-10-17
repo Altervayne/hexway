@@ -24,6 +24,8 @@ pub(super) const VEIL_KEYS: [LayerKey; 2] = [LayerKey(3), LayerKey(4)];
 pub(super) const MENU_KEY: LayerKey = LayerKey(5);
 const SWEEP_KEY: LayerKey = LayerKey(6);
 const CARET_KEY: LayerKey = LayerKey(7);
+/// A tip over the account's name or under an off chip.
+pub(super) const TIP_KEY: LayerKey = LayerKey(19);
 
 /// The page slides this far as it changes.
 const PAGE_SLIDE: f32 = 16.0;
@@ -148,6 +150,16 @@ impl Start {
             layers.push(spec.with_motion(motion));
         }
         self.motion.menu_dirty = false;
+        if let Some((_, panel)) = &self.account.tip_drawn {
+            let margin = crate::ui::hover_card::CARD_MARGIN;
+            let bounds = LogicalRect {
+                left: panel.left - margin,
+                top: panel.top - margin,
+                right: panel.right + margin,
+                bottom: panel.bottom + margin,
+            };
+            layers.push(LayerSpec::painted(TIP_KEY, bounds, true));
+        }
         self.picker_layers(&mut layers, palette);
         self.ask_layers(&mut layers, palette);
 
@@ -210,8 +222,9 @@ impl Start {
         let console = self.style == BarStyle::Console;
         let (radius, on_plate) = match target {
             Target::Tile(_) => (if console { 0.0 } else { 8.0 }, true),
+            Target::Chip(index) if self.chip_off(index) => return None,
             Target::Chip(_) | Target::ChipMore => (if console { 0.0 } else { 6.0 }, true),
-            Target::Gear | Target::Power | Target::PageDot(_) => {
+            Target::Gear | Target::Power | Target::PageDot(_) | Target::Account => {
                 (if console { 0.0 } else { 6.0 }, false)
             }
             _ => return None,

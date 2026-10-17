@@ -24,6 +24,18 @@ pub(super) const START: &[RowSpec] = &[
         Control::Button(copy::EDIT_LAYOUT_BUTTON),
     ),
     row(
+        RowId::AccountName,
+        copy::ACCOUNT_NAME,
+        Some(SettingKey::AccountAlias),
+        Control::TextField,
+    ),
+    row(
+        RowId::AccountPicture,
+        copy::ACCOUNT_PICTURE,
+        Some(SettingKey::AccountPicture),
+        Control::Button(copy::ACCOUNT_PICTURE_BUTTON),
+    ),
+    row(
         RowId::LockLayout,
         copy::LOCK_LAYOUT,
         Some(SettingKey::StartLockLayout),

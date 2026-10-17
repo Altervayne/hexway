@@ -1,7 +1,8 @@
 //! The hover card: one small panel every tip on the bar shares, shown by a
-//! never-activated, click-through window. A tip is lines of `Caption`, the
-//! first in the primary text colour; a card has a title in `BodyStrong` over
-//! its lines. Both are measured with the real fonts, 48 to 320 DIP wide (a
+//! never-activated, click-through window, and drawn the same way in Start's
+//! own layer for Start's tips. A tip is lines of `Caption`, its first line in
+//! the primary text colour, wrapped pieces of it included; a card has a title
+//! in `BodyStrong` over its lines. Both are measured with the real fonts, 48 to 320 DIP wide (a
 //! card at least 160), wrapped at their widest and held to four lines, the
 //! last ending in an ellipsis when more would follow. Other apps' words
 //! arrive as `ShownText` and show as written.
@@ -13,7 +14,7 @@ mod draw;
 mod shell_budget_tests;
 
 pub use content::{bell_card, clock_card, cluster_card, indicator_card};
-pub use draw::HoverCardPainter;
+pub use draw::{HoverCardPainter, paint_card_at};
 
 // -- Crate Imports --
 use super::controls::wrap;
@@ -65,6 +66,9 @@ pub struct HoverCardLayout {
     pub size: LogicalSize,
     pub title: Option<String>,
     pub lines: Vec<String>,
+    /// How many of the lines the first line wrapped into: one text, so a tip
+    /// draws each in the primary colour.
+    pub first_pieces: usize,
 }
 
 impl CardContent {
@@ -77,8 +81,10 @@ impl CardContent {
         let caption = |text: &str| measure(text, TextStyle::Caption);
         let mut lines: Vec<String> = Vec::new();
         let mut cut = false;
-        for line in &self.lines {
+        let mut first_pieces = 0;
+        for (index, line) in self.lines.iter().enumerate() {
             for piece in wrap(&caption, line, room) {
+                first_pieces += usize::from(index == 0 && lines.len() < MOST_LINES);
                 if lines.len() == MOST_LINES {
                     cut = true;
                     break;
@@ -100,6 +106,7 @@ impl CardContent {
             size: LogicalSize { width, height },
             title: self.title.clone(),
             lines,
+            first_pieces,
         }
     }
 }
@@ -172,6 +179,15 @@ mod tests {
         }
         let exact = CardContent { title: None, lines: vec!["a".to_owned(); 4] }.layout(&measure, 0.0);
         assert!(exact.lines.iter().all(|line| !line.ends_with("...")), "four lines need no ellipsis");
+    }
+
+    #[test]
+    fn a_wrapped_first_line_stays_one_text_and_the_next_lines_do_not_join_it() {
+        let name = "Night shift on the corridor deck, sector seven, relay station B2".to_owned();
+        let tip = CardContent { title: None, lines: vec![name] }.layout(&measure, 0.0);
+        assert_eq!((tip.lines.len(), tip.first_pieces), (2, 2));
+        let two = CardContent { title: None, lines: vec!["One".to_owned(), "Two".to_owned()] }.layout(&measure, 0.0);
+        assert_eq!(two.first_pieces, 1);
     }
 
     #[test]

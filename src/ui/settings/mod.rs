@@ -5,6 +5,7 @@
 //! at once, a text field on Enter or when it loses the focus.
 
 // Submodules.
+mod account_rows;
 mod band_list;
 mod band_menu;
 mod capture;

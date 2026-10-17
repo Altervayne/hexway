@@ -147,7 +147,8 @@ pub(in crate::ui) fn control_size(
         height,
         forced_wide: true,
     };
-    let editor = super::editor::editor_control_size(&model.editor, spec, room, measure, catalog)
+    let editor = super::account_rows::account_control_size(spec, measure, catalog)
+        .or_else(|| super::editor::editor_control_size(&model.editor, spec, room, measure, catalog))
         .or_else(|| super::colours::colours_control_size(model, spec, room, measure, catalog))
         .or_else(|| super::editor::hive_editor::hive_control_size(model, spec, room, measure, catalog))
         .or_else(|| super::status_page::status_control_size(model, spec, room, measure, catalog));

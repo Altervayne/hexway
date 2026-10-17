@@ -8,7 +8,7 @@
 use crate::config::{BarStyle, StartItem};
 use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, Fill, LogicalPoint, LogicalRect, RenderContext, Shadow};
-use crate::ui::start::edit::Rendition;
+use crate::ui::start::drag_page::Rendition;
 use crate::ui::start::icons::tile_icon;
 use crate::ui::start::tiles::{TileGlyph, box_size, merging_icon_side, tile_glyph};
 use crate::ui::start::{Start, Target};

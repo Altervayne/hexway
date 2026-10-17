@@ -186,6 +186,8 @@ pub struct SettingsModel {
     pub calendar: super::status_page::CalendarModel,
     /// Where replacing the Windows taskbar stands.
     pub taskbar: super::taskbar_page::TaskbarFacts,
+    /// The person as Start's footer shows them.
+    pub account: crate::ui::AccountView,
 }
 
 /// An export before its Save dialog: each part with whether the file takes

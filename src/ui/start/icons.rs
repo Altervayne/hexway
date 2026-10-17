@@ -32,6 +32,9 @@ pub enum IconOf {
     /// The picture the person chose for an app, decoded square for whatever
     /// box it is drawn in.
     AppPicture { name: String, fit: PictureFit },
+    /// The Windows account picture, covering a box of `width` by `height`
+    /// pixels; `generation` changes with the picture.
+    AccountPicture { width: u32, height: u32, generation: u32 },
 }
 
 /// An icon the view wants, at its exact pixel size, under its key.
@@ -83,6 +86,11 @@ pub fn icon_key(of: &IconOf, pixels: u32) -> u64 {
             crop_of(fit).into_iter().for_each(&mut mix);
             mix(u8::from(matches!(fit, PictureFit::Cover { .. })));
             (b'q', name.as_str())
+        }
+        IconOf::AccountPicture { width: _, height, generation } => {
+            height.to_le_bytes().into_iter().for_each(&mut mix);
+            generation.to_le_bytes().into_iter().for_each(&mut mix);
+            (b'u', "")
         }
     };
     mix(kind);
@@ -164,10 +172,12 @@ fn push_request(wanted: &mut Vec<IconRequest>, of: IconOf, side: f32, scale: Dpi
 }
 
 impl Start {
-    /// The icons the view on screen wants at `scale`: the page's tiles, an
-    /// open folder's, the rows All apps or the results show.
+    /// The icons the view on screen wants at `scale`: the account's picture,
+    /// the page's tiles, an open folder's, the rows All apps or the results
+    /// show.
     pub fn wanted_icons(&self, scale: DpiScale) -> Vec<IconRequest> {
         let mut wanted = self.picker_pictures(scale);
+        wanted.extend(crate::ui::widgets::avatar_request(&self.account.view.picture, self.style, scale));
         if self.in_results() {
             for line in &self.lines {
                 if let super::catalog::ResultLine::Entry(entry) = line {

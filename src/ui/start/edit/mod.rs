@@ -45,6 +45,8 @@ const SAVED_NOTE: Duration = Duration::from_secs(1);
 pub(super) enum NameSubject {
     Item(ItemAddress),
     Page(PageAddress),
+    /// The name Start shows for the person; the keyboard opened its field.
+    Account { by_keyboard: bool },
 }
 
 /// A name being typed: Enter keeps it, Esc puts the old one back.
@@ -74,25 +76,6 @@ pub(super) struct Flight {
     pub(super) to: LogicalRect,
     pub(super) until: Instant,
     pub(super) generation: u64,
-}
-
-/// How a lifted tile shows in the drag window.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Rendition {
-    Full,
-    /// Over a merge target: drawn at half size, icon only, so the target's
-    /// ring and preview stay visible.
-    Merging,
-    /// Outside Start: dimmed.
-    Outside,
-}
-
-/// The lifted tile, for the drag window: where its box is in Start's DIPs and
-/// how it shows.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct LiftedTile {
-    pub rect: LogicalRect,
-    pub rendition: Rendition,
 }
 
 /// Everything Start keeps for arranging.
@@ -208,7 +191,7 @@ impl Start {
             let written = self.address_of(folder.index, None).unwrap_or(folder);
             self.begin_rename(NameSubject::Item(written));
         }
-        if let Some(text) = landing.announcement {
+        if let Some(text) = landing.announcement.filter(|_| !self.picking_for_account()) {
             self.announce(text, now);
             if let Some(footer) = self.arrange.footer.as_mut() {
                 footer.offers_redo = landing.offers_redo;
@@ -246,15 +229,15 @@ impl Start {
     }
 
     /// Start is hiding: a drag ends where it is, menus close, a name being
-    /// typed is kept, and edit mode ends. Returns the edits that makes.
-    pub fn on_hide(&mut self) -> Vec<LayoutEdit> {
+    /// typed is kept, and edit mode ends. Returns what that asks for.
+    pub fn on_hide(&mut self) -> Vec<StartAction> {
         self.arrange.press = None;
         self.arrange.drag = None;
         self.arrange.flight = None;
         self.arrange.menu = None;
-        let mut edits: Vec<LayoutEdit> = self.commit_name().into_iter().collect();
-        edits.extend(self.end_editing());
-        edits
+        let mut actions: Vec<StartAction> = self.commit_name().into_iter().collect();
+        actions.extend(self.end_editing().map(StartAction::Edit));
+        actions
     }
 
     /// The edit that leaving edit mode makes, if any: the empty pages go.
@@ -288,9 +271,9 @@ impl Start {
     pub(super) fn leave_edit_mode(&mut self) -> StartOutcome {
         let committed = self.commit_name();
         self.motion.page_changed_in_place();
-        if let Some(edit) = committed {
+        if let Some(action) = committed {
             self.arrange.editing = false;
-            return StartOutcome::action(StartAction::Edit(edit));
+            return StartOutcome::action(action);
         }
         match self.end_editing() {
             Some(edit) => StartOutcome::action(StartAction::Edit(edit)),

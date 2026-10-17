@@ -4,7 +4,8 @@
 //! timeout), a tray icon, an app's overlay icon or a thumbnail toolbar
 //! button's icon from the tray's own copy,
 //! a tile's own picture decoded for the exact box it fills, a media
-//! session's art decoded from memory for its box, and a
+//! session's art decoded from memory for its box, the Windows account (its
+//! name, policies and power offer, and its picture for the avatar), and a
 //! picked picture imported into the images folder (caps checked, shrunk,
 //! encoded as PNG, then written once under its content name). Only a stored
 //! picture's bare name is ever turned into a path, and only inside the images
@@ -17,12 +18,13 @@ use std::sync::atomic::AtomicBool;
 // -- Crate Imports --
 use super::AppState;
 use super::picture_words::{not_stored, refusal_phrase};
+use crate::app::account::{AccountAsk, AccountReading, read_account};
 use crate::app::request_worker::{OutcomeQueue, RequestWorker, ServeOrder, outcome_queue};
 use crate::error::Error;
 use crate::config::{image_file, store_image};
 use crate::platform::{
     ForeignWindow, IconPass, IconResult, IconSource, PictureFit, SystemEvent, decode_art, decode_picture,
-    import_picture, shell_icon, window_icon,
+    import_picture, read_account_picture, shell_icon, window_icon,
 };
 use crate::ui::copy::Phrase;
 use crate::ui::{IconOf, PictureFit as ShownFit};
@@ -105,6 +107,9 @@ pub(in crate::app) enum ImageryWork {
         folder: PathBuf,
         longest_side: u32,
     },
+    /// A read of the Windows account, and its picture for a box of `size`.
+    Account(AccountAsk),
+    AccountPicture { size: (u32, u32) },
 }
 
 /// A job: its work and the key its pixels are kept under.
@@ -118,6 +123,7 @@ pub(in crate::app) enum ImageryResult {
     Pixels(IconResult),
     /// A stored picture's bare name, or why the picture was refused.
     Imported(Result<String, Phrase>),
+    Account(AccountReading),
 }
 
 /// A job and what came of it.
@@ -146,6 +152,10 @@ pub(in crate::app) fn serve(job: ImageryJob, _: &AtomicBool) -> ImageryOutcome {
             Ok(pixels) => IconResult::Pixels(pixels),
             Err(_) => IconResult::Unavailable,
         }),
+        ImageryWork::Account(ask) => ImageryResult::Account(read_account(*ask)),
+        ImageryWork::AccountPicture { size } => {
+            ImageryResult::Pixels(read_account_picture(*size).map_or(IconResult::Unavailable, IconResult::Pixels))
+        }
         ImageryWork::TrayPicture { copy, pixels, ink, surface, .. } => ImageryResult::Pixels(tray_pixels(copy, *pixels, *ink, *surface)),
         ImageryWork::OverlayPicture { copy, pixels, .. } | ImageryWork::ThumbPicture { copy, pixels } => {
             ImageryResult::Pixels(copy.pixels(*pixels).map_or(IconResult::Unavailable, IconResult::Pixels))
@@ -217,6 +227,7 @@ pub(in crate::app) fn work_of(
             size: (pixels, pixels),
             fit: picture_fit(*fit),
         },
+        IconOf::AccountPicture { width, height, .. } => ImageryWork::AccountPicture { size: (*width, *height) },
     })
 }
 

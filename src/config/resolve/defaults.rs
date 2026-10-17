@@ -4,6 +4,7 @@
 
 // -- Crate Imports --
 use super::EffectiveSettings;
+use crate::config::account::Shown;
 use crate::config::config_file::MonitoringConfig;
 use crate::config::hives::EffectiveHives;
 use crate::config::look::{
@@ -105,6 +106,14 @@ impl EffectiveSettings {
             SettingKey::TrayHotkey => self.tray.hotkey == crate::config::tray::EffectiveTray::DEFAULT.hotkey,
             SettingKey::LeaveWinKeyTo => {
                 self.keys.win_key_exclusions == crate::config::keys::built_in_win_key_exclusions()
+            }
+            SettingKey::AccountAlias => !matches!(self.account.name, Shown::Own(_)),
+            SettingKey::AccountPicture => !matches!(self.account.picture, Shown::Own(_)),
+            SettingKey::AccountPictureFocus => {
+                !matches!(&self.account.picture, Shown::Own(picture) if picture.focus != (50, 50))
+            }
+            SettingKey::AccountPictureZoom => {
+                !matches!(&self.account.picture, Shown::Own(picture) if picture.zoom != 100)
             }
             SettingKey::WorldZone(slot) => self
                 .world_clocks

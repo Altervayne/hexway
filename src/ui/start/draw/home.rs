@@ -8,11 +8,8 @@
 use super::panel_shape::fill_panel_part;
 use crate::config::BarStyle;
 use crate::render::theme::Palette;
-use crate::render::{
-    Error as RenderError, Fill, LogicalRect, RenderContext, Shape, ShapeAxis, TextAlignment,
-    TextStyle,
-};
-use crate::ui::copy::{console_upper, fit_value};
+use crate::render::{Error as RenderError, LogicalRect, RenderContext, TextAlignment, TextStyle};
+use crate::ui::copy::fit_value;
 use crate::ui::glyphs::glyph_set;
 use crate::ui::start::geometry::{CHIP_HEIGHT, CHIP_TOP, SIDE_INSET, StartGeometry};
 use crate::ui::start::{Start, Target};
@@ -96,19 +93,17 @@ impl Start {
                 right: left + 24.0,
                 bottom: CHIP_TOP + 24.0,
             };
-            context.stroke_glyph(chip.glyph, glyph_box, palette.text_secondary, self.finish())?;
+            let (glyph_ink, label_ink) = match chip.off {
+                true => (palette.text_disabled, palette.text_disabled),
+                false => (palette.text_secondary, palette.text_primary),
+            };
+            context.stroke_glyph(chip.glyph, glyph_box, glyph_ink, self.finish())?;
             let text_bounds = LogicalRect {
                 left: left + 30.0,
                 right: bounds.right - extra,
                 ..bounds
             };
-            context.draw_text(
-                &text,
-                style,
-                text_bounds,
-                palette.text_primary,
-                TextAlignment::Leading,
-            )?;
+            context.draw_text(&text, style, text_bounds, label_ink, TextAlignment::Leading)?;
             self.hits.push((bounds, target));
             if extra > 0.0 {
                 self.draw_chip_remove(context, palette, bounds, index)?;
@@ -216,76 +211,6 @@ impl Start {
             context.stroke_glyph(glyph, glyph_box, palette.text_secondary, self.finish())?;
             self.hits.push((bounds, target));
         }
-        Ok(())
-    }
-}
-
-impl Start {
-    /// The person in the footer: the avatar and the name.
-    fn draw_person(
-        &self,
-        context: &mut RenderContext<'_>,
-        palette: &Palette,
-        footer: LogicalRect,
-    ) -> Result<(), RenderError> {
-        let middle = (footer.top + footer.bottom) / 2.0;
-        let avatar = LogicalRect {
-            left: SIDE_INSET,
-            top: middle - 14.0,
-            right: SIDE_INSET + 28.0,
-            bottom: middle + 14.0,
-        };
-        match self.style {
-            BarStyle::Premium => context.fill_shape(
-                &Shape::RoundedRect {
-                    bounds: avatar,
-                    radius: 14.0,
-                },
-                Fill::Solid(palette.surface_control),
-            )?,
-            BarStyle::Console => {
-                let hexagon = Shape::Hexagon {
-                    bounds: LogicalRect {
-                        top: middle - 12.0,
-                        bottom: middle + 12.0,
-                        ..avatar
-                    },
-                    point_depth: 7.0,
-                    axis: ShapeAxis::Horizontal,
-                };
-                context.fill_shape(&hexagon, Fill::Solid(palette.surface_control))?;
-                context.outline_shape(&hexagon, palette.stroke_strong)?;
-            }
-        }
-        let glyph_box = LogicalRect {
-            left: avatar.left + 6.0,
-            top: middle - 8.0,
-            right: avatar.left + 22.0,
-            bottom: middle + 8.0,
-        };
-        context.stroke_glyph(
-            &glyph_set::PERSON,
-            glyph_box,
-            palette.text_secondary,
-            self.finish(),
-        )?;
-        let (name, name_style) = match self.style {
-            BarStyle::Premium => (self.user_name.clone(), TextStyle::Body),
-            BarStyle::Console => (console_upper(&self.user_name), TextStyle::Label),
-        };
-        let name_bounds = LogicalRect {
-            left: 52.0,
-            top: footer.top,
-            right: footer.right / 2.0 - 60.0,
-            bottom: footer.bottom,
-        };
-        context.draw_text(
-            &name,
-            name_style,
-            name_bounds,
-            palette.text_primary,
-            TextAlignment::Leading,
-        )?;
         Ok(())
     }
 }

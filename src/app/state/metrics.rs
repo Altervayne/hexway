@@ -77,6 +77,7 @@ impl AppState {
         self.spawn_metrics_worker()?;
         self.spawn_launcher()?;
         self.spawn_imagery_worker()?;
+        self.read_account_at_startup();
         self.spawn_apps_worker()?;
         self.spawn_window_facts_worker()?;
         self.spawn_arranger()?;

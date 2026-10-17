@@ -4,7 +4,9 @@
 
 // -- Crate Imports --
 use super::section_class::{SettingsSection, classify_settings_section};
-use crate::config::diagnostic::{Diagnostic, DiagnosticKind};
+use super::store::StoreSource;
+use crate::config::account::{SECTION_ACCOUNT, read_account_section};
+use crate::config::diagnostic::{Diagnostic, DiagnosticKind, sets_section_aside};
 use crate::config::hives::read_hives_section;
 use crate::config::status::{
     read_calendar_section, read_media_section, read_personality_section, read_quick_settings_section,
@@ -23,9 +25,13 @@ use crate::config::windows::read_window_list_section;
 pub(super) const KEY_SCHEMA: &str = "schema";
 
 /// Read the typed view: the `[look]` and `[colors]` singletons through the
-/// shared key table, reporting every section and key it does not know.
-pub(super) fn read_view(document: &IniDocument, diagnostics: &mut Vec<Diagnostic>) -> LookLayer {
+/// shared key table, reporting every section and key it does not know. What
+/// the account section says is not known when the file failed to load or the
+/// section was set aside.
+pub(super) fn read_view(document: &IniDocument, source: StoreSource, diagnostics: &mut Vec<Diagnostic>) -> LookLayer {
     let mut look = LookLayer::default();
+    look.account.faulted =
+        source == StoreSource::FailedToLoad || sets_section_aside(diagnostics, SECTION_ACCOUNT);
     for section in document.sections() {
         match classify_settings_section(&section.name) {
             SettingsSection::Hexway => report_unknown_keys(section, &[KEY_SCHEMA], diagnostics),
@@ -74,6 +80,7 @@ pub(super) fn read_view(document: &IniDocument, diagnostics: &mut Vec<Diagnostic
             SettingsSection::Tray => {
                 crate::config::tray::read_tray_section(section, LayerSource::SettingsFile, &mut look.tray, diagnostics);
             }
+            SettingsSection::Account => read_account_section(section, &mut look.account, diagnostics),
             SettingsSection::Keys => {
                 crate::config::keys::read_keys_section(section, LayerSource::SettingsFile, &mut look.keys, diagnostics);
             }

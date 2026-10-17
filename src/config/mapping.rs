@@ -52,6 +52,7 @@ pub(super) fn map_document(
     diagnostics: &mut Vec<Diagnostic>,
 ) -> ConfigFile {
     let mut look = LookLayer::default();
+    look.account.faulted = super::diagnostic::sets_section_aside(diagnostics, super::account::SECTION_ACCOUNT);
     let mut screens: Vec<ScreenSection> = Vec::new();
     let mut launcher_entries: Vec<LauncherEntry> = Vec::new();
     let mut shell_lock = super::shell_lock::ShellLocks::default();
@@ -97,6 +98,7 @@ pub(super) fn map_document(
             SectionClass::Quiet => read_quiet_section(section, LayerSource::ConfigFile, &mut look.quiet, diagnostics),
             SectionClass::Tray => super::tray::read_tray_section(section, LayerSource::ConfigFile, &mut look.tray, diagnostics),
             SectionClass::Keys => super::keys::read_keys_section(section, LayerSource::ConfigFile, &mut look.keys, diagnostics),
+            SectionClass::Account => super::account::read_account_section(section, &mut look.account, diagnostics),
             SectionClass::Shell => shell_lock = read_shell_section(section, diagnostics),
             SectionClass::Monitoring => read_monitoring_section(
                 section,

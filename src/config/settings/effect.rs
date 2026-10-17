@@ -2,9 +2,9 @@
 //! operations alone. Start's own records (pages, folders, tiles, commands,
 //! routine steps) ask for nothing beyond Start's own refresh. The person's
 //! icons for apps ask the window lists to show their apps again. Start's own
-//! keys (the Quickbar and the layout lock) and routines, whose shortcuts the
-//! hotkeys follow, ask for the settings to be resolved again, in place: no
-//! bar moves and nothing closes. Anything else may move or restyle a bar, so
+//! keys (the Quickbar, the layout lock and the account) and routines, whose
+//! shortcuts the hotkeys follow, ask for the settings to be resolved again, in
+//! place: no bar moves and nothing closes. Anything else may move or restyle a bar, so
 //! it asks for a reconcile.
 
 // -- Crate Imports --
@@ -26,7 +26,14 @@ pub enum SettingsEffect {
 }
 
 /// The keys only Start reads.
-const START_KEYS: [SettingKey; 2] = [SettingKey::StartBand, SettingKey::StartLockLayout];
+const START_KEYS: [SettingKey; 6] = [
+    SettingKey::StartBand,
+    SettingKey::StartLockLayout,
+    SettingKey::AccountAlias,
+    SettingKey::AccountPicture,
+    SettingKey::AccountPictureFocus,
+    SettingKey::AccountPictureZoom,
+];
 
 /// What `operations` ask for: the most any one of them does.
 pub fn effect_of(operations: &[StoreOperation]) -> SettingsEffect {

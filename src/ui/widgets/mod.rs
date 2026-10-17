@@ -1,8 +1,9 @@
 //! The widget set: the Start button, telemetry, Hexway's indicators, the
-//! status cluster, the media controls, the world clocks, the clock and the
-//! Notifications element.
+//! status cluster, the media controls, the world clocks, the clock, the
+//! Notifications element, and the person's avatar.
 
 // Submodules.
+mod avatar;
 mod bell;
 mod clock;
 #[cfg(test)]
@@ -21,6 +22,8 @@ mod world_clock;
 #[cfg(test)]
 mod text_budget_tests;
 
+pub use avatar::AVATAR_SIDE;
+pub(in crate::ui) use avatar::{avatar_box, avatar_request, draw_avatar};
 pub(super) use bell::Bell;
 pub(super) use clock::Clock;
 pub use clock_text::ClockReading;

@@ -12,7 +12,7 @@ use super::rows::RowId;
 use super::target::Target;
 use super::values::{choice_step, custom_thickness};
 use super::SettingsView;
-use crate::config::{AccentSeed, Edit};
+use crate::config::{ALIAS_CAP, AccentSeed, Edit};
 use crate::render::theme::{AccentRefusalKind, Rgb8, accent_verdict_on};
 use crate::ui::controls::TextEdit;
 use crate::ui::copy::Phrase;
@@ -54,6 +54,7 @@ impl SettingsView {
                 TextEdit::with_text(&self.colours_field_text(row).unwrap_or_default())
             }
             Some(RowId::LeaveWinKeyTo) => TextEdit::with_text(&self.leave_win_key_to_text()),
+            Some(RowId::AccountName) => TextEdit::with_text(&self.alias_text()),
             Some(_) => TextEdit::with_text(&self.custom_accent_text()),
         };
         self.field = Some(FieldEdit { row, edit });
@@ -119,6 +120,9 @@ impl SettingsView {
         }
         if row == RowId::LeaveWinKeyTo {
             return self.apply_leave_win_key_to(text);
+        }
+        if row == RowId::AccountName {
+            return self.apply_account_name(text);
         }
         let text = text.trim();
         if text.is_empty() {
@@ -209,6 +213,16 @@ impl SettingsView {
     /// Apply the field being typed in before the window closes.
     pub fn apply_typing(&mut self) -> Option<SettingsOutcome> {
         self.leave_field()
+    }
+
+    /// A character typed into the field. The account's name stops at the
+    /// alias's length, as Start's field does.
+    pub(super) fn type_into_field(&mut self, character: char) -> SettingsOutcome {
+        let typed = character.to_string();
+        match self.field.as_ref().is_some_and(|field| field.row == Some(RowId::AccountName)) {
+            true => self.edit_field(|edit| edit.insert_within(&typed, ALIAS_CAP)),
+            false => self.edit_field(|edit| edit.insert(&typed)),
+        }
     }
 
     /// The field being typed in, to edit.

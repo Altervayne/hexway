@@ -16,11 +16,7 @@ use crate::render::LogicalPoint;
 impl Start {
     /// A character typed into the name field.
     pub(in crate::ui::start) fn name_character(&mut self, character: char) -> StartOutcome {
-        let Some(field) = self.arrange.name.as_mut() else {
-            return StartOutcome::unchanged();
-        };
-        let changed = field.text.insert(&character.to_string());
-        self.motion.menu_repaint();
+        let changed = self.type_into_name(&character.to_string());
         StartOutcome::redraw(changed)
     }
 
@@ -28,10 +24,10 @@ impl Start {
     pub(in crate::ui::start) fn name_key(&mut self, key: StartKey) -> StartOutcome {
         match key {
             StartKey::Enter => {
-                let edit = self.commit_name();
+                let kept = self.commit_name();
                 self.motion.page_changed_in_place();
-                match edit {
-                    Some(edit) => StartOutcome::action(StartAction::Edit(edit)),
+                match kept {
+                    Some(action) => StartOutcome::action(action),
                     None => StartOutcome::redraw(true),
                 }
             }
@@ -39,6 +35,7 @@ impl Start {
                 self.close_name_field();
                 StartOutcome::redraw(true)
             }
+            StartKey::Tab if self.editing_account_name() => self.tab_out_of_account_name(),
             _ => {
                 let Some(field) = self.arrange.name.as_mut() else {
                     return StartOutcome::unchanged();

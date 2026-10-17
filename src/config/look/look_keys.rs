@@ -115,6 +115,8 @@ pub struct LookLayer {
     pub tray: crate::config::tray::TrayLayer,
     /// The apps that keep the Windows key while they are in front.
     pub keys: crate::config::keys::KeysLayer,
+    /// The name and picture Start shows for the person.
+    pub account: crate::config::account::AccountLayer,
     /// How much Hexway animates.
     pub motion: Option<MotionSetting>,
     /// Whether the clock shows seconds.
@@ -176,6 +178,14 @@ impl LookLayer {
             SettingKey::QuietHotkey => self.quiet.hotkey.is_some(),
             SettingKey::TrayHotkey => self.tray.hotkey.is_some(),
             SettingKey::LeaveWinKeyTo => self.keys.leave_win_key_to.is_some(),
+            SettingKey::AccountAlias => {
+                matches!(self.account.alias, Some(crate::config::account::Held::Usable(_)))
+            }
+            SettingKey::AccountPicture => {
+                matches!(self.account.picture, Some(crate::config::account::Held::Usable(_)))
+            }
+            SettingKey::AccountPictureFocus => self.account.focus.is_some(),
+            SettingKey::AccountPictureZoom => self.account.zoom.is_some(),
             SettingKey::LivingMark => self.personality.living_mark.is_some(),
             SettingKey::CalmOnSaver => self.personality.calm_on_saver.is_some(),
             SettingKey::StartupReveal => self.personality.startup_reveal.is_some(),

@@ -2,8 +2,10 @@
 //! shadow, rows of 36 (a glyph, the label, a check), separators, a locked row
 //! that says where it is set, and the inline confirm a destructive row
 //! expands into. It opens at the pointer and stays inside Start, opening
-//! upward when there is no room below. The selected row takes the results'
-//! plate and rail.
+//! upward when there is no room below; the account's always opens upward
+//! from above the footer. The selected row takes the results' plate and rail;
+//! a selected row that is off takes a neutral plate, so the keyboard still
+//! shows where it is, and an off row's glyph dims with its label.
 
 // -- Std Imports --
 use std::time::Instant;
@@ -57,7 +59,7 @@ impl Start {
         let width = self.arrange.menu_fit.context_width;
         let left = menu.anchor.x.clamp(8.0, self.size.width - 8.0 - width);
         let below = menu.anchor.y;
-        let top = if below + total <= self.size.height - 8.0 {
+        let top = if !menu.is_account() && below + total <= self.size.height - 8.0 {
             below
         } else {
             (menu.anchor.y - total).max(8.0)
@@ -145,6 +147,17 @@ impl Start {
             };
             let middle = (head.top + head.bottom) / 2.0;
             let enabled = row.action.is_some();
+            if menu.selected == Some(index) && !enabled {
+                context.fill_shape(&self.plate_shape(bounds, 6.0), Fill::Solid(palette.surface_control))?;
+                let center = (bounds.top + bounds.bottom) / 2.0;
+                let rail = LogicalRect {
+                    left: bounds.left,
+                    top: center - 8.0,
+                    right: bounds.left + 3.0,
+                    bottom: center + 8.0,
+                };
+                context.fill_shape(&Shape::RoundedRect { bounds: rail, radius: 1.5 }, Fill::Solid(palette.text_tertiary))?;
+            }
             if menu.selected == Some(index) && enabled {
                 context.fill_shape(
                     &self.plate_shape(head, 6.0),
@@ -177,7 +190,8 @@ impl Start {
                     right: head.left + 28.0,
                     bottom: middle + 8.0,
                 };
-                context.stroke_glyph(glyph, glyph_box, palette.text_secondary, self.finish())?;
+                let ink = if enabled { palette.text_secondary } else { palette.text_disabled };
+                context.stroke_glyph(glyph, glyph_box, ink, self.finish())?;
             }
             // A row with a glyph of its own shows its check at the far end.
             if row.checked && row.glyph.is_some() {

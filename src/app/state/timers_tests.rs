@@ -14,16 +14,17 @@ mod tests {
         route_timer_tick,
     };
     use crate::app::state::timers::surface_timers::{
-        BALLOON_TIMER, CARD_FADED_TIMER, HOVER_CARD_TIMER, SurfaceTick, TRAY_BLINK_TIMER, TRAY_DRAG_REST_TIMER,
+        ACCOUNT_NAME_TIMER, BALLOON_TIMER, CARD_FADED_TIMER, HOVER_CARD_TIMER, SurfaceTick, TRAY_BLINK_TIMER, TRAY_DRAG_REST_TIMER,
     };
     use crate::platform::TimerId;
 
     /// Every timer id with the work it routes to on the host.
-    const HOST_TIMERS: [(TimerId, TimerTick); 40] = [
+    const HOST_TIMERS: [(TimerId, TimerTick); 41] = [
         (BAND_CHECK_TIMER, TimerTick::BandCheck),
         (CARD_FADED_TIMER, TimerTick::Surface(SurfaceTick::CardFaded)),
         (TRAY_DRAG_REST_TIMER, TimerTick::Surface(SurfaceTick::TrayDragRest)),
         (BALLOON_TIMER, TimerTick::Surface(SurfaceTick::Balloon)),
+        (ACCOUNT_NAME_TIMER, TimerTick::Surface(SurfaceTick::AccountName)),
         (HOVER_CARD_TIMER, TimerTick::Surface(SurfaceTick::HoverCard)),
         (TRAY_BLINK_TIMER, TimerTick::Surface(SurfaceTick::TrayBlink)),
         (CLOCK_TIMER, TimerTick::Clock),

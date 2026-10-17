@@ -85,6 +85,8 @@ pub enum SettingsAction {
     Caption(CaptionCommand),
     OpenStart,
     EditStartLayout,
+    /// Open Start on the picker for the picture its footer shows.
+    OpenAccountPicker,
     OpenConfigFile,
     OpenPath(String),
     /// Open the page of Windows' settings this URI names.

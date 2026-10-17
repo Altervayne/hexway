@@ -54,6 +54,7 @@ pub(in crate::ui) fn model_with(config_file: &ConfigFile) -> SettingsModel {
         remembered: Vec::new(),
         calendar: Default::default(),
         taskbar: Default::default(),
+        account: Default::default(),
     }
 }
 

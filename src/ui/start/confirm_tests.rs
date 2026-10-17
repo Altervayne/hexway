@@ -20,6 +20,9 @@ use crate::ui::widget::QuickAction;
 const FASTEST_REPEAT_DELAY: Duration = Duration::from_millis(250);
 const FASTEST_REPEAT_INTERVAL: Duration = Duration::from_millis(33);
 
+/// Past the default double-click time, which a click's confirm waits out.
+const PAST_A_DOUBLE_CLICK: Duration = Duration::from_millis(550);
+
 /// Start with "restart" typed and its confirm opened by an Enter still held.
 fn confirm_opened_by_enter() -> Start {
     let mut start = opened(Vec::new());
@@ -104,7 +107,11 @@ fn the_second_click_of_a_double_click_does_not_accept_the_confirm() {
     // The second press began before the confirm armed, wherever it ends.
     let second = start.activate_target(Target::ConfirmYes, opened_at);
     assert_eq!(second.action, StartAction::None);
-    let deliberate = opened_at + Duration::from_millis(400);
+    // A click opened it: a slow second click, 400 ms on, is still inside
+    // Windows' double-click time.
+    let slow = start.activate_target(Target::ConfirmYes, opened_at + Duration::from_millis(400));
+    assert_eq!(slow.action, StartAction::None);
+    let deliberate = opened_at + Duration::from_millis(600);
     let accepted = start.activate_target(Target::ConfirmYes, deliberate);
     assert_eq!(
         accepted.action,
@@ -200,10 +207,12 @@ fn a_slow_click_pressed_before_the_confirm_armed_never_runs_it() {
 }
 
 #[test]
-fn a_deliberate_click_on_yes_after_the_delay_runs_it() {
+fn a_deliberate_click_on_yes_after_the_double_click_time_runs_it() {
     let mut start = restart_found();
     click(&mut start, AT_ROW);
     wait(&mut start, Duration::from_millis(350));
+    assert!(!ran(&click(&mut start, AT_YES)), "the second half of a slow double-click");
+    wait(&mut start, PAST_A_DOUBLE_CLICK);
     assert_eq!(
         click(&mut start, AT_YES).action,
         StartAction::Run(StartRun::Quick(QuickAction::Restart))
@@ -248,7 +257,7 @@ fn an_earlier_enter_does_not_stop_a_click_opened_confirm_from_arming() {
     start.on_key(press(StartKey::Escape, false));
     assert!(start.confirm.is_none());
     click(&mut start, AT_ROW);
-    wait(&mut start, Duration::from_millis(350));
+    wait(&mut start, PAST_A_DOUBLE_CLICK);
     assert!(ran(&click(&mut start, AT_YES)));
 }
 
@@ -256,10 +265,29 @@ fn an_earlier_enter_does_not_stop_a_click_opened_confirm_from_arming() {
 fn a_power_row_confirm_an_enter_opened_waits_for_that_enter_to_come_up() {
     let mut start = opened(Vec::new());
     start.toggle_power_menu();
+    // Down to Restart: Sleep, first, asks nothing.
+    start.on_key(press(StartKey::Down, false));
     start.on_key(press(StartKey::Down, false));
     start.on_key(press(StartKey::Enter, false));
     assert!(start.confirm.is_some());
     // Long past the delay, a repeat arrives without its flag.
     wait(&mut start, Duration::from_millis(600));
     assert!(!ran(&start.on_key(press(StartKey::Enter, false))));
+}
+
+#[test]
+fn the_enter_that_opened_the_power_menu_never_runs_sleep() {
+    let mut start = opened(Vec::new());
+    start.focus = Some(Target::Power);
+    start.on_key(press(StartKey::Enter, false));
+    assert!(start.power_menu_open);
+    assert_eq!(start.focus, Some(Target::MenuRow(0)), "Sleep, which asks nothing");
+    // Held: a repeat that arrives without its flag.
+    assert_eq!(start.on_key(press(StartKey::Enter, false)).action, StartAction::None);
+    assert!(start.power_menu_open);
+    start.on_key(StartKeyEvent::Released(StartKey::Enter));
+    assert_eq!(
+        start.on_key(press(StartKey::Enter, false)).action,
+        StartAction::Run(StartRun::Quick(QuickAction::Sleep))
+    );
 }

@@ -1,13 +1,13 @@
 //! Start's menus fitted to their words when a frame is drawn, before the
 //! menu layers are: a tile's menu and the power menu as wide as their widest
-//! row or question, within their bounds, and the open confirm's two buttons
+//! row, a row's note included, or question, within their bounds, and the open confirm's two buttons
 //! measured, side by side, or one over the other when the menu has no room for
 //! both. A command is never cut to fit.
 
 // -- Crate Imports --
 use crate::render::{LogicalRect, RenderContext, TextStyle};
 use crate::ui::start::Start;
-use crate::ui::start::activation::POWER_ROWS;
+use crate::ui::start::account::account_words::off_note;
 use crate::ui::start::start_copy::{CONFIRM_NO, CONFIRM_YES};
 
 /// The menus' narrowest widths, their widest, and the step they round to.
@@ -111,6 +111,7 @@ impl Start {
             menu.rows
                 .iter()
                 .map(|row| measure(&row.label, TextStyle::Body))
+                .chain(menu.rows.iter().filter_map(|row| row.note.as_deref()).map(&caption))
                 .chain([measure(&question, TextStyle::Body)])
                 .fold(0.0, f32::max)
         });
@@ -118,9 +119,13 @@ impl Start {
             PADDING * 2.0 + LABEL_INSET + context_widest + LABEL_END,
             CONTEXT_NARROWEST,
         );
-        let power_widest = POWER_ROWS
+        let power_widest = self
+            .power_rows()
             .iter()
-            .map(|(verb, _, _)| measure(self.text(*verb), TextStyle::Body))
+            .map(|row| {
+                let note = row.off.map_or(0.0, |reason| caption(self.text(off_note(reason))));
+                measure(self.text(row.verb), TextStyle::Body).max(note)
+            })
             .fold(0.0, f32::max);
         let power_wanted = (PADDING * 2.0 + LABEL_INSET + power_widest + LABEL_END)
             .max(PADDING * 2.0 + 12.0 + measure(&question, TextStyle::CaptionStrong) + LABEL_END)

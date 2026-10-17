@@ -173,5 +173,9 @@ pub(in crate::ui) fn action_glyph(action: QuickAction) -> &'static Glyph {
         QuickAction::TrayIcons | QuickAction::TrayIcon(_) => &CHEVRON_UP,
         QuickAction::QuietMode | QuickAction::FocusSession => &super::shell_glyphs::BELL,
         QuickAction::ReplaceTaskbar | QuickAction::BringBackTaskbar => &glyph_set::DESKTOP,
+        QuickAction::SwitchUser => &super::account_glyphs::SWITCH_USER,
+        QuickAction::Sleep => &super::account_glyphs::SLEEP,
+        QuickAction::Hibernate => &super::account_glyphs::HIBERNATE,
+        QuickAction::AccountSettings => &glyph_edit::EXTERNAL,
     }
 }

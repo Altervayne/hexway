@@ -42,6 +42,9 @@ pub enum EditLabel {
     /// A chip put on the Quickbar, and one taken off it.
     AddChip(ItemName),
     RemoveChip(ItemName),
+    /// The name or the picture Start shows for the person: never a name.
+    ChangeNameShown,
+    ChangePictureShown,
 }
 
 /// One sentence Start's footer says after an edit.
@@ -82,6 +85,12 @@ pub enum EditSaid {
     StartReset,
     AddedChip(ItemName),
     RemovedChip(ItemName),
+    /// The name or picture Start shows changed, or went back to the Windows
+    /// account's.
+    NameChanged,
+    PictureChanged,
+    BackToWindowsName,
+    BackToWindowsPicture,
 }
 
 impl StepLabel for EditLabel {
@@ -103,7 +112,9 @@ impl StepLabel for EditLabel {
             | EditLabel::RemoveEmptyPages
             | EditLabel::DeletePage(_)
             | EditLabel::FolderFromTiles(_)
-            | EditLabel::Reset => 0,
+            | EditLabel::Reset
+            | EditLabel::ChangeNameShown
+            | EditLabel::ChangePictureShown => 0,
         };
         names + std::mem::size_of::<EditLabel>()
     }

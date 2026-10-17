@@ -47,6 +47,8 @@ pub use start::{
     AskAnswer, AskLine, BandItem, BandOffer, BandSlot, CommandContent, CommandKind, Creation,
     PathKind, PictureFit, QuickbarChange, RunAsk, StartCommand,
 };
+pub use start::{AccountPickerEvent, AccountView, AvatarPicture, OffReason, PowerRows, SessionRows};
+pub use widgets::AVATAR_SIDE;
 pub use start::{AnswerSources, button_face};
 pub use status::{
     AgendaFeed, AgendaFile, AgendaFileState, CalendarFeed, CalendarNow, CalendarPanel,

@@ -2,14 +2,18 @@
 //! them. A chip is a Hexway action or a quick command or routine; a routine's
 //! chip carries the sequence glyph. A chip whose command is gone is left out,
 //! and the chips with no room sit behind a "+N" chip that opens them as a
-//! menu, so none is ever dropped.
+//! menu, so none is ever dropped. Lock stays where a policy turns it off,
+//! dimmed and inert, its reason in a tip.
 
 // -- Crate Imports --
 use super::commands::BandItem;
 use super::edit::{MenuAction, MenuRow};
 use super::{Start, StartAction, StartOutcome, StartRun, Target};
 use crate::config::TileTarget;
+use super::account::OffReason;
+use super::account::account_words::off_note;
 use crate::render::{Glyph, LogicalPoint};
+use crate::ui::widget::QuickAction;
 
 /// What a chip runs.
 #[derive(Clone, Debug, PartialEq)]
@@ -25,6 +29,8 @@ pub(super) struct BandChip {
     pub(super) glyph: &'static Glyph,
     pub(super) run: ChipRun,
     pub(super) entry: usize,
+    /// Windows turned its action off.
+    pub(super) off: bool,
 }
 
 impl Start {
@@ -40,6 +46,7 @@ impl Start {
                     glyph: super::catalog::action_glyph(*action),
                     run: ChipRun::Quick(*action),
                     entry: slot.entry,
+                    off: *action == QuickAction::Lock && self.account.view.sessions.lock.is_some(),
                 }),
                 BandItem::Command(target) => {
                     let command = self.runs.commands.find(target)?;
@@ -48,6 +55,7 @@ impl Start {
                         glyph: command.kind.glyph(),
                         run: ChipRun::Command(target.clone()),
                         entry: slot.entry,
+                        off: false,
                     })
                 }
             })
@@ -67,13 +75,22 @@ impl Start {
             .enumerate()
             .skip(self.band_shown())
             .map(|(index, chip)| {
-                MenuRow::new(
-                    &chip.label,
-                    Some(chip.glyph),
-                    MenuAction::Activate(Target::Chip(index)),
-                )
+                let row = MenuRow::new(&chip.label, Some(chip.glyph), MenuAction::Activate(Target::Chip(index)));
+                match chip.off {
+                    true => MenuRow {
+                        action: None,
+                        note: Some(self.text(off_note(OffReason::TurnedOff)).to_owned()),
+                        ..row
+                    },
+                    false => row,
+                }
             })
             .collect()
+    }
+
+    /// Whether the chip at `index` is one Windows turned off.
+    pub(super) fn chip_off(&self, index: usize) -> bool {
+        self.band_chips().get(index).is_some_and(|chip| chip.off)
     }
 
     /// The "+N" chip: open the rest of the band under it.
@@ -97,6 +114,7 @@ impl Start {
             .band_chips()
             .into_iter()
             .nth(index)
+            .filter(|chip| !chip.off)
             .map(|chip| chip.run)
         {
             Some(ChipRun::Quick(action)) => {

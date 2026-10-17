@@ -1,25 +1,27 @@
 //! The picker's Image tab: with no picture, Choose file and what a picture
 //! may be (or why the last one was refused); with one, Icon or Fill, Replace
 //! and Remove, then the mask and a preview in the icon box, or the crop stage
-//! and the zoom for a fill.
+//! and the zoom for a fill. The account's picture always covers the avatar:
+//! its stage frames the avatar's box with the avatar's shape inside.
 
 // -- Crate Imports --
-use super::crop::{STAGE_HEIGHT, STAGE_WIDTH, frame, letterbox};
+use super::crop::{STAGE_HEIGHT, STAGE_WIDTH, box_frame, frame, letterbox};
 use super::draw::{PADDING, PANEL_WIDTH, PREVIEW, point, rect};
 use super::{PickStatus, PickerHit};
-use crate::config::{IconMode, IconShape, TileAppearance, TileIcon, TileSize};
+use crate::config::{BarStyle, IconMode, IconShape, TileAppearance, TileIcon, TileSize};
 use crate::locale::TextKey;
 use crate::render::theme::Palette;
 use crate::render::{
-    Color, Error as RenderError, Fill, LogicalRect, RenderContext, Shape, TextAlignment, TextStyle,
+    Color, Error as RenderError, LogicalRect, RenderContext, Shape, ShapeAxis, TextAlignment, TextStyle,
 };
 use crate::ui::start::Start;
 use crate::ui::start::start_menu_copy::{
     CHOOSE_FILE, FROM_THIS_PC, MODE_FILL, MODE_ICON, PICTURE_LIMITS, PREPARING, REMOVE, REPLACE,
-    RESET_POSITION, SHAPE_AS_IS, SHAPE_CIRCLE, SHAPE_HEXAGON, SHAPE_ROUNDED, ZOOM, ZOOM_VALUE,
+    SHAPE_AS_IS, SHAPE_CIRCLE, SHAPE_HEXAGON, SHAPE_ROUNDED,
 };
 use crate::ui::start::target::Target;
 use crate::ui::start::tile_face::{PictureFit, icon_fit, picture_request};
+use crate::ui::widgets::avatar_box;
 
 const SHAPES: [(IconShape, TextKey); 4] = [
     (IconShape::AsIs, SHAPE_AS_IS),
@@ -96,7 +98,9 @@ impl Start {
             return Ok(());
         };
         let mut x = left;
-        for (mode, label) in [(IconMode::Icon, MODE_ICON), (IconMode::Fill, MODE_FILL)] {
+        // The account's picture always covers the avatar: no Icon or Fill.
+        let modes = if self.picking_for_account() { &[][..] } else { &[(IconMode::Icon, MODE_ICON), (IconMode::Fill, MODE_FILL)][..] };
+        for (mode, label) in modes.iter().copied() {
             let label = self.text(label);
             self.segment(
                 context,
@@ -172,53 +176,7 @@ impl Start {
                 picker.stage_fit = fit;
             }
         }
-        let zoom_top = stage.bottom + 12.0;
-        context.draw_text(
-            self.text(ZOOM),
-            TextStyle::Caption,
-            rect(left, zoom_top, 40.0, 20.0),
-            palette.text_secondary,
-            TextAlignment::Leading,
-        )?;
-        let track = rect(left + 48.0, zoom_top + 9.0, 180.0, 2.0);
-        context.fill_rect(track, palette.stroke_strong)?;
-        let fraction = f32::from(look.zoom.saturating_sub(100)) / 300.0;
-        context.fill_rect(
-            LogicalRect {
-                right: track.left + track.width() * fraction,
-                ..track
-            },
-            palette.accent,
-        )?;
-        let thumb_x = track.left + track.width() * fraction;
-        context.fill_shape(
-            &Shape::RoundedRect {
-                bounds: rect(thumb_x - 6.0, zoom_top + 4.0, 12.0, 12.0),
-                radius: 6.0,
-            },
-            Fill::Solid(palette.text_primary),
-        )?;
-        let track_hit = rect(track.left - 6.0, zoom_top, track.width() + 12.0, 20.0);
-        self.hits.push((track_hit, Target::Picker(PickerHit::Zoom)));
-        if let Some(picker) = self.picker.open.as_mut() {
-            picker.zoom_track = track;
-        }
-        context.draw_text(
-            &self.catalog.fill(ZOOM_VALUE, [&look.zoom.to_string()]),
-            TextStyle::Caption,
-            rect(track.right + 12.0, zoom_top, 44.0, 20.0),
-            palette.text_primary,
-            TextAlignment::Leading,
-        )?;
-        self.text_action(
-            context,
-            palette,
-            self.text(RESET_POSITION),
-            point(right, zoom_top),
-            PickerHit::Recenter,
-            false,
-        )?;
-        Ok(())
+        self.draw_zoom_row(context, palette, look, (left, right), stage.bottom + 12.0)
     }
 
     /// The stage's scrim outside the frame `size` shows, that frame, and the
@@ -232,7 +190,12 @@ impl Start {
         look: &TileAppearance,
     ) -> Result<(), RenderError> {
         // Whole DIPs, so the dimmed parts around the frame meet without a seam.
-        let shown = frame(fit, size, look);
+        let account = self.picking_for_account();
+        let avatar = avatar_box(self.style, 0.0, 0.0);
+        let shown = match account {
+            true => box_frame(fit, (avatar.width(), avatar.height()), look.focus, look.zoom),
+            false => frame(fit, size, look),
+        };
         let current = LogicalRect {
             left: shown.left.round(),
             top: shown.top.round(),
@@ -267,7 +230,7 @@ impl Start {
             }
         }
         for other in [TileSize::Medium, TileSize::Wide, TileSize::Large] {
-            if other != size {
+            if other != size && !account {
                 context
                     .outline_shape(&Shape::Rect(frame(fit, other, look)), palette.stroke_strong)?;
             }
@@ -282,6 +245,15 @@ impl Start {
         } else {
             palette.text_primary
         };
+        if account {
+            // The avatar's own shape inside its box.
+            context.outline_shape(&Shape::Rect(current), palette.stroke_strong)?;
+            let mask = match self.style {
+                BarStyle::Premium => Shape::RoundedRect { bounds: current, radius: current.width() / 2.0 },
+                BarStyle::Console => Shape::Hexagon { bounds: current, point_depth: current.width() / 4.0, axis: ShapeAxis::Horizontal },
+            };
+            return context.outline_shape(&mask, colour);
+        }
         context.outline_shape(&Shape::Rect(current), colour)
     }
 }

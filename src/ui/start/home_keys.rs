@@ -1,6 +1,7 @@
 //! Home's keyboard: the arrows move between tiles by their places and cross
 //! page edges, Home and End reach the first and last tile, PageUp and PageDown
-//! flip pages, and Tab walks every control in reading order. An open folder
+//! flip pages, and Tab walks every control in reading order: the chips, the
+//! tiles, the account, the page dots, the gear and power. An open folder
 //! takes the arrows and Enter for its own tiles; All apps moves its selection.
 //! The editing keys (`edit::edit_keys`) come first. Only a tile that is drawn
 //! takes focus: one placed below the grid's last row is not on screen, so
@@ -20,7 +21,7 @@ impl Start {
         if self.arrange.all_apps.is_some() {
             return self.all_apps_key(key);
         }
-        if let Some(outcome) = self.edit_key(key, modifiers) {
+        if let Some(outcome) = self.account_key(key).or_else(|| self.edit_key(key, modifiers)) {
             return outcome;
         }
         if self.arrange.folder.is_some() {
@@ -212,6 +213,7 @@ impl Start {
             order.push(Target::ChipMore);
         }
         order.extend(self.drawn_tiles().into_iter().map(Target::Tile));
+        order.push(Target::Account);
         if self.page_count() > 1 {
             order.extend((0..self.page_count()).map(Target::PageDot));
         }
@@ -233,6 +235,7 @@ impl Start {
             }
         };
         self.focus = next.map(|index| order[index]);
+        self.focus_arrived(self.focus);
         self.motion.page_changed_in_place();
         StartOutcome::redraw(true)
     }

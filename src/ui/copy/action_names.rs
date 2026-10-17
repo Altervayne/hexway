@@ -33,6 +33,7 @@ const fn asked(action: QuickAction, name: TextKey, question: TextKey) -> QuickAc
 pub const QUICK_ACTIONS: &[QuickActionCopy] = &[
     named(QuickAction::OpenHexwaySettings, HEXWAY_SETTINGS),
     named(QuickAction::Lock, TextKey::new("action.lock")),
+    named(QuickAction::SwitchUser, TextKey::new("action.switch_user")),
     named(
         QuickAction::ShowDesktop,
         TextKey::new("action.show_desktop"),

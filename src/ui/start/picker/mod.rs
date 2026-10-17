@@ -11,6 +11,7 @@
 pub(super) use draw::PICKER_KEY;
 
 // Submodules.
+mod account_subject;
 mod applying;
 mod controls;
 mod crop;
@@ -19,6 +20,7 @@ mod image_tab;
 mod input;
 mod subject;
 mod tabs;
+mod zoom_row;
 
 pub(super) use subject::PickerSubject;
 pub(in crate::ui) use crop::{CropDrag, STAGE_HEIGHT, STAGE_WIDTH, box_frame, dragged_focus, letterbox, zoom_at};
@@ -184,6 +186,7 @@ impl Start {
             } => self.picker_tile_at(*index, *folder_index),
             PickerSubject::App { target, name } => Some(self.app_tile(target, name)),
             PickerSubject::Hive { name, look, .. } => Some(Start::hive_tile(name, look)),
+            PickerSubject::Account { look, .. } => Some(Start::hive_tile("", look)),
         }
     }
 
@@ -246,6 +249,7 @@ impl Start {
                 look.icon = Some(TileIcon::Image(name));
                 if !had_picture {
                     look.mode = match size {
+                        _ if self.picking_for_account() => IconMode::Fill,
                         TileSize::Wide | TileSize::Large => IconMode::Fill,
                         _ => IconMode::Icon,
                     };

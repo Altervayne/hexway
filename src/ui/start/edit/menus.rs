@@ -39,6 +39,15 @@ pub(in crate::ui::start) enum MenuAction {
     LockLayout(bool),
     /// Hand the application this action as it is.
     Request(StartAction),
+    /// One of the account menu's rows.
+    Account(super::super::account::AccountRow),
+    /// An action that ends the session: it asks first, armed after the
+    /// double-click time when a click opened it.
+    ConfirmQuick {
+        action: crate::ui::widget::QuickAction,
+        verb: String,
+        question: String,
+    },
 }
 
 /// One row: its label and glyph, what it does (`None`: shown, but off), a
@@ -84,6 +93,16 @@ pub(in crate::ui::start) struct ContextMenu {
     /// Where it opened, in Start's DIPs.
     pub(in crate::ui::start) anchor: LogicalPoint,
     pub(in crate::ui::start) selected: Option<usize>,
+    /// The account's menu, and whether the keyboard opened it; `None` for
+    /// any other.
+    pub(in crate::ui::start) account: Option<bool>,
+}
+
+impl ContextMenu {
+    /// Whether it is the account's menu, which opens upward above the footer.
+    pub(in crate::ui::start) fn is_account(&self) -> bool {
+        self.account.is_some()
+    }
 }
 
 impl Start {
@@ -98,6 +117,7 @@ impl Start {
             rows,
             anchor,
             selected: None,
+            account: None,
         });
         self.motion.menu_changed();
         StartOutcome::redraw(true)
@@ -110,6 +130,7 @@ impl Start {
         anchor: LogicalPoint,
     ) -> StartOutcome {
         let rows = match target {
+            Some(Target::Account) => return self.open_account_menu(false),
             Some(Target::Tile(index)) => self.tile_rows(index),
             Some(Target::FolderItem(inner)) => self.folder_item_rows(inner),
             Some(Target::AppRow(index)) => match self.apps.apps.get(index) {
@@ -157,24 +178,27 @@ impl Start {
         let Some(action) = menu.rows.get(row).and_then(|row| row.action.clone()) else {
             return StartOutcome::unchanged();
         };
-        if let MenuAction::ConfirmEdit {
-            edit,
-            verb,
-            question,
-        } = action
-        {
+        let asks = match &action {
+            MenuAction::ConfirmEdit { edit, verb, question } => {
+                Some((ConfirmAction::Edit(edit.clone()), verb.clone(), question.clone()))
+            }
+            MenuAction::ConfirmQuick { action, verb, question } => {
+                Some((ConfirmAction::Quick(*action), verb.clone(), question.clone()))
+            }
+            _ => None,
+        };
+        if let Some((asked, verb, question)) = asks {
             if matches!(&self.confirm, Some(confirm) if confirm.place == ConfirmPlace::Context(row))
             {
                 return self.accept_confirm(began);
             }
-            let enter_down = self.enter_down;
-            self.confirm = Some(Confirm::open(
-                ConfirmAction::Edit(edit),
-                &verb,
-                &question,
-                ConfirmPlace::Context(row),
-                enter_down,
-            ));
+            let place = ConfirmPlace::Context(row);
+            self.confirm = Some(match asked {
+                ConfirmAction::Quick(_) if !self.enter_down => {
+                    Confirm::open_under_pointer(asked, &verb, &question, place, self.double_click)
+                }
+                _ => Confirm::open(asked, &verb, &question, place, self.enter_down),
+            });
             self.motion.menu_repaint();
             return StartOutcome {
                 redraw: true,
@@ -208,8 +232,9 @@ impl Start {
                 self.arrange.layout_locked = locked;
                 StartOutcome::action(StartAction::LockLayout(locked))
             }
-            MenuAction::ConfirmEdit { .. } => StartOutcome::unchanged(),
+            MenuAction::ConfirmEdit { .. } | MenuAction::ConfirmQuick { .. } => StartOutcome::unchanged(),
             MenuAction::Request(action) => StartOutcome::action(action),
+            MenuAction::Account(account_row) => self.activate_account_row(account_row),
         }
     }
 
@@ -217,6 +242,9 @@ impl Start {
     /// else does nothing.
     pub(in crate::ui::start) fn menu_key(&mut self, key: super::super::StartKey) -> StartOutcome {
         use super::super::StartKey;
+        if key == StartKey::Enter && self.menu_enter_held {
+            return StartOutcome::unchanged();
+        }
         let Some(menu) = self.arrange.menu.as_mut() else {
             return StartOutcome::unchanged();
         };

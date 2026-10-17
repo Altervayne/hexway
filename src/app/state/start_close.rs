@@ -12,6 +12,7 @@ use super::hive_rebuild_ask::AskEnd;
 use super::timers::{START_CLOSE_TIMER, START_DEADLINE_TIMER};
 use crate::platform::{WindowHandle, forget_hotkey_chord};
 use crate::render::{Easing, MotionScale, Presence, Timing};
+use crate::ui::StartAction;
 
 /// The close motion.
 const CLOSE_TIMING: Timing = Timing::new(120, Easing::Accelerate);
@@ -56,7 +57,7 @@ impl AppState {
         if self.runs.dialog_open.get() {
             return;
         }
-        let edits = self.start.start.on_hide();
+        let kept = self.start.start.on_hide();
         forget_hotkey_chord();
         self.host.handle().stop_timer(START_CLOSE_TIMER);
         self.host.handle().stop_timer(START_DEADLINE_TIMER);
@@ -85,8 +86,12 @@ impl AppState {
         self.sync_drag_window();
         self.trim_icons();
         self.refresh_window_lists();
-        for edit in edits {
-            self.commit_layout_edit(edit);
+        for action in kept {
+            match action {
+                StartAction::Edit(edit) => self.commit_layout_edit(edit),
+                StartAction::AccountName(alias) => self.set_account_name(alias),
+                _ => {}
+            }
         }
         self.rebuild_ask_ended(AskEnd::Dismissed);
     }

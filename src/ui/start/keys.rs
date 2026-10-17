@@ -97,6 +97,7 @@ impl Start {
             return StartOutcome::unchanged();
         }
         self.enter_down = false;
+        self.menu_enter_held = false;
         let was_waiting = self.confirm.as_mut().is_some_and(Confirm::enter_released);
         if !was_waiting {
             return StartOutcome::unchanged();
@@ -109,18 +110,6 @@ impl Start {
         }
     }
 
-    /// Insert pasted text into the query, or the name field.
-    pub fn paste(&mut self, text: &str) -> StartOutcome {
-        if let Some(field) = self.arrange.name.as_mut() {
-            let changed = field.text.insert(text);
-            self.motion.menu_repaint();
-            return StartOutcome::redraw(changed);
-        }
-        self.close_transients();
-        let changed = self.query.insert(text);
-        self.after_query_edit(changed)
-    }
-
     /// Esc: the top transient goes, else Start closes.
     fn escape(&mut self, now: Instant) -> StartOutcome {
         if self.arrange.drag.is_some() {
@@ -131,8 +120,8 @@ impl Start {
                 deadline: self.deadline(),
             };
         }
-        if self.close_menu() {
-            return StartOutcome::redraw(true);
+        if let Some(outcome) = self.escape_menu() {
+            return outcome;
         }
         if self.confirm.take().is_some() {
             self.motion.menu_repaint();
@@ -143,6 +132,7 @@ impl Start {
         }
         if self.power_menu_open {
             self.power_menu_open = false;
+            self.focus = Some(Target::Power);
             self.motion.menu_changed();
             return StartOutcome::redraw(true);
         }
@@ -159,7 +149,7 @@ impl Start {
         StartOutcome::action(StartAction::Close)
     }
 
-    fn close_transients(&mut self) {
+    pub(super) fn close_transients(&mut self) {
         if self.power_menu_open || self.confirm.is_some() {
             self.power_menu_open = false;
             self.confirm = None;

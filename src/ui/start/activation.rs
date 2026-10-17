@@ -1,7 +1,8 @@
 //! What activating something in Start does: a result line (copy an answer,
 //! open an app, run an action), a control (a tile, a chip, a page dot, the
-//! gear, the power button), the power menu's rows, and the inline confirm an
-//! action that cannot be undone asks first, which runs only once it has armed.
+//! account, the gear, the power button), and the inline confirm an action
+//! that cannot be undone asks first, which runs only once it has armed. The
+//! power menu's rows are `power_menu`'s.
 
 // -- Std Imports --
 use std::time::Instant;
@@ -10,9 +11,8 @@ use std::time::Instant;
 use super::catalog::{EntryRun, ResultLine};
 use super::commands::AskAnswer;
 use super::confirm::{Confirm, ConfirmAction, ConfirmPlace};
-use super::{Start, StartAction, StartKey, StartOutcome, StartRun, Target};
+use super::{Start, StartAction, StartOutcome, StartRun, Target};
 use crate::config::StartItem;
-use crate::locale::TextKey;
 use crate::ui::widget::QuickAction;
 
 impl Start {
@@ -43,14 +43,13 @@ impl Start {
                             return self.accept_confirm(began);
                         }
                     }
-                    let enter_down = self.enter_down;
-                    self.confirm = Some(Confirm::open(
-                        ConfirmAction::Quick(*action),
-                        &entry.title,
-                        question,
-                        place,
-                        enter_down,
-                    ));
+                    // A click's confirm arms past a double-click, so the
+                    // click's second half never lands on it.
+                    let action = ConfirmAction::Quick(*action);
+                    self.confirm = Some(match self.enter_down {
+                        true => Confirm::open(action, &entry.title, question, place, true),
+                        false => Confirm::open_under_pointer(action, &entry.title, question, place, self.double_click),
+                    });
                     self.scroll_selection_into_view();
                     return StartOutcome {
                         redraw: true,
@@ -80,68 +79,6 @@ impl Start {
                 })
             }
             _ => StartOutcome::unchanged(),
-        }
-    }
-
-    // ================================
-    //  The power menu and its confirm.
-    // ================================
-
-    pub(super) fn transient_key(&mut self, key: StartKey, _shift: bool) -> StartOutcome {
-        if self.confirm.is_some() {
-            return match key {
-                StartKey::Enter => self.accept_confirm(Instant::now()),
-                _ => StartOutcome::unchanged(),
-            };
-        }
-        let rows = POWER_ROWS.len();
-        let current = match self.focus {
-            Some(Target::MenuRow(row)) => Some(row),
-            _ => None,
-        };
-        let next = match key {
-            StartKey::Up => Some(current.map_or(rows - 1, |row| row.saturating_sub(1))),
-            StartKey::Down => Some(current.map_or(0, |row| (row + 1).min(rows - 1))),
-            StartKey::Enter => {
-                return current.map_or(StartOutcome::unchanged(), |row| self.choose_power_row(row));
-            }
-            _ => None,
-        };
-        match next {
-            Some(row) => {
-                let changed = current != Some(row);
-                self.focus = Some(Target::MenuRow(row));
-                self.motion.menu_repaint();
-                StartOutcome::redraw(changed)
-            }
-            None => StartOutcome::unchanged(),
-        }
-    }
-
-    /// Open the power menu, or close it.
-    pub(super) fn toggle_power_menu(&mut self) -> StartOutcome {
-        self.power_menu_open = !self.power_menu_open;
-        self.confirm = None;
-        self.motion.menu_changed();
-        StartOutcome::redraw(true)
-    }
-
-    /// A power row was chosen: it expands into its confirm.
-    pub(super) fn choose_power_row(&mut self, row: usize) -> StartOutcome {
-        let (verb, action, question) = POWER_ROWS[row];
-        self.focus = Some(Target::MenuRow(row));
-        self.confirm = Some(Confirm::open(
-            ConfirmAction::Quick(action),
-            self.text(verb),
-            self.text(question),
-            ConfirmPlace::Menu(row),
-            self.enter_down,
-        ));
-        self.motion.menu_repaint();
-        StartOutcome {
-            redraw: true,
-            action: StartAction::None,
-            deadline: self.deadline(),
         }
     }
 
@@ -178,8 +115,11 @@ impl Start {
                 QuickAction::OpenHexwaySettings,
             ))),
             Target::Power => self.toggle_power_menu(),
-            Target::MenuRow(row) if row < POWER_ROWS.len() => self.choose_power_row(row),
-            Target::MenuRow(_) => StartOutcome::unchanged(),
+            Target::MenuRow(row) => self.choose_power_row(row, true),
+            // The footer's avatar is the picker's live preview, not a control.
+            Target::Account if self.picker.open.is_some() => StartOutcome::unchanged(),
+            Target::Account if self.enter_down => self.open_account_menu(true),
+            Target::Account => self.toggle_account_menu(),
             Target::ConfirmYes => self.accept_confirm(began),
             Target::AskRun => self.answer_ask(AskAnswer::RunOnce, began),
             Target::AskTrust => self.answer_ask(AskAnswer::Trust, began),
@@ -197,22 +137,3 @@ impl Start {
         }
     }
 }
-
-/// The power menu: each row's verb, action, and confirm question.
-pub(super) const POWER_ROWS: [(TextKey, QuickAction, TextKey); 3] = [
-    (
-        TextKey::new("action.sign_out"),
-        QuickAction::SignOut,
-        TextKey::new("action.sign_out_question"),
-    ),
-    (
-        TextKey::new("action.restart"),
-        QuickAction::Restart,
-        TextKey::new("action.restart_question"),
-    ),
-    (
-        TextKey::new("action.shut_down"),
-        QuickAction::ShutDown,
-        TextKey::new("action.shut_down_question"),
-    ),
-];

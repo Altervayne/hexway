@@ -16,6 +16,8 @@ pub(super) enum Target {
     /// Edit mode's "+ Add" tile at the end of the page.
     AddTile,
     PageDot(usize),
+    /// The person in the footer: the avatar and the name, one control.
+    Account,
     Gear,
     Power,
     MenuRow(usize),

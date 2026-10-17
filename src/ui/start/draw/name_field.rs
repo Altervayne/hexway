@@ -1,8 +1,10 @@
 //! The name field a rename types into: a control-coloured box with an accent
 //! frame and a heavier accent line at its foot, the text with its selection
-//! or its caret. On a tile it sits over the tile's lower edge, at least 136
-//! wide and kept inside Start; on the open folder it takes the panel's title;
-//! the page's name field sits in edit mode's toolbar.
+//! or its caret, scrolled so the caret stays in view, and the account's
+//! placeholder while it is empty. On a tile it sits over the tile's lower
+//! edge, at least 136 wide and kept inside Start; on the open folder it takes
+//! the panel's title; the page's name field sits in edit mode's toolbar; the
+//! account's sits over the footer's name.
 
 // -- Crate Imports --
 use crate::config::StartItem;
@@ -10,6 +12,7 @@ use crate::render::theme::Palette;
 use crate::render::{
     Error as RenderError, Fill, LogicalRect, RenderContext, TextAlignment, TextStyle,
 };
+use crate::ui::start::account::account_words::NAME_PLACEHOLDER;
 use crate::ui::start::edit::NameSubject;
 use crate::ui::start::{Start, Target};
 
@@ -21,6 +24,9 @@ impl Start {
     /// Where the name field of a tile or folder rename sits, in Start's DIPs.
     pub(in crate::ui::start) fn name_field_rect(&self) -> Option<LogicalRect> {
         let field = self.arrange.name.as_ref()?;
+        if let NameSubject::Account { .. } = field.subject {
+            return Some(self.account_field_rect());
+        }
         let NameSubject::Item(address) = &field.subject else {
             return None;
         };
@@ -103,31 +109,38 @@ impl Start {
             ..bounds
         };
         let middle = (bounds.top + bounds.bottom) / 2.0;
-        if field.text.all_selected() {
-            let width = context
-                .measure_text(text, TextStyle::Body)
-                .width
-                .min(text_box.width());
-            let selection = LogicalRect {
-                left: text_box.left,
-                top: middle - 9.0,
-                right: text_box.left + width,
-                bottom: middle + 9.0,
-            };
-            context.fill_rect(selection, palette.text_selection)?;
+        if text.is_empty() && self.editing_account_name() {
+            let words = self.text(NAME_PLACEHOLDER);
+            context.draw_text(words, TextStyle::Body, text_box, palette.text_tertiary, TextAlignment::Leading)?;
         }
-        context.draw_text(
-            text,
-            TextStyle::Body,
-            text_box,
-            palette.text_primary,
-            TextAlignment::Leading,
-        )?;
+        // The text slides left so the caret stays in view; a selection shows
+        // its start.
+        let width = context.measure_text(text, TextStyle::Body).width;
+        let before = context.measure_text(field.text.before_caret(), TextStyle::Body).width;
+        let room = text_box.width() - 3.0;
+        let shift = match field.text.all_selected() {
+            true => 0.0,
+            false => (before - room).max(0.0),
+        };
+        let drawn = LogicalRect {
+            left: text_box.left - shift,
+            right: text_box.left - shift + width.max(room) + 1.0,
+            ..text_box
+        };
+        context.with_clip(text_box, |context| {
+            if field.text.all_selected() {
+                let selection = LogicalRect {
+                    left: text_box.left,
+                    top: middle - 9.0,
+                    right: text_box.left + width.min(text_box.width()),
+                    bottom: middle + 9.0,
+                };
+                context.fill_rect(selection, palette.text_selection)?;
+            }
+            context.draw_text(text, TextStyle::Body, drawn, palette.text_primary, TextAlignment::Leading)
+        })?;
         if !field.text.all_selected() {
-            let before = context
-                .measure_text(field.text.before_caret(), TextStyle::Body)
-                .width;
-            let x = (text_box.left + before + 1.0).min(text_box.right);
+            let x = (text_box.left + before - shift + 1.0).min(text_box.right);
             let caret = LogicalRect {
                 left: x,
                 top: middle - 8.0,

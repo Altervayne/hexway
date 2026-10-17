@@ -34,7 +34,7 @@ impl SettingsView {
             },
             StartKeyEvent::Character(character) if self.focus == Some(Target::Search) => {
                 self.begin_field(None);
-                self.edit_field(|edit| edit.insert(&character.to_string()))
+                self.type_into_field(character)
             }
             StartKeyEvent::Released(StartKey::Enter) => match self.confirm.as_mut() {
                 Some((_, arming)) => SettingsOutcome::redraw(arming.enter_released()),
@@ -57,7 +57,7 @@ impl SettingsView {
         let searching = self.field.as_ref().is_some_and(|field| field.row.is_none());
         Some(match event {
             StartKeyEvent::Character(character) => {
-                self.edit_field(|edit| edit.insert(&character.to_string()))
+                self.type_into_field(character)
             }
             // Alt with an arrow is Back or Forward, which apply the field first.
             StartKeyEvent::Pressed { modifiers, .. } if modifiers.alt => return None,

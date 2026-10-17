@@ -1,4 +1,5 @@
-//! Whom the picker picks for: a tile, or an app wherever Hexway shows it. A
+//! Whom the picker picks for: a tile, an app wherever Hexway shows it, a
+//! hive, or the person's picture in Start's footer (`account_subject`). A
 //! tile that opens an app or a program can pick for that app everywhere in
 //! place of itself; the app's choice is one edit of Start's history, as a
 //! tile's is, its Reset brings the app's own icon back, and a picture there
@@ -29,6 +30,8 @@ pub(in crate::ui::start) enum PickerSubject {
         name: String,
         look: TileAppearance,
     },
+    /// The picture Start shows for the person, and the look it shows now.
+    Account { look: TileAppearance },
 }
 
 impl Start {
@@ -91,7 +94,7 @@ impl Start {
         match &self.picker.open.as_ref()?.subject {
             PickerSubject::App { target, .. } => Some(target.clone()),
             PickerSubject::Tile { .. } => target_of(self.picker_tile()?.target.as_ref()),
-            PickerSubject::Hive { .. } => None,
+            PickerSubject::Hive { .. } | PickerSubject::Account { .. } => None,
         }
     }
 

@@ -104,6 +104,14 @@ pub enum Edit {
     /// The apps that keep the Windows key, as the key's text (`none` or the
     /// comma-separated list).
     LeaveWinKeyTo(String),
+    /// The name Start shows for the person, as `normalize_alias` makes it;
+    /// empty takes the key out.
+    AccountAlias(String),
+    /// The picture Start shows for the person, and where its crop centres
+    /// and how far it zooms, in percent.
+    AccountPicture(TileIcon),
+    AccountPictureFocus((u16, u16)),
+    AccountPictureZoom(u16),
 }
 
 impl Edit {
@@ -166,6 +174,10 @@ impl Edit {
             Edit::QuietHotkey(_) => SettingKey::QuietHotkey,
             Edit::TrayHotkey(_) => SettingKey::TrayHotkey,
             Edit::LeaveWinKeyTo(_) => SettingKey::LeaveWinKeyTo,
+            Edit::AccountAlias(_) => SettingKey::AccountAlias,
+            Edit::AccountPicture(_) => SettingKey::AccountPicture,
+            Edit::AccountPictureFocus(_) => SettingKey::AccountPictureFocus,
+            Edit::AccountPictureZoom(_) => SettingKey::AccountPictureZoom,
             Edit::MediaTitles(_) => SettingKey::MediaTitles,
             Edit::MediaLinger(_) => SettingKey::MediaLinger,
             Edit::MediaHidden(_) => SettingKey::MediaHidden,
@@ -173,12 +185,16 @@ impl Edit {
     }
 
     /// The edit as the store operation that makes it: an empty world clock
-    /// zone or name removes its key rather than writing it blank.
+    /// zone or name, or alias, removes its key rather than writing it blank.
     pub fn operation(&self) -> StoreOperation {
         let key = self.key();
         let (section, name) = (key.section().to_owned(), key.name().to_owned());
         match self {
-            Edit::WorldZone { zone: text, .. } | Edit::WorldLabel { label: text, .. } if text.trim().is_empty() => {
+            Edit::WorldZone { zone: text, .. }
+            | Edit::WorldLabel { label: text, .. }
+            | Edit::AccountAlias(text)
+                if text.trim().is_empty() =>
+            {
                 StoreOperation::RemoveKey { section, key: name }
             }
             _ => StoreOperation::SetKey {
@@ -217,11 +233,11 @@ impl Edit {
             Edit::HotkeyScreen(screen) => screen.token().to_owned(),
             Edit::WindowScope(scope) => scope.token().to_owned(),
             Edit::StartButton(mode) => mode.token().to_owned(),
-            Edit::StartButtonIcon(icon) => icon_text(icon),
-            Edit::StartButtonFocus((across, down)) => {
+            Edit::StartButtonIcon(icon) | Edit::AccountPicture(icon) => icon_text(icon),
+            Edit::StartButtonFocus((across, down)) | Edit::AccountPictureFocus((across, down)) => {
                 format!("{}, {}", fraction_text(*across), fraction_text(*down))
             }
-            Edit::StartButtonZoom(zoom) => fraction_text(*zoom),
+            Edit::StartButtonZoom(zoom) | Edit::AccountPictureZoom(zoom) => fraction_text(*zoom),
             Edit::Surfaces(surfaces) => surfaces.canonical_text(),
             Edit::Text(text) => text.canonical_text(),
             Edit::ObjectColors(colours) => object_colours_text(colours),
@@ -232,7 +248,8 @@ impl Edit {
             Edit::CalendarFile { path: text, .. }
             | Edit::WorldZone { zone: text, .. }
             | Edit::WorldLabel { label: text, .. }
-            | Edit::LeaveWinKeyTo(text) => text.clone(),
+            | Edit::LeaveWinKeyTo(text)
+            | Edit::AccountAlias(text) => text.clone(),
             Edit::LockLayout(on)
             | Edit::ShowPins(on)
             | Edit::Previews(on)

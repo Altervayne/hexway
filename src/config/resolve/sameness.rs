@@ -33,6 +33,7 @@ impl EffectiveSettings {
             quiet,
             tray,
             keys,
+            account,
             motion,
             language,
             locked_keys: _,
@@ -60,6 +61,7 @@ impl EffectiveSettings {
             && *quiet == other.quiet
             && *tray == other.tray
             && *keys == other.keys
+            && *account == other.account
             && *motion == other.motion
             && *language == other.language
     }

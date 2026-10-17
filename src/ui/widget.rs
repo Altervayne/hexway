@@ -111,6 +111,14 @@ pub enum QuickAction {
     ReplaceTaskbar,
     /// The Windows taskbar back at once, while Hexway holds its place.
     BringBackTaskbar,
+    /// Windows' sign-in screen with the account tiles; the session and its
+    /// apps keep running.
+    SwitchUser,
+    /// Sleep and hibernate: nothing is lost, so neither asks first.
+    Sleep,
+    Hibernate,
+    /// Windows Settings at the account's own page.
+    AccountSettings,
 }
 
 // ##########

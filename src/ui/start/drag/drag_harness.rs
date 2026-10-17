@@ -50,7 +50,7 @@ impl Harness {
     pub(in crate::ui::start) fn new(text: &str, editing: bool) -> Harness {
         let store = store_from_text(text);
         let layout = resolve_start_layout(store.start(), &[]);
-        let mut start = Start::new("person".to_owned(), crate::locale::Catalog::english());
+        let mut start = Start::new(crate::locale::Catalog::english());
         start.prepare_open(
             StartContent {
                 catalog: crate::locale::Catalog::english(),
@@ -62,6 +62,7 @@ impl Harness {
                 commands: Default::default(),
                 windows: Vec::new(),
                 answer_sources: crate::ui::start::answers::utc_sources(),
+                account: Default::default(),
             },
             StartPlacement {
                 size: START_SIZE,

@@ -1,9 +1,11 @@
 //! The picker's Glyphs tab (Hexway's glyphs, Letters, and the plate colours)
-//! and its Recent tab (the pictures picked lately).
+//! and its Recent tab (the pictures picked lately). The account's has no
+//! plates, and its Letters come from the alias alone: with none they are off
+//! and say why, never spelling the Windows name.
 
 // -- Crate Imports --
 use super::PickerHit;
-use super::draw::{CELL, PITCH, rect};
+use super::draw::{CELL, PADDING, PANEL_WIDTH, PITCH, rect};
 use super::input::PLATES;
 use crate::config::{TileAppearance, TileIcon};
 use crate::render::theme::{Palette, object_colour};
@@ -12,6 +14,7 @@ use crate::render::{
 };
 use crate::ui::glyphs::glyph_tokens::GLYPH_TOKENS;
 use crate::ui::start::Start;
+use crate::ui::start::account::account_words::LETTERS_NEED_NAME;
 use crate::ui::start::start_menu_copy::{LETTERS, NO_PLATE, NOTHING_PICKED, PLATE};
 use crate::ui::start::tile_face::{PictureFit, picture_request};
 
@@ -47,6 +50,9 @@ impl Start {
         }
         let letters_top = top + 4.0 + 3.0 * PITCH;
         let letters = rect(left, letters_top, 96.0, 28.0);
+        if self.picking_for_account() {
+            return self.draw_account_letters(context, palette, letters);
+        }
         self.button(
             context,
             palette,
@@ -93,6 +99,25 @@ impl Start {
             context.fill_shape(&swatch, Fill::Solid(colour))?;
         }
         Ok(())
+    }
+
+    /// The account's Letters: the alias's, or off with its reason.
+    fn draw_account_letters(
+        &mut self,
+        context: &mut RenderContext<'_>,
+        palette: &Palette,
+        letters: crate::render::LogicalRect,
+    ) -> Result<(), RenderError> {
+        if self.alias_letters().is_some() {
+            return self.button(context, palette, letters, self.text(LETTERS), PickerHit::Letters);
+        }
+        let plate = Shape::RoundedRect { bounds: letters, radius: 6.0 };
+        context.fill_shape(&plate, Fill::Solid(palette.surface_raised))?;
+        context.outline_shape(&plate, palette.stroke_subtle)?;
+        context.draw_text(self.text(LETTERS), TextStyle::Caption, letters, palette.text_disabled, TextAlignment::Center)?;
+        let note = rect(letters.right + 12.0, letters.top, PANEL_WIDTH - PADDING * 2.0 - letters.width() - 12.0, letters.height());
+        let words = self.text(LETTERS_NEED_NAME);
+        context.draw_text(words, TextStyle::Caption, note, palette.text_tertiary, TextAlignment::Leading)
     }
 
     pub(super) fn draw_recent_tab(

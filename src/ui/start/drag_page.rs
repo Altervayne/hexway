@@ -8,13 +8,31 @@ use std::time::Instant;
 
 // -- Crate Imports --
 use super::drag::{DragEffect, DragFrame, DragSource, DragTarget, FolderFrame};
-use super::edit::{LiftedTile, Rendition};
 use super::folder_panel::FOLDER_BODY_TOP;
 use super::geometry::StartGeometry;
 use super::tiles::box_size;
 use super::{Start, Target};
 use crate::config::StartItem;
 use crate::render::LogicalRect;
+
+/// How a lifted tile shows in the drag window.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Rendition {
+    Full,
+    /// Over a merge target: drawn at half size, icon only, so the target's
+    /// ring and preview stay visible.
+    Merging,
+    /// Outside Start: dimmed.
+    Outside,
+}
+
+/// The lifted tile, for the drag window: where its box is in Start's DIPs and
+/// how it shows.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LiftedTile {
+    pub rect: LogicalRect,
+    pub rendition: Rendition,
+}
 
 impl Start {
     /// Fire the drag's dwells that came due by `now`.

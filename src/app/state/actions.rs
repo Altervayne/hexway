@@ -3,9 +3,7 @@
 
 // -- Crate Imports --
 use super::AppState;
-use crate::platform::{
-    LaunchRequest, LaunchWindow, SystemPanel, lock_workstation, open_system_panel, sign_out,
-};
+use crate::platform::{LaunchRequest, LaunchWindow, SystemPanel, open_system_panel};
 use super::settings_lifecycle::SettingsOpening;
 use crate::app::status::privacy_page;
 use crate::ui::{QuickAction, WidgetAction};
@@ -24,8 +22,8 @@ impl AppState {
     /// Perform one action. The single side-effect site: the bar's clicks (minus
     /// the Start toggle, handled at its click site) and Start's runs all route
     /// here. Every arm logs its failure, so a bad launch never panics the UI.
-    /// Launches go to the launcher worker; Lock and sign-out pump nothing and
-    /// run here; Hexway's own settings open in their window.
+    /// Launches go to the launcher worker; the session actions hide Start
+    /// first (`account_edits`); Hexway's own settings open in their window.
     pub(super) fn dispatch_action(&mut self, action: WidgetAction) {
         let quick = match action {
             WidgetAction::None
@@ -44,15 +42,13 @@ impl AppState {
             WidgetAction::RunQuickAction(quick) => quick,
         };
         match quick {
-            QuickAction::Lock => {
-                if let Err(error) = lock_workstation() {
-                    eprintln!("hexway: workstation lock failed: {error}");
-                }
-            }
-            QuickAction::SignOut => {
-                if let Err(error) = sign_out() {
-                    eprintln!("hexway: {error}");
-                }
+            QuickAction::Lock
+            | QuickAction::SignOut
+            | QuickAction::SwitchUser
+            | QuickAction::Sleep
+            | QuickAction::Hibernate => self.run_session_action(quick),
+            QuickAction::AccountSettings => {
+                self.request_launch("Windows account settings", LaunchRequest::open("ms-settings:yourinfo"));
             }
             QuickAction::OpenSettings => {
                 self.request_launch("Settings", LaunchRequest::open("ms-settings:"));

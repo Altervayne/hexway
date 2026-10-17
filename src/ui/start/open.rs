@@ -20,10 +20,13 @@ impl Start {
             commands,
             windows,
             answer_sources,
+            account,
         } = content;
         self.catalog = catalog;
         self.answer_sources = Some(answer_sources);
         self.windows = windows;
+        self.account.view = account;
+        self.account.tip = None;
         self.runs.commands = commands;
         self.runs.ask = None;
         self.picker.open = None;
@@ -47,6 +50,7 @@ impl Start {
         self.pressed = None;
         self.press_began = None;
         self.enter_down = false;
+        self.menu_enter_held = false;
         self.power_menu_open = false;
         self.confirm = None;
         self.closing = false;

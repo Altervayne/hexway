@@ -21,6 +21,13 @@ windows = { version = "0.62", features = [
     # -- Session actions --
     # `LockWorkStation` for the command hub's Lock quick action.
     "Win32_System_Shutdown",
+    # `WTSDisconnectSession` on the current session: Switch user, as Explorer
+    # does it, the session and its apps kept running.
+    "Win32_System_RemoteDesktop",
+    # -- The account --
+    # `GetUserNameExW`: the display name Windows keeps for the signed-in
+    # account, for Start's footer.
+    "Win32_Security_Authentication_Identity",
     # -- Settings watcher --
     # `FindFirstChangeNotificationW` and its next/close calls, so hand edits to
     # settings.ini and config.ini apply while Hexway runs.

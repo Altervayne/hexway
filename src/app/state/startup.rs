@@ -70,8 +70,7 @@ impl AppState {
             )?);
         }
 
-        let user_name = std::env::var("USERNAME").unwrap_or_default();
-        let start = StartInstance::new(&render_device, &monitors, user_name, language.catalog)?;
+        let start = StartInstance::new(&render_device, &monitors, language.catalog)?;
         let drag_window = DragWindow::new(&render_device, &monitors)?;
         let runs = Runs::new(&render_device, &monitors)?;
         let flyout = FlyoutInstance::new(&render_device, &monitors)?;
@@ -91,6 +90,7 @@ impl AppState {
             hotkey_retry: Default::default(),
             start_history: History::new(),
             record_ids: SystemIdSource::new(),
+            account: super::account::AccountSide::new(),
             apps: InstalledApps::default(),
             icons: IconState::default(),
             icons_prefetched: false,

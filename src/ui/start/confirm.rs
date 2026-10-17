@@ -2,8 +2,11 @@
 //! shut down): the choice expands in place into a question and two buttons.
 //! It arms 300 ms after it opens and, when an Enter opened it or went down
 //! before it armed, only once that Enter is up as well. Only an input that
-//! began after it armed accepts it, so a held Enter, its auto-repeat, or the
-//! second click of a double click cannot run it by accident.
+//! began after it armed accepts it, so a held Enter or its auto-repeat cannot
+//! run it by accident. A click opens Sign out's, Restart's and Shut down's
+//! with their button sliding under the pointer, so those arm only once
+//! Windows' double-click time and a frame have passed: the second click of a
+//! slow double click lands before then.
 
 // -- Std Imports --
 use std::time::{Duration, Instant};
@@ -14,6 +17,9 @@ use crate::ui::widget::QuickAction;
 
 /// How long a confirm waits before it can be accepted.
 const ARMING_DELAY: Duration = Duration::from_millis(300);
+/// A frame, added to the double-click time: a press that late is still the
+/// second half of a double click.
+const FRAME: Duration = Duration::from_millis(16);
 
 /// Where a confirm was opened from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -38,6 +44,8 @@ pub(super) enum ConfirmAction {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(in crate::ui) struct Arming {
     opened_at: Instant,
+    /// How long after opening it arms.
+    delay: Duration,
     /// An Enter that went down before it armed is still down.
     awaiting_enter_up: bool,
 }
@@ -47,13 +55,25 @@ impl Arming {
     pub(in crate::ui) fn begin(now: Instant, enter_down: bool) -> Arming {
         Arming {
             opened_at: now,
+            delay: ARMING_DELAY,
             awaiting_enter_up: enter_down,
+        }
+    }
+
+    /// Start arming at `now` for a confirm a click opened, under the pointer:
+    /// it arms once `double_click` and a frame have passed, and never sooner
+    /// than a keyboard's.
+    pub(in crate::ui) fn begin_under_pointer(now: Instant, double_click: Duration) -> Arming {
+        Arming {
+            opened_at: now,
+            delay: ARMING_DELAY.max(double_click + FRAME),
+            awaiting_enter_up: false,
         }
     }
 
     /// Whether an input that began at `began` can accept it.
     pub(in crate::ui) fn is_armed(&self, began: Instant) -> bool {
-        !self.awaiting_enter_up && began >= self.opened_at + ARMING_DELAY
+        !self.awaiting_enter_up && began >= self.opened_at + self.delay
     }
 
     /// Enter went down at `now`. Before it arms, that Enter has to come up
@@ -71,7 +91,7 @@ impl Arming {
 
     /// When it arms, while it has not yet.
     pub(in crate::ui) fn arms_at(&self) -> Option<Instant> {
-        let at = self.opened_at + ARMING_DELAY;
+        let at = self.opened_at + self.delay;
         (Instant::now() < at).then_some(at)
     }
 }
@@ -102,6 +122,20 @@ impl Confirm {
             question: question.to_owned(),
             place,
             arming: Arming::begin(Instant::now(), enter_down),
+        }
+    }
+
+    /// Open a confirm a click opened, under the pointer (`Arming::begin_under_pointer`).
+    pub(super) fn open_under_pointer(
+        action: ConfirmAction,
+        verb: &str,
+        question: &str,
+        place: ConfirmPlace,
+        double_click: Duration,
+    ) -> Confirm {
+        Confirm {
+            arming: Arming::begin_under_pointer(Instant::now(), double_click),
+            ..Confirm::open(action, verb, question, place, false)
         }
     }
 
@@ -155,6 +189,30 @@ mod tests {
         let now = Instant::now();
         assert!(!confirm.is_armed(now - ARMING_DELAY));
         assert!(confirm.is_armed(now + ARMING_DELAY));
+    }
+
+    #[test]
+    fn a_confirm_a_click_opened_arms_after_the_double_click_time_and_a_frame() {
+        let double_click = std::time::Duration::from_millis(500);
+        let confirm = Confirm::open_under_pointer(
+            ConfirmAction::Quick(QuickAction::SignOut),
+            "Sign out",
+            "Sign out?",
+            ConfirmPlace::Context(0),
+            double_click,
+        );
+        let now = Instant::now();
+        assert!(!confirm.is_armed(now + ARMING_DELAY));
+        assert!(!confirm.is_armed(now + std::time::Duration::from_millis(510)));
+        assert!(confirm.is_armed(now + std::time::Duration::from_millis(520)));
+        let quick = Confirm::open_under_pointer(
+            ConfirmAction::Quick(QuickAction::Restart),
+            "Restart",
+            "Restart?",
+            ConfirmPlace::Menu(0),
+            std::time::Duration::from_millis(100),
+        );
+        assert!(!quick.is_armed(now + std::time::Duration::from_millis(200)), "never sooner than 300 ms");
     }
 
     #[test]

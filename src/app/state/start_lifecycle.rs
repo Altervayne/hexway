@@ -9,7 +9,7 @@ use super::AppState;
 use super::start_frame::StartFrame;
 use super::timers::START_CLOSE_TIMER;
 use crate::config::DockEdge;
-use crate::platform::{PhysicalSize, ScreenRectangle, WindowHandle, forget_hotkey_chord};
+use crate::platform::{PhysicalSize, ScreenRectangle, WindowHandle, double_click_time, forget_hotkey_chord};
 use crate::render::{DpiScale, Easing, LogicalPoint, Presence, Timing};
 use crate::ui::{StartAnchor, StartPlacement, StartSeam};
 
@@ -116,7 +116,7 @@ impl AppState {
         }
         instance
             .start
-            .set_motion(self.motion_scale, self.caret_blink);
+            .set_motion(self.motion_scale, self.caret_blink, double_click_time());
         instance
             .start
             .set_history(self.start_history.can_undo(), self.start_history.can_redo());
@@ -191,6 +191,7 @@ impl AppState {
         }
         let paths = self.start.start.tile_paths();
         self.request_probe(paths);
+        self.check_account();
         self.request_wanted_icons();
         // No button shows as active while Start is in front.
         self.refresh_window_lists();

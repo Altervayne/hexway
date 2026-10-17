@@ -158,6 +158,9 @@ pub(in crate::ui) enum RowId {
     WinKeyStart,
     WinKeyShortcuts,
     LeaveWinKeyTo,
+    /// Start's mirror of the name and picture its footer shows.
+    AccountName,
+    AccountPicture,
     /// The Start button: Appearance's way to its page, how it looks, what it
     /// shows, its glyph, letters and picture, where a picture filling it
     /// sits, and the line under it.

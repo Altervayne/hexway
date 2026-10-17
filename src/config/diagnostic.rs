@@ -154,6 +154,14 @@ pub(super) enum DiagnosticKind {
         reason: AccentRefusal,
         used: String,
     },
+    /// A value of a section that is never echoed (the account's), named by
+    /// its key alone.
+    UnusablePrivateValue {
+        section: String,
+        key: String,
+        expected: &'static str,
+        used: &'static str,
+    },
     /// A surface or text seed the renderer draws held in its range.
     SeedClamped {
         section: String,
@@ -190,9 +198,22 @@ impl DiagnosticKind {
             | DiagnosticKind::RecordInConfigFile { .. }
             | DiagnosticKind::StartRecord { .. }
             | DiagnosticKind::AccentRefused { .. }
+            | DiagnosticKind::UnusablePrivateValue { .. }
             | DiagnosticKind::SeedClamped { .. } => false,
         }
     }
+}
+
+/// Whether one of `diagnostics` set the section `name` aside.
+pub(super) fn sets_section_aside(diagnostics: &[Diagnostic], name: &str) -> bool {
+    diagnostics.iter().any(|diagnostic| match &diagnostic.kind {
+        DiagnosticKind::UndecodableLine { consequence, .. }
+        | DiagnosticKind::MissingAssignment { consequence }
+        | DiagnosticKind::MissingKey { consequence } => {
+            matches!(consequence, Consequence::EnclosingSection { name: set_aside, .. } if set_aside.eq_ignore_ascii_case(name))
+        }
+        _ => false,
+    })
 }
 
 /// The lines a loader prints for one file: sorted by line number (stable, so

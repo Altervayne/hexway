@@ -105,7 +105,7 @@ impl SettingsStore {
     ) -> SettingsStore {
         let text = DecodedText { encoding, lines };
         let document = parse(&text, diagnostics);
-        let mut look = read_view(&document, diagnostics);
+        let mut look = read_view(&document, source, diagnostics);
         look.user_presets = read_user_presets(&document, diagnostics);
         let start = read_start_records(&document, diagnostics);
         let pins = read_pins(&document, diagnostics);

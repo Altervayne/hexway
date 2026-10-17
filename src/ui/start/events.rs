@@ -189,6 +189,32 @@ pub enum StartAction {
         what: Creation,
         page: Option<usize>,
     },
+    /// Show this alias, as `normalize_alias` makes it, or the Windows name
+    /// with `None`: one step of Start's history.
+    AccountName(Option<String>),
+    /// Show this picture of the person's own, or the Windows account
+    /// picture with `None`: one step of Start's history. A pick in the
+    /// account's picker (`picked`) says nothing in the footer while it is
+    /// open; the menu's "Use my Windows picture" says so.
+    AccountPicture {
+        picture: Option<crate::config::AccountPicture>,
+        picked: bool,
+    },
+    /// The account's picker opened, walks its own picks, or closed.
+    AccountPicker(AccountPickerEvent),
+}
+
+/// What happened in the account's picker that its steps follow.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AccountPickerEvent {
+    Opened,
+    /// Ctrl+Z and Ctrl+Y: they walk the picker's own picks, nothing else.
+    Undo,
+    Redo,
+    /// Done: its picks stay.
+    Kept,
+    /// Esc: its picks go from the history, as if never made.
+    Cancelled,
 }
 
 /// What the Open dialog picks for a tile or a chip.

@@ -130,3 +130,16 @@ fn more_sections_than_any_setup_holds_is_refused() {
         Some(ImportRefusal::TooMany(RECORD_LIMITS.len(), SECTION_LIMIT))
     );
 }
+
+#[test]
+fn an_account_in_a_setup_file_is_left_out_and_never_removed() {
+    let mine = store_from_text("[account]\nalias = Mine\npicture = glyph:bolt\n[look]\nform = islands\n");
+    let body = "[look]\nform = docked\n[account]\nalias = Theirs\npicture = glyph:lock\npicture_zoom = 2\n";
+    let plan = planned(&mine, body).expect("a plan");
+    let lines = written(&plan);
+    assert!(!lines.to_ascii_lowercase().contains("account"), "{lines}");
+    assert!(!lines.contains("Theirs"), "{lines}");
+    assert!(plan.left_out.contains(&LeftOut::NotCarried(3)), "{:?}", plan.left_out);
+    let without = planned(&mine, "[look]\nform = docked\n").expect("a plan");
+    assert!(!written(&without).to_ascii_lowercase().contains("account"));
+}

@@ -11,7 +11,7 @@
 // -- Crate Imports --
 use super::import_chords::{ChordHolder, ChordScreen, HeldChord};
 use super::import_records::plan_records;
-use super::{BUNDLE_CAP, BUNDLE_SCHEMA, BundlePart, RECORD_LIMITS, SECTION_LIMIT, key_part};
+use super::{BUNDLE_CAP, BUNDLE_SCHEMA, BundlePart, RECORD_LIMITS, SECTION_LIMIT, STAYS_LOCAL, key_part};
 use crate::config::decode::decode;
 use crate::config::ini::{IniDocument, parse};
 use crate::config::look::SettingKey;
@@ -244,14 +244,18 @@ fn singleton_operations(
     plan: &mut ImportPlan,
 ) {
     for key in SettingKey::ALL {
-        let Some(part) = key_part(key).filter(|part| parts.contains(part)) else {
-            continue;
-        };
         let value = document
             .section(key.section())
             .and_then(|section| section.entry(key.name()))
             .map(|entry| entry.value.trim().to_owned())
             .filter(|value| !value.is_empty());
+        let Some(part) = key_part(key).filter(|part| parts.contains(part)) else {
+            // A key that stays on this PC is counted as left out, never named.
+            if STAYS_LOCAL.contains(&key) && value.is_some() {
+                plan.leave_out(LeftOut::NotCarried, 1);
+            }
+            continue;
+        };
         let section = key.section().to_owned();
         let name = key.name().to_owned();
         let value = match (part, value) {

@@ -1,12 +1,20 @@
 //! A step found by its id on either side of the history, or its id by its
 //! serial: a step on trial is walked back alone, even when changes were made
-//! after it, and is known again after an undo and a redo.
+//! after it, and is known again after an undo and a redo. What could be
+//! redone can also be forgotten.
 
 // -- Crate Imports --
 use super::super::step_label::StepLabel;
 use super::{History, Step};
 
 impl<Label: StepLabel> History<Label> {
+    /// Forget every step that could be redone: steps taken back to be
+    /// dropped, not walked forward again.
+    pub fn forget_redo(&mut self) {
+        self.redo.clear();
+        self.redo_ids.clear();
+    }
+
     /// The id of the step numbered `serial`, while it can still be undone.
     pub fn id_of(&self, serial: u64) -> Option<u64> {
         let index = self.serials.iter().position(|held| *held == serial)?;

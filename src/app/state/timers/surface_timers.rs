@@ -1,7 +1,8 @@
 //! The host timers of the hover card and the tray's own surfaces: the
 //! card's rest and stay, then its window hiding once its fade has run; a
 //! tray icon's blink, the rest over the chevron while a tray icon is
-//! dragged, and Hexway's own balloon banners running out. They route
+//! dragged, and Hexway's own balloon banners running out; and the wait for
+//! the account's name. They route
 //! through one tick of the app-wide table.
 
 // -- Std Imports --
@@ -21,6 +22,10 @@ pub(in crate::app::state) const TRAY_DRAG_REST_TIMER: TimerId = TimerId(38);
 pub(in crate::app::state) const TRAY_DRAG_REST: Duration = Duration::from_millis(500);
 /// The one-shot end of the oldest balloon banner's time.
 pub(in crate::app::state) const BALLOON_TIMER: TimerId = TimerId(39);
+/// The one-shot end of the wait for the account's name: the user name shows
+/// until the name arrives.
+pub(in crate::app::state) const ACCOUNT_NAME_TIMER: TimerId = TimerId(45);
+pub(in crate::app::state) const ACCOUNT_NAME_WAIT: Duration = Duration::from_secs(2);
 
 /// The work one of these timers asks for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -32,6 +37,8 @@ pub(in crate::app::state) enum SurfaceTick {
     CardFaded,
     TrayDragRest,
     Balloon,
+    /// The account's name did not come in time.
+    AccountName,
 }
 
 /// The work `timer` asks for, when it is one of these.
@@ -42,6 +49,7 @@ pub(in crate::app::state) fn surface_tick(timer: TimerId) -> Option<SurfaceTick>
         CARD_FADED_TIMER => Some(SurfaceTick::CardFaded),
         TRAY_DRAG_REST_TIMER => Some(SurfaceTick::TrayDragRest),
         BALLOON_TIMER => Some(SurfaceTick::Balloon),
+        ACCOUNT_NAME_TIMER => Some(SurfaceTick::AccountName),
         _ => None,
     }
 }

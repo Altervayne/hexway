@@ -177,7 +177,7 @@ impl AppState {
     /// own keys resolve the settings again in place, so Start stays open and
     /// in edit mode while its chips follow the file; a change that could move
     /// a bar reconciles, which hides Start only when it must.
-    fn resolve_if_settings(&mut self, operations: &[StoreOperation]) {
+    pub(super) fn resolve_if_settings(&mut self, operations: &[StoreOperation]) {
         match effect_of(operations) {
             SettingsEffect::Nothing => {}
             SettingsEffect::Icons => self.refresh_window_lists(),
@@ -207,6 +207,7 @@ impl AppState {
             }
         }
         let commands = self.command_content();
+        self.push_account_view();
         let start = &mut self.start.start;
         start.show_changes(layout, commands, landing, Instant::now());
         start.set_history(self.start_history.can_undo(), self.start_history.can_redo());

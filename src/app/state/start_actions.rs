@@ -50,6 +50,7 @@ impl AppState {
                 zones: Rc::new(WindowsZones),
                 region: regional_format(),
             },
+            account: self.account_view(),
         }
     }
 }

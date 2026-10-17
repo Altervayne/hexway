@@ -114,6 +114,8 @@ pub struct EffectiveSettings {
     pub tray: crate::config::tray::EffectiveTray,
     /// The apps that keep the Windows key while they are in front.
     pub keys: crate::config::keys::EffectiveKeys,
+    /// The name and picture Start shows for the person.
+    pub account: crate::config::account::EffectiveAccount,
     /// How much Hexway animates.
     pub motion: MotionSetting,
     /// The language Hexway shows.
@@ -248,6 +250,7 @@ pub fn resolve_with(
             quiet: EffectiveQuiet::layered(&config_look.quiet, &settings_look.quiet),
             tray: crate::config::tray::EffectiveTray::layered(&config_look.tray, &settings_look.tray),
             keys: crate::config::keys::EffectiveKeys::layered(&config_look.keys, &settings_look.keys),
+            account: crate::config::account::EffectiveAccount::layered(&config_look.account, &settings_look.account),
             locked_keys: SettingKey::ALL
                 .into_iter()
                 .filter(|key| config_look.sets(*key))

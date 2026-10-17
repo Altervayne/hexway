@@ -89,6 +89,7 @@ impl AppState {
             import_preview: self.import_preview(),
             taskbar: self.taskbar_facts(),
             calendar: self.calendar_settings_model(),
+            account: self.account_view(),
         }
     }
 

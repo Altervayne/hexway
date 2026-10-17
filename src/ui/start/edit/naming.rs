@@ -4,7 +4,7 @@
 //! and its page by.
 
 // -- Crate Imports --
-use super::super::Start;
+use super::super::{Start, StartAction};
 use crate::ui::controls::TextEdit;
 use super::{NameField, NameSubject};
 use crate::config::{ItemAddress, LayoutEdit, PageAddress, StartItem};
@@ -20,6 +20,7 @@ impl Start {
                 .and_then(|page| page.name.clone())
                 .unwrap_or_default(),
             NameSubject::Item(address) => self.item_name(address).unwrap_or_default(),
+            NameSubject::Account { .. } => self.account.view.alias.clone().unwrap_or_default(),
         };
         self.arrange.name = Some(NameField {
             subject,
@@ -32,24 +33,32 @@ impl Start {
 
     /// Close the name field, if one is open. The layers it covered paint
     /// again: an open folder's panel shows its name in the field's place.
+    /// The account's gives the focus back to the account.
     pub(in crate::ui::start) fn close_name_field(&mut self) -> Option<NameField> {
         let field = self.arrange.name.take()?;
+        if let NameSubject::Account { .. } = field.subject {
+            self.focus = Some(super::super::Target::Account);
+        }
         self.motion.menu_repaint();
         self.motion.overlay_changed(false);
         Some(field)
     }
 
-    /// Close the name field: the edit that keeps a changed name, if any.
-    pub(in crate::ui::start) fn commit_name(&mut self) -> Option<LayoutEdit> {
+    /// Close the name field: what keeps a changed name, if any.
+    pub(in crate::ui::start) fn commit_name(&mut self) -> Option<StartAction> {
         let field = self.close_name_field()?;
+        if let NameSubject::Account { .. } = field.subject {
+            return self.account_name_kept(&field);
+        }
         let name = field.text.text().trim().to_owned();
         if name == field.original.trim() {
             return None;
         }
-        Some(match field.subject {
+        Some(StartAction::Edit(match field.subject {
             NameSubject::Item(item) => LayoutEdit::RenameItem { item, name },
             NameSubject::Page(page) => LayoutEdit::RenamePage { page, name },
-        })
+            NameSubject::Account { .. } => return None,
+        }))
     }
 
     /// The name an item shows.

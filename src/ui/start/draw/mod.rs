@@ -7,6 +7,7 @@
 //! so the pointer hits what is on screen.
 
 // Submodules.
+mod account;
 mod all_apps;
 mod band_edit;
 mod context_menu;
@@ -101,6 +102,8 @@ impl LayerPainter for StartPainter<'_> {
             start.draw_context_menu(context, self.palette)
         } else if key == FIELD_KEY {
             start.draw_name_field(context, self.palette)
+        } else if key == super::layers::TIP_KEY {
+            start.draw_tip(context, self.palette)
         } else if key == run_dialog::ASK_KEY {
             start.draw_ask(context, self.palette)
         } else if key == super::picker::PICKER_KEY {
@@ -147,6 +150,8 @@ impl Start {
             self.record_power_menu_hits();
         }
         self.record_ask_hits(context);
+        let measure = |text: &str, style| context.measure_text(text, style).width;
+        self.account.tip_drawn = self.tip_layout(&measure);
         self.draw_panel_edge(context, palette, geometry.panel)
     }
 

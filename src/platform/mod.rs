@@ -9,9 +9,9 @@ use std::fmt::{self, Display, Formatter};
 
 // -- Windows Imports --
 use windows::Win32::Foundation::GetLastError;
-use windows::Win32::System::SystemInformation::GetLocalTime;
 
 // Submodules.
+mod account;
 mod activation_messages;
 mod appbar;
 mod appbar_autohide;
@@ -41,6 +41,7 @@ mod input_language;
 mod installed_apps;
 mod languages;
 mod launch;
+mod local_time;
 mod media;
 mod message_loop;
 mod metrics;
@@ -116,6 +117,7 @@ pub use input::{Key, KeyEvent, KeyModifiers, MouseButton, MouseEvent, PhysicalPo
 pub use input_language::{InputLanguage, foreground_input_language};
 pub use installed_apps::{EnumerationEnd, InstalledApp, enumerate_installed_apps};
 pub use languages::preferred_ui_languages;
+pub use local_time::{LocalTime, current_local_time};
 pub use launch::{HiddenExit, LaunchOutcome, LaunchRequest, LaunchWindow, launch, launch_hidden_watched};
 #[cfg(test)]
 pub use media::ArtReading;
@@ -140,7 +142,12 @@ pub use region_calendar::regional_format;
 pub use run_at_sign_in::{SIGN_IN_RUN, hexway_command, read_run_value, write_run_value};
 pub use save_dialog::{SaveWords, pick_save_path};
 pub use screen_identity::{ScreenIdentity, screen_identity};
-pub use session::{lock_workstation, sign_out};
+pub use session::{lock_workstation, sign_out, suspend, switch_user};
+pub use account::{
+    NameSteps, PictureStamp, PowerOffer, SessionPlace, SessionPolicies, SleepOffer, account_picture_stamp,
+    pick_display_name, read_account_picture, read_display_name, read_power_offer, read_session_place,
+    read_session_policies,
+};
 pub use session_end::set_session_end_action;
 pub use shell_change::ShellChangeRegistration;
 pub use shell_icon::{IconPass, IconResult, IconSource, shell_icon};
@@ -166,39 +173,6 @@ pub use window_roles::{
     create_card_window, create_shadow_window, create_status_window, create_volume_window,
 };
 pub use worker_wakeup::{WakeupPostError, WorkerMessage, WorkerPoster};
-
-// ##############
-// # Local time #
-// ##############
-
-/// The local wall-clock time and date, as safe components. `std` has no
-/// local-time API, so the platform boundary provides this and `app` hands it on.
-pub struct LocalTime {
-    pub hour: u8,
-    pub minute: u8,
-    pub second: u8,
-    pub day: u8,
-    /// 1 for January.
-    pub month: u8,
-    /// 0 for Sunday.
-    pub day_of_week: u8,
-    pub year: u16,
-}
-
-/// The current local time. Infallible: `GetLocalTime` always returns a value.
-pub fn current_local_time() -> LocalTime {
-    // SAFETY: returns this thread's local wall-clock time.
-    let system_time = unsafe { GetLocalTime() };
-    LocalTime {
-        hour: system_time.wHour as u8,
-        minute: system_time.wMinute as u8,
-        second: system_time.wSecond as u8,
-        day: system_time.wDay as u8,
-        month: system_time.wMonth as u8,
-        day_of_week: system_time.wDayOfWeek as u8,
-        year: system_time.wYear,
-    }
-}
 
 // ###########
 // # Helpers #
@@ -233,6 +207,8 @@ pub enum Error {
     ClipboardFailed(u32),
     WorkstationLockFailed(u32),
     SystemPanelFailed(u32),
+    SwitchUserFailed(u32),
+    SuspendFailed(u32),
 }
 
 impl Display for Error {
@@ -284,6 +260,12 @@ impl Display for Error {
                 formatter,
                 "the panel did not open (win32 error 0x{error_code:08X})"
             ),
+            Error::SwitchUserFailed(error_code) => {
+                write!(formatter, "switch user failed (win32 error 0x{error_code:08X})")
+            }
+            Error::SuspendFailed(error_code) => {
+                write!(formatter, "sleep failed (win32 error 0x{error_code:08X})")
+            }
         }
     }
 }

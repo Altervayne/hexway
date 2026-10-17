@@ -186,3 +186,13 @@ fn no_key_of_any_record_carries_the_profile_folder_but_those_the_review_lists() 
         assert!(plan.text.contains(written), "{written}: {}", plan.text);
     }
 }
+
+#[test]
+fn an_export_of_every_part_never_carries_the_account() {
+    let store = store_from_text(
+        "[account]\nalias = Night shift\npicture = image:9f3c0a17e2b4d861.png\npicture_zoom = 2\n[look]\nform = islands\n",
+    );
+    let plan = export_bundle(&store, &BundlePart::ALL, &[], None, STAMP);
+    assert!(!plan.text.to_ascii_lowercase().contains("account"), "{}", plan.text);
+    assert!(!plan.text.contains("Night shift") && !plan.text.contains("9f3c0a17e2b4d861"), "{}", plan.text);
+}

@@ -791,7 +791,7 @@ hive_delete = Supprimer la ruche
 
 [settings.confirm]
 reset_page = Réinitialiser la page {page} ?
-reset_all = Réinitialiser tous les paramètres Hexway ? Une sauvegarde est faite d'abord.
+reset_all = Réinitialiser tous les paramètres Hexway ? Une sauvegarde est faite d'abord ; le nom et l'image affichés dans Démarrer restent.
 quit = Quitter Hexway ? Ses barres se ferment et Démarrer ne s'ouvre plus jusqu'au prochain lancement.
 quit_routine_running = Quitter Hexway ? Une routine est en cours : elle s'arrête et ce qu'elle a ouvert reste ouvert.
 reset_verb = Réinitialiser
@@ -2614,3 +2614,46 @@ bluetooth.ending = Une fin de tâche depuis le Gestionnaire des tâches, ou un p
 pop_out.title = Rétractable
 pop_out.hides = La barre se masque et revient quand le pointeur se pose sur le bord, ou avec le raccourci de Démarrer.
 pop_out.delays = Délai d'apparition et Délai de masquage règlent son attente.
+
+[start.account]
+change_name = Changer le nom affiché
+use_windows_name = Utiliser mon nom Windows
+change_picture = Changer l'image affichée...
+use_windows_picture = Utiliser mon image Windows
+windows_settings = Paramètres du compte Windows
+picture_missing = Image introuvable : celle par défaut s'affiche
+name_placeholder = Votre nom Windows
+picker_title = Image affichée dans Démarrer
+letters_need_name = Choisissez un nom pour utiliser ses lettres.
+turned_off = Désactivé sur ce PC
+remote_session = Indisponible dans une session à distance
+cannot_sleep = Ce PC ne peut pas se mettre en veille
+power_button_sleeps = Mettez en veille avec le bouton d'alimentation
+
+[action]
+switch_user = Changer d'utilisateur
+sleep = Mettre en veille
+hibernate = Mettre en veille prolongée
+
+[start.edit]
+change_name_shown = changer le nom affiché
+change_picture_shown = changer l'image affichée
+
+[start.said]
+name_changed = Nom modifié.
+picture_changed = Image modifiée.
+back_to_name = Retour à votre nom Windows.
+back_to_picture = Retour à votre image Windows.
+
+[settings.row]
+account_name.label = Nom affiché dans Démarrer
+account_name.help = Affiché seulement dans Hexway ; Windows garde le nom du compte.
+account_name.keywords = compte nom alias utilisateur profil anonyme nom affiché
+account_name.step = Nom affiché dans Démarrer
+account_picture.label = Image affichée dans Démarrer
+account_picture.help = Ouvre le choix d'image dans Démarrer.
+account_picture.keywords = compte image photo avatar utilisateur profil anonyme
+account_picture.step = Image affichée dans Démarrer
+
+[settings.step]
+account_name = Changer le nom affiché

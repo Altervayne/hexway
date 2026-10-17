@@ -21,7 +21,7 @@ pub(super) fn opened(items: Vec<StartItem>) -> Start {
         action,
         confirm: confirm.map(str::to_owned),
     };
-    let mut start = Start::new("person".to_owned(), crate::locale::Catalog::english());
+    let mut start = Start::new(crate::locale::Catalog::english());
     start.prepare_open(
         StartContent {
             catalog: crate::locale::Catalog::english(),
@@ -39,6 +39,7 @@ pub(super) fn opened(items: Vec<StartItem>) -> Start {
             commands: Default::default(),
             windows: Vec::new(),
             answer_sources: crate::ui::start::answers::utc_sources(),
+            account: Default::default(),
         },
         StartPlacement {
             size: START_SIZE,

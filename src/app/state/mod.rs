@@ -2,6 +2,8 @@
 //! hidden host window, and builds a bar on every screen the settings give one.
 
 // Submodules.
+mod account;
+mod account_edits;
 mod actions;
 mod apps_list;
 #[cfg(test)]
@@ -90,6 +92,7 @@ mod run_chip;
 mod run_words;
 mod runs;
 mod screens;
+mod session_actions;
 mod settings_commits;
 mod settings_hotkeys;
 mod settings_input;
@@ -194,6 +197,8 @@ pub struct AppState {
     /// Start's own undo history, apart from the settings', and where new record ids come from.
     start_history: History<EditLabel>,
     record_ids: SystemIdSource,
+    /// The Windows account as last read, memory only.
+    account: account::AccountSide,
     /// The installed apps, and the icons asked for and kept.
     apps: InstalledApps,
     icons: IconState,

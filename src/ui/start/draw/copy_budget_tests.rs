@@ -13,7 +13,6 @@ use crate::render::{RenderDevice, TextStyle};
 use crate::ui::controls::wrap;
 use crate::ui::copy::{KEY_ENTER, builtin_name, console_upper};
 use crate::ui::start::START_SIZE;
-use crate::ui::start::activation::POWER_ROWS;
 use crate::ui::start::ask_layout::{DIALOG_PADDING, DIALOG_WIDTH};
 use crate::ui::start::geometry::SIDE_INSET;
 use crate::ui::start::start_copy::{ASK_CANCEL, ASK_RUN_ALL, ASK_RUN_ONCE, ASK_TRUST, ENTER_TO_COPY};
@@ -101,16 +100,42 @@ fn every_start_menu_row_fits_a_menu() {
         UNPIN_FOLDER,
         UNPIN_FROM_START,
     ];
-    let power = POWER_ROWS.iter().map(|(verb, _, _)| *verb);
-    let keys: Vec<TextKey> = rows.into_iter().chain(power).collect();
+    let power = [
+        TextKey::new("action.sleep"),
+        TextKey::new("action.hibernate"),
+        TextKey::new("action.restart"),
+        TextKey::new("action.shut_down"),
+    ];
+    let account = [
+        "start.account.change_name",
+        "start.account.use_windows_name",
+        "start.account.change_picture",
+        "start.account.use_windows_picture",
+        "start.account.windows_settings",
+        "action.switch_user",
+        "action.lock",
+        "action.sign_out",
+        "action.sign_out_question",
+    ]
+    .map(TextKey::new);
+    let notes = [
+        "start.account.turned_off",
+        "start.account.remote_session",
+        "start.account.picture_missing",
+        "start.account.cannot_sleep",
+        "start.account.power_button_sleeps",
+    ]
+    .map(TextKey::new);
+    let keys: Vec<TextKey> = rows.into_iter().chain(power).chain(account).collect();
     // A row past the cap trims, so the pseudo-locale is not held to it.
     for catalog in shipped() {
-        for key in &keys {
-            let text = catalog.text(*key);
-            let width = context.measure_text(text, TextStyle::Body).width;
+        let styled = keys.iter().map(|key| (*key, TextStyle::Body));
+        for (key, style) in styled.chain(notes.iter().map(|note| (*note, TextStyle::Caption))) {
+            let text = catalog.text(key);
+            let width = context.measure_text(text, style).width;
             assert!(
                 width <= room,
-                "{} {} Body {text:?} needs {width}, a menu row has {room}",
+                "{} {} {style:?} {text:?} needs {width}, a menu row has {room}",
                 catalog.tag(),
                 key.key()
             );

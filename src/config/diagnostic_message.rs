@@ -256,6 +256,7 @@ impl Display for DiagnosticText<'_> {
                 Echoed(key),
                 Echoed(value)
             ),
+            DiagnosticKind::UnusablePrivateValue { section, key, expected, used } => write!(formatter, "[{}] {} is not {expected}; {used}", Echoed(section), Echoed(key)),
             DiagnosticKind::SeedClamped {
                 section,
                 key,

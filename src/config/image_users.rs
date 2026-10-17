@@ -71,6 +71,7 @@ mod tests {
         assert!(protected(&format!("[preset.p]\nname = P\nstart_button_icon = image:{NAME}\n")));
         assert!(protected(&format!("[app_icon.a]\ntarget = app:x\nicon = IMAGE:{NAME}\n")));
         assert!(protected(&format!("[look]\nstart_button_icon = image:{NAME}\n")));
+        assert!(protected(&format!("[account]\npicture = image:{NAME}\n")));
         assert!(!protected("[look]\nform = islands\n"));
     }
 

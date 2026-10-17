@@ -37,6 +37,8 @@ const FOLDER_FROM_TILES: PluralKey<0> = PluralKey::new("start.edit.folder_from_t
 const RESET: TextKey = TextKey::new("start.edit.reset");
 const ADD_CHIP: TemplateKey<1> = TemplateKey::new("start.edit.add_chip", ["name"]);
 const REMOVE_CHIP: TemplateKey<1> = TemplateKey::new("start.edit.remove_chip", ["name"]);
+const CHANGE_NAME_SHOWN: TextKey = TextKey::new("start.edit.change_name_shown");
+const CHANGE_PICTURE_SHOWN: TextKey = TextKey::new("start.edit.change_picture_shown");
 
 const ADDED_TO: TemplateKey<2> = TemplateKey::new("start.said.added_to", ["name", "folder"]);
 const MADE_FOLDER_OF: TemplateKey<2> =
@@ -57,6 +59,10 @@ const MOVED_WITH_OTHERS: PluralKey<2> =
 const START_RESET: TextKey = TextKey::new("start.said.reset");
 const ADDED_CHIP: TemplateKey<1> = TemplateKey::new("start.said.added_chip", ["name"]);
 const REMOVED_CHIP: TemplateKey<1> = TemplateKey::new("start.said.removed_chip", ["name"]);
+const NAME_CHANGED: TextKey = TextKey::new("start.said.name_changed");
+const PICTURE_CHANGED: TextKey = TextKey::new("start.said.picture_changed");
+const BACK_TO_NAME: TextKey = TextKey::new("start.said.back_to_name");
+const BACK_TO_PICTURE: TextKey = TextKey::new("start.said.back_to_picture");
 /// One sentence after another.
 pub const SENTENCES: TemplateKey<2> = TemplateKey::new("common.sentences", ["first", "next"]);
 /// Items of a list, one after another.
@@ -155,6 +161,8 @@ pub fn edit_label(label: &EditLabel, catalog: &Catalog) -> String {
         EditLabel::Reset => catalog.text(RESET).to_owned(),
         EditLabel::AddChip(chip) => catalog.fill(ADD_CHIP, [&name(chip)]),
         EditLabel::RemoveChip(chip) => catalog.fill(REMOVE_CHIP, [&name(chip)]),
+        EditLabel::ChangeNameShown => catalog.text(CHANGE_NAME_SHOWN).to_owned(),
+        EditLabel::ChangePictureShown => catalog.text(CHANGE_PICTURE_SHOWN).to_owned(),
     }
 }
 
@@ -192,6 +200,10 @@ fn edit_sentence(said: &EditSaid, catalog: &Catalog) -> String {
         EditSaid::StartReset => catalog.text(START_RESET).to_owned(),
         EditSaid::AddedChip(chip) => catalog.fill(ADDED_CHIP, [&name(chip)]),
         EditSaid::RemovedChip(chip) => catalog.fill(REMOVED_CHIP, [&name(chip)]),
+        EditSaid::NameChanged => catalog.text(NAME_CHANGED).to_owned(),
+        EditSaid::PictureChanged => catalog.text(PICTURE_CHANGED).to_owned(),
+        EditSaid::BackToWindowsName => catalog.text(BACK_TO_NAME).to_owned(),
+        EditSaid::BackToWindowsPicture => catalog.text(BACK_TO_PICTURE).to_owned(),
     }
 }
 

@@ -10,6 +10,7 @@ mod look_readers;
 mod preset;
 mod region_keys;
 mod setting_key;
+mod setting_key_place;
 mod start_button;
 mod start_keys;
 mod status_keys;

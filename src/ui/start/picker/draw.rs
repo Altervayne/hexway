@@ -18,6 +18,7 @@ use crate::ui::start::start_menu_copy::{
     PICKER_DONE, PICKER_EVERYWHERE, PICKER_HELP, PICKER_HELP_SHORT, PICKER_HELP_SHORTEST,
     PICKER_RESET, PICKER_THIS_TILE, PICKER_TITLE,
 };
+use crate::ui::start::account::account_words::PICKER_TITLE as ACCOUNT_TITLE;
 use crate::ui::start::target::Target;
 use crate::ui::start::tile_face::{PictureFit, icon_fit, picture_request};
 
@@ -137,12 +138,16 @@ impl Start {
         // The header and the tabs.
         let inner_left = panel.left + PADDING;
         let inner_right = panel.right - PADDING;
-        let title = fit_value(
-            &tile.label,
-            TITLE_WIDTH,
-            |name| self.catalog.fill(PICKER_TITLE, [name]),
-            |text| context.measure_text(text, TextStyle::BodyStrong).width,
-        );
+        let title = match self.picking_for_account() {
+            // The account's title names no one.
+            true => self.text(ACCOUNT_TITLE).to_owned(),
+            false => fit_value(
+                &tile.label,
+                TITLE_WIDTH,
+                |name| self.catalog.fill(PICKER_TITLE, [name]),
+                |text| context.measure_text(text, TextStyle::BodyStrong).width,
+            ),
+        };
         context.draw_text(
             &title,
             TextStyle::BodyStrong,

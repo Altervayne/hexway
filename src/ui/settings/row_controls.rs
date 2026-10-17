@@ -32,7 +32,8 @@ impl SettingsView {
     ) -> Result<(), RenderError> {
         let id = row.spec.id;
         let disabled = row.text.disabled();
-        if self.draw_editor_control(context, palette, row, bounds)?
+        if self.draw_account_control(context, palette, row, bounds)?
+            || self.draw_editor_control(context, palette, row, bounds)?
             || self.draw_colours_control(context, palette, row, bounds)?
             || self.draw_hive_control(context, palette, row, bounds)?
             || self.draw_status_control(context, palette, row, bounds)?

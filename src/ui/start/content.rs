@@ -1,6 +1,7 @@
 //! What the application hands Start: the content it shows at each open (the
 //! layout, the actions results offer, the quick commands and routines, the
-//! band), where it opens, and what the probes found of path tiles.
+//! band, the account), where it opens, and what the probes found of path
+//! tiles.
 
 // -- Crate Imports --
 use super::answers::AnswerSources;
@@ -77,6 +78,8 @@ pub struct StartContent {
     pub windows: Vec<StartWindow>,
     /// The zones and regional format date and time answers read.
     pub answer_sources: AnswerSources,
+    /// The person in the footer.
+    pub account: super::AccountView,
 }
 
 /// Where Start opens: its size, the seam toward a docked bar, and the side it

@@ -48,6 +48,25 @@ pub const LOCK_LAYOUT: RowCopy = copy(
     TextKey::new("settings.row.lock_layout.keywords"),
 )
 .with_step(TextKey::new("settings.row.lock_layout.step"));
+pub const ACCOUNT_NAME: RowCopy = copy(
+    GROUP_START,
+    TextKey::new("settings.row.account_name.label"),
+    TextKey::new("settings.row.account_name.help"),
+    TextKey::new("settings.row.account_name.keywords"),
+)
+.with_step(TextKey::new("settings.row.account_name.step"));
+pub const ACCOUNT_PICTURE: RowCopy = copy(
+    GROUP_START,
+    TextKey::new("settings.row.account_picture.label"),
+    TextKey::new("settings.row.account_picture.help"),
+    TextKey::new("settings.row.account_picture.keywords"),
+)
+.with_step(TextKey::new("settings.row.account_picture.step"));
+/// The name and picture rows' changes, as the history names them: never a
+/// name.
+pub const ACCOUNT_NAME_CHANGED: TextKey = TextKey::new("settings.step.account_name");
+pub const ACCOUNT_PICTURE_BUTTON: TextKey = TextKey::new("settings.button.change");
+pub const ACCOUNT_NAME_PLACEHOLDER: TextKey = TextKey::new("start.account.name_placeholder");
 pub const BAND: RowCopy = copy(
     GROUP_BAND,
     TextKey::new("settings.row.band.label"),

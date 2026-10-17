@@ -926,7 +926,7 @@ hive_delete = Delete hive
 [settings.confirm]
 # The inline confirms' questions. {page}: a page's name.
 reset_page = Reset {page} to defaults?
-reset_all = Reset every Hexway setting? A backup is taken first.
+reset_all = Reset every Hexway setting? A backup is taken first; the name and picture shown in Start stay.
 quit = Quit Hexway? Its bars close, and Start no longer opens until you start Hexway again.
 quit_routine_running = Quit Hexway? A routine is running: it stops, and what it opened stays open.
 # The verbs on the confirms' buttons, inside common.confirm_yes.
@@ -3466,3 +3466,65 @@ bluetooth.ending = Ending Hexway from Task Manager, or a crash, cannot.
 pop_out.title = Pop out
 pop_out.hides = The bar hides until you rest the pointer on the edge, or press Start's hotkey.
 pop_out.delays = Reveal delay and Hide delay set how long it waits.
+
+[start.account]
+# The rows of the menu the person in Start's footer opens. None ever names a
+# name.
+change_name = Change the name shown
+use_windows_name = Use my Windows name
+change_picture = Change the picture shown...
+use_windows_picture = Use my Windows picture
+windows_settings = Windows account settings
+# Under "Change the picture shown..." when the person's own picture's file is
+# gone: the glyph shows in its place.
+picture_missing = Picture not found: showing the default
+# The name field's placeholder while it is empty: empty shows the Windows
+# account's name, which the field never holds.
+name_placeholder = Your Windows name
+# The picture picker's title for the person's picture.
+picker_title = Picture shown in Start
+# Beside Letters, off, while no name of the person's own is set.
+letters_need_name = Set a name to use its letters.
+# Under a row Windows does not allow, and in the tip of a Quickbar chip it
+# turned off.
+turned_off = Turned off on this PC
+remote_session = Not available in a remote session
+# Under Sleep in the power menu: the PC has no sleep state.
+cannot_sleep = This PC cannot sleep
+# Under Sleep in the power menu: the PC sleeps only from its power button
+# (Modern Standby).
+power_button_sleeps = Use the power button to sleep
+
+[action]
+# Windows' sign-in screen with the account tiles; the session keeps running.
+switch_user = Switch user
+# The power menu's rows: no question, nothing is lost.
+sleep = Sleep
+hibernate = Hibernate
+
+[start.edit]
+# A change to the name or picture Start's footer shows, as Undo and Redo say
+# it: never a name.
+change_name_shown = change the name shown
+change_picture_shown = change the picture shown
+
+[start.said]
+# What the footer says after the name or picture it shows changed.
+name_changed = Name changed.
+picture_changed = Picture changed.
+back_to_name = Back to your Windows name.
+back_to_picture = Back to your Windows picture.
+
+[settings.row]
+account_name.label = Name shown in Start
+account_name.help = Shown only in Hexway; Windows keeps your account name.
+account_name.keywords = account name alias user profile anonymous display name
+account_name.step = Name shown in Start
+account_picture.label = Picture shown in Start
+account_picture.help = Opens the picture picker in Start.
+account_picture.keywords = account picture photo avatar image user profile anonymous
+account_picture.step = Picture shown in Start
+
+[settings.step]
+# A change to the name Start shows, from Settings: never a name.
+account_name = Change the name shown

@@ -11,6 +11,7 @@ use std::io::ErrorKind;
 use std::path::Path;
 
 // Submodules.
+mod account;
 mod bundle;
 mod config_file;
 mod decode;
@@ -52,6 +53,7 @@ mod trust;
 mod values;
 mod windows;
 
+pub use account::{ALIAS_CAP, AccountPicture, EffectiveAccount, Shown, normalize_alias};
 pub use config_file::ConfigFile;
 #[cfg(test)]
 pub use self::{
