@@ -33,6 +33,10 @@ impl SettingsView {
             return SettingsOutcome::unchanged();
         }
         let applied = self.leave_field();
+        // A search replaces the page, and the sheet open on it with it.
+        if row.is_none() {
+            self.sheet = None;
+        }
         let typed = row.and_then(|row| self.typed_text(row)).map(str::to_owned);
         let edit = match row {
             _ if typed.is_some() => TextEdit::with_text(&typed.unwrap_or_default()),

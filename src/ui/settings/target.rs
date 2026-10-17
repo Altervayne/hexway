@@ -33,6 +33,8 @@ pub(in crate::ui) enum Target {
     Field(RowId),
     /// A row's reset glyph.
     Reset(RowId),
+    /// The info button of a row or a group heading, which opens its sheet.
+    Info(super::sheet::SheetOwner),
     /// "Open" on a row's lock note: `config.ini` in the person's editor.
     LockOpen(RowId),
     /// The action ending a general row's note on the screens that keep their

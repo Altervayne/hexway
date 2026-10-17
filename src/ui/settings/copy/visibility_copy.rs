@@ -14,7 +14,8 @@ pub const SCREEN_VISIBILITY: RowCopy = copy(
     TextKey::new("settings.row.screen_visibility.help"),
     TextKey::new("settings.row.screen_visibility.keywords"),
 )
-.with_step(TextKey::new("settings.row.screen_visibility.step"));
+.with_step(TextKey::new("settings.row.screen_visibility.step"))
+.with_detail(&super::sheet_copy::POP_OUT_SHEET);
 pub const REVEAL_DELAY: RowCopy = copy(
     GROUP_VISIBILITY,
     TextKey::new("settings.row.reveal_delay.label"),

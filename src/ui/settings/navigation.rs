@@ -71,6 +71,7 @@ impl SettingsView {
         self.search_hits.clear();
         self.field = None;
         self.confirm = None;
+        self.sheet = None;
         self.band_menu = false;
         self.note = None;
         self.swap = None;
@@ -86,7 +87,7 @@ impl SettingsView {
             return;
         }
         let record = self.record_here();
-        let (scroll, focus, screen) = (self.scroll, self.focus, self.selected.clone());
+        let (scroll, focus, screen) = (self.scroll_without_sheet(), self.focus, self.selected.clone());
         let current = self.history.current_mut();
         current.scroll = scroll;
         current.focus = focus;

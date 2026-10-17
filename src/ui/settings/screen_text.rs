@@ -26,6 +26,7 @@ pub(in crate::ui) struct ScreenWords {
     /// Its control answers nothing, though nothing locks it.
     pub(in crate::ui) held: bool,
     /// Why the bar shows however its settings say: Start stays reachable.
+    /// None while a hold or a refusal says why the row answers as it does.
     pub(in crate::ui) net: Option<String>,
     /// The screen keeps a value of its own, which the reset glyph takes out.
     pub(in crate::ui) resettable: bool,
@@ -75,11 +76,12 @@ pub(in crate::ui) fn screen_words(
             ..ScreenWords::default()
         };
     }
+    // A hold or a refusal says why this row answers as it does; the net's
+    // reason never stands in for it.
     if let Some(reason) = screen_hold(model, screen, id) {
         return ScreenWords {
             help: Some(catalog.text(reason).to_owned()),
             held: true,
-            net,
             ..ScreenWords::default()
         };
     }
@@ -102,9 +104,10 @@ pub(in crate::ui) fn screen_words(
         }
         _ => None,
     };
+    let refused = help.is_some() && !own;
     ScreenWords {
         help,
-        net,
+        net: net.filter(|_| !refused),
         resettable: own,
         ..ScreenWords::default()
     }
@@ -465,5 +468,28 @@ mod tests {
         view.activate(Target::ScopeChange, Instant::now());
         assert_eq!(view.focus, Some(Target::MapScreen(1)));
         assert!(view.focus_visible);
+    }
+
+    #[test]
+    fn a_hold_says_why_before_the_net_does_and_the_net_before_the_help() {
+        let english = Catalog::english();
+        let help = |model: &SettingsModel, row| {
+            let spec = crate::ui::settings::rows::spec_of(row).expect("a row");
+            crate::ui::settings::content::row_text(model, spec, None, (false, Page::Screens, 0), english).help
+        };
+        let held = two_screens(|index, line| {
+            line.net_shown = index == 0;
+            if index == 0 {
+                line.taskbar_edges = vec![line.bar.edge];
+            }
+        });
+        assert_eq!(help(&held, RowId::ScreenVisibility), english.text(copy::TASKBAR_EDGE));
+        let unknown = two_screens(|index, line| {
+            line.net_shown = index == 0;
+            line.identifiable = index != 0;
+        });
+        assert_eq!(help(&unknown, RowId::ScreenEdge), english.text(copy::UNIDENTIFIABLE));
+        let shown = two_screens(|index, line| line.net_shown = index == 0);
+        assert_eq!(help(&shown, RowId::ScreenVisibility), english.text(copy::NET_HERE));
     }
 }

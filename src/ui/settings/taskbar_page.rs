@@ -1,12 +1,12 @@
 //! The Windows taskbar page: one switch that replaces the Windows taskbar,
 //! and the flow it unfolds in place. Turning it on changes nothing yet: the
-//! page says what changes and what must be on the main bar first, then the
-//! Windows key choices, then Replace now or Not now. Replace now hides the
-//! taskbar at once on a 15 s trial, kept from the page, the status line or
-//! the chip on the main bar; turning the switch off brings it back at once
-//! and never asks. The Windows key group, the way back and Windows' own
-//! taskbar settings are always there. The application decides everything;
-//! the page shows its facts and hands back what was asked.
+//! page says what changes (in full in the switch's sheet) and what must be on
+//! the main bar first, then the Windows key choices, then Replace now or Not
+//! now. Replace now hides the taskbar at once on a 15 s trial, kept from the
+//! page, the status line or the chip on the main bar; turning the switch off
+//! brings it back at once and never asks. The Windows key group, the way back
+//! and the Windows taskbar settings are always there. The application decides
+//! everything; the page shows its facts and hands back what was asked.
 
 // Submodules.
 #[cfg(test)]
@@ -104,8 +104,6 @@ pub(in crate::ui) const TASKBAR: &[RowSpec] = &[
     row(RowId::WinKeyStart, copy::WIN_KEY_START, None, ON_OFF),
     row(RowId::WinKeyShortcuts, copy::WIN_KEY_SHORTCUTS, None, ON_OFF),
     row(RowId::LeaveWinKeyTo, copy::LEAVE_WIN_KEY_TO, Some(SettingKey::LeaveWinKeyTo), Control::TextField),
-    row(RowId::WinKeyAdministrator, copy::WIN_KEY_ADMINISTRATOR, None, Control::Note),
-    row(RowId::WinKeyWatched, copy::WIN_KEY_WATCHED, None, Control::Note),
     row(RowId::ReplaceNow, copy::REPLACE_NOW, None, Control::Button(copy::REPLACE_NOW_BUTTON)),
     row(RowId::NotNow, copy::NOT_NOW, None, Control::Button(copy::NOT_NOW_BUTTON)),
     row(RowId::TaskbarWayBack, copy::TASKBAR_WAY_BACK, None, Control::Note),
@@ -138,28 +136,21 @@ pub(in crate::ui) fn taskbar_held(model: &SettingsModel, id: RowId) -> bool {
 /// The help the page's row `id` says now, over its own; `None` to keep it.
 pub(in crate::ui) fn taskbar_help(model: &SettingsModel, id: RowId, catalog: &Catalog) -> Option<String> {
     let facts = &model.taskbar;
-    let then = |first: String, next: &str| catalog.fill(copy::THEN, [first.as_str(), next]);
     match id {
         RowId::ReplaceTaskbar => Some(match facts.state {
-            TaskbarState::Kept => catalog.text(copy::REPLACE_KEPT).to_owned(),
-            TaskbarState::Trial { seconds, updated: false } => catalog.fill(copy::REPLACE_TRIAL, [&seconds.to_string()]),
+            TaskbarState::Kept => catalog.text(copy::REPLACE_ROW_KEPT).to_owned(),
+            TaskbarState::Trial { seconds, updated: false } => catalog.fill(copy::REPLACE_ROW_TRIAL, [&seconds.to_string()]),
             TaskbarState::Trial { seconds, updated: true } => {
-                catalog.fill(copy::REPLACE_UPDATE_TRIAL, [&seconds.to_string()])
+                catalog.fill(copy::REPLACE_ROW_UPDATE_TRIAL, [&seconds.to_string()])
             }
             TaskbarState::Flow => catalog.text(copy::REPLACE_FLOW).to_owned(),
             TaskbarState::Beside => match (&facts.locked, facts.unavailable, facts.unclean) {
                 (Some(line), _, _) => catalog.fill(copy::REPLACE_LOCKED, [line]),
                 (None, true, _) => catalog.text(copy::REPLACE_UNAVAILABLE).to_owned(),
-                (None, false, true) => catalog.text(copy::TASKBAR_CRASHED).to_owned(),
+                (None, false, true) => catalog.text(copy::REPLACE_ROW_CRASHED).to_owned(),
                 (None, false, false) => return None,
             },
         }),
-        RowId::TaskbarChanges => {
-            let sentences = [copy::CHANGE_ENDED, copy::CHANGE_AUTO_HIDE, copy::CHANGE_TRAY, copy::CHANGE_START, copy::CHANGE_MISSING];
-            Some(sentences.into_iter().fold(catalog.text(copy::CHANGE_HIDDEN).to_owned(), |words, next| {
-                then(words, catalog.text(next))
-            }))
-        }
         RowId::TaskbarChecklist if !facts.checklist_met => Some(catalog.text(copy::CHECKLIST_MISSING).to_owned()),
         // A locked keyboard switch names its line, on both pages.
         RowId::WinKeyStart => match &facts.win_key {
@@ -170,9 +161,9 @@ pub(in crate::ui) fn taskbar_help(model: &SettingsModel, id: RowId, catalog: &Ca
             WinKeySwitch::Locked(line) => Some(catalog.fill(copy::WIN_KEY_LOCKED, [line])),
             _ => None,
         },
-        // Get started's first line says what Hexway does while it holds the
-        // taskbar's place.
-        RowId::Welcome if replaces(model) => Some(catalog.text(copy::REPLACE_KEPT).to_owned()),
+        // While Hexway holds the taskbar's place, Get started's first row no
+        // longer says it changes nothing in Windows.
+        RowId::Welcome if replaces(model) => Some(catalog.text(copy::WELCOME_REPLACING_HELP).to_owned()),
         RowId::WayBack if replaces(model) => Some(catalog.text(copy::TASKBAR_WAY_BACK_HELP).to_owned()),
         _ => None,
     }
@@ -225,7 +216,8 @@ mod tests {
     use super::super::row_rule::row_shown;
     use super::super::inline_confirm::question_of;
     use super::super::pages::Page;
-    use super::super::rows::{Control, page_rows};
+    use super::super::rows::{Control, page_rows, spec_of};
+    use super::super::sheet::sheet_words;
     use super::super::search::search_rows;
     use super::super::test_model::model;
     use crate::locale::Catalog;
@@ -284,14 +276,17 @@ mod tests {
 
     #[test]
     fn what_changes_says_plainly_when_the_windows_taskbar_comes_back() {
-        let flow = with(TaskbarFacts { state: TaskbarState::Flow, ..TaskbarFacts::default() });
-        let words = taskbar_help(&flow, RowId::TaskbarChanges, Catalog::english()).expect("the list");
-        for said in ["only while Hexway runs", "quits", "Task Manager", "crashes hard", "next start", "Settings", "explorer.exe"] {
+        // The switch's sheet and the way back's sheet say it in full, in every state.
+        let english = Catalog::english();
+        let sheet = |id| spec_of(id).and_then(|spec| spec.detail).map(|sheet| sheet_words(sheet, english));
+        let words = format!("{} {}", sheet(RowId::ReplaceTaskbar).expect("its sheet"), sheet(RowId::TaskbarWayBack).expect("its sheet"));
+        for said in ["only while Hexway runs", "quits", "Task Manager", "crashes hard", "starts again", "Settings", "explorer.exe"] {
             assert!(words.contains(said), "{said}: {words}");
         }
+        assert_eq!(sheet(RowId::TaskbarChanges), sheet(RowId::ReplaceTaskbar), "the flow's line opens the same sheet");
         let trial = with(TaskbarFacts { state: TaskbarState::Trial { seconds: 12, updated: true }, ..TaskbarFacts::default() });
         let help = taskbar_help(&trial, RowId::ReplaceTaskbar, Catalog::english()).expect("the countdown");
-        assert!(help.starts_with("Windows was updated.") && help.contains("12 s"), "{help}");
+        assert!(help.starts_with("Windows was updated") && help.contains("12 s"), "{help}");
         let beside = with(TaskbarFacts::default());
         assert_eq!(taskbar_help(&beside, RowId::ReplaceTaskbar, Catalog::english()), None, "the row's own help");
         let crashed = with(TaskbarFacts { unclean: true, ..TaskbarFacts::default() });

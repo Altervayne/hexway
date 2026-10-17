@@ -16,10 +16,8 @@ const CALENDAR_DOOR_LABEL: TemplateKey<1> = TemplateKey::new("settings.row.calen
 const QUICK_SETTINGS_DOOR_LABEL: TemplateKey<1> =
     TemplateKey::new("settings.row.quick_settings_page.label", ["page"]);
 const WINDOW_SCOPE_HELP: TemplateKey<1> = TemplateKey::new("settings.row.window_scope.help", ["page"]);
-const ON_THE_BAR_HELP: TemplateKey<1> = TemplateKey::new("settings.row.on_the_bar.help", ["page"]);
 const SCREEN_SIZE_HELP: TemplateKey<1> = TemplateKey::new("settings.row.screen_size.help", ["page"]);
 const SCREEN_FORM_HELP: TemplateKey<1> = TemplateKey::new("settings.row.screen_form.help", ["page"]);
-const SAVE_PRESET_HELP: TemplateKey<1> = TemplateKey::new("settings.row.save_preset.help", ["page"]);
 const WAY_BACK_HELP: TemplateKey<1> = TemplateKey::new("settings.row.way_back.help", ["page"]);
 const FINISH_HELP: TemplateKey<1> = TemplateKey::new("settings.row.finish_get_started.help", ["page"]);
 
@@ -57,10 +55,8 @@ fn page_words(id: RowId) -> Option<PageWords> {
         RowId::TaskbarPage => label(PAGE_DOOR_LABEL, Page::Taskbar),
         RowId::OpenScreens => label(PAGE_DOOR_LABEL, Page::Screens),
         RowId::WindowScope => help(WINDOW_SCOPE_HELP, Page::Screens),
-        RowId::OnTheBar => help(ON_THE_BAR_HELP, Page::Screens),
         RowId::ScreenThickness | RowId::ScreenWidth => help(SCREEN_SIZE_HELP, Page::Appearance),
         RowId::ScreenForm => help(SCREEN_FORM_HELP, Page::Appearance),
-        RowId::SavePreset => help(SAVE_PRESET_HELP, Page::Appearance),
         RowId::WayBack => help(WAY_BACK_HELP, Page::About),
         RowId::FinishGetStarted => help(FINISH_HELP, Page::About),
         _ => None,
@@ -123,11 +119,9 @@ mod tests {
             (RowId::TaskbarPage, Page::Taskbar),
             (RowId::OpenScreens, Page::Screens),
             (RowId::WindowScope, Page::Screens),
-            (RowId::OnTheBar, Page::Screens),
             (RowId::ScreenThickness, Page::Appearance),
             (RowId::ScreenWidth, Page::Appearance),
             (RowId::ScreenForm, Page::Appearance),
-            (RowId::SavePreset, Page::Appearance),
             (RowId::WayBack, Page::About),
             (RowId::FinishGetStarted, Page::About),
         ];
@@ -170,7 +164,10 @@ mod tests {
             let things = [Page::Start, Page::Bar, Page::Tray, Page::StartButton, Page::Taskbar];
             let names: Vec<(&str, bool)> =
                 Page::ALL.into_iter().map(|page| (catalog.text(page.name()), things.contains(&page))).collect();
+            // The Windows Settings app is named, never a path through it.
+            let windows_settings = catalog.text(crate::locale::TextKey::new("action.windows_settings"));
             let types_a_page = |text: &str| {
+                let text = text.replace(windows_settings, "");
                 text.contains(settings_path)
                     || names.iter().any(|(name, thing)| {
                         let words = around.iter().filter(|_| !thing).map(|pattern| pattern.replace("{name}", name));

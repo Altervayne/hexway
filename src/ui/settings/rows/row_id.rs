@@ -158,10 +158,6 @@ pub(in crate::ui) enum RowId {
     WinKeyStart,
     WinKeyShortcuts,
     LeaveWinKeyTo,
-    /// The Windows key group's honest notes: an administrator window blinds
-    /// the hook, and the hook watches the Windows key.
-    WinKeyAdministrator,
-    WinKeyWatched,
     /// The Start button: Appearance's way to its page, how it looks, what it
     /// shows, its glyph, letters and picture, where a picture filling it
     /// sits, and the line under it.

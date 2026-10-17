@@ -1,8 +1,9 @@
 //! A row's words as the model makes them: its label (a hive's name for a
-//! hive's hotkey), its help line, the `config.ini` line that locks it or the
-//! reason it waits, a refusal under it, and whether it offers a reset. A
-//! locked row offers none: its value is `config.ini`'s. A general row some
-//! screen does not follow names those screens before its help.
+//! hive's hotkey), its one line (its help, or the state line that stands in
+//! for it: the `config.ini` line that locks it, a refusal, the reason it
+//! waits), a refusal under it, and whether it offers a reset. A locked row
+//! offers none: its value is `config.ini`'s. A general row some screen does
+//! not follow names those screens before its help.
 
 // -- Crate Imports --
 use super::copy;
@@ -68,6 +69,7 @@ pub(in crate::ui) fn row_text(
             .map_or_else(String::new, |hive| hive.name.clone()),
         (RowId::UserPreset(index), _) => user_preset_name(model, index, catalog),
         (RowId::Welcome, _) if super::taskbar_page::replaces(model) => catalog.text(copy::WELCOME_REPLACING).to_owned(),
+        (RowId::TaskbarChecklist, _) if !model.taskbar.checklist_met => catalog.text(copy::CHECKLIST_WAITING).to_owned(),
         _ if editor_words.is_some() => editor_words.clone().map(|words| words.0).unwrap_or_default(),
         _ => row_label(&spec, catalog).unwrap_or_default(),
     };
@@ -103,22 +105,16 @@ pub(in crate::ui) fn row_text(
     };
     let reason = lock.is_none().then(|| reason(model, page, spec.id)).flatten();
     let help = reason.map_or(help, |reason| text(reason.text));
-    let help = match (&lock, super::colours::colour_note(model, spec.id, catalog)) {
-        (None, Some(note)) if help.is_empty() => note,
-        (None, Some(note)) => catalog.fill(copy::THEN, [&note, &help]),
-        _ => help,
+    // One line at a time: a state line stands in for the help, never after
+    // it, the strongest first: a lock on one screen, a refusal, then why the
+    // net shows the bar, unless the row's own reason already says why.
+    let state = match &lock {
+        Some(_) => None,
+        None => screen_lock_note(model, spec, catalog)
+            .or_else(|| super::colours::colour_note(model, spec.id, catalog))
+            .or(screen_words.net.filter(|_| reason.is_none())),
     };
-    let help = match (&lock, screen_lock_note(model, spec, catalog)) {
-        (None, Some(note)) if help.is_empty() => note,
-        (None, Some(note)) => catalog.fill(copy::THEN, [&help, &note]),
-        _ => help,
-    };
-    // A bar the net shows says why, whatever else its rows say.
-    let help = match screen_words.net {
-        Some(net) if help.is_empty() => net,
-        Some(net) => catalog.fill(copy::THEN, [&net, &help]),
-        None => help,
-    };
+    let help = state.unwrap_or(help);
     let resettable = lock.is_none()
         && (screen_words.resettable
             || (may_reset(spec)
@@ -322,5 +318,33 @@ mod tests {
         let note = english.count(copy::NOTE_OWN_SIZE, 2, [&list_text(&names, english)]);
         assert_eq!(text(RowId::Thickness).lead, Some(note));
         assert_eq!(text(RowId::Form).lead, None);
+    }
+
+    #[test]
+    fn a_row_says_one_line_the_strongest_first_never_two_joined() {
+        use crate::config::{AccentRefusal, RefusedAccent};
+        use crate::ui::settings::pages::Page;
+        let english = Catalog::english();
+        let help = |model: &crate::ui::settings::model::SettingsModel, row, page| {
+            row_text(model, spec_of(row).expect("a row"), None, (false, page, 0), english).help
+        };
+        let own = |row| english.text(spec_of(row).and_then(|spec| spec.help).expect("a help")).to_owned();
+        // A lock stands in for the help.
+        let config = reload_config_file(Some(b"[look]
+thickness = 40
+")).expect("the file reads");
+        let locked = help(&model_with(&config), RowId::Thickness, Page::Appearance);
+        assert!(locked.contains("thickness = 40") && !locked.contains(&own(RowId::Thickness)), "{locked}");
+        // A refusal stands in for the help.
+        let mut refused = model_with(&ConfigFile::default());
+        let asked = refused.settings.look.accent;
+        refused.settings.look.accent_refused = Some(RefusedAccent { asked, reason: AccentRefusal::TooDark });
+        let line = help(&refused, RowId::Accent, Page::Appearance);
+        let note = crate::ui::settings::colours::colour_note(&refused, RowId::Accent, english);
+        assert_eq!(Some(line.as_str()), note.as_deref());
+        assert!(!line.contains(&own(RowId::Accent)), "{line}");
+        // A reason stands in for the help.
+        let waiting = help(&model_with(&ConfigFile::default()), RowId::Handover, Page::Setup);
+        assert_eq!(waiting, english.text(copy::NOTHING_TO_MOVE));
     }
 }

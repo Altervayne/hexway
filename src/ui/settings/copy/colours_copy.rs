@@ -4,7 +4,7 @@
 
 // -- Crate Imports --
 use super::look_copy::{GROUP_COLOUR, GROUP_PRESETS};
-use super::row_copy::{GROUP_RESET, RowCopy, copy, page_help, page_label};
+use super::row_copy::{GROUP_RESET, RowCopy, copy, page_label};
 use crate::locale::{TemplateKey, TextKey};
 
 pub const PAGE_COLOURS: TextKey = TextKey::new("settings.page.colours");
@@ -142,9 +142,10 @@ pub const OBJECT_COLOUR_UNREADABLE: TextKey = TextKey::new("settings.refusal.obj
 pub const STEP_OBJECT_COLOUR: TemplateKey<1> =
     TemplateKey::new("settings.step.object_colour", ["colour"]);
 
-pub const SAVE_PRESET: RowCopy = page_help(
+pub const SAVE_PRESET: RowCopy = copy(
     GROUP_PRESETS,
     TextKey::new("settings.row.save_preset.label"),
+    TextKey::new("settings.row.save_preset.help"),
     TextKey::new("settings.row.save_preset.keywords"),
 );
 pub const SAVE_PRESET_BUTTON: TextKey = TextKey::new("settings.button.save_preset");
@@ -164,6 +165,7 @@ pub const USER_PRESET: RowCopy = RowCopy {
     help: None,
     keywords: TextKey::new("settings.row.user_preset.keywords"),
     step: None,
+    detail: None,
 };
 /// A user preset's help. Its base: the built-in preset's name.
 pub const USER_PRESET_BASED: TemplateKey<1> =

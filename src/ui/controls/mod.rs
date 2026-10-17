@@ -34,7 +34,7 @@ pub(super) use focus_ring::draw_focus_ring;
 pub(super) use icon_button::{
     PressLook, centred_box, control_plate, draw_icon_button, draw_link_row, draw_press_plate,
 };
-pub(super) use keycap::draw_keycap;
+pub(super) use keycap::{draw_keycap, keycap_width};
 pub(super) use screen_map::{desktop_layout, edge_strip};
 pub(super) use segmented::{
     SegmentedLook, draw_corner_ticks, draw_segmented, segmented_size,

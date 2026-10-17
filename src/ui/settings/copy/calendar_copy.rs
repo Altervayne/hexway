@@ -4,7 +4,7 @@
 //! and the steps each change makes.
 
 // -- Crate Imports --
-use super::row_copy::{GROUP_RESET, RESET_PAGE_HELP, RowCopy, copy, page_help, page_label};
+use super::row_copy::{GROUP_RESET, RESET_PAGE_HELP, RowCopy, copy, page_label};
 use crate::locale::{PluralKey, TemplateKey, TextKey};
 
 pub const PAGE_CALENDAR: TextKey = TextKey::new("settings.page.calendar");
@@ -63,9 +63,10 @@ pub const RESET_CALENDAR: RowCopy = page_label(
     RESET_PAGE_HELP,
     TextKey::new("settings.row.reset_calendar.keywords"),
 );
-pub const ON_THE_BAR: RowCopy = page_help(
+pub const ON_THE_BAR: RowCopy = copy(
     super::nav_copy::GROUP_BAR_END,
     TextKey::new("settings.row.on_the_bar.label"),
+    TextKey::new("settings.row.on_the_bar.help"),
     TextKey::new("settings.row.on_the_bar.keywords"),
 );
 

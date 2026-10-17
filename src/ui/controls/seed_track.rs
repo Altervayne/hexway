@@ -2,20 +2,24 @@
 //! chroma or lightness) across its range, drawn as the colour itself changing
 //! along the track. The gradient is one two-stop rectangle per pair of
 //! neighbouring samples, their edges on whole device pixels so they abut,
-//! with a solid round cap at each end; a span the colour may not take is laid
-//! over the track, and the thumb is a ring that reads on any colour. The
-//! maths is pure, so the thumb's place and the value under the pointer are
-//! tested without a renderer.
+//! with a solid round cap at each end. A stretch the colour may not take
+//! pinches to a thin line: the band is cut square there on a whole pixel and
+//! a 2 DIP line on whole pixels runs through it, taking the end's cap with it
+//! when it reaches an end. The thumb is a ring that reads on any colour. The
+//! maths is pure, so the thumb's place, the value under the pointer and the
+//! pinched parts are tested without a renderer.
 
 // -- Crate Imports --
 use crate::config::BarStyle;
 use crate::render::theme::{Hsl, Palette, Rgb8};
-use crate::render::{Error as RenderError, Fill, LogicalRect, RenderContext, Shape, ShapeAxis};
+use crate::render::{DpiScale, Error as RenderError, Fill, LogicalRect, RenderContext, Shape, ShapeAxis};
 
 /// The track's height, the thumb's side, and the solid cap at each end.
 pub(in crate::ui) const TRACK_HEIGHT: f32 = 8.0;
 const THUMB_SIDE: f32 = 16.0;
 const CAP: f32 = 4.0;
+/// How thick the line through a stretch out of reach is.
+const THREAD: f32 = 2.0;
 
 /// Which part of a colour a slider moves.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -130,6 +134,49 @@ pub(in crate::ui) fn fraction_at(track: LogicalRect, x: f32) -> f32 {
     ((x - track.left - CAP) / inner).clamp(0.0, 1.0)
 }
 
+/// A track split where the colour may not go: the stretches that keep the
+/// band, by their left and right edges, and the line through each stretch
+/// out of reach.
+#[derive(Clone, Debug, PartialEq)]
+pub(in crate::ui) struct TrackParts {
+    pub(in crate::ui) bands: Vec<(f32, f32)>,
+    pub(in crate::ui) threads: Vec<LogicalRect>,
+}
+
+/// `bar` split by the `refused` fractions at `scale`: every edge where a band
+/// meets a line lands on a whole device pixel, the line is 2 DIP rounded to
+/// whole pixels and sits on them, and a stretch reaching an end runs to the
+/// bar's end.
+pub(in crate::ui) fn track_parts(bar: LogicalRect, refused: &[(f32, f32)], scale: DpiScale) -> TrackParts {
+    let edge = |fraction: f32| match fraction {
+        f if f <= 0.0 => bar.left,
+        f if f >= 1.0 => bar.right,
+        f => scale.snap(thumb_x(bar, f)),
+    };
+    let pixel = scale.device_pixel();
+    let thickness = (THREAD / pixel).round().max(1.0) * pixel;
+    let top = scale.snap((bar.top + bar.bottom) / 2.0 - thickness / 2.0);
+    let mut spans: Vec<(f32, f32)> = refused.iter().map(|(from, to)| (edge(*from), edge(*to))).collect();
+    spans.sort_by(|first, second| first.0.total_cmp(&second.0));
+    let mut bands = Vec::new();
+    let mut from = bar.left;
+    for (left, right) in &spans {
+        if *left > from {
+            bands.push((from, *left));
+        }
+        from = from.max(*right);
+    }
+    if from < bar.right {
+        bands.push((from, bar.right));
+    }
+    let threads = spans
+        .into_iter()
+        .filter(|(left, right)| right > left)
+        .map(|(left, right)| LogicalRect { left, top, right, bottom: top + thickness })
+        .collect();
+    TrackParts { bands, threads }
+}
+
 /// What a track draws: its stops, the spans out of reach as fractions, and
 /// where its thumb is.
 pub(in crate::ui) struct TrackLook<'a> {
@@ -165,35 +212,39 @@ pub(in crate::ui) fn draw_seed_track(
         },
         radius: CAP,
     };
-    context.fill_shape(&cap(bar.left), Fill::Solid(first.to_color()))?;
-    context.fill_shape(&cap(bar.right - CAP * 2.0), Fill::Solid(last.to_color()))?;
-    for (index, pair) in look.stops.windows(2).enumerate() {
-        let segment = LogicalRect {
-            left: edges[index],
-            right: edges[index + 1],
-            ..bar
+    let parts = track_parts(bar, look.refused, scale);
+    // Each stretch in reach shows the whole band through a clip of its own,
+    // so it ends square where the colour stops and keeps a cap only at an end
+    // it reaches.
+    for (left, right) in &parts.bands {
+        // A track's own end keeps its cap's soft edge: the clip reaches past it.
+        let outside = |edge: f32, end: f32, by: f32| if edge == end { edge + by } else { edge };
+        let reach = LogicalRect {
+            left: outside(*left, bar.left, -1.0),
+            right: outside(*right, bar.right, 1.0),
+            top: bar.top - 1.0,
+            bottom: bar.bottom + 1.0,
         };
-        let fill = Fill::HorizontalGradient {
-            left: pair[0].to_color(),
-            right: pair[1].to_color(),
-        };
-        context.fill_shape(&Shape::Rect(segment), fill)?;
+        context.with_clip(reach, |context| {
+            context.fill_shape(&cap(bar.left), Fill::Solid(first.to_color()))?;
+            context.fill_shape(&cap(bar.right - CAP * 2.0), Fill::Solid(last.to_color()))?;
+            for (index, pair) in look.stops.windows(2).enumerate() {
+                let segment = LogicalRect {
+                    left: edges[index],
+                    right: edges[index + 1],
+                    ..bar
+                };
+                let fill = Fill::HorizontalGradient {
+                    left: pair[0].to_color(),
+                    right: pair[1].to_color(),
+                };
+                context.fill_shape(&Shape::Rect(segment), fill)?;
+            }
+            Ok(())
+        })?;
     }
-    for (from, to) in look.refused {
-        let span = LogicalRect {
-            left: thumb_x(bar, *from),
-            right: thumb_x(bar, *to),
-            ..bar
-        };
-        context.fill_shape(&Shape::Rect(span), Fill::Solid(palette.meter_track))?;
-        for x in [span.left, span.right - scale.device_pixel()] {
-            let end = LogicalRect {
-                left: x,
-                right: x + scale.device_pixel(),
-                ..bar
-            };
-            context.fill_rect(end, palette.stroke_strong)?;
-        }
+    for thread in &parts.threads {
+        context.fill_rect(*thread, palette.stroke_strong)?;
     }
     let x = thumb_x(bar, look.fraction);
     let thumb = |grown: f32| match look.style {
@@ -228,7 +279,7 @@ fn centred(x: f32, y: f32, width: f32, height: f32) -> LogicalRect {
 mod tests {
     use super::{
         ChannelRange, SeedChannel, channel_values, colour_of, fraction_at, segment_edges, thumb_x,
-        track_stops,
+        track_parts, track_stops,
     };
     use crate::render::theme::Rgb8;
     use crate::render::{DpiScale, LogicalRect};
@@ -283,5 +334,40 @@ mod tests {
         assert!((fraction_at(track, x) - 0.25).abs() < 1e-4);
         assert_eq!(fraction_at(track, -50.0), 0.0);
         assert_eq!(fraction_at(track, 900.0), 1.0);
+    }
+
+    #[test]
+    fn a_stretch_out_of_reach_pinches_to_a_line_on_whole_pixels_at_every_scale() {
+        let bar = LogicalRect {
+            left: 136.0,
+            top: 410.0,
+            right: 377.0,
+            bottom: 418.0,
+        };
+        let refused = [(0.0, 0.29), (0.955, 1.0), (0.4, 0.5)];
+        for dots in [96, 120, 144, 168, 192] {
+            let scale = DpiScale::from_dots_per_inch(dots);
+            let pixel = scale.device_pixel();
+            let whole = |at: f32| ((at / pixel) - (at / pixel).round()).abs() < 1e-3;
+            let parts = track_parts(bar, &refused, scale);
+            assert_eq!(parts.threads.len(), 3, "{dots}");
+            for thread in &parts.threads {
+                assert!((thread.height() - (2.0 / pixel).round() * pixel).abs() < 1e-4, "{dots}: {thread:?}");
+                assert!(whole(thread.top) && whole(thread.bottom), "{dots}: the line sits on whole pixels");
+                let middle = (bar.top + bar.bottom) / 2.0;
+                assert!((thread.top + thread.bottom) / 2.0 - middle <= pixel, "{dots}: through the middle");
+            }
+            assert_eq!(parts.threads[0].left, bar.left, "{dots}: a refused start takes its cap");
+            assert_eq!(parts.threads[2].right, bar.right, "{dots}: a refused end takes its cap");
+            assert_eq!(parts.bands.len(), 2, "{dots}: {:?}", parts.bands);
+            for (band, (left, right)) in parts.bands.iter().enumerate() {
+                assert!(whole(*left) && whole(*right), "{dots}: band {band} cut square on whole pixels");
+                assert!(parts.threads.iter().any(|thread| thread.right == *left), "{dots}: the band meets its line");
+                assert!(parts.threads.iter().any(|thread| thread.left == *right), "{dots}: on both sides");
+            }
+            let open = track_parts(bar, &[], scale);
+            assert_eq!(open.bands, vec![(bar.left, bar.right)], "{dots}: nothing refused, the whole band");
+            assert!(open.threads.is_empty());
+        }
     }
 }

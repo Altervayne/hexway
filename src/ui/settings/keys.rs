@@ -146,8 +146,8 @@ impl SettingsView {
         }
     }
 
-    /// Esc: close the band's menu, the confirm, or clear the search, the
-    /// innermost first.
+    /// Esc: close the band's menu, the confirm, the open sheet, or clear the
+    /// search, the innermost first.
     fn escape(&mut self) -> SettingsOutcome {
         if self.status.as_ref().is_some_and(|status| status.guard.is_some()) {
             return SettingsOutcome::action(SettingsAction::RevertChange);
@@ -156,6 +156,9 @@ impl SettingsView {
             self.band_menu = false;
         } else if let Some((row, _)) = self.confirm.take() {
             self.focus = Some(Target::Button(row));
+        } else if let Some(owner) = self.shown_sheet() {
+            self.sheet = None;
+            self.focus = Some(Target::Info(owner));
         } else if !self.search.is_empty() {
             self.search = Default::default();
             self.search_hits.clear();

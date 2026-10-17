@@ -10,7 +10,7 @@ const GROUP_BEHAVIOUR: TextKey = TextKey::new("settings.group.behaviour");
 const GROUP_BAND: TextKey = TextKey::new("settings.group.band");
 const GROUP_HIVES: TextKey = TextKey::new("settings.group.hives");
 const GROUP_HEXWAY_HOTKEYS: TextKey = TextKey::new("settings.group.hexway_hotkeys");
-const GROUP_WINDOWS_KEY: TextKey = TextKey::new("settings.group.windows_key");
+pub(super) const GROUP_WINDOWS_KEY: TextKey = TextKey::new("settings.group.windows_key");
 const GROUP_FILES: TextKey = TextKey::new("settings.group.files");
 const GROUP_FOLDERS: TextKey = TextKey::new("settings.group.folders");
 const GROUP_LANGUAGE: TextKey = TextKey::new("settings.group.language");
@@ -115,7 +115,8 @@ pub const KEYBOARD_START_HOTKEY: RowCopy = copy(
 .with_step(START_HOTKEY_STEP);
 
 // The Windows key: the two switches, the same on the Windows taskbar page and
-// the Keyboard page, the apps that keep the key, and the honest notes.
+// the Keyboard page, and the apps that keep the key. What the hook watches is
+// the group's sheet.
 pub const WIN_KEY_START: RowCopy = copy(
     GROUP_WINDOWS_KEY,
     TextKey::new("settings.row.win_key_start.label"),
@@ -127,7 +128,8 @@ pub const WIN_KEY_SHORTCUTS: RowCopy = copy(
     TextKey::new("settings.row.win_key_shortcuts.label"),
     TextKey::new("settings.row.win_key_shortcuts.help"),
     TextKey::new("settings.row.win_key_shortcuts.keywords"),
-);
+)
+.with_detail(&super::sheet_copy::SHORTCUTS_SHEET);
 pub const LEAVE_WIN_KEY_TO_STEP: TextKey = TextKey::new("settings.row.leave_win_key_to.step");
 pub const LEAVE_WIN_KEY_TO: RowCopy = copy(
     GROUP_WINDOWS_KEY,
@@ -139,18 +141,6 @@ pub const LEAVE_WIN_KEY_TO: RowCopy = copy(
 /// The list could not be read back: what the field says under its row.
 pub const LEAVE_WIN_KEY_TO_NOT_A_LIST: TextKey =
     TextKey::new("settings.row.leave_win_key_to.not_a_list");
-pub const WIN_KEY_ADMINISTRATOR: RowCopy = copy(
-    GROUP_WINDOWS_KEY,
-    TextKey::new("settings.row.win_key_administrator.label"),
-    TextKey::new("settings.row.win_key_administrator.help"),
-    TextKey::new("settings.row.win_key_administrator.keywords"),
-);
-pub const WIN_KEY_WATCHED: RowCopy = copy(
-    GROUP_WINDOWS_KEY,
-    TextKey::new("settings.row.win_key_watched.label"),
-    TextKey::new("settings.row.win_key_watched.help"),
-    TextKey::new("settings.row.win_key_watched.keywords"),
-);
 pub const KEYBOARD_PUT_BACK_HOTKEY: RowCopy = copy(
     GROUP_HEXWAY_HOTKEYS,
     PUT_BACK_LABEL,
@@ -165,6 +155,7 @@ pub const HIVE_HOTKEY: RowCopy = RowCopy {
     help: Some(TextKey::new("settings.row.hive_hotkey.help")),
     keywords: TextKey::new("settings.row.hive_hotkey.keywords"),
     step: None,
+    detail: None,
 };
 
 pub const CONFIG_FILE: RowCopy = copy(
@@ -204,6 +195,7 @@ pub const FOLDERS: RowCopy = RowCopy {
     help: None,
     keywords: TextKey::new("settings.row.folders.keywords"),
     step: None,
+    detail: None,
 };
 pub const LANGUAGE: RowCopy = copy(
     GROUP_LANGUAGE,

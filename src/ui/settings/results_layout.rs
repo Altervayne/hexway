@@ -38,6 +38,7 @@ pub(in crate::ui) fn lay_out_results(
             layout.blocks.push(Block::Group {
                 bounds: rect(left, y, right, y + GROUP_HEIGHT),
                 title: crumbs(hit.page, input.catalog),
+                sheet: None,
             });
             y += GROUP_HEIGHT;
             card_top = y;

@@ -18,6 +18,7 @@ pub const HIVE_ITEM: RowCopy = RowCopy {
     help: None,
     keywords: TextKey::new("settings.row.hive_item.keywords"),
     step: None,
+    detail: None,
 };
 /// A hive's line in the list. Its count: its windows.
 pub const HIVE_ITEM_WINDOWS: PluralKey<0> = PluralKey::new("settings.row.hive_item.windows", []);
@@ -61,6 +62,7 @@ pub const HIVE_MEMBER: RowCopy = RowCopy {
     help: None,
     keywords: TextKey::new("settings.row.hive_member.keywords"),
     step: None,
+    detail: None,
 };
 pub const MEMBER_LEAD: TextKey = TextKey::new("settings.row.hive_member.lead");
 pub const MEMBER_OPEN: TextKey = TextKey::new("settings.row.hive_member.open");

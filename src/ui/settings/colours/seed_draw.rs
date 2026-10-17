@@ -1,8 +1,8 @@
 //! A seed's row, drawn: the seed as a hexagon and its `#RRGGBB` field, then
 //! its three sliders, each with its channel's name and value, and under the
-//! accent's a line when part of a track is out of reach. The row keeps its
-//! height whether that line shows or not, so nothing moves under the
-//! pointer while a thumb is dragged.
+//! accent's a line when part of a track is out of reach, wrapped where the
+//! row is narrow. The row keeps its height whether that line shows or not,
+//! so nothing moves under the pointer while a thumb is dragged.
 
 // -- Crate Imports --
 use super::super::SettingsView;
@@ -14,7 +14,7 @@ use super::super::target::Target;
 use super::Seed;
 use super::seed_values::refused_spans;
 use crate::config::{AccentSeed, SurfaceSetting};
-use crate::locale::TextKey;
+use crate::locale::{Catalog, TextKey};
 use crate::render::theme::Palette;
 use crate::render::{
     Error as RenderError, Fill, LogicalRect, RenderContext, Shape, ShapeAxis, TextAlignment,
@@ -22,13 +22,15 @@ use crate::render::{
 };
 use crate::ui::controls::{
     FIELD_HEIGHT, FieldLook, SeedChannel, TrackLook, channel_values, draw_seed_track,
-    draw_text_field, track_stops,
+    draw_text_field, track_stops, wrap,
 };
 
 /// One slider's line, the gap under the head, and the stop line.
 const SLIDER_LINE: f32 = 28.0;
 const HEAD_GAP: f32 = 8.0;
-const STOP_LINE: f32 = 20.0;
+/// The stop line's padding and each of its lines.
+const STOP_PADDING: f32 = 2.0;
+const STOP_LINE: f32 = 16.0;
 /// The channel's name before a track, and its value after.
 const NAME_WIDTH: f32 = 88.0;
 const VALUE_WIDTH: f32 = 48.0;
@@ -37,8 +39,18 @@ const VALUE_WIDTH: f32 = 48.0;
 const HUE_STOPS: usize = 7;
 const OTHER_STOPS: usize = 5;
 
-/// A seed row's whole height.
-pub(super) const SEED_HEIGHT: f32 = FIELD_HEIGHT + HEAD_GAP + SLIDER_LINE * 3.0 + STOP_LINE;
+/// The stop line's words in `catalog`, wrapped past the channel names in a
+/// row `room` wide.
+fn stop_lines(room: f32, measure: &dyn Fn(&str, TextStyle) -> f32, catalog: &Catalog) -> Vec<String> {
+    let caption = |text: &str| measure(text, TextStyle::Caption);
+    wrap(&caption, catalog.text(copy::SEED_STOPPED), (room - NAME_WIDTH).max(80.0))
+}
+
+/// A seed row's whole height in a row `room` wide.
+pub(super) fn seed_height(room: f32, measure: &dyn Fn(&str, TextStyle) -> f32, catalog: &Catalog) -> f32 {
+    let stop = stop_lines(room, measure, catalog).len() as f32 * STOP_LINE + STOP_PADDING * 2.0;
+    FIELD_HEIGHT + HEAD_GAP + SLIDER_LINE * 3.0 + stop
+}
 
 /// What a seed's field holds at rest: the value the file sets, or nothing
 /// when it sets none of its own.
@@ -185,20 +197,18 @@ impl SettingsView {
             }
         }
         if stopped {
-            let top = field.bottom + HEAD_GAP + SLIDER_LINE * 3.0;
-            let line = LogicalRect {
-                left: bounds.left + NAME_WIDTH,
-                top,
-                bottom: top + STOP_LINE,
-                ..bounds
-            };
-            context.draw_text(
-                self.catalog.text(copy::SEED_STOPPED),
-                TextStyle::Caption,
-                line,
-                palette.text_secondary,
-                TextAlignment::Leading,
-            )?;
+            let measure = |text: &str, style| context.measure_text(text, style).width;
+            let lines = stop_lines(bounds.width(), &measure, self.catalog);
+            let top = field.bottom + HEAD_GAP + SLIDER_LINE * 3.0 + STOP_PADDING;
+            for (index, words) in lines.iter().enumerate() {
+                let line = LogicalRect {
+                    left: bounds.left + NAME_WIDTH,
+                    top: top + index as f32 * STOP_LINE,
+                    bottom: top + (index + 1) as f32 * STOP_LINE,
+                    ..bounds
+                };
+                context.draw_text(words, TextStyle::Caption, line, palette.text_secondary, TextAlignment::Leading)?;
+            }
         }
         Ok(())
     }

@@ -1,11 +1,12 @@
 //! The content of a page, laid out: the save-refusal band, each group's
-//! header and card, the one line a waiting group opens with, and each row in
-//! it; the page's name is the pinned header's. On the Screens page, a band
-//! over the selected screen's rows names the screen they set up, and their
-//! cards carry its rule. A search replaces the page with its results, by
-//! page. Positions are in window DIPs across, and down from the top of the
-//! content, before it scrolls. Measuring is injected, so the layout is tested
-//! without a device.
+//! header and card, the one line a waiting group opens with, each row in it,
+//! and the one sheet open, under its row or atop its group's card; the page's
+//! name is the pinned header's. On the Screens page, a band over the selected
+//! screen's rows names the screen they set up, and their cards carry its
+//! rule. A search replaces the page with its results, by page. Positions are
+//! in window DIPs across, and down from the top of the content, before it
+//! scrolls. Measuring is injected, so the layout is tested without a
+//! device.
 
 // -- Crate Imports --
 use super::content::RowText;
@@ -18,6 +19,7 @@ use super::rows::{RowId, RowSpec, page_rows};
 use super::row_rule::{Reason, group_condition, row_shown};
 use super::screen_rows::is_screen_row;
 use super::search::SearchHit;
+use super::sheet::{SHEET_GAP, SheetLayout, SheetOwner, group_owner, lay_out_sheet, sheet_of};
 use crate::locale::{Catalog, TextKey};
 use crate::render::{LogicalRect, TextStyle};
 use crate::ui::controls::wrap;
@@ -66,10 +68,14 @@ pub(in crate::ui) enum Block {
         reason: Reason,
         lines: Vec<String>,
     },
+    /// A group's heading, with its info button when the group has a sheet.
     Group {
         bounds: LogicalRect,
         title: String,
+        sheet: Option<SheetOwner>,
     },
+    /// The sheet open under its row, or atop its group's card.
+    Sheet(SheetLayout),
     /// The band over the selected screen's rows: which bar they set up.
     Scope {
         bounds: LogicalRect,
@@ -129,6 +135,8 @@ pub(in crate::ui) struct LayoutInput<'a> {
     pub(in crate::ui) band_menu: bool,
     /// The screen the Screens page sets up, by its place in the model.
     pub(in crate::ui) screen: usize,
+    /// The sheet open, by whose button opened it.
+    pub(in crate::ui) sheet: Option<SheetOwner>,
     pub(in crate::ui) measure: &'a dyn Fn(&str, TextStyle) -> f32,
     pub(in crate::ui) catalog: &'a Catalog,
 }
@@ -195,10 +203,14 @@ fn lay_out_page(layout: &mut ContentLayout, input: &LayoutInput<'_>, mut y: f32)
                     y + GROUP_HEIGHT,
                 ),
                 title: input.catalog.text(spec.group).to_owned(),
+                sheet: group_owner(spec.group),
             });
             y += GROUP_HEIGHT;
             card_top = y;
             first = true;
+            if let Some(owner) = group_owner(spec.group).filter(|owner| input.sheet == Some(*owner)) {
+                y = push_sheet(layout, input, owner, y + SHEET_GAP);
+            }
             if let Some(reason) = group_condition(input.model, input.page, spec.id) {
                 y = lay_out_condition(layout, input, (spec.id, reason), y);
             }
@@ -207,11 +219,27 @@ fn lay_out_page(layout: &mut ContentLayout, input: &LayoutInput<'_>, mut y: f32)
         y = row.bounds.bottom;
         layout.blocks.push(Block::Row(row));
         first = false;
+        if input.sheet == Some(SheetOwner::Row(spec.id)) {
+            y = push_sheet(layout, input, SheetOwner::Row(spec.id), y);
+        }
     }
     if group.is_some() {
         close_card(layout, input, card_top, y);
     }
     y
+}
+
+/// The sheet `owner` opens, its top at `top`. Returns where the card goes on
+/// under it.
+fn push_sheet(layout: &mut ContentLayout, input: &LayoutInput<'_>, owner: SheetOwner, top: f32) -> f32 {
+    let Some(sheet) = sheet_of(owner) else {
+        return top;
+    };
+    let right = input.column_left + input.column_width;
+    let laid = lay_out_sheet((owner, sheet), (input.column_left, right, top), input.measure, input.catalog);
+    let bottom = laid.bounds.bottom + SHEET_GAP;
+    layout.blocks.push(Block::Sheet(laid));
+    bottom
 }
 
 /// A waiting card's opening line at `top`, its words wrapped short of the

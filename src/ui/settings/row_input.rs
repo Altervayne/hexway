@@ -96,6 +96,7 @@ impl SettingsView {
                 None => self.begin_field(Some(RowId::CustomAccent)),
             },
             Target::Field(row) => self.begin_field(Some(row)),
+            Target::Info(owner) => self.toggle_sheet(owner),
             Target::Reset(row) if is_screen_row(row) => {
                 let change = self.screen_option(row, 0);
                 self.screen_change(row, change)

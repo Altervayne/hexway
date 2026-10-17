@@ -1,12 +1,16 @@
 //! Finding a setting by what a person calls it: the query matches a row's
-//! label, its help line, its group or its words, Windows' own among them
-//! ("taskbar position", "auto-hide", "combine taskbar buttons"), in the active
-//! language, plus the English words, so "taskbar" still finds a row in any
-//! language. Case, accents and ligatures fold away. Every word of the query
-//! has to be found; the run of the label the whole query matches is bold.
-//! Results keep the page order, each row once, on its home page. Every row
-//! is found whatever the state; one revealed in place leads to what reveals
-//! it.
+//! label, its help line, its group, the sheets it opens or sits under, or its
+//! words, Windows' own among them ("taskbar position", "auto-hide", "combine
+//! taskbar buttons"), in the active language, plus the English words, so
+//! "taskbar" still finds a row in any language. Case, accents and ligatures
+//! fold away. Every word of the query has to be found; the run of the label
+//! the whole query matches is bold. Results keep the page order, each row
+//! once, on its home page. Every row is found whatever the state; one
+//! revealed in place leads to what reveals it.
+
+// Submodules.
+#[cfg(test)]
+mod search_corpus_tests;
 
 // -- Crate Imports --
 use super::SettingsView;
@@ -14,6 +18,7 @@ use super::page_words::{row_help, row_label};
 use super::row_rule::{revealer, row_shown};
 use super::pages::Page;
 use super::rows::{RowId, RowSpec, home_of, page_rows};
+use super::sheet::row_sheet_words;
 use crate::locale::{Catalog, folded_needle, folded_text, locate};
 
 /// One row a query found.
@@ -72,21 +77,22 @@ impl SettingsView {
     }
 }
 
-/// Whether search offers row `id`: not "What changes", whose words the flow
-/// shows in full, nor an empty list's line, nor the width that the
+/// Whether search offers row `id`: not "What changes", whose words the
+/// switch's sheet carries, nor an empty list's line, nor the width that the
 /// thickness row already stands for.
-fn searched(id: RowId) -> bool {
+pub(super) fn searched(id: RowId) -> bool {
     !matches!(id, RowId::TaskbarChanges | RowId::HiveHotkeysEmpty | RowId::ScreenWidth)
 }
 
 /// Whether every (folded) word is somewhere in the row's words.
 fn finds(spec: &RowSpec, words: &[&str], catalog: &Catalog) -> bool {
     let haystack = folded_text(&format!(
-        "{} {} {} {} {}",
+        "{} {} {} {} {} {}",
         row_label(spec, catalog).unwrap_or_default(),
         row_help(spec, catalog).unwrap_or_default(),
         catalog.text(spec.keywords),
         catalog.text(spec.group),
+        row_sheet_words(spec, catalog),
         Catalog::english().text(spec.keywords),
     ));
     // A hyphen, an apostrophe or a space between words matches either:

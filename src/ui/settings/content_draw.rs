@@ -1,10 +1,11 @@
 //! Drawing the content: the page (or the search's results) laid out for the
-//! window's width, scrolled, and clipped to the viewport, then the scroll
-//! thumb while it overflows. The layout drawn is kept, so input and the
-//! keyboard read the same places. The scope band draws last, over the rows
-//! it pins above.
+//! window's width, the open sheet with it, scrolled, and clipped to the
+//! viewport, then the scroll thumb while it overflows. The layout drawn is
+//! kept, so input and the keyboard read the same places. The scope band
+//! draws last, over the rows it pins above.
 
 // Submodules.
+mod group_draw;
 mod scope_draw;
 
 // -- Crate Imports --
@@ -20,7 +21,6 @@ use crate::render::{
     Error as RenderError, Fill, GlyphFinish, LogicalRect, RenderContext, Shape, TextAlignment,
     TextStyle,
 };
-use crate::ui::copy::console_upper;
 use crate::ui::glyphs::{glyph_edit, glyph_set};
 use scope_draw::ScopeBand;
 
@@ -51,6 +51,7 @@ impl SettingsView {
             column_left: regions.column_left,
             column_width: regions.column_width,
             confirming: self.confirm.as_ref().map(|(row, _)| *row),
+            sheet: self.sheet,
             note: self.note.as_ref().map(|(row, words)| (*row, words)),
             recording: self.capture.map(|capture| capture.row),
             band_menu: self.band_menu,
@@ -59,6 +60,10 @@ impl SettingsView {
             catalog: self.catalog,
         };
         self.layout = lay_out(&input);
+        // A sheet whose row or group no longer shows closes with it.
+        if !self.layout.blocks.iter().any(|block| matches!(block, Block::Sheet(_))) {
+            self.sheet = None;
+        }
         if let Some(bounds) = self
             .pending_row
             .take()
@@ -183,29 +188,10 @@ impl SettingsView {
             Block::Condition { bounds, row, reason, lines } if on_screen(*bounds) => {
                 self.draw_condition(context, palette, (shifted(*bounds, by), lines), (*row, *reason))?;
             }
-            Block::Group { bounds, title } if on_screen(*bounds) => {
-                let bounds = shifted(*bounds, by);
-                let text = match self.style {
-                    BarStyle::Premium => title.clone(),
-                    BarStyle::Console => console_upper(title),
-                };
-                let width = context.measure_text(&text, TextStyle::Label).width.ceil();
-                context.draw_text(
-                    &text,
-                    TextStyle::Label,
-                    bounds,
-                    palette.text_secondary,
-                    TextAlignment::Leading,
-                )?;
-                let center = context.dpi_scale().snap((bounds.top + bounds.bottom) / 2.0);
-                let rule = LogicalRect {
-                    left: bounds.left + width + 12.0,
-                    top: center,
-                    right: bounds.right,
-                    bottom: center + context.dpi_scale().device_pixel(),
-                };
-                context.fill_rect(rule, palette.stroke_subtle)?;
+            Block::Group { bounds, title, sheet } if on_screen(*bounds) => {
+                self.draw_group(context, palette, (shifted(*bounds, by), title), *sheet)?;
             }
+            Block::Sheet(sheet) if on_screen(sheet.bounds) => self.draw_sheet(context, palette, sheet, by)?,
             Block::Card { bounds, scope } if on_screen(*bounds) => {
                 self.draw_card(context, palette, shifted(*bounds, by), *scope)?;
             }

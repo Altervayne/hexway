@@ -1,8 +1,10 @@
 //! The words of one settings row: its group heading, its label, its help
-//! line, the further words search finds it by (Windows' own among them), and
-//! what the history calls the setting inside a step.
+//! line, the further words search finds it by (Windows' own among them), what
+//! the history calls the setting inside a step, and the sheet its info button
+//! opens.
 
 // -- Crate Imports --
+use super::sheet_copy::Sheet;
 use crate::locale::TextKey;
 
 /// One row's words.
@@ -18,6 +20,8 @@ pub struct RowCopy {
     pub keywords: TextKey,
     /// The setting as a step names it, mid-sentence: "Thickness to 40".
     pub step: Option<TextKey>,
+    /// The sheet its info button opens; `None` draws no info button.
+    pub detail: Option<&'static Sheet>,
 }
 
 pub(super) const fn copy(
@@ -32,6 +36,7 @@ pub(super) const fn copy(
         help: Some(help),
         keywords,
         step: None,
+        detail: None,
     }
 }
 
@@ -44,6 +49,7 @@ pub(super) const fn page_label(group: TextKey, help: TextKey, keywords: TextKey)
         help: Some(help),
         keywords,
         step: None,
+        detail: None,
     }
 }
 
@@ -55,6 +61,7 @@ pub(super) const fn page_help(group: TextKey, label: TextKey, keywords: TextKey)
         help: None,
         keywords,
         step: None,
+        detail: None,
     }
 }
 
@@ -62,6 +69,13 @@ impl RowCopy {
     pub(super) const fn with_step(self, step: TextKey) -> RowCopy {
         RowCopy {
             step: Some(step),
+            ..self
+        }
+    }
+
+    pub(super) const fn with_detail(self, sheet: &'static Sheet) -> RowCopy {
+        RowCopy {
+            detail: Some(sheet),
             ..self
         }
     }

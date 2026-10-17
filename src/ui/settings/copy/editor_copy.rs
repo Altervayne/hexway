@@ -22,6 +22,7 @@ const fn words(group: TextKey, label: TextKey, help: Option<TextKey>) -> RowCopy
         help,
         keywords: KEYWORDS,
         step: None,
+        detail: None,
     }
 }
 
@@ -32,6 +33,7 @@ pub const NAMED_ITEM: RowCopy = RowCopy {
     help: None,
     keywords: KEYWORDS,
     step: None,
+    detail: None,
 };
 pub const NAMED_STEP: RowCopy = RowCopy {
     group: GROUP_STEPS,

@@ -1,5 +1,6 @@
 //! One row laid out: its control beside its text, right-aligned, or under
-//! it when the text would be left too narrow. The reset cell's room is kept
+//! it when the text would be left too narrow. A help line is never wider
+//! than 400, whatever room the row has. The reset cell's room is kept
 //! whether or not it shows, so its coming and going never moves the control
 //! under the pointer; a control too wide for the row wraps inside it. A note
 //! before the help wraps short of the action that ends it. A colour field
@@ -22,7 +23,11 @@ const ROW_PADDING_Y: f32 = 10.0;
 const ROW_PADDING_X: f32 = 16.0;
 pub(in crate::ui) const ROW_MINIMUM: f32 = 56.0;
 const LABEL_LINE: f32 = 20.0;
+/// The room between the label and the first help line.
+pub(in crate::ui) const HELP_GAP: f32 = 4.0;
 const HELP_LINE: f32 = 16.0;
+/// The widest a help line runs, whatever the row's room.
+pub(in crate::ui) const HELP_WIDEST: f32 = 400.0;
 pub(in crate::ui) const NOTE_LINE: f32 = 20.0;
 /// The room a note's glyph keeps before its words.
 pub(in crate::ui) const NOTE_INSET: f32 = 18.0;
@@ -90,9 +95,9 @@ pub(in crate::ui) fn lay_out_row(
         // A reason starts after its hexagon and ends with its link.
         (false, Some(waits)) => {
             let link = waits.link.map_or(0.0, |page| caption(input.catalog.text(page.name())).ceil() + 20.0);
-            text_width - LOCK_GLYPH_ROOM - link
+            (text_width - LOCK_GLYPH_ROOM - link).min(HELP_WIDEST)
         }
-        (false, None) => text_width,
+        (false, None) => text_width.min(HELP_WIDEST),
     };
     let mut help_lines = match &text.lead {
         Some(lead) => wrap(
@@ -108,7 +113,7 @@ pub(in crate::ui) fn lay_out_row(
     }
     let mut text_height = LABEL_LINE;
     if !help_lines.is_empty() {
-        text_height += 2.0 + help_lines.len() as f32 * HELP_LINE;
+        text_height += HELP_GAP + help_lines.len() as f32 * HELP_LINE;
     }
     let note_width = (text_width - NOTE_INSET).max(80.0);
     let note_lines = match &text.note {
@@ -204,4 +209,52 @@ pub(in crate::ui) fn keeps_note_room(spec: RowSpec) -> bool {
 pub(in crate::ui) fn lead_action_room(input: &LayoutInput<'_>) -> f32 {
     let action = (input.measure)(input.catalog.text(copy::PAGE_SCREENS), TextStyle::Caption);
     8.0 + action.ceil() + 12.0
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{HELP_WIDEST, lay_out_row};
+    use crate::locale::Catalog;
+    use crate::render::TextStyle;
+    use crate::ui::controls::wrap;
+    use crate::ui::settings::geometry::{Regions, SETTINGS_SIZE};
+    use crate::ui::settings::layout::LayoutInput;
+    use crate::ui::settings::page_words::row_help;
+    use crate::ui::settings::pages::Page;
+    use crate::ui::settings::rows::{RowId, spec_of};
+    use crate::ui::settings::test_model::model;
+
+    #[test]
+    fn a_help_wraps_at_400_however_wide_its_row() {
+        let measure = |text: &str, _: TextStyle| text.chars().count() as f32 * 10.0;
+        let caption = |text: &str| measure(text, TextStyle::Caption);
+        let model = model();
+        let regions = Regions::of(SETTINGS_SIZE);
+        let english = Catalog::english();
+        let input = LayoutInput {
+            model: &model,
+            page: Page::Colours,
+            search: None,
+            column_left: regions.column_left,
+            column_width: regions.column_width,
+            confirming: None,
+            sheet: None,
+            note: None,
+            recording: None,
+            band_menu: false,
+            screen: 0,
+            measure: &measure,
+            catalog: english,
+        };
+        let spec = spec_of(RowId::ThemePreview).expect("a row");
+        let help = row_help(&spec, english).expect("a help");
+        let row = lay_out_row(&input, spec, 0.0, false);
+        assert!(row.label_box.width() > HELP_WIDEST && caption(&help) > HELP_WIDEST, "a wide row, a long help");
+        assert!(wrap(&caption, &help, row.label_box.width()).len() < row.help_lines.len());
+        assert_eq!(row.help_lines, wrap(&caption, &help, HELP_WIDEST));
+    }
 }

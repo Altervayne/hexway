@@ -62,6 +62,7 @@ fn lay_out_page(
         column_left: regions.column_left,
         column_width: regions.column_width,
         confirming: None,
+        sheet: None,
         note: None,
         recording: None,
         band_menu: false,

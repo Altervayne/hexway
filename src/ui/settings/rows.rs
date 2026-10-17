@@ -1,7 +1,7 @@
 //! Every row of the settings app as data: its page and group, its label and
-//! help line, the words search finds it by (Windows' own included), the key
-//! it writes, and its control. Pages, search and drawing all read this one
-//! table, so a row is described once.
+//! help line, the words search finds it by (Windows' own included), the sheet
+//! its info button opens, the key it writes, and its control. Pages, search
+//! and drawing all read this one table, so a row is described once.
 
 // Submodules.
 mod row_id;
@@ -81,6 +81,8 @@ pub(in crate::ui) struct RowSpec {
     pub(in crate::ui) keywords: TextKey,
     /// The setting as the history names it inside a step.
     pub(in crate::ui) step: Option<TextKey>,
+    /// The sheet its info button opens.
+    pub(in crate::ui) detail: Option<&'static copy::Sheet>,
     pub(in crate::ui) key: Option<SettingKey>,
     pub(in crate::ui) control: Control,
 }
@@ -98,6 +100,7 @@ pub(super) const fn row(
         help: copy.help,
         keywords: copy.keywords,
         step: copy.step,
+        detail: copy.detail,
         key,
         control,
     }
@@ -139,11 +142,7 @@ pub(in crate::ui) fn home_of(id: RowId) -> Option<Page> {
         RowId::QuietHotkey => Page::QuickSettings,
         RowId::StartWithWindows => Page::About,
         RowId::Handover => Page::Setup,
-        RowId::WinKeyStart
-        | RowId::WinKeyShortcuts
-        | RowId::LeaveWinKeyTo
-        | RowId::WinKeyAdministrator
-        | RowId::WinKeyWatched => Page::Taskbar,
+        RowId::WinKeyStart | RowId::WinKeyShortcuts | RowId::LeaveWinKeyTo => Page::Taskbar,
         _ => return None,
     })
 }

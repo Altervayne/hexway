@@ -45,7 +45,8 @@ pub const BLUETOOTH_GUARD: RowCopy = copy(
     TextKey::new("settings.row.bluetooth_guard.help"),
     TextKey::new("settings.row.bluetooth_guard.keywords"),
 )
-.with_step(TextKey::new("settings.row.bluetooth_guard.step"));
+.with_step(TextKey::new("settings.row.bluetooth_guard.step"))
+.with_detail(&super::sheet_copy::BLUETOOTH_SHEET);
 pub const LIVING_MARK: RowCopy = copy(
     GROUP_PERSONALITY,
     TextKey::new("settings.row.living_mark.label"),

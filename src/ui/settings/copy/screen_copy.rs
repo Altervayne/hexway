@@ -71,6 +71,7 @@ const fn module(label: TextKey) -> RowCopy {
         help: None,
         keywords: TextKey::new("settings.row.screen_module.keywords"),
         step: Some(label),
+        detail: None,
     }
 }
 pub const MODULE_START_BUTTON: RowCopy =

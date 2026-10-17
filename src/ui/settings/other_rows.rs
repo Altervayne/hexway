@@ -154,8 +154,6 @@ pub(super) const KEYBOARD: &[RowSpec] = &[
     row(RowId::WinKeyStart, copy::WIN_KEY_START, None, ON_OFF),
     row(RowId::WinKeyShortcuts, copy::WIN_KEY_SHORTCUTS, None, ON_OFF),
     row(RowId::LeaveWinKeyTo, copy::LEAVE_WIN_KEY_TO, Some(SettingKey::LeaveWinKeyTo), Control::TextField),
-    row(RowId::WinKeyAdministrator, copy::WIN_KEY_ADMINISTRATOR, None, Control::Note),
-    row(RowId::WinKeyWatched, copy::WIN_KEY_WATCHED, None, Control::Note),
     row(RowId::HiveHotkeysEmpty, copy::HIVE_HOTKEYS, None, Control::Note),
 ];
 

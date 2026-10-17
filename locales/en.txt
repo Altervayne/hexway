@@ -367,7 +367,7 @@ hive_hotkeys.keywords = hive shortcuts hotkeys keyboard
 # same thing in this language), and the setting as a step names it inside a
 # sentence ("Undid Thickness to 40.").
 preset.label = Preset
-preset.help = A whole look at once. Settings you changed yourself stay as they are.
+preset.help = A whole look at once; settings you changed yourself stay.
 preset.keywords = theme preset corridor bridge dock night shift deep space mono look
 preset.step = Preset
 form.label = Form
@@ -403,12 +403,12 @@ query_time.help = How long a search took, in Start's footer.
 query_time.keywords = console details query time search footer
 query_time.step = Query time in Start
 accent.label = Accent
-accent.help = Orange is Corridor's own. Every accent keeps the hexagon and the one resting stroke.
-accent.keywords = accent colour color orange cyan theme highlight custom
+accent.help = Orange is Corridor's own; every accent keeps the hexagon.
+accent.keywords = accent colour color orange cyan theme highlight custom stroke resting
 accent.step = Accent
 custom_accent.label = Custom accent
-custom_accent.help = A #RRGGBB colour. Refused when text on it would be hard to read, or when it is close to the alert red.
-custom_accent.keywords = custom accent hex colour color picker contrast
+custom_accent.help = A #RRGGBB colour, refused when text on it would be hard to read.
+custom_accent.keywords = custom accent hex colour color picker contrast alert red close
 thickness.label = Thickness
 thickness.help = Top and bottom bars. Other takes 16 to 256.
 thickness.keywords = small taskbar size thickness height density compact thin
@@ -418,18 +418,18 @@ width.help = Left and right bars. Wide shows each window's title.
 width.keywords = vertical width slim wide side bar
 width.step = Width
 motion.label = Motion
-motion.help = Reduced runs every animation at half its length. Off stops them all.
-motion.keywords = motion animation reduce off accessibility
+motion.help = Reduced halves every animation; Off stops them all.
+motion.keywords = motion animation reduce off accessibility half
 motion.step = Motion
 reset_appearance.keywords = reset appearance defaults
 reset_page.help = Settings set by config.ini stay as they are.
 window_buttons.label = Window buttons
-window_buttons.help = Labels shrink before anything overflows; Adaptive switches to icons when full.
+window_buttons.help = Labels shrink before anything overflows.
 window_buttons.keywords = window buttons labels icons titles adaptive taskbar combine
 window_buttons.step = Window buttons
 grouping.label = Grouping
 grouping.help = One button per app with a count, or one per window.
-grouping.keywords = combine taskbar buttons grouping group per app per window
+grouping.keywords = combine taskbar buttons grouping group per app per window count
 grouping.step = Grouping
 show_pins.label = Pinned apps on the bar
 show_pins.help = Off: pinned apps launch from Start only.
@@ -442,11 +442,11 @@ wide_expand.step = Wide bar: windows under their app
 # Which windows every bar lists, unless a screen chooses its own on the Screens page.
 window_scope.label = Windows listed
 # {page}: the Screens page's name.
-window_scope.help = Which windows each bar lists. A screen can choose its own on {page}.
+window_scope.help = Which windows each bar lists; a screen can choose its own on {page}.
 window_scope.keywords = windows buttons this screen all screens list where windows are open taskbar
 window_scope.step = Windows listed
 preview_delay.label = Hover preview delay
-preview_delay.help = How long the pointer rests on a button before its windows' previews show.
+preview_delay.help = How long the pointer rests before previews show.
 preview_delay.keywords = hover preview delay thumbnail time peek
 preview_delay.step = Hover preview delay
 clock_seconds.label = Show seconds
@@ -476,7 +476,7 @@ start_hotkey.help = Toggles Start on the screen of the window in front.
 start_hotkey.keywords = hotkey shortcut keyboard keys start ctrl shift space
 start_hotkey.step = Open Start
 keyboard_start_hotkey.keywords = hotkey shortcut keyboard keys start
-reset_start.help = Your tiles, pages and folders stay. Settings set by config.ini stay too.
+reset_start.help = Your tiles, pages and folders stay.
 reset_start.keywords = reset start defaults
 hive_mode.label = When a hive comes forward
 hive_mode.help = What happens to the other windows on its screens.
@@ -495,22 +495,22 @@ put_back_hotkey.help = Returns the windows the last hive switch moved.
 put_back_hotkey.keywords = hotkey shortcut keyboard put back windows undo hive
 put_back_hotkey.step = Put windows back
 keyboard_put_back_hotkey.keywords = hotkey shortcut keyboard put back windows
-reset_hives.help = Your hives stay. Settings set by config.ini stay too.
+reset_hives.help = Your hives stay.
 reset_hives.keywords = reset hives defaults
 hive_hotkey.help = Brings the hive forward; pressed again on the active hive, puts its windows back.
 hive_hotkey.keywords = hotkey shortcut keyboard hive bring forward
 config_file.label = config.ini
-config_file.help = Your own file. Hexway reads it and never writes it; what it sets wins and shows a lock.
-config_file.keywords = config.ini ini file hand edit locked open
+config_file.help = Your own file; Hexway reads it and never writes it.
+config_file.keywords = config.ini ini file hand edit locked open lock wins
 locks.label = Set by config.ini
 locks.help = Every setting config.ini sets, with the line that sets it.
 locks.keywords = locked config.ini overrides set by
 backups.label = Backups
-backups.help = Hexway keeps a save point before each save it makes, in its backups folder.
-backups.keywords = backups restore yesterday undo older save points
+backups.help = A save point before each save Hexway makes.
+backups.keywords = backups restore yesterday undo older save points folder
 reset_all.label = Reset all Hexway settings
-reset_all.help = A backup is taken first. Start's layout, hives, pins and calendar files stay. Settings set by config.ini stay too.
-reset_all.keywords = reset everything defaults factory all
+reset_all.help = A backup is taken first; Start's layout and hives stay.
+reset_all.keywords = reset everything defaults factory all pins calendar files
 folders.label = Folders Hexway uses
 folders.keywords = folders appdata localappdata settings files backups paths
 language.label = Language
@@ -518,14 +518,14 @@ language.help = A language Hexway has no translation for shows in English.
 language.keywords = language translation english french
 language.step = Language
 quit.label = Quit Hexway
-quit.help = Its bars close, and Start no longer opens until you start Hexway again from the Windows Start menu.
-quit.keywords = quit exit close hexway stop
+quit.help = Its bars and Start close until you start Hexway again.
+quit.keywords = quit exit close hexway stop menu
 # The Screens page. Its map row: the connected screens as Windows arranges them.
 screen_map.label = Screens
-screen_map.help = As Windows arranges them. Click a screen to set it up, or near one of its edges to move its bar there.
-screen_map.keywords = screens monitors displays multiple monitors second screen arrangement identify position taskbar on all displays
+screen_map.help = As Windows arranges them. Click a screen to set it up.
+screen_map.keywords = screens monitors displays multiple monitors second screen arrangement identify position taskbar on all displays edges move
 screen_bar.label = Show a Hexway bar here
-screen_bar.help = Each screen keeps its own setup, and gets it back when it is plugged in again.
+screen_bar.help = Each screen keeps its own setup, even unplugged.
 screen_bar.keywords = bar on off this screen show hide taskbar on all displays
 screen_edge.label = Edge
 screen_edge.help = Where this screen's bar sits.
@@ -535,17 +535,17 @@ screen_edge.step = Edge
 # for a left or right one.
 screen_size.label = Size on this screen
 # {page}: the Appearance page's name, where the general size is set.
-screen_size.help = General follows {page}. Pick a size to give this bar its own.
+screen_size.help = General follows {page}, or pick this bar's own.
 screen_size.keywords = size thickness height width slim wide this screen
 screen_size.step = Size
 screen_form.label = Form on this screen
 # {page}: the Appearance page's name, where the general form is set.
-screen_form.help = General follows {page}. Pick a form to give this bar its own.
+screen_form.help = General follows {page}, or pick this bar's own.
 screen_form.keywords = form docked islands this screen
 screen_form.step = Form
 screen_content.label = Content
-screen_content.help = What this screen's bar shows. The look and colours are the same on every screen.
-screen_content.keywords = content main secondary minimal custom copy modules clock date start button
+screen_content.help = What this screen's bar shows; the look is the same everywhere.
+screen_content.keywords = content main secondary minimal custom copy modules clock date start button colours
 screen_content.step = Content
 # A custom bar's parts, one switch each; each name is also its step name.
 screen_module.keywords = custom module start button hives windows system status clock date
@@ -556,24 +556,24 @@ screen_module.telemetry = System status
 screen_module.clock = Clock
 screen_module.date = Date
 screen_windows.label = Windows on this bar
-screen_windows.help = Which windows this bar lists. A window on a screen with no bar shows on the main bar.
-screen_windows.keywords = windows buttons this screen all screens taskbar where windows are open
+screen_windows.help = Which windows this bar lists.
+screen_windows.keywords = windows buttons this screen all screens taskbar where windows are open main
 screen_windows.step = Windows on the bar
 edge_everywhere.label = Use this edge on all screens
-edge_everywhere.help = Moves every screen's bar to this screen's edge. Each screen keeps its own edge after that.
+edge_everywhere.help = Moves every screen's bar here; each can move on its own after.
 edge_everywhere.keywords = edge all screens every screen same position copy
 new_screens.label = New screens get
-new_screens.help = A screen Hexway has not seen before. Nothing is saved for it until you change it.
+new_screens.help = A screen Hexway has not seen before.
 new_screens.keywords = new screen plugged in monitor display secondary bar
 new_screens.step = New screens
 # Which screen Start opens on when its hotkey is pressed.
 hotkey_screen.label = The hotkey opens Start on
-hotkey_screen.help = Start opens from that screen's bar, or in the middle of the screen when it has none.
-hotkey_screen.keywords = hotkey shortcut start screen monitor pointer mouse active window main
+hotkey_screen.help = Start opens from that screen's bar, or mid-screen without one.
+hotkey_screen.keywords = hotkey shortcut start screen monitor pointer mouse active window main middle
 hotkey_screen.step = Start's hotkey screen
 # Text only: what a fullscreen app does to the bars, with nothing to choose.
 fullscreen.label = In fullscreen
-fullscreen.help = The bars on a screen showing a fullscreen app step aside, and come back when it closes. The bars on other screens stay.
+fullscreen.help = The bars on that screen step aside until the app closes.
 fullscreen.keywords = fullscreen full screen game video presentation hide bar
 not_connected.label = Screens not connected
 not_connected.help = Each keeps its setup for when it comes back.
@@ -581,7 +581,7 @@ not_connected.keywords = not connected disconnected remembered forget unplugged 
 # The selected screen's visibility: a bar that stays, or one that hides until the
 # pointer rests on its edge.
 screen_visibility.label = Visibility
-screen_visibility.help = Pop out frees the edge: the bar hides until you rest the pointer on the edge, or press Start's hotkey.
+screen_visibility.help = Pop out frees the edge until you rest the pointer on it.
 screen_visibility.keywords = auto-hide autohide automatically hide taskbar pop out always visible reveal show
 screen_visibility.step = Visibility
 reveal_delay.label = Reveal delay
@@ -602,36 +602,38 @@ corridor_on_line.keywords = corridor line orange mark start pop out
 corridor_on_line.step = Corridor on the line
 attention_reveal.label = Show the bar for 3 s when an app needs you
 attention_reveal.help = Not while the pointer is near that edge, and never over a fullscreen app.
-attention_reveal.keywords = attention flash notify app needs you pop out show
+attention_reveal.keywords = attention flash notify app needs you pop out show fullscreen pointer
 attention_reveal.step = Showing the bar for an app
 # A popped-out islands bar: whether its islands show together or each on its own.
 islands_reveal.label = Islands
-islands_reveal.help = Each on its own shows only the island whose stretch of the edge the pointer rests on.
-islands_reveal.keywords = islands each own together pop out reveal show
+islands_reveal.help = Each on its own shows just the island under the pointer.
+islands_reveal.keywords = islands each own together pop out reveal show stretch
 islands_reveal.step = Islands
 keep_status_visible.label = Keep the status island visible
 keep_status_visible.help = It covers the corner of maximized windows.
 keep_status_visible.keywords = status island clock time keep visible always pop out
 keep_status_visible.step = Keeping the status island visible
 welcome.label = Hexway runs beside the Windows taskbar
-welcome.help = It changes nothing in Windows. Everything here can be changed later in Settings.
+welcome.help = It changes nothing in Windows; all of this can change later.
+# Its line while Hexway replaces the Windows taskbar.
+welcome.replacing = All of this can change later.
 welcome.keywords = welcome get started first run begin
 start_empty.label = Start comes with a few tiles
-start_empty.help = Files, Windows Settings and Hexway settings, until you change them.
+start_empty.help = Files, Windows Settings and Hexway settings.
 start_empty.keywords = start empty tiles first
 open_screens.help = A screen you plug in later gets a Secondary bar.
 open_screens.keywords = screens monitors displays
 start_with_windows.label = Start with Windows
-start_with_windows.help = Hexway starts when you sign in. Off until you turn it on.
+start_with_windows.help = Hexway starts when you sign in.
 start_with_windows.keywords = startup autostart sign in boot login run
 start_with_windows.unknown = Windows did not say whether Hexway starts with it.
 way_back.label = Getting back out
 # {page}: the About page's name, where Quit Hexway is.
-way_back.help = To stop using Hexway, quit it from {page}. The Windows taskbar is still there; Hexway never changed it. If Hexway stops responding, end it in Task Manager, and if a gap stays at the edge, sign out and in again.
-way_back.keywords = quit stop uninstall back out
+way_back.help = Quit Hexway from {page}; if it stops responding, end it in Task Manager.
+way_back.keywords = quit stop uninstall back out task manager responding
 finish_get_started.label = That is all
 # {page}: the About page's name, where Get started can be shown again.
-finish_get_started.help = You can come back here from {page}.
+finish_get_started.help = Get started stays in {page}.
 finish_get_started.keywords = done finish get started
 show_get_started.label = Get started
 show_get_started.help = The first steps again. Showing them changes nothing.
@@ -640,14 +642,14 @@ handover.label = Hand config.ini over
 handover.help = config.ini holds settings.
 handover.keywords = config.ini handover move settings launchers file
 export_setup.label = Export your setup
-export_setup.help = Pages, tiles, routines, commands and pictures, in one file you can bring to another PC.
-export_setup.keywords = export backup save share file setup move pc
+export_setup.help = Pages, tiles, routines, commands and pictures, in one file.
+export_setup.keywords = export backup save share file setup move pc another bring
 import_setup.label = Import a setup
-import_setup.help = Adds what the file holds next to what you have. What it brings asks before its first run.
-import_setup.keywords = import restore load file setup move pc
+import_setup.help = Adds what the file holds next to what you have.
+import_setup.keywords = import restore load file setup move pc asks trust
 export_parts.label = What goes in the file
-export_parts.help = Hives and screens stay unless you take them: they point at this PC's windows and screens.
-export_parts.keywords = export parts look bar start commands routines keyboard hives screens
+export_parts.help = Hives and screens stay unless you take them: they belong to this PC.
+export_parts.keywords = export parts look bar start commands routines keyboard hives screens windows
 export_lines.label = What leaves this PC
 export_lines.help = Everything the file runs, in full, so nothing private leaves unseen.
 export_lines.keywords = export commands programs paths review privacy
@@ -661,7 +663,7 @@ import_lines.label = What the file brings
 import_lines.help = Trust does not come with the file: whatever runs asks before its first run.
 import_lines.keywords = import preview pages tiles commands routines left out
 import_mode.label = Start pages
-import_mode.help = Replacing keeps the tiles config.ini locks.
+import_mode.help = Replacing keeps tiles locked by config.ini.
 import_mode.keywords = import start pages add replace layout
 import_confirm.label = Import it
 import_confirm.help = One step, with a backup first: Undo takes it all back.
@@ -670,29 +672,29 @@ import_cancel.label = Not now
 import_cancel.help = Nothing changes.
 import_cancel.keywords = import cancel
 remove_unused_pictures.label = Remove unused pictures
-remove_unused_pictures.help = Moves the pictures nothing uses aside, where Restore finds them for 30 days. Pictures added in the last 7 days stay.
-remove_unused_pictures.keywords = pictures images clean unused storage space folder
+remove_unused_pictures.help = Moves pictures nothing uses aside, for 30 days.
+remove_unused_pictures.keywords = pictures images clean unused storage space folder restore
 restore_pictures.label = Restore removed pictures
 restore_pictures.help = Puts back every picture removed in the last 30 days.
 restore_pictures.keywords = pictures images restore undo removed folder
 start_button.label = Start button
-start_button.help = What the Start button shows on every bar. Image fill covers the button where it is compact; in a search field the picture shows as an icon.
-start_button.keywords = start button mark logo icon picture image custom
+start_button.help = What the Start button shows on every bar.
+start_button.keywords = start button mark logo icon picture image custom compact fill search field
 start_button.step = Start button
 start_button_picture.label = Picture
 start_button_picture.help = No picture yet: the button shows the Hexway mark.
-start_button_picture.set = Your own picture. Choose another, or reset it to go back to the mark.
+start_button_picture.set = Your own picture; choose another, or reset to go back to the mark.
 start_button_picture.keywords = start button picture image icon logo custom
 start_button_picture.step = Start button picture
 start_button_underline.label = Corridor line under my picture
-start_button_underline.help = Keeps the accent line under your icon, so the button still reads as Start.
+start_button_underline.help = Keeps the accent line under your icon, so it still reads as Start.
 start_button_underline.keywords = start button corridor line underline accent
 start_button_underline.step = Corridor line under the picture
-start_button_page.help = Your own glyph, letters or picture on the button that opens Start, and how it looks on every bar.
+start_button_page.help = Your own glyph, letters or picture on the Start button.
 start_button_page.keywords = start button mark logo icon picture image glyph letters custom
 start_button_crops.label = How it looks
-start_button_crops.help = Your button on a docked bar, on islands in both styles, and on a slim bar at the side.
-start_button_crops.keywords = start button preview look islands docked console
+start_button_crops.help = Your button on a docked bar, on islands and on a slim bar.
+start_button_crops.keywords = start button preview look islands docked console styles side
 start_button_glyphs.label = Glyph
 start_button_glyphs.help = One of Hexway's glyphs as the button's icon.
 start_button_glyphs.keywords = start button glyph symbol icon
@@ -703,13 +705,13 @@ start_button_crop.label = Picture position
 start_button_crop.help = Drag the frame to the part the button shows; the slider zooms. The button takes it when you let go.
 start_button_crop.keywords = start button picture position crop focus zoom
 surfaces.label = Surfaces
-surfaces.help = The dark panels every bar, Start and this window are drawn on.
+surfaces.help = The dark panels everything is drawn on.
 surfaces.keywords = surfaces background dark panels warm graphite void theme colours
 surfaces.step = Surfaces
-customize_colours.help = Your own accent, surfaces and text, checked as you go so everything stays readable.
-customize_colours.keywords = colours colors theme custom accent surfaces text editor
+customize_colours.help = Your own accent, surfaces and text, kept readable.
+customize_colours.keywords = colours colors theme custom accent surfaces text editor checked
 theme_preview.label = How it looks
-theme_preview.help = Start, the controls and the results, in your colours. The bar itself changes as you go.
+theme_preview.help = Start, the controls and the results, in your colours.
 theme_preview.keywords = preview colours theme specimen
 seed_accent.label = Accent
 seed_accent.help = The corridor line, selections, switches and the open Start button.
@@ -727,28 +729,28 @@ theme_checks.label = Readability
 theme_checks.help = Each rule your colours keep, measured as you go.
 theme_checks.keywords = contrast readability checks accessibility
 object_colours.label = Colours
-object_colours.help = The colours tiles and hives can take. Yours are outlined.
-object_colours.keywords = tile hive colours colors swatches object
+object_colours.help = The colours tiles and hives can take; yours are outlined.
+object_colours.keywords = tile hive colours colors swatches object outlined
 add_object_colour.label = Add a colour
-add_object_colour.help = Type #RRGGBB and press Enter. Up to 8 of your own; past that the oldest goes.
-add_object_colour.keywords = add colour color tile hive swatch custom
+add_object_colour.help = Type #RRGGBB and press Enter; past 8, the oldest goes.
+add_object_colour.keywords = add colour color tile hive swatch custom oldest
 save_preset.label = Save as a preset
 # {page}: the Appearance page's name, where presets are listed.
-save_preset.help = Keeps this whole look, colours and Start button included, with your presets on {page}.
+save_preset.help = Keeps this whole look, colours and Start button included.
 save_preset.keywords = preset save look theme
 reset_colours.label = Reset colours to Corridor
-reset_colours.help = Takes out your accent, surfaces and text. Your tile and hive colours stay.
-reset_colours.keywords = reset colours colors corridor default
+reset_colours.help = Takes out your accent, surfaces and text; tile colours stay.
+reset_colours.keywords = reset colours colors corridor default hive
 user_preset.keywords = preset mine look theme
 # A preset of the person's own. {base}: the built-in preset it starts from, as the preset row names it.
-user_preset.based = Starts from {base}. Type a new name and press Enter to rename it.
+user_preset.based = Starts from {base}; type a name and press Enter to rename it.
 user_preset.in_use = In use. Type a new name and press Enter to rename it.
 hive_item.keywords = hive hives group windows edit
 # A hive in the list. {count}: how many windows it holds.
 hive_item.windows[one] = {count} window
 hive_item.windows[other] = {count} windows
 no_hives.label = No hives yet
-no_hives.help = Right-click a window's button on the bar and choose "New hive from this window", or "New hive from open windows..." in the same menu.
+no_hives.help = Right-click a window's button and choose New hive from this window.
 no_hives.keywords = hive hives new group windows
 hive_name.label = Name
 hive_name.help = Press Enter to keep a new name.
@@ -765,7 +767,7 @@ hive_member.open = Open now.
 hive_member.closed = Not open.
 hive_arrangement.label = Arrangement
 hive_arrangement.help = Each window in its place on these screens, the one in front outlined.
-hive_arrangement.none = No arrangement for these screens yet: place its windows, then save where they are.
+hive_arrangement.none = No arrangement for these screens yet: place its windows, then save.
 hive_arrangement.keywords = hive arrangement layout screens map zones
 hive_save_arrangement.label = Save where the windows are now
 hive_save_arrangement.help = Keeps where its open windows stand, for these screens. Closed ones keep their last place.
@@ -958,7 +960,7 @@ none = None
 # Why a recorded shortcut is refused.
 escape_is_windows = Ctrl+Esc and Ctrl+Shift+Esc belong to Windows.
 ends_on_a_key = A shortcut ends on a letter, a digit, an F key or Space.
-win_key_stays = The Win key stays Windows'.
+win_key_stays = The Windows key stays with Windows.
 # {key}: the letter or digit pressed with Ctrl and Alt.
 altgr_character = Ctrl+Alt+{key} types a character on keyboards with AltGr. Try Ctrl+Shift+{key}.
 f12_for_debuggers = F12 is kept for debuggers.
@@ -1136,8 +1138,8 @@ screen_own_size = This bar's own size. General: {value}.
 screen_own_form = This bar's own form. General: {value}.
 # The windows row's. {value}: the general choice.
 screen_own_windows = This bar's own list. General: {value}.
-no_config_file = You have no config.ini. Hexway reads one from %APPDATA%\Hexway if you make it.
-quit_routine_running = Its bars close, and Start no longer opens until you start Hexway again from the Windows Start menu. A routine is running: it stops, and what it opened stays open.
+no_config_file = No config.ini yet: Hexway reads one from %APPDATA%\Hexway.
+quit_routine_running = A routine is running: it stops, and what it opened stays open.
 recording = Press the new shortcut. Esc cancels.
 # The Language row's help while it names a language Hexway has no translation
 # for. {tag}: the language tag as written.
@@ -2183,16 +2185,16 @@ command = Quick command
 
 [editor.row]
 new_routine.label = New routine
-new_routine.help = Steps that run in order: open apps and folders, wait, place windows.
-new_routine.keywords = new routine add create steps automate
+new_routine.help = Steps that run in order: open, wait, place windows.
+new_routine.keywords = new routine add create steps automate apps folders
 new_command.label = New quick command
-new_command.help = One thing on one click: open, run, a Hexway action or a search.
+new_command.help = One thing on one click: open, run, an action or a search.
 new_command.keywords = new quick command add create launcher shortcut
 name.label = Name
 hotkey.label = Shortcut
 hotkey.help = Runs the routine from anywhere.
 test_run.label = Test run
-test_run.help = Runs it now, as it is saved. Windows it opens stay open.
+test_run.help = Runs it now and shows each step's result.
 test.label = Test
 test.help = Runs it now, as it is saved.
 delete_routine.label = Delete routine
@@ -2575,7 +2577,7 @@ hue = Hue
 saturation = Saturation
 chroma = Colourfulness
 lightness = Lightness
-stopped = Stopped here: past this the accent would be hard to read.
+stopped = Thin stretches are out of reach: the accent would be hard to read there.
 # An accent refused on the surfaces and text in use. {accent}: the accent asked for, its
 # name or #RRGGBB; {used}: the accent Hexway shows instead, the same way.
 accent_refused_dark = {accent} is too dark on these surfaces, so Hexway shows {used}.
@@ -2766,27 +2768,27 @@ world_clocks = World clocks
 
 [settings.row]
 calendar_files.label = Calendar files
-calendar_files.help = Hexway reads these .ics files and never changes them. It does not sync them: events change when a file changes.
-calendar_files.keywords = calendar agenda ics file events outlook google meetings
+calendar_files.help = Hexway reads these .ics files and never changes them.
+calendar_files.keywords = calendar agenda ics file events outlook google meetings sync
 agenda.label = Agenda in the calendar
-agenda.help = The day's events under the month. Off, the calendar shows the month alone, without its link to add a file.
-agenda.keywords = agenda events calendar file day list ics
+agenda.help = The day's events under the month.
+agenda.keywords = agenda events calendar file day list ics link
 agenda.step = Agenda in the calendar
 next_event.label = Next event on the bar
-next_event.help = 10 minutes before, the clock's date line names the event. Anyone who can see your screen sees it too.
-next_event.keywords = next event agenda meeting clock date reminder
+next_event.help = The clock's date line names it 10 minutes before, for all to see.
+next_event.keywords = next event agenda meeting clock date reminder privacy anyone
 next_event.step = Next event on the bar
 world_clocks.label = World clocks
-world_clocks.help = Up to two places, before the clock on the bar and under the date in the calendar.
+world_clocks.help = Up to two places, before the clock on the bar.
 world_clocks.keywords = world clock time zone city place second clock
 world_place.label = Add a place
-world_place.help = A city, such as Tokyo or Montreal, or a time zone, such as Asia/Tokyo. Enter adds it.
-world_place.keywords = add world clock city place time zone
+world_place.help = A city such as Tokyo, or a zone such as Asia/Tokyo.
+world_place.keywords = add world clock city place time zone montreal
 reset_calendar.keywords = reset calendar defaults world clocks
 on_the_bar.label = On the bar
 # {page}: the Screens page's name.
-on_the_bar.help = Main and its copies show these, in this order. Other screens follow their content on {page}.
-on_the_bar.keywords = order modules move up down clock date system status telemetry end
+on_the_bar.help = Main and its copies show these, in this order.
+on_the_bar.keywords = order modules move up down clock date system status telemetry end content
 
 [settings.calendar]
 # A calendar file's buttons.
@@ -2850,7 +2852,7 @@ on_the_bar_down = {module} moved down
 # The Bar page's row that opens the Calendar page. {page}: that page's
 # name.
 calendar_page.label = {page} and world clocks
-calendar_page.help = The files the clock's calendar reads, the next event on the bar, and the world clocks.
+calendar_page.help = The calendar's files, the next event and world clocks.
 calendar_page.keywords = calendar agenda ics world clocks next event time zone
 
 [settings.button]
@@ -2914,34 +2916,34 @@ media = Media controls
 # The Bar page's row that opens the Quick settings page. {page}: that
 # page's name.
 quick_settings_page.label = {page} and media
-quick_settings_page.help = The wheel and middle-click on the volume, the volume per app, and the media controls on the bar.
-quick_settings_page.keywords = quick settings volume sound wheel mute mixer media music player controls
+quick_settings_page.help = The volume wheel and middle-click, and media on the bar.
+quick_settings_page.keywords = quick settings volume sound wheel mute mixer media music player controls app
 volume_wheel.label = The wheel changes the volume
-volume_wheel.help = Scroll over the quick settings icons or the media controls; each notch moves 2. If scrolling inactive windows is off in Windows, the wheel goes to your app instead.
-volume_wheel.keywords = wheel scroll volume sound louder quieter notch
+volume_wheel.help = Scroll over the volume or media to change it.
+volume_wheel.keywords = wheel scroll volume sound louder quieter notch inactive scrolling
 volume_wheel.step = The wheel changes the volume
 middle_click.label = Middle-click mutes
-middle_click.help = A middle-click on the quick settings icons or the media controls mutes the sound, and another unmutes it.
-middle_click.keywords = middle click mute unmute sound wheel button
+middle_click.help = A middle-click on the volume or media mutes; another unmutes.
+middle_click.keywords = middle click mute unmute sound wheel button icons controls
 middle_click.step = Middle-click mutes
 volume_per_app.label = Volume per app in the panel
-volume_per_app.help = A level for each app playing or played in the last minute, and for Windows' own sounds.
-volume_per_app.keywords = volume per app mixer sound session level
+volume_per_app.help = A level for each app heard in the last minute.
+volume_per_app.keywords = volume per app mixer sound session level windows sounds
 volume_per_app.step = Volume per app in the panel
 media_controls.label = Media controls on the bar
-media_controls.help = The player your media keys control, with its title and buttons. Main and its copies show them.
+media_controls.help = The player your media keys control, with its title and buttons.
 media_controls.keywords = media music player controls play pause next song track spotify
 media_titles.label = Titles on the bar
-media_titles.help = Off: the bar shows the player's icon and the buttons; the title shows only in the panel.
-media_titles.keywords = media title song track artist name privacy
+media_titles.help = Off, the title shows only in the panel.
+media_titles.keywords = media title song track artist name privacy player icon buttons
 media_titles.step = Titles on the bar
 media_linger.label = Keep a paused player on the bar
 media_linger.help = A player shows once it plays.
 media_linger.keywords = paused player linger stay leave minutes media
 media_linger.step = Keep a paused player on the bar
 hidden_players.label = Hidden players
-hidden_players.help = Players hidden from their menu on the bar. They still show in quick settings and the media panel.
-hidden_players.keywords = hidden players hide media app show again
+hidden_players.help = Players hidden from the bar; quick settings still shows them.
+hidden_players.keywords = hidden players hide media app show again menu panel
 reset_quick_settings.keywords = reset quick settings media volume defaults
 screen_module.media = Media controls
 screen_module.quick_settings = Quick settings
@@ -3048,24 +3050,24 @@ icon_battery.help = Its level and whether it charges, on a PC with a battery.
 icon_battery.keywords = battery power charge icon bar status laptop
 icon_battery.step = Battery icon
 network_name.label = Show the Wi-Fi network name
-network_name.help = Names the connected network in quick settings and on a Wide bar, in place of Wi-Fi or Ethernet.
-network_name.keywords = wifi wi-fi network name ssid connected show
+network_name.help = Names the connected network in quick settings and on a Wide bar.
+network_name.keywords = wifi wi-fi network name ssid connected show ethernet
 network_name.step = Wi-Fi network name
 bluetooth_guard.label = Confirm turning Bluetooth off
-bluetooth_guard.help = Bluetooth turns back on after 15 s unless you keep it off, so a Bluetooth mouse or keyboard cannot lock you out. Quitting or signing out turns it back on first; ending Hexway from Task Manager, or a crash, cannot.
+bluetooth_guard.help = Bluetooth comes back on after 15 s unless you keep it off.
 bluetooth_guard.keywords = bluetooth off confirm keep mouse keyboard guard radio
 bluetooth_guard.step = Confirm turning Bluetooth off
 living_mark.label = The Hexway mark shows status
-living_mark.help = The line through the mark breaks when there is no internet, and the mark calms on energy saver. Nothing moves. Not on a Start button with its own picture, glyph or letters.
-living_mark.keywords = mark logo start status internet offline energy saver
+living_mark.help = The mark's line breaks when you are offline.
+living_mark.keywords = mark logo start status internet offline energy saver glyph letters picture calms
 living_mark.step = The Hexway mark shows status
 calm_on_saver.label = Calmer on energy saver
-calm_on_saver.help = While Windows' energy saver is on, Hexway's animations stop.
-calm_on_saver.keywords = energy saver battery calm motion animation
+calm_on_saver.help = No animations while energy saver is on.
+calm_on_saver.keywords = energy saver battery calm motion animation animations
 calm_on_saver.step = Calmer on energy saver
 startup_reveal.label = Startup reveal
-startup_reveal.help = When Hexway starts, the bars fade in and a line runs along them. Not with animations off.
-startup_reveal.keywords = startup reveal animation start fade
+startup_reveal.help = The bars fade in with a line along them, unless animations are off.
+startup_reveal.keywords = startup reveal animation start fade animations
 startup_reveal.step = Startup reveal
 
 [shell]
@@ -3150,21 +3152,21 @@ indicators = Privacy indicators
 quiet = Quiet mode and Focus
 
 [settings.row]
-indicator_apps.label = Name the apps using the microphone, camera or location
-indicator_apps.help = The indicators by the status icons say which apps use them. Names show only on the bar and are never kept.
-indicator_apps.keywords = microphone camera webcam location privacy indicator app name in use
+indicator_apps.label = Name the apps behind each indicator
+indicator_apps.help = Names show only on the bar and are never kept.
+indicator_apps.keywords = microphone camera webcam location privacy indicator app name in use status icons
 indicator_apps.step = App names on the privacy indicators
 quiet_presenting.label = Quiet while presenting
-quiet_presenting.help = Turns on when Windows says you are presenting or your screen is duplicated.
-quiet_presenting.keywords = quiet presenting presentation duplicate projector screen share calm
+quiet_presenting.help = Turns on while you present or duplicate your screen.
+quiet_presenting.keywords = quiet presenting presentation duplicate projector screen share calm duplicated
 quiet_presenting.step = Quiet while presenting
 quiet_hotkey.label = Quiet mode shortcut
 quiet_hotkey.help = Turns Quiet mode on for an hour, or off.
 quiet_hotkey.keywords = quiet mode shortcut hotkey keyboard calm
 quiet_hotkey.step = Quiet mode shortcut
 keyboard_quiet_hotkey.keywords = hotkey shortcut keyboard quiet
-quiet_windows.label = Windows' banners
-quiet_windows.help = Windows still shows its banners. Turn on Do not disturb for those.
+quiet_windows.label = Windows banners
+quiet_windows.help = Windows notifications follow Do not disturb.
 quiet_windows.keywords = do not disturb banners notifications windows quiet focus
 screen_module.bell = Notifications
 
@@ -3222,7 +3224,7 @@ tray = Tray
 tray = Tray
 
 [settings.row]
-tray_page.help = Other apps' icons, while Hexway replaces the Windows taskbar: which show on the bar and which stay under the arrow.
+tray_page.help = Which tray icons show on the bar.
 tray_page.keywords = tray systray notification area icons hidden overflow chevron arrow
 tray_icons.label = Icons on the bar
 tray_icons.help = Hidden icons stay one click away under the arrow.
@@ -3250,21 +3252,18 @@ keep = Keep
 bring_back = Bring it back
 kept = Hexway is your taskbar. To bring back the Windows taskbar, turn this off or quit Hexway.
 back = The Windows taskbar is back.
-# What changes, said before Replace now, one sentence each.
+# What changes, the lines of the sheet under the switch that replaces the
+# Windows taskbar.
 change_hidden = The Windows taskbar is hidden on every screen only while Hexway runs. When Hexway quits, or when Hexway's own code fails, it comes back.
-change_ended = If Hexway is ended from Task Manager, crashes hard or stops responding, it comes back on Hexway's next start, or turn off "Automatically hide the taskbar" in Windows Settings, or run explorer.exe from Task Manager.
-change_auto_hide = While Hexway replaces the Windows taskbar, Windows' "Automatically hide the taskbar" is Hexway's: it stays on, and a change to it is not kept. Your own setting comes back when Hexway stops.
+change_auto_hide = While Hexway replaces the Windows taskbar, the Windows setting "Automatically hide the taskbar" is Hexway's: it stays on, and a change to it is not kept.
+change_own_auto_hide = Your own auto-hide setting comes back when Hexway stops.
 change_tray = Tray icons, app badges and progress move to Hexway's bar.
-change_start = Windows' Start, search and notifications stay, and the Windows key stays Windows' unless you choose Hexway's below.
-change_missing = Not on Hexway's bar: Widgets, Task view and the search box. Their shortcuts still work. To safely remove hardware, right-click the drive in File Explorer, then Eject.
-# What must be on the main bar before Replace now.
-checklist = Start, the tray, quick settings, the clock and the bell are on your Main bar.
-checklist_ready = Ready.
-checklist_missing = Some are missing, so Replace now waits.
+change_start = The Windows Start menu, search and notifications stay, and the Windows key stays with Windows unless you choose Hexway's under The Windows key, below.
+change_missing = Not on Hexway's bar: Widgets, Task view and the search box. Their shortcuts still work.
+change_eject = To safely remove hardware, right-click the drive in File Explorer, then Eject.
 add_them = Add them
 replace_now = Replace now
 not_now = Not now
-way_back = To bring back the Windows taskbar, turn this off or quit Hexway. If Hexway is ended from Task Manager, crashes hard or stops responding, it comes back when Hexway starts again; until then, or if it ever does not, turn off "Automatically hide the taskbar" in Windows Settings, run explorer.exe from Task Manager, or sign out and in again.
 # Get started's first line while Hexway replaces the Windows taskbar.
 welcome = Hexway replaces the Windows taskbar while it runs
 # The run chip's lines and buttons.
@@ -3274,8 +3273,8 @@ could_not_hide = The Windows taskbar could not be hidden, so Hexway runs beside 
 try_again = Try again
 keeps_coming_back = The Windows taskbar keeps coming back, so Hexway stopped hiding it.
 failed = Part of Hexway stopped working, so the Windows taskbar came back.
-not_put_back = The Windows taskbar is back, but its auto-hide could not be put back as it was. Change it in Windows' taskbar settings.
-unreadable = Hexway could not read its note about the Windows taskbar, so it showed it and changed nothing else. If it still hides, turn off "Automatically hide the taskbar" in Windows' taskbar settings.
+not_put_back = The Windows taskbar is back, but its auto-hide could not be put back as it was. Change it in Windows taskbar settings.
+unreadable = Hexway could not read its note about the Windows taskbar, so it showed it and changed nothing else. If it still hides, turn off "Automatically hide the taskbar" in Windows taskbar settings.
 # Why a change was not made, and what the net did, while Hexway replaces the
 # Windows taskbar.
 status_net = Hexway keeps the tray, quick settings and the clock on one bar while it replaces the Windows taskbar.
@@ -3294,13 +3293,26 @@ windows_key = The Windows key
 replace_taskbar.label = Replace the Windows taskbar
 replace_taskbar.help = Hexway runs beside it and changes nothing in Windows.
 replace_taskbar.keywords = replace windows taskbar hide takeover shell auto-hide badges progress
-replace_taskbar.flow = Nothing changes yet. Read what changes below, then Replace now.
-replace_taskbar.unavailable = Hexway cannot keep its note about the Windows taskbar on this PC, so it runs beside it.
+replace_taskbar.flow = Nothing changes yet: check the list, then Replace now.
+# The switch's line during the trial. {seconds}: the seconds left.
+replace_taskbar.trial = The Windows taskbar comes back in {seconds} s unless you keep Hexway.
+# The same after a Windows feature update. {seconds}: the seconds left.
+replace_taskbar.update_trial = Windows was updated: its taskbar returns in {seconds} s unless you keep Hexway.
+# The switch's line while Hexway replaces the Windows taskbar.
+replace_taskbar.kept = Hexway is your taskbar until you turn this off.
+# The switch's line after Hexway stopped without giving the Windows taskbar back.
+replace_taskbar.crashed = Hexway stopped unexpectedly, so the Windows taskbar came back.
+replace_taskbar.unavailable = Hexway cannot keep its note on this PC, so it runs beside the taskbar.
 # {line}: the config.ini line that locks the takeover off.
 replace_taskbar.locked = Set in config.ini: {line}. Hexway runs beside the Windows taskbar on this PC.
 taskbar_changes.label = What changes
+taskbar_changes.help = Hexway's bar takes its place while Hexway runs.
 taskbar_changes.keywords = changes hidden tray start auto-hide task manager explorer badges progress
+taskbar_checklist.label = Your Main bar is ready
+taskbar_checklist.help = Start, the tray, quick settings, the clock and the bell are on it.
 taskbar_checklist.keywords = checklist start tray quick settings clock main bar
+taskbar_checklist.waiting = Your Main bar is not ready yet
+taskbar_checklist.missing = Start, the tray, quick settings, the clock and the bell go on it first.
 replace_now.label = Hide the Windows taskbar now
 replace_now.help = It hides at once. Keep it within 15 s, or it comes back.
 replace_now.keywords = replace now hide
@@ -3308,37 +3320,30 @@ not_now.label = Not now
 not_now.help = Nothing changes.
 not_now.keywords = not now cancel
 keep_taskbar.label = Keep Hexway as your taskbar
-keep_taskbar.help = Hexway hides the Windows taskbar again each time it starts on this PC.
+keep_taskbar.help = Hexway hides the Windows taskbar again each time it starts.
 keep_taskbar.keywords = keep
 bring_taskbar_back.label = Bring back the Windows taskbar
 bring_taskbar_back.help = It comes back at once.
 bring_taskbar_back.keywords = bring back windows taskbar
 taskbar_way_back.label = Getting the Windows taskbar back
+taskbar_way_back.help = Turn off Replace the Windows taskbar, or quit Hexway.
 taskbar_way_back.keywords = way back quit crash task manager explorer sign out auto-hide
-taskbar_windows.label = Windows' taskbar settings
+taskbar_windows.label = Windows taskbar settings
 taskbar_windows.help = "Automatically hide the taskbar" is there.
 taskbar_windows.keywords = windows taskbar settings auto-hide automatically hide
 # The Windows key switches, on the Windows taskbar and Keyboard pages.
 win_key_start.label = The Windows key opens Hexway's Start
-win_key_start.help = A tap on the Windows key opens and closes Hexway's Start. Hexway watches the Windows key to do this. Some security programs warn about it.
-win_key_start.keywords = windows key start open
+win_key_start.help = A tap on the Windows key opens and closes Hexway's Start.
+win_key_start.keywords = windows key start open security warn elevated hook privacy administrator watched ctrl+esc
 win_key_shortcuts.label = Windows key shortcuts follow Hexway's bar
-win_key_shortcuts.help = Win+1 to 9 open the bar's buttons, Win+T lists the open windows, and Win+B opens the tray. Win+Shift+number opens a new window, Win+Ctrl+number cycles a button's windows, and Win+Alt+number opens its menu. Hexway watches the Windows key to do this. Some security programs warn about it.
-win_key_shortcuts.keywords = win+1 windows key shortcuts number taskbar tray
+win_key_shortcuts.help = Win+1 to 9, Win+T and Win+B use Hexway's bar.
+win_key_shortcuts.keywords = win+1 windows key shortcuts number taskbar tray cycles
 leave_win_key_to.label = Leave the Windows key to these apps
-leave_win_key_to.help = While one of these programs is in front, the Windows key reaches it: Remote Desktop and virtual machines keep it. A comma-separated list of program names or full paths, or none.
-leave_win_key_to.keywords = leave windows key remote desktop virtual machine mstsc vmconnect exclusions
+leave_win_key_to.help = These programs keep the Windows key while in front.
+leave_win_key_to.keywords = leave windows key remote desktop virtual machine mstsc vmconnect exclusions comma separated list names paths none machines
 leave_win_key_to.step = Leave the Windows key to
 # What the field says under its row when the text is not a list.
 leave_win_key_to.not_a_list = Write a comma-separated list of program names or full paths, or none.
-# The honest notes: an administrator window blinds the hook (WK-10), and the
-# hook watches the Windows key, nothing else (WK-11).
-win_key_administrator.label = While a program running as administrator is in front
-win_key_administrator.help = Windows does not let Hexway see the keys then: the Windows key stays Windows' until another window is in front. Hexway never asks to run as administrator.
-win_key_administrator.keywords = administrator elevated windows key security
-win_key_watched.label = What Hexway watches
-win_key_watched.help = Hexway watches the Windows key and the chords it takes, nothing else: no other key is ever looked at or stored. Ctrl+Esc always opens Windows' Start.
-win_key_watched.keywords = windows key watched hook ctrl+esc privacy security
 
 [settings.button]
 
@@ -3386,7 +3391,7 @@ held_by_tray = {chord} already opens the tray's icons.
 
 [settings.row]
 tray_hotkey.label = Tray icons shortcut
-tray_hotkey.help = Opens the tray's icons in a panel the keyboard can use, while Hexway holds the tray. Win+B stays Windows'.
+tray_hotkey.help = The tray's icons in a panel the keyboard can use.
 tray_hotkey.keywords = tray icons shortcut hotkey keyboard systray notification area
 tray_hotkey.step = Tray icons shortcut
 
@@ -3400,8 +3405,8 @@ gone = That window has closed.
 
 [settings.row]
 world_cities.label = Cities
-world_cities.help = Click one to add it. Typing in the field above narrows them, in English or French.
-world_cities.keywords = cities list browse world clock place
+world_cities.help = Click one to add it; the field above narrows the list.
+world_cities.keywords = cities list browse world clock place english french typing anglais francais
 world_cities.none = No city in the list matches. Enter tries it as a time zone.
 
 [shell]
@@ -3420,3 +3425,44 @@ balloon_now = now
 # The header over the tray's icons among the results, and the line under each.
 tray = Tray icons
 kind_tray_icon = Tray icon
+
+[settings.sheet]
+# What an info button opens under its row: a title, then its lines in the order
+# the code keeps. A line after keycaps says what they do; the keycaps are drawn
+# before it from the [key] names.
+# The Windows key shortcuts sheet, under its switch on the Windows taskbar and
+# Keyboard pages.
+shortcuts.title = Windows key shortcuts
+shortcuts.open = Open the bar's buttons
+shortcuts.new_window = Open a new window
+shortcuts.cycle = Cycle a button's windows
+shortcuts.menu = Open a button's menu
+shortcuts.windows = List the open windows
+shortcuts.tray = Open the tray
+shortcuts.windows_start = The Windows Start menu
+shortcuts.watched = Hexway watches the Windows key to do this. Some security programs warn about it.
+# The What changes sheet, under the switch that replaces the Windows taskbar;
+# its lines are the taskbar.change_* texts.
+changes.title = What changes
+# How the Windows taskbar comes back, on the Windows taskbar page.
+way_back.title = Getting the Windows taskbar back
+way_back.turn_off = Turn off Replace the Windows taskbar, or quit Hexway.
+way_back.ended = If Hexway is ended from Task Manager, crashes hard or stops responding, it comes back when Hexway starts again.
+way_back.until_then = Until then, or if it never comes back, turn off "Automatically hide the taskbar" in Windows Settings, run explorer.exe from Task Manager, or sign out and in again.
+# The sheet of the Windows key group, on the Windows taskbar and Keyboard pages.
+watches.title = What Hexway watches
+watches.only = Hexway watches the Windows key and the chords it takes, nothing else: no other key is ever looked at or stored.
+watches.warned = Some security programs warn about it.
+watches.windows_start = Always opens the Windows Start menu
+watches.administrator = While a program running as administrator is in front, Windows does not let Hexway see the keys: the Windows key stays with Windows.
+watches.fullscreen = Over a fullscreen app, the Windows key stays with Windows.
+watches.never_asks = Hexway never asks to run as administrator.
+# The Bluetooth guard sheet, under its switch on Quick settings.
+bluetooth.title = The Bluetooth guard
+bluetooth.back_on = Bluetooth turns back on after 15 s unless you keep it off, so a Bluetooth mouse or keyboard cannot lock you out.
+bluetooth.quitting = Quitting Hexway or signing out turns it back on first.
+bluetooth.ending = Ending Hexway from Task Manager, or a crash, cannot.
+# The Pop out sheet, under Visibility on Screens.
+pop_out.title = Pop out
+pop_out.hides = The bar hides until you rest the pointer on the edge, or press Start's hotkey.
+pop_out.delays = Reveal delay and Hide delay set how long it waits.

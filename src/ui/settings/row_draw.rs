@@ -1,16 +1,18 @@
 //! Drawing one row: the rule between it and the row above, a door's plate,
-//! its label, its help line (after a note naming the screens that keep their
-//! own value, with its action to the Screens page), the lock's line with
-//! "Open" when `config.ini` sets it or the reason it waits, dimmed, a
-//! refusal under it in the critical colour, the reset glyph when its value
-//! differs from the default, and its control.
+//! its label and the info button after it, its help line (after a note
+//! naming the screens that keep their own value, with its action to the
+//! Screens page), the lock's line with "Open" when `config.ini` sets it or
+//! the reason it waits, dimmed, a refusal under it in the critical colour,
+//! the reset glyph when its value differs from the default, and its
+//! control.
 
 // -- Crate Imports --
 use super::SettingsView;
 use super::content_draw::shifted;
 use super::copy;
 use super::layout::RowLayout;
-use super::row_layout::{NOTE_INSET, NOTE_LINE, keeps_note_room};
+use super::row_layout::{HELP_GAP, NOTE_INSET, NOTE_LINE, keeps_note_room};
+use super::sheet::{INFO_GAP, SheetOwner, info_cell};
 use super::target::Target;
 use crate::render::theme::Palette;
 use crate::render::{
@@ -45,8 +47,18 @@ impl SettingsView {
             Some(waits) if waits.holds => palette.text_tertiary,
             _ => palette.text_primary,
         };
-        context.draw_text(&row.text.label, TextStyle::Body, label_box, label_ink, TextAlignment::Leading)?;
-        let mut line_top = label_box.bottom + 2.0;
+        let info = row.spec.detail.map(|_| {
+            info_cell(label_box, context.measure_text(&row.text.label, TextStyle::Body).width)
+        });
+        let label_room = match info {
+            Some(cell) => LogicalRect { right: cell.left - INFO_GAP, ..label_box },
+            None => label_box,
+        };
+        context.draw_text(&row.text.label, TextStyle::Body, label_room, label_ink, TextAlignment::Leading)?;
+        if let Some(cell) = info {
+            self.draw_info(context, palette, cell, SheetOwner::Row(row.spec.id))?;
+        }
+        let mut line_top = label_box.bottom + HELP_GAP;
         let locked = row.text.locked();
         for (index, line) in row.help_lines.iter().enumerate() {
             let mut line_box = LogicalRect {

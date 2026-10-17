@@ -6,6 +6,7 @@
 
 // -- Crate Imports --
 use super::row_copy::{RowCopy, copy, page_label};
+use super::sheet_copy::{CHANGES_SHEET, WAY_BACK_SHEET};
 use crate::locale::{TemplateKey, TextKey};
 
 pub const PAGE_TASKBAR: TextKey = TextKey::new("settings.page.taskbar");
@@ -19,36 +20,40 @@ pub const REPLACE_TASKBAR: RowCopy = copy(
     TextKey::new("settings.row.replace_taskbar.label"),
     TextKey::new("settings.row.replace_taskbar.help"),
     TextKey::new("settings.row.replace_taskbar.keywords"),
-);
+)
+.with_detail(&CHANGES_SHEET);
 pub const REPLACE_FLOW: TextKey = TextKey::new("settings.row.replace_taskbar.flow");
+pub const REPLACE_ROW_TRIAL: TemplateKey<1> = TemplateKey::new("settings.row.replace_taskbar.trial", ["seconds"]);
+pub const REPLACE_ROW_UPDATE_TRIAL: TemplateKey<1> =
+    TemplateKey::new("settings.row.replace_taskbar.update_trial", ["seconds"]);
+pub const REPLACE_ROW_KEPT: TextKey = TextKey::new("settings.row.replace_taskbar.kept");
+pub const REPLACE_ROW_CRASHED: TextKey = TextKey::new("settings.row.replace_taskbar.crashed");
+/// The takeover and its trial as the run chip and the status line say them.
 pub const REPLACE_KEPT: TextKey = TextKey::new("taskbar.kept");
 pub const REPLACE_TRIAL: TemplateKey<1> = TemplateKey::new("taskbar.trial", ["seconds"]);
 pub const REPLACE_UPDATE_TRIAL: TemplateKey<1> = TemplateKey::new("taskbar.update_trial", ["seconds"]);
 pub const REPLACE_UNAVAILABLE: TextKey = TextKey::new("settings.row.replace_taskbar.unavailable");
 pub const REPLACE_LOCKED: TemplateKey<1> = TemplateKey::new("settings.row.replace_taskbar.locked", ["line"]);
 
-// What changes, sentence by sentence.
+// What changes, in one line; its sheet says it in full.
 pub const TASKBAR_CHANGES: RowCopy = copy(
     GROUP_TASKBAR,
     TextKey::new("settings.row.taskbar_changes.label"),
-    TextKey::new("taskbar.change_hidden"),
+    TextKey::new("settings.row.taskbar_changes.help"),
     TextKey::new("settings.row.taskbar_changes.keywords"),
-);
-pub const CHANGE_HIDDEN: TextKey = TextKey::new("taskbar.change_hidden");
-pub const CHANGE_ENDED: TextKey = TextKey::new("taskbar.change_ended");
-pub const CHANGE_TRAY: TextKey = TextKey::new("taskbar.change_tray");
-pub const CHANGE_START: TextKey = TextKey::new("taskbar.change_start");
-pub const CHANGE_AUTO_HIDE: TextKey = TextKey::new("taskbar.change_auto_hide");
-pub const CHANGE_MISSING: TextKey = TextKey::new("taskbar.change_missing");
+)
+.with_detail(&CHANGES_SHEET);
 
 // What must be on the main bar first.
 pub const TASKBAR_CHECKLIST: RowCopy = copy(
     GROUP_TASKBAR,
-    TextKey::new("taskbar.checklist"),
-    TextKey::new("taskbar.checklist_ready"),
+    TextKey::new("settings.row.taskbar_checklist.label"),
+    TextKey::new("settings.row.taskbar_checklist.help"),
     TextKey::new("settings.row.taskbar_checklist.keywords"),
 );
-pub const CHECKLIST_MISSING: TextKey = TextKey::new("taskbar.checklist_missing");
+pub const CHECKLIST_MISSING: TextKey = TextKey::new("settings.row.taskbar_checklist.missing");
+/// The check's label while some are missing.
+pub const CHECKLIST_WAITING: TextKey = TextKey::new("settings.row.taskbar_checklist.waiting");
 pub const ADD_THEM: TextKey = TextKey::new("taskbar.add_them");
 
 // Replace now and Not now.
@@ -83,16 +88,19 @@ pub const BRING_TASKBAR_BACK: RowCopy = copy(
 );
 pub const BRING_BACK_BUTTON: TextKey = TextKey::new("taskbar.bring_back");
 
-// The way back, and Windows' own taskbar settings.
+// The way back, and the Windows taskbar settings.
 pub const TASKBAR_WAY_BACK: RowCopy = copy(
     GROUP_TASKBAR_WAY_BACK,
     TextKey::new("settings.row.taskbar_way_back.label"),
-    TextKey::new("taskbar.way_back"),
+    TextKey::new("settings.row.taskbar_way_back.help"),
     TextKey::new("settings.row.taskbar_way_back.keywords"),
-);
-pub const TASKBAR_WAY_BACK_HELP: TextKey = TextKey::new("taskbar.way_back");
-/// Get started's first line while Hexway holds the taskbar's place.
+)
+.with_detail(&WAY_BACK_SHEET);
+pub const TASKBAR_WAY_BACK_HELP: TextKey = TextKey::new("settings.row.taskbar_way_back.help");
+/// Get started's first row while Hexway holds the taskbar's place, and its
+/// line.
 pub const WELCOME_REPLACING: TextKey = TextKey::new("taskbar.welcome");
+pub const WELCOME_REPLACING_HELP: TextKey = TextKey::new("settings.row.welcome.replacing");
 pub const TASKBAR_WINDOWS: RowCopy = copy(
     GROUP_TASKBAR_WAY_BACK,
     TextKey::new("settings.row.taskbar_windows.label"),

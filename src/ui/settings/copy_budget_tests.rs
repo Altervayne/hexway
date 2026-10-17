@@ -10,7 +10,9 @@
 // Submodules.
 mod editor_budget_tests;
 mod navigation_budget_tests;
+mod row_text_budget_tests;
 mod scope_budget_tests;
+mod sheet_budget_tests;
 
 // -- Crate Imports --
 use super::band_list::BAND_MENU_WIDTH;
@@ -149,6 +151,7 @@ fn lay_out_every_page(
                 column_left: regions.column_left,
                 column_width: regions.column_width,
                 confirming: None,
+                sheet: None,
                 note: None,
                 recording: None,
                 band_menu: false,

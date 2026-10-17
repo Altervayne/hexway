@@ -12,7 +12,7 @@ use crate::render::TextStyle;
 use crate::ui::controls::{FIELD_HEIGHT, SMALL_BUTTON_HEIGHT};
 use crate::ui::settings::control_size::ControlSize;
 use crate::ui::settings::copy;
-use crate::ui::settings::rows::{Control, RowSpec};
+use crate::ui::settings::rows::{Control, RowId, RowSpec};
 
 /// The widest a field is drawn, and the gap before its Browse button.
 pub(in crate::ui) const FIELD_WIDTH: f32 = 300.0;
@@ -45,6 +45,9 @@ pub(in crate::ui) fn editor_control_size(
         forced_wide: true,
     };
     Some(match spec.control {
+        // The apps that keep the Windows key are a settings row's list, laid
+        // out with the window's other controls.
+        Control::TextField if spec.id == RowId::LeaveWinKeyTo => return None,
         Control::TextField => size(FIELD_WIDTH, FIELD_HEIGHT),
         Control::PathField(_) => {
             let browse = browse_width(measure, catalog);

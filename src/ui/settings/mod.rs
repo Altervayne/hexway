@@ -61,6 +61,7 @@ mod screen_text;
 mod screen_values;
 mod scroll_thumb;
 mod search;
+mod sheet;
 mod status;
 mod status_page;
 mod target;
@@ -149,6 +150,7 @@ pub struct SettingsView {
     field: Option<FieldEdit>,
     capture: Option<Capture>,
     confirm: Option<(RowId, Arming)>,
+    sheet: Option<sheet::SheetOwner>,
     /// A refusal under a row, and the chord "Use it here instead" would take.
     note: Option<(RowId, Phrase)>,
     swap: Option<(RowId, crate::config::HotkeyChord)>,
@@ -200,6 +202,7 @@ impl SettingsView {
             field: None,
             capture: None,
             confirm: None,
+            sheet: None,
             note: None,
             swap: None,
             status: None,

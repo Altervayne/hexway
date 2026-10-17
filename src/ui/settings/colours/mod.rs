@@ -191,7 +191,7 @@ pub(in crate::ui) fn colours_control_size(
     };
     Some(match spec.id {
         RowId::ThemePreview => wide(preview_draw::PREVIEW_HEIGHT),
-        RowId::Seed(_) => wide(seed_draw::SEED_HEIGHT),
+        RowId::Seed(_) => wide(seed_draw::seed_height(room, measure, catalog)),
         RowId::ThemeChecks => wide(checks_draw::CHECKS_HEIGHT),
         RowId::ObjectColours => wide(swatch_draw::swatches_height(model, room)),
         RowId::UserPreset(_) => preset_rows::preset_row_size(room, measure, catalog),
