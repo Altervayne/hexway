@@ -28,8 +28,9 @@ use super::start_instance::StartInstance;
 use super::timers::{CLOCK_TICK, CLOCK_TIMER};
 use super::unmatched_monitors::unmatched_monitor_report;
 use super::window_tracking::WindowTracking;
+use crate::app::carried_language::carried_language;
 use crate::app::workers::WorkerSupervisor;
-use crate::config::{History, SystemIdSource};
+use crate::config::{History, StoreSource, SystemIdSource};
 use crate::error::Error;
 use crate::platform::{Monitor, ShellChangeRegistration, Window, read_power_status};
 use crate::render::{MotionScale, RenderDevice};
@@ -57,7 +58,11 @@ impl AppState {
         let known = screens.known(&monitors, startup.session.store().screens());
         let main_screen = MainScreen::of(&known);
         let settings = LiveSettings::new(startup, &known, main_screen.as_ref());
-        let language = Language::new(&settings.effective.language);
+        // A first run speaks the language Setup carried until the first-run
+        // file takes it.
+        let first_run = settings.session.store().source() == StoreSource::Absent;
+        let carried = if first_run { carried_language() } else { None };
+        let language = Language::new(&settings.effective.language, carried);
         let plan = plan_bars(&[], &known, &settings.effective.bars);
         let power = read_power_status();
         let mut bars = Vec::with_capacity(plan.add.len());

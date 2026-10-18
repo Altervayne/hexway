@@ -64,8 +64,7 @@ pub use self::{
 pub(crate) use decode::split_text_lines;
 pub(crate) use line_kind::{LineKind, classify_line};
 pub use diagnostic::AccentRefusal;
-pub use docking::DockEdge;
-pub use environment::expand_environment_variables;
+pub use self::{docking::DockEdge, environment::expand_environment_variables};
 pub use hives::{
     ArrangementUnreadable, CaptureContext, CapturedPlace, CapturedWindow, HiveMember, HiveMode, HiveRecord, NewHive,
     PixelBox, SeenScreen, add_all_to_hive, capture_rect, choose_arrangement, create_hive, delete_hive,
@@ -77,8 +76,8 @@ pub use held_images::{
 pub use image_users::{image_places, used_image_names};
 pub use install_record::{
     AppsEntryValue, HEXWAY_PROGRAM, HEXWAY_SHORTCUT, INSTALL_RECORD_FILE_NAME, INSTALL_RECORD_SCHEMA, InstallRecord,
-    InstallRecordRead, ProgramRecord, QUIET_ARGUMENT, UNINSTALL_ARGUMENT, apps_entry_values, load_install_record,
-    save_install_record,
+    InstallRecordRead, ProgramRecord, QUIET_ARGUMENT, SETTINGS_SCHEMA, UNINSTALL_ARGUMENT, apps_entry_values,
+    load_install_record, save_install_record,
 };
 pub use keys::parse_leave_win_key_to;
 pub use images::{
@@ -154,6 +153,7 @@ pub use status::{
 };
 pub use tray::{TrayIdentity, TrayPlace, TraySlot, parse_guid, tray_move_operations, tray_record_for};
 pub use trust::{TrustFile, default_trust_path, load_trust, save_trust};
+pub(crate) use trust::sha256_hex;
 pub use windows::{
     PinRecord, WindowButtons, WindowExpand, WindowGrouping, WindowScope, pin_to_bar,
     unpin_from_bar, untrusted_pin,

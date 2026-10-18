@@ -1,6 +1,7 @@
 //! `install.ini`, beside the installed programs: the record of what an
 //! install placed in that folder. `[install]` holds the record's schema, the
-//! installed version, when it was installed and last updated, and, while an
+//! installed version, when it was installed and last updated, the language
+//! Setup showed when the person chose another than Windows', and, while an
 //! install is under way, `installing` with the version it places;
 //! `[program.<token>]` holds each program's version, the settings schema it
 //! writes, its files, its Start menu shortcut and its SHA-256. It is the
@@ -37,6 +38,10 @@ pub const INSTALL_RECORD_FILE_NAME: &str = "install.ini";
 /// The schema this build writes and reads.
 pub const INSTALL_RECORD_SCHEMA: u32 = 1;
 
+/// The `settings.ini` schema this build writes, as a program's record names
+/// it.
+pub const SETTINGS_SCHEMA: u32 = 1;
+
 const SECTION_INSTALL: &str = "install";
 const PROGRAM_PREFIX: &str = "program.";
 const KEY_SCHEMA: &str = "schema";
@@ -44,6 +49,7 @@ const KEY_VERSION: &str = "version";
 const KEY_INSTALLED_AT: &str = "installed_at";
 const KEY_UPDATED_AT: &str = "updated_at";
 const KEY_INSTALLING: &str = "installing";
+const KEY_LANGUAGE: &str = "language";
 const KEY_SETTINGS_SCHEMA: &str = "settings_schema";
 const KEY_FILES: &str = "files";
 const KEY_SHORTCUT: &str = "shortcut";
@@ -61,6 +67,10 @@ pub struct InstallRecord {
     /// The version an install in progress places. While it is set, each
     /// program's files are the old and new lists together.
     pub installing: Option<String>,
+    /// The language chosen in Setup when it differs from the one Windows
+    /// shows: Hexway takes it on its first run, and writes it with the
+    /// first settings it saves.
+    pub language: Option<String>,
     pub programs: Vec<ProgramRecord>,
 }
 
@@ -169,6 +179,7 @@ fn record_of(document: &IniDocument) -> (InstallRecord, Vec<String>) {
         installed_at: install(KEY_INSTALLED_AT).and_then(|text| parse_instant(&text)),
         updated_at: install(KEY_UPDATED_AT).and_then(|text| parse_instant(&text)),
         installing: install(KEY_INSTALLING).filter(|text| !text.is_empty()),
+        language: install(KEY_LANGUAGE).filter(|text| !text.is_empty()),
         programs,
     };
     (record, refused_names)

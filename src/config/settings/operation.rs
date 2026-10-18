@@ -13,6 +13,7 @@ use super::edit::EditRefused;
 use crate::config::decode::DecodedLine;
 use crate::config::ini::IniDocument;
 use crate::config::line_kind::{LineKind, classify_line};
+use crate::config::look::SettingKey;
 use crate::config::record_span::{RecordHealth, RecordSpan};
 use crate::config::records::is_record_name;
 
@@ -59,6 +60,16 @@ impl StoreOperation {
             }
             StoreOperation::InsertRecord { section, .. }
             | StoreOperation::RemoveRecord { section } => section,
+        }
+    }
+
+    /// Whether it sets or removes the setting `setting`.
+    pub fn names_setting(&self, setting: SettingKey) -> bool {
+        match self {
+            StoreOperation::SetKey { section, key, .. } | StoreOperation::RemoveKey { section, key } => {
+                section.eq_ignore_ascii_case(setting.section()) && key.eq_ignore_ascii_case(setting.name())
+            }
+            StoreOperation::InsertRecord { .. } | StoreOperation::RemoveRecord { .. } => false,
         }
     }
 }

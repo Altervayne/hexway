@@ -299,7 +299,8 @@ fn unsupported_schema(document: &IniDocument) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{SettingsStore, StoreSource};
+    use super::{SUPPORTED_SCHEMA, SettingsStore, StoreSource};
+    use crate::config::SETTINGS_SCHEMA;
     use crate::config::decode::decode;
     use crate::config::look::{BarForm, LookPreset};
     use crate::config::settings::typed_edit::Edit;
@@ -313,6 +314,11 @@ mod tests {
             .into_iter()
             .chain(text.encode_utf16().flat_map(to_bytes))
             .collect()
+    }
+
+    #[test]
+    fn the_schema_the_install_record_names_is_the_one_this_build_writes() {
+        assert_eq!(SETTINGS_SCHEMA.to_string(), SUPPORTED_SCHEMA);
     }
 
     #[test]

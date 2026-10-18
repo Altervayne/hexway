@@ -1,0 +1,145 @@
+//! Every word the installer's window shows, as catalog keys.
+
+// -- Crate Imports --
+use crate::locale::{TemplateKey, TextKey};
+
+pub(in crate::ui) const SETUP_WINDOW: TextKey = TextKey::new("installer.setup_window");
+pub(in crate::ui) const UNINSTALLER_WINDOW: TextKey = TextKey::new("installer.uninstaller_window");
+pub(in crate::ui) const MEGABYTES: TemplateKey<1> = TemplateKey::new("installer.megabytes", ["value"]);
+pub(in crate::ui) const CONFIRM_KEEP: TemplateKey<1> = TemplateKey::new("installer.confirm_keep", ["verb"]);
+pub(in crate::ui) const CONFIRM_NO: TextKey = TextKey::new("common.confirm_no");
+pub(in crate::ui) const NO_CANCEL: TextKey = TextKey::new("installer.no_cancel");
+
+// Buttons.
+pub(in crate::ui) const INSTALL: TextKey = TextKey::new("installer.button.install");
+pub(in crate::ui) const CANCEL: TextKey = TextKey::new("common.cancel");
+pub(in crate::ui) const FINISH: TextKey = TextKey::new("installer.button.finish");
+pub(in crate::ui) const CLOSE: TextKey = TextKey::new("installer.button.close");
+pub(in crate::ui) const TRY_AGAIN: TextKey = TextKey::new("installer.button.try_again");
+pub(in crate::ui) const END_HEXWAY: TextKey = TextKey::new("installer.button.end_hexway");
+pub(in crate::ui) const UPDATE: TextKey = TextKey::new("installer.button.update");
+pub(in crate::ui) const REPAIR: TextKey = TextKey::new("installer.button.repair");
+pub(in crate::ui) const UNINSTALL: TextKey = TextKey::new("installer.button.uninstall");
+pub(in crate::ui) const OPEN_DOWNLOAD_PAGE: TextKey = TextKey::new("installer.button.open_download_page");
+pub(in crate::ui) const OPEN_FOLDER: TextKey = TextKey::new("installer.button.open_folder");
+pub(in crate::ui) const OPEN_TASKBAR_SETTINGS: TextKey = TextKey::new("installer.button.open_taskbar_settings");
+
+// The first pages.
+pub(in crate::ui) const INSTALL_TITLE: TemplateKey<1> = TemplateKey::new("installer.install.title", ["version"]);
+pub(in crate::ui) const INSTALL_WHAT: TextKey = TextKey::new("installer.install.what");
+pub(in crate::ui) const INSTALL_PROMISE: TextKey = TextKey::new("installer.install.promise");
+pub(in crate::ui) const INSTALL_WHERE: TemplateKey<2> = TemplateKey::new("installer.install.where", ["folder", "size"]);
+pub(in crate::ui) const INSTALL_ADDS: TextKey = TextKey::new("installer.install.adds");
+pub(in crate::ui) const START_WITH_WINDOWS: TextKey = TextKey::new("settings.row.start_with_windows.label");
+pub(in crate::ui) const START_WITH_WINDOWS_HELP: TextKey = TextKey::new("settings.row.start_with_windows.help");
+pub(in crate::ui) const UPDATE_TITLE: TemplateKey<1> = TemplateKey::new("installer.update.title", ["version"]);
+pub(in crate::ui) const UPDATE_INSTALLED: TemplateKey<1> = TemplateKey::new("installer.update.installed", ["installed"]);
+pub(in crate::ui) const UPDATE_SETTINGS: TextKey = TextKey::new("installer.update.settings");
+pub(in crate::ui) const UPDATE_RUNNING: TextKey = TextKey::new("installer.update.running");
+pub(in crate::ui) const UPDATE_HOLDING: TextKey = TextKey::new("installer.update.holding");
+pub(in crate::ui) const BUSY_ROUTINE: TextKey = TextKey::new("settings.help.quit_routine_running");
+pub(in crate::ui) const BUSY_TRIAL: TextKey = TextKey::new("installer.update.trial");
+pub(in crate::ui) const BUSY_KEEP_OR_REVERT: TextKey = TextKey::new("installer.update.keep_or_revert");
+pub(in crate::ui) const BUSY_BLUETOOTH: TextKey = TextKey::new("installer.update.bluetooth");
+pub(in crate::ui) const OTHER_FOLDER: TemplateKey<1> = TemplateKey::new("installer.update.other_folder", ["folder"]);
+pub(in crate::ui) const RUN_REPOINTED: TextKey = TextKey::new("installer.update.run_repointed");
+pub(in crate::ui) const REPAIR_TITLE: TemplateKey<1> = TemplateKey::new("installer.repair.title", ["version"]);
+pub(in crate::ui) const REPAIR_HELP: TextKey = TextKey::new("installer.repair.help");
+pub(in crate::ui) const OLDER_TITLE: TextKey = TextKey::new("installer.older.title");
+pub(in crate::ui) const OLDER_VERSIONS: TemplateKey<2> =
+    TemplateKey::new("installer.older.versions", ["installed", "version"]);
+pub(in crate::ui) const OLDER_SCHEMA: TextKey = TextKey::new("installer.older.schema");
+pub(in crate::ui) const OLDER_ANYWAY: TemplateKey<1> = TemplateKey::new("installer.older.anyway", ["version"]);
+
+// The confirms.
+pub(in crate::ui) const CANCEL_INSTALL: TextKey = TextKey::new("installer.confirm.cancel_install");
+pub(in crate::ui) const CANCEL_UPDATE: TemplateKey<1> = TemplateKey::new("installer.confirm.cancel_update", ["installed"]);
+pub(in crate::ui) const CANCEL_REPAIR: TextKey = TextKey::new("installer.confirm.cancel_repair");
+pub(in crate::ui) const STOP: TextKey = TextKey::new("installer.confirm.stop");
+pub(in crate::ui) const KEEP_INSTALLING: TextKey = TextKey::new("installer.confirm.keep_installing");
+pub(in crate::ui) const KEEP_UPDATING: TextKey = TextKey::new("installer.confirm.keep_updating");
+pub(in crate::ui) const KEEP_REPAIRING: TextKey = TextKey::new("installer.confirm.keep_repairing");
+pub(in crate::ui) const OLDER_QUESTION: TemplateKey<1> = TemplateKey::new("installer.confirm.older", ["version"]);
+pub(in crate::ui) const OLDER_VERB: TemplateKey<1> = TemplateKey::new("installer.confirm.older_verb", ["version"]);
+pub(in crate::ui) const END_QUESTION: TextKey = TextKey::new("installer.confirm.end");
+pub(in crate::ui) const END_BLUETOOTH_QUESTION: TextKey = TextKey::new("installer.confirm.end_bluetooth");
+pub(in crate::ui) const REMOVE_QUESTION: TextKey = TextKey::new("installer.confirm.remove");
+pub(in crate::ui) const REMOVE_VERB: TextKey = TextKey::new("installer.confirm.remove_verb");
+pub(in crate::ui) const KEEP_SETTINGS: TextKey = TextKey::new("installer.confirm.keep_settings");
+
+// Progress.
+pub(in crate::ui) const PROGRESS_INSTALL: TextKey = TextKey::new("installer.progress.install");
+pub(in crate::ui) const PROGRESS_UPDATE: TextKey = TextKey::new("installer.progress.update");
+pub(in crate::ui) const PROGRESS_REPAIR: TextKey = TextKey::new("installer.progress.repair");
+pub(in crate::ui) const PROGRESS_UNINSTALL: TextKey = TextKey::new("installer.progress.uninstall");
+pub(in crate::ui) const PROGRESS_TASKBAR: TextKey = TextKey::new("installer.progress.taskbar");
+pub(in crate::ui) const STEP_CHECK: TextKey = TextKey::new("installer.step.check");
+pub(in crate::ui) const STEP_COPY: TextKey = TextKey::new("installer.step.copy");
+pub(in crate::ui) const STEP_CLOSE: TextKey = TextKey::new("installer.step.close");
+pub(in crate::ui) const STEP_START_MENU: TextKey = TextKey::new("installer.step.start_menu");
+pub(in crate::ui) const STEP_REOPEN: TextKey = TextKey::new("installer.step.reopen");
+pub(in crate::ui) const STEP_TASKBAR_BACK: TextKey = TextKey::new("installer.step.taskbar_back");
+pub(in crate::ui) const STEP_REMOVE: TextKey = TextKey::new("installer.step.remove");
+pub(in crate::ui) const STEP_RECYCLE: TextKey = TextKey::new("installer.step.recycle");
+
+// The end of a Setup run.
+pub(in crate::ui) const FINISH_INSTALLED: TextKey = TextKey::new("installer.finish.installed");
+pub(in crate::ui) const FINISH_OPENS: TextKey = TextKey::new("installer.finish.opens");
+pub(in crate::ui) const FINISH_SETTINGS_FOUND: TextKey = TextKey::new("installer.finish.settings_found");
+pub(in crate::ui) const FINISH_INSTALLED_VERSION: TemplateKey<1> =
+    TemplateKey::new("installer.finish.installed_version", ["version"]);
+pub(in crate::ui) const FINISH_OPEN_NOW: TextKey = TextKey::new("installer.finish.open_now");
+pub(in crate::ui) const FINISH_UPDATED: TemplateKey<1> = TemplateKey::new("installer.finish.updated", ["version"]);
+pub(in crate::ui) const FINISH_RUNNING_AGAIN: TextKey = TextKey::new("installer.finish.running_again");
+pub(in crate::ui) const FINISH_REPAIRED: TextKey = TextKey::new("installer.finish.repaired");
+pub(in crate::ui) const FINISH_AFTER_END: TextKey = TextKey::new("installer.finish.after_end");
+
+// Failures.
+pub(in crate::ui) const STOPPED_TITLE: TextKey = TextKey::new("installer.failure.stopped_title");
+pub(in crate::ui) const DAMAGED: TextKey = TextKey::new("installer.failure.damaged");
+pub(in crate::ui) const NOTHING_INSTALLED: TextKey = TextKey::new("installer.failure.nothing_installed");
+pub(in crate::ui) const SPACE: TemplateKey<3> = TemplateKey::new("installer.failure.space", ["size", "drive", "free"]);
+pub(in crate::ui) const ELEVATED: TextKey = TextKey::new("installer.failure.elevated");
+pub(in crate::ui) const DISK_FILLED: TextKey = TextKey::new("installer.failure.disk_filled");
+pub(in crate::ui) const STILL_WORKS: TemplateKey<1> = TemplateKey::new("installer.failure.still_works", ["installed"]);
+pub(in crate::ui) const NOT_RESPONDING: TextKey = TextKey::new("installer.failure.not_responding");
+pub(in crate::ui) const STILL_RUNNING: TemplateKey<1> =
+    TemplateKey::new("installer.failure.still_running", ["installed"]);
+pub(in crate::ui) const NOTHING_REMOVED: TemplateKey<1> =
+    TemplateKey::new("installer.failure.nothing_removed", ["installed"]);
+pub(in crate::ui) const SAVE_POINT: TextKey = TextKey::new("installer.failure.save_point");
+pub(in crate::ui) const REOPENED: TemplateKey<1> = TemplateKey::new("installer.failure.reopened", ["installed"]);
+pub(in crate::ui) const IN_USE: TextKey = TextKey::new("installer.failure.in_use");
+pub(in crate::ui) const UPDATE_KEPT: TemplateKey<1> = TemplateKey::new("installer.failure.update_kept", ["installed"]);
+pub(in crate::ui) const NOT_OPENED: TemplateKey<1> = TemplateKey::new("installer.failure.not_opened", ["reason"]);
+pub(in crate::ui) const REASON_BLOCKED: TextKey = TextKey::new("installer.failure.reason_blocked");
+pub(in crate::ui) const REASON_REMOVED: TextKey = TextKey::new("installer.failure.reason_removed");
+pub(in crate::ui) const BREAKAWAY_FRESH: TextKey = TextKey::new("installer.failure.breakaway_fresh");
+pub(in crate::ui) const BREAKAWAY_UPDATE: TextKey = TextKey::new("installer.failure.breakaway_update");
+pub(in crate::ui) const UNFINISHED: TextKey = TextKey::new("installer.failure.unfinished");
+pub(in crate::ui) const OTHER: TextKey = TextKey::new("installer.failure.other");
+pub(in crate::ui) const UNINSTALL_OTHER: TextKey = TextKey::new("installer.failure.uninstall_other");
+
+// The uninstaller.
+pub(in crate::ui) const UNINSTALL_TITLE: TextKey = TextKey::new("installer.uninstall.title");
+pub(in crate::ui) const REMOVES: TextKey = TextKey::new("installer.uninstall.removes");
+pub(in crate::ui) const REMOVES_SHORT: TextKey = TextKey::new("installer.uninstall.removes_short");
+pub(in crate::ui) const TASKBAR_COMES_BACK: TextKey = TextKey::new("taskbar.quit");
+pub(in crate::ui) const UNINSTALL_RUNNING: TextKey = TextKey::new("installer.uninstall.running");
+pub(in crate::ui) const KEEPS: TextKey = TextKey::new("installer.uninstall.keeps");
+pub(in crate::ui) const REMOVE_SETTINGS: TextKey = TextKey::new("installer.uninstall.remove_settings");
+pub(in crate::ui) const REMOVE_SETTINGS_HELP: TextKey = TextKey::new("installer.uninstall.remove_settings_help");
+pub(in crate::ui) const SHEET_TITLE: TextKey = TextKey::new("installer.uninstall.sheet_title");
+pub(in crate::ui) const SHEET_GOES_LEAD: TextKey = TextKey::new("installer.uninstall.sheet_goes_lead");
+pub(in crate::ui) const SHEET_GOES: TextKey = TextKey::new("installer.uninstall.sheet_goes");
+pub(in crate::ui) const SHEET_FOLDERS: TextKey = TextKey::new("installer.uninstall.sheet_folders");
+pub(in crate::ui) const SHEET_EXPORTS: TextKey = TextKey::new("installer.uninstall.sheet_exports");
+pub(in crate::ui) const SHEET_NEVER: TextKey = TextKey::new("installer.uninstall.sheet_never");
+pub(in crate::ui) const DONE: TextKey = TextKey::new("installer.uninstall.done");
+pub(in crate::ui) const TASKBAR_IS_BACK: TextKey = TextKey::new("taskbar.back");
+pub(in crate::ui) const DONE_KEPT: TextKey = TextKey::new("installer.uninstall.done_kept");
+pub(in crate::ui) const DONE_RECYCLED: TextKey = TextKey::new("installer.uninstall.done_recycled");
+pub(in crate::ui) const DONE_NOT_RECYCLED: TextKey = TextKey::new("installer.uninstall.done_not_recycled");
+pub(in crate::ui) const DONE_AUTO_HIDE: TextKey = TextKey::new("installer.uninstall.done_auto_hide");
+pub(in crate::ui) const DONE_FOLDER_STAYS: TextKey = TextKey::new("installer.uninstall.done_folder_stays");
+pub(in crate::ui) const DONE_OTHER_SIGN_IN: TextKey = TextKey::new("installer.uninstall.done_other_sign_in");

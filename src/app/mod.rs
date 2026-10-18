@@ -10,9 +10,15 @@ use std::fmt::{self, Display, Formatter};
 mod account;
 mod arranger_jobs;
 mod arranger_watch;
+mod busy_marks;
+mod carried_language;
 mod hives;
+mod input_words;
+mod installer;
+mod installer_window;
 mod launch_mode;
 mod loop_worker;
+mod own_window_icon;
 mod quiet;
 mod request_worker;
 mod routine;
@@ -29,6 +35,7 @@ mod workers;
 
 // Re-exported for the programs built on the library.
 pub use state::{AppState, StartupSettings};
+pub use installer::run_setup;
 pub use launch_mode::{LaunchMode, launch_mode};
 pub use takeover::{Settled, restore_shell};
 pub use uninstall::{

@@ -40,12 +40,20 @@ const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
 pub(super) struct SystemHands {
     folder: PathBuf,
     own_program: PathBuf,
+    /// End the running Hexways rather than ask them to quit: the person
+    /// chose it after one would not quit.
+    ending: bool,
 }
 
 impl SystemHands {
     /// `own_program` is the running uninstaller, inside `folder`.
     pub(super) fn new(folder: PathBuf, own_program: PathBuf) -> SystemHands {
-        SystemHands { folder, own_program }
+        SystemHands { folder, own_program, ending: false }
+    }
+
+    /// The same hands, ending the running Hexways at once.
+    pub(super) fn ending(self) -> SystemHands {
+        SystemHands { ending: true, ..self }
     }
 }
 
@@ -59,7 +67,7 @@ fn remove_if_present(path: &Path) -> Result<(), String> {
 
 /// Whether `metadata`, read without following links, is a reparse point: a
 /// symbolic link or a junction, which may lead out of its folder.
-pub(super) fn is_link(metadata: &Metadata) -> bool {
+pub(in crate::app) fn is_link(metadata: &Metadata) -> bool {
     metadata.file_type().is_symlink() || metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0
 }
 
@@ -101,7 +109,11 @@ impl UninstallHands for SystemHands {
             return QuitAnswer::Unwatched;
         }
         for hexway in &running {
-            hexway.ask_to_quit();
+            if self.ending {
+                hexway.end();
+            } else {
+                hexway.ask_to_quit();
+            }
         }
         if wait_for_exit(&running, QUIT_LIMIT) { QuitAnswer::Ended } else { QuitAnswer::StillRunning }
     }

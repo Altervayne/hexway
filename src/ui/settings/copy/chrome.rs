@@ -37,7 +37,6 @@ pub const USE_IT_HERE: TextKey = TextKey::new("settings.button.use_it_here");
 pub const ADD_TO_BAND: TextKey = TextKey::new("settings.button.add_to_band");
 pub const ADD_APP_OR_FILE: TextKey = TextKey::new("settings.button.add_app_or_file");
 pub const ADD_FOLDER: TextKey = TextKey::new("settings.button.add_folder");
-pub const CONFIRM_YES: TemplateKey<1> = TemplateKey::new("common.confirm_yes", ["verb"]);
 pub const CONFIRM_NO: TextKey = TextKey::new("common.confirm_no");
 pub const RESET_VERB: TextKey = TextKey::new("settings.confirm.reset_verb");
 pub const QUIT_VERB: TextKey = TextKey::new("settings.confirm.quit_verb");

@@ -1,0 +1,26 @@
+//! This Hexway's busy marks for a setup: checked on the clock's tick and put
+//! on the host only when they changed, so a setup reading them sees at most
+//! a second's lag and an idle Hexway writes nothing.
+
+// -- Crate Imports --
+use super::super::AppState;
+use crate::app::busy_marks::BusyMarks;
+use crate::app::takeover::TakeoverPhase;
+
+impl AppState {
+    /// Put on the host what a quit would end now, when it changed.
+    pub(in crate::app::state) fn mark_busy_for_setup(&mut self) {
+        let marks = BusyMarks {
+            holds_taskbar: self.takeover.hold.is_some(),
+            routine: self.runs.runner.is_running(),
+            trial: matches!(self.takeover.phase, TakeoverPhase::Trial { .. }),
+            keep_or_revert: self.screens.waits_for_keep(),
+            bluetooth: self.status.guards_bluetooth(),
+        }
+        .bits();
+        if marks != self.takeover.marked_busy {
+            self.host.handle().mark_busy_for_setup(marks);
+            self.takeover.marked_busy = marks;
+        }
+    }
+}

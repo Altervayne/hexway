@@ -22,6 +22,7 @@ fn record() -> InstallRecord {
         installed_at: Some(INSTALLED),
         updated_at: Some(INSTALLED + 60),
         installing: None,
+        language: Some("fr".to_owned()),
         programs: vec![ProgramRecord {
             token: "hexway".to_owned(),
             version: "1.0.0".to_owned(),

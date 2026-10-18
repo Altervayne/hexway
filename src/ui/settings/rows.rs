@@ -47,6 +47,8 @@ pub(in crate::ui) enum Control {
     EdgeCross,
     /// Nothing: the label and help say it all.
     Note,
+    /// A value shown at the row's end, as text: Hexway's version.
+    Value,
     /// The whole row opens this page, marked with a chevron.
     Door(Page),
     /// The editors' controls: a text field, a path field with Browse, a list

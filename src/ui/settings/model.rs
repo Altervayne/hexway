@@ -153,7 +153,10 @@ pub struct SettingsModel {
     /// What the next Undo and Redo would walk back or forward.
     pub undo_label: Option<Phrase>,
     pub redo_label: Option<Phrase>,
+    /// Hexway's version, as About's version row says it.
     pub version: String,
+    /// This copy is the one Setup installed: About's uninstall row acts.
+    pub installed: bool,
     /// A routine is running, so quitting stops it.
     pub routine_running: bool,
     /// The device names of the screens with a bar, whose monitor sections

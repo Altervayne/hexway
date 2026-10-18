@@ -102,6 +102,7 @@ impl SettingsView {
             Target::Button(row @ RowId::Editor(EditorRow::Delete)) => {
                 self.confirm = Some((row, Arming::begin(Instant::now(), false)));
                 self.focus = Some(Target::ConfirmNo(row));
+                self.focus_visible = true;
                 SettingsOutcome::redraw(true)
             }
             Target::ConfirmYes(row @ RowId::Editor(EditorRow::Delete)) => {

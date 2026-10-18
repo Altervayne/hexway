@@ -1,23 +1,27 @@
-//! The settings window's own icon, made at runtime: Hexway's executable
-//! carries no icon resource, so Alt+Tab and Explorer's taskbar would show the
-//! generic one. The pixels come drawn by the render device; here they become
-//! a small and a big `HICON`, handed to the window with a posted
-//! `WM_SETICON`. An icon must outlive the window that shows it, so the owner
-//! drops it after the window.
+//! The settings window's own icon, and the installer's: the program's icon
+//! resource at the window's scale, so Alt+Tab and Explorer's taskbar show the
+//! icon its file carries. A program built without one gets pixels the render
+//! device drew instead. Either way they become a small and a big `HICON`,
+//! handed to the window with a posted `WM_SETICON`. An icon must outlive the
+//! window that shows it, so the owner drops it after the window.
 
 // -- Windows Imports --
-use windows::Win32::Foundation::{LPARAM, WPARAM};
+use windows::Win32::Foundation::{HINSTANCE, LPARAM, WPARAM};
 use windows::Win32::Graphics::Gdi::{CreateBitmap, DeleteObject, HGDIOBJ};
+use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::HiDpi::GetSystemMetricsForDpi;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateIconIndirect, DestroyIcon, HICON, ICON_BIG, ICON_SMALL, ICONINFO, PostMessageW,
-    SM_CXICON, SM_CXSMICON, WM_SETICON,
+    CreateIconIndirect, DestroyIcon, HICON, ICON_BIG, ICON_SMALL, ICONINFO, IMAGE_ICON, LR_DEFAULTCOLOR,
+    LoadImageW, PostMessageW, SM_CXICON, SM_CXSMICON, WM_SETICON,
 };
-use windows::core::BOOL;
+use windows::core::{BOOL, PCWSTR};
 
 // -- Crate Imports --
 use super::image_pixels::ImagePixels;
 use super::window::WindowHandle;
+
+/// The program's icon group, as its build writes it.
+const ICON_RESOURCE: u16 = 1;
 
 /// The pixel sides of the small and the big icon at `dpi`.
 pub fn icon_sides(dpi: u32) -> (u32, u32) {
@@ -43,6 +47,38 @@ impl OwnIcon {
         let small = icon_from(small)?;
         let Some(big) = icon_from(big) else {
             // SAFETY: the icon made just above, not yet handed to anything.
+            unsafe {
+                let _ = DestroyIcon(small);
+            }
+            return None;
+        };
+        Some(OwnIcon { small, big })
+    }
+
+    /// The program's own icon at the sides `dpi` asks for, from its first
+    /// icon resource; `None` when the program carries none.
+    pub fn from_resource(dpi: u32) -> Option<OwnIcon> {
+        // SAFETY: this program's own module, never freed while it runs.
+        let module = unsafe { GetModuleHandleW(None) }.ok()?;
+        let load = |side: u32| {
+            // SAFETY: the resource's number as a name; a copy of the icon
+            // that this value destroys.
+            let image = unsafe {
+                LoadImageW(
+                    Some(HINSTANCE(module.0)),
+                    PCWSTR(ICON_RESOURCE as usize as *const u16),
+                    IMAGE_ICON,
+                    side as i32,
+                    side as i32,
+                    LR_DEFAULTCOLOR,
+                )
+            };
+            image.ok().map(|image| HICON(image.0))
+        };
+        let (small_side, big_side) = icon_sides(dpi);
+        let small = load(small_side)?;
+        let Some(big) = load(big_side) else {
+            // SAFETY: the icon loaded just above, not yet handed to anything.
             unsafe {
                 let _ = DestroyIcon(small);
             }

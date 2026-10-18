@@ -2,11 +2,13 @@
 //! `auto` the first of Windows' preferred languages with one. A change swaps
 //! the catalog in one turn: the bars, the run chip and Settings draw in the
 //! new language from their next frame, Start and every menu close, and the
-//! Settings window takes its new title. Nothing is written.
+//! Settings window takes its new title. Nothing is written. On a first run, the
+//! language Setup carried shows while the settings name none, until the
+//! first-run file takes it or the person sets the language themselves.
 
 // -- Crate Imports --
 use super::AppState;
-use crate::config::LanguageSetting;
+use crate::config::{LanguageSetting, SettingKey, StoreOperation};
 use crate::locale::{Catalog, LanguageChoice, LanguageReason, choose_language};
 use crate::platform::preferred_ui_languages;
 
@@ -21,19 +23,24 @@ pub(super) struct Language {
     /// The tag with no catalog last said on the error stream, so it is said
     /// once.
     said_without_catalog: Option<String>,
+    /// The language Setup carried for this first run, shown while the
+    /// setting is `auto`.
+    carried: Option<&'static str>,
 }
 
 impl Language {
-    /// The language `setting` picks at startup.
-    pub(super) fn new(setting: &LanguageSetting) -> Language {
+    /// The language `setting` picks at startup, or the one Setup `carried`
+    /// while the setting is `auto`.
+    pub(super) fn new(setting: &LanguageSetting, carried: Option<&'static str>) -> Language {
         let windows = preferred_ui_languages();
-        let choice = choose_language(setting.tag(), &windows);
+        let choice = choose_language(setting.tag().or(carried), &windows);
         let mut language = Language {
             catalog: Catalog::bundled(choice.tag).unwrap_or_else(Catalog::english),
             choice,
             windows,
-            following_windows: setting.tag().is_none(),
+            following_windows: setting.tag().or(carried).is_none(),
             said_without_catalog: None,
+            carried,
         };
         language.say_without_catalog(setting);
         language
@@ -52,9 +59,23 @@ impl Language {
         self.said_without_catalog = tag.map(str::to_owned);
     }
 
+    /// The language Setup carried, handed over once: the first-run file
+    /// takes it as the setting.
+    pub(super) fn take_carried(&mut self) -> Option<&'static str> {
+        self.carried.take()
+    }
+
+    /// A change that sets the language, `auto` and a reset included, ends
+    /// the one Setup carried: the person's own choice stands from then on.
+    pub(super) fn follow_choice(&mut self, operations: &[StoreOperation]) {
+        if operations.iter().any(|operation| operation.names_setting(SettingKey::Language)) {
+            self.carried = None;
+        }
+    }
+
     /// Choose again for `setting`. Returns whether the catalog changed.
     pub(super) fn choose(&mut self, setting: &LanguageSetting) -> bool {
-        let tag = setting.tag();
+        let tag = setting.tag().or(self.carried);
         if tag.is_none() && !self.following_windows {
             self.windows = preferred_ui_languages();
         }
@@ -105,5 +126,40 @@ impl AppState {
         self.retitle_settings_window();
         self.refresh_window_lists();
         self.refresh_settings_window();
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::Language;
+    use crate::config::{Edit, LanguageSetting, SettingKey, reset_operation};
+
+    #[test]
+    fn the_carried_language_shows_and_is_kept_while_the_setting_is_untouched() {
+        let mut language = Language::new(&LanguageSetting::Auto, Some("fr"));
+        assert_eq!(language.catalog.tag(), "fr");
+        language.follow_choice(&[reset_operation(SettingKey::ClockSeconds)]);
+        language.choose(&LanguageSetting::Auto);
+        assert_eq!(language.catalog.tag(), "fr", "another setting leaves it");
+        assert_eq!(language.take_carried(), Some("fr"), "the first-run file takes it");
+        assert_eq!(language.take_carried(), None, "once");
+    }
+
+    #[test]
+    fn the_person_s_own_choice_ends_the_carried_language_auto_included() {
+        for chosen in [LanguageSetting::Auto, LanguageSetting::Tag("en".to_owned())] {
+            let mut language = Language::new(&LanguageSetting::Auto, Some("fr"));
+            language.follow_choice(&[Edit::Language(chosen.clone()).operation()]);
+            language.choose(&chosen);
+            assert_eq!(language.take_carried(), None, "{chosen:?}: nothing left to write at the end");
+            assert_eq!(language.choice.tag, crate::locale::choose_language(chosen.tag(), &language.windows).tag);
+        }
+        let mut reset = Language::new(&LanguageSetting::Auto, Some("fr"));
+        reset.follow_choice(&[reset_operation(SettingKey::Language)]);
+        assert_eq!(reset.take_carried(), None, "a reset to Windows' language is a choice too");
     }
 }

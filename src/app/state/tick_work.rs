@@ -23,6 +23,7 @@ impl AppState {
                 self.calendar_moment_ticked();
                 self.tick_status();
                 self.tick_takeover();
+                self.mark_busy_for_setup();
                 self.tick_start_badges(reading.second);
                 for index in 0..self.bars.len() {
                     let changed = self.bars[index].bar.on_clock_tick(reading);

@@ -4,21 +4,17 @@
 //! drop order, so the surface releases before the window is destroyed.
 
 // -- Crate Imports --
+use crate::app::own_window_icon::OwnWindowIcon;
 use crate::config::BarStyle;
 use crate::error::Error;
 use crate::locale::Catalog;
-use crate::platform::{
-    OwnIcon, PhysicalSize, ScreenRectangle, Window, WindowHandle, create_settings_window,
-    icon_sides,
-};
+use crate::platform::{PhysicalSize, ScreenRectangle, Window, WindowHandle, create_settings_window};
 use crate::render::theme::Palette;
 use crate::render::{
     DpiScale, LogicalSize, MotionScale, RenderDevice, SurfaceOpacity, WindowSurface,
 };
 use crate::ui::copy::HEXWAY_SETTINGS;
-use crate::ui::{
-    SETTINGS_MINIMUM_SIZE, SettingsModel, SettingsPainter, SettingsView, paint_own_icon,
-};
+use crate::ui::{SETTINGS_MINIMUM_SIZE, SettingsModel, SettingsPainter, SettingsView};
 
 /// The settings window and what backs it.
 pub(super) struct SettingsInstance {
@@ -28,17 +24,7 @@ pub(super) struct SettingsInstance {
     pub(super) dpi: u32,
     pub(super) _window: Window,
     /// After the window: an icon outlives the window showing it.
-    icon: Option<IconMade>,
-    /// The icon shown before the current one, kept until the next change, so
-    /// it is never destroyed while the posted change to the new one waits.
-    _retired: Option<IconMade>,
-}
-
-/// The window's own icon, and the scale and colours it was drawn for.
-struct IconMade {
-    _icon: OwnIcon,
-    dpi: u32,
-    palette: Palette,
+    icon: OwnWindowIcon,
 }
 
 impl SettingsInstance {
@@ -69,36 +55,13 @@ impl SettingsInstance {
             view,
             dpi,
             _window: window,
-            icon: None,
-            _retired: None,
+            icon: OwnWindowIcon::default(),
         })
     }
 
-    /// Give the window its own icon, drawn again when its scale or the colours
-    /// changed since. Without one it keeps the generic icon.
+    /// Give the window its own icon for its scale.
     pub(super) fn follow_own_icon(&mut self, render_device: &RenderDevice, palette: &Palette) {
-        let made = self.icon.as_ref().map(|made| (made.dpi, made.palette));
-        if icon_current(made, self.dpi, palette) {
-            return;
-        }
-        let (small, big) = icon_sides(self.dpi);
-        let draw = |side| {
-            render_device
-                .draw_pixels(side, self.dpi, |context| paint_own_icon(context, palette))
-                .ok()
-        };
-        let icon = draw(small)
-            .zip(draw(big))
-            .and_then(|(small, big)| OwnIcon::new(&small, &big));
-        if let Some(icon) = &icon {
-            icon.set_on(self.handle);
-        }
-        let made = icon.map(|icon| IconMade {
-            _icon: icon,
-            dpi: self.dpi,
-            palette: *palette,
-        });
-        swap_in(&mut self.icon, &mut self._retired, made);
+        self.icon.follow(self.handle, self.dpi, render_device, palette);
     }
 
     /// Draw the window and its caret.
@@ -143,20 +106,6 @@ impl SettingsInstance {
     }
 }
 
-/// Whether an icon drawn for `made` (its scale and colours) still fits a
-/// window at `dpi` in `palette`.
-fn icon_current(made: Option<(u32, Palette)>, dpi: u32, palette: &Palette) -> bool {
-    made.is_some_and(|(made_dpi, made_palette)| made_dpi == dpi && made_palette == *palette)
-}
-
-/// Show `new` in place of `current`, which is kept as `retired` until the next
-/// change; a failed draw (`None`) keeps the icon shown now.
-fn swap_in<Icon>(current: &mut Option<Icon>, retired: &mut Option<Icon>, new: Option<Icon>) {
-    if let Some(new) = new {
-        *retired = current.replace(new);
-    }
-}
-
 /// A physical size in DIPs at `dpi`.
 fn logical_size(size: PhysicalSize, dpi: u32) -> LogicalSize {
     let scale = DpiScale::from_dots_per_inch(dpi);
@@ -184,29 +133,8 @@ fn fallback_size(reported: PhysicalSize, asked: ScreenRectangle) -> PhysicalSize
 
 #[cfg(test)]
 mod tests {
-    use super::{fallback_size, icon_current, swap_in};
+    use super::fallback_size;
     use crate::platform::{PhysicalSize, ScreenRectangle};
-    use crate::render::theme::Palette;
-
-    #[test]
-    fn the_icon_is_drawn_again_for_a_new_scale_or_palette_and_the_old_one_retires() {
-        let corridor = Palette::CORRIDOR;
-        assert!(!icon_current(None, 96, &corridor));
-        assert!(icon_current(Some((96, corridor)), 96, &corridor));
-        assert!(!icon_current(Some((96, corridor)), 144, &corridor));
-        let mut other = corridor;
-        other.accent = corridor.surface_base;
-        assert!(!icon_current(Some((96, corridor)), 96, &other));
-        let (mut current, mut retired) = (Some(1), Some(0));
-        swap_in(&mut current, &mut retired, Some(2));
-        assert_eq!((current, retired), (Some(2), Some(1)));
-        swap_in(&mut current, &mut retired, None);
-        assert_eq!(
-            (current, retired),
-            (Some(2), Some(1)),
-            "a failed draw keeps both"
-        );
-    }
 
     #[test]
     fn a_size_the_window_does_not_report_falls_back_to_the_one_asked_for() {

@@ -1,0 +1,277 @@
+//! The program in the install folder: the new one staged in `.incoming`
+//! beside the old, on the same volume, written in pieces so a stop is heard
+//! between them, read back and checked; the swap, which keeps the old one in
+//! `.previous` as a second name of the same file and then renames the new
+//! one over it, so the folder never holds no program; its undo; and the
+//! repair of what a run that died left. A staging folder that is a link is
+//! never written into or followed.
+
+// -- Std Imports --
+use std::fs::File;
+use std::io::{ErrorKind, Write};
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+// -- Crate Imports --
+use super::facts::{INCOMING, PREVIOUS};
+use super::steps::{StageFailure, SwapFailure};
+use crate::app::uninstall::is_link;
+use crate::config::{HEXWAY_PROGRAM, sha256_hex};
+
+/// How much is written between two looks at a stop.
+const PIECE: usize = 1 << 20;
+/// How often and how long a refused rename is tried again: an antivirus
+/// reading the new file holds it for a moment.
+const RENAME_TRIES: u32 = 10;
+const RENAME_PAUSE: Duration = Duration::from_millis(300);
+/// Windows' "disk full" errors.
+const DISK_FULL: [i32; 2] = [112, 39];
+
+/// The program files of one install folder.
+pub(super) struct Staging {
+    folder: PathBuf,
+}
+
+impl Staging {
+    pub(super) fn new(folder: PathBuf) -> Staging {
+        Staging { folder }
+    }
+
+    fn program(&self) -> PathBuf {
+        self.folder.join(HEXWAY_PROGRAM)
+    }
+
+    fn incoming(&self) -> PathBuf {
+        self.folder.join(INCOMING)
+    }
+
+    fn previous(&self) -> PathBuf {
+        self.folder.join(PREVIOUS)
+    }
+
+    /// Write `bytes` as the staged program, saying how far it got and
+    /// stopping when `stopped` says so; then read it back and check it
+    /// hashes to `sha256`.
+    pub(super) fn stage(
+        &self,
+        bytes: &[u8],
+        sha256: &str,
+        progress: &mut dyn FnMut(f32),
+        stopped: &dyn Fn() -> bool,
+    ) -> Result<(), StageFailure> {
+        let incoming = self.incoming();
+        std::fs::create_dir_all(&self.folder).map_err(stage_failure)?;
+        if std::fs::symlink_metadata(&incoming).is_ok_and(|metadata| is_link(&metadata)) {
+            return Err(StageFailure::Other);
+        }
+        std::fs::create_dir_all(&incoming).map_err(stage_failure)?;
+        let staged = incoming.join(HEXWAY_PROGRAM);
+        let mut file = File::create(&staged).map_err(stage_failure)?;
+        for (index, piece) in bytes.chunks(PIECE).enumerate() {
+            if stopped() {
+                return Err(StageFailure::Cancelled);
+            }
+            file.write_all(piece).map_err(stage_failure)?;
+            progress(((index + 1) * PIECE).min(bytes.len()) as f32 / bytes.len().max(1) as f32);
+        }
+        file.sync_all().map_err(stage_failure)?;
+        drop(file);
+        let written = read_with_retries(&staged).map_err(stage_failure)?;
+        if sha256_hex(&written) != sha256 {
+            return Err(StageFailure::Other);
+        }
+        Ok(())
+    }
+
+    /// Remove the staged program and its emptied folder.
+    pub(super) fn unstage(&self) {
+        let incoming = self.incoming();
+        if std::fs::symlink_metadata(&incoming).is_ok_and(|metadata| is_link(&metadata)) {
+            return;
+        }
+        let _ = std::fs::remove_file(incoming.join(HEXWAY_PROGRAM));
+        // Never recursive: a folder still holding anything else stays.
+        let _ = std::fs::remove_dir(&incoming);
+    }
+
+    /// Put the staged program in place. The old one, when there is one,
+    /// keeps a second name in `.previous` first. Returns whether there was
+    /// an old one.
+    pub(super) fn swap(&self) -> Result<bool, SwapFailure> {
+        let program = self.program();
+        let had_old = program.exists();
+        if had_old {
+            let previous = self.previous();
+            if std::fs::symlink_metadata(&previous).is_ok_and(|metadata| is_link(&metadata)) {
+                return Err(SwapFailure::Other);
+            }
+            std::fs::create_dir_all(&previous).map_err(|_| SwapFailure::Other)?;
+            let kept = previous.join(HEXWAY_PROGRAM);
+            let _ = std::fs::remove_file(&kept);
+            std::fs::hard_link(&program, &kept).map_err(|_| SwapFailure::Other)?;
+        }
+        rename_with_retries(&self.incoming().join(HEXWAY_PROGRAM), &program)?;
+        Ok(had_old)
+    }
+
+    /// Undo the swap: the old program back in place, or none when there was
+    /// none.
+    pub(super) fn unswap(&self, had_old: bool) {
+        let program = self.program();
+        if had_old {
+            let _ = rename_with_retries(&self.previous().join(HEXWAY_PROGRAM), &program);
+        } else {
+            let _ = std::fs::remove_file(&program);
+        }
+    }
+
+    /// Repair what a run that died left: a staged program goes, and a kept
+    /// old one goes when the program is in place, or comes back when it is
+    /// not.
+    pub(super) fn repair(&self) {
+        self.unstage();
+        let previous = self.previous();
+        let Ok(metadata) = std::fs::symlink_metadata(&previous) else {
+            return;
+        };
+        if is_link(&metadata) {
+            return;
+        }
+        let kept = previous.join(HEXWAY_PROGRAM);
+        if !self.program().exists() && kept.exists() {
+            let _ = std::fs::rename(&kept, self.program());
+        }
+        self.clean_previous();
+    }
+
+    /// Remove the kept old program and its emptied folder, best effort.
+    pub(super) fn clean_previous(&self) {
+        let previous = self.previous();
+        if std::fs::symlink_metadata(&previous).is_ok_and(|metadata| is_link(&metadata)) {
+            return;
+        }
+        let _ = std::fs::remove_file(previous.join(HEXWAY_PROGRAM));
+        let _ = std::fs::remove_dir(&previous);
+    }
+}
+
+/// What a write's error means for the run.
+fn stage_failure(error: std::io::Error) -> StageFailure {
+    let full = error.kind() == ErrorKind::StorageFull || error.raw_os_error().is_some_and(|code| DISK_FULL.contains(&code));
+    if full { StageFailure::DiskFull } else { StageFailure::Other }
+}
+
+/// Read `path`, trying again for a moment while another program holds it.
+fn read_with_retries(path: &Path) -> std::io::Result<Vec<u8>> {
+    let mut tries = 0;
+    loop {
+        match std::fs::read(path) {
+            Err(error) if tries < RENAME_TRIES && held(&error) => {
+                tries += 1;
+                std::thread::sleep(RENAME_PAUSE);
+            }
+            read => return read,
+        }
+    }
+}
+
+/// Rename `from` over `to`, trying again for a moment while another program
+/// holds either.
+fn rename_with_retries(from: &Path, to: &Path) -> Result<(), SwapFailure> {
+    let mut tries = 0;
+    loop {
+        match std::fs::rename(from, to) {
+            Ok(()) => return Ok(()),
+            Err(error) if held(&error) && tries < RENAME_TRIES => {
+                tries += 1;
+                std::thread::sleep(RENAME_PAUSE);
+            }
+            Err(error) if held(&error) => return Err(SwapFailure::InUse),
+            Err(_) => return Err(SwapFailure::Other),
+        }
+    }
+}
+
+/// Whether `error` says another program holds the file: denied, or a
+/// sharing violation.
+fn held(error: &std::io::Error) -> bool {
+    error.kind() == ErrorKind::PermissionDenied || error.raw_os_error() == Some(32)
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::Staging;
+    use crate::app::installer::steps::StageFailure;
+    use crate::config::sha256_hex;
+
+    fn scratch(name: &str) -> std::path::PathBuf {
+        let folder = std::env::temp_dir().join(format!("hexway-staging-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        folder
+    }
+
+    #[test]
+    fn a_staged_program_swaps_in_keeping_the_old_and_the_undo_puts_it_back() {
+        let folder = scratch("swap");
+        std::fs::create_dir_all(&folder).expect("scratch");
+        std::fs::write(folder.join("hexway.exe"), b"old").expect("old program");
+        let staging = Staging::new(folder.clone());
+        let new = vec![7u8; (1 << 20) + 5];
+        let mut steps = Vec::new();
+        staging.stage(&new, &sha256_hex(&new), &mut |fraction| steps.push(fraction), &|| false).expect("staged");
+        assert_eq!(steps.last().copied(), Some(1.0), "the last piece reports the whole");
+        assert!(steps.len() == 2, "{steps:?}");
+        assert_eq!(staging.swap(), Ok(true));
+        assert_eq!(std::fs::read(folder.join("hexway.exe")).expect("read"), new);
+        assert_eq!(std::fs::read(folder.join(".previous/hexway.exe")).expect("kept"), b"old");
+        staging.unswap(true);
+        assert_eq!(std::fs::read(folder.join("hexway.exe")).expect("read"), b"old");
+        staging.unstage();
+        staging.clean_previous();
+        assert!(!folder.join(".incoming").exists() && !folder.join(".previous").exists());
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn a_stop_or_a_bad_hash_stages_nothing_usable() {
+        let folder = scratch("stop");
+        let staging = Staging::new(folder.clone());
+        let bytes = vec![1u8; 3 << 20];
+        let stopped = staging.stage(&bytes, &sha256_hex(&bytes), &mut |_| {}, &|| true);
+        assert_eq!(stopped, Err(StageFailure::Cancelled));
+        let wrong = staging.stage(&bytes, &"0".repeat(64), &mut |_| {}, &|| false);
+        assert_eq!(wrong, Err(StageFailure::Other), "what was written does not hash as it should");
+        staging.unstage();
+        assert!(!folder.join(".incoming").exists());
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn a_run_that_died_mid_swap_gets_its_program_back() {
+        let folder = scratch("repair");
+        std::fs::create_dir_all(folder.join(".previous")).expect("scratch");
+        std::fs::create_dir_all(folder.join(".incoming")).expect("scratch");
+        std::fs::write(folder.join(".previous/hexway.exe"), b"old").expect("kept");
+        std::fs::write(folder.join(".incoming/hexway.exe"), b"half").expect("staged");
+        Staging::new(folder.clone()).repair();
+        assert_eq!(std::fs::read(folder.join("hexway.exe")).expect("back"), b"old");
+        assert!(!folder.join(".incoming").exists() && !folder.join(".previous").exists());
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn a_fresh_install_has_no_old_program_and_its_undo_removes_the_new_one() {
+        let folder = scratch("fresh");
+        let staging = Staging::new(folder.clone());
+        staging.stage(b"new", &sha256_hex(b"new"), &mut |_| {}, &|| false).expect("staged");
+        assert_eq!(staging.swap(), Ok(false));
+        staging.unswap(false);
+        assert!(!folder.join("hexway.exe").exists());
+        staging.unstage();
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+}

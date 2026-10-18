@@ -106,6 +106,10 @@ pub(super) fn meet_once_started(own_id: u32, other_id: u32) -> Meeting {
 /// The property a host carries once its Hexway has finished starting.
 const STARTED_MARK: PCWSTR = w!("Hexway.Started");
 
+/// The property a host carries while its Hexway is busy with something a
+/// quit would end: what it holds, bit by bit, as the layer above names them.
+const BUSY_MARK: PCWSTR = w!("Hexway.Busy");
+
 /// The host of every Hexway but this one, with its process id. Only reads.
 pub(super) fn other_hosts(own_host: HWND) -> Vec<(HWND, u32)> {
     let own_id = std::process::id();
@@ -172,12 +176,32 @@ pub fn finish_starting(own_host: WindowHandle) -> bool {
         .any(|(_, id)| meet_once_started(own_id, id) == Meeting::EndSelf)
 }
 
-/// Take the started mark off a window as it is destroyed.
+/// Take the host's marks off a window as it is destroyed.
 pub(super) fn remove_started_mark(window: HWND) {
-    // SAFETY: removes a property from this thread's own window; absent is fine.
+    // SAFETY: removes properties from this thread's own window; absent is fine.
     unsafe {
         let _ = RemovePropW(window, STARTED_MARK);
+        let _ = RemovePropW(window, BUSY_MARK);
     }
+}
+
+/// Put `marks` on this Hexway's own `host`, or take them off when there
+/// are none.
+pub(super) fn set_busy_mark(host: HWND, marks: u32) {
+    // SAFETY: a property on this thread's own window, removed as it goes.
+    unsafe {
+        if marks == 0 {
+            let _ = RemovePropW(host, BUSY_MARK);
+        } else {
+            let _ = SetPropW(host, BUSY_MARK, Some(HANDLE(marks as usize as _)));
+        }
+    }
+}
+
+/// The marks another Hexway's `host` carries; none when it carries none.
+pub(super) fn busy_mark(host: HWND) -> u32 {
+    // SAFETY: reads a property of another window; never sends to it.
+    unsafe { GetPropW(host, BUSY_MARK) }.0 as usize as u32
 }
 
 // #########

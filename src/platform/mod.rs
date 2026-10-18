@@ -3,10 +3,6 @@
 //! `config` works against the safe types and functions re-exported here; raw
 //! `HWND`s, `SHAppBarMessage`, and the message pump never leak into them.
 
-// -- Std Imports --
-use std::error::Error as StandardError;
-use std::fmt::{self, Display, Formatter};
-
 // -- Windows Imports --
 use windows::Win32::Foundation::GetLastError;
 
@@ -18,6 +14,7 @@ mod appbar_autohide;
 mod appbar_direct;
 mod appbar_landing;
 mod appbar_negotiation;
+mod frame_handles;
 mod fullscreen;
 mod argument_quoter;
 mod bounded_wait;
@@ -27,6 +24,7 @@ mod com;
 mod consent;
 mod deferred_operation;
 mod drop_target;
+mod error;
 mod file_dialog;
 mod file_move;
 mod folder_watch;
@@ -38,6 +36,7 @@ mod image_decode;
 mod image_pixels;
 mod input;
 mod input_language;
+mod installer_window;
 mod install;
 mod installed_apps;
 mod languages;
@@ -94,6 +93,7 @@ pub use fullscreen::{follow_fullscreen, set_marked_fullscreen};
 pub use window_region::{cursor_position, mouse_button_held};
 pub use clipboard::{copy_text, paste_text};
 pub use drop_target::{DragHover, DropTargetRegistration, take_drag_hover};
+pub use error::Error;
 pub use com::{ComApartment, OleSession};
 pub use consent::{ConsentCapability, ConsentEntry, ConsentWatch, read_consent};
 pub use crate::config::expand_environment_variables;
@@ -143,12 +143,15 @@ pub use picture_rules::{PictureFit, PictureRefusal};
 pub use presentation::presenting_now;
 pub use region_calendar::regional_format;
 pub use install::{
-    APPS_ENTRY_KEY, Recycling, SetupLock, data_folders, install_folder, recycle_folder, remove_apps_entry,
-    start_menu_programs_folder, write_apps_entry,
+    APPS_ENTRY_KEY, AppsEntrySnapshot, Recycling, SetupLock, StartRefused, data_folders, free_space, install_folder,
+    program_version, recycle_folder, remove_apps_entry, restore_apps_entry, runs_elevated, snapshot_apps_entry,
+    start_menu_programs_folder, start_program, write_apps_entry, write_shortcut,
 };
+pub use installer_window::{InstallerWindow, bring_installer_forward, create_installer_window};
 pub use quit_for_setup::{running_hexways, wait_for_exit};
 pub use run_at_sign_in::{
-    SIGN_IN_APPROVED, SIGN_IN_RUN, hexway_command, read_run_value, starts_this_hexway, write_run_value,
+    SIGN_IN_APPROVED, SIGN_IN_RUN, hexway_command, program_command, read_run_value, starts_program,
+    starts_this_hexway, write_run_value,
 };
 pub use save_dialog::{SaveWords, pick_save_path};
 pub use screen_identity::{ScreenIdentity, screen_identity};
@@ -193,94 +196,6 @@ pub(super) fn most_recent_error_code() -> u32 {
     // SAFETY: GetLastError only reads this thread's last-error value.
     unsafe { GetLastError().0 }
 }
-
-// #########
-// # Error #
-// #########
-//
-// The platform boundary's error enum. Every fallible Win32 call surfaces here as
-// a variant carrying enough diagnostic detail (the Win32 error code) without
-// exposing any windows-rs type upward. Composes into `crate::Error`.
-
-#[derive(Debug)]
-pub enum Error {
-    MonitorEnumerationFailed(u32),
-    MonitorInformationUnavailable(u32),
-    NoMonitorsAvailable,
-    DpiAwarenessConfigurationFailed(u32),
-    WindowClassRegistrationFailed(u32),
-    WindowCreationFailed(u32),
-    AppbarRegistrationFailed,
-    TimerRegistrationFailed(u32),
-    MessageLoopFailed(u32),
-    SignOutFailed(u32),
-    ClipboardFailed(u32),
-    WorkstationLockFailed(u32),
-    SystemPanelFailed(u32),
-    SwitchUserFailed(u32),
-    SuspendFailed(u32),
-}
-
-impl Display for Error {
-    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
-        match self {
-            Error::MonitorEnumerationFailed(error_code) => write!(
-                formatter,
-                "monitor enumeration failed (win32 error 0x{error_code:08X})"
-            ),
-            Error::MonitorInformationUnavailable(error_code) => write!(
-                formatter,
-                "monitor information unavailable (win32 error 0x{error_code:08X})"
-            ),
-            Error::NoMonitorsAvailable => write!(formatter, "no monitors available"),
-            Error::DpiAwarenessConfigurationFailed(error_code) => write!(
-                formatter,
-                "dpi awareness configuration failed (win32 error 0x{error_code:08X})"
-            ),
-            Error::WindowClassRegistrationFailed(error_code) => write!(
-                formatter,
-                "window class registration failed (win32 error 0x{error_code:08X})"
-            ),
-            Error::WindowCreationFailed(error_code) => write!(
-                formatter,
-                "window creation failed (win32 error 0x{error_code:08X})"
-            ),
-            Error::AppbarRegistrationFailed => write!(formatter, "appbar registration failed"),
-            Error::TimerRegistrationFailed(error_code) => write!(
-                formatter,
-                "timer registration failed (win32 error 0x{error_code:08X})"
-            ),
-            Error::MessageLoopFailed(error_code) => write!(
-                formatter,
-                "message loop failed (win32 error 0x{error_code:08X})"
-            ),
-            Error::SignOutFailed(error_code) => write!(
-                formatter,
-                "sign out failed (win32 error 0x{error_code:08X})"
-            ),
-            Error::ClipboardFailed(error_code) => write!(
-                formatter,
-                "clipboard access failed (win32 error 0x{error_code:08X})"
-            ),
-            Error::WorkstationLockFailed(error_code) => write!(
-                formatter,
-                "workstation lock failed (win32 error 0x{error_code:08X})"
-            ),
-            Error::SystemPanelFailed(error_code) => write!(
-                formatter,
-                "the panel did not open (win32 error 0x{error_code:08X})"
-            ),
-            Error::SwitchUserFailed(error_code) => {
-                write!(formatter, "switch user failed (win32 error 0x{error_code:08X})")
-            }
-            Error::SuspendFailed(error_code) => {
-                write!(formatter, "sleep failed (win32 error 0x{error_code:08X})")
-            }
-        }
-    }
-}
-
-impl StandardError for Error {}
 
 // ##############
 // # Line guard #

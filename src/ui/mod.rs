@@ -8,6 +8,7 @@ mod controls;
 pub mod copy;
 mod glyphs;
 mod hover_card;
+mod installer;
 mod overlays;
 mod popups;
 mod run_chip;
@@ -80,6 +81,11 @@ pub use settings::{
     TaskbarAction, TaskbarFacts, TaskbarState, WinKeySwitch, edge_name, screen_number,
 };
 pub use glyphs::{MarkState, paint_own_icon};
+pub use installer::{
+    Busy, FinishCase, FinishProblem, INSTALLER_CAPTION_HEIGHT, INSTALLER_SIZE, InstallerAction, InstallerFacts, InstallerFlow, InstallerModel,
+    InstallerOutcome, InstallerPage, InstallerProgram, InstallerView, LeftBehind, NotOpened, ProgressStep, RunProgress,
+    RunFailure, SettingsEnd, TaskbarEnd, installer_caption_buttons, installer_height,
+};
 pub use hover_card::{CARD_MARGIN, CardContent, CardTarget, HoverCardLayout, HoverCardPainter, clock_card};
 pub use status::{AttentionShown, InUseShown, IndicatorKind, IndicatorsShown, LanguageShown, QuietShown};
 pub use popups::{CardMiniature, CardZone, FIRST_COLOURS};

@@ -138,6 +138,7 @@ pub(in crate::ui) fn reason(model: &SettingsModel, page: Page, id: RowId) -> Opt
         (_, Some((_, true))) => Some(Reason { text: copy::KEYS_NOT_KEPT, link: None, holds: false }),
         (RowId::Handover, _) if model.handover.is_none() && page != Page::GetStarted => held(copy::NOTHING_TO_MOVE, None),
         (RowId::HiveHotkeysEmpty, _) => held(copy::HIVE_HOTKEYS_EMPTY, Some(Page::Hives)),
+        (RowId::Uninstall, _) if !model.installed => held(copy::NOT_INSTALLED, None),
         (RowId::TrayIcons, _) if model.calendar.tray.is_empty() && !replaces(model) => {
             held(copy::TRAY_BESIDE, Some(Page::Taskbar))
         }

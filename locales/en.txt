@@ -3528,3 +3528,198 @@ account_picture.step = Picture shown in Start
 [settings.step]
 # A change to the name Start shows, from Settings: never a name.
 account_name = Change the name shown
+
+[installer]
+# The Setup window's name: its title bar, Alt+Tab and the taskbar.
+setup_window = Hexway Setup
+# The uninstaller's window name, the same places.
+uninstaller_window = Hexway Uninstaller
+# A size on disk in megabytes. {value}: the number, to a tenth.
+megabytes = {value} MB
+# An inline confirm's button that backs out and keeps going. {verb}: what it
+# keeps doing ("Keep installing").
+confirm_keep = Esc: {verb}
+# The line that says why Cancel is off once the files are being swapped.
+no_cancel = Can no longer be stopped: a few seconds left.
+
+[installer.button]
+# The Setup window's buttons.
+install = Install
+finish = Finish
+close = Close
+try_again = Try again
+# Ends a Hexway that will not quit by itself, behind a confirm.
+end_hexway = End Hexway
+update = Update
+repair = Repair
+uninstall = Uninstall
+open_download_page = Open the download page
+# Opens the folder that stayed when the Recycle Bin refused it.
+open_folder = Open the folder
+open_taskbar_settings = Open taskbar settings
+
+[installer.install]
+# The first page of a fresh install. {version}: the version Setup installs.
+title = Install Hexway {version}
+what = A taskbar and Start that run beside the Windows taskbar.
+promise = Nothing in Windows changes until you choose it in Hexway.
+# {folder}: the folder Hexway goes in, in full; {size}: the size it takes.
+where = Installs in {folder} ({size}).
+adds = Adds Hexway to the Windows Start menu and to Installed apps.
+
+[installer.update]
+# The first page over an older installed Hexway. {version}: the version
+# Setup installs.
+title = Update Hexway to {version}
+# {installed}: the version installed now.
+installed = Installed now: {installed}.
+settings = Your settings stay as they are.
+running = Hexway closes for a moment and opens again.
+holding = The Windows taskbar shows for a moment, then Hexway takes its place again.
+# What quitting Hexway for the update ends, one line, the first that applies.
+trial = The 15 s trial ends, and the Windows taskbar stays.
+keep_or_revert = Your last change in Hexway is undone unless you keep it first.
+bluetooth = Bluetooth turns back on first.
+# {folder}: the folder another copy of Hexway runs from.
+other_folder = Hexway is running from {folder}; it closes, and the installed one opens.
+# Under Start with Windows when it named another copy of Hexway.
+run_repointed = Start with Windows will open the installed Hexway.
+
+[installer.repair]
+# The first page when the same version is installed. {version}: that version.
+title = Hexway {version} is already installed
+help = Repair puts back Hexway's files and its Start menu entry; your settings stay.
+
+[installer.older]
+# The first page when a newer version is installed.
+title = A newer Hexway is installed
+# {installed}: the version installed; {version}: the older one Setup has.
+versions = Installed: {installed}. This Setup has {version}.
+schema = The older version may only read your settings, not save them.
+# {version}: the older version Setup has.
+anyway = Install {version} anyway
+
+[installer.confirm]
+cancel_install = Stop installing? Everything is put back as it was.
+# {installed}: the version installed now.
+cancel_update = Stop updating? Hexway {installed} stays as it was.
+cancel_repair = Stop repairing? Hexway stays as it was.
+# The verb that stops it, and the answers that keep going.
+stop = Stop
+keep_installing = Keep installing
+keep_updating = Keep updating
+keep_repairing = Keep repairing
+# Installing an older version. {version}: that version.
+older = Go back to {version}? Hexway closes and the older version opens.
+# {version}: the older version.
+older_verb = Install {version}
+end = End Hexway? What you were typing in it is lost; your settings are safe.
+end_bluetooth = End Hexway? Bluetooth may stay off, and what you were typing is lost.
+remove = Remove your settings too? They go to the Recycle Bin.
+remove_verb = Uninstall and remove
+keep_settings = Keep my settings
+
+[installer.progress]
+# The progress page's title for each run.
+install = Installing Hexway
+update = Updating Hexway
+repair = Repairing Hexway
+uninstall = Uninstalling Hexway
+taskbar = The Windows taskbar shows for a moment while Hexway updates.
+
+[installer.step]
+# The line under the progress bar: the step under way.
+check = Checking the files
+copy = Copying Hexway
+close = Closing Hexway
+start_menu = Adding Hexway to the Windows Start menu
+reopen = Opening Hexway again
+taskbar_back = Bringing back the Windows taskbar
+remove = Removing Hexway
+recycle = Moving your settings to the Recycle Bin
+
+[installer.finish]
+installed = Hexway is installed
+opens = Hexway opens beside the Windows taskbar, on Get started.
+settings_found = Your settings are back; Hexway opens beside the Windows taskbar.
+# {version}: the version installed.
+installed_version = Hexway {version} is installed
+open_now = Open Hexway now
+# {version}: the version installed.
+updated = Hexway is updated to {version}
+running_again = Hexway is running again.
+repaired = Hexway is repaired
+after_end = The Windows taskbar stays until you hide it again in Hexway.
+
+[installer.failure]
+# The title of a page that stops before anything is installed.
+stopped_title = Setup stopped
+damaged = This download is damaged. Download Hexway again.
+nothing_installed = Nothing was installed.
+# {size}: the size Hexway takes; {drive}: the drive, "C:\"; {free}: the
+# space free there.
+space = Hexway needs {size} on {drive}, and only {free} is free.
+elevated = Setup is running as administrator. Close it and open it normally.
+disk_filled = The disk filled up while copying Hexway.
+# {installed}: the version installed, which still works.
+still_works = Nothing changed: Hexway {installed} still works.
+not_responding = Hexway is not responding, so it cannot close by itself.
+# {installed}: the version still running.
+still_running = Nothing changed: Hexway {installed} is still running.
+# {installed}: the version still running.
+nothing_removed = Nothing was removed: Hexway {installed} is still running.
+save_point = Your settings could not be saved before the update.
+# {installed}: the version opened again.
+reopened = Nothing changed: Hexway {installed} was reopened.
+in_use = A Hexway file is in use by another program. Close it, then try again.
+# {installed}: the version that still works.
+update_kept = Hexway was not updated; {installed} still works.
+# {reason}: why, one of the reasons below.
+not_opened = Hexway is installed but did not open: {reason}.
+reason_blocked = Windows or an antivirus blocked it
+reason_removed = its file was set aside, often by an antivirus
+breakaway_fresh = Hexway is installed; open it from the Windows Start menu.
+breakaway_update = Hexway is updated but could not reopen; open it from the Windows Start menu.
+unfinished = The last install did not finish. Setup finishes it now.
+# A step failed for another reason than the ones above.
+other = Setup could not finish this step.
+uninstall_other = Hexway was not fully removed; run the uninstaller again.
+
+[installer.uninstall]
+title = Uninstall Hexway
+removes = Removes Hexway, its Start menu entry and Start with Windows.
+removes_short = Removes Hexway and its Start menu entry.
+running = Hexway closes first.
+keeps = Your settings stay on this PC, so a later install finds them.
+remove_settings = Also remove my settings
+remove_settings_help = Your bars, Start pages, routines, hives and pictures go to the Recycle Bin.
+sheet_title = What "remove my settings" removes
+# The first words of the sheet's first paragraph, in bold.
+sheet_goes_lead = Goes to the Recycle Bin:
+sheet_goes = your bars, screens, Start pages and tiles, routines, quick commands, hives, colours and pictures, your config.ini, the backups of these, which apps you trusted, and the name and picture Start shows for your account.
+sheet_folders = Both folders go whole, %APPDATA%\Hexway and %LOCALAPPDATA%\Hexway, so the Recycle Bin can put them back.
+sheet_exports = Files you exported and your calendar files stay where they are.
+sheet_never = Nothing outside Hexway's folders is touched: your screenshots, the original pictures you chose, the Windows taskbar settings.
+done = Hexway is uninstalled
+done_kept = Your settings stay on this PC.
+done_recycled = Your settings are in the Recycle Bin.
+done_not_recycled = Your settings could not go to the Recycle Bin, so they stay.
+done_auto_hide = The Windows taskbar is back, but its auto-hide was not put back.
+done_folder_stays = The install folder stays: it holds files Hexway did not put there.
+done_other_sign_in = Start with Windows opens another program, so it was left as it is.
+
+[settings.group]
+installation = Installation
+
+[settings.row]
+version.label = Version
+# {version}: Hexway's version, "1.0.0".
+version.value = Hexway {version}
+version.keywords = version about release update number build
+uninstall.label = Uninstall Hexway
+uninstall.help = Opens the uninstaller; nothing is removed until you choose.
+uninstall.keywords = uninstall remove delete installer setup
+uninstall.not_installed = This copy was not installed by Setup.
+
+[settings.button]
+uninstall = Uninstall

@@ -10,7 +10,8 @@
 // -- Crate Imports --
 use super::super::AppState;
 use super::super::settings_lifecycle::SettingsOpening;
-use crate::config::{Committed, SettingsSession, StoreSource, empty_start_page};
+use crate::config::{Committed, Edit, LanguageSetting, SettingsSession, StoreSource, empty_start_page};
+use crate::locale::Catalog;
 use crate::platform::{SIGN_IN_RUN, hexway_command, read_run_value, starts_this_hexway, write_run_value};
 use crate::ui::Page;
 use crate::ui::copy::Phrase;
@@ -96,8 +97,24 @@ impl AppState {
             return;
         };
         self.hand_to_writer(committed);
+        self.keep_carried_language();
         self.refresh_settings_window();
         self.with_view(|view| view.go_to(Page::Appearance));
+    }
+
+    /// Write the language Setup carried as the setting, as the person
+    /// choosing it in About would: a step the history names.
+    fn keep_carried_language(&mut self) {
+        let Some(tag) = self.language.take_carried() else {
+            return;
+        };
+        let Some(step) = copy::LANGUAGE.step else {
+            return;
+        };
+        let name = Catalog::bundled(tag).map_or(tag, Catalog::name);
+        let label = Phrase::new(copy::STEP_CHOICE).with_copy("setting", step).with("choice", name);
+        let operation = Edit::Language(LanguageSetting::Tag(tag.to_owned())).operation();
+        self.commit_settings_change(label, vec![operation], None, None);
     }
 
     /// "Start empty instead": Start gets one empty page, as one step.

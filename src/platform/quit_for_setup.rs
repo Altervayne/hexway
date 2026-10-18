@@ -8,21 +8,24 @@
 //! never taken for it, and waits on the process, never on its windows.
 
 // -- Std Imports --
+use std::path::PathBuf;
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 // -- Windows Imports --
 use windows::Win32::Foundation::{CloseHandle, HANDLE, HWND, LPARAM, WAIT_OBJECT_0, WPARAM};
 use windows::Win32::System::Threading::{
-    OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE, WaitForSingleObject,
+    OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE,
+    QueryFullProcessImageNameW, TerminateProcess, WaitForSingleObject,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     ChangeWindowMessageFilterEx, MSGFLT_ALLOW, PostMessageW, RegisterWindowMessageW,
 };
-use windows::core::w;
+use windows::core::{PWSTR, w};
 
 // -- Crate Imports --
-use super::single_instance::other_hosts;
+use super::single_instance::{busy_mark, other_hosts, set_busy_mark};
+use super::window::WindowHandle;
 use super::taskbar_created::matches_registered_message;
 
 // ###############
@@ -68,9 +71,14 @@ pub struct RunningHexway {
 
 impl RunningHexway {
     fn opened(host: HWND, process_id: u32) -> RunningHexway {
-        let access = PROCESS_SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION;
-        // SAFETY: opens a wait-and-query handle, closed on drop.
-        let process = unsafe { OpenProcess(access, false, process_id) }.ok();
+        let watch = PROCESS_SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION;
+        // SAFETY: opens a handle that can also end the process, or failing
+        // that one that only waits and queries; closed on drop.
+        let process = unsafe {
+            OpenProcess(watch | PROCESS_TERMINATE, false, process_id)
+                .or_else(|_| OpenProcess(watch, false, process_id))
+        }
+        .ok();
         RunningHexway { host, process }
     }
 
@@ -83,6 +91,45 @@ impl RunningHexway {
     pub fn ask_to_quit(&self) -> bool {
         // SAFETY: only posts; never waits on the other process.
         unsafe { PostMessageW(Some(self.host), quit_for_setup_message(), WPARAM(0), LPARAM(0)) }.is_ok()
+    }
+
+    /// The program it runs from, as its process names it.
+    pub fn program(&self) -> Option<PathBuf> {
+        let process = self.process?;
+        let mut buffer = vec![0u16; 32_768];
+        let mut length = buffer.len() as u32;
+        // SAFETY: a query handle held open by this value; the name is written
+        // into `buffer`, at most `length` units.
+        unsafe { QueryFullProcessImageNameW(process, PROCESS_NAME_WIN32, PWSTR(buffer.as_mut_ptr()), &mut length) }
+            .ok()?;
+        Some(PathBuf::from(String::from_utf16_lossy(&buffer[..length as usize])))
+    }
+
+    /// What its host says it is busy with, as `mark_busy_for_setup` put it.
+    pub fn busy_marks(&self) -> u32 {
+        busy_mark(self.host)
+    }
+
+    /// End its process at once. Only on the person's explicit choice: what
+    /// it was doing is lost, and nothing it holds is given back by it.
+    /// Returns whether Windows ended it or it had already ended.
+    pub fn end(&self) -> bool {
+        let Some(process) = self.process else {
+            return false;
+        };
+        // SAFETY: a handle held open by this value; a process that already
+        // ended answers as ended.
+        unsafe {
+            TerminateProcess(process, 1).is_ok() || WaitForSingleObject(process, 0) == WAIT_OBJECT_0
+        }
+    }
+}
+
+impl WindowHandle {
+    /// Say on this Hexway's host what it is busy with, for a setup to read
+    /// before it asks it to quit. Zero takes the marks off.
+    pub fn mark_busy_for_setup(self, marks: u32) {
+        set_busy_mark(self.hwnd(), marks);
     }
 }
 
@@ -146,6 +193,18 @@ mod tests {
         for name in ["QuitForSetup", "quit_for_setup", "running_hexways"] {
             assert!(!source.contains(name), "the hand-over never names {name}");
         }
+    }
+
+    #[test]
+    fn a_host_s_busy_marks_read_back_and_none_reads_as_none() {
+        let host = crate::platform::window_roles::create_host_window().expect("a host window");
+        let running = RunningHexway { host: host.handle().hwnd(), process: None };
+        assert_eq!(running.busy_marks(), 0);
+        host.handle().mark_busy_for_setup(5);
+        assert_eq!(running.busy_marks(), 5);
+        host.handle().mark_busy_for_setup(0);
+        assert_eq!(running.busy_marks(), 0, "an idle Hexway carries no mark");
+        assert!(!running.end(), "a process never opened is never ended");
     }
 
     #[test]

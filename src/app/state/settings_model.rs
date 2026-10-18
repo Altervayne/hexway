@@ -8,6 +8,7 @@ use super::AppState;
 use super::command_content::builtin_label;
 use super::hive_words::SUGGESTED_NAME;
 use super::routines::plan::action_named;
+use crate::app::uninstall::is_installed_copy;
 use crate::config::{
     BandEntry, Details, SettingKey, StatusIcons, TileTarget, default_config_path, default_trust_path,
 };
@@ -70,6 +71,7 @@ impl AppState {
             redo_label: self.settings_app.history.redo_label().cloned(),
             version: env!("CARGO_PKG_VERSION").to_owned(),
             routine_running: self.runs.runner.is_running(),
+            installed: is_installed_copy(),
             bar_screens: self
                 .bars
                 .iter()

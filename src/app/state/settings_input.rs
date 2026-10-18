@@ -9,16 +9,14 @@ use std::time::Instant;
 // -- Crate Imports --
 use super::AppState;
 use super::settings_window::offered_undo;
-use super::start_input::pointer_modifiers;
 use super::start_lifecycle::StartSource;
-use crate::config::{BackupPin, SettingKey, StoreOperation, reset_operation};
-use crate::platform::{LaunchRequest, MouseButton, MouseEvent, PointerKind, SystemCommand};
+use crate::app::input_words::start_pointer_event;
+use crate::app::uninstall::installed_program;
+use crate::config::{BackupPin, SettingKey, StoreOperation, UNINSTALL_ARGUMENT, reset_operation};
+use crate::platform::{LaunchRequest, MouseEvent, SystemCommand};
 use crate::ui::copy::Phrase;
 use crate::ui::settings_copy as copy;
-use crate::ui::{
-    CaptionCommand, QuickAction, SettingsAction, SettingsOutcome, StartButton, StartPointerEvent,
-    WidgetAction,
-};
+use crate::ui::{CaptionCommand, QuickAction, SettingsAction, SettingsOutcome, WidgetAction};
 
 impl AppState {
     /// A pointer event reached the settings window.
@@ -26,45 +24,7 @@ impl AppState {
         let Some(instance) = self.settings_app.instance.as_ref() else {
             return;
         };
-        let local = |position| instance.surface.to_bar_local(position);
-        let button = |button| match button {
-            MouseButton::Left => StartButton::Primary,
-            MouseButton::Middle => StartButton::Middle,
-            MouseButton::Right => StartButton::Secondary,
-        };
-        let event = match event {
-            MouseEvent::Moved { position } => StartPointerEvent::Moved {
-                position: local(position),
-            },
-            MouseEvent::Exited => StartPointerEvent::Exited,
-            MouseEvent::Pressed {
-                button: pressed,
-                position,
-                modifiers,
-                kind,
-            } => StartPointerEvent::Pressed {
-                position: local(position),
-                button: button(pressed),
-                modifiers: pointer_modifiers(modifiers),
-                touch: kind != PointerKind::Mouse,
-            },
-            MouseEvent::Released {
-                button: released,
-                position,
-                modifiers,
-            } => StartPointerEvent::Released {
-                position: local(position),
-                button: button(released),
-                modifiers: pointer_modifiers(modifiers),
-            },
-            MouseEvent::Wheel {
-                delta, modifiers, ..
-            } => StartPointerEvent::Wheel {
-                delta,
-                control: modifiers.control,
-            },
-            MouseEvent::CaptureLost => StartPointerEvent::CaptureLost,
-        };
+        let event = start_pointer_event(event, |position| instance.surface.to_bar_local(position));
         let now = Instant::now();
         self.with_settings_view(|view| view.on_pointer(event, now));
     }
@@ -136,6 +96,7 @@ impl AppState {
                 }
             }
             SettingsAction::OpenConfigFile => self.open_config_file(),
+            SettingsAction::OpenUninstaller => open_uninstaller(),
             SettingsAction::OpenPath(path) => {
                 self.request_launch("the folder", LaunchRequest::open(path));
             }
@@ -193,5 +154,16 @@ impl AppState {
             let folder = folder.to_string_lossy().into_owned();
             self.request_launch("the settings folder", LaunchRequest::open(folder));
         }
+    }
+}
+
+/// Start the installed program's uninstaller. It asks the person first, and
+/// asks this Hexway to quit only once they confirm there.
+fn open_uninstaller() {
+    let Some(program) = installed_program() else {
+        return;
+    };
+    if let Err(error) = std::process::Command::new(&program).arg(UNINSTALL_ARGUMENT).spawn() {
+        eprintln!("hexway: the uninstaller did not start: {error}");
     }
 }

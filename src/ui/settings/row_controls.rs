@@ -160,12 +160,13 @@ impl SettingsView {
                         label: self.catalog.text(label),
                         target: Target::Button(id),
                         kind: ButtonKind::Plain,
-                        disabled: false,
+                        disabled: row.text.waits.is_some_and(|waits| waits.holds),
                     },
                 )?;
             }
             Control::Lines => self.draw_lines(context, palette, row, bounds)?,
             Control::Note | Control::Door(_) => {}
+            Control::Value => self.draw_row_value(context, palette, id, bounds)?,
             Control::Confirm(label) => match self.confirm.as_ref().map(|(row, _)| *row) {
                 Some(confirming) if confirming == id => {
                     self.draw_inline_confirm(context, palette, id, bounds)?;

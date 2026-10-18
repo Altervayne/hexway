@@ -24,7 +24,7 @@ const INITIAL_STATE: [u32; 8] = [
 ];
 
 /// The SHA-256 digest of `bytes`.
-pub(in crate::config) fn sha256(bytes: &[u8]) -> [u8; 32] {
+pub(crate) fn sha256(bytes: &[u8]) -> [u8; 32] {
     let mut state = INITIAL_STATE;
     let bit_length = (bytes.len() as u64).wrapping_mul(8);
     let mut chunks = bytes.chunks_exact(64);
@@ -51,7 +51,7 @@ pub(in crate::config) fn sha256(bytes: &[u8]) -> [u8; 32] {
 }
 
 /// The digest of `bytes` as 64 lower-case hex characters.
-pub(in crate::config) fn sha256_hex(bytes: &[u8]) -> String {
+pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
     sha256(bytes)
         .iter()
         .map(|byte| format!("{byte:02x}"))

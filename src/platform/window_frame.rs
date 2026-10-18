@@ -1,38 +1,30 @@
-//! The settings window's frame. Hexway draws its caption inside the client
-//! area, the way Windows Terminal does: the system frame stays on the left,
+//! The frame of a window whose caption Hexway draws itself, the settings
+//! window's and the installer's. The caption sits inside the client area,
+//! the way Windows Terminal does it: the system frame stays on the left,
 //! right and bottom, so DWM keeps the shadow, the border, the rounded corners
 //! and the resize borders outside the visible edge, and only the caption is
 //! taken out (`WM_NCCALCSIZE`). The hit test answers the caption, its buttons
 //! and the top resize band from a map the app hands down after each layout;
 //! the maximize cell answers as the maximize button, which is what makes
 //! Windows 11 offer its snap layouts there. A maximized window overhangs its
-//! screen by the frame, so its client starts that much lower.
-
-// -- Std Imports --
-use core::ffi::c_void;
+//! screen by the frame, so its client starts that much lower. A window kept
+//! at one size answers its borders as borders, never as resize handles.
 
 // -- Windows Imports --
-use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
-use windows::Win32::Graphics::Dwm::{
-    DWMWA_BORDER_COLOR, DWMWA_USE_IMMERSIVE_DARK_MODE, DWMWA_WINDOW_CORNER_PREFERENCE,
-    DWMWCP_DONOTROUND, DWMWCP_ROUND, DwmSetWindowAttribute,
-};
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::ScreenToClient;
 use windows::Win32::UI::HiDpi::{GetDpiForWindow, GetSystemMetricsForDpi};
 use windows::Win32::UI::WindowsAndMessaging::{
-    DefWindowProcW, GetClientRect, HTCAPTION, HTCLIENT, HTCLOSE, HTMAXBUTTON, HTMINBUTTON, HTTOP,
-    HTTOPLEFT, HTTOPRIGHT, IsZoomed, MINMAXINFO, NCCALCSIZE_PARAMS, SC_KEYMENU, SM_CXFRAME,
-    SM_CXPADDEDBORDER, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
-    SetWindowPos, WM_EXITSIZEMOVE, WM_GETMINMAXINFO, WM_NCCALCSIZE, WM_NCHITTEST, WM_SYSCOMMAND,
+    DefWindowProcW, GetClientRect, HTBORDER, HTBOTTOMRIGHT, HTCAPTION, HTCLIENT, HTCLOSE, HTLEFT, HTMAXBUTTON,
+    HTMINBUTTON, HTTOP, HTTOPLEFT, HTTOPRIGHT, IsZoomed, MINMAXINFO, NCCALCSIZE_PARAMS, SC_KEYMENU, SM_CXFRAME,
+    SM_CXPADDEDBORDER, WM_EXITSIZEMOVE, WM_GETMINMAXINFO, WM_NCCALCSIZE, WM_NCHITTEST, WM_SYSCOMMAND,
 };
-use windows::core::BOOL;
 
 // -- Crate Imports --
 use super::monitor::ScreenRectangle;
 use super::input::navigation_buttons::handle_navigation_message;
 use super::nonclient_mouse::handle_nonclient_mouse;
 use super::system_event::{SystemEvent, note_system_event};
-use super::window::WindowHandle;
 use super::window_state::window_state_mut;
 
 // ###############
@@ -147,7 +139,8 @@ pub(super) fn handle_settings_message(
             None
         }
         WM_GETMINMAXINFO => {
-            let minimum = window_state_mut(window).and_then(|state| state.minimum_size)?;
+            let state = window_state_mut(window)?;
+            let (minimum, fixed) = (state.minimum_size?, state.fixed_size);
             // SAFETY: `lparam` points to the window's MINMAXINFO for the message.
             let information = unsafe { &mut *(lparam.0 as *mut MINMAXINFO) };
             // SAFETY: a valid window owned by this thread.
@@ -156,6 +149,10 @@ pub(super) fn handle_settings_message(
             let frame = frame_thickness(window);
             information.ptMinTrackSize.x = scaled(minimum.0) + frame * 2;
             information.ptMinTrackSize.y = scaled(minimum.1) + frame;
+            if fixed {
+                information.ptMaxTrackSize = information.ptMinTrackSize;
+                information.ptMaxSize = information.ptMinTrackSize;
+            }
             Some(LRESULT(0))
         }
         // Alt+Space opens the window menu, as on any app window; Alt alone
@@ -179,6 +176,10 @@ fn opens_window_menu(wparam: usize, lparam: isize) -> bool {
 fn hit_test(window: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     // SAFETY: default processing answers the borders the system frame keeps.
     let default = unsafe { DefWindowProcW(window, message, wparam, lparam) };
+    let fixed = window_state_mut(window).is_some_and(|state| state.fixed_size);
+    if fixed && is_sizing_border(default.0 as u32) {
+        return LRESULT(HTBORDER as isize);
+    }
     if default.0 as u32 != HTCLIENT {
         return default;
     }
@@ -199,6 +200,11 @@ fn hit_test(window: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> LRESU
     LRESULT(caption_hit(map, point.x, point.y, client.right, maximized) as isize)
 }
 
+/// Whether a hit-test code is one of the borders that resize a window.
+fn is_sizing_border(code: u32) -> bool {
+    (HTLEFT..=HTBOTTOMRIGHT).contains(&code)
+}
+
 /// The resize frame's thickness at the window's scale.
 fn frame_thickness(window: HWND) -> i32 {
     // SAFETY: a query on a valid window.
@@ -213,85 +219,13 @@ pub(super) fn frame_thickness_at(dpi: u32) -> i32 {
     }
 }
 
-// ###########################
-// # Settings window handles #
-// ###########################
-
-impl WindowHandle {
-    /// Hand the window procedure where the caption and its buttons now sit.
-    pub fn set_caption_hit_map(self, map: CaptionHitMap) {
-        if let Some(state) = window_state_mut(self.hwnd()) {
-            state.caption = Some(map);
-        }
-    }
-
-    /// The smallest client the person can size the window to, in DIPs.
-    pub fn set_minimum_size(self, width: u32, height: u32) {
-        if let Some(state) = window_state_mut(self.hwnd()) {
-            state.minimum_size = Some((width, height));
-        }
-    }
-
-    /// Recompute the frame, so a window created with the system caption
-    /// takes Hexway's. Sends a `WM_SIZE` the caller must not count on.
-    pub fn refresh_frame(self) {
-        // SAFETY: a valid window owned by this thread; nothing moves.
-        unsafe {
-            let _ = SetWindowPos(
-                self.hwnd(),
-                None,
-                0,
-                0,
-                0,
-                0,
-                SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE,
-            );
-        }
-    }
-
-    /// Paint the frame DWM draws: dark (the system menu included), its
-    /// border in `border` (`0xRRGGBB`), and rounded or square corners. Each
-    /// attribute Windows does not know is ignored.
-    pub fn set_frame_look(self, border: u32, rounded: bool) {
-        let dark = BOOL(1);
-        let colour =
-            COLORREF(((border & 0xFF) << 16) | (border & 0xFF00) | ((border >> 16) & 0xFF));
-        let corners = if rounded {
-            DWMWCP_ROUND
-        } else {
-            DWMWCP_DONOTROUND
-        };
-        // SAFETY: each call reads a value of the size it names, owned here.
-        unsafe {
-            let _ = DwmSetWindowAttribute(
-                self.hwnd(),
-                DWMWA_USE_IMMERSIVE_DARK_MODE,
-                &dark as *const BOOL as *const c_void,
-                size_of::<BOOL>() as u32,
-            );
-            let _ = DwmSetWindowAttribute(
-                self.hwnd(),
-                DWMWA_BORDER_COLOR,
-                &colour as *const COLORREF as *const c_void,
-                size_of::<COLORREF>() as u32,
-            );
-            let _ = DwmSetWindowAttribute(
-                self.hwnd(),
-                DWMWA_WINDOW_CORNER_PREFERENCE,
-                &corners as *const _ as *const c_void,
-                size_of::<i32>() as u32,
-            );
-        }
-    }
-}
-
 // #########
 // # Tests #
 // #########
 
 #[cfg(test)]
 mod tests {
-    use super::{CaptionButton, CaptionHitMap, caption_hit, opens_window_menu};
+    use super::{CaptionButton, CaptionHitMap, caption_hit, is_sizing_border, opens_window_menu};
     use crate::platform::monitor::ScreenRectangle;
     use windows::Win32::UI::WindowsAndMessaging::{
         HTCAPTION, HTCLIENT, HTCLOSE, HTMAXBUTTON, HTMINBUTTON, HTTOP, HTTOPLEFT, HTTOPRIGHT,
@@ -351,6 +285,16 @@ mod tests {
         assert_eq!(caption_hit(&map(), 914, 20, 960, false), HTCLOSE);
         assert_eq!(caption_hit(&map(), 300, 20, 960, false), HTCAPTION);
         assert_eq!(caption_hit(&map(), 914, 40, 960, false), HTCLIENT);
+    }
+
+    #[test]
+    fn every_resizing_border_is_one_and_the_caption_is_not() {
+        for code in [HTTOP, HTTOPLEFT, HTTOPRIGHT, 10, 11, 15, 16, 17] {
+            assert!(is_sizing_border(code), "{code}");
+        }
+        for code in [HTCAPTION, HTCLIENT, HTCLOSE, HTMAXBUTTON, HTMINBUTTON, 18] {
+            assert!(!is_sizing_border(code), "{code}");
+        }
     }
 
     #[test]

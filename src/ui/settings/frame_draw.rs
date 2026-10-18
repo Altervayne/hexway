@@ -13,9 +13,10 @@ use super::outcome::CaptionCommand;
 use super::target::Target;
 use crate::render::theme::Palette;
 use crate::render::{
-    Error as RenderError, Fill, Glyph, GlyphFinish, GlyphStep, LogicalPoint, LogicalRect,
-    RenderContext, Shape, TextAlignment, TextStyle,
+    Error as RenderError, Fill, GlyphFinish, LogicalPoint, LogicalRect, RenderContext, Shape,
+    TextAlignment, TextStyle,
 };
+use crate::ui::controls::{CaptionButtonState, CaptionGlyph, draw_caption_button};
 use crate::ui::copy::{HEXWAY_SETTINGS, Phrase};
 use crate::ui::glyphs::{MarkLook, draw_mark, glyph_edit};
 
@@ -165,135 +166,16 @@ impl SettingsView {
         command: CaptionCommand,
     ) -> Result<(), RenderError> {
         let target = Target::Caption(command);
-        let hovered = self.hover == Some(target);
-        let pressed = self.pressed == Some(target);
-        let close = command == CaptionCommand::Close;
-        let plate = match (close, pressed, hovered) {
-            (true, true, _) => Some(palette.status_critical.with_alpha(0.8)),
-            (true, false, true) => Some(palette.status_critical),
-            (false, true, _) => Some(palette.surface_pressed),
-            (false, false, true) => Some(palette.surface_control),
-            _ => None,
+        let glyph = match command {
+            CaptionCommand::Minimize => CaptionGlyph::Minimize,
+            CaptionCommand::Maximize => CaptionGlyph::Maximize { maximized: self.maximized },
+            CaptionCommand::Close => CaptionGlyph::Close,
         };
-        if let Some(plate) = plate {
-            context.fill_rect(cell, plate)?;
-        }
-        let ink = if close && (hovered || pressed) {
-            palette.text_primary
-        } else if self.active {
-            palette.text_secondary
-        } else {
-            palette.text_tertiary
+        let state = CaptionButtonState {
+            hovered: self.hover == Some(target),
+            pressed: self.pressed == Some(target),
+            active: self.active,
         };
-        let scale = context.dpi_scale();
-        let pixel = scale.device_pixel();
-        let center_x = scale.snap((cell.left + cell.right) / 2.0);
-        let center_y = scale.snap((cell.top + cell.bottom) / 2.0);
-        let glyph = LogicalRect {
-            left: center_x - 5.0,
-            top: center_y - 5.0,
-            right: center_x + 5.0,
-            bottom: center_y + 5.0,
-        };
-        match command {
-            CaptionCommand::Minimize => context.fill_rect(
-                LogicalRect {
-                    top: center_y,
-                    bottom: center_y + pixel,
-                    ..glyph
-                },
-                ink,
-            ),
-            CaptionCommand::Maximize if self.maximized => {
-                let front = LogicalRect {
-                    left: glyph.left,
-                    top: glyph.top + 2.0,
-                    right: glyph.right - 2.0,
-                    bottom: glyph.bottom,
-                };
-                context.outline_shape(&Shape::Rect(front), ink)?;
-                let back_top = LogicalRect {
-                    left: glyph.left + 2.0,
-                    top: glyph.top,
-                    right: glyph.right,
-                    bottom: glyph.top + pixel,
-                };
-                context.fill_rect(back_top, ink)?;
-                let back_side = LogicalRect {
-                    left: glyph.right - pixel,
-                    top: glyph.top,
-                    right: glyph.right,
-                    bottom: glyph.bottom - 2.0,
-                };
-                context.fill_rect(back_side, ink)
-            }
-            CaptionCommand::Maximize => context.outline_shape(&Shape::Rect(glyph), ink),
-            CaptionCommand::Close => context.stroke_glyph_at(
-                &glyph_edit::CLOSE,
-                box_spanning(&glyph_edit::CLOSE, glyph),
-                ink,
-                GlyphFinish::Square,
-                pixel,
-            ),
-        }
-    }
-}
-
-/// The box to draw `glyph` in so its strokes span exactly `square`, as the
-/// other caption glyphs do: the drawing covers only part of its canvas.
-fn box_spanning(glyph: &Glyph, square: LogicalRect) -> LogicalRect {
-    let (low, high) = glyph
-        .steps
-        .iter()
-        .filter_map(|step| match *step {
-            GlyphStep::Move(x, y) | GlyphStep::Line(x, y) => Some((x, y)),
-            _ => None,
-        })
-        .fold((glyph.canvas, 0.0_f32), |(low, high), (x, y)| {
-            (low.min(x).min(y), high.max(x).max(y))
-        });
-    if high <= low {
-        return square;
-    }
-    let unit = square.width() / (high - low);
-    let left = square.left - low * unit;
-    let top = square.top - low * unit;
-    LogicalRect {
-        left,
-        top,
-        right: left + glyph.canvas * unit,
-        bottom: top + glyph.canvas * unit,
-    }
-}
-
-// #########
-// # Tests #
-// #########
-
-#[cfg(test)]
-mod tests {
-    use super::box_spanning;
-    use crate::render::LogicalRect;
-    use crate::ui::glyphs::glyph_edit;
-
-    #[test]
-    fn the_close_cross_spans_the_same_square_as_its_neighbours() {
-        let square = LogicalRect {
-            left: 100.0,
-            top: 40.0,
-            right: 110.0,
-            bottom: 50.0,
-        };
-        let drawn = box_spanning(&glyph_edit::CLOSE, square);
-        assert_eq!(
-            drawn,
-            LogicalRect {
-                left: 95.0,
-                top: 35.0,
-                right: 115.0,
-                bottom: 55.0,
-            },
-            "the cross's 5 to 15 on its 20 canvas lands on the 10 DIP square"
-        );
+        draw_caption_button(context, palette, cell, glyph, state)
     }
 }

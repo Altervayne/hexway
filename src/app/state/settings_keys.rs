@@ -7,9 +7,9 @@ use std::time::Instant;
 
 // -- Crate Imports --
 use super::AppState;
-use super::start_input::{key_modifiers, start_key};
-use crate::platform::{Key, KeyEvent, KeyModifiers, RawKey};
-use crate::ui::{ChordKey, ChordKeyEvent, StartKeyEvent};
+use crate::app::input_words::start_key_event;
+use crate::platform::{Key, KeyEvent, RawKey};
+use crate::ui::{ChordKey, ChordKeyEvent};
 
 impl AppState {
     /// A key reached the settings window.
@@ -37,24 +37,10 @@ impl AppState {
                 self.with_settings_view(|view| view.go_forward());
                 return;
             }
-            KeyEvent::Character(character) => StartKeyEvent::Character(character),
-            KeyEvent::Pressed {
-                key,
-                modifiers,
-                repeat,
-            } => match start_key(key, modifiers) {
-                Some(key) => StartKeyEvent::Pressed {
-                    key,
-                    modifiers: key_modifiers(modifiers),
-                    repeat,
-                },
+            other => match start_key_event(other) {
+                Some(event) => event,
                 None => return,
             },
-            KeyEvent::Released { key } => match start_key(key, KeyModifiers::default()) {
-                Some(key) => StartKeyEvent::Released(key),
-                None => return,
-            },
-            KeyEvent::Captured(_) => return,
         };
         self.with_settings_view(|view| view.on_key(event, now));
     }

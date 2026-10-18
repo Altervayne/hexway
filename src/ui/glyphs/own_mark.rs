@@ -1,5 +1,6 @@
 //! The mark on a plate that stands for one of Hexway's own windows: in the
-//! window list, and as that window's icon in Alt+Tab and Explorer's taskbar.
+//! window list, and as that window's icon in Alt+Tab and Explorer's taskbar when
+//! the program carries no icon of its own.
 
 // -- Crate Imports --
 use crate::render::theme::Palette;
@@ -36,8 +37,9 @@ pub(in crate::ui) fn draw_own_mark(
     )
 }
 
-/// The own window icon, filling the whole drawing. Its plate is opaque, so
-/// the icon reads on a light taskbar as well as a dark one.
+/// The own window icon when the program carries none, filling the whole
+/// drawing. Its plate is opaque, so the icon reads on a light taskbar as well
+/// as a dark one.
 pub fn paint_own_icon(
     context: &mut RenderContext<'_>,
     palette: &Palette,

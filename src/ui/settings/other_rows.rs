@@ -265,4 +265,6 @@ pub(super) const ABOUT: &[RowSpec] = &[
         None,
         Control::Confirm(copy::QUIT_BUTTON),
     ),
+    row(RowId::Version, copy::VERSION, None, Control::Value),
+    row(RowId::Uninstall, copy::UNINSTALL, None, Control::Button(copy::UNINSTALL_BUTTON)),
 ];

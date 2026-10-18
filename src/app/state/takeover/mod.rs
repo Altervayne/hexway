@@ -13,6 +13,7 @@
 //! hands the steps run on.
 
 // Submodules.
+mod setup_marks;
 mod takeover_bands;
 mod takeover_chip;
 mod takeover_choices;
@@ -61,6 +62,8 @@ pub(super) struct TakeoverSide {
     pub(super) keys_refused: Option<crate::app::takeover::KeySwitch>,
     /// The last hold ended without Hexway giving the taskbar back.
     pub(super) unclean: bool,
+    /// The busy marks the host carries for a setup, as last put there.
+    pub(super) marked_busy: u32,
     /// The clock the trial and the re-hide budget count on.
     origin: Instant,
     /// Gives the taskbar back if nothing did before the state drops.
@@ -84,6 +87,7 @@ impl Default for TakeoverSide {
             chip: None,
             keys_refused: None,
             unclean: false,
+            marked_busy: 0,
             origin: Instant::now(),
             _guard: RestoreGuard,
         }

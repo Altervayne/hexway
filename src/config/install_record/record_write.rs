@@ -9,8 +9,8 @@ use std::path::Path;
 
 // -- Crate Imports --
 use super::{
-    InstallRecord, KEY_FILES, KEY_INSTALLED_AT, KEY_INSTALLING, KEY_SCHEMA, KEY_SETTINGS_SCHEMA, KEY_SHA256,
-    KEY_SHORTCUT, KEY_UPDATED_AT, KEY_VERSION, PROGRAM_PREFIX, SECTION_INSTALL, is_bare_file_name,
+    InstallRecord, KEY_FILES, KEY_INSTALLED_AT, KEY_INSTALLING, KEY_LANGUAGE, KEY_SCHEMA, KEY_SETTINGS_SCHEMA,
+    KEY_SHA256, KEY_SHORTCUT, KEY_UPDATED_AT, KEY_VERSION, PROGRAM_PREFIX, SECTION_INSTALL, is_bare_file_name,
     is_bare_shortcut_name, is_program_token,
 };
 use crate::config::settings::{
@@ -52,6 +52,10 @@ fn record_operations(record: &InstallRecord) -> Result<Vec<StoreOperation>, Stri
         match &record.installing {
             Some(version) => set(SECTION_INSTALL, KEY_INSTALLING, version.clone()),
             None => remove(SECTION_INSTALL, KEY_INSTALLING),
+        },
+        match &record.language {
+            Some(tag) => set(SECTION_INSTALL, KEY_LANGUAGE, tag.clone()),
+            None => remove(SECTION_INSTALL, KEY_LANGUAGE),
         },
     ];
     for program in &record.programs {

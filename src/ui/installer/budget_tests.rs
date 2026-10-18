@@ -1,0 +1,154 @@
+//! The installer window's words measured with the real fonts in every
+//! shipped language, English with room for a longer translation: every
+//! footer's start and buttons in one band, every confirm's two answers in
+//! one row, the window's name in its caption. Then every page is drawn, in
+//! both styles and on a short screen, so a page that cannot draw fails here
+//! rather than on the person's screen.
+
+// -- Std Imports --
+use std::time::Duration;
+
+// -- Crate Imports --
+use super::InstallerView;
+use super::confirm::{ConfirmId, confirm_words};
+use super::footer::language_choices;
+use super::model::{
+    Busy, FinishCase, FinishProblem, InstallerFacts, InstallerFlow, InstallerModel, InstallerPage, InstallerProgram,
+    LeftBehind, NotOpened, ProgressStep, RunFailure, RunProgress, SettingsEnd, TaskbarEnd,
+};
+use super::page::{Choices, FooterStart, page_spec};
+use crate::config::BarStyle;
+use crate::locale::Catalog;
+use crate::render::theme::Palette;
+use crate::render::{LogicalSize, RenderDevice, TextStyle};
+use crate::ui::controls::ButtonKind;
+
+/// How much longer than the English a translation may run.
+const TRANSLATION_ROOM: f32 = 1.3;
+/// The footer's room between its insets, and the gap the start keeps.
+const FOOTER_ROOM: f32 = 600.0 - 64.0;
+const START_GAP: f32 = 16.0;
+
+fn shipped() -> Vec<(&'static Catalog, f32)> {
+    crate::locale::offered_languages()
+        .map(|tag| (Catalog::bundled(tag).expect("bundled"), if tag == "en" { TRANSLATION_ROOM } else { 1.0 }))
+        .collect()
+}
+
+/// A model of every page and case the window shows.
+fn every_model() -> Vec<InstallerModel> {
+    let facts = InstallerFacts {
+        version: "1.10.10".to_owned(),
+        installed: Some("1.10.9".to_owned()),
+        folder: r"C:\Users\Someone With A Long Name\AppData\Local\Programs\Hexway".to_owned(),
+        size: 9_169_920,
+        drive: r"C:\".to_owned(),
+        free: Some(4_300_000),
+        space_short: true,
+        unfinished: true,
+        running: true,
+        holding: true,
+        other_folder: Some(r"F:\Dev\hexway\target\release".to_owned()),
+        run_other: true,
+        sign_in_this: true,
+        busy: Some(Busy::KeepOrRevert),
+        bluetooth_guard: true,
+        download_page: true,
+        ..InstallerFacts::default()
+    };
+    let steps = vec![ProgressStep::Check, ProgressStep::Copy, ProgressStep::Close, ProgressStep::StartMenu, ProgressStep::Reopen];
+    let progress = |index, failure| InstallerPage::Progress(RunProgress { steps: steps.clone(), index, fraction: 0.4, lock_from: 3, failure });
+    let mut pages = vec![InstallerPage::Damaged, InstallerPage::First, progress(1, None), progress(3, None)];
+    for failure in [RunFailure::NotQuitting, RunFailure::InUse, RunFailure::SavePoint, RunFailure::DiskFull, RunFailure::Other] {
+        pages.push(progress(2, Some(failure)));
+    }
+    let problems = [
+        None,
+        Some(FinishProblem::Breakaway),
+        Some(FinishProblem::NotOpened(NotOpened::Blocked)),
+        Some(FinishProblem::NotOpened(NotOpened::Removed)),
+    ];
+    for problem in problems {
+        pages.push(InstallerPage::Finish(FinishCase { problem, ..FinishCase::default() }));
+        pages.push(InstallerPage::Finish(FinishCase { reopened: true, ended: true, problem, settings_found: false }));
+    }
+    let mut models = Vec::new();
+    for flow in [InstallerFlow::Install, InstallerFlow::Update, InstallerFlow::Repair, InstallerFlow::Older] {
+        for page in &pages {
+            models.push(InstallerModel { program: InstallerProgram::Setup, flow, page: page.clone(), facts: facts.clone() });
+        }
+    }
+    let uninstaller = |page| InstallerModel {
+        program: InstallerProgram::Uninstaller,
+        flow: InstallerFlow::Uninstall,
+        page,
+        facts: facts.clone(),
+    };
+    let refused = SettingsEnd::NotRecycled(vec![facts.folder.clone(), facts.folder.clone()]);
+    models.extend([
+        uninstaller(InstallerPage::First),
+        uninstaller(progress(0, None)),
+        uninstaller(progress(0, Some(RunFailure::NotQuitting))),
+        uninstaller(progress(2, Some(RunFailure::Other))),
+        uninstaller(InstallerPage::Done {
+            settings: refused,
+            taskbar: TaskbarEnd::AutoHideNotBack,
+            left: LeftBehind { folder: Some(facts.folder.clone()), other_sign_in: true },
+        }),
+    ]);
+    models
+}
+
+#[test]
+fn every_footer_and_every_confirm_fits_its_band() {
+    let device = RenderDevice::new().expect("a render device");
+    let measure_context = device.text_core().measure_context();
+    let measure = |text: &str, style| measure_context.measure_text(text, style).width;
+    let button = |label: &str, kind| {
+        let style = if kind == ButtonKind::Accent { TextStyle::CaptionStrong } else { TextStyle::Caption };
+        (measure(label, style) + 24.0).ceil()
+    };
+    let switch: f32 = language_choices().iter().map(|(_, name)| measure(name, TextStyle::Body).ceil() + 24.0).sum::<f32>() + 6.0;
+    let choices = Choices { start_with_windows: true, open_now: true, remove_settings: true, sheet: true };
+    for (catalog, growth) in shipped() {
+        for model in every_model() {
+            let spec = page_spec(&model, choices, catalog);
+            let buttons: f32 = spec.buttons.iter().map(|shown| button(&shown.label, shown.kind) + 8.0).sum();
+            let start = match &spec.start {
+                FooterStart::None => 0.0,
+                FooterStart::Language => switch + START_GAP,
+                FooterStart::Reason(words) => 20.0 + measure(words, TextStyle::Caption) + START_GAP,
+            };
+            let width = (start + buttons) * growth;
+            assert!(width <= FOOTER_ROOM, "{} {:?} {:?}: the footer needs {width}", catalog.tag(), model.flow, model.page);
+        }
+        let model = &every_model()[0];
+        for id in [ConfirmId::Cancel, ConfirmId::End, ConfirmId::Older, ConfirmId::Remove] {
+            let words = confirm_words(id, model, catalog);
+            let width = (button(&words.yes, ButtonKind::Critical) + 8.0 + button(&words.no, ButtonKind::Plain)) * growth;
+            assert!(width <= FOOTER_ROOM, "{} {id:?}: the answers need {width}", catalog.tag());
+        }
+        for title in [super::copy::SETUP_WINDOW, super::copy::UNINSTALLER_WINDOW] {
+            let width = measure(catalog.text(title), TextStyle::Caption) * growth;
+            assert!(width <= 600.0 - 92.0 - 8.0 - 42.0, "{} {}: {width}", catalog.tag(), title.key());
+        }
+    }
+}
+
+#[test]
+fn every_page_draws_in_both_styles_and_on_a_short_screen() {
+    let device = RenderDevice::new().expect("a render device");
+    for (catalog, _) in shipped() {
+        for model in every_model() {
+            for (style, height) in [(BarStyle::Premium, 440.0), (BarStyle::Console, 416.0)] {
+                let mut view = InstallerView::new(model.clone(), catalog, style, Duration::from_millis(500));
+                view.set_size(LogicalSize { width: 600.0, height });
+                view.choices = Choices { start_with_windows: true, open_now: true, remove_settings: true, sheet: true };
+                device
+                    .draw_pixels(600, 96, |context| view.draw(context, &Palette::CORRIDOR))
+                    .unwrap_or_else(|error| panic!("{} {:?} {style:?}: {error}", catalog.tag(), model.page));
+                assert!(view.body.bottom <= height && view.body.top == 40.0, "{:?}", view.body);
+            }
+        }
+    }
+}

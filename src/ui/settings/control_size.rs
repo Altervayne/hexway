@@ -8,6 +8,7 @@ use super::copy;
 use super::model::SettingsModel;
 use super::edge_cross::{CROSS_HEIGHT, cross_width};
 use super::row_extras::ACCENTS;
+use super::row_value::{VALUE_HEIGHT, row_value};
 use super::rows::{Control, RowId, RowSpec};
 use super::screen_map_draw::{MAP_GAP, MAP_HEIGHT};
 use super::screen_text::option_names;
@@ -194,6 +195,7 @@ pub(in crate::ui) fn control_size(
         }
         Control::Button(label) => size(button(label, false), BUTTON_HEIGHT),
         Control::Note => size(0.0, 0.0),
+        Control::Value => size(measure(&row_value(spec.id, model, catalog), TextStyle::Body).ceil(), VALUE_HEIGHT),
         Control::Door(_) => size(12.0, 12.0),
         Control::Lines => wide(line_count(model, spec.id).max(1) as f32 * LINE_ROW),
         Control::Confirm(_) if confirming => wide(20.0 + 8.0 + BUTTON_HEIGHT),

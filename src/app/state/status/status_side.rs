@@ -63,6 +63,11 @@ pub(in crate::app::state) struct StatusSide {
 }
 
 impl StatusSide {
+    /// Whether the Bluetooth guard holds: quitting turns Bluetooth back on.
+    pub(in crate::app::state) fn guards_bluetooth(&self) -> bool {
+        self.guard.holds()
+    }
+
     /// Nothing read yet but the power, `power` as read at startup, and Quiet
     /// mode and Focus as `quiet` kept them.
     pub(in crate::app::state) fn new(power: PowerReading, quiet: &QuietRecord) -> StatusSide {

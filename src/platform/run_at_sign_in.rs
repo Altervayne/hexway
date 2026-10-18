@@ -3,7 +3,11 @@
 //! fresh, so a change made elsewhere shows; the value is written only when
 //! the person turns the switch on and removed when they turn it off. Where
 //! the value lives is a parameter, so tests use a scratch key of their own
-//! and never the real `Run` key.
+//! and never the real `Run` key. Setup points the value at the installed
+//! program when the person keeps it on.
+
+// -- Std Imports --
+use std::path::Path;
 
 // -- Windows Imports --
 use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, WIN32_ERROR};
@@ -135,8 +139,17 @@ pub fn write_run_value(value: RunValue, command: Option<&str>) -> Result<(), Run
 
 /// The command that starts this Hexway: its program's full path, quoted.
 pub fn hexway_command() -> Option<String> {
-    let program = std::env::current_exe().ok()?;
-    Some(format!("\"{}\"", program.to_string_lossy()))
+    Some(program_command(&std::env::current_exe().ok()?))
+}
+
+/// The command that starts `program`: its full path, quoted.
+pub fn program_command(program: &Path) -> String {
+    format!("\"{}\"", program.to_string_lossy())
+}
+
+/// Whether the `Run` command `value` starts `program`.
+pub fn starts_program(value: &str, program: &Path) -> bool {
+    same_command(value, &program_command(program))
 }
 
 /// Whether the `Run` command `value` starts this Hexway, and not another

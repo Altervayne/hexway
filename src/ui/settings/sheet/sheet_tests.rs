@@ -176,6 +176,8 @@ fn esc_closes_a_confirm_before_the_sheet_and_a_page_change_closes_the_sheet() {
     view.activate(Target::Info(owner), Instant::now());
     view.activate(Target::Button(RowId::ResetPage(Page::QuickSettings)), Instant::now());
     draw(&device, &mut view);
+    assert_eq!(view.focus, Some(Target::ConfirmNo(RowId::ResetPage(Page::QuickSettings))));
+    assert!(view.focus_visible, "the ring shows where Enter goes");
     key(&mut view, &device, StartKey::Escape);
     assert!(view.confirm.is_none() && view.sheet == Some(owner), "the confirm first");
     key(&mut view, &device, StartKey::Escape);

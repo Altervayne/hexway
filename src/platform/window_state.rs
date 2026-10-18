@@ -39,6 +39,8 @@ pub(super) struct WindowState {
     /// smallest size in DIPs: set by the app after each layout.
     pub(super) caption: Option<CaptionHitMap>,
     pub(super) minimum_size: Option<(u32, u32)>,
+    /// The window keeps its minimum size: it neither resizes nor maximizes.
+    pub(super) fixed_size: bool,
     /// While set, every key reaches the window as a raw chord and none
     /// types, opens a menu or closes it: a shortcut being recorded.
     pub(super) key_capture: bool,
@@ -58,6 +60,7 @@ pub(super) fn attach_window_state(window: HWND, role: WindowRole) {
         nonclient_leave_armed: false,
         caption: None,
         minimum_size: None,
+        fixed_size: false,
         key_capture: false,
         stepped_aside: false,
     });

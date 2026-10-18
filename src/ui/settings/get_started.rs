@@ -66,6 +66,7 @@ impl SettingsView {
                 let row = RowId::ImportConfirm;
                 self.confirm = Some((row, Arming::begin(Instant::now(), false)));
                 self.focus = Some(Target::ConfirmNo(row));
+                self.focus_visible = true;
                 SettingsOutcome::redraw(true)
             }
             Target::Button(RowId::ImportCancel) => act(SettingsAction::CancelImport),

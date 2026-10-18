@@ -1,0 +1,90 @@
+//! What a running Hexway tells a setup or the uninstaller before they ask it
+//! to quit: whether it holds the Windows taskbar's place, and what its quit
+//! would end (a routine running, the 15 s taskbar trial, a change waiting
+//! for Keep, the Bluetooth guard). Hexway puts the marks on its host as they
+//! change; the installer reads them, so its first page says what the person
+//! will see and lose, in one line.
+
+// -- Crate Imports --
+use crate::ui::Busy;
+
+/// What a Hexway is busy with, as bits on its host.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(in crate::app) struct BusyMarks {
+    pub(in crate::app) holds_taskbar: bool,
+    pub(in crate::app) routine: bool,
+    pub(in crate::app) trial: bool,
+    pub(in crate::app) keep_or_revert: bool,
+    pub(in crate::app) bluetooth: bool,
+}
+
+const HOLDS_TASKBAR: u32 = 1;
+const ROUTINE: u32 = 2;
+const TRIAL: u32 = 4;
+const KEEP_OR_REVERT: u32 = 8;
+const BLUETOOTH: u32 = 16;
+
+impl BusyMarks {
+    /// The marks as the host carries them.
+    pub(in crate::app) fn bits(self) -> u32 {
+        [
+            (self.holds_taskbar, HOLDS_TASKBAR),
+            (self.routine, ROUTINE),
+            (self.trial, TRIAL),
+            (self.keep_or_revert, KEEP_OR_REVERT),
+            (self.bluetooth, BLUETOOTH),
+        ]
+        .into_iter()
+        .filter(|(set, _)| *set)
+        .fold(0, |bits, (_, bit)| bits | bit)
+    }
+
+    /// The marks a host carries as `bits`; bits it does not know are left.
+    pub(in crate::app) fn from_bits(bits: u32) -> BusyMarks {
+        BusyMarks {
+            holds_taskbar: bits & HOLDS_TASKBAR != 0,
+            routine: bits & ROUTINE != 0,
+            trial: bits & TRIAL != 0,
+            keep_or_revert: bits & KEEP_OR_REVERT != 0,
+            bluetooth: bits & BLUETOOTH != 0,
+        }
+    }
+
+    /// The one line the page says: the first that applies.
+    pub(in crate::app) fn busy(self) -> Option<Busy> {
+        [
+            (self.routine, Busy::Routine),
+            (self.trial, Busy::Trial),
+            (self.keep_or_revert, Busy::KeepOrRevert),
+            (self.bluetooth, Busy::Bluetooth),
+        ]
+        .into_iter()
+        .find_map(|(set, busy)| set.then_some(busy))
+    }
+
+    /// The marks of several Hexways together.
+    pub(in crate::app) fn joined(self, other: BusyMarks) -> BusyMarks {
+        BusyMarks::from_bits(self.bits() | other.bits())
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::BusyMarks;
+    use crate::ui::Busy;
+
+    #[test]
+    fn the_marks_survive_the_host_and_the_first_busy_line_wins() {
+        let marks = BusyMarks { holds_taskbar: true, trial: true, bluetooth: true, ..BusyMarks::default() };
+        assert_eq!(BusyMarks::from_bits(marks.bits()), marks);
+        assert_eq!(marks.busy(), Some(Busy::Trial), "a trial is said before the Bluetooth guard");
+        let routine = BusyMarks { routine: true, ..BusyMarks::default() };
+        assert_eq!(marks.joined(routine).busy(), Some(Busy::Routine));
+        assert_eq!(BusyMarks::default().bits(), 0, "an idle Hexway carries no mark");
+        assert_eq!(BusyMarks::from_bits(0xFF00).busy(), None, "bits from a newer Hexway are left");
+    }
+}

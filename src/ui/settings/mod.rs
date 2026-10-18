@@ -53,6 +53,7 @@ mod row_input;
 mod row_layout;
 mod row_rule;
 mod row_state_draw;
+mod row_value;
 mod rows;
 mod scope_layout;
 mod screen_map_draw;
@@ -100,9 +101,8 @@ pub use model::{
     RememberedScreen, ScreenLine, SettingsModel, screen_number,
 };
 pub use outcome::{CaptionCommand, HotkeyTarget, SettingsAction, SettingsOutcome, StepRow};
-pub use pages::Page;
+pub use {pages::Page, screen_values::edge_name};
 pub use status_page::{CalendarFileLine, CalendarModel, TrayLine};
-pub use screen_values::edge_name;
 pub use taskbar_page::{TaskbarAction, TaskbarFacts, TaskbarState, WinKeySwitch};
 
 /// Where the caption's parts sit, for the window's hit test.

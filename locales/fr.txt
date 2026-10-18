@@ -2657,3 +2657,157 @@ account_picture.step = Image affichée dans Démarrer
 
 [settings.step]
 account_name = Changer le nom affiché
+
+[installer]
+setup_window = Installation de Hexway
+uninstaller_window = Désinstallation de Hexway
+megabytes = {value} Mo
+confirm_keep = Échap : {verb}
+no_cancel = Ne peut plus être arrêté : encore quelques secondes.
+
+[installer.button]
+install = Installer
+finish = Terminer
+close = Fermer
+try_again = Réessayer
+end_hexway = Mettre fin à Hexway
+update = Mettre à jour
+repair = Réparer
+uninstall = Désinstaller
+open_download_page = Ouvrir la page de téléchargement
+open_folder = Ouvrir le dossier
+open_taskbar_settings = Ouvrir les paramètres de la barre des tâches
+
+[installer.install]
+title = Installer Hexway {version}
+what = Une barre des tâches et un menu Démarrer, à côté de la barre des tâches Windows.
+promise = Rien ne change dans Windows tant que vous ne le choisissez pas dans Hexway.
+where = S'installe dans {folder} ({size}).
+adds = Ajoute Hexway au menu Démarrer de Windows et aux applications installées.
+
+[installer.update]
+title = Mettre à jour Hexway vers la version {version}
+installed = Version installée : {installed}.
+settings = Vos réglages restent tels quels.
+running = Hexway se ferme un instant, puis se rouvre.
+holding = La barre des tâches Windows s'affiche un instant, puis Hexway reprend sa place.
+trial = L'essai de 15 s s'arrête et la barre des tâches Windows reste.
+keep_or_revert = Votre dernière modification dans Hexway est annulée si vous ne la conservez pas avant.
+bluetooth = Le Bluetooth se réactive d'abord.
+other_folder = Hexway fonctionne depuis {folder} ; il se ferme et la version installée s'ouvre.
+run_repointed = Démarrer avec Windows ouvrira le Hexway installé.
+
+[installer.repair]
+title = Hexway {version} est déjà installé
+help = Réparer remet en place les fichiers de Hexway et son entrée du menu Démarrer ; vos réglages restent.
+
+[installer.older]
+title = Une version plus récente de Hexway est installée
+versions = Installée : {installed}. Ce programme d'installation contient la {version}.
+schema = L'ancienne version pourrait lire vos réglages sans pouvoir les enregistrer.
+anyway = Installer la {version} quand même
+
+[installer.confirm]
+cancel_install = Arrêter l'installation ? Tout est remis comme avant.
+cancel_update = Arrêter la mise à jour ? Hexway {installed} reste tel quel.
+cancel_repair = Arrêter la réparation ? Hexway reste tel quel.
+stop = Arrêter
+keep_installing = Continuer l'installation
+keep_updating = Continuer la mise à jour
+keep_repairing = Continuer la réparation
+older = Revenir à la {version} ? Hexway se ferme et l'ancienne version s'ouvre.
+older_verb = Installer la {version}
+end = Mettre fin à Hexway ? Ce que vous y tapiez est perdu ; vos réglages sont en sécurité.
+end_bluetooth = Mettre fin à Hexway ? Le Bluetooth peut rester désactivé, et ce que vous y tapiez est perdu.
+remove = Supprimer aussi vos réglages ? Ils vont dans la Corbeille.
+remove_verb = Désinstaller et supprimer
+keep_settings = Garder mes réglages
+
+[installer.progress]
+install = Installation de Hexway
+update = Mise à jour de Hexway
+repair = Réparation de Hexway
+uninstall = Désinstallation de Hexway
+taskbar = La barre des tâches Windows s'affiche un instant pendant la mise à jour.
+
+[installer.step]
+check = Vérification des fichiers
+copy = Copie de Hexway
+close = Fermeture de Hexway
+start_menu = Ajout de Hexway au menu Démarrer de Windows
+reopen = Réouverture de Hexway
+taskbar_back = Retour de la barre des tâches Windows
+remove = Retrait de Hexway
+recycle = Envoi de vos réglages dans la Corbeille
+
+[installer.finish]
+installed = Hexway est installé
+opens = Hexway s'ouvre à côté de la barre des tâches Windows, sur Premiers pas.
+settings_found = Vos réglages sont de retour ; Hexway s'ouvre à côté de la barre des tâches Windows.
+installed_version = Hexway {version} est installé
+open_now = Ouvrir Hexway maintenant
+updated = Hexway est passé à la version {version}
+running_again = Hexway fonctionne de nouveau.
+repaired = Hexway est réparé
+after_end = La barre des tâches Windows reste jusqu'à ce que vous la masquiez à nouveau dans Hexway.
+
+[installer.failure]
+stopped_title = Installation interrompue
+damaged = Ce téléchargement est endommagé. Téléchargez Hexway à nouveau.
+nothing_installed = Rien n'a été installé.
+space = Hexway a besoin de {size} sur {drive}, et il n'y a que {free} de libre.
+elevated = L'installation s'exécute en administrateur. Fermez-la et ouvrez-la normalement.
+disk_filled = Le disque s'est rempli pendant la copie de Hexway.
+still_works = Rien n'a changé : Hexway {installed} fonctionne toujours.
+not_responding = Hexway ne répond pas et ne peut pas se fermer seul.
+still_running = Rien n'a changé : Hexway {installed} fonctionne toujours.
+nothing_removed = Rien n'a été retiré : Hexway {installed} fonctionne toujours.
+save_point = Vos réglages n'ont pas pu être sauvegardés avant la mise à jour.
+reopened = Rien n'a changé : Hexway {installed} a été rouvert.
+in_use = Un fichier de Hexway est utilisé par un autre programme. Fermez-le, puis réessayez.
+update_kept = Hexway n'a pas été mis à jour ; la version {installed} fonctionne toujours.
+not_opened = Hexway est installé mais ne s'est pas ouvert : {reason}.
+reason_blocked = Windows ou un antivirus l'a bloqué
+reason_removed = son fichier a été mis à l'écart, souvent par un antivirus
+breakaway_fresh = Hexway est installé ; ouvrez-le depuis le menu Démarrer de Windows.
+breakaway_update = Hexway est à jour mais n'a pas pu se rouvrir ; ouvrez-le depuis le menu Démarrer de Windows.
+unfinished = La dernière installation n'est pas allée au bout. Elle se termine maintenant.
+other = L'installation n'a pas pu terminer cette étape.
+uninstall_other = Hexway n'a pas été entièrement retiré ; relancez la désinstallation.
+
+[installer.uninstall]
+title = Désinstaller Hexway
+removes = Retire Hexway, son entrée du menu Démarrer et Démarrer avec Windows.
+removes_short = Retire Hexway et son entrée du menu Démarrer.
+running = Hexway se ferme d'abord.
+keeps = Vos réglages restent sur ce PC : une prochaine installation les retrouvera.
+remove_settings = Supprimer aussi mes réglages
+remove_settings_help = Vos barres, pages de Démarrer, routines, ruches et images vont dans la Corbeille.
+sheet_title = Ce que "Supprimer aussi mes réglages" supprime
+sheet_goes_lead = Va dans la Corbeille :
+sheet_goes = vos barres, écrans, pages et tuiles de Démarrer, routines, commandes rapides, ruches, couleurs et images, votre config.ini, leurs sauvegardes, les applications que vous avez approuvées, et le nom et l'image de votre compte dans Démarrer.
+sheet_folders = Les deux dossiers partent entiers, %APPDATA%\Hexway et %LOCALAPPDATA%\Hexway : la Corbeille peut les remettre en place.
+sheet_exports = Vos fichiers exportés et vos fichiers de calendrier restent où ils sont.
+sheet_never = Rien n'est touché hors des dossiers de Hexway : vos captures, les images d'origine que vous avez choisies, les paramètres de la barre des tâches Windows.
+done = Hexway est désinstallé
+done_kept = Vos réglages restent sur ce PC.
+done_recycled = Vos réglages sont dans la Corbeille.
+done_not_recycled = Vos réglages n'ont pas pu aller dans la Corbeille : ils restent.
+done_auto_hide = La barre des tâches Windows est revenue, mais son masquage automatique n'a pas été remis.
+done_folder_stays = Le dossier d'installation reste : il contient des fichiers que Hexway n'y a pas mis.
+done_other_sign_in = Démarrer avec Windows ouvre un autre programme : il est resté tel quel.
+
+[settings.group]
+installation = Installation
+
+[settings.row]
+version.label = Version
+version.value = Hexway {version}
+version.keywords = version à propos mise à jour numéro
+uninstall.label = Désinstaller Hexway
+uninstall.help = Ouvre la désinstallation ; rien n'est retiré avant votre choix.
+uninstall.keywords = désinstaller supprimer retirer installation
+uninstall.not_installed = Cette copie n'a pas été installée par le programme d'installation.
+
+[settings.button]
+uninstall = Désinstaller

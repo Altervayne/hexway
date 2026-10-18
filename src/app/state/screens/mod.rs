@@ -71,6 +71,11 @@ pub(super) struct ScreenState {
 }
 
 impl ScreenState {
+    /// Whether a change waits to be kept or reverted.
+    pub(in crate::app::state) fn waits_for_keep(&self) -> bool {
+        self.guard.is_some()
+    }
+
     /// Whether something the screens show on a bar keeps it out: a change
     /// waiting to be kept or reverted on its screen `device`, or the bar
     /// being moved.

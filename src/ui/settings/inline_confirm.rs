@@ -1,9 +1,11 @@
 //! The inline confirm a few rows ask through: resetting a page or
 //! everything, the handover, a replacing import, and quitting Hexway. It
 //! replaces the row's button with the question and two buttons, the one that
-//! acts in the critical colour; it accepts only an input that began after it
-//! armed. Quitting also says a running routine stops, and that the Windows
-//! taskbar comes back while Hexway holds its place.
+//! acts in the critical colour, named by its verb alone: the focus opens on
+//! the one that backs out, and Enter acts on the focus. It accepts only an
+//! input that began after it armed. Quitting also says a running routine
+//! stops, and that the Windows taskbar comes back while Hexway holds its
+//! place.
 
 // -- Crate Imports --
 use super::SettingsView;
@@ -122,8 +124,10 @@ impl SettingsView {
             )?;
         }
         let top = bounds.top + lines.len() as f32 * QUESTION_LINE + BUTTONS_GAP;
-        let yes_label = catalog.fill(copy::CONFIRM_YES, [verb]);
-        let yes_width = button_width(context, &yes_label, false);
+        // Focus opens on the safe answer and Enter acts on the focus, so the
+        // button that acts names only its verb.
+        let yes_label = verb;
+        let yes_width = button_width(context, yes_label, false);
         let yes = LogicalRect {
             left: bounds.left,
             top,
@@ -135,7 +139,7 @@ impl SettingsView {
             palette,
             yes,
             RowButton {
-                label: &yes_label,
+                label: yes_label,
                 target: Target::ConfirmYes(id),
                 kind: ButtonKind::Critical,
                 disabled: false,

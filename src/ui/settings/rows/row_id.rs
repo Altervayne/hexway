@@ -44,6 +44,9 @@ pub(in crate::ui) enum RowId {
     ResetAll,
     Folders,
     Quit,
+    /// About's Installation group: Hexway's version, and the uninstaller.
+    Version,
+    Uninstall,
     Language,
     /// The page's own "Reset ... to defaults" row.
     ResetPage(Page),

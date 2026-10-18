@@ -1,59 +1,95 @@
 //! Running the uninstaller in this process. It acts only when its own program
 //! sits in the known install folder, so a portable or development copy never
 //! uninstalls anything; it leaves that folder as its working folder and
-//! holds the setup lock for its whole run. `--uninstall --quiet` keeps the
-//! settings and shows nothing: it leaves a short report in `%TEMP%`, and a
-//! stop also a failing exit code. `--uninstall` alone asks first, and a copy with no
-//! window to ask in changes nothing.
+//! holds the setup lock for its whole run. `--uninstall` opens the window
+//! that asks first; a second one brings the first forward. `--uninstall
+//! --quiet` keeps the settings and shows nothing: it leaves a short report in
+//! `%TEMP%`, and a stop also a failing exit code. A copy that is not the
+//! installed one changes nothing and says so in the report.
 
 // -- Std Imports --
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::sync::OnceLock;
 
 // -- Crate Imports --
 use super::steps::{SettingsLeft, UninstallChoice, UninstallReport, UninstallStop, run_steps};
 use super::system_hands::{SystemHands, is_link};
+use super::window::uninstall_with_window;
 use crate::app::takeover::Settled;
-use crate::platform::{ComApartment, SetupLock, install_folder};
+use crate::platform::{
+    ComApartment, SetupLock, bring_installer_forward, enable_per_monitor_dpi_awareness, install_folder,
+};
 
 /// The report an uninstall leaves, in `%TEMP%`.
 const REPORT_FILE_NAME: &str = "hexway-uninstall.txt";
 
-/// What `--uninstall` alone says: nothing was changed.
-const ASKS_FIRST: [&str; 2] = [
-    "hexway: not uninstalled: the uninstaller asks first, and this copy has no window to ask in",
-    "hexway: hexway.exe --uninstall --quiet uninstalls it and keeps the settings",
-];
-
 /// `hexway.exe --uninstall`, quiet or not.
 pub fn uninstall(quiet: bool) -> ExitCode {
-    if !quiet {
-        leave_report(&ASKS_FIRST.map(str::to_owned));
+    if quiet {
+        let report = uninstall_this_copy(UninstallChoice::KeepSettings);
+        leave_report(&report_lines(&report));
+        return if report.stopped.is_none() { ExitCode::SUCCESS } else { ExitCode::FAILURE };
+    }
+    let Some((own_program, folder)) = installed_copy() else {
+        leave_report(&report_lines(&UninstallReport::stopped_before(UninstallStop::NotInstalled)));
+        return ExitCode::FAILURE;
+    };
+    leave_folder();
+    let Some(_lock) = SetupLock::take() else {
+        // Opened twice, from Installed apps or About: the one open comes
+        // forward.
+        bring_installer_forward();
+        return ExitCode::SUCCESS;
+    };
+    if let Err(error) = enable_per_monitor_dpi_awareness() {
+        eprintln!("hexway: the uninstaller cannot open its window: {error}");
         return ExitCode::FAILURE;
     }
-    let report = uninstall_this_copy(UninstallChoice::KeepSettings);
-    leave_report(&report_lines(&report));
-    if report.stopped.is_none() { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+    uninstall_with_window(own_program, folder)
 }
 
 /// Uninstall this copy of Hexway, the settings as `choice` says, when it is
 /// the installed one.
 pub fn uninstall_this_copy(choice: UninstallChoice) -> UninstallReport {
-    let installed = std::env::current_exe()
-        .ok()
-        .zip(install_folder())
-        .filter(|(program, folder)| is_inside(program, folder));
-    let Some((own_program, folder)) = installed else {
+    let Some((own_program, folder)) = installed_copy() else {
         return UninstallReport::stopped_before(UninstallStop::NotInstalled);
     };
-    // No handle of this process may keep the folder from going.
-    let _ = std::env::set_current_dir(std::env::temp_dir());
+    leave_folder();
     let Some(_lock) = SetupLock::take() else {
         return UninstallReport::stopped_before(UninstallStop::SetupRunning);
     };
     // The Recycle Bin's file operation runs in an apartment.
     let _apartment = ComApartment::enter_single_threaded();
     run_steps(&mut SystemHands::new(folder, own_program), choice)
+}
+
+/// Whether this program is the copy Setup installed, read once: its place
+/// does not change while it runs.
+pub(in crate::app) fn is_installed_copy() -> bool {
+    static INSTALLED: OnceLock<bool> = OnceLock::new();
+    *INSTALLED.get_or_init(|| installed_copy().is_some())
+}
+
+/// The installed program, when this is it: what About's uninstall row
+/// starts with `--uninstall`.
+pub(in crate::app) fn installed_program() -> Option<PathBuf> {
+    installed_copy().map(|(program, _)| program)
+}
+
+/// This program and the install folder it sits in, when it is the installed
+/// copy.
+fn installed_copy() -> Option<(PathBuf, PathBuf)> {
+    std::env::current_exe()
+        .ok()
+        .zip(install_folder())
+        .filter(|(program, folder)| is_inside(program, folder))
+}
+
+/// Leave the install folder as the working folder: no handle of this
+/// process may keep the folder from going.
+fn leave_folder() {
+    let _ = std::env::set_current_dir(std::env::temp_dir());
 }
 
 /// Whether `program` sits directly in `folder`, both as the file system
@@ -71,7 +107,7 @@ fn is_inside(program: &Path, folder: &Path) -> bool {
 }
 
 /// What an uninstall says, one diagnostic line a fact.
-fn report_lines(report: &UninstallReport) -> Vec<String> {
+pub(super) fn report_lines(report: &UninstallReport) -> Vec<String> {
     let mut lines = vec![match &report.stopped {
         None => "hexway: Hexway is uninstalled".to_owned(),
         Some(UninstallStop::NotInstalled) => "hexway: not uninstalled: this copy is not the installed one".to_owned(),
@@ -119,7 +155,7 @@ fn report_lines(report: &UninstallReport) -> Vec<String> {
 
 /// Say `lines` on the error stream and leave them in the report file in
 /// `%TEMP%`, best effort: a release build has no console.
-fn leave_report(lines: &[String]) {
+pub(super) fn leave_report(lines: &[String]) {
     for line in lines {
         eprintln!("{line}");
     }

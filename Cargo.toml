@@ -4,6 +4,17 @@ version = "1.0.0"
 edition = "2024"
 rust-version = "1.85"
 publish = false
+# Writes each program's resources and the payload `hexway-setup.exe` carries.
+build = "build.rs"
+
+[[bin]]
+name = "hexway"
+path = "src/main.rs"
+
+# The installer: a thin program on the same library.
+[[bin]]
+name = "hexway-setup"
+path = "src/bin/hexway-setup.rs"
 
 [dependencies]
 windows = { version = "0.62", features = [

@@ -8,37 +8,15 @@
 // -- Crate Imports --
 use super::AppState;
 use super::routines::run::UNUSABLE_STEP;
-use crate::platform::{
-    Key, KeyEvent, KeyModifiers, MouseButton, MouseEvent, PathPresence, PointerKind,
-    PointerModifiers, paste_text,
-};
-use crate::ui::{
-    StartAction, StartButton, StartKey, StartKeyEvent, StartModifiers, StartOutcome,
-    StartPointerEvent, TileStatus,
-};
+use crate::app::input_words::{start_key_event, start_pointer_event};
+use crate::platform::{KeyEvent, MouseEvent, PathPresence, paste_text};
+use crate::ui::{StartAction, StartOutcome, TileStatus};
 
 impl AppState {
     /// A key reached Start.
     pub(super) fn on_start_key(&mut self, event: KeyEvent) {
-        let event = match event {
-            KeyEvent::Character(character) => StartKeyEvent::Character(character),
-            KeyEvent::Pressed {
-                key,
-                modifiers,
-                repeat,
-            } => match start_key(key, modifiers) {
-                Some(key) => StartKeyEvent::Pressed {
-                    key,
-                    modifiers: key_modifiers(modifiers),
-                    repeat,
-                },
-                None => return,
-            },
-            KeyEvent::Released { key } => match start_key(key, KeyModifiers::default()) {
-                Some(key) => StartKeyEvent::Released(key),
-                None => return,
-            },
-            KeyEvent::Captured(_) => return,
+        let Some(event) = start_key_event(event) else {
+            return;
         };
         let outcome = self.start.start.on_key(event);
         self.act_on_start_outcome(outcome);
@@ -46,45 +24,7 @@ impl AppState {
 
     /// A pointer event reached Start.
     pub(super) fn on_start_mouse_input(&mut self, event: MouseEvent) {
-        let local = |position| self.start.surface.to_bar_local(position);
-        let button = |button| match button {
-            MouseButton::Left => StartButton::Primary,
-            MouseButton::Middle => StartButton::Middle,
-            MouseButton::Right => StartButton::Secondary,
-        };
-        let event = match event {
-            MouseEvent::Moved { position } => StartPointerEvent::Moved {
-                position: local(position),
-            },
-            MouseEvent::Exited => StartPointerEvent::Exited,
-            MouseEvent::Pressed {
-                button: pressed,
-                position,
-                modifiers,
-                kind,
-            } => StartPointerEvent::Pressed {
-                position: local(position),
-                button: button(pressed),
-                modifiers: pointer_modifiers(modifiers),
-                touch: kind != PointerKind::Mouse,
-            },
-            MouseEvent::Released {
-                button: released,
-                position,
-                modifiers,
-            } => StartPointerEvent::Released {
-                position: local(position),
-                button: button(released),
-                modifiers: pointer_modifiers(modifiers),
-            },
-            MouseEvent::Wheel {
-                delta, modifiers, ..
-            } => StartPointerEvent::Wheel {
-                delta,
-                control: modifiers.control,
-            },
-            MouseEvent::CaptureLost => StartPointerEvent::CaptureLost,
-        };
+        let event = start_pointer_event(event, |position| self.start.surface.to_bar_local(position));
         let outcome = self.start.start.on_pointer(event);
         self.act_on_start_outcome(outcome);
     }
@@ -185,56 +125,5 @@ impl AppState {
         let outcome = self.start.start.on_deadline();
         self.start.handle.invalidate_all();
         self.act_on_start_outcome(outcome);
-    }
-}
-
-/// A platform command key in the vocabulary Start and the settings window
-/// share. Of the Ctrl+letter chords, Ctrl+A, Ctrl+F, Ctrl+V, Ctrl+Z,
-/// Ctrl+Shift+Z and Ctrl+Y mean something.
-pub(super) fn start_key(key: Key, modifiers: KeyModifiers) -> Option<StartKey> {
-    let key = match key {
-        Key::Escape => StartKey::Escape,
-        Key::Enter => StartKey::Enter,
-        Key::ArrowUp => StartKey::Up,
-        Key::ArrowDown => StartKey::Down,
-        Key::ArrowLeft => StartKey::Left,
-        Key::ArrowRight => StartKey::Right,
-        Key::Home => StartKey::Home,
-        Key::End => StartKey::End,
-        Key::PageUp => StartKey::PageUp,
-        Key::PageDown => StartKey::PageDown,
-        Key::Tab => StartKey::Tab,
-        Key::Backspace => StartKey::Backspace,
-        Key::Delete => StartKey::Delete,
-        Key::F2 => StartKey::Rename,
-        Key::F3 => StartKey::Find,
-        Key::F10 | Key::Apps => StartKey::ContextMenu,
-        Key::Space => StartKey::Select,
-        Key::Plus => StartKey::Bigger,
-        Key::Minus => StartKey::Smaller,
-        Key::Letter('A') => StartKey::SelectAll,
-        Key::Letter('F') => StartKey::Find,
-        Key::Letter('V') => StartKey::Paste,
-        Key::Letter('Z') if modifiers.shift => StartKey::Redo,
-        Key::Letter('Z') => StartKey::Undo,
-        Key::Letter('Y') => StartKey::Redo,
-        Key::Letter(_) | Key::GoBack | Key::GoForward => return None,
-    };
-    Some(key)
-}
-
-pub(super) fn key_modifiers(modifiers: KeyModifiers) -> StartModifiers {
-    StartModifiers {
-        shift: modifiers.shift,
-        control: modifiers.control,
-        alt: modifiers.alt,
-    }
-}
-
-pub(super) fn pointer_modifiers(modifiers: PointerModifiers) -> StartModifiers {
-    StartModifiers {
-        shift: modifiers.shift,
-        control: modifiers.control,
-        alt: modifiers.alt,
     }
 }

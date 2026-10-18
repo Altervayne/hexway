@@ -139,6 +139,9 @@ impl AppState {
             Some(applied) => self.weigh_applied(store, applied, &operations),
             None => Verdict::Apply,
         };
+        if matches!(verdict, Verdict::Apply | Verdict::Guard) {
+            self.language.follow_choice(&operations);
+        }
         match verdict {
             Verdict::Apply => self.commit_step(label, operations, coalesce, (pin, applied)),
             Verdict::Guard => {

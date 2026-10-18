@@ -87,6 +87,8 @@ pub enum SettingsAction {
     EditStartLayout,
     /// Open Start on the picker for the picture its footer shows.
     OpenAccountPicker,
+    /// Start the installed program's uninstaller; nothing else.
+    OpenUninstaller,
     OpenConfigFile,
     OpenPath(String),
     /// Open the page of Windows' settings this URI names.

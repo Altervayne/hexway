@@ -187,6 +187,7 @@ impl SettingsView {
             RowId::OpenStart => act(SettingsAction::OpenStart),
             RowId::EditLayout => act(SettingsAction::EditStartLayout),
             RowId::AccountPicture => act(SettingsAction::OpenAccountPicker),
+            RowId::Uninstall => act(SettingsAction::OpenUninstaller),
             RowId::ConfigFile => act(SettingsAction::OpenConfigFile),
             RowId::QuietWindows => act(SettingsAction::OpenWindowsPage("ms-settings:notifications")),
             RowId::EdgeEverywhere => match self.model.screens.get(self.selected_screen()) {
@@ -203,8 +204,11 @@ impl SettingsView {
                 None => SettingsOutcome::unchanged(),
             },
             _ if spec_of(row).is_some_and(|spec| matches!(spec.control, Control::Confirm(_))) => {
+                // The focus, and its ring, open on the safe answer: Enter
+                // acts on the focus.
                 self.confirm = Some((row, Arming::begin(Instant::now(), false)));
                 self.focus = Some(Target::ConfirmNo(row));
+                self.focus_visible = true;
                 SettingsOutcome::redraw(true)
             }
             _ => SettingsOutcome::unchanged(),
