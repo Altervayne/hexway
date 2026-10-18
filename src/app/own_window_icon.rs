@@ -1,6 +1,6 @@
 //! The icon one of Hexway's own windows shows in Alt+Tab and on Explorer's
 //! taskbar: the program's icon resource at the window's scale, or, from a
-//! program built without one, the mark drawn by the render device. It is
+//! program built without one, the logo drawn by the render device. It is
 //! made again when the scale changes, or the colours for a drawn one. The
 //! icon shown before stays alive until the next change, so it is never
 //! destroyed while the posted change to the new one waits; the owner keeps
@@ -50,7 +50,7 @@ impl OwnWindowIcon {
     }
 }
 
-/// The mark drawn as an icon, for a program that carries none.
+/// The logo drawn as an icon, for a program that carries none.
 fn drawn_icon(dpi: u32, render_device: &RenderDevice, palette: &Palette) -> Option<OwnIcon> {
     let (small, big) = icon_sides(dpi);
     let draw = |side| render_device.draw_pixels(side, dpi, |context| paint_own_icon(context, palette)).ok();

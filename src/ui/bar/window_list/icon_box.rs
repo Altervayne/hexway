@@ -1,6 +1,6 @@
 //! A window button's icon box: the app's icon one pixel to one pixel, its
 //! plate alone while the icon is on its way (the bar's spinner turns above
-//! it), its initial on the plate when none will come, or the mark on a plate
+//! it), its initial on the plate when none will come, or the logo on a plate
 //! for one of Hexway's own windows.
 
 // -- Crate Imports --

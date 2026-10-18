@@ -11,6 +11,7 @@ mod account;
 mod arranger_jobs;
 mod arranger_watch;
 mod busy_marks;
+mod caption_logo;
 mod carried_language;
 mod hives;
 mod input_words;

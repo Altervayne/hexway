@@ -1,5 +1,5 @@
 //! The installer window's caption, as the settings window draws its own: the
-//! mark, the window's name, Minimize and Close (it neither maximizes nor
+//! logo, the window's name, Minimize and Close (it neither maximizes nor
 //! resizes), and a hairline along its foot. An inactive window dims its
 //! words and glyphs.
 
@@ -10,13 +10,13 @@ use crate::config::BarStyle;
 use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, LogicalPoint, LogicalRect, RenderContext, TextAlignment, TextStyle};
 use crate::ui::controls::{CaptionButtonState, CaptionGlyph, draw_caption_button};
-use crate::ui::glyphs::{MarkLook, draw_mark};
+use crate::ui::glyphs::draw_caption_logo;
 
 /// A caption cell's width.
 const CELL_WIDTH: f32 = 46.0;
 
-/// Where the mark's centre sits, and where the name starts.
-const MARK_CENTRE_X: f32 = 20.0;
+/// Where the logo's centre sits, and where the name starts.
+const LOGO_CENTRE_X: f32 = 20.0;
 const TITLE_LEFT: f32 = 42.0;
 
 /// Minimize's and Close's cells in a window `width` wide.
@@ -30,8 +30,8 @@ impl InstallerView {
     pub(super) fn draw_caption(&mut self, context: &mut RenderContext<'_>, palette: &Palette) -> Result<(), RenderError> {
         let bounds = LogicalRect { bottom: INSTALLER_CAPTION_HEIGHT, ..self.bounds() };
         context.fill_rect(bounds, palette.surface_base)?;
-        let center = LogicalPoint { x: MARK_CENTRE_X, y: INSTALLER_CAPTION_HEIGHT / 2.0 };
-        draw_mark(context, center, MarkLook::Rest, palette)?;
+        let center = LogicalPoint { x: LOGO_CENTRE_X, y: INSTALLER_CAPTION_HEIGHT / 2.0 };
+        draw_caption_logo(context, center)?;
         let ink = if self.active { palette.text_secondary } else { palette.text_tertiary };
         let cells = caption_cells(bounds.width());
         let title = LogicalRect { left: TITLE_LEFT, right: cells[0].left - 8.0, ..bounds };

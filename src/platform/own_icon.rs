@@ -3,7 +3,8 @@
 //! icon its file carries. A program built without one gets pixels the render
 //! device drew instead. Either way they become a small and a big `HICON`,
 //! handed to the window with a posted `WM_SETICON`. An icon must outlive the
-//! window that shows it, so the owner drops it after the window.
+//! window that shows it, so the owner drops it after the window. The same
+//! resource gives the captions their logo as pixels.
 
 // -- Windows Imports --
 use windows::Win32::Foundation::{HINSTANCE, LPARAM, WPARAM};
@@ -17,6 +18,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::{BOOL, PCWSTR};
 
 // -- Crate Imports --
+use super::foreign::icon_pixels;
 use super::image_pixels::ImagePixels;
 use super::window::WindowHandle;
 
@@ -58,26 +60,9 @@ impl OwnIcon {
     /// The program's own icon at the sides `dpi` asks for, from its first
     /// icon resource; `None` when the program carries none.
     pub fn from_resource(dpi: u32) -> Option<OwnIcon> {
-        // SAFETY: this program's own module, never freed while it runs.
-        let module = unsafe { GetModuleHandleW(None) }.ok()?;
-        let load = |side: u32| {
-            // SAFETY: the resource's number as a name; a copy of the icon
-            // that this value destroys.
-            let image = unsafe {
-                LoadImageW(
-                    Some(HINSTANCE(module.0)),
-                    PCWSTR(ICON_RESOURCE as usize as *const u16),
-                    IMAGE_ICON,
-                    side as i32,
-                    side as i32,
-                    LR_DEFAULTCOLOR,
-                )
-            };
-            image.ok().map(|image| HICON(image.0))
-        };
         let (small_side, big_side) = icon_sides(dpi);
-        let small = load(small_side)?;
-        let Some(big) = load(big_side) else {
+        let small = load_resource_icon(small_side)?;
+        let Some(big) = load_resource_icon(big_side) else {
             // SAFETY: the icon loaded just above, not yet handed to anything.
             unsafe {
                 let _ = DestroyIcon(small);
@@ -112,6 +97,38 @@ impl Drop for OwnIcon {
             let _ = DestroyIcon(self.big);
         }
     }
+}
+
+/// The program's own icon `side` pixels square, as premultiplied BGRA, from
+/// the resource's image of that side; `None` when the program carries none.
+pub fn own_icon_pixels(side: u32) -> Option<ImagePixels> {
+    let icon = load_resource_icon(side)?;
+    let pixels = icon_pixels(icon, side);
+    // SAFETY: the icon loaded just above, its pixels copied out.
+    unsafe {
+        let _ = DestroyIcon(icon);
+    }
+    pixels
+}
+
+/// The program's first icon resource at `side` pixels square, an icon the
+/// caller destroys; `None` when the program carries none.
+fn load_resource_icon(side: u32) -> Option<HICON> {
+    // SAFETY: this program's own module, never freed while it runs.
+    let module = unsafe { GetModuleHandleW(None) }.ok()?;
+    // SAFETY: the resource's number as a name; a copy of the icon that the
+    // caller destroys.
+    let image = unsafe {
+        LoadImageW(
+            Some(HINSTANCE(module.0)),
+            PCWSTR(ICON_RESOURCE as usize as *const u16),
+            IMAGE_ICON,
+            side as i32,
+            side as i32,
+            LR_DEFAULTCOLOR,
+        )
+    };
+    image.ok().map(|image| HICON(image.0))
 }
 
 /// An icon from premultiplied BGRA pixels. An icon's colour bitmap holds

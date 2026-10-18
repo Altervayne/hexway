@@ -4,6 +4,7 @@
 //! drop order, so the surface releases before the window is destroyed.
 
 // -- Crate Imports --
+use crate::app::caption_logo::CaptionLogo;
 use crate::app::own_window_icon::OwnWindowIcon;
 use crate::config::BarStyle;
 use crate::error::Error;
@@ -22,6 +23,7 @@ pub(super) struct SettingsInstance {
     pub(super) surface: WindowSurface,
     pub(super) view: SettingsView,
     pub(super) dpi: u32,
+    logo: CaptionLogo,
     pub(super) _window: Window,
     /// After the window: an icon outlives the window showing it.
     icon: OwnWindowIcon,
@@ -54,6 +56,7 @@ impl SettingsInstance {
             surface,
             view,
             dpi,
+            logo: CaptionLogo::default(),
             _window: window,
             icon: OwnWindowIcon::default(),
         })
@@ -71,6 +74,7 @@ impl SettingsInstance {
         palette: &Palette,
         motion_scale: MotionScale,
     ) -> Result<(), Error> {
+        self.logo.upload_for(self.dpi, render_device);
         let mut painter = SettingsPainter {
             view: &mut self.view,
             palette,

@@ -1,5 +1,5 @@
 //! The title bar Hexway draws in place of Windows' caption: Back at its far
-//! left, the mark and the window's name, Undo and Redo naming the step each
+//! left, the logo and the window's name, Undo and Redo naming the step each
 //! would walk, the three caption buttons drawn in device pixels, and a
 //! hairline along its foot. Close turns the critical colour under the
 //! pointer, as every Windows close does. An inactive window dims its words
@@ -18,7 +18,7 @@ use crate::render::{
 };
 use crate::ui::controls::{CaptionButtonState, CaptionGlyph, draw_caption_button};
 use crate::ui::copy::{HEXWAY_SETTINGS, Phrase};
-use crate::ui::glyphs::{MarkLook, draw_mark, glyph_edit};
+use crate::ui::glyphs::{draw_caption_logo, glyph_edit};
 
 /// How wide an Undo or Redo label may run.
 const ACTION_WIDEST: f32 = 280.0;
@@ -34,14 +34,12 @@ impl SettingsView {
         context.fill_rect(bounds, palette.surface_base)?;
         self.draw_back_cell(context, palette)?;
         let center_y = (bounds.top + bounds.bottom) / 2.0;
-        draw_mark(
+        draw_caption_logo(
             context,
             LogicalPoint {
                 x: BACK_CELL_WIDTH + 20.0,
                 y: center_y,
             },
-            MarkLook::Rest,
-            palette,
         )?;
         let ink = if self.active {
             palette.text_secondary

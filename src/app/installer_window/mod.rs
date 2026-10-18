@@ -16,6 +16,7 @@ pub(in crate::app) use open_outside::open_outside;
 use std::time::{Duration, Instant};
 
 // -- Crate Imports --
+use crate::app::caption_logo::CaptionLogo;
 use crate::app::input_words::{start_key_event, start_pointer_event};
 use crate::app::own_window_icon::OwnWindowIcon;
 use crate::config::BarStyle;
@@ -67,6 +68,7 @@ struct InstallerHost<D: InstallerDriver> {
     window: InstallerWindow,
     handle: WindowHandle,
     dpi: u32,
+    logo: CaptionLogo,
     icon: OwnWindowIcon,
 }
 
@@ -111,6 +113,7 @@ pub(in crate::app) fn run_installer_window<D: InstallerDriver>(
         window,
         handle,
         dpi,
+        logo: CaptionLogo::default(),
         icon: OwnWindowIcon::default(),
     };
     host.view.set_size(logical_size(physical, dpi));
@@ -128,6 +131,7 @@ pub(in crate::app) fn run_installer_window<D: InstallerDriver>(
 impl<D: InstallerDriver> InstallerHost<D> {
     /// Draw the window, then hand its caption's buttons to the hit test.
     fn draw(&mut self) {
+        self.logo.upload_for(self.dpi, &self.render_device);
         let (view, palette) = (&mut self.view, &self.palette);
         let drawn = self.surface.draw(&self.render_device, palette.surface_base, |context| view.draw(context, palette));
         if let Err(error) = drawn {
