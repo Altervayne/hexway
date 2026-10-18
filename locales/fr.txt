@@ -501,8 +501,8 @@ keep_status_visible.label = Garder l'îlot d'état visible
 keep_status_visible.help = Il recouvre le coin des fenêtres agrandies.
 keep_status_visible.keywords = îlot état horloge heure garder visible toujours rétractable
 keep_status_visible.step = îlot d'état toujours visible
-welcome.label = Hexway fonctionne à côté de la barre des tâches
-welcome.help = Il ne modifie rien dans Windows ; tout se change plus tard.
+welcome.label = Hexway démarre à côté de la barre des tâches
+welcome.help = Il prend sa place quand vous le choisissez, à la fin de ces étapes.
 welcome.replacing = Tout se change plus tard.
 welcome.keywords = bienvenue premiers pas démarrage commencer
 start_empty.label = Démarrer a déjà quelques vignettes
@@ -2445,7 +2445,7 @@ not_now = Pas maintenant
 welcome = Hexway remplace la barre des tâches tant qu'il fonctionne
 crash = Hexway s'est arrêté de façon inattendue : la barre des tâches Windows est revenue.
 hide_again = La masquer à nouveau
-could_not_hide = La barre des tâches Windows n'a pas pu être masquée : Hexway fonctionne à côté.
+could_not_hide = La barre des tâches Windows n'a pas pu être masquée : Hexway reste à côté.
 try_again = Réessayer
 keeps_coming_back = La barre des tâches Windows revient sans cesse : Hexway a cessé de la masquer.
 failed = Une partie de Hexway a cessé de fonctionner : la barre des tâches Windows est revenue.
@@ -2465,16 +2465,16 @@ windows_key = La touche Windows
 
 [settings.row]
 replace_taskbar.label = Remplacer la barre des tâches Windows
-replace_taskbar.help = Hexway fonctionne à côté et ne change rien dans Windows.
+replace_taskbar.help = Hexway fonctionne à côté jusqu'à ce que vous activiez ceci.
 replace_taskbar.keywords = remplacer barre des tâches windows masquer masquage automatique badges progression
 replace_taskbar.flow = Rien ne change encore : vérifiez la liste, puis Remplacer maintenant.
 replace_taskbar.trial = La barre Windows revient dans {seconds} s si vous ne gardez pas Hexway.
 replace_taskbar.update_trial = Windows mis à jour : sa barre revient dans {seconds} s sauf si vous gardez Hexway.
 replace_taskbar.kept = Hexway est votre barre des tâches jusqu'à ce que vous désactiviez ceci.
 replace_taskbar.crashed = Hexway s'est arrêté brusquement : la barre Windows est revenue.
-replace_taskbar.unavailable = Hexway ne peut pas garder sa note sur ce PC : il fonctionne à côté.
+replace_taskbar.unavailable = Hexway ne peut pas garder sa note sur ce PC : il reste à côté.
 # {line} : la ligne de config.ini qui verrouille le remplacement.
-replace_taskbar.locked = Défini dans config.ini : {line}. Hexway fonctionne à côté de la barre des tâches Windows sur ce PC.
+replace_taskbar.locked = Défini dans config.ini : {line}. Hexway reste à côté de la barre des tâches Windows sur ce PC.
 taskbar_changes.label = Ce qui change
 taskbar_changes.help = La barre de Hexway prend sa place tant que Hexway fonctionne.
 taskbar_changes.keywords = changements masquée zone de notification démarrer gestionnaire des tâches explorer badges progression
@@ -2545,7 +2545,7 @@ import = Le remplacement de la barre des tâches Windows se règle sur chaque PC
 back_reset_all = La barre des tâches Windows est revenue. Annuler rétablit vos paramètres, pas ceci : activez Remplacer la barre des tâches Windows pour la masquer à nouveau.
 
 [settings.row]
-taskbar_later.help = Plus tard, Hexway peut prendre sa place.
+taskbar_later.help = Hexway prend sa place quand vous le choisissez, avec un essai de 15 s.
 taskbar_later.keywords = remplacer barre des tâches windows plus tard
 
 [settings.setup_file]
@@ -2677,13 +2677,47 @@ uninstall = Désinstaller
 open_download_page = Ouvrir la page de téléchargement
 open_folder = Ouvrir le dossier
 open_taskbar_settings = Ouvrir les paramètres de la barre des tâches
+install_again = Réinstaller
 
 [installer.install]
 title = Installer Hexway {version}
-what = Une barre des tâches et un menu Démarrer, à côté de la barre des tâches Windows.
-promise = Rien ne change dans Windows tant que vous ne le choisissez pas dans Hexway.
+what = Une barre des tâches et son menu Démarrer, pour remplacer celle de Windows.
+promise = Il démarre à côté, jusqu'à ce que vous la remplaciez dans Hexway.
 where = S'installe dans {folder} ({size}).
-adds = Ajoute Hexway au menu Démarrer de Windows et aux applications installées.
+adds = Hexway apparaît aussi dans les applications installées, pour le désinstaller.
+start_menu = Ajouter au menu Démarrer de Windows
+desktop = Ajouter un raccourci sur le Bureau
+start_menu_off = La recherche Windows ne trouvera pas Hexway.
+no_way_in = Sans aucun de ces choix, vous ouvrez Hexway depuis son dossier.
+
+[installer.folder]
+change = Modifier...
+default = Dossier par défaut
+picker_title = Choisir où installer Hexway
+network = Hexway ne peut pas fonctionner depuis un dossier réseau : il doit être là dès l'ouverture de session.
+removable = Hexway ne peut pas fonctionner depuis un lecteur amovible : il doit être là dès l'ouverture de session.
+hard_links = Hexway ne peut pas se mettre à jour en sécurité sur ce lecteur. Choisissez un dossier sur un autre lecteur.
+administrator = Ce dossier exige des droits d'administrateur, et l'installation n'en demande jamais.
+shared = Ce dossier est partagé par tous les comptes ; Hexway s'installe pour le vôtre uniquement.
+made_elsewhere = Ce dossier n'a pas été créé par l'installation : choisissez celui qui le contient, et l'installation créera le sien.
+bad_name = L'installation ne peut pas utiliser ce nom de dossier ; choisissez-en un autre.
+cannot_reach = L'installation ne peut pas atteindre ce dossier ; choisissez-en un autre.
+settings = Hexway y garde vos réglages. Choisissez un autre dossier.
+roams = Ce dossier suit votre compte sur vos autres PC. Choisissez-en un autre.
+low_rights = Des programmes aux droits limités peuvent écrire dans ce dossier. Choisissez-en un autre.
+temp = Windows vide ce dossier de temps en temps. Choisissez-en un autre.
+onedrive = OneDrive peut garder les fichiers de ce dossier en ligne uniquement. Choisissez un dossier hors de OneDrive.
+own_files = Ce dossier est fait pour vos propres fichiers. Choisissez un dossier rien que pour Hexway.
+other_program = Ce dossier appartient à un autre programme. Choisissez un dossier rien que pour Hexway.
+other_account = Ce dossier appartient à un autre compte de ce PC.
+not_writable = Windows n'autorise pas votre compte à écrire dans ce dossier.
+not_empty = {folder} contient déjà des fichiers. Choisissez un dossier vide ou créez-en un.
+link = Ce dossier est un lien vers un autre emplacement. Choisissez le dossier lui-même.
+too_long = Le chemin de ce dossier est trop long pour Windows. Choisissez-en un plus court.
+
+[installer.unreachable]
+title = Le dossier de Hexway est inaccessible
+line = Hexway est installé dans {folder}, inaccessible pour l'instant. Branchez son lecteur, puis réessayez.
 
 [installer.update]
 title = Mettre à jour Hexway vers la version {version}
@@ -2699,7 +2733,7 @@ run_repointed = Démarrer avec Windows ouvrira le Hexway installé.
 
 [installer.repair]
 title = Hexway {version} est déjà installé
-help = Réparer remet en place les fichiers de Hexway et son entrée du menu Démarrer ; vos réglages restent.
+help = Réparer remet en place les fichiers de Hexway et les raccourcis cochés ci-dessous ; vos réglages restent.
 
 [installer.older]
 title = Une version plus récente de Hexway est installée
@@ -2734,7 +2768,9 @@ taskbar = La barre des tâches Windows s'affiche un instant pendant la mise à j
 check = Vérification des fichiers
 copy = Copie de Hexway
 close = Fermeture de Hexway
-start_menu = Ajout de Hexway au menu Démarrer de Windows
+shortcuts = Ajout des raccourcis de Hexway
+shortcuts_repair = Mise à jour des raccourcis de Hexway
+finishing = Finalisation
 reopen = Réouverture de Hexway
 taskbar_back = Retour de la barre des tâches Windows
 remove = Retrait de Hexway
@@ -2742,14 +2778,18 @@ recycle = Envoi de vos réglages dans la Corbeille
 
 [installer.finish]
 installed = Hexway est installé
-opens = Hexway s'ouvre à côté de la barre des tâches Windows, sur Premiers pas.
-settings_found = Vos réglages sont de retour ; Hexway s'ouvre à côté de la barre des tâches Windows.
+opens = Hexway s'ouvre sur Premiers pas, à côté de la barre des tâches Windows pour l'instant.
+settings_found = Vos réglages sont de retour ; la barre des tâches Windows reste pour l'instant.
 installed_version = Hexway {version} est installé
 open_now = Ouvrir Hexway maintenant
 updated = Hexway est passé à la version {version}
 running_again = Hexway fonctionne de nouveau.
 repaired = Hexway est réparé
 after_end = La barre des tâches Windows reste jusqu'à ce que vous la masquiez à nouveau dans Hexway.
+start_menu_blocked = L'entrée du menu Démarrer n'a pas pu être ajoutée : Windows l'a bloquée.
+desktop_blocked = Le raccourci sur le Bureau n'a pas pu être ajouté : Windows l'a bloqué.
+start_menu_missing = L'entrée du menu Démarrer n'a pas pu être ajoutée.
+desktop_missing = Le raccourci sur le Bureau n'a pas pu être ajouté.
 
 [installer.failure]
 stopped_title = Installation interrompue
@@ -2771,14 +2811,18 @@ reason_blocked = Windows ou un antivirus l'a bloqué
 reason_removed = son fichier a été mis à l'écart, souvent par un antivirus
 breakaway_fresh = Hexway est installé ; ouvrez-le depuis le menu Démarrer de Windows.
 breakaway_update = Hexway est à jour mais n'a pas pu se rouvrir ; ouvrez-le depuis le menu Démarrer de Windows.
+breakaway_fresh_folder = Hexway est installé ; ouvrez-le depuis son dossier.
+breakaway_update_folder = Hexway est à jour mais n'a pas pu se rouvrir ; ouvrez-le depuis son dossier.
 unfinished = La dernière installation n'est pas allée au bout. Elle se termine maintenant.
 other = L'installation n'a pas pu terminer cette étape.
 uninstall_other = Hexway n'a pas été entièrement retiré ; relancez la désinstallation.
 
 [installer.uninstall]
 title = Désinstaller Hexway
-removes = Retire Hexway, son entrée du menu Démarrer et Démarrer avec Windows.
-removes_short = Retire Hexway et son entrée du menu Démarrer.
+removes = Retire Hexway, ses raccourcis et Démarrer avec Windows.
+removes_short = Retire Hexway et ses raccourcis.
+removes_sign_in = Retire Hexway et Démarrer avec Windows.
+removes_program = Retire Hexway.
 running = Hexway se ferme d'abord.
 keeps = Vos réglages restent sur ce PC : une prochaine installation les retrouvera.
 remove_settings = Supprimer aussi mes réglages

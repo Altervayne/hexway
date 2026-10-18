@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 // -- Crate Imports --
 use super::InstallerView;
 use super::model::{InstallerFacts, InstallerFlow, InstallerModel, InstallerPage, InstallerProgram, ProgressStep, RunProgress};
-use super::target::{InstallerAction, Target};
+use super::target::{CheckId, InstallerAction, Target};
 use crate::config::BarStyle;
 use crate::locale::Catalog;
 use crate::ui::start::{StartKey, StartKeyEvent, StartModifiers};
@@ -23,7 +23,7 @@ fn view(flow: InstallerFlow, page: InstallerPage) -> InstallerView {
 }
 
 fn running(index: usize) -> InstallerPage {
-    let steps = vec![ProgressStep::Check, ProgressStep::Copy, ProgressStep::StartMenu];
+    let steps = vec![ProgressStep::Check, ProgressStep::Copy, ProgressStep::Shortcuts];
     InstallerPage::Progress(RunProgress { steps, index, fraction: 0.0, lock_from: 2, failure: None })
 }
 
@@ -40,7 +40,7 @@ fn enter_runs_the_primary_and_esc_takes_the_way_out() {
     let now = Instant::now();
     let mut first = view(InstallerFlow::Install, InstallerPage::First);
     let begun = first.on_key(key(StartKey::Enter), now);
-    assert_eq!(begun.action, InstallerAction::Begin { start_with_windows: false });
+    assert_eq!(begun.action, InstallerAction::Begin { start_with_windows: false, start_menu: true, desktop: false });
     let repeated = first.on_key(StartKeyEvent::Pressed { key: StartKey::Enter, modifiers: StartModifiers::default(), repeat: true }, now);
     assert_eq!(repeated.action, InstallerAction::None, "a held Enter acts once");
     assert_eq!(first.on_key(key(StartKey::Escape), now).action, InstallerAction::Leave);
@@ -162,5 +162,31 @@ fn a_confirm_a_click_opens_arms_after_the_double_click_time() {
     assert_eq!(early.action, InstallerAction::None, "a keyboard's 300 ms is not enough after a click");
     older.on_key(StartKeyEvent::Released(StartKey::Enter), now + Duration::from_millis(450));
     let accepted = older.on_key(key(StartKey::Enter), now + Duration::from_millis(600));
-    assert_eq!(accepted.action, InstallerAction::Begin { start_with_windows: false });
+    assert_eq!(accepted.action, InstallerAction::Begin { start_with_windows: false, start_menu: false, desktop: false });
+}
+
+#[test]
+fn the_folder_buttons_ask_for_the_picker_and_the_default() {
+    let now = Instant::now();
+    let mut first = view(InstallerFlow::Install, InstallerPage::First);
+    let via = super::input::Via { pointer: false, enter: false, began: now };
+    first.hits.push((crate::render::LogicalRect::default(), Target::ChangeFolder));
+    first.hits.push((crate::render::LogicalRect::default(), Target::DefaultFolder));
+    let change = first.activate(Target::ChangeFolder, via);
+    assert_eq!(change.action, InstallerAction::ChangeFolder { title: "Choose where to install Hexway".to_owned() });
+    assert_eq!(first.activate(Target::DefaultFolder, via).action, InstallerAction::DefaultFolder);
+    assert_eq!(first.focus, Some(Target::ChangeFolder), "the button that goes hands the focus to Change...");
+}
+
+#[test]
+fn a_shortcut_box_toggles_into_what_begin_carries() {
+    let now = Instant::now();
+    let mut first = view(InstallerFlow::Install, InstallerPage::First);
+    let via = super::input::Via { pointer: false, enter: false, began: now };
+    for check in [CheckId::StartMenu, CheckId::Desktop] {
+        first.hits.push((crate::render::LogicalRect::default(), Target::Check(check)));
+        first.activate(Target::Check(check), via);
+    }
+    let begun = first.on_key(key(StartKey::Enter), now);
+    assert_eq!(begun.action, InstallerAction::Begin { start_with_windows: false, start_menu: false, desktop: true });
 }

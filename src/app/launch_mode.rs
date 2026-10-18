@@ -1,25 +1,33 @@
 //! How a launch of `hexway.exe` runs, from its arguments: Hexway itself,
-//! the windowless `--restore-shell`, or the uninstaller (`--uninstall`, with
-//! `--quiet` for no window). The last two run before any window exists and
-//! never meet a running Hexway as another launch would. Any other argument
-//! starts Hexway as usual.
+//! the windowless `--restore-shell`, the uninstaller (`--uninstall`, with
+//! `--quiet` for no window), or the uninstall's finisher in `%TEMP%`. All but
+//! the first run before any window exists and never meet a running Hexway as
+//! another launch would. Any other argument starts Hexway as usual.
 
 // -- Std Imports --
 use std::ffi::OsString;
+use std::path::PathBuf;
 
 // -- Crate Imports --
+use crate::app::uninstall::FINISH_ARGUMENT;
 use crate::config::{QUIET_ARGUMENT, UNINSTALL_ARGUMENT};
 
 /// The argument that puts the Windows taskbar back and ends.
 const RESTORE_SHELL: &str = "--restore-shell";
 
 /// How this launch runs.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum LaunchMode {
     Normal,
     RestoreShell,
     /// Uninstall this copy; `quiet` with no window, keeping the settings.
     Uninstall { quiet: bool },
+    /// Finish the uninstall of `folder` once the uninstaller with this
+    /// process id has ended.
+    FinishUninstall { process_id: u32, folder: PathBuf },
+    /// The finisher's argument with others that do not read: the launch
+    /// ends at once, never starting Hexway from `%TEMP%`.
+    BrokenFinish,
 }
 
 /// How `arguments` (the program's own first) ask this launch to run.
@@ -32,6 +40,11 @@ pub fn launch_mode(arguments: impl IntoIterator<Item = OsString>) -> LaunchMode 
         [word, quiet] if is(word, UNINSTALL_ARGUMENT) && is(quiet, QUIET_ARGUMENT) => {
             LaunchMode::Uninstall { quiet: true }
         }
+        [word, process_id, folder] if is(word, FINISH_ARGUMENT) => match process_id.parse() {
+            Ok(process_id) if !folder.is_empty() => LaunchMode::FinishUninstall { process_id, folder: PathBuf::from(folder) },
+            _ => LaunchMode::BrokenFinish,
+        },
+        [word, ..] if is(word, FINISH_ARGUMENT) => LaunchMode::BrokenFinish,
         _ => LaunchMode::Normal,
     }
 }
@@ -44,6 +57,7 @@ pub fn launch_mode(arguments: impl IntoIterator<Item = OsString>) -> LaunchMode 
 mod tests {
     use super::{LaunchMode, launch_mode};
     use std::ffi::OsString;
+    use std::path::PathBuf;
 
     fn mode(words: &[&str]) -> LaunchMode {
         launch_mode(words.iter().map(OsString::from))
@@ -66,5 +80,16 @@ mod tests {
         assert_eq!(mode(&["hexway.exe", "--uninstall", "--quiet", "now"]), LaunchMode::Normal);
         assert_eq!(mode(&["hexway.exe", "--uninstall", "--restore-shell"]), LaunchMode::Normal);
         assert_eq!(mode(&["--uninstall"]), LaunchMode::Normal, "the program's own name is never an argument");
+    }
+
+    #[test]
+    fn the_finisher_runs_with_a_process_id_and_a_folder_only() {
+        let finish = mode(&["hexway-uninstall-7.exe", "--finish-uninstall", "4242", r"D:\Apps\Hexway"]);
+        assert_eq!(finish, LaunchMode::FinishUninstall { process_id: 4242, folder: PathBuf::from(r"D:\Apps\Hexway") });
+        assert_eq!(mode(&["x.exe", "--finish-uninstall", "soon", r"D:\Apps\Hexway"]), LaunchMode::BrokenFinish);
+        assert_eq!(mode(&["x.exe", "--finish-uninstall", "4242"]), LaunchMode::BrokenFinish);
+        assert_eq!(mode(&["x.exe", "--finish-uninstall"]), LaunchMode::BrokenFinish);
+        assert_eq!(mode(&["x.exe", "--finish-uninstall", "4242", ""]), LaunchMode::BrokenFinish);
+        assert_eq!(mode(&["x.exe", "--Finish-Uninstall", "1", "a", "b"]), LaunchMode::BrokenFinish, "never Hexway");
     }
 }

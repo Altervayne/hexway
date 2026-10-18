@@ -613,8 +613,8 @@ keep_status_visible.label = Keep the status island visible
 keep_status_visible.help = It covers the corner of maximized windows.
 keep_status_visible.keywords = status island clock time keep visible always pop out
 keep_status_visible.step = Keeping the status island visible
-welcome.label = Hexway runs beside the Windows taskbar
-welcome.help = It changes nothing in Windows; all of this can change later.
+welcome.label = Hexway starts beside the Windows taskbar
+welcome.help = It takes its place when you choose, at the end of these steps.
 # Its line while Hexway replaces the Windows taskbar.
 welcome.replacing = All of this can change later.
 welcome.keywords = welcome get started first run begin
@@ -1162,13 +1162,13 @@ has_every_chip = Every chip is on the Quickbar.
 
 [settings.reason]
 # Why a row or a card waits, said in place of its help: a whole sentence.
-# Atop the Windows key card while Hexway runs beside the Windows taskbar.
+# Atop the Windows key card before Hexway replaces the Windows taskbar.
 works_while_replacing = Works while Hexway replaces the Windows taskbar.
 # A Windows key switch state.ini cannot keep on this PC.
 keys_not_kept = Can't be saved: Hexway cannot write state.ini on this PC.
 # Setup's handover while config.ini holds nothing to hand over.
 nothing_to_move = config.ini holds nothing to move.
-# The Tray page's list while Hexway runs beside the Windows taskbar.
+# The Tray page's list before Hexway replaces the Windows taskbar.
 tray_beside = Tray icons show here while Hexway replaces the Windows taskbar.
 # The Keyboard page's hive shortcuts while there is no hive.
 hive_hotkeys_empty = Make a hive and its shortcut shows here.
@@ -3269,7 +3269,7 @@ welcome = Hexway replaces the Windows taskbar while it runs
 # The run chip's lines and buttons.
 crash = Hexway stopped unexpectedly, so the Windows taskbar came back.
 hide_again = Hide it again
-could_not_hide = The Windows taskbar could not be hidden, so Hexway runs beside it.
+could_not_hide = The Windows taskbar could not be hidden, so Hexway stays beside it.
 try_again = Try again
 keeps_coming_back = The Windows taskbar keeps coming back, so Hexway stopped hiding it.
 failed = Part of Hexway stopped working, so the Windows taskbar came back.
@@ -3291,7 +3291,7 @@ windows_key = The Windows key
 
 [settings.row]
 replace_taskbar.label = Replace the Windows taskbar
-replace_taskbar.help = Hexway runs beside it and changes nothing in Windows.
+replace_taskbar.help = Hexway runs beside it until you turn this on.
 replace_taskbar.keywords = replace windows taskbar hide takeover shell auto-hide badges progress
 replace_taskbar.flow = Nothing changes yet: check the list, then Replace now.
 # The switch's line during the trial. {seconds}: the seconds left.
@@ -3302,9 +3302,9 @@ replace_taskbar.update_trial = Windows was updated: its taskbar returns in {seco
 replace_taskbar.kept = Hexway is your taskbar until you turn this off.
 # The switch's line after Hexway stopped without giving the Windows taskbar back.
 replace_taskbar.crashed = Hexway stopped unexpectedly, so the Windows taskbar came back.
-replace_taskbar.unavailable = Hexway cannot keep its note on this PC, so it runs beside the taskbar.
+replace_taskbar.unavailable = Hexway cannot keep its note on this PC, so it stays beside the taskbar.
 # {line}: the config.ini line that locks the takeover off.
-replace_taskbar.locked = Set in config.ini: {line}. Hexway runs beside the Windows taskbar on this PC.
+replace_taskbar.locked = Set in config.ini: {line}. Hexway stays beside the Windows taskbar on this PC.
 taskbar_changes.label = What changes
 taskbar_changes.help = Hexway's bar takes its place while Hexway runs.
 taskbar_changes.keywords = changes hidden tray start auto-hide task manager explorer badges progress
@@ -3378,7 +3378,7 @@ import = Replacing the Windows taskbar is set on each PC, so an import never tur
 back_reset_all = The Windows taskbar is back. Undo brings your settings back, not this: turn on Replace the Windows taskbar to hide it again.
 
 [settings.row]
-taskbar_later.help = Later, Hexway can take its place.
+taskbar_later.help = Hexway takes its place when you choose, with a 15 s trial.
 taskbar_later.keywords = replace windows taskbar later takeover
 
 [settings.setup_file]
@@ -3557,15 +3557,63 @@ open_download_page = Open the download page
 # Opens the folder that stayed when the Recycle Bin refused it.
 open_folder = Open the folder
 open_taskbar_settings = Open taskbar settings
+# A fresh install in the default folder, when the installed one cannot be
+# reached.
+install_again = Install again
 
 [installer.install]
 # The first page of a fresh install. {version}: the version Setup installs.
 title = Install Hexway {version}
-what = A taskbar and Start that run beside the Windows taskbar.
-promise = Nothing in Windows changes until you choose it in Hexway.
+what = A taskbar and its own Start, made to replace the Windows taskbar.
+promise = It starts beside the Windows taskbar, until you choose to replace it in Hexway.
 # {folder}: the folder Hexway goes in, in full; {size}: the size it takes.
 where = Installs in {folder} ({size}).
-adds = Adds Hexway to the Windows Start menu and to Installed apps.
+adds = Hexway also appears in Installed apps, where you can uninstall it.
+# The shortcut checkboxes.
+start_menu = Add to the Windows Start menu
+desktop = Add a desktop shortcut
+# Under the Start menu checkbox when it is unticked.
+start_menu_off = Windows search will not find Hexway.
+# The same line when the Start menu, the desktop shortcut and Start with
+# Windows are all unticked.
+no_way_in = With none of these, you open Hexway from its folder.
+
+[installer.folder]
+# The buttons on the line that says where Hexway goes.
+change = Change...
+default = Default folder
+# The title of Windows' folder picker.
+picker_title = Choose where to install Hexway
+# Why a folder picked cannot hold Hexway, one line under the folder.
+network = Hexway cannot run from a network folder: it must be there when you sign in.
+removable = Hexway cannot run from a removable drive: it must be there when you sign in.
+hard_links = Hexway cannot update itself safely on that drive. Pick a folder on another drive.
+administrator = That folder needs administrator rights, and Setup never asks for them.
+shared = That folder is shared by every account; Hexway installs for yours only.
+# An empty folder outside the person's own folder that Setup did not make.
+made_elsewhere = Setup did not make that folder; pick the folder that holds it, and Setup makes its own.
+# A name Setup cannot keep in its record, or one holding "%".
+bad_name = Setup cannot use that folder's name; pick another one.
+cannot_reach = Setup cannot reach that folder; pick another one.
+settings = Hexway keeps your settings there. Pick another folder.
+roams = That folder follows your account to your other PCs. Pick another one.
+low_rights = Programs with low rights can write in that folder. Pick another one.
+temp = Windows clears that folder from time to time. Pick another one.
+onedrive = OneDrive may keep that folder's files online only. Pick a folder outside OneDrive.
+own_files = That folder is for your own files. Pick a folder of its own for Hexway.
+other_program = That folder belongs to another program. Pick a folder of its own for Hexway.
+other_account = That folder belongs to another account on this PC.
+not_writable = Windows does not let your account write in that folder.
+# {folder}: the folder Hexway would go in, inside the one picked.
+not_empty = {folder} already holds files. Pick an empty folder or make a new one.
+link = That folder is a link to another place. Pick the folder itself.
+too_long = That folder's path is too long for Windows. Pick a shorter one.
+
+[installer.unreachable]
+# Setup's first page when the installed Hexway's folder cannot be reached.
+title = Hexway's folder cannot be reached
+# {folder}: the folder Hexway is installed in.
+line = Hexway is installed in {folder}, which cannot be reached now. Connect its drive, then try again.
 
 [installer.update]
 # The first page over an older installed Hexway. {version}: the version
@@ -3588,7 +3636,7 @@ run_repointed = Start with Windows will open the installed Hexway.
 [installer.repair]
 # The first page when the same version is installed. {version}: that version.
 title = Hexway {version} is already installed
-help = Repair puts back Hexway's files and its Start menu entry; your settings stay.
+help = Repair puts back Hexway's files and the shortcuts ticked below; your settings stay.
 
 [installer.older]
 # The first page when a newer version is installed.
@@ -3632,7 +3680,11 @@ taskbar = The Windows taskbar shows for a moment while Hexway updates.
 check = Checking the files
 copy = Copying Hexway
 close = Closing Hexway
-start_menu = Adding Hexway to the Windows Start menu
+shortcuts = Adding Hexway's shortcuts
+# A repair or an update: the shortcuts Hexway already has.
+shortcuts_repair = Updating Hexway's shortcuts
+# The same step when the run writes no shortcut.
+finishing = Finishing
 reopen = Opening Hexway again
 taskbar_back = Bringing back the Windows taskbar
 remove = Removing Hexway
@@ -3640,8 +3692,8 @@ recycle = Moving your settings to the Recycle Bin
 
 [installer.finish]
 installed = Hexway is installed
-opens = Hexway opens beside the Windows taskbar, on Get started.
-settings_found = Your settings are back; Hexway opens beside the Windows taskbar.
+opens = Hexway opens on Get started, beside the Windows taskbar for now.
+settings_found = Your settings are back; the Windows taskbar stays for now.
 # {version}: the version installed.
 installed_version = Hexway {version} is installed
 open_now = Open Hexway now
@@ -3650,6 +3702,12 @@ updated = Hexway is updated to {version}
 running_again = Hexway is running again.
 repaired = Hexway is repaired
 after_end = The Windows taskbar stays until you hide it again in Hexway.
+# A shortcut Windows refused to write; the install stands.
+start_menu_blocked = The Start menu entry could not be added; Windows blocked it.
+desktop_blocked = The desktop shortcut could not be added; Windows blocked it.
+# A shortcut that could not be written for another reason.
+start_menu_missing = The Start menu entry could not be added.
+desktop_missing = The desktop shortcut could not be added.
 
 [installer.failure]
 # The title of a page that stops before anything is installed.
@@ -3680,6 +3738,9 @@ reason_blocked = Windows or an antivirus blocked it
 reason_removed = its file was set aside, often by an antivirus
 breakaway_fresh = Hexway is installed; open it from the Windows Start menu.
 breakaway_update = Hexway is updated but could not reopen; open it from the Windows Start menu.
+# The same two lines when Hexway has no Start menu entry.
+breakaway_fresh_folder = Hexway is installed; open it from its folder.
+breakaway_update_folder = Hexway is updated but could not reopen; open it from its folder.
 unfinished = The last install did not finish. Setup finishes it now.
 # A step failed for another reason than the ones above.
 other = Setup could not finish this step.
@@ -3687,8 +3748,12 @@ uninstall_other = Hexway was not fully removed; run the uninstaller again.
 
 [installer.uninstall]
 title = Uninstall Hexway
-removes = Removes Hexway, its Start menu entry and Start with Windows.
-removes_short = Removes Hexway and its Start menu entry.
+# What goes: the shortcuts are named when one is there, Start with Windows
+# when it opens this Hexway.
+removes = Removes Hexway, its shortcuts and Start with Windows.
+removes_short = Removes Hexway and its shortcuts.
+removes_sign_in = Removes Hexway and Start with Windows.
+removes_program = Removes Hexway.
 running = Hexway closes first.
 keeps = Your settings stay on this PC, so a later install finds them.
 remove_settings = Also remove my settings

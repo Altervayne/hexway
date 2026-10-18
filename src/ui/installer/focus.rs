@@ -35,8 +35,13 @@ impl InstallerView {
         if self.confirm.is_some() {
             return vec![Target::ConfirmYes, Target::ConfirmNo];
         }
-        let in_body = |target: &Target| matches!(target, Target::Check(_) | Target::Info | Target::TryAgainSpace);
-        let mut order: Vec<Target> = self.hits.iter().map(|(_, target)| *target).filter(in_body).collect();
+        // A check line answers on its box and across the line: one stop.
+        let mut order: Vec<Target> = Vec::new();
+        for target in self.hits.iter().map(|(_, target)| *target).filter(|target| target.in_body()) {
+            if !order.contains(&target) {
+                order.push(target);
+            }
+        }
         let chosen = language_choices().iter().position(|(tag, _)| *tag == self.catalog.tag()).unwrap_or(0);
         if self.hits.iter().any(|(_, target)| matches!(target, Target::Language(_))) {
             order.push(Target::Language(chosen));
@@ -82,7 +87,7 @@ impl InstallerView {
 
     /// Scroll so `target`, when the body holds it, shows whole.
     fn bring_into_view(&mut self, target: Target) {
-        if !matches!(target, Target::Check(_) | Target::Info | Target::TryAgainSpace) {
+        if !target.in_body() {
             return;
         }
         let Some(bounds) = self.box_of(target) else {

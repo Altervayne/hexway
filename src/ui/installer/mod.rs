@@ -22,6 +22,9 @@ mod input;
 #[cfg(test)]
 mod input_tests;
 mod model;
+mod option_draw;
+#[cfg(test)]
+mod option_tests;
 mod page;
 #[cfg(test)]
 mod page_tests;
@@ -30,11 +33,13 @@ mod progress_page;
 mod sheet_draw;
 mod target;
 mod uninstall_page;
+mod where_line;
 
 pub use input::InstallerOutcome;
 pub use model::{
-    Busy, FinishCase, FinishProblem, InstallerFacts, InstallerFlow, InstallerModel, InstallerPage,
-    InstallerProgram, LeftBehind, NotOpened, RunProgress, ProgressStep, RunFailure, SettingsEnd, TaskbarEnd,
+    Busy, FinishCase, FinishProblem, FolderRefusal, FolderRefused, InstallerFacts, InstallerFlow, InstallerModel,
+    InstallerPage, InstallerProgram, LeftBehind, LinkMissing, LinksMissing, NotOpened, RunProgress, ProgressStep, RunFailure,
+    SettingsEnd, TaskbarEnd,
 };
 pub use target::InstallerAction;
 
@@ -103,12 +108,16 @@ impl InstallerView {
     /// A view of `model` in `catalog`'s language, drawn in `style`; a
     /// confirm a click opens arms after `double_click` and a frame.
     pub fn new(model: InstallerModel, catalog: &'static Catalog, style: BarStyle, double_click: Duration) -> Self {
-        let choices = Choices {
+        let mut choices = Choices {
+            start_menu: true,
+            desktop: false,
             start_with_windows: model.facts.run_other,
             open_now: true,
             remove_settings: false,
             sheet: false,
+            fresh_links: None,
         };
+        choices.follow_flow(None, &model);
         InstallerView {
             model,
             catalog,
@@ -137,6 +146,11 @@ impl InstallerView {
     pub fn set_model(&mut self, model: InstallerModel) {
         let new_page = std::mem::discriminant(&model.page) != std::mem::discriminant(&self.model.page)
             || failure_of(&model.page) != failure_of(&self.model.page);
+        // A folder that turns out to hold the install makes the page its
+        // repair, its boxes ticked as recorded.
+        if model.flow != self.model.flow {
+            self.choices.follow_flow(Some(self.model.flow), &model);
+        }
         if new_page {
             self.scroll = 0.0;
             self.focus = None;

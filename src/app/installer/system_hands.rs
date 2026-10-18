@@ -1,8 +1,10 @@
-//! Setup's hands on this PC: the program files through `Staging`, the
-//! running Hexways through their hosts, the settings' save point, the record
-//! beside the program, the Start menu entry, the Installed apps entry, Start
-//! with Windows, and starting Hexway. Each keeps what its undo needs. Paths
-//! are the known install and Start menu folders joined with fixed names.
+//! Setup's hands on this PC: the install folder, checked, made and probed,
+//! the program files through `Staging`, the running Hexways through their
+//! hosts, the settings' save point, the record beside the program, the
+//! shortcuts through `LinkHands`, the Installed apps entry, Start with
+//! Windows, and starting Hexway. Each keeps what its undo needs. Paths are
+//! the install folder the run was given and the known folders, joined with
+//! fixed names.
 
 // -- Std Imports --
 use std::path::PathBuf;
@@ -10,24 +12,28 @@ use std::time::SystemTime;
 
 // -- Crate Imports --
 use super::facts::SetupFacts;
+use super::folder_checks::prepare_folder;
+use super::link_hands::LinkHands;
+use super::link_plan::LinkPlan;
 use super::payload::PayloadProgram;
 use super::quitting::{any_running, quit_running};
+use super::run_record::run_record;
 use super::staging::Staging;
 use super::sign_in::SignIn;
-use super::steps::{Answer, QuitAnswer, SetupHands, StageFailure, SwapFailure};
+use super::steps::{Answer, LinksWritten, QuitAnswer, SetupHands, StageFailure, SwapFailure};
 use super::work::WorkLink;
-use crate::app::takeover::{settle_record, unix_now};
+use crate::app::install_folder::{PROBE_NAMES, same_path_text};
+use crate::app::takeover::settle_record;
+use crate::app::uninstall::is_link;
 use crate::config::{
-    HEXWAY_PROGRAM, HEXWAY_SHORTCUT, INSTALL_RECORD_FILE_NAME, INSTALL_RECORD_SCHEMA, InstallRecord, ProgramRecord,
-    SETTINGS_SCHEMA, VersionChange, apps_entry_values, default_settings_paths, pin_before_version_change,
-    save_install_record,
+    HEXWAY_PROGRAM, INSTALL_RECORD_FILE_NAME, InstallRecord, VersionChange, apps_entry_values, default_settings_paths,
+    pin_before_version_change, save_install_record,
 };
 use crate::platform::{
     APPS_ENTRY_KEY, AppsEntrySnapshot, SIGN_IN_APPROVED, SIGN_IN_RUN, StartRefused, program_command,
-    restore_apps_entry, snapshot_apps_entry, start_menu_programs_folder, start_program, write_apps_entry,
-    write_run_value, write_shortcut,
+    restore_apps_entry, snapshot_apps_entry, start_program, write_apps_entry, write_run_value,
 };
-use crate::ui::{FinishProblem, NotOpened, ProgressStep, RunFailure};
+use crate::ui::{FinishProblem, FolderRefusal, NotOpened, ProgressStep, RunFailure};
 
 /// The name of the copy an uninstaller leaves in `%TEMP%`, before its id.
 const UNINSTALL_LEFTOVER: &str = "hexway-uninstall-";
@@ -40,26 +46,37 @@ pub(super) struct SystemHands {
     /// The language the person chose in Setup, when Windows shows another.
     pub(super) language: Option<String>,
     staging: Staging,
+    links: LinkHands,
+    /// The run made the install folder.
+    made_folder: bool,
     had_old: bool,
     /// `install.ini` as it was before this run wrote it: its bytes, or none.
     record_before: Option<Option<Vec<u8>>>,
-    shortcut_was_there: bool,
     /// The Installed apps entry as it was before this run wrote it.
     apps_entry_before: Option<AppsEntrySnapshot>,
 }
 
 impl SystemHands {
-    pub(super) fn new(payload: &'static PayloadProgram, facts: SetupFacts, link: WorkLink, language: Option<String>) -> Self {
+    pub(super) fn new(
+        payload: &'static PayloadProgram,
+        facts: SetupFacts,
+        link: WorkLink,
+        language: Option<String>,
+        plan: LinkPlan,
+    ) -> Self {
         let staging = Staging::new(facts.folder.clone());
+        let recorded = facts.record.as_ref().and_then(|record| record.programs.iter().find(|program| program.token == "hexway"));
+        let links = LinkHands::new(facts.folder.join(HEXWAY_PROGRAM), facts.folder.clone(), plan, recorded);
         SystemHands {
             payload,
             facts,
             link,
             language,
             staging,
+            links,
+            made_folder: false,
             had_old: false,
             record_before: None,
-            shortcut_was_there: false,
             apps_entry_before: None,
         }
     }
@@ -72,36 +89,10 @@ impl SystemHands {
         self.facts.folder.join(INSTALL_RECORD_FILE_NAME)
     }
 
-    fn shortcut(&self) -> Option<PathBuf> {
-        Some(start_menu_programs_folder()?.join(HEXWAY_SHORTCUT))
-    }
-
     /// The record this run writes: under way, the old and new files listed
     /// together, or done, exact.
     fn record(&self, under_way: bool) -> InstallRecord {
-        let old = self.facts.record.clone().unwrap_or_default();
-        let now = unix_now();
-        let mut files: Vec<String> = old.programs.iter().flat_map(|program| program.files.clone()).collect();
-        if !under_way || !files.iter().any(|name| name.eq_ignore_ascii_case(HEXWAY_PROGRAM)) {
-            files = vec![HEXWAY_PROGRAM.to_owned()];
-        }
-        let fresh = self.facts.flow == crate::ui::InstallerFlow::Install;
-        InstallRecord {
-            schema: INSTALL_RECORD_SCHEMA,
-            version: if under_way { old.version.clone() } else { self.payload.version.to_owned() },
-            installed_at: old.installed_at.filter(|_| !fresh).or(Some(now)),
-            updated_at: Some(now),
-            installing: under_way.then(|| self.payload.version.to_owned()),
-            language: if fresh { self.language.clone() } else { old.language.clone() },
-            programs: vec![ProgramRecord {
-                token: "hexway".to_owned(),
-                version: self.payload.version.to_owned(),
-                settings_schema: SETTINGS_SCHEMA,
-                files,
-                shortcut: Some(HEXWAY_SHORTCUT.to_owned()),
-                sha256: self.payload.sha256.to_owned(),
-            }],
-        }
+        run_record(&self.facts, self.payload, self.language.clone(), self.links.recorded(), under_way)
     }
 }
 
@@ -125,8 +116,27 @@ impl SetupHands for SystemHands {
         self.link.ask(failure)
     }
 
+    fn prepare_folder(&mut self) -> Result<(), FolderRefusal> {
+        let default = same_path_text(&self.facts.folder, &self.facts.default_folder);
+        let made = prepare_folder(&self.facts.folder, &self.facts.places, self.made_folder, default)?;
+        self.made_folder |= made;
+        Ok(())
+    }
+
+    fn unprepare_folder(&mut self) {
+        // Never recursive: a folder still holding anything stays.
+        if std::mem::take(&mut self.made_folder) {
+            let _ = std::fs::remove_dir(&self.facts.folder);
+        }
+    }
+
     fn repair_leftovers(&mut self) {
         self.staging.repair();
+        if std::fs::symlink_metadata(&self.facts.folder).is_ok_and(|metadata| !is_link(&metadata)) {
+            for name in PROBE_NAMES {
+                let _ = std::fs::remove_file(self.facts.folder.join(name));
+            }
+        }
         sweep_uninstall_leftovers();
     }
 
@@ -210,19 +220,12 @@ impl SetupHands for SystemHands {
         self.staging.unswap(self.had_old);
     }
 
-    fn write_shortcut(&mut self) -> Result<(), String> {
-        let Some(link) = self.shortcut() else {
-            eprintln!("hexway: Windows names no Start menu folder, so Hexway gets no entry there");
-            return Err(String::new());
-        };
-        self.shortcut_was_there = link.exists();
-        write_shortcut(&link, &self.program(), &self.facts.folder, "Hexway")
+    fn write_shortcuts(&mut self) -> LinksWritten {
+        self.links.write()
     }
 
-    fn unwrite_shortcut(&mut self) {
-        if let Some(link) = self.shortcut().filter(|_| !self.shortcut_was_there) {
-            let _ = std::fs::remove_file(link);
-        }
+    fn unwrite_shortcuts(&mut self) {
+        self.links.unwrite();
     }
 
     fn finish_record(&mut self) -> Result<(), String> {

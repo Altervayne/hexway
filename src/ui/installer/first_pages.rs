@@ -1,17 +1,20 @@
 //! Setup's first page, which changes with what is installed: a fresh install
-//! (where it goes, shown not asked, and Start with Windows), an update over
-//! an older Hexway (what the person will see while it runs, and what a busy
-//! Hexway loses), a repair of the same version, and an older version, whose
-//! primary button is Close. Each says first when an install was left half
-//! done, and a Setup run as administrator says so and installs nothing.
+//! (where it goes, with Change... and Default folder, the Start menu entry,
+//! a desktop shortcut and Start with Windows), an update over an older
+//! Hexway (what the person will see while it runs, and what a busy Hexway
+//! loses), a repair of the same version (its folder, and the two shortcuts
+//! ticked as recorded), an older version, whose primary button is Close, and
+//! an install whose folder cannot be reached. Each says first when an install
+//! was left half done, and a Setup run as administrator says so and
+//! installs nothing. The quiet line a choice leaves sits under the last
+//! option, so no checkbox moves.
 
 // -- Crate Imports --
 use super::copy;
 use super::model::{InstallerFacts, InstallerFlow};
-use super::page::{
-    Choices, FooterButton, FooterStart, LineLook, PageSpec, Part, busy_line, line, megabytes,
-};
+use super::page::{Choices, FooterButton, FooterStart, LineLook, PageSpec, Part, busy_line, line};
 use super::target::{ButtonId, CheckId};
+use super::where_line::where_line;
 use crate::locale::Catalog;
 use crate::ui::controls::ButtonKind;
 
@@ -22,6 +25,9 @@ pub(in crate::ui) fn first_page(
     choices: Choices,
     catalog: &Catalog,
 ) -> PageSpec {
+    if let Some(folder) = facts.unreachable.as_ref().filter(|_| flow == InstallerFlow::Install) {
+        return unreachable_page(folder, catalog);
+    }
     let version = facts.version.as_str();
     let installed = facts.installed.clone().unwrap_or_default();
     let mut card = Vec::new();
@@ -34,13 +40,16 @@ pub(in crate::ui) fn first_page(
     let (heading, begin, leads) = match flow {
         InstallerFlow::Update => {
             card.push(line(catalog.fill(copy::UPDATE_INSTALLED, [&installed]), LineLook::Plain));
+            card.push(where_line(facts, false, false, catalog));
             card.push(line(catalog.text(copy::UPDATE_SETTINGS).to_owned(), LineLook::Plain));
             running_lines(facts, &mut card, catalog);
             card.extend(busy_line(facts.busy, catalog));
             (catalog.fill(copy::UPDATE_TITLE, [version]), copy::UPDATE, Vec::new())
         }
         InstallerFlow::Repair => {
+            card.push(where_line(facts, false, false, catalog));
             card.push(line(catalog.text(copy::REPAIR_HELP).to_owned(), LineLook::Plain));
+            card.extend(shortcut_checks(choices, facts.elevated, false, catalog));
             if facts.running {
                 card.push(line(catalog.text(copy::UPDATE_RUNNING).to_owned(), LineLook::Plain));
             }
@@ -63,11 +72,15 @@ pub(in crate::ui) fn first_page(
             (catalog.fill(copy::INSTALL_TITLE, [version]), copy::INSTALL, leads)
         }
     };
+    // A fresh install waits while its drive is short of room or the folder
+    // shown was refused.
+    let blocked = flow == InstallerFlow::Install
+        && (facts.space_short || facts.refused.as_ref().is_some_and(|refused| refused.shown));
     let begin = FooterButton {
         id: ButtonId::Begin,
         label: catalog.text(begin).to_owned(),
         kind: ButtonKind::Accent,
-        disabled: facts.elevated || (flow == InstallerFlow::Install && facts.space_short),
+        disabled: facts.elevated || blocked,
         primary: true,
         escape: false,
     };
@@ -90,39 +103,54 @@ fn plain(id: ButtonId, label: &str, escape: bool) -> FooterButton {
     FooterButton { id, label: label.to_owned(), kind: ButtonKind::Plain, disabled: false, primary: false, escape }
 }
 
-/// The fresh install's facts: where it goes and what it adds, a copy
-/// running elsewhere, and Start with Windows.
+/// The fresh install's facts: where it goes, a copy running elsewhere, the
+/// three options, and where Hexway also appears.
 fn install_card(facts: &InstallerFacts, choices: Choices, card: &mut Vec<Part>, catalog: &Catalog) {
-    let size = megabytes(facts.size, catalog);
-    let refusal = facts.space_short.then(|| {
-        let free = megabytes(facts.free.unwrap_or(0), catalog);
-        catalog.fill(copy::SPACE, [&size, &facts.drive, &free])
-    });
-    card.push(Part::Line {
-        text: catalog.fill(copy::INSTALL_WHERE, [&facts.folder, &size]),
-        look: LineLook::Plain,
-        refusal,
-        paths: Vec::new(),
-    });
-    card.push(line(catalog.text(copy::INSTALL_ADDS).to_owned(), LineLook::Plain));
+    card.push(where_line(facts, true, facts.elevated, catalog));
     if let Some(folder) = &facts.other_folder {
         card.push(line(catalog.fill(copy::OTHER_FOLDER, [folder]), LineLook::Plain));
     }
-    let mut help = vec![catalog.text(copy::START_WITH_WINDOWS_HELP).to_owned()];
-    // A value the person turned on for another copy: kept on, pointed at
-    // this install.
-    if facts.run_other && choices.start_with_windows {
-        help.push(catalog.text(copy::RUN_REPOINTED).to_owned());
+    card.extend(shortcut_checks(choices, facts.elevated, true, catalog));
+    if let Some(Part::Check { below, .. }) = card.last_mut() {
+        // A value the person turned on for another copy: kept on, pointed
+        // at this install.
+        if facts.run_other && choices.start_with_windows {
+            below.insert(0, catalog.text(copy::RUN_REPOINTED).to_owned());
+        }
     }
-    card.push(Part::Row {
-        label: catalog.text(copy::START_WITH_WINDOWS).to_owned(),
-        help,
-        check: CheckId::StartWithWindows,
-        on: choices.start_with_windows,
-        disabled: facts.elevated,
-        info: false,
-        sheet: false,
-    });
+    card.push(line(catalog.text(copy::INSTALL_ADDS).to_owned(), LineLook::Quiet));
+}
+
+/// The shortcut lines, then Start with Windows on a fresh install, the quiet
+/// line a choice leaves under the last of them.
+fn shortcut_checks(choices: Choices, disabled: bool, with_sign_in: bool, catalog: &Catalog) -> Vec<Part> {
+    let check = |label, check, on, aside: Option<&str>| Part::Check {
+        label: catalog.text(label).to_owned(),
+        aside: aside.map(str::to_owned),
+        below: Vec::new(),
+        check,
+        on,
+        disabled,
+    };
+    let mut checks = vec![
+        check(copy::START_MENU, CheckId::StartMenu, choices.start_menu, None),
+        check(copy::DESKTOP, CheckId::Desktop, choices.desktop, None),
+    ];
+    if with_sign_in {
+        let help = catalog.text(copy::START_WITH_WINDOWS_HELP);
+        checks.push(check(copy::START_WITH_WINDOWS, CheckId::StartWithWindows, choices.start_with_windows, Some(help)));
+    }
+    let quiet = if choices.start_menu {
+        None
+    } else if with_sign_in && !choices.desktop && !choices.start_with_windows {
+        Some(copy::NO_WAY_IN)
+    } else {
+        Some(copy::START_MENU_OFF)
+    };
+    if let (Some(key), Some(Part::Check { below, .. })) = (quiet, checks.last_mut()) {
+        below.push(catalog.text(key).to_owned());
+    }
+    checks
 }
 
 /// What the person sees of the running Hexway during an update: a copy
@@ -131,11 +159,11 @@ fn install_card(facts: &InstallerFacts, choices: Choices, card: &mut Vec<Part>, 
 fn running_lines(facts: &InstallerFacts, card: &mut Vec<Part>, catalog: &Catalog) {
     if let Some(folder) = &facts.other_folder {
         card.push(line(catalog.fill(copy::OTHER_FOLDER, [folder]), LineLook::Plain));
+        if facts.run_other {
+            card.push(line(catalog.text(copy::RUN_REPOINTED).to_owned(), LineLook::Quiet));
+        }
     } else if facts.running {
         card.push(line(catalog.text(copy::UPDATE_RUNNING).to_owned(), LineLook::Plain));
-    }
-    if facts.run_other {
-        card.push(line(catalog.text(copy::RUN_REPOINTED).to_owned(), LineLook::Quiet));
     }
     if facts.holding {
         card.push(line(catalog.text(copy::UPDATE_HOLDING).to_owned(), LineLook::Plain));
@@ -161,5 +189,28 @@ fn older_page(card: Vec<Part>, facts: &InstallerFacts, catalog: &Catalog) -> Pag
         failure: Vec::new(),
         start: FooterStart::Language,
         buttons: vec![anyway, close],
+    }
+}
+
+/// The install's folder cannot be reached: try again once its drive is
+/// back, or install again in the default folder.
+fn unreachable_page(folder: &str, catalog: &Catalog) -> PageSpec {
+    let try_again = FooterButton {
+        kind: ButtonKind::Accent,
+        primary: true,
+        ..plain(ButtonId::TryAgain, catalog.text(copy::TRY_AGAIN), false)
+    };
+    PageSpec {
+        heading: catalog.text(copy::UNREACHABLE_TITLE).to_owned(),
+        leads: Vec::new(),
+        card: vec![line(catalog.fill(copy::UNREACHABLE_LINE, [folder]), LineLook::Reason)],
+        progress: None,
+        failure: Vec::new(),
+        start: FooterStart::Language,
+        buttons: vec![
+            plain(ButtonId::Cancel, catalog.text(copy::CANCEL), true),
+            plain(ButtonId::InstallAgain, catalog.text(copy::INSTALL_AGAIN), false),
+            try_again,
+        ],
     }
 }

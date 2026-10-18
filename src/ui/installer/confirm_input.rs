@@ -25,8 +25,9 @@ impl InstallerView {
         let action = match id {
             ButtonId::Begin => {
                 self.guard_primary(id, via);
-                InstallerAction::Begin { start_with_windows: self.choices.start_with_windows }
+                self.begin()
             }
+            ButtonId::InstallAgain => InstallerAction::InstallAgain,
             ButtonId::Anyway => return self.open_confirm(ConfirmId::Older, via),
             ButtonId::End => return self.open_confirm(ConfirmId::End, via),
             // While a run goes on, Cancel asks first; once it stopped on a
@@ -49,6 +50,16 @@ impl InstallerView {
             }
         };
         InstallerOutcome::action(action)
+    }
+
+    /// Begin the run with the boxes as the page shows them.
+    fn begin(&self) -> InstallerAction {
+        let choices = self.choices;
+        InstallerAction::Begin {
+            start_with_windows: choices.start_with_windows,
+            start_menu: choices.start_menu,
+            desktop: choices.desktop,
+        }
     }
 
     /// Remember where a primary button a click pressed sits, for the guard.
@@ -108,7 +119,7 @@ impl InstallerView {
         InstallerOutcome::action(match id {
             ConfirmId::Cancel => InstallerAction::Stop,
             ConfirmId::End => InstallerAction::EndHexway,
-            ConfirmId::Older => InstallerAction::Begin { start_with_windows: false },
+            ConfirmId::Older => InstallerAction::Begin { start_with_windows: false, start_menu: false, desktop: false },
             ConfirmId::Remove => InstallerAction::Uninstall { remove_settings: true },
         })
     }

@@ -7,7 +7,9 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 // -- Crate Imports --
-use super::steps::{DataFolder, ProgramNames, QuitAnswer, SignInStart, UninstallHands, UninstallReport};
+use super::steps::{
+    DataFolder, FolderEnd, LinkPlace, ProgramNames, QuitAnswer, SignInStart, UninstallHands, UninstallReport,
+};
 use crate::app::takeover::Settled;
 use crate::platform::{WorkerMessage, WorkerPoster};
 use crate::ui::ProgressStep;
@@ -76,8 +78,8 @@ impl<H: UninstallHands> UninstallHands for ReportingHands<H> {
         self.hands.remove_staged_copies(names)
     }
 
-    fn remove_shortcut(&mut self, name: &str) -> Result<(), String> {
-        self.hands.remove_shortcut(name)
+    fn remove_shortcut(&mut self, place: LinkPlace, name: &str) -> Result<(), String> {
+        self.hands.remove_shortcut(place, name)
     }
 
     fn recycle(&mut self, folder: DataFolder) -> Result<(), PathBuf> {
@@ -97,7 +99,7 @@ impl<H: UninstallHands> UninstallHands for ReportingHands<H> {
         self.hands.move_own_program_aside();
     }
 
-    fn remove_install_folder(&mut self) -> Option<PathBuf> {
+    fn remove_install_folder(&mut self) -> FolderEnd {
         self.hands.remove_install_folder()
     }
 }

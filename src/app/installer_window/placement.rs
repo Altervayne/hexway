@@ -2,9 +2,10 @@
 //! screen the pointer is on, at its own size, its height clamped to that
 //! work area less a margin so the caption and the footer always show and
 //! the body scrolls between them. Whole DIPs, so its edges sit on pixels.
+//! Its size in DIPs as the window reports it.
 
 // -- Crate Imports --
-use crate::platform::{Monitor, ScreenRectangle, active_monitor, cursor_position, enumerate_monitors};
+use crate::platform::{Monitor, PhysicalSize, ScreenRectangle, active_monitor, cursor_position, enumerate_monitors};
 use crate::render::{DpiScale, LogicalSize};
 use crate::ui::{INSTALLER_SIZE, installer_height};
 
@@ -38,6 +39,24 @@ pub(super) fn installer_client(monitor: &Monitor) -> (ScreenRectangle, LogicalSi
         bottom: top + scale.logical_to_physical(size.height),
     };
     (client, size)
+}
+
+/// A physical size in DIPs at `dpi`.
+pub(super) fn logical_size(size: PhysicalSize, dpi: u32) -> LogicalSize {
+    let scale = DpiScale::from_dots_per_inch(dpi);
+    LogicalSize {
+        width: scale.physical_to_logical(size.width as i32),
+        height: scale.physical_to_logical(size.height as i32),
+    }
+}
+
+/// The client size the window reports, or the one asked for while it
+/// reports none.
+pub(super) fn fallback_size(reported: PhysicalSize, asked: ScreenRectangle) -> PhysicalSize {
+    if reported.width > 0 && reported.height > 0 {
+        return reported;
+    }
+    PhysicalSize { width: asked.width().max(1) as u32, height: asked.height().max(1) as u32 }
 }
 
 // #########

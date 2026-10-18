@@ -19,11 +19,16 @@ pub(in crate::ui) enum ButtonId {
     Uninstall,
     OpenFolder,
     OpenTaskbarSettings,
+    /// A fresh install in the default folder, when the installed one cannot
+    /// be reached.
+    InstallAgain,
 }
 
 /// A checkbox, by what it chooses.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::ui) enum CheckId {
+    StartMenu,
+    Desktop,
     StartWithWindows,
     OpenNow,
     RemoveSettings,
@@ -42,6 +47,9 @@ pub(in crate::ui) enum Target {
     Info,
     /// Try again after a refusal under its line.
     TryAgainSpace,
+    /// The folder line's buttons.
+    DefaultFolder,
+    ChangeFolder,
     /// The language switch's option at this index.
     Language(usize),
 }
@@ -52,7 +60,21 @@ impl Target {
     pub(in crate::ui) fn is_button(self) -> bool {
         matches!(
             self,
-            Target::Button(_) | Target::ConfirmYes | Target::ConfirmNo | Target::Info | Target::TryAgainSpace
+            Target::Button(_)
+                | Target::ConfirmYes
+                | Target::ConfirmNo
+                | Target::Info
+                | Target::TryAgainSpace
+                | Target::DefaultFolder
+                | Target::ChangeFolder
+        )
+    }
+
+    /// Whether it sits in the body, which scrolls and clips it.
+    pub(in crate::ui) fn in_body(self) -> bool {
+        matches!(
+            self,
+            Target::Check(_) | Target::Info | Target::TryAgainSpace | Target::DefaultFolder | Target::ChangeFolder
         )
     }
 }
@@ -62,8 +84,16 @@ impl Target {
 pub enum InstallerAction {
     None,
     Minimize,
-    /// Run the page's flow; `start_with_windows` is the fresh install's box.
-    Begin { start_with_windows: bool },
+    /// Run the page's flow with the first page's boxes: Start with Windows
+    /// on a fresh install, the two shortcuts on a fresh install and a
+    /// repair.
+    Begin { start_with_windows: bool, start_menu: bool, desktop: bool },
+    /// Show Windows' folder picker, titled so.
+    ChangeFolder { title: String },
+    /// Put Setup's own folder back.
+    DefaultFolder,
+    /// A fresh install in the default folder.
+    InstallAgain,
     /// Stop the run under way and put everything back, or give up on a
     /// failed one, then close.
     Stop,

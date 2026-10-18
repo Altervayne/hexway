@@ -1,4 +1,5 @@
-//! Starting the installed Hexway from Setup: a plain process creation, so
+//! Starting the installed Hexway from Setup, or the uninstaller's finisher
+//! from the uninstaller: a plain process creation, so
 //! nothing pumps while it starts, in its own folder, out of any job Setup
 //! runs in, so a job that ends its members with Setup cannot end a Hexway
 //! that holds the taskbar. A job that refuses the breakaway refuses the
@@ -7,6 +8,7 @@
 //! file is opened as a start would open it to tell them apart.
 
 // -- Std Imports --
+use std::ffi::OsString;
 use std::fs::OpenOptions;
 use std::os::windows::fs::OpenOptionsExt;
 use std::os::windows::process::CommandExt;
@@ -33,12 +35,19 @@ pub enum StartRefused {
 
 /// Start `program` in `folder`, outside Setup's job. Returns its process id.
 pub fn start_program(program: &Path, folder: &Path) -> Result<u32, StartRefused> {
+    start_program_with(program, folder, &[])
+}
+
+/// Start `program` in `folder` with `arguments`, outside Setup's job.
+/// Returns its process id.
+pub fn start_program_with(program: &Path, folder: &Path, arguments: &[OsString]) -> Result<u32, StartRefused> {
     // A job that refuses the breakaway refuses before the file is looked
     // for, so a missing program is told apart first.
     if !program.is_file() {
         return Err(StartRefused::Missing);
     }
     let started = Command::new(program)
+        .args(arguments)
         .current_dir(folder)
         .stdin(Stdio::null())
         .stdout(Stdio::null())

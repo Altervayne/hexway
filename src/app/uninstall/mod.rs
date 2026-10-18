@@ -7,18 +7,21 @@
 //! hands that carry it out, so it is tested without touching this PC.
 
 // Submodules.
+mod finisher;
+mod install_links;
 mod person_look;
 mod reporting_hands;
 mod run;
 #[cfg(test)]
-mod scratch_harness;
+pub(in crate::app) mod scratch_harness;
 mod steps;
 #[cfg(test)]
 mod steps_tests;
 mod system_hands;
 mod window;
 
+pub use finisher::{FINISH_ARGUMENT, finish_uninstall};
 pub use run::{uninstall, uninstall_this_copy};
-pub(in crate::app) use run::{installed_program, is_installed_copy};
+pub(in crate::app) use run::{installed_program, installed_record, is_installed_copy};
 pub(in crate::app) use system_hands::is_link;
 pub use steps::{SettingsLeft, UninstallChoice, UninstallReport, UninstallStep, UninstallStop};

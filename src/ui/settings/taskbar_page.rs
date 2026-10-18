@@ -344,6 +344,6 @@ mod tests {
         let spec = page_rows(Page::GetStarted)[at(RowId::TaskbarPage)];
         assert_eq!(spec.control, Control::Door(Page::Taskbar), "a way to the page, never a switch");
         let help = Catalog::english().text(spec.help.expect("its line"));
-        assert!(help.starts_with("Later, Hexway can take its place"), "{help}");
+        assert!(help.starts_with("Hexway takes its place when you choose"), "{help}");
     }
 }

@@ -1,7 +1,8 @@
-//! Whether a path a tile opens is there. A network path is never touched: a
-//! dead share can block a file query for tens of seconds, so its answer is
-//! unknown and the tile draws as usual. A bare program name resolves through
-//! `PATH` and `App Paths` at launch, so it is unknown here too.
+//! Whether a path a tile opens is there, and what kind of drive a path is
+//! on. A network path is never touched: a dead share can block a file query
+//! for tens of seconds, so its answer is unknown and the tile draws as usual.
+//! A bare program name resolves through `PATH` and `App Paths` at launch, so
+//! it is unknown here too.
 
 // -- Std Imports --
 use std::path::Path;
@@ -16,7 +17,38 @@ use crate::config::expand_environment_variables;
 // `GetDriveTypeW` results, defined locally: their bindings live behind a
 // feature this crate does not pull in.
 const DRIVE_NO_ROOT_DIR: u32 = 1;
+const DRIVE_FIXED: u32 = 3;
 const DRIVE_REMOTE: u32 = 4;
+
+/// The kind of drive a path is on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DriveKind {
+    /// A disk Windows counts as fixed, a USB disk among them.
+    Fixed,
+    /// A share, by name or through a mapped letter.
+    Network,
+    /// A letter no drive answers to now.
+    Missing,
+    /// Removable, optical, a RAM disk, or no drive letter at all.
+    Other,
+}
+
+/// The kind of drive `path` is on, from its letter alone: nothing on the
+/// drive is touched.
+pub fn drive_kind(path: &str) -> DriveKind {
+    // A verbatim path names its drive after the prefix; a verbatim share
+    // keeps the share's double backslash.
+    let path = path.strip_prefix(r"\\?\").filter(|rest| !rest.starts_with("UNC\\")).unwrap_or(path);
+    if path.starts_with("\\\\") {
+        return DriveKind::Network;
+    }
+    match drive_type(path) {
+        Some(DRIVE_FIXED) => DriveKind::Fixed,
+        Some(DRIVE_REMOTE) => DriveKind::Network,
+        Some(DRIVE_NO_ROOT_DIR) => DriveKind::Missing,
+        _ => DriveKind::Other,
+    }
+}
 
 /// What a probe found.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -66,4 +98,23 @@ fn drive_type(path: &str) -> Option<u32> {
         .collect();
     // SAFETY: `root` is a NUL-terminated wide string that outlives the call.
     Some(unsafe { GetDriveTypeW(PCWSTR(root.as_ptr())) })
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{DriveKind, drive_kind};
+
+    #[test]
+    fn a_share_is_network_by_its_name_and_the_system_drive_is_fixed() {
+        assert_eq!(drive_kind(r"\\server\share\Hexway"), DriveKind::Network);
+        assert_eq!(drive_kind(r"\\?\UNC\server\share\Hexway"), DriveKind::Network);
+        assert_eq!(drive_kind("Hexway"), DriveKind::Other, "no drive letter");
+        let system = std::env::var("SystemDrive").unwrap_or_else(|_| "C:".to_owned());
+        assert_eq!(drive_kind(&format!(r"{system}\Windows")), DriveKind::Fixed);
+        assert_eq!(drive_kind(&format!(r"\\?\{system}\Windows")), DriveKind::Fixed);
+    }
 }

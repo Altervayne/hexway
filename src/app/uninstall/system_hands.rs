@@ -1,7 +1,9 @@
-//! The uninstall's hands on this PC. Every path is the known install folder,
-//! the Start menu's Programs folder or a data folder, joined with a bare name
-//! the install record or the uninstaller itself holds; nothing is ever
-//! removed recursively, and what is already gone counts as removed.
+//! The uninstall's hands on this PC. Every path is the install folder, the
+//! Start menu's Programs folder, the desktop or a data folder, joined with a
+//! bare name the install record or the uninstaller itself holds; nothing is
+//! ever removed recursively, and what is already gone counts as removed. A
+//! shortcut and the Installed apps entry go only when they name this
+//! install.
 
 // -- Std Imports --
 use std::fs::Metadata;
@@ -11,17 +13,22 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 // -- Crate Imports --
-use super::steps::{DataFolder, ProgramNames, QuitAnswer, SignInStart, UninstallHands};
+use super::finisher::{holds_only_own, start_finisher};
+use super::install_links::{link_folder, link_names_install, remove_entry_if_ours};
+use super::steps::{DataFolder, FolderEnd, LinkPlace, ProgramNames, QuitAnswer, SignInStart, UninstallHands};
+use crate::app::install_folder::PROBE_NAMES;
 use crate::app::takeover::{Settled, settle_record};
 use crate::config::{
     HEXWAY_PROGRAM, HEXWAY_SHORTCUT, INSTALL_RECORD_FILE_NAME, InstallRecordRead, default_state_path,
     load_install_record, load_state, save_shell_off,
 };
 use crate::platform::{
-    APPS_ENTRY_KEY, Recycling, SIGN_IN_APPROVED, SIGN_IN_RUN, data_folders, read_run_value, recycle_folder,
-    remove_apps_entry, running_hexways, start_menu_programs_folder, starts_this_hexway, wait_for_exit,
-    write_run_value,
+    Recycling, SIGN_IN_APPROVED, SIGN_IN_RUN, data_folders, read_run_value, recycle_folder, running_hexways,
+    starts_this_hexway, wait_for_exit, write_run_value,
 };
+
+/// Windows' error when a rename crosses drives.
+const ERROR_NOT_SAME_DEVICE: i32 = 17;
 
 /// How long the running Hexways get to quit, together.
 const QUIT_LIMIT: Duration = Duration::from_secs(15);
@@ -43,12 +50,30 @@ pub(super) struct SystemHands {
     /// End the running Hexways rather than ask them to quit: the person
     /// chose it after one would not quit.
     ending: bool,
+    /// A copy in `%TEMP%` finishes removing the program and the folder.
+    finisher: bool,
+    /// Where the Start menu entry and the desktop shortcut live.
+    link_folders: [Option<PathBuf>; 2],
 }
 
 impl SystemHands {
     /// `own_program` is the running uninstaller, inside `folder`.
     pub(super) fn new(folder: PathBuf, own_program: PathBuf) -> SystemHands {
-        SystemHands { folder, own_program, ending: false }
+        let link_folders = [link_folder(LinkPlace::StartMenu), link_folder(LinkPlace::Desktop)];
+        SystemHands { folder, own_program, ending: false, finisher: false, link_folders }
+    }
+
+    /// The same hands over shortcuts in `link_folders`, the Start menu's
+    /// then the desktop's.
+    #[cfg(test)]
+    pub(super) fn with_link_folders(self, link_folders: [Option<PathBuf>; 2]) -> SystemHands {
+        SystemHands { link_folders, ..self }
+    }
+
+    /// The programs a shortcut of this install names: the program in the
+    /// folder as resolved, and as this uninstaller was started.
+    fn programs(&self) -> [PathBuf; 2] {
+        [self.folder.join(HEXWAY_PROGRAM), self.own_program.clone()]
     }
 
     /// The same hands, ending the running Hexways at once.
@@ -95,11 +120,16 @@ impl UninstallHands for SystemHands {
             InstallRecordRead::Here { record, refused_names } => (record.programs, refused_names),
             InstallRecordRead::Absent | InstallRecordRead::Unreadable(_) => (Vec::new(), Vec::new()),
         };
-        ProgramNames {
-            files: with_known(HEXWAY_PROGRAM, programs.iter().flat_map(|program| program.files.clone())),
-            shortcuts: with_known(HEXWAY_SHORTCUT, programs.iter().filter_map(|program| program.shortcut.clone())),
-            refused,
-        }
+        let mut files = with_known(HEXWAY_PROGRAM, programs.iter().flat_map(|program| program.files.clone()));
+        files.extend(PROBE_NAMES.map(str::to_owned));
+        let start = with_known(HEXWAY_SHORTCUT, programs.iter().filter_map(|program| program.shortcut.clone()));
+        let desktop = with_known(HEXWAY_SHORTCUT, programs.iter().filter_map(|program| program.desktop.clone()));
+        let shortcuts = start
+            .into_iter()
+            .map(|name| (LinkPlace::StartMenu, name))
+            .chain(desktop.into_iter().map(|name| (LinkPlace::Desktop, name)))
+            .collect();
+        ProgramNames { files, shortcuts, refused }
     }
 
     fn quit_running_hexways(&mut self) -> QuitAnswer {
@@ -178,10 +208,14 @@ impl UninstallHands for SystemHands {
         Ok(links)
     }
 
-    fn remove_shortcut(&mut self, name: &str) -> Result<(), String> {
-        match start_menu_programs_folder() {
-            Some(programs) => remove_if_present(&programs.join(name)),
-            None => Ok(()),
+    fn remove_shortcut(&mut self, place: LinkPlace, name: &str) -> Result<(), String> {
+        let slot = match place {
+            LinkPlace::StartMenu => 0,
+            LinkPlace::Desktop => 1,
+        };
+        match self.link_folders[slot].as_ref().map(|folder| folder.join(name)) {
+            Some(link) if link_names_install(&link, &self.programs()) => remove_if_present(&link),
+            _ => Ok(()),
         }
     }
 
@@ -208,27 +242,39 @@ impl UninstallHands for SystemHands {
     }
 
     fn remove_apps_entry(&mut self) -> Result<(), String> {
-        remove_apps_entry(APPS_ENTRY_KEY).map_err(|error| error.to_string())
+        remove_entry_if_ours(&self.folder, &self.own_program)
     }
 
     fn move_own_program_aside(&mut self) {
         // A running program can be renamed though not deleted; Windows'
         // temp cleanup removes the copy later.
         let aside = std::env::temp_dir().join(format!("hexway-uninstall-{}.exe", std::process::id()));
-        if std::fs::rename(&self.own_program, aside).is_err() {
-            // `%TEMP%` on another volume: the folder stays with it, under a
-            // name no later install writes.
-            let _ = std::fs::rename(&self.own_program, self.folder.join(LEFT_BEHIND_NAME));
+        match std::fs::rename(&self.own_program, aside) {
+            Ok(()) => {}
+            // `%TEMP%` on another drive: a copy there finishes once this
+            // program has ended.
+            Err(error) if error.raw_os_error() == Some(ERROR_NOT_SAME_DEVICE) => {
+                self.finisher = start_finisher(&self.own_program, &self.folder);
+                if !self.finisher {
+                    let _ = std::fs::rename(&self.own_program, self.folder.join(LEFT_BEHIND_NAME));
+                }
+            }
+            // The folder stays with it, under a name no later install writes.
+            Err(_) => {
+                let _ = std::fs::rename(&self.own_program, self.folder.join(LEFT_BEHIND_NAME));
+            }
         }
     }
 
-    fn remove_install_folder(&mut self) -> Option<PathBuf> {
+    fn remove_install_folder(&mut self) -> FolderEnd {
         if std::fs::symlink_metadata(&self.folder).is_ok_and(|metadata| is_link(&metadata)) {
-            return Some(self.folder.clone());
+            return FolderEnd::Stays(self.folder.clone());
         }
         match std::fs::remove_dir(&self.folder) {
-            Err(error) if error.kind() != ErrorKind::NotFound => Some(self.folder.clone()),
-            _ => None,
+            Err(error) if error.kind() == ErrorKind::NotFound => FolderEnd::Gone,
+            Err(_) if self.finisher && holds_only_own(&self.folder, &self.own_program) => FolderEnd::Scheduled,
+            Err(_) => FolderEnd::Stays(self.folder.clone()),
+            Ok(()) => FolderEnd::Gone,
         }
     }
 }
@@ -241,7 +287,8 @@ impl UninstallHands for SystemHands {
 mod tests {
     use super::{SystemHands, with_known};
     use crate::app::uninstall::scratch_harness::ScratchFolder;
-    use crate::app::uninstall::steps::UninstallHands;
+    use crate::app::uninstall::steps::{FolderEnd, LinkPlace, UninstallHands};
+    use crate::platform::{ComApartment, shortcut_target, write_shortcut};
 
     #[test]
     fn the_known_names_come_first_and_a_listed_name_is_never_repeated() {
@@ -267,11 +314,46 @@ mod tests {
         }
         assert!(!folder.join("hexway.exe").exists() && !folder.join("install.ini").exists());
         assert!(!folder.join(".previous").exists(), "the emptied staging folder goes");
-        assert_eq!(hands.remove_install_folder(), Some(folder.clone()), "never a recursive delete");
+        assert_eq!(hands.remove_install_folder(), FolderEnd::Stays(folder.clone()), "never a recursive delete");
         assert!(folder.join("notes.txt").exists());
         std::fs::remove_file(folder.join("notes.txt")).expect("removed");
-        assert_eq!(hands.remove_install_folder(), None);
-        assert_eq!(hands.remove_install_folder(), None, "a folder already gone is removed");
+        assert_eq!(hands.remove_install_folder(), FolderEnd::Gone);
+        assert_eq!(hands.remove_install_folder(), FolderEnd::Gone, "a folder already gone is removed");
+    }
+
+    #[test]
+    fn a_folder_holding_only_the_running_uninstaller_goes_with_the_finisher() {
+        let scratch = ScratchFolder::new("scheduled");
+        let folder = scratch.path.join("Hexway");
+        std::fs::create_dir_all(&folder).expect("scratch");
+        std::fs::write(folder.join("hexway.exe"), b"own").expect("written");
+        let mut hands = SystemHands::new(folder.clone(), folder.join("hexway.exe"));
+        assert_eq!(hands.remove_install_folder(), FolderEnd::Stays(folder.clone()), "no finisher: it stays");
+        hands.finisher = true;
+        assert_eq!(hands.remove_install_folder(), FolderEnd::Scheduled);
+        std::fs::write(folder.join("notes.txt"), b"mine").expect("written");
+        assert_eq!(hands.remove_install_folder(), FolderEnd::Stays(folder.clone()), "a file of the person's");
+    }
+
+    #[test]
+    fn a_shortcut_goes_only_when_it_names_this_install_and_the_person_s_own_stays() {
+        let _apartment = ComApartment::enter_single_threaded();
+        let scratch = ScratchFolder::new("uninstall_links");
+        let folder = scratch.path.join("Hexway");
+        let (programs, desktop) = (scratch.path.join("Programs"), scratch.path.join("Desktop"));
+        for made in [&folder, &programs, &desktop] {
+            std::fs::create_dir_all(made).expect("scratch");
+        }
+        write_shortcut(&programs.join("Hexway.lnk"), &folder.join("hexway.exe"), &folder, "Hexway").expect("ours");
+        let mine = scratch.path.join("mine.exe");
+        write_shortcut(&desktop.join("Hexway.lnk"), &mine, &scratch.path, "Mine").expect("the person's own");
+        let mut hands = SystemHands::new(folder.clone(), folder.join("hexway.exe"))
+            .with_link_folders([Some(programs.clone()), Some(desktop.clone())]);
+        hands.remove_shortcut(LinkPlace::StartMenu, "Hexway.lnk").expect("removed");
+        hands.remove_shortcut(LinkPlace::Desktop, "Hexway.lnk").expect("left");
+        assert!(!programs.join("Hexway.lnk").exists(), "Hexway's own goes");
+        assert_eq!(shortcut_target(&desktop.join("Hexway.lnk")), Some(mine), "the person's own stays");
+        hands.remove_shortcut(LinkPlace::StartMenu, "Hexway.lnk").expect("gone counts as removed");
     }
 
     #[test]
@@ -293,7 +375,7 @@ mod tests {
         scratch.junction(&linked, &folder);
         let mut through_link = SystemHands::new(linked.clone(), linked.join("not-running.exe"));
         let left = through_link.remove_install_folder();
-        assert_eq!(left, Some(linked.clone()), "an install folder that is a link stays");
+        assert_eq!(left, FolderEnd::Stays(linked.clone()), "an install folder that is a link stays");
         assert!(folder.exists());
     }
 }

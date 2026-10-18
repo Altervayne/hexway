@@ -15,6 +15,7 @@ mod caption_logo;
 mod carried_language;
 mod hives;
 mod input_words;
+mod install_folder;
 mod installer;
 mod installer_window;
 mod launch_mode;
@@ -40,7 +41,8 @@ pub use installer::run_setup;
 pub use launch_mode::{LaunchMode, launch_mode};
 pub use takeover::{Settled, restore_shell};
 pub use uninstall::{
-    SettingsLeft, UninstallChoice, UninstallReport, UninstallStep, UninstallStop, uninstall, uninstall_this_copy,
+    SettingsLeft, UninstallChoice, UninstallReport, UninstallStep, UninstallStop, finish_uninstall, uninstall,
+    uninstall_this_copy,
 };
 
 // -- Crate Imports --

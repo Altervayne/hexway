@@ -1,11 +1,12 @@
 //! The system's Open dialog, for picking a picture, a calendar file, any file,
-//! or a folder. It is modal to its owner and pumps messages until it closes,
+//! or a folder, opening where Windows chooses or in a folder the caller
+//! names. It is modal to its owner and pumps messages until it closes,
 //! so it runs on the UI thread only from `run_outside_handler`, never inside a
 //! handler: a modal loop there would have the re-entrancy guard drop paints,
 //! ticks and wakeups.
 
 // -- Std Imports --
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 // -- Windows Imports --
 use windows::Win32::Foundation::ERROR_CANCELLED;
@@ -13,9 +14,9 @@ use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoTask
 use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
 use windows::Win32::UI::Shell::{
     FOS_FILEMUSTEXIST, FOS_FORCEFILESYSTEM, FOS_NOCHANGEDIR, FOS_NODEREFERENCELINKS,
-    FOS_PICKFOLDERS, FileOpenDialog, IFileOpenDialog, SIGDN_FILESYSPATH,
+    FOS_PICKFOLDERS, FileOpenDialog, IFileOpenDialog, IShellItem, SHCreateItemFromParsingName, SIGDN_FILESYSPATH,
 };
-use windows::core::{HRESULT, PCWSTR, w};
+use windows::core::{HRESULT, HSTRING, PCWSTR, w};
 
 // -- Crate Imports --
 use super::window::WindowHandle;
@@ -82,6 +83,17 @@ pub fn pick_path(
     words: &PickerWords,
     kind: PickKind,
 ) -> Result<Option<PathBuf>, PickFailed> {
+    pick_path_in(owner, words, kind, None)
+}
+
+/// Ask for a path of `kind`, the dialog opening in `start` when it names a
+/// folder that is there, as `pick_picture` does.
+pub fn pick_path_in(
+    owner: WindowHandle,
+    words: &PickerWords,
+    kind: PickKind,
+    start: Option<&Path>,
+) -> Result<Option<PathBuf>, PickFailed> {
     let failed = |error: windows::core::Error| PickFailed::Dialog(error.code().0 as u32);
     let (title, pictures, all_files, calendars) = (
         wide(&words.title),
@@ -128,6 +140,14 @@ pub fn pick_path(
             dialog.SetFileTypes(filters).map_err(failed)?;
         }
         dialog.SetTitle(PCWSTR(title.as_ptr())).map_err(failed)?;
+        // A start folder that is gone, or that Windows cannot name as an
+        // item, leaves the dialog where Windows would open it.
+        let start_item = start
+            .filter(|start| start.is_dir())
+            .and_then(|start| SHCreateItemFromParsingName::<_, _, IShellItem>(&HSTRING::from(start.as_os_str()), None).ok());
+        if let Some(item) = start_item {
+            let _ = dialog.SetFolder(&item);
+        }
         if let Err(error) = dialog.Show(Some(owner.hwnd())) {
             if error.code() == HRESULT::from_win32(ERROR_CANCELLED.0) {
                 return Ok(None);

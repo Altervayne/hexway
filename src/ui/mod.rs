@@ -82,9 +82,10 @@ pub use settings::{
 };
 pub use glyphs::{MarkState, caption_logo_pixels, logo_image_key, paint_own_icon};
 pub use installer::{
-    Busy, FinishCase, FinishProblem, INSTALLER_CAPTION_HEIGHT, INSTALLER_SIZE, InstallerAction, InstallerFacts, InstallerFlow, InstallerModel,
-    InstallerOutcome, InstallerPage, InstallerProgram, InstallerView, LeftBehind, NotOpened, ProgressStep, RunProgress,
-    RunFailure, SettingsEnd, TaskbarEnd, installer_caption_buttons, installer_height,
+    Busy, FinishCase, FinishProblem, FolderRefusal, FolderRefused, INSTALLER_CAPTION_HEIGHT, INSTALLER_SIZE,
+    InstallerAction, InstallerFacts, InstallerFlow, InstallerModel, InstallerOutcome, InstallerPage, InstallerProgram,
+    InstallerView, LeftBehind, LinkMissing, LinksMissing, NotOpened, ProgressStep, RunProgress, RunFailure, SettingsEnd, TaskbarEnd,
+    installer_caption_buttons, installer_height,
 };
 pub use hover_card::{CARD_MARGIN, CardContent, CardTarget, HoverCardLayout, HoverCardPainter, clock_card};
 pub use status::{AttentionShown, InUseShown, IndicatorKind, IndicatorsShown, LanguageShown, QuietShown};

@@ -8,13 +8,13 @@ use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 
 /// A scratch folder and the junctions made in it.
-pub(super) struct ScratchFolder {
-    pub(super) path: PathBuf,
+pub(in crate::app) struct ScratchFolder {
+    pub(in crate::app) path: PathBuf,
     junctions: RefCell<Vec<PathBuf>>,
 }
 
 impl ScratchFolder {
-    pub(super) fn new(test_name: &str) -> ScratchFolder {
+    pub(in crate::app) fn new(test_name: &str) -> ScratchFolder {
         let path = std::env::temp_dir().join(format!("hexway-uninstall-test-{}-{test_name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&path);
         std::fs::create_dir_all(&path).expect("scratch folder");
@@ -22,7 +22,7 @@ impl ScratchFolder {
     }
 
     /// Make `link` a junction to `target`, as `mklink /J` does.
-    pub(super) fn junction(&self, link: &Path, target: &Path) {
+    pub(in crate::app) fn junction(&self, link: &Path, target: &Path) {
         let made = std::process::Command::new("cmd")
             .args(["/c", "mklink", "/J"])
             .arg(link)

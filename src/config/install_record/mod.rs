@@ -1,14 +1,16 @@
 //! `install.ini`, beside the installed programs: the record of what an
 //! install placed in that folder. `[install]` holds the record's schema, the
-//! installed version, when it was installed and last updated, the language
-//! Setup showed when the person chose another than Windows', and, while an
-//! install is under way, `installing` with the version it places;
-//! `[program.<token>]` holds each program's version, the settings schema it
-//! writes, its files, its Start menu shortcut and its SHA-256. It is the
+//! folder it was written for, the installed version, when it was installed
+//! and last updated, the language Setup showed when the person chose another
+//! than Windows', and, while an install is under way, `installing` with the
+//! version it places; `[program.<token>]` holds each program's version, the
+//! settings schema it writes, its files, its Start menu and desktop
+//! shortcuts (each absent when there is none) and its SHA-256. It is the
 //! truth; the Installed apps entry is only its projection. Every name it holds
-//! is a bare name checked before use, and the folder it describes is derived
-//! from the known folder, never read from it or from the registry. Unknown
-//! sections and keys survive every write.
+//! is a bare name checked before use. The folder counts only for the record
+//! that sits in it: a record naming another folder was copied or moved, and
+//! one without a folder, as the first installs wrote it, belongs to the
+//! default folder alone. Unknown sections and keys survive every write.
 
 // Submodules.
 mod apps_entry_values;
@@ -50,9 +52,11 @@ const KEY_INSTALLED_AT: &str = "installed_at";
 const KEY_UPDATED_AT: &str = "updated_at";
 const KEY_INSTALLING: &str = "installing";
 const KEY_LANGUAGE: &str = "language";
+const KEY_FOLDER: &str = "folder";
 const KEY_SETTINGS_SCHEMA: &str = "settings_schema";
 const KEY_FILES: &str = "files";
 const KEY_SHORTCUT: &str = "shortcut";
+const KEY_DESKTOP: &str = "desktop";
 const KEY_SHA256: &str = "sha256";
 
 /// What `install.ini` records.
@@ -60,6 +64,10 @@ const KEY_SHA256: &str = "sha256";
 pub struct InstallRecord {
     /// `[install] schema`; absent reads as 1.
     pub schema: u32,
+    /// The folder the record was written for, in full, as the file system
+    /// resolves it; absent in a record of the first installs, which went in
+    /// the default folder only.
+    pub folder: Option<String>,
     pub version: String,
     /// Seconds since 1970 UTC.
     pub installed_at: Option<i64>,
@@ -84,8 +92,11 @@ pub struct ProgramRecord {
     pub settings_schema: u32,
     /// Bare file names inside the install folder.
     pub files: Vec<String>,
-    /// A bare `.lnk` name inside the Start menu's Programs folder.
+    /// A bare `.lnk` name inside the Start menu's Programs folder; absent
+    /// when the person declined the entry.
     pub shortcut: Option<String>,
+    /// A bare `.lnk` name on the person's desktop; absent when there is none.
+    pub desktop: Option<String>,
     /// 64 lower-case hex digits.
     pub sha256: String,
 }
@@ -159,22 +170,30 @@ fn record_of(document: &IniDocument) -> (InstallRecord, Vec<String>) {
                     refused_names.push(name.to_owned());
                 }
             }
-            let shortcut = Some(value(KEY_SHORTCUT)).filter(|name| !name.is_empty());
-            if let Some(name) = shortcut.as_ref().filter(|name| !is_bare_shortcut_name(name)) {
-                refused_names.push(name.clone());
-            }
+            let mut shortcut_named = |key: &str| {
+                let name = Some(value(key)).filter(|name| !name.is_empty())?;
+                if is_bare_shortcut_name(&name) {
+                    return Some(name);
+                }
+                refused_names.push(name);
+                None
+            };
+            let shortcut = shortcut_named(KEY_SHORTCUT);
+            let desktop = shortcut_named(KEY_DESKTOP);
             Some(ProgramRecord {
                 token,
                 version: value(KEY_VERSION),
                 settings_schema: value(KEY_SETTINGS_SCHEMA).parse().unwrap_or(1),
                 files,
-                shortcut: shortcut.filter(|name| is_bare_shortcut_name(name)),
+                shortcut,
+                desktop,
                 sha256: value(KEY_SHA256).to_ascii_lowercase(),
             })
         })
         .collect();
     let record = InstallRecord {
         schema: install(KEY_SCHEMA).and_then(|text| text.parse().ok()).unwrap_or(1),
+        folder: install(KEY_FOLDER).filter(|text| !text.is_empty()),
         version: install(KEY_VERSION).unwrap_or_default(),
         installed_at: install(KEY_INSTALLED_AT).and_then(|text| parse_instant(&text)),
         updated_at: install(KEY_UPDATED_AT).and_then(|text| parse_instant(&text)),

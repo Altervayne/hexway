@@ -18,6 +18,7 @@ const INSTALLED: i64 = 1_792_487_643;
 fn record() -> InstallRecord {
     InstallRecord {
         schema: 1,
+        folder: Some(r"D:\Apps\Hexway".to_owned()),
         version: "1.0.0".to_owned(),
         installed_at: Some(INSTALLED),
         updated_at: Some(INSTALLED + 60),
@@ -29,6 +30,7 @@ fn record() -> InstallRecord {
             settings_schema: 1,
             files: vec!["hexway.exe".to_owned(), "hexway-setup.exe".to_owned()],
             shortcut: Some("Hexway.lnk".to_owned()),
+            desktop: Some("Hexway.lnk".to_owned()),
             sha256: "ab".repeat(32),
         }],
     }
@@ -52,6 +54,34 @@ fn a_record_written_reads_back_whole_and_an_absent_one_reads_as_absent() {
     assert!(text.starts_with("; Hexway's installer"), "{text}");
     assert!(text.contains("installed_at = 2026-10-20T09:14:03Z"), "{text}");
     assert!(text.contains("files = hexway.exe, hexway-setup.exe"), "{text}");
+    assert!(text.contains(r"folder = D:\Apps\Hexway") && text.contains("desktop = Hexway.lnk"), "{text}");
+}
+
+#[test]
+fn a_record_of_the_first_installs_reads_as_the_start_menu_only_in_the_default_folder() {
+    let folder = ScratchDirectory::new("install_record_first");
+    let path = folder.write(
+        "install.ini",
+        b"[install]\r\nschema = 1\r\nversion = 1.0.0\r\n\r\n[program.hexway]\r\nversion = 1.0.0\r\nfiles = hexway.exe\r\nshortcut = Hexway.lnk\r\n",
+    );
+    let (first, _) = read(&path);
+    assert_eq!(first.folder, None, "no folder: the default one");
+    assert_eq!(first.programs[0].shortcut.as_deref(), Some("Hexway.lnk"));
+    assert_eq!(first.programs[0].desktop, None);
+}
+
+#[test]
+fn a_declined_shortcut_is_absent_and_writing_it_off_takes_the_key_away() {
+    let folder = ScratchDirectory::new("install_record_declined");
+    let path = folder.path.join("install.ini");
+    save_install_record(&path, &record()).expect("saved");
+    let mut declined = record();
+    declined.programs[0].shortcut = None;
+    declined.programs[0].desktop = None;
+    save_install_record(&path, &declined).expect("saved");
+    let text = std::fs::read_to_string(&path).expect("text");
+    assert!(!text.contains("shortcut") && !text.contains("desktop"), "{text}");
+    assert_eq!(read(&path).0, declined);
 }
 
 #[test]
@@ -96,13 +126,16 @@ fn a_hand_edited_record_keeps_only_its_bare_names_and_reports_the_rest() {
     let folder = ScratchDirectory::new("install_record_refused");
     let path = folder.write(
         "install.ini",
-        b"[program.hexway]\r\nfiles = hexway.exe, ..\\..\\Windows\\explorer.exe, C:\\x.exe,, settings.ini\r\nshortcut = ..\\Desktop.lnk\r\n\r\n[program.Bad Token]\r\nfiles = evil.exe\r\n",
+        b"[program.hexway]\r\nfiles = hexway.exe, ..\\..\\Windows\\explorer.exe, C:\\x.exe,, settings.ini\r\nshortcut = ..\\Desktop.lnk\r\ndesktop = C:\\Users\\Public\\Desktop\\Hexway.lnk\r\n\r\n[program.Bad Token]\r\nfiles = evil.exe\r\n",
     );
     let (record, refused) = read(&path);
     assert_eq!(record.programs.len(), 1, "a section with no usable token is no program");
     assert_eq!(record.programs[0].files, ["hexway.exe", "settings.ini"]);
-    assert_eq!(record.programs[0].shortcut, None);
-    assert_eq!(refused, [r"..\..\Windows\explorer.exe", r"C:\x.exe", r"..\Desktop.lnk"]);
+    assert_eq!((&record.programs[0].shortcut, &record.programs[0].desktop), (&None, &None));
+    assert_eq!(
+        refused,
+        [r"..\..\Windows\explorer.exe", r"C:\x.exe", r"..\Desktop.lnk", r"C:\Users\Public\Desktop\Hexway.lnk"]
+    );
 }
 
 #[test]
@@ -115,6 +148,12 @@ fn a_record_with_a_bad_name_or_a_broken_value_is_never_written() {
     let mut bad_shortcut = record();
     bad_shortcut.programs[0].shortcut = Some("Hexway.exe".to_owned());
     assert!(save_install_record(&path, &bad_shortcut).is_err());
+    let mut bad_desktop = record();
+    bad_desktop.programs[0].desktop = Some(r"..\Hexway.lnk".to_owned());
+    assert!(save_install_record(&path, &bad_desktop).is_err());
+    let mut broken_folder = record();
+    broken_folder.folder = Some("D:\\Apps\r\n[program.evil]".to_owned());
+    assert!(save_install_record(&path, &broken_folder).is_err());
     let mut broken = record();
     broken.version = "1.0.0\r\n[program.evil]".to_owned();
     assert!(save_install_record(&path, &broken).is_err());

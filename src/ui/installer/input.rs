@@ -167,7 +167,7 @@ impl InstallerView {
     }
 
     /// Act on `target`.
-    fn activate(&mut self, target: Target, via: Via) -> InstallerOutcome {
+    pub(super) fn activate(&mut self, target: Target, via: Via) -> InstallerOutcome {
         let asking = matches!(target, Target::ConfirmYes | Target::ConfirmNo | Target::Minimize | Target::Close);
         if (self.confirm.is_some() && !asking) || !self.can_act(target) {
             return InstallerOutcome::redraw(false);
@@ -190,6 +190,8 @@ impl InstallerView {
                 self.focus = Some(target);
                 let choices = &mut self.choices;
                 match check {
+                    CheckId::StartMenu => choices.start_menu = !choices.start_menu,
+                    CheckId::Desktop => choices.desktop = !choices.desktop,
                     CheckId::StartWithWindows => choices.start_with_windows = !choices.start_with_windows,
                     CheckId::OpenNow => choices.open_now = !choices.open_now,
                     CheckId::RemoveSettings => {
@@ -206,6 +208,17 @@ impl InstallerView {
                 InstallerOutcome::redraw(true)
             }
             Target::TryAgainSpace => InstallerOutcome::action(InstallerAction::RecheckSpace),
+            Target::ChangeFolder => {
+                self.focus = Some(target);
+                let title = self.catalog.text(super::copy::PICKER_TITLE).to_owned();
+                InstallerOutcome::action(InstallerAction::ChangeFolder { title })
+            }
+            Target::DefaultFolder => {
+                // The button goes with the default folder: Change... takes
+                // the focus it held.
+                self.focus = Some(Target::ChangeFolder);
+                InstallerOutcome::action(InstallerAction::DefaultFolder)
+            }
             Target::Button(id) => self.press_button(id, via),
         }
     }
@@ -221,10 +234,7 @@ impl InstallerView {
     pub(super) fn hit_at(&self, point: LogicalPoint) -> Option<Target> {
         self.hits
             .iter()
-            .filter(|(bounds, target)| {
-                let in_body = matches!(target, Target::Check(_) | Target::Info | Target::TryAgainSpace);
-                contains(bounds, point) && (!in_body || contains(&self.body, point))
-            })
+            .filter(|(bounds, target)| contains(bounds, point) && (!target.in_body() || contains(&self.body, point)))
             .map(|(_, target)| *target)
             .next_back()
     }

@@ -231,8 +231,7 @@ impl InstallerView {
             Target::TryAgainSpace => 4.0,
             _ => 6.0,
         };
-        let in_body = matches!(focus, Target::Check(_) | Target::Info | Target::TryAgainSpace);
-        if in_body {
+        if focus.in_body() {
             let body = self.body;
             context.with_clip(body, |context| draw_focus_ring(context, palette, self.style, bounds, radius))
         } else {

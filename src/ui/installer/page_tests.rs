@@ -39,7 +39,8 @@ fn lines(spec: &PageSpec) -> Vec<(String, LineLook)> {
         .chain(&spec.failure)
         .filter_map(|part| match part {
             Part::Line { text, look, .. } => Some((text.clone(), *look)),
-            Part::Row { .. } => None,
+            Part::Where { text, .. } => Some((text.clone(), LineLook::Plain)),
+            Part::Row { .. } | Part::Check { .. } => None,
         })
         .collect()
 }
@@ -54,15 +55,15 @@ fn a_fresh_install_shows_where_it_goes_and_start_with_windows_follows_another_co
     facts.installed = None;
     facts.run_other = true;
     let model = setup(InstallerFlow::Install, InstallerPage::First, facts);
-    let page = spec(&model, Choices { start_with_windows: true, ..Choices::default() });
+    let page = spec(&model, Choices { start_menu: true, start_with_windows: true, ..Choices::default() });
     assert_eq!(page.heading, "Install Hexway 1.1.0");
     assert_eq!(page.leads.len(), 2);
     assert!(lines(&page)[0].0.starts_with(r"Installs in C:\Users\Me\AppData\Local\Programs\Hexway (8.7 MB)"));
-    let Some(Part::Row { check, on, help, .. }) = page.card.last() else {
-        panic!("the last part is Start with Windows: {:?}", page.card);
+    let Some(Part::Check { check, on, below, .. }) = page.card.get(page.card.len() - 2) else {
+        panic!("Start with Windows comes before the quiet line: {:?}", page.card);
     };
     assert_eq!((*check, *on), (CheckId::StartWithWindows, true));
-    assert_eq!(help.len(), 2, "the value is pointed at this install");
+    assert_eq!(below, &["Start with Windows will open the installed Hexway."], "the value is pointed at this install");
     assert_eq!(page.start, FooterStart::Language);
     assert_eq!(buttons(&page), [(ButtonId::Cancel, false, true, false), (ButtonId::Begin, true, false, false)]);
 }
@@ -73,10 +74,11 @@ fn a_setup_run_elevated_or_short_of_room_installs_nothing() {
     short.installed = None;
     short.space_short = true;
     let page = spec(&setup(InstallerFlow::Install, InstallerPage::First, short), Choices::default());
-    let Part::Line { refusal: Some(refusal), .. } = &page.card[0] else {
+    let Part::Where { notes, .. } = &page.card[0] else {
         panic!("the refusal sits under the where line");
     };
-    assert_eq!(refusal, r"Hexway needs 8.7 MB on C:\, and only 4.1 MB is free.");
+    assert_eq!(notes[0].text, r"Hexway needs 8.7 MB on C:\, and only 4.1 MB is free.");
+    assert!(notes[0].try_again);
     assert!(buttons(&page)[1].3, "Install waits");
     let mut elevated = facts();
     elevated.elevated = true;
@@ -100,13 +102,14 @@ fn an_update_over_a_busy_hexway_holding_the_taskbar_says_so_in_order() {
         [
             "The last install did not finish. Setup finishes it now.",
             "Installed now: 1.0.0.",
+            r"Installs in C:\Users\Me\AppData\Local\Programs\Hexway (8.7 MB).",
             "Your settings stay as they are.",
             "Hexway closes for a moment and opens again.",
             "The Windows taskbar shows for a moment, then Hexway takes its place again.",
             "Bluetooth turns back on first.",
         ]
     );
-    assert_eq!(lines(&page)[5].1, LineLook::Reason);
+    assert_eq!(lines(&page)[6].1, LineLook::Reason);
 }
 
 #[test]
@@ -123,7 +126,7 @@ fn repair_offers_close_and_an_older_setup_makes_close_the_primary() {
 }
 
 fn progress(failure: Option<RunFailure>, index: usize) -> InstallerPage {
-    let steps = vec![ProgressStep::Check, ProgressStep::Copy, ProgressStep::Close, ProgressStep::StartMenu, ProgressStep::Reopen];
+    let steps = vec![ProgressStep::Check, ProgressStep::Copy, ProgressStep::Close, ProgressStep::ShortcutsUpdate, ProgressStep::Reopen];
     InstallerPage::Progress(RunProgress { steps, index, fraction: 0.5, lock_from: 3, failure })
 }
 
@@ -187,7 +190,7 @@ fn the_uninstaller_keeps_settings_unless_asked_and_ends_honestly() {
     model.program = InstallerProgram::Uninstaller;
     let keep = spec(&model, Choices::default());
     let words: Vec<String> = lines(&keep).into_iter().map(|(text, _)| text).collect();
-    assert_eq!(words[0], "Removes Hexway, its Start menu entry and Start with Windows.");
+    assert_eq!(words[0], "Removes Hexway and Start with Windows.", "no shortcut names this install");
     assert!(words.contains(&"Your settings stay on this PC, so a later install finds them.".to_owned()));
     let remove = spec(&model, Choices { remove_settings: true, sheet: true, ..Choices::default() });
     assert!(!lines(&remove).iter().any(|(text, _)| text.starts_with("Your settings stay")));

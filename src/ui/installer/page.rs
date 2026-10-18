@@ -6,7 +6,7 @@
 
 // -- Crate Imports --
 use super::copy;
-use super::model::{Busy, InstallerFacts, InstallerModel, InstallerPage, InstallerProgram};
+use super::model::{Busy, InstallerFacts, InstallerFlow, InstallerModel, InstallerPage, InstallerProgram};
 use super::target::{ButtonId, CheckId};
 use crate::locale::Catalog;
 use crate::ui::controls::ButtonKind;
@@ -44,6 +44,33 @@ pub(in crate::ui) enum Part {
         info: bool,
         sheet: bool,
     },
+    /// Where Hexway goes, with Default folder and Change... at the line's
+    /// end when the folder can be chosen, and the refusals under it.
+    Where {
+        text: String,
+        default: bool,
+        change: bool,
+        disabled: bool,
+        notes: Vec<WhereNote>,
+    },
+    /// A 36 DIP line with a checkbox at its end: the label, an aside on its
+    /// line, and quiet lines under it that never move the box.
+    Check {
+        label: String,
+        aside: Option<String>,
+        below: Vec<String>,
+        check: CheckId,
+        on: bool,
+        disabled: bool,
+    },
+}
+
+/// A refusal under the folder line, with Try again when trying again can
+/// help.
+#[derive(Clone, Debug, PartialEq)]
+pub(in crate::ui) struct WhereNote {
+    pub(in crate::ui) text: String,
+    pub(in crate::ui) try_again: bool,
 }
 
 /// The progress bar and the lines under it.
@@ -92,10 +119,36 @@ pub(in crate::ui) struct PageSpec {
 /// The person's choices the page shows.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(in crate::ui) struct Choices {
+    pub(in crate::ui) start_menu: bool,
+    pub(in crate::ui) desktop: bool,
     pub(in crate::ui) start_with_windows: bool,
     pub(in crate::ui) open_now: bool,
     pub(in crate::ui) remove_settings: bool,
     pub(in crate::ui) sheet: bool,
+    /// The fresh install's shortcut boxes, kept while a pick shows another
+    /// flow.
+    pub(in crate::ui) fresh_links: Option<(bool, bool)>,
+}
+
+impl Choices {
+    /// The shortcut boxes as `model`'s flow starts them, coming from `from`:
+    /// a repair ticks each as recorded; a fresh install the Start menu entry
+    /// alone, or what the person ticked before a pick led to a repair.
+    pub(in crate::ui) fn follow_flow(&mut self, from: Option<InstallerFlow>, model: &InstallerModel) {
+        if from == Some(InstallerFlow::Install) && model.flow != InstallerFlow::Install {
+            self.fresh_links = Some((self.start_menu, self.desktop));
+        }
+        match model.flow {
+            InstallerFlow::Install => {
+                (self.start_menu, self.desktop) = self.fresh_links.take().unwrap_or((true, false));
+            }
+            InstallerFlow::Repair => {
+                self.start_menu = model.facts.start_menu_recorded;
+                self.desktop = model.facts.desktop_recorded;
+            }
+            InstallerFlow::Update | InstallerFlow::Older | InstallerFlow::Uninstall => {}
+        }
+    }
 }
 
 pub(in crate::ui) fn line(text: String, look: LineLook) -> Part {

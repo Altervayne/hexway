@@ -10,8 +10,8 @@ use std::path::PathBuf;
 
 // -- Crate Imports --
 use super::steps::{
-    DataFolder, ProgramNames, QuitAnswer, SettingsLeft, SignInStart, UninstallChoice, UninstallHands, UninstallStep,
-    UninstallStop, run_steps,
+    DataFolder, FolderEnd, LinkPlace, ProgramNames, QuitAnswer, SettingsLeft, SignInStart, UninstallChoice, UninstallHands,
+    UninstallStep, UninstallStop, run_steps,
 };
 use crate::app::takeover::Settled;
 
@@ -24,6 +24,7 @@ struct Recorder {
     sign_in: SignInStart,
     refuses: Vec<DataFolder>,
     fails_on: Option<&'static str>,
+    folder_end: FolderEnd,
 }
 
 impl Default for Recorder {
@@ -36,6 +37,7 @@ impl Default for Recorder {
             sign_in: SignInStart::Removed,
             refuses: Vec::new(),
             fails_on: None,
+            folder_end: FolderEnd::Gone,
         }
     }
 }
@@ -53,7 +55,7 @@ impl UninstallHands for Recorder {
         self.steps.push("read the record".to_owned());
         ProgramNames {
             files: vec!["hexway.exe".to_owned(), "hexway-setup.exe".to_owned()],
-            shortcuts: vec!["Hexway.lnk".to_owned()],
+            shortcuts: vec![(LinkPlace::StartMenu, "Hexway.lnk".to_owned()), (LinkPlace::Desktop, "Hexway.lnk".to_owned())],
             refused: vec![r"..\escape.exe".to_owned()],
         }
     }
@@ -88,8 +90,8 @@ impl UninstallHands for Recorder {
         self.did(format!("staged {}", names.join(" "))).map(|()| self.links.clone())
     }
 
-    fn remove_shortcut(&mut self, name: &str) -> Result<(), String> {
-        self.did(format!("shortcut {name}"))
+    fn remove_shortcut(&mut self, place: LinkPlace, name: &str) -> Result<(), String> {
+        self.did(format!("shortcut {place:?} {name}"))
     }
 
     fn recycle(&mut self, folder: DataFolder) -> Result<(), PathBuf> {
@@ -109,13 +111,13 @@ impl UninstallHands for Recorder {
         self.steps.push("move aside".to_owned());
     }
 
-    fn remove_install_folder(&mut self) -> Option<PathBuf> {
+    fn remove_install_folder(&mut self) -> FolderEnd {
         self.steps.push("folder".to_owned());
-        None
+        self.folder_end.clone()
     }
 }
 
-const KEPT_ORDER: [&str; 12] = [
+const KEPT_ORDER: [&str; 13] = [
     "read the record",
     "quit",
     "settle",
@@ -123,7 +125,8 @@ const KEPT_ORDER: [&str; 12] = [
     "sign-in",
     "file hexway-setup.exe",
     "staged hexway.exe hexway-setup.exe",
-    "shortcut Hexway.lnk",
+    "shortcut StartMenu Hexway.lnk",
+    "shortcut Desktop Hexway.lnk",
     "record",
     "apps entry",
     "move aside",
@@ -145,7 +148,7 @@ fn removing_the_settings_recycles_local_then_roaming_after_the_programs_and_befo
     let mut hands = Recorder::default();
     let report = run_steps(&mut hands, UninstallChoice::RemoveSettings);
     let mut expected: Vec<&str> = KEPT_ORDER.to_vec();
-    expected.splice(8..8, ["recycle Local", "recycle Roaming"]);
+    expected.splice(9..9, ["recycle Local", "recycle Roaming"]);
     assert_eq!(hands.steps, expected);
     assert_eq!(report.settings, SettingsLeft::Recycled);
 }
@@ -211,6 +214,17 @@ fn a_taskbar_without_a_record_to_read_or_already_given_back_goes_on() {
         assert_eq!(report.stopped, None, "{settled:?}");
         assert_eq!(report.taskbar, settled);
     }
+}
+
+#[test]
+fn a_folder_the_finisher_takes_reads_as_scheduled_and_one_that_stays_is_named() {
+    let mut finishing = Recorder { folder_end: FolderEnd::Scheduled, ..Recorder::default() };
+    let report = run_steps(&mut finishing, UninstallChoice::KeepSettings);
+    assert!(report.folder_scheduled && report.folder_left.is_none());
+    let folder = PathBuf::from(r"D:\Apps\Hexway");
+    let mut staying = Recorder { folder_end: FolderEnd::Stays(folder.clone()), ..Recorder::default() };
+    let report = run_steps(&mut staying, UninstallChoice::KeepSettings);
+    assert_eq!((report.folder_scheduled, report.folder_left), (false, Some(folder)));
 }
 
 #[test]

@@ -97,7 +97,7 @@ pub use error::Error;
 pub use com::{ComApartment, OleSession};
 pub use consent::{ConsentCapability, ConsentEntry, ConsentWatch, read_consent};
 pub use crate::config::expand_environment_variables;
-pub use file_dialog::{PickKind, PickerWords, pick_path, pick_picture};
+pub use file_dialog::{PickKind, PickerWords, pick_path, pick_path_in, pick_picture};
 pub use file_move::{MoveRefused, rename_keeping_others};
 pub use folder_watch::{FolderWatcher, WatchPurpose, WatchedChanges};
 #[cfg(test)]
@@ -135,7 +135,7 @@ pub use own_icon::{OwnIcon, icon_sides, own_icon_pixels};
 pub use network::{
     Connectivity, LinkKind, NetworkList, NetworkReading, RadioAnswer, RadioKind, RadioReading, RadioState, Radios,
 };
-pub use path_probe::{PathPresence, probe_path};
+pub use path_probe::{DriveKind, PathPresence, drive_kind, probe_path};
 #[cfg(test)]
 pub use power_status::BatteryReading;
 pub use power_status::{PowerMode, PowerNotifications, PowerReading, power_mode, read_power_status};
@@ -143,9 +143,12 @@ pub use picture_rules::{PictureFit, PictureRefusal};
 pub use presentation::presenting_now;
 pub use region_calendar::regional_format;
 pub use install::{
-    APPS_ENTRY_KEY, AppsEntrySnapshot, Recycling, SetupLock, StartRefused, data_folders, free_space, install_folder,
-    program_version, recycle_folder, remove_apps_entry, restore_apps_entry, runs_elevated, snapshot_apps_entry,
-    start_menu_programs_folder, start_program, write_apps_entry, write_shortcut,
+    APPS_ENTRY_KEY, AppsEntrySnapshot, KnownPlace, Recycling, SetupLock, StartRefused, apps_entry_location,
+    apps_entry_uninstall_command,
+    create_private_folder, data_folders, is_private_folder, default_install_folder, desktop_folder, free_space,
+    installed_program_locations, known_place, program_version, recycle_folder, remove_apps_entry,
+    restore_apps_entry, runs_elevated, shortcut_target, snapshot_apps_entry, start_menu_programs_folder,
+    start_program, start_program_with, wait_for_process_end, write_apps_entry, write_shortcut,
 };
 pub use installer_window::{InstallerWindow, bring_installer_forward, create_installer_window};
 pub use quit_for_setup::{running_hexways, wait_for_exit};

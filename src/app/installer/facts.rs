@@ -1,19 +1,22 @@
-//! What Setup finds before its first page: what is installed (the program's
-//! own version resource first, the record's when there is no program),
-//! whether an install was left half done, the running Hexways (where they
-//! run from, whether one holds the taskbar, what it is busy with), Start
-//! with Windows, the room on the drive, whether settings from before are
-//! there, and whether Setup runs elevated. Read quickly, on the UI thread,
-//! once, the running Hexways again when the run begins; nothing here
-//! changes anything.
+//! What Setup finds before its first page: what is installed in the folder
+//! (the program's own version resource first, the record's when there is no
+//! program), the shortcuts the record lists, whether an install was left
+//! half done, the running Hexways (where they run from, whether one holds
+//! the taskbar, what it is busy with), Start with Windows, the room on the
+//! drive, whether settings from before are there, and whether Setup runs
+//! elevated. Read quickly, on the UI thread, again for each folder the
+//! person picks, the running Hexways again when the run begins; nothing
+//! here changes anything.
 
 // -- Std Imports --
 use std::path::{Path, PathBuf};
 
 // -- Crate Imports --
+use super::folder_rules::FolderPlaces;
 use super::payload::{PayloadProgram, download_page};
 use super::versions::{dotted, flow_over};
 use crate::app::busy_marks::BusyMarks;
+use crate::app::install_folder::{resolved_plan, same_path_text};
 use crate::config::{
     HEXWAY_PROGRAM, INSTALL_RECORD_FILE_NAME, InstallRecord, InstallRecordRead, VersionChange,
     default_settings_paths, load_install_record,
@@ -34,6 +37,10 @@ pub(super) struct SetupFacts {
     pub(super) flow: InstallerFlow,
     pub(super) version_change: Option<VersionChange>,
     pub(super) folder: PathBuf,
+    /// Setup's own default folder, and the places a folder is checked
+    /// against, found once.
+    pub(super) default_folder: PathBuf,
+    pub(super) places: FolderPlaces,
     /// The record as read, when there is one.
     pub(super) record: Option<InstallRecord>,
     /// The programs of the Hexways running now, to open again when a run
@@ -44,8 +51,26 @@ pub(super) struct SetupFacts {
     pub(super) settings_found: bool,
 }
 
+/// Where an install may go: the default folder and the places a folder is
+/// checked against.
+#[derive(Clone, Debug)]
+pub(super) struct SetupPlaces {
+    pub(super) default_folder: PathBuf,
+    pub(super) places: FolderPlaces,
+}
+
+impl SetupPlaces {
+    /// The default folder as the file system resolves it, so the record, the
+    /// Installed apps entry and the shortcuts name the place the trust rule
+    /// later finds, even with the profile behind a link.
+    pub(super) fn new(default_folder: &Path, places: FolderPlaces) -> SetupPlaces {
+        let default_folder = resolved_plan(default_folder).unwrap_or_else(|| default_folder.to_path_buf());
+        SetupPlaces { default_folder, places }
+    }
+}
+
 /// Find what Setup needs, for `payload` going into `folder`.
-pub(super) fn gather(payload: &PayloadProgram, folder: PathBuf) -> SetupFacts {
+pub(super) fn gather(payload: &PayloadProgram, folder: PathBuf, setting: &SetupPlaces) -> SetupFacts {
     let program = folder.join(HEXWAY_PROGRAM);
     let record = match load_install_record(&folder.join(INSTALL_RECORD_FILE_NAME)) {
         InstallRecordRead::Here { record, .. } => Some(record),
@@ -60,10 +85,14 @@ pub(super) fn gather(payload: &PayloadProgram, folder: PathBuf) -> SetupFacts {
     let run_value = read_run_value(SIGN_IN_RUN).ok().flatten();
     let run_other = run_value.as_deref().is_some_and(|command| !starts_program(command, &program));
     let settings_found = default_settings_paths().is_some_and(|paths| paths.settings_file.exists());
+    let hexway = record.as_ref().and_then(|record| record.programs.iter().find(|program| program.token == "hexway"));
     let shown = InstallerFacts {
         version: payload.version.to_owned(),
         installed,
         folder: folder.display().to_string(),
+        folder_default: same_path_text(&folder, &setting.default_folder),
+        start_menu_recorded: hexway.is_some_and(|program| program.shortcut.is_some()),
+        desktop_recorded: hexway.is_some_and(|program| program.desktop.is_some()),
         size: payload.bytes.len() as u64,
         drive: drive_of(&folder),
         elevated: runs_elevated(),
@@ -77,6 +106,8 @@ pub(super) fn gather(payload: &PayloadProgram, folder: PathBuf) -> SetupFacts {
         flow,
         version_change,
         folder,
+        default_folder: setting.default_folder.clone(),
+        places: setting.places.clone(),
         record,
         running_programs: Vec::new(),
         run_value,
@@ -111,12 +142,14 @@ pub(super) fn read_running(facts: &mut SetupFacts) {
 
 /// What a Setup that carries nothing whole shows: only that, and where to
 /// download it again.
-pub(super) fn damaged(folder: PathBuf) -> SetupFacts {
+pub(super) fn damaged(setting: &SetupPlaces) -> SetupFacts {
     SetupFacts {
         shown: InstallerFacts { download_page: download_page().is_some(), ..InstallerFacts::default() },
         flow: InstallerFlow::Install,
         version_change: None,
-        folder,
+        folder: setting.default_folder.clone(),
+        default_folder: setting.default_folder.clone(),
+        places: setting.places.clone(),
         record: None,
         running_programs: Vec::new(),
         run_value: None,
@@ -155,8 +188,29 @@ fn drive_of(folder: &Path) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{drive_of, same_folder};
+    use super::{SetupPlaces, drive_of, same_folder};
+    use crate::app::install_folder::{resolved_folder, trusted_record_against};
+    use crate::app::installer::folder_rules::FolderPlaces;
+    use crate::app::uninstall::scratch_harness::ScratchFolder;
     use std::path::Path;
+
+    #[test]
+    fn a_default_folder_behind_a_link_is_named_where_it_really_is_and_trusted_there() {
+        let scratch = ScratchFolder::new("facts_default");
+        let real = scratch.path.join("Real");
+        std::fs::create_dir_all(real.join("Programs")).expect("scratch");
+        let linked = scratch.path.join("Profile");
+        scratch.junction(&linked, &real);
+        let written = linked.join("Programs").join("Hexway");
+        let setting = SetupPlaces::new(&written, FolderPlaces::default());
+        let resolved = resolved_folder(&real).expect("real").join("Programs").join("Hexway");
+        assert_eq!(setting.default_folder, resolved, "the record and the Apps entry name this");
+        std::fs::create_dir_all(&resolved).expect("installed");
+        let record = format!("[install]\r\nfolder = {}\r\nversion = 1.0.0\r\n", setting.default_folder.display());
+        std::fs::write(resolved.join("install.ini"), record).expect("record");
+        assert!(trusted_record_against(&written, Some(&written)).is_some(), "found through the link");
+        assert!(trusted_record_against(&resolved, Some(&written)).is_some(), "and where it really is");
+    }
 
     #[test]
     fn the_drive_is_named_as_the_page_writes_it() {

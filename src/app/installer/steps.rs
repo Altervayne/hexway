@@ -1,42 +1,25 @@
 //! The install's order, apart from Windows and the disk, over hands a test
-//! can fake. The new program is staged while Hexway still runs; only then is
-//! Hexway asked to quit, and a Hexway that will not quit leaves everything as
-//! it was until the person chooses. The settings are pinned before a version
-//! change, and a pin that fails stops the install. The swap is the commit
-//! point: before it, a stop puts everything back and opens the old Hexway
-//! again; after it, nothing stops the run, and a failure puts the old program
-//! and the Installed apps entry back. The Start menu entry, the record and the
-//! entry follow, the entry last, then Start with Windows and the new Hexway
-//! when one ran. A stop asked during the copy is answered before any Hexway
-//! quits, and a Hexway started since the first page quits too.
+//! can fake. The folder is checked again, made and probed before anything
+//! is written in it; a folder that fails goes back to the first page with
+//! its reason. The new program is staged while Hexway still runs; only then
+//! is Hexway asked to quit, and a Hexway that will not quit leaves
+//! everything as it was until the person chooses. The settings are pinned
+//! before a version change, and a pin that fails stops the install. The swap
+//! is the commit point: before it, a stop puts everything back and opens
+//! the old Hexway again; after it, nothing stops the run, and a failure puts
+//! the old program and the Installed apps entry back. The shortcuts, the
+//! record and the entry follow, the entry last, then Start with Windows and
+//! the new Hexway when one ran; a shortcut that cannot be written never
+//! undoes the install, and the end says which one is missing. A stop asked
+//! during the copy is answered before any Hexway quits, and a Hexway started
+//! since the first page quits too. A run that does not finish takes away the
+//! folder it made.
 
 // -- Crate Imports --
+pub(super) use super::job::{InstallJob, LinksWritten};
 use super::sign_in::SignIn;
 use crate::config::VersionChange;
-use crate::ui::{FinishCase, FinishProblem, InstallerFlow, ProgressStep, RunFailure};
-
-/// One run of Setup, as the first page and the facts decide it.
-#[derive(Clone, Debug, PartialEq)]
-pub(super) struct InstallJob {
-    pub(super) flow: InstallerFlow,
-    /// A Hexway runs now: it quits for the swap and opens again after.
-    pub(super) running: bool,
-    pub(super) version_change: Option<VersionChange>,
-    pub(super) sign_in: SignIn,
-    /// A fresh install found settings from before.
-    pub(super) settings_found: bool,
-}
-
-impl InstallJob {
-    /// The steps the progress line names, in order.
-    pub(super) fn steps(&self) -> Vec<ProgressStep> {
-        if self.running {
-            vec![ProgressStep::Check, ProgressStep::Copy, ProgressStep::Close, ProgressStep::StartMenu, ProgressStep::Reopen]
-        } else {
-            vec![ProgressStep::Check, ProgressStep::Copy, ProgressStep::StartMenu]
-        }
-    }
-}
+use crate::ui::{FinishCase, FinishProblem, FolderRefusal, ProgressStep, RunFailure};
 
 /// What the person answered a failure.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -58,6 +41,8 @@ pub(super) enum RunEnd {
     Stopped,
     /// A failure Try again cannot help; everything was put back.
     Failed(RunFailure),
+    /// The folder cannot hold Hexway; nothing was written in it.
+    Refused(FolderRefusal),
 }
 
 /// What asking the running Hexways to quit came to.
@@ -96,6 +81,10 @@ pub(super) trait SetupHands {
     fn wait_while_asked(&mut self);
     /// Show `failure` and wait for the person's answer.
     fn ask(&mut self, failure: RunFailure) -> Answer;
+    /// Check the folder again, make it when it is not there, and probe it.
+    fn prepare_folder(&mut self) -> Result<(), FolderRefusal>;
+    /// Take away the folder the run made, when it is empty.
+    fn unprepare_folder(&mut self);
     /// Finish or clear what a run that died left.
     fn repair_leftovers(&mut self);
     fn has_room(&self) -> bool;
@@ -117,8 +106,11 @@ pub(super) trait SetupHands {
     fn restore_record(&mut self);
     fn swap(&mut self) -> Result<(), SwapFailure>;
     fn unswap(&mut self);
-    fn write_shortcut(&mut self) -> Result<(), String>;
-    fn unwrite_shortcut(&mut self);
+    /// Write, keep or take away the shortcuts as the job plans; never fails
+    /// the run.
+    fn write_shortcuts(&mut self) -> LinksWritten;
+    /// Take away the shortcuts the run made where there were none.
+    fn unwrite_shortcuts(&mut self);
     /// Write the record exact: the install is done.
     fn finish_record(&mut self) -> Result<(), String>;
     fn write_apps_entry(&mut self) -> Result<(), String>;
@@ -141,6 +133,9 @@ enum Attempt {
 pub(super) fn run_install(hands: &mut impl SetupHands, job: &InstallJob) -> RunEnd {
     loop {
         if let Attempt::Done(end) = attempt(hands, job) {
+            if !matches!(end, RunEnd::Finished(_)) {
+                hands.unprepare_folder();
+            }
             return end;
         }
     }
@@ -148,6 +143,9 @@ pub(super) fn run_install(hands: &mut impl SetupHands, job: &InstallJob) -> RunE
 
 fn attempt(hands: &mut impl SetupHands, job: &InstallJob) -> Attempt {
     hands.report(ProgressStep::Check);
+    if let Err(refusal) = hands.prepare_folder() {
+        return Attempt::Done(RunEnd::Refused(refusal));
+    }
     hands.repair_leftovers();
     if !hands.has_room() {
         return Attempt::Done(RunEnd::Failed(RunFailure::DiskFull));
@@ -190,7 +188,7 @@ fn attempt(hands: &mut impl SetupHands, job: &InstallJob) -> Attempt {
         undo_before_swap(hands, running, false);
         return Attempt::Done(RunEnd::Cancelled);
     }
-    hands.report(ProgressStep::StartMenu);
+    hands.report(job.commit);
     if hands.mark_installing().is_err() {
         undo_before_swap(hands, running, false);
         return Attempt::Done(RunEnd::Failed(RunFailure::Other));
@@ -203,20 +201,25 @@ fn attempt(hands: &mut impl SetupHands, job: &InstallJob) -> Attempt {
         };
     }
     // Past the commit point: a failure puts the old program and the old
-    // Installed apps entry back.
-    let written = hands
-        .write_shortcut()
-        .and_then(|()| hands.finish_record())
-        .and_then(|()| hands.write_apps_entry());
+    // Installed apps entry back. A shortcut is no part of that: one that
+    // cannot be written is said at the end, the install stands.
+    let links = hands.write_shortcuts();
+    let written = hands.finish_record().and_then(|()| hands.write_apps_entry());
     if written.is_err() {
         hands.unwrite_apps_entry();
-        hands.unwrite_shortcut();
+        hands.unwrite_shortcuts();
         hands.unswap();
         undo_before_swap(hands, running, true);
         return Attempt::Done(RunEnd::Failed(RunFailure::Other));
     }
     hands.set_sign_in(job.sign_in);
-    let mut case = FinishCase { ended, settings_found: job.settings_found, ..FinishCase::default() };
+    let mut case = FinishCase {
+        ended,
+        settings_found: job.settings_found,
+        missing: links.missing,
+        no_start_entry: !links.start_entry,
+        ..FinishCase::default()
+    };
     if running {
         if job.running {
             hands.report(ProgressStep::Reopen);

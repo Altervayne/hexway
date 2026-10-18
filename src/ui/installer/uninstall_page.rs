@@ -17,8 +17,14 @@ use crate::ui::controls::ButtonKind;
 /// The uninstaller's first page.
 pub(in crate::ui) fn uninstall_page(facts: &InstallerFacts, choices: Choices, catalog: &Catalog) -> PageSpec {
     let text = |key| catalog.text(key).to_owned();
-    // Start with Windows is named only when its value names this install.
-    let removes = if facts.sign_in_this { copy::REMOVES } else { copy::REMOVES_SHORT };
+    // The shortcuts are named when one still names this install, Start with
+    // Windows when its value does.
+    let removes = match (facts.shortcuts_there, facts.sign_in_this) {
+        (true, true) => copy::REMOVES,
+        (true, false) => copy::REMOVES_SHORT,
+        (false, true) => copy::REMOVES_SIGN_IN,
+        (false, false) => copy::REMOVES_PROGRAM,
+    };
     let mut card = vec![line(text(removes), LineLook::Plain)];
     if facts.holding {
         card.push(line(text(copy::TASKBAR_COMES_BACK), LineLook::Plain));

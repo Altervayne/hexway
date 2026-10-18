@@ -31,6 +31,56 @@ pub enum Busy {
     Bluetooth,
 }
 
+/// Why a folder cannot hold Hexway, the first reason that applies.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FolderRefusal {
+    Network,
+    /// A removable, optical or missing drive, or one Windows does not count
+    /// as fixed.
+    Removable,
+    /// The drive cannot keep a second name of a file, which an update needs.
+    HardLinks,
+    /// Program Files or Windows.
+    Administrator,
+    /// A folder every account shares.
+    Shared,
+    /// An empty folder outside the person's profile that Setup did not
+    /// make: its access list may let other accounts in.
+    MadeElsewhere,
+    /// A name the record cannot keep, or a link could read as a variable.
+    BadName,
+    /// A folder whose place cannot be read.
+    CannotReach,
+    /// Hexway's own data folders.
+    Settings,
+    /// The roaming application data, which follows the account.
+    Roams,
+    /// Where programs running at low integrity write.
+    LowRights,
+    Temp,
+    OneDrive,
+    /// The profile itself, or its desktop, documents or downloads.
+    OwnFiles,
+    OtherProgram,
+    /// Another account's profile.
+    OtherAccount,
+    NotWritable,
+    /// The folder Hexway would go in holds files already.
+    NotEmpty,
+    Link,
+    TooLong,
+}
+
+/// A refusal under the line that says where Hexway goes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FolderRefused {
+    pub refusal: FolderRefusal,
+    /// The folder Hexway would have gone in, in full.
+    pub folder: String,
+    /// The refused folder is the one shown: Install waits for another.
+    pub shown: bool,
+}
+
 /// What the pages say, found before the first one shows.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct InstallerFacts {
@@ -40,6 +90,18 @@ pub struct InstallerFacts {
     pub installed: Option<String>,
     /// The install folder, in full.
     pub folder: String,
+    /// The folder shown is Setup's own default.
+    pub folder_default: bool,
+    /// Why the last folder picked, or the one shown, cannot hold Hexway.
+    pub refused: Option<FolderRefused>,
+    /// The install's record lists a Start menu entry, and a desktop
+    /// shortcut: what a repair offers ticked.
+    pub start_menu_recorded: bool,
+    pub desktop_recorded: bool,
+    /// One of Hexway's shortcuts is there, for the uninstaller's first line.
+    pub shortcuts_there: bool,
+    /// The folder Hexway is installed in, when its drive cannot be reached.
+    pub unreachable: Option<String>,
     /// What the installed program takes, in bytes.
     pub size: u64,
     /// The drive the folder is on: `C:\`.
@@ -77,11 +139,22 @@ pub enum ProgressStep {
     Check,
     Copy,
     Close,
-    StartMenu,
+    /// From here the run can no longer stop: the files swap, then the
+    /// shortcuts are added, updated, or none.
+    Shortcuts,
+    ShortcutsUpdate,
+    Placing,
     Reopen,
     TaskbarBack,
     Remove,
     Recycle,
+}
+
+impl ProgressStep {
+    /// Whether the run can no longer stop from this step.
+    pub fn commits(self) -> bool {
+        matches!(self, ProgressStep::Shortcuts | ProgressStep::ShortcutsUpdate | ProgressStep::Placing)
+    }
 }
 
 /// Why a run stopped and waits on the person.
@@ -127,6 +200,22 @@ pub enum FinishProblem {
     Breakaway,
 }
 
+/// Why a shortcut a run meant to write is missing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LinkMissing {
+    /// Windows denied the write, as Controlled folder access does.
+    Blocked,
+    /// Another failure, or Windows named no folder for it.
+    Failed,
+}
+
+/// The shortcuts a run meant to write and could not.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct LinksMissing {
+    pub start_menu: Option<LinkMissing>,
+    pub desktop: Option<LinkMissing>,
+}
+
 /// How a Setup run ended.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct FinishCase {
@@ -137,6 +226,10 @@ pub struct FinishCase {
     /// A fresh install found settings from before.
     pub settings_found: bool,
     pub problem: Option<FinishProblem>,
+    pub missing: LinksMissing,
+    /// Hexway has no Start menu entry: a start Setup could not make points
+    /// to its folder instead.
+    pub no_start_entry: bool,
 }
 
 /// Where the person's settings are after an uninstall.

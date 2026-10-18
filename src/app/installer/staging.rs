@@ -60,8 +60,9 @@ impl Staging {
         stopped: &dyn Fn() -> bool,
     ) -> Result<(), StageFailure> {
         let incoming = self.incoming();
-        std::fs::create_dir_all(&self.folder).map_err(stage_failure)?;
-        if std::fs::symlink_metadata(&incoming).is_ok_and(|metadata| is_link(&metadata)) {
+        // The run made and checked the folder already; it is never made here,
+        // nor its parents.
+        if !self.folder.is_dir() || std::fs::symlink_metadata(&incoming).is_ok_and(|metadata| is_link(&metadata)) {
             return Err(StageFailure::Other);
         }
         std::fs::create_dir_all(&incoming).map_err(stage_failure)?;
@@ -211,6 +212,7 @@ mod tests {
     fn scratch(name: &str) -> std::path::PathBuf {
         let folder = std::env::temp_dir().join(format!("hexway-staging-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).expect("scratch");
         folder
     }
 
@@ -272,6 +274,10 @@ mod tests {
         staging.unswap(false);
         assert!(!folder.join("hexway.exe").exists());
         staging.unstage();
+        let missing = folder.join("Missing").join("Hexway");
+        let nowhere = Staging::new(missing.clone()).stage(b"new", &sha256_hex(b"new"), &mut |_| {}, &|| false);
+        assert_eq!(nowhere, Err(StageFailure::Other), "a folder the run did not make is never made here");
+        assert!(!folder.join("Missing").exists());
         let _ = std::fs::remove_dir_all(&folder);
     }
 }

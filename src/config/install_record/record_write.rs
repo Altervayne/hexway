@@ -9,9 +9,9 @@ use std::path::Path;
 
 // -- Crate Imports --
 use super::{
-    InstallRecord, KEY_FILES, KEY_INSTALLED_AT, KEY_INSTALLING, KEY_LANGUAGE, KEY_SCHEMA, KEY_SETTINGS_SCHEMA,
-    KEY_SHA256, KEY_SHORTCUT, KEY_UPDATED_AT, KEY_VERSION, PROGRAM_PREFIX, SECTION_INSTALL, is_bare_file_name,
-    is_bare_shortcut_name, is_program_token,
+    InstallRecord, KEY_DESKTOP, KEY_FILES, KEY_FOLDER, KEY_INSTALLED_AT, KEY_INSTALLING, KEY_LANGUAGE, KEY_SCHEMA,
+    KEY_SETTINGS_SCHEMA, KEY_SHA256, KEY_SHORTCUT, KEY_UPDATED_AT, KEY_VERSION, PROGRAM_PREFIX, SECTION_INSTALL,
+    is_bare_file_name, is_bare_shortcut_name, is_program_token,
 };
 use crate::config::settings::{
     SaveOutcome, SettingsPaths, StoreOperation, read_settings_bytes, save_without_save_points,
@@ -46,6 +46,7 @@ pub fn save_install_record(path: &Path, record: &InstallRecord) -> Result<(), St
 fn record_operations(record: &InstallRecord) -> Result<Vec<StoreOperation>, String> {
     let mut operations = vec![
         set(SECTION_INSTALL, KEY_SCHEMA, record.schema.to_string()),
+        optional(SECTION_INSTALL, KEY_FOLDER, record.folder.as_ref()),
         set(SECTION_INSTALL, KEY_VERSION, record.version.clone()),
         instant(KEY_INSTALLED_AT, record.installed_at),
         instant(KEY_UPDATED_AT, record.updated_at),
@@ -53,10 +54,7 @@ fn record_operations(record: &InstallRecord) -> Result<Vec<StoreOperation>, Stri
             Some(version) => set(SECTION_INSTALL, KEY_INSTALLING, version.clone()),
             None => remove(SECTION_INSTALL, KEY_INSTALLING),
         },
-        match &record.language {
-            Some(tag) => set(SECTION_INSTALL, KEY_LANGUAGE, tag.clone()),
-            None => remove(SECTION_INSTALL, KEY_LANGUAGE),
-        },
+        optional(SECTION_INSTALL, KEY_LANGUAGE, record.language.as_ref()),
     ];
     for program in &record.programs {
         if !is_program_token(&program.token) {
@@ -65,7 +63,8 @@ fn record_operations(record: &InstallRecord) -> Result<Vec<StoreOperation>, Stri
         if let Some(name) = program.files.iter().find(|name| !is_bare_file_name(name)) {
             return Err(format!("{name} is not a bare file name"));
         }
-        if let Some(name) = program.shortcut.as_ref().filter(|name| !is_bare_shortcut_name(name)) {
+        let links = [&program.shortcut, &program.desktop];
+        if let Some(name) = links.into_iter().flatten().find(|name| !is_bare_shortcut_name(name)) {
             return Err(format!("{name} is not a bare shortcut name"));
         }
         let section = format!("{PROGRAM_PREFIX}{}", program.token);
@@ -73,10 +72,8 @@ fn record_operations(record: &InstallRecord) -> Result<Vec<StoreOperation>, Stri
             set(&section, KEY_VERSION, program.version.clone()),
             set(&section, KEY_SETTINGS_SCHEMA, program.settings_schema.to_string()),
             set(&section, KEY_FILES, program.files.join(", ")),
-            match &program.shortcut {
-                Some(name) => set(&section, KEY_SHORTCUT, name.clone()),
-                None => remove(&section, KEY_SHORTCUT),
-            },
+            optional(&section, KEY_SHORTCUT, program.shortcut.as_ref()),
+            optional(&section, KEY_DESKTOP, program.desktop.as_ref()),
             set(&section, KEY_SHA256, program.sha256.clone()),
         ]);
     }
@@ -94,6 +91,14 @@ fn instant(key: &str, instant: Option<i64>) -> StoreOperation {
     match instant.and_then(format_instant) {
         Some(text) => set(SECTION_INSTALL, key, text),
         None => remove(SECTION_INSTALL, key),
+    }
+}
+
+/// `key` set to `value`, or removed when there is none.
+fn optional(section: &str, key: &str, value: Option<&String>) -> StoreOperation {
+    match value {
+        Some(value) => set(section, key, value.clone()),
+        None => remove(section, key),
     }
 }
 

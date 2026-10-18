@@ -13,8 +13,9 @@ use super::InstallerView;
 use super::confirm::{ConfirmId, confirm_words};
 use super::footer::language_choices;
 use super::model::{
-    Busy, FinishCase, FinishProblem, InstallerFacts, InstallerFlow, InstallerModel, InstallerPage, InstallerProgram,
-    LeftBehind, NotOpened, ProgressStep, RunFailure, RunProgress, SettingsEnd, TaskbarEnd,
+    Busy, FinishCase, FinishProblem, FolderRefusal, FolderRefused, InstallerFacts, InstallerFlow, InstallerModel,
+    InstallerPage, InstallerProgram, LeftBehind, LinkMissing, LinksMissing, NotOpened, ProgressStep, RunFailure, RunProgress,
+    SettingsEnd, TaskbarEnd,
 };
 use super::page::{Choices, FooterStart, page_spec};
 use crate::config::BarStyle;
@@ -34,6 +35,30 @@ fn shipped() -> Vec<(&'static Catalog, f32)> {
         .map(|tag| (Catalog::bundled(tag).expect("bundled"), if tag == "en" { TRANSLATION_ROOM } else { 1.0 }))
         .collect()
 }
+
+/// Every reason a folder is refused.
+const FOLDER_REFUSALS: [FolderRefusal; 20] = [
+    FolderRefusal::Network,
+    FolderRefusal::Removable,
+    FolderRefusal::HardLinks,
+    FolderRefusal::Administrator,
+    FolderRefusal::Shared,
+    FolderRefusal::MadeElsewhere,
+    FolderRefusal::BadName,
+    FolderRefusal::CannotReach,
+    FolderRefusal::Settings,
+    FolderRefusal::Roams,
+    FolderRefusal::LowRights,
+    FolderRefusal::Temp,
+    FolderRefusal::OneDrive,
+    FolderRefusal::OwnFiles,
+    FolderRefusal::OtherProgram,
+    FolderRefusal::OtherAccount,
+    FolderRefusal::NotWritable,
+    FolderRefusal::NotEmpty,
+    FolderRefusal::Link,
+    FolderRefusal::TooLong,
+];
 
 /// A model of every page and case the window shows.
 fn every_model() -> Vec<InstallerModel> {
@@ -56,9 +81,12 @@ fn every_model() -> Vec<InstallerModel> {
         download_page: true,
         ..InstallerFacts::default()
     };
-    let steps = vec![ProgressStep::Check, ProgressStep::Copy, ProgressStep::Close, ProgressStep::StartMenu, ProgressStep::Reopen];
+    let steps = vec![ProgressStep::Check, ProgressStep::Copy, ProgressStep::Close, ProgressStep::ShortcutsUpdate, ProgressStep::Reopen];
     let progress = |index, failure| InstallerPage::Progress(RunProgress { steps: steps.clone(), index, fraction: 0.4, lock_from: 3, failure });
     let mut pages = vec![InstallerPage::Damaged, InstallerPage::First, progress(1, None), progress(3, None)];
+    let mut placing = steps.clone();
+    placing[3] = ProgressStep::Placing;
+    pages.push(InstallerPage::Progress(RunProgress { steps: placing, index: 3, fraction: 0.4, lock_from: 3, failure: None }));
     for failure in [RunFailure::NotQuitting, RunFailure::InUse, RunFailure::SavePoint, RunFailure::DiskFull, RunFailure::Other] {
         pages.push(progress(2, Some(failure)));
     }
@@ -68,15 +96,23 @@ fn every_model() -> Vec<InstallerModel> {
         Some(FinishProblem::NotOpened(NotOpened::Blocked)),
         Some(FinishProblem::NotOpened(NotOpened::Removed)),
     ];
+    let missing = LinksMissing { start_menu: Some(LinkMissing::Blocked), desktop: Some(LinkMissing::Failed) };
     for problem in problems {
         pages.push(InstallerPage::Finish(FinishCase { problem, ..FinishCase::default() }));
-        pages.push(InstallerPage::Finish(FinishCase { reopened: true, ended: true, problem, settings_found: false }));
+        pages.push(InstallerPage::Finish(FinishCase { reopened: true, ended: true, problem, missing, ..FinishCase::default() }));
+        pages.push(InstallerPage::Finish(FinishCase { problem, missing, no_start_entry: true, ..FinishCase::default() }));
     }
     let mut models = Vec::new();
+    let refused = |refusal| FolderRefused { refusal, folder: facts.folder.clone(), shown: false };
+    let mut every_facts = vec![facts.clone(), InstallerFacts { unreachable: Some(facts.folder.clone()), ..facts.clone() }];
+    every_facts.extend(FOLDER_REFUSALS.map(|refusal| InstallerFacts { refused: Some(refused(refusal)), ..facts.clone() }));
     for flow in [InstallerFlow::Install, InstallerFlow::Update, InstallerFlow::Repair, InstallerFlow::Older] {
         for page in &pages {
             models.push(InstallerModel { program: InstallerProgram::Setup, flow, page: page.clone(), facts: facts.clone() });
         }
+    }
+    for facts in every_facts {
+        models.push(InstallerModel { program: InstallerProgram::Setup, flow: InstallerFlow::Install, page: InstallerPage::First, facts });
     }
     let uninstaller = |page| InstallerModel {
         program: InstallerProgram::Uninstaller,
@@ -99,6 +135,19 @@ fn every_model() -> Vec<InstallerModel> {
     models
 }
 
+/// The boxes that show the most: every quiet line under the last option.
+fn every_choice() -> Choices {
+    Choices {
+        start_menu: false,
+        desktop: false,
+        start_with_windows: true,
+        open_now: true,
+        remove_settings: true,
+        sheet: true,
+        fresh_links: None,
+    }
+}
+
 #[test]
 fn every_footer_and_every_confirm_fits_its_band() {
     let device = RenderDevice::new().expect("a render device");
@@ -109,7 +158,7 @@ fn every_footer_and_every_confirm_fits_its_band() {
         (measure(label, style) + 24.0).ceil()
     };
     let switch: f32 = language_choices().iter().map(|(_, name)| measure(name, TextStyle::Body).ceil() + 24.0).sum::<f32>() + 6.0;
-    let choices = Choices { start_with_windows: true, open_now: true, remove_settings: true, sheet: true };
+    let choices = every_choice();
     for (catalog, growth) in shipped() {
         for model in every_model() {
             let spec = page_spec(&model, choices, catalog);
@@ -143,7 +192,7 @@ fn every_page_draws_in_both_styles_and_on_a_short_screen() {
             for (style, height) in [(BarStyle::Premium, 440.0), (BarStyle::Console, 416.0)] {
                 let mut view = InstallerView::new(model.clone(), catalog, style, Duration::from_millis(500));
                 view.set_size(LogicalSize { width: 600.0, height });
-                view.choices = Choices { start_with_windows: true, open_now: true, remove_settings: true, sheet: true };
+                view.choices = every_choice();
                 device
                     .draw_pixels(600, 96, |context| view.draw(context, &Palette::CORRIDOR))
                     .unwrap_or_else(|error| panic!("{} {:?} {style:?}: {error}", catalog.tag(), model.page));

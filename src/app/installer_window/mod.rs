@@ -7,12 +7,14 @@
 //! nothing. The loop ends when the driver says the window closes.
 
 // Submodules.
+mod folder_picker;
 mod open_outside;
 mod placement;
 
 pub(in crate::app) use open_outside::open_outside;
 
 // -- Std Imports --
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 // -- Crate Imports --
@@ -28,9 +30,10 @@ use crate::platform::{
     WorkerPoster, create_installer_window, double_click_time, request_exit, run_message_loop,
 };
 use crate::render::theme::Palette;
-use crate::render::{DpiScale, LogicalRect, LogicalSize, RenderDevice, SurfaceOpacity, WindowSurface};
+use crate::render::{DpiScale, LogicalRect, RenderDevice, SurfaceOpacity, WindowSurface};
 use crate::ui::{InstallerAction, InstallerModel, InstallerOutcome, InstallerView, installer_caption_buttons};
-use placement::{installer_client, installer_monitor};
+use folder_picker::FolderPicker;
+use placement::{fallback_size, installer_client, installer_monitor, logical_size};
 
 /// The one-shot wake for a confirm arming.
 const ARMING_TIMER: TimerId = TimerId(1);
@@ -39,6 +42,8 @@ const ARMING_TIMER: TimerId = TimerId(1);
 pub(in crate::app) enum Reply {
     Nothing,
     Show(Box<InstallerModel>),
+    /// Show Windows' folder picker, titled so, opening in that folder.
+    PickFolder { title: String, start: PathBuf },
     /// Close the window and end the program.
     Close,
 }
@@ -54,6 +59,10 @@ pub(in crate::app) trait InstallerDriver {
     fn hold(&mut self, held: bool);
     /// The window now shows the language with this tag.
     fn language_shown(&mut self, _tag: &str) {}
+    /// The folder picker closed with what it picked.
+    fn folder_picked(&mut self, _picked: Result<Option<PathBuf>, String>) -> Reply {
+        Reply::Nothing
+    }
 }
 
 /// The window, what draws it, and its driver. Field order is drop order:
@@ -69,6 +78,7 @@ struct InstallerHost<D: InstallerDriver> {
     handle: WindowHandle,
     dpi: u32,
     logo: CaptionLogo,
+    picker: FolderPicker,
     icon: OwnWindowIcon,
 }
 
@@ -114,6 +124,7 @@ pub(in crate::app) fn run_installer_window<D: InstallerDriver>(
         handle,
         dpi,
         logo: CaptionLogo::default(),
+        picker: FolderPicker::default(),
         icon: OwnWindowIcon::default(),
     };
     host.view.set_size(logical_size(physical, dpi));
@@ -176,9 +187,10 @@ impl<D: InstallerDriver> InstallerHost<D> {
         }
     }
 
-    /// Draw again when asked, and carry out what the outcome asks.
+    /// Draw again when asked, and carry out what the outcome asks; nothing
+    /// is carried out while the folder picker is up.
     fn follow(&mut self, outcome: InstallerOutcome) {
-        let reply = match outcome.action {
+        let reply = match self.picker.let_through(outcome.action) {
             InstallerAction::None => Reply::Nothing,
             InstallerAction::Minimize => {
                 self.handle.post_system_command(SystemCommand::Minimize);
@@ -212,6 +224,7 @@ impl<D: InstallerDriver> InstallerHost<D> {
                 self.view.set_model(*model);
                 self.handle.invalidate_all();
             }
+            Reply::PickFolder { title, start } => self.pick_folder(title, start),
             Reply::Close => request_exit(),
         }
     }
@@ -228,6 +241,7 @@ impl<D: InstallerDriver> WindowEventHandler for InstallerHost<D> {
     }
 
     fn on_worker_message(&mut self, _window: WindowHandle, _message: WorkerMessage) {
+        self.take_pick();
         let reply = self.driver.on_report();
         self.answer(reply);
         // A new page closes a question the run was waiting on.
@@ -268,27 +282,12 @@ impl<D: InstallerDriver> WindowEventHandler for InstallerHost<D> {
     }
 
     fn on_close_requested(&mut self, _window: WindowHandle, _source: CloseSource) {
+        if !self.picker.lets_close() {
+            return;
+        }
         let outcome = self.view.on_close_box(Instant::now());
         self.follow(outcome);
     }
 
     fn on_system_event(&mut self, _event: SystemEvent) {}
-}
-
-/// A physical size in DIPs at `dpi`.
-fn logical_size(size: PhysicalSize, dpi: u32) -> LogicalSize {
-    let scale = DpiScale::from_dots_per_inch(dpi);
-    LogicalSize {
-        width: scale.physical_to_logical(size.width as i32),
-        height: scale.physical_to_logical(size.height as i32),
-    }
-}
-
-/// The client size the window reports, or the one asked for while it
-/// reports none.
-fn fallback_size(reported: PhysicalSize, asked: ScreenRectangle) -> PhysicalSize {
-    if reported.width > 0 && reported.height > 0 {
-        return reported;
-    }
-    PhysicalSize { width: asked.width().max(1) as u32, height: asked.height().max(1) as u32 }
 }

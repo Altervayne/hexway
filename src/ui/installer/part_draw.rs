@@ -68,7 +68,7 @@ impl InstallerView {
                 let room = width - LINE_PADDING.0 * 2.0 - lead_room(*look);
                 let mut height = lines_of(context, text, TextStyle::Body, room).len() as f32 * BODY_LINE;
                 if let Some(refusal) = refusal {
-                    height += 2.0 + self.refusal_lines(context, refusal, room).len().max(1) as f32 * BODY_LINE;
+                    height += 2.0 + self.refusal_lines(context, refusal, room, true).len().max(1) as f32 * BODY_LINE;
                 }
                 for path in paths {
                     height += lines_of(context, path, TextStyle::Caption, room).len() as f32 * CAPTION_LINE;
@@ -84,13 +84,16 @@ impl InstallerView {
                 let row = (ROW_PADDING.1 * 2.0 + BODY_LINE + help_height).max(ROW_LEAST);
                 row + if *sheet { self.sheet_height(context, width) + SHEET_PADDING } else { 0.0 }
             }
+            Part::Where { .. } => self.where_height(context, part, width),
+            Part::Check { .. } => self.check_height(context, part, width),
         }
     }
 
-    /// The refusal's lines beside its cross and before its Try again.
-    fn refusal_lines(&self, context: &RenderContext<'_>, refusal: &str, room: f32) -> Vec<String> {
-        let action = action_width(context, self.catalog.text(super::copy::TRY_AGAIN));
-        lines_of(context, refusal, TextStyle::Caption, room - 18.0 - action - ACTION_GAP)
+    /// The refusal's lines beside its cross, and before its Try again when
+    /// it has one.
+    pub(super) fn refusal_lines(&self, context: &RenderContext<'_>, refusal: &str, room: f32, try_again: bool) -> Vec<String> {
+        let action = if try_again { action_width(context, self.catalog.text(super::copy::TRY_AGAIN)) + ACTION_GAP } else { 0.0 };
+        lines_of(context, refusal, TextStyle::Caption, room - 18.0 - action)
     }
 
     /// Draw `part` in `bounds`, recording its targets.
@@ -116,7 +119,7 @@ impl InstallerView {
                 let lines = lines_of(context, text, TextStyle::Body, right - text_left);
                 let mut below = draw_lines(context, &lines, (TextStyle::Body, BODY_LINE, ink), (text_left, top, right))?;
                 if let Some(refusal) = refusal {
-                    below = self.draw_refusal(context, palette, refusal, (text_left, below + 2.0, right))?;
+                    below = self.draw_refusal(context, palette, refusal, (text_left, below + 2.0, right), true)?;
                 }
                 for path in paths {
                     let lines = lines_of(context, path, TextStyle::Caption, right - text_left);
@@ -170,6 +173,8 @@ impl InstallerView {
                 }
                 Ok(())
             }
+            Part::Where { .. } => self.draw_where(context, palette, part, bounds),
+            Part::Check { .. } => self.draw_check(context, palette, part, bounds),
         }
     }
 
@@ -199,21 +204,25 @@ impl InstallerView {
         }
     }
 
-    /// A refusal under its line: the cross, the words, and Try again.
-    /// Returns where it ends.
-    fn draw_refusal(
+    /// A refusal under its line: the cross, the words, and Try again when
+    /// trying again can help. Returns where it ends.
+    pub(super) fn draw_refusal(
         &mut self,
         context: &mut RenderContext<'_>,
         palette: &Palette,
         refusal: &str,
         (left, top, right): (f32, f32, f32),
+        try_again: bool,
     ) -> Result<f32, RenderError> {
-        let lines = self.refusal_lines(context, refusal, right - left);
+        let lines = self.refusal_lines(context, refusal, right - left, try_again);
         let cross = LogicalRect { left, top: top + 4.0, right: left + 12.0, bottom: top + 16.0 };
         context.stroke_glyph(&glyph_edit::CLOSE, cross, palette.status_critical, self.finish())?;
         let text_left = left + 18.0;
         let style = (TextStyle::Caption, BODY_LINE, palette.status_critical);
         let below = draw_lines(context, &lines, style, (text_left, top, right))?;
+        if !try_again {
+            return Ok(below);
+        }
         let last = lines.last().map_or(0.0, |line| context.measure_text(line, TextStyle::Caption).width.ceil());
         let label = self.catalog.text(super::copy::TRY_AGAIN);
         let action_left = text_left + last + ACTION_GAP;

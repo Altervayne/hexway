@@ -1,25 +1,26 @@
-//! Running the uninstaller in this process. It acts only when its own program
-//! sits in the known install folder, so a portable or development copy never
-//! uninstalls anything; it leaves that folder as its working folder and
-//! holds the setup lock for its whole run. `--uninstall` opens the window
+//! Running the uninstaller in this process. It acts only when its own
+//! program's folder is the install, its record naming that very folder, so a
+//! portable, development, copied or moved copy never uninstalls anything; it
+//! leaves that folder as its working folder and holds the setup lock for its
+//! whole run. `--uninstall` opens the window
 //! that asks first; a second one brings the first forward. `--uninstall
 //! --quiet` keeps the settings and shows nothing: it leaves a short report in
 //! `%TEMP%`, and a stop also a failing exit code. A copy that is not the
 //! installed one changes nothing and says so in the report.
 
 // -- Std Imports --
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::OnceLock;
 
 // -- Crate Imports --
 use super::steps::{SettingsLeft, UninstallChoice, UninstallReport, UninstallStop, run_steps};
-use super::system_hands::{SystemHands, is_link};
+use super::system_hands::SystemHands;
 use super::window::uninstall_with_window;
+use crate::app::install_folder::{resolved_folder, trusted_record};
 use crate::app::takeover::Settled;
-use crate::platform::{
-    ComApartment, SetupLock, bring_installer_forward, enable_per_monitor_dpi_awareness, install_folder,
-};
+use crate::config::InstallRecord;
+use crate::platform::{ComApartment, SetupLock, bring_installer_forward, enable_per_monitor_dpi_awareness};
 
 /// The report an uninstall leaves, in `%TEMP%`.
 const REPORT_FILE_NAME: &str = "hexway-uninstall.txt";
@@ -77,33 +78,27 @@ pub(in crate::app) fn installed_program() -> Option<PathBuf> {
     installed_copy().map(|(program, _)| program)
 }
 
-/// This program and the install folder it sits in, when it is the installed
-/// copy.
+/// The record of the install this program belongs to, when it is the
+/// installed copy: what the carried language is read from.
+pub(in crate::app) fn installed_record() -> Option<InstallRecord> {
+    let program = std::env::current_exe().ok()?;
+    trusted_record(program.parent()?)
+}
+
+/// This program and the install folder it sits in, resolved, when it is the
+/// installed copy.
 fn installed_copy() -> Option<(PathBuf, PathBuf)> {
-    std::env::current_exe()
-        .ok()
-        .zip(install_folder())
-        .filter(|(program, folder)| is_inside(program, folder))
+    let program = std::env::current_exe().ok()?;
+    let folder = program.parent()?;
+    trusted_record(folder)?;
+    let folder = resolved_folder(folder)?;
+    Some((program, folder))
 }
 
 /// Leave the install folder as the working folder: no handle of this
 /// process may keep the folder from going.
 fn leave_folder() {
     let _ = std::env::set_current_dir(std::env::temp_dir());
-}
-
-/// Whether `program` sits directly in `folder`, both as the file system
-/// resolves them. A folder that does not exist holds nothing, and one that
-/// is a link or a junction is never taken for the install folder.
-fn is_inside(program: &Path, folder: &Path) -> bool {
-    if std::fs::symlink_metadata(folder).is_ok_and(|metadata| is_link(&metadata)) {
-        return false;
-    }
-    let resolved = |path: &Path| std::fs::canonicalize(path).ok().map(|path| path.to_string_lossy().to_lowercase());
-    match (program.parent().and_then(resolved), resolved(folder)) {
-        (Some(parent), Some(folder)) => parent == folder,
-        _ => false,
-    }
 }
 
 /// What an uninstall says, one diagnostic line a fact.
@@ -150,6 +145,9 @@ pub(super) fn report_lines(report: &UninstallReport) -> Vec<String> {
     if let Some(folder) = &report.folder_left {
         lines.push(format!("hexway: the install folder stays: {}", folder.display()));
     }
+    if report.folder_scheduled {
+        lines.push("hexway: the install folder is scheduled to go once this uninstaller has ended".to_owned());
+    }
     lines
 }
 
@@ -172,28 +170,14 @@ pub(super) fn leave_report(lines: &[String]) {
 
 #[cfg(test)]
 mod tests {
-    use super::{is_inside, report_lines};
+    use super::{installed_copy, report_lines};
     use crate::app::takeover::Settled;
-    use crate::app::uninstall::scratch_harness::ScratchFolder;
     use crate::app::uninstall::steps::{SettingsLeft, UninstallReport, UninstallStep, UninstallStop};
     use std::path::PathBuf;
 
     #[test]
-    fn only_a_program_directly_in_an_existing_plain_folder_is_inside_it() {
-        let scratch = ScratchFolder::new("inside");
-        let folder = scratch.path.join("Hexway");
-        std::fs::create_dir_all(folder.join("sub")).expect("scratch");
-        let upper = PathBuf::from(folder.to_string_lossy().to_uppercase());
-        assert!(is_inside(&folder.join("hexway.exe"), &folder));
-        assert!(is_inside(&folder.join("hexway.exe"), &upper), "any case");
-        assert!(is_inside(&folder.join(r"sub\..\hexway.exe"), &folder), "as the file system resolves it");
-        assert!(!is_inside(&folder.join(r"sub\hexway.exe"), &folder), "directly in it");
-        assert!(!is_inside(&folder.join("hexway.exe"), &folder.join("missing")));
-        assert!(!is_inside(&std::env::current_exe().expect("own"), &folder), "a development copy");
-        let link = scratch.path.join("Linked");
-        scratch.junction(&link, &folder);
-        assert!(!is_inside(&link.join("hexway.exe"), &link), "an install folder that is a junction");
-        assert!(!is_inside(&folder.join("hexway.exe"), &link));
+    fn a_development_copy_is_not_the_installed_one() {
+        assert_eq!(installed_copy(), None, "the test program's folder holds no record naming it");
     }
 
     #[test]
@@ -206,6 +190,7 @@ mod tests {
             refused_names: vec![r"..\evil.exe".to_owned()],
             links_left: vec![PathBuf::from(r"C:\Programs\Hexway\.incoming")],
             folder_left: Some(PathBuf::from(r"C:\Programs\Hexway")),
+            folder_scheduled: false,
         };
         let lines = report_lines(&report);
         assert_eq!(lines.len(), 7);
@@ -228,5 +213,7 @@ mod tests {
         assert_eq!(lines.len(), 4, "{lines:?}");
         let unwatched = report_lines(&UninstallReport::stopped_before(UninstallStop::HexwayUnwatched));
         assert!(unwatched[0].contains("cannot be watched closing"), "{unwatched:?}");
+        let scheduled = report_lines(&UninstallReport { folder_scheduled: true, ..UninstallReport::default() });
+        assert!(scheduled[1].contains("scheduled"), "{scheduled:?}");
     }
 }

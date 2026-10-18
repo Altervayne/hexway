@@ -3,11 +3,12 @@
 //! taskbar is back: a Hexway that will not quit, or one that still holds the
 //! taskbar, stops it there. Then the kept takeover is cleared, so a stop
 //! further on still leaves it off; the sign-in start goes when it names this
-//! copy; the program files, the shortcut, the data folders when the person
-//! asked for that, the record, and the Installed apps entry last, so an
-//! uninstall that stops can always be run again from Installed apps. Every
-//! step succeeds on what is already gone. A data folder the Recycle Bin
-//! refuses stays, named, and the rest goes on.
+//! copy; the program files, the shortcuts that still name this install, the
+//! data folders when the person asked for that, the record, and the Installed
+//! apps entry last, when it names this install, so an uninstall that stops
+//! can always be run again from Installed apps. Every step succeeds on what
+//! is already gone. A data folder the Recycle Bin refuses stays, named, and
+//! the rest goes on.
 
 // -- Std Imports --
 use std::path::PathBuf;
@@ -78,6 +79,19 @@ pub struct UninstallReport {
     /// The install folder, when it stays: it holds files of the person's
     /// own, or the uninstaller could not move itself out.
     pub folder_left: Option<PathBuf>,
+    /// The install folder goes once the uninstaller has ended, by its copy
+    /// in `%TEMP%`.
+    pub folder_scheduled: bool,
+}
+
+/// What became of the install folder.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum FolderEnd {
+    Gone,
+    /// It goes once the uninstaller has ended.
+    Scheduled,
+    /// It stays, here.
+    Stays(PathBuf),
 }
 
 impl UninstallReport {
@@ -92,12 +106,19 @@ impl UninstallReport {
     }
 }
 
+/// Where one of Hexway's shortcuts is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum LinkPlace {
+    StartMenu,
+    Desktop,
+}
+
 /// The names the install record lists for removal, the uninstaller's own
 /// known names among them.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(super) struct ProgramNames {
     pub(super) files: Vec<String>,
-    pub(super) shortcuts: Vec<String>,
+    pub(super) shortcuts: Vec<(LinkPlace, String)>,
     pub(super) refused: Vec<String>,
 }
 
@@ -143,14 +164,15 @@ pub(super) trait UninstallHands {
     /// Remove the copies a setup staged of `names`, and their emptied
     /// folders; a staging folder that is a link is left, and returned.
     fn remove_staged_copies(&mut self, names: &[String]) -> Result<Vec<PathBuf>, String>;
-    fn remove_shortcut(&mut self, name: &str) -> Result<(), String>;
+    /// Remove the shortcut `name` in `place` when it names this install.
+    fn remove_shortcut(&mut self, place: LinkPlace, name: &str) -> Result<(), String>;
     /// Send the folder to the Recycle Bin; its path when it stays.
     fn recycle(&mut self, folder: DataFolder) -> Result<(), PathBuf>;
     fn remove_record(&mut self) -> Result<(), String>;
     fn remove_apps_entry(&mut self) -> Result<(), String>;
     fn move_own_program_aside(&mut self);
-    /// Remove the emptied install folder; its path when it stays.
-    fn remove_install_folder(&mut self) -> Option<PathBuf>;
+    /// Remove the emptied install folder.
+    fn remove_install_folder(&mut self) -> FolderEnd;
 }
 
 /// Uninstall through `hands`, the settings as `choice` says.
@@ -189,7 +211,7 @@ pub(super) fn run_steps(hands: &mut impl UninstallHands, choice: UninstallChoice
         Ok(links) => report.links_left = links,
         Err(reason) => return report.failed(UninstallStep::ProgramFiles, reason),
     }
-    if let Err(reason) = names.shortcuts.iter().try_for_each(|name| hands.remove_shortcut(name)) {
+    if let Err(reason) = names.shortcuts.iter().try_for_each(|(place, name)| hands.remove_shortcut(*place, name)) {
         return report.failed(UninstallStep::Shortcut, reason);
     }
     if choice == UninstallChoice::RemoveSettings {
@@ -206,6 +228,10 @@ pub(super) fn run_steps(hands: &mut impl UninstallHands, choice: UninstallChoice
         return report.failed(UninstallStep::AppsEntry, reason);
     }
     hands.move_own_program_aside();
-    report.folder_left = hands.remove_install_folder();
+    match hands.remove_install_folder() {
+        FolderEnd::Gone => {}
+        FolderEnd::Scheduled => report.folder_scheduled = true,
+        FolderEnd::Stays(folder) => report.folder_left = Some(folder),
+    }
     report
 }

@@ -9,20 +9,22 @@
 //! in `%TEMP%` as the quiet uninstall.
 
 // -- Std Imports --
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
 // -- Crate Imports --
+use super::install_links::{link_folder, link_names_install};
 use super::person_look::person_look;
 use super::reporting_hands::{ReportingHands, UninstallWork, work_of};
 use super::run::{leave_report, report_lines};
-use super::steps::{SettingsLeft, UninstallChoice, UninstallReport, UninstallStop, run_steps};
+use super::steps::{SettingsLeft, UninstallChoice, UninstallHands, UninstallReport, UninstallStop, run_steps};
 use super::system_hands::SystemHands;
 use crate::app::busy_marks::BusyMarks;
 use crate::app::installer_window::{InstallerDriver, Reply, open_outside, run_installer_window};
 use crate::app::takeover::Settled;
+use crate::config::HEXWAY_PROGRAM;
 use crate::platform::{
     ComApartment, SIGN_IN_RUN, WorkerPoster, read_run_value, running_hexways, starts_this_hexway,
     windows_taskbar_hidden,
@@ -40,7 +42,7 @@ const TASKBAR_SETTINGS: &str = "ms-settings:taskbar";
 /// `folder`, holding the setup lock. Returns the program's exit code.
 pub(super) fn uninstall_with_window(own_program: PathBuf, folder: PathBuf) -> ExitCode {
     let _apartment = ComApartment::enter_single_threaded();
-    let facts = uninstall_facts();
+    let facts = uninstall_facts(&folder, &own_program);
     let model = InstallerModel {
         program: InstallerProgram::Uninstaller,
         flow: InstallerFlow::Uninstall,
@@ -69,9 +71,15 @@ pub(super) fn uninstall_with_window(own_program: PathBuf, folder: PathBuf) -> Ex
     }
 }
 
-/// What the first page says: what runs, holds the taskbar or is busy, and
-/// whether Start with Windows names this copy.
-fn uninstall_facts() -> InstallerFacts {
+/// What the first page says: what runs, holds the taskbar or is busy,
+/// whether one of Hexway's shortcuts still names the install in `folder`,
+/// and whether Start with Windows names this copy.
+fn uninstall_facts(folder: &Path, own_program: &Path) -> InstallerFacts {
+    let names = SystemHands::new(folder.to_path_buf(), own_program.to_path_buf()).read_names();
+    let programs = [folder.join(HEXWAY_PROGRAM), own_program.to_path_buf()];
+    let shortcuts_there = names.shortcuts.iter().any(|(place, name)| {
+        link_folder(*place).is_some_and(|links| link_names_install(&links.join(name), &programs))
+    });
     let running = running_hexways();
     let marks = running.iter().fold(BusyMarks::default(), |marks, hexway| {
         marks.joined(BusyMarks::from_bits(hexway.busy_marks()))
@@ -83,6 +91,7 @@ fn uninstall_facts() -> InstallerFacts {
         running: !running.is_empty(),
         holding: marks.holds_taskbar || windows_taskbar_hidden(),
         sign_in_this,
+        shortcuts_there,
         busy: marks.busy(),
         bluetooth_guard: marks.bluetooth,
         ..InstallerFacts::default()
