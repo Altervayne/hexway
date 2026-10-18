@@ -1,0 +1,211 @@
+//! The uninstall's order, apart from Windows and the disk, over hands a test
+//! can fake. Nothing changes until every Hexway has quit and the Windows
+//! taskbar is back: a Hexway that will not quit, or one that still holds the
+//! taskbar, stops it there. Then the kept takeover is cleared, so a stop
+//! further on still leaves it off; the sign-in start goes when it names this
+//! copy; the program files, the shortcut, the data folders when the person
+//! asked for that, the record, and the Installed apps entry last, so an
+//! uninstall that stops can always be run again from Installed apps. Every
+//! step succeeds on what is already gone. A data folder the Recycle Bin
+//! refuses stays, named, and the rest goes on.
+
+// -- Std Imports --
+use std::path::PathBuf;
+
+// -- Crate Imports --
+use crate::app::takeover::Settled;
+
+/// What happens to the person's settings.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UninstallChoice {
+    KeepSettings,
+    /// Both data folders go to the Recycle Bin, whole.
+    RemoveSettings,
+}
+
+/// A step that can fail after something changed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UninstallStep {
+    ClearTakeover,
+    SignInStart,
+    ProgramFiles,
+    Shortcut,
+    Record,
+    AppsEntry,
+}
+
+/// Why an uninstall stopped.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum UninstallStop {
+    /// This copy of Hexway is not the installed one.
+    NotInstalled,
+    /// Another setup or uninstaller is running.
+    SetupRunning,
+    /// A Hexway did not quit in time: nothing was changed.
+    HexwayRunning,
+    /// A Hexway's process cannot be watched closing (it runs elevated):
+    /// none was asked to quit, and nothing was changed.
+    HexwayUnwatched,
+    /// A Hexway still holds the Windows taskbar: nothing was changed.
+    HolderRuns,
+    Failed { step: UninstallStep, reason: String },
+}
+
+/// Where the person's settings are afterwards.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum SettingsLeft {
+    #[default]
+    Kept,
+    Recycled,
+    /// The folders the Recycle Bin would not take, still in place.
+    NotRecycled(Vec<PathBuf>),
+}
+
+/// What an uninstall did.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct UninstallReport {
+    /// `None` when it ran to its end.
+    pub stopped: Option<UninstallStop>,
+    /// What settling the taskbar's record did, when there was one to read.
+    pub taskbar: Option<Settled>,
+    /// A sign-in start naming another program, left alone.
+    pub other_sign_in: Option<String>,
+    pub settings: SettingsLeft,
+    /// Names in the install record that are not bare, never acted on.
+    pub refused_names: Vec<String>,
+    /// Links inside the install folder, never followed, left as they are.
+    pub links_left: Vec<PathBuf>,
+    /// The install folder, when it stays: it holds files of the person's
+    /// own, or the uninstaller could not move itself out.
+    pub folder_left: Option<PathBuf>,
+}
+
+impl UninstallReport {
+    /// A report of an uninstall that stopped before it changed anything.
+    pub(super) fn stopped_before(stop: UninstallStop) -> UninstallReport {
+        UninstallReport { stopped: Some(stop), ..UninstallReport::default() }
+    }
+
+    fn failed(mut self, step: UninstallStep, reason: String) -> UninstallReport {
+        self.stopped = Some(UninstallStop::Failed { step, reason });
+        self
+    }
+}
+
+/// The names the install record lists for removal, the uninstaller's own
+/// known names among them.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(super) struct ProgramNames {
+    pub(super) files: Vec<String>,
+    pub(super) shortcuts: Vec<String>,
+    pub(super) refused: Vec<String>,
+}
+
+/// What asking the running Hexways to quit came to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum QuitAnswer {
+    /// None runs any more.
+    Ended,
+    /// One still runs after the wait.
+    StillRunning,
+    /// One cannot be watched closing, so none was asked.
+    Unwatched,
+}
+
+/// What the sign-in start was.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum SignInStart {
+    Removed,
+    Absent,
+    /// It names another program, here its command.
+    Another(String),
+}
+
+/// One of Hexway's two data folders.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum DataFolder {
+    Local,
+    Roaming,
+}
+
+/// What each step asks of Windows and the disk.
+pub(super) trait UninstallHands {
+    fn read_names(&mut self) -> ProgramNames;
+    /// Ask every running Hexway to quit and wait for them.
+    fn quit_running_hexways(&mut self) -> QuitAnswer;
+    fn settle_taskbar(&mut self) -> Option<Settled>;
+    fn clear_kept_takeover(&mut self) -> Result<(), String>;
+    /// Remove the sign-in start when it names this copy.
+    fn remove_sign_in_start(&mut self) -> Result<SignInStart, String>;
+    /// The running uninstaller's own file name, moved aside last.
+    fn own_program(&self) -> String;
+    fn remove_program_file(&mut self, name: &str) -> Result<(), String>;
+    /// Remove the copies a setup staged of `names`, and their emptied
+    /// folders; a staging folder that is a link is left, and returned.
+    fn remove_staged_copies(&mut self, names: &[String]) -> Result<Vec<PathBuf>, String>;
+    fn remove_shortcut(&mut self, name: &str) -> Result<(), String>;
+    /// Send the folder to the Recycle Bin; its path when it stays.
+    fn recycle(&mut self, folder: DataFolder) -> Result<(), PathBuf>;
+    fn remove_record(&mut self) -> Result<(), String>;
+    fn remove_apps_entry(&mut self) -> Result<(), String>;
+    fn move_own_program_aside(&mut self);
+    /// Remove the emptied install folder; its path when it stays.
+    fn remove_install_folder(&mut self) -> Option<PathBuf>;
+}
+
+/// Uninstall through `hands`, the settings as `choice` says.
+pub(super) fn run_steps(hands: &mut impl UninstallHands, choice: UninstallChoice) -> UninstallReport {
+    let names = hands.read_names();
+    let mut report = UninstallReport { refused_names: names.refused.clone(), ..UninstallReport::default() };
+    report.stopped = match hands.quit_running_hexways() {
+        QuitAnswer::Ended => None,
+        QuitAnswer::StillRunning => Some(UninstallStop::HexwayRunning),
+        QuitAnswer::Unwatched => Some(UninstallStop::HexwayUnwatched),
+    };
+    if report.stopped.is_some() {
+        return report;
+    }
+    report.taskbar = hands.settle_taskbar();
+    if report.taskbar == Some(Settled::HolderRuns) {
+        report.stopped = Some(UninstallStop::HolderRuns);
+        return report;
+    }
+    if let Err(reason) = hands.clear_kept_takeover() {
+        return report.failed(UninstallStep::ClearTakeover, reason);
+    }
+    match hands.remove_sign_in_start() {
+        Ok(SignInStart::Another(command)) => report.other_sign_in = Some(command),
+        Ok(SignInStart::Removed | SignInStart::Absent) => {}
+        Err(reason) => return report.failed(UninstallStep::SignInStart, reason),
+    }
+    let own = hands.own_program();
+    let removed = names
+        .files
+        .iter()
+        .filter(|name| !name.eq_ignore_ascii_case(&own))
+        .try_for_each(|name| hands.remove_program_file(name))
+        .and_then(|()| hands.remove_staged_copies(&names.files));
+    match removed {
+        Ok(links) => report.links_left = links,
+        Err(reason) => return report.failed(UninstallStep::ProgramFiles, reason),
+    }
+    if let Err(reason) = names.shortcuts.iter().try_for_each(|name| hands.remove_shortcut(name)) {
+        return report.failed(UninstallStep::Shortcut, reason);
+    }
+    if choice == UninstallChoice::RemoveSettings {
+        let refused: Vec<PathBuf> = [DataFolder::Local, DataFolder::Roaming]
+            .into_iter()
+            .filter_map(|folder| hands.recycle(folder).err())
+            .collect();
+        report.settings = if refused.is_empty() { SettingsLeft::Recycled } else { SettingsLeft::NotRecycled(refused) };
+    }
+    if let Err(reason) = hands.remove_record() {
+        return report.failed(UninstallStep::Record, reason);
+    }
+    if let Err(reason) = hands.remove_apps_entry() {
+        return report.failed(UninstallStep::AppsEntry, reason);
+    }
+    hands.move_own_program_aside();
+    report.folder_left = hands.remove_install_folder();
+    report
+}

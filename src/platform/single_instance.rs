@@ -106,7 +106,8 @@ pub(super) fn meet_once_started(own_id: u32, other_id: u32) -> Meeting {
 /// The property a host carries once its Hexway has finished starting.
 const STARTED_MARK: PCWSTR = w!("Hexway.Started");
 
-fn other_hosts(own_host: HWND) -> Vec<(HWND, u32)> {
+/// The host of every Hexway but this one, with its process id. Only reads.
+pub(super) fn other_hosts(own_host: HWND) -> Vec<(HWND, u32)> {
     let own_id = std::process::id();
     let mut hosts = Vec::new();
     let mut after: Option<HWND> = None;

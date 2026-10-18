@@ -13,8 +13,9 @@ use windows::core::{HSTRING, PCWSTR, w};
 // -- Crate Imports --
 use super::Error;
 use super::monitor::ScreenRectangle;
+use super::quit_for_setup::allow_quit_for_setup;
 use super::single_instance::allow_show_settings;
-use super::system_event::allow_taskbar_created;
+use super::taskbar_created::allow_taskbar_created;
 use super::window::Window;
 use super::window_class::create_hexway_window;
 use super::window_frame::frame_thickness_at;
@@ -249,6 +250,7 @@ pub fn create_host_window() -> Result<Window, Error> {
     )?;
     allow_taskbar_created(host.handle().hwnd());
     allow_show_settings(host.handle().hwnd());
+    allow_quit_for_setup(host.handle().hwnd());
     Ok(host)
 }
 

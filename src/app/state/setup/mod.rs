@@ -8,6 +8,8 @@ mod colour_actions;
 mod creation;
 mod editor_model;
 mod first_run;
+#[cfg(test)]
+mod first_run_quit_tests;
 mod handover;
 mod handover_files;
 mod handover_moves;
@@ -26,7 +28,7 @@ mod setup_words;
 mod start_picture;
 mod trust_carry;
 
-pub(super) use first_run::open_setup_and_takeover;
+pub(super) use first_run::{leave_first_run, open_setup_and_takeover};
 pub(super) use handover::HandoverState;
 pub(super) use hotkey_operation::hotkey_operation;
 pub(super) use setup_import::SetupFilesState;

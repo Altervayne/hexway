@@ -29,6 +29,7 @@ use super::message_loop::{CloseSource, with_current_handler};
 use super::motion_settings::is_animation_setting;
 use super::mouse_activation::answer_mouse_activate;
 use super::power_status::receive_power_broadcast;
+use super::quit_for_setup::is_quit_for_setup;
 use super::region_calendar::is_time_or_region_change;
 use super::reserved_messages::{
     APPBAR_CALLBACK_MESSAGE, APPBAR_REASSERT_MESSAGE, DEFERRED_OPERATION_MESSAGE, SHELL_CHANGE_MESSAGE,
@@ -37,7 +38,8 @@ use super::reserved_messages::{
 use super::session_end::run_session_end_action;
 use super::shell_change::release_shell_change;
 use super::single_instance::{is_show_settings, remove_started_mark};
-use super::system_event::{SystemEvent, is_taskbar_created, note_system_event, take_own_taskbar_created};
+use super::system_event::{SystemEvent, note_system_event};
+use super::taskbar_created::{is_taskbar_created, take_own_taskbar_created};
 use super::taskbar::reread_taskbar_badges;
 use super::tray::trace_bar_message;
 use super::window::{PhysicalSize, TimerId, WindowHandle};
@@ -258,6 +260,9 @@ pub(super) extern "system" fn window_procedure(
         }
         message if is_show_settings(message) => {
             receive_system_broadcast(window, SystemEvent::SettingsRequested, message, wparam, lparam)
+        }
+        message if is_quit_for_setup(message) => {
+            receive_system_broadcast(window, SystemEvent::QuitForSetup, message, wparam, lparam)
         }
         message if is_taskbar_created(message) => {
             // Hexway's own broadcast, holding the tray role, is no Explorer

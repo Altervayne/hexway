@@ -24,6 +24,7 @@ mod held_images;
 mod hives;
 mod image_users;
 mod images;
+mod install_record;
 #[cfg(test)]
 mod image_reference_tests;
 mod ini;
@@ -74,6 +75,11 @@ pub use held_images::{
     ImageRestore, ImageSweep, KeepingRename, default_held_images_folder, remove_unused_images, restore_images,
 };
 pub use image_users::{image_places, used_image_names};
+pub use install_record::{
+    AppsEntryValue, HEXWAY_PROGRAM, HEXWAY_SHORTCUT, INSTALL_RECORD_FILE_NAME, INSTALL_RECORD_SCHEMA, InstallRecord,
+    InstallRecordRead, ProgramRecord, QUIET_ARGUMENT, UNINSTALL_ARGUMENT, apps_entry_values, load_install_record,
+    save_install_record,
+};
 pub use keys::parse_leave_win_key_to;
 pub use images::{
     default_images_folder, image_file, image_names_in, image_reference, image_reference_text,
@@ -104,7 +110,7 @@ pub use screens::{
 pub use screens::{nearest_open_edge, nearest_toward, position_of, touching_screen};
 #[cfg(test)]
 pub use screens::{BarZones, ZoneEntry, zone_text};
-pub use settings::BackupPin;
+pub use settings::{BackupPin, VersionChange, pin_before_version_change};
 pub use settings::{
     Amended, Applied, Committed, DiskChange, Edit, EditRefused, History, KeptContent, SaveFailed,
     SaveOutcome, SaveRefused, SaveSnapshot, SettingsPaths, SettingsSession, SettingsStore, Step,

@@ -20,7 +20,7 @@ use super::tray_facts::{SystemFacts, TrayIconCopy};
 use super::tray_thread::{TrayThread, with_thread};
 use crate::platform::SystemEvent;
 use crate::platform::foreign::tracked_handles;
-use crate::platform::system_event::taskbar_button_created_message;
+use crate::platform::taskbar_created::taskbar_button_created_message;
 use crate::tray::{
     BadgeBook, BadgePacer, BadgeRecord, PaceStep, ProcessStamp, Replay, ReplayPlan, ThumbBar, ThumbBars, TrayFacts, WindowMark,
     WindowMarks,

@@ -136,6 +136,7 @@ impl AppState {
             SystemEvent::WinChordPressed => self.on_win_chords(),
             SystemEvent::WinKeyHookBack => self.on_win_key_hook_back(),
             SystemEvent::WinKeyHookGone => self.on_win_key_hook_gone(),
+            SystemEvent::QuitForSetup => self.quit_for_setup(),
         }
     }
 }

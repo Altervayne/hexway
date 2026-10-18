@@ -25,6 +25,13 @@ pub const SIGN_IN_RUN: RunValue = RunValue {
     value_name: "Hexway",
 };
 
+/// Task Manager's twin of the `Run` value: whether the person turned it off
+/// on its Startup apps page.
+pub const SIGN_IN_APPROVED: RunValue = RunValue {
+    key_path: r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run",
+    value_name: "Hexway",
+};
+
 /// Why the value could not be read or changed, with its error code.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RunValueFailed(pub u32);
@@ -40,11 +47,11 @@ impl std::fmt::Display for RunValueFailed {
 }
 
 /// A null-terminated UTF-16 copy of `text`.
-fn wide(text: &str) -> Vec<u16> {
+pub(in crate::platform) fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
-fn checked(code: WIN32_ERROR) -> Result<(), RunValueFailed> {
+pub(in crate::platform) fn checked(code: WIN32_ERROR) -> Result<(), RunValueFailed> {
     if code.is_ok() {
         Ok(())
     } else {
@@ -132,13 +139,28 @@ pub fn hexway_command() -> Option<String> {
     Some(format!("\"{}\"", program.to_string_lossy()))
 }
 
+/// Whether the `Run` command `value` starts this Hexway, and not another
+/// copy or another program that took the value's name.
+pub fn starts_this_hexway(value: &str) -> bool {
+    hexway_command().is_some_and(|command| same_command(value, &command))
+}
+
+/// Whether two commands name the same program, quoted or not, in any case.
+fn same_command(value: &str, command: &str) -> bool {
+    let unquoted = |text: &str| {
+        let text = text.trim();
+        text.strip_prefix('"').and_then(|rest| rest.strip_suffix('"')).unwrap_or(text).to_lowercase()
+    };
+    unquoted(value) == unquoted(command)
+}
+
 // #########
 // # Tests #
 // #########
 
 #[cfg(test)]
 mod tests {
-    use super::{RunValue, read_run_value, write_run_value};
+    use super::{RunValue, read_run_value, same_command, starts_this_hexway, write_run_value};
     use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RegDeleteTreeW};
     use windows::core::PCWSTR;
 
@@ -174,5 +196,19 @@ mod tests {
             "removing twice is fine"
         );
         remove_scratch();
+    }
+
+    #[test]
+    fn only_a_value_naming_this_very_program_starts_this_hexway() {
+        let installed = r#""C:\Users\Me\AppData\Local\Programs\Hexway\hexway.exe""#;
+        assert!(same_command(installed, installed));
+        assert!(same_command(r"c:\users\me\appdata\local\programs\hexway\HEXWAY.EXE", installed), "unquoted, any case");
+        assert!(same_command(&format!("  {installed} "), installed));
+        assert!(!same_command(r#""F:\Dev\hexway\target\release\hexway.exe""#, installed), "a development build");
+        assert!(!same_command(&format!("{installed} --restore-shell"), installed), "another command");
+        assert!(!same_command("", installed));
+        let own = std::env::current_exe().expect("own path").to_string_lossy().into_owned();
+        assert!(starts_this_hexway(&own) && starts_this_hexway(&format!("\"{own}\"")));
+        assert!(!starts_this_hexway(installed));
     }
 }

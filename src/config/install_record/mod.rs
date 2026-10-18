@@ -1,0 +1,175 @@
+//! `install.ini`, beside the installed programs: the record of what an
+//! install placed in that folder. `[install]` holds the record's schema, the
+//! installed version, when it was installed and last updated, and, while an
+//! install is under way, `installing` with the version it places;
+//! `[program.<token>]` holds each program's version, the settings schema it
+//! writes, its files, its Start menu shortcut and its SHA-256. It is the
+//! truth; the Installed apps entry is only its projection. Every name it holds
+//! is a bare name checked before use, and the folder it describes is derived
+//! from the known folder, never read from it or from the registry. Unknown
+//! sections and keys survive every write.
+
+// Submodules.
+mod apps_entry_values;
+mod bare_name;
+#[cfg(test)]
+mod install_record_tests;
+mod record_write;
+
+pub use apps_entry_values::{
+    AppsEntryValue, HEXWAY_PROGRAM, HEXWAY_SHORTCUT, QUIET_ARGUMENT, UNINSTALL_ARGUMENT, apps_entry_values,
+};
+pub use bare_name::{is_bare_file_name, is_bare_shortcut_name};
+pub use record_write::save_install_record;
+
+// -- Std Imports --
+use std::path::Path;
+
+// -- Crate Imports --
+use super::decode::decode;
+use super::ini::{IniDocument, parse};
+use super::settings::read_settings_bytes;
+use super::state_file::parse_instant;
+
+/// The record's file name, inside the install folder.
+pub const INSTALL_RECORD_FILE_NAME: &str = "install.ini";
+
+/// The schema this build writes and reads.
+pub const INSTALL_RECORD_SCHEMA: u32 = 1;
+
+const SECTION_INSTALL: &str = "install";
+const PROGRAM_PREFIX: &str = "program.";
+const KEY_SCHEMA: &str = "schema";
+const KEY_VERSION: &str = "version";
+const KEY_INSTALLED_AT: &str = "installed_at";
+const KEY_UPDATED_AT: &str = "updated_at";
+const KEY_INSTALLING: &str = "installing";
+const KEY_SETTINGS_SCHEMA: &str = "settings_schema";
+const KEY_FILES: &str = "files";
+const KEY_SHORTCUT: &str = "shortcut";
+const KEY_SHA256: &str = "sha256";
+
+/// What `install.ini` records.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct InstallRecord {
+    /// `[install] schema`; absent reads as 1.
+    pub schema: u32,
+    pub version: String,
+    /// Seconds since 1970 UTC.
+    pub installed_at: Option<i64>,
+    pub updated_at: Option<i64>,
+    /// The version an install in progress places. While it is set, each
+    /// program's files are the old and new lists together.
+    pub installing: Option<String>,
+    pub programs: Vec<ProgramRecord>,
+}
+
+/// One `[program.<token>]` section.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ProgramRecord {
+    /// Lower-case ASCII letters and digits: `hexway`.
+    pub token: String,
+    pub version: String,
+    /// The `settings.ini` schema this program writes.
+    pub settings_schema: u32,
+    /// Bare file names inside the install folder.
+    pub files: Vec<String>,
+    /// A bare `.lnk` name inside the Start menu's Programs folder.
+    pub shortcut: Option<String>,
+    /// 64 lower-case hex digits.
+    pub sha256: String,
+}
+
+/// What reading `install.ini` found.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum InstallRecordRead {
+    Absent,
+    /// The file is there but cannot be read or decoded.
+    Unreadable(String),
+    /// The record, and every name it held that is not a bare name, left out
+    /// of it.
+    Here { record: InstallRecord, refused_names: Vec<String> },
+}
+
+impl InstallRecord {
+    /// Whether an install stopped before it made the record exact.
+    pub fn interrupted(&self) -> bool {
+        self.installing.is_some()
+    }
+}
+
+/// Whether `token` can name a program section.
+pub(in crate::config) fn is_program_token(token: &str) -> bool {
+    !token.is_empty() && token.bytes().all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
+}
+
+/// The program token a `[program.<token>]` section name carries.
+fn program_token(section_name: &str) -> Option<String> {
+    let prefix = section_name.get(..PROGRAM_PREFIX.len())?;
+    let token = section_name[PROGRAM_PREFIX.len()..].to_ascii_lowercase();
+    (prefix.eq_ignore_ascii_case(PROGRAM_PREFIX) && is_program_token(&token)).then_some(token)
+}
+
+/// Read the `install.ini` at `path`.
+pub fn load_install_record(path: &Path) -> InstallRecordRead {
+    let bytes = match read_settings_bytes(path) {
+        Ok(Some(bytes)) => bytes,
+        Ok(None) => return InstallRecordRead::Absent,
+        Err(error) => return InstallRecordRead::Unreadable(error.to_string()),
+    };
+    match decode(&bytes) {
+        Ok(text) => {
+            let (record, refused_names) = record_of(&parse(&text, &mut Vec::new()));
+            InstallRecordRead::Here { record, refused_names }
+        }
+        Err(undecodable) => InstallRecordRead::Unreadable(undecodable.to_string()),
+    }
+}
+
+/// The record `document` holds, and the names it refused.
+fn record_of(document: &IniDocument) -> (InstallRecord, Vec<String>) {
+    let install = |key: &str| {
+        document
+            .section(SECTION_INSTALL)
+            .and_then(|section| section.entry(key))
+            .map(|entry| entry.value.trim().to_owned())
+    };
+    let mut refused_names = Vec::new();
+    let programs = document
+        .sections()
+        .iter()
+        .filter_map(|section| {
+            let token = program_token(&section.name)?;
+            let value = |key: &str| section.entry(key).map(|entry| entry.value.trim().to_owned()).unwrap_or_default();
+            let mut files = Vec::new();
+            for name in value(KEY_FILES).split(',').map(str::trim).filter(|name| !name.is_empty()) {
+                if is_bare_file_name(name) {
+                    files.push(name.to_owned());
+                } else {
+                    refused_names.push(name.to_owned());
+                }
+            }
+            let shortcut = Some(value(KEY_SHORTCUT)).filter(|name| !name.is_empty());
+            if let Some(name) = shortcut.as_ref().filter(|name| !is_bare_shortcut_name(name)) {
+                refused_names.push(name.clone());
+            }
+            Some(ProgramRecord {
+                token,
+                version: value(KEY_VERSION),
+                settings_schema: value(KEY_SETTINGS_SCHEMA).parse().unwrap_or(1),
+                files,
+                shortcut: shortcut.filter(|name| is_bare_shortcut_name(name)),
+                sha256: value(KEY_SHA256).to_ascii_lowercase(),
+            })
+        })
+        .collect();
+    let record = InstallRecord {
+        schema: install(KEY_SCHEMA).and_then(|text| text.parse().ok()).unwrap_or(1),
+        version: install(KEY_VERSION).unwrap_or_default(),
+        installed_at: install(KEY_INSTALLED_AT).and_then(|text| parse_instant(&text)),
+        updated_at: install(KEY_UPDATED_AT).and_then(|text| parse_instant(&text)),
+        installing: install(KEY_INSTALLING).filter(|text| !text.is_empty()),
+        programs,
+    };
+    (record, refused_names)
+}

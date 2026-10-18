@@ -40,7 +40,7 @@ use crate::platform::callback_guard::caught;
 use crate::platform::foreign::{is_shell_hook, shell_hook_message};
 use crate::platform::most_recent_error_code;
 use crate::platform::reserved_messages::TRAY_ORDER_MESSAGE;
-use crate::platform::system_event::{allow_taskbar_created, is_taskbar_created};
+use crate::platform::taskbar_created::{allow_taskbar_created, is_taskbar_created};
 use crate::tray::{
     FULLSCREEN_MARK_MESSAGE, OVERLAY_DESCRIPTION_MESSAGE, OVERLAY_MESSAGE, PROGRESS_STATE_MESSAGE, PROGRESS_VALUE_MESSAGE,
     THUMB_BAR_ADD_MESSAGE, THUMB_BAR_IMAGES_MESSAGE, THUMB_BAR_UPDATE_MESSAGE, fullscreen_request, tab_request,

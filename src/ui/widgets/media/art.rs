@@ -15,7 +15,7 @@ use crate::ui::status::MediaShown;
 /// FNV-1a over the art's own key and the size.
 pub fn art_key(art: u64, pixels: u32) -> u64 {
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-    for byte in [b'r'].into_iter().chain(art.to_le_bytes()).chain(pixels.to_le_bytes()) {
+    for byte in b"r".iter().copied().chain(art.to_le_bytes()).chain(pixels.to_le_bytes()) {
         hash ^= u64::from(byte);
         hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
     }

@@ -10,8 +10,8 @@
 // -- Crate Imports --
 use super::super::AppState;
 use super::super::settings_lifecycle::SettingsOpening;
-use crate::config::{StoreSource, empty_start_page};
-use crate::platform::{SIGN_IN_RUN, hexway_command, read_run_value, write_run_value};
+use crate::config::{Committed, SettingsSession, StoreSource, empty_start_page};
+use crate::platform::{SIGN_IN_RUN, hexway_command, read_run_value, starts_this_hexway, write_run_value};
 use crate::ui::Page;
 use crate::ui::copy::Phrase;
 use crate::ui::settings_copy as copy;
@@ -37,6 +37,21 @@ pub(in crate::app::state) fn open_setup_and_takeover(steps: &mut impl SetupSteps
     steps.offer_setup();
     steps.start_takeover_now();
     steps.refresh_settings();
+}
+
+/// End a first run: the session's fresh-file commit when Get started was
+/// open, `None` otherwise. The commit holds no file when one exists.
+pub(in crate::app::state) fn end_first_run(
+    get_started: &mut bool,
+    session: &mut SettingsSession,
+) -> Option<Committed> {
+    std::mem::take(get_started).then(|| session.create_fresh_file())
+}
+
+/// Leave a first run unfinished: ending it afterwards writes nothing, and
+/// the next start opens Get started again.
+pub(in crate::app::state) fn leave_first_run(get_started: &mut bool) {
+    *get_started = false;
 }
 
 impl SetupSteps for AppState {
@@ -77,10 +92,9 @@ impl AppState {
     /// End Get started: the fresh file is written when there is none, and
     /// the page leaves the rail.
     pub(in crate::app::state) fn finish_get_started(&mut self) {
-        if !std::mem::take(&mut self.settings_app.get_started) {
+        let Some(committed) = end_first_run(&mut self.settings_app.get_started, &mut self.settings.session) else {
             return;
-        }
-        let committed = self.settings.session.create_fresh_file();
+        };
         self.hand_to_writer(committed);
         self.refresh_settings_window();
         self.with_view(|view| view.go_to(Page::Appearance));
@@ -98,12 +112,13 @@ impl AppState {
         self.refresh_start_layout(Default::default());
     }
 
-    /// Whether Hexway starts with Windows; `None` when the registry says
-    /// nothing readable.
+    /// Whether this Hexway starts with Windows: the `Run` value names this
+    /// very program, not another copy. `None` when the registry says nothing
+    /// readable.
     pub(in crate::app::state) fn starts_with_windows(&self) -> Option<bool> {
         read_run_value(SIGN_IN_RUN)
             .ok()
-            .map(|value| value.is_some())
+            .map(|value| value.is_some_and(|command| starts_this_hexway(&command)))
     }
 
     /// Turn Start with Windows on or off.

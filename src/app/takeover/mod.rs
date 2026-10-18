@@ -24,10 +24,11 @@ mod win_key_write_tests;
 
 pub(in crate::app) use band_check::{BandCheck, BandLook, band_matches};
 pub(in crate::app) use band_follow::{BandFollow, BandStep};
-pub use commands::{LaunchMode, launch_mode, restore_shell};
-pub(in crate::app) use commands::this_installation;
+pub use commands::restore_shell;
+pub(in crate::app) use commands::{settle_record, this_installation};
 pub(in crate::app) use process_hands::unix_now;
-pub(in crate::app) use recovery::{Settled, may_take, may_take_by_itself, settle};
+pub use recovery::Settled;
+pub(in crate::app) use recovery::{may_take, may_take_by_itself, settle};
 pub(in crate::app) use restore_guard::{HELD, Held, RestoreGuard, restore_held, restore_on_panic};
 pub(in crate::app) use trial::{RehideStep, RehideWatch, TakeoverPhase, TrialStep};
 pub(in crate::app) use way_back::{GiveBack, ShellHands, WayBack, give_back, original_of, take_over};

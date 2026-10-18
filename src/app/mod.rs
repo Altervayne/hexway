@@ -11,6 +11,7 @@ mod account;
 mod arranger_jobs;
 mod arranger_watch;
 mod hives;
+mod launch_mode;
 mod loop_worker;
 mod quiet;
 mod request_worker;
@@ -22,12 +23,17 @@ mod state;
 mod status;
 mod takeover;
 mod theme_choice;
+mod uninstall;
 mod windows;
 mod workers;
 
-// Re-exported for `main` to build and run.
+// Re-exported for the programs built on the library.
 pub use state::{AppState, StartupSettings};
-pub use takeover::{LaunchMode, launch_mode, restore_shell};
+pub use launch_mode::{LaunchMode, launch_mode};
+pub use takeover::{Settled, restore_shell};
+pub use uninstall::{
+    SettingsLeft, UninstallChoice, UninstallReport, UninstallStep, UninstallStop, uninstall, uninstall_this_copy,
+};
 
 // -- Crate Imports --
 use workers::WorkerSpawnError;

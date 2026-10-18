@@ -189,15 +189,15 @@ pub fn save_shell_win_keys(path: &Path, installation: &str, keys: &ShellWinKeys)
     })
 }
 
-/// Take the kept takeover out of the `state.ini` at `path`. It binds the
-/// section to no installation.
+/// Take the kept takeover out of the `state.ini` at `path`. The section's
+/// `installation` stays: without `replace`, it keeps nothing.
 pub fn save_shell_off(path: &Path) -> Result<(), String> {
     super::save_state_operations(path, &[remove(KEY_REPLACE)])
 }
 
 /// Take the Windows key switches out of the `state.ini` at `path`: Reset all
-/// leaves them Windows' with the taskbar itself. It binds the section to no
-/// installation.
+/// leaves them Windows' with the taskbar itself. The section's
+/// `installation` stays.
 pub fn save_shell_keys_off(path: &Path) -> Result<(), String> {
     super::save_state_operations(path, &[remove(KEY_WIN_KEY), remove(KEY_SHORTCUTS)])
 }

@@ -14,7 +14,7 @@ use windows::core::{PCWSTR, w};
 
 // -- Crate Imports --
 use crate::platform::foreign::{process_facts, window_process};
-use crate::platform::system_event::{note_own_taskbar_created, taskbar_created_message};
+use crate::platform::taskbar_created::{note_own_taskbar_created, taskbar_created_message};
 use crate::tray::TrayLook;
 
 /// The class every tray window has.

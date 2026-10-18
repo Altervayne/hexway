@@ -49,7 +49,7 @@ pub(in crate::app) fn recovery_of(
 
 /// What settling a record did.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::app) enum Settled {
+pub enum Settled {
     Nothing,
     /// The taskbar was put back from the record; `checked` when auto-hide
     /// read back as put back.

@@ -1,0 +1,19 @@
+//! Uninstalling Hexway: `hexway.exe --uninstall`, run before any window
+//! exists, so it never meets a running Hexway as another launch would. It
+//! asks every running Hexway to quit, puts the Windows taskbar back from the
+//! record in its own process, clears the kept takeover, and removes what the
+//! install placed, the Installed apps entry last; the person's settings stay
+//! or go to the Recycle Bin, as they choose. The order lives apart from the
+//! hands that carry it out, so it is tested without touching this PC.
+
+// Submodules.
+mod run;
+#[cfg(test)]
+mod scratch_harness;
+mod steps;
+#[cfg(test)]
+mod steps_tests;
+mod system_hands;
+
+pub use run::{uninstall, uninstall_this_copy};
+pub use steps::{SettingsLeft, UninstallChoice, UninstallReport, UninstallStep, UninstallStop};

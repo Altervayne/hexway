@@ -38,6 +38,7 @@ mod image_decode;
 mod image_pixels;
 mod input;
 mod input_language;
+mod install;
 mod installed_apps;
 mod languages;
 mod launch;
@@ -55,6 +56,7 @@ mod path_probe;
 mod power_status;
 mod picture_rules;
 mod presentation;
+mod quit_for_setup;
 mod reassert_budget;
 mod region_calendar;
 mod reserved_messages;
@@ -71,6 +73,7 @@ mod system_caret;
 mod system_panel;
 mod system_event;
 mod taskbar;
+mod taskbar_created;
 mod time_zone;
 mod tray;
 mod window;
@@ -139,7 +142,14 @@ pub use power_status::{PowerMode, PowerNotifications, PowerReading, power_mode, 
 pub use picture_rules::{PictureFit, PictureRefusal};
 pub use presentation::presenting_now;
 pub use region_calendar::regional_format;
-pub use run_at_sign_in::{SIGN_IN_RUN, hexway_command, read_run_value, write_run_value};
+pub use install::{
+    APPS_ENTRY_KEY, Recycling, SetupLock, data_folders, install_folder, recycle_folder, remove_apps_entry,
+    start_menu_programs_folder, write_apps_entry,
+};
+pub use quit_for_setup::{running_hexways, wait_for_exit};
+pub use run_at_sign_in::{
+    SIGN_IN_APPROVED, SIGN_IN_RUN, hexway_command, read_run_value, starts_this_hexway, write_run_value,
+};
 pub use save_dialog::{SaveWords, pick_save_path};
 pub use screen_identity::{ScreenIdentity, screen_identity};
 pub use session::{lock_workstation, sign_out, suspend, switch_user};

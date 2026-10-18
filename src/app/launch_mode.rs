@@ -1,0 +1,70 @@
+//! How a launch of `hexway.exe` runs, from its arguments: Hexway itself,
+//! the windowless `--restore-shell`, or the uninstaller (`--uninstall`, with
+//! `--quiet` for no window). The last two run before any window exists and
+//! never meet a running Hexway as another launch would. Any other argument
+//! starts Hexway as usual.
+
+// -- Std Imports --
+use std::ffi::OsString;
+
+// -- Crate Imports --
+use crate::config::{QUIET_ARGUMENT, UNINSTALL_ARGUMENT};
+
+/// The argument that puts the Windows taskbar back and ends.
+const RESTORE_SHELL: &str = "--restore-shell";
+
+/// How this launch runs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LaunchMode {
+    Normal,
+    RestoreShell,
+    /// Uninstall this copy; `quiet` with no window, keeping the settings.
+    Uninstall { quiet: bool },
+}
+
+/// How `arguments` (the program's own first) ask this launch to run.
+pub fn launch_mode(arguments: impl IntoIterator<Item = OsString>) -> LaunchMode {
+    let words: Vec<String> = arguments.into_iter().skip(1).map(|word| word.to_string_lossy().into_owned()).collect();
+    let is = |word: &String, argument: &str| word.eq_ignore_ascii_case(argument);
+    match words.as_slice() {
+        [word] if is(word, RESTORE_SHELL) => LaunchMode::RestoreShell,
+        [word] if is(word, UNINSTALL_ARGUMENT) => LaunchMode::Uninstall { quiet: false },
+        [word, quiet] if is(word, UNINSTALL_ARGUMENT) && is(quiet, QUIET_ARGUMENT) => {
+            LaunchMode::Uninstall { quiet: true }
+        }
+        _ => LaunchMode::Normal,
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{LaunchMode, launch_mode};
+    use std::ffi::OsString;
+
+    fn mode(words: &[&str]) -> LaunchMode {
+        launch_mode(words.iter().map(OsString::from))
+    }
+
+    #[test]
+    fn only_the_restore_argument_alone_runs_the_restore() {
+        assert_eq!(mode(&["hexway.exe", "--restore-shell"]), LaunchMode::RestoreShell);
+        assert_eq!(mode(&["hexway.exe", "--RESTORE-SHELL"]), LaunchMode::RestoreShell);
+        assert_eq!(mode(&["hexway.exe"]), LaunchMode::Normal);
+        assert_eq!(mode(&["hexway.exe", "--restore-shell", "now"]), LaunchMode::Normal);
+        assert_eq!(mode(&["--restore-shell"]), LaunchMode::Normal, "the program's own name is never an argument");
+    }
+
+    #[test]
+    fn the_uninstaller_runs_from_exactly_the_commands_the_apps_entry_holds() {
+        assert_eq!(mode(&["hexway.exe", "--uninstall"]), LaunchMode::Uninstall { quiet: false });
+        assert_eq!(mode(&["hexway.exe", "--Uninstall", "--QUIET"]), LaunchMode::Uninstall { quiet: true });
+        assert_eq!(mode(&["hexway.exe", "--quiet", "--uninstall"]), LaunchMode::Normal);
+        assert_eq!(mode(&["hexway.exe", "--uninstall", "--quiet", "now"]), LaunchMode::Normal);
+        assert_eq!(mode(&["hexway.exe", "--uninstall", "--restore-shell"]), LaunchMode::Normal);
+        assert_eq!(mode(&["--uninstall"]), LaunchMode::Normal, "the program's own name is never an argument");
+    }
+}

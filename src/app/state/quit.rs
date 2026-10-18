@@ -1,15 +1,19 @@
-//! Quitting Hexway from Settings > About, after its confirm, or by a close
-//! from outside. Bluetooth Hexway turned off, and not kept off, turns back on
-//! first, then the Windows taskbar Hexway hides comes back, a change waiting
-//! to be kept is reverted, a running routine stops
-//! (what it opened stays open), a hive switch stops between its steps (what
-//! moved stays), the settings window applies what was typed and closes, and
-//! the loop ends; dropping the state then flushes the writer and releases
-//! every bar. A close from outside only turns Bluetooth back on, gives the
+//! Quitting Hexway from Settings > About, after its confirm, for a setup or
+//! the uninstaller, or by a close from outside. Bluetooth Hexway turned off,
+//! and not kept off, turns back on first, then the Windows taskbar Hexway
+//! hides comes back, a change waiting to be kept is reverted, a running
+//! routine stops (what it opened stays open), a hive switch stops between its
+//! steps (what moved stays), the settings window applies what was typed and
+//! closes, and the loop ends; dropping the state then flushes the writer and
+//! releases every bar. Quitting for a setup or the uninstaller asks no
+//! confirm and quits as Quit Hexway does, except that a first run stays one:
+//! Get started open leaves no fresh `settings.ini`, so it opens again at the
+//! next start. A close from outside only turns Bluetooth back on, gives the
 //! Windows taskbar back and ends.
 
 // -- Crate Imports --
 use super::AppState;
+use super::setup::leave_first_run;
 use crate::app::takeover::WayBack;
 use crate::platform::request_exit;
 use crate::ui::RunChipAction;
@@ -18,7 +22,10 @@ use crate::ui::settings_copy::QUITTING;
 
 /// One thing quitting does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum QuitStep {
+pub(super) enum QuitStep {
+    /// Get started, open, is left unfinished: closing Settings then writes
+    /// no fresh file.
+    LeaveFirstRun,
     RestoreBluetooth,
     /// The Windows taskbar comes back, as quitting or a close from outside.
     RestoreTaskbar(WayBack),
@@ -30,7 +37,19 @@ enum QuitStep {
 }
 
 /// Quitting from Hexway, in order.
-const QUIT: [QuitStep; 7] = [
+pub(super) const QUIT: [QuitStep; 7] = [
+    QuitStep::RestoreBluetooth,
+    QuitStep::RestoreTaskbar(WayBack::Quit),
+    QuitStep::RevertGuarded,
+    QuitStep::StopRun,
+    QuitStep::StopSwitch,
+    QuitStep::CloseSettings,
+    QuitStep::Exit,
+];
+
+/// Quitting for a setup or the uninstaller, in order.
+pub(super) const QUIT_FOR_SETUP: [QuitStep; 8] = [
+    QuitStep::LeaveFirstRun,
     QuitStep::RestoreBluetooth,
     QuitStep::RestoreTaskbar(WayBack::Quit),
     QuitStep::RevertGuarded,
@@ -45,7 +64,8 @@ const CLOSED_FROM_OUTSIDE: [QuitStep; 3] =
     [QuitStep::RestoreBluetooth, QuitStep::RestoreTaskbar(WayBack::ClosedFromOutside), QuitStep::Exit];
 
 /// What each step of quitting does, asked of whoever quits.
-trait Quitting {
+pub(super) trait Quitting {
+    fn leave_the_first_run(&mut self);
     fn turn_bluetooth_back_on(&mut self);
     fn give_the_taskbar_back(&mut self, way: WayBack);
     fn revert_what_waits(&mut self);
@@ -56,9 +76,10 @@ trait Quitting {
 }
 
 /// Take `steps` in order.
-fn quit_by(quitting: &mut impl Quitting, steps: &[QuitStep]) {
+pub(super) fn quit_by(quitting: &mut impl Quitting, steps: &[QuitStep]) {
     for step in steps {
         match step {
+            QuitStep::LeaveFirstRun => quitting.leave_the_first_run(),
             QuitStep::RestoreBluetooth => quitting.turn_bluetooth_back_on(),
             QuitStep::RestoreTaskbar(way) => quitting.give_the_taskbar_back(*way),
             QuitStep::RevertGuarded => quitting.revert_what_waits(),
@@ -76,6 +97,11 @@ impl AppState {
         quit_by(self, &QUIT);
     }
 
+    /// Quit for a setup or the uninstaller, with no confirm.
+    pub(super) fn quit_for_setup(&mut self) {
+        quit_by(self, &QUIT_FOR_SETUP);
+    }
+
     /// A close from outside ends Hexway: Bluetooth Hexway asked off turns
     /// back on first, then the Windows taskbar comes back.
     pub(super) fn exit_from_outside(&mut self) {
@@ -84,6 +110,10 @@ impl AppState {
 }
 
 impl Quitting for AppState {
+    fn leave_the_first_run(&mut self) {
+        leave_first_run(&mut self.settings_app.get_started);
+    }
+
     fn turn_bluetooth_back_on(&mut self) {
         self.restore_bluetooth_before_quit();
     }
@@ -121,7 +151,7 @@ impl Quitting for AppState {
 
 #[cfg(test)]
 mod tests {
-    use super::{CLOSED_FROM_OUTSIDE, QUIT, Quitting, quit_by};
+    use super::{CLOSED_FROM_OUTSIDE, QUIT, QUIT_FOR_SETUP, Quitting, quit_by};
     use crate::app::takeover::WayBack;
 
     /// Quitting as a list of what was done.
@@ -129,6 +159,9 @@ mod tests {
     struct Recorder(Vec<&'static str>);
 
     impl Quitting for Recorder {
+        fn leave_the_first_run(&mut self) {
+            self.0.push("first run stays");
+        }
         fn turn_bluetooth_back_on(&mut self) {
             self.0.push("bluetooth");
         }
@@ -164,5 +197,19 @@ mod tests {
         let mut closed = Recorder::default();
         quit_by(&mut closed, &CLOSED_FROM_OUTSIDE);
         assert_eq!(closed.0, ["bluetooth", "taskbar on close", "exit"]);
+    }
+
+    #[test]
+    fn quitting_for_a_setup_is_quit_hexway_with_the_first_run_left_before_settings_close() {
+        let mut setup = Recorder::default();
+        quit_by(&mut setup, &QUIT_FOR_SETUP);
+        assert_eq!(
+            setup.0,
+            ["first run stays", "bluetooth", "taskbar on quit", "revert", "run", "switch", "settings", "exit"]
+        );
+        assert_eq!(QUIT_FOR_SETUP[1..], QUIT, "every other step is Quit Hexway's");
+        let mut quit = Recorder::default();
+        quit_by(&mut quit, &QUIT);
+        assert!(!quit.0.contains(&"first run stays"), "Quit Hexway still ends Get started");
     }
 }

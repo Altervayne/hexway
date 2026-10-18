@@ -12,7 +12,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 // -- Crate Imports --
 use super::backup::{newest_rolling_backup, parse_utc_stamp, utc_stamp};
-use super::save::SettingsPaths;
+use super::save::{SettingsPaths, read_settings_bytes};
 
 const PINNED_PREFIX: &str = "settings-";
 const PINNED_SUFFIX: &str = ".ini";
@@ -42,16 +42,22 @@ pub enum BackupPin {
     /// The save takes `config.ini`'s settings over, or imports a setup.
     BeforeHandover,
     BeforeImport,
+    /// A newer Hexway is about to be installed over this one.
+    BeforeUpgrade,
+    /// An older Hexway is about to be installed over this one.
+    BeforeDowngrade,
 }
 
 impl BackupPin {
-    const ALL: [BackupPin; 6] = [
+    const ALL: [BackupPin; 8] = [
         BackupPin::BeforeReset,
         BackupPin::LargeDelete,
         BackupPin::Removed,
         BackupPin::BeforeEmpty,
         BackupPin::BeforeHandover,
         BackupPin::BeforeImport,
+        BackupPin::BeforeUpgrade,
+        BackupPin::BeforeDowngrade,
     ];
 
     /// The reason as a file name carries it.
@@ -63,6 +69,8 @@ impl BackupPin {
             BackupPin::BeforeEmpty => "before-empty",
             BackupPin::BeforeHandover => "before-handover",
             BackupPin::BeforeImport => "before-import",
+            BackupPin::BeforeUpgrade => "before-upgrade",
+            BackupPin::BeforeDowngrade => "before-downgrade",
         }
     }
 }
@@ -165,7 +173,9 @@ pub(super) fn take_pinned_backups(
             | BackupPin::LargeDelete
             | BackupPin::Removed
             | BackupPin::BeforeHandover
-            | BackupPin::BeforeImport => {
+            | BackupPin::BeforeImport
+            | BackupPin::BeforeUpgrade
+            | BackupPin::BeforeDowngrade => {
                 keep_pinned_backup(replaced, backup_directory, now_seconds, *pin)?;
             }
             BackupPin::BeforeEmpty => {
@@ -198,6 +208,31 @@ pub fn keep_copy(
         .duration_since(UNIX_EPOCH)
         .map_or(0, |since| since.as_secs());
     keep_pinned_backup(bytes, backup_directory, now_seconds, pin)
+}
+
+/// Which way an install changes Hexway's version.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VersionChange {
+    Upgrade,
+    Downgrade,
+}
+
+/// Pin `settings.ini` as it is on disk before an install changes Hexway's
+/// version: its bytes copied unread, whatever they hold. `None` when there
+/// is no `settings.ini` to keep. A failure is the install's reason to stop.
+pub fn pin_before_version_change(
+    paths: &SettingsPaths,
+    change: VersionChange,
+    now: SystemTime,
+) -> io::Result<Option<PathBuf>> {
+    let Some(bytes) = read_settings_bytes(&paths.settings_file)? else {
+        return Ok(None);
+    };
+    let pin = match change {
+        VersionChange::Upgrade => BackupPin::BeforeUpgrade,
+        VersionChange::Downgrade => BackupPin::BeforeDowngrade,
+    };
+    keep_copy(paths, &bytes, pin, now).map(Some)
 }
 
 // #########
@@ -264,6 +299,52 @@ mod tests {
                 .join(pinned_backup_name(NOON, BackupPin::LargeDelete))
                 .exists()
         );
+    }
+
+    #[test]
+    fn a_version_change_pins_the_file_as_it_is_named_by_direction_and_nothing_when_absent() {
+        use super::{SettingsPaths, VersionChange, pin_before_version_change};
+        use std::time::{Duration, UNIX_EPOCH};
+        let scratch = ScratchDirectory::new("pinned_version_change");
+        let backups = scratch.path.join("backups");
+        let paths = SettingsPaths {
+            settings_file: scratch.path.join("settings.ini"),
+            backup_directory: Some(backups.clone()),
+        };
+        let now = UNIX_EPOCH + Duration::from_secs(NOON);
+        assert_eq!(pin_before_version_change(&paths, VersionChange::Upgrade, now).unwrap(), None);
+        assert!(!backups.exists(), "no settings.ini, nothing written");
+        let bytes = b"\xFF\xFEnot even text";
+        std::fs::write(&paths.settings_file, bytes).unwrap();
+        let upgrade = pin_before_version_change(&paths, VersionChange::Upgrade, now).unwrap().unwrap();
+        assert_eq!(upgrade, backups.join("settings-20261006T120000Z-before-upgrade.ini"));
+        assert_eq!(std::fs::read(&upgrade).unwrap(), bytes, "copied unread");
+        let later = now + Duration::from_secs(1);
+        let downgrade = pin_before_version_change(&paths, VersionChange::Downgrade, later).unwrap().unwrap();
+        assert_eq!(downgrade, backups.join("settings-20261006T120001Z-before-downgrade.ini"));
+        let no_folder = SettingsPaths { backup_directory: None, ..paths };
+        let refused = pin_before_version_change(&no_folder, VersionChange::Upgrade, now);
+        assert!(refused.is_err(), "a pin that cannot be kept stops the install");
+    }
+
+    #[test]
+    fn the_twenty_pin_pruning_counts_the_version_change_pins() {
+        let scratch = ScratchDirectory::new("pinned_version_prune");
+        let backups = scratch.path.join("backups");
+        for pin in [BackupPin::BeforeUpgrade, BackupPin::BeforeDowngrade] {
+            let name = pinned_backup_name(NOON, pin);
+            assert_eq!(parse_pinned_name(&name), Some(NOON), "{name}");
+        }
+        for index in 0..15 {
+            keep_pinned_backup(b"old", &backups, NOON + index, BackupPin::BeforeUpgrade).unwrap();
+        }
+        for index in 15..25 {
+            keep_pinned_backup(b"new", &backups, NOON + index, BackupPin::LargeDelete).unwrap();
+        }
+        let left = std::fs::read_dir(&backups).unwrap().count();
+        assert_eq!(left, KEPT_PINNED_COUNT);
+        assert!(!backups.join(pinned_backup_name(NOON, BackupPin::BeforeUpgrade)).exists());
+        assert!(backups.join(pinned_backup_name(NOON + 5, BackupPin::BeforeUpgrade)).exists());
     }
 
     #[test]
