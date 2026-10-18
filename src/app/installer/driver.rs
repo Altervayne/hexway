@@ -15,6 +15,7 @@ use std::thread::JoinHandle;
 // -- Crate Imports --
 use super::facts::{SetupFacts, SetupPlaces, check_space, read_running};
 use super::link_plan::{commit_step, link_plan};
+use super::outside_places::OutsidePlaces;
 use super::payload::{PayloadProgram, download_page};
 use super::sign_in::sign_in_for;
 use super::steps::{Answer, InstallJob, RunEnd, run_install};
@@ -117,12 +118,14 @@ impl SetupDriver {
             stop: Arc::clone(&self.stop),
             asked: Arc::clone(&self.asked),
         };
-        let mut hands = SystemHands::new(payload, self.facts.clone(), link, self.language.clone(), links);
+        let outside = OutsidePlaces::this_pc();
+        let mut hands = SystemHands::new(payload, self.facts.clone(), link, self.language.clone(), links, outside);
         let worker_job = job.clone();
         let spawned = std::thread::Builder::new().name("setup-work".to_owned()).spawn(move || {
             // The shortcuts' link object runs in an apartment.
             let _apartment = ComApartment::enter_multithreaded();
             let end = run_install(&mut hands, &worker_job);
+            hands.report.note(format!("hexway: the run ended: {end:?}"));
             hands.link.say(|work| work.end = Some(end));
         });
         let steps = job.steps();

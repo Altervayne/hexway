@@ -227,7 +227,7 @@ pub(super) fn slide_offset(edge: Option<DockEdge>) -> LogicalPoint {
     }
 }
 
-/// Where along Start's bar-facing edge the mark's centre falls, in Start-local
+/// Where along Start's bar-facing edge the logo's centre falls, in Start-local
 /// DIPs: the bar-local centre taken to the screen, then into Start.
 fn seam_center_on_start(
     center: LogicalPoint,

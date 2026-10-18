@@ -58,7 +58,8 @@ pub struct RenderDevice {
     images: RefCell<ImageCache<ID2D1Bitmap1>>,
     /// Always one device pixel wide: island and plate borders.
     hairline_style: ID2D1StrokeStyle1,
-    /// Miter joins and flat caps, scaled with the frame: the mark's hexagon.
+    /// Miter joins and flat caps, scaled with the frame: console glyphs and
+    /// stroked shapes.
     glyph_style: ID2D1StrokeStyle1,
     /// Round caps and joins, scaled with the frame: premium glyphs.
     round_style: ID2D1StrokeStyle1,

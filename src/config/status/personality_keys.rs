@@ -1,8 +1,9 @@
-//! `[personality]`: whether the Hexway mark on the Start button shows when
-//! Windows has no internet and when energy saver is on, whether Hexway's own
-//! motion goes calm while energy saver is on, and whether the bars play
-//! their reveal when Hexway starts. Display choices only: the stored
-//! `[look] motion` is never touched by the calm.
+//! `[personality]`: whether the Hexway logo on the Start button shows no
+//! internet, energy saver, Focus and Quiet mode (the key keeps
+//! the name `living_mark`), whether Hexway's own motion goes calm while
+//! energy saver is on, and whether the bars play their reveal when Hexway
+//! starts. Display choices only: the stored `[look] motion` is never touched
+//! by the calm.
 
 // -- Crate Imports --
 use crate::config::diagnostic::Diagnostic;
@@ -30,7 +31,7 @@ pub struct PersonalityLayer {
 /// defaults, key by key.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct EffectivePersonality {
-    /// The mark's line breaks with no internet and its hexagon calms on
+    /// The logo's bar breaks with no internet and its brackets calm on
     /// energy saver.
     pub living_mark: bool,
     /// Hexway's motion stops while energy saver is on.

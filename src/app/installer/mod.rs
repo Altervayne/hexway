@@ -19,9 +19,11 @@ mod install_search;
 mod job;
 mod link_hands;
 mod link_plan;
+mod outside_places;
 mod payload;
 mod quitting;
 mod run_record;
+mod setup_report;
 mod sign_in;
 mod staging;
 mod steps;
@@ -30,6 +32,8 @@ mod steps_harness;
 #[cfg(test)]
 mod steps_tests;
 mod system_hands;
+#[cfg(test)]
+mod system_run_tests;
 mod versions;
 mod work;
 

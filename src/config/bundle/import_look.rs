@@ -90,7 +90,7 @@ pub(super) fn plan_app_icons(
 
 /// The Look part's `[look] start_button_icon`, when it names a picture: the
 /// one the file carries whole, under its stored name, else left out, as a
-/// preset's is, so the button keeps the mark rather than a missing picture.
+/// preset's is, so the button keeps the logo rather than a missing picture.
 pub(super) fn follow_start_button_picture(map: &Map, plan: &mut ImportPlan) {
     let place = plan.operations.iter().position(|operation| {
         matches!(

@@ -2,9 +2,9 @@
 //! the program files through `Staging`, the running Hexways through their
 //! hosts, the settings' save point, the record beside the program, the
 //! shortcuts through `LinkHands`, the Installed apps entry, Start with
-//! Windows, and starting Hexway. Each keeps what its undo needs. Paths are
-//! the install folder the run was given and the known folders, joined with
-//! fixed names.
+//! Windows, and starting Hexway. Each keeps what its undo needs and puts
+//! each step and failure, in Windows' own words, in the run's report. Paths
+//! are the install folder and the places outside it, joined with fixed names.
 
 // -- Std Imports --
 use std::path::PathBuf;
@@ -12,31 +12,29 @@ use std::time::SystemTime;
 
 // -- Crate Imports --
 use super::facts::SetupFacts;
-use super::folder_checks::prepare_folder;
+use super::folder_checks::{clear_probe, prepare_folder};
 use super::link_hands::LinkHands;
 use super::link_plan::LinkPlan;
+use super::outside_places::OutsidePlaces;
 use super::payload::PayloadProgram;
 use super::quitting::{any_running, quit_running};
 use super::run_record::run_record;
+use super::setup_report::SetupReport;
 use super::staging::Staging;
 use super::sign_in::SignIn;
 use super::steps::{Answer, LinksWritten, QuitAnswer, SetupHands, StageFailure, SwapFailure};
 use super::work::WorkLink;
-use crate::app::install_folder::{PROBE_NAMES, same_path_text};
+use crate::app::install_folder::same_path_text;
 use crate::app::takeover::settle_record;
-use crate::app::uninstall::is_link;
 use crate::config::{
     HEXWAY_PROGRAM, INSTALL_RECORD_FILE_NAME, InstallRecord, VersionChange, apps_entry_values, default_settings_paths,
     pin_before_version_change, save_install_record,
 };
 use crate::platform::{
-    APPS_ENTRY_KEY, AppsEntrySnapshot, SIGN_IN_APPROVED, SIGN_IN_RUN, StartRefused, program_command,
-    restore_apps_entry, snapshot_apps_entry, start_program, write_apps_entry, write_run_value,
+    AppsEntrySnapshot, SIGN_IN_APPROVED, SIGN_IN_RUN, StartRefused, program_command, restore_apps_entry,
+    snapshot_apps_entry, start_program, write_apps_entry, write_run_value,
 };
 use crate::ui::{FinishProblem, FolderRefusal, NotOpened, ProgressStep, RunFailure};
-
-/// The name of the copy an uninstaller leaves in `%TEMP%`, before its id.
-const UNINSTALL_LEFTOVER: &str = "hexway-uninstall-";
 
 /// Setup's hands, with what each undo needs.
 pub(super) struct SystemHands {
@@ -45,6 +43,8 @@ pub(super) struct SystemHands {
     pub(super) link: WorkLink,
     /// The language the person chose in Setup, when Windows shows another.
     pub(super) language: Option<String>,
+    pub(super) report: SetupReport,
+    outside: OutsidePlaces,
     staging: Staging,
     links: LinkHands,
     /// The run made the install folder.
@@ -63,15 +63,20 @@ impl SystemHands {
         link: WorkLink,
         language: Option<String>,
         plan: LinkPlan,
+        outside: OutsidePlaces,
     ) -> Self {
         let staging = Staging::new(facts.folder.clone());
         let recorded = facts.record.as_ref().and_then(|record| record.programs.iter().find(|program| program.token == "hexway"));
-        let links = LinkHands::new(facts.folder.join(HEXWAY_PROGRAM), facts.folder.clone(), plan, recorded);
+        let program = facts.folder.join(HEXWAY_PROGRAM);
+        let links = LinkHands::new(program, facts.folder.clone(), plan, outside.links.clone(), recorded);
+        let run = format!("hexway: Setup {}, {:?}, in {}", payload.version, facts.flow, facts.folder.display());
         SystemHands {
             payload,
             facts,
             link,
             language,
+            report: SetupReport::new(&outside.temp, run),
+            outside,
             staging,
             links,
             made_folder: false,
@@ -98,6 +103,7 @@ impl SystemHands {
 
 impl SetupHands for SystemHands {
     fn report(&mut self, step: ProgressStep) {
+        self.report.note(format!("hexway: step {step:?}"));
         self.link.say(|work| {
             work.step = Some(step);
             work.fraction = 0.0;
@@ -118,7 +124,8 @@ impl SetupHands for SystemHands {
 
     fn prepare_folder(&mut self) -> Result<(), FolderRefusal> {
         let default = same_path_text(&self.facts.folder, &self.facts.default_folder);
-        let made = prepare_folder(&self.facts.folder, &self.facts.places, self.made_folder, default)?;
+        let made = prepare_folder(&self.facts.folder, &self.facts.places, self.made_folder, default)
+            .inspect_err(|refusal| self.report.note(format!("hexway: the install folder is refused: {refusal:?}")))?;
         self.made_folder |= made;
         Ok(())
     }
@@ -132,12 +139,8 @@ impl SetupHands for SystemHands {
 
     fn repair_leftovers(&mut self) {
         self.staging.repair();
-        if std::fs::symlink_metadata(&self.facts.folder).is_ok_and(|metadata| !is_link(&metadata)) {
-            for name in PROBE_NAMES {
-                let _ = std::fs::remove_file(self.facts.folder.join(name));
-            }
-        }
-        sweep_uninstall_leftovers();
+        clear_probe(&self.facts.folder);
+        self.outside.sweep_uninstall_leftovers();
     }
 
     fn has_room(&self) -> bool {
@@ -155,7 +158,8 @@ impl SetupHands for SystemHands {
                 link.say(|work| work.fraction = fraction);
             }
         };
-        self.staging.stage(self.payload.bytes, self.payload.sha256, &mut progress, &|| link.stopped())
+        let staged = self.staging.stage(self.payload.bytes, self.payload.sha256, &mut progress, &|| link.stopped());
+        self.report.checked("hexway: staging the new program", staged).map_err(|error| error.failure)
     }
 
     fn unstage(&mut self) {
@@ -178,7 +182,8 @@ impl SetupHands for SystemHands {
         let Some(paths) = default_settings_paths() else {
             return Ok(());
         };
-        pin_before_version_change(&paths, change, SystemTime::now()).map(|_| ()).map_err(|error| error.to_string())
+        let pinned = pin_before_version_change(&paths, change, SystemTime::now()).map(|_| ());
+        self.report.checked("hexway: taking the save point before the version change", pinned).map_err(|error| error.to_string())
     }
 
     fn reopen_old(&mut self) {
@@ -187,7 +192,7 @@ impl SetupHands for SystemHands {
         for program in programs {
             let folder = program.parent().map(PathBuf::from).unwrap_or_default();
             if let Err(refused) = start_program(&program, &folder) {
-                eprintln!("hexway: the Hexway that quit did not open again: {refused:?}");
+                self.report.note(format!("hexway: the Hexway that quit did not open again: {refused:?}"));
             }
         }
     }
@@ -195,7 +200,8 @@ impl SetupHands for SystemHands {
     fn mark_installing(&mut self) -> Result<(), String> {
         let path = self.record_path();
         self.record_before = Some(std::fs::read(&path).ok());
-        save_install_record(&path, &self.record(true))
+        let saved = save_install_record(&path, &self.record(true));
+        self.report.checked("hexway: writing install.ini as under way", saved)
     }
 
     fn restore_record(&mut self) {
@@ -212,7 +218,8 @@ impl SetupHands for SystemHands {
     }
 
     fn swap(&mut self) -> Result<(), SwapFailure> {
-        self.had_old = self.staging.swap()?;
+        let swapped = self.staging.swap();
+        self.had_old = self.report.checked("hexway: putting the new program in place", swapped).map_err(|error| error.failure)?;
         Ok(())
     }
 
@@ -221,7 +228,9 @@ impl SetupHands for SystemHands {
     }
 
     fn write_shortcuts(&mut self) -> LinksWritten {
-        self.links.write()
+        let written = self.links.write();
+        self.report.note(format!("hexway: the shortcuts: {written:?}"));
+        written
     }
 
     fn unwrite_shortcuts(&mut self) {
@@ -229,7 +238,8 @@ impl SetupHands for SystemHands {
     }
 
     fn finish_record(&mut self) -> Result<(), String> {
-        save_install_record(&self.record_path(), &self.record(false))
+        let saved = save_install_record(&self.record_path(), &self.record(false));
+        self.report.checked("hexway: writing install.ini", saved)
     }
 
     fn write_apps_entry(&mut self) -> Result<(), String> {
@@ -237,16 +247,19 @@ impl SetupHands for SystemHands {
         let taken = self.payload.bytes.len() as u64
             + std::fs::metadata(self.record_path()).map_or(0, |metadata| metadata.len());
         let values = apps_entry_values(&self.facts.folder, &record, taken);
-        self.apps_entry_before = Some(snapshot_apps_entry(APPS_ENTRY_KEY).map_err(|error| error.to_string())?);
-        write_apps_entry(APPS_ENTRY_KEY, &values).map_err(|error| error.to_string())
+        let key = self.outside.apps_entry_key.as_str();
+        let before = self.report.checked("hexway: reading the Installed apps entry", snapshot_apps_entry(key));
+        self.apps_entry_before = Some(before.map_err(|error| error.to_string())?);
+        let written = write_apps_entry(key, &values);
+        self.report.checked("hexway: writing the Installed apps entry", written).map_err(|error| error.to_string())
     }
 
     fn unwrite_apps_entry(&mut self) {
         let Some(before) = self.apps_entry_before.take() else {
             return;
         };
-        if let Err(error) = restore_apps_entry(APPS_ENTRY_KEY, &before) {
-            eprintln!("hexway: the Installed apps entry was not put back: {error}");
+        if let Err(error) = restore_apps_entry(&self.outside.apps_entry_key, &before) {
+            self.report.note(format!("hexway: the Installed apps entry was not put back: {error}"));
         }
     }
 
@@ -259,15 +272,20 @@ impl SetupHands for SystemHands {
             }
         };
         if let Err(error) = written {
-            eprintln!("hexway: Start with Windows was not changed: {error}");
+            self.report.note(format!("hexway: Start with Windows was not changed: {error}"));
         }
     }
 
     fn start_new(&mut self) -> Result<(), FinishProblem> {
-        start_program(&self.program(), &self.facts.folder).map(|_| ()).map_err(finish_problem)
+        let started = start_program(&self.program(), &self.facts.folder);
+        let started = started.inspect_err(|refused| self.report.note(format!("hexway: Hexway did not start: {refused:?}")));
+        started.map(|_| ()).map_err(finish_problem)
     }
 
     fn clean_up(&mut self) {
+        // The emptied staging folder too: one left behind reads as a run
+        // that died.
+        self.staging.unstage();
         self.staging.clean_previous();
     }
 }
@@ -278,19 +296,5 @@ pub(super) fn finish_problem(refused: StartRefused) -> FinishProblem {
         StartRefused::Breakaway => FinishProblem::Breakaway,
         StartRefused::Missing => FinishProblem::NotOpened(NotOpened::Removed),
         StartRefused::Blocked => FinishProblem::NotOpened(NotOpened::Blocked),
-    }
-}
-
-/// Remove the copies uninstallers left in `%TEMP%`, best effort: one that
-/// still runs stays.
-fn sweep_uninstall_leftovers() {
-    let Ok(entries) = std::fs::read_dir(std::env::temp_dir()) else {
-        return;
-    };
-    for entry in entries.flatten() {
-        let name = entry.file_name().to_string_lossy().to_lowercase();
-        if name.starts_with(UNINSTALL_LEFTOVER) && name.ends_with(".exe") {
-            let _ = std::fs::remove_file(entry.path());
-        }
     }
 }

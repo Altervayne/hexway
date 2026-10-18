@@ -1,7 +1,7 @@
 //! The settings window in Hexway's own window list. The tracker leaves
 //! Hexway's windows out by design, so the settings window joins the list as
 //! a button of its own while it is open, on the bar of the screen it is on
-//! (the main bar's when that screen has none), wearing the mark. A click goes
+//! (the main bar's when that screen has none), wearing the logo. A click goes
 //! through the window buttons' click table as a button of one window: what
 //! was in front is read at the press, so it minimizes the window that was in
 //! front and brings it forward otherwise, and the second click of a

@@ -140,7 +140,7 @@ pub struct Bar {
     /// The sound and the session the status elements show.
     status: status_state::StatusState,
     /// Windows that want attention with no button on any bar: the count on
-    /// the Start button's mark.
+    /// the Start button's logo.
     start_attention: Rc<Cell<usize>>,
     /// The person's own picture on the Start button.
     start_picture: Rc<RefCell<Option<StartPicture>>>,
@@ -252,7 +252,7 @@ impl Bar {
         self.start_attention.replace(count) != count
     }
 
-    /// What the Start button shows in place of the mark.
+    /// What the Start button shows in place of the logo.
     pub fn set_start_picture(&self, picture: Option<StartPicture>) -> bool {
         let changed = *self.start_picture.borrow() != picture;
         self.start_picture.replace(picture);

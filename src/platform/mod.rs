@@ -156,6 +156,8 @@ pub use run_at_sign_in::{
     SIGN_IN_APPROVED, SIGN_IN_RUN, hexway_command, program_command, read_run_value, starts_program,
     starts_this_hexway, write_run_value,
 };
+#[cfg(test)]
+pub use run_at_sign_in::RunValue;
 pub use save_dialog::{SaveWords, pick_save_path};
 pub use screen_identity::{ScreenIdentity, screen_identity};
 pub use session::{lock_workstation, sign_out, suspend, switch_user};

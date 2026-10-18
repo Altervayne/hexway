@@ -1,9 +1,9 @@
-//! The Start button: the mark, alone when compact, or leading a search field
+//! The Start button: the logo, alone when compact, or leading a search field
 //! with a "Search" placeholder. A docked field sits in a framed box inside the
 //! element; on islands the island itself is the field. While Start it opened
 //! is up the placeholder gives way, so only one search box is on screen. A
 //! click opens Start, which the application anchors to this button. A count on
-//! the mark says how many windows want attention with no button on any bar.
+//! the logo says how many windows want attention with no button on any bar.
 
 // -- Std Imports --
 use std::cell::{Cell, RefCell};
@@ -19,23 +19,23 @@ use crate::render::{
 };
 use crate::ui::bar::WidgetFrame;
 use super::start_picture::{StartPicture, draw_start_picture};
-use crate::ui::glyphs::{MarkLook, MarkState, draw_mark_carrying, mark_width};
+use crate::ui::glyphs::{LogoState, draw_start_logo, logo_slot_width};
 use crate::ui::widget::{Widget, WidgetAction};
 
 /// The placeholder in the field.
 const PLACEHOLDER: TextKey = TextKey::new("start_button.search");
-/// Where the mark starts in a field: inside a docked frame, and clear of an
+/// Where the logo starts in a field: inside a docked frame, and clear of an
 /// island's hexagon point.
 const DOCKED_FIELD_PADDING: f32 = 8.0;
 const ISLAND_FIELD_PADDING: f32 = 14.0;
-/// The gap after the mark, and the docked frame's inset across the field.
+/// The gap after the logo, and the docked frame's inset across the field.
 const FIELD_GAP: f32 = 8.0;
 const FRAME_INSET: f32 = 4.0;
 /// The placeholder's line box.
 const PLACEHOLDER_HEIGHT: f32 = 20.0;
 
-/// Where the mark's centre sits in a Start element.
-pub(in crate::ui) fn mark_center(
+/// Where the logo's centre sits in a Start element.
+pub(in crate::ui) fn logo_center(
     bounds: LogicalRect,
     compact: bool,
     islands: bool,
@@ -53,7 +53,7 @@ pub(in crate::ui) fn mark_center(
         DOCKED_FIELD_PADDING
     };
     LogicalPoint {
-        x: bounds.left + padding + mark_width() / 2.0,
+        x: bounds.left + padding + logo_slot_width() / 2.0,
         y: middle_y,
     }
 }
@@ -65,19 +65,19 @@ pub(in crate::ui) fn mark_center(
 pub(in crate::ui) struct StartButton {
     /// Windows that want attention with no button on any bar.
     attention: Rc<Cell<usize>>,
-    /// The person's own picture in place of the mark.
+    /// The person's own picture in place of the logo.
     picture: Rc<RefCell<Option<StartPicture>>>,
-    /// The state of the machine the mark carries; a picture carries none.
-    mark: Rc<Cell<MarkState>>,
+    /// The state of the machine the logo carries; a picture carries none.
+    logo: Rc<Cell<LogoState>>,
 }
 
 impl StartButton {
     pub(in crate::ui) fn new(
         attention: Rc<Cell<usize>>,
         picture: Rc<RefCell<Option<StartPicture>>>,
-        mark: Rc<Cell<MarkState>>,
+        logo: Rc<Cell<LogoState>>,
     ) -> StartButton {
-        StartButton { attention, picture, mark }
+        StartButton { attention, picture, logo }
     }
 }
 
@@ -94,14 +94,7 @@ impl Widget for StartButton {
         let spec = frame.look.spec;
         let palette = frame.look.palette;
         let bounds = frame.bounds;
-        let look = if frame.state.open {
-            MarkLook::Open
-        } else if spec.is_console() {
-            MarkLook::Console
-        } else {
-            MarkLook::Rest
-        };
-        let center = mark_center(bounds, frame.compact, spec.is_islands());
+        let center = logo_center(bounds, frame.compact, spec.is_islands());
 
         if !frame.compact && !spec.is_islands() {
             let field = LogicalRect {
@@ -134,7 +127,7 @@ impl Widget for StartButton {
             None => false,
         };
         if !pictured {
-            draw_mark_carrying(context, center, (look, self.mark.get()), palette)?;
+            draw_start_logo(context, center, (frame.state.open, self.logo.get()), palette)?;
         }
         draw_attention_count(
             context,
@@ -148,7 +141,7 @@ impl Widget for StartButton {
         if frame.compact || frame.state.open {
             return Ok(());
         }
-        let text_left = center.x + mark_width() / 2.0 + FIELD_GAP;
+        let text_left = center.x + logo_slot_width() / 2.0 + FIELD_GAP;
         let placeholder = LogicalRect {
             left: text_left,
             top: center.y - PLACEHOLDER_HEIGHT / 2.0,
@@ -169,8 +162,8 @@ impl Widget for StartButton {
     }
 }
 
-/// The attention count on the mark: an accent pill 16 tall over a ring of the
-/// surface, on the mark's far side toward the end of the bar, kept 1 DIP
+/// The attention count on the logo: an accent pill 16 tall over a ring of the
+/// surface, on the logo's far side toward the end of the bar, kept 1 DIP
 /// inside the element so its clip never cuts it. "99+" caps it.
 fn draw_attention_count(
     context: &mut RenderContext<'_>,

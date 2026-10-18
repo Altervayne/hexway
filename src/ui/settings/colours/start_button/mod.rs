@@ -150,7 +150,7 @@ impl SettingsView {
         })
     }
 
-    /// Show `icon` on the button, as one step: the mark gives way to an
+    /// Show `icon` on the button, as one step: the logo gives way to an
     /// icon, and a fill keeps filling only with a picture.
     pub(in crate::ui) fn commit_icon(&mut self, icon: TileIcon) -> SettingsOutcome {
         let look = &self.model.settings.look.start_button;

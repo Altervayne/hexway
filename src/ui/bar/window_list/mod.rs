@@ -85,7 +85,7 @@ pub struct WindowSlot {
     /// The colour of a hive one of its windows belongs to: its button wears
     /// that hive's tab.
     pub hive_tab: Option<String>,
-    /// One of Hexway's own windows: the mark stands in for its icon.
+    /// One of Hexway's own windows: the logo stands in for its icon.
     pub own: bool,
     /// The glyph or letters the person chose for its app, in place of its
     /// icon.

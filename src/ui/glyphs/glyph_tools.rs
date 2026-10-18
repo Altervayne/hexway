@@ -24,6 +24,7 @@ const fn glyph(steps: &'static [GlyphStep]) -> Glyph {
     Glyph {
         canvas: 20.0,
         steps,
+        parts: &[],
     }
 }
 
@@ -152,7 +153,7 @@ pub(in crate::ui) const DUPLICATE: Glyph = glyph(&[
 
 /// The glyph a built-in action shows.
 pub(in crate::ui) fn action_glyph(action: QuickAction) -> &'static Glyph {
-    use super::{glyph_edit, glyph_set, glyph_settings};
+    use super::{LOGO, glyph_edit, glyph_set};
     match action {
         QuickAction::Lock => &glyph_set::LOCK,
         QuickAction::ShowDesktop => &glyph_set::DESKTOP,
@@ -162,7 +163,7 @@ pub(in crate::ui) fn action_glyph(action: QuickAction) -> &'static Glyph {
         QuickAction::Restart => &glyph_set::RESTART,
         QuickAction::ShutDown => &glyph_set::POWER,
         QuickAction::OpenHexwayConfig => &glyph_set::PAGE,
-        QuickAction::OpenHexwaySettings => &glyph_settings::HEXWAY,
+        QuickAction::OpenHexwaySettings => &LOGO,
         QuickAction::TaskManager => &PULSE,
         QuickAction::FileExplorer => &glyph_edit::FOLDER,
         QuickAction::Calculator => &CALCULATOR,

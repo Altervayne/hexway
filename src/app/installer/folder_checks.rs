@@ -210,6 +210,16 @@ pub(super) fn probe(folder: &Path) -> Result<(), FolderRefusal> {
     linked.map_err(|_| FolderRefusal::HardLinks)
 }
 
+/// Take away what a probe of `folder` left when its run died between its
+/// writes; never through a link.
+pub(super) fn clear_probe(folder: &Path) {
+    if std::fs::symlink_metadata(folder).is_ok_and(|metadata| !is_link(&metadata)) {
+        for name in PROBE_NAMES {
+            let _ = std::fs::remove_file(folder.join(name));
+        }
+    }
+}
+
 // #########
 // # Tests #
 // #########

@@ -16,6 +16,7 @@ const fn glyph(steps: &'static [GlyphStep]) -> Glyph {
     Glyph {
         canvas: 20.0,
         steps,
+        parts: &[],
     }
 }
 

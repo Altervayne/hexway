@@ -8,7 +8,7 @@ use crate::render::{Error as RenderError, Fill, LogicalRect, RenderContext, Shap
 use crate::ui::glyphs::draw_logo;
 
 /// The logo on a plate filling `bounds`, the plate at `opacity`.
-pub(in crate::ui) fn draw_own_mark(
+pub(in crate::ui) fn draw_own_logo(
     context: &mut RenderContext<'_>,
     bounds: LogicalRect,
     opacity: f32,
@@ -51,5 +51,5 @@ pub fn paint_own_icon(
         radius: (bounds.width() * 0.2).round(),
     };
     context.fill_shape(&plate, Fill::Solid(palette.surface_base))?;
-    draw_own_mark(context, bounds, 1.0, palette)
+    draw_own_logo(context, bounds, 1.0, palette)
 }

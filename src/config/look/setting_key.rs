@@ -65,7 +65,7 @@ pub enum SettingKey {
     MediaTitles,
     MediaLinger,
     MediaHidden,
-    /// The living mark, the calm on energy saver, and the startup reveal.
+    /// The living logo, the calm on energy saver, and the startup reveal.
     LivingMark,
     CalmOnSaver,
     StartupReveal,

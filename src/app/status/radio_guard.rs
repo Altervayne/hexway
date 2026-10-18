@@ -206,7 +206,7 @@ impl BluetoothGuard {
 }
 
 /// Whether the network worker runs: for a bar showing quick settings, a
-/// Start button drawing the living mark (when the person keeps it on), or a
+/// Start button whose logo shows status (when the person keeps it on), or a
 /// guard that may still have to put Bluetooth back.
 pub(in crate::app) fn network_worker_wanted(
     quick_settings: bool,
@@ -385,7 +385,7 @@ mod tests {
         let mut guard = BluetoothGuard::default();
         assert!(!network_worker_wanted(false, (false, true), &guard));
         assert!(network_worker_wanted(true, (false, false), &guard) && network_worker_wanted(false, (true, true), &guard));
-        assert!(!network_worker_wanted(false, (true, false), &guard), "the mark turned off needs no network");
+        assert!(!network_worker_wanted(false, (true, false), &guard), "a logo kept from showing status needs no network");
         guard.pressed(Bluetooth, false, true, SECOND);
         assert!(network_worker_wanted(false, (false, false), &guard), "asked: kept");
         guard.reported(Some(Off), 2 * SECOND);

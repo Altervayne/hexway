@@ -19,7 +19,7 @@ use crate::calendar::{WallTime, ZoneProvider, wall_of_instant};
 use crate::config::{QuietRecord, QuietUntil};
 use crate::platform::{ForeignWindow, WindowsZones, presenting_now};
 use crate::ui::copy::Phrase;
-use crate::ui::{AttentionShown, LineOffer, MarkState, QuietShown};
+use crate::ui::{AttentionShown, LineOffer, LogoState, QuietShown};
 
 /// How long a held line, or the line saying what came in, shows.
 const LINE_SHOWN_FOR: Duration = Duration::from_secs(8);
@@ -35,7 +35,7 @@ pub(in crate::app::state) struct QuietSide {
     shown: QuietShown,
     /// Quiet mode's tile and Focus's in quick settings, as last shown.
     tiles: (QuietShown, QuietShown),
-    pub(super) mark: MarkState,
+    pub(super) logo: LogoState,
     /// The minute presenting was last read in.
     minute: i64,
     /// Lines to show once the chip is free, in order.
@@ -75,12 +75,12 @@ pub(super) fn attention_shown(calm: Calm) -> AttentionShown {
     }
 }
 
-/// What the mark carries of `calm` at `now`, when nothing outranks it.
-pub(super) fn mark_calm(calm: Calm, now: i64) -> MarkState {
+/// What the logo carries of `calm` at `now`, when nothing outranks it.
+pub(super) fn logo_calm(calm: Calm, now: i64) -> LogoState {
     match calm {
-        Calm::Off => MarkState::Rest,
-        Calm::Quiet(_) | Calm::Presenting => MarkState::Quiet,
-        Calm::Focus { started, until } => MarkState::focus(until - now, until - started),
+        Calm::Off => LogoState::Rest,
+        Calm::Quiet(_) | Calm::Presenting => LogoState::Quiet,
+        Calm::Focus { started, until } => LogoState::focus(until - now, until - started),
     }
 }
 
@@ -94,7 +94,7 @@ impl QuietSide {
             calm: Calm::Off,
             shown: QuietShown::Off,
             tiles: (QuietShown::Off, QuietShown::Off),
-            mark: MarkState::Rest,
+            logo: LogoState::Rest,
             minute: -1,
             waiting: Vec::new(),
         }
@@ -118,8 +118,8 @@ impl AppState {
         if calm != previous || matches!(calm, Calm::Focus { .. }) {
             side.shown = quiet_shown(calm, now, &local_clock);
         }
-        let (shown, attention, mark) = (side.shown, attention_shown(calm), mark_calm(calm, now));
-        let mark_moved = std::mem::replace(&mut side.mark, mark) != mark;
+        let (shown, attention, logo) = (side.shown, attention_shown(calm), logo_calm(calm, now));
+        let logo_moved = std::mem::replace(&mut side.logo, logo) != logo;
         let (presenting, badges_hidden) = (side.presenting, self.tray.badges.overlays_hidden);
         for bar in &mut self.bars {
             let badges = bar.bar.set_presenting(presenting) | bar.bar.set_overlays_hidden(badges_hidden);
@@ -128,7 +128,7 @@ impl AppState {
             }
         }
         self.refresh_start_badges();
-        if mark_moved {
+        if logo_moved {
             self.refresh_bar_connection();
         }
         let focus_ended = matches!(previous, Calm::Focus { .. }) && !matches!(calm, Calm::Focus { .. });
@@ -241,15 +241,15 @@ impl AppState {
 
 #[cfg(test)]
 mod tests {
-    use super::{attention_shown, mark_calm, quiet_shown};
+    use super::{attention_shown, logo_calm, quiet_shown};
     use crate::app::quiet::Calm;
     use crate::config::QuietUntil;
-    use crate::ui::{AttentionShown, MarkState, QuietShown};
+    use crate::ui::{AttentionShown, LogoState, QuietShown};
 
     const NOW: i64 = 1_791_812_400;
 
     #[test]
-    fn each_calm_shows_on_the_bell_the_window_list_and_the_mark() {
+    fn each_calm_shows_on_the_bell_the_window_list_and_the_logo() {
         let clock = |instant: i64| (((instant / 3600) % 24) as u8, ((instant / 60) % 60) as u8);
         assert_eq!(quiet_shown(Calm::Off, NOW, &clock), QuietShown::Off);
         assert_eq!(quiet_shown(Calm::Quiet(QuietUntil::At(NOW + 1800)), NOW, &clock), QuietShown::Quiet { until: Some((14, 10)) });
@@ -261,8 +261,8 @@ mod tests {
         assert_eq!(attention_shown(Calm::Presenting), AttentionShown::Still);
         assert_eq!(attention_shown(Calm::Quiet(QuietUntil::ByHand)), AttentionShown::Still);
         assert_eq!(attention_shown(focus), AttentionShown::PipOnly);
-        assert_eq!(mark_calm(Calm::Off, NOW), MarkState::Rest);
-        assert_eq!(mark_calm(Calm::Presenting, NOW), MarkState::Quiet);
-        assert_eq!(mark_calm(focus, NOW), MarkState::focus(1080, 1500));
+        assert_eq!(logo_calm(Calm::Off, NOW), LogoState::Rest);
+        assert_eq!(logo_calm(Calm::Presenting, NOW), LogoState::Quiet);
+        assert_eq!(logo_calm(focus, NOW), LogoState::focus(1080, 1500));
     }
 }

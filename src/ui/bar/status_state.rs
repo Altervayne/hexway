@@ -19,7 +19,7 @@ use super::spec::ModuleKind;
 use crate::render::{DpiScale, MotionScale};
 use crate::ui::copy::ShownText;
 use crate::ui::start::{IconRequest, icon_key};
-use crate::ui::glyphs::MarkState;
+use crate::ui::glyphs::LogoState;
 use crate::ui::status::{
     AttentionShown, BatteryShown, IndicatorsShown, MediaShown, NetworkShown, OutputKind, QuietShown, VolumeShown,
 };
@@ -34,8 +34,8 @@ pub(super) struct StatusState {
     pending_media: Option<Option<MediaShown>>,
     /// The element whose panel is open on this bar.
     pub(super) panel_open: Option<ModuleKind>,
-    /// The state the Start button's mark carries.
-    pub(super) mark: Rc<Cell<MarkState>>,
+    /// The state the Start button's logo carries.
+    pub(super) logo: Rc<Cell<LogoState>>,
     /// Quiet mode and Focus, Hexway's indicators, and how much of a call
     /// for attention plays.
     pub(super) quiet: Rc<Cell<QuietShown>>,
@@ -80,9 +80,9 @@ impl Bar {
         self.spec.shows(crate::config::BarModule::QuickSettings)
     }
 
-    /// The state the Start button's mark carries.
-    pub fn set_mark(&mut self, mark: MarkState) -> bool {
-        self.status.mark.replace(mark) != mark && self.spec.shows(crate::config::BarModule::StartButton)
+    /// The state the Start button's logo carries.
+    pub fn set_logo(&mut self, logo: LogoState) -> bool {
+        self.status.logo.replace(logo) != logo && self.spec.shows(crate::config::BarModule::StartButton)
     }
 
     /// Follow the motion the bars play with: with motion off, the progress

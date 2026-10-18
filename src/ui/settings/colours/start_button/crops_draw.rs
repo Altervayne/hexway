@@ -1,7 +1,7 @@
 //! How the Start button looks, in four crops over the wall: a docked bar, a
 //! Start island in both styles, and a slim bar at the side, each drawn by
 //! the bar's own Start button painter through a viewport, at true size. A
-//! picture the window does not hold yet shows the mark until it arrives.
+//! picture the window does not hold yet shows the logo until it arrives.
 
 // -- Crate Imports --
 use super::super::super::SettingsView;
@@ -12,7 +12,7 @@ use crate::render::{
     Error as RenderError, Fill, LogicalPoint, LogicalRect, RenderContext, TextAlignment, TextStyle,
 };
 use crate::ui::bar::BarSpec;
-use crate::ui::glyphs::{MarkLook, draw_mark};
+use crate::ui::glyphs::{LogoState, draw_start_logo};
 use crate::ui::widgets::{StartPicture, draw_start_picture, start_container};
 
 /// A crop, the gap between two, and the line naming it under it.
@@ -101,7 +101,7 @@ impl SettingsView {
 }
 
 /// One crop: its bar, then the Start element with the person's picture or
-/// the mark.
+/// the logo.
 fn draw_crop(
     context: &mut RenderContext<'_>,
     palette: &Palette,
@@ -135,6 +135,5 @@ fn draw_crop(
     if pictured {
         return Ok(());
     }
-    let look = if spec.is_console() { MarkLook::Console } else { MarkLook::Rest };
-    draw_mark(context, center, look, palette)
+    draw_start_logo(context, center, (false, LogoState::Rest), palette)
 }

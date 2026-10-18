@@ -36,7 +36,7 @@ pub(super) fn build_zones(
             .filter_map(|kind| {
                 let widget: Box<dyn Widget> = match kind {
                     ModuleKind::StartButton => {
-                        Box::new(StartButton::new(Rc::clone(start.0), Rc::clone(start.1), Rc::clone(&status.mark)))
+                        Box::new(StartButton::new(Rc::clone(start.0), Rc::clone(start.1), Rc::clone(&status.logo)))
                     }
                     ModuleKind::Telemetry => Box::new(Telemetry::new(telemetry.clone())),
                     ModuleKind::Clock => {

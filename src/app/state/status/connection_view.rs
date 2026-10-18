@@ -1,28 +1,28 @@
 //! The network, the radios and the power as the bars and the quick settings
 //! panel show them: every bar's cluster takes the network (named only on a
 //! Wide bar, the only one that writes it) and the battery, and its Start
-//! button's mark takes the state it carries; the panel takes the radio
+//! button's logo takes the state it carries; the panel takes the radio
 //! tiles with their waits, the strip under them, the network with today's
 //! rates, and the power. A bar repaints only when what it shows changed.
 
 // -- Crate Imports --
 use super::super::AppState;
 use crate::app::status::{airplane_like, network_on_bar};
-use crate::ui::{MarkState, NetworkShown, PowerShown, RadioName, RadioShown, RadioStrip, StatusPanel};
+use crate::ui::{LogoState, NetworkShown, PowerShown, RadioName, RadioShown, RadioStrip, StatusPanel};
 
 impl AppState {
-    /// Hand every bar the network, the battery and the mark's state,
+    /// Hand every bar the network, the battery and the logo's state,
     /// repainting the ones that changed.
     pub(super) fn refresh_bar_connection(&mut self) {
         let network = &self.status.shown.network.network;
         let airplane = airplane_like(&self.status.shown.network);
         let power = self.status.power.shown;
         let living = self.settings.effective.personality.living_mark;
-        let mark = MarkState::of(network, power.energy_saver, living, self.status.quiet.mark);
+        let logo = LogoState::of(network, power.energy_saver, living, self.status.quiet.logo);
         for bar in &mut self.bars {
             let shown = network_on_bar(network, bar.spec.edge, bar.spec.width);
             let connection = bar.bar.set_connection(shown, airplane, power.battery);
-            if bar.bar.set_mark(mark) | connection {
+            if bar.bar.set_logo(logo) | connection {
                 bar.handle.invalidate_all();
             }
         }

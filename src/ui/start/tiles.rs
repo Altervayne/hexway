@@ -36,7 +36,7 @@ pub(super) fn tile_glyph(tile: &StartTile) -> TileGlyph {
         "snip" => Some(&glyph_set::SNIP),
         "settings" => Some(&glyph_set::SETTINGS),
         "hexway_config" => Some(&glyph_set::PAGE),
-        "hexway_settings" => Some(&crate::ui::glyphs::glyph_settings::HEXWAY),
+        "hexway_settings" => Some(&crate::ui::glyphs::LOGO),
         _ => None,
     };
     match &tile.target {

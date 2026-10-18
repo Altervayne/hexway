@@ -1,6 +1,5 @@
-//! Start's glyphs: monoline drawings on a 20-unit canvas, the same family as
-//! the mark. Circles are two half arcs. A glyph with a console variant has it
-//! beside the premium one.
+//! Start's glyphs: monoline drawings on a 20-unit canvas. Circles are two half
+//! arcs. A glyph with a console variant has it beside the premium one.
 
 // -- Crate Imports --
 use crate::render::{Glyph, GlyphStep};
@@ -22,6 +21,7 @@ const fn glyph(steps: &'static [GlyphStep]) -> Glyph {
     Glyph {
         canvas: 20.0,
         steps,
+        parts: &[],
     }
 }
 

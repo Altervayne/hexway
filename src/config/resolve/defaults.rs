@@ -64,7 +64,7 @@ impl EffectiveSettings {
             SettingKey::Language => self.language == LanguageSetting::Auto,
             SettingKey::NewScreens => self.new_screens == NewScreens::default(),
             SettingKey::HotkeyScreen => self.hotkey_screen == HotkeyScreen::default(),
-            SettingKey::StartButton => look.start_button.mode == StartButtonMode::Mark,
+            SettingKey::StartButton => look.start_button.mode == StartButtonMode::Logo,
             SettingKey::StartButtonIcon => look.start_button.icon.is_none(),
             SettingKey::StartButtonFocus => look.start_button.focus == (50, 50),
             SettingKey::StartButtonZoom => look.start_button.zoom == 100,

@@ -231,7 +231,7 @@ fn a_preset_comes_in_with_a_fresh_id_and_the_look_chooses_it_there() {
     let imported = presets.iter().find(|preset| preset.id != "0a1b2c3d").expect("a fresh one");
     assert_eq!(imported.name.as_deref(), Some("Night desk"));
     assert_eq!(after.look().user_preset.as_deref(), Some(imported.id.as_str()));
-    // The picture is not in the file, so the preset keeps the mark.
+    // The picture is not in the file, so the preset keeps the logo.
     assert_eq!(imported.look.start_button.icon, None);
     assert_eq!(plan.left_out_count(), 1);
     let dangling = "[export]\nschema = 1\nparts = look\n\n[look]\npreset = preset.0f0f0f0f\nthickness = 32\n";

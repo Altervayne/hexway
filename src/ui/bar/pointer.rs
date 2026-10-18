@@ -12,7 +12,7 @@ use super::window_list_bar::WindowButtonHit;
 use crate::config::DockEdge;
 use crate::render::{LogicalPoint, LogicalRect};
 use crate::ui::widget::{QuickAction, WidgetAction};
-use crate::ui::widgets::{MediaPart, mark_center};
+use crate::ui::widgets::{MediaPart, logo_center};
 
 /// How far Start stands off an island it opens from.
 const START_ISLAND_GAP: f32 = 8.0;
@@ -34,7 +34,7 @@ pub enum PointerEvent {
 // #################
 
 /// Where Start opens from: the rect it opens against, in bar-local DIPs, and
-/// on a docked bar the mark's centre, which Start's seam lines up with.
+/// on a docked bar the logo's centre, which Start's seam lines up with.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct StartAnchor {
     pub rect: LogicalRect,
@@ -256,7 +256,7 @@ impl Bar {
         };
         Some(StartAnchor {
             rect,
-            seam_center: Some(mark_center(visual, element.compact, false)),
+            seam_center: Some(logo_center(visual, element.compact, false)),
         })
     }
 

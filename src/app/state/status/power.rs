@@ -2,7 +2,7 @@
 //! the host once it runs, and read again whole when Windows says something
 //! changed or the machine woke. A battery that comes or goes lays the bars
 //! out again (the cluster keeps its slot for it); energy saver coming or
-//! going changes the motion and the mark. Waking reads every worker's state
+//! going changes the motion and the logo. Waking reads every worker's state
 //! again and lets the guard's countdown catch up with the clock.
 
 // -- Crate Imports --

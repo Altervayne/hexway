@@ -15,7 +15,7 @@ use crate::ui::status::BatteryShown;
 use GlyphStep::{Arc, Close, Line, Move};
 
 const fn glyph(steps: &'static [GlyphStep]) -> Glyph {
-    Glyph { canvas: 20.0, steps }
+    Glyph { canvas: 20.0, steps, parts: &[] }
 }
 
 /// A clockwise arc of radius `r` to `(x, y)`.

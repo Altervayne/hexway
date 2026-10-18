@@ -2,7 +2,7 @@
 //! resolve, its pixels asked for once a frame has placed the button, and a
 //! new one picked from Settings. The pick goes through the shipped Open
 //! dialog, imagery worker and image store: the file is stored and read back
-//! first, then one settings step names it, choosing Icon when the mark was
+//! first, then one settings step names it, choosing Icon when the logo was
 //! shown.
 
 // -- Crate Imports --
@@ -93,7 +93,7 @@ impl AppState {
             }
         };
         let mut edits = vec![Edit::StartButtonIcon(TileIcon::Image(name))];
-        if self.settings.effective.look.start_button.mode == StartButtonMode::Mark {
+        if self.settings.effective.look.start_button.mode == StartButtonMode::Logo {
             edits.push(Edit::StartButton(StartButtonMode::Icon));
         }
         let label = Phrase::new(copy::STEP_START_BUTTON_PICTURE);

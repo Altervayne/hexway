@@ -46,7 +46,7 @@ pub struct Palette {
     pub accent_wash: Color,
     /// Start's pressed row.
     pub accent_wash_strong: Color,
-    /// The mark's fill while Start is open.
+    /// The wash behind the Start button's logo while Start is open.
     pub accent_open: Color,
     pub accent_glow: Color,
     /// The alert colour every accent must stay clear of.

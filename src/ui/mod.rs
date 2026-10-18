@@ -80,7 +80,7 @@ pub use settings::{
     SettingsAction, SettingsModel, SettingsOutcome, SettingsPainter, SettingsView, StepRow,
     TaskbarAction, TaskbarFacts, TaskbarState, WinKeySwitch, edge_name, screen_number,
 };
-pub use glyphs::{MarkState, caption_logo_pixels, logo_image_key, paint_own_icon};
+pub use glyphs::{LogoState, caption_logo_pixels, logo_image_key, paint_own_icon};
 pub use installer::{
     Busy, FinishCase, FinishProblem, FolderRefusal, FolderRefused, INSTALLER_CAPTION_HEIGHT, INSTALLER_SIZE,
     InstallerAction, InstallerFacts, InstallerFlow, InstallerModel, InstallerOutcome, InstallerPage, InstallerProgram,

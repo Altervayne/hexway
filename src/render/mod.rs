@@ -35,7 +35,7 @@ pub mod theme;
 // Re-exported render API consumed by `app` and the bar drawing in `ui`.
 
 pub use device::RenderDevice;
-pub use glyph::{Glyph, GlyphFinish, GlyphStep};
+pub use glyph::{Glyph, GlyphFinish, GlyphPart, GlyphStep};
 pub use layers::{
     Easing, LayerKey, LayerMotion, LayerPainter, LayerScene, LayerSpec, MotionScale, Timing,
 };

@@ -175,6 +175,21 @@ fn an_install_in_progress_reads_as_interrupted_until_the_record_is_exact() {
 }
 
 #[test]
+fn a_fresh_install_under_way_has_no_version_yet_and_is_written_all_the_same() {
+    let folder = ScratchDirectory::new("install_record_fresh");
+    let path = folder.path.join("install.ini");
+    let under_way = InstallRecord { version: String::new(), installing: Some("1.0.0".to_owned()), ..record() };
+    save_install_record(&path, &under_way).expect("saved");
+    let (read_back, _) = read(&path);
+    assert!(read_back.interrupted() && read_back.version.is_empty(), "{read_back:?}");
+    let text = std::fs::read_to_string(&path).expect("text");
+    let install = text.split("[program.").next().unwrap_or_default();
+    assert!(!install.contains("version"), "{text}");
+    save_install_record(&path, &record()).expect("saved");
+    assert_eq!(read(&path).0, record(), "the finished record names its version");
+}
+
+#[test]
 fn the_apps_entry_names_the_installed_program_and_never_reads_back() {
     let folder = Path::new(r"C:\Users\someone\AppData\Local\Programs\Hexway");
     let values = apps_entry_values(folder, &record(), 9_169_920);

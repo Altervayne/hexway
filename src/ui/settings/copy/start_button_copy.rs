@@ -62,7 +62,7 @@ pub const START_BUTTON: RowCopy = copy(
 )
 .with_step(TextKey::new("settings.row.start_button.step"));
 pub const START_BUTTON_CHOICES: &[TextKey] = &[
-    TextKey::new("settings.choice.start_button.mark"),
+    TextKey::new("settings.choice.start_button.logo"),
     TextKey::new("settings.choice.start_button.icon"),
     TextKey::new("settings.choice.start_button.fill"),
 ];

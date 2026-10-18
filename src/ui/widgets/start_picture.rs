@@ -1,9 +1,9 @@
-//! The Start button's own picture, in place of the mark: an icon centred where
-//! the mark sits with the corridor line under it, or, in a compact container,
+//! The Start button's own picture, in place of the logo: an icon centred where
+//! the logo sits with the corridor line under it, or, in a compact container,
 //! a picture filling the container's shape with the line on a halo. The line
 //! stays horizontal on every edge. While Start is open, a compact container
-//! takes the open look the mark would. A picture the device does not hold,
-//! or whose file is gone, leaves the mark.
+//! takes the open look the logo would. A picture the device does not hold,
+//! or whose file is gone, leaves the logo.
 
 // -- Crate Imports --
 use crate::config::{StartButtonLook, StartButtonMode, TileIcon};
@@ -26,11 +26,11 @@ const HALO_ALPHA: f32 = 0.72;
 /// The accent inside a filled container while Start is open.
 const OPEN_STROKE: f32 = 2.0;
 
-/// What the Start button shows in place of the mark.
+/// What the Start button shows in place of the logo.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StartPicture {
     pub icon: TileIcon,
-    /// It fills a compact container rather than sitting where the mark is.
+    /// It fills a compact container rather than sitting where the logo is.
     pub fill: bool,
     /// Where a fill centres, in percent, and how far it zooms.
     pub focus: (u16, u16),
@@ -39,7 +39,7 @@ pub struct StartPicture {
 }
 
 impl StartPicture {
-    /// What `look` shows instead of the mark; none for the mark.
+    /// What `look` shows instead of the logo; none for the logo.
     pub fn of(look: &StartButtonLook) -> Option<StartPicture> {
         Some(StartPicture {
             icon: look.shown_icon()?.clone(),
@@ -88,9 +88,9 @@ fn icon_metrics(spec: &BarSpec) -> (f32, f32) {
     if roomy { (24.0, 4.0) } else { (20.0, 2.0) }
 }
 
-/// Draw `picture` for the element at `bounds` whose mark centres on
+/// Draw `picture` for the element at `bounds` whose logo centres on
 /// `center`, Start `open` or not. Returns false, drawing nothing, when the
-/// mark should show.
+/// logo should show.
 pub(in crate::ui) fn draw_start_picture(
     context: &mut RenderContext<'_>,
     (spec, palette): (&BarSpec, &Palette),
@@ -295,8 +295,8 @@ mod tests {
     }
 
     #[test]
-    fn the_mark_shows_no_picture_and_a_fill_fills_only_a_compact_element() {
-        assert_eq!(StartPicture::of(&look(StartButtonMode::Mark)), None);
+    fn the_logo_shows_no_picture_and_a_fill_fills_only_a_compact_element() {
+        assert_eq!(StartPicture::of(&look(StartButtonMode::Logo)), None);
         let fill = StartPicture::of(&look(StartButtonMode::Fill)).expect("a picture");
         let bar = spec(DockEdge::Bottom, BarForm::Docked, 48.0);
         let scale = DpiScale::from_dots_per_inch(144);

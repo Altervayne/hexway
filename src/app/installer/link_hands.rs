@@ -14,7 +14,7 @@ use super::link_plan::{LinkPlan, LinkWish};
 use super::steps::LinksWritten;
 use crate::app::install_folder::{resolved_folder, same_path_text};
 use crate::config::{HEXWAY_SHORTCUT, ProgramRecord};
-use crate::platform::{desktop_folder, shortcut_target, start_menu_programs_folder, write_shortcut};
+use crate::platform::{shortcut_target, write_shortcut};
 use crate::ui::{LinkMissing, LinksMissing};
 
 /// The shortcuts of one run.
@@ -22,6 +22,8 @@ pub(super) struct LinkHands {
     program: PathBuf,
     folder: PathBuf,
     plan: LinkPlan,
+    /// The Start menu's Programs folder and the desktop.
+    places: [Option<PathBuf>; 2],
     /// The names the record held before the run: the Start menu's, the
     /// desktop's.
     before: [Option<String>; 2],
@@ -32,11 +34,17 @@ pub(super) struct LinkHands {
 }
 
 impl LinkHands {
-    /// The links to `program`, which starts in `folder`, as `plan` says,
-    /// over what `recorded` lists.
-    pub(super) fn new(program: PathBuf, folder: PathBuf, plan: LinkPlan, recorded: Option<&ProgramRecord>) -> Self {
+    /// The links to `program`, which starts in `folder`, as `plan` says, in
+    /// `places`, over what `recorded` lists.
+    pub(super) fn new(
+        program: PathBuf,
+        folder: PathBuf,
+        plan: LinkPlan,
+        places: [Option<PathBuf>; 2],
+        recorded: Option<&ProgramRecord>,
+    ) -> Self {
         let before = [recorded.and_then(|program| program.shortcut.clone()), recorded.and_then(|program| program.desktop.clone())];
-        LinkHands { program, folder, plan, after: before.clone(), before, made: Vec::new() }
+        LinkHands { program, folder, plan, places, after: before.clone(), before, made: Vec::new() }
     }
 
     /// The Start menu's and the desktop's names for the record: as they were
@@ -47,8 +55,9 @@ impl LinkHands {
 
     /// Write, keep or take away both links.
     pub(super) fn write(&mut self) -> LinksWritten {
-        let (start_name, start_missing) = self.one(start_menu_programs_folder(), self.plan.start_menu, 0);
-        let (desktop_name, desktop_missing) = self.one(desktop_folder(), self.plan.desktop, 1);
+        let [start_menu, desktop] = self.places.clone();
+        let (start_name, start_missing) = self.one(start_menu, self.plan.start_menu, 0);
+        let (desktop_name, desktop_missing) = self.one(desktop, self.plan.desktop, 1);
         let start_entry = start_name.is_some();
         self.after = [start_name, desktop_name];
         LinksWritten { missing: LinksMissing { start_menu: start_missing, desktop: desktop_missing }, start_entry }
@@ -147,7 +156,7 @@ mod tests {
     fn hands(scratch: &ScratchFolder, recorded: Option<&ProgramRecord>) -> LinkHands {
         let folder = scratch.path.join("Hexway");
         let plan = LinkPlan { start_menu: LinkWish::Keep, desktop: LinkWish::Keep };
-        LinkHands::new(folder.join("hexway.exe"), folder, plan, recorded)
+        LinkHands::new(folder.join("hexway.exe"), folder, plan, [None, None], recorded)
     }
 
     #[test]

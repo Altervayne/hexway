@@ -9,7 +9,7 @@ use super::rows::{RowId, home_of, page_rows};
 use crate::config::SettingKey;
 use crate::locale::TextKey;
 use crate::render::Glyph;
-use crate::ui::glyphs::{glyph_edit, glyph_set, glyph_settings};
+use crate::ui::glyphs::{LOGO, glyph_edit, glyph_set, glyph_settings};
 
 /// A page of the settings app.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -81,7 +81,7 @@ impl Page {
 
     pub(in crate::ui) fn glyph(self) -> &'static Glyph {
         match self {
-            Page::GetStarted => &glyph_settings::HEXWAY,
+            Page::GetStarted => &LOGO,
             Page::Appearance => &glyph_edit::PENCIL,
             Page::Screens => &glyph_set::DESKTOP,
             Page::Bar | Page::Tray => &glyph_settings::WINDOW,

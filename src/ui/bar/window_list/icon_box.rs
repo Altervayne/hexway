@@ -10,7 +10,7 @@ use crate::render::{
     Color, Error as RenderError, Fill, GlyphFinish, LogicalRect, RenderContext, Shape, TextAlignment,
     TextStyle,
 };
-use crate::ui::glyphs::{draw_own_mark, waits_for};
+use crate::ui::glyphs::{draw_own_logo, waits_for};
 use crate::ui::start::{TileGlyph, icon_key};
 
 /// The icon one pixel to one pixel, its plate while it is on its way, or the
@@ -23,7 +23,7 @@ pub(super) fn draw_icon_box(
     palette: &Palette,
 ) -> Result<(), RenderError> {
     if slot.own {
-        return draw_own_mark(context, bounds, opacity, palette);
+        return draw_own_logo(context, bounds, opacity, palette);
     }
     let mut waiting = false;
     if let Some(of) = &slot.icon {

@@ -106,7 +106,7 @@ pub struct EffectiveSettings {
     /// the Bluetooth guard, and the bar's media controls.
     pub quick_settings: EffectiveQuickSettings,
     pub media: EffectiveMedia,
-    /// The living mark, the calm on energy saver and the startup reveal.
+    /// The living logo, the calm on energy saver and the startup reveal.
     pub personality: EffectivePersonality,
     /// Quiet mode while presenting, and its shortcut.
     pub quiet: EffectiveQuiet,

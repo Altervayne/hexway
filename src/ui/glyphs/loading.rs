@@ -28,6 +28,7 @@ const ARC: Glyph = Glyph {
             large: true,
         },
     ],
+    parts: &[],
 };
 
 /// Spinner layers take keys whose top two bits are 01, a range no window's

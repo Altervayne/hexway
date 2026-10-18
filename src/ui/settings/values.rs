@@ -45,7 +45,7 @@ const FAMILIES: [SurfaceFamilyToken; 3] = [
     SurfaceFamilyToken::Void,
 ];
 const START_BUTTONS: [StartButtonMode; 3] = [
-    StartButtonMode::Mark,
+    StartButtonMode::Logo,
     StartButtonMode::Icon,
     StartButtonMode::Fill,
 ];

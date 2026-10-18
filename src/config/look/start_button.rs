@@ -1,9 +1,10 @@
 //! The custom Start button: the `[look] start_button*` keys. The button shows
-//! the Hexway mark, an icon of its own (a picture by content name, one of
+//! the Hexway logo, an icon of its own (a picture by content name, one of
 //! Hexway's glyphs, or one or two letters, as a tile's icon is written), or
-//! a picture filling a compact container. A picture kept while the mark is
-//! chosen comes back with Icon; a missing or unreadable one shows the mark,
-//! its reference kept.
+//! a picture filling a compact container. A picture kept while the logo is
+//! chosen comes back with Icon; a missing or unreadable one shows the logo,
+//! its reference kept. The logo is written `logo`; `mark`, its older name,
+//! still reads as the logo.
 
 // -- Crate Imports --
 use super::vocabulary::{parse_token, token_of};
@@ -22,17 +23,19 @@ pub(in crate::config) const KEY_START_BUTTON_UNDERLINE: &str = "start_button_und
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum StartButtonMode {
     #[default]
-    Mark,
+    Logo,
     Icon,
     /// A picture filling a compact container; a field takes it as an icon.
     Fill,
 }
 
 impl StartButtonMode {
-    const TOKENS: [(StartButtonMode, &'static str); 3] = [
-        (StartButtonMode::Mark, "mark"),
+    /// Each mode's token, the written one first: `mark` is only read.
+    const TOKENS: [(StartButtonMode, &'static str); 4] = [
+        (StartButtonMode::Logo, "logo"),
         (StartButtonMode::Icon, "icon"),
         (StartButtonMode::Fill, "fill"),
+        (StartButtonMode::Logo, "mark"),
     ];
 
     pub fn token(self) -> &'static str {
@@ -40,7 +43,7 @@ impl StartButtonMode {
     }
 
     fn parse(raw_value: &str) -> Result<StartButtonMode, &'static str> {
-        parse_token(raw_value, &Self::TOKENS, "mark, icon, or fill")
+        parse_token(raw_value, &Self::TOKENS, "logo, icon, or fill")
     }
 }
 
@@ -95,11 +98,11 @@ impl StartButtonLook {
         }
     }
 
-    /// The icon the button shows in place of the mark: none while the mark
+    /// The icon the button shows in place of the logo: none while the logo
     /// is chosen or no icon is set.
     pub fn shown_icon(&self) -> Option<&TileIcon> {
         match self.mode {
-            StartButtonMode::Mark => None,
+            StartButtonMode::Logo => None,
             StartButtonMode::Icon | StartButtonMode::Fill => self.icon.as_ref(),
         }
     }
@@ -118,9 +121,9 @@ pub(in crate::config) fn read_start_button_keys(
             .filter(|zoom| (100..=400).contains(zoom))
             .ok_or("a number from 1.0 to 4.0")
     };
-    layer.mode = read_value(section, KEY_START_BUTTON, StartButtonMode::parse, "mark", diagnostics)
+    layer.mode = read_value(section, KEY_START_BUTTON, StartButtonMode::parse, "logo", diagnostics)
         .map(|(mode, _)| mode);
-    layer.icon = read_value(section, KEY_START_BUTTON_ICON, read_icon, "the mark", diagnostics)
+    layer.icon = read_value(section, KEY_START_BUTTON_ICON, read_icon, "the logo", diagnostics)
         .map(|(icon, _)| icon);
     layer.focus = read_value(section, KEY_START_BUTTON_FOCUS, read_focus, "0.5, 0.5", diagnostics)
         .map(|(focus, _)| focus);
@@ -144,14 +147,14 @@ mod tests {
     use crate::config::store_from_text;
 
     #[test]
-    fn the_keys_read_and_a_picture_kept_under_the_mark_shows_nothing() {
+    fn the_keys_read_and_a_picture_kept_under_the_logo_shows_nothing() {
         let store = store_from_text(
-            "[look]\nstart_button = Mark\nstart_button_icon = image:9f3c0a17e2b4d861.png\n\
+            "[look]\nstart_button = Logo\nstart_button_icon = image:9f3c0a17e2b4d861.png\n\
              start_button_image_focus = 0.25, 0.75\nstart_button_image_zoom = 1.5\n\
              start_button_underline = no\n",
         );
         let layer = &store.look().start_button;
-        assert_eq!(layer.mode, Some(StartButtonMode::Mark));
+        assert_eq!(layer.mode, Some(StartButtonMode::Logo));
         assert_eq!(layer.focus, Some((25, 75)));
         assert_eq!(layer.zoom, Some(150));
         assert_eq!(layer.underline, Some(false));
@@ -185,5 +188,17 @@ mod tests {
         assert_eq!(look.mode, StartButtonMode::Icon);
         assert!(!look.underline);
         assert_eq!((look.focus, look.zoom), ((50, 50), 100));
+    }
+
+    #[test]
+    fn the_older_name_reads_as_the_logo_and_the_logo_is_written_logo() {
+        for older in ["mark", "MARK"] {
+            let store = store_from_text(&format!("[look]\nstart_button = {older}\n"));
+            assert_eq!(store.look().start_button.mode, Some(StartButtonMode::Logo), "{older}");
+        }
+        assert_eq!(StartButtonMode::Logo.token(), "logo");
+        assert_eq!(StartButtonMode::Icon.token(), "icon");
+        assert_eq!(StartButtonMode::Fill.token(), "fill");
+        assert_eq!(StartButtonMode::default(), StartButtonMode::Logo);
     }
 }

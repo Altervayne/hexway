@@ -165,7 +165,7 @@ mod tests {
         assert_eq!(page_of("quiet mode shortcut", RowId::QuietHotkey), Some(Page::QuickSettings));
         assert_eq!(page_of("put windows back", RowId::PutBackHotkey), Some(Page::Hives));
         assert_eq!(page_of("reveal delay", RowId::RevealDelay), Some(Page::Screens), "revealed in place, still found");
-        assert_eq!(page_of("mark shows status", RowId::LivingMark), Some(Page::Appearance), "moved with its row");
+        assert_eq!(page_of("logo shows status", RowId::LivingMark), Some(Page::Appearance), "moved with its row");
         assert_eq!(page_of("remove unused pictures", RowId::RemoveUnusedPictures), Some(Page::Setup));
         assert_eq!(page_of("tray", RowId::TrayPage), Some(Page::Bar), "a door, by its page's own name");
     }

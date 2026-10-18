@@ -33,7 +33,7 @@ fn is_test_module(line: &str) -> bool {
 }
 
 /// Every `.rs` file under `directory`, subfolders included.
-fn rust_files_under(directory: &Path, files: &mut Vec<PathBuf>) {
+pub(crate) fn rust_files_under(directory: &Path, files: &mut Vec<PathBuf>) {
     let entries = std::fs::read_dir(directory).expect("source directory is readable");
     for entry in entries {
         let path = entry.expect("source directory entry is readable").path();

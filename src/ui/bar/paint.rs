@@ -1,5 +1,5 @@
 //! The bar's frame: lay out for the bar's current size, then draw shadows,
-//! containers, the console mark's glow, separators, the docked Show desktop
+//! containers, the console logo's glow, separators, the docked Show desktop
 //! sliver's rule, plates, each element's
 //! content clipped to its rect, and the console's open ticks. The layout drawn
 //! is kept as the hit-test cache. When the islands are layers of their own,
@@ -14,9 +14,9 @@ use super::{Bar, containers, plates, zone_index};
 use crate::config::BarModule;
 use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, LogicalPoint, RenderContext, Shadow};
-use crate::ui::glyphs::mark_hexagon;
+use crate::ui::glyphs::start_logo_outline;
 use crate::ui::widget::WidgetState;
-use crate::ui::widgets::mark_center;
+use crate::ui::widgets::logo_center;
 
 impl Bar {
     pub(super) fn modules_for(&self, zone: Zone) -> Vec<LayoutModule> {
@@ -98,7 +98,7 @@ impl Bar {
         Ok(())
     }
 
-    /// Draw `layout`: shadows, containers, the console mark's glow,
+    /// Draw `layout`: shadows, containers, the console logo's glow,
     /// separators, plates, each element's content clipped to its rect, then
     /// the console's open ticks.
     pub(super) fn paint_layout(
@@ -119,8 +119,8 @@ impl Bar {
             containers::draw_elevation(context, layout, &look)?;
         }
         containers::draw_containers(context, layout, &look)?;
-        if self.status.mark.get().glows(self.spec.is_console(), self.start_picture.borrow().is_some()) {
-            self.draw_mark_glow(context, layout, palette)?;
+        if self.status.logo.get().glows(self.spec.is_console(), self.start_picture.borrow().is_some()) {
+            self.draw_logo_glow(context, layout, palette)?;
         }
         containers::draw_separators(context, layout, palette)?;
         if let Some(sliver) = layout.show_desktop.filter(|_| !self.spec.is_islands()) {
@@ -209,28 +209,27 @@ impl Bar {
         })
     }
 
-    /// The console mark's accent glow, behind the mark.
-    fn draw_mark_glow(
+    /// The console logo's accent glow, behind the logo, following the
+    /// hexagon its brackets trace.
+    fn draw_logo_glow(
         &self,
         context: &mut RenderContext<'_>,
         layout: &BarLayout,
         palette: &Palette,
     ) -> Result<(), RenderError> {
-        let marks: Vec<_> = layout
+        let scale = context.dpi_scale();
+        let outlines: Vec<_> = layout
             .elements
             .iter()
             .filter(|element| element.kind == ModuleKind::StartButton)
             .map(|element| {
-                mark_hexagon(mark_center(
-                    element.visual,
-                    element.compact,
-                    self.spec.is_islands(),
-                ))
+                let center = logo_center(element.visual, element.compact, self.spec.is_islands());
+                start_logo_outline(center, scale)
             })
             .collect();
         for blur in [6.0, 3.0] {
             context.draw_shadow(
-                &marks,
+                &outlines,
                 Shadow {
                     offset: LogicalPoint { x: 0.0, y: 0.0 },
                     blur,

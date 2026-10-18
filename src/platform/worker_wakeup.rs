@@ -99,6 +99,13 @@ impl WorkerPoster {
     pub(super) fn for_bits(target_window: isize) -> WorkerPoster {
         WorkerPoster { target_window }
     }
+
+    /// A poster with no window, for a worker's test: its wakes go to the
+    /// posting thread's own queue, which nothing reads.
+    #[cfg(test)]
+    pub fn nowhere() -> WorkerPoster {
+        WorkerPoster { target_window: 0 }
+    }
 }
 
 impl WindowHandle {

@@ -68,6 +68,8 @@ pub struct InstallRecord {
     /// resolves it; absent in a record of the first installs, which went in
     /// the default folder only.
     pub folder: Option<String>,
+    /// The installed version; empty, and left out of the file, while a fresh
+    /// install is under way and nothing is installed yet.
     pub version: String,
     /// Seconds since 1970 UTC.
     pub installed_at: Option<i64>,

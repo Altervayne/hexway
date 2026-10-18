@@ -47,7 +47,7 @@ fn record_operations(record: &InstallRecord) -> Result<Vec<StoreOperation>, Stri
     let mut operations = vec![
         set(SECTION_INSTALL, KEY_SCHEMA, record.schema.to_string()),
         optional(SECTION_INSTALL, KEY_FOLDER, record.folder.as_ref()),
-        set(SECTION_INSTALL, KEY_VERSION, record.version.clone()),
+        optional(SECTION_INSTALL, KEY_VERSION, Some(&record.version).filter(|version| !version.is_empty())),
         instant(KEY_INSTALLED_AT, record.installed_at),
         instant(KEY_UPDATED_AT, record.updated_at),
         match &record.installing {

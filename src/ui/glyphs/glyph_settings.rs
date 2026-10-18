@@ -1,7 +1,6 @@
-//! The glyphs the settings app adds: Hexway's own (the mark as a glyph, for
-//! its built-in action), a window, a keyboard, a honeycomb for hives, the
-//! Windows taskbar and the info button's mark, on the same 20-unit canvas as
-//! the rest.
+//! The glyphs the settings app adds: a window, a keyboard, a honeycomb for
+//! hives, the Windows taskbar and the info button's mark, on the same 20-unit
+//! canvas as the rest. Hexway's own entries show the logo.
 
 // -- Crate Imports --
 use crate::render::{Glyph, GlyphStep};
@@ -12,22 +11,9 @@ const fn glyph(steps: &'static [GlyphStep]) -> Glyph {
     Glyph {
         canvas: 20.0,
         steps,
+        parts: &[],
     }
 }
-
-/// The mark as a stroked glyph: a flat-top hexagon and the corridor through
-/// it.
-pub(in crate::ui) const HEXWAY: Glyph = glyph(&[
-    Move(2.5, 10.0),
-    Line(6.0, 4.0),
-    Line(14.0, 4.0),
-    Line(17.5, 10.0),
-    Line(14.0, 16.0),
-    Line(6.0, 16.0),
-    Close,
-    Move(2.5, 10.0),
-    Line(17.5, 10.0),
-]);
 
 pub(in crate::ui) const WINDOW: Glyph = glyph(&[
     Move(3.0, 4.5),

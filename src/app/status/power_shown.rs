@@ -51,7 +51,7 @@ pub(in crate::app) fn effective_motion(setting: MotionSetting, windows_animates:
 pub(in crate::app) struct PowerChange {
     /// A battery came or went: the bars lay their clusters out again.
     pub(in crate::app) battery: bool,
-    /// Energy saver came or went: the motion and the mark follow.
+    /// Energy saver came or went: the motion and the logo follow.
     pub(in crate::app) energy_saver: bool,
 }
 

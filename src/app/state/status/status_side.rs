@@ -6,7 +6,7 @@
 //! shows the quick settings or the media controls, both of them for either
 //! (the wheel over the media controls moves the volume, and quick settings
 //! shows the current session); the network worker while a bar shows quick
-//! settings, or a Start button draws the living mark, or the guard may still
+//! settings, or a Start button's logo shows status, or the guard may still
 //! have to turn Bluetooth back on. A worker no longer needed is let go without waiting for it, its
 //! section reads as not read, and nothing it still writes lands. Commands go
 //! to the workers as targets, never steps.
@@ -102,8 +102,8 @@ impl AppState {
     /// Start the workers the bars need, and let go of the ones they do not.
     pub(in crate::app::state) fn follow_status_modules(&mut self) {
         let shows = |module: BarModule| self.bars.iter().any(|bar| bar.spec.lineup.contains(module));
-        let mark = (shows(BarModule::StartButton), self.settings.effective.personality.living_mark);
-        let network = network_worker_wanted(shows(BarModule::QuickSettings), mark, &self.status.guard);
+        let logo = (shows(BarModule::StartButton), self.settings.effective.personality.living_mark);
+        let network = network_worker_wanted(shows(BarModule::QuickSettings), logo, &self.status.guard);
         let sound_and_media = shows(BarModule::QuickSettings) || shows(BarModule::Media);
         let indicators = shows(BarModule::QuickSettings);
         self.follow_network_worker(network);

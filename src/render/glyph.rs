@@ -1,8 +1,10 @@
 //! Glyphs: small drawings (a magnifier, a lock, a gear) described as path
 //! data on a square canvas, scaled to their box and stroked at the frame's
 //! glyph weight, or filled where the drawing is solid (transport buttons, a
-//! dot). Premium glyphs take round caps and joins, console ones square. The
-//! data is pure; `ui` owns the set.
+//! dot). Premium glyphs take round caps and joins, console ones square. A
+//! glyph that carries its own colours, such as the logo, is filled in them by
+//! every call, stroked or filled, the ink giving only its opacity. The data is
+//! pure; `ui` owns the set.
 
 // -- Windows Imports --
 use windows::Win32::Graphics::Direct2D::Common::{
@@ -44,6 +46,16 @@ pub enum GlyphStep {
 pub struct Glyph {
     pub canvas: f32,
     pub steps: &'static [GlyphStep],
+    /// A glyph drawn in its own colours, such as a logo, as filled parts;
+    /// empty for a glyph drawn in the ink a call names.
+    pub parts: &'static [GlyphPart],
+}
+
+/// One filled part of a glyph that keeps its own colours.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GlyphPart {
+    pub steps: &'static [GlyphStep],
+    pub color: Color,
 }
 
 /// How a glyph's strokes end and meet.
@@ -77,6 +89,9 @@ impl RenderContext<'_> {
         finish: GlyphFinish,
         stroke: f32,
     ) -> Result<(), Error> {
+        if !glyph.parts.is_empty() {
+            return self.fill_parts(glyph, bounds, color.alpha);
+        }
         let brush = self.solid_brush(color)?;
         let style = match finish {
             GlyphFinish::Round => self.device.round_style().clone(),
@@ -91,10 +106,28 @@ impl RenderContext<'_> {
     /// Fill `glyph`'s figures, scaled to fill `bounds` (a square, snapped):
     /// the solid drawings of the set, such as a play triangle.
     pub fn fill_glyph(&mut self, glyph: &Glyph, bounds: LogicalRect, color: Color) -> Result<(), Error> {
+        if !glyph.parts.is_empty() {
+            return self.fill_parts(glyph, bounds, color.alpha);
+        }
         let brush = self.solid_brush(color)?;
         let path = self.glyph_path(glyph, bounds, D2D1_FIGURE_BEGIN_FILLED)?;
         // SAFETY: a closed path filled on the bound context.
         unsafe { self.context.FillGeometry(&path, &brush, None) };
+        Ok(())
+    }
+
+    /// Fill each of `glyph`'s parts in its own colour at `opacity`: whatever
+    /// a call asks, a glyph with its own colours is never stroked or inked.
+    fn fill_parts(&mut self, glyph: &Glyph, bounds: LogicalRect, opacity: f32) -> Result<(), Error> {
+        for part in glyph.parts {
+            let shape = Glyph {
+                canvas: glyph.canvas,
+                steps: part.steps,
+                parts: &[],
+            };
+            let color = part.color.with_alpha(part.color.alpha * opacity);
+            self.fill_glyph(&shape, bounds, color)?;
+        }
         Ok(())
     }
 

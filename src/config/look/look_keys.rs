@@ -107,7 +107,7 @@ pub struct LookLayer {
     pub quick_settings: QuickSettingsLayer,
     /// The bar's media controls.
     pub media: MediaLayer,
-    /// The living mark, the calm on energy saver and the startup reveal.
+    /// The living logo, the calm on energy saver and the startup reveal.
     pub personality: PersonalityLayer,
     /// Quiet mode while presenting, and its shortcut.
     pub quiet: QuietLayer,
