@@ -12,8 +12,9 @@ use super::source_scan_tests::source_files;
 
 /// Literals that look like text but are not shown to anyone: the reason
 /// each stays where it is.
-const NOT_COPY: [(&str, &str); 19] = [
+const NOT_COPY: [(&str, &str); 20] = [
     ("Hexway", "the name of Hexway's own folders, the same in every language"),
+    ("Microsoft.Windows.ControlPanel", "an app's id in the installed apps list"),
     ("ApplicationFrameWindow", "a window class name"),
     ("Windows.UI.Core.CoreWindow", "a window class name"),
     ("Quiet mode", "a hotkey's owner, in the error stream"),

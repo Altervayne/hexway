@@ -1,8 +1,9 @@
 //! The footer line: for five seconds after a structural change it takes the
 //! place of the person and the page indicator, saying what changed, with an
-//! Undo chip, or a Redo chip when what changed was an undo. While a save has
-//! failed, it says so in a whole sentence there, wrapped, since edit mode's
-//! toolbar has room only for the word.
+//! Undo chip, or a Redo chip when what changed was an undo. While two tiles
+//! or more are picked in edit mode it says how many, with "Make a group" in
+//! the chip's place. While a save has failed, it says so in a whole sentence
+//! there, wrapped, since edit mode's toolbar has room only for the word.
 
 // -- Crate Imports --
 use crate::render::theme::Palette;
@@ -11,7 +12,8 @@ use crate::render::{
 };
 use crate::ui::controls::wrap;
 use crate::ui::start::geometry::SIDE_INSET;
-use crate::ui::start::start_copy::{NOT_SAVED_LINE, REDO, UNDO};
+use crate::ui::start::edit::FooterLine;
+use crate::ui::start::start_copy::{MAKE_A_GROUP, NOT_SAVED_LINE, REDO, TILES_PICKED, UNDO};
 use crate::ui::start::{Start, Target};
 
 /// The line ends short of the settings and power buttons.
@@ -52,17 +54,39 @@ impl Start {
         Ok(())
     }
 
+    /// Whether the footer says how many tiles are picked, with "Make a
+    /// group": in edit mode, from two picks.
+    pub(in crate::ui::start) fn picks_shown(&self) -> bool {
+        self.arrange.editing && self.arrange.selection.len() >= 2
+    }
+
     pub(super) fn draw_footer_line(
         &mut self,
         context: &mut RenderContext<'_>,
         palette: &Palette,
         footer: LogicalRect,
     ) -> Result<(), RenderError> {
-        let Some(line) = self.arrange.footer.clone() else {
-            return Ok(());
+        let (line, chip_target) = match self.picks_shown() {
+            true => {
+                let count = self.arrange.selection.len();
+                let line = FooterLine {
+                    text: self.catalog.count(TILES_PICKED, count, []),
+                    until: std::time::Instant::now(),
+                    offers_redo: false,
+                    offers_step: true,
+                };
+                (line, Target::MakeGroup)
+            }
+            false => match self.arrange.footer.clone() {
+                Some(line) => (line, Target::FooterChip),
+                None => return Ok(()),
+            },
         };
         let middle = (footer.top + footer.bottom) / 2.0;
-        let undo_label = self.text(if line.offers_redo { REDO } else { UNDO });
+        let undo_label = match chip_target {
+            Target::MakeGroup => self.text(MAKE_A_GROUP),
+            _ => self.text(if line.offers_redo { REDO } else { UNDO }),
+        };
         let undo_width = if line.offers_step {
             (context
                 .measure_text(undo_label, TextStyle::CaptionStrong)
@@ -99,7 +123,7 @@ impl Start {
             right: chip_left + undo_width,
             bottom: middle + 12.0,
         };
-        let fill = if self.pressed == Some(Target::FooterChip) {
+        let fill = if self.pressed == Some(chip_target) {
             palette.plate_pressed
         } else {
             palette.surface_control
@@ -112,7 +136,10 @@ impl Start {
             palette.text_primary,
             TextAlignment::Center,
         )?;
-        self.hits.push((chip, Target::FooterChip));
+        if self.focus == Some(chip_target) {
+            self.draw_focus(context, palette, chip, 6.0)?;
+        }
+        self.hits.push((chip, chip_target));
         Ok(())
     }
 }

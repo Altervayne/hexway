@@ -7,6 +7,7 @@
 // -- Crate Imports --
 use super::Start;
 use super::all_apps::visible_app_rows;
+use super::draw::requested_slots;
 use super::tile_face::PictureFit;
 use super::tiles::{merging_icon_side, placements};
 use crate::config::{StartItem, StartPage, StartTile, TileSize, TileTarget};
@@ -125,15 +126,12 @@ fn item_icon_sizes(item: &StartItem) -> Vec<(IconOf, f32)> {
                 TileSize::Large => vec![(of.clone(), 24.0), (of, 48.0)],
             }
         }
-        StartItem::Folder { tiles, .. } => {
-            let (count, side) = match item.size() {
-                TileSize::Wide => (5, 24.0),
-                TileSize::Large => (9, 32.0),
-                _ => (4, 20.0),
-            };
+        StartItem::Folder { tiles, size, .. } => {
+            let slots = requested_slots(size.cells());
+            let side = slots.first().map_or(20.0, |slot| slot.side);
             tiles
                 .iter()
-                .take(count)
+                .take(slots.len())
                 .filter_map(tile_icon)
                 .map(|of| (of, side))
                 .collect()
@@ -212,14 +210,22 @@ impl Start {
         {
             let shown = StartItem::Tile(StartTile {
                 size: drag.size,
-                ..tile
+                ..tile.clone()
             });
             for (of, side) in item_icon_sizes(&shown) {
                 push_request(&mut wanted, of, side, scale);
             }
             if let StartItem::Tile(tile) = &shown {
                 if let Some(of) = tile_icon(tile) {
-                    push_request(&mut wanted, of, merging_icon_side(drag.size), scale);
+                    push_request(&mut wanted, of, merging_icon_side(drag.footprint), scale);
+                }
+            }
+            // The group a merge would make shows both icons at its slots' size.
+            let target = drag.merge.and_then(|index| self.current_items().get(index));
+            if let Some(StartItem::Tile(target)) = target {
+                let side = requested_slots(target.size.cells()).first().map_or(20.0, |slot| slot.side);
+                for of in [tile_icon(target), tile_icon(&tile)].into_iter().flatten() {
+                    push_request(&mut wanted, of, side, scale);
                 }
             }
         }

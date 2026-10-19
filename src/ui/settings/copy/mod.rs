@@ -29,6 +29,7 @@ mod sheet_copy;
 mod sound_copy;
 mod start_button_copy;
 mod taskbar_copy;
+mod terminal_copy;
 mod tray_copy;
 mod visibility_copy;
 
@@ -57,5 +58,6 @@ pub use sheet_copy::*;
 pub use sound_copy::*;
 pub use start_button_copy::*;
 pub use taskbar_copy::*;
+pub use terminal_copy::*;
 pub use tray_copy::*;
 pub use visibility_copy::*;

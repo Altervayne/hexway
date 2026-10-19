@@ -125,6 +125,7 @@ pub(in crate::app) fn session_rows(policies: SessionPolicies, place: SessionPlac
         },
         lock: turned_off(policies.lock_disabled),
         sign_out: turned_off(policies.sign_out_removed),
+        control_panel: turned_off(policies.control_panel_hidden),
     }
 }
 
@@ -259,8 +260,11 @@ mod tests {
             switch_user_hidden: true,
             lock_disabled: true,
             sign_out_removed: true,
+            control_panel_hidden: true,
         };
         let off = session_rows(policies, SessionPlace::default());
+        assert_eq!(off.control_panel, Some(OffReason::TurnedOff));
+        assert_eq!(open.control_panel, None);
         assert_eq!(off.switch_user, Some(OffReason::TurnedOff));
         assert_eq!(off.lock, Some(OffReason::TurnedOff));
         assert_eq!(off.sign_out, Some(OffReason::TurnedOff));

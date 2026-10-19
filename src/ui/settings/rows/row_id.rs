@@ -29,6 +29,10 @@ pub(in crate::ui) enum RowId {
     EditLayout,
     LockLayout,
     Band,
+    /// The shell Terminal opens, and the last line of its list: a quick
+    /// command of the person's own, with its Change.
+    TerminalOpens,
+    TerminalCustom,
     StartHotkey,
     HiveMode,
     Outlines,

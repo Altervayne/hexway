@@ -1,5 +1,6 @@
 //! The installed apps, kept on the UI thread from the apps worker's
-//! enumerations. The first one runs at startup; the shell's change reports
+//! enumerations, and the shells found beside each, which the settings'
+//! Terminal row lists. The first one runs at startup; the shell's change reports
 //! start a 1.5 s settle and then another; Start opening with a list older than
 //! two minutes asks for one too, which catches the packaged apps no report
 //! covers. No cache file: tiles never need the list to draw or launch. An app
@@ -14,21 +15,19 @@ use std::time::{Duration, Instant};
 // -- Crate Imports --
 use super::AppState;
 use super::timers::{APPS_SETTLE_DELAY, APPS_SETTLE_TIMER};
-use crate::app::request_worker::{
-    OutcomeQueue, RequestWorker, ServeOrder, outcome_queue, take_outcomes,
-};
+use crate::app::request_worker::{OutcomeQueue, RequestWorker, ServeOrder, outcome_queue, take_outcomes};
 use crate::app::windows::app_lookup::AppLookup;
 use crate::config::{TileTarget, expand_environment_variables};
 use crate::error::Error;
 use crate::locale::folded_text;
-use crate::platform::{EnumerationEnd, InstalledApp, SystemEvent, enumerate_installed_apps};
+use crate::platform::{DetectedShells, EnumerationEnd, InstalledApp, SystemEvent, detect_shells, enumerate_installed_apps};
 use crate::ui::{AppList, StartApp};
 
 /// A list older than this is refreshed when Start opens.
 const STALE_AFTER: Duration = Duration::from_secs(120);
 
-/// One enumeration's result.
-pub(in crate::app) type AppsOutcome = Result<Vec<InstalledApp>, EnumerationEnd>;
+/// One enumeration's result, and the shells found beside it.
+pub(in crate::app) type AppsOutcome = (Result<Vec<InstalledApp>, EnumerationEnd>, DetectedShells);
 
 /// The apps worker and the queue it answers through.
 pub(in crate::app) struct AppsWorker {
@@ -51,6 +50,8 @@ pub(super) struct InstalledApps {
     /// A change settled while a list was being made: make another once it
     /// lands, since that one may predate the change.
     again: bool,
+    /// The shells found with the last list; none until one lands.
+    pub(super) shells: Option<DetectedShells>,
 }
 
 impl InstalledApps {
@@ -76,7 +77,7 @@ impl InstalledApps {
 }
 
 fn serve(_: (), stop: &AtomicBool) -> AppsOutcome {
-    enumerate_installed_apps(stop)
+    (enumerate_installed_apps(stop), detect_shells())
 }
 
 impl AppState {
@@ -159,7 +160,10 @@ impl AppState {
             self.request_app_list();
         }
         let mut landed = false;
-        for outcome in outcomes {
+        let mut shells_changed = false;
+        for (outcome, shells) in outcomes {
+            shells_changed |= self.apps.shells.as_ref() != Some(&shells);
+            self.apps.shells = Some(shells);
             match outcome {
                 Ok(mut list) => {
                     sort_apps(&mut list);
@@ -180,6 +184,9 @@ impl AppState {
                 ),
                 Err(EnumerationEnd::Stopped) => {}
             }
+        }
+        if shells_changed {
+            self.refresh_settings_window();
         }
         if landed {
             let first_list = !self.icons_prefetched;

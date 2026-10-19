@@ -1,5 +1,6 @@
-//! The keyboard in the settings window. A field being typed in takes the
-//! text keys first. Otherwise Tab and Shift+Tab move the focus, Enter and
+//! The keyboard in the settings window. A field's open menu takes every key;
+//! a field being typed in takes the text keys first, and Shift+F10 or the
+//! menu key open its menu. Otherwise Tab and Shift+Tab move the focus, Enter and
 //! Space activate it, the arrows walk the rail, a choice's options, the
 //! results and the band (Alt moves a chip), Alt+Left and Alt+Right go Back
 //! and Forward, Ctrl+F and F3 go to the search, and Ctrl+Z and Ctrl+Y walk
@@ -23,6 +24,15 @@ impl SettingsView {
     /// Fold one key in.
     pub fn on_key(&mut self, event: StartKeyEvent, now: Instant) -> SettingsOutcome {
         self.fresh = false;
+        if self.field.is_none() {
+            self.text_menu = None;
+        }
+        if self.text_menu.is_some() {
+            return match event {
+                StartKeyEvent::Pressed { key, .. } => self.text_menu_key(key),
+                _ => SettingsOutcome::unchanged(),
+            };
+        }
         if self.field.is_some() {
             if let Some(outcome) = self.field_key(event) {
                 return outcome;
@@ -91,6 +101,7 @@ impl SettingsView {
                     let applied = self.leave_field();
                     applied.unwrap_or_else(|| SettingsOutcome::redraw(true))
                 }
+                StartKey::ContextMenu => self.open_text_menu_by_key(),
                 _ => self.field_command(text_command(key, modifiers)?),
             },
             StartKeyEvent::Released(_) => return None,

@@ -48,6 +48,12 @@ pub(super) const START: &[RowSpec] = &[
         Control::BandList,
     ),
     row(
+        RowId::TerminalOpens,
+        copy::TERMINAL_OPENS,
+        Some(SettingKey::StartTerminal),
+        Control::Shells,
+    ),
+    row(
         RowId::StartHotkey,
         copy::START_HOTKEY,
         Some(SettingKey::StartHotkey),

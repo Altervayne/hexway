@@ -1,6 +1,7 @@
 //! Start's menus fitted to their words when a frame is drawn, before the
 //! menu layers are: a tile's menu and the power menu as wide as their widest
-//! row, a row's note included, or question, within their bounds, and the open confirm's two buttons
+//! row, a row's note and the keys at its end included, or question, within
+//! their bounds, and the open confirm's two buttons
 //! measured, side by side, or one over the other when the menu has no room for
 //! both. A command is never cut to fit.
 
@@ -20,6 +21,8 @@ const STEP: f32 = 4.0;
 pub(super) const PADDING: f32 = 4.0;
 pub(super) const LABEL_INSET: f32 = 40.0;
 pub(super) const LABEL_END: f32 = 8.0;
+/// The room between a row's label and the keys at its end.
+pub(super) const CHORD_GAP: f32 = 16.0;
 /// A confirm button's padding on each side, its height, and the gap between.
 const BUTTON_PADDING: f32 = 8.0;
 pub(super) const BUTTON_HEIGHT: f32 = 28.0;
@@ -110,7 +113,10 @@ impl Start {
         let context_widest = self.arrange.menu.as_ref().map_or(0.0, |menu| {
             menu.rows
                 .iter()
-                .map(|row| measure(&row.label, TextStyle::Body))
+                .map(|row| {
+                    let keys = row.chord.as_deref().map_or(0.0, |chord| caption(chord) + CHORD_GAP);
+                    measure(&row.label, TextStyle::Body) + keys
+                })
                 .chain(menu.rows.iter().filter_map(|row| row.note.as_deref()).map(&caption))
                 .chain([measure(&question, TextStyle::Body)])
                 .fold(0.0, f32::max)

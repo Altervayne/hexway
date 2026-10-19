@@ -104,6 +104,9 @@ impl RealizedLayer {
                 |animation| clip.SetBottom(animation),
             )?;
             set_corner_radius(clip, placement.radius)?;
+            if let (LayerMotion::Reveal { from, timing }, true) = (motion, created) {
+                super::reveal::uncover(device, clip, placement, from, timing, motion_scale)?;
+            }
             if let Body::Solid { scale, .. } = &self.body {
                 let side = SOLID_SIDE as f32;
                 scale

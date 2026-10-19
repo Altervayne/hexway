@@ -31,6 +31,8 @@ pub struct StartActionEntry {
     pub action: QuickAction,
     /// The inline confirm's question, for an action that cannot be undone.
     pub confirm: Option<String>,
+    /// More words results find it by, after a match of its name.
+    pub keywords: String,
 }
 
 /// Whether a path tile's target was found.

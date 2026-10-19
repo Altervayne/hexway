@@ -40,6 +40,15 @@ pub enum EditLabel {
     /// How many tiles went into the folder.
     FolderFromTiles(usize),
     Ungroup(ItemName),
+    AddGroup,
+    AddLabel,
+    /// A label's text changed: its text before.
+    EditText(ItemName),
+    /// A label's alignment changed.
+    Align(ItemName),
+    /// A label taken off its page, and one that held no text.
+    RemoveLabel(ItemName),
+    RemoveDivider,
     Reset,
     /// A chip put on the Quickbar, and one taken off it.
     AddChip(ItemName),
@@ -86,6 +95,9 @@ pub enum EditSaid {
         page: usize,
     },
     StartReset,
+    /// A label taken off its page, and one that held no text.
+    RemovedLabel(ItemName),
+    RemovedDivider,
     AddedChip(ItemName),
     RemovedChip(ItemName),
     /// The name or picture Start shows changed, or went back to the Windows
@@ -105,6 +117,9 @@ impl StepLabel for EditLabel {
             | EditLabel::ChangeLook(name)
             | EditLabel::Resize { name, .. }
             | EditLabel::Ungroup(name)
+            | EditLabel::EditText(name)
+            | EditLabel::Align(name)
+            | EditLabel::RemoveLabel(name)
             | EditLabel::AddChip(name)
             | EditLabel::RemoveChip(name) => name.weight(),
             EditLabel::MoveInto { name, folder } => name.weight() + folder.weight(),
@@ -117,6 +132,9 @@ impl StepLabel for EditLabel {
             | EditLabel::DeletePage(_)
             | EditLabel::FolderFromTiles(_)
             | EditLabel::Reset
+            | EditLabel::AddGroup
+            | EditLabel::AddLabel
+            | EditLabel::RemoveDivider
             | EditLabel::ChangeNameShown
             | EditLabel::ChangePictureShown => 0,
         };

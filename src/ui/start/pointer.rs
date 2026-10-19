@@ -109,10 +109,13 @@ impl Start {
                 let clicks = match hit {
                     Some(
                         Target::Tile(_)
+                        | Target::Label(_)
                         | Target::AppRow(_)
                         | Target::Row(_)
                         | Target::FolderItem(_)
-                        | Target::Account,
+                        | Target::Account
+                        | Target::NameField
+                        | Target::Query,
                     ) => true,
                     _ => button == StartButton::Primary,
                 };
@@ -187,7 +190,7 @@ impl Start {
             }
             return StartOutcome::redraw(true);
         }
-        if self.arrange.name.is_some() && hit != Some(Target::NameField) {
+        if self.arrange.name.is_some() && hit != Some(Target::NameField) && !in_context_menu {
             if let Some(action) = self.commit_name() {
                 return StartOutcome::action(action);
             }
@@ -213,26 +216,6 @@ impl Start {
         StartOutcome::redraw(false)
     }
 
-    /// Ctrl+click in edit mode: pick a tile, or put it back.
-    fn toggle_pick(&mut self, target: Target) -> StartOutcome {
-        let Target::Tile(index) = target else {
-            return StartOutcome::unchanged();
-        };
-        match self
-            .arrange
-            .selection
-            .iter()
-            .position(|picked| *picked == index)
-        {
-            Some(at) => {
-                self.arrange.selection.remove(at);
-            }
-            None => self.arrange.selection.push(index),
-        }
-        self.motion.page_changed_in_place();
-        StartOutcome::redraw(true)
-    }
-
     fn hover_at(&mut self, position: LogicalPoint) {
         self.hover = self.hit_test(position);
         if let Some(Target::Row(index)) = self.hover {
@@ -255,11 +238,19 @@ impl Start {
         self.hits
             .iter()
             .rev()
-            .find(|(bounds, _)| bounds.contains(position))
+            .find(|(bounds, target)| match target {
+                Target::RemoveBadge(_) => super::draw::on_badge(self.style, *bounds, position),
+                _ => bounds.contains(position),
+            })
             .map(|(_, target)| *target)
     }
 
     fn wheel(&mut self, delta: i32, now: Instant) -> StartOutcome {
+        // The wheel closes a field's menu, as Windows' does.
+        if self.arrange.menu.as_ref().is_some_and(|menu| menu.field.is_some()) {
+            self.close_menu();
+            return StartOutcome::redraw(true);
+        }
         if self.runs.ask.is_some() {
             return self.wheel_ask(delta);
         }

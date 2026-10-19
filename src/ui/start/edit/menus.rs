@@ -12,6 +12,7 @@ use super::super::{Start, StartAction, StartOutcome, StartRun, Target};
 use super::NameSubject;
 use crate::config::LayoutEdit;
 use crate::render::{Glyph, LogicalPoint};
+use crate::ui::controls::TextCommand;
 use crate::ui::glyphs::glyph_edit;
 
 /// What a menu row does.
@@ -48,10 +49,20 @@ pub(in crate::ui::start) enum MenuAction {
         verb: String,
         question: String,
     },
+    /// A text field's menu row: what its keys do, to the field it opened on.
+    Text(TextCommand),
+}
+
+/// The text field a menu opened on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::ui::start) enum MenuField {
+    Name,
+    Query,
 }
 
 /// One row: its label and glyph, what it does (`None`: shown, but off), a
-/// line saying why when it is off, a check, and a separator above it.
+/// line saying why when it is off, a check, a separator above it, and the
+/// keys that do the same, at its end.
 #[derive(Clone, Debug, PartialEq)]
 pub(in crate::ui::start) struct MenuRow {
     pub(in crate::ui::start) label: String,
@@ -60,6 +71,7 @@ pub(in crate::ui::start) struct MenuRow {
     pub(in crate::ui::start) note: Option<String>,
     pub(in crate::ui::start) checked: bool,
     pub(in crate::ui::start) separated: bool,
+    pub(in crate::ui::start) chord: Option<String>,
 }
 
 impl MenuRow {
@@ -75,6 +87,21 @@ impl MenuRow {
             note: None,
             checked: false,
             separated: false,
+            chord: None,
+        }
+    }
+
+    /// A row choosing one of several values: checked, and doing nothing,
+    /// when it names the current one.
+    pub(in crate::ui::start) fn choice(label: &str, action: MenuAction, current: bool) -> MenuRow {
+        MenuRow {
+            label: label.to_owned(),
+            glyph: None,
+            action: (!current).then_some(action),
+            note: None,
+            checked: current,
+            separated: false,
+            chord: None,
         }
     }
 
@@ -96,6 +123,9 @@ pub(in crate::ui::start) struct ContextMenu {
     /// The account's menu, and whether the keyboard opened it; `None` for
     /// any other.
     pub(in crate::ui::start) account: Option<bool>,
+    /// The text field a field's menu opened on: its keys step over the rows
+    /// that are off, and the field keeps its selection under it.
+    pub(in crate::ui::start) field: Option<MenuField>,
 }
 
 impl ContextMenu {
@@ -106,8 +136,13 @@ impl ContextMenu {
 }
 
 impl Start {
-    /// Open `rows` as a menu at `anchor`.
-    fn open_menu(&mut self, rows: Vec<MenuRow>, anchor: LogicalPoint) -> StartOutcome {
+    /// Open `rows` as a menu at `anchor`, on `field` when it is a field's.
+    pub(in crate::ui::start) fn open_menu_for(
+        &mut self,
+        rows: Vec<MenuRow>,
+        anchor: LogicalPoint,
+        field: Option<MenuField>,
+    ) -> StartOutcome {
         if rows.is_empty() {
             return StartOutcome::unchanged();
         }
@@ -118,9 +153,14 @@ impl Start {
             anchor,
             selected: None,
             account: None,
+            field,
         });
         self.motion.menu_changed();
         StartOutcome::redraw(true)
+    }
+
+    fn open_menu(&mut self, rows: Vec<MenuRow>, anchor: LogicalPoint) -> StartOutcome {
+        self.open_menu_for(rows, anchor, None)
     }
 
     /// The menu for what a secondary click at `anchor` lands on.
@@ -131,7 +171,12 @@ impl Start {
     ) -> StartOutcome {
         let rows = match target {
             Some(Target::Account) => return self.open_account_menu(false),
+            Some(Target::Tile(index)) if matches!(self.current_items().get(index), Some(crate::config::StartItem::Label(_))) => {
+                self.label_rows(index)
+            }
             Some(Target::Tile(index)) => self.tile_rows(index),
+            Some(Target::Label(index)) => self.label_use_rows(index),
+            Some(Target::NameField | Target::Query) => return self.open_text_menu(target, anchor),
             Some(Target::FolderItem(inner)) => self.folder_item_rows(inner),
             Some(Target::AppRow(index)) => match self.apps.apps.get(index) {
                 Some(app) => self.app_rows(&app.clone()),
@@ -143,7 +188,7 @@ impl Start {
             Some(Target::ChipAdd) => self.band_add_rows(),
             Some(Target::AddTile) => self.add_tile_rows(),
             Some(Target::Grid) | None if !self.in_results() && self.arrange.all_apps.is_none() => {
-                self.grid_rows()
+                self.grid_rows(anchor)
             }
             _ => Vec::new(),
         };
@@ -206,10 +251,14 @@ impl Start {
                 deadline: self.deadline(),
             };
         }
-        self.arrange.menu = None;
+        let field = self.arrange.menu.take().and_then(|menu| menu.field);
         self.confirm = None;
         self.motion.menu_changed();
         match action {
+            MenuAction::Text(command) => match field {
+                Some(field) => self.field_menu_command(field, command),
+                None => StartOutcome::unchanged(),
+            },
             MenuAction::Activate(target) => self.activate_target(target, began),
             MenuAction::Edit(edit) => StartOutcome::action(StartAction::Edit(edit)),
             MenuAction::Rename(subject) => {
@@ -236,51 +285,5 @@ impl Start {
             MenuAction::Request(action) => StartOutcome::action(action),
             MenuAction::Account(account_row) => self.activate_account_row(account_row),
         }
-    }
-
-    /// A key while a menu is open: Up and Down move, Enter runs, anything
-    /// else does nothing.
-    pub(in crate::ui::start) fn menu_key(&mut self, key: super::super::StartKey) -> StartOutcome {
-        use super::super::StartKey;
-        if key == StartKey::Enter && self.menu_enter_held {
-            return StartOutcome::unchanged();
-        }
-        let Some(menu) = self.arrange.menu.as_mut() else {
-            return StartOutcome::unchanged();
-        };
-        let count = menu.rows.len();
-        match key {
-            StartKey::Up | StartKey::Down => {
-                let step: isize = if key == StartKey::Up { -1 } else { 1 };
-                let next = match menu.selected {
-                    Some(current) => {
-                        (current as isize + step).clamp(0, count as isize - 1) as usize
-                    }
-                    None if step > 0 => 0,
-                    None => count - 1,
-                };
-                menu.selected = Some(next);
-                self.motion.menu_repaint();
-                StartOutcome::redraw(true)
-            }
-            StartKey::Enter => match menu.selected {
-                Some(row) => self.activate_menu_row(row, std::time::Instant::now()),
-                None => StartOutcome::unchanged(),
-            },
-            _ => StartOutcome::unchanged(),
-        }
-    }
-
-    /// Close the open menu.
-    pub(in crate::ui::start) fn close_menu(&mut self) -> bool {
-        let closed = self.arrange.menu.take().is_some();
-        if closed {
-            if matches!(&self.confirm, Some(confirm) if matches!(confirm.place, ConfirmPlace::Context(_)))
-            {
-                self.confirm = None;
-            }
-            self.motion.menu_changed();
-        }
-        closed
     }
 }

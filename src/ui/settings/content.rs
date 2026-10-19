@@ -91,6 +91,9 @@ pub(in crate::ui) fn row_text(
         (None, RowId::ConfigFile) if !model.config_file_exists => text(copy::NO_CONFIG_FILE),
         (None, RowId::Quit) if model.routine_running => text(copy::QUIT_HELP_ROUTINE_RUNNING),
         (None, RowId::Language) => language_help(model, catalog),
+        (None, RowId::TerminalOpens) if super::terminal_row::terminal_help(model, catalog).is_some() => {
+            super::terminal_row::terminal_help(model, catalog).unwrap_or_default()
+        }
         (None, RowId::StartWithWindows) if model.start_with_windows.is_none() => {
             text(copy::START_WITH_WINDOWS_UNKNOWN)
         }

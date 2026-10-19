@@ -55,11 +55,31 @@ impl Start {
         if name == field.original.trim() {
             return None;
         }
+        // An empty label would hold cells unseen: an empty Enter keeps its text.
+        if name.is_empty() && self.naming_subject_is_label(&field.subject) {
+            return None;
+        }
         Some(StartAction::Edit(match field.subject {
             NameSubject::Item(item) => LayoutEdit::RenameItem { item, name },
             NameSubject::Page(page) => LayoutEdit::RenamePage { page, name },
             NameSubject::Account { .. } => return None,
         }))
+    }
+
+    /// Whether the name field holds a label's text.
+    pub(in crate::ui::start) fn naming_label(&self) -> bool {
+        self.arrange
+            .name
+            .as_ref()
+            .is_some_and(|field| self.naming_subject_is_label(&field.subject))
+    }
+
+    fn naming_subject_is_label(&self, subject: &NameSubject) -> bool {
+        let NameSubject::Item(address) = subject else {
+            return false;
+        };
+        let item = self.layout.pages.get(address.page).and_then(|page| page.items.get(address.index));
+        matches!(item, Some(StartItem::Label(_)))
     }
 
     /// The name an item shows.

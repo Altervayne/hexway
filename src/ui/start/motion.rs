@@ -43,6 +43,10 @@ pub(super) struct Motion {
     pub(super) flight_started: bool,
     /// The icon boxes waiting for their images, and their spinners.
     pub(super) loading: LoadingBoxes,
+    /// The merge hold whose trace is drawing: when it began, and which of
+    /// the two sets of trace layers draws it, so a hold begun again starts
+    /// its trace over on fresh layers.
+    pub(super) trace: Option<(Instant, bool)>,
 }
 
 /// A tile sliding from where it was drawn to where it is now.
@@ -86,6 +90,7 @@ impl Default for Motion {
             overlay_dirty: false,
             flight_started: false,
             loading: LoadingBoxes::default(),
+            trace: None,
         }
     }
 }

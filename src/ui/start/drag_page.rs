@@ -15,23 +15,28 @@ use super::{Start, Target};
 use crate::config::StartItem;
 use crate::render::LogicalRect;
 
+/// How far under the pointer a lifted tile at half size hangs.
+const MERGING_DROP: f32 = 12.0;
+
 /// How a lifted tile shows in the drag window.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Rendition {
     Full,
-    /// Over a merge target: drawn at half size, icon only, so the target's
-    /// ring and preview stay visible.
+    /// Over a merge target once the pointer settles: drawn at half size,
+    /// icon only, so the target's ring and preview stay visible.
     Merging,
     /// Outside Start: dimmed.
     Outside,
 }
 
 /// The lifted tile, for the drag window: where its box is in Start's DIPs and
-/// how it shows.
+/// how it shows, and the cue it shows above it: where the merge target's box
+/// sits from the tile's, in whole DIPs, and whether its hold is done.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LiftedTile {
     pub rect: LogicalRect,
     pub rendition: Rendition,
+    pub cue: Option<(i32, i32, bool)>,
 }
 
 impl Start {
@@ -165,18 +170,19 @@ impl Start {
         if drag.source == DragSource::Resize {
             return None;
         }
-        let box_size = box_size(drag.size);
+        let box_size = box_size(drag.footprint);
         let rendition = match drag.target {
             DragTarget::Outside => Rendition::Outside,
-            DragTarget::Page if drag.merge.is_some() => Rendition::Merging,
+            DragTarget::Page if drag.merge_cue().is_some() && drag.settled => Rendition::Merging,
             _ => Rendition::Full,
         };
         let rect = match rendition {
             Rendition::Merging => {
-                // Half size, anchored at the grab point.
+                // Half size, centred across the pointer and hanging 12 under it,
+                // clear of what it aims at.
                 let half = (box_size.0 / 2.0, box_size.1 / 2.0);
-                let left = (drag.pointer.x - drag.grab.x / 2.0).round();
-                let top = (drag.pointer.y - drag.grab.y / 2.0).round();
+                let left = (drag.pointer.x - half.0 / 2.0).round();
+                let top = (drag.pointer.y + MERGING_DROP).round();
                 LogicalRect {
                     left,
                     top,
@@ -186,6 +192,11 @@ impl Start {
             }
             _ => drag.lifted_rect(box_size),
         };
-        Some(LiftedTile { rect, rendition })
+        let cue = self.merge_target().map(|(cue, target)| {
+            let across = (target.left - rect.left).round() as i32;
+            let down = (target.top - rect.top).round() as i32;
+            (across, down, cue.ready)
+        });
+        Some(LiftedTile { rect, rendition, cue })
     }
 }

@@ -69,6 +69,8 @@ mod status;
 mod status_page;
 mod target;
 mod taskbar_page;
+mod terminal_row;
+mod text_menu;
 mod trial_line;
 #[cfg(test)]
 mod test_model;
@@ -97,6 +99,7 @@ pub use outcome::{CaptionCommand, HotkeyTarget, SettingsAction, SettingsOutcome,
 pub use {pages::Page, screen_values::edge_name};
 pub use status_page::{CalendarFileLine, CalendarModel, TrayLine};
 pub use taskbar_page::{TaskbarAction, TaskbarFacts, TaskbarState, WinKeySwitch};
+pub use terminal_row::{ShellLine, TerminalModel};
 
 /// Where the caption's parts sit, for the window's hit test.
 #[derive(Clone, Debug, PartialEq)]
@@ -167,6 +170,10 @@ pub struct SettingsView {
     motion_scale: MotionScale,
     /// A press placing the caret or selecting in the field being typed in.
     text_pointer: TextPointer,
+    /// The field's right-click menu, while it is open, and where its rows
+    /// were drawn.
+    text_menu: Option<text_menu::TextMenu>,
+    text_menu_hits: Vec<(LogicalRect, Target)>,
 }
 
 impl SettingsView {
@@ -215,6 +222,8 @@ impl SettingsView {
             caret_blink: None,
             motion_scale: MotionScale::Full,
             text_pointer: TextPointer::default(),
+            text_menu: None,
+            text_menu_hits: Vec::new(),
         }
     }
 
@@ -270,22 +279,6 @@ impl SettingsView {
     /// The caret of the field being typed in, in window DIPs.
     pub fn caret(&self) -> Option<LogicalRect> {
         self.caret.as_ref().map(|shown| shown.caret)
-    }
-
-    /// Where the caption's parts sit.
-    pub fn caption_layout(&self) -> CaptionLayout {
-        let regions = Regions::of(self.size);
-        let controls = self
-            .hits
-            .iter()
-            .filter(|(_, target)| matches!(target, Target::Back | Target::Undo | Target::Redo))
-            .map(|(bounds, _)| *bounds)
-            .collect();
-        CaptionLayout {
-            height: geometry::TITLE_HEIGHT,
-            buttons: regions.caption_cells(),
-            controls,
-        }
     }
 
     /// Whether `target` draws as holding the keyboard focus.

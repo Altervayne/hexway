@@ -77,8 +77,8 @@ pub use settings::{
     ExportReview, FolderKind, FolderLine,
     HandoverFacts, HiveHotkey, ImportPreview, SeedDraft,
     HotkeyTarget, Page, RememberedScreen, SETTINGS_MINIMUM_SIZE, SETTINGS_SIZE, ScreenLine,
-    SettingsAction, SettingsModel, SettingsOutcome, SettingsPainter, SettingsView, StepRow,
-    TaskbarAction, TaskbarFacts, TaskbarState, WinKeySwitch, edge_name, screen_number,
+    SettingsAction, SettingsModel, SettingsOutcome, SettingsPainter, SettingsView, ShellLine, StepRow,
+    TaskbarAction, TaskbarFacts, TaskbarState, TerminalModel, WinKeySwitch, edge_name, screen_number,
 };
 pub use glyphs::{LogoState, caption_logo_pixels, logo_image_key, paint_own_icon};
 pub use installer::{

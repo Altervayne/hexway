@@ -6,6 +6,7 @@
 
 // -- Crate Imports --
 use super::motion::Timing;
+use super::reveal::RevealEdge;
 use crate::render::color::Color;
 use crate::render::geometry::{LogicalPoint, LogicalRect};
 
@@ -42,6 +43,9 @@ pub enum LayerMotion {
     /// Rising from its bottom edge to its full height, once, at its resting
     /// opacity. Solid only: a fill that shows a dwell's progress.
     Rise(Timing),
+    /// Uncovered once, when made, from `from` to the opposite edge over
+    /// `timing`, its content held still: a stroke drawn on as a wait runs.
+    Reveal { from: RevealEdge, timing: Timing },
     /// Opacity alternates every `half_period`, then holds at 1 from
     /// `steady_after`. A new `generation` restarts it.
     Blink {

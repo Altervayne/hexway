@@ -88,7 +88,7 @@ pub(in crate::config) use self::{
 pub use command::{CommandLine, CommandRecord};
 pub use flow::{CellPlacement, GRID_COLUMNS, GRID_ROWS, flow_cells};
 pub use footprint::{Footprint, FootprintBounds, GROUP_FOOTPRINTS, LABEL_FOOTPRINTS};
-pub use label::normalize_label_text;
+pub use label::{LABEL_TEXT_CAP, LabelAlign, StartLabel, normalize_label_text};
 pub use grid::{Anchor, at as cell_at, first_free, inside as on_grid, kept_inside, make_room};
 pub use hotkey::{ChordConcern, HotkeyChord, HotkeyKey, HotkeySetting};
 pub use layout::{

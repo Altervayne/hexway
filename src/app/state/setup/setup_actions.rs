@@ -25,7 +25,8 @@ impl AppState {
                 coalesce,
                 announce,
                 pin_page,
-            } => self.commit_record((edit, label), coalesce, announce, pin_page),
+                for_terminal,
+            } => self.commit_record((edit, label), coalesce, announce, (pin_page, for_terminal)),
             SettingsAction::PlaceStep {
                 step,
                 zone,
@@ -41,7 +42,7 @@ impl AppState {
                 });
                 let zone = Some(zone);
                 let edit = RecordEdit::PlaceStep { step, zone, screen };
-                self.commit_record((edit, label), coalesce, false, None);
+                self.commit_record((edit, label), coalesce, false, (None, false));
             }
             SettingsAction::TestRecord(section) => self.run_record(&section),
             SettingsAction::StartEmpty => self.start_empty(),

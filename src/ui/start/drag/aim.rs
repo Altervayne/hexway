@@ -155,7 +155,7 @@ impl DragSession {
             let fraction = (grid.x - rect.left) / rect.width();
             // A label is pushed like any item, but never merges.
             let onto_label = matches!(frame.items.get(tile), Some(StartItem::Label(_)));
-            let mergeable = frame.edit && !self.is_folder && !onto_label;
+            let mergeable = frame.edit && !self.never_merges && !onto_label;
             if mergeable && (0.25..=0.75).contains(&fraction) {
                 self.merge_dwell(tile, point, now);
                 return self.replan(frame, None);

@@ -249,8 +249,8 @@ mod tests {
             Some(LayoutEdit::MakeFolder { .. })
         ));
         assert!(
-            harness.start.arrange.folder.is_some(),
-            "the new folder opens to be named"
+            harness.start.arrange.folder.is_none(),
+            "the new group is named on its tile, its panel closed"
         );
         assert!(harness.start.arrange.name.is_some());
     }

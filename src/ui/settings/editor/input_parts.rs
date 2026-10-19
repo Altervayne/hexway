@@ -23,9 +23,9 @@ impl SettingsView {
             return SettingsOutcome::redraw(true);
         };
         let view = &mut self.model.editor.view;
-        let pin_page = matches!(edit, RecordEdit::NewCommand { .. })
-            .then(|| view.pin_page.take())
-            .flatten();
+        let made = matches!(edit, RecordEdit::NewCommand { .. });
+        let pin_page = made.then(|| view.pin_page.take()).flatten();
+        let for_terminal = made && std::mem::take(&mut view.for_terminal);
         view.draft = None;
         view.kind_change = None;
         SettingsOutcome::action(SettingsAction::Record {
@@ -34,6 +34,7 @@ impl SettingsView {
             coalesce: None,
             announce: false,
             pin_page,
+            for_terminal,
         })
     }
 

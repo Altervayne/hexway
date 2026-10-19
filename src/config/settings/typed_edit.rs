@@ -14,7 +14,7 @@ use crate::config::look::{
 };
 use crate::config::screens::{HotkeyScreen, NewScreens};
 use crate::config::windows::WindowScope;
-use crate::config::start::{HotkeySetting, TileIcon, fraction_text, icon_text};
+use crate::config::start::{HotkeySetting, TerminalChoice, TileIcon, fraction_text, icon_text};
 use crate::config::status::{MediaLinger, StatusIcons, hidden_apps_text};
 use crate::config::windows::{WindowButtons, WindowExpand, WindowGrouping};
 
@@ -38,6 +38,8 @@ pub enum Edit {
     Motion(MotionSetting),
     /// Whether drags outside Start's edit mode do nothing.
     LockLayout(bool),
+    /// The shell Terminal opens, by name.
+    StartTerminal(TerminalChoice),
     Band(Vec<BandEntry>),
     StartHotkey(HotkeySetting),
     WindowButtons(WindowButtons),
@@ -128,6 +130,7 @@ impl Edit {
             Edit::Accent(_) => SettingKey::Accent,
             Edit::Motion(_) => SettingKey::Motion,
             Edit::LockLayout(_) => SettingKey::StartLockLayout,
+            Edit::StartTerminal(_) => SettingKey::StartTerminal,
             Edit::Band(_) => SettingKey::StartBand,
             Edit::StartHotkey(_) => SettingKey::StartHotkey,
             Edit::WindowButtons(_) => SettingKey::WindowButtons,
@@ -217,6 +220,7 @@ impl Edit {
             Edit::Width(width) => width.token().to_owned(),
             Edit::Accent(accent) => accent.canonical_text(),
             Edit::Motion(motion) => motion.token().to_owned(),
+            Edit::StartTerminal(choice) => choice.token(),
             Edit::Band(band) => BandEntry::band_text(band),
             Edit::StartHotkey(hotkey) | Edit::PutBackHotkey(hotkey) | Edit::QuietHotkey(hotkey) | Edit::TrayHotkey(hotkey) => {
                 hotkey.canonical_text()
@@ -362,6 +366,10 @@ mod tests {
             BandEntry::Unreadable("live:clock".to_owned()),
         ];
         assert_eq!(round_trip(&Edit::Band(band.clone())).start_band, Some(band));
+        let terminal = crate::config::TerminalChoice::Command("msys".to_owned());
+        assert_eq!(round_trip(&Edit::StartTerminal(terminal.clone())).start_terminal, Some(terminal));
+        let git = crate::config::TerminalChoice::GitBash;
+        assert_eq!(round_trip(&Edit::StartTerminal(git.clone())).start_terminal, Some(git));
     }
 
     #[test]

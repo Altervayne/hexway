@@ -92,6 +92,7 @@ impl AppState {
             taskbar: self.taskbar_facts(),
             calendar: self.calendar_settings_model(),
             account: self.account_view(),
+            terminal: self.terminal_model(),
         }
     }
 

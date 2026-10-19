@@ -47,10 +47,12 @@ pub(in crate::ui) fn option_height(lines: usize) -> f32 {
     }
 }
 
-/// One option's words: its own, and a quieter one after them.
+/// One option's words: its own, and a quieter one after them; and whether
+/// it is off, shown dimmed and taking no click.
 pub(in crate::ui) struct RadioLine<'a> {
     pub(in crate::ui) name: &'a str,
     pub(in crate::ui) after: Option<&'a str>,
+    pub(in crate::ui) off: bool,
 }
 
 impl SettingsView {
@@ -65,7 +67,9 @@ impl SettingsView {
         disabled: bool,
     ) -> Result<(), RenderError> {
         let mut top = bounds.top;
+        let all_off = disabled;
         for (index, words) in lines.iter().enumerate() {
+            let disabled = all_off || words.off;
             // A word after the name keeps its line whole; a name alone wraps.
             let name_lines = match words.after {
                 Some(_) => vec![words.name.to_owned()],

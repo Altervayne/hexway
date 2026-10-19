@@ -24,7 +24,7 @@ impl AppState {
                     RecordEdit::NewRoutine { name },
                     Phrase::new(copy::STEP_NEW_ROUTINE),
                 );
-                self.commit_record(change, None, false, page);
+                self.commit_record(change, None, false, (page, false));
             }
             Creation::QuickCommand => self.with_view(|view| view.begin_command_draft(page)),
         }

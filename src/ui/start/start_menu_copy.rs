@@ -38,6 +38,14 @@ pub(super) const ADD_FOLDER: TextKey = TextKey::new("start.menu.add_folder");
 pub(super) const NEW_ROUTINE: TextKey = TextKey::new("start.menu.new_routine");
 pub(super) const NEW_QUICK_COMMAND: TextKey = TextKey::new("start.menu.new_quick_command");
 pub(super) const ADD_APP_OR_FILE: TextKey = TextKey::new("start.menu.add_app_or_file");
+pub(super) const NEW_GROUP: TextKey = TextKey::new("start.menu.new_group");
+pub(super) const NEW_LABEL: TextKey = TextKey::new("start.menu.new_label");
+pub(super) const FULL_WIDTH: TextKey = TextKey::new("start.menu.full_width");
+pub(super) const EDIT_TEXT: TextKey = TextKey::new("start.menu.edit_text");
+pub(super) const ALIGN_LEFT: TextKey = TextKey::new("start.menu.align_left");
+pub(super) const CENTRE: TextKey = TextKey::new("start.menu.centre");
+pub(super) const ALIGN_RIGHT: TextKey = TextKey::new("start.menu.align_right");
+pub(super) const REMOVE_LABEL: TextKey = TextKey::new("start.menu.remove_label");
 
 // Confirms: their verbs and questions.
 pub(super) const VERB_UNPIN: TextKey = TextKey::new("start.confirm.unpin_verb");

@@ -40,6 +40,8 @@ pub(super) const KEY_OPEN: TextKey = TextKey::new("start.footer.open");
 pub(super) const KEY_CLOSE: TextKey = TextKey::new("start.footer.close");
 /// A drop or a move the page has no room for.
 pub(super) const NO_ROOM: TextKey = TextKey::new("start.refusal.no_room");
+/// A group or a label dropped into a group's panel.
+pub(super) const GROUPS_HOLD_TILES: TextKey = TextKey::new("start.refusal.groups_hold_tiles");
 
 // Home and All apps.
 pub(super) const PAGE_NUMBER: TemplateKey<1> = TemplateKey::new("start.page.number", ["number"]);
@@ -78,6 +80,24 @@ pub(super) const UNAVAILABLE: TextKey = TextKey::new("name.unavailable");
 pub(super) const NOT_INSTALLED: TextKey = TextKey::new("start.tile.not_installed");
 pub(super) const NOT_FOUND: TextKey = TextKey::new("start.tile.not_found");
 pub(super) const DRIVE_UNAVAILABLE: TextKey = TextKey::new("start.tile.drive_unavailable");
+/// A built-in action a policy turns off, in the few words a tile holds, and
+/// the whole reason the footer gives when it is clicked.
+pub(super) const TURNED_OFF_SHORT: TextKey = TextKey::new("start.tile.turned_off");
+pub(super) const CONTROL_PANEL_OFF: TextKey = TextKey::new("start.tile.control_panel_off");
+/// The full reason a result or a chip's tip gives.
+pub(super) const TURNED_OFF: TextKey = TextKey::new("start.account.turned_off");
+
+// Groups and labels, and the drag's cue.
+pub(super) const DRAG_TILES_HERE: TextKey = TextKey::new("start.folder.drag_here");
+pub(super) const EMPTY_GROUP: TextKey = TextKey::new("start.folder.empty");
+pub(super) const HOLD_TO_GROUP: TextKey = TextKey::new("start.cue.hold_to_group");
+pub(super) const RELEASE_TO_GROUP: TextKey = TextKey::new("start.cue.release_to_group");
+pub(super) const HOLD_TO_ADD: TextKey = TextKey::new("start.cue.hold_to_add");
+pub(super) const RELEASE_TO_ADD: TextKey = TextKey::new("start.cue.release_to_add");
+pub(super) const SIZE_READOUT: TemplateKey<2> = TemplateKey::new("start.size_name.cells", ["columns", "rows"]);
+pub(super) const TILES_PICKED: PluralKey<0> = PluralKey::new("start.picks.count", []);
+pub(super) const MAKE_A_GROUP: TextKey = TextKey::new("start.picks.make_group");
+pub(super) const LABEL_DEFAULT: TextKey = TextKey::new("name.label_default");
 
 // The ask before a run.
 /// The ask's title. {name}: what it runs, trimmed first when the title is long.

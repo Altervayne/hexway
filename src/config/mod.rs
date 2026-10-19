@@ -126,8 +126,8 @@ pub use start::{Anchor, Footprint, LayoutNotice, cell_at, first_free, kept_insid
 pub use start::{AppIcon, AppIconTarget, app_icon_for};
 pub use start::{
     ArrangeRefusal, BandChange, CellPlacement, ChordConcern, CommandLine, CommandRecord, DefaultName, Direction,
-    EditLabel, EditSaid, Frame, GRID_COLUMNS, GRID_ROWS, ItemName,
-    PlacementRect, WHOLE, ZONES, ZonePlace,
+    EditLabel, EditSaid, Frame, GRID_COLUMNS, GRID_ROWS, ItemName, FootprintBounds, GROUP_FOOTPRINTS,
+    PlacementRect, WHOLE, ZONES, ZonePlace, LABEL_FOOTPRINTS, LABEL_TEXT_CAP, LabelAlign, StartLabel,
     HotkeyChord, HotkeyKey, HotkeySetting, IconMode, IconShape, IfOpen, ItemAddress, LayoutEdit,
     OnFailure, PageAddress, RoutineRecord, RoutineStep, RunWindow, Runnable, ScreenChoice,
     StartItem, StartLayout, StartPage, StartRecords, StartTile, StepRun, SystemIdSource,

@@ -1,5 +1,6 @@
 //! A context menu, painted into its own layer: a raised plate with its
-//! shadow, rows of 36 (a glyph, the label, a check), separators, a locked row
+//! shadow, rows of 36 (a glyph, the label, a check, the keys that do the same
+//! at the row's end), separators, a locked row
 //! that says where it is set, and the inline confirm a destructive row
 //! expands into. It opens at the pointer and stays inside Start, opening
 //! upward when there is no room below; the account's always opens upward
@@ -219,6 +220,13 @@ impl Start {
                 text_color,
                 TextAlignment::Leading,
             )?;
+            if let Some(chord) = &row.chord {
+                let keys = LogicalRect {
+                    right: head.right - 12.0,
+                    ..label
+                };
+                context.draw_text(chord, TextStyle::Caption, keys, palette.text_tertiary, TextAlignment::Trailing)?;
+            }
             if let Some(note) = &row.note {
                 let note_box = LogicalRect {
                     left: head.left + 40.0,

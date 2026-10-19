@@ -201,6 +201,7 @@ pub(in crate::ui) fn control_size(
         Control::Confirm(_) if confirming => wide(20.0 + 8.0 + BUTTON_HEIGHT),
         Control::Confirm(label) => size(button(label, false), BUTTON_HEIGHT),
         Control::Languages => wide(language_count() as f32 * LINE_ROW),
+        Control::Shells => wide((model.terminal.lines.len() + 1) as f32 * LINE_ROW),
         Control::Radio(labels) => {
             let body = |text: &str| measure(text, TextStyle::Body);
             let height = option_names(model, spec.id, labels, catalog)

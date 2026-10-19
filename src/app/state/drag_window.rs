@@ -18,13 +18,17 @@ use crate::render::{
 };
 use crate::ui::{LIFT_MARGIN, Rendition};
 
+/// What the window shows: the rendition, the box's size in pixels at a DPI,
+/// and the merge cue's chip, from where the target sits off the tile and
+/// whether its hold is done. A change to any of these draws it again.
+type Shown = (Rendition, i32, i32, u32, Option<(i32, i32, bool)>);
+
 /// The drag window and what it shows. Field order is drop order: the surface
 /// releases before its window is destroyed.
 pub(super) struct DragWindow {
     pub(super) handle: WindowHandle,
     pub(super) surface: WindowSurface,
-    /// What it shows now: the rendition and the box's size in pixels.
-    shown: Option<(Rendition, i32, i32, u32)>,
+    shown: Option<Shown>,
     window: Window,
 }
 
@@ -131,7 +135,7 @@ impl AppState {
         let top = origin.top + scale.logical_to_physical(lifted.rect.top - LIFT_MARGIN);
         let width = scale.logical_to_physical(lifted.rect.width() + LIFT_MARGIN * 2.0);
         let height = scale.logical_to_physical(lifted.rect.height() + LIFT_MARGIN * 2.0);
-        let wanted = (lifted.rendition, width, height, dpi);
+        let wanted = (lifted.rendition, width, height, dpi, lifted.cue);
         if self.drag_window.shown == Some(wanted) {
             self.drag_window.handle.move_origin(left, top);
             return;

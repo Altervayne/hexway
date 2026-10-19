@@ -3,8 +3,8 @@
 //! the Quickbar could take and an app, file or folder put on it through a
 //! quick command made behind the scenes. The "+ Add" tile at the end of the
 //! page offers an app (All apps, where each row pins), a file or a folder
-//! (the system's Open dialog), and a new quick command or routine, which
-//! lands on this page. While `config.ini` sets the Quickbar it only shows.
+//! (the system's Open dialog), a new group or label, and a new quick command
+//! or routine, which lands on this page. While `config.ini` sets the Quickbar it only shows.
 
 // -- Crate Imports --
 use super::edit::{MenuAction, MenuRow};
@@ -44,18 +44,27 @@ impl Start {
             .band_offers
             .iter()
             .filter_map(|offer| {
-                let (label, glyph) = match &offer.item {
+                let (label, glyph, off) = match &offer.item {
                     BandItem::Action { label, action } => {
-                        (label.clone(), super::catalog::action_glyph(*action))
+                        (label.clone(), super::catalog::action_glyph(*action), self.action_off(*action))
                     }
                     BandItem::Command(target) => {
                         let command = self.runs.commands.find(target)?;
-                        (command.name.clone(), command.kind.glyph())
+                        (command.name.clone(), command.kind.glyph(), false)
                     }
                 };
                 let change = QuickbarChange::Add(offer.entry.clone());
                 let action = MenuAction::Request(StartAction::Quickbar(change));
-                Some(MenuRow::new(&label, Some(glyph), action))
+                let row = MenuRow::new(&label, Some(glyph), action);
+                // An action a policy turns off stays offered, off, saying why.
+                Some(match off {
+                    true => MenuRow {
+                        action: None,
+                        note: Some(self.text(super::account::account_words::off_note(super::account::OffReason::TurnedOff)).to_owned()),
+                        ..row
+                    },
+                    false => row,
+                })
             })
             .collect();
         for (index, (label, glyph, kind)) in [
@@ -101,6 +110,7 @@ impl Start {
                 pin(PathKind::Folder),
             ),
         ];
+        rows.extend(self.make_rows(page, None));
         rows.extend(self.creation_rows(Some(page)));
         rows
     }

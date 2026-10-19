@@ -13,21 +13,25 @@
 
 // Submodules.
 mod aim;
+mod cue;
 #[cfg(test)]
 pub(super) mod drag_harness;
 #[cfg(test)]
 mod drag_rules_tests;
 #[cfg(test)]
 mod drag_tests;
+#[cfg(test)]
+mod grid_drag_tests;
 mod session;
 
 // -- Std Imports --
 use std::time::{Duration, Instant};
 
 // -- Crate Imports --
-use crate::config::{Anchor, CellPlacement, ItemAddress, StartItem, TileSize};
+use crate::config::{Anchor, CellPlacement, FootprintBounds, ItemAddress, StartItem, TileSize};
 use crate::render::{LogicalPoint, LogicalRect, LogicalSize};
 
+pub(super) use cue::MergeCue;
 pub(super) use session::DragDrop;
 
 /// Movement that lifts a pressed tile.
@@ -48,6 +52,9 @@ pub(super) const EDGE_ZONE: f32 = 24.0;
 const STILL_DISTANCE: f32 = 4.0;
 /// The flight home after a cancel.
 pub(super) const FLIGHT: Duration = Duration::from_millis(150);
+/// Stillness over a merge target before the lifted tile shrinks to its half
+/// size, so a tile carried across others keeps its size.
+pub(super) const SETTLE: Duration = Duration::from_millis(135);
 
 // #########
 // # Press #
@@ -203,8 +210,17 @@ pub(super) enum DragEffect {
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct DragSession {
     pub(super) source: DragSource,
-    /// Whether the lifted item is a folder, which never merges.
-    pub(super) is_folder: bool,
+    /// Whether the lifted item is a group or a label, which never merges.
+    pub(super) never_merges: bool,
+    /// A group's or a label's footprint bounds: its size handle moves a cell
+    /// at a time within them. `None` for a tile, which keeps its four sizes.
+    pub(super) freeform: Option<FootprintBounds>,
+    /// Where the pointer last came to rest, and since when: a move of more
+    /// than 4 DIP starts it again.
+    pub(super) settle: (LogicalPoint, Instant),
+    /// The pointer has rested there long enough for the lifted tile over a
+    /// merge target to shrink.
+    pub(super) settled: bool,
     /// The item where it started.
     pub(super) item: ItemAddress,
     /// The size its face draws at, and the cells it takes: a group's own

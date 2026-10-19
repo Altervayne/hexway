@@ -41,6 +41,18 @@ impl TextMenuRow {
         }
     }
 
+    /// The keys that do the same, as the row's end shows them.
+    pub(in crate::ui) fn chord(self) -> TextKey {
+        match self {
+            TextMenuRow::Undo => TextKey::new("text_menu.chord_undo"),
+            TextMenuRow::Cut => TextKey::new("text_menu.chord_cut"),
+            TextMenuRow::Copy => TextKey::new("text_menu.chord_copy"),
+            TextMenuRow::Paste => TextKey::new("text_menu.chord_paste"),
+            TextMenuRow::Delete => TextKey::new("text_menu.chord_delete"),
+            TextMenuRow::SelectAll => TextKey::new("text_menu.chord_select_all"),
+        }
+    }
+
     /// Whether the row does something to `edit`.
     pub(in crate::ui) fn enabled(self, edit: &TextEdit) -> bool {
         match self {

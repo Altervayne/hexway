@@ -103,6 +103,8 @@ pub(in crate::ui) fn chosen_option(model: &SettingsModel, id: RowId) -> Option<u
             &settings.hives.default_mode,
         ),
         RowId::Language => super::language_row::chosen_language(model),
+        RowId::TerminalOpens => model.terminal.chosen,
+        RowId::TerminalCustom => model.terminal.custom.is_some().then_some(0),
         RowId::NewScreens => position(
             &[NewScreens::Secondary, NewScreens::Nothing],
             &settings.new_screens,

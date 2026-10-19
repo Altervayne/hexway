@@ -10,7 +10,7 @@
 // -- Crate Imports --
 use super::super::AppState;
 use crate::config::{
-    LayoutEdit, RecordEdit, RecordRefusal, TileTarget, arrange, record_operations,
+    Edit, LayoutEdit, RecordEdit, RecordRefusal, TerminalChoice, TileTarget, arrange, record_operations,
 };
 use crate::ui::copy::Phrase;
 use crate::ui::settings_copy as copy;
@@ -18,13 +18,15 @@ use crate::ui::{SettingsView, StepRow};
 
 impl AppState {
     /// Commit one editor change named `label`; a record it makes opens in
-    /// the editor.
+    /// the editor, lands as a tile on `pin_page` when one is given, and a
+    /// quick command made `for_terminal` becomes the one Terminal opens, in
+    /// the same step.
     pub(in crate::app::state) fn commit_record(
         &mut self,
         (edit, label): (RecordEdit, Phrase),
         coalesce: Option<StepRow>,
         announce: bool,
-        pin_page: Option<usize>,
+        (pin_page, for_terminal): (Option<usize>, bool),
     ) {
         let held = self.held_ids();
         let built = record_operations(
@@ -53,6 +55,9 @@ impl AppState {
         let mut operations = step.operations;
         if let (Some(page), Some(created)) = (pin_page, step.created.as_deref()) {
             operations.extend(self.tile_for(created, page));
+        }
+        if let (true, Some(("command", id))) = (for_terminal, step.created.as_deref().and_then(|made| made.split_once('.'))) {
+            operations.push(Edit::StartTerminal(TerminalChoice::Command(id.to_owned())).operation());
         }
         let Some(serial) =
             self.commit_settings_change(label.clone(), operations, coalesce, step.pin)

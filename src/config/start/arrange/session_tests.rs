@@ -703,7 +703,7 @@ mod tests {
             None
         })
         .expect("the folder is made");
-        let made = arrangement.made_folder.clone().expect("a folder was made");
+        let made = arrangement.to_name.clone().expect("a folder was made");
         assert!(
             made.record.is_some(),
             "the new folder is named by its record"
@@ -758,7 +758,7 @@ mod tests {
             .commit_operations(&arrangement.operations, None)
             .unwrap();
         let rename = LayoutEdit::RenameItem {
-            item: arrangement.made_folder.expect("a folder was made"),
+            item: arrangement.to_name.expect("a folder was made"),
             name: "Box".to_owned(),
         };
         assert!(

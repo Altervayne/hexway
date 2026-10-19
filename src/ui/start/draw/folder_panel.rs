@@ -1,9 +1,9 @@
 //! The open folder's panel, painted into the overlay layer above the dimmed
 //! page: a raised plate with its shadow, the folder's name (a click renames
 //! it) and how many apps it holds, and its tiles, clipped as they scroll, in
-//! their ordered flow; a drag into it shows the ghost and an insertion marker
-//! where the tile goes in. The dimmed page around it answers a click by
-//! closing it.
+//! their ordered flow, or, empty, how to fill it; a drag into it shows the
+//! ghost and an insertion marker where the tile goes in. The dimmed page
+//! around it answers a click by closing it.
 
 // -- Crate Imports --
 use crate::config::{BarStyle, StartItem};
@@ -13,7 +13,7 @@ use crate::render::{
     TextAlignment, TextStyle,
 };
 use crate::ui::start::geometry::{SEARCH_HEIGHT, StartGeometry};
-use crate::ui::start::start_copy::FOLDER_APPS;
+use crate::ui::start::start_copy::{EMPTY_GROUP, FOLDER_APPS};
 use crate::ui::start::{Start, Target};
 
 impl Start {
@@ -129,6 +129,16 @@ impl Start {
         };
         let tiles = tiles.clone();
         let order = self.folder_order(tiles.len());
+        if order.is_empty() {
+            let line = LogicalRect {
+                left: panel.left + 16.0,
+                top: body.top + 36.0,
+                right: panel.right - 16.0,
+                bottom: body.top + 52.0,
+            };
+            let words = self.text(EMPTY_GROUP);
+            return context.draw_text(words, TextStyle::Caption, line, palette.text_tertiary, TextAlignment::Center);
+        }
         context.with_clip(body, |context| {
             for (slot, entry) in order.iter().enumerate() {
                 let Some(bounds) = self.folder_item_rect(slot) else {

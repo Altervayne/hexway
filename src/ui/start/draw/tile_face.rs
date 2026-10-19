@@ -118,7 +118,9 @@ impl Start {
         context.draw_text(letters, style, bounds, ink, TextAlignment::Center)
     }
 
-    fn icon_plate(&self, bounds: LogicalRect) -> Shape {
+    /// An icon box's plate: round on premium, chamfered on console, both in
+    /// step with its side.
+    pub(super) fn icon_plate(&self, bounds: LogicalRect) -> Shape {
         let side = bounds.width();
         match self.style {
             BarStyle::Premium => Shape::RoundedRect {

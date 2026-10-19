@@ -173,11 +173,12 @@ impl SettingsView {
                 }
             },
             Control::Languages => self.draw_languages(context, palette, bounds, disabled)?,
+            Control::Shells => self.draw_shells(context, palette, bounds, disabled)?,
             Control::Radio(labels) => {
                 let names = option_names(&self.model, id, labels, self.catalog);
                 let lines: Vec<RadioLine<'_>> = names
                     .iter()
-                    .map(|name| RadioLine { name, after: None })
+                    .map(|name| RadioLine { name, after: None, off: false })
                     .collect();
                 let chosen = self.chosen(id);
                 self.draw_radio_lines(context, palette, bounds, (id, &lines), chosen, disabled)?;

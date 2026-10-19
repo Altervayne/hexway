@@ -35,6 +35,19 @@ impl TerminalChoice {
         (TerminalChoice::Wsl, "wsl"),
     ];
 
+    /// The value `settings.ini` writes: a shell's token, or the quick
+    /// command's record.
+    pub fn token(&self) -> String {
+        match self {
+            TerminalChoice::Command(id) => format!("command.{id}"),
+            choice => Self::TOKENS
+                .iter()
+                .find(|(listed, _)| listed == choice)
+                .map_or("automatic", |(_, token)| token)
+                .to_owned(),
+        }
+    }
+
     pub(in crate::config) fn parse(raw_value: &str) -> Result<TerminalChoice, &'static str> {
         if let Some(id) = parse_reference(raw_value, StartClass::Command) {
             return Ok(TerminalChoice::Command(id));
@@ -65,5 +78,22 @@ mod tests {
             assert!(TerminalChoice::parse(unreadable).is_err(), "{unreadable}");
         }
         assert_eq!(TerminalChoice::default(), TerminalChoice::Automatic);
+    }
+
+    #[test]
+    fn every_choice_writes_the_token_it_reads_back_as() {
+        let choices = [
+            TerminalChoice::Automatic,
+            TerminalChoice::WindowsTerminal,
+            TerminalChoice::PowerShell,
+            TerminalChoice::WindowsPowerShell,
+            TerminalChoice::CommandPrompt,
+            TerminalChoice::GitBash,
+            TerminalChoice::Wsl,
+            TerminalChoice::Command("msys".to_owned()),
+        ];
+        for choice in choices {
+            assert_eq!(TerminalChoice::parse(&choice.token()), Ok(choice.clone()), "{choice:?}");
+        }
     }
 }

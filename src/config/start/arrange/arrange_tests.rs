@@ -261,7 +261,7 @@ mod tests {
         );
         assert_eq!(
             arrangement
-                .made_folder
+                .to_name
                 .as_ref()
                 .map(|folder| (folder.page, folder.index)),
             Some((0, 1))
@@ -269,7 +269,7 @@ mod tests {
         let (after, _) = start.with_operations(&arrangement.operations).unwrap();
         assert_eq!(
             labels(&layout(&after, &[]), 0),
-            ["Mail", "Folder[Notes,Files]", "Music"]
+            ["Mail", "Group[Notes,Files]", "Music"]
         );
         assert_stored_invariants(&after);
         assert_eq!(targets(&layout(&after, &[])), targets(&before));
@@ -286,12 +286,12 @@ mod tests {
         };
         let (with_folder, _) = edited(&start, &[], &make, &mut ids).unwrap();
         let shown = layout(&with_folder, &[]);
-        assert_eq!(labels(&shown, 0), ["Folder[Notes,Mail]", "Music", "Files"]);
+        assert_eq!(labels(&shown, 0), ["Group[Notes,Mail]", "Music", "Files"]);
 
         // Dropping a folder's own tile back on it, at its own place, is nothing.
         let same = LayoutEdit::MoveIntoFolder {
             item: address(&shown, 0, "Mail"),
-            folder: address(&shown, 0, "Folder"),
+            folder: address(&shown, 0, "Group"),
             index: Some(1),
         };
         assert_eq!(
@@ -312,7 +312,7 @@ mod tests {
             .unwrap();
         assert_eq!(
             labels(&layout(&one_left, &[]), 0),
-            ["Folder[Notes]", "Music", "Files", "Mail"]
+            ["Group[Notes]", "Music", "Files", "Mail"]
         );
         let shown = layout(&one_left, &[]);
         let last_out = LayoutEdit::Place {
@@ -323,7 +323,7 @@ mod tests {
         let (emptied, _) = edited(&one_left, &[], &last_out, &mut ids).unwrap();
         assert_eq!(
             labels(&layout(&emptied, &[]), 0),
-            ["Folder[]", "Music", "Files", "Mail", "Notes"],
+            ["Group[]", "Music", "Files", "Mail", "Notes"],
             "an emptied group keeps its place"
         );
         assert!(emptied.line_texts().iter().any(|line| line.starts_with("[folder.")));

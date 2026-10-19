@@ -70,7 +70,7 @@ emoji_panel = Emojis
 recycle_bin = Corbeille
 run_dialog = Exécuter
 terminal = Terminal
-terminal_admin = Terminal (administrateur)
+terminal_admin = Terminal (admin)
 control_panel = Panneau de configuration
 
 [bar_menu]
@@ -992,7 +992,7 @@ other_screens[other] = Autres écrans ({count})
 seed_files = Fichiers
 seed_settings = Paramètres
 unavailable = Indisponible
-unnamed_folder = Dossier
+unnamed_folder = Groupe
 unnamed_routine = Routine
 
 [run]
@@ -1235,8 +1235,8 @@ cells = {columns} x {rows}
 
 [start.edit]
 move = déplacement ({name})
-move_into = ajout au dossier {folder} ({name})
-make_folder = création d'un dossier ({target}, {dragged})
+move_into = ajout au groupe {folder} ({name})
+make_folder = création d'un groupe ({target}, {dragged})
 unpin = désépinglage ({name})
 resize = redimensionnement ({name}, {size})
 rename = renommage ({name})
@@ -1247,25 +1247,25 @@ move_page = déplacement de la page {from} en position {to}
 pin = épinglage ({name})
 remove_empty_pages = retrait des pages vides
 delete_page = suppression de la page {page}
-folder_from_tiles[one] = regroupement de {count} vignette en dossier
-folder_from_tiles[other] = regroupement de {count} vignettes en dossier
+folder_from_tiles[one] = création d'un groupe de {count} vignette
+folder_from_tiles[other] = création d'un groupe de {count} vignettes
 ungroup = dissociation du groupe {name}
 reset = réinitialisation de Démarrer
 add_chip = ajout de la pastille {name}
 remove_chip = retrait de la pastille {name}
 
 [start.said]
-added_to = Vignette {name} ajoutée au dossier {folder}.
-made_folder_of = Dossier créé avec {target} et {dragged}.
-unpinned_folder[=1] = Dossier {name} et son application désépinglés.
-unpinned_folder[one] = Dossier {name} désépinglé avec {count} application.
-unpinned_folder[other] = Dossier {name} et ses {count} applications désépinglés.
+added_to = Vignette {name} ajoutée au groupe {folder}.
+made_folder_of = Groupe créé avec {target} et {dragged}.
+unpinned_folder[=1] = Groupe {name} et son application désépinglés.
+unpinned_folder[one] = Groupe {name} désépinglé avec {count} application.
+unpinned_folder[other] = Groupe {name} et ses {count} applications désépinglés.
 unpinned = Vignette {name} désépinglée.
 pinned_to = Vignette {name} épinglée sur la page {page}.
 launchers_moved = Ses vignettes de config.ini ont été déplacées sur la première page.
 deleted_page = Page {page} supprimée.
-made_folder_from_tiles[one] = Dossier créé avec {count} vignette.
-made_folder_from_tiles[other] = Dossier créé avec {count} vignettes.
+made_folder_from_tiles[one] = Groupe créé avec {count} vignette.
+made_folder_from_tiles[other] = Groupe créé avec {count} vignettes.
 ungrouped[=0] = Groupe {name} dissocié en page {page}.
 ungrouped[=1] = Groupe {name} dissocié ; sa vignette est en page {page}.
 ungrouped[one] = Groupe {name} dissocié ; {count} vignette est en page {page}.
@@ -1282,6 +1282,7 @@ stale = Démarrer a changé entre-temps ; rien n'a été déplacé.
 locked = Cette vignette est définie dans config.ini ; elle reste telle quelle.
 last_page = La dernière page ne peut pas être supprimée.
 no_room = Pas assez de place sur cette page ; rien n'a bougé.
+groups_hold_tiles = Les groupes ne contiennent que des vignettes.
 launcher_no_room = Cette page contient une vignette définie dans config.ini, et aucune autre page n'a de place pour elle ; rien n'a été supprimé.
 not_changed = Impossible de modifier Démarrer : {reason}.
 
@@ -1299,17 +1300,17 @@ kept[other] = {count} modifications conservées : modifiées entre-temps dans se
 
 [start.menu]
 open = Ouvrir
-open_folder = Ouvrir le dossier
+open_folder = Ouvrir le groupe
 size_small = Petite
 size_medium = Moyenne
 size_wide = Large
 size_large = Grande
 icon_and_image = Icône et image...
 rename = Renommer
-picked_into_folder = Mettre les vignettes choisies dans un dossier
-remove_from_folder = Retirer du dossier
+picked_into_folder = Mettre les vignettes choisies dans un groupe
+remove_from_folder = Retirer du groupe
 unpin_from_start = Désépingler de Démarrer
-unpin_folder = Désépingler le dossier
+unpin_folder = Désépingler le groupe
 ungroup = Dissocier
 set_in_launcher = Défini dans config.ini {section}
 set_in_start_section = Défini dans config.ini [start]
@@ -1333,9 +1334,9 @@ add_app_or_file = Application ou fichier...
 unpin_verb = Désépingler
 delete_verb = Supprimer
 reset_verb = Réinitialiser
-unpin_folder[=1] = Désépingler le dossier et son application ?
-unpin_folder[one] = Désépingler le dossier et {count} application ?
-unpin_folder[other] = Désépingler le dossier et ses {count} applications ?
+unpin_folder[=1] = Désépingler le groupe et son application ?
+unpin_folder[one] = Désépingler le groupe et {count} application ?
+unpin_folder[other] = Désépingler le groupe et ses {count} applications ?
 delete_page[=0] = Supprimer cette page ?
 delete_page[=1] = Supprimer cette page et sa vignette ?
 delete_page[one] = Supprimer cette page et {count} vignette ?
@@ -2888,3 +2889,79 @@ copy = Copier
 paste = Coller
 delete = Supprimer
 select_all = Tout sélectionner
+chord_undo = Ctrl+Z
+chord_cut = Ctrl+X
+chord_copy = Ctrl+C
+chord_paste = Ctrl+V
+chord_delete = Suppr
+chord_select_all = Ctrl+A
+
+[action]
+terminal = Terminal
+terminal_admin = Terminal (admin)
+control_panel = Panneau de configuration
+terminal_keywords = shell console invite de commandes powershell cmd bash wsl
+terminal_admin_keywords = administrateur élevé shell console invite de commandes powershell cmd
+control_panel_keywords = panneau configuration paramètres
+
+[name]
+divider = séparateur
+label_default = Étiquette
+
+[start.edit]
+add_group = ajout d'un groupe
+add_label = ajout d'une étiquette
+edit_label = modification de l'étiquette {name}
+edit_divider = modification d'un séparateur
+align = alignement ({name})
+remove_label = retrait de l'étiquette {name}
+remove_divider = retrait d'un séparateur
+
+[start.said]
+removed_label = Étiquette {name} retirée.
+removed_divider = Séparateur retiré.
+
+[start.menu]
+new_group = Nouveau groupe
+new_label = Nouvelle étiquette
+full_width = Pleine largeur
+edit_text = Modifier le texte
+align_left = Aligner à gauche
+centre = Centrer
+align_right = Aligner à droite
+remove_label = Retirer l'étiquette
+
+[start.tile]
+turned_off = Désactivé
+control_panel_off = Le Panneau de configuration est désactivé sur ce PC.
+
+[start.folder]
+drag_here = Glissez des vignettes ici
+empty = Vide. Glissez des vignettes ici en modifiant Démarrer.
+
+[start.cue]
+hold_to_group = Maintenez pour grouper
+release_to_group = Relâchez pour grouper
+hold_to_add = Maintenez pour ajouter
+release_to_add = Relâchez pour ajouter
+
+[start.picks]
+count[one] = {count} vignette choisie
+count[other] = {count} vignettes choisies
+make_group = Créer un groupe
+
+[settings.group]
+terminal = Terminal
+
+[settings.row]
+terminal_opens.label = Terminal ouvre
+terminal_opens.help = Depuis les actions rapides, une vignette ou la recherche, dans votre dossier.
+terminal_opens.keywords = terminal shell console invite de commandes powershell cmd bash wsl git
+terminal_opens.step = Terminal ouvre
+
+[settings.terminal]
+gone = {shell} - non installé
+gone_line = {shell} n'est pas installé ; Terminal ouvre Windows PowerShell en attendant.
+custom = Personnalisé...
+custom_named = Personnalisé : {name}
+change = Modifier

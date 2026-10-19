@@ -38,13 +38,15 @@ impl LayerPainter for SettingsPainter<'_> {
         view.draw_rail(context, palette, regions.rail)?;
         view.draw_header(context, palette)?;
         view.draw_content(context, palette)?;
-        view.draw_status(context, palette, regions.status)
+        view.draw_status(context, palette, regions.status)?;
+        view.draw_text_menu(context, palette)
     }
 
     fn scene(&mut self) -> LayerScene {
         let view = &*self.view;
         let mut layers = Vec::new();
-        if let Some(rect) = view.caret() {
+        // The field's menu is drawn in the base, so the caret waits under it.
+        if let Some(rect) = view.caret().filter(|_| view.text_menu.is_none()) {
             let opacity = match view.style {
                 BarStyle::Premium => 1.0,
                 BarStyle::Console => 0.8,

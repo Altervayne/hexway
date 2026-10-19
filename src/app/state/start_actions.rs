@@ -84,7 +84,12 @@ impl AppState {
 /// The actions results offer, in the order they rank among equals; those
 /// bound to a state as `offers` says.
 pub(super) fn build_start_actions(catalog: &Catalog, offers: &StartOffers) -> Vec<StartActionEntry> {
-    let entry = |label: String, action| StartActionEntry { label, action, confirm: None };
+    let entry = |label: String, action| StartActionEntry {
+        label,
+        action,
+        confirm: None,
+        keywords: String::new(),
+    };
     let mut actions: Vec<StartActionEntry> = QUICK_ACTIONS
         .iter()
         .filter(|copy| offers.tray_held || copy.action != QuickAction::TrayIcons)
@@ -94,6 +99,7 @@ pub(super) fn build_start_actions(catalog: &Catalog, offers: &StartOffers) -> Ve
             confirm: copy
                 .question
                 .map(|question| catalog.text(question).to_owned()),
+            keywords: copy.keywords.map_or_else(String::new, |keywords| catalog.text(keywords).to_owned()),
         })
         .collect();
     let quiet = if offers.quiet_on { QUIET_TURN_OFF_ACTION } else { QUIET_TURN_ON_ACTION };

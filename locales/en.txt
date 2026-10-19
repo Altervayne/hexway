@@ -103,8 +103,8 @@ recycle_bin = Recycle Bin
 run_dialog = Run
 # The shell the settings name, in the person's folder.
 terminal = Terminal
-# The same shell as administrator.
-terminal_admin = Terminal (administrator)
+# The same shell as administrator: its one name everywhere.
+terminal_admin = Terminal (admin)
 control_panel = Control Panel
 
 [bar_menu]
@@ -1244,8 +1244,8 @@ seed_files = Files
 seed_settings = Settings
 # A tile whose app or target is gone.
 unavailable = Unavailable
-# A folder with no name of its own.
-unnamed_folder = Folder
+# A group with no name of its own.
+unnamed_folder = Group
 # A routine with no name of its own.
 unnamed_routine = Routine
 
@@ -1658,7 +1658,7 @@ move = move {name}
 # {name}: the tile's name; {folder}: the folder's name.
 move_into = move {name} into {folder}
 # {target}: the tile dropped on; {dragged}: the tile dragged.
-make_folder = make a folder of {target} and {dragged}
+make_folder = make a group of {target} and {dragged}
 # {name}: the tile's or folder's name.
 unpin = unpin {name}
 # {name}: the tile's name; {size}: its new size, as start.size_name words it.
@@ -1678,8 +1678,8 @@ remove_empty_pages = remove empty pages
 # {page}: the page's number.
 delete_page = delete page {page}
 # {count}: how many tiles.
-folder_from_tiles[one] = put {count} tiles in a folder
-folder_from_tiles[other] = put {count} tiles in a folder
+folder_from_tiles[one] = put {count} tiles in a group
+folder_from_tiles[other] = put {count} tiles in a group
 # {name}: the group's name.
 ungroup = ungroup {name}
 reset = reset Start
@@ -1693,7 +1693,7 @@ remove_chip = remove {name} from the Quickbar
 # folder's name.
 added_to = Added {name} to {folder}.
 # {target}: the tile dropped on; {dragged}: the tile dragged.
-made_folder_of = Made a folder from {target} and {dragged}.
+made_folder_of = Made a group from {target} and {dragged}.
 # {name}: the folder's name; {count}: how many apps it held.
 unpinned_folder[one] = Unpinned {name} and its {count} apps.
 unpinned_folder[other] = Unpinned {name} and its {count} apps.
@@ -1705,8 +1705,8 @@ launchers_moved = Its config.ini tiles moved to the first page.
 # {page}: the page's number.
 deleted_page = Deleted page {page}.
 # {count}: how many tiles.
-made_folder_from_tiles[one] = Made a folder from {count} tiles.
-made_folder_from_tiles[other] = Made a folder from {count} tiles.
+made_folder_from_tiles[one] = Made a group from {count} tiles.
+made_folder_from_tiles[other] = Made a group from {count} tiles.
 # A group taken apart. {name}: the group's name; {count}: how many tiles
 # went back; {page}: the page's number.
 ungrouped[=0] = Ungrouped {name} on page {page}.
@@ -1729,6 +1729,7 @@ stale = Start changed meanwhile; nothing was moved.
 locked = That tile is defined in config.ini; it stays as it is.
 last_page = The last page cannot be deleted.
 no_room = There is no room on this page for that; nothing moved.
+groups_hold_tiles = Groups hold tiles only.
 launcher_no_room = This page holds a tile config.ini defines, and no other page has room for it; nothing was deleted.
 # {reason}: why, as settings.reason words it.
 not_changed = Could not change Start: {reason}.
@@ -1754,17 +1755,17 @@ kept[other] = {count} changes kept: they were changed in settings.ini since.
 [start.menu]
 # Start's menu rows.
 open = Open
-open_folder = Open folder
+open_folder = Open group
 size_small = Small
 size_medium = Medium
 size_wide = Wide
 size_large = Large
 icon_and_image = Icon and image...
 rename = Rename
-picked_into_folder = Put the picked tiles in a folder
-remove_from_folder = Remove from folder
+picked_into_folder = Put the picked tiles in a group
+remove_from_folder = Remove from group
 unpin_from_start = Unpin from Start
-unpin_folder = Unpin folder
+unpin_folder = Unpin group
 # A group's menu row that puts its tiles back on the page.
 ungroup = Ungroup
 # A row's note for a tile config.ini sets. {section}: its section, written
@@ -1794,9 +1795,9 @@ add_app_or_file = App or file...
 unpin_verb = Unpin
 delete_verb = Delete
 reset_verb = Reset
-# The questions. {count}: how many apps the folder holds.
-unpin_folder[one] = Unpin the folder and its {count} apps?
-unpin_folder[other] = Unpin the folder and its {count} apps?
+# The questions. {count}: how many apps the group holds.
+unpin_folder[one] = Unpin the group and its app?
+unpin_folder[other] = Unpin the group and its {count} apps?
 # {count}: how many tiles the page holds, those in its groups included.
 delete_page[=0] = Delete this page?
 delete_page[=1] = Delete this page and its tile?
@@ -3842,3 +3843,106 @@ paste = Paste
 delete = Delete
 # Select all the field's text.
 select_all = Select all
+# The keys that do the same, at each row's end.
+chord_undo = Ctrl+Z
+chord_cut = Ctrl+X
+chord_copy = Ctrl+C
+chord_paste = Ctrl+V
+chord_delete = Del
+chord_select_all = Ctrl+A
+
+[action]
+# Start's results: the shell the settings name, in the person's folder.
+terminal = Terminal
+# The same shell as administrator; Windows asks first.
+terminal_admin = Terminal (admin)
+control_panel = Control Panel
+# More words results find each by, after a match of its name.
+terminal_keywords = shell console command prompt powershell cmd bash wsl
+terminal_admin_keywords = administrator elevated shell console command prompt powershell cmd
+control_panel_keywords = control panel settings configuration
+
+[name]
+# A label with no text, as a step names it.
+divider = divider
+# A new label's text, all selected in its name field.
+label_default = Label
+
+[start.edit]
+add_group = add a group
+add_label = add a label
+# {name}: the label's text before.
+edit_label = edit the label {name}
+edit_divider = edit a divider
+# {name}: the label's text.
+align = align {name}
+# {name}: the label's text.
+remove_label = remove the label {name}
+remove_divider = remove a divider
+
+[start.said]
+# {name}: the label's text.
+removed_label = Removed the label {name}.
+removed_divider = Removed a divider.
+
+[start.menu]
+# The "+ Add" tile's and the grid's rows that make a group or a label.
+new_group = New group
+new_label = New label
+# A group's or a label's size: the whole width of the page.
+full_width = Full width
+# A label's rows.
+edit_text = Edit text
+align_left = Align left
+centre = Centre
+align_right = Align right
+remove_label = Remove label
+
+[start.tile]
+# A medium tile's line for an action a policy turns off: it has room for few words.
+turned_off = Turned off
+# The footer line when such a tile is clicked.
+control_panel_off = Control Panel is turned off on this PC.
+
+[start.folder]
+# An empty group in edit mode.
+drag_here = Drag tiles here
+# An empty group's panel.
+empty = Empty. Drag tiles here while editing Start.
+
+[start.cue]
+# The chip under a tile a dragged tile is held over, while the hold runs and
+# once a release would make a group.
+hold_to_group = Hold to group
+release_to_group = Release to group
+# The same over a group, which takes the tile in.
+hold_to_add = Hold to add
+release_to_add = Release to add
+
+[start.picks]
+# The footer while tiles are picked in edit mode. {count}: how many.
+count[one] = {count} tile picked
+count[other] = {count} tiles picked
+# Its button that puts them in a group.
+make_group = Make a group
+
+[settings.group]
+terminal = Terminal
+
+[settings.row]
+terminal_opens.label = Terminal opens
+terminal_opens.help = Opens from the Quickbar, a tile or search, in your user folder.
+terminal_opens.keywords = terminal shell console command prompt powershell cmd bash wsl git
+terminal_opens.step = Terminal opens
+
+[settings.terminal]
+# A shell chosen that this PC lacks, in the list. {shell}: its name.
+gone = {shell} - not installed
+# The row's line meanwhile. {shell}: its name.
+gone_line = {shell} is not installed; Terminal opens Windows PowerShell for now.
+# The list's last line: a quick command of the person's own.
+custom = Custom...
+# The same once one is chosen. {name}: the quick command's name.
+custom_named = Custom: {name}
+# Its button that opens that quick command.
+change = Change

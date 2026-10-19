@@ -7,15 +7,15 @@
 use super::apps::AppList;
 use super::flow::{Placed, flow};
 use super::start_copy::{
-    DRIVE_UNAVAILABLE, LINE_ACTION, LINE_COMMAND, LINE_LAUNCHER, LINE_ROUTINE, NOT_FOUND,
-    NOT_INSTALLED, OPENS, UNAVAILABLE,
+    CONTROL_PANEL_OFF, DRIVE_UNAVAILABLE, LINE_ACTION, LINE_COMMAND, LINE_LAUNCHER, LINE_ROUTINE,
+    NOT_FOUND, NOT_INSTALLED, OPENS, TURNED_OFF_SHORT, UNAVAILABLE,
 };
 use super::{Start, StartAction, StartOutcome, StartRun, TileStatus};
 use crate::config::{StartItem, StartLayout, StartPage, StartTile, TileTarget};
 use crate::locale::{Catalog, TextKey};
 use crate::render::{Glyph, LogicalRect};
 use crate::ui::copy::{default_name, folder_name, upper_letter};
-use crate::ui::glyphs::glyph_set;
+use crate::ui::glyphs::{glyph_set, glyph_tools};
 use crate::ui::widget::QuickAction;
 
 /// What stands in a tile's icon box.
@@ -37,6 +37,8 @@ pub(super) fn tile_glyph(tile: &StartTile) -> TileGlyph {
         "settings" => Some(&glyph_set::SETTINGS),
         "hexway_config" => Some(&glyph_set::PAGE),
         "hexway_settings" => Some(&crate::ui::glyphs::LOGO),
+        "terminal" | "terminal_admin" => Some(&glyph_tools::TERMINAL),
+        "control_panel" => Some(&glyph_tools::SLIDERS),
         _ => None,
     };
     match &tile.target {
@@ -127,13 +129,26 @@ pub(super) fn tile_problem(
 }
 
 impl Start {
+    /// Why a built-in action's tile is off: Control Panel, which a policy can
+    /// hide, says so in the few words a tile has room for.
+    pub(super) fn turned_off(&self, tile: &StartTile) -> Option<TextKey> {
+        let control_panel = matches!(&tile.target, Some(TileTarget::Builtin(name)) if name == "control_panel");
+        (control_panel && self.account.view.sessions.control_panel.is_some()).then_some(TURNED_OFF_SHORT)
+    }
+
     /// What activating `tile` does, wherever it sits, on the page or in a
     /// folder: a quick command or a routine runs as its record says, a search
     /// typing its query here; an app that is gone opens the program its tile
-    /// was pinned from, when the tile knows it; anything else opens or runs
+    /// was pinned from, when the tile knows it; an action a policy turns off
+    /// says so in the footer and runs nothing; anything else opens or runs
     /// as the tile says. Every tile is activated here, so no container can
     /// treat one differently.
     pub(super) fn activate_tile(&mut self, tile: &StartTile) -> StartOutcome {
+        if self.turned_off(tile).is_some() {
+            self.say(self.text(CONTROL_PANEL_OFF).to_owned(), std::time::Instant::now());
+            self.motion.page_changed_in_place();
+            return StartOutcome::redraw(true);
+        }
         let action = match &tile.target {
             Some(target @ (TileTarget::Command(_) | TileTarget::Routine(_))) => {
                 return self.run_command(target);
@@ -172,6 +187,9 @@ fn builtin_action(name: &str) -> Option<QuickAction> {
         "settings" => Some(QuickAction::OpenSettings),
         "hexway_config" => Some(QuickAction::OpenHexwayConfig),
         "hexway_settings" => Some(QuickAction::OpenHexwaySettings),
+        "terminal" => Some(QuickAction::Terminal),
+        "terminal_admin" => Some(QuickAction::TerminalAdmin),
+        "control_panel" => Some(QuickAction::ControlPanel),
         _ => None,
     }
 }
@@ -200,19 +218,38 @@ pub(super) fn paths_of(layout: &StartLayout) -> Vec<String> {
     paths
 }
 
-/// A tile's box in DIPs, width by height.
-pub(super) fn box_size(size: crate::config::TileSize) -> (f32, f32) {
-    let (columns, rows) = size.cells();
+/// The box of a footprint of `(columns, rows)` cells in DIPs, width by
+/// height.
+pub(super) fn box_size((columns, rows): (u32, u32)) -> (f32, f32) {
     let side =
         |cells: u32| cells as f32 * super::flow::PITCH - (super::flow::PITCH - super::flow::CELL);
     (side(columns), side(rows))
 }
 
-/// The icon side a lifted tile of `size` shows over a merge target, where it
-/// is drawn at half size, icon only.
-pub(super) fn merging_icon_side(size: crate::config::TileSize) -> f32 {
-    let (width, height) = box_size(size);
+/// The icon side a lifted item of `footprint` shows over a merge target,
+/// where it is drawn at half size, icon only.
+pub(super) fn merging_icon_side(footprint: (u32, u32)) -> f32 {
+    let (width, height) = box_size(footprint);
     (width.min(height) / 4.0).round().max(12.0)
+}
+
+/// The size whose plate an item draws with: a tile's own; for a group or a
+/// label, small only at one cell, so its corners follow its footprint.
+pub(super) fn plate_size(footprint: (u32, u32), tile: Option<crate::config::TileSize>) -> crate::config::TileSize {
+    match (tile, footprint) {
+        (Some(size), _) => size,
+        (None, (1, 1)) => crate::config::TileSize::Small,
+        (None, _) => crate::config::TileSize::Medium,
+    }
+}
+
+/// The plate size `item` draws with.
+pub(super) fn plate_of(item: &StartItem) -> crate::config::TileSize {
+    let tile = match item {
+        StartItem::Tile(tile) => Some(tile.size),
+        StartItem::Folder { .. } | StartItem::Label(_) => None,
+    };
+    plate_size(item.footprint().cells(), tile)
 }
 
 /// A page's placements, in its items' order: the cells the layout gives

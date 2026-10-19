@@ -135,13 +135,15 @@ pub enum SettingsAction {
     AddPathToBand(crate::ui::start::PathKind),
     /// A change from the routine and quick command editors, as one step,
     /// named and joined like `Commit`; a record it makes opens in the editor,
-    /// and lands as a tile on `pin_page` when Start asked for it.
+    /// lands as a tile on `pin_page` when Start asked for it, and becomes the
+    /// quick command Terminal opens when made `for_terminal`.
     Record {
         edit: crate::config::RecordEdit,
         label: Phrase,
         coalesce: Option<StepRow>,
         announce: bool,
         pin_page: Option<usize>,
+        for_terminal: bool,
     },
     /// Place the step written as `step` in `zone` on the connected screen at
     /// `screen`, the main one when `None`: one record edit, named and joined

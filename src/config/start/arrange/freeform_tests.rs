@@ -483,7 +483,7 @@ mod tests {
     }
 
     #[test]
-    fn a_folder_made_on_a_small_tile_is_medium_and_pushes_what_it_covers() {
+    fn a_group_made_on_a_small_tile_takes_its_one_cell_and_picks_make_a_medium_one_that_pushes() {
         let text = format!(
             "[page.p1]\norder = 1\n{}{}{}",
             tile("a", "p1", 1, "small", &cell(0, 0)),
@@ -499,13 +499,24 @@ mod tests {
         let (layout, reports) = edited(&text, &[], &edit);
         assert!(reports.is_empty(), "{reports:?}");
         assert_on_grid_apart(&layout);
-        let folder = layout.pages[0]
-            .items
-            .iter()
-            .position(|item| matches!(item, StartItem::Folder { .. }))
-            .expect("a folder");
-        let cell = layout.pages[0].cells[folder];
-        assert_eq!((cell.column, cell.row, cell.columns), (0, 0, 2));
+        let group_cell = |layout: &crate::config::start::StartLayout| {
+            let group = layout.pages[0]
+                .items
+                .iter()
+                .position(|item| matches!(item, StartItem::Folder { .. }))
+                .expect("a group");
+            let cell = layout.pages[0].cells[group];
+            (cell.column, cell.row, cell.columns, cell.rows)
+        };
+        assert_eq!(group_cell(&layout), (0, 0, 1, 1), "the target's own footprint");
+        assert_eq!(find(&layout, "tile.b"), Some((0, (1, 0))), "nothing pushed");
+        let picks = LayoutEdit::FolderFromSelection {
+            items: vec![address(&before, 0, 0), address(&before, 0, 2)],
+        };
+        let (layout, reports) = edited(&text, &[], &picks);
+        assert!(reports.is_empty(), "{reports:?}");
+        assert_on_grid_apart(&layout);
+        assert_eq!(group_cell(&layout), (0, 0, 2, 2), "picks make a medium group");
         assert_ne!(find(&layout, "tile.b"), Some((0, (1, 0))), "pushed aside");
     }
 

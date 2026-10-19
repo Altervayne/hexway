@@ -115,7 +115,7 @@ impl Harness {
                             Landing {
                                 page: arrangement.page,
                                 focus: arrangement.focus,
-                                made_folder: arrangement.made_folder,
+                                to_name: arrangement.to_name,
                                 announcement: edit_said(
                                     &arrangement.announcement,
                                     Catalog::english(),

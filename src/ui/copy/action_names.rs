@@ -7,11 +7,13 @@ use super::menu_names::HEXWAY_SETTINGS;
 use crate::locale::TextKey;
 use crate::ui::widget::QuickAction;
 
-/// A quick action's name, and the question it asks before it runs.
+/// A quick action's name, the question it asks before it runs, and more
+/// words results find it by.
 pub struct QuickActionCopy {
     pub action: QuickAction,
     pub name: TextKey,
     pub question: Option<TextKey>,
+    pub keywords: Option<TextKey>,
 }
 
 const fn named(action: QuickAction, name: TextKey) -> QuickActionCopy {
@@ -19,6 +21,16 @@ const fn named(action: QuickAction, name: TextKey) -> QuickActionCopy {
         action,
         name,
         question: None,
+        keywords: None,
+    }
+}
+
+const fn found_by(action: QuickAction, name: TextKey, keywords: TextKey) -> QuickActionCopy {
+    QuickActionCopy {
+        action,
+        name,
+        question: None,
+        keywords: Some(keywords),
     }
 }
 
@@ -27,6 +39,7 @@ const fn asked(action: QuickAction, name: TextKey, question: TextKey) -> QuickAc
         action,
         name,
         question: Some(question),
+        keywords: None,
     }
 }
 
@@ -54,6 +67,21 @@ pub const QUICK_ACTIONS: &[QuickActionCopy] = &[
     named(QuickAction::EmojiPanel, TextKey::new("action.emoji_panel")),
     named(QuickAction::RecycleBin, TextKey::new("action.recycle_bin")),
     named(QuickAction::RunDialog, TextKey::new("action.run_dialog")),
+    found_by(
+        QuickAction::Terminal,
+        TextKey::new("action.terminal"),
+        TextKey::new("action.terminal_keywords"),
+    ),
+    found_by(
+        QuickAction::TerminalAdmin,
+        TextKey::new("action.terminal_admin"),
+        TextKey::new("action.terminal_admin_keywords"),
+    ),
+    found_by(
+        QuickAction::ControlPanel,
+        TextKey::new("action.control_panel"),
+        TextKey::new("action.control_panel_keywords"),
+    ),
     named(QuickAction::TrayIcons, TextKey::new("action.tray_icons")),
     asked(
         QuickAction::SignOut,

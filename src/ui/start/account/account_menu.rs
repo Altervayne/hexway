@@ -107,6 +107,7 @@ impl Start {
             },
             selected: by_keyboard.then_some(0),
             account: Some(by_keyboard),
+            field: None,
         });
         self.menu_enter_held = by_keyboard && self.enter_down;
         self.motion.menu_changed();

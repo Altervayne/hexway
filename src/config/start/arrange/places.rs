@@ -99,8 +99,11 @@ pub(super) fn identity(tree: &Tree, path: NodePath) -> (NodeId, ItemName) {
         (Node::Folder(folder), None) => (folder.id.clone(), folder_name(folder.name.as_deref())),
         (Node::Tile(tile), _) => (tile.id.clone(), tile_name(tile)),
         (Node::Label(label), _) => {
-            let text = label.text.clone().unwrap_or_default();
-            (label.id.clone(), ItemName::Own(text))
+            let name = label
+                .text
+                .clone()
+                .map_or(ItemName::Default(DefaultName::Divider), ItemName::Own);
+            (label.id.clone(), name)
         }
     }
 }

@@ -4,16 +4,19 @@
 //! application hands back after each edit. Every edit leaves Start as one
 //! `LayoutEdit`; the application commits it as one undoable step and hands
 //! the new layout back, and Start lands where the edit says (its page, the
-//! item it moved, a folder it made, opened with its name field).
+//! item it moved, a group or a label it made, its name field open on it).
 
 // Submodules.
 mod app_menus;
 mod deadlines;
 mod edit_keys;
+mod group_menus;
 mod layout_notice;
+mod menu_keys;
 mod menus;
 mod naming;
 mod targets;
+mod text_menu;
 mod tile_menus;
 
 // -- Std Imports --
@@ -133,8 +136,9 @@ impl Arrange {
 pub struct Landing {
     pub page: Option<usize>,
     pub focus: Option<ItemAddress>,
-    /// A folder the edit made: it opens with its name field.
-    pub made_folder: Option<ItemAddress>,
+    /// A group or a label the edit made: its name field opens on it, its
+    /// name all selected.
+    pub to_name: Option<ItemAddress>,
     pub announcement: Option<String>,
     /// The announcement says an undo: its chip offers Redo.
     pub offers_redo: bool,
@@ -183,12 +187,9 @@ impl Start {
                 _ => Target::Tile(focus.index),
             });
         }
-        if let Some(folder) = landing
-            .made_folder
-            .filter(|folder| folder.page == self.page)
-        {
-            self.open_folder(folder.index);
-            let written = self.address_of(folder.index, None).unwrap_or(folder);
+        if let Some(made) = landing.to_name.filter(|made| made.page == self.page) {
+            self.arrange.folder = None;
+            let written = self.address_of(made.index, None).unwrap_or(made);
             self.begin_rename(NameSubject::Item(written));
         }
         if let Some(text) = landing.announcement.filter(|_| !self.picking_for_account()) {
@@ -247,6 +248,7 @@ impl Start {
         }
         self.arrange.editing = false;
         self.arrange.selection.clear();
+        self.focus_off_label();
         let empty = self
             .layout
             .pages
@@ -273,6 +275,7 @@ impl Start {
         self.motion.page_changed_in_place();
         if let Some(action) = committed {
             self.arrange.editing = false;
+            self.focus_off_label();
             return StartOutcome::action(action);
         }
         match self.end_editing() {

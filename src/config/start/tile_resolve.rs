@@ -149,6 +149,9 @@ fn is_builtin(name: &str) -> bool {
             | "emoji_panel"
             | "recycle_bin"
             | "run_dialog"
+            | "terminal"
+            | "terminal_admin"
+            | "control_panel"
     )
 }
 

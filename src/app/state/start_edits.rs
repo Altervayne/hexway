@@ -67,7 +67,7 @@ impl AppState {
         let landing = Landing {
             page: arrangement.page,
             focus: arrangement.focus,
-            made_folder: arrangement.made_folder,
+            to_name: arrangement.to_name,
             ..Landing::default()
         };
         self.commit_start_step(

@@ -30,6 +30,27 @@ impl SettingsView {
                 let changed = self.hover.take().is_some();
                 SettingsOutcome::redraw(changed)
             }
+            StartPointerEvent::Pressed { position, .. } if self.text_menu.is_some() && self.field.is_some() => {
+                // A press outside the field's menu only closes it.
+                self.pressed = self.text_menu_hit(position);
+                if self.pressed.is_none() {
+                    self.text_menu = None;
+                }
+                SettingsOutcome::redraw(true)
+            }
+            StartPointerEvent::Wheel { .. } if self.text_menu.is_some() => {
+                // The wheel closes the field's menu, as Windows' does.
+                self.text_menu = None;
+                SettingsOutcome::redraw(true)
+            }
+            StartPointerEvent::Released { position, .. } if self.text_menu.is_some() && self.field.is_some() => {
+                match (self.pressed.take(), self.text_menu_hit(position)) {
+                    (Some(Target::TextMenuRow(row)), Some(Target::TextMenuRow(released))) if row == released => {
+                        self.run_text_menu_row(row)
+                    }
+                    _ => SettingsOutcome::redraw(true),
+                }
+            }
             StartPointerEvent::Pressed {
                 position,
                 button: StartButton::Primary,
@@ -39,6 +60,11 @@ impl SettingsView {
                 Some(outcome) => outcome,
                 None => self.pointer_pressed(position),
             },
+            StartPointerEvent::Released {
+                position,
+                button: StartButton::Secondary,
+                ..
+            } => self.field_menu_at(position, now),
             StartPointerEvent::Released {
                 button: StartButton::Primary,
                 ..
@@ -82,6 +108,9 @@ impl SettingsView {
 
     /// The target under `point`, read only in the region the point is in.
     pub(in crate::ui) fn hit_at(&self, point: LogicalPoint) -> Option<Target> {
+        if let Some(target) = self.text_menu_hit(point) {
+            return Some(target);
+        }
         let regions = self.regions();
         let in_region = |target: &Target| {
             let region = match target {

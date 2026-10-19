@@ -1,8 +1,9 @@
 //! The edits as operations on the tree: put at a cell, move into a folder,
 //! make a folder, remove, resize, rename, and the page edits. A folder (a
 //! group) never comes apart by itself: one left holding a single tile, or
-//! none, stays as it is, its size and name kept. A tile entering or leaving a
-//! folder becomes medium. A tile taken off a page leaves its cells free: gaps
+//! none, stays as it is, its size and name kept. A group made by a drop takes
+//! the footprint of the tile dropped on. A tile entering or leaving a folder
+//! becomes medium. A tile taken off a page leaves its cells free: gaps
 //! stay.
 
 // -- Crate Imports --
@@ -10,6 +11,7 @@ use super::ArrangeRefusal;
 use super::cells::{place_at, place_free};
 use super::paging::add_page;
 use super::tree::{FolderNode, Node, NodeId, Tree};
+use crate::config::start::footprint::Footprint;
 use crate::config::start::grid::Anchor;
 use crate::config::start::size::TileSize;
 
@@ -167,11 +169,12 @@ pub(super) fn move_into_folder(
 }
 
 /// Make a folder of the page tile `target_id` and the tile `dragged_id`, in
-/// the target's place. The folder keeps a wide or large target's size.
+/// the target's place, at `size`, or at the target's own footprint.
 pub(super) fn make_folder(
     tree: &mut Tree,
     target_id: &NodeId,
     dragged_id: &NodeId,
+    size: Option<Footprint>,
 ) -> Result<NodeId, ArrangeRefusal> {
     let target = find(tree, target_id).ok_or(ArrangeRefusal::NotAllowed)?;
     let dragged = find(tree, dragged_id).ok_or(ArrangeRefusal::NotAllowed)?;
@@ -196,12 +199,7 @@ pub(super) fn make_folder(
     let Node::Tile(mut target_tile) = page.children[target.child].clone() else {
         return Err(ArrangeRefusal::NotAllowed);
     };
-    let size = match target_tile.size {
-        TileSize::Large => TileSize::Large,
-        TileSize::Wide => TileSize::Wide,
-        _ => TileSize::Medium,
-    }
-    .footprint();
+    let size = size.unwrap_or_else(|| target_tile.size.footprint());
     target_tile.size = TileSize::Medium;
     dragged_tile.size = TileSize::Medium;
     let anchor = target_tile.cell.map(|cell| (cell.column, cell.row));
@@ -216,7 +214,7 @@ pub(super) fn make_folder(
         cell: None,
     };
     tree.pages[target.page].children[target.child] = Node::Folder(folder);
-    // A folder grown past a small tile's cell takes room as a drop does.
+    // A folder grown past its target's cells takes room as a drop does.
     place_at(tree, target.page, target.child, anchor.unwrap_or((0, 0)), None)?;
     Ok(id)
 }

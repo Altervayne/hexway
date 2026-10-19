@@ -1,9 +1,10 @@
-//! The pointer's side of arranging: a primary press on a tile, a folder's
-//! tile or a size handle arms; 8 DIP of movement lifts it into a drag; the
-//! drag follows every move and wakes on its deadlines; the release ends it as
-//! one layout edit, or sends the tile home, saying why when the page had no
-//! room for it. A capture lost mid-drag (Alt+Tab, an elevation prompt, a
-//! display change) cancels like Esc does.
+//! The pointer's side of arranging: a primary press on a tile, a group, a
+//! label in edit mode, a group's tile or a size handle arms; 8 DIP of movement
+//! lifts it into a drag; the drag follows every move and wakes on its
+//! deadlines; the release ends it as one layout edit, or sends the tile home,
+//! saying why when the page had no room for it. A group's or a label's handle
+//! sizes it a cell at a time. A capture lost mid-drag (Alt+Tab, an elevation
+//! prompt, a display change) cancels like Esc does.
 
 // -- Std Imports --
 use std::time::Instant;
@@ -11,9 +12,10 @@ use std::time::Instant;
 // -- Crate Imports --
 use super::drag::{DragDrop, DragSession, DragSource, FLIGHT, LIFT_DISTANCE, Press, PressTarget};
 use super::edit::Flight;
-use super::start_copy::NO_ROOM;
+use super::start_copy::{GROUPS_HOLD_TILES, NO_ROOM};
 use super::{Start, StartAction, StartOutcome, Target};
-use crate::config::{ItemAddress, LayoutEdit, StartItem, TileSize};
+use super::tiles::plate_of;
+use crate::config::{GROUP_FOOTPRINTS, ItemAddress, LABEL_FOOTPRINTS, LayoutEdit, StartItem, TileSize};
 use crate::render::LogicalPoint;
 
 impl Start {
@@ -63,7 +65,7 @@ impl Start {
             if self.arrange.layout_locked && !self.arrange.editing {
                 return Some(StartOutcome::unchanged());
             }
-            self.lift(press, position)?;
+            self.lift(press, position, now)?;
         }
         let before = self.item_places();
         let mut session = self.arrange.drag.take()?;
@@ -79,7 +81,7 @@ impl Start {
     }
 
     /// Lift what `press` armed on.
-    fn lift(&mut self, press: Press, position: LogicalPoint) -> Option<()> {
+    fn lift(&mut self, press: Press, position: LogicalPoint, now: Instant) -> Option<()> {
         let places = self.item_places();
         let place = |index: usize| {
             places
@@ -87,19 +89,24 @@ impl Start {
                 .find(|(item, _)| *item == index)
                 .map(|(_, rect)| *rect)
         };
-        let (source, address, is_folder, size, origin) = match press.target {
+        let mut freeform = None;
+        let (source, address, never_merges, size, origin) = match press.target {
             PressTarget::Tile(index) | PressTarget::Handle(index) => {
                 let item = self.current_items().get(index)?;
                 let source = match press.target {
                     PressTarget::Handle(_) => DragSource::Resize,
                     _ => DragSource::Page,
                 };
-                let is_folder = matches!(item, StartItem::Folder { .. });
+                freeform = match item {
+                    StartItem::Folder { .. } => Some(GROUP_FOOTPRINTS),
+                    StartItem::Label(_) => Some(LABEL_FOOTPRINTS),
+                    StartItem::Tile(_) => None,
+                };
                 (
                     source,
                     self.address_of(index, None)?,
-                    is_folder,
-                    item.size(),
+                    freeform.is_some(),
+                    plate_of(item),
                     place(index)?,
                 )
             }
@@ -121,8 +128,9 @@ impl Start {
             }
             PressTarget::FolderItem(_) => None,
         };
-        let mut session = DragSession::begin(source, address, is_folder, size, origin, position);
+        let mut session = DragSession::begin(source, address, never_merges, size, origin, (position, now));
         session.footprint = footprint.unwrap_or(session.footprint);
+        session.freeform = freeform;
         self.arrange.drag = Some(session);
         self.arrange.menu = None;
         self.pressed = None;
@@ -163,6 +171,12 @@ impl Start {
                 self.say(self.text(NO_ROOM).to_owned(), now);
                 return Some(StartOutcome::redraw(true));
             }
+            DragDrop::IntoFolder { .. } if !self.is_tile_at(&item) => {
+                self.arrange.drag = Some(session);
+                self.cancel_drag(now);
+                self.say(self.text(GROUPS_HOLD_TILES).to_owned(), now);
+                return Some(StartOutcome::redraw(true));
+            }
             DragDrop::Place { page, cell } => Some(LayoutEdit::Place {
                 item,
                 page,
@@ -189,11 +203,8 @@ impl Start {
                 let unchanged = self
                     .current_items()
                     .get(item.index)
-                    .is_some_and(|found| found.footprint() == size.footprint());
-                (!unchanged).then_some(LayoutEdit::Resize {
-                    item,
-                    size: size.footprint(),
-                })
+                    .is_some_and(|found| found.footprint() == size);
+                (!unchanged).then_some(LayoutEdit::Resize { item, size })
             }
         };
         if self.page >= self.layout.pages.len() {
@@ -204,6 +215,15 @@ impl Start {
             Some(edit) => StartOutcome::action(StartAction::Edit(edit)),
             None => StartOutcome::redraw(true),
         })
+    }
+
+    /// Whether `item` is a tile: one in a group always is.
+    fn is_tile_at(&self, item: &ItemAddress) -> bool {
+        item.folder_index.is_some()
+            || matches!(
+                self.layout.pages.get(item.page).and_then(|page| page.items.get(item.index)),
+                Some(StartItem::Tile(_))
+            )
     }
 
     /// End the drag where it is: the tile flies home to its own page, and

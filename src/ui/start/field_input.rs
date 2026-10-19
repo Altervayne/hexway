@@ -51,9 +51,17 @@ impl Start {
 
     /// A key for the open name field, other than those that close it.
     pub(super) fn name_command(&mut self, key: StartKey, modifiers: StartModifiers) -> StartOutcome {
-        let Some(command) = text_command(key, modifiers) else {
-            return StartOutcome::unchanged();
-        };
+        if key == StartKey::ContextMenu {
+            return self.open_name_menu();
+        }
+        match text_command(key, modifiers) {
+            Some(command) => self.name_text_command(command),
+            None => StartOutcome::unchanged(),
+        }
+    }
+
+    /// Do `command` to the open name field.
+    pub(super) fn name_text_command(&mut self, command: TextCommand) -> StartOutcome {
         let Some(field) = self.arrange.name.as_mut() else {
             return StartOutcome::unchanged();
         };

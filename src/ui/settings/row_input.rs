@@ -49,6 +49,20 @@ impl SettingsView {
             Target::Redo => act(SettingsAction::Redo),
             Target::Search => self.begin_field(None),
             Target::Segment(RowId::Thickness, 3) => self.begin_field(Some(RowId::Thickness)),
+            Target::Segment(RowId::TerminalOpens, index) => {
+                match super::terminal_row::shell_edit(&self.model, index) {
+                    Some(change) => self.commit_edits(change, Some(RowId::TerminalOpens)),
+                    None => SettingsOutcome::redraw(true),
+                }
+            }
+            Target::Segment(RowId::TerminalCustom, _) if self.model.terminal.custom.is_none() => {
+                self.begin_terminal_command()
+            }
+            Target::Segment(RowId::TerminalCustom, _) => SettingsOutcome::unchanged(),
+            Target::Button(RowId::TerminalCustom) => match self.model.terminal.custom.clone() {
+                Some((record, _)) => self.open_terminal_command(&record),
+                None => SettingsOutcome::unchanged(),
+            },
             Target::Segment(RowId::Language, index) => {
                 match super::language_row::language_edit(&self.model, index, self.catalog) {
                     Some((edits, label)) => {
@@ -114,6 +128,8 @@ impl SettingsView {
             Target::LockOpen(_) => act(SettingsAction::OpenConfigFile),
             Target::GoToScreens(row) => self.go_to_own_screen(row),
             Target::Scope => SettingsOutcome::unchanged(),
+            Target::TextMenuRow(row) => self.run_text_menu_row(row),
+            Target::TextMenuPlate => SettingsOutcome::unchanged(),
             Target::ScopeChange => self.change_screen(),
             Target::Button(row) => self.activate_button(row),
             Target::HotkeyChange(row) => {

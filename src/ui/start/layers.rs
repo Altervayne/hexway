@@ -77,6 +77,7 @@ impl Start {
         layers.push(current.with_motion(motion));
         self.motion.page_dirty = false;
         self.moving_layers(&mut layers);
+        self.cue_layers(&mut layers);
 
         // The hover veils.
         let veil = self

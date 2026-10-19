@@ -26,7 +26,6 @@ mod text_edit;
 mod text_edit_tests;
 mod text_field;
 mod text_keys;
-#[cfg(test)]
 mod text_menu;
 mod text_pointer;
 #[cfg(test)]
@@ -65,6 +64,7 @@ pub(super) use settings_link::draw_settings_link;
 pub(super) use switch::{SWITCH_HEIGHT, SWITCH_WIDTH, draw_switch};
 pub(super) use text_edit::TextEdit;
 pub(super) use text_field::{FIELD_HEIGHT, FieldLook, FieldShown, draw_text_field};
+pub(super) use text_menu::{TextMenuRow, text_menu_rows};
 pub(super) use text_keys::{
     ClipboardWish, TextApplied, TextCommand, first_line, pasted_line, text_command,
 };

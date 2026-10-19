@@ -1,89 +1,19 @@
 //! The icon box and the small things drawn from it: an app's initial or a
-//! glyph on a plate, a folder's grid of its first tiles, and the empty page.
+//! glyph on a plate, and the empty page.
 
 // -- Crate Imports --
-use super::tile::{line, square};
-use crate::config::{BarStyle, StartTile, TileSize};
 use crate::render::theme::Palette;
 use crate::render::{
     Color, Error as RenderError, Fill, LogicalRect, RenderContext, Shape, ShapeAxis, TextAlignment,
     TextStyle,
 };
 use crate::ui::glyphs::waits_for;
-use crate::ui::start::icons::{IconOf, icon_key, tile_icon};
+use crate::ui::start::icons::{IconOf, icon_key};
 use crate::ui::start::start_copy::{ALL_APPS, EDIT, EMPTY_PAGE, EMPTY_PAGE_HINT};
-use crate::ui::start::tiles::{TileGlyph, tile_glyph};
+use crate::ui::start::tiles::TileGlyph;
 use crate::ui::start::{Start, Target};
 
 impl Start {
-    pub(super) fn draw_folder(
-        &self,
-        context: &mut RenderContext<'_>,
-        palette: &Palette,
-        name: &str,
-        size: TileSize,
-        tiles: &[StartTile],
-        bounds: LogicalRect,
-    ) -> Result<(), RenderError> {
-        let (cells, icon, gap, origin_x, origin_y, columns) = match size {
-            TileSize::Wide => (5, 24.0, 8.0, 16.0, 44.0, 5),
-            TileSize::Large => (9, 32.0, 12.0, 16.0, 44.0, 3),
-            _ => (4, 20.0, 4.0, 22.0, 12.0, 2),
-        };
-        for index in 0..tiles.len().min(cells) {
-            let column = (index % columns) as f32;
-            let row = (index / columns) as f32;
-            let cell = square(
-                bounds,
-                origin_x + column * (icon + gap),
-                origin_y + row * (icon + gap),
-                icon,
-            );
-            let overflow = tiles.len() > cells && index == cells - 1;
-            if overflow {
-                let chip = Shape::RoundedRect {
-                    bounds: cell,
-                    radius: 4.0,
-                };
-                context.fill_shape(&chip, Fill::Solid(palette.plate_hover))?;
-                let more = format!("+{}", tiles.len() - (cells - 1));
-                context.draw_text(
-                    &more,
-                    TextStyle::Label,
-                    cell,
-                    palette.text_secondary,
-                    TextAlignment::Center,
-                )?;
-            } else {
-                let icon = tile_icon(&tiles[index]);
-                self.draw_icon(
-                    context,
-                    palette,
-                    tile_glyph(&tiles[index]),
-                    cell,
-                    1.0,
-                    icon.as_ref(),
-                )?;
-            }
-        }
-        match size {
-            TileSize::Wide | TileSize::Large => context.draw_text(
-                name,
-                TextStyle::BodyStrong,
-                line(bounds, 16.0, 12.0, bounds.width() - 32.0, 20.0),
-                palette.text_primary,
-                TextAlignment::Leading,
-            ),
-            _ => context.draw_text(
-                name,
-                TextStyle::Caption,
-                line(bounds, 6.0, 64.0, 76.0, 16.0),
-                palette.text_primary,
-                TextAlignment::Center,
-            ),
-        }
-    }
-
     /// The icon box: the icon itself, one pixel to one pixel, once the device
     /// holds it; its plate alone while it is on its way, which the window's
     /// spinner turns above; an app's initial or a glyph on a plate when it
@@ -107,16 +37,7 @@ impl Start {
             }
             waiting = waits_for(context, key, bounds);
         }
-        let plate = match self.style {
-            BarStyle::Premium => Shape::RoundedRect {
-                bounds,
-                radius: (side * 0.22).round(),
-            },
-            BarStyle::Console => Shape::Chamfer {
-                bounds,
-                cut: (side * 0.16).round(),
-            },
-        };
+        let plate = self.icon_plate(bounds);
         let dim = |color: Color| color.with_alpha(color.alpha * alpha);
         context.fill_shape(&plate, Fill::Solid(dim(palette.surface_control)))?;
         if waiting {

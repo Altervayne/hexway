@@ -13,6 +13,7 @@ mod account;
 mod activation;
 mod all_apps;
 mod app_faces;
+mod app_results;
 mod answers;
 mod apps;
 mod ask_layout;
@@ -31,11 +32,14 @@ mod field_input;
 mod flow;
 mod folder_panel;
 mod geometry;
+mod group_layout;
 mod home_keys;
 mod icons;
 mod keys;
+mod label_layout;
 mod layers;
 mod layers_arrange;
+mod layers_cue;
 mod match_rank;
 mod motion;
 mod open;
@@ -288,6 +292,8 @@ mod ask_tests;
 mod confirm_tests;
 #[cfg(test)]
 mod field_input_tests;
+#[cfg(test)]
+mod grid_keys_tests;
 #[cfg(test)]
 mod page_delete_tests;
 #[cfg(test)]

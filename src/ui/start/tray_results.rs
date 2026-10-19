@@ -38,6 +38,8 @@ pub(super) fn tray_lines(
         icon: None,
         app: None,
         record: None,
+        keywords: String::new(),
+        off: false,
     });
     let found = rank(entries.collect(), needle, recent);
     if found.is_empty() {
@@ -61,7 +63,12 @@ mod tests {
     #[test]
     fn a_tray_icon_named_like_a_hexway_command_stands_below_it_and_says_what_it_is() {
         let mut start = opened(Vec::new());
-        start.actions.push(StartActionEntry { label: "Lock".to_owned(), action: QuickAction::TrayIcon(9), confirm: None });
+        start.actions.push(StartActionEntry {
+            label: "Lock".to_owned(),
+            action: QuickAction::TrayIcon(9),
+            confirm: None,
+            keywords: String::new(),
+        });
         let lines = find("lock", &start.searched());
         let at = |wanted: &dyn Fn(&ResultLine) -> bool| lines.iter().position(wanted).expect("listed");
         let hexway = at(&|line| matches!(line, ResultLine::Entry(entry) if entry.run == EntryRun::Quick(QuickAction::Lock, None)));

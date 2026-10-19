@@ -64,6 +64,9 @@ pub(in crate::ui) enum Target {
     ConfirmNo(RowId),
     /// A search result.
     Result(usize),
+    /// A row of the field's right-click menu, and its plate.
+    TextMenuRow(usize),
+    TextMenuPlate,
     /// The status line's action.
     StatusAction,
     Scrollbar,

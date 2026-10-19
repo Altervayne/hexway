@@ -1,6 +1,7 @@
 //! What Windows allows of the account's session actions: the policies that
-//! turn Switch user, Lock and Sign out off (registry DWORDs, read on the
-//! imagery worker), and where the session runs (a remote session, safe mode),
+//! turn Switch user, Lock and Sign out off, and the one that hides Control
+//! Panel (registry DWORDs, read on the imagery worker), and where the
+//! session runs (a remote session, safe mode),
 //! which the UI thread reads when a menu opens: two system metrics, no I/O.
 
 // -- Windows Imports --
@@ -21,6 +22,9 @@ pub struct SessionPolicies {
     pub lock_disabled: bool,
     /// `StartMenuLogOff`, for the person.
     pub sign_out_removed: bool,
+    /// `NoControlPanel`, for the person or the machine: Control Panel would
+    /// only show Windows' own restriction box.
+    pub control_panel_hidden: bool,
 }
 
 /// Where the session runs now.
@@ -37,6 +41,7 @@ pub fn read_session_policies() -> SessionPolicies {
         switch_user_hidden: set(Hive::Machine, SYSTEM_POLICIES, "HideFastUserSwitching"),
         lock_disabled: set(Hive::User, SYSTEM_POLICIES, "DisableLockWorkstation"),
         sign_out_removed: set(Hive::User, EXPLORER_POLICIES, "StartMenuLogOff"),
+        control_panel_hidden: crate::platform::control_panel_turned_off(),
     }
 }
 

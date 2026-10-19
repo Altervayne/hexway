@@ -15,7 +15,7 @@ use super::drag::DragSource;
 use super::flow::Placed;
 use super::geometry::StartGeometry;
 use super::motion::ReflowTile;
-use super::tiles::placements;
+use super::tiles::{placements, plate_of};
 use crate::config::{StartPage, TileSize, cell_at, first_free, on_grid};
 use crate::render::LogicalRect;
 
@@ -27,6 +27,7 @@ pub(super) const REFLOW: Duration = Duration::from_millis(150);
 pub(super) struct PreviewSlot {
     pub(super) item: Option<usize>,
     pub(super) placed: Placed,
+    /// The size whose plate its outlines take.
     pub(super) size: TileSize,
     /// The drop's plan moves it from its own cell.
     pub(super) pushed: bool,
@@ -46,7 +47,7 @@ impl Start {
             .map(|(index, (item, placed))| PreviewSlot {
                 item: Some(index),
                 placed,
-                size: item.size(),
+                size: plate_of(item),
                 pushed: false,
             })
             .collect();
@@ -68,6 +69,10 @@ impl Start {
         }
         let ghost = Placed::from(cell_at(plan.anchor, drag.footprint));
         match drag.source {
+            // A group or a label stays drawn at its own size under the ghost
+            // of the footprint asked for, which the page draws with its
+            // readout.
+            DragSource::Resize if drag.freeform.is_some() => {}
             DragSource::Resize => {
                 let resized = slots
                     .iter_mut()

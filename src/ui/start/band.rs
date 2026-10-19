@@ -2,8 +2,8 @@
 //! them. A chip is a Hexway action or a quick command or routine; a routine's
 //! chip carries the sequence glyph. A chip whose command is gone is left out,
 //! and the chips with no room sit behind a "+N" chip that opens them as a
-//! menu, so none is ever dropped. Lock stays where a policy turns it off,
-//! dimmed and inert, its reason in a tip.
+//! menu, so none is ever dropped. Lock and Control Panel stay where a policy
+//! turns them off, dimmed and inert, the reason in a tip.
 
 // -- Crate Imports --
 use super::commands::BandItem;
@@ -46,7 +46,7 @@ impl Start {
                     glyph: super::catalog::action_glyph(*action),
                     run: ChipRun::Quick(*action),
                     entry: slot.entry,
-                    off: *action == QuickAction::Lock && self.account.view.sessions.lock.is_some(),
+                    off: self.action_off(*action),
                 }),
                 BandItem::Command(target) => {
                     let command = self.runs.commands.find(target)?;
@@ -86,6 +86,16 @@ impl Start {
                 }
             })
             .collect()
+    }
+
+    /// Whether a policy turns `action` off: Lock, and Control Panel.
+    pub(super) fn action_off(&self, action: QuickAction) -> bool {
+        let sessions = &self.account.view.sessions;
+        match action {
+            QuickAction::Lock => sessions.lock.is_some(),
+            QuickAction::ControlPanel => sessions.control_panel.is_some(),
+            _ => false,
+        }
     }
 
     /// Whether the chip at `index` is one Windows turned off.

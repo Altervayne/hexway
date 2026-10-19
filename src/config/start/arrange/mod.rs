@@ -23,6 +23,7 @@ mod freeform_tests;
 #[cfg(test)]
 mod group_label_tests;
 mod handover_tiles;
+mod label_edits;
 mod operations;
 mod page_edits;
 mod paging;
@@ -40,6 +41,7 @@ use super::app_icon::AppIconTarget;
 use super::appearance::{IconShape, TileAppearance, TileIcon};
 use super::grid::Anchor;
 use super::footprint::Footprint;
+use super::label::LabelAlign;
 use super::target::TileTarget;
 use crate::config::config_file::LauncherEntry;
 use crate::config::settings::{BackupPin, StoreOperation};
@@ -103,6 +105,30 @@ pub enum LayoutEdit {
     Ungroup {
         item: ItemAddress,
     },
+    /// An empty group of medium size on `page`: at the free place nearest
+    /// `cell` when one is given, else at the first free one; on the next
+    /// page with room when this one has none.
+    AddGroup {
+        page: usize,
+        cell: Option<Anchor>,
+    },
+    /// A label holding `text`, four cells by one, landing as a new group
+    /// does.
+    AddLabel {
+        page: usize,
+        cell: Option<Anchor>,
+        text: String,
+    },
+    /// Where a label's text sits across its cells.
+    AlignLabel {
+        item: ItemAddress,
+        align: LabelAlign,
+    },
+    /// A group or a label across the whole grid, its rows kept, from the
+    /// first column.
+    FullWidth {
+        item: ItemAddress,
+    },
     /// Unpin a tile, or a folder with its tiles.
     Remove {
         item: ItemAddress,
@@ -113,7 +139,8 @@ pub enum LayoutEdit {
         item: ItemAddress,
         size: Footprint,
     },
-    /// An empty name goes back to the default one.
+    /// An empty name goes back to the default one; a label keeps its text
+    /// when the new one is empty.
     RenameItem {
         item: ItemAddress,
         name: String,
@@ -195,8 +222,8 @@ pub struct Arrangement {
     pub page: Option<usize>,
     /// Where the edited item is now.
     pub focus: Option<ItemAddress>,
-    /// A folder the edit made, to open with its name field.
-    pub made_folder: Option<ItemAddress>,
+    /// A group or a label the edit made, its name field opened on it.
+    pub to_name: Option<ItemAddress>,
 }
 
 /// Build the step for `edit` against `records` and the `config.ini`
@@ -224,11 +251,11 @@ pub fn arrange(
             pin: None,
             page: None,
             focus: None,
-            made_folder: None,
+            to_name: None,
         });
     }
     if *edit == LayoutEdit::Reset {
-        let arrangement = reset(records);
+        let arrangement = page_edits::reset(records);
         if arrangement.operations.is_empty() {
             return Err(ArrangeRefusal::NothingChanged);
         }
@@ -262,28 +289,6 @@ pub fn arrange(
         pin: None,
         page: applied.page,
         focus: written(applied.focus),
-        made_folder: written(applied.made_folder),
+        to_name: written(applied.to_name),
     })
-}
-
-/// Remove every page, folder, tile and label record, of any health.
-fn reset(records: &StartRecords) -> Arrangement {
-    let mut operations: Vec<StoreOperation> = Vec::new();
-    for name in &records.span_names {
-        let operation = StoreOperation::RemoveRecord {
-            section: name.to_ascii_lowercase(),
-        };
-        if super::is_layout_record(name) && !operations.contains(&operation) {
-            operations.push(operation);
-        }
-    }
-    Arrangement {
-        operations,
-        label: EditLabel::Reset,
-        announcement: vec![EditSaid::StartReset],
-        pin: Some(BackupPin::BeforeReset),
-        page: Some(0),
-        focus: None,
-        made_folder: None,
-    }
 }

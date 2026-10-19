@@ -74,6 +74,8 @@ fn entry(window: &StartWindow, _catalog: &Catalog) -> Entry {
         icon: window.icon.clone(),
         app: None,
         record: None,
+        keywords: String::new(),
+        off: false,
     }
 }
 
@@ -88,6 +90,8 @@ fn new_window_entry(window: &StartWindow, catalog: &Catalog) -> Entry {
         icon: None,
         app: None,
         record: None,
+        keywords: String::new(),
+        off: false,
     }
 }
 

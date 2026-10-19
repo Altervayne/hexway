@@ -51,6 +51,7 @@ impl SettingsView {
                 coalesce: row.map(StepRow),
                 announce,
                 pin_page: None,
+                for_terminal: false,
             }),
             None => SettingsOutcome::redraw(true),
         }
@@ -79,6 +80,7 @@ impl SettingsView {
                     coalesce: None,
                     announce: false,
                     pin_page,
+                    for_terminal: false,
                 })
             }
             Target::Button(RowId::NewCommand) => {
@@ -212,6 +214,7 @@ impl SettingsView {
         view.kind_change = None;
         view.draft = Some(DraftKind::Command(0));
         view.pin_page = pin_page;
+        view.for_terminal = false;
         self.pending_row = Some(RowId::Editor(EditorRow::Draft));
     }
 

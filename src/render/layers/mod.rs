@@ -10,6 +10,7 @@ mod bodies;
 mod motion;
 mod painter;
 mod realized;
+mod reveal;
 mod spec;
 mod tree;
 
@@ -17,5 +18,6 @@ pub(in crate::render) use animation::animate_property;
 pub(in crate::render) use motion::Tween;
 pub use motion::{Easing, MotionScale, Timing};
 pub use painter::LayerPainter;
+pub use reveal::RevealEdge;
 pub use spec::{LayerKey, LayerMotion, LayerScene, LayerSpec};
 pub(in crate::render) use tree::{LayerFrame, LayerTree};

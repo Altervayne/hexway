@@ -1,22 +1,20 @@
-//! The page layer: the tiles as the page shows them now (during a drag, the
-//! other tiles where the drop pushes them, each outlined in the accent, and
+//! The page layer: the items as the page shows them now (during a drag, the
+//! other items where the drop pushes them, each outlined in the accent, and
 //! the ghost at the cell the tile snaps to, outlined in the critical colour
-//! when the page has no room for the drop), the merge ring and its live
-//! preview over the tile a release would merge with, and the empty page.
-//! The tiles of a reflow under way are left to their own layers.
+//! when the page has no room for the drop; while a group or a label is
+//! resized, the ghost of its new footprint with its readout), the target a
+//! release would merge with and its ring once the hold is done, and the
+//! empty page. The items of a reflow under way are left to their own
+//! layers.
 
 // -- Crate Imports --
-use super::tile::square;
+use super::group::GroupExtras;
 use crate::config::{BarStyle, StartItem, TileSize};
 use crate::render::theme::Palette;
-use crate::render::{
-    Error as RenderError, Fill, LogicalRect, RenderContext, Shape, TextAlignment, TextStyle,
-};
+use crate::render::{Error as RenderError, Fill, LogicalRect, RenderContext, Shape};
 use crate::ui::copy::folder_name;
 use crate::ui::start::drag::DragTarget;
 use crate::ui::start::geometry::StartGeometry;
-use crate::ui::start::icons::tile_icon;
-use crate::ui::start::tiles::{TileGlyph, tile_glyph};
 use crate::ui::start::{Start, Target};
 
 impl Start {
@@ -70,18 +68,16 @@ impl Start {
                 let Some(item) = self.current_items().get(index) else {
                     continue;
                 };
-                // A label holds its cells but is no tile: it draws no plate.
-                if matches!(item, StartItem::Label(_)) {
+                let merging = drag.and_then(|drag| drag.merge_cue()).filter(|cue| cue.index == index);
+                if let Some(cue) = merging {
+                    self.draw_merge_target(context, palette, item, bounds, cue.ready)?;
                     continue;
                 }
-                let merging = drag.is_some_and(|drag| {
-                    drag.merge == Some(index) && drag.target == DragTarget::Page
-                });
-                if merging {
-                    self.draw_merge_target(context, palette, item, bounds)?;
-                    continue;
-                }
-                self.draw_item(context, palette, item, bounds, Target::Tile(index))?;
+                let target = match item {
+                    StartItem::Label(_) if !self.arrange.editing => Target::Label(index),
+                    _ => Target::Tile(index),
+                };
+                self.draw_item(context, palette, item, bounds, target)?;
                 if slot.pushed {
                     context.outline_shape(&self.tile_shape(bounds, slot.size), palette.accent)?;
                 }
@@ -89,9 +85,30 @@ impl Start {
                     self.draw_edit_marks(context, palette, item, bounds, index)?;
                 }
             }
-            Ok(())
+            self.draw_resize_ghost(context, palette, body)
         })?;
         self.draw_edge_zones(context, palette, body)
+    }
+
+    /// While a group's or a label's handle is dragged: the ghost at the
+    /// footprint it asks for (in the critical colour when the page cannot
+    /// hold what it pushes) and the readout in its middle.
+    fn draw_resize_ghost(
+        &self,
+        context: &mut RenderContext<'_>,
+        palette: &Palette,
+        body: LogicalRect,
+    ) -> Result<(), RenderError> {
+        let Some(drag) = self.arrange.drag.as_ref() else {
+            return Ok(());
+        };
+        let Some(plan) = drag.plan.as_ref().filter(|_| drag.freeform.is_some()) else {
+            return Ok(());
+        };
+        let ghost = crate::ui::start::flow::Placed::from(crate::config::cell_at(plan.anchor, drag.footprint));
+        let bounds = ghost.bounds(body.left, body.top);
+        self.draw_ghost(context, palette, bounds, drag.size, plan.fits())?;
+        self.draw_size_readout(context, palette, bounds, drag.footprint)
     }
 
     /// The ghost: where the lifted tile lands, in its size; in the critical
@@ -112,75 +129,48 @@ impl Start {
         context.outline_shape(&shape, palette.accent)
     }
 
-    /// The tile a release would merge with: a folder keeps its look; a tile
-    /// shows the folder it would make, its icon and the lifted one side by
-    /// side, named "Folder". Either way a ring says it merges.
+    /// The tile or group a release would merge with. While the hold runs it
+    /// keeps its own look, its trace drawn above the page; once the hold is
+    /// done a tile is drawn as the group it becomes, at its own footprint
+    /// (its icon, then the lifted one, named as an unnamed group), and a
+    /// group keeps its look with the slot the tile would take outlined. Then
+    /// the ring closes round it.
     fn draw_merge_target(
         &self,
         context: &mut RenderContext<'_>,
         palette: &Palette,
         item: &StartItem,
         bounds: LogicalRect,
+        ready: bool,
     ) -> Result<(), RenderError> {
+        if !ready {
+            return self.draw_item(context, palette, item, bounds, Target::Grid);
+        }
         match item {
-            StartItem::Folder { .. } | StartItem::Label(_) => {
-                self.draw_item(context, palette, item, bounds, Target::Grid)?;
+            StartItem::Folder { .. } => {
+                let extras = GroupExtras {
+                    slot_ghost: true,
+                    hint: false,
+                };
+                self.draw_item_with(context, palette, item, bounds, Target::Grid, extras)?;
             }
             StartItem::Tile(tile) => {
-                let shape = self.tile_shape(bounds, tile.size);
-                context.fill_shape(&shape, Fill::Solid(palette.plate_rest))?;
-                let lifted = self.lifted_item();
-                let left = square(bounds, 8.0, 14.0, 32.0);
-                let right = square(bounds, 48.0, 14.0, 32.0);
-                self.draw_icon(
-                    context,
-                    palette,
-                    tile_glyph(tile),
-                    left,
-                    1.0,
-                    tile_icon(tile).as_ref(),
-                )?;
-                if let Some(StartItem::Tile(lifted)) = &lifted {
-                    self.draw_icon(
-                        context,
-                        palette,
-                        tile_glyph(lifted),
-                        right,
-                        1.0,
-                        tile_icon(lifted).as_ref(),
-                    )?;
-                } else {
-                    self.draw_icon(context, palette, TileGlyph::Letter('?'), right, 1.0, None)?;
+                let mut held = vec![tile.clone()];
+                if let Some(StartItem::Tile(lifted)) = self.lifted_item() {
+                    held.push(lifted);
                 }
-                let name = LogicalRect {
-                    left: bounds.left + 6.0,
-                    top: bounds.top + 58.0,
-                    right: bounds.right - 6.0,
-                    bottom: bounds.top + 74.0,
+                let group = StartItem::Folder {
+                    name: folder_name("", self.catalog),
+                    size: tile.size.footprint(),
+                    tiles: held,
+                    hidden: 0,
+                    record: String::new(),
                 };
-                context.draw_text(
-                    &folder_name("", self.catalog),
-                    TextStyle::Caption,
-                    name,
-                    palette.text_primary,
-                    TextAlignment::Center,
-                )?;
+                self.draw_item(context, palette, &group, bounds, Target::Grid)?;
             }
+            StartItem::Label(_) => self.draw_item(context, palette, item, bounds, Target::Grid)?,
         }
-        let ring = LogicalRect {
-            left: bounds.left + 2.0,
-            top: bounds.top + 2.0,
-            right: bounds.right - 2.0,
-            bottom: bounds.bottom - 2.0,
-        };
-        let shape = match self.style {
-            BarStyle::Premium => Shape::RoundedRect {
-                bounds: ring,
-                radius: 6.0,
-            },
-            BarStyle::Console => Shape::Rect(ring),
-        };
-        context.stroke_shape(&shape, 2.0, palette.accent)
+        self.draw_merge_ring(context, palette, bounds)
     }
 
     /// The item the drag lifted, or the tile it lifted out of a folder.

@@ -18,7 +18,7 @@ const WAIT: TemplateKey<1> = TemplateKey::new("routine.line.wait", ["time"]);
 
 /// The built-in actions a Quickbar chip can run, in the order "+ Add" offers
 /// them.
-pub(super) const BAND_BUILTINS: [&str; 13] = [
+pub(super) const BAND_BUILTINS: [&str; 16] = [
     "lock",
     "show_desktop",
     "snip",
@@ -31,6 +31,9 @@ pub(super) const BAND_BUILTINS: [&str; 13] = [
     "emoji_panel",
     "recycle_bin",
     "run_dialog",
+    "terminal",
+    "terminal_admin",
+    "control_panel",
     "hexway_config",
 ];
 

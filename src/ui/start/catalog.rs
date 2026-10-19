@@ -7,19 +7,20 @@
 use super::Start;
 use super::answers::{Answer, Moment, answer, moment_answer};
 use super::app_faces::shown_face;
+use super::app_results::app_entries;
 use super::apps::{AppList, StartApp};
 use super::commands::{CommandContent, CommandKind};
 use super::content::{StartActionEntry, StartWindow};
-use super::icons::{IconOf, tile_icon};
+use super::icons::IconOf;
 use super::match_rank::rank;
 use super::start_copy::{
-    HEADER_ACTIONS, HEADER_APPS, HEADER_COMMANDS, HEADER_ROUTINES, HEADER_WINDOWS, HINT_OPEN,
-    HINT_RUN, HINT_SWITCH, KIND_ACTION, KIND_APP, KIND_LAUNCHER, UNREADABLE_STEP,
+    HEADER_ACTIONS, HEADER_APPS, HEADER_COMMANDS, HEADER_ROUTINES, HEADER_WINDOWS, HINT_RUN,
+    HINT_SWITCH, KIND_ACTION, TURNED_OFF, UNREADABLE_STEP,
 };
-use super::tiles::{TileGlyph, tile_glyph};
+use super::tiles::TileGlyph;
 use super::tray_results::{is_tray_icon, tray_lines};
 use super::window_results::window_entries;
-use crate::config::{StartLayout, StartTile, TileTarget};
+use crate::config::{StartLayout, TileTarget};
 use crate::locale::{Catalog, TextKey, folded_needle};
 use crate::ui::widget::QuickAction;
 
@@ -57,6 +58,10 @@ pub(super) struct Entry {
     pub(super) app: Option<Box<StartApp>>,
     /// The tile it comes from, when it is one.
     pub(super) record: Option<String>,
+    /// More words it is found by, below a match of its title.
+    pub(super) keywords: String,
+    /// A policy turns it off: it shows dimmed, says why, and runs nothing.
+    pub(super) off: bool,
 }
 
 /// One line of Results.
@@ -92,6 +97,8 @@ pub(super) struct Searched<'a> {
     pub(super) catalog: &'a Catalog,
     /// The sources date and time answers read, once Start has opened.
     pub(super) moment: Option<Moment<'a>>,
+    /// A policy hides Control Panel: its action shows dimmed with why.
+    pub(super) control_panel_off: bool,
 }
 
 impl Start {
@@ -105,6 +112,7 @@ impl Start {
             windows: &self.windows,
             catalog: self.catalog,
             moment: self.answer_sources.as_ref().map(Moment::now),
+            control_panel_off: self.action_off(QuickAction::ControlPanel),
         }
     }
 }
@@ -119,6 +127,7 @@ pub(super) fn find(query: &str, searched: &Searched<'_>) -> Vec<ResultLine> {
         windows,
         catalog,
         moment,
+        control_panel_off,
     } = *searched;
     let mut lines = Vec::new();
     let timely = moment.and_then(|moment| moment_answer(query, catalog, moment));
@@ -140,7 +149,9 @@ pub(super) fn find(query: &str, searched: &Searched<'_>) -> Vec<ResultLine> {
         lines.push(ResultLine::Header(HEADER_WINDOWS));
         lines.extend(found_windows.into_iter().map(ResultLine::Entry));
     }
-    let mut found_apps = rank(app_entries(layout, apps, catalog), &needle, recent);
+    let control_panel_action = actions.iter().any(|action| action.action == QuickAction::ControlPanel);
+    let app_lines = app_entries(layout, apps, catalog, control_panel_action);
+    let mut found_apps = rank(app_lines, &needle, recent);
     for entry in &mut found_apps {
         let running = windows.iter().any(|window| {
             matches!(&entry.run, EntryRun::Open(target, _) if window.targets.contains(target))
@@ -167,6 +178,8 @@ pub(super) fn find(query: &str, searched: &Searched<'_>) -> Vec<ResultLine> {
         icon: None,
         app: None,
         record: None,
+        keywords: String::new(),
+        off: false,
     });
     let found_commands = rank(command_entries.collect(), &needle, recent);
     if !found_commands.is_empty() {
@@ -181,16 +194,21 @@ pub(super) fn find(query: &str, searched: &Searched<'_>) -> Vec<ResultLine> {
         lines.push(ResultLine::Header(header));
         lines.extend(found_commands.into_iter().map(ResultLine::Entry));
     }
-    let action_entries = actions.iter().filter(|action| !is_tray_icon(action)).map(|action| Entry {
-        title: action.label.clone(),
-        subtitle: catalog.text(KIND_ACTION).to_owned(),
-        hint: HINT_RUN,
-        glyph: TileGlyph::Glyph(action_glyph(action.action)),
-        matched: (0, 0),
-        run: EntryRun::Quick(action.action, action.confirm.clone()),
-        icon: None,
-        app: None,
-        record: None,
+    let action_entries = actions.iter().filter(|action| !is_tray_icon(action)).map(|action| {
+        let off = control_panel_off && action.action == QuickAction::ControlPanel;
+        Entry {
+            title: action.label.clone(),
+            subtitle: catalog.text(if off { TURNED_OFF } else { KIND_ACTION }).to_owned(),
+            hint: HINT_RUN,
+            glyph: TileGlyph::Glyph(action_glyph(action.action)),
+            matched: (0, 0),
+            run: EntryRun::Quick(action.action, action.confirm.clone()),
+            icon: None,
+            app: None,
+            record: None,
+            keywords: action.keywords.clone(),
+            off,
+        }
     });
     let found_actions = rank(action_entries.collect(), &needle, recent);
     if !found_actions.is_empty() {
@@ -199,87 +217,6 @@ pub(super) fn find(query: &str, searched: &Searched<'_>) -> Vec<ResultLine> {
     }
     lines.extend(tray_lines(actions, &needle, recent, catalog));
     lines
-}
-
-/// Every runnable tile, once, then every installed app no tile opens. A
-/// pinned app comes first within its rank.
-fn app_entries(layout: &StartLayout, apps: &AppList, catalog: &Catalog) -> Vec<Entry> {
-    let text = |key| catalog.text(key).to_owned();
-    let mut entries: Vec<Entry> = Vec::new();
-    let mut add = |tile: &StartTile| {
-        let Some(target) = &tile.target else {
-            return;
-        };
-        let subtitle = match target {
-            TileTarget::App(_) => text(KIND_APP),
-            TileTarget::Path(path) => path.clone(),
-            TileTarget::Url(url) => url.clone(),
-            TileTarget::Launcher(_) => text(KIND_LAUNCHER),
-            TileTarget::Builtin(_) => text(KIND_ACTION),
-            TileTarget::Command(_) | TileTarget::Routine(_) => return,
-        };
-        let duplicate = entries.iter().any(|entry| {
-            entry.title == tile.label
-                && entry.run == EntryRun::Open(target.clone(), tile.label.clone())
-        });
-        if !duplicate {
-            entries.push(Entry {
-                title: tile.label.clone(),
-                subtitle,
-                hint: HINT_OPEN,
-                glyph: tile_glyph(tile),
-                matched: (0, 0),
-                run: EntryRun::Open(target.clone(), tile.label.clone()),
-                record: tile.record.clone(),
-                icon: tile_icon(tile),
-                app: match target {
-                    TileTarget::App(name) => apps
-                        .apps
-                        .iter()
-                        .find(|app| app.parsing_name.eq_ignore_ascii_case(name))
-                        .cloned()
-                        .map(Box::new),
-                    _ => None,
-                },
-            });
-        }
-    };
-    layout.tiles().for_each(&mut add);
-    for app in &apps.apps {
-        let target = app.target();
-        let pinned = entries
-            .iter()
-            .any(|entry| matches!(&entry.run, EntryRun::Open(opened, _) if *opened == target));
-        if !pinned {
-            entries.push(Entry {
-                title: app.name.clone(),
-                subtitle: text(KIND_APP),
-                hint: HINT_OPEN,
-                glyph: tile_glyph(&StartTile {
-                    size: crate::config::TileSize::Medium,
-                    label: app.name.clone(),
-                    target: Some(target.clone()),
-                    locked: false,
-                    record: None,
-                    label_from_app: false,
-                    default_name: None,
-                    target_path: None,
-                    appearance: Default::default(),
-                }),
-                matched: (0, 0),
-                run: EntryRun::Open(target.clone(), app.name.clone()),
-                record: None,
-                icon: Some(IconOf::App(app.parsing_name.clone())),
-                app: Some(Box::new(app.clone())),
-            });
-        }
-    }
-    for entry in &mut entries {
-        let (icon, glyph) = shown_face(&layout.app_icons, entry.icon.take(), entry.glyph);
-        entry.icon = icon;
-        entry.glyph = glyph;
-    }
-    entries
 }
 
 /// Whether an entry runs a routine.

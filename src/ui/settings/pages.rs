@@ -167,7 +167,7 @@ mod tests {
                     PreviewDelay, ClockSeconds, SampleInterval,
                 ],
             ),
-            (Page::Start, &[StartLockLayout, StartBand, StartHotkey]),
+            (Page::Start, &[StartLockLayout, StartBand, StartTerminal, StartHotkey]),
             (Page::Hives, &[HiveDefaultMode, HiveOutlines, HiveMemberTabs, HivePutBackHotkey]),
             (
                 Page::Calendar,

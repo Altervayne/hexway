@@ -1,6 +1,9 @@
-//! One tile: its plate (pressed, held or at rest), its icon box, its name and,
-//! wide, its line, laid out per size; a tile that cannot open dims its icon
-//! and says why; a `config.ini` launcher's tile wears a small lock. An app's
+//! One item: a tile's plate (pressed, held or at rest), its icon box, its
+//! name (on a medium tile, two lines when one cannot hold it) and, wide, its
+//! line, laid out per size; a group's plate and preview; a label, which has
+//! no plate. A tile that cannot open, or whose action a policy turns off,
+//! dims its icon and says why; a `config.ini` launcher's tile wears a small
+//! lock. An app's
 //! or a file's icon draws one pixel to one pixel once the device holds it,
 //! and the tile shows its initial on a plate until then.
 
@@ -10,9 +13,11 @@ use crate::render::theme::{Palette, label_colour_on, object_colour};
 use crate::render::{
     Color, Error as RenderError, Fill, LogicalRect, RenderContext, TextAlignment, TextStyle,
 };
+use super::group::GroupExtras;
+use crate::ui::controls::wrap;
 use crate::ui::glyphs::glyph_set;
 use crate::ui::start::tile_badges::face_box;
-use crate::ui::start::tiles::{tile_line, tile_problem};
+use crate::ui::start::tiles::{plate_of, tile_line, tile_problem};
 use crate::ui::start::{Start, Target};
 
 /// A box at `(x, y)` in `tile`, `size` square.
@@ -43,7 +48,8 @@ pub(super) fn line(tile: LogicalRect, x: f32, y: f32, width: f32, height: f32) -
 }
 
 impl Start {
-    /// Draw `item` in `bounds`, as the control `target`.
+    /// Draw `item` in `bounds`, as the control `target`; an empty group says
+    /// to drag tiles into it in edit mode.
     pub(super) fn draw_item(
         &self,
         context: &mut RenderContext<'_>,
@@ -52,7 +58,32 @@ impl Start {
         bounds: LogicalRect,
         target: Target,
     ) -> Result<(), RenderError> {
-        let size = item.size();
+        let extras = GroupExtras {
+            hint: self.arrange.editing,
+            ..GroupExtras::default()
+        };
+        self.draw_item_with(context, palette, item, bounds, target, extras)
+    }
+
+    /// Draw `item` in `bounds`, as the control `target`, a group with
+    /// `extras`.
+    pub(super) fn draw_item_with(
+        &self,
+        context: &mut RenderContext<'_>,
+        palette: &Palette,
+        item: &StartItem,
+        bounds: LogicalRect,
+        target: Target,
+        extras: GroupExtras,
+    ) -> Result<(), RenderError> {
+        if let StartItem::Label(label) = item {
+            self.draw_label(context, palette, label, bounds)?;
+            if self.focus == Some(target) {
+                self.draw_focus(context, palette, bounds, 6.0)?;
+            }
+            return Ok(());
+        }
+        let size = plate_of(item);
         let console = self.style == BarStyle::Console;
         let shape = self.tile_shape(bounds, size);
         let pressed = self.pressed == Some(target);
@@ -85,8 +116,8 @@ impl Start {
         }
         match item {
             StartItem::Tile(tile) => self.draw_tile(context, palette, tile, bounds)?,
-            StartItem::Folder { name, tiles, .. } => {
-                self.draw_folder(context, palette, name, size, tiles, bounds)?;
+            StartItem::Folder { name, tiles, size: footprint, .. } => {
+                self.draw_group(context, palette, (name, tiles), footprint.cells(), bounds, extras)?;
             }
             StartItem::Label(_) => {}
         }
@@ -105,7 +136,7 @@ impl Start {
         tile: &StartTile,
         bounds: LogicalRect,
     ) -> Result<(), RenderError> {
-        let problem = tile_problem(tile, &self.statuses, &self.apps);
+        let problem = tile_problem(tile, &self.statuses, &self.apps).or_else(|| self.turned_off(tile));
         let name_color = match (problem, coloured_plate(tile, palette)) {
             (Some(_), _) => palette.text_disabled,
             (None, Some((_, ink))) => ink,
@@ -148,8 +179,21 @@ impl Start {
                 )?;
             }
             TileSize::Medium => {
-                self.draw_face(context, palette, tile, face_square(bounds, tile.size), alpha)?;
-                caption(context, label, line(bounds, 6.0, 58.0, 76.0, 16.0))?;
+                let measure = |text: &str| context.measure_text(text, TextStyle::Caption).width;
+                let lines = wrap(&measure, label, 76.0);
+                match lines.split_first() {
+                    // A name one line cannot hold takes the problem layout's two
+                    // lines, clear of the running lane; past two it ends trimmed.
+                    Some((first, rest)) if !rest.is_empty() => {
+                        self.draw_face(context, palette, tile, square(bounds, 28.0, 12.0, 32.0), alpha)?;
+                        caption(context, first, line(bounds, 6.0, 46.0, 76.0, 16.0))?;
+                        caption(context, &rest.join(" "), line(bounds, 6.0, 62.0, 76.0, 16.0))?;
+                    }
+                    _ => {
+                        self.draw_face(context, palette, tile, face_square(bounds, tile.size), alpha)?;
+                        caption(context, label, line(bounds, 6.0, 58.0, 76.0, 16.0))?;
+                    }
+                }
             }
             TileSize::Wide => {
                 self.draw_face(context, palette, tile, face_square(bounds, tile.size), alpha)?;

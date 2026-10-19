@@ -13,6 +13,7 @@ const SEED_SETTINGS: TextKey = TextKey::new("name.seed_settings");
 const UNNAMED_ROUTINE: TextKey = TextKey::new("name.unnamed_routine");
 const UNNAMED_FOLDER: TextKey = TextKey::new("name.unnamed_folder");
 const UNAVAILABLE: TextKey = TextKey::new("name.unavailable");
+const DIVIDER: TextKey = TextKey::new("name.divider");
 
 const SIZE_SMALL: TextKey = TextKey::new("start.size_name.small");
 const SIZE_MEDIUM: TextKey = TextKey::new("start.size_name.medium");
@@ -58,6 +59,15 @@ const MOVED_WITH_OTHERS: PluralKey<2> =
 const START_RESET: TextKey = TextKey::new("start.said.reset");
 const UNGROUPED: PluralKey<2> = PluralKey::new("start.said.ungrouped", ["name", "page"]);
 const UNGROUP: TemplateKey<1> = TemplateKey::new("start.edit.ungroup", ["name"]);
+const ADD_GROUP: TextKey = TextKey::new("start.edit.add_group");
+const ADD_LABEL: TextKey = TextKey::new("start.edit.add_label");
+const EDIT_LABEL: TemplateKey<1> = TemplateKey::new("start.edit.edit_label", ["name"]);
+const EDIT_DIVIDER: TextKey = TextKey::new("start.edit.edit_divider");
+const ALIGN: TemplateKey<1> = TemplateKey::new("start.edit.align", ["name"]);
+const REMOVE_LABEL: TemplateKey<1> = TemplateKey::new("start.edit.remove_label", ["name"]);
+const REMOVE_DIVIDER: TextKey = TextKey::new("start.edit.remove_divider");
+const REMOVED_LABEL: TemplateKey<1> = TemplateKey::new("start.said.removed_label", ["name"]);
+const REMOVED_DIVIDER: TextKey = TextKey::new("start.said.removed_divider");
 const ADDED_CHIP: TemplateKey<1> = TemplateKey::new("start.said.added_chip", ["name"]);
 const REMOVED_CHIP: TemplateKey<1> = TemplateKey::new("start.said.removed_chip", ["name"]);
 const NAME_CHANGED: TextKey = TextKey::new("start.said.name_changed");
@@ -85,6 +95,7 @@ pub fn default_name(name: &DefaultName, catalog: &Catalog) -> String {
         DefaultName::UnnamedRoutine => UNNAMED_ROUTINE,
         DefaultName::UnnamedFolder => UNNAMED_FOLDER,
         DefaultName::Unavailable => UNAVAILABLE,
+        DefaultName::Divider => DIVIDER,
     };
     catalog.text(key).to_owned()
 }
@@ -167,6 +178,13 @@ pub fn edit_label(label: &EditLabel, catalog: &Catalog) -> String {
         EditLabel::DeletePage(page) => catalog.fill(DELETE_PAGE, [&page.to_string()]),
         EditLabel::FolderFromTiles(count) => catalog.count(FOLDER_FROM_TILES, *count, []),
         EditLabel::Ungroup(item) => catalog.fill(UNGROUP, [&name(item)]),
+        EditLabel::AddGroup => catalog.text(ADD_GROUP).to_owned(),
+        EditLabel::AddLabel => catalog.text(ADD_LABEL).to_owned(),
+        EditLabel::EditText(ItemName::Default(DefaultName::Divider)) => catalog.text(EDIT_DIVIDER).to_owned(),
+        EditLabel::EditText(item) => catalog.fill(EDIT_LABEL, [&name(item)]),
+        EditLabel::Align(item) => catalog.fill(ALIGN, [&name(item)]),
+        EditLabel::RemoveLabel(item) => catalog.fill(REMOVE_LABEL, [&name(item)]),
+        EditLabel::RemoveDivider => catalog.text(REMOVE_DIVIDER).to_owned(),
         EditLabel::Reset => catalog.text(RESET).to_owned(),
         EditLabel::AddChip(chip) => catalog.fill(ADD_CHIP, [&name(chip)]),
         EditLabel::RemoveChip(chip) => catalog.fill(REMOVE_CHIP, [&name(chip)]),
@@ -204,6 +222,8 @@ fn edit_sentence(said: &EditSaid, catalog: &Catalog) -> String {
             page,
         } => catalog.count(MOVED_WITH_OTHERS, *others, [&name(item), &page.to_string()]),
         EditSaid::StartReset => catalog.text(START_RESET).to_owned(),
+        EditSaid::RemovedLabel(item) => catalog.fill(REMOVED_LABEL, [&name(item)]),
+        EditSaid::RemovedDivider => catalog.text(REMOVED_DIVIDER).to_owned(),
         EditSaid::Ungrouped { name: item, count, page } => {
             catalog.count(UNGROUPED, *count, [&name(item), &page.to_string()])
         }

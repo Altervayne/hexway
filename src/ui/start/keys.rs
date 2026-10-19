@@ -1,6 +1,7 @@
-//! Start's keyboard. Esc cancels the top transient first (a drag, a menu, an
-//! inline confirm, a name field, the power menu, the letter grid, an open
-//! folder, edit mode), and otherwise closes Start from anywhere. A character
+//! Start's keyboard. Esc cancels the top transient first (a drag or a resize,
+//! a menu, an inline confirm, a name field, the power menu, the picked tiles,
+//! the letter grid, an open group, edit mode), and otherwise closes Start
+//! from anywhere. A field's own menu takes the keys before its field. A character
 //! goes to the name field while one is open, and otherwise to the query;
 //! while the query holds text, the keys edit it and move the result
 //! selection, kept in view, and Home's state waits untouched; otherwise Home
@@ -68,6 +69,10 @@ impl Start {
         }
         if self.arrange.drag.is_some() {
             return StartOutcome::unchanged();
+        }
+        // A field's own menu, open over it, takes the keys first.
+        if self.arrange.menu.as_ref().is_some_and(|menu| menu.field.is_some()) {
+            return self.menu_key(key);
         }
         if self.arrange.name.is_some() {
             return self.name_key(key, modifiers);
@@ -141,6 +146,11 @@ impl Start {
             self.power_menu_open = false;
             self.focus = Some(Target::Power);
             self.motion.menu_changed();
+            return StartOutcome::redraw(true);
+        }
+        if !self.arrange.selection.is_empty() && !self.in_results() {
+            self.arrange.selection.clear();
+            self.motion.page_changed_in_place();
             return StartOutcome::redraw(true);
         }
         if let Some(view) = self.arrange.all_apps.as_mut().filter(|view| view.letters) {

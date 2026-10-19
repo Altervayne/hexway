@@ -4,6 +4,7 @@
 
 // -- Crate Imports --
 use super::cells::place_at;
+use super::label_edits::{add_group, add_label, align_label, full_width, set_label_text};
 use super::operations::{detach, make_folder, move_into_folder, place_on_page};
 use super::page_edits::{delete_page, folder_from_selection, ungroup};
 use super::paging::{add_page, pin};
@@ -21,7 +22,7 @@ pub(super) struct Applied {
     pub(super) announcement: Vec<EditSaid>,
     pub(super) page: Option<usize>,
     pub(super) focus: Option<ItemAddress>,
-    pub(super) made_folder: Option<ItemAddress>,
+    pub(super) to_name: Option<ItemAddress>,
     /// The node `focus` names, so its record can be filled in once written.
     pub(super) focus_id: Option<NodeId>,
 }
@@ -33,7 +34,7 @@ impl Applied {
             announcement: Vec::new(),
             page: None,
             focus: None,
-            made_folder: None,
+            to_name: None,
             focus_id: None,
         }
     }
@@ -79,7 +80,7 @@ pub(super) fn apply(tree: &mut Tree, edit: &LayoutEdit) -> Result<Applied, Arran
             let dragged_path = resolve(tree, dragged)?;
             let (target_id, target_name) = identity(tree, target_path);
             let (dragged_id, dragged_name) = identity(tree, dragged_path);
-            let folder = make_folder(tree, &target_id, &dragged_id)?;
+            let folder = make_folder(tree, &target_id, &dragged_id, None)?;
             let said = EditSaid::MadeFolderOf {
                 target: target_name.clone(),
                 dragged: dragged_name.clone(),
@@ -90,11 +91,15 @@ pub(super) fn apply(tree: &mut Tree, edit: &LayoutEdit) -> Result<Applied, Arran
             });
             applied.announcement = announce(tree, Some(said), &[]);
             focus_on(tree, &folder, &mut applied);
-            applied.made_folder = applied.focus.clone();
+            applied.to_name = applied.focus.clone();
             Ok(applied)
         }
         LayoutEdit::FolderFromSelection { items } => folder_from_selection(tree, items),
         LayoutEdit::Ungroup { item } => ungroup(tree, item),
+        LayoutEdit::AddGroup { page, cell } => add_group(tree, *page, *cell),
+        LayoutEdit::AddLabel { page, cell, text } => add_label(tree, *page, *cell, text),
+        LayoutEdit::AlignLabel { item, align } => align_label(tree, item, *align),
+        LayoutEdit::FullWidth { item } => full_width(tree, item),
         LayoutEdit::Remove { item } => {
             let path = resolve(tree, item)?;
             let (_, name) = identity(tree, path);
@@ -102,14 +107,19 @@ pub(super) fn apply(tree: &mut Tree, edit: &LayoutEdit) -> Result<Applied, Arran
                 return Err(ArrangeRefusal::Locked);
             }
             let taken = detach(tree, path);
-            let said = match &taken {
-                Node::Folder(folder) => EditSaid::UnpinnedFolder {
-                    name: name.clone(),
-                    apps: folder.children.iter().filter(|tile| !tile.hidden).count(),
-                },
-                Node::Tile(_) | Node::Label(_) => EditSaid::Unpinned(name.clone()),
+            let (said, label) = match &taken {
+                Node::Folder(folder) => (
+                    EditSaid::UnpinnedFolder {
+                        name: name.clone(),
+                        apps: folder.children.iter().filter(|tile| !tile.hidden).count(),
+                    },
+                    EditLabel::Unpin(name),
+                ),
+                Node::Label(label) if label.text.is_none() => (EditSaid::RemovedDivider, EditLabel::RemoveDivider),
+                Node::Label(_) => (EditSaid::RemovedLabel(name.clone()), EditLabel::RemoveLabel(name)),
+                Node::Tile(_) => (EditSaid::Unpinned(name.clone()), EditLabel::Unpin(name)),
             };
-            let mut applied = Applied::labelled(EditLabel::Unpin(name));
+            let mut applied = Applied::labelled(label);
             applied.announcement = announce(tree, Some(said), &[]);
             applied.page = Some(path.page.min(tree.pages.len() - 1));
             Ok(applied)
@@ -141,17 +151,22 @@ pub(super) fn apply(tree: &mut Tree, edit: &LayoutEdit) -> Result<Applied, Arran
         LayoutEdit::RenameItem { item, name } => {
             let path = resolve(tree, item)?;
             let (id, old_name) = identity(tree, path);
+            let typed = name;
             let name = Some(name.trim().to_owned()).filter(|name| !name.is_empty());
             let page = &mut tree.pages[path.page];
+            let mut label = EditLabel::Rename(old_name.clone());
             match (&mut page.children[path.child], path.inner) {
                 (Node::Folder(folder), None) => folder.name = name,
                 (Node::Folder(folder), Some(inner)) => {
                     rename_tile(&mut folder.children[inner], name)?
                 }
                 (Node::Tile(tile), _) => rename_tile(tile, name)?,
-                (Node::Label(_), _) => return Err(ArrangeRefusal::NotAllowed),
+                (Node::Label(node), _) => {
+                    set_label_text(node, typed)?;
+                    label = EditLabel::EditText(old_name);
+                }
             }
-            let mut applied = Applied::labelled(EditLabel::Rename(old_name));
+            let mut applied = Applied::labelled(label);
             focus_on(tree, &id, &mut applied);
             Ok(applied)
         }

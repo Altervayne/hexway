@@ -22,6 +22,8 @@ pub enum DefaultName {
     UnnamedFolder,
     /// A tile whose target cannot be read, or names something gone.
     Unavailable,
+    /// A label with no text.
+    Divider,
 }
 
 /// An item as an edit names it: its own name, or one Hexway words.
@@ -65,6 +67,7 @@ impl DefaultName {
             DefaultName::UnnamedRoutine => "name.unnamed_routine".to_owned(),
             DefaultName::UnnamedFolder => "name.unnamed_folder".to_owned(),
             DefaultName::Unavailable => "name.unavailable".to_owned(),
+            DefaultName::Divider => "name.divider".to_owned(),
         };
         crate::locale::Catalog::english().fill_named(&key, &[])
     }

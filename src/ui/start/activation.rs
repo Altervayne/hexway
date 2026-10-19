@@ -23,6 +23,8 @@ impl Start {
         let run = match self.lines.get(index) {
             // A unit keeps to its number on screen; the copy takes a plain space.
             Some(ResultLine::Answer(answer)) => StartRun::Copy(answer.value.replace('\u{a0}', " ")),
+            // An action a policy turns off says why on its line and runs nothing.
+            Some(ResultLine::Entry(entry)) if entry.off => return StartOutcome::unchanged(),
             Some(ResultLine::Entry(entry)) => match &entry.run {
                 EntryRun::Open(target, label) => StartRun::Open {
                     target: target.clone(),

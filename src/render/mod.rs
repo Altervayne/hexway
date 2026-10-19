@@ -37,7 +37,8 @@ pub mod theme;
 pub use device::RenderDevice;
 pub use glyph::{Glyph, GlyphFinish, GlyphPart, GlyphStep};
 pub use layers::{
-    Easing, LayerKey, LayerMotion, LayerPainter, LayerScene, LayerSpec, MotionScale, Timing,
+    Easing, LayerKey, LayerMotion, LayerPainter, LayerScene, LayerSpec, MotionScale, RevealEdge,
+    Timing,
 };
 pub use color::Color;
 pub use opacity::SurfaceOpacity;

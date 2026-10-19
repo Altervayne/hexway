@@ -167,7 +167,7 @@ impl Start {
             palette.stroke_subtle,
         )?;
         let middle = (footer.top + footer.bottom) / 2.0;
-        if self.arrange.footer.is_some() {
+        if self.arrange.footer.is_some() || self.picks_shown() {
             self.draw_footer_line(context, palette, footer)?;
         } else if self.arrange.save_failed {
             self.draw_save_failure(context, palette, footer)?;

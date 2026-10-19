@@ -3,10 +3,11 @@
 //! would walk, the three caption buttons drawn in device pixels, and a
 //! hairline along its foot. Close turns the critical colour under the
 //! pointer, as every Windows close does. An inactive window dims its words
-//! and glyphs.
+//! and glyphs. Where its parts sit is handed to the window for its hit test.
 
 // -- Crate Imports --
-use super::SettingsView;
+use super::geometry::{Regions, TITLE_HEIGHT};
+use super::{CaptionLayout, SettingsView};
 use super::copy;
 use super::header_draw::BACK_CELL_WIDTH;
 use super::outcome::CaptionCommand;
@@ -24,6 +25,22 @@ use crate::ui::glyphs::{draw_caption_logo, glyph_edit};
 const ACTION_WIDEST: f32 = 280.0;
 
 impl SettingsView {
+    /// Where the caption's parts sit.
+    pub fn caption_layout(&self) -> CaptionLayout {
+        let regions = Regions::of(self.size);
+        let controls = self
+            .hits
+            .iter()
+            .filter(|(_, target)| matches!(target, Target::Back | Target::Undo | Target::Redo))
+            .map(|(bounds, _)| *bounds)
+            .collect();
+        CaptionLayout {
+            height: TITLE_HEIGHT,
+            buttons: regions.caption_cells(),
+            controls,
+        }
+    }
+
     /// Draw the title bar in `bounds`, recording its controls' places.
     pub(in crate::ui) fn draw_title_bar(
         &mut self,

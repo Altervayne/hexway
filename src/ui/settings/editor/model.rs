@@ -101,6 +101,8 @@ pub struct EditorView {
     pub stage_template: usize,
     /// A record made from Start's "+ Add" lands as a tile on this page.
     pub pin_page: Option<usize>,
+    /// The quick command being made becomes the one Terminal opens.
+    pub for_terminal: bool,
     /// What is typed in the field of what is being made, or in an app
     /// field, which the apps list follows.
     pub filter: String,

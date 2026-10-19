@@ -1,7 +1,7 @@
 //! The glyphs of the Windows tools the Quickbar can open: Task Manager, the
-//! calculator, clipboard history, the emoji panel, the Recycle Bin and the Run
-//! dialog, the editors' step controls, on the same 20-unit canvas as the
-//! rest; and the glyph each built-in action shows.
+//! calculator, clipboard history, the emoji panel, the Recycle Bin, the Run
+//! dialog, Terminal and Control Panel, the editors' step controls, on the same
+//! 20-unit canvas as the rest; and the glyph each built-in action shows.
 
 // -- Crate Imports --
 use crate::render::{Glyph, GlyphStep};
@@ -131,6 +131,50 @@ pub(in crate::ui) const RUN: Glyph = glyph(&[
     Line(14.5, 13.0),
 ]);
 
+/// A window with a tab and a prompt: Terminal. The title band's left part is
+/// open into the body, the selected tab, which tells it from Run's frame.
+pub(in crate::ui) const TERMINAL: Glyph = glyph(&[
+    Move(2.5, 3.5),
+    Line(17.5, 3.5),
+    Line(17.5, 16.5),
+    Line(2.5, 16.5),
+    Close,
+    Move(9.5, 3.5),
+    Line(9.5, 7.0),
+    Line(17.5, 7.0),
+    Move(5.5, 10.0),
+    Line(8.5, 12.25),
+    Line(5.5, 14.5),
+    Move(10.5, 14.5),
+    Line(14.5, 14.5),
+]);
+
+/// Three sliders, each knob two half arcs: Control Panel, apart from the
+/// gear of Windows Settings.
+pub(in crate::ui) const SLIDERS: Glyph = glyph(&[
+    Move(2.5, 5.0),
+    Line(10.0, 5.0),
+    Move(10.0, 5.0),
+    half(14.0, 5.0, 2.0),
+    half(10.0, 5.0, 2.0),
+    Move(14.0, 5.0),
+    Line(17.5, 5.0),
+    Move(2.5, 10.0),
+    Line(4.0, 10.0),
+    Move(4.0, 10.0),
+    half(8.0, 10.0, 2.0),
+    half(4.0, 10.0, 2.0),
+    Move(8.0, 10.0),
+    Line(17.5, 10.0),
+    Move(2.5, 15.0),
+    Line(11.0, 15.0),
+    Move(11.0, 15.0),
+    half(15.0, 15.0, 2.0),
+    half(11.0, 15.0, 2.0),
+    Move(15.0, 15.0),
+    Line(17.5, 15.0),
+]);
+
 pub(in crate::ui) const CHEVRON_UP: Glyph =
     glyph(&[Move(5.0, 12.5), Line(10.0, 7.5), Line(15.0, 12.5)]);
 
@@ -170,8 +214,9 @@ pub(in crate::ui) fn action_glyph(action: QuickAction) -> &'static Glyph {
         QuickAction::ClipboardHistory => &CLIPBOARD,
         QuickAction::EmojiPanel => &EMOJI,
         QuickAction::RecycleBin => &BIN,
-        QuickAction::RunDialog | QuickAction::Terminal | QuickAction::TerminalAdmin => &RUN,
-        QuickAction::ControlPanel => &glyph_set::SETTINGS,
+        QuickAction::RunDialog => &RUN,
+        QuickAction::Terminal | QuickAction::TerminalAdmin => &TERMINAL,
+        QuickAction::ControlPanel => &SLIDERS,
         QuickAction::TrayIcons | QuickAction::TrayIcon(_) => &CHEVRON_UP,
         QuickAction::QuietMode | QuickAction::FocusSession => &super::shell_glyphs::BELL,
         QuickAction::ReplaceTaskbar | QuickAction::BringBackTaskbar => &glyph_set::DESKTOP,

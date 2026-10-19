@@ -144,7 +144,6 @@ impl TextEdit {
     }
 
     /// Whether there is a change to take back.
-    #[cfg(test)]
     pub(in crate::ui) fn can_undo(&self) -> bool {
         self.previous.is_some()
     }

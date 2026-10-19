@@ -103,6 +103,7 @@ impl SettingsView {
             .map(|(name, follows_windows)| RadioLine {
                 name,
                 after: follows_windows.then_some(windows_language.as_str()),
+                off: false,
             })
             .collect();
         self.draw_radio_lines(

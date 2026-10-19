@@ -1,6 +1,7 @@
 //! The edits that work on more than one item: deleting a page, whose
 //! `config.ini` tiles move to the first free cells of the first page rather
-//! than away, making a folder of the picked tiles, and taking a group apart.
+//! than away, making a folder of the picked tiles, taking a group apart, and
+//! resetting the whole layout.
 
 // -- Crate Imports --
 use super::edits::{Applied, focus_on};
@@ -9,7 +10,9 @@ use super::cells::{place_near, settle_overflow};
 use super::places::{announce, identity, resolve, resolve_page};
 use super::tree::{Node, NodeId, Tree};
 use super::words::{EditLabel, EditSaid};
-use super::{ArrangeRefusal, ItemAddress, PageAddress};
+use super::{ArrangeRefusal, Arrangement, ItemAddress, PageAddress};
+use crate::config::settings::{BackupPin, StoreOperation};
+use crate::config::start::StartRecords;
 use crate::config::start::size::TileSize;
 
 /// Delete a page; its `config.ini` tiles move to the first page, or on to a
@@ -114,7 +117,7 @@ pub(super) fn ungroup(tree: &mut Tree, address: &ItemAddress) -> Result<Applied,
     Ok(applied)
 }
 
-/// Put the picked tiles in a new folder where the first of them is.
+/// Put the picked tiles in a new medium folder where the first of them is.
 pub(super) fn folder_from_selection(
     tree: &mut Tree,
     items: &[ItemAddress],
@@ -131,7 +134,7 @@ pub(super) fn folder_from_selection(
     if ids.len() < 2 {
         return Err(ArrangeRefusal::NotAllowed);
     }
-    let folder = make_folder(tree, &ids[0], &ids[1])?;
+    let folder = make_folder(tree, &ids[0], &ids[1], Some(TileSize::Medium.footprint()))?;
     for id in &ids[2..] {
         let path = find(tree, id).ok_or(ArrangeRefusal::Stale)?;
         move_into_folder(tree, path, &folder, None)?;
@@ -139,6 +142,28 @@ pub(super) fn folder_from_selection(
     let mut applied = Applied::labelled(EditLabel::FolderFromTiles(ids.len()));
     applied.announcement = vec![EditSaid::MadeFolderFromTiles(ids.len())];
     focus_on(tree, &folder, &mut applied);
-    applied.made_folder = applied.focus.clone();
+    applied.to_name = applied.focus.clone();
     Ok(applied)
+}
+
+/// Remove every page, folder, tile and label record, of any health.
+pub(super) fn reset(records: &StartRecords) -> Arrangement {
+    let mut operations: Vec<StoreOperation> = Vec::new();
+    for name in &records.span_names {
+        let operation = StoreOperation::RemoveRecord {
+            section: name.to_ascii_lowercase(),
+        };
+        if crate::config::start::is_layout_record(name) && !operations.contains(&operation) {
+            operations.push(operation);
+        }
+    }
+    Arrangement {
+        operations,
+        label: EditLabel::Reset,
+        announcement: vec![EditSaid::StartReset],
+        pin: Some(BackupPin::BeforeReset),
+        page: Some(0),
+        focus: None,
+        to_name: None,
+    }
 }

@@ -2,7 +2,7 @@
 //! what they report, and the layout they resolve to with the `config.ini`
 //! launchers and the seed. Nothing here writes a file.
 
-use super::{StartItem, StartLayout, TileSize, TileTarget, resolve_start_layout, test_folder_name};
+use super::{DefaultName, StartItem, StartLayout, TileSize, TileTarget, resolve_start_layout, test_folder_name};
 use crate::config::config_file::LauncherEntry;
 use crate::config::diagnostic::{Diagnostic, DiagnosticKind, FilePolicy, report_lines};
 use crate::config::settings::SettingsStore;
@@ -96,6 +96,21 @@ fn order_then_file_position_places_tiles_and_folders() {
     };
     assert_eq!(tiles[0].label, "Player");
     assert_eq!(tiles[0].size, TileSize::Medium);
+}
+
+#[test]
+fn the_terminal_and_control_panel_tiles_are_built_in_actions_with_worded_names() {
+    let (store, lines) = read(
+        "[page.a]\norder = 1\n[tile.t]\nparent = page.a\ntarget = builtin:terminal\n\
+         [tile.ta]\nparent = page.a\ntarget = builtin:terminal_admin\n\
+         [tile.cp]\nparent = page.a\ntarget = builtin:control_panel\n",
+    );
+    assert!(lines.is_empty(), "{lines:?}");
+    let layout = resolve_start_layout(store.start(), &[]);
+    for (tile, token) in layout.tiles().zip(["terminal", "terminal_admin", "control_panel"]) {
+        assert_eq!(tile.target, Some(TileTarget::Builtin(token.to_owned())), "usable: {token}");
+        assert_eq!(tile.default_name, Some(DefaultName::Builtin(token.to_owned())));
+    }
 }
 
 #[test]

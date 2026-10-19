@@ -94,6 +94,7 @@ fn a_row_windows_turns_off_stays_with_its_reason_and_enter_does_nothing() {
         switch_user: Some(OffReason::RemoteSession),
         lock: Some(OffReason::TurnedOff),
         sign_out: Some(OffReason::TurnedOff),
+        control_panel: None,
     };
     let mut start = with_account(AccountView {
         sessions,

@@ -14,13 +14,16 @@ mod context_menu;
 mod controls;
 #[cfg(test)]
 mod copy_budget_tests;
+mod drag_cue;
 mod edit_marks;
 mod folder_panel;
 mod footer_line;
+mod group;
 mod header;
 mod home;
 mod icon;
 mod indicator;
+mod label;
 mod lifted;
 mod menu;
 mod menu_fit;
@@ -43,6 +46,7 @@ mod toolbar;
 use super::geometry::StartGeometry;
 use super::layers::{MENU_KEY, PAGE_KEYS};
 use super::layers_arrange::{CONTEXT_KEY, FIELD_KEY, FLIGHT_KEY, OVERLAY_KEY, REFLOW_KEYS};
+use super::layers_cue::{CUE_KEY, TRACE_KEYS};
 use super::{Start, Target};
 use crate::config::StartItem;
 use crate::render::theme::Palette;
@@ -51,6 +55,8 @@ use crate::render::{
 };
 
 pub(super) use context_menu::CONTEXT_MARGIN;
+pub(super) use edit_marks::on_badge;
+pub(super) use group::requested_slots;
 pub use lifted::LIFT_MARGIN;
 pub(super) use menu::MENU_MARGIN;
 pub(super) use menu_fit::MenuFit;
@@ -111,6 +117,10 @@ impl LayerPainter for StartPainter<'_> {
             start.draw_picker(context, self.palette)
         } else if key == FLIGHT_KEY {
             start.draw_flight(context, self.palette)
+        } else if key == CUE_KEY {
+            start.draw_cue_chip(context, self.palette)
+        } else if TRACE_KEYS.iter().flatten().any(|trace| *trace == key) {
+            start.draw_trace(context, self.palette)
         } else if let Some(slot) = REFLOW_KEYS.iter().position(|reflow| *reflow == key) {
             start.draw_reflow_tile(context, self.palette, slot)
         } else {
@@ -166,13 +176,9 @@ impl Start {
             let buttons = self.empty_page_buttons(body);
             self.hits.extend(buttons);
         }
-        // A label answers no pointer: it is no tile.
-        let items = self.current_items();
-        let places: Vec<(usize, LogicalRect)> = self
-            .item_places()
-            .into_iter()
-            .filter(|(index, _)| !matches!(items.get(*index), Some(StartItem::Label(_))))
-            .collect();
+        // Out of edit mode a label answers only its menu: it is no tile.
+        let editing = self.arrange.editing;
+        let places: Vec<(usize, LogicalRect)> = self.item_places();
         for (index, bounds) in &places {
             if bounds.top >= body.bottom {
                 continue;
@@ -181,7 +187,11 @@ impl Start {
                 bottom: bounds.bottom.min(body.bottom),
                 ..*bounds
             };
-            self.hits.push((visible, Target::Tile(*index)));
+            let target = match self.current_items().get(*index) {
+                Some(StartItem::Label(_)) if !editing => Target::Label(*index),
+                _ => Target::Tile(*index),
+            };
+            self.hits.push((visible, target));
         }
         if self.arrange.editing && self.arrange.drag.is_none() {
             self.record_edit_mark_hits(&places, body);

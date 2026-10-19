@@ -36,12 +36,14 @@ pub enum OffReason {
     PowerButtonSleeps,
 }
 
-/// The session actions a policy or the session itself turns off.
+/// The session actions a policy or the session itself turns off, and
+/// Control Panel, which a policy can hide.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SessionRows {
     pub switch_user: Option<OffReason>,
     pub lock: Option<OffReason>,
     pub sign_out: Option<OffReason>,
+    pub control_panel: Option<OffReason>,
 }
 
 /// What the power menu offers besides Restart and Shut down.

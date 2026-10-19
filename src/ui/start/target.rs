@@ -5,7 +5,10 @@
 /// What can be hovered, pressed or focused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Target {
+    /// A tile, a group, or in edit mode a label, by its index on the page.
     Tile(usize),
+    /// A label out of edit mode: no hover, no press, no focus; only its menu.
+    Label(usize),
     Chip(usize),
     /// The band's "+N" chip, which opens the chips with no room as a menu.
     ChipMore,
@@ -51,6 +54,8 @@ pub(super) enum Target {
     ContextPlate,
     /// The footer line's chip: Undo, or Redo after an undo.
     FooterChip,
+    /// The footer's "Make a group" while tiles are picked.
+    MakeGroup,
     /// Retry, after a save failed.
     RetrySave,
     /// The empty page's two buttons.

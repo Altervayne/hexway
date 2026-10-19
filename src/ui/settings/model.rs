@@ -191,6 +191,8 @@ pub struct SettingsModel {
     pub taskbar: super::taskbar_page::TaskbarFacts,
     /// The person as Start's footer shows them.
     pub account: crate::ui::AccountView,
+    /// The shells Terminal can open on this PC, and the one chosen.
+    pub terminal: super::TerminalModel,
 }
 
 /// An export before its Save dialog: each part with whether the file takes

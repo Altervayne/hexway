@@ -1,8 +1,9 @@
-//! A tile out of its slot: lifted into the drag window (elev-2, with accent
-//! ticks, or the console's brackets; over a merge target drawn natively at
-//! half size, icon only, so the target's ring and preview stay in sight),
-//! flying home after a cancel, or sliding to a new place in a reflow. The
-//! drag window's opacity says outside or merging; the drawing is the same.
+//! An item out of its slot: lifted into the drag window (elev-2, with accent
+//! ticks, or the console's brackets; over a merge target, once the pointer
+//! settles, drawn natively at half size, icon only, so the target's trace
+//! and preview stay in sight; the cue's chip drawn again above it), flying
+//! home after a cancel, or sliding to a new place in a reflow. The drag
+//! window's opacity says outside or merging; the drawing is the same.
 
 // -- Crate Imports --
 use crate::config::{BarStyle, StartItem};
@@ -29,11 +30,8 @@ impl Start {
         let (Some(item), Some(drag)) = (self.lifted_item(), self.arrange.drag.as_ref()) else {
             return Ok(());
         };
-        let size = match item {
-            StartItem::Tile(_) => drag.size,
-            _ => item.size(),
-        };
-        let (width, height) = box_size(size);
+        let size = drag.size;
+        let (width, height) = box_size(drag.footprint);
         let half = rendition == Rendition::Merging;
         let (width, height) = if half {
             (width / 2.0, height / 2.0)
@@ -46,7 +44,10 @@ impl Start {
             right: origin.x + width,
             bottom: origin.y + height,
         };
-        let shape = self.tile_shape(bounds, size);
+        let shape = match item {
+            StartItem::Label(_) => self.label_box(bounds),
+            _ => self.tile_shape(bounds, size),
+        };
         context.draw_shadow(
             &[shape],
             Shadow {
@@ -65,33 +66,34 @@ impl Start {
         )?;
         if half {
             context.fill_shape(&shape, Fill::Solid(palette.plate_rest))?;
-            let side = merging_icon_side(size);
+            let side = merging_icon_side(drag.footprint);
             let icon = LogicalRect {
                 left: (bounds.left + (width - side) / 2.0).round(),
                 top: (bounds.top + (height - side) / 2.0).round(),
                 right: (bounds.left + (width - side) / 2.0).round() + side,
                 bottom: (bounds.top + (height - side) / 2.0).round() + side,
             };
-            return match &item {
-                StartItem::Tile(tile) => self.draw_icon(
-                    context,
-                    palette,
-                    tile_glyph(tile),
-                    icon,
-                    1.0,
-                    tile_icon(tile).as_ref(),
-                ),
-                StartItem::Folder { .. } | StartItem::Label(_) => {
-                    self.draw_icon(context, palette, TileGlyph::Letter('#'), icon, 1.0, None)
+            match &item {
+                StartItem::Tile(tile) => {
+                    self.draw_icon(context, palette, tile_glyph(tile), icon, 1.0, tile_icon(tile).as_ref())?;
                 }
+                StartItem::Folder { .. } | StartItem::Label(_) => {
+                    self.draw_icon(context, palette, TileGlyph::Letter('#'), icon, 1.0, None)?;
+                }
+            }
+        } else {
+            let shown = match item {
+                StartItem::Tile(tile) => StartItem::Tile(crate::config::StartTile { size, ..tile }),
+                folder => folder,
             };
+            self.draw_item(context, palette, &shown, bounds, Target::Grid)?;
+            self.draw_lift_marks(context, palette, bounds)?;
         }
-        let shown = match item {
-            StartItem::Tile(tile) => StartItem::Tile(crate::config::StartTile { size, ..tile }),
-            folder => folder,
-        };
-        self.draw_item(context, palette, &shown, bounds, Target::Grid)?;
-        self.draw_lift_marks(context, palette, bounds)
+        // The cue's chip shows above the lifted tile, where the two meet.
+        match self.lifted() {
+            Some(lifted) => self.draw_lifted_cue(context, palette, origin, lifted.rect),
+            None => Ok(()),
+        }
     }
 
     /// The accent ticks at the top-left and bottom-right of a lifted tile, or

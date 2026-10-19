@@ -39,6 +39,8 @@ pub(in crate::ui) enum Control {
     Confirm(TextKey),
     /// The languages, Windows' first: one per line.
     Languages,
+    /// The shells this PC has, one per line, then a quick command.
+    Shells,
     /// One of these, one per line.
     Radio(&'static [TextKey]),
     /// The connected screens, each with its bar, and Identify.

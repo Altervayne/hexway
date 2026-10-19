@@ -2,7 +2,8 @@
 //! launcher worker, which decides as it runs, and what comes back said on the
 //! run chip: a launch that failed, Windows PowerShell standing in for a shell
 //! this PC lacks, Control Panel turned off by a policy. Declining Windows'
-//! administrator prompt is a choice, and says nothing.
+//! administrator prompt is a choice, and says nothing. The settings'
+//! Terminal card lists the shells the apps worker last found.
 
 // -- Crate Imports --
 use super::AppState;
@@ -11,9 +12,9 @@ use super::run_words::{command_failed, launch_failed};
 use crate::app::terminal::{ShellProgram, StoodIn};
 use crate::config::{TerminalChoice, TileTarget};
 use crate::locale::{TemplateKey, TextKey};
-use crate::platform::{LaunchOutcome, WINDOWS_TERMINAL_APPS};
+use crate::platform::{DetectedShells, LaunchOutcome, WINDOWS_TERMINAL_APPS};
 use crate::ui::copy::{Phrase, builtin_name};
-use crate::ui::{QuickAction, StartRun};
+use crate::ui::{QuickAction, ShellLine, StartRun, TerminalModel};
 
 /// The code a cancelled administrator prompt fails with.
 const CANCELLED: u32 = 1223;
@@ -21,6 +22,53 @@ const CANCELLED: u32 = 1223;
 const STOOD_IN: TemplateKey<1> = TemplateKey::new("run.terminal_stood_in", ["shell"]);
 const COMMAND_STOOD_IN: TemplateKey<1> = TemplateKey::new("run.terminal_command_stood_in", ["command"]);
 const TURNED_OFF: TextKey = TextKey::new("run.turned_off");
+
+/// The Terminal card's lines and the one chosen: the shells this PC has, in
+/// the order Windows lists them (Windows PowerShell always, being part of
+/// Windows), the one chosen kept when this PC lacks it, marked gone only
+/// once the shells are known (`shells` is `None` until the apps worker's
+/// first snapshot).
+fn shell_lines(
+    shells: Option<&DetectedShells>,
+    terminal_app: bool,
+    choice: &TerminalChoice,
+    name: &dyn Fn(ShellProgram) -> String,
+) -> (Vec<ShellLine>, Option<usize>) {
+    let known = shells.is_some();
+    let shells = shells.cloned().unwrap_or_default();
+    let found = [
+        (TerminalChoice::WindowsTerminal, ShellProgram::WindowsTerminal, shells.terminal_alias.is_some() || terminal_app),
+        (TerminalChoice::PowerShell, ShellProgram::PowerShell, shells.powershell.is_some()),
+        (TerminalChoice::WindowsPowerShell, ShellProgram::WindowsPowerShell, true),
+        (TerminalChoice::CommandPrompt, ShellProgram::CommandPrompt, shells.command_prompt.is_some() && !shells.command_prompt_off),
+        (TerminalChoice::GitBash, ShellProgram::GitBash, shells.git_bash.is_some()),
+        (TerminalChoice::Wsl, ShellProgram::Wsl, !shells.wsl.is_empty()),
+    ];
+    let line = |choice: &TerminalChoice, shell: ShellProgram, gone: bool| ShellLine {
+        choice: choice.clone(),
+        name: name(shell),
+        gone,
+    };
+    let mut lines: Vec<ShellLine> = found
+        .iter()
+        .filter(|(_, _, present)| *present)
+        .map(|(choice, shell, _)| line(choice, *shell, false))
+        .collect();
+    let wanted = match choice {
+        TerminalChoice::Automatic if found[0].2 => Some(TerminalChoice::WindowsTerminal),
+        TerminalChoice::Automatic => Some(TerminalChoice::WindowsPowerShell),
+        TerminalChoice::Command(_) => None,
+        choice => Some(choice.clone()),
+    };
+    let mut chosen = wanted.as_ref().and_then(|wanted| lines.iter().position(|line| line.choice == *wanted));
+    if let (Some(wanted), None) = (&wanted, chosen) {
+        if let Some((choice, shell, _)) = found.iter().find(|(choice, _, _)| choice == wanted) {
+            lines.push(line(choice, *shell, known));
+            chosen = Some(lines.len() - 1);
+        }
+    }
+    (lines, chosen)
+}
 
 /// A shell as Windows names it.
 fn shell_name(shell: ShellProgram) -> TextKey {
@@ -86,6 +134,25 @@ impl AppState {
         }
     }
 
+    /// The Terminal card: the shells the apps worker last found, and the
+    /// quick command chosen as the terminal.
+    pub(super) fn terminal_model(&self) -> TerminalModel {
+        let catalog = self.catalog();
+        let terminal_app = self
+            .apps
+            .list()
+            .iter()
+            .any(|app| WINDOWS_TERMINAL_APPS.iter().any(|known| app.parsing_name.eq_ignore_ascii_case(known)));
+        let choice = &self.settings.effective.start_terminal;
+        let name = |shell: ShellProgram| catalog.text(shell_name(shell)).to_owned();
+        let (lines, chosen) = shell_lines(self.apps.shells.as_ref(), terminal_app, choice, &name);
+        let custom = match choice {
+            TerminalChoice::Command(id) => Some((format!("command.{id}"), self.terminal_command_name())),
+            _ => None,
+        };
+        TerminalModel { lines, chosen, custom }
+    }
+
     /// Open Control Panel, unless a policy turns it off.
     pub(super) fn open_control_panel(&mut self) {
         self.send_builtin("control_panel", BuiltinLaunch::ControlPanel);
@@ -127,5 +194,26 @@ impl AppState {
                 self.say_on_chip(name, command_failed(label, launch_failed(label, code)));
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::shell_lines;
+    use crate::config::TerminalChoice;
+    use crate::platform::DetectedShells;
+
+    #[test]
+    fn a_chosen_shell_is_marked_gone_only_once_the_shells_are_known() {
+        let name = |shell| format!("{shell:?}");
+        let (lines, chosen) = shell_lines(None, false, &TerminalChoice::GitBash, &name);
+        let line = &lines[chosen.expect("the choice is listed")];
+        assert_eq!((&line.choice, line.gone), (&TerminalChoice::GitBash, false), "not known yet: never gone");
+        let known = DetectedShells::default();
+        let (lines, chosen) = shell_lines(Some(&known), false, &TerminalChoice::GitBash, &name);
+        assert!(lines[chosen.expect("kept")].gone, "known and missing: gone");
+        let found = DetectedShells { git_bash: Some("bash.exe".to_owned()), ..DetectedShells::default() };
+        let (lines, chosen) = shell_lines(Some(&found), false, &TerminalChoice::GitBash, &name);
+        assert!(!lines[chosen.expect("listed")].gone);
     }
 }

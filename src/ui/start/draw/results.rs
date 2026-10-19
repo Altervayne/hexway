@@ -218,7 +218,8 @@ impl Start {
             bottom: middle + 12.0,
         };
         let image = entry.icon.as_ref();
-        self.draw_icon(context, palette, entry.glyph, icon, 1.0, image)?;
+        let alpha = if entry.off { 0.4 } else { 1.0 };
+        self.draw_icon(context, palette, entry.glyph, icon, alpha, image)?;
         let edge = row.right - SIDE_INSET;
         let hint_left = if selected {
             let enter = self.text(KEY_ENTER);
@@ -281,19 +282,14 @@ fn draw_matched(
         (&entry.title[end..], TextStyle::Body),
     ];
     let mut left = bounds.left;
+    let ink = if entry.off { palette.text_disabled } else { palette.text_primary };
     for (text, style) in parts {
         if text.is_empty() {
             continue;
         }
         let width = context.measure_text(text, style).width;
         let part = LogicalRect { left, ..bounds };
-        context.draw_text(
-            text,
-            style,
-            part,
-            palette.text_primary,
-            TextAlignment::Leading,
-        )?;
+        context.draw_text(text, style, part, ink, TextAlignment::Leading)?;
         left += width;
     }
     Ok(())

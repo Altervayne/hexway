@@ -119,3 +119,41 @@ fn a_rename_field_undoes_its_own_typing_and_asks_for_the_clipboard() {
     let copied = start.on_key(chord(StartKey::Copy, true, false));
     assert_eq!(copied.action, StartAction::CopyText("Fl".to_owned()));
 }
+
+/// A right-click at `at`: the press and the release.
+fn right_click(start: &mut super::Start, at: LogicalPoint) {
+    let modifiers = StartModifiers::default();
+    let now = Instant::now();
+    start.on_pointer_at(StartPointerEvent::Pressed { position: at, button: StartButton::Secondary, modifiers, touch: false }, now);
+    start.on_pointer_at(StartPointerEvent::Released { position: at, button: StartButton::Secondary, modifiers }, now);
+}
+
+#[test]
+fn a_right_click_on_the_query_or_the_name_field_opens_its_menu_there_and_keeps_the_selection() {
+    let row = LogicalRect {
+        left: 48.0,
+        top: 0.0,
+        right: 400.0,
+        bottom: 56.0,
+    };
+    let at = LogicalPoint { x: 120.0, y: 20.0 };
+    let mut start = opened(Vec::new());
+    typed(&mut start, "hexway bar");
+    start.on_key(chord(StartKey::Left, true, true));
+    start.hits.push((row, Target::Query));
+    right_click(&mut start, at);
+    let menu = start.arrange.menu.as_ref().expect("the query's menu opens");
+    assert!(menu.field.is_some());
+    assert_eq!(menu.anchor, at, "at the pointer");
+    assert_eq!(start.query.selected_text(), "bar", "the selection is kept");
+
+    let mut naming = opened(Vec::new());
+    naming.begin_account_name(true);
+    typed(&mut naming, "Flo");
+    naming.on_key(chord(StartKey::Left, false, true));
+    naming.hits.push((row, Target::NameField));
+    right_click(&mut naming, at);
+    assert!(naming.arrange.menu.as_ref().is_some_and(|menu| menu.field.is_some()), "the name field's menu opens");
+    let field = naming.arrange.name.as_ref().expect("the field stays open");
+    assert_eq!(field.text.selected_text(), "o");
+}

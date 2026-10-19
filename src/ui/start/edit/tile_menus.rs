@@ -1,7 +1,8 @@
 //! A tile's menus: on the page (a running app's windows and "New window"
-//! first, then open it, its sizes, rename, put the picked tiles in a folder,
-//! take a group apart, unpin it) and in an open folder (open it, take it out, rename, unpin). A `config.ini` launcher's Unpin is a locked row that says
-//! where it is set; a folder's asks first.
+//! first, then open it, its sizes (a group's freeform), rename, put the
+//! picked tiles in a group, take a group apart, unpin it) and in an open
+//! group (open it, take it out, rename, unpin). A `config.ini` launcher's
+//! Unpin is a locked row that says where it is set; a group's asks first.
 
 // -- Crate Imports --
 use super::super::start_menu_copy::{
@@ -42,6 +43,9 @@ impl Start {
         } else {
             open_row.separated()
         });
+        if folder {
+            rows.extend(self.freeform_size_rows(item.footprint(), &address, true));
+        }
         for (position, size) in [
             TileSize::Small,
             TileSize::Medium,
@@ -49,18 +53,14 @@ impl Start {
             TileSize::Large,
         ]
         .into_iter()
-        .filter(|size| !(folder && *size == TileSize::Small))
+        .filter(|_| !folder)
         .enumerate()
         {
             let edit = LayoutEdit::Resize {
                 item: address.clone(),
                 size: size.footprint(),
             };
-            let mut row = MenuRow::new(self.text(size_label(size)), None, MenuAction::Edit(edit));
-            row.checked = item.footprint() == size.footprint();
-            if row.checked {
-                row.action = None;
-            }
+            let row = MenuRow::choice(self.text(size_label(size)), MenuAction::Edit(edit), item.footprint() == size.footprint());
             rows.push(if position == 0 { row.separated() } else { row });
         }
         let locked = matches!(item, StartItem::Tile(tile) if tile.locked);
@@ -97,7 +97,7 @@ impl Start {
             let edit = LayoutEdit::FolderFromSelection { items: picked };
             rows.push(MenuRow::new(
                 self.text(PICKED_INTO_FOLDER),
-                Some(&glyph_edit::FOLDER),
+                Some(&glyph_edit::GROUP),
                 MenuAction::Edit(edit),
             ));
         }
@@ -105,7 +105,7 @@ impl Start {
             // Nothing is lost taking a group apart, so it asks nothing; Undo
             // puts it back.
             let edit = LayoutEdit::Ungroup { item: address.clone() };
-            rows.push(MenuRow::new(self.text(UNGROUP), Some(&glyph_edit::FOLDER), MenuAction::Edit(edit)));
+            rows.push(MenuRow::new(self.text(UNGROUP), None, MenuAction::Edit(edit)));
         }
         rows.push(self.unpin_row(item, address));
         rows.push(self.edit_mode_row().separated());
@@ -169,6 +169,12 @@ impl Start {
                     )
                 }
             }
+            // An empty group loses nothing: it goes at once, Undo still there.
+            StartItem::Folder { tiles, .. } if tiles.is_empty() => MenuRow::new(
+                self.text(UNPIN_FOLDER),
+                Some(&glyph_edit::CLOSE),
+                MenuAction::Edit(LayoutEdit::Remove { item: address }),
+            ),
             StartItem::Folder { tiles, .. } => MenuRow::new(
                 self.text(UNPIN_FOLDER),
                 Some(&glyph_edit::CLOSE),

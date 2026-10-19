@@ -9,12 +9,14 @@
 use std::time::Instant;
 
 // -- Crate Imports --
-use super::aim::is_folder;
-use super::{DragEffect, DragFrame, DragSession, DragSource, DragTarget, DwellZone, SPRING_OPEN};
-use crate::config::{Anchor, ItemAddress, TileSize};
+use super::aim::{distance, is_folder};
+use super::{
+    DragEffect, DragFrame, DragSession, DragSource, DragTarget, DwellZone, SPRING_OPEN, STILL_DISTANCE,
+};
+use crate::config::{Anchor, Footprint, ItemAddress, TileSize};
 use crate::config::kept_inside;
 use crate::render::{LogicalPoint, LogicalRect};
-use crate::ui::start::flow::PITCH;
+use crate::ui::start::tiles::plate_size;
 
 /// What a release does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -38,22 +40,25 @@ pub(in crate::ui::start) enum DragDrop {
     },
     /// Onto the middle of the tile at this page index.
     Merge(usize),
-    Resize(TileSize),
+    Resize(Footprint),
 }
 
 impl DragSession {
-    /// Lift `item`, whose box is `origin`, held at `point`.
+    /// Lift `item`, whose box is `origin`, held at `point` at `now`.
     pub(in crate::ui::start) fn begin(
         source: DragSource,
         item: ItemAddress,
-        is_folder: bool,
+        never_merges: bool,
         size: TileSize,
         origin: LogicalRect,
-        point: LogicalPoint,
+        (point, now): (LogicalPoint, Instant),
     ) -> DragSession {
         DragSession {
             source,
-            is_folder,
+            never_merges,
+            freeform: None,
+            settle: (point, now),
+            settled: false,
             item,
             size,
             footprint: size.cells(),
@@ -82,9 +87,23 @@ impl DragSession {
         now: Instant,
     ) -> Vec<DragEffect> {
         self.pointer = point;
+        if distance(point, self.settle.0) > STILL_DISTANCE {
+            self.settle = (point, now);
+            self.settled = false;
+        }
+        self.settle_by(now);
         if self.source == DragSource::Resize {
-            self.size = self.resized(point);
-            self.footprint = self.size.cells();
+            let cell = frame.cells.get(self.item.index).map(|cell| (cell.column, cell.row));
+            match self.freeform {
+                Some(bounds) => {
+                    self.footprint = self.resized_cells(point, bounds, cell.unwrap_or((0, 0)));
+                    self.size = plate_size(self.footprint, None);
+                }
+                None => {
+                    self.size = self.resized(point);
+                    self.footprint = self.size.cells();
+                }
+            }
             // Grown, it pushes from its own anchor, shifted inward at the edge.
             let anchor = frame.cells.get(self.item.index).map(|cell| {
                 kept_inside((cell.column, cell.row), self.footprint)
@@ -148,6 +167,7 @@ impl DragSession {
         now: Instant,
     ) -> Vec<DragEffect> {
         let mut effects = Vec::new();
+        self.settle_by(now);
         if let Some(dwell) = self.dwell {
             if now >= dwell.started + dwell.length {
                 self.dwell = None;
@@ -188,11 +208,12 @@ impl DragSession {
         effects
     }
 
-    /// The next moment something may come due.
+    /// The next moment something may come due: a dwell, a folder springing
+    /// open, the pointer settling over a merge target.
     pub(in crate::ui::start) fn next_deadline(&self) -> Option<Instant> {
         let dwell = self.dwell.map(|dwell| dwell.started + dwell.length);
         let spring = self.spring_at.map(|(at, _)| at);
-        [dwell, spring].into_iter().flatten().min()
+        [dwell, spring, self.settle_deadline()].into_iter().flatten().min()
     }
 
     /// The release at `point`: what it does.
@@ -203,10 +224,12 @@ impl DragSession {
         now: Instant,
     ) -> DragDrop {
         self.update(frame, point, now);
+        self.merge_due_by(now);
         if self.source == DragSource::Resize {
+            let (columns, rows) = self.footprint;
             return match &self.plan {
                 Some(plan) if !plan.fits() => DragDrop::Refused,
-                _ => DragDrop::Resize(self.size),
+                _ => DragDrop::Resize(Footprint::new(columns, rows)),
             };
         }
         if matches!(self.target, DragTarget::Outside | DragTarget::OffGrid) {
@@ -250,23 +273,6 @@ impl DragSession {
         DragDrop::Place {
             page: frame.page,
             cell: plan.anchor,
-        }
-    }
-
-    /// The size the pointer asks for, dragging a size handle: the cells under
-    /// it, rounded, read as the nearest size.
-    fn resized(&self, point: LogicalPoint) -> TileSize {
-        let cells = |offset: f32| ((offset + 4.0) / PITCH).round().clamp(1.0, 4.0);
-        let columns = cells(point.x - self.origin.left);
-        let rows = cells(point.y - self.origin.top);
-        if rows >= 3.0 {
-            TileSize::Large
-        } else if columns >= 3.0 {
-            TileSize::Wide
-        } else if columns >= 2.0 || rows >= 2.0 {
-            TileSize::Medium
-        } else {
-            TileSize::Small
         }
     }
 

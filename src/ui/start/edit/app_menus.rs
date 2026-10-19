@@ -1,5 +1,5 @@
-//! The menus that are not a tile's: the grid's (edit mode, a new page), an
-//! app's (pin or unpin it, open its file's folder, run it as administrator),
+//! The menus that are not a tile's: the grid's (edit mode, a new page, and
+//! in edit mode a new group or label on the cell right-clicked), an app's (pin or unpin it, open its file's folder, run it as administrator),
 //! for an All apps row or an app in the results, and the toolbar's "..."
 //! (delete the page, reset the layout, each asking first).
 
@@ -11,13 +11,18 @@ use super::super::start_menu_copy::{
     RESET_LAYOUT, RESET_LAYOUT_QUESTION, RUN_AS_ADMINISTRATOR, SET_IN_START_SECTION,
     UNPIN_FROM_START, VERB_DELETE, VERB_RESET,
 };
+use super::super::flow::PITCH;
+use super::super::geometry::StartGeometry;
 use super::super::{Start, StartRun};
 use super::menus::{MenuAction, MenuRow};
-use crate::config::{ItemAddress, LayoutEdit, StartItem};
+use crate::config::{GRID_COLUMNS, GRID_ROWS, ItemAddress, LayoutEdit, StartItem};
+use crate::render::LogicalPoint;
 use crate::ui::glyphs::{glyph_edit, glyph_set};
 
 impl Start {
-    pub(in crate::ui::start) fn grid_rows(&self) -> Vec<MenuRow> {
+    /// The grid's menu at `anchor`: in edit mode a new group or label lands
+    /// on the cell right-clicked.
+    pub(in crate::ui::start) fn grid_rows(&self, anchor: LogicalPoint) -> Vec<MenuRow> {
         let mut rows = vec![
             self.edit_mode_row(),
             MenuRow::new(
@@ -26,6 +31,15 @@ impl Start {
                 MenuAction::Edit(LayoutEdit::AddPage),
             ),
         ];
+        if self.arrange.editing {
+            let body = StartGeometry::of(self.size).body;
+            let cell = |offset: f32, last: u32| ((offset / PITCH).floor().max(0.0) as u32).min(last - 1);
+            let at = (
+                cell(anchor.x - body.left, GRID_COLUMNS),
+                cell(anchor.y - body.top, GRID_ROWS),
+            );
+            rows.extend(self.make_rows(self.page, Some(at)));
+        }
         rows.extend(self.creation_rows(Some(self.page)));
         rows
     }

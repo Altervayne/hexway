@@ -107,19 +107,46 @@ impl Start {
 
     /// The current page's drawn tiles and groups, by index, in reading order:
     /// row by row, wherever their records list them. Only these take the
-    /// focus; a label never does.
+    /// focus; a label does only in edit mode, to be moved, sized or retexted.
     pub(super) fn drawn_tiles(&self) -> Vec<usize> {
         let Some(page) = self.layout.pages.get(self.page) else {
             return Vec::new();
         };
         let body = StartGeometry::of(self.size).body;
         let placed = placements(page);
+        let editing = self.arrange.editing;
         let mut drawn: Vec<usize> = (0..placed.len())
             .filter(|index| is_shown(placed[*index], body))
-            .filter(|index| !matches!(page.items.get(*index), Some(StartItem::Label(_))))
+            .filter(|index| editing || !matches!(page.items.get(*index), Some(StartItem::Label(_))))
             .collect();
         drawn.sort_by_key(|index| (placed[*index].row, placed[*index].column));
         drawn
+    }
+
+    /// Out of edit mode a label takes no focus: a focused one hands it to the
+    /// nearest tile drawn, or to nothing.
+    pub(super) fn focus_off_label(&mut self) {
+        let Some(Target::Tile(index)) = self.focus else {
+            return;
+        };
+        if !matches!(self.current_items().get(index), Some(StartItem::Label(_))) {
+            return;
+        }
+        let cells = self.current_cells();
+        let centre = |at: usize| {
+            cells.get(at).map_or((0, 0), |cell| {
+                (i64::from(cell.column * 2 + cell.columns), i64::from(cell.row * 2 + cell.rows))
+            })
+        };
+        let (column, row) = centre(index);
+        let nearest = self
+            .drawn_tiles()
+            .into_iter()
+            .min_by_key(|at| {
+                let (other_column, other_row) = centre(*at);
+                (other_column - column).pow(2) + (other_row - row).pow(2)
+            });
+        self.focus = nearest.map(Target::Tile);
     }
 
     fn focus_tile(&mut self, index: Option<usize>) -> StartOutcome {

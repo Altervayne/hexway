@@ -1,7 +1,8 @@
 //! What a click on an arranging control does: the header's pencil and its
 //! All apps button, All apps' own controls and rows, a tile's remove button,
 //! edit mode's toolbar, the open folder's tiles, name and dimmed page, a
-//! context menu's rows, the footer line's Undo, and the empty page's buttons.
+//! context menu's rows, the footer line's Undo, and the empty page's buttons;
+//! and Ctrl+click picking a tile.
 
 // -- Std Imports --
 use std::time::Instant;
@@ -68,6 +69,18 @@ impl Start {
                     StartAction::Undo
                 })
             }
+            Target::MakeGroup => {
+                let picked: Vec<_> = self
+                    .arrange
+                    .selection
+                    .iter()
+                    .filter_map(|picked| self.address_of(*picked, None))
+                    .collect();
+                if picked.len() < 2 {
+                    return StartOutcome::unchanged();
+                }
+                StartOutcome::action(StartAction::Edit(LayoutEdit::FolderFromSelection { items: picked }))
+            }
             Target::RetrySave => {
                 self.arrange.save_failed = false;
                 StartOutcome::action(StartAction::RetrySave)
@@ -117,5 +130,29 @@ impl Start {
             Target::ContextRow(row) => self.activate_menu_row(row, began),
             _ => StartOutcome::unchanged(),
         }
+    }
+
+    /// Ctrl+click in edit mode: pick a tile, or put it back. Only tiles are
+    /// picked: picks become a group.
+    pub(in crate::ui::start) fn toggle_pick(&mut self, target: Target) -> StartOutcome {
+        let Target::Tile(index) = target else {
+            return StartOutcome::unchanged();
+        };
+        if !matches!(self.current_items().get(index), Some(StartItem::Tile(_))) {
+            return StartOutcome::unchanged();
+        }
+        match self
+            .arrange
+            .selection
+            .iter()
+            .position(|picked| *picked == index)
+        {
+            Some(at) => {
+                self.arrange.selection.remove(at);
+            }
+            None => self.arrange.selection.push(index),
+        }
+        self.motion.page_changed_in_place();
+        StartOutcome::redraw(true)
     }
 }
