@@ -29,6 +29,8 @@ mod form_field_draw;
 mod form_input;
 mod form_sections;
 mod menu_action;
+mod name_field;
+mod name_input;
 mod placement_outlines;
 mod preview_mode;
 mod rows;

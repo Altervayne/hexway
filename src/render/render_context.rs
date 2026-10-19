@@ -78,6 +78,16 @@ impl RenderContext<'_> {
             .measure_text(text, style)
     }
 
+    /// The x of each caret stop of `text` in `style`, from before its first
+    /// character to after its last, measured from its start. A failure
+    /// measures every stop at the start.
+    pub fn caret_stops(&self, text: &str, style: TextStyle) -> Vec<f32> {
+        self.device
+            .text_core()
+            .measure_context()
+            .caret_stops(text, style)
+    }
+
     /// Draw `text` in `style`, aligned within `bounds` (bar-local DIPs) and
     /// centred on its height, filled with `color`. Text too long for the bounds
     /// ends in an ellipsis.

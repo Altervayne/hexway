@@ -6,8 +6,8 @@
 //! edits run on both distribute their items through it, so they agree.
 
 // -- Crate Imports --
-use super::flow::CellPlacement;
-use super::grid::{Occupancy, Wanted, resolve_page};
+use super::flow::{CellPlacement, GRID_COLUMNS, GRID_ROWS};
+use super::grid::{Occupancy, Wanted, at, resolve_page};
 
 /// Where every item of every page shows.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -57,18 +57,27 @@ pub fn resolve_pages(pages: &[Vec<Wanted>]) -> LayoutCells {
             if placed[page][index].is_some() {
                 continue;
             }
-            let footprint = pages[page][index].size.cells();
+            let footprint = held_on_grid(pages[page][index].footprint.cells());
             let mut target = page + 1;
-            // An empty page holds any footprint, so this ends.
+            // An empty page holds any footprint held on the grid, so a page
+            // just added always takes it; the origin of that page is the
+            // answer for nothing that reaches here, and keeps the loop bound.
             let cell = loop {
-                if target >= occupancy.len() {
+                let added = target >= occupancy.len();
+                if added {
                     occupancy.push(Occupancy::new());
                 }
-                if let Some(cell) = occupancy[target].first(footprint) {
-                    occupancy[target].take(cell);
-                    break cell;
+                match occupancy[target].first(footprint) {
+                    Some(cell) => {
+                        occupancy[target].take(cell);
+                        break cell;
+                    }
+                    None if added => {
+                        debug_assert!(false, "an empty page refused a footprint held on the grid");
+                        break at((0, 0), footprint);
+                    }
+                    None => target += 1,
                 }
-                target += 1;
             };
             placed[page][index] = Some((target, cell));
             spilled.push((page, index));
@@ -83,6 +92,12 @@ pub fn resolve_pages(pages: &[Vec<Wanted>]) -> LayoutCells {
         moved,
         spilled,
     }
+}
+
+/// A footprint cut to the grid: one wider or taller than a page is read as
+/// the whole width or height.
+fn held_on_grid((columns, rows): (u32, u32)) -> (u32, u32) {
+    (columns.clamp(1, GRID_COLUMNS), rows.clamp(1, GRID_ROWS))
 }
 
 /// `items`, page by page, sent to the page each shows on with its cell:
@@ -118,12 +133,13 @@ pub fn distribute<Item>(
 #[cfg(test)]
 mod tests {
     use super::{distribute, resolve_pages};
+    use crate::config::start::footprint::Footprint;
     use crate::config::start::grid::{Wanted, inside};
     use crate::config::start::size::TileSize;
 
     fn large(column: u32, row: u32) -> Wanted {
         Wanted {
-            size: TileSize::Large,
+            footprint: TileSize::Large.footprint(),
             cell: Some((column, row)),
             yields: false,
         }
@@ -131,10 +147,31 @@ mod tests {
 
     fn medium(cell: Option<(u32, u32)>) -> Wanted {
         Wanted {
-            size: TileSize::Medium,
+            footprint: TileSize::Medium.footprint(),
             cell,
             yields: false,
         }
+    }
+
+    #[test]
+    fn a_footprint_past_the_grid_ends_on_a_page_of_its_own_never_in_a_loop() {
+        let huge = |columns, rows, cell| Wanted {
+            footprint: Footprint::new(columns, rows),
+            cell,
+            yields: false,
+        };
+        let pages = vec![vec![
+            medium(Some((0, 0))),
+            huge(12, 9, Some((0, 0))),
+            huge(u32::MAX, u32::MAX, None),
+            huge(0, 0, Some((3, 3))),
+        ]];
+        let cells = resolve_pages(&pages);
+        assert_eq!(cells.placed[0].len(), 4, "every item placed");
+        assert!(cells.placed.iter().flatten().all(|(_, cell)| inside(*cell)));
+        assert_eq!(cells.pages, 3, "each whole-page item on a page of its own");
+        let rows_nine = &cells.placed[0][1];
+        assert_eq!((rows_nine.1.columns, rows_nine.1.rows), (12, 8));
     }
 
     fn full_page() -> Vec<Wanted> {

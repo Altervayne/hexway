@@ -27,6 +27,7 @@ mod drag_page;
 mod draw;
 mod edit;
 mod events;
+mod field_input;
 mod flow;
 mod folder_panel;
 mod geometry;
@@ -118,6 +119,8 @@ pub struct Start {
     arrange: Arrange,
     // Results.
     query: TextEdit,
+    /// Where the query and the name field drew their text, for the pointer.
+    fields: field_input::FieldPointers,
     lines: Vec<ResultLine>,
     selected: Option<usize>,
     scroll: f32,
@@ -175,6 +178,7 @@ impl Start {
             focus: None,
             arrange: Arrange::default(),
             query: TextEdit::default(),
+            fields: field_input::FieldPointers::default(),
             lines: Vec::new(),
             selected: None,
             scroll: 0.0,
@@ -240,6 +244,7 @@ impl Start {
         self.motion.scale = scale;
         self.motion.caret_blink = caret_blink;
         self.double_click = double_click;
+        self.fields.pointer.set_double_click(double_click);
     }
 
     /// The next moment Start wants to be woken, if any.
@@ -281,5 +286,9 @@ mod arrange_tests;
 mod ask_tests;
 #[cfg(test)]
 mod confirm_tests;
+#[cfg(test)]
+mod field_input_tests;
+#[cfg(test)]
+mod page_delete_tests;
 #[cfg(test)]
 mod start_tests;

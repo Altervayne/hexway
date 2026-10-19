@@ -115,9 +115,15 @@ impl Start {
                 )
             }
         };
-        self.arrange.drag = Some(DragSession::begin(
-            source, address, is_folder, size, origin, position,
-        ));
+        let footprint = match press.target {
+            PressTarget::Tile(index) | PressTarget::Handle(index) => {
+                self.current_items().get(index).map(|item| item.footprint().cells())
+            }
+            PressTarget::FolderItem(_) => None,
+        };
+        let mut session = DragSession::begin(source, address, is_folder, size, origin, position);
+        session.footprint = footprint.unwrap_or(session.footprint);
+        self.arrange.drag = Some(session);
         self.arrange.menu = None;
         self.pressed = None;
         self.hover = None;
@@ -177,14 +183,17 @@ impl Start {
                     target: address(tile),
                     dragged: item,
                 }),
-                None => None,
+                Some(StartItem::Label(_)) | None => None,
             },
             DragDrop::Resize(size) => {
                 let unchanged = self
                     .current_items()
                     .get(item.index)
-                    .is_some_and(|found| found.size() == size);
-                (!unchanged).then_some(LayoutEdit::Resize { item, size })
+                    .is_some_and(|found| found.footprint() == size.footprint());
+                (!unchanged).then_some(LayoutEdit::Resize {
+                    item,
+                    size: size.footprint(),
+                })
             }
         };
         if self.page >= self.layout.pages.len() {

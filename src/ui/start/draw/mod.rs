@@ -44,6 +44,7 @@ use super::geometry::StartGeometry;
 use super::layers::{MENU_KEY, PAGE_KEYS};
 use super::layers_arrange::{CONTEXT_KEY, FIELD_KEY, FLIGHT_KEY, OVERLAY_KEY, REFLOW_KEYS};
 use super::{Start, Target};
+use crate::config::StartItem;
 use crate::render::theme::Palette;
 use crate::render::{
     Error as RenderError, LayerKey, LayerPainter, LayerScene, LogicalRect, RenderContext,
@@ -165,7 +166,13 @@ impl Start {
             let buttons = self.empty_page_buttons(body);
             self.hits.extend(buttons);
         }
-        let places = self.item_places();
+        // A label answers no pointer: it is no tile.
+        let items = self.current_items();
+        let places: Vec<(usize, LogicalRect)> = self
+            .item_places()
+            .into_iter()
+            .filter(|(index, _)| !matches!(items.get(*index), Some(StartItem::Label(_))))
+            .collect();
         for (index, bounds) in &places {
             if bounds.top >= body.bottom {
                 continue;

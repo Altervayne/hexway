@@ -105,8 +105,9 @@ impl Start {
             .map_or(&[], |page| page.cells.as_slice())
     }
 
-    /// The current page's drawn tiles, by index, in reading order: row by
-    /// row, wherever their records list them. Only these take the focus.
+    /// The current page's drawn tiles and groups, by index, in reading order:
+    /// row by row, wherever their records list them. Only these take the
+    /// focus; a label never does.
     pub(super) fn drawn_tiles(&self) -> Vec<usize> {
         let Some(page) = self.layout.pages.get(self.page) else {
             return Vec::new();
@@ -115,6 +116,7 @@ impl Start {
         let placed = placements(page);
         let mut drawn: Vec<usize> = (0..placed.len())
             .filter(|index| is_shown(placed[*index], body))
+            .filter(|index| !matches!(page.items.get(*index), Some(StartItem::Label(_))))
             .collect();
         drawn.sort_by_key(|index| (placed[*index].row, placed[*index].column));
         drawn

@@ -18,6 +18,7 @@ pub mod copy;
 #[cfg(test)]
 mod copy_budget_tests;
 pub mod editor;
+mod field_input;
 mod fields;
 mod focus;
 mod frame_draw;
@@ -80,19 +81,11 @@ use std::time::{Duration, Instant};
 use crate::config::BarStyle;
 use crate::locale::Catalog;
 use crate::render::{LogicalPoint, LogicalRect, LogicalSize, MotionScale};
-use crate::ui::controls::TextEdit;
+use crate::ui::controls::{FieldShown, TextEdit, TextPointer};
 use crate::ui::copy::Phrase;
 use crate::ui::start::Arming;
-use band_list::BandDrag;
-use capture::Capture;
-use fields::FieldEdit;
-use geometry::Regions;
-use history::{History, Step};
-use layout::ContentLayout;
-use rows::RowId;
-use search::SearchHit;
-use status::Status;
-use target::Target;
+use {band_list::BandDrag, capture::Capture, fields::FieldEdit, geometry::Regions, history::{History, Step}};
+use {layout::ContentLayout, rows::RowId, search::SearchHit, status::Status, target::Target};
 
 pub use {capture::{ChordKey, ChordKeyEvent}, colours::SeedDraft};
 pub use {geometry::{SETTINGS_MINIMUM_SIZE, SETTINGS_SIZE}, layers::SettingsPainter};
@@ -167,10 +160,13 @@ pub struct SettingsView {
     last_captured: Option<RowId>,
     /// Whether the focus shows: after a key moves it, not after a click.
     focus_visible: bool,
-    caret: Option<LogicalRect>,
+    /// The field being typed in as last drawn: its caret and its text's place.
+    caret: Option<FieldShown>,
     caret_generation: u64,
     caret_blink: Option<Duration>,
     motion_scale: MotionScale,
+    /// A press placing the caret or selecting in the field being typed in.
+    text_pointer: TextPointer,
 }
 
 impl SettingsView {
@@ -218,6 +214,7 @@ impl SettingsView {
             caret_generation: 0,
             caret_blink: None,
             motion_scale: MotionScale::Full,
+            text_pointer: TextPointer::default(),
         }
     }
 
@@ -257,10 +254,12 @@ impl SettingsView {
         changed
     }
 
-    /// How Hexway animates, and the caret's blink.
-    pub fn set_motion(&mut self, scale: MotionScale, caret_blink: Option<Duration>) {
+    /// How Hexway animates, the caret's blink, and Windows' double-click
+    /// time.
+    pub fn set_motion(&mut self, scale: MotionScale, caret_blink: Option<Duration>, double_click: Duration) {
         self.motion_scale = scale;
         self.caret_blink = caret_blink;
+        self.text_pointer.set_double_click(double_click);
     }
 
     /// Whether a shortcut is being recorded.
@@ -270,7 +269,7 @@ impl SettingsView {
 
     /// The caret of the field being typed in, in window DIPs.
     pub fn caret(&self) -> Option<LogicalRect> {
-        self.caret
+        self.caret.as_ref().map(|shown| shown.caret)
     }
 
     /// Where the caption's parts sit.

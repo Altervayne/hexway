@@ -8,8 +8,9 @@
 //! first edit to a page that only flowed writes every cell it shows.
 
 // -- Crate Imports --
-use super::diff_fields::{appearance_changes, child_orders, name_change, placement_changes};
-use super::tree::{FolderNode, Node, NodeId, TileNode, Tree};
+use super::diff_fields::{child_orders, name_change};
+use super::diff_items::{folder_operations, label_operations, tile_operations};
+use super::tree::{Node, NodeId, Tree};
 use crate::config::start::flow::CellPlacement;
 use crate::config::start::grid::inside;
 use crate::config::settings::StoreOperation;
@@ -105,6 +106,7 @@ pub(super) fn diff(
                 Node::Folder(folder) => {
                     folder_operations(before, folder, place, ids, &mut kept, &mut operations);
                 }
+                Node::Label(label) => label_operations(label, place, ids, &mut kept, &mut operations),
             }
         }
     }
@@ -129,114 +131,15 @@ pub(super) struct Place<'a> {
     pub(super) cell: Option<CellPlacement>,
 }
 
-fn folder_operations(
-    before: &Tree,
-    folder: &FolderNode,
-    place: Place<'_>,
-    ids: &mut Sections<'_, '_>,
-    kept: &mut Vec<String>,
-    operations: &mut Vec<StoreOperation>,
-) {
-    let section = ids.section(&folder.id, "folder");
-    kept.push(section.clone());
-    match &folder.stored {
-        None => {
-            let mut lines = vec![
-                format!("[{section}]"),
-                format!("parent = {}", place.parent),
-            ];
-            lines.extend(place.order.map(|order| format!("order = {order}")));
-            lines.extend(cell_lines(place));
-            lines.push(format!("size = {}", folder.size.token()));
-            if let Some(name) = &folder.name {
-                lines.push(format!("name = {name}"));
-            }
-            operations.push(insert(&section, lines));
-        }
-        Some(stored) => {
-            placement_changes(&section, stored, place, folder.size, operations);
-            name_change(&section, "name", stored, folder.name.as_ref(), operations);
-        }
-    }
-    let old_children: Option<Vec<&NodeId>> = before
-        .pages
-        .iter()
-        .flat_map(|page| &page.children)
-        .find_map(|child| match child {
-            Node::Folder(old) if old.id == folder.id => {
-                Some(old.children.iter().map(|tile| &tile.id).collect())
-            }
-            _ => None,
-        });
-    let new_children: Vec<&NodeId> = folder.children.iter().map(|tile| &tile.id).collect();
-    let touched = old_children.as_ref() != Some(&new_children);
-    for (index, tile) in folder.children.iter().enumerate() {
-        let place = Place {
-            parent: &section,
-            order: Some(index as u32 + 1),
-            touched,
-            cell: None,
-        };
-        tile_operations(tile, place, ids, kept, operations);
-    }
-}
-
-fn tile_operations(
-    tile: &TileNode,
-    place: Place<'_>,
-    ids: &mut Sections<'_, '_>,
-    kept: &mut Vec<String>,
-    operations: &mut Vec<StoreOperation>,
-) {
-    let section = ids.section(&tile.id, "tile");
-    kept.push(section.clone());
-    match &tile.stored {
-        None => {
-            let mut lines = vec![
-                format!("[{section}]"),
-                format!("parent = {}", place.parent),
-            ];
-            lines.extend(place.order.map(|order| format!("order = {order}")));
-            lines.extend(cell_lines(place));
-            lines.push(format!("size = {}", tile.size.token()));
-            if let Some(target) = &tile.target {
-                lines.push(format!("target = {}", target.to_text()));
-            }
-            if let Some(path) = &tile.target_path {
-                lines.push(format!("target_path = {path}"));
-            }
-            if let Some(name) = &tile.name {
-                lines.push(format!("label = {name}"));
-            }
-            for (key, value) in tile.appearance.entries() {
-                lines.push(format!("{key} = {value}"));
-            }
-            operations.push(insert(&section, lines));
-        }
-        Some(stored) => {
-            placement_changes(&section, stored, place, tile.size, operations);
-            name_change(&section, "label", stored, tile.name.as_ref(), operations);
-            appearance_changes(&section, stored, tile, operations);
-        }
-    }
-}
-
-/// The `col` and `row` lines of a page child's cell.
-fn cell_lines(place: Place<'_>) -> Vec<String> {
-    place.cell.map_or_else(Vec::new, |cell| {
-        vec![format!("col = {}", cell.column), format!("row = {}", cell.row)]
-    })
-}
-
 /// The sections new nodes are written as, drawn as they are first needed.
-struct Sections<'a, 'b> {
+pub(super) struct Sections<'a, 'b> {
     ids: &'a mut IdDrawer<'b>,
     drawn: Vec<(NodeId, String)>,
 }
 
 impl Sections<'_, '_> {
     /// The section of a node: its record's, or a new one of `class`.
-    fn section(&mut self, id: &NodeId, class: &str) -> String {
+    pub(super) fn section(&mut self, id: &NodeId, class: &str) -> String {
         match id {
             NodeId::Record(section) => section.clone(),
             NodeId::Fresh(_) => {
@@ -276,7 +179,7 @@ pub(super) fn set(section: &str, key: &str, value: String) -> StoreOperation {
     }
 }
 
-fn insert(section: &str, lines: Vec<String>) -> StoreOperation {
+pub(super) fn insert(section: &str, lines: Vec<String>) -> StoreOperation {
     StoreOperation::InsertRecord {
         section: section.to_owned(),
         lines,

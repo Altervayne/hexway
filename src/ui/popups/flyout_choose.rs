@@ -61,7 +61,7 @@ impl WindowFlyout {
                 None
             }
             // Enter in the name field does what the form's own button does.
-            FlyoutRow::Name { .. } => self.rows.iter().find_map(|row| match row {
+            FlyoutRow::Name(_) => self.rows.iter().find_map(|row| match row {
                 FlyoutRow::Action {
                     action: action @ (MenuAction::CreateHive | MenuAction::Done),
                     note: None,

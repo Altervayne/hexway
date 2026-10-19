@@ -122,6 +122,16 @@ impl AppState {
             SettingsAction::IdentifyScreens => self.identify_screens(),
             SettingsAction::KeepChange => self.keep_guarded(),
             SettingsAction::RevertChange => self.revert_guarded(),
+            SettingsAction::CopyText(text) => {
+                if let Some(owner) = self.settings_app.instance.as_ref().map(|instance| instance.handle) {
+                    self.copy_to_clipboard(owner, text);
+                }
+            }
+            SettingsAction::Paste => {
+                if let Some(owner) = self.settings_app.instance.as_ref().map(|instance| instance.handle) {
+                    self.paste_from_clipboard(owner, super::start_input::PasteTarget::Settings);
+                }
+            }
             other => self.act_on_setup_action(other),
         }
     }

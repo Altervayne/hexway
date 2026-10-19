@@ -69,6 +69,9 @@ clipboard_history = Presse-papiers
 emoji_panel = Emojis
 recycle_bin = Corbeille
 run_dialog = Exécuter
+terminal = Terminal
+terminal_admin = Terminal (administrateur)
+control_panel = Panneau de configuration
 
 [bar_menu]
 task_manager = Gestionnaire des tâches
@@ -361,8 +364,8 @@ open_start.label = Ouvrir Démarrer
 open_start.help = Démarrer s'ouvre par-dessus cette fenêtre.
 open_start.keywords = ouvrir démarrer afficher menu
 edit_layout.label = Modifier la disposition
-edit_layout.help = Vignettes, pages et dossiers s'organisent dans Démarrer.
-edit_layout.keywords = modifier démarrer disposition vignettes tuiles pages dossiers organiser
+edit_layout.help = Vignettes, pages et groupes s'organisent dans Démarrer.
+edit_layout.keywords = modifier démarrer disposition vignettes tuiles pages groupes dossiers organiser
 lock_layout.label = Verrouiller la disposition
 lock_layout.help = Hors du mode modification, le glisser-déposer est désactivé.
 lock_layout.keywords = verrouiller disposition glisser vignettes
@@ -375,7 +378,7 @@ start_hotkey.help = Ouvre ou ferme Démarrer sur l'écran actif.
 start_hotkey.keywords = raccourci clavier touches démarrer ctrl maj espace premier plan fenêtre
 start_hotkey.step = Ouvrir Démarrer
 keyboard_start_hotkey.keywords = raccourci clavier touches démarrer
-reset_start.help = Vos vignettes, pages et dossiers sont conservés.
+reset_start.help = Vos vignettes, pages et groupes sont conservés.
 reset_start.keywords = réinitialiser démarrer défaut
 hive_mode.label = Quand une ruche est activée
 hive_mode.help = Ce que deviennent les autres fenêtres.
@@ -1228,6 +1231,7 @@ small = petite
 medium = moyenne
 wide = large
 large = grande
+cells = {columns} x {rows}
 
 [start.edit]
 move = déplacement ({name})
@@ -1245,6 +1249,7 @@ remove_empty_pages = retrait des pages vides
 delete_page = suppression de la page {page}
 folder_from_tiles[one] = regroupement de {count} vignette en dossier
 folder_from_tiles[other] = regroupement de {count} vignettes en dossier
+ungroup = dissociation du groupe {name}
 reset = réinitialisation de Démarrer
 add_chip = ajout de la pastille {name}
 remove_chip = retrait de la pastille {name}
@@ -1261,7 +1266,10 @@ launchers_moved = Ses vignettes de config.ini ont été déplacées sur la premi
 deleted_page = Page {page} supprimée.
 made_folder_from_tiles[one] = Dossier créé avec {count} vignette.
 made_folder_from_tiles[other] = Dossier créé avec {count} vignettes.
-folder_became = Le dossier {folder} est devenu {into}.
+ungrouped[=0] = Groupe {name} dissocié en page {page}.
+ungrouped[=1] = Groupe {name} dissocié ; sa vignette est en page {page}.
+ungrouped[one] = Groupe {name} dissocié ; {count} vignette est en page {page}.
+ungrouped[other] = Groupe {name} dissocié ; ses {count} vignettes sont en page {page}.
 moved_to_page = Vignette {name} déplacée sur la page {page}.
 moved_with_others[one] = Vignette {name} et {count} autre déplacées sur la page {page}.
 moved_with_others[other] = Vignette {name} et {count} autres déplacées sur la page {page}.
@@ -1302,6 +1310,7 @@ picked_into_folder = Mettre les vignettes choisies dans un dossier
 remove_from_folder = Retirer du dossier
 unpin_from_start = Désépingler de Démarrer
 unpin_folder = Désépingler le dossier
+ungroup = Dissocier
 set_in_launcher = Défini dans config.ini {section}
 set_in_start_section = Défini dans config.ini [start]
 open_file_location = Ouvrir l'emplacement du fichier
@@ -1327,7 +1336,10 @@ reset_verb = Réinitialiser
 unpin_folder[=1] = Désépingler le dossier et son application ?
 unpin_folder[one] = Désépingler le dossier et {count} application ?
 unpin_folder[other] = Désépingler le dossier et ses {count} applications ?
-delete_page = Supprimer cette page et ses vignettes ?
+delete_page[=0] = Supprimer cette page ?
+delete_page[=1] = Supprimer cette page et sa vignette ?
+delete_page[one] = Supprimer cette page et {count} vignette ?
+delete_page[other] = Supprimer cette page et ses {count} vignettes ?
 reset_layout = Réinitialiser toutes les pages ?
 
 [picker]
@@ -1882,7 +1894,7 @@ removes_handed_over[other] = {count} d'entre elles viennent de config.ini.
 hexway_own = Rien n'a été exporté : Hexway y garde ses propres fichiers. Choisissez un autre endroit.
 too_many = Rien n'a été importé : le fichier contient plus de {limit} {what}.
 class_pages = pages
-class_folders = dossiers
+class_folders = groupes
 class_tiles = vignettes
 class_commands = commandes rapides
 class_routines = routines
@@ -2855,3 +2867,24 @@ uninstall.not_installed = Cette copie n'a pas été installée par le programme 
 
 [settings.button]
 uninstall = Désinstaller
+
+[terminal]
+windows_terminal = Terminal Windows
+powershell = PowerShell
+windows_powershell = Windows PowerShell
+command_prompt = Invite de commandes
+git_bash = Git Bash
+wsl = WSL
+
+[run]
+terminal_stood_in = {shell} n'est pas installé ; Windows PowerShell s'est ouvert.
+terminal_command_stood_in = {command} ne peut pas s'ouvrir ainsi ; Windows PowerShell s'est ouvert.
+turned_off = Désactivé sur ce PC
+
+[text_menu]
+undo = Annuler
+cut = Couper
+copy = Copier
+paste = Coller
+delete = Supprimer
+select_all = Tout sélectionner

@@ -101,6 +101,9 @@ pub fn builtin_name(token: &str) -> Option<TextKey> {
         "emoji_panel" => TextKey::new("builtin.emoji_panel"),
         "recycle_bin" => TextKey::new("builtin.recycle_bin"),
         "run_dialog" => TextKey::new("builtin.run_dialog"),
+        "terminal" => TextKey::new("builtin.terminal"),
+        "terminal_admin" => TextKey::new("builtin.terminal_admin"),
+        "control_panel" => TextKey::new("builtin.control_panel"),
         _ => return None,
     })
 }

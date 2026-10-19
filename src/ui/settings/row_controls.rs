@@ -108,33 +108,19 @@ impl SettingsView {
                 }
             }
             Control::Swatches => self.draw_accent_swatches(context, palette, bounds, disabled)?,
-            Control::HexField if id == RowId::AddObjectColour => {
-                let editing = self
-                    .field
-                    .as_ref()
-                    .filter(|field| field.row == Some(id))
-                    .map(|field| &field.edit);
-                let look = FieldLook {
-                    text: self.typed_text(id).unwrap_or_default(),
-                    placeholder: "#RRGGBB",
-                    editing,
-                    refused: self.note.as_ref().is_some_and(|(row, _)| *row == id),
-                    disabled,
-                    lead: 0.0,
-                };
-                let caret = draw_text_field(context, palette, self.style, bounds, &look)?;
-                if editing.is_some() {
-                    self.caret = caret;
-                }
-                self.field_hit(context, palette, bounds, id, disabled)?;
-            }
             Control::HexField => {
                 let editing = self
                     .field
                     .as_ref()
                     .filter(|field| field.row == Some(id))
                     .map(|field| &field.edit);
-                let current = self.typed_text(id).map_or_else(|| self.custom_accent_text(), str::to_owned);
+                // A new object colour starts empty; the accent's field shows
+                // the accent.
+                let current = match self.typed_text(id) {
+                    Some(typed) => typed.to_owned(),
+                    None if id == RowId::AddObjectColour => String::new(),
+                    None => self.custom_accent_text(),
+                };
                 let look = FieldLook {
                     text: &current,
                     placeholder: "#RRGGBB",
@@ -142,6 +128,7 @@ impl SettingsView {
                     refused: self.note.as_ref().is_some_and(|(row, _)| *row == id),
                     disabled,
                     lead: 0.0,
+                    scroll: self.text_pointer.scroll(),
                 };
                 let caret = draw_text_field(context, palette, self.style, bounds, &look)?;
                 if editing.is_some() {
@@ -213,6 +200,7 @@ impl SettingsView {
                     refused: self.note.as_ref().is_some_and(|(row, _)| *row == id),
                     disabled,
                     lead: 0.0,
+                    scroll: self.text_pointer.scroll(),
                 };
                 let caret = draw_text_field(context, palette, self.style, bounds, &look)?;
                 if editing.is_some() {

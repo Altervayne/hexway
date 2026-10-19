@@ -125,8 +125,8 @@ fn item_icon_sizes(item: &StartItem) -> Vec<(IconOf, f32)> {
                 TileSize::Large => vec![(of.clone(), 24.0), (of, 48.0)],
             }
         }
-        StartItem::Folder { size, tiles, .. } => {
-            let (count, side) = match size {
+        StartItem::Folder { tiles, .. } => {
+            let (count, side) = match item.size() {
                 TileSize::Wide => (5, 24.0),
                 TileSize::Large => (9, 32.0),
                 _ => (4, 20.0),
@@ -138,6 +138,7 @@ fn item_icon_sizes(item: &StartItem) -> Vec<(IconOf, f32)> {
                 .map(|of| (of, side))
                 .collect()
         }
+        StartItem::Label(_) => Vec::new(),
     }
 }
 

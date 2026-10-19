@@ -1,7 +1,8 @@
 //! Pages, folders and tiles as `settings.ini` writes them, read one record at
 //! a time. Structure comes from `parent` and `order`; a page's tiles and
 //! folders may also name their cell (`col`, `row`), which a folder's tiles
-//! never use. A record that cannot be placed is not used; a tile whose target
+//! never use. A folder (a group) takes any footprint within its bounds; a
+//! tile keeps its four sizes. A record that cannot be placed is not used; a tile whose target
 //! cannot be read keeps its slot and shows as unavailable, so a newer build's
 //! tile kinds never shift anyone else's tiles.
 
@@ -9,6 +10,7 @@
 use super::StartRecordSink;
 use super::appearance::TileAppearance;
 use super::flow::{GRID_COLUMNS, GRID_ROWS};
+use super::footprint::{Footprint, GROUP_FOOTPRINTS, read_footprint};
 use super::grid::Anchor;
 use super::icon::{ICON_KEYS, check_icon_keys};
 use super::names::{RecordName, StartClass, parse_reference};
@@ -37,7 +39,7 @@ pub(in crate::config) struct FolderRecord {
     pub(in crate::config) id: String,
     pub(in crate::config) page: String,
     pub(in crate::config) order: Option<u32>,
-    pub(in crate::config) size: TileSize,
+    pub(in crate::config) size: Footprint,
     pub(in crate::config) name: Option<String>,
     /// The cell it names on its page, `col` then `row`.
     pub(in crate::config) cell: Option<Anchor>,
@@ -130,11 +132,8 @@ pub(in crate::config) fn read_folder(
         id: name.id.clone(),
         page,
         order: read_order(section, sink),
-        // A folder is never small: its icons would blur.
-        size: match read_size(section, sink) {
-            TileSize::Small => TileSize::Medium,
-            size => size,
-        },
+        // Its `small` reads as medium, as it always has.
+        size: read_footprint(section, sink, GROUP_FOOTPRINTS),
         name: non_empty_value(section, "name"),
         cell: read_cell(section, sink),
         line_number: section.line_number,
@@ -243,7 +242,7 @@ pub(in crate::config) fn read_order(
 
 /// `col` and `row`, whole numbers from 0, read together: one without the
 /// other names no cell.
-fn read_cell(section: &IniSection, sink: &mut StartRecordSink<'_>) -> Option<Anchor> {
+pub(in crate::config) fn read_cell(section: &IniSection, sink: &mut StartRecordSink<'_>) -> Option<Anchor> {
     let read = |key: &'static str, sink: &mut StartRecordSink<'_>| {
         read_value(
             section,

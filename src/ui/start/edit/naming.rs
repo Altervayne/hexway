@@ -27,6 +27,7 @@ impl Start {
             text: TextEdit::with_text(&original),
             original,
         });
+        self.fields.name = None;
         self.arrange.menu = None;
         self.motion.menu_repaint();
     }
@@ -73,6 +74,7 @@ impl Start {
             (StartItem::Folder { tiles, .. }, Some(inner)) => tiles.get(inner)?.label.clone(),
             (StartItem::Folder { name, .. }, None) => name.clone(),
             (StartItem::Tile(tile), _) => tile.label.clone(),
+            (StartItem::Label(label), _) => label.text.clone(),
         })
     }
 

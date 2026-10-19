@@ -17,6 +17,8 @@ pub enum SettingKey {
     StartHotkey,
     StartLockLayout,
     StartBand,
+    /// The shell Terminal opens.
+    StartTerminal,
     WindowButtons,
     WindowGrouping,
     WindowShowPins,
@@ -88,7 +90,7 @@ pub enum SettingKey {
 
 impl SettingKey {
     /// Every key, for the locks `config.ini` sets.
-    pub const ALL: [SettingKey; 67] = [
+    pub const ALL: [SettingKey; 68] = [
         SettingKey::Preset,
         SettingKey::Form,
         SettingKey::BarStyle,
@@ -100,6 +102,7 @@ impl SettingKey {
         SettingKey::StartHotkey,
         SettingKey::StartLockLayout,
         SettingKey::StartBand,
+        SettingKey::StartTerminal,
         SettingKey::WindowButtons,
         SettingKey::WindowGrouping,
         SettingKey::WindowShowPins,

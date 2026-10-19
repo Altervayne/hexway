@@ -1,7 +1,8 @@
 //! The search row: the glyph (a magnifier, or the console's prompt), the query
 //! or its placeholder, the selection behind selected text, the "Esc" keycap
 //! while results show, and the divider under it. The caret is a layer; its
-//! place is measured here.
+//! place is measured here, and where the query's characters fell is kept for
+//! the pointer.
 
 // -- Crate Imports --
 use crate::config::BarStyle;
@@ -9,10 +10,10 @@ use crate::render::theme::Palette;
 use crate::render::{
     Error as RenderError, GlyphFinish, LogicalRect, RenderContext, TextAlignment, TextStyle,
 };
-use crate::ui::controls::draw_keycap;
+use crate::ui::controls::{FieldLayout, draw_keycap, slid};
 use crate::ui::copy::KEY_ESCAPE;
 use crate::ui::glyphs::glyph_set;
-use crate::ui::start::Start;
+use crate::ui::start::{Start, Target};
 use crate::ui::start::geometry::{SEARCH_HEIGHT, SIDE_INSET};
 use crate::ui::start::start_copy::SEARCH_PLACEHOLDER;
 
@@ -70,6 +71,15 @@ impl Start {
             bottom: SEARCH_HEIGHT,
         };
         let query = self.query.text().to_owned();
+        let stops = context.caret_stops(&query, TextStyle::Search);
+        // The query slides only as far as keeps the caret in view, never
+        // cut short with an ellipsis.
+        let text_width = stops.last().copied().unwrap_or_default();
+        let room = row.width() - caret_width(self.style) - CARET_GAP;
+        let kept = self.fields.query.as_ref().map_or(0.0, FieldLayout::shift);
+        let caret_at = stops.get(self.query.caret()).copied().unwrap_or(text_width);
+        let shift = slid(kept, caret_at, text_width, room);
+        let layout = FieldLayout::new(row, QUERY_LEFT - shift, &stops);
         if query.is_empty() {
             let after_caret = LogicalRect {
                 left: QUERY_LEFT + caret_width(self.style) + CARET_GAP * 2.0,
@@ -83,32 +93,28 @@ impl Start {
                 TextAlignment::Leading,
             )?;
         } else {
-            if self.query.all_selected() {
-                let selected_width = context.measure_text(&query, TextStyle::Search).width;
-                context.fill_rect(
-                    LogicalRect {
-                        left: QUERY_LEFT,
+            let laid = LogicalRect {
+                left: QUERY_LEFT - shift,
+                right: QUERY_LEFT - shift + text_width.ceil() + 2.0,
+                ..row
+            };
+            let selection = self.query.selection();
+            context.with_clip(row, |context| {
+                if let Some((start, end)) = selection {
+                    let selected = LogicalRect {
+                        left: layout.stop(start),
                         top: middle - 12.0,
-                        right: (QUERY_LEFT + selected_width).min(right_slot),
+                        right: layout.stop(end),
                         bottom: middle + 12.0,
-                    },
-                    palette.text_selection,
-                )?;
-            }
-            context.draw_text(
-                &query,
-                TextStyle::Search,
-                row,
-                palette.text_primary,
-                TextAlignment::Leading,
-            )?;
+                    };
+                    context.fill_rect(selected, palette.text_selection)?;
+                }
+                context.draw_text(&query, TextStyle::Search, laid, palette.text_primary, TextAlignment::Leading)
+            })?;
+            self.hits.push((row, Target::Query));
         }
-
-        let before = context
-            .measure_text(self.query.before_caret(), TextStyle::Search)
-            .width;
-        let caret_left =
-            (QUERY_LEFT + before + CARET_GAP).min(right_slot - caret_width(self.style));
+        let caret_left = (layout.stop(self.query.caret()) + CARET_GAP).min(right_slot - caret_width(self.style));
+        self.fields.query = Some(layout);
         let caret_height = match self.style {
             BarStyle::Premium => 20.0,
             BarStyle::Console => 18.0,

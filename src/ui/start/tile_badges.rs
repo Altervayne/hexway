@@ -404,7 +404,7 @@ mod tests {
     fn a_folder_s_tiles_count_only_while_its_panel_is_open() {
         let folder = StartItem::Folder {
             name: String::new(),
-            size: TileSize::Medium,
+            size: TileSize::Medium.footprint(),
             tiles: vec![tile(TileSize::Medium, "files")],
             hidden: 0,
             record: "folder.a".to_owned(),

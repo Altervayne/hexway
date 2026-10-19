@@ -16,9 +16,12 @@ mod cells;
 mod cells_tests;
 mod diff;
 mod diff_fields;
+mod diff_items;
 mod edits;
 #[cfg(test)]
 mod freeform_tests;
+#[cfg(test)]
+mod group_label_tests;
 mod handover_tiles;
 mod operations;
 mod page_edits;
@@ -36,7 +39,7 @@ use super::record_id::{IdDrawer, IdSource};
 use super::app_icon::AppIconTarget;
 use super::appearance::{IconShape, TileAppearance, TileIcon};
 use super::grid::Anchor;
-use super::size::TileSize;
+use super::footprint::Footprint;
 use super::target::TileTarget;
 use crate::config::config_file::LauncherEntry;
 use crate::config::settings::{BackupPin, StoreOperation};
@@ -96,13 +99,19 @@ pub enum LayoutEdit {
     FolderFromSelection {
         items: Vec<ItemAddress>,
     },
+    /// A group taken apart: its tiles back on its page.
+    Ungroup {
+        item: ItemAddress,
+    },
     /// Unpin a tile, or a folder with its tiles.
     Remove {
         item: ItemAddress,
     },
+    /// A tile to a footprint one of its four sizes has; a group or a label
+    /// to any footprint, held inside its bounds.
     Resize {
         item: ItemAddress,
-        size: TileSize,
+        size: Footprint,
     },
     /// An empty name goes back to the default one.
     RenameItem {
@@ -137,7 +146,8 @@ pub enum LayoutEdit {
     DropEmptyPages {
         keep: Option<usize>,
     },
-    /// Remove every page, folder and tile record: the seed shows again.
+    /// Remove every page, folder, tile and label record: the seed shows
+    /// again.
     Reset,
     /// The icon Hexway shows for an app everywhere, or its own again with
     /// `None`; `name` is the app's, for the step's words.
@@ -256,16 +266,14 @@ pub fn arrange(
     })
 }
 
-/// Remove every page, folder and tile record, of any health.
+/// Remove every page, folder, tile and label record, of any health.
 fn reset(records: &StartRecords) -> Arrangement {
     let mut operations: Vec<StoreOperation> = Vec::new();
     for name in &records.span_names {
-        let is_layout =
-            super::names::start_class_of(name).is_some_and(super::names::StartClass::is_layout);
         let operation = StoreOperation::RemoveRecord {
             section: name.to_ascii_lowercase(),
         };
-        if is_layout && !operations.contains(&operation) {
+        if super::is_layout_record(name) && !operations.contains(&operation) {
             operations.push(operation);
         }
     }

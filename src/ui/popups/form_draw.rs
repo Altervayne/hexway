@@ -55,9 +55,7 @@ impl WindowFlyout {
                     TextAlignment::Leading,
                 )?;
             }
-            FlyoutRow::Name { text, fresh } => {
-                self.draw_name_field(context, palette, bounds, text, *fresh)?
-            }
+            FlyoutRow::Name(field) => self.draw_name_field(context, palette, bounds, field)?,
             FlyoutRow::Check { .. } => self.draw_check_row(context, palette, index, bounds)?,
             FlyoutRow::Swatches {
                 colors,

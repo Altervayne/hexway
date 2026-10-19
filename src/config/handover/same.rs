@@ -1,6 +1,7 @@
 //! Whether a handover leaves the setup as it was: the settings as they
 //! resolve, `config.ini`'s own locks and launchers aside, and Start's pages,
-//! each tile at its size and its cell opening the same thing, a launcher's
+//! each label as it reads and each tile at its size and its cell opening the
+//! same thing, a launcher's
 //! tile counting as the path it opens. Names are not compared: a tile written for the first
 //! time shows its app's name, as after any first edit of Start. A launcher a
 //! handover already copied is left out of the comparison: its locked tile
@@ -42,8 +43,14 @@ pub fn same_start(before: &StartLayout, launchers: &[LauncherEntry], after: &Sta
                                     .iter()
                                     .filter_map(|tile| tile_shape(tile, launchers))
                                     .collect();
-                                Some(format!("{at} folder {} [{}]", size.token(), inner.join("; ")))
+                                Some(format!("{at} folder {} [{}]", size.text(), inner.join("; ")))
                             }
+                            StartItem::Label(label) => Some(format!(
+                                "{at} label {} {} {}",
+                                label.size.text(),
+                                label.align.token(),
+                                label.text
+                            )),
                         }
                     })
                     .collect();

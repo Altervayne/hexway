@@ -63,15 +63,7 @@ mod tests {
 
     /// Every tile's target, sorted.
     fn targets(layout: &StartLayout) -> Vec<String> {
-        let mut found: Vec<String> = Vec::new();
-        for item in layout.pages.iter().flat_map(|page| &page.items) {
-            match item {
-                StartItem::Tile(tile) => found.push(format!("{:?}", tile.target)),
-                StartItem::Folder { tiles, .. } => {
-                    found.extend(tiles.iter().map(|tile| format!("{:?}", tile.target)));
-                }
-            }
-        }
+        let mut found: Vec<String> = layout.tiles().map(|tile| format!("{:?}", tile.target)).collect();
         found.sort();
         found
     }
@@ -394,7 +386,8 @@ mod tests {
                     TileSize::Medium,
                     TileSize::Wide,
                     TileSize::Large,
-                ][next(4)],
+                ][next(4)]
+                    .footprint(),
             },
             4 => LayoutEdit::AddPage,
             5 => LayoutEdit::DropEmptyPages { keep: None },

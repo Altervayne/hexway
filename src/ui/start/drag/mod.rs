@@ -207,7 +207,10 @@ pub(super) struct DragSession {
     pub(super) is_folder: bool,
     /// The item where it started.
     pub(super) item: ItemAddress,
+    /// The size its face draws at, and the cells it takes: a group's own
+    /// footprint, which no size may have.
     pub(super) size: TileSize,
+    pub(super) footprint: (u32, u32),
     /// Its box when it lifted, in Start's DIPs.
     pub(super) origin: LogicalRect,
     /// Where the pointer holds it, from its top-left.

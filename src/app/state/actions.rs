@@ -13,6 +13,12 @@ const SHOW_DESKTOP_TARGET: &str = "shell:::{3080F90D-D7AD-11D9-BD98-0000947B0257
 /// The shell's Run dialog and its Recycle Bin.
 const RUN_DIALOG_TARGET: &str = "shell:::{2559a1f3-21d7-11d4-bdaf-00c04f60b9f0}";
 const RECYCLE_BIN_TARGET: &str = "shell:RecycleBinFolder";
+/// Windows' own programs by their full paths: a bare name is searched for,
+/// in places before Windows' own folder.
+pub(super) const TASK_MANAGER: &str = "%SystemRoot%\\System32\\Taskmgr.exe";
+pub(super) const FILE_EXPLORER: &str = "%SystemRoot%\\explorer.exe";
+const CALCULATOR: &str = "%SystemRoot%\\System32\\calc.exe";
+const SHUTDOWN: &str = "%SystemRoot%\\System32\\shutdown.exe";
 
 // ###################
 // # Action dispatch #
@@ -72,14 +78,17 @@ impl AppState {
             },
             QuickAction::OpenHexwaySettings => self.open_settings(SettingsOpening::Requested),
             QuickAction::TaskManager => {
-                self.request_launch("Task Manager", LaunchRequest::open("taskmgr.exe"));
+                self.request_launch("Task Manager", LaunchRequest::open(TASK_MANAGER));
             }
             QuickAction::FileExplorer => {
-                self.request_launch("File Explorer", LaunchRequest::open("explorer.exe"));
+                self.request_launch("File Explorer", LaunchRequest::open(FILE_EXPLORER));
             }
             QuickAction::Calculator => {
-                self.request_launch("Calculator", LaunchRequest::open("calc.exe"));
+                self.request_launch("Calculator", LaunchRequest::open(CALCULATOR));
             }
+            QuickAction::Terminal => self.open_terminal(false),
+            QuickAction::TerminalAdmin => self.open_terminal(true),
+            QuickAction::ControlPanel => self.open_control_panel(),
             QuickAction::RecycleBin => {
                 self.request_launch("Recycle Bin", LaunchRequest::open(RECYCLE_BIN_TARGET));
             }
@@ -119,7 +128,7 @@ impl AppState {
 /// own privilege.
 fn shutdown(arguments: &[&str]) -> LaunchRequest {
     LaunchRequest {
-        target: "shutdown.exe".to_owned(),
+        target: SHUTDOWN.to_owned(),
         arguments: arguments
             .iter()
             .map(|argument| (*argument).to_owned())

@@ -60,6 +60,8 @@ pub(super) enum Target {
     Grid,
     /// The name field a rename types into.
     NameField,
+    /// The query's text in the search row, while it holds some.
+    Query,
     /// An overlay's plate (a folder's panel, the letter grid), which takes a
     /// click without closing.
     Plate,

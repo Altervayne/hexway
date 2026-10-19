@@ -35,6 +35,7 @@ fn labels(layout: &StartLayout, page: usize) -> Vec<String> {
         .map(|item| match item {
             StartItem::Tile(tile) => tile.test_name(),
             StartItem::Folder { name, .. } => format!("[{}]", test_folder_name(name)),
+            StartItem::Label(label) => format!("label {}", label.text),
         })
         .collect()
 }

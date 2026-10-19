@@ -160,7 +160,7 @@ impl AppState {
         instance.view.set_window_state(active, maximized);
         instance
             .view
-            .set_motion(self.motion_scale, self.caret_blink);
+            .set_motion(self.motion_scale, self.caret_blink, crate::platform::double_click_time());
         let drawn = instance.draw(
             &self.render_device,
             &self.settings.palette,

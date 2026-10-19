@@ -70,6 +70,10 @@ impl Start {
                 let Some(item) = self.current_items().get(index) else {
                     continue;
                 };
+                // A label holds its cells but is no tile: it draws no plate.
+                if matches!(item, StartItem::Label(_)) {
+                    continue;
+                }
                 let merging = drag.is_some_and(|drag| {
                     drag.merge == Some(index) && drag.target == DragTarget::Page
                 });
@@ -119,7 +123,7 @@ impl Start {
         bounds: LogicalRect,
     ) -> Result<(), RenderError> {
         match item {
-            StartItem::Folder { .. } => {
+            StartItem::Folder { .. } | StartItem::Label(_) => {
                 self.draw_item(context, palette, item, bounds, Target::Grid)?;
             }
             StartItem::Tile(tile) => {

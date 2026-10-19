@@ -14,6 +14,7 @@ pub(in crate::config) enum StartClass {
     Page,
     Folder,
     Tile,
+    Label,
     Command,
     Routine,
     RoutineStep,
@@ -21,10 +22,11 @@ pub(in crate::config) enum StartClass {
 }
 
 impl StartClass {
-    const TOKENS: [(StartClass, &'static str); 7] = [
+    const TOKENS: [(StartClass, &'static str); 8] = [
         (StartClass::Page, "page"),
         (StartClass::Folder, "folder"),
         (StartClass::Tile, "tile"),
+        (StartClass::Label, "label"),
         (StartClass::Command, "command"),
         (StartClass::Routine, "routine"),
         (StartClass::RoutineStep, "routine_step"),
@@ -38,8 +40,19 @@ impl StartClass {
             .map_or("", |(_, token)| token)
     }
 
-    /// Whether a page, folder or tile: the classes that make up a layout.
+    /// Whether a class makes up a layout: what Start's Reset removes.
     pub(in crate::config) fn is_layout(self) -> bool {
+        matches!(
+            self,
+            StartClass::Page | StartClass::Folder | StartClass::Tile | StartClass::Label
+        )
+    }
+
+    /// Whether a record of the class, whatever its health, keeps the first
+    /// tiles from showing: a page, a folder or a tile. A file left holding
+    /// only labels (an older build's Reset leaves them) shows the first
+    /// tiles rather than an empty Start.
+    pub(in crate::config) fn holds_tiles(self) -> bool {
         matches!(
             self,
             StartClass::Page | StartClass::Folder | StartClass::Tile

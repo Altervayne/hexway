@@ -1,11 +1,13 @@
 //! The text field: a 32 DIP well with its text, or a placeholder while it is
 //! empty. Focused, it takes a one-pixel accent outline and a 2 DIP accent line
 //! inside its bottom edge, the selection behind its text, and hands back where
-//! the caret goes; text longer than the well shifts so the caret stays in
-//! view. A refused value outlines it in the critical colour instead.
+//! the caret goes and where each character fell; text longer than the well
+//! slides only as far as keeps the caret in view. A refused value outlines it
+//! in the critical colour instead.
 
 // -- Crate Imports --
 use super::text_edit::TextEdit;
+use super::text_pointer::{FieldLayout, slid};
 use crate::config::BarStyle;
 use crate::render::theme::Palette;
 use crate::render::{
@@ -26,9 +28,19 @@ pub(in crate::ui) struct FieldLook<'a> {
     pub(in crate::ui) disabled: bool,
     /// Room before the text, for a glyph inside the well.
     pub(in crate::ui) lead: f32,
+    /// How far the text being edited was slid at the last frame.
+    pub(in crate::ui) scroll: f32,
 }
 
-/// Draw a field at `bounds`, returning the caret's rectangle while it is
+/// A field being edited as it was drawn: its caret, and where its text fell,
+/// for the pointer.
+#[derive(Clone, Debug, PartialEq)]
+pub(in crate::ui) struct FieldShown {
+    pub(in crate::ui) caret: LogicalRect,
+    pub(in crate::ui) layout: FieldLayout,
+}
+
+/// Draw a field at `bounds`, returning its caret and text layout while it is
 /// being edited.
 pub(in crate::ui) fn draw_text_field(
     context: &mut RenderContext<'_>,
@@ -36,7 +48,7 @@ pub(in crate::ui) fn draw_text_field(
     style: BarStyle,
     bounds: LogicalRect,
     look: &FieldLook<'_>,
-) -> Result<Option<LogicalRect>, RenderError> {
+) -> Result<Option<FieldShown>, RenderError> {
     let shape = match style {
         BarStyle::Premium => Shape::RoundedRect {
             bounds,
@@ -81,7 +93,6 @@ pub(in crate::ui) fn draw_text_field(
             TextAlignment::Leading,
         )?;
     }
-    let text_width = context.measure_text(text, TextStyle::Body).width;
     let Some(edit) = look.editing else {
         let ink = if look.disabled {
             palette.text_disabled
@@ -91,21 +102,22 @@ pub(in crate::ui) fn draw_text_field(
         context.draw_text(text, TextStyle::Body, inner, ink, TextAlignment::Leading)?;
         return Ok(None);
     };
-    let caret_offset = context
-        .measure_text(edit.before_caret(), TextStyle::Body)
-        .width;
-    let shift = (caret_offset - inner.width()).max(0.0).ceil();
+    let stops = context.caret_stops(text, TextStyle::Body);
+    let text_width = stops.last().copied().unwrap_or_default();
+    let caret_offset = stops.get(edit.caret()).copied().unwrap_or(text_width);
+    let shift = slid(look.scroll, caret_offset, text_width, inner.width());
     let laid = LogicalRect {
         left: inner.left - shift,
         right: inner.left - shift + text_width.ceil() + 2.0,
         ..inner
     };
+    let layout = FieldLayout::new(inner, laid.left, &stops);
     context.with_clip(inner, |context| {
-        if edit.all_selected() {
+        if let Some((start, end)) = edit.selection() {
             let selection = LogicalRect {
-                left: laid.left,
+                left: layout.stop(start),
                 top: bounds.top + 7.0,
-                right: laid.left + text_width.ceil(),
+                right: layout.stop(end),
                 bottom: bounds.bottom - 7.0,
             };
             context.fill_rect(selection, palette.text_selection)?;
@@ -119,10 +131,13 @@ pub(in crate::ui) fn draw_text_field(
         )
     })?;
     let caret_left = (laid.left + caret_offset).round();
-    Ok(Some(LogicalRect {
-        left: caret_left,
-        top: bounds.top + 7.0,
-        right: caret_left + 2.0,
-        bottom: bounds.bottom - 7.0,
+    Ok(Some(FieldShown {
+        caret: LogicalRect {
+            left: caret_left,
+            top: bounds.top + 7.0,
+            right: caret_left + 2.0,
+            bottom: bounds.bottom - 7.0,
+        },
+        layout,
     }))
 }

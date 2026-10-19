@@ -1,7 +1,7 @@
 //! The name field in the footer, Start's rename field in the name's place. It
 //! opens holding the alias, all selected, or empty with its placeholder,
 //! never holding the Windows name, so a shared screen shows nothing of it.
-//! Typing keeps the first line and stops at 64 characters. It writes only
+//! A paste keeps its first line, and typing stops at 64 characters. It writes only
 //! when the text changed, through the one normalization the reader uses;
 //! empty means the Windows name. Enter, Tab or a click elsewhere keeps, Esc
 //! puts back. The focus comes back to the account after a key, or after a
@@ -10,6 +10,7 @@
 // -- Crate Imports --
 use crate::config::{ALIAS_CAP, normalize_alias};
 use crate::render::LogicalRect;
+use crate::ui::controls::{first_line, pasted_line};
 use crate::ui::start::edit::{NameField, NameSubject};
 use crate::ui::start::geometry::StartGeometry;
 use crate::ui::start::{Start, StartAction, StartOutcome, Target};
@@ -59,32 +60,34 @@ impl Start {
         account_name_change(&field.original, field.text.text()).map(StartAction::AccountName)
     }
 
-    /// Type `text` into the open name field: the account's keeps the first
-    /// line and stops at the cap. Reports whether the text changed.
+    /// Type `text` into the open name field: the account's stops at the cap.
+    /// Reports whether the text changed.
     pub(in crate::ui::start) fn type_into_name(&mut self, text: &str) -> bool {
         let account = self.editing_account_name();
         let Some(field) = self.arrange.name.as_mut() else {
             return false;
         };
         let changed = match account {
-            true => {
-                let first_line = text.split(['\r', '\n', '\u{85}', '\u{2028}', '\u{2029}']).next().unwrap_or_default();
-                field.text.insert_within(first_line, ALIAS_CAP)
-            }
+            true => field.text.insert_within(text, ALIAS_CAP),
             false => field.text.insert(text),
         };
         self.motion.menu_repaint();
         changed
     }
 
-    /// Paste into the name field, or the query.
+    /// Paste into the name field, or the query: one line, the account's
+    /// first, any other's lines joined by spaces.
     pub fn paste(&mut self, text: &str) -> StartOutcome {
         if self.arrange.name.is_some() {
-            let changed = self.type_into_name(text);
+            let line = match self.editing_account_name() {
+                true => first_line(text).to_owned(),
+                false => pasted_line(text),
+            };
+            let changed = self.type_into_name(&line);
             return StartOutcome::redraw(changed);
         }
         self.close_transients();
-        let changed = self.query.insert(text);
+        let changed = self.query.insert(&pasted_line(text));
         self.after_query_edit(changed)
     }
 

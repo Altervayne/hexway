@@ -4,7 +4,7 @@
 //! says it is loading.
 
 // -- Crate Imports --
-use crate::config::{StartItem, StartLayout, StartTile, TileTarget};
+use crate::config::{StartLayout, StartTile, TileTarget};
 use crate::locale::folded_text;
 
 /// One installed app.
@@ -39,23 +39,7 @@ pub(super) fn pinned_place(
     layout: &StartLayout,
     parsing_name: &str,
 ) -> Option<(usize, usize, Option<usize>)> {
-    let opens = |tile: &StartTile| matches!(&tile.target, Some(TileTarget::App(name)) if name.eq_ignore_ascii_case(parsing_name));
-    for (page_index, page) in layout.pages.iter().enumerate() {
-        for (index, item) in page.items.iter().enumerate() {
-            match item {
-                StartItem::Tile(tile) if opens(tile) => {
-                    return Some((page_index, index, None));
-                }
-                StartItem::Folder { tiles, .. } => {
-                    if let Some(inner) = tiles.iter().position(opens) {
-                        return Some((page_index, index, Some(inner)));
-                    }
-                }
-                StartItem::Tile(_) => {}
-            }
-        }
-    }
-    None
+    layout.tile_place(|tile| matches!(&tile.target, Some(TileTarget::App(name)) if name.eq_ignore_ascii_case(parsing_name)))
 }
 
 /// Give each app tile with no label of its own the installed app's name;
@@ -78,16 +62,7 @@ pub(super) fn name_app_tiles(layout: &mut StartLayout, apps: &AppList) -> bool {
             changed = true;
         }
     };
-    for item in layout
-        .pages
-        .iter_mut()
-        .flat_map(|page| page.items.iter_mut())
-    {
-        match item {
-            StartItem::Tile(tile) => name(tile),
-            StartItem::Folder { tiles, .. } => tiles.iter_mut().for_each(&mut name),
-        }
-    }
+    layout.tiles_mut().for_each(&mut name);
     changed
 }
 
@@ -165,6 +140,7 @@ mod tests {
             .map(|item| match item {
                 StartItem::Tile(tile) => tile.label.as_str(),
                 StartItem::Folder { name, .. } => name.as_str(),
+                StartItem::Label(label) => label.text.as_str(),
             })
             .collect();
         assert_eq!(labels, ["Calculator", "Sums", "Paint"]);

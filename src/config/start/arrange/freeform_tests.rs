@@ -578,7 +578,8 @@ mod tests {
                     LayoutEdit::Resize {
                         item,
                         size: [TileSize::Small, TileSize::Medium, TileSize::Wide, TileSize::Large]
-                            [next(4)],
+                            [next(4)]
+                            .footprint(),
                     },
                     vec![page],
                 ),

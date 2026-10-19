@@ -103,6 +103,7 @@ impl Start {
                 ..name_box
             };
             self.draw_field_in(context, palette, field_box)?;
+            self.hits.push((field_box, Target::NameField));
         } else {
             self.control_plate(
                 context,

@@ -144,6 +144,7 @@ impl AppState {
         if let Some(flyout) = self.flyout.flyout.as_mut() {
             let measure = self.render_device.text_core().measure_context();
             flyout.fit_text(&|text, style| measure.measure_text(text, style).width);
+            flyout.fit_name(&|text, style| measure.caret_stops(text, style));
         }
         let bar = self.bars.iter().find(|bar| bar.handle == bar_window);
         let (Some(bar), Some(flyout)) = (bar, &self.flyout.flyout) else {

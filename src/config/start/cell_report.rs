@@ -30,7 +30,7 @@ pub(super) fn report_cell_clashes(records: &StartRecords, sink: &mut StartRecord
         let child = wanted[page][index];
         let on_grid = child
             .cell
-            .is_some_and(|cell| inside(at(cell, child.size.cells())));
+            .is_some_and(|cell| inside(at(cell, child.footprint.cells())));
         sink.problem_at(line, record, StartProblem::CellMoved { taken: on_grid });
     }
     for &(page, index) in &cells.spilled {
@@ -66,6 +66,13 @@ fn line_of(records: &StartRecords, record: &str) -> Option<usize> {
             .iter()
             .find(|tile| tile.id == id)
             .map(|tile| tile.line_number);
+    }
+    if let Some(id) = record.strip_prefix("label.") {
+        return records
+            .labels
+            .iter()
+            .find(|label| label.id == id)
+            .map(|label| label.line_number);
     }
     let id = record.strip_prefix("folder.")?;
     records

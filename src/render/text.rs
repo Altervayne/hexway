@@ -6,7 +6,7 @@
 // -- Windows Imports --
 use windows::Win32::Graphics::DirectWrite::{
     DWRITE_FACTORY_TYPE_SHARED, DWRITE_FONT_FEATURE, DWRITE_FONT_FEATURE_TAG_TABULAR_FIGURES,
-    DWRITE_PARAGRAPH_ALIGNMENT_CENTER, DWRITE_TEXT_ALIGNMENT, DWRITE_TEXT_ALIGNMENT_CENTER,
+    DWRITE_HIT_TEST_METRICS, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, DWRITE_TEXT_ALIGNMENT, DWRITE_TEXT_ALIGNMENT_CENTER,
     DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_TEXT_ALIGNMENT_TRAILING, DWRITE_TEXT_METRICS,
     DWRITE_TEXT_RANGE, DWriteCreateFactory, IDWriteFactory, IDWriteFontCollection,
     IDWriteRenderingParams, IDWriteTextFormat, IDWriteTextLayout, IDWriteTextLayout1,
@@ -172,6 +172,35 @@ impl TextCore {
         })
     }
 
+    /// The x of each caret stop of `text` in `style`, one per character
+    /// boundary from before the first to after the last. A boundary inside a
+    /// cluster drawn as one (an emoji of several characters, a letter and its
+    /// mark) stands at the cluster's leading edge.
+    pub(super) fn caret_stops(&self, text: &str, style: TextStyle) -> Result<Vec<f32>, Error> {
+        let unbounded = LogicalSize {
+            width: f32::MAX,
+            height: f32::MAX,
+        };
+        let layout = self.create_layout(text, style, unbounded)?;
+        let mut stops = Vec::with_capacity(text.chars().count() + 1);
+        let mut position = 0u32;
+        for character in text.chars() {
+            let (mut x, mut y) = (0.0f32, 0.0f32);
+            let mut metrics = DWRITE_HIT_TEST_METRICS::default();
+            // SAFETY: a valid layout writes the leading edge of the cluster
+            // holding `position`, a UTF-16 offset inside its own text.
+            unsafe { layout.HitTestTextPosition(position, false, &mut x, &mut y, &mut metrics) }
+                .map_err(text_error)?;
+            stops.push(x);
+            position += character.len_utf16() as u32;
+        }
+        let mut metrics = DWRITE_TEXT_METRICS::default();
+        // SAFETY: a valid layout writes its metrics into `metrics`.
+        unsafe { layout.GetMetrics(&mut metrics) }.map_err(text_error)?;
+        stops.push(metrics.widthIncludingTrailingWhitespace);
+        Ok(stops)
+    }
+
     /// A measurement handle over this core, for code that measures outside a
     /// frame.
     pub fn measure_context(&self) -> MeasureContext<'_> {
@@ -247,5 +276,13 @@ impl MeasureContext<'_> {
                 width: 0.0,
                 height: 0.0,
             })
+    }
+
+    /// The caret stops of `text` in `style`, as `RenderContext::caret_stops`
+    /// measures them.
+    pub fn caret_stops(&self, text: &str, style: TextStyle) -> Vec<f32> {
+        self.text_core
+            .caret_stops(text, style)
+            .unwrap_or_else(|_| vec![0.0; text.chars().count() + 1])
     }
 }

@@ -16,6 +16,7 @@ use super::copy;
 use super::outcome::{SettingsAction, SettingsOutcome};
 use super::rows::RowId;
 use super::target::Target;
+use crate::ui::controls::text_command;
 use crate::ui::start::{StartKey, StartKeyEvent, StartModifiers};
 
 impl SettingsView {
@@ -61,14 +62,7 @@ impl SettingsView {
             }
             // Alt with an arrow is Back or Forward, which apply the field first.
             StartKeyEvent::Pressed { modifiers, .. } if modifiers.alt => return None,
-            StartKeyEvent::Pressed { key, .. } => match key {
-                StartKey::Backspace => self.edit_field(|edit| edit.backspace()),
-                StartKey::Delete => self.edit_field(|edit| edit.delete()),
-                StartKey::Left => self.edit_field(|edit| edit.move_caret(-1)),
-                StartKey::Right => self.edit_field(|edit| edit.move_caret(1)),
-                StartKey::Home => self.edit_field(|edit| edit.caret_to_start()),
-                StartKey::End => self.edit_field(|edit| edit.caret_to_end()),
-                StartKey::SelectAll => self.edit_field(|edit| edit.select_all()),
+            StartKeyEvent::Pressed { key, modifiers, .. } => match key {
                 StartKey::Escape if searching && !self.search.is_empty() => {
                     let outcome = self.edit_field(|edit| edit.clear());
                     self.search_hits.clear();
@@ -79,9 +73,8 @@ impl SettingsView {
                     SettingsOutcome::redraw(true)
                 }
                 StartKey::Escape | StartKey::Undo if !searching => self.cancel_field(),
-                // A field's Ctrl+Z and Ctrl+Y are the field's, never the history's.
-                StartKey::Undo => self.edit_field(|edit| edit.undo()),
-                StartKey::Redo => SettingsOutcome::unchanged(),
+                // A field's Ctrl+Z and Ctrl+Y are the field's, never the
+                // history's: the shared field keys take them.
                 StartKey::Enter if searching => {
                     if self.search_hits.is_empty() {
                         return Some(SettingsOutcome::unchanged());
@@ -98,7 +91,7 @@ impl SettingsView {
                     let applied = self.leave_field();
                     applied.unwrap_or_else(|| SettingsOutcome::redraw(true))
                 }
-                _ => return None,
+                _ => self.field_command(text_command(key, modifiers)?),
             },
             StartKeyEvent::Released(_) => return None,
         })

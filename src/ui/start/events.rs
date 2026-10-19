@@ -31,6 +31,9 @@ pub enum StartKey {
     Backspace,
     Delete,
     SelectAll,
+    /// Ctrl+C, Ctrl+X and Ctrl+V.
+    Copy,
+    Cut,
     Paste,
     /// F2.
     Rename,
@@ -157,8 +160,10 @@ pub enum StartAction {
     Close,
     /// Run it and close with the fade; the run starts with the fade.
     Run(StartRun),
-    /// Paste the clipboard's text into the query.
+    /// Paste the clipboard's text into the field open, or the query.
     Paste,
+    /// Put this text on the clipboard: a field's Copy or Cut. Start stays.
+    CopyText(String),
     /// A routine that cannot run: one of its steps cannot be read. Start stays.
     CannotRun(String),
     /// The ask before a run was answered.

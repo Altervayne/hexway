@@ -3,7 +3,7 @@
 //! a window row's close button, close that window), as `flyout_choose` says;
 //! Enter chooses the marked row; Esc closes an open confirm first, then the
 //! surface. A confirm accepts only a click or an Enter that began after it
-//! armed. Text goes to a form's name field.
+//! armed. Text, and a press on it, go to a form's name field (`name_input`).
 
 // -- Std Imports --
 use std::time::Instant;
@@ -61,7 +61,7 @@ impl WindowFlyout {
                 .selected
                 .map(|index| self.choose_form_row(index, None, None)),
             FlyoutKey::Character(character) => Some(self.type_character(character)),
-            FlyoutKey::Backspace => Some(self.erase_character()),
+            FlyoutKey::Field { key, modifiers } => return self.on_field_key(key, modifiers),
             _ => None,
         };
         if let Some(changed) = typed {
@@ -85,7 +85,7 @@ impl WindowFlyout {
                     _ => FlyoutOutcome::default(),
                 };
             }
-            FlyoutKey::EnterReleased | FlyoutKey::Character(_) | FlyoutKey::Backspace => {
+            FlyoutKey::EnterReleased | FlyoutKey::Character(_) | FlyoutKey::Field { .. } => {
                 return FlyoutOutcome::default();
             }
             FlyoutKey::Up => self
@@ -124,6 +124,12 @@ impl WindowFlyout {
     pub fn on_pointer(&mut self, event: FlyoutPointer) -> FlyoutOutcome {
         let now = Instant::now();
         let previous = (self.selected, self.close_hovered, self.scroll, self.toolbar);
+        if let Some(changed) = self.name_pointer(event, now) {
+            return FlyoutOutcome {
+                redraw: changed,
+                ..FlyoutOutcome::default()
+            };
+        }
         let mut outcome = FlyoutOutcome::default();
         match event {
             FlyoutPointer::Moved(position) => {

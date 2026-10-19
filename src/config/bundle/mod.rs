@@ -18,6 +18,10 @@ mod bundle_garbage_tests;
 #[cfg(test)]
 mod bundle_hostile_tests;
 #[cfg(test)]
+mod bundle_labels_tests;
+#[cfg(test)]
+mod bundle_terminal_tests;
+#[cfg(test)]
 mod bundle_limit_tests;
 #[cfg(test)]
 mod bundle_tests;
@@ -56,7 +60,7 @@ pub const PICTURE_CAP: usize = 5 * 1024 * 1024;
 /// The most records of each class one bundle may hold, and of any class in
 /// all: a file past one is refused whole, saying which, before anything is
 /// planned.
-pub const RECORD_LIMITS: [(&str, usize); 9] = [
+pub const RECORD_LIMITS: [(&str, usize); 10] = [
     ("page", 100),
     ("folder", 500),
     ("tile", 2000),
@@ -66,6 +70,7 @@ pub const RECORD_LIMITS: [(&str, usize); 9] = [
     ("pin", 200),
     ("image", 200),
     ("tray_icon", 256),
+    ("label", 500),
 ];
 pub const SECTION_LIMIT: usize = 10_000;
 
@@ -135,9 +140,11 @@ pub fn came_from_import(store: &SettingsStore, section: &str) -> bool {
 /// The part a record belongs to, by its class.
 fn record_part(name: &str) -> Option<BundlePart> {
     Some(match record_class_of(name)? {
-        RecordClass::Page | RecordClass::Folder | RecordClass::Tile | RecordClass::HiddenApp => {
-            BundlePart::Start
-        }
+        RecordClass::Page
+        | RecordClass::Folder
+        | RecordClass::Tile
+        | RecordClass::Label
+        | RecordClass::HiddenApp => BundlePart::Start,
         RecordClass::Command | RecordClass::Routine | RecordClass::RoutineStep => {
             BundlePart::Commands
         }

@@ -66,7 +66,7 @@ impl Start {
                 slot.placed = Placed::from(*cell);
             }
         }
-        let ghost = Placed::from(cell_at(plan.anchor, drag.size.cells()));
+        let ghost = Placed::from(cell_at(plan.anchor, drag.footprint));
         match drag.source {
             DragSource::Resize => {
                 let resized = slots

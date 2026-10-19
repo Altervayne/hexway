@@ -98,6 +98,7 @@ impl SettingsView {
                     refused: false,
                     disabled,
                     lead: 0.0,
+                    scroll: self.text_pointer.scroll(),
                 };
                 let caret = draw_text_field(context, palette, self.style, bounds, &look)?;
                 if editing.is_some() {

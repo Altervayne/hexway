@@ -119,6 +119,7 @@ impl SettingsView {
             refused: false,
             disabled: false,
             lead: 22.0,
+            scroll: self.text_pointer.scroll(),
         };
         let caret = draw_text_field(context, palette, self.style, SEARCH_FIELD, &look)?;
         if searching {

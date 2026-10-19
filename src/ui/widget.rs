@@ -119,6 +119,11 @@ pub enum QuickAction {
     Hibernate,
     /// Windows Settings at the account's own page.
     AccountSettings,
+    /// The shell `[start] terminal` names, in the profile folder.
+    Terminal,
+    /// The same shell as administrator: Windows asks first.
+    TerminalAdmin,
+    ControlPanel,
 }
 
 // ##########

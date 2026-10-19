@@ -12,6 +12,7 @@ use crate::render::theme::Palette;
 use crate::render::{
     Error as RenderError, Fill, LogicalRect, RenderContext, TextAlignment, TextStyle,
 };
+use crate::ui::controls::{FieldLayout, slid};
 use crate::ui::start::account::account_words::NAME_PLACEHOLDER;
 use crate::ui::start::edit::NameSubject;
 use crate::ui::start::{Start, Target};
@@ -72,7 +73,7 @@ impl Start {
 
     /// The name field layer.
     pub(super) fn draw_name_field(
-        &self,
+        &mut self,
         context: &mut RenderContext<'_>,
         palette: &Palette,
     ) -> Result<(), RenderError> {
@@ -82,9 +83,10 @@ impl Start {
         }
     }
 
-    /// The field's box, text and caret in `bounds`.
+    /// The field's box, text and caret in `bounds`; where its text fell is
+    /// kept for the pointer.
     pub(super) fn draw_field_in(
-        &self,
+        &mut self,
         context: &mut RenderContext<'_>,
         palette: &Palette,
         bounds: LogicalRect,
@@ -113,33 +115,37 @@ impl Start {
             let words = self.text(NAME_PLACEHOLDER);
             context.draw_text(words, TextStyle::Body, text_box, palette.text_tertiary, TextAlignment::Leading)?;
         }
-        // The text slides left so the caret stays in view; a selection shows
-        // its start.
-        let width = context.measure_text(text, TextStyle::Body).width;
-        let before = context.measure_text(field.text.before_caret(), TextStyle::Body).width;
+        // The text slides only as far as keeps the caret in view; a whole
+        // selection shows its start.
+        let stops = context.caret_stops(text, TextStyle::Body);
+        let width = stops.last().copied().unwrap_or_default();
+        let before = stops.get(field.text.caret()).copied().unwrap_or(width);
         let room = text_box.width() - 3.0;
-        let shift = match field.text.all_selected() {
+        let kept = self.fields.name.as_ref().map_or(0.0, FieldLayout::shift);
+        let shift = match field.text.selects_all() {
             true => 0.0,
-            false => (before - room).max(0.0),
+            false => slid(kept, before, width, room),
         };
         let drawn = LogicalRect {
             left: text_box.left - shift,
             right: text_box.left - shift + width.max(room) + 1.0,
             ..text_box
         };
+        let layout = FieldLayout::new(text_box, drawn.left, &stops);
+        let selection = field.text.selection();
         context.with_clip(text_box, |context| {
-            if field.text.all_selected() {
-                let selection = LogicalRect {
-                    left: text_box.left,
+            if let Some((start, end)) = selection {
+                let selected = LogicalRect {
+                    left: layout.stop(start),
                     top: middle - 9.0,
-                    right: text_box.left + width.min(text_box.width()),
+                    right: layout.stop(end),
                     bottom: middle + 9.0,
                 };
-                context.fill_rect(selection, palette.text_selection)?;
+                context.fill_rect(selected, palette.text_selection)?;
             }
             context.draw_text(text, TextStyle::Body, drawn, palette.text_primary, TextAlignment::Leading)
         })?;
-        if !field.text.all_selected() {
+        if selection.is_none() {
             let x = (text_box.left + before - shift + 1.0).min(text_box.right);
             let caret = LogicalRect {
                 left: x,
@@ -149,6 +155,7 @@ impl Start {
             };
             context.fill_rect(caret, palette.accent)?;
         }
+        self.fields.name = Some(layout);
         Ok(())
     }
 

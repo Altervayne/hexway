@@ -33,8 +33,16 @@ impl SettingsView {
             StartPointerEvent::Pressed {
                 position,
                 button: StartButton::Primary,
+                modifiers,
                 ..
-            } => self.pointer_pressed(position),
+            } => match self.field_press(position, modifiers.shift, now) {
+                Some(outcome) => outcome,
+                None => self.pointer_pressed(position),
+            },
+            StartPointerEvent::Released {
+                button: StartButton::Primary,
+                ..
+            } if self.text_pointer.release() => SettingsOutcome::unchanged(),
             StartPointerEvent::Released {
                 position,
                 button: StartButton::Primary,
@@ -57,6 +65,7 @@ impl SettingsView {
             }
             StartPointerEvent::CaptureLost => {
                 self.band_drag = None;
+                self.text_pointer.release();
                 let changed = self.pressed.take().is_some();
                 self.seed_cancel()
                     .or_else(|| self.crop_cancel())
@@ -92,6 +101,9 @@ impl SettingsView {
 
     fn pointer_moved(&mut self, position: LogicalPoint) -> SettingsOutcome {
         self.pointer_at = Some(position);
+        if let Some(outcome) = self.field_drag(position) {
+            return outcome;
+        }
         if self.pressed == Some(Target::Scrollbar) {
             let viewport = self.regions().viewport;
             let limit = self.scroll_limit();

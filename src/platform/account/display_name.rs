@@ -15,7 +15,7 @@ use windows::Win32::System::SystemInformation::{ComputerNameNetBIOS, GetComputer
 use windows::core::PWSTR;
 
 // -- Crate Imports --
-use super::registry_read::{Hive, text};
+use crate::platform::registry_read::{Hive, text};
 use super::user_sid::current_user_sid;
 
 /// The room for a name, in characters; a longer one is read in a second call.

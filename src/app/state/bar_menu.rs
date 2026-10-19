@@ -68,7 +68,7 @@ impl AppState {
             }
             MenuAction::OpenTaskManager => {
                 self.close_flyout(false);
-                self.request_launch("Task Manager", LaunchRequest::open("taskmgr.exe"));
+                self.request_launch("Task Manager", LaunchRequest::open(super::actions::TASK_MANAGER));
             }
             MenuAction::OpenHexwaySettings => {
                 self.close_flyout(false);

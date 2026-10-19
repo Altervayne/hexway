@@ -92,6 +92,8 @@ pub struct EffectiveSettings {
     pub start_lock_layout: bool,
     /// The chips on Start's band, in order.
     pub start_band: Vec<BandEntry>,
+    /// The shell Terminal opens.
+    pub start_terminal: crate::config::start::TerminalChoice,
     pub window_list: EffectiveWindowList,
     pub hives: EffectiveHives,
     /// Each calendar file slot's path, `config.ini`'s over `settings.ini`'s.
@@ -231,6 +233,11 @@ pub fn resolve_with(
                 .clone()
                 .or_else(|| settings_look.start_band.clone())
                 .unwrap_or_else(BandEntry::default_band),
+            start_terminal: config_look
+                .start_terminal
+                .clone()
+                .or_else(|| settings_look.start_terminal.clone())
+                .unwrap_or_default(),
             window_list,
             hives: EffectiveHives::layered(&config_look.hives, &settings_look.hives),
             calendar_files: std::array::from_fn(|slot| {

@@ -6,7 +6,6 @@
 mod account_picture;
 mod display_name;
 mod power_offer;
-mod registry_read;
 mod session_policy;
 mod user_sid;
 

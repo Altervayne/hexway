@@ -45,6 +45,7 @@ impl EffectiveSettings {
             SettingKey::StartHotkey => self.start_hotkey == HotkeySetting::DEFAULT,
             SettingKey::StartLockLayout => !self.start_lock_layout,
             SettingKey::StartBand => self.start_band == BandEntry::default_band(),
+            SettingKey::StartTerminal => self.start_terminal == crate::config::start::TerminalChoice::Automatic,
             SettingKey::WindowButtons => self.window_list.buttons == window_list.buttons,
             SettingKey::WindowGrouping => self.window_list.grouping == window_list.grouping,
             SettingKey::WindowShowPins => self.window_list.show_pins == window_list.show_pins,

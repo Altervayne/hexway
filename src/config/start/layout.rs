@@ -1,5 +1,6 @@
-//! The effective Start layout: pages in order, each with its folders and tiles
-//! in order and the cell each sits at, plus what has no record. The truth is
+//! The effective Start layout: pages in order, each with its groups (folders
+//! on disk), labels and tiles in order and the cell each sits at, plus what
+//! has no record. The truth is
 //! `parent` and `order`: per parent, records sort by `order`, and ties and
 //! absent orders by their place in the file, absent after present; a page's
 //! cells come from its records' `col` and `row` (`grid`), or from the ordered
@@ -14,8 +15,10 @@ use super::StartRecords;
 use super::appearance::TileAppearance;
 use super::default_name::DefaultName;
 use super::flow::CellPlacement;
+use super::footprint::Footprint;
 use super::grid::{Anchor, Wanted};
 use super::grid_pages::{distribute, resolve_pages};
+pub use super::label::StartLabel;
 use super::seed::seed_tiles;
 use super::size::TileSize;
 use super::target::TileTarget;
@@ -58,24 +61,37 @@ pub struct StartTile {
 #[derive(Clone, Debug, PartialEq)]
 pub enum StartItem {
     Tile(StartTile),
+    /// A group of tiles (`folder.<id>` on disk).
     Folder {
         /// Its own name; empty for a folder with none, which shows the name
         /// Hexway words for it.
         name: String,
-        size: TileSize,
+        size: Footprint,
         tiles: Vec<StartTile>,
         /// How many more tiles it holds that do not show.
         hidden: usize,
         /// Its record, `folder.<id>`.
         record: String,
     },
+    Label(StartLabel),
 }
 
 impl StartItem {
+    /// The cells it takes on its page.
+    pub fn footprint(&self) -> Footprint {
+        match self {
+            StartItem::Tile(tile) => tile.size.footprint(),
+            StartItem::Folder { size, .. } => *size,
+            StartItem::Label(label) => label.size,
+        }
+    }
+
+    /// The tile size its face draws at: a footprint no size has draws as the
+    /// largest size inside it.
     pub fn size(&self) -> TileSize {
         match self {
             StartItem::Tile(tile) => tile.size,
-            StartItem::Folder { size, .. } => *size,
+            item => TileSize::within(item.footprint()),
         }
     }
 
@@ -84,6 +100,7 @@ impl StartItem {
         match self {
             StartItem::Tile(tile) => tile.record.as_deref(),
             StartItem::Folder { record, .. } => Some(record),
+            StartItem::Label(label) => Some(&label.record),
         }
     }
 }
@@ -108,7 +125,7 @@ impl StartPage {
         items: Vec<StartItem>,
         record: Option<String>,
     ) -> StartPage {
-        let footprints: Vec<(u32, u32)> = items.iter().map(|item| item.size().cells()).collect();
+        let footprints: Vec<(u32, u32)> = items.iter().map(|item| item.footprint().cells()).collect();
         let cells = super::flow::flow_cells(&footprints, super::flow::GRID_COLUMNS);
         StartPage {
             name,
@@ -247,7 +264,7 @@ pub(super) fn page_wants(pages: &[PageParts]) -> Vec<Vec<Wanted>> {
             items
                 .iter()
                 .map(|(item, cell)| Wanted {
-                    size: item.size(),
+                    footprint: item.footprint(),
                     cell: *cell,
                     yields: matches!(item, StartItem::Tile(tile) if tile.locked),
                 })

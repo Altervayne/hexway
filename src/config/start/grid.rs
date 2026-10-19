@@ -15,16 +15,16 @@
 
 // -- Crate Imports --
 use super::flow::{CellPlacement, GRID_COLUMNS, GRID_ROWS, flow_cells};
-use super::size::TileSize;
+use super::footprint::Footprint;
 
 /// A tile's top-left cell: its column and its row, from 0.
 pub type Anchor = (u32, u32);
 
-/// A page item as its record places it: its size, the cell it names, and
-/// whether it yields that cell to every other item (a launcher's tile).
+/// A page item as its record places it: its footprint, the cell it names,
+/// and whether it yields that cell to every other item (a launcher's tile).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Wanted {
-    pub size: TileSize,
+    pub footprint: Footprint,
     pub cell: Option<Anchor>,
     pub yields: bool,
 }
@@ -124,7 +124,7 @@ pub fn kept_inside(wanted: Anchor, (columns, rows): (u32, u32)) -> Anchor {
 /// no cell flows.
 pub fn resolve_page(entries: &[Wanted]) -> (Vec<Option<CellPlacement>>, Vec<usize>) {
     if entries.iter().all(|entry| entry.cell.is_none()) {
-        let footprints: Vec<(u32, u32)> = entries.iter().map(|entry| entry.size.cells()).collect();
+        let footprints: Vec<(u32, u32)> = entries.iter().map(|entry| entry.footprint.cells()).collect();
         let cells = flow_cells(&footprints, GRID_COLUMNS)
             .into_iter()
             .map(|cell| inside(cell).then_some(cell))
@@ -139,7 +139,7 @@ pub fn resolve_page(entries: &[Wanted]) -> (Vec<Option<CellPlacement>>, Vec<usiz
             let Some(anchor) = entry.cell.filter(|_| entry.yields == yielding) else {
                 continue;
             };
-            let wanted = at(anchor, entry.size.cells());
+            let wanted = at(anchor, entry.footprint.cells());
             if occupancy.fits(wanted) {
                 occupancy.take(wanted);
                 placed[index] = Some(wanted);
@@ -151,15 +151,15 @@ pub fn resolve_page(entries: &[Wanted]) -> (Vec<Option<CellPlacement>>, Vec<usiz
     moved.sort_unstable();
     for index in moved.iter().copied() {
         let entry = entries[index];
-        let wanted = kept_inside(entry.cell.unwrap_or((0, 0)), entry.size.cells());
-        if let Some(found) = occupancy.nearest(entry.size.cells(), wanted) {
+        let wanted = kept_inside(entry.cell.unwrap_or((0, 0)), entry.footprint.cells());
+        if let Some(found) = occupancy.nearest(entry.footprint.cells(), wanted) {
             occupancy.take(found);
             placed[index] = Some(found);
         }
     }
     for (index, entry) in entries.iter().enumerate() {
         if entry.cell.is_none() {
-            if let Some(found) = occupancy.first(entry.size.cells()) {
+            if let Some(found) = occupancy.first(entry.footprint.cells()) {
                 occupancy.take(found);
                 placed[index] = Some(found);
             }
@@ -174,6 +174,16 @@ pub fn first_free(placed: &[CellPlacement], footprint: (u32, u32)) -> Option<Anc
     placed.iter().for_each(|cell| occupancy.take(*cell));
     occupancy
         .first(footprint)
+        .map(|found| (found.column, found.row))
+}
+
+/// The free anchor nearest `wanted` for a footprint among `placed`, ties to
+/// the upper, then the left one.
+pub fn nearest_free(placed: &[CellPlacement], footprint: (u32, u32), wanted: Anchor) -> Option<Anchor> {
+    let mut occupancy = Occupancy::new();
+    placed.iter().for_each(|cell| occupancy.take(*cell));
+    occupancy
+        .nearest(footprint, wanted)
         .map(|found| (found.column, found.row))
 }
 
@@ -296,7 +306,7 @@ mod tests {
 
     fn wanted(size: TileSize, cell: Option<Anchor>) -> Wanted {
         Wanted {
-            size,
+            footprint: size.footprint(),
             cell,
             yields: false,
         }
@@ -316,7 +326,7 @@ mod tests {
             .into_iter()
             .map(|size| wanted(size, None))
             .collect();
-        let footprints: Vec<(u32, u32)> = entries.iter().map(|entry| entry.size.cells()).collect();
+        let footprints: Vec<(u32, u32)> = entries.iter().map(|entry| entry.footprint.cells()).collect();
         let (cells, moved) = resolve_page(&entries);
         let flowed: Vec<Option<CellPlacement>> =
             flow_cells(&footprints, 12).into_iter().map(Some).collect();
@@ -366,7 +376,7 @@ mod tests {
     #[test]
     fn a_launcher_yields_its_cell_to_a_tile_the_person_put_there() {
         let launcher = Wanted {
-            size: TileSize::Medium,
+            footprint: TileSize::Medium.footprint(),
             cell: Some((0, 0)),
             yields: true,
         };

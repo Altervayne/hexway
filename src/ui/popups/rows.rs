@@ -10,6 +10,7 @@ use crate::ui::copy::Phrase;
 use crate::ui::start::IconOf;
 use super::card_toolbar::WindowCard;
 use super::menu_action::MenuAction;
+use super::name_field::NameField;
 
 /// A window row's height, and a menu row's.
 pub(super) const ROW: f32 = 36.0;
@@ -81,9 +82,8 @@ pub enum FlyoutRow {
     },
     /// A panel's title, and what it says beside it.
     Heading { text: String, detail: String },
-    /// The name being typed; `fresh` while all of it is selected, so the
-    /// first key replaces it.
-    Name { text: String, fresh: bool },
+    /// The name being typed.
+    Name(NameField),
     /// A window to tick, by id; one Hexway cannot arrange says why and
     /// cannot be ticked.
     Check {
@@ -122,6 +122,12 @@ pub enum FlyoutRow {
 }
 
 impl FlyoutRow {
+    /// A name field holding `text`, all of it selected, so the first key
+    /// replaces it.
+    pub fn name(text: &str) -> FlyoutRow {
+        FlyoutRow::Name(NameField::new(text))
+    }
+
     /// Whether `other` is this row as it reads now: the same window, app,
     /// launch or action, whatever its title, count or marks say.
     pub(super) fn is_same_row(&self, other: &FlyoutRow) -> bool {
@@ -136,7 +142,7 @@ impl FlyoutRow {
             }
             (FlyoutRow::Check { id, .. }, FlyoutRow::Check { id: other, .. }) => id == other,
             (FlyoutRow::Tip { .. }, FlyoutRow::Tip { .. })
-            | (FlyoutRow::Name { .. }, FlyoutRow::Name { .. })
+            | (FlyoutRow::Name(_), FlyoutRow::Name(_))
             | (FlyoutRow::Swatches { .. }, FlyoutRow::Swatches { .. })
             | (FlyoutRow::Mode { .. }, FlyoutRow::Mode { .. }) => true,
             _ => false,
@@ -189,7 +195,7 @@ impl FlyoutRow {
             FlyoutRow::Swatches { colors, more, .. } => {
                 (0.0, super::form_input::swatches_height(colors.len(), *more))
             }
-            FlyoutRow::Heading { .. } | FlyoutRow::Name { .. } => (0.0, FORM_ROW),
+            FlyoutRow::Heading { .. } | FlyoutRow::Name(_) => (0.0, FORM_ROW),
             FlyoutRow::Check { .. } => (0.0, CHECK_ROW),
             FlyoutRow::Note { .. } | FlyoutRow::Member { .. } => (0.0, LINE_ROW),
             FlyoutRow::Miniature(_) => (0.0, super::card_miniature::MINIATURE_ROW),

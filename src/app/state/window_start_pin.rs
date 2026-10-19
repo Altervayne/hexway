@@ -11,7 +11,7 @@ use super::start_lifecycle::StartSource;
 use crate::app::windows::grouping::ListSlot;
 use crate::app::windows::identity::program_path;
 use crate::config::{
-    AppIconTarget, LayoutEdit, StartItem, StartTile, TileTarget, resolve_start_layout,
+    AppIconTarget, LayoutEdit, StartTile, TileTarget, resolve_start_layout,
 };
 
 impl AppState {
@@ -24,16 +24,7 @@ impl AppState {
             &self.settings.effective.launcher.entries,
         );
         let text = target.to_text();
-        let held = layout
-            .pages
-            .iter()
-            .flat_map(|page| &page.items)
-            .any(|item| match item {
-                StartItem::Tile(tile) => same_target(tile, &text),
-                StartItem::Folder { tiles, .. } => {
-                    tiles.iter().any(|tile| same_target(tile, &text))
-                }
-            });
+        let held = layout.tiles().any(|tile| same_target(tile, &text));
         (!held).then_some(target)
     }
 

@@ -19,8 +19,7 @@ use super::{
     EDGE_DWELL, EDGE_ZONE, FOLDER_DWELL, STILL_DISTANCE,
 };
 use crate::config::{
-    Anchor, CellPlacement, GRID_COLUMNS, GRID_ROWS, StartItem, TileSize, cell_at, make_room,
-    on_grid as inside,
+    Anchor, CellPlacement, GRID_COLUMNS, GRID_ROWS, StartItem, cell_at, make_room, on_grid as inside,
 };
 use crate::render::LogicalPoint;
 use crate::ui::start::flow::{PITCH, Placed};
@@ -47,31 +46,12 @@ impl DragSession {
     }
 
     /// The cells of the other items on the grid, by page index, as the drop
-    /// leaves them, counting a folder's hidden tiles as the edit does: a
-    /// folder the lifted tile leaves holding one shown tile alone becomes
-    /// that tile, medium, at the folder's place, and one it leaves empty goes.
+    /// leaves them: a folder the lifted tile leaves keeps its place and size,
+    /// as the edit keeps it.
     fn other_cells(&self, frame: &DragFrame<'_>) -> Vec<(usize, CellPlacement)> {
-        let left_behind = match frame.items.get(self.item.index) {
-            Some(StartItem::Folder { tiles, hidden, .. })
-                if self.source == DragSource::Folder && self.item.page == frame.page =>
-            {
-                Some((tiles.len().saturating_sub(1), *hidden))
-            }
-            _ => None,
-        };
         self.others(frame)
             .into_iter()
-            .filter_map(|index| {
-                let mut cell = *frame.cells.get(index)?;
-                if index == self.item.index {
-                    match left_behind {
-                        Some((0, 0)) => return None,
-                        Some((1, 0)) => (cell.columns, cell.rows) = TileSize::Medium.cells(),
-                        _ => {}
-                    }
-                }
-                Some((index, cell))
-            })
+            .filter_map(|index| Some((index, *frame.cells.get(index)?)))
             .filter(|(_, cell)| inside(*cell))
             .collect()
     }
@@ -81,7 +61,7 @@ impl DragSession {
     pub(super) fn plan_at(&self, frame: &DragFrame<'_>, anchor: Anchor) -> DropPlan {
         let others = self.other_cells(frame);
         let cells: Vec<CellPlacement> = others.iter().map(|(_, cell)| *cell).collect();
-        let dropped = cell_at(anchor, self.size.cells());
+        let dropped = cell_at(anchor, self.footprint);
         let lifted_here = matches!(self.source, DragSource::Page | DragSource::Resize)
             && self.item.page == frame.page;
         let vacated = frame
@@ -106,7 +86,7 @@ impl DragSession {
 
     /// The cell nearest the lifted tile's top-left, kept on the grid.
     fn anchor_under(&self, frame: &DragFrame<'_>) -> Anchor {
-        let (columns, rows) = self.size.cells();
+        let (columns, rows) = self.footprint;
         let cell = |offset: f32, last: u32| (offset / PITCH).round().clamp(0.0, last as f32) as u32;
         let left = self.pointer.x - self.grab.x - frame.body.left;
         let top = self.pointer.y - self.grab.y - frame.body.top;
@@ -173,7 +153,9 @@ impl DragSession {
             self.over_tile = Some(tile);
             let rect = Placed::from(cell).bounds(0.0, 0.0);
             let fraction = (grid.x - rect.left) / rect.width();
-            let mergeable = frame.edit && !self.is_folder;
+            // A label is pushed like any item, but never merges.
+            let onto_label = matches!(frame.items.get(tile), Some(StartItem::Label(_)));
+            let mergeable = frame.edit && !self.is_folder && !onto_label;
             if mergeable && (0.25..=0.75).contains(&fraction) {
                 self.merge_dwell(tile, point, now);
                 return self.replan(frame, None);

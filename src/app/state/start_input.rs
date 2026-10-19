@@ -2,15 +2,28 @@
 //! translated into Start's vocabulary, folded in, and the outcome acted on: a
 //! repaint, the next wake, a run, an edit to commit, a step to walk. After
 //! each one the drag window follows the lifted tile and the icons the view
-//! wants are asked for. Clipboard work and results from the workers arrive
-//! here too.
+//! wants are asked for. Results from the workers arrive here too, and the
+//! clipboard work of Start's, the settings window's and the window list
+//! surface's fields: opening the clipboard can send messages to the program
+//! that owns it, so copying and reading run outside every handler, and what
+//! a paste read comes back through the work-results signal to the surface
+//! that asked, if still open.
 
 // -- Crate Imports --
 use super::AppState;
 use super::routines::run::UNUSABLE_STEP;
 use crate::app::input_words::{start_key_event, start_pointer_event};
-use crate::platform::{KeyEvent, MouseEvent, PathPresence, paste_text};
+use crate::platform::{KeyEvent, MouseEvent, PathPresence, SystemEvent, WindowHandle, copy_text, paste_text};
 use crate::ui::{StartAction, StartOutcome, TileStatus};
+
+/// The surface a paste was read for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum PasteTarget {
+    Start,
+    Settings,
+    /// The window list surface's name field.
+    Flyout,
+}
 
 impl AppState {
     /// A key reached Start.
@@ -43,7 +56,8 @@ impl AppState {
             StartAction::AskCancelled(run) => self.ask_cancelled(&run),
             StartAction::PickPicture => self.pick_picture(),
             StartAction::HiveIcon { hive, icon } => self.set_hive_icon(&hive, icon),
-            StartAction::Paste => self.paste_into_start(),
+            StartAction::Paste => self.paste_from_clipboard(self.start.handle, PasteTarget::Start),
+            StartAction::CopyText(text) => self.copy_to_clipboard(self.start.handle, text),
             StartAction::CannotRun(label) => {
                 eprintln!("hexway: {label} did not run: {UNUSABLE_STEP}");
             }
@@ -65,23 +79,6 @@ impl AppState {
         self.request_wanted_icons();
     }
 
-    /// Read the clipboard outside the handler (its owner may be asked to render
-    /// it), then hand the text to Start through the work-results signal.
-    fn paste_into_start(&mut self) {
-        let owner = self.start.handle;
-        let slot = std::rc::Rc::clone(&self.pasted_text);
-        let poster = self.host.handle().worker_poster();
-        let scheduled = self.host.handle().run_outside_handler(move || {
-            if let Some(text) = paste_text(owner) {
-                *slot.borrow_mut() = Some(text);
-                let _ = poster.post_signal(crate::platform::SystemEvent::WorkResultsReady);
-            }
-        });
-        if let Err(error) = scheduled {
-            eprintln!("hexway: the clipboard could not be read: {error}");
-        }
-    }
-
     /// Take everything the workers and the clipboard left for the UI thread.
     pub(super) fn drain_work_results(&mut self) {
         self.drain_launcher_outcomes();
@@ -93,12 +90,51 @@ impl AppState {
         self.drain_window_facts();
         self.drain_arranger();
         self.drain_agenda();
+        self.deliver_pasted_text();
+    }
+
+    /// Put `text` on the clipboard, owned by `owner`, outside the handler.
+    pub(super) fn copy_to_clipboard(&self, owner: WindowHandle, text: String) {
+        let scheduled = self.host.handle().run_outside_handler(move || {
+            if let Err(error) = copy_text(owner, &text) {
+                eprintln!("hexway: the text could not be copied: {error}");
+            }
+        });
+        if let Err(error) = scheduled {
+            eprintln!("hexway: the text could not be copied: {error}");
+        }
+    }
+
+    /// Read the clipboard outside the handler for `target`'s field.
+    pub(super) fn paste_from_clipboard(&mut self, owner: WindowHandle, target: PasteTarget) {
+        let slot = std::rc::Rc::clone(&self.pasted_text);
+        let poster = self.host.handle().worker_poster();
+        let scheduled = self.host.handle().run_outside_handler(move || {
+            if let Some(text) = paste_text(owner) {
+                *slot.borrow_mut() = Some((target, text));
+                let _ = poster.post_signal(SystemEvent::WorkResultsReady);
+            }
+        });
+        if let Err(error) = scheduled {
+            eprintln!("hexway: the clipboard could not be read: {error}");
+        }
+    }
+
+    /// Hand what a paste read to the surface it was for, if still open.
+    fn deliver_pasted_text(&mut self) {
         let pasted = self.pasted_text.borrow_mut().take();
-        if let Some(text) = pasted {
-            if self.start.visible && !self.start.closing {
+        match pasted {
+            Some((PasteTarget::Start, text)) if self.start.visible && !self.start.closing => {
                 let outcome = self.start.start.paste(&text);
                 self.act_on_start_outcome(outcome);
             }
+            Some((PasteTarget::Settings, text)) => self.with_settings_view(|view| view.paste(&text)),
+            Some((PasteTarget::Flyout, text)) if self.flyout.visible => {
+                if let Some(outcome) = self.flyout.flyout.as_mut().map(|flyout| flyout.paste(&text)) {
+                    self.act_on_flyout_outcome(outcome);
+                }
+            }
+            _ => {}
         }
     }
 

@@ -5,7 +5,7 @@
 use super::ImportMode;
 use super::bundle_hostile_tests::{applied, import_with, written};
 use crate::config::config_file::LauncherEntry;
-use crate::config::start::{StartItem, StartLayout, on_grid, resolve_start_layout};
+use crate::config::start::{StartLayout, on_grid, resolve_start_layout};
 use crate::config::{StoreOperation, store_from_text};
 
 const HEAD: &str = "[export]\nschema = 1\nparts = look, bar, start, commands, keyboard\n";
@@ -15,11 +15,7 @@ fn placed(layout: &StartLayout) -> Vec<(Option<String>, bool)> {
     let mut found = Vec::new();
     for page in &layout.pages {
         for (item, cell) in page.items.iter().zip(&page.cells) {
-            let record = match item {
-                StartItem::Tile(tile) => tile.record.clone(),
-                StartItem::Folder { record, .. } => Some(record.clone()),
-            };
-            found.push((record, on_grid(*cell)));
+            found.push((item.record().map(str::to_owned), on_grid(*cell)));
         }
     }
     found

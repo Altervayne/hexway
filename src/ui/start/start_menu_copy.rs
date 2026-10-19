@@ -19,6 +19,7 @@ pub(super) const REMOVE_FROM_FOLDER: TextKey = TextKey::new("start.menu.remove_f
 pub(super) const UNPIN_FROM_START: TextKey = TextKey::new("start.menu.unpin_from_start");
 pub(super) const PIN_TO_START: TextKey = TextKey::new("window_menu.pin_to_start");
 pub(super) const UNPIN_FOLDER: TextKey = TextKey::new("start.menu.unpin_folder");
+pub(super) const UNGROUP: TextKey = TextKey::new("start.menu.ungroup");
 pub(super) const SET_IN_LAUNCHER: TemplateKey<1> =
     TemplateKey::new("start.menu.set_in_launcher", ["section"]);
 pub(super) const SET_IN_START_SECTION: TextKey = TextKey::new("start.menu.set_in_start_section");
@@ -44,7 +45,7 @@ pub(super) const VERB_DELETE: TextKey = TextKey::new("start.confirm.delete_verb"
 pub(super) const VERB_RESET: TextKey = TextKey::new("start.confirm.reset_verb");
 pub(super) const UNPIN_FOLDER_QUESTION: PluralKey<0> =
     PluralKey::new("start.confirm.unpin_folder", []);
-pub(super) const DELETE_PAGE_QUESTION: TextKey = TextKey::new("start.confirm.delete_page");
+pub(super) const DELETE_PAGE_QUESTION: PluralKey<0> = PluralKey::new("start.confirm.delete_page", []);
 pub(super) const RESET_LAYOUT_QUESTION: TextKey = TextKey::new("start.confirm.reset_layout");
 
 // The picture picker.

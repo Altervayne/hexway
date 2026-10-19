@@ -55,7 +55,7 @@ fn the_field_holds_the_alias_selected_and_stops_at_sixty_four_characters() {
     });
     start.begin_account_name(false);
     let field = start.arrange.name.as_ref().expect("a field");
-    assert!(field.text.all_selected());
+    assert!(field.text.selects_all());
     assert_eq!(field.text.text(), "Corridor");
     start.paste(&format!("{}\nsecond line", "x".repeat(70)));
     assert_eq!(start.arrange.name.as_ref().map(|field| field.text.text().chars().count()), Some(64));

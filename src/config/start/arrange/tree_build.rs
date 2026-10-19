@@ -13,11 +13,12 @@ use super::super::grid_pages::{distribute, resolve_pages};
 use super::super::layout::{
     Slot, StartItem, StartTile, folder_slots, in_order, page_slots, unnamed_launchers,
 };
+use super::super::label::LabelAlign;
 use super::super::layout_records::TileParent;
 use super::super::seed::seed_tiles;
 use super::super::size::TileSize;
 use super::super::target::TileTarget;
-use super::tree::{FolderNode, Node, NodeId, PageNode, Stored, TileNode, Tree};
+use super::tree::{FolderNode, LabelNode, Node, NodeId, PageNode, Stored, TileNode, Tree};
 use crate::config::config_file::LauncherEntry;
 
 /// The tree `records` and the `config.ini` launchers make.
@@ -34,14 +35,12 @@ pub(super) fn build_tree(records: &StartRecords, launchers: &[LauncherEntry]) ->
                 .collect();
             tree.pages.push(PageNode {
                 id: NodeId::Record(format!("page.{}", page.id)),
-                stored: Some(Stored {
-                    parent: String::new(),
-                    order: page.order,
-                    size: TileSize::Medium,
-                    name: page.name.clone(),
-                    appearance: TileAppearance::default(),
-                    cell: None,
-                }),
+                stored: Some(Stored::placed(
+                    String::new(),
+                    page.order,
+                    TileSize::Medium.footprint(),
+                    page.name.clone(),
+                )),
                 name: page.name.clone(),
                 children,
             });
@@ -112,16 +111,28 @@ fn node_of(
             Node::Folder(FolderNode {
                 id: NodeId::Record(record),
                 stored: folder.map(|folder| Stored {
-                    parent: format!("page.{}", folder.page),
-                    order: folder.order,
-                    size: folder.size,
-                    name: folder.name.clone(),
-                    appearance: TileAppearance::default(),
                     cell: folder.cell,
+                    ..Stored::placed(format!("page.{}", folder.page), folder.order, folder.size, folder.name.clone())
                 }),
                 size,
                 name: folder.and_then(|folder| folder.name.clone()),
                 children,
+                cell: None,
+            })
+        }
+        Slot::Shown(StartItem::Label(label)) => {
+            let id = label.record.strip_prefix("label.").unwrap_or(&label.record).to_owned();
+            let written = records.labels.iter().find(|written| written.id == id);
+            Node::Label(LabelNode {
+                id: NodeId::Record(label.record),
+                stored: written.map(|written| Stored {
+                    align: written.align,
+                    cell: written.cell,
+                    ..Stored::placed(format!("page.{}", written.page), written.order, written.size, written.text.clone())
+                }),
+                size: label.size,
+                text: written.and_then(|written| written.text.clone()),
+                align: label.align,
                 cell: None,
             })
         }
@@ -140,7 +151,10 @@ fn tile_node(records: &StartRecords, tile: StartTile, tree: &mut Tree) -> TileNo
     };
     // A tile in a folder shows as medium whatever its record says; the record
     // keeps its own size until an edit changes it.
-    let size = stored.as_ref().map_or(tile.size, |stored| stored.size);
+    let size = stored
+        .as_ref()
+        .and_then(|stored| TileSize::of_footprint(stored.size))
+        .unwrap_or(tile.size);
     TileNode {
         id,
         name: stored.as_ref().and_then(|stored| stored.name.clone()),
@@ -164,7 +178,8 @@ fn hidden_node(records: &StartRecords, record: &str) -> TileNode {
         id: NodeId::Record(record.to_owned()),
         size: stored
             .as_ref()
-            .map_or(TileSize::Medium, |stored| stored.size),
+            .and_then(|stored| TileSize::of_footprint(stored.size))
+            .unwrap_or(TileSize::Medium),
         name: None,
         stored,
         shown_name: String::new(),
@@ -187,9 +202,10 @@ fn stored_tile(records: &StartRecords, record: &str) -> Option<Stored> {
             TileParent::Folder(folder) => format!("folder.{folder}"),
         },
         order: tile.order,
-        size: tile.size,
+        size: tile.size.footprint(),
         name: tile.label.clone(),
         appearance: tile.appearance.clone(),
+        align: LabelAlign::default(),
         cell: tile.cell,
     })
 }
@@ -207,7 +223,7 @@ pub(super) fn place_pages(tree: &mut Tree) {
                 .iter()
                 .filter(|child| !child.is_hidden())
                 .map(|child| Wanted {
-                    size: child.size(),
+                    footprint: child.footprint(),
                     cell: child.stored().and_then(|stored| stored.cell),
                     yields: matches!(child, Node::Tile(tile) if tile.locked),
                 })

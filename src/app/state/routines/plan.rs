@@ -49,6 +49,9 @@ pub(in crate::app::state) fn action_named(token: &str) -> Option<QuickAction> {
         "emoji_panel" => QuickAction::EmojiPanel,
         "recycle_bin" => QuickAction::RecycleBin,
         "run_dialog" => QuickAction::RunDialog,
+        "terminal" => QuickAction::Terminal,
+        "terminal_admin" => QuickAction::TerminalAdmin,
+        "control_panel" => QuickAction::ControlPanel,
         _ => return None,
     })
 }

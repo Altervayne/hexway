@@ -58,6 +58,7 @@ mod presentation;
 mod quit_for_setup;
 mod reassert_budget;
 mod region_calendar;
+mod registry_read;
 mod reserved_messages;
 mod run_at_sign_in;
 mod save_dialog;
@@ -66,6 +67,7 @@ mod session;
 mod session_end;
 mod shell_change;
 mod shell_icon;
+mod shells;
 mod single_instance;
 mod sound;
 mod system_caret;
@@ -169,6 +171,7 @@ pub use account::{
 pub use session_end::set_session_end_action;
 pub use shell_change::ShellChangeRegistration;
 pub use shell_icon::{IconPass, IconResult, IconSource, shell_icon};
+pub use shells::{DetectedShells, WINDOWS_TERMINAL_APPS, control_panel_turned_off, detect_shells};
 pub use single_instance::{finish_starting, hand_over_to_running_hexway};
 pub use sound::{
     AudioDevices, AudioMixer, AudioOutput, MixerReading, Nudge, OutputFault, OutputKind, OutputReading,

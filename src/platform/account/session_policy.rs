@@ -7,7 +7,7 @@
 use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CLEANBOOT, SM_REMOTESESSION};
 
 // -- Crate Imports --
-use super::registry_read::{Hive, dword};
+use crate::platform::registry_read::{Hive, dword};
 
 const SYSTEM_POLICIES: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\System";
 const EXPLORER_POLICIES: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer";

@@ -18,13 +18,16 @@ mod editor;
 mod empty_start;
 mod executable;
 mod flow;
+mod footprint;
 mod grid;
 mod grid_pages;
 mod hotkey;
 mod icon;
+mod label;
 mod layout;
 mod layout_records;
 mod layout_slots;
+mod layout_walk;
 mod names;
 mod placement;
 mod problem;
@@ -42,6 +45,7 @@ mod start_tests;
 mod step_placement;
 mod step_window;
 mod target;
+mod terminal_choice;
 mod tile_resolve;
 mod trust_carry;
 mod trust_verdict;
@@ -52,6 +56,7 @@ use super::diagnostic::Diagnostic;
 use super::ini::IniDocument;
 use super::record_span::RecordHealth;
 use command::{check_hidden_app, read_command};
+use label::{LabelRecord, read_label};
 use layout_records::{
     FolderRecord, PageRecord, TileParent, TileRecord, read_folder, read_page, read_tile,
 };
@@ -82,11 +87,12 @@ pub(in crate::config) use self::{
 };
 pub use command::{CommandLine, CommandRecord};
 pub use flow::{CellPlacement, GRID_COLUMNS, GRID_ROWS, flow_cells};
+pub use footprint::{Footprint, FootprintBounds, GROUP_FOOTPRINTS, LABEL_FOOTPRINTS};
+pub use label::normalize_label_text;
 pub use grid::{Anchor, at as cell_at, first_free, inside as on_grid, kept_inside, make_room};
 pub use hotkey::{ChordConcern, HotkeyChord, HotkeyKey, HotkeySetting};
 pub use layout::{
-    LayoutNotice, StartItem, StartLayout, StartPage, StartTile, launcher_named,
-    resolve_start_layout,
+    LayoutNotice, StartItem, StartLayout, StartPage, StartTile, launcher_named, resolve_start_layout,
 };
 pub(in crate::config) use layout_records::{read_order, report_known_keys as report_record_keys};
 pub(in crate::config) use names::is_id as is_record_id;
@@ -106,6 +112,7 @@ pub use size::TileSize;
 pub use step_window::WindowPlace;
 pub(in crate::config) use step_window::read_matcher;
 pub use target::TileTarget;
+pub use terminal_choice::TerminalChoice;
 pub use trust_carry::{carried_trust, made_routine_trust, trust_fingerprints};
 pub use trust_verdict::{untrusted_records, untrusted_tile};
 pub use window_matcher::{IfOpen, TitleRule, WindowMatcher};
@@ -120,6 +127,7 @@ pub struct StartRecords {
     pages: Vec<PageRecord>,
     folders: Vec<FolderRecord>,
     tiles: Vec<TileRecord>,
+    labels: Vec<LabelRecord>,
     commands: Vec<CommandRecord>,
     routines: Vec<RoutineRecord>,
     /// The person's icons for apps, the first for each app.
@@ -175,7 +183,7 @@ pub(in crate::config) fn read_start_records(
         has_layout: document
             .spans()
             .iter()
-            .any(|span| start_class_of(&span.name).is_some_and(StartClass::is_layout)),
+            .any(|span| start_class_of(&span.name).is_some_and(StartClass::holds_tiles)),
         span_names: document
             .spans()
             .iter()
@@ -212,6 +220,7 @@ pub(in crate::config) fn read_start_records(
                 .folders
                 .extend(read_folder(section, &name, &mut sink)),
             StartClass::Tile => records.tiles.extend(read_tile(section, &name, &mut sink)),
+            StartClass::Label => records.labels.extend(read_label(section, &name, &mut sink)),
             StartClass::Command => records
                 .commands
                 .extend(read_command(section, &name, &mut sink)),
@@ -230,6 +239,12 @@ pub(in crate::config) fn read_start_records(
     records
 }
 
+/// Whether `name` is a record of a layout class (a page, a folder, a tile, a
+/// label): what Start's Reset removes, and an import replacing the pages.
+pub(in crate::config) fn is_layout_record(name: &str) -> bool {
+    start_class_of(name).is_some_and(StartClass::is_layout)
+}
+
 /// The routine id a step's name starts with, when the name is a step's at all.
 pub(in crate::config) fn step_routine(name: &str) -> Option<String> {
     if start_class_of(name) != Some(StartClass::RoutineStep) {
@@ -240,8 +255,8 @@ pub(in crate::config) fn step_routine(name: &str) -> Option<String> {
     names::is_id(routine).then(|| routine.to_ascii_lowercase())
 }
 
-/// Report, once per parent, the folders and tiles whose page or folder is
-/// missing or not used.
+/// Report, once per parent, the folders, labels and tiles whose page or
+/// folder is missing or not used.
 fn report_orphans(records: &StartRecords, sink: &mut StartRecordSink<'_>) {
     let page_exists = |id: &str| records.pages.iter().any(|page| page.id == id);
     let folder_shown = |id: &str| {
@@ -258,9 +273,14 @@ fn report_orphans(records: &StartRecords, sink: &mut StartRecordSink<'_>) {
         Some((_, count, _)) => *count += 1,
         None => orphans.push((parent, 1, line_number)),
     };
-    for folder in &records.folders {
-        if !page_exists(&folder.page) {
-            note(format!("page.{}", folder.page), folder.line_number);
+    for (page, line_number) in records
+        .folders
+        .iter()
+        .map(|folder| (&folder.page, folder.line_number))
+        .chain(records.labels.iter().map(|label| (&label.page, label.line_number)))
+    {
+        if !page_exists(page) {
+            note(format!("page.{page}"), line_number);
         }
     }
     for tile in &records.tiles {

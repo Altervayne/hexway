@@ -3,7 +3,7 @@
 //! keeps with a grid twice as coarse, live with the model.
 
 // -- Crate Imports --
-use crate::config::{CellPlacement, TileSize, flow_cells};
+use crate::config::{CellPlacement, flow_cells};
 use crate::render::LogicalRect;
 
 /// Grid cells: 40 square, 8 apart.
@@ -52,11 +52,6 @@ pub(super) fn flow(footprints: &[(u32, u32)], columns: u32) -> Vec<Placed> {
         .into_iter()
         .map(Placed::from)
         .collect()
-}
-
-/// The footprints of a page's sizes.
-pub(super) fn footprints(sizes: impl Iterator<Item = TileSize>) -> Vec<(u32, u32)> {
-    sizes.map(TileSize::cells).collect()
 }
 
 // #########

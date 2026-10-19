@@ -13,7 +13,7 @@ use crate::app::windows::bar_place::{initial_of, program_name};
 use crate::app::windows::grouping::{ListRules, ListSlot, list_slots};
 use crate::app::windows::identity::program_path;
 use crate::app::windows::model::WindowEntry;
-use crate::config::{StartItem, StartTile, TileTarget, WindowGrouping, resolve_start_layout};
+use crate::config::{TileTarget, WindowGrouping, resolve_start_layout};
 use crate::ui::{IconOf, StartWindow};
 
 impl AppState {
@@ -35,18 +35,10 @@ impl AppState {
             &self.settings.effective.launcher.entries,
         );
         let mut targets: Vec<TileTarget> = Vec::new();
-        let mut add = |tile: &StartTile| {
+        for tile in layout.tiles() {
             if let Some(target @ (TileTarget::App(_) | TileTarget::Path(_))) = &tile.target {
                 if !targets.contains(target) {
                     targets.push(target.clone());
-                }
-            }
-        };
-        for page in &layout.pages {
-            for item in &page.items {
-                match item {
-                    StartItem::Tile(tile) => add(tile),
-                    StartItem::Folder { tiles, .. } => tiles.iter().for_each(&mut add),
                 }
             }
         }

@@ -19,7 +19,7 @@ use super::start_copy::{
 use super::tiles::{TileGlyph, tile_glyph};
 use super::tray_results::{is_tray_icon, tray_lines};
 use super::window_results::window_entries;
-use crate::config::{StartItem, StartLayout, StartTile, TileTarget};
+use crate::config::{StartLayout, StartTile, TileTarget};
 use crate::locale::{Catalog, TextKey, folded_needle};
 use crate::ui::widget::QuickAction;
 
@@ -244,14 +244,7 @@ fn app_entries(layout: &StartLayout, apps: &AppList, catalog: &Catalog) -> Vec<E
             });
         }
     };
-    for page in &layout.pages {
-        for item in &page.items {
-            match item {
-                StartItem::Tile(tile) => add(tile),
-                StartItem::Folder { tiles, .. } => tiles.iter().for_each(&mut add),
-            }
-        }
-    }
+    layout.tiles().for_each(&mut add);
     for app in &apps.apps {
         let target = app.target();
         let pinned = entries

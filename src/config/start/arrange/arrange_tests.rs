@@ -10,7 +10,7 @@ mod tests {
     use crate::config::config_file::LauncherEntry;
     use crate::config::settings::{SettingsStore, StoreOperation};
     use crate::config::start::{
-        ArrangeRefusal, DefaultName, EditSaid, IdSource, ItemAddress, ItemName, LayoutEdit, PageAddress, arrange,
+        ArrangeRefusal, EditSaid, IdSource, ItemAddress, ItemName, LayoutEdit, PageAddress, arrange,
     };
     use crate::config::start::{
         StartItem, StartLayout, StartTile, TileSize, TileTarget, resolve_start_layout,
@@ -68,6 +68,7 @@ mod tests {
                     let inner: Vec<String> = tiles.iter().map(StartTile::test_name).collect();
                     format!("{}[{}]", test_folder_name(name), inner.join(","))
                 }
+                StartItem::Label(label) => format!("label {}", label.text),
             })
             .collect()
     }
@@ -107,7 +108,15 @@ mod tests {
                         };
                     }
                 }
-                StartItem::Tile(_) => {}
+                StartItem::Label(written) if format!("label {}", written.text) == label => {
+                    return ItemAddress {
+                        page,
+                        index,
+                        folder_index: None,
+                        record: Some(written.record.clone()),
+                    };
+                }
+                StartItem::Tile(_) | StartItem::Label(_) => {}
             }
         }
         panic!("{label} is not on page {page}");
@@ -174,17 +183,7 @@ mod tests {
 
     /// Every tile's target, sorted: the multiset no edit but an unpin changes.
     fn targets(layout: &StartLayout) -> Vec<String> {
-        let mut found: Vec<String> = Vec::new();
-        for page in &layout.pages {
-            for item in &page.items {
-                match item {
-                    StartItem::Tile(tile) => found.push(format!("{:?}", tile.target)),
-                    StartItem::Folder { tiles, .. } => {
-                        found.extend(tiles.iter().map(|tile| format!("{:?}", tile.target)));
-                    }
-                }
-            }
-        }
+        let mut found: Vec<String> = layout.tiles().map(|tile| format!("{:?}", tile.target)).collect();
         found.sort();
         found
     }
@@ -277,7 +276,7 @@ mod tests {
     }
 
     #[test]
-    fn a_folder_left_with_one_tile_becomes_that_tile_and_dropping_back_changes_nothing() {
+    fn a_folder_left_with_one_tile_or_none_stays_and_dropping_back_changes_nothing() {
         let start = store(FOUR_TILES);
         let mut ids = Counter(0);
         let before = layout(&start, &[]);
@@ -307,27 +306,28 @@ mod tests {
         };
         let arrangement =
             arrange(with_folder.start(), &[], &out, &mut ids, &[], &|_| None).unwrap();
-        assert_eq!(
-            arrangement.announcement,
-            [EditSaid::FolderBecame {
-                folder: ItemName::Default(DefaultName::UnnamedFolder),
-                into: ItemName::Own("Notes".to_owned()),
-            }]
-        );
-        let (dissolved, _) = with_folder
+        assert_eq!(arrangement.announcement, [], "nothing came apart");
+        let (one_left, _) = with_folder
             .with_operations(&arrangement.operations)
             .unwrap();
         assert_eq!(
-            labels(&layout(&dissolved, &[]), 0),
-            ["Notes", "Music", "Files", "Mail"]
+            labels(&layout(&one_left, &[]), 0),
+            ["Folder[Notes]", "Music", "Files", "Mail"]
         );
-        assert!(
-            !dissolved
-                .line_texts()
-                .iter()
-                .any(|line| line.starts_with("[folder."))
+        let shown = layout(&one_left, &[]);
+        let last_out = LayoutEdit::Place {
+            item: address(&shown, 0, "Notes"),
+            page: 0,
+            cell: Some((0, 4)),
+        };
+        let (emptied, _) = edited(&one_left, &[], &last_out, &mut ids).unwrap();
+        assert_eq!(
+            labels(&layout(&emptied, &[]), 0),
+            ["Folder[]", "Music", "Files", "Mail", "Notes"],
+            "an emptied group keeps its place"
         );
-        assert_stored_invariants(&dissolved);
+        assert!(emptied.line_texts().iter().any(|line| line.starts_with("[folder.")));
+        assert_stored_invariants(&emptied);
     }
 
     #[test]
@@ -358,7 +358,7 @@ mod tests {
         let full = store(&mediums(24));
         let edit = LayoutEdit::Resize {
             item: address(&layout(&full, &[]), 0, "T1"),
-            size: TileSize::Large,
+            size: TileSize::Large.footprint(),
         };
         assert_eq!(
             arrange(full.start(), &[], &edit, &mut Counter(0), &[], &|_| None),
@@ -368,7 +368,7 @@ mod tests {
         let before = layout(&start, &[]);
         let edit = LayoutEdit::Resize {
             item: address(&before, 0, "T6"),
-            size: TileSize::Large,
+            size: TileSize::Large.footprint(),
         };
         let (after, _) = edited(&start, &[], &edit, &mut Counter(0)).unwrap();
         let shown = layout(&after, &[]);
@@ -589,7 +589,8 @@ mod tests {
                             TileSize::Medium,
                             TileSize::Wide,
                             TileSize::Large,
-                        ][next(4)],
+                        ][next(4)]
+                            .footprint(),
                     },
                     4 => LayoutEdit::AddPage,
                     5 => LayoutEdit::DropEmptyPages { keep: None },

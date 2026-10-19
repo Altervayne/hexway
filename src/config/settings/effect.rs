@@ -26,9 +26,10 @@ pub enum SettingsEffect {
 }
 
 /// The keys only Start reads.
-const START_KEYS: [SettingKey; 6] = [
+const START_KEYS: [SettingKey; 7] = [
     SettingKey::StartBand,
     SettingKey::StartLockLayout,
+    SettingKey::StartTerminal,
     SettingKey::AccountAlias,
     SettingKey::AccountPicture,
     SettingKey::AccountPictureFocus,
@@ -59,6 +60,7 @@ fn operation_effect(operation: &StoreOperation) -> SettingsEffect {
             RecordClass::Page
             | RecordClass::Folder
             | RecordClass::Tile
+            | RecordClass::Label
             | RecordClass::Command
             | RecordClass::RoutineStep,
         ) => SettingsEffect::Nothing,

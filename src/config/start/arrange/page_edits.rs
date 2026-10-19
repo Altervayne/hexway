@@ -1,11 +1,11 @@
 //! The edits that work on more than one item: deleting a page, whose
 //! `config.ini` tiles move to the first free cells of the first page rather
-//! than away, and making a folder of the picked tiles.
+//! than away, making a folder of the picked tiles, and taking a group apart.
 
 // -- Crate Imports --
 use super::edits::{Applied, focus_on};
-use super::operations::{find, make_folder, move_into_folder};
-use super::cells::settle_overflow;
+use super::operations::{detach, find, make_folder, move_into_folder};
+use super::cells::{place_near, settle_overflow};
 use super::places::{announce, identity, resolve, resolve_page};
 use super::tree::{Node, NodeId, Tree};
 use super::words::{EditLabel, EditSaid};
@@ -41,7 +41,7 @@ pub(super) fn delete_page(
                     },
                 ))
             }
-            Node::Tile(_) => {}
+            Node::Tile(_) | Node::Label(_) => {}
         }
     }
     let moved = !kept.is_empty();
@@ -62,11 +62,55 @@ pub(super) fn delete_page(
     }
     let mut applied = Applied::labelled(EditLabel::DeletePage(index + 1));
     let said = moved.then_some(EditSaid::LaunchersMovedToFirstPage);
-    applied.announcement = announce(tree, said, None, &cascaded);
+    applied.announcement = announce(tree, said, &cascaded);
     if applied.announcement.is_empty() {
         applied.announcement = vec![EditSaid::DeletedPage(index + 1)];
     }
     applied.page = Some(index.min(tree.pages.len() - 1));
+    Ok(applied)
+}
+
+/// Take a group apart, as one step: its tiles go back to its page at their
+/// own sizes, each in the free cell nearest the group's place, the group's
+/// own cells first freed; what finds no room goes on to the next page with
+/// room. A tile whose launcher is gone goes back to the page unseen.
+pub(super) fn ungroup(tree: &mut Tree, address: &ItemAddress) -> Result<Applied, ArrangeRefusal> {
+    let path = resolve(tree, address)?;
+    let is_group = matches!(tree.pages[path.page].children[path.child], Node::Folder(_));
+    if path.inner.is_some() || !is_group {
+        return Err(ArrangeRefusal::NotAllowed);
+    }
+    let (_, name) = identity(tree, path);
+    let Node::Folder(folder) = detach(tree, path) else {
+        return Err(ArrangeRefusal::NotAllowed);
+    };
+    let anchor = folder.cell.map_or((0, 0), |cell| (cell.column, cell.row));
+    let page = path.page;
+    let mut shown: Vec<NodeId> = Vec::new();
+    for mut tile in folder.children {
+        tile.cell = None;
+        let hidden = tile.hidden;
+        let id = tile.id.clone();
+        tree.pages[page].children.push(Node::Tile(tile));
+        if !hidden {
+            shown.push(id);
+            let last = tree.pages[page].children.len() - 1;
+            // With no free cell it waits for the overflow to carry it on.
+            let _ = place_near(tree, page, last, anchor);
+        }
+    }
+    let cascaded = settle_overflow(tree, page);
+    let mut applied = Applied::labelled(EditLabel::Ungroup(name.clone()));
+    let said = EditSaid::Ungrouped {
+        name,
+        count: shown.len(),
+        page: page + 1,
+    };
+    applied.announcement = announce(tree, Some(said), &cascaded);
+    match shown.first() {
+        Some(first) => focus_on(tree, first, &mut applied),
+        None => applied.page = Some(page),
+    }
     Ok(applied)
 }
 
@@ -87,7 +131,7 @@ pub(super) fn folder_from_selection(
     if ids.len() < 2 {
         return Err(ArrangeRefusal::NotAllowed);
     }
-    let (folder, _) = make_folder(tree, &ids[0], &ids[1])?;
+    let folder = make_folder(tree, &ids[0], &ids[1])?;
     for id in &ids[2..] {
         let path = find(tree, id).ok_or(ArrangeRefusal::Stale)?;
         move_into_folder(tree, path, &folder, None)?;

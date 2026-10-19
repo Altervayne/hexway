@@ -2,6 +2,7 @@
 //! footprint is in cells of Start's grid; how big a cell is belongs to `ui`.
 
 // -- Crate Imports --
+use super::footprint::Footprint;
 use crate::config::look::parse_token;
 
 /// A tile's footprint.
@@ -35,6 +36,20 @@ impl TileSize {
         }
     }
 
+    /// Its footprint on the grid.
+    pub fn footprint(self) -> Footprint {
+        let (columns, rows) = self.cells();
+        Footprint { columns, rows }
+    }
+
+    /// The size whose footprint is `footprint`, if one is.
+    pub fn of_footprint(footprint: Footprint) -> Option<TileSize> {
+        Self::TOKENS
+            .iter()
+            .map(|(size, _)| *size)
+            .find(|size| size.footprint() == footprint)
+    }
+
     /// The token `settings.ini` writes.
     pub fn token(self) -> &'static str {
         Self::TOKENS
@@ -56,6 +71,20 @@ impl TileSize {
 
     pub(in crate::config) fn parse(raw_value: &str) -> Result<TileSize, &'static str> {
         parse_token(raw_value, &Self::TOKENS, "small, medium, wide, or large")
+    }
+
+    /// The largest size that fits inside `footprint`, small at the least:
+    /// what a footprint no size has draws its face as.
+    pub fn within(footprint: Footprint) -> TileSize {
+        Self::TOKENS
+            .iter()
+            .rev()
+            .map(|(size, _)| *size)
+            .find(|size| {
+                let (columns, rows) = size.cells();
+                columns <= footprint.columns && rows <= footprint.rows
+            })
+            .unwrap_or(TileSize::Small)
     }
 }
 

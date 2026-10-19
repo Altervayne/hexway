@@ -105,6 +105,8 @@ pub struct WindowFlyout {
     pub(super) fitted: FittedText,
     /// The rows of the levels above the one shown, nearest last.
     pub(super) earlier: Vec<Vec<FlyoutRow>>,
+    /// What the name field copied or cut, for the clipboard.
+    pub(super) copied: Option<String>,
 }
 
 impl WindowFlyout {
@@ -137,6 +139,7 @@ impl WindowFlyout {
             catalog,
             fitted: FittedText::default(),
             earlier: Vec::new(),
+            copied: None,
         };
         flyout.selected = start_on
             .filter(|index| {

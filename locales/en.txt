@@ -101,6 +101,11 @@ emoji_panel = Emoji panel
 recycle_bin = Recycle Bin
 # Windows' Run dialog.
 run_dialog = Run
+# The shell the settings name, in the person's folder.
+terminal = Terminal
+# The same shell as administrator.
+terminal_admin = Terminal (administrator)
+control_panel = Control Panel
 
 [bar_menu]
 # The bar's own menu.
@@ -462,8 +467,8 @@ open_start.label = Open Start
 open_start.help = Start opens over this window.
 open_start.keywords = open start show menu
 edit_layout.label = Edit the layout
-edit_layout.help = Tiles, pages and folders are arranged in Start itself.
-edit_layout.keywords = edit start layout tiles pages folders arrange
+edit_layout.help = Tiles, pages and groups are arranged in Start itself.
+edit_layout.keywords = edit start layout tiles pages groups folders arrange
 lock_layout.label = Lock Start layout
 lock_layout.help = Drags outside edit mode do nothing.
 lock_layout.keywords = lock layout drag tiles
@@ -476,7 +481,7 @@ start_hotkey.help = Toggles Start on the screen of the window in front.
 start_hotkey.keywords = hotkey shortcut keyboard keys start ctrl shift space
 start_hotkey.step = Open Start
 keyboard_start_hotkey.keywords = hotkey shortcut keyboard keys start
-reset_start.help = Your tiles, pages and folders stay.
+reset_start.help = Your tiles, pages and groups stay.
 reset_start.keywords = reset start defaults
 hive_mode.label = When a hive comes forward
 hive_mode.help = What happens to the other windows on its screens.
@@ -1642,6 +1647,9 @@ small = small
 medium = medium
 wide = wide
 large = large
+# A group's or a label's size no tile size has. {columns}: how many cells
+# wide; {rows}: how many cells high.
+cells = {columns} x {rows}
 
 [start.edit]
 # Steps of Start's history, as Undo and Redo say them. {name}: the tile's or
@@ -1672,6 +1680,8 @@ delete_page = delete page {page}
 # {count}: how many tiles.
 folder_from_tiles[one] = put {count} tiles in a folder
 folder_from_tiles[other] = put {count} tiles in a folder
+# {name}: the group's name.
+ungroup = ungroup {name}
 reset = reset Start
 # {name}: the chip's name.
 add_chip = add {name} to the Quickbar
@@ -1697,8 +1707,11 @@ deleted_page = Deleted page {page}.
 # {count}: how many tiles.
 made_folder_from_tiles[one] = Made a folder from {count} tiles.
 made_folder_from_tiles[other] = Made a folder from {count} tiles.
-# {folder}: the folder's name; {into}: the tile it became.
-folder_became = The folder {folder} became {into}.
+# A group taken apart. {name}: the group's name; {count}: how many tiles
+# went back; {page}: the page's number.
+ungrouped[=0] = Ungrouped {name} on page {page}.
+ungrouped[one] = Ungrouped {name}; its tile is on page {page}.
+ungrouped[other] = Ungrouped {name}; its {count} tiles are on page {page}.
 # {name}: the tile's name; {page}: the page's number.
 moved_to_page = {name} moved to page {page}.
 # {name}: the first tile's name; {count}: how many more; {page}: the page's
@@ -1752,6 +1765,8 @@ picked_into_folder = Put the picked tiles in a folder
 remove_from_folder = Remove from folder
 unpin_from_start = Unpin from Start
 unpin_folder = Unpin folder
+# A group's menu row that puts its tiles back on the page.
+ungroup = Ungroup
 # A row's note for a tile config.ini sets. {section}: its section, written
 # [launcher.x].
 set_in_launcher = Set in config.ini {section}
@@ -1782,7 +1797,11 @@ reset_verb = Reset
 # The questions. {count}: how many apps the folder holds.
 unpin_folder[one] = Unpin the folder and its {count} apps?
 unpin_folder[other] = Unpin the folder and its {count} apps?
-delete_page = Delete this page and its tiles?
+# {count}: how many tiles the page holds, those in its groups included.
+delete_page[=0] = Delete this page?
+delete_page[=1] = Delete this page and its tile?
+delete_page[one] = Delete this page and its {count} tile?
+delete_page[other] = Delete this page and its {count} tiles?
 reset_layout = Reset every page to the default?
 
 [picker]
@@ -2503,7 +2522,7 @@ hexway_own = Not exported: Hexway keeps its own files there. Choose another plac
 # as settings.setup_file.class_* say them.
 too_many = Not imported: the file holds more than {limit} {what}.
 class_pages = pages
-class_folders = folders
+class_folders = groups
 class_tiles = tiles
 class_commands = quick commands
 class_routines = routines
@@ -3788,3 +3807,38 @@ uninstall.not_installed = This copy was not installed by Setup.
 
 [settings.button]
 uninstall = Uninstall
+
+[terminal]
+# The shells Terminal can open, as Windows names them.
+windows_terminal = Windows Terminal
+powershell = PowerShell
+windows_powershell = Windows PowerShell
+command_prompt = Command Prompt
+git_bash = Git Bash
+wsl = WSL
+
+[run]
+# The run chip's line when the shell the settings name is not on this PC.
+# {shell}: that shell's name.
+terminal_stood_in = {shell} is not installed; opened Windows PowerShell.
+# The run chip's line when the quick command chosen as the terminal cannot
+# run: it is gone, asked for as administrator, or run from a routine.
+# {command}: its name.
+terminal_command_stood_in = {command} cannot open this way; opened Windows PowerShell.
+# The run chip's line when a policy turns what was asked for off.
+turned_off = Turned off on this PC
+
+[text_menu]
+# A text field's right-click menu, in Start and the settings window: take the
+# last change to the field's text back.
+undo = Undo
+# Take the selected text out of the field and put it on the clipboard.
+cut = Cut
+# Put the selected text on the clipboard.
+copy = Copy
+# Put the clipboard's text in the field.
+paste = Paste
+# Take the selected text out of the field.
+delete = Delete
+# Select all the field's text.
+select_all = Select all

@@ -39,10 +39,7 @@ impl AppState {
         let more = (colors.len() > FIRST_COLOURS).then_some(false);
         let mode = hive.mode_or(self.settings.effective.hives.default_mode);
         let rows = vec![
-            FlyoutRow::Name {
-                text: hive.name_or(self.catalog().text(SUGGESTED_NAME)).to_owned(),
-                fresh: true,
-            },
+            FlyoutRow::name(hive.name_or(self.catalog().text(SUGGESTED_NAME))),
             FlyoutRow::Swatches {
                 chosen: hive.appearance.color.is_some().then_some(0),
                 colors,

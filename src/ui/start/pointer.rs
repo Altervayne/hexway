@@ -5,7 +5,8 @@
 //! account and the power button are inside their own menus), and the
 //! wheel flips one page per notch on Home or scrolls a list. A primary press
 //! on a tile arms a drag (`pointer_drag`), which then takes the moves and the
-//! release. Hit-testing reads what was drawn last frame.
+//! release; one on a field's text places its caret (`field_input`).
+//! Hit-testing reads what was drawn last frame.
 
 // -- Std Imports --
 use std::time::{Duration, Instant};
@@ -34,6 +35,9 @@ impl Start {
             if let Some(outcome) = self.picker_pointer(&event) {
                 return outcome;
             }
+        }
+        if let Some(outcome) = self.field_pointer(&event, now) {
+            return outcome;
         }
         match event {
             StartPointerEvent::Moved { position }

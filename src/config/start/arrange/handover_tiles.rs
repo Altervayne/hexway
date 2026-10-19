@@ -102,14 +102,9 @@ pub fn materialize_layout(records: &StartRecords, ids: &mut IdDrawer<'_>) -> Vec
 
 /// Every tile of the tree, those in folders included.
 fn tiles_of(tree: &super::tree::Tree) -> Vec<&TileNode> {
-    let mut tiles = Vec::new();
-    for page in &tree.pages {
-        for child in &page.children {
-            match child {
-                Node::Tile(tile) => tiles.push(tile),
-                Node::Folder(folder) => tiles.extend(folder.children.iter()),
-            }
-        }
-    }
-    tiles
+    tree.pages
+        .iter()
+        .flat_map(|page| &page.children)
+        .flat_map(Node::tiles)
+        .collect()
 }

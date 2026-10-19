@@ -56,6 +56,7 @@ impl DragSession {
             is_folder,
             item,
             size,
+            footprint: size.cells(),
             origin,
             grab: LogicalPoint {
                 x: point.x - origin.left,
@@ -83,9 +84,10 @@ impl DragSession {
         self.pointer = point;
         if self.source == DragSource::Resize {
             self.size = self.resized(point);
+            self.footprint = self.size.cells();
             // Grown, it pushes from its own anchor, shifted inward at the edge.
             let anchor = frame.cells.get(self.item.index).map(|cell| {
-                kept_inside((cell.column, cell.row), self.size.cells())
+                kept_inside((cell.column, cell.row), self.footprint)
             });
             return if self.replan(frame, anchor) {
                 vec![DragEffect::Reflowed]

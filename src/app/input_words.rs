@@ -10,8 +10,8 @@ use crate::render::LogicalPoint;
 use crate::ui::{StartButton, StartKey, StartKeyEvent, StartModifiers, StartPointerEvent};
 
 /// A platform command key in the shared vocabulary. Of the Ctrl+letter
-/// chords, Ctrl+A, Ctrl+F, Ctrl+V, Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y mean
-/// something.
+/// chords, Ctrl+A, Ctrl+C, Ctrl+F, Ctrl+V, Ctrl+X, Ctrl+Z, Ctrl+Shift+Z and
+/// Ctrl+Y mean something.
 pub(in crate::app) fn start_key(key: Key, modifiers: KeyModifiers) -> Option<StartKey> {
     let key = match key {
         Key::Escape => StartKey::Escape,
@@ -35,7 +35,9 @@ pub(in crate::app) fn start_key(key: Key, modifiers: KeyModifiers) -> Option<Sta
         Key::Minus => StartKey::Smaller,
         Key::Letter('A') => StartKey::SelectAll,
         Key::Letter('F') => StartKey::Find,
+        Key::Letter('C') => StartKey::Copy,
         Key::Letter('V') => StartKey::Paste,
+        Key::Letter('X') => StartKey::Cut,
         Key::Letter('Z') if modifiers.shift => StartKey::Redo,
         Key::Letter('Z') => StartKey::Undo,
         Key::Letter('Y') => StartKey::Redo,

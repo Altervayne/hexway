@@ -229,7 +229,7 @@ mod tests {
         let mut items: Vec<StartItem> = tiles.iter().cloned().map(StartItem::Tile).collect();
         items.push(StartItem::Folder {
             name: "Runs".to_owned(),
-            size: TileSize::Medium,
+            size: TileSize::Medium.footprint(),
             tiles,
             hidden: 0,
             record: "folder.runs".to_owned(),

@@ -194,7 +194,7 @@ impl WindowFlyout {
             }
             FlyoutRow::Window { .. } => self.draw_window_row(context, palette, index, head),
             FlyoutRow::Heading { .. }
-            | FlyoutRow::Name { .. }
+            | FlyoutRow::Name(_)
             | FlyoutRow::Check { .. }
             | FlyoutRow::Swatches { .. }
             | FlyoutRow::Mode { .. }

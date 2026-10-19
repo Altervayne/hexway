@@ -36,6 +36,7 @@ impl AppState {
     /// A run Start asked for: ask first when it needs to, otherwise run it as
     /// Start closes.
     pub(super) fn run_or_ask(&mut self, run: StartRun) {
+        let run = self.terminal_command(run);
         match self.ask_before(&run) {
             Some(ask) => {
                 let outcome = self.start.start.show_ask(ask);

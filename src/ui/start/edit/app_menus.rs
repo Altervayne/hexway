@@ -110,13 +110,26 @@ impl Start {
     pub(in crate::ui::start) fn more_rows(&self) -> Vec<MenuRow> {
         let mut rows = Vec::new();
         if let Some(page) = self.page_address().filter(|_| self.layout.pages.len() > 1) {
+            // Every tile the page holds goes with it, those in its groups too,
+            // shown or not.
+            let tiles = self.layout.pages.get(page.index).map_or(0, |shown| {
+                let hidden: usize = shown
+                    .items
+                    .iter()
+                    .map(|item| match item {
+                        StartItem::Folder { hidden, .. } => *hidden,
+                        _ => 0,
+                    })
+                    .sum();
+                shown.tiles().count() + hidden
+            });
             rows.push(MenuRow::new(
                 self.text(DELETE_PAGE),
                 Some(&glyph_edit::CLOSE),
                 MenuAction::ConfirmEdit {
                     edit: LayoutEdit::DeletePage { page },
                     verb: self.text(VERB_DELETE).to_owned(),
-                    question: self.text(DELETE_PAGE_QUESTION).to_owned(),
+                    question: self.catalog.count(DELETE_PAGE_QUESTION, tiles, []),
                 },
             ));
         }

@@ -21,6 +21,7 @@ impl EffectiveSettings {
             hotkey_screen,
             start_lock_layout,
             start_band,
+            start_terminal,
             window_list,
             hives,
             calendar_files,
@@ -49,6 +50,7 @@ impl EffectiveSettings {
             && *hotkey_screen == other.hotkey_screen
             && *start_lock_layout == other.start_lock_layout
             && *start_band == other.start_band
+            && *start_terminal == other.start_terminal
             && *window_list == other.window_list
             && *hives == other.hives
             && *calendar_files == other.calendar_files

@@ -63,7 +63,7 @@ impl Start {
         };
         let own = match item {
             StartItem::Tile(tile) => coloured_plate(tile, palette).map(|(plate, _)| plate),
-            StartItem::Folder { .. } => None,
+            StartItem::Folder { .. } | StartItem::Label(_) => None,
         };
         let fill = if pressed {
             palette.plate_pressed
@@ -85,9 +85,10 @@ impl Start {
         }
         match item {
             StartItem::Tile(tile) => self.draw_tile(context, palette, tile, bounds)?,
-            StartItem::Folder {
-                name, size, tiles, ..
-            } => self.draw_folder(context, palette, name, *size, tiles, bounds)?,
+            StartItem::Folder { name, tiles, .. } => {
+                self.draw_folder(context, palette, name, size, tiles, bounds)?;
+            }
+            StartItem::Label(_) => {}
         }
         if self.focus == Some(target) {
             let radius = if size == TileSize::Small { 6.0 } else { 8.0 };

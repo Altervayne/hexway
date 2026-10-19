@@ -5,7 +5,7 @@
 
 // -- Crate Imports --
 use super::apps::AppList;
-use super::flow::{Placed, flow, footprints};
+use super::flow::{Placed, flow};
 use super::start_copy::{
     DRIVE_UNAVAILABLE, LINE_ACTION, LINE_COMMAND, LINE_LAUNCHER, LINE_ROUTINE, NOT_FOUND,
     NOT_INSTALLED, OPENS, UNAVAILABLE,
@@ -86,19 +86,12 @@ pub(super) fn name_worded_items(layout: &mut StartLayout, catalog: &Catalog) {
         .iter_mut()
         .flat_map(|page| page.items.iter_mut())
     {
-        match item {
-            StartItem::Tile(tile) => name(tile),
-            StartItem::Folder {
-                name: folder,
-                tiles,
-                ..
-            } => {
-                if folder.is_empty() {
-                    *folder = folder_name(folder, catalog);
-                }
-                tiles.iter_mut().for_each(&mut name);
+        if let StartItem::Folder { name: folder, .. } = item {
+            if folder.is_empty() {
+                *folder = folder_name(folder, catalog);
             }
         }
+        item.tiles_mut().iter_mut().for_each(&mut name);
     }
 }
 
@@ -194,22 +187,14 @@ fn installed(apps: &AppList, parsing_name: &str) -> bool {
 /// an app tile was pinned from.
 pub(super) fn paths_of(layout: &StartLayout) -> Vec<String> {
     let mut paths: Vec<String> = Vec::new();
-    for page in &layout.pages {
-        for item in &page.items {
-            let tiles: Vec<&StartTile> = match item {
-                StartItem::Tile(tile) => vec![tile],
-                StartItem::Folder { tiles, .. } => tiles.iter().collect(),
-            };
-            for tile in tiles {
-                let path = match (&tile.target, &tile.target_path) {
-                    (Some(TileTarget::Path(path)), _) => path,
-                    (Some(TileTarget::App(_)), Some(path)) => path,
-                    _ => continue,
-                };
-                if !paths.contains(path) {
-                    paths.push(path.clone());
-                }
-            }
+    for tile in layout.tiles() {
+        let path = match (&tile.target, &tile.target_path) {
+            (Some(TileTarget::Path(path)), _) => path,
+            (Some(TileTarget::App(_)), Some(path)) => path,
+            _ => continue,
+        };
+        if !paths.contains(path) {
+            paths.push(path.clone());
         }
     }
     paths
@@ -236,10 +221,8 @@ pub(super) fn placements(page: &StartPage) -> Vec<Placed> {
     if page.cells.len() == page.items.len() {
         return page.cells.iter().copied().map(Placed::from).collect();
     }
-    flow(
-        &footprints(page.items.iter().map(StartItem::size)),
-        super::flow::COLUMNS,
-    )
+    let footprints: Vec<(u32, u32)> = page.items.iter().map(|item| item.footprint().cells()).collect();
+    flow(&footprints, super::flow::COLUMNS)
 }
 
 /// Whether a placement is drawn in `body`: its top lies inside the grid. A

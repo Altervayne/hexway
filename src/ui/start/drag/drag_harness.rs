@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 // -- Crate Imports --
 use crate::config::{
-    BarStyle, IdSource, LayoutEdit, SettingsStore, StartItem, arrange, resolve_start_layout,
+    BarStyle, IdSource, LayoutEdit, SettingsStore, arrange, resolve_start_layout,
     store_from_text,
 };
 use crate::locale::Catalog;
@@ -226,17 +226,7 @@ impl Harness {
     /// Every tile's target in the store's layout, sorted.
     pub(in crate::ui::start) fn targets(&self) -> Vec<String> {
         let layout = resolve_start_layout(self.store.start(), &[]);
-        let mut found: Vec<String> = Vec::new();
-        for page in &layout.pages {
-            for item in &page.items {
-                match item {
-                    StartItem::Tile(tile) => found.push(format!("{:?}", tile.target)),
-                    StartItem::Folder { tiles, .. } => {
-                        found.extend(tiles.iter().map(|tile| format!("{:?}", tile.target)));
-                    }
-                }
-            }
-        }
+        let mut found: Vec<String> = layout.tiles().map(|tile| format!("{:?}", tile.target)).collect();
         found.sort();
         found
     }

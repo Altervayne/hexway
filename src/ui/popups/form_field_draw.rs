@@ -1,10 +1,11 @@
 //! Drawing a form's own fields: the name field with its accent frame, its
-//! text shown selected until the first key and then followed by the caret,
-//! and a window to tick, with its icon and title, or the reason it cannot be
+//! text slid to keep the caret in view, with its selection or its caret, and
+//! a window to tick, with its icon and title, or the reason it cannot be
 //! ticked, dimmed.
 
 // -- Crate Imports --
 use super::flyout::WindowFlyout;
+use super::name_field::{NameField, field_box, text_box};
 use super::rows::FlyoutRow;
 use crate::render::theme::Palette;
 use crate::render::{
@@ -100,50 +101,41 @@ impl WindowFlyout {
     }
 
     /// The name field: a control-coloured box with an accent frame, its text
-    /// shown selected until the first key, else followed by the caret.
+    /// slid as measured, with its selection or its caret.
     pub(super) fn draw_name_field(
         &self,
         context: &mut RenderContext<'_>,
         palette: &Palette,
         bounds: LogicalRect,
-        text: &str,
-        fresh: bool,
+        field: &NameField,
     ) -> Result<(), RenderError> {
         let middle = (bounds.top + bounds.bottom) / 2.0;
-        let field = LogicalRect {
-            left: bounds.left + 4.0,
-            top: middle - 16.0,
-            right: bounds.right - 4.0,
-            bottom: middle + 16.0,
-        };
-        let plate = self.plate(field, 6.0);
+        let plate = self.plate(field_box(bounds), 6.0);
         context.fill_shape(&plate, Fill::Solid(palette.surface_control))?;
         context.outline_shape(&plate, palette.accent)?;
-        let text_box = LogicalRect {
-            left: field.left + 10.0,
-            right: field.right - 10.0,
-            ..field
+        let text_box = text_box(bounds);
+        let layout = field.layout(text_box);
+        let drawn = LogicalRect {
+            left: layout.stop(0),
+            right: layout.stop(0) + field.text_width().max(text_box.width()) + 1.0,
+            ..text_box
         };
-        let width = context.measure_text(text, TextStyle::Body).width.ceil();
-        if fresh && !text.is_empty() {
-            let selection = LogicalRect {
-                left: text_box.left - 1.0,
-                top: middle - 10.0,
-                right: (text_box.left + width + 1.0).min(text_box.right),
-                bottom: middle + 10.0,
-            };
-            context.fill_rect(selection, palette.text_selection)?;
-        }
-        context.draw_text(
-            text,
-            TextStyle::Body,
-            text_box,
-            palette.text_primary,
-            TextAlignment::Leading,
-        )?;
-        if !fresh {
+        let edit = field.edit();
+        context.with_clip(text_box, |context| {
+            if let Some((start, end)) = edit.selection() {
+                let selection = LogicalRect {
+                    left: layout.stop(start),
+                    top: middle - 10.0,
+                    right: layout.stop(end) + 1.0,
+                    bottom: middle + 10.0,
+                };
+                context.fill_rect(selection, palette.text_selection)?;
+            }
+            context.draw_text(edit.text(), TextStyle::Body, drawn, palette.text_primary, TextAlignment::Leading)
+        })?;
+        if edit.selection().is_none() {
             let pixel = context.dpi_scale().device_pixel();
-            let caret_left = (text_box.left + width + 1.0).min(text_box.right);
+            let caret_left = (layout.stop(edit.caret()) + 1.0).min(text_box.right);
             let caret = LogicalRect {
                 left: caret_left,
                 top: middle - 9.0,

@@ -37,10 +37,7 @@ impl AppState {
                 text: self.catalog().text(CAPTURE_HEADING).to_owned(),
                 detail: String::new(),
             },
-            FlyoutRow::Name {
-                text: self.catalog().text(SUGGESTED_NAME).to_owned(),
-                fresh: true,
-            },
+            FlyoutRow::name(self.catalog().text(SUGGESTED_NAME)),
         ];
         let mut here: Vec<FlyoutRow> = Vec::new();
         let mut elsewhere: Vec<FlyoutRow> = Vec::new();

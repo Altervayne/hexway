@@ -7,24 +7,14 @@
 use super::AppState;
 use crate::app::windows::grouping::text_key;
 use crate::config::{TileTarget, launcher_named};
-use crate::platform::{LaunchRequest, LaunchWindow, copy_text};
+use crate::platform::{LaunchRequest, LaunchWindow};
 use crate::ui::{StartRun, WidgetAction};
 
 impl AppState {
     pub(super) fn run_from_start(&mut self, run: StartRun) {
         match run {
             StartRun::Quick(action) => self.dispatch_action(WidgetAction::RunQuickAction(action)),
-            StartRun::Copy(text) => {
-                let owner = self.start.handle;
-                let scheduled = self.host.handle().run_outside_handler(move || {
-                    if let Err(error) = copy_text(owner, &text) {
-                        eprintln!("hexway: the answer could not be copied: {error}");
-                    }
-                });
-                if let Err(error) = scheduled {
-                    eprintln!("hexway: the answer could not be copied: {error}");
-                }
-            }
+            StartRun::Copy(text) => self.copy_to_clipboard(self.start.handle, text),
             StartRun::Command {
                 target: TileTarget::Routine(id),
                 ..
@@ -62,7 +52,7 @@ impl AppState {
             }
             StartRun::OpenLocation { path, label } => {
                 let request = LaunchRequest {
-                    target: "explorer.exe".to_owned(),
+                    target: super::actions::FILE_EXPLORER.to_owned(),
                     arguments: vec!["/select,".to_owned(), path],
                     directory: None,
                     window: LaunchWindow::Normal,

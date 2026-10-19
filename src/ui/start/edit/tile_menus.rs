@@ -1,12 +1,12 @@
 //! A tile's menus: on the page (a running app's windows and "New window"
 //! first, then open it, its sizes, rename, put the picked tiles in a folder,
-//! unpin it) and in an open folder (open it, take it out, rename, unpin). A `config.ini` launcher's Unpin is a locked row that says
+//! take a group apart, unpin it) and in an open folder (open it, take it out, rename, unpin). A `config.ini` launcher's Unpin is a locked row that says
 //! where it is set; a folder's asks first.
 
 // -- Crate Imports --
 use super::super::start_menu_copy::{
     ICON_AND_IMAGE, OPEN, OPEN_FOLDER, PICKED_INTO_FOLDER, REMOVE_FROM_FOLDER, RENAME,
-    SET_IN_LAUNCHER, SIZE_LARGE, SIZE_MEDIUM, SIZE_SMALL, SIZE_WIDE, UNPIN_FOLDER,
+    SET_IN_LAUNCHER, SIZE_LARGE, SIZE_MEDIUM, SIZE_SMALL, SIZE_WIDE, UNGROUP, UNPIN_FOLDER,
     UNPIN_FOLDER_QUESTION, UNPIN_FROM_START, VERB_UNPIN,
 };
 use super::super::{Start, StartRun, Target};
@@ -19,7 +19,8 @@ use crate::ui::glyphs::{glyph_edit, glyph_set};
 
 impl Start {
     pub(super) fn tile_rows(&self, index: usize) -> Vec<MenuRow> {
-        let Some(item) = self.current_items().get(index) else {
+        let Some(item) = self.current_items().get(index).filter(|item| !matches!(item, StartItem::Label(_)))
+        else {
             return Vec::new();
         };
         let Some(address) = self.address_of(index, None) else {
@@ -29,7 +30,7 @@ impl Start {
         let open = self.text(if folder { OPEN_FOLDER } else { OPEN });
         let mut rows = match item {
             StartItem::Tile(tile) => self.window_rows(tile),
-            StartItem::Folder { .. } => Vec::new(),
+            StartItem::Folder { .. } | StartItem::Label(_) => Vec::new(),
         };
         let open_row = MenuRow::new(
             open,
@@ -53,10 +54,10 @@ impl Start {
         {
             let edit = LayoutEdit::Resize {
                 item: address.clone(),
-                size,
+                size: size.footprint(),
             };
             let mut row = MenuRow::new(self.text(size_label(size)), None, MenuAction::Edit(edit));
-            row.checked = item.size() == size;
+            row.checked = item.footprint() == size.footprint();
             if row.checked {
                 row.action = None;
             }
@@ -99,6 +100,12 @@ impl Start {
                 Some(&glyph_edit::FOLDER),
                 MenuAction::Edit(edit),
             ));
+        }
+        if folder {
+            // Nothing is lost taking a group apart, so it asks nothing; Undo
+            // puts it back.
+            let edit = LayoutEdit::Ungroup { item: address.clone() };
+            rows.push(MenuRow::new(self.text(UNGROUP), Some(&glyph_edit::FOLDER), MenuAction::Edit(edit)));
         }
         rows.push(self.unpin_row(item, address));
         rows.push(self.edit_mode_row().separated());
@@ -171,7 +178,7 @@ impl Start {
                     question: self.catalog.count(UNPIN_FOLDER_QUESTION, tiles.len(), []),
                 },
             ),
-            StartItem::Tile(_) => MenuRow::new(
+            StartItem::Tile(_) | StartItem::Label(_) => MenuRow::new(
                 self.text(UNPIN_FROM_START),
                 Some(&glyph_edit::CLOSE),
                 MenuAction::Edit(LayoutEdit::Remove { item: address }),

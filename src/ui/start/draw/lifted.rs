@@ -31,7 +31,7 @@ impl Start {
         };
         let size = match item {
             StartItem::Tile(_) => drag.size,
-            StartItem::Folder { size, .. } => size,
+            _ => item.size(),
         };
         let (width, height) = box_size(size);
         let half = rendition == Rendition::Merging;
@@ -81,7 +81,7 @@ impl Start {
                     1.0,
                     tile_icon(tile).as_ref(),
                 ),
-                StartItem::Folder { .. } => {
+                StartItem::Folder { .. } | StartItem::Label(_) => {
                     self.draw_icon(context, palette, TileGlyph::Letter('#'), icon, 1.0, None)
                 }
             };

@@ -4,7 +4,9 @@
 
 // -- Crate Imports --
 use super::AppState;
+use super::start_input::PasteTarget;
 use super::timers::FLYOUT_DEADLINE_TIMER;
+use crate::app::input_words::{key_modifiers, start_key};
 use crate::platform::{Key, KeyEvent, MouseButton, MouseEvent};
 use crate::render::{DpiScale, LogicalPoint};
 use crate::ui::{FlyoutKey, FlyoutOutcome, FlyoutPointer, WindowFlyout};
@@ -61,15 +63,18 @@ impl AppState {
     /// A key reached the surface.
     pub(super) fn on_flyout_key(&mut self, event: KeyEvent) {
         let key = match event {
-            KeyEvent::Pressed { key, repeat, .. } => match key {
-                Key::ArrowUp | Key::ArrowLeft => FlyoutKey::Up,
-                Key::ArrowDown | Key::ArrowRight => FlyoutKey::Down,
-                Key::Home => FlyoutKey::Home,
-                Key::End => FlyoutKey::End,
+            KeyEvent::Pressed { key, repeat, modifiers } => match key {
+                Key::ArrowUp => FlyoutKey::Up,
+                Key::ArrowDown => FlyoutKey::Down,
                 Key::Enter => FlyoutKey::Enter { repeat },
                 Key::Escape => FlyoutKey::Escape,
-                Key::Backspace => FlyoutKey::Backspace,
-                _ => return,
+                _ => match start_key(key, modifiers) {
+                    Some(field_key) => FlyoutKey::Field {
+                        key: field_key,
+                        modifiers: key_modifiers(modifiers),
+                    },
+                    None => return,
+                },
             },
             KeyEvent::Released { key: Key::Enter } => FlyoutKey::EnterReleased,
             KeyEvent::Character(character) => FlyoutKey::Character(character),
@@ -82,9 +87,16 @@ impl AppState {
         self.act_on_flyout_outcome(outcome);
     }
 
-    /// Act on what the surface did with an input: repaint, wake for a
-    /// confirm, close, or run a choice.
+    /// Act on what the surface did with an input: copy or paste for its name
+    /// field, repaint, wake for a confirm, close, or run a choice.
     pub(super) fn act_on_flyout_outcome(&mut self, outcome: FlyoutOutcome) {
+        let owner = self.flyout.handle;
+        if let Some(text) = self.flyout.flyout.as_mut().and_then(WindowFlyout::take_copied) {
+            self.copy_to_clipboard(owner, text);
+        }
+        if outcome.paste {
+            self.paste_from_clipboard(owner, PasteTarget::Flyout);
+        }
         if let Some(deadline) = outcome.deadline {
             let wait = deadline.saturating_duration_since(std::time::Instant::now());
             let _ = self

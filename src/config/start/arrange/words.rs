@@ -5,7 +5,7 @@
 // -- Crate Imports --
 use crate::config::settings::StepLabel;
 use crate::config::start::default_name::ItemName;
-use crate::config::start::size::TileSize;
+use crate::config::start::footprint::Footprint;
 
 /// A Start edit, as its history names it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -20,9 +20,10 @@ pub enum EditLabel {
         dragged: ItemName,
     },
     Unpin(ItemName),
+    /// To a tile's size, or to a group's or a label's footprint.
     Resize {
         name: ItemName,
-        size: TileSize,
+        size: Footprint,
     },
     Rename(ItemName),
     ChangeLook(ItemName),
@@ -38,6 +39,7 @@ pub enum EditLabel {
     DeletePage(usize),
     /// How many tiles went into the folder.
     FolderFromTiles(usize),
+    Ungroup(ItemName),
     Reset,
     /// A chip put on the Quickbar, and one taken off it.
     AddChip(ItemName),
@@ -71,10 +73,11 @@ pub enum EditSaid {
     LaunchersMovedToFirstPage,
     DeletedPage(usize),
     MadeFolderFromTiles(usize),
-    /// A folder left with one tile became that tile.
-    FolderBecame {
-        folder: ItemName,
-        into: ItemName,
+    /// A group taken apart: how many tiles went back, on which page (from 1).
+    Ungrouped {
+        name: ItemName,
+        count: usize,
+        page: usize,
     },
     /// Tiles a full page pushed on: the first, how many more, the page.
     MovedToPage {
@@ -101,6 +104,7 @@ impl StepLabel for EditLabel {
             | EditLabel::Rename(name)
             | EditLabel::ChangeLook(name)
             | EditLabel::Resize { name, .. }
+            | EditLabel::Ungroup(name)
             | EditLabel::AddChip(name)
             | EditLabel::RemoveChip(name) => name.weight(),
             EditLabel::MoveInto { name, folder } => name.weight() + folder.weight(),

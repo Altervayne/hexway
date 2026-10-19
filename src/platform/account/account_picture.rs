@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 // -- Crate Imports --
-use super::registry_read::{Hive, dword, text};
+use crate::platform::registry_read::{Hive, dword, text};
 use super::user_sid::current_user_sid;
 use crate::platform::path_probe::is_network_path;
 use crate::platform::{ImagePixels, PictureRefusal, decode_art};

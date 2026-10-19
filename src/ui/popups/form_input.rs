@@ -1,9 +1,8 @@
 //! The hive forms on a window list surface: the capture panel's name and the
-//! windows it ticks, and the naming popover's name, colour and mode. Typing
-//! goes to the name field wherever the mark is; the first key replaces the
-//! suggested name, all selected. A tick, a colour or a mode changes in place
-//! and never acts: only the panel's own buttons do. The application reads
-//! what the form holds when one of them is chosen.
+//! windows it ticks, and the naming popover's name, colour and mode. The
+//! name field takes its keys as `name_input` says. A tick, a colour or a
+//! mode changes in place and never acts: only the panel's own buttons do.
+//! The application reads what the form holds when one of them is chosen.
 
 // -- Crate Imports --
 use super::flyout::WindowFlyout;
@@ -12,8 +11,6 @@ use super::rows::{FORM_ROW, FlyoutRow};
 use crate::render::{LogicalPoint, LogicalRect};
 use crate::ui::copy::{CREATE_HIVE, TICK_A_WINDOW};
 
-/// The longest name the field takes, in characters.
-const LONGEST_NAME: usize = 40;
 /// A swatch's size and the room between swatches, how many fit a line, and
 /// how many show before "More".
 const SWATCH_WIDTH: f32 = 24.0;
@@ -127,45 +124,6 @@ impl WindowFlyout {
         )
     }
 
-    /// Type `character` into the name field. Returns whether it changed.
-    pub(super) fn type_character(&mut self, character: char) -> bool {
-        let Some(FlyoutRow::Name { text, fresh }) = self
-            .rows
-            .iter_mut()
-            .find(|row| matches!(row, FlyoutRow::Name { .. }))
-        else {
-            return false;
-        };
-        if *fresh {
-            text.clear();
-            *fresh = false;
-        }
-        if text.chars().count() >= LONGEST_NAME {
-            return false;
-        }
-        text.push(character);
-        true
-    }
-
-    /// Take a character off the name field, or clear it while it is all
-    /// selected. Returns whether it changed.
-    pub(super) fn erase_character(&mut self) -> bool {
-        let Some(FlyoutRow::Name { text, fresh }) = self
-            .rows
-            .iter_mut()
-            .find(|row| matches!(row, FlyoutRow::Name { .. }))
-        else {
-            return false;
-        };
-        let changed = if *fresh {
-            !std::mem::take(text).is_empty()
-        } else {
-            text.pop().is_some()
-        };
-        *fresh = false;
-        changed
-    }
-
     /// Choose a form row at `index`, by the pointer at `position` or by
     /// Enter: tick or untick a window, pick a colour, switch the mode.
     /// Returns whether it changed.
@@ -254,7 +212,7 @@ impl WindowFlyout {
     /// The name typed, trimmed.
     pub fn form_name(&self) -> Option<String> {
         self.rows.iter().find_map(|row| match row {
-            FlyoutRow::Name { text, .. } => Some(text.trim().to_owned()),
+            FlyoutRow::Name(field) => Some(field.text().trim().to_owned()),
             _ => None,
         })
     }
@@ -301,6 +259,7 @@ mod tests {
     use super::super::rows::FlyoutRow;
     use crate::config::BarStyle;
     use crate::locale::Catalog;
+    use crate::ui::start::{StartKey, StartModifiers};
 
     fn panel() -> WindowFlyout {
         let check = |id: u64, reason: Option<&str>| FlyoutRow::Check {
@@ -312,10 +271,7 @@ mod tests {
             reason: reason.map(str::to_owned),
         };
         let rows = vec![
-            FlyoutRow::Name {
-                text: "Hive".to_owned(),
-                fresh: true,
-            },
+            FlyoutRow::name("Hive"),
             check(1, None),
             check(2, None),
             check(3, Some("Runs as administrator")),
@@ -407,10 +363,14 @@ mod tests {
         assert!(form.type_character('W'));
         assert!(form.type_character('r'));
         assert_eq!(form.form_name().as_deref(), Some("Wr"));
-        assert!(form.erase_character());
+        let backspace = FlyoutKey::Field {
+            key: StartKey::Backspace,
+            modifiers: StartModifiers::default(),
+        };
+        assert!(form.on_key(backspace).redraw);
         assert_eq!(form.form_name().as_deref(), Some("W"));
         let mut fresh = panel();
-        assert!(fresh.erase_character());
+        assert!(fresh.on_key(backspace).redraw);
         assert_eq!(fresh.form_name().as_deref(), Some(""));
     }
 
@@ -455,7 +415,7 @@ mod tests {
         assert_eq!(form.form_name().as_deref(), Some("Hive"));
         form.selected = Some(0);
         form.on_key(FlyoutKey::Character(' '));
-        assert!(matches!(&form.rows[0], FlyoutRow::Name { text, .. } if text == " "));
+        assert!(matches!(&form.rows[0], FlyoutRow::Name(field) if field.text() == " "));
     }
 
     #[test]

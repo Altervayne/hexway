@@ -1,5 +1,6 @@
 //! The fields of a kept record an edit changed: its place (`parent`,
-//! `order`, `col` and `row`, `size`), its name, and a tile's look. Each is set
+//! `order`, `col` and `row`, `size`), its name, a tile's look and a label's
+//! alignment. Each is set
 //! only where the record differs, so an untouched record is never rewritten.
 //! A tile gone into a folder keeps the cell it had on its page, which a
 //! folder's tiles never use, so undoing the step finds the record as it was.
@@ -9,15 +10,17 @@ use super::diff::{Place, set};
 use super::tree::{Node, Stored, TileNode};
 use crate::config::settings::StoreOperation;
 use crate::config::start::appearance::APPEARANCE_KEYS;
-use crate::config::start::size::TileSize;
+use crate::config::start::footprint::Footprint;
+use crate::config::start::label::LabelAlign;
 
 /// Set `parent`, `order`, the cell and `size` where the record differs from
-/// the place.
+/// the place; `size` is written as `size_text` says. A footprint clamped as
+/// it was read equals the node's, so it is never written back on its own.
 pub(super) fn placement_changes(
     section: &str,
     stored: &Stored,
     place: Place<'_>,
-    size: TileSize,
+    (size, size_text): (Footprint, String),
     operations: &mut Vec<StoreOperation>,
 ) {
     if !stored.parent.eq_ignore_ascii_case(place.parent) {
@@ -32,7 +35,14 @@ pub(super) fn placement_changes(
         operations.push(set(section, "row", cell.row.to_string()));
     }
     if stored.size != size {
-        operations.push(set(section, "size", size.token().to_owned()));
+        operations.push(set(section, "size", size_text));
+    }
+}
+
+/// Set a label's `align` when it changed.
+pub(super) fn align_change(section: &str, stored: &Stored, align: LabelAlign, operations: &mut Vec<StoreOperation>) {
+    if stored.align != align {
+        operations.push(set(section, "align", align.token().to_owned()));
     }
 }
 

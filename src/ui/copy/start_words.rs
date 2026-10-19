@@ -5,7 +5,7 @@
 // -- Crate Imports --
 use super::Phrase;
 use super::action_names::builtin_name;
-use crate::config::{DefaultName, EditLabel, EditSaid, ItemName, TileSize};
+use crate::config::{DefaultName, EditLabel, EditSaid, Footprint, ItemName, TileSize};
 use crate::locale::{Catalog, PluralKey, TemplateKey, TextKey};
 
 const SEED_FILES: TextKey = TextKey::new("name.seed_files");
@@ -18,6 +18,7 @@ const SIZE_SMALL: TextKey = TextKey::new("start.size_name.small");
 const SIZE_MEDIUM: TextKey = TextKey::new("start.size_name.medium");
 const SIZE_WIDE: TextKey = TextKey::new("start.size_name.wide");
 const SIZE_LARGE: TextKey = TextKey::new("start.size_name.large");
+const SIZE_CELLS: TemplateKey<2> = TemplateKey::new("start.size_name.cells", ["columns", "rows"]);
 
 const MOVE: TemplateKey<1> = TemplateKey::new("start.edit.move", ["name"]);
 const MOVE_INTO: TemplateKey<2> = TemplateKey::new("start.edit.move_into", ["name", "folder"]);
@@ -50,13 +51,13 @@ const LAUNCHERS_MOVED: TextKey = TextKey::new("start.said.launchers_moved");
 const DELETED_PAGE: TemplateKey<1> = TemplateKey::new("start.said.deleted_page", ["page"]);
 const MADE_FOLDER_FROM_TILES: PluralKey<0> =
     PluralKey::new("start.said.made_folder_from_tiles", []);
-const FOLDER_BECAME: TemplateKey<2> =
-    TemplateKey::new("start.said.folder_became", ["folder", "into"]);
 const MOVED_TO_PAGE: TemplateKey<2> =
     TemplateKey::new("start.said.moved_to_page", ["name", "page"]);
 const MOVED_WITH_OTHERS: PluralKey<2> =
     PluralKey::new("start.said.moved_with_others", ["name", "page"]);
 const START_RESET: TextKey = TextKey::new("start.said.reset");
+const UNGROUPED: PluralKey<2> = PluralKey::new("start.said.ungrouped", ["name", "page"]);
+const UNGROUP: TemplateKey<1> = TemplateKey::new("start.edit.ungroup", ["name"]);
 const ADDED_CHIP: TemplateKey<1> = TemplateKey::new("start.said.added_chip", ["name"]);
 const REMOVED_CHIP: TemplateKey<1> = TemplateKey::new("start.said.removed_chip", ["name"]);
 const NAME_CHANGED: TextKey = TextKey::new("start.said.name_changed");
@@ -123,13 +124,20 @@ pub fn routine_name(name: &str, catalog: &Catalog) -> String {
     }
 }
 
-fn size_name(size: TileSize, catalog: &Catalog) -> &str {
-    catalog.text(match size {
-        TileSize::Small => SIZE_SMALL,
-        TileSize::Medium => SIZE_MEDIUM,
-        TileSize::Wide => SIZE_WIDE,
-        TileSize::Large => SIZE_LARGE,
-    })
+/// A size as a step names it: a tile size's name, or a footprint no size
+/// has as its columns by its rows.
+fn size_name(size: Footprint, catalog: &Catalog) -> String {
+    let Some(size) = TileSize::of_footprint(size) else {
+        return catalog.fill(SIZE_CELLS, [&size.columns.to_string(), &size.rows.to_string()]);
+    };
+    catalog
+        .text(match size {
+            TileSize::Small => SIZE_SMALL,
+            TileSize::Medium => SIZE_MEDIUM,
+            TileSize::Wide => SIZE_WIDE,
+            TileSize::Large => SIZE_LARGE,
+        })
+        .to_owned()
 }
 
 /// A Start edit's name in its history.
@@ -145,7 +153,7 @@ pub fn edit_label(label: &EditLabel, catalog: &Catalog) -> String {
         }
         EditLabel::Unpin(item) => catalog.fill(UNPIN, [&name(item)]),
         EditLabel::Resize { name: item, size } => {
-            catalog.fill(RESIZE, [&name(item), size_name(*size, catalog)])
+            catalog.fill(RESIZE, [&name(item), &size_name(*size, catalog)])
         }
         EditLabel::Rename(item) => catalog.fill(RENAME, [&name(item)]),
         EditLabel::ChangeLook(item) => catalog.fill(CHANGE_LOOK, [&name(item)]),
@@ -158,6 +166,7 @@ pub fn edit_label(label: &EditLabel, catalog: &Catalog) -> String {
         EditLabel::RemoveEmptyPages => catalog.text(REMOVE_EMPTY_PAGES).to_owned(),
         EditLabel::DeletePage(page) => catalog.fill(DELETE_PAGE, [&page.to_string()]),
         EditLabel::FolderFromTiles(count) => catalog.count(FOLDER_FROM_TILES, *count, []),
+        EditLabel::Ungroup(item) => catalog.fill(UNGROUP, [&name(item)]),
         EditLabel::Reset => catalog.text(RESET).to_owned(),
         EditLabel::AddChip(chip) => catalog.fill(ADD_CHIP, [&name(chip)]),
         EditLabel::RemoveChip(chip) => catalog.fill(REMOVE_CHIP, [&name(chip)]),
@@ -184,9 +193,6 @@ fn edit_sentence(said: &EditSaid, catalog: &Catalog) -> String {
         EditSaid::LaunchersMovedToFirstPage => catalog.text(LAUNCHERS_MOVED).to_owned(),
         EditSaid::DeletedPage(page) => catalog.fill(DELETED_PAGE, [&page.to_string()]),
         EditSaid::MadeFolderFromTiles(count) => catalog.count(MADE_FOLDER_FROM_TILES, *count, []),
-        EditSaid::FolderBecame { folder, into } => {
-            catalog.fill(FOLDER_BECAME, [&name(folder), &name(into)])
-        }
         EditSaid::MovedToPage {
             name: item,
             others: 0,
@@ -198,6 +204,9 @@ fn edit_sentence(said: &EditSaid, catalog: &Catalog) -> String {
             page,
         } => catalog.count(MOVED_WITH_OTHERS, *others, [&name(item), &page.to_string()]),
         EditSaid::StartReset => catalog.text(START_RESET).to_owned(),
+        EditSaid::Ungrouped { name: item, count, page } => {
+            catalog.count(UNGROUPED, *count, [&name(item), &page.to_string()])
+        }
         EditSaid::AddedChip(chip) => catalog.fill(ADDED_CHIP, [&name(chip)]),
         EditSaid::RemovedChip(chip) => catalog.fill(REMOVED_CHIP, [&name(chip)]),
         EditSaid::NameChanged => catalog.text(NAME_CHANGED).to_owned(),

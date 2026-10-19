@@ -150,6 +150,7 @@ impl AppState {
                 LauncherOutcome::Exited { .. } => {}
                 LauncherOutcome::Dropped => {}
                 LauncherOutcome::Probed(results) => self.apply_path_probes(results),
+                LauncherOutcome::Builtin { label, result } => self.on_builtin_result(&label, result),
             }
         }
     }

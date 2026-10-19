@@ -10,7 +10,7 @@
 use windows::Win32::System::Power::{GetPwrCapabilities, SYSTEM_POWER_CAPABILITIES};
 
 // -- Crate Imports --
-use super::registry_read::{Hive, dword};
+use crate::platform::registry_read::{Hive, dword};
 
 const POLICY_KEY: &str = "SOFTWARE\\Policies\\Microsoft\\Windows\\Explorer";
 const MENU_KEY: &str = "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FlyoutMenuSettings";

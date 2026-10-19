@@ -30,6 +30,7 @@ mod settings_writer;
 mod state;
 mod status;
 mod takeover;
+mod terminal;
 mod theme_choice;
 mod uninstall;
 mod windows;

@@ -202,6 +202,10 @@ pub enum SettingsAction {
     Hive(super::editor::HiveAction),
     /// What the Windows taskbar page asks for.
     Taskbar(super::taskbar_page::TaskbarAction),
+    /// Put this text on the clipboard: a field's Copy or Cut.
+    CopyText(String),
+    /// Read the clipboard into the field being typed in.
+    Paste,
 }
 
 /// The result of one input.

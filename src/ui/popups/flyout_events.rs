@@ -8,6 +8,7 @@ use std::time::Instant;
 // -- Crate Imports --
 use super::menu_action::MenuAction;
 use crate::render::LogicalPoint;
+use crate::ui::start::{StartKey, StartModifiers};
 
 /// A key the surface answers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -23,7 +24,12 @@ pub enum FlyoutKey {
     Escape,
     /// Text for a name field.
     Character(char),
-    Backspace,
+    /// Any other key, for a name field first: the arrows, Home and End move
+    /// the mark when the field leaves them.
+    Field {
+        key: StartKey,
+        modifiers: StartModifiers,
+    },
 }
 
 /// A pointer event in window DIPs.
@@ -59,4 +65,6 @@ pub struct FlyoutOutcome {
     pub dismiss: bool,
     /// Wake then: a confirm arms.
     pub deadline: Option<Instant>,
+    /// Read the clipboard for the name field.
+    pub paste: bool,
 }

@@ -16,6 +16,7 @@ use super::confirm::Confirm;
 use super::geometry::{RESULTS_PADDING, StartGeometry};
 use super::window_results::windows_lines;
 use super::{Start, StartAction, StartKey, StartKeyEvent, StartModifiers, StartOutcome, Target};
+use crate::ui::controls::{TextCommand, text_command};
 
 impl Start {
     /// Fold one key into Start.
@@ -69,11 +70,17 @@ impl Start {
             return StartOutcome::unchanged();
         }
         if self.arrange.name.is_some() {
-            return self.name_key(key);
+            return self.name_key(key, modifiers);
         }
         match key {
             StartKey::Paste => StartOutcome::action(StartAction::Paste),
             StartKey::SelectAll => StartOutcome::redraw(self.query.select_all()),
+            StartKey::Copy => self.query_command(TextCommand::Copy),
+            StartKey::Cut => self.query_command(TextCommand::Cut),
+            // While results show, Ctrl+Z and Ctrl+Y are the query's, never the
+            // layout's history.
+            StartKey::Undo if self.in_results() => self.query_command(TextCommand::Undo),
+            StartKey::Redo if self.in_results() => self.query_command(TextCommand::Redo),
             // With Lock Start layout on, history walks only in edit mode.
             StartKey::Undo | StartKey::Redo
                 if self.arrange.layout_locked && !self.arrange.editing =>
@@ -184,23 +191,9 @@ impl Start {
     //  Results.
     // =========
 
-    fn results_key(&mut self, key: StartKey, _modifiers: StartModifiers) -> StartOutcome {
-        let edited = match key {
-            StartKey::Backspace => Some(self.query.backspace()),
-            StartKey::Delete => Some(self.query.delete()),
-            StartKey::Left => Some(self.query.move_caret(-1)),
-            StartKey::Right => Some(self.query.move_caret(1)),
-            StartKey::Home => Some(self.query.caret_to_start()),
-            StartKey::End => Some(self.query.caret_to_end()),
-            _ => None,
-        };
-        if let Some(changed) = edited {
-            let text_changed = matches!(key, StartKey::Backspace | StartKey::Delete);
-            if text_changed {
-                return self.after_query_edit(changed);
-            }
-            self.motion.key_pressed();
-            return StartOutcome::redraw(changed);
+    fn results_key(&mut self, key: StartKey, modifiers: StartModifiers) -> StartOutcome {
+        if let Some(command) = text_command(key, modifiers) {
+            return self.query_command(command);
         }
         match key {
             StartKey::Up => self.move_selection(-1),

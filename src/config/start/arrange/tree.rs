@@ -1,6 +1,6 @@
-//! The layout as the edits see it: every page, folder and tile in order,
-//! each with the record it comes from and what that record stores, the cell a
-//! page's tile or folder sits at, the tiles with no record yet (the seed's, a
+//! The layout as the edits see it: every page, folder, label and tile in
+//! order, each with the record it comes from and what that record stores, the
+//! cell a page's item sits at, the tiles with no record yet (the seed's, a
 //! launcher's no tile names), and the tiles hidden because their launcher is
 //! gone, kept in place so renumbering a parent never shifts them. It is built
 //! from the same slots and the same cell resolution the shown layout comes
@@ -10,7 +10,9 @@
 use super::super::appearance::TileAppearance;
 use super::super::default_name::DefaultName;
 use super::super::flow::CellPlacement;
+use super::super::footprint::Footprint;
 use super::super::grid::Anchor;
+use super::super::label::LabelAlign;
 use super::super::size::TileSize;
 use super::super::target::TileTarget;
 
@@ -34,13 +36,31 @@ pub(super) struct Stored {
     /// `page.<id>` or `folder.<id>`, lower case; empty for a page.
     pub(super) parent: String,
     pub(super) order: Option<u32>,
-    pub(super) size: TileSize,
-    /// The record's own `label` or `name`.
+    /// The footprint it reads as, clamped as it was read.
+    pub(super) size: Footprint,
+    /// The record's own `label`, `name` or `text`.
     pub(super) name: Option<String>,
-    /// A tile record's look; the default for a page or a folder.
+    /// A tile record's look; the default for anything else.
     pub(super) appearance: TileAppearance,
+    /// A label record's alignment; the default for anything else.
+    pub(super) align: LabelAlign,
     /// The cell its record names, `col` then `row`.
     pub(super) cell: Option<Anchor>,
+}
+
+impl Stored {
+    /// What a record of a page, a group or a label stores beyond its place.
+    pub(super) fn placed(parent: String, order: Option<u32>, size: Footprint, name: Option<String>) -> Stored {
+        Stored {
+            parent,
+            order,
+            size,
+            name,
+            appearance: TileAppearance::default(),
+            align: LabelAlign::default(),
+            cell: None,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -67,9 +87,21 @@ pub(super) struct TileNode {
 pub(super) struct FolderNode {
     pub(super) id: NodeId,
     pub(super) stored: Option<Stored>,
-    pub(super) size: TileSize,
+    pub(super) size: Footprint,
     pub(super) name: Option<String>,
     pub(super) children: Vec<TileNode>,
+    /// Where it sits on its page.
+    pub(super) cell: Option<CellPlacement>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct LabelNode {
+    pub(super) id: NodeId,
+    pub(super) stored: Option<Stored>,
+    pub(super) size: Footprint,
+    /// Its text; none for a divider.
+    pub(super) text: Option<String>,
+    pub(super) align: LabelAlign,
     /// Where it sits on its page.
     pub(super) cell: Option<CellPlacement>,
 }
@@ -78,6 +110,7 @@ pub(super) struct FolderNode {
 pub(super) enum Node {
     Tile(TileNode),
     Folder(FolderNode),
+    Label(LabelNode),
 }
 
 impl Node {
@@ -85,13 +118,16 @@ impl Node {
         match self {
             Node::Tile(tile) => &tile.id,
             Node::Folder(folder) => &folder.id,
+            Node::Label(label) => &label.id,
         }
     }
 
-    pub(super) fn size(&self) -> TileSize {
+    /// The cells it takes on its page.
+    pub(super) fn footprint(&self) -> Footprint {
         match self {
-            Node::Tile(tile) => tile.size,
+            Node::Tile(tile) => tile.size.footprint(),
             Node::Folder(folder) => folder.size,
+            Node::Label(label) => label.size,
         }
     }
 
@@ -103,6 +139,7 @@ impl Node {
         match self {
             Node::Tile(tile) => tile.stored.as_ref(),
             Node::Folder(folder) => folder.stored.as_ref(),
+            Node::Label(label) => label.stored.as_ref(),
         }
     }
 
@@ -110,6 +147,7 @@ impl Node {
         match self {
             Node::Tile(tile) => tile.cell,
             Node::Folder(folder) => folder.cell,
+            Node::Label(label) => label.cell,
         }
     }
 
@@ -117,6 +155,16 @@ impl Node {
         match self {
             Node::Tile(tile) => tile.cell = cell,
             Node::Folder(folder) => folder.cell = cell,
+            Node::Label(label) => label.cell = cell,
+        }
+    }
+
+    /// The tiles it holds: itself, or a group's, hidden ones included.
+    pub(super) fn tiles(&self) -> &[TileNode] {
+        match self {
+            Node::Tile(tile) => std::slice::from_ref(tile),
+            Node::Folder(folder) => &folder.children,
+            Node::Label(_) => &[],
         }
     }
 }

@@ -2,7 +2,8 @@
 //! dropped unrun when its run has ended by the time it comes up, so Stop
 //! cancels what is queued; a hidden run whose exit code is wanted is watched
 //! by a short-lived thread that reports the code, or that it still runs when
-//! the step's time is up.
+//! the step's time is up. Terminal and Control Panel are decided here as
+//! they run, since the registry and the file checks they need can wait.
 
 // -- Std Imports --
 use std::sync::Arc;
@@ -12,10 +13,15 @@ use std::time::Duration;
 // -- Crate Imports --
 use crate::app::request_worker::{OutcomeQueue, RequestWorker};
 use crate::app::routine::Ticket;
+use crate::app::terminal::{StoodIn, terminal_launch};
+use crate::config::TerminalChoice;
 use crate::platform::{
-    HiddenExit, LaunchOutcome, LaunchRequest, PathPresence, SystemEvent, WorkerPoster, launch,
-    launch_hidden_watched, probe_path,
+    HiddenExit, LaunchOutcome, LaunchRequest, PathPresence, SystemEvent, WorkerPoster, control_panel_turned_off,
+    detect_shells, launch, launch_hidden_watched, probe_path,
 };
+
+/// Control Panel, by its full path: a bare name is searched for.
+const CONTROL_PANEL: &str = "%SystemRoot%\\System32\\control.exe";
 
 // ############
 // # Messages #
@@ -63,6 +69,31 @@ pub(in crate::app) enum LauncherRequest {
     },
     /// Check whether each path is there.
     Probe(Vec<String>),
+    /// A Hexway action decided here, at the moment it runs.
+    Builtin { label: String, launch: BuiltinLaunch },
+}
+
+/// What the worker decides as it runs: Terminal from the shells this PC has
+/// now, and Control Panel unless a policy turns it off.
+pub(in crate::app) enum BuiltinLaunch {
+    Terminal {
+        choice: TerminalChoice,
+        elevated: bool,
+        /// Windows Terminal's app, when the apps list holds it.
+        terminal_app: Option<String>,
+    },
+    ControlPanel,
+}
+
+/// How a Hexway action decided here went.
+pub(in crate::app) enum BuiltinResult {
+    /// Launched, standing in for the choice when it cannot open.
+    Launched {
+        outcome: LaunchOutcome,
+        stands_in_for: Option<StoodIn>,
+    },
+    /// A policy turns it off: nothing ran.
+    TurnedOff,
 }
 
 /// What the launcher worker answers.
@@ -81,6 +112,10 @@ pub(in crate::app) enum LauncherOutcome {
     /// A step of a run that had ended was dropped unrun.
     Dropped,
     Probed(Vec<(String, PathPresence)>),
+    Builtin {
+        label: String,
+        result: BuiltinResult,
+    },
 }
 
 /// The launcher worker and the queue it answers through.
@@ -126,6 +161,33 @@ pub(super) fn serve(
                 })
                 .collect(),
         ),
+        LauncherRequest::Builtin { label, launch: action } => LauncherOutcome::Builtin {
+            label,
+            result: run_builtin(action),
+        },
+    }
+}
+
+/// Decide and run a Hexway action: the shells are looked for again, so one
+/// installed or removed since the last look is seen.
+fn run_builtin(action: BuiltinLaunch) -> BuiltinResult {
+    match action {
+        BuiltinLaunch::Terminal {
+            choice,
+            elevated,
+            terminal_app,
+        } => {
+            let planned = terminal_launch(&choice, &detect_shells(), terminal_app.as_deref(), elevated);
+            BuiltinResult::Launched {
+                outcome: launch(&planned.request),
+                stands_in_for: planned.stands_in_for,
+            }
+        }
+        BuiltinLaunch::ControlPanel if control_panel_turned_off() => BuiltinResult::TurnedOff,
+        BuiltinLaunch::ControlPanel => BuiltinResult::Launched {
+            outcome: launch(&LaunchRequest::open(CONTROL_PANEL)),
+            stands_in_for: None,
+        },
     }
 }
 

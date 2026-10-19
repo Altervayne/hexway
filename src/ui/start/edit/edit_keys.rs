@@ -21,7 +21,7 @@ impl Start {
     }
 
     /// A command key while the name field is open.
-    pub(in crate::ui::start) fn name_key(&mut self, key: StartKey) -> StartOutcome {
+    pub(in crate::ui::start) fn name_key(&mut self, key: StartKey, modifiers: StartModifiers) -> StartOutcome {
         match key {
             StartKey::Enter => {
                 let kept = self.commit_name();
@@ -36,23 +36,7 @@ impl Start {
                 StartOutcome::redraw(true)
             }
             StartKey::Tab if self.editing_account_name() => self.tab_out_of_account_name(),
-            _ => {
-                let Some(field) = self.arrange.name.as_mut() else {
-                    return StartOutcome::unchanged();
-                };
-                let changed = match key {
-                    StartKey::Backspace => field.text.backspace(),
-                    StartKey::Delete => field.text.delete(),
-                    StartKey::Left => field.text.move_caret(-1),
-                    StartKey::Right => field.text.move_caret(1),
-                    StartKey::Home => field.text.caret_to_start(),
-                    StartKey::End => field.text.caret_to_end(),
-                    StartKey::SelectAll => field.text.select_all(),
-                    _ => false,
-                };
-                self.motion.menu_repaint();
-                StartOutcome::redraw(changed)
-            }
+            _ => self.name_command(key, modifiers),
         }
     }
 
@@ -115,12 +99,12 @@ impl Start {
                 if matches!(item, StartItem::Folder { .. }) && size == TileSize::Small {
                     size = TileSize::Medium;
                 }
-                if size == item.size() {
+                if size.footprint() == item.footprint() {
                     return Some(StartOutcome::unchanged());
                 }
                 let edit = LayoutEdit::Resize {
                     item: self.address_of(index, None)?,
-                    size,
+                    size: size.footprint(),
                 };
                 StartOutcome::action(StartAction::Edit(edit))
             }

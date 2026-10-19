@@ -247,7 +247,8 @@ mod tests {
             .iter()
             .position(|item| match item {
                 crate::config::StartItem::Tile(tile) => tile.label == label,
-                _ => false,
+                crate::config::StartItem::Folder { name, .. } => name == label,
+                crate::config::StartItem::Label(_) => false,
             })
             .expect("on the first page");
         (page.cells[index].column, page.cells[index].row)
@@ -401,7 +402,7 @@ mod tests {
         harness.start.open_folder(0);
         harness.refresh_hits();
         let slot = harness.start.folder_item_rect(0).expect("the panel shows");
-        let target = holding_first_at(1, 0);
+        let target = holding_first_at(6, 0);
         let below = point(target.x, 560.0);
         harness.lift_to(point(slot.left + 44.0, slot.top + 44.0), below);
         harness.glide(below, target, 6);
@@ -415,7 +416,7 @@ mod tests {
         harness.release(target);
         assert!(!harness.edits.is_empty(), "the drop commits");
         assert_eq!(cell_of(&harness, "A"), ghost);
-        assert_eq!(cell_of(&harness, "B"), folder, "the folder's last tile where it showed");
+        assert_eq!(cell_of(&harness, "Box"), folder, "the group stays where it showed, B in it");
         assert_eq!(cell_of(&harness, "C"), other);
     }
 
@@ -622,10 +623,7 @@ mod tests {
         assert!(
             matches!(
                 harness.edits.last(),
-                Some(LayoutEdit::Resize {
-                    size: TileSize::Wide,
-                    ..
-                })
+                Some(LayoutEdit::Resize { size, .. }) if *size == TileSize::Wide.footprint()
             ),
             "{:?}",
             harness.edits

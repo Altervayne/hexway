@@ -6,14 +6,15 @@
 // -- Crate Imports --
 use super::StartRecords;
 use super::grid::Anchor;
-use super::layout::{Slot, StartItem, StartTile};
+use super::label::LabelRecord;
+use super::layout::{Slot, StartItem, StartLabel, StartTile};
 use super::layout_records::{FolderRecord, TileParent, TileRecord};
 use super::size::TileSize;
 use super::tile_resolve::tile_slot;
 use crate::config::config_file::LauncherEntry;
 
-/// The children of one page: its folders and tiles, merged in order, each
-/// with the cell its record names.
+/// The children of one page: its folders, labels and tiles, merged in
+/// order, each with the cell its record names.
 pub(in crate::config) fn page_slots(
     records: &StartRecords,
     page_id: &str,
@@ -22,6 +23,7 @@ pub(in crate::config) fn page_slots(
     enum Child<'a> {
         Folder(&'a FolderRecord),
         Tile(&'a TileRecord),
+        Label(&'a LabelRecord),
     }
     let mut children: Vec<(Option<u32>, usize, Child<'_>)> = Vec::new();
     for folder in records
@@ -30,6 +32,9 @@ pub(in crate::config) fn page_slots(
         .filter(|folder| folder.page == page_id)
     {
         children.push((folder.order, folder.line_number, Child::Folder(folder)));
+    }
+    for label in records.labels.iter().filter(|label| label.page == page_id) {
+        children.push((label.order, label.line_number, Child::Label(label)));
     }
     for tile in records
         .tiles
@@ -59,6 +64,15 @@ pub(in crate::config) fn page_slots(
                     record: format!("folder.{}", folder.id),
                 };
                 (Slot::Shown(item), folder.cell)
+            }
+            Child::Label(label) => {
+                let item = StartItem::Label(StartLabel {
+                    text: label.text.clone().unwrap_or_default(),
+                    size: label.size,
+                    align: label.align,
+                    record: format!("label.{}", label.id),
+                });
+                (Slot::Shown(item), label.cell)
             }
         })
         .collect()

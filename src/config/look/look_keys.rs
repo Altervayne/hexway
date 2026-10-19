@@ -44,6 +44,7 @@ pub(in crate::config) const SECTION_START: &str = "start";
 pub(in crate::config) const KEY_HOTKEY: &str = "hotkey";
 pub(in crate::config) const KEY_LOCK_LAYOUT: &str = "lock_layout";
 pub(in crate::config) const KEY_BAND: &str = "band";
+pub(in crate::config) const KEY_TERMINAL: &str = "terminal";
 
 pub(in crate::config) const LOOK_KEYS: &[&str] = &[
     KEY_PRESET,
@@ -96,6 +97,8 @@ pub struct LookLayer {
     pub start_lock_layout: Option<bool>,
     /// The chips on Start's band, in order.
     pub start_band: Option<Vec<BandEntry>>,
+    /// The shell Terminal opens.
+    pub start_terminal: Option<crate::config::start::TerminalChoice>,
     pub window_list: WindowListLayer,
     pub hives: HivesLayer,
     /// The calendar files, which stay on this PC.
@@ -153,6 +156,7 @@ impl LookLayer {
             SettingKey::StartHotkey => self.start_hotkey.is_some(),
             SettingKey::StartLockLayout => self.start_lock_layout.is_some(),
             SettingKey::StartBand => self.start_band.is_some(),
+            SettingKey::StartTerminal => self.start_terminal.is_some(),
             SettingKey::WindowButtons => self.window_list.buttons.is_some(),
             SettingKey::WindowGrouping => self.window_list.grouping.is_some(),
             SettingKey::WindowShowPins => self.window_list.show_pins.is_some(),

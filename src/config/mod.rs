@@ -122,7 +122,7 @@ pub use start::{
     editor_records, empty_start_page, join_arguments, made_routine_trust, record_operations,
     split_arguments, trust_fingerprints,
 };
-pub use start::{Anchor, LayoutNotice, cell_at, first_free, kept_inside, make_room, on_grid};
+pub use start::{Anchor, Footprint, LayoutNotice, cell_at, first_free, kept_inside, make_room, on_grid};
 pub use start::{AppIcon, AppIconTarget, app_icon_for};
 pub use start::{
     ArrangeRefusal, BandChange, CellPlacement, ChordConcern, CommandLine, CommandRecord, DefaultName, Direction,
@@ -131,7 +131,7 @@ pub use start::{
     HotkeyChord, HotkeyKey, HotkeySetting, IconMode, IconShape, IfOpen, ItemAddress, LayoutEdit,
     OnFailure, PageAddress, RoutineRecord, RoutineStep, RunWindow, Runnable, ScreenChoice,
     StartItem, StartLayout, StartPage, StartRecords, StartTile, StepRun, SystemIdSource,
-    TileAppearance, TileIcon, TileSize, TileTarget, TitleRule, WindowMatcher, WindowPlace,
+    TerminalChoice, TileAppearance, TileIcon, TileSize, TileTarget, TitleRule, WindowMatcher, WindowPlace,
     WindowState, add_path_to_quickbar, arrange, band_change, flow_cells, launcher_named, path_name,
     resolve_start_layout, untrusted_records, quoted_if_spaced, untrusted_tile,
 };

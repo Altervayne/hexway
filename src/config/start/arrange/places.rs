@@ -3,7 +3,7 @@
 //! node is called, and the footer line a step announces.
 
 // -- Crate Imports --
-use super::operations::{Dissolved, NodePath, find, tree_index};
+use super::operations::{NodePath, find, tree_index};
 use super::tree::{Node, NodeId, TileNode, Tree};
 use super::words::EditSaid;
 use super::{ArrangeRefusal, ItemAddress, PageAddress};
@@ -27,7 +27,7 @@ pub(super) fn resolve(tree: &Tree, address: &ItemAddress) -> Result<NodePath, Ar
             let tile = folder.children.get(inner).ok_or(ArrangeRefusal::Stale)?;
             (&tile.id, Some(inner))
         }
-        (Node::Tile(_), Some(_)) => return Err(ArrangeRefusal::Stale),
+        (Node::Tile(_) | Node::Label(_), Some(_)) => return Err(ArrangeRefusal::Stale),
     };
     let matches = match (id, &address.record) {
         (NodeId::Record(record), Some(expected)) => record.eq_ignore_ascii_case(expected),
@@ -75,7 +75,7 @@ pub(super) fn address_of(tree: &Tree, id: &NodeId) -> Option<ItemAddress> {
                     .filter(|tile| !tile.hidden)
                     .count(),
             ),
-            Node::Tile(_) => None,
+            Node::Tile(_) | Node::Label(_) => None,
         });
     Some(ItemAddress {
         page: path.page,
@@ -98,6 +98,10 @@ pub(super) fn identity(tree: &Tree, path: NodePath) -> (NodeId, ItemName) {
         }
         (Node::Folder(folder), None) => (folder.id.clone(), folder_name(folder.name.as_deref())),
         (Node::Tile(tile), _) => (tile.id.clone(), tile_name(tile)),
+        (Node::Label(label), _) => {
+            let text = label.text.clone().unwrap_or_default();
+            (label.id.clone(), ItemName::Own(text))
+        }
     }
 }
 
@@ -118,21 +122,14 @@ pub(super) fn locks(tree: &Tree, path: NodePath) -> bool {
             .iter()
             .any(|tile| tile.locked && !tile.hidden),
         (Node::Tile(tile), _) => tile.locked,
+        (Node::Label(_), _) => false,
     }
 }
 
-/// The footer line for a step: what it says itself, a dissolved folder, and
-/// the tiles a cascade moved.
-pub(super) fn announce(
-    tree: &Tree,
-    said: Option<EditSaid>,
-    dissolved: Dissolved,
-    cascaded: &[(NodeId, usize)],
-) -> Vec<EditSaid> {
+/// The footer line for a step: what it says itself, and the tiles a cascade
+/// moved.
+pub(super) fn announce(tree: &Tree, said: Option<EditSaid>, cascaded: &[(NodeId, usize)]) -> Vec<EditSaid> {
     let mut parts: Vec<EditSaid> = said.into_iter().collect();
-    if let Some((folder, Some(into))) = dissolved {
-        parts.push(EditSaid::FolderBecame { folder, into });
-    }
     if let Some((first, page)) = cascaded.first() {
         let name =
             find(tree, first).map_or(ItemName::Own(String::new()), |path| identity(tree, path).1);
@@ -162,6 +159,7 @@ pub(super) fn name_apps(tree: &mut Tree, app_name: &dyn Fn(&str) -> Option<Strin
         match child {
             Node::Tile(tile) => name(tile),
             Node::Folder(folder) => folder.children.iter_mut().for_each(name),
+            Node::Label(_) => {}
         }
     }
 }

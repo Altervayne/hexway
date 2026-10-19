@@ -30,6 +30,8 @@ impl LayerPainter for SettingsPainter<'_> {
         let view = &mut *self.view;
         let palette = self.palette;
         view.hits.clear();
+        let scroll = view.caret.as_ref().map_or(0.0, |shown| shown.layout.shift());
+        view.text_pointer.keep_scroll(scroll);
         view.caret = None;
         let regions = view.regions();
         view.draw_title_bar(context, palette, regions.title)?;
@@ -42,7 +44,7 @@ impl LayerPainter for SettingsPainter<'_> {
     fn scene(&mut self) -> LayerScene {
         let view = &*self.view;
         let mut layers = Vec::new();
-        if let Some(rect) = view.caret {
+        if let Some(rect) = view.caret() {
             let opacity = match view.style {
                 BarStyle::Premium => 1.0,
                 BarStyle::Console => 0.8,

@@ -57,8 +57,8 @@ pub fn copy_text(owner: WindowHandle, text: &str) -> Result<(), Error> {
     }
 }
 
-/// The clipboard's text, or `None` when it holds none. Only the first line is
-/// kept, trimmed, since it lands in a one-line field.
+/// The clipboard's text, or `None` when it holds none or only spaces. The
+/// field it lands in makes it one line.
 pub fn paste_text(owner: WindowHandle) -> Option<String> {
     // SAFETY: the clipboard is opened for this thread's window and closed on
     // every path. The data handle is only read while locked, and never freed:
@@ -83,7 +83,6 @@ pub fn paste_text(owner: WindowHandle) -> Option<String> {
             Some(String::from_utf16_lossy(&units))
         })();
         let _ = CloseClipboard();
-        let first_line = text?.lines().next().unwrap_or_default().trim().to_owned();
-        (!first_line.is_empty()).then_some(first_line)
+        text.filter(|text| !text.trim().is_empty())
     }
 }

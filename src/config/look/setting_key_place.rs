@@ -6,7 +6,7 @@
 use super::setting_key::SettingKey;
 use super::look_keys::{
     KEY_ACCENT, KEY_BAND, KEY_BAR_STYLE, KEY_DETAILS, KEY_FORM, KEY_HOTKEY, KEY_LOCK_LAYOUT,
-    KEY_MOTION, KEY_PRESET, KEY_START_STYLE, KEY_THICKNESS, KEY_WIDTH, SECTION_COLORS,
+    KEY_MOTION, KEY_PRESET, KEY_START_STYLE, KEY_TERMINAL, KEY_THICKNESS, KEY_WIDTH, SECTION_COLORS,
     SECTION_LOOK, SECTION_START,
 };
 use super::colors::{KEY_OBJECT_COLORS, KEY_SURFACES, KEY_TEXT};
@@ -45,6 +45,7 @@ impl SettingKey {
             SettingKey::StartHotkey
             | SettingKey::StartLockLayout
             | SettingKey::StartBand
+            | SettingKey::StartTerminal
             | SettingKey::HotkeyScreen => SECTION_START,
             SettingKey::WindowButtons
             | SettingKey::WindowGrouping
@@ -100,6 +101,7 @@ impl SettingKey {
             SettingKey::StartHotkey => KEY_HOTKEY,
             SettingKey::StartLockLayout => KEY_LOCK_LAYOUT,
             SettingKey::StartBand => KEY_BAND,
+            SettingKey::StartTerminal => KEY_TERMINAL,
             SettingKey::WindowButtons => KEY_BUTTONS,
             SettingKey::WindowGrouping => KEY_GROUPING,
             SettingKey::WindowShowPins => KEY_SHOW_PINS,

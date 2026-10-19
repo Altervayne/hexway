@@ -13,6 +13,7 @@ mod arranger_notices;
 mod bar_history;
 mod bar_instance;
 mod breath_timer;
+mod builtin_runs;
 mod bar_menu;
 mod bar_other_buttons;
 mod bar_plan;
@@ -151,8 +152,7 @@ use crate::config::{EditLabel, History, SystemIdSource};
 use crate::platform::{HotkeyRegistration, ShellChangeRegistration, WinKeyHook, WinKeyMaskChord, Window, WindowWatch};
 use crate::render::{MotionScale, RenderDevice};
 use {apps_list::InstalledApps, bar_instance::BarInstance, drag_window::DragWindow, flyout::FlyoutInstance};
-use hive_state::HiveState;
-use imagery::IconState;
+use {hive_state::HiveState, imagery::IconState};
 use live_settings::LiveSettings;
 use runs::Runs;
 use settings_window::SettingsApp;
@@ -189,8 +189,8 @@ pub struct AppState {
     /// Whether Windows animates, and the caret's blink, as Windows last said.
     motion_scale: MotionScale,
     caret_blink: Option<Duration>,
-    /// Text read from the clipboard outside a handler, waiting for Start.
-    pasted_text: Rc<RefCell<Option<String>>>,
+    /// Text a paste read outside a handler, waiting for the surface it is for.
+    pasted_text: Rc<RefCell<Option<(start_input::PasteTarget, String)>>>,
     /// The last hotkey failure said, so it is said once.
     hotkey_failure: Option<String>,
     hotkey_retry: hotkey_sync::HotkeyRetry,
