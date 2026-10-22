@@ -18,6 +18,7 @@ use super::flow::CellPlacement;
 use super::footprint::Footprint;
 use super::grid::{Anchor, Wanted};
 use super::grid_pages::{distribute, resolve_pages};
+use super::panel_slots::evicted_count;
 pub use super::label::StartLabel;
 use super::seed::seed_tiles;
 use super::size::TileSize;
@@ -25,7 +26,8 @@ use super::target::TileTarget;
 use super::tile_resolve::{launcher_tile, same_launcher};
 use crate::config::config_file::LauncherEntry;
 
-pub(in crate::config) use super::layout_slots::{folder_slots, in_order, page_slots};
+pub(in crate::config) use super::layout_slots::{Slot, folder_slots, in_order, page_slots};
+pub use super::panel::StartPanel;
 pub use super::tile_resolve::launcher_named;
 
 // ##########
@@ -74,6 +76,8 @@ pub enum StartItem {
         record: String,
     },
     Label(StartLabel),
+    /// A tab panel (`container.<id>` on disk); only ever on a page.
+    Panel(StartPanel),
 }
 
 impl StartItem {
@@ -83,6 +87,7 @@ impl StartItem {
             StartItem::Tile(tile) => tile.size.footprint(),
             StartItem::Folder { size, .. } => *size,
             StartItem::Label(label) => label.size,
+            StartItem::Panel(panel) => panel.size,
         }
     }
 
@@ -101,6 +106,7 @@ impl StartItem {
             StartItem::Tile(tile) => tile.record.as_deref(),
             StartItem::Folder { record, .. } => Some(record),
             StartItem::Label(label) => Some(&label.record),
+            StartItem::Panel(panel) => Some(&panel.record),
         }
     }
 }
@@ -136,14 +142,16 @@ impl StartPage {
     }
 }
 
-/// What reading the layout had to move: tiles off a cell they named, and
-/// tiles with no room on their page, shown on a later one (the first such
-/// page by its place). Nothing is written until the next edit.
+/// What reading the layout had to move: tiles off a cell they named, tiles
+/// with no room on their page, shown on a later one (the first such page by
+/// its place), and items with no room in their tab, shown on its page.
+/// Nothing is written until the next edit.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct LayoutNotice {
     pub moved: usize,
     pub spilled: usize,
     pub landed_on: Option<usize>,
+    pub evicted: usize,
 }
 
 /// Every page, in order. There is always at least one.
@@ -153,30 +161,6 @@ pub struct StartLayout {
     pub notice: LayoutNotice,
     /// The person's icons for apps, for what shows an app outside a tile.
     pub app_icons: Vec<super::AppIcon>,
-}
-
-/// One child of a page or folder as its records place it: shown, or a tile
-/// whose `config.ini` launcher is gone, kept in place for when it returns.
-#[derive(Clone, Debug, PartialEq)]
-pub(in crate::config) enum Slot<Item> {
-    Shown(Item),
-    Hidden { record: String },
-}
-
-impl<Item> Slot<Item> {
-    pub(in crate::config) fn map<Other>(self, change: impl FnOnce(Item) -> Other) -> Slot<Other> {
-        match self {
-            Slot::Shown(item) => Slot::Shown(change(item)),
-            Slot::Hidden { record } => Slot::Hidden { record },
-        }
-    }
-
-    pub(in crate::config) fn shown(self) -> Option<Item> {
-        match self {
-            Slot::Shown(item) => Some(item),
-            Slot::Hidden { .. } => None,
-        }
-    }
 }
 
 // ###########
@@ -220,6 +204,7 @@ pub fn resolve_start_layout(records: &StartRecords, launchers: &[LauncherEntry])
             moved: cells.moved.len(),
             spilled: cells.spilled.len(),
             landed_on: cells.first_landing(),
+            evicted: evicted_count(records, launchers),
         },
         app_icons: records.app_icons.clone(),
     }

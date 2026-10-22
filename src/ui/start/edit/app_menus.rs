@@ -15,7 +15,7 @@ use super::super::flow::PITCH;
 use super::super::geometry::StartGeometry;
 use super::super::{Start, StartRun};
 use super::menus::{MenuAction, MenuRow};
-use crate::config::{GRID_COLUMNS, GRID_ROWS, ItemAddress, LayoutEdit, StartItem};
+use crate::config::{GRID_COLUMNS, GRID_ROWS, LayoutEdit, StartItem};
 use crate::render::LogicalPoint;
 use crate::ui::glyphs::{glyph_edit, glyph_set};
 
@@ -49,25 +49,7 @@ impl Start {
     pub(in crate::ui::start) fn app_rows(&self, app: &StartApp) -> Vec<MenuRow> {
         let target = app.target();
         let mut rows = vec![match pinned_place(&self.layout, &app.parsing_name) {
-            Some((page, index, folder_index)) => {
-                let item = self
-                    .layout
-                    .pages
-                    .get(page)
-                    .and_then(|found| found.items.get(index));
-                let record = match (item, folder_index) {
-                    (Some(StartItem::Folder { tiles, .. }), Some(inner)) => {
-                        tiles.get(inner).and_then(|tile| tile.record.clone())
-                    }
-                    (Some(item), None) => item.record().map(str::to_owned),
-                    _ => None,
-                };
-                let address = ItemAddress {
-                    page,
-                    index,
-                    folder_index,
-                    record,
-                };
+            Some(address) => {
                 MenuRow::new(
                     self.text(UNPIN_FROM_START),
                     Some(&glyph_edit::CLOSE),
@@ -124,12 +106,13 @@ impl Start {
     pub(in crate::ui::start) fn more_rows(&self) -> Vec<MenuRow> {
         let mut rows = Vec::new();
         if let Some(page) = self.page_address().filter(|_| self.layout.pages.len() > 1) {
-            // Every tile the page holds goes with it, those in its groups too,
-            // shown or not.
+            // Every tile the page holds goes with it, those in its groups and
+            // its panels' tabs too, shown or not.
             let tiles = self.layout.pages.get(page.index).map_or(0, |shown| {
                 let hidden: usize = shown
                     .items
                     .iter()
+                    .chain(shown.items.iter().flat_map(|item| item.tabs().iter().flat_map(|tab| &tab.items)))
                     .map(|item| match item {
                         StartItem::Folder { hidden, .. } => *hidden,
                         _ => 0,

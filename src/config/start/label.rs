@@ -1,6 +1,6 @@
 //! Labels: text on a page that takes cells, as a heading over a row of
-//! tiles, or a divider when it holds no text. A label sits on a page, never
-//! in a group; it names its cell as a page's tiles do, and its size within
+//! tiles, or a divider when it holds no text. A label sits on a page or in a
+//! tab, never in a group; it names its cell as a page's tiles do, and its size within
 //! the label's bounds. Its text is kept as written when read (never cut); an
 //! edit or an import writes it through one normalization, so a pasted line
 //! break can never become a line of the file.
@@ -9,9 +9,9 @@
 use super::StartRecordSink;
 use super::footprint::{Footprint, LABEL_FOOTPRINTS, read_footprint};
 use super::grid::Anchor;
+use super::item_parent::{TileParent, read_parent};
 use super::layout_records::{read_cell, read_order, report_known_keys};
-use super::names::{RecordName, StartClass, parse_reference};
-use super::problem::StartProblem;
+use super::names::{RecordName, StartClass};
 use crate::config::ini::IniSection;
 use crate::config::look::parse_token;
 use crate::config::values::{non_empty_value, read_value};
@@ -59,11 +59,11 @@ pub struct StartLabel {
     pub record: String,
 }
 
-/// A label as written. Its parent is always a page.
+/// A label as written. Its parent is a page or a tab.
 #[derive(Clone, Debug, PartialEq)]
 pub(in crate::config) struct LabelRecord {
     pub(in crate::config) id: String,
-    pub(in crate::config) page: String,
+    pub(in crate::config) parent: TileParent,
     pub(in crate::config) order: Option<u32>,
     pub(in crate::config) size: Footprint,
     /// Its text as written; `None` for a divider.
@@ -76,29 +76,17 @@ pub(in crate::config) struct LabelRecord {
 
 const LABEL_KEYS: [&str; 7] = ["parent", "order", "col", "row", "size", "text", "align"];
 
-/// A label, or `None` when it has no page to sit on.
+/// A label, or `None` when it has no page or tab to sit on.
 pub(in crate::config) fn read_label(
     section: &IniSection,
     name: &RecordName,
     sink: &mut StartRecordSink<'_>,
 ) -> Option<LabelRecord> {
     report_known_keys(section, &LABEL_KEYS, sink);
-    let page = match non_empty_value(section, "parent") {
-        None => {
-            sink.problem(section, StartProblem::MissingKey { key: "parent" });
-            return None;
-        }
-        Some(parent) => match parse_reference(&parent, StartClass::Page) {
-            Some(page) => page,
-            None => {
-                sink.problem(section, StartProblem::BadParent { value: parent });
-                return None;
-            }
-        },
-    };
+    let parent = read_parent(section, sink, StartClass::Label)?;
     Some(LabelRecord {
         id: name.id.clone(),
-        page,
+        parent,
         order: read_order(section, sink),
         size: read_footprint(section, sink, LABEL_FOOTPRINTS),
         text: non_empty_value(section, "text"),

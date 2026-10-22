@@ -11,12 +11,12 @@ use std::time::{Duration, Instant};
 
 // -- Crate Imports --
 use super::Start;
-use super::drag::DragSource;
+use super::drag::{DragSource, Spot};
 use super::flow::Placed;
 use super::geometry::StartGeometry;
 use super::motion::ReflowTile;
 use super::tiles::{placements, plate_of};
-use crate::config::{StartPage, TileSize, cell_at, first_free, on_grid};
+use crate::config::{PAGE_GRID, StartPage, TileSize, cell_at, first_free, on_grid};
 use crate::render::LogicalRect;
 
 /// How long a reflow takes.
@@ -54,11 +54,12 @@ impl Start {
         let Some(drag) = &self.arrange.drag else {
             return slots;
         };
-        let lifted_here = drag.item.page == self.page;
+        let lifted_here = drag.item.page == self.page && drag.item.tab.is_none();
         if drag.source == DragSource::Page && lifted_here {
             slots.retain(|slot| slot.item != Some(drag.item.index));
         }
-        let Some(plan) = &drag.plan else {
+        // A drop planned in a tab is drawn by its panel.
+        let Some(plan) = drag.plan.as_ref().filter(|plan| plan.tab.is_none()) else {
             return slots;
         };
         for (index, cell) in plan.cells.iter().flatten() {
@@ -104,7 +105,7 @@ impl Start {
         let page = self.layout.pages.get(self.page)?;
         let cells: Vec<_> = page.cells.iter().copied().filter(|cell| on_grid(*cell)).collect();
         let footprint = TileSize::Medium.cells();
-        let anchor = first_free(&cells, footprint)?;
+        let anchor = first_free(PAGE_GRID, &cells, footprint)?;
         Some(Placed::from(cell_at(anchor, footprint)).bounds(body.left, body.top))
     }
 
@@ -118,10 +119,10 @@ impl Start {
     }
 
     /// Slide the items whose places changed from `before` to where they are
-    /// now, keyed by their index on the page.
-    pub(super) fn reflow_from(&mut self, before: &[(usize, LogicalRect)], now: Instant) {
+    /// now, on the page or in the tab a panel shows, keyed by their spots.
+    pub(super) fn reflow_from(&mut self, before: &[(Spot, LogicalRect)], now: Instant) {
         let moving: Vec<ReflowTile> = self
-            .item_places()
+            .spot_places()
             .into_iter()
             .filter_map(|(item, to)| {
                 let from = before.iter().find(|(old, _)| *old == item)?.1;
@@ -131,24 +132,13 @@ impl Start {
         self.motion.start_reflow(moving, now + REFLOW);
     }
 
-    /// After an edit landed on the page shown: slide the tiles that moved,
-    /// matched by their records.
+    /// After an edit landed on the page shown: slide the items that moved,
+    /// on the page and in the tabs shown, matched by their records.
     pub(super) fn start_reflow(&mut self, old_page: &StartPage, now: Instant) {
-        let body = StartGeometry::of(self.size).body;
-        let old_places = placements(old_page);
-        let items = self.current_items().to_vec();
-        let before: Vec<(usize, LogicalRect)> = old_page
-            .items
-            .iter()
-            .zip(old_places)
-            .filter_map(|(item, placed)| {
-                let record = item.record()?;
-                let index = items.iter().position(|new| {
-                    new.record()
-                        .is_some_and(|new| new.eq_ignore_ascii_case(record))
-                })?;
-                Some((index, placed.bounds(body.left, body.top)))
-            })
+        let before: Vec<(Spot, LogicalRect)> = self
+            .resting_places(old_page)
+            .into_iter()
+            .filter_map(|(record, place)| Some((self.spot_of_record(record)?, place)))
             .collect();
         self.reflow_from(&before, now);
     }

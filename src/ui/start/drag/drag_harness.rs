@@ -89,6 +89,8 @@ impl Harness {
     pub(in crate::ui::start) fn refresh_hits(&mut self) {
         let body = StartGeometry::of(START_SIZE).body;
         self.start.hits.clear();
+        // Seven DIP a character stands in for the caption's measure.
+        self.start.measure_strips_by(&mut |text| text.chars().count() as f32 * 7.0);
         self.start.record_tile_hits(body);
         self.start.record_folder_hits();
         let dots = self
@@ -116,6 +118,7 @@ impl Harness {
                                 page: arrangement.page,
                                 focus: arrangement.focus,
                                 to_name: arrangement.to_name,
+                                to_name_tab: arrangement.to_name_tab,
                                 announcement: edit_said(
                                     &arrangement.announcement,
                                     Catalog::english(),

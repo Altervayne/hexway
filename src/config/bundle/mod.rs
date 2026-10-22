@@ -20,6 +20,8 @@ mod bundle_hostile_tests;
 #[cfg(test)]
 mod bundle_labels_tests;
 #[cfg(test)]
+mod bundle_panels_tests;
+#[cfg(test)]
 mod bundle_terminal_tests;
 #[cfg(test)]
 mod bundle_limit_tests;
@@ -31,6 +33,7 @@ mod export;
 mod import;
 mod import_chords;
 mod import_layout;
+mod import_panels;
 mod import_pictures;
 mod import_look;
 mod import_records;
@@ -60,7 +63,7 @@ pub const PICTURE_CAP: usize = 5 * 1024 * 1024;
 /// The most records of each class one bundle may hold, and of any class in
 /// all: a file past one is refused whole, saying which, before anything is
 /// planned.
-pub const RECORD_LIMITS: [(&str, usize); 10] = [
+pub const RECORD_LIMITS: [(&str, usize); 12] = [
     ("page", 100),
     ("folder", 500),
     ("tile", 2000),
@@ -71,6 +74,8 @@ pub const RECORD_LIMITS: [(&str, usize); 10] = [
     ("image", 200),
     ("tray_icon", 256),
     ("label", 500),
+    ("container", 100),
+    ("tab", 500),
 ];
 pub const SECTION_LIMIT: usize = 10_000;
 
@@ -144,6 +149,8 @@ fn record_part(name: &str) -> Option<BundlePart> {
         | RecordClass::Folder
         | RecordClass::Tile
         | RecordClass::Label
+        | RecordClass::Container
+        | RecordClass::Tab
         | RecordClass::HiddenApp => BundlePart::Start,
         RecordClass::Command | RecordClass::Routine | RecordClass::RoutineStep => {
             BundlePart::Commands

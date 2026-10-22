@@ -24,6 +24,9 @@ pub enum DefaultName {
     Unavailable,
     /// A label with no text.
     Divider,
+    /// A tab with no `name` of its own, by its place among its panel's tabs,
+    /// from 1.
+    UnnamedTab(usize),
 }
 
 /// An item as an edit names it: its own name, or one Hexway words.
@@ -68,6 +71,9 @@ impl DefaultName {
             DefaultName::UnnamedFolder => "name.unnamed_folder".to_owned(),
             DefaultName::Unavailable => "name.unavailable".to_owned(),
             DefaultName::Divider => "name.divider".to_owned(),
+            DefaultName::UnnamedTab(number) => {
+                return crate::locale::Catalog::english().fill_named("name.unnamed_tab", &[("number", &number.to_string())]);
+            }
         };
         crate::locale::Catalog::english().fill_named(&key, &[])
     }

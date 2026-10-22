@@ -19,8 +19,8 @@ use std::time::{Duration, Instant, SystemTime};
 use super::request_worker::OutcomeQueue;
 use super::workers::WorkerSpawnError;
 use crate::config::{
-    BackupPin, KeptContent, QuietRecord, SaveFailed, SaveOutcome, SaveSnapshot, SettingsPaths, keep_copy,
-    save_dismissed, save_quiet, save_snapshot, save_trust,
+    BackupPin, KeptContent, OpenTabs, QuietRecord, SaveFailed, SaveOutcome, SaveSnapshot, SettingsPaths,
+    keep_copy, save_dismissed, save_open_tabs, save_quiet, save_snapshot, save_trust,
 };
 use crate::platform::{SystemEvent, WorkerPoster};
 
@@ -60,6 +60,9 @@ pub enum WriterCommand {
     /// Write Quiet mode's and Focus's ends as `[quiet]` in the `state.ini`
     /// at the path.
     Quiet(PathBuf, QuietRecord),
+    /// Write the tab each panel shows as `[open_tabs]` in the `state.ini` at
+    /// the path.
+    OpenTabs(PathBuf, OpenTabs),
     Stop,
 }
 
@@ -234,14 +237,12 @@ fn write_until_stopped(
             Ok(WriterCommand::Quiet(path, record)) => save_quiet(&path, &record).unwrap_or_else(|error| {
                 eprintln!("hexway: state.ini was not saved ({error}); Quiet mode and Focus end with this run");
             }),
-            Ok(WriterCommand::Trust { path, trusted }) => {
-                if let Err(error) = save_trust(&path, &trusted) {
-                    eprintln!(
-                        "hexway: trust.ini was not saved ({error}); what you trusted holds until \
-                         Hexway restarts"
-                    );
-                }
-            }
+            Ok(WriterCommand::OpenTabs(path, open)) => save_open_tabs(&path, &open).unwrap_or_else(|error| {
+                eprintln!("hexway: state.ini was not saved ({error}); each tab panel shows its first tab next time");
+            }),
+            Ok(WriterCommand::Trust { path, trusted }) => save_trust(&path, &trusted).unwrap_or_else(|error| {
+                eprintln!("hexway: trust.ini was not saved ({error}); what you trusted holds until Hexway restarts");
+            }),
             Ok(WriterCommand::FlushNow(reply)) => {
                 if let Some((snapshot, _, _)) = held.take() {
                     save(snapshot);

@@ -29,6 +29,7 @@ pub(in crate::ui) use crop::{CropDrag, STAGE_HEIGHT, STAGE_WIDTH, box_frame, dra
 use std::time::Instant;
 
 // -- Crate Imports --
+use super::drag::Spot;
 use super::{Start, StartOutcome};
 use crate::config::{IconMode, IconShape, StartItem, StartTile, TileAppearance, TileIcon, TileSize};
 use crate::locale::TextKey;
@@ -126,14 +127,10 @@ const NOWHERE: LogicalRect = LogicalRect {
 };
 
 impl Start {
-    /// Open the picker for the tile at `index` on the page (or `inner` in the
-    /// open folder).
-    pub(in crate::ui::start) fn open_picker(
-        &mut self,
-        index: usize,
-        folder_index: Option<usize>,
-    ) -> StartOutcome {
-        let Some(tile) = self.picker_tile_at(index, folder_index) else {
+    /// Open the picker for the tile at `spot`, on the page or in a tab (or
+    /// at `folder_index` in the group there).
+    pub(in crate::ui::start) fn open_picker(&mut self, spot: Spot, folder_index: Option<usize>) -> StartOutcome {
+        let Some(tile) = self.picker_tile_at(spot, folder_index) else {
             return StartOutcome::unchanged();
         };
         let tab = match tile.appearance.icon {
@@ -149,10 +146,7 @@ impl Start {
         };
         self.close_menu();
         self.picker.open = Some(ImagePicker {
-            subject: PickerSubject::Tile {
-                index,
-                folder_index,
-            },
+            subject: PickerSubject::Tile { spot, folder_index },
             everywhere,
             original,
             original_app,
@@ -168,8 +162,8 @@ impl Start {
     }
 
     /// The tile a place names now.
-    fn picker_tile_at(&self, index: usize, folder_index: Option<usize>) -> Option<StartTile> {
-        match (self.current_items().get(index)?, folder_index) {
+    fn picker_tile_at(&self, spot: Spot, folder_index: Option<usize>) -> Option<StartTile> {
+        match (self.spot_item(spot)?, folder_index) {
             (StartItem::Tile(tile), None) => Some(tile.clone()),
             (StartItem::Folder { tiles, .. }, Some(inner)) => tiles.get(inner).cloned(),
             _ => None,
@@ -180,10 +174,7 @@ impl Start {
     /// as its own medium tile.
     pub(super) fn picker_tile(&self) -> Option<StartTile> {
         match &self.picker.open.as_ref()?.subject {
-            PickerSubject::Tile {
-                index,
-                folder_index,
-            } => self.picker_tile_at(*index, *folder_index),
+            PickerSubject::Tile { spot, folder_index } => self.picker_tile_at(*spot, *folder_index),
             PickerSubject::App { target, name } => Some(self.app_tile(target, name)),
             PickerSubject::Hive { name, look, .. } => Some(Start::hive_tile(name, look)),
             PickerSubject::Account { look, .. } => Some(Start::hive_tile("", look)),

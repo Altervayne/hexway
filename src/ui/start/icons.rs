@@ -136,11 +136,12 @@ fn item_icon_sizes(item: &StartItem) -> Vec<(IconOf, f32)> {
                 .map(|of| (of, side))
                 .collect()
         }
-        StartItem::Label(_) => Vec::new(),
+        StartItem::Label(_) | StartItem::Panel(_) => Vec::new(),
     }
 }
 
-/// The icons a page's shown tiles want at `scale`.
+/// The icons a page's shown tiles want at `scale`, those of every tab of
+/// its panels included, so a tab shows its icons the moment it is picked.
 pub fn page_icon_requests(page: &StartPage, scale: DpiScale) -> Vec<IconRequest> {
     let mut wanted = Vec::new();
     let shown_rows = crate::config::GRID_ROWS;
@@ -148,18 +149,26 @@ pub fn page_icon_requests(page: &StartPage, scale: DpiScale) -> Vec<IconRequest>
         if placed.row >= shown_rows {
             continue;
         }
-        for (of, side) in item_icon_sizes(item) {
-            push_request(&mut wanted, of, side, scale);
-        }
-        if let StartItem::Tile(tile) = item {
-            for request in super::tile_face::tile_pictures(tile, scale) {
-                if !wanted.iter().any(|wanted| wanted.key == request.key) {
-                    wanted.push(request);
-                }
-            }
+        let in_tabs = item.tabs().iter().flat_map(|tab| tab.items.iter());
+        for item in std::iter::once(item).chain(in_tabs) {
+            item_requests(&mut wanted, item, scale);
         }
     }
     wanted
+}
+
+/// The icons and pictures one item draws at `scale`.
+fn item_requests(wanted: &mut Vec<IconRequest>, item: &StartItem, scale: DpiScale) {
+    for (of, side) in item_icon_sizes(item) {
+        push_request(wanted, of, side, scale);
+    }
+    if let StartItem::Tile(tile) = item {
+        for request in super::tile_face::tile_pictures(tile, scale) {
+            if !wanted.iter().any(|wanted| wanted.key == request.key) {
+                wanted.push(request);
+            }
+        }
+    }
 }
 
 fn push_request(wanted: &mut Vec<IconRequest>, of: IconOf, side: f32, scale: DpiScale) {
@@ -221,7 +230,7 @@ impl Start {
                 }
             }
             // The group a merge would make shows both icons at its slots' size.
-            let target = drag.merge.and_then(|index| self.current_items().get(index));
+            let target = drag.merge.and_then(|spot| self.spot_item(spot));
             if let Some(StartItem::Tile(target)) = target {
                 let side = requested_slots(target.size.cells()).first().map_or(20.0, |slot| slot.side);
                 for of in [tile_icon(target), tile_icon(&tile)].into_iter().flatten() {

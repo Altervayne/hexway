@@ -7,8 +7,9 @@
 //! instead, so a tile never slides away from a pointer aiming at its centre;
 //! a merge dwell measures stillness: it starts again whenever the pointer
 //! moves more than 4 DIP. The page-flip zones sit in Start's side margins and
-//! up to 24 DIP beyond its edge, at grid height, never over a tile. Off the
-//! grid the ghost hides and a release cancels.
+//! up to 24 DIP beyond its edge, at grid height, never over a tile. Over a
+//! tab panel the strip and the well take the aim (`aim_tabs`). Off the grid
+//! the ghost hides and a release cancels.
 
 // -- Std Imports --
 use std::time::{Duration, Instant};
@@ -16,10 +17,11 @@ use std::time::{Duration, Instant};
 // -- Crate Imports --
 use super::{
     DOT_DWELL, DragFrame, DragSession, DragSource, DragTarget, DropPlan, Dwell, DwellZone,
-    EDGE_DWELL, EDGE_ZONE, FOLDER_DWELL, STILL_DISTANCE,
+    EDGE_DWELL, EDGE_ZONE, FOLDER_DWELL, STILL_DISTANCE, Spot,
 };
 use crate::config::{
-    Anchor, CellPlacement, GRID_COLUMNS, GRID_ROWS, StartItem, cell_at, make_room, on_grid as inside,
+    Anchor, CellPlacement, GRID_COLUMNS, GRID_ROWS, PAGE_GRID, StartItem, cell_at, make_room,
+    on_grid as inside,
 };
 use crate::render::LogicalPoint;
 use crate::ui::start::flow::{PITCH, Placed};
@@ -36,10 +38,18 @@ pub(super) fn distance(first: LogicalPoint, second: LogicalPoint) -> f32 {
 }
 
 impl DragSession {
+    /// Whether the lifted item sits on the page shown, not in a tab or a
+    /// group there.
+    pub(super) fn lifted_on_page(&self, frame: &DragFrame<'_>) -> bool {
+        matches!(self.source, DragSource::Page | DragSource::Resize)
+            && self.item.page == frame.page
+            && self.item.tab.is_none()
+            && self.item.folder_index.is_none()
+    }
+
     /// The page indices of the current page's items other than the lifted one.
     pub(in crate::ui::start) fn others(&self, frame: &DragFrame<'_>) -> Vec<usize> {
-        let lifted_here = matches!(self.source, DragSource::Page | DragSource::Resize)
-            && self.item.page == frame.page;
+        let lifted_here = self.lifted_on_page(frame);
         (0..frame.items.len())
             .filter(|index| !(lifted_here && *index == self.item.index))
             .collect()
@@ -62,23 +72,27 @@ impl DragSession {
         let others = self.other_cells(frame);
         let cells: Vec<CellPlacement> = others.iter().map(|(_, cell)| *cell).collect();
         let dropped = cell_at(anchor, self.footprint);
-        let lifted_here = matches!(self.source, DragSource::Page | DragSource::Resize)
-            && self.item.page == frame.page;
         let vacated = frame
             .cells
             .get(self.item.index)
             .copied()
-            .filter(|_| lifted_here);
+            .filter(|_| self.lifted_on_page(frame));
         DropPlan {
             anchor,
-            cells: make_room(&cells, dropped, vacated)
+            cells: make_room(PAGE_GRID, &cells, dropped, vacated)
                 .map(|pushed| others.iter().map(|(index, _)| *index).zip(pushed).collect()),
+            tab: None,
         }
     }
 
     /// Plan the drop at `anchor`; whether the plan changed.
     pub(super) fn replan(&mut self, frame: &DragFrame<'_>, anchor: Option<Anchor>) -> bool {
         let plan = anchor.map(|anchor| self.plan_at(frame, anchor));
+        self.set_plan(plan)
+    }
+
+    /// Take `plan`; whether it changed.
+    pub(super) fn set_plan(&mut self, plan: Option<DropPlan>) -> bool {
         let changed = plan != self.plan;
         self.plan = plan;
         changed
@@ -112,6 +126,9 @@ impl DragSession {
                 self.set_dwell(DwellZone::Dot(dot), DOT_DWELL, None, now);
             }
             return self.replan(frame, None);
+        }
+        if let Some(changed) = self.aim_panels(frame, point, now) {
+            return changed;
         }
         let body = frame.body;
         let grid = LogicalPoint {
@@ -150,23 +167,29 @@ impl DragSession {
             .into_iter()
             .find(|(_, cell)| Placed::from(*cell).bounds(0.0, 0.0).contains(grid));
         if let Some((tile, cell)) = over {
-            self.over_tile = Some(tile);
+            let spot = Spot::page(tile);
+            self.over_tile = Some(spot);
             let rect = Placed::from(cell).bounds(0.0, 0.0);
-            let fraction = (grid.x - rect.left) / rect.width();
-            // A label is pushed like any item, but never merges.
-            let onto_label = matches!(frame.items.get(tile), Some(StartItem::Label(_)));
-            let mergeable = frame.edit && !self.never_merges && !onto_label;
-            if mergeable && (0.25..=0.75).contains(&fraction) {
-                self.merge_dwell(tile, point, now);
+            if self.aims_to_merge(frame, spot, (grid.x - rect.left) / rect.width()) {
+                self.merge_dwell(spot, point, now);
                 return self.replan(frame, None);
             }
         }
         self.clear_dwell(false);
         let anchor = self.anchor_under(frame);
-        if self.plan.as_ref().is_some_and(|plan| plan.anchor == anchor) {
+        let same = self.plan.as_ref().is_some_and(|plan| plan.anchor == anchor && plan.tab.is_none());
+        if same {
             return false;
         }
         self.replan(frame, Some(anchor))
+    }
+
+    /// Whether a release over `spot` at `fraction` of its width would merge:
+    /// its middle half, in edit mode, for a tile onto a tile or a group.
+    pub(super) fn aims_to_merge(&self, frame: &DragFrame<'_>, spot: Spot, fraction: f32) -> bool {
+        // A label or a panel is pushed like any item, but never merges.
+        let onto_merges = matches!(frame.item(spot), Some(StartItem::Tile(_) | StartItem::Folder { .. }));
+        frame.edit && !self.never_merges && onto_merges && (0.25..=0.75).contains(&fraction)
     }
 
     /// Aim inside the open folder, or report that the pointer left its panel.
@@ -178,9 +201,7 @@ impl DragSession {
         self.clear_dwell(false);
         self.plan = None;
         self.target = DragTarget::Folder;
-        let own = self.source == DragSource::Folder
-            && self.item.page == frame.page
-            && self.item.index == folder.index;
+        let own = self.source == DragSource::Folder && self.from(frame, folder.spot);
         let rest = folder.count - usize::from(own);
         let x = point.x - folder.panel.left - FOLDER_LEFT;
         let y = point.y - folder.panel.top - folder.body_top + folder.scroll;
@@ -192,10 +213,18 @@ impl DragSession {
         Some(())
     }
 
+    /// Whether the lifted item comes from `spot` on the page shown: it, or a
+    /// tile of the group there.
+    pub(super) fn from(&self, frame: &DragFrame<'_>, spot: Spot) -> bool {
+        self.item.page == frame.page
+            && self.item.index == spot.index
+            && self.item.tab.map(|place| place.index) == spot.inner
+    }
+
     /// Start a dwell for `zone`. With `anchor` it measures stillness: the
     /// same zone after more than 4 DIP of movement starts it again, unless the
     /// merge already fired.
-    fn set_dwell(
+    pub(super) fn set_dwell(
         &mut self,
         zone: DwellZone,
         length: Duration,
@@ -231,7 +260,7 @@ impl DragSession {
         }
     }
 
-    fn merge_dwell(&mut self, tile: usize, point: LogicalPoint, now: Instant) {
+    pub(super) fn merge_dwell(&mut self, tile: Spot, point: LogicalPoint, now: Instant) {
         if self.merge.is_some_and(|merged| merged != tile) {
             self.merge = None;
         }
@@ -250,7 +279,7 @@ impl DragSession {
     }
 }
 
-/// Whether the item at `index` is a folder.
-pub(super) fn is_folder(items: &[StartItem], index: usize) -> bool {
-    matches!(items.get(index), Some(StartItem::Folder { .. }))
+/// Whether the item at `spot` is a folder.
+pub(super) fn is_folder(frame: &DragFrame<'_>, spot: Spot) -> bool {
+    matches!(frame.item(spot), Some(StartItem::Folder { .. }))
 }

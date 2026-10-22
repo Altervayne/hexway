@@ -7,7 +7,7 @@
 //! from this file, so every launcher a tile names counts as there.
 
 // -- Crate Imports --
-use super::grid::{at, inside};
+use super::grid::{at, on_grid as inside};
 use super::grid_pages::resolve_pages;
 use super::layout::{page_wants, shown_pages};
 use super::target::TileTarget;

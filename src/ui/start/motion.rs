@@ -49,10 +49,11 @@ pub(super) struct Motion {
     pub(super) trace: Option<(Instant, bool)>,
 }
 
-/// A tile sliding from where it was drawn to where it is now.
+/// A tile sliding from where it was drawn to where it is now, on the page or
+/// in the tab a panel shows.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct ReflowTile {
-    pub(super) item: usize,
+    pub(super) item: super::drag::Spot,
     pub(super) from: LogicalRect,
     pub(super) to: LogicalRect,
 }

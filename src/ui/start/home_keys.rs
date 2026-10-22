@@ -1,7 +1,8 @@
 //! Home's keyboard: the arrows move between tiles by their places and cross
 //! page edges, Home and End reach the first and last tile, PageUp and PageDown
 //! flip pages, and Tab walks every control in reading order: the chips, the
-//! tiles, the account, the page dots, the gear and power. An open folder
+//! tiles (a tab panel's strip and its shown tab's items among them), the
+//! account, the page dots, the gear and power. An open folder
 //! takes the arrows and Enter for its own tiles; All apps moves its selection.
 //! The editing keys (`edit::edit_keys`) come first. Only a tile that is drawn
 //! takes focus: one placed below the grid's last row is not on screen, so
@@ -30,10 +31,11 @@ impl Start {
         match key {
             StartKey::PageUp => self.flip_page(-1),
             StartKey::PageDown => self.flip_page(1),
+            StartKey::Tab if modifiers.control => self.switch_tab_key(if modifiers.shift { -1 } else { 1 }),
             StartKey::Tab => self.tab(if modifiers.shift { -1 } else { 1 }),
             StartKey::Enter => self.activate_focus(),
-            StartKey::Home => self.focus_tile(self.drawn_tiles().first().copied()),
-            StartKey::End => self.focus_tile(self.drawn_tiles().last().copied()),
+            StartKey::Home => self.focus_end(true),
+            StartKey::End => self.focus_end(false),
             StartKey::Up | StartKey::Down | StartKey::Left | StartKey::Right => self.arrow(key),
             _ => StartOutcome::unchanged(),
         }
@@ -159,53 +161,24 @@ impl Start {
         StartOutcome::redraw(changed)
     }
 
-    /// The shown tile nearest `current` in the arrow's direction.
-    pub(super) fn neighbour(&self, current: usize, key: StartKey) -> Option<usize> {
-        let page = self.layout.pages.get(self.page)?;
-        let placed = placements(page);
-        let drawn = self.drawn_tiles();
-        let center = |index: usize| {
-            let p = placed[index];
-            (
-                p.column as f32 * 2.0 + p.columns as f32,
-                p.row as f32 * 2.0 + p.rows as f32,
-            )
-        };
-        let (x, y) = center(current);
-        drawn
-            .into_iter()
-            .filter(|index| *index != current)
-            .filter_map(|index| {
-                let (cx, cy) = center(index);
-                let (along, across) = match key {
-                    StartKey::Right => (cx - x, cy - y),
-                    StartKey::Left => (x - cx, cy - y),
-                    StartKey::Down => (cy - y, cx - x),
-                    _ => (y - cy, cx - x),
-                };
-                (along > 0.0).then_some((along + across.abs() * 2.0, index))
-            })
-            .min_by(|first, second| first.0.total_cmp(&second.0))
-            .map(|(_, index)| index)
-    }
-
-    /// Move between tiles by their places; past the left or right edge, to the
-    /// next page.
+    /// Move between tiles by their places, a tab panel's strip and items
+    /// among them (`tab_panel::tab_keys`); past the left or right edge, to
+    /// the next page.
     fn arrow(&mut self, key: StartKey) -> StartOutcome {
-        let Some(Target::Tile(current)) = self.focus else {
+        let on_page = matches!(self.focus, Some(Target::Tile(_) | Target::Pill(..) | Target::Inner(..)));
+        if !on_page {
             return match key {
-                StartKey::Down | StartKey::Right => match self.drawn_tiles().first() {
-                    Some(first) => self.focus_tile(Some(*first)),
-                    None => StartOutcome::unchanged(),
-                },
+                StartKey::Down | StartKey::Right => self.focus_end(true),
                 _ => StartOutcome::unchanged(),
             };
-        };
-        match (self.neighbour(current, key), key) {
-            (Some(index), _) => self.focus_tile(Some(index)),
-            (None, StartKey::Right) => self.flip_page(1),
-            (None, StartKey::Left) => self.flip_page(-1),
-            (None, StartKey::Up) => self.focus_tile(None),
+        }
+        if let Some(outcome) = self.stop_arrow(key) {
+            return outcome;
+        }
+        match key {
+            StartKey::Right => self.flip_page(1),
+            StartKey::Left => self.flip_page(-1),
+            StartKey::Up => self.focus_tile(None),
             _ => StartOutcome::unchanged(),
         }
     }
@@ -225,8 +198,8 @@ impl Start {
         }
         let forward = page > self.page;
         self.page = page;
-        if matches!(self.focus, Some(Target::Tile(_) | Target::FolderItem(_))) {
-            self.focus = self.drawn_tiles().first().map(|first| Target::Tile(*first));
+        if matches!(self.focus, Some(Target::Tile(_) | Target::FolderItem(_) | Target::Pill(..) | Target::Inner(..))) {
+            self.focus = self.page_stops().first().map(|first| first.target);
         }
         self.hover = None;
         self.arrange.folder = None;
@@ -241,7 +214,7 @@ impl Start {
         if self.band_shown() < self.band_chips().len() {
             order.push(Target::ChipMore);
         }
-        order.extend(self.drawn_tiles().into_iter().map(Target::Tile));
+        order.extend(self.page_stops().into_iter().map(|stop| stop.target));
         order.push(Target::Account);
         if self.page_count() > 1 {
             order.extend((0..self.page_count()).map(Target::PageDot));

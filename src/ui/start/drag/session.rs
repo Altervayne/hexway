@@ -11,37 +11,12 @@ use std::time::Instant;
 // -- Crate Imports --
 use super::aim::{distance, is_folder};
 use super::{
-    DragEffect, DragFrame, DragSession, DragSource, DragTarget, DwellZone, SPRING_OPEN, STILL_DISTANCE,
+    DragDrop, DragEffect, DragFrame, DragSession, DragSource, DragTarget, DwellZone, SPRING_OPEN, STILL_DISTANCE,
+    Spot,
 };
-use crate::config::{Anchor, Footprint, ItemAddress, TileSize};
-use crate::config::kept_inside;
+use crate::config::{Footprint, ItemAddress, TileSize};
 use crate::render::{LogicalPoint, LogicalRect};
 use crate::ui::start::tiles::plate_size;
-
-/// What a release does.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::ui::start) enum DragDrop {
-    /// Dropped where it started.
-    Nothing,
-    /// Outside, off the grid, or back on its own folder: it flies home.
-    Cancel,
-    /// Where the page has no room for the tiles it would push aside: it flies
-    /// home, and Start says why.
-    Refused,
-    /// To this cell of this page, the tiles it covers pushed aside.
-    Place {
-        page: usize,
-        cell: Anchor,
-    },
-    /// Into the folder at this page index, at this index among its tiles.
-    IntoFolder {
-        folder: usize,
-        index: Option<usize>,
-    },
-    /// Onto the middle of the tile at this page index.
-    Merge(usize),
-    Resize(Footprint),
-}
 
 impl DragSession {
     /// Lift `item`, whose box is `origin`, held at `point` at `now`.
@@ -56,6 +31,7 @@ impl DragSession {
         DragSession {
             source,
             never_merges,
+            panel: false,
             freeform: None,
             settle: (point, now),
             settled: false,
@@ -76,6 +52,8 @@ impl DragSession {
             folder_insert: 0,
             over_tile: None,
             added_page: false,
+            switched_from: None,
+            held_pill: None,
         }
     }
 
@@ -86,6 +64,16 @@ impl DragSession {
         point: LogicalPoint,
         now: Instant,
     ) -> Vec<DragEffect> {
+        let effects = self.route(frame, point, now);
+        // A pill's hold stays done only while the pointer stays on that pill.
+        if !matches!(self.target, DragTarget::Pill { panel, tab } if self.held_pill == Some((panel, tab))) {
+            self.held_pill = None;
+        }
+        effects
+    }
+
+    /// Aim where `point` is, inside Start, beside it or outside it.
+    fn route(&mut self, frame: &DragFrame<'_>, point: LogicalPoint, now: Instant) -> Vec<DragEffect> {
         self.pointer = point;
         if distance(point, self.settle.0) > STILL_DISTANCE {
             self.settle = (point, now);
@@ -93,10 +81,10 @@ impl DragSession {
         }
         self.settle_by(now);
         if self.source == DragSource::Resize {
-            let cell = frame.cells.get(self.item.index).map(|cell| (cell.column, cell.row));
+            let (cell, grid) = self.resized_place(frame);
             match self.freeform {
                 Some(bounds) => {
-                    self.footprint = self.resized_cells(point, bounds, cell.unwrap_or((0, 0)));
+                    self.footprint = self.resized_cells(point, bounds, cell.unwrap_or((0, 0)), grid);
                     self.size = plate_size(self.footprint, None);
                 }
                 None => {
@@ -104,11 +92,14 @@ impl DragSession {
                     self.footprint = self.size.cells();
                 }
             }
-            // Grown, it pushes from its own anchor, shifted inward at the edge.
-            let anchor = frame.cells.get(self.item.index).map(|cell| {
-                kept_inside((cell.column, cell.row), self.footprint)
-            });
-            return if self.replan(frame, anchor) {
+            // Grown, it pushes from its own anchor, shifted inward at the
+            // edge of its grid, the page's or its tab's.
+            let anchor = cell.map(|cell| grid.kept_inside(cell, self.footprint));
+            let changed = match self.item.tab {
+                Some(_) => self.replan_in_tab(frame, anchor),
+                None => self.replan(frame, anchor),
+            };
+            return if changed {
                 vec![DragEffect::Reflowed]
             } else {
                 Vec::new()
@@ -186,12 +177,14 @@ impl DragSession {
                     DwellZone::RightEdge { new_page: false } => {
                         effects.push(DragEffect::GoToPage(frame.page + 1))
                     }
+                    DwellZone::Pill { panel, tab } => {
+                        self.held_pill = Some((panel, tab));
+                        effects.push(DragEffect::ShowTab { panel, tab });
+                    }
                     DwellZone::Merge(tile) => {
                         self.merge = Some(tile);
-                        let own = self.source == DragSource::Folder
-                            && self.item.page == frame.page
-                            && self.item.index == tile;
-                        if is_folder(frame.items, tile) && !own {
+                        let own = self.source == DragSource::Folder && self.from(frame, tile);
+                        if is_folder(frame, tile) && !own {
                             self.spring_at = Some((dwell.started + SPRING_OPEN, tile));
                         }
                     }
@@ -236,10 +229,11 @@ impl DragSession {
             return DragDrop::Cancel;
         }
         let own_folder = self.source == DragSource::Folder && self.item.page == frame.page;
-        if own_folder
-            && self.target == DragTarget::Page
-            && (self.merge == Some(self.item.index) || self.over_tile == Some(self.item.index))
-        {
+        let own = Spot {
+            index: self.item.index,
+            inner: self.item.tab.map(|spot| spot.index),
+        };
+        if own_folder && self.target == DragTarget::Page && (self.merge == Some(own) || self.over_tile == Some(own)) {
             return DragDrop::Cancel;
         }
         if self.target == DragTarget::Folder {
@@ -247,9 +241,12 @@ impl DragSession {
                 return DragDrop::Cancel;
             };
             return DragDrop::IntoFolder {
-                folder: folder.index,
+                folder: folder.spot,
                 index: Some(self.folder_insert),
             };
+        }
+        if let DragTarget::Pill { panel, tab } = self.target {
+            return DragDrop::IntoTab { panel, tab, cell: None };
         }
         if let Some(tile) = self.merge {
             return DragDrop::Merge(tile);
@@ -260,14 +257,23 @@ impl DragSession {
         if !plan.fits() {
             return DragDrop::Refused;
         }
-        let own = frame
+        if let Some((panel, tab)) = plan.tab {
+            let at = |inner: usize| frame.panel(panel)?.cells.get(inner).map(|cell| (cell.column, cell.row));
+            let lifted = self.lifted_inner(frame.page, panel, tab);
+            if lifted.and_then(at) == Some(plan.anchor) {
+                return DragDrop::Nothing;
+            }
+            return DragDrop::IntoTab {
+                panel,
+                tab,
+                cell: Some(plan.anchor),
+            };
+        }
+        let own_cell = frame
             .cells
             .get(self.item.index)
             .map(|cell| (cell.column, cell.row));
-        let unchanged = self.source == DragSource::Page
-            && frame.page == self.item.page
-            && own == Some(plan.anchor);
-        if unchanged {
+        if self.lifted_on_page(frame) && own_cell == Some(plan.anchor) {
             return DragDrop::Nothing;
         }
         DragDrop::Place {

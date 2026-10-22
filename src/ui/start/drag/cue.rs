@@ -7,16 +7,16 @@
 use std::time::Instant;
 
 // -- Crate Imports --
-use super::{DragSession, DragTarget, DwellZone, SETTLE};
-use crate::config::{FootprintBounds, GRID_COLUMNS, GRID_ROWS, TileSize};
+use super::{DragSession, DragTarget, DwellZone, SETTLE, Spot};
+use crate::config::{FootprintBounds, GridBounds, TileSize};
 use crate::render::LogicalPoint;
 use crate::ui::start::flow::PITCH;
 
-/// A merge the drag aims at: the item at a page index, and whether the hold
-/// is done so a release merges.
+/// A merge the drag aims at: the item there, on the page or in a tab, and
+/// whether the hold is done so a release merges.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::ui::start) struct MergeCue {
-    pub(in crate::ui::start) index: usize,
+    pub(in crate::ui::start) spot: Spot,
     pub(in crate::ui::start) ready: bool,
 }
 
@@ -27,20 +27,13 @@ impl DragSession {
         if self.target != DragTarget::Page {
             return None;
         }
-        if let Some(index) = self.merge {
-            return Some(MergeCue { index, ready: true });
+        if let Some(spot) = self.merge {
+            return Some(MergeCue { spot, ready: true });
         }
         match self.dwell.map(|dwell| dwell.zone) {
-            Some(DwellZone::Merge(index)) => Some(MergeCue { index, ready: false }),
+            Some(DwellZone::Merge(spot)) => Some(MergeCue { spot, ready: false }),
             _ => None,
         }
-    }
-
-    /// When the hold under way began, to restart its trace with it.
-    pub(in crate::ui::start) fn hold_began(&self) -> Option<Instant> {
-        self.dwell
-            .filter(|dwell| matches!(dwell.zone, DwellZone::Merge(_)))
-            .map(|dwell| dwell.started)
     }
 
     /// Note the pointer settled once it has rested within 4 DIP long enough
@@ -86,16 +79,23 @@ impl DragSession {
 
     /// The footprint a group's or a label's size handle asks for at `point`:
     /// whole cells from the item's anchor `cell`, kept inside `bounds` and on
-    /// the grid. The pointer keeps the place on the handle it pressed.
-    pub(super) fn resized_cells(&self, point: LogicalPoint, bounds: FootprintBounds, cell: (u32, u32)) -> (u32, u32) {
+    /// `grid`, the page's or its tab's. The pointer keeps the place on the
+    /// handle it pressed.
+    pub(super) fn resized_cells(
+        &self,
+        point: LogicalPoint,
+        bounds: FootprintBounds,
+        cell: (u32, u32),
+        grid: GridBounds,
+    ) -> (u32, u32) {
         let held_x = self.grab.x - self.origin.width();
         let held_y = self.grab.y - self.origin.height();
         let cells = |offset: f32| ((offset + PITCH - crate::ui::start::flow::CELL) / PITCH).round().max(1.0) as u32;
         let columns = cells(point.x - self.origin.left - held_x);
         let rows = cells(point.y - self.origin.top - held_y);
         let held = bounds.clamp(crate::config::Footprint::new(columns, rows));
-        let columns = held.columns.min(GRID_COLUMNS.saturating_sub(cell.0)).max(bounds.minimum.columns);
-        let rows = held.rows.min(GRID_ROWS.saturating_sub(cell.1)).max(bounds.minimum.rows);
+        let columns = held.columns.min(grid.columns.saturating_sub(cell.0)).max(bounds.minimum.columns);
+        let rows = held.rows.min(grid.rows.saturating_sub(cell.1)).max(bounds.minimum.rows);
         (columns, rows)
     }
 }

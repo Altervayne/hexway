@@ -1,10 +1,11 @@
 //! Pages, folders and tiles as `settings.ini` writes them, read one record at
-//! a time. Structure comes from `parent` and `order`; a page's tiles and
-//! folders may also name their cell (`col`, `row`), which a folder's tiles
-//! never use. A folder (a group) takes any footprint within its bounds; a
-//! tile keeps its four sizes. A record that cannot be placed is not used; a tile whose target
-//! cannot be read keeps its slot and shows as unavailable, so a newer build's
-//! tile kinds never shift anyone else's tiles.
+//! a time. Structure comes from `parent` and `order`; the tiles and folders
+//! of a page or a tab may also name their cell (`col`, `row`), which a
+//! folder's tiles never use. A folder (a group) takes any footprint within
+//! its bounds; a tile keeps its four sizes. A record that cannot be placed
+//! is not used; a tile whose target cannot be read keeps its slot and shows
+//! as unavailable, so a newer build's tile kinds never shift anyone else's
+//! tiles.
 
 // -- Crate Imports --
 use super::StartRecordSink;
@@ -13,7 +14,10 @@ use super::flow::{GRID_COLUMNS, GRID_ROWS};
 use super::footprint::{Footprint, GROUP_FOOTPRINTS, read_footprint};
 use super::grid::Anchor;
 use super::icon::{ICON_KEYS, check_icon_keys};
-use super::names::{RecordName, StartClass, parse_reference};
+use super::item_parent::read_parent;
+use super::names::{RecordName, StartClass};
+
+pub(in crate::config) use super::item_parent::TileParent;
 use super::problem::StartProblem;
 use super::size::TileSize;
 use super::target::{TargetFault, TileTarget};
@@ -33,24 +37,17 @@ pub(in crate::config) struct PageRecord {
     pub(in crate::config) name: Option<String>,
 }
 
-/// A folder as written. Its parent is always a page.
+/// A folder as written. Its parent is a page or a tab.
 #[derive(Clone, Debug, PartialEq)]
 pub(in crate::config) struct FolderRecord {
     pub(in crate::config) id: String,
-    pub(in crate::config) page: String,
+    pub(in crate::config) parent: TileParent,
     pub(in crate::config) order: Option<u32>,
     pub(in crate::config) size: Footprint,
     pub(in crate::config) name: Option<String>,
-    /// The cell it names on its page, `col` then `row`.
+    /// The cell it names on its page or tab, `col` then `row`.
     pub(in crate::config) cell: Option<Anchor>,
     pub(in crate::config) line_number: usize,
-}
-
-/// Where a tile sits.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(in crate::config) enum TileParent {
-    Page(String),
-    Folder(String),
 }
 
 /// A tile as written. `target` is `None` when it is missing or unreadable.
@@ -104,33 +101,17 @@ pub(in crate::config) fn read_page(
     }
 }
 
-/// A folder, or `None` when it has no usable page to sit on.
+/// A folder, or `None` when it has no usable page or tab to sit on.
 pub(in crate::config) fn read_folder(
     section: &IniSection,
     name: &RecordName,
     sink: &mut StartRecordSink<'_>,
 ) -> Option<FolderRecord> {
     report_known_keys(section, &FOLDER_KEYS, sink);
-    let page = match non_empty_value(section, "parent") {
-        None => {
-            sink.problem(section, StartProblem::MissingKey { key: "parent" });
-            return None;
-        }
-        Some(parent) => match parse_reference(&parent, StartClass::Page) {
-            Some(page) => page,
-            None if parse_reference(&parent, StartClass::Folder).is_some() => {
-                sink.problem(section, StartProblem::FolderInFolder { parent });
-                return None;
-            }
-            None => {
-                sink.problem(section, StartProblem::BadParent { value: parent });
-                return None;
-            }
-        },
-    };
+    let parent = read_parent(section, sink, StartClass::Folder)?;
     Some(FolderRecord {
         id: name.id.clone(),
-        page,
+        parent,
         order: read_order(section, sink),
         // Its `small` reads as medium, as it always has.
         size: read_footprint(section, sink, GROUP_FOOTPRINTS),
@@ -147,22 +128,7 @@ pub(in crate::config) fn read_tile(
     sink: &mut StartRecordSink<'_>,
 ) -> Option<TileRecord> {
     report_known_keys(section, &TILE_KEYS, sink);
-    let parent = match non_empty_value(section, "parent") {
-        None => {
-            sink.problem(section, StartProblem::MissingKey { key: "parent" });
-            return None;
-        }
-        Some(parent) => {
-            if let Some(page) = parse_reference(&parent, StartClass::Page) {
-                TileParent::Page(page)
-            } else if let Some(folder) = parse_reference(&parent, StartClass::Folder) {
-                TileParent::Folder(folder)
-            } else {
-                sink.problem(section, StartProblem::BadParent { value: parent });
-                return None;
-            }
-        }
-    };
+    let parent = read_parent(section, sink, StartClass::Tile)?;
     let target = match non_empty_value(section, "target") {
         None => {
             sink.problem(section, StartProblem::MissingTarget);

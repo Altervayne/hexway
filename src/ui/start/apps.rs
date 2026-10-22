@@ -4,7 +4,7 @@
 //! says it is loading.
 
 // -- Crate Imports --
-use crate::config::{StartLayout, StartTile, TileTarget};
+use crate::config::{ItemAddress, StartLayout, StartTile, TileTarget};
 use crate::locale::folded_text;
 
 /// One installed app.
@@ -33,13 +33,9 @@ impl StartApp {
     }
 }
 
-/// Where the tile for `app` is pinned, if anywhere: its page, its index on the
-/// page, and its index in a folder.
-pub(super) fn pinned_place(
-    layout: &StartLayout,
-    parsing_name: &str,
-) -> Option<(usize, usize, Option<usize>)> {
-    layout.tile_place(|tile| matches!(&tile.target, Some(TileTarget::App(name)) if name.eq_ignore_ascii_case(parsing_name)))
+/// Where the tile for `app` is pinned, if anywhere, as an edit names it.
+pub(super) fn pinned_place(layout: &StartLayout, parsing_name: &str) -> Option<ItemAddress> {
+    layout.tile_address(|tile| matches!(&tile.target, Some(TileTarget::App(name)) if name.eq_ignore_ascii_case(parsing_name)))
 }
 
 /// Give each app tile with no label of its own the installed app's name;
@@ -141,6 +137,7 @@ mod tests {
                 StartItem::Tile(tile) => tile.label.as_str(),
                 StartItem::Folder { name, .. } => name.as_str(),
                 StartItem::Label(label) => label.text.as_str(),
+                StartItem::Panel(panel) => panel.record.as_str(),
             })
             .collect();
         assert_eq!(labels, ["Calculator", "Sums", "Paint"]);

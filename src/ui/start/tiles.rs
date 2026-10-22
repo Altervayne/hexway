@@ -93,7 +93,7 @@ pub(super) fn name_worded_items(layout: &mut StartLayout, catalog: &Catalog) {
                 *folder = folder_name(folder, catalog);
             }
         }
-        item.tiles_mut().iter_mut().for_each(&mut name);
+        item.tiles_mut().for_each(&mut name);
     }
 }
 
@@ -247,7 +247,7 @@ pub(super) fn plate_size(footprint: (u32, u32), tile: Option<crate::config::Tile
 pub(super) fn plate_of(item: &StartItem) -> crate::config::TileSize {
     let tile = match item {
         StartItem::Tile(tile) => Some(tile.size),
-        StartItem::Folder { .. } | StartItem::Label(_) => None,
+        StartItem::Folder { .. } | StartItem::Label(_) | StartItem::Panel(_) => None,
     };
     plate_size(item.footprint().cells(), tile)
 }

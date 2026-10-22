@@ -10,6 +10,8 @@ use std::time::{Duration, Instant};
 use super::AppState;
 use super::hive_rebuild_ask::AskEnd;
 use super::timers::{START_CLOSE_TIMER, START_DEADLINE_TIMER};
+use crate::app::settings_writer::WriterCommand;
+use crate::config::OpenTabs;
 use crate::platform::{WindowHandle, forget_hotkey_chord};
 use crate::render::{Easing, MotionScale, Presence, Timing};
 use crate::ui::StartAction;
@@ -58,6 +60,7 @@ impl AppState {
             return;
         }
         let kept = self.start.start.on_hide();
+        self.keep_open_tabs();
         forget_hotkey_chord();
         self.host.handle().stop_timer(START_CLOSE_TIMER);
         self.host.handle().stop_timer(START_DEADLINE_TIMER);
@@ -94,6 +97,22 @@ impl AppState {
             }
         }
         self.rebuild_ask_ended(AskEnd::Dismissed);
+    }
+
+    /// Keep in `state.ini` the tab each panel shows, when it changed since
+    /// Start opened.
+    fn keep_open_tabs(&mut self) {
+        let Some(entries) = self.start.start.open_tabs_changed() else {
+            return;
+        };
+        self.screens.state.open_tabs = OpenTabs { entries };
+        match (&self.workers.settings_writer, &self.screens.state_path) {
+            (Some(writer), Some(path)) => {
+                let open = self.screens.state.open_tabs.clone();
+                let _ = writer.command_sender().send(WriterCommand::OpenTabs(path.clone(), open));
+            }
+            _ => eprintln!("hexway: state.ini is not saved; each tab panel shows its first tab next time"),
+        }
     }
 
     /// Start lost activation, as noted after the fact: it stays only while it is

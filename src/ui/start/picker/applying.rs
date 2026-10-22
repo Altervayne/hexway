@@ -19,14 +19,16 @@ impl Start {
             self.motion.menu_repaint();
             return outcome;
         }
-        let Some(PickerSubject::Tile {
-            index,
-            folder_index,
-        }) = self.picker.open.as_ref().map(|picker| picker.subject.clone())
+        let Some(PickerSubject::Tile { spot, folder_index }) =
+            self.picker.open.as_ref().map(|picker| picker.subject.clone())
         else {
             return StartOutcome::unchanged();
         };
-        let Some(item) = self.address_of(index, folder_index) else {
+        let address = match spot.inner {
+            Some(inner) => self.inner_address(spot.index, inner, folder_index),
+            None => self.address_of(spot.index, folder_index),
+        };
+        let Some(item) = address else {
             return StartOutcome::unchanged();
         };
         self.motion.menu_repaint();

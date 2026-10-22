@@ -3,18 +3,19 @@
 //! none matches, the size it has as one checked row that does nothing, so
 //! the menu always says the current size), a label's menu in edit mode (its
 //! text, its alignment, its size, Remove label) and out of it (Edit text and
-//! Edit Start), and the rows that make a new group or label.
+//! Edit Start), and the rows that make a new group, label or tab panel.
 
 // -- Crate Imports --
 use super::super::start_copy::{LABEL_DEFAULT, SIZE_READOUT};
 use super::super::start_menu_copy::{
-    ALIGN_LEFT, ALIGN_RIGHT, CENTRE, EDIT_TEXT, FULL_WIDTH, NEW_GROUP, NEW_LABEL, REMOVE_LABEL, SIZE_LARGE,
-    SIZE_MEDIUM, SIZE_SMALL, SIZE_WIDE,
+    ALIGN_LEFT, ALIGN_RIGHT, CENTRE, EDIT_TEXT, FULL_WIDTH, NEW_GROUP, NEW_LABEL, NEW_TAB_PANEL, REMOVE_LABEL,
+    SIZE_LARGE, SIZE_MEDIUM, SIZE_SMALL, SIZE_WIDE,
 };
 use super::super::Start;
+use super::super::drag::Spot;
 use super::NameSubject;
 use super::menus::{MenuAction, MenuRow};
-use crate::config::{Anchor, Footprint, GRID_COLUMNS, ItemAddress, LabelAlign, LayoutEdit, StartItem, TileSize};
+use crate::config::{Anchor, Footprint, ItemAddress, LabelAlign, LayoutEdit, StartItem, TileSize};
 use crate::locale::TextKey;
 use crate::ui::glyphs::glyph_edit;
 
@@ -40,9 +41,15 @@ pub(super) fn preset_step(footprint: Footprint, bigger: bool) -> Option<Footprin
 impl Start {
     /// The size rows of a group (with its presets) or a label (with none):
     /// its own size first when no row names it, then the presets, then Full
-    /// width. A row naming the current size is checked and does nothing.
-    pub(super) fn freeform_size_rows(&self, footprint: Footprint, address: &ItemAddress, presets: bool) -> Vec<MenuRow> {
-        let full = footprint.columns == GRID_COLUMNS;
+    /// width, the width of the grid the item at `spot` sits on, the page's or
+    /// its tab's. A row naming the current size is checked and does nothing.
+    pub(super) fn freeform_size_rows(
+        &self,
+        footprint: Footprint,
+        (address, spot): (&ItemAddress, Spot),
+        presets: bool,
+    ) -> Vec<MenuRow> {
+        let full = footprint.columns == self.spot_grid(spot).columns;
         let preset_rows: Vec<MenuRow> = GROUP_PRESETS
             .iter()
             .filter(|_| presets)
@@ -69,11 +76,9 @@ impl Start {
         rows
     }
 
-    /// A label's menu in edit mode.
-    pub(super) fn label_rows(&self, index: usize) -> Vec<MenuRow> {
-        let (Some(StartItem::Label(label)), Some(address)) =
-            (self.current_items().get(index), self.address_of(index, None))
-        else {
+    /// The menu of the label at `spot` in edit mode.
+    pub(super) fn label_rows(&self, spot: Spot) -> Vec<MenuRow> {
+        let (Some(StartItem::Label(label)), Some(address)) = (self.spot_item(spot), self.spot_address(spot)) else {
             return Vec::new();
         };
         let mut rows = vec![MenuRow::new(
@@ -96,16 +101,17 @@ impl Start {
             let row = MenuRow::choice(self.text(words), MenuAction::Edit(edit), label.align == align);
             rows.push(if position == 0 { row.separated() } else { row });
         }
-        rows.extend(self.freeform_size_rows(label.size, &address, false));
+        rows.extend(self.freeform_size_rows(label.size, (&address, spot), false));
         let remove = LayoutEdit::Remove { item: address };
         rows.push(MenuRow::new(self.text(REMOVE_LABEL), Some(&glyph_edit::CLOSE), MenuAction::Edit(remove)).separated());
         rows.push(self.edit_mode_row().separated());
         rows
     }
 
-    /// A label's menu out of edit mode: its text can be fixed in place.
-    pub(super) fn label_use_rows(&self, index: usize) -> Vec<MenuRow> {
-        let Some(address) = self.address_of(index, None) else {
+    /// The menu of the label at `spot` out of edit mode: its text can be
+    /// fixed in place.
+    pub(super) fn label_use_rows(&self, spot: Spot) -> Vec<MenuRow> {
+        let Some(address) = self.spot_address(spot) else {
             return Vec::new();
         };
         vec![
@@ -118,8 +124,8 @@ impl Start {
         ]
     }
 
-    /// "New group" and "New label", landing on `page`, at the free place
-    /// nearest `cell` when one is given.
+    /// "New group", "New label" and "New tab panel", landing on `page`, at
+    /// the free place nearest `cell` when one is given.
     pub(in crate::ui::start) fn make_rows(&self, page: usize, cell: Option<Anchor>) -> Vec<MenuRow> {
         let text = self.text(LABEL_DEFAULT).to_owned();
         vec![
@@ -133,6 +139,11 @@ impl Start {
                 self.text(NEW_LABEL),
                 Some(&glyph_edit::SECTION),
                 MenuAction::Edit(LayoutEdit::AddLabel { page, cell, text }),
+            ),
+            MenuRow::new(
+                self.text(NEW_TAB_PANEL),
+                Some(&glyph_edit::TABS),
+                MenuAction::Edit(LayoutEdit::AddPanel { page, cell }),
             ),
         ]
     }

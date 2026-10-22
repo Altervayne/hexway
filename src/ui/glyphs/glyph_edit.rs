@@ -127,6 +127,21 @@ pub(in crate::ui) const SECTION: Glyph = glyph(&[
     Line(17.0, 11.0),
 ]);
 
+/// A panel under two tabs: a tab panel.
+pub(in crate::ui) const TABS: Glyph = glyph(&[
+    Move(2.5, 16.5),
+    Line(2.5, 4.0),
+    Line(9.0, 4.0),
+    Line(9.0, 7.5),
+    Line(17.5, 7.5),
+    Line(17.5, 16.5),
+    Close,
+    Move(11.0, 7.5),
+    Line(11.0, 4.0),
+    Line(17.5, 4.0),
+    Line(17.5, 7.5),
+]);
+
 pub(in crate::ui) const UNDO: Glyph = glyph(&[
     Move(7.0, 5.0),
     Line(4.0, 8.0),

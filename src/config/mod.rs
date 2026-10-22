@@ -122,8 +122,8 @@ pub use start::{
     editor_records, empty_start_page, join_arguments, made_routine_trust, record_operations,
     split_arguments, trust_fingerprints,
 };
-pub use start::{Anchor, Footprint, LayoutNotice, cell_at, first_free, kept_inside, make_room, on_grid};
-pub use start::{AppIcon, AppIconTarget, app_icon_for};
+pub use start::{Anchor, Footprint, GridBounds, LayoutNotice, PAGE_GRID, PANEL_FOOTPRINTS, cell_at, first_free};
+pub use start::{AppIcon, AppIconTarget, StartPanel, StartTab, TAB_NAME_CAP, TabAddress, TabSpot, app_icon_for};
 pub use start::{
     ArrangeRefusal, BandChange, CellPlacement, ChordConcern, CommandLine, CommandRecord, DefaultName, Direction,
     EditLabel, EditSaid, Frame, GRID_COLUMNS, GRID_ROWS, ItemName, FootprintBounds, GROUP_FOOTPRINTS,
@@ -132,8 +132,8 @@ pub use start::{
     OnFailure, PageAddress, RoutineRecord, RoutineStep, RunWindow, Runnable, ScreenChoice,
     StartItem, StartLayout, StartPage, StartRecords, StartTile, StepRun, SystemIdSource,
     TerminalChoice, TileAppearance, TileIcon, TileSize, TileTarget, TitleRule, WindowMatcher, WindowPlace,
-    WindowState, add_path_to_quickbar, arrange, band_change, flow_cells, launcher_named, path_name,
-    resolve_start_layout, untrusted_records, quoted_if_spaced, untrusted_tile,
+    WindowState, add_path_to_quickbar, arrange, band_change, flow_cells, launcher_named, make_room, on_grid,
+    path_name, resolve_start_layout, untrusted_records, quoted_if_spaced, untrusted_tile,
 };
 pub use bundle::{BUNDLE_CAP, BundlePart, ChordHolder, ExportPlan, HeldChord, ImportContext};
 pub use bundle::{BundleSaveFailed, ImportMode, ImportPlan, ImportRefusal, LeftOut, PICTURE_CAP};
@@ -142,8 +142,8 @@ pub use bundle::{export_bundle, image_record, import_bundle, save_bundle};
 pub use handover::{BEFORE_HANDOVER, HandoverRefusal, dated_name, numbered_name};
 pub use handover::{left_behind, plan_handover, same_settings, same_start};
 pub use state_file::{
-    FOCUS_LENGTHS, NOTICE_NEW_SCREEN, QuietRecord, QuietUntil, ShellChoice, ShellWinKeys, StateFile,
-    WinKeyOwner, default_state_path, installation_of, load_state, save_dismissed, save_quiet,
+    FOCUS_LENGTHS, NOTICE_NEW_SCREEN, OpenTabs, QuietRecord, QuietUntil, ShellChoice, ShellWinKeys, StateFile,
+    WinKeyOwner, default_state_path, installation_of, load_state, save_dismissed, save_open_tabs, save_quiet,
     save_shell_kept, save_shell_keys_off, save_shell_off, save_shell_win_keys,
 };
 pub use shell_restore::{Hold, LastEnd, RecordRead, RecordWriteError, RestoreFile, RestoreRecord, SetAside, default_restore_path};

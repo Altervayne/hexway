@@ -8,7 +8,7 @@
 // -- Crate Imports --
 use super::geometry::StartGeometry;
 use super::{Start, StartOutcome, Target};
-use crate::config::StartItem;
+use crate::config::{ItemAddress, StartItem};
 use crate::render::LogicalRect;
 
 const PANEL_WIDTH: f32 = 408.0;
@@ -27,10 +27,12 @@ const BOTTOM_LIMIT: f32 = 576.0;
 /// Rows a wheel notch scrolls.
 const WHEEL_ROWS: f32 = 1.0;
 
-/// The open folder: its index on the page, and how far its tiles scroll.
+/// The open folder: its index on the page (its panel's, when it sits in the
+/// tab a panel shows), its place in that tab, and how far its tiles scroll.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct OpenFolder {
     pub(super) index: usize,
+    pub(super) inner: Option<usize>,
     pub(super) scroll: f32,
 }
 
@@ -38,18 +40,59 @@ impl Start {
     /// The open folder's item, while one is open.
     pub(super) fn open_folder_item(&self) -> Option<&StartItem> {
         let open = self.arrange.folder?;
-        self.current_items().get(open.index)
+        match open.inner {
+            None => self.current_items().get(open.index),
+            Some(inner) => self.inner_items(open.index).0.get(inner),
+        }
+    }
+
+    /// The address of the open folder, or of its tile `folder_index`.
+    pub(super) fn open_folder_address(&self, folder_index: Option<usize>) -> Option<ItemAddress> {
+        let open = self.arrange.folder?;
+        match open.inner {
+            None => self.address_of(open.index, folder_index),
+            Some(inner) => self.inner_address(open.index, inner, folder_index),
+        }
+    }
+
+    /// Whether `address` names the open folder or a tile in it.
+    pub(super) fn holds_open_folder(&self, address: &ItemAddress) -> bool {
+        self.arrange.folder.is_some_and(|open| {
+            address.page == self.page
+                && address.index == open.index
+                && address.tab.map(|spot| spot.index) == open.inner
+        })
+    }
+
+    /// Where the open folder's own tile sits, on the page or in its tab.
+    pub(super) fn open_folder_tile(&self) -> Option<LogicalRect> {
+        let open = self.arrange.folder?;
+        match open.inner {
+            None => self
+                .item_places()
+                .into_iter()
+                .find(|(index, _)| *index == open.index)
+                .map(|(_, rect)| rect),
+            Some(inner) => self.inner_place(open.index, inner),
+        }
     }
 
     /// Open the folder at `index` on the page.
     pub(super) fn open_folder(&mut self, index: usize) {
-        if !matches!(
-            self.current_items().get(index),
-            Some(StartItem::Folder { .. })
-        ) {
+        self.open_folder_at(index, None);
+    }
+
+    /// Open the folder at `index` on the page, or the one at `inner` in the
+    /// tab the panel at `index` shows.
+    pub(super) fn open_folder_at(&mut self, index: usize, inner: Option<usize>) {
+        let item = match inner {
+            None => self.current_items().get(index),
+            Some(inner) => self.inner_items(index).0.get(inner),
+        };
+        if !matches!(item, Some(StartItem::Folder { .. })) {
             return;
         }
-        self.arrange.folder = Some(OpenFolder { index, scroll: 0.0 });
+        self.arrange.folder = Some(OpenFolder { index, inner, scroll: 0.0 });
         self.arrange.menu = None;
         self.hover = None;
         self.motion.overlay_changed(true);
@@ -77,12 +120,7 @@ impl Start {
 
     /// The open folder's panel, in Start's DIPs.
     pub(super) fn folder_panel_rect(&self) -> Option<LogicalRect> {
-        let open = self.arrange.folder?;
-        let tile = self
-            .item_places()
-            .into_iter()
-            .find(|(index, _)| *index == open.index)
-            .map(|(_, rect)| rect)?;
+        let tile = self.open_folder_tile()?;
         let rows = self
             .open_folder_count()
             .div_ceil(COLUMNS)

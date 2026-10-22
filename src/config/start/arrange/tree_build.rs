@@ -14,11 +14,11 @@ use super::super::layout::{
     Slot, StartItem, StartTile, folder_slots, in_order, page_slots, unnamed_launchers,
 };
 use super::super::label::LabelAlign;
-use super::super::layout_records::TileParent;
 use super::super::seed::seed_tiles;
 use super::super::size::TileSize;
 use super::super::target::TileTarget;
 use super::tree::{FolderNode, LabelNode, Node, NodeId, PageNode, Stored, TileNode, Tree};
+use super::tree_panels::panel_node;
 use crate::config::config_file::LauncherEntry;
 
 /// The tree `records` and the `config.ini` launchers make.
@@ -89,7 +89,8 @@ pub(super) fn build_tree(records: &StartRecords, launchers: &[LauncherEntry]) ->
     tree
 }
 
-fn node_of(
+/// The node a shown or hidden slot of a page or a tab stands for.
+pub(super) fn node_of(
     records: &StartRecords,
     launchers: &[LauncherEntry],
     slot: Slot<StartItem>,
@@ -112,7 +113,7 @@ fn node_of(
                 id: NodeId::Record(record),
                 stored: folder.map(|folder| Stored {
                     cell: folder.cell,
-                    ..Stored::placed(format!("page.{}", folder.page), folder.order, folder.size, folder.name.clone())
+                    ..Stored::placed(folder.parent.section(), folder.order, folder.size, folder.name.clone())
                 }),
                 size,
                 name: folder.and_then(|folder| folder.name.clone()),
@@ -128,7 +129,7 @@ fn node_of(
                 stored: written.map(|written| Stored {
                     align: written.align,
                     cell: written.cell,
-                    ..Stored::placed(format!("page.{}", written.page), written.order, written.size, written.text.clone())
+                    ..Stored::placed(written.parent.section(), written.order, written.size, written.text.clone())
                 }),
                 size: label.size,
                 text: written.and_then(|written| written.text.clone()),
@@ -136,6 +137,7 @@ fn node_of(
                 cell: None,
             })
         }
+        Slot::Shown(StartItem::Panel(panel)) => panel_node(records, launchers, &panel.record, tree),
     }
 }
 
@@ -197,10 +199,7 @@ fn stored_tile(records: &StartRecords, record: &str) -> Option<Stored> {
     let id = record.strip_prefix("tile.")?;
     let tile = records.tiles.iter().find(|tile| tile.id == id)?;
     Some(Stored {
-        parent: match &tile.parent {
-            TileParent::Page(page) => format!("page.{page}"),
-            TileParent::Folder(folder) => format!("folder.{folder}"),
-        },
+        parent: tile.parent.section(),
         order: tile.order,
         size: tile.size.footprint(),
         name: tile.label.clone(),
@@ -224,7 +223,12 @@ pub(super) fn place_pages(tree: &mut Tree) {
                 .filter(|child| !child.is_hidden())
                 .map(|child| Wanted {
                     footprint: child.footprint(),
-                    cell: child.stored().and_then(|stored| stored.cell),
+                    // A child a tab had no room for names a cell of the tab,
+                    // none of the page.
+                    cell: child
+                        .stored()
+                        .filter(|stored| !stored.parent.starts_with("tab."))
+                        .and_then(|stored| stored.cell),
                     yields: matches!(child, Node::Tile(tile) if tile.locked),
                 })
                 .collect()

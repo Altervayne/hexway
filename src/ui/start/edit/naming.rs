@@ -1,13 +1,13 @@
 //! Renaming and addressing: the name field a rename types into, opened on a
-//! tile, a folder or a page with its name all selected, and closed into the
-//! edit that keeps a changed name; and the addresses an edit names its item
-//! and its page by.
+//! tile, a folder, a tab or a page with its name all selected, and closed
+//! into the edit that keeps a changed name; and the addresses an edit names
+//! its item, its tab and its page by.
 
 // -- Crate Imports --
 use super::super::{Start, StartAction};
 use crate::ui::controls::TextEdit;
 use super::{NameField, NameSubject};
-use crate::config::{ItemAddress, LayoutEdit, PageAddress, StartItem};
+use crate::config::{ItemAddress, LayoutEdit, PageAddress, StartItem, TabAddress, TabSpot};
 
 impl Start {
     /// Open the name field on `subject`, its current name all selected.
@@ -20,6 +20,10 @@ impl Start {
                 .and_then(|page| page.name.clone())
                 .unwrap_or_default(),
             NameSubject::Item(address) => self.item_name(address).unwrap_or_default(),
+            NameSubject::Tab(tab) => self
+                .panel_at(tab.panel.index)
+                .and_then(|panel| Some(self.tab_label(panel.tabs.get(tab.index)?, tab.index)))
+                .unwrap_or_default(),
             NameSubject::Account { .. } => self.account.view.alias.clone().unwrap_or_default(),
         };
         self.arrange.name = Some(NameField {
@@ -30,6 +34,7 @@ impl Start {
         self.fields.name = None;
         self.arrange.menu = None;
         self.motion.menu_repaint();
+        self.motion.page_changed_in_place();
     }
 
     /// Close the name field, if one is open. The layers it covered paint
@@ -42,6 +47,7 @@ impl Start {
         }
         self.motion.menu_repaint();
         self.motion.overlay_changed(false);
+        self.motion.page_changed_in_place();
         Some(field)
     }
 
@@ -62,6 +68,7 @@ impl Start {
         Some(StartAction::Edit(match field.subject {
             NameSubject::Item(item) => LayoutEdit::RenameItem { item, name },
             NameSubject::Page(page) => LayoutEdit::RenamePage { page, name },
+            NameSubject::Tab(tab) => LayoutEdit::RenameTab { tab, name },
             NameSubject::Account { .. } => return None,
         }))
     }
@@ -78,23 +85,33 @@ impl Start {
         let NameSubject::Item(address) = subject else {
             return false;
         };
-        let item = self.layout.pages.get(address.page).and_then(|page| page.items.get(address.index));
-        matches!(item, Some(StartItem::Label(_)))
+        matches!(self.addressed_item(address), Some(StartItem::Label(_)))
+    }
+
+    /// Whether the name field is open on tab `tab` of the panel at `index`.
+    pub(in crate::ui::start) fn renaming_tab(&self, index: usize, tab: usize) -> bool {
+        matches!(&self.arrange.name, Some(NameField { subject: NameSubject::Tab(named), .. })
+            if named.panel.page == self.page && named.panel.index == index && named.index == tab)
+    }
+
+    /// The item an address names on its page or in its tab, as shown.
+    pub(in crate::ui::start) fn addressed_item(&self, address: &ItemAddress) -> Option<&StartItem> {
+        let item = self.layout.pages.get(address.page)?.items.get(address.index)?;
+        match address.tab {
+            None => Some(item),
+            Some(spot) => item.tabs().get(spot.tab)?.items.get(spot.index),
+        }
     }
 
     /// The name an item shows.
     fn item_name(&self, address: &ItemAddress) -> Option<String> {
-        let item = self
-            .layout
-            .pages
-            .get(address.page)?
-            .items
-            .get(address.index)?;
+        let item = self.addressed_item(address)?;
         Some(match (item, address.folder_index) {
             (StartItem::Folder { tiles, .. }, Some(inner)) => tiles.get(inner)?.label.clone(),
             (StartItem::Folder { name, .. }, None) => name.clone(),
             (StartItem::Tile(tile), _) => tile.label.clone(),
             (StartItem::Label(label), _) => label.text.clone(),
+            (StartItem::Panel(_), _) => return None,
         })
     }
 
@@ -114,9 +131,56 @@ impl Start {
         Some(ItemAddress {
             page: self.page,
             index,
+            tab: None,
             folder_index,
             record,
         })
+    }
+
+    /// The address of the item `inner` of the tab the panel at `index`
+    /// shows, or of a tile in the folder there.
+    pub(in crate::ui::start) fn inner_address(
+        &self,
+        index: usize,
+        inner: usize,
+        folder_index: Option<usize>,
+    ) -> Option<ItemAddress> {
+        let tab = self.shown_tab(index)?;
+        let item = self.inner_items(index).0.get(inner)?;
+        let record = match (item, folder_index) {
+            (StartItem::Folder { tiles, .. }, Some(inside)) => tiles.get(inside)?.record.clone(),
+            (_, Some(_)) => return None,
+            (item, None) => item.record().map(str::to_owned),
+        };
+        Some(ItemAddress {
+            page: self.page,
+            index,
+            tab: Some(TabSpot { tab, index: inner }),
+            folder_index,
+            record,
+        })
+    }
+
+    /// The address of tab `tab` of the panel at `index`.
+    pub(in crate::ui::start) fn tab_address(&self, index: usize, tab: usize) -> Option<TabAddress> {
+        let record = self.panel_at(index)?.tabs.get(tab)?.record.clone();
+        Some(TabAddress {
+            panel: self.address_of(index, None)?,
+            index: tab,
+            record,
+        })
+    }
+
+    /// Show the tab an edit made, its name field open on it.
+    pub(in crate::ui::start) fn land_on_tab(&mut self, made: Option<TabAddress>) {
+        let Some(made) = made.filter(|made| made.panel.page == self.page) else {
+            return;
+        };
+        self.arrange.folder = None;
+        self.show_tab(made.panel.index, made.index);
+        if let Some(written) = self.tab_address(made.panel.index, made.index) {
+            self.begin_rename(NameSubject::Tab(written));
+        }
     }
 
     /// The current page's address.

@@ -13,7 +13,7 @@ use super::places::{identity, resolve};
 use super::tree::{FolderNode, LabelNode, Node, Tree};
 use super::words::EditLabel;
 use super::{ArrangeRefusal, ItemAddress};
-use crate::config::start::footprint::{Footprint, GROUP_FOOTPRINTS, LABEL_FOOTPRINTS};
+use crate::config::start::footprint::{Footprint, GROUP_FOOTPRINTS, LABEL_FOOTPRINTS, PANEL_FOOTPRINTS};
 use crate::config::start::grid::Anchor;
 use crate::config::start::label::{LabelAlign, normalize_label_text};
 
@@ -73,7 +73,7 @@ pub(super) fn set_label_text(label: &mut LabelNode, text: &str) -> Result<(), Ar
 pub(super) fn align_label(tree: &mut Tree, item: &ItemAddress, align: LabelAlign) -> Result<Applied, ArrangeRefusal> {
     let path = resolve(tree, item)?;
     let (id, name) = identity(tree, path);
-    let Node::Label(label) = &mut tree.pages[path.page].children[path.child] else {
+    let Some(Node::Label(label)) = tree.item_mut(path) else {
         return Err(ArrangeRefusal::NotAllowed);
     };
     if label.align == align {
@@ -85,32 +85,39 @@ pub(super) fn align_label(tree: &mut Tree, item: &ItemAddress, align: LabelAlign
     Ok(applied)
 }
 
-/// A group or a label across the whole grid from the first column, its rows
-/// kept, pushing what it covers as a resize does.
+/// A group or a label across the whole width of the grid it sits on, the
+/// page's or its tab's, from the first column, its rows kept, pushing what
+/// it covers as a resize does.
 pub(super) fn full_width(tree: &mut Tree, item: &ItemAddress) -> Result<Applied, ArrangeRefusal> {
     let path = resolve(tree, item)?;
     if path.inner.is_some() {
         return Err(ArrangeRefusal::NotAllowed);
     }
+    let (holder, index) = path.holder();
+    let width = tree.children(holder).ok_or(ArrangeRefusal::Stale)?.1.columns;
     let (id, name) = identity(tree, path);
-    let node = &mut tree.pages[path.page].children[path.child];
+    let node = tree.item_mut(path).ok_or(ArrangeRefusal::Stale)?;
     let before = node.cell();
     let row = before.map_or(0, |cell| cell.row);
     let size = match node {
         Node::Folder(folder) => {
-            folder.size = GROUP_FOOTPRINTS.clamp(Footprint::new(GROUP_FOOTPRINTS.maximum.columns, folder.size.rows));
+            folder.size = GROUP_FOOTPRINTS.clamp(Footprint::new(width, folder.size.rows));
             folder.size
         }
         Node::Label(label) => {
-            label.size = LABEL_FOOTPRINTS.clamp(Footprint::new(LABEL_FOOTPRINTS.maximum.columns, label.size.rows));
+            label.size = LABEL_FOOTPRINTS.clamp(Footprint::new(width, label.size.rows));
             label.size
+        }
+        Node::Panel(panel) => {
+            panel.size = PANEL_FOOTPRINTS.clamp(Footprint::new(width, panel.size.rows));
+            panel.size
         }
         Node::Tile(_) => return Err(ArrangeRefusal::NotAllowed),
     };
     if before.is_some_and(|cell| cell.column == 0 && (cell.columns, cell.rows) == size.cells()) {
         return Err(ArrangeRefusal::NothingChanged);
     }
-    place_at(tree, path.page, path.child, (0, row), before)?;
+    place_at(tree, holder, index, (0, row), before)?;
     let mut applied = Applied::labelled(EditLabel::Resize { name, size });
     applied.announcement = super::places::announce(tree, None, &[]);
     focus_on(tree, &id, &mut applied);

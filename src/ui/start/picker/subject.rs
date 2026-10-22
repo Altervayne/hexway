@@ -12,14 +12,16 @@ use crate::config::{
     app_icon_for,
 };
 use crate::ui::start::app_faces::target_of;
+use crate::ui::start::drag::Spot;
 use crate::ui::start::{Start, StartAction, StartOutcome};
 
 /// What the open picker picks for.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(in crate::ui::start) enum PickerSubject {
-    /// A tile, by its place: on the page, and in a folder when it is in one.
+    /// A tile, by its place: on the page or in the tab a panel shows, and in
+    /// a folder there when it is in one.
     Tile {
-        index: usize,
+        spot: Spot,
         folder_index: Option<usize>,
     },
     /// An app or a program, with its name.
@@ -204,6 +206,7 @@ mod tests {
     use super::super::PickerHit;
     use crate::config::{AppIconTarget, LayoutEdit, StartItem, StartTile, TileIcon, TileSize, TileTarget};
     use crate::ui::start::StartAction;
+    use crate::ui::start::drag::Spot;
     use crate::ui::start::start_tests::opened;
 
     fn code_tile() -> StartItem {
@@ -223,7 +226,7 @@ mod tests {
     #[test]
     fn a_pick_for_everywhere_is_the_apps_icon_and_one_for_the_tile_is_the_tiles() {
         let mut start = opened(vec![code_tile()]);
-        start.open_picker(0, None);
+        start.open_picker(Spot::page(0), None);
         assert!(start.scope_offered());
         let tile = start.picker_click(PickerHit::Glyph(0));
         assert!(matches!(tile.action, StartAction::Edit(LayoutEdit::SetAppearance { .. })));

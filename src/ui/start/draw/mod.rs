@@ -38,6 +38,8 @@ mod routine_marks;
 mod running_marks;
 mod run_dialog;
 mod search;
+mod tab_hits;
+mod tab_panel;
 mod tile;
 mod tile_face;
 mod toolbar;
@@ -151,6 +153,7 @@ impl Start {
             self.draw_band(context, palette)?;
             self.draw_header(context, palette, geometry)?;
             self.draw_footer(context, palette, geometry)?;
+            self.measure_strips(context);
             self.record_tile_hits(geometry.body);
             self.record_folder_hits();
         }
@@ -193,6 +196,7 @@ impl Start {
             };
             self.hits.push((visible, target));
         }
+        self.record_panel_hits(body);
         if self.arrange.editing && self.arrange.drag.is_none() {
             self.record_edit_mark_hits(&places, body);
         }

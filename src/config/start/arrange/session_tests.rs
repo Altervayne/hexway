@@ -177,6 +177,7 @@ mod tests {
         ItemAddress {
             page,
             index,
+            tab: None,
             folder_index: None,
             record: layout.pages[page].items[index].record().map(str::to_owned),
         }
@@ -342,6 +343,7 @@ mod tests {
                 Some(ItemAddress {
                     page,
                     index,
+                    tab: None,
                     folder_index: Some(inner),
                     record: tiles[inner].record.clone(),
                 })
@@ -349,6 +351,7 @@ mod tests {
             item => Some(ItemAddress {
                 page,
                 index,
+                tab: None,
                 folder_index: None,
                 record: item.record().map(str::to_owned),
             }),
@@ -743,6 +746,7 @@ mod tests {
         let seed = |index| ItemAddress {
             page: 0,
             index,
+            tab: None,
             folder_index: None,
             record: None,
         };
@@ -781,6 +785,7 @@ mod tests {
         let item = ItemAddress {
             page: 0,
             index: 0,
+            tab: None,
             folder_index: None,
             record: None,
         };
@@ -825,6 +830,7 @@ mod tests {
             item: ItemAddress {
                 page: 0,
                 index: 0,
+                tab: None,
                 folder_index: None,
                 record: None,
             },

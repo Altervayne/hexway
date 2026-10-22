@@ -83,6 +83,9 @@ impl Start {
             }
             return Ok(());
         }
+        if let StartItem::Panel(panel) = item {
+            return self.draw_tab_panel(context, palette, panel, bounds, target);
+        }
         let size = plate_of(item);
         let console = self.style == BarStyle::Console;
         let shape = self.tile_shape(bounds, size);
@@ -94,7 +97,7 @@ impl Start {
         };
         let own = match item {
             StartItem::Tile(tile) => coloured_plate(tile, palette).map(|(plate, _)| plate),
-            StartItem::Folder { .. } | StartItem::Label(_) => None,
+            StartItem::Folder { .. } | StartItem::Label(_) | StartItem::Panel(_) => None,
         };
         let fill = if pressed {
             palette.plate_pressed
@@ -119,7 +122,7 @@ impl Start {
             StartItem::Folder { name, tiles, size: footprint, .. } => {
                 self.draw_group(context, palette, (name, tiles), footprint.cells(), bounds, extras)?;
             }
-            StartItem::Label(_) => {}
+            StartItem::Label(_) | StartItem::Panel(_) => {}
         }
         if self.focus == Some(target) {
             let radius = if size == TileSize::Small { 6.0 } else { 8.0 };

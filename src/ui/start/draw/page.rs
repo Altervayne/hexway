@@ -13,8 +13,10 @@ use crate::config::{BarStyle, StartItem, TileSize};
 use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, Fill, LogicalRect, RenderContext, Shape};
 use crate::ui::copy::folder_name;
-use crate::ui::start::drag::DragTarget;
+use crate::ui::start::drag::{DragTarget, Spot};
+use crate::ui::start::flow::{PITCH, Placed};
 use crate::ui::start::geometry::StartGeometry;
+use crate::ui::start::start_copy::TOO_SMALL_FOR;
 use crate::ui::start::{Start, Target};
 
 impl Start {
@@ -46,7 +48,7 @@ impl Start {
             bottom: body.bottom,
         };
         let drag = self.arrange.drag.as_ref();
-        let moving: Vec<usize> = self.motion.reflow.iter().map(|tile| tile.item).collect();
+        let moving: Vec<Spot> = self.motion.reflow.iter().map(|tile| tile.item).collect();
         context.with_clip(clip, |context| {
             for slot in &slots {
                 let bounds = slot.placed.bounds(body.left, body.top);
@@ -62,13 +64,15 @@ impl Start {
                     }
                     continue;
                 };
-                if moving.contains(&index) {
+                if moving.contains(&Spot::page(index)) {
                     continue;
                 }
                 let Some(item) = self.current_items().get(index) else {
                     continue;
                 };
-                let merging = drag.and_then(|drag| drag.merge_cue()).filter(|cue| cue.index == index);
+                let merging = drag
+                    .and_then(|drag| drag.merge_cue())
+                    .filter(|cue| cue.spot == Spot::page(index));
                 if let Some(cue) = merging {
                     self.draw_merge_target(context, palette, item, bounds, cue.ready)?;
                     continue;
@@ -90,9 +94,10 @@ impl Start {
         self.draw_edge_zones(context, palette, body)
     }
 
-    /// While a group's or a label's handle is dragged: the ghost at the
-    /// footprint it asks for (in the critical colour when the page cannot
-    /// hold what it pushes) and the readout in its middle.
+    /// While a group's, a label's or a tab panel's handle is dragged: the
+    /// ghost at the footprint it asks for (in the critical colour when the
+    /// page cannot hold what it pushes, or a tab what it holds) and the
+    /// readout in its middle.
     fn draw_resize_ghost(
         &self,
         context: &mut RenderContext<'_>,
@@ -105,15 +110,26 @@ impl Start {
         let Some(plan) = drag.plan.as_ref().filter(|_| drag.freeform.is_some()) else {
             return Ok(());
         };
-        let ghost = crate::ui::start::flow::Placed::from(crate::config::cell_at(plan.anchor, drag.footprint));
-        let bounds = ghost.bounds(body.left, body.top);
-        self.draw_ghost(context, palette, bounds, drag.size, plan.fits())?;
-        self.draw_size_readout(context, palette, bounds, drag.footprint)
+        // In a tab the ghost sits on the tab's own grid, under the strip.
+        let origin = match plan.tab {
+            None => (body.left, body.top),
+            Some((panel, _)) => match self.strip_of(panel) {
+                Some(strip) => (strip.panel.left, strip.panel.top + PITCH),
+                None => return Ok(()),
+            },
+        };
+        let ghost = Placed::from(crate::config::cell_at(plan.anchor, drag.footprint));
+        let bounds = ghost.bounds(origin.0, origin.1);
+        let note = self
+            .resize_blocked_by()
+            .map(|tab| self.catalog.fill(TOO_SMALL_FOR, [tab.as_str()]));
+        self.draw_ghost(context, palette, bounds, drag.size, plan.fits() && note.is_none())?;
+        self.draw_size_readout(context, palette, bounds, drag.footprint, note.as_deref())
     }
 
     /// The ghost: where the lifted tile lands, in its size; in the critical
     /// colour, with no wash, where the page has no room for the drop.
-    fn draw_ghost(
+    pub(super) fn draw_ghost(
         &self,
         context: &mut RenderContext<'_>,
         palette: &Palette,
@@ -135,7 +151,7 @@ impl Start {
     /// (its icon, then the lifted one, named as an unnamed group), and a
     /// group keeps its look with the slot the tile would take outlined. Then
     /// the ring closes round it.
-    fn draw_merge_target(
+    pub(super) fn draw_merge_target(
         &self,
         context: &mut RenderContext<'_>,
         palette: &Palette,
@@ -168,7 +184,7 @@ impl Start {
                 };
                 self.draw_item(context, palette, &group, bounds, Target::Grid)?;
             }
-            StartItem::Label(_) => self.draw_item(context, palette, item, bounds, Target::Grid)?,
+            StartItem::Label(_) | StartItem::Panel(_) => self.draw_item(context, palette, item, bounds, Target::Grid)?,
         }
         self.draw_merge_ring(context, palette, bounds)
     }
@@ -176,12 +192,7 @@ impl Start {
     /// The item the drag lifted, or the tile it lifted out of a folder.
     pub(in crate::ui::start) fn lifted_item(&self) -> Option<StartItem> {
         let drag = self.arrange.drag.as_ref()?;
-        let item = self
-            .layout
-            .pages
-            .get(drag.item.page)?
-            .items
-            .get(drag.item.index)?;
+        let item = self.addressed_item(&drag.item)?;
         match (item, drag.item.folder_index) {
             (StartItem::Folder { tiles, .. }, Some(inner)) => {
                 tiles.get(inner).cloned().map(StartItem::Tile)

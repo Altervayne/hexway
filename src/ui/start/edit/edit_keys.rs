@@ -1,19 +1,22 @@
 //! Editing from the keyboard, through the same edits the pointer makes:
 //! Alt+Shift with an arrow moves the focused tile one place (across the page
-//! edges), F2 renames it, Shift+F10 or the menu key opens its menu, and Ctrl+Z
-//! and Ctrl+Y walk the history. Only in edit mode does Delete unpin it (a
-//! group asks first), Ctrl+Plus and Ctrl+Minus step its size, Ctrl+Shift with
-//! an arrow size a group or a label by a cell, Ctrl+Space pick it, and
-//! Ctrl+Shift+PageUp and PageDown move the page; out of it, the menu does
-//! those. The name field takes its keys while it is open.
+//! edges; inside its tab for one in a tab), F2 renames it, Shift+F10 or the
+//! menu key opens its menu, and Ctrl+Z and Ctrl+Y walk the history. Only in
+//! edit mode does Delete unpin it (a group asks first), Ctrl+Plus and
+//! Ctrl+Minus step its size, Ctrl+Shift with an arrow size a group, a label
+//! or a tab panel by a cell, Ctrl+Space pick it, and Ctrl+Shift+PageUp and
+//! PageDown move the page; out of it, the menu does those. A tab's pill
+//! takes its own keys first. The name field takes its keys while it is
+//! open.
 
 // -- Crate Imports --
+use super::super::drag::Spot;
 use super::super::start_menu_copy::UNPIN_FOLDER;
 use super::super::{Start, StartAction, StartKey, StartModifiers, StartOutcome, Target};
 use super::NameSubject;
 use super::group_menus::preset_step;
 use crate::config::{
-    Footprint, GRID_COLUMNS, GRID_ROWS, GROUP_FOOTPRINTS, LABEL_FOOTPRINTS, LayoutEdit, StartItem,
+    Footprint, GROUP_FOOTPRINTS, LABEL_FOOTPRINTS, LayoutEdit, PANEL_FOOTPRINTS, StartItem,
 };
 use crate::render::LogicalPoint;
 
@@ -54,10 +57,12 @@ impl Start {
             key,
             StartKey::Left | StartKey::Right | StartKey::Up | StartKey::Down
         );
-        let focused = match self.focus {
-            Some(Target::Tile(index)) => Some(index),
-            _ => None,
-        };
+        if let Some(Target::Pill(index, tab)) = self.focus {
+            if let Some(outcome) = self.pill_edit_key(index, tab, key, modifiers) {
+                return Some(outcome);
+            }
+        }
+        let focused = self.focus.and_then(Target::spot);
         let outcome = match key {
             StartKey::Undo => StartOutcome::action(StartAction::Undo),
             StartKey::Redo => StartOutcome::action(StartAction::Redo),
@@ -65,7 +70,7 @@ impl Start {
                 self.grow_focused(focused?, key)?
             }
             _ if arrow && modifiers.alt && modifiers.shift => {
-                let label = matches!(self.current_items().get(focused?), Some(StartItem::Label(_)));
+                let label = matches!(self.spot_item(focused?), Some(StartItem::Label(_)));
                 if (self.arrange.layout_locked || label) && !self.arrange.editing {
                     return Some(StartOutcome::unchanged());
                 }
@@ -86,10 +91,11 @@ impl Start {
             StartKey::Delete if self.arrange.editing => self.delete_focused(focused?)?,
             StartKey::Rename => {
                 let subject = match self.focus {
-                    Some(Target::Tile(index)) => NameSubject::Item(self.address_of(index, None)?),
-                    Some(Target::FolderItem(inner)) => {
-                        NameSubject::Item(self.address_of(self.arrange.folder?.index, Some(inner))?)
+                    Some(Target::Tile(index)) if self.panel_at(index).is_some() => {
+                        NameSubject::Tab(self.tab_address(index, self.shown_tab(index)?)?)
                     }
+                    Some(Target::Tile(_) | Target::Inner(..)) => NameSubject::Item(self.spot_address(focused?)?),
+                    Some(Target::FolderItem(inner)) => NameSubject::Item(self.open_folder_address(Some(inner))?),
                     _ if self.arrange.editing => NameSubject::Page(self.page_address()?),
                     _ => return None,
                 };
@@ -100,10 +106,10 @@ impl Start {
                 StartOutcome::redraw(true)
             }
             StartKey::Bigger | StartKey::Smaller if self.arrange.editing => {
-                let index = focused?;
-                let item = self.current_items().get(index)?;
+                let spot = focused?;
+                let item = self.spot_item(spot)?;
                 let size = match item {
-                    StartItem::Label(_) => return Some(StartOutcome::unchanged()),
+                    StartItem::Label(_) | StartItem::Panel(_) => return Some(StartOutcome::unchanged()),
                     StartItem::Folder { .. } => match preset_step(item.footprint(), key == StartKey::Bigger) {
                         Some(size) => size,
                         None => return Some(StartOutcome::unchanged()),
@@ -114,13 +120,14 @@ impl Start {
                     return Some(StartOutcome::unchanged());
                 }
                 let edit = LayoutEdit::Resize {
-                    item: self.address_of(index, None)?,
+                    item: self.spot_address(spot)?,
                     size,
                 };
                 StartOutcome::action(StartAction::Edit(edit))
             }
             StartKey::Select if self.arrange.editing => {
-                let index = focused?;
+                // Picks are the page's own tiles.
+                let index = focused.filter(|spot| spot.inner.is_none())?.index;
                 match self
                     .arrange
                     .selection
@@ -156,45 +163,57 @@ impl Start {
         Some(outcome)
     }
 
-    /// Move the tile at `index` by its own footprint, pushing the tiles it
-    /// covers as a drop does, or swapping them into the place it left; Left
-    /// and Right past the grid's edge carry it to the next page's edge, at
-    /// the same row. At the top or the bottom it stays.
-    fn move_focused(&mut self, index: usize, key: StartKey) -> Option<StartOutcome> {
-        let item = self.address_of(index, None)?;
-        let cell = *self.current_cells().get(index)?;
+    /// Move the item at `spot` by its own footprint, pushing the items it
+    /// covers as a drop does, or swapping them into the place it left; on
+    /// the page, Left and Right past the grid's edge carry it to the next
+    /// page's edge, at the same row. At a tab's edges, the top or the
+    /// bottom it stays.
+    fn move_focused(&mut self, spot: Spot, key: StartKey) -> Option<StartOutcome> {
+        let item = self.spot_address(spot)?;
+        let cell = self.spot_cell(spot)?;
+        let grid = self.spot_grid(spot);
         let (column, row, columns, rows) = (cell.column, cell.row, cell.columns, cell.rows);
-        let last_column = GRID_COLUMNS.saturating_sub(columns);
-        let last_row = GRID_ROWS.saturating_sub(rows);
+        let last_column = grid.columns.saturating_sub(columns);
+        let last_row = grid.rows.saturating_sub(rows);
         let (page, anchor) = match key {
             StartKey::Right if column < last_column => {
                 (self.page, ((column + columns).min(last_column), row))
             }
-            StartKey::Right => (self.page + 1, (0, row)),
+            StartKey::Right if spot.inner.is_none() => (self.page + 1, (0, row)),
             StartKey::Left if column > 0 => (self.page, (column.saturating_sub(columns), row)),
-            StartKey::Left => (self.page.checked_sub(1)?, (last_column, row)),
+            StartKey::Left if spot.inner.is_none() => (self.page.checked_sub(1)?, (last_column, row)),
             StartKey::Down if row < last_row => (self.page, (column, (row + rows).min(last_row))),
             StartKey::Up if row > 0 => (self.page, (column, row.saturating_sub(rows))),
             _ => return Some(StartOutcome::unchanged()),
         };
-        Some(StartOutcome::action(StartAction::Edit(LayoutEdit::Place {
-            item,
-            page,
-            cell: Some(anchor),
-        })))
+        let edit = match spot.inner {
+            Some(_) => LayoutEdit::PlaceInTab {
+                tab: self.tab_address(spot.index, self.shown_tab(spot.index)?)?,
+                item,
+                cell: Some(anchor),
+            },
+            None => LayoutEdit::Place {
+                item,
+                page,
+                cell: Some(anchor),
+            },
+        };
+        Some(StartOutcome::action(StartAction::Edit(edit)))
     }
 
-    /// Grow or shrink the group or label at `index` by a cell: Right and Left
-    /// widen and narrow it, Down and Up add and take a row, its top-left
-    /// corner kept. A tile keeps its four sizes.
-    fn grow_focused(&mut self, index: usize, key: StartKey) -> Option<StartOutcome> {
-        let item = self.current_items().get(index)?;
+    /// Grow or shrink the group, label or tab panel at `spot` by a cell:
+    /// Right and Left widen and narrow it, Down and Up add and take a row,
+    /// its top-left corner kept. A tile keeps its four sizes.
+    fn grow_focused(&mut self, spot: Spot, key: StartKey) -> Option<StartOutcome> {
+        let item = self.spot_item(spot)?;
         let bounds = match item {
             StartItem::Folder { .. } => GROUP_FOOTPRINTS,
             StartItem::Label(_) => LABEL_FOOTPRINTS,
+            StartItem::Panel(_) => PANEL_FOOTPRINTS,
             StartItem::Tile(_) => return Some(StartOutcome::unchanged()),
         };
-        let cell = *self.current_cells().get(index)?;
+        let grid = self.spot_grid(spot);
+        let cell = self.spot_cell(spot)?;
         let (mut columns, mut rows) = (cell.columns as i64, cell.rows as i64);
         match key {
             StartKey::Right => columns += 1,
@@ -204,32 +223,29 @@ impl Start {
         }
         let fits = columns >= i64::from(bounds.minimum.columns)
             && rows >= i64::from(bounds.minimum.rows)
-            && cell.column as i64 + columns <= i64::from(GRID_COLUMNS)
-            && cell.row as i64 + rows <= i64::from(GRID_ROWS);
+            && cell.column as i64 + columns <= i64::from(grid.columns)
+            && cell.row as i64 + rows <= i64::from(grid.rows);
         if !fits {
             return Some(StartOutcome::unchanged());
         }
         let edit = LayoutEdit::Resize {
-            item: self.address_of(index, None)?,
+            item: self.spot_address(spot)?,
             size: Footprint::new(columns as u32, rows as u32),
         };
         Some(StartOutcome::action(StartAction::Edit(edit)))
     }
 
-    /// Unpin the tile at `index`; a group holding tiles opens its menu with
-    /// the confirm, an empty one goes at once.
-    fn delete_focused(&mut self, index: usize) -> Option<StartOutcome> {
-        let item = self.current_items().get(index)?;
+    /// Unpin the item at `spot`; a group holding tiles opens its menu with
+    /// the confirm, an empty one goes at once, and a tab panel goes with
+    /// its items back on the page.
+    fn delete_focused(&mut self, spot: Spot) -> Option<StartOutcome> {
+        let item = self.spot_item(spot)?;
         if matches!(item, StartItem::Folder { tiles, .. } if !tiles.is_empty()) {
-            let anchor = self
-                .item_places()
-                .into_iter()
-                .find(|(found, _)| *found == index)
-                .map(|(_, rect)| LogicalPoint {
-                    x: (rect.left + rect.right) / 2.0,
-                    y: (rect.top + rect.bottom) / 2.0,
-                })?;
-            self.open_menu_on(Some(Target::Tile(index)), anchor);
+            let anchor = self.spot_place(spot).map(|rect| LogicalPoint {
+                x: (rect.left + rect.right) / 2.0,
+                y: (rect.top + rect.bottom) / 2.0,
+            })?;
+            self.open_menu_on(Some(spot.target()), anchor);
             let unpin = self
                 .arrange
                 .menu
@@ -246,7 +262,7 @@ impl Start {
             return Some(StartOutcome::unchanged());
         }
         let edit = LayoutEdit::Remove {
-            item: self.address_of(index, None)?,
+            item: self.spot_address(spot)?,
         };
         Some(StartOutcome::action(StartAction::Edit(edit)))
     }
@@ -256,10 +272,7 @@ impl Start {
         let NameSubject::Item(address) = subject else {
             return false;
         };
-        match (
-            self.current_items().get(address.index),
-            address.folder_index,
-        ) {
+        match (self.addressed_item(address), address.folder_index) {
             (Some(StartItem::Tile(tile)), None) => tile.locked,
             (Some(StartItem::Folder { tiles, .. }), Some(inner)) => {
                 tiles.get(inner).is_some_and(|tile| tile.locked)

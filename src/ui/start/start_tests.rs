@@ -229,6 +229,7 @@ fn what_reading_the_layout_moved_is_said_once_with_nothing_to_undo() {
             moved: 0,
             spilled: 2,
             landed_on: Some(1),
+            evicted: 0,
         },
         ..start.layout.clone()
     };
@@ -237,8 +238,20 @@ fn what_reading_the_layout_moved_is_said_once_with_nothing_to_undo() {
     let footer = start.arrange.footer.take().expect("the footer says it");
     assert_eq!(footer.text, "2 tiles had no room on their page; they show on page 2.");
     assert!(!footer.offers_step);
-    start.take_layout(layout, now);
+    start.take_layout(layout.clone(), now);
     assert!(start.arrange.footer.is_none(), "said once");
+    let out_of_a_tab = StartLayout {
+        notice: LayoutNotice {
+            moved: 0,
+            spilled: 0,
+            landed_on: None,
+            evicted: 3,
+        },
+        ..layout
+    };
+    start.take_layout(out_of_a_tab, now);
+    let footer = start.arrange.footer.take().expect("the footer says it");
+    assert_eq!(footer.text, "3 items had no room in their tabs; they show on the page.");
 }
 
 #[test]

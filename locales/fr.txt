@@ -1291,6 +1291,8 @@ spilled[one] = {count} vignette n'avait pas de place sur sa page ; elle est en p
 spilled[other] = {count} vignettes n'avaient pas de place sur leur page ; elles sont en page {page}.
 moved[one] = {count} vignette ne pouvait pas prendre la place que settings.ini lui donne ; elle est à la place libre la plus proche.
 moved[other] = {count} vignettes ne pouvaient pas prendre la place que settings.ini leur donne ; elles sont aux places libres les plus proches.
+evicted[one] = {count} élément n'avait pas de place dans son onglet ; il est sur la page.
+evicted[other] = {count} éléments n'avaient pas de place dans leurs onglets ; ils sont sur la page.
 
 [start.history]
 undid = Annulé : {step}.
@@ -2930,6 +2932,13 @@ align_left = Aligner à gauche
 centre = Centrer
 align_right = Aligner à droite
 remove_label = Retirer l'étiquette
+new_tab_panel = Nouveau panneau à onglets
+new_tab = Nouvel onglet
+rename_tab = Renommer l'onglet
+move_left = Déplacer à gauche
+move_right = Déplacer à droite
+remove_tab = Retirer l'onglet
+remove_tab_panel = Retirer le panneau à onglets
 
 [start.tile]
 turned_off = Désactivé
@@ -2965,3 +2974,34 @@ gone_line = {shell} n'est pas installé ; Terminal ouvre Windows PowerShell en a
 custom = Personnalisé...
 custom_named = Personnalisé : {name}
 change = Modifier
+
+[name]
+unnamed_tab = Onglet {number}
+
+[start.edit]
+add_panel = ajout d'un panneau à onglets
+remove_panel = retrait d'un panneau à onglets
+add_tab = ajout d'un onglet
+rename_tab = renommage de l'onglet {name}
+move_tab = déplacement de l'onglet {name}
+remove_tab = retrait de l'onglet {name}
+
+[start.said]
+removed_tab[=0] = Onglet {name} retiré en page {page}.
+removed_tab[=1] = Onglet {name} retiré ; son élément est en page {page}.
+removed_tab[one] = Onglet {name} retiré ; {count} élément est en page {page}.
+removed_tab[other] = Onglet {name} retiré ; ses {count} éléments sont en page {page}.
+removed_panel[=0] = Panneau à onglets retiré en page {page}.
+removed_panel[=1] = Panneau à onglets retiré ; son élément est en page {page}.
+removed_panel[one] = Panneau à onglets retiré ; {count} élément est en page {page}.
+removed_panel[other] = Panneau à onglets retiré ; ses {count} éléments sont en page {page}.
+removed_panel_pages[one] = Panneau à onglets retiré ; {count} élément est en pages {pages}.
+removed_panel_pages[other] = Panneau à onglets retiré ; ses {count} éléments sont en pages {pages}.
+
+[start.refusal]
+too_small = Un panneau à onglets ne peut pas être plus petit que ce que ses onglets contiennent ; rien n'a changé.
+
+[start.panel]
+empty_tab = Onglet vide. Glissez des vignettes ici en modifiant Démarrer.
+more_tabs = Autres onglets
+too_small_for = Trop petit pour l'onglet {tab}

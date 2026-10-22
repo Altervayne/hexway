@@ -15,6 +15,7 @@ mod layout_notice;
 mod menu_keys;
 mod menus;
 mod naming;
+mod panel_menus;
 mod targets;
 mod text_menu;
 mod tile_menus;
@@ -28,7 +29,7 @@ use super::drag::{DragSession, Press};
 use super::folder_panel::OpenFolder;
 use crate::ui::controls::TextEdit;
 use super::{Start, StartAction, StartOutcome, Target};
-use crate::config::{ItemAddress, LayoutEdit, PageAddress, StartItem, StartLayout};
+use crate::config::{ItemAddress, LayoutEdit, PageAddress, StartItem, StartLayout, TabAddress};
 use crate::render::LogicalRect;
 
 pub use layout_notice::layout_notice_words;
@@ -48,6 +49,8 @@ const SAVED_NOTE: Duration = Duration::from_secs(1);
 pub(super) enum NameSubject {
     Item(ItemAddress),
     Page(PageAddress),
+    /// A tab of a panel on the current page.
+    Tab(TabAddress),
     /// The name Start shows for the person; the keyboard opened its field.
     Account { by_keyboard: bool },
 }
@@ -98,6 +101,8 @@ pub(super) struct Arrange {
     pub(super) menu_fit: super::draw::MenuFit,
     pub(super) press: Option<Press>,
     pub(super) drag: Option<DragSession>,
+    /// A tab moving along its strip.
+    pub(super) tab_drag: Option<super::tab_panel::TabDrag>,
     pub(super) flight: Option<Flight>,
     pub(super) folder: Option<OpenFolder>,
     pub(super) all_apps: Option<AllApps>,
@@ -139,6 +144,8 @@ pub struct Landing {
     /// A group or a label the edit made: its name field opens on it, its
     /// name all selected.
     pub to_name: Option<ItemAddress>,
+    /// A tab the edit made: it shows, its name field open.
+    pub to_name_tab: Option<TabAddress>,
     pub announcement: Option<String>,
     /// The announcement says an undo: its chip offers Redo.
     pub offers_redo: bool,
@@ -158,6 +165,7 @@ impl Start {
             self.cancel_drag(now);
         }
         self.arrange.press = None;
+        self.arrange.tab_drag = None;
         let old_page = self.layout.pages.get(self.page).cloned();
         self.take_layout(layout, now);
         let page = landing.page.unwrap_or(self.page);
@@ -172,18 +180,15 @@ impl Start {
         self.motion.page_changed_in_place();
         self.arrange.selection.clear();
         self.arrange.menu = None;
-        let folder_gone = self.arrange.folder.is_some_and(|folder| {
-            !matches!(
-                self.current_items().get(folder.index),
-                Some(StartItem::Folder { .. })
-            )
-        });
+        let folder_gone =
+            self.arrange.folder.is_some() && !matches!(self.open_folder_item(), Some(StartItem::Folder { .. }));
         if folder_gone {
             self.arrange.folder = None;
         }
         if let Some(focus) = landing.focus.filter(|focus| focus.page == self.page) {
-            self.focus = Some(match focus.folder_index {
-                Some(inner) if self.arrange.folder.is_some() => Target::FolderItem(inner),
+            self.focus = Some(match (focus.folder_index, focus.tab) {
+                (Some(inner), _) if self.arrange.folder.is_some() => Target::FolderItem(inner),
+                (_, Some(spot)) if self.shown_tab(focus.index) == Some(spot.tab) => Target::Inner(focus.index, spot.index),
                 _ => Target::Tile(focus.index),
             });
         }
@@ -192,6 +197,7 @@ impl Start {
             let written = self.address_of(made.index, None).unwrap_or(made);
             self.begin_rename(NameSubject::Item(written));
         }
+        self.land_on_tab(landing.to_name_tab);
         if let Some(text) = landing.announcement.filter(|_| !self.picking_for_account()) {
             self.announce(text, now);
             if let Some(footer) = self.arrange.footer.as_mut() {
@@ -229,11 +235,15 @@ impl Start {
         self.arrange.saved_until = saved.then_some(now + SAVED_NOTE);
     }
 
-    /// Start is hiding: a drag ends where it is, menus close, a name being
-    /// typed is kept, and edit mode ends. Returns what that asks for.
+    /// Start is hiding: a drag ends where it is (a tab its hold showed shows
+    /// back), menus close, a name being typed is kept, and edit mode ends.
+    /// Returns what that asks for.
     pub fn on_hide(&mut self) -> Vec<StartAction> {
         self.arrange.press = None;
-        self.arrange.drag = None;
+        if let Some((panel, tab)) = self.arrange.drag.take().and_then(|drag| drag.switched_from) {
+            self.show_tab_again(&panel, tab);
+        }
+        self.arrange.tab_drag = None;
         self.arrange.flight = None;
         self.arrange.menu = None;
         let mut actions: Vec<StartAction> = self.commit_name().into_iter().collect();

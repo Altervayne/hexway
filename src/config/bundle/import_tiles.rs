@@ -1,20 +1,22 @@
-//! A setup file's folders, labels and tiles, under the pages its import
-//! wrote, and its bar pins. A child whose page or folder the file does not
-//! hold stays out, as does one parented to anything but a page (or, for a
-//! tile, a folder), or aiming at what a tile or pin cannot open; a folder's
-//! or a label's size is written as its class reads it, held inside its
-//! bounds, and a label's text through the label's normalization; a tile that runs a
-//! command or routine runs the one its import mapped to, or stays out; a pin
-//! opens an app or a path only; an app or path the person already has on
-//! Start, or on the bar, is not pinned again. A tile or pin that opens a path
-//! or a link is marked as imported, which its first ask says. A cell a child
-//! does not fit the grid at stays out of the import.
+//! A setup file's tab panels (`import_panels`), folders, labels and tiles,
+//! under the pages its import wrote, and its bar pins. A child whose page,
+//! tab or folder the file does not hold stays out, as does one parented to
+//! anything but a page or a tab (or, for a tile, a folder), or aiming at what
+//! a tile or pin cannot open; a folder's or a label's size is written as its
+//! class reads it, held inside its bounds, and a label's text through the
+//! label's normalization; a tile that runs a command or routine runs the one
+//! its import mapped to, or stays out; a pin opens an app or a path only; an
+//! app or path the person already has on Start, or on the bar, is not pinned
+//! again. A tile or pin that opens a path or a link is marked as imported,
+//! which its first ask says. A cell a child does not fit its page's or its
+//! tab's grid at stays out of the import.
 
 // -- Std Imports --
 use std::collections::HashSet;
 
 // -- Crate Imports --
 use super::import::{ImportPlan, LeftOut};
+use super::import_panels::{cell_fits, grid_of, is_of, of_class, plan_panels};
 use super::import_records::{Map, insert, lines_of, marked};
 use crate::config::ini::{IniDocument, IniSection};
 use crate::config::settings::SettingsStore;
@@ -22,13 +24,6 @@ use crate::config::start::{
     Footprint, FootprintBounds, GROUP_FOOTPRINTS, IdDrawer, LABEL_FOOTPRINTS, TileSize, TileTarget,
     normalize_label_text,
 };
-use crate::config::{cell_at, on_grid};
-
-/// Whether the section `value` names is of one of `classes`.
-fn is_of(value: &str, classes: &[&str]) -> bool {
-    let lower = value.trim().to_ascii_lowercase();
-    classes.iter().any(|class| lower.starts_with(class))
-}
 
 /// Whether `target`, in lower case, opens a path or a link: what asks
 /// before its first run.
@@ -45,20 +40,15 @@ pub(super) fn plan_children(
     pinned: &HashSet<String>,
     plan: &mut ImportPlan,
 ) {
-    let of_class = |class: &str| -> Vec<&IniSection> {
-        document
-            .sections()
-            .iter()
-            .filter(|section| section.name.to_ascii_lowercase().starts_with(class))
-            .collect()
-    };
+    let grids = plan_panels(document, ids, map, plan);
+    let of_class = |class: &str| -> Vec<&IniSection> { of_class(document, class) };
     for folder in of_class("folder.") {
         let fresh = format!("folder.{}", ids.draw());
         let size = read_size(folder, GROUP_FOOTPRINTS);
-        let fits = cell_fits(folder, size.unwrap_or(GROUP_FOOTPRINTS.default));
+        let fits = cell_fits(folder, size.unwrap_or(GROUP_FOOTPRINTS.default), grid_of(folder, &grids));
         let parent = |key: &str, value: &str| -> Option<Option<String>> {
             match key {
-                "parent" if is_of(value, &["page."]) => Some(Some(map.get(value)?)),
+                "parent" if is_of(value, &["page.", "tab."]) => Some(Some(map.get(value)?)),
                 "parent" => None,
                 "col" | "row" if !fits => Some(None),
                 "size" => Some(size.map(|size| GROUP_FOOTPRINTS.written(size))),
@@ -76,10 +66,10 @@ pub(super) fn plan_children(
     for label in of_class("label.") {
         let fresh = format!("label.{}", ids.draw());
         let size = read_size(label, LABEL_FOOTPRINTS);
-        let fits = cell_fits(label, size.unwrap_or(LABEL_FOOTPRINTS.default));
+        let fits = cell_fits(label, size.unwrap_or(LABEL_FOOTPRINTS.default), grid_of(label, &grids));
         let rewrite = |key: &str, value: &str| -> Option<Option<String>> {
             match key {
-                "parent" if is_of(value, &["page."]) => Some(Some(map.get(value)?)),
+                "parent" if is_of(value, &["page.", "tab."]) => Some(Some(map.get(value)?)),
                 "parent" => None,
                 "col" | "row" if !fits => Some(None),
                 "size" => Some(size.map(|size| LABEL_FOOTPRINTS.written(size))),
@@ -108,11 +98,11 @@ pub(super) fn plan_children(
             .entry("size")
             .and_then(|entry| TileSize::parse(entry.value.trim()).ok())
             .unwrap_or(TileSize::Medium);
-        let fits = cell_fits(tile, size.footprint());
+        let fits = cell_fits(tile, size.footprint(), grid_of(tile, &grids));
         let rewrite = |key: &str, value: &str| -> Option<Option<String>> {
             let lower = value.to_ascii_lowercase();
             match key {
-                "parent" if is_of(value, &["page.", "folder."]) => Some(Some(map.get(value)?)),
+                "parent" if is_of(value, &["page.", "tab.", "folder."]) => Some(Some(map.get(value)?)),
                 "parent" => None,
                 "col" | "row" if !fits => Some(None),
                 "target" => match TileTarget::parse(value).ok()? {
@@ -201,19 +191,4 @@ pub(super) fn plan_pins(
 /// read, which leaves the class's default.
 fn read_size(section: &IniSection, bounds: FootprintBounds) -> Option<Footprint> {
     section.entry("size").and_then(|entry| bounds.read(&entry.value))
-}
-
-/// Whether `section` names a cell its item fits on the grid at: both `col`
-/// and `row`, whole numbers, at `footprint`. A cell that does not is left
-/// out of the import, so the item takes the first free place.
-fn cell_fits(section: &IniSection, footprint: Footprint) -> bool {
-    let number = |key: &str| {
-        section
-            .entry(key)
-            .and_then(|entry| entry.value.trim().parse::<u32>().ok())
-    };
-    match (number("col"), number("row")) {
-        (Some(column), Some(row)) => on_grid(cell_at((column, row), footprint.cells())),
-        _ => false,
-    }
 }

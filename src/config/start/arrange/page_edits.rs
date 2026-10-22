@@ -8,7 +8,7 @@ use super::edits::{Applied, focus_on};
 use super::operations::{detach, find, make_folder, move_into_folder};
 use super::cells::{place_near, settle_overflow};
 use super::places::{announce, identity, resolve, resolve_page};
-use super::tree::{Node, NodeId, Tree};
+use super::tree::{Holder, Node, NodeId, Tree};
 use super::words::{EditLabel, EditSaid};
 use super::{ArrangeRefusal, Arrangement, ItemAddress, PageAddress};
 use crate::config::settings::{BackupPin, StoreOperation};
@@ -28,31 +28,13 @@ pub(super) fn delete_page(
     let page = tree.pages.remove(index);
     // A launcher's tile goes to the first page rather than away: removed, it
     // would come back on its own as a tile with no record.
-    let mut kept: Vec<Node> = Vec::new();
-    for child in page.children {
-        match child {
-            Node::Tile(mut tile) if tile.locked => {
-                tile.cell = None;
-                kept.push(Node::Tile(tile));
-            }
-            Node::Folder(folder) => {
-                kept.extend(folder.children.into_iter().filter(|tile| tile.locked).map(
-                    |mut tile| {
-                        tile.size = TileSize::Medium;
-                        tile.cell = None;
-                        Node::Tile(tile)
-                    },
-                ))
-            }
-            Node::Tile(_) | Node::Label(_) => {}
-        }
-    }
+    let kept: Vec<Node> = page.children.into_iter().flat_map(launcher_tiles).collect();
     let moved = !kept.is_empty();
     for node in kept {
         tree.pages[0].children.push(node);
         let last = tree.pages[0].children.len() - 1;
         // With no free cell it waits for the overflow to carry it on.
-        let _ = super::cells::place_free(tree, 0, last);
+        let _ = super::cells::place_free(tree, Holder::page(0), last);
     }
     let pages = tree.pages.len();
     let cascaded = if moved {
@@ -73,13 +55,42 @@ pub(super) fn delete_page(
     Ok(applied)
 }
 
-/// Take a group apart, as one step: its tiles go back to its page at their
-/// own sizes, each in the free cell nearest the group's place, the group's
-/// own cells first freed; what finds no room goes on to the next page with
-/// room. A tile whose launcher is gone goes back to the page unseen.
+/// The `config.ini` launchers' tiles `node` holds, wherever in it, each with
+/// no cell, a group's at medium size.
+fn launcher_tiles(node: Node) -> Vec<Node> {
+    match node {
+        Node::Tile(mut tile) if tile.locked => {
+            tile.cell = None;
+            vec![Node::Tile(tile)]
+        }
+        Node::Folder(folder) => folder
+            .children
+            .into_iter()
+            .filter(|tile| tile.locked)
+            .map(|mut tile| {
+                tile.size = TileSize::Medium;
+                tile.cell = None;
+                Node::Tile(tile)
+            })
+            .collect(),
+        Node::Panel(panel) => panel
+            .tabs
+            .into_iter()
+            .flat_map(|tab| tab.children)
+            .flat_map(launcher_tiles)
+            .collect(),
+        Node::Tile(_) | Node::Label(_) => Vec::new(),
+    }
+}
+
+/// Take a group apart, as one step: its tiles go back to its page or tab at
+/// their own sizes, each in the free cell nearest the group's place, the
+/// group's own cells first freed; what a tab has no room for goes to its
+/// page, near the panel, and what a page has no room for goes on to the next
+/// page with room. A tile whose launcher is gone goes back unseen.
 pub(super) fn ungroup(tree: &mut Tree, address: &ItemAddress) -> Result<Applied, ArrangeRefusal> {
     let path = resolve(tree, address)?;
-    let is_group = matches!(tree.pages[path.page].children[path.child], Node::Folder(_));
+    let is_group = matches!(tree.item(path), Some(Node::Folder(_)));
     if path.inner.is_some() || !is_group {
         return Err(ArrangeRefusal::NotAllowed);
     }
@@ -89,17 +100,36 @@ pub(super) fn ungroup(tree: &mut Tree, address: &ItemAddress) -> Result<Applied,
     };
     let anchor = folder.cell.map_or((0, 0), |cell| (cell.column, cell.row));
     let page = path.page;
+    let (holder, _) = path.holder();
+    let panel_anchor = tree.pages[page]
+        .children
+        .get(path.child)
+        .and_then(Node::cell)
+        .filter(|_| holder.tab.is_some())
+        .map(|cell| (cell.column, cell.row));
     let mut shown: Vec<NodeId> = Vec::new();
     for mut tile in folder.children {
         tile.cell = None;
         let hidden = tile.hidden;
         let id = tile.id.clone();
-        tree.pages[page].children.push(Node::Tile(tile));
-        if !hidden {
-            shown.push(id);
-            let last = tree.pages[page].children.len() - 1;
-            // With no free cell it waits for the overflow to carry it on.
-            let _ = place_near(tree, page, last, anchor);
+        let Some((children, _)) = tree.children_mut(holder) else {
+            return Err(ArrangeRefusal::Stale);
+        };
+        children.push(Node::Tile(tile));
+        let last = children.len() - 1;
+        if hidden {
+            continue;
+        }
+        shown.push(id);
+        // With no free cell a tab sends it to its page, where it waits for
+        // the overflow to carry it on when the page has none either.
+        if place_near(tree, holder, last, anchor).is_none() {
+            if let Some(panel_anchor) = panel_anchor {
+                let node = tree.children_mut(holder).map(|(children, _)| children.remove(last));
+                tree.pages[page].children.extend(node);
+                let on_page = tree.pages[page].children.len() - 1;
+                let _ = place_near(tree, Holder::page(page), on_page, panel_anchor);
+            }
         }
     }
     let cascaded = settle_overflow(tree, page);
@@ -125,8 +155,7 @@ pub(super) fn folder_from_selection(
     let mut ids: Vec<NodeId> = Vec::new();
     for address in items {
         let path = resolve(tree, address)?;
-        let is_page_tile = path.inner.is_none()
-            && matches!(tree.pages[path.page].children[path.child], Node::Tile(_));
+        let is_page_tile = path.inner.is_none() && matches!(tree.item(path), Some(Node::Tile(_)));
         if is_page_tile {
             ids.push(identity(tree, path).0);
         }
@@ -146,7 +175,7 @@ pub(super) fn folder_from_selection(
     Ok(applied)
 }
 
-/// Remove every page, folder, tile and label record, of any health.
+/// Remove every record of a layout class, of any health.
 pub(super) fn reset(records: &StartRecords) -> Arrangement {
     let mut operations: Vec<StoreOperation> = Vec::new();
     for name in &records.span_names {
@@ -165,5 +194,6 @@ pub(super) fn reset(records: &StartRecords) -> Arrangement {
         page: Some(0),
         focus: None,
         to_name: None,
+        to_name_tab: None,
     }
 }

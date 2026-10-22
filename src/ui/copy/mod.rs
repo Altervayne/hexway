@@ -16,6 +16,7 @@ mod french_wrap_tests;
 mod glyph_tests;
 mod key_names;
 mod menu_names;
+mod panel_words;
 mod phrase;
 mod places;
 mod run_words;
@@ -43,6 +44,7 @@ pub use menu_names::{
     APP_ICON, HEXWAY_SETTINGS, HIVE_ALL_ON_SCREEN, MOVE_BAR, PIN_TO_BAR, PIN_TO_START, TASK_MANAGER,
     UNPIN_FROM_BAR,
 };
+pub use panel_words::tab_name;
 pub use phrase::Phrase;
 pub use places::{PLACES, offset_hours, place_name, world_clock_name, zone_name};
 pub use run_words::{command_line, describe_run, seconds_phrase, seconds_text};

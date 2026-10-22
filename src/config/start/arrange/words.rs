@@ -49,6 +49,14 @@ pub enum EditLabel {
     /// A label taken off its page, and one that held no text.
     RemoveLabel(ItemName),
     RemoveDivider,
+    /// A tab panel made, and one taken apart.
+    AddPanel,
+    RemovePanel,
+    /// A tab made, renamed (by its name before), moved, or taken apart.
+    AddTab,
+    RenameTab(ItemName),
+    MoveTab(ItemName),
+    RemoveTab(ItemName),
     Reset,
     /// A chip put on the Quickbar, and one taken off it.
     AddChip(ItemName),
@@ -98,6 +106,18 @@ pub enum EditSaid {
     /// A label taken off its page, and one that held no text.
     RemovedLabel(ItemName),
     RemovedDivider,
+    /// A tab taken apart: how many items went back, on which page (from 1).
+    RemovedTab {
+        name: ItemName,
+        count: usize,
+        page: usize,
+    },
+    /// A tab panel taken apart: how many items went back, on which pages
+    /// (from 1, in order).
+    RemovedPanel {
+        count: usize,
+        pages: Vec<usize>,
+    },
     AddedChip(ItemName),
     RemovedChip(ItemName),
     /// The name or picture Start shows changed, or went back to the Windows
@@ -120,6 +140,9 @@ impl StepLabel for EditLabel {
             | EditLabel::EditText(name)
             | EditLabel::Align(name)
             | EditLabel::RemoveLabel(name)
+            | EditLabel::RenameTab(name)
+            | EditLabel::MoveTab(name)
+            | EditLabel::RemoveTab(name)
             | EditLabel::AddChip(name)
             | EditLabel::RemoveChip(name) => name.weight(),
             EditLabel::MoveInto { name, folder } => name.weight() + folder.weight(),
@@ -134,6 +157,9 @@ impl StepLabel for EditLabel {
             | EditLabel::Reset
             | EditLabel::AddGroup
             | EditLabel::AddLabel
+            | EditLabel::AddPanel
+            | EditLabel::RemovePanel
+            | EditLabel::AddTab
             | EditLabel::RemoveDivider
             | EditLabel::ChangeNameShown
             | EditLabel::ChangePictureShown => 0,

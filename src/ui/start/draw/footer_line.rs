@@ -17,7 +17,7 @@ use crate::ui::start::start_copy::{MAKE_A_GROUP, NOT_SAVED_LINE, REDO, TILES_PIC
 use crate::ui::start::{Start, Target};
 
 /// The line ends short of the settings and power buttons.
-const BUTTONS_WIDTH: f32 = 96.0;
+pub(super) const BUTTONS_WIDTH: f32 = 96.0;
 
 impl Start {
     /// Why Start's edits are not saved, in the footer, in at most two lines.

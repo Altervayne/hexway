@@ -4,8 +4,8 @@
 
 // -- Crate Imports --
 use super::cells::{has_room, place_free, place_near};
-use super::tree::{Node, PageNode, TileNode, Tree};
-use crate::config::start::grid::Anchor;
+use super::tree::{Holder, Node, PageNode, TileNode, Tree};
+use crate::config::start::grid::{Anchor, PAGE_GRID};
 
 /// Insert an empty page at `at`, or after the last page.
 pub(super) fn add_page(tree: &mut Tree, at: Option<usize>) -> usize {
@@ -36,17 +36,18 @@ pub(super) fn land(tree: &mut Tree, node: Node, page_index: usize, cell: Option<
     let first = page_index.min(tree.pages.len().saturating_sub(1));
     let footprint = node.footprint().cells();
     let index = (first..tree.pages.len())
-        .find(|index| has_room(&tree.pages[*index], footprint))
+        .find(|index| has_room(&tree.pages[*index].children, PAGE_GRID, footprint))
         .unwrap_or_else(|| add_page(tree, None));
     let page = &mut tree.pages[index];
     page.children.push(node);
     let last = page.children.len() - 1;
+    let holder = Holder::page(index);
     let near = cell
         .filter(|_| index == first)
-        .and_then(|cell| place_near(tree, index, last, cell));
+        .and_then(|cell| place_near(tree, holder, last, cell));
     if near.is_none() {
         // A page with room always takes it.
-        let _ = place_free(tree, index, last);
+        let _ = place_free(tree, holder, last);
     }
     index
 }

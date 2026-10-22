@@ -2,12 +2,12 @@
 //! frame and a heavier accent line at its foot, the text with its selection
 //! or its caret, scrolled so the caret stays in view, and the account's
 //! placeholder while it is empty. On a tile it sits over the tile's lower
-//! edge, at least 136 wide and kept inside Start; on the open folder it takes
-//! the panel's title; the page's name field sits in edit mode's toolbar; the
-//! account's sits over the footer's name.
+//! edge, at least 136 wide and kept inside Start; on a tab, over its pill; on
+//! the open folder it takes the panel's title; the page's name field sits in
+//! edit mode's toolbar; the account's sits over the footer's name.
 
 // -- Crate Imports --
-use crate::config::StartItem;
+use crate::config::{StartItem, TabAddress};
 use crate::render::theme::Palette;
 use crate::render::{
     Error as RenderError, Fill, LogicalRect, RenderContext, TextAlignment, TextStyle,
@@ -28,6 +28,9 @@ impl Start {
         if let NameSubject::Account { .. } = field.subject {
             return Some(self.account_field_rect());
         }
+        if let NameSubject::Tab(tab) = &field.subject {
+            return self.tab_field_rect(tab);
+        }
         let NameSubject::Item(address) = &field.subject else {
             return None;
         };
@@ -36,7 +39,7 @@ impl Start {
         }
         let item = match (address.folder_index, self.arrange.folder) {
             (Some(inner), Some(_)) => self.folder_item_rect(inner)?,
-            (None, Some(open)) if open.index == address.index => {
+            (None, Some(_)) if self.holds_open_folder(address) => {
                 let panel = self.folder_panel_rect()?;
                 return Some(LogicalRect {
                     left: panel.left + 12.0,
@@ -45,12 +48,10 @@ impl Start {
                     bottom: panel.top + 10.0 + FIELD_HEIGHT,
                 });
             }
-            _ => {
-                self.item_places()
-                    .into_iter()
-                    .find(|(index, _)| *index == address.index)?
-                    .1
-            }
+            _ => match address.tab {
+                Some(spot) => self.inner_place(address.index, spot.index)?,
+                None => self.item_places().into_iter().find(|(index, _)| *index == address.index)?.1,
+            },
         };
         let width = item.width().max(FIELD_MINIMUM);
         let center = (item.left + item.right) / 2.0;
@@ -61,6 +62,24 @@ impl Start {
             top: top.round(),
             right: left.round() + width,
             bottom: top.round() + FIELD_HEIGHT,
+        })
+    }
+
+    /// A tab's name field: over its pill, at least 136 wide, kept inside
+    /// Start.
+    fn tab_field_rect(&self, tab: &TabAddress) -> Option<LogicalRect> {
+        if tab.panel.page != self.page {
+            return None;
+        }
+        let strip = &self.panels.strips.iter().find(|(index, _)| *index == tab.panel.index)?.1;
+        let pill = strip.pill(tab.index).or(strip.pills.first().map(|(_, pill)| *pill))?;
+        let width = pill.width().max(FIELD_MINIMUM);
+        let left = pill.left.clamp(8.0, self.size.width - 8.0 - width);
+        Some(LogicalRect {
+            left: left.round(),
+            top: pill.top,
+            right: left.round() + width,
+            bottom: pill.top + FIELD_HEIGHT,
         })
     }
 
@@ -161,14 +180,11 @@ impl Start {
 
     /// Whether the name field names the open folder itself.
     pub(super) fn renaming_open_folder(&self) -> bool {
-        let (Some(field), Some(open)) = (&self.arrange.name, self.arrange.folder) else {
+        let Some(field) = &self.arrange.name else {
             return false;
         };
         matches!(&field.subject, NameSubject::Item(address)
-            if address.folder_index.is_none() && address.index == open.index && address.page == self.page)
-            && matches!(
-                self.current_items().get(open.index),
-                Some(StartItem::Folder { .. })
-            )
+            if address.folder_index.is_none() && self.holds_open_folder(address))
+            && matches!(self.open_folder_item(), Some(StartItem::Folder { .. }))
     }
 }

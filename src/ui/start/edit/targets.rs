@@ -115,11 +115,7 @@ impl Start {
                     None => StartOutcome::unchanged(),
                 }
             }
-            Target::FolderName => match self
-                .arrange
-                .folder
-                .and_then(|open| self.address_of(open.index, None))
-            {
+            Target::FolderName => match self.open_folder_address(None) {
                 Some(folder) => {
                     self.begin_rename(NameSubject::Item(folder));
                     StartOutcome::redraw(true)

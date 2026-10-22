@@ -4,9 +4,9 @@
 
 // -- Crate Imports --
 use super::operations::{NodePath, find, tree_index};
-use super::tree::{Node, NodeId, TileNode, Tree};
+use super::tree::{Holder, Node, NodeId, TileNode, Tree};
 use super::words::EditSaid;
-use super::{ArrangeRefusal, ItemAddress, PageAddress};
+use super::{ArrangeRefusal, ItemAddress, PageAddress, TabSpot};
 use crate::config::start::default_name::{DefaultName, ItemName};
 use crate::config::start::target::TileTarget;
 
@@ -19,7 +19,18 @@ use crate::config::start::target::TileTarget;
 pub(super) fn resolve(tree: &Tree, address: &ItemAddress) -> Result<NodePath, ArrangeRefusal> {
     let page = tree.pages.get(address.page).ok_or(ArrangeRefusal::Stale)?;
     let child = tree_index(&page.children, Node::is_hidden, address.index);
-    let node = page.children.get(child).ok_or(ArrangeRefusal::Stale)?;
+    let path = match address.tab {
+        None => NodePath::of(Holder::page(address.page), child),
+        Some(spot) => {
+            let holder = Holder {
+                page: address.page,
+                tab: Some((child, spot.tab)),
+            };
+            let (children, _) = tree.children(holder).ok_or(ArrangeRefusal::Stale)?;
+            NodePath::of(holder, tree_index(children, Node::is_hidden, spot.index))
+        }
+    };
+    let node = tree.item(path).ok_or(ArrangeRefusal::Stale)?;
     let (id, inner) = match (node, address.folder_index) {
         (_, None) => (node.id(), None),
         (Node::Folder(folder), Some(visible)) => {
@@ -27,7 +38,7 @@ pub(super) fn resolve(tree: &Tree, address: &ItemAddress) -> Result<NodePath, Ar
             let tile = folder.children.get(inner).ok_or(ArrangeRefusal::Stale)?;
             (&tile.id, Some(inner))
         }
-        (Node::Tile(_) | Node::Label(_), Some(_)) => return Err(ArrangeRefusal::Stale),
+        (Node::Tile(_) | Node::Label(_) | Node::Panel(_), Some(_)) => return Err(ArrangeRefusal::Stale),
     };
     let matches = match (id, &address.record) {
         (NodeId::Record(record), Some(expected)) => record.eq_ignore_ascii_case(expected),
@@ -37,11 +48,7 @@ pub(super) fn resolve(tree: &Tree, address: &ItemAddress) -> Result<NodePath, Ar
     if !matches {
         return Err(ArrangeRefusal::Stale);
     }
-    Ok(NodePath {
-        page: address.page,
-        child,
-        inner,
-    })
+    Ok(NodePath { inner, ..path })
 }
 
 pub(super) fn resolve_page(tree: &Tree, address: &PageAddress) -> Result<usize, ArrangeRefusal> {
@@ -56,30 +63,41 @@ pub(super) fn resolve_page(tree: &Tree, address: &PageAddress) -> Result<usize, 
         .ok_or(ArrangeRefusal::Stale)
 }
 
+/// How many of `children` before `index` show.
+fn shown_before(children: &[Node], index: usize) -> usize {
+    children[..index]
+        .iter()
+        .filter(|child| !child.is_hidden())
+        .count()
+}
+
 /// Where the node `id` shows now.
 pub(super) fn address_of(tree: &Tree, id: &NodeId) -> Option<ItemAddress> {
     let path = find(tree, id)?;
     let page = &tree.pages[path.page];
-    let shown_before = |children: &[Node], index: usize| {
-        children[..index]
-            .iter()
-            .filter(|child| !child.is_hidden())
-            .count()
+    let tab = match path.tab {
+        None => None,
+        Some((tab, index)) => {
+            let (children, _) = tree.children(path.holder().0)?;
+            Some(TabSpot {
+                tab,
+                index: shown_before(children, index),
+            })
+        }
     };
-    let folder_index = path
-        .inner
-        .and_then(|inner| match &page.children[path.child] {
-            Node::Folder(folder) => Some(
-                folder.children[..inner]
-                    .iter()
-                    .filter(|tile| !tile.hidden)
-                    .count(),
-            ),
-            Node::Tile(_) | Node::Label(_) => None,
-        });
+    let folder_index = path.inner.and_then(|inner| match tree.item(path)? {
+        Node::Folder(folder) => Some(
+            folder.children[..inner]
+                .iter()
+                .filter(|tile| !tile.hidden)
+                .count(),
+        ),
+        Node::Tile(_) | Node::Label(_) | Node::Panel(_) => None,
+    });
     Some(ItemAddress {
         page: path.page,
         index: shown_before(&page.children, path.child),
+        tab,
         folder_index,
         record: match id {
             NodeId::Record(record) => Some(record.clone()),
@@ -91,7 +109,10 @@ pub(super) fn address_of(tree: &Tree, id: &NodeId) -> Option<ItemAddress> {
 /// The node at `path` and the name it shows.
 pub(super) fn identity(tree: &Tree, path: NodePath) -> (NodeId, ItemName) {
     let tile_name = |tile: &TileNode| ItemName::of(&tile.shown_name, tile.default_name.as_ref());
-    match (&tree.pages[path.page].children[path.child], path.inner) {
+    let Some(node) = tree.item(path) else {
+        return (NodeId::Fresh(0), ItemName::Own(String::new()));
+    };
+    match (node, path.inner) {
         (Node::Folder(folder), Some(inner)) => {
             let tile = &folder.children[inner];
             (tile.id.clone(), tile_name(tile))
@@ -104,6 +125,11 @@ pub(super) fn identity(tree: &Tree, path: NodePath) -> (NodeId, ItemName) {
                 .clone()
                 .map_or(ItemName::Default(DefaultName::Divider), ItemName::Own);
             (label.id.clone(), name)
+        }
+        // A panel goes by its first tab's name.
+        (Node::Panel(panel), _) => {
+            let name = panel.tabs.first().and_then(|tab| tab.name.clone());
+            (panel.id.clone(), name.map_or(ItemName::Default(DefaultName::UnnamedTab(1)), ItemName::Own))
         }
     }
 }
@@ -118,14 +144,14 @@ pub(super) fn folder_name(name: Option<&str>) -> ItemName {
 
 /// Whether removing what `path` names would remove a shown launcher tile.
 pub(super) fn locks(tree: &Tree, path: NodePath) -> bool {
-    match (&tree.pages[path.page].children[path.child], path.inner) {
-        (Node::Folder(folder), Some(inner)) => folder.children[inner].locked,
-        (Node::Folder(folder), None) => folder
+    match (tree.item(path), path.inner) {
+        (Some(Node::Folder(folder)), Some(inner)) => folder.children[inner].locked,
+        (Some(Node::Folder(folder)), None) => folder
             .children
             .iter()
             .any(|tile| tile.locked && !tile.hidden),
-        (Node::Tile(tile), _) => tile.locked,
-        (Node::Label(_), _) => false,
+        (Some(Node::Tile(tile)), _) => tile.locked,
+        (Some(Node::Label(_) | Node::Panel(_)) | None, _) => false,
     }
 }
 
@@ -154,15 +180,16 @@ pub(super) fn name_apps(tree: &mut Tree, app_name: &dyn Fn(&str) -> Option<Strin
             }
         }
     };
-    for child in tree
-        .pages
-        .iter_mut()
-        .flat_map(|page| page.children.iter_mut())
-    {
-        match child {
-            Node::Tile(tile) => name(tile),
-            Node::Folder(folder) => folder.children.iter_mut().for_each(name),
-            Node::Label(_) => {}
+    for holder in super::tree::holders(tree) {
+        let Some((children, _)) = tree.children_mut(holder) else {
+            continue;
+        };
+        for child in children.iter_mut() {
+            match child {
+                Node::Tile(tile) => name(tile),
+                Node::Folder(folder) => folder.children.iter_mut().for_each(name),
+                Node::Label(_) | Node::Panel(_) => {}
+            }
         }
     }
 }

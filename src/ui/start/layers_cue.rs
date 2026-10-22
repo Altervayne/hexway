@@ -3,16 +3,18 @@
 //! hold (four layers, one per side, each the ring uncovered along its band
 //! in turn on the compositor, so no frame is drawn as it grows), and a chip
 //! under the target says "Hold to group", then "Release to group" once the
-//! hold is done. A hold begun again starts its trace over on the other set
-//! of layers. With animations off the ring shows whole at once.
+//! hold is done. A hold on a tab's pill traces the same ring round the pill
+//! over its 400 ms. A hold begun again starts its trace over on the other
+//! set of layers. With animations off the ring shows whole at once.
 
 // -- Std Imports --
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 // -- Crate Imports --
 use super::Start;
-use super::drag::MergeCue;
+use super::drag::{DOT_DWELL, DwellZone, MergeCue};
 use super::geometry::StartGeometry;
+use super::tab_panel::PILL_HEIGHT;
 use crate::config::{BarStyle, StartItem};
 use crate::render::{Easing, LayerKey, LayerMotion, LayerSpec, LogicalRect, RevealEdge, Timing};
 
@@ -52,13 +54,42 @@ pub(super) fn ring_radius(style: BarStyle) -> f32 {
     }
 }
 
+/// The ring round a tab's pill: 2 DIP outside it, its ends round on
+/// premium.
+pub(super) fn pill_ring(pill: LogicalRect) -> LogicalRect {
+    LogicalRect {
+        left: pill.left - RING_INSET,
+        top: pill.top - RING_INSET,
+        right: pill.right + RING_INSET,
+        bottom: pill.bottom + RING_INSET,
+    }
+}
+
+/// The pill ring's corner radius in `style`.
+pub(super) fn pill_ring_radius(style: BarStyle) -> f32 {
+    match style {
+        BarStyle::Premium => PILL_HEIGHT / 2.0 + RING_INSET,
+        BarStyle::Console => 0.0,
+    }
+}
+
+/// A hold whose ring traces itself closed: the ring, its corners, how long
+/// the hold takes, and when it began.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Trace {
+    pub(super) ring: LogicalRect,
+    pub(super) radius: f32,
+    hold: Duration,
+    began: Instant,
+}
+
 /// Each side's band of the ring, the edge its trace starts from, and when
 /// it runs: clockwise from the top-left corner, each side in its share of
-/// the hold.
-pub(super) fn trace_sides(ring: LogicalRect, radius: f32) -> [(LogicalRect, RevealEdge, Timing); 4] {
+/// the `hold`.
+pub(super) fn trace_sides(ring: LogicalRect, radius: f32, hold: Duration) -> [(LogicalRect, RevealEdge, Timing); 4] {
     let (width, height) = (ring.width(), ring.height());
     let perimeter = (2.0 * (width + height)).max(1.0);
-    let share = |length: f32| (HOLD.as_secs_f32() * 1000.0 * length / perimeter).round() as u64;
+    let share = |length: f32| (hold.as_secs_f32() * 1000.0 * length / perimeter).round() as u64;
     let band = radius + 4.0;
     let outer = |rect: LogicalRect| LogicalRect {
         left: rect.left.max(ring.left - 2.0),
@@ -104,45 +135,60 @@ impl Start {
     /// The merge the drag aims at, and its target's box on the page.
     pub(super) fn merge_target(&self) -> Option<(MergeCue, LogicalRect)> {
         let cue = self.arrange.drag.as_ref()?.merge_cue()?;
-        let bounds = self
-            .item_places()
-            .into_iter()
-            .find(|(index, _)| *index == cue.index)?
-            .1;
-        Some((cue, bounds))
+        Some((cue, self.spot_place(cue.spot)?))
     }
 
     /// Whether the merge target is a group, which takes the tile in.
     pub(super) fn merges_into_group(&self, cue: MergeCue) -> bool {
-        matches!(self.current_items().get(cue.index), Some(StartItem::Folder { .. }))
+        matches!(self.spot_item(cue.spot), Some(StartItem::Folder { .. }))
+    }
+
+    /// The hold under way whose ring traces itself: a merge's round its
+    /// target, or a pill's round the pill.
+    pub(super) fn trace(&self) -> Option<Trace> {
+        let dwell = self.arrange.drag.as_ref()?.dwell?;
+        let (ring, radius, hold) = match dwell.zone {
+            DwellZone::Merge(_) => {
+                let (_, bounds) = self.merge_target().filter(|(cue, _)| !cue.ready)?;
+                (ring_of(bounds), ring_radius(self.style), HOLD)
+            }
+            DwellZone::Pill { panel, tab } => {
+                let pill = self.strip_of(panel)?.pill(tab)?;
+                (pill_ring(pill), pill_ring_radius(self.style), DOT_DWELL)
+            }
+            DwellZone::Dot(_) | DwellZone::LeftEdge | DwellZone::RightEdge { .. } => return None,
+        };
+        Some(Trace {
+            ring,
+            radius,
+            hold,
+            began: dwell.started,
+        })
     }
 
     /// The trace's layers and the chip's, above the page.
     pub(super) fn cue_layers(&mut self, layers: &mut Vec<LayerSpec>) {
-        let Some((cue, bounds)) = self.merge_target() else {
-            self.motion.trace = None;
-            return;
-        };
-        let body = StartGeometry::of(self.size).body;
-        let chip_row = chip_rect(bounds, 0.0, body, self.size.width);
-        let row = LogicalRect {
-            left: 0.0,
-            right: self.size.width,
-            ..chip_row
-        };
-        layers.push(LayerSpec::painted(CUE_KEY, row, true));
-        let began = self.arrange.drag.as_ref().and_then(|drag| drag.hold_began());
-        let Some(began) = began.filter(|_| !cue.ready) else {
+        if let Some((_, bounds)) = self.merge_target() {
+            let body = StartGeometry::of(self.size).body;
+            let chip_row = chip_rect(bounds, 0.0, body, self.size.width);
+            let row = LogicalRect {
+                left: 0.0,
+                right: self.size.width,
+                ..chip_row
+            };
+            layers.push(LayerSpec::painted(CUE_KEY, row, true));
+        }
+        let Some(trace) = self.trace() else {
             self.motion.trace = None;
             return;
         };
         let set = match self.motion.trace {
-            Some((held, set)) if held == began => set,
+            Some((held, set)) if held == trace.began => set,
             Some((_, set)) => !set,
             None => false,
         };
-        self.motion.trace = Some((began, set));
-        let sides = trace_sides(ring_of(bounds), ring_radius(self.style));
+        self.motion.trace = Some((trace.began, set));
+        let sides = trace_sides(trace.ring, trace.radius, trace.hold);
         for (key, (band, from, timing)) in TRACE_KEYS[usize::from(set)].iter().zip(sides) {
             let spec = LayerSpec::painted(*key, band, false).with_motion(LayerMotion::Reveal { from, timing });
             layers.push(spec);
@@ -167,7 +213,7 @@ mod tests {
     #[test]
     fn the_trace_runs_clockwise_and_closes_as_the_hold_ends() {
         let ring = ring_of(rect(16.0, 144.0, 104.0, 232.0));
-        let sides = trace_sides(ring, 6.0);
+        let sides = trace_sides(ring, 6.0, Duration::from_millis(500));
         let edges: Vec<RevealEdge> = sides.iter().map(|(_, edge, _)| *edge).collect();
         assert_eq!(edges, [RevealEdge::Left, RevealEdge::Top, RevealEdge::Right, RevealEdge::Bottom]);
         let (_, _, last) = sides[3];

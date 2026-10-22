@@ -1,8 +1,8 @@
 //! A setup file's Start pages. Added, they go after the person's, a layout
 //! still showing its first tiles written first as it shows, and an app or
-//! path the person's Start already shows, on a page or in a group, is not
-//! pinned twice. In place of the person's, every record of a layout class
-//! (page, folder, tile, label) goes but a `config.ini`
+//! path the person's Start already shows, on a page, in a group or in any
+//! tab, is not pinned twice. In place of the person's, every record of a
+//! layout class (page, folder, tile, label, tab panel, tab) goes but a `config.ini`
 //! launcher's locked tile, which moves to the first free cell of the first
 //! page the file brings, and the Quickbar and the layout lock become the
 //! file's, each Quickbar entry naming what the import mapped it to or left

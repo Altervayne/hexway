@@ -67,6 +67,7 @@ impl Start {
             Target::Chip(index) if self.chip_off(index) => {
                 Some(vec![self.text(off_note(OffReason::TurnedOff)).to_owned()])
             }
+            Target::MoreTabs(_) => Some(vec![self.text(crate::ui::start::start_copy::MORE_TABS).to_owned()]),
             _ => None,
         }
     }

@@ -99,6 +99,11 @@ pub(super) const TILES_PICKED: PluralKey<0> = PluralKey::new("start.picks.count"
 pub(super) const MAKE_A_GROUP: TextKey = TextKey::new("start.picks.make_group");
 pub(super) const LABEL_DEFAULT: TextKey = TextKey::new("name.label_default");
 
+// Tab panels.
+pub(super) const EMPTY_TAB: TextKey = TextKey::new("start.panel.empty_tab");
+pub(super) const MORE_TABS: TextKey = TextKey::new("start.panel.more_tabs");
+pub(super) const TOO_SMALL_FOR: TemplateKey<1> = TemplateKey::new("start.panel.too_small_for", ["tab"]);
+
 // The ask before a run.
 /// The ask's title. {name}: what it runs, trimmed first when the title is long.
 pub(super) const ASK_TITLE: TemplateKey<1> = TemplateKey::new("trust.title", ["name"]);

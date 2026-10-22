@@ -1,7 +1,9 @@
-//! Start's freeform pages: where each tile sits on the 12 x 8 cell grid, by
-//! the top-left cell it is anchored at. A page whose records name no cell
-//! keeps the ordered flow, so a layout from before cells existed shows as it
-//! always did, and nothing is written until it is edited. On a page that
+//! Start's freeform grids: where each item sits on a grid of cells, by the
+//! top-left cell it is anchored at. A page is a 12 x 8 grid; a tab of a tab
+//! panel is a grid as wide as its panel and a row shorter, so every rule here
+//! takes the grid's size as data. A grid whose records name no cell keeps
+//! the ordered flow, so a layout from before cells existed shows as it
+//! always did, and nothing is written until it is edited. On a grid that
 //! names cells, each record takes its cell in order, a `config.ini`
 //! launcher's tile only after every other, so a returning launcher never
 //! takes the place of a tile the person put there; one that falls outside
@@ -14,84 +16,22 @@
 //! layout always lands the same way.
 
 // -- Crate Imports --
-use super::flow::{CellPlacement, GRID_COLUMNS, GRID_ROWS, flow_cells};
+use super::flow::{CellPlacement, flow_cells};
 use super::footprint::Footprint;
+
+pub use super::occupancy::{GridBounds, PAGE_GRID};
+pub(in crate::config::start) use super::occupancy::Occupancy;
 
 /// A tile's top-left cell: its column and its row, from 0.
 pub type Anchor = (u32, u32);
 
-/// A page item as its record places it: its footprint, the cell it names,
+/// A grid item as its record places it: its footprint, the cell it names,
 /// and whether it yields that cell to every other item (a launcher's tile).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Wanted {
     pub footprint: Footprint,
     pub cell: Option<Anchor>,
     pub yields: bool,
-}
-
-/// Which cells of the grid are taken.
-#[derive(Clone)]
-pub(in crate::config::start) struct Occupancy {
-    taken: [[bool; GRID_COLUMNS as usize]; GRID_ROWS as usize],
-}
-
-impl Occupancy {
-    pub(in crate::config::start) fn new() -> Occupancy {
-        Occupancy {
-            taken: [[false; GRID_COLUMNS as usize]; GRID_ROWS as usize],
-        }
-    }
-
-    /// Whether `placed` lies inside the grid on free cells.
-    fn fits(&self, placed: CellPlacement) -> bool {
-        inside(placed)
-            && (placed.row..placed.row + placed.rows).all(|row| {
-                (placed.column..placed.column + placed.columns)
-                    .all(|column| !self.taken[row as usize][column as usize])
-            })
-    }
-
-    pub(in crate::config::start) fn take(&mut self, placed: CellPlacement) {
-        if !inside(placed) {
-            return;
-        }
-        for row in placed.row..placed.row + placed.rows {
-            for column in placed.column..placed.column + placed.columns {
-                self.taken[row as usize][column as usize] = true;
-            }
-        }
-    }
-
-    /// The free anchor for a `columns` x `rows` footprint nearest `wanted`,
-    /// ties to the upper, then the left one.
-    fn nearest(&self, (columns, rows): (u32, u32), wanted: Anchor) -> Option<CellPlacement> {
-        let mut best: Option<(u64, CellPlacement)> = None;
-        for row in 0..=GRID_ROWS.saturating_sub(rows) {
-            for column in 0..=GRID_COLUMNS.saturating_sub(columns) {
-                let placed = at((column, row), (columns, rows));
-                if !self.fits(placed) {
-                    continue;
-                }
-                let across = u64::from(column.abs_diff(wanted.0));
-                let down = u64::from(row.abs_diff(wanted.1));
-                let distance = across * across + down * down;
-                if best.is_none_or(|(held, _)| distance < held) {
-                    best = Some((distance, placed));
-                }
-            }
-        }
-        best.map(|(_, placed)| placed)
-    }
-
-    /// The first free anchor for a footprint, row by row.
-    pub(in crate::config::start) fn first(&self, footprint: (u32, u32)) -> Option<CellPlacement> {
-        (0..=GRID_ROWS.saturating_sub(footprint.1))
-            .flat_map(|row| {
-                (0..=GRID_COLUMNS.saturating_sub(footprint.0)).map(move |column| (column, row))
-            })
-            .map(|anchor| at(anchor, footprint))
-            .find(|placed| self.fits(*placed))
-    }
 }
 
 /// A footprint at an anchor.
@@ -104,34 +44,28 @@ pub fn at((column, row): Anchor, (columns, rows): (u32, u32)) -> CellPlacement {
     }
 }
 
-/// Whether every cell of `placed` is on the grid.
-pub fn inside(placed: CellPlacement) -> bool {
-    placed.column.saturating_add(placed.columns) <= GRID_COLUMNS
-        && placed.row.saturating_add(placed.rows) <= GRID_ROWS
+/// Whether every cell of `placed` is on a page's grid.
+pub fn on_grid(placed: CellPlacement) -> bool {
+    PAGE_GRID.holds(placed)
 }
 
-/// `wanted` moved inward just enough for a footprint to fit on the grid.
-pub fn kept_inside(wanted: Anchor, (columns, rows): (u32, u32)) -> Anchor {
-    (
-        wanted.0.min(GRID_COLUMNS.saturating_sub(columns)),
-        wanted.1.min(GRID_ROWS.saturating_sub(rows)),
-    )
-}
-
-/// Where each of a page's items sits, in order, or `None` for one with no
-/// room on the page; and the items that moved off a cell they named
-/// (outside the grid, or taken), by their place in the list. A page naming
+/// Where each of a grid's items sits, in order, or `None` for one with no
+/// room on the grid; and the items that moved off a cell they named
+/// (outside the grid, or taken), by their place in the list. A grid naming
 /// no cell flows.
-pub fn resolve_page(entries: &[Wanted]) -> (Vec<Option<CellPlacement>>, Vec<usize>) {
+pub fn resolve_cells(bounds: GridBounds, entries: &[Wanted]) -> (Vec<Option<CellPlacement>>, Vec<usize>) {
+    if bounds.columns == 0 || bounds.rows == 0 {
+        return (vec![None; entries.len()], Vec::new());
+    }
     if entries.iter().all(|entry| entry.cell.is_none()) {
         let footprints: Vec<(u32, u32)> = entries.iter().map(|entry| entry.footprint.cells()).collect();
-        let cells = flow_cells(&footprints, GRID_COLUMNS)
+        let cells = flow_cells(&footprints, bounds.columns)
             .into_iter()
-            .map(|cell| inside(cell).then_some(cell))
+            .map(|cell| bounds.holds(cell).then_some(cell))
             .collect();
         return (cells, Vec::new());
     }
-    let mut occupancy = Occupancy::new();
+    let mut occupancy = Occupancy::new(bounds);
     let mut placed: Vec<Option<CellPlacement>> = vec![None; entries.len()];
     let mut moved = Vec::new();
     for yielding in [false, true] {
@@ -151,7 +85,7 @@ pub fn resolve_page(entries: &[Wanted]) -> (Vec<Option<CellPlacement>>, Vec<usiz
     moved.sort_unstable();
     for index in moved.iter().copied() {
         let entry = entries[index];
-        let wanted = kept_inside(entry.cell.unwrap_or((0, 0)), entry.footprint.cells());
+        let wanted = bounds.kept_inside(entry.cell.unwrap_or((0, 0)), entry.footprint.cells());
         if let Some(found) = occupancy.nearest(entry.footprint.cells(), wanted) {
             occupancy.take(found);
             placed[index] = Some(found);
@@ -169,8 +103,8 @@ pub fn resolve_page(entries: &[Wanted]) -> (Vec<Option<CellPlacement>>, Vec<usiz
 }
 
 /// The first free place for a footprint among `placed`, row by row.
-pub fn first_free(placed: &[CellPlacement], footprint: (u32, u32)) -> Option<Anchor> {
-    let mut occupancy = Occupancy::new();
+pub fn first_free(bounds: GridBounds, placed: &[CellPlacement], footprint: (u32, u32)) -> Option<Anchor> {
+    let mut occupancy = Occupancy::new(bounds);
     placed.iter().for_each(|cell| occupancy.take(*cell));
     occupancy
         .first(footprint)
@@ -179,8 +113,13 @@ pub fn first_free(placed: &[CellPlacement], footprint: (u32, u32)) -> Option<Anc
 
 /// The free anchor nearest `wanted` for a footprint among `placed`, ties to
 /// the upper, then the left one.
-pub fn nearest_free(placed: &[CellPlacement], footprint: (u32, u32), wanted: Anchor) -> Option<Anchor> {
-    let mut occupancy = Occupancy::new();
+pub fn nearest_free(
+    bounds: GridBounds,
+    placed: &[CellPlacement],
+    footprint: (u32, u32),
+    wanted: Anchor,
+) -> Option<Anchor> {
+    let mut occupancy = Occupancy::new(bounds);
     placed.iter().for_each(|cell| occupancy.take(*cell));
     occupancy
         .nearest(footprint, wanted)
@@ -191,8 +130,12 @@ pub fn nearest_free(placed: &[CellPlacement], footprint: (u32, u32), wanted: Anc
 /// the nearest free place from its own anchor, the largest first, then in
 /// reading order; the rest stay. `None` when `dropped` leaves the grid or a
 /// covered one has nowhere to go.
-pub fn push_aside(others: &[CellPlacement], dropped: CellPlacement) -> Option<Vec<CellPlacement>> {
-    let mut occupancy = around(others, dropped)?;
+pub fn push_aside(
+    bounds: GridBounds,
+    others: &[CellPlacement],
+    dropped: CellPlacement,
+) -> Option<Vec<CellPlacement>> {
+    let mut occupancy = around(bounds, others, dropped)?;
     let mut covered: Vec<usize> = (0..others.len())
         .filter(|index| overlap(others[*index], dropped))
         .collect();
@@ -219,21 +162,23 @@ pub fn push_aside(others: &[CellPlacement], dropped: CellPlacement) -> Option<Ve
 /// the step from `dropped` to `vacated`, a swap into the place it left.
 /// `None` when neither leaves every tile on free cells.
 pub fn make_room(
+    bounds: GridBounds,
     others: &[CellPlacement],
     dropped: CellPlacement,
     vacated: Option<CellPlacement>,
 ) -> Option<Vec<CellPlacement>> {
-    push_aside(others, dropped).or_else(|| swap_into(others, dropped, vacated?))
+    push_aside(bounds, others, dropped).or_else(|| swap_into(bounds, others, dropped, vacated?))
 }
 
 /// The tiles `dropped` covers, each shifted by the step from `dropped` to
 /// `vacated`, when every one lands inside the grid on free cells.
 fn swap_into(
+    bounds: GridBounds,
     others: &[CellPlacement],
     dropped: CellPlacement,
     vacated: CellPlacement,
 ) -> Option<Vec<CellPlacement>> {
-    let mut occupancy = around(others, dropped)?;
+    let mut occupancy = around(bounds, others, dropped)?;
     let shift = |value: u32, from: u32, to: u32| {
         u32::try_from(i64::from(value) + i64::from(to) - i64::from(from)).ok()
     };
@@ -258,11 +203,11 @@ fn swap_into(
 
 /// The cells `dropped` takes and those of the `others` it does not cover;
 /// `None` when `dropped` leaves the grid.
-fn around(others: &[CellPlacement], dropped: CellPlacement) -> Option<Occupancy> {
-    if !inside(dropped) {
+fn around(bounds: GridBounds, others: &[CellPlacement], dropped: CellPlacement) -> Option<Occupancy> {
+    if !bounds.holds(dropped) {
         return None;
     }
-    let mut occupancy = Occupancy::new();
+    let mut occupancy = Occupancy::new(bounds);
     occupancy.take(dropped);
     for cell in others.iter().filter(|cell| !overlap(**cell, dropped)) {
         occupancy.take(*cell);
@@ -284,11 +229,55 @@ pub fn overlap(first: CellPlacement, second: CellPlacement) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        Anchor, Wanted, at, first_free, inside, make_room, overlap, push_aside, resolve_page,
-    };
+    use super::{Anchor, GridBounds, PAGE_GRID, Wanted, at, overlap, resolve_cells};
     use crate::config::start::flow::{CellPlacement, flow_cells};
     use crate::config::start::size::TileSize;
+
+    fn resolve_page(entries: &[Wanted]) -> (Vec<Option<CellPlacement>>, Vec<usize>) {
+        resolve_cells(PAGE_GRID, entries)
+    }
+
+    fn inside(placed: CellPlacement) -> bool {
+        PAGE_GRID.holds(placed)
+    }
+
+    fn push_aside(others: &[CellPlacement], dropped: CellPlacement) -> Option<Vec<CellPlacement>> {
+        super::push_aside(PAGE_GRID, others, dropped)
+    }
+
+    fn make_room(
+        others: &[CellPlacement],
+        dropped: CellPlacement,
+        vacated: Option<CellPlacement>,
+    ) -> Option<Vec<CellPlacement>> {
+        super::make_room(PAGE_GRID, others, dropped, vacated)
+    }
+
+    fn first_free(placed: &[CellPlacement], footprint: (u32, u32)) -> Option<Anchor> {
+        super::first_free(PAGE_GRID, placed, footprint)
+    }
+
+    #[test]
+    fn a_smaller_grid_holds_only_its_own_cells_and_never_spins() {
+        let tab = GridBounds { columns: 6, rows: 3 };
+        let entries = [
+            wanted(TileSize::Large, Some((0, 0))),
+            wanted(TileSize::Medium, Some((4, 0))),
+            wanted(TileSize::Medium, None),
+        ];
+        let (cells, _) = resolve_cells(tab, &entries);
+        assert_eq!(cells[0], None, "4 rows do not fit 3");
+        assert_eq!(cells[1].map(|cell| (cell.column, cell.row)), Some((4, 0)));
+        assert_eq!(cells[2].map(|cell| (cell.column, cell.row)), Some((0, 0)));
+        assert!(cells.iter().flatten().all(|cell| tab.holds(*cell)));
+        let flowing = [wanted(TileSize::Wide, None), wanted(TileSize::Wide, None)];
+        let (flowed, _) = resolve_cells(tab, &flowing);
+        assert_eq!(flowed[1], None, "the second wide tile wraps below the third row");
+        let empty = GridBounds { columns: 0, rows: 0 };
+        assert_eq!(resolve_cells(empty, &flowing).0, vec![None, None]);
+        assert_eq!(super::first_free(tab, &[], (12, 1)), None);
+        assert_eq!(tab.kept_inside((9, 9), (2, 2)), (4, 1));
+    }
 
     const SIZES: [TileSize; 4] = [
         TileSize::Small,

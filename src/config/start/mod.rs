@@ -1,5 +1,6 @@
-//! Start's records in `settings.ini`: pages, folders, tiles, quick commands,
-//! routines and their steps, and hidden apps, each an id-keyed record on the
+//! Start's records in `settings.ini`: pages, folders, tiles, labels, tab
+//! panels and their tabs, quick commands, routines and their steps, and
+//! hidden apps, each an id-keyed record on the
 //! shipped line model. Reading checks every record and reports what it cannot
 //! use; nothing here writes, and nothing is ever renumbered or repaired on
 //! load. The effective layout (`layout`) adds what has no record: the
@@ -23,12 +24,17 @@ mod grid;
 mod grid_pages;
 mod hotkey;
 mod icon;
+mod item_parent;
 mod label;
 mod layout;
 mod layout_records;
 mod layout_slots;
 mod layout_walk;
 mod names;
+mod occupancy;
+mod orphans;
+mod panel;
+mod panel_slots;
 mod placement;
 mod problem;
 mod quickbar_path;
@@ -57,9 +63,8 @@ use super::ini::IniDocument;
 use super::record_span::RecordHealth;
 use command::{check_hidden_app, read_command};
 use label::{LabelRecord, read_label};
-use layout_records::{
-    FolderRecord, PageRecord, TileParent, TileRecord, read_folder, read_page, read_tile,
-};
+use panel::{ContainerRecord, TabRecord, read_container, read_tab};
+use layout_records::{FolderRecord, PageRecord, TileRecord, read_folder, read_page, read_tile};
 use names::{StartClass, parse_record_name, start_class_of};
 use routine::{StepRecord, read_routine, read_step};
 use routine_settle::settle_routines;
@@ -69,7 +74,7 @@ pub(in crate::config) use app_icon::app_icon_operations;
 pub use appearance::{IconMode, IconShape, TileAppearance, TileIcon};
 pub(in crate::config) use appearance::{fraction_text, icon_text, parse_focus, parse_icon, parse_percent};
 pub use arrange::{
-    ArrangeRefusal, EditLabel, EditSaid, ItemAddress, LayoutEdit, PageAddress, arrange,
+    ArrangeRefusal, EditLabel, EditSaid, ItemAddress, LayoutEdit, PageAddress, TabAddress, TabSpot, arrange,
 };
 pub(in crate::config) use arrange::{launcher_tile_operations, materialize_layout};
 pub use default_name::{DefaultName, ItemName};
@@ -87,9 +92,10 @@ pub(in crate::config) use self::{
 };
 pub use command::{CommandLine, CommandRecord};
 pub use flow::{CellPlacement, GRID_COLUMNS, GRID_ROWS, flow_cells};
-pub use footprint::{Footprint, FootprintBounds, GROUP_FOOTPRINTS, LABEL_FOOTPRINTS};
+pub use footprint::{Footprint, FootprintBounds, GROUP_FOOTPRINTS, LABEL_FOOTPRINTS, PANEL_FOOTPRINTS};
+pub use panel::{StartPanel, StartTab, TAB_NAME_CAP, normalize_tab_name, tab_grid};
 pub use label::{LABEL_TEXT_CAP, LabelAlign, StartLabel, normalize_label_text};
-pub use grid::{Anchor, at as cell_at, first_free, inside as on_grid, kept_inside, make_room};
+pub use grid::{Anchor, GridBounds, PAGE_GRID, at as cell_at, first_free, make_room, on_grid};
 pub use hotkey::{ChordConcern, HotkeyChord, HotkeyKey, HotkeySetting};
 pub use layout::{
     LayoutNotice, StartItem, StartLayout, StartPage, StartTile, launcher_named, resolve_start_layout,
@@ -128,6 +134,8 @@ pub struct StartRecords {
     folders: Vec<FolderRecord>,
     tiles: Vec<TileRecord>,
     labels: Vec<LabelRecord>,
+    containers: Vec<ContainerRecord>,
+    tabs: Vec<TabRecord>,
     commands: Vec<CommandRecord>,
     routines: Vec<RoutineRecord>,
     /// The person's icons for apps, the first for each app.
@@ -221,6 +229,8 @@ pub(in crate::config) fn read_start_records(
                 .extend(read_folder(section, &name, &mut sink)),
             StartClass::Tile => records.tiles.extend(read_tile(section, &name, &mut sink)),
             StartClass::Label => records.labels.extend(read_label(section, &name, &mut sink)),
+            StartClass::Container => records.containers.extend(read_container(section, &name, &mut sink)),
+            StartClass::Tab => records.tabs.extend(read_tab(section, &name, &mut sink)),
             StartClass::Command => records
                 .commands
                 .extend(read_command(section, &name, &mut sink)),
@@ -234,13 +244,14 @@ pub(in crate::config) fn read_start_records(
 
     records.app_icons = app_icon::read_app_icons(document, &mut sink);
     settle_routines(&mut records, steps, broken_steps, &mut sink);
-    report_orphans(&records, &mut sink);
+    orphans::report_orphans(&records, &mut sink);
     cell_report::report_cell_clashes(&records, &mut sink);
     records
 }
 
 /// Whether `name` is a record of a layout class (a page, a folder, a tile, a
-/// label): what Start's Reset removes, and an import replacing the pages.
+/// label, a tab panel or a tab): what Start's Reset removes, and an import
+/// replacing the pages.
 pub(in crate::config) fn is_layout_record(name: &str) -> bool {
     start_class_of(name).is_some_and(StartClass::is_layout)
 }
@@ -253,48 +264,4 @@ pub(in crate::config) fn step_routine(name: &str) -> Option<String> {
     let rest = name.split_once('.')?.1;
     let routine = rest.split('.').next()?;
     names::is_id(routine).then(|| routine.to_ascii_lowercase())
-}
-
-/// Report, once per parent, the folders, labels and tiles whose page or
-/// folder is missing or not used.
-fn report_orphans(records: &StartRecords, sink: &mut StartRecordSink<'_>) {
-    let page_exists = |id: &str| records.pages.iter().any(|page| page.id == id);
-    let folder_shown = |id: &str| {
-        records
-            .folders
-            .iter()
-            .any(|folder| folder.id == id && page_exists(&folder.page))
-    };
-    let mut orphans: Vec<(String, usize, usize)> = Vec::new();
-    let mut note = |parent: String, line_number: usize| match orphans
-        .iter_mut()
-        .find(|(name, _, _)| *name == parent)
-    {
-        Some((_, count, _)) => *count += 1,
-        None => orphans.push((parent, 1, line_number)),
-    };
-    for (page, line_number) in records
-        .folders
-        .iter()
-        .map(|folder| (&folder.page, folder.line_number))
-        .chain(records.labels.iter().map(|label| (&label.page, label.line_number)))
-    {
-        if !page_exists(page) {
-            note(format!("page.{page}"), line_number);
-        }
-    }
-    for tile in &records.tiles {
-        match &tile.parent {
-            TileParent::Page(page) if !page_exists(page) => {
-                note(format!("page.{page}"), tile.line_number);
-            }
-            TileParent::Folder(folder) if !folder_shown(folder) => {
-                note(format!("folder.{folder}"), tile.line_number);
-            }
-            _ => {}
-        }
-    }
-    for (parent, count, line_number) in orphans {
-        sink.problem_at(line_number, &parent, StartProblem::OrphansOf { count });
-    }
 }

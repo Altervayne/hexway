@@ -46,11 +46,13 @@ mod open;
 mod picker;
 mod pointer;
 mod pointer_drag;
+mod pointer_drop;
 mod power_menu;
 mod preview;
 mod run_dialog;
 mod start_copy;
 mod start_menu_copy;
+mod tab_panel;
 mod target;
 mod tile_badges;
 mod tile_face;
@@ -162,6 +164,8 @@ pub struct Start {
     answer_sources: Option<AnswerSources>,
     /// The badges of the apps whose tiles show running.
     tile_badges: tile_badges::TileBadges,
+    /// The tab each panel shows, and the strips as last drawn.
+    panels: tab_panel::Panels,
 }
 
 impl Start {
@@ -203,37 +207,8 @@ impl Start {
             picker: picker::PickerState::default(),
             answer_sources: None,
             tile_badges: tile_badges::TileBadges::default(),
+            panels: tab_panel::Panels::default(),
         }
-    }
-
-    /// The paths of the path tiles, to probe.
-    pub fn tile_paths(&self) -> Vec<String> {
-        tiles::paths_of(&self.layout)
-    }
-
-    /// Mark path tiles whose target was found missing.
-    pub fn set_statuses(&mut self, statuses: Vec<(String, TileStatus)>) -> bool {
-        let changed = statuses != self.statuses;
-        self.statuses = statuses;
-        if changed {
-            self.motion.page_changed_in_place();
-        }
-        changed
-    }
-
-    /// The installed apps, after an enumeration.
-    pub fn set_apps(&mut self, apps: AppList) -> bool {
-        let changed = apps != self.apps;
-        self.apps = apps;
-        if !changed {
-            return false;
-        }
-        apps::name_app_tiles(&mut self.layout, &self.apps);
-        self.motion.page_changed_in_place();
-        if self.in_results() {
-            self.refilter();
-        }
-        true
     }
 
     /// Start is closing: input is ignored until it hides.

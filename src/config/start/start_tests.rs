@@ -36,6 +36,7 @@ fn labels(layout: &StartLayout, page: usize) -> Vec<String> {
             StartItem::Tile(tile) => tile.test_name(),
             StartItem::Folder { name, .. } => format!("[{}]", test_folder_name(name)),
             StartItem::Label(label) => format!("label {}", label.text),
+            StartItem::Panel(panel) => format!("panel {}", panel.record),
         })
         .collect()
 }
@@ -141,7 +142,7 @@ fn bad_names_bad_parents_and_unknown_targets_are_reported_and_kept() {
         "{joined}"
     );
     assert!(
-        joined.contains("folder.f: is inside folder.g; folders sit on pages only"),
+        joined.contains("folder.f: is inside folder.g; folders sit on pages and in tabs only"),
         "{joined}"
     );
     assert!(

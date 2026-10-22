@@ -1,10 +1,11 @@
 //! Footprints any width by any height, for the items that are not tiles: a
-//! group and a label take `size = <token>` or `size = <columns>x<rows>`. A
+//! group, a label and a tab panel take `size = <token>` or
+//! `size = <columns>x<rows>`. A
 //! token reads as its locked footprint (a group's `small` as medium, as it
 //! always has); a pair is clamped to its class's bounds as it is read, said
 //! once, and never written back, so an edit elsewhere leaves the line as it
 //! is. A group writes a token whenever one has its footprint, so an older
-//! build reads it exactly; a label always writes the pair.
+//! build reads it exactly; a label and a tab panel always write the pair.
 
 // -- Crate Imports --
 use super::problem::StartRecordSink;
@@ -93,6 +94,16 @@ pub const LABEL_FOOTPRINTS: FootprintBounds = FootprintBounds {
     maximum: Footprint::new(12, 8),
     default: Footprint::new(4, 1),
     small: Footprint::new(1, 1),
+    tokens: false,
+};
+
+/// A tab panel: its tab strip and at least two rows of tiles, four cells
+/// wide at the least, six by four by default.
+pub const PANEL_FOOTPRINTS: FootprintBounds = FootprintBounds {
+    minimum: Footprint::new(4, 3),
+    maximum: Footprint::new(12, 8),
+    default: Footprint::new(6, 4),
+    small: Footprint::new(4, 3),
     tokens: false,
 };
 

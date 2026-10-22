@@ -77,7 +77,7 @@ impl Start {
                 StartItem::Tile(tile) => {
                     self.draw_icon(context, palette, tile_glyph(tile), icon, 1.0, tile_icon(tile).as_ref())?;
                 }
-                StartItem::Folder { .. } | StartItem::Label(_) => {
+                StartItem::Folder { .. } | StartItem::Label(_) | StartItem::Panel(_) => {
                     self.draw_icon(context, palette, TileGlyph::Letter('#'), icon, 1.0, None)?;
                 }
             }
@@ -159,12 +159,15 @@ impl Start {
         let Some(tile) = self.motion.reflow.get(slot) else {
             return Ok(());
         };
-        let Some(item) = self.current_items().get(tile.item) else {
+        let Some(item) = self.spot_item(tile.item) else {
             return Ok(());
         };
-        self.draw_item(context, palette, item, tile.to, Target::Tile(tile.item))?;
+        self.draw_item(context, palette, item, tile.to, tile.item.target())?;
         if self.arrange.editing && self.arrange.drag.is_none() {
-            self.draw_edit_marks(context, palette, item, tile.to, tile.item)?;
+            match tile.item.inner {
+                Some(_) => self.draw_inner_marks(context, palette, item, tile.to)?,
+                None => self.draw_edit_marks(context, palette, item, tile.to, tile.item.index)?,
+            }
         }
         Ok(())
     }

@@ -1,16 +1,51 @@
 //! What the application hands Start: the content it shows at each open (the
 //! layout, the actions results offer, the quick commands and routines, the
-//! band, the account), where it opens, and what the probes found of path
-//! tiles.
+//! band, the account), where it opens, what the probes found of path tiles,
+//! and the installed apps as each enumeration lists them.
 
 // -- Crate Imports --
 use super::answers::AnswerSources;
+use super::apps::{AppList, name_app_tiles};
 use super::commands::CommandContent;
 use super::icons::IconOf;
+use super::tiles::paths_of;
+use super::Start;
 use crate::config::{BarStyle, DockEdge, StartLayout, TileTarget};
 use crate::locale::Catalog;
 use crate::render::LogicalSize;
 use crate::ui::widget::QuickAction;
+
+impl Start {
+    /// The paths of the path tiles, to probe.
+    pub fn tile_paths(&self) -> Vec<String> {
+        paths_of(&self.layout)
+    }
+
+    /// Mark path tiles whose target was found missing.
+    pub fn set_statuses(&mut self, statuses: Vec<(String, TileStatus)>) -> bool {
+        let changed = statuses != self.statuses;
+        self.statuses = statuses;
+        if changed {
+            self.motion.page_changed_in_place();
+        }
+        changed
+    }
+
+    /// The installed apps, after an enumeration.
+    pub fn set_apps(&mut self, apps: AppList) -> bool {
+        let changed = apps != self.apps;
+        self.apps = apps;
+        if !changed {
+            return false;
+        }
+        name_app_tiles(&mut self.layout, &self.apps);
+        self.motion.page_changed_in_place();
+        if self.in_results() {
+            self.refilter();
+        }
+        true
+    }
+}
 
 // ###########
 // # Context #

@@ -179,17 +179,26 @@ impl Start {
         self.tile_badges.calm || self.motion.scale == MotionScale::Off
     }
 
-    /// The tiles in view: the current page's drawn tiles, and the open
-    /// folder's.
+    /// The tiles in view: the current page's drawn tiles, the tiles of the
+    /// tab each panel shows, and the open folder's.
     fn tiles_in_view(&self) -> Vec<&StartTile> {
         let folder = match self.open_folder_item() {
             Some(StartItem::Folder { tiles, .. }) => tiles.as_slice(),
             _ => &[],
         };
         let items = self.current_items();
-        let page = self.drawn_tiles().into_iter().filter_map(|index| match items.get(index) {
-            Some(StartItem::Tile(tile)) => Some(tile),
-            _ => None,
+        let page = self.drawn_tiles().into_iter().flat_map(|index| match items.get(index) {
+            Some(StartItem::Tile(tile)) => vec![tile],
+            Some(StartItem::Panel(_)) => self
+                .inner_items(index)
+                .0
+                .iter()
+                .filter_map(|item| match item {
+                    StartItem::Tile(tile) => Some(tile),
+                    _ => None,
+                })
+                .collect(),
+            _ => Vec::new(),
         });
         page.chain(folder).collect()
     }

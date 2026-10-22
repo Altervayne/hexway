@@ -8,7 +8,7 @@
 //! click elsewhere when the keyboard opened the field.
 
 // -- Crate Imports --
-use crate::config::{ALIAS_CAP, LABEL_TEXT_CAP, normalize_alias};
+use crate::config::{ALIAS_CAP, LABEL_TEXT_CAP, TAB_NAME_CAP, normalize_alias};
 use crate::render::LogicalRect;
 use crate::ui::controls::{first_line, pasted_line};
 use crate::ui::start::edit::{NameField, NameSubject};
@@ -60,11 +60,13 @@ impl Start {
         account_name_change(&field.original, field.text.text()).map(StartAction::AccountName)
     }
 
-    /// Type `text` into the open name field: the account's and a label's
-    /// stop at their caps. Reports whether the text changed.
+    /// Type `text` into the open name field: the account's, a label's and a
+    /// tab's stop at their caps. Reports whether the text changed.
     pub(in crate::ui::start) fn type_into_name(&mut self, text: &str) -> bool {
+        let naming_tab = matches!(&self.arrange.name, Some(field) if matches!(field.subject, NameSubject::Tab(_)));
         let cap = match self.editing_account_name() {
             true => Some(ALIAS_CAP),
+            false if naming_tab => Some(TAB_NAME_CAP),
             false => self.naming_label().then_some(LABEL_TEXT_CAP),
         };
         let Some(field) = self.arrange.name.as_mut() else {

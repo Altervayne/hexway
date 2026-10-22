@@ -1742,6 +1742,9 @@ spilled[other] = {count} tiles had no room on their page; they show on page {pag
 # {count}: how many tiles settings.ini placed on a cell another tile holds, or off the grid.
 moved[one] = {count} tile could not take the place settings.ini gives it; it moved to the nearest free one.
 moved[other] = {count} tiles could not take the place settings.ini gives them; they moved to the nearest free ones.
+# {count}: how many items settings.ini places in a tab with no room for them.
+evicted[one] = {count} item had no room in its tab; it shows on the page.
+evicted[other] = {count} items had no room in their tabs; they show on the page.
 
 [start.history]
 # What the footer says after Undo. {step}: the step, as start.edit names it.
@@ -3897,6 +3900,15 @@ align_left = Align left
 centre = Centre
 align_right = Align right
 remove_label = Remove label
+# The "+ Add" tile's and the grid's row that makes a tab panel.
+new_tab_panel = New tab panel
+# A tab's and a tab panel's rows.
+new_tab = New tab
+rename_tab = Rename tab
+move_left = Move left
+move_right = Move right
+remove_tab = Remove tab
+remove_tab_panel = Remove tab panel
 
 [start.tile]
 # A medium tile's line for an action a policy turns off: it has room for few words.
@@ -3946,3 +3958,47 @@ custom = Custom...
 custom_named = Custom: {name}
 # Its button that opens that quick command.
 change = Change
+
+[name]
+# A tab with no name of its own. {number}: its place among its panel's tabs,
+# from 1.
+unnamed_tab = Tab {number}
+
+[start.edit]
+add_panel = add a tab panel
+remove_panel = remove a tab panel
+add_tab = add a tab
+# {name}: the tab's name before.
+rename_tab = rename tab {name}
+# {name}: the tab's name.
+move_tab = move tab {name}
+# {name}: the tab's name.
+remove_tab = remove tab {name}
+
+[start.said]
+# A tab taken apart. {name}: the tab's name; {count}: how many items went back
+# on the page; {page}: the page's number.
+removed_tab[=0] = Removed tab {name} on page {page}.
+removed_tab[one] = Removed tab {name}; its item is on page {page}.
+removed_tab[other] = Removed tab {name}; its {count} items are on page {page}.
+# A tab panel taken apart, its items on one page. {count}: how many; {page}:
+# the page's number.
+removed_panel[=0] = Removed the tab panel on page {page}.
+removed_panel[one] = Removed the tab panel; its item is on page {page}.
+removed_panel[other] = Removed the tab panel; its {count} items are on page {page}.
+# The same, its items on more than one page. {count}: how many; {pages}: the
+# pages' numbers, as a list.
+removed_panel_pages[one] = Removed the tab panel; its {count} item is on pages {pages}.
+removed_panel_pages[other] = Removed the tab panel; its {count} items are on pages {pages}.
+
+[start.refusal]
+too_small = A tab panel cannot be smaller than what its tabs hold; nothing changed.
+
+[start.panel]
+# A tab that holds nothing.
+empty_tab = Empty tab. Drag tiles here while editing Start.
+# The tip of the button that lists the tabs a strip has no room for.
+more_tabs = More tabs
+# Under a tab panel's size readout, while it is dragged smaller than a tab's
+# items allow. {tab}: the tab's name.
+too_small_for = Too small for the {tab} tab

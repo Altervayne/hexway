@@ -5,6 +5,7 @@
 // -- Crate Imports --
 use super::Phrase;
 use super::action_names::builtin_name;
+use super::panel_words::{panel_label, panel_sentence, tab_name};
 use crate::config::{DefaultName, EditLabel, EditSaid, Footprint, ItemName, TileSize};
 use crate::locale::{Catalog, PluralKey, TemplateKey, TextKey};
 
@@ -96,6 +97,7 @@ pub fn default_name(name: &DefaultName, catalog: &Catalog) -> String {
         DefaultName::UnnamedFolder => UNNAMED_FOLDER,
         DefaultName::Unavailable => UNAVAILABLE,
         DefaultName::Divider => DIVIDER,
+        DefaultName::UnnamedTab(number) => return tab_name(*number, catalog),
     };
     catalog.text(key).to_owned()
 }
@@ -190,6 +192,12 @@ pub fn edit_label(label: &EditLabel, catalog: &Catalog) -> String {
         EditLabel::RemoveChip(chip) => catalog.fill(REMOVE_CHIP, [&name(chip)]),
         EditLabel::ChangeNameShown => catalog.text(CHANGE_NAME_SHOWN).to_owned(),
         EditLabel::ChangePictureShown => catalog.text(CHANGE_PICTURE_SHOWN).to_owned(),
+        EditLabel::AddPanel
+        | EditLabel::RemovePanel
+        | EditLabel::AddTab
+        | EditLabel::RenameTab(_)
+        | EditLabel::MoveTab(_)
+        | EditLabel::RemoveTab(_) => panel_label(label, catalog),
     }
 }
 
@@ -233,6 +241,7 @@ fn edit_sentence(said: &EditSaid, catalog: &Catalog) -> String {
         EditSaid::PictureChanged => catalog.text(PICTURE_CHANGED).to_owned(),
         EditSaid::BackToWindowsName => catalog.text(BACK_TO_NAME).to_owned(),
         EditSaid::BackToWindowsPicture => catalog.text(BACK_TO_PICTURE).to_owned(),
+        EditSaid::RemovedTab { .. } | EditSaid::RemovedPanel { .. } => panel_sentence(said, catalog),
     }
 }
 

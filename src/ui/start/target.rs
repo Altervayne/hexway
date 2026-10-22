@@ -2,11 +2,27 @@
 //! pointer hits and the keyboard moves between, by what it is and, for a
 //! repeated one, its index.
 
+// -- Crate Imports --
+use super::drag::Spot;
+
 /// What can be hovered, pressed or focused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Target {
-    /// A tile, a group, or in edit mode a label, by its index on the page.
+    /// A tile, a group, a tab panel (its strip's empty end and its well), or
+    /// in edit mode a label, by its index on the page.
     Tile(usize),
+    /// A tab panel's parts, by the panel's index on the page: a tab's pill
+    /// by the tab's place, "More tabs", "+", and in edit mode its grip.
+    Pill(usize, usize),
+    MoreTabs(usize),
+    AddTab(usize),
+    Grip(usize),
+    /// An item of the tab a panel shows, by the panel's index and the
+    /// item's place in the tab; and in edit mode its remove button and its
+    /// size handle.
+    Inner(usize, usize),
+    InnerRemove(usize, usize),
+    InnerHandle(usize, usize),
     /// A label out of edit mode: no hover, no press, no focus; only its menu.
     Label(usize),
     Chip(usize),
@@ -76,4 +92,28 @@ pub(super) enum Target {
     AskCancel,
     /// A control of the image picker.
     Picker(super::picker::PickerHit),
+}
+
+impl Target {
+    /// The item a tile's or a tab item's target names.
+    pub(super) fn spot(self) -> Option<Spot> {
+        match self {
+            Target::Tile(index) => Some(Spot::page(index)),
+            Target::Inner(index, inner) => Some(Spot {
+                index,
+                inner: Some(inner),
+            }),
+            _ => None,
+        }
+    }
+}
+
+impl Spot {
+    /// The target of the item it names.
+    pub(super) fn target(self) -> Target {
+        match self.inner {
+            Some(inner) => Target::Inner(self.index, inner),
+            None => Target::Tile(self.index),
+        }
+    }
 }

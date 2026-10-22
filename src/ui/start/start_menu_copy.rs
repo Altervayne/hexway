@@ -46,6 +46,13 @@ pub(super) const ALIGN_LEFT: TextKey = TextKey::new("start.menu.align_left");
 pub(super) const CENTRE: TextKey = TextKey::new("start.menu.centre");
 pub(super) const ALIGN_RIGHT: TextKey = TextKey::new("start.menu.align_right");
 pub(super) const REMOVE_LABEL: TextKey = TextKey::new("start.menu.remove_label");
+pub(super) const NEW_TAB_PANEL: TextKey = TextKey::new("start.menu.new_tab_panel");
+pub(super) const NEW_TAB: TextKey = TextKey::new("start.menu.new_tab");
+pub(super) const RENAME_TAB: TextKey = TextKey::new("start.menu.rename_tab");
+pub(super) const MOVE_LEFT: TextKey = TextKey::new("start.menu.move_left");
+pub(super) const MOVE_RIGHT: TextKey = TextKey::new("start.menu.move_right");
+pub(super) const REMOVE_TAB: TextKey = TextKey::new("start.menu.remove_tab");
+pub(super) const REMOVE_TAB_PANEL: TextKey = TextKey::new("start.menu.remove_tab_panel");
 
 // Confirms: their verbs and questions.
 pub(super) const VERB_UNPIN: TextKey = TextKey::new("start.confirm.unpin_verb");

@@ -61,6 +61,7 @@ mod tests {
         ItemAddress {
             page: 0,
             index,
+            tab: None,
             folder_index: None,
             record: Some(record.to_owned()),
         }

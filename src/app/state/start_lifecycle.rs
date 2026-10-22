@@ -100,6 +100,7 @@ impl AppState {
         self.reconcile_windows();
 
         let content = self.start_content();
+        let open_tabs = self.screens.state.open_tabs.entries.clone();
         let instance = &mut self.start;
         if !instance.visible || instance.closing {
             instance.start.prepare_open(
@@ -110,6 +111,7 @@ impl AppState {
                     flush_edge,
                 },
             );
+            instance.start.set_open_tabs(open_tabs);
             if windows_view {
                 instance.start.show_windows_view();
             }

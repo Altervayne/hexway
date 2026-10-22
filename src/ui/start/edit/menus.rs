@@ -1,13 +1,15 @@
-//! Context menus: a tile's, a tile in a folder's, the grid's, an app's (an
-//! All apps row or an app in the results), and the toolbar's "...". A menu
-//! opens at the pointer (or on the item, from the keyboard), kept inside
-//! Start; its rows run at once, except a destructive one, which expands into
-//! the inline confirm and runs only once that arms. The rows are
-//! each item's own (`tile_menus`, `app_menus`).
+//! Context menus: a tile's, a tile in a folder's, a tab's, a tab panel's and
+//! its "More tabs", the grid's, an app's (an All apps row or an app in the
+//! results), and the toolbar's "...". A menu opens at the pointer (or on the
+//! item, from the keyboard), kept inside Start; its rows run at once, except
+//! a destructive one, which expands into the inline confirm and runs only
+//! once that arms. The rows are each item's own (`tile_menus`, `app_menus`,
+//! `panel_menus`).
 
 // -- Crate Imports --
 use super::super::confirm::{Confirm, ConfirmAction, ConfirmPlace};
 use super::super::start_menu_copy::{DONE_EDITING, EDIT_START};
+use super::super::drag::Spot;
 use super::super::{Start, StartAction, StartOutcome, StartRun, Target};
 use super::NameSubject;
 use crate::config::LayoutEdit;
@@ -29,9 +31,10 @@ pub(in crate::ui::start) enum MenuAction {
     },
     Rename(NameSubject),
     Run(StartRun),
-    /// The image picker for a tile: on the page, or in the open folder.
+    /// The image picker for a tile: on the page or in a tab, or in the
+    /// group there.
     Picture {
-        index: usize,
+        spot: Spot,
         folder_index: Option<usize>,
     },
     EnterEdit,
@@ -148,6 +151,7 @@ impl Start {
         }
         self.confirm = None;
         self.power_menu_open = false;
+        self.panels.more_open = None;
         self.arrange.menu = Some(ContextMenu {
             rows,
             anchor,
@@ -171,11 +175,15 @@ impl Start {
     ) -> StartOutcome {
         let rows = match target {
             Some(Target::Account) => return self.open_account_menu(false),
-            Some(Target::Tile(index)) if matches!(self.current_items().get(index), Some(crate::config::StartItem::Label(_))) => {
-                self.label_rows(index)
+            Some(Target::Tile(index) | Target::Label(index)) => self.item_rows(Spot::page(index)),
+            Some(Target::Inner(index, inner)) => self.item_rows(Spot { index, inner: Some(inner) }),
+            Some(Target::Pill(index, tab)) => self.tab_rows(index, tab),
+            Some(Target::MoreTabs(index)) => {
+                let outcome = self.open_menu(self.more_tab_rows(index), anchor);
+                self.panels.more_open = Some(index);
+                self.motion.page_changed_in_place();
+                return outcome;
             }
-            Some(Target::Tile(index)) => self.tile_rows(index),
-            Some(Target::Label(index)) => self.label_use_rows(index),
             Some(Target::NameField | Target::Query) => return self.open_text_menu(target, anchor),
             Some(Target::FolderItem(inner)) => self.folder_item_rows(inner),
             Some(Target::AppRow(index)) => match self.apps.apps.get(index) {
@@ -260,21 +268,21 @@ impl Start {
                 None => StartOutcome::unchanged(),
             },
             MenuAction::Activate(target) => self.activate_target(target, began),
-            MenuAction::Edit(edit) => StartOutcome::action(StartAction::Edit(edit)),
+            MenuAction::Edit(edit) => {
+                self.follow_moved_tab(&edit);
+                StartOutcome::action(StartAction::Edit(edit))
+            }
             MenuAction::Rename(subject) => {
                 if let NameSubject::Item(address) = &subject {
                     if address.folder_index.is_some() && self.arrange.folder.is_none() {
-                        self.open_folder(address.index);
+                        self.open_folder_at(address.index, address.tab.map(|spot| spot.index));
                     }
                 }
                 self.begin_rename(subject);
                 StartOutcome::redraw(true)
             }
             MenuAction::Run(run) => StartOutcome::action(StartAction::Run(run)),
-            MenuAction::Picture {
-                index,
-                folder_index,
-            } => self.open_picker(index, folder_index),
+            MenuAction::Picture { spot, folder_index } => self.open_picker(spot, folder_index),
             MenuAction::EnterEdit => self.enter_edit_mode(),
             MenuAction::LeaveEdit => self.leave_edit_mode(),
             MenuAction::LockLayout(locked) => {

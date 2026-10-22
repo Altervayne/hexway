@@ -1,13 +1,15 @@
 //! What a drag sees of Start and what its dwells do there: the page as the
 //! drag aims over it (its tiles, the page dots, an open folder's panel and the
-//! approach that keeps a sprung folder open), the dwells that flip a page, add
-//! one or spring a folder open, and the lifted tile the drag window shows.
+//! approach that keeps a sprung folder open, its tab panels), the dwells that
+//! flip a page, add one, spring a folder open or show a tab, and the lifted
+//! tile the drag window shows.
 
 // -- Std Imports --
 use std::time::Instant;
 
 // -- Crate Imports --
-use super::drag::{DragEffect, DragFrame, DragSource, DragTarget, FolderFrame};
+use super::drag::{DragEffect, DragFrame, DragSource, DragTarget, FolderFrame, PanelFrame, Spot};
+use super::flow::PITCH;
 use super::folder_panel::FOLDER_BODY_TOP;
 use super::geometry::StartGeometry;
 use super::tiles::box_size;
@@ -45,7 +47,7 @@ impl Start {
         let Some(mut session) = self.arrange.drag.take() else {
             return;
         };
-        let before = self.item_places();
+        let before = self.spot_places();
         let effects = session.advance(&self.drag_frame(), now);
         self.arrange.drag = Some(session);
         if !effects.is_empty() {
@@ -60,11 +62,12 @@ impl Start {
     pub(super) fn apply_drag_effects(
         &mut self,
         effects: Vec<DragEffect>,
-        before: &[(usize, LogicalRect)],
+        before: &[(Spot, LogicalRect)],
         now: Instant,
     ) {
         let mut aim_again = false;
         let mut reflowed = false;
+        let mut switched = Vec::new();
         for effect in effects {
             match effect {
                 DragEffect::GoToPage(page) => {
@@ -76,8 +79,8 @@ impl Start {
                     self.flip_during_drag(page);
                     aim_again = true;
                 }
-                DragEffect::OpenFolder(index) => {
-                    self.open_folder(index);
+                DragEffect::OpenFolder(spot) => {
+                    self.open_folder_at(spot.index, spot.inner);
                     aim_again = true;
                 }
                 DragEffect::CloseFolder => {
@@ -85,6 +88,19 @@ impl Start {
                     self.motion.overlay_changed(false);
                 }
                 DragEffect::Reflowed => reflowed = true,
+                DragEffect::ShowTab { panel, tab } => {
+                    // A cancel shows again the tab the first hold switched from.
+                    let before = self
+                        .panel_at(panel)
+                        .map(|shown| (shown.record.clone(), self.shown_tab_of(shown)));
+                    if let (Some(session), Some(before)) = (self.arrange.drag.as_mut(), before) {
+                        session.switched_from.get_or_insert(before);
+                    }
+                    if self.show_tab(panel, tab) {
+                        switched.push(panel);
+                    }
+                    aim_again = true;
+                }
             }
         }
         if aim_again {
@@ -98,7 +114,13 @@ impl Start {
             }
         }
         if reflowed {
-            self.reflow_from(before, now);
+            // A tab shown in place of another has no items to slide from.
+            let kept: Vec<(Spot, LogicalRect)> = before
+                .iter()
+                .filter(|(spot, _)| spot.inner.is_none() || !switched.contains(&spot.index))
+                .copied()
+                .collect();
+            self.reflow_from(&kept, now);
         }
     }
 
@@ -121,17 +143,16 @@ impl Start {
     pub(super) fn drag_frame(&self) -> DragFrame<'_> {
         let body = StartGeometry::of(self.size).body;
         let folder = self.arrange.folder.and_then(|open| {
-            let Some(StartItem::Folder { tiles, .. }) = self.current_items().get(open.index) else {
+            let Some(StartItem::Folder { tiles, .. }) = self.open_folder_item() else {
                 return None;
             };
             let panel = self.folder_panel_rect()?;
-            let tile = self
-                .item_places()
-                .into_iter()
-                .find(|(index, _)| *index == open.index)?
-                .1;
+            let tile = self.open_folder_tile()?;
             Some(FolderFrame {
-                index: open.index,
+                spot: Spot {
+                    index: open.index,
+                    inner: open.inner,
+                },
                 panel,
                 body_top: FOLDER_BODY_TOP,
                 scroll: open.scroll,
@@ -161,7 +182,31 @@ impl Start {
                 })
                 .collect(),
             folder,
+            panels: self.panel_frames(),
         }
+    }
+
+    /// The tab panels as the drag sees them, from their strips as last drawn.
+    fn panel_frames(&self) -> Vec<PanelFrame<'_>> {
+        self.panels
+            .strips
+            .iter()
+            .filter_map(|(index, strip)| {
+                let panel = self.panel_at(*index)?;
+                let (items, cells) = self.inner_items(*index);
+                Some(PanelFrame {
+                    index: *index,
+                    shown: self.shown_tab_of(panel),
+                    items,
+                    cells,
+                    grid: panel.grid(),
+                    origin: (strip.panel.left, strip.panel.top + PITCH),
+                    band: strip.band,
+                    well: strip.well,
+                    pills: strip.pills.clone(),
+                })
+            })
+            .collect()
     }
 
     /// The lifted tile, for the drag window.

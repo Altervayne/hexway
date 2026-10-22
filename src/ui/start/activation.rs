@@ -105,8 +105,14 @@ impl Start {
                     self.open_folder(index);
                     StartOutcome::redraw(true)
                 }
-                Some(StartItem::Label(_)) | None => StartOutcome::unchanged(),
+                Some(StartItem::Label(_) | StartItem::Panel(_)) | None => StartOutcome::unchanged(),
             },
+            Target::Pill(..)
+            | Target::MoreTabs(_)
+            | Target::AddTab(_)
+            | Target::Grip(_)
+            | Target::Inner(..)
+            | Target::InnerRemove(..) => self.activate_panel_target(target),
             Target::Chip(_) if self.arrange.editing => StartOutcome::unchanged(),
             Target::Chip(index) => self.activate_chip(index),
             Target::ChipMore => self.open_band_more(),

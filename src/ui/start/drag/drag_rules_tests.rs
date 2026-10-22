@@ -23,6 +23,7 @@ mod tests {
             .drag
             .as_ref()
             .and_then(|drag| drag.merge)
+            .map(|spot| spot.index)
     }
 
     fn key(harness: &mut Harness, key: StartKey, modifiers: StartModifiers) {
@@ -248,7 +249,7 @@ mod tests {
             .position(|item| match item {
                 crate::config::StartItem::Tile(tile) => tile.label == label,
                 crate::config::StartItem::Folder { name, .. } => name == label,
-                crate::config::StartItem::Label(_) => false,
+                crate::config::StartItem::Label(_) | crate::config::StartItem::Panel(_) => false,
             })
             .expect("on the first page");
         (page.cells[index].column, page.cells[index].row)

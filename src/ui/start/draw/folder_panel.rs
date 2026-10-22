@@ -184,7 +184,7 @@ impl Start {
         let (Some(drag), Some(open)) = (&self.arrange.drag, self.arrange.folder) else {
             return order;
         };
-        let own = drag.item.page == self.page && drag.item.index == open.index;
+        let own = self.holds_open_folder(&drag.item) && open.index == drag.item.index;
         if let (true, Some(inner)) = (own, drag.item.folder_index) {
             order.retain(|entry| *entry != Some(inner));
         }

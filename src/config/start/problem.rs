@@ -20,10 +20,13 @@ pub enum StartProblem {
     MissingKey { key: &'static str },
     /// The tile shows in its slot as unavailable for want of a target.
     MissingTarget,
-    /// `parent` is not a page or folder reference.
+    /// `parent` names no page, tab or folder the record can sit in.
     BadParent { value: String },
-    /// A folder names a folder: folders sit on pages only.
+    /// A folder names a folder: folders sit on pages and in tabs only.
     FolderInFolder { parent: String },
+    /// A tab panel names a tab, a tab panel or a folder: panels sit on
+    /// pages only.
+    PanelInPanel { parent: String },
     /// A target with no kind Hexway knows; `drive` when it starts like a path.
     UnknownTarget { value: String, drive: bool },
     /// A record that runs something sets a key twice.
@@ -124,11 +127,15 @@ impl Display for StartProblem {
             }
             StartProblem::BadParent { value } => write!(
                 formatter,
-                "parent '{value}' is not a page or a folder; {KEPT}"
+                "parent '{value}' is not a place this record can sit; {KEPT}"
             ),
             StartProblem::FolderInFolder { parent } => write!(
                 formatter,
-                "is inside {parent}; folders sit on pages only; {KEPT}"
+                "is inside {parent}; folders sit on pages and in tabs only; {KEPT}"
+            ),
+            StartProblem::PanelInPanel { parent } => write!(
+                formatter,
+                "is inside {parent}; tab panels sit on pages only; {KEPT}"
             ),
             StartProblem::UnknownTarget { value, drive: true } => write!(
                 formatter,

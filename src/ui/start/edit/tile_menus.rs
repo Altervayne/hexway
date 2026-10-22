@@ -1,8 +1,9 @@
-//! A tile's menus: on the page (a running app's windows and "New window"
-//! first, then open it, its sizes (a group's freeform), rename, put the
-//! picked tiles in a group, take a group apart, unpin it) and in an open
-//! group (open it, take it out, rename, unpin). A `config.ini` launcher's
-//! Unpin is a locked row that says where it is set; a group's asks first.
+//! A tile's menus: on the page or in a tab (a running app's windows and
+//! "New window" first, then open it, its sizes (a group's freeform), rename,
+//! put the picked tiles in a group, take a group apart, unpin it) and in an
+//! open group (open it, take it out, rename, unpin). A `config.ini`
+//! launcher's Unpin is a locked row that says where it is set; a group's
+//! asks first.
 
 // -- Crate Imports --
 use super::super::start_menu_copy::{
@@ -10,6 +11,7 @@ use super::super::start_menu_copy::{
     SET_IN_LAUNCHER, SIZE_LARGE, SIZE_MEDIUM, SIZE_SMALL, SIZE_WIDE, UNGROUP, UNPIN_FOLDER,
     UNPIN_FOLDER_QUESTION, UNPIN_FROM_START, VERB_UNPIN,
 };
+use super::super::drag::Spot;
 use super::super::{Start, StartRun, Target};
 use super::NameSubject;
 use super::menus::{MenuAction, MenuRow};
@@ -19,32 +21,32 @@ use crate::ui::copy::NEW_WINDOW;
 use crate::ui::glyphs::{glyph_edit, glyph_set};
 
 impl Start {
-    pub(super) fn tile_rows(&self, index: usize) -> Vec<MenuRow> {
-        let Some(item) = self.current_items().get(index).filter(|item| !matches!(item, StartItem::Label(_)))
-        else {
+    /// The menu of the tile or group at `spot`, on the page or in a tab.
+    pub(super) fn tile_rows(&self, spot: Spot) -> Vec<MenuRow> {
+        let Some(item) = self.spot_item(spot).filter(|item| !matches!(item, StartItem::Label(_))) else {
             return Vec::new();
         };
-        let Some(address) = self.address_of(index, None) else {
+        let Some(address) = self.spot_address(spot) else {
             return Vec::new();
         };
         let folder = matches!(item, StartItem::Folder { .. });
         let open = self.text(if folder { OPEN_FOLDER } else { OPEN });
         let mut rows = match item {
             StartItem::Tile(tile) => self.window_rows(tile),
-            StartItem::Folder { .. } | StartItem::Label(_) => Vec::new(),
+            StartItem::Folder { .. } | StartItem::Label(_) | StartItem::Panel(_) => Vec::new(),
         };
-        let open_row = MenuRow::new(
-            open,
-            Some(&glyph_edit::EXTERNAL),
-            MenuAction::Activate(Target::Tile(index)),
-        );
+        let opened = match spot.inner {
+            Some(inner) => Target::Inner(spot.index, inner),
+            None => Target::Tile(spot.index),
+        };
+        let open_row = MenuRow::new(open, Some(&glyph_edit::EXTERNAL), MenuAction::Activate(opened));
         rows.push(if rows.is_empty() {
             open_row
         } else {
             open_row.separated()
         });
         if folder {
-            rows.extend(self.freeform_size_rows(item.footprint(), &address, true));
+            rows.extend(self.freeform_size_rows(item.footprint(), (&address, spot), true));
         }
         for (position, size) in [
             TileSize::Small,
@@ -69,10 +71,7 @@ impl Start {
                 MenuRow::new(
                     self.text(ICON_AND_IMAGE),
                     Some(&glyph_edit::PENCIL),
-                    MenuAction::Picture {
-                        index,
-                        folder_index: None,
-                    },
+                    MenuAction::Picture { spot, folder_index: None },
                 )
                 .separated(),
             );
@@ -113,15 +112,10 @@ impl Start {
     }
 
     pub(super) fn folder_item_rows(&self, inner: usize) -> Vec<MenuRow> {
-        let Some(open) = self.arrange.folder else {
+        let Some(StartItem::Folder { tiles, .. }) = self.open_folder_item() else {
             return Vec::new();
         };
-        let Some(StartItem::Folder { tiles, .. }) = self.current_items().get(open.index) else {
-            return Vec::new();
-        };
-        let (Some(tile), Some(address)) =
-            (tiles.get(inner), self.address_of(open.index, Some(inner)))
-        else {
+        let (Some(tile), Some(address)) = (tiles.get(inner), self.open_folder_address(Some(inner))) else {
             return Vec::new();
         };
         let out = LayoutEdit::Place {
@@ -184,7 +178,7 @@ impl Start {
                     question: self.catalog.count(UNPIN_FOLDER_QUESTION, tiles.len(), []),
                 },
             ),
-            StartItem::Tile(_) | StartItem::Label(_) => MenuRow::new(
+            StartItem::Tile(_) | StartItem::Label(_) | StartItem::Panel(_) => MenuRow::new(
                 self.text(UNPIN_FROM_START),
                 Some(&glyph_edit::CLOSE),
                 MenuAction::Edit(LayoutEdit::Remove { item: address }),

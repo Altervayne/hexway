@@ -2,11 +2,15 @@
 //! band shows every chip with no "+N" in a shipped language, in both styles;
 //! no menu row is wider than a menu grows; and the ask says why it asks on at
 //! most two lines, its buttons within the dialog, the pseudo-locale included;
-//! and the answer card's copy hint, whole beside its keycap, leaves the value
+//! what reading the layout moved out of a tab fits the footer's line; and
+//! the answer card's copy hint, whole beside its keycap, leaves the value
 //! most of the card.
 
 // -- Crate Imports --
+use super::footer_line::BUTTONS_WIDTH;
 use super::home::{CHIP_GAP, LABEL_CAP, chip_width};
+use crate::config::LayoutNotice;
+use crate::ui::start::layout_notice_words;
 use super::menu_fit::{LABEL_END, LABEL_INSET, PADDING, WIDEST};
 use crate::locale::{Catalog, PSEUDO_TAG, TextKey, offered_languages};
 use crate::render::{RenderDevice, TextStyle};
@@ -17,9 +21,10 @@ use crate::ui::start::ask_layout::{DIALOG_PADDING, DIALOG_WIDTH};
 use crate::ui::start::geometry::SIDE_INSET;
 use crate::ui::start::start_copy::{ASK_CANCEL, ASK_RUN_ALL, ASK_RUN_ONCE, ASK_TRUST, ENTER_TO_COPY};
 use crate::ui::start::start_menu_copy::{
-    ADD_A_PAGE, DELETE_PAGE, DONE_EDITING, EDIT_START, ICON_AND_IMAGE, LOCK_LAYOUT, OPEN,
-    OPEN_FILE_LOCATION, OPEN_FOLDER, PICKED_INTO_FOLDER, PIN_TO_START, REMOVE_FROM_FOLDER, RENAME,
-    RESET_LAYOUT, RUN_AS_ADMINISTRATOR, UNPIN_FOLDER, UNPIN_FROM_START,
+    ADD_A_PAGE, DELETE_PAGE, DONE_EDITING, EDIT_START, ICON_AND_IMAGE, LOCK_LAYOUT, MOVE_LEFT, MOVE_RIGHT,
+    NEW_TAB, NEW_TAB_PANEL, OPEN, OPEN_FILE_LOCATION, OPEN_FOLDER, PICKED_INTO_FOLDER, PIN_TO_START,
+    REMOVE_FROM_FOLDER, REMOVE_TAB, REMOVE_TAB_PANEL, RENAME, RENAME_TAB, RESET_LAYOUT, RUN_AS_ADMINISTRATOR,
+    UNPIN_FOLDER, UNPIN_FROM_START,
 };
 
 /// The band settings.ini starts with.
@@ -99,6 +104,13 @@ fn every_start_menu_row_fits_a_menu() {
         RUN_AS_ADMINISTRATOR,
         UNPIN_FOLDER,
         UNPIN_FROM_START,
+        NEW_TAB_PANEL,
+        NEW_TAB,
+        RENAME_TAB,
+        MOVE_LEFT,
+        MOVE_RIGHT,
+        REMOVE_TAB,
+        REMOVE_TAB_PANEL,
     ];
     let power = [
         TextKey::new("action.sleep"),
@@ -175,6 +187,21 @@ fn the_ask_says_why_on_two_lines_and_its_buttons_fit() {
                 "{} the ask's buttons need {needs}, have {room}",
                 catalog.tag()
             );
+        }
+    }
+}
+
+#[test]
+fn what_reading_moved_out_of_a_tab_fits_the_footer_line_as_a_page_spill_does() {
+    let device = RenderDevice::new().expect("a render device");
+    let context = device.text_core().measure_context();
+    let room = START_SIZE.width - SIDE_INSET * 2.0 - BUTTONS_WIDTH - 8.0;
+    for catalog in shipped() {
+        for count in [1, 99] {
+            let notice = LayoutNotice { evicted: count, ..LayoutNotice::default() };
+            let text = layout_notice_words(&notice).expect("said").render(catalog);
+            let width = context.measure_text(&text, TextStyle::Caption).width;
+            assert!(width <= room, "{} {text:?} needs {width}, the line has {room}", catalog.tag());
         }
     }
 }

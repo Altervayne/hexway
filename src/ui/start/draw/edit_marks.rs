@@ -1,11 +1,11 @@
-//! Edit mode's marks on each item: a thin frame inside a tile or a group (a
-//! label outlines its own cells), a remove button over its top-right corner
-//! (none on a `config.ini` launcher's tile), the corner L of its size handle
-//! on every item but a small tile, a group of one cell included, and a ring
-//! on a picked tile. The buttons answer the pointer above the item under
-//! them: the L its own arms and 4 DIP more to the corner, so a one-cell
-//! group's centre still moves it, and the remove button only inside the
-//! circle it draws.
+//! Edit mode's marks on each item, on the page and in the tab a panel shows
+//! alike: a thin frame inside a tile or a group (a label outlines its own
+//! cells), a remove button over its top-right corner (none on a `config.ini`
+//! launcher's tile), the corner L of its size handle on every item but a
+//! small tile, a group of one cell included, and a ring on a picked tile.
+//! The buttons answer the pointer above the item under them: the L its own
+//! arms and 4 DIP more to the corner, so a one-cell group's centre still
+//! moves it, and the remove button only inside the circle it draws.
 
 // -- Crate Imports --
 use crate::config::{BarStyle, StartItem, TileSize};
@@ -34,13 +34,35 @@ fn badge_box(bounds: LogicalRect) -> LogicalRect {
     }
 }
 
+/// Where the size handle of an item in `bounds` answers: its L and 4 DIP
+/// more to the corner.
+fn handle_box(bounds: LogicalRect) -> LogicalRect {
+    LogicalRect {
+        left: bounds.right - HANDLE_HIT,
+        top: bounds.bottom - HANDLE_HIT,
+        ..bounds
+    }
+}
+
 fn removable(item: &StartItem) -> bool {
     !matches!(item, StartItem::Tile(tile) if tile.locked)
 }
 
-/// Whether `item` has a size handle: every item but a small tile.
+/// Whether `item` has a size handle: every item but a small tile and a tab
+/// panel, whose well's corner is its grip.
 fn resizable(item: &StartItem) -> bool {
-    !matches!(item, StartItem::Tile(tile) if tile.size == TileSize::Small)
+    !matches!(item, StartItem::Tile(tile) if tile.size == TileSize::Small) && !matches!(item, StartItem::Panel(_))
+}
+
+/// A tab panel's grip, for the pointer: 14 square, from 8 inside the well's
+/// corner, so it wins its overlap with a tile's handle and with a neighbour.
+pub(in crate::ui::start) fn grip_box(well: LogicalRect) -> LogicalRect {
+    LogicalRect {
+        left: well.right - 8.0,
+        top: well.bottom - 8.0,
+        right: well.right + 6.0,
+        bottom: well.bottom + 6.0,
+    }
 }
 
 /// Whether `point` is inside the remove button `badge` draws: its circle on
@@ -65,11 +87,37 @@ impl Start {
         bounds: LogicalRect,
         index: usize,
     ) -> Result<(), RenderError> {
+        let picked = self.arrange.selection.contains(&index);
+        self.draw_marks(context, palette, item, bounds, (picked, resizable(item)))
+    }
+
+    /// The marks of an item in a tab, as on the page: its frame, its remove
+    /// button and its size handle.
+    pub(super) fn draw_inner_marks(
+        &self,
+        context: &mut RenderContext<'_>,
+        palette: &Palette,
+        item: &StartItem,
+        bounds: LogicalRect,
+    ) -> Result<(), RenderError> {
+        self.draw_marks(context, palette, item, bounds, (false, resizable(item)))
+    }
+
+    /// An item's frame, its remove button, its pick ring when `picked`, and
+    /// its size handle when it has one here.
+    fn draw_marks(
+        &self,
+        context: &mut RenderContext<'_>,
+        palette: &Palette,
+        item: &StartItem,
+        bounds: LogicalRect,
+        (picked, handle): (bool, bool),
+    ) -> Result<(), RenderError> {
         let size = plate_of(item);
-        if !matches!(item, StartItem::Label(_)) {
+        if !matches!(item, StartItem::Label(_) | StartItem::Panel(_)) {
             context.outline_shape(&self.tile_shape(bounds, size), palette.stroke_strong)?;
         }
-        if self.arrange.selection.contains(&index) {
+        if picked {
             let inner = LogicalRect {
                 left: bounds.left + 1.0,
                 top: bounds.top + 1.0,
@@ -105,7 +153,7 @@ impl Start {
                 self.finish(),
             )?;
         }
-        if resizable(item) {
+        if handle {
             let pixel = context.dpi_scale().device_pixel();
             let corner_x = bounds.right - HANDLE_IN;
             let corner_y = bounds.bottom - HANDLE_IN;
@@ -127,12 +175,15 @@ impl Start {
         Ok(())
     }
 
-    /// The remove buttons and size handles, for the pointer.
+    /// The size handles and panels' grips, then above them every remove
+    /// button, for the pointer: a remove button wins only inside the circle
+    /// it draws, so a grip under its box's corner still answers there.
     pub(super) fn record_edit_mark_hits(
         &mut self,
         places: &[(usize, LogicalRect)],
         body: LogicalRect,
     ) {
+        let mut badges: Vec<(LogicalRect, Target)> = Vec::new();
         for (index, bounds) in places {
             if bounds.top >= body.bottom {
                 continue;
@@ -142,17 +193,34 @@ impl Start {
             };
             let (has_handle, can_remove) = (resizable(item), removable(item));
             if has_handle {
-                let handle = LogicalRect {
-                    left: bounds.right - HANDLE_HIT,
-                    top: bounds.bottom - HANDLE_HIT,
-                    ..*bounds
-                };
-                self.hits.push((handle, Target::ResizeHandle(*index)));
+                self.hits.push((handle_box(*bounds), Target::ResizeHandle(*index)));
+            }
+            let well = self.panels.strips.iter().find(|(at, _)| at == index).map(|(_, strip)| strip.well);
+            if let Some(well) = well {
+                // The items in the shown tab answer as the page's do; the
+                // grip, pushed after their handles, wins its overlap.
+                for inner in 0..self.inner_items(*index).0.len() {
+                    let Some(held) = self.inner_items(*index).0.get(inner) else {
+                        continue;
+                    };
+                    let (sized, removed) = (resizable(held), removable(held));
+                    let Some(place) = self.inner_place(*index, inner).filter(|place| place.top < body.bottom) else {
+                        continue;
+                    };
+                    if sized {
+                        self.hits.push((handle_box(place), Target::InnerHandle(*index, inner)));
+                    }
+                    if removed {
+                        badges.push((badge_box(place), Target::InnerRemove(*index, inner)));
+                    }
+                }
+                self.hits.push((grip_box(well), Target::Grip(*index)));
             }
             if can_remove {
                 // The pointer test narrows the box to the circle drawn in it.
-                self.hits.push((badge_box(*bounds), Target::RemoveBadge(*index)));
+                badges.push((badge_box(*bounds), Target::RemoveBadge(*index)));
             }
         }
+        self.hits.extend(badges);
     }
 }

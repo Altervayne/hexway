@@ -8,10 +8,11 @@ use super::label_edits::{add_group, add_label, align_label, full_width, set_labe
 use super::operations::{detach, make_folder, move_into_folder, place_on_page};
 use super::page_edits::{delete_page, folder_from_selection, ungroup};
 use super::paging::{add_page, pin};
+use super::panel_edits::{add_panel, add_tab, move_tab, place_in_tab, remove_panel, remove_tab, rename_tab, resize_panel};
 use super::places::{address_of, announce, identity, locks, resolve, resolve_page};
 use super::tree::{Node, NodeId, TileNode, Tree};
 use super::words::{EditLabel, EditSaid};
-use super::{ArrangeRefusal, ItemAddress, LayoutEdit};
+use super::{ArrangeRefusal, ItemAddress, LayoutEdit, TabAddress};
 use crate::config::start::appearance::TileAppearance;
 use crate::config::start::footprint::{GROUP_FOOTPRINTS, LABEL_FOOTPRINTS};
 use crate::config::start::size::TileSize;
@@ -25,6 +26,8 @@ pub(super) struct Applied {
     pub(super) to_name: Option<ItemAddress>,
     /// The node `focus` names, so its record can be filled in once written.
     pub(super) focus_id: Option<NodeId>,
+    /// A tab the edit made, in the panel `focus` names, and its node.
+    pub(super) to_name_tab: Option<(TabAddress, NodeId)>,
 }
 
 impl Applied {
@@ -36,6 +39,7 @@ impl Applied {
             focus: None,
             to_name: None,
             focus_id: None,
+            to_name_tab: None,
         }
     }
 }
@@ -62,7 +66,7 @@ pub(super) fn apply(tree: &mut Tree, edit: &LayoutEdit) -> Result<Applied, Arran
             let (id, name) = identity(tree, path);
             let (folder_id, folder_name) = identity(tree, folder_path);
             move_into_folder(tree, path, &folder_id, *index)?;
-            let added = (path.page, path.child) != (folder_path.page, folder_path.child);
+            let added = path.holder() != folder_path.holder();
             let said = added.then(|| EditSaid::AddedTo {
                 name: name.clone(),
                 folder: folder_name.clone(),
@@ -100,8 +104,17 @@ pub(super) fn apply(tree: &mut Tree, edit: &LayoutEdit) -> Result<Applied, Arran
         LayoutEdit::AddLabel { page, cell, text } => add_label(tree, *page, *cell, text),
         LayoutEdit::AlignLabel { item, align } => align_label(tree, item, *align),
         LayoutEdit::FullWidth { item } => full_width(tree, item),
+        LayoutEdit::AddPanel { page, cell } => add_panel(tree, *page, *cell),
+        LayoutEdit::AddTab { panel } => add_tab(tree, panel),
+        LayoutEdit::RenameTab { tab, name } => rename_tab(tree, tab, name),
+        LayoutEdit::MoveTab { tab, to } => move_tab(tree, tab, *to),
+        LayoutEdit::RemoveTab { tab } => remove_tab(tree, tab),
+        LayoutEdit::PlaceInTab { item, tab, cell } => place_in_tab(tree, item, tab, *cell),
         LayoutEdit::Remove { item } => {
             let path = resolve(tree, item)?;
+            if matches!(tree.item(path), Some(Node::Panel(_))) && path.inner.is_none() {
+                return remove_panel(tree, path);
+            }
             let (_, name) = identity(tree, path);
             if locks(tree, path) {
                 return Err(ArrangeRefusal::Locked);
@@ -117,7 +130,7 @@ pub(super) fn apply(tree: &mut Tree, edit: &LayoutEdit) -> Result<Applied, Arran
                 ),
                 Node::Label(label) if label.text.is_none() => (EditSaid::RemovedDivider, EditLabel::RemoveDivider),
                 Node::Label(_) => (EditSaid::RemovedLabel(name.clone()), EditLabel::RemoveLabel(name)),
-                Node::Tile(_) => (EditSaid::Unpinned(name.clone()), EditLabel::Unpin(name)),
+                Node::Tile(_) | Node::Panel(_) => (EditSaid::Unpinned(name.clone()), EditLabel::Unpin(name)),
             };
             let mut applied = Applied::labelled(label);
             applied.announcement = announce(tree, Some(said), &[]);
@@ -130,19 +143,21 @@ pub(super) fn apply(tree: &mut Tree, edit: &LayoutEdit) -> Result<Applied, Arran
                 return Err(ArrangeRefusal::NotAllowed);
             }
             let (id, name) = identity(tree, path);
-            let node = &mut tree.pages[path.page].children[path.child];
+            let node = tree.item_mut(path).ok_or(ArrangeRefusal::Stale)?;
             let before = node.cell();
             let anchor = before.map_or((0, 0), |cell| (cell.column, cell.row));
-            // A tile keeps its four sizes; a group and a label stay inside
-            // their bounds.
+            // A tile keeps its four sizes; a group, a label and a panel stay
+            // inside their bounds, a panel never smaller than its tabs hold.
             match node {
                 Node::Tile(tile) => tile.size = TileSize::of_footprint(*size).ok_or(ArrangeRefusal::NotAllowed)?,
                 Node::Folder(folder) => folder.size = GROUP_FOOTPRINTS.clamp(*size),
                 Node::Label(label) => label.size = LABEL_FOOTPRINTS.clamp(*size),
+                Node::Panel(panel) => resize_panel(panel, *size)?,
             }
             let size = node.footprint();
+            let (holder, index) = path.holder();
             // Grown, it pushes as a drop does, shifted inward at the edge.
-            place_at(tree, path.page, path.child, anchor, before)?;
+            place_at(tree, holder, index, anchor, before)?;
             let mut applied = Applied::labelled(EditLabel::Resize { name, size });
             applied.announcement = announce(tree, None, &[]);
             focus_on(tree, &id, &mut applied);
@@ -153,9 +168,8 @@ pub(super) fn apply(tree: &mut Tree, edit: &LayoutEdit) -> Result<Applied, Arran
             let (id, old_name) = identity(tree, path);
             let typed = name;
             let name = Some(name.trim().to_owned()).filter(|name| !name.is_empty());
-            let page = &mut tree.pages[path.page];
             let mut label = EditLabel::Rename(old_name.clone());
-            match (&mut page.children[path.child], path.inner) {
+            match (tree.item_mut(path).ok_or(ArrangeRefusal::Stale)?, path.inner) {
                 (Node::Folder(folder), None) => folder.name = name,
                 (Node::Folder(folder), Some(inner)) => {
                     rename_tile(&mut folder.children[inner], name)?
@@ -165,6 +179,7 @@ pub(super) fn apply(tree: &mut Tree, edit: &LayoutEdit) -> Result<Applied, Arran
                     set_label_text(node, typed)?;
                     label = EditLabel::EditText(old_name);
                 }
+                (Node::Panel(_), _) => return Err(ArrangeRefusal::NotAllowed),
             }
             let mut applied = Applied::labelled(label);
             focus_on(tree, &id, &mut applied);
@@ -173,12 +188,14 @@ pub(super) fn apply(tree: &mut Tree, edit: &LayoutEdit) -> Result<Applied, Arran
         LayoutEdit::SetAppearance { item, appearance } => {
             let path = resolve(tree, item)?;
             let (id, name) = identity(tree, path);
-            match (&mut tree.pages[path.page].children[path.child], path.inner) {
+            match (tree.item_mut(path).ok_or(ArrangeRefusal::Stale)?, path.inner) {
                 (Node::Tile(tile), _) => tile.appearance = appearance.clone(),
                 (Node::Folder(folder), Some(inner)) => {
                     folder.children[inner].appearance = appearance.clone();
                 }
-                (Node::Folder(_), None) | (Node::Label(_), _) => return Err(ArrangeRefusal::NotAllowed),
+                (Node::Folder(_), None) | (Node::Label(_) | Node::Panel(_), _) => {
+                    return Err(ArrangeRefusal::NotAllowed);
+                }
             }
             let mut applied = Applied::labelled(EditLabel::ChangeLook(name));
             focus_on(tree, &id, &mut applied);

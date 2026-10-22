@@ -41,13 +41,24 @@ impl Start {
         }
         match event {
             StartPointerEvent::Moved { position }
-                if self.arrange.drag.is_some() || self.arrange.press.is_some() =>
+                if self.arrange.drag.is_some() || self.arrange.press.is_some() || self.arrange.tab_drag.is_some() =>
             {
                 if let Some(outcome) = self.drag_moved(position, now) {
-                    if self.arrange.drag.is_some() {
+                    if self.arrange.drag.is_some() || self.arrange.tab_drag.is_some() {
                         return outcome;
                     }
                 }
+            }
+            StartPointerEvent::Released {
+                button: StartButton::Primary,
+                ..
+            } if self.arrange.tab_drag.is_some() => {
+                self.pressed = None;
+                self.arrange.press = None;
+                return match self.tab_drag_released() {
+                    Some(edit) => StartOutcome::action(StartAction::Edit(edit)),
+                    None => StartOutcome::redraw(true),
+                };
             }
             StartPointerEvent::Released {
                 position,
@@ -80,6 +91,7 @@ impl Start {
                 self.press_began = None;
                 self.hover = None;
                 self.arrange.press = None;
+                self.arrange.tab_drag = None;
             }
             StartPointerEvent::Pressed {
                 position,
@@ -113,6 +125,8 @@ impl Start {
                         | Target::AppRow(_)
                         | Target::Row(_)
                         | Target::FolderItem(_)
+                        | Target::Pill(..)
+                        | Target::Inner(..)
                         | Target::Account
                         | Target::NameField
                         | Target::Query,
@@ -239,7 +253,7 @@ impl Start {
             .iter()
             .rev()
             .find(|(bounds, target)| match target {
-                Target::RemoveBadge(_) => super::draw::on_badge(self.style, *bounds, position),
+                Target::RemoveBadge(_) | Target::InnerRemove(..) => super::draw::on_badge(self.style, *bounds, position),
                 _ => bounds.contains(position),
             })
             .map(|(_, target)| *target)

@@ -20,6 +20,8 @@ pub(in crate::config) enum RecordClass {
     Folder,
     Tile,
     Label,
+    Container,
+    Tab,
     Command,
     Routine,
     RoutineStep,
@@ -54,11 +56,13 @@ struct ClassRow {
     part: RecordPart,
 }
 
-const CLASSES: [ClassRow; 17] = [
+const CLASSES: [ClassRow; 19] = [
     row(RecordClass::Page, "page", None, RecordPart::Start),
     row(RecordClass::Folder, "folder", None, RecordPart::Start),
     row(RecordClass::Tile, "tile", None, RecordPart::Start),
     row(RecordClass::Label, "label", None, RecordPart::Start),
+    row(RecordClass::Container, "container", None, RecordPart::Start),
+    row(RecordClass::Tab, "tab", None, RecordPart::Start),
     row(RecordClass::Command, "command", None, RecordPart::Start),
     row(RecordClass::Routine, "routine", None, RecordPart::Start),
     row(

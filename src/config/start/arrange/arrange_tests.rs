@@ -69,6 +69,7 @@ mod tests {
                     format!("{}[{}]", test_folder_name(name), inner.join(","))
                 }
                 StartItem::Label(label) => format!("label {}", label.text),
+                StartItem::Panel(panel) => format!("panel {}", panel.record),
             })
             .collect()
     }
@@ -81,6 +82,7 @@ mod tests {
                     return ItemAddress {
                         page,
                         index,
+                        tab: None,
                         folder_index: None,
                         record: tile.record.clone(),
                     };
@@ -95,6 +97,7 @@ mod tests {
                         return ItemAddress {
                             page,
                             index,
+                            tab: None,
                             folder_index: None,
                             record: Some(record.clone()),
                         };
@@ -103,6 +106,7 @@ mod tests {
                         return ItemAddress {
                             page,
                             index,
+                            tab: None,
                             folder_index: Some(inner),
                             record: tiles[inner].record.clone(),
                         };
@@ -112,11 +116,12 @@ mod tests {
                     return ItemAddress {
                         page,
                         index,
+                        tab: None,
                         folder_index: None,
                         record: Some(written.record.clone()),
                     };
                 }
-                StartItem::Tile(_) | StartItem::Label(_) => {}
+                StartItem::Tile(_) | StartItem::Label(_) | StartItem::Panel(_) => {}
             }
         }
         panic!("{label} is not on page {page}");
@@ -557,6 +562,7 @@ mod tests {
                 let item = ItemAddress {
                     page,
                     index,
+                    tab: None,
                     folder_index: None,
                     record: items[index].record().map(str::to_owned),
                 };
@@ -564,6 +570,7 @@ mod tests {
                 let other = ItemAddress {
                     page,
                     index: other_index,
+                    tab: None,
                     folder_index: None,
                     record: items[other_index].record().map(str::to_owned),
                 };

@@ -61,6 +61,8 @@ fn operation_effect(operation: &StoreOperation) -> SettingsEffect {
             | RecordClass::Folder
             | RecordClass::Tile
             | RecordClass::Label
+            | RecordClass::Container
+            | RecordClass::Tab
             | RecordClass::Command
             | RecordClass::RoutineStep,
         ) => SettingsEffect::Nothing,

@@ -25,6 +25,7 @@ const LOCKED: TextKey = TextKey::new("start.refusal.locked");
 const LAST_PAGE: TextKey = TextKey::new("start.refusal.last_page");
 const NO_ROOM: TextKey = TextKey::new("start.refusal.no_room");
 const LAUNCHER_NO_ROOM: TextKey = TextKey::new("start.refusal.launcher_no_room");
+const TOO_SMALL: TextKey = TextKey::new("start.refusal.too_small");
 const NOT_CHANGED: TemplateKey<1> = TemplateKey::new("start.refusal.not_changed", ["reason"]);
 const UNDID: TemplateKey<1> = TemplateKey::new("start.history.undid", ["step"]);
 const REDID: TemplateKey<1> = TemplateKey::new("start.history.redid", ["step"]);
@@ -53,6 +54,7 @@ impl AppState {
                     ArrangeRefusal::LastPage => Some(LAST_PAGE),
                     ArrangeRefusal::NoRoom => Some(NO_ROOM),
                     ArrangeRefusal::LauncherNoRoom => Some(LAUNCHER_NO_ROOM),
+                    ArrangeRefusal::TooSmall => Some(TOO_SMALL),
                     ArrangeRefusal::NotAllowed => None,
                 };
                 let landing = Landing {
@@ -68,6 +70,7 @@ impl AppState {
             page: arrangement.page,
             focus: arrangement.focus,
             to_name: arrangement.to_name,
+            to_name_tab: arrangement.to_name_tab,
             ..Landing::default()
         };
         self.commit_start_step(

@@ -55,6 +55,9 @@ impl Start {
     /// Close the open menu.
     pub(in crate::ui::start) fn close_menu(&mut self) -> bool {
         let closed = self.arrange.menu.take().is_some();
+        if self.panels.more_open.take().is_some() {
+            self.motion.page_changed_in_place();
+        }
         if closed {
             if matches!(&self.confirm, Some(confirm) if matches!(confirm.place, ConfirmPlace::Context(_)))
             {

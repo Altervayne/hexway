@@ -50,6 +50,7 @@ mod tests {
         ItemAddress {
             page,
             index,
+            tab: None,
             folder_index: None,
             record: layout.pages[page].items[index].record().map(str::to_owned),
         }

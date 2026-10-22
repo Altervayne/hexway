@@ -66,7 +66,8 @@ mod tests {
             }
             let drag = harness.start.arrange.drag.as_ref().expect("still lifted");
             assert_eq!(
-                drag.merge, before,
+                drag.merge.map(|spot| spot.index),
+                before,
                 "resting on its middle arms the merge, from {from:?}"
             );
         }

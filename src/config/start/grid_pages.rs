@@ -6,8 +6,8 @@
 //! edits run on both distribute their items through it, so they agree.
 
 // -- Crate Imports --
-use super::flow::{CellPlacement, GRID_COLUMNS, GRID_ROWS};
-use super::grid::{Occupancy, Wanted, at, resolve_page};
+use super::flow::CellPlacement;
+use super::grid::{Occupancy, PAGE_GRID, Wanted, at, resolve_cells};
 
 /// Where every item of every page shows.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -39,8 +39,8 @@ pub fn resolve_pages(pages: &[Vec<Wanted>]) -> LayoutCells {
     let mut placed: Vec<Vec<Option<(usize, CellPlacement)>>> = Vec::with_capacity(pages.len());
     let mut moved = Vec::new();
     for (page, entries) in pages.iter().enumerate() {
-        let (cells, page_moved) = resolve_page(entries);
-        let mut taken = Occupancy::new();
+        let (cells, page_moved) = resolve_cells(PAGE_GRID, entries);
+        let mut taken = Occupancy::new(PAGE_GRID);
         cells.iter().flatten().for_each(|cell| taken.take(*cell));
         occupancy.push(taken);
         moved.extend(
@@ -57,7 +57,7 @@ pub fn resolve_pages(pages: &[Vec<Wanted>]) -> LayoutCells {
             if placed[page][index].is_some() {
                 continue;
             }
-            let footprint = held_on_grid(pages[page][index].footprint.cells());
+            let footprint = PAGE_GRID.held(pages[page][index].footprint.cells());
             let mut target = page + 1;
             // An empty page holds any footprint held on the grid, so a page
             // just added always takes it; the origin of that page is the
@@ -65,7 +65,7 @@ pub fn resolve_pages(pages: &[Vec<Wanted>]) -> LayoutCells {
             let cell = loop {
                 let added = target >= occupancy.len();
                 if added {
-                    occupancy.push(Occupancy::new());
+                    occupancy.push(Occupancy::new(PAGE_GRID));
                 }
                 match occupancy[target].first(footprint) {
                     Some(cell) => {
@@ -92,12 +92,6 @@ pub fn resolve_pages(pages: &[Vec<Wanted>]) -> LayoutCells {
         moved,
         spilled,
     }
-}
-
-/// A footprint cut to the grid: one wider or taller than a page is read as
-/// the whole width or height.
-fn held_on_grid((columns, rows): (u32, u32)) -> (u32, u32) {
-    (columns.clamp(1, GRID_COLUMNS), rows.clamp(1, GRID_ROWS))
 }
 
 /// `items`, page by page, sent to the page each shows on with its cell:
@@ -134,7 +128,7 @@ pub fn distribute<Item>(
 mod tests {
     use super::{distribute, resolve_pages};
     use crate::config::start::footprint::Footprint;
-    use crate::config::start::grid::{Wanted, inside};
+    use crate::config::start::grid::{Wanted, on_grid as inside};
     use crate::config::start::size::TileSize;
 
     fn large(column: u32, row: u32) -> Wanted {

@@ -1,8 +1,9 @@
-//! The layout as the edits see it: every page, folder, label and tile in
-//! order, each with the record it comes from and what that record stores, the
-//! cell a page's item sits at, the tiles with no record yet (the seed's, a
-//! launcher's no tile names), and the tiles hidden because their launcher is
-//! gone, kept in place so renumbering a parent never shifts them. It is built
+//! The layout as the edits see it: every page, folder, label, tab panel, tab
+//! and tile in order, each with the record it comes from and what that record
+//! stores, the cell an item sits at on its page or tab, what has no record
+//! yet (the seed's tiles, a launcher's no tile names, the tab a panel with
+//! none shows), and the tiles hidden because their launcher is gone, kept in
+//! place so renumbering a parent never shifts them. It is built
 //! from the same slots and the same cell resolution the shown layout comes
 //! from, so a position Start shows is a position here.
 
@@ -16,6 +17,7 @@ use super::super::label::LabelAlign;
 use super::super::size::TileSize;
 use super::super::target::TileTarget;
 
+pub(super) use super::holders::{Holder, holders};
 pub(super) use super::tree_build::build_tree;
 
 // #########
@@ -33,7 +35,8 @@ pub(super) enum NodeId {
 /// What a record stores of a node's place and size.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Stored {
-    /// `page.<id>` or `folder.<id>`, lower case; empty for a page.
+    /// `page.<id>`, `tab.<id>`, `folder.<id>` or `container.<id>`, lower
+    /// case; empty for a page.
     pub(super) parent: String,
     pub(super) order: Option<u32>,
     /// The footprint it reads as, clamped as it was read.
@@ -106,11 +109,34 @@ pub(super) struct LabelNode {
     pub(super) cell: Option<CellPlacement>,
 }
 
+/// A tab panel: its tabs, each with its own children on the tab's grid.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct PanelNode {
+    pub(super) id: NodeId,
+    pub(super) stored: Option<Stored>,
+    pub(super) size: Footprint,
+    /// Every tab, in order; there is always at least one.
+    pub(super) tabs: Vec<TabNode>,
+    /// Where it sits on its page.
+    pub(super) cell: Option<CellPlacement>,
+}
+
+/// One tab of a panel: its name (none for one Hexway names by its place)
+/// and its children, each at its cell on the tab's grid.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct TabNode {
+    pub(super) id: NodeId,
+    pub(super) stored: Option<Stored>,
+    pub(super) name: Option<String>,
+    pub(super) children: Vec<Node>,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub(super) enum Node {
     Tile(TileNode),
     Folder(FolderNode),
     Label(LabelNode),
+    Panel(PanelNode),
 }
 
 impl Node {
@@ -119,15 +145,17 @@ impl Node {
             Node::Tile(tile) => &tile.id,
             Node::Folder(folder) => &folder.id,
             Node::Label(label) => &label.id,
+            Node::Panel(panel) => &panel.id,
         }
     }
 
-    /// The cells it takes on its page.
+    /// The cells it takes on its page or tab.
     pub(super) fn footprint(&self) -> Footprint {
         match self {
             Node::Tile(tile) => tile.size.footprint(),
             Node::Folder(folder) => folder.size,
             Node::Label(label) => label.size,
+            Node::Panel(panel) => panel.size,
         }
     }
 
@@ -140,6 +168,7 @@ impl Node {
             Node::Tile(tile) => tile.stored.as_ref(),
             Node::Folder(folder) => folder.stored.as_ref(),
             Node::Label(label) => label.stored.as_ref(),
+            Node::Panel(panel) => panel.stored.as_ref(),
         }
     }
 
@@ -148,6 +177,7 @@ impl Node {
             Node::Tile(tile) => tile.cell,
             Node::Folder(folder) => folder.cell,
             Node::Label(label) => label.cell,
+            Node::Panel(panel) => panel.cell,
         }
     }
 
@@ -156,15 +186,25 @@ impl Node {
             Node::Tile(tile) => tile.cell = cell,
             Node::Folder(folder) => folder.cell = cell,
             Node::Label(label) => label.cell = cell,
+            Node::Panel(panel) => panel.cell = cell,
         }
     }
 
-    /// The tiles it holds: itself, or a group's, hidden ones included.
+    /// The tiles it holds on its own: itself, or a group's, hidden ones
+    /// included; none for a label or a panel.
     pub(super) fn tiles(&self) -> &[TileNode] {
         match self {
             Node::Tile(tile) => std::slice::from_ref(tile),
             Node::Folder(folder) => &folder.children,
-            Node::Label(_) => &[],
+            Node::Label(_) | Node::Panel(_) => &[],
+        }
+    }
+
+    /// A panel's tabs; none for anything else.
+    pub(super) fn tabs(&self) -> &[TabNode] {
+        match self {
+            Node::Panel(panel) => &panel.tabs,
+            _ => &[],
         }
     }
 }
