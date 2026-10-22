@@ -116,6 +116,7 @@ mod start_close;
 mod start_edits;
 mod start_frame;
 mod start_hotkey;
+mod start_icon_trim;
 mod start_input;
 mod start_instance;
 mod start_lifecycle;
@@ -154,8 +155,7 @@ use crate::platform::{HotkeyRegistration, ShellChangeRegistration, WinKeyHook, W
 use crate::render::{MotionScale, RenderDevice};
 use {apps_list::InstalledApps, bar_instance::BarInstance, drag_window::DragWindow, flyout::FlyoutInstance};
 use {hive_state::HiveState, imagery::IconState};
-use live_settings::LiveSettings;
-use runs::Runs;
+use {live_settings::LiveSettings, runs::Runs};
 use settings_window::SettingsApp;
 use start_instance::StartInstance;
 use window_tracking::WindowTracking;

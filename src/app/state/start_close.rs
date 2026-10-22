@@ -87,8 +87,8 @@ impl AppState {
         }
         self.release_pop_holds();
         self.sync_drag_window();
-        self.trim_icons();
         self.refresh_window_lists();
+        self.trim_icons();
         for action in kept {
             match action {
                 StartAction::Edit(edit) => self.commit_layout_edit(edit),

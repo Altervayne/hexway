@@ -61,11 +61,6 @@ impl RenderDevice {
         self.images().borrow().contains(key)
     }
 
-    /// Keep only the images under `keys`.
-    pub fn trim_images(&self, keys: &[u64]) {
-        self.images().borrow_mut().retain(keys);
-    }
-
     /// Drop the images under `keys`; any other image stays.
     pub fn drop_images(&self, keys: &[u64]) {
         self.images().borrow_mut().remove(keys);

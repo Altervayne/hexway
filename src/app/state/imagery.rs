@@ -32,7 +32,9 @@ pub(super) struct IconState {
     /// Keys the shell had no icon for, and when: their tiles keep their
     /// initials for a while.
     unavailable: Vec<(u64, Instant)>,
-    first_page: Vec<u64>,
+    pub(super) first_page: Vec<u64>,
+    /// The keys Start's view asked for since it last hid.
+    pub(super) start_asked: Vec<u64>,
     /// The first page's pixels, for a rebuilt device.
     kept: Vec<(u64, ImagePixels)>,
 }
@@ -45,6 +47,11 @@ impl AppState {
         }
         let scale = DpiScale::from_dots_per_inch(self.start.dpi);
         let wanted = self.start.start.wanted_icons(scale);
+        for request in &wanted {
+            if !self.icons.start_asked.contains(&request.key) {
+                self.icons.start_asked.push(request.key);
+            }
+        }
         self.request_icons(wanted);
     }
 
@@ -226,19 +233,5 @@ impl AppState {
                 eprintln!("hexway: an icon could not be restored: {error}");
             }
         }
-    }
-
-    /// Start hides: keep only the first page's icons and the page it shows.
-    pub(super) fn trim_icons(&mut self) {
-        let scale = DpiScale::from_dots_per_inch(self.start.dpi);
-        let mut keep = self.icons.first_page.clone();
-        keep.extend(
-            self.start
-                .start
-                .wanted_icons(scale)
-                .iter()
-                .map(|request| request.key),
-        );
-        self.render_device.trim_images(&keep);
     }
 }

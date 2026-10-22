@@ -1,5 +1,8 @@
-//! The GPU images Start draws, kept by key in a byte-counted cache that drops
-//! the least recently used past its budget. It lives inside the render device,
+//! The GPU images every window on the device draws (Start, the bars, the
+//! window list surface, the status panel, Settings), kept by key in one
+//! byte-counted cache that drops the least recently used past its budget. A
+//! key can be drawn by more than one window, so a window lets go only of the
+//! keys it alone asked for. It lives inside the render device,
 //! so a rebuilt device starts empty and no bitmap of a lost device is ever
 //! drawn; a key missing here is simply asked for again. Keys whose image will
 //! not come are marked, so drawing knows to stand something in for them
@@ -89,11 +92,6 @@ impl<Bitmap: Clone> ImageCache<Bitmap> {
         self.entries.iter().any(|entry| entry.key == key)
     }
 
-    /// Keep only the images under `keys`.
-    pub(super) fn retain(&mut self, keys: &[u64]) {
-        self.entries.retain(|entry| keys.contains(&entry.key));
-    }
-
     /// Drop the images under `keys`.
     pub(super) fn remove(&mut self, keys: &[u64]) {
         self.entries.retain(|entry| !keys.contains(&entry.key));
@@ -156,15 +154,13 @@ mod tests {
     }
 
     #[test]
-    fn a_trim_keeps_only_what_is_asked_for_and_a_key_is_replaced_in_place() {
+    fn a_key_is_replaced_in_place() {
         let mut cache: ImageCache<char> = ImageCache::new();
         cache.insert(1, 'a', 8, 8);
         cache.insert(2, 'b', 8, 8);
         cache.insert(1, 'z', 8, 8);
         assert_eq!(cache.get(1).map(|(bitmap, ..)| bitmap), Some('z'));
-        cache.retain(&[2]);
-        assert!(!cache.contains(1));
-        assert!(cache.contains(2));
+        assert_eq!(cache.entries.len(), 2);
     }
 
     #[test]
@@ -178,11 +174,25 @@ mod tests {
     }
 
     #[test]
-    fn a_failed_mark_holds_through_a_trim_and_goes_when_the_image_comes() {
+    fn letting_go_of_start_s_leftovers_keeps_what_a_bar_and_the_tray_draw() {
+        // Start asked for 1 to 4 and shows 2; a bar draws 3, the tray 9. What
+        // Start alone asked for is 1 and 4.
+        let mut cache: ImageCache<char> = ImageCache::new();
+        cache.insert(1, 'a', 8, 8);
+        cache.insert(3, 'c', 8, 8);
+        cache.insert(9, 't', 8, 8);
+        cache.remove(&[1, 4]);
+        assert!(!cache.contains(1));
+        assert!(cache.contains(3), "the bar's icon stays");
+        assert!(cache.contains(9), "the tray's picture stays");
+    }
+
+    #[test]
+    fn a_failed_mark_holds_through_a_drop_and_goes_when_the_image_comes() {
         let mut cache: ImageCache<char> = ImageCache::new();
         cache.mark_failed(7);
         cache.mark_failed(7);
-        cache.retain(&[]);
+        cache.remove(&[7]);
         assert!(cache.is_failed(7));
         cache.insert(7, 'a', 8, 8);
         assert!(!cache.is_failed(7), "an image stored is no longer failed");
