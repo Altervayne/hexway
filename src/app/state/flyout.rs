@@ -147,7 +147,7 @@ impl AppState {
             flyout.fit_name(&|text, style| measure.caret_stops(text, style));
         }
         let bar = self.bars.iter().find(|bar| bar.handle == bar_window);
-        let (Some(bar), Some(flyout)) = (bar, &self.flyout.flyout) else {
+        let (Some(bar), Some(_)) = (bar, &self.flyout.flyout) else {
             self.close_flyout(false);
             return;
         };
@@ -156,15 +156,13 @@ impl AppState {
         let scale = DpiScale::from_dots_per_inch(dpi);
         let anchor = self.flyout.anchor.or_else(|| bar.bar.window_button_rect(hit));
         let button = anchor.unwrap_or_default();
-        let size = flyout.size();
+        // Captured first: a card showing a minimized window grows the panel.
         self.capture_flyout_windows(dpi);
         let Some(flyout) = &self.flyout.flyout else {
             return;
         };
-        let (width, height) = (
-            scale.logical_to_physical(size.width),
-            scale.logical_to_physical(size.height),
-        );
+        let size = flyout.size();
+        let (width, height) = (scale.logical_to_physical(size.width), scale.logical_to_physical(size.height));
         let center = (
             bar_bounds.left + scale.logical_to_physical((button.left + button.right) / 2.0),
             bar_bounds.top + scale.logical_to_physical((button.top + button.bottom) / 2.0),

@@ -23,6 +23,7 @@ pub(in crate::ui) enum RowId {
     ShowPins,
     WideExpand,
     PreviewDelay,
+    MinimizedPreviews,
     ClockSeconds,
     SampleInterval,
     OpenStart,

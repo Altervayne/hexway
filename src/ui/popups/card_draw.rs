@@ -1,9 +1,10 @@
-//! A preview's cards: where each sits, where its live thumbnail goes, and how
-//! it is drawn around that thumbnail. The thumbnail's rectangle is a hole
-//! Hexway never paints, since DWM composes the thumbnail outside our drawing:
-//! the well's dark base is laid as bands around it, so it reads as a frame
-//! whatever order DWM and our content take. A card with no thumbnail (a
-//! minimized window, one DWM cannot show) shows its app's large icon instead.
+//! A preview's cards: where each sits, and how it is drawn around its live
+//! thumbnail. The thumbnail's rectangle is a hole Hexway never paints, since
+//! DWM composes the thumbnail outside our drawing: the well's dark base is
+//! laid as bands around it, so it reads as a frame whatever order DWM and our
+//! content take. A card with no thumbnail (a window that asks not to be
+//! captured, a minimized one DWM keeps no image of, one DWM cannot show)
+//! shows its app's large icon instead.
 
 // -- Crate Imports --
 use super::cards::{
@@ -12,11 +13,12 @@ use super::cards::{
 };
 use super::flyout::{MARGIN, WindowFlyout};
 use super::rows::FlyoutRow;
+use super::thumbnail_holes::bands_outside;
 use crate::config::BarStyle;
 use crate::render::theme::Palette;
 use crate::render::{
-    DpiScale, Error as RenderError, Fill, LogicalRect, LogicalSize, RenderContext, Shape,
-    TextAlignment, TextStyle,
+    DpiScale, Error as RenderError, Fill, LogicalRect, RenderContext, Shape, TextAlignment,
+    TextStyle,
 };
 use crate::ui::copy::TITLE_NOT_RESPONDING;
 use crate::ui::glyphs::glyph_edit::CLOSE;
@@ -46,43 +48,6 @@ impl WindowFlyout {
                 (index, shifted(rect, MARGIN))
             })
             .collect()
-    }
-
-    /// Whether the windows show as cards.
-    pub fn shows_cards(&self) -> bool {
-        self.cards.is_some()
-    }
-
-    /// Take each previewed window's visible size, in DIPs, by window id; a
-    /// window left out shows its icon. Returns whether any changed.
-    pub fn set_sources(&mut self, sources: Vec<(u64, LogicalSize)>) -> bool {
-        let changed = self.sources != sources;
-        self.sources = sources;
-        changed
-    }
-
-    /// Where each live thumbnail goes, by window id, in window DIPs.
-    pub fn thumbnails(&self, scale: DpiScale) -> Vec<(u64, LogicalRect)> {
-        if self.cards.is_none() {
-            return Vec::new();
-        }
-        self.boxes()
-            .into_iter()
-            .filter_map(|(index, card)| match &self.rows[index] {
-                FlyoutRow::Window { id, .. } => {
-                    let source = self.source_of(*id)?;
-                    Some((*id, thumbnail_fit(well_of(card), source, scale)))
-                }
-                _ => None,
-            })
-            .collect()
-    }
-
-    fn source_of(&self, id: u64) -> Option<LogicalSize> {
-        self.sources
-            .iter()
-            .find(|(window, _)| *window == id)
-            .map(|(_, size)| *size)
     }
 
     /// The large icons cards fall back on, at the pixel size they draw at.
@@ -138,7 +103,7 @@ impl WindowFlyout {
         match self.source_of(*id) {
             Some(source) => {
                 let hole = thumbnail_fit(well, source, scale);
-                for band in bands_around(well, hole) {
+                for band in bands_outside(well, &[hole]) {
                     context.fill_rect(band, palette.surface_base)?;
                 }
             }
@@ -255,76 +220,11 @@ impl WindowFlyout {
     }
 }
 
-/// The parts of `well` outside `hole`: above, below, and either side.
-fn bands_around(well: LogicalRect, hole: LogicalRect) -> Vec<LogicalRect> {
-    [
-        LogicalRect {
-            bottom: hole.top,
-            ..well
-        },
-        LogicalRect {
-            top: hole.bottom,
-            ..well
-        },
-        LogicalRect {
-            top: hole.top,
-            right: hole.left,
-            bottom: hole.bottom,
-            ..well
-        },
-        LogicalRect {
-            left: hole.right,
-            top: hole.top,
-            bottom: hole.bottom,
-            ..well
-        },
-    ]
-    .into_iter()
-    .filter(|band| band.width() > 0.0 && band.height() > 0.0)
-    .collect()
-}
-
 fn shifted(rect: LogicalRect, by: f32) -> LogicalRect {
     LogicalRect {
         left: rect.left + by,
         top: rect.top + by,
         right: rect.right + by,
         bottom: rect.bottom + by,
-    }
-}
-
-// #########
-// # Tests #
-// #########
-
-#[cfg(test)]
-mod tests {
-    use super::bands_around;
-    use crate::render::LogicalRect;
-
-    #[test]
-    fn the_bands_cover_the_well_and_never_the_hole() {
-        let well = LogicalRect {
-            left: 0.0,
-            top: 0.0,
-            right: 208.0,
-            bottom: 128.0,
-        };
-        let hole = LogicalRect {
-            left: 10.0,
-            top: 2.0,
-            right: 198.0,
-            bottom: 126.0,
-        };
-        let bands = bands_around(well, hole);
-        let area: f32 = bands.iter().map(|band| band.width() * band.height()).sum();
-        assert_eq!(area, 208.0 * 128.0 - hole.width() * hole.height());
-        for band in &bands {
-            let overlaps = band.left < hole.right
-                && hole.left < band.right
-                && band.top < hole.bottom
-                && hole.top < band.bottom;
-            assert!(!overlaps, "{band:?}");
-        }
     }
 }

@@ -205,6 +205,7 @@ impl LookLayer {
             SettingKey::Motion => self.motion.is_some(),
             SettingKey::WindowPreviews => self.window_list.previews.is_some(),
             SettingKey::PreviewDelay => self.window_list.preview_delay.is_some(),
+            SettingKey::MinimizedPreviews => self.window_list.minimized_previews.is_some(),
             SettingKey::ClockSeconds => self.clock_seconds.is_some(),
             SettingKey::SampleInterval => self.sample_interval.is_some(),
             SettingKey::Language => self.language.is_some(),

@@ -165,6 +165,12 @@ pub(super) const BAR: &[RowSpec] = &[
         Control::Segmented(copy::PREVIEW_DELAY_CHOICES),
     ),
     row(
+        RowId::MinimizedPreviews,
+        copy::MINIMIZED_PREVIEWS,
+        Some(SettingKey::MinimizedPreviews),
+        ON_OFF,
+    ),
+    row(
         RowId::ClockSeconds,
         copy::CLOCK_SECONDS,
         Some(SettingKey::ClockSeconds),

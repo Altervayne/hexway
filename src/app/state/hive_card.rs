@@ -1,8 +1,10 @@
 //! A hive's card, from a hover on its button: its name, how many of its
 //! windows are open and what a click does, a row per member (open or not,
-//! the one that comes to the front, the one Hexway cannot arrange), its
-//! miniature on the screens connected now, and what can be done from here, opening the installed app of a closed member
-//! among it. Like a window's preview it never takes the focus.
+//! the one that comes to the front, the one Hexway cannot arrange, a
+//! minimized one), its miniature on the screens connected now with each open
+//! member live in its zone, and what can be done from here, opening the
+//! installed app of a closed member among it. Like a window's preview it
+//! never takes the focus.
 
 // -- Crate Imports --
 use super::AppState;
@@ -16,7 +18,7 @@ use super::hive_words::SUGGESTED_NAME;
 use crate::app::windows::grouping::text_key;
 use crate::config::{HiveMode, HiveRecord, ScreenBox, TileTarget};
 use crate::locale::TextKey;
-use crate::ui::copy::{HIVE_OPEN_OF, MODE_ON_TOP, MODE_ONLY_THIS};
+use crate::ui::copy::{HIVE_OPEN_OF, MODE_ON_TOP, MODE_ONLY_THIS, PREVIEW_MINIMIZED};
 use crate::ui::{CardMiniature, CardZone, FlyoutRow, IconOf, MenuAction, button_face};
 
 impl AppState {
@@ -50,8 +52,19 @@ impl AppState {
             text: hive.name_or(self.catalog().text(SUGGESTED_NAME)).to_owned(),
             detail: catalog.fill(CARD_DETAIL, [&count, mode_text]),
         }];
+        // Each member's window while it is open on this desktop, which its
+        // zone shows live.
+        let windows: Vec<Option<u64>> = bound
+            .iter()
+            .map(|(_, at)| at.map(|at| &candidates[at]).filter(|candidate| candidate.listed))
+            .map(|candidate| candidate.map(|candidate| candidate.window.bits() as u64))
+            .collect();
         for (member, (_, at)) in hive.members.iter().zip(&bound) {
             let candidate = at.map(|at| &candidates[at]);
+            let minimized = candidate.is_some_and(|candidate| {
+                let entry = self.windows.model.entry_of(candidate.window);
+                entry.is_some_and(|entry| entry.reading.flags.minimized)
+            });
             let app = member
                 .app
                 .as_deref()
@@ -68,6 +81,7 @@ impl AppState {
                     Some(text(CARD_ADMINISTRATOR))
                 }
                 Some(_) if lead.as_deref() == Some(member.id.as_str()) => Some(text(CARD_LEAD)),
+                Some(_) if minimized => Some(text(PREVIEW_MINIMIZED)),
                 Some(_) => None,
             };
             rows.push(FlyoutRow::Member {
@@ -96,7 +110,7 @@ impl AppState {
                 });
             }
         }
-        rows.extend(self.hive_miniature(hive).map(FlyoutRow::Miniature));
+        rows.extend(self.hive_miniature(hive, &windows).map(FlyoutRow::Miniature));
         for (member, (_, at)) in hive.members.iter().zip(&bound) {
             let installed = member
                 .app
@@ -164,8 +178,9 @@ impl AppState {
 
 impl AppState {
     /// `hive`'s screens and its members' zones for its card, when it has an
-    /// arrangement for the screens connected now.
-    fn hive_miniature(&self, hive: &HiveRecord) -> Option<CardMiniature> {
+    /// arrangement for the screens connected now; `windows` holds each
+    /// member's window, by its place in the hive, while it shows live.
+    fn hive_miniature(&self, hive: &HiveRecord, windows: &[Option<u64>]) -> Option<CardMiniature> {
         let line = self.hive_lines().into_iter().find(|line| line.id == hive.id)?;
         let screens: Vec<ScreenBox> = self
             .settings
@@ -197,6 +212,7 @@ impl AppState {
                     title: member.title.clone(),
                     open: member.open,
                     lead: member.lead,
+                    window: windows.get(zone.member).copied().flatten(),
                 })
             })
             .collect();

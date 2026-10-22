@@ -7,6 +7,7 @@ mod activation;
 mod foreign_window;
 mod frame_bounds;
 mod placement_geometry;
+mod preview_source;
 mod shell_windows;
 mod taskbar_rule;
 mod thumbnail;

@@ -31,6 +31,8 @@ pub enum SettingKey {
     Motion,
     WindowPreviews,
     PreviewDelay,
+    /// A minimized window's preview shows Windows' image of it.
+    MinimizedPreviews,
     ClockSeconds,
     SampleInterval,
     Language,
@@ -90,7 +92,7 @@ pub enum SettingKey {
 
 impl SettingKey {
     /// Every key, for the locks `config.ini` sets.
-    pub const ALL: [SettingKey; 68] = [
+    pub const ALL: [SettingKey; 69] = [
         SettingKey::Preset,
         SettingKey::Form,
         SettingKey::BarStyle,
@@ -115,6 +117,7 @@ impl SettingKey {
         SettingKey::Motion,
         SettingKey::WindowPreviews,
         SettingKey::PreviewDelay,
+        SettingKey::MinimizedPreviews,
         SettingKey::ClockSeconds,
         SettingKey::SampleInterval,
         SettingKey::Language,

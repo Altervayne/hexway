@@ -55,6 +55,9 @@ impl EffectiveSettings {
             }
             SettingKey::WindowPreviews => self.window_list.previews == window_list.previews,
             SettingKey::PreviewDelay => self.window_list.preview_delay == window_list.preview_delay,
+            SettingKey::MinimizedPreviews => {
+                self.window_list.minimized_previews == window_list.minimized_previews
+            }
             SettingKey::SampleInterval => {
                 self.monitoring.sample_interval == MonitoringConfig::default().sample_interval
             }

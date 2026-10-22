@@ -1,7 +1,8 @@
 //! An app's badges on the window list's surfaces. A card's title row grows
-//! from 32 to 44 while any card in the panel shows progress or its overlay's
-//! words, and stays grown while the surface is open; under the title sit the
-//! progress words, then the overlay's, in `Caption`, `text_tertiary`. On a list's window and app rows the words trail at the
+//! from 32 to 44 while any card in the panel shows progress, its overlay's
+//! words or a minimized window's image, and stays grown while the surface is
+//! open; under the title sit "Minimized", the progress words, then the
+//! overlay's, in `Caption`, `text_tertiary`. On a list's window and app rows the words trail at the
 //! row's end and the title trims before them. The overlay icon sits on the
 //! row's icon corner, 12 on a 16 icon and 16 on a 24, half seen on a window
 //! that stopped responding. An overlay arrives
@@ -20,7 +21,7 @@ use crate::render::{DpiScale, Error as RenderError, LogicalRect, RenderContext, 
 use crate::ui::bar::{
     CallPlate, OverlayShown, ProgressShown, SlotBadge, call_plate, corner_rect, draw_call_plate, draw_overlay, overlay_opacity,
 };
-use crate::ui::copy::progress_words;
+use crate::ui::copy::{PREVIEW_MINIMIZED, progress_words};
 
 /// The title line and the words under it in a grown title row.
 const TITLE_LINE: (f32, f32) = (4.0, 24.0);
@@ -116,7 +117,8 @@ impl WindowFlyout {
         title_line(title_box, self.grown.words)
     }
 
-    /// The card's progress words under its title, in `title_box`'s row, then
+    /// The card's words under its title, in `title_box`'s row: "Minimized"
+    /// while it shows a minimized window's image, its progress words, then
     /// its overlay's words after them.
     pub(super) fn draw_card_words(
         &self,
@@ -126,7 +128,13 @@ impl WindowFlyout {
         title_box: LogicalRect,
     ) -> Result<(), RenderError> {
         let mut line = words_line(title_box);
-        if let Some(progress) = card_progress(row_badge(self.rows.get(index)), self.grown.words) {
+        if self.grown.words && self.shows_minimized(index) {
+            let text = self.catalog.text(PREVIEW_MINIMIZED);
+            context.draw_text(text, TextStyle::Caption, line, palette.text_tertiary, TextAlignment::Leading)?;
+            line.left += context.measure_text(text, TextStyle::Caption).width.ceil() + WORDS_GAP;
+        }
+        let progress = card_progress(row_badge(self.rows.get(index)), self.grown.words);
+        if let Some(progress) = progress.filter(|_| line.left < line.right) {
             let text = progress_words(progress, self.catalog);
             context.draw_text(&text, TextStyle::Caption, line, palette.text_tertiary, TextAlignment::Leading)?;
             line.left += context.measure_text(&text, TextStyle::Caption).width.ceil() + WORDS_GAP;

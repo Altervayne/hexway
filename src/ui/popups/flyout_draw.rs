@@ -210,6 +210,7 @@ impl WindowFlyout {
                 (palette, self.style),
                 bounds,
                 miniature,
+                &self.zone_thumbnails(context.dpi_scale()),
             ),
             FlyoutRow::App { .. } => self.draw_app_row(context, palette, (index, head), row),
             FlyoutRow::NewWindow { .. } => {

@@ -1,7 +1,7 @@
 //! The `[window_list]` keys: how window buttons show, whether they group by
-//! app, whether pinned apps show, which windows a bar lists, and how a Wide
-//! bar's tree expands. Both files read them through here. They are behaviour,
-//! not look, so no preset sets them.
+//! app, whether pinned apps show, which windows a bar lists, how a Wide
+//! bar's tree expands, and how previews show. Both files read them through
+//! here. They are behaviour, not look, so no preset sets them.
 
 // -- Crate Imports --
 use super::window_list_vocabulary::{WindowButtons, WindowExpand, WindowGrouping, WindowScope};
@@ -20,6 +20,7 @@ pub(in crate::config) const KEY_SCOPE: &str = "scope";
 pub(in crate::config) const KEY_EXPAND_WINDOWS: &str = "expand_windows";
 pub(in crate::config) const KEY_PREVIEWS: &str = "previews";
 pub(in crate::config) const KEY_PREVIEW_DELAY: &str = "preview_delay_ms";
+pub(in crate::config) const KEY_MINIMIZED_PREVIEWS: &str = "minimized_previews";
 /// A monitor section's own scope, in `config.ini` only.
 pub(in crate::config) const KEY_WINDOW_SCOPE: &str = "window_scope";
 
@@ -31,6 +32,7 @@ const WINDOW_LIST_KEYS: &[&str] = &[
     KEY_EXPAND_WINDOWS,
     KEY_PREVIEWS,
     KEY_PREVIEW_DELAY,
+    KEY_MINIMIZED_PREVIEWS,
 ];
 
 /// The hover preview delay's range, in milliseconds.
@@ -53,6 +55,7 @@ pub struct WindowListLayer {
     pub previews: Option<bool>,
     /// In milliseconds, clamped as read.
     pub preview_delay: Option<u64>,
+    pub minimized_previews: Option<bool>,
 }
 
 /// The window list every bar runs on when no file says otherwise.
@@ -67,6 +70,9 @@ pub struct EffectiveWindowList {
     /// how long, in milliseconds. Turning previews off keeps the delay.
     pub previews: bool,
     pub preview_delay: u64,
+    /// Whether a minimized window's preview, on a card or in a hive card's
+    /// zone, shows the image Windows keeps of it rather than its icon.
+    pub minimized_previews: bool,
 }
 
 impl EffectiveWindowList {
@@ -78,6 +84,7 @@ impl EffectiveWindowList {
         expand_windows: WindowExpand::ActiveApp,
         previews: true,
         preview_delay: 400,
+        minimized_previews: true,
     };
 
     /// `config.ini` over `settings.ini` over the defaults, key by key.
@@ -112,6 +119,10 @@ impl EffectiveWindowList {
                 .preview_delay
                 .or(settings.preview_delay)
                 .unwrap_or(default.preview_delay),
+            minimized_previews: config
+                .minimized_previews
+                .or(settings.minimized_previews)
+                .unwrap_or(default.minimized_previews),
         }
     }
 }
@@ -194,6 +205,14 @@ pub(in crate::config) fn read_window_list_section(
             diagnostics,
         )
     });
+    layer.minimized_previews = read_value(
+        section,
+        KEY_MINIMIZED_PREVIEWS,
+        parse_bool,
+        fallback("on"),
+        diagnostics,
+    )
+    .map(|(value, _)| value);
 }
 
 // #########
@@ -233,5 +252,19 @@ mod tests {
         assert_eq!(effective.buttons, WindowButtons::Labels);
         assert_eq!(effective.scope, WindowScope::MainAndThis);
         assert!(effective.show_pins);
+    }
+
+    #[test]
+    fn minimized_previews_are_on_unless_a_file_turns_them_off() {
+        let unset = WindowListLayer::default();
+        assert!(EffectiveWindowList::layered(&unset, &unset).minimized_previews);
+        let off = store_from_text("[window_list]\nminimized_previews = off\n").look().window_list;
+        assert_eq!(off.minimized_previews, Some(false));
+        let effective = EffectiveWindowList::layered(&WindowListLayer::default(), &off);
+        assert!(!effective.minimized_previews);
+        let config = WindowListLayer { minimized_previews: Some(true), ..WindowListLayer::default() };
+        assert!(EffectiveWindowList::layered(&config, &off).minimized_previews, "config.ini wins");
+        let unread = store_from_text("[window_list]\nminimized_previews = sometimes\n").look().window_list;
+        assert_eq!(unread.minimized_previews, None, "an invalid value leaves the default");
     }
 }

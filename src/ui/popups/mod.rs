@@ -1,8 +1,8 @@
 //! The window list's surfaces off the bar: the preview and the picker (an
-//! app's windows, as cards with live thumbnails or as a list), the menus, and
-//! the overflow list. A preview never takes the focus; the others take it
-//! after the click or key that opens them, and close on Esc, on a click away,
-//! or on any bar.
+//! app's windows, as cards with live thumbnails or as a list), a hive's card
+//! (its members live in their zones), the menus, and the overflow list. A
+//! preview never takes the focus; the others take it after the click or key
+//! that opens them, and close on Esc, on a click away, or on any bar.
 
 // Submodules.
 mod action_row_draw;
@@ -33,14 +33,16 @@ mod name_field;
 mod name_input;
 mod placement_outlines;
 mod preview_mode;
+mod preview_sources;
 mod rows;
+mod thumbnail_holes;
 mod volume_chip;
 #[cfg(test)]
 mod watch_budget_tests;
 
 pub use card_miniature::{CardMiniature, CardZone};
 pub use card_toolbar::{ThumbButtonShown, ThumbPicture, WindowCard, thumb_image_key, thumb_picture_key};
-pub use cards::CardLayout;
+pub use cards::{CardLayout, PreviewSource};
 pub use placement_outlines::OutlinePainter;
 pub use flyout::{FlyoutKind, WindowFlyout};
 pub use flyout_events::{FlyoutChoice, FlyoutKey, FlyoutOutcome, FlyoutPointer};

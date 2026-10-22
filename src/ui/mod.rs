@@ -89,7 +89,7 @@ pub use installer::{
 };
 pub use hover_card::{CARD_MARGIN, CardContent, CardTarget, HoverCardLayout, HoverCardPainter, clock_card};
 pub use status::{AttentionShown, InUseShown, IndicatorKind, IndicatorsShown, LanguageShown, QuietShown};
-pub use popups::{CardMiniature, CardZone, FIRST_COLOURS};
+pub use popups::{CardMiniature, CardZone, FIRST_COLOURS, PreviewSource};
 pub use settings::copy as settings_copy;
 pub use widget::{QuickAction, WidgetAction};
 pub use widgets::MediaPart;

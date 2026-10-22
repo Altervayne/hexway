@@ -14,6 +14,9 @@ pub const WANTS_YOU: TextKey = TextKey::new("window_list.wants_you");
 /// A hung window's title on its preview card.
 pub const TITLE_NOT_RESPONDING: TemplateKey<1> =
     TemplateKey::new("preview.title_not_responding", ["title"]);
+/// Under the title of a card showing a minimized window as it was when it
+/// minimized, and on a hive card's minimized member.
+pub const PREVIEW_MINIMIZED: TextKey = TextKey::new("preview.minimized");
 
 /// The naming popover's cell that shows every colour, and the one that
 /// folds them back.

@@ -30,8 +30,8 @@ use crate::config::hives::{
     KEY_DEFAULT_MODE, KEY_MEMBER_TABS, KEY_OUTLINES, KEY_PUT_BACK_HOTKEY, SECTION_HIVES,
 };
 use crate::config::windows::{
-    KEY_BUTTONS, KEY_EXPAND_WINDOWS, KEY_GROUPING, KEY_PREVIEW_DELAY, KEY_PREVIEWS, KEY_SCOPE,
-    KEY_SHOW_PINS, SECTION_WINDOW_LIST,
+    KEY_BUTTONS, KEY_EXPAND_WINDOWS, KEY_GROUPING, KEY_MINIMIZED_PREVIEWS, KEY_PREVIEW_DELAY,
+    KEY_PREVIEWS, KEY_SCOPE, KEY_SHOW_PINS, SECTION_WINDOW_LIST,
 };
 
 impl SettingKey {
@@ -53,7 +53,8 @@ impl SettingKey {
             | SettingKey::WindowScope
             | SettingKey::WindowExpand
             | SettingKey::WindowPreviews
-            | SettingKey::PreviewDelay => SECTION_WINDOW_LIST,
+            | SettingKey::PreviewDelay
+            | SettingKey::MinimizedPreviews => SECTION_WINDOW_LIST,
             SettingKey::ClockSeconds | SettingKey::WorldZone(_) | SettingKey::WorldLabel(_) => {
                 SECTION_CLOCK
             }
@@ -114,6 +115,7 @@ impl SettingKey {
             SettingKey::Motion => KEY_MOTION,
             SettingKey::WindowPreviews => KEY_PREVIEWS,
             SettingKey::PreviewDelay => KEY_PREVIEW_DELAY,
+            SettingKey::MinimizedPreviews => KEY_MINIMIZED_PREVIEWS,
             SettingKey::ClockSeconds => KEY_SECONDS,
             SettingKey::SampleInterval => KEY_SAMPLE_INTERVAL,
             SettingKey::Language => KEY_LANGUAGE,

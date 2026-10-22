@@ -197,6 +197,7 @@ pub(in crate::ui) fn toggle_state(model: &SettingsModel, id: RowId) -> bool {
     match id {
         RowId::Detail(detail) => settings.look.details.contains(detail),
         RowId::ShowPins => settings.window_list.show_pins,
+        RowId::MinimizedPreviews => settings.window_list.minimized_previews,
         RowId::ClockSeconds => settings.look.clock_seconds,
         RowId::NextEvent => settings.calendar_next_event,
         RowId::Agenda => settings.calendar_agenda,
@@ -243,6 +244,7 @@ pub(in crate::ui) fn toggle_edit(model: &SettingsModel, id: RowId) -> Option<(Ed
             }
         }
         RowId::ShowPins => Edit::ShowPins(on),
+        RowId::MinimizedPreviews => Edit::MinimizedPreviews(on),
         RowId::ClockSeconds => Edit::ClockSeconds(on),
         RowId::NextEvent => Edit::CalendarNextEvent(on),
         RowId::Agenda => Edit::CalendarAgenda(on),
@@ -309,6 +311,18 @@ mod tests {
         assert_eq!(chosen_option(&model, RowId::PreviewDelay), Some(3));
         let (edits, _) = option_edits(&model, RowId::PreviewDelay, 2).expect("an edit");
         assert_eq!(edits, [Edit::Previews(true), Edit::PreviewDelay(700)]);
+    }
+
+    #[test]
+    fn the_minimized_previews_switch_is_on_by_default_and_turns_off_in_one_edit() {
+        let mut model = model();
+        assert!(super::toggle_state(&model, RowId::MinimizedPreviews));
+        let (edit, label) = toggle_edit(&model, RowId::MinimizedPreviews).expect("an edit");
+        assert_eq!(edit, Edit::MinimizedPreviews(false));
+        assert_eq!(label.render(crate::locale::Catalog::english()), "Previews of minimized windows off");
+        model.settings.window_list.minimized_previews = false;
+        let back_on = toggle_edit(&model, RowId::MinimizedPreviews).map(|(edit, _)| edit);
+        assert_eq!(back_on, Some(Edit::MinimizedPreviews(true)));
     }
 
     #[test]

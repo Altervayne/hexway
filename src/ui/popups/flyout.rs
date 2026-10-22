@@ -12,7 +12,7 @@ use std::time::Instant;
 
 // -- Crate Imports --
 use super::card_toolbar::ToolbarPointer;
-use super::cards::{CardLayout, CardRows, cards_panel, close_of};
+use super::cards::{CardLayout, CardRows, PreviewSource, cards_panel, close_of};
 use super::flyout_fit::FittedText;
 use super::preview_mode::FlyoutMode;
 use super::rows::{FlyoutRow, ROW, panel_height, row_boxes, scrolling_rows};
@@ -94,8 +94,8 @@ pub struct WindowFlyout {
     /// The slot whose windows a picker shows, when it is not the button it
     /// was opened from (a picker opened from the overflow list).
     pub(super) slot: Option<u64>,
-    /// Each previewed window's visible size in DIPs, by its id.
-    pub(super) sources: Vec<(u64, LogicalSize)>,
+    /// Each previewed window as its thumbnail shows it, by its id.
+    pub(super) sources: Vec<(u64, PreviewSource)>,
     /// The hive a naming popover or a hive card is for, by id, and the
     /// member a pick of its windows is for.
     pub(super) hive: Option<String>,

@@ -351,6 +351,10 @@ preview_delay.label = Délai avant l'aperçu
 preview_delay.help = Temps de survol d'un bouton avant l'aperçu.
 preview_delay.keywords = survol aperçu délai miniature temps
 preview_delay.step = délai avant l'aperçu
+minimized_previews.label = Aperçus des fenêtres réduites
+minimized_previews.help = Désactivé : l'aperçu d'une fenêtre réduite montre son icône.
+minimized_previews.keywords = réduites réduite aperçu miniature image icône survol
+minimized_previews.step = aperçus des fenêtres réduites
 clock_seconds.label = Afficher les secondes
 clock_seconds.help = Les barres console les affichent toujours.
 clock_seconds.keywords = horloge secondes heure
@@ -972,6 +976,7 @@ progress = {value} %
 progress_paused = En pause à {value} %
 progress_error = Erreur
 progress_working = En cours...
+minimized = Réduite
 
 [hive.mode]
 minimizes_others = Réduit les autres

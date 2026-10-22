@@ -49,6 +49,7 @@ pub enum Edit {
     Previews(bool),
     /// In milliseconds.
     PreviewDelay(u64),
+    MinimizedPreviews(bool),
     ClockSeconds(bool),
     /// In milliseconds.
     SampleInterval(u64),
@@ -139,6 +140,7 @@ impl Edit {
             Edit::WindowExpand(_) => SettingKey::WindowExpand,
             Edit::Previews(_) => SettingKey::WindowPreviews,
             Edit::PreviewDelay(_) => SettingKey::PreviewDelay,
+            Edit::MinimizedPreviews(_) => SettingKey::MinimizedPreviews,
             Edit::ClockSeconds(_) => SettingKey::ClockSeconds,
             Edit::SampleInterval(_) => SettingKey::SampleInterval,
             Edit::HiveMode(_) => SettingKey::HiveDefaultMode,
@@ -257,6 +259,7 @@ impl Edit {
             Edit::LockLayout(on)
             | Edit::ShowPins(on)
             | Edit::Previews(on)
+            | Edit::MinimizedPreviews(on)
             | Edit::ClockSeconds(on)
             | Edit::MemberTabs(on)
             | Edit::Outlines(on)
@@ -356,6 +359,9 @@ mod tests {
                 .preview_delay,
             Some(700)
         );
+        let minimized = round_trip(&Edit::MinimizedPreviews(false)).window_list;
+        assert_eq!(minimized.minimized_previews, Some(false));
+        assert_eq!(Edit::MinimizedPreviews(false).value_text(), "false");
         let hotkey = HotkeySetting::parse("alt+shift+k").expect("a chord");
         assert_eq!(
             round_trip(&Edit::StartHotkey(hotkey)).start_hotkey,

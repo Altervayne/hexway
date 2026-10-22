@@ -454,6 +454,10 @@ preview_delay.label = Hover preview delay
 preview_delay.help = How long the pointer rests before previews show.
 preview_delay.keywords = hover preview delay thumbnail time peek
 preview_delay.step = Hover preview delay
+minimized_previews.label = Previews of minimized windows
+minimized_previews.help = Off: a minimized window's preview shows its icon.
+minimized_previews.keywords = minimized minimised preview thumbnail snapshot image icon hover peek
+minimized_previews.step = Previews of minimized windows
 clock_seconds.label = Show seconds
 clock_seconds.help = Console bars always show them.
 clock_seconds.keywords = clock seconds time
@@ -1214,6 +1218,9 @@ progress_paused = Paused at {value}%
 progress_error = Error
 # The app is busy with no known length.
 progress_working = Working...
+# Under the title of a card showing a minimized window as it was when it
+# minimized, and under a hive card's minimized member.
+minimized = Minimized
 
 [hive.mode]
 # The naming popover's two modes: the other windows are minimized, or stay.

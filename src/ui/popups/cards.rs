@@ -40,6 +40,14 @@ const LEAST_ROW_WIDTH: f32 = 240.0;
 /// The most windows shown as cards; more show as a list.
 pub const MOST_CARDS: usize = 5;
 
+/// A previewed window as its thumbnail shows it: its size in DIPs, and
+/// whether it is DWM's image of it from when it minimized.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PreviewSource {
+    pub size: LogicalSize,
+    pub minimized: bool,
+}
+
 /// How the cards stand.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CardLayout {

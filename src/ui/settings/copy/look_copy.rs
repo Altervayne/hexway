@@ -228,6 +228,13 @@ pub const PREVIEW_DELAY_CHOICES: &[TextKey] = &[
     TextKey::new("settings.choice.preview_delay.long"),
     TextKey::new("settings.choice.preview_delay.off"),
 ];
+pub const MINIMIZED_PREVIEWS: RowCopy = copy(
+    GROUP_WINDOW_LIST,
+    TextKey::new("settings.row.minimized_previews.label"),
+    TextKey::new("settings.row.minimized_previews.help"),
+    TextKey::new("settings.row.minimized_previews.keywords"),
+)
+.with_step(TextKey::new("settings.row.minimized_previews.step"));
 
 pub const CLOCK_SECONDS: RowCopy = copy(
     GROUP_CLOCK,
