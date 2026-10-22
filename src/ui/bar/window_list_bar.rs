@@ -36,18 +36,24 @@ impl Bar {
     /// where the buttons draw titles as laid out now (a Wide bar's rows
     /// always do, adaptive buttons only while their labels fit).
     pub fn set_window_list(&mut self, view: WindowListView) -> bool {
+        self.set_window_list_at(view, Instant::now())
+    }
+
+    /// Take the application's view of the list, as it stands at `now`.
+    pub(super) fn set_window_list_at(&mut self, view: WindowListView, now: Instant) -> bool {
         let titles_drawn = self.spec.is_wide() || self.layout.list_labelled;
         // The breaths it hands over are taken at once, and the view is kept
         // still: a breath alone repaints, once.
         let (handed, view) = take_breaths(view);
         let breathes = !handed.is_empty();
         self.list_layers.called = breathes;
-        let now = Instant::now();
         self.list_layers.handed.extend(handed.into_iter().map(|(key, generation)| (key, generation, now)));
         // A progress value that draws the same lanes is taken but repaints
         // nothing.
         let alike = self.only_lanes_alike(&view);
-        (self.window_list.offer(view, titles_drawn) && !alike) || breathes
+        self.settle_view(&view, now);
+        let changed = (self.window_list.offer(view, titles_drawn) && !alike) || breathes;
+        self.settled_back(now) || changed
     }
 
     /// The icons the list's buttons and the Start button want, at the

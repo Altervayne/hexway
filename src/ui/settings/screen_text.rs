@@ -117,6 +117,7 @@ pub(in crate::ui) fn screen_words(
 fn own_help(id: RowId) -> TemplateKey<1> {
     match id {
         RowId::ScreenForm => copy::HELP_OWN_FORM,
+        RowId::ScreenAlignment => copy::HELP_OWN_ALIGNMENT,
         RowId::ScreenWindows => copy::HELP_OWN_WINDOWS,
         _ => copy::HELP_OWN_SIZE,
     }
@@ -141,6 +142,7 @@ pub(in crate::ui) fn general_value(
         }
         RowId::ScreenWidth => named(copy::WIDTH_CHOICES, RowId::Width),
         RowId::ScreenForm => named(copy::FORM_CHOICES, RowId::Form),
+        RowId::ScreenAlignment => named(copy::ALIGNMENT_CHOICES, RowId::Alignment),
         RowId::ScreenWindows => named(copy::WINDOW_SCOPE_CHOICES, RowId::WindowScope),
         _ => None,
     }
@@ -289,6 +291,7 @@ mod tests {
                     pop_out_refused: false,
                     pop_out_kept_by_taskbar: false,
                     net_shown: false,
+                    cannot_centre: false,
                 };
                 adjust(index, &mut line);
                 line

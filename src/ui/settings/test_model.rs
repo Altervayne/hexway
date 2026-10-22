@@ -84,6 +84,7 @@ pub(in crate::ui) fn model_on_screens(config_file: &ConfigFile, count: usize) ->
             pop_out_refused: false,
             pop_out_kept_by_taskbar: false,
             net_shown: false,
+            cannot_centre: false,
         })
         .collect();
     model

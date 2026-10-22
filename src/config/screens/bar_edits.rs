@@ -26,7 +26,7 @@ use crate::config::look::{BarForm, BarWidth, KEY_FORM, KEY_THICKNESS, KEY_WIDTH}
 use crate::config::settings::{SettingsStore, StoreOperation};
 use crate::config::start::{IdDrawer, IdSource};
 use crate::config::values::edge_name;
-use crate::config::windows::{KEY_WINDOW_SCOPE, WindowScope};
+use crate::config::windows::{BarAlignment, KEY_ALIGNMENT, KEY_WINDOW_SCOPE, WindowScope};
 
 // #########
 // # Edits #
@@ -43,6 +43,7 @@ pub enum BarEdit {
     Thickness(Option<u32>),
     Width(Option<BarWidth>),
     WindowScope(Option<WindowScope>),
+    Alignment(Option<BarAlignment>),
     Profile(BarProfile),
     /// A module switched on or off on a custom bar.
     Module(BarModule, bool),
@@ -178,6 +179,7 @@ fn bar_entries(
         BarEdit::WindowScope(scope) => {
             vec![(KEY_WINDOW_SCOPE, scope.map(|scope| scope.token().to_owned()))]
         }
+        BarEdit::Alignment(alignment) => vec![(KEY_ALIGNMENT, alignment.map(|alignment| alignment.token().to_owned()))],
         BarEdit::Profile(BarProfile::Custom) => {
             let zones = zones.unwrap_or_else(|| target.lineup.zones());
             let mut entries = vec![(KEY_PROFILE, Some(BarProfile::Custom.token().to_owned()))];

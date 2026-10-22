@@ -42,6 +42,7 @@ const RETIRED_BAR_SECTION: &str = "bar";
 const MONITOR_FALLBACKS: BarFallbacks = BarFallbacks {
     look: "[look]",
     scope: "[window_list] scope",
+    alignment: "[window_list] alignment",
     profile: "the screen's own",
 };
 

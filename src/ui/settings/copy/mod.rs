@@ -5,6 +5,7 @@
 //! here too.
 
 // Submodules.
+mod alignment_copy;
 mod calendar_copy;
 mod chrome;
 mod connection_copy;
@@ -34,6 +35,7 @@ mod tray_copy;
 mod visibility_copy;
 
 pub use crate::ui::copy::{KEY_ALT, KEY_CTRL, KEY_SHIFT, KEY_SPACE, KEY_WIN};
+pub use alignment_copy::*;
 pub use calendar_copy::*;
 pub use chrome::*;
 pub use connection_copy::*;

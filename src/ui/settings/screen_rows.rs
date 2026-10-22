@@ -1,11 +1,11 @@
 //! The rows of the Screens page: the map, the selected screen's own rows
-//! (its bar on or off, its edge, size, form, content, the modules of a custom
-//! bar, which windows it lists, how it pops out), the rows for every screen
-//! (the edge everywhere, new screens, where Start's hotkey opens Start, and
-//! what fullscreen does), and the screens not connected. Which rows show
-//! follows the selected screen (`row_rule`): a top or bottom bar offers a
-//! thickness, a left or right one a width, only a custom bar its module
-//! switches, and only a popped-out islands bar its islands' rows.
+//! (its bar on or off, its edge, size, form, alignment, content, the modules
+//! of a custom bar, which windows it lists, how it pops out), the rows for
+//! every screen (the edge everywhere, new screens, where Start's hotkey opens
+//! Start, and what fullscreen does), and the screens not connected. Which
+//! rows show follows the selected screen (`row_rule`): a top or bottom bar
+//! offers a thickness, a left or right one a width, only a custom bar its
+//! module switches, and only a popped-out islands bar its islands' rows.
 
 // -- Crate Imports --
 use super::copy;
@@ -37,6 +37,12 @@ pub(super) const SCREENS: &[RowSpec] = &[
         copy::SCREEN_FORM,
         None,
         Control::Segmented(copy::SCREEN_FORM_CHOICES),
+    ),
+    row(
+        RowId::ScreenAlignment,
+        copy::SCREEN_ALIGNMENT,
+        None,
+        Control::Segmented(copy::SCREEN_ALIGNMENT_CHOICES),
     ),
     row(
         RowId::ScreenContent,
@@ -124,6 +130,7 @@ pub(in crate::ui) fn is_screen_row(id: RowId) -> bool {
             | RowId::ScreenThickness
             | RowId::ScreenWidth
             | RowId::ScreenForm
+            | RowId::ScreenAlignment
             | RowId::ScreenContent
             | RowId::ScreenModule(_)
             | RowId::ScreenWindows
@@ -146,6 +153,7 @@ pub(in crate::ui) fn bar_key_of(id: RowId) -> Option<BarKey> {
         RowId::ScreenThickness => BarKey::Thickness,
         RowId::ScreenWidth => BarKey::Width,
         RowId::ScreenForm => BarKey::Form,
+        RowId::ScreenAlignment => BarKey::Alignment,
         RowId::ScreenContent => BarKey::Profile,
         RowId::ScreenModule(_) => BarKey::Zones,
         RowId::ScreenWindows => BarKey::WindowScope,

@@ -59,7 +59,7 @@ impl Bar {
         }
     }
 
-    fn state_for(&self, element: &PlacedElement) -> WidgetState {
+    pub(super) fn state_for(&self, element: &PlacedElement) -> WidgetState {
         WidgetState {
             hovered: self.interaction.hovered == Some(element.path),
             pressed: self.interaction.pressed == Some(element.path),
@@ -70,7 +70,8 @@ impl Bar {
     }
 
     /// Lay out one frame and draw it, unless the islands are layers of
-    /// their own. The layout becomes the hit-test cache.
+    /// their own. The layout becomes the hit-test cache. While the centred
+    /// group glides, the base leaves its parts to their layers.
     pub fn draw(
         &mut self,
         context: &mut RenderContext<'_>,
@@ -90,12 +91,28 @@ impl Bar {
             &self.window_list_input(),
             tray,
         );
+        self.begin_glide(&layout, bar_size, std::time::Instant::now());
         if !self.islands_layered() {
-            self.paint_layout(context, palette, &layout)?;
+            match self.glide_base(&layout) {
+                Some(base) => self.paint_layout_over(context, palette, &base, Some(&layout))?,
+                None => self.paint_layout(context, palette, &layout)?,
+            }
         }
         self.layout = layout;
         self.bar_size = bar_size;
         Ok(())
+    }
+
+    /// The look this bar's elements draw in.
+    pub(super) fn look<'look>(&'look self, palette: &'look Palette) -> BarLook<'look> {
+        BarLook {
+            palette,
+            spec: &self.spec,
+            catalog: self.catalog,
+            floating: self.floating,
+            attention: self.status.attention,
+            badges: self.badge_look(),
+        }
     }
 
     /// Draw `layout`: shadows, containers, the console logo's glow,
@@ -107,16 +124,21 @@ impl Bar {
         palette: &Palette,
         layout: &BarLayout,
     ) -> Result<(), RenderError> {
-        let look = BarLook {
-            palette,
-            spec: &self.spec,
-            catalog: self.catalog,
-            floating: self.floating,
-            attention: self.status.attention,
-            badges: self.badge_look(),
-        };
-        if self.spec.is_islands() {
-            containers::draw_elevation(context, layout, &look)?;
+        self.paint_layout_over(context, palette, layout, Some(layout))
+    }
+
+    /// Draw `layout` with the islands of `elevated` casting their shadows,
+    /// or none.
+    pub(super) fn paint_layout_over(
+        &self,
+        context: &mut RenderContext<'_>,
+        palette: &Palette,
+        layout: &BarLayout,
+        elevated: Option<&BarLayout>,
+    ) -> Result<(), RenderError> {
+        let look = self.look(palette);
+        if let Some(elevated) = elevated.filter(|_| self.spec.is_islands()) {
+            containers::draw_elevation(context, elevated, &look)?;
         }
         containers::draw_containers(context, layout, &look)?;
         if self.status.logo.get().glows(self.spec.is_console(), self.start_picture.borrow().is_some()) {
@@ -134,21 +156,7 @@ impl Bar {
             plates::draw_plates(context, element, container, self.state_for(element), &look)?;
         }
         for element in &layout.elements {
-            if element.kind == ModuleKind::WindowList {
-                self.draw_window_element(context, element, layout, &look)?;
-                continue;
-            }
-            let Some(widget) = self.widget_at(element.path) else {
-                continue;
-            };
-            let frame = WidgetFrame {
-                bounds: element.visual,
-                state: self.state_for(element),
-                compact: element.compact,
-                media_fit: layout.media_fit,
-                look: &look,
-            };
-            context.with_clip(element.visual, |context| widget.draw(context, &frame))?;
+            self.paint_content(context, element, layout, &look)?;
         }
         self.draw_progress_line(context, layout, palette)?;
         self.draw_outer_marks(context, layout, &look)?;
@@ -161,6 +169,31 @@ impl Bar {
             }
         }
         Ok(())
+    }
+
+    /// One element's content, clipped to its rect: a window button, or a
+    /// widget in its frame.
+    pub(super) fn paint_content(
+        &self,
+        context: &mut RenderContext<'_>,
+        element: &PlacedElement,
+        layout: &BarLayout,
+        look: &BarLook<'_>,
+    ) -> Result<(), RenderError> {
+        if element.kind == ModuleKind::WindowList {
+            return self.draw_window_element(context, element, layout, look);
+        }
+        let Some(widget) = self.widget_at(element.path) else {
+            return Ok(());
+        };
+        let frame = WidgetFrame {
+            bounds: element.visual,
+            state: self.state_for(element),
+            compact: element.compact,
+            media_fit: layout.media_fit,
+            look,
+        };
+        context.with_clip(element.visual, |context| widget.draw(context, &frame))
     }
 
     /// One window button: a slot, its placeholder, or the overflow tile.
@@ -189,7 +222,7 @@ impl Bar {
                 .iter()
                 .filter(|slot| !shown.contains(&slot.key));
             ButtonContent::overflow(hidden)
-        } else if self.window_list.is_placeholder(key) {
+        } else if self.window_list.is_placeholder(key) && !self.draws_gone_buttons() {
             ButtonContent::Placeholder
         } else if let Some((_, child)) = self.window_list.child(key) {
             ButtonContent::Child(child)
@@ -211,7 +244,7 @@ impl Bar {
 
     /// The console logo's accent glow, behind the logo, following the
     /// hexagon its brackets trace.
-    fn draw_logo_glow(
+    pub(super) fn draw_logo_glow(
         &self,
         context: &mut RenderContext<'_>,
         layout: &BarLayout,

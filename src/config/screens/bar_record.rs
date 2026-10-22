@@ -18,6 +18,7 @@ pub(in crate::config) const KEY_SCREEN: &str = "screen";
 const FALLBACKS: BarFallbacks = BarFallbacks {
     look: "[look]",
     scope: "[window_list] scope",
+    alignment: "[window_list] alignment",
     profile: "the screen's own",
 };
 

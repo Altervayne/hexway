@@ -1,10 +1,11 @@
-//! The `[window_list]` keys: how window buttons show, whether they group by
-//! app, whether pinned apps show, which windows a bar lists, how a Wide
-//! bar's tree expands, and how previews show. Both files read them through
-//! here. They are behaviour, not look, so no preset sets them.
+//! The `[window_list]` keys: where Start and the windows sit on a top or
+//! bottom bar, how window buttons show, whether they group by app, whether
+//! pinned apps show, which windows a bar lists, how a Wide bar's tree
+//! expands, and how previews show. Both files read them through here. They
+//! are behaviour, not look, so no preset sets them.
 
 // -- Crate Imports --
-use super::window_list_vocabulary::{WindowButtons, WindowExpand, WindowGrouping, WindowScope};
+use super::window_list_vocabulary::{BarAlignment, WindowButtons, WindowExpand, WindowGrouping, WindowScope};
 use crate::config::diagnostic::Diagnostic;
 use crate::config::ini::IniSection;
 use crate::config::look::LayerSource;
@@ -13,6 +14,8 @@ use crate::config::values::{
 };
 
 pub(in crate::config) const SECTION_WINDOW_LIST: &str = "window_list";
+/// Also a bar record's and a monitor section's own key.
+pub(in crate::config) const KEY_ALIGNMENT: &str = "alignment";
 pub(in crate::config) const KEY_BUTTONS: &str = "buttons";
 pub(in crate::config) const KEY_GROUPING: &str = "grouping";
 pub(in crate::config) const KEY_SHOW_PINS: &str = "show_pins";
@@ -25,6 +28,7 @@ pub(in crate::config) const KEY_MINIMIZED_PREVIEWS: &str = "minimized_previews";
 pub(in crate::config) const KEY_WINDOW_SCOPE: &str = "window_scope";
 
 const WINDOW_LIST_KEYS: &[&str] = &[
+    KEY_ALIGNMENT,
     KEY_BUTTONS,
     KEY_GROUPING,
     KEY_SHOW_PINS,
@@ -47,6 +51,7 @@ const MAXIMUM_PREVIEW_DELAY: u64 = 2000;
 /// its field `None`, and the resolver takes the next layer.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct WindowListLayer {
+    pub alignment: Option<BarAlignment>,
     pub buttons: Option<WindowButtons>,
     pub grouping: Option<WindowGrouping>,
     pub show_pins: Option<bool>,
@@ -61,6 +66,9 @@ pub struct WindowListLayer {
 /// The window list every bar runs on when no file says otherwise.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct EffectiveWindowList {
+    /// Where a top or bottom bar without its own value puts Start and the
+    /// windows.
+    pub alignment: BarAlignment,
     pub buttons: WindowButtons,
     pub grouping: WindowGrouping,
     pub show_pins: bool,
@@ -77,6 +85,7 @@ pub struct EffectiveWindowList {
 
 impl EffectiveWindowList {
     pub const DEFAULT: EffectiveWindowList = EffectiveWindowList {
+        alignment: BarAlignment::Left,
         buttons: WindowButtons::Icons,
         grouping: WindowGrouping::App,
         show_pins: true,
@@ -94,6 +103,7 @@ impl EffectiveWindowList {
     ) -> EffectiveWindowList {
         let default = EffectiveWindowList::DEFAULT;
         EffectiveWindowList {
+            alignment: config.alignment.or(settings.alignment).unwrap_or(default.alignment),
             buttons: config
                 .buttons
                 .or(settings.buttons)
@@ -140,6 +150,8 @@ pub(in crate::config) fn read_window_list_section(
         LayerSource::ConfigFile => format!("settings.ini or {default}"),
         LayerSource::SettingsFile => default.to_owned(),
     };
+    layer.alignment = read_value(section, KEY_ALIGNMENT, BarAlignment::parse, fallback("left"), diagnostics)
+        .map(|(value, _)| value);
     layer.buttons = read_value(
         section,
         KEY_BUTTONS,
@@ -252,6 +264,20 @@ mod tests {
         assert_eq!(effective.buttons, WindowButtons::Labels);
         assert_eq!(effective.scope, WindowScope::MainAndThis);
         assert!(effective.show_pins);
+    }
+
+    #[test]
+    fn the_alignment_reads_both_spellings_and_stays_left_by_default() {
+        use super::BarAlignment;
+        let unset = WindowListLayer::default();
+        assert_eq!(EffectiveWindowList::layered(&unset, &unset).alignment, BarAlignment::Left);
+        for written in ["centred", "Centered", "centre", "center"] {
+            let layer = store_from_text(&format!("[window_list]\nalignment = {written}\n")).look().window_list;
+            assert_eq!(layer.alignment, Some(BarAlignment::Centred), "{written}");
+        }
+        assert_eq!(BarAlignment::Centred.token(), "centred");
+        let unread = store_from_text("[window_list]\nalignment = middle\n").look().window_list;
+        assert_eq!(unread.alignment, None);
     }
 
     #[test]

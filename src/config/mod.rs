@@ -148,14 +148,14 @@ pub use state_file::{
 };
 pub use shell_restore::{Hold, LastEnd, RecordRead, RecordWriteError, RestoreFile, RestoreRecord, SetAside, default_restore_path};
 pub use status::{
-    CALENDAR_FILE_SLOTS, CalendarPath, MOST_HIDDEN_PLAYERS, MediaLinger, StatusIcon, StatusIcons, WORLD_CLOCK_SLOTS,
-    WorldClock, calendar_file_name, calendar_paths, hexway_folders,
+    CALENDAR_FILE_SLOTS, CalendarPath, CentredMediaPlace, MOST_HIDDEN_PLAYERS, MediaLinger, MediaPlace, StatusIcon,
+    StatusIcons, WORLD_CLOCK_SLOTS, WorldClock, calendar_file_name, calendar_paths, hexway_folders,
 };
 pub use tray::{TrayIdentity, TrayPlace, TraySlot, parse_guid, tray_move_operations, tray_record_for};
 pub use trust::{TrustFile, default_trust_path, load_trust, save_trust};
 pub(crate) use trust::sha256_hex;
 pub use windows::{
-    PinRecord, WindowButtons, WindowExpand, WindowGrouping, WindowScope, pin_to_bar,
+    BarAlignment, PinRecord, WindowButtons, WindowExpand, WindowGrouping, WindowScope, pin_to_bar,
     unpin_from_bar, untrusted_pin,
 };
 

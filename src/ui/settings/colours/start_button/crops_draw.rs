@@ -37,6 +37,9 @@ fn crop_spec(form: BarForm, style: BarStyle, edge: DockEdge) -> BarSpec {
         lineup: BarLineup::default(),
         media_titles: true,
         status_icons: crate::config::StatusIcons::ALL,
+        alignment: crate::config::BarAlignment::Left,
+        media_place: crate::config::MediaPlace::BarEnd,
+        centred_media_place: crate::config::CentredMediaPlace::Left,
     }
 }
 

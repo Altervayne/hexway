@@ -13,6 +13,7 @@ mod arranger_notices;
 mod bar_history;
 mod bar_instance;
 mod breath_timer;
+mod group_timer;
 mod builtin_runs;
 mod bar_menu;
 mod bar_other_buttons;

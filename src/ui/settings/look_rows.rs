@@ -124,10 +124,28 @@ pub(super) const APPEARANCE: &[RowSpec] = &[
 ];
 
 pub(super) const BAR: &[RowSpec] = &[
+    row(
+        RowId::MediaPlace,
+        copy::MEDIA_PLACE,
+        Some(SettingKey::MediaPlace),
+        Control::Segmented(copy::MEDIA_PLACE_CHOICES),
+    ),
+    row(
+        RowId::CentredMediaPlace,
+        copy::CENTRED_MEDIA_PLACE,
+        Some(SettingKey::MediaPlaceCentred),
+        Control::Segmented(copy::CENTRED_MEDIA_PLACE_CHOICES),
+    ),
     super::status_page::ON_THE_BAR,
     super::status_page::CALENDAR_PAGE,
     super::status_page::QUICK_SETTINGS_PAGE,
     super::status_page::TRAY_PAGE,
+    row(
+        RowId::Alignment,
+        copy::ALIGNMENT,
+        Some(SettingKey::WindowAlignment),
+        Control::Segmented(copy::ALIGNMENT_CHOICES),
+    ),
     row(
         RowId::WindowButtons,
         copy::WINDOW_BUTTONS,

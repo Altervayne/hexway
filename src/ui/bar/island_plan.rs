@@ -1,7 +1,8 @@
-//! The islands half of a placement: the Start island at the bar's start, and
-//! the End zone's islands packed back from its end. A horizontal console bar
-//! gives telemetry an island of its own, textured; every other island holds
-//! its zone's groups with a group gap between them.
+//! The islands half of a placement: the Start island at the bar's start, or
+//! at the head of a centred group, and the End zone's islands packed back
+//! from its end. A horizontal console bar gives telemetry an island of its
+//! own, textured; every other island holds its zone's groups with a group gap
+//! between them.
 
 // -- Crate Imports --
 use super::axis_rect::AxisRect;
@@ -11,7 +12,9 @@ use super::plan::{Item, Plan, PlanContext};
 use super::spec::{ModuleKind, Orientation};
 
 impl Plan {
-    pub(super) fn place_start_islands(&mut self, context: &PlanContext<'_>, items: &[Item]) {
+    /// The Start zone's islands, packed from `from`: the bar's start, or
+    /// where a centred group begins.
+    pub(super) fn place_start_islands(&mut self, context: &PlanContext<'_>, items: &[Item], from: f32) {
         let PlanContext {
             spec,
             frame,
@@ -24,7 +27,7 @@ impl Plan {
             (true, true) => IslandShape::VerticalHexagon,
             (true, false) => IslandShape::Hexagon,
         };
-        let mut cursor = frame.end_margin;
+        let mut cursor = from;
         for item in items {
             let island = AxisRect {
                 main: cursor,

@@ -87,6 +87,35 @@ impl WindowScope {
     }
 }
 
+/// Where a top or bottom bar puts Start and its windows: from the bar's
+/// start, or as one group on the bar's centre. Side bars always start at the
+/// top and keep the value for when they come back to a top or bottom edge.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum BarAlignment {
+    #[default]
+    Left,
+    Centred,
+}
+
+impl BarAlignment {
+    // Windows says "center"; every spelling reads, the first is written.
+    const TOKENS: [(BarAlignment, &'static str); 5] = [
+        (BarAlignment::Left, "left"),
+        (BarAlignment::Centred, "centred"),
+        (BarAlignment::Centred, "centered"),
+        (BarAlignment::Centred, "centre"),
+        (BarAlignment::Centred, "center"),
+    ];
+
+    pub fn token(self) -> &'static str {
+        token_of(self, &Self::TOKENS)
+    }
+
+    pub(in crate::config) fn parse(raw_value: &str) -> Result<BarAlignment, &'static str> {
+        parse_token(raw_value, &Self::TOKENS, "left or centred")
+    }
+}
+
 /// When a Wide bar shows an app's windows under it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WindowExpand {

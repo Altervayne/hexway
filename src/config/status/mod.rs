@@ -17,8 +17,12 @@ pub(in crate::config) use calendar_keys::{
     KEY_AGENDA, KEY_NEXT_EVENT, SECTION_CALENDAR, calendar_file_key, read_calendar_section,
 };
 pub use calendar_paths::{CalendarPath, calendar_file_name, calendar_paths, hexway_folders};
-pub use media_keys::{EffectiveMedia, MOST_HIDDEN_PLAYERS, MediaLayer, MediaLinger, hidden_apps_text};
-pub(in crate::config) use media_keys::{KEY_HIDDEN_APPS, KEY_LINGER, KEY_TITLES, SECTION_MEDIA, read_media_section};
+pub use media_keys::{
+    CentredMediaPlace, EffectiveMedia, MOST_HIDDEN_PLAYERS, MediaLayer, MediaLinger, MediaPlace, hidden_apps_text,
+};
+pub(in crate::config) use media_keys::{
+    KEY_HIDDEN_APPS, KEY_LINGER, KEY_PLACE, KEY_PLACE_CENTRED, KEY_TITLES, SECTION_MEDIA, read_media_section,
+};
 pub use personality_keys::{EffectivePersonality, PersonalityLayer};
 pub(in crate::config) use personality_keys::{
     KEY_CALM_ON_SAVER, KEY_LIVING_MARK, KEY_STARTUP_REVEAL, SECTION_PERSONALITY, read_personality_section,

@@ -163,8 +163,9 @@ mod tests {
             (
                 Page::Bar,
                 &[
-                    WindowButtons, WindowGrouping, WindowShowPins, WindowScope, WindowExpand, WindowPreviews,
-                    PreviewDelay, MinimizedPreviews, ClockSeconds, SampleInterval,
+                    MediaPlace, MediaPlaceCentred, WindowAlignment, WindowButtons, WindowGrouping, WindowShowPins,
+                    WindowScope, WindowExpand, WindowPreviews, PreviewDelay, MinimizedPreviews, ClockSeconds,
+                    SampleInterval,
                 ],
             ),
             (Page::Start, &[StartLockLayout, StartBand, StartTerminal, StartHotkey]),

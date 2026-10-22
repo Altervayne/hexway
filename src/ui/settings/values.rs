@@ -7,9 +7,9 @@ use super::copy;
 use super::model::SettingsModel;
 use super::rows::{Control, RowId, spec_of};
 use crate::config::{
-    BarForm, BarModule, BarStyle, BarWidth, Details, Edit, HiveMode, HotkeyScreen, LookPreset, MediaLinger,
-    MotionSetting, NewScreens, StartButtonMode, SurfaceFamilyToken, SurfaceSetting, WindowButtons,
-    WindowExpand, WindowGrouping, WindowScope,
+    BarAlignment, BarForm, BarModule, BarStyle, BarWidth, CentredMediaPlace, Details, Edit, HiveMode, HotkeyScreen,
+    LookPreset, MediaLinger, MediaPlace, MotionSetting, NewScreens, StartButtonMode, SurfaceFamilyToken,
+    SurfaceSetting, WindowButtons, WindowExpand, WindowGrouping, WindowScope,
 };
 use crate::locale::TextKey;
 use crate::ui::copy::Phrase;
@@ -50,6 +50,10 @@ const START_BUTTONS: [StartButtonMode; 3] = [
     StartButtonMode::Fill,
 ];
 const LINGERS: [MediaLinger; 3] = [MediaLinger::TenMinutes, MediaLinger::UntilClosed, MediaLinger::Off];
+/// The alignments, in the rows' order.
+pub(in crate::ui) const ALIGNMENTS: [BarAlignment; 2] = [BarAlignment::Left, BarAlignment::Centred];
+const MEDIA_PLACES: [MediaPlace; 2] = [MediaPlace::Middle, MediaPlace::BarEnd];
+const CENTRED_MEDIA_PLACES: [CentredMediaPlace; 2] = [CentredMediaPlace::Left, CentredMediaPlace::BarEnd];
 const HOTKEY_SCREENS: [HotkeyScreen; 3] = [
     HotkeyScreen::ActiveWindow,
     HotkeyScreen::Pointer,
@@ -86,6 +90,9 @@ pub(in crate::ui) fn chosen_option(model: &SettingsModel, id: RowId) -> Option<u
         RowId::Width => position(&[BarWidth::Slim, BarWidth::Wide], &look.width),
         RowId::Motion => position(&MOTIONS, &settings.motion),
         RowId::WindowButtons => position(&BUTTONS, &window_list.buttons),
+        RowId::Alignment => position(&ALIGNMENTS, &window_list.alignment),
+        RowId::MediaPlace => position(&MEDIA_PLACES, &settings.media.place),
+        RowId::CentredMediaPlace => position(&CENTRED_MEDIA_PLACES, &settings.media.place_centred),
         RowId::Grouping => position(
             &[WindowGrouping::App, WindowGrouping::Window],
             &window_list.grouping,
@@ -151,6 +158,9 @@ pub(in crate::ui) fn option_edits(
         RowId::Width => vec![Edit::Width(*[BarWidth::Slim, BarWidth::Wide].get(index)?)],
         RowId::Motion => vec![Edit::Motion(*MOTIONS.get(index)?)],
         RowId::WindowButtons => vec![Edit::WindowButtons(*BUTTONS.get(index)?)],
+        RowId::Alignment => vec![Edit::Alignment(*ALIGNMENTS.get(index)?)],
+        RowId::MediaPlace => vec![Edit::MediaPlace(*MEDIA_PLACES.get(index)?)],
+        RowId::CentredMediaPlace => vec![Edit::MediaPlaceCentred(*CENTRED_MEDIA_PLACES.get(index)?)],
         RowId::Grouping => vec![Edit::WindowGrouping(
             *[WindowGrouping::App, WindowGrouping::Window].get(index)?,
         )],

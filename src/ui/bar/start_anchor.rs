@@ -1,0 +1,110 @@
+//! Where Start opens from the Start button: against an island's own outline,
+//! standing off it toward the work area, or flush on a docked band with its
+//! seam under the logo. On a centred bar Start opens centred on the bar
+//! instead, so its tiles stay in one place as windows come and go, and slides
+//! along just far enough to keep the logo a seam's length inside its edge.
+
+// -- Crate Imports --
+use super::Bar;
+use super::layout::{ContainerKind, WidgetPath};
+use super::pointer::StartAnchor;
+use super::spec::{ModuleKind, Orientation};
+use crate::config::DockEdge;
+use crate::render::LogicalRect;
+use crate::ui::start::START_SIZE;
+use crate::ui::widgets::logo_center;
+
+/// How far Start stands off an island it opens from.
+const START_ISLAND_GAP: f32 = 8.0;
+/// How far inside Start's edge the logo's centre always stays: the seam's
+/// length.
+const SEAM_INSIDE: f32 = 24.0;
+
+/// Where Start (`width` long) begins along a centred bar `length` long, for
+/// the logo at `logo`: on the bar's centre, slid toward the logo just far
+/// enough to keep it inside. The work area's clamp comes after.
+pub(super) fn centred_start_left(length: f32, width: f32, logo: f32) -> f32 {
+    ((length - width) / 2.0).min(logo - SEAM_INSIDE).max(logo + SEAM_INSIDE - width)
+}
+
+impl Bar {
+    /// Where Start opens from this bar's Start button, from the last frame.
+    pub fn start_button_anchor(&self) -> Option<StartAnchor> {
+        let path = self
+            .layout
+            .elements
+            .iter()
+            .find(|element| element.kind == ModuleKind::StartButton)?
+            .path;
+        self.start_anchor(path)
+    }
+
+    /// Where Start opens from the element at `path`: an island's own outline,
+    /// standing off it toward the work area; on a docked bar the element's
+    /// span across the whole band, so Start sits flush on the band's edge.
+    /// Along a centred bar the anchor's start is where Start begins.
+    pub(super) fn start_anchor(&self, path: WidgetPath) -> Option<StartAnchor> {
+        let element = self
+            .layout
+            .elements
+            .iter()
+            .find(|element| element.path == path)?;
+        let container = self.layout.containers.get(element.container)?;
+        let centred = |mut rect: LogicalRect| {
+            if self.spec.is_centred() && element.kind == ModuleKind::StartButton {
+                let logo = (element.visual.left + element.visual.right) / 2.0;
+                let left = centred_start_left(self.bar_size.width, START_SIZE.width, logo);
+                rect.right = left + rect.right - rect.left;
+                rect.left = left;
+            }
+            rect
+        };
+        if let ContainerKind::Island { .. } = container.kind {
+            let mut rect = container.bounds;
+            match self.spec.edge {
+                DockEdge::Bottom => rect.top -= START_ISLAND_GAP,
+                DockEdge::Top => rect.bottom += START_ISLAND_GAP,
+                DockEdge::Left => rect.right += START_ISLAND_GAP,
+                DockEdge::Right => rect.left -= START_ISLAND_GAP,
+            }
+            return Some(StartAnchor {
+                rect: centred(rect),
+                seam_center: None,
+            });
+        }
+        let visual = element.visual;
+        let rect = match self.spec.orientation() {
+            Orientation::Horizontal => LogicalRect {
+                top: 0.0,
+                bottom: self.bar_size.height,
+                ..visual
+            },
+            Orientation::Vertical => LogicalRect {
+                left: 0.0,
+                right: self.bar_size.width,
+                ..visual
+            },
+        };
+        Some(StartAnchor {
+            rect: centred(rect),
+            seam_center: Some(logo_center(visual, element.compact, false)),
+        })
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::centred_start_left;
+
+    #[test]
+    fn start_opens_centred_and_slides_only_to_keep_the_logo_inside() {
+        assert_eq!(centred_start_left(1920.0, 600.0, 960.0), 660.0, "the logo under the centre");
+        assert_eq!(centred_start_left(1920.0, 600.0, 684.0), 660.0, "still 24 inside its edge");
+        assert_eq!(centred_start_left(1920.0, 600.0, 400.0), 376.0, "a long group: slid to keep the seam");
+        assert_eq!(centred_start_left(1920.0, 600.0, 1500.0), 924.0, "and toward the end too");
+    }
+}

@@ -230,6 +230,7 @@ impl BarInstance {
         self.repaint_owed = drawn.is_err();
         drawn?;
         self.arm_breath_end();
+        self.arm_group_timer();
         Ok(())
     }
 }

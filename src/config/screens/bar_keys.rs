@@ -20,7 +20,7 @@ use crate::config::look::{
 };
 use crate::config::look::{parse_token, token_of};
 use crate::config::values::{edge_name, parse_bool, parse_edge, read_value};
-use crate::config::windows::{KEY_WINDOW_SCOPE, WindowScope};
+use crate::config::windows::{BarAlignment, KEY_ALIGNMENT, KEY_WINDOW_SCOPE, WindowScope};
 
 pub(in crate::config) const KEY_EDGE: &str = "edge";
 pub(in crate::config) const KEY_ENABLED: &str = "enabled";
@@ -37,6 +37,7 @@ pub(in crate::config) const BAR_KEYS: &[&str] = &[
     KEY_THICKNESS,
     KEY_WIDTH,
     KEY_WINDOW_SCOPE,
+    KEY_ALIGNMENT,
     KEY_PROFILE,
     KEY_START,
     KEY_CENTER,
@@ -105,6 +106,7 @@ pub enum BarKey {
     Thickness,
     Width,
     WindowScope,
+    Alignment,
     Profile,
     /// The three zone lists, which lock and change together.
     Zones,
@@ -119,13 +121,14 @@ pub enum BarKey {
 }
 
 impl BarKey {
-    pub const ALL: [BarKey; 16] = [
+    pub const ALL: [BarKey; 17] = [
         BarKey::Edge,
         BarKey::Enabled,
         BarKey::Form,
         BarKey::Thickness,
         BarKey::Width,
         BarKey::WindowScope,
+        BarKey::Alignment,
         BarKey::Profile,
         BarKey::Zones,
         BarKey::Visibility,
@@ -145,6 +148,7 @@ impl BarKey {
             SettingKey::Thickness => Some(BarKey::Thickness),
             SettingKey::Width => Some(BarKey::Width),
             SettingKey::WindowScope => Some(BarKey::WindowScope),
+            SettingKey::WindowAlignment => Some(BarKey::Alignment),
             _ => None,
         }
     }
@@ -165,6 +169,7 @@ impl BarKey {
             BarKey::Thickness => &[KEY_THICKNESS],
             BarKey::Width => &[KEY_WIDTH],
             BarKey::WindowScope => &[KEY_WINDOW_SCOPE],
+            BarKey::Alignment => &[KEY_ALIGNMENT],
             BarKey::Profile => &[KEY_PROFILE],
             BarKey::Zones => &[KEY_START, KEY_CENTER, KEY_END],
             BarKey::Visibility => &[KEY_VISIBILITY],
@@ -189,6 +194,9 @@ pub struct BarKeys {
     pub width: Option<BarWidth>,
     /// Which windows the bar lists, over `[window_list] scope`.
     pub window_scope: Option<WindowScope>,
+    /// Where Start and the windows sit, over `[window_list] alignment`; kept
+    /// on a side bar for when it comes back to a top or bottom edge.
+    pub alignment: Option<BarAlignment>,
     pub profile: Option<BarProfile>,
     /// Read whenever any of `start`, `center` or `end` is written; used only
     /// with `profile = custom`.
@@ -206,6 +214,7 @@ impl BarKeys {
             BarKey::Thickness => self.thickness_logical_pixels.is_some(),
             BarKey::Width => self.width.is_some(),
             BarKey::WindowScope => self.window_scope.is_some(),
+            BarKey::Alignment => self.alignment.is_some(),
             BarKey::Profile => self.profile.is_some(),
             BarKey::Zones => self.zones.is_some(),
             BarKey::Visibility => self.pop_out.visibility.is_some(),
@@ -225,6 +234,7 @@ pub(in crate::config) struct BarFallbacks {
     /// For the keys that inherit a singleton: form, thickness, width.
     pub(in crate::config) look: &'static str,
     pub(in crate::config) scope: &'static str,
+    pub(in crate::config) alignment: &'static str,
     pub(in crate::config) profile: &'static str,
 }
 
@@ -273,6 +283,8 @@ pub(in crate::config) fn read_bar_keys(
             diagnostics,
         )
         .map(|(scope, _)| scope),
+        alignment: read_value(section, KEY_ALIGNMENT, BarAlignment::parse, fallbacks.alignment, diagnostics)
+            .map(|(alignment, _)| alignment),
         profile: read_value(
             section,
             KEY_PROFILE,

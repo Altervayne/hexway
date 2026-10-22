@@ -57,11 +57,11 @@ mod tests {
         let mut model = test_model::model();
         model.version = "1.0.0".to_owned();
         assert_eq!(row_value(RowId::Version, &model, Catalog::english()), "Hexway 1.0.0");
-        let waits = reason(&model, Page::About, RowId::Uninstall).expect("a copy Setup did not install waits");
+        let waits = reason(&model, Page::About, 0, RowId::Uninstall).expect("a copy Setup did not install waits");
         assert!(waits.holds && waits.link.is_none());
         assert_eq!(Catalog::english().text(waits.text), "This copy was not installed by Setup.");
         model.installed = true;
-        assert_eq!(reason(&model, Page::About, RowId::Uninstall), None);
+        assert_eq!(reason(&model, Page::About, 0, RowId::Uninstall), None);
         let mut view = SettingsView::new(model, BarStyle::Premium, Catalog::english());
         let opened = view.activate(Target::Button(RowId::Uninstall), std::time::Instant::now());
         assert_eq!(opened.action, SettingsAction::OpenUninstaller, "it opens the uninstaller and nothing else");

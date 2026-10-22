@@ -15,8 +15,8 @@ use crate::config::look::{
 use crate::config::screens::{HotkeyScreen, NewScreens};
 use crate::config::windows::WindowScope;
 use crate::config::start::{HotkeySetting, TerminalChoice, TileIcon, fraction_text, icon_text};
-use crate::config::status::{MediaLinger, StatusIcons, hidden_apps_text};
-use crate::config::windows::{WindowButtons, WindowExpand, WindowGrouping};
+use crate::config::status::{CentredMediaPlace, MediaLinger, MediaPlace, StatusIcons, hidden_apps_text};
+use crate::config::windows::{BarAlignment, WindowButtons, WindowExpand, WindowGrouping};
 
 /// One change to a singleton key, as a typed value.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -61,6 +61,7 @@ pub enum Edit {
     NewScreens(NewScreens),
     HotkeyScreen(HotkeyScreen),
     WindowScope(WindowScope),
+    Alignment(BarAlignment),
     StartButton(StartButtonMode),
     StartButtonIcon(TileIcon),
     /// Where a fill centres, in percent across and down, and how far it
@@ -97,6 +98,8 @@ pub enum Edit {
     MediaLinger(MediaLinger),
     /// The players kept off the bar, by app id.
     MediaHidden(Vec<String>),
+    MediaPlace(MediaPlace),
+    MediaPlaceCentred(CentredMediaPlace),
     LivingMark(bool),
     CalmOnSaver(bool),
     StartupReveal(bool),
@@ -118,77 +121,6 @@ pub enum Edit {
 }
 
 impl Edit {
-    /// The key the edit sets.
-    pub fn key(&self) -> SettingKey {
-        match self {
-            Edit::Preset(_) => SettingKey::Preset,
-            Edit::Form(_) => SettingKey::Form,
-            Edit::BarStyle(_) => SettingKey::BarStyle,
-            Edit::StartStyle(_) => SettingKey::StartStyle,
-            Edit::Details { .. } => SettingKey::Details,
-            Edit::Thickness(_) => SettingKey::Thickness,
-            Edit::Width(_) => SettingKey::Width,
-            Edit::Accent(_) => SettingKey::Accent,
-            Edit::Motion(_) => SettingKey::Motion,
-            Edit::LockLayout(_) => SettingKey::StartLockLayout,
-            Edit::StartTerminal(_) => SettingKey::StartTerminal,
-            Edit::Band(_) => SettingKey::StartBand,
-            Edit::StartHotkey(_) => SettingKey::StartHotkey,
-            Edit::WindowButtons(_) => SettingKey::WindowButtons,
-            Edit::WindowGrouping(_) => SettingKey::WindowGrouping,
-            Edit::ShowPins(_) => SettingKey::WindowShowPins,
-            Edit::WindowExpand(_) => SettingKey::WindowExpand,
-            Edit::Previews(_) => SettingKey::WindowPreviews,
-            Edit::PreviewDelay(_) => SettingKey::PreviewDelay,
-            Edit::MinimizedPreviews(_) => SettingKey::MinimizedPreviews,
-            Edit::ClockSeconds(_) => SettingKey::ClockSeconds,
-            Edit::SampleInterval(_) => SettingKey::SampleInterval,
-            Edit::HiveMode(_) => SettingKey::HiveDefaultMode,
-            Edit::MemberTabs(_) => SettingKey::HiveMemberTabs,
-            Edit::Outlines(_) => SettingKey::HiveOutlines,
-            Edit::PutBackHotkey(_) => SettingKey::HivePutBackHotkey,
-            Edit::Language(_) => SettingKey::Language,
-            Edit::NewScreens(_) => SettingKey::NewScreens,
-            Edit::HotkeyScreen(_) => SettingKey::HotkeyScreen,
-            Edit::WindowScope(_) => SettingKey::WindowScope,
-            Edit::StartButton(_) => SettingKey::StartButton,
-            Edit::StartButtonIcon(_) => SettingKey::StartButtonIcon,
-            Edit::StartButtonFocus(_) => SettingKey::StartButtonFocus,
-            Edit::StartButtonZoom(_) => SettingKey::StartButtonZoom,
-            Edit::StartButtonUnderline(_) => SettingKey::StartButtonUnderline,
-            Edit::Surfaces(_) => SettingKey::Surfaces,
-            Edit::Text(_) => SettingKey::Text,
-            Edit::ObjectColors(_) => SettingKey::ObjectColors,
-            Edit::UserPreset(_) => SettingKey::Preset,
-            Edit::CalendarFile { slot, .. } => SettingKey::CalendarFile(*slot),
-            Edit::CalendarNextEvent(_) => SettingKey::CalendarNextEvent,
-            Edit::CalendarAgenda(_) => SettingKey::CalendarAgenda,
-            Edit::WorldZone { slot, .. } => SettingKey::WorldZone(*slot),
-            Edit::WorldLabel { slot, .. } => SettingKey::WorldLabel(*slot),
-            Edit::QuickWheel(_) => SettingKey::QuickWheel,
-            Edit::QuickMiddleClick(_) => SettingKey::QuickMiddleClick,
-            Edit::QuickMixer(_) => SettingKey::QuickMixer,
-            Edit::QuickIcons { .. } => SettingKey::QuickIcons,
-            Edit::QuickNetworkName(_) => SettingKey::QuickNetworkName,
-            Edit::QuickBluetoothGuard(_) => SettingKey::QuickBluetoothGuard,
-            Edit::LivingMark(_) => SettingKey::LivingMark,
-            Edit::CalmOnSaver(_) => SettingKey::CalmOnSaver,
-            Edit::StartupReveal(_) => SettingKey::StartupReveal,
-            Edit::IndicatorApps(_) => SettingKey::QuickIndicatorApps,
-            Edit::QuietPresenting(_) => SettingKey::QuietPresenting,
-            Edit::QuietHotkey(_) => SettingKey::QuietHotkey,
-            Edit::TrayHotkey(_) => SettingKey::TrayHotkey,
-            Edit::LeaveWinKeyTo(_) => SettingKey::LeaveWinKeyTo,
-            Edit::AccountAlias(_) => SettingKey::AccountAlias,
-            Edit::AccountPicture(_) => SettingKey::AccountPicture,
-            Edit::AccountPictureFocus(_) => SettingKey::AccountPictureFocus,
-            Edit::AccountPictureZoom(_) => SettingKey::AccountPictureZoom,
-            Edit::MediaTitles(_) => SettingKey::MediaTitles,
-            Edit::MediaLinger(_) => SettingKey::MediaLinger,
-            Edit::MediaHidden(_) => SettingKey::MediaHidden,
-        }
-    }
-
     /// The edit as the store operation that makes it: an empty world clock
     /// zone or name, or alias, removes its key rather than writing it blank.
     pub fn operation(&self) -> StoreOperation {
@@ -238,6 +170,9 @@ impl Edit {
             Edit::NewScreens(new_screens) => new_screens.token().to_owned(),
             Edit::HotkeyScreen(screen) => screen.token().to_owned(),
             Edit::WindowScope(scope) => scope.token().to_owned(),
+            Edit::Alignment(alignment) => alignment.token().to_owned(),
+            Edit::MediaPlace(place) => place.token().to_owned(),
+            Edit::MediaPlaceCentred(place) => place.token().to_owned(),
             Edit::StartButton(mode) => mode.token().to_owned(),
             Edit::StartButtonIcon(icon) | Edit::AccountPicture(icon) => icon_text(icon),
             Edit::StartButtonFocus((across, down)) | Edit::AccountPictureFocus((across, down)) => {
@@ -390,6 +325,16 @@ mod tests {
         assert_eq!(label.key(), SettingKey::WorldLabel(0));
         let cleared = Edit::WorldLabel { slot: 0, label: " ".to_owned() };
         assert!(matches!(cleared.operation(), StoreOperation::RemoveKey { ref key, .. } if key == "world_label_1"));
+    }
+
+    #[test]
+    fn the_alignment_and_the_media_places_read_back_as_they_wrote() {
+        use crate::config::{BarAlignment, CentredMediaPlace, MediaPlace};
+        assert_eq!(round_trip(&Edit::Alignment(BarAlignment::Centred)).window_list.alignment, Some(BarAlignment::Centred));
+        assert_eq!(round_trip(&Edit::MediaPlace(MediaPlace::Middle)).media.place, Some(MediaPlace::Middle));
+        let centred = round_trip(&Edit::MediaPlaceCentred(CentredMediaPlace::BarEnd)).media;
+        assert_eq!(centred.place_centred, Some(CentredMediaPlace::BarEnd));
+        assert_eq!(Edit::Alignment(BarAlignment::Left).key(), SettingKey::WindowAlignment);
     }
 
     #[test]

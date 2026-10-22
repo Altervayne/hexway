@@ -7,7 +7,7 @@
 
 // -- Crate Imports --
 use super::{every_catalog, rows};
-use crate::config::{BarForm, BarWidth, ConfigFile, DockEdge, WindowScope};
+use crate::config::{BarAlignment, BarForm, BarWidth, ConfigFile, DockEdge, WindowScope};
 use crate::locale::Catalog;
 use crate::render::{LogicalSize, RenderDevice, TextStyle};
 use crate::ui::settings::copy;
@@ -33,6 +33,7 @@ fn scoped_model() -> SettingsModel {
     model.settings.look.width = BarWidth::Wide;
     model.settings.look.form = BarForm::Islands;
     model.settings.window_list.scope = WindowScope::MainAndThis;
+    model.settings.window_list.alignment = BarAlignment::Centred;
     model.screens[0].name = Some("DELL U2720QM".to_owned());
     model.screens[1].bar.edge = DockEdge::Left;
     for line in &mut model.screens {
@@ -40,6 +41,7 @@ fn scoped_model() -> SettingsModel {
         line.written.width = Some(BarWidth::Slim);
         line.written.form = Some(BarForm::Docked);
         line.written.window_scope = Some(WindowScope::ThisScreen);
+        line.written.alignment = Some(BarAlignment::Left);
     }
     model
 }

@@ -36,15 +36,15 @@ pub(in crate::ui) use badges::{LaneTrack, button_lane, corner_rect, member_lane,
 pub(super) use button::{ButtonContent, draw_window_button, slot_call};
 pub use call_plates::{CallKind, CallShown};
 pub(in crate::ui) use call_plates::{CallPlate, call_plate, draw_call_plate, worst_call};
-pub(super) use fit::FitMode;
+pub(super) use fit::{Fit, FitMode};
 pub(super) use freeze::WindowListState;
 pub(super) use marks::{active_line_rect, icon_rect, pip_rect, segment_rects};
 #[cfg(test)]
 pub(super) use marks::slot_icon_rect;
-pub(super) use placement::WindowListInput;
+pub(super) use placement::{WindowListInput, lay_window_list};
 pub use progress_lane::{LaneState, ProgressShown, progress_percent};
 pub(in crate::ui) use progress_lane::lane_matches;
-pub(super) use room::{list_floor, whole_list_run};
+pub(super) use room::{list_floor, list_padding, whole_list_run};
 
 /// The key of the overflow tile, which no slot ever has.
 pub(super) const OVERFLOW_KEY: u64 = u64::MAX;

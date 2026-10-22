@@ -41,6 +41,7 @@ impl AppState {
     /// Make every bar's list again, the calls followed first, and repaint the
     /// bars whose list changed.
     pub(super) fn refresh_window_lists(&mut self) {
+        self.hold_groups();
         refresh_lists(self);
     }
 

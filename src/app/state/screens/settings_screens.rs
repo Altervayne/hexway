@@ -46,6 +46,10 @@ impl AppState {
                         device.eq_ignore_ascii_case(&screen.monitor.device_name)
                     }),
                     pop_out_kept_by_taskbar: self.takeover_holds(),
+                    cannot_centre: self.bars.iter().any(|instance| {
+                        instance.monitor_device_name.eq_ignore_ascii_case(&screen.monitor.device_name)
+                            && instance.bar.cannot_centre()
+                    }),
                 })
                 .collect();
         let connected: Vec<&String> = known

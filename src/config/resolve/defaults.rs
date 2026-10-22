@@ -46,6 +46,7 @@ impl EffectiveSettings {
             SettingKey::StartLockLayout => !self.start_lock_layout,
             SettingKey::StartBand => self.start_band == BandEntry::default_band(),
             SettingKey::StartTerminal => self.start_terminal == crate::config::start::TerminalChoice::Automatic,
+            SettingKey::WindowAlignment => self.window_list.alignment == window_list.alignment,
             SettingKey::WindowButtons => self.window_list.buttons == window_list.buttons,
             SettingKey::WindowGrouping => self.window_list.grouping == window_list.grouping,
             SettingKey::WindowShowPins => self.window_list.show_pins == window_list.show_pins,
@@ -90,6 +91,8 @@ impl EffectiveSettings {
             SettingKey::MediaTitles => self.media.titles == EffectiveMedia::default().titles,
             SettingKey::MediaLinger => self.media.linger == EffectiveMedia::default().linger,
             SettingKey::MediaHidden => self.media.hidden_apps.is_empty(),
+            SettingKey::MediaPlace => self.media.place == EffectiveMedia::default().place,
+            SettingKey::MediaPlaceCentred => self.media.place_centred == EffectiveMedia::default().place_centred,
             SettingKey::QuickIcons => self.quick_settings.icons == EffectiveQuickSettings::DEFAULT.icons,
             SettingKey::QuickNetworkName => {
                 self.quick_settings.network_name == EffectiveQuickSettings::DEFAULT.network_name

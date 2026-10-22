@@ -13,9 +13,9 @@ pub(in crate::config) use pin::read_pins;
 pub use pin::{PinRecord, untrusted_pin};
 pub use pin_edits::{pin_to_bar, unpin_from_bar};
 pub use window_list_keys::{EffectiveWindowList, WindowListLayer};
-pub use window_list_vocabulary::{WindowButtons, WindowExpand, WindowGrouping, WindowScope};
+pub use window_list_vocabulary::{BarAlignment, WindowButtons, WindowExpand, WindowGrouping, WindowScope};
 pub(in crate::config) use window_list_keys::{
-    KEY_BUTTONS, KEY_EXPAND_WINDOWS, KEY_GROUPING, KEY_MINIMIZED_PREVIEWS, KEY_PREVIEW_DELAY,
+    KEY_ALIGNMENT, KEY_BUTTONS, KEY_EXPAND_WINDOWS, KEY_GROUPING, KEY_MINIMIZED_PREVIEWS, KEY_PREVIEW_DELAY,
     KEY_PREVIEWS, KEY_SCOPE, KEY_SHOW_PINS, KEY_WINDOW_SCOPE, SECTION_WINDOW_LIST,
     read_window_list_section,
 };

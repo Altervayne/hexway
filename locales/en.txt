@@ -428,6 +428,12 @@ motion.keywords = motion animation reduce off accessibility half
 motion.step = Motion
 reset_appearance.keywords = reset appearance defaults
 reset_page.help = Settings set by config.ini stay as they are.
+# Where Start and the windows sit on top and bottom bars: from the bar's start,
+# or as one group on the bar's centre.
+alignment.label = Alignment
+alignment.help = Centred: Start and your windows grow from the middle.
+alignment.keywords = alignment taskbar alignment center centre centered centred middle left align windows 11 start icons
+alignment.step = Alignment
 window_buttons.label = Window buttons
 window_buttons.help = Labels shrink before anything overflows.
 window_buttons.keywords = window buttons labels icons titles adaptive taskbar combine
@@ -552,6 +558,11 @@ screen_form.label = Form on this screen
 screen_form.help = General follows {page}, or pick this bar's own.
 screen_form.keywords = form docked islands this screen
 screen_form.step = Form
+screen_alignment.label = Alignment on this screen
+# {page}: the Bar page's name, where the general alignment is set.
+screen_alignment.help = General follows {page}, or pick this bar's own.
+screen_alignment.keywords = alignment center centre centered centred middle left this screen
+screen_alignment.step = Alignment
 screen_content.label = Content
 screen_content.help = What this screen's bar shows; the look is the same everywhere.
 screen_content.keywords = content main secondary minimal custom copy modules clock date start button colours
@@ -815,6 +826,11 @@ motion.off = Off
 window_buttons.icons = Icons
 window_buttons.labels = Labels
 window_buttons.adaptive = Adaptive
+alignment.left = Left
+alignment.centred = Centred
+media_place.middle = In the middle
+media_place.bar_end = At the bar's end
+media_place.left = At the left
 grouping.app = One per app
 grouping.window = One per window
 wide_expand.always = Always
@@ -1147,6 +1163,8 @@ screen_own_size = This bar's own size. General: {value}.
 screen_own_form = This bar's own form. General: {value}.
 # The windows row's. {value}: the general choice.
 screen_own_windows = This bar's own list. General: {value}.
+# The alignment row's. {value}: the general alignment.
+screen_own_alignment = This bar's own alignment. General: {value}.
 no_config_file = No config.ini yet: Hexway reads one from %APPDATA%\Hexway.
 quit_routine_running = A routine is running: it stops, and what it opened stays open.
 recording = Press the new shortcut. Esc cancels.
@@ -1181,6 +1199,17 @@ nothing_to_move = config.ini holds nothing to move.
 tray_beside = Tray icons show here while Hexway replaces the Windows taskbar.
 # The Keyboard page's hive shortcuts while there is no hive.
 hive_hotkeys_empty = Make a hive and its shortcut shows here.
+# A side bar's own alignment row: side bars never centre.
+side_bar_start = Side bars keep Start at the top.
+# The media rows when no bar uses the alignment they are for; still settable.
+every_bar_centred = Every bar is centred now.
+no_bar_centred = No bar is centred now.
+# The media rows while the media controls are off on the Quick settings page.
+media_off = Media controls are off.
+# A centred bar too short to centre even the logo: the bar's end takes the middle.
+cramped_here = Not enough room to centre here: the bar's end reaches the middle.
+# The same on the general row. {screen}: the screens it happens on, as Display 2.
+cramped_on = Not enough room to centre on {screen}: the bar's end reaches the middle.
 # Why saving or a change is refused, for a sentence's {reason}; lower case,
 # after a colon.
 unreadable = settings.ini cannot be read
@@ -2819,6 +2848,15 @@ on_the_bar.label = On the bar
 # {page}: the Screens page's name.
 on_the_bar.help = Main and its copies show these, in this order.
 on_the_bar.keywords = order modules move up down clock date system status telemetry end content
+# Where the media controls sit on a left-aligned top or bottom bar, and on a
+# centred one.
+media_place.label = Media on a left-aligned bar
+media_place.help = At the bar's end leaves the middle to your windows.
+media_place.keywords = media music player controls position place move middle centre left right end beside status telemetry
+media_place.step = Media on a left-aligned bar
+centred_media_place.label = Media on a centred bar
+centred_media_place.help = The left is the room a centred bar leaves free.
+centred_media_place.step = Media on a centred bar
 
 [settings.calendar]
 # A calendar file's buttons.

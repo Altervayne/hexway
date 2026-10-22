@@ -8,6 +8,7 @@
 // Submodules.
 mod backup;
 mod edit;
+mod edit_key;
 mod effect;
 mod history;
 mod history_plan;

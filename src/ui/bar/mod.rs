@@ -4,6 +4,7 @@
 //! partition the band, while Start anchors to what was drawn.
 
 // Submodules.
+mod arrange;
 mod axis_rect;
 mod badge_state;
 #[cfg(test)]
@@ -11,10 +12,13 @@ mod badge_state_tests;
 mod button_drag;
 mod call_breaths;
 mod center_zone;
+mod centred_group;
 mod clock_state;
 mod containers;
 mod drag_layers;
 mod drag_merge;
+mod end_groups;
+mod group;
 #[cfg(test)]
 mod hive_gesture_tests;
 mod drag_return;
@@ -23,6 +27,10 @@ mod hit_areas;
 mod island_layers;
 mod island_plan;
 mod layout;
+#[cfg(test)]
+mod layout_centred_tests;
+#[cfg(test)]
+mod layout_media_place_tests;
 #[cfg(test)]
 mod layout_metric_tests;
 #[cfg(test)]
@@ -51,6 +59,7 @@ mod pop_out_shape;
 mod reveal;
 mod shell_state;
 mod spec;
+mod start_anchor;
 mod status_input;
 mod status_paint;
 mod status_state;
@@ -150,6 +159,8 @@ pub struct Bar {
     reveal: u64,
     /// What the apps' badges draw with.
     badges: badge_state::BadgeState,
+    /// What holds a centred group still, and its glide.
+    group: group::GroupMotion,
 }
 
 fn zone_index(zone: Zone) -> usize {
@@ -200,6 +211,7 @@ impl Bar {
             loading: LoadingBoxes::default(),
             reveal: 0,
             badges: badge_state::BadgeState::default(),
+            group: group::GroupMotion::default(),
         }
     }
 
@@ -213,6 +225,7 @@ impl Bar {
         self.spec = spec;
         self.interaction = InteractionState::default();
         self.layout = BarLayout::default();
+        self.follow_list_hold(false, std::time::Instant::now());
     }
 
     // ===================
@@ -263,13 +276,6 @@ impl Bar {
     pub fn set_floating(&mut self, floating: bool) -> bool {
         let changed = self.floating != floating;
         self.floating = floating;
-        changed
-    }
-
-    /// Mark whether Start, opened from this bar's Start button, is on screen.
-    pub fn set_start_open(&mut self, open: bool) -> bool {
-        let changed = self.start_open != open;
-        self.start_open = open;
         changed
     }
 

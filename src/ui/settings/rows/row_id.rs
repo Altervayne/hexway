@@ -18,6 +18,13 @@ pub(in crate::ui) enum RowId {
     Thickness,
     Width,
     Motion,
+    /// Where Start and the windows sit on every top or bottom bar, and on the
+    /// selected screen's.
+    Alignment,
+    ScreenAlignment,
+    /// Where the media controls sit on a left-aligned and on a centred bar.
+    MediaPlace,
+    CentredMediaPlace,
     WindowButtons,
     Grouping,
     ShowPins,

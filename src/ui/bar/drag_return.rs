@@ -44,13 +44,14 @@ impl Bar {
         self.drag.merge = None;
     }
 
-    /// The flight home is over: the buttons rest in the base. Returns
-    /// whether any were flying.
+    /// The flight home is over: the buttons rest in the base, and a change
+    /// the drag held may land. Returns whether any were flying.
     pub fn end_flight(&mut self) -> bool {
         if !self.drag.returning {
             return false;
         }
         self.drag = ButtonDrag::default();
+        self.follow_group_hold(std::time::Instant::now());
         true
     }
 }

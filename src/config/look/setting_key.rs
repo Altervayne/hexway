@@ -19,6 +19,8 @@ pub enum SettingKey {
     StartBand,
     /// The shell Terminal opens.
     StartTerminal,
+    /// Where a top or bottom bar puts Start and its windows.
+    WindowAlignment,
     WindowButtons,
     WindowGrouping,
     WindowShowPins,
@@ -69,6 +71,9 @@ pub enum SettingKey {
     MediaTitles,
     MediaLinger,
     MediaHidden,
+    /// Where the media controls sit on a left-aligned and on a centred bar.
+    MediaPlace,
+    MediaPlaceCentred,
     /// The living logo, the calm on energy saver, and the startup reveal.
     LivingMark,
     CalmOnSaver,
@@ -92,7 +97,7 @@ pub enum SettingKey {
 
 impl SettingKey {
     /// Every key, for the locks `config.ini` sets.
-    pub const ALL: [SettingKey; 69] = [
+    pub const ALL: [SettingKey; 72] = [
         SettingKey::Preset,
         SettingKey::Form,
         SettingKey::BarStyle,
@@ -105,6 +110,7 @@ impl SettingKey {
         SettingKey::StartLockLayout,
         SettingKey::StartBand,
         SettingKey::StartTerminal,
+        SettingKey::WindowAlignment,
         SettingKey::WindowButtons,
         SettingKey::WindowGrouping,
         SettingKey::WindowShowPins,
@@ -150,6 +156,8 @@ impl SettingKey {
         SettingKey::MediaTitles,
         SettingKey::MediaLinger,
         SettingKey::MediaHidden,
+        SettingKey::MediaPlace,
+        SettingKey::MediaPlaceCentred,
         SettingKey::LivingMark,
         SettingKey::CalmOnSaver,
         SettingKey::StartupReveal,

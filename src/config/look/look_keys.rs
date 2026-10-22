@@ -157,6 +157,7 @@ impl LookLayer {
             SettingKey::StartLockLayout => self.start_lock_layout.is_some(),
             SettingKey::StartBand => self.start_band.is_some(),
             SettingKey::StartTerminal => self.start_terminal.is_some(),
+            SettingKey::WindowAlignment => self.window_list.alignment.is_some(),
             SettingKey::WindowButtons => self.window_list.buttons.is_some(),
             SettingKey::WindowGrouping => self.window_list.grouping.is_some(),
             SettingKey::WindowShowPins => self.window_list.show_pins.is_some(),
@@ -196,6 +197,8 @@ impl LookLayer {
             SettingKey::MediaTitles => self.media.titles.is_some(),
             SettingKey::MediaLinger => self.media.linger.is_some(),
             SettingKey::MediaHidden => self.media.hidden_apps.is_some(),
+            SettingKey::MediaPlace => self.media.place.is_some(),
+            SettingKey::MediaPlaceCentred => self.media.place_centred.is_some(),
             SettingKey::WorldZone(slot) => {
                 self.world_clocks.zones.get(usize::from(slot)).is_some_and(Option::is_some)
             }

@@ -24,6 +24,8 @@ pub const HELP_OWN_FORM: TemplateKey<1> =
     TemplateKey::new("settings.help.screen_own_form", ["value"]);
 pub const HELP_OWN_WINDOWS: TemplateKey<1> =
     TemplateKey::new("settings.help.screen_own_windows", ["value"]);
+pub const HELP_OWN_ALIGNMENT: TemplateKey<1> =
+    TemplateKey::new("settings.help.screen_own_alignment", ["value"]);
 
 /// A screen's own value taken out, so the general one applies.
 pub const STEP_SCREEN_GENERAL: TemplateKey<2> =

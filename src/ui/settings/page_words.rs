@@ -18,6 +18,7 @@ const QUICK_SETTINGS_DOOR_LABEL: TemplateKey<1> =
 const WINDOW_SCOPE_HELP: TemplateKey<1> = TemplateKey::new("settings.row.window_scope.help", ["page"]);
 const SCREEN_SIZE_HELP: TemplateKey<1> = TemplateKey::new("settings.row.screen_size.help", ["page"]);
 const SCREEN_FORM_HELP: TemplateKey<1> = TemplateKey::new("settings.row.screen_form.help", ["page"]);
+const SCREEN_ALIGNMENT_HELP: TemplateKey<1> = TemplateKey::new("settings.row.screen_alignment.help", ["page"]);
 const WAY_BACK_HELP: TemplateKey<1> = TemplateKey::new("settings.row.way_back.help", ["page"]);
 const FINISH_HELP: TemplateKey<1> = TemplateKey::new("settings.row.finish_get_started.help", ["page"]);
 
@@ -57,6 +58,7 @@ fn page_words(id: RowId) -> Option<PageWords> {
         RowId::WindowScope => help(WINDOW_SCOPE_HELP, Page::Screens),
         RowId::ScreenThickness | RowId::ScreenWidth => help(SCREEN_SIZE_HELP, Page::Appearance),
         RowId::ScreenForm => help(SCREEN_FORM_HELP, Page::Appearance),
+        RowId::ScreenAlignment => help(SCREEN_ALIGNMENT_HELP, Page::Bar),
         RowId::WayBack => help(WAY_BACK_HELP, Page::About),
         RowId::FinishGetStarted => help(FINISH_HELP, Page::About),
         _ => None,
@@ -122,6 +124,7 @@ mod tests {
             (RowId::ScreenThickness, Page::Appearance),
             (RowId::ScreenWidth, Page::Appearance),
             (RowId::ScreenForm, Page::Appearance),
+            (RowId::ScreenAlignment, Page::Bar),
             (RowId::WayBack, Page::About),
             (RowId::FinishGetStarted, Page::About),
         ];

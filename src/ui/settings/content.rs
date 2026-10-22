@@ -6,11 +6,12 @@
 //! not follow names those screens before its help.
 
 // -- Crate Imports --
+use super::alignment_rows::cramped_on;
 use super::copy;
 use super::model::SettingsModel;
 use super::page_words::{row_help, row_label};
 use super::pages::Page;
-use super::row_rule::{Waits, reason};
+use super::row_rule::{Reason, Waits, reason};
 use super::rows::{RowId, RowSpec};
 use super::screen_rows::inherits;
 use super::screen_text::screen_words;
@@ -106,8 +107,15 @@ pub(in crate::ui) fn row_text(
         (None, _) if editor_words.is_some() => editor_words.map(|words| words.1).unwrap_or_default(),
         (None, _) => row_help(&spec, catalog).unwrap_or_default(),
     };
-    let reason = lock.is_none().then(|| reason(model, page, spec.id)).flatten();
-    let help = reason.map_or(help, |reason| text(reason.text));
+    // A centred bar too short to centre names its screens; said as a state.
+    let cramped = lock.is_none().then(|| cramped_on(model, spec.id, catalog)).flatten();
+    let stated = cramped.as_ref().map(|_| Reason { text: copy::CRAMPED_HERE, link: None, holds: false });
+    let reason = lock.is_none().then(|| reason(model, page, screen, spec.id)).flatten().or(stated);
+    let help = match (cramped, reason) {
+        (Some(words), _) => words,
+        (None, Some(reason)) => text(reason.text),
+        (None, None) => help,
+    };
     // One line at a time: a state line stands in for the help, never after
     // it, the strongest first: a lock on one screen, a refusal, then why the
     // net shows the bar, unless the row's own reason already says why.

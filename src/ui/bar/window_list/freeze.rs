@@ -104,6 +104,20 @@ impl WindowListState {
         changed
     }
 
+    /// The last view taken: the one waiting to land, else the one shown.
+    pub(in crate::ui::bar) fn latest(&self) -> &WindowListView {
+        self.pending.as_ref().unwrap_or(&self.shown)
+    }
+
+    /// Whether the view waiting to land shows the same buttons as the list
+    /// does now, in any order; true when none waits.
+    pub(in crate::ui::bar) fn pending_matches_shown(&self) -> bool {
+        self.pending.as_ref().is_none_or(|view| {
+            view.slots.len() == self.shown.slots.len()
+                && view.slots.iter().all(|slot| self.shown.slots.iter().any(|shown| shown.key == slot.key))
+        })
+    }
+
     /// The pointer entered or left the list. Leaving lands the latest view;
     /// returns whether what shows changed.
     pub(in crate::ui::bar) fn set_frozen(&mut self, frozen: bool) -> bool {

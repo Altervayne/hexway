@@ -182,6 +182,7 @@ pub fn resolve_with(
     let inputs = bars::BarInputs {
         look: &look,
         scope: window_list.scope,
+        alignment: window_list.alignment,
         config_look,
         new_screens,
         main_away: context.main_away,

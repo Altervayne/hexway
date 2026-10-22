@@ -121,8 +121,12 @@ pub(in crate::ui) fn revealer(model: &SettingsModel, screen: usize, id: RowId) -
     Some(Revealer { row, condition })
 }
 
-/// Why row `id` waits now, said in its place; `None` when it acts.
-pub(in crate::ui) fn reason(model: &SettingsModel, page: Page, id: RowId) -> Option<Reason> {
+/// Why row `id` waits now, said in its place, for the screen at `screen` on
+/// the Screens page; `None` when it acts.
+pub(in crate::ui) fn reason(model: &SettingsModel, page: Page, screen: usize, id: RowId) -> Option<Reason> {
+    if let Some(reason) = super::alignment_rows::alignment_reason(model, screen, id) {
+        return Some(reason);
+    }
     let facts = &model.taskbar;
     let switch = match id {
         RowId::WinKeyStart => Some((&facts.win_key, facts.win_key_refused)),
@@ -203,17 +207,17 @@ mod tests {
     #[test]
     fn a_switch_state_ini_cannot_keep_says_so_unless_config_ini_locks_it() {
         let unsaved = SettingsModel { taskbar: TaskbarFacts { keys_unsaved: true, ..TaskbarFacts::default() }, ..model() };
-        let never = reason(&unsaved, Page::Keyboard, RowId::WinKeyStart).expect("never writable");
+        let never = reason(&unsaved, Page::Keyboard, 0, RowId::WinKeyStart).expect("never writable");
         assert_eq!((never.text, never.holds), (copy::KEYS_NOT_KEPT, true));
         let facts = TaskbarFacts { shortcuts_refused: true, ..TaskbarFacts::default() };
         let refused = SettingsModel { taskbar: facts, ..model() };
-        let once = reason(&refused, Page::Taskbar, RowId::WinKeyShortcuts).expect("refused once");
+        let once = reason(&refused, Page::Taskbar, 0, RowId::WinKeyShortcuts).expect("refused once");
         assert_eq!((once.text, once.holds), (copy::KEYS_NOT_KEPT, false), "said, the switch still live");
-        assert_eq!(reason(&refused, Page::Taskbar, RowId::WinKeyStart), None, "only the refused row");
-        assert_eq!(reason(&model(), Page::Keyboard, RowId::WinKeyStart), None);
+        assert_eq!(reason(&refused, Page::Taskbar, 0, RowId::WinKeyStart), None, "only the refused row");
+        assert_eq!(reason(&model(), Page::Keyboard, 0, RowId::WinKeyStart), None);
         let mut locked = unsaved.clone();
         locked.taskbar.win_key = crate::ui::settings::WinKeySwitch::Locked("[shell] win_key = never".to_owned());
-        assert_eq!(reason(&locked, Page::Taskbar, RowId::WinKeyStart), None, "the lock's line wins");
+        assert_eq!(reason(&locked, Page::Taskbar, 0, RowId::WinKeyStart), None, "the lock's line wins");
     }
 
     #[test]
@@ -221,8 +225,8 @@ mod tests {
         let model = model();
         assert!(!row_shown(&model, Page::GetStarted, 0, RowId::Handover), "the first run's own row");
         assert!(row_shown(&model, Page::Setup, 0, RowId::Handover), "Setup keeps it");
-        assert_eq!(reason(&model, Page::Setup, RowId::Handover).map(|reason| reason.text), Some(copy::NOTHING_TO_MOVE));
-        let empty = reason(&model, Page::Keyboard, RowId::HiveHotkeysEmpty).expect("an empty list says why");
+        assert_eq!(reason(&model, Page::Setup, 0, RowId::Handover).map(|reason| reason.text), Some(copy::NOTHING_TO_MOVE));
+        let empty = reason(&model, Page::Keyboard, 0, RowId::HiveHotkeysEmpty).expect("an empty list says why");
         assert_eq!(empty.link, Some(Page::Hives));
         assert!(!row_shown(&model, Page::Screens, 0, RowId::EdgeEverywhere), "nothing to choose between with one screen");
         assert!(!row_shown(&model, Page::Screens, 0, RowId::RevealDelay), "revealed in place by Visibility");

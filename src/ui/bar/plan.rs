@@ -1,10 +1,13 @@
 //! The layout's placement pass for one try: the Start zone packed from the
 //! bar's start, the End zone's groups packed back from its end, as docked
-//! plates or as islands, with separators between premium groups. Everything is
-//! in axis terms; the layout maps it onto the edge.
+//! plates or as islands, with separators between premium groups. A centred
+//! bar leaves its Start zone to the centred group, placed later. Everything
+//! is in axis terms; the layout maps it onto the edge.
 
 // -- Crate Imports --
 use super::axis_rect::AxisRect;
+use super::centred_group::GroupPlace;
+use super::end_groups::{end_groups, inner_gaps, is_cell};
 use super::layout::{ContainerKind, LayoutModule, WidgetPath, Zone};
 use super::media_fit::{MediaFit, media_main};
 use super::metrics::{
@@ -75,6 +78,8 @@ pub(super) struct Plan {
     pub(super) end_start: f32,
     /// The line the media controls' progress runs on, in axis terms.
     pub(super) progress_line: Option<AxisRect>,
+    /// Where a centred group landed.
+    pub(super) group: Option<GroupPlace>,
 }
 
 impl Plan {
@@ -102,6 +107,7 @@ impl Plan {
             start_end: 0.0,
             end_start: length,
             progress_line: None,
+            group: None,
         };
         let items = |zone: Zone, modules: &[LayoutModule]| -> Vec<Item> {
             modules
@@ -125,13 +131,14 @@ impl Plan {
                 })
                 .collect()
         };
-        let start_items = items(Zone::Start, start);
+        // A centred group places the Start zone itself, once the list is fitted.
+        let start_items = if spec.is_centred() { Vec::new() } else { items(Zone::Start, start) };
         let groups = end_groups(items(Zone::End, end));
         let element_cross = context.element_cross();
         let footprint_of = |item: &Item| context.footprint_of(item);
 
         if spec.is_islands() {
-            plan.place_start_islands(context, &start_items);
+            plan.place_start_islands(context, &start_items, frame.end_margin);
             plan.place_end_islands(context, &groups);
         } else {
             plan.containers.push((
@@ -191,7 +198,7 @@ impl Plan {
     }
 
     /// Docked elements sit on the strip, or on their group's plate in console.
-    fn push_docked_group(
+    pub(super) fn push_docked_group(
         &mut self,
         spec: &BarSpec,
         placed: &[(Item, AxisRect)],
@@ -239,8 +246,11 @@ impl Plan {
     /// Whether the Start zone and the End zone keep at least a group gap
     /// apart, with the window list's floor and the media controls between
     /// them when they take room.
-    pub(super) fn fits(&self, context: &PlanContext<'_>) -> bool {
+    pub(super) fn fits(&self, context: &PlanContext<'_>, has_start: bool) -> bool {
         let spec = context.spec;
+        if spec.is_centred() {
+            return self.fits_centred(context, has_start);
+        }
         let padding = context.frame.island_padding.max(4.0);
         let (list_margin, separation, media_padding) = if spec.is_islands() {
             (ISLAND_GAP + padding, ISLAND_GAP, context.frame.island_padding * 2.0)
@@ -258,37 +268,4 @@ impl Plan {
         };
         self.start_end + between <= self.end_start
     }
-}
-
-/// Whether `item` is a cell of the tray group: the chevron, a tray icon, or
-/// one of Hexway's indicators.
-fn is_cell(item: &Item) -> bool {
-    matches!(item.module.kind, ModuleKind::Indicator(_) | ModuleKind::TrayChevron | ModuleKind::TrayIcon(_))
-}
-
-/// The gaps between neighbouring cells of `group`, `gap` each.
-fn inner_gaps(group: &[Item], gap: f32) -> f32 {
-    group.windows(2).filter(|pair| is_cell(&pair[0]) && is_cell(&pair[1])).count() as f32 * gap
-}
-
-/// The End zone's groups, in the zone's order: telemetry makes a group,
-/// the tray's cells and Hexway's indicators the tray's, the system modules (quick settings, the
-/// clock, the Notifications element) another, and neighbours of one group
-/// share it.
-fn end_groups(items: Vec<Item>) -> Vec<Vec<Item>> {
-    let group_of = |kind: ModuleKind| match kind {
-        ModuleKind::Telemetry => 0,
-        ModuleKind::Indicator(_) | ModuleKind::TrayChevron | ModuleKind::TrayIcon(_) => 1,
-        _ => 2,
-    };
-    let mut groups: Vec<Vec<Item>> = Vec::new();
-    for item in items {
-        match groups.last_mut() {
-            Some(group) if group_of(group[0].module.kind) == group_of(item.module.kind) => {
-                group.push(item);
-            }
-            _ => groups.push(vec![item]),
-        }
-    }
-    groups
 }

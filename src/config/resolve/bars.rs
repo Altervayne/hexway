@@ -17,7 +17,7 @@ use crate::config::look::{BarForm, BarWidth, LookLayer};
 use crate::config::screens::{
     BarLineup, BarModule, BarModules, BarProfile, BarRecord, NewScreens, PopOutSettings,
 };
-use crate::config::windows::WindowScope;
+use crate::config::windows::{BarAlignment, WindowScope};
 
 // ################
 // # Screen facts #
@@ -52,6 +52,8 @@ pub struct EffectiveBar {
     pub width: BarWidth,
     /// Which windows the bar lists.
     pub window_scope: WindowScope,
+    /// Where Start and the windows sit, as resolved; a side bar ignores it.
+    pub alignment: BarAlignment,
     /// The content as chosen or derived; `same_as_main` on the main bar reads
     /// as `main`.
     pub profile: BarProfile,
@@ -66,10 +68,11 @@ pub struct EffectiveBar {
 }
 
 /// What every bar shares: the effective look, the window list's scope and
-/// both files' singletons.
+/// alignment, and both files' singletons.
 pub(super) struct BarInputs<'a> {
     pub(super) look: &'a EffectiveLook,
     pub(super) scope: WindowScope,
+    pub(super) alignment: BarAlignment,
     pub(super) config_look: &'a LookLayer,
     pub(super) new_screens: NewScreens,
     /// A bar record names main on a screen not connected now.
@@ -180,6 +183,11 @@ pub(super) fn resolve_bars(
                     .or(config_look.window_list.scope)
                     .or_else(|| record.and_then(|keys| keys.window_scope))
                     .unwrap_or(inputs.scope),
+                alignment: section
+                    .and_then(|keys| keys.alignment)
+                    .or(config_look.window_list.alignment)
+                    .or_else(|| record.and_then(|keys| keys.alignment))
+                    .unwrap_or(inputs.alignment),
                 profile,
                 lineup,
                 is_main,

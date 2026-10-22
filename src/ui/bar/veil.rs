@@ -156,6 +156,7 @@ impl LayerPainter for BarPainter<'_> {
 
     fn scene(&mut self) -> LayerScene {
         let mut layers = self.bar.island_scene();
+        layers.extend(self.bar.glide_layers(std::time::Instant::now()));
         let mut above = self.bar.veil_scene(self.palette).layers;
         above.extend(self.bar.list_scene(self.palette, self.scale));
         above.extend(self.bar.underline_scene(self.palette, self.scale));
@@ -196,7 +197,7 @@ impl LayerPainter for BarPainter<'_> {
             self.bar.loading.take_from(Some(key), context);
             return Ok(());
         }
-        if self.bar.paint_drag_layer(key, context, self.palette)? {
+        if self.bar.paint_drag_layer(key, context, self.palette)? || self.bar.paint_glide_layer(key, context, self.palette)? {
             return Ok(());
         }
         if key != PAINTED_KEY {

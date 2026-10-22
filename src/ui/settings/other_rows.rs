@@ -95,6 +95,12 @@ pub(super) const GET_STARTED: &[RowSpec] = &[
         Control::Hotkey,
     ),
     row(RowId::OpenScreens, copy::OPEN_SCREENS, None, Control::Door(Page::Screens)),
+    row(
+        RowId::Alignment,
+        copy::GET_STARTED_ALIGNMENT,
+        Some(SettingKey::WindowAlignment),
+        Control::Segmented(copy::ALIGNMENT_CHOICES),
+    ),
     row(RowId::StartWithWindows, copy::START_WITH_WINDOWS, None, ON_OFF),
     row(RowId::WayBack, copy::WAY_BACK, None, Control::Note),
     row(RowId::TaskbarPage, copy::TASKBAR_LATER, None, Control::Door(Page::Taskbar)),

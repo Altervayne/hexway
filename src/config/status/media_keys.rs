@@ -1,7 +1,8 @@
 //! `[media]`: whether the bar's media controls show the title, how long a
-//! paused player stays on the bar, and the players kept off the bar, by app
-//! id. A hidden player's id is an identity the person chose to keep, never
-//! what was playing: nothing here ever holds a title, an artist or art.
+//! paused player stays on the bar, the players kept off the bar, by app id,
+//! and where the controls sit on a left-aligned and on a centred top or
+//! bottom bar. A hidden player's id is an identity the person chose to keep,
+//! never what was playing: nothing here ever holds a title, an artist or art.
 
 // -- Crate Imports --
 use crate::config::diagnostic::Diagnostic;
@@ -13,8 +14,10 @@ pub(in crate::config) const SECTION_MEDIA: &str = "media";
 pub(in crate::config) const KEY_TITLES: &str = "titles";
 pub(in crate::config) const KEY_LINGER: &str = "linger";
 pub(in crate::config) const KEY_HIDDEN_APPS: &str = "hidden_apps";
+pub(in crate::config) const KEY_PLACE: &str = "place";
+pub(in crate::config) const KEY_PLACE_CENTRED: &str = "place_centred";
 
-const MEDIA_KEYS: &[&str] = &[KEY_TITLES, KEY_LINGER, KEY_HIDDEN_APPS];
+const MEDIA_KEYS: &[&str] = &[KEY_TITLES, KEY_LINGER, KEY_HIDDEN_APPS, KEY_PLACE, KEY_PLACE_CENTRED];
 
 /// How many hidden players are read; the rest stay in the file unused.
 pub const MOST_HIDDEN_PLAYERS: usize = 64;
@@ -46,6 +49,50 @@ impl MediaLinger {
     }
 }
 
+/// Where the media controls sit on a left-aligned top or bottom bar.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum MediaPlace {
+    /// Centred, sliding toward the bar's end as the windows need room.
+    Middle,
+    /// Beside the first module of the bar's end.
+    #[default]
+    BarEnd,
+}
+
+impl MediaPlace {
+    const TOKENS: [(MediaPlace, &'static str); 2] = [(MediaPlace::Middle, "middle"), (MediaPlace::BarEnd, "end")];
+
+    fn parse(raw_value: &str) -> Result<MediaPlace, &'static str> {
+        parse_token(raw_value, &Self::TOKENS, "middle or end")
+    }
+
+    pub fn token(self) -> &'static str {
+        token_of(self, &Self::TOKENS)
+    }
+}
+
+/// Where the media controls sit on a centred top or bottom bar.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum CentredMediaPlace {
+    /// At the bar's start, the side a centred bar leaves free.
+    #[default]
+    Left,
+    BarEnd,
+}
+
+impl CentredMediaPlace {
+    const TOKENS: [(CentredMediaPlace, &'static str); 2] =
+        [(CentredMediaPlace::Left, "left"), (CentredMediaPlace::BarEnd, "end")];
+
+    fn parse(raw_value: &str) -> Result<CentredMediaPlace, &'static str> {
+        parse_token(raw_value, &Self::TOKENS, "left or end")
+    }
+
+    pub fn token(self) -> &'static str {
+        token_of(self, &Self::TOKENS)
+    }
+}
+
 /// What one file says about media. An absent or invalid key leaves its
 /// field `None`, and the resolver takes the next layer.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -54,6 +101,8 @@ pub struct MediaLayer {
     pub linger: Option<MediaLinger>,
     /// The players kept off the bar, as written.
     pub hidden_apps: Option<Vec<String>>,
+    pub place: Option<MediaPlace>,
+    pub place_centred: Option<CentredMediaPlace>,
 }
 
 /// What media runs on: `config.ini` over `settings.ini` over the defaults,
@@ -64,6 +113,8 @@ pub struct EffectiveMedia {
     pub linger: MediaLinger,
     /// The players kept off the bar, by app id; at most 64.
     pub hidden_apps: Vec<String>,
+    pub place: MediaPlace,
+    pub place_centred: CentredMediaPlace,
 }
 
 impl Default for EffectiveMedia {
@@ -72,6 +123,8 @@ impl Default for EffectiveMedia {
             titles: true,
             linger: MediaLinger::TenMinutes,
             hidden_apps: Vec::new(),
+            place: MediaPlace::BarEnd,
+            place_centred: CentredMediaPlace::Left,
         }
     }
 }
@@ -88,6 +141,8 @@ impl EffectiveMedia {
                 .or_else(|| settings.hidden_apps.clone())
                 .map(|apps| apps.into_iter().take(MOST_HIDDEN_PLAYERS).collect())
                 .unwrap_or_default(),
+            place: config.place.or(settings.place).unwrap_or(default.place),
+            place_centred: config.place_centred.or(settings.place_centred).unwrap_or(default.place_centred),
         }
     }
 
@@ -135,6 +190,10 @@ pub(in crate::config) fn read_media_section(
         .map(|(linger, _)| linger);
     layer.hidden_apps =
         read_value(section, KEY_HIDDEN_APPS, parse_hidden, fallback("none"), diagnostics).map(|(apps, _)| apps);
+    layer.place = read_value(section, KEY_PLACE, MediaPlace::parse, fallback("end"), diagnostics).map(|(place, _)| place);
+    layer.place_centred =
+        read_value(section, KEY_PLACE_CENTRED, CentredMediaPlace::parse, fallback("left"), diagnostics)
+            .map(|(place, _)| place);
 }
 
 // #########
@@ -162,6 +221,18 @@ mod tests {
         let bad = store_from_text("[media]\nlinger = forever\n");
         assert_eq!(bad.look().media.linger, None);
         assert_eq!(EffectiveMedia::layered(&MediaLayer::default(), &bad.look().media).linger, MediaLinger::TenMinutes);
+    }
+
+    #[test]
+    fn the_places_default_to_the_bar_s_end_and_the_left_and_read_both_keys() {
+        use super::{CentredMediaPlace, MediaPlace};
+        let effective = EffectiveMedia::layered(&MediaLayer::default(), &MediaLayer::default());
+        assert_eq!((effective.place, effective.place_centred), (MediaPlace::BarEnd, CentredMediaPlace::Left));
+        let layer = store_from_text("[media]\nplace = Middle\nplace_centred = end\n").look().media.clone();
+        assert_eq!((layer.place, layer.place_centred), (Some(MediaPlace::Middle), Some(CentredMediaPlace::BarEnd)));
+        let bad = store_from_text("[media]\nplace = left\nplace_centred = middle\n").look().media.clone();
+        assert_eq!((bad.place, bad.place_centred), (None, None), "each key reads its own choices only");
+        assert_eq!((MediaPlace::BarEnd.token(), CentredMediaPlace::Left.token()), ("end", "left"));
     }
 
     #[test]

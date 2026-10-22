@@ -75,7 +75,8 @@ impl Bar {
     }
 
     /// The islands that come out with `island`: the hives' island and the
-    /// windows' island go together, so the hives never show on their own.
+    /// windows' island go together, so the hives never show on their own, and
+    /// on a centred bar the Start island goes with them, as one group.
     pub fn island_partners(&self, island: usize) -> Vec<usize> {
         let containers = self.island_containers();
         let island_of = |hive: bool| {
@@ -87,11 +88,14 @@ impl Bar {
                 })
                 .and_then(|element| containers.iter().position(|container| *container == element.container))
         };
-        match (island_of(true), island_of(false)) {
-            (Some(hives), Some(windows)) if hives != windows && island == hives => vec![windows],
-            (Some(hives), Some(windows)) if hives != windows && island == windows => vec![hives],
-            _ => Vec::new(),
+        let start = self.start_island().filter(|_| self.spec.is_centred());
+        let mut group: Vec<usize> = [start, island_of(true), island_of(false)].into_iter().flatten().collect();
+        group.dedup();
+        if group.len() < 2 || !group.contains(&island) {
+            return Vec::new();
         }
+        group.retain(|other| *other != island);
+        group
     }
 
     /// The island whose stretch of the bar holds `along`.
@@ -264,6 +268,7 @@ fn island_part(layout: &BarLayout, container: usize) -> BarLayout {
             .collect(),
         list_labelled: layout.list_labelled,
         show_desktop: None,
+        group: None,
     }
 }
 

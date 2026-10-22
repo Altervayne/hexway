@@ -3,9 +3,11 @@
 //! a shorter bar never takes a step back, the Start button, the status
 //! cluster and the clock always stay, nothing overlaps while the bar is not
 //! on its last step, and the window list keeps its floor. Docked and
-//! horizontal, the media controls sit centred while the list fits and slide
-//! toward the End zone when it does not; on islands they are their own
-//! island; on a vertical bar they pack against the End zone.
+//! horizontal, the media controls in the middle sit centred while the list
+//! fits and slide toward the End zone when it does not; on islands they are
+//! their own island; on a vertical bar they pack against the End zone. On a
+//! horizontal bar they give way form by form before a window folds into
+//! "+N".
 
 // -- Crate Imports --
 use super::layout::{BarLayout, ContainerKind, LayoutModule, lay_out_zones};
@@ -51,17 +53,19 @@ fn find(layout: &BarLayout, kind: ModuleKind) -> Option<LogicalRect> {
     layout.elements.iter().find(|element| element.kind == kind).map(|element| element.visual)
 }
 
-/// The ladder step a layout shows, by its place in the ladder.
+/// The ladder step a layout shows, by its place in the ladder: the first
+/// whose fixed modules match, with the media controls at its form or, given
+/// way to the windows, a smaller one.
 fn step_of(spec: &BarSpec, layout: &BarLayout) -> Option<usize> {
     let start = layout.elements.iter().find(|element| element.kind == ModuleKind::StartButton)?;
     let shown = (
         start.compact,
-        layout.media_fit,
         find(layout, ModuleKind::Telemetry).is_none(),
         find(layout, ModuleKind::WorldClocks(2)).is_none(),
     );
-    ladder(spec, start_always_compact(spec), 0)
-        .position(|step| (step.compact, step.media, step.drop_telemetry, step.drop_world) == shown)
+    ladder(spec, start_always_compact(spec), 0).position(|step| {
+        (step.compact, step.drop_telemetry, step.drop_world) == shown && step.media <= layout.media_fit
+    })
 }
 
 fn overlap(first: LogicalRect, second: LogicalRect) -> bool {

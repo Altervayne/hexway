@@ -141,6 +141,7 @@ pub(in crate::ui) fn page_rows(page: Page) -> &'static [RowSpec] {
 pub(in crate::ui) fn home_of(id: RowId) -> Option<Page> {
     Some(match id {
         RowId::Preset => Page::Appearance,
+        RowId::Alignment => Page::Bar,
         RowId::StartHotkey | RowId::OpenStart => Page::Start,
         RowId::PutBackHotkey => Page::Hives,
         RowId::QuietHotkey => Page::QuickSettings,

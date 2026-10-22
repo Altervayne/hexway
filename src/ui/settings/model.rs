@@ -100,6 +100,9 @@ pub struct ScreenLine {
     pub pop_out_kept_by_taskbar: bool,
     /// Its bar shows, however its settings say, so Start stays reachable.
     pub net_shown: bool,
+    /// Its bar, centred, could not centre even the logo: its end reaches the
+    /// middle.
+    pub cannot_centre: bool,
 }
 
 /// A screen's number: the digits ending its Windows device name, as Windows

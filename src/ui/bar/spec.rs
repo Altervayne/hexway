@@ -4,7 +4,10 @@
 //! derived from the thickness here, never stored.
 
 // -- Crate Imports --
-use crate::config::{BarForm, BarLineup, BarModule, BarStyle, BarWidth, Detail, Details, DockEdge, StatusIcons};
+use crate::config::{
+    BarAlignment, BarForm, BarLineup, BarModule, BarStyle, BarWidth, CentredMediaPlace, Detail, Details, DockEdge,
+    MediaPlace, StatusIcons,
+};
 use crate::locale::Catalog;
 use crate::render::LogicalRect;
 use crate::render::theme::Palette;
@@ -35,9 +38,46 @@ pub struct BarSpec {
     pub media_titles: bool,
     /// The icons the status cluster shows, never none.
     pub status_icons: StatusIcons,
+    /// Where Start and the windows sit on a top or bottom bar.
+    pub alignment: BarAlignment,
+    /// Where the media controls sit on a left-aligned and on a centred bar.
+    pub media_place: MediaPlace,
+    pub centred_media_place: CentredMediaPlace,
+}
+
+/// Where the media controls sit along this bar.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum MediaSpot {
+    /// Centred, sliding toward the bar's end as the windows need room.
+    Middle,
+    /// Against the bar's end; always so on a side bar.
+    BarEnd,
+    /// At the bar's start, on a centred bar.
+    Left,
 }
 
 impl BarSpec {
+    /// Whether Start and the windows centre as one group: only a top or
+    /// bottom bar does.
+    pub fn is_centred(&self) -> bool {
+        self.alignment == BarAlignment::Centred && self.orientation() == Orientation::Horizontal
+    }
+
+    /// Where the media controls sit along this bar.
+    pub(super) fn media_spot(&self) -> MediaSpot {
+        match (self.orientation(), self.is_centred()) {
+            (Orientation::Vertical, _) => MediaSpot::BarEnd,
+            (Orientation::Horizontal, true) => match self.centred_media_place {
+                CentredMediaPlace::Left => MediaSpot::Left,
+                CentredMediaPlace::BarEnd => MediaSpot::BarEnd,
+            },
+            (Orientation::Horizontal, false) => match self.media_place {
+                MediaPlace::Middle => MediaSpot::Middle,
+                MediaPlace::BarEnd => MediaSpot::BarEnd,
+            },
+        }
+    }
+
     /// Whether the clock shows seconds.
     pub fn shows_seconds(&self) -> bool {
         self.is_console() || self.clock_seconds

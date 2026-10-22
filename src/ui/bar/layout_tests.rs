@@ -41,6 +41,11 @@ pub(in crate::ui) fn spec(
         lineup: crate::config::BarLineup::home(crate::config::BarModules::of(&crate::config::BarModule::ALL)),
         media_titles: true,
         status_icons: crate::config::StatusIcons::ALL,
+        alignment: crate::config::BarAlignment::Left,
+        // The suites here pin the media's place in the middle; the other
+        // places have their own.
+        media_place: crate::config::MediaPlace::Middle,
+        centred_media_place: crate::config::CentredMediaPlace::Left,
     }
 }
 

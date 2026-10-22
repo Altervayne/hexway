@@ -6,16 +6,11 @@
 
 // -- Crate Imports --
 use super::Bar;
-use super::layout::{ContainerKind, WidgetPath};
-use super::spec::Orientation;
+use super::layout::WidgetPath;
 use super::window_list_bar::WindowButtonHit;
-use crate::config::DockEdge;
 use crate::render::{LogicalPoint, LogicalRect};
 use crate::ui::widget::{QuickAction, WidgetAction};
-use crate::ui::widgets::{MediaPart, logo_center};
-
-/// How far Start stands off an island it opens from.
-const START_ISLAND_GAP: f32 = 8.0;
+use crate::ui::widgets::MediaPart;
 
 // #################
 // # Pointer event #
@@ -177,10 +172,11 @@ impl Bar {
             .interaction
             .hovered
             .is_some_and(|path| self.is_window_path(path));
-        let reflowed = self.window_list.set_frozen(over_list)
-            | self.land_pending_media()
-            | self.land_pending_tray()
-            | self.land_pending_indicators();
+        // A change the pointer held lands as it leaves, or once it is due.
+        let now = std::time::Instant::now();
+        self.set_pointer_over(event_position.is_some());
+        let reflowed = self.follow_list_hold(over_list, now)
+            || (event_position.is_none() && self.settle_left(now).is_some());
         let hovered_media = self.is_media_path(self.interaction.hovered);
         let media_hover = match event_position {
             Some(position) if hovered_media => self.hover_media_part(Some(position)),
@@ -205,59 +201,6 @@ impl Bar {
         let item = path.item;
         (self.is_window_path(path) && !self.window_list.is_placeholder(item))
             .then(|| self.hit_of(item))
-    }
-
-    /// Where Start opens from this bar's Start button, from the last frame.
-    pub fn start_button_anchor(&self) -> Option<StartAnchor> {
-        let path = self
-            .layout
-            .elements
-            .iter()
-            .find(|element| element.kind == super::spec::ModuleKind::StartButton)?
-            .path;
-        self.start_anchor(path)
-    }
-
-    /// Where Start opens from the element at `path`: an island's own outline,
-    /// standing off it toward the work area; on a docked bar the element's
-    /// span across the whole band, so Start sits flush on the band's edge.
-    pub(super) fn start_anchor(&self, path: WidgetPath) -> Option<StartAnchor> {
-        let element = self
-            .layout
-            .elements
-            .iter()
-            .find(|element| element.path == path)?;
-        let container = self.layout.containers.get(element.container)?;
-        if let ContainerKind::Island { .. } = container.kind {
-            let mut rect = container.bounds;
-            match self.spec.edge {
-                DockEdge::Bottom => rect.top -= START_ISLAND_GAP,
-                DockEdge::Top => rect.bottom += START_ISLAND_GAP,
-                DockEdge::Left => rect.right += START_ISLAND_GAP,
-                DockEdge::Right => rect.left -= START_ISLAND_GAP,
-            }
-            return Some(StartAnchor {
-                rect,
-                seam_center: None,
-            });
-        }
-        let visual = element.visual;
-        let rect = match self.spec.orientation() {
-            Orientation::Horizontal => LogicalRect {
-                top: 0.0,
-                bottom: self.bar_size.height,
-                ..visual
-            },
-            Orientation::Vertical => LogicalRect {
-                left: 0.0,
-                right: self.bar_size.width,
-                ..visual
-            },
-        };
-        Some(StartAnchor {
-            rect,
-            seam_center: Some(logo_center(visual, element.compact, false)),
-        })
     }
 
     /// Whether `position` is on the Show desktop sliver of the last frame.

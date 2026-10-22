@@ -9,7 +9,7 @@ const GROUP_LOOK: TextKey = TextKey::new("settings.group.look");
 pub const GROUP_COLOUR: TextKey = TextKey::new("settings.group.colour");
 const GROUP_SIZE: TextKey = TextKey::new("settings.group.size");
 const GROUP_MOTION: TextKey = TextKey::new("settings.group.motion");
-const GROUP_WINDOW_LIST: TextKey = TextKey::new("settings.group.window_list");
+pub(super) const GROUP_WINDOW_LIST: TextKey = TextKey::new("settings.group.window_list");
 const GROUP_CLOCK: TextKey = TextKey::new("settings.group.clock");
 const GROUP_SYSTEM_STATUS: TextKey = TextKey::new("settings.group.system_status");
 

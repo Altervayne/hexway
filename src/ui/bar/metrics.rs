@@ -182,9 +182,9 @@ pub(super) fn indicator_gap(spec: &BarSpec) -> f32 {
 }
 
 /// Whether the Start button is compact however long the bar is: a slim bar
-/// has no room for the field.
+/// has no room for the field, and a centred group heads with the logo alone.
 pub(super) fn start_always_compact(spec: &BarSpec) -> bool {
-    spec.is_slim()
+    spec.is_slim() || spec.is_centred()
 }
 
 // #########

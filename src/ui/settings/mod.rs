@@ -6,6 +6,7 @@
 
 // Submodules.
 mod account_rows;
+mod alignment_rows;
 mod band_list;
 mod band_menu;
 mod capture;

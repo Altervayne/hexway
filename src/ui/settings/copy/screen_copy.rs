@@ -10,7 +10,7 @@ use crate::locale::{TemplateKey, TextKey};
 pub const PAGE_SCREENS: TextKey = TextKey::new("settings.page.screens");
 
 const GROUP_SCREENS: TextKey = TextKey::new("settings.group.screens");
-const GROUP_THIS_SCREEN: TextKey = TextKey::new("settings.group.this_screen");
+pub(super) const GROUP_THIS_SCREEN: TextKey = TextKey::new("settings.group.this_screen");
 const GROUP_EVERY_SCREEN: TextKey = TextKey::new("settings.group.every_screen");
 const GROUP_NOT_CONNECTED: TextKey = TextKey::new("settings.group.not_connected");
 

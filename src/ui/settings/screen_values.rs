@@ -12,6 +12,7 @@ use super::outcome::{SettingsAction, StepRow};
 use super::rows::{Control, RowId, spec_of};
 use super::screen_rows::inherits;
 use super::screen_text::{modules_as, others_show_start, screen_hold};
+use super::values::ALIGNMENTS;
 use crate::config::{
     BarEdit, BarForm, BarKey, BarModule, BarProfile, BarVisibility, BarWidth, DockEdge,
     HiddenLook, IslandsReveal, WindowScope,
@@ -82,6 +83,7 @@ impl SettingsView {
             ),
             RowId::ScreenWidth => own_or_same(&WIDTHS, written.width.as_ref()),
             RowId::ScreenForm => own_or_same(&FORMS, written.form.as_ref()),
+            RowId::ScreenAlignment => own_or_same(&ALIGNMENTS, written.alignment.as_ref()),
             RowId::ScreenWindows => own_or_same(&SCOPES, written.window_scope.as_ref()),
             RowId::ScreenContent => PROFILES
                 .iter()
@@ -143,6 +145,10 @@ impl SettingsView {
             }),
             RowId::ScreenForm => BarEdit::Form(match own(index) {
                 Some(at) => Some(*FORMS.get(at)?),
+                None => None,
+            }),
+            RowId::ScreenAlignment => BarEdit::Alignment(match own(index) {
+                Some(at) => Some(*ALIGNMENTS.get(at)?),
                 None => None,
             }),
             RowId::ScreenWindows => BarEdit::WindowScope(match own(index) {

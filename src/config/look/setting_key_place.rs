@@ -19,8 +19,9 @@ use super::status_keys::{KEY_SAMPLE_INTERVAL, KEY_SECONDS, SECTION_CLOCK, SECTIO
 use crate::config::screens::{KEY_HOTKEY_SCREEN, KEY_NEW_SCREENS, SECTION_SCREENS};
 use crate::config::status::{
     KEY_AGENDA, KEY_BLUETOOTH_GUARD, KEY_CALM_ON_SAVER, KEY_HIDDEN_APPS, KEY_ICONS, KEY_INDICATOR_APPS, KEY_LINGER,
-    KEY_LIVING_MARK, KEY_MIDDLE_CLICK, KEY_MIXER, KEY_NETWORK_NAME, KEY_NEXT_EVENT, KEY_PRESENTING, KEY_QUIET_HOTKEY,
-    KEY_STARTUP_REVEAL, KEY_TITLES, KEY_WHEEL, SECTION_CALENDAR, SECTION_MEDIA, SECTION_PERSONALITY,
+    KEY_LIVING_MARK, KEY_MIDDLE_CLICK, KEY_MIXER, KEY_NETWORK_NAME, KEY_NEXT_EVENT, KEY_PLACE, KEY_PLACE_CENTRED,
+    KEY_PRESENTING, KEY_QUIET_HOTKEY, KEY_STARTUP_REVEAL, KEY_TITLES, KEY_WHEEL, SECTION_CALENDAR, SECTION_MEDIA,
+    SECTION_PERSONALITY,
     SECTION_QUICK_SETTINGS, SECTION_QUIET, calendar_file_key, world_label_key, world_zone_key,
 };
 use crate::config::account::{
@@ -30,7 +31,7 @@ use crate::config::hives::{
     KEY_DEFAULT_MODE, KEY_MEMBER_TABS, KEY_OUTLINES, KEY_PUT_BACK_HOTKEY, SECTION_HIVES,
 };
 use crate::config::windows::{
-    KEY_BUTTONS, KEY_EXPAND_WINDOWS, KEY_GROUPING, KEY_MINIMIZED_PREVIEWS, KEY_PREVIEW_DELAY,
+    KEY_ALIGNMENT, KEY_BUTTONS, KEY_EXPAND_WINDOWS, KEY_GROUPING, KEY_MINIMIZED_PREVIEWS, KEY_PREVIEW_DELAY,
     KEY_PREVIEWS, KEY_SCOPE, KEY_SHOW_PINS, SECTION_WINDOW_LIST,
 };
 
@@ -47,7 +48,8 @@ impl SettingKey {
             | SettingKey::StartBand
             | SettingKey::StartTerminal
             | SettingKey::HotkeyScreen => SECTION_START,
-            SettingKey::WindowButtons
+            SettingKey::WindowAlignment
+            | SettingKey::WindowButtons
             | SettingKey::WindowGrouping
             | SettingKey::WindowShowPins
             | SettingKey::WindowScope
@@ -78,7 +80,11 @@ impl SettingKey {
             SettingKey::QuietPresenting | SettingKey::QuietHotkey => SECTION_QUIET,
             SettingKey::TrayHotkey => crate::config::tray::SECTION_TRAY,
             SettingKey::LeaveWinKeyTo => crate::config::keys::SECTION_KEYS,
-            SettingKey::MediaTitles | SettingKey::MediaLinger | SettingKey::MediaHidden => SECTION_MEDIA,
+            SettingKey::MediaTitles
+            | SettingKey::MediaLinger
+            | SettingKey::MediaHidden
+            | SettingKey::MediaPlace
+            | SettingKey::MediaPlaceCentred => SECTION_MEDIA,
             SettingKey::LivingMark | SettingKey::CalmOnSaver | SettingKey::StartupReveal => SECTION_PERSONALITY,
             SettingKey::AccountAlias
             | SettingKey::AccountPicture
@@ -103,6 +109,7 @@ impl SettingKey {
             SettingKey::StartLockLayout => KEY_LOCK_LAYOUT,
             SettingKey::StartBand => KEY_BAND,
             SettingKey::StartTerminal => KEY_TERMINAL,
+            SettingKey::WindowAlignment => KEY_ALIGNMENT,
             SettingKey::WindowButtons => KEY_BUTTONS,
             SettingKey::WindowGrouping => KEY_GROUPING,
             SettingKey::WindowShowPins => KEY_SHOW_PINS,
@@ -140,6 +147,8 @@ impl SettingKey {
             SettingKey::MediaTitles => KEY_TITLES,
             SettingKey::MediaLinger => KEY_LINGER,
             SettingKey::MediaHidden => KEY_HIDDEN_APPS,
+            SettingKey::MediaPlace => KEY_PLACE,
+            SettingKey::MediaPlaceCentred => KEY_PLACE_CENTRED,
             SettingKey::QuickIcons => KEY_ICONS,
             SettingKey::QuickNetworkName => KEY_NETWORK_NAME,
             SettingKey::QuickBluetoothGuard => KEY_BLUETOOTH_GUARD,

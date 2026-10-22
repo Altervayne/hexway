@@ -91,6 +91,7 @@ impl Bar {
     pub fn follow_motion(&self, motion: MotionScale) {
         self.status.media.borrow().still.set(motion == MotionScale::Off);
         self.badges.motion_off.set(motion == MotionScale::Off);
+        self.follow_glide_motion(motion);
     }
 
     /// The network's rates the telemetry last took, when it took any.

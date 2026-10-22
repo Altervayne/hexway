@@ -1,11 +1,13 @@
 //! The room the window list asks of the bar: an icon button's length and the
-//! gap between buttons on this bar, the floor the fixed modules always leave
-//! it (one button and the "+N" tile), and the run that holds every button
-//! with nothing folded into "+N", which the media controls yield to.
+//! gap between buttons on this bar, what parts the hives from the windows,
+//! the floor the fixed modules always leave it (one button and the "+N"
+//! tile), and the run that holds every button with nothing folded into "+N",
+//! which the media controls yield to.
 
 // -- Crate Imports --
 use super::fit::{FitMode, LABEL_NARROWEST, ROW};
 use super::placement::WindowListInput;
+use crate::ui::bar::metrics::ISLAND_GAP;
 use crate::ui::bar::plan::PlanContext;
 use crate::ui::bar::spec::Orientation;
 
@@ -38,6 +40,22 @@ pub(in crate::ui::bar) fn list_floor(context: &PlanContext<'_>) -> f32 {
     icon_main(context) * 2.0 + button_gap(context)
 }
 
+/// The padding round the list's own islands along the bar; none docked.
+pub(in crate::ui::bar) fn list_padding(context: &PlanContext<'_>) -> f32 {
+    if context.spec.is_islands() { context.frame.island_padding.max(4.0) } else { 0.0 }
+}
+
+/// What parts the last hive from the first window beyond one button gap:
+/// the hive parting docked, the gap to the windows' own island and both
+/// islands' padding on islands.
+pub(super) fn hive_parting(context: &PlanContext<'_>) -> f32 {
+    if context.spec.is_islands() {
+        ISLAND_GAP + list_padding(context) * 2.0
+    } else {
+        HIVE_PARTING - button_gap(context)
+    }
+}
+
 /// The shortest run that shows every button of `input` with nothing folded
 /// into "+N", the hives' parting included.
 pub(in crate::ui::bar) fn whole_list_run(context: &PlanContext<'_>, input: &WindowListInput) -> f32 {
@@ -51,7 +69,7 @@ pub(in crate::ui::bar) fn whole_list_run(context: &PlanContext<'_>, input: &Wind
         _ => icon_main(context),
     };
     let parted = input.hives > 0 && input.hives < count;
-    let parting = if parted { HIVE_PARTING } else { 0.0 };
+    let parting = if parted { hive_parting(context) + gap } else { 0.0 };
     count as f32 * (button + gap) - gap + parting
 }
 
@@ -97,6 +115,35 @@ mod tests {
             let labels = whole_list_run(&context, &WindowListInput { mode: Some(FitMode::Labels), ..input.clone() });
             assert!(labels > icons);
             assert_eq!(whole_list_run(&context, &WindowListInput { keys: Vec::new(), ..input }), 0.0);
+        }
+    }
+
+    #[test]
+    fn the_hives_part_by_the_island_they_really_take() {
+        use crate::config::BarStyle;
+        for (form, style, parting) in [
+            (BarForm::Docked, BarStyle::Premium, 16.0),
+            (BarForm::Islands, BarStyle::Premium, 16.0),
+            (BarForm::Islands, BarStyle::Console, 40.0),
+        ] {
+            let look = spec(DockEdge::Bottom, form, style, 48.0, BarWidth::Slim);
+            let frame = cross_frame(&look);
+            let context = PlanContext {
+                spec: &look,
+                frame: &frame,
+                length: 1920.0,
+                band: 48.0,
+                compact: false,
+                drop_telemetry: false,
+                drop_world: false,
+                media: None,
+                floor: 0.0,
+                tray_fold: 0,
+                tray_hidden: false,
+            };
+            let input = |hives| WindowListInput { keys: vec![1, 2, 3], children: Vec::new(), mode: Some(FitMode::Icons), hives };
+            let parted = whole_list_run(&context, &input(1)) - whole_list_run(&context, &input(0));
+            assert_eq!(parted, parting, "{form:?} {style:?}");
         }
     }
 }

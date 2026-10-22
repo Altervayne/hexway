@@ -9,7 +9,7 @@ use crate::locale::{PluralKey, TemplateKey, TextKey};
 pub const PAGE_GET_STARTED: TextKey = TextKey::new("settings.page.get_started");
 const GROUP_WELCOME: TextKey = TextKey::new("settings.group.welcome");
 const GROUP_FIRST_TILES: TextKey = TextKey::new("settings.group.first_tiles");
-const GROUP_YOUR_SCREENS: TextKey = TextKey::new("settings.group.your_screens");
+pub(super) const GROUP_YOUR_SCREENS: TextKey = TextKey::new("settings.group.your_screens");
 const GROUP_SIGN_IN: TextKey = TextKey::new("settings.group.sign_in");
 const GROUP_WAY_BACK: TextKey = TextKey::new("settings.group.way_back");
 
