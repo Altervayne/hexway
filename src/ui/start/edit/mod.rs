@@ -112,11 +112,13 @@ pub(super) struct Arrange {
     pub(super) lock_set_in_config: bool,
     /// What reading the layout last moved, as the footer last said it.
     pub(super) notice: crate::config::LayoutNotice,
+    /// The width each item had before its menu's Full width, by record.
+    pub(super) before_full_width: Vec<(String, u32)>,
 }
 
 impl Arrange {
     /// Every open starts in use mode, on the tiles, with nothing pending; the
-    /// history and the save state stay.
+    /// history, the save state and the widths Full width replaced stay.
     pub(super) fn reset_for_open(&mut self) {
         let (can_undo, can_redo, save_failed) = (self.can_undo, self.can_redo, self.save_failed);
         let (layout_locked, lock_set_in_config) = (self.layout_locked, self.lock_set_in_config);
@@ -127,6 +129,7 @@ impl Arrange {
             layout_locked,
             lock_set_in_config,
             notice: self.notice,
+            before_full_width: std::mem::take(&mut self.before_full_width),
             ..Arrange::default()
         };
     }
@@ -158,16 +161,17 @@ pub struct Landing {
 // ###########################
 
 impl Start {
-    /// The layout after an edit or a change on disk, and where to land. The
-    /// tiles that moved on the page shown slide to their new places.
+    /// The layout after an edit or a change on disk, and where to land; moved
+    /// tiles slide to their places, and a press on a kept item's handle holds.
     pub fn set_layout(&mut self, layout: StartLayout, landing: Landing, now: Instant) {
         if self.arrange.drag.is_some() {
             self.cancel_drag(now);
         }
-        self.arrange.press = None;
+        let held = self.arrange.press.take();
         self.arrange.tab_drag = None;
         let old_page = self.layout.pages.get(self.page).cloned();
         self.take_layout(layout, now);
+        self.arrange.press = held.filter(|press| self.handle_press_holds(press, old_page.as_ref()));
         let page = landing.page.unwrap_or(self.page);
         let page = page.min(self.layout.pages.len().saturating_sub(1));
         if page != self.page {

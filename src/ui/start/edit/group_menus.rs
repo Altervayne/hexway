@@ -1,9 +1,10 @@
 //! The menus of the items that take any footprint: a group's and a label's
 //! size rows (the presets a group can take, Full width, and above them, when
 //! none matches, the size it has as one checked row that does nothing, so
-//! the menu always says the current size), a label's menu in edit mode (its
-//! text, its alignment, its size, Remove label) and out of it (Edit text and
-//! Edit Start), and the rows that make a new group, label or tab panel.
+//! the menu always says the current size; Full width, once checked, narrows
+//! the item back when chosen again), a label's menu in edit mode (its text,
+//! its alignment, its size, Remove label) and out of it (Edit text and Edit
+//! Start), and the rows that make a new group, label or tab panel.
 
 // -- Crate Imports --
 use super::super::start_copy::{LABEL_DEFAULT, SIZE_READOUT};
@@ -15,7 +16,10 @@ use super::super::Start;
 use super::super::drag::Spot;
 use super::NameSubject;
 use super::menus::{MenuAction, MenuRow};
-use crate::config::{Anchor, Footprint, ItemAddress, LabelAlign, LayoutEdit, StartItem, TileSize};
+use crate::config::{
+    Anchor, Footprint, FootprintBounds, GROUP_FOOTPRINTS, ItemAddress, LABEL_FOOTPRINTS, LabelAlign, LayoutEdit,
+    StartItem, TileSize,
+};
 use crate::locale::TextKey;
 use crate::ui::glyphs::glyph_edit;
 
@@ -39,16 +43,18 @@ pub(super) fn preset_step(footprint: Footprint, bigger: bool) -> Option<Footprin
 }
 
 impl Start {
-    /// The size rows of a group (with its presets) or a label (with none):
-    /// its own size first when no row names it, then the presets, then Full
-    /// width, the width of the grid the item at `spot` sits on, the page's or
-    /// its tab's. A row naming the current size is checked and does nothing.
+    /// The size rows of a group (with its presets) or a label (with none),
+    /// by its class's `bounds`: its own size first when no row names it, then
+    /// the presets, then Full width, the width of the grid the item at `spot`
+    /// sits on, the page's or its tab's. A preset naming the current size is
+    /// checked and does nothing.
     pub(super) fn freeform_size_rows(
         &self,
         footprint: Footprint,
         (address, spot): (&ItemAddress, Spot),
-        presets: bool,
+        bounds: FootprintBounds,
     ) -> Vec<MenuRow> {
+        let presets = bounds == GROUP_FOOTPRINTS;
         let full = footprint.columns == self.spot_grid(spot).columns;
         let preset_rows: Vec<MenuRow> = GROUP_PRESETS
             .iter()
@@ -68,12 +74,64 @@ impl Start {
             rows.push(MenuRow::choice(&words, MenuAction::EnterEdit, true));
         }
         rows.extend(preset_rows);
-        let edit = LayoutEdit::FullWidth { item: address.clone() };
-        rows.push(MenuRow::choice(self.text(FULL_WIDTH), MenuAction::Edit(edit), full));
+        rows.push(self.full_width_row(footprint, (address, spot), bounds));
         if let Some(first) = rows.first_mut() {
             first.separated = true;
         }
         rows
+    }
+
+    /// Full width: across the grid the item at `spot` sits on. Once it is,
+    /// the row stays checked and choosing it again narrows the item back, its
+    /// rows kept: to the width it had before the menu widened it, else to its
+    /// class's default width, else to its narrowest.
+    pub(super) fn full_width_row(
+        &self,
+        footprint: Footprint,
+        (address, spot): (&ItemAddress, Spot),
+        bounds: FootprintBounds,
+    ) -> MenuRow {
+        let words = self.text(FULL_WIDTH);
+        let grid = self.spot_grid(spot).columns;
+        if footprint.columns != grid {
+            let edit = LayoutEdit::FullWidth { item: address.clone() };
+            return MenuRow::choice(words, MenuAction::Edit(edit), false);
+        }
+        let before = address.record.as_deref().and_then(|record| {
+            let kept = self.arrange.before_full_width.iter().find(|(kept, _)| kept == record);
+            kept.map(|(_, columns)| *columns)
+        });
+        let back = [before, Some(bounds.default.columns), Some(bounds.minimum.columns)]
+            .into_iter()
+            .flatten()
+            .find(|columns| (bounds.minimum.columns..grid).contains(columns));
+        let narrower = back.map(|columns| {
+            let size = Footprint::new(columns, footprint.rows);
+            MenuAction::Edit(LayoutEdit::Resize { item: address.clone(), size })
+        });
+        MenuRow {
+            label: words.to_owned(),
+            glyph: None,
+            action: narrower,
+            note: None,
+            checked: true,
+            separated: false,
+            chord: None,
+        }
+    }
+
+    /// Keep the width of the item a Full width `edit` widens, so choosing
+    /// Full width again puts it back.
+    pub(super) fn note_full_width(&mut self, edit: &LayoutEdit) {
+        let LayoutEdit::FullWidth { item } = edit else {
+            return;
+        };
+        let columns = self.addressed_item(item).map(|found| found.footprint().columns);
+        let (Some(record), Some(columns)) = (item.record.clone(), columns) else {
+            return;
+        };
+        self.arrange.before_full_width.retain(|(kept, _)| *kept != record);
+        self.arrange.before_full_width.push((record, columns));
     }
 
     /// The menu of the label at `spot` in edit mode.
@@ -101,7 +159,7 @@ impl Start {
             let row = MenuRow::choice(self.text(words), MenuAction::Edit(edit), label.align == align);
             rows.push(if position == 0 { row.separated() } else { row });
         }
-        rows.extend(self.freeform_size_rows(label.size, (&address, spot), false));
+        rows.extend(self.freeform_size_rows(label.size, (&address, spot), LABEL_FOOTPRINTS));
         let remove = LayoutEdit::Remove { item: address };
         rows.push(MenuRow::new(self.text(REMOVE_LABEL), Some(&glyph_edit::CLOSE), MenuAction::Edit(remove)).separated());
         rows.push(self.edit_mode_row().separated());

@@ -15,7 +15,7 @@ use super::super::drag::Spot;
 use super::super::{Start, StartRun, Target};
 use super::NameSubject;
 use super::menus::{MenuAction, MenuRow};
-use crate::config::{ItemAddress, LayoutEdit, StartItem, StartTile, TileSize, TileTarget};
+use crate::config::{GROUP_FOOTPRINTS, ItemAddress, LayoutEdit, StartItem, StartTile, TileSize, TileTarget};
 use crate::locale::TextKey;
 use crate::ui::copy::NEW_WINDOW;
 use crate::ui::glyphs::{glyph_edit, glyph_set};
@@ -46,7 +46,7 @@ impl Start {
             open_row.separated()
         });
         if folder {
-            rows.extend(self.freeform_size_rows(item.footprint(), (&address, spot), true));
+            rows.extend(self.freeform_size_rows(item.footprint(), (&address, spot), GROUP_FOOTPRINTS));
         }
         for (position, size) in [
             TileSize::Small,

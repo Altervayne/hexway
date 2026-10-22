@@ -78,6 +78,16 @@ pub(in crate::ui::start) fn on_badge(style: BarStyle, badge: LogicalRect, point:
 }
 
 impl Start {
+    /// How low something laid over `item` in `bounds` may reach and leave its
+    /// size handle free to press: the handle's top in edit mode, else its
+    /// foot.
+    pub(in crate::ui::start) fn clear_of_handle(&self, item: &StartItem, bounds: LogicalRect) -> f32 {
+        match self.arrange.editing && resizable(item) {
+            true => handle_box(bounds).top,
+            false => bounds.bottom,
+        }
+    }
+
     /// The marks of the item `index`, drawn in `bounds`.
     pub(super) fn draw_edit_marks(
         &self,

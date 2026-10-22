@@ -4,8 +4,9 @@
 //! save against a file that changed under it is refused). They pin that an
 //! undo landing before the save is never overtaken by the change it undid,
 //! that a new folder can be named where it landed, that an emptied file keeps
-//! its last good save point and gains no fragment, and that no mix of edits,
-//! undo, redo and hand edits ever leaves a record pointing at a missing parent.
+//! its last good save point and gains no fragment, that no mix of edits,
+//! undo, redo and hand edits ever leaves a record pointing at a missing parent,
+//! and that a new label's resize and its Full width each undo as one step.
 
 #[cfg(test)]
 mod tests {
@@ -18,7 +19,7 @@ mod tests {
         SettingsSession, SettingsStore, Step, StepDirection, plan_step, save_snapshot,
     };
     use crate::config::start::{
-        CellPlacement, EditLabel, IdSource, ItemAddress, LayoutEdit, PageAddress, StartItem,
+        CellPlacement, EditLabel, Footprint, IdSource, ItemAddress, LayoutEdit, PageAddress, StartItem,
         StartLayout, TileSize, TileTarget, arrange, on_grid, resolve_start_layout,
     };
 
@@ -955,5 +956,37 @@ mod tests {
             .expect("the page goes");
         walk(&mut session, &mut history, StepDirection::Undo);
         assert_eq!(targets(&layout(&session, &[])), targets(&shown));
+    }
+
+    // ##########
+    // # Labels #
+    // ##########
+
+    #[test]
+    fn a_new_labels_resize_and_its_full_width_each_undo_as_one_step() {
+        let text = "[page.p1]\r\norder = 1\r\n\
+            [tile.a]\r\nparent = page.p1\r\norder = 1\r\ncol = 0\r\nrow = 0\r\nsize = medium\r\ntarget = app:A!App\r\n";
+        let mut session = session(text);
+        let mut history = History::new();
+        let mut ids = Counter(0);
+        let add = LayoutEdit::AddLabel { page: 0, cell: None, text: "Label".to_owned() };
+        commit_edit(&mut session, &mut history, &[], &add, &mut ids);
+        let label = |session: &SettingsSession| {
+            let shown = layout(session, &[]);
+            let at = shown.pages[0].items.iter().position(|item| matches!(item, StartItem::Label(_))).expect("a label");
+            (address(&shown, 0, at), shown.pages[0].cells[at])
+        };
+        let cell = |column, row, columns, rows| CellPlacement { column, row, columns, rows };
+        assert_eq!(label(&session).1, cell(2, 0, 4, 1));
+        let resize = LayoutEdit::Resize { item: label(&session).0, size: Footprint::new(6, 2) };
+        commit_edit(&mut session, &mut history, &[], &resize, &mut ids);
+        assert_eq!(label(&session).1, cell(2, 0, 6, 2));
+        let wide = LayoutEdit::FullWidth { item: label(&session).0 };
+        commit_edit(&mut session, &mut history, &[], &wide, &mut ids);
+        assert_eq!(label(&session).1, cell(0, 0, 12, 2));
+        walk(&mut session, &mut history, StepDirection::Undo);
+        assert_eq!(label(&session).1, cell(2, 0, 6, 2), "Undo takes Full width back");
+        walk(&mut session, &mut history, StepDirection::Undo);
+        assert_eq!(label(&session).1, cell(2, 0, 4, 1), "and then the resize");
     }
 }

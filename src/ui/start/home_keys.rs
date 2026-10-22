@@ -126,8 +126,14 @@ impl Start {
     }
 
     /// Out of edit mode a label takes no focus: a focused one hands it to the
-    /// nearest tile drawn, or to nothing.
+    /// nearest tile drawn, or to nothing; one in a tab to its panel's strip.
     pub(super) fn focus_off_label(&mut self) {
+        if let Some(Target::Inner(index, inner)) = self.focus {
+            if matches!(self.inner_items(index).0.get(inner), Some(StartItem::Label(_))) {
+                self.focus = self.shown_tab(index).map(|tab| Target::Pill(index, tab));
+            }
+            return;
+        }
         let Some(Target::Tile(index)) = self.focus else {
             return;
         };

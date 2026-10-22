@@ -2,7 +2,8 @@
 //! frame and a heavier accent line at its foot, the text with its selection
 //! or its caret, scrolled so the caret stays in view, and the account's
 //! placeholder while it is empty. On a tile it sits over the tile's lower
-//! edge, at least 136 wide and kept inside Start; on a tab, over its pill; on
+//! edge (in edit mode just above its size handle, which stays free), at
+//! least 136 wide and kept inside Start; on a tab, over its pill; on
 //! the open folder it takes the panel's title; the page's name field sits in
 //! edit mode's toolbar; the account's sits over the footer's name.
 
@@ -56,7 +57,11 @@ impl Start {
         let width = item.width().max(FIELD_MINIMUM);
         let center = (item.left + item.right) / 2.0;
         let left = (center - width / 2.0).clamp(8.0, self.size.width - 8.0 - width);
-        let top = (item.bottom - 34.0).clamp(8.0, self.size.height - 8.0 - FIELD_HEIGHT);
+        // In edit mode the field stops above the item's size handle, so the
+        // handle can still be pressed while the name is typed.
+        let named = self.addressed_item(address).filter(|_| address.folder_index.is_none());
+        let foot = named.map_or(item.bottom, |named| self.clear_of_handle(named, item)).min(item.bottom - 6.0);
+        let top = (foot - FIELD_HEIGHT).clamp(8.0, self.size.height - 8.0 - FIELD_HEIGHT);
         Some(LogicalRect {
             left: left.round(),
             top: top.round(),

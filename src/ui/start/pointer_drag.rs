@@ -3,9 +3,10 @@
 //! the page or in a tab) or a panel's grip arms; 8 DIP of movement lifts it into a drag; the drag
 //! follows every move and wakes on its deadlines; the release ends it
 //! (`pointer_drop`). A group's, a label's or a panel's handle sizes it a cell
-//! at a time. In edit mode a press on a tab's pill that moves drags the tab
-//! along its strip instead. A capture lost mid-drag (Alt+Tab, an elevation
-//! prompt, a display change) cancels like Esc does.
+//! at a time. Out of edit mode a label never arms, in a tab as on the page.
+//! In edit mode a press on a tab's pill that moves drags the tab along its
+//! strip instead. A capture lost mid-drag (Alt+Tab, an elevation prompt, a
+//! display change) cancels like Esc does.
 
 // -- Std Imports --
 use std::time::Instant;
@@ -15,7 +16,7 @@ use super::drag::{DragSession, DragSource, LIFT_DISTANCE, Press, PressTarget};
 use super::{Start, StartAction, StartOutcome, Target};
 use super::tiles::plate_of;
 use crate::config::{
-    FootprintBounds, GROUP_FOOTPRINTS, LABEL_FOOTPRINTS, PANEL_FOOTPRINTS, StartItem, TileSize,
+    FootprintBounds, GROUP_FOOTPRINTS, LABEL_FOOTPRINTS, PANEL_FOOTPRINTS, StartItem, StartPage, TileSize,
 };
 use crate::render::LogicalPoint;
 
@@ -41,11 +42,15 @@ impl Start {
         control: bool,
         now: Instant,
     ) {
+        // Out of edit mode a label in a tab is a heading, as on the page.
+        let heading = |index: usize, inner: usize| {
+            !self.arrange.editing && matches!(self.inner_items(index).0.get(inner), Some(StartItem::Label(_)))
+        };
         let press_target = match target {
             Target::Tile(index) => PressTarget::Tile(index),
             Target::FolderItem(index) => PressTarget::FolderItem(index),
             Target::ResizeHandle(index) | Target::Grip(index) => PressTarget::Handle(index),
-            Target::Inner(index, inner) => PressTarget::Inner(index, inner),
+            Target::Inner(index, inner) if !heading(index, inner) => PressTarget::Inner(index, inner),
             Target::InnerHandle(index, inner) => PressTarget::InnerHandle(index, inner),
             Target::Pill(index, tab) => PressTarget::Pill(index, tab),
             _ => return,
@@ -60,6 +65,29 @@ impl Start {
             moved: false,
             held: false,
         });
+    }
+
+    /// Whether `press`, armed on a size handle on the page `before` showed,
+    /// holds once the layout changed: the same item is still under it, so a
+    /// name its own press committed lands without letting the handle go.
+    pub(super) fn handle_press_holds(&self, press: &Press, before: Option<&StartPage>) -> bool {
+        let record = |item: Option<&StartItem>| item.and_then(StartItem::record).map(str::to_owned);
+        let (was, is) = match press.target {
+            PressTarget::Handle(index) => (
+                record(before.and_then(|page| page.items.get(index))),
+                record(self.current_items().get(index)),
+            ),
+            PressTarget::InnerHandle(index, inner) => {
+                let held = match before.and_then(|page| page.items.get(index)) {
+                    Some(StartItem::Panel(panel)) => panel.tabs.get(self.shown_tab_of(panel)),
+                    _ => None,
+                };
+                let was = record(held.and_then(|tab| tab.items.get(inner)));
+                (was, record(self.inner_items(index).0.get(inner)))
+            }
+            _ => return false,
+        };
+        was.is_some() && was == is
     }
 
     /// The pointer moved with a press armed or a drag under way.

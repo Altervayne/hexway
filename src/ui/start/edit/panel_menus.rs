@@ -7,13 +7,11 @@
 
 // -- Crate Imports --
 use super::super::drag::Spot;
-use super::super::start_menu_copy::{
-    FULL_WIDTH, MOVE_LEFT, MOVE_RIGHT, NEW_TAB, REMOVE_TAB, REMOVE_TAB_PANEL, RENAME_TAB,
-};
+use super::super::start_menu_copy::{MOVE_LEFT, MOVE_RIGHT, NEW_TAB, REMOVE_TAB, REMOVE_TAB_PANEL, RENAME_TAB};
 use super::super::{Start, Target};
 use super::NameSubject;
 use super::menus::{MenuAction, MenuRow};
-use crate::config::{GRID_COLUMNS, ItemAddress, LayoutEdit, StartItem};
+use crate::config::{ItemAddress, LayoutEdit, PANEL_FOOTPRINTS, StartItem};
 use crate::ui::glyphs::glyph_edit;
 
 impl Start {
@@ -64,10 +62,8 @@ impl Start {
         let (Some(panel), Some(address)) = (self.panel_at(index), self.address_of(index, None)) else {
             return Vec::new();
         };
-        let full = panel.size.columns == GRID_COLUMNS;
         let mut rows = self.new_tab_rows(index);
-        let wide = LayoutEdit::FullWidth { item: address.clone() };
-        rows.push(MenuRow::choice(self.text(FULL_WIDTH), MenuAction::Edit(wide), full).separated());
+        rows.push(self.full_width_row(panel.size, (&address, Spot::page(index)), PANEL_FOOTPRINTS).separated());
         rows.push(self.remove_panel_row(address));
         rows.push(self.edit_mode_row().separated());
         rows

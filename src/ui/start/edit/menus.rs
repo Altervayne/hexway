@@ -270,6 +270,7 @@ impl Start {
             MenuAction::Activate(target) => self.activate_target(target, began),
             MenuAction::Edit(edit) => {
                 self.follow_moved_tab(&edit);
+                self.note_full_width(&edit);
                 StartOutcome::action(StartAction::Edit(edit))
             }
             MenuAction::Rename(subject) => {

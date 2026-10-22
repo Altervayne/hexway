@@ -1,13 +1,14 @@
 //! The keys on a page with tab panels. Each stop the keys reach has its box:
 //! a tile, a group, in edit mode a label and a panel itself, a panel's strip
-//! as one stop (the shown tab's pill) and the shown tab's items. The arrows
-//! go to the nearest stop by place, landing on a panel's strip rather than
-//! inside it; on the strip Left and Right show the tab beside the shown one,
-//! Down and Enter go into the tab, and Up leaves the panel; Up from a tab's
-//! top row comes back to the strip. Ctrl+Tab and Ctrl+Shift+Tab show the
-//! next and the last tab of the panel the keys are in, or of the page's only
-//! panel. On a pill F2 renames the tab, Alt+Shift with Left or Right moves
-//! it, and in edit mode Delete takes it apart.
+//! as one stop (the shown tab's pill) and the shown tab's items, its labels
+//! only in edit mode. The arrows go to the nearest stop by place, landing on
+//! a panel's strip rather than inside it; on the strip Left and Right show
+//! the tab beside the shown one, Down and Enter go into the tab, and Up
+//! leaves the panel; Up from a tab's top row comes back to the strip.
+//! Ctrl+Tab and Ctrl+Shift+Tab show the next and the last tab of the panel
+//! the keys are in, or of the page's only panel. On a pill F2 renames the
+//! tab, Alt+Shift with Left or Right moves it, and in edit mode Delete takes
+//! it apart.
 
 // -- Crate Imports --
 use super::super::geometry::StartGeometry;
@@ -83,7 +84,10 @@ impl Start {
             let Some(tab) = panel.tabs.get(shown) else {
                 continue;
             };
-            let mut inner: Vec<usize> = (0..tab.cells.len().min(tab.items.len())).collect();
+            // A label takes the focus only in edit mode, in a tab as on the page.
+            let mut inner: Vec<usize> = (0..tab.cells.len().min(tab.items.len()))
+                .filter(|at| self.arrange.editing || !matches!(tab.items[*at], StartItem::Label(_)))
+                .collect();
             inner.sort_by_key(|at| (tab.cells[*at].row, tab.cells[*at].column));
             for at in inner {
                 let cell = Placed { row: tab.cells[at].row + 1, ..Placed::from(tab.cells[at]) };

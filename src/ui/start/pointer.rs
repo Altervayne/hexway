@@ -204,8 +204,13 @@ impl Start {
             }
             return StartOutcome::redraw(true);
         }
+        let mut renamed = None;
         if self.arrange.name.is_some() && hit != Some(Target::NameField) && !in_context_menu {
-            if let Some(action) = self.commit_name() {
+            renamed = self.commit_name();
+            // A size handle pressed with the field open keeps the name and
+            // still sizes, in that same press.
+            let sizing = matches!(hit, Some(Target::ResizeHandle(_) | Target::InnerHandle(..)));
+            if let Some(action) = renamed.take_if(|_| !(sizing && button == StartButton::Primary)) {
                 return StartOutcome::action(action);
             }
         }
@@ -227,7 +232,7 @@ impl Start {
                 self.arm_press(target, position, touch, shift, control, now);
             }
         }
-        StartOutcome::redraw(false)
+        renamed.map_or(StartOutcome::redraw(false), StartOutcome::action)
     }
 
     fn hover_at(&mut self, position: LogicalPoint) {
