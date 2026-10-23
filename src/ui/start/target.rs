@@ -25,17 +25,17 @@ pub(super) enum Target {
     InnerHandle(usize, usize),
     /// A label out of edit mode: no hover, no press, no focus; only its menu.
     Label(usize),
-    Chip(usize),
-    /// The band's "+N" chip, which opens the chips with no room as a menu.
-    ChipMore,
-    /// Edit mode: a chip's remove glyph, by the chip's place, and the "+"
-    /// chip after the last.
-    ChipRemove(usize),
-    ChipAdd,
+    /// The side panel: an action row, by its place in the list; an icon, by
+    /// its row's place and its own in the row; and "+N", which opens the
+    /// items with no room as a menu.
+    SideItem(usize),
+    SideIcon(usize, usize),
+    SideMore,
     /// Edit mode's "+ Add" tile at the end of the page.
     AddTile,
     PageDot(usize),
-    /// The person in the footer: the avatar and the name, one control.
+    /// The person at the side panel's head: the avatar and the name, one
+    /// control.
     Account,
     Gear,
     Power,
@@ -51,9 +51,11 @@ pub(super) enum Target {
     LettersButton,
     Letter(char),
     AppRow(usize),
-    /// Edit mode: a tile's remove button and its size handle.
+    /// Edit mode: a tile's remove button and its size handle, and the mark
+    /// on an item this screen shows away from home.
     RemoveBadge(usize),
     ResizeHandle(usize),
+    Visiting(usize),
     /// Edit mode's toolbar.
     PageName,
     AddPage,

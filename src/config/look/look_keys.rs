@@ -14,7 +14,7 @@ use super::start_button::{
     KEY_START_BUTTON, KEY_START_BUTTON_FOCUS, KEY_START_BUTTON_ICON, KEY_START_BUTTON_UNDERLINE,
     KEY_START_BUTTON_ZOOM, StartButtonLayer,
 };
-use super::start_keys::BandEntry;
+use super::side_items::{PanelSide, SideItem};
 use crate::config::hives::HivesLayer;
 use crate::config::screens::{HotkeyScreen, NewScreens};
 use crate::config::windows::WindowListLayer;
@@ -44,6 +44,8 @@ pub(in crate::config) const SECTION_START: &str = "start";
 pub(in crate::config) const KEY_HOTKEY: &str = "hotkey";
 pub(in crate::config) const KEY_LOCK_LAYOUT: &str = "lock_layout";
 pub(in crate::config) const KEY_BAND: &str = "band";
+pub(in crate::config) const KEY_SIDE: &str = "side";
+pub(in crate::config) const KEY_SIDE_ITEMS: &str = "side_items";
 pub(in crate::config) const KEY_TERMINAL: &str = "terminal";
 
 pub(in crate::config) const LOOK_KEYS: &[&str] = &[
@@ -95,8 +97,10 @@ pub struct LookLayer {
     pub start_hotkey_screen: Option<HotkeyScreen>,
     /// Whether drags outside edit mode do nothing.
     pub start_lock_layout: Option<bool>,
-    /// The chips on Start's band, in order.
-    pub start_band: Option<Vec<BandEntry>>,
+    /// The side of Start its side panel runs down, and what the panel holds
+    /// (read from the retired `band` where `side_items` is not written).
+    pub start_side: Option<PanelSide>,
+    pub start_side_items: Option<Vec<SideItem>>,
     /// The shell Terminal opens.
     pub start_terminal: Option<crate::config::start::TerminalChoice>,
     pub window_list: WindowListLayer,
@@ -155,7 +159,8 @@ impl LookLayer {
             SettingKey::StartStyle => self.start_style.is_some(),
             SettingKey::StartHotkey => self.start_hotkey.is_some(),
             SettingKey::StartLockLayout => self.start_lock_layout.is_some(),
-            SettingKey::StartBand => self.start_band.is_some(),
+            SettingKey::StartSide => self.start_side.is_some(),
+            SettingKey::StartSideItems => self.start_side_items.is_some(),
             SettingKey::StartTerminal => self.start_terminal.is_some(),
             SettingKey::WindowAlignment => self.window_list.alignment.is_some(),
             SettingKey::WindowButtons => self.window_list.buttons.is_some(),

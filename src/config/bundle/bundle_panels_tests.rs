@@ -43,7 +43,7 @@ fn an_import_remaps_every_parent_and_leaves_out_what_sits_where_a_panel_does_not
     );
     let plan = import_with(&store, &text, &[], ImportMode::AddPages);
     let lines = written(&plan);
-    assert!(lines.contains("size = 12x8"), "{lines}");
+    assert!(lines.contains("size = 12x12"), "{lines}");
     assert!(lines.contains("name = Web & Storage"), "{lines}");
     assert!(!lines.contains("Loose") && !lines.contains("Lost"), "{lines}");
     let unresolved: usize = plan

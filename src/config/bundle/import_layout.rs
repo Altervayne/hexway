@@ -4,10 +4,9 @@
 //! tab, is not pinned twice. In place of the person's, every record of a
 //! layout class (page, folder, tile, label, tab panel, tab) goes but a `config.ini`
 //! launcher's locked tile, which moves to the first free cell of the first
-//! page the file brings, and the Quickbar and the layout lock become the
-//! file's, each Quickbar entry naming what the import mapped it to or left
-//! out. The Terminal choice is set when the file has one, in either way, and
-//! never taken away when it has none.
+//! page the file brings, and the layout lock becomes the file's. The
+//! Terminal choice is set when the file has one, in either way, and never
+//! taken away when it has none; the side panel likewise (`import_side`).
 
 // -- Std Imports --
 use std::collections::HashSet;
@@ -117,7 +116,7 @@ pub(super) fn plan_layout(
     }
     super::import_tiles::plan_children(document, ids, map, &pinned, plan);
     if replacing {
-        replace_start_keys(store, document, map, plan);
+        replace_start_keys(store, document, plan);
         if let Some(page) = first_page {
             for (index, (tile, cell_keys)) in locked.into_iter().enumerate() {
                 let set = |key: &str, value: String| StoreOperation::SetKey {
@@ -186,56 +185,25 @@ pub(super) fn plan_terminal(store: &SettingsStore, document: &IniDocument, map: 
     plan.settings += 1;
 }
 
-/// The Quickbar and the layout lock made the file's: set as it writes them,
-/// removed where it writes none.
-fn replace_start_keys(
-    store: &SettingsStore,
-    document: &IniDocument,
-    map: &Map,
-    plan: &mut ImportPlan,
-) {
-    let written = |key: SettingKey| {
-        document
-            .section(key.section())
-            .and_then(|section| section.entry(key.name()))
-            .map(|entry| entry.value.trim().to_owned())
-    };
-    let band = written(SettingKey::StartBand).map(|band| {
-        band.split(',')
-            .map(str::trim)
-            .filter(|entry| !entry.is_empty())
-            .filter_map(|entry| {
-                let lower = entry.to_ascii_lowercase();
-                if lower.starts_with("routine.") || lower.starts_with("command.") {
-                    map.get(&lower)
-                } else {
-                    Some(entry.to_owned())
-                }
-            })
-            .collect::<Vec<_>>()
-            .join(", ")
-    });
-    for (key, value) in [
-        (SettingKey::StartBand, band),
-        (
-            SettingKey::StartLockLayout,
-            written(SettingKey::StartLockLayout),
-        ),
-    ] {
-        let section = key.section().to_owned();
-        let name = key.name().to_owned();
-        match value {
-            Some(value) => plan.operations.push(StoreOperation::SetKey {
-                section,
-                key: name,
-                value,
-            }),
-            None if store.setting_text(key).is_some() => {
-                plan.operations
-                    .push(StoreOperation::RemoveKey { section, key: name });
-            }
-            None => continue,
+/// The layout lock made the file's: set as it writes it, removed where it
+/// writes none.
+fn replace_start_keys(store: &SettingsStore, document: &IniDocument, plan: &mut ImportPlan) {
+    let key = SettingKey::StartLockLayout;
+    let written = document
+        .section(key.section())
+        .and_then(|section| section.entry(key.name()))
+        .map(|entry| entry.value.trim().to_owned());
+    let (section, name) = (key.section().to_owned(), key.name().to_owned());
+    match written {
+        Some(value) => plan.operations.push(StoreOperation::SetKey {
+            section,
+            key: name,
+            value,
+        }),
+        None if store.setting_text(key).is_some() => {
+            plan.operations.push(StoreOperation::RemoveKey { section, key: name });
         }
-        plan.settings += 1;
+        None => return,
     }
+    plan.settings += 1;
 }

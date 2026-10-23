@@ -5,14 +5,14 @@
 
 // -- Crate Imports --
 use super::super::AppState;
-use super::super::command_content::BAND_BUILTINS;
+use super::super::command_content::SIDE_BUILTINS;
 use crate::config::{TileTarget, editor_records};
 use crate::ui::copy::builtin_name;
 use crate::ui::{
     ActionChoice, AppChoice, CommandKind, EditorItem, EditorModel, HiveChoice, WindowChoice,
 };
 
-/// The actions a step can run beyond the Quickbar's: these ask first.
+/// The actions a step can run beyond the side panel's: these ask first.
 const ASKING_ACTIONS: [&str; 3] = ["sign_out", "restart", "shut_down"];
 
 impl AppState {
@@ -85,7 +85,7 @@ impl AppState {
                 name: hive.name_or(unnamed).to_owned(),
             })
             .collect();
-        let actions = BAND_BUILTINS
+        let actions = SIDE_BUILTINS
             .iter()
             .chain(ASKING_ACTIONS.iter())
             .filter_map(|token| {

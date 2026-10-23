@@ -16,7 +16,9 @@ pub enum SettingKey {
     StartStyle,
     StartHotkey,
     StartLockLayout,
-    StartBand,
+    /// The side Start's side panel runs down, and what it holds.
+    StartSide,
+    StartSideItems,
     /// The shell Terminal opens.
     StartTerminal,
     /// Where a top or bottom bar puts Start and its windows.
@@ -97,7 +99,7 @@ pub enum SettingKey {
 
 impl SettingKey {
     /// Every key, for the locks `config.ini` sets.
-    pub const ALL: [SettingKey; 72] = [
+    pub const ALL: [SettingKey; 73] = [
         SettingKey::Preset,
         SettingKey::Form,
         SettingKey::BarStyle,
@@ -108,7 +110,8 @@ impl SettingKey {
         SettingKey::StartStyle,
         SettingKey::StartHotkey,
         SettingKey::StartLockLayout,
-        SettingKey::StartBand,
+        SettingKey::StartSide,
+        SettingKey::StartSideItems,
         SettingKey::StartTerminal,
         SettingKey::WindowAlignment,
         SettingKey::WindowButtons,

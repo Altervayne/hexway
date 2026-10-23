@@ -1,29 +1,36 @@
-//! Start's panel: premium is a raised gradient with a glass lip and a subtle
+//! Start's frame: premium is a raised gradient with a glass lip and a subtle
 //! outline, its corners square on the side flush against a docked bar, where
 //! the outline is left out; console is a flat chamfered plate with a strong
-//! frame and two corner brackets. The seam marks where Start meets the docked
-//! bar, under the mark. The elevation shadow is drawn separately, into the
-//! window beneath Start.
+//! frame and two corner brackets. The side panel is recessed into the frame's
+//! own shape beside the grid column, behind a one device pixel divider. The
+//! seam marks where Start meets the docked bar, under the mark. The
+//! elevation shadow is drawn separately, into the window beneath Start.
 
 // -- Crate Imports --
-use super::panel_shape::{PREMIUM_RADIUS, corner_strip, panel_shape};
+use super::panel_shape::{PREMIUM_RADIUS, corner_strip, fill_panel_part, panel_shape};
 use crate::config::{BarStyle, DockEdge};
 use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, Fill, LogicalRect, RenderContext, Shape};
 use crate::ui::start::Start;
+use crate::ui::start::geometry::StartGeometry;
 
 const SEAM_LENGTH: f32 = 24.0;
 const BRACKET_ARM: f32 = 8.0;
 const BRACKET_INSET: f32 = 4.0;
 
 impl Start {
-    /// The panel's fill and lip, under everything else.
+    /// The frame's fills under everything else: the grid column raised (with
+    /// its glass lip on premium), the side panel recessed in `surface_base`
+    /// following the frame's corners, and the one device pixel divider on
+    /// the panel's grid-facing edge, the frame's full height.
     pub(super) fn draw_panel(
         &self,
         context: &mut RenderContext<'_>,
         palette: &Palette,
-        bounds: LogicalRect,
+        geometry: StartGeometry,
     ) -> Result<(), RenderError> {
+        let bounds = geometry.frame;
+        let pixel = context.dpi_scale().device_pixel();
         match self.style {
             BarStyle::Premium => {
                 let fill = Fill::VerticalGradient {
@@ -39,24 +46,47 @@ impl Start {
                     })?;
                 }
                 if self.flush_edge != Some(DockEdge::Top) {
-                    let pixel = context.dpi_scale().device_pixel();
+                    // The lip runs over the column, from a rounded corner or
+                    // the divider to the other.
+                    let column = geometry.column;
+                    let inset = |edge: f32, frame_edge: f32| match edge == frame_edge {
+                        true => PREMIUM_RADIUS,
+                        false => 0.0,
+                    };
                     context.fill_rect(
                         LogicalRect {
-                            left: bounds.left + PREMIUM_RADIUS,
+                            left: column.left + inset(column.left, bounds.left),
                             top: bounds.top + pixel,
-                            right: bounds.right - PREMIUM_RADIUS,
+                            right: column.right - inset(column.right, bounds.right),
                             bottom: bounds.top + pixel * 2.0,
                         },
                         palette.glass_lip,
                     )?;
                 }
-                Ok(())
             }
             BarStyle::Console => context.fill_shape(
                 &panel_shape(self.style, bounds),
                 Fill::Solid(palette.surface_raised),
-            ),
+            )?,
         }
+        fill_panel_part(context, self.style, self.flush_edge, bounds, geometry.side, palette.surface_base)?;
+        let scale = context.dpi_scale();
+        let divider = match geometry.side.left == bounds.left {
+            true => scale.snap(geometry.side.right) - pixel,
+            false => scale.snap(geometry.side.left),
+        };
+        let ink = match self.style {
+            BarStyle::Premium => palette.stroke_subtle,
+            BarStyle::Console => palette.stroke_strong,
+        };
+        context.fill_rect(
+            LogicalRect {
+                left: divider,
+                right: divider + pixel,
+                ..bounds
+            },
+            ink,
+        )
     }
 
     /// The panel's outline or frame, the console brackets, and the seam, over

@@ -1,5 +1,5 @@
 //! Start's freeform grids: where each item sits on a grid of cells, by the
-//! top-left cell it is anchored at. A page is a 12 x 8 grid; a tab of a tab
+//! top-left cell it is anchored at. A page is a 12 x 12 grid; a tab of a tab
 //! panel is a grid as wide as its panel and a row shorter, so every rule here
 //! takes the grid's size as data. A grid whose records name no cell keeps
 //! the ordered flow, so a layout from before cells existed shows as it
@@ -229,20 +229,24 @@ pub fn overlap(first: CellPlacement, second: CellPlacement) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{Anchor, GridBounds, PAGE_GRID, Wanted, at, overlap, resolve_cells};
+    use super::{Anchor, GridBounds, Wanted, at, overlap, resolve_cells};
     use crate::config::start::flow::{CellPlacement, flow_cells};
     use crate::config::start::size::TileSize;
 
+    /// The rules take a grid's size as data; these cases sit on a page as a
+    /// screen of eight rows shows it.
+    const PAGE: GridBounds = GridBounds { columns: 12, rows: 8 };
+
     fn resolve_page(entries: &[Wanted]) -> (Vec<Option<CellPlacement>>, Vec<usize>) {
-        resolve_cells(PAGE_GRID, entries)
+        resolve_cells(PAGE, entries)
     }
 
     fn inside(placed: CellPlacement) -> bool {
-        PAGE_GRID.holds(placed)
+        PAGE.holds(placed)
     }
 
     fn push_aside(others: &[CellPlacement], dropped: CellPlacement) -> Option<Vec<CellPlacement>> {
-        super::push_aside(PAGE_GRID, others, dropped)
+        super::push_aside(PAGE, others, dropped)
     }
 
     fn make_room(
@@ -250,11 +254,11 @@ mod tests {
         dropped: CellPlacement,
         vacated: Option<CellPlacement>,
     ) -> Option<Vec<CellPlacement>> {
-        super::make_room(PAGE_GRID, others, dropped, vacated)
+        super::make_room(PAGE, others, dropped, vacated)
     }
 
     fn first_free(placed: &[CellPlacement], footprint: (u32, u32)) -> Option<Anchor> {
-        super::first_free(PAGE_GRID, placed, footprint)
+        super::first_free(PAGE, placed, footprint)
     }
 
     #[test]

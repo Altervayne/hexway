@@ -8,8 +8,7 @@
 // -- Crate Imports --
 use super::super::StartRecords;
 use super::super::appearance::TileAppearance;
-use super::super::grid::Wanted;
-use super::super::grid_pages::{distribute, resolve_pages};
+use super::super::grid::PAGE_GRID;
 use super::super::layout::{
     Slot, StartItem, StartTile, folder_slots, in_order, page_slots, unnamed_launchers,
 };
@@ -18,6 +17,7 @@ use super::super::seed::seed_tiles;
 use super::super::size::TileSize;
 use super::super::target::TileTarget;
 use super::tree::{FolderNode, LabelNode, Node, NodeId, PageNode, Stored, TileNode, Tree};
+use super::tree_pages::place_pages;
 use super::tree_panels::panel_node;
 use crate::config::config_file::LauncherEntry;
 
@@ -26,6 +26,8 @@ pub(super) fn build_tree(records: &StartRecords, launchers: &[LauncherEntry]) ->
     let mut tree = Tree {
         pages: Vec::new(),
         next_fresh: 0,
+        page_bounds: PAGE_GRID,
+        fitted: Vec::new(),
     };
     if records.has_layout {
         for page in in_order(&records.pages, |page| page.order) {
@@ -209,85 +211,3 @@ fn stored_tile(records: &StartRecords, record: &str) -> Option<Stored> {
     })
 }
 
-/// Give every shown child the cell it shows at, as the layout resolves it:
-/// a child with no room on its page moves to the page it shows on, after
-/// that page's own children, and the pages past the last that show such
-/// children are added, unwritten. Hidden children stay where they are.
-pub(super) fn place_pages(tree: &mut Tree) {
-    let wanted: Vec<Vec<Wanted>> = tree
-        .pages
-        .iter()
-        .map(|page| {
-            page.children
-                .iter()
-                .filter(|child| !child.is_hidden())
-                .map(|child| Wanted {
-                    footprint: child.footprint(),
-                    // A child a tab had no room for names a cell of the tab,
-                    // none of the page.
-                    cell: child
-                        .stored()
-                        .filter(|stored| !stored.parent.starts_with("tab."))
-                        .and_then(|stored| stored.cell),
-                    yields: matches!(child, Node::Tile(tile) if tile.locked),
-                })
-                .collect()
-        })
-        .collect();
-    let cells = resolve_pages(&wanted);
-    while tree.pages.len() < cells.pages {
-        let id = tree.fresh();
-        tree.pages.push(PageNode {
-            id,
-            stored: None,
-            name: None,
-            children: Vec::new(),
-        });
-    }
-    // Each page's children, hidden ones apart, and the shown ones by page.
-    let mut kept: Vec<Vec<Option<Node>>> = Vec::with_capacity(tree.pages.len());
-    let mut shown: Vec<Vec<Node>> = Vec::with_capacity(tree.pages.len());
-    for page in &mut tree.pages {
-        let mut page_kept = Vec::new();
-        let mut page_shown = Vec::new();
-        for child in page.children.drain(..) {
-            if child.is_hidden() {
-                page_kept.push(Some(child));
-            } else {
-                page_kept.push(None);
-                page_shown.push(child);
-            }
-        }
-        kept.push(page_kept);
-        shown.push(page_shown);
-    }
-    let stays: Vec<Vec<bool>> = cells
-        .placed
-        .iter()
-        .enumerate()
-        .map(|(page, placed)| placed.iter().map(|(to, _)| *to == page).collect())
-        .chain(std::iter::repeat_with(Vec::new))
-        .take(tree.pages.len())
-        .collect();
-    let mut placed = distribute(shown, &cells).into_iter();
-    for ((page, page_kept), stays) in tree.pages.iter_mut().zip(kept).zip(stays) {
-        let mut arriving = placed.next().unwrap_or_default().into_iter();
-        let mut own = stays.into_iter();
-        for slot in page_kept {
-            match slot {
-                Some(hidden) => page.children.push(hidden),
-                None if own.next() == Some(true) => {
-                    if let Some((mut node, cell)) = arriving.next() {
-                        node.set_cell(Some(cell));
-                        page.children.push(node);
-                    }
-                }
-                None => {}
-            }
-        }
-        for (mut node, cell) in arriving {
-            node.set_cell(Some(cell));
-            page.children.push(node);
-        }
-    }
-}

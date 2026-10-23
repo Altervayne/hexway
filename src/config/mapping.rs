@@ -549,7 +549,7 @@ mod tests {
                 start_style: None,
                 start_hotkey: None,
                 start_lock_layout: None,
-                start_band: None,
+                start_side_items: None,
                 sample_interval: Some(500),
                 ..LookLayer::default()
             },

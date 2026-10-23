@@ -65,7 +65,7 @@ pub enum RecordEdit {
         command: String,
     },
     /// A routine of one step running what the command ran, in its place on
-    /// tiles and the Quickbar; the command goes.
+    /// tiles and in the side panel; the command goes.
     CommandToRoutine {
         command: String,
     },

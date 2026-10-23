@@ -66,7 +66,7 @@ impl Start {
             return None;
         }
         // A routine's or quick command's tile renames the record itself, so
-        // the Quickbar, the run chip and every tile of it say the new name.
+        // the side panel, the run chip and every tile of it say the new name.
         if let Some(target) = self.record_named_by(&field.subject) {
             let NameSubject::Item(item) = field.subject else {
                 return None;

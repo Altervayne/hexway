@@ -58,9 +58,9 @@ pub enum EditLabel {
     MoveTab(ItemName),
     RemoveTab(ItemName),
     Reset,
-    /// A chip put on the Quickbar, and one taken off it.
-    AddChip(ItemName),
-    RemoveChip(ItemName),
+    /// An item put on the side panel, and one taken off it.
+    AddToSide(ItemName),
+    RemoveFromSide(ItemName),
     /// The name or the picture Start shows for the person: never a name.
     ChangeNameShown,
     ChangePictureShown,
@@ -118,8 +118,8 @@ pub enum EditSaid {
         count: usize,
         pages: Vec<usize>,
     },
-    AddedChip(ItemName),
-    RemovedChip(ItemName),
+    AddedToSide(ItemName),
+    RemovedFromSide(ItemName),
     /// The name or picture Start shows changed, or went back to the Windows
     /// account's.
     NameChanged,
@@ -143,8 +143,8 @@ impl StepLabel for EditLabel {
             | EditLabel::RenameTab(name)
             | EditLabel::MoveTab(name)
             | EditLabel::RemoveTab(name)
-            | EditLabel::AddChip(name)
-            | EditLabel::RemoveChip(name) => name.weight(),
+            | EditLabel::AddToSide(name)
+            | EditLabel::RemoveFromSide(name) => name.weight(),
             EditLabel::MoveInto { name, folder } => name.weight() + folder.weight(),
             EditLabel::MakeFolder { target, dragged } => target.weight() + dragged.weight(),
             EditLabel::Pin(label) => label.len(),

@@ -56,22 +56,29 @@ shut_down_question = Arrêter le PC ?
 lock = Verrouiller
 show_desktop = Bureau
 snip = Capture
-settings = Paramètres
+settings = Paramètres Windows
 hexway_config = config.ini
 hexway_settings = Paramètres Hexway
 sign_out = Se déconnecter
 restart = Redémarrer
 shut_down = Arrêter
 task_manager = Gestionnaire des tâches
-file_explorer = Explorateur
+file_explorer = Explorateur de fichiers
 calculator = Calculatrice
 clipboard_history = Presse-papiers
 emoji_panel = Emojis
 recycle_bin = Corbeille
-run_dialog = Exécuter
+run_dialog = Exécuter...
 terminal = Terminal
 terminal_admin = Terminal (admin)
 control_panel = Panneau de configuration
+user_folder = Dossier personnel
+downloads = Téléchargements
+documents = Documents
+pictures = Images
+music = Musique
+videos = Vidéos
+this_pc = Ce PC
 
 [bar_menu]
 task_manager = Gestionnaire des tâches
@@ -235,7 +242,7 @@ clock = Horloge
 system_status = État du système
 start = Démarrer
 behaviour = Comportement
-band = Actions rapides
+band = Panneau latéral
 hives = Ruches
 hexway_hotkeys = Raccourcis Hexway
 files = Fichiers
@@ -378,9 +385,9 @@ lock_layout.label = Verrouiller la disposition
 lock_layout.help = Hors du mode modification, le glisser-déposer est désactivé.
 lock_layout.keywords = verrouiller disposition glisser vignettes
 lock_layout.step = verrouillage de la disposition
-band.label = Actions rapides
-band.help = Les pastilles sous le champ de recherche de Démarrer.
-band.keywords = actions rapides bande pastilles commandes rapides verrouiller capture bureau ordre
+band.label = Icônes du panneau latéral
+band.help = La rangée d'icônes en haut du panneau latéral de Démarrer, dans l'ordre.
+band.keywords = panneau latéral actions rapides compte alimentation icônes commandes rapides verrouiller capture bureau ordre
 start_hotkey.label = Ouvrir Démarrer
 start_hotkey.help = Ouvre ou ferme Démarrer sur l'écran actif.
 start_hotkey.keywords = raccourci clavier touches démarrer ctrl maj espace premier plan fenêtre
@@ -864,9 +871,9 @@ off = {setting} (désactivé)
 reset_setting = {setting} (par défaut)
 reset_page = réinitialisation de la page {page}
 reset_all = réinitialisation complète
-band_added = ajout de la pastille {chip}
-band_removed = retrait de la pastille {chip}
-band_moved = déplacement de la pastille {chip}
+band_added = ajout au panneau latéral ({chip})
+band_removed = retrait du panneau latéral ({chip})
+band_moved = déplacement dans le panneau latéral ({chip})
 hotkey_set = raccourci {hotkey} ({chord})
 hotkey_cleared = raccourci {hotkey} effacé
 screen_choice = {setting} ({choice}) sur l'écran {number}
@@ -919,8 +926,8 @@ net_hotkey_only = Aucune barre n'affiche de bouton Démarrer accessible : seul l
 set_in_config = Défini dans config.ini
 set_in_config_by_line = Défini dans config.ini : {line}
 one_screen = Un écran a sa propre valeur : {line}
-band = Les actions rapides sont définies dans config.ini.
-band_by_line = Les actions rapides sont définies dans config.ini : {line}
+band = Le panneau latéral est défini dans config.ini.
+band_by_line = Le panneau latéral est défini dans config.ini : {line}
 
 [settings.locks]
 line_number = ligne {number}
@@ -960,7 +967,7 @@ start_button_letters = Tapez une ou deux lettres ou chiffres.
 
 [settings.band]
 chip_unavailable = {chip} (indisponible ici)
-has_every_chip = Toutes les pastilles y sont déjà.
+has_every_chip = Toutes les actions sont déjà dans cette rangée.
 
 [settings.reason]
 works_while_replacing = Fonctionne quand Hexway remplace la barre des tâches Windows.
@@ -1018,7 +1025,6 @@ other_screens[other] = Autres écrans ({count})
 
 [name]
 seed_files = Fichiers
-seed_settings = Paramètres
 unavailable = Indisponible
 unnamed_folder = Groupe
 unnamed_routine = Routine
@@ -1228,6 +1234,12 @@ empty_page_hint = Appuyez sur Modifier puis + Ajouter, ou glissez ici des applic
 edit = Modifier
 new_page = Nouvelle page
 
+[start.side]
+empty = Ajoutez des actions en modifiant Démarrer.
+power = Marche/Arrêt
+panel_full = Le panneau latéral est plein : il contient 32 éléments au plus.
+row_full = Cette rangée est pleine.
+
 [start.all_apps]
 loading = Chargement des applications...
 new = Nouveau
@@ -1279,8 +1291,8 @@ folder_from_tiles[one] = création d'un groupe de {count} vignette
 folder_from_tiles[other] = création d'un groupe de {count} vignettes
 ungroup = dissociation du groupe {name}
 reset = réinitialisation de Démarrer
-add_chip = ajout de la pastille {name}
-remove_chip = retrait de la pastille {name}
+add_to_side = ajout au panneau latéral ({name})
+remove_from_side = retrait du panneau latéral ({name})
 
 [start.said]
 added_to = Vignette {name} ajoutée au groupe {folder}.
@@ -1302,8 +1314,8 @@ moved_to_page = Vignette {name} déplacée sur la page {page}.
 moved_with_others[one] = Vignette {name} et {count} autre déplacées sur la page {page}.
 moved_with_others[other] = Vignette {name} et {count} autres déplacées sur la page {page}.
 reset = Démarrer a été réinitialisé.
-added_chip = Pastille {name} ajoutée aux actions rapides.
-removed_chip = Pastille {name} retirée des actions rapides.
+added_to_side = Élément {name} ajouté au panneau latéral.
+removed_from_side = Élément {name} retiré du panneau latéral.
 
 [start.refusal]
 stale = Démarrer a changé entre-temps ; rien n'a été déplacé.
@@ -1321,6 +1333,11 @@ moved[one] = {count} vignette ne pouvait pas prendre la place que settings.ini l
 moved[other] = {count} vignettes ne pouvaient pas prendre la place que settings.ini leur donne ; elles sont aux places libres les plus proches.
 evicted[one] = {count} élément n'avait pas de place dans son onglet ; il est sur la page.
 evicted[other] = {count} éléments n'avaient pas de place dans leurs onglets ; ils sont sur la page.
+fitted[one] = {count} vignette demande plus de lignes que cet écran n'en a ; elle est en page {page} pour l'instant.
+fitted[other] = {count} vignettes demandent plus de lignes que cet écran n'en a ; elles sont en page {page} pour l'instant.
+show = Afficher
+visiting_row = Emplacement : ligne {row} de la page {page} ; cet écran affiche {rows} lignes.
+visiting_rows = Emplacement : lignes {first} à {last} de la page {page} ; cet écran affiche {rows} lignes.
 
 [start.history]
 undid = Annulé : {step}.
@@ -1334,8 +1351,8 @@ run = Lancer
 stop_routine = Arrêter la routine
 edit_routine = Modifier la routine...
 edit_command = Modifier la commande rapide...
-add_to_band = Ajouter aux actions rapides
-remove_from_band = Retirer des actions rapides
+add_to_side = Ajouter au panneau latéral
+remove_from_side = Retirer du panneau latéral
 open_folder = Ouvrir le groupe
 size_small = Petite
 size_medium = Moyenne
@@ -1364,7 +1381,6 @@ add_file = Fichier...
 add_folder = Dossier...
 new_routine = Nouvelle routine
 new_quick_command = Nouvelle commande rapide
-add_app_or_file = Application ou fichier...
 
 [start.confirm]
 unpin_verb = Désépingler
@@ -1725,11 +1741,11 @@ hotkey.label = Raccourci
 hotkey.help = Lance la routine depuis n'importe où.
 hotkey.name_first = Nommez-la d'abord.
 delete_routine.label = Supprimer la routine
-delete_routine.help = Ses vignettes et sa pastille disparaissent avec elle.
+delete_routine.help = Ses vignettes et son élément du panneau latéral partent avec elle.
 delete_command.label = Supprimer la commande rapide
-delete_command.help = Ses vignettes et sa pastille disparaissent avec elle.
+delete_command.help = Ses vignettes et son élément du panneau latéral partent avec elle.
 make_routine.label = En faire une routine
-make_routine.help = Une routine d'une étape prend sa place sur les vignettes et dans les actions rapides.
+make_routine.help = Une routine d'une étape prend sa place sur les vignettes et dans le panneau latéral.
 kind.label = Action
 add_step.label = Ajouter une étape
 add_step.help = Choisissez ce que fait la nouvelle étape.
@@ -3043,7 +3059,7 @@ terminal = Terminal
 
 [settings.row]
 terminal_opens.label = Terminal ouvre
-terminal_opens.help = Depuis les actions rapides, une vignette ou la recherche, dans votre dossier.
+terminal_opens.help = Depuis le panneau latéral, une vignette ou la recherche, dans votre dossier.
 terminal_opens.keywords = terminal shell console invite de commandes powershell cmd bash wsl git
 terminal_opens.step = Terminal ouvre
 

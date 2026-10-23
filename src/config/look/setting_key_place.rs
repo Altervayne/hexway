@@ -5,9 +5,9 @@
 // -- Crate Imports --
 use super::setting_key::SettingKey;
 use super::look_keys::{
-    KEY_ACCENT, KEY_BAND, KEY_BAR_STYLE, KEY_DETAILS, KEY_FORM, KEY_HOTKEY, KEY_LOCK_LAYOUT,
-    KEY_MOTION, KEY_PRESET, KEY_START_STYLE, KEY_TERMINAL, KEY_THICKNESS, KEY_WIDTH, SECTION_COLORS,
-    SECTION_LOOK, SECTION_START,
+    KEY_ACCENT, KEY_BAR_STYLE, KEY_DETAILS, KEY_FORM, KEY_HOTKEY, KEY_LOCK_LAYOUT, KEY_MOTION,
+    KEY_PRESET, KEY_SIDE, KEY_SIDE_ITEMS, KEY_START_STYLE, KEY_TERMINAL, KEY_THICKNESS, KEY_WIDTH,
+    SECTION_COLORS, SECTION_LOOK, SECTION_START,
 };
 use super::colors::{KEY_OBJECT_COLORS, KEY_SURFACES, KEY_TEXT};
 use super::region_keys::{KEY_LANGUAGE, SECTION_REGION};
@@ -45,7 +45,8 @@ impl SettingKey {
             | SettingKey::ObjectColors => SECTION_COLORS,
             SettingKey::StartHotkey
             | SettingKey::StartLockLayout
-            | SettingKey::StartBand
+            | SettingKey::StartSide
+            | SettingKey::StartSideItems
             | SettingKey::StartTerminal
             | SettingKey::HotkeyScreen => SECTION_START,
             SettingKey::WindowAlignment
@@ -107,7 +108,8 @@ impl SettingKey {
             SettingKey::StartStyle => KEY_START_STYLE,
             SettingKey::StartHotkey => KEY_HOTKEY,
             SettingKey::StartLockLayout => KEY_LOCK_LAYOUT,
-            SettingKey::StartBand => KEY_BAND,
+            SettingKey::StartSide => KEY_SIDE,
+            SettingKey::StartSideItems => KEY_SIDE_ITEMS,
             SettingKey::StartTerminal => KEY_TERMINAL,
             SettingKey::WindowAlignment => KEY_ALIGNMENT,
             SettingKey::WindowButtons => KEY_BUTTONS,

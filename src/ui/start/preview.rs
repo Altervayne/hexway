@@ -13,10 +13,9 @@ use std::time::{Duration, Instant};
 use super::Start;
 use super::drag::{DragSource, Spot};
 use super::flow::Placed;
-use super::geometry::StartGeometry;
 use super::motion::ReflowTile;
 use super::tiles::{placements, plate_of};
-use crate::config::{PAGE_GRID, StartPage, TileSize, cell_at, first_free, on_grid};
+use crate::config::{StartPage, TileSize, cell_at, cut_to_rows, first_free, shown_grid};
 use crate::render::LogicalRect;
 
 /// How long a reflow takes.
@@ -101,17 +100,24 @@ impl Start {
         if !self.arrange.editing || !quiet || self.in_results() || self.arrange.all_apps.is_some() {
             return None;
         }
-        let body = StartGeometry::of(self.size).body;
+        let geometry = self.geometry();
+        let body = geometry.body;
         let page = self.layout.pages.get(self.page)?;
-        let cells: Vec<_> = page.cells.iter().copied().filter(|cell| on_grid(*cell)).collect();
+        let grid = shown_grid(geometry.rows);
+        let cells: Vec<_> = page
+            .cells
+            .iter()
+            .map(|cell| cut_to_rows(*cell, grid.rows))
+            .filter(|cell| grid.holds(*cell))
+            .collect();
         let footprint = TileSize::Medium.cells();
-        let anchor = first_free(PAGE_GRID, &cells, footprint)?;
+        let anchor = first_free(grid, &cells, footprint)?;
         Some(Placed::from(cell_at(anchor, footprint)).bounds(body.left, body.top))
     }
 
     /// Where each item of the current page is drawn now, in Start's DIPs.
     pub(super) fn item_places(&self) -> Vec<(usize, LogicalRect)> {
-        let body = StartGeometry::of(self.size).body;
+        let body = self.geometry().body;
         self.preview_slots()
             .into_iter()
             .filter_map(|slot| Some((slot.item?, slot.placed.bounds(body.left, body.top))))

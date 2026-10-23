@@ -204,12 +204,9 @@ mod tests {
         let launchers = [launcher("launcher.Term", "Term")];
         let start = store("[look]\nform = docked\n");
         let before = layout(&start, &launchers);
-        assert_eq!(
-            labels(&before, 0),
-            ["Files", "Settings", "Hexway settings", "Term"]
-        );
+        assert_eq!(labels(&before, 0), ["Hexway settings", "Term"]);
         let edit = LayoutEdit::Place {
-            item: address(&before, 0, "Files"),
+            item: address(&before, 0, "Hexway settings"),
             page: 0,
             cell: Some((8, 0)),
         };
@@ -219,18 +216,13 @@ mod tests {
                 .iter()
                 .all(|operation| matches!(operation, StoreOperation::InsertRecord { .. }))
         );
-        assert_eq!(operations.len(), 5, "one page and four tiles");
+        assert_eq!(operations.len(), 3, "one page and two tiles");
         let shown = layout(&after, &launchers);
-        // Stored, the seed's app tiles name their apps as any pinned app does:
-        // Start shows the installed app's own name in place of these.
-        assert_eq!(
-            labels(&shown, 0),
-            ["immersivecontrolpanel", "Hexway settings", "Term", "Explorer"]
-        );
-        let StartItem::Tile(files) = &shown.pages[0].items[3] else {
+        assert_eq!(labels(&shown, 0), ["Term", "Hexway settings"]);
+        let StartItem::Tile(hexway) = &shown.pages[0].items[1] else {
             panic!("a tile");
         };
-        assert!(files.label_from_app && files.default_name.is_none());
+        assert!(hexway.label.is_empty() && hexway.default_name.is_some(), "stored, it keeps the name Hexway words");
         assert!(shown.pages[0].record.is_some());
         let all_recorded = shown.pages[0]
             .items
@@ -360,7 +352,7 @@ mod tests {
 
     #[test]
     fn a_resize_pushes_the_tiles_it_grows_over_or_is_refused_with_no_room() {
-        let full = store(&mediums(24));
+        let full = store(&mediums(36));
         let edit = LayoutEdit::Resize {
             item: address(&layout(&full, &[]), 0, "T1"),
             size: TileSize::Large.footprint(),
@@ -369,7 +361,7 @@ mod tests {
             arrange(full.start(), &[], &edit, &mut Counter(0), &[], &|_| None),
             Err(ArrangeRefusal::NoRoom)
         );
-        let start = store(&mediums(20));
+        let start = store(&mediums(32));
         let before = layout(&start, &[]);
         let edit = LayoutEdit::Resize {
             item: address(&before, 0, "T6"),
@@ -385,7 +377,7 @@ mod tests {
         };
         assert_eq!(cell_of("T6"), (8, 0, 4, 4), "shifted inward at the edge");
         for pushed in ["T5", "T11", "T12"] {
-            assert_eq!(cell_of(pushed).1, 6, "{pushed} went to a free cell");
+            assert_eq!(cell_of(pushed).1, 10, "{pushed} went to a free cell");
         }
         assert_eq!(cell_of("T1"), (0, 0, 2, 2), "an uncovered tile stays");
         assert_stored_invariants(&after);
@@ -531,10 +523,7 @@ mod tests {
             Some(crate::config::settings::BackupPin::BeforeReset)
         );
         let (after, _) = start.with_operations(&arrangement.operations).unwrap();
-        assert_eq!(
-            labels(&layout(&after, &[]), 0),
-            ["Files", "Settings", "Hexway settings"]
-        );
+        assert_eq!(labels(&layout(&after, &[]), 0), ["Hexway settings"]);
         assert!(after.line_texts().contains(&"[command.c1]".to_owned()));
     }
 

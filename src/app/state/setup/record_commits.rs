@@ -14,7 +14,7 @@ use super::super::AppState;
 use super::super::hive_state::LineUndo;
 use crate::config::{
     Edit, EditLabel, ItemAddress, ItemName, LayoutEdit, RecordEdit, RecordRefusal, StoreOperation, TerminalChoice,
-    TileTarget, arrange, record_operations,
+    TileTarget, arrange_shown, record_operations,
 };
 use crate::ui::copy::Phrase;
 use crate::ui::settings_copy as copy;
@@ -120,10 +120,12 @@ impl AppState {
             label: String::new(),
             page,
         };
-        arrange(
+        // The page is the one Start shows, so the tile lands in its rows.
+        arrange_shown(
             self.settings.session.store().start(),
             &self.settings.effective.launcher.entries,
             &edit,
+            self.start.start.shown_rows(),
             &mut self.record_ids,
             &held,
             &|parsing_name| apps.app_name(parsing_name),
@@ -145,7 +147,9 @@ impl AppState {
         let store = self.settings.session.store();
         let launchers = &self.settings.effective.launcher.entries;
         let named = |parsing_name: &str| apps.app_name(parsing_name);
-        let mut operations = arrange(store.start(), launchers, &unlabel, &mut self.record_ids, &held, &named)
+        // `item` addresses the layout as Start shows it, in its rows.
+        let rows = self.start.start.shown_rows();
+        let mut operations = arrange_shown(store.start(), launchers, &unlabel, rows, &mut self.record_ids, &held, &named)
             .map(|arrangement| arrangement.operations)
             .unwrap_or_default();
         operations.push(StoreOperation::SetKey { section, key: "name".to_owned(), value: name.trim().to_owned() });

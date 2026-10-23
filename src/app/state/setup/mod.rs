@@ -1,7 +1,8 @@
-//! Setting Hexway up from its own surfaces: the Quickbar changed from Start's
-//! edit mode, the apps, files and folders picked for a tile, a chip or an
-//! editor's field, the routine and quick command editors' changes, their
-//! test runs and hotkeys, and trust kept across the person's own edits.
+//! Setting Hexway up from its own surfaces: the side panel changed from a
+//! result's menu or Settings, the apps, files and folders picked for a tile,
+//! an icon or an editor's field, the routine and quick command editors'
+//! changes, their test runs and hotkeys, and trust kept across the person's
+//! own edits.
 
 // Submodules.
 mod colour_actions;
@@ -17,7 +18,6 @@ mod hive_editor;
 mod hotkey_operation;
 mod image_cleanup;
 mod path_picks;
-mod quickbar_edits;
 mod record_commits;
 mod record_runs;
 mod setup_actions;
@@ -25,6 +25,7 @@ mod setup_export;
 mod setup_import;
 mod setup_io;
 mod setup_words;
+mod side_edits;
 mod start_picture;
 mod trust_carry;
 

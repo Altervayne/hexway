@@ -37,14 +37,15 @@ mod panel;
 mod panel_slots;
 mod placement;
 mod problem;
-mod quickbar_path;
 mod record_id;
 mod routine;
 mod routine_settle;
 #[cfg(test)]
 mod routine_window_tests;
 mod runnable;
+mod screen_fit;
 mod seed;
+mod side_edits;
 mod size;
 #[cfg(test)]
 mod start_tests;
@@ -74,8 +75,10 @@ pub(in crate::config) use app_icon::app_icon_operations;
 pub use appearance::{IconMode, IconShape, TileAppearance, TileIcon};
 pub(in crate::config) use appearance::{fraction_text, icon_text, parse_focus, parse_icon, parse_percent};
 pub use arrange::{
-    ArrangeRefusal, EditLabel, EditSaid, ItemAddress, LayoutEdit, PageAddress, TabAddress, TabSpot, arrange,
+    ArrangeRefusal, EditLabel, EditSaid, ItemAddress, LayoutEdit, PageAddress, TabAddress, TabSpot, arrange_shown,
 };
+#[cfg(test)]
+pub use arrange::arrange;
 pub(in crate::config) use arrange::{launcher_tile_operations, materialize_layout};
 pub use default_name::{DefaultName, ItemName};
 pub use empty_start::empty_start_page;
@@ -95,7 +98,11 @@ pub use flow::{CellPlacement, GRID_COLUMNS, GRID_ROWS, flow_cells};
 pub use footprint::{Footprint, FootprintBounds, GROUP_FOOTPRINTS, LABEL_FOOTPRINTS, PANEL_FOOTPRINTS};
 pub use panel::{StartPanel, StartTab, TAB_NAME_CAP, normalize_tab_name, tab_grid};
 pub use label::{LABEL_TEXT_CAP, LabelAlign, StartLabel, normalize_label_text};
-pub use grid::{Anchor, GridBounds, PAGE_GRID, at as cell_at, first_free, make_room, on_grid};
+pub use grid::{Anchor, GridBounds, PAGE_GRID, at as cell_at, first_free, make_room};
+#[cfg(test)]
+pub(in crate::config) use grid::on_grid;
+pub use occupancy::shown_grid;
+pub use screen_fit::{VisitHome, cut_to_rows, fit_layout};
 pub use hotkey::{ChordConcern, HotkeyChord, HotkeyKey, HotkeySetting};
 pub use layout::{
     LayoutNotice, StartItem, StartLayout, StartPage, StartTile, launcher_named, resolve_start_layout,
@@ -108,7 +115,11 @@ pub use placement::{
 pub(in crate::config) use placement::parse_rect;
 pub use problem::StartProblem;
 pub(in crate::config) use problem::StartRecordSink;
-pub use quickbar_path::{BandChange, add_path_to_quickbar, band_change, path_name};
+pub use side_edits::{
+    SideEntryChange, SideRefusal, add_path_to_side, first_icon_row, path_name, side_entry_change,
+    with_first_icon_row,
+};
+pub(in crate::config) use side_edits::side_items_without;
 pub(in crate::config) use record_id::IdDrawer;
 pub(in crate::config) use record_id::id_part;
 pub use record_id::{IdSource, SystemIdSource};

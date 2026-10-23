@@ -5,8 +5,10 @@
 //! there, never at what was there when it lifted.
 
 // -- Crate Imports --
+use super::EDGE_ZONE;
 use crate::config::{CellPlacement, GridBounds, StartItem};
 use crate::render::{LogicalRect, LogicalSize};
+use crate::ui::start::flow::{CELL, PITCH};
 
 /// An item a drag aims at: one on the page by its index, or one in the tab
 /// a panel shows, by the panel's index and the item's place in the tab.
@@ -60,8 +62,12 @@ pub(in crate::ui::start) struct PanelFrame<'a> {
 #[derive(Clone, Debug)]
 pub(in crate::ui::start) struct DragFrame<'a> {
     pub(in crate::ui::start) size: LogicalSize,
-    /// The grid's area: its cells start at its top-left.
+    /// The grid column, and the grid's area in it: its cells start at its
+    /// top-left.
+    pub(in crate::ui::start) column: LogicalRect,
     pub(in crate::ui::start) body: LogicalRect,
+    /// The page's grid as this screen shows it: what a drop places within.
+    pub(in crate::ui::start) grid: GridBounds,
     /// The current page's items, and the cell each sits at.
     pub(in crate::ui::start) items: &'a [StartItem],
     pub(in crate::ui::start) cells: &'a [CellPlacement],
@@ -87,5 +93,31 @@ impl DragFrame<'_> {
     /// The panel at page index `index`, as last drawn.
     pub(in crate::ui::start) fn panel(&self, index: usize) -> Option<&PanelFrame<'_>> {
         self.panels.iter().find(|panel| panel.index == index)
+    }
+
+    /// The height of the grid's rows the screen shows.
+    pub(in crate::ui::start) fn grid_height(&self) -> f32 {
+        self.grid.rows as f32 * PITCH - (PITCH - CELL)
+    }
+
+    /// The page-flip zones left and right of the grid, at the height of the
+    /// rows shown: the grid column's gutters, and 24 DIP past Start's edge on
+    /// a side the column reaches; never over the side panel.
+    pub(in crate::ui::start) fn edge_zones(&self) -> (LogicalRect, LogicalRect) {
+        let beyond = |touches: bool| if touches { EDGE_ZONE } else { 0.0 };
+        let (top, bottom) = (self.body.top, self.body.top + self.grid_height());
+        let left = LogicalRect {
+            left: self.column.left - beyond(self.column.left <= 0.0),
+            top,
+            right: self.body.left,
+            bottom,
+        };
+        let right = LogicalRect {
+            left: self.body.right,
+            top,
+            right: self.column.right + beyond(self.column.right >= self.size.width),
+            bottom,
+        };
+        (left, right)
     }
 }

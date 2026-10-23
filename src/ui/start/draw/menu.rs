@@ -1,9 +1,10 @@
-//! The power menu, painted into the menu layer above the power button: Sleep,
-//! Hibernate where Windows offers it, Restart and Shut down, each a 40 row, a
-//! row that is off 56 with its reason under it. Restart and Shut down expand
-//! in place into their confirm: the question, then the destructive button and
-//! Cancel, which arm after a moment. A selected row that is off takes a
-//! neutral plate, never the accent's.
+//! The power menu, painted into the menu layer up from the power button on
+//! the side panel's foot: Sleep, Hibernate where Windows offers it, Restart
+//! and Shut down, each a 40 row, a row that is off 56 with its reason under
+//! it. Restart and Shut down expand in place into their confirm: the
+//! question, then the destructive button and Cancel, which arm after a
+//! moment. A selected row that is off takes a neutral plate, never the
+//! accent's.
 
 // -- Std Imports --
 use std::time::Instant;
@@ -17,7 +18,7 @@ use crate::render::{
 };
 use crate::ui::start::account::account_words::off_note;
 use crate::ui::start::confirm::ConfirmPlace;
-use crate::ui::start::geometry::{SIDE_INSET, StartGeometry};
+use crate::ui::start::side_panel::POWER_LEFT;
 use crate::ui::start::{Start, Target};
 
 const PADDING: f32 = 4.0;
@@ -28,9 +29,11 @@ const CONFIRM_EXTRA: f32 = 64.0;
 pub(in crate::ui::start) const MENU_MARGIN: f32 = 16.0;
 
 impl Start {
-    /// The menu's plate, above the power button.
+    /// The menu's plate, up from the power button on the side panel's foot,
+    /// kept inside the frame.
     pub(in crate::ui::start) fn power_menu_bounds(&self) -> LogicalRect {
-        let footer = StartGeometry::of(self.size).footer;
+        let geometry = self.geometry();
+        let foot = self.side_layout().foot_top;
         let confirming = matches!(&self.confirm, Some(confirm) if matches!(confirm.place, ConfirmPlace::Menu(_)));
         let fit = &self.arrange.menu_fit;
         let rows: f32 = self.power_rows().iter().map(|row| if row.off.is_some() { NOTED_ROW } else { ROW }).sum();
@@ -41,12 +44,12 @@ impl Start {
             } else {
                 0.0
             };
-        let right = footer.right - SIDE_INSET;
+        let left = (geometry.side.left + POWER_LEFT).min(geometry.frame.right - MENU_MARGIN - fit.power_width);
         LogicalRect {
-            left: right - fit.power_width,
-            top: footer.top - 8.0 - height,
-            right,
-            bottom: footer.top - 8.0,
+            left,
+            top: (foot - 8.0 - height).max(MENU_MARGIN),
+            right: left + fit.power_width,
+            bottom: foot - 8.0,
         }
     }
 

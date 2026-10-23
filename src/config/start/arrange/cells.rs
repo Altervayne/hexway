@@ -11,7 +11,7 @@ use super::operations::Cascaded;
 use super::paging::add_page;
 use super::tree::{Holder, Node, PageNode, Tree};
 use crate::config::start::flow::CellPlacement;
-use crate::config::start::grid::{Anchor, GridBounds, PAGE_GRID, at, first_free, make_room, nearest_free};
+use crate::config::start::grid::{Anchor, GridBounds, at, first_free, make_room, nearest_free};
 
 /// The shown children of a grid with their cells, but `except`.
 fn grid_cells(children: &[Node], bounds: GridBounds, except: Option<usize>) -> Vec<(usize, CellPlacement)> {
@@ -118,10 +118,11 @@ pub(super) fn in_reading_order(children: &mut Vec<Node>, following: usize) -> us
 /// `first` that sends nothing on ends it.
 pub(super) fn settle_overflow(tree: &mut Tree, first: usize) -> Cascaded {
     let mut moved: Cascaded = Vec::new();
+    let bounds = tree.page_bounds;
     let mut index = first;
     while index < tree.pages.len() {
         let mut sent = false;
-        while let Some(child) = spilled(&tree.pages[index]) {
+        while let Some(child) = spilled(&tree.pages[index], bounds) {
             sent = true;
             let node = tree.pages[index].children.remove(child);
             if index + 1 >= tree.pages.len() {
@@ -133,8 +134,8 @@ pub(super) fn settle_overflow(tree: &mut Tree, first: usize) -> Cascaded {
             next.children.push(node);
             let last = next.children.len() - 1;
             let footprint = next.children[last].footprint().cells();
-            let cells = taken_cells(&next.children, PAGE_GRID, Some(last));
-            let cell = first_free(PAGE_GRID, &cells, footprint).map(|anchor| at(anchor, footprint));
+            let cells = taken_cells(&next.children, bounds, Some(last));
+            let cell = first_free(bounds, &cells, footprint).map(|anchor| at(anchor, footprint));
             next.children[last].set_cell(cell);
             if cell.is_some() {
                 in_reading_order(&mut next.children, last);
@@ -148,10 +149,10 @@ pub(super) fn settle_overflow(tree: &mut Tree, first: usize) -> Cascaded {
     moved
 }
 
-/// The first shown child of `page` with no cell on the grid.
-fn spilled(page: &PageNode) -> Option<usize> {
+/// The first shown child of `page` with no cell on the grid `bounds`.
+fn spilled(page: &PageNode, bounds: GridBounds) -> Option<usize> {
     (0..page.children.len()).find(|child| {
         let node = &page.children[*child];
-        !node.is_hidden() && node.cell().is_none_or(|cell| !PAGE_GRID.holds(cell))
+        !node.is_hidden() && node.cell().is_none_or(|cell| !bounds.holds(cell))
     })
 }

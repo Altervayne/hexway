@@ -68,7 +68,7 @@ impl AppState {
             StartAction::Redo => self.walk_start_history(false),
             StartAction::RetrySave => self.retry_start_save(),
             StartAction::LockLayout(locked) => self.lock_start_layout(locked),
-            StartAction::Quickbar(change) => self.change_quickbar(change),
+            StartAction::Side(change) => self.change_side(change),
             StartAction::PinPath { kind, page } => {
                 self.pick_path_for(super::setup::PathUse::Tile { page }, kind);
             }

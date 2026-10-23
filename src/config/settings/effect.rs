@@ -2,7 +2,7 @@
 //! operations alone. Start's own records (pages, folders, tiles, commands,
 //! routine steps) ask for nothing beyond Start's own refresh. The person's
 //! icons for apps ask the window lists to show their apps again. Start's own
-//! keys (the Quickbar, the layout lock and the account) and routines, whose
+//! keys (the side panel, the layout lock and the account) and routines, whose
 //! shortcuts the hotkeys follow, ask for the settings to be resolved again, in
 //! place: no bar moves and nothing closes. Anything else may move or restyle a bar, so
 //! it asks for a reconcile.
@@ -26,8 +26,9 @@ pub enum SettingsEffect {
 }
 
 /// The keys only Start reads.
-const START_KEYS: [SettingKey; 7] = [
-    SettingKey::StartBand,
+const START_KEYS: [SettingKey; 8] = [
+    SettingKey::StartSide,
+    SettingKey::StartSideItems,
     SettingKey::StartLockLayout,
     SettingKey::StartTerminal,
     SettingKey::AccountAlias,
@@ -68,10 +69,13 @@ fn operation_effect(operation: &StoreOperation) -> SettingsEffect {
         ) => SettingsEffect::Nothing,
         Some(_) => SettingsEffect::Reconcile,
         None => {
-            let start_key = START_KEYS.iter().any(|start_key| {
-                start_key.section().eq_ignore_ascii_case(section)
-                    && key.is_some_and(|key| start_key.name().eq_ignore_ascii_case(key))
-            });
+            // The retired `band` goes with every write of the side panel.
+            let retired = section.eq_ignore_ascii_case("start") && key.is_some_and(|key| key.eq_ignore_ascii_case("band"));
+            let start_key = retired
+                || START_KEYS.iter().any(|start_key| {
+                    start_key.section().eq_ignore_ascii_case(section)
+                        && key.is_some_and(|key| start_key.name().eq_ignore_ascii_case(key))
+                });
             if start_key {
                 SettingsEffect::Resolve
             } else {

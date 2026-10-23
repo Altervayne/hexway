@@ -113,20 +113,20 @@ mod tests {
         (resolve_start_layout(reread.start(), launchers), reported(&diagnostics))
     }
 
-    /// Six large tiles fill a freeform page.
+    /// Nine large tiles fill a freeform page.
     fn full_large_page() -> String {
         let mut text = String::from("[page.p1]\norder = 1\n");
-        for index in 0..6 {
+        for index in 0..9 {
             let at = cell((index % 3) * 4, (index / 3) * 4);
             text.push_str(&tile(&format!("t{index}"), "p1", index + 2, "large", &at));
         }
         text
     }
 
-    /// Twenty-four mediums fill a flowing page, and a second page holds one.
+    /// Thirty-six mediums fill a flowing page, and a second page holds one.
     fn full_medium_page() -> String {
         let mut text = String::from("[page.p1]\norder = 1\n[page.p2]\norder = 2\n");
-        for index in 0..24 {
+        for index in 0..36 {
             text.push_str(&tile(&format!("t{index}"), "p1", index + 1, "medium", ""));
         }
         text.push_str(&tile("other", "p2", 1, "medium", ""));
@@ -349,7 +349,7 @@ mod tests {
     #[test]
     fn a_spill_onto_a_flowing_page_holds_still_through_an_edit_elsewhere() {
         let mut text = full_large_page();
-        text.push_str(&tile("extra", "p1", 9, "medium", ""));
+        text.push_str(&tile("extra", "p1", 11, "medium", ""));
         text.push_str("[page.p2]\norder = 2\n[page.p3]\norder = 3\n");
         let sizes = [
             "large", "small", "small", "small", "small", "small", "wide", "medium", "small",
@@ -439,7 +439,7 @@ mod tests {
         let (layout, reports) = edited(&full_medium_page(), &[], &edit);
         assert!(reports.is_empty(), "{reports:?}");
         assert_on_grid_apart(&layout);
-        assert_eq!(layout.pages[0].items.len(), 24, "the full page takes nothing");
+        assert_eq!(layout.pages[0].items.len(), 36, "the full page takes nothing");
         assert_eq!(layout.pages[1].items.len(), 2, "the next page takes it");
     }
 
@@ -526,12 +526,12 @@ mod tests {
         let text = full_medium_page();
         let start = store(&text, &mut Vec::new());
         let layout = resolve_start_layout(start.start(), &[]);
-        for index in 0..24 {
+        for index in 0..36 {
             let held = layout.pages[0].cells[index];
             for (across, down) in [(2i64, 0i64), (-2, 0), (0, 2), (0, -2)] {
                 let column = i64::from(held.column) + across;
                 let row = i64::from(held.row) + down;
-                if !(0..=10).contains(&column) || !(0..=6).contains(&row) {
+                if !(0..=10).contains(&column) || !(0..=10).contains(&row) {
                     continue;
                 }
                 let edit = LayoutEdit::Place {

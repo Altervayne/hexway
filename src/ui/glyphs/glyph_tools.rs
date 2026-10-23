@@ -1,4 +1,4 @@
-//! The glyphs of the Windows tools the Quickbar can open: Task Manager, the
+//! The glyphs of the Windows tools the side panel can open: Task Manager, the
 //! calculator, clipboard history, the emoji panel, the Recycle Bin, the Run
 //! dialog, Terminal and Control Panel, the editors' step controls, on the same
 //! 20-unit canvas as the rest; and the glyph each built-in action shows.
@@ -197,10 +197,10 @@ pub(in crate::ui) const DUPLICATE: Glyph = glyph(&[
 
 /// The glyph a built-in action shows.
 pub(in crate::ui) fn action_glyph(action: QuickAction) -> &'static Glyph {
-    use super::{LOGO, glyph_edit, glyph_set};
+    use super::{LOGO, glyph_edit, glyph_set, place_glyphs};
     match action {
         QuickAction::Lock => &glyph_set::LOCK,
-        QuickAction::ShowDesktop => &glyph_set::DESKTOP,
+        QuickAction::ShowDesktop => &place_glyphs::SHOW_DESKTOP,
         QuickAction::Snip => &glyph_set::SNIP,
         QuickAction::OpenSettings => &glyph_set::SETTINGS,
         QuickAction::SignOut => &glyph_set::SIGN_OUT,
@@ -224,5 +224,12 @@ pub(in crate::ui) fn action_glyph(action: QuickAction) -> &'static Glyph {
         QuickAction::Sleep => &super::account_glyphs::SLEEP,
         QuickAction::Hibernate => &super::account_glyphs::HIBERNATE,
         QuickAction::AccountSettings => &glyph_edit::EXTERNAL,
+        QuickAction::PersonalFolder => &place_glyphs::USER_FOLDER,
+        QuickAction::Downloads => &place_glyphs::DOWNLOADS,
+        QuickAction::Documents => &place_glyphs::DOCUMENTS,
+        QuickAction::Pictures => &place_glyphs::PICTURES,
+        QuickAction::Music => &place_glyphs::MUSIC,
+        QuickAction::Videos => &place_glyphs::VIDEOS,
+        QuickAction::ThisPc => &place_glyphs::THIS_PC,
     }
 }

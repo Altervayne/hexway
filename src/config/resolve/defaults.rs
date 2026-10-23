@@ -8,7 +8,7 @@ use crate::config::account::Shown;
 use crate::config::config_file::MonitoringConfig;
 use crate::config::hives::EffectiveHives;
 use crate::config::look::{
-    BandEntry, BarWidth, LanguageSetting, LookPreset, MotionSetting, SettingKey, StartButtonMode,
+    BarWidth, LanguageSetting, LookPreset, MotionSetting, PanelSide, SettingKey, SideItem, StartButtonMode,
 };
 use crate::config::screens::{HotkeyScreen, NewScreens};
 use crate::config::start::HotkeySetting;
@@ -44,7 +44,8 @@ impl EffectiveSettings {
             SettingKey::Motion => self.motion == MotionSetting::DEFAULT,
             SettingKey::StartHotkey => self.start_hotkey == HotkeySetting::DEFAULT,
             SettingKey::StartLockLayout => !self.start_lock_layout,
-            SettingKey::StartBand => self.start_band == BandEntry::default_band(),
+            SettingKey::StartSide => self.start_side == PanelSide::default(),
+            SettingKey::StartSideItems => self.start_side_items == SideItem::default_items(),
             SettingKey::StartTerminal => self.start_terminal == crate::config::start::TerminalChoice::Automatic,
             SettingKey::WindowAlignment => self.window_list.alignment == window_list.alignment,
             SettingKey::WindowButtons => self.window_list.buttons == window_list.buttons,

@@ -4,7 +4,7 @@
 
 // -- Crate Imports --
 use super::tree::{Node, Tree};
-use crate::config::start::grid::{GridBounds, PAGE_GRID};
+use crate::config::start::grid::GridBounds;
 use crate::config::start::panel::tab_grid;
 
 /// Where a list of children sits on its own grid: a page, or one tab of the
@@ -27,7 +27,7 @@ impl Tree {
     pub(super) fn children(&self, holder: Holder) -> Option<(&Vec<Node>, GridBounds)> {
         let page = self.pages.get(holder.page)?;
         match holder.tab {
-            None => Some((&page.children, PAGE_GRID)),
+            None => Some((&page.children, self.page_bounds)),
             Some((panel, tab)) => match page.children.get(panel)? {
                 Node::Panel(panel) => Some((&panel.tabs.get(tab)?.children, tab_grid(panel.size))),
                 _ => None,
@@ -36,9 +36,10 @@ impl Tree {
     }
 
     pub(super) fn children_mut(&mut self, holder: Holder) -> Option<(&mut Vec<Node>, GridBounds)> {
+        let bounds = self.page_bounds;
         let page = self.pages.get_mut(holder.page)?;
         match holder.tab {
-            None => Some((&mut page.children, PAGE_GRID)),
+            None => Some((&mut page.children, bounds)),
             Some((panel, tab)) => match page.children.get_mut(panel)? {
                 Node::Panel(panel) => {
                     let grid = tab_grid(panel.size);

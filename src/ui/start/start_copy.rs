@@ -68,6 +68,8 @@ pub(super) const NOT_SAVED_LINE: TextKey = TextKey::new("start.toolbar.not_saved
 pub(super) const SAVED: TextKey = TextKey::new("start.toolbar.saved");
 pub(super) const UNDO: TextKey = TextKey::new("common.undo");
 pub(super) const REDO: TextKey = TextKey::new("common.redo");
+/// The page bar line's chip that turns to the page it names.
+pub(super) const SHOW_PAGE: TextKey = TextKey::new("start.layout.show");
 
 // A tile's line under its name, and why it cannot open.
 pub(super) const OPENS: TemplateKey<1> = TemplateKey::new("start.tile.opens", ["target"]);
@@ -98,6 +100,16 @@ pub(super) const SIZE_READOUT: TemplateKey<2> = TemplateKey::new("start.size_nam
 pub(super) const TILES_PICKED: PluralKey<0> = PluralKey::new("start.picks.count", []);
 pub(super) const MAKE_A_GROUP: TextKey = TextKey::new("start.picks.make_group");
 pub(super) const LABEL_DEFAULT: TextKey = TextKey::new("name.label_default");
+
+// The side panel.
+/// What an empty middle says out of edit mode.
+pub(super) const SIDE_EMPTY: TextKey = TextKey::new("start.side.empty");
+
+// An item a screen of fewer rows shows away from home: where it lives.
+pub(super) const VISITING_ROW: TemplateKey<3> =
+    TemplateKey::new("start.layout.visiting_row", ["row", "page", "rows"]);
+pub(super) const VISITING_ROWS: TemplateKey<4> =
+    TemplateKey::new("start.layout.visiting_rows", ["first", "last", "page", "rows"]);
 
 // Tab panels.
 pub(super) const EMPTY_TAB: TextKey = TextKey::new("start.panel.empty_tab");

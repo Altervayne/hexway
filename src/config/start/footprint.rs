@@ -8,6 +8,7 @@
 //! build reads it exactly; a label and a tab panel always write the pair.
 
 // -- Crate Imports --
+use super::flow::{GRID_COLUMNS, GRID_ROWS};
 use super::problem::StartRecordSink;
 use super::size::TileSize;
 use crate::config::diagnostic::{Diagnostic, DiagnosticKind};
@@ -82,7 +83,7 @@ impl FootprintBounds {
 /// A group: 1 x 1 to the whole grid, medium by default.
 pub const GROUP_FOOTPRINTS: FootprintBounds = FootprintBounds {
     minimum: Footprint::new(1, 1),
-    maximum: Footprint::new(12, 8),
+    maximum: Footprint::new(GRID_COLUMNS, GRID_ROWS),
     default: Footprint::new(2, 2),
     small: Footprint::new(2, 2),
     tokens: true,
@@ -91,7 +92,7 @@ pub const GROUP_FOOTPRINTS: FootprintBounds = FootprintBounds {
 /// A label: two cells wide at the least, four by one by default.
 pub const LABEL_FOOTPRINTS: FootprintBounds = FootprintBounds {
     minimum: Footprint::new(2, 1),
-    maximum: Footprint::new(12, 8),
+    maximum: Footprint::new(GRID_COLUMNS, GRID_ROWS),
     default: Footprint::new(4, 1),
     small: Footprint::new(1, 1),
     tokens: false,
@@ -101,7 +102,7 @@ pub const LABEL_FOOTPRINTS: FootprintBounds = FootprintBounds {
 /// wide at the least, six by four by default.
 pub const PANEL_FOOTPRINTS: FootprintBounds = FootprintBounds {
     minimum: Footprint::new(4, 3),
-    maximum: Footprint::new(12, 8),
+    maximum: Footprint::new(GRID_COLUMNS, GRID_ROWS),
     default: Footprint::new(6, 4),
     small: Footprint::new(4, 3),
     tokens: false,
@@ -173,8 +174,17 @@ pub(in crate::config) fn read_footprint(
 
 #[cfg(test)]
 mod tests {
-    use super::{Footprint, GROUP_FOOTPRINTS, LABEL_FOOTPRINTS, Written, parse_size};
+    use super::{Footprint, GROUP_FOOTPRINTS, LABEL_FOOTPRINTS, PANEL_FOOTPRINTS, Written, parse_size};
+    use crate::config::start::flow::{GRID_COLUMNS, GRID_ROWS};
     use crate::config::start::size::TileSize;
+
+    #[test]
+    fn every_class_reaches_the_whole_stored_grid_and_no_further() {
+        for bounds in [GROUP_FOOTPRINTS, LABEL_FOOTPRINTS, PANEL_FOOTPRINTS] {
+            assert_eq!(bounds.maximum, Footprint::new(GRID_COLUMNS, GRID_ROWS));
+            assert_eq!(bounds.read("12x99"), Some(Footprint::new(12, 12)));
+        }
+    }
 
     #[test]
     fn sizes_parse_as_tokens_or_pairs_and_anything_else_is_unreadable() {
@@ -193,7 +203,7 @@ mod tests {
     #[test]
     fn each_class_holds_its_bounds() {
         assert_eq!(GROUP_FOOTPRINTS.clamp(Footprint::new(0, 0)), Footprint::new(1, 1));
-        assert_eq!(GROUP_FOOTPRINTS.clamp(Footprint::new(99_999, 99_999)), Footprint::new(12, 8));
+        assert_eq!(GROUP_FOOTPRINTS.clamp(Footprint::new(99_999, 99_999)), Footprint::new(12, 12));
         assert_eq!(LABEL_FOOTPRINTS.clamp(Footprint::new(1, 1)), Footprint::new(2, 1));
         assert_eq!(LABEL_FOOTPRINTS.default, Footprint::new(4, 1));
         assert_eq!(GROUP_FOOTPRINTS.default, TileSize::Medium.footprint());
@@ -218,7 +228,7 @@ mod tests {
             let written = GROUP_FOOTPRINTS.written(Footprint::new(footprint.0, footprint.1));
             assert_eq!(GROUP_FOOTPRINTS.read(&written).map(Footprint::cells), Some(footprint), "{token}");
         }
-        assert_eq!(GROUP_FOOTPRINTS.read("99999x99999"), Some(Footprint::new(12, 8)));
+        assert_eq!(GROUP_FOOTPRINTS.read("99999x99999"), Some(Footprint::new(12, 12)));
         assert_eq!(LABEL_FOOTPRINTS.read("0x0"), Some(Footprint::new(2, 1)));
         assert_eq!(GROUP_FOOTPRINTS.read("3x2x1"), None);
     }

@@ -5,7 +5,8 @@
 //! edge (in edit mode just above its size handle, which stays free), at
 //! least 136 wide and kept inside Start; on a tab, over its pill; on
 //! the open folder it takes the panel's title; the page's name field sits in
-//! edit mode's toolbar; the account's sits over the footer's name.
+//! edit mode's toolbar; the account's sits over the name at the side
+//! panel's head.
 
 // -- Crate Imports --
 use crate::config::{StartItem, TabAddress};

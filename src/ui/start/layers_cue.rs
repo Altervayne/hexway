@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 // -- Crate Imports --
 use super::Start;
 use super::drag::{DOT_DWELL, DwellZone, MergeCue};
-use super::geometry::{PAGE_BLEED, StartGeometry};
+use super::geometry::PAGE_BLEED;
 use super::tab_panel::PILL_HEIGHT;
 use crate::config::{BarStyle, StartItem};
 use crate::render::{Easing, LayerKey, LayerMotion, LayerSpec, LogicalRect, RevealEdge, Timing};
@@ -169,7 +169,7 @@ impl Start {
     /// The trace's layers and the chip's, above the page.
     pub(super) fn cue_layers(&mut self, layers: &mut Vec<LayerSpec>) {
         if let Some((_, bounds)) = self.merge_target() {
-            let body = StartGeometry::of(self.size).body;
+            let body = self.geometry().body;
             let chip_row = chip_rect(bounds, 0.0, body, self.size.width);
             let row = LogicalRect {
                 left: 0.0,

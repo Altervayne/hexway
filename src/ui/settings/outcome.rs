@@ -139,8 +139,8 @@ pub enum SettingsAction {
     /// Keep, or revert, the change waiting to be kept.
     KeepChange,
     RevertChange,
-    /// Pick an app, file or folder and put a quick command opening it on
-    /// the Quickbar, as one step.
+    /// Pick an app, file or folder and put a quick command opening it in
+    /// the side panel's first icon row, as one step.
     AddPathToBand(crate::ui::start::PathKind),
     /// A change from the routine and quick command editors, as one step,
     /// named and joined like `Commit`; a record it makes opens in the editor,

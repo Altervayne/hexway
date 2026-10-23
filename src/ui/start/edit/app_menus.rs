@@ -1,26 +1,24 @@
 //! The menus that are not a tile's: the grid's (edit mode, a new page, and
 //! in edit mode a new group or label on the cell right-clicked), an app's (pin or unpin it, open its file's folder, run it as administrator),
 //! for an All apps row or an app in the results, a routine's or quick
-//! command's in the results and on the Quickbar (Run, Stop routine while it
-//! runs, its editor, pinning, the Quickbar), the rows a routine's or quick
-//! command's tile shares, and the toolbar's "..." (delete the page, reset
+//! command's in the results (Run, Stop routine while it runs, its editor,
+//! pinning, the side panel), the rows a routine's or quick command's tile
+//! and side panel item share, and the toolbar's "..." (delete the page, reset
 //! the layout, each asking first).
 
 // -- Crate Imports --
 use super::super::apps::{StartApp, pinned_place};
-use super::super::band::ChipRun;
 use super::super::catalog::{EntryRun, ResultLine};
-use super::super::commands::BandItem;
+use super::super::commands::{SideSlot, SideTarget};
 use super::super::start_menu_copy::{
-    ADD_A_PAGE, ADD_TO_BAND, DELETE_PAGE, DELETE_PAGE_QUESTION, EDIT_COMMAND, EDIT_ROUTINE, LOCK_LAYOUT,
-    OPEN_FILE_LOCATION, PIN_TO_START, REMOVE_FROM_BAND, RESET_LAYOUT, RESET_LAYOUT_QUESTION, RUN,
+    ADD_A_PAGE, ADD_TO_SIDE, DELETE_PAGE, DELETE_PAGE_QUESTION, EDIT_COMMAND, EDIT_ROUTINE, LOCK_LAYOUT,
+    OPEN_FILE_LOCATION, PIN_TO_START, REMOVE_FROM_SIDE, RESET_LAYOUT, RESET_LAYOUT_QUESTION, RUN,
     RUN_AS_ADMINISTRATOR, SET_IN_START_SECTION, STOP_ROUTINE, UNPIN_FROM_START, VERB_DELETE, VERB_RESET,
 };
 use super::super::flow::PITCH;
-use super::super::geometry::StartGeometry;
-use super::super::{QuickbarChange, Start, StartAction, StartRun, Target};
+use super::super::{SideChange, Start, StartAction, StartRun, Target};
 use super::menus::{MenuAction, MenuRow};
-use crate::config::{BandEntry, GRID_COLUMNS, GRID_ROWS, LayoutEdit, StartItem, TileTarget};
+use crate::config::{GRID_COLUMNS, LayoutEdit, TileTarget};
 use crate::render::LogicalPoint;
 use crate::ui::glyphs::{glyph_edit, glyph_set};
 
@@ -37,11 +35,12 @@ impl Start {
             ),
         ];
         if self.arrange.editing {
-            let body = StartGeometry::of(self.size).body;
+            let geometry = self.geometry();
+            let body = geometry.body;
             let cell = |offset: f32, last: u32| ((offset / PITCH).floor().max(0.0) as u32).min(last - 1);
             let at = (
                 cell(anchor.x - body.left, GRID_COLUMNS),
-                cell(anchor.y - body.top, GRID_ROWS),
+                cell(anchor.y - body.top, geometry.rows),
             );
             rows.extend(self.make_rows(self.page, Some(at)));
         }
@@ -116,7 +115,7 @@ impl Start {
                     MenuRow::new(self.text(PIN_TO_START), Some(&glyph_edit::PIN), MenuAction::Edit(pin))
                 }
             });
-            rows.extend(self.band_row(target));
+            rows.extend(self.side_row(target));
             return rows;
         }
         let Some(app) = &entry.app else {
@@ -145,60 +144,30 @@ impl Start {
         rows
     }
 
-    /// A Quickbar chip's menu: a routine's or quick command's own rows, and
-    /// Remove from Quickbar; a built-in chip's, Remove alone.
-    pub(in crate::ui::start) fn chip_rows(&self, index: usize) -> Vec<MenuRow> {
-        let Some(chip) = self.band_chips().into_iter().nth(index) else {
-            return Vec::new();
-        };
-        let mut rows = match &chip.run {
-            ChipRun::Command(target) => self.record_rows(target, MenuAction::Activate(Target::Chip(index))),
-            ChipRun::Quick(_) => Vec::new(),
-        };
-        rows.iter_mut().for_each(|row| row.separated = false);
-        if !self.runs.commands.band_locked {
-            let remove = MenuAction::Request(StartAction::Quickbar(QuickbarChange::Remove { entry: chip.entry }));
-            rows.push(MenuRow::new(self.text(REMOVE_FROM_BAND), Some(&glyph_edit::CLOSE), remove));
-        }
-        rows
-    }
-
-    /// A result's Add to Quickbar, or Remove from Quickbar when it is on it.
-    fn band_row(&self, target: &TileTarget) -> Option<MenuRow> {
-        if self.runs.commands.band_locked {
+    /// A result's Add to the side panel, or Remove from the side panel when
+    /// an item there runs it.
+    fn side_row(&self, target: &TileTarget) -> Option<MenuRow> {
+        if self.runs.commands.side_locked || !matches!(target, TileTarget::Command(_) | TileTarget::Routine(_)) {
             return None;
         }
-        let on_band = self.runs.commands.band.iter().find(|slot| slot.item == BandItem::Command(target.clone()));
-        let change = match (on_band, target) {
-            (Some(slot), _) => QuickbarChange::Remove { entry: slot.entry },
-            (None, TileTarget::Routine(id)) => QuickbarChange::Add(BandEntry::Routine(id.clone())),
-            (None, TileTarget::Command(id)) => QuickbarChange::Add(BandEntry::Command(id.clone())),
-            (None, _) => return None,
+        let held = SideTarget::Command(target.clone());
+        let on_side = self.runs.commands.side.iter().any(|item| match item {
+            SideSlot::Action(side) => *side == held,
+            SideSlot::Icons(entries) => entries.contains(&held),
+            SideSlot::Divider => false,
+        });
+        let (label, glyph, change) = match on_side {
+            true => (REMOVE_FROM_SIDE, &glyph_edit::CLOSE, SideChange::Remove(target.clone())),
+            false => (ADD_TO_SIDE, &glyph_edit::PLUS, SideChange::Add(target.clone())),
         };
-        let (label, glyph) = match on_band {
-            Some(_) => (REMOVE_FROM_BAND, &glyph_edit::CLOSE),
-            None => (ADD_TO_BAND, &glyph_edit::PLUS),
-        };
-        Some(MenuRow::new(self.text(label), Some(glyph), MenuAction::Request(StartAction::Quickbar(change))))
+        Some(MenuRow::new(self.text(label), Some(glyph), MenuAction::Request(StartAction::Side(change))))
     }
 
     pub(in crate::ui::start) fn more_rows(&self) -> Vec<MenuRow> {
         let mut rows = Vec::new();
-        if let Some(page) = self.page_address().filter(|_| self.layout.pages.len() > 1) {
-            // Every tile the page holds goes with it, those in its groups and
-            // its panels' tabs too, shown or not.
-            let tiles = self.layout.pages.get(page.index).map_or(0, |shown| {
-                let hidden: usize = shown
-                    .items
-                    .iter()
-                    .chain(shown.items.iter().flat_map(|item| item.tabs().iter().flat_map(|tab| &tab.items)))
-                    .map(|item| match item {
-                        StartItem::Folder { hidden, .. } => *hidden,
-                        _ => 0,
-                    })
-                    .sum();
-                shown.tiles().count() + hidden
-            });
+        let stored = self.page_address().filter(|_| self.layout.pages.len() > 1 && !self.page_only_visits());
+        if let Some(page) = stored {
+            let tiles = self.tiles_stored_on(page.index);
             rows.push(MenuRow::new(
                 self.text(DELETE_PAGE),
                 Some(&glyph_edit::CLOSE),

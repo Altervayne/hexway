@@ -1,15 +1,14 @@
-//! Drawing Start. The base frame holds the chrome (the panel, the search row,
-//! the band, the header or edit mode's toolbar, the footer or its line) and,
-//! in Results or All apps, the list; the page of tiles, a folder's panel, a
+//! Drawing Start. The base frame holds the chrome (the frame, the search row,
+//! the header or edit mode's toolbar, the page bar or its line, the side
+//! panel) and, in Results or All apps, the list; the page of tiles, a folder's panel, a
 //! name field, the menus, a tile flying home and the tiles of a reflow are
 //! painted layers, and the shadow outside the panel is drawn into its own
 //! click-through window. Every control's place is recorded as it is drawn,
 //! so the pointer hits what is on screen.
 
 // Submodules.
-mod account;
+mod add_tile;
 mod all_apps;
-mod band_edit;
 mod context_menu;
 mod controls;
 #[cfg(test)]
@@ -20,7 +19,6 @@ mod folder_panel;
 mod footer_line;
 mod group;
 mod header;
-mod home;
 mod icon;
 mod indicator;
 mod label;
@@ -29,6 +27,7 @@ mod menu;
 mod menu_fit;
 mod name_field;
 mod page;
+mod page_bar;
 mod page_marks;
 mod panel;
 mod panel_shape;
@@ -38,14 +37,17 @@ mod routine_marks;
 mod running_marks;
 mod run_dialog;
 mod search;
+mod side_panel;
 mod tab_hits;
 mod tab_panel;
 mod tile;
 mod tile_face;
+mod tip;
 mod toolbar;
+mod visiting;
 
 // -- Crate Imports --
-use super::geometry::{PAGE_BLEED, StartGeometry};
+use super::geometry::PAGE_BLEED;
 use super::layers::{MENU_KEY, PAGE_KEYS};
 use super::layers_arrange::{CONTEXT_KEY, FIELD_KEY, FLIGHT_KEY, OVERLAY_KEY, REFLOW_KEYS};
 use super::layers_cue::{CUE_KEY, TRACE_KEYS};
@@ -139,24 +141,24 @@ impl Start {
         context: &mut RenderContext<'_>,
         palette: &Palette,
     ) -> Result<(), RenderError> {
-        let geometry = StartGeometry::of(self.size);
+        let geometry = self.geometry();
         self.hits.clear();
-        self.draw_panel(context, palette, geometry.panel)?;
+        self.draw_panel(context, palette, geometry)?;
         self.draw_search_row(context, palette)?;
         if self.in_results() {
             self.draw_results(context, palette, geometry)?;
         } else if self.arrange.all_apps.is_some() {
             self.draw_all_apps_header(context, palette, geometry)?;
-            self.draw_footer(context, palette, geometry)?;
+            self.draw_page_bar(context, palette, geometry)?;
             self.draw_all_apps(context, palette)?;
         } else {
-            self.draw_band(context, palette)?;
             self.draw_header(context, palette, geometry)?;
-            self.draw_footer(context, palette, geometry)?;
+            self.draw_page_bar(context, palette, geometry)?;
             self.measure_strips(context);
             self.record_tile_hits(geometry.body);
             self.record_folder_hits();
         }
+        self.draw_side_panel(context, palette, geometry)?;
         self.record_name_field_hits();
         self.fit_menus(context);
         self.record_context_menu_hits();
@@ -166,7 +168,7 @@ impl Start {
         self.record_ask_hits(context);
         let measure = |text: &str, style| context.measure_text(text, style).width;
         self.account.tip_drawn = self.tip_layout(&measure);
-        self.draw_panel_edge(context, palette, geometry.panel)
+        self.draw_panel_edge(context, palette, geometry.frame)
     }
 
     /// The tiles' places on the current page, for the pointer, with edit
@@ -199,6 +201,7 @@ impl Start {
         self.record_panel_hits(body);
         if self.arrange.editing && self.arrange.drag.is_none() {
             self.record_edit_mark_hits(&places, body);
+            self.record_visiting_hits(&places);
         }
         if let Some(bounds) = self.add_tile_place() {
             self.hits.push((bounds, Target::AddTile));

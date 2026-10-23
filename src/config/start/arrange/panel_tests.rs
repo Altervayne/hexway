@@ -225,7 +225,7 @@ mod tests {
             let (store, _) = read(&text);
             let shown = layout(&store);
             let size = panel(&shown).1.size;
-            assert!((4..=12).contains(&size.columns) && (3..=8).contains(&size.rows), "{size:?}");
+            assert!((4..=12).contains(&size.columns) && (3..=12).contains(&size.rows), "{size:?}");
             assert_eq!(shown.tiles().count(), 13, "{columns} x {rows}: every tile shows somewhere");
             let tab = &panel(&shown).1.tabs[0];
             assert!(tab.cells.iter().all(|cell| cell.column + cell.columns <= size.columns && cell.row + cell.rows < size.rows));
@@ -330,12 +330,12 @@ mod tests {
     #[test]
     fn taking_a_panel_apart_on_a_full_page_carries_what_has_no_room_to_the_next_page() {
         let mut text = String::from(
-            "[page.p1]\norder = 1\n[container.c]\nparent = page.p1\norder = 1\ncol = 0\nrow = 0\nsize = 12x8\n\
+            "[page.p1]\norder = 1\n[container.c]\nparent = page.p1\norder = 1\ncol = 0\nrow = 0\nsize = 12x12\n\
              [tab.a]\nparent = container.c\norder = 1\n[tab.b]\nparent = container.c\norder = 2\n",
         );
-        for index in 0..18 {
-            let parent = if index < 9 { "tab.a" } else { "tab.b" };
-            text.push_str(&tile(&format!("t{index}"), parent, index + 1, (index % 9 / 3 * 4, index % 3 * 2), "wide"));
+        for index in 0..30 {
+            let parent = if index < 15 { "tab.a" } else { "tab.b" };
+            text.push_str(&tile(&format!("t{index}"), parent, index + 1, (index % 15 / 5 * 4, index % 5 * 2), "wide"));
         }
         let (store, _) = read(&text);
         let shown = layout(&store);
@@ -343,10 +343,10 @@ mod tests {
         let EditSaid::RemovedPanel { count, pages } = &removed.announcement[0] else {
             panic!("{:?}", removed.announcement);
         };
-        assert_eq!(*count, 18);
+        assert_eq!(*count, 30);
         assert_eq!(pages, &vec![1, 2]);
         let after = store.with_operations(&removed.operations).unwrap().0;
-        assert_eq!(layout(&after).tiles().count(), 18);
+        assert_eq!(layout(&after).tiles().count(), 30);
     }
 
     #[test]

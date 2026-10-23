@@ -10,7 +10,7 @@ use std::time::Duration;
 
 // -- Crate Imports --
 use super::drag::Spot;
-use super::geometry::{PAGE_BLEED, SEARCH_HEIGHT, StartGeometry};
+use super::geometry::{PAGE_BLEED, SEARCH_HEIGHT};
 use super::motion::Veil;
 use super::tab_panel::PILL_HEIGHT;
 use super::{Start, Target};
@@ -26,7 +26,8 @@ pub(super) const VEIL_KEYS: [LayerKey; 2] = [LayerKey(3), LayerKey(4)];
 pub(super) const MENU_KEY: LayerKey = LayerKey(5);
 const SWEEP_KEY: LayerKey = LayerKey(6);
 const CARET_KEY: LayerKey = LayerKey(7);
-/// A tip over the account's name or under an off chip.
+/// A tip under the account's name or a side panel item, or over Gear and
+/// Power.
 pub(super) const TIP_KEY: LayerKey = LayerKey(19);
 
 /// The page slides this far as it changes.
@@ -37,10 +38,10 @@ const CARET_STEADY_AFTER: Duration = Duration::from_secs(5);
 impl Start {
     /// The scene for this frame. One-shot motions are spent here.
     pub(super) fn build_scene(&mut self, palette: &Palette) -> LayerScene {
-        let geometry = StartGeometry::of(self.size);
+        let geometry = self.geometry();
         let scale = self.motion.scale;
         let mut layers = Vec::new();
-        let page_bounds = page_layer_bounds(geometry.body, self.size.width);
+        let page_bounds = page_layer_bounds(geometry.body, geometry.column);
         let showing_home = !self.in_results();
 
         // The pages.
@@ -83,9 +84,11 @@ impl Start {
 
         // The hover veils.
         let dragging = self.arrange.drag.is_some() || self.arrange.tab_drag.is_some();
+        // The side panel stays the same through results.
+        let on_side = self.hover.is_some_and(|target| self.side_veil(target).is_some());
         let veil = self
             .hover_veil()
-            .filter(|_| showing_home && self.pressed.is_none() && !dragging);
+            .filter(|_| (showing_home || on_side) && self.pressed.is_none() && !dragging);
         self.motion.hover(veil);
         let changed = std::mem::take(&mut self.motion.veil_changed);
         let veil_spec = |key, veil: Veil, opacity_on: bool, motion| {
@@ -167,12 +170,11 @@ impl Start {
         self.picker_layers(&mut layers, palette);
         self.ask_layers(&mut layers, palette);
 
-        // The corridor sweep on the divider, once per open.
+        // The corridor sweep on the column's divider, once per open.
         let divider = LogicalRect {
-            left: 0.0,
             top: SEARCH_HEIGHT,
-            right: self.size.width,
             bottom: SEARCH_HEIGHT + 1.0,
+            ..geometry.column
         };
         let sweep = LayerSpec::solid(SWEEP_KEY, palette.accent, divider, 0.0)
             .with_opacity(0.0)
@@ -228,9 +230,10 @@ impl Start {
             Target::Pill(index, tab) => self.strip_of(index)?.pill(tab)?,
             Target::MoreTabs(index) => self.strip_of(index)?.more.as_ref()?.0,
             Target::AddTab(index) => self.strip_of(index)?.plus?,
-            _ => match target.spot() {
-                Some(spot) => self.veiled_place(spot)?,
-                None => self.hits.iter().find(|(_, hit)| *hit == target)?.0,
+            _ => match (target.spot(), self.side_veil(target)) {
+                (Some(spot), _) => self.veiled_place(spot)?,
+                (None, Some(side)) => side,
+                (None, None) => self.hits.iter().find(|(_, hit)| *hit == target)?.0,
             },
         };
         let console = self.style == BarStyle::Console;
@@ -241,8 +244,7 @@ impl Start {
             // bare surface.
             Target::Pill(index, tab) => (pill, self.shown_tab(index) == Some(tab)),
             Target::MoreTabs(_) | Target::AddTab(_) => (pill, false),
-            Target::Chip(index) if self.chip_off(index) => return None,
-            Target::Chip(_) | Target::ChipMore => (if console { 0.0 } else { 6.0 }, true),
+            Target::SideItem(_) | Target::SideIcon(..) | Target::SideMore => (if console { 0.0 } else { 6.0 }, false),
             Target::Gear | Target::Power | Target::PageDot(_) | Target::Account => {
                 (if console { 0.0 } else { 6.0 }, false)
             }
@@ -262,7 +264,7 @@ impl Start {
         if !matches!(self.spot_item(spot)?, StartItem::Tile(_) | StartItem::Folder { .. }) {
             return None;
         }
-        let foot = StartGeometry::of(self.size).body.bottom + PAGE_BLEED;
+        let foot = self.geometry().body.bottom + PAGE_BLEED;
         let place = self.spot_place(spot)?;
         let bounds = match spot.inner {
             None => LogicalRect {
@@ -284,13 +286,13 @@ impl Start {
 }
 
 /// The page layer, and the clip the page draws in: the grid body with its
-/// bleed above and below, and Start's full width for the page-flip zones in
-/// its side margins.
-pub(super) fn page_layer_bounds(body: LogicalRect, width: f32) -> LogicalRect {
+/// bleed above and below, and the grid column's full width for the page-flip
+/// zones in its margins.
+pub(super) fn page_layer_bounds(body: LogicalRect, column: LogicalRect) -> LogicalRect {
     LogicalRect {
-        left: 0.0,
+        left: column.left,
         top: body.top - PAGE_BLEED,
-        right: width,
+        right: column.right,
         bottom: body.bottom + PAGE_BLEED,
     }
 }

@@ -1,7 +1,8 @@
 //! Screen placement for the bars and Start: a bar's docked rectangle per edge,
 //! Start anchored to the Start button it opened from (or centred when no bar is
 //! on the screen) and clamped into the work area, and the shadow window around
-//! it. Pure geometry in physical screen pixels.
+//! it. Start's size comes from its rows (`start_frame`). Pure geometry in
+//! physical screen pixels.
 
 // -- Crate Imports --
 use crate::config::DockEdge;
@@ -12,7 +13,7 @@ use crate::render::{DpiScale, LogicalRect, LogicalSize};
 /// flush against.
 const WORK_AREA_MARGIN: f32 = 8.0;
 /// Start is never taller than the work area minus this.
-const HEIGHT_ALLOWANCE: f32 = 16.0;
+pub(super) const HEIGHT_ALLOWANCE: f32 = 16.0;
 /// The shadow's reach around the panel: left and right, top, bottom.
 const SHADOW_SIDE: f32 = 32.0;
 const SHADOW_TOP: f32 = 20.0;
@@ -21,16 +22,6 @@ const SHADOW_BOTTOM: f32 = 44.0;
 // ###################
 // # Start placement #
 // ###################
-
-/// Start's size on a work area: the compact size, shortened to fit.
-pub(super) fn start_size(size: LogicalSize, work_area: ScreenRectangle, dpi: u32) -> LogicalSize {
-    let scale = DpiScale::from_dots_per_inch(dpi);
-    let available = scale.physical_to_logical(work_area.height()) - HEIGHT_ALLOWANCE;
-    LogicalSize {
-        width: size.width,
-        height: (size.height.min(available) / 4.0).floor() * 4.0,
-    }
-}
 
 /// Place Start against the Start button's bar-local `anchor`: on the side away
 /// from the bar's edge, its leading edge on the button's, clamped into the
@@ -178,7 +169,7 @@ pub(super) fn docked_placement(
 
 #[cfg(test)]
 mod tests {
-    use super::{centred_start_placement, shadow_placement, start_placement, start_size};
+    use super::{centred_start_placement, shadow_placement, start_placement};
     use crate::config::DockEdge;
     use crate::platform::ScreenRectangle;
     use crate::render::{LogicalRect, LogicalSize};
@@ -214,12 +205,7 @@ mod tests {
     }
 
     #[test]
-    fn a_short_work_area_shortens_start_and_a_lone_screen_centres_it() {
-        let short = ScreenRectangle {
-            bottom: 500,
-            ..WORK_AREA
-        };
-        assert_eq!(start_size(SIZE, short, 96).height, 484.0);
+    fn a_lone_screen_centres_start() {
         let centred = centred_start_placement(SIZE, WORK_AREA, 96);
         assert_eq!(centred.left, 660);
         assert_eq!(centred.top, 134);

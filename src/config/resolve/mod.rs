@@ -21,7 +21,7 @@ mod sameness;
 // -- Crate Imports --
 use super::config_file::{ConfigFile, LauncherConfig, MonitoringConfig};
 use super::start::HotkeySetting;
-use super::look::{BandEntry, LanguageSetting};
+use super::look::{LanguageSetting, PanelSide, SideItem};
 use super::hives::EffectiveHives;
 use super::status::{
     CALENDAR_FILE_SLOTS, EffectiveMedia, EffectivePersonality, EffectiveQuickSettings, EffectiveQuiet, WORLD_CLOCK_SLOTS,
@@ -90,8 +90,9 @@ pub struct EffectiveSettings {
     pub hotkey_screen: HotkeyScreen,
     /// Whether drags outside Start's edit mode do nothing.
     pub start_lock_layout: bool,
-    /// The chips on Start's band, in order.
-    pub start_band: Vec<BandEntry>,
+    /// The side Start's side panel runs down, and what it holds, in order.
+    pub start_side: PanelSide,
+    pub start_side_items: Vec<SideItem>,
     /// The shell Terminal opens.
     pub start_terminal: crate::config::start::TerminalChoice,
     pub window_list: EffectiveWindowList,
@@ -229,11 +230,12 @@ pub fn resolve_with(
                 settings_look.start_lock_layout,
                 false,
             ),
-            start_band: config_look
-                .start_band
+            start_side: layered(config_look.start_side, settings_look.start_side, PanelSide::default()),
+            start_side_items: config_look
+                .start_side_items
                 .clone()
-                .or_else(|| settings_look.start_band.clone())
-                .unwrap_or_else(BandEntry::default_band),
+                .or_else(|| settings_look.start_side_items.clone())
+                .unwrap_or_else(SideItem::default_items),
             start_terminal: config_look
                 .start_terminal
                 .clone()

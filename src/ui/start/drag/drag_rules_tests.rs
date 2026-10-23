@@ -237,7 +237,7 @@ mod tests {
     /// Where the pointer holds T0, lifted by `lift_to` from its centre, so
     /// its top-left sits on `cell`.
     fn holding_first_at(column: u32, row: u32) -> crate::render::LogicalPoint {
-        point(16.0 + column as f32 * 48.0 + 54.0, 144.0 + row as f32 * 48.0 + 44.0)
+        point(16.0 + column as f32 * 48.0 + 54.0, 104.0 + row as f32 * 48.0 + 44.0)
     }
 
     fn cell_of(harness: &Harness, label: &str) -> (u32, u32) {
@@ -303,7 +303,7 @@ mod tests {
 
     #[test]
     fn a_drop_the_page_has_no_room_for_is_refused_and_the_tile_flies_home() {
-        let mut harness = Harness::new(&page_of(24), false);
+        let mut harness = Harness::new(&page_of(36), false);
         let before = harness.targets();
         harness.lift_to(centre(0), holding_first_at(1, 0));
         let plan = harness

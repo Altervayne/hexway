@@ -3,10 +3,10 @@
 //! release on the same control, a secondary click opens that control's menu,
 //! a press outside an open menu or the power menu only closes it (the
 //! account and the power button are inside their own menus), and the
-//! wheel flips one page per notch on Home or scrolls a list. A primary press
-//! on a tile arms a drag (`pointer_drag`), which then takes the moves and the
-//! release; one on a field's text places its caret (`field_input`).
-//! Hit-testing reads what was drawn last frame.
+//! wheel flips one page per notch on Home (never over the side panel) or
+//! scrolls a list. A primary press on a tile arms a drag (`pointer_drag`),
+//! which then takes the moves and the release; one on a field's text places
+//! its caret (`field_input`). Hit-testing reads what was drawn last frame.
 
 // -- Std Imports --
 use std::time::{Duration, Instant};
@@ -236,6 +236,7 @@ impl Start {
     }
 
     fn hover_at(&mut self, position: LogicalPoint) {
+        self.pointer = Some(position);
         self.hover = self.hit_test(position);
         if let Some(Target::Row(index)) = self.hover {
             let confirming_elsewhere = self.confirm.is_some() && self.selected != Some(index);
@@ -274,9 +275,8 @@ impl Start {
             return self.wheel_ask(delta);
         }
         if self.in_results() {
-            let notches = delta as f32 / 120.0;
-            self.scroll = (self.scroll - notches * WHEEL_ROWS * super::catalog::ROW_HEIGHT)
-                .clamp(0.0, self.maximum_scroll());
+            let step = delta as f32 / 120.0 * WHEEL_ROWS * super::catalog::ROW_HEIGHT;
+            self.scroll = (self.scroll - step).clamp(0.0, self.maximum_scroll());
             return StartOutcome::redraw(false);
         }
         if self.arrange.all_apps.is_some() {
@@ -285,11 +285,12 @@ impl Start {
         if self.arrange.folder.is_some() {
             return self.scroll_folder(delta);
         }
-        if self
-            .last_wheel
-            .is_some_and(|last| now < last + WHEEL_PAGE_LOCK)
-            || delta == 0
-        {
+        // The side panel is not paged: the wheel over it turns nothing.
+        if self.pointer.is_some_and(|at| self.geometry().side.contains(at)) {
+            return StartOutcome::unchanged();
+        }
+        let resting = self.last_wheel.is_some_and(|last| now < last + WHEEL_PAGE_LOCK);
+        if resting || delta == 0 {
             return StartOutcome::unchanged();
         }
         self.last_wheel = Some(now);

@@ -1,26 +1,35 @@
 //! The `[start]` keys of the look layer: the Start hotkey and the screen it
-//! opens Start on, whether drags outside edit mode do nothing, the chips on
-//! Start's band, and the shell Terminal opens. Both files read them through
-//! here.
+//! opens Start on, whether drags outside edit mode do nothing, the side
+//! panel's side and items (`side_items`), and the shell Terminal opens. The
+//! retired `band` is still read, as the side panel's first icon row where
+//! `side_items` is not written. Both files read them through here.
 
 // -- Crate Imports --
-use super::look_keys::{KEY_BAND, KEY_HOTKEY, KEY_LOCK_LAYOUT, KEY_TERMINAL, LayerSource, LookLayer};
+use super::look_keys::{
+    KEY_BAND, KEY_HOTKEY, KEY_LOCK_LAYOUT, KEY_SIDE, KEY_SIDE_ITEMS, KEY_TERMINAL, LayerSource, LookLayer,
+};
+use super::side_items::{PanelSide, SideItem};
 use crate::config::diagnostic::{Diagnostic, DiagnosticKind};
 use crate::config::ini::IniSection;
 use crate::config::screens::{HotkeyScreen, KEY_HOTKEY_SCREEN};
 use crate::config::start::{HotkeySetting, TerminalChoice};
 use crate::config::values::{parse_bool, read_value, report_unknown_keys};
 
-const START_KEYS: &[&str] = &[KEY_HOTKEY, KEY_HOTKEY_SCREEN, KEY_LOCK_LAYOUT, KEY_BAND, KEY_TERMINAL];
+const START_KEYS: &[&str] = &[
+    KEY_HOTKEY,
+    KEY_HOTKEY_SCREEN,
+    KEY_LOCK_LAYOUT,
+    KEY_SIDE,
+    KEY_SIDE_ITEMS,
+    KEY_BAND,
+    KEY_TERMINAL,
+];
 
-/// The built-in actions the default band holds, in order.
-const DEFAULT_BAND: [&str; 4] = ["lock", "show_desktop", "snip", "settings"];
+// ###########
+// # Entries #
+// ###########
 
-// ########
-// # Band #
-// ########
-
-/// One chip on Start's band.
+/// One entry of the side panel, as the retired band wrote its chips too.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum BandEntry {
     /// A Hexway action, by its token.
@@ -30,19 +39,11 @@ pub enum BandEntry {
     /// A routine, by id.
     Routine(String),
     /// An entry this build cannot read, as written: kept in its place, so
-    /// writing the band back never drops it.
+    /// writing the list back never drops it.
     Unreadable(String),
 }
 
 impl BandEntry {
-    /// The band Start shows when no file sets one.
-    pub fn default_band() -> Vec<BandEntry> {
-        DEFAULT_BAND
-            .iter()
-            .map(|token| BandEntry::Builtin((*token).to_owned()))
-            .collect()
-    }
-
     /// The entry as written.
     pub fn text(&self) -> String {
         match self {
@@ -53,20 +54,9 @@ impl BandEntry {
         }
     }
 
-    /// A band as written: its entries in order, or `none`.
-    pub fn band_text(band: &[BandEntry]) -> String {
-        if band.is_empty() {
-            return "none".to_owned();
-        }
-        band.iter()
-            .map(BandEntry::text)
-            .collect::<Vec<_>>()
-            .join(", ")
-    }
-
     /// One entry as written: `builtin:<action>`, `command.<id>` or
     /// `routine.<id>`.
-    fn parse(text: &str) -> Option<BandEntry> {
+    pub(in crate::config) fn parse(text: &str) -> Option<BandEntry> {
         let text = text.trim();
         let id = |prefix: &str| {
             text.get(..prefix.len())
@@ -91,8 +81,42 @@ impl BandEntry {
     }
 }
 
-/// Read `band`: a comma-separated list, or `none` for an empty band. An entry
-/// that does not read is reported and kept as written, in its place.
+/// Read `side_items`: each item that does not read is reported and kept as
+/// written, in its place.
+fn read_side_items(section: &IniSection, diagnostics: &mut Vec<Diagnostic>) -> Option<Vec<SideItem>> {
+    let entry = section
+        .entry(KEY_SIDE_ITEMS)
+        .filter(|entry| !entry.value.is_empty())?;
+    let items = SideItem::parse_list(&entry.value);
+    let unread = items.iter().flat_map(|item| match item {
+        SideItem::Unreadable(text) => vec![text.clone()],
+        SideItem::Icons(entries) => entries
+            .iter()
+            .filter_map(|entry| match entry {
+                BandEntry::Unreadable(text) => Some(text.clone()),
+                _ => None,
+            })
+            .collect(),
+        _ => Vec::new(),
+    });
+    for text in unread {
+        diagnostics.push(Diagnostic::new(
+            entry.line_number,
+            DiagnosticKind::InvalidValue {
+                section: section.name.clone(),
+                key: entry.key.clone(),
+                value: text,
+                expected: "divider, builtin:<action>, command.<id>, routine.<id>, icons: <entries>, or none",
+                used: "the other items".to_owned(),
+            },
+        ));
+    }
+    Some(items)
+}
+
+/// Read the retired `band`: a comma-separated list, or `none` for an empty
+/// band. An entry that does not read is reported and kept as written, in its
+/// place.
 fn read_band(section: &IniSection, diagnostics: &mut Vec<Diagnostic>) -> Option<Vec<BandEntry>> {
     let entry = section
         .entry(KEY_BAND)
@@ -167,7 +191,16 @@ pub(in crate::config) fn read_start_section(
     layer.start_lock_layout =
         read_value(section, KEY_LOCK_LAYOUT, parse_bool, fallback, diagnostics)
             .map(|(locked, _)| locked);
-    layer.start_band = read_band(section, diagnostics);
+    let fallback = match source {
+        LayerSource::ConfigFile => "settings.ini or right",
+        LayerSource::SettingsFile => "right",
+    };
+    layer.start_side = read_value(section, KEY_SIDE, PanelSide::parse, fallback, diagnostics).map(|(side, _)| side);
+    // `side_items` wins over the retired `band` in the same file.
+    layer.start_side_items = match section.entry(KEY_SIDE_ITEMS).filter(|entry| !entry.value.is_empty()) {
+        Some(_) => read_side_items(section, diagnostics),
+        None => read_band(section, diagnostics).map(|band| SideItem::from_band(&band)),
+    };
     layer.start_terminal = read_value(section, KEY_TERMINAL, TerminalChoice::parse, "automatic", diagnostics)
         .map(|(choice, _)| choice);
 }
@@ -178,15 +211,16 @@ pub(in crate::config) fn read_start_section(
 
 #[cfg(test)]
 mod tests {
-    use super::BandEntry;
+    use super::{BandEntry, PanelSide, SideItem};
     use crate::config::store_from_text;
 
     #[test]
-    fn a_band_keeps_what_reads_in_order_and_none_empties_it() {
-        let read = |text: &str| store_from_text(text).look().start_band.clone();
+    fn a_band_reads_as_the_side_panels_first_icon_row_keeping_what_does_not_read() {
+        let read = |text: &str| store_from_text(text).look().start_side_items.clone();
+        let items = read("[start]\nband = builtin:lock, Command.C3, routine.work, nonsense, path:C:\\x\n").unwrap();
         assert_eq!(
-            read("[start]\nband = builtin:lock, Command.C3, routine.work, nonsense, path:C:\\x\n"),
-            Some(vec![
+            items[0],
+            SideItem::Icons(vec![
                 BandEntry::Builtin("lock".to_owned()),
                 BandEntry::Command("c3".to_owned()),
                 BandEntry::Routine("work".to_owned()),
@@ -194,14 +228,17 @@ mod tests {
                 BandEntry::Unreadable("path:C:\\x".to_owned()),
             ])
         );
-        assert_eq!(read("[start]\nband = none\n"), Some(Vec::new()));
+        assert_eq!(read("[start]\nband = none\n"), Some(SideItem::default_items()));
         assert_eq!(read("[start]\nlock_layout = true\n"), None);
-        assert_eq!(BandEntry::default_band().len(), 4);
-        let kept = read("[start]\nband = builtin:lock, live:clock, command.c3\n").unwrap();
-        assert_eq!(
-            BandEntry::band_text(&kept),
-            "builtin:lock, live:clock, command.c3"
-        );
-        assert_eq!(BandEntry::band_text(&[]), "none");
+        let both = read("[start]\nband = builtin:lock\nside_items = divider\n");
+        assert_eq!(both, Some(vec![SideItem::Divider]), "side_items wins in the same file");
+    }
+
+    #[test]
+    fn the_side_reads_left_or_right_and_falls_back_to_the_default() {
+        let read = |text: &str| store_from_text(text).look().start_side;
+        assert_eq!(read("[start]\nside = Left\n"), Some(PanelSide::Left));
+        assert_eq!(read("[start]\nside = middle\n"), None);
+        assert_eq!(read("[start]\nhotkey = off\n"), None);
     }
 }

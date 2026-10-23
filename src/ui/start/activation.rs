@@ -1,6 +1,6 @@
 //! What activating something in Start does: a result line (copy an answer,
-//! open an app, run an action), a control (a tile, a chip, a page dot, the
-//! account, the gear, the power button), and the inline confirm an action
+//! open an app, run an action), a control (a tile, a side panel item, a page
+//! dot, the account, the gear, the power button), and the inline confirm an action
 //! that cannot be undone asks first, which runs only once it has armed. The
 //! power menu's rows are `power_menu`'s.
 
@@ -113,18 +113,16 @@ impl Start {
             | Target::Grip(_)
             | Target::Inner(..)
             | Target::InnerRemove(..) => self.activate_panel_target(target),
-            Target::Chip(_) if self.arrange.editing => StartOutcome::unchanged(),
-            Target::Chip(index) => self.activate_chip(index),
-            Target::ChipMore => self.open_band_more(),
-            Target::ChipRemove(index) => self.remove_chip(index),
-            Target::ChipAdd | Target::AddTile => self.open_add_menu(target),
+            Target::SideItem(_) | Target::SideIcon(..) => self.activate_side(target),
+            Target::SideMore => self.open_side_more(),
+            Target::AddTile => self.open_add_menu(target),
             Target::PageDot(page) => self.go_to_page(page),
             Target::Gear => StartOutcome::action(StartAction::Run(StartRun::Quick(
                 QuickAction::OpenHexwaySettings,
             ))),
             Target::Power => self.toggle_power_menu(),
             Target::MenuRow(row) => self.choose_power_row(row, true),
-            // The footer's avatar is the picker's live preview, not a control.
+            // The head's avatar is the picker's live preview, not a control.
             Target::Account if self.picker.open.is_some() => StartOutcome::unchanged(),
             Target::Account if self.enter_down => self.open_account_menu(true),
             Target::Account => self.toggle_account_menu(),

@@ -1,6 +1,7 @@
-//! The search row: the glyph (a magnifier, or the console's prompt), the query
-//! or its placeholder, the selection behind selected text, the "Esc" keycap
-//! while results show, and the divider under it. The caret is a layer; its
+//! The search row, across the grid column: the glyph (a magnifier, or the
+//! console's prompt), the query or its placeholder, the selection behind
+//! selected text, the "Esc" keycap while results show, and the divider under
+//! it. The caret is a layer; its
 //! place is measured here, and where the query's characters fell is kept for
 //! the pointer.
 
@@ -27,12 +28,13 @@ impl Start {
         context: &mut RenderContext<'_>,
         palette: &Palette,
     ) -> Result<(), RenderError> {
-        let width = self.size.width;
+        let column = self.geometry().column;
+        let query_left = column.left + QUERY_LEFT;
         let middle = SEARCH_HEIGHT / 2.0;
         let glyph_box = LogicalRect {
-            left: SIDE_INSET,
+            left: column.left + SIDE_INSET,
             top: middle - GLYPH_SIZE / 2.0,
-            right: SIDE_INSET + GLYPH_SIZE,
+            right: column.left + SIDE_INSET + GLYPH_SIZE,
             bottom: middle + GLYPH_SIZE / 2.0,
         };
         match self.style {
@@ -56,16 +58,16 @@ impl Start {
                 palette,
                 self.style,
                 self.text(KEY_ESCAPE),
-                width - SIDE_INSET,
+                column.right - SIDE_INSET,
                 middle,
                 true,
             )?;
             keycap.left - 12.0
         } else {
-            width - SIDE_INSET
+            column.right - SIDE_INSET
         };
         let row = LogicalRect {
-            left: QUERY_LEFT,
+            left: query_left,
             top: 0.0,
             right: right_slot,
             bottom: SEARCH_HEIGHT,
@@ -79,10 +81,10 @@ impl Start {
         let kept = self.fields.query.as_ref().map_or(0.0, FieldLayout::shift);
         let caret_at = stops.get(self.query.caret()).copied().unwrap_or(text_width);
         let shift = slid(kept, caret_at, text_width, room);
-        let layout = FieldLayout::new(row, QUERY_LEFT - shift, &stops);
+        let layout = FieldLayout::new(row, query_left - shift, &stops);
         if query.is_empty() {
             let after_caret = LogicalRect {
-                left: QUERY_LEFT + caret_width(self.style) + CARET_GAP * 2.0,
+                left: query_left + caret_width(self.style) + CARET_GAP * 2.0,
                 ..row
             };
             context.draw_text(
@@ -94,8 +96,8 @@ impl Start {
             )?;
         } else {
             let laid = LogicalRect {
-                left: QUERY_LEFT - shift,
-                right: QUERY_LEFT - shift + text_width.ceil() + 2.0,
+                left: query_left - shift,
+                right: query_left - shift + text_width.ceil() + 2.0,
                 ..row
             };
             let selection = self.query.selection();
@@ -127,13 +129,13 @@ impl Start {
             bottom: middle + caret_height / 2.0,
         });
 
+        // The divider runs under the column only, meeting the panel's.
         let pixel = scale.device_pixel();
         context.fill_rect(
             LogicalRect {
-                left: 0.0,
                 top: SEARCH_HEIGHT,
-                right: width,
                 bottom: SEARCH_HEIGHT + pixel,
+                ..column
             },
             palette.stroke_subtle,
         )

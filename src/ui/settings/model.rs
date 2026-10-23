@@ -13,7 +13,7 @@ use crate::config::{
 };
 use crate::locale::TextKey;
 use crate::ui::copy::Phrase;
-use crate::ui::start::BandItem;
+use crate::ui::start::SideTarget;
 
 /// One chip on the band, or one the band could take.
 #[derive(Clone, Debug, PartialEq)]
@@ -25,7 +25,7 @@ pub struct BandChoice {
     pub copy_label: Option<TextKey>,
     /// What it runs, for its glyph; `None` for an entry this build cannot
     /// read.
-    pub item: Option<BandItem>,
+    pub item: Option<SideTarget>,
 }
 
 impl BandChoice {

@@ -15,6 +15,7 @@ use super::spec::{BarSpec, ModuleKind};
 use super::window_list::FitMode;
 use crate::config::{BarAlignment, BarForm, BarStyle, BarWidth, CentredMediaPlace, DockEdge, MediaPlace};
 use crate::render::LogicalRect;
+use crate::ui::start::START_SIZE;
 
 fn rect_of(layout: &super::layout::BarLayout, kind: ModuleKind) -> LogicalRect {
     layout.elements.iter().find(|element| element.kind == kind).map(|element| element.visual).expect("the element shows")
@@ -97,9 +98,10 @@ fn start_opens_centred_over_a_centred_bar_and_keeps_the_logo_inside_its_edge() {
                 let logo = rect_of(&bar.layout, ModuleKind::StartButton);
                 let logo = (logo.left + logo.right) / 2.0;
                 let left = anchor.rect.left;
-                assert!(logo - left >= 24.0 - TOLERANCE && left + 600.0 - logo >= 24.0 - TOLERANCE, "{form:?} {length} n{count}");
-                if logo - 24.0 >= length / 2.0 - 300.0 && logo + 24.0 <= length / 2.0 + 300.0 {
-                    assert!((left - (length / 2.0 - 300.0)).abs() < TOLERANCE, "{form:?} {length} n{count}: centred");
+                let (width, half) = (START_SIZE.width, START_SIZE.width / 2.0);
+                assert!(logo - left >= 24.0 - TOLERANCE && left + width - logo >= 24.0 - TOLERANCE, "{form:?} {length} n{count}");
+                if logo - 24.0 >= length / 2.0 - half && logo + 24.0 <= length / 2.0 + half {
+                    assert!((left - (length / 2.0 - half)).abs() < TOLERANCE, "{form:?} {length} n{count}: centred");
                 }
             }
         }

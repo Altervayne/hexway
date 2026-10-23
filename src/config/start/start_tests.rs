@@ -47,11 +47,8 @@ fn a_file_with_no_layout_shows_the_seed_then_the_unnamed_launchers() {
     let launchers = [launcher("launcher.Notepad", "Notepad", "notepad.exe")];
     let layout = resolve_start_layout(store.start(), &launchers);
     assert_eq!(layout.pages.len(), 1);
-    assert_eq!(
-        labels(&layout, 0),
-        ["Files", "Settings", "Hexway settings", "Notepad"]
-    );
-    let StartItem::Tile(notepad) = &layout.pages[0].items[3] else {
+    assert_eq!(labels(&layout, 0), ["Hexway settings", "Notepad"]);
+    let StartItem::Tile(notepad) = &layout.pages[0].items[1] else {
         panic!("a tile");
     };
     assert!(notepad.locked);

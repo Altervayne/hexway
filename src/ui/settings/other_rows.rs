@@ -44,7 +44,7 @@ pub(super) const START: &[RowSpec] = &[
     row(
         RowId::Band,
         copy::BAND,
-        Some(SettingKey::StartBand),
+        Some(SettingKey::StartSideItems),
         Control::BandList,
     ),
     row(

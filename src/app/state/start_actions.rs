@@ -42,6 +42,7 @@ impl AppState {
             ),
             actions: build_start_actions(self.catalog(), &self.start_offers()),
             style: effective.look.start_style,
+            side: effective.start_side,
             lock_layout,
             lock_layout_in_config,
             commands: self.command_content(),

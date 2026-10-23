@@ -1,35 +1,42 @@
 //! What Start offers beside its tiles, built at each open: every quick command
-//! and routine with one line saying what it does, the band's chips in the
-//! order the settings give, and what was opened lately. A band entry that
-//! names something gone, or a built-in action that cannot be undone, is left
-//! off the band: a chip runs on one click.
+//! and routine with one line saying what it does, the side panel's items in
+//! the order the settings give, and what was opened lately. An entry that
+//! names something gone, one this build cannot read, or a built-in action
+//! that cannot be undone, is left off the panel: an item runs on one click.
 
 // -- Crate Imports --
 use super::AppState;
 use super::routines::plan::{action_named, hive_step_name, label_of};
-use crate::config::{BandEntry, Runnable, SettingKey, StepRun, TileTarget};
+use crate::config::{BandEntry, Runnable, SettingKey, SideItem, StepRun, TileTarget, first_icon_row};
 use crate::locale::{PluralKey, TemplateKey, TextKey};
 use crate::ui::copy::{builtin_name, command_line, list_text, routine_name, seconds_text};
-use crate::ui::{BandItem, BandOffer, BandSlot, CommandContent, CommandKind, StartCommand};
+use crate::ui::{CommandContent, CommandKind, SideSlot, SideTarget, StartCommand};
 
 const NO_STEPS: TextKey = TextKey::new("routine.line.no_steps");
 const STEPS: PluralKey<1> = PluralKey::new("routine.line.steps", ["steps"]);
 const WAIT: TemplateKey<1> = TemplateKey::new("routine.line.wait", ["time"]);
 
-/// The built-in actions a Quickbar chip can run, in the order "+ Add" offers
-/// them.
-pub(super) const BAND_BUILTINS: [&str; 16] = [
+/// The built-in actions a side panel item can run, in the order "+ Add"
+/// offers them: the person's places, then the tools.
+pub(super) const SIDE_BUILTINS: [&str; 23] = [
+    "this_pc",
+    "file_explorer",
+    "user_folder",
+    "downloads",
+    "documents",
+    "pictures",
+    "music",
+    "videos",
+    "recycle_bin",
     "lock",
     "show_desktop",
     "snip",
     "settings",
     "hexway_settings",
     "task_manager",
-    "file_explorer",
     "calculator",
     "clipboard_history",
     "emoji_panel",
-    "recycle_bin",
     "run_dialog",
     "terminal",
     "terminal_admin",
@@ -38,7 +45,8 @@ pub(super) const BAND_BUILTINS: [&str; 16] = [
 ];
 
 impl AppState {
-    /// The quick commands, the routines, the band and the recent launches.
+    /// The quick commands, the routines, the side panel and the recent
+    /// launches.
     pub(super) fn command_content(&self) -> CommandContent {
         let records = self.settings.session.store().start();
         let apps = &self.apps;
@@ -94,47 +102,55 @@ impl AppState {
             });
         }
         let effective = &self.settings.effective;
-        let band = effective
-            .start_band
+        let shown = |entry: &BandEntry| {
+            let target = self.side_target(entry)?;
+            match &target {
+                SideTarget::Command(command) => commands.iter().any(|known| known.target == *command).then_some(target),
+                SideTarget::Action { .. } => Some(target),
+            }
+        };
+        let side = effective
+            .start_side_items
             .iter()
-            .enumerate()
-            .filter_map(|(entry, written)| {
-                let item = self.band_item(written)?;
-                Some(BandSlot { entry, item })
+            .filter_map(|item| match item {
+                SideItem::Action(entry) => shown(entry).map(SideSlot::Action),
+                SideItem::Icons(entries) => Some(SideSlot::Icons(entries.iter().filter_map(shown).collect())),
+                SideItem::Divider => Some(SideSlot::Divider),
+                SideItem::Unreadable(_) => None,
             })
             .collect();
         CommandContent {
-            band,
-            band_offers: self.band_offers(),
-            band_locked: effective.is_locked(SettingKey::StartBand),
+            side,
+            side_locked: effective.is_locked(SettingKey::StartSideItems),
             commands,
             recent: self.runs.history.recent(),
         }
     }
 
-    /// What a Quickbar entry runs, or `None` for one Start leaves off: a
+    /// What a side panel entry runs, or `None` for one Start leaves off: a
     /// built-in action that cannot be undone, or an entry it cannot read.
-    fn band_item(&self, entry: &BandEntry) -> Option<BandItem> {
+    pub(super) fn side_target(&self, entry: &BandEntry) -> Option<SideTarget> {
         match entry {
             BandEntry::Builtin(token) => {
                 let action = action_named(token)?;
                 let (label, destructive) = builtin_label(token)?;
-                (!destructive).then(|| BandItem::Action {
+                (!destructive).then(|| SideTarget::Action {
                     label: self.catalog().text(label).to_owned(),
                     action,
                 })
             }
-            BandEntry::Command(id) => Some(BandItem::Command(TileTarget::Command(id.clone()))),
-            BandEntry::Routine(id) => Some(BandItem::Command(TileTarget::Routine(id.clone()))),
+            BandEntry::Command(id) => Some(SideTarget::Command(TileTarget::Command(id.clone()))),
+            BandEntry::Routine(id) => Some(SideTarget::Command(TileTarget::Routine(id.clone()))),
             BandEntry::Unreadable(_) => None,
         }
     }
 
-    /// Every entry the Quickbar could take that it does not hold: the
-    /// built-in actions, then the quick commands and routines.
-    pub(super) fn band_candidates(&self) -> Vec<BandEntry> {
+    /// Every entry the side panel's first icon row could take that it does
+    /// not hold: the built-in actions, then the quick commands and routines.
+    pub(super) fn icon_row_candidates(&self) -> Vec<BandEntry> {
         let records = self.settings.session.store().start();
-        BAND_BUILTINS
+        let row = first_icon_row(&self.settings.effective.start_side_items);
+        SIDE_BUILTINS
             .iter()
             .map(|token| BandEntry::Builtin((*token).to_owned()))
             .chain(
@@ -149,17 +165,7 @@ impl AppState {
                     .iter()
                     .map(|routine| BandEntry::Routine(routine.id.clone())),
             )
-            .filter(|entry| !self.settings.effective.start_band.contains(entry))
-            .collect()
-    }
-
-    fn band_offers(&self) -> Vec<BandOffer> {
-        self.band_candidates()
-            .into_iter()
-            .filter_map(|entry| {
-                let item = self.band_item(&entry)?;
-                Some(BandOffer { entry, item })
-            })
+            .filter(|entry| !row.contains(entry))
             .collect()
     }
 }

@@ -166,8 +166,8 @@ mod tests {
         assert_eq!(least, Some((2, 1)), "2 x 1 at the least");
         assert_eq!(page_cells(&harness), [(0, 0, 2, 1)]);
         let most = drag_handle(&mut harness, Target::ResizeHandle(0), (1000.0, 1000.0));
-        assert_eq!(most, Some((12, 8)), "the whole grid");
-        assert_eq!(page_cells(&harness), [(0, 0, 12, 8)]);
+        assert_eq!(most, Some((12, 12)), "the whole grid");
+        assert_eq!(page_cells(&harness), [(0, 0, 12, 12)]);
     }
 
     #[test]

@@ -1,6 +1,6 @@
 //! What the settings window is handed after every change: the settings as
-//! they resolve now, which keys differ from their defaults, the band and the
-//! chips it could take, each hive's hotkey, why saving is refused, the
+//! they resolve now, which keys differ from their defaults, the side panel's
+//! first icon row and what it could take, each hive's hotkey, why saving is refused, the
 //! folders, the history's next steps, and whether a routine runs.
 
 // -- Crate Imports --
@@ -11,24 +11,23 @@ use super::hive_words::SUGGESTED_NAME;
 use super::routines::plan::action_named;
 use crate::app::uninstall::is_installed_copy;
 use crate::config::{
-    BandEntry, Details, SettingKey, StatusIcons, TileTarget, default_config_path, default_trust_path,
+    BandEntry, Details, SettingKey, StatusIcons, TileTarget, default_config_path, default_trust_path, first_icon_row,
 };
 use crate::ui::copy::Phrase;
 use crate::ui::settings_copy::{CANNOT_SAVE, save_refusal_reason};
-use crate::ui::{BandChoice, BandItem, FolderKind, FolderLine, HiveHotkey, RecordOpen, SettingsModel};
+use crate::ui::{BandChoice, FolderKind, FolderLine, HiveHotkey, RecordOpen, SettingsModel, SideTarget};
 
 impl AppState {
     /// The settings window's model now.
     pub(super) fn settings_model(&self) -> SettingsModel {
         let store = self.settings.session.store();
         let effective = &self.settings.effective;
-        let band: Vec<BandChoice> = effective
-            .start_band
+        let band: Vec<BandChoice> = first_icon_row(&effective.start_side_items)
             .iter()
             .map(|entry| self.band_choice(entry))
             .collect();
         let band_choices = self
-            .band_candidates()
+            .icon_row_candidates()
             .iter()
             .map(|entry| self.band_choice(entry))
             .collect();
@@ -97,7 +96,7 @@ impl AppState {
         }
     }
 
-    /// A band entry as the settings window lists it.
+    /// An icon row's entry as the settings window lists it.
     fn band_choice(&self, entry: &BandEntry) -> BandChoice {
         let records = self.settings.session.store().start();
         let copy_label = match entry {
@@ -110,7 +109,7 @@ impl AppState {
             BandEntry::Builtin(token) => match (action_named(token), copy_label) {
                 (Some(action), Some(name)) => {
                     let label = self.catalog().text(name).to_owned();
-                    let item = BandItem::Action {
+                    let item = SideTarget::Action {
                         label: label.clone(),
                         action,
                     };
@@ -122,7 +121,7 @@ impl AppState {
                 match records.commands().iter().find(|command| command.id == *id) {
                     Some(command) => (
                         command.name.clone(),
-                        Some(BandItem::Command(TileTarget::Command(id.clone()))),
+                        Some(SideTarget::Command(TileTarget::Command(id.clone()))),
                     ),
                     None => (entry.text(), None),
                 }
@@ -131,7 +130,7 @@ impl AppState {
                 match records.routines().iter().find(|routine| routine.id == *id) {
                     Some(routine) => (
                         routine.name.clone(),
-                        Some(BandItem::Command(TileTarget::Routine(id.clone()))),
+                        Some(SideTarget::Command(TileTarget::Routine(id.clone()))),
                     ),
                     None => (entry.text(), None),
                 }

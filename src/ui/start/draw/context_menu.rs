@@ -1,12 +1,13 @@
 //! A context menu, painted into its own layer: a raised plate with its
-//! shadow, rows of 36 (a glyph, the label, a check, the keys that do the same
-//! at the row's end), separators, a locked row
-//! that says where it is set, and the inline confirm a destructive row
-//! expands into. It opens at the pointer and stays inside Start, opening
-//! upward when there is no room below; the account's always opens upward
-//! from above the footer. The selected row takes the results' plate and rail;
-//! a selected row that is off takes a neutral plate, so the keyboard still
-//! shows where it is, and an off row's glyph dims with its label.
+//! shadow, rows of 36 (a glyph, the label, a check, the keys that do the
+//! same at the row's end), separators, a locked row that says where it is
+//! set, and the inline confirm a destructive row expands into. It opens at
+//! the pointer and stays inside Start, opening upward when there is no room
+//! below and wrapping into columns side by side when Start is too short for
+//! its rows; the account's opens downward under the side panel's head. The
+//! selected row takes the results' plate and rail; a selected row that is
+//! off takes a neutral plate, so the keyboard still shows where it is, and
+//! an off row's glyph dims with its label.
 
 // -- Std Imports --
 use std::time::Instant;
@@ -43,24 +44,32 @@ impl Start {
             None => None,
         };
         let mut heights = Vec::with_capacity(menu.rows.len());
-        let mut total = PADDING * 2.0;
         for (index, row) in menu.rows.iter().enumerate() {
             let mut height = if row.note.is_some() { LOCKED_ROW } else { ROW };
             if confirming == Some(index) {
                 height += CONFIRM_EXTRA + self.arrange.menu_fit.stacked_extra();
             }
-            let before = if row.separated && index > 0 {
-                SEPARATOR
-            } else {
-                0.0
-            };
+            let before = if row.separated && index > 0 { SEPARATOR } else { 0.0 };
             heights.push((before, height));
-            total += before + height;
         }
+        // Rows Start's height cannot hold wrap into columns side by side, so
+        // every row stays reachable; a column never opens with a gap.
+        let room = self.size.height - 16.0;
+        let column_height = |column: &[(f32, f32)]| -> f32 {
+            let gaps = column.iter().skip(1).map(|(before, _)| before).sum::<f32>();
+            PADDING * 2.0 + gaps + column.iter().map(|(_, height)| height).sum::<f32>()
+        };
+        let tallest = |per_column: usize| heights.chunks(per_column).map(column_height).fold(0.0, f32::max);
+        let mut per_column = heights.len().max(1);
+        while per_column > 1 && tallest(per_column) > room {
+            per_column = heights.len().div_ceil(heights.len().div_ceil(per_column) + 1);
+        }
+        let total = tallest(per_column);
         let width = self.arrange.menu_fit.context_width;
-        let left = menu.anchor.x.clamp(8.0, self.size.width - 8.0 - width);
+        let plate_width = width * heights.chunks(per_column).count() as f32;
+        let left = menu.anchor.x.clamp(8.0, (self.size.width - 8.0 - plate_width).max(8.0));
         let below = menu.anchor.y;
-        let top = if !menu.is_account() && below + total <= self.size.height - 8.0 {
+        let top = if below + total <= self.size.height - 8.0 {
             below
         } else {
             (menu.anchor.y - total).max(8.0)
@@ -68,24 +77,24 @@ impl Start {
         let plate = LogicalRect {
             left: left.round(),
             top: top.round(),
-            right: left.round() + width,
+            right: left.round() + plate_width,
             bottom: top.round() + total,
         };
-        let mut y = plate.top + PADDING;
-        let rows = heights
-            .into_iter()
-            .map(|(before, height)| {
-                y += before;
-                let row = LogicalRect {
-                    left: plate.left + PADDING,
+        let mut rows = Vec::with_capacity(heights.len());
+        for (column, stack) in heights.chunks(per_column).enumerate() {
+            let column_left = plate.left + column as f32 * width;
+            let mut y = plate.top + PADDING;
+            for (index, (before, height)) in stack.iter().enumerate() {
+                y += if index > 0 { *before } else { 0.0 };
+                rows.push(LogicalRect {
+                    left: column_left + PADDING,
                     top: y,
-                    right: plate.right - PADDING,
+                    right: column_left + width - PADDING,
                     bottom: y + height,
-                };
+                });
                 y += height;
-                row
-            })
-            .collect();
+            }
+        }
         Some((plate, rows))
     }
 
@@ -133,11 +142,12 @@ impl Start {
         context.outline_shape(&shape, palette.stroke_subtle)?;
         let pixel = context.dpi_scale().device_pixel();
         for (index, (row, bounds)) in menu.rows.iter().zip(rows).enumerate() {
-            if row.separated && index > 0 {
+            // A column's first row takes no line above it.
+            if row.separated && index > 0 && bounds.top > plate.top + PADDING {
                 let line = LogicalRect {
-                    left: plate.left + 1.0,
+                    left: bounds.left - PADDING + 1.0,
                     top: bounds.top - 5.0,
-                    right: plate.right - 1.0,
+                    right: bounds.right + PADDING - 1.0,
                     bottom: bounds.top - 5.0 + pixel,
                 };
                 context.fill_rect(line, palette.stroke_subtle)?;

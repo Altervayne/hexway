@@ -8,8 +8,8 @@ use super::{
     StartPlacement, Target,
 };
 use crate::config::{
-    BarStyle, CellPlacement, GRID_ROWS, LayoutNotice, StartItem, StartLayout, StartPage, StartTile,
-    TileSize,
+    BarStyle, CellPlacement, GRID_ROWS, LayoutNotice, PanelSide, StartItem, StartLayout, StartPage,
+    StartTile, TileSize,
 };
 use crate::ui::widget::QuickAction;
 
@@ -35,6 +35,7 @@ pub(super) fn opened(items: Vec<StartItem>) -> Start {
                 entry("Restart", QuickAction::Restart, Some("Restart?")),
             ],
             style: BarStyle::Premium,
+            side: PanelSide::Right,
             lock_layout: false,
             lock_layout_in_config: false,
             commands: Default::default(),
@@ -80,24 +81,25 @@ fn small_tiles(count: usize) -> Vec<StartItem> {
 
 #[test]
 fn the_keys_reach_only_the_tiles_the_grid_draws() {
-    // Twelve columns by eight rows of small tiles: 96 drawn, 24 below the grid.
-    let mut start = opened(small_tiles(120));
-    assert_eq!(start.drawn_tiles().len(), 96);
+    // Twelve columns by twelve rows of small tiles: 144 drawn, 16 below the
+    // grid.
+    let mut start = opened(small_tiles(160));
+    assert_eq!(start.drawn_tiles().len(), 144);
     start.on_key(press(StartKey::End, false));
-    assert_eq!(start.focus, Some(Target::Tile(95)));
+    assert_eq!(start.focus, Some(Target::Tile(143)));
     start.on_key(press(StartKey::Down, false));
-    assert_eq!(start.focus, Some(Target::Tile(95)));
+    assert_eq!(start.focus, Some(Target::Tile(143)));
     start.on_key(press(StartKey::Right, false));
-    assert_eq!(start.focus, Some(Target::Tile(95)));
-    for _ in 0..200 {
+    assert!(matches!(start.focus, Some(Target::Gear | Target::Power)), "Right at the edge crosses to the panel");
+    for _ in 0..300 {
         start.on_key(press(StartKey::Tab, false));
-        assert!(!matches!(start.focus, Some(Target::Tile(index)) if index >= 96));
+        assert!(!matches!(start.focus, Some(Target::Tile(index)) if index >= 144));
     }
 }
 
 #[test]
 fn the_drawn_tiles_are_always_the_first_ones_of_a_page() {
-    let body = super::geometry::StartGeometry::of(START_SIZE).body;
+    let body = super::geometry::StartGeometry::of(START_SIZE, PanelSide::Right).body;
     let sizes = [
         TileSize::Small,
         TileSize::Medium,
@@ -135,22 +137,19 @@ fn the_drawn_tiles_are_always_the_first_ones_of_a_page() {
 }
 
 #[test]
-fn a_change_shown_in_edit_mode_updates_the_quickbar_in_place_and_stays_editing() {
-    use super::{BandItem, BandSlot, CommandContent, Landing};
+fn a_change_shown_in_edit_mode_updates_the_side_panel_in_place_and_stays_editing() {
+    use super::{CommandContent, Landing, SideSlot, SideTarget};
     use crate::config::TileTarget;
     let mut start = opened(Vec::new());
     start.enter_edit_mode();
-    let chip = BandSlot {
-        entry: 0,
-        item: BandItem::Command(TileTarget::Command("winver".to_owned())),
-    };
+    let item = SideSlot::Action(SideTarget::Command(TileTarget::Command("winver".to_owned())));
     let commands = CommandContent {
-        band: vec![chip.clone()],
+        side: vec![item.clone()],
         ..CommandContent::default()
     };
     let layout = start.layout.clone();
     start.show_changes(layout, commands, Landing::default(), std::time::Instant::now());
-    assert_eq!(start.runs.commands.band, [chip], "the added chip shows");
+    assert_eq!(start.runs.commands.side, [item], "the added item shows");
     assert!(start.arrange.editing, "edit mode stays");
 }
 
@@ -226,10 +225,9 @@ fn what_reading_the_layout_moved_is_said_once_with_nothing_to_undo() {
     let mut start = opened(small_tiles(2));
     let layout = StartLayout {
         notice: LayoutNotice {
-            moved: 0,
             spilled: 2,
             landed_on: Some(1),
-            evicted: 0,
+            ..LayoutNotice::default()
         },
         ..start.layout.clone()
     };
@@ -242,10 +240,8 @@ fn what_reading_the_layout_moved_is_said_once_with_nothing_to_undo() {
     assert!(start.arrange.footer.is_none(), "said once");
     let out_of_a_tab = StartLayout {
         notice: LayoutNotice {
-            moved: 0,
-            spilled: 0,
-            landed_on: None,
             evicted: 3,
+            ..LayoutNotice::default()
         },
         ..layout
     };

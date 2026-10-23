@@ -189,6 +189,7 @@ pub(super) fn plan_records(
     if takes(BundlePart::Start) {
         super::import_layout::plan_layout(store, document, context.mode, &mut ids, &mut map, plan);
         super::import_layout::plan_terminal(store, document, &map, plan);
+        super::import_side::plan_side(store, document, (&map, context.mode), plan);
     }
 }
 

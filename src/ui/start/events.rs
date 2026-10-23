@@ -6,7 +6,7 @@ use std::time::Instant;
 
 // -- Crate Imports --
 use super::commands::{AskAnswer, RunAsk};
-use crate::config::{BandEntry, LayoutEdit, TileTarget};
+use crate::config::{LayoutEdit, TileTarget};
 use crate::render::LogicalPoint;
 use crate::ui::widget::QuickAction;
 
@@ -183,8 +183,9 @@ pub enum StartAction {
     RetrySave,
     /// Turn Lock Start layout on or off.
     LockLayout(bool),
-    /// Change the Quickbar from edit mode, as one step of Start's history.
-    Quickbar(QuickbarChange),
+    /// Put a quick command or routine on the side panel, or take it off, as
+    /// one step of Start's history.
+    Side(SideChange),
     /// Pick a file or folder with the system's Open dialog and pin it as a
     /// tile on `page`.
     PinPath { kind: PathKind, page: usize },
@@ -233,21 +234,19 @@ pub enum AccountPickerEvent {
     Cancelled,
 }
 
-/// What the Open dialog picks for a tile or a chip.
+/// What the Open dialog picks for a tile.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PathKind {
     File,
     Folder,
 }
 
-/// A change to the Quickbar. An entry is named by its place in the Quickbar
-/// as the settings hold it, so an entry Start does not show is never lost.
+/// A change to the side panel from a result's menu: a quick command or
+/// routine put at its end, or every item that runs it taken off.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum QuickbarChange {
-    Remove { entry: usize },
-    Add(BandEntry),
-    /// An app, file or folder, through a quick command made for it.
-    AddPath(PathKind),
+pub enum SideChange {
+    Add(TileTarget),
+    Remove(TileTarget),
 }
 
 /// What "New ..." makes.

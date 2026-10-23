@@ -156,7 +156,7 @@ mod tests {
         };
         let pages = vec![vec![
             medium(Some((0, 0))),
-            huge(12, 9, Some((0, 0))),
+            huge(12, 13, Some((0, 0))),
             huge(u32::MAX, u32::MAX, None),
             huge(0, 0, Some((3, 3))),
         ]];
@@ -164,12 +164,13 @@ mod tests {
         assert_eq!(cells.placed[0].len(), 4, "every item placed");
         assert!(cells.placed.iter().flatten().all(|(_, cell)| inside(*cell)));
         assert_eq!(cells.pages, 3, "each whole-page item on a page of its own");
-        let rows_nine = &cells.placed[0][1];
-        assert_eq!((rows_nine.1.columns, rows_nine.1.rows), (12, 8));
+        let too_tall = &cells.placed[0][1];
+        assert_eq!((too_tall.1.columns, too_tall.1.rows), (12, 12));
     }
 
+    /// Nine large tiles: every cell of a stored page.
     fn full_page() -> Vec<Wanted> {
-        (0..6).map(|index| large((index % 3) * 4, (index / 3) * 4)).collect()
+        (0..9).map(|index| large((index % 3) * 4, (index / 3) * 4)).collect()
     }
 
     #[test]
@@ -178,9 +179,9 @@ mod tests {
         first.push(medium(None));
         let pages = vec![first, full_page(), vec![medium(Some((0, 0)))]];
         let cells = resolve_pages(&pages);
-        assert_eq!(cells.placed[0][6].0, 2, "past the second full page");
-        assert_eq!((cells.placed[0][6].1.column, cells.placed[0][6].1.row), (2, 0));
-        assert_eq!(cells.spilled, vec![(0, 6)]);
+        assert_eq!(cells.placed[0][9].0, 2, "past the second full page");
+        assert_eq!((cells.placed[0][9].1.column, cells.placed[0][9].1.row), (2, 0));
+        assert_eq!(cells.spilled, vec![(0, 9)]);
         assert_eq!(cells.pages, 3);
         assert!(cells.placed.iter().flatten().all(|(_, cell)| inside(*cell)));
     }
@@ -193,13 +194,13 @@ mod tests {
         let cells = resolve_pages(&[only]);
         assert_eq!(cells.pages, 2);
         assert_eq!(cells.first_landing(), Some(1));
-        let landed: Vec<(usize, (u32, u32))> = cells.placed[0][6..]
+        let landed: Vec<(usize, (u32, u32))> = cells.placed[0][9..]
             .iter()
             .map(|(page, cell)| (*page, (cell.column, cell.row)))
             .collect();
         assert_eq!(landed, [(1, (0, 0)), (1, (2, 0))]);
-        let shown = distribute(vec![(0..8).collect::<Vec<usize>>()], &cells);
-        assert_eq!(shown[1].iter().map(|(item, _)| *item).collect::<Vec<_>>(), [6, 7]);
+        let shown = distribute(vec![(0..11).collect::<Vec<usize>>()], &cells);
+        assert_eq!(shown[1].iter().map(|(item, _)| *item).collect::<Vec<_>>(), [9, 10]);
     }
 
     #[test]
@@ -208,8 +209,8 @@ mod tests {
         first.push(medium(None));
         let pages = vec![first, vec![medium(None)]];
         let cells = resolve_pages(&pages);
-        let shown = distribute(vec![(0..7).collect(), vec![100]], &cells);
+        let shown = distribute(vec![(0..10).collect(), vec![100]], &cells);
         let second: Vec<usize> = shown[1].iter().map(|(item, _)| *item).collect();
-        assert_eq!(second, [100, 6]);
+        assert_eq!(second, [100, 9]);
     }
 }

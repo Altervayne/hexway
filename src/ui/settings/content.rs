@@ -251,7 +251,7 @@ pub(in crate::ui) fn may_reset(spec: RowSpec) -> bool {
 
 /// The band row's help while `config.ini` sets the band.
 fn band_lock(model: &SettingsModel, catalog: &Catalog) -> String {
-    match model.settings.lock(SettingKey::StartBand) {
+    match model.settings.lock(SettingKey::StartSideItems) {
         Some(line) => catalog.fill(copy::BAND_SET_IN_CONFIG_BY_LINE, [&line.text()]),
         None => catalog.text(copy::BAND_SET_IN_CONFIG).to_owned(),
     }

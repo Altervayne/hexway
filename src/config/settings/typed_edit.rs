@@ -9,8 +9,9 @@
 use super::operation::StoreOperation;
 use crate::config::hives::HiveMode;
 use crate::config::look::{
-    AccentSeed, BandEntry, BarForm, BarStyle, BarWidth, Details, LanguageSetting, LookPreset,
-    HexColour, MotionSetting, SettingKey, StartButtonMode, SurfaceSetting, object_colours_text,
+    AccentSeed, BarForm, BarStyle, BarWidth, Details, KEY_BAND, LanguageSetting, LookPreset, HexColour,
+    MotionSetting, PanelSide, SECTION_START, SettingKey, SideItem, StartButtonMode, SurfaceSetting,
+    object_colours_text,
 };
 use crate::config::screens::{HotkeyScreen, NewScreens};
 use crate::config::windows::WindowScope;
@@ -40,7 +41,10 @@ pub enum Edit {
     LockLayout(bool),
     /// The shell Terminal opens, by name.
     StartTerminal(TerminalChoice),
-    Band(Vec<BandEntry>),
+    /// The side Start's side panel runs down, and what it holds: every
+    /// write of it takes the retired `band` out (`operations`).
+    StartSide(PanelSide),
+    SideItems(Vec<SideItem>),
     StartHotkey(HotkeySetting),
     WindowButtons(WindowButtons),
     WindowGrouping(WindowGrouping),
@@ -142,6 +146,20 @@ impl Edit {
         }
     }
 
+    /// The edit as every store operation it takes: the side panel's items
+    /// take the retired `band` out in the same step, so the two never
+    /// disagree.
+    pub fn operations(&self) -> Vec<StoreOperation> {
+        let mut operations = vec![self.operation()];
+        if let Edit::SideItems(_) = self {
+            operations.push(StoreOperation::RemoveKey {
+                section: SECTION_START.to_owned(),
+                key: KEY_BAND.to_owned(),
+            });
+        }
+        operations
+    }
+
     /// The value as written to the file.
     pub fn value_text(&self) -> String {
         let flag = |on: bool| if on { "true" } else { "false" }.to_owned();
@@ -155,7 +173,8 @@ impl Edit {
             Edit::Accent(accent) => accent.canonical_text(),
             Edit::Motion(motion) => motion.token().to_owned(),
             Edit::StartTerminal(choice) => choice.token(),
-            Edit::Band(band) => BandEntry::band_text(band),
+            Edit::StartSide(side) => side.token().to_owned(),
+            Edit::SideItems(items) => SideItem::list_text(items),
             Edit::StartHotkey(hotkey) | Edit::PutBackHotkey(hotkey) | Edit::QuietHotkey(hotkey) | Edit::TrayHotkey(hotkey) => {
                 hotkey.canonical_text()
             }
@@ -225,6 +244,19 @@ pub fn reset_operation(key: SettingKey) -> StoreOperation {
     }
 }
 
+/// Every operation a reset of `key` takes: the side panel's items take the
+/// retired `band` with them, or it would come back as the panel.
+pub fn reset_operations(key: SettingKey) -> Vec<StoreOperation> {
+    let mut operations = vec![reset_operation(key)];
+    if key == SettingKey::StartSideItems {
+        operations.push(StoreOperation::RemoveKey {
+            section: SECTION_START.to_owned(),
+            key: KEY_BAND.to_owned(),
+        });
+    }
+    operations
+}
+
 // #########
 // # Tests #
 // #########
@@ -232,7 +264,7 @@ pub fn reset_operation(key: SettingKey) -> StoreOperation {
 #[cfg(test)]
 mod tests {
     use super::{Edit, StoreOperation};
-    use crate::config::look::{AccentSeed, BandEntry, Detail, Details, SettingKey};
+    use crate::config::look::{AccentSeed, BandEntry, Detail, Details, PanelSide, SettingKey, SideItem};
     use crate::config::start::HotkeySetting;
     use crate::config::store_from_text;
 
@@ -302,11 +334,15 @@ mod tests {
             round_trip(&Edit::StartHotkey(hotkey)).start_hotkey,
             Some(hotkey)
         );
-        let band = vec![
-            BandEntry::Builtin("hexway_settings".to_owned()),
-            BandEntry::Unreadable("live:clock".to_owned()),
+        let items = vec![
+            SideItem::Icons(vec![BandEntry::Builtin("hexway_settings".to_owned())]),
+            SideItem::Divider,
+            SideItem::Unreadable("live:clock".to_owned()),
         ];
-        assert_eq!(round_trip(&Edit::Band(band.clone())).start_band, Some(band));
+        assert_eq!(round_trip(&Edit::SideItems(items.clone())).start_side_items, Some(items));
+        assert_eq!(round_trip(&Edit::StartSide(PanelSide::Left)).start_side, Some(PanelSide::Left));
+        let written = Edit::SideItems(Vec::new()).operations();
+        assert!(matches!(&written[1], StoreOperation::RemoveKey { key, .. } if key == "band"), "{written:?}");
         let terminal = crate::config::TerminalChoice::Command("msys".to_owned());
         assert_eq!(round_trip(&Edit::StartTerminal(terminal.clone())).start_terminal, Some(terminal));
         let git = crate::config::TerminalChoice::GitBash;

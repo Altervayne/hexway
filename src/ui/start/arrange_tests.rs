@@ -2,7 +2,7 @@
 //! program it was pinned from, a routine or a command in a folder runs as it
 //! does on the page, the footer's chip after an undo offers Redo,
 //! Retry after a failed save, no "Run as administrator" for a packaged app,
-//! All apps taking the band's place, the "..." menu's Lock Start layout,
+//! All apps taking the grid column, the "..." menu's Lock Start layout,
 //! a routine's or quick command's own rows, and the name its tile keeps.
 
 #[cfg(test)]
@@ -15,7 +15,7 @@ mod tests {
     use crate::ui::start::commands::{CommandContent, CommandKind, StartCommand};
     use crate::ui::start::drag::drag_harness::{Harness, page_of};
     use crate::ui::start::edit::Landing;
-    use crate::ui::start::geometry::{CHIP_TOP, HEADER_HEIGHT};
+    use crate::ui::start::geometry::{HEADER_HEIGHT, HEADER_TOP};
     use crate::ui::start::start_tests::{opened, press};
     use crate::ui::start::tiles::tile_problem;
     use crate::ui::start::{StartAction, StartKey, StartRun, Target, TileStatus};
@@ -165,14 +165,15 @@ mod tests {
     }
 
     #[test]
-    fn all_apps_takes_the_place_of_the_band() {
+    fn all_apps_takes_the_grid_column_and_the_panel_stays() {
         let mut harness = Harness::new(&page_of(1), false);
+        let geometry = harness.start.geometry();
         harness.start.open_all_apps();
-        assert_eq!(harness.start.header_top(), CHIP_TOP);
-        assert_eq!(
-            harness.start.all_apps_viewport().top,
-            CHIP_TOP + HEADER_HEIGHT
-        );
+        let viewport = harness.start.all_apps_viewport();
+        assert_eq!(viewport.top, HEADER_TOP + HEADER_HEIGHT);
+        assert_eq!((viewport.left, viewport.right), (geometry.column.left, geometry.column.right));
+        assert_eq!(viewport.bottom - viewport.top, 48.0 * geometry.rows as f32, "48 per shown row");
+        assert_eq!(harness.start.geometry().side, geometry.side);
     }
 
     #[test]
@@ -280,7 +281,6 @@ mod tests {
         });
         let mut start = opened(items);
         start.runs.commands = CommandContent {
-            band: Vec::new(),
             commands: vec![
                 listed(routine.clone(), "Work", CommandKind::Routine),
                 listed(command.clone(), "Build", CommandKind::Run),

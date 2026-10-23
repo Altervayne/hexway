@@ -124,6 +124,15 @@ pub enum QuickAction {
     /// The same shell as administrator: Windows asks first.
     TerminalAdmin,
     ControlPanel,
+    /// The person's own folders, each by Windows' name for it and never by
+    /// its path: the personal folder's name is usually the account's.
+    PersonalFolder,
+    Downloads,
+    Documents,
+    Pictures,
+    Music,
+    Videos,
+    ThisPc,
 }
 
 // ##########

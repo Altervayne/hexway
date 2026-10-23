@@ -15,7 +15,6 @@ use crate::render::{
 };
 use crate::ui::start::Start;
 use crate::ui::start::drag::MergeCue;
-use crate::ui::start::geometry::StartGeometry;
 use crate::ui::start::layers_cue::{CHIP_HEIGHT, chip_rect, ring_of, ring_radius};
 use crate::ui::start::start_copy::{HOLD_TO_ADD, HOLD_TO_GROUP, RELEASE_TO_ADD, RELEASE_TO_GROUP, SIZE_READOUT};
 
@@ -75,7 +74,7 @@ impl Start {
         let (cue, bounds) = self.merge_target()?;
         let words = self.cue_words(cue);
         let width = (context.measure_text(words, TextStyle::CaptionStrong).width + CHIP_PADDING * 2.0).ceil();
-        let body = StartGeometry::of(self.size).body;
+        let body = self.geometry().body;
         Some((chip_rect(bounds, width, body, self.size.width), words))
     }
 

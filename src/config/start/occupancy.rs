@@ -1,4 +1,5 @@
-//! A grid's size and which of its cells are taken. A page is 12 x 8 cells;
+//! A grid's size and which of its cells are taken. A page stores 12 x 12
+//! cells and shows as many rows as its screen has room for (`shown_grid`);
 //! a tab of a tab panel is as wide as its panel and a row shorter, so a grid
 //! carries its own size and every placement rule (`grid`) reads it from
 //! there. Arithmetic on cells saturates, so a hand-edited cell far off any
@@ -15,11 +16,20 @@ pub struct GridBounds {
     pub rows: u32,
 }
 
-/// A page's grid.
+/// A page's grid, as it is stored.
 pub const PAGE_GRID: GridBounds = GridBounds {
     columns: GRID_COLUMNS,
     rows: GRID_ROWS,
 };
+
+/// A page's grid as a screen showing `rows` rows shows it: from one row to
+/// the stored grid.
+pub fn shown_grid(rows: u32) -> GridBounds {
+    GridBounds {
+        columns: GRID_COLUMNS,
+        rows: rows.clamp(1, GRID_ROWS),
+    }
+}
 
 impl GridBounds {
     /// Whether every cell of `placed` is on the grid.

@@ -6,9 +6,10 @@
 //! flow on a grid twice as coarse, six units across, which the parity test
 //! holds. A page whose records name no cell shows in this flow (`grid`).
 
-/// The compact grid: 12 columns of cells by 8 rows.
+/// The grid a page stores: 12 columns of cells by 12 rows. A screen may show
+/// fewer rows; what it cannot show is placed for display only (`screen_fit`).
 pub const GRID_COLUMNS: u32 = 12;
-pub const GRID_ROWS: u32 = 8;
+pub const GRID_ROWS: u32 = 12;
 
 /// Where one tile lands, in cells.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

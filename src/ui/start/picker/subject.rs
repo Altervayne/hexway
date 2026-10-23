@@ -1,5 +1,5 @@
 //! Whom the picker picks for: a tile, an app wherever Hexway shows it, a
-//! hive, or the person's picture in Start's footer (`account_subject`). A
+//! hive, or the person's picture in Start's side panel (`account_subject`). A
 //! tile that opens an app or a program can pick for that app everywhere in
 //! place of itself; the app's choice is one edit of Start's history, as a
 //! tile's is, its Reset brings the app's own icon back, and a picture there

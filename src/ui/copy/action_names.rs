@@ -109,8 +109,8 @@ pub const FOCUS_END_ACTION: TextKey = TextKey::new("action.focus_end");
 pub const REPLACE_TASKBAR_ACTION: TextKey = TextKey::new("action.replace_taskbar");
 pub const BRING_BACK_TASKBAR_ACTION: TextKey = TextKey::new("action.bring_back_taskbar");
 
-/// A built-in action's name on a band chip or a tile, by its `builtin:`
-/// token. Shorter than its name in results where a chip needs it.
+/// A built-in action's name on the side panel or a tile, by its `builtin:`
+/// token. Shorter than its name in results where the panel needs it.
 pub fn builtin_name(token: &str) -> Option<TextKey> {
     Some(match token {
         "lock" => TextKey::new("builtin.lock"),
@@ -132,6 +132,13 @@ pub fn builtin_name(token: &str) -> Option<TextKey> {
         "terminal" => TextKey::new("builtin.terminal"),
         "terminal_admin" => TextKey::new("builtin.terminal_admin"),
         "control_panel" => TextKey::new("builtin.control_panel"),
+        "user_folder" => TextKey::new("builtin.user_folder"),
+        "downloads" => TextKey::new("builtin.downloads"),
+        "documents" => TextKey::new("builtin.documents"),
+        "pictures" => TextKey::new("builtin.pictures"),
+        "music" => TextKey::new("builtin.music"),
+        "videos" => TextKey::new("builtin.videos"),
+        "this_pc" => TextKey::new("builtin.this_pc"),
         _ => return None,
     })
 }

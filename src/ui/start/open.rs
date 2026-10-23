@@ -15,6 +15,7 @@ impl Start {
             layout,
             actions,
             style,
+            side,
             lock_layout,
             lock_layout_in_config,
             commands,
@@ -32,6 +33,7 @@ impl Start {
         self.picker.open = None;
         self.actions = actions;
         self.style = style;
+        self.side = side;
         self.size = placement.size;
         self.seam = placement.seam;
         self.flush_edge = placement.flush_edge;

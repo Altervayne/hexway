@@ -4,13 +4,14 @@
 
 // -- Crate Imports --
 use super::AppState;
+use super::start_frame::main_rows;
 use crate::app::status::effective_motion;
 use crate::config::BarStyle;
 use crate::error::Error;
 use crate::locale::Catalog;
 use crate::platform::{
     ForeignWindow, Monitor, PhysicalSize, ScreenRectangle, Window, WindowHandle, create_popup_window,
-    create_shadow_window,
+    create_shadow_window, enumerate_monitors,
 };
 use crate::platform::{animations_enabled, caret_blink_half_period};
 use crate::config::LayoutNotice;
@@ -48,6 +49,9 @@ pub(super) struct StartInstance {
     pub(super) window: Window,
     /// What reading the layout last moved, as Settings last said it.
     pub(super) layout_notice: LayoutNotice,
+    /// The rows the main screen gives Start, read again on a display or
+    /// settings change (`refresh_start_rows`).
+    pub(super) main_rows: u32,
 }
 
 impl StartInstance {
@@ -112,6 +116,7 @@ impl StartInstance {
             shadow_window,
             window,
             layout_notice: LayoutNotice::default(),
+            main_rows: main_rows(seed_monitor.work_area, dpi),
         })
     }
 
@@ -152,6 +157,17 @@ impl StartInstance {
 }
 
 impl AppState {
+    /// Read the rows the main screen gives Start again, from its work area
+    /// as the bars now leave it.
+    pub(super) fn refresh_start_rows(&mut self) {
+        let Ok(monitors) = enumerate_monitors() else {
+            return;
+        };
+        if let Some(main) = monitors.iter().find(|monitor| monitor.is_primary) {
+            self.start.main_rows = main_rows(main.work_area, main.dpi);
+        }
+    }
+
     /// Draw Start now, when it is on screen.
     pub(super) fn draw_start_now(&mut self) {
         if !self.start.visible || self.render_device_lost {

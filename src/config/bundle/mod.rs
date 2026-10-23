@@ -22,6 +22,8 @@ mod bundle_labels_tests;
 #[cfg(test)]
 mod bundle_panels_tests;
 #[cfg(test)]
+mod bundle_side_tests;
+#[cfg(test)]
 mod bundle_terminal_tests;
 #[cfg(test)]
 mod bundle_limit_tests;
@@ -38,6 +40,7 @@ mod import_pictures;
 mod import_look;
 mod import_records;
 mod import_routines;
+mod import_side;
 mod import_tiles;
 mod import_tray;
 mod paths;

@@ -1,7 +1,8 @@
 //! What the application hands Start: the content it shows at each open (the
 //! layout, the actions results offer, the quick commands and routines, the
-//! band, the account), where it opens, what the probes found of path tiles,
-//! and the installed apps as each enumeration lists them.
+//! side panel and its side, the account), where it opens, what the probes
+//! found of path tiles, and the installed apps as each enumeration lists
+//! them.
 
 // -- Crate Imports --
 use super::answers::AnswerSources;
@@ -10,7 +11,7 @@ use super::commands::CommandContent;
 use super::icons::IconOf;
 use super::tiles::paths_of;
 use super::Start;
-use crate::config::{BarStyle, DockEdge, StartLayout, TileTarget};
+use crate::config::{BarStyle, DockEdge, PanelSide, StartLayout, TileTarget};
 use crate::locale::Catalog;
 use crate::render::LogicalSize;
 use crate::ui::widget::QuickAction;
@@ -105,17 +106,19 @@ pub struct StartContent {
     pub layout: StartLayout,
     pub actions: Vec<StartActionEntry>,
     pub style: BarStyle,
+    /// The side the side panel runs down.
+    pub side: PanelSide,
     /// Lock Start layout, and whether `config.ini` sets it.
     pub lock_layout: bool,
     pub lock_layout_in_config: bool,
-    /// The quick commands, the routines and the band.
+    /// The quick commands, the routines and the side panel's items.
     pub commands: CommandContent,
     /// The open windows on this desktop, apps in their order, each app's
     /// windows together.
     pub windows: Vec<StartWindow>,
     /// The zones and regional format date and time answers read.
     pub answer_sources: AnswerSources,
-    /// The person in the footer.
+    /// The person at the side panel's head.
     pub account: super::AccountView,
 }
 

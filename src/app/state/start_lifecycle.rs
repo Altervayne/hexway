@@ -69,7 +69,8 @@ impl AppState {
                 let (dpi, edge) = (bar.dpi, bar.spec.edge);
                 let work_area = window.monitor_work_area().unwrap_or(bar.monitor_bounds);
                 let bar_bounds = window.screen_bounds();
-                let frame = StartFrame::anchored(anchor.rect, bar_bounds, dpi, edge, work_area);
+                let rows = self.start.main_rows;
+                let frame = StartFrame::anchored(anchor.rect, bar_bounds, (dpi, edge), work_area, rows);
                 let seam = anchor.seam_center.map(|center| StartSeam {
                     edge,
                     center: seam_center_on_start(center, bar_bounds, frame.placement, dpi, edge),
@@ -87,7 +88,7 @@ impl AppState {
                 let Some(monitor) = self.hotkey_monitor() else {
                     return;
                 };
-                let frame = StartFrame::centred(monitor.work_area, monitor.dpi);
+                let frame = StartFrame::centred(monitor.work_area, monitor.dpi, self.start.main_rows);
                 (frame, None, None, None, None)
             }
         };
@@ -129,6 +130,7 @@ impl AppState {
             placement,
             shadow,
             dpi,
+            ..
         } = frame;
         instance.handle.move_to(placement);
         instance.shadow_panel = frame.panel_in_shadow();

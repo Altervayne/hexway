@@ -42,11 +42,11 @@ pub use start::{
     AppList, IconOf, IconRequest, LIFT_MARGIN, Landing, Rendition, START_SIZE, Start, StartAction,
     StartActionEntry, StartApp, StartButton, StartContent, StartKey, StartKeyEvent, StartModifiers,
     StartOutcome, StartPainter, StartPlacement, StartPointerEvent, StartRun, StartSeam,
-    StartWindow, TileStatus, draw_start_shadow, layout_notice_words, page_icon_requests,
+    StartWindow, TileStatus, draw_start_shadow, layout_notice_words, page_icon_requests, rows_within, start_size,
 };
 pub use start::{
-    AskAnswer, AskLine, BandItem, BandOffer, BandSlot, CommandContent, CommandKind, Creation,
-    PathKind, PictureFit, QuickbarChange, RunAsk, StartCommand,
+    AskAnswer, AskLine, CommandContent, CommandKind, Creation, PathKind, PictureFit, RunAsk, SideChange, SideSlot,
+    SideTarget, StartCommand,
 };
 pub use start::{AccountPickerEvent, AccountView, AvatarPicture, OffReason, PowerRows, SessionRows};
 pub use widgets::AVATAR_SIDE;

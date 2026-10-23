@@ -9,8 +9,7 @@
 use super::Start;
 use super::drag::{DragTarget, DwellZone};
 use super::draw::CONTEXT_MARGIN;
-use super::geometry::{SIDE_INSET, StartGeometry};
-use crate::config::GRID_ROWS;
+use super::geometry::SIDE_INSET;
 use crate::render::theme::Palette;
 use crate::render::{Easing, LayerKey, LayerMotion, LayerSpec, LogicalPoint, LogicalRect, Timing};
 
@@ -100,17 +99,18 @@ impl Start {
         if drag.target != DragTarget::Page {
             return;
         }
-        let body = StartGeometry::of(self.size).body;
+        let geometry = self.geometry();
+        let body = geometry.body;
         let zone = |left: f32| LogicalRect {
             left,
             top: body.top,
             right: left + SIDE_INSET,
-            bottom: body.top + GRID_ROWS as f32 * 48.0 - 8.0,
+            bottom: body.bottom,
         };
         let dwelling = match drag.dwell.map(|dwell| dwell.zone) {
-            Some(DwellZone::LeftEdge) => Some((EDGE_KEYS[0], zone(0.0))),
+            Some(DwellZone::LeftEdge) => Some((EDGE_KEYS[0], zone(geometry.column.left))),
             Some(DwellZone::RightEdge { .. }) => {
-                Some((EDGE_KEYS[1], zone(self.size.width - SIDE_INSET)))
+                Some((EDGE_KEYS[1], zone(geometry.column.right - SIDE_INSET)))
             }
             _ => None,
         };

@@ -2,8 +2,8 @@
 //! hive's: a glyph, one or two letters of the alias (never of the Windows
 //! name), or a picture cropped inside the avatar's own shape, and Recent. Its
 //! title names no one. Each pick is one step of Start's history and shows at
-//! once on the footer's avatar. Reset and Remove mean the Windows picture.
-//! Done keeps, and the footer then says what changed; Esc puts back what the
+//! once on the side panel's avatar. Reset and Remove mean the Windows
+//! picture. Done keeps, and the page bar then says what changed; Esc puts back what the
 //! account had. The application keeps which steps the picker made, so its
 //! Ctrl+Z, Ctrl+Y and Esc walk those alone.
 

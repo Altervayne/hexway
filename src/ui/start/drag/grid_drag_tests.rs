@@ -65,12 +65,12 @@ mod tests {
             [folder.g]\nparent = page.p1\norder = 1\ncol = 11\nrow = 0\nsize = 1x1\nname = Edge\n\
             [tile.a]\nparent = folder.g\norder = 1\nsize = medium\ntarget = app:A!App\n";
         let mut harness = Harness::new(text, true);
-        let handle = point(580.0, 180.0);
+        let handle = point(580.0, 140.0);
         harness.press(handle, false);
-        harness.glide(handle, point(700.0, 230.0), 8);
+        harness.glide(handle, point(700.0, 190.0), 8);
         let footprint = harness.start.arrange.drag.as_ref().map(|drag| drag.footprint);
         assert_eq!(footprint, Some((1, 2)), "held to the grid's last column");
-        harness.release(point(700.0, 230.0));
+        harness.release(point(700.0, 190.0));
         assert!(
             matches!(harness.edits.last(), Some(LayoutEdit::Resize { size, .. }) if *size == Footprint::new(1, 2)),
             "{:?}",
@@ -86,7 +86,7 @@ mod tests {
             [tile.a]\nparent = folder.g\norder = 1\nsize = medium\ntarget = app:A!App\n\
             [tile.b]\nparent = folder.g\norder = 2\nsize = medium\ntarget = app:B!App\n";
         let mut harness = Harness::new(text, true);
-        let label = point(100.0, 164.0);
+        let label = point(100.0, 124.0);
         harness.lift_to(label, point(100.0, 400.0));
         harness.start.open_folder(1);
         harness.refresh_hits();

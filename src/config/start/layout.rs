@@ -145,13 +145,17 @@ impl StartPage {
 /// What reading the layout had to move: tiles off a cell they named, tiles
 /// with no room on their page, shown on a later one (the first such page by
 /// its place), and items with no room in their tab, shown on its page.
-/// Nothing is written until the next edit.
+/// Nothing is written until the next edit. Apart: the items a screen of
+/// fewer rows shows away from home (the first page one shows on), never
+/// written for it (`screen_fit`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct LayoutNotice {
     pub moved: usize,
     pub spilled: usize,
     pub landed_on: Option<usize>,
     pub evicted: usize,
+    pub fitted: usize,
+    pub fitted_on: Option<usize>,
 }
 
 /// Every page, in order. There is always at least one.
@@ -205,6 +209,7 @@ pub fn resolve_start_layout(records: &StartRecords, launchers: &[LauncherEntry])
             spilled: cells.spilled.len(),
             landed_on: cells.first_landing(),
             evicted: evicted_count(records, launchers),
+            ..LayoutNotice::default()
         },
         app_icons: records.app_icons.clone(),
     }

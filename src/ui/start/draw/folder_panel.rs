@@ -12,18 +12,19 @@ use crate::render::{
     Error as RenderError, Fill, LogicalPoint, LogicalRect, RenderContext, Shadow, Shape,
     TextAlignment, TextStyle,
 };
-use crate::ui::start::geometry::{SEARCH_HEIGHT, StartGeometry};
+use crate::ui::start::geometry::SEARCH_HEIGHT;
 use crate::ui::start::start_copy::{EMPTY_GROUP, FOLDER_APPS};
 use crate::ui::start::{Start, Target};
 
 impl Start {
-    /// The scrim's area: from below the search row to the footer.
+    /// The scrim's area: the grid column, from below the search row to the
+    /// page bar.
     pub(in crate::ui::start) fn scrim_rect(&self) -> LogicalRect {
-        let geometry = StartGeometry::of(self.size);
+        let geometry = self.geometry();
         LogicalRect {
             top: SEARCH_HEIGHT,
-            bottom: geometry.footer.top,
-            ..geometry.panel
+            bottom: geometry.bar.top,
+            ..geometry.column
         }
     }
 

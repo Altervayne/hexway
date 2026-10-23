@@ -1,5 +1,5 @@
 //! The page's arranging marks: edit mode's grid, and the page-flip zones in
-//! Start's side margins while a tile is dragged over the page.
+//! the grid column's gutters while a tile is dragged over the page.
 
 // -- Crate Imports --
 use crate::config::BarStyle;
@@ -10,18 +10,16 @@ use crate::render::{
 use crate::ui::glyphs::glyph_edit;
 use crate::ui::start::Start;
 use crate::ui::start::drag::{DragSource, DragTarget, DwellZone};
-use crate::ui::start::geometry::SIDE_INSET;
 use crate::ui::start::start_copy::NEW_PAGE;
 
 impl Start {
-    /// The page-flip zones in Start's side margins while a tile is dragged
+    /// The page-flip zones in the grid column's gutters while a tile is dragged
     /// over the page: back to the page before, on to the next, or a new page
     /// past the last one that holds other tiles.
     pub(super) fn draw_edge_zones(
         &self,
         context: &mut RenderContext<'_>,
         palette: &Palette,
-        body: LogicalRect,
     ) -> Result<(), RenderError> {
         let Some(drag) = self.arrange.drag.as_ref() else {
             return Ok(());
@@ -36,14 +34,16 @@ impl Start {
         let others = count > 0 && !only_lifted;
         let dwelling =
             |zone: fn(DwellZone) -> bool| drag.dwell.is_some_and(|dwell| zone(dwell.zone));
-        let zone = |left: f32| LogicalRect {
-            left,
-            top: body.top,
-            right: left + SIDE_INSET,
-            bottom: body.top + crate::config::GRID_ROWS as f32 * 48.0 - 8.0,
+        // Drawn where they answer, inside Start: the grid column's gutters at
+        // the height of the rows shown.
+        let (left_zone, right_zone) = self.drag_frame().edge_zones();
+        let inside = |zone: LogicalRect| LogicalRect {
+            left: zone.left.max(0.0),
+            right: zone.right.min(self.size.width),
+            ..zone
         };
         if self.page > 0 {
-            let bounds = zone(0.0);
+            let bounds = inside(left_zone);
             let active = dwelling(|zone| zone == DwellZone::LeftEdge);
             self.draw_edge_zone(
                 context,
@@ -55,7 +55,7 @@ impl Start {
             )?;
         }
         if !last || others {
-            let bounds = zone(self.size.width - SIDE_INSET);
+            let bounds = inside(right_zone);
             let active = dwelling(|zone| matches!(zone, DwellZone::RightEdge { .. }));
             let glyph = if last {
                 &glyph_edit::PLUS

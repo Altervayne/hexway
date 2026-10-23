@@ -201,6 +201,8 @@ pub(super) fn panel_operations(
             children: &tab.children,
             old_children,
             bounds: tab_grid(panel.size),
+            visiting: &[],
+            naming_cells: &[],
         };
         grid_operations(before, grid, ids, kept, operations);
     }

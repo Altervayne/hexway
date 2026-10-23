@@ -52,6 +52,13 @@ pub(in crate::app::state) fn action_named(token: &str) -> Option<QuickAction> {
         "terminal" => QuickAction::Terminal,
         "terminal_admin" => QuickAction::TerminalAdmin,
         "control_panel" => QuickAction::ControlPanel,
+        "user_folder" => QuickAction::PersonalFolder,
+        "downloads" => QuickAction::Downloads,
+        "documents" => QuickAction::Documents,
+        "pictures" => QuickAction::Pictures,
+        "music" => QuickAction::Music,
+        "videos" => QuickAction::Videos,
+        "this_pc" => QuickAction::ThisPc,
         _ => return None,
     })
 }

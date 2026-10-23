@@ -184,7 +184,7 @@ fn a_change_that_would_leave_a_usable_record_unusable_is_refused() {
 }
 
 #[test]
-fn deleting_a_routine_takes_its_steps_tiles_and_quickbar_entry_along() {
+fn deleting_a_routine_takes_its_steps_tiles_and_side_panel_entry_along() {
     let text = format!("{FILE}[routine_step.r1.bad]\nno equals here\n");
     let after = applied(
         &store_from_text(&text),
@@ -195,12 +195,10 @@ fn deleting_a_routine_takes_its_steps_tiles_and_quickbar_entry_along() {
     let names = after.start().span_names().join(" ");
     assert!(!names.contains("routine"), "{names}");
     assert!(!names.contains("tile.t1"), "{names}");
-    assert_eq!(
-        after
-            .setting_text(crate::config::SettingKey::StartBand)
-            .as_deref(),
-        Some("builtin:lock, command.c1")
-    );
+    let side = after.setting_text(crate::config::SettingKey::StartSideItems).expect("written");
+    assert!(side.starts_with("icons: builtin:lock command.c1, builtin:user_folder, "), "{side}");
+    let band = after.line_texts().into_iter().filter(|line| line.starts_with("band")).count();
+    assert_eq!(band, 0, "the band goes in the same step");
 }
 
 #[test]
@@ -216,7 +214,7 @@ fn a_command_a_routine_runs_is_not_deleted() {
 }
 
 #[test]
-fn a_command_made_a_routine_takes_its_place_on_tiles_and_the_quickbar() {
+fn a_command_made_a_routine_takes_its_place_on_tiles_and_the_side_panel() {
     let text = FILE.replace(
         "kind = command\ntarget = command.c1",
         "kind = wait\nmilliseconds = 1",
@@ -245,12 +243,8 @@ fn a_command_made_a_routine_takes_its_place_on_tiles_and_the_quickbar() {
         .expect("the routine");
     assert!(routine.usable);
     assert_eq!(routine.name, "Repo");
-    assert_eq!(
-        after
-            .setting_text(crate::config::SettingKey::StartBand)
-            .as_deref(),
-        Some("builtin:lock, routine.r1, routine.00000001")
-    );
+    let side = after.setting_text(crate::config::SettingKey::StartSideItems).expect("written");
+    assert!(side.starts_with("icons: builtin:lock routine.r1 routine.00000001, "), "{side}");
     let tiles = editor_records(&after);
     assert!(tiles.commands.is_empty());
 }

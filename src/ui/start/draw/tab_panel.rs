@@ -106,7 +106,7 @@ impl Start {
         let edge = if editing { palette.stroke_strong } else { palette.stroke_subtle };
         context.outline_shape(&well, edge)?;
         if editing {
-            let body = crate::ui::start::geometry::StartGeometry::of(self.size).body;
+            let body = self.geometry().body;
             context.with_clip(strip.well, |context| self.draw_edit_grid(context, palette, body, &[]))?;
         }
         let shown = self.shown_tab_of(panel);

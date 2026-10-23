@@ -8,17 +8,16 @@ use std::time::{Duration, Instant};
 
 // -- Crate Imports --
 use crate::config::{
-    BarStyle, IdSource, LayoutEdit, SettingsStore, arrange, resolve_start_layout,
-    store_from_text,
+    BarStyle, GRID_ROWS, IdSource, LayoutEdit, PanelSide, SettingsStore, arrange_shown,
+    resolve_start_layout, store_from_text,
 };
 use crate::locale::Catalog;
 use crate::render::{LogicalPoint, LogicalRect};
 use crate::ui::copy::edit_said;
 use crate::ui::start::edit::Landing;
-use crate::ui::start::geometry::StartGeometry;
 use crate::ui::start::{
-    START_SIZE, Start, StartAction, StartButton, StartContent, StartModifiers, StartOutcome,
-    StartPlacement, StartPointerEvent, Target,
+    Start, StartAction, StartButton, StartContent, StartModifiers, StartOutcome, StartPlacement,
+    StartPointerEvent, Target, start_size,
 };
 
 pub(in crate::ui::start) const STEP: Duration = Duration::from_millis(16);
@@ -48,6 +47,11 @@ pub(in crate::ui::start) struct Harness {
 
 impl Harness {
     pub(in crate::ui::start) fn new(text: &str, editing: bool) -> Harness {
+        Harness::sized(text, editing, GRID_ROWS)
+    }
+
+    /// Start opened `rows` rows tall, as a shorter screen opens it.
+    pub(in crate::ui::start) fn sized(text: &str, editing: bool, rows: u32) -> Harness {
         let store = store_from_text(text);
         let layout = resolve_start_layout(store.start(), &[]);
         let mut start = Start::new(crate::locale::Catalog::english());
@@ -57,6 +61,7 @@ impl Harness {
                 layout,
                 actions: Vec::new(),
                 style: BarStyle::Premium,
+                side: PanelSide::Right,
                 lock_layout: false,
                 lock_layout_in_config: false,
                 commands: Default::default(),
@@ -65,7 +70,7 @@ impl Harness {
                 account: Default::default(),
             },
             StartPlacement {
-                size: START_SIZE,
+                size: start_size(rows),
                 seam: None,
                 flush_edge: None,
             },
@@ -87,7 +92,7 @@ impl Harness {
     }
 
     pub(in crate::ui::start) fn refresh_hits(&mut self) {
-        let body = StartGeometry::of(START_SIZE).body;
+        let body = self.start.geometry().body;
         self.start.hits.clear();
         // Seven DIP a character stands in for the caption's measure.
         self.start.measure_strips_by(&mut |text| text.chars().count() as f32 * 7.0);
@@ -104,10 +109,9 @@ impl Harness {
     pub(in crate::ui::start) fn apply(&mut self, outcome: StartOutcome) {
         match outcome.action {
             StartAction::Edit(edit) => {
+                let rows = self.start.shown_rows();
                 let landing =
-                    match arrange(self.store.start(), &[], &edit, &mut self.ids, &[], &|_| {
-                        None
-                    }) {
+                    match arrange_shown(self.store.start(), &[], &edit, rows, &mut self.ids, &[], &|_| None) {
                         Ok(arrangement) => {
                             let (next, _) = self
                                 .store
@@ -255,7 +259,7 @@ pub(in crate::ui::start) fn page_of(count: usize) -> String {
 pub(in crate::ui::start) fn centre(index: usize) -> LogicalPoint {
     let column = (index % 6) as f32;
     let row = (index / 6) as f32;
-    point(16.0 + column * 96.0 + 44.0, 144.0 + row * 96.0 + 44.0)
+    point(16.0 + column * 96.0 + 44.0, 104.0 + row * 96.0 + 44.0)
 }
 
 /// The item drawn under `at` on the page shown, if any.

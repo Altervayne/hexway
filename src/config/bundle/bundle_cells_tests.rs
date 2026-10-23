@@ -28,7 +28,7 @@ fn a_locked_tile_replaced_onto_a_full_page_shows_on_the_grid_and_leaves_its_old_
          target = config:launcher.Terminal\ncol = 0\nrow = 0\n",
     );
     let mut text = format!("{HEAD}[page.q]\norder = 1\n");
-    for index in 0..6 {
+    for index in 0..9 {
         text.push_str(&format!(
             "[tile.t{index}]\nparent = page.q\norder = {}\nsize = large\ncol = {}\nrow = {}\n\
              target = app:T{index}\n",

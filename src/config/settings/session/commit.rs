@@ -63,7 +63,7 @@ impl SettingsSession {
 
     /// Apply typed look edits as one step.
     pub fn commit(&mut self, edits: &[Edit]) -> Result<Committed, EditRefused> {
-        let operations: Vec<StoreOperation> = edits.iter().map(|edit| edit.operation()).collect();
+        let operations: Vec<StoreOperation> = edits.iter().flat_map(Edit::operations).collect();
         self.commit_operations(&operations, None)
     }
 

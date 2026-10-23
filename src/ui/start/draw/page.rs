@@ -15,7 +15,7 @@ use crate::render::{Error as RenderError, Fill, LogicalRect, RenderContext, Shap
 use crate::ui::copy::folder_name;
 use crate::ui::start::drag::{DragTarget, Spot};
 use crate::ui::start::flow::{PITCH, Placed};
-use crate::ui::start::geometry::StartGeometry;
+use crate::ui::start::geometry::PAGE_BLEED;
 use crate::ui::start::layers::page_layer_bounds;
 use crate::ui::start::start_copy::TOO_SMALL_FOR;
 use crate::ui::start::{Start, Target};
@@ -30,7 +30,8 @@ impl Start {
         if self.in_results() || self.arrange.all_apps.is_some() {
             return Ok(());
         }
-        let body = StartGeometry::of(self.size).body;
+        let geometry = self.geometry();
+        let body = geometry.body;
         let slots = self.preview_slots();
         if self.arrange.editing {
             // A tab panel's well holds its own dots.
@@ -42,9 +43,9 @@ impl Start {
         }
         if slots.is_empty() {
             self.draw_empty_page(context, palette, body)?;
-            return self.draw_edge_zones(context, palette, body);
+            return self.draw_edge_zones(context, palette);
         }
-        let clip = page_layer_bounds(body, self.size.width);
+        let clip = page_layer_bounds(body, geometry.column);
         let drag = self.arrange.drag.as_ref();
         let moving: Vec<Spot> = self.motion.reflow.iter().map(|tile| tile.item).collect();
         context.with_clip(clip, |context| {
@@ -83,13 +84,21 @@ impl Start {
                 if slot.pushed {
                     context.outline_shape(&self.tile_shape(bounds, slot.size), palette.accent)?;
                 }
+                // An item taller than the rows shown is cut by the layer, a
+                // fold line across it where it continues.
+                if bounds.bottom > body.bottom + PAGE_BLEED {
+                    let pixel = context.dpi_scale().device_pixel();
+                    let fold = LogicalRect { top: body.bottom + 4.0, bottom: body.bottom + 4.0 + pixel, ..bounds };
+                    context.fill_rect(fold, palette.stroke_strong)?;
+                }
                 if self.arrange.editing && drag.is_none() {
                     self.draw_edit_marks(context, palette, item, bounds, index)?;
+                    self.draw_visiting_mark(context, palette, item, bounds, index)?;
                 }
             }
             self.draw_resize_ghost(context, palette, body)
         })?;
-        self.draw_edge_zones(context, palette, body)
+        self.draw_edge_zones(context, palette)
     }
 
     /// While a group's, a label's or a tab panel's handle is dragged: the

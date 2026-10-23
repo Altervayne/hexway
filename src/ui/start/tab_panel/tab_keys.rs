@@ -11,7 +11,6 @@
 //! it apart.
 
 // -- Crate Imports --
-use super::super::geometry::StartGeometry;
 use super::super::tiles::{is_shown, placements};
 use super::super::{Start, StartAction, StartKey, StartModifiers, StartOutcome, Target};
 use crate::config::{LayoutEdit, StartItem};
@@ -28,12 +27,12 @@ const ALONG: f32 = 4.0;
 pub(in crate::ui::start) struct Stop {
     pub(in crate::ui::start) target: Target,
     pub(in crate::ui::start) panel: Option<usize>,
-    place: LogicalRect,
+    pub(in crate::ui::start) place: LogicalRect,
 }
 
 impl Stop {
     /// Whether it is a panel itself, which only Tab reaches.
-    fn is_panel(&self) -> bool {
+    pub(in crate::ui::start) fn is_panel(&self) -> bool {
         matches!(self.target, Target::Tile(index) if self.panel == Some(index))
     }
 }
@@ -64,7 +63,7 @@ impl Start {
         let Some(page) = self.layout.pages.get(self.page) else {
             return Vec::new();
         };
-        let body = StartGeometry::of(self.size).body;
+        let body = self.geometry().body;
         let placed = placements(page);
         let mut stops = Vec::new();
         for index in self.drawn_tiles() {
@@ -101,9 +100,10 @@ impl Start {
     }
 
     /// Focus `target`, repainting when it moved.
-    fn focus_stop(&mut self, target: Option<Target>) -> StartOutcome {
+    pub(in crate::ui::start) fn focus_stop(&mut self, target: Option<Target>) -> StartOutcome {
         let changed = self.focus != target;
         self.focus = target;
+        self.focus_arrived();
         if changed {
             self.motion.page_changed_in_place();
         }

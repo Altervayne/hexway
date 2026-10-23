@@ -1,9 +1,9 @@
-//! The person in Start's footer, as one control: the avatar and the name the
-//! application hands Start (the alias, the Windows account's name, or none
-//! while it is on its way or withheld), the menu it opens upward with the
-//! identity rows and the session actions, the name field in its place, the
-//! picker's Account subject, and the tips over a trimmed name and a Quickbar
-//! chip Windows turned off. Start never reads the account itself: it draws
+//! The person at the head of Start's side panel, as one control: the avatar
+//! and the name the application hands Start (the alias, the Windows
+//! account's name, or none while it is on its way or withheld), the menu it
+//! opens downward with the identity rows and the session actions, the name
+//! field in its place, the picker's Account subject, and the tips over a
+//! trimmed name and a side panel item Windows turned off. Start never reads the account itself: it draws
 //! what it is handed and asks the application for every change.
 
 // Submodules.
@@ -70,7 +70,7 @@ pub enum AvatarPicture {
 /// The account as the application hands it to Start.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct AccountView {
-    /// The name the footer shows; `None` shows none.
+    /// The name the side panel's head shows; `None` shows none.
     pub name: Option<String>,
     pub picture: AvatarPicture,
     /// The person's alias, for the name field and Letters; never the Windows
@@ -100,7 +100,7 @@ pub(in crate::ui::start) struct AccountState {
     pub(in crate::ui::start) tip: Option<Tip>,
     /// The name field is being kept by a key other than Enter.
     pub(in crate::ui::start) kept_by_key: bool,
-    /// The footer trimmed the name at the last frame.
+    /// The head trimmed the name at the last frame.
     pub(in crate::ui::start) name_trimmed: bool,
     /// The tip drawn at the last frame, laid out, and its panel.
     pub(in crate::ui::start) tip_drawn: Option<(crate::ui::hover_card::HoverCardLayout, crate::render::LogicalRect)>,
@@ -126,7 +126,7 @@ impl Start {
         true
     }
 
-    /// Open the picker for the picture the footer shows, as the account's
+    /// Open the picker for the picture the head shows, as the account's
     /// menu does.
     pub fn pick_account_picture(&mut self) -> super::StartOutcome {
         self.open_account_picker()

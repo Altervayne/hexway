@@ -1,9 +1,10 @@
-//! The band as a list in Settings > Start: a row per chip with its grip, its
-//! glyph, its name and a remove glyph, then "+ Add", whose menu lists the
-//! chips the band could take. A chip is moved by dragging its row (8 DIP to
-//! lift) or with Alt+Up and Alt+Down; each move, removal and addition is one
-//! change. An entry this build cannot read stays where it is and says so.
-//! When `config.ini` sets the band, the list only shows it.
+//! The side panel's first icon row as a list in Settings > Start: a row per
+//! entry with its grip, its glyph, its name and a remove glyph, then "+ Add",
+//! whose menu lists the entries the row could take. An entry is moved by
+//! dragging its row (8 DIP to lift) or with Alt+Up and Alt+Down; each move,
+//! removal and addition is one change, written as the whole panel. An entry
+//! this build cannot read stays where it is and says so. When `config.ini`
+//! sets the side panel, the list only shows it.
 
 // -- Crate Imports --
 use super::SettingsView;
@@ -14,7 +15,7 @@ use super::model::BandChoice;
 use super::outcome::{SettingsAction, SettingsOutcome};
 use super::row_controls::RowButton;
 use super::target::Target;
-use crate::config::{BandEntry, Edit};
+use crate::config::{BandEntry, Edit, SideItem, with_first_icon_row};
 use crate::locale::TemplateKey;
 use crate::render::theme::Palette;
 use crate::render::{
@@ -66,8 +67,11 @@ impl SettingsView {
             .collect()
     }
 
-    /// The edit putting `band` on Start, and its step: `step` said of `chip`.
+    /// The edit putting `band` as the first icon row of the side panel
+    /// `items`, and its step: `step` said of `chip`. None for a row longer
+    /// than an edit makes one.
     pub(in crate::ui) fn band_edit(
+        items: &[SideItem],
         band: Vec<BandEntry>,
         step: TemplateKey<1>,
         chip: Option<&BandChoice>,
@@ -77,7 +81,8 @@ impl SettingsView {
             Some(chip) => chip.named_in(phrase),
             None => phrase.with("chip", String::new()),
         };
-        (vec![Edit::Band(band)], phrase)
+        let edits = with_first_icon_row(items, band).map(Edit::SideItems).into_iter().collect();
+        (edits, phrase)
     }
 
     /// Draw the list in `bounds`.
@@ -255,7 +260,7 @@ impl SettingsView {
     pub(in crate::ui) fn band_locked(&self) -> bool {
         self.model
             .settings
-            .is_locked(crate::config::SettingKey::StartBand)
+            .is_locked(crate::config::SettingKey::StartSideItems)
     }
 }
 
@@ -269,7 +274,8 @@ impl SettingsView {
         band.remove(index);
         let chip = self.model.band.get(index).cloned();
         self.focus = None;
-        let (edits, label) = Self::band_edit(band, copy::STEP_BAND_REMOVED, chip.as_ref());
+        let items = &self.model.settings.start_side_items;
+        let (edits, label) = Self::band_edit(items, band, copy::STEP_BAND_REMOVED, chip.as_ref());
         SettingsOutcome::action(SettingsAction::Commit {
             label,
             edits,
@@ -363,7 +369,7 @@ mod tests {
         assert!(announce);
         assert_eq!(
             label.render(Catalog::english()),
-            "Removed Snip from the Quickbar"
+            "Removed Snip from the side panel"
         );
     }
 }

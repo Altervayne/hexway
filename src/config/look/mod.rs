@@ -11,6 +11,7 @@ mod preset;
 mod region_keys;
 mod setting_key;
 mod setting_key_place;
+mod side_items;
 mod start_button;
 mod start_keys;
 mod status_keys;
@@ -20,7 +21,7 @@ mod vocabulary;
 pub use look_keys::{AccentSetting, LookLayer};
 pub use setting_key::SettingKey;
 pub(in crate::config) use look_keys::{
-    KEY_FORM, KEY_THICKNESS, KEY_WIDTH, LayerSource, SECTION_COLORS, SECTION_LOOK, SECTION_START,
+    KEY_BAND, KEY_FORM, KEY_THICKNESS, KEY_WIDTH, LayerSource, SECTION_COLORS, SECTION_LOOK, SECTION_START,
 };
 pub(in crate::config) use look_readers::{read_colors_section, read_look_section, read_thickness};
 pub(in crate::config) use user_preset::{PRESET_PREFIX, read_user_presets};
@@ -32,6 +33,7 @@ pub use colors::{
 };
 pub use start_button::{StartButtonLook, StartButtonMode};
 pub use user_preset::{UserPreset, delete_preset, preset_entries, rename_preset, save_preset};
+pub use side_items::{ICON_ROW_CAP, PanelSide, SIDE_ITEMS_CAP, SideItem};
 pub use start_keys::BandEntry;
 pub(in crate::config) use start_keys::read_start_section;
 pub(in crate::config) use status_keys::{

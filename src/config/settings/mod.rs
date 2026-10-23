@@ -33,7 +33,7 @@ mod typed_edit;
 
 pub use edit::EditRefused;
 pub use effect::{SettingsEffect, effect_of};
-pub use typed_edit::{Edit, reset_operation};
+pub use typed_edit::{Edit, reset_operation, reset_operations};
 pub use history::{Amended, History, Step, StepDirection};
 pub use step_label::StepLabel;
 pub use history_plan::plan_step;

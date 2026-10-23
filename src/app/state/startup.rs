@@ -141,6 +141,8 @@ impl AppState {
         for index in 0..self.bars.len() {
             self.draw_bar_now(index);
         }
+        // Start's rows follow the main screen's work area as the bars leave it.
+        self.refresh_start_rows();
         self.host
             .handle()
             .start_interval_timer(CLOCK_TIMER, CLOCK_TICK)?;

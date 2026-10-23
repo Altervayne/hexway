@@ -30,14 +30,14 @@ mod tests {
 
     /// The tab's medium tile, its group, its label, an empty cell of its
     /// well, and the strip's band past the pills.
-    const IN_TAB_TILE: LogicalPoint = LogicalPoint { x: 60.0, y: 236.0 };
-    const IN_TAB_GROUP: LogicalPoint = LogicalPoint { x: 156.0, y: 236.0 };
-    const IN_TAB_LABEL: LogicalPoint = LogicalPoint { x: 300.0, y: 212.0 };
-    const WELL: LogicalPoint = LogicalPoint { x: 420.0, y: 260.0 };
-    const BAND: LogicalPoint = LogicalPoint { x: 500.0, y: 160.0 };
+    const IN_TAB_TILE: LogicalPoint = LogicalPoint { x: 60.0, y: 196.0 };
+    const IN_TAB_GROUP: LogicalPoint = LogicalPoint { x: 156.0, y: 196.0 };
+    const IN_TAB_LABEL: LogicalPoint = LogicalPoint { x: 300.0, y: 172.0 };
+    const WELL: LogicalPoint = LogicalPoint { x: 420.0, y: 220.0 };
+    const BAND: LogicalPoint = LogicalPoint { x: 500.0, y: 120.0 };
     /// The page's medium tile and its label.
-    const PAGE_TILE: LogicalPoint = LogicalPoint { x: 60.0, y: 380.0 };
-    const PAGE_LABEL: LogicalPoint = LogicalPoint { x: 204.0, y: 356.0 };
+    const PAGE_TILE: LogicalPoint = LogicalPoint { x: 60.0, y: 340.0 };
+    const PAGE_LABEL: LogicalPoint = LogicalPoint { x: 204.0, y: 316.0 };
 
     fn rect(left: f32, top: f32, right: f32, bottom: f32) -> LogicalRect {
         LogicalRect { left, top, right, bottom }
@@ -79,7 +79,7 @@ mod tests {
             let mut harness = Harness::new(LAYOUT, editing);
             let (target, veil) = hover(&mut harness, IN_TAB_TILE);
             assert_eq!(target, Some(Target::Inner(0, 0)));
-            assert_eq!(veil, Some(rect(16.0, 192.0, 104.0, 280.0)), "editing {editing}");
+            assert_eq!(veil, Some(rect(16.0, 152.0, 104.0, 240.0)), "editing {editing}");
             let well = harness.start.strip_of(0).expect("the strip is measured").well;
             let veil = harness.start.hover_veil().expect("a veil");
             assert!(veil.on_plate && veil.radius == 8.0);
@@ -87,7 +87,7 @@ mod tests {
             assert!(veil.bounds.top >= well.top && veil.bounds.bottom <= well.bottom);
             let (target, veil) = hover(&mut harness, IN_TAB_GROUP);
             assert_eq!(target, Some(Target::Inner(0, 1)));
-            assert_eq!(veil, Some(rect(112.0, 192.0, 200.0, 280.0)), "editing {editing}");
+            assert_eq!(veil, Some(rect(112.0, 152.0, 200.0, 240.0)), "editing {editing}");
         }
     }
 
@@ -97,7 +97,7 @@ mod tests {
             let mut harness = Harness::new(LAYOUT, editing);
             let (target, veil) = hover(&mut harness, PAGE_TILE);
             assert_eq!(target, Some(Target::Tile(1)));
-            assert_eq!(veil, Some(rect(16.0, 336.0, 104.0, 424.0)), "editing {editing}");
+            assert_eq!(veil, Some(rect(16.0, 296.0, 104.0, 384.0)), "editing {editing}");
             let hit = harness.start.hits.iter().find(|(_, hit)| *hit == Target::Tile(1)).map(|(bounds, _)| *bounds);
             assert_eq!(veil, hit, "the same rect the pointer answers on");
         }
@@ -137,13 +137,13 @@ mod tests {
     #[test]
     fn a_tile_in_a_tab_is_veiled_only_down_to_the_grid_foot() {
         let mut harness = Harness::new(LAYOUT, false);
-        // A short Start: the footer at 256, the grid's foot 16 above it, and
-        // the page's bleed 8 below the foot.
-        harness.start.size = LogicalSize { height: 300.0, ..START_SIZE };
+        // A short Start of two rows: the page bar at 200, the grid's foot 8
+        // above it, and the page's bleed down to the bar.
+        harness.start.size = LogicalSize { height: 248.0, ..START_SIZE };
         harness.start.measure_strips_by(&mut |text| text.chars().count() as f32 * 7.0);
         harness.start.hover = Some(Target::Inner(0, 0));
         let veil = harness.start.hover_veil().map(|veil| veil.bounds);
-        assert_eq!(veil, Some(rect(16.0, 192.0, 104.0, 248.0)));
+        assert_eq!(veil, Some(rect(16.0, 152.0, 104.0, 200.0)));
     }
 
     #[test]

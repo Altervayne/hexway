@@ -89,7 +89,7 @@ pub use paths::{default_config_path, default_settings_paths};
 pub use settings_reload::settings_changed_on_disk;
 pub use look::{
     AccentSeed, BandEntry, BarForm, BarStyle, BarWidth, CuratedAccent, Detail, Details, LookPreset,
-    LanguageSetting, MotionSetting, SettingKey, StartButtonLook, StartButtonMode,
+    LanguageSetting, MotionSetting, PanelSide, SettingKey, SideItem, StartButtonLook, StartButtonMode,
     HexColour, SurfaceFamilyToken, SurfaceSetting, UserPreset, delete_preset, preset_entries,
     rename_preset, save_preset, with_object_colour,
 };
@@ -114,7 +114,7 @@ pub use settings::{
     Amended, Applied, Committed, DiskChange, Edit, EditRefused, History, KeptContent, SaveFailed,
     SaveOutcome, SaveRefused, SaveSnapshot, SettingsPaths, SettingsSession, SettingsStore, Step,
     SettingsEffect, StepDirection, StepLabel, effect_of,
-    StoreOperation, StoreSource, keep_copy, plan_step, read_settings_bytes, reset_operation,
+    StoreOperation, StoreSource, keep_copy, plan_step, read_settings_bytes, reset_operation, reset_operations,
     save_snapshot,
 };
 pub use start::{
@@ -125,15 +125,15 @@ pub use start::{
 pub use start::{Anchor, Footprint, GridBounds, LayoutNotice, PAGE_GRID, PANEL_FOOTPRINTS, cell_at, first_free};
 pub use start::{AppIcon, AppIconTarget, StartPanel, StartTab, TAB_NAME_CAP, TabAddress, TabSpot, app_icon_for};
 pub use start::{
-    ArrangeRefusal, BandChange, CellPlacement, ChordConcern, CommandLine, CommandRecord, DefaultName, Direction,
+    ArrangeRefusal, CellPlacement, ChordConcern, CommandLine, CommandRecord, DefaultName, Direction, SideEntryChange,
     EditLabel, EditSaid, Frame, GRID_COLUMNS, GRID_ROWS, ItemName, FootprintBounds, GROUP_FOOTPRINTS,
-    PlacementRect, WHOLE, ZONES, ZonePlace, LABEL_FOOTPRINTS, LABEL_TEXT_CAP, LabelAlign, StartLabel,
-    HotkeyChord, HotkeyKey, HotkeySetting, IconMode, IconShape, IfOpen, ItemAddress, LayoutEdit,
-    OnFailure, PageAddress, RoutineRecord, RoutineStep, RunWindow, Runnable, ScreenChoice,
-    StartItem, StartLayout, StartPage, StartRecords, StartTile, StepRun, SystemIdSource,
+    PlacementRect, WHOLE, ZONES, ZonePlace, LABEL_FOOTPRINTS, LABEL_TEXT_CAP, LabelAlign, StartLabel, cut_to_rows,
+    HotkeyChord, HotkeyKey, HotkeySetting, IconMode, IconShape, IfOpen, ItemAddress, LayoutEdit, arrange_shown,
+    OnFailure, PageAddress, RoutineRecord, RoutineStep, RunWindow, Runnable, ScreenChoice, VisitHome, fit_layout,
+    StartItem, StartLayout, StartPage, StartRecords, StartTile, StepRun, SystemIdSource, first_icon_row, shown_grid,
     TerminalChoice, TileAppearance, TileIcon, TileSize, TileTarget, TitleRule, WindowMatcher, WindowPlace,
-    WindowState, add_path_to_quickbar, arrange, band_change, flow_cells, launcher_named, make_room, on_grid,
-    path_name, resolve_start_layout, untrusted_records, quoted_if_spaced, untrusted_tile,
+    WindowState, add_path_to_side, side_entry_change, SideRefusal, flow_cells, launcher_named, make_room,
+    path_name, resolve_start_layout, untrusted_records, quoted_if_spaced, untrusted_tile, with_first_icon_row,
 };
 pub use bundle::{BUNDLE_CAP, BundlePart, ChordHolder, ExportPlan, HeldChord, ImportContext};
 pub use bundle::{BundleSaveFailed, ImportMode, ImportPlan, ImportRefusal, LeftOut, PICTURE_CAP};

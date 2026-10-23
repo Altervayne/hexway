@@ -6,10 +6,12 @@
 //! under a still pointer. In edit mode a tile's middle half is the merge zone
 //! instead, so a tile never slides away from a pointer aiming at its centre;
 //! a merge dwell measures stillness: it starts again whenever the pointer
-//! moves more than 4 DIP. The page-flip zones sit in Start's side margins and
-//! up to 24 DIP beyond its edge, at grid height, never over a tile. Over a
-//! tab panel the strip and the well take the aim (`aim_tabs`). Off the grid
-//! the ghost hides and a release cancels.
+//! moves more than 4 DIP. The page-flip zones sit in the grid column's
+//! margins and up to 24 DIP beyond Start's edge on the column's side, at the
+//! height of the rows shown, never over a tile or the side panel. Over a
+//! tab panel the strip and the well take the aim (`aim_tabs`); outside it,
+//! the drop is kept clear of the panel, so one on its way in never pushes
+//! it away. Off the grid the ghost hides and a release cancels.
 
 // -- Std Imports --
 use std::time::{Duration, Instant};
@@ -19,10 +21,7 @@ use super::{
     DOT_DWELL, DragFrame, DragSession, DragSource, DragTarget, DropPlan, Dwell, DwellZone,
     EDGE_DWELL, EDGE_ZONE, FOLDER_DWELL, STILL_DISTANCE, Spot,
 };
-use crate::config::{
-    Anchor, CellPlacement, GRID_COLUMNS, GRID_ROWS, PAGE_GRID, StartItem, cell_at, make_room,
-    on_grid as inside,
-};
+use crate::config::{Anchor, CellPlacement, StartItem, cell_at, cut_to_rows, make_room};
 use crate::render::LogicalPoint;
 use crate::ui::start::flow::{PITCH, Placed};
 
@@ -58,11 +57,11 @@ impl DragSession {
     /// The cells of the other items on the grid, by page index, as the drop
     /// leaves them: a folder the lifted tile leaves keeps its place and size,
     /// as the edit keeps it.
-    fn other_cells(&self, frame: &DragFrame<'_>) -> Vec<(usize, CellPlacement)> {
+    pub(super) fn other_cells(&self, frame: &DragFrame<'_>) -> Vec<(usize, CellPlacement)> {
         self.others(frame)
             .into_iter()
-            .filter_map(|index| Some((index, *frame.cells.get(index)?)))
-            .filter(|(_, cell)| inside(*cell))
+            .filter_map(|index| Some((index, cut_to_rows(*frame.cells.get(index)?, frame.grid.rows))))
+            .filter(|(_, cell)| frame.grid.holds(*cell))
             .collect()
     }
 
@@ -79,7 +78,7 @@ impl DragSession {
             .filter(|_| self.lifted_on_page(frame));
         DropPlan {
             anchor,
-            cells: make_room(PAGE_GRID, &cells, dropped, vacated)
+            cells: make_room(frame.grid, &cells, dropped, vacated)
                 .map(|pushed| others.iter().map(|(index, _)| *index).zip(pushed).collect()),
             tab: None,
         }
@@ -105,8 +104,8 @@ impl DragSession {
         let left = self.pointer.x - self.grab.x - frame.body.left;
         let top = self.pointer.y - self.grab.y - frame.body.top;
         (
-            cell(left, GRID_COLUMNS.saturating_sub(columns)),
-            cell(top, GRID_ROWS.saturating_sub(rows)),
+            cell(left, frame.grid.columns.saturating_sub(columns)),
+            cell(top, frame.grid.rows.saturating_sub(rows)),
         )
     }
 
@@ -136,11 +135,10 @@ impl DragSession {
             y: point.y - body.top,
         };
         let width = body.width();
-        let height = GRID_ROWS as f32 * PITCH - (PITCH - crate::ui::start::flow::CELL);
-        let in_body = grid.y >= 0.0 && grid.y < height;
-        let outer = body.left + EDGE_ZONE;
+        let in_body = grid.y >= 0.0 && grid.y < frame.grid_height();
+        let (left_zone, right_zone) = frame.edge_zones();
         let last = frame.page + 1 >= frame.page_count;
-        if in_body && grid.x < 0.0 && grid.x >= -outer {
+        if left_zone.contains(point) {
             if frame.page > 0 {
                 self.set_dwell(DwellZone::LeftEdge, EDGE_DWELL, None, now);
             } else {
@@ -148,7 +146,7 @@ impl DragSession {
             }
             return self.replan(frame, None);
         }
-        if in_body && grid.x >= width && grid.x < width + outer {
+        if right_zone.contains(point) {
             if !last || !self.others(frame).is_empty() {
                 let zone = DwellZone::RightEdge { new_page: last };
                 self.set_dwell(zone, EDGE_DWELL, None, now);
@@ -176,7 +174,10 @@ impl DragSession {
             }
         }
         self.clear_dwell(false);
-        let anchor = self.anchor_under(frame);
+        let Some(anchor) = self.clear_of_panels(frame, self.anchor_under(frame), grid) else {
+            self.target = DragTarget::OffGrid;
+            return self.replan(frame, None);
+        };
         let same = self.plan.as_ref().is_some_and(|plan| plan.anchor == anchor && plan.tab.is_none());
         if same {
             return false;
@@ -267,14 +268,14 @@ impl DragSession {
         self.set_dwell(DwellZone::Merge(tile), FOLDER_DWELL, Some(point), now);
     }
 
-    /// Whether the pointer is beside Start: within 24 DIP of its left or right
-    /// edge, at grid height.
+    /// Whether the pointer is beside Start, on the grid column's side: within
+    /// 24 DIP of its edge there, at grid height.
     pub(super) fn is_beside(frame: &DragFrame<'_>, point: LogicalPoint) -> bool {
         let top = frame.body.top;
-        let height = GRID_ROWS as f32 * PITCH - (PITCH - crate::ui::start::flow::CELL);
-        let at_grid_height = point.y >= top && point.y < top + height;
-        let left = point.x < 0.0 && point.x >= -EDGE_ZONE;
-        let right = point.x >= frame.size.width && point.x < frame.size.width + EDGE_ZONE;
+        let at_grid_height = point.y >= top && point.y < top + frame.grid_height();
+        let left = frame.column.left <= 0.0 && point.x < 0.0 && point.x >= -EDGE_ZONE;
+        let width = frame.size.width;
+        let right = frame.column.right >= width && point.x >= width && point.x < width + EDGE_ZONE;
         at_grid_height && (left || right)
     }
 }

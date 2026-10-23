@@ -1,37 +1,41 @@
 //! The grid's foot, drawn on a real device off screen and through the
 //! pointer: on the last row a tab panel's well, its grip and its focus ring,
 //! and a tile's focus ring, draw whole inside the page's bleed and nothing
-//! of the page reaches the footer; the grip answers only where the page
-//! draws; the bleed stays off the footer in a short frame; an open folder's
-//! panel stays above the footer.
+//! of the page reaches the page bar; the grip answers only where the page
+//! draws; the bleed stays off the page bar at every row count; an open
+//! folder's panel stays above the page bar.
 
 #[cfg(test)]
 mod tests {
+    use crate::config::PanelSide;
     use crate::render::theme::Palette;
-    use crate::render::{LayerPainter, LogicalPoint, LogicalRect, LogicalSize, RenderDevice};
+    use crate::render::{LayerPainter, LogicalPoint, LogicalRect, RenderDevice};
     use crate::ui::start::drag::drag_harness::Harness;
     use crate::ui::start::geometry::{PAGE_BLEED, StartGeometry};
     use crate::ui::start::layers::{PAGE_KEYS, page_layer_bounds};
-    use crate::ui::start::{START_SIZE, StartPainter, Target};
+    use crate::ui::start::{START_SIZE, StartPainter, Target, start_size};
+
+    /// The side of the square the page draws into: the whole frame.
+    const SIDE: usize = 860;
 
     /// An 8 x 2 panel with one empty tab on the last two rows, and a medium
     /// tile beside it.
     const LAST_ROW: &str = "[page.p1]\norder = 1\n\
-        [container.c]\nparent = page.p1\norder = 1\ncol = 0\nrow = 6\nsize = 8x2\n\
+        [container.c]\nparent = page.p1\norder = 1\ncol = 0\nrow = 10\nsize = 8x2\n\
         [tab.one]\nparent = container.c\norder = 1\nname = One\n\
-        [tile.t]\nparent = page.p1\norder = 2\ncol = 10\nrow = 6\nsize = medium\ntarget = app:T!App\nlabel = T\n";
+        [tile.t]\nparent = page.p1\norder = 2\ncol = 10\nrow = 10\nsize = medium\ntarget = app:T!App\nlabel = T\n";
 
-    /// The page's pixels, 600 square at 96 DPI, premultiplied BGRA.
+    /// The page's pixels, the frame's square at 96 DPI, premultiplied BGRA.
     fn page_pixels(harness: &mut Harness) -> Vec<u8> {
         let device = RenderDevice::new().expect("a render device");
         let palette = Palette::CORRIDOR;
         let mut painter = StartPainter { start: &mut harness.start, palette: &palette };
-        let pixels = device.draw_pixels(600, 96, |context| painter.paint_layer(PAGE_KEYS[0], context));
+        let pixels = device.draw_pixels(SIDE as u32, 96, |context| painter.paint_layer(PAGE_KEYS[0], context));
         pixels.expect("drawn").bytes().to_vec()
     }
 
     fn pixel(pixels: &[u8], x: f32, y: f32) -> [u8; 4] {
-        let at = (y as usize * 600 + x as usize) * 4;
+        let at = (y as usize * SIDE + x as usize) * 4;
         [pixels[at], pixels[at + 1], pixels[at + 2], pixels[at + 3]]
     }
 
@@ -41,14 +45,14 @@ mod tests {
     }
 
     fn nothing_from(pixels: &[u8], row: usize) -> bool {
-        pixels[row * 600 * 4..].chunks(4).all(|pixel| pixel[3] == 0)
+        pixels[row * SIDE * 4..].chunks(4).all(|pixel| pixel[3] == 0)
     }
 
     #[test]
-    fn the_last_rows_well_grip_and_focus_rings_draw_whole_above_the_footer() {
-        let geometry = StartGeometry::of(START_SIZE);
-        let clip = page_layer_bounds(geometry.body, START_SIZE.width);
-        assert!(clip.bottom < geometry.footer.top, "the bleed stays off the footer");
+    fn the_last_rows_well_grip_and_focus_rings_draw_whole_above_the_page_bar() {
+        let geometry = StartGeometry::of(START_SIZE, PanelSide::Right);
+        let clip = page_layer_bounds(geometry.body, geometry.column);
+        assert!(clip.bottom <= geometry.bar.top, "the bleed stays off the page bar");
         let mut harness = Harness::new(LAST_ROW, true);
         let well = harness.start.strip_of(0).expect("the strip is measured").well;
         assert_eq!(well.bottom, geometry.body.bottom + 4.0);
@@ -89,7 +93,8 @@ mod tests {
     fn the_grip_answers_only_where_the_page_draws() {
         let harness = Harness::new(LAST_ROW, true);
         let well = harness.start.strip_of(0).expect("the strip is measured").well;
-        let clip = page_layer_bounds(StartGeometry::of(START_SIZE).body, START_SIZE.width);
+        let geometry = StartGeometry::of(START_SIZE, PanelSide::Right);
+        let clip = page_layer_bounds(geometry.body, geometry.column);
         let grip = harness.start.hits.iter().find(|(_, hit)| *hit == Target::Grip(0)).map(|(bounds, _)| *bounds);
         let grip = grip.expect("edit mode's grip answers");
         assert_eq!(grip.bottom, clip.bottom, "cut where the page stops drawing");
@@ -100,27 +105,29 @@ mod tests {
     }
 
     #[test]
-    fn the_bleed_never_reaches_the_footer_in_a_short_frame() {
-        for height in (220..=580).step_by(4) {
-            let geometry = StartGeometry::of(LogicalSize { height: height as f32, ..START_SIZE });
-            let bleed = geometry.body.bottom + PAGE_BLEED;
-            assert!(bleed <= geometry.footer.top - 8.0, "{height}: bleed {bleed}, footer {}", geometry.footer.top);
+    fn the_bleed_never_reaches_the_page_bar_at_any_row_count() {
+        for rows in 1..=12 {
+            for side in [PanelSide::Left, PanelSide::Right] {
+                let geometry = StartGeometry::of(start_size(rows), side);
+                let bleed = geometry.body.bottom + PAGE_BLEED;
+                assert!(bleed <= geometry.bar.top, "{rows}: bleed {bleed}, page bar {}", geometry.bar.top);
+            }
         }
     }
 
     #[test]
-    fn an_open_folders_panel_stays_above_the_footer() {
-        // A folder on the fourth row: its panel would fit under it only by
-        // touching the footer.
+    fn an_open_folders_panel_stays_above_the_page_bar() {
+        // A folder on the eighth row: its panel would fit under it only by
+        // touching the page bar.
         let text = "[page.p1]\norder = 1\n\
-            [folder.f]\nparent = page.p1\norder = 1\ncol = 0\nrow = 3\nsize = medium\nname = Box\n\
+            [folder.f]\nparent = page.p1\norder = 1\ncol = 0\nrow = 7\nsize = medium\nname = Box\n\
             [tile.a]\nparent = folder.f\norder = 1\nsize = medium\ntarget = app:A!App\nlabel = A\n\
             [tile.b]\nparent = folder.f\norder = 2\nsize = medium\ntarget = app:B!App\nlabel = B\n";
         let mut harness = Harness::new(text, false);
         harness.start.open_folder(0);
-        let footer = StartGeometry::of(START_SIZE).footer;
+        let bar = StartGeometry::of(START_SIZE, PanelSide::Right).bar;
         let panel: LogicalRect = harness.start.folder_panel_rect().expect("the panel shows");
-        assert!(panel.bottom <= footer.top - 8.0, "{panel:?}");
+        assert!(panel.bottom <= bar.top - 8.0, "{panel:?}");
         let tile = harness.start.item_places()[0].1;
         assert!(panel.bottom <= tile.top, "it opens above the folder");
     }

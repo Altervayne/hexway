@@ -1,6 +1,6 @@
-//! The account's name field, the footer line it leaves, its place in the Tab
-//! order, Letters from the alias alone, the power menu's Sleep and
-//! Hibernate, the Quickbar's Lock under its policy, and words that never
+//! The account's name field, the page bar line it leaves, its place in the
+//! Tab order, Letters from the alias alone, the power menu's Sleep and
+//! Hibernate, the side panel's Lock under its policy, and words that never
 //! carry a name.
 
 use super::account_field::account_name_change;
@@ -9,7 +9,7 @@ use super::{AccountView, OffReason, PowerRows, SessionRows};
 use crate::config::{EditLabel, EditSaid};
 use crate::locale::Catalog;
 use crate::ui::copy::{edit_label, edit_said};
-use crate::ui::start::commands::{BandItem, BandSlot};
+use crate::ui::start::commands::{SideSlot, SideTarget};
 use crate::ui::start::start_tests::press;
 use crate::ui::start::{Start, StartAction, StartKey, StartKeyEvent, StartRun, Target};
 use crate::ui::widget::QuickAction;
@@ -66,23 +66,22 @@ fn the_field_holds_the_alias_selected_and_stops_at_sixty_four_characters() {
 }
 
 #[test]
-fn the_footer_line_ends_on_tab_or_enter_and_the_focus_never_goes_to_undo() {
+fn the_page_bar_line_leaves_the_account_alone_and_the_focus_never_goes_to_undo() {
     let mut start = with_account(AccountView::default());
     start.focus = Some(Target::Account);
     start.announce("Name changed.".to_owned(), Instant::now());
-    start.on_key(press(StartKey::Tab, false));
-    assert!(start.arrange.footer.is_none());
-    assert_eq!(start.focus, Some(Target::Account));
-    start.announce("Name changed.".to_owned(), Instant::now());
+    for _ in 0..8 {
+        start.on_key(press(StartKey::Tab, false));
+        assert_ne!(start.focus, Some(Target::FooterChip), "Ctrl+Z reaches Undo, Tab never does");
+    }
+    assert!(start.arrange.footer.is_some(), "the line under the grid stays its five seconds");
+    start.focus = Some(Target::Account);
     enter(&mut start);
-    assert!(start.arrange.footer.is_none());
-    assert!(start.arrange.menu.is_none(), "the Enter only ended the line");
-    start.open_account_menu(false);
-    assert!(start.arrange.footer.is_none());
+    assert!(start.arrange.menu.as_ref().is_some_and(|menu| menu.is_account()), "Enter opens the menu at once");
 }
 
 #[test]
-fn tab_reaches_the_account_after_the_chips_and_tiles() {
+fn tab_reaches_the_account_after_the_tiles_then_gear_and_power() {
     let mut start = with_account(AccountView::default());
     start.focus = None;
     let mut seen = Vec::new();
@@ -139,7 +138,7 @@ fn sleep_runs_at_once_restart_asks_and_hibernate_shows_only_where_offered() {
 }
 
 #[test]
-fn the_quickbar_lock_turned_off_is_dimmed_and_inert() {
+fn the_side_panels_lock_turned_off_is_dimmed_inert_and_says_why() {
     let mut start = with_account(AccountView {
         sessions: SessionRows {
             lock: Some(OffReason::TurnedOff),
@@ -147,17 +146,15 @@ fn the_quickbar_lock_turned_off_is_dimmed_and_inert() {
         },
         ..AccountView::default()
     });
-    start.runs.commands.band = vec![BandSlot {
-        entry: 0,
-        item: BandItem::Action {
-            label: "Lock".to_owned(),
-            action: QuickAction::Lock,
-        },
-    }];
-    assert!(start.chip_off(0));
-    assert_eq!(start.activate_chip(0).action, StartAction::None);
-    start.focus = Some(Target::Chip(0));
-    assert_eq!(start.tip_shown(Instant::now()), Some(Target::Chip(0)), "its reason on keyboard focus");
+    start.runs.commands.side = vec![SideSlot::Action(SideTarget::Action {
+        label: "Lock".to_owned(),
+        action: QuickAction::Lock,
+    })];
+    assert!(start.action_off(QuickAction::Lock));
+    assert_eq!(start.activate_side(Target::SideItem(0)).action, StartAction::None);
+    assert!(start.arrange.footer.is_some(), "a click says why");
+    start.focus = Some(Target::SideItem(0));
+    assert_eq!(start.tip_shown(Instant::now()), Some(Target::SideItem(0)), "its reason on keyboard focus");
 }
 
 #[test]

@@ -12,7 +12,6 @@ use crate::render::LogicalRect;
 use crate::ui::start::Start;
 use crate::ui::start::drag::{DragSource, Spot};
 use crate::ui::start::flow::Placed;
-use crate::ui::start::geometry::StartGeometry;
 use crate::ui::start::preview::PreviewSlot;
 use crate::ui::start::tiles::{placements, plate_of};
 
@@ -95,7 +94,7 @@ impl Start {
     /// Where the items of `page` rest, the page's and those of the tab each
     /// panel shows, by their records.
     pub(in crate::ui::start) fn resting_places<'a>(&self, page: &'a StartPage) -> Vec<(&'a str, LogicalRect)> {
-        let body = StartGeometry::of(self.size).body;
+        let body = self.geometry().body;
         let mut places = Vec::new();
         for (item, placed) in page.items.iter().zip(placements(page)) {
             let place = placed.bounds(body.left, body.top);

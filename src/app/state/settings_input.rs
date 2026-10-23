@@ -13,7 +13,7 @@ use super::settings_window::offered_undo;
 use super::start_lifecycle::StartSource;
 use crate::app::input_words::start_pointer_event;
 use crate::app::uninstall::installed_program;
-use crate::config::{BackupPin, SettingKey, StoreOperation, UNINSTALL_ARGUMENT, reset_operation};
+use crate::config::{BackupPin, SettingKey, StoreOperation, UNINSTALL_ARGUMENT, reset_operations};
 use crate::platform::{LaunchRequest, MouseEvent, SystemCommand, WindowHandle};
 use crate::ui::copy::Phrase;
 use crate::ui::settings_copy as copy;
@@ -67,7 +67,7 @@ impl AppState {
                 coalesce,
                 announce,
             } => {
-                let operations = edits.iter().map(|edit| edit.operation()).collect();
+                let operations = edits.iter().flat_map(crate::config::Edit::operations).collect();
                 let serial = self.commit_settings_change(label.clone(), operations, coalesce, None);
                 if let Some(serial) = offered_undo(serial, announce) {
                     let line = Phrase::new(copy::STEP_DONE).with_phrase("step", label);
@@ -75,10 +75,10 @@ impl AppState {
                 }
             }
             SettingsAction::Reset { label, key } => {
-                self.commit_settings_change(label, vec![reset_operation(key)], None, None);
+                self.commit_settings_change(label, reset_operations(key), None, None);
             }
             SettingsAction::ResetPage(page) => {
-                let operations = page.keys().into_iter().map(reset_operation).collect();
+                let operations = page.keys().into_iter().flat_map(reset_operations).collect();
                 let label = Phrase::new(copy::STEP_RESET_PAGE).with_copy("page", page.name());
                 self.commit_settings_change(label, operations, None, None);
             }
@@ -92,7 +92,7 @@ impl AppState {
                 let operations = SettingKey::ALL
                     .into_iter()
                     .filter(|key| !key.kept_by_reset_all())
-                    .map(reset_operation)
+                    .flat_map(reset_operations)
                     .chain(bars)
                     .collect();
                 self.bring_taskbar_back(crate::app::takeover::WayBack::ResetAll);

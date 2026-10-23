@@ -1,5 +1,5 @@
 //! The settings window's setup actions carried out: an app, file or folder
-//! put on the Quickbar, an editor's change, a step placed on a screen, a
+//! put in the side panel, an editor's change, a step placed on a screen, a
 //! test run, and a path picked for an editor's field.
 
 // -- Crate Imports --
@@ -17,7 +17,7 @@ impl AppState {
         }
         match action {
             SettingsAction::AddPathToBand(kind) => {
-                self.pick_path_for(PathUse::Quickbar { from_start: false }, kind);
+                self.pick_path_for(PathUse::IconRow, kind);
             }
             SettingsAction::Record {
                 edit,

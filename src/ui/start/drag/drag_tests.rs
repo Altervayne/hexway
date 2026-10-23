@@ -10,7 +10,7 @@
 #[cfg(test)]
 mod tests {
     use super::super::drag_harness::{Counter, Harness, centre, item_under, page_of, point};
-    use crate::config::LayoutEdit;
+    use crate::config::{LayoutEdit, PanelSide};
     use crate::render::LogicalRect;
     use crate::ui::start::geometry::StartGeometry;
     use crate::ui::start::{START_SIZE, StartAction, StartModifiers, StartPointerEvent, Target};
@@ -119,7 +119,8 @@ mod tests {
 
     #[test]
     fn the_page_flip_zones_never_sit_over_a_tile() {
-        let body = StartGeometry::of(START_SIZE).body;
+        let geometry = StartGeometry::of(START_SIZE, PanelSide::Right);
+        let body = geometry.body;
         let zones = [
             LogicalRect {
                 left: -24.0,
@@ -130,7 +131,7 @@ mod tests {
             LogicalRect {
                 left: body.right,
                 top: body.top,
-                right: START_SIZE.width + 24.0,
+                right: geometry.column.right,
                 bottom: body.bottom,
             },
         ];
@@ -155,8 +156,8 @@ mod tests {
             harness.start.page, 1,
             "the right zone flipped to a new page"
         );
-        harness.glide(point(592.0, 300.0), point(560.0, 590.0), 6);
-        harness.release(point(560.0, 590.0));
+        harness.glide(point(592.0, 300.0), point(560.0, 700.0), 6);
+        harness.release(point(560.0, 700.0));
         assert!(harness.edits.is_empty(), "off the grid cancels");
         assert_eq!(harness.start.page, 0, "the tile and the view go home");
         assert_eq!(

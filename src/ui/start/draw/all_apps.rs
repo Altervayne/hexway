@@ -1,4 +1,4 @@
-//! All apps, drawn into the base frame in place of the band and the page:
+//! All apps, drawn into the grid column in place of the page:
 //! only the lines in view, each letter's header with its corridor hairline,
 //! each app's row with its icon, its name, a "New" chip until its first
 //! launch and a pin when it is on Start. The selected row takes the results'

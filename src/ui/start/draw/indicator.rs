@@ -1,4 +1,4 @@
-//! The page indicator in the footer's centre: tabs when any page has a name,
+//! The page indicator in the page bar's centre: tabs when any page has a name,
 //! otherwise dots (premium) or hexagon markers with "01 / 03" (console). It
 //! marks position, not feedback, so it is never orange. One page shows none.
 

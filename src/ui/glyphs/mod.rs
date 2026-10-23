@@ -23,6 +23,7 @@ mod logo;
 mod logo_fill_tests;
 mod logo_rows;
 pub(super) mod network_glyphs;
+pub(super) mod place_glyphs;
 pub(super) mod shell_glyphs;
 mod own_logo;
 #[cfg(test)]

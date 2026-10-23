@@ -36,9 +36,12 @@ mod panel_edits;
 mod panel_tests;
 mod places;
 #[cfg(test)]
+mod screen_fit_tests;
+#[cfg(test)]
 mod session_tests;
 mod tree;
 mod tree_build;
+mod tree_pages;
 mod tree_panels;
 mod words;
 
@@ -78,13 +81,31 @@ pub struct Arrangement {
 }
 
 /// Build the step for `edit` against `records` and the `config.ini`
-/// launchers. New ids come from `source`, avoiding every record's and every
-/// id in `held_ids`. What the step says names an app tile with no label of
-/// its own by `app_name`, the installed app's name for a parsing name.
+/// launchers, as Start shows them on the whole stored grid. New ids come
+/// from `source`, avoiding every record's and every id in `held_ids`. What
+/// the step says names an app tile with no label of its own by `app_name`,
+/// the installed app's name for a parsing name.
+#[cfg(test)]
 pub fn arrange(
     records: &StartRecords,
     launchers: &[LauncherEntry],
     edit: &LayoutEdit,
+    source: &mut dyn IdSource,
+    held_ids: &[String],
+    app_name: &dyn Fn(&str) -> Option<String>,
+) -> Result<Arrangement, ArrangeRefusal> {
+    arrange_shown(records, launchers, edit, super::GRID_ROWS, source, held_ids, app_name)
+}
+
+/// `arrange`, as a screen showing `rows` rows shows the layout: an edit
+/// names what it touches where that screen shows it, places within those
+/// rows, and writes an item shown away from home only when it moves it. An
+/// edit to whole pages runs on them as they are stored.
+pub fn arrange_shown(
+    records: &StartRecords,
+    launchers: &[LauncherEntry],
+    edit: &LayoutEdit,
+    rows: u32,
     source: &mut dyn IdSource,
     held_ids: &[String],
     app_name: &dyn Fn(&str) -> Option<String>,
@@ -114,6 +135,15 @@ pub fn arrange(
         return Ok(arrangement);
     }
     let mut before = tree::build_tree(records, launchers);
+    // A deleted or moved page takes its own children wherever they show, and
+    // a page holding only items shown away from home is not empty.
+    let pages_as_stored = matches!(
+        edit,
+        LayoutEdit::DeletePage { .. } | LayoutEdit::MovePage { .. } | LayoutEdit::DropEmptyPages { .. }
+    );
+    if rows < super::GRID_ROWS && !pages_as_stored {
+        tree::fit_tree(&mut before, rows);
+    }
     places::name_apps(&mut before, app_name);
     let mut after = before.clone();
     let applied = edits::apply(&mut after, edit)?;

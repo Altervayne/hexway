@@ -11,7 +11,7 @@ use crate::render::{
 };
 use crate::ui::copy::console_upper;
 use crate::ui::glyphs::glyph_edit;
-use crate::ui::start::geometry::{CHIP_TOP, HEADER_HEIGHT, HEADER_TOP, SIDE_INSET, StartGeometry};
+use crate::ui::start::geometry::{HEADER_HEIGHT, HEADER_TOP, SIDE_INSET, StartGeometry};
 use crate::ui::start::start_copy::{
     ALL_APPS, APP_COUNT, PAGE_CONSOLE, PAGE_CONSOLE_NAMED, PAGE_NUMBER, PINNED,
 };
@@ -36,21 +36,16 @@ pub(super) struct HeaderButton {
 }
 
 impl Start {
-    /// The header row's top: All apps shows no band, so its header takes the
-    /// band's place.
+    /// The header row's top, the same on the tiles and in All apps.
     pub(in crate::ui::start) fn header_top(&self) -> f32 {
-        if self.arrange.all_apps.is_some() {
-            CHIP_TOP
-        } else {
-            HEADER_TOP
-        }
+        HEADER_TOP
     }
 
     pub(super) fn header_row(&self, geometry: StartGeometry) -> LogicalRect {
         LogicalRect {
-            left: SIDE_INSET,
+            left: geometry.column.left + SIDE_INSET,
             top: self.header_top(),
-            right: geometry.panel.right - SIDE_INSET,
+            right: geometry.column.right - SIDE_INSET,
             bottom: self.header_top() + HEADER_HEIGHT,
         }
     }

@@ -5,7 +5,6 @@
 use std::time::Instant;
 
 // -- Crate Imports --
-use super::panel_shape::fill_panel_part;
 use crate::render::theme::Palette;
 use crate::render::{
     Error as RenderError, Fill, LogicalRect, RenderContext, Shape, ShapeAxis, TextAlignment,
@@ -153,32 +152,16 @@ impl Start {
         )
     }
 
-    /// The key hints and the count.
+    /// The key hints and the count, in the page bar's band, with no fill.
     pub(super) fn draw_results_footer(
         &self,
         context: &mut RenderContext<'_>,
         palette: &Palette,
         geometry: StartGeometry,
     ) -> Result<(), RenderError> {
-        let footer = geometry.footer;
-        fill_panel_part(
-            context,
-            self.style,
-            self.flush_edge,
-            geometry.panel,
-            footer,
-            palette.surface_base,
-        )?;
-        let pixel = context.dpi_scale().device_pixel();
-        context.fill_rect(
-            LogicalRect {
-                bottom: footer.top + pixel,
-                ..footer
-            },
-            palette.stroke_subtle,
-        )?;
+        let footer = geometry.bar;
         let middle = (footer.top + footer.bottom) / 2.0;
-        let mut left = SIDE_INSET;
+        let mut left = footer.left + SIDE_INSET;
         for (key, meaning) in [
             (KEY_UP_DOWN, KEY_SELECT),
             (KEY_ENTER, KEY_OPEN),
@@ -219,7 +202,7 @@ impl Start {
         // The count starts after the hints, so a longer language never puts
         // the two together.
         let bounds = LogicalRect {
-            left: left.max(footer.right / 2.0),
+            left: left.max((footer.left + footer.right) / 2.0),
             top: footer.top,
             right: footer.right - SIDE_INSET,
             bottom: footer.bottom,

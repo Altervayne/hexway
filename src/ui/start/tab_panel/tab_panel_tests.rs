@@ -49,11 +49,11 @@ mod tests {
 
     /// The middle of a medium at `cell` of the shown tab, and of the page.
     fn in_tab(cell: (u32, u32)) -> LogicalPoint {
-        point(16.0 + cell.0 as f32 * 48.0 + 44.0, 192.0 + cell.1 as f32 * 48.0 + 44.0)
+        point(16.0 + cell.0 as f32 * 48.0 + 44.0, 152.0 + cell.1 as f32 * 48.0 + 44.0)
     }
 
     fn on_page(cell: (u32, u32)) -> LogicalPoint {
-        point(16.0 + cell.0 as f32 * 48.0 + 44.0, 144.0 + cell.1 as f32 * 48.0 + 44.0)
+        point(16.0 + cell.0 as f32 * 48.0 + 44.0, 104.0 + cell.1 as f32 * 48.0 + 44.0)
     }
 
     fn panel(layout: &StartLayout) -> &StartPanel {
@@ -104,6 +104,27 @@ mod tests {
         assert_eq!(reopened.start.shown_tab(0), Some(1), "the kept tab shows on the next open");
         reopened.start.set_open_tabs(vec![("c".to_owned(), "gone".to_owned())]);
         assert_eq!(reopened.start.shown_tab(0), Some(0), "a tab that is gone shows the first");
+    }
+
+    #[test]
+    fn a_tile_dragged_up_into_the_second_of_two_stacked_panels_lands_in_its_tab() {
+        let text = "[page.p1]\norder = 1\n\
+            [container.a]\nparent = page.p1\norder = 1\ncol = 0\nrow = 0\nsize = 12x3\n\
+            [tab.a1]\nparent = container.a\norder = 1\nname = Work\n\
+            [container.b]\nparent = page.p1\norder = 2\ncol = 0\nrow = 3\nsize = 9x3\n\
+            [tab.b1]\nparent = container.b\norder = 1\nname = Play\n\
+            [tile.t]\nparent = page.p1\norder = 3\ncol = 0\nrow = 6\nsize = medium\ntarget = app:T!App\nlabel = T\n";
+        let mut harness = Harness::new(text, true);
+        let panels_before = resolve_start_layout(harness.store.start(), &[]).pages[0].cells.clone();
+        harness.lift_to(point(60.0, 436.0), point(252.0, 340.0));
+        harness.release(point(252.0, 340.0));
+        assert!(
+            matches!(harness.edits.last(), Some(LayoutEdit::PlaceInTab { cell: Some((4, 0)), .. })),
+            "{:?}",
+            harness.edits
+        );
+        let layout = resolve_start_layout(harness.store.start(), &[]);
+        assert_eq!(layout.pages[0].cells[..2], panels_before[..2], "neither panel was pushed");
     }
 
     #[test]
@@ -205,9 +226,9 @@ mod tests {
             .map(|(rect, _)| point((rect.left + rect.right) / 2.0, (rect.top + rect.bottom) / 2.0))
             .expect("the grip answers in edit mode");
         harness.press(grip, false);
-        harness.glide(grip, point(202.0, 282.0), 12);
+        harness.glide(grip, point(202.0, 242.0), 12);
         assert_eq!(harness.start.resize_blocked_by().as_deref(), Some("Proton"), "the small tile at 5, 2 holds it");
-        harness.release(point(202.0, 282.0));
+        harness.release(point(202.0, 242.0));
         let layout = resolve_start_layout(harness.store.start(), &[]);
         assert_eq!(panel(&layout).size.cells(), (12, 4), "the panel keeps its size");
     }

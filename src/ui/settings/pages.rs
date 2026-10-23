@@ -150,6 +150,27 @@ impl Page {
 mod tests {
     use super::Page;
     use crate::config::SettingKey::{self, *};
+    use crate::config::{SideItem, StoreOperation, reset_operations, store_from_text};
+
+    /// A row's Reset, Start's page Reset and Reset all each take the side
+    /// panel's list and the old band with it, so the default panel shows
+    /// and the band never comes back through the read.
+    #[test]
+    fn every_reset_of_the_side_panel_takes_the_band_too() {
+        let store = store_from_text("[start]\nband = builtin:lock\nside_items = divider, builtin:snip\n");
+        let paths: [(&str, Vec<SettingKey>); 3] = [
+            ("the row", vec![StartSideItems]),
+            ("the page", Page::Start.keys()),
+            ("all", SettingKey::ALL.into_iter().filter(|key| !key.kept_by_reset_all()).collect()),
+        ];
+        for (path, keys) in paths {
+            let operations: Vec<StoreOperation> = keys.into_iter().flat_map(reset_operations).collect();
+            let after = store.with_operations(&operations).expect("applies").0;
+            assert!(after.line_texts().iter().all(|line| !line.starts_with("band") && !line.starts_with("side_items")), "{path}");
+            let items = after.look().start_side_items.clone().unwrap_or_else(SideItem::default_items);
+            assert_eq!(items, SideItem::default_items(), "{path}: the default panel");
+        }
+    }
 
     /// Each page's reset, pinned: a row that moves shows here in review.
     #[test]
@@ -170,7 +191,7 @@ mod tests {
                     SampleInterval,
                 ],
             ),
-            (Page::Start, &[StartLockLayout, StartBand, StartTerminal, StartHotkey]),
+            (Page::Start, &[StartLockLayout, StartSideItems, StartTerminal, StartHotkey]),
             (Page::Hives, &[HiveDefaultMode, HiveOutlines, HiveMemberTabs, HivePutBackHotkey]),
             (
                 Page::Calendar,

@@ -1,10 +1,10 @@
 //! Context menus: a tile's, a tile in a folder's, a tab's, a tab panel's and
 //! its "More tabs", the grid's, an app's (an All apps row or an app in the
-//! results), and the toolbar's "...". A menu opens at the pointer (or on the
-//! item, from the keyboard), kept inside Start; its rows run at once, except
-//! a destructive one, which expands into the inline confirm and runs only
-//! once that arms. The rows are each item's own (`tile_menus`, `app_menus`,
-//! `panel_menus`).
+//! results), a side panel item's and its "+N", and the toolbar's "...". A
+//! menu opens at the pointer (or on the item, from the keyboard), kept
+//! inside Start; its rows run at once, except a destructive one, which
+//! expands into the inline confirm and runs only once that arms. The rows
+//! are each item's own (`tile_menus`, `app_menus`, `panel_menus`).
 
 // -- Crate Imports --
 use super::super::confirm::{Confirm, ConfirmAction, ConfirmPlace};
@@ -132,7 +132,8 @@ pub(in crate::ui::start) struct ContextMenu {
 }
 
 impl ContextMenu {
-    /// Whether it is the account's menu, which opens upward above the footer.
+    /// Whether it is the account's menu, which opens down from the side
+    /// panel's head.
     pub(in crate::ui::start) fn is_account(&self) -> bool {
         self.account.is_some()
     }
@@ -192,9 +193,8 @@ impl Start {
             },
             Some(Target::Row(index)) => self.result_rows(index),
             Some(Target::More) => self.more_rows(),
-            Some(Target::ChipMore) => self.band_more_rows(),
-            Some(Target::Chip(index)) => self.chip_rows(index),
-            Some(Target::ChipAdd) => self.band_add_rows(),
+            Some(Target::SideMore) => self.side_more_rows(),
+            Some(side @ (Target::SideItem(_) | Target::SideIcon(..))) => self.side_item_rows(side),
             Some(Target::AddTile) => self.add_tile_rows(),
             Some(Target::Grid) | None if !self.in_results() && self.arrange.all_apps.is_none() => {
                 self.grid_rows(anchor)

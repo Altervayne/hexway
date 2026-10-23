@@ -44,7 +44,7 @@ impl Start {
             for (index, line) in lines.iter().enumerate() {
                 let confirming = matches!(&self.confirm, Some(confirm) if confirm.place == ConfirmPlace::Row(index));
                 let height = if confirming { CONFIRM_ROW_HEIGHT } else { line.height() };
-                let bounds = LogicalRect { left: 0.0, top, right: geometry.panel.right, bottom: top + height };
+                let bounds = LogicalRect { left: geometry.column.left, top, right: geometry.column.right, bottom: top + height };
                 top += height;
                 if bounds.bottom <= viewport.top || bounds.top >= viewport.bottom {
                     continue;
@@ -53,7 +53,7 @@ impl Start {
                 match line {
                     ResultLine::Header(label) => self.draw_section_header(context, palette, self.text(*label), bounds)?,
                     ResultLine::Answer(answer) => {
-                        let card = LogicalRect { left: ROW_INSET, right: bounds.right - ROW_INSET, bottom: bounds.top + 72.0, ..bounds };
+                        let card = LogicalRect { left: bounds.left + ROW_INSET, right: bounds.right - ROW_INSET, bottom: bounds.top + 72.0, ..bounds };
                         let shape = self.plate_shape(card, 8.0);
                         context.fill_shape(&shape, Fill::Solid(palette.surface_control))?;
                         if selected {
@@ -117,7 +117,7 @@ impl Start {
         label: &str,
         bounds: LogicalRect,
     ) -> Result<(), RenderError> {
-        let mut left = SIDE_INSET;
+        let mut left = bounds.left + SIDE_INSET;
         let middle = (bounds.top + bounds.bottom) / 2.0;
         if self.style == BarStyle::Console {
             let bullet = Shape::Hexagon {

@@ -1,10 +1,11 @@
 //! Deleting a routine or a quick command, and turning a command into a
 //! routine. A deletion takes along what points at it: a routine's steps of
-//! any health, the tiles that run it, its Quickbar entry, a hive's rebuild. A
-//! command a routine still runs is not deleted. "Make it a routine" writes a
-//! routine of one step holding the command's own keys, "Ask first" among
-//! them, its name, icon and import mark on the routine, points the
-//! command's tiles and Quickbar entry at it, and removes the command.
+//! any health, the tiles that run it, its side panel items, a hive's
+//! rebuild. A command a routine still runs is not deleted. "Make it a
+//! routine" writes a routine of one step holding the command's own keys,
+//! "Ask first" among them, its name, icon and import mark on the routine,
+//! points the command's tiles and side panel items at it, and removes the
+//! command.
 
 // -- Crate Imports --
 use super::entries::EditorRecords;
@@ -13,6 +14,7 @@ use super::record_helpers::{find, insert, remove, remove_key, routine_of};
 use crate::config::look::BandEntry;
 use crate::config::settings::{Edit, SettingsStore, StoreOperation};
 use crate::config::start::icon::ICON_KEYS;
+use crate::config::start::side_items_without;
 use crate::config::start::record_id::IdDrawer;
 use crate::config::start::target::TileTarget;
 
@@ -100,8 +102,8 @@ pub(super) fn removal_operations(
     }
 }
 
-/// The tiles running `target` removed, or pointed at `into`, and the
-/// Quickbar written without it, or with `into` in its place.
+/// The tiles running `target` removed, or pointed at `into`, and the side
+/// panel written without it, or with `into` in its place, in every row.
 fn away_from(
     store: &SettingsStore,
     target: &TileTarget,
@@ -122,18 +124,10 @@ fn away_from(
             None => remove(&section),
         });
     }
-    if let Some(band) = &store.look().start_band {
-        let entry = band_entry(target);
-        if band.contains(&entry) {
-            let written: Vec<BandEntry> = band
-                .iter()
-                .filter_map(|held| match into {
-                    _ if *held != entry => Some(held.clone()),
-                    Some(into) => Some(band_entry(into)),
-                    None => None,
-                })
-                .collect();
-            operations.push(Edit::Band(written).operation());
+    if let Some(items) = &store.look().start_side_items {
+        let into = into.map(band_entry);
+        if let Some(written) = side_items_without(items, &band_entry(target), into.as_ref()) {
+            operations.extend(Edit::SideItems(written).operations());
         }
     }
     operations

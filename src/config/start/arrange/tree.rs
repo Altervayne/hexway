@@ -12,13 +12,14 @@ use super::super::appearance::TileAppearance;
 use super::super::default_name::DefaultName;
 use super::super::flow::CellPlacement;
 use super::super::footprint::Footprint;
-use super::super::grid::Anchor;
+use super::super::grid::{Anchor, GridBounds};
 use super::super::label::LabelAlign;
 use super::super::size::TileSize;
 use super::super::target::TileTarget;
 
 pub(super) use super::holders::{Holder, holders};
 pub(super) use super::tree_build::build_tree;
+pub(super) use super::tree_pages::fit_tree;
 
 // #########
 // # Nodes #
@@ -223,6 +224,12 @@ pub(super) struct Tree {
     pub(super) pages: Vec<PageNode>,
     /// The next number for a node with no record.
     pub(super) next_fresh: u32,
+    /// A page's grid as the screen shows it: what an edit places within.
+    pub(super) page_bounds: GridBounds,
+    /// The items the screen shows away from home, which keep it until an
+    /// edit moves them (`fit_tree`), each with its cell at home as the stored
+    /// grid resolves it.
+    pub(super) fitted: Vec<(NodeId, CellPlacement)>,
 }
 
 impl Tree {

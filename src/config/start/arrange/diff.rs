@@ -30,15 +30,34 @@ pub(super) fn diff(
     };
     let mut operations = Vec::new();
     let mut kept: Vec<String> = Vec::new();
+    // The pages whose cells this edit writes, which a visitor from them
+    // writes its own cell at home with: a page shows before its visitors.
+    let mut naming_cells: Vec<String> = Vec::new();
     let old_pages: Vec<&NodeId> = before.pages.iter().map(|page| &page.id).collect();
     let new_pages: Vec<&NodeId> = after.pages.iter().map(|page| &page.id).collect();
     let pages_touched = old_pages != new_pages;
 
     for (page_index, page) in after.pages.iter().enumerate() {
-        let section = ids.section(&page.id, "page");
+        let old_children = before
+            .pages
+            .iter()
+            .find(|old| old.id == page.id)
+            .map(|old| old.children.as_slice());
+        let visiting: Vec<bool> = page
+            .children
+            .iter()
+            .map(|child| left_visiting(before, old_children, child))
+            .collect();
+        // A page shown only for items away from home is never written.
+        let only_visitors = page.stored.is_none() && !visiting.is_empty() && visiting.iter().all(|visiting| *visiting);
+        let section = match only_visitors {
+            true => String::new(),
+            false => ids.section(&page.id, "page"),
+        };
         kept.push(section.clone());
         let order = page_index as u32 + 1;
         match &page.stored {
+            None if only_visitors => {}
             None => {
                 let mut lines = vec![format!("[{section}]"), format!("order = {order}")];
                 if let Some(name) = &page.name {
@@ -59,18 +78,17 @@ pub(super) fn diff(
                 );
             }
         }
-        let old_children = before
-            .pages
-            .iter()
-            .find(|old| old.id == page.id)
-            .map(|old| old.children.as_slice());
         let grid = Grid {
             section: &section,
             children: &page.children,
             old_children,
             bounds: PAGE_GRID,
+            visiting: &visiting,
+            naming_cells: &naming_cells,
         };
-        grid_operations(before, grid, ids, &mut kept, &mut operations);
+        if grid_operations(before, grid, ids, &mut kept, &mut operations) {
+            naming_cells.push(section);
+        }
     }
 
     for section in records_of(before) {
@@ -82,22 +100,39 @@ pub(super) fn diff(
 }
 
 /// One grid of the edited tree: its parent's section, its children now and
-/// before the edit (none for a grid the edit made), and its size.
+/// before the edit (none for a grid the edit made), its size, which children
+/// show there away from a home the edit left them (none in a tab), and the
+/// pages this edit writes cells on so far.
 pub(super) struct Grid<'a> {
     pub(super) section: &'a str,
     pub(super) children: &'a [Node],
     pub(super) old_children: Option<&'a [Node]>,
     pub(super) bounds: GridBounds,
+    pub(super) visiting: &'a [bool],
+    pub(super) naming_cells: &'a [String],
 }
 
-/// The operations for a page's or a tab's children.
+/// Whether `child`, now on the page whose children were `old_children`, is
+/// an item the screen shows away from home that the edit left where it was:
+/// its record keeps its home.
+fn left_visiting(before: &Tree, old_children: Option<&[Node]>, child: &Node) -> bool {
+    child.stored().is_some()
+        && before.fitted.iter().any(|(id, _)| id == child.id())
+        && old_children.is_some_and(|old| {
+            old.iter()
+                .any(|node| node.id() == child.id() && node.cell() == child.cell())
+        })
+}
+
+/// The operations for a page's or a tab's children; whether its children's
+/// cells are written.
 pub(super) fn grid_operations(
     before: &Tree,
     grid: Grid<'_>,
     ids: &mut Sections<'_, '_>,
     kept: &mut Vec<String>,
     operations: &mut Vec<StoreOperation>,
-) {
+) -> bool {
     let old_ids = grid
         .old_children
         .map(|children| children.iter().map(Node::id).collect::<Vec<_>>());
@@ -108,30 +143,46 @@ pub(super) fn grid_operations(
         .children
         .iter()
         .any(|child| old_cells(child.id()).is_none_or(|cell| cell != child.cell()));
+    let visiting = |index: usize| grid.visiting.get(index).copied().unwrap_or(false);
     // A child whose record names another parent showed here only because
-    // its own grid had no room: writing it here writes the whole grid.
-    let received = grid.children.iter().any(|child| {
-        child
-            .stored()
-            .is_some_and(|stored| !stored.parent.eq_ignore_ascii_case(grid.section))
+    // its own grid had no room: writing it here writes the whole grid. A
+    // child shown here away from home keeps its own.
+    let received = grid.children.iter().enumerate().any(|(index, child)| {
+        !visiting(index)
+            && child
+                .stored()
+                .is_some_and(|stored| !stored.parent.eq_ignore_ascii_case(grid.section))
     });
     let grid_touched = touched || cells_touched || received;
     // Cells are written only on a grid the edit touched or that already
     // names them, so a grid that flows keeps flowing.
     let writes_cells = grid_touched
-        || grid
-            .children
-            .iter()
-            .any(|child| child.stored().is_some_and(|stored| stored.cell.is_some()));
+        || grid.children.iter().enumerate().any(|(index, child)| {
+            !visiting(index) && child.stored().is_some_and(|stored| stored.cell.is_some())
+        });
     let orders = child_orders(grid.children, grid_touched);
-    for (child, order) in grid.children.iter().zip(orders) {
-        let place = Place {
-            parent: grid.section,
-            order,
-            touched: grid_touched,
-            cell: child
-                .cell()
-                .filter(|cell| writes_cells && grid.bounds.holds(*cell)),
+    for (index, (child, order)) in grid.children.iter().zip(orders).enumerate() {
+        let place = match child.stored().filter(|_| visiting(index)) {
+            // Written as stored: its home, its order, its cell there; once
+            // its home names cells, the cell it holds there too.
+            Some(stored) => {
+                let named = grid.naming_cells.iter().any(|home| home.eq_ignore_ascii_case(&stored.parent));
+                let home = before.fitted.iter().find(|(id, _)| id == child.id()).map(|(_, cell)| *cell);
+                Place {
+                    parent: &stored.parent,
+                    order: stored.order,
+                    touched: named,
+                    cell: home.filter(|_| named),
+                }
+            }
+            None => Place {
+                parent: grid.section,
+                order,
+                touched: grid_touched,
+                cell: child
+                    .cell()
+                    .filter(|cell| writes_cells && grid.bounds.holds(*cell)),
+            },
         };
         match child {
             Node::Tile(tile) => tile_operations(tile, place, ids, kept, operations),
@@ -140,6 +191,7 @@ pub(super) fn grid_operations(
             Node::Panel(panel) => panel_operations(before, panel, place, ids, kept, operations),
         }
     }
+    writes_cells
 }
 
 /// Every node of a tree on a grid: each page's children, then each of their

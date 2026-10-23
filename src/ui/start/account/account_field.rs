@@ -1,4 +1,5 @@
-//! The name field in the footer, Start's rename field in the name's place. It
+//! The name field in the side panel's head, Start's rename field in the
+//! name's place. It
 //! opens holding the alias, all selected, or empty with its placeholder,
 //! never holding the Windows name, so a shared screen shows nothing of it.
 //! A paste keeps its first line, and typing stops at 64 characters. It writes only
@@ -12,30 +13,30 @@ use crate::config::{ALIAS_CAP, LABEL_TEXT_CAP, TAB_NAME_CAP, normalize_alias};
 use crate::render::LogicalRect;
 use crate::ui::controls::{first_line, pasted_line};
 use crate::ui::start::edit::{NameField, NameSubject};
-use crate::ui::start::geometry::StartGeometry;
 use crate::ui::start::{Start, StartAction, StartOutcome, Target};
 
-/// Where the field sits: over the name, its text 4 DIP right of the name's.
-const FIELD_LEFT: f32 = 48.0;
-const FIELD_WIDTH: f32 = 200.0;
-const FIELD_TOP: f32 = 8.0;
+/// Where the field sits in the side panel's head: over the name, its text
+/// 4 DIP right of the name's, centred on the head.
+const FIELD_LEFT: f32 = 52.0;
+const FIELD_RIGHT: f32 = 236.0;
+const FIELD_TOP: f32 = 14.0;
 const FIELD_HEIGHT: f32 = 28.0;
 
 impl Start {
-    /// Turn the footer's name into the field.
+    /// Turn the head's name into the field.
     pub(in crate::ui::start) fn begin_account_name(&mut self, by_keyboard: bool) {
         self.account.tip = None;
         self.begin_rename(NameSubject::Account { by_keyboard });
     }
 
-    /// The field's place in the footer.
+    /// The field's place in the side panel's head.
     pub(in crate::ui::start) fn account_field_rect(&self) -> LogicalRect {
-        let footer = StartGeometry::of(self.size).footer;
+        let left = self.geometry().side.left;
         LogicalRect {
-            left: FIELD_LEFT,
-            top: footer.top + FIELD_TOP,
-            right: FIELD_LEFT + FIELD_WIDTH,
-            bottom: footer.top + FIELD_TOP + FIELD_HEIGHT,
+            left: left + FIELD_LEFT,
+            top: FIELD_TOP,
+            right: left + FIELD_RIGHT,
+            bottom: FIELD_TOP + FIELD_HEIGHT,
         }
     }
 

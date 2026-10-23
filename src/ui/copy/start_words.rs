@@ -10,7 +10,6 @@ use crate::config::{DefaultName, EditLabel, EditSaid, Footprint, ItemName, TileS
 use crate::locale::{Catalog, PluralKey, TemplateKey, TextKey};
 
 const SEED_FILES: TextKey = TextKey::new("name.seed_files");
-const SEED_SETTINGS: TextKey = TextKey::new("name.seed_settings");
 const UNNAMED_ROUTINE: TextKey = TextKey::new("name.unnamed_routine");
 const UNNAMED_FOLDER: TextKey = TextKey::new("name.unnamed_folder");
 const UNAVAILABLE: TextKey = TextKey::new("name.unavailable");
@@ -38,8 +37,8 @@ const REMOVE_EMPTY_PAGES: TextKey = TextKey::new("start.edit.remove_empty_pages"
 const DELETE_PAGE: TemplateKey<1> = TemplateKey::new("start.edit.delete_page", ["page"]);
 const FOLDER_FROM_TILES: PluralKey<0> = PluralKey::new("start.edit.folder_from_tiles", []);
 const RESET: TextKey = TextKey::new("start.edit.reset");
-const ADD_CHIP: TemplateKey<1> = TemplateKey::new("start.edit.add_chip", ["name"]);
-const REMOVE_CHIP: TemplateKey<1> = TemplateKey::new("start.edit.remove_chip", ["name"]);
+const ADD_TO_SIDE: TemplateKey<1> = TemplateKey::new("start.edit.add_to_side", ["name"]);
+const REMOVE_FROM_SIDE: TemplateKey<1> = TemplateKey::new("start.edit.remove_from_side", ["name"]);
 const CHANGE_NAME_SHOWN: TextKey = TextKey::new("start.edit.change_name_shown");
 const CHANGE_PICTURE_SHOWN: TextKey = TextKey::new("start.edit.change_picture_shown");
 
@@ -69,8 +68,8 @@ const REMOVE_LABEL: TemplateKey<1> = TemplateKey::new("start.edit.remove_label",
 const REMOVE_DIVIDER: TextKey = TextKey::new("start.edit.remove_divider");
 const REMOVED_LABEL: TemplateKey<1> = TemplateKey::new("start.said.removed_label", ["name"]);
 const REMOVED_DIVIDER: TextKey = TextKey::new("start.said.removed_divider");
-const ADDED_CHIP: TemplateKey<1> = TemplateKey::new("start.said.added_chip", ["name"]);
-const REMOVED_CHIP: TemplateKey<1> = TemplateKey::new("start.said.removed_chip", ["name"]);
+const ADDED_TO_SIDE: TemplateKey<1> = TemplateKey::new("start.said.added_to_side", ["name"]);
+const REMOVED_FROM_SIDE: TemplateKey<1> = TemplateKey::new("start.said.removed_from_side", ["name"]);
 const NAME_CHANGED: TextKey = TextKey::new("start.said.name_changed");
 const PICTURE_CHANGED: TextKey = TextKey::new("start.said.picture_changed");
 const BACK_TO_NAME: TextKey = TextKey::new("start.said.back_to_name");
@@ -92,7 +91,6 @@ pub fn default_name(name: &DefaultName, catalog: &Catalog) -> String {
     let key = match name {
         DefaultName::Builtin(token) => builtin_name(token).unwrap_or(UNAVAILABLE),
         DefaultName::SeedFiles => SEED_FILES,
-        DefaultName::SeedSettings => SEED_SETTINGS,
         DefaultName::UnnamedRoutine => UNNAMED_ROUTINE,
         DefaultName::UnnamedFolder => UNNAMED_FOLDER,
         DefaultName::Unavailable => UNAVAILABLE,
@@ -188,8 +186,8 @@ pub fn edit_label(label: &EditLabel, catalog: &Catalog) -> String {
         EditLabel::RemoveLabel(item) => catalog.fill(REMOVE_LABEL, [&name(item)]),
         EditLabel::RemoveDivider => catalog.text(REMOVE_DIVIDER).to_owned(),
         EditLabel::Reset => catalog.text(RESET).to_owned(),
-        EditLabel::AddChip(chip) => catalog.fill(ADD_CHIP, [&name(chip)]),
-        EditLabel::RemoveChip(chip) => catalog.fill(REMOVE_CHIP, [&name(chip)]),
+        EditLabel::AddToSide(item) => catalog.fill(ADD_TO_SIDE, [&name(item)]),
+        EditLabel::RemoveFromSide(item) => catalog.fill(REMOVE_FROM_SIDE, [&name(item)]),
         EditLabel::ChangeNameShown => catalog.text(CHANGE_NAME_SHOWN).to_owned(),
         EditLabel::ChangePictureShown => catalog.text(CHANGE_PICTURE_SHOWN).to_owned(),
         EditLabel::AddPanel
@@ -235,8 +233,8 @@ fn edit_sentence(said: &EditSaid, catalog: &Catalog) -> String {
         EditSaid::Ungrouped { name: item, count, page } => {
             catalog.count(UNGROUPED, *count, [&name(item), &page.to_string()])
         }
-        EditSaid::AddedChip(chip) => catalog.fill(ADDED_CHIP, [&name(chip)]),
-        EditSaid::RemovedChip(chip) => catalog.fill(REMOVED_CHIP, [&name(chip)]),
+        EditSaid::AddedToSide(item) => catalog.fill(ADDED_TO_SIDE, [&name(item)]),
+        EditSaid::RemovedFromSide(item) => catalog.fill(REMOVED_FROM_SIDE, [&name(item)]),
         EditSaid::NameChanged => catalog.text(NAME_CHANGED).to_owned(),
         EditSaid::PictureChanged => catalog.text(PICTURE_CHANGED).to_owned(),
         EditSaid::BackToWindowsName => catalog.text(BACK_TO_NAME).to_owned(),

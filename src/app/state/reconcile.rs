@@ -165,7 +165,6 @@ impl AppState {
             .into_iter()
             .map(|(bar_instance, _, _)| bar_instance)
             .collect();
-
         for (index, was_touched) in touched.into_iter().enumerate() {
             if was_touched {
                 self.draw_bar_now(index);
@@ -186,6 +185,7 @@ impl AppState {
         // New bars, and new window list settings, need their lists.
         self.refresh_window_lists();
         self.after_bars_changed();
+        self.refresh_start_rows();
         self.follow_notice_bars();
         self.offer_new_screen_notice();
         if recolours {

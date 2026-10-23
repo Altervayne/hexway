@@ -13,7 +13,7 @@ use std::time::Instant;
 use super::AppState;
 use crate::config::{
     ArrangeRefusal, BackupPin, Edit, EditLabel, EditSaid, LayoutEdit, SettingsEffect, Step,
-    StepDirection, StoreOperation, arrange, effect_of, plan_step, resolve_start_layout,
+    StepDirection, StoreOperation, arrange_shown, effect_of, plan_step, resolve_start_layout,
 };
 use crate::locale::{PluralKey, TemplateKey, TextKey};
 use crate::ui::{Landing, layout_notice_words};
@@ -36,10 +36,11 @@ impl AppState {
     pub(super) fn commit_layout_edit(&mut self, edit: LayoutEdit) {
         let held = self.held_ids();
         let apps = &self.apps;
-        let arranged = arrange(
+        let arranged = arrange_shown(
             self.settings.session.store().start(),
             &self.settings.effective.launcher.entries,
             &edit,
+            self.start.start.shown_rows(),
             &mut self.record_ids,
             &held,
             &|parsing_name| apps.app_name(parsing_name),
@@ -73,13 +74,8 @@ impl AppState {
             to_name_tab: arrangement.to_name_tab,
             ..Landing::default()
         };
-        self.commit_start_step(
-            arrangement.operations,
-            arrangement.pin,
-            arrangement.label,
-            &arrangement.announcement,
-            landing,
-        );
+        let (operations, pin, label) = (arrangement.operations, arrangement.pin, arrangement.label);
+        self.commit_start_step(operations, pin, label, &arrangement.announcement, landing);
     }
 
     /// Commit `operations` as one step of Start's history named `label`,
@@ -203,8 +199,8 @@ impl AppState {
         }
     }
 
-    /// Hand Start the layout the records make now, its commands and
-    /// Quickbar as the settings hold them, and where to land.
+    /// Hand Start the layout the records make now, its commands and side
+    /// panel as the settings hold them, and where to land.
     pub(super) fn refresh_start_layout(&mut self, landing: Landing) {
         let layout = resolve_start_layout(
             self.settings.session.store().start(),

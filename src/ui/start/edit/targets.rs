@@ -1,7 +1,7 @@
 //! What a click on an arranging control does: the header's pencil and its
 //! All apps button, All apps' own controls and rows, a tile's remove button,
 //! edit mode's toolbar, the open folder's tiles, name and dimmed page, a
-//! context menu's rows, the footer line's Undo, and the empty page's buttons;
+//! context menu's rows, the page bar line's chip, and the empty page's buttons;
 //! and Ctrl+click picking a tile.
 
 // -- Std Imports --
@@ -9,7 +9,7 @@ use std::time::Instant;
 
 // -- Crate Imports --
 use super::super::{Start, StartAction, StartOutcome, StartRun, Target};
-use super::NameSubject;
+use super::{FooterLine, NameSubject};
 use crate::config::{LayoutEdit, StartItem};
 use crate::render::LogicalPoint;
 
@@ -57,18 +57,11 @@ impl Start {
                 self.arrange.footer = None;
                 StartOutcome::action(StartAction::Undo)
             }
-            Target::FooterChip => {
-                let redo = self
-                    .arrange
-                    .footer
-                    .take()
-                    .is_some_and(|line| line.offers_redo);
-                StartOutcome::action(if redo {
-                    StartAction::Redo
-                } else {
-                    StartAction::Undo
-                })
-            }
+            Target::FooterChip => match self.arrange.footer.take() {
+                Some(FooterLine { shows_page: Some(page), .. }) => self.go_to_page(page),
+                Some(line) if line.offers_redo => StartOutcome::action(StartAction::Redo),
+                _ => StartOutcome::action(StartAction::Undo),
+            },
             Target::MakeGroup => {
                 let picked: Vec<_> = self
                     .arrange

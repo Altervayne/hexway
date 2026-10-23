@@ -1,4 +1,4 @@
-//! The ask before a run. What is offered (the band, the commands, a routine's
+//! The ask before a run. What is offered (the side panel, the commands, a routine's
 //! run on its tile) comes from the application; when what is about to run
 //! needs asking (it is not trusted on this machine, cannot be undone, or asks
 //! every time) the application sends the ask and Start shows it as a dialog
@@ -33,9 +33,6 @@ pub(super) struct RunState {
     /// The routine running, or the last one that stopped on a failure.
     pub(super) progress: Option<RoutineProgress>,
     pub(super) ask: Option<AskDialog>,
-    /// How many chips the band showed at the last frame; the rest sit behind
-    /// its "+N" chip.
-    pub(super) band_shown: Option<usize>,
 }
 
 /// One row of the step list: its text, whether it is red, the step it

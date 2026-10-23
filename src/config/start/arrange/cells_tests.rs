@@ -153,7 +153,7 @@ mod tests {
     #[test]
     fn a_drop_on_a_tile_pushes_it_and_a_page_with_no_room_refuses() {
         let mut text = String::from("[page.p1]\norder = 1\n");
-        for index in 0..24 {
+        for index in 0..36 {
             text.push_str(&tile(&format!("t{index}"), "p1", index + 1, ""));
         }
         let start = store(&text, &mut Vec::new());

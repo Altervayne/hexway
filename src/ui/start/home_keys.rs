@@ -1,8 +1,9 @@
-//! Home's keyboard: the arrows move between tiles by their places and cross
-//! page edges, Home and End reach the first and last tile, PageUp and PageDown
-//! flip pages, and Tab walks every control in reading order: the chips, the
-//! tiles (a tab panel's strip and its shown tab's items among them), the
-//! account, the page dots, the gear and power. An open folder
+//! Home's keyboard: the arrows move between tiles by their places, cross
+//! page edges and the seam to the side panel (`side_keys`), Home and End
+//! reach the first and last tile, PageUp and PageDown flip pages, and Tab
+//! walks every control in reading order: the tiles (a tab panel's strip and
+//! its shown tab's items among them), the page bar, then the side panel's
+//! account, items, Gear and Power. An open folder
 //! takes the arrows and Enter for its own tiles; All apps moves its selection.
 //! The editing keys (`edit::edit_keys`) come first. Only a tile that is drawn
 //! takes focus: one placed below the grid's last row is not on screen, so
@@ -12,7 +13,6 @@
 use std::time::Instant;
 
 // -- Crate Imports --
-use super::geometry::StartGeometry;
 use super::tiles::{is_shown, placements};
 use super::{Start, StartAction, StartKey, StartModifiers, StartOutcome, StartRun, Target};
 use crate::config::StartItem;
@@ -22,7 +22,7 @@ impl Start {
         if self.arrange.all_apps.is_some() {
             return self.all_apps_key(key);
         }
-        if let Some(outcome) = self.account_key(key).or_else(|| self.edit_key(key, modifiers)) {
+        if let Some(outcome) = self.edit_key(key, modifiers) {
             return outcome;
         }
         if self.arrange.folder.is_some() {
@@ -114,7 +114,7 @@ impl Start {
         let Some(page) = self.layout.pages.get(self.page) else {
             return Vec::new();
         };
-        let body = StartGeometry::of(self.size).body;
+        let body = self.geometry().body;
         let placed = placements(page);
         let editing = self.arrange.editing;
         let mut drawn: Vec<usize> = (0..placed.len())
@@ -171,6 +171,9 @@ impl Start {
     /// among them (`tab_panel::tab_keys`); past the left or right edge, to
     /// the next page.
     fn arrow(&mut self, key: StartKey) -> StartOutcome {
+        if let Some(outcome) = self.side_arrow(key).or_else(|| self.page_bar_arrow(key)) {
+            return outcome;
+        }
         let on_page = matches!(self.focus, Some(Target::Tile(_) | Target::Pill(..) | Target::Inner(..)));
         if !on_page {
             return match key {
@@ -181,10 +184,13 @@ impl Start {
         if let Some(outcome) = self.stop_arrow(key) {
             return outcome;
         }
-        match key {
-            StartKey::Right => self.flip_page(1),
-            StartKey::Left => self.flip_page(-1),
-            StartKey::Up => self.focus_tile(None),
+        // At the grid's edge, the arrow toward the side panel crosses to it.
+        let from = self.page_stops().into_iter().find(|stop| Some(stop.target) == self.focus);
+        match (key, from) {
+            (key, Some(from)) if key == self.toward_side() => self.cross_to_side(from.place),
+            (StartKey::Right, _) => self.flip_page(1),
+            (StartKey::Left, _) => self.flip_page(-1),
+            (StartKey::Up, _) => self.focus_tile(None),
             _ => StartOutcome::unchanged(),
         }
     }
@@ -214,18 +220,15 @@ impl Start {
         StartOutcome::redraw(true)
     }
 
-    /// Every focusable control, in reading order.
-    fn focus_order(&self) -> Vec<Target> {
-        let mut order: Vec<Target> = (0..self.band_shown()).map(Target::Chip).collect();
-        if self.band_shown() < self.band_chips().len() {
-            order.push(Target::ChipMore);
-        }
-        order.extend(self.page_stops().into_iter().map(|stop| stop.target));
-        order.push(Target::Account);
+    /// Every focusable control, in reading order, the same whichever side the
+    /// panel is on: the page's stops, the page bar (one stop, the current
+    /// page's), then the side panel top to bottom.
+    pub(super) fn focus_order(&self) -> Vec<Target> {
+        let mut order: Vec<Target> = self.page_stops().into_iter().map(|stop| stop.target).collect();
         if self.page_count() > 1 {
-            order.extend((0..self.page_count()).map(Target::PageDot));
+            order.push(Target::PageDot(self.page));
         }
-        order.extend([Target::Gear, Target::Power]);
+        order.extend(self.side_stops());
         order
     }
 
@@ -243,7 +246,7 @@ impl Start {
             }
         };
         self.focus = next.map(|index| order[index]);
-        self.focus_arrived(self.focus);
+        self.focus_arrived();
         self.motion.page_changed_in_place();
         StartOutcome::redraw(true)
     }

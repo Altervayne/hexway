@@ -18,7 +18,7 @@ use crate::render::{
     Error as RenderError, Fill, Glyph, LogicalRect, RenderContext, TextAlignment, TextStyle,
 };
 use crate::ui::glyphs::{draw_listed_glyph, glyph_edit, glyph_set};
-use crate::ui::start::{BandItem, PathKind, action_glyph};
+use crate::ui::start::{PathKind, SideTarget, action_glyph};
 
 /// The menu's rows that pick an app, file or folder, before the chips.
 const PATH_ROWS: [(PathKind, TextKey); 2] = [
@@ -144,9 +144,9 @@ impl SettingsView {
 /// The glyph a chip shows.
 pub(in crate::ui) fn chip_glyph(choice: &BandChoice) -> &'static Glyph {
     match &choice.item {
-        Some(BandItem::Action { action, .. }) => action_glyph(*action),
-        Some(BandItem::Command(TileTarget::Routine(_))) => &glyph_set::SEQUENCE,
-        Some(BandItem::Command(_)) => &glyph_set::BOLT,
+        Some(SideTarget::Action { action, .. }) => action_glyph(*action),
+        Some(SideTarget::Command(TileTarget::Routine(_))) => &glyph_set::SEQUENCE,
+        Some(SideTarget::Command(_)) => &glyph_set::BOLT,
         None => &glyph_edit::CLOSE,
     }
 }
@@ -164,7 +164,7 @@ impl SettingsView {
         let mut band = self.band_entries();
         band.push(choice.entry.clone());
         self.commit_edits(
-            Self::band_edit(band, copy::STEP_BAND_ADDED, Some(&choice)),
+            Self::band_edit(&self.model.settings.start_side_items, band, copy::STEP_BAND_ADDED, Some(&choice)),
             None,
         )
     }

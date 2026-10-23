@@ -1,6 +1,8 @@
-//! Start: one surface with two modes in one fixed frame. Home shows the tiles
-//! (the band of quick actions, the page header, the grid, the footer) or the
-//! list of every installed app; Results shows what the query finds. The first
+//! Start: one surface with two modes in one fixed frame, beside the side
+//! panel (the account, the person's actions, settings and power), which
+//! stays through both. Home shows the tiles (the page header, the grid, the
+//! page bar) or the list of every installed app; Results shows what the
+//! query finds. The first
 //! character swaps Home for Results in the same frame, and clearing the query
 //! shows Home exactly as it was left, since nothing typed touches Home's
 //! state. Home arranges too: edit mode, drags, folders and pages (`edit`,
@@ -11,14 +13,13 @@
 // Submodules.
 mod account;
 mod activation;
+mod add_menu;
 mod all_apps;
 mod app_faces;
 mod app_results;
 mod answers;
 mod apps;
 mod ask_layout;
-mod band;
-mod band_edit;
 mod catalog;
 mod commands;
 mod confirm;
@@ -50,6 +51,9 @@ mod pointer_drop;
 mod power_menu;
 mod preview;
 mod run_dialog;
+mod side_keys;
+mod side_panel;
+mod side_runs;
 mod start_copy;
 mod start_menu_copy;
 mod tab_panel;
@@ -64,7 +68,7 @@ mod window_results;
 use std::time::{Duration, Instant};
 
 // -- Crate Imports --
-use crate::config::{BarStyle, DockEdge, StartLayout};
+use crate::config::{BarStyle, DockEdge, PanelSide, StartLayout};
 use crate::locale::Catalog;
 use crate::render::{LogicalRect, LogicalSize, MotionScale};
 pub(in crate::ui) use catalog::action_glyph;
@@ -79,20 +83,17 @@ use target::Target;
 pub use account::{AccountView, AvatarPicture, OffReason, PowerRows, SessionRows};
 pub use answers::AnswerSources;
 pub use apps::{AppList, StartApp};
-pub use commands::{
-    AskAnswer, AskLine, BandItem, BandOffer, BandSlot, CommandContent, CommandKind, RunAsk,
-    StartCommand,
-};
+pub use commands::{AskAnswer, AskLine, CommandContent, CommandKind, RunAsk, SideSlot, SideTarget, StartCommand};
 pub use content::{StartActionEntry, StartContent, StartPlacement, StartSeam, StartWindow, TileStatus};
 pub use draw::{LIFT_MARGIN, StartPainter, draw_start_shadow};
 pub(in crate::ui) use draw::{PREMIUM_RADIUS, corner_strip, panel_shape};
 pub use drag_page::Rendition;
 pub use edit::{Landing, layout_notice_words};
 pub use events::{
-    AccountPickerEvent, Creation, PathKind, QuickbarChange, StartAction, StartButton, StartKey, StartKeyEvent,
+    AccountPickerEvent, Creation, PathKind, SideChange, StartAction, StartButton, StartKey, StartKeyEvent,
     StartModifiers, StartOutcome, StartPointerEvent, StartRun,
 };
-pub use geometry::START_SIZE;
+pub use geometry::{START_SIZE, rows_within, start_size};
 pub use app_faces::button_face;
 pub use icons::{IconOf, IconRequest, page_icon_requests};
 pub(crate) use icons::icon_key;
@@ -120,11 +121,15 @@ pub struct Start {
     actions: Vec<StartActionEntry>,
     apps: AppList,
     windows: Vec<StartWindow>,
-    /// The person in the footer, and what goes with it.
+    /// The person at the side panel's head, and what goes with it.
     account: account::AccountState,
     seam: Option<StartSeam>,
     flush_edge: Option<DockEdge>,
     size: LogicalSize,
+    /// The side the side panel runs down, and its action rows whose names
+    /// it trimmed at the last frame.
+    side: PanelSide,
+    side_trimmed: Vec<Target>,
     // Home.
     page: usize,
     focus: Option<Target>,
@@ -141,6 +146,7 @@ pub struct Start {
     windows_view: bool,
     // Pointer and transients.
     hover: Option<Target>,
+    pointer: Option<crate::render::LogicalPoint>,
     pressed: Option<Target>,
     /// When the press of the click under way began.
     press_began: Option<Instant>,
@@ -160,8 +166,8 @@ pub struct Start {
     closing: bool,
     last_wheel: Option<Instant>,
     motion: Motion,
-    /// The quick commands and routines, the band, a routine's run, and the
-    /// ask before a run.
+    /// The quick commands and routines, the side panel's items, a routine's
+    /// run, and the ask before a run.
     runs: run_dialog::RunState,
     /// The image picker, and the pictures picked lately.
     picker: picker::PickerState,
@@ -188,6 +194,8 @@ impl Start {
             seam: None,
             flush_edge: None,
             size: START_SIZE,
+            side: PanelSide::default(),
+            side_trimmed: Vec::new(),
             page: 0,
             focus: None,
             arrange: Arrange::default(),
@@ -198,6 +206,7 @@ impl Start {
             scroll: 0.0,
             windows_view: false,
             hover: None,
+            pointer: None,
             pressed: None,
             press_began: None,
             enter_down: false,
@@ -284,4 +293,8 @@ mod page_bleed_tests;
 #[cfg(test)]
 mod page_delete_tests;
 #[cfg(test)]
+mod side_keys_tests;
+#[cfg(test)]
 mod start_tests;
+#[cfg(test)]
+mod visiting_tests;

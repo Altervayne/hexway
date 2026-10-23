@@ -1,13 +1,15 @@
 //! Arranging Start: edit mode (a state, not an animation: nothing wiggles),
-//! the name field a rename types into, the footer line a structural change is
-//! announced in with its Undo, the "Saved" note, and the layout the
-//! application hands back after each edit. Every edit leaves Start as one
-//! `LayoutEdit`; the application commits it as one undoable step and hands
-//! the new layout back, and Start lands where the edit says (its page, the
-//! item it moved, a group or a label it made, its name field open on it).
+//! the name field a rename types into, the page bar's line a structural
+//! change is announced in with its Undo (`bar_line`), the "Saved" note, and
+//! the layout the application hands back after each edit. Every edit leaves
+//! Start as one `LayoutEdit`; the application commits it as one undoable
+//! step and hands the new layout back, and Start lands where the edit says
+//! (its page, the item it moved, a group or a label it made, its name field
+//! open on it).
 
 // Submodules.
 mod app_menus;
+mod bar_line;
 mod deadlines;
 mod edit_keys;
 mod group_menus;
@@ -32,11 +34,10 @@ use super::{Start, StartAction, StartOutcome, Target};
 use crate::config::{ItemAddress, LayoutEdit, PageAddress, StartItem, StartLayout, TabAddress};
 use crate::render::LogicalRect;
 
+pub(super) use bar_line::FooterLine;
 pub use layout_notice::layout_notice_words;
 pub(super) use menus::{ContextMenu, MenuAction, MenuRow};
 
-/// How long the footer line stays.
-const FOOTER_LINE: Duration = Duration::from_secs(5);
 /// How long "Saved" shows after a write lands.
 const SAVED_NOTE: Duration = Duration::from_secs(1);
 
@@ -61,17 +62,6 @@ pub(super) struct NameField {
     pub(super) subject: NameSubject,
     pub(super) text: TextEdit,
     pub(super) original: String,
-}
-
-/// A line in the footer, announcing a change, with its Undo, or with Redo
-/// when it announces an undo; or saying what nothing can undo, with neither.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct FooterLine {
-    pub(super) text: String,
-    pub(super) until: Instant,
-    pub(super) offers_redo: bool,
-    /// It offers a step of the history, Undo or Redo.
-    pub(super) offers_step: bool,
 }
 
 /// A tile flying home after a cancelled drag.
@@ -110,8 +100,10 @@ pub(super) struct Arrange {
     pub(super) layout_locked: bool,
     /// `config.ini` sets the lock, so the app cannot change it.
     pub(super) lock_set_in_config: bool,
-    /// What reading the layout last moved, as the footer last said it.
+    /// What reading the layout last moved, as the page bar last said it.
     pub(super) notice: crate::config::LayoutNotice,
+    /// The home of each item this screen shows away from it, page by page.
+    pub(super) homes: Vec<Vec<Option<crate::config::VisitHome>>>,
     /// The width each item had before its menu's Full width, by record.
     pub(super) before_full_width: Vec<(String, u32)>,
 }
@@ -213,17 +205,6 @@ impl Start {
             self.refilter();
         }
     }
-
-    /// Say `text` in the footer, with Undo, for five seconds.
-    pub fn announce(&mut self, text: String, now: Instant) {
-        self.arrange.footer = Some(FooterLine {
-            text,
-            until: now + FOOTER_LINE,
-            offers_redo: false,
-            offers_step: true,
-        });
-    }
-
 
     /// Whether there is a step to undo and one to redo.
     pub fn set_history(&mut self, can_undo: bool, can_redo: bool) -> bool {

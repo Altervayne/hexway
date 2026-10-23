@@ -741,42 +741,34 @@ mod tests {
     }
 
     #[test]
-    fn a_folder_made_from_seed_tiles_is_named_by_its_new_record() {
+    fn a_folder_made_from_the_seed_tile_and_a_stored_one_is_named_by_its_new_record() {
         let mut session = session("[look]\r\nform = docked\r\n");
         let mut ids = Counter(0);
-        let seed = |index| ItemAddress {
+        // Pinning beside the seed writes the seed's tile with it.
+        let pin = LayoutEdit::Pin {
+            target: TileTarget::App("Mail!App".to_owned()),
+            target_path: None,
+            label: "Mail".to_owned(),
             page: 0,
-            index,
-            tab: None,
-            folder_index: None,
-            record: None,
         };
-        let edit = LayoutEdit::MakeFolder {
-            target: seed(1),
-            dragged: seed(0),
+        let pinned = arrange(session.store().start(), &[], &pin, &mut ids, &[], &|_| None).expect("pinned");
+        session.commit_operations(&pinned.operations, None).unwrap();
+        let shown = layout(&session, &[]);
+        let at = |name: &str| {
+            let items = &shown.pages[0].items;
+            let index = items
+                .iter()
+                .position(|item| matches!(item, StartItem::Tile(tile) if tile.test_name() == name))
+                .unwrap_or_else(|| panic!("{name} shows"));
+            ItemAddress { page: 0, index, tab: None, folder_index: None, record: items[index].record().map(str::to_owned) }
         };
-        let arrangement = arrange(session.store().start(), &[], &edit, &mut ids, &[], &|_| {
-            None
-        })
-        .expect("the folder is made");
-        session
-            .commit_operations(&arrangement.operations, None)
-            .unwrap();
-        let rename = LayoutEdit::RenameItem {
-            item: arrangement.to_name.expect("a folder was made"),
-            name: "Box".to_owned(),
-        };
-        assert!(
-            arrange(
-                session.store().start(),
-                &[],
-                &rename,
-                &mut ids,
-                &[],
-                &|_| None
-            )
-            .is_ok()
-        );
+        let edit = LayoutEdit::MakeFolder { target: at("Mail"), dragged: at("Hexway settings") };
+        let arrangement = arrange(session.store().start(), &[], &edit, &mut ids, &[], &|_| None).expect("the folder is made");
+        session.commit_operations(&arrangement.operations, None).unwrap();
+        let made = arrangement.to_name.expect("a folder was made");
+        assert!(made.record.is_some(), "named by its new record");
+        let rename = LayoutEdit::RenameItem { item: made, name: "Box".to_owned() };
+        assert!(arrange(session.store().start(), &[], &rename, &mut ids, &[], &|_| None).is_ok());
     }
 
     #[test]

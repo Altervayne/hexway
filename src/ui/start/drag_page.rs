@@ -11,10 +11,9 @@ use std::time::Instant;
 use super::drag::{DragEffect, DragFrame, DragSource, DragTarget, FolderFrame, PanelFrame, Spot};
 use super::flow::PITCH;
 use super::folder_panel::FOLDER_BODY_TOP;
-use super::geometry::StartGeometry;
 use super::tiles::box_size;
 use super::{Start, Target};
-use crate::config::StartItem;
+use crate::config::{StartItem, shown_grid};
 use crate::render::LogicalRect;
 
 /// How far under the pointer a lifted tile at half size hangs.
@@ -141,7 +140,7 @@ impl Start {
 
     /// The page as the drag sees it now.
     pub(super) fn drag_frame(&self) -> DragFrame<'_> {
-        let body = StartGeometry::of(self.size).body;
+        let geometry = self.geometry();
         let folder = self.arrange.folder.and_then(|open| {
             let Some(StartItem::Folder { tiles, .. }) = self.open_folder_item() else {
                 return None;
@@ -167,7 +166,9 @@ impl Start {
         });
         DragFrame {
             size: self.size,
-            body,
+            column: geometry.column,
+            body: geometry.body,
+            grid: shown_grid(geometry.rows),
             items: self.current_items(),
             cells: self.current_cells(),
             page: self.page,

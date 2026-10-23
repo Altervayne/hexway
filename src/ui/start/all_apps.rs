@@ -6,7 +6,7 @@
 
 // -- Crate Imports --
 use super::apps::{StartApp, section_letter};
-use super::geometry::{HEADER_HEIGHT, StartGeometry};
+use super::geometry::HEADER_HEIGHT;
 use super::{Start, StartOutcome, Target};
 use crate::render::LogicalRect;
 
@@ -76,14 +76,14 @@ pub(super) fn visible_app_rows(start: &Start) -> Vec<&StartApp> {
 }
 
 impl Start {
-    /// The list's area: below the header row, which takes the band's place,
-    /// above the footer.
+    /// The list's area: the grid column, below the header row, above the
+    /// page bar.
     pub(super) fn all_apps_viewport(&self) -> LogicalRect {
-        let geometry = StartGeometry::of(self.size);
+        let geometry = self.geometry();
         LogicalRect {
             top: self.header_top() + HEADER_HEIGHT,
-            bottom: geometry.footer.top,
-            ..geometry.panel
+            bottom: geometry.bar.top,
+            ..geometry.column
         }
     }
 

@@ -77,11 +77,11 @@ mod tests {
         let mut harness = Harness::new(&panel_text("12x4", &["Proton"], 4), true);
         let handle = hit(&harness, Target::InnerHandle(0, 0));
         harness.press(handle, false);
-        harness.glide(handle, point(204.0, 284.0), 12);
+        harness.glide(handle, point(204.0, 244.0), 12);
         let drag = harness.start.arrange.drag.as_ref().expect("the handle lifted");
         assert_eq!(drag.size, TileSize::Wide);
         assert_eq!(drag.plan.as_ref().map(|plan| (plan.tab, plan.fits())), Some((Some((0, 0)), true)));
-        harness.release(point(204.0, 284.0));
+        harness.release(point(204.0, 244.0));
         assert!(matches!(harness.edits.last(), Some(LayoutEdit::Resize { item, .. }) if item.tab.is_some()));
         let layout = resolve_start_layout(harness.store.start(), &[]);
         let proton = &panel(&layout).tabs[0];
@@ -91,21 +91,21 @@ mod tests {
 
         let handle = hit(&harness, Target::InnerHandle(0, 0));
         harness.press(handle, false);
-        harness.glide(handle, point(204.0, 380.0), 12);
+        harness.glide(handle, point(204.0, 340.0), 12);
         let plan = harness.start.arrange.drag.as_ref().and_then(|drag| drag.plan.clone()).expect("a plan");
         assert!(!plan.fits(), "a large tile has no room in a tab three rows tall");
         let edits = harness.edits.len();
-        harness.release(point(204.0, 380.0));
+        harness.release(point(204.0, 340.0));
         assert_eq!(harness.edits.len(), edits, "refused: nothing changes");
     }
 
     #[test]
     fn the_items_a_drop_pushes_in_a_tab_slide_to_their_cells() {
         let mut harness = Harness::new(&panel_text("12x4", &["Proton"], 4), true);
-        harness.lift_to(point(60.0, 380.0), point(120.0, 236.0));
+        harness.lift_to(point(60.0, 340.0), point(120.0, 196.0));
         let sliding: Vec<_> = harness.start.motion.reflow.iter().filter(|tile| tile.item.inner.is_some()).collect();
         assert!(!sliding.is_empty(), "the pushed items slide on their own layers");
-        harness.release(point(120.0, 236.0));
+        harness.release(point(120.0, 196.0));
         assert!(matches!(harness.edits.last(), Some(LayoutEdit::PlaceInTab { .. })), "{:?}", harness.edits);
     }
 
@@ -113,7 +113,7 @@ mod tests {
     fn a_hold_on_a_pill_traces_its_ring_and_the_ring_stays_once_done() {
         let mut harness = Harness::new(&panel_text("12x4", &["Proton", "Communication"], 4), true);
         let pill = harness.start.strip_of(0).and_then(|strip| strip.pill(1)).expect("the pill");
-        harness.lift_to(point(60.0, 380.0), middle(pill));
+        harness.lift_to(point(60.0, 340.0), middle(pill));
         harness.rest(160);
         let trace = harness.start.trace().expect("the hold traces its ring");
         assert_eq!(trace.ring, pill_ring(pill));
@@ -121,7 +121,7 @@ mod tests {
         assert!(harness.start.trace().is_none(), "the trace has closed");
         assert!(harness.start.pill_hold_done(0, 1), "its ring stays while the pointer does");
         assert_eq!(harness.start.shown_tab(0), Some(1));
-        harness.move_to(point(60.0, 380.0));
+        harness.move_to(point(60.0, 340.0));
         assert!(!harness.start.pill_hold_done(0, 1), "leaving the pill lets it go");
     }
 
@@ -189,7 +189,7 @@ mod tests {
     fn an_item_of_a_full_tab_dropped_on_its_own_pill_is_not_refused() {
         let mut harness = Harness::new(&panel_text("4x3", &["Proton"], 3), true);
         let pill = harness.start.strip_of(0).and_then(|strip| strip.pill(0)).expect("the pill");
-        harness.lift_to(point(60.0, 236.0), middle(pill));
+        harness.lift_to(point(60.0, 196.0), middle(pill));
         harness.release(middle(pill));
         let no_room = Catalog::english().text(TextKey::new("start.refusal.no_room"));
         let said = harness.start.arrange.footer.as_ref().map(|line| line.text.as_str());

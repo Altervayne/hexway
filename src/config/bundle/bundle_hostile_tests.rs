@@ -226,7 +226,7 @@ fn a_whole_picture_comes_along_and_anything_else_stays_behind() {
 }
 
 #[test]
-fn replacing_start_keeps_the_locked_tiles_and_maps_the_quickbar() {
+fn replacing_start_keeps_the_locked_tiles_and_maps_the_side_panel() {
     let store = store_from_text(
         "[start]\nband = builtin:lock\n[page.p]\norder = 1\n[tile.mine]\nparent = page.p\norder = 1\ntarget = app:Mail\n\
          [tile.locked]\nparent = page.p\norder = 2\ntarget = config:launcher.Terminal\n\
@@ -249,12 +249,12 @@ fn replacing_start_keeps_the_locked_tiles_and_maps_the_quickbar() {
     let removes = (plan.removes.pages, plan.removes.tiles, plan.removes.handed_over);
     assert_eq!(removes, (1, 2, 1), "the locked tile stays out of the count");
     let seed = import_with(&store_from_text(""), &text, &[], ImportMode::ReplacePages);
-    assert_eq!((seed.removes.pages, seed.removes.tiles), (1, 3), "the first tiles go too");
-    let band = after
-        .setting_text(crate::config::SettingKey::StartBand)
-        .expect("a band");
-    assert!(band.starts_with("builtin:search, routine."), "{band}");
-    assert!(!band.contains("gone"), "{band}");
+    assert_eq!((seed.removes.pages, seed.removes.tiles), (1, 1), "the first tile goes too");
+    let side = after
+        .setting_text(crate::config::SettingKey::StartSideItems)
+        .expect("the band read as the side panel");
+    assert!(side.starts_with("icons: builtin:search routine."), "{side}");
+    assert!(!side.contains("gone"), "{side}");
 }
 
 #[test]

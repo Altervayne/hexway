@@ -124,7 +124,7 @@ pub(super) enum DragSource {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum DragTarget {
     Page,
-    /// Over the header, band, footer or a page dot: the ghost hides.
+    /// Over the header, the page bar or a page dot: the ghost hides.
     OffGrid,
     Outside,
     /// Inside the open folder.

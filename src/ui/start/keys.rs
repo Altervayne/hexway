@@ -14,7 +14,7 @@ use std::time::Instant;
 // -- Crate Imports --
 use super::catalog::{CONFIRM_ROW_HEIGHT, ROW_HEIGHT, ResultLine, find};
 use super::confirm::Confirm;
-use super::geometry::{RESULTS_PADDING, StartGeometry};
+use super::geometry::RESULTS_PADDING;
 use super::window_results::windows_lines;
 use super::{Start, StartAction, StartKey, StartKeyEvent, StartModifiers, StartOutcome, Target};
 use crate::ui::controls::{TextCommand, text_command};
@@ -270,7 +270,7 @@ impl Start {
 
     /// The furthest the results scroll.
     pub(super) fn maximum_scroll(&self) -> f32 {
-        let viewport = StartGeometry::of(self.size).results.height() - RESULTS_PADDING;
+        let viewport = self.geometry().results.height() - RESULTS_PADDING;
         (self.content_height() - viewport).max(0.0)
     }
 
@@ -285,7 +285,7 @@ impl Start {
                 .confirm
                 .as_ref()
                 .map_or(0.0, |_| CONFIRM_ROW_HEIGHT - ROW_HEIGHT);
-        let viewport = StartGeometry::of(self.size).results.height() - RESULTS_PADDING;
+        let viewport = self.geometry().results.height() - RESULTS_PADDING;
         if top < self.scroll {
             self.scroll = top;
         } else if top + height > self.scroll + viewport {

@@ -1,5 +1,5 @@
-//! The account's menu: Start's context menu, opened upward above the footer
-//! with its left edge at Start's inset. The identity rows come first (the two
+//! The account's menu: Start's context menu, opened down from the side
+//! panel's head with its left edge on the head's. The identity rows come first (the two
 //! "Use my Windows" rows only while the person's own is set), then Windows
 //! account settings, then the session actions, Sign out last behind the
 //! inline confirm. A row Windows does not allow stays, off, with its reason;
@@ -17,7 +17,7 @@ use crate::render::{Glyph, LogicalPoint};
 use crate::ui::glyphs::{account_glyphs, glyph_edit, glyph_set};
 use crate::ui::start::confirm::ConfirmPlace;
 use crate::ui::start::edit::{ContextMenu, MenuAction, MenuRow};
-use crate::ui::start::geometry::{SIDE_INSET, StartGeometry};
+use crate::ui::start::side_panel::{HEAD_BOTTOM, INNER_LEFT};
 use crate::ui::start::start_menu_copy::SET_IN_LAUNCHER;
 use crate::ui::start::{Start, StartAction, StartOutcome, StartRun, Target};
 use crate::ui::widget::QuickAction;
@@ -88,22 +88,21 @@ impl Start {
         rows
     }
 
-    /// Open the menu above the footer; by the keyboard, its first row is
-    /// selected. The footer line gives the person back.
+    /// Open the menu down from the side panel's head; by the keyboard, its
+    /// first row is selected.
     pub(in crate::ui::start) fn open_account_menu(&mut self, by_keyboard: bool) -> StartOutcome {
         if self.picker.open.is_some() {
             return StartOutcome::unchanged();
         }
         self.power_menu_open = false;
         self.confirm = None;
-        self.arrange.footer = None;
         self.account.tip = None;
-        let footer = StartGeometry::of(self.size).footer;
+        let side = self.geometry().side;
         self.arrange.menu = Some(ContextMenu {
             rows: self.account_rows(),
             anchor: LogicalPoint {
-                x: SIDE_INSET,
-                y: footer.top - 8.0,
+                x: side.left + INNER_LEFT,
+                y: HEAD_BOTTOM + 4.0,
             },
             selected: by_keyboard.then_some(0),
             account: Some(by_keyboard),

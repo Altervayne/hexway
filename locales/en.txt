@@ -80,13 +80,13 @@ restart_question = Restart?
 shut_down_question = Shut down?
 
 [builtin]
-# Hexway's actions as a Quickbar chip or a tile names them: short, since a chip's
-# room is short.
+# Hexway's actions and Windows' places as a side panel item or a tile names
+# them: short, since an item's room is short.
 lock = Lock
 show_desktop = Show desktop
 snip = Snip
 # The Windows Settings app.
-settings = Settings
+settings = Windows Settings
 # The person's own config.ini. A file name.
 hexway_config = config.ini
 hexway_settings = Hexway settings
@@ -100,12 +100,20 @@ clipboard_history = Clipboard history
 emoji_panel = Emoji panel
 recycle_bin = Recycle Bin
 # Windows' Run dialog.
-run_dialog = Run
+run_dialog = Run...
 # The shell the settings name, in the person's folder.
 terminal = Terminal
 # The same shell as administrator: its one name everywhere.
 terminal_admin = Terminal (admin)
 control_panel = Control Panel
+# The person's own folder, never named by the account's folder name.
+user_folder = Personal folder
+downloads = Downloads
+documents = Documents
+pictures = Pictures
+music = Music
+videos = Videos
+this_pc = This PC
 
 [bar_menu]
 # The bar's own menu.
@@ -327,7 +335,7 @@ clock = Clock
 system_status = System status
 start = Start
 behaviour = Behaviour
-band = Quickbar
+band = Side panel
 hives = Hives
 hexway_hotkeys = Hexway hotkeys
 files = Files
@@ -483,9 +491,9 @@ lock_layout.label = Lock Start layout
 lock_layout.help = Drags outside edit mode do nothing.
 lock_layout.keywords = lock layout drag tiles
 lock_layout.step = Lock Start layout
-band.label = Quickbar
-band.help = The chips under Start's search row, in order.
-band.keywords = quickbar band chips quick commands actions lock snip show desktop
+band.label = Side panel icons
+band.help = The icon row at the top of Start's side panel, in order.
+band.keywords = side panel quickbar actions account power icons quick commands lock snip show desktop
 start_hotkey.label = Open Start
 start_hotkey.help = Toggles Start on the screen of the window in front.
 start_hotkey.keywords = hotkey shortcut keyboard keys start ctrl shift space
@@ -925,7 +933,7 @@ open = Open
 # Under a refused shortcut that another of Hexway's hotkeys holds: moves it here.
 use_it_here = Use it here instead
 add_to_band = + Add
-# The Quickbar's "+ Add" menu: rows that put an app, file or folder on it.
+# The side panel icons' "+ Add" menu: rows that put an app, file or folder there.
 add_app_or_file = App or file...
 add_folder = Folder...
 identify = Identify screens
@@ -1031,12 +1039,12 @@ reset_setting = Reset {setting}
 # {page}: a page's name.
 reset_page = Reset {page}
 reset_all = Reset all settings
-# {chip}: a Quickbar chip's name.
-band_added = Added {chip} to the Quickbar
-# {chip}: a Quickbar chip's name.
-band_removed = Removed {chip} from the Quickbar
-# {chip}: a Quickbar chip's name.
-band_moved = Moved {chip} on the Quickbar
+# {chip}: a side panel item's name.
+band_added = Added {chip} to the side panel
+# {chip}: a side panel item's name.
+band_removed = Removed {chip} from the side panel
+# {chip}: a side panel item's name.
+band_moved = Moved {chip} in the side panel
 # {hotkey}: the row's step name, or a hive's name; {chord}: the shortcut.
 hotkey_set = {hotkey} hotkey to {chord}
 # {hotkey}: the row's step name, or a hive's name.
@@ -1130,9 +1138,9 @@ set_in_config = Set in config.ini
 set_in_config_by_line = Set in config.ini: {line}
 # After a row's help, for a screen whose own section sets it. {line}: that line.
 one_screen = One screen keeps its own: {line}
-band = The Quickbar is set in config.ini.
-# {line}: the config.ini line that sets the Quickbar.
-band_by_line = The Quickbar is set in config.ini: {line}
+band = The side panel is set in config.ini.
+# {line}: the config.ini line that sets the side panel.
+band_by_line = The side panel is set in config.ini: {line}
 
 [settings.locks]
 # The Set by config.ini row's lines. {number}: the line's number in config.ini.
@@ -1188,9 +1196,10 @@ object_colour = No label reads on that colour: try a darker or a lighter one.
 start_button_letters = Type one or two letters or digits.
 
 [settings.band]
-# A Quickbar chip this build cannot run. {chip}: its name as written.
+# A side panel item this build cannot run. {chip}: its name as written.
 chip_unavailable = {chip} (unavailable here)
-has_every_chip = Every chip is on the Quickbar.
+# Under the side panel icons' list when every action it offers is in the row.
+has_every_chip = Every action is already in this row.
 
 [settings.reason]
 # Why a row or a card waits, said in place of its help: a whole sentence.
@@ -1279,10 +1288,8 @@ other_screens[one] = Other screens ({count})
 other_screens[other] = Other screens ({count})
 
 [name]
-# The name Hexway gives the seed tile that opens File Explorer.
+# The name Hexway gives a config.ini launcher tile with no label of its own.
 seed_files = Files
-# The name Hexway gives the seed tile that opens the Windows Settings app.
-seed_settings = Settings
 # A tile whose app or target is gone.
 unavailable = Unavailable
 # A group with no name of its own.
@@ -1649,6 +1656,16 @@ empty_page_hint = Press Edit, then + Add, or drag apps here from All apps
 edit = Edit
 new_page = New page
 
+[start.side]
+# The side panel's middle, out of edit mode, while it holds no item.
+empty = Add actions while editing Start.
+# The tip of the button at the panel's foot that opens Sleep, Restart and Shut down.
+power = Power
+# Why an action is not added: the side panel holds 32 items, as many as it takes.
+panel_full = The side panel is full: it holds 32 items at most.
+# Why an app, file or folder is not added: the icon row holds 8 icons already.
+row_full = This row is full.
+
 [start.all_apps]
 loading = Loading apps...
 # The mark on an app installed lately.
@@ -1724,10 +1741,10 @@ folder_from_tiles[other] = put {count} tiles in a group
 # {name}: the group's name.
 ungroup = ungroup {name}
 reset = reset Start
-# {name}: the chip's name.
-add_chip = add {name} to the Quickbar
-# {name}: the chip's name.
-remove_chip = remove {name} from the Quickbar
+# {name}: the item's name.
+add_to_side = add {name} to the side panel
+# {name}: the item's name.
+remove_from_side = remove {name} from the side panel
 
 [start.said]
 # What the footer says after an edit. {name}: the tile's name; {folder}: the
@@ -1760,10 +1777,10 @@ moved_to_page = {name} moved to page {page}.
 moved_with_others[one] = {name} and {count} more moved to page {page}.
 moved_with_others[other] = {name} and {count} more moved to page {page}.
 reset = Start was reset.
-# {name}: the chip's name.
-added_chip = Added {name} to the Quickbar.
-# {name}: the chip's name.
-removed_chip = Removed {name} from the Quickbar.
+# {name}: the item's name.
+added_to_side = Added {name} to the side panel.
+# {name}: the item's name.
+removed_from_side = Removed {name} from the side panel.
 
 [start.refusal]
 stale = Start changed meanwhile; nothing was moved.
@@ -1786,6 +1803,18 @@ moved[other] = {count} tiles could not take the place settings.ini gives them; t
 # {count}: how many items settings.ini places in a tab with no room for them.
 evicted[one] = {count} item had no room in its tab; it shows on the page.
 evicted[other] = {count} items had no room in their tabs; they show on the page.
+# Tiles placed in rows this screen does not show, on a later page until the screen
+# shows their rows. {count}: how many; {page}: the page the first one shows on, from 1.
+fitted[one] = {count} tile needs more rows than this screen has; it is on page {page} for now.
+fitted[other] = {count} tiles need more rows than this screen has; they are on page {page} for now.
+# The chip after that line that shows the page.
+show = Show
+# The tip of a tile shown away from its place. {row}: its row, from 1; {page}: its page,
+# from 1; {rows}: how many rows this screen shows.
+visiting_row = Placed in row {row} of page {page}; this screen shows {rows} rows.
+# The same for a tile over several rows. {first} and {last}: its first and last
+# rows, from 1; {page}: its page, from 1; {rows}: how many rows this screen shows.
+visiting_rows = Placed in rows {first} to {last} of page {page}; this screen shows {rows} rows.
 
 [start.history]
 # What the footer says after Undo. {step}: the step, as start.edit names it.
@@ -1799,13 +1828,13 @@ kept[other] = {count} changes kept: they were changed in settings.ini since.
 [start.menu]
 # Start's menu rows.
 open = Open
-# A routine's or quick command's rows, on its tile, its result and its Quickbar chip.
+# A routine's or quick command's rows, on its tile, its result and its side panel item.
 run = Run
 stop_routine = Stop routine
 edit_routine = Edit routine...
 edit_command = Edit quick command...
-add_to_band = Add to Quickbar
-remove_from_band = Remove from Quickbar
+add_to_side = Add to the side panel
+remove_from_side = Remove from the side panel
 open_folder = Open group
 size_small = Small
 size_medium = Medium
@@ -1838,8 +1867,6 @@ add_file = File...
 add_folder = Folder...
 new_routine = New routine
 new_quick_command = New quick command
-# The Quickbar's "+" chip's rows that put an app, file or folder on it.
-add_app_or_file = App or file...
 
 [start.confirm]
 # The verbs of Start's confirms, as their Enter button says them.
@@ -2321,11 +2348,11 @@ hotkey.label = Shortcut
 hotkey.help = Runs the routine from anywhere.
 hotkey.name_first = Name it first.
 delete_routine.label = Delete routine
-delete_routine.help = Its tiles and its Quickbar chip go with it.
+delete_routine.help = Its tiles and its side panel item go with it.
 delete_command.label = Delete quick command
-delete_command.help = Its tiles and its Quickbar chip go with it.
+delete_command.help = Its tiles and its side panel item go with it.
 make_routine.label = Make it a routine
-make_routine.help = A routine of one step takes its place on tiles and the Quickbar.
+make_routine.help = A routine of one step takes its place on tiles and in the side panel.
 kind.label = Does
 add_step.label = Add a step
 add_step.help = Pick what the new step does.
@@ -3616,7 +3643,7 @@ name_placeholder = Your Windows name
 picker_title = Picture shown in Start
 # Beside Letters, off, while no name of the person's own is set.
 letters_need_name = Set a name to use its letters.
-# Under a row Windows does not allow, and in the tip of a Quickbar chip it
+# Under a row Windows does not allow, and in the tip of a side panel item it
 # turned off.
 turned_off = Turned off on this PC
 remote_session = Not available in a remote session
@@ -4059,7 +4086,7 @@ terminal = Terminal
 
 [settings.row]
 terminal_opens.label = Terminal opens
-terminal_opens.help = Opens from the Quickbar, a tile or search, in your user folder.
+terminal_opens.help = Opens from the side panel, a tile or search, in your user folder.
 terminal_opens.keywords = terminal shell console command prompt powershell cmd bash wsl git
 terminal_opens.step = Terminal opens
 

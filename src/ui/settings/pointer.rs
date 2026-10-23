@@ -237,7 +237,7 @@ impl SettingsView {
             Some(band) => {
                 self.focus = Some(Target::BandRow(to));
                 self.commit_edits(
-                    Self::band_edit(band, copy::STEP_BAND_MOVED, chip.as_ref()),
+                    Self::band_edit(&self.model.settings.start_side_items, band, copy::STEP_BAND_MOVED, chip.as_ref()),
                     None,
                 )
             }

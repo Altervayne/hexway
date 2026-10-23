@@ -6,7 +6,6 @@
 //! closes it; Backspace never does.
 
 // -- Crate Imports --
-use super::geometry::StartGeometry;
 use super::{Start, StartOutcome, Target};
 use crate::config::{ItemAddress, StartItem};
 use crate::render::LogicalRect;
@@ -21,9 +20,9 @@ const TILE: f32 = 88.0;
 const COLUMNS: usize = 4;
 const VISIBLE_ROWS: usize = 3;
 const SIDE: f32 = 16.0;
-/// The panel stays below the search row, and this far above the footer.
+/// The panel stays below the search row, and this far above the page bar.
 const TOP_LIMIT: f32 = 64.0;
-const FOOTER_CLEARANCE: f32 = 8.0;
+const BAR_CLEARANCE: f32 = 8.0;
 /// Rows a wheel notch scrolls.
 const WHEEL_ROWS: f32 = 1.0;
 
@@ -126,10 +125,12 @@ impl Start {
             .div_ceil(COLUMNS)
             .clamp(1, VISIBLE_ROWS);
         let height = HEADER + rows as f32 * TILE_PITCH - (TILE_PITCH - TILE) + BOTTOM_PADDING;
+        let geometry = self.geometry();
+        let column = geometry.column;
         let centre = (tile.left + tile.right) / 2.0;
-        let left = (centre - PANEL_WIDTH / 2.0).clamp(SIDE, self.size.width - SIDE - PANEL_WIDTH);
+        let left = (centre - PANEL_WIDTH / 2.0).clamp(column.left + SIDE, column.right - SIDE - PANEL_WIDTH);
         let below = tile.bottom + 8.0;
-        let bottom_limit = StartGeometry::of(self.size).footer.top - FOOTER_CLEARANCE;
+        let bottom_limit = geometry.bar.top - BAR_CLEARANCE;
         let top = if below + height <= bottom_limit {
             below
         } else {

@@ -1,9 +1,10 @@
-//! Picking an app, file or folder for a Start tile or a Quickbar chip, a
+//! Picking an app, file or folder for a Start tile or a side panel icon, a
 //! picture for the Start button, and a calendar file. The
 //! system's Open dialog is modal to the window that asked and pumps messages,
 //! so it runs outside every handler; while it is up that window stays. The
-//! pick then pins the path as a tile, or puts a quick command opening it on
-//! the Quickbar. A path asks before its first run, as every path does.
+//! pick then pins the path as a tile, or puts a quick command opening it in
+//! the side panel's first icon row. A path asks before its first run, as
+//! every path does.
 
 // -- Std Imports --
 use std::rc::Rc;
@@ -30,11 +31,8 @@ pub(in crate::app::state) enum PathUse {
     Tile {
         page: usize,
     },
-    /// A chip on the Quickbar, asked for from Start's edit mode or from
-    /// Settings.
-    Quickbar {
-        from_start: bool,
-    },
+    /// An icon in the side panel's first row, asked for from Settings.
+    IconRow,
     /// The editors' field of this row.
     EditorField(crate::ui::StepRow),
     /// Where a setup file is written, and the one read.
@@ -58,7 +56,7 @@ impl AppState {
                 Some(instance) => instance.handle,
                 None => return,
             },
-            PathUse::Quickbar { from_start: false }
+            PathUse::IconRow
             | PathUse::ExportSetup
             | PathUse::ImportSetup
             | PathUse::StartButtonPicture
@@ -108,10 +106,7 @@ impl AppState {
             return;
         };
         self.settings_app.editor_dialog = false;
-        let over_start = matches!(
-            path_use,
-            PathUse::Tile { .. } | PathUse::Quickbar { from_start: true }
-        );
+        let over_start = matches!(path_use, PathUse::Tile { .. });
         if over_start && self.start.visible && !self.start.handle.is_foreground() {
             self.hide_start_now();
             return;
@@ -136,7 +131,7 @@ impl AppState {
                 target_path: None,
                 page,
             }),
-            PathUse::Quickbar { from_start } => self.add_path_chip(&path, from_start),
+            PathUse::IconRow => self.add_path_icon(&path),
             PathUse::EditorField(row) => self.with_settings_view(|view| view.browsed(row, &path)),
             PathUse::ExportSetup => self.write_setup(path.into()),
             PathUse::ImportSetup => self.read_setup(path.into(), ImportMode::AddPages),

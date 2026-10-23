@@ -25,7 +25,7 @@ fn hostile_sizes_are_held_inside_their_bounds_and_written_as_their_class_spells_
     );
     let plan = import_with(&store, &text, &[], ImportMode::AddPages);
     let lines = written(&plan);
-    for kept in ["size = 12x8", "size = 1x1", "size = wide", "size = 12x1"] {
+    for kept in ["size = 12x12", "size = 1x1", "size = wide", "size = 12x1"] {
         assert!(lines.contains(kept), "{kept} in {lines}");
     }
     for gone in ["99999", "0x0", "3x2x1", "-1x2", "30x1"] {
@@ -33,7 +33,7 @@ fn hostile_sizes_are_held_inside_their_bounds_and_written_as_their_class_spells_
     }
     let layout = resolve_start_layout(applied(&store, &plan).start(), &[]);
     let shown: Vec<Footprint> = layout.pages.iter().flat_map(|page| &page.items).map(StartItem::footprint).collect();
-    assert!(shown.iter().all(|footprint| footprint.columns <= 12 && footprint.rows <= 8), "{shown:?}");
+    assert!(shown.iter().all(|footprint| footprint.columns <= 12 && footprint.rows <= 12), "{shown:?}");
 }
 
 #[test]

@@ -1,9 +1,12 @@
-//! The footer line: for five seconds after a structural change it takes the
-//! place of the person and the page indicator, saying what changed, with an
-//! Undo chip, or a Redo chip when what changed was an undo. While two tiles
-//! or more are picked in edit mode it says how many, with "Make a group" in
-//! the chip's place. While a save has failed, it says so in a whole sentence
-//! there, wrapped, since edit mode's toolbar has room only for the word.
+//! The page bar's line: for five seconds after a structural change it takes
+//! the page indicator's place, saying what changed, with an Undo chip, or a
+//! Redo chip when what changed was an undo, or a Show chip when it says
+//! which page holds the tiles a short screen shows away from home, on a
+//! second line rather than trimmed when one is too short. While two
+//! tiles or more are picked in edit mode it says how many, with "Make a
+//! group" in the chip's place. While a save has failed, it says so in a
+//! whole sentence there, wrapped, since edit mode's toolbar has room only
+//! for the word.
 
 // -- Crate Imports --
 use crate::render::theme::Palette;
@@ -13,14 +16,12 @@ use crate::render::{
 use crate::ui::controls::wrap;
 use crate::ui::start::geometry::SIDE_INSET;
 use crate::ui::start::edit::FooterLine;
-use crate::ui::start::start_copy::{MAKE_A_GROUP, NOT_SAVED_LINE, REDO, TILES_PICKED, UNDO};
+use crate::ui::start::start_copy::{MAKE_A_GROUP, NOT_SAVED_LINE, REDO, SHOW_PAGE, TILES_PICKED, UNDO};
 use crate::ui::start::{Start, Target};
 
-/// The line ends short of the settings and power buttons.
-pub(super) const BUTTONS_WIDTH: f32 = 96.0;
-
 impl Start {
-    /// Why Start's edits are not saved, in the footer, in at most two lines.
+    /// Why Start's edits are not saved, in the page bar, in at most two
+    /// lines.
     pub(super) fn draw_save_failure(
         &mut self,
         context: &mut RenderContext<'_>,
@@ -29,7 +30,7 @@ impl Start {
     ) -> Result<(), RenderError> {
         let text_box = LogicalRect {
             left: footer.left + SIDE_INSET,
-            right: footer.right - SIDE_INSET - BUTTONS_WIDTH,
+            right: footer.right - SIDE_INSET,
             ..footer
         };
         let caption = |text: &str| context.measure_text(text, TextStyle::Caption).width;
@@ -74,6 +75,7 @@ impl Start {
                     until: std::time::Instant::now(),
                     offers_redo: false,
                     offers_step: true,
+                    shows_page: None,
                 };
                 (line, Target::MakeGroup)
             }
@@ -83,11 +85,13 @@ impl Start {
             },
         };
         let middle = (footer.top + footer.bottom) / 2.0;
-        let undo_label = match chip_target {
-            Target::MakeGroup => self.text(MAKE_A_GROUP),
+        let undo_label = match (chip_target, line.shows_page) {
+            (Target::MakeGroup, _) => self.text(MAKE_A_GROUP),
+            (_, Some(_)) => self.text(SHOW_PAGE),
             _ => self.text(if line.offers_redo { REDO } else { UNDO }),
         };
-        let undo_width = if line.offers_step {
+        let has_chip = line.offers_step || line.shows_page.is_some();
+        let undo_width = if has_chip {
             (context
                 .measure_text(undo_label, TextStyle::CaptionStrong)
                 .width
@@ -96,24 +100,27 @@ impl Start {
         } else {
             0.0
         };
-        let right = footer.right - SIDE_INSET - BUTTONS_WIDTH;
+        let right = footer.right - SIDE_INSET;
         let text_box = LogicalRect {
             left: footer.left + SIDE_INSET,
             right: right - undo_width - 8.0,
             ..footer
         };
-        let text_width = context
-            .measure_text(&line.text, TextStyle::Caption)
-            .width
-            .min(text_box.width());
-        context.draw_text(
-            &line.text,
-            TextStyle::Caption,
-            text_box,
-            palette.text_primary,
-            TextAlignment::Leading,
-        )?;
-        if !line.offers_step {
+        // A line too long for one row takes two, never trimmed.
+        let caption = |text: &str| context.measure_text(text, TextStyle::Caption).width;
+        let mut lines = wrap(&caption, &line.text, text_box.width());
+        lines.truncate(2);
+        let text_width = lines.iter().map(|text| caption(text)).fold(0.0, f32::max).min(text_box.width());
+        let top = middle - lines.len() as f32 * 8.0;
+        for (index, text) in lines.iter().enumerate() {
+            let line_box = LogicalRect {
+                top: top + index as f32 * 16.0,
+                bottom: top + index as f32 * 16.0 + 16.0,
+                ..text_box
+            };
+            context.draw_text(text, TextStyle::Caption, line_box, palette.text_primary, TextAlignment::Leading)?;
+        }
+        if !has_chip {
             return Ok(());
         }
         let chip_left = text_box.left + text_width + 8.0;

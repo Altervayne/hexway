@@ -12,10 +12,8 @@ const WORDED_WEIGHT: usize = 16;
 pub enum DefaultName {
     /// A Hexway action's own name, by its `builtin:` token.
     Builtin(String),
-    /// The first-run seed's Files and Settings tiles, before they are written,
-    /// and a bare `[launcher]`'s Files with no label of its own.
+    /// A bare `[launcher]`'s Files with no label of its own.
     SeedFiles,
-    SeedSettings,
     /// A routine with no `name` of its own.
     UnnamedRoutine,
     /// A folder with no `name` of its own.
@@ -66,7 +64,6 @@ impl DefaultName {
         let key = match self {
             DefaultName::Builtin(token) => format!("builtin.{token}"),
             DefaultName::SeedFiles => "name.seed_files".to_owned(),
-            DefaultName::SeedSettings => "name.seed_settings".to_owned(),
             DefaultName::UnnamedRoutine => "name.unnamed_routine".to_owned(),
             DefaultName::UnnamedFolder => "name.unnamed_folder".to_owned(),
             DefaultName::Unavailable => "name.unavailable".to_owned(),

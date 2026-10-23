@@ -10,7 +10,7 @@ use std::time::Instant;
 
 // -- Crate Imports --
 use super::{DOT_DWELL, DragFrame, DragSession, DragTarget, DropPlan, DwellZone, PanelFrame, Spot};
-use crate::config::{Anchor, CellPlacement, GridBounds, PAGE_GRID, cell_at, make_room};
+use crate::config::{Anchor, CellPlacement, GridBounds, StartItem, cell_at, make_room};
 use crate::render::LogicalPoint;
 use crate::ui::start::flow::{PITCH, Placed};
 
@@ -65,10 +65,10 @@ impl DragSession {
     pub(super) fn resized_place(&self, frame: &DragFrame<'_>) -> (Option<Anchor>, GridBounds) {
         let at = |cell: &CellPlacement| (cell.column, cell.row);
         match self.item.tab {
-            None => (frame.cells.get(self.item.index).map(at), PAGE_GRID),
+            None => (frame.cells.get(self.item.index).map(at), frame.grid),
             Some(spot) => match frame.panel(self.item.index) {
                 Some(panel) => (panel.cells.get(spot.index).map(at), panel.grid),
-                None => (None, PAGE_GRID),
+                None => (None, frame.grid),
             },
         }
     }
@@ -153,4 +153,53 @@ impl DragSession {
             tab: Some((panel.index, panel.shown)),
         }
     }
+
+    /// `anchor` kept clear of every tab panel on the page while the pointer,
+    /// at `grid` from the grid's top-left, is outside it: moved to the side
+    /// of the panel the pointer is on, so an item on its way into a panel's
+    /// well never pushes the panel away. `None` while the pointer is over a
+    /// panel's cells outside its strip and well, or when that side has no
+    /// room on the grid. A lifted panel pushes panels as any item does.
+    pub(super) fn clear_of_panels(&self, frame: &DragFrame<'_>, anchor: Anchor, grid: LogicalPoint) -> Option<Anchor> {
+        if self.panel {
+            return Some(anchor);
+        }
+        let (columns, rows) = self.footprint;
+        let (x, y) = (grid.x / PITCH, grid.y / PITCH);
+        let panels: Vec<CellPlacement> = self
+            .other_cells(frame)
+            .into_iter()
+            .filter(|(index, _)| matches!(frame.items.get(*index), Some(StartItem::Panel(_))))
+            .map(|(_, cell)| cell)
+            .collect();
+        let mut anchor = anchor;
+        for cell in &panels {
+            if !overlaps(cell_at(anchor, self.footprint), *cell) {
+                continue;
+            }
+            let (left, top) = (cell.column as f32, cell.row as f32);
+            anchor = if y >= top + cell.rows as f32 {
+                (anchor.0, cell.row + cell.rows)
+            } else if y < top {
+                (anchor.0, cell.row.checked_sub(rows)?)
+            } else if x < left {
+                (cell.column.checked_sub(columns)?, anchor.1)
+            } else if x >= left + cell.columns as f32 {
+                (cell.column + cell.columns, anchor.1)
+            } else {
+                return None;
+            };
+        }
+        let dropped = cell_at(anchor, self.footprint);
+        let clear = frame.grid.holds(dropped) && panels.iter().all(|cell| !overlaps(dropped, *cell));
+        clear.then_some(anchor)
+    }
+}
+
+/// Whether two placements share a cell.
+fn overlaps(first: CellPlacement, second: CellPlacement) -> bool {
+    first.column < second.column + second.columns
+        && second.column < first.column + first.columns
+        && first.row < second.row + second.rows
+        && second.row < first.row + first.rows
 }

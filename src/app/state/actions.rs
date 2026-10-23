@@ -13,6 +13,16 @@ const SHOW_DESKTOP_TARGET: &str = "shell:::{3080F90D-D7AD-11D9-BD98-0000947B0257
 /// The shell's Run dialog and its Recycle Bin.
 const RUN_DIALOG_TARGET: &str = "shell:::{2559a1f3-21d7-11d4-bdaf-00c04f60b9f0}";
 const RECYCLE_BIN_TARGET: &str = "shell:RecycleBinFolder";
+/// The known places, by the shell's own names for their folders: Explorer
+/// opens each wherever this PC keeps it, and no path (whose personal folder
+/// bears the account's name) ever shows.
+const PERSONAL_FOLDER: &str = "shell:Profile";
+const DOWNLOADS: &str = "shell:Downloads";
+const DOCUMENTS: &str = "shell:Personal";
+const PICTURES: &str = "shell:My Pictures";
+const MUSIC: &str = "shell:My Music";
+const VIDEOS: &str = "shell:My Video";
+const THIS_PC: &str = "shell:MyComputerFolder";
 /// Windows' own programs by their full paths: a bare name is searched for,
 /// in places before Windows' own folder.
 pub(super) const TASK_MANAGER: &str = "%SystemRoot%\\System32\\Taskmgr.exe";
@@ -103,7 +113,20 @@ impl AppState {
             QuickAction::BringBackTaskbar => self.bring_taskbar_back(crate::app::takeover::WayBack::TurnedOff),
             QuickAction::ClipboardHistory => self.open_panel(SystemPanel::ClipboardHistory),
             QuickAction::EmojiPanel => self.open_panel(SystemPanel::Emoji),
+            QuickAction::PersonalFolder => self.open_place(PERSONAL_FOLDER),
+            QuickAction::Downloads => self.open_place(DOWNLOADS),
+            QuickAction::Documents => self.open_place(DOCUMENTS),
+            QuickAction::Pictures => self.open_place(PICTURES),
+            QuickAction::Music => self.open_place(MUSIC),
+            QuickAction::Videos => self.open_place(VIDEOS),
+            QuickAction::ThisPc => self.open_place(THIS_PC),
         }
+    }
+
+    /// Open a known place by the shell's own name for it, which its launch
+    /// is logged by too.
+    fn open_place(&mut self, place: &'static str) {
+        self.request_launch(place, LaunchRequest::open(place));
     }
 
     /// Open one of Windows' chord panels for the window in front: Start hands
