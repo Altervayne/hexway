@@ -137,12 +137,13 @@ mod tests {
     #[test]
     fn a_tile_in_a_tab_is_veiled_only_down_to_the_grid_foot() {
         let mut harness = Harness::new(LAYOUT, false);
-        // A short Start: the footer, and with it the grid's foot, at 256.
+        // A short Start: the footer at 256, the grid's foot 16 above it, and
+        // the page's bleed 8 below the foot.
         harness.start.size = LogicalSize { height: 300.0, ..START_SIZE };
         harness.start.measure_strips_by(&mut |text| text.chars().count() as f32 * 7.0);
         harness.start.hover = Some(Target::Inner(0, 0));
         let veil = harness.start.hover_veil().map(|veil| veil.bounds);
-        assert_eq!(veil, Some(rect(16.0, 192.0, 104.0, 256.0)));
+        assert_eq!(veil, Some(rect(16.0, 192.0, 104.0, 248.0)));
     }
 
     #[test]

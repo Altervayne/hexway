@@ -100,7 +100,7 @@ mod tests {
                 left: 32.0,
                 top: 20.0,
                 right: 632.0,
-                bottom: 648.0,
+                bottom: 600.0,
             }
         );
     }

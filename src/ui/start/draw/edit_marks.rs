@@ -12,6 +12,7 @@ use crate::config::{BarStyle, StartItem, TileSize};
 use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, Fill, LogicalPoint, LogicalRect, RenderContext, Shape};
 use crate::ui::glyphs::glyph_edit;
+use crate::ui::start::geometry::PAGE_BLEED;
 use crate::ui::start::tiles::plate_of;
 use crate::ui::start::{Start, Target};
 
@@ -55,13 +56,14 @@ fn resizable(item: &StartItem) -> bool {
 }
 
 /// A tab panel's grip, for the pointer: 14 square, from 8 inside the well's
-/// corner, so it wins its overlap with a tile's handle and with a neighbour.
-pub(in crate::ui::start) fn grip_box(well: LogicalRect) -> LogicalRect {
+/// corner, so it wins its overlap with a tile's handle and with a neighbour;
+/// cut at `foot`, where the page stops drawing.
+pub(in crate::ui::start) fn grip_box(well: LogicalRect, foot: f32) -> LogicalRect {
     LogicalRect {
         left: well.right - 8.0,
         top: well.bottom - 8.0,
         right: well.right + 6.0,
-        bottom: well.bottom + 6.0,
+        bottom: (well.bottom + 6.0).min(foot),
     }
 }
 
@@ -224,7 +226,7 @@ impl Start {
                         badges.push((badge_box(place), Target::InnerRemove(*index, inner)));
                     }
                 }
-                self.hits.push((grip_box(well), Target::Grip(*index)));
+                self.hits.push((grip_box(well, body.bottom + PAGE_BLEED), Target::Grip(*index)));
             }
             if can_remove {
                 // The pointer test narrows the box to the circle drawn in it.

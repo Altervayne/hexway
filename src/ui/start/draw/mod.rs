@@ -45,7 +45,7 @@ mod tile_face;
 mod toolbar;
 
 // -- Crate Imports --
-use super::geometry::StartGeometry;
+use super::geometry::{PAGE_BLEED, StartGeometry};
 use super::layers::{MENU_KEY, PAGE_KEYS};
 use super::layers_arrange::{CONTEXT_KEY, FIELD_KEY, FLIGHT_KEY, OVERLAY_KEY, REFLOW_KEYS};
 use super::layers_cue::{CUE_KEY, TRACE_KEYS};
@@ -170,9 +170,9 @@ impl Start {
     }
 
     /// The tiles' places on the current page, for the pointer, with edit
-    /// mode's remove buttons and size handles above them. A tile below the
-    /// body's edge is cut off, and only its visible part answers. The grid's
-    /// empty space answers too, for its menu.
+    /// mode's remove buttons and size handles above them. A tile past the
+    /// body's edge is cut where the page's bleed ends, and only its visible
+    /// part answers. The grid's empty space answers too, for its menu.
     pub(in crate::ui::start) fn record_tile_hits(&mut self, body: LogicalRect) {
         self.hits.push((body, Target::Grid));
         if self.current_items().is_empty() && self.arrange.drag.is_none() {
@@ -187,7 +187,7 @@ impl Start {
                 continue;
             }
             let visible = LogicalRect {
-                bottom: bounds.bottom.min(body.bottom),
+                bottom: bounds.bottom.min(body.bottom + PAGE_BLEED),
                 ..*bounds
             };
             let target = match self.current_items().get(*index) {

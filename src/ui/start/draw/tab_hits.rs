@@ -2,11 +2,12 @@
 //! frame is drawn: each panel's strip (kept for the keys and a drag, which
 //! aim at what is on screen), its band and well as the panel itself, its
 //! pills over the band's full height, "More tabs", "+", and the shown tab's
-//! items, cut at the grid's foot as the page's are.
+//! items, cut past the grid's foot where the page's are.
 
 // -- Crate Imports --
 use crate::config::StartItem;
 use crate::render::{LogicalRect, RenderContext, TextStyle};
+use crate::ui::start::geometry::PAGE_BLEED;
 use crate::ui::start::{Start, Target};
 
 impl Start {
@@ -64,10 +65,10 @@ impl Start {
     }
 }
 
-/// `rect` cut at the grid's foot.
+/// `rect` cut where the page's bleed past the grid's foot ends.
 fn cut(rect: LogicalRect, body: LogicalRect) -> LogicalRect {
     LogicalRect {
-        bottom: rect.bottom.min(body.bottom + 4.0),
+        bottom: rect.bottom.min(body.bottom + PAGE_BLEED),
         ..rect
     }
 }

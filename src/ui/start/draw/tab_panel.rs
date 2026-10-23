@@ -107,7 +107,7 @@ impl Start {
         context.outline_shape(&well, edge)?;
         if editing {
             let body = crate::ui::start::geometry::StartGeometry::of(self.size).body;
-            context.with_clip(strip.well, |context| self.draw_edit_grid(context, palette, body))?;
+            context.with_clip(strip.well, |context| self.draw_edit_grid(context, palette, body, &[]))?;
         }
         let shown = self.shown_tab_of(panel);
         for (tab, pill) in &strip.pills {

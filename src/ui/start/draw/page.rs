@@ -33,7 +33,9 @@ impl Start {
         let body = StartGeometry::of(self.size).body;
         let slots = self.preview_slots();
         if self.arrange.editing {
-            self.draw_edit_grid(context, palette, body)?;
+            // A tab panel's well holds its own dots.
+            let wells: Vec<LogicalRect> = self.panels.strips.iter().map(|(_, strip)| strip.well).collect();
+            self.draw_edit_grid(context, palette, body, &wells)?;
         }
         if let Some(bounds) = self.add_tile_place() {
             self.draw_add_tile(context, palette, bounds)?;

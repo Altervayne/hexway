@@ -131,18 +131,25 @@ impl Start {
     }
 
     /// Edit mode's grid: small dots on the gutter crossings of the medium
-    /// rhythm, or the console's crosses.
+    /// rhythm, from the gutter above the body to the one under its foot, or
+    /// the console's crosses; none where they would sit on or under `bare`.
     pub(super) fn draw_edit_grid(
         &self,
         context: &mut RenderContext<'_>,
         palette: &Palette,
         body: LogicalRect,
+        bare: &[LogicalRect],
     ) -> Result<(), RenderError> {
         let pixel = context.dpi_scale().device_pixel();
-        for column in 0..=6 {
-            for row in 0..=4 {
+        let crossings = |length: f32| ((length + 8.0) / 96.0).floor() as usize;
+        for column in 0..=crossings(body.width()) {
+            for row in 0..=crossings(body.height()) {
                 let x = body.left - 4.0 + column as f32 * 96.0;
                 let y = body.top - 4.0 + row as f32 * 96.0;
+                let covered = |rect: &LogicalRect| (rect.left..=rect.right).contains(&x) && (rect.top..=rect.bottom).contains(&y);
+                if bare.iter().any(covered) {
+                    continue;
+                }
                 match self.style {
                     BarStyle::Premium => {
                         let dot = LogicalRect {

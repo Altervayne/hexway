@@ -280,6 +280,8 @@ mod hover_veil_tests;
 #[cfg(test)]
 mod label_size_tests;
 #[cfg(test)]
+mod page_bleed_tests;
+#[cfg(test)]
 mod page_delete_tests;
 #[cfg(test)]
 mod start_tests;

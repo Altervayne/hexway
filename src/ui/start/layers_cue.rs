@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 // -- Crate Imports --
 use super::Start;
 use super::drag::{DOT_DWELL, DwellZone, MergeCue};
-use super::geometry::StartGeometry;
+use super::geometry::{PAGE_BLEED, StartGeometry};
 use super::tab_panel::PILL_HEIGHT;
 use crate::config::{BarStyle, StartItem};
 use crate::render::{Easing, LayerKey, LayerMotion, LayerSpec, LogicalRect, RevealEdge, Timing};
@@ -116,7 +116,7 @@ pub(super) fn trace_sides(ring: LogicalRect, radius: f32, hold: Duration) -> [(L
 /// it near the grid's foot; `width` wide, centred on it, kept inside Start.
 pub(super) fn chip_rect(bounds: LogicalRect, width: f32, body: LogicalRect, start_width: f32) -> LogicalRect {
     let below = bounds.bottom + CHIP_GAP;
-    let top = if below + CHIP_HEIGHT <= body.bottom + 8.0 {
+    let top = if below + CHIP_HEIGHT <= body.bottom + PAGE_BLEED {
         below
     } else {
         bounds.top - CHIP_GAP - CHIP_HEIGHT

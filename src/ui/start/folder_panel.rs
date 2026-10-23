@@ -21,9 +21,9 @@ const TILE: f32 = 88.0;
 const COLUMNS: usize = 4;
 const VISIBLE_ROWS: usize = 3;
 const SIDE: f32 = 16.0;
-/// The panel stays between these: below the search row, above the footer.
+/// The panel stays below the search row, and this far above the footer.
 const TOP_LIMIT: f32 = 64.0;
-const BOTTOM_LIMIT: f32 = 576.0;
+const FOOTER_CLEARANCE: f32 = 8.0;
 /// Rows a wheel notch scrolls.
 const WHEEL_ROWS: f32 = 1.0;
 
@@ -129,12 +129,12 @@ impl Start {
         let centre = (tile.left + tile.right) / 2.0;
         let left = (centre - PANEL_WIDTH / 2.0).clamp(SIDE, self.size.width - SIDE - PANEL_WIDTH);
         let below = tile.bottom + 8.0;
-        let top = if below + height <= BOTTOM_LIMIT {
+        let bottom_limit = StartGeometry::of(self.size).footer.top - FOOTER_CLEARANCE;
+        let top = if below + height <= bottom_limit {
             below
         } else {
             tile.top - 8.0 - height
         };
-        let bottom_limit = StartGeometry::of(self.size).footer.top.min(BOTTOM_LIMIT);
         let top = top.clamp(TOP_LIMIT, (bottom_limit - height).max(TOP_LIMIT));
         Some(LogicalRect {
             left: left.round(),

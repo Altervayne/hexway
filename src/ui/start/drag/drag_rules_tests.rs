@@ -217,13 +217,13 @@ mod tests {
         let mut harness = Harness::new(&text, true);
         let dot = LogicalRect {
             left: 300.0,
-            top: 590.0,
+            top: 542.0,
             right: 312.0,
-            bottom: 602.0,
+            bottom: 554.0,
         };
         harness.dots.push((dot, 1));
         harness.refresh_hits();
-        harness.lift_to(centre(0), point(306.0, 596.0));
+        harness.lift_to(centre(0), point(306.0, 548.0));
         harness.rest(360);
         assert_eq!(harness.start.page, 0, "not before 400 ms");
         harness.rest(64);
