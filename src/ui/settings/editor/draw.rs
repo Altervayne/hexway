@@ -58,21 +58,29 @@ impl SettingsView {
                 };
                 self.draw_row_button(context, palette, button, browse_button)?;
             }
-            Control::Choices => self.draw_choices(context, palette, id, bounds)?,
-            Control::StepActions => {
-                let RowId::Editor(EditorRow::Step(index)) = id else {
-                    return Ok(true);
+            Control::Choices if matches!(id, RowId::Editor(_)) => self.draw_choices(context, palette, id, bounds)?,
+            Control::StepHead => self.draw_step_head(context, palette, row, bounds)?,
+            Control::StepActions => match id {
+                RowId::Editor(EditorRow::StepActions(index)) => {
+                    let count = self.model.editor.open_routine().map_or(0, |routine| routine.steps.len());
+                    self.draw_step_actions(context, palette, bounds, (index, count))?;
+                }
+                RowId::Editor(EditorRow::Pause(index)) => self.draw_pause_answers(context, palette, bounds, index)?,
+                _ => {}
+            },
+            Control::KindChips => {
+                let after = match id {
+                    RowId::Editor(EditorRow::AfterChips(index)) => Some(index),
+                    _ => None,
                 };
-                let editor = &self.model.editor;
-                let count = editor
-                    .open_routine()
-                    .map_or(0, |routine| routine.steps.len());
-                let expanded = editor.step(index).is_some_and(|step| {
-                    editor.view.expanded.as_deref() == Some(step.keys.section.as_str())
-                });
-                self.draw_step_actions(context, palette, bounds, (index, count, expanded))?;
+                self.draw_kind_chips(context, palette, bounds, after)?;
             }
-            Control::KindChips => self.draw_kind_chips(context, palette, bounds)?,
+            Control::Button(_) if id == RowId::Editor(EditorRow::Running) => {
+                let by = bounds.top - row.control.top;
+                let card = crate::ui::settings::content_draw::shifted(row.bounds, by);
+                self.draw_running_rail(context, palette, card)?;
+                return Ok(false);
+            }
             Control::ZonePicker => self.draw_zone_picker(context, palette, bounds)?,
             Control::LayoutStage => self.draw_layout_stage(context, palette, bounds)?,
             _ => return Ok(false),
@@ -94,7 +102,13 @@ impl SettingsView {
             .as_ref()
             .filter(|field| field.row == Some(id))
             .map(|field| &field.edit);
-        let current = editor_text(&self.model.editor, id);
+        let current = match id {
+            // A routine not written yet shows what it is called until then.
+            RowId::Editor(EditorRow::Name) if self.model.editor.view.selected.is_none() => {
+                super::words::record_name(&self.model.editor, self.catalog)
+            }
+            _ => editor_text(&self.model.editor, id),
+        };
         let look = FieldLook {
             text: &current,
             placeholder: "",

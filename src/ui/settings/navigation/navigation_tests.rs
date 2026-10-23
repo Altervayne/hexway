@@ -1,6 +1,6 @@
 //! Back and Forward in the settings window, driven as a person drives them:
-//! pages, doors, the rail's walk, search results, records, and Back's care
-//! for a field, a confirm, a recording and a draft.
+//! pages, doors, the rail's walk, search results, a record's door to its own
+//! window, and Back's care for a field, a confirm and a recording.
 
 // -- Std Imports --
 use std::time::Instant;
@@ -160,21 +160,17 @@ fn a_revealed_row_s_result_lands_on_what_reveals_it_and_says_so() {
 }
 
 #[test]
-fn opening_a_record_is_a_step_and_a_record_gone_is_skipped() {
+fn a_record_opens_in_its_own_window_and_the_page_stays() {
     let mut view = view();
     click(&mut view, Target::Nav(Page::Commands));
-    click(&mut view, Target::Button(RowId::EditorItem(0)));
-    click(&mut view, Target::Button(RowId::EditorItem(1)));
-    assert_eq!(view.model.editor.view.selected.as_deref(), Some("routine.r2"));
-    view.go_back();
-    assert_eq!(view.model.editor.view.selected.as_deref(), Some("routine.r1"));
-    view.go_back();
-    assert_eq!(view.model.editor.view.selected, None, "the list, as it was");
-    view.go_forward();
-    view.go_forward();
-    view.model.editor.routines.remove(0);
-    view.go_back();
-    assert_eq!(view.model.editor.view.selected, None, "the deleted record's step is skipped");
+    for index in 0..2 {
+        let opened = click(&mut view, Target::Button(RowId::EditorItem(index)));
+        assert!(matches!(opened, SettingsAction::OpenRecord(_)), "{opened:?}");
+    }
+    assert_eq!((view.page, view.model.editor.view.selected.clone()), (Page::Commands, None));
+    let new = click(&mut view, Target::Button(RowId::NewCommand));
+    assert!(matches!(new, SettingsAction::OpenRecord(_)), "a new one is made there too");
+    assert_eq!(view.model.editor.view.draft, None, "nothing is being made on the page");
 }
 
 #[test]
@@ -197,7 +193,7 @@ fn back_applies_a_field_first_and_stays_when_it_is_refused() {
 }
 
 #[test]
-fn back_cancels_a_confirm_stops_a_recording_and_keeps_a_draft() {
+fn back_cancels_a_confirm_and_stops_a_recording() {
     let mut view = view();
     click(&mut view, Target::Nav(Page::Bar));
     click(&mut view, Target::Button(RowId::ResetPage(Page::Bar)));
@@ -209,13 +205,6 @@ fn back_cancels_a_confirm_stops_a_recording_and_keeps_a_draft() {
     assert!(view.capturing());
     assert_eq!(view.go_back().action, SettingsAction::CaptureEnded);
     assert!(!view.capturing());
-    click(&mut view, Target::Nav(Page::Commands));
-    click(&mut view, Target::Button(RowId::NewCommand));
-    let draft = view.model.editor.view.draft;
-    assert!(draft.is_some());
-    click(&mut view, Target::Nav(Page::Hives));
-    view.go_back();
-    assert_eq!((view.page, view.model.editor.view.draft), (Page::Commands, draft));
 }
 
 #[test]

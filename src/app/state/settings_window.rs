@@ -1,7 +1,8 @@
-//! What the application keeps for the settings app: the window while it is
-//! open, the settings history (its own, apart from Start's and the bar's,
-//! for every change made in the window, and alive until Hexway restarts),
-//! and the last step, which a quick second change from the same row joins.
+//! What the application keeps for the settings app: the settings window and
+//! the editor window while each is open, the settings history (its own,
+//! apart from Start's and the bar's, for every change made in either, and
+//! alive until Hexway restarts), and the last step, which a quick second
+//! change from the same row joins.
 
 // -- Std Imports --
 use std::time::{Duration, Instant};
@@ -23,10 +24,31 @@ pub(super) struct LastStep {
     pub(super) serial: u64,
 }
 
+/// One of the two windows built from the settings window's parts: the
+/// settings window, or the editor window holding one record.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum Pane {
+    #[default]
+    Settings,
+    Record,
+}
+
 /// The settings app's part of the application state.
 #[derive(Default)]
 pub(super) struct SettingsApp {
     pub(super) instance: Option<SettingsInstance>,
+    /// The editor window, while it is open, and the window whose input is
+    /// being handled: the one a change's line and its Undo go to.
+    pub(super) record: Option<SettingsInstance>,
+    pub(super) acting: Pane,
+    /// The editor window's title as last given.
+    pub(super) record_title: String,
+    /// An editor window opened since Hexway started: the first says how
+    /// changes save.
+    pub(super) editor_seen: bool,
+    /// The Open dialog asked for by the editor window's fields, while it is
+    /// up: it is modal to that window, not the settings window.
+    pub(super) editor_dialog: bool,
     pub(super) history: History<Phrase>,
     pub(super) last_step: Option<LastStep>,
     /// Get started shows: the first run has not ended, or About asked.
@@ -35,6 +57,54 @@ pub(super) struct SettingsApp {
     pub(super) handover: super::setup::HandoverState,
     /// The export under review and the import being previewed.
     pub(super) setup_files: super::setup::SetupFilesState,
+}
+
+impl SettingsApp {
+    /// The window of `pane`, while it is open.
+    pub(super) fn pane_mut(&mut self, pane: Pane) -> Option<&mut SettingsInstance> {
+        match pane {
+            Pane::Settings => self.instance.as_mut(),
+            Pane::Record => self.record.as_mut(),
+        }
+    }
+
+    pub(super) fn pane(&self, pane: Pane) -> Option<&SettingsInstance> {
+        match pane {
+            Pane::Settings => self.instance.as_ref(),
+            Pane::Record => self.record.as_ref(),
+        }
+    }
+
+    /// The window whose input is being handled, while it is open.
+    pub(super) fn acting_mut(&mut self) -> Option<&mut SettingsInstance> {
+        self.pane_mut(self.acting)
+    }
+
+    /// A change was made: no status line's Undo stays, which would walk back
+    /// something else now.
+    pub(super) fn drop_status_actions(&mut self) {
+        for pane in [Pane::Settings, Pane::Record] {
+            if let Some(instance) = self.pane_mut(pane) {
+                if instance.view.drop_status_action() {
+                    instance.handle.invalidate_all();
+                }
+            }
+        }
+    }
+
+    /// The window recording a shortcut, while one does.
+    pub(super) fn capturing_pane(&self) -> Option<Pane> {
+        [Pane::Settings, Pane::Record]
+            .into_iter()
+            .find(|pane| self.pane(*pane).is_some_and(|instance| instance.view.capturing()))
+    }
+
+    /// Which of the two windows `window` is.
+    pub(super) fn pane_of(&self, window: crate::platform::WindowHandle) -> Option<Pane> {
+        [Pane::Settings, Pane::Record]
+            .into_iter()
+            .find(|pane| self.pane(*pane).is_some_and(|instance| instance.handle == window))
+    }
 }
 
 /// The serial of the step a change from `row` at `now` joins, if any: the

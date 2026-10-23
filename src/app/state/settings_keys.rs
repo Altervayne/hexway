@@ -1,20 +1,41 @@
-//! The settings window's keys: platform keys in the vocabulary Start and the
-//! window share, a recorded shortcut's raw keys, and Back and Forward from a
-//! mouse's side buttons or the keyboard's Browser keys.
+//! The settings window's and the editor window's keys: platform keys in the
+//! vocabulary Start and the windows share, a recorded shortcut's raw keys,
+//! Back and Forward from a mouse's side buttons or the keyboard's Browser
+//! keys, and the editor window's Ctrl+W and Ctrl+D.
 
 // -- Std Imports --
 use std::time::Instant;
 
 // -- Crate Imports --
 use super::AppState;
+use super::settings_window::Pane;
 use crate::app::input_words::start_key_event;
-use crate::platform::{Key, KeyEvent, RawKey};
+use crate::platform::{Key, KeyEvent, RawKey, WindowHandle};
 use crate::ui::{ChordKey, ChordKeyEvent};
 
 impl AppState {
-    /// A key reached the settings window.
-    pub(super) fn on_settings_key(&mut self, event: KeyEvent) {
+    /// A key reached the settings window or the editor window.
+    pub(super) fn on_settings_key(&mut self, window: WindowHandle, event: KeyEvent) {
+        let Some(pane) = self.settings_app.pane_of(window) else {
+            return;
+        };
+        self.settings_app.acting = pane;
         let now = Instant::now();
+        if pane == Pane::Record {
+            // Ctrl+W closes the editor window from any focus, a field's text
+            // applied first; Ctrl+D duplicates the step row focused.
+            match event {
+                KeyEvent::Pressed { key: Key::Letter('W'), modifiers, .. } if modifiers.control && !modifiers.alt => {
+                    self.close_record_window();
+                    return;
+                }
+                KeyEvent::Pressed { key: Key::Letter('D'), modifiers, .. } if modifiers.control && !modifiers.alt => {
+                    self.with_settings_view(|view| view.step_row_command(true));
+                    return;
+                }
+                _ => {}
+            }
+        }
         if let KeyEvent::Captured(captured) = event {
             let chord_key = ChordKeyEvent {
                 key: chord_key(captured.key),

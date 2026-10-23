@@ -64,7 +64,7 @@ pub(in crate::ui) fn row_text(
         .or_else(|| super::editor::hive_editor::row_words(model, spec.id, catalog));
     let taskbar_words = super::taskbar_page::taskbar_help(model, spec.id, catalog);
     let label = match (spec.id, spec.label) {
-        (RowId::HiveHotkey(index), _) => model
+        (RowId::HiveHotkey(index), _) if page != Page::Record => model
             .hive_hotkeys
             .get(index)
             .map_or_else(String::new, |hive| hive.name.clone()),
@@ -126,6 +126,9 @@ pub(in crate::ui) fn row_text(
             .or(screen_words.net.filter(|_| reason.is_none())),
     };
     let help = state.unwrap_or(help);
+    // An editor's record in use waits, dimmed, with the engine's reason.
+    let in_use = lock.is_none().then(|| record_reason(model, spec.id, catalog)).flatten();
+    let help = in_use.clone().unwrap_or(help);
     let resettable = lock.is_none()
         && (screen_words.resettable
             || (may_reset(spec)
@@ -141,7 +144,9 @@ pub(in crate::ui) fn row_text(
         help,
         lead,
         lock,
-        waits: reason.map(|reason| Waits { link: reason.link, holds: reason.holds }),
+        waits: reason
+            .map(|reason| Waits { link: reason.link, holds: reason.holds })
+            .or(in_use.as_ref().map(|_| Waits { link: None, holds: true })),
         note: note
             .filter(|(row, _)| *row == spec.id)
             .map(|(_, words)| words.render(catalog)),
@@ -150,8 +155,15 @@ pub(in crate::ui) fn row_text(
             || (spec.id == RowId::StartWithWindows && model.start_with_windows.is_none())
             || (spec.id == RowId::Handover && model.handover.is_some_and(|facts| facts.screens))
             || super::taskbar_page::taskbar_held(model, spec.id)
-            || reason.is_some_and(|reason| reason.holds),
+            || reason.is_some_and(|reason| reason.holds)
+            || in_use.is_some(),
     }
+}
+
+/// Why an editor window's row waits: a record in use cannot be deleted.
+fn record_reason(model: &SettingsModel, id: RowId, catalog: &Catalog) -> Option<String> {
+    super::editor::row_reason(&model.editor, id, catalog)
+        .or_else(|| super::editor::hive_editor::row_reason(model, id, catalog))
 }
 
 /// A user preset's name: its own, else a numbered one.

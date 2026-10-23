@@ -1,14 +1,14 @@
 //! The naming popover: a hive's name, colour and mode, over its button. It
 //! opens on a hive just made, which Esc and Done both keep (Esc with the
-//! name it was made with); "Edit hive..." opens the hive editor in Settings
-//! instead. Done saves what it shows as one step of the bar's history; a
-//! hive that follows the default mode keeps following it unless the person
-//! picks the other one. "Icon..." saves what it shows too, then the hive's
-//! icon is picked in Start, as a later step.
+//! name it was made with); "Edit hive..." keeps what it shows and opens the
+//! hive in the editor window. Done saves what it shows as one step of the
+//! bar's history; a hive that follows the default mode keeps following it
+//! unless the person picks the other one. "Icon..." saves what it shows too,
+//! then the hive's icon is picked in Start, as a later step.
 
 // -- Crate Imports --
 use super::AppState;
-use super::hive_flyout_words::{NAMING_DONE, NAMING_ICON};
+use super::hive_flyout_words::{EDIT_HIVE, NAMING_DONE, NAMING_ICON};
 use super::hive_state::hive_key;
 use super::hive_words::SUGGESTED_NAME;
 use crate::config::{HiveMode, HiveRecord};
@@ -53,6 +53,13 @@ impl AppState {
                 label: self.catalog().text(NAMING_ICON).to_owned(),
                 note: None,
                 separated: true,
+                confirm: None,
+            },
+            FlyoutRow::Action {
+                action: MenuAction::EditHive,
+                label: self.catalog().text(EDIT_HIVE).to_owned(),
+                note: None,
+                separated: false,
                 confirm: None,
             },
             FlyoutRow::Action {

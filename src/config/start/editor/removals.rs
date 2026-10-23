@@ -50,16 +50,7 @@ pub(super) fn removal_operations(
         }
         RecordEdit::DeleteCommand { command } => {
             let written = find(records, command).ok_or(RecordRefusal::Missing)?;
-            let runs_it = |target: Option<&str>| {
-                target.is_some_and(|target| target.eq_ignore_ascii_case(&written.section))
-            };
-            let user = records.routines.iter().find(|routine| {
-                routine
-                    .steps
-                    .iter()
-                    .any(|step| runs_it(step.keys.value("target")))
-            });
-            if let Some(routine) = user {
+            if let Some(routine) = records.routine_running(&written.section) {
                 return Err(RecordRefusal::InUse(routine.keys.section.clone()));
             }
             let target = TileTarget::Command(written.id.clone());

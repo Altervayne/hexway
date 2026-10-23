@@ -18,7 +18,6 @@ pub(super) const CARD_LEAD: TextKey = TextKey::new("hive.card.lead");
 pub(super) const CARD_OPEN_APP: TemplateKey<1> = TemplateKey::new("hive.card.open_app", ["app"]);
 pub(super) const CARD_SHIFT_KEEP: TextKey = TextKey::new("hive.card.shift_keep");
 pub(super) const CARD_SHIFT_MINIMIZE: TextKey = TextKey::new("hive.card.shift_minimize");
-pub(super) const CARD_EDIT: TextKey = TextKey::new("hive.card.edit");
 
 // A hive's menu, and its card's actions.
 pub(super) const BRING_FORWARD: TextKey = TextKey::new("hive.menu.bring_forward");
@@ -29,8 +28,12 @@ pub(super) const PUT_WINDOWS_BACK: TextKey = TextKey::new("hive.menu.put_windows
 pub(super) const SAVE_ARRANGEMENT: TextKey = TextKey::new("hive.menu.save_arrangement");
 pub(super) const NONE_OPEN: TextKey = TextKey::new("hive.menu.none_open");
 pub(super) const EDIT_HIVE: TextKey = TextKey::new("hive.menu.edit_hive");
+pub(super) const RENAME_HIVE: TextKey = TextKey::new("hive.menu.rename");
 pub(super) const DELETE_HIVE: TextKey = TextKey::new("hive.menu.delete_hive");
+pub(super) const DELETE_QUESTION: TextKey = TextKey::new("hive.menu.delete_question");
 pub(super) const USED_BY: TemplateKey<1> = TemplateKey::new("hive.menu.used_by", ["routine"]);
+/// A member window's way to its hive's editor. {hive}: the hive's name.
+pub(super) const EDIT_NAMED: TemplateKey<1> = TemplateKey::new("hive.menu.edit_named", ["hive"]);
 
 // A window menu's hive rows.
 pub(super) const CANNOT_MOVE: TextKey = TextKey::new("hive.menu.cannot_move");

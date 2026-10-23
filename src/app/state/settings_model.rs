@@ -5,6 +5,7 @@
 
 // -- Crate Imports --
 use super::AppState;
+use super::settings_window::Pane;
 use super::command_content::builtin_label;
 use super::hive_words::SUGGESTED_NAME;
 use super::routines::plan::action_named;
@@ -14,7 +15,7 @@ use crate::config::{
 };
 use crate::ui::copy::Phrase;
 use crate::ui::settings_copy::{CANNOT_SAVE, save_refusal_reason};
-use crate::ui::{BandChoice, BandItem, FolderKind, FolderLine, HiveHotkey, SettingsModel};
+use crate::ui::{BandChoice, BandItem, FolderKind, FolderLine, HiveHotkey, RecordOpen, SettingsModel};
 
 impl AppState {
     /// The settings window's model now.
@@ -179,21 +180,32 @@ impl AppState {
         .collect()
     }
 
-    /// Hand the settings window a fresh model, when it is open; it draws at
-    /// its next paint.
+    /// Hand the settings window and the editor window a fresh model, each
+    /// that is open; they draw at their next paint. The editor window holding
+    /// a hive names the bar's history in its caption, which its Undo walks.
     pub(super) fn refresh_settings_window(&mut self) {
-        if self.settings_app.instance.is_none() {
+        if self.settings_app.instance.is_none() && self.settings_app.record.is_none() {
             return;
         }
         let model = self.settings_model();
         let style = self.settings.effective.look.start_style;
         let catalog = self.catalog();
-        if let Some(instance) = self.settings_app.instance.as_mut() {
+        let bar_undo = self.windows.bar_history.undo_label().cloned();
+        for pane in [Pane::Settings, Pane::Record] {
+            let Some(instance) = self.settings_app.pane_mut(pane) else {
+                continue;
+            };
+            let mut model = model.clone();
+            if matches!(instance.view.record_open(), Some(RecordOpen::Hive(_))) {
+                model.undo_label = bar_undo.clone();
+                model.redo_label = None;
+            }
             instance.view.set_catalog(catalog);
             instance.view.set_model(model);
             instance.view.set_style(style);
             instance.follow_own_icon(&self.render_device, &self.settings.palette);
             instance.handle.invalidate_all();
         }
+        self.retitle_record_window();
     }
 }

@@ -37,8 +37,41 @@ pub(in crate::ui) fn matching_apps<'a>(model: &'a EditorModel, filter: &str) -> 
         .collect()
 }
 
-/// A list row's lines, each a name and whether it is the one chosen.
+/// One line of a list: a name, whether it is the one chosen, and what it
+/// does in a quieter line after it, when that is said.
+pub(in crate::ui) type ChoiceLine = (String, bool, String);
+
+/// A list row's lines.
 pub(in crate::ui) fn choice_lines(
+    model: &EditorModel,
+    id: RowId,
+    filter: &str,
+    catalog: &Catalog,
+) -> Vec<ChoiceLine> {
+    let lines = named_lines(model, id, filter, catalog);
+    let said = |name: (String, bool)| (name.0, name.1, String::new());
+    match id {
+        RowId::Editor(EditorRow::StepField(_, Field::Command)) => command_lines(model, id),
+        RowId::Editor(EditorRow::Draft) if model.view.draft == Some(DraftKind::StepCommand) => {
+            command_lines(model, id)
+        }
+        _ => lines.into_iter().map(said).collect(),
+    }
+}
+
+/// The quick commands a routine can run, each with its line as Start says
+/// it.
+fn command_lines(model: &EditorModel, id: RowId) -> Vec<ChoiceLine> {
+    let chosen = keys_of(model, id).and_then(|keys| keys.value("target")).unwrap_or_default();
+    model
+        .runnable_commands()
+        .into_iter()
+        .map(|command| (command.name.clone(), command.section.eq_ignore_ascii_case(chosen), command.line.clone()))
+        .collect()
+}
+
+/// A list row's lines, each a name and whether it is the one chosen.
+fn named_lines(
     model: &EditorModel,
     id: RowId,
     filter: &str,
@@ -62,13 +95,6 @@ pub(in crate::ui) fn choice_lines(
             })
             .collect()
     };
-    let commands = || {
-        model
-            .commands
-            .iter()
-            .map(|command| (command.name.clone(), chosen("target", &command.section)))
-            .collect()
-    };
     let hives = || {
         model
             .hives
@@ -85,7 +111,6 @@ pub(in crate::ui) fn choice_lines(
         RowId::Editor(EditorRow::Field(Field::Action) | EditorRow::StepField(_, Field::Action)) => {
             actions()
         }
-        RowId::Editor(EditorRow::StepField(_, Field::Command)) => commands(),
         RowId::Editor(EditorRow::StepField(_, Field::Hive)) => hives(),
         RowId::Editor(EditorRow::Windows(_)) => model
             .windows
@@ -109,7 +134,6 @@ pub(in crate::ui) fn choice_lines(
                 .draft
                 .or(model.view.kind_change.map(DraftKind::Command))
             {
-                Some(DraftKind::StepCommand) => commands(),
                 Some(DraftKind::StepHive) => hives(),
                 _ => actions(),
             }
@@ -143,11 +167,24 @@ impl SettingsView {
             let apps = matching_apps(editor, &editor.view.filter);
             self.listed_apps = Some(apps.iter().map(|app| app.parsing_name.clone()).collect());
         }
+        let empty = match id {
+            RowId::Editor(EditorRow::Windows(_)) => copy::NO_WINDOWS,
+            _ => copy::NO_CHOICES,
+        };
+        self.draw_choice_lines(context, palette, (id, bounds), &lines, empty)
+    }
+
+    /// `lines` of the list of row `id` in `bounds`, or `empty` said when it
+    /// has none.
+    pub(in crate::ui) fn draw_choice_lines(
+        &mut self,
+        context: &mut RenderContext<'_>,
+        palette: &Palette,
+        (id, bounds): (RowId, LogicalRect),
+        lines: &[ChoiceLine],
+        empty: crate::locale::TextKey,
+    ) -> Result<(), RenderError> {
         if lines.is_empty() {
-            let empty = match id {
-                RowId::Editor(EditorRow::Windows(_)) => copy::NO_WINDOWS,
-                _ => copy::NO_CHOICES,
-            };
             let line = LogicalRect {
                 bottom: bounds.top + LINE_ROW,
                 ..bounds
@@ -160,7 +197,7 @@ impl SettingsView {
                 TextAlignment::Leading,
             );
         }
-        for (index, (name, chosen)) in lines.iter().enumerate() {
+        for (index, (name, chosen, said)) in lines.iter().enumerate() {
             let top = bounds.top + index as f32 * LINE_ROW;
             let line = LogicalRect {
                 top,
@@ -197,6 +234,11 @@ impl SettingsView {
                 palette.text_secondary
             };
             context.draw_text(name, TextStyle::Body, text, ink, TextAlignment::Leading)?;
+            if !said.is_empty() {
+                let after = text.left + context.measure_text(name, TextStyle::Body).width.ceil() + 12.0;
+                let quiet = LogicalRect { left: after.min(text.right), ..text };
+                context.draw_text(said, TextStyle::Caption, quiet, palette.text_tertiary, TextAlignment::Leading)?;
+            }
             self.hits.push((line, target));
         }
         Ok(())

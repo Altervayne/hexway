@@ -30,6 +30,15 @@ impl StepRow {
     }
 }
 
+/// An answer to a run from its routine's editor: Retry and Skip while it is
+/// paused, Stop at any time.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RunAnswer {
+    Retry,
+    Skip,
+    Stop,
+}
+
 /// Which hotkey a row records.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum HotkeyTarget {
@@ -157,6 +166,20 @@ pub enum SettingsAction {
     },
     /// Run the routine or command written as this section, as it is saved.
     TestRecord(String),
+    /// Open the editor window on a record, or bring it forward on it.
+    OpenRecord(super::editor::RecordRequest),
+    /// Close the editor window: Done, or Close once its record went.
+    CloseRecord,
+    /// Write a new routine named `name`, as one step, landing as a tile on
+    /// `pin_page` when Start asked for it; then its first step, as another,
+    /// when it is made with one.
+    WriteRoutine {
+        name: String,
+        first_step: Option<Vec<(String, String)>>,
+        pin_page: Option<usize>,
+    },
+    /// An answer to the run of the routine the editor window holds.
+    RunAnswer(RunAnswer),
     /// Pick a path of `kind` for the editors' field of `row`.
     Browse {
         row: StepRow,

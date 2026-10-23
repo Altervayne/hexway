@@ -76,6 +76,17 @@ pub struct EditorRecords {
     pub routines: Vec<RoutineEntries>,
 }
 
+impl EditorRecords {
+    /// The first routine with a step naming the command `section` as its
+    /// target, of any kind and any case: a command it runs is not deleted.
+    pub fn routine_running(&self, section: &str) -> Option<&RoutineEntries> {
+        let runs_it = |target: Option<&str>| target.is_some_and(|target| target.eq_ignore_ascii_case(section));
+        self.routines
+            .iter()
+            .find(|routine| routine.steps.iter().any(|step| runs_it(step.keys.value("target"))))
+    }
+}
+
 /// Read the commands and routines of `store` as the editors show them.
 pub fn editor_records(store: &SettingsStore) -> EditorRecords {
     let class_of = |name: &str| name.split('.').next().unwrap_or("").to_ascii_lowercase();

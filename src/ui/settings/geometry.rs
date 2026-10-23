@@ -12,6 +12,18 @@ pub(in crate::ui) const TITLE_HEIGHT: f32 = 40.0;
 pub(in crate::ui) const HEADER_HEIGHT: f32 = 56.0;
 pub(in crate::ui) const RAIL_WIDTH: f32 = 248.0;
 pub(in crate::ui) const STATUS_HEIGHT: f32 = 40.0;
+/// The editor window's foot band: its status line and Done.
+pub(in crate::ui) const FOOT_HEIGHT: f32 = 56.0;
+/// The editor window's size when it opens (its column 656 across), and the
+/// smallest it can be made.
+pub const RECORD_SIZE: LogicalSize = LogicalSize {
+    width: 720.0,
+    height: 680.0,
+};
+pub const RECORD_MINIMUM_SIZE: LogicalSize = LogicalSize {
+    width: 560.0,
+    height: 440.0,
+};
 /// A caption button's cell.
 pub(in crate::ui) const CAPTION_CELL_WIDTH: f32 = 46.0;
 /// The window's size when it opens, and the smallest it can be made.
@@ -87,6 +99,33 @@ impl Regions {
                 right: size.width,
                 bottom: size.height,
             },
+            column_left,
+            column_width,
+        }
+    }
+
+    /// The editor window's regions: no rail, the header band and the content
+    /// across the whole width, and the foot band under them.
+    pub(in crate::ui) fn record(size: LogicalSize) -> Regions {
+        let available = (size.width - COLUMN_PADDING * 2.0).max(0.0);
+        let column_width = available.min(COLUMN_WIDEST).floor();
+        let column_left = (COLUMN_PADDING + ((available - column_width) / 2.0)).floor();
+        let foot_top = (size.height - FOOT_HEIGHT).max(TITLE_HEIGHT + HEADER_HEIGHT);
+        let across = |top: f32, bottom: f32| LogicalRect {
+            left: 0.0,
+            top,
+            right: size.width,
+            bottom,
+        };
+        Regions {
+            title: across(0.0, TITLE_HEIGHT),
+            rail: LogicalRect {
+                right: 0.0,
+                ..across(TITLE_HEIGHT, size.height)
+            },
+            header: across(TITLE_HEIGHT, TITLE_HEIGHT + HEADER_HEIGHT),
+            viewport: across(TITLE_HEIGHT + HEADER_HEIGHT, foot_top),
+            status: across(foot_top, size.height),
             column_left,
             column_width,
         }

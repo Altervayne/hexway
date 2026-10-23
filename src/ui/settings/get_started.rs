@@ -37,7 +37,6 @@ impl SettingsView {
         if let Some(outcome) = self
             .colours_activate(target)
             .or_else(|| self.start_button_activate(target))
-            .or_else(|| self.hive_activate(target))
         {
             return Some(outcome);
         }

@@ -11,6 +11,7 @@ use std::rc::Rc;
 // -- Crate Imports --
 use super::super::AppState;
 use super::super::picture_words::{DIALOG_ALL_FILES, DIALOG_PICTURES, DIALOG_TITLE};
+use super::super::settings_window::Pane;
 use crate::config::{ImportMode, LayoutEdit, TileTarget, path_name};
 use crate::locale::TextKey;
 use crate::platform::{PickKind, PickerWords, SystemEvent, pick_path};
@@ -53,8 +54,11 @@ impl AppState {
             return;
         }
         let owner = match path_use {
+            PathUse::EditorField(_) => match self.settings_app.record.as_ref() {
+                Some(instance) => instance.handle,
+                None => return,
+            },
             PathUse::Quickbar { from_start: false }
-            | PathUse::EditorField(_)
             | PathUse::ExportSetup
             | PathUse::ImportSetup
             | PathUse::StartButtonPicture
@@ -82,6 +86,7 @@ impl AppState {
         let slot = Rc::clone(&self.runs.picked_path);
         let poster = self.host.handle().worker_poster();
         open.set(true);
+        self.settings_app.editor_dialog = matches!(path_use, PathUse::EditorField(_));
         let scheduled = self.host.handle().run_outside_handler(move || {
             let picked = pick_path(owner, &words, pick).map_err(|error| error.to_string());
             open.set(false);
@@ -90,6 +95,7 @@ impl AppState {
         });
         if let Err(error) = scheduled {
             self.runs.dialog_open.set(false);
+            self.settings_app.editor_dialog = false;
             eprintln!("hexway: the Open dialog could not be shown: {error}");
         }
     }
@@ -101,6 +107,7 @@ impl AppState {
         let Some((path_use, picked)) = picked else {
             return;
         };
+        self.settings_app.editor_dialog = false;
         let over_start = matches!(
             path_use,
             PathUse::Tile { .. } | PathUse::Quickbar { from_start: true }
@@ -116,6 +123,11 @@ impl AppState {
                 eprintln!("hexway: {error}");
                 return;
             }
+        };
+        // What the pick changes is said in the window it was made for.
+        self.settings_app.acting = match path_use {
+            PathUse::EditorField(_) => Pane::Record,
+            _ => Pane::Settings,
         };
         match path_use {
             PathUse::Tile { page } => self.commit_layout_edit(LayoutEdit::Pin {

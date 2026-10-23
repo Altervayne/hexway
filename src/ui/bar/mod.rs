@@ -102,6 +102,7 @@ pub(in crate::ui) use tray::draw_drop_marker as draw_tray_drop_marker;
 pub use spec::{BarLook, BarSpec, Density, ModuleKind, Orientation, WidgetFrame};
 pub use veil::BarPainter;
 pub use hives::{HiveFace, HiveSegment, hive_monograms};
+pub(in crate::ui) use hives::draw_hive_mark;
 pub use window_list::{
     CallKind, CallShown, LaneState, MemberRow, OverlayShown, ProgressShown, SlotBadge, SlotFace, WindowChild,
     WindowListView, WindowSlot,

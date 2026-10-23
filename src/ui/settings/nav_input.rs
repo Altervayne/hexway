@@ -14,6 +14,7 @@ use super::copy;
 use super::history::Step;
 use super::outcome::{SettingsAction, SettingsOutcome};
 use super::page_words::row_label;
+use super::pages::Page;
 use super::row_rule::revealer;
 use super::rows::{Control, RowId, spec_of};
 use super::taskbar_page::TaskbarAction;
@@ -30,6 +31,8 @@ impl SettingsView {
             Target::Result(index) => return Some(self.open_result(index)),
             Target::Nav(page) | Target::Crumb(page) | Target::Link(_, page) => page,
             Target::Button(row) => match spec_of(row)?.control {
+                // A record's door opens its own window, never a page here.
+                Control::Door(Page::Record) => return None,
                 Control::Door(page) => page,
                 _ => return None,
             },

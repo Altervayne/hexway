@@ -8,20 +8,25 @@ use std::time::Instant;
 
 // -- Crate Imports --
 use super::AppState;
+use super::settings_lifecycle::SettingsOpening;
 use super::settings_window::offered_undo;
 use super::start_lifecycle::StartSource;
 use crate::app::input_words::start_pointer_event;
 use crate::app::uninstall::installed_program;
 use crate::config::{BackupPin, SettingKey, StoreOperation, UNINSTALL_ARGUMENT, reset_operation};
-use crate::platform::{LaunchRequest, MouseEvent, SystemCommand};
+use crate::platform::{LaunchRequest, MouseEvent, SystemCommand, WindowHandle};
 use crate::ui::copy::Phrase;
 use crate::ui::settings_copy as copy;
-use crate::ui::{CaptionCommand, QuickAction, SettingsAction, SettingsOutcome, WidgetAction};
+use crate::ui::{CaptionCommand, QuickAction, RunAnswer, RunChipAction, SettingsAction, SettingsOutcome, WidgetAction};
 
 impl AppState {
-    /// A pointer event reached the settings window.
-    pub(super) fn on_settings_mouse_input(&mut self, event: MouseEvent) {
-        let Some(instance) = self.settings_app.instance.as_ref() else {
+    /// A pointer event reached the settings window or the editor window.
+    pub(super) fn on_settings_mouse_input(&mut self, window: WindowHandle, event: MouseEvent) {
+        let Some(pane) = self.settings_app.pane_of(window) else {
+            return;
+        };
+        self.settings_app.acting = pane;
+        let Some(instance) = self.settings_app.pane(pane) else {
             return;
         };
         let event = start_pointer_event(event, |position| instance.surface.to_bar_local(position));
@@ -29,14 +34,32 @@ impl AppState {
         self.with_settings_view(|view| view.on_pointer(event, now));
     }
 
-    /// Draw, and do what an outcome asks.
+    /// Draw the window acting, and do what an outcome asks.
     pub(super) fn act_on_settings_outcome(&mut self, outcome: SettingsOutcome) {
         if outcome.redraw {
-            if let Some(instance) = &self.settings_app.instance {
+            if let Some(instance) = self.settings_app.acting_mut() {
                 instance.handle.invalidate_all();
             }
         }
+        let hive = self.acting_on_hive();
         match outcome.action {
+            SettingsAction::Undo if hive => self.undo_hive_edit(),
+            SettingsAction::UndoStep(serial) if hive => {
+                self.walk_bar_history(serial);
+                self.refresh_settings_window();
+            }
+            SettingsAction::Redo if hive => {}
+            SettingsAction::OpenRecord(request) => {
+                let asking = self.settings_app.acting_mut().map(|instance| instance.handle);
+                let opening = asking.map_or(SettingsOpening::Requested, SettingsOpening::FromWindow);
+                self.open_record_window(request, opening);
+            }
+            SettingsAction::CloseRecord => self.close_record_window(),
+            SettingsAction::RunAnswer(answer) => self.answer_run(match answer {
+                RunAnswer::Retry => RunChipAction::Retry,
+                RunAnswer::Skip => RunChipAction::Skip,
+                RunAnswer::Stop => RunChipAction::Stop,
+            }),
             SettingsAction::None => {}
             SettingsAction::Commit {
                 label,
@@ -123,12 +146,12 @@ impl AppState {
             SettingsAction::KeepChange => self.keep_guarded(),
             SettingsAction::RevertChange => self.revert_guarded(),
             SettingsAction::CopyText(text) => {
-                if let Some(owner) = self.settings_app.instance.as_ref().map(|instance| instance.handle) {
+                if let Some(owner) = self.settings_app.acting_mut().map(|instance| instance.handle) {
                     self.copy_to_clipboard(owner, text);
                 }
             }
             SettingsAction::Paste => {
-                if let Some(owner) = self.settings_app.instance.as_ref().map(|instance| instance.handle) {
+                if let Some(owner) = self.settings_app.acting_mut().map(|instance| instance.handle) {
                     self.paste_from_clipboard(owner, super::start_input::PasteTarget::Settings);
                 }
             }
@@ -138,7 +161,7 @@ impl AppState {
 
     /// A caption button's command, posted so its sizes are delivered.
     fn post_caption_command(&mut self, command: CaptionCommand) {
-        let Some(instance) = &self.settings_app.instance else {
+        let Some(instance) = self.settings_app.acting_mut() else {
             return;
         };
         let handle = instance.handle;

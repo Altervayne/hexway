@@ -91,6 +91,31 @@ pub fn set_hive_mode(hive: &HiveRecord, mode: Option<HiveMode>) -> Vec<StoreOper
     }]
 }
 
+/// The operations that make the routine with id `routine` reopen `hive`'s
+/// closed windows, or none: whether a click reopens them follows it, as
+/// `reopen` left unwritten says.
+pub fn set_hive_rebuild(hive: &HiveRecord, routine: Option<&str>) -> Vec<StoreOperation> {
+    let section = hive.record_name();
+    let mut operations = vec![match routine {
+        Some(routine) => StoreOperation::SetKey {
+            section: section.clone(),
+            key: "rebuild".to_owned(),
+            value: format!("routine.{routine}"),
+        },
+        None => StoreOperation::RemoveKey {
+            section: section.clone(),
+            key: "rebuild".to_owned(),
+        },
+    }];
+    if hive.reopen.is_some() {
+        operations.push(StoreOperation::RemoveKey {
+            section,
+            key: "reopen".to_owned(),
+        });
+    }
+    operations
+}
+
 /// Why a hive cannot be deleted: a routine step brings it forward, by the
 /// routine's name.
 #[derive(Clone, Debug, PartialEq, Eq)]

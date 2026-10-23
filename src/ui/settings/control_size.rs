@@ -217,6 +217,7 @@ pub(in crate::ui) fn control_size(
         Control::TextField
         | Control::PathField(_)
         | Control::Choices
+        | Control::StepHead
         | Control::StepActions
         | Control::KindChips
         | Control::ZonePicker

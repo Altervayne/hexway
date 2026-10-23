@@ -4,8 +4,9 @@
 //! Space activate it, the arrows walk the rail, a choice's options, the
 //! results and the band (Alt moves a chip), Alt+Left and Alt+Right go Back
 //! and Forward, Ctrl+F and F3 go to the search, and Ctrl+Z and Ctrl+Y walk
-//! the history. Esc cancels the innermost thing open and never closes the
-//! window or navigates.
+//! the history; in the editor window, which has no search, Up and Down walk
+//! the step rows (Alt moves the step) and Delete removes the one focused. Esc cancels the
+//! innermost thing open and never closes the window or navigates.
 
 // -- Std Imports --
 use std::time::Instant;
@@ -121,6 +122,7 @@ impl SettingsView {
             StartKey::Redo => SettingsOutcome::action(SettingsAction::Redo),
             StartKey::Tab => self.move_focus(!modifiers.shift),
             StartKey::Escape => self.escape(),
+            StartKey::Delete => self.step_row_command(false),
             StartKey::Enter if !repeat => match self.focus {
                 Some(target @ Target::ConfirmYes(_)) => self.activate(target, now),
                 Some(target) => {
@@ -156,6 +158,9 @@ impl SettingsView {
         if self.status.as_ref().is_some_and(|status| status.guard.is_some()) {
             return SettingsOutcome::action(SettingsAction::RevertChange);
         }
+        if self.record_open().is_some() {
+            return self.record_escape();
+        }
         if self.band_menu {
             self.band_menu = false;
         } else if let Some((row, _)) = self.confirm.take() {
@@ -177,6 +182,7 @@ impl SettingsView {
     /// moves it).
     fn vertical_key(&mut self, down: bool, modifiers: StartModifiers) -> SettingsOutcome {
         match self.focus {
+            Some(Target::StepRow(index)) => self.step_row_key(index, down, modifiers.alt),
             Some(Target::MapScreen(_)) => self.map_arrow(down),
             Some(Target::Nav(_)) => self.walk_rail(down),
             Some(Target::Result(index)) => {

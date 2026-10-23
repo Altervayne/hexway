@@ -212,6 +212,7 @@ impl SettingsView {
             Control::TextField
             | Control::PathField(_)
             | Control::Choices
+            | Control::StepHead
             | Control::StepActions
             | Control::KindChips
             | Control::ZonePicker

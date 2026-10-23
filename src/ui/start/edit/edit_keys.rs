@@ -30,6 +30,7 @@ impl Start {
     /// A command key while the name field is open.
     pub(in crate::ui::start) fn name_key(&mut self, key: StartKey, modifiers: StartModifiers) -> StartOutcome {
         match key {
+            StartKey::Enter if self.refuse_empty_record_name() => StartOutcome::redraw(true),
             StartKey::Enter => {
                 let kept = self.commit_name();
                 self.motion.page_changed_in_place();

@@ -1,9 +1,10 @@
 //! Where Back and Forward go in the settings window: a list of steps, each a
-//! place (a page, a search's results, an open record) with the scroll and
-//! the focus it was left at. A new step drops the steps ahead of it; a step
-//! to the place already shown is none; walking the rail moves one step
-//! however far it goes. Thirty steps at most, the oldest dropped. A step
-//! whose place is gone is skipped. Nothing is kept once the window closes.
+//! place (a page, a search's results) with the scroll and the focus it was
+//! left at. A record opens in the editor window, never as a step. A new
+//! step drops the steps ahead of it; a step to the place already shown is
+//! none; walking the rail moves one step however far it goes. Thirty steps
+//! at most, the oldest dropped. A step whose place is gone is skipped.
+//! Nothing is kept once the window closes.
 
 // -- Crate Imports --
 use super::pages::Page;
@@ -12,21 +13,12 @@ use super::target::Target;
 /// How many steps the history keeps.
 pub(in crate::ui) const HISTORY_STEPS: usize = 30;
 
-/// A record a step opens: a routine or quick command by its section, a hive
-/// by its id.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(in crate::ui) enum Record {
-    Routine(String),
-    Hive(String),
-}
-
 /// One place the window showed, and how it was left.
 #[derive(Clone, Debug, PartialEq)]
 pub(in crate::ui) struct Step {
     pub(in crate::ui) page: Page,
     /// The query while the step is a search's results; empty on a page.
     pub(in crate::ui) query: String,
-    pub(in crate::ui) record: Option<Record>,
     /// The screen the Screens page set up, by device name.
     pub(in crate::ui) screen: Option<String>,
     pub(in crate::ui) scroll: f32,
@@ -41,7 +33,6 @@ impl Step {
         Step {
             page,
             query: String::new(),
-            record: None,
             screen: None,
             scroll: 0.0,
             focus,
@@ -51,7 +42,7 @@ impl Step {
 
     /// Whether both steps show the same place.
     fn same_place(&self, other: &Step) -> bool {
-        self.page == other.page && self.query == other.query && self.record == other.record
+        self.page == other.page && self.query == other.query
     }
 }
 
@@ -115,7 +106,7 @@ impl History {
     }
 
     /// Fold the step shown into the one before when both show the same place
-    /// (a walk that came back, a record closed by hand), so Back always moves.
+    /// (a walk that came back), so Back always moves.
     pub(in crate::ui) fn collapse(&mut self) {
         if self.index == 0 || !self.steps[self.index - 1].same_place(self.current()) {
             return;
@@ -156,7 +147,7 @@ impl History {
 
 #[cfg(test)]
 mod tests {
-    use super::{HISTORY_STEPS, History, Record, Step};
+    use super::{HISTORY_STEPS, History, Step};
     use crate::ui::settings::pages::Page;
     use crate::ui::settings::rows::RowId;
     use crate::ui::settings::target::Target;
@@ -195,9 +186,6 @@ mod tests {
         assert_eq!(history.current().focus, Some(Target::Toggle(RowId::ScreenBar)));
         let results = Step { query: "tray".to_owned(), ..page(Page::Screens) };
         assert!(history.push(results), "the same page's results are another place");
-        let record = Step { record: Some(Record::Routine("routine.r1".to_owned())), ..page(Page::Commands) };
-        history.push(page(Page::Commands));
-        assert!(history.push(record), "an open record is another place");
     }
 
     #[test]
@@ -243,9 +231,5 @@ mod tests {
         assert_eq!(history.back(NOTHING_GONE).map(|step| step.page), Some(Page::Appearance), "no second Hives");
         assert!(!history.push(page(Page::Appearance)), "the place shown");
         assert_eq!(history.forward(NOTHING_GONE).map(|step| step.page), Some(Page::Hives), "Forward is kept");
-        history.push(Step { record: Some(Record::Hive("hive.h1".to_owned())), ..page(Page::Hives) });
-        history.current_mut().record = None;
-        history.collapse();
-        assert_eq!(history.back(NOTHING_GONE).map(|step| step.page), Some(Page::Appearance));
     }
 }

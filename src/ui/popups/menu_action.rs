@@ -19,7 +19,12 @@ pub enum MenuAction {
     BringForwardOther,
     PutBack,
     SaveArrangement,
+    /// The naming popover over the hive's plate.
+    RenameHive,
     EditHive,
+    /// A member window's menu: the editor of the hive whose button key is
+    /// this.
+    EditHiveOf(u64),
     DeleteHive,
     HiveIcon,
     /// A window's menu: make a hive of it, or of the windows the capture

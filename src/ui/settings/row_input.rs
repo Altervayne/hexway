@@ -28,14 +28,8 @@ impl SettingsView {
         if let Some(outcome) = self.navigation_activate(target) {
             return outcome;
         }
-        // Opening a record from its list is a step.
-        let record = self.record_here();
-        if matches!(target, Target::Button(RowId::EditorItem(_) | RowId::HiveItem(_))) {
-            self.keep_step();
-        }
         let hooked = self.editor_activate(target, began).or_else(|| self.setup_activate(target));
         if let Some(outcome) = hooked.or_else(|| self.status_activate(target)).or_else(|| self.taskbar_activate(target)) {
-            self.step_to_record(record);
             return outcome;
         }
         let act = SettingsOutcome::action;
@@ -132,6 +126,10 @@ impl SettingsView {
             Target::TextMenuPlate => SettingsOutcome::unchanged(),
             Target::ScopeChange => self.change_screen(),
             Target::Button(row) => self.activate_button(row),
+            // A routine not written yet has nothing to hold its shortcut.
+            Target::HotkeyChange(row @ RowId::Editor(_)) if self.hotkey_target(row).is_none() => {
+                SettingsOutcome::unchanged()
+            }
             Target::HotkeyChange(row) => {
                 self.capture = Some(Capture::new(row));
                 self.note = None;
@@ -185,8 +183,12 @@ impl SettingsView {
             | Target::Result(_) => SettingsOutcome::unchanged(),
             // The editors' own targets answer in `editor_activate` above.
             Target::Choice(..)
+            | Target::StepRow(_)
             | Target::StepAction(..)
             | Target::KindChip(_)
+            | Target::AfterChip(_)
+            | Target::HeaderAction
+            | Target::Done
             | Target::Template(_)
             | Target::Zone(..)
             | Target::Unplace

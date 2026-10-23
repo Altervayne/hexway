@@ -69,6 +69,10 @@ pub(in crate::ui) enum Target {
     TextMenuPlate,
     /// The status line's action.
     StatusAction,
+    /// The editor window's header action (Test run, Test, Bring forward),
+    /// and its Done.
+    HeaderAction,
+    Done,
     Scrollbar,
     /// A screen of the map, by its place in the model, and an edge of it.
     MapScreen(usize),
@@ -79,12 +83,15 @@ pub(in crate::ui) enum Target {
     /// The status line's Keep and Revert while a change waits to be kept.
     GuardKeep,
     GuardRevert,
-    /// The editors: a line of a list, a step's glyph button, a kind chip, a
-    /// template, a zone of a screen (both by place), "Where the app puts it",
-    /// and a field's Browse.
+    /// The editors: a line of a list, a step's row (which opens or closes
+    /// it), an open step's action, a kind chip of "Add a step" and of a
+    /// step's "Add a step after", a template, a zone of a screen (both by
+    /// place), "Where the app puts it", and a field's Browse.
     Choice(RowId, usize),
+    StepRow(usize),
     StepAction(usize, super::editor::StepAction),
     KindChip(usize),
+    AfterChip(usize),
     Template(usize),
     Zone(usize, usize),
     Unplace,

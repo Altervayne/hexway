@@ -131,6 +131,7 @@ pub(in crate::ui) fn editor_toggled(model: &EditorModel, id: RowId) -> bool {
 pub(in crate::ui) fn follow_typing(model: &mut EditorModel, row: RowId, text: &str) {
     match row {
         RowId::Editor(EditorRow::Draft) => model.view.filter = text.to_owned(),
+        RowId::Editor(EditorRow::Name) => model.view.named = true,
         RowId::Editor(EditorRow::Field(Field::App) | EditorRow::StepField(_, Field::App)) => {
             let section = keys_of(model, row).map(|keys| keys.section.clone());
             model.view.filter = text.to_owned();

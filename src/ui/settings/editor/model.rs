@@ -37,6 +37,23 @@ pub struct WindowChoice {
     pub process: String,
     pub app_user_model_id: Option<String>,
     pub explorer_folder: Option<String>,
+    /// The window by its handle's bits, and its process, which a hive takes
+    /// it by.
+    pub window: isize,
+    pub process_id: u32,
+}
+
+/// The run of a routine as its editor shows it: each step's station, the
+/// step under way, and why it waits when a failure paused it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EditorRun {
+    /// The routine, by section.
+    pub routine: String,
+    pub stations: Vec<crate::ui::StationState>,
+    pub at: usize,
+    pub paused: Option<String>,
+    /// It is under way, not only showing how it ended.
+    pub running: bool,
 }
 
 /// A hive a step can bring forward.
@@ -82,6 +99,13 @@ impl DraftKind {
     }
 }
 
+/// A list the hive editor opens under a row.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HiveListing {
+    AddWindow,
+    Reopens,
+}
+
 /// The editors' own state: what is open and what is being made.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct EditorView {
@@ -89,8 +113,25 @@ pub struct EditorView {
     pub selected: Option<String>,
     /// The routine's step shown with its fields, by section.
     pub expanded: Option<String>,
-    /// A step being made, before its required keys make it whole.
+    /// A step being made, before its required keys make it whole, and the
+    /// step it lands after: `None` puts it at the end.
     pub draft: Option<DraftKind>,
+    pub insert_after: Option<String>,
+    /// The step whose "Add a step after" shows its kind chips, by section.
+    pub after_chips: Option<String>,
+    /// A hive editor list open: the windows to add, or the routines that
+    /// reopen closed windows.
+    pub listing: Option<HiveListing>,
+    /// The first editor opened since Hexway started: the name's help says
+    /// how changes save.
+    pub first_open: bool,
+    /// What the editor window holds, while the view is one; the routine or
+    /// command it wrote while that was new; whether its record left the
+    /// file; and whether the name of a routine not written yet was typed in.
+    pub window: Option<super::RecordOpen>,
+    pub made: Option<String>,
+    pub gone: bool,
+    pub named: bool,
     /// A command whose kind is changing, by its place in the kind choices.
     pub kind_change: Option<usize>,
     /// The step whose matcher an open window is being chosen for.
@@ -125,8 +166,8 @@ pub struct EditorModel {
     /// Each connected screen's record id, in the settings' screen order, for
     /// a screen the file has a record of.
     pub screen_records: Vec<Option<String>>,
-    /// The routine running now, by section.
-    pub running: Option<String>,
+    /// The routine run under way, or the last one's end.
+    pub run: Option<EditorRun>,
     pub view: EditorView,
 }
 
@@ -177,6 +218,24 @@ impl EditorModel {
             .map(|item| item.name.as_str())
     }
 
+    /// The quick commands a routine can run: a search is left out, since a
+    /// routine never runs one.
+    pub fn runnable_commands(&self) -> Vec<&EditorItem> {
+        let searches = |section: &str| {
+            self.records.commands.iter().any(|command| {
+                command.section == section
+                    && command.value("kind").is_some_and(|kind| kind.eq_ignore_ascii_case("search"))
+            })
+        };
+        self.commands.iter().filter(|command| !searches(&command.section)).collect()
+    }
+
+    /// The run of the routine open, while one is under way.
+    pub fn open_run(&self) -> Option<&EditorRun> {
+        let selected = self.view.selected.as_deref()?;
+        self.run.as_ref().filter(|run| run.routine == selected)
+    }
+
     /// Whether the apps list shows under the app field of `section`.
     pub fn chooses_app(&self, section: &str) -> bool {
         self.view.choosing_app.as_deref() == Some(section) && !self.view.filter.trim().is_empty()
@@ -190,6 +249,14 @@ impl EditorModel {
                 .is_some_and(|section| self.items().any(|item| item.section == section))
         };
         if !exists(&view.selected) && view.selected.is_some() {
+            // The editor window keeps what it holds, to say it went.
+            self.view = EditorView {
+                window: view.window,
+                made: view.made,
+                pin_page: view.pin_page,
+                for_terminal: view.for_terminal,
+                ..EditorView::default()
+            };
             return;
         }
         self.view = view;
@@ -213,6 +280,12 @@ impl EditorModel {
         }
         if !held(&self.view.capturing) {
             self.view.capturing = None;
+        }
+        if !held(&self.view.after_chips) {
+            self.view.after_chips = None;
+        }
+        if !held(&self.view.insert_after) {
+            self.view.insert_after = None;
         }
         let picking = self.view.choosing_app.clone();
         if !held(&picking) && picking != self.view.selected {

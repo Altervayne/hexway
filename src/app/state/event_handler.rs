@@ -26,8 +26,8 @@ impl WindowEventHandler for AppState {
             self.draw_start_now();
             return;
         }
-        if self.is_settings_window(window) {
-            self.draw_settings_now();
+        if let Some(pane) = self.settings_app.pane_of(window) {
+            self.draw_pane(pane);
             return;
         }
         if window == self.runs.chip.handle {
@@ -117,7 +117,7 @@ impl WindowEventHandler for AppState {
         } else if window == self.status_flyout.handle {
             self.on_status_mouse_input(event);
         } else if self.is_settings_window(window) {
-            self.on_settings_mouse_input(event);
+            self.on_settings_mouse_input(window, event);
         } else {
             self.on_notice_mouse(window, event);
         }
@@ -133,7 +133,7 @@ impl WindowEventHandler for AppState {
         } else if window == self.status_flyout.handle && self.status_flyout.visible {
             self.on_status_key(event);
         } else if self.is_settings_window(window) {
-            self.on_settings_key(event);
+            self.on_settings_key(window, event);
         }
     }
 
@@ -184,14 +184,15 @@ impl WindowEventHandler for AppState {
             CloseAction::CloseFlyout => self.close_flyout(true),
             CloseAction::CloseStatus => self.close_status_flyout(true),
             CloseAction::CloseSettings => self.close_settings(),
+            CloseAction::CloseRecord => self.close_record_window(),
             CloseAction::Ignore => {}
             CloseAction::Exit => self.exit_from_outside(),
         }
     }
 
     fn on_resize(&mut self, window: WindowHandle, physical_size: PhysicalSize, dpi: u32) {
-        if self.is_settings_window(window) {
-            self.on_settings_resize(physical_size, dpi);
+        if let Some(pane) = self.settings_app.pane_of(window) {
+            self.on_settings_resize(pane, physical_size, dpi);
             return;
         }
         // Start and its shadow are placed and sized at each open; a resize that

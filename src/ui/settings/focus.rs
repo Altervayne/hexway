@@ -2,11 +2,16 @@
 //! order it is drawn (Back while it can go back, the search, the rail, the
 //! header's parent page, the rows, the status line), a segmented choice and
 //! the swatches once each (on what is chosen), the rail once (on the page
-//! shown), scrolling a stop in the content into view.
+//! shown), scrolling a stop in the content into view. In the editor window
+//! the step list is one stop, its rows walked with Up and Down, and the
+//! first Tab with nothing focused lands on the name.
 
 // -- Crate Imports --
 use super::SettingsView;
+use super::editor::EditorRow;
 use super::outcome::SettingsOutcome;
+use super::pages::Page;
+use super::rows::RowId;
 use super::target::Target;
 use crate::render::LogicalRect;
 
@@ -26,10 +31,12 @@ impl SettingsView {
         let current = self
             .focus
             .and_then(|focus| stops.iter().position(|stop| self.same_stop(*stop, focus)));
+        let name = [Target::Field(RowId::Editor(EditorRow::Name)), Target::Field(RowId::HiveName)];
+        let named = stops.iter().position(|stop| self.page == Page::Record && name.contains(stop));
         let next = match (current, forward) {
             (Some(index), true) => (index + 1) % stops.len(),
             (Some(index), false) => (index + stops.len() - 1) % stops.len(),
-            (None, true) => 0,
+            (None, true) => named.unwrap_or(0),
             (None, false) => stops.len() - 1,
         };
         self.focus = Some(stops[next]);
@@ -46,6 +53,7 @@ impl SettingsView {
                 stops[next],
                 Target::Back | Target::Search | Target::Nav(_) | Target::Crumb(_)
                     | Target::GuardKeep | Target::GuardRevert | Target::TrialKeep | Target::StatusAction
+                    | Target::HeaderAction | Target::Done
             );
             if !outside {
                 let content = bounds.top - viewport.top + self.scroll;
@@ -69,7 +77,17 @@ impl SettingsView {
             Target::MapScreen(index) => index == self.selected_screen(),
             Target::MapEdge(..) => false,
             Target::Swatch(index) => index == self.chosen_swatch(),
+            Target::StepRow(index) => index == self.step_list_stop(),
             other => other.takes_focus(),
+        }
+    }
+
+    /// The step row the step list's one stop rests on: the one focused, else
+    /// the open step's, else the first.
+    fn step_list_stop(&self) -> usize {
+        match self.focus {
+            Some(Target::StepRow(index)) => index,
+            _ => self.model.editor.expanded_step().map_or(0, |(index, _)| index),
         }
     }
 
@@ -79,6 +97,7 @@ impl SettingsView {
             (Target::Segment(row, _), Target::Segment(focused, _)) => row == focused,
             (Target::Swatch(_), Target::Swatch(_)) => true,
             (Target::MapScreen(_), Target::MapScreen(_)) => true,
+            (Target::StepRow(_), Target::StepRow(_)) => true,
             _ => stop == focus,
         }
     }

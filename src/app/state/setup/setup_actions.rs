@@ -26,7 +26,14 @@ impl AppState {
                 announce,
                 pin_page,
                 for_terminal,
-            } => self.commit_record((edit, label), coalesce, announce, (pin_page, for_terminal)),
+            } => {
+                self.commit_record((edit, label), coalesce, announce, (pin_page, for_terminal));
+            }
+            SettingsAction::WriteRoutine {
+                name,
+                first_step,
+                pin_page,
+            } => self.write_routine(name, first_step, pin_page),
             SettingsAction::PlaceStep {
                 step,
                 zone,

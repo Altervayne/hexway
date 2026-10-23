@@ -2,7 +2,9 @@
 //! lists the matching apps under it, and only a pick changes what opens.
 
 use super::model::{AppChoice, EditorItem, EditorModel};
-use super::rows::{EditorRow, Field, editor_rows};
+use super::record_open::{RecordOpen, RecordRequest};
+use super::record_rows;
+use super::rows::{EditorRow, Field};
 use crate::config::{BarStyle, RecordEdit, editor_records, store_from_text};
 use crate::locale::Catalog;
 use crate::ui::settings::SettingsView;
@@ -42,17 +44,15 @@ fn view() -> SettingsView {
         ],
         ..EditorModel::default()
     };
-    let mut view = SettingsView::new(settings, BarStyle::Premium, Catalog::english());
-    view.open_record("routine.r1");
-    view.activate(
-        Target::StepAction(0, super::StepAction::Expand),
-        Instant::now(),
-    );
+    let request = RecordRequest::of(RecordOpen::Record("routine.r1".to_owned()));
+    let mut view =
+        SettingsView::record_window(settings, BarStyle::Premium, Catalog::english(), (request, false));
+    view.activate(Target::StepRow(0), Instant::now());
     view
 }
 
 fn rows(view: &SettingsView) -> Vec<RowId> {
-    editor_rows(&view.model.editor)
+    record_rows(&view.model.editor)
         .iter()
         .map(|spec| spec.id)
         .collect()

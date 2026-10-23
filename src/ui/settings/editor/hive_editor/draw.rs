@@ -1,8 +1,8 @@
-//! The hive editor's controls, drawn: a hive's Edit (or Close) in the list,
-//! the open hive's name field, its colours as hexagons (the chosen one
-//! ringed), a member's Make lead and Remove, and the arrangement on the
-//! screen map: the connected screens in true proportion, each member in its
-//! zone with its title where it fits, the lead outlined.
+//! The hive editor's controls, drawn: the hive's name field, its colours as
+//! hexagons (the chosen one ringed), its mark with Icon..., a member's Make
+//! lead and Remove, "+ Add an open window" and the windows it lists, the
+//! routine that reopens closed windows with Choose... and its list, and the
+//! arrangement, which `map_draw` draws.
 
 // -- Crate Imports --
 use super::super::super::SettingsView;
@@ -12,16 +12,20 @@ use super::super::super::model::SettingsModel;
 use super::super::super::row_controls::RowButton;
 use super::super::super::rows::RowId;
 use super::super::super::target::Target;
+use super::super::draw_choices::ChoiceLine;
+use super::super::model::{HiveListing, WindowChoice};
 use super::open_hive;
 use crate::render::theme::{OBJECT_COLOURS, Palette, object_colour};
 use crate::render::{
     Error as RenderError, Fill, LogicalRect, RenderContext, Shape, ShapeAxis, TextAlignment,
     TextStyle,
 };
+use crate::ui::HiveFace;
+use crate::ui::bar::draw_hive_mark;
 use crate::ui::controls::{
-    BUTTON_HEIGHT, ButtonKind, FIELD_HEIGHT, FieldLook, button_width, desktop_layout,
-    draw_text_field,
+    BUTTON_HEIGHT, ButtonKind, FIELD_HEIGHT, FieldLook, button_width, draw_text_field,
 };
+use crate::ui::settings::control_size::LINE_ROW;
 
 /// The name field's width.
 pub(super) const NAME_WIDTH: f32 = 240.0;
@@ -31,6 +35,31 @@ pub(super) const MAP_HEIGHT: f32 = 208.0;
 const SWATCH_WIDTH: f32 = 28.0;
 const SWATCH_HEIGHT: f32 = 24.0;
 const SWATCH_GAP: f32 = 8.0;
+
+/// The hive's plate beside Icon..., as the bar draws it.
+pub(super) const PLATE_WIDTH: f32 = 26.0;
+
+/// A list of `count` lines' height: one line at least, for its empty line.
+pub(super) fn list_height(count: usize) -> f32 {
+    count.max(1) as f32 * LINE_ROW
+}
+
+/// The windows open now that are not in the open hive.
+pub(super) fn addable_windows(model: &SettingsModel) -> Vec<&WindowChoice> {
+    let held: Vec<isize> = open_hive(model)
+        .map(|hive| hive.members.iter().filter_map(|member| member.window).collect())
+        .unwrap_or_default();
+    model.editor.windows.iter().filter(|window| !held.contains(&window.window)).collect()
+}
+
+/// The name of the routine that reopens the open hive's closed windows, or
+/// None.
+pub(super) fn reopens_name(model: &SettingsModel, catalog: &crate::locale::Catalog) -> String {
+    let rebuild = open_hive(model).and_then(|hive| hive.rebuild.as_deref());
+    rebuild
+        .and_then(|section| model.editor.routines.iter().find(|routine| routine.section == section))
+        .map_or_else(|| catalog.text(copy::REOPENS_NONE).to_owned(), |routine| routine.name.clone())
+}
 
 /// The colours a hive can take: Hexway's by name, then the person's own.
 pub(super) fn colour_choices(model: &SettingsModel) -> Vec<String> {
@@ -62,13 +91,58 @@ impl SettingsView {
         bounds: LogicalRect,
     ) -> Result<bool, RenderError> {
         match row.spec.id {
-            RowId::HiveItem(index) => {
-                let open = self.model.hives.get(index).map(|hive| hive.id.as_str())
-                    == self.model.editor.view.hive.as_deref();
-                let label = if open { copy::CLOSE_HIVE_BUTTON } else { copy::EDIT_HIVE_BUTTON };
-                self.draw_hive_button(context, palette, (bounds.left, bounds.top), (label, Target::Button(row.spec.id), ButtonKind::Plain))?;
-            }
             RowId::HiveName => self.draw_hive_name(context, palette, bounds)?,
+            RowId::HiveIcon => {
+                let face = open_hive(&self.model).map(|hive| HiveFace {
+                    monogram: hive.monogram.clone(),
+                    glyph: hive.glyph.clone(),
+                    color: hive.colour.clone(),
+                    segments: Vec::new(),
+                    count: None,
+                    changed: false,
+                });
+                if let Some(face) = face {
+                    let center = (bounds.left + PLATE_WIDTH / 2.0, (bounds.top + bounds.bottom) / 2.0);
+                    draw_hive_mark(context, palette, (center, (PLATE_WIDTH, 21.0)), &face)?;
+                }
+                let at = (bounds.left + PLATE_WIDTH + 12.0, bounds.top);
+                self.draw_hive_button(context, palette, at, (copy::HIVE_ICON_BUTTON, Target::Button(row.spec.id), ButtonKind::Plain))?;
+            }
+            RowId::HiveAddWindow => {
+                let listing = self.model.editor.view.listing == Some(HiveListing::AddWindow);
+                let kind = if listing { ButtonKind::Accent } else { ButtonKind::Plain };
+                let at = (bounds.left, bounds.top - (FIELD_HEIGHT - BUTTON_HEIGHT) / 2.0);
+                self.draw_hive_button(context, palette, at, (copy::ADD_OPEN_WINDOW, Target::Button(row.spec.id), kind))?;
+            }
+            RowId::HiveWindows => {
+                let lines: Vec<ChoiceLine> = addable_windows(&self.model)
+                    .iter()
+                    .map(|window| (format!("{} - {}", window.app_name, window.title), false, String::new()))
+                    .collect();
+                self.draw_choice_lines(context, palette, (row.spec.id, bounds), &lines, copy::NO_WINDOWS)?;
+            }
+            RowId::HiveReopens => {
+                let name = reopens_name(&self.model, self.catalog);
+                let width = context.measure_text(&name, TextStyle::Body).width.ceil();
+                let words = LogicalRect { right: bounds.left + width, ..bounds };
+                context.draw_text(&name, TextStyle::Body, words, palette.text_primary, TextAlignment::Leading)?;
+                let listing = self.model.editor.view.listing == Some(HiveListing::Reopens);
+                let kind = if listing { ButtonKind::Accent } else { ButtonKind::Plain };
+                let at = (words.right + 12.0, bounds.top);
+                self.draw_hive_button(context, palette, at, (copy::CHOOSE_BUTTON, Target::Button(row.spec.id), kind))?;
+            }
+            RowId::HiveReopensList => {
+                let chosen = open_hive(&self.model).and_then(|hive| hive.rebuild.clone());
+                let none = self.catalog.text(copy::REOPENS_NONE).to_owned();
+                let lines: Vec<ChoiceLine> = super::reopen_choices(&self.model)
+                    .into_iter()
+                    .map(|(routine, name, line)| {
+                        let marked = routine == chosen;
+                        (if routine.is_none() { none.clone() } else { name }, marked, line)
+                    })
+                    .collect();
+                self.draw_choice_lines(context, palette, (row.spec.id, bounds), &lines, copy::NO_CHOICES)?;
+            }
             RowId::HiveColour => self.draw_hive_colours(context, palette, bounds)?,
             RowId::HiveMember(index) => {
                 let lead = open_hive(&self.model)
@@ -198,68 +272,6 @@ impl SettingsView {
                 context.stroke_shape(&hexagon(ring), 2.0, colour)?;
             }
             self.hits.push((cell, target));
-        }
-        Ok(())
-    }
-
-    fn draw_hive_map(
-        &mut self,
-        context: &mut RenderContext<'_>,
-        palette: &Palette,
-        bounds: LogicalRect,
-    ) -> Result<(), RenderError> {
-        let boxes: Vec<_> = self.model.screens.iter().map(|screen| screen.bounds).collect();
-        let screens = desktop_layout(&boxes, bounds, 4.0);
-        for screen in &screens {
-            context.fill_shape(&self.plate(*screen, 4.0), Fill::Solid(palette.surface_base))?;
-            context.outline_shape(&self.plate(*screen, 4.0), palette.stroke_strong)?;
-        }
-        let Some(hive) = open_hive(&self.model).cloned() else {
-            return Ok(());
-        };
-        for zone in &hive.zones {
-            let Some(screen) = self
-                .model
-                .screens
-                .iter()
-                .position(|line| line.device_name.eq_ignore_ascii_case(&zone.screen))
-                .and_then(|index| screens.get(index))
-            else {
-                continue;
-            };
-            let [left, top, width, height] = zone.rect;
-            let area = LogicalRect {
-                left: (screen.left + screen.width() * left + 1.0).round(),
-                top: (screen.top + screen.height() * top + 1.0).round(),
-                right: (screen.left + screen.width() * (left + width) - 1.0).round(),
-                bottom: (screen.top + screen.height() * (top + height) - 1.0).round(),
-            };
-            let Some(member) = hive.members.get(zone.member) else {
-                continue;
-            };
-            let plate = self.plate(area, 4.0);
-            let fill = if member.open {
-                palette.plate_hover
-            } else {
-                palette.surface_control.with_alpha(0.5)
-            };
-            context.fill_shape(&plate, Fill::Solid(fill))?;
-            if member.lead {
-                context.outline_shape(&plate, palette.text_primary)?;
-            }
-            if area.width() >= 48.0 && area.height() >= 24.0 {
-                let ink = if member.open {
-                    palette.text_primary
-                } else {
-                    palette.text_tertiary
-                };
-                let words = LogicalRect {
-                    left: area.left + 6.0,
-                    right: area.right - 6.0,
-                    ..area
-                };
-                context.draw_text(&member.title, TextStyle::Caption, words, ink, TextAlignment::Center)?;
-            }
         }
         Ok(())
     }

@@ -1,7 +1,8 @@
-//! The settings window while it is open: its window and surface on the shared
-//! device, its ui state, and the scale it draws at. Created on open where it
-//! will live, at that screen's scale, and dropped on close; field order is
-//! drop order, so the surface releases before the window is destroyed.
+//! The settings window, or the editor window, while it is open: its window
+//! and surface on the shared device, its ui state, and the scale it draws
+//! at. Created on open where it will live, at that screen's scale, and
+//! dropped on close; field order is drop order, so the surface releases
+//! before the window is destroyed.
 
 // -- Crate Imports --
 use crate::app::caption_logo::CaptionLogo;
@@ -15,7 +16,9 @@ use crate::render::{
     DpiScale, LogicalSize, MotionScale, RenderDevice, SurfaceOpacity, WindowSurface,
 };
 use crate::ui::copy::HEXWAY_SETTINGS;
-use crate::ui::{SETTINGS_MINIMUM_SIZE, SettingsModel, SettingsPainter, SettingsView};
+use crate::ui::{
+    RECORD_MINIMUM_SIZE, RecordRequest, SETTINGS_MINIMUM_SIZE, SettingsModel, SettingsPainter, SettingsView,
+};
 
 /// The settings window and what backs it.
 pub(super) struct SettingsInstance {
@@ -31,25 +34,31 @@ pub(super) struct SettingsInstance {
 
 impl SettingsInstance {
     /// Create the window, hidden, its client at `client` on a screen of
-    /// `dpi`, and its surface at the client's size as the window reports it.
+    /// `dpi`, and its surface at the client's size as the window reports it:
+    /// the settings window, or the editor window holding what `record`
+    /// names, `true` with it on the first editor opened.
     pub(super) fn new(
         render_device: &RenderDevice,
-        client: ScreenRectangle,
-        dpi: u32,
+        (client, dpi): (ScreenRectangle, u32),
         (model, style): (SettingsModel, BarStyle),
         catalog: &'static Catalog,
+        record: Option<(RecordRequest, bool)>,
     ) -> Result<SettingsInstance, Error> {
-        let window = create_settings_window(client, dpi, catalog.text(HEXWAY_SETTINGS))?;
+        let mut view = match record {
+            Some(opens) => SettingsView::record_window(model, style, catalog, opens),
+            None => SettingsView::new(model, style, catalog),
+        };
+        let (title, minimum) = match view.record_open() {
+            Some(_) => (view.window_title(), RECORD_MINIMUM_SIZE),
+            None => (catalog.text(HEXWAY_SETTINGS).to_owned(), SETTINGS_MINIMUM_SIZE),
+        };
+        let window = create_settings_window(client, dpi, &title)?;
         let handle = window.handle();
-        handle.set_minimum_size(
-            SETTINGS_MINIMUM_SIZE.width as u32,
-            SETTINGS_MINIMUM_SIZE.height as u32,
-        );
+        handle.set_minimum_size(minimum.width as u32, minimum.height as u32);
         let dpi = handle.dpi();
         let size = fallback_size(handle.client_size(), client);
         let surface =
             render_device.create_window_surface(handle, size, dpi, SurfaceOpacity::Opaque)?;
-        let mut view = SettingsView::new(model, style, catalog);
         view.set_size(logical_size(size, dpi));
         Ok(SettingsInstance {
             handle,

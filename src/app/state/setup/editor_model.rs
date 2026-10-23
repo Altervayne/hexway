@@ -69,6 +69,8 @@ impl AppState {
                     process,
                     app_user_model_id: aumid,
                     explorer_folder: identity.and_then(|identity| identity.explorer_folder.clone()),
+                    window: entry.bits(),
+                    process_id: entry.window().process_id(),
                 }
             })
             .collect();
@@ -127,7 +129,7 @@ impl AppState {
                 .iter()
                 .map(|screen| screen.record.clone())
                 .collect(),
-            running: None,
+            run: self.runs.runner.editor_run(self.catalog()),
             view: Default::default(),
         }
     }

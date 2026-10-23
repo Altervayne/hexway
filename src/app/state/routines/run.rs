@@ -212,6 +212,7 @@ impl AppState {
         if self.start.start.set_routine_progress(progress) && self.start.visible {
             self.start.handle.invalidate_all();
         }
+        self.follow_record_run();
     }
 
     /// Wake the runner when it next wants waking, or not at all.

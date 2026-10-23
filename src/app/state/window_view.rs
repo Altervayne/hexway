@@ -66,7 +66,7 @@ impl AppState {
             .map(|bar| bar.monitor_device_name.clone())
             .collect();
         let (hive_views, tabs) = self.hive_slot_views(surface_in_front);
-        let settings_slot = self.settings_slot(&main);
+        let own_slots = self.own_slots(&main);
         let mut slots_by_bar = Vec::with_capacity(self.bars.len());
         let mut views = Vec::with_capacity(self.bars.len());
         for bar in &self.bars {
@@ -111,7 +111,7 @@ impl AppState {
             } else {
                 WindowButtons::Icons
             };
-            let own = settings_slot
+            let own = own_slots
                 .iter()
                 .filter(|(screen, _)| screen.eq_ignore_ascii_case(&bar.monitor_device_name))
                 .filter(|_| lists_windows)

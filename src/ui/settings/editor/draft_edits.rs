@@ -1,7 +1,8 @@
 //! The step or command being made, finished: a typed text or a pick makes
-//! it whole, and it is written then as one step, a new step after the open
-//! one or at the end, a new command, or a command's change of kind (the old
-//! kind's keys out, the new kind's in). A wait step is written at once.
+//! it whole, and it is written then as one step, a new step after the step
+//! its chips were under or at the end, a new command, or a command's change
+//! of kind (the old kind's keys out, the new kind's in). A wait step is
+//! written at once.
 
 // -- Crate Imports --
 use super::edits::{Change, Keys, field_step, set};
@@ -25,7 +26,7 @@ fn kind_keys(keys: &RecordKeys) -> Keys {
 }
 
 /// The keys a whole new step or command of `draft` holds, from `value`.
-fn draft_keys(draft: DraftKind, value: String) -> Vec<(String, String)> {
+pub(super) fn draft_keys(draft: DraftKind, value: String) -> Vec<(String, String)> {
     let pair = |key: &str, value: String| (key.to_owned(), value);
     match draft {
         DraftKind::OpenPath | DraftKind::Command(0) => {
@@ -83,11 +84,21 @@ pub(in crate::ui) fn draft_change(
             Phrase::new(copy::STEP_NEW_COMMAND).with("name", value),
         ));
     }
+    add_step_change(model, draft_keys(draft, value), catalog)
+}
+
+/// The change adding a whole step of `keys` to the open routine, after the
+/// step the view names or at the end.
+pub(in crate::ui) fn add_step_change(
+    model: &EditorModel,
+    keys: Vec<(String, String)>,
+    catalog: &Catalog,
+) -> Option<Change> {
     let routine = model.open_routine()?;
     let edit = RecordEdit::AddStep {
         routine: routine.keys.section.clone(),
-        after: model.view.expanded.clone(),
-        keys: draft_keys(draft, value),
+        after: model.view.insert_after.clone(),
+        keys,
     };
     Some((
         edit,
@@ -108,7 +119,7 @@ pub(in crate::ui) fn draft_pick(
         .or(model.view.kind_change.map(DraftKind::Command))?;
     match draft {
         DraftKind::OpenApp => listed_app,
-        DraftKind::StepCommand => model.commands.get(index).map(|item| item.section.clone()),
+        DraftKind::StepCommand => model.runnable_commands().get(index).map(|item| item.section.clone()),
         DraftKind::StepAction | DraftKind::Command(2) => model
             .actions
             .get(index)
@@ -121,19 +132,10 @@ pub(in crate::ui) fn draft_pick(
     }
 }
 
-/// The change a new wait step makes: one second, at once.
-pub(in crate::ui) fn wait_step(model: &EditorModel, catalog: &Catalog) -> Option<Change> {
-    let routine = model.open_routine()?;
-    let edit = RecordEdit::AddStep {
-        routine: routine.keys.section.clone(),
-        after: model.view.expanded.clone(),
-        keys: vec![
-            ("kind".to_owned(), "wait".to_owned()),
-            ("milliseconds".to_owned(), "1000".to_owned()),
-        ],
-    };
-    Some((
-        edit,
-        Phrase::new(copy::STEP_ADD).with("name", open_name(model, catalog)),
-    ))
+/// The keys of a new wait step: one second, written at once.
+pub(in crate::ui) fn wait_keys() -> Vec<(String, String)> {
+    vec![
+        ("kind".to_owned(), "wait".to_owned()),
+        ("milliseconds".to_owned(), "1000".to_owned()),
+    ]
 }

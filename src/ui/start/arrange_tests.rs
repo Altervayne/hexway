@@ -2,7 +2,8 @@
 //! program it was pinned from, a routine or a command in a folder runs as it
 //! does on the page, the footer's chip after an undo offers Redo,
 //! Retry after a failed save, no "Run as administrator" for a packaged app,
-//! All apps taking the band's place, and the "..." menu's Lock Start layout.
+//! All apps taking the band's place, the "..." menu's Lock Start layout,
+//! a routine's or quick command's own rows, and the name its tile keeps.
 
 #[cfg(test)]
 mod tests {
@@ -194,6 +195,49 @@ mod tests {
         let row = lock_row(&harness);
         assert!(row.action.is_none());
         assert_eq!(row.note.as_deref(), Some("Set in config.ini [start]"));
+    }
+
+    #[test]
+    fn a_routine_s_menu_runs_it_stops_it_while_it_runs_and_opens_its_editor() {
+        use crate::ui::start::edit::MenuAction;
+        let mut harness = Harness::new(&page_of(1), false);
+        let routine = TileTarget::Routine("r1".to_owned());
+        let labels = |harness: &Harness, target: &TileTarget| -> Vec<String> {
+            let run = MenuAction::Activate(Target::Row(0));
+            harness.start.record_rows(target, run).into_iter().map(|row| row.label).collect()
+        };
+        assert_eq!(labels(&harness, &routine), ["Run", "Edit routine..."]);
+        let command = TileTarget::Command("c1".to_owned());
+        assert_eq!(labels(&harness, &command), ["Run", "Edit quick command..."]);
+        harness.start.set_routine_progress(Some(crate::ui::RoutineProgress {
+            routine: "r1".to_owned(),
+            stations: vec![crate::ui::StationState::Running],
+            failed: false,
+        }));
+        assert_eq!(labels(&harness, &routine), ["Run", "Stop routine", "Edit routine..."]);
+        let edit = harness.start.record_rows(&routine, MenuAction::Activate(Target::Row(0))).pop().expect("a row");
+        assert!(edit.separated, "the editor's row stands apart");
+        assert_eq!(edit.action, Some(MenuAction::Request(StartAction::EditRecord(routine))));
+    }
+
+    #[test]
+    fn a_routine_s_tile_keeps_a_name_and_enter_on_an_empty_one_puts_it_back() {
+        use crate::ui::controls::TextEdit;
+        use crate::ui::start::edit::NameSubject;
+        let tile = StartTile {
+            record: Some("tile.t1".to_owned()),
+            ..runnable(TileTarget::Routine("work".to_owned()), "Work")
+        };
+        let mut start = opened(vec![StartItem::Tile(tile)]);
+        let address = start.address_of(0, None).expect("an address");
+        start.begin_rename(NameSubject::Item(address));
+        if let Some(field) = start.arrange.name.as_mut() {
+            field.text = TextEdit::default();
+        }
+        let outcome = start.on_key_at(press(StartKey::Enter, false), Instant::now());
+        assert_eq!(outcome.action, StartAction::None, "nothing is renamed");
+        let kept = start.arrange.name.as_ref().map(|field| field.text.text().to_owned());
+        assert_eq!(kept.as_deref(), Some("Work"), "the field stays, its name back");
     }
 
     fn runnable(target: TileTarget, label: &str) -> StartTile {

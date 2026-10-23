@@ -193,6 +193,7 @@ impl Start {
             Some(Target::Row(index)) => self.result_rows(index),
             Some(Target::More) => self.more_rows(),
             Some(Target::ChipMore) => self.band_more_rows(),
+            Some(Target::Chip(index)) => self.chip_rows(index),
             Some(Target::ChipAdd) => self.band_add_rows(),
             Some(Target::AddTile) => self.add_tile_rows(),
             Some(Target::Grid) | None if !self.in_results() && self.arrange.all_apps.is_none() => {

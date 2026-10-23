@@ -1,12 +1,12 @@
 //! What a close request does, decided by the surface it names and where it
 //! came from. The person's own close command (Alt+F4) on any of Hexway's
 //! surfaces does what Esc does there; on one that answers no keys, the host
-//! included, it does nothing. The settings window is an ordinary window: a
-//! close from anywhere, its own caption, a taskbar or another tool, closes it
-//! and nothing else. Only an external close of any other window ends the app,
-//! so a surface added later can never quit Hexway by default. Closing the
-//! window list surface or the status window gives the focus back before it
-//! hides.
+//! included, it does nothing. The settings window and the editor window are
+//! ordinary windows: a close from anywhere, its own caption, a taskbar or
+//! another tool, closes the one it names and nothing else. Only an external
+//! close of any other window ends the app, so a surface added later can
+//! never quit Hexway by default. Closing the window list surface or the
+//! status window gives the focus back before it hides.
 
 // -- Crate Imports --
 use super::AppState;
@@ -28,6 +28,8 @@ pub(super) enum Surface {
     Host,
     /// The settings window.
     Settings,
+    /// The editor window.
+    Record,
     /// A bar, the run chip, or a click-through window: none takes keys.
     Other,
 }
@@ -43,17 +45,20 @@ pub(super) enum CloseAction {
     CloseStatus,
     /// Close the settings window, and only it.
     CloseSettings,
+    /// Close the editor window, and only it.
+    CloseRecord,
     /// Nothing to dismiss.
     Ignore,
     /// End the app.
     Exit,
 }
 
-/// Route a close request. The settings window closes whatever asks; an
-/// external `WM_CLOSE` on any other window ends the app.
+/// Route a close request. The settings window and the editor window close
+/// whatever asks; an external `WM_CLOSE` on any other window ends the app.
 pub(super) fn route_close_request(surface: Surface, source: CloseSource) -> CloseAction {
     match (surface, source) {
         (Surface::Settings, _) => CloseAction::CloseSettings,
+        (Surface::Record, _) => CloseAction::CloseRecord,
         (_, CloseSource::External) => CloseAction::Exit,
         (Surface::Start, CloseSource::User) => CloseAction::HideStart,
         (Surface::Flyout, CloseSource::User) => CloseAction::CloseFlyout,
@@ -89,6 +94,9 @@ impl AppState {
     pub(super) fn surface_of(&self, window: WindowHandle) -> Surface {
         if window == self.status_flyout.handle {
             return Surface::Status;
+        }
+        if self.settings_app.record.as_ref().is_some_and(|instance| instance.handle == window) {
+            return Surface::Record;
         }
         surface_named(
             window,
@@ -180,6 +188,13 @@ mod tests {
                 route_close_request(Surface::Settings, source),
                 CloseAction::CloseSettings
             );
+        }
+    }
+
+    #[test]
+    fn alt_f4_or_any_close_on_the_editor_window_closes_only_it() {
+        for source in [CloseSource::User, CloseSource::External] {
+            assert_eq!(route_close_request(Surface::Record, source), CloseAction::CloseRecord);
         }
     }
 

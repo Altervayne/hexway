@@ -92,6 +92,20 @@ pub(super) fn draw_mark(
     )
 }
 
+/// A hive's mark as its button draws it, `size` wide and tall around
+/// `center`, for a view outside the bar: its letters or its own glyph, in its
+/// colour.
+pub(in crate::ui) fn draw_hive_mark(
+    context: &mut RenderContext<'_>,
+    palette: &Palette,
+    (center, size): ((f32, f32), (f32, f32)),
+    face: &HiveFace,
+) -> Result<(), RenderError> {
+    let colours = MarkColours::of(face, palette);
+    let glyph = face.glyph.as_deref().and_then(glyph_for_token);
+    draw_mark(context, center, size, (&face.monogram, glyph), &colours)
+}
+
 /// The tab on the plate's far edge, inside it.
 pub(in crate::ui::bar) fn tab_rect(plate: LogicalRect, edge: DockEdge) -> LogicalRect {
     let (center_x, center_y) = (

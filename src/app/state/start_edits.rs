@@ -182,7 +182,15 @@ impl AppState {
     /// a bar reconciles, which hides Start only when it must.
     pub(super) fn resolve_if_settings(&mut self, operations: &[StoreOperation]) {
         match effect_of(operations) {
-            SettingsEffect::Nothing => {}
+            SettingsEffect::Nothing => {
+                // A quick command shows in the settings and editor windows too.
+                let command = |operation: &StoreOperation| {
+                    operation.subject().get(..8).is_some_and(|class| class.eq_ignore_ascii_case("command."))
+                };
+                if operations.iter().any(command) {
+                    self.refresh_settings_window();
+                }
+            }
             SettingsEffect::Icons => self.refresh_window_lists(),
             SettingsEffect::Resolve => {
                 let screens = self.settings.screens.clone();

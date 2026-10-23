@@ -6,7 +6,8 @@
 //! and glyphs. Where its parts sit is handed to the window for its hit test.
 
 // -- Crate Imports --
-use super::geometry::{Regions, TITLE_HEIGHT};
+use super::geometry::TITLE_HEIGHT;
+use super::pages::Page;
 use super::{CaptionLayout, SettingsView};
 use super::copy;
 use super::header_draw::BACK_CELL_WIDTH;
@@ -27,7 +28,7 @@ const ACTION_WIDEST: f32 = 280.0;
 impl SettingsView {
     /// Where the caption's parts sit.
     pub fn caption_layout(&self) -> CaptionLayout {
-        let regions = Regions::of(self.size);
+        let regions = self.regions();
         let controls = self
             .hits
             .iter()
@@ -49,12 +50,17 @@ impl SettingsView {
         bounds: LogicalRect,
     ) -> Result<(), RenderError> {
         context.fill_rect(bounds, palette.surface_base)?;
-        self.draw_back_cell(context, palette)?;
+        // The editor window has no Back: there is nothing to go back to.
+        let record = self.page == Page::Record;
+        let lead = if record { 0.0 } else { BACK_CELL_WIDTH };
+        if !record {
+            self.draw_back_cell(context, palette)?;
+        }
         let center_y = (bounds.top + bounds.bottom) / 2.0;
         draw_caption_logo(
             context,
             LogicalPoint {
-                x: BACK_CELL_WIDTH + 20.0,
+                x: lead + 20.0,
                 y: center_y,
             },
         )?;
@@ -63,15 +69,22 @@ impl SettingsView {
         } else {
             palette.text_tertiary
         };
-        let title = self.catalog.text(HEXWAY_SETTINGS);
-        let title_width = context.measure_text(title, TextStyle::Caption).width.ceil();
+        let title = match record {
+            true => self.window_title(),
+            false => self.catalog.text(HEXWAY_SETTINGS).to_owned(),
+        };
+        let title_width = context
+            .measure_text(&title, TextStyle::Caption)
+            .width
+            .ceil()
+            .min(bounds.width() / 2.0);
         let title_box = LogicalRect {
-            left: BACK_CELL_WIDTH + 42.0,
-            right: BACK_CELL_WIDTH + 42.0 + title_width,
+            left: lead + 42.0,
+            right: lead + 42.0 + title_width,
             ..bounds
         };
         context.draw_text(
-            title,
+            &title,
             TextStyle::Caption,
             title_box,
             ink,

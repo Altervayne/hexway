@@ -34,6 +34,8 @@ pub enum Page {
     StartButton,
     /// The tray's icons, under Bar.
     Tray,
+    /// The one record an editor window holds: on no rail, found by no search.
+    Record,
 }
 
 impl Page {
@@ -67,7 +69,7 @@ impl Page {
             Page::Calendar => copy::PAGE_CALENDAR,
             Page::QuickSettings => copy::PAGE_QUICK_SETTINGS,
             Page::Start => copy::PAGE_START,
-            Page::Commands => copy::PAGE_COMMANDS,
+            Page::Commands | Page::Record => copy::PAGE_COMMANDS,
             Page::Hives => copy::PAGE_HIVES,
             Page::Keyboard => copy::PAGE_KEYBOARD,
             Page::Setup => copy::PAGE_SETUP,
@@ -88,7 +90,7 @@ impl Page {
             Page::Calendar => &glyph_settings::CALENDAR,
             Page::QuickSettings => &glyph_set::SETTINGS,
             Page::Start => &glyph_set::APPS,
-            Page::Commands => &glyph_set::SEQUENCE,
+            Page::Commands | Page::Record => &glyph_set::SEQUENCE,
             Page::Hives => &glyph_settings::HONEYCOMB,
             Page::Keyboard => &glyph_settings::KEYBOARD,
             Page::Setup => &glyph_set::PAGE,

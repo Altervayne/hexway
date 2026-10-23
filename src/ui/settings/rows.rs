@@ -54,11 +54,13 @@ pub(in crate::ui) enum Control {
     /// The whole row opens this page, marked with a chevron.
     Door(Page),
     /// The editors' controls: a text field, a path field with Browse, a list
-    /// to pick from, a step's glyph buttons, the kinds a new step starts
+    /// to pick from, a step row's station and chevron, an open step's
+    /// actions (or a paused step's answers), the kinds a new step starts
     /// from, a step's zone picker and the layout stage.
     TextField,
     PathField(crate::ui::start::PathKind),
     Choices,
+    StepHead,
     StepActions,
     KindChips,
     ZonePicker,
@@ -133,6 +135,8 @@ pub(in crate::ui) fn page_rows(page: Page) -> &'static [RowSpec] {
         Page::About => ABOUT,
         Page::Colours => super::colours::COLOURS,
         Page::StartButton => super::colours::START_BUTTON_PAGE,
+        // Its rows are the record's, from the model.
+        Page::Record => &[],
     }
 }
 

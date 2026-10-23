@@ -7,6 +7,12 @@ use crate::locale::{PluralKey, TemplateKey, TextKey};
 
 // Menu rows.
 pub(super) const OPEN: TextKey = TextKey::new("start.menu.open");
+pub(super) const RUN: TextKey = TextKey::new("start.menu.run");
+pub(super) const STOP_ROUTINE: TextKey = TextKey::new("start.menu.stop_routine");
+pub(super) const EDIT_ROUTINE: TextKey = TextKey::new("start.menu.edit_routine");
+pub(super) const EDIT_COMMAND: TextKey = TextKey::new("start.menu.edit_command");
+pub(super) const ADD_TO_BAND: TextKey = TextKey::new("start.menu.add_to_band");
+pub(super) const REMOVE_FROM_BAND: TextKey = TextKey::new("start.menu.remove_from_band");
 pub(super) const OPEN_FOLDER: TextKey = TextKey::new("start.menu.open_folder");
 pub(super) const SIZE_SMALL: TextKey = TextKey::new("start.menu.size_small");
 pub(super) const SIZE_MEDIUM: TextKey = TextKey::new("start.menu.size_medium");

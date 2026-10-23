@@ -14,7 +14,7 @@ use super::AppState;
 use super::routines::run::UNUSABLE_STEP;
 use crate::app::input_words::{start_key_event, start_pointer_event};
 use crate::platform::{KeyEvent, MouseEvent, PathPresence, SystemEvent, WindowHandle, copy_text, paste_text};
-use crate::ui::{StartAction, StartOutcome, TileStatus};
+use crate::ui::{RecordOpen, RecordRequest, StartAction, StartOutcome, TileStatus};
 
 /// The surface a paste was read for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -74,6 +74,12 @@ impl AppState {
             StartAction::AccountName(alias) => self.set_account_name(alias),
             StartAction::AccountPicture { picture, picked } => self.set_account_picture(picture, picked),
             StartAction::AccountPicker(event) => self.on_account_picker(event),
+            StartAction::EditRecord(target) => {
+                let request = RecordRequest::of(RecordOpen::Record(target.to_text()));
+                self.open_record_window(request, super::settings_lifecycle::SettingsOpening::Requested);
+            }
+            StartAction::StopRoutine => self.answer_run(crate::ui::RunChipAction::Stop),
+            StartAction::RenameRecord { target, item, name } => self.rename_record(&target, item, &name),
         }
         self.sync_drag_window();
         self.request_wanted_icons();

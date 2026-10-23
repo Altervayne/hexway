@@ -193,7 +193,7 @@ pub(in crate::ui) fn choice_change(
         )],
         Field::Command => vec![set(
             "target",
-            Some(model.commands.get(index)?.section.clone()),
+            Some(model.runnable_commands().get(index)?.section.clone()),
         )],
         Field::Hive => vec![set(
             "target",

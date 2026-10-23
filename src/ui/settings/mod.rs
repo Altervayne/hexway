@@ -44,6 +44,7 @@ mod pages;
 mod pointer;
 mod radio_lines;
 mod rail_draw;
+mod record;
 mod rail_items;
 mod result_label;
 mod results_layout;
@@ -91,12 +92,12 @@ use {band_list::BandDrag, capture::Capture, fields::FieldEdit, geometry::Regions
 use {layout::ContentLayout, rows::RowId, search::SearchHit, status::Status, target::Target};
 
 pub use {capture::{ChordKey, ChordKeyEvent}, colours::SeedDraft};
-pub use {geometry::{SETTINGS_MINIMUM_SIZE, SETTINGS_SIZE}, layers::SettingsPainter};
+pub use {geometry::{RECORD_MINIMUM_SIZE, RECORD_SIZE, SETTINGS_MINIMUM_SIZE, SETTINGS_SIZE}, layers::SettingsPainter};
 pub use model::{
     BandChoice, ExportReview, FolderKind, FolderLine, HandoverFacts, HiveHotkey, ImportPreview,
     RememberedScreen, ScreenLine, SettingsModel, screen_number,
 };
-pub use outcome::{CaptionCommand, HotkeyTarget, SettingsAction, SettingsOutcome, StepRow};
+pub use outcome::{CaptionCommand, HotkeyTarget, RunAnswer, SettingsAction, SettingsOutcome, StepRow};
 pub use {pages::Page, screen_values::edge_name};
 pub use status_page::{CalendarFileLine, CalendarModel, TrayLine};
 pub use taskbar_page::{TaskbarAction, TaskbarFacts, TaskbarState, WinKeySwitch};
@@ -234,6 +235,7 @@ impl SettingsView {
         model.editor.keep_view(std::mem::take(&mut self.model.editor.view));
         self.model = model;
         self.follow_screens();
+        self.follow_record();
         let locked = self
             .field
             .as_ref()
@@ -288,6 +290,9 @@ impl SettingsView {
     }
 
     fn regions(&self) -> Regions {
-        Regions::of(self.size)
+        match self.page {
+            Page::Record => Regions::record(self.size),
+            _ => Regions::of(self.size),
+        }
     }
 }

@@ -39,12 +39,22 @@ impl Start {
             Some(inner) => Target::Inner(spot.index, inner),
             None => Target::Tile(spot.index),
         };
-        let open_row = MenuRow::new(open, Some(&glyph_edit::EXTERNAL), MenuAction::Activate(opened));
-        rows.push(if rows.is_empty() {
-            open_row
-        } else {
-            open_row.separated()
-        });
+        // A routine's or quick command's tile runs it, and leads to its
+        // editor.
+        let record = match item {
+            StartItem::Tile(tile) => tile
+                .target
+                .as_ref()
+                .filter(|target| matches!(target, TileTarget::Routine(_) | TileTarget::Command(_))),
+            _ => None,
+        };
+        match record {
+            Some(target) => rows.extend(self.record_rows(target, MenuAction::Activate(opened))),
+            None => {
+                let open_row = MenuRow::new(open, Some(&glyph_edit::EXTERNAL), MenuAction::Activate(opened));
+                rows.push(if rows.is_empty() { open_row } else { open_row.separated() });
+            }
+        }
         if folder {
             rows.extend(self.freeform_size_rows(item.footprint(), (&address, spot), GROUP_FOOTPRINTS));
         }
@@ -123,18 +133,13 @@ impl Start {
             page: self.page,
             cell: None,
         };
-        let mut rows = vec![
-            MenuRow::new(
-                self.text(OPEN),
-                Some(&glyph_edit::EXTERNAL),
-                MenuAction::Activate(Target::FolderItem(inner)),
-            ),
-            MenuRow::new(
-                self.text(REMOVE_FROM_FOLDER),
-                Some(&glyph_edit::EXTERNAL),
-                MenuAction::Edit(out),
-            ),
-        ];
+        let opened = MenuAction::Activate(Target::FolderItem(inner));
+        let mut rows = match &tile.target {
+            Some(target @ (TileTarget::Routine(_) | TileTarget::Command(_))) => self.record_rows(target, opened),
+            _ => vec![MenuRow::new(self.text(OPEN), Some(&glyph_edit::EXTERNAL), opened)],
+        };
+        let remove = MenuRow::new(self.text(REMOVE_FROM_FOLDER), Some(&glyph_edit::EXTERNAL), MenuAction::Edit(out));
+        rows.push(if rows.len() > 1 { remove.separated() } else { remove });
         if !tile.locked {
             rows.push(MenuRow::new(
                 self.text(RENAME),

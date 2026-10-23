@@ -68,7 +68,7 @@ pub use self::{docking::DockEdge, environment::expand_environment_variables};
 pub use hives::{
     ArrangementUnreadable, CaptureContext, CapturedPlace, CapturedWindow, HiveMember, HiveMode, HiveRecord, NewHive,
     PixelBox, SeenScreen, add_all_to_hive, capture_rect, choose_arrangement, create_hive, delete_hive,
-    remove_from_hive, save_arrangement, set_hive_lead, set_hive_look, set_hive_mode, utc_stamp,
+    remove_from_hive, save_arrangement, set_hive_lead, set_hive_look, set_hive_mode, set_hive_rebuild, utc_stamp,
 };
 pub use held_images::{
     ImageRestore, ImageSweep, KeepingRename, default_held_images_folder, remove_unused_images, restore_images,

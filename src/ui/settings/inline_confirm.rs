@@ -84,6 +84,7 @@ pub(in crate::ui) fn question_of<'catalog>(
             text(copy::DELETE_COMMAND_QUESTION),
             catalog.text(copy::DELETE_VERB),
         ),
+        RowId::HiveDelete => (text(copy::HIVE_DELETE_QUESTION), catalog.text(copy::DELETE_VERB)),
         _ => {
             let question = text(if model.routine_running { copy::CONFIRM_QUIT_ROUTINE_RUNNING } else { copy::CONFIRM_QUIT });
             let question = match replaces(model) {

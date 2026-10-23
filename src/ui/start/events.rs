@@ -207,6 +207,17 @@ pub enum StartAction {
     },
     /// The account's picker opened, walks its own picks, or closed.
     AccountPicker(AccountPickerEvent),
+    /// Open the editor window on this routine or quick command.
+    EditRecord(TileTarget),
+    /// Rename the routine or quick command a tile at `item` runs: the record
+    /// itself, its tile's own label let go, as one step of Start's history.
+    RenameRecord {
+        target: TileTarget,
+        item: crate::config::ItemAddress,
+        name: String,
+    },
+    /// Stop the routine run under way.
+    StopRoutine,
 }
 
 /// What happened in the account's picker that its steps follow.

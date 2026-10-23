@@ -9,9 +9,9 @@
 // -- Crate Imports --
 use super::AppState;
 use super::hive_flyout_words::{
-    BRING_FORWARD, CARD_ADMINISTRATOR, CARD_ALL_OPEN, CARD_DETAIL, CARD_EDIT, CARD_LEAD,
-    CARD_NOT_OPEN, CARD_OPEN_APP, CARD_OTHER_DESKTOP, CARD_PICK, CARD_SHIFT_KEEP, CARD_SHIFT_MINIMIZE,
-    CARD_UNREADABLE, PUT_BACK, SAVE_ARRANGEMENT,
+    BRING_FORWARD, CARD_ADMINISTRATOR, CARD_ALL_OPEN, CARD_DETAIL, CARD_LEAD, CARD_NOT_OPEN,
+    CARD_OPEN_APP, CARD_OTHER_DESKTOP, CARD_PICK, CARD_SHIFT_KEEP, CARD_SHIFT_MINIMIZE, CARD_UNREADABLE,
+    EDIT_HIVE, PUT_BACK, SAVE_ARRANGEMENT,
 };
 use super::hive_state::{candidates_of, expanded_path};
 use super::hive_words::SUGGESTED_NAME;
@@ -151,7 +151,7 @@ impl AppState {
         if changed {
             action(MenuAction::SaveArrangement, SAVE_ARRANGEMENT, false);
         }
-        action(MenuAction::EditHive, CARD_EDIT, false);
+        action(MenuAction::EditHive, EDIT_HIVE, false);
         rows
     }
 

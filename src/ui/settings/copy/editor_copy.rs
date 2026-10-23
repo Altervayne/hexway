@@ -58,7 +58,6 @@ pub const NEW_COMMAND: RowCopy = RowCopy {
 };
 pub const NEW_ROUTINE_BUTTON: TextKey = TextKey::new("editor.button.new_routine");
 pub const NEW_COMMAND_BUTTON: TextKey = TextKey::new("editor.button.new_command");
-pub const EDIT_BUTTON: TextKey = TextKey::new("editor.button.edit");
 
 pub const NAME: RowCopy = words(GROUP_ROUTINE, TextKey::new("editor.row.name.label"), None);
 pub const COMMAND_NAME: RowCopy = words(GROUP_COMMAND, TextKey::new("editor.row.name.label"), None);
@@ -66,16 +65,6 @@ pub const ROUTINE_HOTKEY: RowCopy = words(
     GROUP_ROUTINE,
     TextKey::new("editor.row.hotkey.label"),
     Some(TextKey::new("editor.row.hotkey.help")),
-);
-pub const TEST_RUN: RowCopy = words(
-    GROUP_ROUTINE,
-    TextKey::new("editor.row.test_run.label"),
-    Some(TextKey::new("editor.row.test_run.help")),
-);
-pub const TEST_COMMAND: RowCopy = words(
-    GROUP_COMMAND,
-    TextKey::new("editor.row.test.label"),
-    Some(TextKey::new("editor.row.test.help")),
 );
 pub const TEST_RUN_BUTTON: TextKey = TextKey::new("editor.button.test_run");
 pub const TEST_BUTTON: TextKey = TextKey::new("editor.button.test");
@@ -199,8 +188,6 @@ pub const SAYS_HIVE: TemplateKey<1> = TemplateKey::new("editor.says.hive", ["nam
 pub const SAYS_WAIT: TemplateKey<1> = TemplateKey::new("editor.says.wait", ["time"]);
 pub const SAYS_WAIT_WINDOW: TextKey = TextKey::new("editor.says.wait_window");
 pub const SAYS_UNREADABLE: TextKey = TextKey::new("editor.says.unreadable");
-pub const SAYS_NUMBERED: TemplateKey<2> =
-    TemplateKey::new("editor.says.numbered", ["number", "step"]);
 pub const DETAIL_PLACED: TemplateKey<2> =
     TemplateKey::new("editor.detail.placed", ["zone", "screen"]);
 pub const DETAIL_WAITS: TemplateKey<1> = TemplateKey::new("editor.detail.waits", ["time"]);

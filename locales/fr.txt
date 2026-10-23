@@ -665,13 +665,18 @@ hive_member.closed = Pas ouverte.
 hive_arrangement.label = Disposition
 hive_arrangement.help = Chaque fenêtre à sa place sur ces écrans, celle de devant cerclée.
 hive_arrangement.none = Aucune disposition pour ces écrans : placez ses fenêtres, puis enregistrez.
+hive_arrangement.other_screens = Disposée pour d'autres écrans : placez ses fenêtres ici, puis enregistrez.
 hive_arrangement.keywords = ruche disposition agencement écrans carte zones
 hive_save_arrangement.label = Enregistrer la place actuelle des fenêtres
 hive_save_arrangement.help = Garde la place de ses fenêtres ouvertes, pour ces écrans. Les fermées gardent leur dernière place.
 hive_save_arrangement.keywords = ruche enregistrer disposition agencement capture
-hive_bring_forward.label = Faire passer devant
-hive_bring_forward.help = Fait ce que fait un clic sur son bouton.
-hive_bring_forward.keywords = ruche passer devant basculer
+hive_icon.label = Icône
+hive_icon.help = Sa marque dans la barre : les premières lettres de son nom, ou une icône choisie.
+hive_icon.keywords = ruche icône marque monogramme image lettres
+hive_reopens.label = Rouvre les fenêtres fermées avec
+hive_reopens.help = Quand vous l'activez, seules les étapes qui ouvrent ses fenêtres fermées s'exécutent.
+hive_reopens.keywords = ruche rouvrir reconstruire routine fenêtres fermées
+hive_reopens.none = Aucune
 hive_delete.label = Supprimer cette ruche
 hive_delete.help = Ses fenêtres restent exactement où elles sont. Annuler dans la barre la fait revenir.
 hive_delete.keywords = ruche supprimer retirer
@@ -801,13 +806,11 @@ save_preset = Enregistrer
 reset_colours = Réinitialiser
 use_preset = Utiliser
 delete_preset = Supprimer
-edit_hive = Modifier
-close_hive = Fermer
 make_lead = En faire la principale
 remove_member = Retirer
+add_open_window = + Ajouter une fenêtre ouverte
 hive_save_arrangement = Enregistrer
 hive_bring_forward = Faire passer devant
-hive_delete = Supprimer la ruche
 
 [settings.confirm]
 reset_page = Réinitialiser la page {page} ?
@@ -1327,6 +1330,12 @@ kept[other] = {count} modifications conservées : modifiées entre-temps dans se
 
 [start.menu]
 open = Ouvrir
+run = Lancer
+stop_routine = Arrêter la routine
+edit_routine = Modifier la routine...
+edit_command = Modifier la commande rapide...
+add_to_band = Ajouter aux actions rapides
+remove_from_band = Retirer des actions rapides
 open_folder = Ouvrir le groupe
 size_small = Petite
 size_medium = Moyenne
@@ -1549,7 +1558,6 @@ pick = Pas celle-ci ? Choisir...
 open_app = Ouvrir {app}
 shift_keep = Maj+clic : garder les autres ouvertes
 shift_minimize = Maj+clic : réduire les autres
-edit = Modifier
 
 [hive.menu]
 bring_forward = Activer
@@ -1557,11 +1565,14 @@ bring_forward_keep = Activer en gardant les autres ouvertes (Maj+clic)
 bring_forward_minimize = Activer en réduisant les autres (Maj+clic)
 put_back = Remettre en place
 put_windows_back = Remettre les fenêtres en place
-save_arrangement = Enregistrer la disposition
+save_arrangement = Enregistrer la place actuelle de ses fenêtres
 none_open = Aucune de ses fenêtres n'est ouverte
+rename = Renommer...
 edit_hive = Modifier la ruche...
-delete_hive = Supprimer la ruche
-used_by = Utilisée par la routine {routine}
+delete_hive = Supprimer la ruche...
+delete_question = Supprimer cette ruche ? Ses fenêtres restent ouvertes.
+used_by = La routine {routine} l'active.
+edit_named = Modifier la ruche {hive}...
 cannot_move = S'exécute en tant qu'administrateur : impossible à déplacer
 from_this_window = Nouvelle ruche avec cette fenêtre
 from_open_windows = Nouvelle ruche à partir des fenêtres ouvertes...
@@ -1658,9 +1669,44 @@ default_mark = {label} (par défaut)
 if_open_skip = Cette étape est ignorée quand l'application est déjà ouverte (défini dans settings.ini).
 no_windows = Aucune fenêtre ouverte à choisir.
 no_choices = Rien à choisir pour l'instant.
+caption.routine = {name} - Routine
+caption.command = {name} - Commande rapide
+caption.hive = {name} - Ruche
+first_open = Chaque modification est enregistrée aussitôt. Ctrl+Z annule.
+running = En cours. Vos modifications s'appliquent à la prochaine exécution.
+already_running = Déjà en cours.
+add_step_first = Ajoutez d'abord une étape.
+no_steps = Aucune étape pour l'instant. Choisissez ce que fait la première.
+no_commands = Vous n'avez pas encore de commande rapide.
+chip_reason = {chip} : {reason}
+gone_routine = Cette routine n'est plus dans settings.ini.
+gone_command = Cette commande rapide n'est plus dans settings.ini.
+gone_hive = Cette ruche n'existe plus. Annuler sur la barre la rétablit.
+deleted_routine = Routine {name} supprimée.
+deleted_command = Commande rapide {name} supprimée.
+
+[editor.fields]
+runs = Ce qu'elle fait
+window = Sa fenêtre
+
+[editor.action]
+add_after = Ajouter une étape après
+move_up = Monter
+move_down = Descendre
+duplicate = Dupliquer
+remove = Retirer
+
+[editor.station]
+waiting = En attente
+running = En cours
+done = Terminée
+failed = Échec
+paused = En pause
 
 [editor.group]
 items = Vos routines et commandes rapides
+routines = Routines
+commands = Commandes rapides
 routine = Routine
 steps = Étapes
 layout = Disposition
@@ -1674,12 +1720,10 @@ new_command.label = Nouvelle commande rapide
 new_command.help = Une seule chose en un clic : ouvrir, lancer, une action.
 new_command.keywords = nouvelle commande rapide ajouter créer lanceur raccourci recherche
 name.label = Nom
+name.help = Appuyez sur Entrée pour garder un nouveau nom.
 hotkey.label = Raccourci
 hotkey.help = Lance la routine depuis n'importe où.
-test_run.label = Tester
-test_run.help = L'exécute maintenant et montre le résultat de chaque étape.
-test.label = Tester
-test.help = La lance maintenant, telle qu'enregistrée.
+hotkey.name_first = Nommez-la d'abord.
 delete_routine.label = Supprimer la routine
 delete_routine.help = Ses vignettes et sa pastille disparaissent avec elle.
 delete_command.label = Supprimer la commande rapide
@@ -1696,10 +1740,11 @@ stage.help = Où chaque étape place sa fenêtre. Cliquez sur une zone pour plac
 [editor.button]
 new_routine = + Nouvelle routine
 new_command = + Nouvelle commande rapide
-edit = Modifier
 test_run = Tester
 test = Tester
 delete = Supprimer...
+done = Terminé
+close = Fermer
 make_routine = En faire une routine
 where_the_app_puts_it = Là où l'application la place
 choose = Choisir...
@@ -1825,7 +1870,6 @@ hive = Activer la ruche {name}
 wait = Attendre {time}
 wait_window = Attendre une fenêtre
 unreadable = Une étape qu'Hexway ne peut pas lire
-numbered = {number}. {step}
 
 [editor.detail]
 placed = {zone} de {screen}

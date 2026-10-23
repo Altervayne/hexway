@@ -788,13 +788,20 @@ hive_member.closed = Not open.
 hive_arrangement.label = Arrangement
 hive_arrangement.help = Each window in its place on these screens, the one in front outlined.
 hive_arrangement.none = No arrangement for these screens yet: place its windows, then save.
+# The arrangement's line when the hive was arranged only for screens not connected now.
+hive_arrangement.other_screens = Arranged for other screens: place its windows here, then save.
 hive_arrangement.keywords = hive arrangement layout screens map zones
 hive_save_arrangement.label = Save where the windows are now
 hive_save_arrangement.help = Keeps where its open windows stand, for these screens. Closed ones keep their last place.
 hive_save_arrangement.keywords = hive save arrangement layout capture
-hive_bring_forward.label = Bring forward now
-hive_bring_forward.help = Does what a click on its button does.
-hive_bring_forward.keywords = hive bring forward switch
+hive_icon.label = Icon
+hive_icon.help = Its mark on the bar: the first letters of its name, or an icon you choose.
+hive_icon.keywords = hive icon mark monogram picture glyph letters
+hive_reopens.label = Reopens closed windows with
+hive_reopens.help = When you bring it forward, only the steps that open its closed windows run.
+hive_reopens.keywords = hive reopen rebuild routine closed windows
+# The choice of no routine.
+hive_reopens.none = None
 hive_delete.label = Delete this hive
 hive_delete.help = Its windows stay exactly where they are. The bar's Undo brings it back.
 hive_delete.keywords = hive delete remove
@@ -940,13 +947,11 @@ save_preset = Save as preset
 reset_colours = Reset colours
 use_preset = Use
 delete_preset = Delete
-edit_hive = Edit
-close_hive = Close
 make_lead = Make it lead
 remove_member = Take out
+add_open_window = + Add an open window
 hive_save_arrangement = Save
 hive_bring_forward = Bring forward
-hive_delete = Delete hive
 
 [settings.confirm]
 # The inline confirms' questions. {page}: a page's name.
@@ -1794,6 +1799,13 @@ kept[other] = {count} changes kept: they were changed in settings.ini since.
 [start.menu]
 # Start's menu rows.
 open = Open
+# A routine's or quick command's rows, on its tile, its result and its Quickbar chip.
+run = Run
+stop_routine = Stop routine
+edit_routine = Edit routine...
+edit_command = Edit quick command...
+add_to_band = Add to Quickbar
+remove_from_band = Remove from Quickbar
 open_folder = Open group
 size_small = Small
 size_medium = Medium
@@ -2067,8 +2079,6 @@ open_app = Open {app}
 # The card's note on Shift+click.
 shift_keep = Shift+click: keep others open
 shift_minimize = Shift+click: minimize others
-# The card's row that opens the naming popover.
-edit = Edit
 
 [hive.menu]
 # A hive's menu.
@@ -2078,13 +2088,19 @@ bring_forward_minimize = Bring forward and minimize others (Shift+click)
 # The card's row that puts windows back.
 put_back = Put back
 put_windows_back = Put windows back
-save_arrangement = Save arrangement
+save_arrangement = Save where its windows are now
 # Why Save arrangement cannot act.
 none_open = None of its windows is open
+# The naming popover, and the editor window.
+rename = Rename...
 edit_hive = Edit hive...
-delete_hive = Delete hive
-# Why Delete hive cannot act. {routine}: the routine's name.
-used_by = Used by {routine}
+delete_hive = Delete hive...
+# What Delete hive... asks first.
+delete_question = Delete this hive? Its windows stay open.
+# Why Delete hive... cannot act, here and in the editor window. {routine}: the routine's name.
+used_by = {routine} brings it forward.
+# A member window's way to its hive's editor. {hive}: the hive's name.
+edit_named = Edit {hive}...
 # Why a window menu's hive rows cannot act.
 cannot_move = Runs as administrator: Hexway cannot move it
 from_this_window = New hive from this window
@@ -2233,10 +2249,60 @@ if_open_skip = Skips this step when the app is already open (set in settings.ini
 no_windows = No window is open to choose from.
 # A list to pick from with nothing in it.
 no_choices = Nothing to choose from yet.
+# The editor window's title, as its caption and its button say it. {name}: the routine's name.
+caption.routine = {name} - Routine
+# {name}: the quick command's name.
+caption.command = {name} - Quick command
+# {name}: the hive's name.
+caption.hive = {name} - Hive
+# Under the name the first time an editor window opens.
+first_open = Changes save as you make them. Ctrl+Z undoes.
+# The line while the routine the editor holds runs.
+running = Running now. Your changes apply from its next run.
+# Why Test run waits.
+already_running = Already running.
+add_step_first = Add a step first.
+# A routine with no step yet, where its steps go.
+no_steps = No steps yet. Pick what the first one does.
+# Why the Quick command chip waits.
+no_commands = You have no quick commands yet.
+# The line under the kind chips. {chip}: the chip's name; {reason}: why it waits.
+chip_reason = {chip}: {reason}
+# An editor window whose record left settings.ini.
+gone_routine = This routine is no longer in settings.ini.
+gone_command = This quick command is no longer in settings.ini.
+gone_hive = This hive is gone. Undo on the bar brings it back.
+# The bar's line after a delete in the editor window. {name}: the routine's name.
+deleted_routine = Deleted {name}.
+# {name}: the quick command's name.
+deleted_command = Deleted {name}.
+
+[editor.fields]
+# The groups of an open step's fields.
+runs = What it does
+window = Its window
+
+[editor.action]
+# An open step's actions.
+add_after = Add a step after
+move_up = Move up
+move_down = Move down
+duplicate = Duplicate
+remove = Remove
+
+[editor.station]
+# A step's station during a run of its routine.
+waiting = Waiting
+running = Running
+done = Done
+failed = Failed
+paused = Paused
 
 [editor.group]
 # The Commands and routines page's groups.
 items = Your routines and quick commands
+routines = Routines
+commands = Quick commands
 routine = Routine
 steps = Steps
 layout = Layout
@@ -2250,12 +2316,10 @@ new_command.label = New quick command
 new_command.help = One thing on one click: open, run, an action or a search.
 new_command.keywords = new quick command add create launcher shortcut
 name.label = Name
+name.help = Press Enter to keep a new name.
 hotkey.label = Shortcut
 hotkey.help = Runs the routine from anywhere.
-test_run.label = Test run
-test_run.help = Runs it now and shows each step's result.
-test.label = Test
-test.help = Runs it now, as it is saved.
+hotkey.name_first = Name it first.
 delete_routine.label = Delete routine
 delete_routine.help = Its tiles and its Quickbar chip go with it.
 delete_command.label = Delete quick command
@@ -2272,10 +2336,11 @@ stage.help = Where each step puts its window. Click a zone to place the open ste
 [editor.button]
 new_routine = + New routine
 new_command = + New quick command
-edit = Edit
 test_run = Test run
 test = Test
 delete = Delete...
+done = Done
+close = Close
 make_routine = Make it a routine
 where_the_app_puts_it = Where the app puts it
 choose = Choose...
@@ -2415,8 +2480,6 @@ hive = Bring {name} forward
 wait = Wait {time}
 wait_window = Wait for a window
 unreadable = A step Hexway cannot read
-# A step with its number. {number}: its place, from 1; {step}: what it does.
-numbered = {number}. {step}
 
 [editor.detail]
 # Where a step puts its window. {zone}: the zone's name; {screen}: the screen.

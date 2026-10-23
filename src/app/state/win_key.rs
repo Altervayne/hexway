@@ -7,7 +7,7 @@
 
 // -- Crate Imports --
 use super::AppState;
-use super::own_window_entry::SETTINGS_SLOT_KEY;
+use super::own_window_entry::own_pane;
 use super::start_lifecycle::StartSource;
 use crate::app::windows::request_follow::ArrangeAct;
 use crate::app::windows::win_number::{WinNumberAct, WinNumberInput, win_number_plan};
@@ -109,7 +109,7 @@ impl AppState {
         let Some((bar, slots)) = self.main_bar_slots() else {
             return;
         };
-        let Some(slot) = slots.iter().filter(|slot| slot.key != SETTINGS_SLOT_KEY).nth(usize::from(number) - 1) else {
+        let Some(slot) = slots.iter().filter(|slot| own_pane(slot.key).is_none()).nth(usize::from(number) - 1) else {
             return;
         };
         let press = self.press_active_now();

@@ -33,6 +33,9 @@ pub(super) enum LineUndo {
     /// Undo the step of the bar's history with this serial, while it is
     /// still the newest.
     BarEdit(u64),
+    /// Undo the step of the settings history with this serial, while it is
+    /// still the newest: a routine or quick command deleted in its editor.
+    SettingsEdit(u64),
 }
 
 /// What a numbered hotkey does.

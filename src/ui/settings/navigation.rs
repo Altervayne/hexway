@@ -1,11 +1,11 @@
 //! Moving between places in the settings window, and Back and Forward over
 //! them. Every page change is a step; so is opening a search result (after
-//! the results themselves) and opening a record; walking the rail with Up
-//! and Down is one step. Leaving a step keeps its scroll and focus, and
-//! going back to it puts both back. Back applies a field being typed in
-//! first and stops when that is refused, cancels an inline confirm, stops a
-//! recording, and never discards a draft: while one is open, the editor's
-//! open record stays as it is.
+//! the results themselves); walking the rail with Up and Down is one step.
+//! A record opens in the editor window and is no step; the editor window
+//! never leaves its record. Leaving a step keeps its scroll and focus, and
+//! going back to it puts both back. Back applies a field being typed in first
+//! and stops when that is refused, cancels an inline confirm, and stops a
+//! recording.
 
 // Submodules.
 #[cfg(test)]
@@ -19,7 +19,7 @@ mod search_landing_tests;
 
 // -- Crate Imports --
 use super::SettingsView;
-use super::history::{Record, Step};
+use super::history::Step;
 use super::model::SettingsModel;
 use super::outcome::{SettingsAction, SettingsOutcome};
 use super::pages::Page;
@@ -37,6 +37,10 @@ impl SettingsView {
     /// replaced until the person first acts in it, so it opens with no Back.
     /// Returns what a slider let go of asks, when one was held.
     pub(in crate::ui) fn navigate(&mut self, page: Page, focus: Option<Target>) -> Option<SettingsOutcome> {
+        // The editor window holds its record and goes nowhere else.
+        if self.page == Page::Record {
+            return None;
+        }
         let released = self.cancel_drags();
         self.keep_step();
         self.show_page(page);
@@ -80,30 +84,18 @@ impl SettingsView {
         self.rail_reveal = true;
     }
 
-    /// Keep how the step shown is left: its scroll, its focus, its open
-    /// record and screen. Results typed since the step are not it.
+    /// Keep how the step shown is left: its scroll, its focus and screen.
+    /// Results typed since the step are not it.
     pub(in crate::ui) fn keep_step(&mut self) {
         if self.unopened_results() {
             return;
         }
-        let record = self.record_here();
         let (scroll, focus, screen) = (self.scroll_without_sheet(), self.focus, self.selected.clone());
         let current = self.history.current_mut();
         current.scroll = scroll;
         current.focus = focus;
-        current.record = record;
         current.screen = screen;
         self.history.collapse();
-    }
-
-    /// The record open on the page shown.
-    pub(in crate::ui) fn record_here(&self) -> Option<Record> {
-        let view = &self.model.editor.view;
-        match self.page {
-            Page::Commands => view.selected.clone().map(Record::Routine),
-            Page::Hives => view.hive.clone().map(Record::Hive),
-            _ => None,
-        }
     }
 
     /// Whether search results show that no step holds: typing is never one.
@@ -171,20 +163,6 @@ impl SettingsView {
         if step.screen.is_some() {
             self.selected = step.screen;
         }
-        if self.model.editor.view.draft.is_some() {
-            return;
-        }
-        match (step.page, step.record) {
-            (Page::Commands, Some(Record::Routine(section))) => self.open_record(&section),
-            (Page::Commands, None) => self.model.editor.view.selected = None,
-            (Page::Hives, record) => {
-                self.model.editor.view.hive = record.and_then(|record| match record {
-                    Record::Hive(id) => Some(id),
-                    Record::Routine(_) => None,
-                });
-            }
-            _ => {}
-        }
     }
 
     /// Up or Down on the rail: the next page or subpage, one step however
@@ -210,27 +188,9 @@ impl SettingsView {
         released.unwrap_or(SettingsOutcome::redraw(true))
     }
 
-    /// A record was opened from its list: a step to it, left as it is.
-    pub(in crate::ui) fn step_to_record(&mut self, before: Option<Record>) {
-        let record = self.record_here();
-        if record.is_none() || record == before {
-            return;
-        }
-        self.history.current_mut().record = before;
-        self.history.push(Step {
-            record,
-            ..Step::page(self.page, self.focus)
-        });
-    }
 }
 
-/// Whether `step`'s place no longer exists: Get started once done, a record
-/// deleted or renamed.
+/// Whether `step`'s place no longer exists: Get started once done.
 fn gone(model: &SettingsModel, step: &Step) -> bool {
-    let record_gone = match &step.record {
-        Some(Record::Routine(section)) => !model.editor.items().any(|item| item.section == *section),
-        Some(Record::Hive(id)) => !model.hives.iter().any(|hive| hive.id == *id),
-        None => false,
-    };
-    record_gone || (step.page == Page::GetStarted && !model.get_started)
+    step.page == Page::GetStarted && !model.get_started
 }

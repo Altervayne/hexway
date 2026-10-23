@@ -195,6 +195,7 @@ impl SettingsView {
             Block::Card { bounds, scope } if on_screen(*bounds) => {
                 self.draw_card(context, palette, shifted(*bounds, by), *scope)?;
             }
+            Block::Well { bounds } if on_screen(*bounds) => self.draw_well(context, palette, shifted(*bounds, by))?,
             Block::Row(row) if on_screen(row.bounds) => self.draw_row(context, palette, row, by)?,
             Block::Result { bounds, index, hit } if on_screen(*bounds) => {
                 let bounds = shifted(*bounds, by);

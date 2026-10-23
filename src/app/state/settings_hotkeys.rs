@@ -8,6 +8,7 @@
 // -- Crate Imports --
 use super::AppState;
 use super::hive_words::SUGGESTED_NAME;
+use super::settings_window::Pane;
 use super::timers::{
     SETTINGS_STATUS, SETTINGS_STATUS_TIMER, SHORTCUT_CAPTURE, SHORTCUT_CAPTURE_TIMER,
 };
@@ -19,17 +20,15 @@ use crate::ui::copy::Phrase;
 use crate::ui::settings_copy as copy;
 
 impl AppState {
-    /// Whether the settings window is recording a shortcut.
+    /// Whether the settings window or the editor window is recording a
+    /// shortcut.
     pub(super) fn recording_shortcut(&self) -> bool {
-        self.settings_app
-            .instance
-            .as_ref()
-            .is_some_and(|instance| instance.view.capturing())
+        self.settings_app.capturing_pane().is_some()
     }
 
     /// Recording began: raw keys, and a limit on how long it listens.
     pub(super) fn begin_shortcut_capture(&mut self) {
-        let Some(instance) = &self.settings_app.instance else {
+        let Some(instance) = self.settings_app.acting_mut() else {
             return;
         };
         instance.handle.set_key_capture(true);
@@ -42,20 +41,28 @@ impl AppState {
     /// Recording ended: keys type and close windows again.
     pub(super) fn stop_shortcut_capture(&mut self) {
         self.host.handle().stop_timer(SHORTCUT_CAPTURE_TIMER);
-        if let Some(instance) = &self.settings_app.instance {
-            instance.handle.set_key_capture(false);
+        for pane in [Pane::Settings, Pane::Record] {
+            if let Some(instance) = self.settings_app.pane(pane) {
+                instance.handle.set_key_capture(false);
+            }
         }
     }
 
     /// No key came in time.
     pub(super) fn on_shortcut_capture_timeout(&mut self) {
         self.host.handle().stop_timer(SHORTCUT_CAPTURE_TIMER);
+        if let Some(pane) = self.settings_app.capturing_pane() {
+            self.settings_app.acting = pane;
+        }
         self.with_settings_view(|view| view.end_capture());
     }
 
     /// One of Hexway's hotkeys fired while a shortcut records: say whose it
     /// is instead of doing it.
     pub(super) fn hotkey_heard_while_recording(&mut self, owner: HotkeyTarget) {
+        if let Some(pane) = self.settings_app.capturing_pane() {
+            self.settings_app.acting = pane;
+        }
         if let HotkeySetting::Chord(chord) = self.hotkey_of(&owner) {
             self.with_settings_view(|view| view.chord_held(chord));
         }
@@ -123,18 +130,17 @@ impl AppState {
     /// A settings line's Undo has had its time.
     pub(super) fn on_settings_status_timer(&mut self) {
         self.host.handle().stop_timer(SETTINGS_STATUS_TIMER);
-        if let Some(instance) = self.settings_app.instance.as_mut() {
-            if instance
-                .view
-                .expire_status_action(std::time::Instant::now())
-            {
-                instance.handle.invalidate_all();
+        for pane in [Pane::Settings, Pane::Record] {
+            if let Some(instance) = self.settings_app.pane_mut(pane) {
+                if instance.view.expire_status_action(std::time::Instant::now()) {
+                    instance.handle.invalidate_all();
+                }
             }
         }
     }
 
     fn refuse_in_settings(&mut self, reason: Phrase, swap: Option<HotkeyChord>) {
-        if let Some(instance) = self.settings_app.instance.as_mut() {
+        if let Some(instance) = self.settings_app.acting_mut() {
             instance.view.refuse_chord(reason, swap);
             instance.handle.invalidate_all();
         }

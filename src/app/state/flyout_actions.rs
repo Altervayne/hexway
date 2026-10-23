@@ -8,7 +8,7 @@
 
 // -- Crate Imports --
 use super::AppState;
-use super::own_window_entry::SETTINGS_SLOT_KEY;
+use super::own_window_entry::own_pane;
 use crate::app::windows::grouping::ListSlot;
 use crate::app::windows::menu_capture::MenuCapture;
 use crate::locale::Catalog;
@@ -22,11 +22,12 @@ use crate::ui::{
 };
 
 impl AppState {
-    /// The window the focus returns to: Hexway's settings when they are in
-    /// front, else the one active at the press.
+    /// The window the focus returns to: Hexway's settings or editor window
+    /// when one is in front, else the one active at the press.
     pub(super) fn return_window(&self, active: Option<isize>) -> Option<ForeignWindow> {
-        let settings = self.settings_app.instance.as_ref().map(|instance| instance.handle);
-        let own = settings.filter(|handle| handle.is_foreground()).and_then(|handle| handle.as_foreign());
+        let windows = [&self.settings_app.instance, &self.settings_app.record];
+        let mut handles = windows.into_iter().flatten().map(|instance| instance.handle);
+        let own = handles.find(|handle| handle.is_foreground()).and_then(|handle| handle.as_foreign());
         own.or_else(|| active.and_then(|bits| self.windows.model.entry(bits)).map(|entry| entry.window()))
     }
 
@@ -114,8 +115,8 @@ impl AppState {
             self.open_hive_menu(bar, key, active);
             return;
         }
-        if key == SETTINGS_SLOT_KEY {
-            self.open_settings_button_menu(bar);
+        if own_pane(key).is_some() {
+            self.open_own_button_menu(bar, key);
             return;
         }
         let Some(slot) = self.slot_on(bar, key) else {

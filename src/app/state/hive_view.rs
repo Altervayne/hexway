@@ -204,7 +204,7 @@ impl AppState {
 
 /// A hive's mark: its own picture, as an icon to ask for, its own letters
 /// in place of the monogram, or its own glyph.
-fn hive_mark(hive: &HiveRecord, monogram: String) -> (Option<IconOf>, String, Option<String>) {
+pub(super) fn hive_mark(hive: &HiveRecord, monogram: String) -> (Option<IconOf>, String, Option<String>) {
     match &hive.appearance.icon {
         Some(TileIcon::Image(name)) => {
             let fit = PictureFit::Contain;

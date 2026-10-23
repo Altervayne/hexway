@@ -7,7 +7,7 @@
 use super::super::{Start, StartAction};
 use crate::ui::controls::TextEdit;
 use super::{NameField, NameSubject};
-use crate::config::{ItemAddress, LayoutEdit, PageAddress, StartItem, TabAddress, TabSpot};
+use crate::config::{ItemAddress, LayoutEdit, PageAddress, StartItem, TabAddress, TabSpot, TileTarget};
 
 impl Start {
     /// Open the name field on `subject`, its current name all selected.
@@ -65,12 +65,43 @@ impl Start {
         if name.is_empty() && self.naming_subject_is_label(&field.subject) {
             return None;
         }
+        // A routine's or quick command's tile renames the record itself, so
+        // the Quickbar, the run chip and every tile of it say the new name.
+        if let Some(target) = self.record_named_by(&field.subject) {
+            let NameSubject::Item(item) = field.subject else {
+                return None;
+            };
+            return (!name.is_empty()).then_some(StartAction::RenameRecord { target, item, name });
+        }
         Some(StartAction::Edit(match field.subject {
             NameSubject::Item(item) => LayoutEdit::RenameItem { item, name },
             NameSubject::Page(page) => LayoutEdit::RenamePage { page, name },
             NameSubject::Tab(tab) => LayoutEdit::RenameTab { tab, name },
             NameSubject::Account { .. } => return None,
         }))
+    }
+
+    /// The routine or quick command a tile's name field names, when the
+    /// field is on one's tile.
+    fn record_named_by(&self, subject: &NameSubject) -> Option<TileTarget> {
+        let NameSubject::Item(item) = subject else {
+            return None;
+        };
+        let tile = self.layout.tiles().find(|tile| item.record.is_some() && tile.record == item.record)?;
+        tile.target.clone().filter(|target| matches!(target, TileTarget::Routine(_) | TileTarget::Command(_)))
+    }
+
+    /// Enter on a routine's or quick command's tile with its name cleared:
+    /// a record keeps a name, so the field stays, its name back and all
+    /// selected. Returns whether it refused.
+    pub(in crate::ui::start) fn refuse_empty_record_name(&mut self) -> bool {
+        let refused = self.arrange.name.as_ref().is_some_and(|field| {
+            field.text.text().trim().is_empty() && self.record_named_by(&field.subject).is_some()
+        });
+        if let Some(field) = self.arrange.name.as_mut().filter(|_| refused) {
+            field.text = TextEdit::with_text(&field.original);
+        }
+        refused
     }
 
     /// Whether the name field holds a label's text.

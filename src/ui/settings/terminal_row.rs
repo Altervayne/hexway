@@ -10,8 +10,8 @@
 use super::SettingsView;
 use super::copy;
 use super::model::SettingsModel;
-use super::outcome::SettingsOutcome;
-use super::pages::Page;
+use super::editor::{RecordOpen, RecordRequest};
+use super::outcome::{SettingsAction, SettingsOutcome};
 use super::radio_lines::RadioLine;
 use super::row_controls::RowButton;
 use super::rows::RowId;
@@ -65,20 +65,20 @@ pub(in crate::ui) fn terminal_help(model: &SettingsModel, catalog: &Catalog) -> 
 }
 
 impl SettingsView {
-    /// Make a quick command on the Commands page that becomes Terminal's in
+    /// Make a quick command in the editor window that becomes Terminal's in
     /// the same step that writes it.
     pub(in crate::ui) fn begin_terminal_command(&mut self) -> SettingsOutcome {
-        self.go_to(Page::Commands);
-        self.begin_command_draft(None);
-        self.model.editor.view.for_terminal = true;
-        SettingsOutcome::redraw(true)
+        let request = RecordRequest {
+            for_terminal: true,
+            ..RecordRequest::of(RecordOpen::NewCommand)
+        };
+        SettingsOutcome::action(SettingsAction::OpenRecord(request))
     }
 
-    /// Open the quick command chosen as the terminal in its editor.
+    /// Open the quick command chosen as the terminal in the editor window.
     pub(in crate::ui) fn open_terminal_command(&mut self, record: &str) -> SettingsOutcome {
-        self.go_to(Page::Commands);
-        self.open_record(record);
-        SettingsOutcome::redraw(true)
+        let request = RecordRequest::of(RecordOpen::Record(record.to_owned()));
+        SettingsOutcome::action(SettingsAction::OpenRecord(request))
     }
 
     /// The shells' lines, then the quick command's.

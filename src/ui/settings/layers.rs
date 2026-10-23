@@ -1,7 +1,8 @@
-//! The settings window's frame and what moves in it. Hover and press are
-//! painted in the base, under the text, so the window keeps ClearType; the
-//! compositor carries only the caret of the field being typed in, which
-//! blinks with the system blink and holds still 5 s after the last key.
+//! The settings window's frame, or the editor window's, and what moves in
+//! it. Hover and press are painted in the base, under the text, so the
+//! window keeps ClearType; the compositor carries only the caret of the
+//! field being typed in, which blinks with the system blink and holds still
+//! 5 s after the last key.
 
 // -- Std Imports --
 use std::time::Duration;
@@ -35,10 +36,16 @@ impl LayerPainter for SettingsPainter<'_> {
         view.caret = None;
         let regions = view.regions();
         view.draw_title_bar(context, palette, regions.title)?;
-        view.draw_rail(context, palette, regions.rail)?;
-        view.draw_header(context, palette)?;
-        view.draw_content(context, palette)?;
-        view.draw_status(context, palette, regions.status)?;
+        if view.record_open().is_some() {
+            view.draw_record_header(context, palette)?;
+            view.draw_content(context, palette)?;
+            view.draw_record_foot(context, palette, regions.status)?;
+        } else {
+            view.draw_rail(context, palette, regions.rail)?;
+            view.draw_header(context, palette)?;
+            view.draw_content(context, palette)?;
+            view.draw_status(context, palette, regions.status)?;
+        }
         view.draw_text_menu(context, palette)
     }
 

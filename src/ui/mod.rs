@@ -69,13 +69,13 @@ pub use overlays::{
     NoticeChip, draw_bar_ghost, draw_edge_line, draw_identify,
 };
 pub use settings::editor::{
-    ActionChoice, AppChoice, EditorItem, EditorModel, HiveAction, HiveChoice, HiveLine, HiveZone,
-    MemberLine, WindowChoice,
+    ActionChoice, AppChoice, EditorItem, EditorModel, EditorRun, HiveAction, HiveChoice, HiveLine, HiveZone,
+    MemberLine, RecordOpen, RecordRequest, WindowChoice,
 };
 pub use settings::{
     BandChoice, CalendarFileLine, CalendarModel, CaptionCommand, TrayLine, ChordKey, ChordKeyEvent,
     ExportReview, FolderKind, FolderLine,
-    HandoverFacts, HiveHotkey, ImportPreview, SeedDraft,
+    HandoverFacts, HiveHotkey, ImportPreview, SeedDraft, RECORD_MINIMUM_SIZE, RECORD_SIZE, RunAnswer,
     HotkeyTarget, Page, RememberedScreen, SETTINGS_MINIMUM_SIZE, SETTINGS_SIZE, ScreenLine,
     SettingsAction, SettingsModel, SettingsOutcome, SettingsPainter, SettingsView, ShellLine, StepRow,
     TaskbarAction, TaskbarFacts, TaskbarState, TerminalModel, WinKeySwitch, edge_name, screen_number,

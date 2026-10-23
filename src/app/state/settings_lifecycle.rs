@@ -1,64 +1,83 @@
-//! Opening and closing the settings window. It opens centred on the screen
-//! the request came from, at that screen's scale, created there so no move
-//! sends it a scale change it would miss; its first frame draws before it
-//! shows, and it asks for the foreground the request gave Hexway. Opened
-//! again, it comes forward, restored when minimized. Size and show changes
-//! made inside a handler lose their own `WM_SIZE`, so the client size is
-//! read back after each. Opening says what reading the Start layout moved,
-//! if anything. Closing drops it, after applying any typing.
+//! Opening and closing the settings window, and drawing it and the editor
+//! window. A window opens centred on the screen the request came from, at
+//! that screen's scale, created there so no move sends it a scale change it
+//! would miss; its first frame draws before it shows, and it asks for the
+//! foreground the request gave Hexway. Opened again, the settings window
+//! comes forward, restored when minimized. Size and show changes made inside
+//! a handler lose their own `WM_SIZE`, so the client size is read back after
+//! each. Opening says what reading the Start layout moved, if anything.
+//! Closing drops it, after applying any typing.
 
 // -- Crate Imports --
 use super::AppState;
 use super::settings_instance::SettingsInstance;
-use super::settings_placement::centred_client;
+use super::settings_windows::centred_client;
+use super::settings_window::Pane;
 use crate::config::{BarStyle, resolve_start_layout};
 use crate::platform::{
-    CaptionButton, CaptionHitMap, Monitor, ScreenRectangle, SystemCommand, WindowHandle,
-    active_monitor, enumerate_monitors,
+    CaptionButton, CaptionHitMap, ScreenRectangle, SystemCommand, WindowHandle,
 };
 use crate::render::{DpiScale, LogicalRect};
-use crate::ui::{SettingsOutcome, layout_notice_words};
+use crate::ui::{RecordRequest, SettingsOutcome, layout_notice_words};
 
 /// Where a request to open the settings came from.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum SettingsOpening {
-    /// Start, a built-in action, or another launch of Hexway: the screen of
-    /// the window in front.
+    /// A built-in action, another launch of Hexway, or Start: the screen of
+    /// the window in front, or of Start while it shows.
     Requested,
     /// A bar's menu: that bar's screen.
     FromBar(WindowHandle),
+    /// Start or a window of Hexway's: its screen.
+    FromWindow(WindowHandle),
 }
 
 impl AppState {
     /// Open the settings window, or bring it forward when it is open.
     pub(super) fn open_settings(&mut self, opening: SettingsOpening) {
+        let opening = self.asked_from(opening);
         self.hide_start_now();
         self.drop_hover_card();
         if let Some(instance) = &self.settings_app.instance {
-            let handle = instance.handle;
-            handle.request_foreground();
-            if handle.is_minimized() {
-                handle.post_system_command(SystemCommand::Restore);
-            }
+            bring_forward(instance.handle);
             return;
         }
-        let Some(monitor) = self.settings_monitor(opening) else {
+        let Some(instance) = self.create_pane(opening, None) else {
             return;
         };
-        let client = centred_client(&monitor);
+        self.settings_app.instance = Some(instance);
+        self.settings_app.acting = Pane::Settings;
+        let start = self.settings.session.store().start();
+        let notice = resolve_start_layout(start, &self.settings.effective.launcher.entries).notice;
+        self.start.layout_notice = notice;
+        if let Some(words) = layout_notice_words(&notice) {
+            self.announce_in_settings(words, None);
+        }
+        self.show_pane(Pane::Settings);
+    }
+
+    /// A window built from the settings window's parts, hidden, on the
+    /// screen `opening` names: the editor window holding what `record`
+    /// names, or the settings window.
+    pub(super) fn create_pane(
+        &mut self,
+        opening: SettingsOpening,
+        record: Option<(RecordRequest, bool)>,
+    ) -> Option<SettingsInstance> {
+        let monitor = self.settings_monitor(opening)?;
+        let size = match record {
+            Some(_) => crate::ui::RECORD_SIZE,
+            None => crate::ui::SETTINGS_SIZE,
+        };
+        let client = centred_client(&monitor, size);
         let model = self.settings_model();
         let style = self.settings.effective.look.start_style;
-        let mut instance = match SettingsInstance::new(
-            &self.render_device,
-            client,
-            monitor.dpi,
-            (model, style),
-            self.catalog(),
-        ) {
+        let made = SettingsInstance::new(&self.render_device, (client, monitor.dpi), (model, style), self.catalog(), record);
+        let mut instance = match made {
             Ok(instance) => instance,
             Err(error) => {
                 eprintln!("hexway: the settings window could not open: {error}");
-                return;
+                return None;
             }
         };
         let border = self.settings.palette.stroke_subtle;
@@ -68,58 +87,30 @@ impl AppState {
             style == BarStyle::Premium,
         );
         instance.follow_own_icon(&self.render_device, &self.settings.palette);
-        self.settings_app.instance = Some(instance);
-        let start = self.settings.session.store().start();
-        let notice = resolve_start_layout(start, &self.settings.effective.launcher.entries).notice;
-        self.start.layout_notice = notice;
-        if let Some(words) = layout_notice_words(&notice) {
-            self.announce_in_settings(words, None);
-        }
-        self.draw_settings_now();
-        if let Some(instance) = &self.settings_app.instance {
+        Some(instance)
+    }
+
+    /// Draw `pane`'s new window, show it in front, and give it its button.
+    pub(super) fn show_pane(&mut self, pane: Pane) {
+        self.draw_pane(pane);
+        if let Some(instance) = self.settings_app.pane(pane) {
             instance.handle.show_normal();
             instance.handle.request_foreground();
         }
-        self.sync_settings_window();
+        self.sync_pane(pane);
         self.refresh_window_lists();
-    }
-
-    /// The screen the settings open on.
-    fn settings_monitor(&self, opening: SettingsOpening) -> Option<Monitor> {
-        if let SettingsOpening::FromBar(window) = opening {
-            let device = self
-                .bars
-                .iter()
-                .find(|bar| bar.handle == window)
-                .map(|bar| bar.monitor_device_name.clone());
-            let monitors = enumerate_monitors().unwrap_or_default();
-            let found = monitors.into_iter().find(|monitor| {
-                device
-                    .as_deref()
-                    .is_some_and(|name| name.eq_ignore_ascii_case(&monitor.device_name))
-            });
-            if found.is_some() {
-                return found;
-            }
-        }
-        active_monitor()
     }
 
     /// Close the settings window: apply what a field holds, stop recording a
     /// shortcut, and drop the window.
     pub(super) fn close_settings(&mut self) {
         // Dropping the Open dialog's owner would strand the dialog.
-        if self.runs.dialog_open.get() {
-            return;
-        }
-        if self.settings_app.instance.is_none() {
+        if self.dialog_owned_by(Pane::Settings) || self.settings_app.instance.is_none() {
             return;
         }
         self.finish_get_started();
-        let Some(instance) = self.settings_app.instance.as_mut() else {
-            return;
-        };
-        let typed = instance.view.apply_typing();
+        self.settings_app.acting = Pane::Settings;
+        let typed = self.settings_app.instance.as_mut().and_then(|instance| instance.view.apply_typing());
         if let Some(outcome) = typed {
             self.act_on_settings_outcome(outcome);
         }
@@ -132,10 +123,15 @@ impl AppState {
         self.refresh_window_lists();
     }
 
-    /// Follow the window's client size and scale as it reports them now, then
-    /// hand the caption's places to the hit test and draw.
+    /// Follow the settings window's client size and scale as it reports them
+    /// now, then hand the caption's places to the hit test and draw.
     pub(super) fn sync_settings_window(&mut self) {
-        let Some(instance) = self.settings_app.instance.as_mut() else {
+        self.sync_pane(Pane::Settings);
+    }
+
+    /// Follow `pane`'s client size and scale, then draw.
+    pub(super) fn sync_pane(&mut self, pane: Pane) {
+        let Some(instance) = self.settings_app.pane_mut(pane) else {
             return;
         };
         let resized = instance.sync_size();
@@ -143,29 +139,29 @@ impl AppState {
         if let Err(error) = resized {
             self.note_render_failure("settings resize failed", &error);
         }
-        self.draw_settings_now();
+        self.draw_pane(pane);
     }
 
-    /// Draw the settings window now, then hand the caption's places to the
-    /// hit test, laid out by that frame.
+    /// Draw the settings window now.
     pub(super) fn draw_settings_now(&mut self) {
+        self.draw_pane(Pane::Settings);
+    }
+
+    /// Draw `pane` now, then hand the caption's places to the hit test, laid
+    /// out by that frame.
+    pub(super) fn draw_pane(&mut self, pane: Pane) {
         if self.render_device_lost {
             return;
         }
-        let Some(instance) = self.settings_app.instance.as_mut() else {
+        let (motion, blink) = (self.motion_scale, self.caret_blink);
+        let Some(instance) = self.settings_app.pane_mut(pane) else {
             return;
         };
         let maximized = instance.handle.is_maximized();
         let active = instance.handle.is_foreground();
         instance.view.set_window_state(active, maximized);
-        instance
-            .view
-            .set_motion(self.motion_scale, self.caret_blink, crate::platform::double_click_time());
-        let drawn = instance.draw(
-            &self.render_device,
-            &self.settings.palette,
-            self.motion_scale,
-        );
+        instance.view.set_motion(motion, blink, crate::platform::double_click_time());
+        let drawn = instance.draw(&self.render_device, &self.settings.palette, motion);
         if let Err(error) = drawn {
             self.note_render_failure("settings draw failed", &error);
             return;
@@ -194,30 +190,41 @@ impl AppState {
         self.place_system_caret();
     }
 
-    /// The settings window gained or lost the foreground.
+    /// A settings or editor window gained or lost the foreground: a shortcut
+    /// being recorded in one that lost it ends.
     pub(super) fn on_settings_activation_changed(&mut self) {
-        let Some(instance) = self.settings_app.instance.as_mut() else {
-            return;
-        };
-        let active = instance.handle.is_foreground();
-        if !active && instance.view.capturing() {
-            let outcome = instance.view.end_capture();
-            self.act_on_settings_outcome(outcome);
+        for pane in [Pane::Settings, Pane::Record] {
+            let Some(instance) = self.settings_app.pane_mut(pane) else {
+                continue;
+            };
+            if !instance.handle.is_foreground() && instance.view.capturing() {
+                let outcome = instance.view.end_capture();
+                self.settings_app.acting = pane;
+                self.act_on_settings_outcome(outcome);
+            }
+            self.draw_pane(pane);
         }
-        self.draw_settings_now();
         self.refresh_window_lists();
     }
 
-    /// The settings window's outcome when it is open, for a closure that
-    /// works on its view.
+    /// The acting window's outcome when it is open, for a closure that works
+    /// on its view.
     pub(super) fn with_settings_view(
         &mut self,
         act: impl FnOnce(&mut crate::ui::SettingsView) -> SettingsOutcome,
     ) {
-        let Some(instance) = self.settings_app.instance.as_mut() else {
+        let Some(instance) = self.settings_app.acting_mut() else {
             return;
         };
         let outcome = act(&mut instance.view);
         self.act_on_settings_outcome(outcome);
+    }
+}
+
+/// Bring a window forward, restored when minimized.
+pub(super) fn bring_forward(handle: WindowHandle) {
+    handle.request_foreground();
+    if handle.is_minimized() {
+        handle.post_system_command(SystemCommand::Restore);
     }
 }

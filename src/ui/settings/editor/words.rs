@@ -6,6 +6,7 @@
 // -- Crate Imports --
 use super::model::DraftKind;
 use super::model::EditorModel;
+use super::record_open::RecordOpen;
 use super::rows::{EditorRow, Field, field_label};
 use super::step_kind::{StepKind, bare_target, step_kind};
 use crate::config::RecordKeys;
@@ -61,17 +62,28 @@ pub(in crate::ui) fn row_words(
         }
         RowId::Editor(EditorRow::Step(index)) => {
             let step = model.step(index)?;
-            let says = catalog.fill(
-                copy::SAYS_NUMBERED,
-                [
-                    &(index + 1).to_string(),
-                    &step_says(model, &step.keys, step.readable, catalog),
-                ],
-            );
-            Some((says, step_details(&step.keys, catalog)))
+            let says = step_says(model, &step.keys, step.readable, catalog);
+            let paused = model.open_run().and_then(|run| run.paused.clone().filter(|_| run.at == index));
+            Some((says, paused.unwrap_or_else(|| step_details(&step.keys, catalog))))
         }
-        RowId::Editor(EditorRow::Windows(_) | EditorRow::DraftApps | EditorRow::Apps(_)) => {
-            Some((String::new(), String::new()))
+        RowId::Editor(
+            EditorRow::Windows(_)
+            | EditorRow::DraftApps
+            | EditorRow::Apps(_)
+            | EditorRow::Pause(_)
+            | EditorRow::StepActions(_),
+        ) => Some((String::new(), String::new())),
+        RowId::Editor(EditorRow::Gone) => {
+            let routine = model.view.window.as_ref().is_some_and(|open| open.is_routine());
+            let gone = if routine { copy::GONE_ROUTINE } else { copy::GONE_COMMAND };
+            Some((catalog.text(gone).to_owned(), String::new()))
+        }
+        RowId::Editor(EditorRow::AddStep) if model.open_routine().is_none_or(|routine| routine.steps.is_empty()) => {
+            Some((catalog.text(copy::NO_STEPS).to_owned(), String::new()))
+        }
+        RowId::Editor(EditorRow::Name) => {
+            let help = if model.view.first_open { copy::FIRST_OPEN } else { copy::NAME_HELP };
+            Some((catalog.text(copy::NAME.label?).to_owned(), catalog.text(help).to_owned()))
         }
         RowId::Editor(EditorRow::Draft) => {
             let draft = model
@@ -217,4 +229,36 @@ pub(in crate::ui) fn screen_name(screen: Option<&str>) -> TextKey {
 /// The open record's name as the history names it.
 pub(in crate::ui) fn open_name(model: &EditorModel, catalog: &Catalog) -> String {
     routine_name(model.open_name().unwrap_or_default(), catalog)
+}
+
+/// The name the editor window shows for the routine or command it holds:
+/// its own, or what a new one is called until it is written.
+pub(in crate::ui) fn record_name(model: &EditorModel, catalog: &Catalog) -> String {
+    if let Some(name) = model.open_name() {
+        return routine_name(name, catalog);
+    }
+    match &model.view.window {
+        Some(RecordOpen::NewCommand) => catalog.text(copy::NEW_COMMAND.label.unwrap_or(copy::NEW_ROUTINE_NAME)).to_owned(),
+        _ => catalog.text(copy::NEW_ROUTINE_NAME).to_owned(),
+    }
+}
+
+/// Why a row of the editor window waits, dimmed: the Shortcut of a routine
+/// not written yet, which has nothing to hold it; the open command's Delete
+/// while a routine runs it, as the engine refuses it.
+pub(in crate::ui) fn row_reason(model: &EditorModel, id: RowId, catalog: &Catalog) -> Option<String> {
+    if id == RowId::Editor(EditorRow::Hotkey) && model.view.selected.is_none() {
+        return Some(catalog.text(copy::NAME_FIRST).to_owned());
+    }
+    if id != RowId::Editor(EditorRow::Delete) {
+        return None;
+    }
+    let command = model.open_command()?;
+    let user = model.records.routine_running(&command.section)?;
+    let name = model
+        .routines
+        .iter()
+        .find(|item| item.section == user.keys.section)
+        .map_or_else(|| user.keys.section.clone(), |item| item.name.clone());
+    Some(catalog.fill(copy::REFUSED_IN_USE, [&name]))
 }

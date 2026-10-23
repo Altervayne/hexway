@@ -11,6 +11,7 @@ mod outer_marks;
 
 pub(super) use hive_button::draw_hive_button;
 pub(super) use hive_parts::{expand_cell, tab_rect};
+pub(in crate::ui) use hive_parts::draw_hive_mark;
 pub use monogram::hive_monograms;
 
 /// One member's mark on a hive's button.

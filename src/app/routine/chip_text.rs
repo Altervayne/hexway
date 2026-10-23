@@ -9,9 +9,9 @@ use std::time::{Duration, Instant};
 
 // -- Crate Imports --
 use super::{PAUSE_LIMIT, Phase, RoutineRunner, Run, StepWork, WAIT_SHOWN_AFTER};
-use crate::locale::{PluralKey, TemplateKey, TextKey};
+use crate::locale::{Catalog, PluralKey, TemplateKey, TextKey};
 use crate::ui::copy::{Phrase, seconds_phrase};
-use crate::ui::{RoutineProgress, RunChipMode, RunChipView};
+use crate::ui::{EditorRun, RoutineProgress, RunChipMode, RunChipView};
 
 const STARTING: TextKey = TextKey::new("routine.starting");
 pub(super) const WAITING: TemplateKey<1> = TemplateKey::new("routine.waiting", ["time"]);
@@ -128,6 +128,23 @@ impl RoutineRunner {
             step,
             mode,
             pulsing: run.pulse_until.is_some_and(|until| now < until),
+        })
+    }
+
+    /// The run as its routine's editor shows it, the reason a pause waits
+    /// on worded in `catalog`: each step's station, the step under way.
+    pub(in crate::app) fn editor_run(&self, catalog: &Catalog) -> Option<EditorRun> {
+        let run = self.run.as_ref()?;
+        let paused = match &run.phase {
+            Phase::Paused { reason, .. } => Some(reason.render(catalog)),
+            _ => None,
+        };
+        Some(EditorRun {
+            routine: format!("routine.{}", run.plan.routine),
+            stations: run.stations.clone(),
+            at: run.index,
+            paused,
+            running: !matches!(run.phase, Phase::Ended { .. }),
         })
     }
 

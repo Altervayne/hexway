@@ -4,7 +4,8 @@
 
 // -- Crate Imports --
 use super::draw_choices::choice_height;
-use super::draw_steps::{STEP_ACTIONS_HEIGHT, chips_size, step_actions_width};
+use super::draw_steps::{STEP_ACTIONS_HEIGHT, chips_size};
+use super::step_head::step_head_width;
 use super::draw_zones::{picker_height, stage_height};
 use super::model::EditorModel;
 use crate::locale::Catalog;
@@ -56,11 +57,18 @@ pub(in crate::ui) fn editor_control_size(
                 FIELD_HEIGHT.max(SMALL_BUTTON_HEIGHT),
             )
         }
-        Control::Choices => wide(choice_height(model, spec.id, &model.view.filter, catalog)),
-        Control::StepActions => size(step_actions_width(), STEP_ACTIONS_HEIGHT),
+        Control::Choices if matches!(spec.id, RowId::Editor(_)) => {
+            wide(choice_height(model, spec.id, &model.view.filter, catalog))
+        }
+        Control::StepHead => {
+            let caption = |text: &str| measure(text, TextStyle::Caption);
+            size(step_head_width(model, spec.id, &caption, catalog), 28.0)
+        }
+        Control::StepActions => wide(STEP_ACTIONS_HEIGHT),
         Control::KindChips => {
             let caption = |text: &str| measure(text, TextStyle::Caption);
-            let (_, height) = chips_size(&caption, catalog, room);
+            let reason = model.runnable_commands().is_empty();
+            let (_, height) = chips_size(&caption, catalog, room, reason);
             wide(height)
         }
         Control::ZonePicker => {

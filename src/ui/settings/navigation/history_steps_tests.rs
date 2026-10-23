@@ -1,14 +1,15 @@
 //! Back over the history as the window builds it: duplicates folded so Back
 //! always moves, Forward kept by a click on the page shown, results never
-//! doubled, a finished Get started skipped, and a draft kept through a step
-//! onto its record.
+//! doubled, a finished Get started skipped, and a record's door left out of
+//! it, the record opening in its own window.
 
 // -- Std Imports --
 use std::time::Instant;
 
 // -- Crate Imports --
 use crate::ui::settings::SettingsView;
-use crate::ui::settings::editor::{DraftKind, EditorItem};
+use crate::ui::settings::editor::EditorItem;
+use crate::ui::settings::outcome::SettingsAction;
 use crate::ui::settings::pages::Page;
 use crate::ui::settings::rows::RowId;
 use crate::ui::settings::target::Target;
@@ -39,7 +40,7 @@ fn arrow(view: &mut SettingsView, key: StartKey) {
 }
 
 #[test]
-fn a_walk_that_comes_back_and_a_record_closed_by_hand_never_leave_back_dead() {
+fn a_walk_that_comes_back_never_leaves_back_dead() {
     let mut view = view();
     click(&mut view, Target::Nav(Page::Hives));
     arrow(&mut view, StartKey::Down);
@@ -47,15 +48,6 @@ fn a_walk_that_comes_back_and_a_record_closed_by_hand_never_leave_back_dead() {
     assert_eq!(view.page, Page::Hives);
     view.go_back();
     assert_eq!(view.page, Page::Appearance, "Back moves at once");
-    let mut view = self::view();
-    click(&mut view, Target::Nav(Page::Commands));
-    click(&mut view, Target::Button(RowId::EditorItem(0)));
-    view.model.editor.view.selected = None;
-    click(&mut view, Target::Nav(Page::Bar));
-    view.go_back();
-    assert_eq!((view.page, view.model.editor.view.selected.clone()), (Page::Commands, None));
-    view.go_back();
-    assert_eq!(view.page, Page::Appearance, "the closed record left no step that looks the same");
     assert!(!view.can_go_back());
 }
 
@@ -102,14 +94,12 @@ fn back_skips_get_started_once_it_is_done() {
 }
 
 #[test]
-fn back_onto_a_record_while_a_draft_is_open_keeps_the_draft() {
+fn a_record_s_door_opens_its_window_and_adds_no_step_here() {
     let mut view = view();
     click(&mut view, Target::Nav(Page::Commands));
-    click(&mut view, Target::Button(RowId::EditorItem(0)));
-    view.model.editor.view.draft = Some(DraftKind::OpenPath);
-    click(&mut view, Target::Nav(Page::Hives));
+    let opened = view.activate(Target::Button(RowId::EditorItem(0)), Instant::now()).action;
+    assert!(matches!(opened, SettingsAction::OpenRecord(_)), "its own window: {opened:?}");
+    assert_eq!((view.page, view.model.editor.view.selected.clone()), (Page::Commands, None));
     view.go_back();
-    assert_eq!(view.page, Page::Commands);
-    assert_eq!(view.model.editor.view.selected.as_deref(), Some("routine.r1"));
-    assert_eq!(view.model.editor.view.draft, Some(DraftKind::OpenPath), "the draft is never discarded");
+    assert_eq!(view.page, Page::Appearance, "Back leaves the page, never a record");
 }

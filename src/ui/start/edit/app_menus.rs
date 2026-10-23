@@ -1,21 +1,26 @@
 //! The menus that are not a tile's: the grid's (edit mode, a new page, and
 //! in edit mode a new group or label on the cell right-clicked), an app's (pin or unpin it, open its file's folder, run it as administrator),
-//! for an All apps row or an app in the results, and the toolbar's "..."
-//! (delete the page, reset the layout, each asking first).
+//! for an All apps row or an app in the results, a routine's or quick
+//! command's in the results and on the Quickbar (Run, Stop routine while it
+//! runs, its editor, pinning, the Quickbar), the rows a routine's or quick
+//! command's tile shares, and the toolbar's "..." (delete the page, reset
+//! the layout, each asking first).
 
 // -- Crate Imports --
 use super::super::apps::{StartApp, pinned_place};
-use super::super::catalog::ResultLine;
+use super::super::band::ChipRun;
+use super::super::catalog::{EntryRun, ResultLine};
+use super::super::commands::BandItem;
 use super::super::start_menu_copy::{
-    ADD_A_PAGE, DELETE_PAGE, DELETE_PAGE_QUESTION, LOCK_LAYOUT, OPEN_FILE_LOCATION, PIN_TO_START,
-    RESET_LAYOUT, RESET_LAYOUT_QUESTION, RUN_AS_ADMINISTRATOR, SET_IN_START_SECTION,
-    UNPIN_FROM_START, VERB_DELETE, VERB_RESET,
+    ADD_A_PAGE, ADD_TO_BAND, DELETE_PAGE, DELETE_PAGE_QUESTION, EDIT_COMMAND, EDIT_ROUTINE, LOCK_LAYOUT,
+    OPEN_FILE_LOCATION, PIN_TO_START, REMOVE_FROM_BAND, RESET_LAYOUT, RESET_LAYOUT_QUESTION, RUN,
+    RUN_AS_ADMINISTRATOR, SET_IN_START_SECTION, STOP_ROUTINE, UNPIN_FROM_START, VERB_DELETE, VERB_RESET,
 };
 use super::super::flow::PITCH;
 use super::super::geometry::StartGeometry;
-use super::super::{Start, StartRun};
+use super::super::{QuickbarChange, Start, StartAction, StartRun, Target};
 use super::menus::{MenuAction, MenuRow};
-use crate::config::{GRID_COLUMNS, GRID_ROWS, LayoutEdit, StartItem};
+use crate::config::{BandEntry, GRID_COLUMNS, GRID_ROWS, LayoutEdit, StartItem, TileTarget};
 use crate::render::LogicalPoint;
 use crate::ui::glyphs::{glyph_edit, glyph_set};
 
@@ -97,10 +102,84 @@ impl Start {
         let Some(ResultLine::Entry(entry)) = self.lines.get(index) else {
             return Vec::new();
         };
+        if let EntryRun::Command(target) = &entry.run {
+            let mut rows = self.record_rows(target, MenuAction::Activate(Target::Row(index)));
+            rows.iter_mut().for_each(|row| row.separated = false);
+            rows.push(match self.layout.tile_address(|tile| tile.target.as_ref() == Some(target)) {
+                Some(address) => MenuRow::new(
+                    self.text(UNPIN_FROM_START),
+                    Some(&glyph_edit::CLOSE),
+                    MenuAction::Edit(LayoutEdit::Remove { item: address }),
+                ),
+                None => {
+                    let pin = LayoutEdit::Pin { target: target.clone(), target_path: None, label: String::new(), page: self.page };
+                    MenuRow::new(self.text(PIN_TO_START), Some(&glyph_edit::PIN), MenuAction::Edit(pin))
+                }
+            });
+            rows.extend(self.band_row(target));
+            return rows;
+        }
         let Some(app) = &entry.app else {
             return Vec::new();
         };
         self.app_rows(&app.clone())
+    }
+
+    /// A routine's or quick command's own rows: Run (what `run` does),
+    /// Stop routine while it runs, and the way to its editor.
+    pub(in crate::ui::start) fn record_rows(&self, target: &TileTarget, run: MenuAction) -> Vec<MenuRow> {
+        let mut rows = vec![MenuRow::new(self.text(RUN), Some(&glyph_edit::EXTERNAL), run)];
+        let runs = self.runs.progress.as_ref().is_some_and(|progress| {
+            !progress.failed && !progress.stations.is_empty() && TileTarget::Routine(progress.routine.clone()) == *target
+        });
+        if runs {
+            let stop = MenuAction::Request(StartAction::StopRoutine);
+            rows.push(MenuRow::new(self.text(STOP_ROUTINE), Some(&glyph_edit::CLOSE), stop));
+        }
+        let edit = match target {
+            TileTarget::Routine(_) => EDIT_ROUTINE,
+            _ => EDIT_COMMAND,
+        };
+        let open = MenuAction::Request(StartAction::EditRecord(target.clone()));
+        rows.push(MenuRow::new(self.text(edit), Some(&glyph_edit::PENCIL), open).separated());
+        rows
+    }
+
+    /// A Quickbar chip's menu: a routine's or quick command's own rows, and
+    /// Remove from Quickbar; a built-in chip's, Remove alone.
+    pub(in crate::ui::start) fn chip_rows(&self, index: usize) -> Vec<MenuRow> {
+        let Some(chip) = self.band_chips().into_iter().nth(index) else {
+            return Vec::new();
+        };
+        let mut rows = match &chip.run {
+            ChipRun::Command(target) => self.record_rows(target, MenuAction::Activate(Target::Chip(index))),
+            ChipRun::Quick(_) => Vec::new(),
+        };
+        rows.iter_mut().for_each(|row| row.separated = false);
+        if !self.runs.commands.band_locked {
+            let remove = MenuAction::Request(StartAction::Quickbar(QuickbarChange::Remove { entry: chip.entry }));
+            rows.push(MenuRow::new(self.text(REMOVE_FROM_BAND), Some(&glyph_edit::CLOSE), remove));
+        }
+        rows
+    }
+
+    /// A result's Add to Quickbar, or Remove from Quickbar when it is on it.
+    fn band_row(&self, target: &TileTarget) -> Option<MenuRow> {
+        if self.runs.commands.band_locked {
+            return None;
+        }
+        let on_band = self.runs.commands.band.iter().find(|slot| slot.item == BandItem::Command(target.clone()));
+        let change = match (on_band, target) {
+            (Some(slot), _) => QuickbarChange::Remove { entry: slot.entry },
+            (None, TileTarget::Routine(id)) => QuickbarChange::Add(BandEntry::Routine(id.clone())),
+            (None, TileTarget::Command(id)) => QuickbarChange::Add(BandEntry::Command(id.clone())),
+            (None, _) => return None,
+        };
+        let (label, glyph) = match on_band {
+            Some(_) => (REMOVE_FROM_BAND, &glyph_edit::CLOSE),
+            None => (ADD_TO_BAND, &glyph_edit::PLUS),
+        };
+        Some(MenuRow::new(self.text(label), Some(glyph), MenuAction::Request(StartAction::Quickbar(change))))
     }
 
     pub(in crate::ui::start) fn more_rows(&self) -> Vec<MenuRow> {

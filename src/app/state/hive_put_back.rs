@@ -113,6 +113,7 @@ impl AppState {
                 self.put_record_back(record);
             }
             Some(LineUndo::BarEdit(serial)) => self.walk_bar_history(serial),
+            Some(LineUndo::SettingsEdit(serial)) => self.undo_settings_step(serial),
             None => {}
         }
     }

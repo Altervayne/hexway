@@ -7,7 +7,7 @@
 
 // -- Crate Imports --
 use super::AppState;
-use super::own_window_entry::SETTINGS_SLOT_KEY;
+use super::own_window_entry::own_pane;
 use super::settings_lifecycle::SettingsOpening;
 use crate::app::windows::menu_capture::MenuCapture;
 use crate::platform::{LaunchRequest, WindowHandle};
@@ -19,6 +19,14 @@ use crate::ui::{FlyoutKind, FlyoutRow, MenuAction, ModuleKind, WindowButtonHit, 
 /// window button still answer as themselves while it is open.
 const BAR_MENU_KEY: u64 = 0x4845_5857_4159_4D4E;
 const BAR_MENU_HIT: WindowButtonHit = WindowButtonHit::Slot(BAR_MENU_KEY);
+
+/// The key of the own window's button `hit` names, when it names one.
+fn own_key(hit: WindowButtonHit) -> Option<u64> {
+    match hit {
+        WindowButtonHit::Slot(key) => own_pane(key).map(|_| key),
+        _ => None,
+    }
+}
 
 impl AppState {
     /// Open the bar's menu on `bar` at `at`, in the bar's DIPs, its status
@@ -63,8 +71,10 @@ impl AppState {
         hit: WindowButtonHit,
     ) -> bool {
         match choice {
-            MenuAction::CloseWindow if hit == WindowButtonHit::Slot(SETTINGS_SLOT_KEY) => {
-                self.close_settings_from_its_button();
+            MenuAction::CloseWindow if own_key(hit).is_some() => {
+                if let Some(key) = own_key(hit) {
+                    self.close_own_from_its_button(key);
+                }
             }
             MenuAction::OpenTaskManager => {
                 self.close_flyout(false);
@@ -114,13 +124,15 @@ impl AppState {
 
 #[cfg(test)]
 mod tests {
-    use super::BAR_MENU_HIT;
-    use crate::app::state::own_window_entry::SETTINGS_SLOT_KEY;
+    use super::{BAR_MENU_HIT, own_key};
+    use crate::app::state::own_window_entry::{RECORD_SLOT_KEY, SETTINGS_SLOT_KEY};
     use crate::ui::WindowButtonHit;
 
     #[test]
     fn the_bar_menu_is_opened_for_no_real_button() {
         assert_ne!(BAR_MENU_HIT, WindowButtonHit::Overflow);
-        assert_ne!(BAR_MENU_HIT, WindowButtonHit::Slot(SETTINGS_SLOT_KEY));
+        assert_eq!(own_key(BAR_MENU_HIT), None);
+        assert_eq!(own_key(WindowButtonHit::Slot(SETTINGS_SLOT_KEY)), Some(SETTINGS_SLOT_KEY));
+        assert_eq!(own_key(WindowButtonHit::Slot(RECORD_SLOT_KEY)), Some(RECORD_SLOT_KEY));
     }
 }

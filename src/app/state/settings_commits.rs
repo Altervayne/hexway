@@ -48,11 +48,7 @@ impl AppState {
         (pin, applied): (Option<BackupPin>, Option<Applied>),
     ) -> Option<u64> {
         let now = Instant::now();
-        if let Some(instance) = self.settings_app.instance.as_mut() {
-            if instance.view.drop_status_action() {
-                instance.handle.invalidate_all();
-            }
-        }
+        self.settings_app.drop_status_actions();
         let newest = self.settings_app.history.newest_serial();
         let last = self.settings_app.last_step.as_ref();
         let joined = coalesce.and_then(|row| joins(last, row, now, newest));
@@ -233,9 +229,9 @@ impl AppState {
         })
     }
 
-    /// Say `words` on the settings window's status line.
+    /// Say `words` on the status line of the window acting.
     pub(super) fn announce_in_settings(&mut self, words: Phrase, undo: Option<u64>) {
-        if let Some(instance) = self.settings_app.instance.as_mut() {
+        if let Some(instance) = self.settings_app.acting_mut() {
             instance.view.announce(words, undo, Instant::now());
             instance.handle.invalidate_all();
         }

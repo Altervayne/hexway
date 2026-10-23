@@ -116,8 +116,10 @@ impl SettingsView {
             let region = match target {
                 Target::Caption(_) | Target::Back | Target::Undo | Target::Redo => regions.title,
                 Target::Search | Target::Nav(_) => regions.rail,
-                Target::Crumb(_) => regions.header,
-                Target::StatusAction | Target::GuardKeep | Target::GuardRevert | Target::TrialKeep => regions.status,
+                Target::Crumb(_) | Target::HeaderAction => regions.header,
+                Target::StatusAction | Target::GuardKeep | Target::GuardRevert | Target::TrialKeep | Target::Done => {
+                    regions.status
+                }
                 _ => regions.viewport,
             };
             region.contains(point)

@@ -1,49 +1,48 @@
-//! A step's own controls and "+ Add a step": the step row's glyph buttons
-//! (move up, move down, duplicate, remove, open its fields) and the kind
-//! chips a new step starts from, wrapping when the column is narrow.
+//! An open step's actions and "Add a step": the actions in words at the open
+//! step's foot ("Add a step after" at the start, moving, duplicating and
+//! removing it at the end), and the kind chips a new step starts from,
+//! wrapping when the column is narrow, the Quick command chip dimmed with
+//! its reason while no quick command can run.
 
 // -- Crate Imports --
 use crate::locale::Catalog;
 use crate::render::theme::Palette;
-use crate::render::{Error as RenderError, Fill, Glyph, LogicalRect, RenderContext, TextStyle};
-use crate::ui::controls::{ButtonKind, SMALL_BUTTON_HEIGHT, draw_focus_ring, flow, widest_line};
+use crate::render::{Error as RenderError, Glyph, LogicalRect, RenderContext, TextAlignment, TextStyle};
+use crate::ui::controls::{ButtonKind, SMALL_BUTTON_HEIGHT, button_width, flow, widest_line};
 use crate::ui::glyphs::{glyph_edit, glyph_tools};
 use crate::ui::settings::SettingsView;
 use crate::ui::settings::copy;
 use crate::ui::settings::row_controls::RowButton;
 use crate::ui::settings::target::Target;
 
-/// A step row's glyph button and the gap between them.
-const CELL: f32 = 28.0;
-const CELL_GAP: f32 = 4.0;
-/// The gap between kind chips.
+/// The gap between kind chips, and between an open step's actions.
 pub(in crate::ui) const CHIP_GAP: f32 = 6.0;
+/// The line under the chips that says why the Quick command chip waits.
+pub(in crate::ui) const REASON_LINE: f32 = 24.0;
+/// The Quick command chip's place among the kinds.
+pub(in crate::ui) const COMMAND_CHIP: usize = 3;
 
-/// What a step row's glyph button does.
+/// What an open step's action does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::ui) enum StepAction {
+    /// Show the kind chips that add a step after it.
+    AddAfter,
     Up,
     Down,
     Duplicate,
     Remove,
-    /// Show its fields, or hide them.
-    Expand,
 }
 
 const ACTIONS: [StepAction; 5] = [
+    StepAction::AddAfter,
     StepAction::Up,
     StepAction::Down,
     StepAction::Duplicate,
     StepAction::Remove,
-    StepAction::Expand,
 ];
 
-/// The step controls' size.
-pub(in crate::ui) fn step_actions_width() -> f32 {
-    ACTIONS.len() as f32 * CELL + (ACTIONS.len() - 1) as f32 * CELL_GAP
-}
-
-pub(in crate::ui) const STEP_ACTIONS_HEIGHT: f32 = CELL;
+/// The open step's actions' height.
+pub(in crate::ui) const STEP_ACTIONS_HEIGHT: f32 = SMALL_BUTTON_HEIGHT;
 
 /// The kind chips' widths, in the step kinds' order.
 pub(in crate::ui) fn chip_widths(measure: &dyn Fn(&str) -> f32, catalog: &Catalog) -> Vec<f32> {
@@ -53,91 +52,100 @@ pub(in crate::ui) fn chip_widths(measure: &dyn Fn(&str) -> f32, catalog: &Catalo
         .collect()
 }
 
-/// The kind chips' size in `room`.
+/// The kind chips' size in `room`, with the reason line under them when
+/// the Quick command chip waits.
 pub(in crate::ui) fn chips_size(
     measure: &dyn Fn(&str) -> f32,
     catalog: &Catalog,
     room: f32,
+    reason: bool,
 ) -> (f32, f32) {
     let widths = chip_widths(measure, catalog);
     let lines = flow(&widths, CHIP_GAP, room);
     let count = lines.len().max(1) as f32;
-    (
-        widest_line(&widths, CHIP_GAP, &lines),
-        count * SMALL_BUTTON_HEIGHT + (count - 1.0) * CHIP_GAP,
-    )
+    let height = count * SMALL_BUTTON_HEIGHT + (count - 1.0) * CHIP_GAP;
+    (widest_line(&widths, CHIP_GAP, &lines), height + if reason { REASON_LINE } else { 0.0 })
 }
 
 impl SettingsView {
-    /// A step row's glyph buttons in `bounds`; `index` is the step's place,
-    /// `count` how many steps there are.
+    /// The open step at `index`'s actions in `bounds`; `count` is how many
+    /// steps there are.
     pub(in crate::ui) fn draw_step_actions(
         &mut self,
         context: &mut RenderContext<'_>,
         palette: &Palette,
         bounds: LogicalRect,
-        (index, count, expanded): (usize, usize, bool),
+        (index, count): (usize, usize),
     ) -> Result<(), RenderError> {
-        for (place, action) in ACTIONS.into_iter().enumerate() {
-            let left = bounds.left + place as f32 * (CELL + CELL_GAP);
+        let mut right = bounds.right;
+        for action in ACTIONS.into_iter().rev() {
+            let label = self.catalog.text(copy::STEP_ACTION_WORDS[action as usize]);
+            let width = button_width(context, label, true) + 16.0;
+            let (left, cell_right) = match action {
+                StepAction::AddAfter => (bounds.left, bounds.left + width),
+                _ => (right - width, right),
+            };
             let cell = LogicalRect {
                 left,
                 top: bounds.top,
-                right: left + CELL,
-                bottom: bounds.top + CELL,
+                right: cell_right,
+                bottom: bounds.top + SMALL_BUTTON_HEIGHT,
             };
+            if action != StepAction::AddAfter {
+                right = cell.left - CHIP_GAP;
+            }
             let disabled = match action {
                 StepAction::Up => index == 0,
                 StepAction::Down => index + 1 >= count,
                 _ => false,
             };
+            let button = RowButton {
+                label: "",
+                target: Target::StepAction(index, action),
+                kind: ButtonKind::Plain,
+                disabled,
+            };
+            self.draw_row_button(context, palette, cell, button)?;
             let glyph: &Glyph = match action {
+                StepAction::AddAfter => &glyph_edit::PLUS,
                 StepAction::Up => &glyph_tools::CHEVRON_UP,
                 StepAction::Down => &glyph_tools::CHEVRON_DOWN,
                 StepAction::Duplicate => &glyph_tools::DUPLICATE,
                 StepAction::Remove => &glyph_edit::CLOSE,
-                StepAction::Expand if expanded => &glyph_edit::CHECK,
-                StepAction::Expand => &glyph_edit::PENCIL,
             };
-            let target = Target::StepAction(index, action);
-            if !disabled && self.hover == Some(target) {
-                context.fill_shape(&self.plate(cell, 6.0), Fill::Solid(palette.plate_hover))?;
-            }
-            if expanded && action == StepAction::Expand {
-                context.outline_shape(&self.plate(cell, 6.0), palette.stroke_strong)?;
-            }
-            let ink = if disabled {
-                palette.text_disabled
-            } else {
-                palette.text_secondary
+            let ink = if disabled { palette.text_disabled } else { palette.text_primary };
+            let center = (cell.top + cell.bottom) / 2.0;
+            let mark = LogicalRect {
+                left: cell.left + 8.0,
+                top: center - 6.0,
+                right: cell.left + 20.0,
+                bottom: center + 6.0,
             };
-            let inset = LogicalRect {
-                left: cell.left + 7.0,
-                top: cell.top + 7.0,
-                right: cell.right - 7.0,
-                bottom: cell.bottom - 7.0,
+            context.stroke_glyph(glyph, mark, ink, self.finish())?;
+            let words = LogicalRect {
+                left: mark.right + 4.0,
+                right: cell.right - 4.0,
+                ..cell
             };
-            context.stroke_glyph(glyph, inset, ink, self.finish())?;
-            if self.shows_focus(target) {
-                draw_focus_ring(context, palette, self.style, cell, 6.0)?;
-            }
-            if !disabled {
-                self.hits.push((cell, target));
-            }
+            context.draw_text(label, TextStyle::Caption, words, ink, TextAlignment::Leading)?;
         }
         Ok(())
     }
 
-    /// "+ Add a step"'s kind chips in `bounds`.
+    /// The kind chips in `bounds`; `after` names the open step they add
+    /// after, `None` for "Add a step", which adds at the end.
     pub(in crate::ui) fn draw_kind_chips(
         &mut self,
         context: &mut RenderContext<'_>,
         palette: &Palette,
         bounds: LogicalRect,
+        after: Option<usize>,
     ) -> Result<(), RenderError> {
         let measure = |text: &str| context.measure_text(text, TextStyle::Caption).width;
         let widths = chip_widths(&measure, self.catalog);
         let lines = flow(&widths, CHIP_GAP, bounds.width());
+        let no_commands = self.model.editor.runnable_commands().is_empty();
+        let mut bottom = bounds.top;
         for (line_index, line) in lines.into_iter().enumerate() {
             let top = bounds.top + line_index as f32 * (SMALL_BUTTON_HEIGHT + CHIP_GAP);
             let mut left = bounds.left;
@@ -148,17 +156,36 @@ impl SettingsView {
                     right: left + widths[index],
                     bottom: top + SMALL_BUTTON_HEIGHT,
                 };
-                let label = self.catalog.text(copy::STEP_KIND_CHOICES[index]);
+                let target = match after {
+                    Some(_) => Target::AfterChip(index),
+                    None => Target::KindChip(index),
+                };
                 let button = RowButton {
-                    label,
-                    target: Target::KindChip(index),
+                    label: self.catalog.text(copy::STEP_KIND_CHOICES[index]),
+                    target,
                     kind: ButtonKind::Plain,
-                    disabled: false,
+                    disabled: index == COMMAND_CHIP && no_commands,
                 };
                 self.draw_row_button(context, palette, chip, button)?;
                 left = chip.right + CHIP_GAP;
+                bottom = chip.bottom;
             }
         }
-        Ok(())
+        if !no_commands {
+            return Ok(());
+        }
+        let line = LogicalRect {
+            top: bottom + 4.0,
+            bottom: bottom + REASON_LINE,
+            ..bounds
+        };
+        self.draw_reason_mark(context, palette, line)?;
+        let chip = self.catalog.text(copy::STEP_KIND_CHOICES[COMMAND_CHIP]);
+        let words = self.catalog.fill(copy::CHIP_REASON, [chip, self.catalog.text(copy::NO_COMMANDS)]);
+        let text = LogicalRect {
+            left: line.left + 20.0,
+            ..line
+        };
+        context.draw_text(&words, TextStyle::Caption, text, palette.text_secondary, TextAlignment::Leading)
     }
 }

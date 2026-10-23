@@ -1,22 +1,23 @@
 //! Hives in the menus. A hive's own menu brings it forward in its mode or the
 //! other, puts windows back, saves where its windows stand, opens the naming
-//! popover, and deletes it; a row that cannot act says why. A window's menu
-//! makes a hive of that window, opens the capture panel, and adds the
-//! window to a hive or takes it out of one. What each row does is here too.
+//! popover or the editor window, and deletes it after asking; a row that
+//! cannot act says why. A window's menu makes a hive of it, opens the capture
+//! panel, adds it to a hive or takes it out of one, and opens its hive's
+//! editor. What each row does is here too.
 
 // -- Crate Imports --
 use super::AppState;
 use super::hive_flyout_words::{
     ADD_TO, BRING_FORWARD, BRING_FORWARD_KEEP, BRING_FORWARD_MINIMIZE, CANNOT_MOVE, DELETE_HIVE,
-    EDIT_HIVE, FROM_OPEN_WINDOWS, FROM_THIS_WINDOW, NONE_OPEN, PUT_WINDOWS_BACK, REMOVE_FROM,
-    SAVE_ARRANGEMENT, USED_BY,
+    DELETE_QUESTION, EDIT_HIVE, EDIT_NAMED, FROM_OPEN_WINDOWS, FROM_THIS_WINDOW, NONE_OPEN,
+    PUT_WINDOWS_BACK, REMOVE_FROM, RENAME_HIVE, SAVE_ARRANGEMENT, USED_BY,
 };
 use super::hive_state::{expanded_path, hive_key};
 use super::hive_words::{NOTHING_TO_PUT_BACK, SUGGESTED_NAME};
 use crate::app::windows::grouping::ListSlot;
 use crate::config::{HiveMode, StepRun};
 use crate::platform::WindowHandle;
-use crate::ui::copy::routine_name;
+use crate::ui::copy::{Phrase, routine_name};
 use crate::ui::{FlyoutKind, FlyoutRow, MenuAction, WindowButtonHit, WindowFlyout};
 
 /// The most hives a window's menu offers to add it to.
@@ -51,26 +52,24 @@ impl AppState {
                     .any(|step| matches!(&step.run, StepRun::Hive(id) if *id == hive.id))
             })
             .map(|routine| catalog.fill(USED_BY, [&routine_name(&routine.name, catalog)]));
+        let nothing_back = self.hives.put_back.is_empty().then(|| text(NOTHING_TO_PUT_BACK).to_owned());
+        let none_open = (open == 0).then(|| text(NONE_OPEN).to_owned());
+        // Delete asks first, so a stray click below Edit hive... deletes nothing.
+        let delete = FlyoutRow::Action {
+            action: MenuAction::DeleteHive,
+            label: text(DELETE_HIVE).to_owned(),
+            note: used_by,
+            separated: true,
+            confirm: Some(Phrase::new(DELETE_QUESTION)),
+        };
         let rows = vec![
             action(MenuAction::BringForward, text(BRING_FORWARD), None, false),
             action(MenuAction::BringForwardOther, other, None, false),
-            action(
-                MenuAction::PutBack,
-                text(PUT_WINDOWS_BACK),
-                self.hives
-                    .put_back
-                    .is_empty()
-                    .then(|| text(NOTHING_TO_PUT_BACK).to_owned()),
-                true,
-            ),
-            action(
-                MenuAction::SaveArrangement,
-                text(SAVE_ARRANGEMENT),
-                (open == 0).then(|| text(NONE_OPEN).to_owned()),
-                false,
-            ),
-            action(MenuAction::EditHive, text(EDIT_HIVE), None, true),
-            action(MenuAction::DeleteHive, text(DELETE_HIVE), used_by, false),
+            action(MenuAction::PutBack, text(PUT_WINDOWS_BACK), nothing_back, true),
+            action(MenuAction::SaveArrangement, text(SAVE_ARRANGEMENT), none_open, false),
+            action(MenuAction::RenameHive, text(RENAME_HIVE), None, true),
+            action(MenuAction::EditHive, text(EDIT_HIVE), None, false),
+            delete,
         ];
         let style = self.settings.effective.look.start_style;
         let flyout = WindowFlyout::new(FlyoutKind::Menu, rows, style, None, self.catalog());
@@ -119,32 +118,16 @@ impl AppState {
                 .iter()
                 .any(|(_, at)| at.is_some_and(|at| candidates[at].window.bits() == bits));
             let key = hive_key(&hive.id);
-            rows.push(if holds {
-                action(
-                    MenuAction::RemoveFromHive {
-                        hive: key,
-                        window: bits,
-                        process,
-                    },
-                    &catalog.fill(
-                        REMOVE_FROM,
-                        [hive.name_or(self.catalog().text(SUGGESTED_NAME))],
-                    ),
-                    None,
-                    false,
-                )
+            let name = hive.name_or(catalog.text(SUGGESTED_NAME));
+            if holds {
+                let remove = MenuAction::RemoveFromHive { hive: key, window: bits, process };
+                rows.push(action(remove, &catalog.fill(REMOVE_FROM, [name]), None, false));
+                // The way to the hive's editor, right under its own row.
+                rows.push(action(MenuAction::EditHiveOf(key), &catalog.fill(EDIT_NAMED, [name]), None, false));
             } else {
-                action(
-                    MenuAction::AddToHive {
-                        hive: key,
-                        window: bits,
-                        process,
-                    },
-                    &catalog.fill(ADD_TO, [hive.name_or(self.catalog().text(SUGGESTED_NAME))]),
-                    note.clone(),
-                    false,
-                )
-            });
+                let add = MenuAction::AddToHive { hive: key, window: bits, process };
+                rows.push(action(add, &catalog.fill(ADD_TO, [name]), note.clone(), false));
+            }
         }
         rows
     }
@@ -159,6 +142,12 @@ impl AppState {
         let WindowButtonHit::Slot(key) = hit else {
             return false;
         };
+        if let MenuAction::EditHiveOf(hive_key) = choice {
+            if let Some(hive) = self.hive_of_key(hive_key) {
+                self.edit_hive_in_window(bar, &hive);
+            }
+            return true;
+        }
         let hive = self.hive_of_key(key);
         match choice {
             MenuAction::BringForward | MenuAction::BringForwardOther => {
@@ -189,7 +178,18 @@ impl AppState {
                 let Some(hive) = hive else {
                     return false;
                 };
-                self.edit_hive_in_settings(bar, &hive);
+                // From the naming popover, what it shows is kept first.
+                if self.flyout.flyout.as_ref().is_some_and(|flyout| flyout.hive().is_some()) {
+                    self.finish_naming();
+                }
+                self.edit_hive_in_window(bar, &hive);
+            }
+            MenuAction::RenameHive => {
+                let Some(hive) = hive else {
+                    return false;
+                };
+                self.close_flyout(false);
+                self.open_naming_popover(bar, &hive, false);
             }
             MenuAction::DeleteHive => {
                 self.close_flyout(true);

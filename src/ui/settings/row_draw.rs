@@ -29,6 +29,9 @@ impl SettingsView {
         row: &RowLayout,
         by: f32,
     ) -> Result<(), RenderError> {
+        if self.draw_subhead(context, palette, row, by)? {
+            return Ok(());
+        }
         let bounds = shifted(row.bounds, by);
         let scale = context.dpi_scale();
         if row.separated {

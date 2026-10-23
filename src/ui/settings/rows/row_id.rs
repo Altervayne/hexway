@@ -208,8 +208,17 @@ pub(in crate::ui) enum RowId {
     HiveMember(usize),
     HiveArrangement,
     HiveSaveArrangement,
-    HiveBringForward,
     HiveDelete,
+    /// The editor window's own hive rows: its mark and Icon..., "+ Add an
+    /// open window" and the windows it lists, the routine that reopens its
+    /// closed windows and the routines to pick from, and the line a hive
+    /// gone from the file leaves. Its shortcut is its `HiveHotkey` row.
+    HiveIcon,
+    HiveAddWindow,
+    HiveWindows,
+    HiveReopens,
+    HiveReopensList,
+    HiveGone,
     /// The Calendar page's rows, its way in, and the Bar page's order.
     CalendarPage,
     CalendarFiles,

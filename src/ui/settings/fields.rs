@@ -29,7 +29,9 @@ impl SettingsView {
     /// Give a field the focus: the search keeps its text; a row's field takes
     /// the value it shows, all of it selected.
     pub(in crate::ui) fn begin_field(&mut self, row: Option<RowId>) -> SettingsOutcome {
-        if self.field.as_ref().is_some_and(|field| field.row == row) {
+        // The editor window has no search.
+        let searching_record = row.is_none() && self.page == super::pages::Page::Record;
+        if searching_record || self.field.as_ref().is_some_and(|field| field.row == row) {
             return SettingsOutcome::unchanged();
         }
         let applied = self.leave_field();
@@ -47,6 +49,10 @@ impl SettingsView {
                     .map(|value| value.to_string())
                     .unwrap_or_default(),
             ),
+            // A routine not written yet starts from what it is called until then.
+            Some(RowId::Editor(super::editor::EditorRow::Name)) if self.model.editor.view.selected.is_none() => {
+                TextEdit::with_text(&super::editor::record_name(&self.model.editor, self.catalog))
+            }
             Some(row) if super::editor::is_editor_row(row) => {
                 TextEdit::with_text(&super::editor::editor_text(&self.model.editor, row))
             }
@@ -95,6 +101,10 @@ impl SettingsView {
     /// Put a row's field back as it was and leave it.
     pub(in crate::ui) fn cancel_field(&mut self) -> SettingsOutcome {
         if let Some(field) = self.field.take() {
+            // A step half made, with nothing kept from it, goes with its field.
+            if field.row == Some(RowId::Editor(super::editor::EditorRow::Draft)) {
+                self.drop_draft();
+            }
             if field
                 .row
                 .is_some_and(|row| self.note.as_ref().is_some_and(|(noted, _)| *noted == row))

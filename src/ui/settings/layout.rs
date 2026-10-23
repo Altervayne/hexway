@@ -87,6 +87,8 @@ pub(in crate::ui) enum Block {
         /// scope band's rule.
         scope: bool,
     },
+    /// The recessed well an open step's fields sit in, in the editor window.
+    Well { bounds: LogicalRect },
     Row(RowLayout),
     /// A search result: the row it leads to.
     Result {
@@ -172,7 +174,8 @@ pub(in crate::ui) fn lay_out(input: &LayoutInput<'_>) -> ContentLayout {
 /// A page's groups and rows.
 fn lay_out_page(layout: &mut ContentLayout, input: &LayoutInput<'_>, mut y: f32) -> f32 {
     let mut specs: Vec<RowSpec> = match input.page {
-        Page::Commands => super::editor::editor_rows(&input.model.editor),
+        Page::Record => return super::record::lay_out_record(layout, input, y),
+        Page::Commands => super::editor::list_rows(&input.model.editor),
         page => page_rows(page)
             .iter()
             .filter(|spec| row_shown(input.model, input.page, input.screen, spec.id))
@@ -195,16 +198,9 @@ fn lay_out_page(layout: &mut ContentLayout, input: &LayoutInput<'_>, mut y: f32)
                 scoped = true;
             }
             group = Some(spec.group);
-            layout.blocks.push(Block::Group {
-                bounds: rect(
-                    input.column_left,
-                    y,
-                    input.column_left + input.column_width,
-                    y + GROUP_HEIGHT,
-                ),
-                title: input.catalog.text(spec.group).to_owned(),
-                sheet: group_owner(spec.group),
-            });
+            let bounds = rect(input.column_left, y, input.column_left + input.column_width, y + GROUP_HEIGHT);
+            let title = input.catalog.text(spec.group).to_owned();
+            layout.blocks.push(Block::Group { bounds, title, sheet: group_owner(spec.group) });
             y += GROUP_HEIGHT;
             card_top = y;
             first = true;
@@ -276,16 +272,8 @@ pub(in crate::ui) fn close_card(
     let scope = layout.blocks[first_row..]
         .iter()
         .any(|block| matches!(block, Block::Row(row) if is_screen_row(row.spec.id)));
-    let card = Block::Card {
-        bounds: rect(
-            input.column_left,
-            top,
-            input.column_left + input.column_width,
-            bottom,
-        ),
-        scope,
-    };
-    layout.blocks.insert(first_row, card);
+    let bounds = rect(input.column_left, top, input.column_left + input.column_width, bottom);
+    layout.blocks.insert(first_row, Block::Card { bounds, scope });
 }
 
 pub(in crate::ui) fn rect(left: f32, top: f32, right: f32, bottom: f32) -> LogicalRect {
