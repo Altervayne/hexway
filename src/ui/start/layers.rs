@@ -9,10 +9,11 @@
 use std::time::Duration;
 
 // -- Crate Imports --
+use super::drag::Spot;
 use super::geometry::{SEARCH_HEIGHT, StartGeometry};
 use super::motion::Veil;
 use super::{Start, Target};
-use crate::config::BarStyle;
+use crate::config::{BarStyle, StartItem};
 use crate::render::theme::{HOVER_VEIL_ON_PLATE, HOVER_VEIL_ON_SURFACE, Palette};
 use crate::render::{
     Easing, LayerKey, LayerMotion, LayerScene, LayerSpec, LogicalPoint, LogicalRect, MotionScale,
@@ -216,13 +217,17 @@ impl Start {
         }
     }
 
-    /// The veil for the hovered control, if it takes one.
-    fn hover_veil(&self) -> Option<Veil> {
+    /// The veil for the hovered control, if it takes one. A tile or a group,
+    /// on the page or in a tab, takes it over the rect it is drawn in.
+    pub(super) fn hover_veil(&self) -> Option<Veil> {
         let target = self.hover?;
-        let bounds = self.hits.iter().find(|(_, hit)| *hit == target)?.0;
+        let bounds = match target.spot() {
+            Some(spot) => self.veiled_place(spot)?,
+            None => self.hits.iter().find(|(_, hit)| *hit == target)?.0,
+        };
         let console = self.style == BarStyle::Console;
         let (radius, on_plate) = match target {
-            Target::Tile(_) => (if console { 0.0 } else { 8.0 }, true),
+            Target::Tile(_) | Target::Inner(..) => (if console { 0.0 } else { 8.0 }, true),
             Target::Chip(index) if self.chip_off(index) => return None,
             Target::Chip(_) | Target::ChipMore => (if console { 0.0 } else { 6.0 }, true),
             Target::Gear | Target::Power | Target::PageDot(_) | Target::Account => {
@@ -235,6 +240,33 @@ impl Start {
             radius,
             on_plate,
         })
+    }
+
+    /// Where the tile or group `spot` names is drawn, cut at the grid's foot
+    /// and, in a tab, to its panel's well. A tab panel and a label act on no
+    /// click, so they take no veil.
+    fn veiled_place(&self, spot: Spot) -> Option<LogicalRect> {
+        if !matches!(self.spot_item(spot)?, StartItem::Tile(_) | StartItem::Folder { .. }) {
+            return None;
+        }
+        let body = StartGeometry::of(self.size).body;
+        let place = self.spot_place(spot)?;
+        let bounds = match spot.inner {
+            None => LogicalRect {
+                bottom: place.bottom.min(body.bottom),
+                ..place
+            },
+            Some(_) => {
+                let well = self.strip_of(spot.index)?.well;
+                LogicalRect {
+                    left: place.left.max(well.left),
+                    top: place.top.max(well.top),
+                    right: place.right.min(well.right),
+                    bottom: place.bottom.min(well.bottom).min(body.bottom),
+                }
+            }
+        };
+        (bounds.right > bounds.left && bounds.bottom > bounds.top).then_some(bounds)
     }
 }
 

@@ -276,6 +276,8 @@ mod field_input_tests;
 #[cfg(test)]
 mod grid_keys_tests;
 #[cfg(test)]
+mod hover_veil_tests;
+#[cfg(test)]
 mod label_size_tests;
 #[cfg(test)]
 mod page_delete_tests;
