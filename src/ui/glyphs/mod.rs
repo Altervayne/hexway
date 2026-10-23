@@ -10,6 +10,10 @@ pub(super) mod glyph_set;
 pub(super) mod glyph_settings;
 pub(super) mod glyph_tools;
 pub(super) mod glyph_tokens;
+#[cfg(test)]
+mod icon_file_tests;
+#[cfg(test)]
+mod inflate_tests;
 pub(super) mod link_glyphs;
 mod loading;
 mod logo;
@@ -30,4 +34,4 @@ pub(super) use logo::{LOGO, draw_caption_logo, draw_logo};
 pub(super) use own_logo::draw_own_logo;
 pub use own_logo::paint_own_icon;
 pub use start_logo::LogoState;
-pub(super) use start_logo::{draw_start_logo, logo_slot_width, start_logo_outline};
+pub(super) use start_logo::{draw_start_logo, draw_start_logo_glow, logo_slot_width};

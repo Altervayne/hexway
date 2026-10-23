@@ -3,15 +3,19 @@
 //! folder they pick; updates or repairs the installed one wherever it is, or
 //! puts back an older version behind a confirm. One Setup at a time: a
 //! second one brings the first forward and ends. A damaged payload shows as
-//! such before anything else; Setup run elevated says so and installs
-//! nothing; an install whose drive is not there says so instead of making a
-//! second one. The window is always premium and Corridor, in the language
-//! Windows shows unless the person switches it; Setup never reads
-//! `settings.ini`. The work runs on a worker; the window draws and answers.
+//! such before anything else; Setup run elevated says so, installs nothing
+//! and leaves the lock to a Setup run as the person, though it still brings
+//! an open Setup forward rather than opening beside it; an install whose
+//! drive is not there says so instead of making a second one. Its report opens
+//! with what it found and why it refused, when it did. The window is always
+//! premium and Corridor, in the language Windows shows unless the person
+//! switches it; Setup never reads `settings.ini`. The work runs on a worker;
+//! the window draws and answers.
 
 // Submodules.
 mod driver;
 mod facts;
+mod facts_summary;
 mod folder_checks;
 mod folder_choice;
 mod folder_rules;
@@ -23,6 +27,7 @@ mod outside_places;
 mod payload;
 mod quitting;
 mod run_record;
+mod run_start;
 mod setup_report;
 mod sign_in;
 mod staging;
@@ -33,7 +38,11 @@ mod steps_harness;
 mod steps_tests;
 mod system_hands;
 #[cfg(test)]
+mod system_run_harness;
+#[cfg(test)]
 mod system_run_tests;
+#[cfg(test)]
+mod system_update_tests;
 mod versions;
 mod work;
 
@@ -46,28 +55,37 @@ use crate::config::BarStyle;
 use crate::locale::{Catalog, choose_language};
 use crate::platform::{
     ComApartment, SetupLock, bring_installer_forward, default_install_folder, enable_per_monitor_dpi_awareness,
-    preferred_ui_languages,
+    preferred_ui_languages, runs_elevated,
 };
 use crate::render::theme::Palette;
 use crate::ui::{InstallerModel, InstallerPage, InstallerProgram};
 use driver::SetupDriver;
 use facts::{SetupPlaces, gather};
+use facts_summary::facts_summary;
 use folder_checks::places_now;
 use install_search::{Found, find_install};
 use payload::checked_payload;
+use setup_report::{ELEVATED_REPORT_FILE_NAME, REPORT_FILE_NAME, SetupReport};
 
 /// Run Setup until its window closes.
 pub fn run_setup() -> ExitCode {
-    let Some(_lock) = SetupLock::take() else {
+    let Some(lock) = SetupLock::take() else {
         bring_installer_forward();
         return ExitCode::SUCCESS;
     };
+    // An elevated Setup only shows that it refuses, so it lets the lock go
+    // at once for a Setup run as the person, and keeps a report of its own.
+    let elevated = runs_elevated();
+    let _lock = (!elevated).then_some(lock);
+    let report_file = if elevated { ELEVATED_REPORT_FILE_NAME } else { REPORT_FILE_NAME };
+    let first = format!("hexway: Setup {}", env!("CARGO_PKG_VERSION"));
+    let report = SetupReport::in_file(&std::env::temp_dir(), report_file, first);
     if let Err(error) = enable_per_monitor_dpi_awareness() {
-        eprintln!("hexway: Setup cannot open its window: {error}");
+        report.note(format!("hexway: Setup cannot open its window: {error}"));
         return ExitCode::FAILURE;
     }
     let Some(default_folder) = default_install_folder() else {
-        eprintln!("hexway: Windows names no folder for this account's programs, so Setup cannot install");
+        report.note("hexway: Windows names no folder for this account's programs, so Setup cannot install".to_owned());
         return ExitCode::FAILURE;
     };
     // The Start menu entry is read through the shell's link object.
@@ -76,21 +94,30 @@ pub fn run_setup() -> ExitCode {
     let catalog = Catalog::bundled(windows_language).unwrap_or_else(Catalog::english);
     let payload = checked_payload();
     let setting = SetupPlaces::new(&default_folder, places_now());
-    let facts = match payload {
+    let (mut facts, found) = match payload {
         Some(payload) => {
             let found = find_install(&setting.places, &setting.default_folder);
             let folder = match &found {
-                Found::Install(folder) => folder.clone(),
+                Found::Install(folder, _) => folder.clone(),
                 Found::Unreachable(_) | Found::Nothing => setting.default_folder.clone(),
             };
             let mut facts = gather(payload, folder, &setting);
-            if let Found::Unreachable(folder) = found {
+            if let Found::Unreachable(folder) = &found {
                 facts.shown.unreachable = Some(folder.display().to_string());
             }
-            facts
+            (facts, found)
         }
-        None => facts::damaged(&setting),
+        None => (facts::damaged(&setting), Found::Nothing),
     };
+    facts.shown.elevated = elevated;
+    for line in facts_summary(&facts, payload, &found) {
+        report.note(line);
+    }
+    if payload.is_none() {
+        report.note("hexway: Setup refuses: the program it carries is damaged".to_owned());
+    } else if elevated {
+        report.note("hexway: Setup refuses: it runs as administrator".to_owned());
+    }
     let model = InstallerModel {
         program: InstallerProgram::Setup,
         flow: facts.flow,
@@ -98,13 +125,14 @@ pub fn run_setup() -> ExitCode {
         facts: facts.shown.clone(),
     };
     let look = WindowLook { catalog, style: BarStyle::Premium, palette: Palette::CORRIDOR };
+    let window_report = report.clone();
     let opened = run_installer_window(model.clone(), look, |poster| {
-        SetupDriver::new(payload, facts, model, poster, windows_language)
+        SetupDriver::new(payload, facts, model, poster, windows_language, window_report)
     });
     match opened {
         Ok(_) => ExitCode::SUCCESS,
         Err(error) => {
-            eprintln!("hexway: Setup's window could not open: {error}");
+            report.note(format!("hexway: Setup's window could not open: {error}"));
             ExitCode::FAILURE
         }
     }

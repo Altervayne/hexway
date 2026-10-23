@@ -13,8 +13,8 @@ use super::window_list::{ButtonContent, OVERFLOW_KEY, WindowListInput, draw_wind
 use super::{Bar, containers, plates, zone_index};
 use crate::config::BarModule;
 use crate::render::theme::Palette;
-use crate::render::{Error as RenderError, LogicalPoint, RenderContext, Shadow};
-use crate::ui::glyphs::start_logo_outline;
+use crate::render::{Error as RenderError, RenderContext};
+use crate::ui::glyphs::draw_start_logo_glow;
 use crate::ui::widget::WidgetState;
 use crate::ui::widgets::logo_center;
 
@@ -242,34 +242,19 @@ impl Bar {
         })
     }
 
-    /// The console logo's accent glow, behind the logo, following the
-    /// hexagon its brackets trace.
+    /// The console logo's glow, behind the logo of each Start button.
     pub(super) fn draw_logo_glow(
         &self,
         context: &mut RenderContext<'_>,
         layout: &BarLayout,
         palette: &Palette,
     ) -> Result<(), RenderError> {
-        let scale = context.dpi_scale();
-        let outlines: Vec<_> = layout
+        let centers: Vec<_> = layout
             .elements
             .iter()
             .filter(|element| element.kind == ModuleKind::StartButton)
-            .map(|element| {
-                let center = logo_center(element.visual, element.compact, self.spec.is_islands());
-                start_logo_outline(center, scale)
-            })
+            .map(|element| logo_center(element.visual, element.compact, self.spec.is_islands()))
             .collect();
-        for blur in [6.0, 3.0] {
-            context.draw_shadow(
-                &outlines,
-                Shadow {
-                    offset: LogicalPoint { x: 0.0, y: 0.0 },
-                    blur,
-                    color: palette.accent_glow,
-                },
-            )?;
-        }
-        Ok(())
+        draw_start_logo_glow(context, &centers, palette)
     }
 }

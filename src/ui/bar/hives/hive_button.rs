@@ -8,7 +8,7 @@
 
 // -- Crate Imports --
 use super::HiveSegment;
-use super::hive_parts::{MarkColours, draw_count, draw_hive_row, draw_mark, tab_rect};
+use super::hive_parts::{MarkColours, draw_count, draw_hive_row, draw_monogram_hexagon, tab_rect};
 use crate::render::{
     Error as RenderError, Fill, LogicalRect, RenderContext, Shape, TextAlignment, TextStyle,
 };
@@ -114,7 +114,7 @@ pub(in crate::ui::bar) fn draw_hive_button(
     };
     let pictured = draw_hive_picture(context, slot, center, side)?;
     if !pictured {
-        draw_mark(context, center, (width, height), (&monogram, glyph), &colours)?;
+        draw_monogram_hexagon(context, center, (width, height), (&monogram, glyph), &colours)?;
     }
     // On a bar with room past the plate, the tab and the count are drawn
     // outside it, after every element (see `outer_marks`).

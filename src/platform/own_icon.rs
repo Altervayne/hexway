@@ -2,7 +2,7 @@
 //! resource at the window's scale, so Alt+Tab and Explorer's taskbar show the
 //! icon its file carries. A program built without one gets pixels the render
 //! device drew instead. Either way they become a small and a big `HICON`,
-//! handed to the window with a posted `WM_SETICON`. An icon must outlive the
+//! handed to the window with a sent `WM_SETICON`. An icon must outlive the
 //! window that shows it, so the owner drops it after the window. The same
 //! resource gives the captions their logo as pixels.
 
@@ -13,7 +13,7 @@ use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::HiDpi::GetSystemMetricsForDpi;
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateIconIndirect, DestroyIcon, HICON, ICON_BIG, ICON_SMALL, ICONINFO, IMAGE_ICON, LR_DEFAULTCOLOR,
-    LoadImageW, PostMessageW, SM_CXICON, SM_CXSMICON, WM_SETICON,
+    LoadImageW, SM_CXICON, SM_CXSMICON, SendMessageW, WM_SETICON,
 };
 use windows::core::{BOOL, PCWSTR};
 
@@ -72,17 +72,21 @@ impl OwnIcon {
         Some(OwnIcon { small, big })
     }
 
-    /// Show the icons on `window`, through its default processing.
+    /// Show the icons on `window` now, through its default processing: sent,
+    /// not posted, so a window shown next never shows the generic icon first.
+    /// The window is this thread's own, so the call runs at once and the
+    /// window procedure leaves the message to the default processing.
     pub fn set_on(&self, window: WindowHandle) {
         for (kind, icon) in [(ICON_SMALL, self.small), (ICON_BIG, self.big)] {
-            // SAFETY: posts to one of this thread's own windows; the icon
-            // lives as long as this value, which outlives the window.
+            // SAFETY: sends to one of this thread's own windows, which runs
+            // the call on this thread; the icon lives as long as this value,
+            // which outlives the window.
             unsafe {
-                let _ = PostMessageW(
-                    Some(window.hwnd()),
+                let _ = SendMessageW(
+                    window.hwnd(),
                     WM_SETICON,
-                    WPARAM(kind as usize),
-                    LPARAM(icon.0 as isize),
+                    Some(WPARAM(kind as usize)),
+                    Some(LPARAM(icon.0 as isize)),
                 );
             }
         }

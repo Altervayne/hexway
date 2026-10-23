@@ -1,6 +1,7 @@
 //! What Setup finds before its first page: what is installed in the folder
 //! (the program's own version resource first, the record's when there is no
-//! program), the shortcuts the record lists, whether an install was left
+//! program, and whether the record's SHA-256 names another build than the
+//! one carried), the shortcuts the record lists, whether an install was left
 //! half done, the running Hexways (where they run from, whether one holds
 //! the taskbar, what it is busy with), Start with Windows, the room on the
 //! drive, whether settings from before are there, and whether Setup runs
@@ -14,7 +15,7 @@ use std::path::{Path, PathBuf};
 // -- Crate Imports --
 use super::folder_rules::FolderPlaces;
 use super::payload::{PayloadProgram, download_page};
-use super::versions::{dotted, flow_over};
+use super::versions::{dotted, flow_over, is_other_build, version_numbers};
 use crate::app::busy_marks::BusyMarks;
 use crate::app::install_folder::{resolved_plan, same_path_text};
 use crate::config::{
@@ -79,15 +80,19 @@ pub(super) fn gather(payload: &PayloadProgram, folder: PathBuf, setting: &SetupP
     let installed = program_version(&program)
         .map(dotted)
         .or_else(|| record.as_ref().map(|record| record.version.clone()).filter(|version| !version.is_empty()));
-    let (flow, version_change) = flow_over(payload.version, installed.as_deref());
+    let hexway = record.as_ref().and_then(|record| record.programs.iter().find(|program| program.token == "hexway"));
+    let other_build = is_other_build(hexway.map(|program| program.sha256.as_str()), payload.sha256);
+    let (flow, version_change) = flow_over(payload.version, installed.as_deref(), other_build);
     let unfinished = record.as_ref().is_some_and(InstallRecord::interrupted)
         || [INCOMING, PREVIOUS].iter().any(|staging| folder.join(staging).exists());
     let run_value = read_run_value(SIGN_IN_RUN).ok().flatten();
     let run_other = run_value.as_deref().is_some_and(|command| !starts_program(command, &program));
     let settings_found = default_settings_paths().is_some_and(|paths| paths.settings_file.exists());
-    let hexway = record.as_ref().and_then(|record| record.programs.iter().find(|program| program.token == "hexway"));
     let shown = InstallerFacts {
         version: payload.version.to_owned(),
+        other_build: other_build && installed.as_deref().is_some_and(|installed| {
+            version_numbers(installed) == version_numbers(payload.version)
+        }),
         installed,
         folder: folder.display().to_string(),
         folder_default: same_path_text(&folder, &setting.default_folder),

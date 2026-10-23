@@ -3,16 +3,19 @@
 //! and not kept off, turns back on first, then the Windows taskbar Hexway
 //! hides comes back, a change waiting to be kept is reverted, a running
 //! routine stops (what it opened stays open), a hive switch stops between its
-//! steps (what moved stays), the settings window applies what was typed and
-//! closes, and the loop ends; dropping the state then flushes the writer and
-//! releases every bar. Quitting for a setup or the uninstaller asks no
-//! confirm and quits as Quit Hexway does, except that a first run stays one:
-//! Get started open leaves no fresh `settings.ini`, so it opens again at the
-//! next start. A close from outside only turns Bluetooth back on, gives the
-//! Windows taskbar back and ends.
+//! steps (what moved stays), the editor window then the settings window apply
+//! what was typed and close, and the loop ends; dropping the state then
+//! flushes the writer and releases every bar. A window the Open dialog is up
+//! over applies what was typed and stays: the dialog's own loop ends with the
+//! quit, and the window goes with the state. Quitting for a setup or the
+//! uninstaller asks no confirm and quits as Quit Hexway does, except that a
+//! first run stays one: Get started open leaves no fresh `settings.ini`, so it
+//! opens again at the next start. A close from outside only turns Bluetooth
+//! back on, gives the Windows taskbar back and ends.
 
 // -- Crate Imports --
 use super::AppState;
+use super::settings_window::Pane;
 use super::setup::leave_first_run;
 use crate::app::takeover::WayBack;
 use crate::platform::request_exit;
@@ -32,29 +35,33 @@ pub(super) enum QuitStep {
     RevertGuarded,
     StopRun,
     StopSwitch,
+    /// The editor window applies what was typed in it and closes.
+    CloseEditor,
     CloseSettings,
     Exit,
 }
 
 /// Quitting from Hexway, in order.
-pub(super) const QUIT: [QuitStep; 7] = [
+pub(super) const QUIT: [QuitStep; 8] = [
     QuitStep::RestoreBluetooth,
     QuitStep::RestoreTaskbar(WayBack::Quit),
     QuitStep::RevertGuarded,
     QuitStep::StopRun,
     QuitStep::StopSwitch,
+    QuitStep::CloseEditor,
     QuitStep::CloseSettings,
     QuitStep::Exit,
 ];
 
 /// Quitting for a setup or the uninstaller, in order.
-pub(super) const QUIT_FOR_SETUP: [QuitStep; 8] = [
+pub(super) const QUIT_FOR_SETUP: [QuitStep; 9] = [
     QuitStep::LeaveFirstRun,
     QuitStep::RestoreBluetooth,
     QuitStep::RestoreTaskbar(WayBack::Quit),
     QuitStep::RevertGuarded,
     QuitStep::StopRun,
     QuitStep::StopSwitch,
+    QuitStep::CloseEditor,
     QuitStep::CloseSettings,
     QuitStep::Exit,
 ];
@@ -71,6 +78,7 @@ pub(super) trait Quitting {
     fn revert_what_waits(&mut self);
     fn stop_the_run(&mut self);
     fn stop_the_switch(&mut self);
+    fn close_the_editor(&mut self);
     fn close_the_settings(&mut self);
     fn end_the_loop(&mut self);
 }
@@ -85,6 +93,7 @@ pub(super) fn quit_by(quitting: &mut impl Quitting, steps: &[QuitStep]) {
             QuitStep::RevertGuarded => quitting.revert_what_waits(),
             QuitStep::StopRun => quitting.stop_the_run(),
             QuitStep::StopSwitch => quitting.stop_the_switch(),
+            QuitStep::CloseEditor => quitting.close_the_editor(),
             QuitStep::CloseSettings => quitting.close_the_settings(),
             QuitStep::Exit => quitting.end_the_loop(),
         }
@@ -136,11 +145,24 @@ impl Quitting for AppState {
         self.stop_switch(Phrase::new(QUITTING));
     }
 
+    fn close_the_editor(&mut self) {
+        if self.dialog_owned_by(Pane::Record) {
+            self.leave_record_window();
+            return;
+        }
+        self.close_record_window();
+    }
+
     fn close_the_settings(&mut self) {
+        if self.dialog_owned_by(Pane::Settings) {
+            self.leave_settings_window();
+            return;
+        }
         self.close_settings();
     }
 
     fn end_the_loop(&mut self) {
+        self.runs.quit_asked = true;
         request_exit();
     }
 }
@@ -181,6 +203,9 @@ mod tests {
         fn stop_the_switch(&mut self) {
             self.0.push("switch");
         }
+        fn close_the_editor(&mut self) {
+            self.0.push("editor");
+        }
         fn close_the_settings(&mut self) {
             self.0.push("settings");
         }
@@ -193,7 +218,7 @@ mod tests {
     fn every_way_out_turns_bluetooth_back_on_first_then_gives_the_taskbar_back_and_exits_last() {
         let mut quit = Recorder::default();
         quit_by(&mut quit, &QUIT);
-        assert_eq!(quit.0, ["bluetooth", "taskbar on quit", "revert", "run", "switch", "settings", "exit"]);
+        assert_eq!(quit.0, ["bluetooth", "taskbar on quit", "revert", "run", "switch", "editor", "settings", "exit"]);
         let mut closed = Recorder::default();
         quit_by(&mut closed, &CLOSED_FROM_OUTSIDE);
         assert_eq!(closed.0, ["bluetooth", "taskbar on close", "exit"]);
@@ -205,7 +230,7 @@ mod tests {
         quit_by(&mut setup, &QUIT_FOR_SETUP);
         assert_eq!(
             setup.0,
-            ["first run stays", "bluetooth", "taskbar on quit", "revert", "run", "switch", "settings", "exit"]
+            ["first run stays", "bluetooth", "taskbar on quit", "revert", "run", "switch", "editor", "settings", "exit"]
         );
         assert_eq!(QUIT_FOR_SETUP[1..], QUIT, "every other step is Quit Hexway's");
         let mut quit = Recorder::default();

@@ -1,7 +1,8 @@
 //! Quitting for a setup or the uninstaller, past the step list: with Get
 //! started open, the same first-run calls Hexway's own quit makes leave no
 //! fresh `settings.ini`, where Quit Hexway writes it; and the host's request
-//! reaches that quit.
+//! reaches that quit. Every quit closes the editor window, then Settings,
+//! then ends.
 
 // -- Crate Imports --
 use super::super::quit::{QUIT, QUIT_FOR_SETUP, QuitStep, Quitting, quit_by};
@@ -33,6 +34,7 @@ impl Quitting for FirstRun {
     fn revert_what_waits(&mut self) {}
     fn stop_the_run(&mut self) {}
     fn stop_the_switch(&mut self) {}
+    fn close_the_editor(&mut self) {}
     fn close_the_settings(&mut self) {
         // What closing Settings does with Get started, as `finish_get_started`.
         if let Some(committed) = end_first_run(&mut self.get_started, &mut self.session) {
@@ -70,4 +72,13 @@ fn the_host_s_quit_request_reaches_quit_for_setup() {
     assert!(first_run.contains("end_first_run(&mut self.settings_app.get_started, &mut self.settings.session)"));
     let closing = include_str!("../settings_lifecycle.rs");
     assert!(closing.contains("self.finish_get_started();"));
+}
+
+#[test]
+fn every_quit_closes_the_editor_window_then_settings_then_ends() {
+    for steps in [&QUIT[..], &QUIT_FOR_SETUP[..]] {
+        let last = &steps[steps.len() - 3..];
+        assert_eq!(last, [QuitStep::CloseEditor, QuitStep::CloseSettings, QuitStep::Exit], "{steps:?}");
+        assert_eq!(steps.iter().filter(|step| **step == QuitStep::CloseEditor).count(), 1, "{steps:?}");
+    }
 }

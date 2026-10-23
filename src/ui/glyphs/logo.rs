@@ -2,7 +2,8 @@
 //! corridor bar through them, in the logo's own two oranges whatever the
 //! theme. A caption shows the program's icon resource, whose small sides are
 //! hand-hinted, at the hinted side nearest its box; the vector logo stands in
-//! when the device holds no such image, and draws the window icon's fallback.
+//! past the largest hinted side and when the device holds no such image, and
+//! draws the window icon's fallback.
 //! Where a list names a glyph, Hexway's own entries name the logo, a glyph
 //! that carries its own colours, so every glyph call fills it whole in them.
 
@@ -118,13 +119,15 @@ pub(super) const BRACKETS: Glyph = Glyph {
 };
 
 /// The hinted side nearest a caption logo's box at `scale`, the smaller on a
-/// tie, so the icon is drawn one pixel to one pixel and never resampled.
-pub fn caption_logo_pixels(scale: DpiScale) -> u32 {
+/// tie, so the icon is drawn one pixel to one pixel and never resampled;
+/// `None` past the largest, where a hinted image would shrink the logo and
+/// the vector logo fills the box instead.
+pub fn caption_logo_pixels(scale: DpiScale) -> Option<u32> {
     let wanted = scale.logical_to_physical(CAPTION_LOGO_SIDE).max(1) as u32;
-    HINTED_SIDES
-        .into_iter()
-        .min_by_key(|side| (side.abs_diff(wanted), *side))
-        .unwrap_or(wanted)
+    if HINTED_SIDES.into_iter().all(|side| wanted > side) {
+        return None;
+    }
+    HINTED_SIDES.into_iter().min_by_key(|side| (side.abs_diff(wanted), *side))
 }
 
 /// The key the logo's image `pixels` square keeps on the device.
@@ -154,7 +157,7 @@ pub(super) fn logo_outline(bounds: LogicalRect) -> Shape {
 }
 
 /// The logo in a caption, centred on `center`: the program's icon when the
-/// device holds it at this scale's side, else the vector logo.
+/// device holds it at this scale's hinted side, else the vector logo.
 pub(in crate::ui) fn draw_caption_logo(
     context: &mut RenderContext<'_>,
     center: LogicalPoint,
@@ -166,8 +169,9 @@ pub(in crate::ui) fn draw_caption_logo(
         right: center.x + half,
         bottom: center.y + half,
     };
-    let key = logo_image_key(caption_logo_pixels(context.dpi_scale()));
-    if context.draw_image(key, bounds, 1.0)? {
+    if let Some(side) = caption_logo_pixels(context.dpi_scale())
+        && context.draw_image(logo_image_key(side), bounds, 1.0)?
+    {
         return Ok(());
     }
     draw_logo(context, bounds)
@@ -276,17 +280,20 @@ mod tests {
     #[test]
     fn a_caption_takes_the_hinted_side_nearest_its_box_at_each_scale() {
         let side = |dpi: u32| caption_logo_pixels(DpiScale::from_dots_per_inch(dpi));
-        assert_eq!(side(96), 20, "100 percent");
-        assert_eq!(side(120), 24, "125 percent: 25 pixels");
-        assert_eq!(side(144), 30, "150 percent");
-        assert_eq!(side(168), 36, "175 percent: 35 pixels");
-        assert_eq!(side(192), 40, "200 percent");
-        assert_eq!(side(216), 48, "225 percent: 45 pixels");
-        assert_eq!(side(48), 16, "below the smallest");
-        assert_eq!(side(480), 48, "above the largest");
+        assert_eq!(side(96), Some(20), "100 percent");
+        assert_eq!(side(120), Some(24), "125 percent: 25 pixels");
+        assert_eq!(side(144), Some(30), "150 percent");
+        assert_eq!(side(168), Some(36), "175 percent: 35 pixels");
+        assert_eq!(side(192), Some(40), "200 percent");
+        assert_eq!(side(216), Some(48), "225 percent: 45 pixels");
+        assert_eq!(side(48), Some(16), "below the smallest");
+        assert_eq!(side(240), None, "250 percent: 50 pixels, past the largest, takes the vector logo");
+        assert_eq!(side(264), None, "275 percent");
+        assert_eq!(side(480), None, "far above the largest");
         for dpi in [96, 120, 144, 168, 192, 216] {
-            assert!(HINTED_SIDES.contains(&side(dpi)));
+            assert!(side(dpi).is_some_and(|side| HINTED_SIDES.contains(&side)));
         }
+        assert!(HINTED_SIDES.windows(2).all(|pair| pair[0] < pair[1]), "listed ascending, as the icon lists them");
     }
 
     #[test]

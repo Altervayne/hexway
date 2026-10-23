@@ -108,6 +108,18 @@ impl AppState {
         if self.dialog_owned_by(Pane::Settings) || self.settings_app.instance.is_none() {
             return;
         }
+        self.leave_settings_window();
+        if let Some(instance) = &self.settings_app.instance {
+            instance.handle.place_system_caret(None);
+        }
+        self.settings_app.instance = None;
+        self.takeover.keys_refused = None;
+        self.refresh_window_lists();
+    }
+
+    /// What leaving the settings window does: Get started finished, what a
+    /// field holds applied, a shortcut being recorded stopped.
+    pub(super) fn leave_settings_window(&mut self) {
         self.finish_get_started();
         self.settings_app.acting = Pane::Settings;
         let typed = self.settings_app.instance.as_mut().and_then(|instance| instance.view.apply_typing());
@@ -115,12 +127,6 @@ impl AppState {
             self.act_on_settings_outcome(outcome);
         }
         self.stop_shortcut_capture();
-        if let Some(instance) = &self.settings_app.instance {
-            instance.handle.place_system_caret(None);
-        }
-        self.settings_app.instance = None;
-        self.takeover.keys_refused = None;
-        self.refresh_window_lists();
     }
 
     /// Follow the settings window's client size and scale as it reports them

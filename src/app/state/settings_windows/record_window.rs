@@ -108,7 +108,7 @@ impl AppState {
 
     /// What leaving the record held does: what its field holds applied, a
     /// shortcut being recorded stopped.
-    fn leave_record_window(&mut self) {
+    pub(in crate::app::state) fn leave_record_window(&mut self) {
         self.settings_app.acting = Pane::Record;
         let Some(instance) = self.settings_app.record.as_mut() else {
             return;

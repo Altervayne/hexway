@@ -12,7 +12,7 @@ use crate::render::{
     Error as RenderError, Fill, LogicalPoint, LogicalRect, RenderContext, TextAlignment, TextStyle,
 };
 use crate::ui::bar::BarSpec;
-use crate::ui::glyphs::{LogoState, draw_start_logo};
+use crate::ui::glyphs::{LogoState, draw_start_logo, draw_start_logo_glow};
 use crate::ui::widgets::{StartPicture, draw_start_picture, start_container};
 
 /// A crop, the gap between two, and the line naming it under it.
@@ -104,7 +104,7 @@ impl SettingsView {
 }
 
 /// One crop: its bar, then the Start element with the person's picture or
-/// the logo.
+/// the logo, the console logo glowing behind it.
 fn draw_crop(
     context: &mut RenderContext<'_>,
     palette: &Palette,
@@ -131,6 +131,10 @@ fn draw_crop(
         x: (element.left + element.right) / 2.0,
         y: (element.top + element.bottom) / 2.0,
     };
+    // The glow behind the logo, as the console bar draws it.
+    if LogoState::Rest.glows(spec.is_console(), picture.is_some()) {
+        draw_start_logo_glow(context, &[center], palette)?;
+    }
     let pictured = match picture {
         Some(picture) => draw_start_picture(context, (spec, palette), picture, (element, true, false), center)?,
         None => false,

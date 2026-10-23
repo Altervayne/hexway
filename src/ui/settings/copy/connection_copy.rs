@@ -1,6 +1,6 @@
 //! The words of the Quick settings page's other rows: which icons the status
 //! cluster shows, naming the network, the guard on Bluetooth off, and the
-//! personality (the mark showing status, calm on energy saver, the startup
+//! personality (the logo showing status, calm on energy saver, the startup
 //! reveal); and the steps each change makes.
 
 // -- Crate Imports --

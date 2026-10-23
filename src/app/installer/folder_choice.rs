@@ -36,7 +36,7 @@ impl SetupDriver {
             Ok(Some(picked)) => picked,
             Ok(None) => return Reply::Nothing,
             Err(error) => {
-                eprintln!("hexway: the folder picker failed: {error}");
+                self.report.note(format!("hexway: the folder picker failed: {error}"));
                 return Reply::Nothing;
             }
         };
@@ -66,7 +66,7 @@ impl SetupDriver {
     /// Look for the install again, its drive perhaps connected since.
     pub(super) fn look_again(&mut self) -> Reply {
         match find_install(&self.facts.places, &self.facts.default_folder) {
-            Found::Install(folder) => self.use_folder(folder),
+            Found::Install(folder, _) => self.use_folder(folder),
             Found::Unreachable(_) => self.show(InstallerPage::First),
             Found::Nothing => self.default_folder(),
         }

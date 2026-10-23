@@ -2,9 +2,8 @@
 //! taskbar: the program's icon resource at the window's scale, or, from a
 //! program built without one, the logo drawn by the render device. It is
 //! made again when the scale changes, or the colours for a drawn one. The
-//! icon shown before stays alive until the next change, so it is never
-//! destroyed while the posted change to the new one waits; the owner keeps
-//! this after its window, since an icon outlives the window showing it.
+//! icon shown before stays alive until the next change; the owner keeps this
+//! after its window, since an icon outlives the window showing it.
 
 // -- Crate Imports --
 use crate::platform::{OwnIcon, WindowHandle, icon_sides};

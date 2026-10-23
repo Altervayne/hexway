@@ -29,11 +29,13 @@ pub enum AppsEntryValue {
 }
 
 /// The entry for `record`, installed in `folder` and taking `installed_bytes`
-/// on disk.
+/// on disk, with `about`, the release's download page, as its link when the
+/// release names one.
 pub fn apps_entry_values(
     folder: &Path,
     record: &InstallRecord,
     installed_bytes: u64,
+    about: Option<&str>,
 ) -> Vec<(&'static str, AppsEntryValue)> {
     let program = folder.join(HEXWAY_PROGRAM).to_string_lossy().into_owned();
     let text = |value: String| AppsEntryValue::Text(value);
@@ -52,6 +54,9 @@ pub fn apps_entry_values(
     ];
     if let Some(date) = record.installed_at.and_then(install_date) {
         values.push(("InstallDate", text(date)));
+    }
+    if let Some(about) = about.map(str::trim).filter(|about| !about.is_empty()) {
+        values.push(("URLInfoAbout", text(about.to_owned())));
     }
     values
 }

@@ -10,7 +10,9 @@
 // -- Crate Imports --
 use super::logo::{BAR, BAR_COLOUR, BRACKETS, BRACKETS_COLOUR, CANVAS, CENTRE_GAP, logo_outline};
 use crate::render::theme::Palette;
-use crate::render::{Color, DpiScale, Error as RenderError, Fill, LogicalPoint, LogicalRect, RenderContext, Shape};
+use crate::render::{
+    Color, DpiScale, Error as RenderError, Fill, LogicalPoint, LogicalRect, RenderContext, Shadow, Shape,
+};
 use crate::ui::status::NetworkShown;
 
 /// The logo's square box on the Start button.
@@ -84,8 +86,26 @@ fn logo_box(center: LogicalPoint, scale: DpiScale) -> LogicalRect {
 
 /// The hexagon the logo's brackets trace, for a logo centred on `center`:
 /// what the console glow follows.
-pub(in crate::ui) fn start_logo_outline(center: LogicalPoint, scale: DpiScale) -> Shape {
+fn start_logo_outline(center: LogicalPoint, scale: DpiScale) -> Shape {
     logo_outline(logo_box(center, scale))
+}
+
+/// The console glow behind the logos centred on `centers`, following the
+/// hexagon their brackets trace, in the brackets' own colour at the theme's
+/// glow strength: the bar's, and its crop in Settings, under its clips.
+pub(in crate::ui) fn draw_start_logo_glow(
+    context: &mut RenderContext<'_>,
+    centers: &[LogicalPoint],
+    palette: &Palette,
+) -> Result<(), RenderError> {
+    let scale = context.dpi_scale();
+    let outlines: Vec<Shape> = centers.iter().map(|center| start_logo_outline(*center, scale)).collect();
+    let color = BRACKETS_COLOUR.with_alpha(palette.accent_glow.alpha);
+    for blur in [6.0, 3.0] {
+        let offset = LogicalPoint { x: 0.0, y: 0.0 };
+        context.draw_shadow_in_clips(&outlines, Shadow { offset, blur, color })?;
+    }
+    Ok(())
 }
 
 /// The bar's pieces across `bounds`, the logo's box: whole, or, with no

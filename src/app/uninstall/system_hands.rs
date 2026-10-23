@@ -23,7 +23,7 @@ use crate::config::{
     load_install_record, load_state, save_shell_off,
 };
 use crate::platform::{
-    Recycling, SIGN_IN_APPROVED, SIGN_IN_RUN, data_folders, read_run_value, recycle_folder, running_hexways,
+    APPS_ENTRY_KEY, Recycling, SIGN_IN_APPROVED, SIGN_IN_RUN, data_folders, read_run_value, recycle_folder, running_hexways,
     starts_this_hexway, wait_for_exit, write_run_value,
 };
 
@@ -54,13 +54,18 @@ pub(super) struct SystemHands {
     finisher: bool,
     /// Where the Start menu entry and the desktop shortcut live.
     link_folders: [Option<PathBuf>; 2],
+    /// The Installed apps entry's key, under the current user's hive.
+    apps_entry_key: String,
+    /// The state file holding the kept takeover, when Windows names one.
+    state_path: Option<PathBuf>,
 }
 
 impl SystemHands {
     /// `own_program` is the running uninstaller, inside `folder`.
     pub(super) fn new(folder: PathBuf, own_program: PathBuf) -> SystemHands {
         let link_folders = [link_folder(LinkPlace::StartMenu), link_folder(LinkPlace::Desktop)];
-        SystemHands { folder, own_program, ending: false, finisher: false, link_folders }
+        let (apps_entry_key, state_path) = (APPS_ENTRY_KEY.to_owned(), default_state_path());
+        SystemHands { folder, own_program, ending: false, finisher: false, link_folders, apps_entry_key, state_path }
     }
 
     /// The same hands over shortcuts in `link_folders`, the Start menu's
@@ -68,6 +73,13 @@ impl SystemHands {
     #[cfg(test)]
     pub(super) fn with_link_folders(self, link_folders: [Option<PathBuf>; 2]) -> SystemHands {
         SystemHands { link_folders, ..self }
+    }
+
+    /// The same hands over the Installed apps entry at `apps_entry_key` and
+    /// the state file at `state_path`.
+    #[cfg(test)]
+    pub(super) fn with_places(self, apps_entry_key: &str, state_path: PathBuf) -> SystemHands {
+        SystemHands { apps_entry_key: apps_entry_key.to_owned(), state_path: Some(state_path), ..self }
     }
 
     /// The programs a shortcut of this install names: the program in the
@@ -153,13 +165,13 @@ impl UninstallHands for SystemHands {
     }
 
     fn clear_kept_takeover(&mut self) -> Result<(), String> {
-        let Some(path) = default_state_path() else {
+        let Some(path) = &self.state_path else {
             return Ok(());
         };
-        if !load_state(Some(&path)).shell.kept {
+        if !load_state(Some(path.as_path())).shell.kept {
             return Ok(());
         }
-        save_shell_off(&path)
+        save_shell_off(path)
     }
 
     fn remove_sign_in_start(&mut self) -> Result<SignInStart, String> {
@@ -242,7 +254,7 @@ impl UninstallHands for SystemHands {
     }
 
     fn remove_apps_entry(&mut self) -> Result<(), String> {
-        remove_entry_if_ours(&self.folder, &self.own_program)
+        remove_entry_if_ours(&self.folder, &self.own_program, &self.apps_entry_key)
     }
 
     fn move_own_program_aside(&mut self) {

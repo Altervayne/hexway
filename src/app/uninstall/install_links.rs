@@ -13,8 +13,8 @@ use super::steps::LinkPlace;
 use crate::app::install_folder::{resolved_folder, same_path_text};
 use crate::config::HEXWAY_PROGRAM;
 use crate::platform::{
-    APPS_ENTRY_KEY, apps_entry_location, apps_entry_uninstall_command, desktop_folder, remove_apps_entry,
-    shortcut_target, start_menu_programs_folder,
+    apps_entry_location, apps_entry_uninstall_command, desktop_folder, remove_apps_entry, shortcut_target,
+    start_menu_programs_folder,
 };
 
 /// The folder shortcuts in `place` live in.
@@ -46,20 +46,20 @@ pub(super) fn apps_entry_is_ours(location: Option<&str>, command: Option<&str>, 
     located || program
 }
 
-/// Remove Hexway's Installed apps entry when it is this install's, in
-/// `folder` as resolved or as `own_program` was started from it. A folder
-/// the entry names through a link counts as where it leads.
-pub(super) fn remove_entry_if_ours(folder: &Path, own_program: &Path) -> Result<(), String> {
+/// Remove Hexway's Installed apps entry under `key_path` when it is this
+/// install's, in `folder` as resolved or as `own_program` was started from
+/// it. A folder the entry names through a link counts as where it leads.
+pub(super) fn remove_entry_if_ours(folder: &Path, own_program: &Path, key_path: &str) -> Result<(), String> {
     let resolved = |text: String| resolved_folder(Path::new(text.trim())).map_or(text, |path| path.display().to_string());
-    let location = apps_entry_location().map(resolved);
-    let command = apps_entry_uninstall_command();
+    let location = apps_entry_location(key_path).map(resolved);
+    let command = apps_entry_uninstall_command(key_path);
     let started_in = own_program.parent().unwrap_or(folder);
     let ours = apps_entry_is_ours(location.as_deref(), command.as_deref(), folder)
         || apps_entry_is_ours(None, command.as_deref(), started_in);
     if !ours {
         return Ok(());
     }
-    remove_apps_entry(APPS_ENTRY_KEY).map_err(|error| error.to_string())
+    remove_apps_entry(key_path).map_err(|error| error.to_string())
 }
 
 /// The program a command starts, its quotes and arguments taken off.

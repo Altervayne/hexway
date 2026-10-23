@@ -355,16 +355,29 @@ mod tests {
 
     #[test]
     fn a_burst_saves_once_with_the_newest_snapshot() {
-        let (sender, saved, thread) = run(SHORT);
+        let (sender, receiver) = channel();
+        // The whole burst waits in the channel before the writer reads any of
+        // it, so no quiet time can pass inside it.
         for revision in 1..=5 {
             sender
                 .send(WriterCommand::Save(snapshot(revision)))
                 .unwrap();
         }
-        std::thread::sleep(Duration::from_millis(250));
-        assert_eq!(*saved.lock().unwrap(), [5]);
+        let (saved, saves) = channel();
+        let thread = std::thread::spawn(move || {
+            write_until_stopped(
+                &receiver,
+                SHORT,
+                |snapshot| saved.send(snapshot.revision).unwrap(),
+                |_| {},
+            );
+        });
+        // The quiet time after the newest saves it, once; the wait is only a
+        // ceiling for a writer that never saves.
+        assert_eq!(saves.recv_timeout(Duration::from_secs(10)), Ok(5));
         sender.send(WriterCommand::Stop).unwrap();
         thread.join().unwrap();
+        assert_eq!(saves.try_iter().collect::<Vec<_>>(), Vec::<u64>::new(), "nothing else was held");
     }
 
     #[test]

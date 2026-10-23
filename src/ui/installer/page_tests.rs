@@ -165,6 +165,19 @@ fn each_failure_says_what_still_stands_and_offers_its_way_out() {
 }
 
 #[test]
+fn another_build_of_the_same_version_names_the_build_and_ends_plainly() {
+    let facts = InstallerFacts { installed: Some("1.1.0".to_owned()), other_build: true, ..facts() };
+    let page = spec(&setup(InstallerFlow::Update, InstallerPage::First, facts.clone()), Choices::default());
+    assert_eq!(page.heading, "Update Hexway 1.1.0 to this build");
+    assert_eq!(lines(&page)[0].0, "Installed now: 1.1.0, a different build.");
+    assert!(!lines(&page).iter().any(|(text, _)| text.contains("SHA") || text.contains("fingerprint")));
+    for case in [FinishCase::default(), FinishCase { problem: Some(FinishProblem::Breakaway), ..FinishCase::default() }] {
+        let finish = spec(&setup(InstallerFlow::Update, InstallerPage::Finish(case), facts.clone()), Choices::default());
+        assert_eq!(finish.heading, "Hexway 1.1.0 is updated");
+    }
+}
+
+#[test]
 fn the_finish_page_says_whether_hexway_runs_again_or_opens_now() {
     let fresh = spec(&setup(InstallerFlow::Install, InstallerPage::Finish(FinishCase::default()), facts()), Choices::default());
     assert_eq!(fresh.heading, "Hexway is installed");

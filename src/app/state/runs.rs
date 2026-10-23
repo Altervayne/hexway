@@ -57,6 +57,8 @@ pub(super) struct Runs {
     /// The window a watch line's Switch to brings forward.
     pub(super) switch_to: Option<isize>,
     pub(super) chip: ChipInstance,
+    /// Hexway quits: the loop's end was asked for.
+    pub(super) quit_asked: bool,
 }
 
 impl Runs {
@@ -79,6 +81,7 @@ impl Runs {
             picked_path: Rc::new(RefCell::new(None)),
             switch_to: None,
             chip: ChipInstance::new(render_device, monitors)?,
+            quit_asked: false,
         })
     }
 

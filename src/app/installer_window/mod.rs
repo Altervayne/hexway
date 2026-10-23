@@ -63,6 +63,11 @@ pub(in crate::app) trait InstallerDriver {
     fn folder_picked(&mut self, _picked: Result<Option<PathBuf>, String>) -> Reply {
         Reply::Nothing
     }
+    /// Note `line`, a failure of the window's own, where the driver keeps
+    /// its account of the run; on the error stream unless it keeps one.
+    fn note(&mut self, line: String) {
+        eprintln!("{line}");
+    }
 }
 
 /// The window, what draws it, and its driver. Field order is drop order:
@@ -146,7 +151,7 @@ impl<D: InstallerDriver> InstallerHost<D> {
         let (view, palette) = (&mut self.view, &self.palette);
         let drawn = self.surface.draw(&self.render_device, palette.surface_base, |context| view.draw(context, palette));
         if let Err(error) = drawn {
-            eprintln!("hexway: the window did not draw: {error}");
+            self.driver.note(format!("hexway: the window did not draw: {error}"));
             self.rebuild_device();
             return;
         }
@@ -183,7 +188,7 @@ impl<D: InstallerDriver> InstallerHost<D> {
                 self.render_device = device;
                 self.handle.invalidate_all();
             }
-            Err(error) => eprintln!("hexway: the window cannot draw: {error}"),
+            Err(error) => self.driver.note(format!("hexway: the window cannot draw: {error}")),
         }
     }
 
@@ -253,7 +258,7 @@ impl<D: InstallerDriver> WindowEventHandler for InstallerHost<D> {
             return;
         }
         if let Err(error) = self.surface.resize(physical_size, dpi) {
-            eprintln!("hexway: the window did not follow its new size: {error}");
+            self.driver.note(format!("hexway: the window did not follow its new size: {error}"));
             return;
         }
         self.dpi = dpi;

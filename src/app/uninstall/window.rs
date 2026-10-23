@@ -217,12 +217,12 @@ impl InstallerDriver for UninstallDriver {
             InstallerAction::EndHexway => self.start(true),
             InstallerAction::OpenFolder => {
                 for folder in &self.left {
-                    open_outside(folder.display().to_string());
+                    open_outside(folder.display().to_string(), |line| eprintln!("{line}"));
                 }
                 Reply::Nothing
             }
             InstallerAction::OpenTaskbarSettings => {
-                open_outside(TASKBAR_SETTINGS.to_owned());
+                open_outside(TASKBAR_SETTINGS.to_owned(), |line| eprintln!("{line}"));
                 Reply::Nothing
             }
             InstallerAction::Stop | InstallerAction::Leave | InstallerAction::Finish { .. } => Reply::Close,

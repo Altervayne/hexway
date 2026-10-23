@@ -53,8 +53,9 @@ pub struct RenderContext<'frame> {
     pub(super) scale: DpiScale,
     /// The clip the frame pushed around the bar's region of the texture.
     pub(super) frame_clip: D2D_RECT_F,
-    /// How many `with_clip` scopes are open.
-    pub(super) clip_depth: usize,
+    /// The clips open inside the frame's, `with_clip` scopes and nested
+    /// viewports, innermost last.
+    pub(super) clips: Vec<D2D_RECT_F>,
     /// The boxes that wait for an image in this frame, by the image's key.
     pub(super) loading: Vec<(u64, LogicalRect)>,
 }
@@ -210,9 +211,9 @@ impl RenderContext<'_> {
             self.context
                 .PushAxisAlignedClip(&clip, D2D1_ANTIALIAS_MODE_ALIASED);
         }
-        self.clip_depth += 1;
+        self.clips.push(clip);
         let body_result = body(self);
-        self.clip_depth -= 1;
+        self.clips.pop();
         // SAFETY: pops the clip unconditionally, even on a body error.
         unsafe {
             self.context.PopAxisAlignedClip();

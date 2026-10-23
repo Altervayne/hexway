@@ -92,7 +92,7 @@ impl RenderDevice {
                 },
                 scale,
                 frame_clip: clip,
-                clip_depth: 0,
+                clips: Vec::new(),
                 loading: Vec::new(),
             };
             let paint_result = paint(&mut render_context);

@@ -14,6 +14,8 @@ mod reporting_hands;
 mod run;
 #[cfg(test)]
 pub(in crate::app) mod scratch_harness;
+#[cfg(test)]
+pub(in crate::app) mod scratch_uninstall;
 mod steps;
 #[cfg(test)]
 mod steps_tests;

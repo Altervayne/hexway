@@ -13,7 +13,6 @@ use windows::Win32::System::Registry::{
 use windows::core::{PCWSTR, PWSTR};
 
 // -- Crate Imports --
-use super::apps_entry::APPS_ENTRY_KEY;
 use crate::platform::run_at_sign_in::wide;
 
 /// Where Windows keeps the Installed apps entries, for this account and for
@@ -61,14 +60,16 @@ fn read_text(root: HKEY, key_path: &str, name: &str) -> Option<String> {
     }
 }
 
-/// The folder Hexway's own Installed apps entry names, as written.
-pub fn apps_entry_location() -> Option<String> {
-    read_text(HKEY_CURRENT_USER, APPS_ENTRY_KEY, INSTALL_LOCATION)
+/// The folder Hexway's own Installed apps entry, under `key_path` in this
+/// account's hive (`APPS_ENTRY_KEY` on this PC), names, as written.
+pub fn apps_entry_location(key_path: &str) -> Option<String> {
+    read_text(HKEY_CURRENT_USER, key_path, INSTALL_LOCATION)
 }
 
-/// The command Hexway's own Installed apps entry uninstalls with.
-pub fn apps_entry_uninstall_command() -> Option<String> {
-    read_text(HKEY_CURRENT_USER, APPS_ENTRY_KEY, UNINSTALL_STRING)
+/// The command Hexway's own Installed apps entry, under `key_path`,
+/// uninstalls with.
+pub fn apps_entry_uninstall_command(key_path: &str) -> Option<String> {
+    read_text(HKEY_CURRENT_USER, key_path, UNINSTALL_STRING)
 }
 
 /// The folder each other program's Installed apps entry names, as written.

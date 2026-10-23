@@ -4,29 +4,27 @@
 //! refused sent back to the first page with its reason, and the end: Finish
 //! closes the window first, then opens Hexway when asked, and a start
 //! Windows refuses shows on the finish page instead. Choosing the folder
-//! lives in `folder_choice.rs`.
+//! lives in `folder_choice.rs`, starting the run in `run_start.rs`.
 
 // -- Std Imports --
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{Sender, channel};
+use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
 // -- Crate Imports --
-use super::facts::{SetupFacts, SetupPlaces, check_space, read_running};
-use super::link_plan::{commit_step, link_plan};
-use super::outside_places::OutsidePlaces;
+use super::facts::{SetupFacts, SetupPlaces, check_space};
 use super::payload::{PayloadProgram, download_page};
-use super::sign_in::sign_in_for;
-use super::steps::{Answer, InstallJob, RunEnd, run_install};
-use super::system_hands::{SystemHands, finish_problem};
-use super::work::{SetupWork, WorkLink, work_of};
+use super::run_start::Boxes;
+use super::setup_report::SetupReport;
+use super::steps::{Answer, InstallJob, RunEnd};
+use super::work::{SetupWork, work_of};
 use crate::app::installer_window::{InstallerDriver, Reply, open_outside};
 use crate::config::HEXWAY_PROGRAM;
-use crate::platform::{ComApartment, WorkerPoster, start_program};
+use crate::platform::{StartRefused, WorkerPoster, start_program};
 use crate::ui::{
-    FinishCase, FolderRefused, InstallerAction, InstallerFlow, InstallerModel, InstallerPage, ProgressStep,
-    RunFailure, RunProgress,
+    FinishCase, FinishProblem, FolderRefused, InstallerAction, InstallerFlow, InstallerModel, InstallerPage, NotOpened,
+    ProgressStep, RunFailure, RunProgress,
 };
 
 /// Setup's driver.
@@ -39,20 +37,14 @@ pub(super) struct SetupDriver {
     /// Windows'.
     pub(super) language: Option<String>,
     pub(super) windows_language: &'static str,
-    work: Arc<Mutex<SetupWork>>,
-    stop: Arc<AtomicBool>,
-    asked: Arc<AtomicBool>,
-    answers: Option<Sender<Answer>>,
-    worker: Option<JoinHandle<()>>,
-    job: Option<InstallJob>,
-}
-
-/// The first page's boxes.
-#[derive(Clone, Copy, Debug)]
-struct Boxes {
-    start_with_windows: bool,
-    start_menu: bool,
-    desktop: bool,
+    /// Setup's report, shared with each run's hands.
+    pub(super) report: SetupReport,
+    pub(super) work: Arc<Mutex<SetupWork>>,
+    pub(super) stop: Arc<AtomicBool>,
+    pub(super) asked: Arc<AtomicBool>,
+    pub(super) answers: Option<Sender<Answer>>,
+    pub(super) worker: Option<JoinHandle<()>>,
+    pub(super) job: Option<InstallJob>,
 }
 
 impl SetupDriver {
@@ -62,6 +54,7 @@ impl SetupDriver {
         model: InstallerModel,
         poster: WorkerPoster,
         windows_language: &'static str,
+        report: SetupReport,
     ) -> SetupDriver {
         SetupDriver {
             payload,
@@ -70,6 +63,7 @@ impl SetupDriver {
             poster,
             language: None,
             windows_language,
+            report,
             work: Arc::new(Mutex::new(SetupWork::default())),
             stop: Arc::new(AtomicBool::new(false)),
             asked: Arc::new(AtomicBool::new(false)),
@@ -82,62 +76,6 @@ impl SetupDriver {
     /// Where an install may go, as found before the first page.
     pub(super) fn setting(&self) -> SetupPlaces {
         SetupPlaces { default_folder: self.facts.default_folder.clone(), places: self.facts.places.clone() }
-    }
-
-    /// Start the run of the first page's flow.
-    fn begin(&mut self, boxes: Boxes) -> Reply {
-        let Some(payload) = self.payload else {
-            return Reply::Nothing;
-        };
-        read_running(&mut self.facts);
-        self.facts.shown.refused = None;
-        self.model.facts = self.facts.shown.clone();
-        let flow = self.facts.flow;
-        let fresh = flow == InstallerFlow::Install;
-        let sign_in =
-            sign_in_for(fresh, self.facts.run_value.is_some(), self.facts.shown.run_other, boxes.start_with_windows);
-        let links = link_plan(flow, boxes.start_menu, boxes.desktop);
-        let recorded = self.facts.shown.start_menu_recorded || self.facts.shown.desktop_recorded;
-        let job = InstallJob {
-            flow,
-            running: self.facts.shown.running,
-            version_change: self.facts.version_change,
-            sign_in,
-            links,
-            commit: commit_step(flow, links, recorded),
-            settings_found: self.facts.settings_found,
-        };
-        let (sender, receiver) = channel();
-        self.answers = Some(sender);
-        self.stop.store(false, Ordering::SeqCst);
-        *work_of(&self.work) = SetupWork::default();
-        let link = WorkLink {
-            work: Arc::clone(&self.work),
-            poster: self.poster,
-            answers: receiver,
-            stop: Arc::clone(&self.stop),
-            asked: Arc::clone(&self.asked),
-        };
-        let outside = OutsidePlaces::this_pc();
-        let mut hands = SystemHands::new(payload, self.facts.clone(), link, self.language.clone(), links, outside);
-        let worker_job = job.clone();
-        let spawned = std::thread::Builder::new().name("setup-work".to_owned()).spawn(move || {
-            // The shortcuts' link object runs in an apartment.
-            let _apartment = ComApartment::enter_multithreaded();
-            let end = run_install(&mut hands, &worker_job);
-            hands.report.note(format!("hexway: the run ended: {end:?}"));
-            hands.link.say(|work| work.end = Some(end));
-        });
-        let steps = job.steps();
-        self.job = Some(job);
-        match spawned {
-            Ok(worker) => self.worker = Some(worker),
-            Err(error) => {
-                eprintln!("hexway: the install could not start: {error}");
-                return Reply::Nothing;
-            }
-        }
-        self.show(progress(steps, 0, 0.0, None))
     }
 
     pub(super) fn show(&mut self, page: InstallerPage) -> Reply {
@@ -180,7 +118,7 @@ impl SetupDriver {
     /// back to its first page with the reason, anything else stops.
     fn refused(&mut self, refused: crate::ui::FolderRefusal, steps: Vec<ProgressStep>) -> Reply {
         if self.facts.flow != InstallerFlow::Install {
-            eprintln!("hexway: the install folder was refused: {refused:?}");
+            self.report.note(format!("hexway: the install folder was refused: {refused:?}"));
             return self.show(progress(steps, 0, 0.0, Some(RunFailure::Other)));
         }
         self.facts.shown.refused =
@@ -190,9 +128,18 @@ impl SetupDriver {
 }
 
 /// The progress page; the run can no longer stop from its commit step.
-fn progress(steps: Vec<ProgressStep>, index: usize, fraction: f32, failure: Option<RunFailure>) -> InstallerPage {
+pub(super) fn progress(steps: Vec<ProgressStep>, index: usize, fraction: f32, failure: Option<RunFailure>) -> InstallerPage {
     let lock_from = steps.iter().position(|step| step.commits()).unwrap_or(steps.len());
     InstallerPage::Progress(RunProgress { steps, index, fraction, lock_from, failure })
+}
+
+/// What a start Windows refused leaves the person to do.
+pub(super) fn finish_problem(refused: StartRefused) -> FinishProblem {
+    match refused {
+        StartRefused::Breakaway => FinishProblem::Breakaway,
+        StartRefused::Missing => FinishProblem::NotOpened(NotOpened::Removed),
+        StartRefused::Blocked => FinishProblem::NotOpened(NotOpened::Blocked),
+    }
 }
 
 impl InstallerDriver for SetupDriver {
@@ -235,12 +182,14 @@ impl InstallerDriver for SetupDriver {
             }
             InstallerAction::OpenDownloadPage => {
                 if let Some(page) = download_page() {
-                    open_outside(page.to_owned());
+                    let report = self.report.clone();
+                    open_outside(page.to_owned(), move |line| report.note(line));
                 }
                 Reply::Nothing
             }
             InstallerAction::OpenFolder => {
-                open_outside(self.facts.folder.display().to_string());
+                let report = self.report.clone();
+                open_outside(self.facts.folder.display().to_string(), move |line| report.note(line));
                 Reply::Nothing
             }
             _ => Reply::Nothing,
@@ -286,6 +235,10 @@ impl InstallerDriver for SetupDriver {
 
     fn folder_picked(&mut self, picked: Result<Option<std::path::PathBuf>, String>) -> Reply {
         self.take_pick(picked)
+    }
+
+    fn note(&mut self, line: String) {
+        self.report.note(line);
     }
 }
 

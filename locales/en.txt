@@ -3752,6 +3752,11 @@ line = Hexway is installed in {folder}, which cannot be reached now. Connect its
 title = Update Hexway to {version}
 # {installed}: the version installed now.
 installed = Installed now: {installed}.
+# The same title when the installed Hexway is this version from another
+# build. {version}: that version.
+title_build = Update Hexway {version} to this build
+# {installed}: the version installed now, from another build.
+installed_build = Installed now: {installed}, a different build.
 settings = Your settings stay as they are.
 running = Hexway closes for a moment and opens again.
 holding = The Windows taskbar shows for a moment, then Hexway takes its place again.
@@ -3830,6 +3835,9 @@ installed_version = Hexway {version} is installed
 open_now = Open Hexway now
 # {version}: the version installed.
 updated = Hexway is updated to {version}
+# The same title after an update from another build of that version.
+# {version}: the version installed.
+updated_build = Hexway {version} is updated
 running_again = Hexway is running again.
 repaired = Hexway is repaired
 after_end = The Windows taskbar stays until you hide it again in Hexway.

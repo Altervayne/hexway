@@ -13,7 +13,9 @@
 use super::AppState;
 use super::routines::run::UNUSABLE_STEP;
 use crate::app::input_words::{start_key_event, start_pointer_event};
-use crate::platform::{KeyEvent, MouseEvent, PathPresence, SystemEvent, WindowHandle, copy_text, paste_text};
+use crate::platform::{
+    KeyEvent, MouseEvent, PathPresence, SystemEvent, WindowHandle, copy_text, paste_text, request_exit,
+};
 use crate::ui::{RecordOpen, RecordRequest, StartAction, StartOutcome, TileStatus};
 
 /// The surface a paste was read for.
@@ -87,6 +89,12 @@ impl AppState {
 
     /// Take everything the workers and the clipboard left for the UI thread.
     pub(super) fn drain_work_results(&mut self) {
+        // A quit asked while a dialog's own loop ran is asked again once that
+        // loop has ended, and nothing the dialog picked is used.
+        if self.runs.quit_asked {
+            request_exit();
+            return;
+        }
         self.drain_launcher_outcomes();
         self.drain_app_lists();
         self.drain_icons();

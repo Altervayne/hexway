@@ -13,8 +13,8 @@ use crate::line_cap::rust_files_under;
 /// This file's own name.
 const THIS_FILE: &str = "retired_mark_tests.rs";
 
-/// The names the mark's drawing code went by.
-const RETIRED_NAMES: [&str; 9] = [
+/// The names the mark's drawing code went by, each found as a whole name.
+const RETIRED_NAMES: [&str; 12] = [
     "draw_mark_carrying",
     "MarkLook",
     "MarkState",
@@ -24,6 +24,9 @@ const RETIRED_NAMES: [&str; 9] = [
     "glyph_settings::HEXWAY",
     "MARK_WIDTH",
     "MARK_HEIGHT",
+    "draw_mark",
+    "HEXAGON_INSET",
+    "line_pieces",
 ];
 
 /// The mark's points, written without spaces: the glyph's hexagon and its
@@ -37,10 +40,18 @@ const RETIRED_POINTS: [&str; 3] = [
 /// What the translations called it.
 const RETIRED_WORDS: [&str; 3] = ["Hexway mark", "Marque Hexway", "marque Hexway"];
 
+/// Whether `contents` names `name` whole: not as part of a longer name.
+fn names_whole(contents: &str, name: &str) -> bool {
+    let part_of_name = |character: Option<char>| character.is_some_and(|character| character.is_alphanumeric() || character == '_');
+    contents.match_indices(name).any(|(at, _)| {
+        !part_of_name(contents[..at].chars().next_back()) && !part_of_name(contents[at + name.len()..].chars().next())
+    })
+}
+
 /// What of the mark `contents` still holds.
 fn traces_in(contents: &str) -> Vec<&'static str> {
     let packed: String = contents.chars().filter(|character| !character.is_whitespace()).collect();
-    let names = RETIRED_NAMES.into_iter().filter(|name| contents.contains(name));
+    let names = RETIRED_NAMES.into_iter().filter(|name| names_whole(contents, name));
     let points = RETIRED_POINTS.into_iter().filter(|points| packed.contains(points));
     names.chain(points).collect()
 }
@@ -68,6 +79,10 @@ fn the_scan_finds_the_mark_s_names_and_points_however_they_are_laid_out() {
     assert_eq!(traces_in(glyph), [RETIRED_POINTS[0], RETIRED_POINTS[1]]);
     assert_eq!(traces_in("const HEXAGON_POINT_DEPTH: f32 = 4.5;"), [RETIRED_POINTS[2]]);
     assert_eq!(traces_in("draw_mark_carrying(context, center, look)"), ["draw_mark_carrying"]);
+    assert_eq!(traces_in("fn draw_mark(context: &mut RenderContext<'_>)"), ["draw_mark"]);
+    assert_eq!(traces_in("const HEXAGON_INSET: f32 = 2.0;"), ["HEXAGON_INSET"]);
+    assert_eq!(traces_in("for piece in line_pieces(bounds) {"), ["line_pieces"]);
+    assert!(traces_in("self.draw_marks(context); self.draw_mark_halo(context);").is_empty(), "other names");
     assert!(traces_in("draw_logo(context, bounds)").is_empty());
 }
 

@@ -1,13 +1,13 @@
 //! Setup's first page, which changes with what is installed: a fresh install
 //! (where it goes, with Change... and Default folder, the Start menu entry,
 //! a desktop shortcut and Start with Windows), an update over an older
-//! Hexway (what the person will see while it runs, and what a busy Hexway
-//! loses), a repair of the same version (its folder, and the two shortcuts
-//! ticked as recorded), an older version, whose primary button is Close, and
-//! an install whose folder cannot be reached. Each says first when an install
-//! was left half done, and a Setup run as administrator says so and
-//! installs nothing. The quiet line a choice leaves sits under the last
-//! option, so no checkbox moves.
+//! Hexway or another build of the same version (what the person will see
+//! while it runs, and what a busy Hexway loses), a repair of the same
+//! version (its folder, and the two shortcuts ticked as recorded), an older
+//! version, whose primary button is Close, and an install whose folder
+//! cannot be reached. Each says first when an install was left half done,
+//! and a Setup run as administrator says so and installs nothing. The quiet
+//! line a choice leaves sits under the last option, so no checkbox moves.
 
 // -- Crate Imports --
 use super::copy;
@@ -39,12 +39,17 @@ pub(in crate::ui) fn first_page(
     }
     let (heading, begin, leads) = match flow {
         InstallerFlow::Update => {
-            card.push(line(catalog.fill(copy::UPDATE_INSTALLED, [&installed]), LineLook::Plain));
+            let (title, installed_line) = if facts.other_build {
+                (copy::UPDATE_TITLE_BUILD, copy::UPDATE_INSTALLED_BUILD)
+            } else {
+                (copy::UPDATE_TITLE, copy::UPDATE_INSTALLED)
+            };
+            card.push(line(catalog.fill(installed_line, [&installed]), LineLook::Plain));
             card.push(where_line(facts, false, false, catalog));
             card.push(line(catalog.text(copy::UPDATE_SETTINGS).to_owned(), LineLook::Plain));
             running_lines(facts, &mut card, catalog);
             card.extend(busy_line(facts.busy, catalog));
-            (catalog.fill(copy::UPDATE_TITLE, [version]), copy::UPDATE, Vec::new())
+            (catalog.fill(title, [version]), copy::UPDATE, Vec::new())
         }
         InstallerFlow::Repair => {
             card.push(where_line(facts, false, false, catalog));

@@ -88,6 +88,9 @@ pub struct InstallerFacts {
     pub version: String,
     /// The version installed now, for Setup.
     pub installed: Option<String>,
+    /// The installed Hexway is the version Setup carries, from another
+    /// build: Setup updates it.
+    pub other_build: bool,
     /// The install folder, in full.
     pub folder: String,
     /// The folder shown is Setup's own default.

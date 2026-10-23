@@ -114,6 +114,16 @@ fn every_model() -> Vec<InstallerModel> {
     for facts in every_facts {
         models.push(InstallerModel { program: InstallerProgram::Setup, flow: InstallerFlow::Install, page: InstallerPage::First, facts });
     }
+    // The same version from another build: an update with its own lines.
+    let other_build = InstallerFacts { installed: Some(facts.version.clone()), other_build: true, ..facts.clone() };
+    for page in &pages {
+        models.push(InstallerModel {
+            program: InstallerProgram::Setup,
+            flow: InstallerFlow::Update,
+            page: page.clone(),
+            facts: other_build.clone(),
+        });
+    }
     let uninstaller = |page| InstallerModel {
         program: InstallerProgram::Uninstaller,
         flow: InstallerFlow::Uninstall,

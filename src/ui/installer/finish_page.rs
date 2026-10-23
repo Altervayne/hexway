@@ -29,6 +29,7 @@ pub(super) fn finish_page(
         }
         (InstallerFlow::Older, _) => catalog.fill(copy::FINISH_INSTALLED_VERSION, [version]),
         (InstallerFlow::Repair, None) => catalog.text(copy::FINISH_REPAIRED).to_owned(),
+        _ if facts.other_build => catalog.fill(copy::FINISH_UPDATED_BUILD, [version]),
         _ => catalog.fill(copy::FINISH_UPDATED, [version]),
     };
     let mut page = empty_page(heading);

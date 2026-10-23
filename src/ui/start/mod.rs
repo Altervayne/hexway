@@ -100,6 +100,12 @@ pub use tile_face::{PictureFit, picture_request};
 pub use tiles::TileGlyph;
 pub(in crate::ui) use picker::{CropDrag, STAGE_HEIGHT, STAGE_WIDTH, box_frame, dragged_focus, letterbox, zoom_at};
 
+/// The glyph `tile` shows, for the logo's tests outside Start.
+#[cfg(test)]
+pub(in crate::ui) fn tile_glyph(tile: &crate::config::StartTile) -> TileGlyph {
+    tiles::tile_glyph(tile)
+}
+
 // #########
 // # Start #
 // #########

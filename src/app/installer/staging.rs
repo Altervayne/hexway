@@ -28,10 +28,18 @@ const RENAME_TRIES: u32 = 10;
 const RENAME_PAUSE: Duration = Duration::from_millis(300);
 /// Windows' "disk full" errors.
 const DISK_FULL: [i32; 2] = [112, 39];
+/// Windows' errors for a file another program holds: a sharing violation, a
+/// lock violation, and a file open as a mapped section.
+const HELD: [i32; 3] = [32, 33, 1224];
 
-/// The program files of one install folder.
+/// The program files of one install folder, and what the swap left.
 pub(super) struct Staging {
     folder: PathBuf,
+    /// The swap kept an old program in `.previous`.
+    had_old: bool,
+    /// The swap's undo did not land: the new program stays in place, and the
+    /// old one's second name is the only copy of it left.
+    stuck: bool,
 }
 
 /// A step that failed, and why.
@@ -81,7 +89,12 @@ fn said_by_windows<F>(failure: F) -> impl FnOnce(std::io::Error) -> StagingError
 
 impl Staging {
     pub(super) fn new(folder: PathBuf) -> Staging {
-        Staging { folder }
+        Staging { folder, had_old: false, stuck: false }
+    }
+
+    /// Whether the swap's undo did not land.
+    pub(super) fn stuck(&self) -> bool {
+        self.stuck
     }
 
     fn program(&self) -> PathBuf {
@@ -150,7 +163,12 @@ impl Staging {
     /// Put the staged program in place. The old one, when there is one,
     /// keeps a second name in `.previous` first. Returns whether there was
     /// an old one.
-    pub(super) fn swap(&self) -> Result<bool, StagingError<SwapFailure>> {
+    pub(super) fn swap(&mut self) -> Result<bool, StagingError<SwapFailure>> {
+        self.had_old = self.swap_in()?;
+        Ok(self.had_old)
+    }
+
+    fn swap_in(&self) -> Result<bool, StagingError<SwapFailure>> {
         let program = self.program();
         let had_old = program.exists();
         if had_old {
@@ -168,13 +186,30 @@ impl Staging {
     }
 
     /// Undo the swap: the old program back in place, or none when there was
-    /// none.
-    pub(super) fn unswap(&self, had_old: bool) {
+    /// none. Returns what Windows said when the undo did not land, which
+    /// leaves the staging stuck.
+    pub(super) fn unswap(&mut self) -> Result<(), String> {
         let program = self.program();
-        if had_old {
-            let _ = rename_with_retries(&self.previous().join(HEXWAY_PROGRAM), &program);
+        let undone = if self.had_old {
+            rename_with_retries(&self.previous().join(HEXWAY_PROGRAM), &program).map_err(|error| error.to_string())
         } else {
-            let _ = std::fs::remove_file(&program);
+            match std::fs::remove_file(&program) {
+                Err(error) if error.kind() != ErrorKind::NotFound => Err(error.to_string()),
+                _ => Ok(()),
+            }
+        };
+        self.stuck |= undone.is_err();
+        undone
+    }
+
+    /// Take away what a run that stops left of the staging: the staged
+    /// program, and the old one's second name, unless the swap's undo did
+    /// not land, which leaves that name the only copy of the old program.
+    pub(super) fn undo_staging(&self) {
+        if self.stuck {
+            self.unstage();
+        } else {
+            self.repair();
         }
     }
 
@@ -245,10 +280,10 @@ fn rename_with_retries(from: &Path, to: &Path) -> Result<(), StagingError<SwapFa
     }
 }
 
-/// Whether `error` says another program holds the file: denied, or a
-/// sharing violation.
+/// Whether `error` says another program holds the file: denied, a sharing
+/// violation, a lock on part of it, or a mapping of it open.
 fn held(error: &std::io::Error) -> bool {
-    error.kind() == ErrorKind::PermissionDenied || error.raw_os_error() == Some(32)
+    error.kind() == ErrorKind::PermissionDenied || error.raw_os_error().is_some_and(|code| HELD.contains(&code))
 }
 
 // #########
@@ -257,9 +292,52 @@ fn held(error: &std::io::Error) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{Staging, StagingCause};
+    use super::{Staging, StagingCause, held};
     use crate::app::installer::steps::StageFailure;
     use crate::config::sha256_hex;
+    use std::io::Error;
+
+    #[test]
+    fn a_file_another_program_holds_is_tried_again_and_other_errors_are_not() {
+        for code in [5, 32, 33, 1224] {
+            assert!(held(&Error::from_raw_os_error(code)), "error {code}");
+        }
+        for code in [2, 3, 112] {
+            assert!(!held(&Error::from_raw_os_error(code)), "error {code}");
+        }
+    }
+
+    #[test]
+    fn an_undo_that_does_not_land_keeps_the_old_program_s_only_copy() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let folder = scratch("stuck");
+        std::fs::write(folder.join("hexway.exe"), b"old").expect("old program");
+        let mut staging = Staging::new(folder.clone());
+        staging.stage(b"new", &sha256_hex(b"new"), &mut |_| {}, &|| false).expect("staged");
+        assert_eq!(staging.swap(), Ok(true));
+        // Another program holds the new one, sharing nothing, past every retry.
+        let held = std::fs::OpenOptions::new().read(true).share_mode(0).open(folder.join("hexway.exe")).expect("held");
+        assert!(staging.unswap().is_err() && staging.stuck(), "the undo did not land");
+        staging.undo_staging();
+        drop(held);
+        assert_eq!(std::fs::read(folder.join(".previous/hexway.exe")).expect("still kept"), b"old");
+        assert_eq!(std::fs::read(folder.join("hexway.exe")).expect("in place"), b"new");
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn a_failed_swap_s_cleanup_takes_away_the_old_program_s_second_name() {
+        let folder = scratch("failed_swap");
+        std::fs::write(folder.join("hexway.exe"), b"old").expect("old program");
+        std::fs::create_dir_all(folder.join(".previous")).expect("scratch");
+        std::fs::hard_link(folder.join("hexway.exe"), folder.join(".previous/hexway.exe")).expect("kept");
+        std::fs::create_dir_all(folder.join(".incoming")).expect("scratch");
+        std::fs::write(folder.join(".incoming/hexway.exe"), b"new").expect("staged");
+        Staging::new(folder.clone()).repair();
+        assert_eq!(std::fs::read(folder.join("hexway.exe")).expect("kept in place"), b"old");
+        assert!(!folder.join(".incoming").exists() && !folder.join(".previous").exists());
+        let _ = std::fs::remove_dir_all(&folder);
+    }
 
     fn scratch(name: &str) -> std::path::PathBuf {
         let folder = std::env::temp_dir().join(format!("hexway-staging-{name}-{}", std::process::id()));
@@ -273,7 +351,7 @@ mod tests {
         let folder = scratch("swap");
         std::fs::create_dir_all(&folder).expect("scratch");
         std::fs::write(folder.join("hexway.exe"), b"old").expect("old program");
-        let staging = Staging::new(folder.clone());
+        let mut staging = Staging::new(folder.clone());
         let new = vec![7u8; (1 << 20) + 5];
         let mut steps = Vec::new();
         staging.stage(&new, &sha256_hex(&new), &mut |fraction| steps.push(fraction), &|| false).expect("staged");
@@ -282,7 +360,8 @@ mod tests {
         assert_eq!(staging.swap(), Ok(true));
         assert_eq!(std::fs::read(folder.join("hexway.exe")).expect("read"), new);
         assert_eq!(std::fs::read(folder.join(".previous/hexway.exe")).expect("kept"), b"old");
-        staging.unswap(true);
+        staging.unswap().expect("the old program back");
+        assert!(!staging.stuck());
         assert_eq!(std::fs::read(folder.join("hexway.exe")).expect("read"), b"old");
         staging.unstage();
         staging.clean_previous();
@@ -322,10 +401,10 @@ mod tests {
     #[test]
     fn a_fresh_install_has_no_old_program_and_its_undo_removes_the_new_one() {
         let folder = scratch("fresh");
-        let staging = Staging::new(folder.clone());
+        let mut staging = Staging::new(folder.clone());
         staging.stage(b"new", &sha256_hex(b"new"), &mut |_| {}, &|| false).expect("staged");
         assert_eq!(staging.swap(), Ok(false));
-        staging.unswap(false);
+        staging.unswap().expect("the new program taken away");
         assert!(!folder.join("hexway.exe").exists());
         staging.unstage();
         let missing = folder.join("Missing").join("Hexway");

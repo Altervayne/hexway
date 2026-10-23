@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 
 // -- Crate Imports --
 use super::folder_rules::{FolderPlaces, is_drive_root, is_too_long, place_refusal, program_folders, safety_refusal};
+use super::setup_report::SetupReport;
 use crate::app::install_folder::{PROBE_NAMES, resolved_folder, resolved_plan, same_path_text, trusted_record};
 use crate::app::uninstall::is_link;
 use crate::platform::{
@@ -141,13 +142,14 @@ fn in_profile(folder: &Path, places: &FolderPlaces) -> bool {
 /// for Setup's own default folder (`default`), inside Windows' per-user
 /// programs folder, which a new account may not have yet. Returns whether
 /// this call made the folder; a refusal takes away what this call made.
+/// What Windows said of a folder it would not make goes in `report`.
 pub(super) fn prepare_folder(
     folder: &Path,
     places: &FolderPlaces,
-    made_here: bool,
-    default: bool,
+    (made_here, default): (bool, bool),
+    report: &SetupReport,
 ) -> Result<bool, FolderRefusal> {
-    prepare_folder_with(folder, places, (made_here, default), probe)
+    prepare_folder_with(folder, places, (made_here, default), probe, report)
 }
 
 /// `prepare_folder`, with the probe given.
@@ -156,6 +158,7 @@ fn prepare_folder_with(
     places: &FolderPlaces,
     (made_here, default): (bool, bool),
     probe: impl Fn(&Path) -> Result<(), FolderRefusal>,
+    report: &SetupReport,
 ) -> Result<bool, FolderRefusal> {
     let checked = check_folder(folder, places, made_here)?;
     // The record, the Installed apps entry and the shortcuts name the folder
@@ -176,7 +179,7 @@ fn prepare_folder_with(
             create_private_folder(&checked.folder)
         };
         if let Err(error) = created {
-            eprintln!("hexway: the install folder could not be made: {error}");
+            report.note(format!("hexway: the install folder {} could not be made: {error}", checked.folder.display()));
             return Err(FolderRefusal::NotWritable);
         }
     }
@@ -229,6 +232,7 @@ mod tests {
     use super::{check_folder, prepare_folder, prepare_folder_with, probe};
     use crate::app::install_folder::resolved_folder;
     use crate::app::installer::folder_rules::FolderPlaces;
+    use crate::app::installer::setup_report::{REPORT_FILE_NAME, SetupReport};
     use crate::app::uninstall::scratch_harness::ScratchFolder;
     use crate::platform::create_private_folder;
     use crate::ui::FolderRefusal;
@@ -292,16 +296,20 @@ mod tests {
         let scratch = ScratchFolder::new("folder_prepare");
         let places = places(&scratch);
         let base = resolved_folder(&scratch.path).expect("scratch");
+        let report = SetupReport::new(&base, "hexway: Setup".to_owned());
         let folder = base.join("Hexway");
-        assert_eq!(prepare_folder(&folder, &places, false, false), Ok(true));
+        assert_eq!(prepare_folder(&folder, &places, (false, false), &report), Ok(true));
         assert!(folder.is_dir());
         assert_eq!(std::fs::read_dir(&folder).expect("listed").count(), 0, "the probe took its files away");
-        assert_eq!(prepare_folder(&folder, &places, true, false), Ok(false), "made already");
+        assert_eq!(prepare_folder(&folder, &places, (true, false), &report), Ok(false), "made already");
         let deeper = base.join("Missing").join("Hexway");
-        assert!(prepare_folder(&deeper, &places, false, false).is_err(), "never its parents");
+        assert!(prepare_folder(&deeper, &places, (false, false), &report).is_err(), "never its parents");
         assert!(!base.join("Missing").exists());
+        let said = std::fs::read_to_string(base.join(REPORT_FILE_NAME)).expect("the report");
+        let line = format!("hexway: the install folder {} could not be made: ", deeper.display());
+        assert!(said.contains(&line) && said.contains("os error"), "what Windows said goes in the report: {said}");
         let default = base.join("Programs").join("Hexway");
-        assert_eq!(prepare_folder(&default, &places, false, true), Ok(true), "the default folder's parent is made");
+        assert_eq!(prepare_folder(&default, &places, (false, true), &report), Ok(true), "the default folder's parent is made");
         assert_eq!(probe(&folder), Ok(()));
         assert_eq!(probe(&base.join("Gone")), Err(FolderRefusal::NotWritable));
     }
@@ -312,16 +320,18 @@ mod tests {
         let places = places(&scratch);
         let base = resolved_folder(&scratch.path).expect("scratch");
         let folder = base.join("Hexway");
-        let refused = prepare_folder_with(&folder, &places, (false, false), |_| Err(FolderRefusal::HardLinks));
+        let report = SetupReport::new(&base, "hexway: Setup".to_owned());
+        let refused = prepare_folder_with(&folder, &places, (false, false), |_| Err(FolderRefusal::HardLinks), &report);
         assert_eq!(refused, Err(FolderRefusal::HardLinks));
         assert!(!folder.exists(), "the folder this call made goes");
         std::fs::create_dir_all(&folder).expect("there before");
-        let kept = prepare_folder_with(&folder, &places, (false, false), |_| Err(FolderRefusal::NotWritable));
+        let kept = prepare_folder_with(&folder, &places, (false, false), |_| Err(FolderRefusal::NotWritable), &report);
         assert_eq!(kept, Err(FolderRefusal::NotWritable));
         assert!(folder.exists(), "a folder it did not make stays");
         let linked = base.join("Linked");
         scratch.junction(&linked, &folder);
-        assert_eq!(prepare_folder(&linked.join("Hexway"), &places, false, false), Err(FolderRefusal::Link), "moved");
+        let moved = prepare_folder(&linked.join("Hexway"), &places, (false, false), &report);
+        assert_eq!(moved, Err(FolderRefusal::Link), "moved");
     }
 
     #[test]

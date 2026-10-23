@@ -22,8 +22,10 @@ use crate::platform::{start_program_with, wait_for_process_end};
 /// and the install folder.
 pub const FINISH_ARGUMENT: &str = "--finish-uninstall";
 
-/// How long the finisher waits for the uninstaller to end.
-const WAIT_LIMIT: Duration = Duration::from_secs(30);
+/// How long the finisher waits for the uninstaller to end: without a limit,
+/// since the uninstaller's last page stays open as long as the person
+/// leaves it, and a finisher that gave up would leave the program behind.
+const WAIT_LIMIT: Duration = Duration::MAX;
 
 /// The names the uninstaller's program can have in the install folder.
 const OWN_NAMES: [&str; 2] = [HEXWAY_PROGRAM, "hexway-uninstalled.exe"];
@@ -36,8 +38,7 @@ pub(super) fn start_finisher(own_program: &Path, folder: &Path) -> bool {
     if std::fs::copy(own_program, &finisher).is_err() {
         return false;
     }
-    let arguments = [OsString::from(FINISH_ARGUMENT), OsString::from(process_id.to_string()), folder.as_os_str().to_owned()];
-    match start_program_with(&finisher, &std::env::temp_dir(), &arguments) {
+    match start_program_with(&finisher, &std::env::temp_dir(), &finisher_arguments(process_id, folder)) {
         Ok(_) => true,
         Err(refused) => {
             eprintln!("hexway: the uninstall's finisher did not start: {refused:?}");
@@ -45,6 +46,12 @@ pub(super) fn start_finisher(own_program: &Path, folder: &Path) -> bool {
             false
         }
     }
+}
+
+/// The finisher's arguments, after its program: its own, the uninstaller's
+/// process id and the install folder.
+fn finisher_arguments(process_id: u32, folder: &Path) -> [OsString; 3] {
+    [OsString::from(FINISH_ARGUMENT), OsString::from(process_id.to_string()), folder.as_os_str().to_owned()]
 }
 
 /// Whether `folder` holds nothing but `own`, the running uninstaller, which
@@ -92,8 +99,25 @@ fn finish_in(folder: &Path, own: &[u8]) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{finish_in, holds_only_own};
+    use super::{WAIT_LIMIT, finish_in, finisher_arguments, holds_only_own};
+    use crate::app::launch_mode::{LaunchMode, launch_mode};
     use crate::app::uninstall::scratch_harness::ScratchFolder;
+    use std::ffi::OsString;
+    use std::path::PathBuf;
+    use std::time::Duration;
+
+    #[test]
+    fn the_finisher_waits_for_the_uninstaller_without_a_limit() {
+        assert_eq!(WAIT_LIMIT, Duration::MAX, "the longest limit, which waits without one");
+    }
+
+    #[test]
+    fn the_finisher_s_arguments_read_back_as_its_launch_with_a_folder_holding_spaces() {
+        let folder = PathBuf::from("D:\\Jeux et Apps \u{e9}\\Hexway");
+        let program = OsString::from(r"C:\Users\Someone\AppData\Local\Temp\hexway-uninstall-4242.exe");
+        let launch = launch_mode([program].into_iter().chain(finisher_arguments(4242, &folder)));
+        assert_eq!(launch, LaunchMode::FinishUninstall { process_id: 4242, folder });
+    }
 
     #[test]
     fn a_same_length_decoy_is_never_taken_for_the_finisher_s_own_image() {

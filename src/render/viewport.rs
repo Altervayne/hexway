@@ -32,7 +32,7 @@ impl RenderContext<'_> {
             right: self.bar_origin.x + viewport.right,
             bottom: self.bar_origin.y + viewport.bottom,
         };
-        let replaces = self.clip_depth == 0;
+        let replaces = self.clips.is_empty();
         let frame_clip = self.frame_clip;
         // SAFETY: outside any clip the frame's clip is the only one pushed, so
         // it comes off and the viewport goes on in its place; within a clip
@@ -47,7 +47,7 @@ impl RenderContext<'_> {
         if replaces {
             self.frame_clip = clip;
         } else {
-            self.clip_depth += 1;
+            self.clips.push(clip);
         }
         let bar_origin = self.bar_origin;
         self.bar_origin = LogicalPoint {
@@ -68,7 +68,7 @@ impl RenderContext<'_> {
         if replaces {
             self.frame_clip = frame_clip;
         } else {
-            self.clip_depth -= 1;
+            self.clips.pop();
         }
         body_result
     }

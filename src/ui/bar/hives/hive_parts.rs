@@ -53,7 +53,7 @@ impl MarkColours {
 }
 
 /// The monogram hexagon, flat on top, `size` wide and tall around `center`.
-pub(super) fn draw_mark(
+pub(super) fn draw_monogram_hexagon(
     context: &mut RenderContext<'_>,
     center: (f32, f32),
     size: (f32, f32),
@@ -103,7 +103,7 @@ pub(in crate::ui) fn draw_hive_mark(
 ) -> Result<(), RenderError> {
     let colours = MarkColours::of(face, palette);
     let glyph = face.glyph.as_deref().and_then(glyph_for_token);
-    draw_mark(context, center, size, (&face.monogram, glyph), &colours)
+    draw_monogram_hexagon(context, center, size, (&face.monogram, glyph), &colours)
 }
 
 /// The tab on the plate's far edge, inside it.
@@ -215,7 +215,7 @@ pub(super) fn draw_hive_row(
     let palette = look.palette;
     let catalog = look.catalog;
     let middle = (row.top + row.bottom) / 2.0;
-    draw_mark(
+    draw_monogram_hexagon(
         context,
         (row.left + 12.0 + 12.0, middle),
         (24.0, 20.0),

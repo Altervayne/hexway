@@ -62,7 +62,7 @@ impl<D: InstallerDriver> InstallerHost<D> {
         });
         if let Err(error) = scheduled {
             self.picker.open.set(false);
-            eprintln!("hexway: the folder picker could not be shown: {error}");
+            self.driver.note(format!("hexway: the folder picker could not be shown: {error}"));
         }
     }
 

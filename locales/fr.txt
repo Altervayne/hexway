@@ -2813,6 +2813,8 @@ line = Hexway est installé dans {folder}, inaccessible pour l'instant. Branchez
 [installer.update]
 title = Mettre à jour Hexway vers la version {version}
 installed = Version installée : {installed}.
+title_build = Mettre à jour Hexway {version} vers ce build
+installed_build = Version installée : {installed}, un autre build.
 settings = Vos réglages restent tels quels.
 running = Hexway se ferme un instant, puis se rouvre.
 holding = La barre des tâches Windows s'affiche un instant, puis Hexway reprend sa place.
@@ -2874,6 +2876,7 @@ settings_found = Vos réglages sont de retour ; la barre des tâches Windows res
 installed_version = Hexway {version} est installé
 open_now = Ouvrir Hexway maintenant
 updated = Hexway est passé à la version {version}
+updated_build = Hexway {version} est à jour
 running_again = Hexway fonctionne de nouveau.
 repaired = Hexway est réparé
 after_end = La barre des tâches Windows reste jusqu'à ce que vous la masquiez à nouveau dans Hexway.

@@ -66,6 +66,9 @@ pub(in crate::ui) const START_WITH_WINDOWS: TextKey = TextKey::new("settings.row
 pub(in crate::ui) const START_WITH_WINDOWS_HELP: TextKey = TextKey::new("settings.row.start_with_windows.help");
 pub(in crate::ui) const UPDATE_TITLE: TemplateKey<1> = TemplateKey::new("installer.update.title", ["version"]);
 pub(in crate::ui) const UPDATE_INSTALLED: TemplateKey<1> = TemplateKey::new("installer.update.installed", ["installed"]);
+pub(in crate::ui) const UPDATE_TITLE_BUILD: TemplateKey<1> = TemplateKey::new("installer.update.title_build", ["version"]);
+pub(in crate::ui) const UPDATE_INSTALLED_BUILD: TemplateKey<1> =
+    TemplateKey::new("installer.update.installed_build", ["installed"]);
 pub(in crate::ui) const UPDATE_SETTINGS: TextKey = TextKey::new("installer.update.settings");
 pub(in crate::ui) const UPDATE_RUNNING: TextKey = TextKey::new("installer.update.running");
 pub(in crate::ui) const UPDATE_HOLDING: TextKey = TextKey::new("installer.update.holding");
@@ -124,6 +127,8 @@ pub(in crate::ui) const FINISH_INSTALLED_VERSION: TemplateKey<1> =
     TemplateKey::new("installer.finish.installed_version", ["version"]);
 pub(in crate::ui) const FINISH_OPEN_NOW: TextKey = TextKey::new("installer.finish.open_now");
 pub(in crate::ui) const FINISH_UPDATED: TemplateKey<1> = TemplateKey::new("installer.finish.updated", ["version"]);
+pub(in crate::ui) const FINISH_UPDATED_BUILD: TemplateKey<1> =
+    TemplateKey::new("installer.finish.updated_build", ["version"]);
 pub(in crate::ui) const FINISH_RUNNING_AGAIN: TextKey = TextKey::new("installer.finish.running_again");
 pub(in crate::ui) const FINISH_REPAIRED: TextKey = TextKey::new("installer.finish.repaired");
 pub(in crate::ui) const FINISH_AFTER_END: TextKey = TextKey::new("installer.finish.after_end");

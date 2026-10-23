@@ -2,7 +2,8 @@
 //! hinted side for the window's scale, read once per side and kept, then
 //! uploaded whenever the render device does not hold it, so a rebuilt device
 //! or a trimmed image cache gets it back on the next draw. A program that
-//! carries no icon keeps nothing, and the caption draws the vector logo.
+//! carries no icon keeps nothing, and the caption draws the vector logo, as
+//! it does past the largest hinted side.
 
 // -- Crate Imports --
 use crate::platform::{ImagePixels, own_icon_pixels};
@@ -20,7 +21,10 @@ impl CaptionLogo {
     /// Put the logo for a window at `dpi` on `render_device` unless it holds
     /// it already. Call before each draw.
     pub(crate) fn upload_for(&mut self, dpi: u32, render_device: &RenderDevice) {
-        let side = caption_logo_pixels(DpiScale::from_dots_per_inch(dpi));
+        // Past the largest hinted side the caption draws the vector logo.
+        let Some(side) = caption_logo_pixels(DpiScale::from_dots_per_inch(dpi)) else {
+            return;
+        };
         let key = logo_image_key(side);
         if render_device.holds_image(key) {
             return;

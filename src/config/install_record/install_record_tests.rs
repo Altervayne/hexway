@@ -192,7 +192,11 @@ fn a_fresh_install_under_way_has_no_version_yet_and_is_written_all_the_same() {
 #[test]
 fn the_apps_entry_names_the_installed_program_and_never_reads_back() {
     let folder = Path::new(r"C:\Users\someone\AppData\Local\Programs\Hexway");
-    let values = apps_entry_values(folder, &record(), 9_169_920);
+    let values = apps_entry_values(folder, &record(), 9_169_920, None);
+    assert!(!values.iter().any(|(key, _)| *key == "URLInfoAbout"), "no download page, no link");
+    let page = "https://example.org/hexway";
+    let linked = apps_entry_values(folder, &record(), 9_169_920, Some(page));
+    assert!(linked.contains(&("URLInfoAbout", AppsEntryValue::Text(page.to_owned()))));
     let text = |name: &str| match values.iter().find(|(key, _)| *key == name) {
         Some((_, AppsEntryValue::Text(text))) => text.clone(),
         other => panic!("{name}: {other:?}"),

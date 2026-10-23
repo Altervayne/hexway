@@ -1,7 +1,9 @@
 //! The shadow primitive: the silhouettes of a set of shapes, recorded into a
 //! command list off the frame's target, blurred by the shadow effect, and
-//! drawn back at an offset. It runs only at a frame's top level, because
-//! leaving the target is not allowed under a pushed clip.
+//! drawn back at an offset. Leaving the target is not allowed under a pushed
+//! clip, so every clip comes off while the silhouettes record. A shadow casts
+//! only at a frame's top level, except where it is asked for under the clips
+//! open, which go back on before it draws.
 
 // -- Windows Imports --
 use windows::Win32::Graphics::Direct2D::Common::D2D1_COMPOSITE_MODE_SOURCE_OVER;
@@ -23,7 +25,21 @@ impl RenderContext<'_> {
     /// silhouettes are recorded off the frame's target, which a pushed clip
     /// would forbid.
     pub fn draw_shadow(&mut self, shapes: &[Shape], shadow: Shadow) -> Result<(), Error> {
-        if shapes.is_empty() || self.clip_depth > 0 {
+        if !self.clips.is_empty() {
+            return Ok(());
+        }
+        self.cast_shadow(shapes, shadow)
+    }
+
+    /// Cast a shadow as `draw_shadow` does, under whatever clips are open:
+    /// they come off while the silhouettes record and go back on before the
+    /// shadow draws, so the shadow is clipped as anything drawn there is.
+    pub fn draw_shadow_in_clips(&mut self, shapes: &[Shape], shadow: Shadow) -> Result<(), Error> {
+        self.cast_shadow(shapes, shadow)
+    }
+
+    fn cast_shadow(&mut self, shapes: &[Shape], shadow: Shadow) -> Result<(), Error> {
+        if shapes.is_empty() {
             return Ok(());
         }
         let mut placed_shapes = Vec::with_capacity(shapes.len());
@@ -44,13 +60,16 @@ impl RenderContext<'_> {
             Y: shadow.offset.y,
         };
 
-        // SAFETY: the frame clip comes off while the silhouettes record into a
-        // command list, and goes back on before the shadow draws; the target
-        // returns to the frame's bitmap in between. The effect drops its input
-        // after the draw so the command list does not outlive the frame.
+        // SAFETY: the open clips, innermost first, then the frame clip come off
+        // while the silhouettes record into a command list, and go back on in
+        // their order before the shadow draws; the target returns to the
+        // frame's bitmap in between. The effect drops its input after the
+        // draw so the command list does not outlive the frame.
         unsafe {
             let command_list = self.context.CreateCommandList().map_err(draw_error)?;
-            self.context.PopAxisAlignedClip();
+            for _ in 0..=self.clips.len() {
+                self.context.PopAxisAlignedClip();
+            }
             self.context.SetTarget(&command_list);
             for (geometry, transform) in &placed_shapes {
                 self.context.SetTransform(transform);
@@ -58,8 +77,9 @@ impl RenderContext<'_> {
             }
             self.context.SetTransform(&Matrix3x2::identity());
             self.context.SetTarget(self.target);
-            self.context
-                .PushAxisAlignedClip(&self.frame_clip, D2D1_ANTIALIAS_MODE_ALIASED);
+            for clip in std::iter::once(&self.frame_clip).chain(&self.clips) {
+                self.context.PushAxisAlignedClip(clip, D2D1_ANTIALIAS_MODE_ALIASED);
+            }
             command_list.Close().map_err(draw_error)?;
 
             effect.SetInput(0, &command_list, true);
