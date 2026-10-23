@@ -10,8 +10,9 @@ use std::time::Duration;
 
 // -- Crate Imports --
 use super::drag::Spot;
-use super::geometry::{SEARCH_HEIGHT, StartGeometry};
+use super::geometry::{PAGE_BLEED, SEARCH_HEIGHT, StartGeometry};
 use super::motion::Veil;
+use super::tab_panel::PILL_HEIGHT;
 use super::{Start, Target};
 use crate::config::{BarStyle, StartItem};
 use crate::render::theme::{HOVER_VEIL_ON_PLATE, HOVER_VEIL_ON_SURFACE, Palette};
@@ -81,9 +82,10 @@ impl Start {
         self.cue_layers(&mut layers);
 
         // The hover veils.
+        let dragging = self.arrange.drag.is_some() || self.arrange.tab_drag.is_some();
         let veil = self
             .hover_veil()
-            .filter(|_| showing_home && self.pressed.is_none() && self.arrange.drag.is_none());
+            .filter(|_| showing_home && self.pressed.is_none() && !dragging);
         self.motion.hover(veil);
         let changed = std::mem::take(&mut self.motion.veil_changed);
         let veil_spec = |key, veil: Veil, opacity_on: bool, motion| {
@@ -218,16 +220,27 @@ impl Start {
     }
 
     /// The veil for the hovered control, if it takes one. A tile or a group,
-    /// on the page or in a tab, takes it over the rect it is drawn in.
+    /// on the page or in a tab, takes it over the rect it is drawn in, and a
+    /// tab's pill, "More tabs" and "+" over their pills, not the band.
     pub(super) fn hover_veil(&self) -> Option<Veil> {
         let target = self.hover?;
-        let bounds = match target.spot() {
-            Some(spot) => self.veiled_place(spot)?,
-            None => self.hits.iter().find(|(_, hit)| *hit == target)?.0,
+        let bounds = match target {
+            Target::Pill(index, tab) => self.strip_of(index)?.pill(tab)?,
+            Target::MoreTabs(index) => self.strip_of(index)?.more.as_ref()?.0,
+            Target::AddTab(index) => self.strip_of(index)?.plus?,
+            _ => match target.spot() {
+                Some(spot) => self.veiled_place(spot)?,
+                None => self.hits.iter().find(|(_, hit)| *hit == target)?.0,
+            },
         };
         let console = self.style == BarStyle::Console;
+        let pill = if console { 0.0 } else { PILL_HEIGHT / 2.0 };
         let (radius, on_plate) = match target {
             Target::Tile(_) | Target::Inner(..) => (if console { 0.0 } else { 8.0 }, true),
+            // The shown tab's pill sits on its own plate, the others on the
+            // bare surface.
+            Target::Pill(index, tab) => (pill, self.shown_tab(index) == Some(tab)),
+            Target::MoreTabs(_) | Target::AddTab(_) => (pill, false),
             Target::Chip(index) if self.chip_off(index) => return None,
             Target::Chip(_) | Target::ChipMore => (if console { 0.0 } else { 6.0 }, true),
             Target::Gear | Target::Power | Target::PageDot(_) | Target::Account => {
@@ -242,18 +255,18 @@ impl Start {
         })
     }
 
-    /// Where the tile or group `spot` names is drawn, cut at the grid's foot
-    /// and, in a tab, to its panel's well. A tab panel and a label act on no
-    /// click, so they take no veil.
+    /// Where the tile or group `spot` names is drawn, cut where the page's
+    /// bleed ends and, in a tab, to its panel's well. A tab panel and a label
+    /// act on no click, so they take no veil.
     fn veiled_place(&self, spot: Spot) -> Option<LogicalRect> {
         if !matches!(self.spot_item(spot)?, StartItem::Tile(_) | StartItem::Folder { .. }) {
             return None;
         }
-        let body = StartGeometry::of(self.size).body;
+        let foot = StartGeometry::of(self.size).body.bottom + PAGE_BLEED;
         let place = self.spot_place(spot)?;
         let bounds = match spot.inner {
             None => LogicalRect {
-                bottom: place.bottom.min(body.bottom),
+                bottom: place.bottom.min(foot),
                 ..place
             },
             Some(_) => {
@@ -262,7 +275,7 @@ impl Start {
                     left: place.left.max(well.left),
                     top: place.top.max(well.top),
                     right: place.right.min(well.right),
-                    bottom: place.bottom.min(well.bottom).min(body.bottom),
+                    bottom: place.bottom.min(well.bottom).min(foot),
                 }
             }
         };
@@ -270,13 +283,14 @@ impl Start {
     }
 }
 
-/// The page layer: the grid body with room for the focus ring around it,
-/// and Start's full width for the page-flip zones in its side margins.
+/// The page layer, and the clip the page draws in: the grid body with its
+/// bleed above and below, and Start's full width for the page-flip zones in
+/// its side margins.
 pub(super) fn page_layer_bounds(body: LogicalRect, width: f32) -> LogicalRect {
     LogicalRect {
         left: 0.0,
-        top: body.top - 8.0,
+        top: body.top - PAGE_BLEED,
         right: width,
-        bottom: body.bottom + 8.0,
+        bottom: body.bottom + PAGE_BLEED,
     }
 }

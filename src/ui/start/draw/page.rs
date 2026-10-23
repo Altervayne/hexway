@@ -16,6 +16,7 @@ use crate::ui::copy::folder_name;
 use crate::ui::start::drag::{DragTarget, Spot};
 use crate::ui::start::flow::{PITCH, Placed};
 use crate::ui::start::geometry::StartGeometry;
+use crate::ui::start::layers::page_layer_bounds;
 use crate::ui::start::start_copy::TOO_SMALL_FOR;
 use crate::ui::start::{Start, Target};
 
@@ -41,12 +42,7 @@ impl Start {
             self.draw_empty_page(context, palette, body)?;
             return self.draw_edge_zones(context, palette, body);
         }
-        let clip = LogicalRect {
-            left: 0.0,
-            top: body.top - 8.0,
-            right: self.size.width,
-            bottom: body.bottom,
-        };
+        let clip = page_layer_bounds(body, self.size.width);
         let drag = self.arrange.drag.as_ref();
         let moving: Vec<Spot> = self.motion.reflow.iter().map(|tile| tile.item).collect();
         context.with_clip(clip, |context| {
