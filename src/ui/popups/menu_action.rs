@@ -1,6 +1,9 @@
 //! What a window list surface's action rows do: a window's, an app's or a
-//! hive's menu, the bar's own menu, and the capture panel's and the naming
-//! popover's buttons.
+//! hive's menu, the bar's own menu, the run chip's, and the capture panel's
+//! and the naming popover's buttons.
+
+// -- Crate Imports --
+use crate::ui::RunChipAction;
 
 /// What a menu row does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -94,4 +97,8 @@ pub enum MenuAction {
     TrayShowOnBar,
     TrayMoveHidden,
     TraySettings,
+    /// The run chip's menu: answer the run as the chip's own buttons do, or
+    /// open the routine's editor, on the paused step while the run waits.
+    AnswerRun(RunChipAction),
+    EditRunRoutine,
 }

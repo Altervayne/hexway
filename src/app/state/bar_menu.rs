@@ -103,6 +103,9 @@ impl AppState {
             MenuAction::TrayShowOnBar | MenuAction::TrayMoveHidden | MenuAction::TraySettings => {
                 return self.run_tray_menu_choice(choice);
             }
+            MenuAction::AnswerRun(_) | MenuAction::EditRunRoutine => {
+                return self.run_chip_menu_choice(choice, bar);
+            }
             MenuAction::NetworkSettings
             | MenuAction::SoundSettings
             | MenuAction::PowerSettings

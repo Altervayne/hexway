@@ -1,7 +1,8 @@
 //! Where the run chip goes: centred on the Start button along the bar, just
 //! off the bar on the side away from its edge (the window's own margin holds
 //! it 8 DIP off), and kept inside the work area. A surface opened from the
-//! bar that would overlap it moves off the bar past it instead.
+//! bar that would overlap it moves off the bar past it instead; the chip's
+//! own menu opens off its plate, on the side away from the bar.
 
 // -- Crate Imports --
 use crate::config::DockEdge;
@@ -81,13 +82,37 @@ pub(super) fn overlaps(first: ScreenRectangle, second: ScreenRectangle) -> bool 
         && second.top < first.bottom
 }
 
+/// The chip's plate inside its window at `window`, `margin` in from every
+/// side, in physical pixels.
+pub(super) fn chip_plate(window: ScreenRectangle, margin: i32) -> ScreenRectangle {
+    ScreenRectangle {
+        left: window.left + margin,
+        top: window.top + margin,
+        right: window.right - margin,
+        bottom: window.bottom - margin,
+    }
+}
+
+/// The chip's menu, `size` wide and high, centred on the chip's `plate` and
+/// off it on the side away from a bar docked on `edge`, kept inside
+/// `work_area`. All in physical pixels.
+pub(super) fn chip_menu_placement(
+    edge: DockEdge,
+    plate: ScreenRectangle,
+    work_area: ScreenRectangle,
+    size: (i32, i32),
+) -> ScreenRectangle {
+    let center = ((plate.left + plate.right) / 2, (plate.top + plate.bottom) / 2);
+    chip_placement(edge, plate, center, work_area, size)
+}
+
 // #########
 // # Tests #
 // #########
 
 #[cfg(test)]
 mod tests {
-    use super::{chip_placement, clear_of_chip};
+    use super::{chip_menu_placement, chip_placement, chip_plate, clear_of_chip};
     use crate::config::DockEdge;
     use crate::platform::ScreenRectangle;
 
@@ -168,5 +193,49 @@ mod tests {
             clear_of_chip(DockEdge::Left, card, Some(chip), work),
             rectangle(248, 400, 528, 600)
         );
+    }
+
+    const MENU: (i32, i32) = (200, 100);
+
+    #[test]
+    fn the_chip_s_plate_sits_its_margin_inside_its_window() {
+        assert_eq!(chip_plate(rectangle(300, 980, 500, 1040), 8), rectangle(308, 988, 492, 1032));
+    }
+
+    #[test]
+    fn the_chip_s_menu_opens_off_its_plate_away_from_the_bar_on_every_edge() {
+        let bottom = rectangle(0, 0, 1920, 1040);
+        let plate = rectangle(310, 990, 490, 1030);
+        assert_eq!(chip_menu_placement(DockEdge::Bottom, plate, bottom, MENU), rectangle(300, 890, 500, 990));
+        let top = rectangle(0, 40, 1920, 1080);
+        let plate = rectangle(310, 50, 490, 90);
+        assert_eq!(chip_menu_placement(DockEdge::Top, plate, top, MENU), rectangle(300, 90, 500, 190));
+        let left = rectangle(48, 0, 1920, 1080);
+        let plate = rectangle(58, 300, 98, 500);
+        assert_eq!(chip_menu_placement(DockEdge::Left, plate, left, MENU), rectangle(98, 350, 298, 450));
+        let right = rectangle(0, 0, 1872, 1080);
+        let plate = rectangle(1822, 300, 1862, 500);
+        assert_eq!(chip_menu_placement(DockEdge::Right, plate, right, MENU), rectangle(1622, 350, 1822, 450));
+    }
+
+    #[test]
+    fn the_chip_s_menu_stays_inside_the_work_area() {
+        let work = rectangle(0, 0, 1920, 1040);
+        let at_the_corner = rectangle(10, 990, 90, 1030);
+        assert_eq!(
+            chip_menu_placement(DockEdge::Bottom, at_the_corner, work, MENU),
+            rectangle(0, 890, 200, 990),
+            "held in along the bar"
+        );
+        let short = rectangle(0, 0, 1920, 120);
+        let plate = rectangle(310, 70, 490, 110);
+        assert_eq!(
+            chip_menu_placement(DockEdge::Bottom, plate, short, MENU),
+            rectangle(300, 0, 500, 100),
+            "held in away from the bar"
+        );
+        let work = rectangle(48, 0, 1920, 1080);
+        let low = rectangle(58, 1000, 98, 1070);
+        assert_eq!(chip_menu_placement(DockEdge::Left, low, work, MENU), rectangle(98, 980, 298, 1080));
     }
 }

@@ -15,6 +15,28 @@ pub(super) fn start_leftovers(asked: &[u64], keep: &[u64]) -> Vec<u64> {
     asked.iter().copied().filter(|key| !keep.contains(key)).collect()
 }
 
+/// The image keys each surface draws as Start hides, surface by surface.
+struct DrawnKeys {
+    /// Start's first page and the page it shows.
+    start: Vec<u64>,
+    /// The bars' icons and pictures, their tray pictures and status images.
+    bars: Vec<u64>,
+    /// The open window list surface's rows.
+    flyout: Vec<u64>,
+    /// The open status panel's images and tray pictures.
+    panel: Vec<u64>,
+    /// The badge and toolbar pictures held for the bars and previews.
+    badges: Vec<u64>,
+    /// The settings window's pictures.
+    settings: Vec<u64>,
+}
+
+/// What a hide keeps: every key any surface draws.
+fn kept_keys(drawn: &DrawnKeys) -> Vec<u64> {
+    let DrawnKeys { start, bars, flyout, panel, badges, settings } = drawn;
+    [&start[..], &bars[..], &flyout[..], &panel[..], &badges[..], &settings[..]].concat()
+}
+
 fn status_image_key(image: &StatusImage) -> u64 {
     match image {
         StatusImage::Art { key, .. } => *key,
@@ -28,46 +50,43 @@ impl AppState {
     /// surface draws. The bars' keys must be current: a window opened while
     /// Start showed has its icon there.
     pub(super) fn trim_icons(&mut self) {
-        let scale = DpiScale::from_dots_per_inch(self.start.dpi);
-        let mut keep = self.icons.first_page.clone();
-        keep.extend(self.start.start.wanted_icons(scale).iter().map(|request| request.key));
-        keep.extend(self.keys_drawn_elsewhere());
+        let keep = kept_keys(&self.drawn_keys());
         let asked = std::mem::take(&mut self.icons.start_asked);
         self.render_device.drop_images(&start_leftovers(&asked, &keep));
     }
 
-    /// The image keys the bars, the open window list surface, the open
+    /// The image keys Start, the bars, the open window list surface, the open
     /// status panel, the badges and Settings draw.
-    fn keys_drawn_elsewhere(&self) -> Vec<u64> {
-        let mut keys = self.windows.bar_icon_keys.clone();
-        let mut status = Vec::new();
+    fn drawn_keys(&self) -> DrawnKeys {
+        let mut start = self.icons.first_page.clone();
+        let start_scale = DpiScale::from_dots_per_inch(self.start.dpi);
+        start.extend(self.start.start.wanted_icons(start_scale).iter().map(|request| request.key));
+        let mut bars = self.windows.bar_icon_keys.clone();
         for bar in &self.bars {
             let scale = DpiScale::from_dots_per_inch(bar.dpi);
-            status.extend(bar.bar.wanted_status_images(scale));
-            keys.extend(bar.bar.wanted_tray_pictures(scale).into_iter().map(|(.., key)| key));
+            bars.extend(bar.bar.wanted_status_images(scale).iter().map(status_image_key));
+            bars.extend(bar.bar.wanted_tray_pictures(scale).into_iter().map(|(.., key)| key));
         }
-        if let (true, Some(flyout), Some((opened_on, _))) = (self.flyout.visible, &self.flyout.flyout, self.flyout.opened_for) {
-            if let Some(bar) = self.bars.iter().find(|bar| bar.handle == opened_on) {
-                let scale = DpiScale::from_dots_per_inch(bar.dpi);
-                keys.extend(flyout.wanted_icons(scale).iter().map(|request| request.key));
-            }
-        }
+        let mut panel = Vec::new();
         if self.status_flyout.visible {
             let scale = DpiScale::from_dots_per_inch(self.status_flyout.handle.dpi());
             match &self.status_flyout.panel {
-                Some(StatusPanel::QuickSettings(panel)) => status.extend(panel.wanted_images(scale)),
-                Some(StatusPanel::Media(panel)) => status.extend(panel.wanted_images(scale)),
-                Some(StatusPanel::Tray(panel)) => keys.extend(panel.wanted_pictures(scale).into_iter().map(|(.., key)| key)),
+                Some(StatusPanel::QuickSettings(shown)) => panel.extend(shown.wanted_images(scale).iter().map(status_image_key)),
+                Some(StatusPanel::Media(shown)) => panel.extend(shown.wanted_images(scale).iter().map(status_image_key)),
+                Some(StatusPanel::Tray(shown)) => panel.extend(shown.wanted_pictures(scale).into_iter().map(|(.., key)| key)),
                 Some(StatusPanel::Calendar(_)) | None => {}
             }
         }
-        keys.extend(status.iter().map(status_image_key));
-        let badges = &self.tray.badges;
-        keys.extend(badges.held.iter().chain(&badges.thumb_held).map(|(key, _)| *key));
-        if let Some(instance) = &self.settings_app.instance {
-            keys.extend(instance.view.wanted_pictures().iter().map(|request| request.key));
+        let held = &self.tray.badges;
+        let settings = self.settings_app.instance.as_ref().map(|instance| instance.view.wanted_pictures());
+        DrawnKeys {
+            start,
+            bars,
+            flyout: self.open_flyout_icon_keys(),
+            panel,
+            badges: held.held.iter().chain(&held.thumb_held).map(|(key, _)| *key).collect(),
+            settings: settings.unwrap_or_default().iter().map(|request| request.key).collect(),
         }
-        keys
     }
 }
 
@@ -77,7 +96,21 @@ impl AppState {
 
 #[cfg(test)]
 mod tests {
-    use super::start_leftovers;
+    use super::{DrawnKeys, kept_keys, start_leftovers};
+
+    #[test]
+    fn a_key_any_surface_draws_is_kept_the_open_window_list_s_included() {
+        let drawn = DrawnKeys {
+            start: vec![2],
+            bars: vec![3],
+            flyout: vec![4],
+            panel: vec![5],
+            badges: vec![6],
+            settings: vec![7],
+        };
+        let asked = [1, 2, 3, 4, 5, 6, 7];
+        assert_eq!(start_leftovers(&asked, &kept_keys(&drawn)), [1], "only what Start alone drew goes");
+    }
 
     #[test]
     fn only_what_start_alone_asked_for_is_let_go() {

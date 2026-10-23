@@ -212,6 +212,7 @@ mod tests {
     use super::{RequestWorker, ServeOrder, outcome_queue, take_outcomes};
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+    use std::sync::mpsc::channel;
     use std::time::{Duration, Instant};
 
     #[test]
@@ -245,39 +246,39 @@ mod tests {
     #[test]
     fn a_newest_first_worker_serves_the_latest_request_next_and_signals_each() {
         let outcomes = outcome_queue();
-        let signals = Arc::new(AtomicUsize::new(0));
-        let counted = Arc::clone(&signals);
-        let gate = Arc::new(AtomicBool::new(false));
-        let opened = Arc::clone(&gate);
+        let (signal, signals) = channel::<()>();
+        let (started, worker_started) = channel::<()>();
+        let (release, released) = channel::<()>();
         let worker = RequestWorker::spawn(
             "test-newest",
             ServeOrder::NewestFirst,
             Arc::clone(&outcomes),
             move || {
-                counted.fetch_add(1, Ordering::SeqCst);
+                let _ = signal.send(());
             },
             move |request: u32, _: &AtomicBool| {
-                while request == 1 && !opened.load(Ordering::SeqCst) {
-                    std::thread::sleep(Duration::from_millis(2));
+                // Request 1 holds the worker until the others are queued.
+                if request == 1 {
+                    let _ = started.send(());
+                    let _ = released.recv();
                 }
                 request
             },
         )
         .expect("the worker starts");
         assert!(worker.request(1));
-        std::thread::sleep(Duration::from_millis(50));
+        let wait = Duration::from_secs(5);
+        worker_started.recv_timeout(wait).expect("the worker takes request 1");
         for request in 2..=4 {
             assert!(worker.request(request));
         }
-        std::thread::sleep(Duration::from_millis(20));
-        gate.store(true, Ordering::SeqCst);
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while outcomes.lock().unwrap().len() < 4 && Instant::now() < deadline {
-            std::thread::sleep(Duration::from_millis(5));
+        release.send(()).expect("request 1 waits for its release");
+        for _ in 0..4 {
+            signals.recv_timeout(wait).expect("each request is signalled");
         }
         drop(worker);
         assert_eq!(take_outcomes(&outcomes), [1, 4, 3, 2]);
-        assert_eq!(signals.load(Ordering::SeqCst), 4);
+        assert!(signals.try_recv().is_err(), "one signal per request");
     }
 
     #[test]

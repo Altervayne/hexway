@@ -1,0 +1,91 @@
+//! Where the window list surface sits, and drawing it there: beside the
+//! button it was opened from, off the bar, and past the run chip when the two
+//! would overlap; the chip's own menu sits off the chip instead, on its side
+//! away from the bar. The icons its rows draw are asked for at its bar's
+//! scale, apart from the bars' own.
+
+// -- Crate Imports --
+use super::super::AppState;
+use super::super::chip_place::{chip_menu_placement, chip_placement, clear_of_chip};
+use crate::platform::PhysicalSize;
+use crate::render::{Color, DpiScale};
+
+impl AppState {
+    /// Place the surface beside its button and draw it; hide it when the bar
+    /// or the button is gone.
+    pub(in crate::app::state) fn place_and_draw_flyout(&mut self) {
+        let Some((bar_window, hit)) = self.flyout.opened_for else {
+            return;
+        };
+        if let Some(flyout) = self.flyout.flyout.as_mut() {
+            let measure = self.render_device.text_core().measure_context();
+            flyout.fit_text(&|text, style| measure.measure_text(text, style).width);
+            flyout.fit_name(&|text, style| measure.caret_stops(text, style));
+        }
+        let bar = self.bars.iter().find(|bar| bar.handle == bar_window);
+        let (Some(bar), Some(_)) = (bar, &self.flyout.flyout) else {
+            self.close_flyout(false);
+            return;
+        };
+        let (dpi, edge, bar_bounds) = (bar.dpi, bar.spec.edge, bar.handle.screen_bounds());
+        let work_area = bar.handle.monitor_work_area().unwrap_or(bar.monitor_bounds);
+        let scale = DpiScale::from_dots_per_inch(dpi);
+        let anchor = self.flyout.anchor.or_else(|| bar.bar.window_button_rect(hit));
+        let button = anchor.unwrap_or_default();
+        // Captured first: a card showing a minimized window grows the panel.
+        self.capture_flyout_windows(dpi);
+        let Some(flyout) = &self.flyout.flyout else {
+            return;
+        };
+        let size = flyout.size();
+        let (width, height) = (scale.logical_to_physical(size.width), scale.logical_to_physical(size.height));
+        let placement = match self.chip_menu_anchor(hit, scale) {
+            Some(plate) => chip_menu_placement(edge, plate, work_area, (width, height)),
+            None => {
+                let center = (
+                    bar_bounds.left + scale.logical_to_physical((button.left + button.right) / 2.0),
+                    bar_bounds.top + scale.logical_to_physical((button.top + button.bottom) / 2.0),
+                );
+                let beside = chip_placement(edge, bar_bounds, center, work_area, (width, height));
+                clear_of_chip(edge, beside, self.runs.chip.bounds(), work_area)
+            }
+        };
+        let wanted = flyout.wanted_icons(scale);
+        self.request_icons(wanted);
+        let palette = self.settings.palette;
+        let instance = &mut self.flyout;
+        instance.handle.move_to(placement);
+        let physical = PhysicalSize {
+            width: width.max(1) as u32,
+            height: height.max(1) as u32,
+        };
+        let drawn = instance.surface.resize(physical, dpi).and_then(|()| {
+            let Some(flyout) = &instance.flyout else {
+                return Ok(());
+            };
+            let mut painter = flyout.painter(&palette);
+            let (device, motion) = (&self.render_device, self.motion_scale);
+            let surface = &mut instance.surface;
+            surface.draw_with_layers(device, Color::TRANSPARENT, motion, &mut painter)
+        });
+        match drawn {
+            Ok(()) => instance.visible = true,
+            Err(error) => self.note_render_failure("window list surface draw failed", &error),
+        }
+        self.sync_thumbnails();
+        self.sync_run_chip_hold();
+    }
+
+    /// The image keys the open surface's rows draw, at its bar's scale; none
+    /// while it is closed.
+    pub(in crate::app::state) fn open_flyout_icon_keys(&self) -> Vec<u64> {
+        let (true, Some(flyout), Some((opened_on, _))) = (self.flyout.visible, &self.flyout.flyout, self.flyout.opened_for) else {
+            return Vec::new();
+        };
+        let Some(bar) = self.bars.iter().find(|bar| bar.handle == opened_on) else {
+            return Vec::new();
+        };
+        let scale = DpiScale::from_dots_per_inch(bar.dpi);
+        flyout.wanted_icons(scale).into_iter().map(|request| request.key).collect()
+    }
+}

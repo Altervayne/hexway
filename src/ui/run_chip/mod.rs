@@ -160,7 +160,31 @@ pub struct RoutineProgress {
 
 #[cfg(test)]
 mod tests {
-    use super::{LineOffer, RunChipAction};
+    use super::{LineOffer, RunChip, RunChipAction, RunChipMode, RunChipView};
+    use crate::config::BarStyle;
+    use crate::locale::Catalog;
+    use crate::render::{LogicalPoint, LogicalRect};
+    use crate::ui::copy::Phrase;
+
+    #[test]
+    fn only_the_plate_of_a_shown_chip_answers_a_right_click() {
+        let mut chip = RunChip {
+            plate: LogicalRect { left: 8.0, top: 8.0, right: 208.0, bottom: 40.0 },
+            ..RunChip::default()
+        };
+        let on = LogicalPoint { x: 100.0, y: 20.0 };
+        assert!(!chip.on_plate(on), "nothing shows");
+        let view = RunChipView {
+            name: Phrase::verbatim("Morning"),
+            stations: Vec::new(),
+            step: 1,
+            mode: RunChipMode::Running { line: Phrase::default() },
+            pulsing: false,
+        };
+        chip.set_view(Some(view), BarStyle::Premium, Catalog::english());
+        assert!(chip.on_plate(on));
+        assert!(!chip.on_plate(LogicalPoint { x: 4.0, y: 20.0 }), "the margin around it");
+    }
 
     #[test]
     fn only_the_guards_countdown_goes_without_a_close_button() {

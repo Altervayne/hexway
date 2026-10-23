@@ -1,8 +1,8 @@
 //! Drawing the chip into its window: the raised plate with its elevation in
-//! the margin, then, running, the routine's sequence glyph, its name, the
-//! step, the station strip, "2/5" and Stop; paused, the critical pip, the
-//! notice, Retry, Skip, Stop and the seconds left; ended, the line, Undo when
-//! the line offers it, and close.
+//! the margin, its frame strong while its menu is open, then, running, the
+//! routine's sequence glyph, its name, the step, the station strip, "2/5"
+//! and Stop; paused, the critical pip, the notice, Retry, Skip, Stop and the
+//! seconds left; ended, the line, Undo when the line offers it, and close.
 
 // -- Crate Imports --
 use super::buttons::{inset, row};
@@ -41,6 +41,7 @@ impl RunChip {
             right: size.width - MARGIN,
             bottom: MARGIN + HEIGHT,
         };
+        self.plate = chip;
         let plate = match style {
             BarStyle::Premium => Shape::RoundedRect {
                 bounds: chip,
@@ -62,6 +63,8 @@ impl RunChip {
         context.fill_shape(&plate, Fill::Solid(palette.surface_raised))?;
         let frame = if view.pulsing {
             palette.accent
+        } else if self.held {
+            palette.stroke_strong
         } else {
             palette.stroke_subtle
         };

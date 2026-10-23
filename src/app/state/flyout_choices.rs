@@ -8,7 +8,7 @@
 // -- Crate Imports --
 use super::AppState;
 use crate::app::status::WatchUntil;
-use crate::app::windows::flyout_refresh::{Refresh, SlotState, refresh_of};
+use crate::app::windows::flyout_refresh::{Refresh, SlotState, refresh_of, still_open_rows};
 use crate::app::windows::grouping::ListSlot;
 use crate::app::windows::request_follow::ArrangeAct;
 use crate::platform::ForeignWindow;
@@ -16,10 +16,11 @@ use crate::ui::{FlyoutChoice, FlyoutKind, MenuAction, WindowButtonHit, WindowFly
 
 impl AppState {
     /// The open surface follows what it shows: the picker drops a window
-    /// that closed and moves its mark on, closing with the last one; the
-    /// overflow list follows the bar; a menu closes when its app's windows are
-    /// no longer the ones it showed; a pin's tip stays until the pin has a
-    /// window; any surface closes with its bar.
+    /// that closed and moves its mark on, closing with the last one (a
+    /// member's pick also with its hive); the overflow list follows the bar;
+    /// a menu closes when its app's windows are no longer the ones it showed;
+    /// a pin's tip stays until the pin has a window; any surface closes with
+    /// its bar.
     pub(super) fn refresh_open_flyout(&mut self) {
         let (Some((bar, hit)), true) = (self.flyout.opened_for, self.flyout.visible) else {
             return;
@@ -31,7 +32,8 @@ impl AppState {
         let Some(flyout) = self.flyout.flyout.as_ref() else {
             return;
         };
-        let refresh = refresh_of(flyout.kind(), hit, flyout.slot(), |key| {
+        let picking = flyout.picking();
+        let refresh = refresh_of(flyout.kind(), hit, (flyout.slot(), picking.is_some()), |key| {
             let hive = self.hive_of_key(key).map(|_| SlotState {
                 windows: 0,
                 pinned: false,
@@ -48,6 +50,17 @@ impl AppState {
                 Some(slot) => self.picker_rows(bar, &slot),
                 None => Vec::new(),
             },
+            Refresh::PickRows => {
+                if picking.is_some_and(|(hive, _)| self.hive_named(hive).is_none()) {
+                    self.close_flyout(true);
+                    return;
+                }
+                let model = &self.windows.model;
+                match still_open_rows(flyout.rows(), |bits| model.entry(bits).is_some()) {
+                    Some(rows) => rows,
+                    None => return,
+                }
+            }
             Refresh::OverflowRows => self.overflow_rows(bar),
             Refresh::CheckMenu(key) => {
                 let now: Vec<ForeignWindow> = self

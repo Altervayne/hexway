@@ -3,7 +3,8 @@
 //! window's neutral rail, "Not responding" after a hung window's title, the
 //! close button on a marked window row, and an app's window count with
 //! "wants you" when it wants attention, its app's badges and the plate of its
-//! call on each; and the icons those rows want.
+//! call on each; and the icons every row of the surface wants, the hive
+//! card's members and the capture panel's windows included.
 
 // -- Crate Imports --
 use super::flyout::WindowFlyout;
@@ -26,6 +27,9 @@ impl WindowFlyout {
             let (icons, side) = match row {
                 FlyoutRow::Window { own_icon, icon, .. } => ([own_icon, icon], 16.0),
                 FlyoutRow::App { icon, .. } => ([&None, icon], 24.0),
+                FlyoutRow::Member { icon, .. } | FlyoutRow::Check { icon, .. } => {
+                    ([&None, icon], 16.0)
+                }
                 _ => continue,
             };
             for of in icons.into_iter().flatten() {
@@ -276,5 +280,45 @@ impl WindowFlyout {
             palette.text_secondary,
             TextAlignment::Center,
         )
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::super::flyout::{FlyoutKind, WindowFlyout};
+    use super::super::rows::FlyoutRow;
+    use crate::config::BarStyle;
+    use crate::locale::Catalog;
+    use crate::render::DpiScale;
+    use crate::ui::start::{IconOf, icon_key};
+
+    #[test]
+    fn the_card_and_capture_rows_ask_for_the_icons_they_draw() {
+        let of = IconOf::App("Contoso.Notes".to_owned());
+        let member = FlyoutRow::Member {
+            icon: Some(of.clone()),
+            initial: 'N',
+            title: "Notes".to_owned(),
+            open: true,
+            note: None,
+        };
+        let check = FlyoutRow::Check {
+            id: 1,
+            icon: Some(of.clone()),
+            initial: 'N',
+            title: "Notes".to_owned(),
+            ticked: false,
+            reason: None,
+        };
+        let scale = DpiScale::from_dots_per_inch(96);
+        for (kind, row) in [(FlyoutKind::HiveCard, member), (FlyoutKind::Capture, check)] {
+            let flyout = WindowFlyout::new(kind, vec![row], BarStyle::Premium, None, Catalog::english());
+            let keys: Vec<u64> = flyout.wanted_icons(scale).iter().map(|request| request.key).collect();
+            assert_eq!(keys, [icon_key(&of, 16)], "{kind:?}");
+        }
     }
 }

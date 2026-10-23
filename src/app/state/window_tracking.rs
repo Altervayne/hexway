@@ -51,8 +51,8 @@ pub(super) struct WindowTracking {
     /// The order each bar's slots were dragged into, by key, kept for the
     /// session.
     pub(super) order: Vec<(WindowHandle, Vec<u64>)>,
-    /// The icons the bars and the open surface want, so an icon arriving
-    /// repaints them only then.
+    /// The icons the bars want, so an icon arriving repaints them only then;
+    /// the open surface's are read from it as they arrive.
     pub(super) bar_icon_keys: Vec<u64>,
     /// Processes Hexway launched lately: a window of one ends the starting
     /// state of the button the launch came from.

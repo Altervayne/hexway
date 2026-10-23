@@ -1,8 +1,12 @@
 //! The run chip's window: created once, hidden, and shown beside the Start
 //! button of the bar the run started from (or the first bar), 8 DIP off the
 //! bar on every edge. It takes clicks and never activation, so Stop never
-//! takes the focus from a window a step just opened. It is drawn again only
-//! when what it shows changes, and placed again with it.
+//! takes the focus from a window a step just opened; a right click opens its
+//! menu (`run_chip_menu`). It is drawn again only when what it shows changes,
+//! and placed again with it.
+
+// Submodules.
+mod run_chip_menu;
 
 // -- Crate Imports --
 use super::AppState;
@@ -23,6 +27,8 @@ pub(super) struct ChipInstance {
     pub(super) handle: WindowHandle,
     pub(super) surface: WindowSurface,
     pub(super) chip: RunChip,
+    /// A right press on the chip, until its release.
+    menu_press: bool,
     shown: bool,
     window: Window,
 }
@@ -57,6 +63,7 @@ impl ChipInstance {
             handle: window.handle(),
             surface,
             chip: RunChip::default(),
+            menu_press: false,
             shown: false,
             window,
         })
@@ -80,21 +87,28 @@ impl AppState {
             if std::mem::take(&mut self.runs.chip.shown) {
                 self.runs.chip.window.hide();
             }
+            self.follow_run_in_chip_menu();
             return;
         }
+        // The chip first, so a menu changing rows is placed by the chip as it
+        // now stands.
         if changed || !self.runs.chip.shown {
             self.place_and_draw_chip();
         }
+        self.follow_run_in_chip_menu();
+    }
+
+    /// The bar the chip sits on: the one the run started from, else the
+    /// first.
+    fn chip_bar(&self) -> Option<WindowHandle> {
+        let started = self.runs.started_from.filter(|window| self.bars.iter().any(|bar| bar.handle == *window));
+        started.or_else(|| self.bars.first().map(|bar| bar.handle))
     }
 
     /// Place the chip by the Start button and draw it.
     fn place_and_draw_chip(&mut self) {
-        let bar = self
-            .runs
-            .started_from
-            .and_then(|window| self.bars.iter().find(|bar| bar.handle == window))
-            .or_else(|| self.bars.first());
-        let Some(bar) = bar else {
+        let chip_bar = self.chip_bar();
+        let Some(bar) = self.bars.iter().find(|bar| Some(bar.handle) == chip_bar) else {
             return;
         };
         let (dpi, edge, bar_bounds) = (bar.dpi, bar.spec.edge, bar.handle.screen_bounds());
@@ -115,6 +129,7 @@ impl AppState {
             )
         });
         let placement = chip_placement(edge, bar_bounds, center, work_area, (width, height));
+        let moved = self.runs.chip.bounds() != Some(placement);
         let palette = self.settings.palette;
         let instance = &mut self.runs.chip;
         instance.handle.move_to(placement);
@@ -147,10 +162,14 @@ impl AppState {
             }
             Err(error) => self.note_render_failure("run chip draw failed", &error),
         }
-        // A surface open from the bar moves off the bar past the chip.
-        let covered =
-            self.flyout.visible && overlaps(self.flyout.handle.screen_bounds(), placement);
-        if covered {
+        // A surface open from the bar moves off the bar past the chip; the
+        // chip's own menu moves with the chip.
+        let follows = if self.chip_menu_open() {
+            moved
+        } else {
+            self.flyout.visible && overlaps(self.flyout.handle.screen_bounds(), placement)
+        };
+        if follows {
             self.place_and_draw_flyout();
         }
     }
@@ -165,6 +184,9 @@ impl AppState {
     /// A pointer event reached the chip: hover and press, and a button's
     /// answer to the runner.
     pub(super) fn on_chip_mouse_input(&mut self, event: MouseEvent) {
+        if self.on_chip_menu_button(event) {
+            return;
+        }
         let Some(event) = chip_pointer_event(&self.runs.chip.surface, event) else {
             return;
         };

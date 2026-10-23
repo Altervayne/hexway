@@ -7,17 +7,19 @@
 //! its way shows as loading; a source the shell cannot give an icon for is
 //! marked on the device and keeps its initial. A tile's own picture goes
 //! the same way, decoded for its exact box; one that cannot be read leaves
-//! the tile its automatic look.
+//! the tile its automatic look. Its answers are taken in `imagery_drain`.
+
+// Submodules.
+mod imagery_drain;
 
 // -- Std Imports --
 use std::time::{Duration, Instant};
 
 // -- Crate Imports --
 use super::AppState;
-use super::imagery_work::{ImageryJob, ImageryOutcome, ImageryResult, ImageryWork, work_of};
-use crate::app::request_worker::take_outcomes;
+use super::imagery_work::{ImageryJob, work_of};
 use crate::config::resolve_start_layout;
-use crate::platform::{IconPass, IconResult, ImagePixels};
+use crate::platform::ImagePixels;
 use crate::render::DpiScale;
 use crate::ui::{IconRequest, page_icon_requests};
 
@@ -110,108 +112,6 @@ impl AppState {
         let wanted = page_icon_requests(page, DpiScale::from_dots_per_inch(self.start.dpi));
         self.icons.first_page = wanted.iter().map(|request| request.key).collect();
         self.request_icons(wanted);
-    }
-
-    /// Take the worker's icons: upload what came, ask again for what the
-    /// cache missed.
-    pub(super) fn drain_icons(&mut self) {
-        let Some(imagery) = &self.workers.imagery else {
-            return;
-        };
-        let outcomes = take_outcomes(&imagery.outcomes);
-        let mut settled = false;
-        let mut settled_for_bars = false;
-        let mut failure = None;
-        let mut again = Vec::new();
-        for ImageryOutcome { job, result } in outcomes {
-            let result = match result {
-                ImageryResult::Pixels(result) => result,
-                answer => {
-                    self.on_imagery_answer(job.key, answer);
-                    continue;
-                }
-            };
-            if self.badge_picture_stale(&job) {
-                continue;
-            }
-            self.icons.in_flight.retain(|key| *key != job.key);
-            match result {
-                IconResult::Pixels(pixels) => {
-                    let upload = (!self.render_device_lost).then(|| self.render_device.upload_image(job.key, &pixels));
-                    let taken = matches!(upload, Some(Ok(())));
-                    if let Some(Err(error)) = upload {
-                        failure = Some(error);
-                    }
-                    if !taken {
-                        // The device could not take it: asked for again once it can.
-                        self.tray_picture_not_taken(job.key);
-                        self.badge_picture_not_taken(&job);
-                        continue;
-                    }
-                    settled_for_bars |= self.windows.bar_icon_keys.contains(&job.key)
-                        | self.status_image_arrived(job.key)
-                        | self.tray_picture_arrived(job.key)
-                        | self.badge_picture_settled(&job)
-                        | self.thumb_picture_answered(job.key);
-                    if self.icons.first_page.contains(&job.key) {
-                        self.icons.kept.retain(|(key, _)| *key != job.key);
-                        self.icons.kept.push((job.key, pixels));
-                    }
-                    settled = true;
-                }
-                IconResult::NotCached => {
-                    if let ImageryWork::Icon { source, pixels, .. } = job.work {
-                        let work = ImageryWork::Icon {
-                            source,
-                            pixels,
-                            pass: IconPass::Full,
-                        };
-                        again.push(ImageryJob { key: job.key, work });
-                    }
-                }
-                IconResult::Unavailable => {
-                    self.icons.unavailable.retain(|(key, _)| *key != job.key);
-                    self.icons.unavailable.push((job.key, Instant::now()));
-                    self.render_device.mark_image_failed(job.key);
-                    let tray = match &job.work {
-                        ImageryWork::TrayPicture { serial, .. } => self.tray_picture_refused(job.key, *serial),
-                        _ => false,
-                    };
-                    let badge = self.badge_picture_refused(job.key) | self.thumb_picture_answered(job.key);
-                    settled_for_bars |= self.windows.bar_icon_keys.contains(&job.key) | self.status_image_refused(job.key) | tray | badge;
-                    settled = true;
-                }
-            }
-        }
-        for job in again {
-            let key = job.key;
-            if self
-                .workers
-                .imagery
-                .as_ref()
-                .is_some_and(|imagery| imagery.worker.request(job))
-            {
-                self.icons.in_flight.push(key);
-            }
-        }
-        if let Some(error) = failure {
-            self.note_render_failure("icon upload failed", &error);
-        }
-        if settled_for_bars {
-            for bar in &self.bars {
-                bar.handle.invalidate_all();
-            }
-            if self.flyout.visible {
-                self.flyout.handle.invalidate_all();
-            }
-        }
-        if settled && self.start.visible {
-            self.start.start.icons_arrived();
-            self.start.handle.invalidate_all();
-        }
-        if let (true, Some(instance)) = (settled, self.settings_app.instance.as_ref()) {
-            instance.handle.invalidate_all();
-        }
     }
 
     /// The installed apps changed: an icon the shell had none for may exist

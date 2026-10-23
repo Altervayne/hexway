@@ -1,15 +1,18 @@
 //! The window list surface's window: created once, hidden, and opened over a
-//! bar's button by the click that asks for it, taking the foreground then so
-//! its keys arrive here, or by a hover as a preview that never takes it. It
+//! bar's button (or off the run chip, for its menu) by the click that asks
+//! for it, taking the foreground then so its keys arrive here, or by a hover
+//! as a preview that never takes it; `flyout_place` puts it in place. It
 //! closes on Esc, on a click away (the focus stays where that click put it),
 //! and on any bar; closing without choosing a window gives the focus back to
 //! the window that was active when it opened, first, so Windows never
 //! activates whatever is next in between. Field order is drop order: the live
 //! thumbnails unregister, then the surface releases, then the window goes.
 
+// Submodules.
+mod flyout_place;
+
 // -- Crate Imports --
 use super::AppState;
-use super::chip_place::{chip_placement, clear_of_chip};
 use super::close_routing::{FlyoutCloseStep, flyout_close_steps};
 use super::previews::PreviewState;
 use super::timers::{FLYOUT_DEADLINE_TIMER, FLYOUT_MOTION_TIMER};
@@ -20,8 +23,7 @@ use crate::platform::{
     create_flyout_window, return_focus,
 };
 use crate::render::{
-    Color, DpiScale, LogicalRect, MotionScale, Presence, RenderDevice, SurfaceOpacity,
-    WindowSurface,
+    LogicalRect, MotionScale, Presence, RenderDevice, SurfaceOpacity, WindowSurface,
 };
 use crate::ui::{FlyoutKind, WindowButtonHit, WindowFlyout};
 
@@ -135,74 +137,6 @@ impl AppState {
         self.refresh_window_lists();
     }
 
-    /// Place the surface beside its button and draw it; hide it when the bar
-    /// or the button is gone.
-    pub(super) fn place_and_draw_flyout(&mut self) {
-        let Some((bar_window, hit)) = self.flyout.opened_for else {
-            return;
-        };
-        if let Some(flyout) = self.flyout.flyout.as_mut() {
-            let measure = self.render_device.text_core().measure_context();
-            flyout.fit_text(&|text, style| measure.measure_text(text, style).width);
-            flyout.fit_name(&|text, style| measure.caret_stops(text, style));
-        }
-        let bar = self.bars.iter().find(|bar| bar.handle == bar_window);
-        let (Some(bar), Some(_)) = (bar, &self.flyout.flyout) else {
-            self.close_flyout(false);
-            return;
-        };
-        let (dpi, edge, bar_bounds) = (bar.dpi, bar.spec.edge, bar.handle.screen_bounds());
-        let work_area = bar.handle.monitor_work_area().unwrap_or(bar.monitor_bounds);
-        let scale = DpiScale::from_dots_per_inch(dpi);
-        let anchor = self.flyout.anchor.or_else(|| bar.bar.window_button_rect(hit));
-        let button = anchor.unwrap_or_default();
-        // Captured first: a card showing a minimized window grows the panel.
-        self.capture_flyout_windows(dpi);
-        let Some(flyout) = &self.flyout.flyout else {
-            return;
-        };
-        let size = flyout.size();
-        let (width, height) = (scale.logical_to_physical(size.width), scale.logical_to_physical(size.height));
-        let center = (
-            bar_bounds.left + scale.logical_to_physical((button.left + button.right) / 2.0),
-            bar_bounds.top + scale.logical_to_physical((button.top + button.bottom) / 2.0),
-        );
-        let placement = clear_of_chip(
-            edge,
-            chip_placement(edge, bar_bounds, center, work_area, (width, height)),
-            self.runs.chip.bounds(),
-            work_area,
-        );
-        let wanted = flyout.wanted_icons(scale);
-        for request in &wanted {
-            if !self.windows.bar_icon_keys.contains(&request.key) {
-                self.windows.bar_icon_keys.push(request.key);
-            }
-        }
-        self.request_icons(wanted);
-        let palette = self.settings.palette;
-        let instance = &mut self.flyout;
-        instance.handle.move_to(placement);
-        let physical = PhysicalSize {
-            width: width.max(1) as u32,
-            height: height.max(1) as u32,
-        };
-        let drawn = instance.surface.resize(physical, dpi).and_then(|()| {
-            let Some(flyout) = &instance.flyout else {
-                return Ok(());
-            };
-            let mut painter = flyout.painter(&palette);
-            let (device, motion) = (&self.render_device, self.motion_scale);
-            let surface = &mut instance.surface;
-            surface.draw_with_layers(device, Color::TRANSPARENT, motion, &mut painter)
-        });
-        match drawn {
-            Ok(()) => instance.visible = true,
-            Err(error) => self.note_render_failure("window list surface draw failed", &error),
-        }
-        self.sync_thumbnails();
-    }
-
     /// Close the surface. When nothing was chosen, the focus goes back first
     /// to the window that was active when it opened.
     pub(super) fn close_flyout(&mut self, give_focus_back: bool) {
@@ -231,6 +165,7 @@ impl AppState {
         self.host.handle().stop_timer(FLYOUT_MOTION_TIMER);
         self.flyout.handle.set_activatable(false);
         self.clear_member_underline();
+        self.sync_run_chip_hold();
         self.refresh_window_lists();
     }
 

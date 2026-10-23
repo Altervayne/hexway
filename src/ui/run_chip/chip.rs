@@ -67,9 +67,16 @@ pub struct RunChip {
     pub(super) hits: Vec<(LogicalRect, RunChipAction)>,
     pub(super) hover: Option<RunChipAction>,
     pub(super) pressed: Option<RunChipAction>,
+    /// Its menu is open: the plate wears the held frame.
+    pub(super) held: bool,
+    /// Where the plate was drawn last frame.
+    pub(super) plate: LogicalRect,
 }
 
 impl RunChip {
+    /// The margin between the chip's window and its plate, on every side.
+    pub const PLATE_MARGIN: f32 = MARGIN;
+
     /// Show `view` in `catalog`'s language, or nothing. Reports whether what
     /// it shows changed.
     pub fn set_view(
@@ -95,6 +102,18 @@ impl RunChip {
 
     pub fn is_shown(&self) -> bool {
         self.view.is_some()
+    }
+
+    /// Hold the plate while its menu is open, or let it go. Reports whether
+    /// that changed.
+    pub fn set_held(&mut self, held: bool) -> bool {
+        std::mem::replace(&mut self.held, held) != held
+    }
+
+    /// Whether `position` (chip-window DIPs) is on the plate as last drawn,
+    /// not in the margin around it.
+    pub fn on_plate(&self, position: LogicalPoint) -> bool {
+        self.view.is_some() && self.plate.contains(position)
     }
 
     /// The language the chip is worded in.
