@@ -1,7 +1,7 @@
 //! A window button's icon box: the app's icon one pixel to one pixel, its
 //! plate alone while the icon is on its way (the bar's spinner turns above
-//! it), its initial on the plate when none will come, or the logo on a plate
-//! for one of Hexway's own windows.
+//! it), its initial on the plate when none will come, or the logo, on no
+//! plate, for one of Hexway's own windows.
 
 // -- Crate Imports --
 use super::WindowSlot;
@@ -23,7 +23,7 @@ pub(super) fn draw_icon_box(
     palette: &Palette,
 ) -> Result<(), RenderError> {
     if slot.own {
-        return draw_own_logo(context, bounds, opacity, palette);
+        return draw_own_logo(context, bounds, opacity);
     }
     let mut waiting = false;
     if let Some(of) = &slot.icon {

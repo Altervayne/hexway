@@ -1,5 +1,5 @@
 //! From a theme choice to a palette. Curated accents are exact; a custom accent
-//! derives its ramp, washes, glow, text-on-accent, and active line by fixed
+//! derives its ramp, washes, text-on-accent, and active line by fixed
 //! rules, after the guards. The surfaces and the text come from a family or a
 //! seed, clamped into their ranges at use. An accent the guards refuse on
 //! the surfaces it would be drawn on is replaced by the Corridor accent, and
@@ -9,8 +9,7 @@
 use super::color_math::{Rgb8, contrast_ratio};
 use super::guards::{ThemeRefusal, accent_refusal_on};
 use super::palette::{
-    ACCENT_GLOW_ALPHA, ACCENT_OPEN_ALPHA, ACCENT_WASH_ALPHA, ACCENT_WASH_STRONG_ALPHA,
-    Palette, TEXT_SELECTION_ALPHA,
+    ACCENT_OPEN_ALPHA, ACCENT_WASH_ALPHA, ACCENT_WASH_STRONG_ALPHA, Palette, TEXT_SELECTION_ALPHA,
 };
 use super::presets::AccentPreset;
 use super::surfaces::{SurfaceChoice, paused_on, with_surfaces};
@@ -128,7 +127,6 @@ pub(super) fn palette_on(base: Palette, accent: Rgb8, exact_ramp: Option<(Rgb8, 
         accent_wash: accent_color.with_alpha(ACCENT_WASH_ALPHA),
         accent_wash_strong: accent_color.with_alpha(ACCENT_WASH_STRONG_ALPHA),
         accent_open: accent_color.with_alpha(ACCENT_OPEN_ALPHA),
-        accent_glow: accent_color.with_alpha(ACCENT_GLOW_ALPHA),
         text_selection: accent_color.with_alpha(TEXT_SELECTION_ALPHA),
         status_paused: paused_on(Rgb8::from_color(base.surface_raised), accent_hsl),
         active_line,

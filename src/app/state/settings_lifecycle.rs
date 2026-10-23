@@ -86,7 +86,7 @@ impl AppState {
             (channel(border.red) << 16) | (channel(border.green) << 8) | channel(border.blue),
             style == BarStyle::Premium,
         );
-        instance.follow_own_icon(&self.render_device, &self.settings.palette);
+        instance.follow_own_icon(&self.render_device);
         Some(instance)
     }
 
@@ -141,7 +141,7 @@ impl AppState {
             return;
         };
         let resized = instance.sync_size();
-        instance.follow_own_icon(&self.render_device, &self.settings.palette);
+        instance.follow_own_icon(&self.render_device);
         if let Err(error) = resized {
             self.note_render_failure("settings resize failed", &error);
         }

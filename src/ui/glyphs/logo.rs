@@ -1,15 +1,16 @@
 //! The Hexway logo: four corner brackets of a flat-top hexagon and the
 //! corridor bar through them, in the logo's own two oranges whatever the
-//! theme. A caption shows the program's icon resource, whose small sides are
-//! hand-hinted, at the hinted side nearest its box; the vector logo stands in
-//! past the largest hinted side and when the device holds no such image, and
-//! draws the window icon's fallback.
+//! theme. It is drawn from its hinted row for the box's pixels, on whole
+//! pixels at every scale, in a box never under 16 DIP; the vector drawing
+//! here is the source the rows are rounded from, and fills a box past them.
 //! Where a list names a glyph, Hexway's own entries name the logo, a glyph
-//! that carries its own colours, so every glyph call fills it whole in them.
+//! that carries its own colours: the list's drawing sends it to the hinted
+//! logo, and any other glyph call still fills it whole in its colours.
 
 // -- Crate Imports --
+use super::logo_rows::{RowFit, logo_layout};
 use crate::render::{
-    Color, DpiScale, Error as RenderError, Glyph, GlyphPart, GlyphStep, LogicalPoint, LogicalRect, RenderContext,
+    Color, Error as RenderError, Glyph, GlyphFinish, GlyphPart, GlyphStep, LogicalPoint, LogicalRect, RenderContext,
     Shape, ShapeAxis,
 };
 
@@ -34,11 +35,9 @@ const OUTLINE_POINT_DEPTH: f32 = 125.0;
 /// The logo's box in a caption, a square.
 const CAPTION_LOGO_SIDE: f32 = 20.0;
 
-/// The sides, in pixels, the icon resource carries hand-hinted, ascending.
-const HINTED_SIDES: [u32; 8] = [16, 20, 24, 30, 32, 36, 40, 48];
-
-/// The tag that keeps the logo's image keys apart from every other image's.
-const IMAGE_KEY_TAG: u64 = 0x4C4F_474F_0000_0000;
+/// The smallest box the logo is drawn in: a smaller one grows about its
+/// centre.
+const SMALLEST_BOX: f32 = 16.0;
 
 /// The logo's five figures: the corridor bar, its points running full width,
 /// then the four brackets: bottom left, bottom right, top right, top left.
@@ -118,27 +117,52 @@ pub(super) const BRACKETS: Glyph = Glyph {
     parts: &[],
 };
 
-/// The hinted side nearest a caption logo's box at `scale`, the smaller on a
-/// tie, so the icon is drawn one pixel to one pixel and never resampled;
-/// `None` past the largest, where a hinted image would shrink the logo and
-/// the vector logo fills the box instead.
-pub fn caption_logo_pixels(scale: DpiScale) -> Option<u32> {
-    let wanted = scale.logical_to_physical(CAPTION_LOGO_SIDE).max(1) as u32;
-    if HINTED_SIDES.into_iter().all(|side| wanted > side) {
-        return None;
+/// The logo in its own colours at `opacity`, centred in the square `bounds`,
+/// grown to 16 DIP when smaller: the hinted row nearest the box's pixels, or
+/// past the rows the vector logo filling the box.
+pub(in crate::ui) fn draw_logo(
+    context: &mut RenderContext<'_>,
+    bounds: LogicalRect,
+    opacity: f32,
+) -> Result<(), RenderError> {
+    draw_logo_fitted(context, bounds, opacity, RowFit::Nearest)
+}
+
+/// The logo as `draw_logo` draws it, its row picked as `fit` says.
+pub(super) fn draw_logo_fitted(
+    context: &mut RenderContext<'_>,
+    bounds: LogicalRect,
+    opacity: f32,
+    fit: RowFit,
+) -> Result<(), RenderError> {
+    let center = LogicalPoint {
+        x: (bounds.left + bounds.right) / 2.0,
+        y: (bounds.top + bounds.bottom) / 2.0,
+    };
+    let layout = logo_layout(center, bounds.width().max(SMALLEST_BOX), context.dpi_scale(), fit);
+    context.fill_glyph(&layout.brackets, layout.bounds, BRACKETS_COLOUR.with_alpha(opacity))?;
+    context.fill_glyph(&layout.bar, layout.bounds, BAR_COLOUR.with_alpha(opacity))
+}
+
+/// Whether `glyph` in a box `side` DIP square is the logo with no room for
+/// a plate under it: the logo is never drawn under 16 DIP.
+pub(in crate::ui) fn logo_stands_alone(glyph: &Glyph, side: f32) -> bool {
+    *glyph == LOGO && side < SMALLEST_BOX
+}
+
+/// A glyph a list names, in the square `bounds`: the logo drawn hinted at the
+/// ink's opacity, any other glyph stroked in `ink` with `finish`.
+pub(in crate::ui) fn draw_listed_glyph(
+    context: &mut RenderContext<'_>,
+    glyph: &Glyph,
+    bounds: LogicalRect,
+    ink: Color,
+    finish: GlyphFinish,
+) -> Result<(), RenderError> {
+    if *glyph == LOGO {
+        return draw_logo(context, bounds, ink.alpha);
     }
-    HINTED_SIDES.into_iter().min_by_key(|side| (side.abs_diff(wanted), *side))
-}
-
-/// The key the logo's image `pixels` square keeps on the device.
-pub fn logo_image_key(pixels: u32) -> u64 {
-    IMAGE_KEY_TAG | u64::from(pixels)
-}
-
-/// The logo from its vector data, filling the square `bounds`.
-pub(in crate::ui) fn draw_logo(context: &mut RenderContext<'_>, bounds: LogicalRect) -> Result<(), RenderError> {
-    // The logo keeps its own colours; an opaque ink keeps it opaque.
-    context.fill_glyph(&LOGO, bounds, BRACKETS_COLOUR)
+    context.stroke_glyph(glyph, bounds, ink, finish)
 }
 
 /// The hexagon the logo's brackets trace, for a logo filling the square
@@ -156,8 +180,10 @@ pub(super) fn logo_outline(bounds: LogicalRect) -> Shape {
     }
 }
 
-/// The logo in a caption, centred on `center`: the program's icon when the
-/// device holds it at this scale's hinted side, else the vector logo.
+/// The logo in a caption, centred on `center`: the row for the caption's box,
+/// made by the hinting rule the program's icon follows, so it draws within a
+/// rasteriser's difference of the icon's entry of that side. The rows from 60
+/// to 84 are the drawing's own: the icon holds none of them.
 pub(in crate::ui) fn draw_caption_logo(
     context: &mut RenderContext<'_>,
     center: LogicalPoint,
@@ -169,12 +195,7 @@ pub(in crate::ui) fn draw_caption_logo(
         right: center.x + half,
         bottom: center.y + half,
     };
-    if let Some(side) = caption_logo_pixels(context.dpi_scale())
-        && context.draw_image(logo_image_key(side), bounds, 1.0)?
-    {
-        return Ok(());
-    }
-    draw_logo(context, bounds)
+    draw_logo(context, bounds, 1.0)
 }
 
 // #########
@@ -183,10 +204,8 @@ pub(in crate::ui) fn draw_caption_logo(
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        BAR, BRACKETS, CANVAS, CENTRE_GAP, HINTED_SIDES, LOGO, caption_logo_pixels, logo_image_key, logo_outline,
-    };
-    use crate::render::{DpiScale, Glyph, GlyphStep, LogicalRect, Shape};
+    use super::{BAR, BRACKETS, CANVAS, CENTRE_GAP, LOGO, logo_outline};
+    use crate::render::{Glyph, GlyphStep, LogicalRect, Shape};
 
     /// Each figure's points, in order.
     fn figures(glyph: &Glyph) -> Vec<Vec<(f32, f32)>> {
@@ -275,30 +294,5 @@ mod tests {
                 assert!(points.iter().any(|point| near(*point, mirrored)), "({x}, {y}) has its mirror");
             }
         }
-    }
-
-    #[test]
-    fn a_caption_takes_the_hinted_side_nearest_its_box_at_each_scale() {
-        let side = |dpi: u32| caption_logo_pixels(DpiScale::from_dots_per_inch(dpi));
-        assert_eq!(side(96), Some(20), "100 percent");
-        assert_eq!(side(120), Some(24), "125 percent: 25 pixels");
-        assert_eq!(side(144), Some(30), "150 percent");
-        assert_eq!(side(168), Some(36), "175 percent: 35 pixels");
-        assert_eq!(side(192), Some(40), "200 percent");
-        assert_eq!(side(216), Some(48), "225 percent: 45 pixels");
-        assert_eq!(side(48), Some(16), "below the smallest");
-        assert_eq!(side(240), None, "250 percent: 50 pixels, past the largest, takes the vector logo");
-        assert_eq!(side(264), None, "275 percent");
-        assert_eq!(side(480), None, "far above the largest");
-        for dpi in [96, 120, 144, 168, 192, 216] {
-            assert!(side(dpi).is_some_and(|side| HINTED_SIDES.contains(&side)));
-        }
-        assert!(HINTED_SIDES.windows(2).all(|pair| pair[0] < pair[1]), "listed ascending, as the icon lists them");
-    }
-
-    #[test]
-    fn each_side_keeps_its_own_key() {
-        assert_ne!(logo_image_key(20), logo_image_key(24));
-        assert_eq!(logo_image_key(20), logo_image_key(20));
     }
 }

@@ -36,7 +36,7 @@ impl AppState {
             self.note_render_failure("settings resize failed", &error);
             return;
         }
-        instance.follow_own_icon(&self.render_device, &self.settings.palette);
+        instance.follow_own_icon(&self.render_device);
         self.draw_pane(pane);
     }
 

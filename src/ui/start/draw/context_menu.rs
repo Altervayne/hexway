@@ -17,7 +17,7 @@ use crate::render::{
     Error as RenderError, Fill, LogicalPoint, LogicalRect, RenderContext, Shadow, Shape,
     TextAlignment, TextStyle,
 };
-use crate::ui::glyphs::glyph_edit;
+use crate::ui::glyphs::{draw_listed_glyph, glyph_edit};
 use crate::ui::start::confirm::ConfirmPlace;
 use crate::ui::start::{Start, Target};
 
@@ -192,7 +192,7 @@ impl Start {
                     bottom: middle + 8.0,
                 };
                 let ink = if enabled { palette.text_secondary } else { palette.text_disabled };
-                context.stroke_glyph(glyph, glyph_box, ink, self.finish())?;
+                draw_listed_glyph(context, glyph, glyph_box, ink, self.finish())?;
             }
             // A row with a glyph of its own shows its check at the far end.
             if row.checked && row.glyph.is_some() {

@@ -12,6 +12,7 @@ use crate::render::{
     Color, Error as RenderError, Fill, LogicalRect, RenderContext, Shape, ShapeAxis, TextAlignment,
     TextStyle,
 };
+use crate::ui::glyphs::draw_listed_glyph;
 use crate::ui::glyphs::glyph_tokens::glyph_for_token;
 use crate::ui::start::Start;
 use crate::ui::start::icons::tile_icon;
@@ -94,7 +95,7 @@ impl Start {
                 right: bounds.right - inset,
                 bottom: bounds.bottom - inset,
             };
-            context.stroke_glyph(glyph, glyph_box, ink, self.finish())?;
+            draw_listed_glyph(context, glyph, glyph_box, ink, self.finish())?;
         }
         Ok(())
     }

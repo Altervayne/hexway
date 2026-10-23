@@ -18,7 +18,6 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 // -- Crate Imports --
-use crate::app::caption_logo::CaptionLogo;
 use crate::app::input_words::{start_key_event, start_pointer_event};
 use crate::app::own_window_icon::OwnWindowIcon;
 use crate::config::BarStyle;
@@ -82,7 +81,6 @@ struct InstallerHost<D: InstallerDriver> {
     window: InstallerWindow,
     handle: WindowHandle,
     dpi: u32,
-    logo: CaptionLogo,
     picker: FolderPicker,
     icon: OwnWindowIcon,
 }
@@ -128,12 +126,11 @@ pub(in crate::app) fn run_installer_window<D: InstallerDriver>(
         window,
         handle,
         dpi,
-        logo: CaptionLogo::default(),
         picker: FolderPicker::default(),
         icon: OwnWindowIcon::default(),
     };
     host.view.set_size(logical_size(physical, dpi));
-    host.icon.follow(handle, dpi, &host.render_device, &host.palette);
+    host.icon.follow(handle, dpi, &host.render_device);
     host.draw();
     host.window.window().show_activated();
     run_message_loop(&mut host)?;
@@ -147,7 +144,6 @@ pub(in crate::app) fn run_installer_window<D: InstallerDriver>(
 impl<D: InstallerDriver> InstallerHost<D> {
     /// Draw the window, then hand its caption's buttons to the hit test.
     fn draw(&mut self) {
-        self.logo.upload_for(self.dpi, &self.render_device);
         let (view, palette) = (&mut self.view, &self.palette);
         let drawn = self.surface.draw(&self.render_device, palette.surface_base, |context| view.draw(context, palette));
         if let Err(error) = drawn {
@@ -263,7 +259,7 @@ impl<D: InstallerDriver> WindowEventHandler for InstallerHost<D> {
         }
         self.dpi = dpi;
         self.view.set_size(logical_size(physical_size, dpi));
-        self.icon.follow(self.handle, dpi, &self.render_device, &self.palette);
+        self.icon.follow(self.handle, dpi, &self.render_device);
         self.draw();
     }
 

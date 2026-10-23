@@ -142,7 +142,7 @@ impl Bar {
         }
         containers::draw_containers(context, layout, &look)?;
         if self.status.logo.get().glows(self.spec.is_console(), self.start_picture.borrow().is_some()) {
-            self.draw_logo_glow(context, layout, palette)?;
+            self.draw_logo_glow(context, layout)?;
         }
         containers::draw_separators(context, layout, palette)?;
         if let Some(sliver) = layout.show_desktop.filter(|_| !self.spec.is_islands()) {
@@ -243,18 +243,13 @@ impl Bar {
     }
 
     /// The console logo's glow, behind the logo of each Start button.
-    pub(super) fn draw_logo_glow(
-        &self,
-        context: &mut RenderContext<'_>,
-        layout: &BarLayout,
-        palette: &Palette,
-    ) -> Result<(), RenderError> {
+    pub(super) fn draw_logo_glow(&self, context: &mut RenderContext<'_>, layout: &BarLayout) -> Result<(), RenderError> {
         let centers: Vec<_> = layout
             .elements
             .iter()
             .filter(|element| element.kind == ModuleKind::StartButton)
             .map(|element| logo_center(element.visual, element.compact, self.spec.is_islands()))
             .collect();
-        draw_start_logo_glow(context, &centers, palette)
+        draw_start_logo_glow(context, &centers)
     }
 }

@@ -133,7 +133,7 @@ pub use message_loop::{CloseSource, WindowEventHandler, request_exit, run_messag
 pub use metrics::{CpuLoadSampler, NetworkRate, NetworkThroughputSampler, sample_system_memory_load};
 pub use monitor::{Monitor, ScreenRectangle, active_monitor, enumerate_monitors};
 pub use motion_settings::{animations_enabled, caret_blink_half_period, double_click_time, message_duration};
-pub use own_icon::{OwnIcon, icon_sides, own_icon_pixels};
+pub use own_icon::{OwnIcon, icon_sides};
 pub use network::{
     Connectivity, LinkKind, NetworkList, NetworkReading, RadioAnswer, RadioKind, RadioReading, RadioState, Radios,
 };

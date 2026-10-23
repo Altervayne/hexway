@@ -3,8 +3,7 @@
 //! icon its file carries. A program built without one gets pixels the render
 //! device drew instead. Either way they become a small and a big `HICON`,
 //! handed to the window with a sent `WM_SETICON`. An icon must outlive the
-//! window that shows it, so the owner drops it after the window. The same
-//! resource gives the captions their logo as pixels.
+//! window that shows it, so the owner drops it after the window.
 
 // -- Windows Imports --
 use windows::Win32::Foundation::{HINSTANCE, LPARAM, WPARAM};
@@ -18,7 +17,6 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::{BOOL, PCWSTR};
 
 // -- Crate Imports --
-use super::foreign::icon_pixels;
 use super::image_pixels::ImagePixels;
 use super::window::WindowHandle;
 
@@ -101,18 +99,6 @@ impl Drop for OwnIcon {
             let _ = DestroyIcon(self.big);
         }
     }
-}
-
-/// The program's own icon `side` pixels square, as premultiplied BGRA, from
-/// the resource's image of that side; `None` when the program carries none.
-pub fn own_icon_pixels(side: u32) -> Option<ImagePixels> {
-    let icon = load_resource_icon(side)?;
-    let pixels = icon_pixels(icon, side);
-    // SAFETY: the icon loaded just above, its pixels copied out.
-    unsafe {
-        let _ = DestroyIcon(icon);
-    }
-    pixels
 }
 
 /// The program's first icon resource at `side` pixels square, an icon the

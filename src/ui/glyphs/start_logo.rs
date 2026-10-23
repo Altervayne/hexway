@@ -1,18 +1,18 @@
 //! The logo on the Start button, in its own colours, able to carry one state
-//! of the machine, by priority: with no internet the corridor bar breaks at
-//! the brackets' centre gap, on energy saver the brackets calm to the
+//! of the machine, by priority: with no internet the corridor bar breaks on
+//! the brackets' own centre gap, on energy saver the brackets calm to the
 //! secondary text colour, during Focus the bar drains, lit only for the time
-//! left, and in Quiet mode it goes quiet in the tertiary text colour. A new
-//! state swaps the drawing; nothing moves. The logo's box snaps to device
-//! pixels, so the cuts a state makes in the bar fall on whole pixels. It never
-//! rotates or mirrors, whatever edge the bar sits on.
+//! left, and in Quiet mode it goes quiet in the tertiary text colour. The
+//! logo is its box's hinted row, so every state is an ink or a clip on whole
+//! pixels, and the open wash and the console glow follow the row's hexagon.
+//! A new state swaps the drawing; nothing moves. It never rotates or mirrors,
+//! whatever edge the bar sits on.
 
 // -- Crate Imports --
-use super::logo::{BAR, BAR_COLOUR, BRACKETS, BRACKETS_COLOUR, CANVAS, CENTRE_GAP, logo_outline};
+use super::logo::{BAR_COLOUR, BRACKETS_COLOUR};
+use super::logo_rows::{LogoLayout, RowFit, logo_layout};
 use crate::render::theme::Palette;
-use crate::render::{
-    Color, DpiScale, Error as RenderError, Fill, LogicalPoint, LogicalRect, RenderContext, Shadow, Shape,
-};
+use crate::render::{Color, Error as RenderError, Fill, LogicalPoint, LogicalRect, RenderContext, Shadow, Shape};
 use crate::ui::status::NetworkShown;
 
 /// The logo's square box on the Start button.
@@ -21,6 +21,8 @@ const LOGO_SIDE: f32 = 24.0;
 const SLOT_WIDTH: f32 = 28.0;
 /// The steps a focus session's bar drains in.
 pub const FOCUS_STEPS: u8 = 28;
+/// The console glow's strength over the brackets' colour.
+const GLOW_ALPHA: f32 = 0.35;
 
 /// The state of the machine the logo carries.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -71,36 +73,16 @@ pub(in crate::ui) const fn logo_slot_width() -> f32 {
     SLOT_WIDTH
 }
 
-/// The logo's box for a logo centred on `center`, on whole device pixels.
-fn logo_box(center: LogicalPoint, scale: DpiScale) -> LogicalRect {
-    let side = scale.snap(LOGO_SIDE);
-    let left = scale.snap(center.x - side / 2.0);
-    let top = scale.snap(center.y - side / 2.0);
-    LogicalRect {
-        left,
-        top,
-        right: left + side,
-        bottom: top + side,
-    }
-}
-
-/// The hexagon the logo's brackets trace, for a logo centred on `center`:
-/// what the console glow follows.
-fn start_logo_outline(center: LogicalPoint, scale: DpiScale) -> Shape {
-    logo_outline(logo_box(center, scale))
-}
-
 /// The console glow behind the logos centred on `centers`, following the
-/// hexagon their brackets trace, in the brackets' own colour at the theme's
-/// glow strength: the bar's, and its crop in Settings, under its clips.
+/// hexagon their brackets trace, in the brackets' own colour whatever the
+/// accent: the bar's, and its crop in Settings, under its clips.
 pub(in crate::ui) fn draw_start_logo_glow(
     context: &mut RenderContext<'_>,
     centers: &[LogicalPoint],
-    palette: &Palette,
 ) -> Result<(), RenderError> {
     let scale = context.dpi_scale();
-    let outlines: Vec<Shape> = centers.iter().map(|center| start_logo_outline(*center, scale)).collect();
-    let color = BRACKETS_COLOUR.with_alpha(palette.accent_glow.alpha);
+    let outlines: Vec<Shape> = centers.iter().map(|center| logo_layout(*center, LOGO_SIDE, scale, RowFit::Nearest).outline).collect();
+    let color = BRACKETS_COLOUR.with_alpha(GLOW_ALPHA);
     for blur in [6.0, 3.0] {
         let offset = LogicalPoint { x: 0.0, y: 0.0 };
         context.draw_shadow_in_clips(&outlines, Shadow { offset, blur, color })?;
@@ -108,37 +90,24 @@ pub(in crate::ui) fn draw_start_logo_glow(
     Ok(())
 }
 
-/// The bar's pieces across `bounds`, the logo's box: whole, or, with no
-/// internet, two equal halves around a centred break in whole device pixels,
-/// never narrower than the brackets' centre gap, so it reads as a break and
-/// not a seam.
-fn bar_pieces(bounds: LogicalRect, state: LogoState, pixel: f32) -> Vec<(f32, f32)> {
-    if state != LogoState::Offline {
-        return vec![(bounds.left, bounds.right)];
+/// The bar's spans across the logo's box, each with its ink, for `state`:
+/// whole; broken on the brackets' centre gap with no internet; or during
+/// Focus lit from the left in whole device pixels, the rest unlit.
+fn bar_spans(layout: &LogoLayout, state: LogoState, pixel: f32, palette: &Palette) -> Vec<((f32, f32), Color)> {
+    let (left, right) = (layout.bounds.left, layout.bounds.right);
+    match state {
+        LogoState::Offline => vec![((left, layout.gap.0), BAR_COLOUR), ((layout.gap.1, right), BAR_COLOUR)],
+        LogoState::Focus { lit } => {
+            // Counted in whole pixels, a half rounding up, so the lit columns
+            // never hang on where the button sits.
+            let steps = u32::from(FOCUS_STEPS);
+            let lit_pixels = (layout.pixels * u32::from(lit) + steps / 2) / steps;
+            let lit_right = left + lit_pixels as f32 * pixel;
+            vec![((left, lit_right), BAR_COLOUR), ((lit_right, right), palette.stroke_subtle)]
+        }
+        LogoState::Quiet => vec![((left, right), palette.text_tertiary)],
+        LogoState::Rest | LogoState::Saver => vec![((left, right), BAR_COLOUR)],
     }
-    let pixels = (bounds.width() / pixel).round();
-    let exact = bounds.width() * (CENTRE_GAP.1 - CENTRE_GAP.0) / CANVAS / pixel;
-    let mut gap = (exact - 1e-3).ceil().max(1.0);
-    // The halves are equal only when what is left splits evenly.
-    if (pixels - gap) % 2.0 != 0.0 {
-        gap += 1.0;
-    }
-    let half = (pixels - gap) / 2.0 * pixel;
-    vec![(bounds.left, bounds.left + half), (bounds.right - half, bounds.right)]
-}
-
-/// The bar from `left` to `right` in `colour`, for a logo in `bounds`.
-fn draw_bar_span(
-    context: &mut RenderContext<'_>,
-    bounds: LogicalRect,
-    (left, right): (f32, f32),
-    colour: Color,
-) -> Result<(), RenderError> {
-    if right <= left {
-        return Ok(());
-    }
-    let span = LogicalRect { left, right, ..bounds };
-    context.with_clip(span, |context| context.fill_glyph(&BAR, bounds, colour))
 }
 
 /// Draw the logo centred on `center`, washed in the open accent when Start
@@ -150,29 +119,20 @@ pub(in crate::ui) fn draw_start_logo(
     palette: &Palette,
 ) -> Result<(), RenderError> {
     let scale = context.dpi_scale();
-    let bounds = logo_box(center, scale);
+    let layout = logo_layout(center, LOGO_SIDE, scale, RowFit::Nearest);
     if open {
-        context.fill_shape(&logo_outline(bounds), Fill::Solid(palette.accent_open))?;
+        context.fill_shape(&layout.outline, Fill::Solid(palette.accent_open))?;
     }
     let brackets = if state == LogoState::Saver { palette.text_secondary } else { BRACKETS_COLOUR };
-    context.fill_glyph(&BRACKETS, bounds, brackets)?;
-    match state {
-        LogoState::Focus { lit } => {
-            let pixel = scale.device_pixel();
-            let lit_width = bounds.width() * f32::from(lit) / f32::from(FOCUS_STEPS);
-            let lit_right = bounds.left + (lit_width / pixel).round() * pixel;
-            draw_bar_span(context, bounds, (bounds.left, lit_right), BAR_COLOUR)?;
-            draw_bar_span(context, bounds, (lit_right, bounds.right), palette.stroke_subtle)
+    context.fill_glyph(&layout.brackets, layout.bounds, brackets)?;
+    for ((left, right), colour) in bar_spans(&layout, state, scale.device_pixel(), palette) {
+        if right <= left {
+            continue;
         }
-        LogoState::Quiet => context.fill_glyph(&BAR, bounds, palette.text_tertiary),
-        LogoState::Offline => {
-            for piece in bar_pieces(bounds, state, scale.device_pixel()) {
-                draw_bar_span(context, bounds, piece, BAR_COLOUR)?;
-            }
-            Ok(())
-        }
-        LogoState::Rest | LogoState::Saver => context.fill_glyph(&BAR, bounds, BAR_COLOUR),
+        let span = LogicalRect { left, right, ..layout.bounds };
+        context.with_clip(span, |context| context.fill_glyph(&layout.bar, layout.bounds, colour))?;
     }
+    Ok(())
 }
 
 // #########
@@ -181,10 +141,41 @@ pub(in crate::ui) fn draw_start_logo(
 
 #[cfg(test)]
 mod tests {
-    use super::{FOCUS_STEPS, LOGO_SIDE, LogoState, bar_pieces, logo_box};
-    use crate::render::{DpiScale, LogicalPoint, LogicalRect};
-    use crate::ui::glyphs::logo::{CANVAS, CENTRE_GAP};
+    use super::{FOCUS_STEPS, GLOW_ALPHA, LOGO_SIDE, LogoState, bar_spans, draw_start_logo};
+    use crate::render::theme::Palette;
+    use crate::render::{Color, DpiScale, GlyphStep, LogicalPoint, RenderDevice, Shape};
+    use crate::ui::glyphs::logo::{BAR_COLOUR, BRACKETS_COLOUR};
+    use crate::ui::glyphs::logo_rows::{RowFit, logo_layout};
     use crate::ui::status::{LinkShown, NetworkShown};
+
+    /// The scales the bar is checked at, 100 to 250 percent.
+    const DPIS: [u32; 7] = [96, 120, 144, 168, 192, 216, 240];
+
+    fn whole(value: f32, pixel: f32) -> bool {
+        ((value / pixel) - (value / pixel).round()).abs() < 1e-3
+    }
+
+    /// The logo drawn alone in `state` at `dpi`, centred in a 48 DIP square:
+    /// each pixel's straight colour and alpha, by row and column from the
+    /// logo's own corner, and its side in pixels.
+    fn drawn_alone(device: &RenderDevice, dpi: u32, state: LogoState) -> (impl Fn(usize, usize) -> [u8; 4], usize) {
+        let scale = DpiScale::from_dots_per_inch(dpi);
+        let pixel = scale.device_pixel();
+        let center = LogicalPoint { x: 24.0, y: 24.0 };
+        let square = scale.logical_to_physical(48.0) as u32;
+        let palette = Palette::CORRIDOR;
+        let drawn = device
+            .draw_pixels(square, dpi, |context| draw_start_logo(context, center, (false, state), &palette))
+            .expect("drawn");
+        let bounds = logo_layout(center, LOGO_SIDE, scale, RowFit::Nearest).bounds;
+        let (left, top) = ((bounds.left / pixel).round() as usize, (bounds.top / pixel).round() as usize);
+        let bytes = drawn.bytes().to_vec();
+        let at = move |column: usize, row: usize| {
+            let index = ((top + row) * square as usize + left + column) * 4;
+            [bytes[index + 2], bytes[index + 1], bytes[index], bytes[index + 3]]
+        };
+        (at, (bounds.width() / pixel).round() as usize)
+    }
 
     #[test]
     fn the_logo_carries_no_internet_first_then_energy_saver_and_nothing_when_off() {
@@ -217,40 +208,131 @@ mod tests {
     }
 
     #[test]
-    fn the_box_lands_on_whole_pixels_at_every_scale() {
+    fn the_box_is_the_row_for_its_pixels_on_whole_pixels_at_every_scale() {
         let center = LogicalPoint { x: 31.3, y: 23.7 };
-        for dpi in [96, 120, 144, 168, 192] {
+        for (dpi, side) in DPIS.into_iter().zip([24, 30, 36, 42, 48, 48, 60]) {
             let scale = DpiScale::from_dots_per_inch(dpi);
-            let bounds = logo_box(center, scale);
+            let pixel = scale.device_pixel();
+            let bounds = logo_layout(center, LOGO_SIDE, scale, RowFit::Nearest).bounds;
+            assert!(((bounds.width() / pixel) - side as f32).abs() < 1e-3, "{} at {dpi}", bounds.width());
             for edge in [bounds.left, bounds.top, bounds.right, bounds.bottom] {
-                let pixels = edge / scale.device_pixel();
-                assert!((pixels - pixels.round()).abs() < 1e-3, "{edge} at {dpi}");
+                assert!(whole(edge, pixel), "{edge} at {dpi}");
             }
-            assert!((bounds.width() - LOGO_SIDE).abs() <= scale.device_pixel(), "{} at {dpi}", bounds.width());
-            assert!((bounds.left + bounds.width() / 2.0 - center.x).abs() <= scale.device_pixel(), "centred at {dpi}");
+            assert!((bounds.left + bounds.width() / 2.0 - center.x).abs() <= pixel / 2.0 + 1e-4, "centred at {dpi}");
         }
     }
 
     #[test]
-    fn the_break_spans_the_centre_gap_with_equal_whole_pixel_halves_at_every_scale() {
-        let bounds = |side: f32| LogicalRect { left: 10.0, top: 0.0, right: 10.0 + side, bottom: side };
-        assert_eq!(bar_pieces(bounds(24.0), LogoState::Rest, 1.0), [(10.0, 34.0)]);
-        assert_eq!(bar_pieces(bounds(24.0), LogoState::Saver, 0.5), [(10.0, 34.0)]);
-        for pixel in [1.0_f32, 0.8, 1.0 / 1.5, 1.0 / 1.75, 0.5] {
-            let side = (LOGO_SIDE / pixel).round() * pixel;
-            let pieces = bar_pieces(bounds(side), LogoState::Offline, pixel);
-            let [(first_left, first_right), (second_left, second_right)] = pieces[..] else {
-                panic!("two halves at {pixel}");
+    fn the_break_is_the_brackets_own_centre_gap_at_every_scale() {
+        let palette = Palette::CORRIDOR;
+        let center = LogicalPoint { x: 40.0, y: 30.0 };
+        // Up to 250 percent the rows, at 400 the vector logo.
+        for dpi in DPIS.into_iter().chain([384]) {
+            let scale = DpiScale::from_dots_per_inch(dpi);
+            let layout = logo_layout(center, LOGO_SIDE, scale, RowFit::Nearest);
+            let (left, right) = (layout.bounds.left, layout.bounds.right);
+            let whole_bar = bar_spans(&layout, LogoState::Rest, scale.device_pixel(), &palette);
+            assert_eq!(whole_bar, [((left, right), BAR_COLOUR)]);
+            let spans = bar_spans(&layout, LogoState::Offline, scale.device_pixel(), &palette);
+            let [((first_left, first_right), _), ((second_left, second_right), _)] = spans[..] else {
+                panic!("two pieces at {dpi}");
             };
-            let (first, second) = (first_right - first_left, second_right - second_left);
-            assert!((first - second).abs() < 1e-4, "equal halves at {pixel}");
-            assert!(((first / pixel) - (first / pixel).round()).abs() < 1e-3, "whole pixels at {pixel}");
-            let gap = second_left - first_right;
-            let centre_gap = side * (CENTRE_GAP.1 - CENTRE_GAP.0) / CANVAS;
-            let spans_the_gap = gap >= centre_gap - 1e-3 && gap < centre_gap + 2.0 * pixel;
-            assert!(spans_the_gap, "{gap} against {centre_gap} at {pixel}");
-            assert!((first_left - 10.0 + second_right - 10.0 - side).abs() < 1e-4, "centred at {pixel}");
+            assert_eq!((first_left, second_right), (left, right), "the bar runs on to its ends at {dpi}");
+            // The brackets' innermost corners, either side of the middle.
+            let unit = layout.bounds.width() / layout.brackets.canvas;
+            let middle = layout.brackets.canvas / 2.0;
+            let across: Vec<f32> = layout
+                .brackets
+                .steps
+                .iter()
+                .filter_map(|step| match *step {
+                    GlyphStep::Move(x, _) | GlyphStep::Line(x, _) => Some(x),
+                    _ => None,
+                })
+                .collect();
+            let inner_left = across.iter().copied().filter(|x| *x < middle).fold(0.0, f32::max);
+            let inner_right = across.iter().copied().filter(|x| *x > middle).fold(f32::MAX, f32::min);
+            assert!((first_right - (left + inner_left * unit)).abs() < 1e-3, "the left piece ends with the brackets at {dpi}");
+            assert!((second_left - (left + inner_right * unit)).abs() < 1e-3, "the right one starts with them at {dpi}");
+            if dpi <= 240 {
+                let pixel = scale.device_pixel();
+                assert!(whole(first_right, pixel) && whole(second_left, pixel), "on whole pixels at {dpi}");
+                assert!(second_left - first_right >= 2.0 * pixel - 1e-3, "two pixels or more at {dpi}");
+            }
         }
+    }
+
+    #[test]
+    fn focus_lights_whole_pixel_columns_from_the_left() {
+        let palette = Palette::CORRIDOR;
+        let scale = DpiScale::from_dots_per_inch(96);
+        let layout = logo_layout(LogicalPoint { x: 20.0, y: 20.0 }, LOGO_SIDE, scale, RowFit::Nearest);
+        let left = layout.bounds.left;
+        let spans = bar_spans(&layout, LogoState::Focus { lit: 17 }, 1.0, &palette);
+        assert_eq!(spans, [((left, left + 15.0), BAR_COLOUR), ((left + 15.0, left + 24.0), palette.stroke_subtle)]);
+        for dpi in DPIS {
+            let scale = DpiScale::from_dots_per_inch(dpi);
+            let pixel = scale.device_pixel();
+            for lit in 0..=FOCUS_STEPS {
+                // The row's pixels times the share lit, a half rounding up.
+                let side = logo_layout(LogicalPoint { x: 20.0, y: 20.0 }, LOGO_SIDE, scale, RowFit::Nearest).pixels;
+                let wanted = (f64::from(side) * f64::from(lit) / f64::from(FOCUS_STEPS) + 0.5).floor() as u32;
+                // The same count wherever the button sits along the bar.
+                for x in [20.0, 20.3, 31.7, 100.1, 577.9, 1903.45] {
+                    let layout = logo_layout(LogicalPoint { x, y: 20.0 }, LOGO_SIDE, scale, RowFit::Nearest);
+                    let spans = bar_spans(&layout, LogoState::Focus { lit }, pixel, &palette);
+                    let lit_right = spans[0].0.1;
+                    assert!(whole(lit_right, pixel), "{lit} at {dpi}, x {x}");
+                    let columns = ((lit_right - layout.bounds.left) / pixel).round() as u32;
+                    assert_eq!(columns, wanted, "{lit} of {} at {dpi}, x {x}", layout.pixels);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn drawn_offline_the_break_is_the_brackets_gap_column_for_column() {
+        let device = RenderDevice::new().expect("a render device");
+        for dpi in [96, 120, 144, 168] {
+            let scale = DpiScale::from_dots_per_inch(dpi);
+            let pixel = scale.device_pixel();
+            let layout = logo_layout(LogicalPoint { x: 24.0, y: 24.0 }, LOGO_SIDE, scale, RowFit::Nearest);
+            let Shape::Hexagon { bounds: hexagon, point_depth, .. } = layout.outline else {
+                panic!("a hexagon");
+            };
+            let margin = ((hexagon.top - layout.bounds.top) / pixel).round() as usize;
+            let corner = (point_depth / pixel).round() as usize;
+            let (at, side) = drawn_alone(&device, dpi, LogoState::Offline);
+            let gap: Vec<usize> = (corner + 1..side - corner).filter(|column| at(*column, margin)[3] == 0).collect();
+            let broken: Vec<usize> = (0..side).filter(|column| at(*column, side / 2)[3] == 0).collect();
+            assert!(gap.len() >= 2, "a real gap at {dpi}: {gap:?}");
+            assert_eq!(broken, gap, "at {dpi}");
+        }
+    }
+
+    #[test]
+    fn drawn_at_rest_every_opaque_pixel_is_one_of_the_two_oranges() {
+        let device = RenderDevice::new().expect("a render device");
+        let rgb = |colour: Color| [colour.red, colour.green, colour.blue].map(|channel| (channel * 255.0).round() as u8);
+        let inks = [rgb(BRACKETS_COLOUR), rgb(BAR_COLOUR)];
+        for (dpi, wanted) in [(96, 24), (120, 30), (144, 36), (168, 42)] {
+            let (at, side) = drawn_alone(&device, dpi, LogoState::Rest);
+            assert_eq!(side, wanted, "the row at {dpi}");
+            let opaque: Vec<[u8; 4]> = (0..side)
+                .flat_map(|row| (0..side).map(move |column| (column, row)))
+                .map(|(column, row)| at(column, row))
+                .filter(|pixel| pixel[3] == 255)
+                .collect();
+            assert!(opaque.len() > side * side / 8, "the logo is drawn at {dpi}");
+            for pixel in opaque {
+                assert!(inks.contains(&[pixel[0], pixel[1], pixel[2]]), "{pixel:?} at {dpi}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_console_glow_is_the_brackets_orange_at_the_glow_strength() {
+        assert_eq!(BRACKETS_COLOUR.with_alpha(GLOW_ALPHA), Color::from_rgb8(0xDD, 0x6B, 0x0D).with_alpha(0.35));
     }
 
     #[test]

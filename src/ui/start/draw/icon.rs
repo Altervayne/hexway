@@ -7,7 +7,7 @@ use crate::render::{
     Color, Error as RenderError, Fill, LogicalRect, RenderContext, Shape, ShapeAxis, TextAlignment,
     TextStyle,
 };
-use crate::ui::glyphs::waits_for;
+use crate::ui::glyphs::{draw_listed_glyph, draw_logo, logo_stands_alone, waits_for};
 use crate::ui::start::icons::{IconOf, icon_key};
 use crate::ui::start::start_copy::{ALL_APPS, EDIT, EMPTY_PAGE, EMPTY_PAGE_HINT};
 use crate::ui::start::tiles::TileGlyph;
@@ -17,7 +17,9 @@ impl Start {
     /// The icon box: the icon itself, one pixel to one pixel, once the device
     /// holds it; its plate alone while it is on its way, which the window's
     /// spinner turns above; an app's initial or a glyph on a plate when it
-    /// has none, or none will come.
+    /// has none, or none will come. In a box under 16 DIP, such as a small
+    /// folder's slots or an item merging, the logo stands alone at 16 DIP,
+    /// its brackets its own outline, since a plate would be smaller than it.
     pub(super) fn draw_icon(
         &self,
         context: &mut RenderContext<'_>,
@@ -36,6 +38,12 @@ impl Start {
                 return Ok(());
             }
             waiting = waits_for(context, key, bounds);
+        }
+        if let TileGlyph::Glyph(glyph) = glyph
+            && !waiting
+            && logo_stands_alone(glyph, side)
+        {
+            return draw_logo(context, bounds, alpha);
         }
         let plate = self.icon_plate(bounds);
         let dim = |color: Color| color.with_alpha(color.alpha * alpha);
@@ -71,7 +79,7 @@ impl Start {
                     right: bounds.right - inset,
                     bottom: bounds.bottom - inset,
                 };
-                context.stroke_glyph(glyph, glyph_box, dim(palette.text_secondary), self.finish())
+                draw_listed_glyph(context, glyph, glyph_box, dim(palette.text_secondary), self.finish())
             }
         }
     }
@@ -164,5 +172,81 @@ impl Start {
             (button(center_x - 84.0, 80.0), Target::EmptyAllApps),
             (button(center_x + 4.0, 80.0), Target::EmptyEdit),
         ]
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use crate::locale::Catalog;
+    use crate::render::theme::Palette;
+    use crate::render::{Error as RenderError, Fill, Glyph, LogicalRect, RenderContext, RenderDevice};
+    use crate::ui::glyphs::{LOGO, draw_listed_glyph, draw_logo, glyph_set};
+    use crate::ui::start::Start;
+    use crate::ui::start::group_layout::group_layout;
+    use crate::ui::start::tiles::{TileGlyph, merging_icon_side};
+
+    /// The pixels `paint` draws at `dpi` into a 48 DIP square, the box `side`
+    /// DIP square at 8, 8.
+    fn drawn(
+        device: &RenderDevice,
+        dpi: u32,
+        side: f32,
+        paint: impl FnOnce(&mut RenderContext<'_>, LogicalRect) -> Result<(), RenderError>,
+    ) -> Vec<u8> {
+        let bounds = LogicalRect { left: 8.0, top: 8.0, right: 8.0 + side, bottom: 8.0 + side };
+        device.draw_pixels(48 * dpi / 96, dpi, |context| paint(context, bounds)).expect("drawn").bytes().to_vec()
+    }
+
+    /// `bounds` grown about its centre to `side`.
+    fn grown(bounds: LogicalRect, side: f32) -> LogicalRect {
+        let (x, y) = ((bounds.left + bounds.right) / 2.0, (bounds.top + bounds.bottom) / 2.0);
+        LogicalRect { left: x - side / 2.0, top: y - side / 2.0, right: x + side / 2.0, bottom: y + side / 2.0 }
+    }
+
+    #[test]
+    fn in_a_small_folder_slot_and_merging_the_logo_stands_alone_at_16_and_other_icons_keep_their_plates() {
+        let device = RenderDevice::new().expect("a render device");
+        let start = Start::new(Catalog::english());
+        let palette = Palette::CORRIDOR;
+        let slot = group_layout(1, 1).slots[0].side;
+        let merging = merging_icon_side((1, 1));
+        assert_eq!((slot, merging), (14.0, 12.0), "the boxes under 16 DIP");
+        let other = &glyph_set::SEARCH;
+        for dpi in [96, 120, 144, 168] {
+            for side in [slot, merging] {
+                let icon = |glyph: &'static Glyph| {
+                    drawn(&device, dpi, side, |context, bounds| {
+                        start.draw_icon(context, &palette, TileGlyph::Glyph(glyph), bounds, 1.0, None)
+                    })
+                };
+                let alone = drawn(&device, dpi, side, |context, bounds| draw_logo(context, grown(bounds, 16.0), 1.0));
+                assert!(icon(&LOGO) == alone, "the logo alone at 16, {side} DIP at {dpi}");
+                let on_plate = drawn(&device, dpi, side, |context, bounds| {
+                    context.fill_shape(&start.icon_plate(bounds), Fill::Solid(palette.surface_control))?;
+                    let inset = (side * 0.2).round();
+                    let glyph_box = LogicalRect {
+                        left: bounds.left + inset,
+                        top: bounds.top + inset,
+                        right: bounds.right - inset,
+                        bottom: bounds.bottom - inset,
+                    };
+                    draw_listed_glyph(context, other, glyph_box, palette.text_secondary, start.finish())
+                });
+                assert!(icon(other) == on_plate, "another glyph keeps its plate, {side} DIP at {dpi}");
+            }
+            // At 24 DIP the logo keeps its plate, the logo 16 DIP on it.
+            let with_plate = drawn(&device, dpi, 24.0, |context, bounds| {
+                context.fill_shape(&start.icon_plate(bounds), Fill::Solid(palette.surface_control))?;
+                draw_logo(context, grown(bounds, 16.0), 1.0)
+            });
+            let logo = drawn(&device, dpi, 24.0, |context, bounds| {
+                start.draw_icon(context, &palette, TileGlyph::Glyph(&LOGO), bounds, 1.0, None)
+            });
+            assert!(logo == with_plate, "a Small tile's face keeps its plate at {dpi}");
+        }
     }
 }

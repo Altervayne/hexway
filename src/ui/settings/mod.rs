@@ -25,6 +25,7 @@ mod focus;
 mod frame_draw;
 mod get_started;
 mod geometry;
+mod head_layout;
 mod header_draw;
 mod history;
 mod inline_confirm;

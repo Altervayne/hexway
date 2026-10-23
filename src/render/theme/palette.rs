@@ -48,7 +48,6 @@ pub struct Palette {
     pub accent_wash_strong: Color,
     /// The wash behind the Start button's logo while Start is open.
     pub accent_open: Color,
-    pub accent_glow: Color,
     /// The alert colour every accent must stay clear of.
     pub status_critical: Color,
     /// A paused job's call: a calm blue, or a lavender beside a blue accent.
@@ -77,11 +76,10 @@ const CORRIDOR_ORANGE: Color = Color::from_rgb8(0xF2, 0x8C, 0x28);
 const WHITE: Color = Color::from_rgb8(0xFF, 0xFF, 0xFF);
 const BLACK: Color = Color::from_rgb8(0x00, 0x00, 0x00);
 
-// The accent washes and glow, as alphas over the accent.
+// The accent washes, as alphas over the accent.
 pub(super) const ACCENT_WASH_ALPHA: f32 = 0.14;
 pub(super) const ACCENT_OPEN_ALPHA: f32 = 0.18;
 pub(super) const ACCENT_WASH_STRONG_ALPHA: f32 = 0.25;
-pub(super) const ACCENT_GLOW_ALPHA: f32 = 0.35;
 pub(super) const TEXT_SELECTION_ALPHA: f32 = 0.35;
 
 /// The hover veil's strength over the base surface and over a plate.
@@ -113,7 +111,6 @@ impl Palette {
         accent_wash: CORRIDOR_ORANGE.with_alpha(ACCENT_WASH_ALPHA),
         accent_wash_strong: CORRIDOR_ORANGE.with_alpha(ACCENT_WASH_STRONG_ALPHA),
         accent_open: CORRIDOR_ORANGE.with_alpha(ACCENT_OPEN_ALPHA),
-        accent_glow: CORRIDOR_ORANGE.with_alpha(ACCENT_GLOW_ALPHA),
         status_critical: Color::from_rgb8(0xE0, 0x53, 0x3B),
         status_paused: Color::from_rgb8(0x50, 0x83, 0xBD),
         active_line: TEXT_PRIMARY,

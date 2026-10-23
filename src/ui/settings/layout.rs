@@ -1,16 +1,16 @@
-//! The content of a page, laid out: the save-refusal band, each group's
-//! header and card, the one line a waiting group opens with, each row in it,
-//! and the one sheet open, under its row or atop its group's card; the page's
-//! name is the pinned header's. On the Screens page, a band over the selected
-//! screen's rows names the screen they set up, and their cards carry its
-//! rule. A search replaces the page with its results, by page. Positions are
-//! in window DIPs across, and down from the top of the content, before it
-//! scrolls. Measuring is injected, so the layout is tested without a
-//! device.
+//! The content of a page, laid out: the save-refusal band, About's head, each
+//! group's header and card, the one line a waiting group opens with, each row
+//! in it, and the one sheet open, under its row or atop its group's card; the
+//! page's name is the pinned header's. On the Screens page, a band over the
+//! selected screen's rows names the screen they set up, and their cards carry
+//! its rule. A search replaces the page with its results, by page. Positions
+//! are in window DIPs across, and down from the top of the content, before it
+//! scrolls. Measuring is injected, so the layout is tested without a device.
 
 // -- Crate Imports --
 use super::content::RowText;
 use super::geometry::PAGE_PADDING;
+use super::head_layout::lay_out_head;
 use super::model::SettingsModel;
 use super::pages::Page;
 use super::results_layout::lay_out_results;
@@ -89,6 +89,8 @@ pub(in crate::ui) enum Block {
     },
     /// The recessed well an open step's fields sit in, in the editor window.
     Well { bounds: LogicalRect },
+    /// About's head: the logo, then the version.
+    Head { bounds: LogicalRect, version: String },
     Row(RowLayout),
     /// A search result: the row it leads to.
     Result {
@@ -165,6 +167,10 @@ pub(in crate::ui) fn lay_out(input: &LayoutInput<'_>) -> ContentLayout {
     }
     y = match input.search {
         Some((query, hits)) => lay_out_results(&mut layout, input, query, hits, y),
+        None if input.page == Page::About => {
+            let below = lay_out_head(&mut layout, input, y);
+            lay_out_page(&mut layout, input, below)
+        }
         None => lay_out_page(&mut layout, input, y),
     };
     layout.height = y + PAGE_PADDING;

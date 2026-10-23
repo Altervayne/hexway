@@ -20,7 +20,7 @@ use crate::render::{
     TextStyle,
 };
 use crate::ui::controls::{FieldLook, draw_focus_ring, draw_text_field};
-use crate::ui::glyphs::glyph_set;
+use crate::ui::glyphs::{draw_listed_glyph, glyph_set};
 
 impl SettingsView {
     /// Draw the rail in `bounds`.
@@ -204,7 +204,7 @@ impl SettingsView {
                 right: plate.left + 36.0,
                 bottom: center + 10.0,
             };
-            context.stroke_glyph(item.page.glyph(), glyph_box, ink, self.finish())?;
+            draw_listed_glyph(context, item.page.glyph(), glyph_box, ink, self.finish())?;
         }
         let label = LogicalRect {
             left: plate.left + 48.0,

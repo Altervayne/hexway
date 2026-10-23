@@ -133,7 +133,7 @@ fn draw_crop(
     };
     // The glow behind the logo, as the console bar draws it.
     if LogoState::Rest.glows(spec.is_console(), picture.is_some()) {
-        draw_start_logo_glow(context, &[center], palette)?;
+        draw_start_logo_glow(context, &[center])?;
     }
     let pictured = match picture {
         Some(picture) => draw_start_picture(context, (spec, palette), picture, (element, true, false), center)?,

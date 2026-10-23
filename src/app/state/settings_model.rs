@@ -203,7 +203,6 @@ impl AppState {
             instance.view.set_catalog(catalog);
             instance.view.set_model(model);
             instance.view.set_style(style);
-            instance.follow_own_icon(&self.render_device, &self.settings.palette);
             instance.handle.invalidate_all();
         }
         self.retitle_record_window();

@@ -10,7 +10,7 @@ use crate::config::BarStyle;
 use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, LogicalRect, RenderContext, TextAlignment, TextStyle};
 use crate::ui::copy::fit_value;
-use crate::ui::glyphs::glyph_set;
+use crate::ui::glyphs::{draw_listed_glyph, glyph_set};
 use crate::ui::start::geometry::{CHIP_HEIGHT, CHIP_TOP, SIDE_INSET, StartGeometry};
 use crate::ui::start::{Start, Target};
 
@@ -97,7 +97,7 @@ impl Start {
                 true => (palette.text_disabled, palette.text_disabled),
                 false => (palette.text_secondary, palette.text_primary),
             };
-            context.stroke_glyph(chip.glyph, glyph_box, glyph_ink, self.finish())?;
+            draw_listed_glyph(context, chip.glyph, glyph_box, glyph_ink, self.finish())?;
             let text_bounds = LogicalRect {
                 left: left + 30.0,
                 right: bounds.right - extra,

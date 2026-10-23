@@ -22,7 +22,7 @@ use crate::render::{
 };
 use crate::ui::controls::{BUTTON_HEIGHT, ButtonKind, button_width, draw_corner_ticks};
 use crate::ui::copy::Phrase;
-use crate::ui::glyphs::glyph_edit;
+use crate::ui::glyphs::{draw_listed_glyph, glyph_edit};
 
 /// How far a press moves before its row lifts.
 pub(in crate::ui) const LIFT_DISTANCE: f32 = 8.0;
@@ -199,7 +199,7 @@ impl SettingsView {
             right: row.left + 52.0,
             bottom: center + 10.0,
         };
-        context.stroke_glyph(chip_glyph(&choice), glyph, ink, self.finish())?;
+        draw_listed_glyph(context, chip_glyph(&choice), glyph, ink, self.finish())?;
         let label = if readable {
             choice.label.clone()
         } else {

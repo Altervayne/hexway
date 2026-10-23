@@ -17,7 +17,7 @@ use crate::render::theme::Palette;
 use crate::render::{
     Error as RenderError, Fill, Glyph, LogicalRect, RenderContext, TextAlignment, TextStyle,
 };
-use crate::ui::glyphs::{glyph_edit, glyph_set};
+use crate::ui::glyphs::{draw_listed_glyph, glyph_edit, glyph_set};
 use crate::ui::start::{BandItem, PathKind, action_glyph};
 
 /// The menu's rows that pick an app, file or folder, before the chips.
@@ -124,7 +124,7 @@ impl SettingsView {
             right: row.left + 28.0,
             bottom: center + 8.0,
         };
-        context.stroke_glyph(glyph, glyph_box, palette.text_secondary, self.finish())?;
+        draw_listed_glyph(context, glyph, glyph_box, palette.text_secondary, self.finish())?;
         let label_box = LogicalRect {
             left: row.left + 36.0,
             ..row

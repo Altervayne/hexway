@@ -6,6 +6,7 @@
 
 // Submodules.
 mod group_draw;
+mod head_draw;
 mod scope_draw;
 
 // -- Crate Imports --
@@ -196,6 +197,9 @@ impl SettingsView {
                 self.draw_card(context, palette, shifted(*bounds, by), *scope)?;
             }
             Block::Well { bounds } if on_screen(*bounds) => self.draw_well(context, palette, shifted(*bounds, by))?,
+            Block::Head { bounds, version } if on_screen(*bounds) => {
+                self.draw_head(context, palette, shifted(*bounds, by), version)?;
+            }
             Block::Row(row) if on_screen(row.bounds) => self.draw_row(context, palette, row, by)?,
             Block::Result { bounds, index, hit } if on_screen(*bounds) => {
                 let bounds = shifted(*bounds, by);

@@ -1,44 +1,26 @@
-//! The logo on a plate that stands for one of Hexway's own windows: in the
-//! window list, and as that window's icon in Alt+Tab and Explorer's taskbar when
-//! the program carries no icon of its own.
+//! The logo that stands for one of Hexway's own windows, on no plate, as
+//! Alt+Tab and the shortcuts show the program's icon: in the window list at
+//! the app icons' size, and as that window's icon when the program carries
+//! none.
 
 // -- Crate Imports --
-use crate::render::theme::Palette;
-use crate::render::{Error as RenderError, Fill, LogicalRect, RenderContext, Shape};
+use super::logo::draw_logo_fitted;
+use super::logo_rows::RowFit;
+use crate::render::{Error as RenderError, LogicalRect, RenderContext};
 use crate::ui::glyphs::draw_logo;
 
-/// The logo on a plate filling `bounds`, the plate at `opacity`.
+/// The logo filling the icon box `bounds` at `opacity`, as an app's icon is.
 pub(in crate::ui) fn draw_own_logo(
     context: &mut RenderContext<'_>,
     bounds: LogicalRect,
     opacity: f32,
-    palette: &Palette,
 ) -> Result<(), RenderError> {
-    let plate = Shape::RoundedRect {
-        bounds,
-        radius: (bounds.width() * 0.2).round(),
-    };
-    let plate_color = palette
-        .plate_hover
-        .with_alpha(palette.plate_hover.alpha * opacity);
-    context.fill_shape(&plate, Fill::Solid(plate_color))?;
-    let inset = (bounds.width() * 0.1).round();
-    let logo = LogicalRect {
-        left: bounds.left + inset,
-        top: bounds.top + inset,
-        right: bounds.right - inset,
-        bottom: bounds.bottom - inset,
-    };
-    draw_logo(context, logo)
+    draw_logo(context, bounds, opacity)
 }
 
-/// The own window icon when the program carries none, filling the whole
-/// drawing. Its plate is opaque, so the icon reads on a light taskbar as well
-/// as a dark one.
-pub fn paint_own_icon(
-    context: &mut RenderContext<'_>,
-    palette: &Palette,
-) -> Result<(), RenderError> {
+/// The own window icon when the program carries none: the largest row within
+/// the whole drawing, on no plate, since a bitmap cuts whatever overhangs it.
+pub fn paint_own_icon(context: &mut RenderContext<'_>) -> Result<(), RenderError> {
     let size = context.bar_size();
     let bounds = LogicalRect {
         left: 0.0,
@@ -46,10 +28,5 @@ pub fn paint_own_icon(
         right: size.width,
         bottom: size.height,
     };
-    let plate = Shape::RoundedRect {
-        bounds,
-        radius: (bounds.width() * 0.2).round(),
-    };
-    context.fill_shape(&plate, Fill::Solid(palette.surface_base))?;
-    draw_own_logo(context, bounds, 1.0, palette)
+    draw_logo_fitted(context, bounds, 1.0, RowFit::Within)
 }
