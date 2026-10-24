@@ -3,15 +3,14 @@
 //! first icon row), never from one resolved earlier, so no edit can drop an
 //! item another just added. Every write takes the retired `band` out in the
 //! same step. A quick command or routine is put at the end, or taken off
-//! wherever it shows, an icon row it empties going with it. Settings lists
-//! the panel's first icon row: its edits replace that row's entries, making
-//! the row at the top when there is none. An app, file or folder put there
-//! is a quick command that opens the path, made behind the scenes, in one
+//! wherever it shows, an icon row it empties going with it. An app, file or
+//! folder put on the panel, from Start or from Settings, is a quick command
+//! that opens the path, made behind the scenes and put at the end in one
 //! step; it asks before its first run like any other.
 
 // -- Crate Imports --
 use super::record_id::{IdDrawer, IdSource};
-use crate::config::look::{BandEntry, ICON_ROW_CAP, SIDE_ITEMS_CAP, SideItem};
+use crate::config::look::{BandEntry, SIDE_ITEMS_CAP, SideItem};
 use crate::config::settings::{Edit, SettingsStore, StoreOperation};
 
 /// One change to the side panel from a result's menu.
@@ -26,13 +25,20 @@ pub enum SideEntryChange {
 /// Why a change to the side panel is not made.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SideRefusal {
-    /// It changes nothing: the action is there already, nothing holds it,
-    /// or the path is blank.
+    /// It changes nothing: nothing holds it, it is already where it would
+    /// go, or the path is blank.
     Unchanged,
     /// The panel holds as many items as an edit makes.
     PanelFull,
     /// The icon row holds as many icons as an edit makes.
     RowFull,
+    /// The entry is on the panel already, as an action or an icon: an entry
+    /// shows once.
+    Held,
+    /// A `config.ini` launcher, which no item runs.
+    Launcher,
+    /// A Hexway action that ends the session, which stays in its menu.
+    EndsSession,
 }
 
 /// The side panel as `store` holds it, or the default list.
@@ -83,8 +89,8 @@ pub fn side_entry_change(
     let mut items = written_side_items(store);
     let entry = match change {
         SideEntryChange::Add(entry) => {
-            if items.iter().any(|item| *item == SideItem::Action(entry.clone())) {
-                return Err(SideRefusal::Unchanged);
+            if items.iter().any(|item| item.entries().contains(&entry)) {
+                return Err(SideRefusal::Held);
             }
             if items.len() >= SIDE_ITEMS_CAP {
                 return Err(SideRefusal::PanelFull);
@@ -100,39 +106,9 @@ pub fn side_entry_change(
     Ok((Edit::SideItems(items).operations(), entry))
 }
 
-/// The entries of the panel's first icon row; none when it has none.
-pub fn first_icon_row(items: &[SideItem]) -> Vec<BandEntry> {
-    items
-        .iter()
-        .find_map(|item| match item {
-            SideItem::Icons(entries) => Some(entries.clone()),
-            _ => None,
-        })
-        .unwrap_or_default()
-}
-
-/// `items` with the first icon row holding `entries`: a row made at the top
-/// when there is none, and gone when `entries` is empty. `None` for a row
-/// longer than an edit makes one.
-pub fn with_first_icon_row(items: &[SideItem], entries: Vec<BandEntry>) -> Option<Vec<SideItem>> {
-    if entries.len() > ICON_ROW_CAP && entries.len() > first_icon_row(items).len() {
-        return None;
-    }
-    let mut written = items.to_vec();
-    match written.iter().position(|item| matches!(item, SideItem::Icons(_))) {
-        Some(row) if entries.is_empty() => {
-            written.remove(row);
-        }
-        Some(row) => written[row] = SideItem::Icons(entries),
-        None if entries.is_empty() => {}
-        None => written.insert(0, SideItem::Icons(entries)),
-    }
-    Some(written)
-}
-
-/// The operations that add a command opening `path` and put it at the end
-/// of the panel's first icon row, with the command's name; refused for a
-/// blank path or a full row.
+/// The operations that add a command opening `path` and put it as an
+/// action at the end of the panel, with the command's name; refused for a
+/// blank path or a full panel.
 pub fn add_path_to_side(
     store: &SettingsStore,
     path: &str,
@@ -143,18 +119,12 @@ pub fn add_path_to_side(
     if path.is_empty() {
         return Err(SideRefusal::Unchanged);
     }
-    let items = written_side_items(store);
-    let mut row = first_icon_row(&items);
-    if row.len() >= ICON_ROW_CAP {
-        return Err(SideRefusal::RowFull);
-    }
-    let makes_row = !items.iter().any(|item| matches!(item, SideItem::Icons(_)));
-    if makes_row && items.len() >= SIDE_ITEMS_CAP {
+    let mut items = written_side_items(store);
+    if items.len() >= SIDE_ITEMS_CAP {
         return Err(SideRefusal::PanelFull);
     }
     let id = IdDrawer::new(source, store.start().span_names(), held_ids).draw();
-    row.push(BandEntry::Command(id.clone()));
-    let items = with_first_icon_row(&items, row).ok_or(SideRefusal::RowFull)?;
+    items.push(SideItem::Action(BandEntry::Command(id.clone())));
     let name = path_name(path);
     let section = format!("command.{id}");
     let lines = vec![
@@ -198,10 +168,7 @@ pub fn path_name(path: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        SideEntryChange, SideRefusal, add_path_to_side, first_icon_row, path_name, side_entry_change,
-        with_first_icon_row, written_side_items,
-    };
+    use super::{SideEntryChange, SideRefusal, add_path_to_side, path_name, side_entry_change, written_side_items};
     use crate::config::look::{BandEntry, SideItem};
     use crate::config::start::IdSource;
     use crate::config::{SettingsStore, StoreOperation, store_from_text};
@@ -238,13 +205,15 @@ mod tests {
         let store = store_from_text("[start]\nband = builtin:lock, command.c1\n[command.c1]\nkind = search\nquery = x\n");
         let before = written_side_items(&store);
         assert_eq!(before[0], SideItem::Icons(vec![BandEntry::Builtin("lock".to_owned()), command("c1")]));
-        let (operations, _) = side_entry_change(&store, SideEntryChange::Add(command("c1"))).expect("a change");
+        let again = side_entry_change(&store, SideEntryChange::Add(command("c1")));
+        assert_eq!(again.map(|_| ()), Err(SideRefusal::Held), "an entry shows once");
+        let (operations, _) = side_entry_change(&store, SideEntryChange::Add(command("c2"))).expect("a change");
         let after = applied(&store, &operations);
         let text = after.line_texts().join("\n");
         assert!(!text.contains("band ="), "{text}");
         let written = written_side_items(&after);
         assert_eq!(written[..before.len()], before[..]);
-        assert_eq!(written.last(), Some(&SideItem::Action(command("c1"))));
+        assert_eq!(written.last(), Some(&SideItem::Action(command("c2"))));
     }
 
     #[test]
@@ -258,17 +227,13 @@ mod tests {
     }
 
     #[test]
-    fn a_full_panel_and_a_full_row_refuse_and_say_which() {
+    fn a_full_panel_refuses_and_says_so() {
         let full = vec!["divider"; 32].join(", ");
         let store = store_from_text(&format!("[start]\nside_items = {full}\n"));
         let more = side_entry_change(&store, SideEntryChange::Add(command("c1")));
         assert_eq!(more.map(|_| ()), Err(SideRefusal::PanelFull));
         let path = add_path_to_side(&store, r"C:\x", &mut Counting(0), &[]);
-        assert_eq!(path.map(|_| ()), Err(SideRefusal::PanelFull), "a new row would be the 33rd item");
-        let row = (0..8).map(|index| format!("command.c{index}")).collect::<Vec<_>>().join(" ");
-        let store = store_from_text(&format!("[start]\nside_items = icons: {row}\n"));
-        let path = add_path_to_side(&store, r"C:\x", &mut Counting(0), &[]);
-        assert_eq!(path.map(|_| ()), Err(SideRefusal::RowFull));
+        assert_eq!(path.map(|_| ()), Err(SideRefusal::PanelFull));
     }
 
     #[test]
@@ -281,27 +246,18 @@ mod tests {
     }
 
     #[test]
-    fn settings_list_is_the_first_icon_row_made_at_the_top_and_gone_when_emptied() {
-        let defaults = SideItem::default_items();
-        assert!(first_icon_row(&defaults).is_empty());
-        let made = with_first_icon_row(&defaults, vec![command("c1")]).expect("room");
-        assert_eq!(made[0], SideItem::Icons(vec![command("c1")]));
-        assert_eq!(with_first_icon_row(&made, Vec::new()), Some(defaults));
-        let full: Vec<BandEntry> = (0..9).map(|index| command(&format!("c{index}"))).collect();
-        assert!(with_first_icon_row(&made, full).is_none(), "no row past eight");
-    }
-
-    #[test]
-    fn a_path_lands_last_in_the_first_icon_row_as_a_command() {
-        let store = store_from_text("[start]\nside_items = icons: builtin:lock\n[command.00000001]\nkind = search\nquery = x\n");
-        let (operations, name) = add_path_to_side(&store, r"F:\Dev\hexway", &mut Counting(0), &[]).expect("a command");
+    fn a_path_lands_as_a_command_and_an_action_at_the_end() {
+        let store = store_from_text(
+            "[start]\nside_items = icons: builtin:lock, divider\n[command.00000001]\nkind = search\nquery = x\n",
+        );
+        let (operations, name) = add_path_to_side(&store, r"F:\Dev\hexway", &mut Counting(0), &[]).expect("added");
         assert_eq!(name, "hexway");
         let after = applied(&store, &operations);
-        assert_eq!(
-            written_side_items(&after)[0],
-            SideItem::Icons(vec![BandEntry::Builtin("lock".to_owned()), command("00000002")])
-        );
+        let items = written_side_items(&after);
+        assert_eq!(items[2], SideItem::Action(command("00000002")));
+        assert_eq!(items[0], SideItem::Icons(vec![BandEntry::Builtin("lock".to_owned())]));
         assert_eq!(after.start().commands()[1].name, "hexway");
-        assert_eq!(add_path_to_side(&store, "  ", &mut Counting(0), &[]).map(|_| ()), Err(SideRefusal::Unchanged));
+        let blank = add_path_to_side(&store, "  ", &mut Counting(0), &[]);
+        assert_eq!(blank.map(|_| ()), Err(SideRefusal::Unchanged));
     }
 }

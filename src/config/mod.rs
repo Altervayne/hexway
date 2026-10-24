@@ -88,7 +88,7 @@ use paths::{CONFIG_FILE_NAME, SETTINGS_FILE_NAME, hexway_folder};
 pub use paths::{default_config_path, default_settings_paths};
 pub use settings_reload::settings_changed_on_disk;
 pub use look::{
-    AccentSeed, BandEntry, BarForm, BarStyle, BarWidth, CuratedAccent, Detail, Details, LookPreset,
+    AccentSeed, BandEntry, BarForm, BarStyle, BarWidth, CuratedAccent, Detail, Details, ICON_ROW_CAP, LookPreset,
     LanguageSetting, MotionSetting, PanelSide, SettingKey, SideItem, StartButtonLook, StartButtonMode,
     HexColour, SurfaceFamilyToken, SurfaceSetting, UserPreset, delete_preset, preset_entries,
     rename_preset, save_preset, with_object_colour,
@@ -120,20 +120,20 @@ pub use settings::{
 pub use start::{
     EditorRecords, RecordEdit, RecordKeys, RecordRefusal, RoutineEntries, StepEntries, carried_trust,
     editor_records, empty_start_page, join_arguments, made_routine_trust, record_operations,
-    split_arguments, trust_fingerprints,
+    split_arguments, trust_fingerprints, apply_side_edit, shown_entry, written_side_items, SideSpot, copy_to_side,
 };
 pub use start::{Anchor, Footprint, GridBounds, LayoutNotice, PAGE_GRID, PANEL_FOOTPRINTS, cell_at, first_free};
 pub use start::{AppIcon, AppIconTarget, StartPanel, StartTab, TAB_NAME_CAP, TabAddress, TabSpot, app_icon_for};
 pub use start::{
     ArrangeRefusal, CellPlacement, ChordConcern, CommandLine, CommandRecord, DefaultName, Direction, SideEntryChange,
-    EditLabel, EditSaid, Frame, GRID_COLUMNS, GRID_ROWS, ItemName, FootprintBounds, GROUP_FOOTPRINTS,
+    EditLabel, EditSaid, Frame, GRID_COLUMNS, GRID_ROWS, ItemName, FootprintBounds, GROUP_FOOTPRINTS, SideDone,
     PlacementRect, WHOLE, ZONES, ZonePlace, LABEL_FOOTPRINTS, LABEL_TEXT_CAP, LabelAlign, StartLabel, cut_to_rows,
     HotkeyChord, HotkeyKey, HotkeySetting, IconMode, IconShape, IfOpen, ItemAddress, LayoutEdit, arrange_shown,
     OnFailure, PageAddress, RoutineRecord, RoutineStep, RunWindow, Runnable, ScreenChoice, VisitHome, fit_layout,
-    StartItem, StartLayout, StartPage, StartRecords, StartTile, StepRun, SystemIdSource, first_icon_row, shown_grid,
-    TerminalChoice, TileAppearance, TileIcon, TileSize, TileTarget, TitleRule, WindowMatcher, WindowPlace,
+    StartItem, StartLayout, StartPage, StartRecords, StartTile, StepRun, SystemIdSource, shown_grid, ends_session,
+    TerminalChoice, TileAppearance, TileIcon, TileSize, TileTarget, TitleRule, WindowMatcher, WindowPlace, SideEdit,
     WindowState, add_path_to_side, side_entry_change, SideRefusal, flow_cells, launcher_named, make_room,
-    path_name, resolve_start_layout, untrusted_records, quoted_if_spaced, untrusted_tile, with_first_icon_row,
+    path_name, resolve_start_layout, untrusted_records, quoted_if_spaced, untrusted_tile,
 };
 pub use bundle::{BUNDLE_CAP, BundlePart, ChordHolder, ExportPlan, HeldChord, ImportContext};
 pub use bundle::{BundleSaveFailed, ImportMode, ImportPlan, ImportRefusal, LeftOut, PICTURE_CAP};

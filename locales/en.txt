@@ -491,9 +491,13 @@ lock_layout.label = Lock Start layout
 lock_layout.help = Drags outside edit mode do nothing.
 lock_layout.keywords = lock layout drag tiles
 lock_layout.step = Lock Start layout
-band.label = Side panel icons
-band.help = The icon row at the top of Start's side panel, in order.
-band.keywords = side panel quickbar actions account power icons quick commands lock snip show desktop
+panel_side.label = Panel side
+panel_side.help = Where the account, your actions and power sit in Start.
+panel_side.keywords = side panel quickbar left right account power column
+panel_side.step = Panel side
+band.label = Items
+band.help = Top to bottom, between the account and power.
+band.keywords = side panel quickbar actions icons icon row divider separator quick commands routines places tools lock snip show desktop order
 start_hotkey.label = Open Start
 start_hotkey.help = Toggles Start on the screen of the window in front.
 start_hotkey.keywords = hotkey shortcut keyboard keys start ctrl shift space
@@ -861,6 +865,8 @@ sample_interval.two_seconds = 2 s
 sample_interval.five_seconds = 5 s
 hive_mode.minimize_others = Minimize everything else
 hive_mode.keep_others = Keep everything else open
+panel_side.left = Left
+panel_side.right = Right
 # The Language row's first choice; the language Windows gives follows it, quieter.
 language.follow_windows = Follow Windows
 # The choice that takes a screen's own value out, so the general setting applies. Shown
@@ -1045,6 +1051,16 @@ band_added = Added {chip} to the side panel
 band_removed = Removed {chip} from the side panel
 # {chip}: a side panel item's name.
 band_moved = Moved {chip} in the side panel
+# {chip}: a side panel item's name.
+band_as_icon = Showed {chip} as an icon
+# {chip}: a side panel item's name.
+band_with_name = Showed {chip} with its name
+icon_row_added = Added an icon row to the side panel
+divider_added = Added a divider to the side panel
+icon_row_removed = Removed an icon row from the side panel
+divider_removed = Removed a divider from the side panel
+icon_row_moved = Moved an icon row in the side panel
+divider_moved = Moved a divider in the side panel
 # {hotkey}: the row's step name, or a hive's name; {chord}: the shortcut.
 hotkey_set = {hotkey} hotkey to {chord}
 # {hotkey}: the row's step name, or a hive's name.
@@ -1198,8 +1214,6 @@ start_button_letters = Type one or two letters or digits.
 [settings.band]
 # A side panel item this build cannot run. {chip}: its name as written.
 chip_unavailable = {chip} (unavailable here)
-# Under the side panel icons' list when every action it offers is in the row.
-has_every_chip = Every action is already in this row.
 
 [settings.reason]
 # Why a row or a card waits, said in place of its help: a whole sentence.
@@ -1663,8 +1677,64 @@ empty = Add actions while editing Start.
 power = Power
 # Why an action is not added: the side panel holds 32 items, as many as it takes.
 panel_full = The side panel is full: it holds 32 items at most.
-# Why an app, file or folder is not added: the icon row holds 8 icons already.
+# Why an icon is not added: the icon row holds 5 icons already.
 row_full = This row is full.
+# The button on the panel's foot line, in edit mode, that adds an item.
+add = Add
+# An empty icon row, in edit mode.
+drag_actions_here = Drag actions here
+# The rows of the panel's "+ Add" menu: two lists of Windows' places and
+# tools, the person's quick commands and routines, and the two kinds of item
+# that hold no action.
+places = Places
+tools = Tools
+quick_command = Quick command
+routine = Routine
+icon_row = Icon row
+divider = Divider
+# An item's menu: an action shown as an icon in a row, an icon shown with its
+# name, and its place in the panel.
+show_as_icon = Show as an icon
+show_with_name = Show with its name
+move_up = Move up
+move_down = Move down
+# The remove button's name on an icon row and on a divider.
+remove_icon_row = Remove icon row
+remove_divider = Remove divider
+# The panel's own menu: the side of Start it runs down.
+put_left = Put the panel on the left
+put_right = Put the panel on the right
+# Why a group, a label or a tab panel dragged over the side panel is refused.
+grid_only = Groups, labels and tab panels stay on the grid
+# Why a tile, an app or an action is not put in the side panel: the panel
+# shows it already (an entry shows once there).
+held = That is on the side panel already.
+# Why a tile config.ini sets is not copied into the side panel.
+launcher = Tiles set in config.ini stay on the grid.
+# Why Sign out, Restart or Shut down is never a side panel item.
+ends_session = Actions that end your session stay in their menus.
+
+[start.edit]
+# Steps of Start's history. {name}: the item's name.
+move_in_side = move {name} in the side panel
+add_icon_row = add an icon row
+add_side_divider = add a divider
+remove_icon_row = remove an icon row
+# {name}: the item's name.
+show_as_icon = show {name} as an icon
+# {name}: the item's name.
+show_with_name = show {name} with its name
+panel_side = put the panel on the other side
+
+[start.said]
+# An icon row taken off the side panel. {count}: how many icons it held, now
+# actions in its place.
+removed_icon_row[one] = Removed the icon row; its action is back in the panel.
+removed_icon_row[other] = Removed the icon row; its {count} actions are back in the panel.
+
+[name]
+# A side panel's icon row, as a step names it.
+icon_row = icon row
 
 [start.all_apps]
 loading = Loading apps...

@@ -2,7 +2,8 @@
 //! a field being typed in takes the text keys first, and Shift+F10 or the
 //! menu key open its menu. Otherwise Tab and Shift+Tab move the focus, Enter and
 //! Space activate it, the arrows walk the rail, a choice's options, the
-//! results and the band (Alt moves a chip), Alt+Left and Alt+Right go Back
+//! results and the side panel's list (Alt moves a line, Delete removes it,
+//! Right and Left open and close a cascade of its "+ Add"), Alt+Left and Alt+Right go Back
 //! and Forward, Ctrl+F and F3 go to the search, and Ctrl+Z and Ctrl+Y walk
 //! the history; in the editor window, which has no search, Up and Down walk
 //! the step rows (Alt moves the step) and Delete removes the one focused. Esc cancels the
@@ -13,8 +14,7 @@ use std::time::Instant;
 
 // -- Crate Imports --
 use super::SettingsView;
-use super::band_list::moved;
-use super::copy;
+use super::band_tools::BandTool;
 use super::outcome::{SettingsAction, SettingsOutcome};
 use super::rows::RowId;
 use super::target::Target;
@@ -122,7 +122,10 @@ impl SettingsView {
             StartKey::Redo => SettingsOutcome::action(SettingsAction::Redo),
             StartKey::Tab => self.move_focus(!modifiers.shift),
             StartKey::Escape => self.escape(),
-            StartKey::Delete => self.step_row_command(false),
+            StartKey::Delete => match self.focus {
+                Some(Target::BandRow(line)) => self.use_band_tool(line, BandTool::Remove),
+                _ => self.step_row_command(false),
+            },
             StartKey::Enter if !repeat => match self.focus {
                 Some(target @ Target::ConfirmYes(_)) => self.activate(target, now),
                 Some(target) => {
@@ -152,7 +155,7 @@ impl SettingsView {
         }
     }
 
-    /// Esc: close the band's menu, the confirm, the open sheet, or clear the
+    /// Esc: close the side panel list's cascade or menu, the confirm, the open sheet, or clear the
     /// search, the innermost first.
     fn escape(&mut self) -> SettingsOutcome {
         if self.status.as_ref().is_some_and(|status| status.guard.is_some()) {
@@ -161,8 +164,12 @@ impl SettingsView {
         if self.record_open().is_some() {
             return self.record_escape();
         }
-        if self.band_menu {
-            self.band_menu = false;
+        if let Some(cascade) = self.band.cascade {
+            self.band.cascade = None;
+            self.focus = Some(Target::BandCascade(cascade));
+        } else if self.band.menu {
+            self.close_band_menu();
+            self.focus = Some(Target::BandAdd);
         } else if let Some((row, _)) = self.confirm.take() {
             self.focus = Some(Target::Button(row));
         } else if let Some(owner) = self.shown_sheet() {
@@ -178,8 +185,8 @@ impl SettingsView {
         SettingsOutcome::redraw(true)
     }
 
-    /// Up or Down: the rail's pages, the results, a chip of the band (Alt
-    /// moves it).
+    /// Up or Down: the rail's pages, the results, a line of the side panel's
+    /// list (Alt moves it).
     fn vertical_key(&mut self, down: bool, modifiers: StartModifiers) -> SettingsOutcome {
         match self.focus {
             Some(Target::StepRow(index)) => self.step_row_key(index, down, modifiers.alt),
@@ -196,23 +203,8 @@ impl SettingsView {
                 self.focus = Some(Target::Result(next));
                 SettingsOutcome::redraw(true)
             }
-            Some(Target::BandRow(index)) if modifiers.alt && !self.band_locked() => {
-                let to = if down {
-                    index + 1
-                } else {
-                    index.wrapping_sub(1)
-                };
-                let chip = self.model.band.get(index).cloned();
-                match moved(&self.band_entries(), index, to) {
-                    Some(band) => {
-                        self.focus = Some(Target::BandRow(to));
-                        self.commit_edits(
-                            Self::band_edit(&self.model.settings.start_side_items, band, copy::STEP_BAND_MOVED, chip.as_ref()),
-                            None,
-                        )
-                    }
-                    None => SettingsOutcome::unchanged(),
-                }
+            Some(Target::BandRow(index)) if modifiers.alt => {
+                self.use_band_tool(index, if down { BandTool::Down } else { BandTool::Up })
             }
             Some(Target::BandRow(index)) => {
                 let count = self.model.band.len();
@@ -234,8 +226,13 @@ impl SettingsView {
 
     /// Left or Right: the option beside the chosen one, applied at once.
     fn horizontal_key(&mut self, right: bool, now: Instant) -> SettingsOutcome {
-        if let Some(Target::MapScreen(_)) = self.focus {
-            return self.map_arrow(right);
+        match self.focus {
+            Some(Target::MapScreen(_)) => return self.map_arrow(right),
+            Some(Target::BandCascade(cascade)) if right && self.band.cascade != Some(cascade) => {
+                return self.toggle_band_cascade(cascade);
+            }
+            Some(target) if !right && self.cascade_of(target).is_some() => return self.escape(),
+            _ => {}
         }
         let Some(Target::Segment(row, _)) = self.focus else {
             return SettingsOutcome::unchanged();

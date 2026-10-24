@@ -1,5 +1,6 @@
 //! A tile's menus: on the page or in a tab (a running app's windows and
-//! "New window" first, then open it, its sizes (a group's freeform), rename,
+//! "New window" first, then open it, add it to the side panel, its sizes (a
+//! group's freeform), rename,
 //! put the picked tiles in a group, take a group apart, unpin it) and in an
 //! open group (open it, take it out, rename, unpin). A `config.ini`
 //! launcher's Unpin is a locked row that says where it is set; a group's
@@ -14,7 +15,7 @@ use super::super::start_menu_copy::{
 use super::super::drag::Spot;
 use super::super::{Start, StartRun, Target};
 use super::NameSubject;
-use super::menus::{MenuAction, MenuRow};
+use super::menu_row::{MenuAction, MenuRow};
 use crate::config::{GROUP_FOOTPRINTS, ItemAddress, LayoutEdit, StartItem, StartTile, TileSize, TileTarget};
 use crate::locale::TextKey;
 use crate::ui::copy::NEW_WINDOW;
@@ -22,7 +23,7 @@ use crate::ui::glyphs::{glyph_edit, glyph_set};
 
 impl Start {
     /// The menu of the tile or group at `spot`, on the page or in a tab.
-    pub(super) fn tile_rows(&self, spot: Spot) -> Vec<MenuRow> {
+    pub(in crate::ui::start) fn tile_rows(&self, spot: Spot) -> Vec<MenuRow> {
         let Some(item) = self.spot_item(spot).filter(|item| !matches!(item, StartItem::Label(_))) else {
             return Vec::new();
         };
@@ -54,6 +55,9 @@ impl Start {
                 let open_row = MenuRow::new(open, Some(&glyph_edit::EXTERNAL), MenuAction::Activate(opened));
                 rows.push(if rows.is_empty() { open_row } else { open_row.separated() });
             }
+        }
+        if let StartItem::Tile(StartTile { target: Some(target), label, .. }) = item {
+            rows.extend(self.side_row(target, label));
         }
         if folder {
             rows.extend(self.freeform_size_rows(item.footprint(), (&address, spot), GROUP_FOOTPRINTS));
@@ -138,6 +142,9 @@ impl Start {
             Some(target @ (TileTarget::Routine(_) | TileTarget::Command(_))) => self.record_rows(target, opened),
             _ => vec![MenuRow::new(self.text(OPEN), Some(&glyph_edit::EXTERNAL), opened)],
         };
+        if let Some(target) = &tile.target {
+            rows.extend(self.side_row(target, &tile.label));
+        }
         let remove = MenuRow::new(self.text(REMOVE_FROM_FOLDER), Some(&glyph_edit::EXTERNAL), MenuAction::Edit(out));
         rows.push(if rows.len() > 1 { remove.separated() } else { remove });
         if !tile.locked {

@@ -42,6 +42,12 @@ pub(super) const START: &[RowSpec] = &[
         ON_OFF,
     ),
     row(
+        RowId::PanelSide,
+        copy::PANEL_SIDE,
+        Some(SettingKey::StartSide),
+        Control::Segmented(copy::PANEL_SIDE_CHOICES),
+    ),
+    row(
         RowId::Band,
         copy::BAND,
         Some(SettingKey::StartSideItems),

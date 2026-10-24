@@ -117,6 +117,7 @@ mod tests {
             target_path: None,
             label: "Pinned".to_owned(),
             page: 1,
+            cell: None,
         };
         let pinned = operations(&start, &pin, 8);
         assert!(!touches(&pinned, "tile.b"), "{pinned:#?}");
@@ -169,6 +170,7 @@ mod tests {
             target_path: None,
             label: String::new(),
             page: visitor.page,
+            cell: None,
         };
         let pinned = shown(&after(&start, &operations(&start, &pin, 8)), 8);
         let tile = address(&pinned, "tile.00000001");
@@ -334,6 +336,44 @@ mod tests {
         assert_eq!(fit.cells.placed[2][0], (2, cell(0, 0, 6, 12)));
         assert!(!fit.visiting[2][0]);
         assert_eq!(cut_to_rows(cell(0, 0, 6, 12), 6), cell(0, 0, 6, 6));
+    }
+
+    #[test]
+    fn a_visitor_straddling_the_last_shown_row_keeps_its_home_cells() {
+        let mut text = String::from("[page.p1]\norder = 1\n");
+        text.push_str(&tile("a", "p1", 1, 0, 0));
+        text.push_str(&tile("b", "p1", 2, 0, 7));
+        let start = store(&text);
+        let eight = shown(&start, 8);
+        assert_eq!(address(&eight, "tile.b").page, 1, "b, on rows 7 and 8, visits page 2");
+        let onto = LayoutEdit::Place {
+            item: address(&eight, "tile.a"),
+            page: 0,
+            cell: Some((0, 6)),
+        };
+        let refused = arrange_shown(start.start(), &[], &onto, 8, &mut Counter(0), &[], &|_| None);
+        assert!(refused.is_err(), "row 7 is b's: nothing lands there");
+        let beside = LayoutEdit::Place {
+            item: address(&eight, "tile.a"),
+            page: 0,
+            cell: Some((2, 6)),
+        };
+        let moved = after(&start, &operations(&start, &beside, 8));
+        let twelve = shown(&moved, 12);
+        let b = address(&twelve, "tile.b");
+        let cell = twelve.pages[b.page].cells[b.index];
+        assert_eq!((b.page, cell.column, cell.row), (0, 0, 7), "b at home again, where it was");
+        let pinned = LayoutEdit::Pin {
+            target: TileTarget::App("Pinned!App".to_owned()),
+            target_path: None,
+            label: "Pinned".to_owned(),
+            page: 0,
+            cell: Some((0, 6)),
+        };
+        let pinned = shown(&after(&start, &operations(&start, &pinned, 8)), 12);
+        let pin = address(&pinned, "tile.00000001");
+        let pin_cell = pinned.pages[pin.page].cells[pin.index];
+        assert!(pin_cell.row + pin_cell.rows <= 7 || pin_cell.column >= 2, "the pin keeps clear of b: {pin_cell:?}");
     }
 
     #[test]

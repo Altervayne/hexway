@@ -79,10 +79,11 @@ fn describe_command(section: &IniSection) -> Result<(String, CommandLine, Runnab
     let kind = required(section, "kind")?;
     match kind.to_ascii_lowercase().as_str() {
         "open" => {
-            let target = check_open_target(section, false)?;
+            let target = check_open_target(section, true)?;
             let (name, shown) = match &target {
                 TileTarget::Url(url) => (url_host(url), url.clone()),
                 TileTarget::Path(path) => (last_part(path), path.clone()),
+                TileTarget::App(app) => (last_part(app), app.clone()),
                 _ => {
                     return Err(StartProblem::BadExecutableValue {
                         key: "target".to_owned(),

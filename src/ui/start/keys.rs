@@ -67,7 +67,7 @@ impl Start {
         if key == StartKey::Escape {
             return self.escape(now);
         }
-        if self.arrange.drag.is_some() || self.arrange.tab_drag.is_some() {
+        if self.arrange.dragging() {
             return StartOutcome::unchanged();
         }
         // A field's own menu, open over it, takes the keys first.
@@ -124,8 +124,8 @@ impl Start {
 
     /// Esc: the top transient goes, else Start closes.
     fn escape(&mut self, now: Instant) -> StartOutcome {
-        if self.arrange.drag.is_some() || self.arrange.tab_drag.is_some() {
-            if self.arrange.tab_drag.take().is_some() {
+        if self.arrange.dragging() {
+            if self.arrange.tab_drag.take().is_some() || self.cancel_side_drag() {
                 self.motion.page_changed_in_place();
             }
             self.cancel_drag(now);

@@ -15,6 +15,7 @@
 
 // Submodules.
 mod aim;
+mod aim_folder;
 mod aim_tabs;
 mod cue;
 mod drop;
@@ -83,6 +84,8 @@ pub(super) enum PressTarget {
     /// A tab's pill, by the panel's index and the tab's place: a drag along
     /// the strip moves the tab.
     Pill(usize, usize),
+    /// A side panel item in edit mode, or one of an icon row's icons.
+    Side(usize, Option<usize>),
 }
 
 /// A primary press that may become a click, a drag, or a hold.

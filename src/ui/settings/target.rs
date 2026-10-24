@@ -50,14 +50,20 @@ pub(in crate::ui) enum Target {
     HotkeyTry,
     /// "Use it here instead" under a hotkey that another one holds.
     HotkeySwap(RowId),
-    /// A chip of the band list, and its remove glyph.
+    /// A line of the side panel's list, by its place, and a tool its focused
+    /// line shows.
     BandRow(usize),
-    BandRemove(usize),
+    BandTool(usize, super::band_tools::BandTool),
     BandAdd,
-    /// A choice in the band's "+ Add" menu, and its rows that pick an app,
-    /// file or folder for a quick command made behind the scenes.
+    /// A choice in a cascade of the list's "+ Add" menu; its rows that pick
+    /// an app, file or folder for a quick command made behind the scenes;
+    /// a row that opens a cascade; an icon row or a divider; a new quick
+    /// command or routine.
     BandChoice(usize),
     BandPath(crate::ui::start::PathKind),
+    BandCascade(super::band_model::BandCascade),
+    BandInsert(super::band_tools::EmptyItem),
+    BandNew(super::band_model::BandCascade),
     /// A line's action: a lock's line, a folder's Open.
     Line(RowId, usize),
     ConfirmYes(RowId),

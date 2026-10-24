@@ -15,8 +15,8 @@ use super::start_keys::BandEntry;
 
 /// The most items an edit makes; the reader keeps however many are written.
 pub const SIDE_ITEMS_CAP: usize = 32;
-/// The most entries an edit puts in one icon row.
-pub const ICON_ROW_CAP: usize = 8;
+/// The most entries an edit puts in one icon row: a line of the panel.
+pub const ICON_ROW_CAP: usize = 5;
 
 /// What the side panel holds when no file sets it: the person's places, a
 /// divider, then Windows' tools.

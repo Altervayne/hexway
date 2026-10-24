@@ -32,7 +32,7 @@ mod tests {
         assert_eq!(harness.start.layout.pages.len(), 2, "a page past the last holds it");
         assert_eq!(harness.start.layout.pages[1].items[0].record(), Some("tile.deep"));
         let home = harness.start.arrange.homes[1][0];
-        assert_eq!(home, Some(VisitHome { page: 0, row: 9, rows: 2 }));
+        assert_eq!(home, Some(VisitHome { page: 0, row: 9, rows: 2, column: 4, columns: 2 }));
         let line = harness.start.arrange.footer.as_ref().expect("the page bar says so");
         assert_eq!(line.shows_page, Some(1), "with Show, for the page it is on");
         assert_eq!(line.text, "1 tile needs more rows than this screen has; it is on page 2 for now.");
@@ -71,6 +71,23 @@ mod tests {
         let mut added = Harness::sized(DEEP, true, 8);
         added.start.page = 1;
         assert_eq!(delete_question(&added), None, "a page only visitors make is no page to delete");
+    }
+
+    #[test]
+    fn a_drop_on_the_shown_row_of_a_straddling_visitors_home_is_refused_and_it_keeps_its_place() {
+        let text = "[page.p1]\norder = 1\n\
+            [tile.a]\nparent = page.p1\norder = 1\ncol = 0\nrow = 0\nsize = medium\ntarget = app:A!App\nlabel = A\n\
+            [tile.b]\nparent = page.p1\norder = 2\ncol = 0\nrow = 7\nsize = medium\ntarget = app:B!App\nlabel = B\n";
+        let mut harness = Harness::sized(text, true, 8);
+        assert_eq!(harness.start.layout.pages[1].items[0].record(), Some("tile.b"), "b visits page 2");
+        let row_six = crate::render::LogicalPoint { x: 60.0, y: 104.0 + 6.0 * 48.0 + 44.0 };
+        harness.lift_to(centre(0), row_six);
+        let plan = harness.start.arrange.drag.as_ref().and_then(|drag| drag.plan.clone());
+        assert!(plan.is_some_and(|plan| !plan.fits()), "the critical outline over b's row");
+        harness.release(row_six);
+        assert!(harness.edits.is_empty(), "{:?}", harness.edits);
+        assert_eq!(stored(&harness, "tile.a"), (0, (0, 0)));
+        assert_eq!(stored(&harness, "tile.b"), (0, (0, 7)), "b's home is whole when room returns");
     }
 
     #[test]

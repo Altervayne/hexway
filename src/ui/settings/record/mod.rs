@@ -63,6 +63,7 @@ impl SettingsView {
         view.first_open = first_open;
         view.window = Some(request.open.clone());
         view.pin_page = request.pin_page;
+        view.to_side = request.to_side;
         view.for_terminal = request.for_terminal;
         match request.open {
             RecordOpen::Record(section) => {
@@ -183,6 +184,7 @@ impl SettingsView {
                     let open = if section.starts_with("routine.") { RecordOpen::NewRoutine } else { RecordOpen::NewCommand };
                     let request = RecordRequest {
                         pin_page: view.pin_page,
+                        to_side: view.to_side,
                         for_terminal: view.for_terminal,
                         ..RecordRequest::of(open)
                     };

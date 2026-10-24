@@ -79,7 +79,7 @@ fn hostile_lists_are_planned_within_an_edits_limits_and_never_copied_raw() {
     assert!(!value.chars().any(char::is_control), "{value:?}");
     let items = SideItem::parse_list(&value);
     assert_eq!(items.len(), 31, "thirty-two planned, the bell's left off the write");
-    assert_eq!(items[0].entries().len(), 8);
+    assert_eq!(items[0].entries().len(), crate::config::look::ICON_ROW_CAP);
     assert_eq!(items[1], SideItem::Icons(Vec::new()));
 }
 

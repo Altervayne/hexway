@@ -1,120 +1,25 @@
 //! Context menus: a tile's, a tile in a folder's, a tab's, a tab panel's and
 //! its "More tabs", the grid's, an app's (an All apps row or an app in the
-//! results), a side panel item's and its "+N", and the toolbar's "...". A
-//! menu opens at the pointer (or on the item, from the keyboard), kept
-//! inside Start; its rows run at once, except a destructive one, which
-//! expands into the inline confirm and runs only once that arms. The rows
-//! are each item's own (`tile_menus`, `app_menus`, `panel_menus`).
+//! results), a side panel item's, its "+N", its own and its "+ Add", and the
+//! toolbar's "...". A menu opens at the pointer (or on the item, from the
+//! keyboard), kept inside Start; its rows run at once, except a destructive
+//! one, which expands into the inline confirm and runs only once that arms,
+//! and one that opens a cascade beside it (`cascade`). The rows are each
+//! item's own (`tile_menus`, `app_menus`, `panel_menus`, `side_menus`).
+
+// -- Std Imports --
+use std::time::Instant;
 
 // -- Crate Imports --
 use super::super::confirm::{Confirm, ConfirmAction, ConfirmPlace};
 use super::super::start_menu_copy::{DONE_EDITING, EDIT_START};
 use super::super::drag::Spot;
-use super::super::{Start, StartAction, StartOutcome, StartRun, Target};
+use super::super::{Start, StartAction, StartOutcome, Target};
 use super::NameSubject;
-use crate::config::LayoutEdit;
-use crate::render::{Glyph, LogicalPoint};
-use crate::ui::controls::TextCommand;
+use super::cascade::{Cascade, MenuRest};
+use super::menu_row::{MenuAction, MenuField, MenuRow};
+use crate::render::LogicalPoint;
 use crate::ui::glyphs::glyph_edit;
-
-/// What a menu row does.
-#[derive(Clone, Debug, PartialEq)]
-pub(in crate::ui::start) enum MenuAction {
-    /// What a click on that control does.
-    Activate(Target),
-    Edit(LayoutEdit),
-    /// A change that cannot be taken back with one click: it asks first.
-    ConfirmEdit {
-        edit: LayoutEdit,
-        verb: String,
-        question: String,
-    },
-    Rename(NameSubject),
-    Run(StartRun),
-    /// The image picker for a tile: on the page or in a tab, or in the
-    /// group there.
-    Picture {
-        spot: Spot,
-        folder_index: Option<usize>,
-    },
-    EnterEdit,
-    LeaveEdit,
-    /// Turn Lock Start layout on or off.
-    LockLayout(bool),
-    /// Hand the application this action as it is.
-    Request(StartAction),
-    /// One of the account menu's rows.
-    Account(super::super::account::AccountRow),
-    /// An action that ends the session: it asks first, armed after the
-    /// double-click time when a click opened it.
-    ConfirmQuick {
-        action: crate::ui::widget::QuickAction,
-        verb: String,
-        question: String,
-    },
-    /// A text field's menu row: what its keys do, to the field it opened on.
-    Text(TextCommand),
-}
-
-/// The text field a menu opened on.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::ui::start) enum MenuField {
-    Name,
-    Query,
-}
-
-/// One row: its label and glyph, what it does (`None`: shown, but off), a
-/// line saying why when it is off, a check, a separator above it, and the
-/// keys that do the same, at its end.
-#[derive(Clone, Debug, PartialEq)]
-pub(in crate::ui::start) struct MenuRow {
-    pub(in crate::ui::start) label: String,
-    pub(in crate::ui::start) glyph: Option<&'static Glyph>,
-    pub(in crate::ui::start) action: Option<MenuAction>,
-    pub(in crate::ui::start) note: Option<String>,
-    pub(in crate::ui::start) checked: bool,
-    pub(in crate::ui::start) separated: bool,
-    pub(in crate::ui::start) chord: Option<String>,
-}
-
-impl MenuRow {
-    pub(in crate::ui::start) fn new(
-        label: &str,
-        glyph: Option<&'static Glyph>,
-        action: MenuAction,
-    ) -> MenuRow {
-        MenuRow {
-            label: label.to_owned(),
-            glyph,
-            action: Some(action),
-            note: None,
-            checked: false,
-            separated: false,
-            chord: None,
-        }
-    }
-
-    /// A row choosing one of several values: checked, and doing nothing,
-    /// when it names the current one.
-    pub(in crate::ui::start) fn choice(label: &str, action: MenuAction, current: bool) -> MenuRow {
-        MenuRow {
-            label: label.to_owned(),
-            glyph: None,
-            action: (!current).then_some(action),
-            note: None,
-            checked: current,
-            separated: false,
-            chord: None,
-        }
-    }
-
-    pub(in crate::ui::start) fn separated(self) -> MenuRow {
-        MenuRow {
-            separated: true,
-            ..self
-        }
-    }
-}
 
 /// An open context menu.
 #[derive(Clone, Debug, PartialEq)]
@@ -129,9 +34,28 @@ pub(in crate::ui::start) struct ContextMenu {
     /// The text field a field's menu opened on: its keys step over the rows
     /// that are off, and the field keeps its selection under it.
     pub(in crate::ui::start) field: Option<MenuField>,
+    /// The cascade open beside it, and the row the pointer rests on.
+    pub(in crate::ui::start) cascade: Option<Cascade>,
+    pub(in crate::ui::start) rest: Option<MenuRest>,
+    /// The control the keyboard's focus goes back to when it closes.
+    pub(in crate::ui::start) opener: Option<Target>,
 }
 
 impl ContextMenu {
+    /// A menu of `rows` at `anchor`, nothing selected.
+    pub(in crate::ui::start) fn at(rows: Vec<MenuRow>, anchor: LogicalPoint) -> ContextMenu {
+        ContextMenu {
+            rows,
+            anchor,
+            selected: None,
+            account: None,
+            field: None,
+            cascade: None,
+            rest: None,
+            opener: None,
+        }
+    }
+
     /// Whether it is the account's menu, which opens down from the side
     /// panel's head.
     pub(in crate::ui::start) fn is_account(&self) -> bool {
@@ -154,11 +78,8 @@ impl Start {
         self.power_menu_open = false;
         self.panels.more_open = None;
         self.arrange.menu = Some(ContextMenu {
-            rows,
-            anchor,
-            selected: None,
-            account: None,
             field,
+            ..ContextMenu::at(rows, anchor)
         });
         self.motion.menu_changed();
         StartOutcome::redraw(true)
@@ -195,6 +116,8 @@ impl Start {
             Some(Target::More) => self.more_rows(),
             Some(Target::SideMore) => self.side_more_rows(),
             Some(side @ (Target::SideItem(_) | Target::SideIcon(..))) => self.side_item_rows(side),
+            Some(Target::SidePanel | Target::Gear | Target::Power) => self.side_panel_rows(),
+            Some(Target::SideAdd) => return self.open_side_add(false),
             Some(Target::AddTile) => self.add_tile_rows(),
             Some(Target::Grid) | None if !self.in_results() && self.arrange.all_apps.is_none() => {
                 self.grid_rows(anchor)
@@ -220,12 +143,9 @@ impl Start {
         }
     }
 
-    /// Run the menu row at `row`; `began` is when the input began.
-    pub(in crate::ui::start) fn activate_menu_row(
-        &mut self,
-        row: usize,
-        began: std::time::Instant,
-    ) -> StartOutcome {
+    /// Run the menu row at `row`; `began` is when the input began. A row
+    /// that opens a cascade opens it, from the keyboard on its first row.
+    pub(in crate::ui::start) fn activate_menu_row(&mut self, row: usize, began: Instant) -> StartOutcome {
         let Some(menu) = &self.arrange.menu else {
             return StartOutcome::unchanged();
         };
@@ -233,6 +153,7 @@ impl Start {
             return StartOutcome::unchanged();
         };
         let asks = match &action {
+            MenuAction::Cascade(_) => return self.open_cascade(row, self.enter_down),
             MenuAction::ConfirmEdit { edit, verb, question } => {
                 Some((ConfirmAction::Edit(edit.clone()), verb.clone(), question.clone()))
             }
@@ -242,8 +163,7 @@ impl Start {
             _ => None,
         };
         if let Some((asked, verb, question)) = asks {
-            if matches!(&self.confirm, Some(confirm) if confirm.place == ConfirmPlace::Context(row))
-            {
+            if matches!(&self.confirm, Some(confirm) if confirm.place == ConfirmPlace::Context(row)) {
                 return self.accept_confirm(began);
             }
             let place = ConfirmPlace::Context(row);
@@ -260,7 +180,15 @@ impl Start {
                 deadline: self.deadline(),
             };
         }
-        let field = self.arrange.menu.take().and_then(|menu| menu.field);
+        self.run_menu_action(action, began)
+    }
+
+    /// Close the open menu and do what one of its rows, or its cascade's,
+    /// does.
+    pub(in crate::ui::start) fn run_menu_action(&mut self, action: MenuAction, began: Instant) -> StartOutcome {
+        let menu = self.arrange.menu.take();
+        let field = menu.as_ref().and_then(|menu| menu.field);
+        let anchor = menu.map(|menu| menu.anchor);
         self.confirm = None;
         self.motion.menu_changed();
         match action {
@@ -291,9 +219,16 @@ impl Start {
                 self.arrange.layout_locked = locked;
                 StartOutcome::action(StartAction::LockLayout(locked))
             }
-            MenuAction::ConfirmEdit { .. } | MenuAction::ConfirmQuick { .. } => StartOutcome::unchanged(),
+            MenuAction::ConfirmEdit { .. } | MenuAction::ConfirmQuick { .. } | MenuAction::Cascade(_) => {
+                StartOutcome::unchanged()
+            }
             MenuAction::Request(action) => StartOutcome::action(action),
             MenuAction::Account(account_row) => self.activate_account_row(account_row),
+            MenuAction::Side { edit, landing } => self.send_side_edit(edit, landing),
+            MenuAction::ItemMenu(target) => {
+                let anchor = anchor.unwrap_or(LogicalPoint { x: 0.0, y: 0.0 });
+                self.open_menu_on(Some(target), anchor)
+            }
         }
     }
 }

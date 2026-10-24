@@ -144,14 +144,16 @@ pub enum SettingsAction {
     AddPathToBand(crate::ui::start::PathKind),
     /// A change from the routine and quick command editors, as one step,
     /// named and joined like `Commit`; a record it makes opens in the editor,
-    /// lands as a tile on `pin_page` when Start asked for it, and becomes the
-    /// quick command Terminal opens when made `for_terminal`.
+    /// lands as a tile on `pin_page` when Start asked for it, at the side
+    /// panel's end when its "+ Add" did (`to_side`), and becomes the quick
+    /// command Terminal opens when made `for_terminal`.
     Record {
         edit: crate::config::RecordEdit,
         label: Phrase,
         coalesce: Option<StepRow>,
         announce: bool,
         pin_page: Option<usize>,
+        to_side: bool,
         for_terminal: bool,
     },
     /// Place the step written as `step` in `zone` on the connected screen at
@@ -171,12 +173,14 @@ pub enum SettingsAction {
     /// Close the editor window: Done, or Close once its record went.
     CloseRecord,
     /// Write a new routine named `name`, as one step, landing as a tile on
-    /// `pin_page` when Start asked for it; then its first step, as another,
-    /// when it is made with one.
+    /// `pin_page` when Start asked for it, at the side panel's end when its
+    /// "+ Add" did (`to_side`); then its first step, as another, when it is
+    /// made with one.
     WriteRoutine {
         name: String,
         first_step: Option<Vec<(String, String)>>,
         pin_page: Option<usize>,
+        to_side: bool,
     },
     /// An answer to the run of the routine the editor window holds.
     RunAnswer(RunAnswer),

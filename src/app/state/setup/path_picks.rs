@@ -31,8 +31,10 @@ pub(in crate::app::state) enum PathUse {
     Tile {
         page: usize,
     },
-    /// An icon in the side panel's first row, asked for from Settings.
-    IconRow,
+    /// An action at the end of the side panel, asked for from Settings, and
+    /// from Start.
+    SettingsItem,
+    SideItem,
     /// The editors' field of this row.
     EditorField(crate::ui::StepRow),
     /// Where a setup file is written, and the one read.
@@ -56,7 +58,7 @@ impl AppState {
                 Some(instance) => instance.handle,
                 None => return,
             },
-            PathUse::IconRow
+            PathUse::SettingsItem
             | PathUse::ExportSetup
             | PathUse::ImportSetup
             | PathUse::StartButtonPicture
@@ -106,7 +108,7 @@ impl AppState {
             return;
         };
         self.settings_app.editor_dialog = false;
-        let over_start = matches!(path_use, PathUse::Tile { .. });
+        let over_start = matches!(path_use, PathUse::Tile { .. } | PathUse::SideItem);
         if over_start && self.start.visible && !self.start.handle.is_foreground() {
             self.hide_start_now();
             return;
@@ -130,8 +132,10 @@ impl AppState {
                 target: TileTarget::Path(path),
                 target_path: None,
                 page,
+                cell: None,
             }),
-            PathUse::IconRow => self.add_path_icon(&path),
+            PathUse::SettingsItem => self.add_path_from_settings(&path),
+            PathUse::SideItem => self.add_path_item(&path),
             PathUse::EditorField(row) => self.with_settings_view(|view| view.browsed(row, &path)),
             PathUse::ExportSetup => self.write_setup(path.into()),
             PathUse::ImportSetup => self.read_setup(path.into(), ImportMode::AddPages),

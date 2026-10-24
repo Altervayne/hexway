@@ -14,13 +14,15 @@ use super::grid_pages::{LayoutCells, distribute};
 use super::layout::{StartItem, StartLayout, StartPage};
 use super::occupancy::shown_grid;
 
-/// Where an item shown away from home lives: its page and its rows there,
-/// from 0.
+/// Where an item shown away from home lives: its page, its rows there and
+/// its columns, from 0.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct VisitHome {
     pub page: usize,
     pub row: u32,
     pub rows: u32,
+    pub column: u32,
+    pub columns: u32,
 }
 
 /// A layout as a screen of fewer rows shows it, with the home of each item
@@ -47,10 +49,13 @@ pub fn fit_layout(layout: StartLayout, rows: u32) -> FittedLayout {
     for (page, shown) in pages.into_iter().enumerate() {
         named.push((shown.name, shown.record));
         let homes = shown.items.into_iter().enumerate().map(|(index, item)| {
-            let home = fit.visiting[page][index].then(|| VisitHome {
+            let cell = cells[page][index];
+            let home = fit.visiting[page][index].then_some(VisitHome {
                 page,
-                row: cells[page][index].row,
-                rows: cells[page][index].rows,
+                row: cell.row,
+                rows: cell.rows,
+                column: cell.column,
+                columns: cell.columns,
             });
             (item, home)
         });

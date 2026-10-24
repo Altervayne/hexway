@@ -1,12 +1,12 @@
 //! A setup file's side panel: its side and its items, each set only when the
 //! file has it and its pages replace the person's, so adding pages, or a
 //! file made before the side panel (or one that leaves it out), never takes
-//! away the person's. A file with no `side_items` but the
-//! retired `band` brings the band as the panel reads it. Every quick command
-//! or routine an item names comes as the import mapped it; one the import
-//! did not bring is left out and counted, as is what passes an edit's
-//! limits. The items are written as parsed, never as the file spells them,
-//! and the write takes the retired `band` out.
+//! away the person's. A file with no `side_items` but the retired `band`
+//! brings the band as the panel reads it. Every quick command or routine an
+//! item names comes as the import mapped it; one the import did not bring is
+//! left out and counted, as is what passes an edit's limits. The items are
+//! written as parsed, never as the file spells them, and the write takes the
+//! retired `band` out.
 
 // -- Crate Imports --
 use super::import::{ImportMode, ImportPlan, LeftOut};

@@ -1,36 +1,31 @@
-//! The side panel's first icon row as a list in Settings > Start: a row per
-//! entry with its grip, its glyph, its name and a remove glyph, then "+ Add",
-//! whose menu lists the entries the row could take. An entry is moved by
-//! dragging its row (8 DIP to lift) or with Alt+Up and Alt+Down; each move,
-//! removal and addition is one change, written as the whole panel. An entry
-//! this build cannot read stays where it is and says so. When `config.ini`
-//! sets the side panel, the list only shows it.
+//! The side panel as a list in Settings > Start, top to bottom as the panel
+//! runs: a line per action with its grip, glyph and name; an icon row as a
+//! head over its icons, set in; a divider as a rule; an item this build
+//! cannot read as its words, kept where it is. The focused line shows its
+//! tools, each named while the pointer or the focus rests on it. An item is
+//! moved by dragging its line (8 DIP to lift), an action let go over an
+//! icon row joining it. "+ Add" follows the list. When `config.ini` sets
+//! the side panel, the list only shows it.
 
 // -- Crate Imports --
 use super::SettingsView;
-use super::band_menu::chip_glyph;
+use super::band_line_draw::JOIN_INDENT;
+use super::band_model::{BandCascade, BandLine};
 use super::control_size::BAND_ROW;
 use super::copy;
-use super::model::BandChoice;
-use super::outcome::{SettingsAction, SettingsOutcome};
 use super::row_controls::RowButton;
+use super::rows::RowId;
 use super::target::Target;
-use crate::config::{BandEntry, Edit, SideItem, with_first_icon_row};
-use crate::locale::TemplateKey;
 use crate::render::theme::Palette;
-use crate::render::{
-    Error as RenderError, Fill, GlyphFinish, LogicalRect, RenderContext, TextAlignment, TextStyle,
-};
+use crate::render::{Error as RenderError, Fill, LogicalRect, RenderContext};
 use crate::ui::controls::{BUTTON_HEIGHT, ButtonKind, button_width, draw_corner_ticks};
-use crate::ui::copy::Phrase;
-use crate::ui::glyphs::{draw_listed_glyph, glyph_edit};
 
-/// How far a press moves before its row lifts.
+/// How far a press moves before its line lifts.
 pub(in crate::ui) const LIFT_DISTANCE: f32 = 8.0;
-/// The "+ Add" menu's width.
+/// The "+ Add" menu's width, and each cascade's.
 pub(in crate::ui) const BAND_MENU_WIDTH: f32 = 280.0;
 
-/// A chip's row being dragged.
+/// A line being dragged.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(in crate::ui) struct BandDrag {
     pub(in crate::ui) from: usize,
@@ -39,52 +34,46 @@ pub(in crate::ui) struct BandDrag {
     pub(in crate::ui) lifted: bool,
 }
 
-/// The band with the chip at `from` moved to `to`.
-pub(in crate::ui) fn moved(band: &[BandEntry], from: usize, to: usize) -> Option<Vec<BandEntry>> {
-    if from >= band.len() || to >= band.len() || from == to {
-        return None;
-    }
-    let mut band = band.to_vec();
-    let entry = band.remove(from);
-    band.insert(to, entry);
-    Some(band)
+/// The list's own state: "+ Add" open, with the cascade open in it; a line
+/// being dragged; whether the focused line scrolls into view at the next
+/// layout.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(in crate::ui) struct BandEditing {
+    pub(in crate::ui) menu: bool,
+    pub(in crate::ui) cascade: Option<BandCascade>,
+    pub(in crate::ui) drag: Option<BandDrag>,
+    pub(in crate::ui) reveal: bool,
 }
 
-/// Where a row dropped at `y` (window DIPs) lands, given the list's first
-/// row's top.
+/// The line under `y` (window DIPs), given the list's first line's top.
 pub(in crate::ui) fn drop_index(top: f32, y: f32, count: usize) -> usize {
     let row = ((y - top) / BAND_ROW).floor().max(0.0) as usize;
     row.min(count.saturating_sub(1))
 }
 
+/// The first and last of the lines of the item `index`.
+fn item_span(lines: &[BandLine], index: usize) -> Option<(usize, usize)> {
+    let held = |line: &BandLine| line.place().is_some_and(|(at, _)| at == index);
+    Some((lines.iter().position(held)?, lines.iter().rposition(held)?))
+}
+
+/// Where the line `from` would land let go over the line `onto`: the top or
+/// bottom of the place it takes, set in when an action joins an icon row.
+/// `None` when it stays where it is.
+fn drop_mark(lines: &[BandLine], from: usize, onto: usize) -> Option<(usize, bool, f32)> {
+    let (index, _) = lines.get(from)?.place()?;
+    let (to, _) = lines.get(onto)?.place()?;
+    let action = matches!(lines.get(from), Some(BandLine::Action { .. }));
+    match lines.get(onto)? {
+        BandLine::Icon { .. } if action => Some((onto, false, JOIN_INDENT)),
+        BandLine::IconRow { .. } if action => Some((item_span(lines, to)?.1, true, JOIN_INDENT)),
+        _ if to < index => Some((item_span(lines, to)?.0, false, 0.0)),
+        _ if to > index => Some((item_span(lines, to)?.1, true, 0.0)),
+        _ => None,
+    }
+}
+
 impl SettingsView {
-    /// The band as entries.
-    pub(in crate::ui) fn band_entries(&self) -> Vec<BandEntry> {
-        self.model
-            .band
-            .iter()
-            .map(|choice| choice.entry.clone())
-            .collect()
-    }
-
-    /// The edit putting `band` as the first icon row of the side panel
-    /// `items`, and its step: `step` said of `chip`. None for a row longer
-    /// than an edit makes one.
-    pub(in crate::ui) fn band_edit(
-        items: &[SideItem],
-        band: Vec<BandEntry>,
-        step: TemplateKey<1>,
-        chip: Option<&BandChoice>,
-    ) -> (Vec<Edit>, Phrase) {
-        let phrase = Phrase::new(step);
-        let phrase = match chip {
-            Some(chip) => chip.named_in(phrase),
-            None => phrase.with("chip", String::new()),
-        };
-        let edits = with_first_icon_row(items, band).map(Edit::SideItems).into_iter().collect();
-        (edits, phrase)
-    }
-
     /// Draw the list in `bounds`.
     pub(in crate::ui) fn draw_band_list(
         &mut self,
@@ -93,43 +82,38 @@ impl SettingsView {
         bounds: LogicalRect,
         locked: bool,
     ) -> Result<(), RenderError> {
-        let band = self.model.band.clone();
-        let drag = self.band_drag.filter(|drag| drag.lifted);
-        for index in 0..band.len() {
-            let top = bounds.top + index as f32 * BAND_ROW;
-            let row = LogicalRect {
-                top,
-                bottom: top + BAND_ROW,
-                ..bounds
-            };
-            let lifted = drag.is_some_and(|drag| drag.from == index);
-            if !lifted {
-                self.draw_band_row(context, palette, row, index, locked)?;
+        let count = self.model.band.len();
+        let drag = self.band.drag.filter(|drag| drag.lifted);
+        let lifted = drag.and_then(|drag| self.model.band.get(drag.from)?.place()).map(|(index, _)| index);
+        let line_box = |at: f32| LogicalRect {
+            top: bounds.top + at * BAND_ROW,
+            bottom: bounds.top + (at + 1.0) * BAND_ROW,
+            ..bounds
+        };
+        for at in 0..count {
+            let place = self.model.band[at].place().map(|(index, _)| index);
+            if lifted.is_none() || place != lifted {
+                self.draw_band_line(context, palette, line_box(at as f32), at, drag.is_some())?;
             }
         }
         if let Some(drag) = drag {
-            let landing = drop_index(bounds.top, drag.y, band.len());
-            let line_y = bounds.top
-                + landing as f32 * BAND_ROW
-                + if landing > drag.from { BAND_ROW } else { 0.0 };
-            let line = LogicalRect {
-                left: bounds.left + 8.0,
-                top: line_y - 1.0,
-                right: bounds.right - 8.0,
-                bottom: line_y + 1.0,
-            };
-            context.fill_rect(line, palette.accent)?;
-            let top = drag.y - BAND_ROW / 2.0;
-            let row = LogicalRect {
-                top,
-                bottom: top + BAND_ROW,
-                ..bounds
-            };
+            let onto = drop_index(bounds.top, drag.y, count);
+            if let Some((at, below, indent)) = drop_mark(&self.model.band, drag.from, onto) {
+                let line_y = line_box(at as f32).top + if below { BAND_ROW } else { 0.0 };
+                let mark = LogicalRect {
+                    left: bounds.left + 8.0 + indent,
+                    top: line_y - 1.0,
+                    right: bounds.right - 8.0,
+                    bottom: line_y + 1.0,
+                };
+                context.fill_rect(mark, palette.accent)?;
+            }
+            let row = line_box((drag.y - bounds.top) / BAND_ROW - 0.5);
             context.fill_shape(&self.plate(row, 6.0), Fill::Solid(palette.surface_control))?;
             draw_corner_ticks(context, palette, row)?;
-            self.draw_band_row(context, palette, row, drag.from, true)?;
+            self.draw_band_line(context, palette, row, drag.from, true)?;
         }
-        let add_top = bounds.top + band.len() as f32 * BAND_ROW + 8.0;
+        let add_top = bounds.top + count as f32 * BAND_ROW + 8.0;
         let add_label = self.catalog.text(copy::ADD_TO_BAND);
         let add_width = button_width(context, add_label, false);
         let add = LogicalRect {
@@ -145,143 +129,41 @@ impl SettingsView {
             disabled: locked,
         };
         self.draw_row_button(context, palette, add, button)?;
-        if self.band_menu && !locked {
+        if self.band.menu && !locked {
             self.draw_band_menu(context, palette, add)?;
         }
         Ok(())
     }
 
-    /// One chip's row: grip, glyph, name, and its remove glyph.
-    fn draw_band_row(
-        &mut self,
-        context: &mut RenderContext<'_>,
-        palette: &Palette,
-        row: LogicalRect,
-        index: usize,
-        quiet: bool,
-    ) -> Result<(), RenderError> {
-        let Some(choice) = self.model.band.get(index).cloned() else {
-            return Ok(());
-        };
-        let target = Target::BandRow(index);
-        let hovered = self.hover == Some(target) && !quiet;
-        if hovered {
-            context.fill_shape(&self.plate(row, 6.0), Fill::Solid(palette.surface_control))?;
-        }
-        let center = (row.top + row.bottom) / 2.0;
-        let grip_ink = if hovered {
-            palette.text_secondary
-        } else {
-            palette.text_tertiary
-        };
-        if !self.band_locked() {
-            for (column, line) in [
-                (0.0, -4.0),
-                (4.0, -4.0),
-                (0.0, 0.0),
-                (4.0, 0.0),
-                (0.0, 4.0),
-                (4.0, 4.0),
-            ] {
-                let dot = LogicalRect {
-                    left: row.left + 12.0 + column,
-                    top: center + line - 1.0,
-                    right: row.left + 14.0 + column,
-                    bottom: center + line + 1.0,
-                };
-                context.fill_rect(dot, grip_ink)?;
-            }
-        }
-        let readable = choice.item.is_some();
-        let ink = if self.band_locked() || !readable {
-            palette.text_disabled
-        } else {
-            palette.text_primary
-        };
-        let glyph = LogicalRect {
-            left: row.left + 32.0,
-            top: center - 10.0,
-            right: row.left + 52.0,
-            bottom: center + 10.0,
-        };
-        draw_listed_glyph(context, chip_glyph(&choice), glyph, ink, self.finish())?;
-        let label = if readable {
-            choice.label.clone()
-        } else {
-            self.catalog
-                .fill(copy::BAND_CHIP_UNAVAILABLE, [&choice.label])
-        };
-        let label_box = LogicalRect {
-            left: row.left + 60.0,
-            right: row.right - 36.0,
-            ..row
-        };
-        context.draw_text(
-            &label,
-            TextStyle::Body,
-            label_box,
-            ink,
-            TextAlignment::Leading,
-        )?;
-        if self.shows_focus(target) {
-            crate::ui::controls::draw_focus_ring(context, palette, self.style, row, 6.0)?;
-        }
-        if self.band_locked() || quiet {
-            return Ok(());
-        }
-        let remove = LogicalRect {
-            left: row.right - 30.0,
-            top: center - 10.0,
-            right: row.right - 10.0,
-            bottom: center + 10.0,
-        };
-        let remove_target = Target::BandRemove(index);
-        if self.hover == Some(remove_target) {
-            context.fill_shape(&self.plate(remove, 4.0), Fill::Solid(palette.plate_hover))?;
-        }
-        let cross = LogicalRect {
-            left: remove.left + 5.0,
-            top: remove.top + 5.0,
-            right: remove.right - 5.0,
-            bottom: remove.bottom - 5.0,
-        };
-        context.stroke_glyph(
-            &glyph_edit::CLOSE,
-            cross,
-            palette.text_secondary,
-            GlyphFinish::Round,
-        )?;
-        self.hits.push((remove, remove_target));
-        self.hits.push((row, target));
-        Ok(())
-    }
-
-    /// Whether `config.ini` sets the band.
+    /// Whether `config.ini` sets the side panel.
     pub(in crate::ui) fn band_locked(&self) -> bool {
         self.model
             .settings
             .is_locked(crate::config::SettingKey::StartSideItems)
     }
-}
 
-impl SettingsView {
-    /// Take the band's chip at `index` off, said with its Undo.
-    pub(in crate::ui) fn remove_band_chip(&mut self, index: usize) -> SettingsOutcome {
-        let mut band = self.band_entries();
-        if index >= band.len() || self.band_locked() {
-            return SettingsOutcome::unchanged();
+    /// Close "+ Add" and its cascade.
+    pub(in crate::ui) fn close_band_menu(&mut self) {
+        self.band.menu = false;
+        self.band.cascade = None;
+    }
+
+    /// After a layout: scroll the focused line into view once an edit asked
+    /// for it and the line is there.
+    pub(in crate::ui) fn reveal_band_line(&mut self) {
+        if !self.band.reveal {
+            return;
         }
-        band.remove(index);
-        let chip = self.model.band.get(index).cloned();
-        self.focus = None;
-        let items = &self.model.settings.start_side_items;
-        let (edits, label) = Self::band_edit(items, band, copy::STEP_BAND_REMOVED, chip.as_ref());
-        SettingsOutcome::action(SettingsAction::Commit {
-            label,
-            edits,
-            coalesce: None,
-            announce: true,
-        })
+        let Some(Target::BandRow(at)) = self.focus else {
+            self.band.reveal = false;
+            return;
+        };
+        let Some(row) = self.layout.row(RowId::Band).filter(|_| at < self.model.band.len()) else {
+            return;
+        };
+        self.band.reveal = false;
+        let top = row.control.top + at as f32 * BAND_ROW;
+        self.scroll_into_view(LogicalRect { top, bottom: top + BAND_ROW + 16.0, ..row.control });
     }
 }
 
@@ -291,85 +173,218 @@ impl SettingsView {
 
 #[cfg(test)]
 mod tests {
-    use crate::config::{BandEntry, BarStyle, reload_config_file};
+    use crate::config::{BandEntry, BarStyle, Edit, PanelSide, SideItem, reload_config_file};
     use crate::locale::Catalog;
-    use crate::ui::settings::SettingsView;
-    use crate::ui::settings::model::{BandChoice, SettingsModel};
+    use crate::ui::settings::band_model::{BandCascade, BandChoice, BandLine, BandOffer, band_lines};
+    use crate::ui::settings::band_tools::{BandTool, EmptyItem};
+    use crate::ui::settings::model::SettingsModel;
     use crate::ui::settings::outcome::SettingsAction;
+    use crate::ui::settings::rows::RowId;
     use crate::ui::settings::target::Target;
     use crate::ui::settings::test_model::{model, model_with};
+    use crate::ui::settings::{SettingsOutcome, SettingsView};
     use crate::ui::start::{StartKey, StartKeyEvent, StartModifiers};
     use std::time::Instant;
 
-    fn chip(token: &str, copy_label: Option<&'static str>) -> BandChoice {
-        let copy_label = copy_label.and(crate::ui::copy::builtin_name(token));
+    fn builtin(token: &str) -> BandEntry {
+        BandEntry::Builtin(token.to_owned())
+    }
+
+    fn chip(entry: &BandEntry) -> BandChoice {
+        let token = match entry {
+            BandEntry::Builtin(token) => token.clone(),
+            other => other.text(),
+        };
         BandChoice {
-            entry: BandEntry::Builtin(token.to_owned()),
-            label: token.to_owned(),
-            copy_label,
+            entry: entry.clone(),
+            copy_label: crate::ui::copy::builtin_name(&token),
+            label: token,
             item: None,
         }
     }
 
-    fn with_band(mut model: SettingsModel) -> SettingsModel {
-        model.band = vec![chip("lock", Some("Lock")), chip("snip", Some("Snip"))];
+    fn with_items(mut model: SettingsModel, items: Vec<SideItem>) -> SettingsModel {
+        model.band = band_lines(&items, &chip);
+        model.settings.start_side_items = items;
         model
     }
 
-    #[test]
-    fn a_band_config_ini_sets_is_neither_removed_nor_moved() {
-        let config = reload_config_file(Some(b"[start]\nband = builtin:lock, builtin:snip\n"))
-            .expect("the file reads");
-        let mut view = SettingsView::new(
-            with_band(model_with(&config)),
-            BarStyle::Premium,
-            Catalog::english(),
-        );
-        let now = Instant::now();
-        assert_eq!(
-            view.activate(Target::BandRemove(0), now).action,
-            SettingsAction::None
-        );
-        view.focus = Some(Target::BandRow(0));
-        let alt_down = StartKeyEvent::Pressed {
-            key: StartKey::Down,
-            modifiers: StartModifiers {
-                alt: true,
-                ..StartModifiers::default()
-            },
-            repeat: false,
+    fn view_of(items: Vec<SideItem>) -> SettingsView {
+        SettingsView::new(with_items(model(), items), BarStyle::Premium, Catalog::english())
+    }
+
+    /// The items a commit writes, its step's words and whether it is said.
+    fn committed(outcome: SettingsOutcome) -> (Vec<SideItem>, String, bool) {
+        let SettingsAction::Commit { label, edits, announce, .. } = outcome.action else {
+            panic!("a commit, not {:?}", outcome.action);
         };
-        assert!(!matches!(
-            view.on_key(alt_down, now).action,
-            SettingsAction::Commit { .. }
-        ));
+        let [Edit::SideItems(items)] = &edits[..] else {
+            panic!("one side panel edit, not {edits:?}");
+        };
+        (items.clone(), label.render(Catalog::english()), announce)
+    }
+
+    fn key(view: &mut SettingsView, key: StartKey, alt: bool) -> SettingsOutcome {
+        let modifiers = StartModifiers { alt, ..StartModifiers::default() };
+        view.on_key(StartKeyEvent::Pressed { key, modifiers, repeat: false }, Instant::now())
     }
 
     #[test]
-    fn a_chip_is_never_added_to_a_band_config_ini_sets() {
-        let config =
-            reload_config_file(Some(b"[start]\nband = builtin:lock\n")).expect("the file reads");
-        let mut model = with_band(model_with(&config));
-        model.band_choices = vec![chip("show_desktop", Some("Show desktop"))];
+    fn the_list_runs_as_the_panel_with_icons_set_in_and_unreadable_items_kept() {
+        let items = vec![
+            SideItem::Action(builtin("lock")),
+            SideItem::Icons(vec![builtin("snip"), builtin("show_desktop")]),
+            SideItem::Divider,
+            SideItem::Unreadable("bad".to_owned()),
+            SideItem::Icons(Vec::new()),
+        ];
+        let places: Vec<_> = band_lines(&items, &chip).iter().map(BandLine::place).collect();
+        let expected = [Some((0, None)), Some((1, None)), Some((1, Some(0))), Some((1, Some(1)))];
+        assert_eq!(places[..4], expected);
+        assert_eq!(places[4..], [Some((2, None)), None, Some((3, None))], "the unreadable item names no place");
+    }
+
+    #[test]
+    fn a_side_panel_config_ini_sets_is_neither_edited_nor_moved() {
+        let config = reload_config_file(Some(b"[start]\nband = builtin:lock, builtin:snip\n")).expect("the file reads");
+        let items = vec![SideItem::Action(builtin("lock")), SideItem::Action(builtin("snip"))];
+        let mut model = with_items(model_with(&config), items);
+        model.band_choices = vec![BandOffer { cascade: BandCascade::Tools, choice: chip(&builtin("show_desktop")) }];
         let mut view = SettingsView::new(model, BarStyle::Premium, Catalog::english());
-        let outcome = view.activate(Target::BandChoice(0), Instant::now());
-        assert_eq!(outcome.action, SettingsAction::None);
+        let now = Instant::now();
+        assert_eq!(view.activate(Target::BandTool(0, BandTool::Remove), now).action, SettingsAction::None);
+        assert_eq!(view.activate(Target::BandChoice(0), now).action, SettingsAction::None);
+        assert_eq!(view.activate(Target::BandInsert(EmptyItem::Divider), now).action, SettingsAction::None);
+        view.focus = Some(Target::BandRow(0));
+        assert_eq!(key(&mut view, StartKey::Down, true).action, SettingsAction::None);
+        assert_eq!(key(&mut view, StartKey::Delete, false).action, SettingsAction::None);
     }
 
     #[test]
-    fn a_removed_built_in_chip_is_named_by_its_copy() {
-        let mut view = SettingsView::new(with_band(model()), BarStyle::Premium, Catalog::english());
-        let outcome = view.activate(Target::BandRemove(1), Instant::now());
-        let SettingsAction::Commit {
-            label, announce, ..
-        } = outcome.action
-        else {
+    fn a_removed_action_is_named_by_its_copy_said_with_undo_and_the_focus_takes_the_next() {
+        let mut view = view_of(vec![SideItem::Action(builtin("snip")), SideItem::Divider]);
+        view.focus = Some(Target::BandRow(0));
+        let (items, words, announce) = committed(key(&mut view, StartKey::Delete, false));
+        assert_eq!(items, [SideItem::Divider]);
+        assert_eq!(words, "Removed Snip from the side panel");
+        assert!(announce);
+        assert_eq!(view.focus, Some(Target::BandRow(0)));
+    }
+
+    #[test]
+    fn show_as_an_icon_joins_the_row_above_and_with_its_name_comes_back_after_it() {
+        let mut view = view_of(vec![SideItem::Icons(vec![builtin("lock")]), SideItem::Action(builtin("snip"))]);
+        let (items, words, _) = committed(view.activate(Target::BandTool(2, BandTool::AsIcon), Instant::now()));
+        assert_eq!(items, [SideItem::Icons(vec![builtin("lock"), builtin("snip")])]);
+        assert_eq!(words, "Showed Snip as an icon");
+        assert_eq!(view.focus, Some(Target::BandRow(2)), "on the icon it became");
+        let mut view = view_of(items);
+        let (items, words, _) = committed(view.activate(Target::BandTool(1, BandTool::WithName), Instant::now()));
+        assert_eq!(items, [SideItem::Icons(vec![builtin("snip")]), SideItem::Action(builtin("lock"))]);
+        assert_eq!(words, "Showed Lock with its name");
+        assert_eq!(view.focus, Some(Target::BandRow(2)));
+    }
+
+    #[test]
+    fn alt_with_an_arrow_moves_the_focused_line_and_the_focus_follows() {
+        let items = vec![SideItem::Divider, SideItem::Icons(vec![builtin("lock")]), SideItem::Action(builtin("snip"))];
+        let mut view = view_of(items);
+        view.focus = Some(Target::BandRow(0));
+        let (items, words, announce) = committed(key(&mut view, StartKey::Down, true));
+        assert_eq!(items[1], SideItem::Divider);
+        assert_eq!(words, "Moved a divider in the side panel");
+        assert!(!announce);
+        assert_eq!(view.focus, Some(Target::BandRow(2)), "the divider's line under the row and its icon");
+        let mut view = view_of(vec![SideItem::Action(builtin("lock")), SideItem::Action(builtin("snip"))]);
+        view.focus = Some(Target::BandRow(0));
+        assert_eq!(key(&mut view, StartKey::Up, true).action, SettingsAction::None, "the first goes no higher");
+    }
+
+    #[test]
+    fn an_action_let_go_over_an_icon_row_joins_it_and_anything_else_takes_the_place() {
+        let items = vec![SideItem::Icons(vec![builtin("lock")]), SideItem::Divider, SideItem::Action(builtin("snip"))];
+        let mut view = view_of(items.clone());
+        let (joined, words, _) = committed(view.drop_band_line(3, 1));
+        assert_eq!(joined, [SideItem::Icons(vec![builtin("snip"), builtin("lock")]), SideItem::Divider]);
+        assert_eq!(words, "Moved Snip in the side panel");
+        let mut view = view_of(items);
+        let (moved, _, _) = committed(view.drop_band_line(2, 0));
+        assert_eq!(moved[0], SideItem::Divider);
+        assert_eq!(view.drop_band_line(1, 1).action, SettingsAction::None, "an icon never lifts");
+    }
+
+    #[test]
+    fn an_icon_row_from_add_lands_at_the_end_focused_and_scrolled_into_view() {
+        let mut view = view_of(vec![SideItem::Action(builtin("lock")), SideItem::Unreadable("bad".to_owned())]);
+        view.activate(Target::BandAdd, Instant::now());
+        assert!(view.band.menu);
+        let (items, words, _) = committed(view.activate(Target::BandInsert(EmptyItem::IconRow), Instant::now()));
+        assert_eq!(items[2], SideItem::Icons(Vec::new()));
+        assert_eq!(words, "Added an icon row to the side panel");
+        assert_eq!(view.focus, Some(Target::BandRow(2)));
+        assert!(view.band.reveal && !view.band.menu);
+    }
+
+    #[test]
+    fn an_entry_the_panel_shows_already_is_refused_under_the_list() {
+        let mut model = with_items(model(), vec![SideItem::Icons(vec![builtin("lock")]), SideItem::Action(builtin("snip"))]);
+        model.band_choices = vec![BandOffer { cascade: BandCascade::Tools, choice: chip(&builtin("lock")) }];
+        let mut view = SettingsView::new(model, BarStyle::Premium, Catalog::english());
+        assert_eq!(view.activate(Target::BandChoice(0), Instant::now()).action, SettingsAction::None);
+        let (_, words) = view.note.clone().expect("a refusal");
+        assert_eq!(words.render(Catalog::english()), "That is on the side panel already.");
+    }
+
+    #[test]
+    fn a_full_panel_refuses_under_the_list_and_writes_nothing() {
+        let mut view = view_of(vec![SideItem::Divider; 32]);
+        let outcome = view.activate(Target::BandInsert(EmptyItem::Divider), Instant::now());
+        assert_eq!(outcome.action, SettingsAction::None);
+        let (row, words) = view.note.clone().expect("a refusal");
+        assert_eq!(row, RowId::Band);
+        assert_eq!(words.render(Catalog::english()), "The side panel is full: it holds 32 items at most.");
+    }
+
+    #[test]
+    fn a_cascade_opens_beside_add_and_esc_closes_one_level_at_a_time() {
+        let mut model = with_items(model(), Vec::new());
+        model.band_choices = vec![BandOffer { cascade: BandCascade::Places, choice: chip(&builtin("downloads")) }];
+        let mut view = SettingsView::new(model, BarStyle::Premium, Catalog::english());
+        let now = Instant::now();
+        view.activate(Target::BandAdd, now);
+        assert_eq!(view.activate(Target::BandCascade(BandCascade::Tools), now).action, SettingsAction::None);
+        assert_eq!(view.band.cascade, None, "an empty list opens nothing");
+        view.focus = Some(Target::BandCascade(BandCascade::Places));
+        key(&mut view, StartKey::Right, false);
+        assert_eq!(view.band.cascade, Some(BandCascade::Places));
+        assert_eq!(view.focus, Some(Target::BandChoice(0)), "on its first row");
+        key(&mut view, StartKey::Escape, false);
+        assert_eq!((view.band.menu, view.band.cascade), (true, None));
+        assert_eq!(view.focus, Some(Target::BandCascade(BandCascade::Places)));
+        key(&mut view, StartKey::Escape, false);
+        assert!(!view.band.menu);
+        assert_eq!(view.focus, Some(Target::BandAdd));
+        view.activate(Target::BandAdd, now);
+        view.activate(Target::BandCascade(BandCascade::Routines), now);
+        assert_eq!(view.band.cascade, Some(BandCascade::Routines), "it always offers a new routine");
+        let (items, words, _) = committed(view.activate(Target::BandChoice(0), now));
+        assert_eq!(items, [SideItem::Action(builtin("downloads"))]);
+        assert_eq!(words, "Added Downloads to the side panel");
+        let SettingsAction::OpenRecord(request) = view.activate(Target::BandNew(BandCascade::Routines), now).action else {
+            panic!("the editor opens");
+        };
+        assert!(request.to_side, "the new routine lands on the panel once written");
+    }
+
+    #[test]
+    fn the_panel_side_row_puts_the_panel_on_the_side_chosen() {
+        let mut view = view_of(Vec::new());
+        assert_eq!(view.chosen(RowId::PanelSide), Some(1), "on the right by default");
+        let outcome = view.activate(Target::Segment(RowId::PanelSide, 0), Instant::now());
+        let SettingsAction::Commit { label, edits, .. } = outcome.action else {
             panic!("a commit");
         };
-        assert!(announce);
-        assert_eq!(
-            label.render(Catalog::english()),
-            "Removed Snip from the side panel"
-        );
+        assert_eq!(edits, [Edit::StartSide(PanelSide::Left)]);
+        assert_eq!(label.render(Catalog::english()), "Panel side to Left");
     }
 }

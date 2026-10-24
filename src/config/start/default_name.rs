@@ -20,8 +20,10 @@ pub enum DefaultName {
     UnnamedFolder,
     /// A tile whose target cannot be read, or names something gone.
     Unavailable,
-    /// A label with no text.
+    /// A label with no text, and a side panel's divider.
     Divider,
+    /// A side panel's icon row.
+    IconRow,
     /// A tab with no `name` of its own, by its place among its panel's tabs,
     /// from 1.
     UnnamedTab(usize),
@@ -68,6 +70,7 @@ impl DefaultName {
             DefaultName::UnnamedFolder => "name.unnamed_folder".to_owned(),
             DefaultName::Unavailable => "name.unavailable".to_owned(),
             DefaultName::Divider => "name.divider".to_owned(),
+            DefaultName::IconRow => "name.icon_row".to_owned(),
             DefaultName::UnnamedTab(number) => {
                 return crate::locale::Catalog::english().fill_named("name.unnamed_tab", &[("number", &number.to_string())]);
             }

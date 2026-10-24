@@ -385,9 +385,13 @@ lock_layout.label = Verrouiller la disposition
 lock_layout.help = Hors du mode modification, le glisser-déposer est désactivé.
 lock_layout.keywords = verrouiller disposition glisser vignettes
 lock_layout.step = verrouillage de la disposition
-band.label = Icônes du panneau latéral
-band.help = La rangée d'icônes en haut du panneau latéral de Démarrer, dans l'ordre.
-band.keywords = panneau latéral actions rapides compte alimentation icônes commandes rapides verrouiller capture bureau ordre
+panel_side.label = Côté du panneau
+panel_side.help = Où se placent le compte, vos actions et l'alimentation dans Démarrer.
+panel_side.keywords = panneau latéral actions rapides gauche droite compte alimentation colonne
+panel_side.step = côté du panneau
+band.label = Éléments
+band.help = De haut en bas, entre le compte et l'alimentation.
+band.keywords = panneau latéral actions rapides icônes rangée séparateur commandes rapides routines emplacements outils verrouiller capture bureau ordre
 start_hotkey.label = Ouvrir Démarrer
 start_hotkey.help = Ouvre ou ferme Démarrer sur l'écran actif.
 start_hotkey.keywords = raccourci clavier touches démarrer ctrl maj espace premier plan fenêtre
@@ -733,6 +737,8 @@ sample_interval.two_seconds = 2 s
 sample_interval.five_seconds = 5 s
 hive_mode.minimize_others = Réduire tout le reste
 hive_mode.keep_others = Garder le reste ouvert
+panel_side.left = À gauche
+panel_side.right = À droite
 language.follow_windows = Comme Windows
 same_everywhere = Général
 general_value = Général ({value})
@@ -874,6 +880,14 @@ reset_all = réinitialisation complète
 band_added = ajout au panneau latéral ({chip})
 band_removed = retrait du panneau latéral ({chip})
 band_moved = déplacement dans le panneau latéral ({chip})
+band_as_icon = affichage en icône ({chip})
+band_with_name = affichage avec son nom ({chip})
+icon_row_added = ajout d'une rangée d'icônes au panneau latéral
+divider_added = ajout d'un séparateur au panneau latéral
+icon_row_removed = retrait d'une rangée d'icônes du panneau latéral
+divider_removed = retrait d'un séparateur du panneau latéral
+icon_row_moved = déplacement d'une rangée d'icônes dans le panneau latéral
+divider_moved = déplacement d'un séparateur dans le panneau latéral
 hotkey_set = raccourci {hotkey} ({chord})
 hotkey_cleared = raccourci {hotkey} effacé
 screen_choice = {setting} ({choice}) sur l'écran {number}
@@ -967,7 +981,6 @@ start_button_letters = Tapez une ou deux lettres ou chiffres.
 
 [settings.band]
 chip_unavailable = {chip} (indisponible ici)
-has_every_chip = Toutes les actions sont déjà dans cette rangée.
 
 [settings.reason]
 works_while_replacing = Fonctionne quand Hexway remplace la barre des tâches Windows.
@@ -1239,6 +1252,43 @@ empty = Ajoutez des actions en modifiant Démarrer.
 power = Marche/Arrêt
 panel_full = Le panneau latéral est plein : il contient 32 éléments au plus.
 row_full = Cette rangée est pleine.
+add = Ajouter
+drag_actions_here = Glissez des actions ici
+places = Emplacements
+tools = Outils
+quick_command = Commande rapide
+routine = Routine
+icon_row = Rangée d'icônes
+divider = Séparateur
+show_as_icon = Afficher en icône
+show_with_name = Afficher avec son nom
+move_up = Monter
+move_down = Descendre
+remove_icon_row = Retirer la rangée d'icônes
+remove_divider = Retirer le séparateur
+put_left = Placer le panneau à gauche
+put_right = Placer le panneau à droite
+grid_only = Groupes, étiquettes et panneaux à onglets restent sur la grille
+held = C'est déjà dans le panneau latéral.
+launcher = Les vignettes définies dans config.ini restent sur la grille.
+ends_session = Les actions qui ferment la session restent dans leurs menus.
+
+[start.edit]
+move_in_side = déplacement dans le panneau latéral ({name})
+add_icon_row = ajout d'une rangée d'icônes
+add_side_divider = ajout d'un séparateur
+remove_icon_row = retrait d'une rangée d'icônes
+show_as_icon = affichage en icône ({name})
+show_with_name = affichage avec son nom ({name})
+panel_side = placement du panneau de l'autre côté
+
+[start.said]
+removed_icon_row[=1] = Rangée d'icônes retirée ; son action revient dans le panneau.
+removed_icon_row[one] = Rangée d'icônes retirée ; ses {count} actions reviennent dans le panneau.
+removed_icon_row[other] = Rangée d'icônes retirée ; ses {count} actions reviennent dans le panneau.
+
+[name]
+icon_row = rangée d'icônes
 
 [start.all_apps]
 loading = Chargement des applications...

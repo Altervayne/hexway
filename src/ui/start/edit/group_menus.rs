@@ -15,7 +15,7 @@ use super::super::start_menu_copy::{
 use super::super::Start;
 use super::super::drag::Spot;
 use super::NameSubject;
-use super::menus::{MenuAction, MenuRow};
+use super::menu_row::{MenuAction, MenuRow};
 use crate::config::{
     Anchor, Footprint, FootprintBounds, GROUP_FOOTPRINTS, ItemAddress, LABEL_FOOTPRINTS, LabelAlign, LayoutEdit,
     StartItem, TileSize,

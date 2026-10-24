@@ -7,7 +7,7 @@ use super::cells::place_at;
 use super::label_edits::{add_group, add_label, align_label, full_width, set_label_text};
 use super::operations::{detach, make_folder, move_into_folder, place_on_page};
 use super::page_edits::{delete_page, folder_from_selection, ungroup};
-use super::paging::{add_page, pin};
+use super::paging::{add_page, land};
 use super::panel_edits::{add_panel, add_tab, move_tab, place_in_tab, remove_panel, remove_tab, rename_tab, resize_panel};
 use super::places::{address_of, announce, identity, locks, resolve, resolve_page};
 use super::tree::{Node, NodeId, TileNode, Tree};
@@ -51,8 +51,12 @@ pub(super) fn apply(tree: &mut Tree, edit: &LayoutEdit) -> Result<Applied, Arran
             let path = resolve(tree, item)?;
             let (_, name) = identity(tree, path);
             let id = place_on_page(tree, path, *page, *cell)?;
+            // Sent to another page's first free cell, it says where it went.
+            let landed = (*page).min(tree.pages.len().saturating_sub(1));
+            let sent = cell.is_none() && path.page != landed;
+            let said = sent.then(|| EditSaid::MovedToPage { name: name.clone(), others: 0, page: landed + 1 });
             let mut applied = Applied::labelled(EditLabel::Move(name));
-            applied.announcement = announce(tree, None, &[]);
+            applied.announcement = announce(tree, said, &[]);
             focus_on(tree, &id, &mut applied);
             Ok(applied)
         }
@@ -234,6 +238,7 @@ pub(super) fn apply(tree: &mut Tree, edit: &LayoutEdit) -> Result<Applied, Arran
             target_path,
             label,
             page,
+            cell,
         } => {
             let id = tree.fresh();
             let tile = TileNode {
@@ -250,7 +255,7 @@ pub(super) fn apply(tree: &mut Tree, edit: &LayoutEdit) -> Result<Applied, Arran
                 appearance: TileAppearance::default(),
                 cell: None,
             };
-            let landed = pin(tree, tile, *page);
+            let landed = land(tree, Node::Tile(tile), *page, *cell);
             let mut applied = Applied::labelled(EditLabel::Pin(label.clone()));
             applied.announcement = vec![EditSaid::PinnedTo {
                 label: label.clone(),

@@ -1,6 +1,6 @@
 //! The pointer in the settings window: what it rests on, a press and the
-//! release that makes it a click, the wheel, the scroll thumb and a band
-//! chip being dragged. A target answers only within its own region, so a row
+//! release that makes it a click, the wheel, the scroll thumb and a side
+//! panel item being dragged. A target answers only within its own region, so a row
 //! scrolled under the title bar is never clicked through it. A press away
 //! from a field being typed in applies what was typed.
 
@@ -9,9 +9,8 @@ use std::time::Instant;
 
 // -- Crate Imports --
 use super::SettingsView;
-use super::band_list::{BandDrag, LIFT_DISTANCE, drop_index, moved};
-use super::copy;
-use super::outcome::SettingsOutcome;
+use super::band_list::{BandDrag, LIFT_DISTANCE, drop_index};
+use super::outcome::{SettingsAction, SettingsOutcome};
 use super::rail_items::{list_scroll_limit, rail_items};
 use super::rows::RowId;
 use super::target::Target;
@@ -90,7 +89,7 @@ impl SettingsView {
                 SettingsOutcome::redraw(self.scroll != before)
             }
             StartPointerEvent::CaptureLost => {
-                self.band_drag = None;
+                self.band.drag = None;
                 self.text_pointer.release();
                 let changed = self.pressed.take().is_some();
                 self.seed_cancel()
@@ -151,7 +150,7 @@ impl SettingsView {
         if self.colours.start_button.drag.is_some() {
             return self.crop_follow(position).unwrap_or(SettingsOutcome::unchanged());
         }
-        if let Some(drag) = self.band_drag.as_mut() {
+        if let Some(drag) = self.band.drag.as_mut() {
             drag.y = position.y;
             if !drag.lifted && (drag.y - drag.pressed_y).abs() >= LIFT_DISTANCE {
                 drag.lifted = true;
@@ -174,8 +173,10 @@ impl SettingsView {
         let on_field = matches!(target, Some(Target::Search | Target::Field(_) | Target::Line(RowId::WorldCities, _)));
         let applied = if on_field { None } else { self.leave_field() };
         if let Some(Target::BandRow(index)) = target {
-            if !self.band_locked() {
-                self.band_drag = Some(BandDrag {
+            // An item's line lifts; an icon moves with its tools.
+            let lifts = matches!(self.model.band.get(index), Some(line) if line.place().is_some_and(|(_, icon)| icon.is_none()));
+            if lifts && !self.band_locked() {
+                self.band.drag = Some(BandDrag {
                     from: index,
                     pressed_y: position.y,
                     y: position.y,
@@ -186,8 +187,19 @@ impl SettingsView {
         if target.is_some_and(Target::takes_focus) {
             self.focus = target;
         }
-        if self.band_menu && !matches!(target, Some(Target::BandAdd | Target::BandChoice(_) | Target::BandPath(_))) {
-            self.band_menu = false;
+        let in_menu = matches!(
+            target,
+            Some(
+                Target::BandAdd
+                    | Target::BandChoice(_)
+                    | Target::BandPath(_)
+                    | Target::BandCascade(_)
+                    | Target::BandInsert(_)
+                    | Target::BandNew(_)
+            )
+        );
+        if self.band.menu && !in_menu {
+            self.close_band_menu();
         }
         if applied.is_none() {
             if let Some(outcome) = self
@@ -208,9 +220,9 @@ impl SettingsView {
         if let Some(outcome) = self.seed_release().or_else(|| self.crop_release()) {
             return outcome;
         }
-        if let Some(drag) = self.band_drag.take() {
+        if let Some(drag) = self.band.drag.take() {
             if drag.lifted {
-                return self.drop_band_chip(drag);
+                return self.drop_band_drag(drag);
             }
         }
         let released = self.hit_at(position);
@@ -220,28 +232,17 @@ impl SettingsView {
         }
     }
 
-    /// A lifted chip lands where it was let go.
-    fn drop_band_chip(&mut self, drag: BandDrag) -> SettingsOutcome {
-        if self.band_locked() {
-            return SettingsOutcome::redraw(true);
-        }
+    /// A lifted line lands where it was let go.
+    fn drop_band_drag(&mut self, drag: BandDrag) -> SettingsOutcome {
         let top = self
             .layout
             .row(RowId::Band)
             .map(|row| row.control.top + self.regions().viewport.top - self.scroll)
             .unwrap_or_default();
-        let band = self.band_entries();
-        let to = drop_index(top, drag.y, band.len());
-        let chip = self.model.band.get(drag.from).cloned();
-        match moved(&band, drag.from, to) {
-            Some(band) => {
-                self.focus = Some(Target::BandRow(to));
-                self.commit_edits(
-                    Self::band_edit(&self.model.settings.start_side_items, band, copy::STEP_BAND_MOVED, chip.as_ref()),
-                    None,
-                )
-            }
-            None => SettingsOutcome::redraw(true),
+        let onto = drop_index(top, drag.y, self.model.band.len());
+        match self.drop_band_line(drag.from, onto) {
+            outcome if outcome.action == SettingsAction::None => SettingsOutcome::redraw(true),
+            outcome => outcome,
         }
     }
 

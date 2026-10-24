@@ -149,14 +149,19 @@ impl SettingsView {
                 _ => SettingsOutcome::unchanged(),
             },
             Target::BandRow(_) | Target::Scrollbar => SettingsOutcome::redraw(true),
-            Target::BandRemove(index) => self.remove_band_chip(index),
+            Target::BandTool(line, tool) => self.use_band_tool(line, tool),
             Target::BandAdd => {
-                self.band_menu = !self.band_menu;
+                let open = !self.band.menu;
+                self.close_band_menu();
+                self.band.menu = open && !self.band_locked();
                 SettingsOutcome::redraw(true)
             }
-            Target::BandChoice(index) => self.add_band_chip(index),
+            Target::BandChoice(index) => self.add_band_entry(index),
+            Target::BandCascade(cascade) => self.toggle_band_cascade(cascade),
+            Target::BandInsert(item) => self.add_band_empty(item),
+            Target::BandNew(cascade) => self.new_band_record(cascade),
             Target::BandPath(kind) if !self.band_locked() => {
-                self.band_menu = false;
+                self.close_band_menu();
                 act(SettingsAction::AddPathToBand(kind))
             }
             Target::BandPath(_) => SettingsOutcome::unchanged(),

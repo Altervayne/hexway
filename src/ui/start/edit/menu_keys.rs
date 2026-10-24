@@ -11,10 +11,21 @@ use super::super::{Start, StartKey, StartOutcome};
 impl Start {
     /// A key while a menu is open: Up and Down move (in a text field's menu
     /// round its ends, stepping over the rows that are off), Enter runs,
-    /// anything else does nothing.
+    /// Right and Left open and close a cascade, an open cascade takes the
+    /// keys it opened by, and Tab closes the menu, the focus back on what
+    /// opened it; anything else does nothing.
     pub(in crate::ui::start) fn menu_key(&mut self, key: StartKey) -> StartOutcome {
         if key == StartKey::Enter && self.menu_enter_held {
             return StartOutcome::unchanged();
+        }
+        if key == StartKey::Tab {
+            let opener = self.arrange.menu.as_ref().and_then(|menu| menu.opener);
+            self.close_menu();
+            self.focus = opener.or(self.focus);
+            return StartOutcome::redraw(true);
+        }
+        if let Some(outcome) = self.cascade_key(key).or_else(|| self.cascade_parent_key(key)) {
+            return outcome;
         }
         let Some(menu) = self.arrange.menu.as_mut() else {
             return StartOutcome::unchanged();
@@ -42,6 +53,7 @@ impl Start {
                 }
                 menu.selected = Some(next);
                 self.motion.menu_repaint();
+                self.follow_menu_selection();
                 StartOutcome::redraw(true)
             }
             StartKey::Enter => match menu.selected {
@@ -52,7 +64,7 @@ impl Start {
         }
     }
 
-    /// Close the open menu.
+    /// Close the open menu, and its cascade with it.
     pub(in crate::ui::start) fn close_menu(&mut self) -> bool {
         let closed = self.arrange.menu.take().is_some();
         if self.panels.more_open.take().is_some() {

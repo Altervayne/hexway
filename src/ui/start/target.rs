@@ -25,12 +25,19 @@ pub(super) enum Target {
     InnerHandle(usize, usize),
     /// A label out of edit mode: no hover, no press, no focus; only its menu.
     Label(usize),
-    /// The side panel: an action row, by its place in the list; an icon, by
-    /// its row's place and its own in the row; and "+N", which opens the
-    /// items with no room as a menu.
+    /// The side panel: an item, by its place in the list (in edit mode an
+    /// icon row with no icons and a divider too); an icon, by its row's
+    /// place and its own in the row; and "+N", which opens the items with
+    /// no room as a menu.
     SideItem(usize),
     SideIcon(usize, usize),
     SideMore,
+    /// The side panel's own space, for its menu; edit mode's "+ Add" on its
+    /// foot line, and the remove buttons of an item and of an icon.
+    SidePanel,
+    SideAdd,
+    SideRemove(usize),
+    SideIconRemove(usize, usize),
     /// Edit mode's "+ Add" tile at the end of the page.
     AddTile,
     PageDot(usize),
@@ -67,9 +74,10 @@ pub(super) enum Target {
     FolderItem(usize),
     FolderName,
     Scrim,
-    /// A context menu's row, and its plate.
+    /// A context menu's row, its plate, and a row of the cascade beside it.
     ContextRow(usize),
     ContextPlate,
+    CascadeRow(usize),
     /// The footer line's chip: Undo, or Redo after an undo.
     FooterChip,
     /// The footer's "Make a group" while tiles are picked.
@@ -97,6 +105,29 @@ pub(super) enum Target {
 }
 
 impl Target {
+    /// Whether a secondary or middle click on it counts: it has a menu of
+    /// its own, or a middle click opens it.
+    pub(super) fn has_menu(self) -> bool {
+        matches!(
+            self,
+            Target::Tile(_)
+                | Target::Label(_)
+                | Target::AppRow(_)
+                | Target::Row(_)
+                | Target::FolderItem(_)
+                | Target::Pill(..)
+                | Target::Inner(..)
+                | Target::Account
+                | Target::NameField
+                | Target::Query
+                | Target::SideItem(_)
+                | Target::SideIcon(..)
+                | Target::SidePanel
+                | Target::Gear
+                | Target::Power
+        )
+    }
+
     /// The item a tile's or a tab item's target names.
     pub(super) fn spot(self) -> Option<Spot> {
         match self {

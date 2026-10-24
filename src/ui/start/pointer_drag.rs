@@ -3,7 +3,9 @@
 //! the page or in a tab) or a panel's grip arms; 8 DIP of movement lifts it into a drag; the drag
 //! follows every move and wakes on its deadlines; the release ends it
 //! (`pointer_drop`). A group's, a label's or a panel's handle sizes it a cell
-//! at a time. Out of edit mode a label never arms, in a tab as on the page.
+//! at a time. Out of edit mode a label never arms, in a tab as on the page;
+//! in it a side panel item or icon arms too, and moves in the panel
+//! (`side::drag`).
 //! In edit mode a press on a tab's pill that moves drags the tab along its
 //! strip instead. A capture lost mid-drag (Alt+Tab, an elevation prompt, a
 //! display change) cancels like Esc does.
@@ -13,6 +15,7 @@ use std::time::Instant;
 
 // -- Crate Imports --
 use super::drag::{DragSession, DragSource, LIFT_DISTANCE, Press, PressTarget};
+use super::side::SideHold;
 use super::{Start, StartAction, StartOutcome, Target};
 use super::tiles::plate_of;
 use crate::config::{
@@ -53,6 +56,8 @@ impl Start {
             Target::Inner(index, inner) if !heading(index, inner) => PressTarget::Inner(index, inner),
             Target::InnerHandle(index, inner) => PressTarget::InnerHandle(index, inner),
             Target::Pill(index, tab) => PressTarget::Pill(index, tab),
+            Target::SideItem(index) if self.side_editable() => PressTarget::Side(index, None),
+            Target::SideIcon(index, entry) if self.side_editable() => PressTarget::Side(index, Some(entry)),
             _ => return,
         };
         self.arrange.press = Some(Press {
@@ -100,6 +105,9 @@ impl Start {
             self.tab_drag_moved(position);
             return Some(StartOutcome::redraw(true));
         }
+        if self.arrange.side_drag.is_some() {
+            return Some(self.side_drag_moved(position));
+        }
         if self.arrange.drag.is_none() {
             let press = self.arrange.press.as_mut()?;
             let distance = (position.x - press.start.x).hypot(position.y - press.start.y);
@@ -117,6 +125,10 @@ impl Start {
                 self.tab_drag_moved(position);
                 return Some(StartOutcome::redraw(true));
             }
+            if let PressTarget::Side(index, entry) = press.target {
+                self.begin_side_drag(SideHold { index, entry }, position);
+                return Some(StartOutcome::redraw(true));
+            }
             // With Lock Start layout on, a drag outside edit mode does nothing.
             if self.arrange.layout_locked && !self.arrange.editing {
                 return Some(StartOutcome::unchanged());
@@ -128,6 +140,7 @@ impl Start {
         let effects = session.update(&self.drag_frame(), position, now);
         self.arrange.drag = Some(session);
         self.apply_drag_effects(effects, &before, now);
+        self.aim_tile_at_side(position);
         self.motion.page_changed_in_place();
         Some(StartOutcome {
             redraw: true,
@@ -173,7 +186,7 @@ impl Start {
                 None,
                 self.folder_item_rect(inner)?,
             ),
-            PressTarget::Pill(..) => return None,
+            PressTarget::Pill(..) | PressTarget::Side(..) => return None,
         };
         let freeform = item.and_then(freeform_of);
         let size = item.map_or(TileSize::Medium, plate_of);

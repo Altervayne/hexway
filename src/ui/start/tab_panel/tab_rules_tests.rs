@@ -186,6 +186,40 @@ mod tests {
     }
 
     #[test]
+    fn a_tile_with_no_room_clear_of_a_panel_is_refused_aloud_and_never_pushes_it() {
+        let mut text = String::from(
+            "[page.p1]\norder = 1\n[container.c]\nparent = page.p1\norder = 1\ncol = 0\nrow = 1\nsize = 12x3\n\
+             [tab.t0]\nparent = container.c\norder = 1\nname = Proton\n",
+        );
+        text.push_str(&tile("mail", "tab.t0", 1, (0, 0), "medium"));
+        text.push_str(&tile("page", "page.p1", 2, (0, 5), "medium"));
+        let mut harness = Harness::new(&text, true);
+        harness.lift_to(point(60.0, 388.0), point(60.0, 120.0));
+        let drag = harness.start.arrange.drag.as_ref().expect("still held");
+        assert_eq!(drag.target, crate::ui::start::drag::DragTarget::Page, "the ghost stays on the grid");
+        assert!(drag.plan.as_ref().is_some_and(|plan| !plan.fits()), "the critical outline: {:?}", drag.plan);
+        harness.release(point(60.0, 120.0));
+        assert!(harness.edits.is_empty(), "{:?}", harness.edits);
+        let no_room = Catalog::english().text(TextKey::new("start.refusal.no_room"));
+        assert_eq!(harness.start.arrange.footer.as_ref().map(|line| line.text.as_str()), Some(no_room));
+        let (column, row) = harness.start.layout.pages[0].cells.first().map(|cell| (cell.column, cell.row)).expect("placed");
+        assert_eq!((column, row), (0, 1), "the panel stays where it was");
+    }
+
+    #[test]
+    fn alt_shift_onto_a_panel_is_refused_aloud() {
+        let mut harness = Harness::new(&panel_text("12x3", &["Proton"], 3), true);
+        harness.start.focus = Some(Target::Tile(1));
+        let moving = StartModifiers { alt: true, shift: true, control: false };
+        key(&mut harness, StartKey::Up, moving);
+        assert!(harness.edits.iter().any(|edit| matches!(edit, LayoutEdit::Place { .. })), "{:?}", harness.edits);
+        let layout = resolve_start_layout(harness.store.start(), &[]);
+        assert_eq!((layout.pages[0].cells[0].column, layout.pages[0].cells[0].row), (0, 0), "the panel stays");
+        let said = harness.start.arrange.footer.as_ref().map(|line| line.text.as_str());
+        assert_eq!(said, Some("There is no room on this page for that; nothing moved."), "said aloud");
+    }
+
+    #[test]
     fn an_item_of_a_full_tab_dropped_on_its_own_pill_is_not_refused() {
         let mut harness = Harness::new(&panel_text("4x3", &["Proton"], 3), true);
         let pill = harness.start.strip_of(0).and_then(|strip| strip.pill(0)).expect("the pill");

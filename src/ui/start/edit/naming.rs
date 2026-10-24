@@ -25,6 +25,7 @@ impl Start {
                 .and_then(|panel| Some(self.tab_label(panel.tabs.get(tab.index)?, tab.index)))
                 .unwrap_or_default(),
             NameSubject::Account { .. } => self.account.view.alias.clone().unwrap_or_default(),
+            NameSubject::Side { target, .. } => self.runs.commands.find(target).map(|record| record.name.clone()).unwrap_or_default(),
         };
         self.arrange.name = Some(NameField {
             subject,
@@ -65,19 +66,23 @@ impl Start {
         if name.is_empty() && self.naming_subject_is_label(&field.subject) {
             return None;
         }
+        // A side panel item renames the record it runs, as its tile does.
+        if let NameSubject::Side { target, .. } = field.subject {
+            return (!name.is_empty()).then_some(StartAction::RenameRecord { target, item: None, name });
+        }
         // A routine's or quick command's tile renames the record itself, so
         // the side panel, the run chip and every tile of it say the new name.
         if let Some(target) = self.record_named_by(&field.subject) {
             let NameSubject::Item(item) = field.subject else {
                 return None;
             };
-            return (!name.is_empty()).then_some(StartAction::RenameRecord { target, item, name });
+            return (!name.is_empty()).then_some(StartAction::RenameRecord { target, item: Some(item), name });
         }
         Some(StartAction::Edit(match field.subject {
             NameSubject::Item(item) => LayoutEdit::RenameItem { item, name },
             NameSubject::Page(page) => LayoutEdit::RenamePage { page, name },
             NameSubject::Tab(tab) => LayoutEdit::RenameTab { tab, name },
-            NameSubject::Account { .. } => return None,
+            NameSubject::Account { .. } | NameSubject::Side { .. } => return None,
         }))
     }
 
@@ -96,7 +101,8 @@ impl Start {
     /// selected. Returns whether it refused.
     pub(in crate::ui::start) fn refuse_empty_record_name(&mut self) -> bool {
         let refused = self.arrange.name.as_ref().is_some_and(|field| {
-            field.text.text().trim().is_empty() && self.record_named_by(&field.subject).is_some()
+            let record = self.record_named_by(&field.subject).is_some() || matches!(field.subject, NameSubject::Side { .. });
+            field.text.text().trim().is_empty() && record
         });
         if let Some(field) = self.arrange.name.as_mut().filter(|_| refused) {
             field.text = TextEdit::with_text(&field.original);

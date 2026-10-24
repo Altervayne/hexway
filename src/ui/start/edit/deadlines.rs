@@ -1,6 +1,7 @@
 //! The moments arranging wakes Start for: a pen or finger held still long
 //! enough to enter edit mode, a drag's settle and dwells, the end of a flight
-//! home or of a reflow, and the footer line and "Saved" note running out.
+//! home or of a reflow, the footer line and "Saved" note running out, and the
+//! pointer's rest on a menu row that opens or closes a cascade.
 //! Each is a deadline, never a frame loop: nothing wakes Start at rest.
 
 // -- Std Imports --
@@ -28,6 +29,7 @@ impl Start {
             footer,
             arrange.saved_until,
             self.motion.reflow_until,
+            self.menu_rest_deadline(),
         ]
         .into_iter()
         .flatten()
@@ -71,6 +73,7 @@ impl Start {
         if self.arrange.saved_until.is_some_and(|until| now >= until) {
             self.arrange.saved_until = None;
         }
+        self.settle_menu_rest(now);
         self.motion.end_reflow_by(now);
         outcome.action = StartAction::None;
         outcome.deadline = self.deadline();

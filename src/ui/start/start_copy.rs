@@ -104,6 +104,33 @@ pub(super) const LABEL_DEFAULT: TextKey = TextKey::new("name.label_default");
 // The side panel.
 /// What an empty middle says out of edit mode.
 pub(super) const SIDE_EMPTY: TextKey = TextKey::new("start.side.empty");
+// Its editing: "+ Add" and that menu's rows, an empty icon row's line, an
+// item's own rows, and the panel's own menu.
+pub(super) const SIDE_ADD: TextKey = TextKey::new("start.side.add");
+pub(super) const DRAG_ACTIONS_HERE: TextKey = TextKey::new("start.side.drag_actions_here");
+// Why a tile is not copied into the panel: it is there already, `config.ini`
+// sets it, or it ends the session.
+pub(super) const HELD: TextKey = TextKey::new("start.side.held");
+pub(super) const LAUNCHER_STAYS: TextKey = TextKey::new("start.side.launcher");
+pub(super) const ENDS_SESSION: TextKey = TextKey::new("start.side.ends_session");
+pub(super) const PLACES: TextKey = TextKey::new("start.side.places");
+pub(super) const TOOLS: TextKey = TextKey::new("start.side.tools");
+pub(super) const QUICK_COMMAND: TextKey = TextKey::new("start.side.quick_command");
+pub(super) const ROUTINE: TextKey = TextKey::new("start.side.routine");
+pub(super) const ICON_ROW: TextKey = TextKey::new("start.side.icon_row");
+pub(super) const DIVIDER: TextKey = TextKey::new("start.side.divider");
+pub(super) const SHOW_AS_ICON: TextKey = TextKey::new("start.side.show_as_icon");
+pub(super) const SHOW_WITH_NAME: TextKey = TextKey::new("start.side.show_with_name");
+pub(super) const MOVE_UP: TextKey = TextKey::new("start.side.move_up");
+pub(super) const MOVE_DOWN: TextKey = TextKey::new("start.side.move_down");
+pub(super) const REMOVE_ICON_ROW: TextKey = TextKey::new("start.side.remove_icon_row");
+pub(super) const REMOVE_DIVIDER: TextKey = TextKey::new("start.side.remove_divider");
+pub(super) const PUT_LEFT: TextKey = TextKey::new("start.side.put_left");
+pub(super) const PUT_RIGHT: TextKey = TextKey::new("start.side.put_right");
+/// Why a drag over a full icon row is refused, and a group's, a label's or a
+/// tab panel's over the side panel.
+pub(super) const ROW_FULL: TextKey = TextKey::new("start.side.row_full");
+pub(super) const GRID_ONLY: TextKey = TextKey::new("start.side.grid_only");
 
 // An item a screen of fewer rows shows away from home: where it lives.
 pub(super) const VISITING_ROW: TemplateKey<3> =

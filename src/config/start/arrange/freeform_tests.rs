@@ -414,6 +414,7 @@ mod tests {
             target_path: None,
             label: "Pinned".to_owned(),
             page: 0,
+            cell: None,
         };
         let arrangement = arrange(start.start(), &[], &edit, &mut Counter(0), &[], &|_| None)
             .expect("pinned");
@@ -435,12 +436,29 @@ mod tests {
             target_path: None,
             label: "Pinned".to_owned(),
             page: 0,
+            cell: None,
         };
         let (layout, reports) = edited(&full_medium_page(), &[], &edit);
         assert!(reports.is_empty(), "{reports:?}");
         assert_on_grid_apart(&layout);
         assert_eq!(layout.pages[0].items.len(), 36, "the full page takes nothing");
         assert_eq!(layout.pages[1].items.len(), 2, "the next page takes it");
+    }
+
+    #[test]
+    fn a_tile_sent_to_a_full_pages_first_free_cell_is_refused() {
+        let start = store(&full_medium_page(), &mut Vec::new());
+        let layout = resolve_start_layout(start.start(), &[]);
+        let other = ItemAddress {
+            page: 1,
+            index: 0,
+            tab: None,
+            folder_index: None,
+            record: layout.pages[1].items[0].record().map(str::to_owned),
+        };
+        let sent = LayoutEdit::Place { item: other, page: 0, cell: None };
+        let refused = arrange(start.start(), &[], &sent, &mut Counter(0), &[], &|_| None);
+        assert_eq!(refused.map(|_| ()), Err(ArrangeRefusal::NoRoom), "a page with no room refuses");
     }
 
     #[test]
@@ -608,6 +626,7 @@ mod tests {
                         target_path: None,
                         label: "P".to_owned(),
                         page: other_page,
+                        cell: None,
                     },
                     vec![other_page],
                 ),

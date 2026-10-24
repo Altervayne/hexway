@@ -45,6 +45,7 @@ impl AppState {
             target_path,
             label,
             page: 0,
+            cell: None,
         });
     }
 }

@@ -6,7 +6,7 @@
 
 // -- Crate Imports --
 use super::super::{Start, StartOutcome, Target};
-use super::menus::{MenuAction, MenuField, MenuRow};
+use super::menu_row::{MenuAction, MenuField, MenuRow};
 use crate::render::LogicalPoint;
 use crate::ui::controls::{TextCommand, TextMenuRow, text_menu_rows};
 

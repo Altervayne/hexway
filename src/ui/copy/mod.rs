@@ -22,6 +22,7 @@ mod places;
 mod run_words;
 mod shell_words;
 mod shown_text;
+mod side_words;
 mod status_words;
 mod start_words;
 mod tray_words;
@@ -53,7 +54,7 @@ pub use shown_text::ShownText;
 pub use status_words::*;
 pub use tray_words::*;
 pub use start_words::{
-    default_name, edit_label, edit_said, folder_name, list_text, routine_name, routine_phrase,
+    default_name, edit_label, edit_said, folder_name, item_name, list_text, routine_name, routine_phrase,
 };
 pub use start_words::SENTENCES;
 pub use window_names::{

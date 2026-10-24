@@ -6,7 +6,7 @@
 //! least 136 wide and kept inside Start; on a tab, over its pill; on
 //! the open folder it takes the panel's title; the page's name field sits in
 //! edit mode's toolbar; the account's sits over the name at the side
-//! panel's head.
+//! panel's head, and a side panel item's over its row or under its icon.
 
 // -- Crate Imports --
 use crate::config::{StartItem, TabAddress};
@@ -32,6 +32,9 @@ impl Start {
         }
         if let NameSubject::Tab(tab) = &field.subject {
             return self.tab_field_rect(tab);
+        }
+        if let NameSubject::Side { control, .. } = &field.subject {
+            return self.side_field_rect(*control);
         }
         let NameSubject::Item(address) = &field.subject else {
             return None;
@@ -86,6 +89,26 @@ impl Start {
             top: pill.top,
             right: left.round() + width,
             bottom: pill.top + FIELD_HEIGHT,
+        })
+    }
+
+    /// A side panel item's name field: over its row, or under its icon, at
+    /// least 136 wide and kept inside the panel.
+    fn side_field_rect(&self, control: Target) -> Option<LogicalRect> {
+        let place = self.hits.iter().find(|(_, hit)| *hit == control)?.0;
+        let side = self.geometry().side;
+        let width = place.width().max(FIELD_MINIMUM);
+        let left = place.left.clamp(side.left + 8.0, side.right - 8.0 - width);
+        let middle = match control {
+            Target::SideIcon(..) => place.bottom + FIELD_HEIGHT / 2.0,
+            _ => (place.top + place.bottom) / 2.0,
+        };
+        let top = (middle - FIELD_HEIGHT / 2.0).round();
+        Some(LogicalRect {
+            left: left.round(),
+            top,
+            right: left.round() + width,
+            bottom: top + FIELD_HEIGHT,
         })
     }
 

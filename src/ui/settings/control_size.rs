@@ -1,6 +1,6 @@
 //! How much room a row's control takes, measured with the fonts it draws in:
 //! the layout reads this to put the control beside the row's text, or under
-//! it. A list, the band and an open inline confirm always go under.
+//! it. A list, the side panel's list and an open inline confirm always go under.
 
 // -- Crate Imports --
 use super::radio_lines::{option_height, option_lines};
@@ -22,7 +22,7 @@ use crate::ui::controls::{
     WELL_HEIGHT, flow, segmented_size, swatch_cell_width, swatches_size, well_width, widest_line,
 };
 
-/// A band list's row, the menu's, and a list line.
+/// A side panel list's line, a menu row, and a list line.
 pub(in crate::ui) const BAND_ROW: f32 = 40.0;
 pub(in crate::ui) const MENU_ROW: f32 = 32.0;
 pub(in crate::ui) const LINE_ROW: f32 = 36.0;

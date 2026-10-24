@@ -1,21 +1,21 @@
 //! The side panel, drawn over its recessed fill: the account head (the avatar
 //! and the name, one control whose menu opens down), the person's items (an
 //! action's icon and name, an icon row's cells, a divider's line, "+N"), the
-//! line an empty middle says, and Gear and Power on the page bar's middle
-//! line. Plates show only pressed, held or focused; hover is the compositor
-//! veil. An action's name trims at its end, kept for its tip; an item
-//! Windows turned off is dimmed.
+//! line an empty middle says, then the foot (`side_foot`) and in edit mode
+//! each item's marks (`side_marks`). Plates show only pressed, held or
+//! focused; hover is the compositor veil. An action's name trims at its end,
+//! kept for its tip; an item Windows turned off is dimmed.
 
 // -- Crate Imports --
 use crate::config::BarStyle;
 use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, LogicalRect, RenderContext, TextAlignment, TextStyle};
-use crate::ui::glyphs::{draw_listed_glyph, glyph_edit, glyph_set};
+use crate::ui::glyphs::{draw_listed_glyph, glyph_edit};
 use crate::ui::start::commands::{SideSlot, SideTarget};
 use crate::ui::start::geometry::StartGeometry;
 use crate::ui::start::side_panel::{
-    ACTION_HEIGHT, AXIS, BUTTON, GEAR_LEFT, HEAD_BOTTOM, HEAD_TOP, ICON_LEFT, ICON_SIDE, INNER_LEFT, INNER_RIGHT,
-    LABEL_LEFT, LABEL_RIGHT, NAME_LEFT, NAME_RIGHT, POWER_LEFT, SidePlace, icon_cell, icon_hit,
+    ACTION_HEIGHT, AXIS, EDIT_LABEL_RIGHT, HEAD_BOTTOM, HEAD_TOP, ICON_LEFT, ICON_SIDE, INNER_LEFT, INNER_RIGHT,
+    LABEL_LEFT, LABEL_RIGHT, NAME_LEFT, NAME_RIGHT, SidePlace, icon_cell, icon_hit,
 };
 use crate::ui::start::start_copy::SIDE_EMPTY;
 use crate::ui::start::{Start, Target};
@@ -31,8 +31,11 @@ impl Start {
     ) -> Result<(), RenderError> {
         let left = geometry.side.left;
         self.side_trimmed.clear();
+        // The panel's own space answers under everything in it, for its menu.
+        self.hits.push((geometry.side, Target::SidePanel));
         self.draw_side_head(context, palette, left)?;
         let layout = self.side_layout();
+        let editable = self.side_editable();
         for place in &layout.slots {
             match self.runs.commands.side.get(place.index).cloned() {
                 Some(SideSlot::Action(target)) => self.draw_side_action(context, palette, left, *place, &target)?,
@@ -40,7 +43,11 @@ impl Start {
                 Some(SideSlot::Divider) => self.draw_side_divider(context, palette, left, *place)?,
                 None => {}
             }
+            if editable {
+                self.draw_side_marks(context, palette, left, *place)?;
+            }
         }
+        self.draw_side_drag(context, palette, left, &layout.slots)?;
         if let Some(more) = layout.more {
             let row = LogicalRect {
                 left: left + INNER_LEFT,
@@ -70,11 +77,15 @@ impl Start {
             let words = self.text(SIDE_EMPTY);
             context.draw_text(words, TextStyle::Caption, line, palette.text_tertiary, TextAlignment::Center)?;
         }
-        self.draw_side_foot(context, palette, left, layout.foot_top)
+        self.draw_side_foot(context, palette, left, layout.foot_top)?;
+        if editable {
+            self.record_side_badges(left, &layout.slots);
+        }
+        Ok(())
     }
 
     /// The text style an item's name takes.
-    fn item_style(&self) -> TextStyle {
+    pub(super) fn item_style(&self) -> TextStyle {
         match self.style {
             BarStyle::Premium => TextStyle::Body,
             BarStyle::Console => TextStyle::Label,
@@ -152,9 +163,11 @@ impl Start {
             (false, false) => (palette.text_secondary, palette.text_primary),
         };
         draw_listed_glyph(context, face.glyph, icon_box(left, row), glyph_ink, self.finish())?;
+        // In edit mode the name stops short of the remove button.
+        let right = if self.side_editable() { EDIT_LABEL_RIGHT } else { LABEL_RIGHT };
         let label = LogicalRect {
             left: left + LABEL_LEFT,
-            right: left + LABEL_RIGHT,
+            right: left + right,
             ..row
         };
         let text = self.styled(&face.label);
@@ -240,45 +253,6 @@ impl Start {
         Ok(())
     }
 
-    /// Gear and Power, on the axis and the second column, Power held while
-    /// its menu is open.
-    fn draw_side_foot(
-        &mut self,
-        context: &mut RenderContext<'_>,
-        palette: &Palette,
-        left: f32,
-        top: f32,
-    ) -> Result<(), RenderError> {
-        let settings_glyph = match self.style {
-            BarStyle::Premium => &glyph_set::SETTINGS,
-            BarStyle::Console => &glyph_set::SETTINGS_CONSOLE,
-        };
-        for (offset, target, glyph, held) in [
-            (GEAR_LEFT, Target::Gear, settings_glyph, false),
-            (POWER_LEFT, Target::Power, &glyph_set::POWER, self.power_menu_open),
-        ] {
-            let bounds = LogicalRect {
-                left: left + offset,
-                top,
-                right: left + offset + BUTTON,
-                bottom: top + BUTTON,
-            };
-            self.control_plate(context, palette, target, bounds, None, held)?;
-            let ink = match self.hover == Some(target) {
-                true => palette.text_primary,
-                false => palette.text_secondary,
-            };
-            let glyph_box = LogicalRect {
-                left: bounds.left + 6.0,
-                top: bounds.top + 6.0,
-                right: bounds.right - 6.0,
-                bottom: bounds.bottom - 6.0,
-            };
-            context.stroke_glyph(glyph, glyph_box, ink, self.finish())?;
-            self.hits.push((bounds, target));
-        }
-        Ok(())
-    }
 }
 
 /// An action row's icon box: 20 on the panel's axis, centred on the row.

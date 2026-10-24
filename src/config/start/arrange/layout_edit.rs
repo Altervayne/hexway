@@ -131,12 +131,14 @@ pub enum LayoutEdit {
         from: PageAddress,
         to: usize,
     },
-    /// Pin an app at the end of `page`, or of the next page with room.
+    /// Pin an app on `page` at the free place nearest `cell`, or at its
+    /// first free cell; on the next page with room when it has none.
     Pin {
         target: TileTarget,
         target_path: Option<String>,
         label: String,
         page: usize,
+        cell: Option<Anchor>,
     },
     /// Remove every empty, unnamed page but `keep`, leaving at least one.
     DropEmptyPages {

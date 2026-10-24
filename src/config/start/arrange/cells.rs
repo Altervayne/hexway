@@ -32,10 +32,26 @@ fn taken_cells(children: &[Node], bounds: GridBounds, except: Option<usize>) -> 
         .collect()
 }
 
+/// The cells the page of `holder` keeps for the items a screen of fewer
+/// rows shows away from it (`fit_tree`), but `moving`'s own: no other item
+/// lands there. A tab keeps none.
+fn reserved_cells(tree: &Tree, holder: Holder, moving: Option<usize>) -> Vec<CellPlacement> {
+    let Some(page) = tree.pages.get(holder.page).filter(|_| holder.tab.is_none()) else {
+        return Vec::new();
+    };
+    let moving = moving.and_then(|child| page.children.get(child)).map(Node::id);
+    tree.reserved
+        .iter()
+        .filter(|(item, home, _)| *home == page.id && Some(item) != moving)
+        .map(|(_, _, cell)| *cell)
+        .collect()
+}
+
 /// Put the child at `child` of `holder` at `wanted`, kept on the grid,
 /// pushing the items it covers, or swapping them into `vacated`, the place
-/// it left on this grid; refused when neither finds room. Returns the
-/// child's index once the grid is back in reading order.
+/// it left on this grid; refused when neither finds room. Only a tab panel
+/// moves a tab panel: a place that would move one for anything else has no
+/// room. Returns the child's index once the grid is back in reading order.
 pub(super) fn place_at(
     tree: &mut Tree,
     holder: Holder,
@@ -43,15 +59,27 @@ pub(super) fn place_at(
     wanted: Anchor,
     vacated: Option<CellPlacement>,
 ) -> Result<usize, ArrangeRefusal> {
+    let reserved = reserved_cells(tree, holder, Some(child));
     let (children, bounds) = tree.children_mut(holder).ok_or(ArrangeRefusal::Stale)?;
     let footprint = children[child].footprint().cells();
     let dropped = at(bounds.kept_inside(wanted, footprint), footprint);
     let others = grid_cells(children, bounds, Some(child));
-    let cells: Vec<CellPlacement> = others.iter().map(|(_, cell)| *cell).collect();
+    let mut cells: Vec<CellPlacement> = others.iter().map(|(_, cell)| *cell).collect();
+    cells.extend(&reserved);
     let vacated = vacated.filter(|cell| bounds.holds(*cell));
     let pushed = make_room(bounds, &cells, dropped, vacated).ok_or(ArrangeRefusal::NoRoom)?;
+    // A reserved cell never moves: a place that would move one has no room.
+    let (pushed, kept) = pushed.split_at(others.len());
+    if kept != reserved.as_slice() {
+        return Err(ArrangeRefusal::NoRoom);
+    }
+    let panel = |index: usize| matches!(children[index], Node::Panel(_));
+    let moves_panel = others.iter().zip(pushed).any(|((index, cell), moved)| cell != moved && panel(*index));
+    if moves_panel && !panel(child) {
+        return Err(ArrangeRefusal::NoRoom);
+    }
     for ((index, _), cell) in others.into_iter().zip(pushed) {
-        children[index].set_cell(Some(cell));
+        children[index].set_cell(Some(*cell));
     }
     children[child].set_cell(Some(dropped));
     Ok(in_reading_order(children, child))
@@ -60,9 +88,10 @@ pub(super) fn place_at(
 /// Put the child at `child` of `holder` at the first free cell; refused when
 /// there is none. Returns its index once the grid is in reading order.
 pub(super) fn place_free(tree: &mut Tree, holder: Holder, child: usize) -> Result<usize, ArrangeRefusal> {
+    let reserved = reserved_cells(tree, holder, Some(child));
     let (children, bounds) = tree.children_mut(holder).ok_or(ArrangeRefusal::Stale)?;
     let footprint = children[child].footprint().cells();
-    let cells = taken_cells(children, bounds, Some(child));
+    let cells = [taken_cells(children, bounds, Some(child)), reserved].concat();
     let anchor = first_free(bounds, &cells, footprint).ok_or(ArrangeRefusal::NoRoom)?;
     children[child].set_cell(Some(at(anchor, footprint)));
     Ok(in_reading_order(children, child))
@@ -72,17 +101,24 @@ pub(super) fn place_free(tree: &mut Tree, holder: Holder, child: usize) -> Resul
 /// `None` when there is none, which leaves it for the overflow. Returns its
 /// index once the grid is in reading order.
 pub(super) fn place_near(tree: &mut Tree, holder: Holder, child: usize, wanted: Anchor) -> Option<usize> {
+    let reserved = reserved_cells(tree, holder, Some(child));
     let (children, bounds) = tree.children_mut(holder)?;
     let footprint = children[child].footprint().cells();
-    let cells = taken_cells(children, bounds, Some(child));
+    let cells = [taken_cells(children, bounds, Some(child)), reserved].concat();
     let anchor = nearest_free(bounds, &cells, footprint, wanted)?;
     children[child].set_cell(Some(at(anchor, footprint)));
     Some(in_reading_order(children, child))
 }
 
-/// Whether a grid of `children` has a free cell for a footprint.
-pub(super) fn has_room(children: &[Node], bounds: GridBounds, footprint: (u32, u32)) -> bool {
-    first_free(bounds, &taken_cells(children, bounds, None), footprint).is_some()
+/// Whether the page at `page` has a free cell for a footprint, outside the
+/// cells it keeps for its items shown away from it.
+pub(super) fn has_room(tree: &Tree, page: usize, footprint: (u32, u32)) -> bool {
+    let Some(node) = tree.pages.get(page) else {
+        return false;
+    };
+    let reserved = reserved_cells(tree, Holder::page(page), None);
+    let cells = [taken_cells(&node.children, tree.page_bounds, None), reserved].concat();
+    first_free(tree.page_bounds, &cells, footprint).is_some()
 }
 
 /// Sort a grid's shown children by their cells, row by row, leaving hidden
@@ -130,11 +166,12 @@ pub(super) fn settle_overflow(tree: &mut Tree, first: usize) -> Cascaded {
             }
             moved.retain(|(id, _)| id != node.id());
             moved.push((node.id().clone(), index + 1));
+            let reserved = reserved_cells(tree, Holder::page(index + 1), None);
             let next = &mut tree.pages[index + 1];
             next.children.push(node);
             let last = next.children.len() - 1;
             let footprint = next.children[last].footprint().cells();
-            let cells = taken_cells(&next.children, bounds, Some(last));
+            let cells = [taken_cells(&next.children, bounds, Some(last)), reserved].concat();
             let cell = first_free(bounds, &cells, footprint).map(|anchor| at(anchor, footprint));
             next.children[last].set_cell(cell);
             if cell.is_some() {

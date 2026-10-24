@@ -246,6 +246,7 @@ mod tests {
             target_path: None,
             label: "Calculator".to_owned(),
             page: 0,
+            cell: None,
         };
         writer.hand(commit_edit(
             &mut session,
@@ -417,6 +418,7 @@ mod tests {
                 target_path: None,
                 label: "Pinned".to_owned(),
                 page: next(layout.pages.len()),
+                cell: None,
             },
         })
     }
@@ -750,6 +752,7 @@ mod tests {
             target_path: None,
             label: "Mail".to_owned(),
             page: 0,
+            cell: None,
         };
         let pinned = arrange(session.store().start(), &[], &pin, &mut ids, &[], &|_| None).expect("pinned");
         session.commit_operations(&pinned.operations, None).unwrap();

@@ -28,6 +28,7 @@ pub(super) fn build_tree(records: &StartRecords, launchers: &[LauncherEntry]) ->
         next_fresh: 0,
         page_bounds: PAGE_GRID,
         fitted: Vec::new(),
+        reserved: Vec::new(),
     };
     if records.has_layout {
         for page in in_order(&records.pages, |page| page.order) {

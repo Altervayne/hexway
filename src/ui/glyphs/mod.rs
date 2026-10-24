@@ -25,6 +25,7 @@ mod logo_rows;
 pub(super) mod network_glyphs;
 pub(super) mod place_glyphs;
 pub(super) mod shell_glyphs;
+pub(super) mod side_glyphs;
 mod own_logo;
 #[cfg(test)]
 mod retired_mark_tests;

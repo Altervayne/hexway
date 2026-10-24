@@ -10,7 +10,7 @@ use super::super::drag::Spot;
 use super::super::start_menu_copy::{MOVE_LEFT, MOVE_RIGHT, NEW_TAB, REMOVE_TAB, REMOVE_TAB_PANEL, RENAME_TAB};
 use super::super::{Start, Target};
 use super::NameSubject;
-use super::menus::{MenuAction, MenuRow};
+use super::menu_row::{MenuAction, MenuRow};
 use crate::config::{ItemAddress, LayoutEdit, PANEL_FOOTPRINTS, StartItem};
 use crate::ui::glyphs::glyph_edit;
 

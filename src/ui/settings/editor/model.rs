@@ -142,6 +142,8 @@ pub struct EditorView {
     pub stage_template: usize,
     /// A record made from Start's "+ Add" lands as a tile on this page.
     pub pin_page: Option<usize>,
+    /// A record made from the side panel's "+ Add" lands at its end.
+    pub to_side: bool,
     /// The quick command being made becomes the one Terminal opens.
     pub for_terminal: bool,
     /// What is typed in the field of what is being made, or in an app
@@ -254,6 +256,7 @@ impl EditorModel {
                 window: view.window,
                 made: view.made,
                 pin_page: view.pin_page,
+                to_side: view.to_side,
                 for_terminal: view.for_terminal,
                 ..EditorView::default()
             };

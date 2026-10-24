@@ -3,7 +3,8 @@
 //! page on the page it shows on; then for a screen of fewer rows
 //! (`fit_tree`), a child in a row the screen lacks on the page it visits,
 //! kept in `fitted` with its cell at home, so the diff writes it only once
-//! an edit moves it, or writes that cell when its home starts naming cells.
+//! an edit moves it, or writes that cell when its home starts naming cells;
+//! the rows of that home the screen shows stay reserved for it.
 //! Either way a page's own children stay first, in order, arrivals after
 //! them, and hidden children stay where they are, so the tree agrees with
 //! the layout Start shows.
@@ -14,7 +15,7 @@ use super::super::grid::Wanted;
 use super::super::grid_pages::{LayoutCells, distribute, resolve_pages};
 use super::super::occupancy::shown_grid;
 use super::super::screen_fit::{cut_to_rows, fit_to_rows};
-use super::tree::{Node, PageNode, Tree};
+use super::tree::{Node, NodeId, PageNode, Tree};
 
 /// Give every shown child the cell it shows at, as the layout resolves it:
 /// a child with no room on its page moves to the page it shows on, after
@@ -65,7 +66,7 @@ pub(in crate::config::start) fn fit_tree(tree: &mut Tree, rows: u32) {
         return;
     }
     let fit = fit_to_rows(&cells, bounds.rows);
-    let visitors = tree
+    let visitors: Vec<(NodeId, NodeId, CellPlacement)> = tree
         .pages
         .iter()
         .zip(&fit.visiting)
@@ -75,10 +76,17 @@ pub(in crate::config::start) fn fit_tree(tree: &mut Tree, rows: u32) {
                 .zip(visiting)
                 .zip(cells)
                 .filter(|((_, visiting), _)| **visiting)
-                .map(|((child, _), cell)| (child.id().clone(), *cell))
+                .map(|((child, _), cell)| (child.id().clone(), page.id.clone(), *cell))
         })
         .collect();
-    tree.fitted = visitors;
+    // A visitor whose home starts in a row the screen shows keeps those
+    // cells at home, so nothing placed now takes them from it.
+    tree.reserved = visitors
+        .iter()
+        .filter(|(_, _, cell)| cell.row < bounds.rows)
+        .map(|(child, page, cell)| (child.clone(), page.clone(), cut_to_rows(*cell, bounds.rows)))
+        .collect();
+    tree.fitted = visitors.into_iter().map(|(child, _, cell)| (child, cell)).collect();
     send_children(tree, &fit.cells, |cell| cut_to_rows(cell, bounds.rows));
 }
 

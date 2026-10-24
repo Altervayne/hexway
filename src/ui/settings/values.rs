@@ -8,7 +8,7 @@ use super::model::SettingsModel;
 use super::rows::{Control, RowId, spec_of};
 use crate::config::{
     BarAlignment, BarForm, BarModule, BarStyle, BarWidth, CentredMediaPlace, Details, Edit, HiveMode, HotkeyScreen,
-    LookPreset, MediaLinger, MediaPlace, MotionSetting, NewScreens, StartButtonMode, SurfaceFamilyToken,
+    LookPreset, MediaLinger, MediaPlace, MotionSetting, NewScreens, PanelSide, StartButtonMode, SurfaceFamilyToken,
     SurfaceSetting, WindowButtons, WindowExpand, WindowGrouping, WindowScope,
 };
 use crate::locale::TextKey;
@@ -49,6 +49,7 @@ const START_BUTTONS: [StartButtonMode; 3] = [
     StartButtonMode::Icon,
     StartButtonMode::Fill,
 ];
+const PANEL_SIDES: [PanelSide; 2] = [PanelSide::Left, PanelSide::Right];
 const LINGERS: [MediaLinger; 3] = [MediaLinger::TenMinutes, MediaLinger::UntilClosed, MediaLinger::Off];
 /// The alignments, in the rows' order.
 pub(in crate::ui) const ALIGNMENTS: [BarAlignment; 2] = [BarAlignment::Left, BarAlignment::Centred];
@@ -119,6 +120,7 @@ pub(in crate::ui) fn chosen_option(model: &SettingsModel, id: RowId) -> Option<u
         RowId::HotkeyScreen => position(&HOTKEY_SCREENS, &settings.hotkey_screen),
         RowId::WindowScope => position(&WINDOW_SCOPES, &window_list.scope),
         RowId::StartButton => position(&START_BUTTONS, &look.start_button.mode),
+        RowId::PanelSide => position(&PANEL_SIDES, &settings.start_side),
         RowId::HiveOwnMode => super::editor::hive_editor::chosen_mode(model),
         RowId::Surfaces => Some(match look.surfaces {
             SurfaceSetting::Family(family) => position(&FAMILIES, &family).unwrap_or(0),
@@ -184,6 +186,7 @@ pub(in crate::ui) fn option_edits(
         RowId::HotkeyScreen => vec![Edit::HotkeyScreen(*HOTKEY_SCREENS.get(index)?)],
         RowId::WindowScope => vec![Edit::WindowScope(*WINDOW_SCOPES.get(index)?)],
         RowId::StartButton => vec![Edit::StartButton(*START_BUTTONS.get(index)?)],
+        RowId::PanelSide => vec![Edit::StartSide(*PANEL_SIDES.get(index)?)],
         RowId::Surfaces => vec![Edit::Surfaces(SurfaceSetting::Family(*FAMILIES.get(index)?))],
         _ => return None,
     };

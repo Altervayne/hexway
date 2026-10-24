@@ -20,6 +20,8 @@ pub enum CommandKind {
     Open,
     /// Opens a link.
     Link,
+    /// Opens an installed app.
+    App,
     Run,
     /// A Hexway action, with its glyph's action when this build has one.
     Action(Option<QuickAction>),
@@ -33,6 +35,7 @@ impl CommandKind {
         match self {
             CommandKind::Open => &glyph_set::PAGE,
             CommandKind::Link => &glyph_set::GLOBE,
+            CommandKind::App => &glyph_set::APPS,
             CommandKind::Run => &glyph_set::PROMPT,
             CommandKind::Action(Some(action)) => super::catalog::action_glyph(action),
             CommandKind::Action(None) => &glyph_set::BOLT,
@@ -81,13 +84,37 @@ pub enum SideSlot {
     Divider,
 }
 
+/// Which list of the side panel's "+ Add" a built-in action is in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SideList {
+    /// Windows' places: the person's folders, This PC, the Recycle Bin.
+    Places,
+    Tools,
+}
+
+/// A built-in action the side panel's "+ Add" offers: the entry it writes,
+/// what it shows, and its list.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SideOffer {
+    pub entry: crate::config::BandEntry,
+    pub target: SideTarget,
+    pub list: SideList,
+}
+
 /// What Start offers to run beside the tiles.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct CommandContent {
     /// The side panel's items, between the account and power.
     pub side: Vec<SideSlot>,
+    /// The built-in actions the side panel does not hold, in "+ Add"'s order.
+    pub side_offers: Vec<SideOffer>,
+    /// What the side panel's entries run, as tiles name it, so a tile the
+    /// panel holds already is refused as it is dragged over.
+    pub side_held: Vec<TileTarget>,
     /// `config.ini` sets the side panel, so nothing in Start changes it.
     pub side_locked: bool,
+    /// `config.ini` sets the side of Start the panel runs down.
+    pub side_fixed: bool,
     pub commands: Vec<StartCommand>,
     /// What was opened lately, most recent first: results rank it first.
     pub recent: Vec<TileTarget>,
@@ -160,13 +187,25 @@ impl Start {
     }
 
     /// The quick commands, routines and side panel as the settings hold them
-    /// now. Reports whether that changed.
+    /// now. Reports whether that changed; a change the panel shows lands the
+    /// focus where its edit said, and one it refused lands nowhere.
     fn set_commands(&mut self, commands: CommandContent) -> bool {
         if commands == self.runs.commands {
+            self.arrange.side_landing = None;
             return false;
         }
         self.runs.commands = commands;
+        self.land_side_focus();
         true
+    }
+
+    /// Run the side panel down `side` of Start.
+    pub fn set_side(&mut self, side: crate::config::PanelSide) {
+        if side != self.side {
+            self.side = side;
+            self.hover = None;
+            self.motion.page_changed_in_place();
+        }
     }
 
     /// The routine running, or the one that stopped on a failure, for its

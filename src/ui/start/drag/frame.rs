@@ -79,6 +79,10 @@ pub(in crate::ui::start) struct DragFrame<'a> {
     pub(in crate::ui::start) folder: Option<FolderFrame>,
     /// The tab panels as last drawn.
     pub(in crate::ui::start) panels: Vec<PanelFrame<'a>>,
+    /// The cells the page keeps for its items a screen of fewer rows shows
+    /// away from it, each by the page and the place it shows on: no drop
+    /// takes them.
+    pub(in crate::ui::start) reserved: Vec<((usize, usize), CellPlacement)>,
 }
 
 impl DragFrame<'_> {

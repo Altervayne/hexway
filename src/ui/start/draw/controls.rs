@@ -11,12 +11,23 @@ use crate::ui::controls::draw_focus_ring;
 use crate::ui::copy::console_upper;
 use crate::ui::start::{Start, Target};
 
+/// A control plate's corner radius on premium.
+const CONTROL_RADIUS: f32 = 6.0;
+
 impl Start {
     /// The text a label shows in this style: console labels are capitals.
     pub(super) fn styled(&self, text: &str) -> String {
         match self.style {
             BarStyle::Premium => text.to_owned(),
             BarStyle::Console => console_upper(text),
+        }
+    }
+
+    /// A control's plate shape: rounded on premium, chamfered on console.
+    pub(super) fn control_shape(&self, bounds: LogicalRect) -> Shape {
+        match self.style {
+            BarStyle::Premium => Shape::RoundedRect { bounds, radius: CONTROL_RADIUS },
+            BarStyle::Console => Shape::Chamfer { bounds, cut: 4.0 },
         }
     }
 
@@ -30,11 +41,8 @@ impl Start {
         rest: Option<Color>,
         held: bool,
     ) -> Result<(), RenderError> {
-        let (radius, cut) = (6.0, 4.0);
-        let shape = match self.style {
-            BarStyle::Premium => Shape::RoundedRect { bounds, radius },
-            BarStyle::Console => Shape::Chamfer { bounds, cut },
-        };
+        let radius = CONTROL_RADIUS;
+        let shape = self.control_shape(bounds);
         let fill = if self.pressed == Some(target) {
             Some(palette.plate_pressed)
         } else if held {

@@ -6,6 +6,7 @@
 use super::Phrase;
 use super::action_names::builtin_name;
 use super::panel_words::{panel_label, panel_sentence, tab_name};
+use super::side_words::{side_label, side_sentence};
 use crate::config::{DefaultName, EditLabel, EditSaid, Footprint, ItemName, TileSize};
 use crate::locale::{Catalog, PluralKey, TemplateKey, TextKey};
 
@@ -14,6 +15,7 @@ const UNNAMED_ROUTINE: TextKey = TextKey::new("name.unnamed_routine");
 const UNNAMED_FOLDER: TextKey = TextKey::new("name.unnamed_folder");
 const UNAVAILABLE: TextKey = TextKey::new("name.unavailable");
 const DIVIDER: TextKey = TextKey::new("name.divider");
+const ICON_ROW: TextKey = TextKey::new("name.icon_row");
 
 const SIZE_SMALL: TextKey = TextKey::new("start.size_name.small");
 const SIZE_MEDIUM: TextKey = TextKey::new("start.size_name.medium");
@@ -95,6 +97,7 @@ pub fn default_name(name: &DefaultName, catalog: &Catalog) -> String {
         DefaultName::UnnamedFolder => UNNAMED_FOLDER,
         DefaultName::Unavailable => UNAVAILABLE,
         DefaultName::Divider => DIVIDER,
+        DefaultName::IconRow => ICON_ROW,
         DefaultName::UnnamedTab(number) => return tab_name(*number, catalog),
     };
     catalog.text(key).to_owned()
@@ -196,6 +199,13 @@ pub fn edit_label(label: &EditLabel, catalog: &Catalog) -> String {
         | EditLabel::RenameTab(_)
         | EditLabel::MoveTab(_)
         | EditLabel::RemoveTab(_) => panel_label(label, catalog),
+        EditLabel::MoveInSide(_)
+        | EditLabel::AddIconRow
+        | EditLabel::AddSideDivider
+        | EditLabel::RemoveIconRow
+        | EditLabel::ShowAsIcon(_)
+        | EditLabel::ShowWithName(_)
+        | EditLabel::PanelSide => side_label(label, catalog),
     }
 }
 
@@ -240,6 +250,7 @@ fn edit_sentence(said: &EditSaid, catalog: &Catalog) -> String {
         EditSaid::BackToWindowsName => catalog.text(BACK_TO_NAME).to_owned(),
         EditSaid::BackToWindowsPicture => catalog.text(BACK_TO_PICTURE).to_owned(),
         EditSaid::RemovedTab { .. } | EditSaid::RemovedPanel { .. } => panel_sentence(said, catalog),
+        EditSaid::RemovedIconRow(_) => side_sentence(said, catalog),
     }
 }
 

@@ -1,5 +1,6 @@
 //! The menus that are not a tile's: the grid's (edit mode, a new page, and
-//! in edit mode a new group or label on the cell right-clicked), an app's (pin or unpin it, open its file's folder, run it as administrator),
+//! in edit mode a new group or label on the cell right-clicked), an app's (pin or unpin it, add it to the side
+//! panel, open its file's folder, run it as administrator),
 //! for an All apps row or an app in the results, a routine's or quick
 //! command's in the results (Run, Stop routine while it runs, its editor,
 //! pinning, the side panel), the rows a routine's or quick command's tile
@@ -16,9 +17,9 @@ use super::super::start_menu_copy::{
     RUN_AS_ADMINISTRATOR, SET_IN_START_SECTION, STOP_ROUTINE, UNPIN_FROM_START, VERB_DELETE, VERB_RESET,
 };
 use super::super::flow::PITCH;
-use super::super::{SideChange, Start, StartAction, StartRun, Target};
-use super::menus::{MenuAction, MenuRow};
-use crate::config::{GRID_COLUMNS, LayoutEdit, TileTarget};
+use super::super::{SideAction, SideChange, Start, StartAction, StartRun, Target};
+use super::menu_row::{MenuAction, MenuRow};
+use crate::config::{GRID_COLUMNS, LayoutEdit, SideSpot, TileTarget, ends_session};
 use crate::render::LogicalPoint;
 use crate::ui::glyphs::{glyph_edit, glyph_set};
 
@@ -68,6 +69,7 @@ impl Start {
                     target_path: app.link_target.clone(),
                     label: app.name.clone(),
                     page: self.page,
+                    cell: None,
                 }),
             ),
         }];
@@ -81,6 +83,7 @@ impl Start {
                 }),
             ));
         }
+        rows.extend(self.side_row(&target, &app.name));
         // A packaged app (its id names its package: `family!app`) cannot run
         // as administrator.
         if !app.parsing_name.contains('!') {
@@ -111,11 +114,17 @@ impl Start {
                     MenuAction::Edit(LayoutEdit::Remove { item: address }),
                 ),
                 None => {
-                    let pin = LayoutEdit::Pin { target: target.clone(), target_path: None, label: String::new(), page: self.page };
+                    let pin = LayoutEdit::Pin {
+                        target: target.clone(),
+                        target_path: None,
+                        label: String::new(),
+                        page: self.page,
+                        cell: None,
+                    };
                     MenuRow::new(self.text(PIN_TO_START), Some(&glyph_edit::PIN), MenuAction::Edit(pin))
                 }
             });
-            rows.extend(self.side_row(target));
+            rows.extend(self.side_row(target, &entry.title));
             return rows;
         }
         let Some(app) = &entry.app else {
@@ -144,23 +153,36 @@ impl Start {
         rows
     }
 
-    /// A result's Add to the side panel, or Remove from the side panel when
-    /// an item there runs it.
-    fn side_row(&self, target: &TileTarget) -> Option<MenuRow> {
-        if self.runs.commands.side_locked || !matches!(target, TileTarget::Command(_) | TileTarget::Routine(_)) {
+    /// Add to the side panel for what `target` runs, named `name`: a quick
+    /// command or routine as itself, with Remove from the side panel when an
+    /// item runs it; anything else copied in as a tile is, off when the
+    /// panel shows it already. None for a launcher, an action that ends the
+    /// session, or while `config.ini` sets the panel.
+    pub(in crate::ui::start) fn side_row(&self, target: &TileTarget, name: &str) -> Option<MenuRow> {
+        let session = matches!(target, TileTarget::Builtin(token) if ends_session(token));
+        if self.runs.commands.side_locked || session || matches!(target, TileTarget::Launcher(_)) {
             return None;
         }
-        let held = SideTarget::Command(target.clone());
-        let on_side = self.runs.commands.side.iter().any(|item| match item {
-            SideSlot::Action(side) => *side == held,
-            SideSlot::Icons(entries) => entries.contains(&held),
-            SideSlot::Divider => false,
-        });
-        let (label, glyph, change) = match on_side {
-            true => (REMOVE_FROM_SIDE, &glyph_edit::CLOSE, SideChange::Remove(target.clone())),
-            false => (ADD_TO_SIDE, &glyph_edit::PLUS, SideChange::Add(target.clone())),
+        let shown = SideTarget::Command(target.clone());
+        let on_side = self.runs.commands.side_held.contains(target)
+            || self.runs.commands.side.iter().any(|item| match item {
+                SideSlot::Action(side) => *side == shown,
+                SideSlot::Icons(entries) => entries.contains(&shown),
+                SideSlot::Divider => false,
+            });
+        let add = match target {
+            TileTarget::Command(_) | TileTarget::Routine(_) if on_side => {
+                let remove = StartAction::Side(SideChange::Remove(target.clone()));
+                return Some(MenuRow::new(self.text(REMOVE_FROM_SIDE), Some(&glyph_edit::CLOSE), MenuAction::Request(remove)));
+            }
+            TileTarget::Command(_) | TileTarget::Routine(_) => StartAction::Side(SideChange::Add(target.clone())),
+            _ => {
+                let spot = SideSpot::Between(self.runs.commands.side.len());
+                StartAction::SidePanel(SideAction::Copy { target: target.clone(), name: name.to_owned(), spot })
+            }
         };
-        Some(MenuRow::new(self.text(label), Some(glyph), MenuAction::Request(StartAction::Side(change))))
+        let add = (!on_side).then_some(MenuAction::Request(add));
+        Some(MenuRow::maybe(self.text(ADD_TO_SIDE), Some(&glyph_edit::PLUS), add))
     }
 
     pub(in crate::ui::start) fn more_rows(&self) -> Vec<MenuRow> {

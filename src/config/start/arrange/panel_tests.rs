@@ -453,6 +453,29 @@ mod tests {
     }
 
     #[test]
+    fn a_tile_placed_over_a_panel_is_refused_and_a_panel_still_pushes_what_it_covers() {
+        let (store, _) = read(&written());
+        let onto = LayoutEdit::Place {
+            item: page_address(&layout(&store), "tile.page"),
+            page: 0,
+            cell: Some((4, 0)),
+        };
+        assert_eq!(edited(&store, &onto).map(|_| ()), Err(ArrangeRefusal::NoRoom), "a tile never pushes a panel");
+        let (index, _) = panel(&layout(&store));
+        let panel_address = ItemAddress {
+            page: 0,
+            index,
+            tab: None,
+            folder_index: None,
+            record: Some("container.c".to_owned()),
+        };
+        let over = LayoutEdit::Place { item: panel_address, page: 0, cell: Some((2, 0)) };
+        let after = layout(&edited(&store, &over).expect("a panel pushes"));
+        let (index, _) = panel(&after);
+        assert_eq!((after.pages[0].cells[index].column, after.pages[0].cells[index].row), (2, 0));
+    }
+
+    #[test]
     fn an_edit_elsewhere_leaves_every_panel_line_as_an_older_build_wrote_it() {
         let text = written().replace("[tab.two]\n", "[tab.two]\n; kept\n").replace("size = 6x4", "size = 6 X 4");
         let (store, _) = read(&text);

@@ -61,6 +61,18 @@ pub enum EditLabel {
     /// An item put on the side panel, and one taken off it.
     AddToSide(ItemName),
     RemoveFromSide(ItemName),
+    /// An item or an icon moved in the side panel.
+    MoveInSide(ItemName),
+    /// An icon row or a divider put on the side panel, and an icon row taken
+    /// off it.
+    AddIconRow,
+    AddSideDivider,
+    RemoveIconRow,
+    /// An action shown as an icon, and an icon shown with its name.
+    ShowAsIcon(ItemName),
+    ShowWithName(ItemName),
+    /// The side panel put on the other side of Start.
+    PanelSide,
     /// The name or the picture Start shows for the person: never a name.
     ChangeNameShown,
     ChangePictureShown,
@@ -120,6 +132,9 @@ pub enum EditSaid {
     },
     AddedToSide(ItemName),
     RemovedFromSide(ItemName),
+    /// An icon row taken off the side panel, with how many icons went back
+    /// in it as actions.
+    RemovedIconRow(usize),
     /// The name or picture Start shows changed, or went back to the Windows
     /// account's.
     NameChanged,
@@ -144,7 +159,10 @@ impl StepLabel for EditLabel {
             | EditLabel::MoveTab(name)
             | EditLabel::RemoveTab(name)
             | EditLabel::AddToSide(name)
-            | EditLabel::RemoveFromSide(name) => name.weight(),
+            | EditLabel::RemoveFromSide(name)
+            | EditLabel::MoveInSide(name)
+            | EditLabel::ShowAsIcon(name)
+            | EditLabel::ShowWithName(name) => name.weight(),
             EditLabel::MoveInto { name, folder } => name.weight() + folder.weight(),
             EditLabel::MakeFolder { target, dragged } => target.weight() + dragged.weight(),
             EditLabel::Pin(label) => label.len(),
@@ -161,6 +179,10 @@ impl StepLabel for EditLabel {
             | EditLabel::RemovePanel
             | EditLabel::AddTab
             | EditLabel::RemoveDivider
+            | EditLabel::AddIconRow
+            | EditLabel::AddSideDivider
+            | EditLabel::RemoveIconRow
+            | EditLabel::PanelSide
             | EditLabel::ChangeNameShown
             | EditLabel::ChangePictureShown => 0,
         };

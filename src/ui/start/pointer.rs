@@ -40,14 +40,20 @@ impl Start {
             return outcome;
         }
         match event {
-            StartPointerEvent::Moved { position }
-                if self.arrange.drag.is_some() || self.arrange.press.is_some() || self.arrange.tab_drag.is_some() =>
-            {
+            StartPointerEvent::Moved { position } if self.arrange.dragging() || self.arrange.press.is_some() => {
                 if let Some(outcome) = self.drag_moved(position, now) {
-                    if self.arrange.drag.is_some() || self.arrange.tab_drag.is_some() {
+                    if self.arrange.dragging() {
                         return outcome;
                     }
                 }
+            }
+            StartPointerEvent::Released {
+                position,
+                button: StartButton::Primary,
+                ..
+            } if self.arrange.side_drag.is_some() => {
+                self.pressed = None;
+                return self.side_drag_released(position);
             }
             StartPointerEvent::Released {
                 button: StartButton::Primary,
@@ -84,7 +90,10 @@ impl Start {
         let before = (self.hover, self.pressed, self.selected, self.scroll);
         let mut outcome = StartOutcome::unchanged();
         match event {
-            StartPointerEvent::Moved { position } => self.hover_at(position),
+            StartPointerEvent::Moved { position } => {
+                self.hover_at(position);
+                self.menu_pointer_moved(now);
+            }
             StartPointerEvent::Exited => self.hover = None,
             StartPointerEvent::CaptureLost => {
                 self.pressed = None;
@@ -92,6 +101,7 @@ impl Start {
                 self.hover = None;
                 self.arrange.press = None;
                 self.arrange.tab_drag = None;
+                self.cancel_side_drag();
             }
             StartPointerEvent::Pressed {
                 position,
@@ -118,21 +128,7 @@ impl Start {
                 let began = self.press_began.take().unwrap_or(now);
                 let press = self.arrange.press.take();
                 let held = press.is_some_and(|press| press.held);
-                let clicks = match hit {
-                    Some(
-                        Target::Tile(_)
-                        | Target::Label(_)
-                        | Target::AppRow(_)
-                        | Target::Row(_)
-                        | Target::FolderItem(_)
-                        | Target::Pill(..)
-                        | Target::Inner(..)
-                        | Target::Account
-                        | Target::NameField
-                        | Target::Query,
-                    ) => true,
-                    _ => button == StartButton::Primary,
-                };
+                let clicks = button == StartButton::Primary || hit.is_some_and(Target::has_menu);
                 if clicks && !held && hit.is_some() && hit == pressed {
                     if let Some(target) = hit {
                         outcome = match button {
@@ -193,6 +189,7 @@ impl Start {
             Some(
                 Target::ContextRow(_)
                     | Target::ContextPlate
+                    | Target::CascadeRow(_)
                     | Target::ConfirmYes
                     | Target::ConfirmNo
             )
@@ -259,7 +256,9 @@ impl Start {
             .iter()
             .rev()
             .find(|(bounds, target)| match target {
-                Target::RemoveBadge(_) | Target::InnerRemove(..) => super::draw::on_badge(self.style, *bounds, position),
+                Target::RemoveBadge(_) | Target::InnerRemove(..) | Target::SideRemove(_) | Target::SideIconRemove(..) => {
+                    super::draw::on_badge(self.style, *bounds, position)
+                }
                 _ => bounds.contains(position),
             })
             .map(|(_, target)| *target)

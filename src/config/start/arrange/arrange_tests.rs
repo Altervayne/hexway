@@ -489,6 +489,7 @@ mod tests {
             target_path: Some(r"C:\Photos.exe".to_owned()),
             label: "Photos".to_owned(),
             page: 0,
+            cell: None,
         };
         let (after, _) = edited(&start, &[], &edit, &mut Counter(0)).unwrap();
         let shown = layout(&after, &[]);

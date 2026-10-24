@@ -105,8 +105,15 @@ impl Runnable {
 
     /// Whether it cannot be undone.
     pub fn is_destructive(&self) -> bool {
-        matches!(self, Runnable::Action(action) if DESTRUCTIVE_ACTIONS.contains(&action.as_str()))
+        matches!(self, Runnable::Action(action) if ends_session(action))
     }
+}
+
+/// Whether the Hexway action `token` ends the session (Sign out, Restart,
+/// Shut down): it cannot be undone, always confirms first, and is never a
+/// side panel item.
+pub fn ends_session(token: &str) -> bool {
+    DESTRUCTIVE_ACTIONS.contains(&token)
 }
 
 /// `text`, in quotes when it holds a space, as a description shows an

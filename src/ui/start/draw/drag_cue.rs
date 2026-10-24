@@ -4,8 +4,10 @@
 //! "Release to add" onto a group), the same chip again in the drag window so
 //! it shows above the lifted tile, and the readout ("6 x 2") in the middle of
 //! a group's, a label's or a tab panel's ghost while it is resized, over the
-//! tab a panel cannot shrink past when there is one. Chips are one shape:
-//! CaptionStrong on the control colour, 20 tall, padded 8.
+//! tab a panel cannot shrink past when there is one; and what a drag across
+//! the side panel's seam does, or what it holds over why it is refused.
+//! Chips are one shape: CaptionStrong on the control colour, 20 tall, padded
+//! 8.
 
 // -- Crate Imports --
 use crate::config::BarStyle;
@@ -15,7 +17,8 @@ use crate::render::{
 };
 use crate::ui::start::Start;
 use crate::ui::start::drag::MergeCue;
-use crate::ui::start::layers_cue::{CHIP_HEIGHT, chip_rect, ring_of, ring_radius};
+use crate::ui::start::layers_cue::{CHIP_HEIGHT, TWO_LINE_CUE, chip_rect, ring_of, ring_radius};
+use crate::ui::start::side::SideCue;
 use crate::ui::start::start_copy::{HOLD_TO_ADD, HOLD_TO_GROUP, RELEASE_TO_ADD, RELEASE_TO_GROUP, SIZE_READOUT};
 
 /// A chip's padding each side of its words.
@@ -80,10 +83,36 @@ impl Start {
 
     /// The chip's layer.
     pub(super) fn draw_cue_chip(&self, context: &mut RenderContext<'_>, palette: &Palette) -> Result<(), RenderError> {
+        if let Some(cue) = self.side_cue() {
+            return self.draw_side_cue(context, palette, &cue);
+        }
         match self.cue_chip(context) {
             Some((chip, words)) => self.draw_chip(context, palette, chip, words),
             None => Ok(()),
         }
+    }
+
+    /// A drag's cue across the seam: what it does, centred and kept inside
+    /// Start; refused, its words dimmed over why, in the critical colour.
+    fn draw_side_cue(&self, context: &mut RenderContext<'_>, palette: &Palette, cue: &SideCue) -> Result<(), RenderError> {
+        let measure = |text: &str, style: TextStyle| (context.measure_text(text, style).width + CHIP_PADDING * 2.0).ceil();
+        let width = measure(&cue.words, TextStyle::CaptionStrong).max(cue.refusal.map_or(0.0, |refusal| measure(refusal, TextStyle::Caption)));
+        let left = (cue.centre - width / 2.0).round().clamp(8.0, (self.size.width - 8.0 - width).max(8.0));
+        let height = if cue.refusal.is_some() { TWO_LINE_CUE } else { CHIP_HEIGHT };
+        let chip = LogicalRect {
+            left,
+            top: cue.top,
+            right: left + width,
+            bottom: cue.top + height,
+        };
+        let Some(refusal) = cue.refusal else {
+            return self.draw_chip(context, palette, chip, &cue.words);
+        };
+        self.draw_chip(context, palette, chip, "")?;
+        let first = LogicalRect { top: cue.top + 2.0, bottom: cue.top + 18.0, ..chip };
+        context.draw_text(&cue.words, TextStyle::CaptionStrong, first, palette.text_secondary, TextAlignment::Center)?;
+        let second = LogicalRect { top: cue.top + 19.0, bottom: cue.top + 35.0, ..chip };
+        context.draw_text(refusal, TextStyle::Caption, second, palette.status_critical, TextAlignment::Center)
     }
 
     /// The same chip in the drag window, whose lifted tile's box has its

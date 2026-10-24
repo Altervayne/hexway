@@ -1,7 +1,9 @@
-//! How a drag ends: the release makes one layout edit (a place on the page,
-//! a place in a tab, into a group, a merge, a new size), or the tile flies
-//! home, saying why when the page had no room for it or a group cannot hold
-//! it. A cancel shows again the tab a hold on a pill switched from.
+//! How a drag ends: the release makes one layout edit (a place on the page or
+//! on another page's first free cell, a place in a tab, into a group, a
+//! merge, a new size), or the tile flies home, saying why when the page had
+//! no room for it or a group cannot hold it; over the side panel it is copied
+//! there and flies home (`side::seam`). A cancel shows again the tab a hold
+//! on a pill switched from.
 
 // -- Std Imports --
 use std::time::Instant;
@@ -21,6 +23,10 @@ impl Start {
         position: LogicalPoint,
         now: Instant,
     ) -> Option<StartOutcome> {
+        // Over the side panel a tile is copied there, and flies home.
+        if let Some(aim) = self.arrange.side_aim.take() {
+            return Some(self.release_on_side(aim, now));
+        }
         let mut session = self.arrange.drag.take()?;
         self.arrange.press = None;
         let drop = session.release(&self.drag_frame(), position, now);
@@ -65,6 +71,7 @@ impl Start {
                 page,
                 cell: Some(cell),
             },
+            DragDrop::ToPage(page) => LayoutEdit::Place { item, page, cell: None },
             DragDrop::IntoTab { panel, tab, cell } => {
                 let tab_address = self.tab_address(panel, tab).ok_or(None)?;
                 // An item of that tab dropped on its own pill leaves its cell.
@@ -123,6 +130,7 @@ impl Start {
     /// nothing changes.
     pub(super) fn cancel_drag(&mut self, now: Instant) {
         self.arrange.press = None;
+        self.arrange.side_aim = None;
         let Some(session) = self.arrange.drag.take() else {
             return;
         };

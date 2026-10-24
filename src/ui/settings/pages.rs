@@ -191,7 +191,7 @@ mod tests {
                     SampleInterval,
                 ],
             ),
-            (Page::Start, &[StartLockLayout, StartSideItems, StartTerminal, StartHotkey]),
+            (Page::Start, &[StartLockLayout, StartSide, StartSideItems, StartTerminal, StartHotkey]),
             (Page::Hives, &[HiveDefaultMode, HiveOutlines, HiveMemberTabs, HivePutBackHotkey]),
             (
                 Page::Calendar,

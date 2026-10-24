@@ -186,6 +186,8 @@ pub enum StartAction {
     /// Put a quick command or routine on the side panel, or take it off, as
     /// one step of Start's history.
     Side(SideChange),
+    /// Change the side panel as Start shows it.
+    SidePanel(super::SideAction),
     /// Pick a file or folder with the system's Open dialog and pin it as a
     /// tile on `page`.
     PinPath { kind: PathKind, page: usize },
@@ -210,11 +212,12 @@ pub enum StartAction {
     AccountPicker(AccountPickerEvent),
     /// Open the editor window on this routine or quick command.
     EditRecord(TileTarget),
-    /// Rename the routine or quick command a tile at `item` runs: the record
-    /// itself, its tile's own label let go, as one step of Start's history.
+    /// Rename the routine or quick command a tile at `item`, or a side panel
+    /// item, runs: the record itself, the tile's own label let go, as one
+    /// step of Start's history.
     RenameRecord {
         target: TileTarget,
-        item: crate::config::ItemAddress,
+        item: Option<crate::config::ItemAddress>,
         name: String,
     },
     /// Stop the routine run under way.

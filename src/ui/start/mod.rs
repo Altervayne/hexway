@@ -2,13 +2,12 @@
 //! panel (the account, the person's actions, settings and power), which
 //! stays through both. Home shows the tiles (the page header, the grid, the
 //! page bar) or the list of every installed app; Results shows what the
-//! query finds. The first
-//! character swaps Home for Results in the same frame, and clearing the query
-//! shows Home exactly as it was left, since nothing typed touches Home's
-//! state. Home arranges too: edit mode, drags, folders and pages (`edit`,
-//! `drag`), each change handed to the application as one layout edit. Input
-//! folds into this state (`keys`, `pointer`), drawing reads it (`draw`), and
-//! `layers` describes what moves on the compositor.
+//! query finds. The first character swaps Home for Results in the same
+//! frame, and clearing the query shows Home exactly as it was left, since
+//! nothing typed touches Home's state. Home and the side panel arrange too
+//! (`edit`, `drag`, `side`), each change handed to the application as one
+//! edit. Input folds into this state (`keys`, `pointer`), drawing reads it
+//! (`draw`), and `layers` describes what moves on the compositor.
 
 // Submodules.
 mod account;
@@ -51,6 +50,7 @@ mod pointer_drop;
 mod power_menu;
 mod preview;
 mod run_dialog;
+mod side;
 mod side_keys;
 mod side_panel;
 mod side_runs;
@@ -83,7 +83,9 @@ use target::Target;
 pub use account::{AccountView, AvatarPicture, OffReason, PowerRows, SessionRows};
 pub use answers::AnswerSources;
 pub use apps::{AppList, StartApp};
-pub use commands::{AskAnswer, AskLine, CommandContent, CommandKind, RunAsk, SideSlot, SideTarget, StartCommand};
+pub use commands::{AskAnswer, AskLine, CommandContent, CommandKind, RunAsk, SideList, SideOffer, SideSlot, SideTarget};
+pub use commands::StartCommand;
+pub use side::SideAction;
 pub use content::{StartActionEntry, StartContent, StartPlacement, StartSeam, StartWindow, TileStatus};
 pub use draw::{LIFT_MARGIN, StartPainter, draw_start_shadow};
 pub(in crate::ui) use draw::{PREMIUM_RADIUS, corner_strip, panel_shape};
@@ -101,11 +103,9 @@ pub use tile_face::{PictureFit, picture_request};
 pub use tiles::TileGlyph;
 pub(in crate::ui) use picker::{CropDrag, STAGE_HEIGHT, STAGE_WIDTH, box_frame, dragged_focus, letterbox, zoom_at};
 
-/// The glyph `tile` shows, for the logo's tests outside Start.
+/// The glyph a tile shows, for the logo's tests outside Start.
 #[cfg(test)]
-pub(in crate::ui) fn tile_glyph(tile: &crate::config::StartTile) -> TileGlyph {
-    tiles::tile_glyph(tile)
-}
+pub(in crate::ui) use tiles::tile_glyph;
 
 // #########
 // # Start #

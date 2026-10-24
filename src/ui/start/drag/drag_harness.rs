@@ -8,10 +8,10 @@ use std::time::{Duration, Instant};
 
 // -- Crate Imports --
 use crate::config::{
-    BarStyle, GRID_ROWS, IdSource, LayoutEdit, PanelSide, SettingsStore, arrange_shown,
+    ArrangeRefusal, BarStyle, GRID_ROWS, IdSource, LayoutEdit, PanelSide, SettingsStore, arrange_shown,
     resolve_start_layout, store_from_text,
 };
-use crate::locale::Catalog;
+use crate::locale::{Catalog, TextKey};
 use crate::render::{LogicalPoint, LogicalRect};
 use crate::ui::copy::edit_said;
 use crate::ui::start::edit::Landing;
@@ -21,6 +21,8 @@ use crate::ui::start::{
 };
 
 pub(in crate::ui::start) const STEP: Duration = Duration::from_millis(16);
+/// What the application says when the page has no room for an edit.
+const NO_ROOM: TextKey = TextKey::new("start.refusal.no_room");
 
 pub(in crate::ui::start) struct Counter(pub(in crate::ui::start) u64);
 
@@ -131,6 +133,12 @@ impl Harness {
                                 refusal: false,
                             }
                         }
+                        // The page's refusal is said, as the application says it.
+                        Err(ArrangeRefusal::NoRoom) => Landing {
+                            announcement: Some(Catalog::english().text(NO_ROOM).to_owned()),
+                            refusal: true,
+                            ..Landing::default()
+                        },
                         Err(_) => Landing::default(),
                     };
                 self.edits.push(edit);

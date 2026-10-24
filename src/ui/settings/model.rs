@@ -1,42 +1,18 @@
 //! What the settings window shows, as the app hands it over: the settings as
 //! they resolve now (each `config.ini` lock with its line), which keys
-//! differ from their defaults, the band and its choices, each hive's hotkey,
+//! differ from their defaults, the side panel and its choices, each hive's hotkey,
 //! the save refusal, the history's next steps, the folders, and what a quit
 //! would stop. The window keeps no copy of its own: every change comes back
 //! through a fresh model.
 
 // -- Crate Imports --
+use super::band_model::{BandLine, BandOffer};
 use super::copy;
 use crate::config::{
-    BandEntry, BarKeys, BarProfile, DockEdge, EffectiveBar, EffectiveSettings, HotkeySetting,
-    ScreenBox, SettingKey,
+    BarKeys, BarProfile, DockEdge, EffectiveBar, EffectiveSettings, HotkeySetting, ScreenBox, SettingKey,
 };
 use crate::locale::TextKey;
 use crate::ui::copy::Phrase;
-use crate::ui::start::SideTarget;
-
-/// One chip on the band, or one the band could take.
-#[derive(Clone, Debug, PartialEq)]
-pub struct BandChoice {
-    pub entry: BandEntry,
-    pub label: String,
-    /// A built-in chip's label as a catalog key, so a step that names the
-    /// chip follows the language and not the words of the moment.
-    pub copy_label: Option<TextKey>,
-    /// What it runs, for its glyph; `None` for an entry this build cannot
-    /// read.
-    pub item: Option<SideTarget>,
-}
-
-impl BandChoice {
-    /// `phrase` with `{chip}` naming this chip: its copy, or its own name.
-    pub(in crate::ui) fn named_in(&self, phrase: Phrase) -> Phrase {
-        match self.copy_label {
-            Some(copy) => phrase.with_copy("chip", copy),
-            None => phrase.with("chip", self.label.clone()),
-        }
-    }
-}
 
 /// A hive's hotkey.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -143,9 +119,10 @@ pub struct SettingsModel {
     /// The `[quick_settings] icons` tokens `settings.ini` holds that this build
     /// cannot read.
     pub unread_icons: Vec<String>,
-    pub band: Vec<BandChoice>,
-    /// What "+ Add" offers: the band's chips not on it now.
-    pub band_choices: Vec<BandChoice>,
+    /// The side panel's items as lines.
+    pub band: Vec<BandLine>,
+    /// What "+ Add" offers: the entries the panel does not hold.
+    pub band_choices: Vec<BandOffer>,
     pub hive_hotkeys: Vec<HiveHotkey>,
     /// Why `settings.ini` cannot be saved, when it cannot.
     pub save_refusal: Option<Phrase>,

@@ -221,9 +221,9 @@ fn going_back_or_on_mid_drag_lets_go_and_writes_nothing() {
     };
     let mut view = view();
     click(&mut view, Target::Nav(Page::Start));
-    view.band_drag = Some(crate::ui::settings::band_list::BandDrag { from: 0, pressed_y: 300.0, y: 500.0, lifted: true });
+    view.band.drag = Some(crate::ui::settings::band_list::BandDrag { from: 0, pressed_y: 300.0, y: 500.0, lifted: true });
     key(&mut view, StartKey::Left, true);
-    assert!(view.band_drag.is_none(), "the chip is let go");
+    assert!(view.band.drag.is_none(), "the item is let go");
     assert_eq!(release(&mut view), SettingsAction::None, "and its release moves nothing");
     click(&mut view, Target::Nav(Page::Colours));
     let seed = crate::ui::settings::colours::Seed::Accent;

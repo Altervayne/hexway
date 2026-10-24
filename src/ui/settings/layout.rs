@@ -135,7 +135,7 @@ pub(in crate::ui) struct LayoutInput<'a> {
     pub(in crate::ui) note: Option<(RowId, &'a Phrase)>,
     /// The row whose shortcut is being recorded.
     pub(in crate::ui) recording: Option<RowId>,
-    /// Whether the band's "+ Add" menu is open.
+    /// Whether the side panel list's "+ Add" menu is open.
     pub(in crate::ui) band_menu: bool,
     /// The screen the Screens page sets up, by its place in the model.
     pub(in crate::ui) screen: usize,

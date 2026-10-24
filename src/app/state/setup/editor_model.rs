@@ -5,7 +5,7 @@
 
 // -- Crate Imports --
 use super::super::AppState;
-use super::super::command_content::SIDE_BUILTINS;
+use super::side_builtins::SIDE_BUILTINS;
 use crate::config::{TileTarget, editor_records};
 use crate::ui::copy::builtin_name;
 use crate::ui::{

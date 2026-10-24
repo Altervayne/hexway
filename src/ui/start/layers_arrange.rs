@@ -156,9 +156,18 @@ impl Start {
 
     /// The open context menu.
     pub(super) fn context_layers(&mut self, layers: &mut Vec<LayerSpec>, opened: bool) {
-        let Some((plate, _)) = self.context_menu_layout() else {
+        let Some((mut plate, _)) = self.context_menu_layout() else {
             return;
         };
+        // An open cascade paints in the menu's layer, beside it.
+        if let Some((cascade, _, _)) = self.cascade_layout() {
+            plate = LogicalRect {
+                left: plate.left.min(cascade.left),
+                top: plate.top.min(cascade.top),
+                right: plate.right.max(cascade.right),
+                bottom: plate.bottom.max(cascade.bottom),
+            };
+        }
         let spec = LayerSpec::painted(
             CONTEXT_KEY,
             grown(plate, CONTEXT_MARGIN),

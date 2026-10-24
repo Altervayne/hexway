@@ -10,11 +10,13 @@
 // Submodules.
 mod app_menus;
 mod bar_line;
+mod cascade;
 mod deadlines;
 mod edit_keys;
 mod group_menus;
 mod layout_notice;
 mod menu_keys;
+mod menu_row;
 mod menus;
 mod naming;
 mod panel_menus;
@@ -31,12 +33,13 @@ use super::drag::{DragSession, Press};
 use super::folder_panel::OpenFolder;
 use crate::ui::controls::TextEdit;
 use super::{Start, StartAction, StartOutcome, Target};
-use crate::config::{ItemAddress, LayoutEdit, PageAddress, StartItem, StartLayout, TabAddress};
+use crate::config::{ItemAddress, LayoutEdit, PageAddress, StartItem, StartLayout, TabAddress, TileTarget};
 use crate::render::LogicalRect;
 
 pub(super) use bar_line::FooterLine;
 pub use layout_notice::layout_notice_words;
-pub(super) use menus::{ContextMenu, MenuAction, MenuRow};
+pub(super) use menu_row::{MenuAction, MenuRow};
+pub(super) use menus::ContextMenu;
 
 /// How long "Saved" shows after a write lands.
 const SAVED_NOTE: Duration = Duration::from_secs(1);
@@ -54,6 +57,9 @@ pub(super) enum NameSubject {
     Tab(TabAddress),
     /// The name Start shows for the person; the keyboard opened its field.
     Account { by_keyboard: bool },
+    /// The quick command or routine a side panel item runs, by the control
+    /// its field sits over.
+    Side { target: TileTarget, control: Target },
 }
 
 /// A name being typed: Enter keeps it, Esc puts the old one back.
@@ -106,6 +112,12 @@ pub(super) struct Arrange {
     pub(super) homes: Vec<Vec<Option<crate::config::VisitHome>>>,
     /// The width each item had before its menu's Full width, by record.
     pub(super) before_full_width: Vec<(String, u32)>,
+    /// Where the keyboard's focus lands once the side panel shows an edit,
+    /// an item or an icon being dragged in it, and what a tile dragged over
+    /// it aims at.
+    pub(super) side_landing: Option<super::side::SideLanding>,
+    pub(super) side_drag: Option<super::side::SideDrag>,
+    pub(super) side_aim: Option<super::side::SideAim>,
 }
 
 impl Arrange {
@@ -128,6 +140,12 @@ impl Arrange {
 
     pub(super) fn drag_added_page(&self) -> bool {
         self.drag.as_ref().is_some_and(|drag| drag.added_page)
+    }
+
+    /// Whether something is being dragged: a tile, a tab, or a side panel
+    /// item.
+    pub(super) fn dragging(&self) -> bool {
+        self.drag.is_some() || self.tab_drag.is_some() || self.side_drag.is_some()
     }
 }
 
@@ -229,6 +247,7 @@ impl Start {
             self.show_tab_again(&panel, tab);
         }
         self.arrange.tab_drag = None;
+        self.arrange.side_drag = None;
         self.arrange.flight = None;
         self.arrange.menu = None;
         let mut actions: Vec<StartAction> = self.commit_name().into_iter().collect();

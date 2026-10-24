@@ -3,9 +3,8 @@
 //! quick command's line, and whether Windows turned its action off (Lock,
 //! Control Panel), which leaves it shown, dimmed and inert, a click saying
 //! why. A click or Enter runs an item, never in edit mode; "+N" opens the
-//! items with no room as a menu; an item's own menu offers what its target
-//! offers as a tile. Where each control's hover veil sits, and what its tip
-//! says, live here too.
+//! items with no room as a menu. Where each control's hover veil sits, and
+//! what its tip says, live here too.
 
 // -- Std Imports --
 use std::time::Instant;
@@ -16,11 +15,8 @@ use super::account::account_words::off_note;
 use super::commands::{SideSlot, SideTarget};
 use super::edit::{MenuAction, MenuRow};
 use super::side_panel::{SideLayout, icon_cell, side_layout};
-use super::start_menu_copy::OPEN;
 use super::{Start, StartAction, StartOutcome, StartRun, Target};
 use crate::render::{Glyph, LogicalPoint, LogicalRect};
-use crate::ui::copy::builtin_name;
-use crate::ui::glyphs::glyph_edit;
 use crate::ui::widget::QuickAction;
 
 /// What a side panel target shows: its name, its glyph, a quick command's
@@ -85,11 +81,12 @@ impl Start {
         }
     }
 
-    /// A click or Enter on an item: run it; an off one says why instead, and
-    /// nothing runs in edit mode.
+    /// A click or Enter on an item: run it; an off one says why instead. In
+    /// edit mode nothing runs: a click takes the focus to it.
     pub(super) fn activate_side(&mut self, target: Target) -> StartOutcome {
         if self.arrange.editing {
-            return StartOutcome::unchanged();
+            self.focus = Some(target);
+            return StartOutcome::redraw(true);
         }
         let Some(side) = self.side_target(target) else {
             return StartOutcome::unchanged();
@@ -104,7 +101,8 @@ impl Start {
         }
     }
 
-    /// "+N": the items with no room, as menu rows, an icon row's one by one.
+    /// "+N": the items with no room, as menu rows, an icon row's one by one;
+    /// in edit mode each opens its own item's menu, and none runs.
     pub(super) fn side_more_rows(&self) -> Vec<MenuRow> {
         let Some(more) = self.side_layout().more else {
             return Vec::new();
@@ -124,6 +122,10 @@ impl Start {
                 let Some(face) = self.side_face(target) else {
                     continue;
                 };
+                if self.arrange.editing {
+                    rows.push(MenuRow::new(&face.label, Some(face.glyph), MenuAction::ItemMenu(control)));
+                    continue;
+                }
                 let row = MenuRow::new(&face.label, Some(face.glyph), MenuAction::Activate(control));
                 rows.push(match face.off {
                     true => MenuRow {
@@ -151,33 +153,6 @@ impl Start {
         self.open_menu_on(Some(Target::SideMore), anchor)
     }
 
-    /// An item's own menu: a routine's or quick command's rows (Run, Stop
-    /// routine while it runs, its editor); a Hexway action's Open, and
-    /// Terminal's run as administrator.
-    pub(super) fn side_item_rows(&self, control: Target) -> Vec<MenuRow> {
-        let Some(target) = self.side_target(control) else {
-            return Vec::new();
-        };
-        if self.side_face(&target).is_none_or(|face| face.off) {
-            return Vec::new();
-        }
-        let mut rows = match &target {
-            SideTarget::Command(command) => self.record_rows(command, MenuAction::Activate(control)),
-            SideTarget::Action { action, .. } => {
-                let mut rows = vec![MenuRow::new(self.text(OPEN), Some(&glyph_edit::EXTERNAL), MenuAction::Activate(control))];
-                if *action == QuickAction::Terminal {
-                    let admin = QuickAction::TerminalAdmin;
-                    let label = self.catalog.text(builtin_name("terminal_admin").unwrap_or(OPEN));
-                    let run = MenuAction::Run(StartRun::Quick(admin));
-                    rows.push(MenuRow::new(label, Some(super::catalog::action_glyph(admin)), run));
-                }
-                rows
-            }
-        };
-        rows.iter_mut().for_each(|row| row.separated = false);
-        rows
-    }
-
     /// Where a side panel control's veil goes: an item's row, an icon's 40
     /// cell (its hit is the whole 48 slot), the account's plate, Gear and
     /// Power; none for an item Windows turned off, which is inert.
@@ -195,7 +170,7 @@ impl Start {
                 })
             }
             Target::SideItem(_) if self.side_face(&self.side_target(target)?)?.off => None,
-            Target::SideItem(_) | Target::SideMore | Target::Account | Target::Gear | Target::Power => {
+            Target::SideItem(_) | Target::SideMore | Target::SideAdd | Target::Account | Target::Gear | Target::Power => {
                 Some(self.hits.iter().find(|(_, hit)| *hit == target)?.0)
             }
             _ => None,

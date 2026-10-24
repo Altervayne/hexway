@@ -1,6 +1,7 @@
 //! What a drag sees of Start and what its dwells do there: the page as the
 //! drag aims over it (its tiles, the page dots, an open folder's panel and the
-//! approach that keeps a sprung folder open, its tab panels), the dwells that
+//! approach that keeps a sprung folder open, its tab panels, the cells it
+//! keeps for its items shown away from it), the dwells that
 //! flip a page, add one, spring a folder open or show a tab, and the lifted
 //! tile the drag window shows.
 
@@ -13,7 +14,7 @@ use super::flow::PITCH;
 use super::folder_panel::FOLDER_BODY_TOP;
 use super::tiles::box_size;
 use super::{Start, Target};
-use crate::config::{StartItem, shown_grid};
+use crate::config::{CellPlacement, StartItem, shown_grid};
 use crate::render::LogicalRect;
 
 /// How far under the pointer a lifted tile at half size hangs.
@@ -184,7 +185,29 @@ impl Start {
                 .collect(),
             folder,
             panels: self.panel_frames(),
+            reserved: self.reserved_homes(geometry.rows),
         }
+    }
+
+    /// The cells of the page shown that its items shown away from it keep:
+    /// the rows of their homes a screen of `rows` rows shows, each with the
+    /// page and the place it shows on.
+    pub(super) fn reserved_homes(&self, rows: u32) -> Vec<((usize, usize), CellPlacement)> {
+        let homes = self.arrange.homes.iter().enumerate().flat_map(|(page, homes)| {
+            homes.iter().enumerate().filter_map(move |(index, home)| Some(((page, index), (*home)?)))
+        });
+        homes
+            .filter(|(_, home)| home.page == self.page && home.row < rows)
+            .map(|(shown, home)| {
+                let cell = CellPlacement {
+                    column: home.column,
+                    row: home.row,
+                    columns: home.columns,
+                    rows: home.rows.min(rows - home.row),
+                };
+                (shown, cell)
+            })
+            .collect()
     }
 
     /// The tab panels as the drag sees them, from their strips as last drawn.

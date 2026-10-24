@@ -2,10 +2,10 @@
 //! other items where the drop pushes them, each outlined in the accent, and
 //! the ghost at the cell the tile snaps to, outlined in the critical colour
 //! when the page has no room for the drop; while a group or a label is
-//! resized, the ghost of its new footprint with its readout), the target a
-//! release would merge with and its ring once the hold is done, and the
-//! empty page. The items of a reflow under way are left to their own
-//! layers.
+//! resized, the ghost of its new footprint with its readout; while a side
+//! panel item is held over it, the tile it would pin), the target a release
+//! would merge with and its ring once the hold is done, and the empty page.
+//! The items of a reflow under way are left to their own layers.
 
 // -- Crate Imports --
 use super::group::GroupExtras;
@@ -17,6 +17,7 @@ use crate::ui::start::drag::{DragTarget, Spot};
 use crate::ui::start::flow::{PITCH, Placed};
 use crate::ui::start::geometry::PAGE_BLEED;
 use crate::ui::start::layers::page_layer_bounds;
+use crate::ui::start::side::{PINNED, SideDrop};
 use crate::ui::start::start_copy::TOO_SMALL_FOR;
 use crate::ui::start::{Start, Target};
 
@@ -96,9 +97,20 @@ impl Start {
                     self.draw_visiting_mark(context, palette, item, bounds, index)?;
                 }
             }
-            self.draw_resize_ghost(context, palette, body)
+            self.draw_resize_ghost(context, palette, body)?;
+            self.draw_pin_ghost(context, palette, body)
         })?;
         self.draw_edge_zones(context, palette)
+    }
+
+    /// While a side panel item is dragged over the grid: the medium tile it
+    /// would pin, in the critical colour where the page has no room there.
+    fn draw_pin_ghost(&self, context: &mut RenderContext<'_>, palette: &Palette, body: LogicalRect) -> Result<(), RenderError> {
+        let Some(SideDrop::Grid { cell }) = self.arrange.side_drag.and_then(|drag| drag.drop) else {
+            return Ok(());
+        };
+        let bounds = Placed::from(crate::config::cell_at(cell, PINNED)).bounds(body.left, body.top);
+        self.draw_ghost(context, palette, bounds, TileSize::Medium, self.pin_fits(cell))
     }
 
     /// While a group's, a label's or a tab panel's handle is dragged: the

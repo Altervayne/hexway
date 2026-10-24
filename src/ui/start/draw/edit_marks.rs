@@ -26,7 +26,7 @@ const HANDLE_IN: f32 = 4.0;
 const HANDLE_HIT: f32 = HANDLE_ARM + HANDLE_IN;
 
 /// The remove button's box for a tile in `bounds`.
-fn badge_box(bounds: LogicalRect) -> LogicalRect {
+pub(super) fn badge_box(bounds: LogicalRect) -> LogicalRect {
     LogicalRect {
         left: bounds.right - BADGE + BADGE_OUT,
         top: bounds.top - BADGE_OUT,
@@ -139,31 +139,7 @@ impl Start {
             context.stroke_shape(&self.tile_shape(inner, size), 2.0, palette.text_primary)?;
         }
         if removable(item) {
-            let badge = badge_box(bounds);
-            let plate = match self.style {
-                BarStyle::Premium => Shape::RoundedRect {
-                    bounds: badge,
-                    radius: BADGE / 2.0,
-                },
-                BarStyle::Console => Shape::RoundedRect {
-                    bounds: badge,
-                    radius: 2.0,
-                },
-            };
-            context.fill_shape(&plate, Fill::Solid(palette.surface_control))?;
-            context.outline_shape(&plate, palette.stroke_strong)?;
-            let glyph_box = LogicalRect {
-                left: badge.left + 5.0,
-                top: badge.top + 5.0,
-                right: badge.right - 5.0,
-                bottom: badge.bottom - 5.0,
-            };
-            context.stroke_glyph(
-                &glyph_edit::CLOSE,
-                glyph_box,
-                palette.text_secondary,
-                self.finish(),
-            )?;
+            self.draw_remove_badge(context, palette, badge_box(bounds))?;
         }
         if handle {
             let pixel = context.dpi_scale().device_pixel();
@@ -185,6 +161,30 @@ impl Start {
             context.fill_rect(down, palette.text_secondary)?;
         }
         Ok(())
+    }
+
+    /// A remove button in `badge`: a circle on premium, a rounded square on
+    /// console, with its cross.
+    pub(super) fn draw_remove_badge(
+        &self,
+        context: &mut RenderContext<'_>,
+        palette: &Palette,
+        badge: LogicalRect,
+    ) -> Result<(), RenderError> {
+        let radius = match self.style {
+            BarStyle::Premium => BADGE / 2.0,
+            BarStyle::Console => 2.0,
+        };
+        let plate = Shape::RoundedRect { bounds: badge, radius };
+        context.fill_shape(&plate, Fill::Solid(palette.surface_control))?;
+        context.outline_shape(&plate, palette.stroke_strong)?;
+        let glyph_box = LogicalRect {
+            left: badge.left + 5.0,
+            top: badge.top + 5.0,
+            right: badge.right - 5.0,
+            bottom: badge.bottom - 5.0,
+        };
+        context.stroke_glyph(&glyph_edit::CLOSE, glyph_box, palette.text_secondary, self.finish())
     }
 
     /// The size handles and panels' grips, then above them every remove

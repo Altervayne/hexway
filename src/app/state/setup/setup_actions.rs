@@ -5,6 +5,7 @@
 // -- Crate Imports --
 use super::super::AppState;
 use super::PathUse;
+use super::record_commits::MadeFor;
 use crate::config::{RecordEdit, SeenScreen};
 use crate::ui::SettingsAction;
 
@@ -17,7 +18,7 @@ impl AppState {
         }
         match action {
             SettingsAction::AddPathToBand(kind) => {
-                self.pick_path_for(PathUse::IconRow, kind);
+                self.pick_path_for(PathUse::SettingsItem, kind);
             }
             SettingsAction::Record {
                 edit,
@@ -25,15 +26,18 @@ impl AppState {
                 coalesce,
                 announce,
                 pin_page,
+                to_side,
                 for_terminal,
             } => {
-                self.commit_record((edit, label), coalesce, announce, (pin_page, for_terminal));
+                let made = MadeFor { pin_page, to_side, for_terminal };
+                self.commit_record((edit, label), coalesce, announce, made);
             }
             SettingsAction::WriteRoutine {
                 name,
                 first_step,
                 pin_page,
-            } => self.write_routine(name, first_step, pin_page),
+                to_side,
+            } => self.write_routine(name, first_step, MadeFor { pin_page, to_side, for_terminal: false }),
             SettingsAction::PlaceStep {
                 step,
                 zone,
@@ -49,7 +53,7 @@ impl AppState {
                 });
                 let zone = Some(zone);
                 let edit = RecordEdit::PlaceStep { step, zone, screen };
-                self.commit_record((edit, label), coalesce, false, (None, false));
+                self.commit_record((edit, label), coalesce, false, MadeFor::default());
             }
             SettingsAction::TestRecord(section) => self.run_record(&section),
             SettingsAction::StartEmpty => self.start_empty(),

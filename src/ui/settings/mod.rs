@@ -1,14 +1,17 @@
 //! The settings window's state: the page shown and its scroll, the search, the
 //! pointer and the focus, a field being typed in, a shortcut being recorded, an
-//! inline confirm, the band's menu and drag, the status line. A fresh model comes
+//! inline confirm, the side panel list's menu and drag, the status line. A fresh model comes
 //! after every change; the window holds no settings of its own. A choice applies
 //! at once, a text field on Enter or when it loses the focus.
 
 // Submodules.
 mod account_rows;
 mod alignment_rows;
+mod band_line_draw;
 mod band_list;
 mod band_menu;
+mod band_model;
+mod band_tools;
 mod capture;
 mod capture_input;
 mod colours;
@@ -89,18 +92,18 @@ use crate::render::{LogicalPoint, LogicalRect, LogicalSize, MotionScale};
 use crate::ui::controls::{FieldShown, TextEdit, TextPointer};
 use crate::ui::copy::Phrase;
 use crate::ui::start::Arming;
-use {band_list::BandDrag, capture::Capture, fields::FieldEdit, geometry::Regions, history::{History, Step}};
+use {band_list::BandEditing, capture::Capture, fields::FieldEdit, geometry::Regions, history::{History, Step}};
 use {layout::ContentLayout, rows::RowId, search::SearchHit, status::Status, target::Target};
 
 pub use {capture::{ChordKey, ChordKeyEvent}, colours::SeedDraft};
 pub use {geometry::{RECORD_MINIMUM_SIZE, RECORD_SIZE, SETTINGS_MINIMUM_SIZE, SETTINGS_SIZE}, layers::SettingsPainter};
+pub use band_model::{BandCascade, BandChoice, BandLine, BandOffer, band_lines};
 pub use model::{
-    BandChoice, ExportReview, FolderKind, FolderLine, HandoverFacts, HiveHotkey, ImportPreview,
-    RememberedScreen, ScreenLine, SettingsModel, screen_number,
+    ExportReview, FolderKind, FolderLine, HandoverFacts, HiveHotkey, ImportPreview, RememberedScreen, ScreenLine,
+    SettingsModel, screen_number,
 };
 pub use outcome::{CaptionCommand, HotkeyTarget, RunAnswer, SettingsAction, SettingsOutcome, StepRow};
-pub use {pages::Page, screen_values::edge_name};
-pub use status_page::{CalendarFileLine, CalendarModel, TrayLine};
+pub use {pages::Page, screen_values::edge_name, status_page::{CalendarFileLine, CalendarModel, TrayLine}};
 pub use taskbar_page::{TaskbarAction, TaskbarFacts, TaskbarState, WinKeySwitch};
 pub use terminal_row::{ShellLine, TerminalModel};
 
@@ -155,8 +158,7 @@ pub struct SettingsView {
     note: Option<(RowId, Phrase)>,
     swap: Option<(RowId, crate::config::HotkeyChord)>,
     status: Option<Status>,
-    band_menu: bool,
-    band_drag: Option<BandDrag>,
+    band: BandEditing,
     colours: colours::ColoursState,
     /// The row a search result or a note leads to, scrolled to at the next layout.
     pending_row: Option<RowId>,
@@ -213,8 +215,7 @@ impl SettingsView {
             note: None,
             swap: None,
             status: None,
-            band_menu: false,
-            band_drag: None,
+            band: BandEditing::default(),
             colours: colours::ColoursState::default(),
             pending_row: None,
             anchor: None,

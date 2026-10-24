@@ -6,14 +6,17 @@
 //! both. A command is never cut to fit.
 
 // -- Crate Imports --
+use super::menu_rows::CHEVRON_ROOM;
 use crate::render::{LogicalRect, RenderContext, TextStyle};
 use crate::ui::start::Start;
 use crate::ui::start::account::account_words::off_note;
+use crate::ui::start::edit::MenuRow;
 use crate::ui::start::start_copy::{CONFIRM_NO, CONFIRM_YES};
 
 /// The menus' narrowest widths, their widest, and the step they round to.
 pub(super) const CONTEXT_NARROWEST: f32 = 240.0;
 pub(super) const POWER_NARROWEST: f32 = 232.0;
+pub(super) const CASCADE_NARROWEST: f32 = 200.0;
 pub(super) const WIDEST: f32 = 336.0;
 const STEP: f32 = 4.0;
 /// A menu plate's padding, a row's label inset after its glyph, and the room
@@ -32,6 +35,7 @@ const BUTTON_GAP: f32 = 8.0;
 #[derive(Clone, Debug, PartialEq)]
 pub(in crate::ui::start) struct MenuFit {
     pub(super) context_width: f32,
+    pub(super) cascade_width: f32,
     pub(super) power_width: f32,
     pub(super) accept: (String, f32),
     pub(super) cancel: (String, f32),
@@ -43,6 +47,7 @@ impl Default for MenuFit {
     fn default() -> MenuFit {
         MenuFit {
             context_width: CONTEXT_NARROWEST,
+            cascade_width: CASCADE_NARROWEST,
             power_width: POWER_NARROWEST,
             accept: (String::new(), 0.0),
             cancel: (String::new(), 0.0),
@@ -110,21 +115,24 @@ impl Start {
         let accept = (caption(&accept_text) + BUTTON_PADDING * 2.0).ceil();
         let cancel = (caption(&cancel_text) + BUTTON_PADDING * 2.0).ceil();
         let pair = BUTTON_PADDING + accept + BUTTON_GAP + cancel + BUTTON_PADDING;
-        let context_widest = self.arrange.menu.as_ref().map_or(0.0, |menu| {
-            menu.rows
-                .iter()
+        let widest = |rows: &[MenuRow]| {
+            rows.iter()
                 .map(|row| {
                     let keys = row.chord.as_deref().map_or(0.0, |chord| caption(chord) + CHORD_GAP);
-                    measure(&row.label, TextStyle::Body) + keys
+                    let chevron = if row.opens_cascade() { CHEVRON_ROOM } else { 0.0 };
+                    measure(&row.label, TextStyle::Body) + keys + chevron
                 })
-                .chain(menu.rows.iter().filter_map(|row| row.note.as_deref()).map(&caption))
-                .chain([measure(&question, TextStyle::Body)])
+                .chain(rows.iter().filter_map(|row| row.note.as_deref()).map(&caption))
                 .fold(0.0, f32::max)
-        });
+        };
+        let menu = self.arrange.menu.as_ref();
+        let context_widest = menu.map_or(0.0, |menu| widest(&menu.rows).max(measure(&question, TextStyle::Body)));
         let context_width = menu_width(
             PADDING * 2.0 + LABEL_INSET + context_widest + LABEL_END,
             CONTEXT_NARROWEST,
         );
+        let cascade_widest = menu.and_then(|menu| menu.cascade.as_ref()).map_or(0.0, |cascade| widest(&cascade.rows));
+        let cascade_width = menu_width(PADDING * 2.0 + LABEL_INSET + cascade_widest + LABEL_END, CASCADE_NARROWEST);
         let power_widest = self
             .power_rows()
             .iter()
@@ -149,6 +157,7 @@ impl Start {
         };
         self.arrange.menu_fit = MenuFit {
             context_width,
+            cascade_width,
             power_width,
             accept: (accept_text, accept),
             cancel: (cancel_text, cancel),

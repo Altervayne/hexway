@@ -1,48 +1,22 @@
 //! What Start offers beside its tiles, built at each open: every quick command
 //! and routine with one line saying what it does, the side panel's items in
-//! the order the settings give, and what was opened lately. An entry that
-//! names something gone, one this build cannot read, or a built-in action
-//! that cannot be undone, is left off the panel: an item runs on one click.
+//! the order the settings give and what they run, the places and tools its
+//! "+ Add" offers, and what was opened lately. An entry that names something
+//! gone, one this build cannot read, or a built-in action that cannot be
+//! undone, is left off the panel: an item runs on one click.
 
 // -- Crate Imports --
 use super::AppState;
 use super::routines::plan::{action_named, hive_step_name, label_of};
-use crate::config::{BandEntry, Runnable, SettingKey, SideItem, StepRun, TileTarget, first_icon_row};
+use super::setup::{SIDE_PLACES, SIDE_TOOLS};
+use crate::config::{BandEntry, Runnable, SettingKey, SideItem, StepRun, TileTarget, ends_session};
 use crate::locale::{PluralKey, TemplateKey, TextKey};
-use crate::ui::copy::{builtin_name, command_line, list_text, routine_name, seconds_text};
-use crate::ui::{CommandContent, CommandKind, SideSlot, SideTarget, StartCommand};
+use crate::ui::copy::{builtin_name, command_line, describe_run, list_text, routine_name, seconds_text};
+use crate::ui::{CommandContent, CommandKind, SideList, SideOffer, SideSlot, SideTarget, StartCommand};
 
 const NO_STEPS: TextKey = TextKey::new("routine.line.no_steps");
 const STEPS: PluralKey<1> = PluralKey::new("routine.line.steps", ["steps"]);
 const WAIT: TemplateKey<1> = TemplateKey::new("routine.line.wait", ["time"]);
-
-/// The built-in actions a side panel item can run, in the order "+ Add"
-/// offers them: the person's places, then the tools.
-pub(super) const SIDE_BUILTINS: [&str; 23] = [
-    "this_pc",
-    "file_explorer",
-    "user_folder",
-    "downloads",
-    "documents",
-    "pictures",
-    "music",
-    "videos",
-    "recycle_bin",
-    "lock",
-    "show_desktop",
-    "snip",
-    "settings",
-    "hexway_settings",
-    "task_manager",
-    "calculator",
-    "clipboard_history",
-    "emoji_panel",
-    "run_dialog",
-    "terminal",
-    "terminal_admin",
-    "control_panel",
-    "hexway_config",
-];
 
 impl AppState {
     /// The quick commands, the routines, the side panel and the recent
@@ -58,7 +32,11 @@ impl AppState {
             .map(|command| StartCommand {
                 target: TileTarget::Command(command.id.clone()),
                 name: command.name.clone(),
-                line: command_line(&command.line, catalog),
+                // An app is said by the name All apps lists it by.
+                line: match kind_of(&command.run) {
+                    CommandKind::App => describe_run(&command.run, catalog, &app_name),
+                    _ => command_line(&command.line, catalog),
+                },
                 kind: kind_of(&command.run),
                 steps: 0,
                 usable: true,
@@ -102,13 +80,7 @@ impl AppState {
             });
         }
         let effective = &self.settings.effective;
-        let shown = |entry: &BandEntry| {
-            let target = self.side_target(entry)?;
-            match &target {
-                SideTarget::Command(command) => commands.iter().any(|known| known.target == *command).then_some(target),
-                SideTarget::Action { .. } => Some(target),
-            }
-        };
+        let shown = |entry: &BandEntry| self.side_target(entry).filter(|_| self.side_entry_shown(entry));
         let side = effective
             .start_side_items
             .iter()
@@ -121,10 +93,60 @@ impl AppState {
             .collect();
         CommandContent {
             side,
+            side_offers: self.side_offers(),
+            side_held: self.side_held(),
             side_locked: effective.is_locked(SettingKey::StartSideItems),
+            side_fixed: effective.is_locked(SettingKey::StartSide),
             commands,
             recent: self.runs.history.recent(),
         }
+    }
+
+    /// What the side panel's entries run, as a tile names it: a quick
+    /// command that only opens something also as what it opens.
+    fn side_held(&self) -> Vec<TileTarget> {
+        let records = self.settings.session.store().start();
+        let entries = self.settings.effective.start_side_items.iter().flat_map(|item| item.entries().iter());
+        let mut held = Vec::new();
+        for entry in entries {
+            match entry {
+                BandEntry::Builtin(token) => held.push(TileTarget::Builtin(token.clone())),
+                BandEntry::Routine(id) => held.push(TileTarget::Routine(id.clone())),
+                BandEntry::Command(id) => {
+                    held.push(TileTarget::Command(id.clone()));
+                    let command = records.commands().iter().find(|command| command.id == *id);
+                    if let Some(Runnable::Open { target, arguments }) = command.map(|command| &command.run) {
+                        held.extend(arguments.is_empty().then(|| target.clone()));
+                    }
+                }
+                BandEntry::Unreadable(_) => {}
+            }
+        }
+        held
+    }
+
+    /// Whether Start shows a side panel entry: a built-in action it can
+    /// undo, or a quick command or routine the settings hold.
+    pub(super) fn side_entry_shown(&self, entry: &BandEntry) -> bool {
+        let records = self.settings.session.store().start();
+        match entry {
+            BandEntry::Command(id) => records.commands().iter().any(|command| command.id == *id),
+            BandEntry::Routine(id) => records.routines().iter().any(|routine| routine.id == *id),
+            _ => self.side_target(entry).is_some(),
+        }
+    }
+
+    /// The places and tools "+ Add" offers the side panel, less those it
+    /// holds already.
+    fn side_offers(&self) -> Vec<SideOffer> {
+        let held = &self.settings.effective.start_side_items;
+        let lists = [(SideList::Places, &SIDE_PLACES[..]), (SideList::Tools, &SIDE_TOOLS[..])];
+        lists
+            .into_iter()
+            .flat_map(|(list, tokens)| tokens.iter().map(move |token| (list, BandEntry::Builtin((*token).to_owned()))))
+            .filter(|(_, entry)| !held.iter().any(|item| item.entries().contains(entry)))
+            .filter_map(|(list, entry)| Some(SideOffer { target: self.side_target(&entry)?, entry, list }))
+            .collect()
     }
 
     /// What a side panel entry runs, or `None` for one Start leaves off: a
@@ -144,30 +166,6 @@ impl AppState {
             BandEntry::Unreadable(_) => None,
         }
     }
-
-    /// Every entry the side panel's first icon row could take that it does
-    /// not hold: the built-in actions, then the quick commands and routines.
-    pub(super) fn icon_row_candidates(&self) -> Vec<BandEntry> {
-        let records = self.settings.session.store().start();
-        let row = first_icon_row(&self.settings.effective.start_side_items);
-        SIDE_BUILTINS
-            .iter()
-            .map(|token| BandEntry::Builtin((*token).to_owned()))
-            .chain(
-                records
-                    .commands()
-                    .iter()
-                    .map(|command| BandEntry::Command(command.id.clone())),
-            )
-            .chain(
-                records
-                    .routines()
-                    .iter()
-                    .map(|routine| BandEntry::Routine(routine.id.clone())),
-            )
-            .filter(|entry| !row.contains(entry))
-            .collect()
-    }
 }
 
 /// What a quick command is, for its glyph.
@@ -177,6 +175,10 @@ fn kind_of(run: &Runnable) -> CommandKind {
             target: TileTarget::Url(_),
             ..
         } => CommandKind::Link,
+        Runnable::Open {
+            target: TileTarget::App(_),
+            ..
+        } => CommandKind::App,
         Runnable::Open { .. } => CommandKind::Open,
         Runnable::Run { .. } => CommandKind::Run,
         Runnable::Action(token) => CommandKind::Action(action_named(token)),
@@ -186,6 +188,6 @@ fn kind_of(run: &Runnable) -> CommandKind {
 
 /// A built-in action's chip label, and whether it cannot be undone.
 pub(super) fn builtin_label(token: &str) -> Option<(TextKey, bool)> {
-    let destructive = matches!(token, "sign_out" | "restart" | "shut_down");
+    let destructive = ends_session(token);
     builtin_name(token).map(|name| (name, destructive))
 }

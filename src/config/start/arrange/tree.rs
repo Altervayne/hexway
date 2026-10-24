@@ -230,6 +230,10 @@ pub(super) struct Tree {
     /// edit moves them (`fit_tree`), each with its cell at home as the stored
     /// grid resolves it.
     pub(super) fitted: Vec<(NodeId, CellPlacement)>,
+    /// The cells a page keeps for such an item whose home starts in a row
+    /// the screen shows: that item, its home page, and the part of its cell
+    /// the screen shows there, which no other item takes.
+    pub(super) reserved: Vec<(NodeId, NodeId, CellPlacement)>,
 }
 
 impl Tree {

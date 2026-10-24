@@ -30,12 +30,14 @@ impl RecordOpen {
 }
 
 /// A request to open the editor window: what it holds, where a record made
-/// in it lands as a tile, whether the quick command made in it becomes the
-/// one Terminal opens, and the step that opens expanded, by its place.
+/// in it lands as a tile, whether it lands at the side panel's end, whether
+/// the quick command made in it becomes the one Terminal opens, and the step
+/// that opens expanded, by its place.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RecordRequest {
     pub open: RecordOpen,
     pub pin_page: Option<usize>,
+    pub to_side: bool,
     pub for_terminal: bool,
     pub step: Option<usize>,
 }
@@ -46,6 +48,7 @@ impl RecordRequest {
         RecordRequest {
             open,
             pin_page: None,
+            to_side: false,
             for_terminal: false,
             step: None,
         }

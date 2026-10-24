@@ -36,6 +36,8 @@ pub(in crate::ui) enum RowId {
     OpenStart,
     EditLayout,
     LockLayout,
+    /// The side of Start the side panel runs down, and its items.
+    PanelSide,
     Band,
     /// The shell Terminal opens, and the last line of its list: a quick
     /// command of the person's own, with its Change.

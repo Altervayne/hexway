@@ -29,7 +29,7 @@ pub enum TileGlyph {
 }
 
 /// The glyph a tile shows.
-pub(super) fn tile_glyph(tile: &StartTile) -> TileGlyph {
+pub(in crate::ui) fn tile_glyph(tile: &StartTile) -> TileGlyph {
     let builtin = |name: &str| match name {
         "lock" => Some(&glyph_set::LOCK),
         "show_desktop" => Some(&glyph_set::DESKTOP),

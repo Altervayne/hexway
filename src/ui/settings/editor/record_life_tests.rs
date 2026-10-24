@@ -39,6 +39,7 @@ fn a_new_routine_writes_nothing_until_a_name_or_a_first_step() {
         name: "Morning walk".to_owned(),
         first_step: None,
         pin_page: Some(2),
+        to_side: false,
     };
     assert_eq!(named.action, written);
     let mut view = window_in(settings(), request, Catalog::english());
@@ -52,6 +53,24 @@ fn a_new_routine_writes_nothing_until_a_name_or_a_first_step() {
     assert_eq!(name, unwritten);
     let keys = first_step.expect("its first step");
     assert!(keys.contains(&("target".to_owned(), "url:https://example.com".to_owned())));
+}
+
+#[test]
+fn a_routine_made_from_the_side_panels_add_is_written_for_the_panel() {
+    let request = RecordRequest {
+        to_side: true,
+        ..RecordRequest::of(RecordOpen::NewRoutine)
+    };
+    let mut view = window_in(settings(), request, Catalog::english());
+    view.edit_field(|edit| edit.insert("Walk"));
+    let written = view.leave_field().map(|outcome| outcome.action);
+    let expected = SettingsAction::WriteRoutine {
+        name: "Walk".to_owned(),
+        first_step: None,
+        pin_page: None,
+        to_side: true,
+    };
+    assert_eq!(written, Some(expected));
 }
 
 #[test]
@@ -69,6 +88,7 @@ fn undo_past_a_new_routines_writing_hands_back_the_unwritten_window_and_redo_hol
         name: "Walk".to_owned(),
         first_step: None,
         pin_page: Some(1),
+        to_side: false,
     };
     assert_eq!(typed(&mut view), Some(written.clone()));
     // The application writes it, as routine.r9, and the window holds it.

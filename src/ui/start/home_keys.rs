@@ -22,7 +22,7 @@ impl Start {
         if self.arrange.all_apps.is_some() {
             return self.all_apps_key(key);
         }
-        if let Some(outcome) = self.edit_key(key, modifiers) {
+        if let Some(outcome) = self.side_edit_key(key, modifiers).or_else(|| self.edit_key(key, modifiers)) {
             return outcome;
         }
         if self.arrange.folder.is_some() {

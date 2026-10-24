@@ -67,6 +67,17 @@ pub const ACCOUNT_PICTURE: RowCopy = copy(
 pub const ACCOUNT_NAME_CHANGED: TextKey = TextKey::new("settings.step.account_name");
 pub const ACCOUNT_PICTURE_BUTTON: TextKey = TextKey::new("settings.button.change");
 pub const ACCOUNT_NAME_PLACEHOLDER: TextKey = TextKey::new("start.account.name_placeholder");
+pub const PANEL_SIDE: RowCopy = copy(
+    GROUP_BAND,
+    TextKey::new("settings.row.panel_side.label"),
+    TextKey::new("settings.row.panel_side.help"),
+    TextKey::new("settings.row.panel_side.keywords"),
+)
+.with_step(TextKey::new("settings.row.panel_side.step"));
+pub const PANEL_SIDE_CHOICES: &[TextKey] = &[
+    TextKey::new("settings.choice.panel_side.left"),
+    TextKey::new("settings.choice.panel_side.right"),
+];
 pub const BAND: RowCopy = copy(
     GROUP_BAND,
     TextKey::new("settings.row.band.label"),

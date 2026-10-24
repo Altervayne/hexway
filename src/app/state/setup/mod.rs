@@ -25,7 +25,10 @@ mod setup_export;
 mod setup_import;
 mod setup_io;
 mod setup_words;
+mod settings_side;
+mod side_builtins;
 mod side_edits;
+mod start_side;
 mod start_picture;
 mod trust_carry;
 
@@ -36,4 +39,5 @@ pub(super) use setup_import::SetupFilesState;
 pub(in crate::app) use setup_io::SetupIoWorker;
 
 pub(super) use path_picks::PathUse;
+pub(super) use side_builtins::{SIDE_PLACES, SIDE_TOOLS};
 pub(super) use start_picture::START_BUTTON_IMPORT;

@@ -34,6 +34,7 @@ impl SettingsView {
         let made = matches!(edit, RecordEdit::NewCommand { .. });
         // Kept, so a command written again after Undo lands where asked.
         let pin_page = made.then_some(view.pin_page).flatten();
+        let to_side = made && view.to_side;
         let for_terminal = made && view.for_terminal;
         view.draft = None;
         view.kind_change = None;
@@ -43,6 +44,7 @@ impl SettingsView {
             coalesce: None,
             announce: false,
             pin_page,
+            to_side,
             for_terminal,
         })
     }
@@ -191,6 +193,7 @@ impl SettingsView {
             name: name.to_owned(),
             first_step,
             pin_page: self.model.editor.view.pin_page,
+            to_side: self.model.editor.view.to_side,
         }))
     }
 

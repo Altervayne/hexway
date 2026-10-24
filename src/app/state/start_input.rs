@@ -69,10 +69,11 @@ impl AppState {
             StartAction::RetrySave => self.retry_start_save(),
             StartAction::LockLayout(locked) => self.lock_start_layout(locked),
             StartAction::Side(change) => self.change_side(change),
+            StartAction::SidePanel(action) => self.on_side_action(action),
             StartAction::PinPath { kind, page } => {
                 self.pick_path_for(super::setup::PathUse::Tile { page }, kind);
             }
-            StartAction::Create { what, page } => self.create_from_start(what, page),
+            StartAction::Create { what, page } => self.create_from_start(what, page, false),
             StartAction::AccountName(alias) => self.set_account_name(alias),
             StartAction::AccountPicture { picture, picked } => self.set_account_picture(picture, picked),
             StartAction::AccountPicker(event) => self.on_account_picker(event),

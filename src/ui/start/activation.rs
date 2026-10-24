@@ -115,6 +115,9 @@ impl Start {
             | Target::InnerRemove(..) => self.activate_panel_target(target),
             Target::SideItem(_) | Target::SideIcon(..) => self.activate_side(target),
             Target::SideMore => self.open_side_more(),
+            Target::SideAdd => self.open_side_add(self.enter_down),
+            Target::SideRemove(_) | Target::SideIconRemove(..) => self.activate_side_remove(target),
+            Target::CascadeRow(row) => self.activate_cascade_row(row, began),
             Target::AddTile => self.open_add_menu(target),
             Target::PageDot(page) => self.go_to_page(page),
             Target::Gear => StartOutcome::action(StartAction::Run(StartRun::Quick(

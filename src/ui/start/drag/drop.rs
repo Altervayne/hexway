@@ -19,6 +19,8 @@ pub(in crate::ui::start) enum DragDrop {
         page: usize,
         cell: Anchor,
     },
+    /// Released on another page's dot: to that page's first free cell.
+    ToPage(usize),
     /// Into the tab `tab` of the panel at this page index: at `cell` of the
     /// tab's grid, the items it covers pushed aside, or at its first free
     /// cell.

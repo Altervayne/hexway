@@ -200,7 +200,8 @@ impl AppState {
     }
 
     /// Hand Start the layout the records make now, its commands and side
-    /// panel as the settings hold them, and where to land.
+    /// panel as the settings hold them (the side it runs down too), and
+    /// where to land.
     pub(super) fn refresh_start_layout(&mut self, landing: Landing) {
         let layout = resolve_start_layout(
             self.settings.session.store().start(),
@@ -215,7 +216,9 @@ impl AppState {
         }
         let commands = self.command_content();
         self.push_account_view();
+        let side = self.settings.effective.start_side;
         let start = &mut self.start.start;
+        start.set_side(side);
         start.show_changes(layout, commands, landing, Instant::now());
         start.set_history(self.start_history.can_undo(), self.start_history.can_redo());
         if self.start.visible {

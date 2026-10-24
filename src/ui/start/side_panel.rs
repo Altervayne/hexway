@@ -6,8 +6,9 @@
 //! are the grid's own 40 on its 48 pitch, five across the 232 inside. The
 //! panel never scrolls and never narrows: when the items need more height
 //! than it has, the last that fit give their place to "+N", which opens the
-//! rest as a menu, and a divider never ends what shows. Its contents never
-//! mirror: only the divider moves with the side.
+//! rest as a menu, and a divider never ends what shows. Edit mode adds marks
+//! and "+ Add" on the foot line, never a row, so it folds nothing more into
+//! "+N". Its contents never mirror: only the divider moves with the side.
 
 // -- Crate Imports --
 use super::commands::SideSlot;
@@ -41,6 +42,13 @@ pub(super) const CELLS_ACROSS: usize = 5;
 pub(super) const BUTTON: f32 = 32.0;
 pub(super) const GEAR_LEFT: f32 = 16.0;
 pub(super) const POWER_LEFT: f32 = 64.0;
+/// Edit mode: an item's remove button at the end of its row, the name
+/// stopping short of it, and "+ Add" on the foot line after Power, so edit
+/// mode takes no item's room.
+pub(super) const BADGE_LEFT: f32 = 214.0;
+pub(super) const EDIT_LABEL_RIGHT: f32 = 206.0;
+pub(super) const ADD_LEFT: f32 = 104.0;
+pub(super) const ADD_RIGHT: f32 = 244.0;
 
 /// Where one item shows: its place in the list, its top and its height.
 #[derive(Clone, Copy, Debug, PartialEq)]

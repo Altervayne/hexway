@@ -98,15 +98,14 @@ impl Start {
         self.confirm = None;
         self.account.tip = None;
         let side = self.geometry().side;
+        let anchor = LogicalPoint {
+            x: side.left + INNER_LEFT,
+            y: HEAD_BOTTOM + 4.0,
+        };
         self.arrange.menu = Some(ContextMenu {
-            rows: self.account_rows(),
-            anchor: LogicalPoint {
-                x: side.left + INNER_LEFT,
-                y: HEAD_BOTTOM + 4.0,
-            },
             selected: by_keyboard.then_some(0),
             account: Some(by_keyboard),
-            field: None,
+            ..ContextMenu::at(self.account_rows(), anchor)
         });
         self.menu_enter_held = by_keyboard && self.enter_down;
         self.motion.menu_changed();
@@ -168,10 +167,16 @@ impl Start {
         }
     }
 
-    /// Esc on an open menu: the account's gives up its confirm first, then
-    /// closes with the focus back on the account. `None` when no menu is open.
+    /// Esc on an open menu: an open cascade closes alone; the account's menu
+    /// gives up its confirm first, then closes with the focus back on the
+    /// account, as any menu gives it back to what opened it. `None` when no
+    /// menu is open.
     pub(in crate::ui::start) fn escape_menu(&mut self) -> Option<StartOutcome> {
-        let account = self.arrange.menu.as_ref()?.is_account();
+        let menu = self.arrange.menu.as_ref()?;
+        let (account, opener) = (menu.is_account(), menu.opener);
+        if self.return_from_cascade() {
+            return Some(StartOutcome::redraw(true));
+        }
         let confirming = matches!(&self.confirm, Some(confirm) if matches!(confirm.place, ConfirmPlace::Context(_)));
         if account && confirming {
             self.confirm = None;
@@ -181,6 +186,9 @@ impl Start {
         self.close_menu();
         if account {
             self.focus = Some(Target::Account);
+        }
+        if let Some(opener) = opener {
+            self.focus = Some(opener);
         }
         Some(StartOutcome::redraw(true))
     }

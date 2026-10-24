@@ -55,7 +55,7 @@ impl SettingsView {
             sheet: self.sheet,
             note: self.note.as_ref().map(|(row, words)| (*row, words)),
             recording: self.capture.map(|capture| capture.row),
-            band_menu: self.band_menu,
+            band_menu: self.band.menu,
             screen: self.selected_screen(),
             measure,
             catalog: self.catalog,
@@ -77,6 +77,7 @@ impl SettingsView {
         {
             self.scroll = row.bounds.top - shown;
         }
+        self.reveal_band_line();
         self.scroll = self.scroll.clamp(0.0, self.scroll_limit());
     }
 

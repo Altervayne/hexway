@@ -1,6 +1,7 @@
 //! The side panel's and the page bar's keyboard. The panel's stops, top to
 //! bottom: the account, each action, each icon row as one stop (Left and
-//! Right walk its icons), "+N", then Gear and Power on one line. Up and Down
+//! Right walk its icons), "+N", then Gear and Power on one line, with edit
+//! mode's dividers, empty rows and "+ Add" among them. Up and Down
 //! walk them; the arrow toward the grid crosses the seam to the tile nearest
 //! that line, as the arrow toward the panel from the grid's edge lands on
 //! the stop nearest the row it left. The page bar is one stop, the current
@@ -8,20 +9,27 @@
 
 // -- Crate Imports --
 use super::commands::SideSlot;
-use super::side_panel::{ACTION_HEIGHT, BUTTON, GEAR_LEFT, HEAD_BOTTOM, HEAD_TOP, INNER_LEFT, INNER_RIGHT, POWER_LEFT, icon_cell};
+use super::side_panel::{
+    ACTION_HEIGHT, ADD_LEFT, ADD_RIGHT, BUTTON, GEAR_LEFT, HEAD_BOTTOM, HEAD_TOP, INNER_LEFT, INNER_RIGHT, POWER_LEFT,
+    icon_cell,
+};
 use super::{Start, StartKey, StartOutcome, Target};
 use crate::config::PanelSide;
 use crate::render::LogicalRect;
 
 impl Start {
     /// The panel's stops, top to bottom; an icon row is one, its first icon.
+    /// In edit mode a divider and an empty icon row are stops too, and
+    /// "+ Add" follows Power on the foot line.
     pub(super) fn side_stops(&self) -> Vec<Target> {
         let layout = self.side_layout();
+        let editing = self.side_editable();
         let mut stops = vec![Target::Account];
         for place in &layout.slots {
             match self.runs.commands.side.get(place.index) {
                 Some(SideSlot::Action(_)) => stops.push(Target::SideItem(place.index)),
                 Some(SideSlot::Icons(entries)) if !entries.is_empty() => stops.push(Target::SideIcon(place.index, 0)),
+                Some(_) if editing => stops.push(Target::SideItem(place.index)),
                 _ => {}
             }
         }
@@ -29,11 +37,14 @@ impl Start {
             stops.push(Target::SideMore);
         }
         stops.extend([Target::Gear, Target::Power]);
+        if editing {
+            stops.push(Target::SideAdd);
+        }
         stops
     }
 
     /// Where a panel stop sits, in Start's DIPs.
-    fn side_place(&self, target: Target) -> Option<LogicalRect> {
+    pub(super) fn side_place(&self, target: Target) -> Option<LogicalRect> {
         let left = self.geometry().side.left;
         let layout = self.side_layout();
         let row = |top: f32| LogicalRect {
@@ -66,6 +77,10 @@ impl Start {
             Target::SideMore => row(layout.more?.top),
             Target::Gear => button(GEAR_LEFT),
             Target::Power => button(POWER_LEFT),
+            Target::SideAdd => LogicalRect {
+                right: left + ADD_RIGHT,
+                ..button(ADD_LEFT)
+            },
             _ => return None,
         })
     }
@@ -110,16 +125,21 @@ impl Start {
             }
             (Target::Gear, StartKey::Right) => self.focus_stop(Some(Target::Power)),
             (Target::Power, StartKey::Left) => self.focus_stop(Some(Target::Gear)),
+            (Target::Power, StartKey::Right) if stops.contains(&Target::SideAdd) => {
+                self.focus_stop(Some(Target::SideAdd))
+            }
+            (Target::SideAdd, StartKey::Left) => self.focus_stop(Some(Target::Power)),
             (_, StartKey::Left | StartKey::Right) if toward_grid => self.cross_to_grid(focus),
             (_, StartKey::Up) => {
-                // Gear and Power share one line: Up from either leaves it.
-                let line = usize::from(focus == Target::Power);
-                match at.checked_sub(1 + line).and_then(|index| stops.get(index)) {
+                // Gear, Power and "+ Add" share one line: Up from any leaves it.
+                let foot = matches!(focus, Target::Gear | Target::Power | Target::SideAdd);
+                let line = stops.iter().position(|stop| *stop == Target::Gear).filter(|_| foot).unwrap_or(at);
+                match line.checked_sub(1).and_then(|index| stops.get(index)) {
                     Some(up) => self.focus_stop(Some(*up)),
                     None => StartOutcome::unchanged(),
                 }
             }
-            (Target::Gear | Target::Power, StartKey::Down) => StartOutcome::unchanged(),
+            (Target::Gear | Target::Power | Target::SideAdd, StartKey::Down) => StartOutcome::unchanged(),
             (_, StartKey::Down) => match stops.get(at + 1) {
                 Some(down) => self.focus_stop(Some(*down)),
                 None => StartOutcome::unchanged(),

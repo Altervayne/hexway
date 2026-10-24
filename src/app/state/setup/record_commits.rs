@@ -3,7 +3,8 @@
 //! command unable to run (said on the status line, nothing written), and
 //! otherwise committed as one step of the settings history through the
 //! same funnel as every other change. A routine or command made from Start's
-//! "+ Add" lands as a tile in the same step. A record made in the editor is
+//! "+ Add" lands as a tile in the same step, and one made from the side
+//! panel's "+ Add" (in Start or Settings) at the panel's end. A record made in the editor is
 //! trusted as made: the person wrote every key of it. A routine made from a
 //! command takes the command's verdict, never more. A delete closes the
 //! editor window and says so on the bar with its Undo. A tile's Rename of a
@@ -18,20 +19,28 @@ use crate::config::{
 };
 use crate::ui::copy::Phrase;
 use crate::ui::settings_copy as copy;
+
+/// Where a record an editor change makes goes too, in the same step: a tile
+/// on a page, the side panel's end, Terminal's quick command.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(in crate::app::state) struct MadeFor {
+    pub(in crate::app::state) pin_page: Option<usize>,
+    pub(in crate::app::state) to_side: bool,
+    pub(in crate::app::state) for_terminal: bool,
+}
 use crate::ui::{Landing, SettingsView, StepRow};
 
 impl AppState {
     /// Commit one editor change named `label`; a record it makes opens in
-    /// the editor, lands as a tile on `pin_page` when one is given, and a
-    /// quick command made `for_terminal` becomes the one Terminal opens, in
-    /// the same step.
+    /// the editor and goes where `made` says, in the same step.
     pub(in crate::app::state) fn commit_record(
         &mut self,
         (edit, label): (RecordEdit, Phrase),
         coalesce: Option<StepRow>,
         announce: bool,
-        (pin_page, for_terminal): (Option<usize>, bool),
+        made: MadeFor,
     ) -> Option<String> {
+        let MadeFor { pin_page, to_side, for_terminal } = made;
         let held = self.held_ids();
         let built = record_operations(
             self.settings.session.store(),
@@ -60,6 +69,9 @@ impl AppState {
         let mut operations = step.operations;
         if let (Some(page), Some(created)) = (pin_page, step.created.as_deref()) {
             operations.extend(self.tile_for(created, page));
+        }
+        if let (true, Some(created)) = (to_side, step.created.as_deref()) {
+            operations.extend(self.side_item_for(created));
         }
         if let (true, Some(("command", id))) = (for_terminal, step.created.as_deref().and_then(|made| made.split_once('.'))) {
             operations.push(Edit::StartTerminal(TerminalChoice::Command(id.to_owned())).operation());
@@ -119,6 +131,7 @@ impl AppState {
             target_path: None,
             label: String::new(),
             page,
+            cell: None,
         };
         // The page is the one Start shows, so the tile lands in its rows.
         arrange_shown(
@@ -134,22 +147,25 @@ impl AppState {
         .unwrap_or_default()
     }
 
-    /// A tile's Rename on the routine or quick command `target`: the record
-    /// takes the name, and the tile at `item` lets go of a label of its own,
-    /// so every place it shows says the new name. One step of Start's
-    /// history, as the tile's rename was.
-    pub(in crate::app::state) fn rename_record(&mut self, target: &TileTarget, item: ItemAddress, name: &str) {
+    /// A tile's or a side panel item's Rename on the routine or quick
+    /// command `target`: the record takes the name, and the tile at `item`
+    /// lets go of a label of its own, so every place it shows says the new
+    /// name. One step of Start's history, as the tile's rename was.
+    pub(in crate::app::state) fn rename_record(&mut self, target: &TileTarget, item: Option<ItemAddress>, name: &str) {
         let section = target.to_text();
         let old = self.record_name_of(&section);
         let held = self.held_ids();
         let apps = &self.apps;
-        let unlabel = LayoutEdit::RenameItem { item, name: String::new() };
         let store = self.settings.session.store();
         let launchers = &self.settings.effective.launcher.entries;
         let named = |parsing_name: &str| apps.app_name(parsing_name);
         // `item` addresses the layout as Start shows it, in its rows.
         let rows = self.start.start.shown_rows();
-        let mut operations = arrange_shown(store.start(), launchers, &unlabel, rows, &mut self.record_ids, &held, &named)
+        let mut operations = item
+            .map(|item| LayoutEdit::RenameItem { item, name: String::new() })
+            .and_then(|unlabel| {
+                arrange_shown(store.start(), launchers, &unlabel, rows, &mut self.record_ids, &held, &named).ok()
+            })
             .map(|arrangement| arrangement.operations)
             .unwrap_or_default();
         operations.push(StoreOperation::SetKey { section, key: "name".to_owned(), value: name.trim().to_owned() });

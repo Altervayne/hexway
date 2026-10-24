@@ -11,7 +11,8 @@
 //! height of the rows shown, never over a tile or the side panel. Over a
 //! tab panel the strip and the well take the aim (`aim_tabs`); outside it,
 //! the drop is kept clear of the panel, so one on its way in never pushes
-//! it away. Off the grid the ghost hides and a release cancels.
+//! it away, and refused where it has no room clear of it: only a lifted
+//! panel moves a panel. Off the grid the ghost hides and a release cancels.
 
 // -- Std Imports --
 use std::time::{Duration, Instant};
@@ -24,13 +25,6 @@ use super::{
 use crate::config::{Anchor, CellPlacement, StartItem, cell_at, cut_to_rows, make_room};
 use crate::render::LogicalPoint;
 use crate::ui::start::flow::{PITCH, Placed};
-
-/// A folder's tiles sit on a pitch of 96 DIP, four across, each 88 wide.
-const FOLDER_PITCH: f32 = 96.0;
-const FOLDER_TILE: f32 = 88.0;
-const FOLDER_COLUMNS: f32 = 4.0;
-/// A folder's first column, from the panel's left.
-const FOLDER_LEFT: f32 = 16.0;
 
 pub(super) fn distance(first: LogicalPoint, second: LogicalPoint) -> f32 {
     (first.x - second.x).hypot(first.y - second.y)
@@ -67,18 +61,32 @@ impl DragSession {
 
     /// The drop of the lifted tile at `anchor`: where every other item goes,
     /// pushed aside or swapped into the place the tile left on this page.
+    /// Only a lifted tab panel moves a tab panel, and the cells the page
+    /// keeps for its items shown away from it never move: a drop that would
+    /// move either has no room.
     pub(super) fn plan_at(&self, frame: &DragFrame<'_>, anchor: Anchor) -> DropPlan {
         let others = self.other_cells(frame);
-        let cells: Vec<CellPlacement> = others.iter().map(|(_, cell)| *cell).collect();
+        let lifted = (self.item.page, self.item.index);
+        let reserved: Vec<CellPlacement> =
+            frame.reserved.iter().filter(|(shown, _)| *shown != lifted).map(|(_, cell)| *cell).collect();
+        let cells: Vec<CellPlacement> = others.iter().map(|(_, cell)| *cell).chain(reserved.iter().copied()).collect();
         let dropped = cell_at(anchor, self.footprint);
         let vacated = frame
             .cells
             .get(self.item.index)
             .copied()
             .filter(|_| self.lifted_on_page(frame));
+        let moves_kept = |pushed: &[CellPlacement]| {
+            let (pushed, kept) = pushed.split_at(others.len());
+            let moves_panel = others.iter().zip(pushed).any(|((index, cell), moved)| {
+                cell != moved && matches!(frame.items.get(*index), Some(StartItem::Panel(_)))
+            });
+            kept != reserved.as_slice() || (moves_panel && !self.panel)
+        };
         DropPlan {
             anchor,
             cells: make_room(frame.grid, &cells, dropped, vacated)
+                .filter(|pushed| !moves_kept(pushed))
                 .map(|pushed| others.iter().map(|(index, _)| *index).zip(pushed).collect()),
             tab: None,
         }
@@ -174,9 +182,16 @@ impl DragSession {
             }
         }
         self.clear_dwell(false);
-        let Some(anchor) = self.clear_of_panels(frame, self.anchor_under(frame), grid) else {
-            self.target = DragTarget::OffGrid;
-            return self.replan(frame, None);
+        let under = self.anchor_under(frame);
+        let Some(anchor) = self.clear_of_panels(frame, under, grid) else {
+            // No room clear of the tab panels: the drop is refused where it
+            // aims, said on release, and never pushes a panel.
+            let refused = DropPlan {
+                anchor: under,
+                cells: None,
+                tab: None,
+            };
+            return self.set_plan(Some(refused));
         };
         let same = self.plan.as_ref().is_some_and(|plan| plan.anchor == anchor && plan.tab.is_none());
         if same {
@@ -191,27 +206,6 @@ impl DragSession {
         // A label or a panel is pushed like any item, but never merges.
         let onto_merges = matches!(frame.item(spot), Some(StartItem::Tile(_) | StartItem::Folder { .. }));
         frame.edit && !self.never_merges && onto_merges && (0.25..=0.75).contains(&fraction)
-    }
-
-    /// Aim inside the open folder, or report that the pointer left its panel.
-    pub(super) fn aim_folder(&mut self, frame: &DragFrame<'_>, point: LogicalPoint) -> Option<()> {
-        let folder = frame.folder?;
-        if !folder.panel.contains(point) {
-            return None;
-        }
-        self.clear_dwell(false);
-        self.plan = None;
-        self.target = DragTarget::Folder;
-        let own = self.source == DragSource::Folder && self.from(frame, folder.spot);
-        let rest = folder.count - usize::from(own);
-        let x = point.x - folder.panel.left - FOLDER_LEFT;
-        let y = point.y - folder.panel.top - folder.body_top + folder.scroll;
-        let column = (x / FOLDER_PITCH).floor().clamp(0.0, FOLDER_COLUMNS - 1.0);
-        let row = (y / FOLDER_PITCH).floor().max(0.0);
-        let half = ((x - column * FOLDER_PITCH) / FOLDER_TILE >= 0.5) as usize;
-        let insert = (row * FOLDER_COLUMNS + column) as usize + half;
-        self.folder_insert = insert.min(rest);
-        Some(())
     }
 
     /// Whether the lifted item comes from `spot` on the page shown: it, or a

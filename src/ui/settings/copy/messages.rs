@@ -73,10 +73,9 @@ pub const ACCENT_TOO_DARK: TextKey = TextKey::new("settings.refusal.accent_too_d
 pub const ACCENT_UNREADABLE: TextKey = TextKey::new("settings.refusal.accent_unreadable");
 pub const ACCENT_NEAR_ALERT: TextKey = TextKey::new("settings.refusal.accent_near_alert");
 
-// The band's list.
+// The side panel's list.
 pub const BAND_CHIP_UNAVAILABLE: TemplateKey<1> =
     TemplateKey::new("settings.band.chip_unavailable", ["chip"]);
-pub const BAND_HAS_EVERY_CHIP: TextKey = TextKey::new("settings.band.has_every_chip");
 pub const NO_SHORTCUT: TextKey = TextKey::new("settings.hotkey.none");
 
 /// Why a hive switch stopped, when Hexway quits under it.

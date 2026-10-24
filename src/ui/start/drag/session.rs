@@ -1,8 +1,8 @@
 //! A lifted tile from start to end: lifting it, routing each move (into the
 //! open folder, onto the page or beside Start for a page flip, or outside),
-//! firing the dwells as their deadlines pass, and the release. A release
-//! outside Start or off the grid cancels and never unpins; a tile dropped back
-//! on its own folder or its own cell changes nothing; a drop the page has no
+//! firing the dwells, and the release: on another page's dot it goes there;
+//! outside Start or off the grid it cancels and never unpins; back on its
+//! own folder or its own cell it changes nothing; a drop the page has no
 //! room for is refused, and the tile flies home.
 
 // -- Std Imports --
@@ -224,6 +224,9 @@ impl DragSession {
                 Some(plan) if !plan.fits() => DragDrop::Refused,
                 _ => DragDrop::Resize(Footprint::new(columns, rows)),
             };
+        }
+        if let Some((_, page)) = frame.dots.iter().find(|(dot, page)| dot.contains(point) && *page != self.item.page) {
+            return DragDrop::ToPage(*page);
         }
         if matches!(self.target, DragTarget::Outside | DragTarget::OffGrid) {
             return DragDrop::Cancel;

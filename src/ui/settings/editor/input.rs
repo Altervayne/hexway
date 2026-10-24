@@ -46,6 +46,7 @@ impl SettingsView {
                 coalesce: row.map(StepRow),
                 announce,
                 pin_page: None,
+                to_side: false,
                 for_terminal: false,
             }),
             None => SettingsOutcome::redraw(true),
@@ -66,10 +67,12 @@ impl SettingsView {
             }
             Target::Button(RowId::NewRoutine) => open(RecordRequest {
                 pin_page: self.model.editor.view.pin_page.take(),
+                to_side: std::mem::take(&mut self.model.editor.view.to_side),
                 ..RecordRequest::of(RecordOpen::NewRoutine)
             }),
             Target::Button(RowId::NewCommand) => open(RecordRequest {
                 pin_page: self.model.editor.view.pin_page.take(),
+                to_side: std::mem::take(&mut self.model.editor.view.to_side),
                 ..RecordRequest::of(RecordOpen::NewCommand)
             }),
             Target::Button(RowId::Editor(EditorRow::MakeRoutine)) => {

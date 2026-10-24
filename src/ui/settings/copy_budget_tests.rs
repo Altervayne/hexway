@@ -109,12 +109,11 @@ fn fixed_widths_hold_their_words_with_room_to_translate() {
         }
     }
 
-    assert_fits(
-        &measure,
-        &[copy::BAND_HAS_EVERY_CHIP],
-        TextStyle::Caption,
-        BAND_MENU_WIDTH - 24.0,
-    );
+    // The side panel list's "+ Add" rows, each from its glyph to the chevron.
+    let add_rows = [copy::ADD_APP_OR_FILE, copy::ADD_FOLDER, copy::BAND_PLACES, copy::BAND_TOOLS];
+    let more = [copy::BAND_QUICK_COMMAND, copy::BAND_ROUTINE, copy::BAND_ICON_ROW, copy::BAND_DIVIDER];
+    let rows = add_rows.into_iter().chain(more).chain([copy::BAND_NEW_QUICK_COMMAND, copy::BAND_NEW_ROUTINE]);
+    assert_fits(&measure, &rows.collect::<Vec<_>>(), TextStyle::Body, BAND_MENU_WIDTH - 60.0);
     assert_fits(
         &measure,
         &[TASK_MANAGER, HEXWAY_SETTINGS, CLOSE_WINDOW],

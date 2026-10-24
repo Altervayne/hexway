@@ -57,11 +57,11 @@ impl SettingsView {
         released
     }
 
-    /// Let go of whatever the pointer holds before the page changes: a band
-    /// chip, the crop, the scroll thumb, a colour slider. Nothing is written;
-    /// a slider hands back the colours as they are.
+    /// Let go of whatever the pointer holds before the page changes: a side
+    /// panel item, the crop, the scroll thumb, a colour slider. Nothing is
+    /// written; a slider hands back the colours as they are.
     fn cancel_drags(&mut self) -> Option<SettingsOutcome> {
-        self.band_drag = None;
+        self.band.drag = None;
         self.pressed = None;
         let _ = self.crop_cancel();
         self.seed_cancel()
@@ -76,7 +76,7 @@ impl SettingsView {
         self.field = None;
         self.confirm = None;
         self.sheet = None;
-        self.band_menu = false;
+        self.close_band_menu();
         self.note = None;
         self.swap = None;
         self.pending_row = None;

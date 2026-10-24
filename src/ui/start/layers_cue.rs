@@ -112,6 +112,19 @@ pub(super) fn trace_sides(ring: LogicalRect, radius: f32, hold: Duration) -> [(L
     ]
 }
 
+/// A two-line cue: its words over a line saying why a drag is refused.
+pub(super) const TWO_LINE_CUE: f32 = 38.0;
+
+/// Where a cue under the pointer starts: 28 under it, or over it near the
+/// foot of a Start `height` tall.
+pub(super) fn cue_top(pointer_y: f32, height: f32) -> f32 {
+    let under = pointer_y + 28.0;
+    match under + TWO_LINE_CUE > height - 8.0 {
+        true => under - 56.0 - TWO_LINE_CUE,
+        false => under,
+    }
+}
+
 /// Where the cue's chip goes for a target in `bounds`: 6 under it, or 6 over
 /// it near the grid's foot; `width` wide, centred on it, kept inside Start.
 pub(super) fn chip_rect(bounds: LogicalRect, width: f32, body: LogicalRect, start_width: f32) -> LogicalRect {
@@ -175,6 +188,14 @@ impl Start {
                 left: 0.0,
                 right: self.size.width,
                 ..chip_row
+            };
+            layers.push(LayerSpec::painted(CUE_KEY, row, true));
+        } else if let Some(cue) = self.side_cue() {
+            let row = LogicalRect {
+                left: 0.0,
+                top: cue.top,
+                right: self.size.width,
+                bottom: cue.top + TWO_LINE_CUE,
             };
             layers.push(LayerSpec::painted(CUE_KEY, row, true));
         }

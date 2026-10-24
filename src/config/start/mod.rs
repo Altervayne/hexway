@@ -45,7 +45,10 @@ mod routine_window_tests;
 mod runnable;
 mod screen_fit;
 mod seed;
+mod side_copy;
 mod side_edits;
+mod side_list;
+mod side_places;
 mod size;
 #[cfg(test)]
 mod start_tests;
@@ -116,15 +119,17 @@ pub(in crate::config) use placement::parse_rect;
 pub use problem::StartProblem;
 pub(in crate::config) use problem::StartRecordSink;
 pub use side_edits::{
-    SideEntryChange, SideRefusal, add_path_to_side, first_icon_row, path_name, side_entry_change,
-    with_first_icon_row,
+    SideEntryChange, SideRefusal, add_path_to_side, path_name, side_entry_change, written_side_items,
 };
 pub(in crate::config) use side_edits::side_items_without;
+pub use side_copy::{SideSpot, copy_to_side};
+pub use side_list::{SideDone, SideEdit, apply_side_edit};
+pub use side_places::shown_entry;
 pub(in crate::config) use record_id::IdDrawer;
 pub(in crate::config) use record_id::id_part;
 pub use record_id::{IdSource, SystemIdSource};
 pub use routine::RoutineRecord;
-pub use runnable::{OnFailure, RoutineStep, RunWindow, Runnable, StepRun, quoted_if_spaced};
+pub use runnable::{OnFailure, RoutineStep, RunWindow, Runnable, StepRun, ends_session, quoted_if_spaced};
 pub use size::TileSize;
 pub use step_window::WindowPlace;
 pub(in crate::config) use step_window::read_matcher;
