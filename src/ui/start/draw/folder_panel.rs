@@ -12,6 +12,7 @@ use crate::render::{
     Error as RenderError, Fill, LogicalPoint, LogicalRect, RenderContext, Shadow, Shape,
     TextAlignment, TextStyle,
 };
+use crate::ui::start::folder_panel::FOLDER_BODY_TOP;
 use crate::ui::start::geometry::SEARCH_HEIGHT;
 use crate::ui::start::start_copy::{EMPTY_GROUP, FOLDER_APPS};
 use crate::ui::start::{Start, Target};
@@ -53,7 +54,7 @@ impl Start {
             let Some(bounds) = self.folder_item_rect(index) else {
                 continue;
             };
-            if bounds.bottom <= body.top || bounds.top >= body.bottom {
+            if !self.folder_slot_shown(bounds) {
                 continue;
             }
             let visible = LogicalRect {
@@ -131,18 +132,19 @@ impl Start {
         let tiles = tiles.clone();
         let order = self.folder_order(tiles.len());
         if order.is_empty() {
+            let rows_top = panel.top + FOLDER_BODY_TOP;
             let line = LogicalRect {
                 left: panel.left + 16.0,
-                top: body.top + 36.0,
+                top: rows_top + 36.0,
                 right: panel.right - 16.0,
-                bottom: body.top + 52.0,
+                bottom: rows_top + 52.0,
             };
             let words = self.text(EMPTY_GROUP);
             return context.draw_text(words, TextStyle::Caption, line, palette.text_tertiary, TextAlignment::Center);
         }
         context.with_clip(body, |context| {
             for (slot, entry) in order.iter().enumerate() {
-                let Some(bounds) = self.folder_item_rect(slot) else {
+                let Some(bounds) = self.folder_item_rect(slot).filter(|bounds| self.folder_slot_shown(*bounds)) else {
                     continue;
                 };
                 match entry {

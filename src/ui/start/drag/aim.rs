@@ -3,16 +3,18 @@
 //! planned there at once: the tiles it covers go to their nearest free cells,
 //! or the drop is refused when one has nowhere to go. The plan is made from
 //! where the tiles sit, never from where it shows them, so it holds still
-//! under a still pointer. In edit mode a tile's middle half is the merge zone
-//! instead, so a tile never slides away from a pointer aiming at its centre;
-//! a merge dwell measures stillness: it starts again whenever the pointer
-//! moves more than 4 DIP. The page-flip zones sit in the grid column's
-//! margins and up to 24 DIP beyond Start's edge on the column's side, at the
-//! height of the rows shown, never over a tile or the side panel. Over a
-//! tab panel the strip and the well take the aim (`aim_tabs`); outside it,
-//! the drop is kept clear of the panel, so one on its way in never pushes
-//! it away, and refused where it has no room clear of it: only a lifted
-//! panel moves a panel. Off the grid the ghost hides and a release cancels.
+//! under a still pointer. A tile's middle half is the merge zone instead, in
+//! and out of edit mode, so a tile never slides away from a pointer aiming at
+//! its centre; a merge dwell measures stillness: it starts again whenever the
+//! pointer moves more than 4 DIP, and a merge belongs to the page it was
+//! aimed on: a page flip or a dwell toward one ends it. The page-flip zones
+//! sit in the grid column's margins and up to 24 DIP beyond Start's edge on
+//! the column's side, at the height of the rows shown, never over a tile or
+//! the side panel. Over a tab panel the strip and the well take the aim
+//! (`aim_tabs`); outside it, the drop is kept clear of the panel, so one on
+//! its way in never pushes it away, and refused where it has no room clear
+//! of it: only a lifted panel moves a panel. Off the grid the ghost hides and
+//! a release cancels.
 
 // -- Std Imports --
 use std::time::{Duration, Instant};
@@ -130,6 +132,7 @@ impl DragSession {
         if let Some(dot) = dot {
             self.target = DragTarget::OffGrid;
             if dot != frame.page {
+                self.merge = None;
                 self.set_dwell(DwellZone::Dot(dot), DOT_DWELL, None, now);
             }
             return self.replan(frame, None);
@@ -148,6 +151,7 @@ impl DragSession {
         let last = frame.page + 1 >= frame.page_count;
         if left_zone.contains(point) {
             if frame.page > 0 {
+                self.merge = None;
                 self.set_dwell(DwellZone::LeftEdge, EDGE_DWELL, None, now);
             } else {
                 self.clear_dwell(false);
@@ -157,6 +161,7 @@ impl DragSession {
         if right_zone.contains(point) {
             if !last || !self.others(frame).is_empty() {
                 let zone = DwellZone::RightEdge { new_page: last };
+                self.merge = None;
                 self.set_dwell(zone, EDGE_DWELL, None, now);
             } else {
                 self.clear_dwell(false);
@@ -177,7 +182,7 @@ impl DragSession {
             self.over_tile = Some(spot);
             let rect = Placed::from(cell).bounds(0.0, 0.0);
             if self.aims_to_merge(frame, spot, (grid.x - rect.left) / rect.width()) {
-                self.merge_dwell(spot, point, now);
+                self.merge_dwell(frame.page, spot, point, now);
                 return self.replan(frame, None);
             }
         }
@@ -201,11 +206,12 @@ impl DragSession {
     }
 
     /// Whether a release over `spot` at `fraction` of its width would merge:
-    /// its middle half, in edit mode, for a tile onto a tile or a group.
+    /// its middle half, for a tile onto a tile or a group, in and out of edit
+    /// mode alike; the hold is what keeps a drag from grouping by accident.
     pub(super) fn aims_to_merge(&self, frame: &DragFrame<'_>, spot: Spot, fraction: f32) -> bool {
         // A label or a panel is pushed like any item, but never merges.
         let onto_merges = matches!(frame.item(spot), Some(StartItem::Tile(_) | StartItem::Folder { .. }));
-        frame.edit && !self.never_merges && onto_merges && (0.25..=0.75).contains(&fraction)
+        !self.never_merges && onto_merges && (0.25..=0.75).contains(&fraction)
     }
 
     /// Whether the lifted item comes from `spot` on the page shown: it, or a
@@ -255,7 +261,13 @@ impl DragSession {
         }
     }
 
-    pub(super) fn merge_dwell(&mut self, tile: Spot, point: LogicalPoint, now: Instant) {
+    /// Hold over `tile` on `page`. A merge or a hold aimed on another page
+    /// ends: the item at the same place there is another target.
+    pub(super) fn merge_dwell(&mut self, page: usize, tile: Spot, point: LogicalPoint, now: Instant) {
+        if self.merge_page != page {
+            self.clear_dwell(false);
+            self.merge_page = page;
+        }
         if self.merge.is_some_and(|merged| merged != tile) {
             self.merge = None;
         }

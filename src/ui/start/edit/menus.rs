@@ -197,6 +197,10 @@ impl Start {
                 None => StartOutcome::unchanged(),
             },
             MenuAction::Activate(target) => self.activate_target(target, began),
+            MenuAction::OpenGroup(spot) => {
+                self.open_folder_at(spot.index, spot.inner);
+                StartOutcome::redraw(true)
+            }
             MenuAction::Edit(edit) => {
                 self.follow_moved_tab(&edit);
                 self.note_full_width(&edit);

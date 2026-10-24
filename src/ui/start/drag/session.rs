@@ -35,6 +35,7 @@ impl DragSession {
             freeform: None,
             settle: (point, now),
             settled: false,
+            merge_page: item.page,
             item,
             size,
             footprint: size.cells(),
@@ -163,9 +164,7 @@ impl DragSession {
             if now >= dwell.started + dwell.length {
                 self.dwell = None;
                 match dwell.zone {
-                    DwellZone::Dot(page) => {
-                        effects.push(DragEffect::GoToPage(page))
-                    }
+                    DwellZone::Dot(page) => effects.push(DragEffect::GoToPage(page)),
                     DwellZone::LeftEdge if frame.page > 0 => {
                         effects.push(DragEffect::GoToPage(frame.page - 1))
                     }

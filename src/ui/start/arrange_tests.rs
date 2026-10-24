@@ -3,7 +3,8 @@
 //! does on the page, the footer's chip after an undo offers Redo,
 //! Retry after a failed save, no "Run as administrator" for a packaged app,
 //! All apps taking the grid column, the "..." menu's Lock Start layout,
-//! a routine's or quick command's own rows, and the name its tile keeps.
+//! a routine's or quick command's own rows, the name its tile keeps, and
+//! "Open group" opening its panel in edit mode, editable there.
 
 #[cfg(test)]
 mod tests {
@@ -313,5 +314,76 @@ mod tests {
                 "Enter in the folder"
             );
         }
+    }
+
+    /// A medium group of two on the page, and a 12 x 4 tab panel under it
+    /// whose tab holds another group.
+    const GROUPS: &str = "[page.p1]\norder = 1\n\
+        [folder.f]\nparent = page.p1\norder = 1\ncol = 0\nrow = 0\nsize = medium\nname = Box\n\
+        [tile.a]\nparent = folder.f\norder = 1\nsize = medium\ntarget = app:A!App\nlabel = A\n\
+        [tile.b]\nparent = folder.f\norder = 2\nsize = medium\ntarget = app:B!App\nlabel = B\n\
+        [container.c]\nparent = page.p1\norder = 2\ncol = 0\nrow = 2\nsize = 12x4\n\
+        [tab.one]\nparent = container.c\norder = 1\nname = One\n\
+        [folder.g]\nparent = tab.one\norder = 1\ncol = 0\nrow = 0\nsize = medium\nname = Inner\n\
+        [tile.c]\nparent = folder.g\norder = 1\nsize = medium\ntarget = app:C!App\nlabel = C\n";
+
+    /// Choose "Open group" in the menu of `target`.
+    fn open_group_from_menu(harness: &mut Harness, target: Target) {
+        let anchor = crate::render::LogicalPoint { x: 40.0, y: 140.0 };
+        harness.start.open_menu_on(Some(target), anchor);
+        let menu = harness.start.arrange.menu.as_ref().expect("the group's menu opens");
+        let row = menu.rows.iter().position(|row| row.label == "Open group").expect("Open group is there");
+        let outcome = harness.start.activate_menu_row(row, harness.now);
+        harness.apply(outcome);
+    }
+
+    #[test]
+    fn open_group_opens_its_panel_in_edit_mode_on_the_page_and_in_a_tab() {
+        for editing in [true, false] {
+            let mut harness = Harness::new(GROUPS, editing);
+            open_group_from_menu(&mut harness, Target::Tile(0));
+            let open = harness.start.arrange.folder.map(|open| (open.index, open.inner));
+            assert_eq!(open, Some((0, None)), "editing {editing}");
+            assert_eq!(harness.start.arrange.editing, editing, "the mode stays");
+            harness.settle_transients();
+            assert!(harness.start.arrange.folder.is_none());
+            open_group_from_menu(&mut harness, Target::Inner(1, 0));
+            let open = harness.start.arrange.folder.map(|open| (open.index, open.inner));
+            assert_eq!(open, Some((1, Some(0))), "in its tab, editing {editing}");
+        }
+    }
+
+    #[test]
+    fn a_group_opened_from_its_menu_in_edit_mode_is_edited_there() {
+        let mut harness = Harness::new(GROUPS, true);
+        open_group_from_menu(&mut harness, Target::Tile(0));
+        // Its name renames on a click, as in a group a drop opened.
+        let now = harness.now;
+        harness.start.activate_target(Target::FolderName, now);
+        assert!(harness.start.arrange.name.is_some(), "the name field opens");
+        harness.settle_transients();
+        // A tile dragged out of it lands on the page.
+        open_group_from_menu(&mut harness, Target::Tile(0));
+        let slot = harness.start.folder_item_rect(0).expect("the panel shows");
+        let from = crate::render::LogicalPoint { x: slot.left + 44.0, y: slot.top + 44.0 };
+        let to = crate::render::LogicalPoint { x: 500.0, y: 440.0 };
+        harness.lift_to(from, to);
+        harness.release(to);
+        assert!(
+            matches!(harness.edits.last(), Some(crate::config::LayoutEdit::Place { item, .. }) if item.folder_index == Some(0)),
+            "{:?}",
+            harness.edits
+        );
+    }
+
+    #[test]
+    fn a_click_or_enter_on_a_group_in_edit_mode_focuses_it_and_opens_nothing() {
+        let mut harness = Harness::new(GROUPS, true);
+        let now = harness.now;
+        harness.start.activate_target(Target::Tile(0), now);
+        assert_eq!(harness.start.focus, Some(Target::Tile(0)));
+        assert!(harness.start.arrange.folder.is_none());
+        harness.start.on_key_at(press(StartKey::Enter, false), now);
+        assert!(harness.start.arrange.folder.is_none());
     }
 }

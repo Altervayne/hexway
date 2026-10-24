@@ -124,7 +124,8 @@ impl Start {
         }
     }
 
-    /// Show `page` mid-drag; the drop is planned again on it.
+    /// Show `page` mid-drag; the drop is planned again on it, and a merge
+    /// aimed on the page it leaves ends.
     fn flip_during_drag(&mut self, page: usize) {
         if page == self.page || page >= self.page_count() {
             return;
@@ -136,6 +137,8 @@ impl Start {
         self.motion.page_flipped(forward);
         if let Some(session) = self.arrange.drag.as_mut() {
             session.plan = None;
+            session.merge = None;
+            session.spring_at = None;
         }
     }
 
@@ -174,7 +177,6 @@ impl Start {
             cells: self.current_cells(),
             page: self.page,
             page_count: self.page_count(),
-            edit: self.arrange.editing,
             dots: self
                 .hits
                 .iter()

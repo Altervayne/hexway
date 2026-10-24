@@ -5,9 +5,9 @@
 //! While lifted, where the pointer is decides what a release does (`aim`):
 //! on the grid the tile snaps to the nearest cell and the drop is planned
 //! there, the tiles it covers pushed to their nearest free cells, or refused
-//! when one has nowhere to go; in edit mode a tile's middle half merges
-//! instead. Over a tab panel's well the drop is planned on the shown tab's
-//! own grid (`aim_tabs`), and a hold on a tab's pill shows that tab.
+//! when one has nowhere to go; a tile's middle half merges instead, in and
+//! out of edit mode. Over a tab panel's well the drop is planned on the shown
+//! tab's own grid (`aim_tabs`), and a hold on a tab's pill shows that tab.
 //! Dwells (a folder's merge, its spring-open, a page flip at the edge or on
 //! a page dot, a pill) measure stillness against deadlines the caller wakes
 //! Start for. Every way a drag ends other than a drop on a grid sends the
@@ -238,8 +238,10 @@ pub(super) struct DragSession {
     pub(super) plan: Option<DropPlan>,
     pub(super) target: DragTarget,
     pub(super) dwell: Option<Dwell>,
-    /// The tile a release merges with.
+    /// The tile a release merges with, and the page it and its hold were
+    /// aimed on.
     pub(super) merge: Option<Spot>,
+    pub(super) merge_page: usize,
     /// When the folder being merged with springs open.
     pub(super) spring_at: Option<(Instant, Spot)>,
     pub(super) folder_insert: usize,

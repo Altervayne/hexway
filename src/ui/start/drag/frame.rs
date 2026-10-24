@@ -73,7 +73,6 @@ pub(in crate::ui::start) struct DragFrame<'a> {
     pub(in crate::ui::start) cells: &'a [CellPlacement],
     pub(in crate::ui::start) page: usize,
     pub(in crate::ui::start) page_count: usize,
-    pub(in crate::ui::start) edit: bool,
     /// The page dots as last drawn.
     pub(in crate::ui::start) dots: Vec<(LogicalRect, usize)>,
     pub(in crate::ui::start) folder: Option<FolderFrame>,

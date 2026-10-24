@@ -6,6 +6,7 @@
 //! closes it; Backspace never does.
 
 // -- Crate Imports --
+use super::geometry::PAGE_BLEED;
 use super::{Start, StartOutcome, Target};
 use crate::config::{ItemAddress, StartItem};
 use crate::render::LogicalRect;
@@ -161,14 +162,25 @@ impl Start {
         })
     }
 
-    /// The panel's area for its tiles, which clips them as they scroll.
+    /// The panel's area for its tiles, which clips them as they scroll: their
+    /// rows with the page's bleed above and below, so a ring round the first
+    /// or last row in view draws whole. The bleed is the gap between rows, so
+    /// scrolled by whole rows nothing of a row out of view shows.
     pub(super) fn folder_body_rect(&self) -> Option<LogicalRect> {
         let panel = self.folder_panel_rect()?;
         Some(LogicalRect {
-            top: panel.top + HEADER,
-            bottom: panel.bottom - BOTTOM_PADDING + 8.0,
+            top: panel.top + HEADER - PAGE_BLEED,
+            bottom: panel.bottom - BOTTOM_PADDING + PAGE_BLEED,
             ..panel
         })
+    }
+
+    /// Whether the open folder's tile at `bounds` reaches the rows in view.
+    /// One wholly in the bleed draws nothing, its focus ring included, and
+    /// answers no pointer.
+    pub(super) fn folder_slot_shown(&self, bounds: LogicalRect) -> bool {
+        self.folder_body_rect()
+            .is_some_and(|body| bounds.bottom > body.top + PAGE_BLEED && bounds.top < body.bottom - PAGE_BLEED)
     }
 
     /// Scroll the open folder's tiles by `delta` wheel units.

@@ -113,7 +113,7 @@ impl DragSession {
             self.over_tile = Some(spot);
             let rect = Placed::from(cell).bounds(0.0, 0.0);
             if self.aims_to_merge(frame, spot, (grid.x - rect.left) / rect.width()) {
-                self.merge_dwell(spot, point, now);
+                self.merge_dwell(frame.page, spot, point, now);
                 return self.set_plan(None);
             }
         }

@@ -83,10 +83,7 @@ impl ForeignWindow {
 
     /// The window's class name.
     pub fn class_name(self) -> String {
-        let mut buffer = [0u16; 256];
-        // SAFETY: as for `title`; the class is the window's own, read locally.
-        let length = unsafe { GetClassNameW(self.handle(), &mut buffer) };
-        String::from_utf16_lossy(&buffer[..length.max(0) as usize])
+        class_of(self.handle())
     }
 
     /// The window's state flags, read without sending it anything.
@@ -151,6 +148,16 @@ pub(in crate::platform) fn process_of(window: HWND) -> Option<u32> {
     // window yields thread id zero.
     let thread = unsafe { GetWindowThreadProcessId(window, Some(&mut process_id)) };
     (thread != 0 && process_id != 0).then_some(process_id)
+}
+
+/// The class name of `window`, empty when it names no window. A local read;
+/// nothing is sent to the window. `GetClassNameW` cuts a name too long for
+/// the buffer short silently, so the buffer is sized for the longest one.
+pub(in crate::platform) fn class_of(window: HWND) -> String {
+    let mut buffer = [0u16; 256];
+    // SAFETY: the buffer outlives the call, which writes within its length.
+    let length = unsafe { GetClassNameW(window, &mut buffer) };
+    String::from_utf16_lossy(&buffer[..length.max(0) as usize])
 }
 
 /// Whether DWM cloaks `window`.

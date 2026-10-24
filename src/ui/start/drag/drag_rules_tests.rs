@@ -1,10 +1,12 @@
 //! The drag rules one at a time, each at its threshold: the lift distance, the
-//! merge dwell and the stillness that restarts it, the edge and page-dot
+//! merge dwell and the stillness that restarts it, a ready merge ending with
+//! its page (a flip from a dot or an edge, another page), the edge and page-dot
 //! dwells and how far beside Start the edge zones reach, where a page flip or
 //! a new page is never offered, a drop that snaps to its cell and pushes the
 //! tiles it covers (or is refused with no room), a still pointer that never
 //! keeps replanning, the folder's halves and spring, the resize mapping, use
-//! mode (no merges, no unpinning or resizing keys) and Lock Start layout.
+//! mode (merging after the same hold and cue as edit mode, never on a click,
+//! no unpinning or resizing keys) and Lock Start layout.
 
 #[cfg(test)]
 mod tests {
@@ -125,11 +127,200 @@ mod tests {
     }
 
     #[test]
-    fn use_mode_never_merges_and_a_lifted_folder_never_rings() {
-        let mut harness = Harness::new(&page_of(8), false);
+    fn use_mode_merges_after_the_same_hold_and_cue_as_edit_mode() {
+        for editing in [false, true] {
+            let mut harness = Harness::new(&page_of(8), editing);
+            harness.lift_to(centre(0), centre(5));
+            let cue = harness.start.merge_target().map(|(cue, _)| (cue.spot.index, cue.ready));
+            assert_eq!(cue, Some((5, false)), "the cue from the first moment, editing {editing}");
+            assert!(harness.start.trace().is_some(), "the outline traces, editing {editing}");
+            harness.rest(450);
+            assert_eq!(merge(&harness), None, "not before 500 ms, editing {editing}");
+            harness.rest(80);
+            assert_eq!(merge(&harness), Some(5), "editing {editing}");
+            let cue = harness.start.merge_target().map(|(cue, _)| cue.ready);
+            assert_eq!(cue, Some(true), "release to group, editing {editing}");
+            harness.release(centre(5));
+            assert!(
+                matches!(harness.edits.last(), Some(LayoutEdit::MakeFolder { .. })),
+                "editing {editing}: {:?}",
+                harness.edits
+            );
+            assert_eq!(harness.targets().len(), 8, "nothing is lost");
+        }
+    }
+
+    #[test]
+    fn in_use_mode_a_release_before_the_hold_or_a_click_never_groups() {
+        let mut early = Harness::new(&page_of(8), false);
+        early.lift_to(centre(0), centre(5));
+        early.rest(300);
+        early.release(centre(5));
+        assert!(early.edits.is_empty(), "{:?}", early.edits);
+        assert!(early.start.arrange.flight.is_some(), "it flies home");
+        let mut click = Harness::new(&page_of(8), false);
+        click.press(centre(5), false);
+        click.rest(900);
+        click.release(centre(5));
+        assert!(click.edits.is_empty(), "{:?}", click.edits);
+        assert!(matches!(click.actions.as_slice(), [StartAction::Run(_)]), "{:?}", click.actions);
+    }
+
+    #[test]
+    fn in_use_mode_a_tile_joins_a_group_and_its_panel_springs_open() {
+        let mut harness = Harness::new(&page_with_folder(3), false);
+        harness.lift_to(centre(0), centre(4));
+        harness.rest(550);
+        let cue = harness.start.merge_target().map(|(cue, _)| cue);
+        assert!(cue.is_some_and(|cue| cue.ready && harness.start.merges_into_group(cue)), "release to add");
+        harness.release(centre(4));
+        assert!(
+            matches!(harness.edits.last(), Some(LayoutEdit::MoveIntoFolder { index: None, .. })),
+            "{:?}",
+            harness.edits
+        );
+        let mut sprung = Harness::new(&page_with_folder(3), false);
+        sprung.lift_to(centre(0), centre(4));
+        sprung.rest(800);
+        assert!(sprung.start.arrange.folder.is_some(), "the group sprang open");
+    }
+
+    #[test]
+    fn in_use_mode_a_tile_lifted_out_of_a_group_groups_with_another() {
+        let mut harness = Harness::new(&page_with_folder(3), false);
+        harness.start.open_folder(4);
+        harness.refresh_hits();
+        let slot = harness.start.folder_item_rect(0).expect("the panel shows");
+        harness.lift_to(point(slot.left + 44.0, slot.top + 44.0), centre(1));
+        harness.rest(550);
+        assert_eq!(merge(&harness), Some(1));
+        harness.release(centre(1));
+        assert!(
+            matches!(
+                harness.edits.last(),
+                Some(LayoutEdit::MakeFolder { dragged, .. }) if dragged.folder_index == Some(0)
+            ),
+            "{:?}",
+            harness.edits
+        );
+    }
+
+    #[test]
+    fn in_use_mode_a_page_tile_groups_with_a_tile_in_a_tab() {
+        let text = "[page.p1]\norder = 1\n\
+            [container.c]\nparent = page.p1\norder = 1\ncol = 0\nrow = 0\nsize = 12x4\n\
+            [tab.one]\nparent = container.c\norder = 1\nname = One\n\
+            [tile.in]\nparent = tab.one\norder = 1\ncol = 0\nrow = 0\nsize = medium\ntarget = app:In!App\nlabel = In\n\
+            [tile.out]\nparent = page.p1\norder = 2\ncol = 0\nrow = 4\nsize = medium\ntarget = app:Out!App\nlabel = Out\n";
+        let mut harness = Harness::new(text, false);
+        let inner = harness.start.inner_place(0, 0).expect("the tab's tile");
+        let middle = point((inner.left + inner.right) / 2.0, (inner.top + inner.bottom) / 2.0);
+        harness.lift_to(point(60.0, 340.0), middle);
+        harness.rest(550);
+        let cue = harness.start.merge_target().map(|(cue, _)| (cue.spot.index, cue.spot.inner, cue.ready));
+        assert_eq!(cue, Some((0, Some(0), true)));
+        harness.release(middle);
+        assert!(matches!(harness.edits.last(), Some(LayoutEdit::MakeFolder { .. })), "{:?}", harness.edits);
+    }
+
+    /// Two pages of eight mediums, `A0` and `B0` onward, page 2's dot drawn.
+    fn two_pages(editing: bool) -> Harness {
+        let mut text = page_of(8);
+        text.push_str("[page.p2]\norder = 2\n");
+        for index in 0..8 {
+            text.push_str(&format!(
+                "[tile.b{index}]\nparent = page.p2\norder = {}\nsize = medium\ntarget = app:B{index}!App\nlabel = B{index}\n",
+                index + 1
+            ));
+        }
+        let mut harness = Harness::new(&text, editing);
+        harness.dots.push((PAGE_TWO_DOT, 1));
+        harness.refresh_hits();
+        harness
+    }
+
+    const PAGE_TWO_DOT: LogicalRect = LogicalRect { left: 300.0, top: 542.0, right: 312.0, bottom: 554.0 };
+
+    /// A0 held ready over A5, then page 2 shown by `flip`, then the pointer
+    /// straight onto B5's middle: no merge is ready, and a release at once
+    /// groups nothing.
+    fn assert_a_ready_merge_ends_with_its_page(editing: bool, flip: impl Fn(&mut Harness)) {
+        let mut harness = two_pages(editing);
         harness.lift_to(centre(0), centre(5));
-        harness.rest(900);
-        assert_eq!(merge(&harness), None, "use mode never merges");
+        harness.rest(550);
+        assert_eq!(merge(&harness), Some(5), "ready on page 1, editing {editing}");
+        flip(&mut harness);
+        assert_eq!(harness.start.page, 1, "editing {editing}");
+        assert_eq!(merge(&harness), None, "the flip ends it, editing {editing}");
+        harness.move_to(centre(5));
+        let cue = harness.start.merge_target().map(|(cue, _)| cue.ready);
+        assert_eq!(cue, Some(false), "B5 holds from the start, editing {editing}");
+        harness.release(centre(5));
+        assert!(
+            !harness.edits.iter().any(|edit| matches!(edit, LayoutEdit::MakeFolder { .. })),
+            "editing {editing}: {:?}",
+            harness.edits
+        );
+    }
+
+    #[test]
+    fn a_ready_merge_ends_with_a_flip_from_a_page_dot() {
+        for editing in [false, true] {
+            assert_a_ready_merge_ends_with_its_page(editing, |harness| {
+                harness.move_to(point(306.0, 548.0));
+                harness.rest(450);
+            });
+        }
+    }
+
+    #[test]
+    fn a_ready_merge_ends_with_a_flip_from_the_edge() {
+        for editing in [false, true] {
+            assert_a_ready_merge_ends_with_its_page(editing, |harness| {
+                harness.move_to(point(590.0, 300.0));
+                harness.rest(650);
+            });
+        }
+    }
+
+    #[test]
+    fn a_ready_merge_ends_once_the_pointer_dwells_at_an_edge_before_any_flip() {
+        for editing in [false, true] {
+            let mut harness = two_pages(editing);
+            harness.lift_to(centre(0), centre(5));
+            harness.rest(550);
+            assert_eq!(merge(&harness), Some(5));
+            harness.move_to(point(590.0, 300.0));
+            harness.rest(200);
+            assert_eq!(harness.start.page, 0, "no flip yet, editing {editing}");
+            assert_eq!(merge(&harness), None, "editing {editing}");
+            harness.release(point(590.0, 300.0));
+            assert!(
+                !harness.edits.iter().any(|edit| matches!(edit, LayoutEdit::MakeFolder { .. })),
+                "editing {editing}: {:?}",
+                harness.edits
+            );
+        }
+    }
+
+    #[test]
+    fn a_merge_aimed_on_one_page_never_counts_on_another() {
+        for editing in [false, true] {
+            let mut harness = two_pages(editing);
+            harness.lift_to(centre(0), centre(5));
+            harness.rest(550);
+            assert_eq!(merge(&harness), Some(5));
+            // The page changes under a still pointer, with no flip of the drag's own.
+            harness.start.page = 1;
+            harness.refresh_hits();
+            harness.move_to(point(centre(5).x + 1.0, centre(5).y));
+            let cue = harness.start.merge_target().map(|(cue, _)| cue.ready);
+            assert_eq!(cue, Some(false), "B5 is another target, editing {editing}");
+        }
+    }
+
+    #[test]
+    fn a_lifted_folder_never_rings() {
         let mut folder = Harness::new(&page_with_folder(1), true);
         folder.lift_to(centre(4), centre(2));
         folder.rest(900);
@@ -279,7 +470,10 @@ mod tests {
     #[test]
     fn a_drop_on_a_tile_shows_it_pushed_aside_before_the_release() {
         let mut harness = Harness::new(&page_of(8), false);
-        harness.lift_to(centre(0), holding_first_at(2, 0));
+        // Over T1's right quarter, clear of its merge zone, T0 still snaps to
+        // the cell T1 holds.
+        let aim = point(holding_first_at(2, 0).x + 18.0, holding_first_at(2, 0).y);
+        harness.lift_to(centre(0), aim);
         let ghost = harness
             .start
             .preview_slots()
@@ -296,7 +490,7 @@ mod tests {
         assert!(pushed.pushed);
         assert_eq!((pushed.placed.column, pushed.placed.row), (0, 0), "its nearest free cell");
         assert!(!harness.start.motion.reflow.is_empty(), "it slides there");
-        harness.release(holding_first_at(2, 0));
+        harness.release(aim);
         assert_eq!(cell_of(&harness, "T0"), (2, 0));
         assert_eq!(cell_of(&harness, "T1"), (0, 0));
     }

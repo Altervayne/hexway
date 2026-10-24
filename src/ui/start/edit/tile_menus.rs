@@ -52,7 +52,11 @@ impl Start {
         match record {
             Some(target) => rows.extend(self.record_rows(target, MenuAction::Activate(opened))),
             None => {
-                let open_row = MenuRow::new(open, Some(&glyph_edit::EXTERNAL), MenuAction::Activate(opened));
+                let action = match folder {
+                    true => MenuAction::OpenGroup(spot),
+                    false => MenuAction::Activate(opened),
+                };
+                let open_row = MenuRow::new(open, Some(&glyph_edit::EXTERNAL), action);
                 rows.push(if rows.is_empty() { open_row } else { open_row.separated() });
             }
         }

@@ -1,20 +1,27 @@
 //! Which windows get a button: Explorer's rule, extended. A top-level window
 //! counts when it is visible; it is an app window, or it has no owner and is
 //! neither a tool window nor a no-activate one; DWM does not cloak it; it is
-//! not the shell's desktop; and it is not one of Hexway's. The rule is a pure
-//! function over the traits; only the reader touches Win32, and none of its
-//! reads sends anything to the window.
+//! not the shell's desktop; it is not one of Windows' own shell surfaces; and
+//! it is not one of Hexway's. The rule is a pure function over the traits;
+//! only the reader touches Win32, and none of its reads sends anything to the
+//! window.
 
 // -- Windows Imports --
 use windows::Win32::Foundation::HWND;
 use windows::Win32::System::Threading::GetCurrentProcessId;
 use windows::Win32::UI::WindowsAndMessaging::{
-    GW_OWNER, GWL_EXSTYLE, GetClassNameW, GetShellWindow, GetWindow, GetWindowLongPtrW,
-    IsWindowVisible, WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+    GW_OWNER, GWL_EXSTYLE, GetShellWindow, GetWindow, GetWindowLongPtrW, IsWindowVisible,
+    WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
 };
 
 // -- Crate Imports --
-use super::foreign_window::{is_cloaked, process_of};
+use super::foreign_window::{class_of, is_cloaked, process_of};
+
+/// The classes of Windows' own shell surfaces: a toast, the notification
+/// center, a flyout. Each stays visible and is shown and hidden by cloaking,
+/// so the style clauses pass it; Explorer never lists one. A Store app lists
+/// through its frame window, never through its core window.
+const IMMERSIVE_CLASSES: &[&str] = &["Windows.UI.Core.CoreWindow"];
 
 // ##########
 // # Traits #
@@ -30,6 +37,8 @@ pub(in crate::platform) struct WindowTraits {
     pub(in crate::platform) owned: bool,
     pub(in crate::platform) cloaked: bool,
     pub(in crate::platform) is_shell: bool,
+    /// One of Windows' own shell surfaces, such as a toast.
+    pub(in crate::platform) immersive_shell: bool,
     pub(in crate::platform) is_ours: bool,
 }
 
@@ -39,7 +48,11 @@ pub(in crate::platform) struct WindowTraits {
 pub(in crate::platform) fn is_tracked(traits: WindowTraits) -> bool {
     let shown_by_style =
         traits.app_window || (!traits.owned && !traits.tool_window && !traits.no_activate);
-    traits.visible && shown_by_style && !traits.is_shell && !traits.is_ours
+    traits.visible
+        && shown_by_style
+        && !traits.is_shell
+        && !traits.immersive_shell
+        && !traits.is_ours
 }
 
 /// Whether a window gets a button now.
@@ -54,6 +67,7 @@ fn is_listed(traits: WindowTraits) -> bool {
 
 /// The traits of `window`, read without sending it anything.
 pub(in crate::platform) fn read_traits(window: HWND) -> WindowTraits {
+    let class = class_of(window);
     // SAFETY: each call reads the window's own state on any handle; a handle
     // that names no window reads as invisible.
     unsafe {
@@ -65,19 +79,23 @@ pub(in crate::platform) fn read_traits(window: HWND) -> WindowTraits {
             no_activate: extended & WS_EX_NOACTIVATE.0 != 0,
             owned: GetWindow(window, GW_OWNER).is_ok_and(|owner| !owner.0.is_null()),
             cloaked: is_cloaked(window),
-            is_shell: GetShellWindow() == window || is_desktop_class(window),
+            is_shell: GetShellWindow() == window || is_desktop_class(&class),
+            immersive_shell: is_immersive_class(&class),
             is_ours: process_of(window) == Some(GetCurrentProcessId()),
         }
     }
 }
 
-/// Whether `window` is one of the desktop's own windows behind the icons.
-fn is_desktop_class(window: HWND) -> bool {
-    let mut buffer = [0u16; 16];
-    // SAFETY: the buffer outlives the call, which writes within its length.
-    let length = unsafe { GetClassNameW(window, &mut buffer) }.max(0) as usize;
-    let class = String::from_utf16_lossy(&buffer[..length]);
+/// Whether `class` is one of the desktop's own windows behind the icons.
+fn is_desktop_class(class: &str) -> bool {
     class == "Progman" || class == "WorkerW"
+}
+
+/// Whether `class` is one of Windows' own shell surfaces. Exact and
+/// case-sensitive, as every class compare here is: Windows reports a class
+/// in the spelling it was registered with.
+fn is_immersive_class(class: &str) -> bool {
+    IMMERSIVE_CLASSES.contains(&class)
 }
 
 // #########
@@ -86,7 +104,7 @@ fn is_desktop_class(window: HWND) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{WindowTraits, is_listed, is_tracked};
+    use super::{WindowTraits, is_immersive_class, is_listed, is_tracked};
 
     fn plain() -> WindowTraits {
         WindowTraits {
@@ -153,6 +171,35 @@ mod tests {
             },
         ] {
             assert!(!is_tracked(traits), "{traits:?}");
+        }
+    }
+
+    #[test]
+    fn a_shown_shell_surface_is_never_tracked_even_as_an_app_window() {
+        for app_window in [false, true] {
+            let surface = WindowTraits {
+                immersive_shell: true,
+                app_window,
+                ..plain()
+            };
+            assert!(!is_tracked(surface), "{surface:?}");
+            assert!(!is_listed(surface), "{surface:?}");
+        }
+        assert!(is_listed(plain()), "a plain window still lists");
+    }
+
+    #[test]
+    fn only_the_exact_core_window_class_is_a_shell_surface() {
+        assert!(is_immersive_class("Windows.UI.Core.CoreWindow"));
+        for near_miss in [
+            "Windows.UI.Core.",
+            "windows.ui.core.corewindow",
+            "WINDOWS.UI.CORE.COREWINDOW",
+            "Windows.UI.Core.CoreWindow ",
+            "ApplicationFrameWindow",
+            "",
+        ] {
+            assert!(!is_immersive_class(near_miss), "{near_miss:?}");
         }
     }
 }

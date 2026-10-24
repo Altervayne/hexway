@@ -16,6 +16,9 @@ use crate::ui::controls::TextCommand;
 pub(in crate::ui::start) enum MenuAction {
     /// What a click on that control does.
     Activate(Target),
+    /// Open the group at that spot, in edit mode too, where a click on it
+    /// only focuses it.
+    OpenGroup(Spot),
     Edit(LayoutEdit),
     /// A change that cannot be taken back with one click: it asks first.
     ConfirmEdit {
