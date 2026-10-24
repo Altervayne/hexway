@@ -4,14 +4,10 @@
 //! layer made again starts over. With animations off it shows whole at once;
 //! a reduced motion keeps the real time, since what it shows measures a wait.
 
-// -- Windows Imports --
-use windows::Win32::Graphics::DirectComposition::{IDCompositionDevice, IDCompositionRectangleClip};
-
 // -- Crate Imports --
-use super::animation::animate_property;
+use super::clip::{ClipEdges, EdgeRun};
 use super::motion::{MotionScale, Timing};
 use super::realized::Placement;
-use crate::render::Error;
 
 /// The edge a reveal starts from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -22,55 +18,84 @@ pub enum RevealEdge {
     Bottom,
 }
 
-/// Grow `clip` across `placement` from `from` over `timing`.
+/// `edges` with the clip growing across `placement` from `from` over
+/// `timing`.
 pub(super) fn uncover(
-    device: &IDCompositionDevice,
-    clip: &IDCompositionRectangleClip,
+    edges: ClipEdges,
     placement: Placement,
     from: RevealEdge,
     timing: Timing,
     motion_scale: MotionScale,
-) -> Result<(), Error> {
+) -> ClipEdges {
     let timing = match motion_scale {
         MotionScale::Off => motion_scale.apply(timing),
         MotionScale::Full | MotionScale::Reduced => timing,
     };
     let (width, height) = (placement.width, placement.height);
-    // SAFETY: setters on a live clip of this thread's composition device.
-    unsafe {
-        match from {
-            RevealEdge::Left => animate_property(
-                device,
-                0.0,
-                width,
-                timing,
-                |value| clip.SetRight2(value),
-                |animation| clip.SetRight(animation),
-            ),
-            RevealEdge::Top => animate_property(
-                device,
-                0.0,
-                height,
-                timing,
-                |value| clip.SetBottom2(value),
-                |animation| clip.SetBottom(animation),
-            ),
-            RevealEdge::Right => animate_property(
-                device,
-                width,
-                0.0,
-                timing,
-                |value| clip.SetLeft2(value),
-                |animation| clip.SetLeft(animation),
-            ),
-            RevealEdge::Bottom => animate_property(
-                device,
-                height,
-                0.0,
-                timing,
-                |value| clip.SetTop2(value),
-                |animation| clip.SetTop(animation),
-            ),
+    let run = |from, to| EdgeRun { from, to, timing };
+    match from {
+        RevealEdge::Left => ClipEdges {
+            right: run(0.0, width),
+            ..edges
+        },
+        RevealEdge::Top => ClipEdges {
+            bottom: run(0.0, height),
+            ..edges
+        },
+        RevealEdge::Right => ClipEdges {
+            left: Some(run(width, 0.0)),
+            ..edges
+        },
+        RevealEdge::Bottom => ClipEdges {
+            top: Some(run(height, 0.0)),
+            ..edges
+        },
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{RevealEdge, uncover};
+    use crate::render::layers::clip::{ClipEdges, EdgeRun};
+    use crate::render::layers::motion::{Easing, MotionScale, Timing};
+    use crate::render::layers::realized::Placement;
+
+    const TRACE: Placement = Placement {
+        x: 12.0,
+        y: 300.0,
+        width: 120.0,
+        height: 4.0,
+        radius: 2.0,
+    };
+
+    #[test]
+    fn every_reveal_ends_with_the_clip_over_the_whole_layer() {
+        let timing = Timing::new(400, Easing::Linear);
+        let instant = Timing::new(0, Easing::Linear);
+        let made = ClipEdges::settling(TRACE, (120.0, 4.0), instant, true);
+        let cases = [
+            (RevealEdge::Left, EdgeRun::at(0.0), EdgeRun::at(0.0), EdgeRun { from: 0.0, to: 120.0, timing }, EdgeRun::at(4.0)),
+            (RevealEdge::Top, EdgeRun::at(0.0), EdgeRun::at(0.0), EdgeRun::at(120.0), EdgeRun { from: 0.0, to: 4.0, timing }),
+            (RevealEdge::Right, EdgeRun { from: 120.0, to: 0.0, timing }, EdgeRun::at(0.0), EdgeRun::at(120.0), EdgeRun::at(4.0)),
+            (RevealEdge::Bottom, EdgeRun::at(0.0), EdgeRun { from: 4.0, to: 0.0, timing }, EdgeRun::at(120.0), EdgeRun::at(4.0)),
+        ];
+        for (from, left, top, right, bottom) in cases {
+            let edges = uncover(made, TRACE, from, timing, MotionScale::Full);
+            assert_eq!(edges, ClipEdges { left: Some(left), top: Some(top), right, bottom, radius: 2.0 }, "{from:?}");
         }
+    }
+
+    #[test]
+    fn a_reveal_shows_whole_at_once_with_animations_off_and_keeps_its_time_reduced() {
+        let timing = Timing::new(400, Easing::Linear);
+        let made = ClipEdges::settling(TRACE, (120.0, 4.0), Timing::new(0, Easing::Linear), true);
+        let off = uncover(made, TRACE, RevealEdge::Right, timing, MotionScale::Off);
+        assert!(off.left.is_some_and(|left| left.timing.is_instant() && left.to == 0.0));
+        let reduced = uncover(made, TRACE, RevealEdge::Right, timing, MotionScale::Reduced);
+        assert_eq!(reduced.left.map(|left| left.timing), Some(timing));
     }
 }

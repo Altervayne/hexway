@@ -7,6 +7,7 @@
 mod animation;
 mod arrival;
 mod bodies;
+mod clip;
 mod motion;
 mod painter;
 mod realized;

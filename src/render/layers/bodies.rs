@@ -1,12 +1,11 @@
 //! A layer's body and the objects behind it: a solid body (an 8 x 8 surface of
 //! one colour on a child visual a scale transform stretches, so the holder's
 //! clip is never scaled with it) or a painted surface at the layer's physical
-//! size, and the holder's rounded clip.
+//! size.
 
 // -- Windows Imports --
 use windows::Win32::Graphics::DirectComposition::{
-    IDCompositionDevice, IDCompositionRectangleClip, IDCompositionScaleTransform,
-    IDCompositionSurface, IDCompositionVisual,
+    IDCompositionDevice, IDCompositionScaleTransform, IDCompositionSurface, IDCompositionVisual,
 };
 
 // -- Crate Imports --
@@ -41,24 +40,6 @@ pub(super) fn physical_size(placement: Placement) -> PhysicalSize {
     PhysicalSize {
         width: placement.width.max(1.0) as u32,
         height: placement.height.max(1.0) as u32,
-    }
-}
-
-/// Round every corner of a clip by `radius` pixels.
-pub(super) unsafe fn set_corner_radius(
-    clip: &IDCompositionRectangleClip,
-    radius: f32,
-) -> Result<(), Error> {
-    // SAFETY: setters on a live clip of this thread's composition device.
-    unsafe {
-        clip.SetTopLeftRadiusX2(radius).map_err(draw_error)?;
-        clip.SetTopLeftRadiusY2(radius).map_err(draw_error)?;
-        clip.SetTopRightRadiusX2(radius).map_err(draw_error)?;
-        clip.SetTopRightRadiusY2(radius).map_err(draw_error)?;
-        clip.SetBottomLeftRadiusX2(radius).map_err(draw_error)?;
-        clip.SetBottomLeftRadiusY2(radius).map_err(draw_error)?;
-        clip.SetBottomRightRadiusX2(radius).map_err(draw_error)?;
-        clip.SetBottomRightRadiusY2(radius).map_err(draw_error)
     }
 }
 

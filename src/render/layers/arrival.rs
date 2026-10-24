@@ -15,7 +15,8 @@ use windows::Win32::Graphics::DirectComposition::{
 use super::animation::{
     animate_property, animation, blink_animation, pulse_animation, spin_animation,
 };
-use super::bodies::{Body, SOLID_SIDE, set_corner_radius};
+use super::bodies::{Body, SOLID_SIDE};
+use super::clip::ClipEdges;
 use super::motion::{Easing, MotionScale, Timing, Tween};
 use super::realized::{Placement, RealizedLayer};
 use super::spec::{LayerMotion, LayerSpec};
@@ -67,8 +68,13 @@ impl RealizedLayer {
             ),
         };
         let timing = motion_scale.apply(timing);
+        let mut edges =
+            ClipEdges::settling(placement, (start_width, start_height), timing, created);
+        if let (LayerMotion::Reveal { from, timing }, true) = (motion, created) {
+            edges = super::reveal::uncover(edges, placement, from, timing, motion_scale);
+        }
+        edges.apply(device, &self.clip)?;
         let holder = &self.holder;
-        let clip = &self.clip;
         // SAFETY: setters on live objects of this thread's composition device.
         unsafe {
             animate_property(
@@ -87,26 +93,6 @@ impl RealizedLayer {
                 |value| holder.SetOffsetY2(value),
                 |animation| holder.SetOffsetY(animation),
             )?;
-            animate_property(
-                device,
-                start_width,
-                placement.width,
-                timing,
-                |value| clip.SetRight2(value),
-                |animation| clip.SetRight(animation),
-            )?;
-            animate_property(
-                device,
-                start_height,
-                placement.height,
-                timing,
-                |value| clip.SetBottom2(value),
-                |animation| clip.SetBottom(animation),
-            )?;
-            set_corner_radius(clip, placement.radius)?;
-            if let (LayerMotion::Reveal { from, timing }, true) = (motion, created) {
-                super::reveal::uncover(device, clip, placement, from, timing, motion_scale)?;
-            }
             if let Body::Solid { scale, .. } = &self.body {
                 let side = SOLID_SIDE as f32;
                 scale
