@@ -58,8 +58,7 @@ impl AppState {
                 return;
             }
         }
-        if self.start.surface.rebind(&render_device).is_err()
-            || self.start.shadow_surface.rebind(&render_device).is_err()
+        if self.start.rebind(&render_device).is_err()
             || self.drag_window.surface.rebind(&render_device).is_err()
             || self.runs.chip.surface.rebind(&render_device).is_err()
             || self.flyout.surface.rebind(&render_device).is_err()

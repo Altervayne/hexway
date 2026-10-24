@@ -33,7 +33,7 @@ use crate::platform::{PhysicalPoint, PhysicalSize, WindowHandle};
 /// content draws into. Holds cloned COM references (device context,
 /// composition device), so it is self-contained for compositing; the shared
 /// device is threaded in at draw time. Sized in physical pixels; drawing is in
-/// logical DIPs, scaled by the stored monitor DPI.
+/// logical DIPs, scaled by the stored DPI.
 pub struct WindowSurface {
     context: ID2D1DeviceContext,
     composition_device: IDCompositionDevice,
@@ -90,8 +90,8 @@ impl WindowSurface {
     /// a new target and visuals, no layers (the next scene rebuilds them, with
     /// no motion), the presence the window had, and a staged surface sized
     /// from the live window rather than the stored size, which a resize that
-    /// failed meanwhile left stale. The window shows nothing until the next
-    /// draw.
+    /// failed meanwhile left stale, and the DPI reset to the window's. The
+    /// window shows nothing until the next draw.
     pub fn rebind(&mut self, render_device: &RenderDevice) -> Result<(), Error> {
         // A window holds one composition target at a time: creating the new one
         // while the old one lives fails, so the old one is released first. The
@@ -170,7 +170,7 @@ impl WindowSurface {
 
     /// Convert a pointer position in physical client pixels to window-local
     /// logical DIPs, the exact inverse of the scaling a frame draws with. It
-    /// divides by the stored monitor DPI and adds nothing else.
+    /// divides by the surface's stored DPI and adds nothing else.
     ///
     /// It must NOT add the atlas offset, even though a frame does. A frame
     /// offsets by the compositor's atlas position because it writes into a

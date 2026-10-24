@@ -87,21 +87,25 @@ fn a_centred_bar_s_start_corner_does_nothing_and_a_left_aligned_one_s_reaches_st
 
 #[test]
 fn start_opens_centred_over_a_centred_bar_and_keeps_the_logo_inside_its_edge() {
-    for form in FORMS {
-        for length in [1920.0, 1366.0] {
-            for count in [0, 9, 20, 40] {
-                let spec = centred(form, BarStyle::Premium, 48.0);
-                let mut bar = Bar::new(spec, crate::locale::Catalog::english());
-                bar.layout = lay_out_lineup(&spec, length, &windows(count, FitMode::Icons, 0), true);
-                bar.bar_size = bar_size(&spec, length, 1080.0);
-                let anchor = bar.start_button_anchor().expect("an anchor");
-                let logo = rect_of(&bar.layout, ModuleKind::StartButton);
-                let logo = (logo.left + logo.right) / 2.0;
-                let left = anchor.rect.left;
-                let (width, half) = (START_SIZE.width, START_SIZE.width / 2.0);
-                assert!(logo - left >= 24.0 - TOLERANCE && left + width - logo >= 24.0 - TOLERANCE, "{form:?} {length} n{count}");
-                if logo - 24.0 >= length / 2.0 - half && logo + 24.0 <= length / 2.0 + half {
-                    assert!((left - (length / 2.0 - half)).abs() < TOLERANCE, "{form:?} {length} n{count}: centred");
+    // Start's own width, and its width on a 150 percent bar while it draws at 125.
+    for width in [START_SIZE.width, START_SIZE.width * 120.0 / 144.0] {
+        for form in FORMS {
+            for length in [1920.0, 1366.0] {
+                for count in [0, 9, 20, 40] {
+                    let spec = centred(form, BarStyle::Premium, 48.0);
+                    let mut bar = Bar::new(spec, crate::locale::Catalog::english());
+                    bar.layout = lay_out_lineup(&spec, length, &windows(count, FitMode::Icons, 0), true);
+                    bar.bar_size = bar_size(&spec, length, 1080.0);
+                    let anchor = bar.start_button_anchor_for(width).expect("an anchor");
+                    let logo = rect_of(&bar.layout, ModuleKind::StartButton);
+                    let logo = (logo.left + logo.right) / 2.0;
+                    let left = anchor.rect.left;
+                    let half = width / 2.0;
+                    let case = format!("{form:?} {length} n{count} {width}");
+                    assert!(logo - left >= 24.0 - TOLERANCE && left + width - logo >= 24.0 - TOLERANCE, "{case}");
+                    if logo - 24.0 >= length / 2.0 - half && logo + 24.0 <= length / 2.0 + half {
+                        assert!((left - (length / 2.0 - half)).abs() < TOLERANCE, "{case}: centred");
+                    }
                 }
             }
         }

@@ -1,8 +1,8 @@
 //! Screen placement for the bars and Start: a bar's docked rectangle per edge,
 //! Start anchored to the Start button it opened from (or centred when no bar is
 //! on the screen) and clamped into the work area, and the shadow window around
-//! it. Start's size comes from its rows (`start_frame`). Pure geometry in
-//! physical screen pixels.
+//! it. Start's size comes from its rows (`start_frame`), its scale from the
+//! screen (`start_scale`). Pure geometry in physical screen pixels.
 
 // -- Crate Imports --
 use crate::config::DockEdge;
@@ -11,7 +11,7 @@ use crate::render::{DpiScale, LogicalRect, LogicalSize};
 
 /// Start keeps this far from the work area's edges, except the side it sits
 /// flush against.
-const WORK_AREA_MARGIN: f32 = 8.0;
+pub(super) const WORK_AREA_MARGIN: f32 = 8.0;
 /// Start is never taller than the work area minus this.
 pub(super) const HEIGHT_ALLOWANCE: f32 = 16.0;
 /// The shadow's reach around the panel: left and right, top, bottom.
@@ -25,20 +25,21 @@ const SHADOW_BOTTOM: f32 = 44.0;
 
 /// Place Start against the Start button's bar-local `anchor`: on the side away
 /// from the bar's edge, its leading edge on the button's, clamped into the
-/// work area.
+/// work area. The anchor is in the bar's DIPs, Start's `size` in its own.
 pub(super) fn start_placement(
     anchor: LogicalRect,
     bar_screen_bounds: ScreenRectangle,
-    dpi: u32,
+    (bar_dpi, start_dpi): (u32, u32),
     edge: DockEdge,
     size: LogicalSize,
     work_area: ScreenRectangle,
 ) -> ScreenRectangle {
-    let scale = DpiScale::from_dots_per_inch(dpi);
-    let button_left = bar_screen_bounds.left + scale.logical_to_physical(anchor.left);
-    let button_top = bar_screen_bounds.top + scale.logical_to_physical(anchor.top);
-    let button_right = bar_screen_bounds.left + scale.logical_to_physical(anchor.right);
-    let button_bottom = bar_screen_bounds.top + scale.logical_to_physical(anchor.bottom);
+    let bar_scale = DpiScale::from_dots_per_inch(bar_dpi);
+    let button_left = bar_screen_bounds.left + bar_scale.logical_to_physical(anchor.left);
+    let button_top = bar_screen_bounds.top + bar_scale.logical_to_physical(anchor.top);
+    let button_right = bar_screen_bounds.left + bar_scale.logical_to_physical(anchor.right);
+    let button_bottom = bar_screen_bounds.top + bar_scale.logical_to_physical(anchor.bottom);
+    let scale = DpiScale::from_dots_per_inch(start_dpi);
     let width = scale.logical_to_physical(size.width);
     let height = scale.logical_to_physical(size.height);
     let (left, top) = match edge {
@@ -199,7 +200,7 @@ mod tests {
             right: 52.0,
             bottom: 48.0,
         };
-        let placed = start_placement(anchor, bar, 96, DockEdge::Bottom, SIZE, WORK_AREA);
+        let placed = start_placement(anchor, bar, (96, 96), DockEdge::Bottom, SIZE, WORK_AREA);
         assert_eq!((placed.left, placed.bottom), (8, 1032));
         assert_eq!((placed.width(), placed.height()), (600, 628));
     }

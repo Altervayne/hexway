@@ -140,6 +140,16 @@ impl StartInstance {
         Ok(())
     }
 
+    /// Move both surfaces onto `render_device` at Start's own scale: a rebound
+    /// surface takes its window's DPI, which is the screen's.
+    pub(super) fn rebind(&mut self, render_device: &RenderDevice) -> Result<(), Error> {
+        self.surface.rebind(render_device)?;
+        self.shadow_surface.rebind(render_device)?;
+        self.surface.resize(self.handle.client_size(), self.dpi)?;
+        self.shadow_surface.resize(self.shadow_handle.client_size(), self.dpi)?;
+        Ok(())
+    }
+
     /// Draw the shadow beneath Start's panel.
     pub(super) fn draw_shadow(
         &mut self,

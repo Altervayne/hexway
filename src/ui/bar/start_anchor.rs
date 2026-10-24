@@ -30,20 +30,33 @@ pub(super) fn centred_start_left(length: f32, width: f32, logo: f32) -> f32 {
 impl Bar {
     /// Where Start opens from this bar's Start button, from the last frame.
     pub fn start_button_anchor(&self) -> Option<StartAnchor> {
+        self.start_button_anchor_for(START_SIZE.width)
+    }
+
+    /// Where a Start `start_width` of this bar's DIPs long opens from this
+    /// bar's Start button: Start drawn at a smaller scale than the bar's is
+    /// shorter on it, which moves where a centred bar centres it.
+    pub fn start_button_anchor_for(&self, start_width: f32) -> Option<StartAnchor> {
         let path = self
             .layout
             .elements
             .iter()
             .find(|element| element.kind == ModuleKind::StartButton)?
             .path;
-        self.start_anchor(path)
+        self.start_anchor_for(path, start_width)
     }
 
-    /// Where Start opens from the element at `path`: an island's own outline,
-    /// standing off it toward the work area; on a docked bar the element's
-    /// span across the whole band, so Start sits flush on the band's edge.
-    /// Along a centred bar the anchor's start is where Start begins.
+    /// Where Start opens from the element at `path`.
     pub(super) fn start_anchor(&self, path: WidgetPath) -> Option<StartAnchor> {
+        self.start_anchor_for(path, START_SIZE.width)
+    }
+
+    /// Where Start, `start_width` long, opens from the element at `path`: an
+    /// island's own outline, standing off it toward the work area; on a docked
+    /// bar the element's span across the whole band, so Start sits flush on
+    /// the band's edge. Along a centred bar the anchor's start is where Start
+    /// begins.
+    fn start_anchor_for(&self, path: WidgetPath, start_width: f32) -> Option<StartAnchor> {
         let element = self
             .layout
             .elements
@@ -53,7 +66,7 @@ impl Bar {
         let centred = |mut rect: LogicalRect| {
             if self.spec.is_centred() && element.kind == ModuleKind::StartButton {
                 let logo = (element.visual.left + element.visual.right) / 2.0;
-                let left = centred_start_left(self.bar_size.width, START_SIZE.width, logo);
+                let left = centred_start_left(self.bar_size.width, start_width, logo);
                 rect.right = left + rect.right - rect.left;
                 rect.left = left;
             }

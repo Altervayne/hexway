@@ -2,15 +2,18 @@
 //! from the one work area Start was placed in, so the shadow is never cut to
 //! another screen's work area. Start's height is its rows: as many as the
 //! main screen's work area holds (from 6 to 12, read again on each display
-//! or settings change, never stored), and on a screen too short for those,
-//! the whole rows it holds, so nothing is cut or scrolls; what such a screen
-//! cannot show visits a later page. Pure geometry in physical screen pixels.
+//! or settings change, never stored). A screen that cannot hold them draws
+//! Start at a smaller scale (`start_scale`), and one too small even at 100
+//! percent shows the whole rows it holds, so nothing is cut or scrolls; what
+//! such a screen cannot show visits a later page. Pure geometry in physical
+//! screen pixels.
 
 // -- Crate Imports --
 use super::placement::{HEIGHT_ALLOWANCE, centred_start_placement, shadow_placement, start_placement};
+use super::start_scale::start_dpi;
 use crate::config::{DockEdge, GRID_ROWS};
 use crate::platform::ScreenRectangle;
-use crate::render::{DpiScale, LogicalRect, LogicalSize};
+use crate::render::{DpiScale, LogicalPoint, LogicalRect, LogicalSize};
 use crate::ui::{rows_within, start_size};
 
 /// The fewest rows the main screen gives Start.
@@ -32,33 +35,38 @@ fn rows_for(rows: u32, work_area: ScreenRectangle, dpi: u32) -> u32 {
     rows.min(rows_within(available)).max(1)
 }
 
-/// Start's rectangle and its shadow's, at one DPI, and the rows it shows:
-/// carried as they are, never read back from the rounded pixels.
+/// Start's rectangle and its shadow's, at Start's own DPI, and the rows it
+/// shows: carried as they are, never read back from the rounded pixels.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct StartFrame {
     pub(super) placement: ScreenRectangle,
     pub(super) shadow: ScreenRectangle,
+    /// Start's DPI: the screen's, or a smaller scale the frame fits at.
     pub(super) dpi: u32,
     pub(super) rows: u32,
 }
 
 impl StartFrame {
-    /// Against a bar's Start button, whose bar-local box is `anchor`, with
-    /// the main screen's `rows`.
+    /// Against a bar's Start button, whose bar-local box is `anchor` in the
+    /// DIPs of the bar at `bar_dpi`, with the main screen's `rows`.
     pub(super) fn anchored(
         anchor: LogicalRect,
         bar_screen_bounds: ScreenRectangle,
-        (dpi, edge): (u32, DockEdge),
+        (bar_dpi, edge): (u32, DockEdge),
         work_area: ScreenRectangle,
         rows: u32,
     ) -> StartFrame {
+        let dpi = start_dpi(work_area, bar_dpi, rows);
         let rows = rows_for(rows, work_area, dpi);
-        let placement = start_placement(anchor, bar_screen_bounds, dpi, edge, start_size(rows), work_area);
+        let size = start_size(rows);
+        let placement = start_placement(anchor, bar_screen_bounds, (bar_dpi, dpi), edge, size, work_area);
         StartFrame::around(placement, work_area, (dpi, rows))
     }
 
-    /// Centred on a screen with no bar, with the main screen's `rows`.
-    pub(super) fn centred(work_area: ScreenRectangle, dpi: u32, rows: u32) -> StartFrame {
+    /// Centred on a screen of `screen_dpi` with no bar, with the main
+    /// screen's `rows`.
+    pub(super) fn centred(work_area: ScreenRectangle, screen_dpi: u32, rows: u32) -> StartFrame {
+        let dpi = start_dpi(work_area, screen_dpi, rows);
         let rows = rows_for(rows, work_area, dpi);
         let placement = centred_start_placement(start_size(rows), work_area, dpi);
         StartFrame::around(placement, work_area, (dpi, rows))
@@ -88,6 +96,23 @@ impl StartFrame {
             right: scale.physical_to_logical(self.placement.right - self.shadow.left),
             bottom: scale.physical_to_logical(self.placement.bottom - self.shadow.top),
         }
+    }
+
+    /// Where a bar-local `center`, in the DIPs of the bar at `bar_dpi`, falls
+    /// along Start's bar-facing edge, in Start's own DIPs.
+    pub(super) fn seam_center(
+        &self,
+        center: LogicalPoint,
+        bar_screen_bounds: ScreenRectangle,
+        (bar_dpi, edge): (u32, DockEdge),
+    ) -> f32 {
+        let bar_scale = DpiScale::from_dots_per_inch(bar_dpi);
+        let physical = if edge.is_horizontal() {
+            bar_screen_bounds.left + bar_scale.logical_to_physical(center.x) - self.placement.left
+        } else {
+            bar_screen_bounds.top + bar_scale.logical_to_physical(center.y) - self.placement.top
+        };
+        DpiScale::from_dots_per_inch(self.dpi).physical_to_logical(physical)
     }
 }
 
@@ -174,10 +199,10 @@ mod tests {
 
     #[test]
     fn a_screen_too_short_for_the_main_rows_shows_the_whole_rows_it_holds() {
-        let short = work_area(1366, 768, 120, 48.0);
-        let frame = StartFrame::centred(short, 120, 12);
+        let short = work_area(1366, 768, 96, 48.0);
+        let frame = StartFrame::centred(short, 96, 12);
         let size = frame.size();
-        assert_eq!(size.height, 152.0 + 48.0 * 8.0);
+        assert_eq!(size.height, 152.0 + 48.0 * 11.0);
         assert!(frame.placement.height() <= short.height());
     }
 

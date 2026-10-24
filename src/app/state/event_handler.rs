@@ -196,14 +196,15 @@ impl WindowEventHandler for AppState {
             return;
         }
         // Start and its shadow are placed and sized at each open; a resize that
-        // reaches them outside one only follows the window.
+        // reaches them outside one only follows the window, at Start's own
+        // scale, never the screen's.
         if window == self.start.handle || window == self.start.shadow_handle {
             let surface = if window == self.start.handle {
                 &mut self.start.surface
             } else {
                 &mut self.start.shadow_surface
             };
-            if let Err(error) = surface.resize(physical_size, dpi) {
+            if let Err(error) = surface.resize(physical_size, self.start.dpi) {
                 self.note_render_failure("Start surface resize failed", &error);
             }
             if self.start.visible {

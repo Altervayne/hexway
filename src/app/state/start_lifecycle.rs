@@ -7,10 +7,11 @@
 // -- Crate Imports --
 use super::AppState;
 use super::start_frame::StartFrame;
+use super::start_scale::start_width_on_bar;
 use super::timers::START_CLOSE_TIMER;
 use crate::config::DockEdge;
 use crate::platform::{PhysicalSize, ScreenRectangle, WindowHandle, double_click_time, forget_hotkey_chord};
-use crate::render::{DpiScale, Easing, LogicalPoint, Presence, Timing};
+use crate::render::{Easing, LogicalPoint, Presence, Timing};
 use crate::ui::{StartAnchor, StartPlacement, StartSeam};
 
 /// The open motion.
@@ -70,10 +71,15 @@ impl AppState {
                 let work_area = window.monitor_work_area().unwrap_or(bar.monitor_bounds);
                 let bar_bounds = window.screen_bounds();
                 let rows = self.start.main_rows;
+                // Start drawn smaller than its bar is shorter on it, which moves
+                // where a centred bar centres it.
+                let anchor = start_width_on_bar(work_area, dpi, rows)
+                    .and_then(|width| bar.bar.start_button_anchor_for(width))
+                    .unwrap_or(anchor);
                 let frame = StartFrame::anchored(anchor.rect, bar_bounds, (dpi, edge), work_area, rows);
                 let seam = anchor.seam_center.map(|center| StartSeam {
                     edge,
-                    center: seam_center_on_start(center, bar_bounds, frame.placement, dpi, edge),
+                    center: frame.seam_center(center, bar_bounds, (dpi, edge)),
                 });
                 let flush = anchor.seam_center.map(|_| edge);
                 (
@@ -132,13 +138,14 @@ impl AppState {
             dpi,
             ..
         } = frame;
+        // Start's scale before the move: any resize the move reports takes it.
+        instance.dpi = dpi;
         instance.handle.move_to(placement);
         instance.shadow_panel = frame.panel_in_shadow();
         let resized = instance
             .surface
             .resize(physical_size(placement), dpi)
             .and_then(|()| instance.shadow_surface.resize(physical_size(shadow), dpi));
-        instance.dpi = dpi;
         self.show_start_badges();
         if let Err(error) = resized {
             self.note_render_failure("Start surface resize failed", &error);
@@ -229,22 +236,4 @@ pub(super) fn slide_offset(edge: Option<DockEdge>) -> LogicalPoint {
             y: OPEN_SLIDE,
         },
     }
-}
-
-/// Where along Start's bar-facing edge the logo's centre falls, in Start-local
-/// DIPs: the bar-local centre taken to the screen, then into Start.
-fn seam_center_on_start(
-    center: LogicalPoint,
-    bar_screen_bounds: ScreenRectangle,
-    placement: ScreenRectangle,
-    dpi: u32,
-    edge: DockEdge,
-) -> f32 {
-    let scale = DpiScale::from_dots_per_inch(dpi);
-    let physical = if edge.is_horizontal() {
-        bar_screen_bounds.left + scale.logical_to_physical(center.x) - placement.left
-    } else {
-        bar_screen_bounds.top + scale.logical_to_physical(center.y) - placement.top
-    };
-    scale.physical_to_logical(physical)
 }
