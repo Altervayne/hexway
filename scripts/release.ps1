@@ -1,9 +1,11 @@
 # Builds a Hexway release in its two steps: the release hexway.exe first,
 # then hexway-setup.exe carrying it (Cargo cannot make one program another's
-# input). Copies Setup to its download name, prints the SHA-256 of both
-# files in upper case, as Get-FileHash shows them, and writes them to
-# SHA256SUMS.txt beside the two files, for the release notes and the
-# download page.
+# input). Both build in their own target folder, target\bundle-build, so a
+# Hexway running from target\release never blocks the build. The release
+# lands in target\release\bundle\<version>\: Setup under its download name,
+# the standalone hexway.exe it carries, and SHA256SUMS.txt with the SHA-256
+# of both in upper case, as Get-FileHash shows them, for the release notes
+# and the download page.
 #
 #   powershell -ExecutionPolicy Bypass -File scripts\release.ps1
 #   powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -DownloadPage https://example.org/hexway
@@ -45,25 +47,32 @@ try {
         Remove-Item Env:HEXWAY_DOWNLOAD_PAGE -ErrorAction SilentlyContinue
     }
 
-    cargo build --release --bin hexway
+    $targetDir = Join-Path $root 'target\bundle-build'
+    $built = Join-Path $targetDir 'release'
+
+    cargo build --release --bin hexway --target-dir $targetDir
     if ($LASTEXITCODE -ne 0) { throw 'hexway.exe did not build' }
 
-    $env:HEXWAY_SETUP_PAYLOAD = Join-Path $root 'target\release'
-    cargo build --release --bin hexway-setup
+    $env:HEXWAY_SETUP_PAYLOAD = $built
+    cargo build --release --bin hexway-setup --target-dir $targetDir
     if ($LASTEXITCODE -ne 0) { throw 'hexway-setup.exe did not build' }
 
     $version = (Select-String -Path 'Cargo.toml' -Pattern '^version = "(.+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
-    $setup = Join-Path $root "target\release\Hexway-Setup-$version.exe"
-    Copy-Item 'target\release\hexway-setup.exe' $setup -Force
+    $bundle = Join-Path $root "target\release\bundle\$version"
+    New-Item -ItemType Directory -Force $bundle | Out-Null
+    $program = Join-Path $bundle 'hexway.exe'
+    $setup = Join-Path $bundle "Hexway-Setup-$version.exe"
+    Copy-Item (Join-Path $built 'hexway.exe') $program -Force
+    Copy-Item (Join-Path $built 'hexway-setup.exe') $setup -Force
 
     $sums = @()
-    foreach ($file in (Join-Path $root 'target\release\hexway.exe'), $setup) {
+    foreach ($file in $program, $setup) {
         $hash = (Get-FileHash $file -Algorithm SHA256).Hash.ToUpperInvariant()
         $name = Split-Path -Leaf $file
         $sums += '{0}  {1}' -f $hash, $name
         '{0}  {1}  {2} bytes' -f $hash, $name, (Get-Item $file).Length
     }
-    $sumsFile = Join-Path $root 'target\release\SHA256SUMS.txt'
+    $sumsFile = Join-Path $bundle 'SHA256SUMS.txt'
     [System.IO.File]::WriteAllText($sumsFile, (($sums -join "`n") + "`n"), [System.Text.Encoding]::ASCII)
     "written: $sumsFile"
 } finally {
