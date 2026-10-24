@@ -86,9 +86,14 @@ fn hashed(seed: &[u8], numbers: [u64; 3]) -> u64 {
     hash
 }
 
+/// What `count` buttons take along their row.
+pub(super) fn toolbar_width(count: usize) -> f32 {
+    count as f32 * BUTTON + count.saturating_sub(1) as f32 * BUTTON_GAP
+}
+
 /// The boxes of `count` buttons in `row`, centred along it.
 pub(super) fn button_boxes(row: LogicalRect, count: usize) -> Vec<LogicalRect> {
-    let total = count as f32 * BUTTON + count.saturating_sub(1) as f32 * BUTTON_GAP;
+    let total = toolbar_width(count);
     let left = (row.left + row.right) / 2.0 - total / 2.0;
     let top = (row.top + row.bottom) / 2.0 - BUTTON / 2.0;
     (0..count)

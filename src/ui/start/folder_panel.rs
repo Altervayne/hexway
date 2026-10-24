@@ -197,8 +197,25 @@ impl Start {
         open.scroll = scroll;
         if changed {
             self.motion.overlay_changed(false);
+            self.hover_after_scroll();
         }
         StartOutcome::redraw(changed)
+    }
+
+    /// The pointer resting on the open group's tiles as they scroll rests on
+    /// the tile now under it, its veil snapping there with no fade, so a fine
+    /// scroll leaves no trail.
+    fn hover_after_scroll(&mut self) {
+        let (Some(at), Some(body)) = (self.pointer, self.folder_body_rect()) else {
+            return;
+        };
+        if !body.contains(at) {
+            return;
+        }
+        let shown = |index: &usize| self.folder_item_rect(*index).filter(|place| self.folder_slot_shown(*place));
+        let under = (0..self.open_folder_count()).find(|index| shown(index).is_some_and(|place| place.contains(at)));
+        self.hover = Some(under.map_or(Target::Plate, Target::FolderItem));
+        self.motion.snap_veil();
     }
 
     /// Move the focus between the open folder's tiles: across, or a row up

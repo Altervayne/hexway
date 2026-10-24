@@ -3,7 +3,7 @@
 //! does), the keys every field shares, Copy and Cut handing their text to the
 //! application and Paste asking it for the clipboard's, and a press on the
 //! field's text placing the caret, a drag selecting, a double press taking a
-//! word.
+//! word. The pointer takes the text cursor over every field a press lands in.
 
 // -- Std Imports --
 use std::time::Instant;
@@ -55,6 +55,12 @@ impl SettingsView {
             ClipboardWish::Fetch => SettingsAction::Paste,
         };
         outcome
+    }
+
+    /// Whether `point` rests on a field that takes typing (the search, a
+    /// row's text field, an editor's), where a press would land in it.
+    pub fn takes_text_at(&self, point: LogicalPoint) -> bool {
+        matches!(self.hit_at(point), Some(Target::Search | Target::Field(_)))
     }
 
     /// A press at `position` on the text of the field being typed in; `None`

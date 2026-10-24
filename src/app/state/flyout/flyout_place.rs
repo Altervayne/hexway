@@ -73,6 +73,11 @@ impl AppState {
             Err(error) => self.note_render_failure("window list surface draw failed", &error),
         }
         self.sync_thumbnails();
+        // Shown, with every thumbnail registered or refused: the cards keep
+        // their widths from here on.
+        if let (true, Some(flyout)) = (self.flyout.visible, self.flyout.flyout.as_mut()) {
+            flyout.hold_card_widths();
+        }
         self.sync_run_chip_hold();
     }
 

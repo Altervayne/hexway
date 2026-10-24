@@ -1,6 +1,6 @@
 //! The window procedure's input arms: mouse and wheel messages, command keys
 //! going down and up, and typed characters, each decoded into the safe input
-//! vocabulary and handed to the event handler.
+//! vocabulary and handed to the event handler, and the pointer's shape.
 
 // -- Std Imports --
 use std::cell::Cell;
@@ -8,7 +8,7 @@ use std::cell::Cell;
 // -- Windows Imports --
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::{
-    DefWindowProcW, WM_CHAR, WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN,
+    DefWindowProcW, WM_CHAR, WM_KEYDOWN, WM_KEYUP, WM_SETCURSOR, WM_SYSKEYDOWN,
 };
 
 // -- Crate Imports --
@@ -17,6 +17,7 @@ use super::key_capture::handle_captured_key;
 use super::key_decode::{decode_key_down, decode_key_up, decode_system_key_down};
 use super::super::message_loop::with_current_handler;
 use super::mouse_decode::{decode_mouse_message, is_mouse_message};
+use super::pointer_shape::answer_set_cursor;
 use super::super::window::WindowHandle;
 use super::super::window_roles::WindowRole;
 use super::super::window_state::{release_mouse_capture, window_role};
@@ -36,6 +37,9 @@ pub(in crate::platform) fn handle_input_message(
 ) -> Option<LRESULT> {
     if let Some(result) = handle_captured_key(window, message, wparam, lparam) {
         return Some(result);
+    }
+    if message == WM_SETCURSOR {
+        return answer_set_cursor(window, lparam);
     }
     if is_mouse_message(message) {
         let decoded = decode_mouse_message(window, message, wparam, lparam);

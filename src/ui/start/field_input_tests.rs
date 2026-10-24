@@ -120,6 +120,64 @@ fn a_rename_field_undoes_its_own_typing_and_asks_for_the_clipboard() {
     assert_eq!(copied.action, StartAction::CopyText("Fl".to_owned()));
 }
 
+/// Start's base frame drawn on a real device, so every field and control
+/// records where it drew.
+fn drawn(start: &mut super::Start) {
+    use crate::render::{LayerPainter, RenderDevice};
+    let device = RenderDevice::new().expect("a render device");
+    let palette = crate::render::theme::Palette::CORRIDOR;
+    let mut painter = super::StartPainter { start, palette: &palette };
+    device.draw_pixels(860, 96, |context| painter.paint_base(context)).expect("drawn");
+}
+
+#[test]
+fn the_text_cursor_shows_over_the_search_field_and_an_open_name_field_only() {
+    use super::drag::drag_harness::Harness;
+    use super::geometry::SEARCH_HEIGHT;
+    let layout = "[page.p1]\norder = 1\n\
+        [tile.t]\nparent = page.p1\norder = 1\ncol = 0\nrow = 0\nsize = medium\ntarget = app:T!App\nlabel = T\n";
+    let mut harness = Harness::new(layout, false);
+    drawn(&mut harness.start);
+    let column = harness.start.geometry().column;
+    let field = LogicalPoint { x: column.left + 120.0, y: SEARCH_HEIGHT / 2.0 };
+    let start = &harness.start;
+    assert!(start.takes_text_at(field), "the empty search field");
+    assert!(!start.takes_text_at(LogicalPoint { x: column.left + 24.0, ..field }), "the magnifier");
+    let tile = start.item_places()[0].1;
+    let on_tile = LogicalPoint { x: (tile.left + tile.right) / 2.0, y: (tile.top + tile.bottom) / 2.0 };
+    assert!(!start.takes_text_at(on_tile), "a tile keeps the arrow");
+    let side = start.geometry().side;
+    assert!(!start.takes_text_at(LogicalPoint { x: side.left + 40.0, y: side.top + 120.0 }), "the side panel");
+
+    typed(&mut harness.start, "ter");
+    drawn(&mut harness.start);
+    assert!(harness.start.takes_text_at(field), "the query over results");
+
+    // A menu drawn over the field takes the point it covers.
+    let menu = LogicalRect { left: field.x - 10.0, top: 0.0, right: field.x + 200.0, bottom: 200.0 };
+    harness.start.hits.push((menu, Target::ContextPlate));
+    assert!(!harness.start.takes_text_at(field));
+    assert!(harness.start.takes_text_at(LogicalPoint { x: field.x - 20.0, ..field }), "beside the menu, the field");
+
+    // A rename's field takes the text cursor, and the query gives it up.
+    let mut naming = Harness::new(layout, false);
+    naming.start.begin_account_name(true);
+    drawn(&mut naming.start);
+    let name = naming.start.hits.iter().find(|(_, hit)| *hit == Target::NameField).map(|(bounds, _)| *bounds);
+    let name = name.expect("the name field is drawn");
+    let inside = LogicalPoint { x: (name.left + name.right) / 2.0, y: (name.top + name.bottom) / 2.0 };
+    assert!(naming.start.takes_text_at(inside));
+    assert!(!naming.start.takes_text_at(field), "typing goes to the name field");
+
+    // A tile lifted and carried over the field keeps the arrow.
+    let mut dragging = Harness::new(layout, false);
+    drawn(&mut dragging.start);
+    dragging.press(on_tile, false);
+    dragging.glide(on_tile, field, 6);
+    assert!(dragging.start.arrange.dragging(), "the tile lifts");
+    assert!(!dragging.start.takes_text_at(field));
+}
+
 /// A right-click at `at`: the press and the release.
 fn right_click(start: &mut super::Start, at: LogicalPoint) {
     let modifiers = StartModifiers::default();

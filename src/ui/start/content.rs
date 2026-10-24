@@ -1,8 +1,8 @@
 //! What the application hands Start: the content it shows at each open (the
 //! layout, the actions results offer, the quick commands and routines, the
 //! side panel and its side, the account), where it opens, what the probes
-//! found of path tiles, and the installed apps as each enumeration lists
-//! them.
+//! found of path tiles and of the paths quick commands open, and the
+//! installed apps as each enumeration lists them.
 
 // -- Crate Imports --
 use super::answers::AnswerSources;
@@ -17,9 +17,32 @@ use crate::render::LogicalSize;
 use crate::ui::widget::QuickAction;
 
 impl Start {
-    /// The paths of the path tiles, to probe.
-    pub fn tile_paths(&self) -> Vec<String> {
-        paths_of(&self.layout)
+    /// The paths to probe: the path tiles', then those the quick commands
+    /// open.
+    pub fn paths_to_probe(&self) -> Vec<String> {
+        let mut paths = paths_of(&self.layout);
+        for path in self.command_paths() {
+            if !paths.contains(&path) {
+                paths.push(path);
+            }
+        }
+        paths
+    }
+
+    /// The paths the quick commands open.
+    pub fn command_paths(&self) -> Vec<String> {
+        self.runs.commands.commands.iter().filter_map(|command| command.path.clone()).collect()
+    }
+
+    /// Show the commands that open one of `folders` with a folder. Returns
+    /// whether that changed.
+    pub fn set_folders(&mut self, folders: Vec<String>) -> bool {
+        if folders == self.runs.commands.folders {
+            return false;
+        }
+        self.runs.commands.folders = folders;
+        self.motion.page_changed_in_place();
+        true
     }
 
     /// Mark path tiles whose target was found missing.

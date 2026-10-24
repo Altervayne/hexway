@@ -210,7 +210,7 @@ impl Start {
                 };
                 let edit = SideEdit::Insert { at, item: SideItem::Action(entry) };
                 let action = MenuAction::Side { edit, landing: Some(SideLanding::Place(at)) };
-                Some(MenuRow::new(&command.name, Some(command.kind.glyph()), action))
+                Some(MenuRow::new(&command.name, Some(self.runs.commands.glyph(command)), action))
             })
             .collect();
         let (label, what) = match routines {

@@ -60,7 +60,7 @@ impl AppState {
                 shown.then_some((id, source))
             })
             .collect();
-        flyout.set_sources(sources);
+        flyout.set_sources(sources, scale);
     }
 
     /// The window the surface showed as `id`, while it is still that window.

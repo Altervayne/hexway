@@ -8,8 +8,8 @@ use super::metrics::{MetricKind, unpack_network_rate};
 use super::timers::route_timer_tick;
 use crate::error::Error;
 use crate::platform::{
-    CloseSource, KeyEvent, MouseEvent, PhysicalSize, SystemEvent, TimerId, WindowEventHandler,
-    WindowHandle, WorkerMessage,
+    CloseSource, KeyEvent, MouseEvent, PhysicalPoint, PhysicalSize, PointerShape, SystemEvent, TimerId,
+    WindowEventHandler, WindowHandle, WorkerMessage,
 };
 
 // #################
@@ -123,6 +123,10 @@ impl WindowEventHandler for AppState {
         }
     }
 
+    fn pointer_shape(&mut self, window: WindowHandle, position: PhysicalPoint) -> PointerShape {
+        self.pointer_shape_at(window, position)
+    }
+
     fn on_key_input(&mut self, window: WindowHandle, event: KeyEvent) {
         // Only Start, the window list surface, the status window and the
         // settings window take focus; a stray key for any other is ignored.
@@ -159,11 +163,7 @@ impl WindowEventHandler for AppState {
             return;
         }
         if let Some(other_window) = other {
-            if self
-                .bars
-                .iter()
-                .any(|bar_instance| bar_instance.handle == other_window)
-            {
+            if self.bars.iter().any(|bar_instance| bar_instance.handle == other_window) {
                 return;
             }
         }

@@ -77,3 +77,28 @@ fn the_step_list_is_one_tab_stop_and_the_first_tab_lands_on_the_name() {
     assert!(!matches!(after, Some(Target::StepRow(_))), "past the list in one Tab: {after:?}");
     assert_eq!(tab(&mut view, true), Some(Target::StepRow(0)), "and back onto it in one");
 }
+
+#[test]
+fn the_text_cursor_shows_over_the_fields_a_press_lands_in_and_nowhere_else() {
+    let device = RenderDevice::new().expect("a render device");
+    let palette = Palette::CORRIDOR;
+    let mut view = record("command.c1");
+    device
+        .draw_pixels(720, 96, |context| SettingsPainter { view: &mut view, palette: &palette }.paint_base(context))
+        .expect("drawn");
+    let middle = |bounds: crate::render::LogicalRect| crate::render::LogicalPoint {
+        x: (bounds.left + bounds.right) / 2.0,
+        y: (bounds.top + bounds.bottom) / 2.0,
+    };
+    let name = view.hits.iter().find(|(_, hit)| *hit == Target::Field(RowId::Editor(EditorRow::Name)));
+    let name = middle(name.expect("the name field is drawn").0);
+    assert!(view.takes_text_at(name), "the name field");
+    let others: Vec<_> = view.hits.iter().filter(|(_, hit)| !matches!(hit, Target::Field(_) | Target::Search)).collect();
+    assert!(!others.is_empty());
+    for (bounds, hit) in others {
+        let at = middle(*bounds);
+        if !matches!(view.hit_at(at), Some(Target::Field(_) | Target::Search)) {
+            assert!(!view.takes_text_at(at), "{hit:?} keeps the arrow");
+        }
+    }
+}

@@ -408,6 +408,7 @@ mod tests {
             steps: 2,
             usable: true,
             search: None,
+            path: None,
         }];
         start.runs.commands.side = vec![SideSlot::Action(SideTarget::Command(routine)), SideSlot::Action(action("b"))];
         start.runs.progress = Some(RoutineProgress {
@@ -421,6 +422,32 @@ mod tests {
         assert_eq!(labels[order.len()], "Remove from the side panel");
         let rows = start.side_item_rows(Target::SideItem(0));
         assert!(rows.iter().find(|row| row.label == "Move up").is_some_and(|row| row.action.is_none()), "the first moves no higher");
+    }
+
+    #[test]
+    fn a_command_opening_a_folder_shows_a_folder_once_the_probe_finds_one() {
+        let mut start = opened(Vec::new());
+        let opening = |id: &str, path: &str| StartCommand {
+            target: TileTarget::Command(id.to_owned()),
+            name: id.to_owned(),
+            line: String::new(),
+            kind: CommandKind::Open,
+            steps: 0,
+            usable: true,
+            search: None,
+            path: Some(path.to_owned()),
+        };
+        start.runs.commands.commands = vec![opening("projects", r"F:\Projects"), opening("notes", r"F:\notes.txt")];
+        let (folder, file) = (TileTarget::Command("projects".to_owned()), TileTarget::Command("notes".to_owned()));
+        start.runs.commands.side = vec![SideSlot::Icons(vec![SideTarget::Command(folder.clone()), SideTarget::Command(file.clone())])];
+        assert_eq!(start.paths_to_probe(), [r"F:\Projects", r"F:\notes.txt"], "the panel's paths are probed");
+        let glyph = |start: &Start, target: &TileTarget| *start.side_face(&SideTarget::Command(target.clone())).expect("shown").glyph;
+        let (page, folder_glyph) = (crate::ui::glyphs::glyph_set::PAGE, crate::ui::glyphs::glyph_edit::FOLDER);
+        assert_eq!(glyph(&start, &folder), page, "unknown until probed");
+        assert!(start.set_folders(vec![r"F:\Projects".to_owned()]));
+        assert!(!start.set_folders(vec![r"F:\Projects".to_owned()]), "no repaint without a change");
+        assert_eq!(glyph(&start, &folder), folder_glyph);
+        assert_eq!(glyph(&start, &file), page, "a file keeps the page");
     }
 
     #[test]

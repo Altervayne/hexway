@@ -258,7 +258,7 @@ mod tests {
         assert!(flyout.shows_previews() && !flyout.shows_cards());
         assert_eq!(flyout.previewed_windows(), [7, 9]);
         let minimized = PreviewSource { minimized: true, ..source(1280.0, 1400.0) };
-        flyout.set_sources(vec![(7, minimized)]);
+        flyout.set_sources(vec![(7, minimized)], DpiScale::from_dots_per_inch(144));
         assert!(!flyout.grow_for_minimized(), "a hive card has no title rows to grow");
         assert!(!flyout.grown.words);
         let scale = DpiScale::from_dots_per_inch(144);
@@ -281,7 +281,7 @@ mod tests {
             for rect in [[0, 0, 5000, 10_000], [3333, 0, 3334, 5000], [5000, 5000, 5000, 5000]] {
                 let mut flyout = card(vec![zone(0, rect, Some(3))]);
                 for size in [(1920.0, 1080.0), (600.0, 1600.0)] {
-                    flyout.set_sources(vec![(3, source(size.0, size.1))]);
+                    flyout.set_sources(vec![(3, source(size.0, size.1))], scale);
                     let (miniature, bounds) = flyout.miniature().expect("in view");
                     let outline = scale.snap_rect(zone_rect(screen_rects(bounds, miniature)[0], &miniature.zones[0]));
                     let hole = flyout.thumbnails(scale)[0].1;

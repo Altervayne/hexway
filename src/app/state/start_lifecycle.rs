@@ -200,8 +200,7 @@ impl AppState {
         if let Some(window) = opened_from {
             self.mark_start_open_on(window, true);
         }
-        let paths = self.start.start.tile_paths();
-        self.request_probe(paths);
+        self.probe_start_paths();
         self.check_account();
         self.request_wanted_icons();
         // No button shows as active while Start is in front.

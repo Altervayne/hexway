@@ -2,9 +2,11 @@
 //! "New window" first, then open it, add it to the side panel, its sizes (a
 //! group's freeform), rename,
 //! put the picked tiles in a group, take a group apart, unpin it) and in an
-//! open group (open it, take it out, rename, unpin). A `config.ini`
-//! launcher's Unpin is a locked row that says where it is set; a group's
-//! asks first.
+//! open group (open it, take it out, rename, unpin). Edit mode never
+//! launches, so there a tile's menu offers nothing that opens or runs: no
+//! Open, no window rows or "New window", no Run on a routine's or quick
+//! command's tile; a group keeps "Open group". A `config.ini` launcher's
+//! Unpin is a locked row that says where it is set; a group's asks first.
 
 // -- Crate Imports --
 use super::super::start_menu_copy::{
@@ -33,8 +35,8 @@ impl Start {
         let folder = matches!(item, StartItem::Folder { .. });
         let open = self.text(if folder { OPEN_FOLDER } else { OPEN });
         let mut rows = match item {
-            StartItem::Tile(tile) => self.window_rows(tile),
-            StartItem::Folder { .. } | StartItem::Label(_) | StartItem::Panel(_) => Vec::new(),
+            StartItem::Tile(tile) if !self.arrange.editing => self.window_rows(tile),
+            StartItem::Tile(_) | StartItem::Folder { .. } | StartItem::Label(_) | StartItem::Panel(_) => Vec::new(),
         };
         let opened = match spot.inner {
             Some(inner) => Target::Inner(spot.index, inner),
@@ -50,7 +52,9 @@ impl Start {
             _ => None,
         };
         match record {
-            Some(target) => rows.extend(self.record_rows(target, MenuAction::Activate(opened))),
+            Some(target) => rows.extend(self.tile_record_rows(target, MenuAction::Activate(opened))),
+            // Edit mode never launches: a plain tile offers no Open there.
+            None if !folder && self.arrange.editing => {}
             None => {
                 let action = match folder {
                     true => MenuAction::OpenGroup(spot),
@@ -143,7 +147,8 @@ impl Start {
         };
         let opened = MenuAction::Activate(Target::FolderItem(inner));
         let mut rows = match &tile.target {
-            Some(target @ (TileTarget::Routine(_) | TileTarget::Command(_))) => self.record_rows(target, opened),
+            Some(target @ (TileTarget::Routine(_) | TileTarget::Command(_))) => self.tile_record_rows(target, opened),
+            _ if self.arrange.editing => Vec::new(),
             _ => vec![MenuRow::new(self.text(OPEN), Some(&glyph_edit::EXTERNAL), opened)],
         };
         if let Some(target) = &tile.target {
@@ -159,6 +164,16 @@ impl Start {
             ));
         }
         rows.push(self.unpin_row(&StartItem::Tile(tile.clone()), address));
+        rows
+    }
+
+    /// A routine's or quick command's tile rows: Run, then the rest; no Run
+    /// in edit mode.
+    fn tile_record_rows(&self, target: &TileTarget, run: MenuAction) -> Vec<MenuRow> {
+        let mut rows = self.record_rows(target, run.clone());
+        if self.arrange.editing {
+            rows.retain(|row| row.action.as_ref() != Some(&run));
+        }
         rows
     }
 
@@ -242,5 +257,98 @@ impl Start {
             ));
         }
         rows
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::super::super::drag::Spot;
+    use super::super::super::drag::drag_harness::Harness;
+    use super::super::super::start_menu_copy::{EDIT_ROUTINE, OPEN, OPEN_FOLDER, RENAME, RUN};
+    use super::super::menu_row::MenuRow;
+    use crate::config::TileTarget;
+    use crate::locale::TextKey;
+    use crate::ui::copy::NEW_WINDOW;
+    use crate::ui::start::start_tests::press;
+    use crate::ui::start::{StartKey, StartWindow, Target};
+
+    /// A tile, a group and a routine's tile on the page, and a panel whose
+    /// tab holds a tile.
+    const LAYOUT: &str = "[routine.work]\nname = Work\n[page.p1]\norder = 1\n\
+        [tile.plain]\nparent = page.p1\norder = 1\ncol = 0\nrow = 0\nsize = medium\ntarget = app:Plain!App\nlabel = Plain\n\
+        [folder.f]\nparent = page.p1\norder = 2\ncol = 2\nrow = 0\nsize = medium\nname = Box\n\
+        [tile.a]\nparent = folder.f\norder = 1\nsize = medium\ntarget = app:Plain!App\nlabel = A\n\
+        [container.c]\nparent = page.p1\norder = 3\ncol = 0\nrow = 2\nsize = 8x4\n\
+        [tab.one]\nparent = container.c\norder = 1\nname = One\n\
+        [tile.inner]\nparent = tab.one\norder = 1\ncol = 0\nrow = 0\nsize = medium\ntarget = app:Plain!App\nlabel = Inner\n\
+        [tile.work]\nparent = page.p1\norder = 4\ncol = 4\nrow = 0\nsize = medium\ntarget = routine.work\nlabel = Work\n";
+
+    /// "Plain" running in a window it can open again.
+    fn running() -> StartWindow {
+        StartWindow {
+            id: 7,
+            title: "Plain - Inbox".to_owned(),
+            app_name: "Plain".to_owned(),
+            app: 1,
+            icon: None,
+            initial: 'P',
+            targets: vec![TileTarget::App("Plain!App".to_owned())],
+            launchable: true,
+            active: false,
+            attention: false,
+        }
+    }
+
+    fn offers(harness: &Harness, rows: &[MenuRow], key: TextKey) -> bool {
+        let label = harness.start.text(key);
+        rows.iter().any(|row| row.label == label)
+    }
+
+    /// Whether `rows` hold anything that opens or runs: Open, Run, a
+    /// window's row, "New window".
+    fn launches(harness: &Harness, rows: &[MenuRow]) -> bool {
+        offers(harness, rows, OPEN)
+            || offers(harness, rows, RUN)
+            || offers(harness, rows, NEW_WINDOW)
+            || rows.iter().any(|row| row.label == "Plain - Inbox")
+    }
+
+    #[test]
+    fn a_tile_s_menu_launches_nothing_in_edit_mode_and_a_group_always_offers_open_group() {
+        for editing in [false, true] {
+            let mut harness = Harness::new(LAYOUT, editing);
+            harness.start.windows = vec![running()];
+            let plain = harness.start.tile_rows(Spot::page(0));
+            assert_eq!(launches(&harness, &plain), !editing, "on the page, editing {editing}");
+            assert_eq!(offers(&harness, &plain, NEW_WINDOW), !editing, "editing {editing}");
+            assert!(offers(&harness, &plain, RENAME), "edit rows stay, editing {editing}");
+            let inner = harness.start.tile_rows(Spot { index: 2, inner: Some(0) });
+            assert!(!inner.is_empty());
+            assert_eq!(launches(&harness, &inner), !editing, "in a tab, editing {editing}");
+            let work = harness.start.layout.pages[0].items.iter().position(|item| {
+                matches!(item, crate::config::StartItem::Tile(tile) if tile.target == Some(TileTarget::Routine("work".to_owned())))
+            });
+            let routine = harness.start.tile_rows(Spot::page(work.expect("the routine's tile")));
+            assert_eq!(offers(&harness, &routine, RUN), !editing, "a routine's tile, editing {editing}");
+            assert!(offers(&harness, &routine, EDIT_ROUTINE), "its editor stays, editing {editing}");
+            let group = harness.start.tile_rows(Spot::page(1));
+            assert!(offers(&harness, &group, OPEN_FOLDER), "a group, editing {editing}");
+
+            // The keyboard's menu key opens the same rows.
+            harness.start.focus = Some(Target::Tile(0));
+            harness.start.on_key(press(StartKey::ContextMenu, false));
+            let keyed = harness.start.arrange.menu.as_ref().expect("the menu opens").rows.clone();
+            assert_eq!(launches(&harness, &keyed), !editing, "by the keyboard, editing {editing}");
+            harness.start.close_menu();
+
+            harness.start.open_folder(1);
+            let in_group = harness.start.folder_item_rows(0);
+            assert!(!in_group.is_empty());
+            assert_eq!(launches(&harness, &in_group), !editing, "in an open group, editing {editing}");
+        }
     }
 }

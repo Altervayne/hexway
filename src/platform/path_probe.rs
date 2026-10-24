@@ -1,6 +1,7 @@
-//! Whether a path a tile opens is there, and what kind of drive a path is
-//! on. A network path is never touched: a dead share can block a file query
-//! for tens of seconds, so its answer is unknown and the tile draws as usual.
+//! Whether a path a tile or a quick command opens is there, and a folder,
+//! and what kind of drive a path is on. A network path is never touched: a
+//! dead share can block a file query for tens of seconds, so its answer is
+//! unknown and the tile draws as usual.
 //! A bare program name resolves through `PATH` and `App Paths` at launch, so
 //! it is unknown here too.
 
@@ -54,6 +55,8 @@ pub fn drive_kind(path: &str) -> DriveKind {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PathPresence {
     Present,
+    /// There, and a folder.
+    Folder,
     Missing,
     /// The drive the path is on is not connected.
     DriveUnavailable,
@@ -73,8 +76,11 @@ pub fn probe_path(raw_path: &str) -> PathPresence {
     match drive_type {
         DRIVE_REMOTE => PathPresence::Unknown,
         DRIVE_NO_ROOT_DIR => PathPresence::DriveUnavailable,
-        _ if Path::new(&path).exists() => PathPresence::Present,
-        _ => PathPresence::Missing,
+        _ => match std::fs::metadata(Path::new(&path)) {
+            Ok(found) if found.is_dir() => PathPresence::Folder,
+            Ok(_) => PathPresence::Present,
+            Err(_) => PathPresence::Missing,
+        },
     }
 }
 
@@ -106,7 +112,15 @@ fn drive_type(path: &str) -> Option<u32> {
 
 #[cfg(test)]
 mod tests {
-    use super::{DriveKind, drive_kind};
+    use super::{DriveKind, PathPresence, drive_kind, probe_path};
+
+    #[test]
+    fn a_folder_probes_as_a_folder_and_a_file_as_present() {
+        assert_eq!(probe_path(r"%SystemRoot%\System32"), PathPresence::Folder);
+        assert_eq!(probe_path(r"%SystemRoot%\System32\notepad.exe"), PathPresence::Present);
+        assert_eq!(probe_path(r"%SystemRoot%\System32\no such hexway file.txt"), PathPresence::Missing);
+        assert_eq!(probe_path(r"\\server\share\Hexway"), PathPresence::Unknown, "a share is never touched");
+    }
 
     #[test]
     fn a_share_is_network_by_its_name_and_the_system_drive_is_fixed() {

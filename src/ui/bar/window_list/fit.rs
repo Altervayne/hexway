@@ -6,7 +6,7 @@
 
 /// The widest and narrowest labelled button.
 pub(in crate::ui::bar) const LABEL_WIDEST: f32 = 168.0;
-pub(in crate::ui::bar) const LABEL_NARROWEST: f32 = 96.0;
+pub(in crate::ui) const LABEL_NARROWEST: f32 = 96.0;
 
 /// How buttons show, after the bar's shape has had its say.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

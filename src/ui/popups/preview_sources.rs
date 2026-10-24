@@ -1,14 +1,16 @@
 //! The windows a surface previews live and where each thumbnail goes: a
 //! preview's cards, each in its well, and a hive card's open members, each in
 //! its zone of the miniature. The application hands back each window's size
-//! as its thumbnail shows it; a window it leaves out shows its icon on a card
-//! and the plain plate in a zone. A card whose window shows DWM's image from
+//! as its thumbnail shows it, which also sets its card's width; a window it
+//! leaves out shows its icon on the widest card and the plain plate in a
+//! zone. A card whose window shows DWM's image from
 //! when it minimized says so under its title, which grows the title rows as
 //! the progress words do, once that image has registered: a window that
 //! started minimized has none and leaves the rows as they were.
 
 // -- Crate Imports --
-use super::cards::{CardRows, PreviewSource, thumbnail_fit, well_of};
+use super::card_toolbar::toolbar_width;
+use super::cards::{CardRows, PreviewSource, card_thumbnail, card_width, least_card_width, well_of};
 use super::flyout::WindowFlyout;
 use super::rows::FlyoutRow;
 use crate::render::{DpiScale, LogicalRect, LogicalSize};
@@ -43,13 +45,46 @@ impl WindowFlyout {
         windows
     }
 
-    /// Take each previewed window as its thumbnail shows it, by window id; a
-    /// window left out shows its icon or its plate. Returns whether any
-    /// changed.
-    pub fn set_sources(&mut self, sources: Vec<(u64, PreviewSource)>) -> bool {
-        let changed = self.sources != sources;
+    /// Take each previewed window as its thumbnail shows it, by window id,
+    /// its size read at `scale`; a window left out shows its icon or its
+    /// plate. Returns whether any changed.
+    pub fn set_sources(&mut self, sources: Vec<(u64, PreviewSource)>, scale: DpiScale) -> bool {
+        let changed = self.sources != sources || self.sources_scale != scale;
         self.sources = sources;
+        self.sources_scale = scale;
         changed
+    }
+
+    /// Each card's width, in the order of the window rows: its window's
+    /// shape, or the widest card for a window that shows its icon; held
+    /// since the surface showed, so no card changes width under the pointer
+    /// and a window resized since letterboxes in its card until the next
+    /// preview.
+    pub(super) fn card_widths(&self) -> Vec<f32> {
+        self.rows
+            .iter()
+            .filter_map(|row| match row {
+                FlyoutRow::Window { id, card, .. } => {
+                    let held = self.held_widths.iter().flatten().find(|(window, _)| window == id);
+                    let least = least_card_width(toolbar_width(card.buttons.len()));
+                    Some(held.map_or_else(|| card_width(self.source_of(*id), least, self.sources_scale), |(_, width)| *width))
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// The surface has shown: hold each card's width for as long as it
+    /// stays open. A window that comes later takes its own.
+    pub fn hold_card_widths(&mut self) {
+        if self.held_widths.is_some() || !self.shows_cards() {
+            return;
+        }
+        let ids = self.rows.iter().filter_map(|row| match row {
+            FlyoutRow::Window { id, .. } => Some(*id),
+            _ => None,
+        });
+        self.held_widths = Some(ids.zip(self.card_widths()).collect());
     }
 
     /// A minimized window's image now shows: the cards' title rows grow for
@@ -72,7 +107,7 @@ impl WindowFlyout {
             .filter_map(|(index, card)| match &self.rows[index] {
                 FlyoutRow::Window { id, .. } => {
                     let source = self.source_of(*id)?;
-                    Some((*id, thumbnail_fit(well_of(card), source, scale)))
+                    Some((*id, card_thumbnail(well_of(card), source, scale)))
                 }
                 _ => None,
             })
@@ -136,17 +171,80 @@ mod tests {
         let rows = vec![window(1), window(2)];
         let mut preview = WindowFlyout::preview(rows, BarStyle::Premium, None, CardLayout::Row, Catalog::english());
         assert!(!preview.grown.words);
-        preview.set_sources(vec![(1, source(false)), (2, source(true))]);
+        let scale = DpiScale::from_dots_per_inch(96);
+        preview.set_sources(vec![(1, source(false)), (2, source(true))], scale);
         assert!(!preview.grown.words, "nothing grows before DWM's image registers");
         assert!(preview.grow_for_minimized());
         assert!(preview.grown.words);
         assert!(!preview.grow_for_minimized(), "grown once");
         assert!(!preview.shows_minimized(0) && preview.shows_minimized(1));
-        preview.set_sources(vec![(1, source(false))]);
+        preview.set_sources(vec![(1, source(false))], scale);
         assert!(preview.grown.words, "the panel never shrinks under the pointer");
         assert!(!preview.shows_minimized(1), "a window refused since shows its icon");
-        let scale = DpiScale::from_dots_per_inch(96);
         assert_eq!(preview.thumbnails(scale).iter().map(|(id, _)| *id).collect::<Vec<_>>(), [1]);
         assert_eq!(preview.previewed_windows(), [1, 2]);
+    }
+
+    fn sized(width: f32, height: f32) -> PreviewSource {
+        PreviewSource { size: LogicalSize { width, height }, minimized: false }
+    }
+
+    #[test]
+    fn the_cards_keep_their_widths_once_shown_and_their_thumbnails_are_the_cards_own_fit() {
+        use super::super::cards::{card_thumbnail, well_of};
+        let rows = vec![window(1), window(2)];
+        let mut preview = WindowFlyout::preview(rows, BarStyle::Premium, None, CardLayout::Row, Catalog::english());
+        let scale = DpiScale::from_dots_per_inch(144);
+        preview.set_sources(vec![(1, sized(1600.0, 900.0)), (2, sized(1024.0, 768.0))], scale);
+        let widths = preview.card_widths();
+        for width in &widths {
+            let pixels = width * 1.5;
+            assert!((pixels - pixels.round()).abs() < 0.01, "{width} on whole pixels at 150 percent");
+        }
+        let boxes = preview.boxes();
+        for (id, hole) in preview.thumbnails(scale) {
+            let card = boxes[id as usize - 1].1;
+            let source = preview.source_of(id).expect("shown live");
+            assert_eq!(hole, card_thumbnail(well_of(card), source, scale), "{id}: the card's own fit");
+        }
+        preview.hold_card_widths();
+        preview.set_sources(vec![(1, sized(600.0, 1200.0)), (2, sized(1024.0, 768.0))], scale);
+        assert_eq!(preview.card_widths(), widths, "a window resized since keeps its card");
+        let card = preview.boxes()[0].1;
+        let hole = preview.thumbnails(scale)[0].1;
+        assert!(hole.left >= card.left && hole.right <= card.right, "it letterboxes in it");
+        preview.set_rows(vec![window(1), window(2), window(3)]);
+        preview.set_sources(vec![(3, sized(600.0, 1200.0))], scale);
+        assert_eq!(preview.card_widths()[..2], widths[..], "the shown cards hold");
+        assert_eq!(preview.card_widths()[2], 168.0, "a window come since takes its own shape");
+    }
+
+    #[test]
+    fn a_mixed_row_of_cards_takes_each_window_s_shape_and_fills_every_well() {
+        let rows = vec![window(1), window(2), window(3), window(4)];
+        let mut preview = WindowFlyout::preview(rows, BarStyle::Premium, None, CardLayout::Row, Catalog::english());
+        assert_eq!(preview.card_widths(), [224.0; 4], "the widest cards before any size is known");
+        for dots in [96, 120, 144, 168, 192, 240] {
+            let scale = DpiScale::from_dots_per_inch(dots);
+            let sources = vec![(1, sized(1600.0, 900.0)), (2, sized(1024.0, 768.0)), (3, sized(600.0, 1200.0))];
+            preview.set_sources(sources, scale);
+            let widths = preview.card_widths();
+            assert!(widths[1] < widths[0] && widths[2] == 168.0 && widths[3] == 224.0, "{dots} {widths:?}");
+            let panel = preview.panel_size();
+            assert!((panel.width - (16.0 + widths.iter().sum::<f32>() + 24.0)).abs() < 0.01, "{dots}");
+            let boxes = preview.boxes();
+            for (id, hole) in preview.thumbnails(scale) {
+                let card = boxes[id as usize - 1].1;
+                assert!((hole.top - (card.top + 10.0)).abs() <= scale.device_pixel(), "{dots} {id}");
+                if id < 3 {
+                    let bands = (hole.left - card.left - 10.0, card.right - 10.0 - hole.right);
+                    assert!(bands.0.abs() <= scale.device_pixel() && bands.1.abs() <= scale.device_pixel(), "{dots} {id} {bands:?}");
+                }
+            }
+            let narrow = boxes[2].1;
+            let close = super::super::cards::close_of(narrow);
+            let middle = crate::render::LogicalPoint { x: (close.left + close.right) / 2.0, y: (close.top + close.bottom) / 2.0 };
+            assert_eq!(preview.hit(middle), Some((2, true)), "the close button follows its card");
+        }
     }
 }

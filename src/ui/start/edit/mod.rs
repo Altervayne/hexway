@@ -206,7 +206,7 @@ impl Start {
                 _ => Target::Tile(focus.index),
             });
         }
-        if let Some(made) = landing.to_name.filter(|made| made.page == self.page) {
+        if let Some(made) = landing.to_name.filter(|made| made.page == self.page && self.names_on_landing(made)) {
             self.arrange.folder = None;
             let written = self.address_of(made.index, None).unwrap_or(made);
             self.begin_rename(NameSubject::Item(written));

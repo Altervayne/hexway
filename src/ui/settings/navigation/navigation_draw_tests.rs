@@ -173,3 +173,17 @@ fn something_just_said_shows_beside_the_trial_s_countdown_and_keep() {
     draw(&device, &mut view);
     assert!(answers(&view, Target::TrialKeep) && !answers(&view, Target::StatusAction), "the question again");
 }
+
+#[test]
+fn the_rail_s_search_takes_the_text_cursor_and_its_pages_keep_the_arrow() {
+    let device = RenderDevice::new().expect("a render device");
+    let mut view = view();
+    draw(&device, &mut view);
+    let middle_of = |target: Target| {
+        let (bounds, _) = view.hits.iter().find(|(_, hit)| *hit == target).expect("drawn");
+        crate::render::LogicalPoint { x: (bounds.left + bounds.right) / 2.0, y: (bounds.top + bounds.bottom) / 2.0 }
+    };
+    assert!(view.takes_text_at(middle_of(Target::Search)));
+    let page = view.hits.iter().find_map(|(_, hit)| matches!(hit, Target::Nav(_)).then_some(*hit)).expect("a page");
+    assert!(!view.takes_text_at(middle_of(page)));
+}

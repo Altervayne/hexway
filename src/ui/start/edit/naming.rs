@@ -131,6 +131,13 @@ impl Start {
             if named.panel.page == self.page && named.panel.index == index && named.index == tab)
     }
 
+    /// Whether the edit that made `made` opens the name field on it: always
+    /// in edit mode; outside it a new group opens without one, so typing
+    /// searches, and is named only by choosing Rename.
+    pub(in crate::ui::start) fn names_on_landing(&self, made: &ItemAddress) -> bool {
+        self.arrange.editing || !matches!(self.addressed_item(made), Some(StartItem::Folder { .. }))
+    }
+
     /// The item an address names on its page or in its tab, as shown.
     pub(in crate::ui::start) fn addressed_item(&self, address: &ItemAddress) -> Option<&StartItem> {
         let item = self.layout.pages.get(address.page)?.items.get(address.index)?;

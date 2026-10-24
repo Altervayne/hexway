@@ -261,6 +261,7 @@ mod tests {
             steps: 2,
             usable: true,
             search: None,
+            path: None,
         }
     }
 

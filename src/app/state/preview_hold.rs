@@ -50,9 +50,10 @@ impl AppState {
     }
 
     /// How cards stand beside `bar`: in a row beside a horizontal bar, in a
-    /// column beside a vertical one.
+    /// column beside a vertical one, against the panel's side toward it.
     pub(super) fn card_layout(&self, bar: WindowHandle) -> CardLayout {
         match self.bar_edge(bar) {
+            Some(DockEdge::Right) => CardLayout::RightColumn,
             Some(edge) if !edge.is_horizontal() => CardLayout::Column,
             _ => CardLayout::Row,
         }

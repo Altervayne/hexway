@@ -2,7 +2,8 @@
 //! field take the keys every field shares (`text_command`); a press on a
 //! field's text puts the caret where it lands, a drag selects, a double press
 //! selects a word; Copy and Cut hand their text to the application and Paste
-//! asks it for the clipboard's.
+//! asks it for the clipboard's. The pointer takes the text cursor over the
+//! text a field can take.
 
 // -- Std Imports --
 use std::time::Instant;
@@ -11,6 +12,7 @@ use std::time::Instant;
 use super::{
     Start, StartAction, StartButton, StartKey, StartModifiers, StartOutcome, StartPointerEvent, Target,
 };
+use crate::render::LogicalPoint;
 use crate::ui::controls::{ClipboardWish, FieldLayout, TextCommand, TextPointer, text_command};
 
 /// Where Start's fields drew their text last frame, and the press selecting
@@ -71,6 +73,23 @@ impl Start {
             redraw: applied.changed,
             action: clipboard_action(applied.clipboard),
             deadline: None,
+        }
+    }
+
+    /// Whether `point` rests on text that can be typed in: the search
+    /// field's text, empty or not, or an open name field's. Never while
+    /// something is dragged, or where a menu, a dialog or a panel is drawn
+    /// over the field.
+    pub fn takes_text_at(&self, point: LogicalPoint) -> bool {
+        if self.arrange.dragging() {
+            return false;
+        }
+        match self.hit_test(point) {
+            Some(Target::NameField) => true,
+            Some(Target::Query) | None => {
+                self.arrange.name.is_none() && self.fields.query.as_ref().is_some_and(|query| query.bounds.contains(point))
+            }
+            Some(_) => false,
         }
     }
 

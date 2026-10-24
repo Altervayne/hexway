@@ -10,7 +10,7 @@ use crate::config::BarStyle;
 use crate::error::Error;
 use crate::locale::Catalog;
 use crate::platform::{
-    ForeignWindow, Monitor, PhysicalSize, ScreenRectangle, Window, WindowHandle, create_popup_window,
+    ForeignWindow, Monitor, PathPresence, PhysicalSize, ScreenRectangle, Window, WindowHandle, create_popup_window,
     create_shadow_window, enumerate_monitors,
 };
 use crate::platform::{animations_enabled, caret_blink_half_period};
@@ -52,6 +52,8 @@ pub(super) struct StartInstance {
     /// The rows the main screen gives Start, read again on a display or
     /// settings change (`refresh_start_rows`).
     pub(super) main_rows: u32,
+    /// What the probes last found of each path Start opens.
+    pub(super) probed: Vec<(String, PathPresence)>,
 }
 
 impl StartInstance {
@@ -117,6 +119,7 @@ impl StartInstance {
             window,
             layout_notice: LayoutNotice::default(),
             main_rows: main_rows(seed_monitor.work_area, dpi),
+            probed: Vec::new(),
         })
     }
 

@@ -14,7 +14,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 // -- Crate Imports --
 use super::held_chord::plain_typing;
-use super::input::{KeyEvent, MouseEvent};
+use super::input::{KeyEvent, MouseEvent, PhysicalPoint, PointerShape};
 use super::system_event::{SystemEvent, take_pending_system_events};
 use super::window::{PhysicalSize, TimerId, WindowHandle};
 use super::window_roles::WindowRole;
@@ -55,6 +55,12 @@ pub trait WindowEventHandler {
     /// turned the wheel. The position is physical pixels, client-space for every
     /// variant.
     fn on_mouse_input(&mut self, window: WindowHandle, event: MouseEvent);
+    /// The shape the pointer takes at `position`, physical client pixels of
+    /// `window`, as it moves over the client area with no capture held.
+    fn pointer_shape(&mut self, window: WindowHandle, position: PhysicalPoint) -> PointerShape {
+        let _ = (window, position);
+        PointerShape::Arrow
+    }
     /// A keyboard interaction reached `window`: a resolved character (from
     /// `WM_CHAR`) or a recognized command key going down or coming up (from
     /// `WM_KEYDOWN` and `WM_KEYUP`). Only the focused Start receives these; the

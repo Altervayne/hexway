@@ -37,6 +37,7 @@ pub(super) use button::{ButtonContent, draw_window_button, slot_call};
 pub use call_plates::{CallKind, CallShown};
 pub(in crate::ui) use call_plates::{CallPlate, call_plate, draw_call_plate, worst_call};
 pub(super) use fit::{Fit, FitMode};
+pub(in crate::ui) use fit::LABEL_NARROWEST;
 pub(super) use freeze::WindowListState;
 pub(super) use marks::{active_line_rect, icon_rect, pip_rect, segment_rects};
 #[cfg(test)]

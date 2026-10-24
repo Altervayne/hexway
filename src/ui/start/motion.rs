@@ -21,6 +21,9 @@ pub(super) struct Motion {
     pub(super) caret_rect: Option<LogicalRect>,
     pub(super) page_slot: usize,
     pub(super) page_dirty: bool,
+    /// The page's content showed in the last scene: results and All apps
+    /// paint it empty, so it paints again as it comes back.
+    pub(super) page_shown: bool,
     /// A flip to animate in the next scene, and its direction.
     pub(super) flip: Option<bool>,
     /// The outgoing page's resting place, while it lingers invisible.
@@ -29,6 +32,8 @@ pub(super) struct Motion {
     pub(super) veil: Option<Veil>,
     pub(super) old_veil: Option<Veil>,
     pub(super) veil_changed: bool,
+    /// The next scene puts the veil where it now is, with no fade.
+    pub(super) veil_snap: bool,
     pub(super) menu_dirty: bool,
     pub(super) menu_opened: bool,
     /// Tiles sliding to new places, until the reflow ends.
@@ -58,12 +63,14 @@ pub(super) struct ReflowTile {
     pub(super) to: LogicalRect,
 }
 
-/// Where a veil sits and how strong it is.
+/// Where a veil sits and how strong it is, and whether it veils a tile of
+/// an open group, above the group's panel.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Veil {
     pub(super) bounds: LogicalRect,
     pub(super) radius: f32,
     pub(super) on_plate: bool,
+    pub(super) in_group: bool,
 }
 
 impl Default for Motion {
@@ -76,12 +83,14 @@ impl Default for Motion {
             caret_rect: None,
             page_slot: 0,
             page_dirty: true,
+            page_shown: false,
             flip: None,
             old_page: None,
             veil_slot: 0,
             veil: None,
             old_veil: None,
             veil_changed: false,
+            veil_snap: false,
             menu_dirty: false,
             menu_opened: false,
             reflow: Vec::new(),
@@ -143,6 +152,13 @@ impl Motion {
         self.page_dirty = true;
     }
 
+    /// Whether the page's content shows in this scene; coming back from
+    /// results or All apps, it paints again.
+    pub(super) fn page_shows(&mut self, shown: bool) {
+        self.page_dirty |= shown && !self.page_shown;
+        self.page_shown = shown;
+    }
+
     pub(super) fn page_flipped(&mut self, forward: bool) {
         self.page_slot = 1 - self.page_slot;
         self.page_dirty = true;
@@ -161,6 +177,12 @@ impl Motion {
     }
 
     /// The control under the pointer now, as a veil, or none.
+    /// What sits under the pointer moved, not the pointer: the next scene
+    /// puts the veil there at once, and the one it leaves goes with no fade.
+    pub(super) fn snap_veil(&mut self) {
+        self.veil_snap = true;
+    }
+
     pub(super) fn hover(&mut self, veil: Option<Veil>) {
         if veil != self.veil {
             if self.veil.is_some() {

@@ -2,7 +2,9 @@
 //! rect it is drawn in, on the page or in the tab a panel shows, in and out
 //! of edit mode; a tab's pill, "More tabs" and "+" take it over their pills,
 //! and none while a tab moves; a tab panel's band and well and a label take
-//! none; a tile in a tab is cut at the grid's foot as it is drawn.
+//! none; a tile in a tab is cut at the grid's foot as it is drawn; a tile in
+//! an open group takes the page's veil above the group's panel, never for a
+//! row out of view.
 
 #[cfg(test)]
 mod tests {
@@ -198,5 +200,120 @@ mod tests {
         harness.start.pressed = None;
         harness.start.build_scene(&Palette::CORRIDOR);
         assert!(harness.start.motion.veil.is_none());
+    }
+
+    /// A group of sixteen on the page: four rows, three in view when open.
+    fn group_of_sixteen() -> String {
+        let mut text = String::from(
+            "[page.p1]\norder = 1\n[folder.f]\nparent = page.p1\norder = 1\ncol = 0\nrow = 0\nsize = medium\nname = Box\n",
+        );
+        for index in 0..16 {
+            text.push_str(&format!(
+                "[tile.g{index}]\nparent = folder.f\norder = {}\nsize = medium\ntarget = app:G{index}!App\nlabel = G{index}\n",
+                index + 1
+            ));
+        }
+        text
+    }
+
+    /// How many veil layers the scene holds.
+    fn veil_layers(harness: &mut Harness) -> usize {
+        use crate::ui::start::layers::VEIL_KEYS;
+        let scene = harness.start.build_scene(&Palette::CORRIDOR);
+        scene.layers.iter().filter(|layer| VEIL_KEYS.contains(&layer.key)).count()
+    }
+
+    #[test]
+    fn a_wheel_turn_in_an_open_group_moves_the_veil_to_the_tile_under_the_pointer_with_no_trail() {
+        use crate::ui::start::StartPointerEvent;
+        let mut harness = Harness::new(&group_of_sixteen(), false);
+        harness.start.open_folder(0);
+        harness.refresh_hits();
+        let at = middle(harness.start.folder_item_rect(5).expect("in view"));
+        assert_eq!(hover(&mut harness, at).0, Some(Target::FolderItem(5)));
+        assert_eq!(veil_layers(&mut harness), 1);
+        let now = std::time::Instant::now();
+        harness.start.on_pointer_at(StartPointerEvent::Wheel { delta: -120, control: false }, now);
+        harness.refresh_hits();
+        let under = harness.start.hit_test(at);
+        assert!(matches!(under, Some(Target::FolderItem(index)) if index != 5), "{under:?}");
+        assert_eq!(harness.start.hover, under, "the hover follows the tiles");
+        let Some(Target::FolderItem(index)) = under else { unreachable!() };
+        let veil = harness.start.hover_veil().expect("a veil");
+        assert_eq!(veil.bounds, harness.start.folder_item_rect(index).expect("in view"), "on the tile under the pointer");
+        assert_eq!(veil_layers(&mut harness), 1, "snapped: no veil fades behind it");
+        // A fine scroll moves the veil step by step, never leaving a trail.
+        for _ in 0..12 {
+            harness.start.scroll_folder(12);
+            assert!(veil_layers(&mut harness) <= 1);
+        }
+    }
+
+    #[test]
+    fn a_closed_group_takes_its_tiles_veil_at_once() {
+        let mut harness = Harness::new(&group_of_sixteen(), false);
+        harness.start.open_folder(0);
+        harness.refresh_hits();
+        let at = middle(harness.start.folder_item_rect(2).expect("in view"));
+        hover(&mut harness, at);
+        assert_eq!(veil_layers(&mut harness), 1);
+        harness.start.close_folder();
+        assert_eq!(veil_layers(&mut harness), 0, "nothing fades over the page");
+    }
+
+    #[test]
+    fn a_tile_in_an_open_group_takes_the_page_s_veil_above_the_group_s_panel() {
+        use crate::ui::start::layers::VEIL_KEYS;
+        use crate::ui::start::layers_arrange::OVERLAY_KEY;
+        let text = group_of_sixteen();
+        for style in [BarStyle::Premium, BarStyle::Console] {
+            let mut harness = Harness::new(&text, false);
+            harness.start.style = style;
+            harness.start.open_folder(0);
+            harness.refresh_hits();
+            let tile = harness.start.folder_item_rect(5).expect("in view");
+            let (target, veil) = hover(&mut harness, middle(tile));
+            assert_eq!(target, Some(Target::FolderItem(5)));
+            assert_eq!(veil, Some(tile), "{style:?}: the tile's own rect");
+            let shown = harness.start.hover_veil().expect("a veil");
+            assert_eq!(shown.radius, if style == BarStyle::Console { 0.0 } else { 8.0 }, "the page tile's shape");
+            assert!(shown.on_plate, "the page tile's strength");
+            let scene = harness.start.build_scene(&Palette::CORRIDOR);
+            let at = |key| scene.layers.iter().position(|layer| layer.key == key);
+            let (panel, veiled) = (at(OVERLAY_KEY).expect("the panel"), at(VEIL_KEYS[harness.start.motion.veil_slot]));
+            assert!(veiled.is_some_and(|veil| veil > panel), "{style:?}: above the panel's layer");
+        }
+
+        // Scrolled a row down: a tile of the row out of view takes none, a
+        // tile of the first row in view is cut to the body with its bleed.
+        let mut harness = Harness::new(&text, false);
+        harness.start.open_folder(0);
+        harness.start.scroll_folder(-120);
+        harness.refresh_hits();
+        harness.start.hover = Some(Target::FolderItem(0));
+        assert!(!harness.start.folder_slot_shown(harness.start.folder_item_rect(0).expect("placed")));
+        assert_eq!(harness.start.hover_veil(), None, "a slot out of view never takes the veil");
+        let body = harness.start.folder_body_rect().expect("the panel shows");
+        // Scrolled back by small steps until the first row's foot is in the
+        // bleed alone: drawn nowhere, and veiled nowhere.
+        let in_bleed = (0..400).any(|_| {
+            harness.start.scroll_folder(4);
+            let first = harness.start.folder_item_rect(0).expect("placed");
+            first.bottom > body.top + 0.5 && !harness.start.folder_slot_shown(first)
+        });
+        assert!(in_bleed, "a scroll leaves the first row in the bleed");
+        assert_eq!(harness.start.hover_veil(), None, "a slot in the bleed alone takes no veil");
+        harness.start.scroll_folder(-120);
+        harness.start.hover = Some(Target::FolderItem(4));
+        let cut = harness.start.hover_veil().expect("the row in view").bounds;
+        assert!(cut.top >= body.top && cut.bottom <= body.bottom);
+        // The group's own tile on the page keeps its veil among the page's
+        // layers.
+        harness.start.close_folder();
+        harness.refresh_hits();
+        let group = harness.start.item_places()[0].1;
+        let (target, _) = hover(&mut harness, middle(group));
+        assert_eq!(target, Some(Target::Tile(0)));
+        assert!(!harness.start.hover_veil().expect("the group's veil").in_group);
     }
 }

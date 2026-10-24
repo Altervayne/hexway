@@ -153,19 +153,40 @@ impl AppState {
         }
     }
 
-    /// Mark the path tiles whose target is gone.
+    /// Take what a probe found, over what earlier ones found of the same
+    /// paths: mark the path tiles whose target is gone, and the paths that
+    /// are folders.
     pub(super) fn apply_path_probes(&mut self, results: Vec<(String, PathPresence)>) {
-        let statuses = results
-            .into_iter()
+        merge_probes(&mut self.start.probed, results);
+        let statuses = self
+            .start
+            .probed
+            .iter()
             .filter_map(|(path, presence)| match presence {
-                PathPresence::Missing => Some((path, TileStatus::Missing)),
-                PathPresence::DriveUnavailable => Some((path, TileStatus::DriveUnavailable)),
-                PathPresence::Present | PathPresence::Unknown => None,
+                PathPresence::Missing => Some((path.clone(), TileStatus::Missing)),
+                PathPresence::DriveUnavailable => Some((path.clone(), TileStatus::DriveUnavailable)),
+                PathPresence::Present | PathPresence::Folder | PathPresence::Unknown => None,
             })
             .collect();
-        if self.start.start.set_statuses(statuses) && self.start.visible {
+        let marked = self.start.start.set_statuses(statuses);
+        if (self.start.start.set_folders(probed_folders(&self.start.probed)) || marked) && self.start.visible {
             self.start.handle.invalidate_all();
         }
+    }
+
+    /// Probe what Start opens at an open: every path, forgetting what
+    /// earlier probes found of paths it no longer opens.
+    pub(super) fn probe_start_paths(&mut self) {
+        let paths = self.start.start.paths_to_probe();
+        self.start.probed.retain(|(known, _)| paths.contains(known));
+        self.request_probe(paths);
+    }
+
+    /// After an edit, probe only the quick commands' paths no probe has
+    /// answered yet: the ones the edit added, one file query each, so a
+    /// launch queued behind them waits no longer than at an open.
+    pub(super) fn probe_new_command_paths(&self) {
+        self.request_probe(unprobed(self.start.start.command_paths(), &self.start.probed));
     }
 
     /// Start asked to be woken, and the moment came.
@@ -176,5 +197,51 @@ impl AppState {
         let outcome = self.start.start.on_deadline();
         self.start.handle.invalidate_all();
         self.act_on_start_outcome(outcome);
+    }
+}
+
+/// The paths of `probed` found to be folders.
+pub(super) fn probed_folders(probed: &[(String, PathPresence)]) -> Vec<String> {
+    probed.iter().filter(|(_, presence)| *presence == PathPresence::Folder).map(|(path, _)| path.clone()).collect()
+}
+
+/// `results` over what `probed` held of the same paths; the rest kept.
+fn merge_probes(probed: &mut Vec<(String, PathPresence)>, results: Vec<(String, PathPresence)>) {
+    for (path, presence) in results {
+        match probed.iter_mut().find(|(known, _)| *known == path) {
+            Some(known) => known.1 = presence,
+            None => probed.push((path, presence)),
+        }
+    }
+}
+
+/// Of `paths`, those no probe has answered yet.
+fn unprobed(paths: Vec<String>, probed: &[(String, PathPresence)]) -> Vec<String> {
+    paths.into_iter().filter(|path| !probed.iter().any(|(known, _)| known == path)).collect()
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{merge_probes, probed_folders, unprobed};
+    use crate::platform::PathPresence;
+
+    #[test]
+    fn a_probe_after_an_edit_asks_only_new_paths_and_keeps_what_earlier_ones_found() {
+        let mut probed = vec![
+            (r"C:\Tools\tool.exe".to_owned(), PathPresence::Missing),
+            (r"F:\Projects".to_owned(), PathPresence::Folder),
+        ];
+        let paths = vec![r"F:\Projects".to_owned(), r"F:\Archive".to_owned()];
+        assert_eq!(unprobed(paths, &probed), [r"F:\Archive"], "only the path the edit added");
+        merge_probes(&mut probed, vec![(r"F:\Archive".to_owned(), PathPresence::Folder)]);
+        assert_eq!(probed[0], (r"C:\Tools\tool.exe".to_owned(), PathPresence::Missing), "a tile's status stays");
+        assert_eq!(probed_folders(&probed), [r"F:\Projects", r"F:\Archive"]);
+        merge_probes(&mut probed, vec![(r"F:\Projects".to_owned(), PathPresence::Missing)]);
+        assert_eq!(probed_folders(&probed), [r"F:\Archive"], "a later answer replaces an earlier one");
+        assert_eq!(probed.len(), 3);
     }
 }

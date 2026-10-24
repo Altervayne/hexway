@@ -64,7 +64,7 @@ impl Start {
         let glyph = match &tile.target {
             Some(target) => self.runs.commands.find(target).map_or_else(
                 || tile_glyph(tile),
-                |command| TileGlyph::Glyph(command.kind.glyph()),
+                |command| TileGlyph::Glyph(self.runs.commands.glyph(command)),
             ),
             None => tile_glyph(tile),
         };

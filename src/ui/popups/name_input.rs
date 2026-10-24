@@ -12,9 +12,9 @@ use std::time::Instant;
 // -- Crate Imports --
 use super::flyout::WindowFlyout;
 use super::flyout_events::{FlyoutKey, FlyoutOutcome, FlyoutPointer};
-use super::name_field::{NameField, text_box};
+use super::name_field::{NameField, field_box, text_box};
 use super::rows::FlyoutRow;
-use crate::render::{LogicalRect, TextStyle};
+use crate::render::{LogicalPoint, LogicalRect, TextStyle};
 use crate::ui::controls::{ClipboardWish, pasted_line, text_command};
 use crate::ui::start::{StartKey, StartModifiers};
 
@@ -29,6 +29,16 @@ impl WindowFlyout {
             }
             _ => None,
         })
+    }
+
+    /// Whether `point` rests on the name field, which takes typing; never
+    /// while a confirm holds the surface.
+    pub fn takes_text_at(&self, point: LogicalPoint) -> bool {
+        self.confirm.is_none()
+            && self
+                .boxes()
+                .into_iter()
+                .any(|(index, row)| matches!(self.rows[index], FlyoutRow::Name(_)) && field_box(row).contains(point))
     }
 
     /// Type `character` into the name field. Returns whether it changed.
@@ -183,6 +193,34 @@ mod tests {
             FlyoutRow::Name(field) => (field.text().to_owned(), field.edit().caret(), field.edit().selection()),
             _ => panic!("the name row leads"),
         }
+    }
+
+    #[test]
+    fn the_text_cursor_shows_over_the_name_field_only() {
+        let form = popover("Work hive");
+        let boxes = form.boxes();
+        let field = super::field_box(boxes[0].1);
+        let middle = |rect: crate::render::LogicalRect| LogicalPoint { x: (rect.left + rect.right) / 2.0, y: (rect.top + rect.bottom) / 2.0 };
+        assert!(form.takes_text_at(middle(field)));
+        assert!(!form.takes_text_at(LogicalPoint { x: field.left - 2.0, ..middle(field) }), "the row's inset");
+        assert!(!form.takes_text_at(middle(boxes[1].1)), "the colours");
+        assert!(!form.takes_text_at(middle(boxes[2].1)), "Done");
+        let menu = WindowFlyout::new(FlyoutKind::Menu, vec![FlyoutRow::Action {
+            action: MenuAction::Done,
+            label: "Done".to_owned(),
+            note: None,
+            separated: false,
+            confirm: None,
+        }], BarStyle::Premium, None, Catalog::english());
+        assert!(!menu.takes_text_at(middle(menu.boxes()[0].1)), "a surface with no field");
+
+        let mut confirming = popover("Work hive");
+        confirming.confirm = Some(super::super::flyout::RowConfirm {
+            row: 2,
+            question: "Close all?".to_owned(),
+            arming: crate::ui::start::Arming::begin(std::time::Instant::now(), false),
+        });
+        assert!(!confirming.takes_text_at(middle(field)), "a confirm holds the surface");
     }
 
     #[test]

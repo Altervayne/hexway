@@ -9,6 +9,7 @@ pub(super) mod key_decode;
 pub(super) mod messages;
 mod mouse_decode;
 pub(super) mod navigation_buttons;
+mod pointer_shape;
 
 // #################
 // # Pointer point #
@@ -95,6 +96,19 @@ pub enum MouseEvent {
     /// The window lost the pointer capture a press took: another window took
     /// it, or Alt+Tab moved on. A release of our own arrives before this.
     CaptureLost,
+}
+
+// #################
+// # Pointer shape #
+// #################
+
+/// The shape the pointer takes over a point of a window's client area.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum PointerShape {
+    #[default]
+    Arrow,
+    /// The I-beam, over text that can be typed in.
+    Text,
 }
 
 // ###############

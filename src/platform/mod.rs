@@ -118,7 +118,9 @@ pub use win_key::{WinChord, WinChordMods, WinKeyConfig, WinKeyHook, take_pressed
 pub use image_codec::import_picture;
 pub use image_decode::{decode_art, decode_picture};
 pub use image_pixels::ImagePixels;
-pub use input::{Key, KeyEvent, KeyModifiers, MouseButton, MouseEvent, PhysicalPoint, PointerKind, PointerModifiers, RawKey};
+pub use input::{
+    Key, KeyEvent, KeyModifiers, MouseButton, MouseEvent, PhysicalPoint, PointerKind, PointerModifiers, PointerShape, RawKey,
+};
 pub use input_language::{InputLanguage, foreground_input_language};
 pub use installed_apps::{EnumerationEnd, InstalledApp, enumerate_installed_apps};
 pub use languages::preferred_ui_languages;

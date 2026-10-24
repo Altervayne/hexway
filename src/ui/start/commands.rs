@@ -9,7 +9,7 @@
 use super::{Start, StartAction, StartOutcome, StartRun};
 use crate::config::TileTarget;
 use crate::render::Glyph;
-use crate::ui::glyphs::glyph_set;
+use crate::ui::glyphs::{glyph_edit, glyph_set};
 use crate::ui::run_chip::RoutineProgress;
 use crate::ui::widget::QuickAction;
 
@@ -60,6 +60,8 @@ pub struct StartCommand {
     pub usable: bool,
     /// A search command's query: running it types this in Start's search.
     pub search: Option<String>,
+    /// The file or folder an opening command opens, as written.
+    pub path: Option<String>,
 }
 
 /// What an item of the side panel runs.
@@ -118,6 +120,8 @@ pub struct CommandContent {
     pub commands: Vec<StartCommand>,
     /// What was opened lately, most recent first: results rank it first.
     pub recent: Vec<TileTarget>,
+    /// The paths the commands open that were last found to be folders.
+    pub folders: Vec<String>,
 }
 
 impl CommandContent {
@@ -126,6 +130,15 @@ impl CommandContent {
         self.commands
             .iter()
             .find(|command| command.target == *target)
+    }
+
+    /// The glyph `command` shows: a folder for one that opens a folder.
+    pub(super) fn glyph(&self, command: &StartCommand) -> &'static Glyph {
+        let folder = command.path.as_ref().is_some_and(|path| self.folders.contains(path));
+        match command.kind {
+            CommandKind::Open if folder => &glyph_edit::FOLDER,
+            kind => kind.glyph(),
+        }
     }
 }
 

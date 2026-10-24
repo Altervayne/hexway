@@ -172,7 +172,7 @@ pub(super) fn find(query: &str, searched: &Searched<'_>) -> Vec<ResultLine> {
             catalog.text(UNREADABLE_STEP).to_owned()
         },
         hint: HINT_RUN,
-        glyph: TileGlyph::Glyph(command.kind.glyph()),
+        glyph: TileGlyph::Glyph(commands.glyph(command)),
         matched: (0, 0),
         run: EntryRun::Command(command.target.clone()),
         icon: None,

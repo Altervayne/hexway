@@ -44,6 +44,10 @@ impl AppState {
                     Runnable::Search(query) => Some(query.clone()),
                     _ => None,
                 },
+                path: match &command.run {
+                    Runnable::Open { target: TileTarget::Path(path), .. } => Some(path.clone()),
+                    _ => None,
+                },
             })
             .collect();
         for routine in records.routines() {
@@ -77,6 +81,7 @@ impl AppState {
                 steps: routine.step_count,
                 usable: routine.usable,
                 search: None,
+                path: None,
             });
         }
         let effective = &self.settings.effective;
@@ -99,6 +104,7 @@ impl AppState {
             side_fixed: effective.is_locked(SettingKey::StartSide),
             commands,
             recent: self.runs.history.recent(),
+            folders: super::start_input::probed_folders(&self.start.probed),
         }
     }
 

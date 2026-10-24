@@ -258,6 +258,22 @@ mod tests {
     }
 
     #[test]
+    fn a_merge_names_its_group_in_edit_mode_and_outside_it_typing_searches() {
+        for editing in [true, false] {
+            let mut harness = Harness::new(&page_of(4), editing);
+            harness.lift_to(centre(0), centre(1));
+            harness.rest(520);
+            assert!(harness.start.arrange.drag.as_ref().is_some_and(|drag| drag.merge.is_some()), "{editing}: armed");
+            harness.release(centre(1));
+            assert!(matches!(harness.edits.last(), Some(LayoutEdit::MakeFolder { .. })), "{editing}");
+            assert_eq!(harness.start.arrange.name.is_some(), editing, "the name field only in edit mode");
+            assert!(harness.start.focus.is_some(), "{editing}: the new group holds the focus");
+            harness.start.on_key(crate::ui::start::StartKeyEvent::Character('a'));
+            assert_eq!(harness.start.query.text().is_empty(), editing, "{editing}: typing searches outside edit mode");
+        }
+    }
+
+    #[test]
     fn a_folder_springs_open_at_seven_hundred_milliseconds() {
         let mut text = page_of(3);
         text.push_str(

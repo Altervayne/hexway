@@ -224,6 +224,7 @@ impl AppState {
         if self.start.visible {
             self.start.handle.invalidate_all();
             self.arm_start_deadline(self.start.start.deadline());
+            self.probe_new_command_paths();
         }
     }
 }

@@ -18,7 +18,7 @@ use super::preview_mode::FlyoutMode;
 use super::rows::{FlyoutRow, ROW, panel_height, row_boxes, scrolling_rows};
 use crate::config::BarStyle;
 use crate::locale::Catalog;
-use crate::render::{LogicalPoint, LogicalRect, LogicalSize};
+use crate::render::{DpiScale, LogicalPoint, LogicalRect, LogicalSize};
 use crate::ui::start::Arming;
 
 /// Room around the panel for its shadow.
@@ -94,8 +94,12 @@ pub struct WindowFlyout {
     /// The slot whose windows a picker shows, when it is not the button it
     /// was opened from (a picker opened from the overflow list).
     pub(super) slot: Option<u64>,
-    /// Each previewed window as its thumbnail shows it, by its id.
+    /// Each previewed window as its thumbnail shows it, by its id, and the
+    /// scale its sizes were read at.
     pub(super) sources: Vec<(u64, PreviewSource)>,
+    pub(super) sources_scale: DpiScale,
+    /// Each card's width by its window's id once the surface showed: held.
+    pub(super) held_widths: Option<Vec<(u64, f32)>>,
     /// The hive a naming popover or a hive card is for, by id, and the
     /// member a pick of its windows is for.
     pub(super) hive: Option<String>,
@@ -134,6 +138,8 @@ impl WindowFlyout {
             mode: FlyoutMode::Held,
             slot: None,
             sources: Vec::new(),
+            sources_scale: DpiScale::from_dots_per_inch(96),
+            held_widths: None,
             hive: None,
             member: None,
             catalog,
@@ -219,7 +225,7 @@ impl WindowFlyout {
 
     pub(super) fn panel_size(&self) -> LogicalSize {
         match self.cards {
-            Some(layout) => cards_panel(self.window_count(), layout, self.grown),
+            Some(layout) => cards_panel(&self.card_widths(), layout, self.grown),
             None => LogicalSize {
                 width: self.list_width(),
                 height: panel_height(&self.panel_boxes()),

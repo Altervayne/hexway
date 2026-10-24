@@ -5,7 +5,8 @@
 //! draws; the bleed stays off the page bar at every row count; an open
 //! folder's panel stays above the page bar, and draws its edge tiles' focus
 //! rings whole on every side at every scale, scrolled or not, and none of a
-//! focused tile out of view.
+//! focused tile out of view; a search cleared by any key paints the page
+//! again as it shows, though it was painted empty under the results.
 
 #[cfg(test)]
 mod tests {
@@ -306,5 +307,77 @@ mod tests {
         // Only the rows in view answer the pointer.
         let answers = |index| harness.start.hits.iter().any(|(_, hit)| *hit == Target::FolderItem(index));
         assert!(!answers(0) && answers(4) && answers(15));
+    }
+
+    /// The page layer of the scene `harness` builds now.
+    fn page_layer(harness: &mut Harness) -> crate::render::LayerSpec {
+        let scene = harness.start.build_scene(&Palette::CORRIDOR);
+        let key = PAGE_KEYS[harness.start.motion.page_slot];
+        *scene.layers.iter().find(|layer| layer.key == key).expect("the page layer")
+    }
+
+    #[test]
+    fn a_search_cleared_by_any_key_paints_the_page_again_and_shows_it() {
+        use crate::render::MotionScale;
+        use crate::ui::start::start_tests::press;
+        use crate::ui::start::{StartKey, StartKeyEvent};
+        let character = |harness: &mut Harness, text: &str| {
+            for typed in text.chars() {
+                harness.start.on_key(StartKeyEvent::Character(typed));
+            }
+        };
+        let backspaces = |harness: &mut Harness| {
+            while !harness.start.query.text().is_empty() {
+                harness.start.on_key(press(StartKey::Backspace, false));
+            }
+        };
+        let clear = |harness: &mut Harness, by_selection: bool| {
+            if !by_selection {
+                return backspaces(harness);
+            }
+            harness.start.on_key(press(StartKey::SelectAll, false));
+            harness.start.on_key(press(StartKey::Delete, false));
+        };
+        for scale in [MotionScale::Full, MotionScale::Off] {
+            for (way, by_selection) in [("backspace", false), ("select all, delete", true)] {
+                let mut harness = Harness::new(LAST_ROW, false);
+                harness.start.motion.scale = scale;
+                assert_eq!(page_layer(&mut harness).opacity, 1.0);
+                character(&mut harness, "ter");
+                assert_eq!(page_layer(&mut harness).opacity, 0.0, "{way}: results over the page");
+                // An icon arriving for a result paints the hidden page, empty.
+                harness.start.icons_arrived();
+                assert!(page_layer(&mut harness).dirty);
+                assert!(nothing_from(&page_pixels(&mut harness), 0), "{way}: the page paints empty under results");
+                clear(&mut harness, by_selection);
+                assert!(harness.start.query.text().is_empty(), "{way}");
+                let back = page_layer(&mut harness);
+                assert_eq!((back.opacity, back.dirty), (1.0, true), "{way} {scale:?}: the page paints again as it shows");
+                let tile = harness.start.item_places()[1].1;
+                let drawn = pixel(&page_pixels(&mut harness), (tile.left + tile.right) / 2.0, (tile.top + tile.bottom) / 2.0);
+                assert!(drawn[3] > 0, "{way}: the tile draws: {drawn:?}");
+                assert!(!page_layer(&mut harness).dirty, "{way}: once");
+            }
+        }
+        // All apps paints the page empty too, and back from it the page
+        // paints again.
+        let mut harness = Harness::new(LAST_ROW, false);
+        page_layer(&mut harness);
+        harness.start.open_all_apps();
+        page_layer(&mut harness);
+        harness.start.icons_arrived();
+        assert!(page_layer(&mut harness).dirty);
+        assert!(nothing_from(&page_pixels(&mut harness), 0), "the page paints empty under All apps");
+        // However All apps goes, not only through its own close.
+        harness.start.arrange.all_apps = None;
+        let back = page_layer(&mut harness);
+        assert_eq!((back.opacity, back.dirty), (1.0, true), "back from All apps, the page paints again");
+
+        // Typed and cleared before a scene was built: the page never hid.
+        let mut harness = Harness::new(LAST_ROW, false);
+        page_layer(&mut harness);
+        character(&mut harness, "t");
+        backspaces(&mut harness);
+        assert_eq!(page_layer(&mut harness).opacity, 1.0);
     }
 }

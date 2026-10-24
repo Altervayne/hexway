@@ -3,7 +3,8 @@
 //! window button it rests on goes to the previews, and its left presses and
 //! releases to the status window's toggle. Start's pointer is routed in
 //! `start_input`; the window list surface's in `flyout_input`; the other
-//! buttons in `bar_other_buttons`.
+//! buttons in `bar_other_buttons`. The pointer's shape over every window is
+//! decided here.
 
 // -- Crate Imports --
 use super::AppState;
@@ -12,7 +13,8 @@ use super::start_lifecycle::StartSource;
 use super::status::StatusKind;
 use super::timers::{DRAG_FLIGHT, DRAG_FLIGHT_TIMER};
 use crate::app::windows::clicks::ClickButton;
-use crate::platform::{MouseButton, MouseEvent, WindowHandle};
+use crate::platform::{MouseButton, MouseEvent, PhysicalPoint, PointerShape, WindowHandle};
+use crate::render::{DpiScale, LogicalPoint};
 use crate::ui::{PointerEvent, StatusPointer, WidgetAction};
 
 // #################
@@ -167,5 +169,29 @@ impl AppState {
             }
             action => self.dispatch_action(action),
         }
+    }
+}
+
+// #################
+// # Pointer shape #
+// #################
+
+impl AppState {
+    /// The pointer's shape at `position` over `window`: the text cursor over
+    /// a field that takes typing in Start, the hive naming popover, Settings
+    /// and the editor window; the arrow everywhere else, the bars included.
+    pub(super) fn pointer_shape_at(&self, window: WindowHandle, position: PhysicalPoint) -> PointerShape {
+        let takes_text = if window == self.start.handle {
+            self.start.visible && self.start.start.takes_text_at(self.start.surface.to_bar_local(position))
+        } else if window == self.flyout.handle {
+            let scale = DpiScale::from_dots_per_inch(window.dpi());
+            let point = LogicalPoint { x: scale.physical_to_logical(position.x), y: scale.physical_to_logical(position.y) };
+            self.flyout.visible && self.flyout.flyout.as_ref().is_some_and(|flyout| flyout.takes_text_at(point))
+        } else if let Some(instance) = self.settings_app.pane_of(window).and_then(|pane| self.settings_app.pane(pane)) {
+            instance.view.takes_text_at(instance.surface.to_bar_local(position))
+        } else {
+            false
+        };
+        if takes_text { PointerShape::Text } else { PointerShape::Arrow }
     }
 }

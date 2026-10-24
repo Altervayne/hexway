@@ -8,7 +8,7 @@
 
 // -- Crate Imports --
 use super::cards::{
-    CardLayout, card_box, cards_panel, close_of, new_window_box, thumbnail_fit, title_row_of,
+    CardLayout, card_box, card_thumbnail, cards_panel, close_of, new_window_box, title_row_of,
     well_of,
 };
 use super::flyout::{MARGIN, WindowFlyout};
@@ -31,8 +31,8 @@ const LARGE_ICON: f32 = 48.0;
 impl WindowFlyout {
     /// Each row's box when the windows show as cards, in window DIPs.
     pub(super) fn card_boxes(&self, layout: CardLayout) -> Vec<(usize, LogicalRect)> {
-        let count = self.window_count();
-        let panel = cards_panel(count, layout, self.grown);
+        let widths = self.card_widths();
+        let panel = cards_panel(&widths, layout, self.grown);
         let mut card = 0;
         self.rows
             .iter()
@@ -41,9 +41,9 @@ impl WindowFlyout {
                 let rect = match row {
                     FlyoutRow::Window { .. } => {
                         card += 1;
-                        card_box(card - 1, layout, self.grown)
+                        card_box(&widths, card - 1, layout, self.grown)
                     }
-                    _ => new_window_box(count, layout, panel.width, self.grown),
+                    _ => new_window_box(&widths, layout, panel.width, self.grown),
                 };
                 (index, shifted(rect, MARGIN))
             })
@@ -102,7 +102,7 @@ impl WindowFlyout {
         let scale = context.dpi_scale();
         match self.source_of(*id) {
             Some(source) => {
-                let hole = thumbnail_fit(well, source, scale);
+                let hole = card_thumbnail(well, source, scale);
                 for band in bands_outside(well, &[hole]) {
                     context.fill_rect(band, palette.surface_base)?;
                 }

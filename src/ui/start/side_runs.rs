@@ -48,7 +48,7 @@ impl Start {
                 let command = self.runs.commands.find(command)?;
                 SideFace {
                     label: command.name.clone(),
-                    glyph: command.kind.glyph(),
+                    glyph: self.runs.commands.glyph(command),
                     line: (command.kind != super::CommandKind::Routine).then(|| command.line.clone()),
                     off: false,
                 }

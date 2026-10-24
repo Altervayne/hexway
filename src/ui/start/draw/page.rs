@@ -28,7 +28,7 @@ impl Start {
         context: &mut RenderContext<'_>,
         palette: &Palette,
     ) -> Result<(), RenderError> {
-        if self.in_results() || self.arrange.all_apps.is_some() {
+        if !self.page_content_shows() {
             return Ok(());
         }
         let geometry = self.geometry();

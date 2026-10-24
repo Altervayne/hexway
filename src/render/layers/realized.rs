@@ -41,14 +41,24 @@ impl Placement {
     pub(super) fn of(spec: &LayerSpec, scale: DpiScale) -> Placement {
         let pixels = |logical: f32| scale.logical_to_physical(logical) as f32;
         let bounds = spec.bounds;
+        let (width, height) = (pixels(bounds.right) - pixels(bounds.left), pixels(bounds.bottom) - pixels(bounds.top));
+        let radius = spec.corner_radius * scale.logical_to_physical(100.0) as f32 / 100.0;
         Placement {
             x: pixels(bounds.left),
             y: pixels(bounds.top),
-            width: pixels(bounds.right) - pixels(bounds.left),
-            height: pixels(bounds.bottom) - pixels(bounds.top),
-            radius: spec.corner_radius * scale.logical_to_physical(100.0) as f32 / 100.0,
+            width,
+            height,
+            radius: clip_radius(radius, width, height),
         }
     }
+}
+
+/// A corner radius the clip rounds every corner by: two corners on a side
+/// whose radii meet or overlap leave the compositor's clip square at some
+/// corners, so a pill's half-height radius stops a pixel short of meeting.
+fn clip_radius(radius: f32, width: f32, height: f32) -> f32 {
+    let room = (width.min(height) - 1.0) / 2.0;
+    radius.min(room).max(0.0)
 }
 
 /// One realized layer.
@@ -203,5 +213,33 @@ impl RealizedLayer {
             Color::TRANSPARENT,
             paint,
         )
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::Placement;
+    use crate::render::color::Color;
+    use crate::render::geometry::{DpiScale, LogicalRect};
+    use crate::render::layers::spec::{LayerKey, LayerSpec};
+
+    #[test]
+    fn a_pill_s_half_height_radius_never_lets_two_corners_meet() {
+        for dots in [96, 120, 144, 168, 192, 216, 240] {
+            let scale = DpiScale::from_dots_per_inch(dots);
+            for top in [0.0, 100.4, 117.3, 152.5] {
+                let pill = LogicalRect { left: 20.3, top, right: 108.3, bottom: top + 28.0 };
+                let placement = Placement::of(&LayerSpec::solid(LayerKey(3), Color::TRANSPARENT, pill, 14.0), scale);
+                assert!(2.0 * placement.radius < placement.height, "{dots} {top}: {placement:?}");
+                assert!(placement.radius >= placement.height / 2.0 - 1.0, "{dots} {top}: still a pill");
+            }
+            let tile = LogicalRect { left: 16.0, top: 104.0, right: 104.0, bottom: 192.0 };
+            let placement = Placement::of(&LayerSpec::solid(LayerKey(3), Color::TRANSPARENT, tile, 8.0), scale);
+            assert_eq!(placement.radius, 8.0 * dots as f32 / 96.0, "{dots}: a tile keeps its own radius");
+        }
     }
 }
