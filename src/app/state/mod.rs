@@ -65,6 +65,7 @@ mod imagery;
 mod imagery_work;
 mod language;
 mod launch_serve;
+mod launch_watch;
 mod launches;
 #[cfg(test)]
 mod line_guard;
@@ -141,6 +142,7 @@ mod window_clicks;
 mod window_facts;
 mod window_launch;
 mod window_order;
+mod window_pins;
 mod window_start_pin;
 mod window_tracking;
 mod win_key;
@@ -156,9 +158,7 @@ use crate::platform::{HotkeyRegistration, ShellChangeRegistration, WinKeyHook, W
 use crate::render::{MotionScale, RenderDevice};
 use {apps_list::InstalledApps, bar_instance::BarInstance, drag_window::DragWindow, flyout::FlyoutInstance};
 use {hive_state::HiveState, imagery::IconState, live_settings::LiveSettings, runs::Runs};
-use settings_window::SettingsApp;
-use start_instance::StartInstance;
-use window_tracking::WindowTracking;
+use {settings_window::SettingsApp, start_instance::StartInstance, window_tracking::WindowTracking};
 
 // Re-exported for `main` to load the settings into.
 pub(super) use {apps_list::AppsWorker, arranger::Arranger, imagery_work::ImageryWorker, launch_serve::Launcher};

@@ -1,12 +1,15 @@
 //! The hidden icons' face: a face of the status window, opened by the
 //! chevron, centred on it, showing the icons folded off the bar first, then
-//! the hidden ones, four to a row, with a foot that opens the tray's
-//! settings. Opened from the keyboard it shows the icons on the bar too, in
-//! sections, a filter that finds an icon by its tooltip, and the focus on the
-//! first icon: arrows move, Enter or Space selects, Shift+F10 or the menu key
-//! opens the app's menu at the icon. A click or a key on an icon closes the
-//! face and hands the icon up, so its app's window or menu takes the
-//! foreground.
+//! the hidden ones, four to a row, as many rows as there are up to the room
+//! its screen has, with a foot that opens the tray's settings. Opened from the
+//! keyboard it shows the icons on the bar too, in sections, a filter that
+//! finds an icon by its tooltip, and the focus on the first icon: arrows
+//! move, Enter or Space selects, Shift+F10 or the menu key opens the app's
+//! menu at the icon. The face never shrinks while it is open, so a filter
+//! that finds fewer icons leaves it where it is under the pointer. A click,
+//! Enter or Space on an icon closes the face and hands the icon up, so its
+//! app's window takes the foreground; a right-click or the menu key hands up
+//! the app's menu and the face stays under it.
 
 // Submodules.
 #[cfg(test)]
@@ -24,7 +27,7 @@ use crate::config::BarStyle;
 use crate::locale::{Catalog, folded_needle, folded_text};
 use crate::render::{DpiScale, LogicalPoint, LogicalRect, LogicalSize, TextStyle};
 use crate::ui::bar::{TrayCellShown, tray_picture_key};
-use layout::{Line, cell, foot_link, lines, panel_size, placed, view_height};
+use layout::{Line, cell, foot_link, lines, panel_size, placed, rows_that_fit, view_height};
 
 /// What the pointer or the keys can land on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -45,6 +48,10 @@ pub struct TrayPanel {
     query: String,
     focus: usize,
     first_line: usize,
+    /// The most rows of cells the screen has room for; the rest scroll.
+    most_rows: usize,
+    /// The tallest the content has been since the face opened.
+    held: f32,
     hovered: Option<Target>,
     pressed: Option<(Target, bool)>,
     ink: u32,
@@ -74,6 +81,8 @@ impl TrayPanel {
             query: String::new(),
             focus: 0,
             first_line: 0,
+            most_rows: usize::MAX,
+            held: 0.0,
             hovered: None,
             pressed: None,
             ink,
@@ -151,14 +160,32 @@ impl TrayPanel {
         self.frame = frame;
     }
 
-    /// The face is short: at most four rows of cells show whatever the screen.
-    pub fn fit_height(&mut self, _most: f32) {}
+    /// Show every row a panel no taller than `most` holds, and hold the
+    /// tallest content shown since the face opened, within that room.
+    pub fn fit_height(&mut self, most: f32) {
+        let most = most - self.frame.margins_across();
+        let lines = self.lines();
+        self.most_rows = rows_that_fit(&lines, most);
+        let rows = lines.iter().filter(|line| matches!(line, Line::Cells { .. })).count();
+        if rows <= self.most_rows {
+            self.first_line = 0;
+        }
+        let view = view_height(&lines, self.first_line, self.most_rows);
+        let room = most - layout::PADDING - layout::FOOT;
+        self.held = self.held.max(view).min(room.max(view));
+    }
 
     pub fn fit_text(&mut self, _measure: &dyn Fn(&str, TextStyle) -> f32) {}
 
     /// The window's size.
     pub fn size(&self) -> LogicalSize {
-        self.frame.window_size(panel_size(&self.lines(), self.first_line))
+        self.frame.window_size(panel_size(self.content_height()))
+    }
+
+    /// The content's height: the lines in view, or the tallest shown since
+    /// the face opened.
+    fn content_height(&self) -> f32 {
+        view_height(&self.lines(), self.first_line, self.most_rows).max(self.held)
     }
 
     /// The pictures the face draws at `scale`, as `(serial, pixels, key)`.
@@ -201,7 +228,7 @@ impl TrayPanel {
 
     /// Where the panel starts in its window.
     fn origin(&self) -> LogicalPoint {
-        let panel = self.frame.panel_rect(panel_size(&self.lines(), self.first_line));
+        let panel = self.frame.panel_rect(panel_size(self.content_height()));
         LogicalPoint { x: panel.left, y: panel.top }
     }
 
@@ -210,7 +237,7 @@ impl TrayPanel {
         let origin = self.origin();
         let entries = self.entries();
         let mut cells = Vec::new();
-        for (line, top) in placed(&self.lines(), self.first_line) {
+        for (line, top) in placed(&self.lines(), self.first_line, self.most_rows) {
             let Line::Cells { hidden, first, count } = line else {
                 continue;
             };
@@ -226,7 +253,7 @@ impl TrayPanel {
     }
 
     fn foot(&self) -> LogicalRect {
-        shifted(foot_link(view_height(&self.lines(), self.first_line)), self.origin())
+        shifted(foot_link(self.content_height()), self.origin())
     }
 
     fn target_at(&self, position: LogicalPoint) -> Option<Target> {

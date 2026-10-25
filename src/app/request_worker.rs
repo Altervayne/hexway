@@ -1,7 +1,8 @@
 //! The shape every request worker shares: a named thread that enters its COM
 //! apartment, parks on its request channel at zero CPU, serves what arrives in
-//! order (or the newest first, signalling each, for a view that wants what it
-//! shows now soonest), queues each outcome for the UI thread and signals it. The signal is a
+//! order (signalling once per run, or after each answer a button waits on) or
+//! the newest first (signalling each, for a view that wants what it shows now
+//! soonest), queues each outcome for the UI thread and signals it. The signal is a
 //! pending event the re-entrancy guard can delay but never drop, and the queue
 //! is drained on every signal, so no result is stranded behind a lost wakeup.
 //! A worker stops on an explicit stop request, never on its channel closing,
@@ -54,6 +55,9 @@ enum WorkerCommand<Request> {
 pub enum ServeOrder {
     /// The oldest, with one signal after each run of requests.
     InOrder,
+    /// The oldest, with a signal after each one, so an answer never waits for
+    /// the rest of its run.
+    InOrderPromptly,
     /// The newest, with a signal after each one, so one slow request never
     /// holds back the rest.
     NewestFirst,
@@ -177,7 +181,7 @@ fn serve_until_stopped<Request>(
                 batch.push_back(next);
             }
             let next = match order {
-                ServeOrder::InOrder => batch.pop_front(),
+                ServeOrder::InOrder | ServeOrder::InOrderPromptly => batch.pop_front(),
                 ServeOrder::NewestFirst => batch.pop_back(),
             };
             let Some(command) = next else {
@@ -191,7 +195,7 @@ fn serve_until_stopped<Request>(
                     serve(request);
                     match order {
                         ServeOrder::InOrder => served = true,
-                        ServeOrder::NewestFirst => notify(),
+                        ServeOrder::InOrderPromptly | ServeOrder::NewestFirst => notify(),
                     }
                 }
                 WorkerCommand::Stop => return,
@@ -279,6 +283,38 @@ mod tests {
         drop(worker);
         assert_eq!(take_outcomes(&outcomes), [1, 4, 3, 2]);
         assert!(signals.try_recv().is_err(), "one signal per request");
+    }
+
+    #[test]
+    fn an_in_order_prompt_worker_signals_an_answer_before_the_next_request_ends() {
+        let outcomes = outcome_queue();
+        let (signal, signals) = channel::<()>();
+        let (release, released) = channel::<()>();
+        let worker = RequestWorker::spawn(
+            "test-prompt",
+            ServeOrder::InOrderPromptly,
+            Arc::clone(&outcomes),
+            move || {
+                let _ = signal.send(());
+            },
+            move |request: u32, _: &AtomicBool| {
+                // Request 2 holds the worker until request 1's signal was seen.
+                if request == 2 {
+                    let _ = released.recv();
+                }
+                request
+            },
+        )
+        .expect("the worker starts");
+        assert!(worker.request(1));
+        assert!(worker.request(2));
+        let wait = Duration::from_secs(5);
+        signals.recv_timeout(wait).expect("request 1 is signalled on its own");
+        assert_eq!(take_outcomes(&outcomes), [1]);
+        release.send(()).expect("request 2 waits for its release");
+        signals.recv_timeout(wait).expect("request 2 is signalled");
+        drop(worker);
+        assert_eq!(take_outcomes(&outcomes), [2]);
     }
 
     #[test]

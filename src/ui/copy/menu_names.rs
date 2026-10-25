@@ -23,3 +23,9 @@ pub const CLOSE_ALL_QUESTION: PluralKey<1> =
 /// of its windows do.
 pub const ADMINISTRATOR_ONLY_WINDOW: TextKey = TextKey::new("window_menu.administrator_only");
 pub const ADMINISTRATOR_SOME: PluralKey<0> = PluralKey::new("window_menu.administrator_some", []);
+/// Why the pin row cannot act: nothing names the window's program, or its
+/// app starts with options; and, on the run chip, a pin of it made since the
+/// menu opened.
+pub const PIN_NO_PROGRAM: TextKey = TextKey::new("window_menu.pin_no_program");
+pub const PIN_WITH_OPTIONS: TextKey = TextKey::new("window_menu.pin_with_options");
+pub const PIN_ALREADY: TextKey = TextKey::new("window_menu.pin_already");

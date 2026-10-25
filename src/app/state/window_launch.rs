@@ -1,9 +1,10 @@
-//! Launching from a window button, and pinning to the bar. "New window"
+//! Launching from a window button, and committing the bar's edits. "New window"
 //! relaunches what is running: the window's installed app by its AppsFolder
 //! name, else the running program's own image path with no arguments; both
 //! are exempt from trust, since nothing stored steers them. A pinned app with
-//! no window launches its pin: an `app:` pin like a Start app tile, a `path:`
-//! pin through the trust ask on its first launch (shown in Start). The
+//! no window launches its pin (`slot_launch` decides): an `app:` pin like a
+//! Start app tile, a program through the trust ask (shown in Start), which a
+//! pin made from Hexway's own menu answered as it was made. The
 //! single-instance apps among them may bring their running window forward, so
 //! each of the app's processes is allowed the foreground first.
 
@@ -14,14 +15,14 @@ use std::time::Instant;
 use super::AppState;
 use super::start_lifecycle::StartSource;
 use super::timers::STARTING_TIMER;
-use super::window_view::STARTING_WAIT;
 use crate::app::windows::app_lookup::relaunch_of;
 use crate::app::windows::grouping::ListSlot;
-use crate::app::windows::identity::program_path;
-use crate::config::{Step, StoreOperation, TileTarget, pin_to_bar, unpin_from_bar};
+use crate::app::windows::launch_pending::PENDING_WAIT;
+use crate::app::windows::slot_launch::{SlotLaunch, slot_launch};
+use crate::config::{Step, StoreOperation, TileTarget};
 use crate::locale::TextKey;
 use crate::platform::{LaunchWindow, allow_foreground};
-use crate::ui::copy::{NEW_WINDOW, PIN_TO_BAR, Phrase, UNPIN_FROM_BAR};
+use crate::ui::copy::{NEW_WINDOW, Phrase};
 use crate::ui::{StartAnchor, StartRun};
 
 /// What the ask calls a pin with no label of its own.
@@ -42,83 +43,63 @@ impl AppState {
         slot.pin.is_some() || self.relaunch_target(slot).is_some()
     }
 
-    /// Launch from a slot: a new window of its app, or its pin.
+    /// Launch from a slot: a new window of its app, or its pin. A running app
+    /// its window cannot relaunch (a helper process's) opens through its pin.
     pub(super) fn launch_from_slot(&mut self, slot: &ListSlot, elevated: bool) {
-        if !slot.windows.is_empty() {
-            let Some((target, packaged)) = self.relaunch_target(slot) else {
-                return;
-            };
-            for bits in &slot.windows {
-                if let Some(entry) = self.windows.model.entry(*bits) {
-                    allow_foreground(entry.window().process_id());
-                }
-            }
-            // A packaged app is never elevated this way; it opens as itself.
-            let label = self.catalog().text(NEW_WINDOW);
-            self.launch_target(&target, elevated && !packaged, label);
-            return;
-        }
         let pins = self.settings.session.store().pins().to_vec();
-        let Some(pin) = slot.pin.and_then(|index| pins.get(index)) else {
-            return;
-        };
-        let installed = match &pin.target {
-            TileTarget::App(name) => self.apps.app_name(name).is_some() || !self.apps_known(),
-            _ => false,
-        };
-        let running = match (&pin.target, &pin.target_path) {
-            (TileTarget::App(_), _) if installed => pin.target.clone(),
-            (TileTarget::App(_), Some(path)) => TileTarget::Path(path.clone()),
-            (TileTarget::App(name), None) => TileTarget::App(name.clone()),
-            (target, _) => target.clone(),
-        };
-        let label = pin
-            .label
-            .clone()
-            .unwrap_or_else(|| self.catalog().text(PINNED_APP).to_owned());
-        if let TileTarget::Path(_) = running {
-            let run = if elevated {
-                StartRun::OpenElevated {
-                    target: running,
-                    label,
-                    record: Some(pin.record_name()),
+        let pin = slot.pin.and_then(|index| pins.get(index));
+        let installed = |name: &str| self.apps.app_name(name).is_some() || !self.apps_known();
+        let plan = slot_launch(!slot.windows.is_empty(), self.relaunch_target(slot), pin, &installed);
+        let label = || pin.and_then(|pin| pin.label.clone()).unwrap_or_else(|| self.catalog().text(PINNED_APP).to_owned());
+        match plan {
+            SlotLaunch::Relaunch { target, packaged } => {
+                for bits in &slot.windows {
+                    if let Some(entry) = self.windows.model.entry(*bits) {
+                        allow_foreground(entry.window().process_id());
+                    }
                 }
-            } else {
-                StartRun::Open {
-                    target: running,
-                    label,
-                    record: Some(pin.record_name()),
-                }
-            };
-            // Starting shows once the run is under way, after its ask.
-            self.run_pin_through_trust(run);
-            return;
+                // A packaged app is never elevated this way; it opens as itself.
+                let label = self.catalog().text(NEW_WINDOW);
+                self.launch_target(&target, elevated && !packaged, label, None);
+            }
+            SlotLaunch::PinThroughTrust(target) => {
+                let (label, record) = (label(), pin.map(|pin| pin.record_name()));
+                let run = if elevated {
+                    StartRun::OpenElevated { target, label, record }
+                } else {
+                    StartRun::Open { target, label, record }
+                };
+                // Starting shows once the run is under way, after any ask.
+                self.run_pin_through_trust(run);
+            }
+            SlotLaunch::Pin(target) => {
+                let label = label();
+                let serial = self.note_starting(slot.key);
+                self.launch_target(&target, elevated, &label, Some((slot.key, serial)));
+            }
+            SlotLaunch::Nothing => {}
         }
-        self.note_starting(slot.key);
-        self.launch_target(&running, elevated, &label);
     }
 
     /// A launch from a slot is under way: the slot shows it as starting until
-    /// a window of its app appears or the wait runs out.
-    pub(super) fn note_starting(&mut self, key: u64) {
-        self.windows
-            .starting
-            .retain(|(starting, _)| *starting != key);
-        self.windows.starting.push((key, Instant::now()));
+    /// a window of its app appears, a grace after its process ends, or the
+    /// wait runs out. Returns the launch's serial.
+    pub(super) fn note_starting(&mut self, key: u64) -> u64 {
+        let serial = self.windows.starting.note(key, Instant::now());
         let _ = self
             .host
             .handle()
-            .start_interval_timer(STARTING_TIMER, STARTING_WAIT);
+            .start_interval_timer(STARTING_TIMER, PENDING_WAIT);
         self.refresh_window_lists();
+        serial
     }
 
     /// A launch shown as starting ran out its wait: show what is left.
     pub(super) fn on_starting_timer(&mut self) {
         self.host.handle().stop_timer(STARTING_TIMER);
         self.refresh_window_lists();
-        let oldest = self.windows.starting.iter().map(|(_, at)| *at).min();
-        if let Some(oldest) = oldest {
-            let wait = STARTING_WAIT.saturating_sub(oldest.elapsed());
+        if let Some(next) = self.windows.starting.next_end() {
+            let wait = next.saturating_duration_since(Instant::now());
             let _ = self
                 .host
                 .handle()
@@ -126,15 +107,31 @@ impl AppState {
         }
     }
 
-    /// Hand a target to the launcher.
-    fn launch_target(&mut self, target: &TileTarget, elevated: bool, label: &str) {
+    /// A slot's launch failed: the slot stops waiting.
+    pub(super) fn on_slot_launch_failed(&mut self, launch: (u64, u64)) {
+        if self.windows.starting.failed(launch) {
+            self.refresh_window_lists();
+        }
+    }
+
+    /// The process a slot's launch started ended: the slot waits a grace
+    /// more, for a window the process handed the launch to.
+    pub(super) fn on_slot_process_ended(&mut self, launch: (u64, u64)) {
+        if self.windows.starting.process_ended(launch, Instant::now()) {
+            self.on_starting_timer();
+        }
+    }
+
+    /// Hand a target to the launcher; `pending` names the slot and the launch
+    /// serial that wait for it.
+    fn launch_target(&mut self, target: &TileTarget, elevated: bool, label: &str, pending: Option<(u64, u64)>) {
         let Some(mut request) = self.request_for(target) else {
             return;
         };
         if elevated {
             request.window = LaunchWindow::Elevated;
         }
-        self.request_launch(label, request);
+        self.request_slot_launch(label, request, pending);
     }
 
     /// A path pin runs through the trust ask, shown in Start opened from the
@@ -164,44 +161,11 @@ impl AppState {
         self.run_or_ask(run);
     }
 
-    /// Pin the slot's app to the bar.
-    pub(super) fn pin_slot(&mut self, slot: &ListSlot) {
-        let Some((target, _)) = self.relaunch_target(slot) else {
-            return;
-        };
-        let target_path = slot
-            .windows
-            .first()
-            .and_then(|bits| self.windows.model.entry(*bits))
-            .map(|entry| program_path(entry).to_owned())
-            .filter(|path| !path.is_empty() && matches!(target, TileTarget::App(_)));
-        let held = self.held_ids();
-        let operations = pin_to_bar(
-            self.settings.session.store(),
-            &target,
-            target_path.as_deref(),
-            &mut self.record_ids,
-            &held,
-        );
-        if let Some(operations) = operations {
-            self.commit_bar_edit(PIN_TO_BAR, &operations);
-        }
-    }
-
-    /// Unpin the slot's pin from the bar.
-    pub(super) fn unpin_slot(&mut self, slot: &ListSlot) {
-        let pins = self.settings.session.store().pins().to_vec();
-        let Some(pin) = slot.pin.and_then(|index| pins.get(index)) else {
-            return;
-        };
-        let operations = unpin_from_bar(self.settings.session.store(), &pin.id);
-        self.commit_bar_edit(UNPIN_FROM_BAR, &operations);
-    }
-
     /// Commit a bar edit as one step of the bar's own history, and show it.
-    pub(super) fn commit_bar_edit(&mut self, label: TextKey, operations: &[StoreOperation]) {
+    /// Returns whether it was made.
+    pub(super) fn commit_bar_edit(&mut self, label: TextKey, operations: &[StoreOperation]) -> bool {
         if !self.leaves_start_alone(operations) {
-            return;
+            return false;
         }
         match self.settings.session.commit_operations(operations, None) {
             Ok(mut committed) => {
@@ -214,8 +178,12 @@ impl AppState {
                 }
                 self.hand_to_writer(committed);
                 self.refresh_window_lists();
+                true
             }
-            Err(refused) => eprintln!("hexway: the bar was not changed: {refused}"),
+            Err(refused) => {
+                eprintln!("hexway: the bar was not changed: {refused}");
+                false
+            }
         }
     }
 

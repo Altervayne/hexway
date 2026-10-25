@@ -118,8 +118,12 @@ impl AppState {
     }
 
     /// The status window lost activation to something else: it closes and
-    /// the focus stays where that click put it.
+    /// the focus stays where that click put it, unless the hidden icons' face
+    /// is held open for the menu of the app it handed a gesture to.
     pub(in crate::app::state) fn on_status_deactivated(&mut self) {
+        if self.face_held_for_menu() {
+            return;
+        }
         if self.status_flyout.visible && !self.status_flyout.handle.is_foreground() {
             self.close_status_flyout(false);
         }

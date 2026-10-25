@@ -81,7 +81,6 @@ impl AppState {
             return;
         }
         self.flyout.window.show();
-        self.hold_groups();
         if rises {
             let _ = self
                 .host

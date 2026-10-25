@@ -51,7 +51,7 @@ impl Bar {
             return false;
         }
         self.drag = ButtonDrag::default();
-        self.follow_group_hold(std::time::Instant::now());
+        self.follow_list_hold();
         true
     }
 }

@@ -2,7 +2,8 @@
 //! at a 44 pitch, four across inside 8 of padding, rows of 44, and a foot of
 //! 36 with a rule 4 above its link. Opened from the keyboard, the face has a
 //! filter line, then two sections, each with a 24 DIP header over its grid.
-//! At most four rows of cells show at once; the rest scroll.
+//! The face grows a row at a time until every icon shows; only past the room
+//! its screen has do the rows scroll.
 
 // -- Crate Imports --
 use crate::render::{LogicalRect, LogicalSize};
@@ -17,8 +18,6 @@ pub(super) const ACROSS: usize = 4;
 /// A section's header, the filter line, and the foot.
 pub(super) const HEADER: f32 = 24.0;
 pub(super) const FOOT: f32 = 36.0;
-/// The most rows of cells in view at once.
-pub(super) const MOST_ROWS: usize = 4;
 
 /// A rect from its left, top and size.
 pub(super) fn rect(left: f32, top: f32, width: f32, height: f32) -> LogicalRect {
@@ -78,13 +77,13 @@ pub(super) fn lines(on_bar: usize, hidden: usize, keyboard: bool) -> Vec<Line> {
 }
 
 /// The content's height when the lines from `first` show, at most
-/// `MOST_ROWS` rows of cells among them.
-pub(super) fn view_height(lines: &[Line], first: usize) -> f32 {
+/// `most_rows` rows of cells among them.
+pub(super) fn view_height(lines: &[Line], first: usize, most_rows: usize) -> f32 {
     let mut rows = 0;
     let mut height = 0.0;
     for line in lines.iter().skip(first) {
         if matches!(line, Line::Cells { .. }) {
-            if rows == MOST_ROWS {
+            if rows == most_rows {
                 break;
             }
             rows += 1;
@@ -94,14 +93,25 @@ pub(super) fn view_height(lines: &[Line], first: usize) -> f32 {
     height
 }
 
-/// The panel's size for `lines` from `first`.
-pub(super) fn panel_size(lines: &[Line], first: usize) -> LogicalSize {
-    LogicalSize { width: WIDTH, height: PADDING + view_height(lines, first) + FOOT }
+/// The most rows of cells that show at once in a panel no taller than
+/// `most`: every row when they fit, never fewer than one.
+pub(super) fn rows_that_fit(lines: &[Line], most: f32) -> usize {
+    let rows = lines.iter().filter(|line| matches!(line, Line::Cells { .. })).count();
+    let room = most - PADDING - FOOT;
+    (1..=rows)
+        .rev()
+        .find(|rows| view_height(lines, 0, *rows) <= room)
+        .unwrap_or(1)
+}
+
+/// The panel's size around content `content` tall.
+pub(super) fn panel_size(content: f32) -> LogicalSize {
+    LogicalSize { width: WIDTH, height: PADDING + content + FOOT }
 }
 
 /// Each line in view with its top, from the panel's own start.
-pub(super) fn placed(lines: &[Line], first: usize) -> Vec<(Line, f32)> {
-    let bottom = PADDING + view_height(lines, first);
+pub(super) fn placed(lines: &[Line], first: usize, most_rows: usize) -> Vec<(Line, f32)> {
+    let bottom = PADDING + view_height(lines, first, most_rows);
     let mut top = PADDING;
     let mut placed = Vec::new();
     for line in lines.iter().skip(first) {
@@ -130,17 +140,40 @@ pub(super) fn foot_link(content: f32) -> LogicalRect {
 
 #[cfg(test)]
 mod tests {
-    use super::{Line, WIDTH, cell, lines, panel_size, placed};
+    use super::{Line, WIDTH, cell, lines, panel_size, placed, rows_that_fit, view_height};
+
+    /// The panel's height for `count` hidden icons in a panel no taller than
+    /// `most`, from the first line.
+    fn height_for(count: usize, most: f32) -> f32 {
+        let lines = lines(0, count, false);
+        panel_size(view_height(&lines, 0, rows_that_fit(&lines, most))).height
+    }
 
     #[test]
-    fn the_face_is_a_hundred_and_eighty_eight_wide_and_four_rows_make_two_hundred_and_twenty() {
+    fn the_face_is_a_hundred_and_eighty_eight_wide_and_grows_a_row_for_every_four_icons() {
         assert_eq!(WIDTH, 8.0 + 4.0 * 44.0 - 4.0 + 8.0);
-        let sixteen = lines(0, 16, false);
-        assert_eq!(panel_size(&sixteen, 0).height, 220.0);
-        assert_eq!(panel_size(&lines(0, 3, false), 0).height, 8.0 + 44.0 + 36.0);
+        let tall = 1000.0;
+        assert_eq!(height_for(3, tall), 8.0 + 44.0 + 36.0);
+        assert_eq!(height_for(16, tall), 220.0);
+        assert_eq!(height_for(20, tall), 264.0, "a fifth row, no scrolling");
+        assert_eq!(height_for(33, tall), 8.0 + 9.0 * 44.0 + 36.0);
+        let sections = lines(5, 9, true);
+        let fitting = rows_that_fit(&sections, tall);
+        assert_eq!(fitting, 5, "every row of both sections");
+        assert_eq!(view_height(&sections, 0, fitting), 24.0 * 3.0 + 5.0 * 44.0);
+    }
+
+    #[test]
+    fn the_face_stops_at_its_screen_and_only_then_scrolls() {
+        // Room for three rows of cells: 8 + 3 x 44 + 36 = 176.
+        assert_eq!(height_for(20, 176.0), 176.0);
+        assert_eq!(height_for(20, 175.0), 132.0, "a row that does not fit whole stays out");
+        assert_eq!(height_for(20, 10.0), 8.0 + 44.0 + 36.0, "one row at the least");
         let twenty = lines(0, 20, false);
-        assert_eq!(panel_size(&twenty, 0).height, 220.0, "past four rows the grid scrolls");
-        assert_eq!(placed(&twenty, 1).first().map(|(line, _)| *line), Some(Line::Cells { hidden: true, first: 4, count: 4 }));
+        let rows = rows_that_fit(&twenty, 176.0);
+        assert_eq!(placed(&twenty, 1, rows).first().map(|(line, _)| *line), Some(Line::Cells { hidden: true, first: 4, count: 4 }));
+        assert_eq!(placed(&twenty, 0, rows).len(), 3);
+        assert_eq!(placed(&twenty, 0, rows_that_fit(&twenty, 1000.0)).len(), 5, "all of them with the room");
     }
 
     #[test]

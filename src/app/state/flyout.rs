@@ -50,6 +50,8 @@ pub(super) struct FlyoutInstance {
     pub(super) preview: PreviewState,
     /// Where the bar's menu opens, in the bar's DIPs, while it is open.
     pub(super) anchor: Option<LogicalRect>,
+    /// The button it was last placed beside, in the bar's DIPs.
+    pub(super) placed_on: Option<LogicalRect>,
     pub(super) window: Window,
 }
 
@@ -93,6 +95,7 @@ impl FlyoutInstance {
             visible: false,
             preview: PreviewState::default(),
             anchor: None,
+            placed_on: None,
             window,
         })
     }

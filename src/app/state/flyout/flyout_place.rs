@@ -8,7 +8,7 @@
 use super::super::AppState;
 use super::super::chip_place::{chip_menu_placement, chip_placement, clear_of_chip};
 use crate::platform::PhysicalSize;
-use crate::render::{Color, DpiScale};
+use crate::render::{Color, DpiScale, LogicalRect};
 
 impl AppState {
     /// Place the surface beside its button and draw it; hide it when the bar
@@ -32,6 +32,7 @@ impl AppState {
         let scale = DpiScale::from_dots_per_inch(dpi);
         let anchor = self.flyout.anchor.or_else(|| bar.bar.window_button_rect(hit));
         let button = anchor.unwrap_or_default();
+        self.flyout.placed_on = anchor;
         // Captured first: a card showing a minimized window grows the panel.
         self.capture_flyout_windows(dpi);
         let Some(flyout) = &self.flyout.flyout else {
@@ -81,6 +82,31 @@ impl AppState {
         self.sync_run_chip_hold();
     }
 
+    /// After a frame of bar `index`, whose window list lands at once: a
+    /// surface opened from one of its buttons follows the button to where it
+    /// is now, or closes once the button is gone (closed, or folded into
+    /// "+N"); a card on one of its elements goes when the element moved.
+    pub(in crate::app::state) fn follow_list_anchors(&mut self, index: usize) {
+        let Some(bar) = self.bars.get(index) else {
+            return;
+        };
+        let handle = bar.handle;
+        let scale = DpiScale::from_dots_per_inch(bar.dpi);
+        let opened = self.flyout.opened_for.filter(|(on, _)| self.flyout.visible && *on == handle && self.flyout.anchor.is_none());
+        if let Some((_, hit)) = opened.filter(|(_, hit)| self.chip_menu_anchor(*hit, scale).is_none()) {
+            match follow_of(self.flyout.placed_on, bar.bar.window_button_rect(hit)) {
+                Follow::Stay => {}
+                Follow::Move => self.place_and_draw_flyout(),
+                // A menu that held the focus hands it back, as any close does.
+                Follow::Close => {
+                    let focused = self.flyout.handle.is_foreground();
+                    self.close_flyout(focused);
+                }
+            }
+        }
+        self.follow_card_anchor(handle);
+    }
+
     /// The image keys the open surface's rows draw, at its bar's scale; none
     /// while it is closed.
     pub(in crate::app::state) fn open_flyout_icon_keys(&self) -> Vec<u64> {
@@ -92,5 +118,44 @@ impl AppState {
         };
         let scale = DpiScale::from_dots_per_inch(bar.dpi);
         flyout.wanted_icons(scale).into_iter().map(|request| request.key).collect()
+    }
+}
+
+/// What a surface opened from a button does after a frame.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Follow {
+    Stay,
+    Move,
+    Close,
+}
+
+/// A surface placed beside `placed` follows its button, now at `now`: it
+/// stays where the button stayed, moves with it, and closes once it is gone.
+fn follow_of(placed: Option<LogicalRect>, now: Option<LogicalRect>) -> Follow {
+    match now {
+        None => Follow::Close,
+        Some(rect) if Some(rect) == placed => Follow::Stay,
+        Some(_) => Follow::Move,
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{Follow, follow_of};
+    use crate::render::LogicalRect;
+
+    fn at(left: f32) -> LogicalRect {
+        LogicalRect { left, top: 0.0, right: left + 40.0, bottom: 40.0 }
+    }
+
+    #[test]
+    fn a_surface_follows_its_button_and_closes_when_the_button_is_gone() {
+        assert_eq!(follow_of(Some(at(100.0)), Some(at(100.0))), Follow::Stay);
+        assert_eq!(follow_of(Some(at(100.0)), Some(at(144.0))), Follow::Move, "a window opened before it");
+        assert_eq!(follow_of(Some(at(100.0)), None), Follow::Close, "its button closed or folded");
     }
 }

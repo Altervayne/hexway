@@ -49,7 +49,7 @@ pub(in crate::app::state) struct CardSide {
     timing: CardTiming<CardOwner>,
     window: Option<HoverCardWindow>,
     /// What shows, its element's rect in its bar's DIPs, and its width.
-    showing: Option<(CardOwner, LogicalRect, f32)>,
+    pub(super) showing: Option<(CardOwner, LogicalRect, f32)>,
     /// Where the card's clock starts.
     started: Option<Instant>,
 }

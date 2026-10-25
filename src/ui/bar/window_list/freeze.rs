@@ -1,8 +1,8 @@
-//! The list as shown, and the rule that keeps it still under the pointer.
-//! While the pointer is over the list, a new view updates the buttons that
-//! stay in place, a slot that went away leaves an inert placeholder, and new
-//! slots wait; when the pointer leaves, the latest view lands whole. So a
-//! click never lands on a neighbour that slid under it.
+//! The list as shown, and the rule that keeps it still while buttons are
+//! dragged. While a drag holds it, a new view updates the buttons that stay
+//! in place, a slot that went away leaves an inert placeholder, and new
+//! slots wait; when the drag is over, the latest view lands whole. So a drag
+//! reorders the buttons it lifted from, never a list that moved under it.
 
 // -- Crate Imports --
 use super::{WindowListView, WindowSlot};
@@ -21,7 +21,7 @@ pub(in crate::ui::bar) struct WindowListState {
 }
 
 impl WindowListState {
-    /// Whether the list holds still under the pointer.
+    /// Whether the list holds still for a drag.
     pub(in crate::ui::bar) fn frozen(&self) -> bool {
         self.frozen
     }
@@ -104,22 +104,8 @@ impl WindowListState {
         changed
     }
 
-    /// The last view taken: the one waiting to land, else the one shown.
-    pub(in crate::ui::bar) fn latest(&self) -> &WindowListView {
-        self.pending.as_ref().unwrap_or(&self.shown)
-    }
-
-    /// Whether the view waiting to land shows the same buttons as the list
-    /// does now, in any order; true when none waits.
-    pub(in crate::ui::bar) fn pending_matches_shown(&self) -> bool {
-        self.pending.as_ref().is_none_or(|view| {
-            view.slots.len() == self.shown.slots.len()
-                && view.slots.iter().all(|slot| self.shown.slots.iter().any(|shown| shown.key == slot.key))
-        })
-    }
-
-    /// The pointer entered or left the list. Leaving lands the latest view;
-    /// returns whether what shows changed.
+    /// A drag began or ended. Its end lands the latest view; returns whether
+    /// what shows changed.
     pub(in crate::ui::bar) fn set_frozen(&mut self, frozen: bool) -> bool {
         if self.frozen == frozen {
             return false;
@@ -178,7 +164,7 @@ mod tests {
     }
 
     #[test]
-    fn under_the_pointer_a_gone_slot_leaves_a_placeholder_and_a_new_one_waits() {
+    fn during_a_drag_a_gone_slot_leaves_a_placeholder_and_a_new_one_waits() {
         let mut state = WindowListState::default();
         state.offer(view(vec![slot(1, "a"), slot(2, "b")]), true);
         state.set_frozen(true);
@@ -194,7 +180,7 @@ mod tests {
     }
 
     #[test]
-    fn away_from_the_pointer_a_view_lands_at_once_and_an_equal_one_changes_nothing() {
+    fn with_no_drag_a_view_lands_at_once_and_an_equal_one_changes_nothing() {
         let mut state = WindowListState::default();
         assert!(state.offer(view(vec![slot(1, "a")]), true));
         assert!(!state.offer(view(vec![slot(1, "a")]), true));

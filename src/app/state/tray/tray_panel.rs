@@ -3,8 +3,9 @@
 //! icons on the bar too and the focus on the first. It shows the main bar's
 //! folded icons first, then the hidden ones, follows every hand-over while
 //! it is open, and marks every balloon seen as it opens, so the chevron's
-//! dot goes. A gesture on an icon closes it and goes to the icon's app, as
-//! Start's result for an icon does.
+//! dot goes. A gesture on an icon goes to the icon's app, as Start's result
+//! for an icon does; a click closes the face, and the app's menu keeps it
+//! open while the menu shows (`face_menu_hold`).
 
 // -- Crate Imports --
 use super::super::AppState;
@@ -175,8 +176,12 @@ impl AppState {
         self.on_tray_face_gesture(id, TrayGesture::KeySelect);
     }
 
-    /// The face asked for a gesture on the icon `id`.
+    /// The face asked for a gesture on the icon `id`; for the app's menu, the
+    /// face stays open under it.
     pub(in crate::app::state) fn on_tray_face_gesture(&mut self, id: u64, gesture: TrayGesture) {
+        if matches!(gesture, TrayGesture::ContextClick | TrayGesture::KeyMenu) {
+            self.hold_face_for_menu(id);
+        }
         if matches!(gesture, TrayGesture::KeySelect | TrayGesture::KeyMenu) {
             self.tray.keyboard_menu = Some((id, std::time::Instant::now()));
         }

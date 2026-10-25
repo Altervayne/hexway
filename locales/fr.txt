@@ -100,6 +100,9 @@ administrator_only = S'exécute en tant qu'administrateur : fermez-la depuis sa 
 administrator_some[=1] = Une fenêtre s'exécute en tant qu'administrateur : fermez-la depuis sa propre fenêtre
 administrator_some[one] = {count} fenêtre s'exécute en tant qu'administrateur : fermez-la depuis sa propre fenêtre
 administrator_some[other] = {count} fenêtres s'exécutent en tant qu'administrateur : fermez-les depuis leurs propres fenêtres
+pin_no_program = Hexway ne trouve pas le programme de cette fenêtre
+pin_with_options = Cette application se lance avec des options qu'une épingle ne garde pas
+pin_already = Une épingle existe déjà sur la barre
 
 [window_list]
 not_responding = Ne répond pas

@@ -12,9 +12,11 @@
 use std::collections::HashMap;
 
 // -- Crate Imports --
-use super::identity::{app_user_model_id, is_program_window, normalized_path, program_path};
+use super::identity::{
+    app_user_model_id, is_program_window, normalized_path, program_path, relaunch_program,
+};
 use super::model::WindowEntry;
-use crate::config::{PinRecord, TileTarget};
+use crate::config::{PinRecord, TileTarget, same_target_text};
 use crate::platform::{InstalledApp, expand_environment_variables};
 
 /// The installed apps, found by AppUserModelID or AppsFolder name, and by
@@ -29,7 +31,7 @@ pub(in crate::app) struct AppLookup {
 }
 
 /// The program that hosts Store apps' frames, which never stands for an app.
-const FRAME_HOST: &str = "applicationframehost.exe";
+pub(super) const FRAME_HOST: &str = "applicationframehost.exe";
 
 /// A file name's stem, lower case: `Code` for `C:\Code\Code.exe` and for
 /// `{guid}\Code.lnk`.
@@ -82,8 +84,13 @@ impl AppLookup {
         if let Some(id) = app_user_model_id(entry) {
             return self.app_named(id);
         }
+        self.app_of_program(program_path(entry))
+    }
+
+    /// The installed app whose one shortcut runs the program at `path`.
+    pub(in crate::app) fn app_of_program(&self, path: &str) -> Option<&InstalledApp> {
         self.by_target
-            .get(&normalized_path(program_path(entry)))
+            .get(&normalized_path(path))
             .copied()
             .flatten()
             .map(|index| &self.apps[index])
@@ -104,9 +111,11 @@ impl AppLookup {
 /// What launching `entry`'s app again runs, and whether it is packaged: the
 /// window's own AppUserModelID when it is an installed app's, else the
 /// window's own running image path; both with no arguments. A window whose
-/// AppUserModelID names no installed app is not launched again, since its
-/// program alone may be another app (a browser behind a web app), and the
-/// Store frame host never is.
+/// AppUserModelID names no installed app is not launched again by "New
+/// window", since its program alone may be another app (a browser behind a
+/// web app), and the Store frame host never is. Pinning such a window still
+/// pins something (`pin_target`): its relaunch command's program, else its
+/// own program, which the person chose to keep and its pin's trust covers.
 pub(in crate::app) fn relaunch_of(
     entry: &WindowEntry,
     lookup: &AppLookup,
@@ -120,10 +129,34 @@ pub(in crate::app) fn relaunch_of(
     (!path.is_empty() && !is_host).then(|| (TileTarget::Path(path.to_owned()), false))
 }
 
+/// Whether two pin targets are one: programs by their paths, `%VAR%`
+/// expanded and normalized as `pin_holds` reads them, anything else by its
+/// text.
+pub(in crate::app) fn same_pin_target(first: &TileTarget, second: &TileTarget) -> bool {
+    let program = |path: &str| normalized_path(&expand_environment_variables(path));
+    match (first, second) {
+        (TileTarget::Path(first), TileTarget::Path(second)) => {
+            !program(first).is_empty() && program(first) == program(second)
+        }
+        _ => same_target_text(first, second),
+    }
+}
+
 /// Whether a pin holds a window: the same rule as a Start target, or the
-/// program an `app:` pin falls back to.
+/// program an `app:` pin falls back to; and a window whose relaunch command
+/// runs the pin's program, as a helper process's window does.
 pub(in crate::app) fn pin_holds(pin: &PinRecord, entry: &WindowEntry, lookup: &AppLookup) -> bool {
+    let program = match &pin.target {
+        TileTarget::Path(path) => Some(path.as_str()),
+        TileTarget::App(_) => pin.target_path.as_deref(),
+        _ => None,
+    }
+    .map(|path| normalized_path(&expand_environment_variables(path)));
+    let relaunches = relaunch_program(entry).is_some_and(|relaunch| {
+        program.as_deref() == Some(normalized_path(&expand_environment_variables(relaunch)).as_str())
+    });
     lookup.opens(&pin.target, entry)
+        || relaunches
         || matches!(pin.target, TileTarget::App(_))
             && pin
                 .target_path
@@ -207,8 +240,7 @@ mod tests {
         let mut calculator = entry_of(7, r"C:\Windows\System32\ApplicationFrameHost.exe");
         calculator.identity = Some(WindowIdentity {
             app_user_model_id: Some("calc!app".to_owned()),
-            hosted_image_path: None,
-            explorer_folder: None,
+            ..WindowIdentity::default()
         });
         assert!(lookup.opens(&TileTarget::App("Calc!App".to_owned()), &calculator));
         assert!(lookup.opens(&TileTarget::Path(r"c:\code\CODE.exe".to_owned()), &editor));
@@ -244,8 +276,7 @@ mod tests {
             let mut entry = entry_of(7, r"C:\Windows\System32\ApplicationFrameHost.exe");
             entry.identity = Some(WindowIdentity {
                 app_user_model_id: Some(id.to_owned()),
-                hosted_image_path: None,
-                explorer_folder: None,
+                ..WindowIdentity::default()
             });
             entry
         };

@@ -15,7 +15,7 @@ use std::time::Instant;
 use super::AppState;
 use super::own_window_entry::own_pane;
 use crate::app::windows::clicks::{
-    ButtonState, ClickAct, ClickButton, ClickInput, ClickStep, PressActive, PressSample,
+    ClickAct, ClickButton, ClickInput, ClickStep, PressActive, PressSample, button_state,
     click_active, click_steps, decide_click,
 };
 use crate::app::windows::grouping::ListSlot;
@@ -109,24 +109,10 @@ impl AppState {
         let Some(slot) = self.slot_on(bar, key) else {
             return;
         };
-        let just_acted = self
-            .windows
-            .guard
-            .holds(key, Instant::now(), double_click_time());
-        let plan = decide_click(
-            ButtonState {
-                windows: &slot.windows,
-                starting: self
-                    .windows
-                    .starting
-                    .iter()
-                    .any(|(starting, _)| *starting == key),
-                just_activated: just_acted,
-                picker_open: self.flyout_open_for(bar, hit),
-            },
-            active,
-            input,
-        );
+        let tracked = (&self.windows.starting, &self.windows.guard);
+        let picker_open = self.flyout_open_for(bar, hit);
+        let state = button_state(&slot.windows, key, tracked, picker_open, (Instant::now(), double_click_time()));
+        let plan = decide_click(state, active, input);
         for step in click_steps(plan) {
             if step.arms_guard() {
                 self.windows.guard.arm(key, Instant::now());

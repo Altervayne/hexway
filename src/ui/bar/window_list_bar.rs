@@ -51,9 +51,8 @@ impl Bar {
         // A progress value that draws the same lanes is taken but repaints
         // nothing.
         let alike = self.only_lanes_alike(&view);
-        self.settle_view(&view, now);
-        let changed = (self.window_list.offer(view, titles_drawn) && !alike) || breathes;
-        self.settled_back(now) || changed
+        self.before_view_lands(&view);
+        (self.window_list.offer(view, titles_drawn) && !alike) || breathes
     }
 
     /// The icons the list's buttons and the Start button want, at the

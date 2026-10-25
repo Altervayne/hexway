@@ -128,17 +128,12 @@ impl AppState {
         if self.can_launch_again(&slot) {
             rows.push(action(MenuAction::NewWindow, text(NEW_WINDOW), None, false, None));
         }
-        let pinned = slot.pin.is_some();
-        rows.push(if pinned {
-            action(
-                MenuAction::UnpinFromBar,
-                text(UNPIN_FROM_BAR),
-                None,
-                true,
-                None,
-            )
-        } else {
-            action(MenuAction::PinToBar, text(PIN_TO_BAR), None, true, None)
+        rows.push(match self.slot_pin_id(&slot) {
+            Some(_) => action(MenuAction::UnpinFromBar, text(UNPIN_FROM_BAR), None, true, None),
+            None => {
+                let note = self.slot_pin_target(&slot).err().map(|key| text(key).to_owned());
+                action(MenuAction::PinToBar, text(PIN_TO_BAR), note, true, None)
+            }
         });
         if self.start_pin_target(&slot).is_some() {
             rows.push(action(

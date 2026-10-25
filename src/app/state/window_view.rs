@@ -6,7 +6,7 @@
 //! surfaces is in front no button is active. Hives lead every bar.
 
 // -- Std Imports --
-use std::time::Duration;
+use std::time::Instant;
 
 // -- Crate Imports --
 use super::AppState;
@@ -18,14 +18,12 @@ use crate::app::windows::bar_place::{BarPlace, initial_of, pin_icon, pin_name, p
 use crate::app::windows::calls::unseen_without_button;
 use crate::app::windows::grouping::{ListRules, ListSlot, in_dragged_order, list_slots};
 use crate::app::windows::identity::program_path;
+use crate::app::windows::launch_pending::shows_empty;
 use crate::app::windows::model::WindowEntry;
 use crate::config::{BarModule, PinRecord, WindowButtons};
 use crate::platform::{Foreground, foreground};
 use crate::render::DpiScale;
 use crate::ui::{IconOf, SlotFace, WindowListView, WindowSlot, button_face};
-
-/// How long a launch from a slot shows as starting while its window is awaited.
-pub(super) const STARTING_WAIT: Duration = Duration::from_secs(15);
 
 impl AppState {
     /// The device name of the main bar's screen: the main screen's when it
@@ -41,14 +39,13 @@ impl AppState {
     /// Make every bar's list again, the calls followed first, and repaint the
     /// bars whose list changed.
     pub(super) fn refresh_window_lists(&mut self) {
-        self.hold_groups();
         refresh_lists(self);
     }
 
     /// Make every bar's list and hand it over, repainting the bars whose list
     /// changed.
     pub(in crate::app::state) fn show_window_lists(&mut self) {
-        self.windows.starting.retain(|(_, at)| at.elapsed() < STARTING_WAIT);
+        let now = Instant::now();
         let bar_handles: Vec<_> = self.bars.iter().map(|bar| bar.handle).collect();
         self.windows
             .order
@@ -135,6 +132,10 @@ impl AppState {
         }
         let on_bars = |bits| slots_by_bar.iter().flat_map(|(_, slots)| slots).any(|slot: &ListSlot| slot.windows.contains(&bits));
         let unseen = unseen_without_button(self.windows.model.entries(), on_bars);
+        // A launch ends once no bar shows its button empty: a window of its
+        // app came, from whatever process.
+        let empty = |key| shows_empty(slots_by_bar.iter().flat_map(|(_, slots)| slots), key);
+        self.windows.starting.settle(now, |key| !empty(key));
         self.windows.slots_by_bar = slots_by_bar;
         let mut wanted_icons = Vec::new();
         for (bar, view) in self.bars.iter_mut().zip(views) {
@@ -229,12 +230,7 @@ impl AppState {
             attention: entries.iter().any(|entry| entry.attention),
             watched: entries.iter().any(|entry| self.is_watched(entry.bits())),
             hung: entries.len() == 1 && entries[0].reading.flags.hung,
-            starting: entries.is_empty()
-                && self
-                    .windows
-                    .starting
-                    .iter()
-                    .any(|(key, at)| *key == slot.key && at.elapsed() < STARTING_WAIT),
+            starting: entries.is_empty() && self.windows.starting.is_pending(slot.key, Instant::now()),
             children: if wide {
                 self.wide_children(slot, in_front.is_some())
             } else {

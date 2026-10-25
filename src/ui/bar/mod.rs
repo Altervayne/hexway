@@ -227,7 +227,7 @@ impl Bar {
         self.spec = spec;
         self.interaction = InteractionState::default();
         self.layout = BarLayout::default();
-        self.follow_list_hold(false, std::time::Instant::now());
+        self.follow_list_hold();
     }
 
     // ===================

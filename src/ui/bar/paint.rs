@@ -222,7 +222,7 @@ impl Bar {
                 .iter()
                 .filter(|slot| !shown.contains(&slot.key));
             ButtonContent::overflow(hidden)
-        } else if self.window_list.is_placeholder(key) && !self.draws_gone_buttons() {
+        } else if self.window_list.is_placeholder(key) {
             ButtonContent::Placeholder
         } else if let Some((_, child)) = self.window_list.child(key) {
             ButtonContent::Child(child)

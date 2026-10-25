@@ -15,7 +15,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 // -- Crate Imports --
 use super::held_chord::plain_typing;
 use super::input::{KeyEvent, MouseEvent, PhysicalPoint, PointerShape};
-use super::system_event::{SystemEvent, take_pending_system_events};
+use super::system_event::{SystemEvent, deliver_pending_system_events};
 use super::window::{PhysicalSize, TimerId, WindowHandle};
 use super::window_roles::WindowRole;
 use super::window_state::window_role;
@@ -117,9 +117,7 @@ pub(super) fn with_current_handler(action: impl FnOnce(&mut dyn WindowEventHandl
         // is single-threaded.
         let handler = unsafe { &mut *pointer };
         action(handler);
-        for event in take_pending_system_events().events() {
-            handler.on_system_event(event);
-        }
+        deliver_pending_system_events(|event| handler.on_system_event(event));
         HANDLER_ON_STACK.with(|on_stack| on_stack.set(false));
     }
 }

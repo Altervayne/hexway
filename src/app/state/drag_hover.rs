@@ -53,7 +53,6 @@ impl AppState {
             DragHover::Ended => None,
         };
         self.follow_drag_on_pop(over);
-        self.hold_groups_for_file(over);
         let DragHover::Over { bar, point } = hover else {
             self.windows.drag_dwell = None;
             self.host.handle().stop_timer(DRAG_DWELL_TIMER);

@@ -8,9 +8,16 @@
 //! front no window is active, so a click on the window that was in front
 //! before the surface opened brings it back rather than minimizing it; that
 //! window still orders the cycle. A second plain click inside the double-click
-//! time after one that activated or minimized does nothing.
+//! time after one that activated, minimized or launched does nothing; a
+//! click on a launch still waiting for its window, past that time, launches
+//! again.
+
+// -- Std Imports --
+use std::time::{Duration, Instant};
 
 // -- Crate Imports --
+use super::launch_pending::PendingLaunches;
+use super::switch_rules::DoubleClickGuard;
 use crate::platform::Foreground;
 use crate::ui::WindowButtonHit;
 
@@ -105,13 +112,32 @@ pub(in crate::app) fn click_active<Bar: PartialEq>(
 pub(in crate::app) struct ButtonState<'button> {
     /// Its windows in their stable order.
     pub(in crate::app) windows: &'button [isize],
-    /// A pinned app's launch is in flight: plain clicks wait for its window.
-    pub(in crate::app) starting: bool,
+    /// A launch from this button began within the double-click time: a plain
+    /// click is a double-click's second and opens nothing more.
+    pub(in crate::app) just_launched: bool,
     /// The last click on this button activated or minimized a window within
     /// the double-click time.
     pub(in crate::app) just_activated: bool,
     /// This button's picker is open.
     pub(in crate::app) picker_open: bool,
+}
+
+/// What a click on the button `key`, holding `windows`, meets at `now`: a
+/// launch from it within the double-click time, its double-click guard, and
+/// whether its picker is open.
+pub(in crate::app) fn button_state<'button>(
+    windows: &'button [isize],
+    key: u64,
+    (launches, guard): (&PendingLaunches, &DoubleClickGuard),
+    picker_open: bool,
+    (now, double_click): (Instant, Duration),
+) -> ButtonState<'button> {
+    ButtonState {
+        windows,
+        just_launched: launches.just_launched(key, now, double_click),
+        just_activated: guard.holds(key, now, double_click),
+        picker_open,
+    }
 }
 
 /// What to do.
@@ -207,7 +233,7 @@ pub(in crate::app) fn decide_click(
     }
     let windows = button.windows;
     if windows.is_empty() {
-        return plan(if button.starting && !input.control {
+        return plan(if button.just_launched && !input.control {
             ClickAct::Nothing
         } else {
             ClickAct::Launch { elevated: false }
@@ -261,7 +287,7 @@ mod tests {
     fn button(windows: &[isize]) -> ButtonState<'_> {
         ButtonState {
             windows,
-            starting: false,
+            just_launched: false,
             just_activated: false,
             picker_open: false,
         }
@@ -363,13 +389,14 @@ mod tests {
     }
 
     #[test]
-    fn a_pinned_app_launches_but_waits_while_its_launch_is_in_flight() {
+    fn a_pinned_app_with_no_window_launches_on_every_click_but_a_double_clicks_second() {
         assert_eq!(
             decide_click(button(&[]), front(None), PLAIN).act,
-            ClickAct::Launch { elevated: false }
+            ClickAct::Launch { elevated: false },
+            "a launch still waiting for its window launches again"
         );
         let starting = ButtonState {
-            starting: true,
+            just_launched: true,
             ..button(&[])
         };
         assert_eq!(
@@ -392,6 +419,29 @@ mod tests {
             decide_click(starting, front(None), control).act,
             ClickAct::Launch { elevated: false }
         );
+    }
+
+    #[test]
+    fn a_click_meets_a_launch_as_just_made_only_within_the_double_click_time() {
+        use super::button_state;
+        use crate::app::windows::launch_pending::PendingLaunches;
+        use crate::app::windows::switch_rules::DoubleClickGuard;
+        use std::time::{Duration, Instant};
+        let start = Instant::now();
+        let mut launches = PendingLaunches::default();
+        launches.note(7, start);
+        let mut guard = DoubleClickGuard::default();
+        let double_click = Duration::from_millis(500);
+        let at = |offset: Duration, guard: &DoubleClickGuard| {
+            let state = button_state(&[], 7, (&launches, guard), false, (start + offset, double_click));
+            decide_click(state, front(None), PLAIN).act
+        };
+        assert_eq!(at(Duration::from_millis(200), &guard), ClickAct::Nothing, "a double-click's second");
+        assert!(launches.is_pending(7, start + Duration::from_secs(2)));
+        assert_eq!(at(Duration::from_secs(2), &guard), ClickAct::Launch { elevated: false }, "launches again");
+        guard.arm(7, start + Duration::from_secs(2));
+        let state = button_state(&[3], 7, (&launches, &guard), true, (start + Duration::from_secs(2), double_click));
+        assert!(state.just_activated && state.picker_open && !state.just_launched);
     }
 
     #[test]

@@ -168,15 +168,9 @@ impl Bar {
                 self.interaction.pressed = None;
             }
         }
-        let over_list = self
-            .interaction
-            .hovered
-            .is_some_and(|path| self.is_window_path(path));
-        // A change the pointer held lands as it leaves, or once it is due.
-        let now = std::time::Instant::now();
-        self.set_pointer_over(event_position.is_some());
-        let reflowed = self.follow_list_hold(over_list, now)
-            || (event_position.is_none() && self.settle_left(now).is_some());
+        // A change the drag held lands once it is over; the media, tray and
+        // indicators the pointer held land as it leaves them.
+        let reflowed = self.follow_list_hold();
         let hovered_media = self.is_media_path(self.interaction.hovered);
         let media_hover = match event_position {
             Some(position) if hovered_media => self.hover_media_part(Some(position)),

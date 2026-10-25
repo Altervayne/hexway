@@ -164,6 +164,7 @@ impl AppState {
             return;
         }
         self.drop_hover_card();
+        self.forget_face_menu();
         let instance = &mut self.status_flyout;
         instance.visible = false;
         instance.toggle.closed();

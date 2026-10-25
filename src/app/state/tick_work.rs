@@ -88,6 +88,7 @@ impl AppState {
             SurfaceTick::Balloon => self.on_balloon_timer(),
             SurfaceTick::TrayDragRest => self.on_tray_drag_rest(),
             SurfaceTick::AccountName => self.on_account_name_waited(),
+            SurfaceTick::TrayMenu => self.on_face_menu_timer(),
         }
     }
 

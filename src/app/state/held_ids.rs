@@ -92,10 +92,11 @@ mod tests {
     }
 
     fn drawn_against(held: &[String]) -> String {
-        let operations = pin_to_bar(
+        let (_, operations) = pin_to_bar(
             &store_from_text(""),
             &TileTarget::App("y".to_owned()),
             None,
+            0,
             &mut Planned(vec![0x2a, 0x2b]),
             held,
         )

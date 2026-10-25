@@ -137,9 +137,10 @@ fn read_pin(
 /// What launching the pin `id` through `running` (its own target, or the
 /// program an `app:` pin falls back to) needs trusted, when `trusted` does
 /// not trust it yet: the pin, fingerprinted on what it would actually run.
-/// Only a path needs trust; pinning never writes trust, so the first launch
-/// asks. A pin the file no longer holds comes back with an empty fingerprint,
-/// which nothing can trust.
+/// Only a path needs trust. A pin made from Hexway's own menu is trusted as
+/// it is made (`made_pin_trust`); one written by hand or imported asks on
+/// its first launch. A pin the file no longer holds comes back with an empty
+/// fingerprint, which nothing can trust.
 pub fn untrusted_pin(
     pins: &[PinRecord],
     id: &str,
@@ -157,13 +158,31 @@ pub fn untrusted_pin(
     (!trusted(&record, &fingerprint)).then_some((record, fingerprint))
 }
 
+/// The trust a pin made from Hexway's own menu is given as it is made: the
+/// pin `id` fingerprinted on the program it may run (its path, or the program
+/// an `app:` pin falls back to). An app pin with no program needs none.
+pub fn made_pin_trust(pins: &[PinRecord], id: &str) -> Vec<(String, String)> {
+    let Some(pin) = pins.iter().find(|pin| pin.id == id) else {
+        return Vec::new();
+    };
+    let running = match (&pin.target, &pin.target_path) {
+        (TileTarget::Path(_), _) => Some(pin.target.clone()),
+        (TileTarget::App(_), Some(path)) => Some(TileTarget::Path(path.clone())),
+        _ => None,
+    };
+    running
+        .and_then(|running| untrusted_pin(pins, id, &running, &|_, _| false))
+        .into_iter()
+        .collect()
+}
+
 // #########
 // # Tests #
 // #########
 
 #[cfg(test)]
 mod tests {
-    use super::untrusted_pin;
+    use super::{made_pin_trust, untrusted_pin};
     use crate::config::TileTarget;
     use crate::config::store_from_text;
 
@@ -185,6 +204,29 @@ mod tests {
         let store = store_from_text(text);
         assert_eq!(store.pins().len(), 1);
         assert!(store.line_texts().iter().any(|line| line == "[pin.b]"));
+    }
+
+    #[test]
+    fn a_pin_made_from_the_menu_runs_with_no_ask_and_a_hand_written_one_still_asks() {
+        let store = store_from_text(
+            "[pin.m]\ntarget = path:C:\\Made\\made.exe\n[pin.h]\ntarget = path:C:\\Hand\\hand.exe\n\
+             [pin.s]\ntarget = app:Valve.Steam.Client\ntarget_path = %ProgramFiles%\\Steam\\steam.exe\n",
+        );
+        let pins = store.pins();
+        let mut trust = crate::config::TrustFile::default();
+        for id in ["m", "s"] {
+            for (record, fingerprint) in made_pin_trust(pins, id) {
+                trust.trust(&record, &fingerprint);
+            }
+        }
+        let trusted = |record: &str, fingerprint: &str| trust.trusts(record, fingerprint);
+        let made = TileTarget::Path("C:\\Made\\made.exe".to_owned());
+        assert!(untrusted_pin(pins, "m", &made, &trusted).is_none(), "made from the menu: no ask");
+        let fallback = TileTarget::Path("%ProgramFiles%\\Steam\\steam.exe".to_owned());
+        assert!(untrusted_pin(pins, "s", &fallback, &trusted).is_none(), "an app pin's program too");
+        let hand = TileTarget::Path("C:\\Hand\\hand.exe".to_owned());
+        assert!(untrusted_pin(pins, "h", &hand, &trusted).is_some(), "written by hand: it asks");
+        assert!(made_pin_trust(pins, "gone").is_empty());
     }
 
     #[test]

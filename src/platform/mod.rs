@@ -105,12 +105,12 @@ pub use folder_watch::{FolderWatcher, WatchPurpose, WatchedChanges};
 #[cfg(test)]
 pub use foreign::WindowFlags;
 pub use foreign::{
-    Activation, Foreground, ForeignWindow, PlaceFrame, PlaceOutcome, PlaceState, PlaceTarget, PostedRequest,
+    Activation, Foreground, ForeignWindow, MenuWatch, PlaceFrame, PlaceOutcome, PlaceState, PlaceTarget, PostedRequest,
     ProcessFacts, QuietOutcome, SavedPlacement, ThumbnailLink, WindowChange, WindowIdentity, WindowOwner,
     WindowReading, WindowSnapshot, maximize_in_front, minimize_quietly, restore_quietly, snapshot_windows,
     stack_behind, WindowWatch, accepts_messages, allow_foreground, bring_forward, enumerate_windows, foreground,
     is_hexway_window, place_window, process_facts, read_window, request_close, request_minimize,
-    return_focus, take_window_changes, window_icon, window_identity, window_owner, window_process,
+    return_focus, take_menu_signals, take_window_changes, window_icon, window_identity, window_owner, window_process,
 };
 pub use held_chord::forget_hotkey_chord;
 pub use hotkey::{EscapeHotkey, HotkeyError, HotkeyRegistration, WinKeyMaskChord, probe_hotkey, take_pressed_hotkeys};

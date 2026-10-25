@@ -1,6 +1,6 @@
 //! The bar's side of the window list against a laid-out bar: a title repaints
-//! only the buttons that draw it, the list holds still under the pointer, and
-//! a placeholder left by a slot that went away takes no click.
+//! only the buttons that draw it, and a new view lands at once under a resting
+//! pointer, leaving no button hovered where the pointer no longer is.
 
 // -- Crate Imports --
 use super::Bar;
@@ -107,7 +107,7 @@ fn adaptive_buttons_repaint_for_a_title_only_while_their_labels_fit() {
 }
 
 #[test]
-fn under_the_pointer_a_gone_slot_is_an_inert_placeholder_until_it_leaves() {
+fn under_a_resting_pointer_a_view_lands_at_once_and_no_button_stays_hovered() {
     let mut bar = laid_out_bar(3);
     let all = || {
         view(
@@ -118,15 +118,37 @@ fn under_the_pointer_a_gone_slot_is_an_inert_placeholder_until_it_leaves() {
     bar.set_window_list(all());
     let gone = centre(&bar, 2);
     bar.on_mouse(PointerEvent::Moved { position: gone });
+    assert_eq!(bar.hovered_window_button(), Some(WindowButtonHit::Slot(2)));
     let without = view(vec![slot(1, "a"), slot(3, "a")], WindowButtons::Icons);
     assert!(bar.set_window_list(without));
-    assert!(bar.window_list.is_placeholder(2));
-    assert_eq!(click(&mut bar, gone), None);
+    assert!(!bar.window_list.is_placeholder(2) && bar.window_list.slot(2).is_none(), "gone at once");
+    assert_eq!(bar.hovered_window_button(), None, "the pointer may rest on another button now");
+    let with_new = view(vec![slot(1, "a"), slot(3, "a"), slot(4, "a")], WindowButtons::Icons);
+    assert!(bar.set_window_list(with_new));
+    assert!(bar.window_list.slot(4).is_some(), "a new window's button shows at once");
     let kept = centre(&bar, 1);
     assert_eq!(click(&mut bar, kept), Some(WindowButtonHit::Slot(1)));
-    assert!(bar.on_mouse(PointerEvent::Exited).needs_redraw);
-    assert!(!bar.window_list.is_placeholder(2));
-    assert!(bar.window_list.slot(2).is_none());
+}
+
+#[test]
+fn a_press_on_one_button_and_a_release_on_the_one_that_moved_under_it_is_no_click() {
+    let mut bar = laid_out_bar(3);
+    bar.set_window_list(view((1..=3).map(|key| slot(key, "a")).collect(), WindowButtons::Icons));
+    let at = centre(&bar, 2);
+    bar.on_mouse(PointerEvent::Pressed { position: at });
+    // Slot 2's window closed; slot 3 lays out where it stood.
+    bar.set_window_list(view(vec![slot(1, "a"), slot(3, "a")], WindowButtons::Icons));
+    let mut shifted = lay_out_with_list(&bar.spec, bar.bar_size, 2);
+    for element in shifted.elements.iter_mut().filter(|element| element.kind == ModuleKind::WindowList) {
+        if element.path.item == 2 {
+            element.path.item = 3;
+        }
+    }
+    bar.layout = shifted;
+    assert_eq!(bar.window_button_at(at), Some(WindowButtonHit::Slot(3)), "slot 3 is under the pointer now");
+    let released = bar.on_mouse(PointerEvent::Released { position: at });
+    assert_eq!(released.window_click, None, "the press was on another button");
+    assert_eq!(click(&mut bar, at), Some(WindowButtonHit::Slot(3)), "a fresh click on it works");
 }
 
 #[test]

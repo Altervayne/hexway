@@ -16,8 +16,9 @@ use crate::render::{RenderDevice, TextStyle};
 use crate::ui::controls::wrap;
 use crate::ui::copy::{
     ADMINISTRATOR_ONLY_WINDOW, ADMINISTRATOR_SOME, CLOSE_ALL, CLOSE_ALL_QUESTION, CLOSE_WINDOW,
-    GO_TO_PLAYER, HEXWAY_SETTINGS, HIDDEN_FULL, HIDE_PLAYER, NEW_WINDOW, PIN_TO_BAR, PIN_TO_START, Phrase,
-    SOUND_SETTINGS, TASK_MANAGER, UNPIN_FROM_BAR, VOLUME_MIXER,
+    GO_TO_PLAYER, HEXWAY_SETTINGS, HIDDEN_FULL, HIDE_PLAYER, NEW_WINDOW, PIN_NO_PROGRAM,
+    PIN_TO_BAR, PIN_TO_START, PIN_WITH_OPTIONS, Phrase, SOUND_SETTINGS, TASK_MANAGER, UNPIN_FROM_BAR,
+    VOLUME_MIXER,
 };
 
 /// A window title a question names, as a placeholder's worst case, and one
@@ -74,6 +75,8 @@ fn the_window_menu_fits_in_every_language() {
             catalog.text(ADMINISTRATOR_ONLY_WINDOW).to_owned(),
             catalog.count(ADMINISTRATOR_SOME, MANY, []),
             catalog.text(HIDDEN_FULL).to_owned(),
+            catalog.text(PIN_NO_PROGRAM).to_owned(),
+            catalog.text(PIN_WITH_OPTIONS).to_owned(),
         ];
         let mut rows: Vec<FlyoutRow> = labels
             .iter()

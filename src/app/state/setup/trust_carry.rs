@@ -2,7 +2,8 @@
 //! person made in an editor. A change made in Hexway (any surface, undo and
 //! redo included) that alters what a trusted record runs keeps it trusted at
 //! its new fingerprint: on this machine when `trust.ini` trusted it, for the
-//! session when "Run once" did. A record no one trusted stays untrusted.
+//! session when "Run once" did. A record no one trusted stays untrusted. A
+//! bar pin made from Hexway's own menu is trusted as it is made.
 
 // -- Crate Imports --
 use super::super::AppState;
@@ -59,6 +60,12 @@ impl AppState {
                 .filter(|(record, _)| record == section)
                 .collect();
         self.save_trusted(granted);
+    }
+
+    /// Trust a bar pin just made from Hexway's own menu: `entries` as its
+    /// plan figured them (`pin_from_menu`).
+    pub(in crate::app::state) fn trust_made_pin(&mut self, entries: Vec<(String, String)>) {
+        self.save_trusted(entries);
     }
 
     /// Trust `entries` on this machine, saved to `trust.ini` when it has a

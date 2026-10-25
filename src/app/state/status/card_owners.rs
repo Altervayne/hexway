@@ -1,9 +1,9 @@
 //! What a hover card belongs to and stands on: an element of a bar, a
 //! hidden icon's cell on the tray's open face, or a toolbar button on the
 //! window list's preview; what is up that holds a card off; where its
-//! element is now; and the bar edge, DPI, window and work area it is placed
-//! against. A face's or a preview's card stands off the bar the surface
-//! opened from.
+//! element is now, and whether the card goes because it moved; and the bar
+//! edge, DPI, window and work area it is placed against. A face's or a
+//! preview's card stands off the bar the surface opened from.
 
 // -- Crate Imports --
 use super::super::AppState;
@@ -26,6 +26,23 @@ impl AppState {
             panel: self.status_flyout.visible.then(|| self.tray_panel_open()),
             drag: self.bars.iter().any(|instance| instance.bar.is_dragging()) || self.tray_dragging(),
             device_lost: self.render_device_lost,
+        }
+    }
+
+    /// After a frame of the bar `window`: a card on one of its elements goes
+    /// once the element moved, and a window button's once the list that
+    /// landed took the pointer's hover off it. A pointer that left an element
+    /// is the card's own timing to follow.
+    pub(in crate::app::state) fn follow_card_anchor(&mut self, window: WindowHandle) {
+        let Some((owner, anchor, _)) = self.status.card.showing else {
+            return;
+        };
+        if owner.0 != window || self.on_face(owner) || self.on_preview(owner) {
+            return;
+        }
+        let now = self.card_anchor(owner);
+        if card_moved(anchor, now, matches!(owner.1, CardTarget::PinnedApp(_))) {
+            self.hide_hover_card();
         }
     }
 
@@ -79,5 +96,34 @@ impl AppState {
         let (window, dpi) = surface.map_or((bar.handle, bar.dpi), |(window, _)| (window, window.dpi()));
         let work_area = window.monitor_work_area().unwrap_or(bar.monitor_bounds);
         Some((bar.spec.edge, dpi, window.screen_bounds(), work_area, surface.is_some()))
+    }
+}
+
+/// Whether a card standing on `anchor` goes now that its element is at
+/// `now`: it moved, or a window button's lost the hover to a list that
+/// landed (`button`); an element the pointer left keeps the card's timing.
+fn card_moved(anchor: LogicalRect, now: Option<LogicalRect>, button: bool) -> bool {
+    match now {
+        Some(now) => now != anchor,
+        None => button,
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::card_moved;
+    use crate::render::LogicalRect;
+
+    #[test]
+    fn a_card_goes_when_its_element_moves_and_a_button_s_when_it_lost_the_hover() {
+        let at = |left: f32| LogicalRect { left, top: 0.0, right: left + 40.0, bottom: 40.0 };
+        assert!(!card_moved(at(10.0), Some(at(10.0)), true), "still where it stands");
+        assert!(card_moved(at(10.0), Some(at(54.0)), false), "the clock moved over");
+        assert!(card_moved(at(10.0), None, true), "a window button the landed list took the hover off");
+        assert!(!card_moved(at(10.0), None, false), "the pointer left: the card's timing decides");
     }
 }

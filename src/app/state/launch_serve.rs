@@ -1,23 +1,23 @@
 //! What the launcher worker serves, on its own thread. A routine's launch is
 //! dropped unrun when its run has ended by the time it comes up, so Stop
-//! cancels what is queued; a hidden run whose exit code is wanted is watched
-//! by a short-lived thread that reports the code, or that it still runs when
-//! the step's time is up. Terminal and Control Panel are decided here as
-//! they run, since the registry and the file checks they need can wait.
+//! cancels what is queued; a hidden run whose exit code is wanted, and the
+//! process a window button's launch started, are watched (`launch_watch`).
+//! Terminal and Control Panel are decided here as they run, since the
+//! registry and the file checks they need can wait.
 
 // -- Std Imports --
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 // -- Crate Imports --
+use super::launch_watch::{launch_watched, watch_pending};
 use crate::app::request_worker::{OutcomeQueue, RequestWorker};
 use crate::app::routine::Ticket;
 use crate::app::terminal::{StoodIn, terminal_launch};
 use crate::config::TerminalChoice;
 use crate::platform::{
-    HiddenExit, LaunchOutcome, LaunchRequest, PathPresence, SystemEvent, WorkerPoster, control_panel_turned_off,
-    detect_shells, launch, launch_hidden_watched, probe_path,
+    LaunchOutcome, LaunchRequest, PathPresence, WorkerPoster, control_panel_turned_off, detect_shells, launch,
+    probe_path,
 };
 
 /// Control Panel, by its full path: a bare name is searched for.
@@ -61,11 +61,13 @@ impl LiveTicket {
 
 /// What the launcher worker is asked.
 pub(in crate::app) enum LauncherRequest {
-    /// Launch, naming the launch in a failure report by `label`.
+    /// Launch, naming the launch in a failure report by `label`; `pending`
+    /// names the window button that waits for it, and that launch's serial.
     Launch {
         label: String,
         request: LaunchRequest,
         step: Option<StepLaunch>,
+        pending: Option<(u64, u64)>,
     },
     /// Check whether each path is there.
     Probe(Vec<String>),
@@ -109,6 +111,10 @@ pub(in crate::app) enum LauncherOutcome {
         ticket: Option<Ticket>,
         code: Option<i32>,
     },
+    /// The launch a window button waits for failed: its key and serial.
+    LaunchFailed((u64, u64)),
+    /// The process that launch started ended.
+    ProcessEnded((u64, u64)),
     /// A step of a run that had ended was dropped unrun.
     Dropped,
     Probed(Vec<(String, PathPresence)>),
@@ -137,6 +143,7 @@ pub(super) fn serve(
             label,
             request,
             step,
+            pending,
         } => {
             if let Some(step) = step {
                 if step.ticket.is_some_and(|ticket| !live.holds(ticket)) {
@@ -146,8 +153,12 @@ pub(super) fn serve(
                     return launch_watched(label, &request, step, outcomes, poster);
                 }
             }
+            let outcome = launch(&request);
+            if let Some(launch) = pending {
+                watch_pending(launch, outcome, outcomes, poster);
+            }
             LauncherOutcome::Launched {
-                outcome: launch(&request),
+                outcome,
                 label,
                 step,
             }
@@ -188,57 +199,5 @@ fn run_builtin(action: BuiltinLaunch) -> BuiltinResult {
             outcome: launch(&LaunchRequest::open(CONTROL_PANEL)),
             stands_in_for: None,
         },
-    }
-}
-
-/// Start a hidden run and hand its process to a thread that waits for its
-/// exit up to the step's timeout, reports it, and ends. The thread is never
-/// joined: it ends on its own within the timeout, or with the process.
-fn launch_watched(
-    label: String,
-    request: &LaunchRequest,
-    step: StepLaunch,
-    outcomes: &OutcomeQueue<LauncherOutcome>,
-    poster: WorkerPoster,
-) -> LauncherOutcome {
-    let mut process = match launch_hidden_watched(request) {
-        Ok(process) => process,
-        Err(code) => {
-            return LauncherOutcome::Launched {
-                label,
-                outcome: LaunchOutcome::Failed { code },
-                step: Some(step),
-            };
-        }
-    };
-    let outcomes = Arc::clone(outcomes);
-    let waiter_label = label.clone();
-    let waiter = std::thread::Builder::new()
-        .name("hidden-run".to_owned())
-        .spawn(move || {
-            let code = match process.wait(step.timeout) {
-                HiddenExit::Exited(code) => Some(code),
-                HiddenExit::StillRunning => None,
-            };
-            outcomes
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .push(LauncherOutcome::Exited {
-                    label: waiter_label,
-                    ticket: step.ticket,
-                    code,
-                });
-            let _ = poster.post_signal(SystemEvent::WorkResultsReady);
-        });
-    if waiter.is_err() {
-        eprintln!("hexway: {label} started, but its exit code cannot be watched");
-    }
-    LauncherOutcome::Launched {
-        label,
-        outcome: LaunchOutcome::Launched { process_id: None },
-        step: Some(StepLaunch {
-            watch_exit: waiter.is_ok(),
-            ..step
-        }),
     }
 }

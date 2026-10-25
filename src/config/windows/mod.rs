@@ -11,7 +11,9 @@ mod window_list_vocabulary;
 pub(in crate::config) use pin::PIN_KEYS;
 pub(in crate::config) use pin::read_pins;
 pub use pin::{PinRecord, untrusted_pin};
-pub use pin_edits::{pin_to_bar, unpin_from_bar};
+#[cfg(test)]
+pub use {pin::made_pin_trust, pin_edits::pin_to_bar};
+pub use pin_edits::{PinStep, pin_from_menu, pinned_id, same_target_text, unpin_from_bar};
 pub use window_list_keys::{EffectiveWindowList, WindowListLayer};
 pub use window_list_vocabulary::{BarAlignment, WindowButtons, WindowExpand, WindowGrouping, WindowScope};
 pub(in crate::config) use window_list_keys::{

@@ -36,12 +36,12 @@ impl AppState {
                 record,
             } => {
                 if let Some(request) = self.request_for(&target) {
-                    if let Some(pin) = record.as_deref().and_then(|record| record.strip_prefix("pin.")) {
-                        self.note_starting(text_key(&format!("pin:{pin}")));
-                    }
+                    let pin = record.as_deref().and_then(|record| record.strip_prefix("pin."));
+                    let key = pin.map(|pin| text_key(&format!("pin:{pin}")));
+                    let pending = key.map(|key| (key, self.note_starting(key)));
                     self.note_app_opened(&target);
                     self.runs.history.record(target.clone());
-                    self.request_launch(&label, request);
+                    self.request_slot_launch(&label, request, pending);
                 }
             }
             StartRun::OpenElevated { target, label, .. } => {

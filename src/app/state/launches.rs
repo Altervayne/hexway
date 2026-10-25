@@ -50,10 +50,17 @@ impl AppState {
 
     /// Hand a launch to the worker. `label` names it in a failure report.
     pub(super) fn request_launch(&self, label: &str, request: LaunchRequest) {
+        self.request_slot_launch(label, request, None);
+    }
+
+    /// Hand a launch to the worker for the window button and launch serial
+    /// `pending`, whose wait follows what the launch does.
+    pub(super) fn request_slot_launch(&self, label: &str, request: LaunchRequest, pending: Option<(u64, u64)>) {
         self.send_to_launcher(LauncherRequest::Launch {
             label: label.to_owned(),
             request,
             step: None,
+            pending,
         });
     }
 
@@ -69,6 +76,7 @@ impl AppState {
             label: label.to_owned(),
             request,
             step: Some(step),
+            pending: None,
         });
     }
 
@@ -148,6 +156,8 @@ impl AppState {
                     self.on_command_report(&label, LaunchReport::Failed(reason));
                 }
                 LauncherOutcome::Exited { .. } => {}
+                LauncherOutcome::LaunchFailed(launch) => self.on_slot_launch_failed(launch),
+                LauncherOutcome::ProcessEnded(launch) => self.on_slot_process_ended(launch),
                 LauncherOutcome::Dropped => {}
                 LauncherOutcome::Probed(results) => self.apply_path_probes(results),
                 LauncherOutcome::Builtin { label, result } => self.on_builtin_result(&label, result),

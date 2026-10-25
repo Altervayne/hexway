@@ -1,12 +1,13 @@
 //! What the hidden icons' face does with the pointer and the keys: a press
-//! and a release on one icon, left or right, close it and hand the icon up
-//! with its click or its menu; the foot opens the tray's settings; the wheel
-//! scrolls past four rows; arrows move the focus, which scrolls into view,
-//! Enter or Space selects, the menu key opens the app's menu, and typing
-//! finds an icon by its tooltip.
+//! and a release on one icon hand the icon up with its click, closing the
+//! face, or with its menu, the face staying while the app's menu shows; the
+//! foot opens the tray's settings; the wheel scrolls only rows the screen
+//! has no room for; arrows move the focus, which scrolls into view, Enter or
+//! Space selects, the menu key opens the app's menu, and typing finds an
+//! icon by its tooltip.
 
 // -- Crate Imports --
-use super::layout::{ACROSS, Line, MOST_ROWS, placed};
+use super::layout::{ACROSS, Line, placed};
 use super::{Target, TrayPanel};
 use crate::render::LogicalPoint;
 use crate::tray::TrayGesture;
@@ -38,7 +39,7 @@ impl TrayPanel {
     }
 
     /// The right button went down or came up at `position`; a press and a
-    /// release on one icon open its app's menu.
+    /// release on one icon open its app's menu, the face staying under it.
     pub fn on_secondary(&mut self, position: LogicalPoint, released: bool) -> PanelOutcome {
         let at = self.target_at(position);
         if !released {
@@ -47,7 +48,7 @@ impl TrayPanel {
         }
         match (self.pressed.take(), at) {
             (Some((Target::Icon(id), true)), Some(Target::Icon(here))) if id == here => {
-                PanelOutcome::closing(Some(PanelAction::TrayGesture { id, gesture: TrayGesture::ContextClick }))
+                PanelOutcome::asking(PanelAction::TrayGesture { id, gesture: TrayGesture::ContextClick })
             }
             _ => PanelOutcome::redraw(true),
         }
@@ -73,9 +74,13 @@ impl TrayPanel {
         PanelOutcome::redraw(true)
     }
 
-    /// Shift+F10 or the menu key: the focused icon's app's menu.
+    /// Shift+F10 or the menu key: the focused icon's app's menu, the face
+    /// staying under it.
     pub fn on_menu_key(&mut self) -> PanelOutcome {
-        self.focused_gesture(TrayGesture::KeyMenu)
+        match self.entries().get(self.focus) {
+            Some((_, cell)) => PanelOutcome::asking(PanelAction::TrayGesture { id: cell.id, gesture: TrayGesture::KeyMenu }),
+            None => PanelOutcome::redraw(false),
+        }
     }
 
     /// A character typed: it joins the filter, or Backspace takes one off.
@@ -116,7 +121,8 @@ impl TrayPanel {
         if line < self.first_line {
             self.first_line = line;
         }
-        while placed(&lines, self.first_line).iter().all(|(placed_line, _)| *placed_line != lines[line]) && self.first_line < line {
+        let most_rows = self.most_rows;
+        while placed(&lines, self.first_line, most_rows).iter().all(|(placed_line, _)| *placed_line != lines[line]) && self.first_line < line {
             self.first_line += 1;
         }
     }
@@ -128,13 +134,16 @@ impl TrayPanel {
         self.wheel_rest = total % 120;
         let lines = self.lines();
         let cell_rows = lines.iter().filter(|line| matches!(line, Line::Cells { .. })).count();
-        if notches == 0 || cell_rows <= MOST_ROWS {
+        let most_rows = self.most_rows;
+        if notches == 0 || cell_rows <= most_rows {
             return false;
         }
         let last = lines.len().saturating_sub(1);
         let before = self.first_line;
         self.first_line = (self.first_line as isize - notches as isize).clamp(0, last as isize) as usize;
-        while self.first_line > 0 && placed(&lines, self.first_line).len() < placed(&lines, self.first_line - 1).len() {
+        while self.first_line > 0
+            && placed(&lines, self.first_line, most_rows).len() < placed(&lines, self.first_line - 1, most_rows).len()
+        {
             self.first_line -= 1;
         }
         before != self.first_line

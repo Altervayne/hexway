@@ -49,7 +49,7 @@ pub(super) fn own_click(key: u64, press: PressActive, just_acted: bool) -> Click
     let windows = [key as isize];
     let button = ButtonState {
         windows: &windows,
-        starting: false,
+        just_launched: false,
         just_activated: just_acted,
         picker_open: false,
     };

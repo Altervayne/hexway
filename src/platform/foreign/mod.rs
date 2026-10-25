@@ -6,6 +6,7 @@
 mod activation;
 mod foreign_window;
 mod frame_bounds;
+mod menu_watch;
 mod placement_geometry;
 mod preview_source;
 mod shell_windows;
@@ -29,6 +30,7 @@ pub use foreign_window::WindowFlags;
 pub use foreign_window::{
     ForeignWindow, ProcessFacts, WindowOwner, process_facts, window_owner, window_process,
 };
+pub use menu_watch::{MenuWatch, take_menu_signals};
 pub use thumbnail::ThumbnailLink;
 pub use window_arrangement::{PlaceFrame, PlaceOutcome, PlaceState, PlaceTarget, place_window};
 pub use window_changes::{WindowChange, take_window_changes};

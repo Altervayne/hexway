@@ -14,6 +14,7 @@ use super::timers::{LABEL_DELAY, LABEL_TIMER};
 use crate::app::windows::app_lookup::AppLookup;
 use crate::app::windows::clicks::PressSample;
 use crate::app::windows::grouping::ListSlot;
+use crate::app::windows::launch_pending::{PENDING_WAIT, PendingLaunches};
 use crate::app::windows::model::{FactsWanted, WindowModel};
 use crate::app::windows::request_follow::RequestFollowUp;
 use crate::app::windows::switch_rules::{DoubleClickGuard, SwitchAttempt};
@@ -40,9 +41,9 @@ pub(super) struct WindowTracking {
     pub(super) guard: DoubleClickGuard,
     /// The switch Hexway asked for last.
     pub(super) last_attempt: Option<SwitchAttempt>,
-    /// Launches in flight from a slot, until a window of its app appears or
-    /// the wait ends.
-    pub(super) starting: Vec<(u64, Instant)>,
+    /// Launches in flight from a slot, until a window of its app appears, its
+    /// process ends or the wait ends.
+    pub(super) starting: PendingLaunches,
     /// Each bar's slots as last shown, for its clicks.
     pub(super) slots_by_bar: Vec<(WindowHandle, Vec<ListSlot>)>,
     /// Windows a person is dragging or sizing now: never placed meanwhile.
@@ -226,7 +227,7 @@ impl AppState {
     pub(super) fn note_launched_process(&mut self, process_id: Option<u32>) {
         self.windows
             .launched
-            .retain(|(_, at)| at.elapsed() < super::window_view::STARTING_WAIT);
+            .retain(|(_, at)| at.elapsed() < PENDING_WAIT);
         if let Some(process_id) = process_id {
             self.windows.launched.push((process_id, Instant::now()));
         }

@@ -11,7 +11,7 @@ use crate::app::status::WatchUntil;
 use crate::app::windows::flyout_refresh::{Refresh, SlotState, refresh_of, still_open_rows};
 use crate::app::windows::grouping::ListSlot;
 use crate::app::windows::request_follow::ArrangeAct;
-use crate::platform::ForeignWindow;
+use crate::platform::{ForeignWindow, WindowHandle};
 use crate::ui::{FlyoutChoice, FlyoutKind, MenuAction, WindowButtonHit, WindowFlyout};
 
 impl AppState {
@@ -188,12 +188,12 @@ impl AppState {
                     self.close_flyout(true);
                     return;
                 };
-                self.run_menu_action(menu_action, &slot);
+                self.run_menu_action(menu_action, bar, &slot);
             }
         }
     }
 
-    fn run_menu_action(&mut self, menu_action: MenuAction, slot: &ListSlot) {
+    fn run_menu_action(&mut self, menu_action: MenuAction, bar: WindowHandle, slot: &ListSlot) {
         match menu_action {
             MenuAction::NewWindow => {
                 self.close_flyout(false);
@@ -201,11 +201,11 @@ impl AppState {
             }
             MenuAction::PinToBar => {
                 self.close_flyout(true);
-                self.pin_slot(slot);
+                self.pin_slot(bar, slot);
             }
             MenuAction::UnpinFromBar => {
                 self.close_flyout(true);
-                self.unpin_slot(slot);
+                self.unpin_slot(bar, slot);
             }
             MenuAction::PinToStart => {
                 self.close_flyout(true);

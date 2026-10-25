@@ -2,7 +2,9 @@
 //! program's: shared by grouping, bar pins, Start's tiles and "New window". A
 //! window's app is its AppUserModelID when it carries one, else the program a
 //! Store frame hosts, else its own image path, compared ignoring case, so a
-//! web app or a Store app is never "the browser" or "the frame host".
+//! web app or a Store app is never "the browser" or "the frame host". A
+//! window's relaunch command never changes its group; it only names what a
+//! pin of the window runs.
 
 // -- Crate Imports --
 use super::model::WindowEntry;
@@ -57,13 +59,75 @@ pub(in crate::app) fn is_program_window(entry: &WindowEntry, path: &str) -> bool
     !path.is_empty() && path == normalized_path(program_path(entry))
 }
 
+/// What a command line runs, as far as it can be told.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::app) enum CommandLine<'command> {
+    /// A program alone.
+    Program(&'command str),
+    /// A program with options after it.
+    WithOptions(&'command str),
+    /// Nothing, or words that may be one path with spaces or a program with
+    /// arguments.
+    Unclear,
+}
+
+/// Read a command line: a quoted program and what follows it, or an
+/// unquoted one. Unquoted, a command that ends in `.exe` is one path, spaces
+/// and all; one with switches (`/x`, `-x`) after its `.exe` has options; any
+/// other with a space in it is unclear.
+pub(in crate::app) fn read_command(command: &str) -> CommandLine<'_> {
+    let command = command.trim();
+    let (program, rest) = match command.strip_prefix('"') {
+        Some(quoted) => quoted.split_once('"').unwrap_or((quoted, "")),
+        None if !command.contains(char::is_whitespace) => (command, ""),
+        None => match unquoted_program_end(command) {
+            Some(end) => command.split_at(end),
+            None => return CommandLine::Unclear,
+        },
+    };
+    let (program, rest) = (program.trim(), rest.trim());
+    match (program.is_empty(), rest.is_empty()) {
+        (true, _) => CommandLine::Unclear,
+        (false, true) => CommandLine::Program(program),
+        (false, false) if !command.starts_with('"') && !is_switch(rest) => CommandLine::Unclear,
+        (false, false) => CommandLine::WithOptions(program),
+    }
+}
+
+/// Where an unquoted command's program ends: just past the first `.exe`
+/// that ends a word.
+fn unquoted_program_end(command: &str) -> Option<usize> {
+    let lower = command.to_ascii_lowercase();
+    lower.match_indices(".exe").map(|(at, _)| at + 4).find(|end| {
+        lower[*end..].chars().next().is_none_or(char::is_whitespace)
+    })
+}
+
+/// Whether `rest` starts with a switch: `/x` or `-x`.
+fn is_switch(rest: &str) -> bool {
+    rest.starts_with('/') || rest.starts_with('-')
+}
+
+/// The program the window's relaunch command runs, when it runs a program
+/// alone: the one a pin of the window stands for, as written (`%VAR%`
+/// included).
+pub(in crate::app) fn relaunch_program(entry: &WindowEntry) -> Option<&str> {
+    let command = entry.identity.as_ref()?.relaunch_command.as_deref()?;
+    match read_command(command) {
+        CommandLine::Program(program) => Some(program),
+        CommandLine::WithOptions(_) | CommandLine::Unclear => None,
+    }
+}
+
 // #########
 // # Tests #
 // #########
 
 #[cfg(test)]
 mod tests {
-    use super::{app_key, is_program_window, normalized_path};
+    use super::{
+        CommandLine, app_key, is_program_window, normalized_path, program_path, read_command, relaunch_program,
+    };
     use crate::app::windows::model_tests::entry_of;
     use crate::platform::WindowIdentity;
 
@@ -81,17 +145,59 @@ mod tests {
         assert_eq!(app_key(&browser), "path:c:\\browser\\browser.exe");
         browser.identity = Some(WindowIdentity {
             app_user_model_id: Some("Web.App".to_owned()),
-            hosted_image_path: None,
-            explorer_folder: None,
+            ..WindowIdentity::default()
         });
         assert_eq!(app_key(&browser), "id:web.app");
         let mut frame = entry_of(2, "C:\\Windows\\System32\\ApplicationFrameHost.exe");
         frame.identity = Some(WindowIdentity {
-            app_user_model_id: None,
             hosted_image_path: Some("C:\\Apps\\Calc.exe".to_owned()),
-            explorer_folder: None,
+            ..WindowIdentity::default()
         });
         assert_eq!(app_key(&frame), "path:c:\\apps\\calc.exe");
         assert!(is_program_window(&frame, "c:\\APPS\\calc.exe"));
+    }
+
+    #[test]
+    fn a_command_line_gives_its_program_and_says_when_options_follow() {
+        let steam = "C:\\Program Files (x86)\\Steam\\steam.exe";
+        assert_eq!(read_command(&format!("\"{steam}\"")), CommandLine::Program(steam));
+        assert_eq!(read_command(&format!("  \"{steam}\"  ")), CommandLine::Program(steam));
+        assert_eq!(
+            read_command("\"C:\\Apps\\proxy.exe\" --app-id=abc"),
+            CommandLine::WithOptions("C:\\Apps\\proxy.exe")
+        );
+        assert_eq!(read_command("C:\\Tools\\x.exe -silent"), CommandLine::WithOptions("C:\\Tools\\x.exe"));
+        assert_eq!(read_command("C:\\Tools\\x.exe"), CommandLine::Program("C:\\Tools\\x.exe"));
+        assert_eq!(read_command("   "), CommandLine::Unclear);
+        assert_eq!(read_command("\"\""), CommandLine::Unclear);
+    }
+
+    #[test]
+    fn an_unquoted_path_with_spaces_is_one_program_and_anything_doubtful_is_unclear() {
+        let steam = "C:\\Program Files (x86)\\Steam\\steam.exe";
+        assert_eq!(read_command(steam), CommandLine::Program(steam), "never C:\\Program and options");
+        assert_eq!(read_command(&format!("{steam} /silent")), CommandLine::WithOptions(steam));
+        assert_eq!(read_command("C:\\Program Files\\App\\app.exe extra"), CommandLine::Unclear);
+        assert_eq!(read_command("C:\\My Tools\\run.bat now"), CommandLine::Unclear);
+        let inner = "C:\\My Apps\\my.exes\\tool.exe";
+        assert_eq!(read_command(inner), CommandLine::Program(inner), "an .exe inside a word is no end");
+    }
+
+    #[test]
+    fn only_a_relaunch_command_without_options_names_the_windows_program() {
+        let mut helper = entry_of(3, "C:\\Steam\\bin\\cef\\steamwebhelper.exe");
+        assert_eq!(relaunch_program(&helper), None, "no facts yet");
+        helper.identity = Some(WindowIdentity {
+            app_user_model_id: Some("Valve.Steam.Client".to_owned()),
+            relaunch_command: Some("\"C:\\Steam\\steam.exe\"".to_owned()),
+            ..WindowIdentity::default()
+        });
+        assert_eq!(relaunch_program(&helper), Some("C:\\Steam\\steam.exe"));
+        assert_eq!(program_path(&helper), "C:\\Steam\\bin\\cef\\steamwebhelper.exe", "grouping and matching keep the process");
+        helper.identity = Some(WindowIdentity {
+            relaunch_command: Some("\"C:\\Steam\\steam.exe\" -silent".to_owned()),
+            ..helper.identity.clone().unwrap_or_default()
+        });
+        assert_eq!(relaunch_program(&helper), None);
     }
 }

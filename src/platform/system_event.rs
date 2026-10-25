@@ -83,7 +83,8 @@ pub enum SystemEvent {
     /// `HSHELL_LANGUAGE`): the indicator reads it again.
     InputLanguageChanged,
     /// The tray thread handed over new tray icons or a new badge book (a
-    /// worker's signal), or Windows' switch for taskbar badges changed.
+    /// worker's signal), Windows' switch for taskbar badges changed, or the
+    /// menu of an icon the hidden icons' face waits on opened or closed.
     TrayChanged,
     /// A window of the Windows taskbar showed while Hexway hides it.
     TaskbarShown,
@@ -223,13 +224,33 @@ pub(super) fn take_pending_system_events() -> PendingSystemEvents {
     PENDING_SYSTEM_EVENTS.with(|pending| pending.replace(PendingSystemEvents::default()))
 }
 
+/// The most rounds one delivery takes, so two events that keep noting each
+/// other cannot hold the loop; what is left waits for the next handler call.
+const MAXIMUM_DELIVERY_ROUNDS: usize = 8;
+
+/// Deliver every pending event to `deliver`, and again whatever the delivery
+/// itself noted (a window event heard inside a call that pumps), so nothing
+/// noted meanwhile waits for an unrelated message to come along.
+pub(super) fn deliver_pending_system_events(mut deliver: impl FnMut(SystemEvent)) {
+    for _ in 0..MAXIMUM_DELIVERY_ROUNDS {
+        let pending = take_pending_system_events();
+        if pending.bits == 0 {
+            return;
+        }
+        pending.events().for_each(&mut deliver);
+    }
+}
+
 // #########
 // # Tests #
 // #########
 
 #[cfg(test)]
 mod tests {
-    use super::{PendingSystemEvents, SystemEvent, note_system_event, take_pending_system_events};
+    use super::{
+        MAXIMUM_DELIVERY_ROUNDS, PendingSystemEvents, SystemEvent, deliver_pending_system_events,
+        note_system_event, take_pending_system_events,
+    };
 
     #[test]
     fn a_noted_event_is_pending_once_however_often_it_arrives() {
@@ -315,6 +336,34 @@ mod tests {
             Some(SystemEvent::QuitForSetup)
         );
         assert_eq!(SystemEvent::ALL.last(), Some(&SystemEvent::QuitForSetup));
+    }
+
+    #[test]
+    fn an_event_noted_while_others_are_delivered_is_delivered_in_the_same_call() {
+        take_pending_system_events();
+        note_system_event(SystemEvent::WorkResultsReady);
+        let mut delivered = Vec::new();
+        deliver_pending_system_events(|event| {
+            if event == SystemEvent::WorkResultsReady {
+                note_system_event(SystemEvent::WindowsChanged);
+            }
+            delivered.push(event);
+        });
+        assert_eq!(delivered, [SystemEvent::WorkResultsReady, SystemEvent::WindowsChanged]);
+        assert_eq!(take_pending_system_events().events().count(), 0);
+    }
+
+    #[test]
+    fn two_events_that_keep_noting_each_other_end_after_the_rounds() {
+        take_pending_system_events();
+        note_system_event(SystemEvent::TrayChanged);
+        let mut rounds = 0;
+        deliver_pending_system_events(|_| {
+            rounds += 1;
+            note_system_event(SystemEvent::TrayChanged);
+        });
+        assert_eq!(rounds, MAXIMUM_DELIVERY_ROUNDS);
+        assert_eq!(take_pending_system_events().events().count(), 1, "left for the next call");
     }
 
     #[test]

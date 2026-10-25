@@ -1,12 +1,11 @@
-//! A centred bar's group holding still and settling, on an injected clock: a
-//! change waits 250 ms after the list last changed, a second at most, a
-//! splash that blinks open and shut moves nothing, a closed window's button
-//! stays drawn but answers nothing, Start and a menu hold the group, and a
-//! left-aligned bar lands every change at once. Then the glide's parts: a
-//! kept button slides, a new one fades in, a closed one fades out.
+//! The window list holding still only for a drag: on a left-aligned and a
+//! centred bar alike, a new window's button lands at once under a resting
+//! pointer, with Start or a menu open, while only a dragged button holds the
+//! list until it has flown home. Then the glide's parts: a kept button
+//! slides, a new one fades in, a closed one fades out.
 
 // -- Std Imports --
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 // -- Crate Imports --
 use super::glide_parts::{PartContent, glide_parts};
@@ -15,9 +14,12 @@ use crate::render::LayerMotion;
 use crate::ui::bar::Bar;
 use crate::ui::bar::layout_centred_tests::{lay_out_lineup, windows};
 use crate::ui::bar::layout_tests::{bar_size, spec};
+use crate::ui::bar::pointer::PointerEvent;
 use crate::ui::bar::spec::BarSpec;
 use crate::ui::bar::window_list::{FitMode, WindowListView};
-use crate::ui::bar::window_list_pointer_tests::{slot, view};
+use crate::ui::bar::window_list_bar::WindowButtonHit;
+use crate::ui::bar::window_list_pointer_tests::{centre, slot, view};
+use crate::ui::bar::window_list_tests::lay_out_with_list;
 
 fn bar(alignment: BarAlignment) -> Bar {
     let spec = BarSpec { alignment, ..spec(DockEdge::Bottom, BarForm::Docked, BarStyle::Premium, 48.0, BarWidth::Slim) };
@@ -34,97 +36,39 @@ fn shown(bar: &Bar) -> Vec<u64> {
     bar.window_list.shown().slots.iter().map(|slot| slot.key).collect()
 }
 
-/// A centred bar showing `keys`, its first view settled.
-fn settled(keys: &[u64]) -> Bar {
-    let mut bar = bar(BarAlignment::Centred);
-    bar.set_window_list(list(keys));
-    assert!(bar.land_settled(Instant::now() + Duration::from_secs(2)));
-    assert_eq!(shown(&bar), keys);
-    bar
-}
-
 #[test]
-fn a_new_window_waits_until_the_list_holds_still_for_250_ms() {
-    let mut bar = settled(&[1, 2]);
-    bar.set_window_list(list(&[1, 2, 3]));
-    let now = Instant::now();
-    assert_eq!(shown(&bar), [1, 2], "it waits");
-    let left = bar.settle_left(now).expect("a change waits");
-    assert!(left <= Duration::from_millis(250) && left > Duration::from_millis(200), "{left:?}");
-    assert!(!bar.land_settled(now + Duration::from_millis(100)));
-    assert!(bar.land_settled(now + Duration::from_millis(300)));
-    assert_eq!(shown(&bar), [1, 2, 3]);
-    assert_eq!(bar.settle_left(now), None, "nothing waits");
-}
-
-#[test]
-fn a_splash_that_closes_before_the_settle_moves_nothing() {
-    let mut bar = settled(&[1, 2]);
-    bar.set_window_list(list(&[1, 2, 3]));
-    assert_eq!(shown(&bar), [1, 2], "the splash waits");
-    bar.set_window_list(list(&[1, 2]));
-    assert_eq!(shown(&bar), [1, 2]);
-    assert_eq!(bar.settle_left(Instant::now()), None, "nothing left to land");
-    assert!(!bar.window_list.frozen());
-}
-
-#[test]
-fn a_flickering_window_cannot_hold_a_change_off_past_a_second() {
-    let mut bar = settled(&[1]);
-    let first = Instant::now();
-    bar.set_window_list(list(&[1, 2]));
-    for _ in 0..4 {
-        bar.set_window_list(list(&[1, 2, 3]));
+fn a_new_window_shows_at_once_under_a_resting_pointer_on_both_alignments() {
+    for alignment in [BarAlignment::Left, BarAlignment::Centred] {
+        let mut bar = bar(alignment);
+        bar.layout = lay_out_with_list(&bar.spec, bar.bar_size, 2);
         bar.set_window_list(list(&[1, 2]));
+        bar.on_mouse(PointerEvent::Moved { position: centre(&bar, 2) });
+        assert_eq!(bar.hovered_window_button(), Some(WindowButtonHit::Slot(2)), "{alignment:?}");
+        bar.set_start_open(true);
+        assert!(bar.set_window_list(list(&[1, 2, 3])), "{alignment:?}");
+        assert_eq!(shown(&bar), [1, 2, 3], "{alignment:?}: no wait for the pointer, Start or a settle");
+        assert!(!bar.window_list.frozen(), "{alignment:?}");
+        assert!(bar.set_window_list(list(&[1, 3])));
+        assert_eq!(shown(&bar), [1, 3], "{alignment:?}: a closed window's button goes at once");
+        assert!(!bar.window_list.is_placeholder(2));
     }
-    let left = bar.settle_left(first).expect("still waiting");
-    assert!(left <= Duration::from_secs(1), "{left:?}");
-    assert!(bar.land_settled(first + Duration::from_millis(1001)), "the ceiling lands it");
-    assert_eq!(shown(&bar), [1, 2]);
 }
 
 #[test]
-fn a_view_with_the_same_buttons_leaves_the_settle_s_time_alone() {
-    let mut bar = settled(&[1, 2]);
-    let start = Instant::now();
-    bar.set_window_list_at(list(&[1, 2, 3]), start);
-    let mut retitled = list(&[1, 2, 3]);
-    retitled.slots[2].label = "b".to_owned();
-    bar.set_window_list_at(retitled, start + Duration::from_millis(150));
-    assert!(!bar.land_settled(start + Duration::from_millis(249)));
-    assert!(bar.land_settled(start + Duration::from_millis(250)), "a new title is no new button");
-    assert_eq!(shown(&bar), [1, 2, 3]);
-}
-
-#[test]
-fn the_ceiling_lands_a_change_a_second_after_it_first_waited() {
-    let mut bar = settled(&[1, 2]);
-    let start = Instant::now();
-    for step in 0..=9_u64 {
-        let keys: &[u64] = if step % 2 == 0 { &[1, 2, 3] } else { &[1, 2, 4] };
-        bar.set_window_list_at(list(keys), start + Duration::from_millis(200 * step));
+fn only_a_dragged_button_holds_the_list_until_it_has_flown_home() {
+    for alignment in [BarAlignment::Left, BarAlignment::Centred] {
+        let mut bar = bar(alignment);
+        bar.set_window_list(list(&[1]));
+        bar.drag.lifted = true;
+        bar.follow_list_hold();
+        assert!(bar.window_list.frozen(), "{alignment:?}");
+        bar.set_window_list(list(&[1, 2]));
+        assert_eq!(shown(&bar), [1], "{alignment:?}: a lifted button holds it");
+        bar.drag.returning = true;
+        assert!(!bar.follow_list_hold(), "{alignment:?}: and so does its flight home");
+        assert!(bar.end_flight());
+        assert_eq!(shown(&bar), [1, 2], "{alignment:?}: the list lands once the flight is over");
     }
-    assert!(!bar.land_settled(start + Duration::from_millis(999)));
-    assert!(bar.land_settled(start + Duration::from_millis(1001)));
-    assert_eq!(shown(&bar), [1, 2, 4]);
-}
-
-#[test]
-fn a_file_dragged_over_the_bar_and_a_dragged_button_hold_a_due_change() {
-    let past = Instant::now().checked_sub(Duration::from_secs(2)).expect("a past instant");
-    let mut bar = settled(&[1]);
-    bar.set_file_over(true);
-    bar.set_window_list_at(list(&[1, 2]), past);
-    assert!(!bar.land_settled(Instant::now()), "the file holds it");
-    assert!(bar.set_file_over(false));
-    assert_eq!(shown(&bar), [1, 2], "let go, a due change lands at once");
-    bar.drag.lifted = true;
-    bar.set_window_list_at(list(&[1]), past);
-    assert!(!bar.land_settled(Instant::now()), "a lifted button holds it");
-    bar.drag.returning = true;
-    assert!(!bar.land_settled(Instant::now()), "and so does its flight home");
-    assert!(bar.end_flight());
-    assert_eq!(shown(&bar), [1], "home moves once the flight is over");
 }
 
 #[test]
@@ -149,46 +93,6 @@ fn a_glide_under_way_ends_when_the_look_or_the_size_changes() {
     bar.spec = BarSpec { aesthetic: BarStyle::Console, ..spec };
     bar.begin_glide(&four, size, now);
     assert!(bar.glide_base(&four).is_none(), "a new look lands at once");
-}
-
-#[test]
-fn a_closed_window_s_button_stays_drawn_and_inert_until_the_pointer_comes() {
-    let mut bar = settled(&[1, 2, 3]);
-    bar.set_window_list(list(&[1, 3]));
-    assert!(bar.window_list.is_placeholder(2), "it answers nothing");
-    assert!(bar.draws_gone_buttons(), "it still draws as it was");
-    bar.set_pointer_over(true);
-    assert!(!bar.draws_gone_buttons(), "under the pointer its place is empty");
-}
-
-#[test]
-fn start_and_a_menu_hold_the_group_and_letting_go_lands_a_change_that_is_due() {
-    let mut bar = settled(&[1]);
-    let now = Instant::now();
-    bar.set_start_open(true);
-    bar.set_window_list(list(&[1, 2]));
-    assert_eq!(bar.settle_left(now), None, "held: no timer");
-    assert!(!bar.land_settled(now + Duration::from_secs(2)), "Start holds it");
-    bar.set_start_open(false);
-    assert!(bar.land_settled(now + Duration::from_secs(2)));
-    assert_eq!(shown(&bar), [1, 2]);
-    assert!(!bar.hold_group(true), "nothing waits, so nothing to draw");
-    bar.set_window_list(list(&[1]));
-    assert!(!bar.land_settled(now + Duration::from_secs(3)), "a menu holds it");
-    assert!(bar.hold_group(false), "let go, the bar draws again to time the change");
-    assert_eq!(shown(&bar), [1, 2], "not due yet");
-    assert!(bar.land_settled(now + Duration::from_secs(3)));
-    assert_eq!(shown(&bar), [1]);
-}
-
-#[test]
-fn a_left_aligned_bar_lands_at_once_and_ignores_start_and_menus() {
-    let mut bar = bar(BarAlignment::Left);
-    bar.set_start_open(true);
-    bar.hold_group(true);
-    bar.set_window_list(list(&[1, 2]));
-    assert_eq!(shown(&bar), [1, 2]);
-    assert_eq!(bar.settle_left(Instant::now()), None);
 }
 
 #[test]

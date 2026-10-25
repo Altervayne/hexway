@@ -14,13 +14,16 @@ pub(super) mod finish_rules;
 pub(super) mod flyout_refresh;
 pub(super) mod grouping;
 pub(super) mod identity;
+pub(super) mod launch_pending;
 pub(super) mod matcher;
 pub(super) mod menu_capture;
 pub(super) mod model;
 #[cfg(test)]
 mod model_tests;
+pub(super) mod pin_target;
 pub(super) mod preview_rules;
 pub(super) mod request_follow;
+pub(super) mod slot_launch;
 pub(super) mod switch_rules;
 pub(super) mod taskbar_marks;
 pub(super) mod tracking_rules;

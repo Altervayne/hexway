@@ -159,8 +159,7 @@ mod tests {
         assert_ne!(first.generation, again.generation);
         let identity = WindowIdentity {
             app_user_model_id: Some("Stale.App".to_owned()),
-            hosted_image_path: None,
-            explorer_folder: None,
+            ..WindowIdentity::default()
         };
         assert!(!model.take_identity(first.window, first.generation, identity));
         let entry = model.entry(5).unwrap();
@@ -221,8 +220,7 @@ mod tests {
         assert!(model.unresolved_frame(1).is_some());
         let found = WindowIdentity {
             app_user_model_id: Some("Microsoft.WindowsCalculator!App".to_owned()),
-            hosted_image_path: None,
-            explorer_folder: None,
+            ..WindowIdentity::default()
         };
         model.take_identity(wanted.window, wanted.generation, found);
         assert!(model.unresolved_frame(1).is_none());

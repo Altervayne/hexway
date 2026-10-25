@@ -7,7 +7,8 @@
 //! answering where an icon is, what a click on an icon sends its app, where
 //! each icon shows (Windows' own icons Hexway shows its own of are off by
 //! default) and where a dragged one lands, how a dark glyph is
-//! re-inked, and when Hexway shows an app's balloon itself. Beside the icons,
+//! re-inked, when Hexway shows an app's balloon itself, and how long the
+//! hidden icons' face stays open for an app's menu. Beside the icons,
 //! the badge book: the overlay icons, their descriptions and progress apps
 //! set on their windows through the taskbar list, when the bar is handed it,
 //! and when the apps are asked to send them again; the thumbnail toolbars
@@ -32,6 +33,7 @@ mod badges;
 mod banners;
 mod clicks;
 mod drag;
+mod face_menu;
 mod forward;
 mod icon_message;
 mod identity;
@@ -68,6 +70,7 @@ pub(crate) use badges::{BadgeBook, BadgeChange, BadgeRecord, Progress, REPLAY_GR
 pub(crate) use banners::{BalloonFate, BannerStack, balloon_fate, balloon_unread};
 pub(crate) use clicks::{CallbackPost, TrayGesture, callback_posts};
 pub(crate) use drag::{DragGround, DropAim, ScreenBox, aim, drop_move, lifts, marker_slot};
+pub(crate) use face_menu::{FaceMenu, FaceMenuHold, MenuHold, MenuSignal};
 pub(crate) use forward::{DRAIN_WAIT, ForwardQueue, NOTICE_TIMEOUT, REQUEST_TIMEOUT, REQUEST_WAIT, Routing};
 pub(crate) use identity::{LiveIconKey, ProcessStamp, TrayFacts, handle_bits, same_program};
 pub(crate) use inbox::take_payload;

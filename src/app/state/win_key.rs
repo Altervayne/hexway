@@ -125,14 +125,11 @@ impl AppState {
             .filter_map(|bits| model.entry(*bits))
             .max_by_key(|entry| entry.last_active)
             .map(|entry| entry.bits());
-        let starting = self
-            .windows
-            .starting
-            .iter()
-            .any(|(key, _)| *key == slot.key);
+        let now = std::time::Instant::now();
+        let just_launched = self.windows.starting.just_launched(slot.key, now, crate::platform::double_click_time());
         let plan = win_number_plan(
             &slot.windows,
-            starting,
+            just_launched,
             press,
             WinNumberInput { shift: mods.shift, control: mods.control, alt: mods.alt },
             front,

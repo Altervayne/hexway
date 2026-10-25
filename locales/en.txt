@@ -145,6 +145,12 @@ administrator_only = Runs as administrator: close it from its own window
 # Under a close row whose windows run as administrator. {count}: how many.
 administrator_some[one] = One runs as administrator: close it from its own window
 administrator_some[other] = {count} run as administrator: close them from their own windows
+# Under a pin row that cannot act: nothing says which program opens the window.
+pin_no_program = Hexway cannot find this window's program
+# Under a pin row that cannot act: the app starts with options a pin cannot keep.
+pin_with_options = This app needs launch options a pin cannot keep
+# On the run chip: a pin of the app was made between opening the menu and the click.
+pin_already = Already pinned to the bar
 
 [window_list]
 # After a hung window's title on its button.

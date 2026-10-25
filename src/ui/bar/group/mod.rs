@@ -1,5 +1,6 @@
-//! The centred group's motion: what holds it still and when a change to its
-//! buttons lands (`hold`), and the glide that takes it there (`glide`).
+//! The window list's motion: what holds it still while buttons are dragged
+//! (`hold`), and the glide that takes a centred group where it lands
+//! (`glide`).
 
 // Submodules.
 mod glide;
@@ -8,9 +9,8 @@ mod hold;
 #[cfg(test)]
 mod hold_tests;
 
-/// Both halves of the group's motion, as one bar keeps them.
+/// The group's glide, as one bar keeps it.
 #[derive(Debug, Default)]
 pub(super) struct GroupMotion {
-    hold: hold::GroupHold,
     glide: glide::GroupGlide,
 }

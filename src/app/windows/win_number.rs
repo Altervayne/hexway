@@ -30,10 +30,12 @@ pub enum WinNumberAct {
 
 /// Decide the chord from the button's windows, in their stable order, what was
 /// in front when the chord was pressed, and the keys held. `front` is the
-/// button's window truly in front, `recent` its most recently active one.
+/// button's window truly in front, `recent` its most recently active one;
+/// `just_launched` says a launch from the button began within the
+/// double-click time, as a click reads it.
 pub fn win_number_plan(
     windows: &[isize],
-    starting: bool,
+    just_launched: bool,
     press: PressActive,
     input: WinNumberInput,
     front: Option<isize>,
@@ -46,7 +48,7 @@ pub fn win_number_plan(
         return WinNumberAct::LaunchNew;
     }
     if windows.is_empty() {
-        return if starting && !input.control {
+        return if just_launched && !input.control {
             WinNumberAct::Nothing
         } else {
             WinNumberAct::LaunchNew
@@ -89,7 +91,22 @@ mod tests {
     }
 
     #[test]
-    fn not_running_launches_and_a_launch_in_flight_waits() {
+    fn a_press_after_the_double_click_time_launches_again_while_the_first_still_waits() {
+        use crate::app::windows::launch_pending::PendingLaunches;
+        use std::time::{Duration, Instant};
+        let start = Instant::now();
+        let mut launches = PendingLaunches::default();
+        launches.note(7, start);
+        let double_click = Duration::from_millis(500);
+        let plan = |at: Instant| win_number_plan(&[], launches.just_launched(7, at, double_click), front(None), PLAIN, None, None);
+        assert_eq!(plan(start + Duration::from_millis(100)), WinNumberAct::Nothing, "a key bounce");
+        let later = start + Duration::from_secs(2);
+        assert!(launches.is_pending(7, later));
+        assert_eq!(plan(later), WinNumberAct::LaunchNew, "never absorbed for the whole wait");
+    }
+
+    #[test]
+    fn not_running_launches_and_a_press_on_a_launch_just_made_waits() {
         assert_eq!(
             win_number_plan(&[], false, front(None), PLAIN, None, None),
             WinNumberAct::LaunchNew

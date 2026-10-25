@@ -6,7 +6,7 @@
 //! face; then the foot's rule and its link to the tray's settings.
 
 // -- Crate Imports --
-use super::layout::{HEADER, Line, PADDING, cell, foot_link, panel_size, placed, rect, view_height};
+use super::layout::{HEADER, Line, PADDING, cell, foot_link, panel_size, placed, rect};
 use super::{Target, TrayPanel, shifted};
 use crate::config::BarStyle;
 use crate::render::theme::Palette;
@@ -35,12 +35,13 @@ impl TrayPanel {
 
     fn draw(&self, context: &mut RenderContext<'_>, palette: &Palette) -> Result<(), RenderError> {
         let lines = self.lines();
-        let panel = self.frame.panel_rect(panel_size(&lines, self.first_line));
+        let content = self.content_height();
+        let panel = self.frame.panel_rect(panel_size(content));
         let origin = LogicalPoint { x: panel.left, y: panel.top };
         self.frame.draw_under(context, palette, self.style, panel)?;
         let entries = self.entries();
         let focused = entries.get(self.focus).map(|(_, cell)| cell.id).filter(|_| self.focus_shown);
-        for (line, top) in placed(&lines, self.first_line) {
+        for (line, top) in placed(&lines, self.first_line, self.most_rows) {
             // The filter and the headers line up with the cells under them.
             let band = shifted(rect(PADDING, top, panel.width() - PADDING * 2.0, HEADER), origin);
             match line {
@@ -83,7 +84,7 @@ impl TrayPanel {
                 }
             }
         }
-        self.draw_foot(context, palette, origin, view_height(&lines, self.first_line), panel.width())?;
+        self.draw_foot(context, palette, origin, content, panel.width())?;
         self.frame.draw_over(context, palette, self.style, panel)
     }
 

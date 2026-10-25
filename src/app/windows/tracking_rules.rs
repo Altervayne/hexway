@@ -109,10 +109,24 @@ pub(in crate::app) fn foreign_foreground(
         .collect()
 }
 
+/// Whether facts asked for start the wait that shows held windows
+/// regardless: something is held and no wait runs yet, so a later request
+/// never pushes a running wait back.
+pub(in crate::app) fn starts_facts_wait(wait_armed: bool, holds: bool) -> bool {
+    holds && !wait_armed
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{ListChanges, Repaint, retry_wait};
+    use super::{ListChanges, Repaint, retry_wait, starts_facts_wait};
     use std::time::Duration;
+
+    #[test]
+    fn the_facts_wait_starts_once_and_only_for_a_held_window() {
+        assert!(starts_facts_wait(false, true), "a new window is held");
+        assert!(!starts_facts_wait(true, true), "a running wait is never pushed back");
+        assert!(!starts_facts_wait(false, false), "a folder read again holds nothing");
+    }
 
     #[test]
     fn a_title_alone_waits_and_anything_else_repaints_at_once() {

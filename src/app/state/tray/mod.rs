@@ -12,6 +12,7 @@ mod badge_pictures;
 mod banner_pictures;
 mod badge_view;
 mod call_view;
+mod face_menu_hold;
 mod picture_upkeep;
 mod start_badges;
 mod thumb_view;
@@ -134,6 +135,9 @@ pub(super) struct TraySide {
     /// The apps' overlay icons and progress, as the tray thread last handed
     /// them over.
     pub(super) badges: tray_badges::BadgeSide,
+    /// The app's menu the hidden icons' face is held open for, and the watch
+    /// on its process's menus.
+    pub(super) face_menu: crate::tray::FaceMenuHold<crate::platform::MenuWatch>,
 }
 
 impl AppState {
@@ -172,9 +176,10 @@ impl AppState {
         self.sync_hive_hotkeys();
     }
 
-    /// The tray thread handed over a new model or a new badge book: each is
-    /// taken on its own.
+    /// The tray thread handed over a new model or a new badge book, or the
+    /// menu the face waits on moved: each is taken on its own.
     pub(super) fn on_tray_changed(&mut self) {
+        self.follow_face_menu();
         self.take_badges();
         let Some(snapshot) = self.tray.role.host().and_then(TrayHost::take_snapshot) else {
             return;

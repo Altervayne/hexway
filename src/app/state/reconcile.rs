@@ -211,10 +211,7 @@ impl AppState {
                 self.reconcile_owed = true;
                 self.note_render_failure("bar surface creation failed", &error);
             }
-            Err(error) => eprintln!(
-                "hexway: bar for {} could not be built: {error}",
-                screen.monitor.device_name
-            ),
+            Err(error) => eprintln!("hexway: bar for {} could not be built: {error}", screen.monitor.device_name),
         }
     }
 
@@ -246,5 +243,6 @@ impl AppState {
             Err(error) => self.note_render_failure("frame draw failed", &error),
         }
         self.follow_bar_pictures(index);
+        self.follow_list_anchors(index);
     }
 }

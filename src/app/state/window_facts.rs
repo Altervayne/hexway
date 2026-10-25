@@ -16,7 +16,7 @@ use crate::app::request_worker::{
     OutcomeQueue, RequestWorker, ServeOrder, outcome_queue, take_outcomes,
 };
 use crate::app::windows::model::FactsWanted;
-use crate::app::windows::tracking_rules::retry_wait;
+use crate::app::windows::tracking_rules::{retry_wait, starts_facts_wait};
 use crate::error::Error;
 use crate::platform::{ForeignWindow, SystemEvent, WindowIdentity, window_identity};
 
@@ -40,6 +40,8 @@ pub(in crate::app) struct FactsOutcome {
 pub(in crate::app) struct WindowFactsWorker {
     pub(in crate::app) worker: RequestWorker<FactsRequest>,
     outcomes: OutcomeQueue<FactsOutcome>,
+    /// The wait for held windows is running.
+    wait_armed: bool,
 }
 
 impl AppState {
@@ -49,7 +51,7 @@ impl AppState {
         let poster = self.host.handle().worker_poster();
         let worker = RequestWorker::spawn(
             "window-facts",
-            ServeOrder::InOrder,
+            ServeOrder::InOrderPromptly,
             Arc::clone(&outcomes),
             move || {
                 if let Err(error) = poster.post_signal(SystemEvent::WorkResultsReady) {
@@ -63,34 +65,46 @@ impl AppState {
             },
         )
         .map_err(crate::app::Error::from)?;
-        self.workers.window_facts = Some(WindowFactsWorker { worker, outcomes });
+        self.workers.window_facts = Some(WindowFactsWorker {
+            worker,
+            outcomes,
+            wait_armed: false,
+        });
         Ok(())
     }
 
     /// Ask for the facts of new windows, and start the wait that shows them
-    /// regardless.
+    /// regardless. The wait starts once for every window held: a later
+    /// request, a new window's or a folder read again, never pushes it back.
     pub(super) fn request_window_facts(&mut self, wanted: Vec<FactsWanted>) {
         if wanted.is_empty() {
             return;
         }
+        let Some(facts) = &mut self.workers.window_facts else {
+            self.windows.model.release_held();
+            return;
+        };
         let mut asked = false;
-        if let Some(facts) = &self.workers.window_facts {
-            for wanted in wanted {
-                asked |= facts.worker.request(FactsRequest {
-                    window: wanted.window,
-                    generation: wanted.generation,
-                    class_name: wanted.class_name,
-                });
-            }
+        for wanted in wanted {
+            asked |= facts.worker.request(FactsRequest {
+                window: wanted.window,
+                generation: wanted.generation,
+                class_name: wanted.class_name,
+            });
         }
         if !asked {
             self.windows.model.release_held();
+            return;
+        }
+        let holds = self.windows.model.entries().iter().any(|entry| entry.held);
+        if !starts_facts_wait(facts.wait_armed, holds) {
             return;
         }
         let scheduled = self
             .host
             .handle()
             .start_interval_timer(WINDOW_FACTS_TIMER, HELD_WINDOW_WAIT);
+        facts.wait_armed = scheduled.is_ok();
         if scheduled.is_err() {
             self.windows.model.release_held();
         }
@@ -99,6 +113,9 @@ impl AppState {
     /// The wait for new windows' apps ended: show them all.
     pub(super) fn on_window_facts_wait_ended(&mut self) {
         self.host.handle().stop_timer(WINDOW_FACTS_TIMER);
+        if let Some(facts) = &mut self.workers.window_facts {
+            facts.wait_armed = false;
+        }
         if self.windows.model.release_held() {
             self.refresh_window_lists();
         }
