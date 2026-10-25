@@ -13,9 +13,10 @@
 // -- Crate Imports --
 use super::super::AppState;
 use super::StatusKind;
-use crate::app::status::{BellAct, PressEffect, ReleaseEffect, bell_act};
+use crate::app::status::{BellAct, PressEffect, ReleaseEffect, bell_act, focus_back_target};
 use crate::platform::{
-    MouseButton, MouseEvent, ShellSurfaceKind, SystemPanel, WindowHandle, return_focus, trace_click,
+    MouseButton, MouseEvent, ShellSurfaceKind, SystemPanel, WindowHandle, return_focus, trace_click, traced_window_of,
+    window_before_shell,
 };
 use crate::render::{MotionScale, Presence};
 use crate::ui::StartAnchor;
@@ -109,13 +110,18 @@ impl AppState {
         }
     }
 
-    /// Hand the focus back to the app window that was in front last, as a
-    /// click on the taskbar that closes a shell surface leaves it.
+    /// Hand the focus back to the app, as a click on the taskbar that closes
+    /// a shell surface leaves it: to the window in front before the surface
+    /// when it is still listed, else to the one in front most recently.
     pub(in crate::app::state) fn focus_back_to_app(&self) {
         let entries = self.windows.model.entries().iter();
-        let last = entries.filter(|entry| entry.is_listed() && entry.last_active > 0).max_by_key(|entry| entry.last_active);
-        trace_click(|| format!("the focus goes back to an app: {}", last.is_some()));
-        if let Some(entry) = last {
+        let listed: Vec<(isize, u64)> = entries
+            .filter(|entry| entry.is_listed() && entry.window().is_alive())
+            .map(|entry| (entry.bits(), entry.last_active))
+            .collect();
+        let target = focus_back_target(window_before_shell(), &listed);
+        trace_click(|| format!("the focus goes back to {target:?}: {}", target.map_or_else(String::new, |to| traced_window_of(to.bits()))));
+        if let Some(entry) = target.and_then(|to| self.windows.model.entry(to.bits())) {
             return_focus(entry.window());
         }
     }

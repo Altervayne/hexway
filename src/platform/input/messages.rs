@@ -49,11 +49,10 @@ pub(in crate::platform) fn handle_input_message(
         let mut decoded = decode_mouse_message(window, message, wparam, lparam);
         trace_mouse_message(window, message, lparam, decoded.release_capture_after);
         if let Some(MouseEvent::Pressed { front, .. }) = decoded.event.as_mut() {
-            // The style a click took off a bar goes back at the press at the
-            // latest, and the press on that bar learns what was in front.
-            let (restored, owed_front) = settle_click_activation(window);
-            *front = owed_front;
-            trace_press_activation(window, restored, owed_front);
+            // A press on a bar disarms the bars and learns the shell surface
+            // its click took the foreground from.
+            *front = settle_click_activation(window);
+            trace_press_activation(window, *front);
         }
         if let Some(event) = decoded.event {
             with_current_handler(|handler| {

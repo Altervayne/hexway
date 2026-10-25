@@ -53,11 +53,9 @@ fn image_file_name(window: HWND) -> String {
     file_name(&path).to_owned()
 }
 
-/// The shell surface in front, if one is: the class is read first, and the
-/// process only for an immersive one.
-pub fn front_shell_surface() -> Option<ShellSurfaceKind> {
-    // SAFETY: a parameterless query.
-    let window = unsafe { GetForegroundWindow() };
+/// The shell surface `window` is, if it is one: the class is read first, and
+/// the process only for an immersive one.
+pub(in crate::platform) fn shell_surface_of(window: HWND) -> Option<ShellSurfaceKind> {
     if window.0.is_null() {
         return None;
     }
@@ -66,6 +64,12 @@ pub fn front_shell_surface() -> Option<ShellSurfaceKind> {
         return None;
     }
     shell_surface_kind(&class, &image_file_name(window))
+}
+
+/// The shell surface in front, if one is.
+pub(in crate::platform) fn front_shell_surface() -> Option<ShellSurfaceKind> {
+    // SAFETY: a parameterless query.
+    shell_surface_of(unsafe { GetForegroundWindow() })
 }
 
 /// `window` as the click trace says it: its class and its program's file
@@ -81,6 +85,11 @@ pub(in crate::platform) fn traced_window(window: HWND) -> String {
 pub fn traced_foreground() -> String {
     // SAFETY: a parameterless query.
     traced_window(unsafe { GetForegroundWindow() })
+}
+
+/// The window with handle `bits` as the click trace says it.
+pub fn traced_window_of(bits: isize) -> String {
+    traced_window(HWND(bits as *mut core::ffi::c_void))
 }
 
 // #########

@@ -101,6 +101,9 @@ pub enum SystemEvent {
     /// Windows removed the hook a second time within a minute: the shortcuts
     /// stay off until the next start (WK-12).
     WinKeyHookGone,
+    /// A bar became the active window with no click of its own in flight and
+    /// no button held: the focus it took goes back to the app.
+    BarActivatedUnasked,
     /// A setup or the uninstaller asked Hexway to quit before its files
     /// change. Delivered last, after whatever else is pending.
     QuitForSetup,
@@ -108,7 +111,7 @@ pub enum SystemEvent {
 
 impl SystemEvent {
     /// Every event, in delivery order.
-    const ALL: [SystemEvent; 31] = [
+    const ALL: [SystemEvent; 32] = [
         SystemEvent::ShellRestarted,
         SystemEvent::DisplayChanged,
         SystemEvent::WatchedFilesChanged,
@@ -139,10 +142,11 @@ impl SystemEvent {
         SystemEvent::WinChordPressed,
         SystemEvent::WinKeyHookBack,
         SystemEvent::WinKeyHookGone,
+        SystemEvent::BarActivatedUnasked,
         SystemEvent::QuitForSetup,
     ];
 
-    pub(super) fn bit(self) -> u32 {
+    pub(super) fn bit(self) -> u64 {
         match self {
             SystemEvent::ShellRestarted => 1 << 0,
             SystemEvent::DisplayChanged => 1 << 1,
@@ -174,12 +178,13 @@ impl SystemEvent {
             SystemEvent::WinChordPressed => 1 << 27,
             SystemEvent::WinKeyHookBack => 1 << 28,
             SystemEvent::WinKeyHookGone => 1 << 29,
-            SystemEvent::QuitForSetup => 1 << 30,
+            SystemEvent::BarActivatedUnasked => 1 << 30,
+            SystemEvent::QuitForSetup => 1 << 31,
         }
     }
 
     /// The event a bit stands for, as a worker's signal carries it.
-    pub(super) fn from_bit(bit: u32) -> Option<SystemEvent> {
+    pub(super) fn from_bit(bit: u64) -> Option<SystemEvent> {
         Self::ALL.into_iter().find(|event| event.bit() == bit)
     }
 }
@@ -191,7 +196,7 @@ impl SystemEvent {
 /// The set of events received and not yet delivered.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) struct PendingSystemEvents {
-    bits: u32,
+    bits: u64,
 }
 
 impl PendingSystemEvents {
@@ -287,10 +292,10 @@ mod tests {
             assert_eq!(SystemEvent::from_bit(event.bit()), Some(event));
             assert_eq!(event.bit().count_ones(), 1, "{event:?}");
             let carried = usize::try_from(event.bit()).expect("fits a wparam");
-            assert_eq!(SystemEvent::from_bit(carried as u32), Some(event));
+            assert_eq!(SystemEvent::from_bit(carried as u64), Some(event));
         }
         assert!(
-            SystemEvent::ALL.len() < u32::BITS as usize,
+            SystemEvent::ALL.len() < u64::BITS as usize,
             "room for more events"
         );
         assert_eq!(SystemEvent::from_bit(0), None);
@@ -298,8 +303,8 @@ mod tests {
 
     #[test]
     fn the_bits_follow_the_delivery_order_with_no_gap_and_the_tray_is_the_newest() {
-        let bits: Vec<u32> = SystemEvent::ALL.iter().map(|event| event.bit()).collect();
-        let expected: Vec<u32> = (0..SystemEvent::ALL.len() as u32).map(|shift| 1 << shift).collect();
+        let bits: Vec<u64> = SystemEvent::ALL.iter().map(|event| event.bit()).collect();
+        let expected: Vec<u64> = (0..SystemEvent::ALL.len() as u32).map(|shift| 1 << shift).collect();
         assert_eq!(bits, expected);
         assert_eq!(SystemEvent::StatusChanged.bit(), 1 << 20);
         assert_eq!(SystemEvent::PowerChanged.bit(), 1 << 21);

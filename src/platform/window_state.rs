@@ -7,12 +7,16 @@ use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent,
 };
+use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::WindowsAndMessaging::{
-    GWLP_USERDATA, GetWindowLongPtrW, SetWindowLongPtrW,
+    GWLP_USERDATA, GetWindowLongPtrW, GetWindowThreadProcessId, SetWindowLongPtrW,
 };
 
 // -- Crate Imports --
 use super::appbar::AppbarPlacement;
+use super::foreign::class_of;
+use super::mouse_activation::follow_hover;
+use super::window_class::HEXWAY_WINDOW_CLASS;
 use super::reassert_budget::ReassertBudget;
 use super::window_frame::CaptionHitMap;
 use super::window_roles::WindowRole;
@@ -94,6 +98,15 @@ pub(super) fn window_role(window: HWND) -> Option<WindowRole> {
     window_state_mut(window).map(|state| state.role)
 }
 
+/// What `window` is for when it is any window at all: one of this thread's
+/// windows of Hexway's class, whose state is then read; `None` for another
+/// thread's window or one of another class, such as an input method's.
+pub(super) fn hexway_role(window: HWND) -> Option<WindowRole> {
+    // SAFETY: plain queries; the handle may be any process's window.
+    let ours = unsafe { GetWindowThreadProcessId(window, None) == GetCurrentThreadId() };
+    (ours && class_of(window) == HEXWAY_WINDOW_CLASS).then(|| window_role(window)).flatten()
+}
+
 /// Borrow the per-window state for a window, if it has been attached.
 pub(super) fn window_state_mut(window: HWND) -> Option<&'static mut WindowState> {
     // SAFETY: `GWLP_USERDATA` holds the `Box<WindowState>` pointer from
@@ -138,6 +151,11 @@ pub(super) fn release_mouse_capture() {
 /// `TrackMouseEvent(TME_LEAVE)` request fires exactly once and disarms, so the
 /// flag lets a stream of moves spend the syscall only when re-arming is needed.
 pub(super) fn arm_mouse_leave_tracking(window: HWND) {
+    // The first move in: a bar arms with a shell surface in front, and drops
+    // a stale arm with none.
+    if window_state_mut(window).is_some_and(|state| !state.mouse_leave_armed) {
+        follow_hover(window);
+    }
     let Some(state) = window_state_mut(window) else {
         return;
     };

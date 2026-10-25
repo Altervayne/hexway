@@ -28,10 +28,11 @@ use windows::core::w;
 use super::window_changes::{
     ShellHookNotice, WindowChange, decode_shell_hook, mark_replacement, mark_window,
 };
-use super::shell_surface::traced_window;
+use super::shell_surface::{shell_surface_of, traced_window};
 use super::window_enumeration::is_hexway_window;
 use crate::platform::callback_guard::caught;
 use crate::platform::message_loop::with_current_handler;
+use crate::platform::mouse_activation::follow_foreground;
 use crate::platform::system_event::{SystemEvent, note_system_event};
 use crate::platform::tray::trace_foreground_change;
 use crate::platform::window::WindowHandle;
@@ -222,6 +223,9 @@ fn note_window_event(event: u32, window: HWND, object: i32, child: i32) {
     let change = match event {
         EVENT_SYSTEM_FOREGROUND => {
             trace_foreground_change(|| traced_window(window));
+            let ours = is_hexway_window(window.0 as isize);
+            let surface = if ours { None } else { shell_surface_of(window) };
+            follow_foreground(window, ours, surface);
             WindowChange::ACTIVATED
         }
         EVENT_SYSTEM_MINIMIZESTART | EVENT_SYSTEM_MINIMIZEEND => WindowChange::MINIMIZED,

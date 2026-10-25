@@ -113,7 +113,8 @@ pub use foreign::{
     is_hexway_window, place_window, process_facts, read_window, request_close, request_minimize,
     return_focus, take_menu_signals, take_window_changes, window_icon, window_identity, window_owner, window_process,
 };
-pub use foreign::{ShellSurfaceKind, traced_foreground};
+pub use foreign::{ShellSurfaceKind, traced_foreground, traced_window_of};
+pub use mouse_activation::window_before_shell;
 pub use held_chord::forget_hotkey_chord;
 pub use hotkey::{EscapeHotkey, HotkeyError, HotkeyRegistration, WinKeyMaskChord, probe_hotkey, take_pressed_hotkeys};
 pub use win_key::{WinChord, WinChordMods, WinKeyConfig, WinKeyHook, take_pressed_win_chords};

@@ -26,7 +26,7 @@ mod watch_rules;
 mod wheel_volume;
 
 pub(in crate::app) use bar_status::{BarShows, bar_status, media_shown};
-pub(in crate::app) use bell_act::{BellAct, bell_act, hands_focus_back};
+pub(in crate::app) use bell_act::{BellAct, bell_act, focus_back_target, hands_focus_back};
 pub(in crate::app) use card_timing::{CardBlockers, CardStep, CardTiming, TimerAsk};
 pub(in crate::app) use commands::{MediaCommand, SoundCommand, coalesce_media, coalesce_sound};
 #[cfg(test)]

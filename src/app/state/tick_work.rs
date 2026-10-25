@@ -112,6 +112,7 @@ impl AppState {
                 self.on_flyout_deactivated();
                 self.on_status_deactivated();
             }
+            SystemEvent::BarActivatedUnasked => self.focus_back_to_app(),
             SystemEvent::HotkeyPressed => self.on_numbered_hotkeys(),
             SystemEvent::DragHovered => self.on_drag_hovered(),
             SystemEvent::SettingsRequested => self.open_settings(SettingsOpening::Requested),

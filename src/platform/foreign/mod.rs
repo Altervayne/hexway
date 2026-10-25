@@ -32,7 +32,8 @@ pub use foreign_window::{
     ForeignWindow, ProcessFacts, WindowOwner, process_facts, window_owner, window_process,
 };
 pub use menu_watch::{MenuWatch, take_menu_signals};
-pub use shell_surface::{ShellSurfaceKind, front_shell_surface, traced_foreground};
+pub use shell_surface::{ShellSurfaceKind, traced_foreground, traced_window_of};
+pub(in crate::platform) use shell_surface::{front_shell_surface, traced_window};
 pub use thumbnail::ThumbnailLink;
 pub use window_arrangement::{PlaceFrame, PlaceOutcome, PlaceState, PlaceTarget, place_window};
 pub use window_changes::{WindowChange, take_window_changes};
@@ -40,7 +41,7 @@ pub use window_enumeration::{
     Foreground, WindowReading, enumerate_windows, foreground, is_hexway_window, read_window,
 };
 pub use window_icon::window_icon;
-pub(in crate::platform) use foreign_window::process_start;
+pub(in crate::platform) use foreign_window::{class_of, process_start};
 pub(in crate::platform) use window_enumeration::{is_tracked_top_level, tracked_handles};
 pub(in crate::platform) use window_icon::icon_pixels;
 pub use window_snapshot::{SavedPlacement, WindowSnapshot, snapshot_windows};

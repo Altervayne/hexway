@@ -2,40 +2,31 @@
 //! `HEXWAY_TRACE_SHELL=1`): each button going down or up on a Hexway
 //! window, heard by the handler or dropped by its re-entry guard, the
 //! capture taken, released or lost, the answer to `WM_MOUSEACTIVATE` with the
-//! window in front, the style a click took off a bar going back, and the
-//! activation and the focus moving between windows. A window is named by its
-//! role and handle when it is Hexway's, another's by its class and program
-//! file name, never by its title.
+//! window in front, the bars armed and disarmed and why, a bar's activation
+//! explained or not, and the activation and the focus moving between windows.
+//! A window is named by its role and handle when it is Hexway's, any other by
+//! its class and program file name, never by its title.
 
 // -- Windows Imports --
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
-use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetForegroundWindow, GetWindowThreadProcessId, WA_INACTIVE, WM_ACTIVATE, WM_CAPTURECHANGED, WM_KILLFOCUS, WM_LBUTTONDOWN,
-    WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_RBUTTONDOWN, WM_RBUTTONUP,
+    GetForegroundWindow, WA_INACTIVE, WM_ACTIVATE, WM_CAPTURECHANGED, WM_KILLFOCUS, WM_LBUTTONDOWN, WM_LBUTTONUP,
+    WM_MBUTTONDOWN, WM_MBUTTONUP, WM_RBUTTONDOWN, WM_RBUTTONUP,
 };
 
 // -- Crate Imports --
-use super::super::foreign::{ShellSurfaceKind, traced_foreground};
+use super::super::foreign::{ShellSurfaceKind, traced_foreground, traced_window};
 use super::super::message_loop::handler_on_stack;
-use super::super::mouse_activation::ClickAnswer;
+use super::super::mouse_activation::{ArmCause, ClickAnswer};
 use super::super::trace_click;
-use super::super::window_state::window_role;
+use super::super::window_state::hexway_role;
 
 /// `window` as a line names it: Hexway's own by role and handle, any other
-/// only as another app's.
+/// by its class and program file name.
 fn named(window: HWND) -> String {
-    if window.0.is_null() {
-        return "none".to_owned();
-    }
-    // SAFETY: plain queries; the handle may be any process's window.
-    let ours = unsafe { GetWindowThreadProcessId(window, None) == GetCurrentThreadId() };
-    if !ours {
-        return "foreign".to_owned();
-    }
-    match window_role(window) {
+    match hexway_role(window) {
         Some(role) => format!("{role:?} {:#x}", window.0 as usize),
-        None => format!("unattached {:#x}", window.0 as usize),
+        None => traced_window(window),
     }
 }
 
@@ -87,28 +78,30 @@ pub(super) fn trace_focus_message(window: HWND, message: u32, wparam: WPARAM, lp
 }
 
 /// The answer `window` gave a `WM_MOUSEACTIVATE`, with the window in front
-/// and the shell surface it is, whether an owed style went back first, and
-/// whether this click took the bar's style off.
-pub(in crate::platform) fn trace_mouse_activate(
-    window: HWND,
-    (answer, front): (ClickAnswer, Option<ShellSurfaceKind>),
-    (put_back, cleared): (bool, bool),
-) {
-    trace_click(|| {
-        let foreground = traced_foreground();
-        format!(
-            "{} mouse activate over {foreground} ({front:?}): {answer:?}, owed style put back {put_back}, style cleared {cleared}",
-            named(window)
-        )
+/// and the surface the bars are armed for.
+pub(in crate::platform) fn trace_mouse_activate(window: HWND, answer: ClickAnswer, armed: Option<ShellSurfaceKind>) {
+    trace_click(|| format!("{} mouse activate over {}, armed {armed:?}: {answer:?}", named(window), traced_foreground()));
+}
+
+/// The bars armed for a surface, or disarmed, and what did it.
+pub(in crate::platform) fn trace_arm(armed: Option<ShellSurfaceKind>, cause: ArmCause) {
+    trace_click(|| match armed {
+        Some(kind) => format!("bars armed for {kind:?} by {cause:?}, over {}", traced_foreground()),
+        None => format!("bars disarmed by {cause:?}, over {}", traced_foreground()),
     });
 }
 
-/// A button went down on `window`: whether it holds the foreground, whether
-/// an owed style went back, and the surface the press hands up.
-pub(super) fn trace_press_activation(window: HWND, restored: bool, front: Option<ShellSurfaceKind>) {
+/// A bar became active: whether its own click or a held button explains it.
+pub(in crate::platform) fn trace_bar_activated(window: HWND, explained: bool) {
+    trace_click(|| format!("{} active, explained {explained}, over {}", named(window), traced_foreground()));
+}
+
+/// A button went down on `window`: whether it holds the foreground, and the
+/// surface the press hands up.
+pub(super) fn trace_press_activation(window: HWND, front: Option<ShellSurfaceKind>) {
     trace_click(|| {
         // SAFETY: a parameterless query.
         let foreground = unsafe { GetForegroundWindow() } == window;
-        format!("{} press: foreground {foreground}, style put back {restored}, front {front:?}", named(window))
+        format!("{} press: foreground {foreground}, front {front:?}", named(window))
     });
 }

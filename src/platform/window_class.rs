@@ -16,6 +16,7 @@ use windows::core::{PCWSTR, w};
 
 // -- Crate Imports --
 use super::monitor::ScreenRectangle;
+use super::mouse_activation::arm_new_bar;
 use super::window::Window;
 use super::window_procedure::window_procedure;
 use super::window_roles::WindowRole;
@@ -62,6 +63,9 @@ pub(super) fn create_hexway_window(
 
     let window = creation.map_err(|_| Error::WindowCreationFailed(most_recent_error_code()))?;
     attach_window_state(window, role);
+    if role == WindowRole::Bar {
+        arm_new_bar(window);
+    }
     Ok(Window { window })
 }
 
@@ -70,6 +74,8 @@ pub(super) fn create_hexway_window(
 // ################
 
 pub(super) const HEXWAY_WINDOW_CLASS_NAME: PCWSTR = w!("HexwayBarWindow");
+/// The same name, as `GetClassNameW` reads it back.
+pub(super) const HEXWAY_WINDOW_CLASS: &str = "HexwayBarWindow";
 static WINDOW_CLASS: OnceLock<Result<(), u32>> = OnceLock::new();
 
 /// Register the window class once. Subsequent calls observe the cached result.

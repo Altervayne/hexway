@@ -130,7 +130,7 @@ pub(super) extern "system" fn window_procedure(
             handle_appbar_reassert(window);
             LRESULT(0)
         }
-        WATCH_SIGNAL_MESSAGE => match SystemEvent::from_bit(wparam.0 as u32) {
+        WATCH_SIGNAL_MESSAGE => match SystemEvent::from_bit(wparam.0 as u64) {
             Some(event) => receive_system_broadcast(window, event, message, wparam, lparam),
             None => LRESULT(0),
         },
