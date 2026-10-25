@@ -122,12 +122,45 @@ fn apply_mask(bytes: &mut [u8], mask: &[u8]) {
 
 #[cfg(test)]
 mod tests {
-    use super::apply_mask;
+    use super::{apply_mask, icon_pixels};
+    use windows::Win32::Graphics::Gdi::{CreateBitmap, DeleteObject, HGDIOBJ};
+    use windows::Win32::UI::WindowsAndMessaging::{CreateIconIndirect, DestroyIcon, ICONINFO};
+    use windows::core::BOOL;
 
     #[test]
     fn a_mask_makes_its_black_pixels_opaque_and_its_white_ones_clear() {
         let mut bytes = vec![10, 20, 30, 0, 40, 50, 60, 0];
         apply_mask(&mut bytes, &[0, 0, 0, 0, 255, 255, 255, 0]);
         assert_eq!(bytes, [10, 20, 30, 255, 0, 0, 0, 0]);
+    }
+
+    #[test]
+    fn a_32_bit_icon_with_no_alpha_reads_its_shape_from_its_mask() {
+        const SIDE: i32 = 16;
+        // Every pixel a colour with zero alpha; the mask black over the top
+        // half and white under it, each row one 16-bit word.
+        let colour_bits: Vec<u8> = [10, 20, 200, 0].repeat((SIDE * SIDE) as usize);
+        let mask_bits: Vec<u8> = (0..SIDE).flat_map(|row| [if row < SIDE / 2 { 0x00 } else { 0xFF }; 2]).collect();
+        // SAFETY: a colour bitmap and a mask from bytes of exactly their
+        // sizes, deleted once the icon has copied them; the icon is
+        // destroyed after it is read.
+        let pixels = unsafe {
+            let colour = CreateBitmap(SIDE, SIDE, 1, 32, Some(colour_bits.as_ptr().cast()));
+            let mask = CreateBitmap(SIDE, SIDE, 1, 1, Some(mask_bits.as_ptr().cast()));
+            let information = ICONINFO { fIcon: BOOL(1), xHotspot: 0, yHotspot: 0, hbmMask: mask, hbmColor: colour };
+            let icon = CreateIconIndirect(&information);
+            let _ = DeleteObject(HGDIOBJ(colour.0));
+            let _ = DeleteObject(HGDIOBJ(mask.0));
+            let icon = icon.expect("an icon");
+            let pixels = icon_pixels(icon, SIDE as u32);
+            let _ = DestroyIcon(icon);
+            pixels.expect("read")
+        };
+        assert_eq!((pixels.width(), pixels.height()), (SIDE as u32, SIDE as u32));
+        for (index, pixel) in pixels.bytes().chunks_exact(4).enumerate() {
+            let row = index as i32 / SIDE;
+            let expected: [u8; 4] = if row < SIDE / 2 { [10, 20, 200, 255] } else { [0, 0, 0, 0] };
+            assert_eq!(pixel, expected, "pixel {index}, row {row}");
+        }
     }
 }

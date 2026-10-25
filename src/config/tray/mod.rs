@@ -11,7 +11,7 @@ mod tray_keys;
 mod tray_match;
 
 pub use guid_text::parse_guid;
-pub use tray_edits::tray_move_operations;
+pub use tray_edits::{tray_default_operations, tray_move_operations};
 pub use tray_icon::{TrayIconRecord, TrayPlace, TraySlot};
 pub(in crate::config) use tray_icon::read_tray_icons;
 pub use tray_keys::{EffectiveTray, TrayLayer};

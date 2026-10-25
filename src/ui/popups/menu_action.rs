@@ -93,9 +93,11 @@ pub enum MenuAction {
     NotificationSettings,
     LevelBack,
     /// Hexway's own menu for a tray icon: put it on the bar or among the
-    /// hidden icons, or open the tray's settings.
+    /// hidden icons, give one of Windows' own icons back its default place,
+    /// or open the tray's settings.
     TrayShowOnBar,
     TrayMoveHidden,
+    TrayUseDefault,
     TraySettings,
     /// The run chip's menu: answer the run as the chip's own buttons do, or
     /// open the routine's editor, on the paused step while the run waits.

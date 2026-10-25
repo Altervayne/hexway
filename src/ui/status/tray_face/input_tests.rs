@@ -2,7 +2,7 @@
 //! release on one icon hand it up with its click or its menu and close the
 //! face, the foot opens the tray's settings, the arrows move the focus,
 //! Enter and the menu key act on the focused icon, typing finds an icon by
-//! its tooltip, and the wheel scrolls past four rows.
+//! its tooltip or its name, and the wheel scrolls past four rows.
 
 // -- Crate Imports --
 use super::TrayPanel;
@@ -93,6 +93,16 @@ fn typing_finds_an_icon_by_its_tooltip_and_backspace_takes_it_back() {
     assert_eq!(asked(cleared.on_key(PanelKey::Enter)), Some(PanelAction::TrayGesture { id: 1, gesture: TrayGesture::KeySelect }));
     let mut clicked = face(false);
     assert!(!clicked.on_typed(Some('v')).redraw, "a face the chevron opened has no filter");
+}
+
+#[test]
+fn typing_finds_one_of_windows_own_icons_by_its_fixed_name() {
+    let volume = TrayCellShown { name: "Volume (Windows)".to_owned(), ..cell(6, "Speakers: 52%") };
+    let mut panel = TrayPanel::new((vec![cell(1, "Chat")], vec![volume]), true, 0, Catalog::english(), BarStyle::Premium);
+    for character in "windows".chars() {
+        panel.on_typed(Some(character));
+    }
+    assert_eq!(asked(panel.on_key(PanelKey::Enter)), Some(PanelAction::TrayGesture { id: 6, gesture: TrayGesture::KeySelect }));
 }
 
 #[test]

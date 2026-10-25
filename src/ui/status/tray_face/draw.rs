@@ -1,8 +1,9 @@
 //! Drawing the hidden icons' face: the chrome, then each line in view: the
 //! filter's words or its hint, a section's header, a row of cells (each
-//! icon's picture one pixel to one pixel, a hollow hexagon for one that never
-//! read, an accent dot while its balloon waits unread), or the words for an
-//! empty face; then the foot's rule and its link to the tray's settings.
+//! icon's picture one pixel to one pixel as the bar draws it, a hollow
+//! hexagon for one that never read, nothing while its app blinks it, an
+//! accent dot while its balloon waits unread), or the words for an empty
+//! face; then the foot's rule and its link to the tray's settings.
 
 // -- Crate Imports --
 use super::layout::{HEADER, Line, PADDING, cell, foot_link, panel_size, placed, rect, view_height};
@@ -13,7 +14,7 @@ use crate::render::{
     Error as RenderError, Fill, LayerKey, LayerPainter, LayerScene, LogicalPoint, LogicalRect, RenderContext, Shape,
     TextAlignment, TextStyle,
 };
-use crate::ui::bar::{TRAY_ICON, TrayCellShown, tray_picture_key};
+use crate::ui::bar::{TRAY_ICON, TrayCellShown, draw_tray_picture};
 use crate::ui::controls::{PressLook, centred_box, draw_focus_ring, draw_press_plate};
 use crate::ui::copy::{
     TRAY_FILTER_HINT, TRAY_HIDDEN_ICONS, TRAY_NO_HIDDEN, TRAY_NO_ICONS, TRAY_NO_MATCH, TRAY_ON_THE_BAR,
@@ -102,14 +103,8 @@ impl TrayPanel {
         };
         draw_press_plate(context, palette, self.style, bounds, look)?;
         let icon = centred_box(bounds, TRAY_ICON);
-        match entry.picture {
-            Some(serial) => {
-                let pixels = context.dpi_scale().logical_to_physical(TRAY_ICON).max(1) as u32;
-                context.draw_image(tray_picture_key(serial, pixels, self.ink), bounds, 1.0)?;
-            }
-            None => crate::ui::bar::draw_unreadable_picture(context, icon, palette.text_tertiary)?,
-        }
-        if entry.unread {
+        let shown = draw_tray_picture(context, entry, bounds, self.ink, palette.text_tertiary)?;
+        if shown && entry.unread {
             let dot = LogicalRect { left: icon.right - 3.0, top: icon.top - 1.0, right: icon.right + 1.0, bottom: icon.top + 3.0 };
             context.fill_shape(&Shape::RoundedRect { bounds: dot, radius: 2.0 }, Fill::Solid(palette.accent))?;
         }

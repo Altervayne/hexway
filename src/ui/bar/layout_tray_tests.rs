@@ -68,6 +68,20 @@ fn the_chevron_shows_only_while_an_icon_is_hidden() {
 }
 
 #[test]
+fn windows_own_icons_that_are_off_bring_no_chevron() {
+    use crate::tray::{PlaceFacts, arrange};
+    let look = spec(DockEdge::Bottom, BarForm::Docked, BarStyle::Premium, 48.0, BarWidth::Slim);
+    let size = bar_size(&look, 1920.0, 1080.0);
+    let icon = |windows_duplicate, arrival| PlaceFacts { record: None, windows_duplicate, promoted: false, arrival, hidden_by_app: false };
+    let laid = |facts: &[PlaceFacts]| {
+        let arranged = arrange(facts);
+        kinds(&lay(&look, size, arranged.bar.len() as u8, !arranged.hidden.is_empty()))
+    };
+    assert!(!laid(&[icon(true, 0), icon(true, 1)]).contains(&ModuleKind::TrayChevron), "only icons off");
+    assert!(laid(&[icon(true, 0), icon(false, 1)]).contains(&ModuleKind::TrayChevron), "an app's icon is hidden behind it");
+}
+
+#[test]
 fn every_cell_is_a_window_button_s_size_and_gap_and_its_own_hit_area_on_every_bar() {
     for look in every_spec() {
         let size = bar_size(&look, 1920.0, 1080.0);

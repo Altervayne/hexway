@@ -118,6 +118,11 @@ impl BalloonBanner {
         PADDING + HEADER + GAP + TITLE + LINE * self.lines.len() as f32 + PADDING
     }
 
+    /// The serial of the icon's picture it draws, when it draws one.
+    pub fn picture_serial(&self) -> Option<u64> {
+        self.picture.map(|(serial, _)| serial)
+    }
+
     /// Whether the pointer is over the banner: its time waits.
     pub fn hovered(&self) -> bool {
         self.hover.is_some()

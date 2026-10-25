@@ -306,7 +306,7 @@ mod tests {
         assert!(side.overlays_hidden, "Windows' switch is read again, not forgotten");
         assert!(side.turns_away(&overlay_job(20)), "a picture asked by the last take is not kept");
         assert!(!side.arrived(20, 3));
-        let tray = ImageryWork::TrayPicture { copy: Arc::new(TrayIconCopy::for_test()), pixels: 16, ink: (0, 0, 0), surface: 0.0, serial: 1 };
+        let tray = ImageryWork::TrayPicture { copy: Arc::new(TrayIconCopy::for_test()), pixels: 16, ink: (0, 0, 0), surface: 0.0, icon: 1, serial: 1 };
         assert!(!side.turns_away(&ImageryJob { key: 20, work: tray }), "only overlay pictures are the badges' to turn away");
         assert!(!side.give_back(&shelf), "nothing showed the second time");
     }

@@ -151,7 +151,7 @@ pub use status::{
     CALENDAR_FILE_SLOTS, CalendarPath, CentredMediaPlace, MOST_HIDDEN_PLAYERS, MediaLinger, MediaPlace, StatusIcon,
     StatusIcons, WORLD_CLOCK_SLOTS, WorldClock, calendar_file_name, calendar_paths, hexway_folders,
 };
-pub use tray::{TrayIdentity, TrayPlace, TraySlot, parse_guid, tray_move_operations, tray_record_for};
+pub use tray::{TrayIconRecord, TrayIdentity, TrayPlace, TraySlot, parse_guid, tray_default_operations, tray_move_operations, tray_record_for};
 pub use trust::{TrustFile, default_trust_path, load_trust, save_trust};
 pub(crate) use trust::sha256_hex;
 pub use windows::{

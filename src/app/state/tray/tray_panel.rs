@@ -12,7 +12,6 @@ use super::super::status::StatusKind;
 use crate::platform::{ForeignWindow, Key, KeyEvent, MouseButton, MouseEvent, PhysicalPoint, WindowHandle};
 use crate::render::{DpiScale, LogicalPoint, LogicalRect};
 use crate::tray::TrayGesture;
-use crate::ui::copy::tray_icon_name;
 use crate::ui::{CardContent, CardTarget, PanelOutcome, StartAnchor, StatusPanel, TrayCellShown, TrayPanel};
 
 impl AppState {
@@ -34,11 +33,11 @@ impl AppState {
         (shown.on_bar, hidden)
     }
 
-    /// Each tray icon's id and its tooltip's first line, the bar's first:
-    /// Start finds them by it.
+    /// Each tray icon's id and its name, the bar's first: Start finds them
+    /// by it. An icon off is not among them.
     pub(in crate::app::state) fn tray_icon_names(&self) -> Vec<(u64, String)> {
         let (shown, _, _) = self.tray_shown();
-        shown.on_bar.iter().chain(&shown.hidden).map(|cell| (cell.id, tray_icon_name(&cell.tip))).collect()
+        shown.on_bar.iter().chain(&shown.hidden).map(|cell| (cell.id, self.tray_icon_label(cell.id))).collect()
     }
 
     /// Open the face from the chevron of `bar`, or from the keyboard.

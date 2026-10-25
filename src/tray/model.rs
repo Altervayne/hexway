@@ -24,6 +24,10 @@ pub(crate) const MOST_ICONS_PER_PROCESS: usize = 16;
 pub(crate) const MOST_ICONS: usize = 128;
 /// The most icons with a balloon kept; the oldest goes first.
 pub(crate) const MOST_BALLOONS: usize = 8;
+/// The serials one tray thread may mint before the next one's start. A
+/// picture's key holds its serial and the render device keeps pictures
+/// across tray threads, so two threads of one session never share one.
+const SERIALS_PER_GENERATION: u64 = 1 << 40;
 
 /// What a change to the model asks of the bar.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -48,6 +52,14 @@ pub(crate) struct TrayModel<P> {
 impl<P> Default for TrayModel<P> {
     fn default() -> TrayModel<P> {
         TrayModel { icons: Vec::new(), arrivals: 0, serials: 0, tally: RefusalTally::default(), change: None }
+    }
+}
+
+impl<P> TrayModel<P> {
+    /// An empty model for the tray thread of `generation` (its role epoch):
+    /// its serials start past every one an earlier thread could mint.
+    pub(crate) fn of_generation(generation: u64) -> TrayModel<P> {
+        TrayModel { serials: generation.saturating_mul(SERIALS_PER_GENERATION), ..TrayModel::default() }
     }
 }
 

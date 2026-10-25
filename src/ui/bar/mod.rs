@@ -99,6 +99,7 @@ pub use status_state::StatusImage;
 pub use tray::{TRAY_ICON, TrayCellShown, TrayHit, TrayShown, draw_lifted_tray_icon, tray_picture_key};
 pub(in crate::ui) use tray::draw_unreadable as draw_unreadable_picture;
 pub(in crate::ui) use tray::draw_drop_marker as draw_tray_drop_marker;
+pub(in crate::ui) use tray::draw_tray_picture;
 pub use spec::{BarLook, BarSpec, Density, ModuleKind, Orientation, WidgetFrame};
 pub use veil::BarPainter;
 pub use hives::{HiveFace, HiveSegment, hive_monograms};

@@ -240,6 +240,16 @@ fn the_hidden_state_follows_its_mask_and_a_picture_change_is_only_a_picture() {
 }
 
 #[test]
+fn the_same_picture_sent_again_is_a_new_picture() {
+    let (facts, mut model) = (Facts::new(), TrayModel::default());
+    let same = |command| IconPayload { flags: 0x2, icon: 0x4444, ..chat(command) };
+    send(&mut model, &facts, same(0)).expect("added");
+    let first = model.icons()[0].picture_serial;
+    send(&mut model, &facts, same(1)).expect("the same handle again");
+    assert!(model.icons()[0].picture_serial > first, "a new serial, so a new decode");
+}
+
+#[test]
 fn a_refused_message_never_copies_a_picture() {
     let (facts, mut model) = (Facts::new(), TrayModel::<u32>::default());
     let mut copies = 0;

@@ -89,6 +89,7 @@ impl AppState {
                 let place = if to_bar { crate::config::TrayPlace::Bar } else { crate::config::TrayPlace::Hidden };
                 self.move_tray_icon(id, place, None);
             }
+            SettingsAction::TrayUseDefault(id) => self.tray_use_default(id),
             SettingsAction::Taskbar(action) => self.act_on_taskbar_action(action),
             _ => {}
         }

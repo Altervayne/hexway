@@ -9,8 +9,10 @@
 
 // Submodules.
 mod badge_pictures;
+mod banner_pictures;
 mod badge_view;
 mod call_view;
+mod picture_upkeep;
 mod start_badges;
 mod thumb_view;
 mod tray_badges;
@@ -22,6 +24,7 @@ mod tray_menu;
 mod tray_panel;
 mod tray_pictures;
 mod tray_view;
+mod tray_windows_icons;
 
 pub(super) use call_view::{name_calls_at_calm_end, refresh_lists};
 pub(super) use tray_view::cell_id;
@@ -106,6 +109,13 @@ pub(super) struct TraySide {
     /// Pictures asked of the imagery worker, and those that never read.
     pub(super) asked: Vec<u64>,
     pub(super) unreadable: Vec<u64>,
+    /// Each live icon's id and the serial of its newest picture that reached
+    /// the device: drawn while a newer one is on its way.
+    pub(super) landed: Vec<(u64, u64)>,
+    /// Every picture asked for and kept, as its icon, serial and key, and
+    /// those retired, as serial and key, until nothing draws them.
+    pub(super) pictures: Vec<(u64, u64, u64)>,
+    pub(super) retired: Vec<(u64, u64)>,
     /// Energy saver as the tray thread last heard it.
     pub(super) calm: Option<bool>,
     /// The icon whose own popup was opened, to be told it closes.
@@ -152,6 +162,9 @@ impl AppState {
     pub(super) fn give_back_tray_role(&mut self) {
         self.tray.role.give_back();
         self.tray.live = TraySnapshot::default();
+        // No icon lives: none falls back on a picture, and every picture goes
+        // once nothing draws it.
+        self.forget_gone_tray_pictures(&[]);
         self.clear_badges();
         self.close_all_banners();
         self.close_tray_panel();
@@ -177,6 +190,7 @@ impl AppState {
         self.tray.live = snapshot;
         let live: Vec<u64> = self.tray.live.icons.iter().map(|icon| cell_id(icon.key)).collect();
         self.tray.refused.retain(|id| live.contains(id));
+        self.forget_gone_tray_pictures(&live);
         self.follow_balloons();
         self.refresh_tray();
         self.refresh_hover_card();

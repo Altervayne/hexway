@@ -101,7 +101,7 @@ pub(super) fn run_tray_thread(
         hook,
         reorder_hook: HWINEVENTHOOK::default(),
         reorder_process: 0,
-        model: TrayModel::default(),
+        model: TrayModel::of_generation(shared.role_epoch),
         role: RoleHold::default(),
         pacer: PublishPacer::default(),
         clock: Instant::now(),
@@ -177,7 +177,7 @@ fn let_go(mut state: TrayThread) {
     if state.lane.with_queue(|queue| queue.incomplete()).unwrap_or(true) {
         broadcast_taskbar_created();
     }
-    state.model = TrayModel::default();
+    state.model = TrayModel::of_generation(state.shared.role_epoch);
     state.badges.book = BadgeBook::default();
     state.promoted.clear();
     state.role.give_back();

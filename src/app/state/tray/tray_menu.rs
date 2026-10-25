@@ -1,10 +1,11 @@
 //! Hexway's own menu for a tray icon, on Shift+right-click (a plain right
-//! click stays the app's): "Show on the bar" or "Move to hidden icons", then
+//! click stays the app's): "Show on the bar" or "Move to hidden icons", "Use
+//! the default" on one of Windows' own icons the person brought back, then
 //! "Tray settings...". A move is the person's act, so it writes the icon's
 //! record, and the records it needs to land where it was put, as one step of
-//! the bar's history; the chip says what moved, with Undo. A version 4 icon
-//! that draws its own popup is told when the pointer rests on it and leaves,
-//! in place of Hexway's card.
+//! the bar's history; the chip says what moved, by the icon's name, with
+//! Undo. A version 4 icon that draws its own popup is told when the pointer
+//! rests on it and leaves, in place of Hexway's card.
 
 // -- Crate Imports --
 use super::super::AppState;
@@ -15,9 +16,9 @@ use crate::config::{TrayIdentity, TrayPlace, tray_move_operations};
 use crate::locale::TextKey;
 use crate::platform::WindowHandle;
 use crate::render::{LogicalPoint, LogicalRect};
-use crate::tray::{TrayGesture, place_move};
+use crate::tray::{TrayGesture, join_place, place_move};
 use crate::ui::copy::{
-    Phrase, TRAY_MOVE_HIDDEN, TRAY_MOVED_TO_BAR, TRAY_MOVED_TO_HIDDEN, TRAY_SETTINGS, TRAY_SHOW_ON_BAR, tray_icon_name,
+    Phrase, TRAY_MOVE_HIDDEN, TRAY_MOVED_TO_BAR, TRAY_MOVED_TO_HIDDEN, TRAY_SETTINGS, TRAY_SHOW_ON_BAR, TRAY_USE_DEFAULT,
 };
 use crate::ui::{CardTarget, FlyoutKind, FlyoutRow, MenuAction, WindowButtonHit, WindowFlyout};
 
@@ -41,7 +42,11 @@ impl AppState {
             separated,
             confirm: None,
         };
-        let rows = vec![row(action, label, false), row(MenuAction::TraySettings, TRAY_SETTINGS, true)];
+        let mut rows = vec![row(action, label, false)];
+        if self.tray_brought_back(id) {
+            rows.push(row(MenuAction::TrayUseDefault, TRAY_USE_DEFAULT, false));
+        }
+        rows.push(row(MenuAction::TraySettings, TRAY_SETTINGS, true));
         let style = self.settings.effective.look.start_style;
         let flyout = WindowFlyout::new(FlyoutKind::BarMenu, rows, style, None, catalog);
         self.tray.menu_for = Some(id);
@@ -60,6 +65,13 @@ impl AppState {
                 self.open_tray_settings();
                 return true;
             }
+            MenuAction::TrayUseDefault => {
+                self.close_flyout(false);
+                if let Some(id) = self.tray.menu_for.take() {
+                    self.tray_use_default(id);
+                }
+                return true;
+            }
             _ => return false,
         };
         self.close_flyout(false);
@@ -70,20 +82,21 @@ impl AppState {
     }
 
     /// Move the icon `id` to `place`, at `at` among that place's icons, or
-    /// at its end.
+    /// at its end; an icon that is off joins it.
     pub(in crate::app::state) fn move_tray_icon(&mut self, id: u64, place: TrayPlace, at: Option<usize>) {
-        let (shown, bar, hidden) = self.tray_shown();
+        let arranged = self.tray_arranged();
         let icons = &self.tray.live.icons;
         let identities = |indices: &[usize]| -> Vec<(u64, TrayIdentity)> {
             indices.iter().map(|index| (cell_id(icons[*index].key), identity_of(&icons[*index]))).collect()
         };
-        let (bar, hidden) = (identities(&bar), identities(&hidden));
+        let (bar, hidden, off) = (identities(&arranged.bar), identities(&arranged.hidden), identities(&arranged.off));
         let from_bar = bar.iter().any(|(shown_id, _)| *shown_id == id);
         let source = if from_bar { &bar } else { &hidden };
-        let Some(index) = source.iter().position(|(shown_id, _)| *shown_id == id) else {
-            return;
+        let moved = match source.iter().position(|(shown_id, _)| *shown_id == id) {
+            Some(index) => place_move((&bar, &hidden), (from_bar, index), place, at),
+            None => off.into_iter().find(|(off_id, _)| *off_id == id).map(|icon| join_place((&bar, &hidden), icon, place, at)),
         };
-        let Some(moved) = place_move((&bar, &hidden), (from_bar, index), place, at) else {
+        let Some(moved) = moved else {
             return;
         };
         let identity = |entries: &[(u64, TrayIdentity)]| -> Vec<TrayIdentity> {
@@ -95,7 +108,7 @@ impl AppState {
         if operations.is_empty() {
             return;
         }
-        let tip = shown.on_bar.iter().chain(&shown.hidden).find(|cell| cell.id == id).map(|cell| tray_icon_name(&cell.tip)).unwrap_or_default();
+        let tip = self.tray_icon_label(id);
         let line = match place {
             TrayPlace::Bar => Phrase::new(TRAY_MOVED_TO_BAR).with("app", tip),
             TrayPlace::Hidden => Phrase::new(TRAY_MOVED_TO_HIDDEN).with("app", tip),

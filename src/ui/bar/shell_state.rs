@@ -125,7 +125,7 @@ impl Bar {
             CardTarget::TrayIcon(id) => {
                 let shown = self.status.tray.borrow();
                 let cell = shown.on_bar.iter().chain(&shown.hidden).find(|cell| cell.id == id)?;
-                CardContent { title: None, lines: tray_icon_lines(&cell.tip, cell.picture.is_none(), cell.refused, catalog) }
+                CardContent { title: None, lines: tray_icon_lines(&cell.name, &cell.tip, cell.picture.is_none(), cell.refused, catalog) }
             }
             CardTarget::PinnedApp(key) => {
                 let name = self.window_list.slot(key).filter(|_| self.pin_named_by_card(key))?.label.clone();

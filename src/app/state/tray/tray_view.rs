@@ -1,16 +1,21 @@
 //! The tray as the bar shows it, from the newest hand-over: each live icon
 //! matched to the person's record and to Windows' own choice, arranged into
-//! the icons on the bar and the hidden ones, and given to the main bar; every
-//! other bar shows none. After each frame the main bar draws, the tray thread
-//! learns where the icons now are, in screen pixels, for the apps that ask.
+//! the icons on the bar, the hidden ones and the ones off, and given to the
+//! main bar; every other bar shows none. After each frame the main bar
+//! draws, the tray thread learns where the icons now are, in screen pixels,
+//! for the apps that ask.
 
 // -- Crate Imports --
 use super::super::AppState;
+use super::tray_windows_icons::icon_label;
 use crate::config::{AppIconTarget, TrayIdentity, TraySlot, tray_record_for};
 use crate::platform::{ScreenRectangle, TrayIconCopy, resolved_program};
 use crate::render::{DpiScale, LogicalRect};
-use crate::tray::{LiveIcon, LiveIconKey, PlaceFacts, RectBook, TrayPicture, arrange, balloon_unread, windows_promotes};
-use crate::ui::{TrayCellShown, TrayLine, TrayShown};
+use crate::tray::{
+    LiveIcon, LiveIconKey, PlaceFacts, RectBook, TrayArrangement, TrayPicture, arrange, balloon_unread, duplicates_hexway,
+    windows_promotes,
+};
+use crate::ui::{TrayCellShown, TrayShown};
 
 /// A live icon's id while it lives: FNV-1a over its key, the same for the
 /// same icon in every hand-over.
@@ -50,10 +55,16 @@ pub(super) fn identity_of(icon: &LiveIcon<std::sync::Arc<TrayIconCopy>>) -> Tray
     TrayIdentity { slot, app: program_of(icon).map(AppIconTarget::Path) }
 }
 
+/// Whether a live icon is one of Windows' own Hexway shows its own of:
+/// Explorer added it.
+pub(super) fn windows_duplicate(icon: &LiveIcon<std::sync::Arc<TrayIconCopy>>) -> bool {
+    matches!(icon.key, LiveIconKey::Guid(guid) if duplicates_hexway(guid, program_of(icon).as_deref()))
+}
+
 impl AppState {
-    /// The tray as the main bar shows it, with every icon's live index in
-    /// the same order: the bar's, then the hidden ones'.
-    pub(super) fn tray_shown(&self) -> (TrayShown, Vec<usize>, Vec<usize>) {
+    /// Where each live icon shows: on the bar, hidden or off, each a live
+    /// index, in order.
+    pub(super) fn tray_arranged(&self) -> TrayArrangement {
         let records = self.settings.session.store().tray_icons();
         let live = &self.tray.live;
         let facts: Vec<PlaceFacts> = live
@@ -68,13 +79,22 @@ impl AppState {
                 let blinking = self.tray.blinking.iter().any(|(id, _)| *id == cell_id(icon.key));
                 PlaceFacts {
                     record: tray_record_for(records, &identity_of(icon)).map(|record| (record.place, record.order)),
+                    windows_duplicate: windows_duplicate(icon),
                     promoted: windows_promotes(&live.promoted, program.as_deref(), icon.uid, guid),
                     arrival: icon.arrival,
                     hidden_by_app: icon.hidden && !blinking,
                 }
             })
             .collect();
-        let arranged = arrange(&facts);
+        arrange(&facts)
+    }
+
+    /// The tray as the main bar shows it, with every icon's live index in
+    /// the same order: the bar's, then the hidden ones'. An icon off shows
+    /// nowhere.
+    pub(super) fn tray_shown(&self) -> (TrayShown, Vec<usize>, Vec<usize>) {
+        let live = &self.tray.live;
+        let arranged = self.tray_arranged();
         let cell = |index: &usize| self.tray_cell(&live.icons[*index]);
         let ink = self.settings.palette.text_primary;
         let packed = |channel: f32| u32::from((channel * 255.0).round().clamp(0.0, 255.0) as u8);
@@ -93,7 +113,9 @@ impl AppState {
         let readable = matches!(icon.picture, TrayPicture::Copied(_)) && !self.tray.unreadable.contains(&icon.picture_serial);
         TrayCellShown {
             id,
+            name: icon_label(icon.key, &icon.tip, self.catalog()),
             picture: readable.then_some(icon.picture_serial),
+            previous: self.tray.landed.iter().find(|(landed, _)| *landed == id).map(|(_, serial)| *serial),
             tip: icon.tip.clone(),
             unread: icon.balloon.as_ref().is_some_and(|balloon| {
                 balloon_unread(balloon.serial, self.tray.seen_balloon, self.tray.balloons.answered())
@@ -122,6 +144,7 @@ impl AppState {
             self.request_tray_pictures(index);
         }
         self.refresh_tray_panel();
+        self.drop_undrawn_tray_pictures();
         let lines = self.tray_lines();
         if lines != self.tray.listed {
             self.tray.listed = lines;
@@ -129,18 +152,6 @@ impl AppState {
                 self.refresh_settings_window();
             }
         }
-    }
-
-    /// The icons the Tray page lists: those on the bar, then the hidden ones.
-    pub(in crate::app::state) fn tray_lines(&self) -> Vec<TrayLine> {
-        let (shown, _, _) = self.tray_shown();
-        let line = |cell: &TrayCellShown, on_bar: bool| TrayLine {
-            id: cell.id,
-            name: cell.tip.first().map(|line| line.as_str().to_owned()).unwrap_or_default(),
-            on_bar,
-        };
-        let bar = shown.on_bar.iter().map(|cell| line(cell, true));
-        bar.chain(shown.hidden.iter().map(|cell| line(cell, false))).collect()
     }
 
     /// The bar at `index` drew a frame: when it shows the tray, the tray

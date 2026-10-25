@@ -2552,6 +2552,13 @@ tray_no_match = Aucune icône ne correspond à "{query}"
 tray_no_icons = Aucune icône pour l'instant
 tray_moved_bar = Déplacé sur la barre : {app}
 tray_moved_hidden = Déplacé vers les icônes cachées : {app}
+tray_moved_default = Rétabli par défaut : {app}
+tray_use_default = Rétablir par défaut
+tray_windows_volume = Volume (Windows)
+tray_windows_network = Réseau (Windows)
+tray_windows_battery = Batterie (Windows)
+tray_windows_location = Position utilisée (Windows)
+tray_windows_microphone = Microphone utilisé (Windows)
 
 [action]
 tray_icons = Icônes de la zone de notification
@@ -2567,13 +2574,19 @@ tray_page.help = Les icônes affichées sur la barre.
 tray_page.keywords = zone de notification systray icônes cachées débordement chevron flèche tray
 tray_icons.label = Icônes sur la barre
 tray_icons.help = Les icônes cachées restent à un clic, sous la flèche.
-tray_icons.keywords = icônes zone de notification cachées afficher barre déplacer
+tray_icons.keywords = icônes zone de notification cachées afficher barre déplacer windows volume réseau batterie microphone position défaut
+tray_icons.own_instead = Par défaut, Hexway affiche sa propre icône à la place
+tray_icons.own_too = Hexway affiche aussi sa propre icône
+tray_icons.in_use_only = Visible seulement quand une application s'en sert
+tray_icons.absent = Windows ne l'affiche pas en ce moment
 screen_module.tray = Zone de notification
 
 [settings.button]
+tray_default = Rétablir par défaut
 
 [settings.step]
 tray_moved = Icône de la zone de notification déplacée
+tray_default = Icône de la zone de notification rétablie par défaut
 
 [settings.setup_file]
 class_tray_icons = emplacements d'icônes de la zone de notification

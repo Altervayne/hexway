@@ -5,7 +5,8 @@
 //! every icon before the last one already ordered there or before the moved
 //! one; the place it left keeps its records' order, renumbered 1 to n. A
 //! record is never written for an icon whose program is unknown and that
-//! has no GUID, and none past the cap.
+//! has no GUID, and none past the cap. Giving an icon back its default place
+//! removes its record, and nothing else.
 
 // -- Crate Imports --
 use super::guid_text::guid_text;
@@ -71,6 +72,16 @@ pub fn tray_move_operations(
         }
     }
     operations
+}
+
+/// The operations that give the icon `identity` back its default place: the
+/// record in use goes. A second record for the icon, kept unused in the
+/// file, is left alone and takes over, as the file then says.
+pub fn tray_default_operations(store: &SettingsStore, identity: &TrayIdentity) -> Vec<StoreOperation> {
+    tray_record_for(store.tray_icons(), identity)
+        .map(|record| StoreOperation::RemoveRecord { section: record.record_name() })
+        .into_iter()
+        .collect()
 }
 
 /// The key lines of a new record, or `None` for an icon with no GUID whose
@@ -186,6 +197,32 @@ mod tests {
         assert_eq!(store.tray_icons().len(), 1);
         assert!(store.line_texts().iter().any(|line| line == "guid = {00000000-0000-0000-0000-000000000080}"));
         assert!(tray_record_for(store.tray_icons(), &unknown).is_none());
+    }
+
+    #[test]
+    fn the_default_removes_the_icon_s_record_alone_and_undo_brings_it_back() {
+        use crate::config::settings::{History, Step, StepDirection, plan_step};
+        let text = "[tray_icon.v]\nguid = {7820AE73-23E3-4229-82C1-E41CB67D5B9C}\nplace = bar\norder = 1\n\n\
+                    [tray_icon.c]\napp = path:C:\\Apps\\Chat.exe\nuid = 1\nplace = bar\norder = 2\n";
+        let guid = crate::config::tray::parse_guid("{7820AE73-23E3-4229-82C1-E41CB67D5B9C}").expect("a guid");
+        let volume = TrayIdentity { slot: TraySlot::Guid(guid), app: None };
+        let start = store_from_text(text);
+        let operations = super::tray_default_operations(&start, &volume);
+        assert_eq!(operations.len(), 1, "its record alone");
+        let (cleared, changes) = start.with_operations(&operations).expect("applies");
+        assert!(tray_record_for(cleared.tray_icons(), &volume).is_none(), "back to the default");
+        assert!(tray_record_for(cleared.tray_icons(), &icon("Chat", 1)).is_some(), "another icon's record stays");
+        let mut history = History::new();
+        history.record(Step { label: "default".to_owned(), changes });
+        let step = history.take_undo().expect("one step");
+        let plan = plan_step(&step, &cleared, StepDirection::Undo);
+        let (undone, _) = cleared.with_operations(&plan.operations).expect("undoes");
+        let placed = |store: &crate::config::settings::SettingsStore| {
+            tray_record_for(store.tray_icons(), &volume).map(|record| (record.id.clone(), record.place, record.order))
+        };
+        assert_eq!(placed(&undone), placed(&start), "Undo puts its place and order back");
+        assert_eq!(undone.tray_icons().len(), start.tray_icons().len());
+        assert!(super::tray_default_operations(&cleared, &volume).is_empty(), "nothing left to remove");
     }
 
     #[test]

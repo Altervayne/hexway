@@ -71,8 +71,8 @@ fn every_tray_card_holds_its_words_in_four_lines() {
             chevron_lines(0, catalog),
             chevron_lines(1, catalog),
             chevron_lines(99, catalog),
-            tray_icon_lines(&tip, true, true, catalog),
-            tray_icon_lines(&[], true, false, catalog),
+            tray_icon_lines("Contoso Enterprise Sync Assistant", &tip, true, true, catalog),
+            tray_icon_lines("", &[], true, false, catalog),
         ];
         for lines in cards {
             let laid = CardContent { title: None, lines }.layout(&measure, 0.0);
@@ -86,12 +86,18 @@ fn every_tray_card_holds_its_words_in_four_lines() {
 fn a_card_says_what_hexway_adds_under_the_app_s_own_words() {
     let english = Catalog::english();
     let tip = [ShownText::clean("Sync"), ShownText::clean("2 files left")];
-    assert_eq!(tray_icon_lines(&tip, false, false, english), ["Sync", "2 files left"]);
+    assert_eq!(tray_icon_lines("Sync", &tip, false, false, english), ["Sync", "2 files left"]);
     assert_eq!(
-        tray_icon_lines(&tip, true, true, english),
+        tray_icon_lines("Sync", &tip, true, true, english),
         ["Sync: its icon could not be read", "2 files left", "Runs as administrator: open it from its own window"]
     );
-    assert_eq!(tray_icon_lines(&[], true, false, english), ["An app's icon could not be read"]);
+    assert_eq!(tray_icon_lines("", &[], true, false, english), ["An app's icon could not be read"]);
+    let volume = [ShownText::clean("Speakers: 52%")];
+    assert_eq!(
+        tray_icon_lines("Volume (Windows)", &volume, true, false, english),
+        ["Volume (Windows): its icon could not be read"],
+        "one of Windows' own goes by its fixed name"
+    );
     assert_eq!(chevron_lines(0, english), ["Show hidden icons"]);
     assert_eq!(chevron_lines(1, english), ["Show hidden icons, 1 new message"]);
     assert_eq!(chevron_lines(2, english), ["Show hidden icons, 2 new messages"]);

@@ -5,7 +5,8 @@
 //! them, holding the role, passing every message on to Explorer, the appbar
 //! copy Hexway's own bars send Explorer's tray while the role is held,
 //! answering where an icon is, what a click on an icon sends its app, where
-//! each icon shows and where a dragged one lands, how a dark glyph is
+//! each icon shows (Windows' own icons Hexway shows its own of are off by
+//! default) and where a dragged one lands, how a dark glyph is
 //! re-inked, and when Hexway shows an app's balloon itself. Beside the icons,
 //! the badge book: the overlay icons, their descriptions and progress apps
 //! set on their windows through the taskbar list, when the bar is handed it,
@@ -45,6 +46,7 @@ mod rect_request;
 mod reink;
 mod role;
 mod section;
+mod system_icons;
 #[cfg(test)]
 mod tests;
 mod text;
@@ -72,12 +74,13 @@ pub(crate) use inbox::take_payload;
 pub(crate) use live_icon::{LiveIcon, TrayPicture};
 pub(crate) use model::{Change, TrayModel};
 pub(crate) use pacing::{PaceStep, PublishPacer};
-pub(crate) use places::{PlaceFacts, arrange, place_move};
+pub(crate) use places::{PlaceFacts, TrayArrangement, arrange, join_place, place_move};
 pub(crate) use promoted::{PromotedEntry, windows_promotes};
 pub(crate) use rect_answer::RectBook;
 pub(crate) use reink::{relative_luminance, reinked, wants_reink};
 pub(crate) use role::{FIRST_RECHECK, RoleAction, RoleHold, SECOND_RECHECK, TrayLook};
 pub(crate) use section::{description_of, section_data};
+pub(crate) use system_icons::{WindowsIcon, duplicates_hexway, windows_icon};
 pub(crate) use text::SenderPath;
 pub(crate) use thumb_bar::{ButtonCall, ImageStrip, decode_buttons, decode_image_list};
 pub(crate) use thumb_bars::{

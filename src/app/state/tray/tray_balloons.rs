@@ -19,6 +19,7 @@ use super::super::run_chip::chip_pointer_event;
 use super::super::status::banner_placement;
 use super::super::timers::surface_timers::BALLOON_TIMER;
 use super::cell_id;
+use super::tray_windows_icons::icon_label;
 use crate::error::Error;
 use crate::locale::TextKey;
 use crate::platform::{
@@ -27,7 +28,6 @@ use crate::platform::{
 };
 use crate::render::{Color, DpiScale, MotionScale, Presence, RenderDevice, SurfaceOpacity, WindowSurface};
 use crate::tray::{BalloonFate, BannerStack, TrayGesture, balloon_fate};
-use crate::ui::copy::tray_icon_name;
 use crate::ui::{BalloonBanner, BannerPart};
 
 /// How long after a balloon arrives Hexway looks whether Windows heard of
@@ -45,8 +45,8 @@ const NOW: TextKey = TextKey::new("tray.balloon_now");
 /// before its window is destroyed.
 pub(super) struct BannerWindow {
     handle: WindowHandle,
-    surface: WindowSurface,
-    banner: BalloonBanner,
+    pub(super) surface: WindowSurface,
+    pub(super) banner: BalloonBanner,
     icon: u64,
     window: Window,
 }
@@ -63,7 +63,7 @@ pub(in crate::app::state) struct BalloonSide {
     /// Balloons whose banner the person answered: their dot goes.
     answered: Vec<u64>,
     stack: BannerStack,
-    windows: Vec<BannerWindow>,
+    pub(super) windows: Vec<BannerWindow>,
     origin: Option<Instant>,
 }
 
@@ -164,7 +164,7 @@ impl AppState {
         let Some(note) = live.balloon.as_ref().filter(|note| note.serial == serial) else {
             return;
         };
-        let words = (tray_icon_name(&live.tip), note.title.as_str().to_owned(), note.text.as_str().to_owned(), self.catalog().text(NOW).to_owned());
+        let words = (icon_label(live.key, &live.tip, self.catalog()), note.title.as_str().to_owned(), note.text.as_str().to_owned(), self.catalog().text(NOW).to_owned());
         let flags = note.flags;
         let (shown, _, _) = self.tray_shown();
         let cell = shown.on_bar.iter().chain(&shown.hidden).find(|cell| cell.id == icon);

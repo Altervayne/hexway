@@ -77,14 +77,15 @@ pub(in crate::app) enum ImageryWork {
         bytes: std::sync::Arc<[u8]>,
         pixels: u32,
     },
-    /// A tray icon's picture of `serial`, from the tray's own copy, for a
-    /// square box of `pixels`; re-inked to `ink` when it is a dark grey
-    /// glyph against a surface of relative luminance `surface`.
+    /// The tray icon `icon`'s picture of `serial`, from the tray's own copy,
+    /// for a square box of `pixels`; re-inked to `ink` when it is a dark
+    /// grey glyph against a surface of relative luminance `surface`.
     TrayPicture {
         copy: std::sync::Arc<crate::platform::TrayIconCopy>,
         pixels: u32,
         ink: (u8, u8, u8),
         surface: f32,
+        icon: u64,
         serial: u64,
     },
     /// An app's overlay icon, from the tray's own copy, for a square box of

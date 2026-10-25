@@ -2,10 +2,11 @@
 //! colour, pointing away from the screen edge, toward it while the overflow
 //! is open, with an accent dot while a hidden icon's balloon waits unread.
 //! An icon cell draws its app's picture as decoded for the bar's screen, one
-//! pixel to one pixel; a picture still on its way leaves the cell empty, and
-//! an icon with no picture that reads shows a hollow hexagon. The bar draws
-//! the plates; a click hands up the cell. An icon lifted for a drag draws on
-//! its own held plate, in the drag window.
+//! pixel to one pixel; while a new picture is on its way the one before it
+//! stays, a first picture on its way leaves the cell empty, and an icon with
+//! no picture that reads shows a hollow hexagon. The bar draws the plates; a
+//! click hands up the cell. An icon lifted for a drag draws on its own held
+//! plate, in the drag window.
 
 // -- Std Imports --
 use std::cell::RefCell;
@@ -13,7 +14,7 @@ use std::rc::Rc;
 
 // -- Crate Imports --
 use super::cells::{ChevronPoint, chevron_glyph_toward, unread_dot};
-use super::{TRAY_ICON, TrayShown, tray_picture_key};
+use super::{CellLook, TRAY_ICON, TrayCellShown, TrayShown, tray_picture_key};
 use crate::render::{Error as RenderError, Fill, GlyphFinish, LogicalRect, RenderContext, Shape, ShapeAxis};
 use crate::ui::bar::WidgetFrame;
 use crate::ui::controls::centred_box;
@@ -85,17 +86,13 @@ impl Widget for TrayCell {
 
     fn draw(&self, context: &mut RenderContext<'_>, frame: &WidgetFrame<'_>) -> Result<(), RenderError> {
         let shown = self.shown.borrow();
-        let Some(cell) = shown.on_bar.get(self.slot).filter(|cell| !cell.blank) else {
+        let Some(cell) = shown.on_bar.get(self.slot) else {
             return Ok(());
         };
         let look = frame.look;
         let icon = centred_box(frame.bounds, TRAY_ICON);
-        match cell.picture {
-            Some(serial) => {
-                let pixels = context.dpi_scale().logical_to_physical(TRAY_ICON).max(1) as u32;
-                context.draw_image(tray_picture_key(serial, pixels, shown.ink), frame.bounds, 1.0)?;
-            }
-            None => draw_unreadable(context, icon, look.palette.text_tertiary)?,
+        if !draw_tray_picture(context, cell, frame.bounds, shown.ink, look.palette.text_tertiary)? {
+            return Ok(());
         }
         if cell.unread {
             let dot = unread_dot(icon, look.spec.edge, context.dpi_scale().device_pixel());
@@ -109,6 +106,40 @@ impl Widget for TrayCell {
         let shown = self.shown.borrow();
         shown.on_bar.get(self.slot).map_or(WidgetAction::None, |cell| WidgetAction::TrayIcon(cell.id))
     }
+}
+
+/// Draw a tray cell's icon centred in `bounds`: its picture re-inked to
+/// `ink`, else the one it showed before while its own is on its way, or the
+/// hollow hexagon in `hexagon_ink` of one that never read. Returns false,
+/// drawing nothing, for a blank cell.
+pub(in crate::ui) fn draw_tray_picture(
+    context: &mut RenderContext<'_>,
+    cell: &TrayCellShown,
+    bounds: LogicalRect,
+    ink: u32,
+    hexagon_ink: crate::render::Color,
+) -> Result<bool, RenderError> {
+    match cell.look() {
+        CellLook::Blank => return Ok(false),
+        CellLook::Picture(serial, previous) => {
+            let pixels = context.dpi_scale().logical_to_physical(TRAY_ICON).max(1) as u32;
+            let keys = [Some(serial), previous].map(|serial| serial.map(|serial| tray_picture_key(serial, pixels, ink)));
+            first_drawn(keys, &mut |key| context.draw_image(key, bounds, 1.0))?;
+        }
+        CellLook::Unreadable => draw_unreadable(context, centred_box(bounds, TRAY_ICON), hexagon_ink)?,
+    }
+    Ok(true)
+}
+
+/// The first of `keys` that `draw` draws, trying each in order: a cell's own
+/// picture, then the one it showed before. `None` when the device holds none.
+fn first_drawn<E>(keys: [Option<u64>; 2], draw: &mut dyn FnMut(u64) -> Result<bool, E>) -> Result<Option<u64>, E> {
+    for key in keys.into_iter().flatten() {
+        if draw(key)? {
+            return Ok(Some(key));
+        }
+    }
+    Ok(None)
 }
 
 /// A tray icon lifted for a drag, filling its window: its plate held, and
@@ -175,4 +206,36 @@ pub(in crate::ui) fn draw_unreadable(
     let (x, y) = ((icon.left + icon.right) / 2.0, (icon.top + icon.bottom) / 2.0);
     let bounds = LogicalRect { left: x - width / 2.0, top: y - height / 2.0, right: x + width / 2.0, bottom: y + height / 2.0 };
     context.outline_shape(&Shape::Hexagon { bounds, point_depth: HEXAGON_POINT, axis: ShapeAxis::Horizontal }, ink)
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::first_drawn;
+
+    /// Draws a key only when `held` holds it, noting each key tried.
+    fn device(held: &[u64], tried: &mut Vec<u64>, key: u64) -> Result<bool, ()> {
+        tried.push(key);
+        Ok(held.contains(&key))
+    }
+
+    #[test]
+    fn a_picture_on_its_way_leaves_the_one_before_it_showing() {
+        let mut tried = Vec::new();
+        assert_eq!(first_drawn([Some(6), Some(5)], &mut |key| device(&[5], &mut tried, key)), Ok(Some(5)));
+        assert_eq!(tried, [6, 5], "its own picture first");
+        let mut tried = Vec::new();
+        assert_eq!(first_drawn([Some(6), Some(5)], &mut |key| device(&[5, 6], &mut tried, key)), Ok(Some(6)));
+        assert_eq!(tried, [6], "the one before is not drawn under it");
+    }
+
+    #[test]
+    fn with_neither_picture_on_the_device_nothing_draws() {
+        let mut tried = Vec::new();
+        assert_eq!(first_drawn([Some(6), Some(5)], &mut |key| device(&[], &mut tried, key)), Ok(None));
+        assert_eq!(first_drawn([Some(6), None], &mut |key| device(&[], &mut tried, key)), Ok(None), "a first picture");
+    }
 }

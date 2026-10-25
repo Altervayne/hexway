@@ -103,7 +103,7 @@ pub use model::{
     SettingsModel, screen_number,
 };
 pub use outcome::{CaptionCommand, HotkeyTarget, RunAnswer, SettingsAction, SettingsOutcome, StepRow};
-pub use {pages::Page, screen_values::edge_name, status_page::{CalendarFileLine, CalendarModel, TrayLine}};
+pub use {pages::Page, screen_values::edge_name, status_page::{CalendarFileLine, CalendarModel, TrayLine, WindowsTrayLine}};
 pub use taskbar_page::{TaskbarAction, TaskbarFacts, TaskbarState, WinKeySwitch};
 pub use terminal_row::{ShellLine, TerminalModel};
 

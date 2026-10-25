@@ -10,6 +10,7 @@ mod badge_description_tests;
 mod badge_grace_tests;
 mod badge_tests;
 mod forward_tests;
+mod generation_tests;
 mod hostile_tests;
 mod layout_tests;
 mod model_tests;

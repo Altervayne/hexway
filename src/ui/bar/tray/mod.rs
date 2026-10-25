@@ -12,7 +12,7 @@
 mod cells;
 mod draw;
 
-pub(in crate::ui) use draw::{TrayCell, TrayChevron, draw_drop_marker, draw_unreadable};
+pub(in crate::ui) use draw::{TrayCell, TrayChevron, draw_drop_marker, draw_tray_picture, draw_unreadable};
 pub use draw::draw_lifted_tray_icon;
 
 // -- Crate Imports --
@@ -26,8 +26,14 @@ use crate::ui::copy::ShownText;
 pub struct TrayCellShown {
     /// The icon's id while it lives.
     pub id: u64,
+    /// The name it goes by: its tooltip's first line, or the fixed name of
+    /// one of Windows' own icons.
+    pub name: String,
     /// Its picture's serial, or none when it has no picture that reads.
     pub picture: Option<u64>,
+    /// The serial of the picture it showed before, drawn while `picture` is
+    /// still on its way to the device.
+    pub previous: Option<u64>,
     /// The app's tooltip, as written.
     pub tip: Vec<ShownText>,
     /// A balloon from it nobody has seen yet.
@@ -37,6 +43,28 @@ pub struct TrayCellShown {
     /// Its app hid it a moment ago: its slot stays, empty, so a blink never
     /// closes and reopens a gap.
     pub blank: bool,
+}
+
+/// What a tray cell shows of its icon.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::ui) enum CellLook {
+    /// Its app hid it a moment ago: the slot stays, empty.
+    Blank,
+    /// Its picture's serial, then the one it showed before.
+    Picture(u64, Option<u64>),
+    /// The hollow hexagon of a picture that never read.
+    Unreadable,
+}
+
+impl TrayCellShown {
+    /// What the cell shows: every surface that draws tray cells asks this.
+    pub(in crate::ui) fn look(&self) -> CellLook {
+        match self.picture {
+            _ if self.blank => CellLook::Blank,
+            Some(serial) => CellLook::Picture(serial, self.previous.filter(|previous| *previous != serial)),
+            None => CellLook::Unreadable,
+        }
+    }
 }
 
 /// The tray as a bar shows it.
@@ -196,6 +224,13 @@ impl Bar {
             .collect()
     }
 
+    /// The serials of every tray picture the bar draws, fallbacks included:
+    /// none of them may leave the device.
+    pub fn tray_serials(&self) -> Vec<u64> {
+        let shown = self.status.tray.borrow();
+        shown.on_bar.iter().chain(&shown.hidden).flat_map(|cell| cell.picture.into_iter().chain(cell.previous)).collect()
+    }
+
     /// Where the hidden icons' face opens against: the chevron, else the
     /// tray's first cell, from the last frame.
     pub fn tray_anchor(&self) -> Option<super::StartAnchor> {
@@ -217,10 +252,27 @@ impl Bar {
 
 #[cfg(test)]
 mod tests {
-    use super::{TrayCellShown, TrayShown, tray_picture_key};
+    use super::{CellLook, TrayCellShown, TrayShown, tray_picture_key};
 
     fn cell(id: u64) -> TrayCellShown {
         TrayCellShown { id, ..TrayCellShown::default() }
+    }
+
+    #[test]
+    fn a_blank_cell_shows_nothing_of_its_icon_on_any_surface() {
+        let blinking = TrayCellShown { picture: Some(6), previous: Some(5), blank: true, ..cell(1) };
+        assert_eq!(blinking.look(), CellLook::Blank, "its picture waits for the blink to end");
+        assert_eq!(TrayCellShown { picture: None, ..blinking }.look(), CellLook::Blank, "no hexagon either");
+    }
+
+    #[test]
+    fn a_cell_shows_its_picture_then_the_one_before_or_the_hexagon() {
+        let changed = TrayCellShown { picture: Some(6), previous: Some(5), ..cell(1) };
+        assert_eq!(changed.look(), CellLook::Picture(6, Some(5)));
+        let settled = TrayCellShown { previous: Some(6), ..changed.clone() };
+        assert_eq!(settled.look(), CellLook::Picture(6, None), "its own picture is no fallback");
+        assert_eq!(TrayCellShown { previous: None, ..changed.clone() }.look(), CellLook::Picture(6, None), "a first picture");
+        assert_eq!(TrayCellShown { picture: None, ..changed }.look(), CellLook::Unreadable);
     }
 
     #[test]

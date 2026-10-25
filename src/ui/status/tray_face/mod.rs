@@ -172,14 +172,19 @@ impl TrayPanel {
             .collect()
     }
 
+    /// The serials of every picture the face draws, fallbacks included.
+    pub fn serials(&self) -> Vec<u64> {
+        self.on_bar.iter().chain(&self.hidden).flat_map(|cell| cell.picture.into_iter().chain(cell.previous)).collect()
+    }
+
     /// The icons shown, in order, each with whether it is hidden; filtered
-    /// by what was typed.
+    /// by what was typed, against an icon's name and its tooltip.
     fn entries(&self) -> Vec<(bool, &TrayCellShown)> {
         let needle = folded_needle(&self.query);
         let matches = |cell: &&TrayCellShown| {
             needle.is_empty()
-                || cell.tip.iter().any(|line| {
-                    let folded: Vec<char> = folded_text(line.as_str()).chars().collect();
+                || std::iter::once(cell.name.as_str()).chain(cell.tip.iter().map(|line| line.as_str())).any(|line| {
+                    let folded: Vec<char> = folded_text(line).chars().collect();
                     folded.windows(needle.len()).any(|window| window == needle.as_slice())
                 })
         };

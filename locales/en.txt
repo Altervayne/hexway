@@ -3415,8 +3415,8 @@ tray_chevron_unread[other] = Show hidden icons, {count} new messages
 # Under a tray icon's own words when its app runs as administrator and a
 # click could not reach it.
 tray_elevated = Runs as administrator: open it from its own window
-# A tray icon whose picture could not be read. {name}: the first line of the
-# app's own words for its icon.
+# A tray icon whose picture could not be read. {name}: the icon's name, the
+# first line of its app's own words or the fixed name of one of Windows' own.
 tray_unreadable = {name}: its icon could not be read
 tray_unreadable_unnamed = An app's icon could not be read
 # Hexway's own menu for a tray icon, opened by Shift+right-click.
@@ -3435,11 +3435,23 @@ tray_filter_hint = Type to find an icon
 # {query}: what was typed to find an icon.
 tray_no_match = No icon matches "{query}"
 tray_no_icons = No tray icons yet
-# The line after a move. {app}: the first line of the app's own words for
-# its icon.
+# The line after a move. {app}: the icon's name, the first line of its app's
+# own words, or for one of Windows' own icons one of the fixed names below.
 tray_moved_bar = Moved to the bar: {app}
-# {app}: the first line of the app's own words for its icon.
+# {app}: the icon's name, as above.
 tray_moved_hidden = Moved to hidden icons: {app}
+# The line after an icon goes back to its default place. {app}: the icon's
+# name, the first line of its app's own words or one of the names below.
+tray_moved_default = Back to the default: {app}
+# On Hexway's own menu for one of Windows' own icons the person brought back.
+tray_use_default = Use the default
+# Windows' own tray icons Hexway shows its own of, by fixed names: their
+# tooltips carry levels and app names.
+tray_windows_volume = Volume (Windows)
+tray_windows_network = Network (Windows)
+tray_windows_battery = Battery (Windows)
+tray_windows_location = Location in use (Windows)
+tray_windows_microphone = Microphone in use (Windows)
 
 [action]
 # Start's result that opens the tray's icons in a panel the keyboard can use.
@@ -3456,13 +3468,21 @@ tray_page.help = Which tray icons show on the bar.
 tray_page.keywords = tray systray notification area icons hidden overflow chevron arrow
 tray_icons.label = Icons on the bar
 tray_icons.help = Hidden icons stay one click away under the arrow.
-tray_icons.keywords = tray icons hidden show bar move notification area
+tray_icons.keywords = tray icons hidden show bar move notification area windows own volume network battery microphone location default
+# Under one of Windows' own icons Hexway shows its own of: off by default,
+# brought back by the person, and brought back while Windows shows none.
+tray_icons.own_instead = By default, Hexway shows its own icon instead
+tray_icons.own_too = Hexway shows its own icon too
+tray_icons.in_use_only = Shows only while an app uses it
+tray_icons.absent = Windows is not showing it right now
 screen_module.tray = Tray
 
 [settings.button]
+tray_default = Use the default
 
 [settings.step]
 tray_moved = Tray icon moved
+tray_default = Tray icon back to its default
 
 [settings.setup_file]
 class_tray_icons = tray icon places

@@ -81,6 +81,8 @@ pub enum SettingsAction {
     PickCalendarFile(u8),
     /// Put the tray icon `id` on the bar, or among the hidden icons.
     MoveTrayIcon { id: u64, to_bar: bool },
+    /// Give the tray icon `id` back its default place: its record goes.
+    TrayUseDefault(u64),
     /// Take every key a page's rows write, as one step.
     ResetPage(Page),
     /// Take every singleton key, as one step, with a save point first.

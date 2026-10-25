@@ -2,7 +2,9 @@
 //! device, a cache miss is asked for again in full, and a source the shell
 //! has no icon for is marked so its row keeps its initial. Each surface that
 //! draws a settled key repaints once: the bars, the window list surface by
-//! the keys its own rows draw, Start and Settings.
+//! the keys its own rows draw, the status window while it shows the tray's
+//! face, the balloon banners that show a tray picture that settled, Start
+//! and Settings.
 
 // -- Std Imports --
 use std::time::Instant;
@@ -10,6 +12,7 @@ use std::time::Instant;
 // -- Crate Imports --
 use super::super::AppState;
 use super::super::imagery_work::{ImageryJob, ImageryOutcome, ImageryResult, ImageryWork};
+use super::super::status::StatusKind;
 use crate::app::request_worker::take_outcomes;
 use crate::platform::{IconPass, IconResult};
 
@@ -39,6 +42,23 @@ fn flyout_repaints(settled: &[u64], flyout_keys: &[u64], settled_for_bars: bool)
     settled_for_bars || settled.iter().any(|key| flyout_keys.contains(key))
 }
 
+/// What draws again for the tray pictures of `serials` that settled:
+/// whether the status window does, while it shows the hidden icons' face
+/// from the chevron or the keyboard, and the serials of the banners that
+/// show one of them, of those `banners` show.
+fn tray_repaints(serials: &[u64], (visible, opened_for): (bool, Option<StatusKind>), banners: &[u64]) -> (bool, Vec<u64>) {
+    let face = !serials.is_empty() && visible && opened_for == Some(StatusKind::Tray);
+    (face, banners.iter().copied().filter(|serial| serials.contains(serial)).collect())
+}
+
+/// The serial of a tray picture `job` asked for.
+fn tray_serial(job: &ImageryJob) -> Option<u64> {
+    match job.work {
+        ImageryWork::TrayPicture { serial, .. } => Some(serial),
+        _ => None,
+    }
+}
+
 impl AppState {
     /// Take the worker's icons: upload what came, ask again for what the
     /// cache missed.
@@ -50,6 +70,7 @@ impl AppState {
         let flyout_keys = self.open_flyout_icon_keys();
         let mut settled_keys = Vec::new();
         let mut settled_for_bars = false;
+        let mut tray_settled = Vec::new();
         let mut failure = None;
         let mut again = Vec::new();
         for ImageryOutcome { job, result } in outcomes {
@@ -73,9 +94,11 @@ impl AppState {
                         failure = Some(error);
                     }
                     if taken {
+                        let tray = self.tray_picture_arrived(&job);
+                        tray_settled.extend(tray_serial(&job).filter(|_| tray));
                         settled_for_bars |= self.windows.bar_icon_keys.contains(&job.key)
                             | self.status_image_arrived(job.key)
-                            | self.tray_picture_arrived(job.key)
+                            | tray
                             | self.badge_picture_settled(&job)
                             | self.thumb_picture_answered(job.key);
                         if self.icons.first_page.contains(&job.key) {
@@ -108,6 +131,7 @@ impl AppState {
                         ImageryWork::TrayPicture { serial, .. } => self.tray_picture_refused(job.key, *serial),
                         _ => false,
                     };
+                    tray_settled.extend(tray_serial(&job).filter(|_| tray));
                     let badge = self.badge_picture_refused(job.key) | self.thumb_picture_answered(job.key);
                     settled_for_bars |= self.windows.bar_icon_keys.contains(&job.key) | self.status_image_refused(job.key) | tray | badge;
                     IconAnswer::Unavailable
@@ -139,6 +163,14 @@ impl AppState {
         if self.flyout.visible && flyout_repaints(&settled_keys, &flyout_keys, settled_for_bars) {
             self.flyout.handle.invalidate_all();
         }
+        let status = (self.status_flyout.visible, self.status_flyout.opened_for.map(|(_, kind)| kind));
+        let (face, banners) = tray_repaints(&tray_settled, status, &self.banner_serials());
+        if face {
+            self.status_flyout.handle.invalidate_all();
+        }
+        if !banners.is_empty() {
+            self.redraw_banners(&banners);
+        }
         let settled = !settled_keys.is_empty();
         if settled && self.start.visible {
             self.start.start.icons_arrived();
@@ -156,7 +188,7 @@ impl AppState {
 
 #[cfg(test)]
 mod tests {
-    use super::{IconAnswer, flyout_repaints, settles};
+    use super::{IconAnswer, StatusKind, flyout_repaints, settles, tray_repaints};
 
     #[test]
     fn an_upload_or_an_icon_that_will_not_come_settles_its_key() {
@@ -172,5 +204,23 @@ mod tests {
         assert!(!flyout_repaints(&[7], &[3], false), "an icon it does not draw");
         assert!(flyout_repaints(&[7], &[], true), "something the bars draw");
         assert!(!flyout_repaints(&[], &[7], false), "nothing settled");
+    }
+
+    #[test]
+    fn a_tray_picture_repaints_the_status_window_only_while_it_shows_the_tray_s_face() {
+        let face = |serials: &[u64], status| tray_repaints(serials, status, &[]).0;
+        assert!(face(&[5], (true, Some(StatusKind::Tray))), "the face is open");
+        assert!(!face(&[5], (false, Some(StatusKind::Tray))), "the face closed");
+        assert!(!face(&[5], (false, None)), "nothing opened");
+        assert!(!face(&[5], (true, Some(StatusKind::Calendar))), "another panel shows");
+        assert!(!face(&[5], (true, Some(StatusKind::QuickSettings))), "another panel shows");
+        assert!(!face(&[], (true, Some(StatusKind::Tray))), "no tray picture settled");
+    }
+
+    #[test]
+    fn a_tray_picture_redraws_only_the_banners_that_show_it() {
+        assert_eq!(tray_repaints(&[5, 7], (false, None), &[3, 5, 7]).1, [5, 7]);
+        assert!(tray_repaints(&[5], (true, Some(StatusKind::Tray)), &[3]).1.is_empty(), "another icon's banner stays");
+        assert!(tray_repaints(&[], (false, None), &[3]).1.is_empty());
     }
 }

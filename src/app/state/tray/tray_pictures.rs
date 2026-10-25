@@ -2,8 +2,9 @@
 //! at the exact device size of the bar's screen, and re-inked there when it
 //! is a dark grey glyph against the bar's surface. A picture is asked for
 //! once per serial, size and ink; one that never decodes shows the hollow
-//! hexagon from then on. When one the tray asked for arrives, its bar draws
-//! again; one the device could not take is asked for again.
+//! hexagon from then on. When one the tray asked for arrives, what draws the
+//! tray draws again, and it lands for the icon that asked (see
+//! `picture_upkeep`); one the device could not take is asked for again.
 
 // -- Std Imports --
 use std::sync::Arc;
@@ -11,6 +12,7 @@ use std::sync::Arc;
 // -- Crate Imports --
 use super::super::AppState;
 use super::super::imagery_work::{ImageryJob, ImageryWork};
+use super::cell_id;
 use crate::render::DpiScale;
 use crate::tray::{TrayPicture, relative_luminance};
 
@@ -50,23 +52,31 @@ impl AppState {
                 continue;
             }
             let copy = self.tray.live.icons.iter().find(|icon| icon.picture_serial == serial).and_then(|icon| match &icon.picture {
-                TrayPicture::Copied(copy) => Some(Arc::clone(copy)),
+                TrayPicture::Copied(copy) => Some((cell_id(icon.key), Arc::clone(copy))),
                 TrayPicture::Unavailable => None,
             });
-            let (Some(copy), Some(imagery)) = (copy, &self.workers.imagery) else {
+            let (Some((icon, copy)), Some(imagery)) = (copy, &self.workers.imagery) else {
                 continue;
             };
-            let job = ImageryJob { key, work: ImageryWork::TrayPicture { copy, pixels, ink, surface, serial } };
+            let job = ImageryJob { key, work: ImageryWork::TrayPicture { copy, pixels, ink, surface, icon, serial } };
             if imagery.worker.request(job) {
                 self.tray.asked.push(key);
+                self.note_tray_request(icon, serial, key);
             }
         }
     }
 
-    /// A tray picture under `key` arrived: its bar draws again. Returns
-    /// whether the tray asked for it.
-    pub(in crate::app::state) fn tray_picture_arrived(&mut self, key: u64) -> bool {
-        answered(&mut self.tray.asked, key)
+    /// The picture `job` asked for is on the device: it lands for the icon
+    /// that asked, whatever that icon shows by now. Returns whether the tray
+    /// asked for it, so what draws the tray draws again.
+    pub(in crate::app::state) fn tray_picture_arrived(&mut self, job: &ImageryJob) -> bool {
+        if !answered(&mut self.tray.asked, job.key) {
+            return false;
+        }
+        if let ImageryWork::TrayPicture { icon, serial, .. } = job.work {
+            self.land_tray_picture(icon, serial, job.key);
+        }
+        true
     }
 
     /// A tray picture under `key` came while the device could not take it:
@@ -87,7 +97,7 @@ impl AppState {
     /// The tray picture of `serial` never decodes: its icon shows the hollow
     /// hexagon. Returns whether the tray asked for it.
     pub(in crate::app::state) fn tray_picture_refused(&mut self, key: u64, serial: u64) -> bool {
-        if !self.tray_picture_arrived(key) {
+        if !answered(&mut self.tray.asked, key) {
             return false;
         }
         if self.tray.unreadable.len() >= UNREADABLE_KEPT {

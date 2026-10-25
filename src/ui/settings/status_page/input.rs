@@ -1,8 +1,9 @@
 //! What the status rows' lines do: Choose file... and Add file... ask the
 //! application for the Open dialog over a slot, Remove takes a file or a
-//! world clock out as one step, and "On the bar"'s checkboxes and moves edit
+//! world clock out as one step, "On the bar"'s checkboxes and moves edit
 //! the main screen's bar, its lists copied first when it has none of its
-//! own, through the same change every screen's bar makes.
+//! own, through the same change every screen's bar makes, and a tray icon's
+//! line moves it or gives it back its default place.
 
 // -- Crate Imports --
 use super::super::SettingsView;
@@ -10,6 +11,7 @@ use super::super::copy;
 use super::super::outcome::{SettingsAction, SettingsOutcome, StepRow};
 use super::super::rows::RowId;
 use super::super::target::Target;
+use super::tray_draw::{TO_BAR, TO_DEFAULT, tray_line_parts};
 use super::{ORDERED, module_name};
 use crate::config::{
     BarEdit, BarKey, BarLineup, BarModule, BarZone, CALENDAR_FILE_SLOTS, Edit, SettingKey, WORLD_CLOCK_SLOTS,
@@ -70,8 +72,12 @@ impl SettingsView {
             RowId::OnTheBar => self.on_the_bar(line, action),
             RowId::HiddenPlayers => self.show_player_again(line),
             RowId::TrayIcons => match self.model.calendar.tray.get(line) {
-                Some(icon) => act(SettingsAction::MoveTrayIcon { id: icon.id, to_bar: !icon.on_bar }),
-                None => SettingsOutcome::unchanged(),
+                // Only an action the line offers: a line changes as its icon comes and goes.
+                Some(icon) if tray_line_parts(icon).1.iter().any(|(_, offered)| *offered == action) => match action {
+                    TO_DEFAULT => act(SettingsAction::TrayUseDefault(icon.id)),
+                    _ => act(SettingsAction::MoveTrayIcon { id: icon.id, to_bar: action == TO_BAR }),
+                },
+                _ => SettingsOutcome::unchanged(),
             },
             _ => return None,
         })

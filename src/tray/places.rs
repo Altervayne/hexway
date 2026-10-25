@@ -1,9 +1,10 @@
 //! Where each live icon shows, and in what order. An icon's place is the
-//! person's record for it, else Windows' own choice (an icon promoted on
-//! Windows' taskbar starts on the bar), else the hidden icons, as new icons
-//! go on Windows 11. Within a place, icons with an ordered record come first
-//! by their order, then every other icon in the order it arrived. An icon
-//! its app hides shows nowhere and keeps its place.
+//! person's record for it when its place reads; else off for one of Windows'
+//! own icons Hexway shows its own of; else Windows' own choice (an icon
+//! promoted on Windows' taskbar starts on the bar), else the hidden icons, as
+//! new icons go on Windows 11. Within a place, icons with an ordered record
+//! come first by their order, then every other icon in the order it arrived.
+//! An icon its app hides shows nowhere and keeps its place.
 
 // -- Crate Imports --
 use crate::config::TrayPlace;
@@ -13,6 +14,8 @@ use crate::config::TrayPlace;
 pub(crate) struct PlaceFacts {
     /// The person's record for it: its place, when it reads, and its order.
     pub(crate) record: Option<(Option<TrayPlace>, Option<u32>)>,
+    /// One of Windows' own icons Hexway shows its own of.
+    pub(crate) windows_duplicate: bool,
     /// Windows shows it on its own taskbar.
     pub(crate) promoted: bool,
     pub(crate) arrival: u64,
@@ -20,20 +23,24 @@ pub(crate) struct PlaceFacts {
     pub(crate) hidden_by_app: bool,
 }
 
-/// The icons on the bar and the hidden ones, each an index into the facts,
-/// in order.
+/// The icons on the bar, the hidden ones and the ones off, each an index
+/// into the facts, in order.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct TrayArrangement {
     pub(crate) bar: Vec<usize>,
     pub(crate) hidden: Vec<usize>,
+    /// On no bar and among no hidden icons: no chevron, panel or result
+    /// shows them.
+    pub(crate) off: Vec<usize>,
 }
 
 /// Arrange the icons `facts` describes.
 pub(crate) fn arrange(facts: &[PlaceFacts]) -> TrayArrangement {
     let place_of = |icon: &PlaceFacts| match icon.record {
-        Some((Some(place), _)) => place,
-        _ if icon.promoted => TrayPlace::Bar,
-        _ => TrayPlace::Hidden,
+        Some((Some(place), _)) => Some(place),
+        _ if icon.windows_duplicate => None,
+        _ if icon.promoted => Some(TrayPlace::Bar),
+        _ => Some(TrayPlace::Hidden),
     };
     let order_of = |index: &usize| {
         let icon = &facts[*index];
@@ -43,12 +50,14 @@ pub(crate) fn arrange(facts: &[PlaceFacts]) -> TrayArrangement {
     let mut arrangement = TrayArrangement::default();
     for (index, icon) in facts.iter().enumerate().filter(|(_, icon)| !icon.hidden_by_app) {
         match place_of(icon) {
-            TrayPlace::Bar => arrangement.bar.push(index),
-            TrayPlace::Hidden => arrangement.hidden.push(index),
+            Some(TrayPlace::Bar) => arrangement.bar.push(index),
+            Some(TrayPlace::Hidden) => arrangement.hidden.push(index),
+            None => arrangement.off.push(index),
         }
     }
     arrangement.bar.sort_by_key(order_of);
     arrangement.hidden.sort_by_key(order_of);
+    arrangement.off.sort_by_key(order_of);
     arrangement
 }
 
@@ -89,17 +98,45 @@ pub(crate) fn place_move<T: Clone>(
     Some(PlaceMove { joined, moved, left })
 }
 
+/// An icon that is off joining `to`, at `at` among its icons or at its end;
+/// it leaves no place behind.
+pub(crate) fn join_place<T: Clone>((bar, hidden): (&[T], &[T]), icon: T, to: TrayPlace, at: Option<usize>) -> PlaceMove<T> {
+    let mut joined = if to == TrayPlace::Bar { bar.to_vec() } else { hidden.to_vec() };
+    let moved = at.unwrap_or(joined.len()).min(joined.len());
+    joined.insert(moved, icon);
+    PlaceMove { joined, moved, left: Vec::new() }
+}
+
 // #########
 // # Tests #
 // #########
 
 #[cfg(test)]
 mod tests {
-    use super::{PlaceFacts, PlaceMove, arrange, place_move};
+    use super::{PlaceFacts, PlaceMove, arrange, join_place, place_move};
     use crate::config::TrayPlace;
 
     fn facts(record: Option<(Option<TrayPlace>, Option<u32>)>, promoted: bool, arrival: u64) -> PlaceFacts {
-        PlaceFacts { record, promoted, arrival, hidden_by_app: false }
+        PlaceFacts { record, windows_duplicate: false, promoted, arrival, hidden_by_app: false }
+    }
+
+    fn duplicate(record: Option<(Option<TrayPlace>, Option<u32>)>, arrival: u64) -> PlaceFacts {
+        PlaceFacts { windows_duplicate: true, ..facts(record, true, arrival) }
+    }
+
+    #[test]
+    fn windows_own_duplicate_is_off_unless_a_record_with_a_place_brings_it_back() {
+        let icons = [
+            duplicate(None, 0),
+            duplicate(Some((Some(TrayPlace::Bar), None)), 1),
+            duplicate(Some((Some(TrayPlace::Hidden), None)), 2),
+            duplicate(Some((None, Some(1))), 3),
+            facts(None, false, 4),
+        ];
+        let arranged = arrange(&icons);
+        assert_eq!(arranged.off, [3, 0], "no record, or one whose place does not read; Windows' choice never counts");
+        assert_eq!(arranged.bar, [1]);
+        assert_eq!(arranged.hidden, [2, 4]);
     }
 
     #[test]
@@ -149,5 +186,13 @@ mod tests {
         let past_the_end = place_move((&bar, &hidden), (true, 0), TrayPlace::Bar, Some(9)).expect("moved");
         assert_eq!((past_the_end.joined, past_the_end.moved), (vec!['b', 'c', 'a'], 2), "held at the end");
         assert_eq!(place_move((&bar, &hidden), (false, 3), TrayPlace::Bar, None), None, "no icon there");
+    }
+
+    #[test]
+    fn an_icon_that_was_off_joins_a_place_and_leaves_none() {
+        let (bar, hidden) = (['a', 'b'], ['x']);
+        assert_eq!(join_place((&bar, &hidden), 'v', TrayPlace::Bar, None), PlaceMove { joined: vec!['a', 'b', 'v'], moved: 2, left: Vec::new() });
+        let hidden_first = join_place((&bar, &hidden), 'v', TrayPlace::Hidden, Some(0));
+        assert_eq!(hidden_first, PlaceMove { joined: vec!['v', 'x'], moved: 0, left: Vec::new() });
     }
 }

@@ -17,6 +17,8 @@ mod input;
 mod places;
 mod players_draw;
 mod tray_draw;
+#[cfg(test)]
+mod tray_input_tests;
 
 pub(in crate::ui) use input::main_shows;
 
@@ -156,9 +158,24 @@ pub struct CalendarModel {
 pub struct TrayLine {
     /// The icon's id while it lives.
     pub id: u64,
-    /// Its tooltip's first line, as its app wrote it.
+    /// Its tooltip's first line, as its app wrote it, or the fixed name of
+    /// one of Windows' own icons.
     pub name: String,
     pub on_bar: bool,
+    /// Where one of Windows' own icons Hexway shows its own of stands.
+    pub windows: Option<WindowsTrayLine>,
+}
+
+/// One of Windows' own icons Hexway shows its own of, on the Tray page.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WindowsTrayLine {
+    /// Off by default: on no bar and among no hidden icons.
+    Off,
+    /// Brought back by the person: where `on_bar` says.
+    BroughtBack,
+    /// Brought back while Windows shows none: only its default stays to
+    /// choose. `in_use_only` for one Windows shows only while an app uses it.
+    Absent { in_use_only: bool },
 }
 
 /// A module's name, as "On the bar" lists it.
