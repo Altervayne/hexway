@@ -257,6 +257,37 @@ mod tests {
     }
 
     #[test]
+    fn a_packaged_app_s_id_from_its_process_groups_finds_its_icon_relaunches_and_keeps_an_old_path_pin() {
+        use crate::app::windows::identity::app_key;
+        use crate::app::windows::pin_target::pin_target_of;
+        use crate::config::store_from_text;
+        const PHOTOS: &str = "Microsoft.Windows.Photos_8wekyb3d8bbwe!App";
+        const EXE: &str = r"C:\Program Files\WindowsApps\Microsoft.Windows.Photos_8wekyb3d8bbwe\Photos.exe";
+        let photos = InstalledApp {
+            app_user_model_id: Some(PHOTOS.to_owned()),
+            ..app("Photos", PHOTOS, None)
+        };
+        let lookup = AppLookup::new(&[photos]);
+        let mut window = entry_of(9, EXE);
+        // The window sets no id; the facts worker read its package's.
+        window.identity = Some(WindowIdentity {
+            app_user_model_id: Some(PHOTOS.to_owned()),
+            ..WindowIdentity::default()
+        });
+        assert_eq!(app_key(&window), format!("id:{}", PHOTOS.to_lowercase()), "grouped as its app");
+        assert_eq!(
+            lookup.app_of(&window).map(|app| app.parsing_name.as_str()),
+            Some(PHOTOS),
+            "its icon and name are the app's, not the exe's"
+        );
+        assert_eq!(relaunch_of(&window, &lookup), Some((TileTarget::App(PHOTOS.to_owned()), true)));
+        let pinned = pin_target_of(&window, &lookup).expect("pinnable");
+        assert_eq!(pinned.target, TileTarget::App(PHOTOS.to_owned()), "a new pin is the app");
+        let old = store_from_text(&format!("[pin.p]\norder = 1\ntarget = path:{EXE}\n"));
+        assert!(super::pin_holds(&old.pins()[0], &window, &lookup), "an old path pin still holds it");
+    }
+
+    #[test]
     fn a_new_window_runs_only_the_windows_own_app_id_or_program() {
         let apps = vec![
             app("Calculator", "Calc!App", None),

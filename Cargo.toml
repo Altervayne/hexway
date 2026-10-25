@@ -103,6 +103,10 @@ windows = { version = "0.62", features = [
     # `PROPVARIANT` and `PropVariantClear`; `IPropertyStore::GetValue` is gated
     # on this feature.
     "Win32_System_Variant",
+    # `GetApplicationUserModelId`: the AppUserModelID of a packaged app's
+    # process, for a window that sets none of its own (the new Photos), so it
+    # groups, shows its icon and relaunches as its app.
+    "Win32_Storage_Packaging_Appx",
     # `IShellWindows::Item` and the shell browser behind each item: the exact
     # folder a File Explorer window shows, so two folders of one name are told
     # apart when a routine waits for one.
