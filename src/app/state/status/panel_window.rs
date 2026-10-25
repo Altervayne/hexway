@@ -14,6 +14,7 @@ use super::placement::{Margins, centred_panel_placement, panel_placement};
 use crate::config::DockEdge;
 use crate::platform::{ForeignWindow, PhysicalSize, ScreenRectangle, WindowHandle};
 use crate::render::{Color, DpiScale, MotionScale, Presence};
+use crate::tray::FaceOrder;
 use crate::ui::{PANEL_MARGIN, PanelFrame, StartAnchor, StatusPanel};
 
 impl AppState {
@@ -147,8 +148,17 @@ impl AppState {
 
     fn draw_status_at(&mut self, window: ScreenRectangle, dpi: u32) {
         let palette = self.settings.palette;
+        // Held open for an app's menu, the face never rises above that menu.
+        let order = self.tray.face_menu.order(std::time::Instant::now());
         let instance = &mut self.status_flyout;
-        instance.handle.move_to(window);
+        match order {
+            FaceOrder::Topmost => instance.handle.move_to(window),
+            FaceOrder::Keep => instance.handle.move_keeping_order(window),
+            FaceOrder::Below(above) => {
+                instance.handle.move_keeping_order(window);
+                instance.handle.place_below(above);
+            }
+        }
         let physical = PhysicalSize {
             width: window.width().max(1) as u32,
             height: window.height().max(1) as u32,

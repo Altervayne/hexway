@@ -1,6 +1,7 @@
 //! The shell trace, on only while `HEXWAY_TRACE_SHELL=1`: one stderr line
 //! for each message the tray windows receive that the tray does not handle,
-//! and for each registered message a bar receives and leaves to the default.
+//! for each registered message a bar receives and leaves to the default, and
+//! for each event and decision while the hidden icons' face waits on a menu.
 //! A known copy kind is said once. It reads and writes nothing but stderr
 //! and never changes how a message is answered. The tray thread and the UI
 //! thread share one limiter, so the trace stays within 50 lines a second
@@ -40,6 +41,18 @@ struct TraceState {
 /// Whether the trace is on, read once.
 pub(super) fn shell_trace_enabled() -> bool {
     *ENABLED.get_or_init(|| std::env::var_os(TRACE_VARIABLE).is_some_and(|value| value == "1"))
+}
+
+/// Trace one line about the hidden icons' face waiting on an app's menu:
+/// what an event showed of a window, or what the hold made of it. A line
+/// never carries a title.
+pub fn trace_menu_hold(line: impl FnOnce() -> String) {
+    if !shell_trace_enabled() {
+        return;
+    }
+    if let Some(mut state) = trace_state() {
+        write_admitted(&mut state, || format!("hexway: trace: menu hold: {}", line()));
+    }
 }
 
 /// Trace a message a tray window leaves to the default.

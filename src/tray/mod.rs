@@ -35,6 +35,7 @@ mod clicks;
 mod drag;
 mod face_menu;
 mod forward;
+mod menu_popup;
 mod icon_message;
 mod identity;
 mod inbox;
@@ -71,6 +72,7 @@ pub(crate) use banners::{BalloonFate, BannerStack, balloon_fate, balloon_unread}
 pub(crate) use clicks::{CallbackPost, TrayGesture, callback_posts};
 pub(crate) use drag::{DragGround, DropAim, ScreenBox, aim, drop_move, lifts, marker_slot};
 pub(crate) use face_menu::{FaceMenu, FaceMenuHold, MenuHold, MenuSignal};
+pub(crate) use menu_popup::{FaceOrder, WindowLook};
 pub(crate) use forward::{DRAIN_WAIT, ForwardQueue, NOTICE_TIMEOUT, REQUEST_TIMEOUT, REQUEST_WAIT, Routing};
 pub(crate) use identity::{LiveIconKey, ProcessStamp, TrayFacts, handle_bits, same_program};
 pub(crate) use inbox::take_payload;

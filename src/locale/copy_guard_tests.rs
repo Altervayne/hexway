@@ -68,8 +68,9 @@ const SHOWN_AT: [&str; 13] = [
 ];
 
 /// Lines whose literals are names of things, never words: key declarations,
-/// launch names for the error stream, render-failure notes.
-const NOT_TEXT_LINES: [&str; 3] = ["Key::new(", "request_launch(", "note_render_failure"];
+/// launch names for the error stream, render-failure notes, and the shell
+/// trace's lines, which only reach the error stream.
+const NOT_TEXT_LINES: [&str; 4] = ["Key::new(", "request_launch(", "note_render_failure", "trace_menu_hold("];
 
 /// `literal` with its `{placeholder}` names taken out.
 fn without_placeholders(literal: &str) -> String {

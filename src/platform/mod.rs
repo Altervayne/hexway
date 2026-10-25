@@ -81,6 +81,7 @@ mod window;
 mod window_class;
 mod window_commands;
 mod window_frame;
+mod window_layering;
 mod window_procedure;
 mod window_region;
 mod window_roles;
@@ -186,7 +187,7 @@ pub use taskbar::{taskbar_badges_shown, taskbar_state, windows_build, windows_ta
 pub use win_key::{start as start_win_key_hook, set_config as set_win_key_config};
 pub use time_zone::WindowsZones;
 pub(crate) use tray::{BadgeSnapshot, TrayHost, TrayIconCopy, TrayOrder, TraySnapshot, deliver_tray_gesture, press_thumb_button};
-pub(crate) use tray::{TRAY_THREAD_NAMES, resolved_program};
+pub(crate) use tray::{TRAY_THREAD_NAMES, resolved_program, trace_menu_hold};
 pub use window::{PhysicalSize, TimerId, Window, WindowHandle, enable_per_monitor_dpi_awareness};
 pub use window_commands::SystemCommand;
 pub use window_frame::{CaptionButton, CaptionHitMap};
