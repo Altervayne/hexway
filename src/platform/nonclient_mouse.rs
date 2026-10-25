@@ -61,6 +61,7 @@ pub(super) fn handle_nonclient_mouse(
                 position: client_point(window, lparam),
                 modifiers: PointerModifiers::default(),
                 kind: PointerKind::Mouse,
+                front: None,
             }
         }
         WM_NCLBUTTONUP if on_button => MouseEvent::Released {

@@ -61,6 +61,18 @@ pub(crate) enum FaceOrder {
     Below(isize),
 }
 
+impl FaceOrder {
+    /// The order a placement takes when the window is already `up`: placed
+    /// again where it is, never rising over a hover card or an app's popup
+    /// shown over it since.
+    pub(crate) fn placed(self, up: bool) -> FaceOrder {
+        match self {
+            FaceOrder::Topmost if up => FaceOrder::Keep,
+            order => order,
+        }
+    }
+}
+
 /// The menu an app draws itself, followed for one hold.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct PopupTrack {
@@ -210,6 +222,14 @@ mod tests {
         assert!(!owned.is_app_window() && owned.is_menu_like(), "an owned captioned popup");
         assert!(WindowLook { app_window: true, owned: true, ..WINDOW }.is_app_window(), "asks for a taskbar button");
         assert!(!WindowLook::default().is_menu_like(), "a plain overlapped window is neither");
+    }
+
+    #[test]
+    fn a_window_already_up_is_placed_again_where_it_is_and_a_hold_s_order_stands() {
+        assert_eq!(FaceOrder::Topmost.placed(false), FaceOrder::Topmost, "it rises as it comes up");
+        assert_eq!(FaceOrder::Topmost.placed(true), FaceOrder::Keep, "a card shown over it stays over it");
+        assert_eq!(FaceOrder::Keep.placed(false), FaceOrder::Keep);
+        assert_eq!(FaceOrder::Below(7).placed(true), FaceOrder::Below(7), "under the app's menu");
     }
 
     #[test]

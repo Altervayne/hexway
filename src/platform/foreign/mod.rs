@@ -9,6 +9,7 @@ mod frame_bounds;
 mod menu_watch;
 mod placement_geometry;
 mod preview_source;
+mod shell_surface;
 mod shell_windows;
 mod taskbar_rule;
 mod thumbnail;
@@ -31,6 +32,7 @@ pub use foreign_window::{
     ForeignWindow, ProcessFacts, WindowOwner, process_facts, window_owner, window_process,
 };
 pub use menu_watch::{MenuWatch, take_menu_signals};
+pub use shell_surface::{ShellSurfaceKind, front_shell_surface, traced_foreground};
 pub use thumbnail::ThumbnailLink;
 pub use window_arrangement::{PlaceFrame, PlaceOutcome, PlaceState, PlaceTarget, place_window};
 pub use window_changes::{WindowChange, take_window_changes};

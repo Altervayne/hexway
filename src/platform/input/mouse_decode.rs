@@ -84,6 +84,7 @@ pub(in crate::platform) fn decode_mouse_message(
                 position,
                 modifiers: modifiers_of(wparam.0),
                 kind: pointer_kind(),
+                front: None,
             })
         }
         WM_LBUTTONUP | WM_RBUTTONUP | WM_MBUTTONUP => DecodedMouse {

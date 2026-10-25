@@ -1,8 +1,12 @@
 //! The shell trace, on only while `HEXWAY_TRACE_SHELL=1`: one stderr line
 //! for each message the tray windows receive that the tray does not handle,
 //! for each registered message a bar receives and leaves to the default, and
-//! for each event and decision while the hidden icons' face waits on a menu.
-//! A known copy kind is said once. It reads and writes nothing but stderr
+//! for each event and decision while the hidden icons' face waits on a menu,
+//! and for each press and release on a bar or the status window, with the
+//! activation and focus around them and what came of each, and for 2 s after
+//! the notification center is asked for, each window coming to the front;
+//! each such line carries its time in milliseconds since the trace's first
+//! line. A known copy kind is said once. It reads and writes nothing but stderr
 //! and never changes how a message is answered. The tray thread and the UI
 //! thread share one limiter, so the trace stays within 50 lines a second
 //! across both.
@@ -10,7 +14,7 @@
 // -- Std Imports --
 use std::io::Write;
 use std::sync::{Mutex, MutexGuard, OnceLock};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 // -- Windows Imports --
 use windows::Win32::Foundation::{LPARAM, WPARAM};
@@ -28,8 +32,14 @@ const TRACE_VARIABLE: &str = "HEXWAY_TRACE_SHELL";
 /// The longest registered name read; atom names stop at 255 characters.
 const LONGEST_NAME: usize = 256;
 
+/// How long the foreground is watched after the notification center is asked
+/// for.
+const FOREGROUND_WATCH: Duration = Duration::from_secs(2);
+
 static ENABLED: OnceLock<bool> = OnceLock::new();
 static TRACE: OnceLock<Mutex<TraceState>> = OnceLock::new();
+/// Until when the foreground's changes are traced.
+static FOREGROUND_UNTIL: Mutex<Option<Instant>> = Mutex::new(None);
 
 struct TraceState {
     origin: Instant,
@@ -52,6 +62,42 @@ pub fn trace_menu_hold(line: impl FnOnce() -> String) {
     }
     if let Some(mut state) = trace_state() {
         write_admitted(&mut state, || format!("hexway: trace: menu hold: {}", line()));
+    }
+}
+
+/// Trace one line about a press or a release on a bar or the status window,
+/// or what came of it: window roles, element kinds and tray icon ids, never
+/// a title or a tip.
+pub fn trace_click(line: impl FnOnce() -> String) {
+    if !shell_trace_enabled() {
+        return;
+    }
+    if let Some(mut state) = trace_state() {
+        let at = state.origin.elapsed().as_millis();
+        write_admitted(&mut state, || format!("hexway: trace: click: {at} ms: {}", line()));
+    }
+}
+
+/// Watch the foreground in the click trace for 2 s from now: the notification
+/// center was asked for, and its host is learned from what comes forward.
+pub(in crate::platform) fn watch_foreground_in_trace() {
+    if !shell_trace_enabled() {
+        return;
+    }
+    if let Ok(mut until) = FOREGROUND_UNTIL.lock() {
+        *until = Some(Instant::now() + FOREGROUND_WATCH);
+    }
+}
+
+/// Trace the foreground changing to the window `describe` says, while the
+/// foreground is watched.
+pub(in crate::platform) fn trace_foreground_change(describe: impl FnOnce() -> String) {
+    if !shell_trace_enabled() {
+        return;
+    }
+    let watched = FOREGROUND_UNTIL.lock().ok().and_then(|until| *until).is_some_and(|until| Instant::now() <= until);
+    if watched {
+        trace_click(|| format!("foreground changed to {}", describe()));
     }
 }
 

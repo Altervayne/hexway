@@ -32,6 +32,8 @@ pub use clock_text::ClockReading;
 pub(super) use clock_text::clock_lines;
 pub(in crate::ui) use clock_text::{DAY, MONTHS, MONTHS_SHORT, WEEKDAYS, WEEKDAYS_SHORT};
 pub(super) use start_button::{StartButton, logo_center};
+#[cfg(test)]
+pub(in crate::ui) use start_button::field_frame;
 pub use start_picture::StartPicture;
 pub(in crate::ui) use start_picture::{container as start_container, draw_start_picture};
 pub(super) use telemetry::{Telemetry, TelemetryCells};

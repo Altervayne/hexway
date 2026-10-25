@@ -8,7 +8,7 @@
 use super::SettingsView;
 use super::band_menu::chip_glyph;
 use super::band_model::BandLine;
-use super::band_tools::line_tools;
+use super::band_tools::{BandTool, line_tools};
 use super::copy;
 use super::target::Target;
 use crate::config::BandEntry;
@@ -122,23 +122,23 @@ impl SettingsView {
         }
         let right = if tools.is_empty() { row.right } else { tools_left - TOOL_GAP };
         self.hits.push((LogicalRect { right, ..row }, target));
-        self.draw_band_tools(context, palette, (row, tools_left, label_end), at, &line)
+        self.draw_band_tools(context, palette, (row, tools_left, label_end), (at, &line), tools)
     }
 
-    /// The focused line's tools from `tools_left`, and the name of the one
-    /// the pointer or the focus rests on, after the line's words when there
-    /// is room.
+    /// `tools`, the focused line's, from `tools_left`, and the name of the
+    /// one the pointer or the focus rests on, after the line's words when
+    /// there is room.
     fn draw_band_tools(
         &mut self,
         context: &mut RenderContext<'_>,
         palette: &Palette,
         (row, tools_left, label_end): (LogicalRect, f32, f32),
-        at: usize,
-        line: &BandLine,
+        (at, line): (usize, &BandLine),
+        tools: &[BandTool],
     ) -> Result<(), RenderError> {
         let center = (row.top + row.bottom) / 2.0;
         let mut named = None;
-        for (place, tool) in line_tools(line).iter().enumerate() {
+        for (place, tool) in tools.iter().enumerate() {
             let left = tools_left + place as f32 * (TOOL_SIDE + TOOL_GAP);
             let tool_box = LogicalRect {
                 left,

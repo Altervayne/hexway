@@ -101,10 +101,10 @@ impl BarAlignment {
     // Windows says "center"; every spelling reads, the first is written.
     const TOKENS: [(BarAlignment, &'static str); 5] = [
         (BarAlignment::Left, "left"),
-        (BarAlignment::Centred, "centred"),
-        (BarAlignment::Centred, "centered"),
-        (BarAlignment::Centred, "centre"),
         (BarAlignment::Centred, "center"),
+        (BarAlignment::Centred, "centered"),
+        (BarAlignment::Centred, "centred"),
+        (BarAlignment::Centred, "centre"),
     ];
 
     pub fn token(self) -> &'static str {
@@ -112,7 +112,7 @@ impl BarAlignment {
     }
 
     pub(in crate::config) fn parse(raw_value: &str) -> Result<BarAlignment, &'static str> {
-        parse_token(raw_value, &Self::TOKENS, "left or centred")
+        parse_token(raw_value, &Self::TOKENS, "left or center")
     }
 }
 

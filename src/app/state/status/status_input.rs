@@ -1,17 +1,22 @@
 //! Input for the status window: its pointer events, in its own DIPs, and the
 //! keys it takes while it has the focus, folded into the panel and acted on;
 //! and the panel losing activation to something else, which closes it with
-//! the focus left where that click put it.
+//! the focus left where that click put it. Its presses and releases, a
+//! dismissal by its own input and each loss of activation are lines of the
+//! click trace.
 
 // -- Crate Imports --
 use super::super::AppState;
-use crate::platform::{Key, KeyEvent, MouseButton, MouseEvent, PhysicalPoint};
+use crate::platform::{Key, KeyEvent, MouseButton, MouseEvent, PhysicalPoint, trace_click};
 use crate::render::{DpiScale, LogicalPoint};
 use crate::ui::{PanelKey, PanelOutcome, PanelPointer, StatusPanel};
 
 impl AppState {
     /// A pointer event reached the status window.
     pub(in crate::app::state) fn on_status_mouse_input(&mut self, event: MouseEvent) {
+        if matches!(event, MouseEvent::Pressed { .. } | MouseEvent::Released { .. }) {
+            trace_click(|| format!("status {event:?}, panel (kind, shown, held) {:?}", self.panel_traced()));
+        }
         if !self.status_flyout.visible {
             return;
         }
@@ -98,6 +103,7 @@ impl AppState {
         if outcome.dismiss {
             // What opens a window of its own keeps the focus the click gave it.
             let opens = outcome.action.is_some();
+            trace_click(|| format!("status panel dismissed by its own input, an action follows: {opens}"));
             self.close_status_flyout(!opens);
             if let Some(action) = outcome.action {
                 self.run_panel_action(action);
@@ -121,10 +127,10 @@ impl AppState {
     /// the focus stays where that click put it, unless the hidden icons' face
     /// is held open for the menu of the app it handed a gesture to.
     pub(in crate::app::state) fn on_status_deactivated(&mut self) {
-        if self.face_held_for_menu() {
-            return;
-        }
-        if self.status_flyout.visible && !self.status_flyout.handle.is_foreground() {
+        let held = self.face_held_for_menu();
+        let closes = !held && self.status_flyout.visible && !self.status_flyout.handle.is_foreground();
+        trace_click(|| format!("status deactivated, panel (kind, shown, held) {:?}: closes {closes}", self.panel_traced()));
+        if closes {
             self.close_status_flyout(false);
         }
     }

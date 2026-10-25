@@ -113,6 +113,7 @@ pub use foreign::{
     is_hexway_window, place_window, process_facts, read_window, request_close, request_minimize,
     return_focus, take_menu_signals, take_window_changes, window_icon, window_identity, window_owner, window_process,
 };
+pub use foreign::{ShellSurfaceKind, traced_foreground};
 pub use held_chord::forget_hotkey_chord;
 pub use hotkey::{EscapeHotkey, HotkeyError, HotkeyRegistration, WinKeyMaskChord, probe_hotkey, take_pressed_hotkeys};
 pub use win_key::{WinChord, WinChordMods, WinKeyConfig, WinKeyHook, take_pressed_win_chords};
@@ -187,7 +188,7 @@ pub use taskbar::{taskbar_badges_shown, taskbar_state, windows_build, windows_ta
 pub use win_key::{start as start_win_key_hook, set_config as set_win_key_config};
 pub use time_zone::WindowsZones;
 pub(crate) use tray::{BadgeSnapshot, TrayHost, TrayIconCopy, TrayOrder, TraySnapshot, deliver_tray_gesture, press_thumb_button};
-pub(crate) use tray::{TRAY_THREAD_NAMES, resolved_program, trace_menu_hold};
+pub(crate) use tray::{TRAY_THREAD_NAMES, resolved_program, trace_click, trace_menu_hold};
 pub use window::{PhysicalSize, TimerId, Window, WindowHandle, enable_per_monitor_dpi_awareness};
 pub use window_commands::SystemCommand;
 pub use window_frame::{CaptionButton, CaptionHitMap};

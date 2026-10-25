@@ -13,6 +13,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 // -- Crate Imports --
 use super::KeyEvent;
+use super::super::mouse_activation::settle_click_activation;
+use super::click_trace::{trace_focus_message, trace_mouse_message, trace_press_activation};
+use super::MouseEvent;
 use super::key_capture::handle_captured_key;
 use super::key_decode::{decode_key_down, decode_key_up, decode_system_key_down};
 use super::super::message_loop::with_current_handler;
@@ -41,8 +44,17 @@ pub(in crate::platform) fn handle_input_message(
     if message == WM_SETCURSOR {
         return answer_set_cursor(window, lparam);
     }
+    trace_focus_message(window, message, wparam, lparam);
     if is_mouse_message(message) {
-        let decoded = decode_mouse_message(window, message, wparam, lparam);
+        let mut decoded = decode_mouse_message(window, message, wparam, lparam);
+        trace_mouse_message(window, message, lparam, decoded.release_capture_after);
+        if let Some(MouseEvent::Pressed { front, .. }) = decoded.event.as_mut() {
+            // The style a click took off a bar goes back at the press at the
+            // latest, and the press on that bar learns what was in front.
+            let (restored, owed_front) = settle_click_activation(window);
+            *front = owed_front;
+            trace_press_activation(window, restored, owed_front);
+        }
         if let Some(event) = decoded.event {
             with_current_handler(|handler| {
                 handler.on_mouse_input(WindowHandle::from_raw(window), event);

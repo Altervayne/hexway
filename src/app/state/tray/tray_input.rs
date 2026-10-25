@@ -6,7 +6,9 @@
 //! Hexway's own menu for the icon instead. The pointer passing over an icon
 //! tells its app, at most every 250 ms, and entering the tray clears ghosts.
 //! A click on an icon whose app is gone does nothing but remove it. A left
-//! press on an icon may become its drag (`tray_drag`).
+//! press on an icon may become its drag (`tray_drag`). Each press, whether it
+//! made a click, and each gesture handed to an app but the pointer passing
+//! over is a line of the click trace.
 
 // -- Std Imports --
 use std::time::{Duration, Instant};
@@ -15,7 +17,9 @@ use std::time::{Duration, Instant};
 use super::super::AppState;
 use super::tray_drag::on_screen;
 use super::{TrayPress, cell_id};
-use crate::platform::{MouseButton, MouseEvent, PostedRequest, WindowHandle, cursor_position, deliver_tray_gesture, double_click_time};
+use crate::platform::{
+    MouseButton, MouseEvent, PostedRequest, WindowHandle, cursor_position, deliver_tray_gesture, double_click_time, trace_click,
+};
 use crate::render::LogicalPoint;
 use crate::tray::{TrayGesture, callback_posts};
 use crate::ui::TrayHit;
@@ -60,6 +64,7 @@ impl AppState {
                 false
             }
             MouseEvent::Pressed { button, .. } => {
+                trace_click(|| format!("bar {:?} tray {button:?} press on {hit:?}", self.bar_index(bar)));
                 let Some(hit) = hit else {
                     self.tray.press = None;
                     return false;
@@ -84,6 +89,7 @@ impl AppState {
                     return false;
                 };
                 let Some(TrayHit::Icon(id)) = hit.filter(|hit| clicked(&press, bar, *hit, button, at)) else {
+                    trace_click(|| format!("bar {:?} tray {button:?} release on {hit:?}: no click", self.bar_index(bar)));
                     return true;
                 };
                 match button {
@@ -112,6 +118,7 @@ impl AppState {
             _ => press.is_some(),
         };
         if !still {
+            trace_click(|| format!("bar {:?} tray icon {id}: the press moved or went elsewhere, no click", self.bar_index(bar)));
             return;
         }
         let now = Instant::now();
@@ -139,7 +146,11 @@ impl AppState {
         if posts.is_empty() {
             return;
         }
-        match deliver_tray_gesture(icon.owner, icon.process, callback, &posts, gesture.grants_foreground()) {
+        let delivered = deliver_tray_gesture(icon.owner, icon.process, callback, &posts, gesture.grants_foreground());
+        if gesture != TrayGesture::Hover {
+            trace_click(|| format!("tray icon {id}: {gesture:?} forwarded, {delivered:?}"));
+        }
+        match delivered {
             PostedRequest::Posted => {
                 if self.tray.refused.contains(&id) {
                     self.tray.refused.retain(|refused| *refused != id);

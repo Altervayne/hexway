@@ -99,6 +99,12 @@ thread_local! {
     static HANDLER_ON_STACK: Cell<bool> = const { Cell::new(false) };
 }
 
+/// Whether a handler call is on the stack, so a message dispatched now is
+/// dropped by the guard in `with_current_handler`.
+pub(super) fn handler_on_stack() -> bool {
+    HANDLER_ON_STACK.with(Cell::get)
+}
+
 /// Invoke `action` with the current handler, if one is installed and not already
 /// borrowed further down the stack, then deliver the pending system events. They
 /// go after `action`, so work an event triggers is never overwritten by a stale

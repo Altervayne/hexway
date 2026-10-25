@@ -100,7 +100,7 @@ mod tests {
         assert_eq!((cramped.text, cramped.holds), (copy::CRAMPED_HERE, false));
         let english = Catalog::english();
         let line = cramped_on(&model, RowId::Alignment, english).expect("the general row names the screen");
-        assert_eq!(line, "Not enough room to centre on Display 1: the bar's end reaches the middle.");
+        assert_eq!(line, "Not enough room to center on Display 1: the bar's end reaches the middle.");
         model.screens[0].bar.alignment = BarAlignment::Left;
         assert_eq!(cramped_on(&model, RowId::Alignment, english), None, "a left-aligned bar does not try");
     }

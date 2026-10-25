@@ -96,6 +96,8 @@ impl AppState {
         let focused = self.status_flyout.handle.is_foreground();
         trace_menu_hold(|| format!("over: the face {}", if focused { "stays, top-most" } else { "closes" }));
         if focused {
+            let face = self.status_flyout.handle;
+            face.move_to(face.screen_bounds());
             self.place_and_draw_status();
         } else {
             self.close_status_flyout(false);

@@ -7,6 +7,10 @@
 //! land on the same hover colour. The veil moves only when the hovered
 //! element changes, never at rest.
 
+// Submodules.
+#[cfg(test)]
+mod veil_tests;
+
 // -- Crate Imports --
 use super::Bar;
 use super::layout::PlacedElement;

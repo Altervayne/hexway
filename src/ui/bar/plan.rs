@@ -158,7 +158,7 @@ impl Plan {
                     cross: element_cross,
                     cross_length: frame.element_cross,
                 };
-                plan.push_docked_group(spec, &[(*item, rect)], 0.0, compact);
+                plan.push_docked_group(spec, &[(*item, rect)], GROUP_PLATE_REACH, compact);
                 cursor = rect.main_end() + GROUP_GAP;
                 plan.start_end = rect.main_end();
             }

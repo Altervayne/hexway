@@ -6,13 +6,17 @@
 //! the person's app never sees the focus bounce; any other press closes it.
 //! What was in front is read at a press on a status element, before anything
 //! moves the foreground; with Start in front, it is what was in front before
-//! Start.
+//! Start. Each press and release, and what the toggle made of it, is a line
+//! of the click trace. The bell's click, and the focus handed back after a
+//! click that took the foreground from a Windows shell surface, are here too.
 
 // -- Crate Imports --
 use super::super::AppState;
 use super::StatusKind;
-use crate::app::status::{PressEffect, ReleaseEffect};
-use crate::platform::WindowHandle;
+use crate::app::status::{BellAct, PressEffect, ReleaseEffect, bell_act};
+use crate::platform::{
+    MouseButton, MouseEvent, ShellSurfaceKind, SystemPanel, WindowHandle, return_focus, trace_click,
+};
 use crate::render::{MotionScale, Presence};
 use crate::ui::StartAnchor;
 
@@ -29,7 +33,9 @@ impl AppState {
                 self.return_window(self.press_active_now().previous)
             };
         }
-        match self.status_flyout.toggle.on_press(bar, kind) {
+        let effect = self.status_flyout.toggle.on_press(bar, kind);
+        trace_click(|| format!("bar {:?} press on {kind:?}, panel (kind, shown, held) {:?}: {effect:?}", self.bar_index(bar), self.panel_traced()));
+        match effect {
             PressEffect::Nothing => {}
             PressEffect::Close => self.close_status_flyout(true),
             PressEffect::HideForSwitch => {
@@ -49,7 +55,9 @@ impl AppState {
         clicked: Option<StatusKind>,
         anchor: Option<StartAnchor>,
     ) -> bool {
-        match self.status_flyout.toggle.on_release(bar, clicked) {
+        let effect = self.status_flyout.toggle.on_release(bar, clicked);
+        trace_click(|| format!("bar {:?} release on {clicked:?}, panel (kind, shown, held) {:?}: {effect:?}", self.bar_index(bar), self.panel_traced()));
+        match effect {
             ReleaseEffect::Nothing => false,
             ReleaseEffect::Swallow => true,
             ReleaseEffect::Close => {
@@ -59,6 +67,7 @@ impl AppState {
             effect @ (ReleaseEffect::Open | ReleaseEffect::OpenInPlace) => {
                 let in_place = effect == ReleaseEffect::OpenInPlace && self.status_flyout.visible;
                 let Some(anchor) = anchor else {
+                    trace_click(|| format!("bar {:?} release had no anchor: the panel closes", self.bar_index(bar)));
                     self.close_status_flyout(true);
                     return true;
                 };
@@ -73,5 +82,53 @@ impl AppState {
                 true
             }
         }
+    }
+
+    /// A bar's pointer event: a left press keeps the shell surface its click
+    /// took the foreground from, and the left release that ends it takes it
+    /// back. `None` for every other event.
+    pub(in crate::app::state) fn follow_press_front(&mut self, event: MouseEvent) -> Option<ShellSurfaceKind> {
+        match event {
+            MouseEvent::Pressed { button: MouseButton::Left, front, .. } => {
+                self.status_flyout.press_front = front;
+                None
+            }
+            MouseEvent::Released { button: MouseButton::Left, .. } => self.status_flyout.press_front.take(),
+            _ => None,
+        }
+    }
+
+    /// The bell was clicked: it opens Windows' notification center, or, when
+    /// the click took the foreground from that center, hands the focus back.
+    pub(in crate::app::state) fn click_bell(&mut self, front: Option<ShellSurfaceKind>) {
+        let act = bell_act(front);
+        trace_click(|| format!("bell with {front:?} in front at the press: {act:?}"));
+        match act {
+            BellAct::OpenCenter => self.open_panel(SystemPanel::Notifications),
+            BellAct::CloseOnly => self.focus_back_to_app(),
+        }
+    }
+
+    /// Hand the focus back to the app window that was in front last, as a
+    /// click on the taskbar that closes a shell surface leaves it.
+    pub(in crate::app::state) fn focus_back_to_app(&self) {
+        let entries = self.windows.model.entries().iter();
+        let last = entries.filter(|entry| entry.is_listed() && entry.last_active > 0).max_by_key(|entry| entry.last_active);
+        trace_click(|| format!("the focus goes back to an app: {}", last.is_some()));
+        if let Some(entry) = last {
+            return_focus(entry.window());
+        }
+    }
+
+    /// The status panel as the click trace says it: its kind, whether it
+    /// shows, and whether the face is held open for an app's menu.
+    pub(in crate::app::state) fn panel_traced(&self) -> (Option<StatusKind>, bool, bool) {
+        let kind = self.status_flyout.opened_for.map(|(_, kind)| kind);
+        (kind, self.status_flyout.visible, self.face_held_for_menu())
+    }
+
+    /// The place of `window` among the bars, as the click trace names a bar.
+    pub(in crate::app::state) fn bar_index(&self, window: WindowHandle) -> Option<usize> {
+        self.bars.iter().position(|bar| bar.handle == window)
     }
 }

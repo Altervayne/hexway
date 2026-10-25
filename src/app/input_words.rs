@@ -91,7 +91,7 @@ pub(in crate::app) fn start_pointer_event(
     match event {
         MouseEvent::Moved { position } => StartPointerEvent::Moved { position: local(position) },
         MouseEvent::Exited => StartPointerEvent::Exited,
-        MouseEvent::Pressed { button: pressed, position, modifiers, kind } => StartPointerEvent::Pressed {
+        MouseEvent::Pressed { button: pressed, position, modifiers, kind, .. } => StartPointerEvent::Pressed {
             position: local(position),
             button: button(pressed),
             modifiers: pointer_modifiers(modifiers),

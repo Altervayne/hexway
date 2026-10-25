@@ -132,7 +132,7 @@ impl AppState {
     /// Open one of Windows' chord panels for the window in front: Start hands
     /// the foreground back first, and the chord goes out from a posted
     /// message, once that has happened.
-    fn open_panel(&mut self, panel: SystemPanel) {
+    pub(super) fn open_panel(&mut self, panel: SystemPanel) {
         if self.start.visible {
             self.hide_start_now();
         }

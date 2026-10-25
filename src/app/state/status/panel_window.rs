@@ -12,7 +12,7 @@ use super::super::AppState;
 use super::StatusKind;
 use super::placement::{Margins, centred_panel_placement, panel_placement};
 use crate::config::DockEdge;
-use crate::platform::{ForeignWindow, PhysicalSize, ScreenRectangle, WindowHandle};
+use crate::platform::{ForeignWindow, PhysicalSize, ScreenRectangle, WindowHandle, trace_click};
 use crate::render::{Color, DpiScale, MotionScale, Presence};
 use crate::tray::FaceOrder;
 use crate::ui::{PANEL_MARGIN, PanelFrame, StartAnchor, StatusPanel};
@@ -29,6 +29,7 @@ impl AppState {
         return_to: Option<ForeignWindow>,
         in_place: bool,
     ) {
+        trace_click(|| format!("status panel {kind:?} opens on bar {:?}, in place {in_place}", self.bar_index(bar)));
         if self.start.visible {
             self.hide_start_now();
         }
@@ -148,9 +149,10 @@ impl AppState {
 
     fn draw_status_at(&mut self, window: ScreenRectangle, dpi: u32) {
         let palette = self.settings.palette;
-        // Held open for an app's menu, the face never rises above that menu.
-        let order = self.tray.face_menu.order(std::time::Instant::now());
+        // Held open for an app's menu, the face never rises above that menu;
+        // once up, the window rises no more, so a card over it stays over it.
         let instance = &mut self.status_flyout;
+        let order = self.tray.face_menu.order(std::time::Instant::now()).placed(instance.visible);
         match order {
             FaceOrder::Topmost => instance.handle.move_to(window),
             FaceOrder::Keep => instance.handle.move_keeping_order(window),

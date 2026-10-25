@@ -28,10 +28,12 @@ use windows::core::w;
 use super::window_changes::{
     ShellHookNotice, WindowChange, decode_shell_hook, mark_replacement, mark_window,
 };
+use super::shell_surface::traced_window;
 use super::window_enumeration::is_hexway_window;
 use crate::platform::callback_guard::caught;
 use crate::platform::message_loop::with_current_handler;
 use crate::platform::system_event::{SystemEvent, note_system_event};
+use crate::platform::tray::trace_foreground_change;
 use crate::platform::window::WindowHandle;
 
 /// The four event ranges, each as narrow as what it serves.
@@ -218,7 +220,10 @@ fn note_window_event(event: u32, window: HWND, object: i32, child: i32) {
         return;
     }
     let change = match event {
-        EVENT_SYSTEM_FOREGROUND => WindowChange::ACTIVATED,
+        EVENT_SYSTEM_FOREGROUND => {
+            trace_foreground_change(|| traced_window(window));
+            WindowChange::ACTIVATED
+        }
         EVENT_SYSTEM_MINIMIZESTART | EVENT_SYSTEM_MINIMIZEEND => WindowChange::MINIMIZED,
         EVENT_OBJECT_CLOAKED | EVENT_OBJECT_UNCLOAKED => WindowChange::CLOAKED,
         EVENT_SYSTEM_MOVESIZESTART => WindowChange::MOVE_SIZE_STARTED,

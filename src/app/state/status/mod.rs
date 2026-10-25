@@ -62,8 +62,8 @@ use super::AppState;
 use crate::app::status::PanelToggle;
 use crate::error::Error;
 use crate::platform::{
-    ForeignWindow, Monitor, PhysicalSize, ScreenRectangle, Window, WindowHandle,
-    create_status_window, return_focus,
+    ForeignWindow, Monitor, PhysicalSize, ScreenRectangle, ShellSurfaceKind, Window, WindowHandle,
+    create_status_window, return_focus, trace_click,
 };
 use crate::render::{MotionScale, Presence, RenderDevice, SurfaceOpacity, WindowSurface};
 use crate::ui::{ModuleKind, StartAnchor, StatusPanel, WidgetAction};
@@ -106,6 +106,9 @@ pub(super) struct StatusFlyoutInstance {
     pub(super) return_to: Option<ForeignWindow>,
     /// What was in front at the last press on a status element.
     pub(super) press_return: Option<ForeignWindow>,
+    /// The Windows shell surface a bar's last left press took the foreground
+    /// from, until its release.
+    pub(super) press_front: Option<ShellSurfaceKind>,
     /// Wheel movement short of a notch, kept for the next turn.
     pub(super) wheel_rest: i32,
     pub(super) visible: bool,
@@ -148,6 +151,7 @@ impl StatusFlyoutInstance {
             anchor: None,
             return_to: None,
             press_return: None,
+            press_front: None,
             wheel_rest: 0,
             visible: false,
             toggle: PanelToggle::default(),
@@ -163,6 +167,7 @@ impl AppState {
         if !self.status_flyout.visible {
             return;
         }
+        trace_click(|| format!("status panel {:?} closes, focus back {give_focus_back}", self.panel_traced()));
         self.drop_hover_card();
         self.forget_face_menu();
         let instance = &mut self.status_flyout;

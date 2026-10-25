@@ -9,6 +9,7 @@ use super::super::AppState;
 use super::super::chip_place::{chip_menu_placement, chip_placement, clear_of_chip};
 use crate::platform::PhysicalSize;
 use crate::render::{Color, DpiScale, LogicalRect};
+use crate::tray::FaceOrder;
 
 impl AppState {
     /// Place the surface beside its button and draw it; hide it when the bar
@@ -55,7 +56,11 @@ impl AppState {
         self.request_icons(wanted);
         let palette = self.settings.palette;
         let instance = &mut self.flyout;
-        instance.handle.move_to(placement);
+        // Once up, the surface rises no more, so a card over it stays over it.
+        match FaceOrder::Topmost.placed(instance.visible) {
+            FaceOrder::Topmost => instance.handle.move_to(placement),
+            _ => instance.handle.move_keeping_order(placement),
+        }
         let physical = PhysicalSize {
             width: width.max(1) as u32,
             height: height.max(1) as u32,

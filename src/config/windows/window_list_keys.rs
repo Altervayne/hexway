@@ -275,7 +275,7 @@ mod tests {
             let layer = store_from_text(&format!("[window_list]\nalignment = {written}\n")).look().window_list;
             assert_eq!(layer.alignment, Some(BarAlignment::Centred), "{written}");
         }
-        assert_eq!(BarAlignment::Centred.token(), "centred");
+        assert_eq!(BarAlignment::Centred.token(), "center", "the spelling every build reads");
         let unread = store_from_text("[window_list]\nalignment = middle\n").look().window_list;
         assert_eq!(unread.alignment, None);
     }

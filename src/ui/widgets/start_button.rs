@@ -28,11 +28,22 @@ const PLACEHOLDER: TextKey = TextKey::new("start_button.search");
 /// island's hexagon point.
 const DOCKED_FIELD_PADDING: f32 = 8.0;
 const ISLAND_FIELD_PADDING: f32 = 14.0;
-/// The gap after the logo, and the docked frame's inset across the field.
+/// The gap after the logo, and the docked frame's inset in the element.
 const FIELD_GAP: f32 = 8.0;
 const FRAME_INSET: f32 = 4.0;
 /// The placeholder's line box.
 const PLACEHOLDER_HEIGHT: f32 = 20.0;
+
+/// The docked field's framed box in a Start element of `bounds`: inset on
+/// every side, so the hover veil over the element frames it evenly.
+pub(in crate::ui) fn field_frame(bounds: LogicalRect) -> LogicalRect {
+    LogicalRect {
+        left: bounds.left + FRAME_INSET,
+        top: bounds.top + FRAME_INSET,
+        right: bounds.right - FRAME_INSET,
+        bottom: bounds.bottom - FRAME_INSET,
+    }
+}
 
 /// Where the logo's centre sits in a Start element.
 pub(in crate::ui) fn logo_center(
@@ -50,7 +61,7 @@ pub(in crate::ui) fn logo_center(
     let padding = if islands {
         ISLAND_FIELD_PADDING
     } else {
-        DOCKED_FIELD_PADDING
+        FRAME_INSET + DOCKED_FIELD_PADDING
     };
     LogicalPoint {
         x: bounds.left + padding + logo_slot_width() / 2.0,
@@ -97,11 +108,7 @@ impl Widget for StartButton {
         let center = logo_center(bounds, frame.compact, spec.is_islands());
 
         if !frame.compact && !spec.is_islands() {
-            let field = LogicalRect {
-                top: bounds.top + FRAME_INSET,
-                bottom: bounds.bottom - FRAME_INSET,
-                ..bounds
-            };
+            let field = field_frame(bounds);
             let shape = if spec.is_console() {
                 Shape::Chamfer {
                     bounds: field,
@@ -142,10 +149,11 @@ impl Widget for StartButton {
             return Ok(());
         }
         let text_left = center.x + logo_slot_width() / 2.0 + FIELD_GAP;
+        let field_right = if spec.is_islands() { bounds.right } else { field_frame(bounds).right };
         let placeholder = LogicalRect {
             left: text_left,
             top: center.y - PLACEHOLDER_HEIGHT / 2.0,
-            right: bounds.right - DOCKED_FIELD_PADDING,
+            right: field_right - DOCKED_FIELD_PADDING,
             bottom: center.y + PLACEHOLDER_HEIGHT / 2.0,
         };
         context.draw_text(

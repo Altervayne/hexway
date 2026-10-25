@@ -12,6 +12,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 };
 
 // -- Crate Imports --
+use super::tray::{trace_click, watch_foreground_in_trace};
 use super::{Error, most_recent_error_code};
 
 /// A panel Windows opens from a Win chord.
@@ -74,6 +75,10 @@ pub fn open_system_panel(panel: SystemPanel) -> Result<(), Error> {
     // and `size` is the size of one; the call copies them into the input
     // stream and keeps no pointer.
     let sent = unsafe { SendInput(&events, size) };
+    trace_click(|| format!("{panel:?} chord: SendInput took {sent} of {}", events.len()));
+    if panel == SystemPanel::Notifications {
+        watch_foreground_in_trace();
+    }
     if sent as usize == events.len() {
         return Ok(());
     }

@@ -1,10 +1,13 @@
 //! Pointer routing for the bars: a mouse event delivered to a bar, converted to
 //! its logical space, folded into its ui state, and its outcome acted on; the
 //! window button it rests on goes to the previews, and its left presses and
-//! releases to the status window's toggle. Start's pointer is routed in
-//! `start_input`; the window list surface's in `flyout_input`; the other
-//! buttons in `bar_other_buttons`. The pointer's shape over every window is
-//! decided here.
+//! releases to the status window's toggle, each press and release a line of
+//! the click trace with what took it. A click that took the foreground from a
+//! Windows shell surface opens the bell's center only when it was not that
+//! center, and one that does nothing hands the focus back. Start's pointer is
+//! routed in `start_input`; the window list surface's in `flyout_input`; the
+//! other buttons in `bar_other_buttons`. The pointer's shape over every
+//! window is decided here.
 
 // -- Crate Imports --
 use super::AppState;
@@ -13,7 +16,8 @@ use super::start_lifecycle::StartSource;
 use super::status::StatusKind;
 use super::timers::{DRAG_FLIGHT, DRAG_FLIGHT_TIMER};
 use crate::app::windows::clicks::ClickButton;
-use crate::platform::{MouseButton, MouseEvent, PhysicalPoint, PointerShape, WindowHandle};
+use crate::app::status::hands_focus_back;
+use crate::platform::{MouseButton, MouseEvent, PhysicalPoint, PointerShape, WindowHandle, trace_click, traced_foreground};
 use crate::render::{DpiScale, LogicalPoint};
 use crate::ui::{PointerEvent, StatusPointer, WidgetAction};
 
@@ -30,11 +34,21 @@ impl AppState {
     /// active is read at a press on a window button before anything moves the
     /// foreground; the click acts at the release.
     pub(super) fn on_bar_mouse_input(&mut self, window: WindowHandle, event: MouseEvent) {
-        if self.on_move_bar_mouse(window, event)
-            || self.on_pop_mouse(window, event)
-            || self.on_tray_mouse(window, event)
-            || self.on_bar_other_button(window, event)
-        {
+        let front = self.follow_press_front(event);
+        let taken = if self.on_move_bar_mouse(window, event) {
+            Some("move")
+        } else if self.on_pop_mouse(window, event) {
+            Some("pop")
+        } else if self.on_tray_mouse(window, event) {
+            Some("tray")
+        } else {
+            self.on_bar_other_button(window, event).then_some("other")
+        };
+        let button = matches!(event, MouseEvent::Pressed { .. } | MouseEvent::Released { .. });
+        if let Some(taker) = taken {
+            if button {
+                trace_click(|| format!("bar {:?} {event:?}: taken by the {taker} handler", self.bar_index(window)));
+            }
             return;
         }
         // Fold the event into the bar in a tight scope, so the bar's borrow ends
@@ -108,6 +122,9 @@ impl AppState {
             self.close_flyout(false);
         }
 
+        if button {
+            trace_click(|| format!("bar {:?} {event:?} over {}: opens {:?}, acts {:?}, window {:?}", self.bar_index(window), traced_foreground(), outcome.pressed_opens, outcome.action, outcome.window_press));
+        }
         if outcome.pressed {
             let kind = outcome.pressed_opens.and_then(StatusKind::of_action);
             self.status_press(window, kind);
@@ -167,6 +184,8 @@ impl AppState {
                     self.open_start(StartSource::Bar { window, anchor });
                 }
             }
+            WidgetAction::OpenNotifications => self.click_bell(front),
+            WidgetAction::None if hands_focus_back(front, false) => self.focus_back_to_app(),
             action => self.dispatch_action(action),
         }
     }

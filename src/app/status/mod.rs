@@ -4,11 +4,12 @@
 //! wheel, a media session's timeline and how long it stays on the bar, which
 //! app a session belongs to, the commands the workers serve, the network,
 //! the radios and the power as shown, a radio tile's wait for Windows, the
-//! Bluetooth guard, what Hexway's indicators show, and when the hover card
-//! shows.
+//! Bluetooth guard, what Hexway's indicators show, when the hover card
+//! shows, and what the bell and a click over a shell surface do.
 
 // Submodules.
 mod bar_status;
+mod bell_act;
 mod card_timing;
 mod commands;
 mod indicators;
@@ -25,6 +26,7 @@ mod watch_rules;
 mod wheel_volume;
 
 pub(in crate::app) use bar_status::{BarShows, bar_status, media_shown};
+pub(in crate::app) use bell_act::{BellAct, bell_act, hands_focus_back};
 pub(in crate::app) use card_timing::{CardBlockers, CardStep, CardTiming, TimerAsk};
 pub(in crate::app) use commands::{MediaCommand, SoundCommand, coalesce_media, coalesce_sound};
 #[cfg(test)]

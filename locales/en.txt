@@ -445,7 +445,7 @@ reset_page.help = Settings set by config.ini stay as they are.
 # Where Start and the windows sit on top and bottom bars: from the bar's start,
 # or as one group on the bar's centre.
 alignment.label = Alignment
-alignment.help = Centred: Start and your windows grow from the middle.
+alignment.help = Centered: Start and your windows grow from the middle.
 alignment.keywords = alignment taskbar alignment center centre centered centred middle left align windows 11 start icons
 alignment.step = Alignment
 window_buttons.label = Window buttons
@@ -852,7 +852,7 @@ window_buttons.icons = Icons
 window_buttons.labels = Labels
 window_buttons.adaptive = Adaptive
 alignment.left = Left
-alignment.centred = Centred
+alignment.centred = Centered
 media_place.middle = In the middle
 media_place.bar_end = At the bar's end
 media_place.left = At the left
@@ -1236,14 +1236,14 @@ hive_hotkeys_empty = Make a hive and its shortcut shows here.
 # A side bar's own alignment row: side bars never centre.
 side_bar_start = Side bars keep Start at the top.
 # The media rows when no bar uses the alignment they are for; still settable.
-every_bar_centred = Every bar is centred now.
-no_bar_centred = No bar is centred now.
+every_bar_centred = Every bar is centered now.
+no_bar_centred = No bar is centered now.
 # The media rows while the media controls are off on the Quick settings page.
 media_off = Media controls are off.
 # A centred bar too short to centre even the logo: the bar's end takes the middle.
-cramped_here = Not enough room to centre here: the bar's end reaches the middle.
+cramped_here = Not enough room to center here: the bar's end reaches the middle.
 # The same on the general row. {screen}: the screens it happens on, as Display 2.
-cramped_on = Not enough room to centre on {screen}: the bar's end reaches the middle.
+cramped_on = Not enough room to center on {screen}: the bar's end reaches the middle.
 # Why saving or a change is refused, for a sentence's {reason}; lower case,
 # after a colon.
 unreadable = settings.ini cannot be read
@@ -2558,7 +2558,7 @@ top_right = Top right
 bottom_left = Bottom left
 bottom_right = Bottom right
 maximized = Whole screen
-centered = Centred
+centered = Centered
 
 [editor.screen]
 # The screen a step places its window on.
@@ -3018,11 +3018,11 @@ on_the_bar.keywords = order modules move up down clock date system status teleme
 # centred one.
 media_place.label = Media on a left-aligned bar
 media_place.help = At the bar's end leaves the middle to your windows.
-media_place.keywords = media music player controls position place move middle centre left right end beside status telemetry
+media_place.keywords = media music player controls position place move middle center centre left right end beside status telemetry
 media_place.step = Media on a left-aligned bar
-centred_media_place.label = Media on a centred bar
-centred_media_place.help = The left is the room a centred bar leaves free.
-centred_media_place.step = Media on a centred bar
+centred_media_place.label = Media on a centered bar
+centred_media_place.help = The left is the room a centered bar leaves free.
+centred_media_place.step = Media on a centered bar
 
 [settings.calendar]
 # A calendar file's buttons.
@@ -4136,7 +4136,7 @@ full_width = Full width
 # A label's rows.
 edit_text = Edit text
 align_left = Align left
-centre = Centre
+centre = Center
 align_right = Align right
 remove_label = Remove label
 # The "+ Add" tile's and the grid's row that makes a tab panel.

@@ -9,7 +9,7 @@
 // -- Crate Imports --
 use super::axis_rect::AxisRect;
 use super::media_fit::media_main;
-use super::metrics::{GROUP_GAP, ISLAND_GAP, footprint, start_island_main};
+use super::metrics::{GROUP_GAP, GROUP_PLATE_REACH, ISLAND_GAP, footprint, start_island_main};
 use super::plan::{Item, Plan, PlanContext};
 use super::spec::ModuleKind;
 use super::window_list::{Fit, WindowListInput, lay_window_list, list_padding};
@@ -140,7 +140,7 @@ impl Plan {
                 cross: context.element_cross(),
                 cross_length: context.frame.element_cross,
             };
-            self.push_docked_group(context.spec, &[(*item, rect)], 0.0, true);
+            self.push_docked_group(context.spec, &[(*item, rect)], GROUP_PLATE_REACH, true);
         }
         if let Some(laid) = laid {
             self.contain_laid_list(context, laid, start + head.before);

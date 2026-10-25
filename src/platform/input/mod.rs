@@ -4,6 +4,7 @@
 //! `WindowEventHandler`, so no message decoding leaks past `platform`.
 
 // Submodules.
+pub(super) mod click_trace;
 mod key_capture;
 pub(super) mod key_decode;
 pub(super) mod messages;
@@ -79,6 +80,9 @@ pub enum MouseEvent {
         position: PhysicalPoint,
         modifiers: PointerModifiers,
         kind: PointerKind,
+        /// The Windows shell surface that was in front when this press's
+        /// click took the foreground for a bar; `None` for any other press.
+        front: Option<super::foreign::ShellSurfaceKind>,
     },
     Released {
         button: MouseButton,

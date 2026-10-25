@@ -8,6 +8,10 @@
 //! and of the remedy line under it, whether or not one shows, so a refusal
 //! never moves the field being typed in.
 
+// Submodules.
+#[cfg(test)]
+mod card_fit_tests;
+
 // -- Crate Imports --
 use super::content::{may_reset, row_text};
 use super::control_size::control_size;
