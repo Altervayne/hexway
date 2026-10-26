@@ -20,7 +20,7 @@ use crate::ui::controls::{
     draw_slider,
 };
 use crate::ui::copy::{OPENS_SOUND, OUTPUT_UNNAMED, RUNS_AS_ADMINISTRATOR, SYSTEM_SOUNDS, VOLUME_NO_OUTPUT};
-use crate::ui::glyphs::glyph_set::{SETTINGS, SETTINGS_CONSOLE};
+use crate::ui::glyphs::glyph_set::{HEXWAY_SETTINGS, HEXWAY_SETTINGS_CONSOLE};
 use crate::ui::glyphs::glyph_tools::{CHEVRON_DOWN, CHEVRON_UP};
 use crate::ui::glyphs::status_glyphs::{HEADSET, MUTE_CROSS, PAUSE, PLAY, SPEAKER, draw_volume};
 use crate::ui::start::{corner_strip, icon_key, panel_shape};
@@ -267,8 +267,8 @@ impl QuickSettingsPanel {
         context.fill_rect(rule, palette.stroke_subtle)?;
         let gear = shifted(geometry.gear(), origin);
         let glyph = match self.style {
-            BarStyle::Premium => &SETTINGS,
-            BarStyle::Console => &SETTINGS_CONSOLE,
+            BarStyle::Premium => &HEXWAY_SETTINGS,
+            BarStyle::Console => &HEXWAY_SETTINGS_CONSOLE,
         };
         draw_icon_button(context, palette, self.style, gear, (glyph, 16.0, palette.text_secondary), self.look(Target::Gear, false))?;
         self.draw_footer_battery(context, palette, footer)?;

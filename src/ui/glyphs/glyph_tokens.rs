@@ -6,7 +6,7 @@ use super::{glyph_edit, glyph_set};
 use crate::render::Glyph;
 
 /// Every glyph a tile may take, by token.
-pub(in crate::ui) const GLYPH_TOKENS: [(&str, &Glyph); 24] = [
+pub(in crate::ui) const GLYPH_TOKENS: [(&str, &Glyph); 25] = [
     ("sequence", &glyph_set::SEQUENCE),
     ("folder", &glyph_edit::FOLDER),
     ("globe", &glyph_set::GLOBE),
@@ -15,6 +15,7 @@ pub(in crate::ui) const GLYPH_TOKENS: [(&str, &Glyph); 24] = [
     ("bolt", &glyph_set::BOLT),
     ("search", &glyph_set::SEARCH),
     ("settings", &glyph_set::SETTINGS),
+    ("nut", &glyph_set::HEXWAY_SETTINGS),
     ("lock", &glyph_set::LOCK),
     ("desktop", &glyph_set::DESKTOP),
     ("apps", &glyph_set::APPS),

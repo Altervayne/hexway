@@ -36,7 +36,7 @@ pub(in crate::ui) fn tile_glyph(tile: &StartTile) -> TileGlyph {
         "snip" => Some(&glyph_set::SNIP),
         "settings" => Some(&glyph_set::SETTINGS),
         "hexway_config" => Some(&glyph_set::PAGE),
-        "hexway_settings" => Some(&crate::ui::glyphs::LOGO),
+        "hexway_settings" => Some(&glyph_set::HEXWAY_SETTINGS),
         "terminal" | "terminal_admin" => Some(&glyph_tools::TERMINAL),
         "control_panel" => Some(&glyph_tools::SLIDERS),
         _ => None,

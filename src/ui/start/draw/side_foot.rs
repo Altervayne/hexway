@@ -22,8 +22,8 @@ impl Start {
         top: f32,
     ) -> Result<(), RenderError> {
         let settings_glyph = match self.style {
-            BarStyle::Premium => &glyph_set::SETTINGS,
-            BarStyle::Console => &glyph_set::SETTINGS_CONSOLE,
+            BarStyle::Premium => &glyph_set::HEXWAY_SETTINGS,
+            BarStyle::Console => &glyph_set::HEXWAY_SETTINGS_CONSOLE,
         };
         for (offset, target, glyph, held) in [
             (GEAR_LEFT, Target::Gear, settings_glyph, false),

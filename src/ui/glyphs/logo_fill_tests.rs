@@ -3,12 +3,13 @@
 //! colours, exactly as the bar and the brackets filled by hand, and never
 //! strokes it or takes the ink's colour. The ink gives only its opacity.
 //! Where a list names it, and in Hexway's own window slot, the logo is its
-//! hinted row in the two colours, on no plate and never under 16 DIP; the
-//! Start tile for Hexway's settings draws it the same way. The console glow
-//! behind it keeps the brackets' colour, under a clip as well.
+//! hinted row in the two colours, on no plate and never under 16 DIP. Hexway's
+//! settings show the nut instead, stroked as any other glyph. The console
+//! glow behind the logo keeps the brackets' colour, under a clip as well.
 
 // -- Crate Imports --
 use super::action_glyph;
+use super::glyph_set::{HEXWAY_SETTINGS, SETTINGS};
 use super::logo::{BAR, BAR_COLOUR, BRACKETS, BRACKETS_COLOUR, CANVAS, LOGO, draw_listed_glyph};
 use super::logo_rows::{RowFit, logo_layout};
 use super::own_logo::{draw_own_logo, paint_own_icon};
@@ -93,7 +94,7 @@ fn settings_tile() -> StartTile {
 }
 
 /// The glyph Hexway's settings tile shows.
-pub(super) fn tile_logo() -> &'static Glyph {
+fn settings_tile_glyph() -> &'static Glyph {
     match tile_glyph(&settings_tile()) {
         TileGlyph::Glyph(glyph) => glyph,
         other => panic!("the tile shows {other:?}"),
@@ -101,10 +102,11 @@ pub(super) fn tile_logo() -> &'static Glyph {
 }
 
 #[test]
-fn hexway_s_own_entries_hand_out_the_logo() {
-    assert_eq!(*action_glyph(QuickAction::OpenHexwaySettings), LOGO);
+fn hexway_settings_show_the_nut_windows_settings_the_cog_and_hexway_the_logo() {
+    assert_eq!(*action_glyph(QuickAction::OpenHexwaySettings), HEXWAY_SETTINGS);
+    assert_eq!(*settings_tile_glyph(), HEXWAY_SETTINGS, "the Start tile for Hexway's settings");
+    assert_eq!(*action_glyph(QuickAction::OpenSettings), SETTINGS, "Windows Settings keeps the cog");
     assert_eq!(*Page::GetStarted.glyph(), LOGO);
-    assert_eq!(*tile_logo(), LOGO, "the Start tile for Hexway's settings");
 }
 
 #[test]
@@ -152,11 +154,7 @@ fn the_drawn_window_icon_keeps_the_whole_logo_within_its_bitmap() {
 #[test]
 fn where_a_list_names_the_logo_it_is_the_hinted_row_never_under_16_dip() {
     let device = RenderDevice::new().expect("a render device");
-    let named: [(&str, &'static Glyph); 3] = [
-        ("the Start tile for Hexway's settings", tile_logo()),
-        ("the Settings action", action_glyph(QuickAction::OpenHexwaySettings)),
-        ("the Get started page", Page::GetStarted.glyph()),
-    ];
+    let named: [(&str, &'static Glyph); 1] = [("the Get started page", Page::GetStarted.glyph())];
     for (name, glyph) in named {
         for dpi in [96, 120, 144, 168] {
             // A Small tile's face leaves a 14 DIP box; the logo takes 16.
@@ -174,11 +172,12 @@ fn where_a_list_names_the_logo_it_is_the_hinted_row_never_under_16_dip() {
         });
         assert!(drawn(&device, &faded) == drawn(&device, &hinted_by_hand(40.0, 0.4)), "{name}: the ink's opacity");
     }
-    let search: &'static Glyph = &super::glyph_set::SEARCH;
-    let other: Paint =
-        Box::new(move |context, bounds| draw_listed_glyph(context, search, bounds, INK, GlyphFinish::Round));
-    let stroked: Paint = Box::new(move |context, bounds| context.stroke_glyph(search, bounds, INK, GlyphFinish::Round));
-    assert!(drawn(&device, &other) == drawn(&device, &stroked), "any other glyph is stroked as before");
+    for other in [&super::glyph_set::SEARCH, settings_tile_glyph()] {
+        let listed: Paint =
+            Box::new(move |context, bounds| draw_listed_glyph(context, other, bounds, INK, GlyphFinish::Round));
+        let stroked: Paint = Box::new(move |context, bounds| context.stroke_glyph(other, bounds, INK, GlyphFinish::Round));
+        assert!(drawn(&device, &listed) == drawn(&device, &stroked), "any other glyph, the nut too, is stroked");
+    }
 }
 
 #[test]
@@ -210,7 +209,7 @@ fn every_glyph_call_fills_the_logo_in_its_own_colours_and_never_strokes_it() {
     let device = RenderDevice::new().expect("a render device");
     let filled = drawn(&device, &by_hand(1.0));
     assert!(filled.chunks(4).any(|pixel| pixel[3] == 255), "the reference draws");
-    let calls: [(&str, Paint); 7] = [
+    let calls: [(&str, Paint); 5] = [
         ("stroked round", Box::new(|context, bounds| context.stroke_glyph(&LOGO, bounds, INK, GlyphFinish::Round))),
         ("stroked square", Box::new(|context, bounds| context.stroke_glyph(&LOGO, bounds, INK, GlyphFinish::Square))),
         (
@@ -219,19 +218,8 @@ fn every_glyph_call_fills_the_logo_in_its_own_colours_and_never_strokes_it() {
         ),
         ("filled in an ink", Box::new(|context, bounds| context.fill_glyph(&LOGO, bounds, INK))),
         (
-            "the Settings action",
-            Box::new(|context, bounds| {
-                let glyph = action_glyph(QuickAction::OpenHexwaySettings);
-                context.stroke_glyph(glyph, bounds, INK, GlyphFinish::Square)
-            }),
-        ),
-        (
             "the Get started page",
             Box::new(|context, bounds| context.stroke_glyph(Page::GetStarted.glyph(), bounds, INK, GlyphFinish::Round)),
-        ),
-        (
-            "the Start tile for Hexway's settings",
-            Box::new(|context, bounds| context.stroke_glyph(tile_logo(), bounds, INK, GlyphFinish::Round)),
         ),
     ];
     for (name, paint) in &calls {

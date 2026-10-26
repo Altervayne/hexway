@@ -3,9 +3,10 @@
 //! theme. It is drawn from its hinted row for the box's pixels, on whole
 //! pixels at every scale, in a box never under 16 DIP; the vector drawing
 //! here is the source the rows are rounded from, and fills a box past them.
-//! Where a list names a glyph, Hexway's own entries name the logo, a glyph
-//! that carries its own colours: the list's drawing sends it to the hinted
-//! logo, and any other glyph call still fills it whole in its colours.
+//! Where a list names a glyph for Hexway itself (its Get started page), it
+//! names the logo, a glyph that carries its own colours: the list's drawing
+//! sends it to the hinted logo, and any other glyph call still fills it whole
+//! in its colours. Hexway's settings show the nut instead.
 
 // -- Crate Imports --
 use super::logo_rows::{RowFit, logo_layout};

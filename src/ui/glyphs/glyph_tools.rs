@@ -197,7 +197,7 @@ pub(in crate::ui) const DUPLICATE: Glyph = glyph(&[
 
 /// The glyph a built-in action shows.
 pub(in crate::ui) fn action_glyph(action: QuickAction) -> &'static Glyph {
-    use super::{LOGO, glyph_edit, glyph_set, place_glyphs};
+    use super::{glyph_edit, glyph_set, place_glyphs};
     match action {
         QuickAction::Lock => &glyph_set::LOCK,
         QuickAction::ShowDesktop => &place_glyphs::SHOW_DESKTOP,
@@ -207,7 +207,7 @@ pub(in crate::ui) fn action_glyph(action: QuickAction) -> &'static Glyph {
         QuickAction::Restart => &glyph_set::RESTART,
         QuickAction::ShutDown => &glyph_set::POWER,
         QuickAction::OpenHexwayConfig => &glyph_set::PAGE,
-        QuickAction::OpenHexwaySettings => &LOGO,
+        QuickAction::OpenHexwaySettings => &glyph_set::HEXWAY_SETTINGS,
         QuickAction::TaskManager => &PULSE,
         QuickAction::FileExplorer => &glyph_edit::FOLDER,
         QuickAction::Calculator => &CALCULATOR,

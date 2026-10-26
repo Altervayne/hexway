@@ -17,6 +17,17 @@ const fn half(x: f32, y: f32, r: f32) -> GlyphStep {
     }
 }
 
+/// A clockwise rounded corner of radius 2 to `(x, y)`.
+const fn corner(x: f32, y: f32) -> GlyphStep {
+    Arc {
+        x,
+        y,
+        radius: 2.0,
+        clockwise: true,
+        large: false,
+    }
+}
+
 const fn glyph(steps: &'static [GlyphStep]) -> Glyph {
     Glyph {
         canvas: 20.0,
@@ -97,13 +108,35 @@ pub(in crate::ui) const SETTINGS: Glyph = glyph(&[
     Line(15.37, 4.63),
 ]);
 
-pub(in crate::ui) const SETTINGS_CONSOLE: Glyph = glyph(&[
-    Move(6.25, 3.5),
-    Line(13.75, 3.5),
-    Line(17.5, 10.0),
-    Line(13.75, 16.5),
-    Line(6.25, 16.5),
-    Line(2.5, 10.0),
+/// Hexway's settings: a pointy-top hexagonal nut, its corners rounded, set
+/// apart from Windows' cog.
+pub(in crate::ui) const HEXWAY_SETTINGS: Glyph = glyph(&[
+    Move(11.0, 2.58),
+    Line(15.93, 5.42),
+    corner(16.93, 7.15),
+    Line(16.93, 12.85),
+    corner(15.93, 14.58),
+    Line(11.0, 17.42),
+    corner(9.0, 17.42),
+    Line(4.07, 14.58),
+    corner(3.07, 12.85),
+    Line(3.07, 7.15),
+    corner(4.07, 5.42),
+    Line(9.0, 2.58),
+    corner(11.0, 2.58),
+    Close,
+    Move(7.25, 10.0),
+    half(12.75, 10.0, 2.75),
+    half(7.25, 10.0, 2.75),
+]);
+
+pub(in crate::ui) const HEXWAY_SETTINGS_CONSOLE: Glyph = glyph(&[
+    Move(10.0, 2.5),
+    Line(16.5, 6.25),
+    Line(16.5, 13.75),
+    Line(10.0, 17.5),
+    Line(3.5, 13.75),
+    Line(3.5, 6.25),
     Close,
     Move(7.5, 10.0),
     half(12.5, 10.0, 2.5),

@@ -161,7 +161,7 @@ mod tests {
         assert_eq!(letters_of("Hex"), None);
         assert_eq!(letters_of("H x"), None);
         assert_eq!(letters_of("7"), Some("7".to_owned()));
-        assert_eq!(grid_height(46.0 * 12.0), 2.0 * 46.0 - 6.0);
+        assert_eq!(grid_height(46.0 * 12.0), 3.0 * 46.0 - 6.0, "25 glyphs, 12 a row");
         assert!(grid_height(200.0) > grid_height(600.0));
     }
 }

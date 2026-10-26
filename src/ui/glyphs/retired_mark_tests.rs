@@ -1,8 +1,8 @@
 //! The Hexway mark that came before the logo, a hexagon outline with a line
 //! through it, stays gone: no source file names its drawing code or holds its
 //! points, and no translation names it. Hexway's own places draw the logo:
-//! drawn on a device, its own window's slot and the Start tile for its
-//! settings show only the logo's two colours, in no ink and on no plate.
+//! drawn on a device, its own window's slot and the Get started page show
+//! only the logo's two colours, in no ink and on no plate.
 //! This file holds the names and points it looks for, so the scan leaves it
 //! out.
 
@@ -11,10 +11,11 @@ use std::path::{Path, PathBuf};
 
 // -- Crate Imports --
 use super::logo::draw_listed_glyph;
-use super::logo_fill_tests::{only_the_two_oranges, tile_logo};
+use super::logo_fill_tests::only_the_two_oranges;
 use super::own_logo::draw_own_logo;
 use crate::line_cap::rust_files_under;
 use crate::render::{Color, GlyphFinish, LogicalRect, RenderDevice};
+use crate::ui::Page;
 
 /// This file's own name.
 const THIS_FILE: &str = "retired_mark_tests.rs";
@@ -103,7 +104,7 @@ fn no_source_file_names_the_mark_s_drawing_or_holds_its_points() {
 }
 
 #[test]
-fn the_own_window_slot_and_the_start_tile_draw_only_the_logo() {
+fn the_own_window_slot_and_the_get_started_page_draw_only_the_logo() {
     let device = RenderDevice::new().expect("a render device");
     let ink = Color::from_rgb8(0x20, 0xA0, 0xF0);
     for dpi in [96, 120, 144, 168] {
@@ -114,10 +115,12 @@ fn the_own_window_slot_and_the_start_tile_draw_only_the_logo() {
         for side in [14.0, 16.0, 24.0, 32.0] {
             let bounds = LogicalRect { left: 8.0, top: 8.0, right: 8.0 + side, bottom: 8.0 + side };
             let slot = device.draw_pixels(square, dpi, |context| draw_own_logo(context, bounds, 1.0)).expect("drawn");
-            let tile = device
-                .draw_pixels(square, dpi, |context| draw_listed_glyph(context, tile_logo(), bounds, ink, GlyphFinish::Round))
+            let page = device
+                .draw_pixels(square, dpi, |context| {
+                    draw_listed_glyph(context, Page::GetStarted.glyph(), bounds, ink, GlyphFinish::Round)
+                })
                 .expect("drawn");
-            for (name, pixels) in [("the own slot", slot), ("the Start tile", tile)] {
+            for (name, pixels) in [("the own slot", slot), ("the Get started page", page)] {
                 let shown = pixels.bytes().chunks(4).filter(|pixel| pixel[3] >= 128).count();
                 assert!(shown > 16 * 16 / 8, "{name} draws the logo, {side} DIP at {dpi}");
                 assert!(only_the_two_oranges(pixels.bytes()), "{name}: only the logo, {side} DIP at {dpi}");
