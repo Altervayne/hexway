@@ -32,6 +32,21 @@ fn an_export_takes_only_the_parts_chosen_and_says_what_it_leaves() {
 }
 
 #[test]
+fn a_member_s_name_travels_with_its_hive_and_a_key_this_build_does_not_know_stays_out() {
+    let store = store_from_text(
+        "[hive.h1]\nname = Writing\n[hive_member.h1.m1]\nname = Builds\napp = app:Terminal\nmatch_process = wt.exe\n\
+         [hive_member.h1.m2]\napp = app:Terminal\nmatch_process = wt.exe\nwing = left\n",
+    );
+    let plan = export_bundle(&store, &[BundlePart::Hives], &[], None, STAMP);
+    assert!(plan.text.contains("name = Builds"), "{}", plan.text);
+    assert!(plan.text.contains("[hive_member.h1.m2]"), "the member with a key it does not know still travels");
+    let read = store_from_text(&plan.text);
+    let members = &read.hives()[0].members;
+    assert_eq!(members.iter().map(|member| member.name.clone()).collect::<Vec<_>>(), [Some("Builds".to_owned()), None]);
+    assert!(members.iter().all(|member| member.is_usable()), "an unknown key leaves its member read");
+}
+
+#[test]
 fn a_launcher_tile_travels_as_the_path_it_opens() {
     let store = store_from_text(
         "[page.p]\norder = 1\n[tile.t]\nparent = page.p\norder = 1\ntarget = config:launcher.Terminal\n",

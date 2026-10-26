@@ -3,7 +3,7 @@
 //! the drop ring and a tip beside it names what a release makes, never
 //! taking the focus. A release then makes a new hive of both buttons'
 //! windows, its naming popover open as for any new hive, or adds the dragged
-//! windows to the hive, said on the chip with Undo. Leaving the target, a
+//! windows the hive does not hold already to it, said on the chip with Undo. Leaving the target, a
 //! release elsewhere or the drag ending takes the tip away. While a button
 //! is dragged, plain Esc is borrowed as a hotkey and cancels the drag; it is
 //! let go the moment no bar drags, however the drag ended: a release, a lost
@@ -39,6 +39,11 @@ struct DragFollow {
     /// Hold Esc (`true`) or let it go (`false`); `None` leaves it.
     escape: Option<bool>,
     end_tip: bool,
+}
+
+/// The dragged `windows` a hive does not hold already: only these join it.
+fn not_held(windows: &[isize], held: &[isize]) -> Vec<isize> {
+    windows.iter().copied().filter(|bits| !held.contains(bits)).collect()
 }
 
 /// Esc held exactly while a button is `dragging`, `held` saying whether it
@@ -163,10 +168,10 @@ impl AppState {
                     .collect();
                 let screens = self.hive_screens();
                 let snapshots = snapshot_windows();
-                let captured: Vec<CapturedWindow> = windows
+                let captured: Vec<(isize, CapturedWindow)> = windows
                     .iter()
                     .filter_map(|bits| self.windows.model.entry(*bits).cloned())
-                    .filter_map(|entry| self.captured_window(&entry, &screens, &snapshots))
+                    .filter_map(|entry| Some((entry.bits(), self.captured_window(&entry, &screens, &snapshots)?)))
                     .collect();
                 if captured.len() < 2 {
                     return;
@@ -178,7 +183,15 @@ impl AppState {
                 let (Some(hive), Some(slot)) = (self.hive_of_key(hive), self.slot_on(bar, dragged)) else {
                     return;
                 };
-                self.add_windows_to_hive(&hive, &slot.windows);
+                let held: Vec<isize> = {
+                    let candidates = self.hive_candidates();
+                    let bound = self.hive_bound(&hive, &candidates);
+                    bound.iter().filter_map(|(_, at)| at.map(|at| candidates[at].window.bits())).collect()
+                };
+                let windows = not_held(&slot.windows, &held);
+                if !windows.is_empty() {
+                    self.add_windows_to_hive(&hive, &windows);
+                }
             }
         }
     }
@@ -190,7 +203,14 @@ impl AppState {
 
 #[cfg(test)]
 mod tests {
-    use super::{DragFollow, drag_follow};
+    use super::{DragFollow, drag_follow, not_held};
+
+    #[test]
+    fn a_hive_takes_only_the_dragged_windows_it_does_not_hold() {
+        assert_eq!(not_held(&[1, 2, 3], &[2, 9]), [1, 3]);
+        assert_eq!(not_held(&[2], &[2]), [], "a window it holds is not added twice");
+        assert_eq!(not_held(&[4, 5], &[]), [4, 5]);
+    }
 
     #[test]
     fn esc_is_held_only_while_a_button_is_dragged_and_no_tip_outlives_the_drag() {

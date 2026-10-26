@@ -60,7 +60,7 @@ impl AppState {
         };
         let (rows, mark) = {
             let candidates = candidates_of(&self.windows.model);
-            let bound = self.hives.bindings.tentative(&hive, &candidates, &expanded_path);
+            let bound = self.hive_bound(&hive, &candidates);
             let held = bound.iter().find(|(known, _)| *known == id).and_then(|(_, at)| *at);
             let choices = self.hives.bindings.choices(&hive, &id, &candidates, &bound, &expanded_path);
             let mark = choices.iter().position(|at| Some(*at) == held);
@@ -116,7 +116,7 @@ impl AppState {
                 return;
             };
             self.hives.bindings.rebind(id, member, chosen);
-            let bound = self.hives.bindings.tentative(&hive, &candidates, &expanded_path);
+            let bound = self.hive_bound(&hive, &candidates);
             let (members, _) = switch_members(&hive, &bound, &candidates, &screens);
             members.into_iter().find(|planned| planned.member == member)
         };

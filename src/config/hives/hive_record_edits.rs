@@ -1,5 +1,5 @@
 //! Hive edits that capture nothing: taking a member out, a hive's name,
-//! colour, mode and lead, and deleting a hive. None touches a window; deleting
+//! colour, mode and lead, a member's name, and deleting a hive. None touches a window; deleting
 //! leaves its windows exactly where they are.
 
 // -- Crate Imports --
@@ -64,6 +64,17 @@ pub fn set_hive_look(
         });
     }
     operations
+}
+
+/// The operation that gives `member` of `hive` the name `name`, trimmed at
+/// its ends; an empty one, or spaces only, takes its name away.
+pub fn set_member_name(hive: &HiveRecord, member: &str, name: &str) -> Vec<StoreOperation> {
+    let section = format!("hive_member.{}.{member}", hive.id);
+    let key = "name".to_owned();
+    match name.trim() {
+        "" => vec![StoreOperation::RemoveKey { section, key }],
+        name => vec![StoreOperation::SetKey { section, key, value: name.to_owned() }],
+    }
 }
 
 /// The operation that makes `member` the member of `hive` that comes to the
@@ -156,4 +167,29 @@ pub fn delete_hive(
         section: format!("hive.{hive}"),
     });
     Ok(operations)
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::set_member_name;
+    use crate::config::settings::StoreOperation;
+    use crate::config::store_from_text;
+
+    #[test]
+    fn a_member_s_name_is_trimmed_at_its_ends_and_an_empty_one_takes_it_away() {
+        let store = store_from_text("[hive.h]\n[hive_member.h.m]\nmatch_process = wt.exe\n");
+        let hive = &store.hives()[0];
+        let section = "hive_member.h.m".to_owned();
+        let key = "name".to_owned();
+        let named = set_member_name(hive, "m", "  Deep  work ");
+        let value = "Deep  work".to_owned();
+        assert_eq!(named, [StoreOperation::SetKey { section: section.clone(), key: key.clone(), value }]);
+        assert_eq!(set_member_name(hive, "m", "   "), [StoreOperation::RemoveKey { section, key }]);
+        let read = store_from_text("[hive.h]\n[hive_member.h.m]\nname =  Deep  work \nmatch_process = wt.exe\n");
+        assert_eq!(read.hives()[0].members[0].name.as_deref(), Some("Deep  work"), "the inside kept as typed");
+    }
 }

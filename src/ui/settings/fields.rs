@@ -105,6 +105,9 @@ impl SettingsView {
             if field.row == Some(RowId::Editor(super::editor::EditorRow::Draft)) {
                 self.drop_draft();
             }
+            if matches!(field.row, Some(RowId::HiveMember(_))) {
+                self.model.editor.view.renaming = None;
+            }
             if field
                 .row
                 .is_some_and(|row| self.note.as_ref().is_some_and(|(noted, _)| *noted == row))

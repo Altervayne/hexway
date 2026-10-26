@@ -18,9 +18,11 @@ fn with_hive() -> SettingsModel {
     let member = |id: &str, title: &str, lead: bool, window: Option<isize>| MemberLine {
         id: id.to_owned(),
         title: title.to_owned(),
+        label: "Terminal 2".to_owned(),
         open: window.is_some(),
         lead,
         window,
+        ..MemberLine::default()
     };
     settings.hives = vec![HiveLine {
         id: "writing".to_owned(),
@@ -127,6 +129,73 @@ fn each_control_asks_for_its_change_of_the_hive_it_holds() {
         }))
     );
     assert_eq!(view.apply_hive_field(RowId::HiveName, "Writing"), Some(None));
+}
+
+#[test]
+fn rename_and_f2_open_a_member_s_name_field_and_enter_asks_for_its_name() {
+    let mut settings = with_hive();
+    settings.hives[0].members[1].name = Some("Talk".to_owned());
+    let mut view = hive_window(settings);
+    let rename = |member| Target::Line(RowId::HiveMember(member), super::hive_input::RENAME);
+    act(&mut view, rename(1));
+    assert_eq!(view.field.as_ref().map(|field| (field.row, field.edit.text().to_owned())), Some((Some(RowId::HiveMember(1)), "Talk".to_owned())));
+    let help = super::row_words(&view.model, RowId::HiveMember(1), Catalog::english()).map(|(_, help)| help);
+    assert_eq!(help.as_deref(), Some("Enter keeps the name; an empty one goes back to Terminal 2."));
+    let typed = view.apply_hive_field(RowId::HiveMember(1), "  Deep  work ").flatten().map(|outcome| outcome.action);
+    let wanted = HiveAction::RenameMember { id: "writing".to_owned(), member: "chat".to_owned(), name: "Deep  work".to_owned() };
+    assert_eq!(typed, Some(SettingsAction::Hive(wanted)));
+    assert_eq!(view.model.editor.view.renaming, None, "the field is closed");
+    act(&mut view, rename(1));
+    assert_eq!(view.apply_hive_field(RowId::HiveMember(1), "Talk"), Some(None), "the same name changes nothing");
+    act(&mut view, rename(1));
+    let cleared = view.apply_hive_field(RowId::HiveMember(1), "   ").flatten().map(|outcome| outcome.action);
+    let wanted = HiveAction::RenameMember { id: "writing".to_owned(), member: "chat".to_owned(), name: String::new() };
+    assert_eq!(cleared, Some(SettingsAction::Hive(wanted)), "spaces only takes the name away");
+    act(&mut view, rename(0));
+    assert_eq!(view.apply_hive_field(RowId::HiveMember(0), ""), Some(None), "an unnamed one left empty");
+    view.field = None;
+    view.focus = Some(Target::Line(RowId::HiveMember(0), 1));
+    view.rename_focused_member();
+    assert_eq!(view.field.as_ref().map(|field| field.row), Some(Some(RowId::HiveMember(0))), "F2 on its row");
+}
+
+#[test]
+fn a_member_s_open_name_field_follows_it_when_the_members_reorder_and_closes_when_it_goes() {
+    let mut view = hive_window(with_hive());
+    act(&mut view, Target::Line(RowId::HiveMember(1), super::hive_input::RENAME));
+    let mut reordered = with_hive();
+    reordered.hives[0].members.reverse();
+    view.set_model(reordered);
+    assert_eq!(view.field.as_ref().map(|field| field.row), Some(Some(RowId::HiveMember(0))), "the field moved with chat");
+    let typed = view.apply_hive_field(RowId::HiveMember(1), "Talk").flatten().map(|outcome| outcome.action);
+    let wanted = HiveAction::RenameMember { id: "writing".to_owned(), member: "chat".to_owned(), name: "Talk".to_owned() };
+    assert_eq!(typed, Some(SettingsAction::Hive(wanted)), "written to the member it was opened for, whatever row it was on");
+    act(&mut view, Target::Line(RowId::HiveMember(0), super::hive_input::RENAME));
+    let mut gone = with_hive();
+    gone.hives[0].members.remove(1);
+    view.set_model(gone);
+    assert!(view.field.is_none(), "its member is gone: the field closes");
+    assert_eq!(view.model.editor.view.renaming, None);
+}
+
+#[test]
+fn a_closed_member_its_routine_cannot_reopen_says_so() {
+    let mut settings = with_hive();
+    settings.hives[0].members[1].no_step = true;
+    let view = hive_window(settings);
+    let help = |member| super::row_words(&view.model, RowId::HiveMember(member), Catalog::english()).map(|(_, help)| help);
+    assert_eq!(help(1).as_deref(), Some("No step of its routine reopens it."));
+    assert_eq!(help(0).as_deref(), Some("Comes to the front first."), "the lead says it leads");
+}
+
+#[test]
+fn a_window_s_name_in_opens_the_editor_at_its_member_s_field() {
+    let request = RecordRequest {
+        rename_member: Some("chat".to_owned()),
+        ..RecordRequest::of(RecordOpen::Hive("writing".to_owned()))
+    };
+    let view = SettingsView::record_window(with_hive(), BarStyle::Premium, Catalog::english(), (request, false));
+    assert_eq!(view.field.as_ref().map(|field| field.row), Some(Some(RowId::HiveMember(1))));
 }
 
 #[test]

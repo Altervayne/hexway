@@ -79,6 +79,9 @@ pub struct WindowFlyout {
     pub(super) kind: FlyoutKind,
     pub(super) rows: Vec<FlyoutRow>,
     pub(super) selected: Option<usize>,
+    /// Whether the keys put the mark where it is and nothing was typed
+    /// since: only then does Space choose a marked tick, colour or mode.
+    pub(super) mark_by_keys: bool,
     pub(super) scroll: usize,
     pub(super) close_hovered: bool,
     pub(super) confirm: Option<RowConfirm>,
@@ -127,6 +130,7 @@ impl WindowFlyout {
             kind,
             rows,
             selected: None,
+            mark_by_keys: false,
             scroll: 0,
             close_hovered: false,
             confirm: None,
@@ -148,12 +152,7 @@ impl WindowFlyout {
             copied: None,
         };
         flyout.selected = start_on
-            .filter(|index| {
-                flyout
-                    .rows
-                    .get(*index)
-                    .is_some_and(FlyoutRow::is_selectable)
-            })
+            .filter(|index| flyout.rows.get(*index).is_some_and(FlyoutRow::is_selectable))
             .or_else(|| flyout.next_selectable(0, 1));
         flyout.reveal_selected();
         flyout.grown = flyout.card_rows();

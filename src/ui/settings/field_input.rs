@@ -1,6 +1,7 @@
 //! The field being typed in under the keys and the pointer: typing and
 //! pasting (the account's name stops at the alias's length, as Start's field
-//! does), the keys every field shares, Copy and Cut handing their text to the
+//! does, and a hive's name or a member's at 40 characters, as the bar's
+//! field does), the keys every field shares, Copy and Cut handing their text to the
 //! application and Paste asking it for the clipboard's, and a press on the
 //! field's text placing the caret, a drag selecting, a double press taking a
 //! word. The pointer takes the text cursor over every field a press lands in.
@@ -13,7 +14,7 @@ use super::SettingsView;
 use super::outcome::{SettingsAction, SettingsOutcome};
 use super::rows::RowId;
 use super::target::Target;
-use crate::config::ALIAS_CAP;
+use crate::config::{ALIAS_CAP, LONGEST_HIVE_NAME};
 use crate::render::LogicalPoint;
 use crate::ui::controls::{ClipboardWish, TextCommand, first_line, pasted_line};
 
@@ -24,9 +25,9 @@ impl SettingsView {
     }
 
     fn insert_into_field(&mut self, typed: &str) -> SettingsOutcome {
-        match self.field.as_ref().is_some_and(|field| field.row == Some(RowId::AccountName)) {
-            true => self.edit_field(|edit| edit.insert_within(typed, ALIAS_CAP)),
-            false => self.edit_field(|edit| edit.insert(typed)),
+        match self.field.as_ref().and_then(|field| field_cap(field.row)) {
+            Some(cap) => self.edit_field(|edit| edit.insert_within(typed, cap)),
+            None => self.edit_field(|edit| edit.insert(typed)),
         }
     }
 
@@ -93,5 +94,36 @@ impl SettingsView {
             self.caret_generation += 1;
         }
         Some(SettingsOutcome::redraw(changed))
+    }
+}
+
+/// The most characters the field of `row` takes: the account's name the
+/// alias's length, a hive's name and a member's the hive name's; any other
+/// field no cap.
+fn field_cap(row: Option<RowId>) -> Option<usize> {
+    match row? {
+        RowId::AccountName => Some(ALIAS_CAP),
+        RowId::HiveName | RowId::HiveMember(_) => Some(LONGEST_HIVE_NAME),
+        _ => None,
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::field_cap;
+    use crate::config::{ALIAS_CAP, LONGEST_HIVE_NAME};
+    use crate::ui::settings::rows::RowId;
+
+    #[test]
+    fn a_hive_s_name_and_a_member_s_take_forty_characters_as_the_bar_s_field_does() {
+        assert_eq!(field_cap(Some(RowId::HiveName)), Some(LONGEST_HIVE_NAME));
+        assert_eq!(field_cap(Some(RowId::HiveMember(2))), Some(LONGEST_HIVE_NAME), "a member's name too");
+        assert_eq!(LONGEST_HIVE_NAME, 40);
+        assert_eq!(field_cap(Some(RowId::AccountName)), Some(ALIAS_CAP));
+        assert_eq!(field_cap(None), None);
     }
 }

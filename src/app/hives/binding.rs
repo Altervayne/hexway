@@ -4,11 +4,14 @@
 //! click, never in the background: the most specific members choose first,
 //! so a broad member never takes the window a precise one needs, and each
 //! takes the most recently used window its rule matches that no other member
-//! of the same hive holds. A window may belong to members of several hives.
+//! of the same hive holds; members with the same rule that compete for two or
+//! more windows each take the one nearest their saved place
+//! (`nearest_place`). A window may belong to members of several hives.
 //! What a click would bind can be asked without binding, for the count a hive
 //! shows after a restart.
 
 // -- Crate Imports --
+use super::nearest_place::{PlaceSpots, Spot, pair_by_place, same_rule};
 use crate::app::windows::matcher::{StepMatcher, WindowFacts};
 use crate::config::{HiveMember, HiveRecord};
 use crate::platform::ForeignWindow;
@@ -44,45 +47,95 @@ pub(in crate::app) struct HiveBindings {
 /// hive's member order. A member not used, or with no window, holds `None`.
 pub(in crate::app) type BoundMembers = Vec<(String, Option<usize>)>;
 
+/// The members and windows of a hive's equal groups that compete: two or
+/// more unbound equal members, two or more windows they could take.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(in crate::app) struct Contest {
+    pub(in crate::app) members: Vec<String>,
+    pub(in crate::app) candidates: Vec<usize>,
+}
+
 impl HiveBindings {
+    /// What a click binds of `hive` among `candidates`, binding nothing:
+    /// still-bound members keep their windows; the most specific choose
+    /// first; an equal group that competes pairs by place (`spots`); any
+    /// other member takes the window used last. `contest` gathers the groups
+    /// that compete.
+    fn choose(
+        &self,
+        hive: &HiveRecord,
+        candidates: &[Candidate<'_>],
+        (expand, spots): (&dyn Fn(&str) -> String, &PlaceSpots),
+        contest: &mut Contest,
+    ) -> BoundMembers {
+        let members = &hive.members;
+        let mut chosen: BoundMembers = members
+            .iter()
+            .map(|member| (member.id.clone(), self.still_bound(&hive.id, member, candidates)))
+            .collect();
+        let mut done: Vec<bool> = chosen.iter().map(|(_, bound)| bound.is_some()).collect();
+        let mut order: Vec<usize> = (0..members.len()).collect();
+        order.sort_by_key(|index| members[*index].specificity());
+        for index in order {
+            let member = &members[index];
+            if !member.is_usable() || done[index] {
+                continue;
+            }
+            let taken: Vec<usize> = chosen.iter().filter_map(|(_, bound)| *bound).collect();
+            let free: Vec<usize> = (0..candidates.len())
+                .filter(|at| {
+                    let candidate = &candidates[*at];
+                    candidate.listed && !taken.contains(at) && member_matches(member, &candidate.facts, expand)
+                })
+                .collect();
+            let group: Vec<usize> = (0..members.len())
+                .filter(|other| !done[*other] && members[*other].is_usable() && same_rule(&members[*other], member))
+                .collect();
+            if group.len() < 2 || free.len() < 2 {
+                done[index] = true;
+                chosen[index].1 = free
+                    .iter()
+                    .max_by_key(|at| (candidates[**at].last_active, usize::MAX - **at))
+                    .copied();
+                continue;
+            }
+            contest.members.extend(group.iter().map(|at| members[*at].id.clone()));
+            contest.candidates.extend(free.iter().copied());
+            let placed: Vec<(usize, Option<Spot>)> = group.iter().map(|at| (*at, spots.member(&members[*at].id))).collect();
+            let windows: Vec<(usize, Option<Spot>, u64)> =
+                free.iter().map(|at| (*at, spots.candidate(*at), candidates[*at].last_active)).collect();
+            for (member, at) in pair_by_place(&placed, &windows) {
+                chosen[member].1 = Some(at);
+            }
+            group.iter().for_each(|at| done[*at] = true);
+        }
+        chosen
+    }
+
+    /// The equal groups of `hive` that compete among `candidates`: what a
+    /// place is read for, and only then.
+    pub(in crate::app) fn contest(
+        &self,
+        hive: &HiveRecord,
+        candidates: &[Candidate<'_>],
+        expand: &dyn Fn(&str) -> String,
+    ) -> Contest {
+        let mut contest = Contest::default();
+        self.choose(hive, candidates, (expand, &PlaceSpots::default()), &mut contest);
+        contest
+    }
+
     /// Bind `hive`'s members among `candidates`, as a click does. `expand`
-    /// turns a path's `%VAR%` into its value.
+    /// turns a path's `%VAR%` into its value; `spots` places the equal
+    /// members and the windows they compete for.
     pub(in crate::app) fn bind(
         &mut self,
         hive: &HiveRecord,
         candidates: &[Candidate<'_>],
         expand: &dyn Fn(&str) -> String,
+        spots: &PlaceSpots,
     ) -> BoundMembers {
-        let mut chosen: Vec<(String, Option<usize>)> = hive
-            .members
-            .iter()
-            .map(|member| {
-                (
-                    member.id.clone(),
-                    self.still_bound(&hive.id, member, candidates),
-                )
-            })
-            .collect();
-        let mut order: Vec<usize> = (0..hive.members.len()).collect();
-        order.sort_by_key(|index| hive.members[*index].specificity());
-        for index in order {
-            let member = &hive.members[index];
-            if !member.is_usable() || chosen[index].1.is_some() {
-                continue;
-            }
-            let taken: Vec<usize> = chosen.iter().filter_map(|(_, bound)| *bound).collect();
-            let found = candidates
-                .iter()
-                .enumerate()
-                .filter(|(at, candidate)| {
-                    candidate.listed
-                        && !taken.contains(at)
-                        && member_matches(member, &candidate.facts, expand)
-                })
-                .max_by_key(|(at, candidate)| (candidate.last_active, usize::MAX - at))
-                .map(|(at, _)| at);
-            chosen[index].1 = found;
-        }
+        let chosen = self.choose(hive, candidates, (expand, spots), &mut Contest::default());
         self.bindings.retain(|binding| binding.hive != hive.id);
         for (member, bound) in &chosen {
             if let Some(at) = bound {
@@ -104,8 +157,9 @@ impl HiveBindings {
         hive: &HiveRecord,
         candidates: &[Candidate<'_>],
         expand: &dyn Fn(&str) -> String,
+        spots: &PlaceSpots,
     ) -> Vec<String> {
-        let bound = self.tentative(hive, candidates, expand);
+        let bound = self.tentative(hive, candidates, expand, spots);
         hive.members
             .iter()
             .filter(|member| self.still_bound(&hive.id, member, candidates).is_none())
@@ -162,8 +216,26 @@ impl HiveBindings {
         hive: &HiveRecord,
         candidates: &[Candidate<'_>],
         expand: &dyn Fn(&str) -> String,
+        spots: &PlaceSpots,
     ) -> BoundMembers {
-        self.clone().bind(hive, candidates, expand)
+        self.choose(hive, candidates, (expand, spots), &mut Contest::default())
+    }
+
+    /// The member of `hive` the window `candidate` is bound to live: a
+    /// binding of this very window, not a guess.
+    pub(in crate::app) fn live_member(&self, hive: &str, candidate: &Candidate<'_>) -> Option<&str> {
+        self.bindings
+            .iter()
+            .find(|binding| {
+                binding.hive == hive && binding.window == candidate.window && binding.generation == candidate.generation
+            })
+            .map(|binding| binding.member.as_str())
+    }
+
+    /// Whether the member `member` of `hive` is bound live to one of
+    /// `candidates`.
+    pub(in crate::app) fn is_live(&self, hive: &str, member: &HiveMember, candidates: &[Candidate<'_>]) -> bool {
+        self.still_bound(hive, member, candidates).is_some()
     }
 
     /// The candidate a usable member's bound window still is.
@@ -228,6 +300,10 @@ pub(in crate::app) fn member_matches(
 #[cfg(test)]
 mod tests {
     use super::{Candidate, HiveBindings};
+    use crate::app::hives::nearest_place::{PlaceSpots, Spot};
+
+    /// No place read: binding by most recent use alone.
+    const NONE: PlaceSpots = PlaceSpots { members: Vec::new(), candidates: Vec::new() };
     use crate::app::windows::matcher::WindowFacts;
     use crate::config::store_from_text;
     use crate::platform::ForeignWindow;
@@ -272,7 +348,7 @@ mod tests {
             candidate(1, "notes.md - hexway", 9, true),
             candidate(2, "hub.rs - hexway", 1, true),
         ];
-        let bound = HiveBindings::default().bind(hive, &candidates, &same);
+        let bound = HiveBindings::default().bind(hive, &candidates, &same, &NONE);
         assert_eq!(
             bound,
             [
@@ -283,7 +359,7 @@ mod tests {
             "the broad member never takes the window the exact one names"
         );
         let lone = [candidate(2, "hub.rs - hexway", 1, true)];
-        let bound = HiveBindings::default().bind(hive, &lone, &same);
+        let bound = HiveBindings::default().bind(hive, &lone, &same, &NONE);
         assert_eq!(
             bound[0].1, None,
             "the one window went to the precise member"
@@ -300,18 +376,18 @@ mod tests {
             candidate(1, "notes.md - hexway", 2, true),
             candidate(5, "x", 9, true),
         ];
-        assert_eq!(bindings.bind(hive, &first, &same)[0].1, Some(1));
+        assert_eq!(bindings.bind(hive, &first, &same, &NONE)[0].1, Some(1));
         let retitled = [
             candidate(5, "renamed", 0, true),
             candidate(1, "notes.md - hexway", 2, true),
         ];
         assert_eq!(
-            bindings.tentative(hive, &retitled, &same)[0].1,
+            bindings.tentative(hive, &retitled, &same, &NONE)[0].1,
             Some(0),
             "still the bound window, though another was used later"
         );
         let away = [candidate(7, "elsewhere", 9, false)];
-        assert_eq!(HiveBindings::default().bind(hive, &away, &same)[0].1, None);
+        assert_eq!(HiveBindings::default().bind(hive, &away, &same, &NONE)[0].1, None);
     }
 
     #[test]
@@ -324,16 +400,16 @@ mod tests {
             candidate(5, "main.rs - hexway", 9, true),
             candidate(2, "hub.rs - hexway", 1, true),
         ];
-        assert_eq!(bindings.guessed(hive, &three, &same), ["any"]);
-        let bound = bindings.bind(hive, &three, &same);
+        assert_eq!(bindings.guessed(hive, &three, &same, &NONE), ["any"]);
+        let bound = bindings.bind(hive, &three, &same, &NONE);
         assert_eq!(bound[0].1, Some(1), "the most recent binds");
         assert_eq!(bindings.choices(hive, "any", &three, &bound, &same), [0, 1]);
         bindings.rebind("h", "any", &three[0]);
-        assert_eq!(bindings.tentative(hive, &three, &same)[0].1, Some(0));
-        assert!(bindings.guessed(hive, &three, &same).is_empty(), "a pick is no guess");
-        assert_eq!(bindings.tentative(hive, &three, &same)[1].1, Some(2), "hub holds its window");
+        assert_eq!(bindings.tentative(hive, &three, &same, &NONE)[0].1, Some(0));
+        assert!(bindings.guessed(hive, &three, &same, &NONE).is_empty(), "a pick is no guess");
+        assert_eq!(bindings.tentative(hive, &three, &same, &NONE)[1].1, Some(2), "hub holds its window");
         bindings.rebind("h", "any", &three[2]);
-        let bound = bindings.tentative(hive, &three, &same);
+        let bound = bindings.tentative(hive, &three, &same, &NONE);
         assert_eq!(bound[0].1, Some(2), "the pick holds");
         assert_eq!(bound[1].1, None, "no other member keeps the window picked");
     }
@@ -344,12 +420,12 @@ mod tests {
         let hive = &store.hives()[0];
         let mut bindings = HiveBindings::default();
         let first = [candidate(1, "a", 2, true), candidate(5, "b", 9, true)];
-        assert_eq!(bindings.bind(hive, &first, &same)[0].1, Some(1));
+        assert_eq!(bindings.bind(hive, &first, &same, &NONE)[0].1, Some(1));
         let mut reused = candidate(5, "b", 0, true);
         reused.generation = 2;
         let later = [candidate(1, "a", 2, true), reused];
         assert_eq!(
-            bindings.tentative(hive, &later, &same)[0].1,
+            bindings.tentative(hive, &later, &same, &NONE)[0].1,
             Some(0),
             "window 5 is a new window under an old handle: the member binds afresh"
         );
@@ -361,16 +437,16 @@ mod tests {
         let hive = &store.hives()[0];
         let mut bindings = HiveBindings::default();
         assert_eq!(
-            bindings.bind(hive, &[candidate(1, "a", 9, true)], &same)[0].1,
+            bindings.bind(hive, &[candidate(1, "a", 9, true)], &same, &NONE)[0].1,
             Some(0)
         );
         assert_eq!(
-            bindings.bind(hive, &[candidate(2, "b", 5, true)], &same)[0].1,
+            bindings.bind(hive, &[candidate(2, "b", 5, true)], &same, &NONE)[0].1,
             Some(0)
         );
         let both = [candidate(1, "a", 1, true), candidate(2, "b", 0, true)];
         assert_eq!(
-            bindings.tentative(hive, &both, &same)[0].1,
+            bindings.tentative(hive, &both, &same, &NONE)[0].1,
             Some(1),
             "the window bound last holds, not the one before it"
         );
@@ -382,10 +458,10 @@ mod tests {
         let hive = &store.hives()[0];
         let bindings = HiveBindings::default();
         let candidates = [candidate(1, "a", 1, true)];
-        assert_eq!(bindings.tentative(hive, &candidates, &same)[0].1, Some(0));
+        assert_eq!(bindings.tentative(hive, &candidates, &same, &NONE)[0].1, Some(0));
         let later = [candidate(2, "b", 0, true), candidate(1, "a", 5, true)];
         assert_eq!(
-            bindings.tentative(hive, &later, &same)[0].1,
+            bindings.tentative(hive, &later, &same, &NONE)[0].1,
             Some(1),
             "nothing was bound, so the most recent window is chosen afresh"
         );
@@ -409,5 +485,52 @@ mod tests {
         assert!(super::member_matches(&hive.members[1], &app.facts, &expand));
         assert!(!super::member_matches(&hive.members[0], &folder.facts, &same));
         assert!(!super::member_matches(&hive.members[1], &app.facts, &same));
+    }
+
+    const EQUAL: &str = "[hive.h]\n\
+        [hive_member.h.left]\norder = 1\nmatch_process = code.exe\n\
+        [hive_member.h.right]\norder = 2\nmatch_process = CODE.EXE\n";
+
+    fn at(x: i64) -> Spot {
+        Spot { screen: 0, x, y: 500 }
+    }
+
+    /// The members saved at the left (400) and the right (1400), and the
+    /// windows at `windows`, by candidate.
+    fn spots(windows: &[i64]) -> PlaceSpots {
+        PlaceSpots {
+            members: vec![("left".to_owned(), at(400)), ("right".to_owned(), at(1400))],
+            candidates: windows.iter().enumerate().map(|(index, x)| (index, at(*x))).collect(),
+        }
+    }
+
+    #[test]
+    fn equal_members_each_take_the_window_nearest_their_place_whatever_was_used_last() {
+        let store = store_from_text(EQUAL);
+        let hive = &store.hives()[0];
+        let candidates = [candidate(1, "a", 9, true), candidate(2, "b", 1, true)];
+        let placed = spots(&[1450, 380]);
+        let bound = HiveBindings::default().bind(hive, &candidates, &same, &placed);
+        assert_eq!(bound, [("left".to_owned(), Some(1)), ("right".to_owned(), Some(0))]);
+        let contest = HiveBindings::default().contest(hive, &candidates, &same);
+        assert_eq!((contest.members.len(), contest.candidates.len()), (2, 2), "rules equal ignoring case compete");
+        let bound = HiveBindings::default().bind(hive, &candidates, &same, &NONE);
+        assert_eq!(bound[0].1, Some(0), "no place read: the first member takes the window used last");
+        let lone = [candidate(1, "a", 9, true)];
+        assert!(HiveBindings::default().contest(hive, &lone, &same).members.is_empty(), "one window: no contest");
+    }
+
+    #[test]
+    fn a_window_seeded_to_its_member_beats_the_nearest_place() {
+        let store = store_from_text(EQUAL);
+        let hive = &store.hives()[0];
+        let candidates = [candidate(1, "a", 9, true), candidate(2, "b", 1, true)];
+        let mut bindings = HiveBindings::default();
+        bindings.rebind("h", "left", &candidates[0]);
+        let bound = bindings.bind(hive, &candidates, &same, &spots(&[1450, 380]));
+        assert_eq!(bound[0].1, Some(0), "the step's own window, though the other stands nearer");
+        assert_eq!(bound[1].1, Some(1));
+        assert_eq!(bindings.live_member("h", &candidates[0]), Some("left"));
+        assert_eq!(HiveBindings::default().live_member("h", &candidates[0]), None, "a guess is not live");
     }
 }

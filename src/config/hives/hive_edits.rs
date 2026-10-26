@@ -73,14 +73,8 @@ pub fn create_hive(context: CaptureContext<'_>, hive: &NewHive) -> (String, Vec<
     });
     let mut arrangement = Vec::new();
     for (index, (window, member)) in hive.windows.iter().zip(&members).enumerate() {
-        let alone = hive
-            .windows
-            .iter()
-            .filter(|other| same_app(other, window))
-            .count()
-            == 1;
         let mut member_record = vec![format!("[hive_member.{id}.{member}]")];
-        member_record.extend(member_lines(window, index + 1, alone));
+        member_record.extend(member_lines(window, index + 1));
         operations.push(StoreOperation::InsertRecord {
             section: format!("hive_member.{id}.{member}"),
             lines: member_record,
@@ -129,16 +123,9 @@ pub fn add_all_to_hive(
     let mut entries = Vec::new();
     for (index, window) in windows.iter().enumerate() {
         let member = drawer.draw();
-        let same_process = |process: &str| process.eq_ignore_ascii_case(&window.process_name);
-        let alone = !hive.members.iter().any(|known| {
-            known
-                .matcher
-                .as_ref()
-                .is_some_and(|matcher| matcher.process.as_deref().is_some_and(same_process))
-        }) && !windows.iter().enumerate().any(|(other, seen)| other != index && same_process(&seen.process_name));
         let rank = hive.members.len() + 1 + index;
         let mut record = vec![format!("[hive_member.{}.{member}]", hive.id)];
-        record.extend(member_lines(window, rank, alone));
+        record.extend(member_lines(window, rank));
         operations.push(StoreOperation::InsertRecord {
             section: format!("hive_member.{}.{member}", hive.id),
             lines: record,
@@ -189,17 +176,6 @@ pub fn save_arrangement(
 // ###########
 // # Helpers #
 // ###########
-
-/// Whether two captured windows are of one app.
-fn same_app(first: &CapturedWindow, second: &CapturedWindow) -> bool {
-    match (&first.app_user_model_id, &second.app_user_model_id) {
-        (Some(first), Some(second)) => first.eq_ignore_ascii_case(second),
-        (None, None) => first
-            .process_name
-            .eq_ignore_ascii_case(&second.process_name),
-        _ => false,
-    }
-}
 
 /// The setup a capture writes: the connected screens' records, sorted.
 fn setup_of(screens: &[String]) -> Vec<String> {

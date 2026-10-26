@@ -99,10 +99,11 @@ impl AppState {
             .collect();
         let (members, away, titles) = {
             let candidates = candidates_of(&self.windows.model);
-            let guessed = self.hives.bindings.guessed(&hive, &candidates, &expanded_path);
+            let spots = self.hive_spots(&hive, &candidates);
+            let guessed = self.hives.bindings.guessed(&hive, &candidates, &expanded_path, &spots);
             self.hives.guessed.retain(|(id, _)| *id != hive.id);
             self.hives.guessed.extend(guessed.into_iter().map(|member| (hive.id.clone(), member)));
-            let bound = self.hives.bindings.bind(&hive, &candidates, &expanded_path);
+            let bound = self.hives.bindings.bind(&hive, &candidates, &expanded_path, &spots);
             let (members, away) = switch_members(&hive, &bound, &candidates, &screens);
             let titles: Vec<(String, String)> = bound
                 .iter()
@@ -155,15 +156,15 @@ impl AppState {
             ..SwitchUnderWay::default()
         };
         for (member, skip) in &plan.skipped {
-            let title = titles
-                .iter()
-                .find(|(id, _)| id == member)
-                .map_or(member.as_str(), |(_, title)| title.as_str());
-            switch.notes.push(skip_note(Phrase::verbatim(title), *skip));
+            let label = || hive.members.iter().find(|known| known.id == *member).map(|known| self.member_label_of(&hive, known));
+            let title = titles.iter().find(|(id, _)| id == member).map(|(_, title)| title.clone()).or_else(label);
+            switch.notes.push(skip_note(Phrase::verbatim(title.unwrap_or_default()), *skip));
         }
         if away > 0 {
             switch.notes.push(Phrase::counted(AWAY, away));
         }
+        let open: Vec<String> = titles.iter().map(|(member, _)| member.clone()).collect();
+        switch.notes.extend(self.no_step_notes(&hive, &open));
         let targets: Vec<MemberTarget> = plan
             .members
             .iter()

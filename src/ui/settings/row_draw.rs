@@ -57,7 +57,9 @@ impl SettingsView {
             Some(cell) => LogicalRect { right: cell.left - INFO_GAP, ..label_box },
             None => label_box,
         };
-        context.draw_text(&row.text.label, TextStyle::Body, label_room, label_ink, TextAlignment::Leading)?;
+        if !self.draw_member_field(context, palette, row.spec.id, label_box)? {
+            context.draw_text(&row.text.label, TextStyle::Body, label_room, label_ink, TextAlignment::Leading)?;
+        }
         if let Some(cell) = info {
             self.draw_info(context, palette, cell, SheetOwner::Row(row.spec.id))?;
         }

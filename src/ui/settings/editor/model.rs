@@ -151,8 +151,10 @@ pub struct EditorView {
     pub filter: String,
     /// The step or command whose app is being picked, by section.
     pub choosing_app: Option<String>,
-    /// The hive open in the hive editor, by id.
+    /// The hive open in the hive editor, by id, and the member whose name
+    /// field is open, by its id.
     pub hive: Option<String>,
+    pub renaming: Option<String>,
 }
 
 /// Everything the editors show.

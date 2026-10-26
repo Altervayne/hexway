@@ -25,6 +25,10 @@ const HIVE_KEYS: [&str; 7] = [
     "name", "order", "mode", "lead", "rebuild", "reopen", "hotkey",
 ];
 
+/// The longest name a hive, or one of its members, takes where it is typed,
+/// in characters. A longer one in the file is read whole.
+pub const LONGEST_HIVE_NAME: usize = 40;
+
 // ##########
 // # Record #
 // ##########

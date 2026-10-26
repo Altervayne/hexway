@@ -41,6 +41,7 @@ pub(super) const FROM_THIS_WINDOW: TextKey = TextKey::new("hive.menu.from_this_w
 pub(super) const FROM_OPEN_WINDOWS: TextKey = TextKey::new("hive.menu.from_open_windows");
 pub(super) const REMOVE_FROM: TemplateKey<1> = TemplateKey::new("hive.menu.remove_from", ["hive"]);
 pub(super) const ADD_TO: TemplateKey<1> = TemplateKey::new("hive.menu.add_to", ["hive"]);
+pub(super) const NAME_IN: TemplateKey<1> = TemplateKey::new("hive.menu.name_in", ["hive"]);
 
 // The capture panel.
 pub(super) const CAPTURE_HEADING: TextKey = TextKey::new("hive.capture.heading");

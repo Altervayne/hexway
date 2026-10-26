@@ -18,6 +18,7 @@ use super::hive_state::{candidates_of, expanded_path};
 use super::hive_words::SUGGESTED_NAME;
 use super::routines::plan::plan_of;
 use super::start_lifecycle::StartSource;
+use crate::app::hives::rebuild_steps::{rebuild_may_start, rebuild_members};
 use crate::app::routine::RunPlan;
 use crate::app::windows::matcher::StepMatcher;
 use crate::config::{HiveMode, HiveRecord, OnFailure, TileTarget};
@@ -32,7 +33,12 @@ pub(super) struct RebuildWaiting {
     pub(super) routine: String,
     /// Waiting for the person to answer the ask in Start.
     pub(super) asking: bool,
+    /// The member each step of the run reopens, in step order.
+    pub(super) members: Vec<String>,
 }
+
+/// A rebuild's run, and the member each of its steps reopens.
+pub(super) type RebuildPlan = (RunPlan, Vec<String>);
 
 impl AppState {
     /// A request for `hive` in `mode`: when it reopens closed members and
@@ -82,6 +88,7 @@ impl AppState {
             mode,
             routine,
             asking: true,
+            members: Vec::new(),
         });
         if !self.start.visible {
             self.open_start(StartSource::Bar { window, anchor });
@@ -91,14 +98,12 @@ impl AppState {
     }
 
     /// The steps of `routine` that reopen `hive`'s closed members, each
-    /// skipping on failure and waiting for its member's window; `None` when
-    /// no closed member has one.
-    pub(super) fn rebuild_plan(&self, hive: &HiveRecord, routine: &str) -> Option<RunPlan> {
+    /// skipping on failure and waiting for its member's window, with the
+    /// member each reopens; `None` when no closed member has one.
+    pub(super) fn rebuild_plan(&self, hive: &HiveRecord, routine: &str) -> Option<RebuildPlan> {
         let closed: Vec<String> = {
             let candidates = candidates_of(&self.windows.model);
-            self.hives
-                .bindings
-                .tentative(hive, &candidates, &expanded_path)
+            self.hive_bound(hive, &candidates)
                 .into_iter()
                 .zip(&hive.members)
                 .filter(|((_, at), member)| at.is_none() && member.is_usable())
@@ -115,21 +120,18 @@ impl AppState {
         let mut plan = plan_of(record, records.commands(), hives, apps.list(), &|name| {
             apps.app_name(name)
         })?;
-        let mut steps = Vec::new();
-        for (step, planned) in record.steps.iter().zip(plan.steps) {
-            let Some(member) = step
-                .member
-                .as_ref()
-                .filter(|member| closed.contains(member))
-            else {
+        let step_members: Vec<Option<&str>> = record.steps.iter().map(|step| step.member.as_deref()).collect();
+        let reopened = rebuild_members(&step_members, &closed);
+        let mut planned_steps: Vec<Option<_>> = plan.steps.into_iter().map(Some).collect();
+        let (mut steps, mut members) = (Vec::new(), Vec::new());
+        for (index, id) in reopened {
+            let Some(mut planned) = planned_steps.get_mut(index).and_then(Option::take) else {
                 continue;
             };
-            let mut planned = planned;
             planned.on_failure = OnFailure::Skip;
             if let Some(window) = planned.window.as_mut() {
                 window.place = None;
                 if window.matcher.written.is_empty() {
-                    let id = member.rsplit('.').next().unwrap_or_default();
                     if let Some(matcher) = hive
                         .members
                         .iter()
@@ -144,32 +146,44 @@ impl AppState {
                 }
             }
             steps.push(planned);
+            members.push(id);
         }
         if steps.is_empty() {
             return None;
         }
         plan.steps = steps;
         plan.finish_on = None;
-        Some(plan)
+        Some((plan, members))
     }
 
-    /// Run the rebuild `plan` of `hive`: its open lead comes forward first.
+    /// Run the rebuild `plan` of `hive`: its open lead comes forward first,
+    /// and the windows its open members hold are claimed before any step
+    /// runs, so no step takes one. While another routine runs, nothing of
+    /// either is touched and the hive only comes forward.
     pub(super) fn start_rebuild(
         &mut self,
         hive: &HiveRecord,
         mode: HiveMode,
         routine: String,
-        plan: RunPlan,
+        (plan, members): RebuildPlan,
     ) {
-        let lead = {
+        let runner = &self.runs.runner;
+        if !rebuild_may_start(runner.is_running(), runner.is_starting(&plan.routine)) {
+            self.bring_hive_forward(&hive.id, mode);
+            return;
+        }
+        let (lead, held) = {
             let candidates = candidates_of(&self.windows.model);
-            let bound = self.hives.bindings.bind(hive, &candidates, &expanded_path);
-            hive.lead_member().and_then(|lead| {
+            let spots = self.hive_spots(hive, &candidates);
+            let bound = self.hives.bindings.bind(hive, &candidates, &expanded_path, &spots);
+            let held: Vec<_> = bound.iter().filter_map(|(_, at)| at.map(|at| candidates[at].window)).collect();
+            let lead = hive.lead_member().and_then(|lead| {
                 bound
                     .iter()
                     .find(|(id, _)| *id == lead.id)
                     .and_then(|(_, at)| at.map(|at| candidates[at].window.bits()))
-            })
+            });
+            (lead, held)
         };
         if let Some(bits) = lead {
             self.activate_window(bits, None);
@@ -179,8 +193,10 @@ impl AppState {
             mode,
             routine,
             asking: false,
+            members,
         });
         self.begin_run_windows();
+        self.runs.windows.claimed.extend(held);
         let effects = self
             .runs
             .runner
@@ -216,9 +232,7 @@ impl AppState {
         };
         let candidates = candidates_of(&self.windows.model);
         let members: Vec<isize> = self
-            .hives
-            .bindings
-            .tentative(&hive, &candidates, &expanded_path)
+            .hive_bound(&hive, &candidates)
             .iter()
             .filter_map(|(_, at)| at.map(|at| candidates[at].window.bits()))
             .collect();

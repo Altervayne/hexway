@@ -43,6 +43,7 @@ impl WindowFlyout {
 
     /// Type `character` into the name field. Returns whether it changed.
     pub(super) fn type_character(&mut self, character: char) -> bool {
+        self.mark_by_keys = false;
         let mut buffer = [0; 4];
         let typed = character.encode_utf8(&mut buffer);
         self.name_field().is_some_and(|(_, _, field)| field.type_text(typed))
@@ -69,6 +70,7 @@ impl WindowFlyout {
         let Some(applied) = applied else {
             return navigation.map_or_else(FlyoutOutcome::default, |key| self.on_key(key));
         };
+        self.mark_by_keys &= !applied.changed;
         let mut outcome = FlyoutOutcome {
             redraw: applied.changed,
             ..FlyoutOutcome::default()
@@ -84,8 +86,10 @@ impl WindowFlyout {
     /// Paste `text` into the name field, its line breaks made spaces.
     pub fn paste(&mut self, text: &str) -> FlyoutOutcome {
         let pasted = pasted_line(text);
+        let changed = self.name_field().is_some_and(|(_, _, field)| field.type_text(&pasted));
+        self.mark_by_keys &= !changed;
         FlyoutOutcome {
-            redraw: self.name_field().is_some_and(|(_, _, field)| field.type_text(&pasted)),
+            redraw: changed,
             ..FlyoutOutcome::default()
         }
     }

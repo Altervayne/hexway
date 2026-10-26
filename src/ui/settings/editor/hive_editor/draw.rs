@@ -1,6 +1,7 @@
 //! The hive editor's controls, drawn: the hive's name field, its colours as
-//! hexagons (the chosen one ringed), its mark with Icon..., a member's Make
-//! lead and Remove, "+ Add an open window" and the windows it lists, the
+//! hexagons (the chosen one ringed), its mark with Icon..., a member's
+//! Rename, Make lead and Remove, and its name field in place of its label
+//! while open, "+ Add an open window" and the windows it lists, the
 //! routine that reopens closed windows with Choose... and its list, and the
 //! arrangement, which `map_draw` draws.
 
@@ -14,6 +15,7 @@ use super::super::super::rows::RowId;
 use super::super::super::target::Target;
 use super::super::draw_choices::ChoiceLine;
 use super::super::model::{HiveListing, WindowChoice};
+use super::hive_input::RENAME;
 use super::open_hive;
 use crate::render::theme::{OBJECT_COLOURS, Palette, object_colour};
 use crate::render::{
@@ -59,6 +61,14 @@ pub(super) fn reopens_name(model: &SettingsModel, catalog: &crate::locale::Catal
     rebuild
         .and_then(|section| model.editor.routines.iter().find(|routine| routine.section == section))
         .map_or_else(|| catalog.text(copy::REOPENS_NONE).to_owned(), |routine| routine.name.clone())
+}
+
+/// The routines a hive can reopen its closed windows with, after None: by
+/// section, each with its line.
+pub(in crate::ui) fn reopen_choices(model: &SettingsModel) -> Vec<(Option<String>, String, String)> {
+    let routines = model.editor.routines.iter();
+    let named = routines.map(|routine| (Some(routine.section.clone()), routine.name.clone(), routine.line.clone()));
+    std::iter::once((None, String::new(), String::new())).chain(named).collect()
 }
 
 /// The colours a hive can take: Hexway's by name, then the person's own.
@@ -134,7 +144,7 @@ impl SettingsView {
             RowId::HiveReopensList => {
                 let chosen = open_hive(&self.model).and_then(|hive| hive.rebuild.clone());
                 let none = self.catalog.text(copy::REOPENS_NONE).to_owned();
-                let lines: Vec<ChoiceLine> = super::reopen_choices(&self.model)
+                let lines: Vec<ChoiceLine> = reopen_choices(&self.model)
                     .into_iter()
                     .map(|(routine, name, line)| {
                         let marked = routine == chosen;
@@ -149,13 +159,18 @@ impl SettingsView {
                     .and_then(|hive| hive.members.get(index))
                     .is_some_and(|member| member.lead);
                 // Take out keeps its place at the right on every row; the
-                // lead has no Make it lead before it.
+                // lead has no Make it lead before it, and Rename comes first.
                 let remove = button_width(context, self.catalog.text(copy::REMOVE_MEMBER_BUTTON), false);
                 let make = button_width(context, self.catalog.text(copy::MAKE_LEAD_BUTTON), false);
+                let rename = button_width(context, self.catalog.text(copy::RENAME_MEMBER_BUTTON), false);
                 let remove_left = bounds.right - remove;
+                let make_left = if lead { remove_left } else { remove_left - 8.0 - make };
+                let target = Target::Line(row.spec.id, RENAME);
+                let at = (make_left - 8.0 - rename, bounds.top);
+                self.draw_hive_button(context, palette, at, (copy::RENAME_MEMBER_BUTTON, target, ButtonKind::Plain))?;
                 if !lead {
                     let target = Target::Line(row.spec.id, 0);
-                    let at = (remove_left - 8.0 - make, bounds.top);
+                    let at = (make_left, bounds.top);
                     self.draw_hive_button(context, palette, at, (copy::MAKE_LEAD_BUTTON, target, ButtonKind::Plain))?;
                 }
                 let target = Target::Line(row.spec.id, 1);

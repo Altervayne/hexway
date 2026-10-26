@@ -1,6 +1,7 @@
 //! A hive's members: `[hive_member.<hive>.<member>]` records, each the rule
 //! that finds a window (a conjunction of matcher clauses, never a handle) and
-//! the installed app it opens as when it is closed. A member fails alone: one
+//! the installed app it opens as when it is closed, with the name the person
+//! may give it, which is never cut on reading. A member fails alone: one
 //! whose matcher cannot be read, or that names no app, arranges nothing and
 //! is kept in the file, while the rest of its hive works.
 
@@ -13,8 +14,9 @@ use crate::config::start::{
 use crate::config::values::non_empty_value;
 
 /// The keys a member knows besides the shared icon keys.
-pub(in crate::config) const MEMBER_KEYS: [&str; 9] = [
+pub(in crate::config) const MEMBER_KEYS: [&str; 10] = [
     "order",
+    "name",
     "app",
     "match_aumid",
     "match_process",
@@ -34,6 +36,9 @@ pub struct HiveMember {
     /// The member's id in lower case, unique within its hive.
     pub id: String,
     pub order: Option<u32>,
+    /// The name the person gave it, trimmed; never empty, never used to
+    /// find a window.
+    pub name: Option<String>,
     /// The All apps entry it opens as when closed, by parsing name.
     pub app: Option<String>,
     /// `None` when a clause could not be read, or no clause names the app:
@@ -96,6 +101,7 @@ pub(in crate::config) fn read_member(
     HiveMember {
         id: id.to_ascii_lowercase(),
         order,
+        name: non_empty_value(section, "name").map(|name| name.trim().to_owned()).filter(|name| !name.is_empty()),
         app,
         matcher,
         line_number: section.line_number,

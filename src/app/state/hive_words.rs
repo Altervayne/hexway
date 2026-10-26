@@ -13,6 +13,9 @@ use crate::ui::copy::Phrase;
 pub(super) const SUGGESTED_NAME: TextKey = TextKey::new("hive.suggested_name");
 pub(super) const PUT_BACK_NAME: TextKey = TextKey::new("hive.line.put_back_name");
 pub(super) const A_WINDOW: TextKey = TextKey::new("hive.line.a_window");
+pub(super) const MEMBER_NUMBERED: TemplateKey<2> = TemplateKey::new("hive.member.numbered", ["app", "number"]);
+pub(super) const BOUND: TemplateKey<3> = TemplateKey::new("hive.line.bound", ["window", "member", "hive"]);
+pub(super) const NO_STEP: TemplateKey<2> = TemplateKey::new("hive.line.no_step", ["routine", "member"]);
 pub(super) const THE_WINDOW: TextKey = TextKey::new("arranger.the_window");
 
 pub(super) const NOTHING_TO_PUT_BACK: TextKey = TextKey::new("hive.line.nothing_to_put_back");
@@ -41,6 +44,7 @@ pub(super) const HISTORY_REMOVE: TextKey = TextKey::new("hive.history.remove");
 pub(super) const HISTORY_ARRANGEMENT: TextKey = TextKey::new("hive.history.save_arrangement");
 pub(super) const HISTORY_EDIT: TextKey = TextKey::new("hive.history.edit");
 pub(super) const HISTORY_DELETE: TextKey = TextKey::new("hive.history.delete");
+pub(super) const HISTORY_RENAME_MEMBER: TextKey = TextKey::new("hive.history.rename_member");
 
 pub(super) const CREATED: PluralKey<1> = PluralKey::new("hive.line.created", ["hive"]);
 pub(super) const ADDED: TemplateKey<2> = TemplateKey::new("hive.line.added", ["window", "hive"]);

@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 // -- Crate Imports --
 use super::AppState;
-use super::hive_state::{LineUndo, expanded_path};
+use super::hive_state::LineUndo;
 use super::hive_words::{
     A_WINDOW, MINIMIZED, SKIPPED_ADMINISTRATOR, SKIPPED_NOT_RESPONDING, STOP_CHOSE, ended_line,
     stopped_line,
@@ -176,9 +176,7 @@ impl AppState {
     /// Whether the window `bits` is bound to a member of `hive`.
     fn hive_holds(&self, hive: &HiveRecord, bits: isize) -> bool {
         let candidates = self.hive_candidates();
-        self.hives
-            .bindings
-            .tentative(hive, &candidates, &expanded_path)
+        self.hive_bound(hive, &candidates)
             .iter()
             .any(|(_, at)| at.is_some_and(|at| candidates[at].window.bits() == bits))
     }

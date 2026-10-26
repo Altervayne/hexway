@@ -672,10 +672,12 @@ hive_colour.keywords = ruche couleur teinte
 hive_own_mode.label = Quand elle passe devant
 hive_own_mode.help = Ce qu'il advient des autres fenêtres sur ses écrans.
 hive_own_mode.keywords = ruche mode réduire autres premier plan seulement
-hive_member.keywords = ruche membre fenêtre principale retirer
+hive_member.keywords = ruche membre fenêtre principale retirer nom renommer
 hive_member.lead = Passe au premier plan en premier.
 hive_member.open = Ouverte.
 hive_member.closed = Pas ouverte.
+hive_member.no_step = Aucune étape de sa routine ne la rouvre.
+hive_member.name_help = Entrée garde le nom ; un nom vide revient à {label}.
 hive_arrangement.label = Disposition
 hive_arrangement.help = Chaque fenêtre à sa place sur ces écrans, celle de devant cerclée.
 hive_arrangement.none = Aucune disposition pour ces écrans : placez ses fenêtres, puis enregistrez.
@@ -824,6 +826,7 @@ use_preset = Utiliser
 delete_preset = Supprimer
 make_lead = En faire la principale
 remove_member = Retirer
+rename_member = Renommer
 add_open_window = + Ajouter une fenêtre ouverte
 hive_save_arrangement = Enregistrer
 hive_bring_forward = Faire passer devant
@@ -1152,6 +1155,9 @@ no_response = L'application {window} n'a pas répondu ; elle s'exécute peut-êt
 [hive]
 suggested_name = Ruche
 
+[hive.member]
+numbered = {app} {number}
+
 [hive.line]
 put_back_name = Remettre en place
 a_window = sans titre
@@ -1177,6 +1183,8 @@ added_many[other] = {count} fenêtres ajoutées à la ruche {hive}.
 icon_changed = La ruche {hive} a une nouvelle icône.
 icon_reset = La ruche {hive} affiche de nouveau son monogramme.
 removed = Fenêtre {window} retirée de la ruche {hive}.
+bound = {window} compte comme {member} dans la ruche {hive}.
+no_step = {routine} n'a aucune étape pour {member}
 saved_arrangement = Disposition de la ruche {hive} enregistrée.
 saved = Ruche {hive} enregistrée.
 deleted = Ruche {hive} supprimée. Ses fenêtres n'ont pas bougé.
@@ -1209,6 +1217,7 @@ save_arrangement = Enregistrement de la disposition
 edit = Modification de la ruche
 delete = Suppression de la ruche
 icon = Icône de la ruche
+rename_member = Nom d'une fenêtre de la ruche
 
 [start.search]
 placeholder = Rechercher des applications et des actions
@@ -1647,6 +1656,7 @@ from_this_window = Nouvelle ruche avec cette fenêtre
 from_open_windows = Nouvelle ruche à partir des fenêtres ouvertes...
 remove_from = Retirer de la ruche {hive}
 add_to = Ajouter à la ruche {hive}
+name_in = Nommer dans la ruche {hive}...
 
 [hive.drag]
 new_hive = Nouvelle ruche

@@ -115,6 +115,8 @@ pub(super) struct HiveState {
     /// Members the last switch of their hive bound by guess, by hive and
     /// member id, until the person picks or the hive switches again.
     pub(super) guessed: Vec<(String, String)>,
+    /// The places equal members compete by, kept per window model state.
+    pub(super) spots: super::hive_extras::SpotsMemo,
 }
 
 /// The key a hive's button has on every bar.
@@ -170,9 +172,7 @@ impl AppState {
     /// How many of the hive's members have a window open now.
     pub(super) fn open_members(&self, hive: &HiveRecord) -> usize {
         let candidates = self.hive_candidates();
-        self.hives
-            .bindings
-            .tentative(hive, &candidates, &expanded_path)
+        self.hive_bound(hive, &candidates)
             .iter()
             .filter(|(_, at)| at.is_some())
             .count()

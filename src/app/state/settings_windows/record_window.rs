@@ -36,7 +36,10 @@ pub(in crate::app::state) fn record_opening(
     let Some(held) = held else {
         return RecordOpening::Create;
     };
-    let same = held == Some(&request.open) && !request.open.is_new() && request.step.is_none();
+    let same = held == Some(&request.open)
+        && !request.open.is_new()
+        && request.step.is_none()
+        && request.rename_member.is_none();
     if same || dialog_up {
         return RecordOpening::Forward;
     }

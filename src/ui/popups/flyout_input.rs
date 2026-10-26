@@ -55,9 +55,10 @@ impl WindowFlyout {
             };
         }
         let typed = match key {
-            // Space on a marked tick, colour or mode changes it, as a click
-            // does; it reaches the name only while the name is marked.
-            FlyoutKey::Character(' ') if self.marks_form_choice() => self
+            // Space on a tick, colour or mode the keys marked, with nothing
+            // typed since, changes it as a click does; otherwise it types
+            // into the name.
+            FlyoutKey::Character(' ') if self.mark_by_keys && self.marks_form_choice() => self
                 .selected
                 .map(|index| self.choose_form_row(index, None, None)),
             FlyoutKey::Character(character) => Some(self.type_character(character)),
@@ -100,6 +101,7 @@ impl WindowFlyout {
             FlyoutKey::Home => self.next_selectable(0, 1),
             FlyoutKey::End => self.next_selectable(last, -1),
         };
+        self.mark_by_keys = true;
         match moved {
             Some(index) if Some(index) != self.selected => {
                 self.selected = Some(index);
@@ -219,6 +221,7 @@ impl WindowFlyout {
     fn mark_at(&mut self, position: LogicalPoint) {
         match self.hit(position) {
             Some((index, close)) if self.rows[index].is_selectable() => {
+                self.mark_by_keys &= self.selected == Some(index);
                 self.selected = Some(index);
                 self.close_hovered = close;
             }

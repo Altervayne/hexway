@@ -1,27 +1,20 @@
 //! Hives in the menus. A hive's own menu brings it forward in its mode or the
 //! other, puts windows back, saves where its windows stand, opens the naming
 //! popover or the editor window, and deletes it after asking; a row that
-//! cannot act says why. A window's menu makes a hive of it, opens the capture
-//! panel, adds it to a hive or takes it out of one, and opens its hive's
-//! editor. What each row does is here too.
+//! cannot act says why. A window's hive rows are `window_hive_rows`; what
+//! each row does is here.
 
 // -- Crate Imports --
 use super::AppState;
 use super::hive_flyout_words::{
-    ADD_TO, BRING_FORWARD, BRING_FORWARD_KEEP, BRING_FORWARD_MINIMIZE, CANNOT_MOVE, DELETE_HIVE,
-    DELETE_QUESTION, EDIT_HIVE, EDIT_NAMED, FROM_OPEN_WINDOWS, FROM_THIS_WINDOW, NONE_OPEN,
-    PUT_WINDOWS_BACK, REMOVE_FROM, RENAME_HIVE, SAVE_ARRANGEMENT, USED_BY,
+    BRING_FORWARD, BRING_FORWARD_KEEP, BRING_FORWARD_MINIMIZE, DELETE_HIVE, DELETE_QUESTION, EDIT_HIVE,
+    NONE_OPEN, PUT_WINDOWS_BACK, RENAME_HIVE, SAVE_ARRANGEMENT, USED_BY,
 };
-use super::hive_state::{expanded_path, hive_key};
-use super::hive_words::{NOTHING_TO_PUT_BACK, SUGGESTED_NAME};
-use crate::app::windows::grouping::ListSlot;
+use super::hive_words::NOTHING_TO_PUT_BACK;
 use crate::config::{HiveMode, StepRun};
 use crate::platform::WindowHandle;
 use crate::ui::copy::{Phrase, routine_name};
 use crate::ui::{FlyoutKind, FlyoutRow, MenuAction, WindowButtonHit, WindowFlyout};
-
-/// The most hives a window's menu offers to add it to.
-const MOST_HIVES_LISTED: usize = 6;
 
 impl AppState {
     /// Open the menu of the hive whose button has `key`.
@@ -77,59 +70,6 @@ impl AppState {
             .and_then(|bits| self.windows.model.entry(bits))
             .map(|entry| entry.window());
         self.open_flyout(bar, WindowButtonHit::Slot(key), flyout, return_to);
-    }
-
-    /// The hive rows of a window's menu: make a hive of it or of the open
-    /// windows, and add it to a hive or take it out of one.
-    pub(super) fn hive_rows_for(&self, slot: &ListSlot) -> Vec<FlyoutRow> {
-        let Some(window) = self
-            .slot_window(slot)
-            .and_then(|bits| self.windows.model.entry(bits))
-            .map(|entry| entry.window())
-        else {
-            return Vec::new();
-        };
-        let (bits, process) = (window.bits(), window.process_id());
-        let refused = self.windows.refused.contains(&window);
-        let catalog = self.catalog();
-        let note = refused.then(|| catalog.text(CANNOT_MOVE).to_owned());
-        let mut rows = vec![
-            action(
-                MenuAction::NewHiveFromWindow,
-                catalog.text(FROM_THIS_WINDOW),
-                note.clone(),
-                true,
-            ),
-            action(
-                MenuAction::NewHiveFromOpen,
-                catalog.text(FROM_OPEN_WINDOWS),
-                None,
-                false,
-            ),
-        ];
-        let candidates = self.hive_candidates();
-        let hives = self.settings.session.store().hives();
-        for hive in hives.iter().take(MOST_HIVES_LISTED) {
-            let bound = self
-                .hives
-                .bindings
-                .tentative(hive, &candidates, &expanded_path);
-            let holds = bound
-                .iter()
-                .any(|(_, at)| at.is_some_and(|at| candidates[at].window.bits() == bits));
-            let key = hive_key(&hive.id);
-            let name = hive.name_or(catalog.text(SUGGESTED_NAME));
-            if holds {
-                let remove = MenuAction::RemoveFromHive { hive: key, window: bits, process };
-                rows.push(action(remove, &catalog.fill(REMOVE_FROM, [name]), None, false));
-                // The way to the hive's editor, right under its own row.
-                rows.push(action(MenuAction::EditHiveOf(key), &catalog.fill(EDIT_NAMED, [name]), None, false));
-            } else {
-                let add = MenuAction::AddToHive { hive: key, window: bits, process };
-                rows.push(action(add, &catalog.fill(ADD_TO, [name]), note.clone(), false));
-            }
-        }
-        rows
     }
 
     /// Do what a hive row chose. Returns false for a row that is not one.
@@ -215,6 +155,7 @@ impl AppState {
                 self.close_flyout(true);
                 self.change_membership(choice);
             }
+            MenuAction::NameInHive { hive, window, process } => self.name_in_hive(bar, (hive, window, process)),
             MenuAction::PickMember(member) => self.pick_member_window(bar, key, member),
             MenuAction::OpenMember(member) => {
                 self.close_flyout(false);
@@ -239,7 +180,7 @@ impl AppState {
 }
 
 /// A menu row.
-fn action(action: MenuAction, label: &str, note: Option<String>, separated: bool) -> FlyoutRow {
+pub(super) fn action(action: MenuAction, label: &str, note: Option<String>, separated: bool) -> FlyoutRow {
     FlyoutRow::Action {
         action,
         label: label.to_owned(),

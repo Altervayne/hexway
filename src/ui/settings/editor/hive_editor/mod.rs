@@ -1,7 +1,8 @@
 //! The hives: their list on the Hives page, each a door to the editor
 //! window, and the editor window's rows for the hive it holds: its name,
-//! colour, mark and mode; its windows (the lead first, a way to make another
-//! the lead or take one out, and "+ Add an open window"); its arrangement for
+//! colour, mark and mode; its windows (the lead first, a way to rename one,
+//! make another the lead or take one out, and "+ Add an open window"); its
+//! arrangement for
 //! the screens connected now drawn on the screen map, or the line saying it
 //! was arranged for others, and the way to save where its windows stand;
 //! its shortcut and the routine that reopens its closed windows; and Delete,
@@ -13,6 +14,7 @@
 mod draw;
 mod hive_input;
 mod map_draw;
+mod member_field;
 #[cfg(test)]
 mod hive_editor_tests;
 
@@ -55,12 +57,18 @@ pub struct HiveLine {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct MemberLine {
     pub id: String,
-    /// Its window's title when it is open, else its app's name.
+    /// The name it was given, else its window's title when it is open, else
+    /// its label.
     pub title: String,
+    /// The name it was given, and what it is called without one.
+    pub name: Option<String>,
+    pub label: String,
     pub open: bool,
     pub lead: bool,
     /// Its window by its handle's bits, while it is open.
     pub window: Option<isize>,
+    /// Its hive's rebuild routine has no step that reopens it.
+    pub no_step: bool,
 }
 
 /// Where a member goes: on the screen with this device name, as fractions
@@ -81,6 +89,8 @@ pub enum HiveAction {
     Mode { id: String, mode: Option<HiveMode> },
     Lead { id: String, member: String },
     Remove { id: String, member: String },
+    /// Give a member a name, or take its name away when it is empty.
+    RenameMember { id: String, member: String, name: String },
     /// Add the open window with these handle bits, of this process.
     AddWindow { id: String, window: isize, process: u32 },
     /// The routine that reopens its closed windows, by section, or none.
@@ -184,20 +194,6 @@ pub(in crate::ui) fn chosen_mode(model: &SettingsModel) -> Option<usize> {
     MODES.iter().position(|mode| *mode == hive.mode)
 }
 
-/// The routines a hive can reopen its closed windows with, after None: by
-/// section, each with its line.
-pub(in crate::ui) fn reopen_choices(model: &SettingsModel) -> Vec<(Option<String>, String, String)> {
-    std::iter::once((None, String::new(), String::new()))
-        .chain(
-            model
-                .editor
-                .routines
-                .iter()
-                .map(|routine| (Some(routine.section.clone()), routine.name.clone(), routine.line.clone())),
-        )
-        .collect()
-}
-
 /// A hive row's label and help, when the row is one of the editor's.
 pub(in crate::ui) fn row_words(model: &SettingsModel, id: RowId, catalog: &Catalog) -> Option<(String, String)> {
     match id {
@@ -208,10 +204,15 @@ pub(in crate::ui) fn row_words(model: &SettingsModel, id: RowId, catalog: &Catal
         }
         RowId::HiveMember(index) => {
             let member = open_hive(model)?.members.get(index)?;
-            let note = match (member.lead, member.open) {
-                (true, _) => copy::MEMBER_LEAD,
-                (false, true) => copy::MEMBER_OPEN,
-                (false, false) => copy::MEMBER_CLOSED,
+            if model.editor.view.renaming.as_deref() == Some(member.id.as_str()) {
+                let help = catalog.fill(copy::MEMBER_NAME_HELP, [&member.label]);
+                return Some((member.title.clone(), help));
+            }
+            let note = match (member.lead, member.open, member.no_step) {
+                (true, _, _) => copy::MEMBER_LEAD,
+                (false, true, _) => copy::MEMBER_OPEN,
+                (false, false, true) => copy::MEMBER_NO_STEP,
+                (false, false, false) => copy::MEMBER_CLOSED,
             };
             Some((member.title.clone(), catalog.text(note).to_owned()))
         }
@@ -274,14 +275,16 @@ pub(in crate::ui) fn hive_control_size(
         RowId::HiveName => beside(draw::NAME_WIDTH),
         RowId::HiveColour => wide(draw::swatches_height(model, room)),
         RowId::HiveIcon => beside(draw::PLATE_WIDTH + 12.0 + button(copy::HIVE_ICON_BUTTON)),
-        RowId::HiveMember(_) => beside(button(copy::MAKE_LEAD_BUTTON) + 8.0 + button(copy::REMOVE_MEMBER_BUTTON)),
+        RowId::HiveMember(_) => beside(
+            button(copy::RENAME_MEMBER_BUTTON) + 8.0 + button(copy::MAKE_LEAD_BUTTON) + 8.0 + button(copy::REMOVE_MEMBER_BUTTON),
+        ),
         RowId::HiveAddWindow => wide(BUTTON_HEIGHT),
         RowId::HiveWindows => wide(draw::list_height(draw::addable_windows(model).len())),
         RowId::HiveReopens => {
             let name = measure(&draw::reopens_name(model, catalog), TextStyle::Body).ceil();
             beside(name + 12.0 + button(copy::CHOOSE_BUTTON))
         }
-        RowId::HiveReopensList => wide(draw::list_height(reopen_choices(model).len())),
+        RowId::HiveReopensList => wide(draw::list_height(draw::reopen_choices(model).len())),
         RowId::HiveArrangement => wide(draw::MAP_HEIGHT),
         _ => return None,
     })

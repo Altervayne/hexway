@@ -5,7 +5,6 @@
 
 // -- Crate Imports --
 use super::super::AppState;
-use super::super::hive_state::expanded_path;
 use crate::app::hives::binding::Candidate;
 use crate::app::windows::grouping::text_key;
 use crate::config::HiveRecord;
@@ -33,7 +32,7 @@ impl AppState {
         if !self.hives.wide.expanded.contains(&hive.id) {
             return Vec::new();
         }
-        let bound = self.hives.bindings.tentative(hive, candidates, &expanded_path);
+        let bound = self.hive_bound(hive, candidates);
         let in_front = self.windows.model.active().map(|entry| entry.bits());
         hive.members
             .iter()
@@ -42,10 +41,7 @@ impl AppState {
             .map(|(member, (_, at))| {
                 let candidate = at.map(|at| &candidates[at]);
                 let app = member.app.as_deref().and_then(|name| self.windows.lookup.app_named(name));
-                let title = match candidate {
-                    Some(candidate) => candidate.facts.title.to_owned(),
-                    None => app.map_or_else(|| member.id.clone(), |app| app.display_name.clone()),
-                };
+                let title = self.member_title(hive, member, candidate);
                 let icon = app.map(|app| IconOf::App(app.parsing_name.clone()));
                 let window = candidate.map(|candidate| candidate.window.bits());
                 WindowChild {

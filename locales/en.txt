@@ -799,10 +799,13 @@ hive_colour.keywords = hive colour color tint
 hive_own_mode.label = When it comes forward
 hive_own_mode.help = What happens to the other windows on its screens.
 hive_own_mode.keywords = hive mode minimize others on top only this
-hive_member.keywords = hive member window lead remove
+hive_member.keywords = hive member window lead remove name rename label
 hive_member.lead = Comes to the front first.
 hive_member.open = Open now.
 hive_member.closed = Not open.
+hive_member.no_step = No step of its routine reopens it.
+# While a member's name is typed. {label}: what it is called with no name.
+hive_member.name_help = Enter keeps the name; an empty one goes back to {label}.
 hive_arrangement.label = Arrangement
 hive_arrangement.help = Each window in its place on these screens, the one in front outlined.
 hive_arrangement.none = No arrangement for these screens yet: place its windows, then save.
@@ -969,6 +972,7 @@ use_preset = Use
 delete_preset = Delete
 make_lead = Make it lead
 remove_member = Take out
+rename_member = Rename
 add_open_window = + Add an open window
 hive_save_arrangement = Save
 hive_bring_forward = Bring forward
@@ -1534,6 +1538,11 @@ no_response = {window} did not respond; it may run as administrator.
 # The name a new hive is given until the person names it.
 suggested_name = Hive
 
+[hive.member]
+# A member of an app the hive holds more than once. {app}: the app's name;
+# {number}: its place among that app's unnamed members.
+numbered = {app} {number}
+
 [hive.line]
 # The name the chip gives a put back while its line shows.
 put_back_name = Put back
@@ -1576,6 +1585,12 @@ icon_changed = {hive} has a new icon.
 icon_reset = {hive} shows its monogram again.
 # {window}: the window's title; {hive}: the hive's name.
 removed = {window} removed from {hive}.
+# "Add to" on a window a member of its app already stands for. {window}: the
+# window's title; {member}: the member's label; {hive}: the hive's name.
+bound = {window} counts as {member} in {hive}.
+# A member its hive's rebuild cannot reopen. {routine}: the routine's name;
+# {member}: the member's label.
+no_step = {routine} has no step for {member}
 # {hive}: the hive's name.
 saved_arrangement = Saved the arrangement of {hive}.
 # {hive}: the hive's name.
@@ -1623,6 +1638,7 @@ save_arrangement = Save arrangement
 edit = Edit hive
 delete = Delete hive
 icon = Hive icon
+rename_member = Rename window
 
 [start.search]
 # The search box before anything is typed.
@@ -2212,6 +2228,9 @@ from_open_windows = New hive from open windows...
 remove_from = Remove from {hive}
 # {hive}: the hive's name.
 add_to = Add to {hive}
+# Opens the hive's editor with the member's name field open. {hive}: the
+# hive's name.
+name_in = Name in {hive}...
 
 [hive.drag]
 # The tip beside a button a dragged one rests on: a release makes a hive of both.

@@ -10,7 +10,7 @@
 use super::AppState;
 use super::hive_capture::pixel_box;
 use super::hive_screens::HiveScreen;
-use super::hive_state::{expanded_path, hive_key};
+use super::hive_state::hive_key;
 use super::hive_words::SUGGESTED_NAME;
 use crate::app::hives::binding::{BoundMembers, Candidate};
 use crate::config::{HiveRecord, TileIcon, capture_rect, choose_arrangement};
@@ -63,10 +63,7 @@ impl AppState {
         surface_in_front: bool,
         tabs: &mut Vec<(isize, String)>,
     ) -> WindowSlot {
-        let bound = self
-            .hives
-            .bindings
-            .tentative(hive, candidates, &expanded_path);
+        let bound = self.hive_bound(hive, candidates);
         if let Some(color) = hive
             .appearance
             .color

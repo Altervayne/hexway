@@ -9,8 +9,6 @@ use crate::config::start::{PlacementRect, WHOLE};
 
 /// The smallest side a captured rect keeps, as the reader requires.
 const SMALLEST_SIDE: u16 = 200;
-/// The longest title a rule holds.
-const LONGEST_TITLE: usize = 260;
 
 // ##########
 // # Frames #
@@ -104,11 +102,10 @@ pub struct CapturedPlace {
 }
 
 /// The lines of a member that finds `window` again, after its header, at
-/// `order`. `alone` says its app has no other window among those captured:
-/// then any of its titles will do, else its title exactly. An Explorer
-/// window is its folder, whatever its title; a title too long for a rule is
-/// kept as its start.
-pub fn member_lines(window: &CapturedWindow, order: usize, alone: bool) -> Vec<String> {
+/// `order`. Any of its app's windows will do, whatever its title, so two
+/// members of one app are equal and each takes the window nearest its place;
+/// an Explorer window is its folder.
+pub fn member_lines(window: &CapturedWindow, order: usize) -> Vec<String> {
     let mut lines = vec![format!("order = {order}")];
     if let Some(app) = &window.app {
         lines.push(format!("app = app:{app}"));
@@ -117,23 +114,10 @@ pub fn member_lines(window: &CapturedWindow, order: usize, alone: bool) -> Vec<S
         lines.push(format!("match_aumid = {id}"));
     }
     lines.push(format!("match_process = {}", window.process_name));
-    let title = window.title.trim();
-    match &window.explorer_folder {
-        Some(folder) => {
-            lines.push(format!("match_explorer_folder = {folder}"));
-            lines.push("title_rule = any".to_owned());
-        }
-        None if alone || title.is_empty() => lines.push("title_rule = any".to_owned()),
-        None if title.chars().count() > LONGEST_TITLE => {
-            let start: String = title.chars().take(LONGEST_TITLE).collect();
-            lines.push("title_rule = starts_with".to_owned());
-            lines.push(format!("title = {}", start.trim_end()));
-        }
-        None => {
-            lines.push("title_rule = exactly".to_owned());
-            lines.push(format!("title = {title}"));
-        }
+    if let Some(folder) = &window.explorer_folder {
+        lines.push(format!("match_explorer_folder = {folder}"));
     }
+    lines.push("title_rule = any".to_owned());
     lines
 }
 

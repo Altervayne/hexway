@@ -31,8 +31,9 @@ impl RecordOpen {
 
 /// A request to open the editor window: what it holds, where a record made
 /// in it lands as a tile, whether it lands at the side panel's end, whether
-/// the quick command made in it becomes the one Terminal opens, and the step
-/// that opens expanded, by its place.
+/// the quick command made in it becomes the one Terminal opens, the step
+/// that opens expanded, by its place, and the hive member whose name field
+/// opens, by its id.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RecordRequest {
     pub open: RecordOpen,
@@ -40,6 +41,7 @@ pub struct RecordRequest {
     pub to_side: bool,
     pub for_terminal: bool,
     pub step: Option<usize>,
+    pub rename_member: Option<String>,
 }
 
 impl RecordRequest {
@@ -51,6 +53,7 @@ impl RecordRequest {
             to_side: false,
             for_terminal: false,
             step: None,
+            rename_member: None,
         }
     }
 }

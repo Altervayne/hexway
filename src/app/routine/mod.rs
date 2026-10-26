@@ -133,6 +133,12 @@ impl RoutineRunner {
             .is_some_and(|run| !matches!(run.phase, Phase::Ended { .. }))
     }
 
+    /// The place in its plan of the step under way, while a run runs.
+    pub(super) fn current_index(&self) -> Option<usize> {
+        let run = self.run.as_ref().filter(|run| !matches!(run.phase, Phase::Ended { .. }))?;
+        Some(run.index)
+    }
+
     /// The attempt launches may still belong to: a launch queued for any
     /// other run, or an earlier attempt of a step, is dropped unrun.
     pub(super) fn live_ticket(&self) -> Option<Ticket> {

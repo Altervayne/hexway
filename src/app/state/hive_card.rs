@@ -13,7 +13,7 @@ use super::hive_flyout_words::{
     CARD_OPEN_APP, CARD_OTHER_DESKTOP, CARD_PICK, CARD_SHIFT_KEEP, CARD_SHIFT_MINIMIZE, CARD_UNREADABLE,
     EDIT_HIVE, PUT_BACK, SAVE_ARRANGEMENT,
 };
-use super::hive_state::{candidates_of, expanded_path};
+use super::hive_state::candidates_of;
 use super::hive_words::SUGGESTED_NAME;
 use crate::app::windows::grouping::text_key;
 use crate::config::{HiveMode, HiveRecord, ScreenBox, TileTarget};
@@ -25,10 +25,7 @@ impl AppState {
     /// The rows of `hive`'s card.
     pub(super) fn hive_card_rows(&self, hive: &HiveRecord) -> Vec<FlyoutRow> {
         let candidates = candidates_of(&self.windows.model);
-        let bound = self
-            .hives
-            .bindings
-            .tentative(hive, &candidates, &expanded_path);
+        let bound = self.hive_bound(hive, &candidates);
         let lead = hive.lead_member().map(|member| member.id.clone());
         let mode = hive.mode_or(self.settings.effective.hives.default_mode);
         let usable = hive
@@ -69,10 +66,7 @@ impl AppState {
                 .app
                 .as_deref()
                 .and_then(|name| self.windows.lookup.app_named(name));
-            let title = match candidate {
-                Some(candidate) => candidate.facts.title.to_owned(),
-                None => app.map_or_else(|| member.id.clone(), |app| app.display_name.clone()),
-            };
+            let title = self.member_title(hive, member, candidate);
             let note = match candidate {
                 _ if !member.is_usable() => Some(text(CARD_UNREADABLE)),
                 None => Some(text(CARD_NOT_OPEN)),
@@ -116,11 +110,12 @@ impl AppState {
                 .app
                 .as_deref()
                 .filter(|_| at.is_none() && member.is_usable())
-                .and_then(|name| self.apps.app_name(name));
-            if let Some(name) = installed {
+                .is_some_and(|name| self.apps.app_name(name).is_some());
+            if installed {
+                // Named as the member is, so two closed copies of one app differ.
                 rows.push(FlyoutRow::Action {
                     action: MenuAction::OpenMember(member_key(&member.id)),
-                    label: catalog.fill(CARD_OPEN_APP, [&name]),
+                    label: catalog.fill(CARD_OPEN_APP, [&self.member_label_of(hive, member)]),
                     note: None,
                     separated: false,
                     confirm: None,

@@ -20,8 +20,9 @@ use crate::ui::MenuAction;
 use crate::ui::copy::{Phrase, routine_phrase};
 
 impl AppState {
-    /// A window menu's "Add to" or "Remove from" a hive, for the window the
-    /// menu showed while it is still that window.
+    /// A window menu's "Add to" (which binds a guess, `add_or_bind`) or
+    /// "Remove from" a hive, for the window the menu showed while it is
+    /// still that window.
     pub(super) fn change_membership(&mut self, choice: MenuAction) {
         let (MenuAction::AddToHive {
             hive,
@@ -46,22 +47,19 @@ impl AppState {
             return;
         };
         if matches!(choice, MenuAction::AddToHive { .. }) {
-            self.add_windows_to_hive(&hive, &[bits]);
+            self.add_or_bind(&hive, bits);
         } else {
             self.remove_window_from_hive(&hive, bits);
         }
     }
 
-    /// Take the window `bits` out of `hive`: the member bound to it goes.
+    /// Take the window `bits` out of `hive`: the member bound to it live
+    /// goes; a guess takes nothing out.
     pub(super) fn remove_window_from_hive(&mut self, hive: &HiveRecord, bits: isize) {
         let member = {
             let candidates = candidates_of(&self.windows.model);
-            self.hives
-                .bindings
-                .tentative(hive, &candidates, &expanded_path)
-                .into_iter()
-                .find(|(_, at)| at.is_some_and(|at| candidates[at].window.bits() == bits))
-                .map(|(member, _)| member)
+            let window = candidates.iter().find(|candidate| candidate.window.bits() == bits);
+            window.and_then(|window| self.hives.bindings.live_member(&hive.id, window)).map(str::to_owned)
         };
         let Some(member) = member else {
             return;
@@ -86,9 +84,10 @@ impl AppState {
         let snapshots = snapshot_windows();
         let bound: Vec<(String, isize)> = {
             let candidates = candidates_of(&self.windows.model);
+            let spots = self.hive_spots(hive, &candidates);
             self.hives
                 .bindings
-                .bind(hive, &candidates, &expanded_path)
+                .bind(hive, &candidates, &expanded_path, &spots)
                 .into_iter()
                 .filter_map(|(member, at)| at.map(|at| (member, candidates[at].window.bits())))
                 .collect()

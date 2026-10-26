@@ -123,21 +123,23 @@ impl AppState {
             return;
         };
         let name = self.catalog().text(SUGGESTED_NAME).to_owned();
-        self.make_hive(bar, vec![window], 0, (name, None));
+        self.make_hive(bar, vec![(bits, window)], 0, (name, None));
     }
 
-    /// Make a hive of `windows`, front first, led by the one at `lead`, named
-    /// `name` and its line saying `also` after it, then open the naming
-    /// popover over it.
+    /// Make a hive of `windows` (each by its handle bits, as captured), front
+    /// first, led by the one at `lead`, named `name` and its line saying
+    /// `also` after it, then open the naming popover over it. Each window is
+    /// bound to the member it was captured as.
     pub(super) fn make_hive(
         &mut self,
         bar: WindowHandle,
-        windows: Vec<CapturedWindow>,
+        windows: Vec<(isize, CapturedWindow)>,
         lead: usize,
         (name, also): (String, Option<Phrase>),
     ) {
         let screens = self.hive_screens();
         let count = windows.len();
+        let (handles, windows): (Vec<isize>, Vec<CapturedWindow>) = windows.into_iter().unzip();
         let hive = NewHive {
             name: if name.is_empty() {
                 self.catalog().text(SUGGESTED_NAME).to_owned()
@@ -160,6 +162,7 @@ impl AppState {
             return;
         }
         if let Some(created) = self.hive_named(&id) {
+            self.seed_bindings(&created, &[], &handles);
             if let Some(index) = self.bars.iter().position(|instance| instance.handle == bar) {
                 self.draw_bar_now(index);
             }
@@ -175,10 +178,10 @@ impl AppState {
             .iter()
             .filter_map(|bits| self.windows.model.entry(*bits).cloned())
             .collect();
-        let captured: Vec<CapturedWindow> = entries
+        let (handles, captured): (Vec<isize>, Vec<CapturedWindow>) = entries
             .iter()
-            .filter_map(|entry| self.captured_window(entry, &screens, &snapshots))
-            .collect();
+            .filter_map(|entry| Some((entry.bits(), self.captured_window(entry, &screens, &snapshots)?)))
+            .unzip();
         let Some(first) = entries.first().filter(|_| !captured.is_empty()) else {
             return;
         };
@@ -190,11 +193,30 @@ impl AppState {
                     count => Phrase::counted(ADDED_MANY, count),
                 }
                 .with_phrase("hive", named);
-                self.commit_hive_edit(HISTORY_ADD, &operations, line);
+                let known: Vec<String> = hive.members.iter().map(|member| member.id.clone()).collect();
+                if self.commit_hive_edit(HISTORY_ADD, &operations, line) {
+                    if let Some(grown) = self.hive_named(&hive.id) {
+                        self.seed_bindings(&grown, &known, &handles);
+                    }
+                }
             }
             Err(unreadable) => {
                 let reason = unreadable_reason(&unreadable);
                 self.note_hive_line(Phrase::new(NOT_ADDED).with_phrase("reason", reason), None);
+            }
+        }
+    }
+
+    /// Bind each of `windows` to the member of `hive` it was just captured
+    /// as: the members not among `known`, in member order. Memory only.
+    fn seed_bindings(&mut self, hive: &crate::config::HiveRecord, known: &[String], windows: &[isize]) {
+        let mut fresh: Vec<&crate::config::HiveMember> =
+            hive.members.iter().filter(|member| !known.contains(&member.id)).collect();
+        fresh.sort_by_key(|member| member.order);
+        let candidates = super::hive_state::candidates_of(&self.windows.model);
+        for (member, bits) in fresh.iter().zip(windows) {
+            if let Some(candidate) = candidates.iter().find(|candidate| candidate.window.bits() == *bits) {
+                self.hives.bindings.rebind(&hive.id, &member.id, candidate);
             }
         }
     }

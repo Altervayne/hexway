@@ -151,7 +151,7 @@ mod tests {
             candidate(2, "C:\\Windows\\notepad.exe", 1),
             candidate(3, "C:\\calc.exe", 2),
         ];
-        let bound = HiveBindings::default().bind(hive, &candidates, &|path| path.to_owned());
+        let bound = HiveBindings::default().bind(hive, &candidates, &|path| path.to_owned(), &Default::default());
         let screens = [(Some("a".to_owned()), "\\\\.\\DISPLAY1".to_owned())];
         let (members, away) = switch_members(hive, &bound, &candidates, &screens);
         let order: Vec<&str> = members
@@ -184,7 +184,7 @@ mod tests {
             candidate(1, "C:\\code.exe", 3),
             candidate(2, "C:\\notepad.exe", 1),
         ];
-        let bound = HiveBindings::default().bind(hive, &candidates, &|path| path.to_owned());
+        let bound = HiveBindings::default().bind(hive, &candidates, &|path| path.to_owned(), &Default::default());
         let (members, _) = switch_members(hive, &bound, &candidates, &[]);
         let plan = plan_switch(&[seen(1), seen(2), seen(7)], &members, HiveMode::OnlyThis);
         assert_eq!(plan.minimize.len(), 1);

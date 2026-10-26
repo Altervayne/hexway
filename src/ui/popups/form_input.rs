@@ -407,15 +407,33 @@ mod tests {
     }
 
     #[test]
-    fn space_on_a_marked_tick_changes_it_and_reaches_the_name_only_when_marked() {
+    fn space_changes_a_tick_only_the_keys_marked_with_nothing_typed_since_and_else_types() {
         let mut form = panel();
-        form.selected = Some(1);
+        form.selected = Some(0);
+        form.on_key(FlyoutKey::Down);
+        assert_eq!(form.selected, Some(1), "the keys marked the tick");
         assert!(form.on_key(FlyoutKey::Character(' ')).redraw);
         assert_eq!(form.ticked(), [2, 3]);
         assert_eq!(form.form_name().as_deref(), Some("Hive"));
-        form.selected = Some(0);
+        assert!(form.type_character('D'));
         form.on_key(FlyoutKey::Character(' '));
-        assert!(matches!(&form.rows[0], FlyoutRow::Name(field) if field.text() == " "));
+        assert_eq!(form.ticked(), [2, 3], "typed since: Space types");
+        assert!(matches!(&form.rows[0], FlyoutRow::Name(field) if field.text() == "D "));
+        form.on_key(FlyoutKey::Down);
+        form.on_field_key(StartKey::Backspace, StartModifiers::default());
+        form.on_key(FlyoutKey::Character(' '));
+        assert_eq!(form.ticked(), [2, 3], "erased since: Space types");
+        form.on_key(FlyoutKey::Up);
+        form.paste("x");
+        form.on_key(FlyoutKey::Character(' '));
+        assert_eq!(form.ticked(), [2, 3], "pasted since: Space types");
+        assert!(matches!(&form.rows[0], FlyoutRow::Name(field) if field.text() == "D x "));
+        let mut pointed = panel();
+        pointed.selected = Some(1);
+        pointed.mark_by_keys = false;
+        pointed.on_key(FlyoutKey::Character(' '));
+        assert_eq!(pointed.ticked(), [1, 2, 3], "a pointer mark never takes Space");
+        assert!(matches!(&pointed.rows[0], FlyoutRow::Name(field) if field.text() == " "));
     }
 
     #[test]

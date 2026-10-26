@@ -211,7 +211,7 @@ mod tests {
     }
 
     #[test]
-    fn a_capture_finds_its_window_by_exact_title_only_beside_its_own_kind() {
+    fn a_capture_finds_any_window_of_its_app_and_an_explorer_window_by_its_folder() {
         let window = |title: &str, folder: Option<&str>| CapturedWindow {
             app_user_model_id: None,
             process_name: "Code.exe".to_owned(),
@@ -229,24 +229,20 @@ mod tests {
                 maximized: false,
             },
         };
-        let alone = member_lines(&window("hub.rs - hexway", None), 1, true);
-        assert!(alone.contains(&"title_rule = any".to_owned()));
-        assert!(alone.contains(&"app = app:Microsoft.VisualStudioCode".to_owned()));
-        let several = member_lines(&window("hub.rs - hexway", None), 1, false);
-        assert!(several.contains(&"title = hub.rs - hexway".to_owned()));
-        let long = member_lines(&window(&"x".repeat(300), None), 1, false);
-        assert!(long.contains(&"title_rule = starts_with".to_owned()));
-        let folder = member_lines(&window("hexway", Some("F:\\Dev\\hexway")), 1, false);
+        let one = member_lines(&window("hub.rs - hexway", None), 1);
+        assert!(one.contains(&"title_rule = any".to_owned()));
+        assert!(one.contains(&"app = app:Microsoft.VisualStudioCode".to_owned()));
+        assert!(!one.iter().any(|line| line.starts_with("title =")), "a title goes stale: never written");
+        let second = member_lines(&window("notes.md - hexway", None), 2);
+        assert!(second.contains(&"title_rule = any".to_owned()), "a second member of the app is its equal");
+        let folder = member_lines(&window("hexway", Some("F:\\Dev\\hexway")), 1);
         assert!(folder.contains(&"match_explorer_folder = F:\\Dev\\hexway".to_owned()));
         assert!(folder.contains(&"title_rule = any".to_owned()));
-        let text = format!("[hive.h]\n[hive_member.h.m]\n{}\n", several.join("\n"));
+        let text = format!("[hive.h]\n[hive_member.h.m]\n{}\n", second.join("\n"));
         let (store, diagnostics) = read(&text);
         assert!(diagnostics.is_empty(), "{diagnostics:?}");
         let matcher = store.hives()[0].members[0].matcher.clone().expect("usable");
-        assert_eq!(
-            matcher.title,
-            Some(TitleRule::Exactly("hub.rs - hexway".to_owned()))
-        );
+        assert_eq!(matcher.title, Some(TitleRule::Any));
     }
 
     #[test]

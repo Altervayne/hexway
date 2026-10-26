@@ -65,6 +65,7 @@ impl SettingsView {
         view.pin_page = request.pin_page;
         view.to_side = request.to_side;
         view.for_terminal = request.for_terminal;
+        let rename = request.rename_member;
         match request.open {
             RecordOpen::Record(section) => {
                 view.selected = Some(section);
@@ -77,7 +78,15 @@ impl SettingsView {
                     self.focus = Some(Target::StepRow(request.step.unwrap_or(0)));
                 }
             }
-            RecordOpen::Hive(id) => view.hive = Some(id),
+            RecordOpen::Hive(id) => {
+                view.hive = Some(id);
+                // Reached from a window's "Name in": its member's name field opens.
+                let hive = super::editor::hive_editor::open_hive(&self.model);
+                let at = rename.and_then(|member| hive?.members.iter().position(|known| known.id == member));
+                if let Some(index) = at {
+                    let _ = self.begin_member_rename(index);
+                }
+            }
             RecordOpen::NewRoutine => {
                 let _ = self.begin_field(Some(RowId::Editor(EditorRow::Name)));
             }
@@ -202,6 +211,7 @@ impl SettingsView {
                 let view = &mut self.model.editor.view;
                 view.gone = gone;
                 view.hive = Some(id);
+                self.follow_member_rename();
             }
             RecordOpen::NewRoutine | RecordOpen::NewCommand => {
                 let made = self.model.editor.view.made.clone();

@@ -5,14 +5,17 @@
 //! taken, and a window the run already took is never taken twice. `if_open`
 //! is answered from the windows open now. At the end, the run's window comes
 //! forward only if no window the run did not take came forward while it ran,
-//! so it never covers one the person opened or turned to.
+//! so it never covers one the person opened or turned to. During a hive's
+//! rebuild, each window a step takes is bound to that step's member.
 
 // -- Std Imports --
 use std::time::Instant;
 
 // -- Crate Imports --
 use super::super::AppState;
+use super::super::hive_state::candidates_of;
 use super::placement::{PendingPlacement, Settling};
+use crate::app::hives::rebuild_steps::member_of_claim;
 use crate::app::routine::{Effect, FoundWindow, Ticket};
 use crate::app::windows::finish_rules::taken_over;
 use crate::app::windows::identity::program_path;
@@ -99,6 +102,7 @@ impl AppState {
                     self.open_window_of(&matcher, |matcher, facts| matcher.matches(facts, None));
                 if let Some(found) = open {
                     self.runs.windows.claimed.push(found.window);
+                    self.bind_rebuild_claim(found.window);
                 }
                 self.runs
                     .runner
@@ -187,22 +191,14 @@ impl AppState {
             return;
         }
         let claimed = &self.runs.windows.claimed;
-        let fresh = |entry: &&WindowEntry| {
-            entry.is_listed() && !entry.held && !claimed.contains(&entry.window())
+        let may_take = |entry: &&WindowEntry| {
+            let adoptable = adopts(entry.serial, wait.since_serial, entry.window().process_id(), wait.launched);
+            waiting_may_take(entry.is_listed(), entry.held, claimed.contains(&entry.window()), adoptable)
         };
         let entries = self.windows.model.entries();
-        let adoptable = |entry: &&WindowEntry| {
-            adopts(
-                entry.serial,
-                wait.since_serial,
-                entry.window().process_id(),
-                wait.launched,
-            )
-        };
         let Some(entry) = entries
             .iter()
-            .filter(fresh)
-            .filter(adoptable)
+            .filter(may_take)
             .find(|entry| wait.matcher.matches(&facts_of(entry), wait.launched))
         else {
             return;
@@ -213,11 +209,59 @@ impl AppState {
         };
         let ticket = wait.ticket;
         self.runs.windows.claimed.push(found.window);
+        self.bind_rebuild_claim(found.window);
         self.runs.windows.wait = None;
         let effects = self
             .runs
             .runner
             .on_window_found(ticket, found, Instant::now());
         self.after_runner_input(effects);
+    }
+
+    /// A window the run claimed: during a rebuild, it is the member of the
+    /// step that claimed it, whatever its place.
+    fn bind_rebuild_claim(&mut self, window: ForeignWindow) {
+        let Some(waiting) = self.hives.rebuild.as_ref().filter(|waiting| !waiting.asking) else {
+            return;
+        };
+        let Some(member) = member_of_claim(&waiting.members, self.runs.runner.current_index()).map(str::to_owned) else {
+            return;
+        };
+        let hive = waiting.hive.clone();
+        let candidates = candidates_of(&self.windows.model);
+        if let Some(candidate) = candidates.iter().find(|candidate| candidate.window == window) {
+            self.hives.bindings.rebind(&hive, &member, candidate);
+        }
+    }
+}
+
+/// Whether the waiting step may take a window: listed, not held by a drag,
+/// not claimed by the run already, and adoptable (new since the step began,
+/// or of the process its launch started).
+fn waiting_may_take(listed: bool, held: bool, claimed: bool, adoptable: bool) -> bool {
+    listed && !held && !claimed && adoptable
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::waiting_may_take;
+
+    #[test]
+    fn the_waiting_step_takes_only_a_listed_unheld_unclaimed_adoptable_window() {
+        for listed in [false, true] {
+            for held in [false, true] {
+                for claimed in [false, true] {
+                    for adoptable in [false, true] {
+                        let wanted = listed && !held && !claimed && adoptable;
+                        assert_eq!(waiting_may_take(listed, held, claimed, adoptable), wanted);
+                    }
+                }
+            }
+        }
+        assert!(!waiting_may_take(true, false, true, true), "a member the hive holds, pre-claimed, is never taken");
     }
 }

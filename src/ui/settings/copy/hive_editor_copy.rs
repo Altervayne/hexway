@@ -4,7 +4,7 @@
 
 // -- Crate Imports --
 use super::row_copy::{RowCopy, copy};
-use crate::locale::{PluralKey, TextKey};
+use crate::locale::{PluralKey, TemplateKey, TextKey};
 
 const GROUP_YOUR_HIVES: TextKey = TextKey::new("settings.group.your_hives");
 const GROUP_OPEN_HIVE: TextKey = TextKey::new("settings.group.open_hive");
@@ -53,7 +53,8 @@ pub const HIVE_OWN_MODE_CHOICES: &[TextKey] = &[
     TextKey::new("settings.choice.hive_own_mode.on_top"),
 ];
 
-/// A member: its label is its window's title or its app's name.
+/// A member: its label is the name it was given, else its window's title or
+/// its numbered app's name.
 pub const HIVE_MEMBER: RowCopy = RowCopy {
     group: GROUP_MEMBERS,
     label: None,
@@ -65,8 +66,13 @@ pub const HIVE_MEMBER: RowCopy = RowCopy {
 pub const MEMBER_LEAD: TextKey = TextKey::new("settings.row.hive_member.lead");
 pub const MEMBER_OPEN: TextKey = TextKey::new("settings.row.hive_member.open");
 pub const MEMBER_CLOSED: TextKey = TextKey::new("settings.row.hive_member.closed");
+/// A closed member its hive's rebuild routine has no step for.
+pub const MEMBER_NO_STEP: TextKey = TextKey::new("settings.row.hive_member.no_step");
+/// The help while a member's name is typed. {label}: its label with no name.
+pub const MEMBER_NAME_HELP: TemplateKey<1> = TemplateKey::new("settings.row.hive_member.name_help", ["label"]);
 pub const MAKE_LEAD_BUTTON: TextKey = TextKey::new("settings.button.make_lead");
 pub const REMOVE_MEMBER_BUTTON: TextKey = TextKey::new("settings.button.remove_member");
+pub const RENAME_MEMBER_BUTTON: TextKey = TextKey::new("settings.button.rename_member");
 
 pub const HIVE_ARRANGEMENT: RowCopy = copy(
     GROUP_ARRANGEMENT,

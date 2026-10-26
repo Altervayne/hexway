@@ -7,7 +7,7 @@
 
 // -- Crate Imports --
 use super::super::AppState;
-use super::super::hive_state::{candidates_of, expanded_path, hive_key};
+use super::super::hive_state::{candidates_of, hive_key};
 use super::super::hive_view::hive_mark;
 use super::super::hive_words::{HISTORY_EDIT, HISTORY_REMOVE, REMOVED, SAVED, SUGGESTED_NAME, hive_phrase};
 use super::super::settings_lifecycle::SettingsOpening;
@@ -35,7 +35,7 @@ impl AppState {
             .iter()
             .zip(hive_monograms(&names))
             .map(|(hive, monogram)| {
-                let bound = self.hives.bindings.tentative(hive, &candidates, &expanded_path);
+                let bound = self.hive_bound(hive, &candidates);
                 let lead = hive.lead_member().map(|member| member.id.clone());
                 let mut members: Vec<MemberLine> = hive
                     .members
@@ -43,17 +43,16 @@ impl AppState {
                     .zip(&bound)
                     .map(|(member, (_, at))| {
                         let candidate = at.map(|at| &candidates[at]);
-                        let app = member.app.as_deref().and_then(|name| self.windows.lookup.app_named(name));
-                        let title = match candidate {
-                            Some(candidate) => candidate.facts.title.to_owned(),
-                            None => app.map_or_else(|| member.id.clone(), |app| app.display_name.clone()),
-                        };
+                        let title = self.member_title(hive, member, candidate);
                         MemberLine {
                             id: member.id.clone(),
                             title,
+                            name: member.name.clone(),
+                            label: self.unnamed_label_of(hive, member),
                             open: candidate.is_some(),
                             lead: lead.as_deref() == Some(member.id.as_str()),
                             window: candidate.map(|candidate| candidate.window.bits()),
+                            no_step: candidate.is_none() && self.no_rebuild_step(hive, member),
                         }
                     })
                     .collect();
@@ -124,6 +123,7 @@ impl AppState {
             | HiveAction::Mode { id, .. }
             | HiveAction::Lead { id, .. }
             | HiveAction::Remove { id, .. }
+            | HiveAction::RenameMember { id, .. }
             | HiveAction::AddWindow { id, .. }
             | HiveAction::Rebuild { id, .. } => id.clone(),
             HiveAction::SaveArrangement(id)
@@ -164,6 +164,10 @@ impl AppState {
                     .with("window", title)
                     .with_phrase("hive", hive_phrase(hive.name.as_deref()));
                 self.hive_step(HISTORY_REMOVE, &remove_from_hive(&hive, &member), line)
+            }
+            HiveAction::RenameMember { member, name, .. } => {
+                self.rename_member(&hive, &member, &name);
+                None
             }
             HiveAction::AddWindow { window, process, .. } => {
                 self.change_membership(MenuAction::AddToHive { hive: hive_key(&hive.id), window, process });
@@ -241,7 +245,7 @@ mod tests {
             title: id.to_owned(),
             open: true,
             lead,
-            window: None,
+            ..MemberLine::default()
         };
         let zone = |member: usize| HiveZone {
             member,

@@ -51,9 +51,9 @@ impl AppState {
             !self.windows.refused.contains(&entry.window()) && !entry.reading.flags.hung
         });
         let screens = self.hive_screens();
-        let mut windows: Vec<CapturedWindow> = arrangeable
+        let mut windows: Vec<(isize, CapturedWindow)> = arrangeable
             .iter()
-            .filter_map(|entry| self.captured_window(entry, &screens, &snapshots))
+            .filter_map(|entry| Some((entry.bits(), self.captured_window(entry, &screens, &snapshots)?)))
             .collect();
         if windows.is_empty() {
             return;

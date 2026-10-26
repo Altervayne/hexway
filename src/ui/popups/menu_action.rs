@@ -46,6 +46,13 @@ pub enum MenuAction {
         window: isize,
         process: u32,
     },
+    /// Open the editor of that hive with the name field of the member the
+    /// window stands for open.
+    NameInHive {
+        hive: u64,
+        window: isize,
+        process: u32,
+    },
     /// A hive card's: open the installed app of the closed member whose key
     /// within the hive is this, or pick the window a guessed one is.
     OpenMember(u64),

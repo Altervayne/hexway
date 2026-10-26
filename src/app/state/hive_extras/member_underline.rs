@@ -4,7 +4,6 @@
 
 // -- Crate Imports --
 use super::super::AppState;
-use super::super::hive_state::expanded_path;
 use crate::config::HiveRecord;
 use crate::platform::WindowHandle;
 
@@ -13,9 +12,7 @@ impl AppState {
     pub(in crate::app::state) fn underline_hive_members(&mut self, bar: WindowHandle, hive: &HiveRecord) {
         let windows: Vec<isize> = {
             let candidates = self.hive_candidates();
-            self.hives
-                .bindings
-                .tentative(hive, &candidates, &expanded_path)
+            self.hive_bound(hive, &candidates)
                 .into_iter()
                 .filter_map(|(_, at)| at.map(|at| candidates[at].window.bits()))
                 .collect()

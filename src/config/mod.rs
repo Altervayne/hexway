@@ -57,18 +57,16 @@ mod windows;
 pub use account::{ALIAS_CAP, AccountPicture, EffectiveAccount, Shown, normalize_alias};
 pub use config_file::ConfigFile;
 #[cfg(test)]
-pub use self::{
-    config_file::ScreenSection, look::LookLayer, resolve::resolve, settings::store_from_text,
-    start::IdSource,
-};
+pub use self::{config_file::ScreenSection, look::LookLayer, resolve::resolve, settings::store_from_text, start::IdSource};
 pub(crate) use decode::split_text_lines;
 pub(crate) use line_kind::{LineKind, classify_line};
 pub use diagnostic::AccentRefusal;
 pub use self::{docking::DockEdge, environment::expand_environment_variables};
 pub use hives::{
     ArrangementUnreadable, CaptureContext, CapturedPlace, CapturedWindow, HiveMember, HiveMode, HiveRecord, NewHive,
-    PixelBox, SeenScreen, add_all_to_hive, capture_rect, choose_arrangement, create_hive, delete_hive,
-    remove_from_hive, save_arrangement, set_hive_lead, set_hive_look, set_hive_mode, set_hive_rebuild, utc_stamp,
+    LONGEST_HIVE_NAME, PixelBox, SeenScreen, add_all_to_hive, capture_rect, choose_arrangement, create_hive, delete_hive,
+    remove_from_hive, save_arrangement, set_hive_lead, set_hive_look, set_hive_mode, set_hive_rebuild, set_member_name,
+    utc_stamp,
 };
 pub use held_images::{
     ImageRestore, ImageSweep, KeepingRename, default_held_images_folder, remove_unused_images, restore_images,

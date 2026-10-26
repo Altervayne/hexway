@@ -9,11 +9,10 @@
 use std::time::Instant;
 
 // -- Crate Imports --
+use crate::config::LONGEST_HIVE_NAME;
 use crate::render::{LogicalPoint, LogicalRect};
 use crate::ui::controls::{FieldLayout, TextApplied, TextCommand, TextEdit, TextPointer, slid};
 
-/// The longest name the field takes, in characters.
-pub(super) const LONGEST_NAME: usize = 40;
 /// The field's inset in its row, its half height, and its text's inset in it.
 const FIELD_INSET: f32 = 4.0;
 const HALF_HEIGHT: f32 = 16.0;
@@ -84,7 +83,7 @@ impl NameField {
 
     /// Type or paste `text` over the selection, as much as fits.
     pub(super) fn type_text(&mut self, text: &str) -> bool {
-        self.edit.insert_within(text, LONGEST_NAME)
+        self.edit.insert_within(text, LONGEST_HIVE_NAME)
     }
 
     pub(super) fn apply(&mut self, command: TextCommand) -> TextApplied {

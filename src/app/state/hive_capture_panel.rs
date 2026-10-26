@@ -167,7 +167,7 @@ impl AppState {
             .iter()
             .position(|(window, _)| Some(*window) == lead_window)
             .unwrap_or(0);
-        let windows = captured.into_iter().map(|(_, window)| window).collect();
+        let windows = captured.into_iter().map(|(window, captured)| (window.bits(), captured)).collect();
         self.make_hive(bar, windows, lead, (name, None));
     }
 }

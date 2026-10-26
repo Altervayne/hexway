@@ -118,6 +118,7 @@ impl SettingsView {
     ) -> SettingsOutcome {
         match key {
             StartKey::Find => self.begin_field(None),
+            StartKey::Rename => self.rename_focused_member(),
             StartKey::Undo => SettingsOutcome::action(SettingsAction::Undo),
             StartKey::Redo => SettingsOutcome::action(SettingsAction::Redo),
             StartKey::Tab => self.move_focus(!modifiers.shift),

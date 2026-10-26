@@ -14,7 +14,8 @@ use super::super::super::rows::RowId;
 use super::super::super::target::Target;
 use super::super::model::HiveListing;
 use super::super::record_open::{RecordOpen, RecordRequest};
-use super::{HiveAction, MODES, draw, open_hive, reopen_choices, row_reason};
+use super::draw::reopen_choices;
+use super::{HiveAction, MODES, draw, open_hive, row_reason};
 use crate::ui::start::Arming;
 
 impl SettingsView {
@@ -45,6 +46,7 @@ impl SettingsView {
                 let member = hive.members.get(index)?.id.clone();
                 match action {
                     0 => act(HiveAction::Lead { id, member }),
+                    RENAME => self.begin_member_rename(index),
                     _ => act(HiveAction::Remove { id, member }),
                 }
             }
@@ -97,25 +99,84 @@ impl SettingsView {
         SettingsOutcome::redraw(true)
     }
 
-    /// What the hive's name field holds when it takes the focus.
+    /// What the hive's name field, or a member's, holds when it takes the
+    /// focus: a member's the name it was given.
     pub(in crate::ui) fn hive_field_text(&self, row: RowId) -> Option<String> {
-        (row == RowId::HiveName).then(|| open_hive(&self.model).map(|hive| hive.name.clone()))?
+        let hive = open_hive(&self.model);
+        match row {
+            RowId::HiveName => hive.map(|hive| hive.name.clone()),
+            RowId::HiveMember(index) => Some(hive?.members.get(index)?.name.clone().unwrap_or_default()),
+            _ => None,
+        }
     }
 
-    /// The change the hive's name field makes with `text`.
+    /// Open the name field of the member at `index`, its words all chosen.
+    pub(in crate::ui) fn begin_member_rename(&mut self, index: usize) -> SettingsOutcome {
+        let Some(member) = open_hive(&self.model).and_then(|hive| hive.members.get(index)) else {
+            return SettingsOutcome::unchanged();
+        };
+        self.model.editor.view.renaming = Some(member.id.clone());
+        self.begin_field(Some(RowId::HiveMember(index)))
+    }
+
+    /// Follow a fresh model: the open member name field moves with its
+    /// member when the members reorder, and closes when it is gone.
+    pub(in crate::ui) fn follow_member_rename(&mut self) {
+        let Some(id) = self.model.editor.view.renaming.clone() else {
+            return;
+        };
+        let place = open_hive(&self.model).and_then(|hive| hive.members.iter().position(|member| member.id == id));
+        let Some(field) = self.field.as_mut().filter(|field| matches!(field.row, Some(RowId::HiveMember(_)))) else {
+            self.model.editor.view.renaming = None;
+            return;
+        };
+        match place {
+            Some(index) => field.row = Some(RowId::HiveMember(index)),
+            None => {
+                self.field = None;
+                self.model.editor.view.renaming = None;
+            }
+        }
+    }
+
+    /// F2 on a member's row: its name field opens.
+    pub(in crate::ui) fn rename_focused_member(&mut self) -> SettingsOutcome {
+        match self.focus {
+            Some(Target::Line(RowId::HiveMember(index), _)) => self.begin_member_rename(index),
+            _ => SettingsOutcome::unchanged(),
+        }
+    }
+
+    /// The change the hive's name field, or a member's, makes with `text`:
+    /// a hive's empty name changes nothing; a member's takes its name away.
     pub(in crate::ui) fn apply_hive_field(&mut self, row: RowId, text: &str) -> Option<Option<SettingsOutcome>> {
-        if row != RowId::HiveName {
+        if !matches!(row, RowId::HiveName | RowId::HiveMember(_)) {
             return None;
         }
+        let renamed = match row {
+            RowId::HiveMember(_) => self.model.editor.view.renaming.take(),
+            _ => None,
+        };
         let hive = open_hive(&self.model)?;
         let name = text.trim();
-        if name.is_empty() || name == hive.name {
-            return Some(None);
-        }
-        let action = HiveAction::Rename {
-            id: hive.id.clone(),
-            name: name.to_owned(),
+        let action = match row {
+            RowId::HiveMember(_) => {
+                // Written to the member the field was opened for, wherever it now
+                // stands; gone, the field closes and nothing is written.
+                let Some(member) = hive.members.iter().find(|member| Some(&member.id) == renamed.as_ref()) else {
+                    return Some(None);
+                };
+                if member.name.as_deref().unwrap_or("") == name {
+                    return Some(None);
+                }
+                HiveAction::RenameMember { id: hive.id.clone(), member: member.id.clone(), name: name.to_owned() }
+            }
+            _ if name.is_empty() || name == hive.name => return Some(None),
+            _ => HiveAction::Rename { id: hive.id.clone(), name: name.to_owned() },
         };
         Some(Some(SettingsOutcome::action(SettingsAction::Hive(action))))
     }
 }
+
+/// A member row's Rename, by its place among the row's buttons.
+pub(in crate::ui) const RENAME: usize = 2;
