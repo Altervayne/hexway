@@ -29,6 +29,12 @@ fn held_modifiers() -> KeyModifiers {
     }
 }
 
+/// Whether Shift is held as of the message being processed: for a typed
+/// character, the Shift of that keystroke.
+pub fn shift_held() -> bool {
+    held_modifiers().shift
+}
+
 /// Decode a `WM_KEYDOWN`'s virtual key, reading the modifiers as they were when
 /// this message was posted. Bit 30 of its `lparam` marks an auto-repeat: the
 /// key was already down.

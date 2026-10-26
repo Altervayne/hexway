@@ -27,6 +27,8 @@ mod shape;
 mod shape_cache;
 mod surface;
 mod text;
+#[cfg(test)]
+mod text_coverage;
 mod text_format;
 mod text_style;
 mod viewport;

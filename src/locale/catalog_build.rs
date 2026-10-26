@@ -192,8 +192,18 @@ fn assemble_value(lines: &[&RawEntry], rule: PluralRule) -> Result<Value, String
     Ok(Value::Counted { forms, exact, rule })
 }
 
+/// The sections that copy Windows' own words, which a catalog holds only once
+/// they are copied from that language's Windows.
+const COPIED_FROM_WINDOWS: [&str; 1] = ["winx."];
+
+/// Whether `key` is one of Windows' own words, which a catalog may lack.
+pub(super) fn copied_from_windows(key: &str) -> bool {
+    COPIED_FROM_WINDOWS.iter().any(|section| key.starts_with(section))
+}
+
 /// Every English key, each the catalog's own when it reads and has English's
-/// shape, else English's whole entry.
+/// shape, else English's whole entry; a missing key of Windows' own words
+/// takes English's quietly.
 fn merge(own: Vec<Entry>, fallback: &Catalog, problems: &mut Vec<String>) -> Vec<Entry> {
     for entry in &own {
         if fallback.entry(&entry.key).is_none() {
@@ -214,6 +224,9 @@ fn merge(own: Vec<Entry>, fallback: &Catalog, problems: &mut Vec<String>) -> Vec
                     ));
                     reference.value.clone()
                 }
+                // Windows' own words wait to be copied from that language's
+                // Windows, never translated: English shows until then.
+                None if copied_from_windows(&reference.key) => reference.value.clone(),
                 None => {
                     problems.push(format!("{}: missing", reference.key));
                     reference.value.clone()

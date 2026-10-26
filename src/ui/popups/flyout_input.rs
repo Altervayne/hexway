@@ -11,7 +11,7 @@ use std::time::Instant;
 // -- Crate Imports --
 use super::flyout::{CONFIRM_PRESS, WindowFlyout};
 use super::flyout_events::{FlyoutChoice, FlyoutKey, FlyoutOutcome, FlyoutPointer};
-use super::rows::{FlyoutRow, MOST_ROWS_SHOWN, scrolling_rows};
+use super::rows::{FlyoutRow, scrolling_rows};
 use crate::render::LogicalPoint;
 
 /// What a pointer hit on an open confirm is.
@@ -22,8 +22,8 @@ enum ConfirmHit {
 }
 
 impl WindowFlyout {
-    /// Fold one key into the surface.
-    pub fn on_key(&mut self, key: FlyoutKey) -> FlyoutOutcome {
+    /// Fold one key into the surface itself, its submenu aside.
+    pub(super) fn own_key(&mut self, key: FlyoutKey) -> FlyoutOutcome {
         let now = Instant::now();
         let redraw = FlyoutOutcome {
             redraw: true,
@@ -53,6 +53,12 @@ impl WindowFlyout {
                 }
                 _ => FlyoutOutcome::default(),
             };
+        }
+        // A menu's access keys answer before any typing into a field.
+        if let FlyoutKey::Character(character) = key {
+            if let Some(outcome) = self.answer_access(character, now) {
+                return outcome;
+            }
         }
         let typed = match key {
             // Space on a tick, colour or mode the keys marked, with nothing
@@ -122,8 +128,8 @@ impl WindowFlyout {
         }
     }
 
-    /// Fold one pointer event into the surface.
-    pub fn on_pointer(&mut self, event: FlyoutPointer) -> FlyoutOutcome {
+    /// Fold one pointer event into the surface itself, its submenu aside.
+    pub(super) fn own_pointer(&mut self, event: FlyoutPointer) -> FlyoutOutcome {
         let now = Instant::now();
         let previous = (self.selected, self.close_hovered, self.scroll, self.toolbar);
         if let Some(changed) = self.name_pointer(event, now) {
@@ -143,7 +149,8 @@ impl WindowFlyout {
                 self.toolbar.hovered = None;
             }
             FlyoutPointer::Wheel(notches) => {
-                let most = scrolling_rows(&self.rows).saturating_sub(MOST_ROWS_SHOWN);
+                let look = self.row_look();
+                let most = scrolling_rows(&self.rows, look).saturating_sub(look.most_shown);
                 self.scroll = if notches > 0 {
                     self.scroll.saturating_sub(notches.unsigned_abs() as usize)
                 } else {
@@ -275,14 +282,15 @@ impl WindowFlyout {
         let Some(selected) = self.selected else {
             return;
         };
+        let look = self.row_look();
         let position = self.rows[..selected]
             .iter()
-            .filter(|row| row.scrolls())
+            .filter(|row| look.scrolls(row))
             .count();
         if position < self.scroll {
             self.scroll = position;
-        } else if position >= self.scroll + MOST_ROWS_SHOWN {
-            self.scroll = position + 1 - MOST_ROWS_SHOWN;
+        } else if position >= self.scroll + look.most_shown {
+            self.scroll = position + 1 - look.most_shown;
         }
     }
 }
@@ -310,6 +318,7 @@ mod tests {
             note: None,
             separated: false,
             confirm: Some(Phrase::verbatim("Close all 3 Code windows?")),
+            access: None,
         }];
         let mut menu = WindowFlyout::new(
             FlyoutKind::Menu,
@@ -385,6 +394,7 @@ mod tests {
             note: Some("Runs as administrator".to_owned()),
             separated: false,
             confirm: None,
+            access: None,
         }];
         let mut menu = WindowFlyout::new(
             FlyoutKind::Menu,

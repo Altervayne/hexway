@@ -1,8 +1,10 @@
 //! What a window list surface's action rows do: a window's, an app's or a
-//! hive's menu, the bar's own menu, the run chip's, and the capture panel's
-//! and the naming popover's buttons.
+//! hive's menu, the bar's own menu, the run chip's, the Quick Link menu's,
+//! and the capture panel's and the naming popover's buttons.
 
 // -- Crate Imports --
+use super::quick_link::QuickLinkItem;
+use crate::locale::TextKey;
 use crate::ui::RunChipAction;
 
 /// What a menu row does.
@@ -110,4 +112,31 @@ pub enum MenuAction {
     /// open the routine's editor, on the paused step while the run waits.
     AnswerRun(RunChipAction),
     EditRunRoutine,
+    /// The Quick Link menu's: one of its items.
+    QuickLink(QuickLinkItem),
+}
+
+impl MenuAction {
+    /// The question the row asks with Shift held, naming Windows' other
+    /// way; none for a row Shift does not change.
+    pub(super) fn shifted_question(self) -> Option<TextKey> {
+        match self {
+            MenuAction::QuickLink(item) => item.shifted_question(),
+            _ => None,
+        }
+    }
+
+    /// What the accept button of the row's confirm says, when not "Close
+    /// all".
+    pub(super) fn accept_word(self) -> Option<TextKey> {
+        match self {
+            MenuAction::QuickLink(item) => item.verb(),
+            _ => None,
+        }
+    }
+
+    /// Whether the row opens a submenu beside the menu.
+    pub fn opens_submenu(self) -> bool {
+        self == MenuAction::QuickLink(QuickLinkItem::ShutDownOrSignOut)
+    }
 }

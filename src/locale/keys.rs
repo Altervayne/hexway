@@ -19,6 +19,22 @@ impl TextKey {
     }
 }
 
+/// A menu label with an access key, written with `&` before its letter: only
+/// the keys of a `[winx]` section, which copy Windows' own menu, and read
+/// only through `Catalog::access_label`, so a raw `&` never draws.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct AccessKey(&'static str);
+
+impl AccessKey {
+    pub const fn new(key: &'static str) -> AccessKey {
+        AccessKey(key)
+    }
+
+    pub const fn key(self) -> &'static str {
+        self.0
+    }
+}
+
 /// A sentence with `N` named placeholders.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct TemplateKey<const N: usize> {

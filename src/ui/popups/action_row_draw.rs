@@ -1,6 +1,8 @@
-//! A flyout's action row: its label, or the question of the confirm open on
-//! it (on more than one line when it needs them), what it cannot do and why
-//! under it, and the confirm's two measured buttons.
+//! A flyout's action row: its label, its access key's underline (when
+//! Windows underlines access keys) and, on a row that opens a submenu, a
+//! chevron; or the question of the
+//! confirm open on it (on more than one line when it needs them), what it
+//! cannot do and why under it, and the confirm's two measured buttons.
 
 // -- Std Imports --
 use std::time::Instant;
@@ -11,6 +13,12 @@ use crate::render::theme::Palette;
 use crate::render::{
     Error as RenderError, Fill, LogicalRect, RenderContext, TextAlignment, TextStyle,
 };
+use crate::ui::controls::draw_access_underline;
+use crate::ui::copy::Access;
+use crate::ui::glyphs::glyph_edit::CHEVRON_RIGHT;
+
+/// The chevron at the end of a row that opens a list of its own.
+const CHEVRON: f32 = 16.0;
 
 impl WindowFlyout {
     /// Draw the action row at `index`: `head` is its first line, `bounds`
@@ -21,14 +29,14 @@ impl WindowFlyout {
         palette: &Palette,
         index: usize,
         (head, bounds): (LogicalRect, LogicalRect),
-        label: &str,
+        (label, access, opens): (&str, Option<Access>, bool),
         noted: bool,
     ) -> Result<(), RenderError> {
         let confirm = self.confirm.as_ref().filter(|confirm| confirm.row == index);
         let enabled = !noted;
         let label_box = LogicalRect {
             left: head.left + 12.0,
-            right: head.right - 8.0,
+            right: head.right - if opens { 8.0 + CHEVRON } else { 8.0 },
             ..head
         };
         let ink = if enabled {
@@ -62,13 +70,22 @@ impl WindowFlyout {
                 ink,
                 TextAlignment::Leading,
             )?,
-            None => context.draw_text(
-                label,
-                TextStyle::Body,
-                label_box,
-                ink,
-                TextAlignment::Leading,
-            )?,
+            None => {
+                context.draw_text(label, TextStyle::Body, label_box, ink, TextAlignment::Leading)?;
+                if let Some(at) = self.underline_at(access) {
+                    draw_access_underline(context, (label, at), (label_box, TextStyle::Body), ink)?;
+                }
+                if opens {
+                    let middle = (head.top + head.bottom) / 2.0;
+                    let chevron = LogicalRect {
+                        left: head.right - 8.0 - CHEVRON,
+                        top: middle - CHEVRON / 2.0,
+                        right: head.right - 8.0,
+                        bottom: middle + CHEVRON / 2.0,
+                    };
+                    context.stroke_glyph(&CHEVRON_RIGHT, chevron, ink, self.finish())?;
+                }
+            }
         }
         if noted {
             for (line_index, line) in self.note_lines(index).iter().enumerate() {

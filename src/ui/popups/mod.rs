@@ -5,6 +5,7 @@
 //! that opens them, and close on Esc, on a click away, or on any bar.
 
 // Submodules.
+mod access_keys;
 mod action_row_draw;
 #[cfg(test)]
 mod badge_budget_tests;
@@ -21,7 +22,9 @@ mod flyout_draw;
 mod flyout_events;
 mod flyout_fit;
 mod flyout_input;
+mod flyout_kind;
 mod flyout_levels;
+mod flyout_submenu;
 mod flyout_painter;
 mod flyout_row_draw;
 mod form_draw;
@@ -34,6 +37,9 @@ mod name_input;
 mod placement_outlines;
 mod preview_mode;
 mod preview_sources;
+mod quick_link;
+#[cfg(test)]
+mod quick_link_tests;
 mod rows;
 mod thumbnail_holes;
 mod volume_chip;
@@ -46,7 +52,11 @@ pub use cards::{CardLayout, PreviewSource};
 pub use placement_outlines::OutlinePainter;
 pub use flyout::{FlyoutKind, WindowFlyout};
 pub use flyout_events::{FlyoutChoice, FlyoutKey, FlyoutOutcome, FlyoutPointer};
+pub use flyout_submenu::{HoverAt, HoverStep, hover_step};
 pub use form_input::FIRST_COLOURS;
 pub use menu_action::MenuAction;
+#[cfg(test)]
+pub use quick_link::LINK_ROWS;
+pub use quick_link::{QuickLinkFacts, QuickLinkItem, QuickLinkScope, quick_link_rows};
 pub use rows::FlyoutRow;
 pub use volume_chip::{VOLUME_CHIP_SIZE, VolumeChipContent, VolumeChipPainter, VolumeChipView};

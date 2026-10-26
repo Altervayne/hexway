@@ -5,6 +5,7 @@
 //! stderr, are not copy and stay where they are.
 
 // Submodules.
+mod access_label;
 mod action_names;
 mod badge_words;
 mod connection_words;
@@ -28,6 +29,7 @@ mod start_words;
 mod tray_words;
 mod window_names;
 
+pub use access_label::Access;
 pub use action_names::{
     BRING_BACK_TASKBAR_ACTION, FOCUS_END_ACTION, FOCUS_START_ACTION, QUICK_ACTIONS, QUIET_TURN_OFF_ACTION,
     QUIET_TURN_ON_ACTION, REPLACE_TASKBAR_ACTION, builtin_name,

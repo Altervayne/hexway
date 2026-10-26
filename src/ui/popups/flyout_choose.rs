@@ -3,7 +3,9 @@
 //! opens its inline confirm, which an input accepts only once it has armed;
 //! a form's tick, colour or mode changes in place, and Enter in its name
 //! field does what its own button does; a row that says why it cannot act
-//! does nothing.
+//! does nothing. Shift held at a row that asks Windows' other way (a full
+//! shutdown, a restart to advanced startup) names it in the question, and
+//! at either click it goes with the choice.
 
 // -- Std Imports --
 use std::time::Instant;
@@ -39,19 +41,25 @@ impl WindowFlyout {
             FlyoutRow::NewWindow { slot } => Some(FlyoutChoice::NewWindow(*slot)),
             FlyoutRow::Action { note: Some(_), .. } => None,
             FlyoutRow::Action {
+                action,
                 confirm: Some(question),
                 ..
             } => {
                 let arming = Arming::begin(now, enter);
                 outcome.deadline = arming.arms_at();
-                self.confirm = Some(RowConfirm {
-                    row: index,
-                    question: question.render(self.catalog),
-                    arming,
-                });
+                // Shift held here names the row's other way, until it closes.
+                let shifted = self.shift && action.shifted_question().is_some();
+                let question = match action.shifted_question().filter(|_| shifted) {
+                    Some(key) => self.catalog.text(key).to_owned(),
+                    None => question.render(self.catalog),
+                };
+                self.confirm = Some(RowConfirm { row: index, question, arming, shifted });
                 None
             }
-            FlyoutRow::Action { action, .. } => Some(FlyoutChoice::Action(*action)),
+            FlyoutRow::Action { action, .. } => {
+                outcome.shift = self.shift;
+                Some(FlyoutChoice::Action(*action))
+            }
             FlyoutRow::Check { .. } | FlyoutRow::Swatches { .. } | FlyoutRow::Mode { .. } => {
                 self.choose_form_row(index, None, None);
                 None
@@ -89,10 +97,13 @@ impl WindowFlyout {
             Some(FlyoutRow::Action { action, .. }) => *action,
             _ => return FlyoutOutcome::default(),
         };
+        // Either click names the other way: the row's, or this one.
+        let shift = confirm.shifted || self.shift;
         self.confirm = None;
         FlyoutOutcome {
             redraw: true,
             choice: Some(FlyoutChoice::Action(action)),
+            shift,
             ..FlyoutOutcome::default()
         }
     }

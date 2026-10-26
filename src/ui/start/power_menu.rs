@@ -2,7 +2,8 @@
 //! Sleep, Hibernate where Windows offers it, Restart and Shut down. Sleep and
 //! Hibernate run at once, since nothing is lost; Restart and Shut down expand
 //! into the inline confirm, which a click arms only after Windows'
-//! double-click time. Sleep stays where it cannot run, off with its reason.
+//! double-click time; with Shift held, theirs names Windows' other way. Sleep
+//! stays where it cannot run, off with its reason.
 //! Opened by the keyboard, Sleep is selected; Up and Down stop at the ends.
 
 // -- Std Imports --
@@ -11,7 +12,7 @@ use std::time::Instant;
 // -- Crate Imports --
 use super::account::OffReason;
 use super::account::account_words::{HIBERNATE, SLEEP};
-use super::confirm::{Confirm, ConfirmAction, ConfirmPlace};
+use super::confirm::{Confirm, ConfirmAction, ConfirmPlace, shift_changes, shifted_question};
 use super::{Start, StartAction, StartKey, StartOutcome, StartRun, Target};
 use crate::locale::TextKey;
 use crate::render::Glyph;
@@ -143,12 +144,16 @@ impl Start {
         if matches!(&self.confirm, Some(confirm) if confirm.place == ConfirmPlace::Menu(row)) {
             return self.accept_confirm(Instant::now());
         }
+        // Shift held at this click or Enter names Windows' other way.
+        let shifted = self.activation_shift && shift_changes(power.action);
+        let question = shifted_question(power.action).filter(|_| shifted).unwrap_or(question);
         let (action, verb, question) = (ConfirmAction::Quick(power.action), self.text(power.verb), self.text(question));
         let place = ConfirmPlace::Menu(row);
-        self.confirm = Some(match by_pointer && !self.enter_down {
+        let confirm = match by_pointer && !self.enter_down {
             true => Confirm::open_under_pointer(action, verb, question, place, self.double_click),
             false => Confirm::open(action, verb, question, place, self.enter_down),
-        });
+        };
+        self.confirm = Some(confirm.with_shift(shifted));
         self.motion.menu_repaint();
         StartOutcome {
             redraw: true,

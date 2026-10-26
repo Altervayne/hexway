@@ -82,8 +82,7 @@ use motion::Motion;
 use target::Target;
 
 pub use account::{AccountView, AvatarPicture, OffReason, PowerRows, SessionRows};
-pub use answers::AnswerSources;
-pub use apps::{AppList, StartApp};
+pub use self::{answers::AnswerSources, apps::{AppList, StartApp}};
 pub use commands::{AskAnswer, AskLine, CommandContent, CommandKind, RunAsk, SideList, SideOffer, SideSlot, SideTarget, StartCommand};
 pub use side::SideAction;
 pub use content::{StartActionEntry, StartContent, StartPlacement, StartSeam, StartWindow, TileStatus};
@@ -95,12 +94,10 @@ pub use events::{
     AccountPickerEvent, Creation, PathKind, SideChange, StartAction, StartButton, StartKey, StartKeyEvent,
     StartModifiers, StartOutcome, StartPointerEvent, StartRun,
 };
-pub use geometry::{START_SIZE, rows_within, start_size};
-pub use app_faces::button_face;
+pub use self::{app_faces::button_face, geometry::{START_SIZE, rows_within, start_size}};
 pub use icons::{IconOf, IconRequest, page_icon_requests};
 pub(crate) use icons::icon_key;
-pub use tile_face::{PictureFit, picture_request};
-pub use tiles::TileGlyph;
+pub use self::{tile_face::{PictureFit, picture_request}, tiles::TileGlyph};
 pub(in crate::ui) use picker::{CropDrag, STAGE_HEIGHT, STAGE_WIDTH, box_frame, dragged_focus, letterbox, zoom_at};
 
 /// The glyph a tile shows, for the logo's tests outside Start.
@@ -152,6 +149,8 @@ pub struct Start {
     press_began: Option<Instant>,
     /// Enter is down: a confirm it opens waits for it to come up.
     enter_down: bool,
+    /// Shift was held at the click or the key now being answered.
+    activation_shift: bool,
     /// The Enter that opened the account's or the power menu is still down:
     /// it runs no row until it comes up.
     menu_enter_held: bool,
@@ -210,6 +209,7 @@ impl Start {
             pressed: None,
             press_began: None,
             enter_down: false,
+            activation_shift: false,
             menu_enter_held: false,
             double_click: Duration::from_millis(500),
             power_menu_open: false,

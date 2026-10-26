@@ -51,6 +51,36 @@ run_dialog = Exécuter
 sign_out_question = Se déconnecter ?
 restart_question = Redémarrer le PC ?
 shut_down_question = Arrêter le PC ?
+restart_recovery_question = Redémarrer vers le démarrage avancé ?
+shut_down_full_question = Arrêter complètement le PC ?
+
+[winx]
+# Copié de Windows en français, lettres et apostrophes comprises.
+installed_apps = Applications i&nstallées
+mobility_center = Centre de mobi&lité
+power_options = &Options d’alimentation
+event_viewer = Obser&vateur d’événements
+system = S&ystème
+device_manager = &Gestionnaire de périphériques
+network_connections = Conne&xions réseau
+disk_management = Ges&tion des disques
+computer_management = Ge&stion de l’ordinateur
+terminal = Term&inal
+terminal_admin = Terminal (&administrateur)
+powershell = W&indows PowerShell
+powershell_admin = Windows PowerShell (&admin)
+task_manager = Gestionnaire des t&âches
+settings = Para&mètres
+file_explorer = &Explorateur de fichiers
+search = &Rechercher
+run = Ex&écuter
+shut_down_or_sign_out = Arrêter ou se &déconnecter
+desktop = &Bureau
+sign_out = Se &déconnecter
+sleep = Mettre en &veille
+hibernate = &Mettre en veille prolongée
+shut_down = &Arrêter
+restart = &Redémarrer
 
 [builtin]
 lock = Verrouiller

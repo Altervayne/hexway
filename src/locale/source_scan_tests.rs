@@ -1,8 +1,9 @@
 //! The code's keys checked against `locales/en.txt` by reading the source:
-//! every key a `TextKey`, `TemplateKey` or `PluralKey` declares exists in
-//! English with that kind and those placeholders, and every English key is
-//! declared; every phrase value names a placeholder some key declares; and
-//! the source stays ASCII.
+//! every key a `TextKey`, `TemplateKey`, `PluralKey` or `AccessKey` declares
+//! exists in English with that kind and those placeholders (an `AccessKey`
+//! only in `[winx]`, and only it there), and every English key is declared;
+//! every phrase value names a placeholder some key declares; and the source
+//! stays ASCII.
 
 // -- Std Imports --
 use std::path::{Path, PathBuf};
@@ -20,7 +21,7 @@ struct Declared {
     names: Vec<String>,
 }
 
-const KINDS: [&str; 3] = ["TextKey", "TemplateKey", "PluralKey"];
+const KINDS: [&str; 4] = ["TextKey", "TemplateKey", "PluralKey", "AccessKey"];
 
 fn rust_files(directory: &Path, files: &mut Vec<PathBuf>) {
     for entry in std::fs::read_dir(directory).expect("source directory is readable") {
@@ -72,7 +73,7 @@ fn declared_in(file: &str, contents: &str) -> Vec<Declared> {
             let (key, mut rest) = literal(after)
                 .unwrap_or_else(|| panic!("{file}: a {kind} whose key is not a literal"));
             let mut names = Vec::new();
-            if kind != "TextKey" {
+            if !matches!(kind, "TextKey" | "AccessKey") {
                 rest = rest
                     .trim_start()
                     .strip_prefix(',')
@@ -131,12 +132,17 @@ fn every_key_the_code_declares_is_in_english() {
             .unwrap_or_else(|| panic!("{file}: {key} is not in locales/en.txt"));
         let mut names: Vec<&str> = names.iter().map(String::as_str).collect();
         names.sort_unstable();
+        // A `[winx]` label is read as an access label, its mark never as text.
+        let winx = key.starts_with("winx.");
         match (*kind, &entry.value) {
-            ("TextKey", Value::Single(template)) => {
+            ("TextKey", Value::Single(template)) if !winx => {
                 assert!(
                     template.plain().is_some(),
                     "{file}: {key} has placeholders; it is not text"
                 );
+            }
+            ("AccessKey", Value::Single(template)) if winx => {
+                assert!(template.plain().is_some(), "{file}: {key} has placeholders; it is a label");
             }
             ("TemplateKey", Value::Single(template)) => {
                 assert_eq!(

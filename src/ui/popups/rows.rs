@@ -6,7 +6,7 @@
 // -- Crate Imports --
 use crate::render::LogicalRect;
 use crate::ui::bar::SlotBadge;
-use crate::ui::copy::Phrase;
+use crate::ui::copy::{Access, Phrase};
 use crate::ui::start::IconOf;
 use super::card_toolbar::WindowCard;
 use super::menu_action::MenuAction;
@@ -33,6 +33,30 @@ pub(super) const CONFIRM_EXTRA: f32 = 40.0;
 /// The panel's inner padding, and the most window rows shown at once.
 pub(super) const PADDING: f32 = 8.0;
 pub(super) const MOST_ROWS_SHOWN: usize = 12;
+
+/// How a surface's rows sit: a menu row's height, the most scrolling rows
+/// shown at once, and whether its menu rows scroll too, as a menu taller
+/// than its screen's room does.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct RowLook {
+    pub(super) row: f32,
+    pub(super) most_shown: usize,
+    pub(super) actions_scroll: bool,
+}
+
+impl RowLook {
+    /// Rows of every surface but a short one's menu.
+    pub(super) const LIST: RowLook = RowLook {
+        row: ROW,
+        most_shown: MOST_ROWS_SHOWN,
+        actions_scroll: false,
+    };
+
+    /// Whether `row` scrolls here.
+    pub(super) fn scrolls(self, row: &FlyoutRow) -> bool {
+        row.scrolls() || (self.actions_scroll && matches!(row, FlyoutRow::Action { .. }))
+    }
+}
 
 /// One row.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -79,6 +103,8 @@ pub enum FlyoutRow {
         /// The question it asks before it acts, if it asks: a phrase, so a
         /// name in it trims to fit.
         confirm: Option<Phrase>,
+        /// The letter that chooses it, underlined where the label shows it.
+        access: Option<Access>,
     },
     /// A panel's title, and what it says beside it.
     Heading { text: String, detail: String },
@@ -177,8 +203,8 @@ impl FlyoutRow {
     }
 
     /// The row's own height, and the room before it, before any wrapped
-    /// lines it adds.
-    fn heights(&self, confirming: bool, first: bool) -> (f32, f32) {
+    /// lines it adds; a menu row is `row` high.
+    pub(super) fn heights(&self, confirming: bool, first: bool, row: f32) -> (f32, f32) {
         match self {
             FlyoutRow::NewWindow { .. } => (NEW_WINDOW_GAP, NEW_WINDOW_ROW),
             FlyoutRow::Tip { .. } => (0.0, TIP_ROW),
@@ -186,7 +212,7 @@ impl FlyoutRow {
                 note, separated, ..
             } => {
                 let before = if *separated && !first { SEPARATOR } else { 0.0 };
-                let height = if note.is_some() { NOTE_ROW } else { ROW };
+                let height = if note.is_some() { NOTE_ROW - ROW + row } else { row };
                 (
                     before,
                     height + if confirming { CONFIRM_EXTRA } else { 0.0 },
@@ -205,11 +231,11 @@ impl FlyoutRow {
 }
 
 /// Each shown row's index and box, in panel DIPs, for a panel `width` wide
-/// with rows scrolled by `scroll`, the row `confirming` grown, and each row
-/// taller by the wrapped lines `extra` gives it.
+/// with rows scrolled by `scroll` as `look` has them, the row `confirming`
+/// grown, and each row taller by the wrapped lines `extra` gives it.
 pub(super) fn row_boxes(
     rows: &[FlyoutRow],
-    width: f32,
+    (width, look): (f32, RowLook),
     scroll: usize,
     confirming: Option<usize>,
     extra: &dyn Fn(usize) -> f32,
@@ -219,17 +245,17 @@ pub(super) fn row_boxes(
     let mut scrolled = 0;
     let mut shown_scrolling = 0;
     for (index, row) in rows.iter().enumerate() {
-        if row.scrolls() {
+        if look.scrolls(row) {
             if scrolled < scroll {
                 scrolled += 1;
                 continue;
             }
-            if shown_scrolling == MOST_ROWS_SHOWN {
+            if shown_scrolling == look.most_shown {
                 continue;
             }
             shown_scrolling += 1;
         }
-        let (before, height) = row.heights(confirming == Some(index), boxes.is_empty());
+        let (before, height) = row.heights(confirming == Some(index), boxes.is_empty(), look.row);
         let height = height + extra(index);
         y += before;
         boxes.push((
@@ -253,9 +279,9 @@ pub(super) fn panel_height(boxes: &[(usize, LogicalRect)]) -> f32 {
         .map_or(PADDING * 2.0, |(_, last)| last.bottom + PADDING)
 }
 
-/// How many rows scroll.
-pub(super) fn scrolling_rows(rows: &[FlyoutRow]) -> usize {
-    rows.iter().filter(|row| row.scrolls()).count()
+/// How many rows scroll, as `look` has them.
+pub(super) fn scrolling_rows(rows: &[FlyoutRow], look: RowLook) -> usize {
+    rows.iter().filter(|row| look.scrolls(row)).count()
 }
 
 // #########
@@ -264,7 +290,7 @@ pub(super) fn scrolling_rows(rows: &[FlyoutRow]) -> usize {
 
 #[cfg(test)]
 mod tests {
-    use super::{FlyoutRow, MOST_ROWS_SHOWN, ROW, panel_height, row_boxes};
+    use super::{FlyoutRow, MOST_ROWS_SHOWN, ROW, RowLook, panel_height, row_boxes};
 
     fn window(id: u64) -> FlyoutRow {
         FlyoutRow::Window {
@@ -284,7 +310,7 @@ mod tests {
     #[test]
     fn rows_stack_and_the_new_window_row_closes_the_list() {
         let rows = vec![window(1), window(2), FlyoutRow::NewWindow { slot: 9 }];
-        let boxes = row_boxes(&rows, 280.0, 0, None, &|_| 0.0);
+        let boxes = row_boxes(&rows, (280.0, RowLook::LIST), 0, None, &|_| 0.0);
         assert_eq!(boxes.len(), 3);
         assert_eq!(boxes[0].1.top, 8.0);
         assert_eq!(boxes[1].1.top, 8.0 + ROW);
@@ -296,7 +322,7 @@ mod tests {
     fn past_twelve_windows_the_list_scrolls_by_whole_rows_and_keeps_new_window() {
         let mut rows: Vec<FlyoutRow> = (0..30).map(window).collect();
         rows.push(FlyoutRow::NewWindow { slot: 9 });
-        let boxes = row_boxes(&rows, 280.0, 5, None, &|_| 0.0);
+        let boxes = row_boxes(&rows, (280.0, RowLook::LIST), 5, None, &|_| 0.0);
         assert_eq!(boxes.len(), MOST_ROWS_SHOWN + 1);
         assert_eq!(boxes[0].0, 5);
         assert_eq!(boxes.last().map(|(index, _)| *index), Some(30));

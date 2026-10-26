@@ -6,7 +6,7 @@
 //! act says why under it; a confirming row its question and two buttons. The
 //! window and app rows are drawn in `flyout_row_draw`, an action row in
 //! `action_row_draw`, and cards in `card_draw`. A console panel's brackets take the accent once the surface
-//! holds the focus.
+//! holds the focus, and only while no submenu beside it holds the keys.
 
 // -- Crate Imports --
 use super::flyout::{CLOSE_SIDE, FlyoutKind, MARGIN, WindowFlyout};
@@ -103,7 +103,8 @@ impl WindowFlyout {
             BarStyle::Console => {
                 context.fill_shape(&shape, Fill::Solid(palette.surface_raised))?;
                 context.outline_shape(&shape, palette.stroke_strong)?;
-                let brackets = if self.is_held() {
+                // Only the panel holding the keys: a submenu while one is open.
+                let brackets = if self.is_held() && self.child.is_none() {
                     palette.accent.with_alpha(0.7)
                 } else {
                     palette.stroke_strong
@@ -238,12 +239,12 @@ impl WindowFlyout {
                     TextAlignment::Leading,
                 )
             }
-            FlyoutRow::Action { label, note, .. } => self.draw_action_row(
+            FlyoutRow::Action { action, label, note, access, .. } => self.draw_action_row(
                 context,
                 palette,
                 index,
                 (head, bounds),
-                label,
+                (label, *access, action.opens_submenu()),
                 note.is_some(),
             ),
         }

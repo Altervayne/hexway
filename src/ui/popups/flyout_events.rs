@@ -67,4 +67,7 @@ pub struct FlyoutOutcome {
     pub deadline: Option<Instant>,
     /// Read the clipboard for the name field.
     pub paste: bool,
+    /// Shift was held at the choice, or at the click or key that opened its
+    /// confirm.
+    pub shift: bool,
 }

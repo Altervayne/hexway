@@ -64,6 +64,7 @@ impl Start {
             }
             StartKeyEvent::Pressed { key, modifiers, .. } => (key, modifiers),
         };
+        self.activation_shift = modifiers.shift;
         if key == StartKey::Escape {
             return self.escape(now);
         }

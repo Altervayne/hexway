@@ -78,6 +78,47 @@ run_dialog = Run
 sign_out_question = Sign out?
 restart_question = Restart?
 shut_down_question = Shut down?
+# The same questions asked with Shift held, as Windows' Start menu does it:
+# a restart into Windows' advanced startup (System > Recovery in Windows
+# Settings), and a shutdown without Fast Startup.
+restart_recovery_question = Restart to advanced startup?
+shut_down_full_question = Shut down completely?
+
+[winx]
+# The menu a right-click on Start (or Win+X) opens, a copy of Windows' own:
+# copy each label and its access key from this language's Windows, never
+# translate them. "&" goes before the letter that answers the key, "&&" is an
+# ampersand; a key whose letter the label lacks goes after it, after a space.
+# One key per label; no two labels in the same list share a key. Keep Windows'
+# own apostrophes and accents: an accented letter is a key apart from the
+# plain one.
+installed_apps = Installed a&pps
+mobility_center = Mo&bility Center
+power_options = Power &Options
+event_viewer = Event &Viewer
+system = S&ystem
+device_manager = Device &Manager
+network_connections = Net&work Connections
+disk_management = Dis&k Management
+computer_management = Computer Mana&gement
+terminal = Term&inal
+terminal_admin = Terminal (&Admin)
+# In place of the two above where Windows Terminal is not installed.
+powershell = W&indows PowerShell
+powershell_admin = Windows PowerShell (&Admin)
+task_manager = &Task Manager
+settings = Setti&ngs
+file_explorer = File &Explorer
+search = &Search
+run = &Run
+# Opens a list of its own: the five below.
+shut_down_or_sign_out = Sh&ut down or sign out
+desktop = &Desktop
+sign_out = S&ign out
+sleep = &Sleep
+hibernate = &Hibernate
+shut_down = Sh&ut down
+restart = &Restart
 
 [builtin]
 # Hexway's actions and Windows' places as a side panel item or a tile names

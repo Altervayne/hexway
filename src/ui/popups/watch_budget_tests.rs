@@ -64,6 +64,7 @@ fn the_watch_choices_grow_until_the_console_line_fits_whole() {
             note: None,
             separated: false,
             confirm: None,
+            access: None,
         };
         let note = catalog.text(TITLE_NOTE).to_owned();
         let rows = vec![

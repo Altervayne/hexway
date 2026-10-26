@@ -37,7 +37,7 @@ impl WindowEventHandler for AppState {
         if self.redraw_notice(window) {
             return;
         }
-        if window == self.flyout.handle {
+        if window == self.flyout.handle || window == self.flyout.submenu.handle() {
             if self.flyout.visible {
                 self.place_and_draw_flyout();
             }
@@ -112,8 +112,8 @@ impl WindowEventHandler for AppState {
             self.on_start_mouse_input(event);
         } else if window == self.runs.chip.handle {
             self.on_chip_mouse_input(event);
-        } else if window == self.flyout.handle {
-            self.on_flyout_mouse_input(event);
+        } else if window == self.flyout.handle || window == self.flyout.submenu.handle() {
+            self.on_flyout_mouse_input(window, event);
         } else if window == self.status_flyout.handle {
             self.on_status_mouse_input(event);
         } else if self.is_settings_window(window) {

@@ -6,6 +6,7 @@
 //! tile, and the word breaker.
 
 // Submodules.
+mod access_underline;
 mod button;
 mod caption_button;
 mod checkbox;
@@ -34,6 +35,7 @@ mod text_words;
 mod toggle_tile;
 mod wrap;
 
+pub(super) use access_underline::draw_access_underline;
 pub(super) use button::{
     BUTTON_HEIGHT, ButtonKind, ButtonState, SMALL_BUTTON_HEIGHT, button_width, draw_button,
 };

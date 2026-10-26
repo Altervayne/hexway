@@ -169,6 +169,7 @@ mod tests {
                 note: None,
                 separated: true,
                 confirm: None,
+                access: None,
             },
         ];
         let mut flyout = WindowFlyout::new(FlyoutKind::Naming, rows, BarStyle::Premium, None, Catalog::english());
@@ -215,6 +216,7 @@ mod tests {
             note: None,
             separated: false,
             confirm: None,
+            access: None,
         }], BarStyle::Premium, None, Catalog::english());
         assert!(!menu.takes_text_at(middle(menu.boxes()[0].1)), "a surface with no field");
 
@@ -223,6 +225,7 @@ mod tests {
             row: 2,
             question: "Close all?".to_owned(),
             arming: crate::ui::start::Arming::begin(std::time::Instant::now(), false),
+            shifted: false,
         });
         assert!(!confirming.takes_text_at(middle(field)), "a confirm holds the surface");
     }

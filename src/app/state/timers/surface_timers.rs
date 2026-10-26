@@ -2,8 +2,9 @@
 //! card's rest and stay, then its window hiding once its fade has run; a
 //! tray icon's blink, the rest over the chevron while a tray icon is
 //! dragged, Hexway's own balloon banners running out, and the hidden icons'
-//! face waiting on an app's menu; and the wait for the account's name. They route
-//! through one tick of the app-wide table.
+//! face waiting on an app's menu; the wait for the account's name; and the
+//! pointer's rest on a menu row before its submenu opens or closes. They
+//! route through one tick of the app-wide table.
 
 // -- Std Imports --
 use std::time::Duration;
@@ -28,6 +29,9 @@ pub(in crate::app::state) const ACCOUNT_NAME_TIMER: TimerId = TimerId(45);
 pub(in crate::app::state) const ACCOUNT_NAME_WAIT: Duration = Duration::from_secs(2);
 /// The one-shot look at the hidden icons' face held open for an app's menu.
 pub(in crate::app::state) const TRAY_MENU_TIMER: TimerId = TimerId(47);
+/// The one-shot end of the pointer's rest on a menu row, after which a
+/// submenu opens or closes.
+pub(in crate::app::state) const SUBMENU_HOVER_TIMER: TimerId = TimerId(48);
 
 /// The work one of these timers asks for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -44,6 +48,8 @@ pub(in crate::app::state) enum SurfaceTick {
     /// The wait for an app's menu over the hidden icons' face, or its
     /// ceiling, ran out.
     TrayMenu,
+    /// The pointer rested on a menu row for the menu delay.
+    SubmenuHover,
 }
 
 /// The work `timer` asks for, when it is one of these.
@@ -56,6 +62,7 @@ pub(in crate::app::state) fn surface_tick(timer: TimerId) -> Option<SurfaceTick>
         BALLOON_TIMER => Some(SurfaceTick::Balloon),
         ACCOUNT_NAME_TIMER => Some(SurfaceTick::AccountName),
         TRAY_MENU_TIMER => Some(SurfaceTick::TrayMenu),
+        SUBMENU_HOVER_TIMER => Some(SurfaceTick::SubmenuHover),
         _ => None,
     }
 }

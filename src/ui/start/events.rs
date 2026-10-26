@@ -135,6 +135,9 @@ pub enum StartRun {
         label: String,
     },
     Quick(QuickAction),
+    /// Restart or Shut down chosen with Shift: advanced startup, or a full
+    /// shutdown.
+    ShiftedPower(QuickAction),
     Copy(String),
     /// A quick command or a routine, by its target.
     Command {

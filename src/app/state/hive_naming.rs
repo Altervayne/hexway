@@ -54,6 +54,7 @@ impl AppState {
                 note: None,
                 separated: true,
                 confirm: None,
+                access: None,
             },
             FlyoutRow::Action {
                 action: MenuAction::EditHive,
@@ -61,6 +62,7 @@ impl AppState {
                 note: None,
                 separated: false,
                 confirm: None,
+                access: None,
             },
             FlyoutRow::Action {
                 action: MenuAction::Done,
@@ -68,6 +70,7 @@ impl AppState {
                 note: None,
                 separated: false,
                 confirm: None,
+                access: None,
             },
         ];
         let style = self.settings.effective.look.start_style;

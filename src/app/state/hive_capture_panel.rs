@@ -108,6 +108,7 @@ impl AppState {
             note: None,
             separated: true,
             confirm: None,
+            access: None,
         });
         rows.push(FlyoutRow::Action {
             action: MenuAction::Cancel,
@@ -115,6 +116,7 @@ impl AppState {
             note: None,
             separated: false,
             confirm: None,
+            access: None,
         });
         let style = self.settings.effective.look.start_style;
         let mut flyout =

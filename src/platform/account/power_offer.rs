@@ -43,16 +43,27 @@ struct Capabilities {
     hibernate: bool,
 }
 
-/// Read what the power menu offers now.
-pub fn read_power_offer() -> PowerOffer {
+/// The power capabilities now; none that cannot be read.
+fn read_capabilities() -> Capabilities {
     let mut read = SYSTEM_POWER_CAPABILITIES::default();
     // SAFETY: a structure of the size the call fills.
     let known = unsafe { GetPwrCapabilities(&mut read) };
-    let capabilities = Capabilities {
+    Capabilities {
         sleep_state: known && (read.SystemS1 || read.SystemS2 || read.SystemS3),
         modern_standby: known && read.AoAc,
         hibernate: known && read.SystemS4 && read.HiberFilePresent,
-    };
+    }
+}
+
+/// Whether the PC can hibernate now, its hibernation file present: Fast
+/// Startup needs it too.
+pub(in crate::platform) fn hibernation_ready() -> bool {
+    read_capabilities().hibernate
+}
+
+/// Read what the power menu offers now.
+pub fn read_power_offer() -> PowerOffer {
+    let capabilities = read_capabilities();
     let shown = |value: &str| {
         dword(Hive::Machine, POLICY_KEY, value).or_else(|| dword(Hive::Machine, MENU_KEY, value))
     };

@@ -9,8 +9,9 @@ use super::catalog::{Catalog, Entry, Grouping, Spacing};
 use super::plural_rule::PluralRule;
 use super::template::{Piece, Template};
 
-/// Keys whose text sits in a fixed slot or is read as grammar.
-const ACCENT_ONLY_PREFIXES: [&str; 4] = ["clock.", "telemetry.", "start_button.", "answer."];
+/// Keys whose text sits in a fixed slot or is read as grammar, as an access
+/// key written after its label is.
+const ACCENT_ONLY_PREFIXES: [&str; 5] = ["clock.", "telemetry.", "start_button.", "answer.", "winx."];
 
 /// The filler a grown text ends with, cycled.
 const FILLER: [char; 6] = ['\u{e0}', '\u{e9}', '\u{ee}', '\u{f6}', '\u{fb}', '\u{e7}'];

@@ -37,6 +37,7 @@ impl AppState {
             note: None,
             separated,
             confirm: None,
+            access: None,
         };
         let refused = self.hiding_refused().map(|why| catalog.text(why).to_owned());
         match kind {
@@ -74,6 +75,7 @@ impl AppState {
                     note: refused,
                     separated: false,
                     confirm: None,
+                    access: None,
                 });
                 rows
             }

@@ -62,6 +62,7 @@ impl AppState {
             || self.drag_window.surface.rebind(&render_device).is_err()
             || self.runs.chip.surface.rebind(&render_device).is_err()
             || self.flyout.surface.rebind(&render_device).is_err()
+            || self.flyout.submenu.surface.rebind(&render_device).is_err()
             || self.status_flyout.surface.rebind(&render_device).is_err()
             || self.status.card.rebind(&render_device).is_err()
             || self.rebind_notices(&render_device).is_err()

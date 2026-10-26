@@ -41,6 +41,7 @@ fn row(label: String, note: Option<String>, confirm: Option<Phrase>) -> FlyoutRo
         note,
         separated: false,
         confirm,
+        access: None,
     }
 }
 
@@ -182,6 +183,7 @@ fn a_menu_keeps_the_same_padding_below_its_rows_as_above_with_or_without_a_confi
                 row: 2,
                 question: String::new(),
                 arming: crate::ui::start::Arming::begin(std::time::Instant::now(), false),
+                shifted: false,
             });
             let size = flyout.size();
             let last = flyout.boxes()[2].1;

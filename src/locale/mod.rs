@@ -5,6 +5,8 @@
 //! language list, and the application hands the active catalog down.
 
 // Submodules.
+#[cfg(test)]
+mod access_marks_tests;
 mod bundled;
 mod catalog;
 mod catalog_build;
@@ -32,7 +34,7 @@ pub use bundled::PSEUDO_TAG;
 pub use bundled::offered_languages;
 pub use catalog::Catalog;
 pub use fold::{folded_needle, folded_text, locate};
-pub use keys::{PluralKey, TemplateKey, TextKey};
+pub use keys::{AccessKey, PluralKey, TemplateKey, TextKey};
 pub use language::{
     LanguageChoice, LanguageReason, canonical_tag, choose_language, is_language_tag,
 };

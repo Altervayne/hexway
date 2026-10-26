@@ -6,7 +6,7 @@
 //! has no room for both. Fitted when the surface is placed, with the real fonts.
 
 // -- Crate Imports --
-use super::flyout::{FlyoutKind, WindowFlyout};
+use super::flyout::WindowFlyout;
 use super::rows::{FlyoutRow, PADDING};
 use crate::locale::TextKey;
 use crate::render::{LogicalRect, TextStyle};
@@ -23,6 +23,8 @@ const MENU_STEP: f32 = 4.0;
 /// A menu row's label inset, and the room after it.
 pub(super) const LABEL_INSET: f32 = 12.0;
 pub(super) const LABEL_END: f32 = 8.0;
+/// What a row that opens a list of its own adds for its chevron.
+pub(super) const OPENS_ROOM: f32 = 24.0;
 /// A wrapped line, and the most lines a note and a question take.
 const LINE: f32 = 16.0;
 pub(super) const NOTE_LINES: usize = 2;
@@ -126,14 +128,22 @@ impl WindowFlyout {
             let width = (measure(&text, TextStyle::Caption) + BUTTON_PADDING * 2.0).ceil();
             (text, width)
         };
-        let (accept, cancel) = (button(CLOSE_ALL), button(CANCEL));
+        // The accept button names what the confirming row does.
+        let confirming = self.confirm.as_ref().and_then(|confirm| match self.rows.get(confirm.row) {
+            Some(FlyoutRow::Action { action, .. }) => action.accept_word(),
+            _ => None,
+        });
+        let (accept, cancel) = (button(confirming.unwrap_or(CLOSE_ALL)), button(CANCEL));
         let width = match self.kind {
-            FlyoutKind::Menu | FlyoutKind::BarMenu => {
+            kind if kind.fits_words() => {
                 let widest = self
                     .rows
                     .iter()
                     .filter_map(|row| match row {
-                        FlyoutRow::Action { label, .. } => Some(measure(label, TextStyle::Body)),
+                        FlyoutRow::Action { label, action, .. } => {
+                            let opens = if action.opens_submenu() { OPENS_ROOM } else { 0.0 };
+                            Some(measure(label, TextStyle::Body) + opens)
+                        }
                         FlyoutRow::Note { text } => Some(measure(text, TextStyle::Caption)),
                         _ => None,
                     })
@@ -174,7 +184,7 @@ impl WindowFlyout {
             })
         };
         let mut width = width;
-        if matches!(self.kind, FlyoutKind::Menu | FlyoutKind::BarMenu) {
+        if self.kind.fits_words() {
             while width < MENU_WIDEST && !fits(width) {
                 width += MENU_STEP;
             }
@@ -187,7 +197,7 @@ impl WindowFlyout {
         };
         let pair = BUTTON_PADDING + accept.1 + BUTTON_GAP + cancel.1 + BUTTON_PADDING;
         self.fitted = FittedText {
-            width: if matches!(self.kind, FlyoutKind::Menu | FlyoutKind::BarMenu) {
+            width: if self.kind.fits_words() {
                 width
             } else {
                 0.0

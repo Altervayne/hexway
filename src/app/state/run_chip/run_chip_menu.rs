@@ -63,6 +63,7 @@ impl AppState {
                 note: None,
                 separated,
                 confirm: None,
+                access: None,
             })
             .collect();
         Some(rows)

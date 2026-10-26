@@ -1,7 +1,8 @@
 //! The bar's other buttons: a middle or right press or release on a window
 //! button opens a new window or the button's menu, the middle button off them
-//! goes to a status element, and a right click away from them opens the
-//! bar's own menu. Also the end of dragged buttons' flight home.
+//! goes to a status element, a right click on Start opens the Quick Link menu
+//! (a second one closes it), and one elsewhere away from them the bar's own
+//! menu. Also the end of dragged buttons' flight home.
 
 // -- Crate Imports --
 use super::AppState;
@@ -31,10 +32,11 @@ impl AppState {
             } if button != MouseButton::Left => (button, position, modifiers, false),
             _ => return false,
         };
-        let mut gesture = None;
+        let (mut gesture, mut on_start) = (None, false);
         let hit = self.bar_for(window).and_then(|bar_instance| {
             let local = bar_instance.surface.to_bar_local(position);
             let hit = bar_instance.bar.window_button_at(local);
+            on_start = hit.is_none() && bar_instance.bar.start_button_at(local);
             if hit.is_none() && button == MouseButton::Middle {
                 gesture = bar_instance.bar.on_status_pointer(if pressed {
                     StatusPointer::MiddlePressed { position: local }
@@ -50,7 +52,9 @@ impl AppState {
         if pressed {
             self.follow_card_hover(window, true);
             self.windows.other_press = hit.map(|hit| (window, hit, button));
-            self.windows.menu_press = (hit.is_none() && button == MouseButton::Right).then_some(window);
+            let right = hit.is_none() && button == MouseButton::Right;
+            let menu = right.then(|| right_menu(on_start, self.quick_link_open())).flatten();
+            self.windows.menu_press = menu.map(|menu| (window, menu));
             match hit {
                 Some(hit) => self.sample_window_press(window, hit),
                 None => self.close_flyout(true),
@@ -61,12 +65,17 @@ impl AppState {
             return true;
         }
         let pressed_here = self.windows.other_press.take();
-        let menu_press = self.windows.menu_press.take();
-        if hit.is_none() && button == MouseButton::Right && menu_press == Some(window) {
-            let at = self.bar_for(window).map(|bar| bar.surface.to_bar_local(position));
-            if let Some(at) = at {
-                let status = self.bar_for(window).and_then(|bar| bar.bar.status_kind_at(at));
-                self.open_bar_menu(window, at, status);
+        let menu_press = self.windows.menu_press.take().filter(|(on, _)| *on == window);
+        if let (None, MouseButton::Right, Some((_, menu))) = (hit, button, menu_press) {
+            match menu {
+                RightMenu::QuickLink => self.open_quick_link(window),
+                RightMenu::Bar => {
+                    let at = self.bar_for(window).map(|bar| bar.surface.to_bar_local(position));
+                    if let Some(at) = at {
+                        let status = self.bar_for(window).and_then(|bar| bar.bar.status_kind_at(at));
+                        self.open_bar_menu(window, at, status);
+                    }
+                }
             }
             return true;
         }
@@ -100,6 +109,23 @@ impl AppState {
     }
 }
 
+/// The menu a right press away from the window buttons opens at its release.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum RightMenu {
+    QuickLink,
+    Bar,
+}
+
+/// What a right press opens, `on_start` or elsewhere on the bar: a second one
+/// on Start while the Quick Link menu is open only closes it.
+fn right_menu(on_start: bool, quick_link_open: bool) -> Option<RightMenu> {
+    match (on_start, quick_link_open) {
+        (true, true) => None,
+        (true, false) => Some(RightMenu::QuickLink),
+        (false, _) => Some(RightMenu::Bar),
+    }
+}
+
 pub(super) fn click_input(button: ClickButton, modifiers: PointerModifiers) -> ClickInput {
     ClickInput {
         button,
@@ -117,5 +143,22 @@ impl AppState {
                 instance.handle.invalidate_all();
             }
         }
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{RightMenu, right_menu};
+
+    #[test]
+    fn a_right_click_on_start_opens_the_quick_link_menu_and_a_second_one_closes_it() {
+        assert_eq!(right_menu(true, false), Some(RightMenu::QuickLink));
+        assert_eq!(right_menu(true, true), None, "its press closed the menu; its release opens nothing");
+        assert_eq!(right_menu(false, true), Some(RightMenu::Bar), "elsewhere on the bar, the bar's menu");
+        assert_eq!(right_menu(false, false), Some(RightMenu::Bar));
     }
 }

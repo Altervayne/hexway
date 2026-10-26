@@ -10,7 +10,9 @@ use std::time::Instant;
 // -- Crate Imports --
 use super::catalog::{EntryRun, ResultLine};
 use super::commands::AskAnswer;
-use super::confirm::{Confirm, ConfirmAction, ConfirmPlace};
+use super::confirm::{
+    Confirm, ConfirmAction, ConfirmPlace, confirmed_run, shift_changes, shift_counts_at, shifted_question,
+};
 use super::{Start, StartAction, StartOutcome, StartRun, Target};
 use crate::config::StartItem;
 use crate::ui::widget::QuickAction;
@@ -47,11 +49,15 @@ impl Start {
                     }
                     // A click's confirm arms past a double-click, so the
                     // click's second half never lands on it.
+                    let shifted = self.activation_shift && shift_changes(*action);
+                    let asked = shifted_question(*action).filter(|_| shifted).map(|key| self.text(key).to_owned());
+                    let question = asked.as_deref().unwrap_or(question);
                     let action = ConfirmAction::Quick(*action);
-                    self.confirm = Some(match self.enter_down {
+                    let confirm = match self.enter_down {
                         true => Confirm::open(action, &entry.title, question, place, true),
                         false => Confirm::open_under_pointer(action, &entry.title, question, place, self.double_click),
-                    });
+                    };
+                    self.confirm = Some(confirm.with_shift(shifted));
                     self.scroll_selection_into_view();
                     return StartOutcome {
                         redraw: true,
@@ -71,12 +77,14 @@ impl Start {
         match &self.confirm {
             Some(confirm) if confirm.is_armed(began) => {
                 let action = confirm.action.clone();
+                // Either click names Windows' other way: the row's, or this one.
+                let shifted = confirm.shifted || (self.activation_shift && shift_counts_at(confirm.place));
                 self.confirm = None;
                 self.power_menu_open = false;
                 self.arrange.menu = None;
                 self.motion.menu_changed();
                 StartOutcome::action(match action {
-                    ConfirmAction::Quick(action) => StartAction::Run(StartRun::Quick(action)),
+                    ConfirmAction::Quick(action) => StartAction::Run(confirmed_run(action, shifted)),
                     ConfirmAction::Edit(edit) => StartAction::Edit(edit),
                 })
             }

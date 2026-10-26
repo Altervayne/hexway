@@ -287,6 +287,7 @@ mod tests {
                 note: None,
                 separated: true,
                 confirm: None,
+                access: None,
             },
         ];
         WindowFlyout::new(

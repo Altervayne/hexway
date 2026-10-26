@@ -6,12 +6,18 @@
 //! and on any bar; closing without choosing a window gives the focus back to
 //! the window that was active when it opened, first, so Windows never
 //! activates whatever is next in between. Field order is drop order: the live
-//! thumbnails unregister, then the surface releases, then the window goes.
+//! thumbnails unregister, then the submenu's surface and window go, then the
+//! surface releases, then the window goes.
 
 // Submodules.
+mod cascade_place;
 mod flyout_place;
+mod leading_place;
+mod quick_link;
+mod submenu;
 
 // -- Crate Imports --
+use submenu::SubmenuWindow;
 use super::AppState;
 use super::close_routing::{FlyoutCloseStep, flyout_close_steps};
 use super::previews::PreviewState;
@@ -32,6 +38,8 @@ pub(super) struct FlyoutInstance {
     pub(super) handle: WindowHandle,
     /// Live previews of the windows its cards show, by window id.
     pub(super) thumbnails: Vec<(u64, ThumbnailLink)>,
+    /// The submenu's own window beside it.
+    pub(super) submenu: SubmenuWindow,
     pub(super) surface: WindowSurface,
     pub(super) flyout: Option<WindowFlyout>,
     /// The bar and the button it was opened from.
@@ -82,9 +90,11 @@ impl FlyoutInstance {
         )?;
         surface.set_presence(Presence::Hidden, MotionScale::Off)?;
         window.handle().set_activatable(false);
+        let submenu = SubmenuWindow::new(render_device, placement, monitor.dpi)?;
         Ok(FlyoutInstance {
             handle: window.handle(),
             thumbnails: Vec::new(),
+            submenu,
             surface,
             flyout: None,
             opened_for: None,
@@ -114,7 +124,7 @@ impl AppState {
         self.end_preview_motion();
         self.close_status_flyout(false);
         self.drop_hover_card();
-        if !matches!(flyout.kind(), FlyoutKind::BarMenu | FlyoutKind::Capture) {
+        if !matches!(flyout.kind(), FlyoutKind::BarMenu | FlyoutKind::Capture | FlyoutKind::QuickLink) {
             self.flyout.anchor = None;
         }
         self.flyout.flyout = Some(flyout);
@@ -152,6 +162,7 @@ impl AppState {
         self.end_preview_motion();
         for step in flyout_close_steps(give_focus_back) {
             match step {
+                FlyoutCloseStep::HideSubmenu => self.hide_submenu(),
                 FlyoutCloseStep::ReturnFocus => {
                     self.flyout.return_to.into_iter().for_each(return_focus)
                 }

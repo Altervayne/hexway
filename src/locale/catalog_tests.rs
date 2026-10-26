@@ -1,6 +1,7 @@
 //! What makes adding a language safe: every bundled catalog reads cleanly,
 //! holds exactly English's keys with English's placeholders and complete count
-//! forms, keeps the character rule, and English names every placeholder in
+//! forms, keeps the character rule (Windows' own words in `[winx]` keep
+//! Windows' apostrophe), and English names every placeholder in
 //! its note. Lookups pick the right form in each language, and a key that does
 //! not match English falls back whole.
 
@@ -64,10 +65,16 @@ fn every_catalog_has_exactly_the_english_keys() {
 #[test]
 fn every_catalog_keeps_the_character_rule() {
     for (tag, source, _, _) in every_catalog() {
+        let mut windows_words = false;
         for (index, line) in source.lines().enumerate() {
+            if line.starts_with('[') {
+                windows_words = line.trim() == "[winx]";
+            }
             for character in line.chars() {
+                // Windows' own words keep Windows' apostrophe.
+                let windows_apostrophe = windows_words && character == '\u{2019}';
                 assert!(
-                    is_allowed_character(character),
+                    is_allowed_character(character) || windows_apostrophe,
                     "locales/{tag}.txt line {}: U+{:04X} is outside the character rule",
                     index + 1,
                     character as u32

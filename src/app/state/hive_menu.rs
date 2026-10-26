@@ -54,6 +54,7 @@ impl AppState {
             note: used_by,
             separated: true,
             confirm: Some(Phrase::new(DELETE_QUESTION)),
+            access: None,
         };
         let rows = vec![
             action(MenuAction::BringForward, text(BRING_FORWARD), None, false),
@@ -187,5 +188,6 @@ pub(super) fn action(action: MenuAction, label: &str, note: Option<String>, sepa
         note,
         separated,
         confirm: None,
+        access: None,
     }
 }

@@ -11,7 +11,7 @@ use std::sync::OnceLock;
 // -- Crate Imports --
 use super::bundled::{BUNDLED, PSEUDO_TAG};
 use super::catalog_build::{COUNT, build_catalog};
-use super::keys::{PluralKey, TemplateKey, TextKey};
+use super::keys::{AccessKey, PluralKey, TemplateKey, TextKey};
 use super::number::format_integer;
 use super::plural_rule::{Category, PluralRule};
 use super::pseudo::pseudo_catalog;
@@ -128,6 +128,16 @@ impl Catalog {
     /// A piece of text with no placeholder. A key the catalog lacks shows
     /// as its own name.
     pub fn text(&self, key: TextKey) -> &str {
+        match self.entry(key.key()).map(|entry| &entry.value) {
+            Some(Value::Single(template)) => template.plain().unwrap_or(key.key()),
+            _ => key.key(),
+        }
+    }
+
+    /// A menu label as the catalog writes it, its access key marked with
+    /// `&`: only `AccessLabel` reads it, so the mark never draws. A key the
+    /// catalog lacks shows as its own name.
+    pub fn marked_label(&self, key: AccessKey) -> &str {
         match self.entry(key.key()).map(|entry| &entry.value) {
             Some(Value::Single(template)) => template.plain().unwrap_or(key.key()),
             _ => key.key(),

@@ -124,6 +124,7 @@ pub use image_pixels::ImagePixels;
 pub use input::{
     Key, KeyEvent, KeyModifiers, MouseButton, MouseEvent, PhysicalPoint, PointerKind, PointerModifiers, PointerShape, RawKey,
 };
+pub use input::key_decode::shift_held;
 pub use input_language::{InputLanguage, foreground_input_language};
 pub use installed_apps::{EnumerationEnd, InstalledApp, enumerate_installed_apps};
 pub use languages::preferred_ui_languages;
@@ -137,7 +138,9 @@ pub use media::{
 pub use message_loop::{CloseSource, WindowEventHandler, request_exit, run_message_loop};
 pub use metrics::{CpuLoadSampler, NetworkRate, NetworkThroughputSampler, sample_system_memory_load};
 pub use monitor::{Monitor, ScreenRectangle, active_monitor, enumerate_monitors};
-pub use motion_settings::{animations_enabled, caret_blink_half_period, double_click_time, message_duration};
+pub use motion_settings::{
+    animations_enabled, caret_blink_half_period, double_click_time, keyboard_cues, menu_show_delay, message_duration,
+};
 pub use own_icon::{OwnIcon, icon_sides};
 pub use network::{
     Connectivity, LinkKind, NetworkList, NetworkReading, RadioAnswer, RadioKind, RadioReading, RadioState, Radios,
@@ -167,7 +170,7 @@ pub use run_at_sign_in::{
 pub use run_at_sign_in::RunValue;
 pub use save_dialog::{SaveWords, pick_save_path};
 pub use screen_identity::{ScreenIdentity, screen_identity};
-pub use session::{lock_workstation, sign_out, suspend, switch_user};
+pub use session::{fast_startup_on, lock_workstation, sign_out, suspend, switch_user};
 pub use account::{
     NameSteps, PictureStamp, PowerOffer, SessionPlace, SessionPolicies, SleepOffer, account_picture_stamp,
     pick_display_name, read_account_picture, read_display_name, read_power_offer, read_session_place,

@@ -29,6 +29,7 @@ fn action_row(action: MenuAction, label: String, note: Option<String>, separated
         note,
         separated,
         confirm: None,
+        access: None,
     }
 }
 

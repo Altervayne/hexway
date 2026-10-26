@@ -89,6 +89,12 @@ impl RenderContext<'_> {
             .caret_stops(text, style)
     }
 
+    /// The line height of text in `style`, and its baseline from the line's
+    /// top: where `draw_text`'s line sits, centred on its bounds' height.
+    pub fn text_line(&self, style: TextStyle) -> (f32, f32) {
+        self.device.text_core().line_metrics(style)
+    }
+
     /// Draw `text` in `style`, aligned within `bounds` (bar-local DIPs) and
     /// centred on its height, filled with `color`. Text too long for the bounds
     /// ends in an ellipsis.

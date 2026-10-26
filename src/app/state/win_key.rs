@@ -2,8 +2,9 @@
 //! in step with the takeover, the switches and the exclusion list; a solo tap
 //! toggling Start with the keyboard; Win+number driving the main bar's buttons
 //! as Windows' own taskbar does; Win+T opening Start's Windows section; Win+B
-//! the tray's keyboard panel; and the keyboard handed back when Explorer's
-//! hidden taskbar took it (WK-6).
+//! the tray's keyboard panel; Win+X the Quick Link menu, while a bar shows a
+//! Start button; and the keyboard handed back when Explorer's hidden taskbar
+//! took it (WK-6).
 
 // -- Crate Imports --
 use super::AppState;
@@ -11,7 +12,7 @@ use super::own_window_entry::own_pane;
 use super::start_lifecycle::StartSource;
 use crate::app::windows::request_follow::ArrangeAct;
 use crate::app::windows::win_number::{WinNumberAct, WinNumberInput, win_number_plan};
-use crate::config::{ShellWinKeys, WinKeyOwner};
+use crate::config::{BarLineup, BarModule, ShellWinKeys, WinKeyOwner};
 use crate::platform::{
     WinChord, WinChordMods, WinKeyConfig, hidden_taskbar_front, set_win_key_config,
     start_win_key_hook, take_pressed_win_chords,
@@ -39,9 +40,11 @@ impl AppState {
     /// the settings resolve to.
     pub(super) fn sync_win_key_hook(&mut self) {
         let keys = self.effective_win_keys();
+        let shortcuts = keys.shortcuts == WinKeyOwner::Hexway;
         let config = WinKeyConfig {
             open_start: keys.win_key == WinKeyOwner::Hexway,
-            shortcuts: keys.shortcuts == WinKeyOwner::Hexway,
+            shortcuts,
+            quick_link: quick_link_gate(shortcuts, self.bars.iter().map(|bar| &bar.spec.lineup)),
             exclusions: self.settings.effective.keys.win_key_exclusions.clone(),
         };
         if !self.takeover.phase.holds() || !config.takes_anything() {
@@ -86,6 +89,7 @@ impl AppState {
                 WinChord::Number(number, mods) => self.on_win_number(number, mods),
                 WinChord::Tray => self.open_tray_panel_by_keyboard(),
                 WinChord::Taskbar => self.open_start_windows_view(),
+                WinChord::QuickLink => self.toggle_quick_link_by_keyboard(),
             }
         }
     }
@@ -139,9 +143,9 @@ impl AppState {
         match plan {
             WinNumberAct::Nothing => {}
             WinNumberAct::Menu => self.open_window_menu(bar, slot.key, press.previous),
-            WinNumberAct::LaunchNew => {
+            WinNumberAct::LaunchNew { elevated } => {
                 self.close_flyout(false);
-                self.launch_from_slot(&slot, false);
+                self.launch_from_slot(&slot, elevated);
             }
             WinNumberAct::Activate(bits) => self.activate_window(bits, Some(slot.key)),
             WinNumberAct::Minimize(bits) => {
@@ -199,5 +203,31 @@ impl AppState {
         if let Some(previous) = self.press_active_now().previous {
             self.activate_window(previous, None);
         }
+    }
+}
+
+/// Whether Win+X opens the Quick Link menu: Hexway takes the shortcuts and a
+/// bar of `lineups` shows a Start button.
+fn quick_link_gate<'a>(shortcuts: bool, mut lineups: impl Iterator<Item = &'a BarLineup>) -> bool {
+    shortcuts && lineups.any(|lineup| lineup.contains(BarModule::StartButton))
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::quick_link_gate;
+    use crate::config::{BarLineup, BarModule, BarModules};
+
+    #[test]
+    fn win_x_is_hexways_only_with_the_shortcuts_and_a_start_button_shown() {
+        let start = BarLineup::home(BarModules::of(&[BarModule::StartButton, BarModule::Clock]));
+        let clock = BarLineup::home(BarModules::of(&[BarModule::Clock]));
+        assert!(quick_link_gate(true, [&clock, &start].into_iter()), "a Start button on some bar");
+        assert!(!quick_link_gate(true, [&clock, &clock].into_iter()), "no Start button on any bar");
+        assert!(!quick_link_gate(true, std::iter::empty()));
+        assert!(!quick_link_gate(false, [&start].into_iter()), "the shortcuts Windows'");
     }
 }

@@ -5,6 +5,7 @@
 
 // -- Crate Imports --
 use super::AppState;
+use crate::app::power_command::start_power;
 use crate::app::windows::grouping::text_key;
 use crate::config::{TileTarget, launcher_named};
 use crate::platform::{LaunchRequest, LaunchWindow};
@@ -12,8 +13,14 @@ use crate::ui::{StartRun, WidgetAction};
 
 impl AppState {
     pub(super) fn run_from_start(&mut self, run: StartRun) {
+        // Restart and Shut down, the way Start's run names: with Shift or not.
+        if let Some(power) = start_power(&run) {
+            return self.run_power(power);
+        }
         match run {
-            StartRun::Quick(action) => self.dispatch_action(WidgetAction::RunQuickAction(action)),
+            StartRun::Quick(action) | StartRun::ShiftedPower(action) => {
+                self.dispatch_action(WidgetAction::RunQuickAction(action));
+            }
             StartRun::Copy(text) => self.copy_to_clipboard(self.start.handle, text),
             StartRun::Command {
                 target: TileTarget::Routine(id),

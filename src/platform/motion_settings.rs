@@ -1,6 +1,7 @@
 //! What Windows says about motion and timing: whether client-area animations
-//! are on, the caret's blink period, the double-click time, and how long a
-//! notification stays. A change to the
+//! are on, the caret's blink period, the double-click time, how long a
+//! notification stays, the menu delay before a submenu opens, and whether
+//! access keys are underlined (both read as a menu opens). A change to the
 //! animation setting arrives as a `WM_SETTINGCHANGE` broadcast, which the host
 //! notes as a pending event.
 
@@ -10,13 +11,17 @@ use std::time::Duration;
 // -- Windows Imports --
 use windows::Win32::UI::Input::KeyboardAndMouse::GetDoubleClickTime;
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetCaretBlinkTime, SPI_GETCLIENTAREAANIMATION, SPI_GETMESSAGEDURATION, SPI_SETCLIENTAREAANIMATION,
+    GetCaretBlinkTime, SPI_GETCLIENTAREAANIMATION, SPI_GETKEYBOARDCUES, SPI_GETMENUSHOWDELAY, SPI_GETMESSAGEDURATION,
+    SPI_SETCLIENTAREAANIMATION,
     SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SystemParametersInfoW,
 };
 use windows::core::BOOL;
 
 /// What `GetCaretBlinkTime` returns when the caret does not blink.
 const NO_BLINK: u32 = u32::MAX;
+/// Windows' own menu delay, and the longest one kept, in milliseconds.
+const DEFAULT_MENU_DELAY: u32 = 400;
+const LONGEST_MENU_DELAY: u32 = 2000;
 
 /// Whether Windows animates its own windows ("Animation effects"). A failed
 /// query reads as on.
@@ -71,4 +76,60 @@ pub fn double_click_time() -> Duration {
     // SAFETY: a parameterless query of a system setting.
     let milliseconds = unsafe { GetDoubleClickTime() };
     Duration::from_millis(u64::from(milliseconds))
+}
+
+/// Whether Windows underlines access keys ("Underline access keys"). A
+/// failed query reads as off.
+pub fn keyboard_cues() -> bool {
+    let mut underlined = BOOL(0);
+    // SAFETY: the out-parameter is a valid `BOOL` for this query.
+    let queried = unsafe {
+        SystemParametersInfoW(
+            SPI_GETKEYBOARDCUES,
+            0,
+            Some((&mut underlined as *mut BOOL).cast()),
+            SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
+        )
+    };
+    queried.is_ok() && underlined.as_bool()
+}
+
+/// How long the pointer rests on a menu row before its submenu opens
+/// ("MenuShowDelay"), Windows' 400 ms when it cannot be read.
+pub fn menu_show_delay() -> Duration {
+    let mut milliseconds = 0u32;
+    // SAFETY: the out-parameter is a valid `u32` for this query.
+    let queried = unsafe {
+        SystemParametersInfoW(
+            SPI_GETMENUSHOWDELAY,
+            0,
+            Some((&mut milliseconds as *mut u32).cast()),
+            SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
+        )
+    };
+    menu_delay(queried.is_ok().then_some(milliseconds))
+}
+
+/// The menu delay Windows gave, kept within 0 to 2 s; its default when none.
+fn menu_delay(milliseconds: Option<u32>) -> Duration {
+    Duration::from_millis(u64::from(milliseconds.unwrap_or(DEFAULT_MENU_DELAY).min(LONGEST_MENU_DELAY)))
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::menu_delay;
+    use std::time::Duration;
+
+    #[test]
+    fn the_menu_delay_keeps_within_two_seconds_and_defaults_to_windows_own() {
+        assert_eq!(menu_delay(Some(0)), Duration::ZERO);
+        assert_eq!(menu_delay(Some(250)), Duration::from_millis(250));
+        assert_eq!(menu_delay(Some(2000)), Duration::from_millis(2000));
+        assert_eq!(menu_delay(Some(60_000)), Duration::from_millis(2000), "a registry value past reason");
+        assert_eq!(menu_delay(None), Duration::from_millis(400), "unreadable");
+    }
 }

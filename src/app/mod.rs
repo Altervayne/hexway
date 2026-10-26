@@ -20,6 +20,7 @@ mod installer_window;
 mod launch_mode;
 mod loop_worker;
 mod own_window_icon;
+mod power_command;
 mod quiet;
 mod request_worker;
 mod routine;

@@ -1,5 +1,5 @@
-//! The bar's own menu: a right-click on empty bar space, the Start button
-//! or a status element opens it where the pointer is, with the element's own
+//! The bar's own menu: a right-click on empty bar space or a status element
+//! opens it where the pointer is, with the element's own
 //! entries first, then Task Manager, Hexway's settings, Move bar where the
 //! bar's edge is the person's to change, and a hive of every window on the
 //! bar's screen. It shows no window, so a window coming or going leaves it
@@ -39,6 +39,7 @@ impl AppState {
             note: None,
             separated,
             confirm: None,
+            access: None,
         };
         let mut rows = self.status_menu_rows(bar, status);
         rows.extend([

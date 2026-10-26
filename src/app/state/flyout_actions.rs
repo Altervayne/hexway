@@ -241,5 +241,6 @@ fn action(
         note,
         separated,
         confirm,
+        access: None,
     }
 }

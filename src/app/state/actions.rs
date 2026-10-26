@@ -3,7 +3,8 @@
 
 // -- Crate Imports --
 use super::AppState;
-use crate::platform::{LaunchRequest, LaunchWindow, SystemPanel, open_system_panel};
+use crate::app::power_command::{PowerRun, dispatched_power, power_args};
+use crate::platform::{LaunchRequest, LaunchWindow, SystemPanel, fast_startup_on, open_system_panel};
 use super::settings_lifecycle::SettingsOpening;
 use crate::app::status::privacy_page;
 use crate::ui::{QuickAction, WidgetAction};
@@ -73,9 +74,10 @@ impl AppState {
                 self.request_launch("Show desktop", LaunchRequest::open(SHOW_DESKTOP_TARGET));
             }
             QuickAction::Snip => self.request_launch("Snip", LaunchRequest::open("ms-screenclip:")),
-            QuickAction::Restart => self.request_launch("Restart", shutdown(&["/r", "/t", "0"])),
-            QuickAction::ShutDown => {
-                self.request_launch("Shut down", shutdown(&["/s", "/hybrid", "/t", "0"]));
+            QuickAction::Restart | QuickAction::ShutDown => {
+                if let Some(run) = dispatched_power(quick) {
+                    self.run_power(run);
+                }
             }
             QuickAction::OpenHexwayConfig => match crate::config::default_config_path() {
                 // Open Hexway's own config file in whatever the shell associates
@@ -143,6 +145,22 @@ impl AppState {
         });
         if let Err(error) = scheduled {
             eprintln!("hexway: the panel did not open: {error}");
+        }
+    }
+}
+
+impl AppState {
+    /// Run Restart or Shut down the way `run` names (`power_command`): Fast
+    /// Startup is read now, only for a plain Shut down.
+    pub(super) fn run_power(&mut self, run: PowerRun) {
+        let (action, shifted) = run;
+        let fast_startup = action == QuickAction::ShutDown && !shifted && fast_startup_on();
+        let Some(arguments) = power_args(run, fast_startup) else {
+            return;
+        };
+        match action {
+            QuickAction::Restart => self.request_launch("Restart", shutdown(&arguments)),
+            _ => self.request_launch("Shut down", shutdown(&arguments)),
         }
     }
 }

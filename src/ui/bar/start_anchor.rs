@@ -10,7 +10,7 @@ use super::layout::{ContainerKind, WidgetPath};
 use super::pointer::StartAnchor;
 use super::spec::{ModuleKind, Orientation};
 use crate::config::DockEdge;
-use crate::render::LogicalRect;
+use crate::render::{LogicalPoint, LogicalRect};
 use crate::ui::start::START_SIZE;
 use crate::ui::widgets::logo_center;
 
@@ -44,6 +44,30 @@ impl Bar {
             .find(|element| element.kind == ModuleKind::StartButton)?
             .path;
         self.start_anchor_for(path, start_width)
+    }
+
+    /// Whether `position` is on the Start button, from the last frame.
+    pub fn start_button_at(&self, position: LogicalPoint) -> bool {
+        self.layout
+            .elements
+            .iter()
+            .any(|element| element.kind == ModuleKind::StartButton && element.hit.is_some_and(|hit| hit.contains(position)))
+    }
+
+    /// What a menu opened from the Start button stands off, in the bar's
+    /// DIPs, from the last frame: an island's own outline, or the button
+    /// across the whole band of a docked bar.
+    pub fn start_menu_anchor(&self) -> Option<LogicalRect> {
+        let element = self.layout.elements.iter().find(|element| element.kind == ModuleKind::StartButton)?;
+        let container = self.layout.containers.get(element.container)?;
+        if let ContainerKind::Island { .. } = container.kind {
+            return Some(container.bounds);
+        }
+        let visual = element.visual;
+        Some(match self.spec.orientation() {
+            Orientation::Horizontal => LogicalRect { top: 0.0, bottom: self.bar_size.height, ..visual },
+            Orientation::Vertical => LogicalRect { left: 0.0, right: self.bar_size.width, ..visual },
+        })
     }
 
     /// Where Start opens from the element at `path`.

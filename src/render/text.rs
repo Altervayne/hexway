@@ -6,7 +6,8 @@
 // -- Windows Imports --
 use windows::Win32::Graphics::DirectWrite::{
     DWRITE_FACTORY_TYPE_SHARED, DWRITE_FONT_FEATURE, DWRITE_FONT_FEATURE_TAG_TABULAR_FIGURES,
-    DWRITE_HIT_TEST_METRICS, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, DWRITE_TEXT_ALIGNMENT, DWRITE_TEXT_ALIGNMENT_CENTER,
+    DWRITE_HIT_TEST_METRICS, DWRITE_LINE_METRICS, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, DWRITE_TEXT_ALIGNMENT,
+    DWRITE_TEXT_ALIGNMENT_CENTER,
     DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_TEXT_ALIGNMENT_TRAILING, DWRITE_TEXT_METRICS,
     DWRITE_TEXT_RANGE, DWriteCreateFactory, IDWriteFactory, IDWriteFontCollection,
     IDWriteRenderingParams, IDWriteTextFormat, IDWriteTextLayout, IDWriteTextLayout1,
@@ -40,14 +41,17 @@ pub(super) fn text_error(error: windows::core::Error) -> Error {
 /// The shared text resources, pre-created and immutable. Owned by
 /// `RenderDevice`, shared by every bar and Start.
 pub struct TextCore {
-    factory: IDWriteFactory,
+    pub(super) factory: IDWriteFactory,
     /// One per style, in `TextStyle::ALL` order.
-    formats: Vec<IDWriteTextFormat>,
+    pub(super) formats: Vec<IDWriteTextFormat>,
     tabular_figures: IDWriteTypography,
     /// The monitor's defaults, for ClearType on opaque surfaces.
     default_rendering: IDWriteRenderingParams,
     /// The same with a raised grayscale contrast, for translucent surfaces.
     grayscale_rendering: IDWriteRenderingParams,
+    /// Each style's line height and baseline from the line's top, in
+    /// `TextStyle::ALL` order, measured once.
+    lines: Vec<(f32, f32)>,
 }
 
 impl TextCore {
@@ -76,13 +80,38 @@ impl TextCore {
         .map_err(text_error)?;
 
         let (default_rendering, grayscale_rendering) = create_rendering_params(&factory)?;
-        Ok(TextCore {
+        let mut core = TextCore {
             factory,
             formats,
             tabular_figures,
             default_rendering,
             grayscale_rendering,
-        })
+            lines: Vec::new(),
+        };
+        core.lines = TextStyle::ALL.iter().map(|style| core.measure_line(*style)).collect::<Result<_, _>>()?;
+        Ok(core)
+    }
+
+    /// The line height and the baseline from the line's top of one line in
+    /// `style`.
+    fn measure_line(&self, style: TextStyle) -> Result<(f32, f32), Error> {
+        let unbounded = LogicalSize {
+            width: f32::MAX,
+            height: f32::MAX,
+        };
+        let layout = self.create_layout("x", style, unbounded)?;
+        let mut line = [DWRITE_LINE_METRICS::default()];
+        let mut count = 0u32;
+        // SAFETY: a valid layout writes the metrics of its one line into a
+        // slot of one.
+        unsafe { layout.GetLineMetrics(Some(&mut line), &mut count) }.map_err(text_error)?;
+        Ok((line[0].height, line[0].baseline))
+    }
+
+    /// The line height and the baseline from the line's top of text in
+    /// `style`, as it draws.
+    pub(super) fn line_metrics(&self, style: TextStyle) -> (f32, f32) {
+        self.lines.get(style.index()).copied().unwrap_or((0.0, 0.0))
     }
 
     /// The rendering parameters for a surface: tuned grayscale for a
@@ -205,54 +234,6 @@ impl TextCore {
     /// frame.
     pub fn measure_context(&self) -> MeasureContext<'_> {
         MeasureContext { text_core: self }
-    }
-
-    /// The characters of `text` with no glyph in the font a style draws in,
-    /// each with its style: the tests' check that a language draws in
-    /// Hexway's own fonts.
-    #[cfg(test)]
-    pub fn missing_characters(&self, text: &str) -> Vec<(TextStyle, char)> {
-        let mut collection: Option<IDWriteFontCollection> = None;
-        // SAFETY: the out-param is a valid `Option` slot.
-        unsafe { self.factory.GetSystemFontCollection(&mut collection, false) }
-            .expect("the system fonts");
-        let collection = collection.expect("the system fonts");
-        let mut missing = Vec::new();
-        for style in TextStyle::ALL {
-            let format = &self.formats[style.index()];
-            let mut index = 0u32;
-            let mut exists = windows::core::BOOL::default();
-            // SAFETY: a valid format reports its family name into a buffer of
-            // the length it gave, its terminator included; the name then
-            // finds its family, whose first matching font is the one drawn.
-            let font = unsafe {
-                let mut name = vec![0u16; format.GetFontFamilyNameLength() as usize + 1];
-                format.GetFontFamilyName(&mut name).expect("a family name");
-                collection
-                    .FindFamilyName(
-                        windows::core::PCWSTR(name.as_ptr()),
-                        &mut index,
-                        &mut exists,
-                    )
-                    .expect("a family lookup");
-                collection.GetFontFamily(index).and_then(|family| {
-                    family.GetFirstMatchingFont(
-                        format.GetFontWeight(),
-                        format.GetFontStretch(),
-                        format.GetFontStyle(),
-                    )
-                })
-            }
-            .expect("the format's font");
-            for character in text.chars() {
-                // SAFETY: a valid font answers for one code point.
-                let has = unsafe { font.HasCharacter(u32::from(character)) };
-                if !has.is_ok_and(|has| has.as_bool()) {
-                    missing.push((style, character));
-                }
-            }
-        }
-        missing
     }
 }
 

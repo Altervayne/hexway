@@ -1,15 +1,23 @@
 //! Where the window list surface sits, and drawing it there: beside the
 //! button it was opened from, off the bar, and past the run chip when the two
 //! would overlap; the chip's own menu sits off the chip instead, on its side
-//! away from the bar. The icons its rows draw are asked for at its bar's
+//! away from the bar, and the Quick Link menu on Start's leading edge, within
+//! its screen's height. The icons its rows draw are asked for at its bar's
 //! scale, apart from the bars' own.
 
 // -- Crate Imports --
 use super::super::AppState;
 use super::super::chip_place::{chip_menu_placement, chip_placement, clear_of_chip};
-use crate::platform::PhysicalSize;
+use super::leading_place::leading_placement;
+use crate::platform::{PhysicalSize, ScreenRectangle};
 use crate::render::{Color, DpiScale, LogicalRect};
 use crate::tray::FaceOrder;
+use crate::ui::{FlyoutKind, WindowFlyout};
+
+/// How far a menu opened from Start stands off it, and what of its screen's
+/// height it leaves, past which it scrolls.
+const OFF_START: f32 = 8.0;
+const MENU_ROOM: f32 = 16.0;
 
 impl AppState {
     /// Place the surface beside its button and draw it; hide it when the bar
@@ -34,6 +42,11 @@ impl AppState {
         let anchor = self.flyout.anchor.or_else(|| bar.bar.window_button_rect(hit));
         let button = anchor.unwrap_or_default();
         self.flyout.placed_on = anchor;
+        // The Quick Link menu keeps to its screen's room, scrolling past it.
+        let quick_link = self.flyout.flyout.as_mut().filter(|flyout| flyout.kind() == FlyoutKind::QuickLink);
+        if let Some(flyout) = quick_link {
+            flyout.fit_room(Some(scale.physical_to_logical(work_area.bottom - work_area.top) - MENU_ROOM));
+        }
         // Captured first: a card showing a minimized window grows the panel.
         self.capture_flyout_windows(dpi);
         let Some(flyout) = &self.flyout.flyout else {
@@ -41,9 +54,17 @@ impl AppState {
         };
         let size = flyout.size();
         let (width, height) = (scale.logical_to_physical(size.width), scale.logical_to_physical(size.height));
-        let placement = match self.chip_menu_anchor(hit, scale) {
-            Some(plate) => chip_menu_placement(edge, plate, work_area, (width, height)),
-            None => {
+        let start = (flyout.kind() == FlyoutKind::QuickLink).then(|| ScreenRectangle {
+            left: bar_bounds.left + scale.logical_to_physical(button.left),
+            top: bar_bounds.top + scale.logical_to_physical(button.top),
+            right: bar_bounds.left + scale.logical_to_physical(button.right),
+            bottom: bar_bounds.top + scale.logical_to_physical(button.bottom),
+        });
+        let spacing = (scale.logical_to_physical(WindowFlyout::shadow_margin()), scale.logical_to_physical(OFF_START));
+        let placement = match (start, self.chip_menu_anchor(hit, scale)) {
+            (Some(start), _) => leading_placement(edge, start, work_area, (width, height), spacing),
+            (None, Some(plate)) => chip_menu_placement(edge, plate, work_area, (width, height)),
+            (None, None) => {
                 let center = (
                     bar_bounds.left + scale.logical_to_physical((button.left + button.right) / 2.0),
                     bar_bounds.top + scale.logical_to_physical((button.top + button.bottom) / 2.0),
@@ -78,6 +99,7 @@ impl AppState {
             Ok(()) => instance.visible = true,
             Err(error) => self.note_render_failure("window list surface draw failed", &error),
         }
+        self.place_and_draw_submenu();
         self.sync_thumbnails();
         // Shown, with every thumbnail registered or refused: the cards keep
         // their widths from here on.

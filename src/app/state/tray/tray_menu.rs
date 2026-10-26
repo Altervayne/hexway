@@ -41,6 +41,7 @@ impl AppState {
             note: None,
             separated,
             confirm: None,
+            access: None,
         };
         let mut rows = vec![row(action, label, false)];
         if self.tray_brought_back(id) {

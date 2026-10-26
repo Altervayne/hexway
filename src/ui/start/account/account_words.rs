@@ -24,6 +24,13 @@ pub(in crate::ui::start) const BACK_TO_PICTURE: TextKey = TextKey::new("start.sa
 pub(in crate::ui::start) const SLEEP: TextKey = TextKey::new("action.sleep");
 pub(in crate::ui::start) const HIBERNATE: TextKey = TextKey::new("action.hibernate");
 
+impl OffReason {
+    /// The line under a row that is off for this reason, wherever it shows.
+    pub fn note(self) -> TextKey {
+        off_note(self)
+    }
+}
+
 /// The line under a row that is off.
 pub(in crate::ui::start) fn off_note(reason: OffReason) -> TextKey {
     match reason {

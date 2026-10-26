@@ -13,6 +13,7 @@ const VK_CONTROL: u32 = 0x11;
 const VK_MENU: u32 = 0x12;
 const VK_B: u32 = 0x42;
 const VK_T: u32 = 0x54;
+const VK_X: u32 = 0x58;
 const DIGIT_BASE: u32 = 0x31;
 
 /// Which of the two switches takes what, and the apps that keep the key.
@@ -23,6 +24,9 @@ pub struct WinKeyConfig {
     /// Win+1 to 9 (and Shift, Ctrl, Alt with them), Win+T and Win+B follow
     /// Hexway (`shortcuts = hexway`).
     pub shortcuts: bool,
+    /// Win+X, alone, opens Hexway's Quick Link menu: with `shortcuts`, while
+    /// a bar shows a Start button.
+    pub quick_link: bool,
     /// The programs that keep the Windows key while they are in front,
     /// lower-cased: a full path or a file name.
     pub exclusions: Vec<String>,
@@ -54,6 +58,8 @@ pub enum WinChord {
     Tray,
     /// Win+T: Start's Windows section.
     Taskbar,
+    /// Win+X, alone: the Quick Link menu on Start.
+    QuickLink,
 }
 
 /// One key event, as the hook decodes it. `ours` marks Hexway's own injected
@@ -99,6 +105,7 @@ enum PendingKey {
     Digit(u8),
     Tray,
     Taskbar,
+    QuickLink,
 }
 
 impl PendingKey {
@@ -107,6 +114,7 @@ impl PendingKey {
             PendingKey::Digit(number) => DIGIT_BASE + u32::from(number) - 1,
             PendingKey::Tray => VK_B,
             PendingKey::Taskbar => VK_T,
+            PendingKey::QuickLink => VK_X,
         }
     }
 }
@@ -157,6 +165,11 @@ impl HookRules {
             if !gate.take {
                 return HookDirective::Pass;
             }
+            // Modifiers are seen only while Win is down: a release after Win's
+            // never arrives, so each hold starts clear, and a repeat keeps it.
+            if !self.win_down {
+                self.modifiers = WinChordMods::default();
+            }
             self.win_down = true;
             self.win_vk = key.vk;
             self.chord_used = false;
@@ -184,6 +197,7 @@ impl HookRules {
                 PendingKey::Digit(number) => WinChord::Number(number, self.modifiers),
                 PendingKey::Tray => WinChord::Tray,
                 PendingKey::Taskbar => WinChord::Taskbar,
+                PendingKey::QuickLink => WinChord::QuickLink,
             };
             return HookDirective::TakeChord(vec![chord]);
         }
@@ -231,6 +245,11 @@ impl HookRules {
                 self.pending = Some(PendingKey::Taskbar);
                 return HookDirective::Swallow;
             }
+            // Win+X with a modifier stays Windows'.
+            if key.vk == VK_X && config.quick_link && self.modifiers == WinChordMods::default() {
+                self.pending = Some(PendingKey::QuickLink);
+                return HookDirective::Swallow;
+            }
         }
         self.chord_used = true;
         HookDirective::Pass
@@ -238,10 +257,11 @@ impl HookRules {
 
     fn track_modifier(&mut self, key: HookKey) {
         let set = |slot: &mut bool| *slot = key.down;
+        // The hook reports each side's own key: VK_LSHIFT and VK_RSHIFT, and so on.
         match key.vk {
-            VK_SHIFT => set(&mut self.modifiers.shift),
-            VK_CONTROL => set(&mut self.modifiers.control),
-            VK_MENU => set(&mut self.modifiers.alt),
+            VK_SHIFT | 0xA0 | 0xA1 => set(&mut self.modifiers.shift),
+            VK_CONTROL | 0xA2 | 0xA3 => set(&mut self.modifiers.control),
+            VK_MENU | 0xA4 | 0xA5 => set(&mut self.modifiers.alt),
             _ => {}
         }
     }
@@ -277,7 +297,7 @@ fn digit(vk: u32) -> Option<u8> {
 mod tests {
     use super::{
         HookDirective, HookGate, HookKey, HookRules, InjectedKey, VK_B, VK_CONTROL, VK_LWIN,
-        VK_RWIN, VK_SHIFT, VK_T, WinChord, WinChordMods, WinKeyConfig,
+        VK_RWIN, VK_SHIFT, VK_T, VK_X, WinChord, WinChordMods, WinKeyConfig,
     };
 
     const PASS: HookDirective = HookDirective::Pass;
@@ -297,7 +317,7 @@ mod tests {
     }
 
     fn both() -> WinKeyConfig {
-        WinKeyConfig { open_start: true, shortcuts: true, exclusions: Vec::new() }
+        WinKeyConfig { open_start: true, shortcuts: true, quick_link: true, exclusions: Vec::new() }
     }
 
     #[test]
@@ -358,6 +378,41 @@ mod tests {
     }
 
     #[test]
+    fn plain_win_x_is_the_quick_link_menu_and_any_other_win_x_stays_windows() {
+        let mut rules = fresh();
+        rules.on_key(down(VK_LWIN), &both(), HookGate { take: TAKE });
+        assert_eq!(rules.on_key(down(VK_X), &both(), HookGate { take: TAKE }), SWALLOW);
+        assert_eq!(rules.on_key(up(VK_X), &both(), HookGate { take: TAKE }), SWALLOW);
+        assert_eq!(
+            rules.on_key(up(VK_LWIN), &both(), HookGate { take: TAKE }),
+            HookDirective::TakeChord(vec![WinChord::QuickLink])
+        );
+        // The left Shift, as the hook reports it, held with it.
+        let mut rules = fresh();
+        rules.on_key(down(VK_LWIN), &both(), HookGate { take: TAKE });
+        rules.on_key(down(0xA0), &both(), HookGate { take: TAKE });
+        assert_eq!(rules.on_key(down(VK_X), &both(), HookGate { take: TAKE }), PASS, "Win+Shift+X passes");
+        assert_eq!(rules.on_key(up(VK_LWIN), &both(), HookGate { take: TAKE }), PASS);
+        // Shift let go after Win: the next hold is plain again.
+        rules.on_key(down(VK_LWIN), &both(), HookGate { take: TAKE });
+        assert_eq!(rules.on_key(down(VK_X), &both(), HookGate { take: TAKE }), SWALLOW, "a new hold starts clear");
+        let mut rules = fresh();
+        rules.on_key(down(VK_RWIN), &both(), HookGate { take: TAKE });
+        rules.on_key(down(0xA1), &both(), HookGate { take: TAKE });
+        rules.on_key(down(VK_RWIN), &both(), HookGate { take: TAKE });
+        assert_eq!(rules.on_key(down(VK_X), &both(), HookGate { take: TAKE }), PASS, "Win's repeat keeps Shift");
+        // No Start button shown, or the shortcuts Windows'.
+        let no_start = WinKeyConfig { quick_link: false, ..both() };
+        let windows = WinKeyConfig { shortcuts: false, ..both() };
+        for config in [no_start, windows] {
+            let mut rules = fresh();
+            rules.on_key(down(VK_LWIN), &config, HookGate { take: TAKE });
+            assert_eq!(rules.on_key(down(VK_X), &config, HookGate { take: TAKE }), PASS, "{config:?}");
+            assert_eq!(rules.on_key(up(VK_LWIN), &config, HookGate { take: TAKE }), PASS, "{config:?}");
+        }
+    }
+
+    #[test]
     fn a_number_followed_by_another_key_flushes_the_digit_and_loses_nothing() {
         let mut rules = fresh();
         rules.on_key(down(VK_LWIN), &both(), HookGate { take: TAKE });
@@ -378,7 +433,7 @@ mod tests {
     #[test]
     fn with_only_start_on_the_numbers_are_windows_and_still_block_start() {
         let mut rules = fresh();
-        let start_only = WinKeyConfig { open_start: true, shortcuts: false, exclusions: Vec::new() };
+        let start_only = WinKeyConfig { open_start: true, shortcuts: false, quick_link: false, exclusions: Vec::new() };
         rules.on_key(down(VK_LWIN), &start_only, HookGate { take: TAKE });
         assert_eq!(rules.on_key(down(0x33), &start_only, HookGate { take: TAKE }), PASS, "Win+3 passes");
         assert_eq!(
@@ -391,7 +446,7 @@ mod tests {
     #[test]
     fn with_only_shortcuts_on_a_solo_tap_is_windows_start() {
         let mut rules = fresh();
-        let shortcuts_only = WinKeyConfig { open_start: false, shortcuts: true, exclusions: Vec::new() };
+        let shortcuts_only = WinKeyConfig { open_start: false, shortcuts: true, quick_link: true, exclusions: Vec::new() };
         rules.on_key(down(VK_LWIN), &shortcuts_only, HookGate { take: TAKE });
         assert_eq!(
             rules.on_key(up(VK_LWIN), &shortcuts_only, HookGate { take: TAKE }),

@@ -44,6 +44,7 @@ mod tests {
             note: None,
             separated: false,
             confirm: None,
+            access: None,
         }
     }
 

@@ -101,6 +101,7 @@ impl AppState {
                     note: None,
                     separated: false,
                     confirm: None,
+                    access: None,
                 });
             }
         }
@@ -119,6 +120,7 @@ impl AppState {
                     note: None,
                     separated: false,
                     confirm: None,
+                    access: None,
                 });
             }
         }
@@ -135,6 +137,7 @@ impl AppState {
                 note: None,
                 separated,
                 confirm: None,
+                access: None,
             });
         };
         let changed =

@@ -26,45 +26,16 @@ pub(super) const MARGIN: f32 = 8.0;
 /// The close button at a marked window row's end.
 pub(super) const CLOSE_SIDE: f32 = 24.0;
 
-/// Which surface this is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FlyoutKind {
-    /// An app's windows.
-    Picker,
-    Menu,
-    /// The slots that did not fit the bar.
-    Overflow,
-    /// A pinned app's name, for a button that does not draw it.
-    Tip,
-    /// The windows to make a hive of, and its name.
-    Capture,
-    /// A hive's name, colour and mode.
-    Naming,
-    /// A hive's members and what it does, from a hover.
-    HiveCard,
-    /// The bar's own menu, from a right-click away from its window buttons.
-    BarMenu,
-}
+pub use super::flyout_kind::FlyoutKind;
 
-impl FlyoutKind {
-    pub(super) fn width(self) -> f32 {
-        match self {
-            FlyoutKind::Menu | FlyoutKind::BarMenu => 240.0,
-            FlyoutKind::Picker | FlyoutKind::Overflow => 280.0,
-            FlyoutKind::Tip => super::preview_mode::TIP_WIDEST,
-            FlyoutKind::Capture => 440.0,
-            FlyoutKind::Naming => 280.0,
-            FlyoutKind::HiveCard => 420.0,
-        }
-    }
-}
-
-/// An open confirm on a row.
+/// An open confirm on a row; `shifted` once Shift was held at the click or
+/// key that opened it.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct RowConfirm {
     pub(super) row: usize,
     pub(super) question: String,
     pub(super) arming: Arming,
+    pub(super) shifted: bool,
 }
 
 /// A press in flight: its row, whether it went down on the close button, and
@@ -114,6 +85,15 @@ pub struct WindowFlyout {
     pub(super) earlier: Vec<Vec<FlyoutRow>>,
     /// What the name field copied or cut, for the clipboard.
     pub(super) copied: Option<String>,
+    /// Shift is held at the input being answered, as its own event says.
+    pub(super) shift: bool,
+    /// The most a panel's height may be, on a screen too short for all of it.
+    pub(super) room: Option<f32>,
+    /// The submenu open beside it, and the row that opened it.
+    pub(super) child: Option<Box<WindowFlyout>>,
+    pub(super) opener: Option<usize>,
+    /// Its access keys are underlined, as Windows says at its open.
+    pub(super) access_cues: bool,
 }
 
 impl WindowFlyout {
@@ -150,6 +130,11 @@ impl WindowFlyout {
             fitted: FittedText::default(),
             earlier: Vec::new(),
             copied: None,
+            shift: false,
+            room: None,
+            child: None,
+            opener: None,
+            access_cues: false,
         };
         flyout.selected = start_on
             .filter(|index| flyout.rows.get(*index).is_some_and(FlyoutRow::is_selectable))
@@ -206,7 +191,7 @@ impl WindowFlyout {
             .or_else(|| self.next_selectable(self.rows.len().saturating_sub(1), -1));
         self.scroll = self
             .scroll
-            .min(scrolling_rows(&self.rows).saturating_sub(1));
+            .min(scrolling_rows(&self.rows, self.row_look()).saturating_sub(1));
         self.keep_card_limit();
         self.reveal_selected();
         self.grown = self.grown.with(self.card_rows());
@@ -235,7 +220,7 @@ impl WindowFlyout {
     /// A list's width: a menu as wide as its words, within its bounds.
     fn list_width(&self) -> f32 {
         match self.kind {
-            FlyoutKind::Menu | FlyoutKind::BarMenu if self.fitted.width > 0.0 => self.fitted.width,
+            kind if kind.fits_words() && self.fitted.width > 0.0 => self.fitted.width,
             _ => self.panel_width(),
         }
     }
@@ -254,7 +239,7 @@ impl WindowFlyout {
         let extra = |index: usize| self.fitted.extra_height(index, confirming == Some(index));
         row_boxes(
             &self.rows,
-            self.list_width(),
+            (self.list_width(), self.row_look()),
             self.scroll,
             confirming,
             &extra,

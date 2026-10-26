@@ -2,7 +2,8 @@
 //! out, sleep and hibernate. Their `unsafe` and windows-rs use stays here, and
 //! the layer above calls a plain `Result`-returning function that names no
 //! windows-rs type. Restarting and shutting down go through `shutdown.exe`, a
-//! launch, which enables its own privilege; sleep enables it here.
+//! launch, which enables its own privilege; sleep enables it here. Whether
+//! Windows uses Fast Startup is read here too.
 
 // -- Windows Imports --
 use windows::Win32::Foundation::{CloseHandle, HANDLE, LUID};
@@ -19,7 +20,27 @@ use windows::Win32::System::Shutdown::{
 };
 
 // -- Crate Imports --
+use super::account::hibernation_ready;
+use super::registry_read::{Hive, dword};
 use super::{Error, most_recent_error_code};
+
+/// Where Windows keeps whether it shuts down with Fast Startup.
+const POWER_KEY: &str = r"SYSTEM\CurrentControlSet\Control\Session Manager\Power";
+const FAST_STARTUP_VALUE: &str = "HiberbootEnabled";
+
+/// Whether Windows shuts down with Fast Startup now, as its own Shut down
+/// does: read when asked, never written.
+pub fn fast_startup_on() -> bool {
+    fast_startup(dword(Hive::Machine, POWER_KEY, FAST_STARTUP_VALUE), hibernation_ready())
+}
+
+/// Whether Fast Startup is on from `hiberboot`, the `HiberbootEnabled` value
+/// when it reads, and whether the PC can hibernate: Windows hides Fast
+/// Startup and shuts down fully without hibernation, whatever the value
+/// says. A value that is missing or cannot be read counts as off.
+fn fast_startup(hiberboot: Option<u32>, hibernation_ready: bool) -> bool {
+    hiberboot.is_some_and(|enabled| enabled != 0) && hibernation_ready
+}
 
 /// Lock the workstation: the same action as Win+L or the security screen's
 /// "Lock". It is not destructive: nothing is closed and no session ends, only the
@@ -124,5 +145,24 @@ impl Drop for ShutdownPrivilege {
             let _ = AdjustTokenPrivileges(self.token, false, Some(&self.previous), 0, None, None);
             let _ = CloseHandle(self.token);
         }
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::fast_startup;
+
+    #[test]
+    fn fast_startup_is_on_only_with_its_value_set_and_hibernation_ready() {
+        assert!(fast_startup(Some(1), true));
+        assert!(!fast_startup(Some(1), false), "hibernation off: Windows shuts down fully");
+        assert!(!fast_startup(Some(0), true));
+        assert!(!fast_startup(Some(0), false));
+        assert!(!fast_startup(None, true), "missing or unreadable counts as off");
+        assert!(!fast_startup(None, false));
     }
 }

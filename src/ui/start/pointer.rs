@@ -129,6 +129,7 @@ impl Start {
                 let press = self.arrange.press.take();
                 let held = press.is_some_and(|press| press.held);
                 let clicks = button == StartButton::Primary || hit.is_some_and(Target::has_menu);
+                self.activation_shift = modifiers.shift;
                 if clicks && !held && hit.is_some() && hit == pressed {
                     if let Some(target) = hit {
                         outcome = match button {

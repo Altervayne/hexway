@@ -1,19 +1,24 @@
 //! Input for the window list surface: its pointer events, in its own DIPs, and
 //! the keys it takes while it has the focus, folded into the surface and acted
-//! on. The pointer over a preview keeps it up; leaving it starts its hide.
+//! on; its submenu's window's pointer events go to the submenu. The pointer
+//! over a preview keeps it up; leaving it starts its hide.
 
 // -- Crate Imports --
 use super::AppState;
 use super::start_input::PasteTarget;
 use super::timers::FLYOUT_DEADLINE_TIMER;
 use crate::app::input_words::{key_modifiers, start_key};
-use crate::platform::{Key, KeyEvent, MouseButton, MouseEvent};
+use crate::platform::{Key, KeyEvent, MouseButton, MouseEvent, WindowHandle, shift_held};
 use crate::render::{DpiScale, LogicalPoint};
-use crate::ui::{FlyoutKey, FlyoutOutcome, FlyoutPointer, WindowFlyout};
+use crate::ui::{FlyoutChoice, FlyoutKey, FlyoutOutcome, FlyoutPointer, WindowFlyout};
 
 impl AppState {
-    /// A pointer event reached the surface.
-    pub(super) fn on_flyout_mouse_input(&mut self, event: MouseEvent) {
+    /// A pointer event reached the surface's `window`, or its submenu's.
+    pub(super) fn on_flyout_mouse_input(&mut self, window: WindowHandle, event: MouseEvent) {
+        if window != self.flyout.handle {
+            self.on_submenu_mouse_input(event);
+            return;
+        }
         if !self.flyout.visible {
             return;
         }
@@ -29,6 +34,10 @@ impl AppState {
             MouseEvent::Exited => self.note_preview_pointer(false),
             _ => {}
         }
+        let shift = match event {
+            MouseEvent::Pressed { modifiers, .. } | MouseEvent::Released { modifiers, .. } => Some(modifiers.shift),
+            _ => None,
+        };
         let pointer = match event {
             MouseEvent::Moved { position } => FlyoutPointer::Moved(local(position)),
             MouseEvent::Exited | MouseEvent::CaptureLost => FlyoutPointer::Exited,
@@ -52,9 +61,18 @@ impl AppState {
             }
             _ => return,
         };
+        match pointer {
+            FlyoutPointer::Moved(point) => self.note_menu_hover(Some(point)),
+            FlyoutPointer::Exited => self.note_menu_hover(None),
+            FlyoutPointer::Pressed(_) => self.flyout.submenu.by_keyboard = false,
+            _ => {}
+        }
         let Some(flyout) = &mut self.flyout.flyout else {
             return;
         };
+        if let Some(shift) = shift {
+            flyout.set_shift(shift);
+        }
         let outcome = flyout.on_pointer(pointer);
         self.follow_toolbar_card(matches!(pointer, FlyoutPointer::Pressed(_)));
         self.act_on_flyout_outcome(outcome);
@@ -62,6 +80,11 @@ impl AppState {
 
     /// A key reached the surface.
     pub(super) fn on_flyout_key(&mut self, event: KeyEvent) {
+        // The key's own Shift: a command key carries it, a character reads it.
+        let shift = match event {
+            KeyEvent::Pressed { modifiers, .. } => modifiers.shift,
+            _ => shift_held(),
+        };
         let key = match event {
             KeyEvent::Pressed { key, repeat, modifiers } => match key {
                 Key::ArrowUp => FlyoutKey::Up,
@@ -80,9 +103,11 @@ impl AppState {
             KeyEvent::Character(character) => FlyoutKey::Character(character),
             _ => return,
         };
+        self.flyout.submenu.by_keyboard = true;
         let Some(flyout) = &mut self.flyout.flyout else {
             return;
         };
+        flyout.set_shift(shift);
         let outcome = flyout.on_key(key);
         self.act_on_flyout_outcome(outcome);
     }
@@ -109,7 +134,10 @@ impl AppState {
             return;
         }
         if let Some(choice) = outcome.choice {
-            self.on_flyout_choice(choice);
+            let quick_link = matches!(choice, FlyoutChoice::Action(action) if self.run_quick_link_choice(action, outcome.shift));
+            if !quick_link {
+                self.on_flyout_choice(choice);
+            }
             return;
         }
         if outcome.redraw {

@@ -115,19 +115,21 @@ impl AppState {
 /// One step of closing the window list surface.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum FlyoutCloseStep {
+    /// Hide its submenu, and forget the pointer's rest there.
+    HideSubmenu,
     /// Give the focus back to the window the surface opened over.
     ReturnFocus,
     Hide,
 }
 
-/// The steps that close the window list surface, in order: the focus goes
-/// back while the surface still holds it, so Windows never hands the
-/// foreground to whatever is next in between.
+/// The steps that close the window list surface, in order: its submenu goes
+/// first, and the focus goes back while the surface still holds it, so
+/// Windows never hands the foreground to whatever is next in between.
 pub(super) fn flyout_close_steps(give_focus_back: bool) -> &'static [FlyoutCloseStep] {
     if give_focus_back {
-        &[FlyoutCloseStep::ReturnFocus, FlyoutCloseStep::Hide]
+        &[FlyoutCloseStep::HideSubmenu, FlyoutCloseStep::ReturnFocus, FlyoutCloseStep::Hide]
     } else {
-        &[FlyoutCloseStep::Hide]
+        &[FlyoutCloseStep::HideSubmenu, FlyoutCloseStep::Hide]
     }
 }
 
@@ -199,11 +201,11 @@ mod tests {
     }
 
     #[test]
-    fn the_focus_goes_back_before_the_surface_hides() {
+    fn the_submenu_goes_first_and_the_focus_goes_back_before_the_surface_hides() {
         assert_eq!(
             flyout_close_steps(true),
-            [FlyoutCloseStep::ReturnFocus, FlyoutCloseStep::Hide]
+            [FlyoutCloseStep::HideSubmenu, FlyoutCloseStep::ReturnFocus, FlyoutCloseStep::Hide]
         );
-        assert_eq!(flyout_close_steps(false), [FlyoutCloseStep::Hide]);
+        assert_eq!(flyout_close_steps(false), [FlyoutCloseStep::HideSubmenu, FlyoutCloseStep::Hide]);
     }
 }

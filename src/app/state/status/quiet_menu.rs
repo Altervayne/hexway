@@ -24,7 +24,7 @@ use crate::ui::{FlyoutRow, MenuAction};
 const NOTIFICATIONS_PAGE: &str = "ms-settings:notifications";
 
 fn action_row(action: MenuAction, label: String, note: Option<String>, separated: bool) -> FlyoutRow {
-    FlyoutRow::Action { action, label, note, separated, confirm: None }
+    FlyoutRow::Action { action, label, note, separated, confirm: None, access: None }
 }
 
 impl AppState {

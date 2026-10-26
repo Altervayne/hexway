@@ -86,19 +86,34 @@ impl AppState {
     /// Open the shell `[start] terminal` names, as administrator when
     /// `elevated`.
     pub(super) fn open_terminal(&mut self, elevated: bool) {
-        let terminal_app = self
-            .apps
-            .list()
-            .iter()
-            .find(|app| WINDOWS_TERMINAL_APPS.iter().any(|known| app.parsing_name.eq_ignore_ascii_case(known)))
-            .map(|app| app.parsing_name.clone());
+        self.open_shell(self.settings.effective.start_terminal.clone(), elevated);
+    }
+
+    /// Open the shell `choice` names, as Terminal does, as administrator when
+    /// `elevated`.
+    pub(super) fn open_shell(&mut self, choice: TerminalChoice, elevated: bool) {
         let launch = BuiltinLaunch::Terminal {
-            choice: self.settings.effective.start_terminal.clone(),
+            choice,
             elevated,
-            terminal_app,
+            terminal_app: self.terminal_app(),
         };
         let token = if elevated { "terminal_admin" } else { "terminal" };
         self.send_builtin(token, launch);
+    }
+
+    /// Windows Terminal's app, when the apps list holds it.
+    fn terminal_app(&self) -> Option<String> {
+        self.apps
+            .list()
+            .iter()
+            .find(|app| WINDOWS_TERMINAL_APPS.iter().any(|known| app.parsing_name.eq_ignore_ascii_case(known)))
+            .map(|app| app.parsing_name.clone())
+    }
+
+    /// Whether Windows Terminal is on this PC, its alias or its app, so the
+    /// automatic choice opens it.
+    pub(super) fn windows_terminal_installed(&self) -> bool {
+        self.apps.shells.as_ref().is_some_and(|shells| shells.terminal_alias.is_some()) || self.terminal_app().is_some()
     }
 
     /// Terminal set to one of the person's quick commands runs that command

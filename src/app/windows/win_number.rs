@@ -1,8 +1,9 @@
 //! What Win+number does to a window button, as Windows' own taskbar does it
 //! (WK-4): a button not running launches; one running and not in front comes
 //! forward; one window in front minimizes; several in front cycle on each
-//! press. Win+Shift+number opens a new window, never elevated; Win+Ctrl+number
-//! cycles after the window in front; Win+Alt+number opens the button's menu. A
+//! press. Win+Shift+number opens a new window, as administrator with Ctrl
+//! too; Win+Ctrl+number cycles after the window in front; Win+Alt+number
+//! opens the button's menu. A
 //! number past the last button names no button and does nothing.
 
 // -- Crate Imports --
@@ -22,8 +23,9 @@ pub enum WinNumberAct {
     Nothing,
     /// Open the button's menu.
     Menu,
-    /// Launch the pinned app, or a new window of the running one.
-    LaunchNew,
+    /// Launch the pinned app, or a new window of the running one, as
+    /// administrator when `elevated`.
+    LaunchNew { elevated: bool },
     Activate(isize),
     Minimize(isize),
 }
@@ -45,13 +47,13 @@ pub fn win_number_plan(
         return WinNumberAct::Menu;
     }
     if input.shift {
-        return WinNumberAct::LaunchNew;
+        return WinNumberAct::LaunchNew { elevated: input.control };
     }
     if windows.is_empty() {
         return if just_launched && !input.control {
             WinNumberAct::Nothing
         } else {
-            WinNumberAct::LaunchNew
+            WinNumberAct::LaunchNew { elevated: false }
         };
     }
     if input.control {
@@ -102,14 +104,14 @@ mod tests {
         assert_eq!(plan(start + Duration::from_millis(100)), WinNumberAct::Nothing, "a key bounce");
         let later = start + Duration::from_secs(2);
         assert!(launches.is_pending(7, later));
-        assert_eq!(plan(later), WinNumberAct::LaunchNew, "never absorbed for the whole wait");
+        assert_eq!(plan(later), WinNumberAct::LaunchNew { elevated: false }, "never absorbed for the whole wait");
     }
 
     #[test]
     fn not_running_launches_and_a_press_on_a_launch_just_made_waits() {
         assert_eq!(
             win_number_plan(&[], false, front(None), PLAIN, None, None),
-            WinNumberAct::LaunchNew
+            WinNumberAct::LaunchNew { elevated: false }
         );
         assert_eq!(
             win_number_plan(&[], true, front(None), PLAIN, None, None),
@@ -118,7 +120,8 @@ mod tests {
         let control = WinNumberInput { control: true, ..PLAIN };
         assert_eq!(
             win_number_plan(&[], true, front(None), control, None, None),
-            WinNumberAct::LaunchNew
+            WinNumberAct::LaunchNew { elevated: false },
+            "Ctrl alone never elevates"
         );
     }
 
@@ -173,7 +176,7 @@ mod tests {
         let both = WinNumberInput { shift: true, control: true, alt: false };
         assert_eq!(
             win_number_plan(&[7], false, front(Some(7)), shift, Some(7), Some(7)),
-            WinNumberAct::LaunchNew,
+            WinNumberAct::LaunchNew { elevated: false },
             "never the minimize"
         );
         assert_eq!(win_number_plan(&[7], false, front(None), alt, None, None), WinNumberAct::Menu);
@@ -188,8 +191,13 @@ mod tests {
         );
         assert_eq!(
             win_number_plan(&[1, 2], false, front(Some(9)), both, Some(9), Some(9)),
-            WinNumberAct::LaunchNew,
-            "Shift wins over Ctrl"
+            WinNumberAct::LaunchNew { elevated: true },
+            "Shift wins over Ctrl, and the two together open it as administrator"
+        );
+        assert_eq!(
+            win_number_plan(&[], false, front(None), both, None, None),
+            WinNumberAct::LaunchNew { elevated: true },
+            "a pinned app not running too"
         );
     }
 }

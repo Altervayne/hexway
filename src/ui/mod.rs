@@ -32,6 +32,9 @@ pub use bar::{
     PointerEvent, StartAnchor, StartSlice, StatusGesture, StatusImage, StatusPointer, WindowButtonHit,
     SlotFace, WindowChild, WindowListView, WindowSlot, band_thickness, hive_monograms,
 };
+#[cfg(test)]
+pub(crate) use popups::LINK_ROWS;
+pub use popups::{HoverAt, HoverStep, QuickLinkFacts, QuickLinkItem, QuickLinkScope, hover_step, quick_link_rows};
 pub use popups::{
     CardLayout, FlyoutChoice, FlyoutKey, FlyoutKind, FlyoutOutcome, FlyoutPointer, FlyoutRow,
     MenuAction, OutlinePainter, ThumbButtonShown, ThumbPicture, VOLUME_CHIP_SIZE, VolumeChipContent, VolumeChipPainter,
