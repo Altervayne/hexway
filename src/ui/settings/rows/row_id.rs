@@ -178,17 +178,19 @@ pub(in crate::ui) enum RowId {
     /// Start's mirror of the name and picture its footer shows.
     AccountName,
     AccountPicture,
-    /// The Start button: Appearance's way to its page, how it looks, what it
-    /// shows, its glyph, letters and picture, where a picture filling it
-    /// sits, and the line under it.
+    /// The Start button: Appearance's way to its page, the preview, what it
+    /// shows, the line under it and the search field, its glyph, letters and
+    /// picture, whether a picture fills it, and where a filling one sits.
     StartButtonPage,
-    StartButtonCrops,
+    StartButtonPreview,
     StartButton,
+    StartButtonUnderline,
+    StartButtonSearch,
     StartButtonGlyphs,
     StartButtonLetters,
     StartButtonPicture,
+    StartButtonFill,
     StartButtonCrop,
-    StartButtonUnderline,
     /// The colours: Appearance's surfaces and its way to the Colours page,
     /// that page's rows, and the person's presets by their place.
     Surfaces,

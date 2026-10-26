@@ -35,7 +35,6 @@ pub(super) use start_button::{StartButton, logo_center};
 #[cfg(test)]
 pub(in crate::ui) use start_button::field_frame;
 pub use start_picture::StartPicture;
-pub(in crate::ui) use start_picture::{container as start_container, draw_start_picture};
 pub(super) use telemetry::{Telemetry, TelemetryCells};
 pub(in crate::ui) use telemetry::telemetry_main;
 #[cfg(test)]

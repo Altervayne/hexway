@@ -5,7 +5,7 @@
 
 // -- Crate Imports --
 use super::spec::{BarSpec, Density, ModuleKind, Orientation};
-use crate::config::{BarWidth, DockEdge};
+use crate::config::{BarWidth, DockEdge, StartButtonSearch};
 use crate::ui::status::IndicatorKind;
 use crate::ui::widgets::{cluster_main, telemetry_main};
 
@@ -182,9 +182,9 @@ pub(super) fn indicator_gap(spec: &BarSpec) -> f32 {
 }
 
 /// Whether the Start button is compact however long the bar is: a slim bar
-/// has no room for the field, and a centred group heads with the logo alone.
+/// has no room for the field, and the field may be turned off.
 pub(super) fn start_always_compact(spec: &BarSpec) -> bool {
-    spec.is_slim() || spec.is_centred()
+    spec.is_slim() || spec.start_search == StartButtonSearch::Off
 }
 
 // #########

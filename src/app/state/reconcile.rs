@@ -226,6 +226,7 @@ impl AppState {
         // A hidden popped-out bar draws when it next shows.
         if bar_instance.pop.as_ref().is_some_and(|pop| pop.is_hidden()) {
             bar_instance.repaint_owed = true;
+            self.follow_start_slice(index);
             return;
         }
         match bar_instance.draw(&self.render_device, &self.settings.palette, self.motion_scale) {

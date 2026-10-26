@@ -12,15 +12,16 @@ use super::look_keys::{
 use super::colors::{KEY_OBJECT_COLORS, KEY_SURFACES, KEY_TEXT};
 use super::region_keys::{KEY_LANGUAGE, SECTION_REGION};
 use super::start_button::{
-    KEY_START_BUTTON, KEY_START_BUTTON_FOCUS, KEY_START_BUTTON_ICON, KEY_START_BUTTON_UNDERLINE,
-    KEY_START_BUTTON_ZOOM,
+    KEY_START_BUTTON, KEY_START_BUTTON_FOCUS, KEY_START_BUTTON_ICON, KEY_START_BUTTON_SEARCH,
+    KEY_START_BUTTON_UNDERLINE, KEY_START_BUTTON_ZOOM,
 };
 use super::status_keys::{KEY_SAMPLE_INTERVAL, KEY_SECONDS, SECTION_CLOCK, SECTION_MONITORING};
 use crate::config::screens::{KEY_HOTKEY_SCREEN, KEY_NEW_SCREENS, SECTION_SCREENS};
 use crate::config::status::{
-    KEY_AGENDA, KEY_BLUETOOTH_GUARD, KEY_CALM_ON_SAVER, KEY_HIDDEN_APPS, KEY_ICONS, KEY_INDICATOR_APPS, KEY_LINGER,
-    KEY_LIVING_MARK, KEY_MIDDLE_CLICK, KEY_MIXER, KEY_NETWORK_NAME, KEY_NEXT_EVENT, KEY_PLACE, KEY_PLACE_CENTRED,
-    KEY_PRESENTING, KEY_QUIET_HOTKEY, KEY_STARTUP_REVEAL, KEY_TITLES, KEY_WHEEL, SECTION_CALENDAR, SECTION_MEDIA,
+    CentredMediaPlace, KEY_AGENDA, KEY_BLUETOOTH_GUARD, KEY_CALM_ON_SAVER, KEY_HIDDEN_APPS, KEY_ICONS, KEY_INDICATOR_APPS, KEY_LINGER,
+    KEY_LIVING_MARK, KEY_MIDDLE_CLICK, KEY_MIXER, KEY_NETWORK_NAME, KEY_NEXT_EVENT, KEY_PLACE, KEY_PLACE_CENTERED,
+    KEY_PRESENTING, KEY_QUIET_HOTKEY, KEY_STARTUP_REVEAL, KEY_TITLES, KEY_WHEEL, OLDER_KEY_PLACE_CENTRED,
+    SECTION_CALENDAR, SECTION_MEDIA,
     SECTION_PERSONALITY,
     SECTION_QUICK_SETTINGS, SECTION_QUIET, calendar_file_key, world_label_key, world_zone_key,
 };
@@ -135,6 +136,7 @@ impl SettingKey {
             SettingKey::StartButtonFocus => KEY_START_BUTTON_FOCUS,
             SettingKey::StartButtonZoom => KEY_START_BUTTON_ZOOM,
             SettingKey::StartButtonUnderline => KEY_START_BUTTON_UNDERLINE,
+            SettingKey::StartButtonSearch => KEY_START_BUTTON_SEARCH,
             SettingKey::Surfaces => KEY_SURFACES,
             SettingKey::Text => KEY_TEXT,
             SettingKey::ObjectColors => KEY_OBJECT_COLORS,
@@ -150,7 +152,7 @@ impl SettingKey {
             SettingKey::MediaLinger => KEY_LINGER,
             SettingKey::MediaHidden => KEY_HIDDEN_APPS,
             SettingKey::MediaPlace => KEY_PLACE,
-            SettingKey::MediaPlaceCentred => KEY_PLACE_CENTRED,
+            SettingKey::MediaPlaceCentred => KEY_PLACE_CENTERED,
             SettingKey::QuickIcons => KEY_ICONS,
             SettingKey::QuickNetworkName => KEY_NETWORK_NAME,
             SettingKey::QuickBluetoothGuard => KEY_BLUETOOTH_GUARD,
@@ -167,6 +169,43 @@ impl SettingKey {
             SettingKey::AccountPictureFocus => KEY_PICTURE_FOCUS,
             SettingKey::AccountPictureZoom => KEY_PICTURE_ZOOM,
         }
+    }
+
+    /// The name an earlier build wrote the key under. It is still read, and
+    /// wins when both are written: Hexway never leaves it behind, so only an
+    /// earlier build can have written it beside the new one, and later. Every
+    /// write and reset takes it out.
+    pub(in crate::config) fn older_name(self) -> Option<&'static str> {
+        match self {
+            SettingKey::MediaPlaceCentred => Some(OLDER_KEY_PLACE_CENTRED),
+            _ => None,
+        }
+    }
+
+    /// The names the key is read under, the one that wins first.
+    pub(in crate::config) fn read_names(self) -> impl Iterator<Item = &'static str> {
+        self.older_name().into_iter().chain([self.name()])
+    }
+
+    /// Whether `value` written under the key's older name reads as one of
+    /// the key's values: an older name that does not read gives way.
+    fn older_reads(self, value: &str) -> bool {
+        match self {
+            SettingKey::MediaPlaceCentred => CentredMediaPlace::parse(value).is_ok(),
+            _ => false,
+        }
+    }
+
+    /// The value the key takes from its names, `value_of` giving a name's
+    /// value and `text` that value's text: the older name's while it reads,
+    /// else the name Hexway writes.
+    pub(in crate::config) fn winning_value<Value>(
+        self,
+        value_of: impl Fn(&'static str) -> Option<Value>,
+        text: impl Fn(&Value) -> &str,
+    ) -> Option<Value> {
+        let older = self.older_name().and_then(&value_of).filter(|value| self.older_reads(text(value).trim()));
+        older.or_else(|| value_of(self.name()))
     }
 }
 

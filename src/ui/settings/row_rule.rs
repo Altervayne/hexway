@@ -14,7 +14,8 @@ use super::pages::Page;
 use super::rows::RowId;
 use super::screen_rows::is_screen_row;
 use super::taskbar_page::{TaskbarState, replaces};
-use crate::config::{BarForm, BarProfile, BarVisibility, TileIcon};
+use super::colours::{filling, pictured};
+use crate::config::{BarForm, BarProfile, BarVisibility, StartButtonMode};
 use crate::locale::TextKey;
 use crate::ui::copy::Phrase;
 
@@ -95,8 +96,15 @@ pub(in crate::ui) fn revealer(model: &SettingsModel, screen: usize, id: RowId) -
     if preview && model.import_preview.is_none() {
         return Some(Revealer { row: RowId::ImportSetup, condition: None });
     }
-    if id == RowId::StartButtonCrop && !matches!(model.settings.look.start_button.icon, Some(TileIcon::Image(_))) {
-        return Some(Revealer { row: RowId::StartButtonPicture, condition: None });
+    // A picture reveals its fill, and a filling one its position.
+    let look = &model.settings.look.start_button;
+    let start_button = match id {
+        RowId::StartButtonFill | RowId::StartButtonCrop if !pictured(look) => Some(RowId::StartButtonPicture),
+        RowId::StartButtonCrop if !filling(look) => Some(RowId::StartButtonFill),
+        _ => None,
+    };
+    if let Some(row) = start_button {
+        return Some(Revealer { row, condition: None });
     }
     let bar = model.screens.get(screen).map(|line| &line.bar)?;
     let pop_out = bar.pop_out.visibility == BarVisibility::PopOut;
@@ -145,6 +153,9 @@ pub(in crate::ui) fn reason(model: &SettingsModel, page: Page, screen: usize, id
         (RowId::Uninstall, _) if !model.installed => held(copy::NOT_INSTALLED, None),
         (RowId::TrayIcons, _) if model.calendar.tray.is_empty() && !replaces(model) => {
             held(copy::TRAY_BESIDE, Some(Page::Taskbar))
+        }
+        (RowId::StartButtonUnderline, _) if model.settings.look.start_button.mode == StartButtonMode::Logo => {
+            held(copy::START_BUTTON_UNDERLINE_LOGO, None)
         }
         _ => None,
     }

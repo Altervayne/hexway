@@ -262,6 +262,7 @@ mod tests {
             alignment: crate::config::BarAlignment::Left,
             media_place: crate::config::MediaPlace::BarEnd,
             centred_media_place: crate::config::CentredMediaPlace::Left,
+            start_search: crate::config::StartButtonSearch::WhenRoom,
         }
     }
 
@@ -272,6 +273,7 @@ mod tests {
             focus: (50, 50),
             zoom: 100,
             underline: true,
+            search: crate::config::StartButtonSearch::WhenRoom,
         }
     }
 

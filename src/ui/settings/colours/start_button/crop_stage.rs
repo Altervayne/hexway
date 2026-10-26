@@ -68,7 +68,7 @@ impl SettingsView {
         let scale = context.dpi_scale();
         let request = picture_request(&name, PictureFit::Contain, (STAGE_WIDTH, STAGE_HEIGHT), scale);
         let key = request.key;
-        self.colours.start_button.wanted.push(request);
+        self.want_picture(request);
         if let Some((pixel_width, pixel_height)) = context.image_size(key) {
             context.draw_image(key, stage, 1.0)?;
             let pixel = scale.device_pixel();

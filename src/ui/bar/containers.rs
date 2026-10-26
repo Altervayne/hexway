@@ -69,7 +69,8 @@ pub(super) fn toward_screen_edge(edge: DockEdge, distance: f32) -> LogicalPoint 
 }
 
 /// The islands' elevation: a key shadow and an ambient edge on premium, a
-/// tighter ambient shadow on console. Drawn before anything else.
+/// tighter ambient shadow on console. Drawn before anything else, and under
+/// any clips open, so a preview of the bar casts it inside its own.
 pub(super) fn draw_elevation(
     context: &mut RenderContext<'_>,
     layout: &BarLayout,
@@ -96,13 +97,13 @@ pub(super) fn draw_elevation(
     };
     let (round, pointed) = (islands(true), islands(false));
     if look.spec.is_console() {
-        return context.draw_shadow(&pointed, shadow(1.0, 3.0, palette.shadow_ambient));
+        return context.draw_shadow_in_clips(&pointed, shadow(1.0, 3.0, palette.shadow_ambient));
     }
     // Round glass takes a soft key and a crisp ambient edge; a hexagon takes a
     // tighter key alone.
-    context.draw_shadow(&round, shadow(2.0, 8.0, palette.shadow_key))?;
-    context.draw_shadow(&round, shadow(0.0, 1.0, palette.shadow_ambient))?;
-    context.draw_shadow(&pointed, shadow(2.0, 4.0, palette.shadow_key))
+    context.draw_shadow_in_clips(&round, shadow(2.0, 8.0, palette.shadow_key))?;
+    context.draw_shadow_in_clips(&round, shadow(0.0, 1.0, palette.shadow_ambient))?;
+    context.draw_shadow_in_clips(&pointed, shadow(2.0, 4.0, palette.shadow_key))
 }
 
 pub(super) fn draw_containers(

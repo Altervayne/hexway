@@ -47,6 +47,9 @@ pub enum SettingKey {
     StartButtonFocus,
     StartButtonZoom,
     StartButtonUnderline,
+    /// Whether the Start button widens into a search field where there is
+    /// room.
+    StartButtonSearch,
     Surfaces,
     Text,
     ObjectColors,
@@ -99,7 +102,7 @@ pub enum SettingKey {
 
 impl SettingKey {
     /// Every key, for the locks `config.ini` sets.
-    pub const ALL: [SettingKey; 73] = [
+    pub const ALL: [SettingKey; 74] = [
         SettingKey::Preset,
         SettingKey::Form,
         SettingKey::BarStyle,
@@ -137,6 +140,7 @@ impl SettingKey {
         SettingKey::StartButtonFocus,
         SettingKey::StartButtonZoom,
         SettingKey::StartButtonUnderline,
+        SettingKey::StartButtonSearch,
         SettingKey::Surfaces,
         SettingKey::Text,
         SettingKey::ObjectColors,

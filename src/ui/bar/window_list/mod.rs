@@ -42,7 +42,7 @@ pub(super) use freeze::WindowListState;
 pub(super) use marks::{active_line_rect, icon_rect, pip_rect, segment_rects};
 #[cfg(test)]
 pub(super) use marks::slot_icon_rect;
-pub(super) use placement::{WindowListInput, lay_window_list};
+pub(super) use placement::{LaidList, WindowListInput, lay_window_list};
 pub use progress_lane::{LaneState, ProgressShown, progress_percent};
 pub(in crate::ui) use progress_lane::lane_matches;
 pub(super) use room::{list_floor, list_padding, whole_list_run};

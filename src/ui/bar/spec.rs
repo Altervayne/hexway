@@ -6,7 +6,7 @@
 // -- Crate Imports --
 use crate::config::{
     BarAlignment, BarForm, BarLineup, BarModule, BarStyle, BarWidth, CentredMediaPlace, Detail, Details, DockEdge,
-    MediaPlace, StatusIcons,
+    MediaPlace, StartButtonSearch, StatusIcons,
 };
 use crate::locale::Catalog;
 use crate::render::LogicalRect;
@@ -43,6 +43,9 @@ pub struct BarSpec {
     /// Where the media controls sit on a left-aligned and on a centred bar.
     pub media_place: MediaPlace,
     pub centred_media_place: CentredMediaPlace,
+    /// Whether the Start button widens into a search field where there is
+    /// room.
+    pub start_search: StartButtonSearch,
 }
 
 /// Where the media controls sit along this bar.

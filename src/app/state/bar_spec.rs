@@ -8,7 +8,7 @@
 // -- Crate Imports --
 use crate::config::{
     BarAlignment, BarForm, BarLineup, BarStyle, BarWidth, CentredMediaPlace, Details, DockEdge, EffectiveBar,
-    EffectiveSettings, MediaPlace, StatusIcon, StatusIcons, WindowScope,
+    EffectiveSettings, MediaPlace, StartButtonSearch, StatusIcon, StatusIcons, WindowScope,
 };
 use crate::render::SurfaceOpacity;
 use crate::ui::{BarSpec as UiBarSpec, band_thickness};
@@ -43,6 +43,9 @@ pub(super) struct BarSpec {
     pub(super) alignment: BarAlignment,
     pub(super) media_place: MediaPlace,
     pub(super) centred_media_place: CentredMediaPlace,
+    /// Whether the Start button widens into a search field where there is
+    /// room.
+    pub(super) start_search: StartButtonSearch,
 }
 
 /// The icons the status cluster shows of the `wanted` ones: the battery only
@@ -79,6 +82,7 @@ impl BarSpec {
             alignment: bar.alignment,
             media_place: settings.media.place,
             centred_media_place: settings.media.place_centred,
+            start_search: look.start_button.search,
         }
     }
 
@@ -98,6 +102,7 @@ impl BarSpec {
             alignment: self.alignment,
             media_place: self.media_place,
             centred_media_place: self.centred_media_place,
+            start_search: self.start_search,
         }
     }
 

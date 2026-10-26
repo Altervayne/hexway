@@ -1,5 +1,6 @@
-//! The centred group on a top or bottom bar: Start (the logo alone), the
-//! hives and the windows, fitted exactly as a left-aligned list over the free
+//! The centred group on a top or bottom bar: Start (its search field where
+//! the ladder leaves room, else the logo alone), the hives and the windows,
+//! fitted exactly as a left-aligned list over the free
 //! run between the side zones, then moved as one so its centre sits on the
 //! bar's centre, clamped into the run. Centring moves the group and never
 //! refits it. The group lands on a 4 DIP grid, whole device pixels at every
@@ -12,7 +13,7 @@ use super::media_fit::media_main;
 use super::metrics::{GROUP_GAP, GROUP_PLATE_REACH, ISLAND_GAP, footprint, start_island_main};
 use super::plan::{Item, Plan, PlanContext};
 use super::spec::ModuleKind;
-use super::window_list::{Fit, WindowListInput, lay_window_list, list_padding};
+use super::window_list::{Fit, LaidList, WindowListInput, lay_window_list, list_padding};
 
 /// The grid a centred group's edges land on.
 const GRID: f32 = 4.0;
@@ -50,7 +51,7 @@ fn group_head(context: &PlanContext<'_>, has_start: bool) -> GroupHead {
     let padding = list_padding(context);
     match (spec.is_islands(), has_start) {
         (true, true) => {
-            let island = start_island_main(spec, true);
+            let island = start_island_main(spec, context.compact);
             GroupHead {
                 start: island,
                 before: island + ISLAND_GAP + padding,
@@ -63,7 +64,7 @@ fn group_head(context: &PlanContext<'_>, has_start: bool) -> GroupHead {
             after: padding,
         },
         (false, true) => {
-            let logo = footprint(ModuleKind::StartButton, spec, true).unwrap_or(0.0);
+            let logo = footprint(ModuleKind::StartButton, spec, context.compact).unwrap_or(0.0);
             GroupHead {
                 start: logo,
                 before: logo + GROUP_GAP,
@@ -76,6 +77,43 @@ fn group_head(context: &PlanContext<'_>, has_start: bool) -> GroupHead {
             after: 0.0,
         },
     }
+}
+
+/// Where a centred group lands in its run: the list fitted to the room the
+/// head leaves, the group's length, where it starts, and where it would
+/// start on the bar's centre.
+struct Landing {
+    laid: Option<LaidList>,
+    length: f32,
+    start: f32,
+    centred: f32,
+}
+
+fn landing(context: &PlanContext<'_>, has_start: bool, list: Option<(usize, &WindowListInput)>, run: CentredRun) -> Landing {
+    let head = group_head(context, has_start);
+    let room = Plan::centred_list_room(context, run, has_start);
+    let laid = list.and_then(|(index, input)| lay_window_list(context, index, input, room));
+    let length = match &laid {
+        Some(laid) => head.before + laid.extent() + head.after,
+        None => head.start,
+    };
+    let centred = ((context.length - length) / 2.0 / GRID).round() * GRID;
+    let mut start = centred.max(run.start);
+    if start + length > run.end {
+        start = run.start.max(run.end - length);
+    }
+    Landing { laid, length, start, centred }
+}
+
+/// Whether the centred group would be kept off the bar's centre in `run`.
+pub(super) fn centred_group_clamps(
+    context: &PlanContext<'_>,
+    has_start: bool,
+    list: Option<(usize, &WindowListInput)>,
+    run: CentredRun,
+) -> bool {
+    let Landing { length, start, centred, .. } = landing(context, has_start, list, run);
+    length > 0.0 && start != centred
 }
 
 fn ceil_to_grid(value: f32) -> f32 {
@@ -116,20 +154,10 @@ impl Plan {
     ) -> Option<Fit> {
         let has_start = !start_items.is_empty();
         let head = group_head(context, has_start);
-        let room = Plan::centred_list_room(context, run, has_start);
-        let laid = list.and_then(|(index, input)| lay_window_list(context, index, input, room));
+        let Landing { laid, length, start, centred } = landing(context, has_start, list, run);
         let fitted = laid.as_ref().map(|laid| laid.fit);
-        let length = match &laid {
-            Some(laid) => head.before + laid.extent() + head.after,
-            None => head.start,
-        };
         if length <= 0.0 {
             return fitted;
-        }
-        let centred = ((context.length - length) / 2.0 / GRID).round() * GRID;
-        let mut start = centred.max(run.start);
-        if start + length > run.end {
-            start = run.start.max(run.end - length);
         }
         if context.spec.is_islands() {
             self.place_start_islands(context, start_items, start);
@@ -140,7 +168,7 @@ impl Plan {
                 cross: context.element_cross(),
                 cross_length: context.frame.element_cross,
             };
-            self.push_docked_group(context.spec, &[(*item, rect)], GROUP_PLATE_REACH, true);
+            self.push_docked_group(context.spec, &[(*item, rect)], GROUP_PLATE_REACH, context.compact);
         }
         if let Some(laid) = laid {
             self.contain_laid_list(context, laid, start + head.before);
@@ -154,8 +182,8 @@ impl Plan {
         fitted
     }
 
-    /// Whether a centred bar's End zone leaves room for the logo, the list's
-    /// floor and the media controls, each with its gap.
+    /// Whether a centred bar's End zone leaves room for Start at this step's
+    /// form, the list's floor and the media controls, each with its gap.
     pub(super) fn fits_centred(&self, context: &PlanContext<'_>, has_start: bool) -> bool {
         let spec = context.spec;
         let head = group_head(context, has_start);

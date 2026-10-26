@@ -36,7 +36,7 @@ pub(super) fn lock_lines(document: &IniDocument, look: &LookLayer) -> Vec<LockLi
         .filter(|key| look.sets(*key))
         .filter_map(|key| {
             let section = document.section(key.section())?;
-            let entry = section.entry(key.name())?;
+            let entry = key.winning_value(|name| section.entry(name), |entry| entry.value.as_str())?;
             Some(LockLine {
                 key,
                 section: section.name.clone(),

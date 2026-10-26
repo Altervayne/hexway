@@ -1,7 +1,8 @@
 //! The window list's layout on every form, aesthetic, density, edge and width:
 //! buttons inside their container and the band, never over a fixed module or
 //! one another, hit areas disjoint and holding their buttons, the run the same
-//! with or without the list (the fixed modules never move for it), an overflow
+//! with or without the list (the fixed modules never move for it, Start only
+//! giving up its search field), an overflow
 //! tile when the run fills, and nothing at all when not even the tile fits.
 
 // -- Crate Imports --
@@ -79,20 +80,28 @@ fn buttons_sit_in_the_band_apart_from_everything_with_disjoint_hits() {
 }
 
 #[test]
-fn the_fixed_modules_never_move_for_the_list() {
+fn the_fixed_modules_never_move_for_the_list_and_start_only_gives_up_its_field() {
     for spec in every_spec() {
         let size = bar_size(&spec, 1920.0, 1080.0);
         let without = lay_out_default(&spec, size);
         let with = lay_out_with_list(&spec, size, 60);
+        // Start keeps where it begins; its field may give way to the windows.
         let fixed = |layout: &super::layout::BarLayout| {
             layout
                 .elements
                 .iter()
                 .filter(|element| element.kind != ModuleKind::WindowList)
-                .map(|element| element.visual)
+                .map(|element| match element.kind {
+                    ModuleKind::StartButton => LogicalRect { right: element.visual.left, bottom: element.visual.top, ..element.visual },
+                    _ => element.visual,
+                })
                 .collect::<Vec<_>>()
         };
         assert_eq!(fixed(&without), fixed(&with), "{spec:?}");
+        let start = |layout: &super::layout::BarLayout| {
+            layout.elements.iter().find(|element| element.kind == ModuleKind::StartButton).map(|element| element.compact)
+        };
+        assert!(start(&with) >= start(&without), "{spec:?}: the field gives way, never the other way round");
     }
 }
 

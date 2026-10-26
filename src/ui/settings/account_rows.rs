@@ -114,9 +114,7 @@ impl SettingsView {
                     BarStyle::Console => GlyphFinish::Square,
                 };
                 if let Some(request) = avatar_request(&picture, self.style, context.dpi_scale()) {
-                    let wanted = &mut self.colours.start_button.wanted;
-                    wanted.retain(|held| held.key != request.key);
-                    wanted.push(request);
+                    self.want_picture(request);
                 }
                 draw_avatar(context, palette, (self.style, finish), &picture, avatar_box(self.style, bounds.left, middle))?;
                 let button = LogicalRect {

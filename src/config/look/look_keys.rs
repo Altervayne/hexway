@@ -11,8 +11,8 @@ use super::colors::{ColourSeeds, KEY_OBJECT_COLORS, KEY_SURFACES, KEY_TEXT};
 use super::setting_key::SettingKey;
 use super::user_preset::UserPreset;
 use super::start_button::{
-    KEY_START_BUTTON, KEY_START_BUTTON_FOCUS, KEY_START_BUTTON_ICON, KEY_START_BUTTON_UNDERLINE,
-    KEY_START_BUTTON_ZOOM, StartButtonLayer,
+    KEY_START_BUTTON, KEY_START_BUTTON_FOCUS, KEY_START_BUTTON_ICON, KEY_START_BUTTON_SEARCH,
+    KEY_START_BUTTON_UNDERLINE, KEY_START_BUTTON_ZOOM, StartButtonLayer,
 };
 use super::side_items::{PanelSide, SideItem};
 use crate::config::hives::HivesLayer;
@@ -62,6 +62,7 @@ pub(in crate::config) const LOOK_KEYS: &[&str] = &[
     KEY_START_BUTTON_FOCUS,
     KEY_START_BUTTON_ZOOM,
     KEY_START_BUTTON_UNDERLINE,
+    KEY_START_BUTTON_SEARCH,
 ];
 pub(in crate::config) const COLORS_KEYS: &[&str] =
     &[KEY_ACCENT, KEY_SURFACES, KEY_TEXT, KEY_OBJECT_COLORS];
@@ -224,6 +225,7 @@ impl LookLayer {
             SettingKey::StartButtonFocus => self.start_button.focus.is_some(),
             SettingKey::StartButtonZoom => self.start_button.zoom.is_some(),
             SettingKey::StartButtonUnderline => self.start_button.underline.is_some(),
+            SettingKey::StartButtonSearch => self.start_button.search.is_some(),
             SettingKey::Surfaces => self.colour_seeds.surfaces.is_some(),
             SettingKey::Text => self.colour_seeds.text.is_some(),
             SettingKey::ObjectColors => self.colour_seeds.object_colors.is_some(),

@@ -60,6 +60,7 @@ mod reveal;
 mod shell_state;
 mod spec;
 mod start_anchor;
+mod start_sample;
 mod status_input;
 mod status_paint;
 mod status_state;
@@ -102,6 +103,7 @@ pub(in crate::ui) use tray::draw_drop_marker as draw_tray_drop_marker;
 pub(in crate::ui) use tray::draw_tray_picture;
 pub use spec::{BarLook, BarSpec, Density, ModuleKind, Orientation, WidgetFrame};
 pub use veil::BarPainter;
+pub use start_sample::{StartSample, StartSlice, StartView};
 pub use hives::{HiveFace, HiveSegment, hive_monograms};
 pub(in crate::ui) use hives::draw_hive_mark;
 pub use window_list::{

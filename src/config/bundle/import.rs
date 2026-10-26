@@ -15,7 +15,7 @@ use super::{BUNDLE_CAP, BUNDLE_SCHEMA, BundlePart, RECORD_LIMITS, SECTION_LIMIT,
 use crate::config::decode::decode;
 use crate::config::ini::{IniDocument, parse};
 use crate::config::look::SettingKey;
-use crate::config::settings::{SettingsStore, StoreOperation};
+use crate::config::settings::{SettingsStore, StoreOperation, older_name_removal};
 use crate::config::start::{IdSource, Runnable};
 
 /// How a setup's Start pages arrive: after the person's, or in place of them.
@@ -246,7 +246,7 @@ fn singleton_operations(
     for key in SettingKey::ALL {
         let value = document
             .section(key.section())
-            .and_then(|section| section.entry(key.name()))
+            .and_then(|section| key.winning_value(|name| section.entry(name), |entry| entry.value.as_str()))
             .map(|entry| entry.value.trim().to_owned())
             .filter(|value| !value.is_empty());
         let Some(part) = key_part(key).filter(|part| parts.contains(part)) else {
@@ -285,6 +285,7 @@ fn singleton_operations(
             _ => continue,
         };
         plan.operations.push(operation);
+        plan.operations.extend(older_name_removal(key));
         plan.settings += 1;
     }
 }

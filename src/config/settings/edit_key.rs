@@ -46,6 +46,7 @@ impl Edit {
             Edit::StartButtonFocus(_) => SettingKey::StartButtonFocus,
             Edit::StartButtonZoom(_) => SettingKey::StartButtonZoom,
             Edit::StartButtonUnderline(_) => SettingKey::StartButtonUnderline,
+            Edit::StartButtonSearch(_) => SettingKey::StartButtonSearch,
             Edit::Surfaces(_) => SettingKey::Surfaces,
             Edit::Text(_) => SettingKey::Text,
             Edit::ObjectColors(_) => SettingKey::ObjectColors,

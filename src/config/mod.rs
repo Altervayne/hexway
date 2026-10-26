@@ -87,7 +87,7 @@ pub use paths::{default_config_path, default_settings_paths};
 pub use settings_reload::settings_changed_on_disk;
 pub use look::{
     AccentSeed, BandEntry, BarForm, BarStyle, BarWidth, CuratedAccent, Detail, Details, ICON_ROW_CAP, LookPreset,
-    LanguageSetting, MotionSetting, PanelSide, SettingKey, SideItem, StartButtonLook, StartButtonMode,
+    LanguageSetting, MotionSetting, PanelSide, SettingKey, SideItem, StartButtonLook, StartButtonMode, StartButtonSearch,
     HexColour, SurfaceFamilyToken, SurfaceSetting, UserPreset, delete_preset, preset_entries,
     rename_preset, save_preset, with_object_colour,
 };

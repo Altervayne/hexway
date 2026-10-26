@@ -3,15 +3,17 @@
 //! new one picked from Settings. The pick goes through the shipped Open
 //! dialog, imagery worker and image store: the file is stored and read back
 //! first, then one settings step names it, choosing Icon when the logo was
-//! shown.
+//! shown. After each frame of the main bar, its Start button as laid out goes
+//! to the Start button page's preview.
 
 // -- Crate Imports --
 use super::super::AppState;
 use super::super::imagery_work::{ImageryJob, ImageryWork};
 use super::super::picture_words::{NO_FOLDER, NOT_NOW};
+use super::super::settings_window::Pane;
 use crate::config::{Edit, StartButtonMode, TileIcon};
 use crate::render::DpiScale;
-use crate::ui::StartPicture;
+use crate::ui::{StartPicture, StartSlice};
 use crate::ui::copy::Phrase;
 use crate::ui::settings_copy as copy;
 
@@ -48,6 +50,10 @@ impl AppState {
             bar_instance.handle.invalidate_all();
             return;
         }
+        self.follow_start_slice(index);
+        let Some(bar_instance) = self.bars.get(index) else {
+            return;
+        };
         let scale = DpiScale::from_dots_per_inch(bar_instance.dpi);
         let Some(request) = bar_instance.bar.wanted_start_picture(scale) else {
             return;
@@ -56,6 +62,33 @@ impl AppState {
             self.windows.bar_icon_keys.push(request.key);
         }
         self.request_icons(vec![request]);
+    }
+
+    /// The main bar's Start button as it last laid it out, or, while the bar
+    /// is popped out and hidden, as it lays it out now without painting.
+    pub(in crate::app::state) fn main_start_slice(&self) -> Option<StartSlice> {
+        let main = self.bars.iter().find(|bar_instance| bar_instance.spec.is_main)?;
+        if main.pop.as_ref().is_some_and(|pop| pop.is_hidden()) {
+            main.bar.laid_out_start_slice()
+        } else {
+            main.bar.start_slice()
+        }
+    }
+
+    /// After a frame of bar `index`, or its turn while hidden: when it is the
+    /// main bar, the Start button page's preview follows its Start button,
+    /// and Settings draws again only when that changed.
+    pub(in crate::app::state) fn follow_start_slice(&mut self, index: usize) {
+        if !self.bars.get(index).is_some_and(|bar_instance| bar_instance.spec.is_main) {
+            return;
+        }
+        let slice = self.main_start_slice();
+        let Some(instance) = self.settings_app.pane_mut(Pane::Settings) else {
+            return;
+        };
+        if instance.view.set_start_slice(slice) {
+            instance.handle.invalidate_all();
+        }
     }
 
     /// A picture was picked for the Start button: store it on the worker.

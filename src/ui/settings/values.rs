@@ -8,8 +8,8 @@ use super::model::SettingsModel;
 use super::rows::{Control, RowId, spec_of};
 use crate::config::{
     BarAlignment, BarForm, BarModule, BarStyle, BarWidth, CentredMediaPlace, Details, Edit, HiveMode, HotkeyScreen,
-    LookPreset, MediaLinger, MediaPlace, MotionSetting, NewScreens, PanelSide, StartButtonMode, SurfaceFamilyToken,
-    SurfaceSetting, WindowButtons, WindowExpand, WindowGrouping, WindowScope,
+    LookPreset, MediaLinger, MediaPlace, MotionSetting, NewScreens, PanelSide, StartButtonMode, StartButtonSearch,
+    SurfaceFamilyToken, SurfaceSetting, WindowButtons, WindowExpand, WindowGrouping, WindowScope,
 };
 use crate::locale::TextKey;
 use crate::ui::copy::Phrase;
@@ -44,11 +44,9 @@ const FAMILIES: [SurfaceFamilyToken; 3] = [
     SurfaceFamilyToken::Graphite,
     SurfaceFamilyToken::Void,
 ];
-const START_BUTTONS: [StartButtonMode; 3] = [
-    StartButtonMode::Logo,
-    StartButtonMode::Icon,
-    StartButtonMode::Fill,
-];
+/// The logo, and an icon of one's own, filling or not.
+const START_BUTTONS: [StartButtonMode; 2] = [StartButtonMode::Logo, StartButtonMode::Icon];
+const START_SEARCHES: [StartButtonSearch; 2] = [StartButtonSearch::WhenRoom, StartButtonSearch::Off];
 const PANEL_SIDES: [PanelSide; 2] = [PanelSide::Left, PanelSide::Right];
 const LINGERS: [MediaLinger; 3] = [MediaLinger::TenMinutes, MediaLinger::UntilClosed, MediaLinger::Off];
 /// The alignments, in the rows' order.
@@ -119,7 +117,8 @@ pub(in crate::ui) fn chosen_option(model: &SettingsModel, id: RowId) -> Option<u
         ),
         RowId::HotkeyScreen => position(&HOTKEY_SCREENS, &settings.hotkey_screen),
         RowId::WindowScope => position(&WINDOW_SCOPES, &window_list.scope),
-        RowId::StartButton => position(&START_BUTTONS, &look.start_button.mode),
+        RowId::StartButton => Some(usize::from(look.start_button.mode != StartButtonMode::Logo)),
+        RowId::StartButtonSearch => position(&START_SEARCHES, &look.start_button.search),
         RowId::PanelSide => position(&PANEL_SIDES, &settings.start_side),
         RowId::HiveOwnMode => super::editor::hive_editor::chosen_mode(model),
         RowId::Surfaces => Some(match look.surfaces {
@@ -186,6 +185,7 @@ pub(in crate::ui) fn option_edits(
         RowId::HotkeyScreen => vec![Edit::HotkeyScreen(*HOTKEY_SCREENS.get(index)?)],
         RowId::WindowScope => vec![Edit::WindowScope(*WINDOW_SCOPES.get(index)?)],
         RowId::StartButton => vec![Edit::StartButton(*START_BUTTONS.get(index)?)],
+        RowId::StartButtonSearch => vec![Edit::StartButtonSearch(*START_SEARCHES.get(index)?)],
         RowId::PanelSide => vec![Edit::StartSide(*PANEL_SIDES.get(index)?)],
         RowId::Surfaces => vec![Edit::Surfaces(SurfaceSetting::Family(*FAMILIES.get(index)?))],
         _ => return None,
@@ -222,6 +222,7 @@ pub(in crate::ui) fn toggle_state(model: &SettingsModel, id: RowId) -> bool {
         RowId::WinKeyStart => model.taskbar.win_key.is_on(),
         RowId::WinKeyShortcuts => model.taskbar.shortcuts.is_on(),
         RowId::StartButtonUnderline => settings.look.start_button.underline,
+        RowId::StartButtonFill => settings.look.start_button.mode == StartButtonMode::Fill,
         RowId::VolumeWheel => settings.quick_settings.wheel,
         RowId::MiddleClick => settings.quick_settings.middle_click,
         RowId::VolumePerApp => settings.quick_settings.mixer,
@@ -265,6 +266,7 @@ pub(in crate::ui) fn toggle_edit(model: &SettingsModel, id: RowId) -> Option<(Ed
         RowId::Outlines => Edit::Outlines(on),
         RowId::MemberTabs => Edit::MemberTabs(on),
         RowId::StartButtonUnderline => Edit::StartButtonUnderline(on),
+        RowId::StartButtonFill => Edit::StartButton(if on { StartButtonMode::Fill } else { StartButtonMode::Icon }),
         RowId::VolumeWheel => Edit::QuickWheel(on),
         RowId::MiddleClick => Edit::QuickMiddleClick(on),
         RowId::VolumePerApp => Edit::QuickMixer(on),
@@ -339,21 +341,28 @@ mod tests {
     }
 
     #[test]
-    fn the_start_button_rows_choose_its_look_and_flip_its_line() {
-        let model = model();
+    fn the_start_button_rows_choose_its_look_flip_its_line_and_fill_and_turn_its_field_off() {
+        use crate::config::{StartButtonMode, StartButtonSearch};
+        let english = crate::locale::Catalog::english();
+        let mut model = model();
         assert_eq!(chosen_option(&model, RowId::StartButton), Some(0));
-        let (edits, label) = option_edits(&model, RowId::StartButton, 2).expect("an edit");
-        assert_eq!(edits, [Edit::StartButton(crate::config::StartButtonMode::Fill)]);
-        assert_eq!(
-            label.render(crate::locale::Catalog::english()),
-            "Start button to Image fill"
-        );
+        let (edits, label) = option_edits(&model, RowId::StartButton, 1).expect("an edit");
+        assert_eq!(edits, [Edit::StartButton(StartButtonMode::Icon)]);
+        assert_eq!(label.render(english), "Start button to Your icon");
+        assert_eq!(option_edits(&model, RowId::StartButton, 2), None, "two choices");
         let (edit, label) = toggle_edit(&model, RowId::StartButtonUnderline).expect("an edit");
         assert_eq!(edit, Edit::StartButtonUnderline(false));
-        assert_eq!(
-            label.render(crate::locale::Catalog::english()),
-            "Corridor line under the picture off"
-        );
+        assert_eq!(label.render(english), "Accent line under the icon off");
+        assert_eq!(chosen_option(&model, RowId::StartButtonSearch), Some(0), "when there's room by default");
+        let (edits, label) = option_edits(&model, RowId::StartButtonSearch, 1).expect("an edit");
+        assert_eq!(edits, [Edit::StartButtonSearch(StartButtonSearch::Off)]);
+        assert_eq!(label.render(english), "Search field to Off");
+        model.settings.look.start_button.mode = StartButtonMode::Fill;
+        assert_eq!(chosen_option(&model, RowId::StartButton), Some(1), "a fill is an icon of one's own");
+        assert!(super::toggle_state(&model, RowId::StartButtonFill));
+        let (edit, label) = toggle_edit(&model, RowId::StartButtonFill).expect("an edit");
+        assert_eq!(edit, Edit::StartButton(StartButtonMode::Icon));
+        assert_eq!(label.render(english), "Fill the button off");
     }
 
     #[test]

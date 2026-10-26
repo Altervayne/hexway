@@ -33,7 +33,7 @@ use crate::render::theme::Rgb8;
 pub(in crate::ui) use notes::colour_note;
 pub(in crate::ui) use remedy::{Remedy, accent_remedy, object_colour_remedy, refusals_of};
 pub(in crate::ui) use seed_values::Seed;
-pub(in crate::ui) use start_button::START_BUTTON_PAGE;
+pub(in crate::ui) use start_button::{START_BUTTON_PAGE, filling, pictured, start_button_help};
 
 /// The rows of the Colours page.
 pub(in crate::ui) const COLOURS: &[RowSpec] = &[
@@ -195,7 +195,7 @@ pub(in crate::ui) fn colours_control_size(
         RowId::ThemeChecks => wide(checks_draw::CHECKS_HEIGHT),
         RowId::ObjectColours => wide(swatch_draw::swatches_height(model, room)),
         RowId::UserPreset(_) => preset_rows::preset_row_size(room, measure, catalog),
-        _ => return start_button::start_button_control_size(spec, room),
+        _ => return start_button::start_button_control_size(model, spec, room),
     })
 }
 

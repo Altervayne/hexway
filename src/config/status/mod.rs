@@ -7,6 +7,8 @@ mod calendar_keys;
 mod calendar_paths;
 mod media_keys;
 mod personality_keys;
+#[cfg(test)]
+mod place_centered_tests;
 mod quiet_keys;
 mod sound_keys;
 mod status_icons;
@@ -21,7 +23,8 @@ pub use media_keys::{
     CentredMediaPlace, EffectiveMedia, MOST_HIDDEN_PLAYERS, MediaLayer, MediaLinger, MediaPlace, hidden_apps_text,
 };
 pub(in crate::config) use media_keys::{
-    KEY_HIDDEN_APPS, KEY_LINGER, KEY_PLACE, KEY_PLACE_CENTRED, KEY_TITLES, SECTION_MEDIA, read_media_section,
+    KEY_HIDDEN_APPS, KEY_LINGER, KEY_PLACE, KEY_PLACE_CENTERED, KEY_TITLES, OLDER_KEY_PLACE_CENTRED, SECTION_MEDIA,
+    read_media_section,
 };
 pub use personality_keys::{EffectivePersonality, PersonalityLayer};
 pub(in crate::config) use personality_keys::{

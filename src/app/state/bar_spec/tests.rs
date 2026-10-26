@@ -27,6 +27,7 @@ fn spec(edge: DockEdge, form: BarForm, band: f32) -> BarSpec {
         alignment: BarAlignment::Left,
         media_place: MediaPlace::BarEnd,
         centred_media_place: CentredMediaPlace::Left,
+        start_search: crate::config::StartButtonSearch::WhenRoom,
     }
 }
 

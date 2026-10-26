@@ -63,6 +63,7 @@ pub(in crate::ui) fn row_text(
     let editor_words = super::editor::row_words(&model.editor, spec.id, catalog)
         .or_else(|| super::editor::hive_editor::row_words(model, spec.id, catalog));
     let taskbar_words = super::taskbar_page::taskbar_help(model, spec.id, catalog);
+    let start_button_words = super::colours::start_button_help(model, spec.id, catalog);
     let label = match (spec.id, spec.label) {
         (RowId::HiveHotkey(index), _) if page != Page::Record => model
             .hive_hotkeys
@@ -101,9 +102,7 @@ pub(in crate::ui) fn row_text(
         (None, RowId::Handover) => super::get_started::handover_help(model, catalog),
         (None, _) if taskbar_words.is_some() => taskbar_words.unwrap_or_default(),
         (None, RowId::UserPreset(index)) => user_preset_help(model, index, catalog),
-        (None, RowId::StartButtonPicture) if model.settings.look.start_button.icon.is_some() => {
-            text(copy::START_BUTTON_PICTURE_SET)
-        }
+        (None, _) if start_button_words.is_some() => start_button_words.unwrap_or_default(),
         (None, _) if editor_words.is_some() => editor_words.map(|words| words.1).unwrap_or_default(),
         (None, _) => row_help(&spec, catalog).unwrap_or_default(),
     };
@@ -234,8 +233,8 @@ fn own_screens_note(model: &SettingsModel, spec: RowSpec, catalog: &Catalog) -> 
 /// Whether `spec`'s row can ever offer a reset: it writes a key of its own,
 /// or it is a screen row that can keep a value of its own over the general
 /// one. A details checkbox shares its key, the custom accent shares the
-/// accent's, and the Start button's glyph and letters share its picture's;
-/// its position resets from its own action.
+/// accent's, the Start button's glyph and letters share its picture's, and
+/// its fill shares what it shows; its position resets from its own action.
 pub(in crate::ui) fn may_reset(spec: RowSpec) -> bool {
     let shares_key = matches!(
         spec.id,
@@ -243,6 +242,7 @@ pub(in crate::ui) fn may_reset(spec: RowSpec) -> bool {
             | RowId::CustomAccent
             | RowId::StartButtonGlyphs
             | RowId::StartButtonLetters
+            | RowId::StartButtonFill
             | RowId::StartButtonCrop
     );
     (spec.key.is_some() && !shares_key)

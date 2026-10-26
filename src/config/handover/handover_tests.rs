@@ -71,6 +71,21 @@ fn a_handed_over_setup_resolves_and_shows_the_same_without_config_ini() {
 }
 
 #[test]
+fn a_handover_over_a_key_s_older_name_takes_the_older_name_out() {
+    let config_file = config("[media]\nplace_centered = left\n");
+    let store = store_from_text("[media]\nplace_centred = end\n");
+    let before = settings(&store, &config_file);
+    let locks = before.locks().to_vec();
+    let handover = plan_handover(&store, &config_file, &locks, &mut Counting(0), &[]).expect("a handover");
+    assert_eq!(handover.keys, 1);
+    let (after, _) = store.with_operations(&handover.operations).expect("it applies");
+    let lines = after.line_texts();
+    assert!(lines.iter().any(|line| line == "place_centered = left"), "{lines:?}");
+    assert!(!lines.iter().any(|line| line.starts_with("place_centred")), "{lines:?}");
+    assert!(same_settings(&before, &settings(&after, &ConfigFile::default())), "the locked choice holds");
+}
+
+#[test]
 fn a_file_with_a_screen_of_its_own_or_with_nothing_is_not_handed_over() {
     let store = store_from_text("");
     let screens = config("[\\\\.\\DISPLAY1]\nedge = top\n");

@@ -66,6 +66,7 @@ fn spec(
         alignment: crate::config::BarAlignment::Left,
         media_place: crate::config::MediaPlace::BarEnd,
         centred_media_place: crate::config::CentredMediaPlace::Left,
+        start_search: crate::config::StartButtonSearch::WhenRoom,
     }
 }
 

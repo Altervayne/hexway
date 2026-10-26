@@ -173,6 +173,9 @@ pub struct SettingsModel {
     pub account: crate::ui::AccountView,
     /// The shells Terminal can open on this PC, and the one chosen.
     pub terminal: super::TerminalModel,
+    /// The main bar's Start button as it last laid it out, for the Start
+    /// button page's preview; `None` before it drew or without a main bar.
+    pub start_slice: Option<crate::ui::bar::StartSlice>,
 }
 
 /// An export before its Save dialog: each part with whether the file takes

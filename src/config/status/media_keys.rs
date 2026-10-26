@@ -1,13 +1,13 @@
 //! `[media]`: whether the bar's media controls show the title, how long a
 //! paused player stays on the bar, the players kept off the bar, by app id,
-//! and where the controls sit on a left-aligned and on a centred top or
-//! bottom bar. A hidden player's id is an identity the person chose to keep,
+//! and where the controls sit on a left-aligned and on a centered top or
+//! bottom bar (`place_centered`, read under its older `place_centred` too). A hidden player's id is an identity the person chose to keep,
 //! never what was playing: nothing here ever holds a title, an artist or art.
 
 // -- Crate Imports --
 use crate::config::diagnostic::Diagnostic;
 use crate::config::ini::IniSection;
-use crate::config::look::{LayerSource, parse_token, token_of};
+use crate::config::look::{LayerSource, SettingKey, parse_token, token_of};
 use crate::config::values::{parse_bool, read_value, report_unknown_keys};
 
 pub(in crate::config) const SECTION_MEDIA: &str = "media";
@@ -15,9 +15,12 @@ pub(in crate::config) const KEY_TITLES: &str = "titles";
 pub(in crate::config) const KEY_LINGER: &str = "linger";
 pub(in crate::config) const KEY_HIDDEN_APPS: &str = "hidden_apps";
 pub(in crate::config) const KEY_PLACE: &str = "place";
-pub(in crate::config) const KEY_PLACE_CENTRED: &str = "place_centred";
+pub(in crate::config) const KEY_PLACE_CENTERED: &str = "place_centered";
+/// The name earlier builds wrote `place_centered` under, read still.
+pub(in crate::config) const OLDER_KEY_PLACE_CENTRED: &str = "place_centred";
 
-const MEDIA_KEYS: &[&str] = &[KEY_TITLES, KEY_LINGER, KEY_HIDDEN_APPS, KEY_PLACE, KEY_PLACE_CENTRED];
+const MEDIA_KEYS: &[&str] =
+    &[KEY_TITLES, KEY_LINGER, KEY_HIDDEN_APPS, KEY_PLACE, KEY_PLACE_CENTERED, OLDER_KEY_PLACE_CENTRED];
 
 /// How many hidden players are read; the rest stay in the file unused.
 pub const MOST_HIDDEN_PLAYERS: usize = 64;
@@ -84,7 +87,7 @@ impl CentredMediaPlace {
     const TOKENS: [(CentredMediaPlace, &'static str); 2] =
         [(CentredMediaPlace::Left, "left"), (CentredMediaPlace::BarEnd, "end")];
 
-    fn parse(raw_value: &str) -> Result<CentredMediaPlace, &'static str> {
+    pub(in crate::config) fn parse(raw_value: &str) -> Result<CentredMediaPlace, &'static str> {
         parse_token(raw_value, &Self::TOKENS, "left or end")
     }
 
@@ -191,9 +194,10 @@ pub(in crate::config) fn read_media_section(
     layer.hidden_apps =
         read_value(section, KEY_HIDDEN_APPS, parse_hidden, fallback("none"), diagnostics).map(|(apps, _)| apps);
     layer.place = read_value(section, KEY_PLACE, MediaPlace::parse, fallback("end"), diagnostics).map(|(place, _)| place);
-    layer.place_centred =
-        read_value(section, KEY_PLACE_CENTRED, CentredMediaPlace::parse, fallback("left"), diagnostics)
-            .map(|(place, _)| place);
+    // The older name wins when both are written.
+    layer.place_centred = SettingKey::MediaPlaceCentred.read_names().find_map(|name| {
+        read_value(section, name, CentredMediaPlace::parse, fallback("left"), diagnostics).map(|(place, _)| place)
+    });
 }
 
 // #########
@@ -228,9 +232,9 @@ mod tests {
         use super::{CentredMediaPlace, MediaPlace};
         let effective = EffectiveMedia::layered(&MediaLayer::default(), &MediaLayer::default());
         assert_eq!((effective.place, effective.place_centred), (MediaPlace::BarEnd, CentredMediaPlace::Left));
-        let layer = store_from_text("[media]\nplace = Middle\nplace_centred = end\n").look().media.clone();
+        let layer = store_from_text("[media]\nplace = Middle\nplace_centered = end\n").look().media.clone();
         assert_eq!((layer.place, layer.place_centred), (Some(MediaPlace::Middle), Some(CentredMediaPlace::BarEnd)));
-        let bad = store_from_text("[media]\nplace = left\nplace_centred = middle\n").look().media.clone();
+        let bad = store_from_text("[media]\nplace = left\nplace_centered = middle\n").look().media.clone();
         assert_eq!((bad.place, bad.place_centred), (None, None), "each key reads its own choices only");
         assert_eq!((MediaPlace::BarEnd.token(), CentredMediaPlace::Left.token()), ("end", "left"));
     }

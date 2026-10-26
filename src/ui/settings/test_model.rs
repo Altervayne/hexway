@@ -57,6 +57,7 @@ pub(in crate::ui) fn model_with(config_file: &ConfigFile) -> SettingsModel {
         taskbar: Default::default(),
         account: Default::default(),
         terminal: Default::default(),
+        start_slice: None,
     }
 }
 

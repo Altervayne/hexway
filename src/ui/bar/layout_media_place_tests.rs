@@ -9,7 +9,7 @@
 // -- Crate Imports --
 use super::Bar;
 use super::layout::ContainerKind;
-use super::layout_centred_tests::{centred, lay_out_lineup, windows};
+use super::layout_centred_tests::{centred, centred_logo, lay_out_lineup, windows};
 use super::layout_tests::{FORMS, STYLES, THICKNESSES, TOLERANCE, bar_size, spec};
 use super::spec::{BarSpec, ModuleKind};
 use super::window_list::FitMode;
@@ -91,17 +91,19 @@ fn start_opens_centred_over_a_centred_bar_and_keeps_the_logo_inside_its_edge() {
     for width in [START_SIZE.width, START_SIZE.width * 120.0 / 144.0] {
         for form in FORMS {
             for length in [1920.0, 1366.0] {
-                for count in [0, 9, 20, 40] {
-                    let spec = centred(form, BarStyle::Premium, 48.0);
+                for (count, spec) in [0, 9, 20, 40].into_iter().flat_map(|count| {
+                    [centred(form, BarStyle::Premium, 48.0), centred_logo(form, BarStyle::Premium, 48.0)].map(|spec| (count, spec))
+                }) {
                     let mut bar = Bar::new(spec, crate::locale::Catalog::english());
                     bar.layout = lay_out_lineup(&spec, length, &windows(count, FitMode::Icons, 0), true);
                     bar.bar_size = bar_size(&spec, length, 1080.0);
                     let anchor = bar.start_button_anchor_for(width).expect("an anchor");
-                    let logo = rect_of(&bar.layout, ModuleKind::StartButton);
-                    let logo = (logo.left + logo.right) / 2.0;
+                    // The logo heads a search field, and is the whole of a compact button.
+                    let start = bar.layout.elements.iter().find(|element| element.kind == ModuleKind::StartButton).expect("Start");
+                    let logo = crate::ui::widgets::logo_center(start.visual, start.compact, spec.is_islands()).x;
                     let left = anchor.rect.left;
                     let half = width / 2.0;
-                    let case = format!("{form:?} {length} n{count} {width}");
+                    let case = format!("{form:?} {length} n{count} {width} {:?}", spec.start_search);
                     assert!(logo - left >= 24.0 - TOLERANCE && left + width - logo >= 24.0 - TOLERANCE, "{case}");
                     if logo - 24.0 >= length / 2.0 - half && logo + 24.0 <= length / 2.0 + half {
                         assert!((left - (length / 2.0 - half)).abs() < TOLERANCE, "{case}: centred");
@@ -113,27 +115,31 @@ fn start_opens_centred_over_a_centred_bar_and_keeps_the_logo_inside_its_edge() {
 }
 
 #[test]
-fn a_left_aligned_bar_s_media_give_way_before_plus_n_too_and_start_keeps_its_field() {
+fn a_left_aligned_bar_s_field_then_media_give_way_before_plus_n() {
     use super::layout_centred_tests::overflows;
     use super::media_fit::MediaFit;
     for place in [MediaPlace::BarEnd, MediaPlace::Middle] {
         let spec = BarSpec { media_place: place, ..spec(DockEdge::Bottom, BarForm::Docked, BarStyle::Premium, 48.0, BarWidth::Slim) };
-        let (mut full, mut untitled, mut minimal) = (0, 0, 0);
+        let (mut field, mut full, mut untitled, mut minimal) = (0, 0, 0, 0);
         for count in 1..=40 {
             let layout = lay_out_lineup(&spec, 1920.0, &windows(count, FitMode::Icons, 0), true);
+            let start = layout.elements.iter().find(|element| element.kind == ModuleKind::StartButton).expect("Start");
             if overflows(&layout) {
                 assert_eq!(layout.media_fit, MediaFit::Minimal, "{place:?} n{count}: +N before the media gave way");
+                assert!(start.compact, "{place:?} n{count}: +N before the field gave way");
                 continue;
             }
-            let start = layout.elements.iter().find(|element| element.kind == ModuleKind::StartButton).expect("Start");
-            assert!(!start.compact, "{place:?} n{count}: the field stays");
+            if !start.compact {
+                assert_eq!(layout.media_fit, MediaFit::Full, "{place:?} n{count}: the media gave way before the field");
+                field = count;
+            }
             match layout.media_fit {
                 MediaFit::Full => full = count,
                 MediaFit::Untitled => untitled = count,
                 MediaFit::Minimal => minimal = count,
             }
         }
-        assert_eq!((full, untitled, minimal), (18, 22, 23), "{place:?}");
+        assert_eq!((field, full, untitled, minimal), (18, 22, 26, 27), "{place:?}");
     }
 }
 
@@ -159,12 +165,55 @@ fn a_side_bar_lays_out_the_same_whatever_its_alignment() {
 }
 
 #[test]
-fn a_centred_bar_shows_the_logo_alone_and_a_cramped_one_clamps() {
-    let docked = lay_out_lineup(&centred(BarForm::Docked, BarStyle::Premium, 48.0), 1920.0, &windows(0, FitMode::Icons, 0), false);
+fn a_centred_bar_with_the_field_off_shows_the_logo_alone_and_a_cramped_one_clamps() {
+    let docked = lay_out_lineup(&centred_logo(BarForm::Docked, BarStyle::Premium, 48.0), 1920.0, &windows(0, FitMode::Icons, 0), false);
     let start = docked.elements.iter().find(|element| element.kind == ModuleKind::StartButton).expect("Start");
     assert!(start.compact, "the logo alone");
     assert_eq!((start.visual.left, start.visual.right), (940.0, 980.0));
     assert!(!docked.group.expect("a group").clamped);
-    let cramped = lay_out_lineup(&centred(BarForm::Islands, BarStyle::Console, 48.0), 1366.0, &windows(0, FitMode::Icons, 0), false);
+    let cramped = lay_out_lineup(&centred_logo(BarForm::Islands, BarStyle::Console, 48.0), 1366.0, &windows(0, FitMode::Icons, 0), false);
     assert!(cramped.group.expect("a group").clamped, "the bar's end reaches the middle");
+}
+
+#[test]
+fn not_enough_room_to_centre_is_judged_on_the_logo_alone_whatever_the_field() {
+    for form in FORMS {
+        for style in STYLES {
+            for thickness in THICKNESSES {
+                for length in [1920.0, 1366.0, 1024.0] {
+                    let judged = |search| {
+                        let spec = BarSpec { start_search: search, ..centred(form, style, thickness) };
+                        let mut bar = Bar::new(spec, crate::locale::Catalog::english());
+                        bar.bar_size = bar_size(&spec, length, 1080.0);
+                        bar.cannot_centre()
+                    };
+                    let (field, logo) = (judged(crate::config::StartButtonSearch::WhenRoom), judged(crate::config::StartButtonSearch::Off));
+                    assert_eq!(field, logo, "{form:?} {style:?} {thickness} {length}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_centred_bar_with_room_heads_its_group_with_the_field_and_a_slim_side_bar_never_does() {
+    for form in FORMS {
+        let layout = lay_out_lineup(&centred(form, BarStyle::Premium, 48.0), 1920.0, &windows(3, FitMode::Icons, 0), false);
+        let start = layout.elements.iter().find(|element| element.kind == ModuleKind::StartButton).expect("Start");
+        assert!(!start.compact, "{form:?}: the field");
+        let spec = centred(form, BarStyle::Premium, 48.0);
+        let field = super::metrics::footprint(ModuleKind::StartButton, &spec, false).expect("a footprint");
+        assert!((start.visual.width() - field).abs() < TOLERANCE, "{form:?}: the group heads with the field's whole width");
+        let group = layout.group.expect("a group");
+        assert!(!group.clamped, "{form:?}: still centred");
+        assert!(start.visual.left >= group.start - TOLERANCE, "{form:?}: the field heads the group");
+        let first = layout.elements.iter().find(|element| element.kind == ModuleKind::WindowList).expect("a button");
+        assert!(first.visual.left >= start.visual.right, "{form:?}: the windows after it");
+        let off = BarSpec { start_search: crate::config::StartButtonSearch::Off, ..centred(form, BarStyle::Premium, 48.0) };
+        let logo = lay_out_lineup(&off, 1920.0, &windows(3, FitMode::Icons, 0), false);
+        assert!(logo.elements.iter().any(|element| element.kind == ModuleKind::StartButton && element.compact), "{form:?}: off");
+    }
+    let slim = spec(DockEdge::Left, BarForm::Docked, BarStyle::Premium, 48.0, BarWidth::Slim);
+    let layout = lay_out_lineup(&slim, 1080.0, &windows(3, FitMode::Icons, 0), false);
+    assert!(layout.elements.iter().any(|element| element.kind == ModuleKind::StartButton && element.compact), "a slim side bar");
 }

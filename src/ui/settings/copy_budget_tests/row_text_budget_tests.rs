@@ -67,15 +67,20 @@ fn every_row(
     laid
 }
 
-/// The test model, and the same while Hexway replaces the Windows taskbar
-/// with its Main bar ready, so the rows whose label follows the state show
-/// both.
-fn models() -> [SettingsModel; 2] {
+/// The test model; the same while Hexway replaces the Windows taskbar with
+/// its Main bar ready, so the rows whose label follows the state show both;
+/// and the same with a picture filling the Start button, so the rows only a
+/// picture reveals show too.
+fn models() -> [SettingsModel; 3] {
     let replacing = SettingsModel {
         taskbar: TaskbarFacts { state: TaskbarState::Kept, checklist_met: true, ..TaskbarFacts::default() },
         ..test_model::model()
     };
-    [test_model::model(), replacing]
+    let mut pictured = test_model::model();
+    let button = &mut pictured.settings.look.start_button;
+    button.icon = Some(crate::config::TileIcon::Image("9f3c0a17e2b4d861.png".to_owned()));
+    button.mode = crate::config::StartButtonMode::Fill;
+    [test_model::model(), replacing, pictured]
 }
 
 /// The room a row's label has: its text room, or up to its info button.
@@ -108,12 +113,11 @@ fn every_label_fits_its_row_and_its_info_button_at_both_widths() {
 #[test]
 fn every_help_is_one_line_wide_and_two_at_the_least_width() {
     let measure = measuring();
-    let model = test_model::model();
     let mut long = Vec::new();
     for catalog in every_catalog() {
         let growth = if catalog.tag() == "en" { TRANSLATION_ROOM } else { 1.0 };
         let pseudo = catalog.tag() == PSEUDO_TAG;
-        for size in [SETTINGS_SIZE, SETTINGS_MINIMUM_SIZE] {
+        for (size, model) in [SETTINGS_SIZE, SETTINGS_MINIMUM_SIZE].into_iter().flat_map(|size| models().map(|model| (size, model))) {
             let least = size == SETTINGS_MINIMUM_SIZE;
             for (page, row) in every_row(&model, catalog, size, &measure) {
                 let Some(help) = row_help(&row.spec, catalog).filter(|help| !help.is_empty()) else {

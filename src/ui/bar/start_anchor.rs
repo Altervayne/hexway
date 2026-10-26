@@ -65,7 +65,7 @@ impl Bar {
         let container = self.layout.containers.get(element.container)?;
         let centred = |mut rect: LogicalRect| {
             if self.spec.is_centred() && element.kind == ModuleKind::StartButton {
-                let logo = (element.visual.left + element.visual.right) / 2.0;
+                let logo = logo_center(element.visual, element.compact, self.spec.is_islands()).x;
                 let left = centred_start_left(self.bar_size.width, start_width, logo);
                 rect.right = left + rect.right - rect.left;
                 rect.left = left;

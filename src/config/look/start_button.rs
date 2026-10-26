@@ -1,7 +1,8 @@
 //! The custom Start button: the `[look] start_button*` keys. The button shows
 //! the Hexway logo, an icon of its own (a picture by content name, one of
 //! Hexway's glyphs, or one or two letters, as a tile's icon is written), or
-//! a picture filling a compact container. A picture kept while the logo is
+//! a picture filling a compact container; and whether it widens into a
+//! search field where the bar has room. A picture kept while the logo is
 //! chosen comes back with Icon; a missing or unreadable one shows the logo,
 //! its reference kept. The logo is written `logo`; `mark`, its older name,
 //! still reads as the logo.
@@ -18,6 +19,29 @@ pub(in crate::config) const KEY_START_BUTTON_ICON: &str = "start_button_icon";
 pub(in crate::config) const KEY_START_BUTTON_FOCUS: &str = "start_button_image_focus";
 pub(in crate::config) const KEY_START_BUTTON_ZOOM: &str = "start_button_image_zoom";
 pub(in crate::config) const KEY_START_BUTTON_UNDERLINE: &str = "start_button_underline";
+pub(in crate::config) const KEY_START_BUTTON_SEARCH: &str = "start_button_search";
+
+/// Whether the Start button widens into a search field where the bar has
+/// room. A slim side bar never has room.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum StartButtonSearch {
+    #[default]
+    WhenRoom,
+    Off,
+}
+
+impl StartButtonSearch {
+    const TOKENS: [(StartButtonSearch, &'static str); 2] =
+        [(StartButtonSearch::WhenRoom, "when_room"), (StartButtonSearch::Off, "off")];
+
+    pub fn token(self) -> &'static str {
+        token_of(self, &Self::TOKENS)
+    }
+
+    fn parse(raw_value: &str) -> Result<StartButtonSearch, &'static str> {
+        parse_token(raw_value, &Self::TOKENS, "when_room or off")
+    }
+}
 
 /// What the Start button shows.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -57,6 +81,7 @@ pub struct StartButtonLayer {
     /// How far a fill zooms, in percent: 100 to 400.
     pub zoom: Option<u16>,
     pub underline: Option<bool>,
+    pub search: Option<StartButtonSearch>,
 }
 
 impl StartButtonLayer {
@@ -68,6 +93,7 @@ impl StartButtonLayer {
             focus: self.focus.or(under.focus),
             zoom: self.zoom.or(under.zoom),
             underline: self.underline.or(under.underline),
+            search: self.search.or(under.search),
         }
     }
 }
@@ -81,6 +107,8 @@ pub struct StartButtonLook {
     pub zoom: u16,
     /// The corridor line under an icon.
     pub underline: bool,
+    /// Whether the button widens into a search field where there is room.
+    pub search: StartButtonSearch,
 }
 
 impl StartButtonLook {
@@ -95,6 +123,7 @@ impl StartButtonLook {
             focus: config.focus.or(settings.focus).unwrap_or((50, 50)),
             zoom: config.zoom.or(settings.zoom).unwrap_or(100),
             underline: config.underline.or(settings.underline).unwrap_or(true),
+            search: config.search.or(settings.search).unwrap_or_default(),
         }
     }
 
@@ -131,6 +160,8 @@ pub(in crate::config) fn read_start_button_keys(
         .map(|(zoom, _)| zoom);
     layer.underline = read_value(section, KEY_START_BUTTON_UNDERLINE, parse_bool, "true", diagnostics)
         .map(|(underline, _)| underline);
+    layer.search = read_value(section, KEY_START_BUTTON_SEARCH, StartButtonSearch::parse, "when_room", diagnostics)
+        .map(|(search, _)| search);
 }
 
 const ICON_EXPECTED: &str = "image:<16 hex>.png, glyph:<name>, or letters:<1 or 2 characters>";
@@ -188,6 +219,43 @@ mod tests {
         assert_eq!(look.mode, StartButtonMode::Icon);
         assert!(!look.underline);
         assert_eq!((look.focus, look.zoom), ((50, 50), 100));
+    }
+
+    #[test]
+    fn the_search_field_shows_where_there_is_room_unless_turned_off_and_nothing_is_written_for_it() {
+        use super::StartButtonSearch;
+        use crate::config::SettingKey;
+        let read = |text: &str| store_from_text(&format!("[look]\n{text}\n")).look().start_button.search;
+        assert_eq!(read("start_button_search = OFF"), Some(StartButtonSearch::Off));
+        assert_eq!(read("start_button_search = When_Room"), Some(StartButtonSearch::WhenRoom));
+        assert_eq!(read("start_button_search = never"), None, "strict tokens");
+        assert_eq!(read(""), None);
+        let look = StartButtonLook::layered(&Default::default(), &Default::default());
+        assert_eq!(look.search, StartButtonSearch::WhenRoom, "a missing key reads as when_room");
+        let config = super::StartButtonLayer { search: Some(StartButtonSearch::Off), ..Default::default() };
+        let settings = super::StartButtonLayer { search: Some(StartButtonSearch::WhenRoom), ..Default::default() };
+        assert_eq!(StartButtonLook::layered(&config, &settings).search, StartButtonSearch::Off, "config.ini wins");
+        assert_eq!(StartButtonSearch::Off.token(), "off");
+        let at = |key| SettingKey::ALL.iter().position(|listed| *listed == key);
+        assert_eq!(at(SettingKey::StartButtonSearch), at(SettingKey::StartButtonUnderline).map(|at| at + 1));
+        assert!(store_from_text("").setting_text(SettingKey::StartButtonSearch).is_none(), "nothing written");
+        let layer = store_from_text("[look]\nstart_button_search = off\n").look().clone();
+        let rules = crate::config::ThemeRules::UNCHECKED;
+        let mut effective = crate::config::resolve::resolve(&layer, &Default::default(), &[], rules).settings.look;
+        assert_eq!(effective.start_button.search, StartButtonSearch::Off);
+        effective.start_button.underline = false;
+        let saved = crate::config::preset_entries(&effective);
+        assert!(saved.iter().all(|(key, _)| *key != SettingKey::StartButtonSearch), "behaviour, not paint: no preset holds it");
+        let resolved = |text: &str| {
+            let layer = store_from_text(text).look().clone();
+            crate::config::resolve::resolve(&layer, &Default::default(), &[], rules).settings
+        };
+        assert!(resolved("[look]\nstart_button_search = off\n").away_from_default().contains(&SettingKey::StartButtonSearch));
+        assert!(!resolved("[look]\nstart_button_search = when_room\n").away_from_default().contains(&SettingKey::StartButtonSearch));
+        let mut diagnostics = Vec::new();
+        let text = b"[look]\nstart_button_search = off\n";
+        crate::config::settings::SettingsStore::from_bytes(Some(text), &mut diagnostics).expect("decodes");
+        assert!(diagnostics.is_empty(), "a key of its own: {diagnostics:?}");
     }
 
     #[test]

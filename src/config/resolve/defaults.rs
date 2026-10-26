@@ -9,6 +9,7 @@ use crate::config::config_file::MonitoringConfig;
 use crate::config::hives::EffectiveHives;
 use crate::config::look::{
     BarWidth, LanguageSetting, LookPreset, MotionSetting, PanelSide, SettingKey, SideItem, StartButtonMode,
+    StartButtonSearch,
 };
 use crate::config::screens::{HotkeyScreen, NewScreens};
 use crate::config::start::HotkeySetting;
@@ -75,6 +76,7 @@ impl EffectiveSettings {
             SettingKey::StartButtonFocus => look.start_button.focus == (50, 50),
             SettingKey::StartButtonZoom => look.start_button.zoom == 100,
             SettingKey::StartButtonUnderline => look.start_button.underline,
+            SettingKey::StartButtonSearch => look.start_button.search == StartButtonSearch::default(),
             SettingKey::Surfaces => look.surfaces == row.surfaces,
             SettingKey::Text => look.text.is_none(),
             SettingKey::ObjectColors => look.object_colors.is_empty(),

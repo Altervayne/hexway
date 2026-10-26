@@ -6,7 +6,7 @@
 //! list then fits its run, after the Start zone or as a centred group.
 
 // -- Crate Imports --
-use super::centred_group::CentredRun;
+use super::centred_group::{CentredRun, centred_group_clamps};
 use super::layout::{BarLayout, LayoutModule, TrayFit, WidgetPath, Zone, finish};
 use super::media_fit::{FitStep, MediaFit, ladder};
 use super::metrics::{CrossFrame, cross_frame, start_always_compact};
@@ -85,6 +85,16 @@ impl Placing<'_> {
         };
         Arranged { plan, run, room }
     }
+
+    /// Whether Start's search field, at the step `context` was made for,
+    /// leaves the window list (`whole` long) too little room, or keeps a
+    /// centred group off the bar's centre.
+    fn field_crowds(&self, context: &PlanContext<'_>, whole: f32) -> bool {
+        let Arranged { run, room, .. } = self.arrange(context);
+        let has_start = !self.start_items.is_empty();
+        (self.list.is_some() && whole > room)
+            || (self.spec.is_centred() && centred_group_clamps(context, has_start, self.list, run))
+    }
 }
 
 /// Lay out a bar of `bar_size`. `zones` are the start, centre and end
@@ -141,6 +151,12 @@ pub(super) fn lay_out_zones(
             None => vec![None],
         };
         let whole = bar.list.map_or(0.0, |(_, input)| whole_list_run(&probe, input));
+        // The search field gives way first: before a window folds into "+N"
+        // or the media lose their title, and on a centred bar before the
+        // group would leave the bar's centre.
+        if !step.compact && number + 1 < steps.len() && bar.field_crowds(&probe, whole) {
+            continue;
+        }
         let mut chosen = None;
         for form in forms {
             let context = bar.context(step, form);
@@ -175,10 +191,15 @@ pub(super) fn lay_out_zones(
 
 impl super::Bar {
     /// Whether this bar, centred, could not centre even the logo with no
-    /// windows and no media: its end reaches the middle. A side bar never
+    /// windows and no media: its end reaches the middle. The logo alone is
+    /// judged, as the search field gives way to it first. A side bar never
     /// centres, and a bar not drawn yet is not known to be short.
     pub fn cannot_centre(&self) -> bool {
-        let spec = BarSpec { alignment: crate::config::BarAlignment::Centred, ..self.spec };
+        let spec = BarSpec {
+            alignment: crate::config::BarAlignment::Centred,
+            start_search: crate::config::StartButtonSearch::Off,
+            ..self.spec
+        };
         if !spec.is_centred() || self.bar_size.width <= 0.0 {
             return false;
         }

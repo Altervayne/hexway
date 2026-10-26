@@ -33,9 +33,11 @@ const CORPUS: &[(&str, &str, RowId)] = &[
     ("ancienne", "fr", RowId::AddObjectColour),
     // Start button.
     ("compact", "en", RowId::StartButton),
-    ("slim", "en", RowId::StartButtonCrops),
+    ("hover", "en", RowId::StartButtonPreview),
+    ("centered", "en", RowId::StartButtonSearch),
     ("compact", "fr", RowId::StartButton),
     ("remplissage", "fr", RowId::StartButton),
+    ("centree", "fr", RowId::StartButtonSearch),
     // Screens.
     ("plugged", "en", RowId::ScreenBar),
     ("maximized", "en", RowId::KeepStatusVisible),
@@ -121,8 +123,8 @@ const CORPUS: &[(&str, &str, RowId)] = &[
     ("animations", "fr", RowId::CalmOnSaver),
     ("half", "en", RowId::Motion),
     ("courtes", "fr", RowId::Motion),
-    ("styles", "en", RowId::StartButtonCrops),
-    ("cote", "fr", RowId::StartButtonCrops),
+    ("pointed", "en", RowId::StartButtonPreview),
+    ("survol", "fr", RowId::StartButtonPreview),
     ("edges", "en", RowId::ScreenMap),
     ("deplacer", "fr", RowId::ScreenMap),
     ("colours", "en", RowId::ScreenContent),

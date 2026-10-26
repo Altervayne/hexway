@@ -31,7 +31,7 @@ pub(in crate::config) use colors::ColourSeeds;
 pub use colors::{
     HexColour, SurfaceFamilyToken, SurfaceSetting, object_colours_text, with_object_colour,
 };
-pub use start_button::{StartButtonLook, StartButtonMode};
+pub use start_button::{StartButtonLook, StartButtonMode, StartButtonSearch};
 pub use user_preset::{UserPreset, delete_preset, preset_entries, rename_preset, save_preset};
 pub use side_items::{ICON_ROW_CAP, PanelSide, SIDE_ITEMS_CAP, SideItem};
 pub use start_keys::BandEntry;

@@ -10,7 +10,7 @@ use super::operation::StoreOperation;
 use crate::config::hives::HiveMode;
 use crate::config::look::{
     AccentSeed, BarForm, BarStyle, BarWidth, Details, KEY_BAND, LanguageSetting, LookPreset, HexColour,
-    MotionSetting, PanelSide, SECTION_START, SettingKey, SideItem, StartButtonMode, SurfaceSetting,
+    MotionSetting, PanelSide, SECTION_START, SettingKey, SideItem, StartButtonMode, StartButtonSearch, SurfaceSetting,
     object_colours_text,
 };
 use crate::config::screens::{HotkeyScreen, NewScreens};
@@ -73,6 +73,7 @@ pub enum Edit {
     StartButtonFocus((u16, u16)),
     StartButtonZoom(u16),
     StartButtonUnderline(bool),
+    StartButtonSearch(StartButtonSearch),
     Surfaces(SurfaceSetting),
     Text(HexColour),
     ObjectColors(Vec<HexColour>),
@@ -146,11 +147,12 @@ impl Edit {
         }
     }
 
-    /// The edit as every store operation it takes: the side panel's items
-    /// take the retired `band` out in the same step, so the two never
-    /// disagree.
+    /// The edit as every store operation it takes: a key's older name goes,
+    /// and the side panel's items take the retired `band` out in the same
+    /// step, so the two never disagree.
     pub fn operations(&self) -> Vec<StoreOperation> {
         let mut operations = vec![self.operation()];
+        operations.extend(older_name_removal(self.key()));
         if let Edit::SideItems(_) = self {
             operations.push(StoreOperation::RemoveKey {
                 section: SECTION_START.to_owned(),
@@ -193,6 +195,7 @@ impl Edit {
             Edit::MediaPlace(place) => place.token().to_owned(),
             Edit::MediaPlaceCentred(place) => place.token().to_owned(),
             Edit::StartButton(mode) => mode.token().to_owned(),
+            Edit::StartButtonSearch(search) => search.token().to_owned(),
             Edit::StartButtonIcon(icon) | Edit::AccountPicture(icon) => icon_text(icon),
             Edit::StartButtonFocus((across, down)) | Edit::AccountPictureFocus((across, down)) => {
                 format!("{}, {}", fraction_text(*across), fraction_text(*down))
@@ -244,10 +247,20 @@ pub fn reset_operation(key: SettingKey) -> StoreOperation {
     }
 }
 
-/// Every operation a reset of `key` takes: the side panel's items take the
-/// retired `band` with them, or it would come back as the panel.
+/// The operation that takes `key`'s older name out, when it has one.
+pub(in crate::config) fn older_name_removal(key: SettingKey) -> Option<StoreOperation> {
+    Some(StoreOperation::RemoveKey {
+        section: key.section().to_owned(),
+        key: key.older_name()?.to_owned(),
+    })
+}
+
+/// Every operation a reset of `key` takes: its older name goes too, and the
+/// side panel's items take the retired `band` with them, or it would come
+/// back as the panel.
 pub fn reset_operations(key: SettingKey) -> Vec<StoreOperation> {
     let mut operations = vec![reset_operation(key)];
+    operations.extend(older_name_removal(key));
     if key == SettingKey::StartSideItems {
         operations.push(StoreOperation::RemoveKey {
             section: SECTION_START.to_owned(),

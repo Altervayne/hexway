@@ -227,9 +227,10 @@ impl SettingsStore {
 
     /// An editor over a copy of this store's lines; a store with no file
     /// starts from the lines of a fresh file.
-    /// The value the file holds for a singleton key, as written.
+    /// The value the file holds for a singleton key as written, under the name that wins.
     pub fn setting_text(&self, key: SettingKey) -> Option<String> {
-        self.editor().value_of(key.section(), key.name())
+        let editor = self.editor();
+        key.winning_value(|name| editor.value_of(key.section(), name), String::as_str)
     }
 
     pub(super) fn editor(&self) -> LineEditor {

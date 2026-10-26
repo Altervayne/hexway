@@ -18,7 +18,7 @@ mod same;
 // -- Crate Imports --
 use super::config_file::ConfigFile;
 use super::lock_lines::LockLine;
-use super::settings::{SettingsStore, StoreOperation};
+use super::settings::{SettingsStore, StoreOperation, older_name_removal};
 use super::start::{IdSource, launcher_tile_operations};
 
 pub use file_names::{BEFORE_HANDOVER, dated_name, numbered_name};
@@ -61,12 +61,16 @@ pub fn plan_handover(
     if locks.is_empty() && launchers.is_empty() {
         return Err(HandoverRefusal::NothingToHand);
     }
+    // Each lock is written under the key's name now, its older name taken out.
     let mut operations: Vec<StoreOperation> = locks
         .iter()
-        .map(|lock| StoreOperation::SetKey {
-            section: lock.key.section().to_owned(),
-            key: lock.key.name().to_owned(),
-            value: lock.value.clone(),
+        .flat_map(|lock| {
+            let set = StoreOperation::SetKey {
+                section: lock.key.section().to_owned(),
+                key: lock.key.name().to_owned(),
+                value: lock.value.clone(),
+            };
+            std::iter::once(set).chain(older_name_removal(lock.key))
         })
         .collect();
     let already = handed_over(store);

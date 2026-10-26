@@ -42,10 +42,22 @@ pub(super) struct BarVeil {
     painted_strength: f32,
 }
 
+/// Paint the veil over `shape` at `strength` straight onto the frame, as
+/// either layer shows it: a rounded plate's solid veil and any other plate's
+/// painted one land on the same colour.
+pub(super) fn paint_veil(
+    context: &mut RenderContext<'_>,
+    shape: &Shape,
+    strength: f32,
+    palette: &Palette,
+) -> Result<(), RenderError> {
+    context.fill_shape(shape, Fill::Solid(palette.hover_veil.with_alpha(strength)))
+}
+
 impl Bar {
     /// The shape of the plate under the pointer, when one is hovered and not
     /// pressed, and the veil's strength over it.
-    fn hovered_plate(&self, palette: &Palette) -> Option<(Shape, f32)> {
+    pub(super) fn hovered_plate(&self, palette: &Palette) -> Option<(Shape, f32)> {
         let hovered = self
             .interaction
             .hovered
@@ -208,13 +220,7 @@ impl LayerPainter for BarPainter<'_> {
             return self.bar.paint_list_layer(key, context, self.palette);
         }
         match self.bar.veil.last_painted {
-            Some(shape) => {
-                let veil = self
-                    .palette
-                    .hover_veil
-                    .with_alpha(self.bar.veil.painted_strength);
-                context.fill_shape(&shape, Fill::Solid(veil))
-            }
+            Some(shape) => paint_veil(context, &shape, self.bar.veil.painted_strength, self.palette),
             None => Ok(()),
         }
     }

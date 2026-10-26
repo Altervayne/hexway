@@ -12,7 +12,7 @@ use super::layout_tests::{FORMS, STYLES, THICKNESSES, TOLERANCE, bar_size, spec}
 use super::media_fit::MediaFit;
 use super::spec::{BarSpec, ModuleKind};
 use super::window_list::{FitMode, OVERFLOW_KEY, WindowListInput};
-use crate::config::{BarAlignment, BarForm, BarStyle, BarWidth, CentredMediaPlace, DockEdge};
+use crate::config::{BarAlignment, BarForm, BarStyle, BarWidth, CentredMediaPlace, DockEdge, StartButtonSearch};
 
 /// 1920 and 1366 at 100 percent, 1920 at 125, 150 and 175, 2560 at 175.
 const LENGTHS: [f32; 6] = [1920.0, 1366.0, 1536.0, 1280.0, 1920.0 / 1.75, 2560.0 / 1.75];
@@ -48,6 +48,12 @@ pub(super) fn windows(count: u64, mode: FitMode, hives: usize) -> WindowListInpu
 
 pub(super) fn centred(form: BarForm, style: BarStyle, thickness: f32) -> BarSpec {
     BarSpec { alignment: BarAlignment::Centred, ..spec(DockEdge::Bottom, form, style, thickness, BarWidth::Slim) }
+}
+
+/// A centred bar with the search field off: its group heads with the logo
+/// alone.
+pub(super) fn centred_logo(form: BarForm, style: BarStyle, thickness: f32) -> BarSpec {
+    BarSpec { start_search: StartButtonSearch::Off, ..centred(form, style, thickness) }
 }
 
 pub(super) fn overflows(layout: &BarLayout) -> bool {
@@ -144,11 +150,12 @@ fn nothing_overlaps_and_plus_n_comes_only_once_the_media_are_minimal() {
 }
 
 /// How many icon buttons stay centred from one up, and the most before
-/// "+N", on a 48 bar `length` long.
-fn thresholds(form: BarForm, length: f32, media: bool) -> (u64, u64) {
+/// "+N", on a 48 bar `length` long whose Start has its field `search`.
+fn thresholds(form: BarForm, length: f32, media: bool, search: StartButtonSearch) -> (u64, u64) {
     let (mut symmetric, mut before_overflow) = (0, 0);
+    let spec = BarSpec { start_search: search, ..centred(form, BarStyle::Premium, 48.0) };
     for count in 1..=45 {
-        let layout = lay_out_lineup(&centred(form, BarStyle::Premium, 48.0), length, &windows(count, FitMode::Icons, 0), media);
+        let layout = lay_out_lineup(&spec, length, &windows(count, FitMode::Icons, 0), media);
         if layout.group.is_some_and(|group| !group.clamped) && symmetric == count - 1 {
             symmetric = count;
         }
@@ -160,13 +167,41 @@ fn thresholds(form: BarForm, length: f32, media: bool) -> (u64, u64) {
 }
 
 #[test]
-fn the_group_stays_centred_up_to_16_icons_on_1920_and_4_on_1366() {
-    assert_eq!(thresholds(BarForm::Docked, 1920.0, false), (16, 29));
-    assert_eq!(thresholds(BarForm::Docked, 1920.0, true), (16, 27));
-    assert_eq!(thresholds(BarForm::Islands, 1920.0, false), (17, 31));
-    assert_eq!(thresholds(BarForm::Islands, 1920.0, true), (17, 29));
-    assert_eq!(thresholds(BarForm::Docked, 1366.0, false), (4, 16));
-    assert_eq!(thresholds(BarForm::Docked, 1366.0, true), (4, 14));
+fn the_group_stays_centred_up_to_16_icons_on_1920_and_4_on_1366_with_the_field_or_without() {
+    // The field gives way before the group would leave the centre or a
+    // window fold into "+N", so it never costs a window either.
+    for search in [StartButtonSearch::WhenRoom, StartButtonSearch::Off] {
+        assert_eq!(thresholds(BarForm::Docked, 1920.0, false, search), (16, 29), "{search:?}");
+        assert_eq!(thresholds(BarForm::Docked, 1920.0, true, search), (16, 27), "{search:?}");
+        assert_eq!(thresholds(BarForm::Islands, 1920.0, false, search), (17, 31), "{search:?}");
+        assert_eq!(thresholds(BarForm::Islands, 1920.0, true, search), (17, 29), "{search:?}");
+        assert_eq!(thresholds(BarForm::Docked, 1366.0, false, search), (4, 16), "{search:?}");
+        assert_eq!(thresholds(BarForm::Docked, 1366.0, true, search), (4, 14), "{search:?}");
+        assert_eq!(thresholds(BarForm::Islands, 1366.0, false, search).0, thresholds(BarForm::Islands, 1366.0, false, StartButtonSearch::Off).0);
+    }
+}
+
+#[test]
+fn no_window_folds_into_plus_n_while_the_field_shows_on_any_bar() {
+    for (edge, alignment) in [(DockEdge::Bottom, BarAlignment::Left), (DockEdge::Bottom, BarAlignment::Centred), (DockEdge::Left, BarAlignment::Left)] {
+        for form in FORMS {
+            for style in STYLES {
+                for width in [BarWidth::Slim, BarWidth::Wide] {
+                    let spec = BarSpec { alignment, ..spec(edge, form, style, 48.0, width) };
+                    for (length, media) in [(1920.0, false), (1920.0, true), (1366.0, true), (1080.0, false)] {
+                        for count in 1..=45 {
+                            let layout = lay_out_lineup(&spec, length, &windows(count, FitMode::Icons, 0), media);
+                            let start = layout.elements.iter().find(|element| element.kind == ModuleKind::StartButton).expect("Start");
+                            let label = format!("{edge:?} {alignment:?} {form:?} {style:?} {width:?} {length} {media} n{count}");
+                            assert!(start.compact || !overflows(&layout), "{label}: +N beside the field");
+                            let clamped = layout.group.is_some_and(|group| group.clamped);
+                            assert!(start.compact || !clamped, "{label}: off-centre beside the field");
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 #[test]

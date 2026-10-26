@@ -29,7 +29,7 @@ pub use bar::{
 };
 pub use bar::{
     Bar, BarPainter, BarSpec, HiveFace, HiveSegment, MemberRow, MergeDrop, MergeTarget, ModuleKind,
-    PointerEvent, StartAnchor, StatusGesture, StatusImage, StatusPointer, WindowButtonHit,
+    PointerEvent, StartAnchor, StartSlice, StatusGesture, StatusImage, StatusPointer, WindowButtonHit,
     SlotFace, WindowChild, WindowListView, WindowSlot, band_thickness, hive_monograms,
 };
 pub use popups::{
