@@ -5,7 +5,8 @@
 //! closes on Esc, on a click away (the focus stays where that click put it),
 //! and on any bar; closing without choosing a window gives the focus back to
 //! the window that was active when it opened, first, so Windows never
-//! activates whatever is next in between. Field order is drop order: the live
+//! activates whatever is next in between. It comes in from the bar and leaves
+//! with its exit, as its kind's motion says. Field order is drop order: the live
 //! thumbnails unregister, then the submenu's surface and window go, then the
 //! surface releases, then the window goes.
 
@@ -19,8 +20,10 @@ mod submenu;
 // -- Crate Imports --
 use submenu::SubmenuWindow;
 use super::AppState;
-use super::close_routing::{FlyoutCloseStep, flyout_close_steps};
+use super::close_routing::flyout_close_steps;
 use super::previews::PreviewState;
+use super::start_lifecycle::toward_bar;
+use super::surface_exit::{ClosePlan, CloseStep, ReturnTarget, SurfaceId, close_plan};
 use super::timers::{FLYOUT_DEADLINE_TIMER, FLYOUT_MOTION_TIMER};
 use crate::app::windows::menu_capture::MenuCapture;
 use crate::error::Error;
@@ -31,6 +34,7 @@ use crate::platform::{
 use crate::render::{
     LogicalRect, MotionScale, Presence, RenderDevice, SurfaceOpacity, WindowSurface,
 };
+use crate::ui::motion::MENU;
 use crate::ui::{FlyoutKind, WindowButtonHit, WindowFlyout};
 
 /// The surface's window and what it shows.
@@ -54,6 +58,8 @@ pub(super) struct FlyoutInstance {
     /// Wheel movement short of a notch, kept for the next turn.
     pub(super) wheel_rest: i32,
     pub(super) visible: bool,
+    /// What it showed while it leaves with its exit.
+    pub(super) leaving: Option<FlyoutKind>,
     /// The hover's hold on a preview, and its motion.
     pub(super) preview: PreviewState,
     /// Where the bar's menu opens, in the bar's DIPs, while it is open.
@@ -103,6 +109,7 @@ impl FlyoutInstance {
             shown: Vec::new(),
             wheel_rest: 0,
             visible: false,
+            leaving: None,
             preview: PreviewState::default(),
             anchor: None,
             placed_on: None,
@@ -124,14 +131,26 @@ impl AppState {
         self.end_preview_motion();
         self.close_status_flyout(false);
         self.drop_hover_card();
-        if !matches!(flyout.kind(), FlyoutKind::BarMenu | FlyoutKind::Capture | FlyoutKind::QuickLink) {
+        let kind = flyout.kind();
+        self.settle_exit(SurfaceId::Flyout, (self.flyout.leaving, kind), true);
+        if !matches!(kind, FlyoutKind::BarMenu | FlyoutKind::Capture | FlyoutKind::QuickLink) {
             self.flyout.anchor = None;
         }
         self.flyout.flyout = Some(flyout);
         self.flyout.opened_for = Some((bar, hit));
         self.flyout.return_to = return_to;
         self.flyout.preview.refused.clear();
-        let _ = self.flyout.surface.set_presence(Presence::Rest(1.0), MotionScale::Off);
+        // A surface already up swaps in place; one opening, or turning back
+        // mid-exit, comes in from the bar.
+        let token = kind.motion();
+        let presence = match self.flyout.visible {
+            true => Presence::Rest(1.0),
+            false => Presence::ShowFrom {
+                offset: toward_bar(self.bar_edge(bar), token.enter_distance()),
+                timing: token.enter,
+            },
+        };
+        let _ = self.flyout.surface.set_presence(presence, self.motion_scale);
         self.place_and_draw_flyout();
         if !self.flyout.visible {
             return;
@@ -151,23 +170,41 @@ impl AppState {
     }
 
     /// Close the surface. When nothing was chosen, the focus goes back first
-    /// to the window that was active when it opened.
+    /// to the window that was active when it opened. A surface that held the
+    /// focus leaves with its exit; a preview, faded already, hides.
     pub(super) fn close_flyout(&mut self, give_focus_back: bool) {
         if !self.flyout.visible {
             return;
         }
+        let held = self.flyout.flyout.as_ref().filter(|flyout| flyout.is_held()).map(WindowFlyout::kind);
+        let target = match (give_focus_back, self.flyout.return_to) {
+            (false, _) => ReturnTarget::HandedOver,
+            (true, Some(_)) => ReturnTarget::Window,
+            (true, None) => ReturnTarget::Nowhere,
+        };
+        let plan = match held {
+            Some(_) => close_plan(self.exit_motion(), self.flyout.handle.is_foreground(), target),
+            None => ClosePlan::HideNow,
+        };
+        let token = held.map_or(MENU, FlyoutKind::motion);
+        let edge = self.flyout.opened_for.and_then(|(bar, _)| self.bar_edge(bar));
+        let leave = Presence::LeaveTo { offset: toward_bar(edge, token.exit_distance()), timing: token.exit };
+        self.flyout.leaving = held;
         self.flyout.visible = false;
         self.drop_hover_card();
         self.flyout.thumbnails.clear();
         self.end_preview_motion();
-        for step in flyout_close_steps(give_focus_back) {
+        for step in flyout_close_steps(give_focus_back, plan) {
             match step {
-                FlyoutCloseStep::HideSubmenu => self.hide_submenu(),
-                FlyoutCloseStep::ReturnFocus => {
-                    self.flyout.return_to.into_iter().for_each(return_focus)
+                CloseStep::Submenu => self.end_submenu(plan != ClosePlan::HideNow, token.exit),
+                CloseStep::ReturnFocus => self.flyout.return_to.into_iter().for_each(return_focus),
+                CloseStep::Leave => {
+                    if !self.begin_exit(SurfaceId::Flyout, leave, (true, None)) {
+                        self.hide_left(SurfaceId::Flyout);
+                    }
                 }
-                FlyoutCloseStep::Hide => self.flyout.window.hide(),
-                FlyoutCloseStep::ClearPresence => {
+                CloseStep::Hide => self.flyout.window.hide(),
+                CloseStep::ClearPresence => {
                     let surface = &mut self.flyout.surface;
                     let cleared = surface.set_presence(Presence::Hidden, MotionScale::Off).and_then(|()| surface.commit());
                     if let Err(error) = cleared {

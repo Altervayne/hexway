@@ -189,9 +189,11 @@ impl AppState {
     /// End the move with the bar where it is: plain Esc is let go with the
     /// steps, and the ghost and the chip go.
     pub(in crate::app::state) fn end_moving_bar(&mut self) {
-        let Some(moving) = self.screens.moving.take() else {
+        let Some(mut moving) = self.screens.moving.take() else {
             return;
         };
+        let chip = moving.chip.take();
+        self.let_notice_go(chip);
         self.host.handle().stop_timer(MOVE_BAR_TIMER);
         if moving.session.ghost().is_some()
             && let Err(error) = self.drag_window.hide_ghost()

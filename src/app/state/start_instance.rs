@@ -38,8 +38,9 @@ pub(super) struct StartInstance {
     pub(super) visible: bool,
     /// Whether the close fade runs; Start hides when it ends.
     pub(super) closing: bool,
-    /// The bar whose Start button opened it.
+    /// The bar whose Start button opened it, and when its entry began.
     pub(super) opened_from: Option<WindowHandle>,
+    pub(super) opened_at: Option<std::time::Instant>,
     /// What was in front before Start opened: a status panel opened from a
     /// bar while Start shows gives the focus back there.
     pub(super) return_to: Option<ForeignWindow>,
@@ -108,6 +109,7 @@ impl StartInstance {
             visible: false,
             closing: false,
             opened_from: None,
+            opened_at: None,
             return_to: None,
             dpi,
             shadow_panel: LogicalRect {
@@ -198,9 +200,9 @@ impl AppState {
     }
 
     /// Read what Windows says about motion, animations on or off, and the
-    /// caret's blink, under what the motion setting asks: Reduced halves
-    /// what Windows allows, Off stops it, and so does energy saver when the
-    /// person wants Hexway calmer then.
+    /// caret's blink, under what the motion setting asks: Reduced keeps the
+    /// fades Windows allows and moves nothing, Off stops it, and so does
+    /// energy saver when the person wants Hexway calmer then.
     pub(super) fn read_motion_settings(&mut self) {
         let effective = &self.settings.effective;
         let calm = effective.personality.calm_on_saver && self.status.power.energy_saver();

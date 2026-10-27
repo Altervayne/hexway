@@ -1,11 +1,13 @@
 //! A notice chip's window: made when a notice shows, placed by its bar's
 //! Start button 8 DIP off the bar on every edge (beside the bar on the left
-//! and right), drawn when what it says changes, and destroyed when it goes.
-//! It takes clicks and never activation, as the run chip does.
+//! and right), coming in from the bar, drawn when what it says changes, and
+//! destroyed when it goes, once it has faded out in place. It takes clicks
+//! and never activation, as the run chip does.
 
 // -- Crate Imports --
 use super::super::bar_instance::BarInstance;
 use super::super::chip_place::chip_placement;
+use super::super::start_lifecycle::toward_bar;
 use crate::error::Error;
 use crate::platform::{PhysicalSize, ScreenRectangle, Window, WindowHandle, create_chip_window};
 use crate::render::theme::Palette;
@@ -13,6 +15,7 @@ use crate::render::{
     Color, DpiScale, MotionScale, Presence, RenderDevice, SurfaceOpacity, WindowSurface,
 };
 use crate::ui::NoticeChip;
+use crate::ui::motion::CHIP;
 
 /// A chip's window by a bar. Field order is drop order: the surface releases
 /// before its window is destroyed.
@@ -22,15 +25,18 @@ pub(in crate::app::state) struct NoticeWindow {
     pub(in crate::app::state) chip: NoticeChip,
     /// The bar it floats by.
     pub(in crate::app::state) bar: WindowHandle,
+    /// How it comes in with its first frame, until it has.
+    entry: Option<MotionScale>,
     window: Window,
 }
 
 impl NoticeWindow {
-    /// A hidden chip by `bar`, showing with its first frame.
+    /// A hidden chip by `bar`, coming in with its first frame under `motion`.
     pub(in crate::app::state) fn new(
         render_device: &RenderDevice,
         chip: NoticeChip,
         bar: &BarInstance,
+        motion: MotionScale,
     ) -> Result<NoticeWindow, Error> {
         let bounds = bar.handle.screen_bounds();
         let placement = ScreenRectangle {
@@ -54,6 +60,7 @@ impl NoticeWindow {
             surface,
             chip,
             bar: bar.handle,
+            entry: Some(motion),
             window,
         })
     }
@@ -96,8 +103,12 @@ impl NoticeWindow {
             },
             dpi,
         )?;
-        self.surface
-            .set_presence(Presence::Rest(1.0), MotionScale::Off)?;
+        // It comes in from the bar with its first frame; later frames keep
+        // where it is.
+        if let Some(motion) = self.entry.take() {
+            let entry = Presence::ShowFrom { offset: toward_bar(Some(edge), CHIP.enter_distance()), timing: CHIP.enter };
+            self.surface.set_presence(entry, motion)?;
+        }
         let chip = &mut self.chip;
         self.surface
             .draw(render_device, Color::TRANSPARENT, |context| {

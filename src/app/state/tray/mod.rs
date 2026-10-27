@@ -28,6 +28,7 @@ mod tray_view;
 mod tray_windows_icons;
 
 pub(super) use call_view::{name_calls_at_calm_end, refresh_lists};
+pub(super) use tray_balloons::BannerWindow;
 pub(super) use tray_view::cell_id;
 
 // -- Std Imports --

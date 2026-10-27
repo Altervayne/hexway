@@ -77,8 +77,9 @@ impl Timing {
 }
 
 /// How much Hexway animates: fully; fades only, at their full length, with
-/// nothing travelling; or not at all. With animations off every timed motion
-/// lands at once, the caret holds still, and the sweep is skipped.
+/// nothing travelling, slides and glides landing at once; or not at all.
+/// With animations off every timed motion lands at once, the caret holds
+/// still, and the sweep is skipped.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MotionScale {
     Full,
@@ -97,6 +98,11 @@ impl MotionScale {
                 easing: timing.easing,
             },
         }
+    }
+
+    /// Whether things move from place to place: only at full motion.
+    pub fn travels(self) -> bool {
+        self == MotionScale::Full
     }
 
     /// How far a motion travels: as asked, or nowhere when nothing moves.
@@ -333,6 +339,7 @@ mod tests {
         let offset = crate::render::LogicalPoint { x: 0.0, y: 8.0 };
         assert_eq!(MotionScale::Full.travel(offset), offset);
         assert_eq!(MotionScale::Reduced.travel(offset), crate::render::LogicalPoint { x: 0.0, y: 0.0 });
+        assert!(MotionScale::Full.travels() && !MotionScale::Reduced.travels() && !MotionScale::Off.travels());
     }
 
     #[test]

@@ -9,6 +9,7 @@ pub mod copy;
 mod glyphs;
 mod hover_card;
 mod installer;
+pub mod motion;
 mod overlays;
 mod popups;
 mod run_chip;

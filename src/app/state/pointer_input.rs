@@ -9,6 +9,9 @@
 //! other buttons in `bar_other_buttons`. The pointer's shape over every
 //! window is decided here.
 
+// -- Std Imports --
+use std::time::Instant;
+
 // -- Crate Imports --
 use super::AppState;
 use super::bar_other_buttons::click_input;
@@ -18,8 +21,11 @@ use super::status::StatusKind;
 use super::timers::{DRAG_FLIGHT, DRAG_FLIGHT_TIMER};
 use crate::app::windows::clicks::ClickButton;
 use crate::app::status::hands_focus_back;
-use crate::platform::{MouseButton, MouseEvent, PhysicalPoint, PointerShape, WindowHandle, trace_click, traced_foreground};
+use crate::platform::{
+    MouseButton, MouseEvent, PhysicalPoint, PointerShape, WindowHandle, double_click_time, trace_click, traced_foreground,
+};
 use crate::render::{DpiScale, LogicalPoint};
+use crate::ui::motion::{PANEL, second_press_closes};
 use crate::ui::{PointerEvent, StatusPointer, WidgetAction};
 
 // #################
@@ -172,7 +178,11 @@ impl AppState {
             WidgetAction::OpenStart
                 if self.start.visible && self.start.opened_from == Some(window) =>
             {
-                self.close_start(StartClose::GiveBack);
+                // A double-click's second press while Start enters opens it once.
+                let entry = self.motion_scale.apply(PANEL.enter).duration;
+                if second_press_closes(self.start.opened_at, Instant::now(), double_click_time(), entry) {
+                    self.close_start(StartClose::GiveBack);
+                }
             }
             WidgetAction::Media(part) => self.on_media_button(window, part),
             WidgetAction::TrayIcon(id) => self.on_tray_click(window, id),

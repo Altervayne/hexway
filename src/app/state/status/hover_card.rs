@@ -23,14 +23,15 @@ use crate::app::status::{CardStep, CardTiming, TimerAsk};
 use crate::error::Error;
 use crate::platform::{PhysicalSize, ScreenRectangle, Window, WindowHandle, create_card_window};
 use crate::render::{
-    Color, DpiScale, Easing, LogicalPoint, LogicalRect, MotionScale, Presence, RenderDevice, SurfaceOpacity, Timing,
+    Color, DpiScale, LogicalPoint, LogicalRect, MotionScale, Presence, RenderDevice, SurfaceOpacity, Timing,
     WindowSurface,
 };
+use crate::ui::motion::HOVER;
 use crate::ui::{CARD_MARGIN, CardContent, CardTarget, HoverCardLayout, HoverCardPainter, clock_card};
 
 /// How the card arrives and fades.
-const ARRIVE: Timing = Timing::new(83, Easing::Linear);
-const FADE: Timing = Timing::new(120, Easing::Accelerate);
+const ARRIVE: Timing = HOVER.enter;
+const FADE: Timing = HOVER.exit;
 /// How far off the bar the panel stands.
 const OFF_BAR: f32 = 8.0;
 

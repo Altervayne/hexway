@@ -4,6 +4,7 @@
 // -- Crate Imports --
 use super::flyout::{MARGIN, WindowFlyout};
 use super::rows::{PADDING, ROW, RowLook};
+use crate::ui::motion::{HOVER, MENU, MotionToken, PANEL};
 
 /// The Quick Link menu's rows, tighter than other menus', as Windows' own.
 const QUICK_LINK_ROW: f32 = 32.0;
@@ -54,6 +55,19 @@ impl FlyoutKind {
     pub(super) fn fits_words(self) -> bool {
         matches!(self, FlyoutKind::Menu | FlyoutKind::BarMenu | FlyoutKind::QuickLink)
     }
+
+    /// How the surface arrives and leaves: a panel for the picker, a hive's
+    /// capture and naming; a menu for the menus, the overflow list and a
+    /// hive's card; a fade for a tip.
+    pub fn motion(self) -> MotionToken {
+        match self {
+            FlyoutKind::Picker | FlyoutKind::Capture | FlyoutKind::Naming => PANEL,
+            FlyoutKind::Menu | FlyoutKind::BarMenu | FlyoutKind::QuickLink | FlyoutKind::Overflow | FlyoutKind::HiveCard => {
+                MENU
+            }
+            FlyoutKind::Tip => HOVER,
+        }
+    }
 }
 
 impl WindowFlyout {
@@ -94,5 +108,27 @@ impl WindowFlyout {
             self.scroll = 0;
             self.reveal_selected();
         }
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::FlyoutKind;
+    use crate::ui::motion::{HOVER, MENU, PANEL};
+
+    #[test]
+    fn panels_settle_back_menus_fade_in_place_and_a_tip_only_fades() {
+        for kind in [FlyoutKind::Picker, FlyoutKind::Capture, FlyoutKind::Naming] {
+            assert_eq!(kind.motion(), PANEL, "{kind:?}");
+        }
+        let menus = [FlyoutKind::Menu, FlyoutKind::BarMenu, FlyoutKind::QuickLink, FlyoutKind::Overflow, FlyoutKind::HiveCard];
+        for kind in menus {
+            assert_eq!(kind.motion(), MENU, "{kind:?}");
+        }
+        assert_eq!(FlyoutKind::Tip.motion(), HOVER);
     }
 }

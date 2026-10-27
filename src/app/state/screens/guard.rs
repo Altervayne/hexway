@@ -149,7 +149,9 @@ impl AppState {
     /// The trial ends: its countdown stops, its chip goes, and the bar it held
     /// may hide.
     pub(in crate::app::state) fn end_guard(&mut self) -> Option<Guard> {
-        let guard = self.screens.guard.take()?;
+        let mut guard = self.screens.guard.take()?;
+        let chip = guard.chip.take();
+        self.let_notice_go(chip);
         self.host.handle().stop_timer(KEEP_REVERT_TIMER);
         if let Some(instance) = self.settings_app.instance.as_mut() {
             instance.view.set_guard(None);

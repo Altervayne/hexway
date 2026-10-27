@@ -7,8 +7,9 @@
 //! balloon itself, at the main bar's end corner, unless Quiet mode, Focus or
 //! a fullscreen window holds it. The app hears its banner shown, clicked
 //! (with the foreground) or timed out, as Explorer would tell it; answering
-//! a banner clears its icon's unread dot. Banners never take the focus, go
-//! with the tray role, and move to a rebuilt render device.
+//! a banner clears its icon's unread dot. Banners never take the focus, come
+//! in from the bar and fade out in place before they go (the rest restack at
+//! once), go with the tray role, and move to a rebuilt render device.
 
 // -- Std Imports --
 use std::time::{Duration, Instant};
@@ -16,6 +17,7 @@ use std::time::{Duration, Instant};
 // -- Crate Imports --
 use super::super::AppState;
 use super::super::run_chip::chip_pointer_event;
+use super::super::start_lifecycle::toward_bar;
 use super::super::status::banner_placement;
 use super::super::timers::surface_timers::BALLOON_TIMER;
 use super::cell_id;
@@ -28,6 +30,7 @@ use crate::platform::{
 };
 use crate::render::{Color, DpiScale, MotionScale, Presence, RenderDevice, SurfaceOpacity, WindowSurface};
 use crate::tray::{BalloonFate, BannerStack, TrayGesture, balloon_fate};
+use crate::ui::motion::CHIP;
 use crate::ui::{BalloonBanner, BannerPart};
 
 /// How long after a balloon arrives Hexway looks whether Windows heard of
@@ -43,11 +46,13 @@ const NOW: TextKey = TextKey::new("tray.balloon_now");
 
 /// One banner's window. Field order is drop order: the surface releases
 /// before its window is destroyed.
-pub(super) struct BannerWindow {
-    handle: WindowHandle,
-    pub(super) surface: WindowSurface,
+pub(in crate::app::state) struct BannerWindow {
+    pub(in crate::app::state) handle: WindowHandle,
+    pub(in crate::app::state) surface: WindowSurface,
     pub(super) banner: BalloonBanner,
     icon: u64,
+    /// It came in with its first frame.
+    entered: bool,
     window: Window,
 }
 
@@ -201,7 +206,8 @@ impl AppState {
         let scale = DpiScale::from_dots_per_inch(dpi);
         let gap = scale.logical_to_physical(GAP - SHADOW_ROOM);
         let order: Vec<u64> = self.tray.balloons.stack.shown().iter().rev().map(|banner| banner.icon).collect();
-        let (device, palette) = (&self.render_device, self.settings.palette);
+        let (device, palette, motion) = (&self.render_device, self.settings.palette, self.motion_scale);
+        let entry = Presence::ShowFrom { offset: toward_bar(Some(edge), CHIP.enter_distance()), timing: CHIP.enter };
         let measure = device.text_core().measure_context();
         let mut stacked = 0;
         let mut failed = None;
@@ -216,10 +222,13 @@ impl AppState {
             shown.handle.move_to(placement);
             let pixels = PhysicalSize { width: size.0.max(1) as u32, height: size.1.max(1) as u32 };
             let banner = &mut shown.banner;
+            // A banner showing anew comes in from the bar; one restacked
+            // takes its place at once.
+            let entering = !std::mem::replace(&mut shown.entered, true);
             let drawn = shown
                 .surface
                 .resize(pixels, dpi)
-                .and_then(|()| shown.surface.set_presence(Presence::Rest(1.0), MotionScale::Off))
+                .and_then(|()| if entering { shown.surface.set_presence(entry, motion) } else { Ok(()) })
                 .and_then(|()| shown.surface.draw(device, Color::TRANSPARENT, |context| banner.draw(context, &palette)));
             match drawn {
                 Ok(()) => shown.window.show(),
@@ -262,14 +271,17 @@ impl AppState {
         true
     }
 
-    /// Take `icon`'s banner window away.
+    /// Take `icon`'s banner window away: it fades out in place, then goes.
     fn close_banner(&mut self, icon: u64) {
-        self.tray.balloons.windows.retain(|shown| shown.icon != icon);
+        let windows = &mut self.tray.balloons.windows;
+        let gone = windows.iter().position(|shown| shown.icon == icon).map(|index| windows.remove(index));
+        self.let_banner_go(gone);
     }
 
-    /// Every banner goes, the tray with them.
+    /// Every banner goes, the tray with them, each fading out in place.
     pub(super) fn close_all_banners(&mut self) {
-        self.tray.balloons = BalloonSide::default();
+        let side = std::mem::take(&mut self.tray.balloons);
+        side.windows.into_iter().for_each(|banner| self.let_banner_go(Some(banner)));
         self.host.handle().stop_timer(BALLOON_TIMER);
     }
 
@@ -284,5 +296,5 @@ fn make_banner_window(device: &RenderDevice, banner: BalloonBanner, icon: u64, d
     let window = create_chip_window(ScreenRectangle { left: 0, top: 0, right: 64, bottom: 64 })?;
     let mut surface = device.create_window_surface(window.handle(), PhysicalSize { width: 64, height: 64 }, dpi, SurfaceOpacity::Translucent)?;
     surface.set_presence(Presence::Hidden, MotionScale::Off)?;
-    Ok(BannerWindow { handle: window.handle(), surface, banner, icon, window })
+    Ok(BannerWindow { handle: window.handle(), surface, banner, icon, entered: false, window })
 }

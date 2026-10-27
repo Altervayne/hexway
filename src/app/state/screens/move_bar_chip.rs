@@ -30,7 +30,7 @@ impl AppState {
             self.settings.effective.look.bar_style,
         );
         let instance = &self.bars[index];
-        let shown = NoticeWindow::new(&self.render_device, chip, instance).and_then(|mut chip| {
+        let shown = NoticeWindow::new(&self.render_device, chip, instance, self.motion_scale).and_then(|mut chip| {
             chip.place_and_draw(&self.render_device, &self.settings.palette, instance)?;
             Ok(chip)
         });

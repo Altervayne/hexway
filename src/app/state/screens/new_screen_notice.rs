@@ -62,7 +62,7 @@ impl AppState {
             self.settings.effective.look.bar_style,
         );
         let bar = &self.bars[index];
-        let shown = NoticeWindow::new(&self.render_device, chip, bar).and_then(|mut notice| {
+        let shown = NoticeWindow::new(&self.render_device, chip, bar, self.motion_scale).and_then(|mut notice| {
             notice.place_and_draw(&self.render_device, &self.settings.palette, bar)?;
             Ok(notice)
         });
@@ -82,7 +82,8 @@ impl AppState {
     /// The notice has had its time: it goes, unanswered.
     pub(in crate::app::state) fn on_notice_timer(&mut self) {
         self.host.handle().stop_timer(NOTICE_TIMER);
-        self.screens.new_screen_notice = None;
+        let gone = self.screens.new_screen_notice.take();
+        self.let_notice_go(gone);
     }
 
     /// A pointer event on a notice's window, if `window` is one. Returns

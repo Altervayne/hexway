@@ -12,14 +12,15 @@ use crate::app::hives::switch_plan::MemberTarget;
 use crate::error::Error;
 use crate::platform::{PhysicalSize, ScreenRectangle, Window, WindowHandle, create_outline_window};
 use crate::render::{
-    Color, DpiScale, Easing, LogicalPoint, LogicalRect, MotionScale, Presence, SurfaceOpacity,
+    Color, DpiScale, LogicalPoint, LogicalRect, MotionScale, Presence, SurfaceOpacity,
     Timing, WindowSurface,
 };
 use crate::ui::OutlinePainter;
+use crate::ui::motion::HOVER;
 
-/// How outlines arrive and fade.
-const ARRIVE: Timing = Timing::new(83, Easing::Linear);
-const FADE: Timing = Timing::new(150, Easing::Accelerate);
+/// How outlines arrive and fade: a fade only, where they stand.
+const ARRIVE: Timing = HOVER.enter;
+const FADE: Timing = HOVER.exit;
 /// The outline surface's own size: it draws nothing, its layers show all.
 const NO_PAINT: PhysicalSize = PhysicalSize {
     width: 1,

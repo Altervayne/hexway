@@ -20,15 +20,17 @@ use crate::app::status::{GESTURE_PAUSE, SoundCommand, WheelOutcome, gesture_live
 use crate::error::Error;
 use crate::platform::{MediaAction, PhysicalSize, ScreenRectangle, Window, WindowHandle, create_volume_window};
 use crate::render::{
-    Color, DpiScale, Easing, LogicalPoint, LogicalRect, MotionScale, Presence, SurfaceOpacity, Timing, WindowSurface,
+    Color, DpiScale, LogicalPoint, LogicalRect, MotionScale, Presence, SurfaceOpacity, Timing, WindowSurface,
 };
+use crate::ui::motion::{CHIP, HOVER};
 use crate::ui::{
     MediaPart, StatusGesture, VOLUME_CHIP_SIZE, VolumeChipContent, VolumeChipPainter, VolumeChipView, VolumeShown,
 };
 
-/// How the popup arrives and fades, and how long it stays.
-const ARRIVE: Timing = Timing::new(83, Easing::Linear);
-const FADE: Timing = Timing::new(150, Easing::Accelerate);
+/// How the popup arrives (a fade, where the wheel is) and fades, and how
+/// long it stays.
+const ARRIVE: Timing = HOVER.enter;
+const FADE: Timing = CHIP.exit;
 const STAY_MILLISECONDS: u64 = 1000;
 /// How far off the bar the popup stands.
 const OFF_BAR: f32 = 8.0;

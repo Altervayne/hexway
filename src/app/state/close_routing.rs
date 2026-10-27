@@ -6,10 +6,11 @@
 //! another tool, closes the one it names and nothing else. Only an external
 //! close of any other window ends the app, so a surface added later can
 //! never quit Hexway by default. Closing the window list surface or the
-//! status window gives the focus back before it hides.
+//! status window gives the focus back before it leaves or hides.
 
 // -- Crate Imports --
 use super::AppState;
+use super::surface_exit::{ClosePlan, CloseStep, close_steps};
 use crate::platform::{CloseSource, WindowHandle};
 
 // #################
@@ -112,25 +113,11 @@ impl AppState {
 // # Closing the surface #
 // #######################
 
-/// One step of closing the window list surface.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum FlyoutCloseStep {
-    /// Hide its submenu, and forget the pointer's rest there.
-    HideSubmenu,
-    /// Give the focus back to the window the surface opened over.
-    ReturnFocus,
-    Hide,
-    /// Its presence goes to hidden too, so the next preview rises from the
-    /// bar rather than turning back from a menu's full opacity.
-    ClearPresence,
-}
-
-/// The steps that close the window list surface, in order: its submenu goes
-/// first, and the focus goes back while the surface still holds it, so
-/// Windows never hands the foreground to whatever is next in between.
-pub(super) fn flyout_close_steps(give_focus_back: bool) -> &'static [FlyoutCloseStep] {
-    use FlyoutCloseStep::{ClearPresence, Hide, HideSubmenu, ReturnFocus};
-    if give_focus_back { &[HideSubmenu, ReturnFocus, Hide, ClearPresence] } else { &[HideSubmenu, Hide, ClearPresence] }
+/// The steps that close the window list surface, as `plan` says, the focus
+/// going back when `give_focus_back` asks: its submenu goes first, with the
+/// menu's exit or at once, then the steps any window closes with.
+pub(super) fn flyout_close_steps(give_focus_back: bool, plan: ClosePlan) -> Vec<CloseStep> {
+    std::iter::once(CloseStep::Submenu).chain(close_steps(give_focus_back, plan).iter().copied()).collect()
 }
 
 // #########
@@ -140,7 +127,7 @@ pub(super) fn flyout_close_steps(give_focus_back: bool) -> &'static [FlyoutClose
 #[cfg(test)]
 mod tests {
     use super::{
-        CloseAction, FlyoutCloseStep, Surface, flyout_close_steps, route_close_request,
+        CloseAction, ClosePlan, CloseStep, Surface, flyout_close_steps, route_close_request,
         surface_named,
     };
     use crate::platform::CloseSource;
@@ -202,8 +189,11 @@ mod tests {
 
     #[test]
     fn the_submenu_goes_first_and_the_focus_goes_back_before_the_surface_hides() {
-        use FlyoutCloseStep::{ClearPresence, Hide, HideSubmenu, ReturnFocus};
-        assert_eq!(flyout_close_steps(true), [HideSubmenu, ReturnFocus, Hide, ClearPresence]);
-        assert_eq!(flyout_close_steps(false), [HideSubmenu, Hide, ClearPresence], "a menu leaves no opacity behind");
+        use CloseStep::{ClearPresence, Hide, Leave, ReturnFocus, Submenu};
+        let exit = |return_focus| ClosePlan::ExitAfterFocus { return_focus };
+        assert_eq!(flyout_close_steps(true, exit(true)), [Submenu, ReturnFocus, Leave]);
+        assert_eq!(flyout_close_steps(false, exit(false)), [Submenu, Leave], "a choice hands the focus over");
+        assert_eq!(flyout_close_steps(true, ClosePlan::HideNow), [Submenu, ReturnFocus, Hide, ClearPresence]);
+        assert_eq!(flyout_close_steps(false, ClosePlan::HideNow), [Submenu, Hide, ClearPresence], "no opacity left");
     }
 }

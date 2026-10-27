@@ -68,7 +68,7 @@ impl AppState {
                     ],
                     style,
                 );
-                NoticeWindow::new(&self.render_device, chip, bar).and_then(|mut chip| {
+                NoticeWindow::new(&self.render_device, chip, bar, self.motion_scale).and_then(|mut chip| {
                     chip.place_and_draw(&self.render_device, &self.settings.palette, bar)?;
                     guard.chip = Some(chip);
                     Ok(())

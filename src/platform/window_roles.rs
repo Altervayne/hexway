@@ -195,12 +195,13 @@ pub fn create_card_window(placement: ScreenRectangle) -> Result<Window, Error> {
 
 /// Create the run chip's window: a top-most tool window that takes clicks and
 /// never activation, so pressing Stop never takes the focus from the window a
-/// step just opened.
+/// step just opened. Notice chips and balloons share it. Layered, as Start's
+/// popup is, for an exit that lets clicks through.
 pub fn create_chip_window(placement: ScreenRectangle) -> Result<Window, Error> {
     create_hexway_window(
         WindowRole::Chip,
         WS_POPUP,
-        WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST | WS_EX_NOREDIRECTIONBITMAP,
+        WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST | WS_EX_NOREDIRECTIONBITMAP | WS_EX_LAYERED,
         w!("Hexway Run"),
         placement,
     )

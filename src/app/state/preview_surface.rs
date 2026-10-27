@@ -6,15 +6,18 @@
 // -- Crate Imports --
 use super::AppState;
 use super::start_lifecycle::slide_offset;
+use super::surface_exit::SurfaceId;
 use super::timers::FLYOUT_MOTION_TIMER;
 use crate::app::windows::preview_rules::PreviewMotion;
 use crate::platform::WindowHandle;
-use crate::render::{Easing, MotionScale, Presence, Timing};
+use crate::render::{MotionScale, Presence};
+use crate::ui::motion::PANEL;
 use crate::ui::{WindowButtonHit, WindowFlyout};
 
-/// How a preview arrives and leaves.
-const OPEN_TIMING: Timing = Timing::new(200, Easing::Decelerate);
-const CLOSE_TIMING: Timing = Timing::new(120, Easing::Accelerate);
+/// How a preview arrives and leaves: as a panel, fading out in place, since
+/// its thumbnails are gone at once.
+const OPEN_TIMING: crate::render::Timing = PANEL.enter;
+const CLOSE_TIMING: crate::render::Timing = PANEL.exit;
 
 impl AppState {
     /// Bring up the preview of `key` on `bar`, or a hive's card: rising from
@@ -48,6 +51,8 @@ impl AppState {
     /// Show `flyout` beside `key`'s button on `bar`, never focused, rising
     /// when `rise` asks and motion allows.
     pub(super) fn show_passive_flyout(&mut self, bar: WindowHandle, key: u64, flyout: WindowFlyout, rise: bool) {
+        // A menu still leaving ends first; a held picker leaving turns back.
+        self.settle_exit(SurfaceId::Flyout, (self.flyout.leaving, flyout.kind()), false);
         let was_up = self.flyout.visible;
         self.end_preview_motion();
         self.flyout.thumbnails.clear();

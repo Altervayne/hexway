@@ -15,8 +15,9 @@ use windows::Win32::Graphics::DirectComposition::{
 };
 
 // -- Crate Imports --
+use super::animation::animate_property;
 use super::bodies::{Body, create_painted, create_solid, fill_solid, physical_size};
-use super::motion::{MotionScale, Tween};
+use super::motion::{MotionScale, Timing, Tween};
 use super::spec::{LayerContent, LayerMotion, LayerSpec};
 use crate::render::Error;
 use crate::render::color::Color;
@@ -174,6 +175,31 @@ impl RealizedLayer {
         self.move_to(device, placement, spec.motion, created, motion_scale, now)?;
         self.fade_to(device, spec, created, motion_scale, now)?;
         Ok(needs_paint)
+    }
+
+    /// Fade out over `timing` from the opacity it has now, as it leaves its
+    /// scene; returns when the fade is done.
+    pub(super) fn fade_out(
+        &mut self,
+        render_device: &RenderDevice,
+        timing: Timing,
+        now: Instant,
+    ) -> Result<Instant, Error> {
+        let from = self.opacity.value_at(now);
+        let effect = &self.effect;
+        // SAFETY: setters on live objects of this thread's composition device.
+        unsafe {
+            animate_property(
+                render_device.composition_device(),
+                from,
+                0.0,
+                timing,
+                |value| effect.SetOpacity2(value),
+                |animation| effect.SetOpacity(animation),
+            )?;
+        }
+        self.opacity = Tween { from, to: 0.0, start: now, timing };
+        Ok(now + self.opacity.remaining(now))
     }
 
     /// Paint a painted layer through `paint`, in window coordinates.

@@ -93,6 +93,14 @@ fn a_glide_under_way_ends_when_the_look_or_the_size_changes() {
     bar.spec = BarSpec { aesthetic: BarStyle::Console, ..spec };
     bar.begin_glide(&four, size, now);
     assert!(bar.glide_base(&four).is_none(), "a new look lands at once");
+    // Reduced motion is fades only, and Off is none: the group lands at once.
+    for motion in [crate::render::MotionScale::Reduced, crate::render::MotionScale::Off] {
+        let mut still = Bar::new(spec, crate::locale::Catalog::english());
+        still.follow_glide_motion(motion);
+        still.begin_glide(&three, size, now);
+        still.begin_glide(&four, size, now);
+        assert!(still.glide_base(&four).is_none() && still.glide_left(now).is_none(), "{motion:?}: no glide");
+    }
 }
 
 #[test]

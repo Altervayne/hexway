@@ -3,23 +3,30 @@
 //! bar on every edge. It takes clicks and never activation, so Stop never
 //! takes the focus from a window a step just opened; a right click opens its
 //! menu (`run_chip_menu`). It is drawn again only when what it shows changes,
-//! and placed again with it.
+//! and placed again with it. It comes in from the bar and fades out in place,
+//! clicks passing through as it goes.
 
 // Submodules.
+mod chip_pointer;
 mod run_chip_menu;
+
+pub(super) use chip_pointer::chip_pointer_event;
 
 // -- Crate Imports --
 use super::AppState;
 use super::chip_place::{chip_placement, overlaps};
+use super::start_lifecycle::toward_bar;
+use super::surface_exit::SurfaceId;
 use crate::error::Error;
 use crate::platform::{
-    Monitor, MouseButton, MouseEvent, PhysicalSize, ScreenRectangle, Window, WindowHandle,
+    Monitor, MouseEvent, PhysicalSize, ScreenRectangle, Window, WindowHandle,
     create_chip_window,
 };
 use crate::render::{
     Color, DpiScale, MotionScale, Presence, RenderDevice, SurfaceOpacity, WindowSurface,
 };
-use crate::ui::{LineOffer, PointerEvent, RunChip, RunChipAction};
+use crate::ui::motion::CHIP;
+use crate::ui::{LineOffer, RunChip, RunChipAction};
 
 /// The chip's window and what it shows. Field order is drop order: the
 /// surface releases before its window is destroyed.
@@ -29,8 +36,8 @@ pub(super) struct ChipInstance {
     pub(super) chip: RunChip,
     /// A right press on the chip, until its release.
     menu_press: bool,
-    shown: bool,
-    window: Window,
+    pub(super) shown: bool,
+    pub(super) window: Window,
 }
 
 impl ChipInstance {
@@ -84,8 +91,12 @@ impl AppState {
         let catalog = self.catalog();
         let changed = self.runs.chip.chip.set_view(view, style, catalog);
         if !self.runs.chip.chip.is_shown() {
-            if std::mem::take(&mut self.runs.chip.shown) {
-                self.runs.chip.window.hide();
+            // It fades out in place, clicks passing through.
+            let leaves = self.exit_motion() != MotionScale::Off;
+            if std::mem::take(&mut self.runs.chip.shown)
+                && !(leaves && self.begin_exit(SurfaceId::RunChip, Presence::FadeOut(CHIP.exit), (false, None)))
+            {
+                self.hide_left(SurfaceId::RunChip);
             }
             self.follow_run_in_chip_menu();
             return;
@@ -130,21 +141,24 @@ impl AppState {
         });
         let placement = chip_placement(edge, bar_bounds, center, work_area, (width, height));
         let moved = self.runs.chip.bounds() != Some(placement);
-        let palette = self.settings.palette;
+        // Back while it fades out, it turns back from where it is; showing
+        // anew, it comes in from the bar.
+        if self.exits.is_leaving(SurfaceId::RunChip) {
+            self.cancel_exit(SurfaceId::RunChip, false);
+        }
+        let entry = Presence::ShowFrom { offset: toward_bar(Some(edge), CHIP.enter_distance()), timing: CHIP.enter };
+        let (palette, motion) = (self.settings.palette, self.motion_scale);
         let instance = &mut self.runs.chip;
         instance.handle.move_to(placement);
         let size = PhysicalSize {
             width: width.max(1) as u32,
             height: height.max(1) as u32,
         };
+        let entering = !instance.shown;
         let drawn = instance
             .surface
             .resize(size, dpi)
-            .and_then(|()| {
-                instance
-                    .surface
-                    .set_presence(Presence::Rest(1.0), MotionScale::Off)
-            })
+            .and_then(|()| if entering { instance.surface.set_presence(entry, motion) } else { Ok(()) })
             .and_then(|()| {
                 let chip = &mut instance.chip;
                 instance
@@ -214,31 +228,4 @@ impl AppState {
             None => {}
         }
     }
-}
-
-/// A mouse event on a chip's window as the chip reads it, in its DIPs: moves,
-/// leaving, and the left button.
-pub(super) fn chip_pointer_event(surface: &WindowSurface, event: MouseEvent) -> Option<PointerEvent> {
-    let local = |position| surface.to_bar_local(position);
-    Some(match event {
-        MouseEvent::Moved { position } => PointerEvent::Moved {
-            position: local(position),
-        },
-        MouseEvent::Exited | MouseEvent::CaptureLost => PointerEvent::Exited,
-        MouseEvent::Pressed {
-            button: MouseButton::Left,
-            position,
-            ..
-        } => PointerEvent::Pressed {
-            position: local(position),
-        },
-        MouseEvent::Released {
-            button: MouseButton::Left,
-            position,
-            ..
-        } => PointerEvent::Released {
-            position: local(position),
-        },
-        _ => return None,
-    })
 }

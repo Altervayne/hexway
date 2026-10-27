@@ -1,22 +1,28 @@
 //! The submenu's window beside the window list surface: created once and
 //! never activated, so the menu keeps the foreground and the keyboard while
 //! it shows. It is shown without activation, raised without it, placed by
-//! `cascade_placement` and drawn after its menu, and hidden first whenever
-//! the menu closes, or when its row scrolls out of sight. The pointer's rest
-//! on the menu's rows opens and closes it after Windows' menu delay.
+//! `cascade_placement` and drawn after its menu; it slides out sideways from
+//! the menu, and leaves first whenever the menu closes, with the menu's exit,
+//! or on its own when it closes or its row scrolls out of sight. The
+//! pointer's rest on the menu's rows opens and closes it after Windows' menu
+//! delay.
 
 // -- Std Imports --
 use std::time::Duration;
 
 // -- Crate Imports --
 use super::super::AppState;
+use super::super::surface_exit::{SurfaceId, submenu_leave};
 use super::super::timers::surface_timers::SUBMENU_HOVER_TIMER;
 use super::cascade_place::{SUBMENU_GAP, cascade_placement};
 use crate::error::Error;
 use crate::platform::{
     MouseButton, MouseEvent, PhysicalPoint, PhysicalSize, ScreenRectangle, Window, WindowHandle, create_flyout_window,
 };
-use crate::render::{Color, DpiScale, LogicalPoint, MotionScale, Presence, RenderDevice, SurfaceOpacity, WindowSurface};
+use crate::render::{
+    Color, DpiScale, LogicalPoint, MotionScale, Presence, RenderDevice, SurfaceOpacity, Timing, WindowSurface,
+};
+use crate::ui::motion::SUBMENU;
 use crate::ui::{FlyoutPointer, FlyoutRow, HoverAt, HoverStep, WindowFlyout, hover_step};
 
 /// The submenu's window and what the pointer last did around it. Field
@@ -68,6 +74,11 @@ impl AppState {
     /// Place and draw the open menu's submenu beside it; hide the window when
     /// there is none, and close the submenu once its row is out of sight.
     pub(in crate::app::state) fn place_and_draw_submenu(&mut self) {
+        // Open again while it leaves: it turns back from where it is.
+        let open = self.flyout.flyout.as_ref().is_some_and(|flyout| flyout.child().is_some());
+        if open && self.exits.is_leaving(SurfaceId::Submenu) {
+            self.cancel_exit(SurfaceId::Submenu, false);
+        }
         let bar = self.flyout.opened_for.and_then(|(on, _)| self.bars.iter().find(|bar| bar.handle == on));
         let opener = self.flyout.flyout.as_ref().and_then(|flyout| {
             let action = match flyout.rows().get(flyout.opener()?) {
@@ -77,14 +88,14 @@ impl AppState {
             Some(flyout.row_rect(action))
         });
         let (Some(bar), Some(opener)) = (bar, opener) else {
-            self.hide_submenu_window();
+            self.leave_submenu();
             return;
         };
         let Some(opener) = opener else {
             if let Some(flyout) = self.flyout.flyout.as_mut() {
                 flyout.close_child();
             }
-            self.hide_submenu_window();
+            self.leave_submenu();
             return;
         };
         let (dpi, edge) = (bar.dpi, bar.spec.edge);
@@ -110,7 +121,13 @@ impl AppState {
         let (width, height) = (px(size.width), px(size.height));
         let placement = cascade_placement(edge, (panel, parent.top + px(opener.top)), work_area, (width, height), spacing);
         let palette = self.settings.palette;
-        let submenu = &mut self.flyout.submenu;
+        let (motion, submenu) = (self.motion_scale, &mut self.flyout.submenu);
+        if !submenu.visible {
+            // It slides out sideways from the menu, away from it.
+            let outward = if placement.left + placement.right >= panel.left + panel.right { -1.0 } else { 1.0 };
+            let offset = LogicalPoint { x: outward * SUBMENU.enter_distance(), y: 0.0 };
+            let _ = submenu.surface.set_presence(Presence::ShowFrom { offset, timing: SUBMENU.enter }, motion);
+        }
         submenu.window.handle().move_to(placement);
         let physical = PhysicalSize { width: width.max(1) as u32, height: height.max(1) as u32 };
         let drawn = submenu.surface.resize(physical, dpi).and_then(|()| {
@@ -127,21 +144,38 @@ impl AppState {
         }
     }
 
-    /// The menu is closing: hide the submenu's window and forget the
-    /// pointer's rest.
+    /// Hide the submenu's window at once and forget the pointer's rest.
     pub(in crate::app::state) fn hide_submenu(&mut self) {
+        self.end_submenu(false, SUBMENU.exit);
+    }
+
+    /// The menu is closing: the submenu leaves with its exit, fading over
+    /// the menu's `timing`, or hides at once; the pointer's rest is forgotten.
+    /// One already leaving on its own ends with the menu all the same, never
+    /// after it.
+    pub(in crate::app::state) fn end_submenu(&mut self, with_exit: bool, timing: Timing) {
         self.host.handle().stop_timer(SUBMENU_HOVER_TIMER);
         self.flyout.submenu.hover = (None, HoverAt::Outside);
         self.flyout.submenu.pointer = None;
-        self.hide_submenu_window();
+        let shown = std::mem::take(&mut self.flyout.submenu.visible);
+        if !shown && !self.exits.is_leaving(SurfaceId::Submenu) {
+            return;
+        }
+        let left = with_exit && self.begin_exit(SurfaceId::Submenu, submenu_leave(Some(timing)), (false, None));
+        if !left {
+            self.finish_exit(SurfaceId::Submenu);
+        }
     }
 
-    /// Hide the submenu's window while no submenu is open.
-    fn hide_submenu_window(&mut self) {
-        let submenu = &mut self.flyout.submenu;
-        if submenu.visible {
-            submenu.visible = false;
-            submenu.window.hide();
+    /// No submenu is open: its window leaves on its own, as a menu does.
+    fn leave_submenu(&mut self) {
+        if !std::mem::take(&mut self.flyout.submenu.visible) {
+            return;
+        }
+        let motion = self.exit_motion();
+        let leaves = motion != MotionScale::Off;
+        if !(leaves && self.begin_exit(SurfaceId::Submenu, submenu_leave(None), (false, None))) {
+            self.hide_left(SurfaceId::Submenu);
         }
     }
 

@@ -1,8 +1,9 @@
 //! The layer scene a window asks for: a declarative list, rebuilt by `ui` for
 //! every frame and realized by `render` as composition visuals above the
 //! window's base content. `ui` never holds a composition object; it says what
-//! each layer is and how a change to it should arrive. A layer whose spec did
-//! not change is left alone, so describing the same scene again moves nothing.
+//! each layer is and how a change to it should arrive, and how it leaves. A
+//! layer whose spec did not change is left alone, so describing the same
+//! scene again moves nothing.
 
 // -- Crate Imports --
 use super::motion::Timing;
@@ -95,6 +96,9 @@ pub struct LayerSpec {
     pub motion: LayerMotion,
     /// For a painted layer: paint it this frame.
     pub dirty: bool,
+    /// Gone from a later scene, it fades out over this, as it last showed,
+    /// before it goes; with none it goes at once.
+    pub leave: Option<Timing>,
 }
 
 impl LayerSpec {
@@ -113,6 +117,7 @@ impl LayerSpec {
             opacity: 1.0,
             motion: LayerMotion::None,
             dirty: false,
+            leave: None,
         }
     }
 
@@ -126,6 +131,7 @@ impl LayerSpec {
             opacity: 1.0,
             motion: LayerMotion::None,
             dirty,
+            leave: None,
         }
     }
 
@@ -135,6 +141,11 @@ impl LayerSpec {
 
     pub fn with_motion(self, motion: LayerMotion) -> LayerSpec {
         LayerSpec { motion, ..self }
+    }
+
+    /// Fading out over `timing` once a scene leaves it out.
+    pub fn with_leave(self, timing: Timing) -> LayerSpec {
+        LayerSpec { leave: Some(timing), ..self }
     }
 }
 

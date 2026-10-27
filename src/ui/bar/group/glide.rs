@@ -2,10 +2,10 @@
 //! slide 150 ms from where they stood to where they land, decelerating as the
 //! active line does, each on a painted layer of its own above the bar's base,
 //! which leaves their places empty meanwhile and still casts the islands'
-//! shadows. A button that leaves draws as it was. Reduced motion halves the
-//! glide, Off lands at once, and a bar whose islands show one by one, or
-//! whose buttons are being dragged, lands at once too. Hit-testing always
-//! reads the landed layout, never a frame of the glide.
+//! shadows. A button that leaves draws as it was. With reduced motion (fades
+//! only) or motion off it lands at once, and so does a bar whose islands show
+//! one by one, or whose buttons are being dragged. Hit-testing always reads
+//! the landed layout, never a frame of the glide.
 
 // -- Std Imports --
 use std::cell::Cell;
@@ -40,9 +40,10 @@ pub(super) struct GroupGlide {
 }
 
 impl Bar {
-    /// Follow the motion the bar plays with.
+    /// Follow the motion the bar plays with: no glide unless things move.
     pub(in crate::ui::bar) fn follow_glide_motion(&self, motion: MotionScale) {
-        self.group.glide.length.set(motion.apply(GLIDE).duration);
+        let length = if motion.travels() { motion.apply(GLIDE).duration } else { Duration::ZERO };
+        self.group.glide.length.set(length);
     }
 
     /// Keep the buttons as they show before a change lands.

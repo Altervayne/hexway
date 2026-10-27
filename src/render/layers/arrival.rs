@@ -54,7 +54,9 @@ impl RealizedLayer {
                 0.0,
                 timing,
             ),
-            LayerMotion::Glide(timing) if !created => (
+            // Under reduced motion a glide lands in place at once; its fade
+            // still runs.
+            LayerMotion::Glide(timing) if !created && motion_scale.travels() => (
                 self.x.value_at(now),
                 self.y.value_at(now),
                 self.width.value_at(now),

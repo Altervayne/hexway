@@ -71,7 +71,7 @@ impl AppState {
             self.settings.effective.look.bar_style,
         );
         let bar = &self.bars[index];
-        let shown = NoticeWindow::new(&self.render_device, chip, bar).and_then(|mut line| {
+        let shown = NoticeWindow::new(&self.render_device, chip, bar, self.motion_scale).and_then(|mut line| {
             line.place_and_draw(&self.render_device, &self.settings.palette, bar)?;
             Ok(line)
         });
@@ -119,7 +119,8 @@ impl AppState {
         if !said {
             return;
         }
-        self.screens.pop_out_line = None;
+        let gone = self.screens.pop_out_line.take();
+        self.let_notice_go(gone);
         if let Some(notice) = self.first_line_notice(index) {
             self.dismiss_notice(notice);
         }

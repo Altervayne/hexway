@@ -1,6 +1,7 @@
 //! What moves in Start, as the layer scene the compositor realizes: the page
 //! (two slots, so a flip fades the old page out while the new one comes in),
-//! the hover veils (`layers_veil`), the power menu, the corridor sweep on the
+//! the hover veils (`layers_veil`), the power menu (in and out as a menu),
+//! the account's tips (fading in and out), the corridor sweep on the
 //! divider at every open, and the caret, which blinks and then holds still 5 s
 //! after the last key. Everything else is the base frame. What moved since the
 //! last scene is kept in `motion`.
@@ -17,6 +18,7 @@ use crate::render::{
     Easing, LayerKey, LayerMotion, LayerScene, LayerSpec, LogicalPoint, LogicalRect, MotionScale,
     Timing,
 };
+use crate::ui::motion::{HOVER, MENU};
 
 pub(super) const PAGE_KEYS: [LayerKey; 2] = [LayerKey(1), LayerKey(2)];
 pub(super) const VEIL_KEYS: [LayerKey; 2] = [LayerKey(3), LayerKey(4)];
@@ -99,16 +101,17 @@ impl Start {
                 bottom: bounds.bottom + margin,
             };
             let spec = LayerSpec::painted(MENU_KEY, layer, self.motion.menu_dirty);
+            // It rises from the foot it opens over.
             let motion = if opened && self.confirm.is_none() {
                 LayerMotion::From {
                     opacity: 0.0,
-                    offset: LogicalPoint { x: 0.0, y: 0.0 },
-                    timing: Timing::new(83, Easing::Linear),
+                    offset: LogicalPoint { x: 0.0, y: MENU.enter_distance() },
+                    timing: MENU.enter,
                 }
             } else {
                 LayerMotion::None
             };
-            layers.push(spec.with_motion(motion));
+            layers.push(spec.with_motion(motion).with_leave(MENU.exit));
         }
         self.motion.menu_dirty = false;
         if let Some((_, panel)) = &self.account.tip_drawn {
@@ -119,7 +122,8 @@ impl Start {
                 right: panel.right + margin,
                 bottom: panel.bottom + margin,
             };
-            layers.push(LayerSpec::painted(TIP_KEY, bounds, true));
+            let arrive = LayerMotion::From { opacity: 0.0, offset: LogicalPoint { x: 0.0, y: 0.0 }, timing: HOVER.enter };
+            layers.push(LayerSpec::painted(TIP_KEY, bounds, true).with_motion(arrive).with_leave(HOVER.exit));
         }
         self.picker_layers(&mut layers, palette);
         self.ask_layers(&mut layers, palette);

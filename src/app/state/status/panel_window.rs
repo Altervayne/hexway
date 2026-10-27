@@ -3,19 +3,23 @@
 //! on that bar's inner side with its screen's DPI applied before the first
 //! frame (a move inside a handler loses the nested DPI change), then takes
 //! the foreground so its keys arrive here. A panel shown in place of another
-//! keeps the window and the focus. A window that cannot take the foreground
-//! stays closed: a top-most surface without the focus would swallow clicks
-//! and never hear Esc.
+//! keeps the window and the focus; a panel opening comes in from the bar, and
+//! one opened again mid-exit turns back, or, another kind, ends the exit
+//! first. A window that cannot take the foreground stays closed: a top-most
+//! surface without the focus would swallow clicks and never hear Esc.
 
 // -- Crate Imports --
 use super::super::AppState;
 use super::super::start_close::StartClose;
+use super::super::start_lifecycle::toward_bar;
+use super::super::surface_exit::SurfaceId;
 use super::StatusKind;
 use super::placement::{Margins, centred_panel_placement, panel_placement};
 use crate::config::DockEdge;
 use crate::platform::{ForeignWindow, PhysicalSize, ScreenRectangle, WindowHandle, trace_click};
-use crate::render::{Color, DpiScale, MotionScale, Presence};
+use crate::render::{Color, DpiScale, Presence};
 use crate::tray::FaceOrder;
+use crate::ui::motion::PANEL;
 use crate::ui::{PANEL_MARGIN, PanelFrame, StartAnchor, StatusPanel};
 
 impl AppState {
@@ -34,6 +38,8 @@ impl AppState {
         self.close_start(StartClose::HandOver);
         self.close_flyout(false);
         self.drop_hover_card();
+        self.settle_exit(SurfaceId::Status, (self.status_flyout.leaving, kind), true);
+        let entering = !self.status_flyout.visible;
         let previous = self.status_flyout.opened_for.replace((bar, kind));
         if let Some((previous_bar, previous_kind)) = previous.filter(|opened| *opened != (bar, kind)) {
             self.mark_panel_open_on(previous_bar, previous_kind, false);
@@ -47,8 +53,13 @@ impl AppState {
         }
         instance.toggle.opened((bar, kind));
         self.show_bar_for_start(bar);
-        let presence = Presence::Rest(1.0);
-        let _ = self.status_flyout.surface.set_presence(presence, MotionScale::Off);
+        // A panel up already swaps in place; one opening, or turning back
+        // mid-exit, comes in from the bar.
+        let presence = match entering {
+            true => Presence::ShowFrom { offset: toward_bar(self.bar_edge(bar), PANEL.enter_distance()), timing: PANEL.enter },
+            false => Presence::Rest(1.0),
+        };
+        let _ = self.status_flyout.surface.set_presence(presence, self.motion_scale);
         self.set_panel_focused(focused);
         self.place_and_draw_status();
         if !self.status_flyout.visible {

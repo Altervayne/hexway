@@ -59,6 +59,8 @@ pub(super) use status_side::StatusSide;
 
 // -- Crate Imports --
 use super::AppState;
+use super::start_lifecycle::toward_bar;
+use super::surface_exit::{CloseStep, ReturnTarget, SurfaceId, close_plan, close_steps};
 use crate::app::status::PanelToggle;
 use crate::error::Error;
 use crate::platform::{
@@ -66,6 +68,7 @@ use crate::platform::{
     create_status_window, return_focus, trace_click,
 };
 use crate::render::{MotionScale, Presence, RenderDevice, SurfaceOpacity, WindowSurface};
+use crate::ui::motion::PANEL;
 use crate::ui::{ModuleKind, StartAnchor, StatusPanel, WidgetAction};
 
 /// What a status element opens.
@@ -112,6 +115,8 @@ pub(super) struct StatusFlyoutInstance {
     /// Wheel movement short of a notch, kept for the next turn.
     pub(super) wheel_rest: i32,
     pub(super) visible: bool,
+    /// The panel it showed while it leaves with its exit.
+    pub(super) leaving: Option<StatusKind>,
     pub(super) toggle: PanelToggle<WindowHandle, StatusKind>,
     pub(super) window: Window,
 }
@@ -154,6 +159,7 @@ impl StatusFlyoutInstance {
             press_front: None,
             wheel_rest: 0,
             visible: false,
+            leaving: None,
             toggle: PanelToggle::default(),
             window,
         })
@@ -162,7 +168,8 @@ impl StatusFlyoutInstance {
 
 impl AppState {
     /// Close the status window. The focus goes back first to the window that
-    /// was active when it opened, unless the focus already went elsewhere.
+    /// was active when it opened, unless the focus already went elsewhere;
+    /// then the panel leaves with its exit, settling back toward its bar.
     pub(super) fn close_status_flyout(&mut self, give_focus_back: bool) {
         if !self.status_flyout.visible {
             return;
@@ -170,16 +177,28 @@ impl AppState {
         trace_click(|| format!("status panel {:?} closes, focus back {give_focus_back}", self.panel_traced()));
         self.drop_hover_card();
         self.forget_face_menu();
+        let target = match (give_focus_back, self.status_flyout.return_to) {
+            (false, _) => ReturnTarget::HandedOver,
+            (true, Some(_)) => ReturnTarget::Window,
+            (true, None) => ReturnTarget::Nowhere,
+        };
+        let plan = close_plan(self.exit_motion(), self.status_flyout.handle.is_foreground(), target);
+        let edge = self.status_flyout.opened_for.and_then(|(bar, _)| self.bar_edge(bar));
+        let leave = Presence::LeaveTo { offset: toward_bar(edge, PANEL.exit_distance()), timing: PANEL.exit };
         let instance = &mut self.status_flyout;
         instance.visible = false;
+        instance.leaving = instance.opened_for.map(|(_, kind)| kind);
         instance.toggle.closed();
-        if give_focus_back {
-            instance.return_to.into_iter().for_each(return_focus);
+        for step in close_steps(give_focus_back, plan) {
+            match step {
+                CloseStep::ReturnFocus => self.status_flyout.return_to.into_iter().for_each(return_focus),
+                CloseStep::Leave if self.begin_exit(SurfaceId::Status, leave, (true, None)) => {}
+                // Its presence goes to hidden with its window.
+                CloseStep::Leave | CloseStep::Hide => self.hide_left(SurfaceId::Status),
+                CloseStep::ClearPresence | CloseStep::Submenu => {}
+            }
         }
-        instance.window.hide();
-        let _ = instance.surface.set_presence(Presence::Hidden, MotionScale::Off);
-        let _ = instance.surface.release_layers();
-        let _ = instance.surface.commit();
+        let instance = &mut self.status_flyout;
         instance.panel = None;
         instance.anchor = None;
         instance.wheel_rest = 0;

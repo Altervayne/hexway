@@ -1,9 +1,9 @@
 //! What moves while Start is arranged, as layers above the page: the tiles of
 //! a reflow sliding to their new places, a tile flying home, the rising fill
 //! of a page-flip dwell, the scrim and the open folder's panel (which slides
-//! in from the folder's side), the name field, and a context menu (which
-//! fades in). Each motion is a compositor animation that ends; the layers go
-//! when what they show goes.
+//! in from the folder's side), the name field, and a context menu (which comes
+//! in and fades out as a menu does). Each motion is a compositor animation
+//! that ends; the layers go when what they show goes, a menu after its fade.
 
 // -- Crate Imports --
 use super::Start;
@@ -12,6 +12,7 @@ use super::draw::CONTEXT_MARGIN;
 use super::geometry::SIDE_INSET;
 use crate::render::theme::Palette;
 use crate::render::{Easing, LayerKey, LayerMotion, LayerSpec, LogicalPoint, LogicalRect, Timing};
+use crate::ui::motion::MENU;
 
 pub(super) const SCRIM_KEY: LayerKey = LayerKey(8);
 pub(super) const OVERLAY_KEY: LayerKey = LayerKey(9);
@@ -173,15 +174,19 @@ impl Start {
             grown(plate, CONTEXT_MARGIN),
             self.motion.menu_dirty,
         );
+        // It comes in from where it opens: down from a point above it, up
+        // from one below.
+        let opens_down = self.arrange.menu.as_ref().is_none_or(|menu| plate.top >= menu.anchor.y);
+        let travel = if opens_down { -MENU.enter_distance() } else { MENU.enter_distance() };
         let motion = if opened && self.confirm.is_none() {
             LayerMotion::From {
                 opacity: 0.0,
-                offset: LogicalPoint { x: 0.0, y: 0.0 },
-                timing: Timing::new(83, Easing::Linear),
+                offset: LogicalPoint { x: 0.0, y: travel },
+                timing: MENU.enter,
             }
         } else {
             LayerMotion::None
         };
-        layers.push(spec.with_motion(motion));
+        layers.push(spec.with_motion(motion).with_leave(MENU.exit));
     }
 }

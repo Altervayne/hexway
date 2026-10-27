@@ -12,13 +12,9 @@ use super::start_scale::start_width_on_bar;
 use super::surface_exit::{ReopenPlan, SurfaceId, reopen_plan};
 use crate::config::DockEdge;
 use crate::platform::{PhysicalSize, ScreenRectangle, WindowHandle, double_click_time, forget_hotkey_chord};
-use crate::render::{Easing, LogicalPoint, Presence, Timing};
+use crate::render::{LogicalPoint, Presence};
+use crate::ui::motion::PANEL;
 use crate::ui::{StartAnchor, StartPlacement, StartSeam};
-
-/// The open motion.
-const OPEN_TIMING: Timing = Timing::new(200, Easing::Decelerate);
-/// How far Start slides in from the bar's side.
-const OPEN_SLIDE: f32 = 8.0;
 
 /// What opened Start.
 pub(super) enum StartSource {
@@ -191,7 +187,7 @@ impl AppState {
                 let instance = &mut self.start;
                 let presence = Presence::ShowFrom {
                     offset,
-                    timing: OPEN_TIMING,
+                    timing: PANEL.enter,
                 };
                 instance.shadow_surface.set_presence(presence, motion)?;
                 instance.surface.set_presence(presence, motion)?;
@@ -205,6 +201,7 @@ impl AppState {
         }
         self.start.visible = true;
         self.start.opened_from = opened_from;
+        self.start.opened_at = Some(std::time::Instant::now());
         if let Some(window) = opened_from {
             self.mark_start_open_on(window, true);
         }
@@ -225,7 +222,7 @@ fn physical_size(rectangle: ScreenRectangle) -> PhysicalSize {
 
 /// Where Start slides in from: the bar's side, or from below.
 pub(super) fn slide_offset(edge: Option<DockEdge>) -> LogicalPoint {
-    toward_bar(edge, OPEN_SLIDE)
+    toward_bar(edge, PANEL.enter_distance())
 }
 
 /// `distance` DIPs toward the bar on `edge`, or down without one.

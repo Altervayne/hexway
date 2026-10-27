@@ -55,7 +55,7 @@ impl AppState {
                 let button = |key, accent| NoticeButton { label: catalog.text(key).to_owned(), accent };
                 let buttons = vec![button(copy::KEEP_BUTTON, true), button(copy::BRING_BACK_BUTTON, false)];
                 let chip = NoticeChip::new(line, buttons, self.settings.effective.look.bar_style);
-                NoticeWindow::new(&self.render_device, chip, bar).and_then(|mut chip| {
+                NoticeWindow::new(&self.render_device, chip, bar, self.motion_scale).and_then(|mut chip| {
                     chip.place_and_draw(&self.render_device, &self.settings.palette, bar)?;
                     self.takeover.chip = Some(chip);
                     Ok(())
@@ -68,7 +68,8 @@ impl AppState {
     }
 
     pub(super) fn close_takeover_chip(&mut self) {
-        self.takeover.chip = None;
+        let gone = self.takeover.chip.take();
+        self.let_notice_go(gone);
     }
 
     /// A pointer event on the trial's chip, if `window` is it. Returns

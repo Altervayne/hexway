@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 // -- Crate Imports --
 use super::AppState;
 use super::hive_rebuild_ask::AskEnd;
+use super::start_lifecycle::toward_bar;
 use super::surface_exit::{ClosePlan, ReturnTarget, SurfaceId, close_plan};
 use super::timers::START_DEADLINE_TIMER;
 use crate::app::settings_writer::WriterCommand;
@@ -19,6 +20,7 @@ use crate::config::OpenTabs;
 use crate::platform::{WindowHandle, foreground_covers_any_screen, forget_hotkey_chord};
 use crate::render::Presence;
 use crate::ui::StartAction;
+use crate::ui::motion::PANEL;
 
 /// A step of Start's exit.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -78,7 +80,9 @@ impl AppState {
             ClosePlan::HideNow => self.hide_start_now(),
             ClosePlan::ExitAfterFocus { return_focus } => {
                 let return_to = self.start.return_to.filter(|_| return_focus);
-                if !self.begin_exit(SurfaceId::Start, true, return_to) {
+                let edge = self.start.opened_from.and_then(|bar| self.bar_edge(bar));
+                let leave = Presence::LeaveTo { offset: toward_bar(edge, PANEL.exit_distance()), timing: PANEL.exit };
+                if !self.begin_exit(SurfaceId::Start, leave, (true, return_to)) {
                     self.hide_start_now();
                 }
             }
