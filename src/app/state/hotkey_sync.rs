@@ -26,11 +26,13 @@ pub(super) enum HotkeyHolder {
 const RETRY_DELAYS: [Duration; 2] = [Duration::from_secs(1), Duration::from_secs(2)];
 
 /// Where the startup tries stand: how many have run, and whether failures
-/// wait to be said until the last one.
+/// wait to be said until the last one; and the Start hotkey's last failure
+/// said, so it is said once.
 #[derive(Debug, Default)]
 pub(super) struct HotkeyRetry {
     tries: usize,
     quiet: bool,
+    pub(super) said: Option<String>,
 }
 
 /// What follows a startup try.
@@ -70,10 +72,8 @@ impl AppState {
     /// This Hexway is the one that stays: register its hotkeys, trying again
     /// what fails.
     pub fn after_started(&mut self) {
-        self.hotkey_retry = HotkeyRetry {
-            tries: 0,
-            quiet: true,
-        };
+        self.hotkey_retry.tries = 0;
+        self.hotkey_retry.quiet = true;
         self.sync_hotkeys();
         self.follow_retry();
         self.follow_pop_outs();

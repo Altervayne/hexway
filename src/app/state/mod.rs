@@ -126,6 +126,7 @@ mod start_scale;
 mod start_windows;
 mod startup;
 mod status;
+mod surface_exit;
 mod takeover;
 mod tick_work;
 mod timers;
@@ -190,10 +191,11 @@ pub struct AppState {
     /// Whether Windows animates, and the caret's blink, as Windows last said.
     motion_scale: MotionScale,
     caret_blink: Option<Duration>,
+    /// The surfaces on their way out, and when each is gone.
+    exits: surface_exit::ExitBook,
     /// Text a paste read outside a handler, waiting for the surface it is for.
     pasted_text: Rc<RefCell<Option<(start_input::PasteTarget, String)>>>,
-    /// The last hotkey failure said, so it is said once.
-    hotkey_failure: Option<String>,
+    /// The hotkeys' startup tries, and the failure last said.
     hotkey_retry: hotkey_sync::HotkeyRetry,
     /// Start's own undo history, apart from the settings', and where new record ids come from.
     start_history: History<EditLabel>,
@@ -203,7 +205,6 @@ pub struct AppState {
     /// The installed apps, and the icons asked for and kept.
     apps: InstalledApps,
     icons: IconState,
-    icons_prefetched: bool,
     render_device: RenderDevice,
     /// Start: a create-once popup and its shadow window, hidden until the Start
     /// button or the hotkey opens it. Its surfaces share the one `RenderDevice`.
@@ -235,9 +236,8 @@ pub struct AppState {
     workers: WorkerSupervisor,
     /// The Start hotkey, registered on the host: released before the host goes.
     hotkey: Option<HotkeyRegistration>,
-    /// The Windows key hook and its masking chord, stopped before the host.
-    win_key_hook: Option<WinKeyHook>,
-    win_key_mask: Option<WinKeyMaskChord>,
+    /// The Windows key hook and its masking chord, the hook stopped first, both before the host.
+    win_key: Option<(WinKeyHook, WinKeyMaskChord)>,
     /// The shell's change reports for the app shortcuts, on the host.
     shell_change: Option<ShellChangeRegistration>,
     /// The shell hook and the window event hooks: dropped on this thread,

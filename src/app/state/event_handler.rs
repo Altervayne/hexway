@@ -5,6 +5,7 @@
 use super::AppState;
 use super::close_routing::{CloseAction, route_close_request};
 use super::metrics::{MetricKind, unpack_network_rate};
+use super::start_close::{StartClose, start_takes_input};
 use super::timers::route_timer_tick;
 use crate::error::Error;
 use crate::platform::{
@@ -108,7 +109,7 @@ impl WindowEventHandler for AppState {
     fn on_mouse_input(&mut self, window: WindowHandle, event: MouseEvent) {
         if self.bars.iter().any(|bar_instance| bar_instance.handle == window) {
             self.on_bar_mouse_input(window, event);
-        } else if window == self.start.handle && self.start.visible {
+        } else if window == self.start.handle && start_takes_input(self.start.visible, self.start.closing) {
             self.on_start_mouse_input(event);
         } else if window == self.runs.chip.handle {
             self.on_chip_mouse_input(event);
@@ -128,9 +129,9 @@ impl WindowEventHandler for AppState {
     }
 
     fn on_key_input(&mut self, window: WindowHandle, event: KeyEvent) {
-        // Only Start, the window list surface, the status window and the
-        // settings window take focus; a stray key for any other is ignored.
-        if window == self.start.handle && self.start.visible {
+        // Only Start (never while it leaves), the window list surface, the status
+        // window and the settings window take focus; a stray key is ignored.
+        if window == self.start.handle && start_takes_input(self.start.visible, self.start.closing) {
             self.on_start_key(event);
         } else if window == self.flyout.handle && self.flyout.visible {
             self.on_flyout_key(event);
@@ -167,7 +168,7 @@ impl WindowEventHandler for AppState {
                 return;
             }
         }
-        self.hide_start_now();
+        self.on_start_lost_foreground();
     }
 
     fn on_close_requested(&mut self, window: WindowHandle, source: CloseSource) {
@@ -179,7 +180,7 @@ impl WindowEventHandler for AppState {
                 if let Some(run) = self.start.start.asked_run().cloned() {
                     self.ask_cancelled(&run);
                 }
-                self.close_start(true);
+                self.close_start(StartClose::GiveBack);
             }
             CloseAction::CloseFlyout => self.close_flyout(true),
             CloseAction::CloseStatus => self.close_status_flyout(true),
@@ -199,17 +200,7 @@ impl WindowEventHandler for AppState {
         // reaches them outside one only follows the window, at Start's own
         // scale, never the screen's.
         if window == self.start.handle || window == self.start.shadow_handle {
-            let surface = if window == self.start.handle {
-                &mut self.start.surface
-            } else {
-                &mut self.start.shadow_surface
-            };
-            if let Err(error) = surface.resize(physical_size, self.start.dpi) {
-                self.note_render_failure("Start surface resize failed", &error);
-            }
-            if self.start.visible {
-                window.invalidate_all();
-            }
+            self.on_start_resize(window, physical_size, dpi);
             return;
         }
 

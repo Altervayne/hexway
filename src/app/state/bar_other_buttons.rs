@@ -6,6 +6,7 @@
 
 // -- Crate Imports --
 use super::AppState;
+use super::start_close::StartClose;
 use super::timers::DRAG_FLIGHT_TIMER;
 use crate::app::windows::clicks::{ClickButton, ClickInput};
 use crate::platform::{MouseButton, MouseEvent, PointerModifiers, WindowHandle};
@@ -59,9 +60,7 @@ impl AppState {
                 Some(hit) => self.sample_window_press(window, hit),
                 None => self.close_flyout(true),
             }
-            if self.start.visible {
-                self.hide_start_now();
-            }
+            self.close_start(StartClose::GiveBack);
             return true;
         }
         let pressed_here = self.windows.other_press.take();

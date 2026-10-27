@@ -29,8 +29,8 @@ pub(super) const TOPOLOGY_SETTLE_DELAY: Duration = Duration::from_secs(2);
 pub(super) const RENDER_RECOVERY_TIMER: TimerId = TimerId(4);
 pub(super) const RENDER_RECOVERY_PERIOD: Duration = Duration::from_secs(1);
 
-/// The one-shot end of Start's close fade, when it hides.
-pub(super) const START_CLOSE_TIMER: TimerId = TimerId(5);
+/// The one-shot end of the next surface exit under way, when it hides.
+pub(super) const EXIT_TIMER: TimerId = TimerId(5);
 
 /// The one-shot wake Start asks for: an inline confirm arming, a drag's
 /// dwell, a flight or a footer line ending.
@@ -131,8 +131,8 @@ pub(super) enum TimerTick {
     TopologySettled,
     /// Another attempt to rebuild the lost render device is due.
     RenderRecovery,
-    /// Start's close fade ended.
-    StartClosed,
+    /// A surface's exit ended.
+    Exit,
     /// Start asked to be woken.
     StartDeadline,
     /// The app shortcuts have been still for the settle delay.
@@ -210,7 +210,7 @@ pub(super) fn route_timer_tick(fired_on_host: bool, timer: TimerId) -> TimerTick
         SHELL_RENEWAL_RETRY_TIMER => TimerTick::ShellRenewalRetry,
         TOPOLOGY_SETTLE_TIMER => TimerTick::TopologySettled,
         RENDER_RECOVERY_TIMER => TimerTick::RenderRecovery,
-        START_CLOSE_TIMER => TimerTick::StartClosed,
+        EXIT_TIMER => TimerTick::Exit,
         START_DEADLINE_TIMER => TimerTick::StartDeadline,
         APPS_SETTLE_TIMER => TimerTick::AppsSettled,
         ROUTINE_TIMER => TimerTick::Routine,

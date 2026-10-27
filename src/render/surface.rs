@@ -42,7 +42,7 @@ pub struct WindowSurface {
     _target: Option<IDCompositionTarget>,
     root: IDCompositionVisual,
     base: IDCompositionVisual,
-    presence: PresenceObjects,
+    pub(super) presence: PresenceObjects,
     layers: LayerTree,
     /// The surface on screen; `None` until a first frame shows one.
     shown: Option<IDCompositionSurface>,

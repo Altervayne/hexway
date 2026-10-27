@@ -8,6 +8,9 @@
 // -- Std Imports --
 use std::time::{Duration, Instant};
 
+// -- Crate Imports --
+use crate::render::LogicalPoint;
+
 // ##########
 // # Timing #
 // ##########
@@ -73,9 +76,9 @@ impl Timing {
     }
 }
 
-/// How much Hexway animates: fully, at half every duration, or not at all.
-/// With animations off every timed motion lands at once, the caret holds
-/// still, and the sweep is skipped.
+/// How much Hexway animates: fully; fades only, at their full length, with
+/// nothing travelling; or not at all. With animations off every timed motion
+/// lands at once, the caret holds still, and the sweep is skipped.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MotionScale {
     Full,
@@ -87,17 +90,20 @@ impl MotionScale {
     /// The timing a motion actually runs with.
     pub fn apply(self, timing: Timing) -> Timing {
         match self {
-            MotionScale::Full => timing,
-            MotionScale::Reduced => Timing {
-                duration: timing.duration / 2,
-                delay: timing.delay / 2,
-                easing: timing.easing,
-            },
+            MotionScale::Full | MotionScale::Reduced => timing,
             MotionScale::Off => Timing {
                 duration: Duration::ZERO,
                 delay: Duration::ZERO,
                 easing: timing.easing,
             },
+        }
+    }
+
+    /// How far a motion travels: as asked, or nowhere when nothing moves.
+    pub fn travel(self, offset: LogicalPoint) -> LogicalPoint {
+        match self {
+            MotionScale::Full => offset,
+            MotionScale::Reduced | MotionScale::Off => LogicalPoint { x: 0.0, y: 0.0 },
         }
     }
 }
@@ -242,6 +248,12 @@ impl Tween {
         }
     }
 
+    /// How long the property still moves after `now`.
+    pub(in crate::render) fn remaining(&self, now: Instant) -> Duration {
+        let end = self.start + self.timing.delay + self.timing.duration;
+        end.saturating_duration_since(now)
+    }
+
     /// Where the property is at `now`.
     pub(in crate::render) fn value_at(&self, now: Instant) -> f32 {
         let elapsed = now.saturating_duration_since(self.start);
@@ -312,6 +324,24 @@ mod tests {
         };
         assert!((retarget.value_at(start + Duration::from_millis(50)) - 0.5).abs() < 1e-3);
         assert_eq!(tween.value_at(start + Duration::from_secs(1)), 1.0);
+    }
+
+    #[test]
+    fn reduced_keeps_every_fade_s_length_and_moves_nothing() {
+        let timing = Timing::new(200, Easing::Decelerate).after(50);
+        assert_eq!(MotionScale::Reduced.apply(timing), timing, "fades keep their length");
+        let offset = crate::render::LogicalPoint { x: 0.0, y: 8.0 };
+        assert_eq!(MotionScale::Full.travel(offset), offset);
+        assert_eq!(MotionScale::Reduced.travel(offset), crate::render::LogicalPoint { x: 0.0, y: 0.0 });
+    }
+
+    #[test]
+    fn a_tween_says_how_long_it_still_moves() {
+        let start = Instant::now();
+        let tween = Tween { from: 0.0, to: 1.0, start, timing: Timing::new(100, Easing::Linear).after(20) };
+        assert_eq!(tween.remaining(start), Duration::from_millis(120));
+        assert_eq!(tween.remaining(start + Duration::from_millis(70)), Duration::from_millis(50));
+        assert_eq!(tween.remaining(start + Duration::from_secs(1)), Duration::ZERO);
     }
 
     #[test]

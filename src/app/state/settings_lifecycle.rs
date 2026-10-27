@@ -13,6 +13,7 @@ use super::AppState;
 use super::settings_instance::SettingsInstance;
 use super::settings_windows::centred_client;
 use super::settings_window::Pane;
+use super::start_close::StartClose;
 use crate::config::{BarStyle, resolve_start_layout};
 use crate::platform::{
     CaptionButton, CaptionHitMap, ScreenRectangle, SystemCommand, WindowHandle,
@@ -36,7 +37,7 @@ impl AppState {
     /// Open the settings window, or bring it forward when it is open.
     pub(super) fn open_settings(&mut self, opening: SettingsOpening) {
         let opening = self.asked_from(opening);
-        self.hide_start_now();
+        self.close_start(StartClose::HandOver);
         self.drop_hover_card();
         if let Some(instance) = &self.settings_app.instance {
             bring_forward(instance.handle);

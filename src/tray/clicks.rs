@@ -8,7 +8,12 @@
 //! icon runs nothing; the caller decides that. Only a click lets the app take
 //! the foreground, so its menu holds the keyboard; a hover never does. When
 //! Hexway shows an app's balloon itself, the app hears it shown, clicked or
-//! timed out, as Explorer would tell it.
+//! timed out, as Explorer would tell it. A second left click on the same
+//! icon, soon enough and near enough, is a double click, wherever the icon
+//! shows: the bar and the hidden icons' face keep one history.
+
+// -- Std Imports --
+use std::time::{Duration, Instant};
 
 /// The window messages a gesture is spelled in.
 const WM_CONTEXTMENU: u32 = 0x007B;
@@ -71,6 +76,38 @@ impl TrayGesture {
     }
 }
 
+/// The last left click on an icon, on the bar or in the hidden icons' face:
+/// which icon, the screen point, and when.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct LastClick {
+    pub(crate) id: u64,
+    pub(crate) at: (i32, i32),
+    pub(crate) when: Instant,
+}
+
+/// What a left click on the icon `id` at the screen point `at` is at `now`,
+/// after `last`: a double click when it is the same icon's second within the
+/// double-click `time` and within half the double-click `rect` across and
+/// down of the first, else a click; and the click to keep. A double click
+/// keeps none, so a third click is a click again.
+pub(crate) fn click_gesture(
+    last: Option<LastClick>,
+    (id, at): (u64, (i32, i32)),
+    now: Instant,
+    (time, rect): (Duration, (i32, i32)),
+) -> (TrayGesture, Option<LastClick>) {
+    let double = last.is_some_and(|last| {
+        last.id == id
+            && now.saturating_duration_since(last.when) <= time
+            && (at.0 - last.at.0).abs() <= rect.0 / 2
+            && (at.1 - last.at.1).abs() <= rect.1 / 2
+    });
+    match double {
+        true => (TrayGesture::DoubleClick, None),
+        false => (TrayGesture::Click, Some(LastClick { id, at, when: now })),
+    }
+}
+
 /// One message posted to the owner window, under the icon's callback.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct CallbackPost {
@@ -123,7 +160,31 @@ fn encode(version: u32, uid: u32, event: u32, (x, y): (i32, i32)) -> CallbackPos
 
 #[cfg(test)]
 mod tests {
-    use super::{CallbackPost, TrayGesture, callback_posts};
+    use super::{CallbackPost, LastClick, TrayGesture, callback_posts, click_gesture};
+    use std::time::{Duration, Instant};
+
+    /// Windows' default double-click time and rectangle.
+    const WINDOWS: (Duration, (i32, i32)) = (Duration::from_millis(500), (4, 4));
+
+    #[test]
+    fn a_second_click_soon_and_near_on_the_same_icon_is_a_double_and_a_third_a_single() {
+        let start = Instant::now();
+        let later = |milliseconds| start + Duration::from_millis(milliseconds);
+        let (single, kept) = click_gesture(None, (7, (100, 200)), start, WINDOWS);
+        assert_eq!((single, kept), (TrayGesture::Click, Some(LastClick { id: 7, at: (100, 200), when: start })));
+        let (double, cleared) = click_gesture(kept, (7, (102, 198)), later(300), WINDOWS);
+        assert_eq!((double, cleared), (TrayGesture::DoubleClick, None));
+        let (third, _) = click_gesture(cleared, (7, (102, 198)), later(400), WINDOWS);
+        assert_eq!(third, TrayGesture::Click, "a third click is a single");
+        let (slow, _) = click_gesture(kept, (7, (100, 200)), later(501), WINDOWS);
+        assert_eq!(slow, TrayGesture::Click, "too slow");
+        let (far, _) = click_gesture(kept, (7, (103, 200)), later(100), WINDOWS);
+        assert_eq!(far, TrayGesture::Click, "too far across");
+        let (low, _) = click_gesture(kept, (7, (100, 197)), later(100), WINDOWS);
+        assert_eq!(low, TrayGesture::Click, "too far down");
+        let (other, kept_other) = click_gesture(kept, (8, (100, 200)), later(100), WINDOWS);
+        assert_eq!((other, kept_other.map(|last| last.id)), (TrayGesture::Click, Some(8)), "another icon starts anew");
+    }
 
     /// The event and the id a version 4 `lParam` carries, and the anchor its
     /// `wParam` carries, read back as an app reads them.

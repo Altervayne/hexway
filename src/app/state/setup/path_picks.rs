@@ -13,6 +13,7 @@ use std::rc::Rc;
 use super::super::AppState;
 use super::super::picture_words::{DIALOG_ALL_FILES, DIALOG_PICTURES, DIALOG_TITLE};
 use super::super::settings_window::Pane;
+use super::super::start_close::StartClose;
 use crate::config::{ImportMode, LayoutEdit, TileTarget, path_name};
 use crate::locale::TextKey;
 use crate::platform::{PickKind, PickerWords, SystemEvent, pick_path};
@@ -110,7 +111,7 @@ impl AppState {
         self.settings_app.editor_dialog = false;
         let over_start = matches!(path_use, PathUse::Tile { .. } | PathUse::SideItem);
         if over_start && self.start.visible && !self.start.handle.is_foreground() {
-            self.hide_start_now();
+            self.close_start(StartClose::GiveBack);
             return;
         }
         let path = match picked {

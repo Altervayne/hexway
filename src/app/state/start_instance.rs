@@ -5,6 +5,7 @@
 // -- Crate Imports --
 use super::AppState;
 use super::start_frame::main_rows;
+use super::surface_exit::SurfaceId;
 use crate::app::status::effective_motion;
 use crate::config::BarStyle;
 use crate::error::Error;
@@ -205,5 +206,26 @@ impl AppState {
         let calm = effective.personality.calm_on_saver && self.status.power.energy_saver();
         self.motion_scale = effective_motion(effective.motion, animations_enabled(), calm);
         self.caret_blink = caret_blink_half_period();
+    }
+
+    /// A resize reached Start or its shadow outside an open: only the
+    /// surface follows, at Start's own scale. A new scale mid-exit ends the
+    /// exit at once.
+    pub(super) fn on_start_resize(&mut self, window: WindowHandle, physical_size: PhysicalSize, dpi: u32) {
+        if self.start.closing && dpi != self.start.dpi {
+            self.finish_exit(SurfaceId::Start);
+            return;
+        }
+        let surface = if window == self.start.handle {
+            &mut self.start.surface
+        } else {
+            &mut self.start.shadow_surface
+        };
+        if let Err(error) = surface.resize(physical_size, self.start.dpi) {
+            self.note_render_failure("Start surface resize failed", &error);
+        }
+        if self.start.visible {
+            window.invalidate_all();
+        }
     }
 }

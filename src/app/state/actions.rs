@@ -6,6 +6,7 @@ use super::AppState;
 use crate::app::power_command::{PowerRun, dispatched_power, power_args};
 use crate::platform::{LaunchRequest, LaunchWindow, SystemPanel, fast_startup_on, open_system_panel};
 use super::settings_lifecycle::SettingsOpening;
+use super::start_close::StartClose;
 use crate::app::status::privacy_page;
 use crate::ui::{QuickAction, WidgetAction};
 
@@ -135,9 +136,7 @@ impl AppState {
     /// the foreground back first, and the chord goes out from a posted
     /// message, once that has happened.
     pub(super) fn open_panel(&mut self, panel: SystemPanel) {
-        if self.start.visible {
-            self.hide_start_now();
-        }
+        self.close_start(StartClose::GiveBack);
         let scheduled = self.host.handle().run_outside_handler(move || {
             if let Err(error) = open_system_panel(panel) {
                 eprintln!("hexway: {error}");

@@ -6,6 +6,7 @@
 
 // -- Crate Imports --
 use super::AppState;
+use super::start_close::StartClose;
 use super::start_lifecycle::StartSource;
 use crate::config::{HotkeyChord, HotkeyScreen, HotkeySetting};
 use crate::platform::{HotkeyError, HotkeyRegistration, Monitor, active_monitor, cursor_position};
@@ -35,7 +36,7 @@ impl AppState {
         match HotkeyRegistration::register(self.host.handle(), wanted) {
             Ok(registration) => {
                 self.hotkey = Some(registration);
-                self.hotkey_failure = None;
+                self.hotkey_retry.said = None;
             }
             Err(error) => {
                 let reason = match error {
@@ -46,9 +47,9 @@ impl AppState {
                     "hexway: the Start hotkey {wanted} could not be registered ({reason}); Start \
                      still opens from the bar"
                 );
-                if !self.hotkey_failures_quiet() && self.hotkey_failure.as_ref() != Some(&line) {
+                if !self.hotkey_failures_quiet() && self.hotkey_retry.said.as_ref() != Some(&line) {
                     eprintln!("{line}");
-                    self.hotkey_failure = Some(line);
+                    self.hotkey_retry.said = Some(line);
                 }
                 if let Some(chord) = previous {
                     self.hotkey = HotkeyRegistration::register(self.host.handle(), chord).ok();
@@ -67,7 +68,7 @@ impl AppState {
         let focused =
             self.start.visible && !self.start.closing && self.start.handle.is_foreground();
         if focused {
-            self.close_start(true);
+            self.close_start(StartClose::GiveBack);
         } else {
             self.open_start(StartSource::Hotkey);
         }

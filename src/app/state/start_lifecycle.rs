@@ -2,13 +2,14 @@
 //! activates it first so keys typed from now on land in it, checks the system
 //! granted the foreground (an unfocused Start could not hear Esc, so it hides
 //! again at once), then draws its first frame and reveals it in that same
-//! commit.
+//! commit. Opened while it leaves, Start turns back from where its exit is,
+//! taking clicks and keys again at once.
 
 // -- Crate Imports --
 use super::AppState;
 use super::start_frame::StartFrame;
 use super::start_scale::start_width_on_bar;
-use super::timers::START_CLOSE_TIMER;
+use super::surface_exit::{ReopenPlan, SurfaceId, reopen_plan};
 use crate::config::DockEdge;
 use crate::platform::{PhysicalSize, ScreenRectangle, WindowHandle, double_click_time, forget_hotkey_chord};
 use crate::render::{Easing, LogicalPoint, Presence, Timing};
@@ -98,7 +99,14 @@ impl AppState {
                 (frame, None, None, None, None)
             }
         };
-        self.host.handle().stop_timer(START_CLOSE_TIMER);
+        // Opened again while leaving: it turns back from where it is, live at once.
+        let reopening = self.start.closing;
+        if reopening {
+            match reopen_plan(SurfaceId::Start, SurfaceId::Start) {
+                ReopenPlan::Reverse => self.cancel_exit(SurfaceId::Start, true),
+                ReopenPlan::FinishThenOpen => self.finish_exit(SurfaceId::Start),
+            }
+        }
         if let Some(previous) = self.start.opened_from.take() {
             self.mark_start_open_on(previous, false);
         }
@@ -109,7 +117,7 @@ impl AppState {
         let content = self.start_content();
         let open_tabs = self.screens.state.open_tabs.entries.clone();
         let instance = &mut self.start;
-        if !instance.visible || instance.closing {
+        if !instance.visible || reopening {
             instance.start.prepare_open(
                 content,
                 StartPlacement {
@@ -217,22 +225,15 @@ fn physical_size(rectangle: ScreenRectangle) -> PhysicalSize {
 
 /// Where Start slides in from: the bar's side, or from below.
 pub(super) fn slide_offset(edge: Option<DockEdge>) -> LogicalPoint {
+    toward_bar(edge, OPEN_SLIDE)
+}
+
+/// `distance` DIPs toward the bar on `edge`, or down without one.
+pub(super) fn toward_bar(edge: Option<DockEdge>, distance: f32) -> LogicalPoint {
     match edge {
-        Some(DockEdge::Top) => LogicalPoint {
-            x: 0.0,
-            y: -OPEN_SLIDE,
-        },
-        Some(DockEdge::Left) => LogicalPoint {
-            x: -OPEN_SLIDE,
-            y: 0.0,
-        },
-        Some(DockEdge::Right) => LogicalPoint {
-            x: OPEN_SLIDE,
-            y: 0.0,
-        },
-        _ => LogicalPoint {
-            x: 0.0,
-            y: OPEN_SLIDE,
-        },
+        Some(DockEdge::Top) => LogicalPoint { x: 0.0, y: -distance },
+        Some(DockEdge::Left) => LogicalPoint { x: -distance, y: 0.0 },
+        Some(DockEdge::Right) => LogicalPoint { x: distance, y: 0.0 },
+        _ => LogicalPoint { x: 0.0, y: distance },
     }
 }

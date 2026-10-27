@@ -22,6 +22,8 @@ impl AppState {
     /// settle timer. Starting it again under the same id pushes the deadline
     /// back.
     pub(super) fn begin_topology_settle(&mut self) {
+        // A display change ends every exit at once.
+        self.finish_all_exits();
         self.topology_settling = true;
         self.stop_switch(Phrase::new(STOP_SCREENS));
         self.end_move_for_displays();

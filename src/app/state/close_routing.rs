@@ -120,17 +120,17 @@ pub(super) enum FlyoutCloseStep {
     /// Give the focus back to the window the surface opened over.
     ReturnFocus,
     Hide,
+    /// Its presence goes to hidden too, so the next preview rises from the
+    /// bar rather than turning back from a menu's full opacity.
+    ClearPresence,
 }
 
 /// The steps that close the window list surface, in order: its submenu goes
 /// first, and the focus goes back while the surface still holds it, so
 /// Windows never hands the foreground to whatever is next in between.
 pub(super) fn flyout_close_steps(give_focus_back: bool) -> &'static [FlyoutCloseStep] {
-    if give_focus_back {
-        &[FlyoutCloseStep::HideSubmenu, FlyoutCloseStep::ReturnFocus, FlyoutCloseStep::Hide]
-    } else {
-        &[FlyoutCloseStep::HideSubmenu, FlyoutCloseStep::Hide]
-    }
+    use FlyoutCloseStep::{ClearPresence, Hide, HideSubmenu, ReturnFocus};
+    if give_focus_back { &[HideSubmenu, ReturnFocus, Hide, ClearPresence] } else { &[HideSubmenu, Hide, ClearPresence] }
 }
 
 // #########
@@ -202,10 +202,8 @@ mod tests {
 
     #[test]
     fn the_submenu_goes_first_and_the_focus_goes_back_before_the_surface_hides() {
-        assert_eq!(
-            flyout_close_steps(true),
-            [FlyoutCloseStep::HideSubmenu, FlyoutCloseStep::ReturnFocus, FlyoutCloseStep::Hide]
-        );
-        assert_eq!(flyout_close_steps(false), [FlyoutCloseStep::HideSubmenu, FlyoutCloseStep::Hide]);
+        use FlyoutCloseStep::{ClearPresence, Hide, HideSubmenu, ReturnFocus};
+        assert_eq!(flyout_close_steps(true), [HideSubmenu, ReturnFocus, Hide, ClearPresence]);
+        assert_eq!(flyout_close_steps(false), [HideSubmenu, Hide, ClearPresence], "a menu leaves no opacity behind");
     }
 }

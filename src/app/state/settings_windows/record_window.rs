@@ -12,6 +12,7 @@
 use super::super::AppState;
 use super::super::settings_lifecycle::{SettingsOpening, bring_forward};
 use super::super::settings_window::Pane;
+use super::super::start_close::StartClose;
 use crate::ui::{RecordOpen, RecordRequest};
 
 /// What asking for a record does with the editor window.
@@ -52,7 +53,7 @@ impl AppState {
     /// while its Open dialog is up.
     pub(in crate::app::state) fn open_record_window(&mut self, request: RecordRequest, opening: SettingsOpening) {
         let opening = self.asked_from(opening);
-        self.hide_start_now();
+        self.close_start(StartClose::HandOver);
         self.drop_hover_card();
         let held = self.settings_app.record.as_ref().map(|instance| instance.view.record_open());
         match record_opening(held, &request, self.dialog_owned_by(Pane::Record)) {

@@ -92,7 +92,7 @@ mod worker_wakeup;
 // Re-exported safe boundary API: the layers above touch these, never windows-rs.
 pub use appbar::{AppbarReservation, hold_appbar_reasserts, reserve_appbar_space};
 pub use appbar_autohide::PopOutRefusal;
-pub use fullscreen::{follow_fullscreen, set_marked_fullscreen};
+pub use fullscreen::{follow_fullscreen, foreground_covers_any_screen, set_marked_fullscreen};
 pub use window_region::{cursor_position, mouse_button_held};
 pub use clipboard::{copy_text, paste_text};
 pub use drop_target::{DragHover, DropTargetRegistration, take_drag_hover};
@@ -139,7 +139,8 @@ pub use message_loop::{CloseSource, WindowEventHandler, request_exit, run_messag
 pub use metrics::{CpuLoadSampler, NetworkRate, NetworkThroughputSampler, sample_system_memory_load};
 pub use monitor::{Monitor, ScreenRectangle, active_monitor, enumerate_monitors};
 pub use motion_settings::{
-    animations_enabled, caret_blink_half_period, double_click_time, keyboard_cues, menu_show_delay, message_duration,
+    animations_enabled, caret_blink_half_period, double_click_rect, double_click_time, keyboard_cues, menu_show_delay,
+    message_duration,
 };
 pub use own_icon::{OwnIcon, icon_sides};
 pub use network::{

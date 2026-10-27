@@ -17,6 +17,7 @@ use super::AppState;
 use super::routines::plan::{ask_line_of, hive_step_name, with_expansion, work_of};
 use super::routines::window_plan::window_work;
 use super::run_ask_rules::{ask_of, changed_since_asked, untrusted_of};
+use super::start_close::StartClose;
 use crate::config::{Runnable, StepRun, TileTarget, came_from_import};
 use crate::locale::{TemplateKey, TextKey};
 use crate::ui::copy::{routine_name, seconds_text};
@@ -45,7 +46,7 @@ impl AppState {
             }
             None => {
                 self.note_run_origin();
-                self.close_start(true);
+                self.close_start(StartClose::HandOver);
                 self.run_from_start(run);
             }
         }
@@ -78,7 +79,7 @@ impl AppState {
             return;
         }
         self.note_run_origin();
-        self.close_start(true);
+        self.close_start(StartClose::HandOver);
         self.run_from_start(ask.run);
     }
 

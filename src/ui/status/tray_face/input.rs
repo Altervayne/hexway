@@ -1,7 +1,8 @@
 //! What the hidden icons' face does with the pointer and the keys: a press
-//! and a release on one icon hand the icon up with its click, closing the
-//! face, or with its menu, the face staying while the app's menu shows; the
-//! foot opens the tray's settings; the wheel scrolls only rows the screen
+//! and a release on one icon hand the icon up with its click or its menu,
+//! the face staying open (a second click may make a double; the app taking
+//! the foreground closes it); the foot opens the tray's settings, closing
+//! the face; the wheel scrolls only rows the screen
 //! has no room for; arrows move the focus, which scrolls into view, Enter or
 //! Space selects, the menu key opens the app's menu, and typing finds an
 //! icon by its tooltip.
@@ -27,7 +28,7 @@ impl TrayPanel {
                 let pressed = self.pressed.take();
                 return match (pressed, self.target_at(position)) {
                     (Some((Target::Icon(id), false)), Some(Target::Icon(at))) if id == at => {
-                        PanelOutcome::closing(Some(PanelAction::TrayGesture { id, gesture: TrayGesture::Click }))
+                        PanelOutcome::asking(PanelAction::TrayGesture { id, gesture: TrayGesture::Click })
                     }
                     (Some((Target::Foot, _)), Some(Target::Foot)) => PanelOutcome::closing(Some(PanelAction::OpenTraySettings)),
                     _ => PanelOutcome::redraw(true),

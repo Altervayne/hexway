@@ -189,7 +189,7 @@ impl AppState {
             self.refresh_settings_window();
         }
         if landed {
-            let first_list = !self.icons_prefetched;
+            let first_list = !self.icons.prefetched;
             self.windows.lookup = AppLookup::new(&self.apps.apps);
             self.refresh_window_lists();
             self.hand_apps_to_start();

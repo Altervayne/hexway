@@ -15,13 +15,15 @@ use std::time::{Duration, Instant};
 
 // -- Crate Imports --
 use super::super::AppState;
+use super::super::start_close::StartClose;
 use super::tray_drag::on_screen;
 use super::{TrayPress, cell_id};
 use crate::platform::{
-    MouseButton, MouseEvent, PostedRequest, WindowHandle, cursor_position, deliver_tray_gesture, double_click_time, trace_click,
+    MouseButton, MouseEvent, PostedRequest, WindowHandle, cursor_position, deliver_tray_gesture, double_click_rect,
+    double_click_time, trace_click,
 };
 use crate::render::LogicalPoint;
-use crate::tray::{TrayGesture, callback_posts};
+use crate::tray::{TrayGesture, callback_posts, click_gesture};
 use crate::ui::TrayHit;
 
 /// How far a press may move and still click, in DIPs.
@@ -79,9 +81,7 @@ impl AppState {
                 self.follow_card_hover(bar, true);
                 self.close_flyout(true);
                 self.status_press(bar, None);
-                if self.start.visible {
-                    self.hide_start_now();
-                }
+                self.close_start(StartClose::GiveBack);
                 true
             }
             MouseEvent::Released { button, modifiers, .. } if button != MouseButton::Left => {
@@ -121,11 +121,18 @@ impl AppState {
             trace_click(|| format!("bar {:?} tray icon {id}: the press moved or went elsewhere, no click", self.bar_index(bar)));
             return;
         }
-        let now = Instant::now();
-        let double = self.tray.last_click.is_some_and(|(last, at)| last == id && now.duration_since(at) <= double_click_time());
-        self.tray.last_click = (!double).then_some((id, now));
-        let gesture = if double { TrayGesture::DoubleClick } else { TrayGesture::Click };
+        let gesture = self.left_click_gesture(id);
         self.deliver_tray_at_pointer(id, gesture);
+    }
+
+    /// What a left click on the icon `id` at the pointer is, after the last
+    /// one on the bar or in the face: a click, or the second of a double.
+    pub(in crate::app::state) fn left_click_gesture(&mut self, id: u64) -> TrayGesture {
+        let at = cursor_position().map_or((0, 0), |point| (point.x, point.y));
+        let limits = (double_click_time(), double_click_rect());
+        let (gesture, kept) = click_gesture(self.tray.last_click, (id, at), Instant::now(), limits);
+        self.tray.last_click = kept;
+        gesture
     }
 
     pub(super) fn deliver_tray_at_pointer(&mut self, id: u64, gesture: TrayGesture) {
@@ -148,7 +155,8 @@ impl AppState {
         }
         let delivered = deliver_tray_gesture(icon.owner, icon.process, callback, &posts, gesture.grants_foreground());
         if gesture != TrayGesture::Hover {
-            trace_click(|| format!("tray icon {id}: {gesture:?} forwarded, {delivered:?}"));
+            let (version, wire) = (icon.version, &posts);
+            trace_click(|| format!("tray icon {id}: {gesture:?} forwarded, version {version} posts {wire:?}, {delivered:?}"));
         }
         match delivered {
             PostedRequest::Posted => {

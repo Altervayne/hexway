@@ -1,5 +1,5 @@
 //! What Windows says about motion and timing: whether client-area animations
-//! are on, the caret's blink period, the double-click time, how long a
+//! are on, the caret's blink period, the double-click time and rectangle, how long a
 //! notification stays, the menu delay before a submenu opens, and whether
 //! access keys are underlined (both read as a menu opens). A change to the
 //! animation setting arrives as a `WM_SETTINGCHANGE` broadcast, which the host
@@ -11,8 +11,8 @@ use std::time::Duration;
 // -- Windows Imports --
 use windows::Win32::UI::Input::KeyboardAndMouse::GetDoubleClickTime;
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetCaretBlinkTime, SPI_GETCLIENTAREAANIMATION, SPI_GETKEYBOARDCUES, SPI_GETMENUSHOWDELAY, SPI_GETMESSAGEDURATION,
-    SPI_SETCLIENTAREAANIMATION,
+    GetCaretBlinkTime, GetSystemMetrics, SM_CXDOUBLECLK, SM_CYDOUBLECLK, SPI_GETCLIENTAREAANIMATION,
+    SPI_GETKEYBOARDCUES, SPI_GETMENUSHOWDELAY, SPI_GETMESSAGEDURATION, SPI_SETCLIENTAREAANIMATION,
     SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SystemParametersInfoW,
 };
 use windows::core::BOOL;
@@ -76,6 +76,15 @@ pub fn double_click_time() -> Duration {
     // SAFETY: a parameterless query of a system setting.
     let milliseconds = unsafe { GetDoubleClickTime() };
     Duration::from_millis(u64::from(milliseconds))
+}
+
+/// How far apart, across and down in physical pixels, two clicks may be
+/// and still make a double click; Windows' 4 by 4 when it cannot be read.
+pub fn double_click_rect() -> (i32, i32) {
+    // SAFETY: parameterless queries of system metrics.
+    let (across, down) = unsafe { (GetSystemMetrics(SM_CXDOUBLECLK), GetSystemMetrics(SM_CYDOUBLECLK)) };
+    let known = |value: i32| if value > 0 { value } else { 4 };
+    (known(across), known(down))
 }
 
 /// Whether Windows underlines access keys ("Underline access keys"). A

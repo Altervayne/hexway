@@ -16,7 +16,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     DestroyWindow, GWL_EXSTYLE, GetForegroundWindow, GetWindowLongPtrW, GetWindowRect,
     HWND_TOPMOST, KillTimer, SW_HIDE, SW_SHOW, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOSIZE,
     SWP_NOZORDER, SetForegroundWindow, SetTimer, SetWindowLongPtrW, SetWindowPos, ShowWindow,
-    WS_EX_NOACTIVATE,
+    WS_EX_NOACTIVATE, WS_EX_TRANSPARENT,
 };
 
 // -- Crate Imports --
@@ -191,15 +191,22 @@ impl WindowHandle {
     /// Windows activates next when the one in front closes. Windows reads the
     /// style at each activation, so the change holds at once.
     pub fn set_activatable(self, activatable: bool) {
-        let flag = WS_EX_NOACTIVATE.0 as isize;
+        self.set_extended_style(WS_EX_NOACTIVATE.0, !activatable);
+    }
+
+    /// Let clicks pass through this layered window to whatever lies below,
+    /// or take them again: a window on its way out is dead to the pointer.
+    pub fn set_click_through(self, through: bool) {
+        self.set_extended_style(WS_EX_TRANSPARENT.0, through);
+    }
+
+    /// Turn the extended style `flag` on or off.
+    fn set_extended_style(self, flag: u32, on: bool) {
+        let flag = flag as isize;
         // SAFETY: reads and writes this thread's own window's extended style.
         unsafe {
             let style = GetWindowLongPtrW(self.window, GWL_EXSTYLE);
-            let wanted = if activatable {
-                style & !flag
-            } else {
-                style | flag
-            };
+            let wanted = if on { style | flag } else { style & !flag };
             if wanted != style {
                 SetWindowLongPtrW(self.window, GWL_EXSTYLE, wanted);
             }

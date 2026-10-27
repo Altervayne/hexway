@@ -13,6 +13,7 @@
 
 // -- Crate Imports --
 use super::super::AppState;
+use super::super::start_close::StartClose;
 use super::super::start_lifecycle::StartSource;
 use crate::app::power_command::start_power;
 use crate::app::windows::menu_capture::MenuCapture;
@@ -87,15 +88,13 @@ impl AppState {
         self.flyout.visible && self.flyout.flyout.as_ref().is_some_and(|flyout| flyout.kind() == FlyoutKind::QuickLink)
     }
 
-    /// Open the Quick Link menu from the Start button of `bar`, Start hidden
+    /// Open the Quick Link menu from the Start button of `bar`, Start leaving
     /// first when it is open.
     pub(in crate::app::state) fn open_quick_link(&mut self, bar: WindowHandle) {
         let Some(anchor) = self.bars.iter().find(|instance| instance.handle == bar).and_then(|instance| instance.bar.start_menu_anchor()) else {
             return;
         };
-        if self.start.visible {
-            self.hide_start_now();
-        }
+        self.close_start(StartClose::HandOver);
         let rows = quick_link_rows(QuickLinkScope::Top, &self.quick_link_facts(), self.catalog());
         let style = self.settings.effective.look.start_style;
         let flyout = WindowFlyout::new(FlyoutKind::QuickLink, rows, style, None, self.catalog())

@@ -7,6 +7,7 @@
 
 // -- Crate Imports --
 use super::AppState;
+use super::start_close::StartClose;
 use crate::config::TileTarget;
 use crate::platform::WindowHandle;
 use crate::ui::{StartAnchor, StartRun};
@@ -29,7 +30,7 @@ impl AppState {
             return false;
         }
         self.hives.rebuild = None;
-        self.close_start(true);
+        self.close_start(StartClose::HandOver);
         let Some(hive) = self.hive_named(&waiting.hive) else {
             return true;
         };
@@ -60,7 +61,7 @@ impl AppState {
         self.hives.rebuild = None;
         match after_ask(end) {
             AfterAsk::ArrangeOpenMembers => {
-                self.close_start(true);
+                self.close_start(StartClose::HandOver);
                 self.bring_hive_forward(&waiting.hive, waiting.mode);
             }
             AfterAsk::Nothing => {}

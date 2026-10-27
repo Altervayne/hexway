@@ -12,6 +12,7 @@
 // -- Crate Imports --
 use super::AppState;
 use super::bar_other_buttons::click_input;
+use super::start_close::StartClose;
 use super::start_lifecycle::StartSource;
 use super::status::StatusKind;
 use super::timers::{DRAG_FLIGHT, DRAG_FLIGHT_TIMER};
@@ -144,8 +145,8 @@ impl AppState {
         } else if outcome.pressed && self.flyout.visible {
             self.close_flyout(true);
         }
-        if self.start.visible && outcome.pressed && !outcome.pressed_start_toggle {
-            self.hide_start_now();
+        if outcome.pressed && !outcome.pressed_start_toggle {
+            self.close_start(StartClose::GiveBack);
         }
         if outcome.flying_home {
             let _ = self
@@ -171,12 +172,14 @@ impl AppState {
             WidgetAction::OpenStart
                 if self.start.visible && self.start.opened_from == Some(window) =>
             {
-                self.hide_start_now();
+                self.close_start(StartClose::GiveBack);
             }
             WidgetAction::Media(part) => self.on_media_button(window, part),
             WidgetAction::TrayIcon(id) => self.on_tray_click(window, id),
             WidgetAction::OpenStart => {
-                if self.start.visible {
+                // Open on another bar it moves there, entering anew; leaving,
+                // it turns back where this press asks.
+                if self.start.visible && !self.start.closing {
                     self.hide_start_now();
                 }
                 self.close_flyout(true);

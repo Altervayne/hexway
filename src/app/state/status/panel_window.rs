@@ -9,6 +9,7 @@
 
 // -- Crate Imports --
 use super::super::AppState;
+use super::super::start_close::StartClose;
 use super::StatusKind;
 use super::placement::{Margins, centred_panel_placement, panel_placement};
 use crate::config::DockEdge;
@@ -30,9 +31,7 @@ impl AppState {
         in_place: bool,
     ) {
         trace_click(|| format!("status panel {kind:?} opens on bar {:?}, in place {in_place}", self.bar_index(bar)));
-        if self.start.visible {
-            self.hide_start_now();
-        }
+        self.close_start(StartClose::HandOver);
         self.close_flyout(false);
         self.drop_hover_card();
         let previous = self.status_flyout.opened_for.replace((bar, kind));

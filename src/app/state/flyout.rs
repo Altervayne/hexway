@@ -167,6 +167,13 @@ impl AppState {
                     self.flyout.return_to.into_iter().for_each(return_focus)
                 }
                 FlyoutCloseStep::Hide => self.flyout.window.hide(),
+                FlyoutCloseStep::ClearPresence => {
+                    let surface = &mut self.flyout.surface;
+                    let cleared = surface.set_presence(Presence::Hidden, MotionScale::Off).and_then(|()| surface.commit());
+                    if let Err(error) = cleared {
+                        self.note_render_failure("window list surface hide failed", &error);
+                    }
+                }
             }
         }
         self.flyout.flyout = None;

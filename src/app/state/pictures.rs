@@ -16,6 +16,7 @@ use super::imagery_work::{ImageryJob, ImageryWork};
 use super::picture_words::{
     DIALOG_ALL_FILES, DIALOG_PICTURES, DIALOG_TITLE, NO_DIALOG, NO_FOLDER, NOT_NOW,
 };
+use super::start_close::StartClose;
 use crate::locale::Catalog;
 use crate::platform::{PickerWords, SystemEvent, pick_picture};
 use crate::ui::copy::Phrase;
@@ -61,7 +62,7 @@ impl AppState {
             return;
         };
         if self.start.visible && !self.start.handle.is_foreground() {
-            self.hide_start_now();
+            self.close_start(StartClose::GiveBack);
             return;
         }
         let path = match picked {

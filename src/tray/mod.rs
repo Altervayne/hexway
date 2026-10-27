@@ -69,7 +69,7 @@ pub(crate) use badge_pacing::BadgePacer;
 pub(crate) use badge_replay::{Replay, ReplayPlan};
 pub(crate) use badges::{BadgeBook, BadgeChange, BadgeRecord, Progress, REPLAY_GRACE};
 pub(crate) use banners::{BalloonFate, BannerStack, balloon_fate, balloon_unread};
-pub(crate) use clicks::{CallbackPost, TrayGesture, callback_posts};
+pub(crate) use clicks::{CallbackPost, LastClick, TrayGesture, callback_posts, click_gesture};
 pub(crate) use drag::{DragGround, DropAim, ScreenBox, aim, drop_move, lifts, marker_slot};
 pub(crate) use face_menu::{FaceMenu, FaceMenuHold, MenuHold, MenuSignal};
 pub(crate) use menu_popup::{FaceOrder, WindowLook};

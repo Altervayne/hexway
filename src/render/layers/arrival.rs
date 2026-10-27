@@ -36,6 +36,8 @@ impl RealizedLayer {
     ) -> Result<(), Error> {
         let (start_x, start_y, start_width, start_height, timing) = match motion {
             LayerMotion::From { offset, timing, .. } => {
+                // Fades only, under reduced motion: it arrives in place.
+                let offset = motion_scale.travel(offset);
                 let scale = placement.width / self.spec.bounds.width().max(f32::EPSILON);
                 (
                     placement.x + offset.x * scale,

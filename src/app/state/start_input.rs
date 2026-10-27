@@ -12,6 +12,7 @@
 // -- Crate Imports --
 use super::AppState;
 use super::routines::run::UNUSABLE_STEP;
+use super::start_close::StartClose;
 use crate::app::input_words::{start_key_event, start_pointer_event};
 use crate::platform::{
     KeyEvent, MouseEvent, PathPresence, SystemEvent, WindowHandle, copy_text, paste_text, request_exit,
@@ -52,7 +53,7 @@ impl AppState {
         self.arm_start_deadline(outcome.deadline);
         match outcome.action {
             StartAction::None => {}
-            StartAction::Close => self.close_start(true),
+            StartAction::Close => self.close_start(StartClose::GiveBack),
             StartAction::Run(run) => self.run_or_ask(run),
             StartAction::Asked { ask, answer } => self.on_ask_answered(ask, answer),
             StartAction::AskCancelled(run) => self.ask_cancelled(&run),

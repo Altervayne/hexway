@@ -39,6 +39,8 @@ pub(super) struct IconState {
     pub(super) start_asked: Vec<u64>,
     /// The first page's pixels, for a rebuilt device.
     kept: Vec<(u64, ImagePixels)>,
+    /// The first page's icons were asked for once the apps were known.
+    pub(super) prefetched: bool,
 }
 
 impl AppState {
@@ -101,7 +103,7 @@ impl AppState {
     /// Ask, once the apps are known, for the first page's icons at Start's
     /// scale, so the first open draws icons rather than initials.
     pub(super) fn prefetch_first_page_icons(&mut self) {
-        self.icons_prefetched = true;
+        self.icons.prefetched = true;
         let layout = resolve_start_layout(
             self.settings.session.store().start(),
             &self.settings.effective.launcher.entries,

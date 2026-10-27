@@ -95,8 +95,9 @@ pub(super) struct TraySide {
     /// The newest hand-over from the tray thread.
     pub(super) live: TraySnapshot,
     pub(super) press: Option<TrayPress>,
-    /// The last left click, for telling a double click: the icon and when.
-    pub(super) last_click: Option<(u64, Instant)>,
+    /// The last left click on the bar or in the hidden icons' face, for
+    /// telling a double click: the icon, where, and when.
+    pub(super) last_click: Option<crate::tray::LastClick>,
     /// The icon under the pointer, and when its app last heard it; whether
     /// the pointer is over the tray at all.
     pub(super) hovered: Option<(u64, Instant)>,

@@ -35,6 +35,8 @@ impl AppState {
                     Ok(()) => {
                         self.render_device_lost = true;
                         eprintln!("hexway: render device lost; rebuilding");
+                        // A lost device ends every exit at once.
+                        self.finish_all_exits();
                     }
                     Err(timer_error) => eprintln!(
                         "hexway: render device lost and its recovery timer failed: {timer_error}"

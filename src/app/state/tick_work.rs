@@ -37,7 +37,7 @@ impl AppState {
             TimerTick::ShellRenewalRetry => self.retry_shell_renewal(),
             TimerTick::TopologySettled => self.finish_topology_settle(),
             TimerTick::RenderRecovery => self.recover_render_device(),
-            TimerTick::StartClosed => self.hide_start_now(),
+            TimerTick::Exit => self.on_exit_timer(),
             TimerTick::StartDeadline => {
                 self.host.handle().stop_timer(START_DEADLINE_TIMER);
                 self.on_start_deadline();

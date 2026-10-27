@@ -1,6 +1,6 @@
 //! The hidden icons' face under the pointer and the keys: a press and a
-//! release on one icon hand it up with its click, closing the face, or with
-//! its menu, the face staying; the foot opens the tray's settings; the arrows
+//! release on one icon hand it up with its click or its menu, the face
+//! staying; the foot opens the tray's settings; the arrows
 //! move the focus; Enter and the menu key act on the focused icon; typing
 //! finds an icon by its tooltip or its name; the face grows to show every
 //! icon and holds its height under a filter; and the wheel scrolls only past
@@ -41,12 +41,15 @@ fn asked_open(outcome: PanelOutcome) -> Option<PanelAction> {
 }
 
 #[test]
-fn a_click_on_a_hidden_icon_hands_it_up_and_a_slip_off_it_does_nothing() {
+fn a_click_on_a_hidden_icon_hands_it_up_with_the_face_open_and_a_slip_off_it_does_nothing() {
     let mut panel = face(false);
     let at = centre(&panel, 4);
-    panel.on_pointer(PanelPointer::Pressed(at));
-    let outcome = panel.on_pointer(PanelPointer::Released(at));
-    assert_eq!(asked(outcome), Some(PanelAction::TrayGesture { id: 4, gesture: TrayGesture::Click }));
+    for _ in 0..2 {
+        panel.on_pointer(PanelPointer::Pressed(at));
+        let outcome = panel.on_pointer(PanelPointer::Released(at));
+        let click = Some(PanelAction::TrayGesture { id: 4, gesture: TrayGesture::Click });
+        assert_eq!(asked_open(outcome), click, "the face stays, so a second click reaches the icon");
+    }
     let mut slipped = face(false);
     slipped.on_pointer(PanelPointer::Pressed(centre(&slipped, 4)));
     let other = centre(&slipped, 5);

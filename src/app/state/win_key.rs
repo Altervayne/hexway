@@ -9,12 +9,13 @@
 // -- Crate Imports --
 use super::AppState;
 use super::own_window_entry::own_pane;
+use super::start_close::StartClose;
 use super::start_lifecycle::StartSource;
 use crate::app::windows::request_follow::ArrangeAct;
 use crate::app::windows::win_number::{WinNumberAct, WinNumberInput, win_number_plan};
 use crate::config::{BarLineup, BarModule, ShellWinKeys, WinKeyOwner};
 use crate::platform::{
-    WinChord, WinChordMods, WinKeyConfig, hidden_taskbar_front, set_win_key_config,
+    WinChord, WinChordMods, WinKeyConfig, WinKeyMaskChord, hidden_taskbar_front, set_win_key_config,
     start_win_key_hook, take_pressed_win_chords,
 };
 use crate::ui::settings_copy as copy;
@@ -48,15 +49,14 @@ impl AppState {
             exclusions: self.settings.effective.keys.win_key_exclusions.clone(),
         };
         if !self.takeover.phase.holds() || !config.takes_anything() {
-            self.win_key_hook = None;
-            self.win_key_mask = None;
+            self.win_key = None;
             return;
         }
-        if let Some(hook) = &self.win_key_hook {
+        if let Some((hook, _)) = &self.win_key {
             set_win_key_config(hook, config);
             return;
         }
-        let mask = match crate::platform::WinKeyMaskChord::register(self.host.handle()) {
+        let mask = match WinKeyMaskChord::register(self.host.handle()) {
             Ok(mask) => mask,
             Err(error) => {
                 eprintln!(
@@ -67,10 +67,7 @@ impl AppState {
             }
         };
         match start_win_key_hook(config, self.host.handle().worker_poster()) {
-            Some(hook) => {
-                self.win_key_mask = Some(mask);
-                self.win_key_hook = Some(hook);
-            }
+            Some(hook) => self.win_key = Some((hook, mask)),
             None => {
                 eprintln!("hexway: the Windows key hook could not start; the Windows key stays Windows'");
             }
@@ -107,9 +104,7 @@ impl AppState {
 
     /// Win+number: the main bar's `number`th window button in visual order.
     pub(super) fn on_win_number(&mut self, number: u8, mods: WinChordMods) {
-        if self.start.visible {
-            self.close_start(false);
-        }
+        self.close_start(StartClose::GiveBack);
         let Some((bar, slots)) = self.main_bar_slots() else {
             return;
         };

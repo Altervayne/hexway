@@ -9,8 +9,9 @@
 
 // -- Crate Imports --
 use super::super::AppState;
+use super::super::start_close::StartClose;
 use super::super::status::StatusKind;
-use crate::platform::{ForeignWindow, Key, KeyEvent, MouseButton, MouseEvent, PhysicalPoint, WindowHandle};
+use crate::platform::{ForeignWindow, Key, KeyEvent, MouseButton, MouseEvent, PhysicalPoint, WindowHandle, trace_click};
 use crate::render::{DpiScale, LogicalPoint, LogicalRect};
 use crate::tray::TrayGesture;
 use crate::ui::{CardContent, CardTarget, PanelOutcome, StartAnchor, StatusPanel, TrayCellShown, TrayPanel};
@@ -170,14 +171,13 @@ impl AppState {
     /// Start's result for the tray icon `id`: Start goes, then the icon's
     /// app hears the keyboard's select at the tray, with the foreground.
     pub(in crate::app::state) fn select_tray_icon_from_start(&mut self, id: u64) {
-        if self.start.visible {
-            self.hide_start_now();
-        }
+        self.close_start(StartClose::HandOver);
         self.on_tray_face_gesture(id, TrayGesture::KeySelect);
     }
 
     /// The face asked for a gesture on the icon `id`; for the app's menu, the
-    /// face stays open under it.
+    /// face stays open under it, and for a click until the app takes the
+    /// foreground, so a second click can make a double.
     pub(in crate::app::state) fn on_tray_face_gesture(&mut self, id: u64, gesture: TrayGesture) {
         if matches!(gesture, TrayGesture::ContextClick | TrayGesture::KeyMenu) {
             self.hold_face_for_menu(id);
@@ -189,6 +189,13 @@ impl AppState {
             TrayGesture::KeySelect | TrayGesture::KeyMenu => self.tray_keyboard_anchor(),
             _ => crate::platform::cursor_position().map(|point| (point.x, point.y)),
         };
+        // A left click shares the bar's history, so a second soon after is a
+        // double click; the face stays until the app takes the foreground.
+        let gesture = match gesture {
+            TrayGesture::Click => self.left_click_gesture(id),
+            other => other,
+        };
+        trace_click(|| format!("face icon {id}: {gesture:?} forwarded"));
         self.deliver_tray(id, gesture, anchor.unwrap_or_default());
     }
 }

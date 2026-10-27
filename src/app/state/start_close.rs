@@ -1,7 +1,10 @@
-//! Closing Start. A close Start asks for (Esc, a run) fades out and hides when
-//! the fade ends; losing activation, a press on a bar, or a display change
-//! hides it at once, since a fading window over another app would catch its
-//! clicks.
+//! Closing Start. Every close leaves with the exit (`surface_exit`): the
+//! focus goes back first when Start still holds it and gives it back, or
+//! stays for what a run or another of Hexway's windows opens; then Start lets
+//! clicks through, drops typed keys, and fades back toward its bar while
+//! nothing waits on it. It hides at once only where the plan says: animations
+//! off, nowhere to give the focus, a fullscreen app forward, a display
+//! change, a new scale mid-exit, a lost device, or a session action.
 
 // -- Std Imports --
 use std::time::{Duration, Instant};
@@ -9,51 +12,102 @@ use std::time::{Duration, Instant};
 // -- Crate Imports --
 use super::AppState;
 use super::hive_rebuild_ask::AskEnd;
-use super::timers::{START_CLOSE_TIMER, START_DEADLINE_TIMER};
+use super::surface_exit::{ClosePlan, ReturnTarget, SurfaceId, close_plan};
+use super::timers::START_DEADLINE_TIMER;
 use crate::app::settings_writer::WriterCommand;
 use crate::config::OpenTabs;
-use crate::platform::{WindowHandle, forget_hotkey_chord};
-use crate::render::{Easing, MotionScale, Presence, Timing};
+use crate::platform::{WindowHandle, foreground_covers_any_screen, forget_hotkey_chord};
+use crate::render::Presence;
 use crate::ui::StartAction;
 
-/// The close motion.
-const CLOSE_TIMING: Timing = Timing::new(120, Easing::Accelerate);
+/// A step of Start's exit.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum ExitStep {
+    Begin,
+    /// Opened again mid-exit.
+    Reverse,
+    /// Hidden, at the exit's end or at once.
+    Finish,
+}
+
+/// Start's window as a step of its exit leaves it: leaving, letting clicks
+/// through, taking activation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct StartExitFlags {
+    pub(super) closing: bool,
+    pub(super) click_through: bool,
+    pub(super) activatable: bool,
+}
+
+impl StartExitFlags {
+    /// Dead to input from the exit's first frame; live again on a reopen,
+    /// and ready to open once hidden.
+    pub(super) fn after(step: ExitStep) -> StartExitFlags {
+        let leaving = step == ExitStep::Begin;
+        StartExitFlags { closing: leaving, click_through: leaving, activatable: !leaving }
+    }
+}
+
+/// Whether a key or a click on Start's window is Start's: only while it
+/// shows and is not leaving.
+pub(super) fn start_takes_input(visible: bool, closing: bool) -> bool {
+    visible && !closing
+}
+
+/// Where the foreground goes as Start closes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum StartClose {
+    /// Back to the window Start opened over: Esc, the hotkey, a bar press.
+    GiveBack,
+    /// To what the close opens: a run, a launch, another of Hexway's windows.
+    HandOver,
+}
 
 impl AppState {
-    /// Close Start: with the fade when Start itself asked, at once otherwise.
-    pub(super) fn close_start(&mut self, fade: bool) {
+    /// Close Start with its exit, the focus going as `close` says.
+    pub(super) fn close_start(&mut self, close: StartClose) {
         if !self.start.visible || self.start.closing || self.runs.dialog_open.get() {
             return;
         }
-        let motion = self.motion_scale;
-        let instant = motion == MotionScale::Off;
-        if !fade || instant {
-            self.hide_start_now();
-            return;
-        }
-        let instance = &mut self.start;
-        instance.closing = true;
-        instance.start.begin_closing();
-        let faded = instance
-            .surface
-            .set_presence(Presence::FadeOut(CLOSE_TIMING), motion)
-            .and_then(|()| {
-                instance
-                    .shadow_surface
-                    .set_presence(Presence::FadeOut(CLOSE_TIMING), motion)
-            })
-            .and_then(|()| instance.surface.commit());
-        let armed = self
-            .host
-            .handle()
-            .start_interval_timer(START_CLOSE_TIMER, CLOSE_TIMING.duration);
-        if faded.is_err() || armed.is_err() {
-            self.hide_start_now();
+        let target = match (close, self.start.return_to) {
+            (StartClose::HandOver, _) => ReturnTarget::HandedOver,
+            (StartClose::GiveBack, Some(_)) => ReturnTarget::Window,
+            (StartClose::GiveBack, None) => ReturnTarget::Nowhere,
+        };
+        match close_plan(self.motion_scale, self.start.handle.is_foreground(), target) {
+            ClosePlan::HideNow => self.hide_start_now(),
+            ClosePlan::ExitAfterFocus { return_focus } => {
+                let return_to = self.start.return_to.filter(|_| return_focus);
+                if !self.begin_exit(SurfaceId::Start, true, return_to) {
+                    self.hide_start_now();
+                }
+            }
         }
     }
 
-    /// Hide Start at once. Its layers are released and its next appearance
-    /// shows nothing until a new frame commits.
+    /// Set Start's window as `step` of its exit leaves it; its activation
+    /// only when it `activates`.
+    pub(super) fn step_start_exit(&mut self, step: ExitStep, activates: bool) {
+        let flags = StartExitFlags::after(step);
+        self.start.closing = flags.closing;
+        self.start.handle.set_click_through(flags.click_through);
+        if activates {
+            self.start.handle.set_activatable(flags.activatable);
+        }
+    }
+
+    /// Start lost the foreground to another app: it leaves with its exit, or
+    /// at once when what came forward fills its screen.
+    pub(super) fn on_start_lost_foreground(&mut self) {
+        match foreground_covers_any_screen() {
+            true => self.hide_start_now(),
+            false => self.close_start(StartClose::GiveBack),
+        }
+    }
+
+    /// Hide Start at once, ending any exit under way. Its layers are
+    /// released and its next appearance shows nothing until a new frame
+    /// commits; it takes clicks and activation again for its next open.
     pub(super) fn hide_start_now(&mut self) {
         // Hiding the Open dialog's owner would strand the dialog.
         if self.runs.dialog_open.get() {
@@ -62,11 +116,12 @@ impl AppState {
         let kept = self.start.start.on_hide();
         self.keep_open_tabs();
         forget_hotkey_chord();
-        self.host.handle().stop_timer(START_CLOSE_TIMER);
+        self.exits.cancel(SurfaceId::Start);
         self.host.handle().stop_timer(START_DEADLINE_TIMER);
+        self.start.window.hide();
+        self.start.shadow_window.hide();
+        self.step_start_exit(ExitStep::Finish, true);
         let instance = &mut self.start;
-        instance.window.hide();
-        instance.shadow_window.hide();
         let hidden = instance
             .surface
             .set_presence(Presence::Hidden, self.motion_scale)
@@ -81,7 +136,6 @@ impl AppState {
             self.note_render_failure("Start hide failed", &error);
         }
         self.start.visible = false;
-        self.start.closing = false;
         if let Some(window) = self.start.opened_from.take() {
             self.mark_start_open_on(window, false);
         }
@@ -127,7 +181,7 @@ impl AppState {
             .iter()
             .any(|bar_instance| bar_instance.handle.is_foreground());
         if self.start.visible && !self.start.handle.is_foreground() && !bar_in_front {
-            self.hide_start_now();
+            self.on_start_lost_foreground();
         }
     }
 
@@ -155,5 +209,35 @@ impl AppState {
                 bar_instance.handle.invalidate_all();
             }
         }
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{ExitStep, StartExitFlags, start_takes_input};
+
+    #[test]
+    fn start_is_dead_to_input_only_while_it_leaves_and_live_again_on_a_reopen_or_once_hidden() {
+        let live = StartExitFlags { closing: false, click_through: false, activatable: true };
+        let leaving = StartExitFlags { closing: true, click_through: true, activatable: false };
+        for (steps, flags) in [
+            (vec![ExitStep::Begin], leaving),
+            (vec![ExitStep::Begin, ExitStep::Reverse], live),
+            (vec![ExitStep::Begin, ExitStep::Reverse, ExitStep::Begin], leaving),
+            (vec![ExitStep::Begin, ExitStep::Finish], live),
+            (vec![ExitStep::Finish], live),
+        ] {
+            let last = steps.last().copied().map(StartExitFlags::after);
+            assert_eq!(last, Some(flags), "{steps:?}");
+            let shown = steps.last() != Some(&ExitStep::Finish);
+            assert_eq!(start_takes_input(shown, flags.closing), shown && !flags.closing, "{steps:?}");
+        }
+        assert!(start_takes_input(true, false), "open: keys and clicks are Start's");
+        assert!(!start_takes_input(true, true), "leaving: dropped");
+        assert!(!start_takes_input(false, false), "hidden: dropped");
     }
 }
