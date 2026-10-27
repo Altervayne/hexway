@@ -8,6 +8,8 @@ use crate::ui::motion::{HOVER, MENU, MotionToken, PANEL};
 
 /// The Quick Link menu's rows, tighter than other menus', as Windows' own.
 const QUICK_LINK_ROW: f32 = 32.0;
+/// A row of a menu that carries a jump list.
+pub(super) const JUMP_ROW: f32 = 32.0;
 
 /// Which surface this is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -74,7 +76,7 @@ impl WindowFlyout {
     /// How its rows sit: a Quick Link menu taller than its `room` scrolls its
     /// rows, whole, as many at once as fit.
     pub(super) fn row_look(&self) -> RowLook {
-        let row = self.kind.row_height();
+        let row = if self.jump_rows { JUMP_ROW } else { self.kind.row_height() };
         let Some(room) = self.room.filter(|_| self.kind == FlyoutKind::QuickLink) else {
             return RowLook { row, ..RowLook::LIST };
         };

@@ -1,7 +1,8 @@
 //! Drawing a window list surface in the Start and flyout look: the raised
 //! panel with its shadow in an 8 DIP margin (a rounded gradient plate with a
-//! glass lip, or a chamfered console plate with corner brackets), then its
-//! rows. The marked row takes the control plate; the active window's row a
+//! glass lip, or a chamfered console plate with corner brackets), the app's
+//! well under a jump list's rows (`jump_row_draw`), then its rows. The marked
+//! row takes the control plate; the active window's row a
 //! neutral rail; a marked window row its close button; a menu row that cannot
 //! act says why under it; a confirming row its question and two buttons. The
 //! window and app rows are drawn in `flyout_row_draw`, an action row in
@@ -112,6 +113,9 @@ impl WindowFlyout {
                 self.draw_brackets(context, panel, brackets)?;
             }
         }
+        if let Some(well) = self.well_rect(panel) {
+            self.draw_jump_well(context, palette, well)?;
+        }
         for (index, bounds) in self.boxes() {
             self.draw_row(context, palette, index, bounds)?;
         }
@@ -203,6 +207,10 @@ impl WindowFlyout {
             | FlyoutRow::Member { .. } => self
                 .draw_form_row(context, palette, index, bounds)
                 .map(|_| ()),
+            FlyoutRow::JumpHeader { name, icon } => {
+                self.draw_jump_header(context, palette, (name, icon.as_ref()), bounds)
+            }
+            FlyoutRow::Category { text } => self.draw_category(context, palette, text, bounds),
             FlyoutRow::Section { count, open, .. } => {
                 self.draw_section(context, palette, (*count, *open), bounds)
             }

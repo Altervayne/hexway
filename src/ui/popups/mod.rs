@@ -31,6 +31,7 @@ mod form_draw;
 mod form_field_draw;
 mod form_input;
 mod form_sections;
+mod jump_row_draw;
 mod menu_action;
 mod name_field;
 mod name_input;
@@ -40,6 +41,7 @@ mod preview_sources;
 mod quick_link;
 #[cfg(test)]
 mod quick_link_tests;
+mod row_boxes;
 mod rows;
 mod thumbnail_holes;
 mod volume_chip;
@@ -54,6 +56,7 @@ pub use flyout::{FlyoutKind, WindowFlyout};
 pub use flyout_events::{FlyoutChoice, FlyoutKey, FlyoutOutcome, FlyoutPointer};
 pub use flyout_submenu::{HoverAt, HoverStep, hover_step};
 pub use form_input::FIRST_COLOURS;
+pub use jump_row_draw::JUMP_HEIGHTS;
 pub use menu_action::MenuAction;
 #[cfg(test)]
 pub use quick_link::LINK_ROWS;

@@ -223,6 +223,7 @@ impl AppState {
             Some(RunChipAction::RetryBluetooth) => self.retry_bluetooth(),
             Some(RunChipAction::HideTaskbar) => self.hide_taskbar_again(),
             Some(RunChipAction::SwitchTo) => self.switch_to_watched(),
+            Some(RunChipAction::RemoveFromList) => self.remove_gone_jump_item(),
             Some(action) => self.answer_run(action),
             None if redraw => self.redraw_run_chip(),
             None => {}

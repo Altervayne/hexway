@@ -2,11 +2,13 @@
 //! for each message the tray windows receive that the tray does not handle,
 //! for each registered message a bar receives and leaves to the default, and
 //! for each event and decision while the hidden icons' face waits on a menu,
-//! and for each press and release on a bar or the status window, with the
-//! activation and focus around them and what came of each, and for 2 s after
-//! the notification center is asked for, each window coming to the front;
-//! each such line carries its time in milliseconds since the trace's first
-//! line. A known copy kind is said once. It reads and writes nothing but stderr
+//! for each app's jump list asked for (where its ID came from), each app's
+//! own file read and each item run (its verb and HRESULT), and for each press
+//! and release on a bar or the status window, with the activation and focus
+//! around them and what came of each, and for 2 s after the notification
+//! center is asked for, each window coming to the front; each of the press
+//! and foreground lines carries its time in milliseconds since the trace's
+//! first line. A known copy kind is said once. It reads and writes nothing but stderr
 //! and never changes how a message is answered. The tray thread and the UI
 //! thread share one limiter, so the trace stays within 50 lines a second
 //! across both.
@@ -62,6 +64,18 @@ pub fn trace_menu_hold(line: impl FnOnce() -> String) {
     }
     if let Some(mut state) = trace_state() {
         write_admitted(&mut state, || format!("hexway: trace: menu hold: {}", line()));
+    }
+}
+
+/// Trace one line about an app's jump list as a worker read it: its ID, the
+/// hash naming its file, and what the file held, never an item's title or
+/// path.
+pub fn trace_jump_list(line: impl FnOnce() -> String) {
+    if !shell_trace_enabled() {
+        return;
+    }
+    if let Some(mut state) = trace_state() {
+        write_admitted(&mut state, || format!("hexway: trace: jump list: {}", line()));
     }
 }
 

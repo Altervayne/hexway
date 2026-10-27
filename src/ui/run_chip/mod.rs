@@ -107,6 +107,8 @@ pub enum RunChipAction {
     HideTaskbar,
     /// Bring forward the window the line is about.
     SwitchTo,
+    /// Take the jump list item that could not open off its list.
+    RemoveFromList,
 }
 
 /// The one button a line may offer.
@@ -121,6 +123,8 @@ pub enum LineOffer {
     RetryTaskbar,
     /// A watched window's title changed: it comes forward.
     SwitchTo,
+    /// A jump list item could not open: it comes off its list.
+    RemoveFromList,
 }
 
 impl LineOffer {
@@ -132,6 +136,7 @@ impl LineOffer {
             LineOffer::RetryBluetooth => RunChipAction::RetryBluetooth,
             LineOffer::HideTaskbarAgain | LineOffer::RetryTaskbar => RunChipAction::HideTaskbar,
             LineOffer::SwitchTo => RunChipAction::SwitchTo,
+            LineOffer::RemoveFromList => RunChipAction::RemoveFromList,
         }
     }
 

@@ -16,8 +16,8 @@ use std::time::Duration;
 use super::request_worker::STOP_DEADLINE;
 use super::settings_writer::SettingsWriter;
 use super::state::{
-    AgendaWorker, AppsWorker, Arranger, ImageryWorker, IndicatorsWorker, Launcher, MediaWorker, NetworkWorker,
-    SetupIoWorker, SoundWorker, WindowFactsWorker,
+    AgendaWorker, AppsWorker, Arranger, ImageryWorker, IndicatorsWorker, JumpLists, Launcher, MediaWorker,
+    NetworkWorker, SetupIoWorker, SoundWorker, WindowFactsWorker,
 };
 use crate::platform::FolderWatcher;
 
@@ -120,6 +120,8 @@ pub struct WorkerSupervisor {
     pub imagery: Option<ImageryWorker>,
     /// What app each window belongs to, read off the UI thread.
     pub window_facts: Option<WindowFactsWorker>,
+    /// Other apps' jump lists, read off the UI thread, and the last of each.
+    pub jump_lists: Option<JumpLists>,
     /// Every request that acts on another process's window but activation.
     pub arranger: Option<Arranger>,
     /// A setup file being written or read, while the job runs.
@@ -147,6 +149,7 @@ impl WorkerSupervisor {
             apps: None,
             imagery: None,
             window_facts: None,
+            jump_lists: None,
             arranger: None,
             setup_io: None,
             agenda: None,
@@ -177,6 +180,9 @@ impl Drop for WorkerSupervisor {
         }
         if let Some(window_facts) = &self.window_facts {
             window_facts.worker.signal_stop();
+        }
+        if let Some(jump_lists) = &self.jump_lists {
+            jump_lists.worker.signal_stop();
         }
         if let Some(arranger) = &self.arranger {
             arranger.worker.signal_stop();
@@ -210,6 +216,9 @@ impl Drop for WorkerSupervisor {
         }
         if let Some(window_facts) = &mut self.window_facts {
             window_facts.worker.finish_by(deadline);
+        }
+        if let Some(jump_lists) = &mut self.jump_lists {
+            jump_lists.worker.finish_by(deadline);
         }
         if let Some(arranger) = &mut self.arranger {
             arranger.worker.finish_by(deadline);

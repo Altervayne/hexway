@@ -13,6 +13,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 // -- Crate Imports --
 use super::KeyEvent;
+use super::super::input_styles::note_first_hit_test;
 use super::super::mouse_activation::settle_click_activation;
 use super::click_trace::{trace_focus_message, trace_mouse_message, trace_press_activation};
 use super::MouseEvent;
@@ -38,6 +39,7 @@ pub(in crate::platform) fn handle_input_message(
     wparam: WPARAM,
     lparam: LPARAM,
 ) -> Option<LRESULT> {
+    note_first_hit_test(window, message);
     if let Some(result) = handle_captured_key(window, message, wparam, lparam) {
         return Some(result);
     }

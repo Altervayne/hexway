@@ -153,10 +153,7 @@ impl WindowSurface {
         if opacity == self.opacity {
             return Ok(());
         }
-        let physical_size = PhysicalSize {
-            width: self.physical_width,
-            height: self.physical_height,
-        };
+        let (_, physical_size) = self.scale_and_size();
         // The opacity changes only with a surface to carry it, so a failure
         // leaves the surface as it was.
         self.staged = Some(create_composition_surface(
@@ -255,6 +252,11 @@ impl WindowSurface {
             .set(&self.composition_device, presence, self.dpi, motion_scale)
     }
 
+    /// The DPI its frames draw at, and its size in physical pixels.
+    pub fn scale_and_size(&self) -> (u32, PhysicalSize) {
+        (self.dpi, PhysicalSize { width: self.physical_width, height: self.physical_height })
+    }
+
     /// Commit every composition change made since the last commit.
     pub fn commit(&self) -> Result<(), Error> {
         // SAFETY: presents the composited changes of this device.
@@ -274,10 +276,7 @@ impl WindowSurface {
         };
         let target = FrameTarget {
             surface: &surface,
-            physical_size: PhysicalSize {
-                width: self.physical_width,
-                height: self.physical_height,
-            },
+            physical_size: self.scale_and_size().1,
             dpi: self.dpi,
             opacity: self.opacity,
             window_origin: LogicalPoint { x: 0.0, y: 0.0 },

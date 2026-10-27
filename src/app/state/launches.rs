@@ -16,7 +16,7 @@ use super::run_words::{ended_with_code, launch_failed};
 use crate::app::request_worker::{RequestWorker, ServeOrder, outcome_queue, take_outcomes};
 use crate::app::routine::LaunchReport;
 use crate::error::Error;
-use crate::platform::{LaunchOutcome, LaunchRequest, SystemEvent};
+use crate::platform::{JumpRun, LaunchOutcome, LaunchRequest, SystemEvent};
 
 /// The code a cancelled administrator prompt fails with.
 const CANCELLED: u32 = 1223;
@@ -161,6 +161,8 @@ impl AppState {
                 LauncherOutcome::Dropped => {}
                 LauncherOutcome::Probed(results) => self.apply_path_probes(results),
                 LauncherOutcome::Builtin { label, result } => self.on_builtin_result(&label, result),
+                LauncherOutcome::JumpItem { target, run: JumpRun::Failed } => self.on_jump_item_failed(&target),
+                LauncherOutcome::JumpItem { .. } => {}
             }
         }
     }

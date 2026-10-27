@@ -15,9 +15,10 @@ use crate::app::request_worker::{OutcomeQueue, RequestWorker};
 use crate::app::routine::Ticket;
 use crate::app::terminal::{StoodIn, terminal_launch};
 use crate::config::TerminalChoice;
+use crate::jump::{JumpItem, JumpTarget};
 use crate::platform::{
-    LaunchOutcome, LaunchRequest, PathPresence, WorkerPoster, control_panel_turned_off, detect_shells, launch,
-    probe_path,
+    JumpRun, LaunchOutcome, LaunchRequest, PathPresence, WorkerPoster, control_panel_turned_off, detect_shells, launch,
+    probe_path, run_jump_item,
 };
 
 /// Control Panel, by its full path: a bare name is searched for.
@@ -73,6 +74,8 @@ pub(in crate::app) enum LauncherRequest {
     Probe(Vec<String>),
     /// A Hexway action decided here, at the moment it runs.
     Builtin { label: String, launch: BuiltinLaunch },
+    /// A jump list item, by its default verb.
+    JumpItem(JumpItem),
 }
 
 /// What the worker decides as it runs: Terminal from the shells this PC has
@@ -122,6 +125,8 @@ pub(in crate::app) enum LauncherOutcome {
         label: String,
         result: BuiltinResult,
     },
+    /// How a jump list item, by what it runs, ran.
+    JumpItem { target: JumpTarget, run: JumpRun },
 }
 
 /// The launcher worker and the queue it answers through.
@@ -176,6 +181,7 @@ pub(super) fn serve(
             label,
             result: run_builtin(action),
         },
+        LauncherRequest::JumpItem(item) => LauncherOutcome::JumpItem { run: run_jump_item(&item.target), target: item.target },
     }
 }
 

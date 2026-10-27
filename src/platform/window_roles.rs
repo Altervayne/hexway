@@ -88,15 +88,13 @@ pub fn create_bar_window(placement: ScreenRectangle) -> Result<Window, Error> {
 
 /// Create the activatable, top-most tool-window popup that backs Start. Unlike
 /// the bar it takes activation, so it receives keyboard input and a click
-/// outside it deactivates it; it never registers an appbar. Layered, so its
-/// exit can let clicks through (`set_click_through`); with no redirection
-/// surface it still shows its composition content without any layered
-/// attributes, as the shadow window does.
+/// outside it deactivates it; it never registers an appbar. Layered only
+/// while its exit lets clicks through (`set_click_through`).
 pub fn create_popup_window(placement: ScreenRectangle) -> Result<Window, Error> {
     create_hexway_window(
         WindowRole::Popup,
         WS_POPUP,
-        WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOREDIRECTIONBITMAP | WS_EX_LAYERED,
+        WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOREDIRECTIONBITMAP,
         w!("Hexway Start"),
         placement,
     )
@@ -195,13 +193,13 @@ pub fn create_card_window(placement: ScreenRectangle) -> Result<Window, Error> {
 
 /// Create the run chip's window: a top-most tool window that takes clicks and
 /// never activation, so pressing Stop never takes the focus from the window a
-/// step just opened. Notice chips and balloons share it. Layered, as Start's
-/// popup is, for an exit that lets clicks through.
+/// step just opened. Notice chips and balloons share it. Layered only while
+/// its exit lets clicks through, as Start's popup is.
 pub fn create_chip_window(placement: ScreenRectangle) -> Result<Window, Error> {
     create_hexway_window(
         WindowRole::Chip,
         WS_POPUP,
-        WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST | WS_EX_NOREDIRECTIONBITMAP | WS_EX_LAYERED,
+        WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST | WS_EX_NOREDIRECTIONBITMAP,
         w!("Hexway Run"),
         placement,
     )
@@ -210,12 +208,12 @@ pub fn create_chip_window(placement: ScreenRectangle) -> Result<Window, Error> {
 /// Create a window list surface: a top-most tool window that takes the
 /// foreground when the click that opens it gives Hexway the right, so its
 /// keys arrive here and a click elsewhere closes it. Never in Alt+Tab.
-/// Layered, as Start's popup is, for an exit that lets clicks through.
+/// Layered only while its exit lets clicks through, as Start's popup is.
 pub fn create_flyout_window(placement: ScreenRectangle) -> Result<Window, Error> {
     create_hexway_window(
         WindowRole::Flyout,
         WS_POPUP,
-        WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOREDIRECTIONBITMAP | WS_EX_LAYERED,
+        WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOREDIRECTIONBITMAP,
         w!("Hexway Windows"),
         placement,
     )
@@ -223,12 +221,12 @@ pub fn create_flyout_window(placement: ScreenRectangle) -> Result<Window, Error>
 
 /// Create the status panels' window: a surface of its own beside the window
 /// list's, taking the foreground as that one does when a click opens it.
-/// Layered, as Start's popup is, for an exit that lets clicks through.
+/// Layered only while its exit lets clicks through, as Start's popup is.
 pub fn create_status_window(placement: ScreenRectangle) -> Result<Window, Error> {
     create_hexway_window(
         WindowRole::Flyout,
         WS_POPUP,
-        WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOREDIRECTIONBITMAP | WS_EX_LAYERED,
+        WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOREDIRECTIONBITMAP,
         w!("Hexway Status"),
         placement,
     )

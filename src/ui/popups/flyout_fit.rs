@@ -8,10 +8,11 @@
 // -- Crate Imports --
 use super::flyout::WindowFlyout;
 use super::rows::{FlyoutRow, PADDING};
+use crate::config::BarStyle;
 use crate::locale::TextKey;
 use crate::render::{LogicalRect, TextStyle};
 use crate::ui::controls::wrap;
-use crate::ui::copy::{Phrase, fit_value};
+use crate::ui::copy::{Phrase, console_upper, fit_value};
 
 /// The placeholder of a question that names what it acts on, and trims first.
 const NAME: &str = "name";
@@ -22,6 +23,9 @@ pub(super) const MENU_WIDEST: f32 = 336.0;
 const MENU_STEP: f32 = 4.0;
 /// A menu row's label inset, and the room after it.
 pub(super) const LABEL_INSET: f32 = 12.0;
+/// A label's inset after the icon column of a menu carrying a jump list:
+/// a 16 DIP icon 8 in, then the label.
+const ICON_COLUMN_INSET: f32 = 36.0;
 pub(super) const LABEL_END: f32 = 8.0;
 /// What a row that opens a list of its own adds for its chevron.
 pub(super) const OPENS_ROOM: f32 = 24.0;
@@ -120,9 +124,15 @@ impl WindowFlyout {
         self.fitted.notes.get(index).map_or(&[], Vec::as_slice)
     }
 
+    /// Where a row's label starts, from the row's left.
+    pub(super) fn label_inset(&self) -> f32 {
+        if self.jump_rows { ICON_COLUMN_INSET } else { LABEL_INSET }
+    }
+
     /// Fit the rows' words with `measure`, before the surface is sized.
     pub fn fit_text(&mut self, measure: &dyn Fn(&str, TextStyle) -> f32) {
         let catalog = self.catalog;
+        let inset = self.label_inset();
         let button = |key: TextKey| {
             let text = catalog.text(key).to_owned();
             let width = (measure(&text, TextStyle::Caption) + BUTTON_PADDING * 2.0).ceil();
@@ -145,16 +155,21 @@ impl WindowFlyout {
                             Some(measure(label, TextStyle::Body) + opens)
                         }
                         FlyoutRow::Note { text } => Some(measure(text, TextStyle::Caption)),
+                        FlyoutRow::JumpHeader { name, .. } => Some(measure(name, TextStyle::Body)),
+                        FlyoutRow::Category { text } => Some(match self.style {
+                            BarStyle::Console => measure(&console_upper(text), TextStyle::Label),
+                            _ => measure(text, TextStyle::CaptionStrong),
+                        }),
                         _ => None,
                     })
                     .fold(0.0, f32::max);
-                let wanted = PADDING * 2.0 + LABEL_INSET + widest + LABEL_END;
+                let wanted = PADDING * 2.0 + inset + widest + LABEL_END;
                 ((wanted / MENU_STEP).ceil() * MENU_STEP).clamp(MENU_NARROWEST, MENU_WIDEST)
             }
             _ => self.kind.width(),
         };
         let caption = |text: &str| measure(text, TextStyle::Caption);
-        let room = |width: f32| width - PADDING * 2.0 - LABEL_INSET - LABEL_END;
+        let room = |width: f32| width - PADDING * 2.0 - inset - LABEL_END;
         // A menu grows, up to its widest, until each question and note fits
         // its lines.
         let questions: Vec<Option<(&Phrase, String)>> = self

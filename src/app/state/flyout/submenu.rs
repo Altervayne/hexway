@@ -140,6 +140,7 @@ impl AppState {
         }
         if !self.flyout.submenu.visible {
             self.flyout.submenu.window.show();
+            self.flyout.submenu.handle().watch_first_hit_test();
             self.flyout.submenu.visible = true;
         }
     }
@@ -198,6 +199,10 @@ impl AppState {
             MouseEvent::Released { button: MouseButton::Left, position, modifiers } => {
                 (FlyoutPointer::Released(local(position)), Some(modifiers.shift))
             }
+            MouseEvent::Released { button: MouseButton::Right, position, .. } => {
+                self.open_jump_cascade(Some(local(position)), true);
+                return;
+            }
             _ => return,
         };
         if let FlyoutPointer::Moved(_) = pointer {
@@ -217,7 +222,7 @@ impl AppState {
     /// The pointer moved on the menu to `point`, or off it: a rest on a new
     /// row starts the menu delay again.
     pub(in crate::app::state) fn note_menu_hover(&mut self, point: Option<LogicalPoint>) {
-        let Some(flyout) = self.flyout.flyout.as_ref().filter(|_| self.quick_link_open()) else {
+        let Some(flyout) = self.flyout.flyout.as_ref().filter(|_| self.menu_has_submenus()) else {
             return;
         };
         let (row, at) = match point {
@@ -241,8 +246,8 @@ impl AppState {
         let open = self.flyout.flyout.as_ref().map(|flyout| flyout.child().is_some());
         let (_, at) = self.flyout.submenu.hover;
         let pointer = self.flyout.submenu.pointer;
-        match rest_step(self.quick_link_open(), open.unwrap_or_default(), at) {
-            HoverStep::Open => self.open_power_submenu(false),
+        match rest_step(self.menu_has_submenus(), open.unwrap_or_default(), at) {
+            HoverStep::Open => self.open_rested_submenu(),
             HoverStep::Close => {
                 if let Some(flyout) = self.flyout.flyout.as_mut() {
                     flyout.close_child();

@@ -78,12 +78,18 @@ impl AppState {
     }
 
     /// Turn `id`'s exit back for a reopen: its booking goes, and it takes
-    /// clicks again at once; Start, when it `activates`, activation too.
+    /// clicks again at once; when it `activates`, activation too.
     pub(in crate::app::state) fn cancel_exit(&mut self, id: SurfaceId, activates: bool) {
         self.exits.cancel(id);
         match id {
             SurfaceId::Start => self.step_start_exit(ExitStep::Reverse, activates),
-            other => self.exit_handle(other).into_iter().for_each(|handle| handle.set_click_through(false)),
+            // It takes clicks again, and activation when it did before.
+            other => self.exit_handle(other).into_iter().for_each(|handle| {
+                handle.set_click_through(false);
+                if activates {
+                    handle.set_activatable(true);
+                }
+            }),
         }
         self.arm_exit_timer();
     }
@@ -119,8 +125,11 @@ impl AppState {
             SurfaceId::RunChip => !self.runs.chip.shown,
             SurfaceId::Notice(_) | SurfaceId::Balloon(_) => false,
         };
-        if leaving {
-            self.hide_left(id);
+        match self.exit_handle(id) {
+            _ if leaving => self.hide_left(id),
+            // Shown again before its exit ended: it takes clicks.
+            Some(handle) => handle.set_click_through(false),
+            None => {}
         }
         self.arm_exit_timer();
     }

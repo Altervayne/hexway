@@ -129,6 +129,61 @@ pub(in crate::app) fn relaunch_of(
     (!path.is_empty() && !is_host).then(|| (TileTarget::Path(path.to_owned()), false))
 }
 
+/// Where a jump list's ID came from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::app) enum IdSource {
+    /// The window's own AppUserModelID.
+    Window,
+    /// The ID of the packaged app its process runs.
+    Process,
+    /// The Start app's `System.AppUserModel.ID`.
+    StartApp,
+    /// The Start app's AppsFolder name, when it has no ID of its own.
+    AppsFolder,
+    /// File Explorer's own, for its program.
+    Explorer,
+}
+
+/// File Explorer's program, as a normalized path ends, and the ID Windows
+/// keeps its lists under.
+const EXPLORER: &str = r"\windows\explorer.exe";
+const EXPLORER_ID: &str = "Microsoft.Windows.Explorer";
+
+/// The ID an app's jump list is kept under, and where it came from: the
+/// window's own AppUserModelID, else its Start app's, which for a program is
+/// the ID Windows gives it by its path; for a pin with no window, its app's.
+/// `None` when no app is known, and such a button has no jump list.
+pub(in crate::app) fn jump_list_id(
+    entry: Option<&WindowEntry>,
+    pin: Option<&PinRecord>,
+    lookup: &AppLookup,
+) -> Option<(String, IdSource)> {
+    if let Some(id) = entry.and_then(app_user_model_id) {
+        let from_process = entry.and_then(|entry| entry.identity.as_ref()).is_some_and(|identity| identity.app_id_from_process);
+        return Some((id.to_owned(), if from_process { IdSource::Process } else { IdSource::Window }));
+    }
+    let pinned = |pin: &PinRecord| match &pin.target {
+        TileTarget::App(name) => lookup.app_named(name),
+        TileTarget::Path(path) => lookup.app_of_program(&expand_environment_variables(path)),
+        _ => None,
+    };
+    let app = entry.and_then(|entry| lookup.app_of(entry)).or_else(|| pin.and_then(pinned));
+    let Some(app) = app else {
+        // File Explorer's windows and pins name no Start app, yet Windows
+        // keeps its lists under its own ID.
+        let pinned_path = pin.and_then(|pin| match &pin.target {
+            TileTarget::Path(path) => Some(expand_environment_variables(path)),
+            _ => None,
+        });
+        let program = entry.map(|entry| program_path(entry).to_owned()).or(pinned_path)?;
+        return normalized_path(&program).ends_with(EXPLORER).then(|| (EXPLORER_ID.to_owned(), IdSource::Explorer));
+    };
+    Some(match &app.app_user_model_id {
+        Some(id) => (id.clone(), IdSource::StartApp),
+        None => (app.parsing_name.clone(), IdSource::AppsFolder),
+    })
+}
+
 /// Whether two pin targets are one: programs by their paths, `%VAR%`
 /// expanded and normalized as `pin_holds` reads them, anything else by its
 /// text.
@@ -285,6 +340,35 @@ mod tests {
         assert_eq!(pinned.target, TileTarget::App(PHOTOS.to_owned()), "a new pin is the app");
         let old = store_from_text(&format!("[pin.p]\norder = 1\ntarget = path:{EXE}\n"));
         assert!(super::pin_holds(&old.pins()[0], &window, &lookup), "an old path pin still holds it");
+    }
+
+    #[test]
+    fn a_jump_list_is_the_window_s_own_app_id_s_else_its_start_app_s() {
+        use super::{IdSource, jump_list_id};
+        use crate::config::store_from_text;
+        let id = |text: &str, source| Some((text.to_owned(), source));
+        const CODE: &str = r"{6D809377-6AF0-444B-8957-A3773F02200E}\Microsoft VS Code\Code.exe";
+        const NOTEPAD: &str = r"{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\notepad.exe";
+        let code = InstalledApp { app_user_model_id: Some("Microsoft.VisualStudioCode".to_owned()), ..app("Code", CODE, Some(r"C:\Code\Code.exe")) };
+        let notepad = app("Notepad", NOTEPAD, Some(r"C:\Windows\notepad.exe"));
+        let lookup = AppLookup::new(&[code, notepad]);
+        let mut explicit = entry_of(3, r"C:\Code\Code.exe");
+        explicit.identity = Some(WindowIdentity { app_user_model_id: Some("Own.Id".to_owned()), ..WindowIdentity::default() });
+        assert_eq!(jump_list_id(Some(&explicit), None, &lookup), id("Own.Id", IdSource::Window), "the window's own");
+        explicit.identity.as_mut().expect("set").app_id_from_process = true;
+        assert_eq!(jump_list_id(Some(&explicit), None, &lookup), id("Own.Id", IdSource::Process), "its package's");
+        let editor = entry_of(4, r"C:\Code\Code.exe");
+        let code_id = id("Microsoft.VisualStudioCode", IdSource::StartApp);
+        assert_eq!(jump_list_id(Some(&editor), None, &lookup), code_id);
+        let pad = entry_of(5, r"C:\Windows\notepad.exe");
+        assert_eq!(jump_list_id(Some(&pad), None, &lookup), id(NOTEPAD, IdSource::AppsFolder), "the AppsFolder name");
+        let pins = store_from_text(&format!("[pin.p]\norder = 1\ntarget = app:{CODE}\n"));
+        assert_eq!(jump_list_id(None, Some(&pins.pins()[0]), &lookup), code_id, "a pin with no window");
+        assert_eq!(jump_list_id(Some(&entry_of(6, r"C:\Tools\tool.exe")), None, &lookup), None, "no app known");
+        let explorer = id("Microsoft.Windows.Explorer", IdSource::Explorer);
+        assert_eq!(jump_list_id(Some(&entry_of(7, r"C:\WINDOWS\explorer.exe")), None, &lookup), explorer, "its window");
+        let pinned = store_from_text("[pin.e]\norder = 1\ntarget = path:C:\\Windows\\explorer.exe\n");
+        assert_eq!(jump_list_id(None, Some(&pinned.pins()[0]), &lookup), explorer, "its pin");
     }
 
     #[test]

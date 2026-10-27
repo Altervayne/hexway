@@ -1,7 +1,7 @@
 //! The words of the bar's own menu and of Hexway's own window button.
 
 // -- Crate Imports --
-use crate::locale::{PluralKey, TextKey};
+use crate::locale::{PluralKey, TemplateKey, TextKey};
 
 /// The settings window, wherever it is named: its title, its button, the
 /// menu row that opens it.
@@ -29,3 +29,16 @@ pub const ADMINISTRATOR_SOME: PluralKey<0> = PluralKey::new("window_menu.adminis
 pub const PIN_NO_PROGRAM: TextKey = TextKey::new("window_menu.pin_no_program");
 pub const PIN_WITH_OPTIONS: TextKey = TextKey::new("window_menu.pin_with_options");
 pub const PIN_ALREADY: TextKey = TextKey::new("window_menu.pin_already");
+
+/// A window button menu's jump list: its headings over Windows' recent and
+/// frequent items and the app's tasks, a section's "more" row, a recent
+/// item's own menu row, and the run chip's lines when an item cannot open
+/// and once one is taken off its list.
+pub const JUMP_RECENT: TextKey = TextKey::new("jump_list.recent");
+pub const JUMP_FREQUENT: TextKey = TextKey::new("jump_list.frequent");
+pub const JUMP_TASKS: TextKey = TextKey::new("jump_list.tasks");
+pub const JUMP_MORE: PluralKey<0> = PluralKey::new("jump_list.more", []);
+pub const JUMP_OPEN: TextKey = TextKey::new("jump_list.open");
+pub const JUMP_REMOVE: TextKey = TextKey::new("jump_list.remove");
+pub const JUMP_ITEM_GONE: TextKey = TextKey::new("jump_list.item_gone");
+pub const JUMP_REMOVED: TemplateKey<1> = TemplateKey::new("jump_list.removed", ["app"]);

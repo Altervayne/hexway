@@ -78,6 +78,8 @@ impl WindowFlyout {
                 _ => None,
             }),
             FlyoutRow::Heading { .. }
+            | FlyoutRow::JumpHeader { .. }
+            | FlyoutRow::Category { .. }
             | FlyoutRow::Note { .. }
             | FlyoutRow::Member { .. }
             | FlyoutRow::Miniature(_) => None,

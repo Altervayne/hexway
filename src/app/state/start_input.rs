@@ -104,6 +104,7 @@ impl AppState {
         self.drain_picked_path();
         self.drain_setup_io();
         self.drain_window_facts();
+        self.drain_jump_lists();
         self.drain_arranger();
         self.drain_agenda();
         self.deliver_pasted_text();

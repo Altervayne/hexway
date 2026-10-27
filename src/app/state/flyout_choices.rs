@@ -227,6 +227,9 @@ impl AppState {
                 };
                 self.start_watch(slot, bits, until);
             }
+            MenuAction::JumpItem(place) => self.run_jump_choice(place),
+            MenuAction::JumpMore(index) => self.open_jump_more(index, self.flyout.submenu.by_keyboard),
+            MenuAction::JumpRemove(place) => self.remove_jump_item(place),
             MenuAction::StopWatching(bits) => {
                 self.close_flyout(true);
                 self.stop_watch(bits);

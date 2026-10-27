@@ -71,7 +71,10 @@ impl WindowFlyout {
         if !closes {
             return child.own_key(key);
         }
-        self.close_child();
+        // A submenu showing a deeper level steps back to its own rows first.
+        if !child.go_back() {
+            self.close_child();
+        }
         FlyoutOutcome {
             redraw: true,
             ..FlyoutOutcome::default()
@@ -113,11 +116,21 @@ impl WindowFlyout {
             child = child.without_mark();
         }
         child.access_cues = self.access_cues;
+        child.jump_rows = self.jump_rows;
         child.room = self.room;
         child.shift = self.shift;
         self.selected = Some(opener);
         self.opener = Some(opener);
         self.child = Some(Box::new(child));
+    }
+
+    /// Open `rows` as a submenu that is all the app's well, as a jump list's
+    /// rest behind its "more" row is.
+    pub fn open_well_child(&mut self, rows: Vec<FlyoutRow>, opener: usize, by_keyboard: bool) {
+        self.open_child(rows, opener, by_keyboard);
+        if let Some(child) = self.child.as_deref_mut() {
+            child.well = true;
+        }
     }
 
     /// Close the submenu. Returns whether one was open.
@@ -166,7 +179,8 @@ impl WindowFlyout {
     /// What the pointer at `position` on the surface rests on.
     pub fn hover_at(&self, position: LogicalPoint) -> HoverAt {
         match self.hovered_row(position) {
-            Some(index) if self.opens_submenu_at(index) => HoverAt::Opener,
+            // An item's own cascade counts its item as its opener.
+            Some(index) if self.opens_submenu_at(index) || self.opener() == Some(index) => HoverAt::Opener,
             Some(_) => HoverAt::OtherRow,
             None => HoverAt::Outside,
         }

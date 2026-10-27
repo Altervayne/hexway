@@ -193,6 +193,27 @@ pin_with_options = This app needs launch options a pin cannot keep
 # On the run chip: a pin of the app was made between opening the menu and the click.
 pin_already = Already pinned to the bar
 
+[jump_list]
+# A window button menu's heading over the items Windows lists as the app's most
+# recently opened, in Windows' own word.
+recent = Recent
+# A heading over the items Windows lists as the app's most often opened.
+frequent = Frequent
+# A heading over the app's own tasks, such as a browser's "New InPrivate window".
+tasks = Tasks
+# On the run chip when an item of an app's menu cannot open, in Windows' own words.
+item_gone = Can't open this item. It might have been moved, renamed, or deleted.
+# The row at the end of a section that opens its other items beside the menu.
+# {count}: how many more.
+more[one] = {count} more
+more[other] = {count} more
+# A recent item's own menu, opened by its right-click or the menu key: opens the item.
+open = Open
+# A recent item's own menu: takes it off Windows' list.
+remove = Remove from this list
+# On the run chip once an item is taken off the list. {app}: the app's name.
+removed = Removed from {app}'s list.
+
 [window_list]
 # After a hung window's title on its button.
 not_responding = Not responding

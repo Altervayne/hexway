@@ -35,6 +35,7 @@ pub use bar::{
 };
 #[cfg(test)]
 pub(crate) use popups::LINK_ROWS;
+pub use popups::JUMP_HEIGHTS;
 pub use popups::{HoverAt, HoverStep, QuickLinkFacts, QuickLinkItem, QuickLinkScope, hover_step, quick_link_rows};
 pub use popups::{
     CardLayout, FlyoutChoice, FlyoutKey, FlyoutKind, FlyoutOutcome, FlyoutPointer, FlyoutRow,

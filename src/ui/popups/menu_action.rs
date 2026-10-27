@@ -114,6 +114,12 @@ pub enum MenuAction {
     EditRunRoutine,
     /// The Quick Link menu's: one of its items.
     QuickLink(QuickLinkItem),
+    /// A window button menu's jump list item, by its place among the items
+    /// the menu shows; the "more" row of its section at this place, which
+    /// opens the rest beside it; and an item's own "Remove from this list".
+    JumpItem(u16),
+    JumpMore(u8),
+    JumpRemove(u16),
 }
 
 impl MenuAction {
@@ -137,6 +143,6 @@ impl MenuAction {
 
     /// Whether the row opens a submenu beside the menu.
     pub fn opens_submenu(self) -> bool {
-        self == MenuAction::QuickLink(QuickLinkItem::ShutDownOrSignOut)
+        matches!(self, MenuAction::QuickLink(QuickLinkItem::ShutDownOrSignOut) | MenuAction::JumpMore(_))
     }
 }

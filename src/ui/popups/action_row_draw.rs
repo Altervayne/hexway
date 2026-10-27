@@ -35,7 +35,7 @@ impl WindowFlyout {
         let confirm = self.confirm.as_ref().filter(|confirm| confirm.row == index);
         let enabled = !noted;
         let label_box = LogicalRect {
-            left: head.left + 12.0,
+            left: head.left + self.label_inset(),
             right: head.right - if opens { 8.0 + CHEVRON } else { 8.0 },
             ..head
         };
@@ -91,7 +91,7 @@ impl WindowFlyout {
             for (line_index, line) in self.note_lines(index).iter().enumerate() {
                 let top = head.bottom - 4.0 + line_index as f32 * 16.0;
                 let note_box = LogicalRect {
-                    left: head.left + 12.0,
+                    left: head.left + self.label_inset(),
                     top,
                     right: head.right - 8.0,
                     bottom: top + 18.0,

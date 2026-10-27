@@ -27,6 +27,7 @@ impl WindowFlyout {
             let (icons, side) = match row {
                 FlyoutRow::Window { own_icon, icon, .. } => ([own_icon, icon], 16.0),
                 FlyoutRow::App { icon, .. } => ([&None, icon], 24.0),
+                FlyoutRow::JumpHeader { icon, .. } => ([&None, icon], 16.0),
                 FlyoutRow::Member { icon, .. } | FlyoutRow::Check { icon, .. } => {
                     ([&None, icon], 16.0)
                 }

@@ -48,6 +48,9 @@ pub struct WindowIdentity {
     /// The AppUserModelID the window carries, else the one of the packaged
     /// app its process (or a frame's hosted process) runs.
     pub app_user_model_id: Option<String>,
+    /// That ID is the one of the packaged app its process runs: the window
+    /// carries none of its own.
+    pub app_id_from_process: bool,
     /// For a Store app's frame with no AppUserModelID of its own: the image
     /// path of the app it hosts.
     pub hosted_image_path: Option<String>,
@@ -72,11 +75,13 @@ pub fn window_identity(window: ForeignWindow, class_name: &str) -> WindowIdentit
         .filter(|path| !path.is_empty());
     // A frame's own process identifies nothing: ask the app it hosts.
     let asked = if frame { hosted } else { Some(window.process_id()) };
+    let app_id_from_process = set_by_window.is_none();
     let app_user_model_id = set_by_window.or_else(|| asked.and_then(process_app_user_model_id));
     let explorer_folder = (class_name == EXPLORER_CLASS)
         .then(|| explorer_folder(window))
         .flatten();
     WindowIdentity {
+        app_id_from_process: app_id_from_process && app_user_model_id.is_some(),
         app_user_model_id,
         hosted_image_path,
         explorer_folder,
@@ -100,7 +105,7 @@ fn read_app_properties(window: ForeignWindow) -> (Option<String>, Option<String>
 }
 
 /// A text property of `store`, when it holds a non-empty one.
-fn read_text(store: &IPropertyStore, key: &PROPERTYKEY) -> Option<String> {
+pub(in crate::platform) fn read_text(store: &IPropertyStore, key: &PROPERTYKEY) -> Option<String> {
     // SAFETY: the value is read while the variant holds it and the variant is
     // cleared after.
     unsafe {

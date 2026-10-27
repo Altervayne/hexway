@@ -32,7 +32,7 @@ impl AppState {
     }
 
     /// What a slot's button shows, as last made for `bar`.
-    fn shown_slot(&self, bar: WindowHandle, key: u64) -> Option<WindowSlot> {
+    pub(super) fn shown_slot(&self, bar: WindowHandle, key: u64) -> Option<WindowSlot> {
         let slot = self.slot_on(bar, key)?;
         let pins = self.settings.session.store().pins().to_vec();
         Some(self.slot_view(&slot, &pins, false, false))
@@ -186,8 +186,9 @@ impl AppState {
                 ));
             }
         }
+        let (rows, jump_rows) = self.with_jump_list(bar, key, rows);
         let style = self.settings.effective.look.start_style;
-        let flyout = WindowFlyout::new(FlyoutKind::Menu, rows, style, None, self.catalog());
+        let flyout = WindowFlyout::new(FlyoutKind::Menu, rows, style, None, self.catalog()).with_jump_rows(jump_rows);
         let return_to = self.return_window(active);
         self.flyout.captured = MenuCapture::new(windows);
         self.open_flyout(bar, WindowButtonHit::Slot(key), flyout, return_to);

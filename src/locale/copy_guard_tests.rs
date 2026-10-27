@@ -12,9 +12,10 @@ use super::source_scan_tests::source_files;
 
 /// Literals that look like text but are not shown to anyone: the reason
 /// each stays where it is.
-const NOT_COPY: [(&str, &str); 20] = [
+const NOT_COPY: [(&str, &str); 21] = [
     ("Hexway", "the name of Hexway's own folders, the same in every language"),
     ("Microsoft.Windows.ControlPanel", "an app's id in the installed apps list"),
+    ("Microsoft.Windows.Explorer", "File Explorer's app id, which its jump list is kept under"),
     ("ApplicationFrameWindow", "a window class name"),
     ("Windows.UI.Core.CoreWindow", "a window class name"),
     ("Quiet mode", "a hotkey's owner, in the error stream"),
@@ -70,8 +71,8 @@ const SHOWN_AT: [&str; 13] = [
 /// Lines whose literals are names of things, never words: key declarations,
 /// launch names for the error stream, render-failure notes, and the shell
 /// trace's lines, which only reach the error stream.
-const NOT_TEXT_LINES: [&str; 5] =
-    ["Key::new(", "request_launch(", "note_render_failure", "trace_menu_hold(", "trace_click("];
+const NOT_TEXT_LINES: [&str; 6] =
+    ["Key::new(", "request_launch(", "note_render_failure", "trace_menu_hold(", "trace_click(", "trace_jump_list("];
 
 /// `literal` with its `{placeholder}` names taken out.
 fn without_placeholders(literal: &str) -> String {

@@ -73,6 +73,12 @@ impl AppState {
 
     /// The pointer over `bar` rests on `hovered`, or on no window button.
     pub(super) fn on_bar_hover(&mut self, bar: WindowHandle, hovered: Option<WindowButtonHit>) {
+        // A button newly hovered has its app's jump list read ahead of its menu.
+        let slot = match hovered {
+            Some(WindowButtonHit::Slot(key)) => Some(key),
+            _ => None,
+        };
+        self.prefetch_jump_list(bar, slot);
         if self.merge_tip_shown() {
             return;
         }

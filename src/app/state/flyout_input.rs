@@ -8,9 +8,9 @@ use super::AppState;
 use super::start_input::PasteTarget;
 use super::timers::FLYOUT_DEADLINE_TIMER;
 use crate::app::input_words::{key_modifiers, start_key};
-use crate::platform::{Key, KeyEvent, MouseButton, MouseEvent, WindowHandle, shift_held};
+use crate::platform::{Key, KeyEvent, MouseButton, MouseEvent, WindowHandle, shift_held, trace_click};
 use crate::render::{DpiScale, LogicalPoint};
-use crate::ui::{FlyoutChoice, FlyoutKey, FlyoutOutcome, FlyoutPointer, WindowFlyout};
+use crate::ui::{FlyoutChoice, FlyoutKey, FlyoutOutcome, FlyoutPointer, StartKey, WindowFlyout};
 
 impl AppState {
     /// A pointer event reached the surface's `window`, or its submenu's.
@@ -20,6 +20,7 @@ impl AppState {
             return;
         }
         if !self.flyout.visible {
+            self.trace_flyout_state(true);
             return;
         }
         let scale = DpiScale::from_dots_per_inch(self.flyout.handle.dpi());
@@ -51,6 +52,10 @@ impl AppState {
                 position,
                 ..
             } => FlyoutPointer::Released(local(position)),
+            MouseEvent::Released { button: MouseButton::Right, position, .. } => {
+                self.open_jump_cascade(Some(local(position)), false);
+                return;
+            }
             MouseEvent::Wheel { delta, .. } => {
                 let total = self.flyout.wheel_rest + delta;
                 self.flyout.wheel_rest = total % 120;
@@ -76,6 +81,23 @@ impl AppState {
         let outcome = flyout.on_pointer(pointer);
         self.follow_toolbar_card(matches!(pointer, FlyoutPointer::Pressed(_)));
         self.act_on_flyout_outcome(outcome);
+    }
+
+    /// Trace the surface as it opened, or as it `dropped` a pointer event:
+    /// shown or not, a submenu open or not, its input styles, whether it was
+    /// layered since it came up, and its window's DPI and client size beside
+    /// its surface's.
+    pub(super) fn trace_flyout_state(&self, dropped: bool) {
+        let handle = self.flyout.handle;
+        let (no_activate, through, layered) = handle.input_styles();
+        let (visible, child) = (self.flyout.visible, self.flyout.flyout.as_ref().is_some_and(|flyout| flyout.child().is_some()));
+        let (rect, submenu) = (handle.screen_bounds(), self.flyout.submenu.handle());
+        let (sub_no_activate, sub_through, sub_layered) = submenu.input_styles();
+        let (sub_visible, sub_rect) = (self.flyout.submenu.visible, submenu.screen_bounds());
+        let (dpi, client, since_shown) = (handle.dpi(), handle.client_size(), handle.layered_since_shown());
+        let (surface_dpi, surface) = self.flyout.surface.scale_and_size();
+        let sizes = (client.width, client.height, surface.width, surface.height);
+        trace_click(|| format!("flyout {}: visible {visible}, submenu {child}, noactivate {no_activate}, transparent {through}, layered {layered}, layered since last show {since_shown}, at {rect:?}, window dpi {dpi}, client {}x{}, surface dpi {surface_dpi} at {}x{}; submenu window visible {sub_visible}, noactivate {sub_no_activate}, transparent {sub_through}, layered {sub_layered}, at {sub_rect:?}", if dropped { "dropped input" } else { "opened" }, sizes.0, sizes.1, sizes.2, sizes.3));
     }
 
     /// A key reached the surface.
@@ -104,6 +126,9 @@ impl AppState {
             _ => return,
         };
         self.flyout.submenu.by_keyboard = true;
+        if matches!(key, FlyoutKey::Field { key: StartKey::ContextMenu, .. }) && self.open_jump_cascade(None, false) {
+            return;
+        }
         let Some(flyout) = &mut self.flyout.flyout else {
             return;
         };

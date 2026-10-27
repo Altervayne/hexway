@@ -16,10 +16,11 @@ use windows::Win32::UI::WindowsAndMessaging::{
     DestroyWindow, GWL_EXSTYLE, GetForegroundWindow, GetWindowLongPtrW, GetWindowRect,
     HWND_TOPMOST, KillTimer, SW_HIDE, SW_SHOW, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOSIZE,
     SWP_NOZORDER, SetForegroundWindow, SetTimer, SetWindowLongPtrW, SetWindowPos, ShowWindow,
-    WS_EX_NOACTIVATE, WS_EX_TRANSPARENT,
+    WS_EX_NOACTIVATE,
 };
 
 // -- Crate Imports --
+use super::input_styles::note_shown;
 use super::monitor::ScreenRectangle;
 use super::{Error, most_recent_error_code};
 
@@ -194,14 +195,8 @@ impl WindowHandle {
         self.set_extended_style(WS_EX_NOACTIVATE.0, !activatable);
     }
 
-    /// Let clicks pass through this layered window to whatever lies below,
-    /// or take them again: a window on its way out is dead to the pointer.
-    pub fn set_click_through(self, through: bool) {
-        self.set_extended_style(WS_EX_TRANSPARENT.0, through);
-    }
-
     /// Turn the extended style `flag` on or off.
-    fn set_extended_style(self, flag: u32, on: bool) {
+    pub(in crate::platform) fn set_extended_style(self, flag: u32, on: bool) {
         let flag = flag as isize;
         // SAFETY: reads and writes this thread's own window's extended style.
         unsafe {
@@ -259,8 +254,9 @@ impl Window {
     /// Make the window visible without activating it (a bar never steals focus).
     pub fn show(&self) {
         // SAFETY: `self.window` is a valid handle owned by this thread.
-        unsafe {
-            let _ = ShowWindow(self.window, SW_SHOWNOACTIVATE);
+        let was_visible = unsafe { ShowWindow(self.window, SW_SHOWNOACTIVATE) }.as_bool();
+        if !was_visible {
+            note_shown(self.window);
         }
     }
 
@@ -270,9 +266,13 @@ impl Window {
     /// outside it deactivates it and drives its own dismissal.
     pub fn show_activated(&self) {
         // SAFETY: `self.window` is a valid handle owned by this thread.
-        unsafe {
-            let _ = ShowWindow(self.window, SW_SHOW);
+        let was_visible = unsafe {
+            let was_visible = ShowWindow(self.window, SW_SHOW).as_bool();
             let _ = SetForegroundWindow(self.window);
+            was_visible
+        };
+        if !was_visible {
+            note_shown(self.window);
         }
     }
 

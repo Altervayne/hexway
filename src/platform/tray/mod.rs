@@ -34,7 +34,7 @@ pub(crate) use callbacks::{deliver_tray_gesture, press_thumb_button};
 /// they hold up, and the answer could not be trusted.
 pub(crate) const TRAY_THREAD_NAMES: [&str; 2] = ["tray", "tray-forward"];
 pub(in crate::platform) use shell_trace::trace_bar_message;
-pub(crate) use shell_trace::{trace_click, trace_menu_hold};
+pub(crate) use shell_trace::{trace_click, trace_jump_list, trace_menu_hold};
 pub(in crate::platform) use shell_trace::{trace_foreground_change, watch_foreground_in_trace};
 pub(in crate::platform) use shell_trays::{ExplorerTray, broadcast_taskbar_created};
 pub(crate) use tray_facts::{TrayIconCopy, resolved_program};

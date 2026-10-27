@@ -13,9 +13,14 @@
 // Submodules.
 mod cascade_place;
 mod flyout_place;
+mod jump_menu;
+mod jump_submenus;
+mod jump_worker;
 mod leading_place;
 mod quick_link;
 mod submenu;
+
+pub(in crate::app) use jump_worker::JumpLists;
 
 // -- Crate Imports --
 use submenu::SubmenuWindow;
@@ -155,8 +160,12 @@ impl AppState {
         if !self.flyout.visible {
             return;
         }
+        // Held, it takes activation and clicks, whatever an exit left.
         self.flyout.handle.set_activatable(true);
+        self.flyout.handle.set_click_through(false);
         self.flyout.window.show_activated();
+        self.flyout.handle.watch_first_hit_test();
+        self.trace_flyout_state(false);
         self.flyout.handle.take_keyboard_focus();
         // A top-most surface that does not have the focus would swallow
         // clicks and never see Esc: it stays closed instead.

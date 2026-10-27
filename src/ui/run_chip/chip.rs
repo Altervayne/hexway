@@ -9,7 +9,7 @@ use crate::config::BarStyle;
 use crate::locale::{Catalog, TextKey};
 use crate::render::{LogicalPoint, LogicalRect, MeasureContext, TextStyle};
 use crate::ui::PointerEvent;
-use crate::ui::copy::seconds_text;
+use crate::ui::copy::{JUMP_REMOVE, seconds_text};
 
 /// The chip's height, its width while a step runs, and the margin around it
 /// its elevation is drawn in.
@@ -42,6 +42,7 @@ pub(super) fn offer_label(offer: LineOffer) -> TextKey {
         LineOffer::HideTaskbarAgain => HIDE_AGAIN,
         LineOffer::RetryTaskbar => TRY_AGAIN,
         LineOffer::SwitchTo => SWITCH_TO,
+        LineOffer::RemoveFromList => JUMP_REMOVE,
     }
 }
 

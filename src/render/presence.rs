@@ -85,6 +85,13 @@ pub(super) fn presence_plan(
     }
 }
 
+/// `offset` (DIPs) in whole device pixels at `dpi`: the compositor samples a
+/// surface at a fractional offset between pixels, which blurs its text.
+pub(super) fn device_offset(offset: LogicalPoint, dpi: u32) -> (f32, f32) {
+    let scale = DpiScale::from_dots_per_inch(dpi);
+    (scale.logical_to_physical(offset.x) as f32, scale.logical_to_physical(offset.y) as f32)
+}
+
 /// The root visual's opacity and offset objects, and where each is going.
 pub(super) struct PresenceObjects {
     effect: IDCompositionEffectGroup,
@@ -139,9 +146,8 @@ impl PresenceObjects {
         let now = Instant::now();
         let current = LogicalPoint { x: self.offset.0.value_at(now), y: self.offset.1.value_at(now) };
         let plan = presence_plan(self.opacity.value_at(now), current, presence, motion_scale);
-        let scale = DpiScale::from_dots_per_inch(dpi);
-        let physical = |logical: f32| scale.logical_to_physical(logical) as f32;
         let ((start, target), (from, to), timing) = (plan.opacity, plan.offset, plan.timing);
+        let (from, to) = (device_offset(from, dpi), device_offset(to, dpi));
         let effect = &self.effect;
         let translate = &self.translate;
         // SAFETY: setters on live objects of this thread's composition device.
@@ -156,16 +162,16 @@ impl PresenceObjects {
             )?;
             animate_property(
                 device,
-                physical(from.x),
-                physical(to.x),
+                from.0,
+                to.0,
                 timing,
                 |value| translate.SetOffsetX2(value),
                 |animation| translate.SetOffsetX(animation),
             )?;
             animate_property(
                 device,
-                physical(from.y),
-                physical(to.y),
+                from.1,
+                to.1,
                 timing,
                 |value| translate.SetOffsetY2(value),
                 |animation| translate.SetOffsetY(animation),
@@ -173,7 +179,8 @@ impl PresenceObjects {
         }
         let tween = |from: f32, to: f32| Tween { from, to, start: now, timing };
         self.opacity = tween(start, target);
-        self.offset = (tween(from.x, to.x), tween(from.y, to.y));
+        let (logical_from, logical_to) = plan.offset;
+        self.offset = (tween(logical_from.x, logical_to.x), tween(logical_from.y, logical_to.y));
         self.visible = target > 0.0;
         Ok(())
     }
@@ -197,8 +204,26 @@ impl WindowSurface {
 
 #[cfg(test)]
 mod tests {
-    use super::{Presence, presence_plan};
+    use super::{Presence, device_offset, presence_plan};
     use crate::render::{Easing, LogicalPoint, MotionScale, Timing};
+
+    #[test]
+    fn every_offset_is_whole_device_pixels_and_every_arrival_rests_at_zero_and_full_opacity() {
+        // Mid-motion offsets a reverse may start from, at 100, 125, 150 and 175%.
+        let starts = [0.0, 4.0, 8.0, 3.3, 7.77, -2.6, 0.000_001];
+        for dpi in [96, 120, 144, 168] {
+            for start in starts {
+                let current = LogicalPoint { x: start, y: start / 2.0 };
+                let (x, y) = device_offset(current, dpi);
+                assert!(x.fract() == 0.0 && y.fract() == 0.0, "{dpi}: {start}");
+                for presence in [show(), Presence::Rest(1.0)] {
+                    let plan = presence_plan(0.5, current, presence, MotionScale::Full);
+                    assert_eq!(device_offset(plan.offset.1, dpi), (0.0, 0.0), "{dpi}: rests at zero");
+                    assert_eq!(plan.opacity.1, 1.0, "{dpi}: and fully shown");
+                }
+            }
+        }
+    }
 
     const REST: LogicalPoint = LogicalPoint { x: 0.0, y: 0.0 };
     const FROM_BAR: LogicalPoint = LogicalPoint { x: 0.0, y: 8.0 };

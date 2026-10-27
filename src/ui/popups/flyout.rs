@@ -12,10 +12,10 @@ use std::time::Instant;
 
 // -- Crate Imports --
 use super::card_toolbar::ToolbarPointer;
-use super::cards::{CardLayout, CardRows, PreviewSource, cards_panel, close_of};
+use super::cards::{CardLayout, CardRows, PreviewSource, close_of};
 use super::flyout_fit::FittedText;
 use super::preview_mode::FlyoutMode;
-use super::rows::{FlyoutRow, ROW, panel_height, row_boxes, scrolling_rows};
+use super::rows::{FlyoutRow, ROW, scrolling_rows};
 use crate::config::BarStyle;
 use crate::locale::Catalog;
 use crate::render::{DpiScale, LogicalPoint, LogicalRect, LogicalSize};
@@ -94,6 +94,10 @@ pub struct WindowFlyout {
     pub(super) opener: Option<usize>,
     /// Its access keys are underlined, as Windows says at its open.
     pub(super) access_cues: bool,
+    /// It carries a jump list: shorter rows and an icon column.
+    pub(super) jump_rows: bool,
+    /// Its own rows are all the app's, so the whole panel is the app's well.
+    pub(super) well: bool,
 }
 
 impl WindowFlyout {
@@ -135,6 +139,8 @@ impl WindowFlyout {
             child: None,
             opener: None,
             access_cues: false,
+            jump_rows: false,
+            well: false,
         };
         flyout.selected = start_on
             .filter(|index| flyout.rows.get(*index).is_some_and(FlyoutRow::is_selectable))
@@ -150,6 +156,18 @@ impl WindowFlyout {
 
     pub fn rows(&self) -> &[FlyoutRow] {
         &self.rows
+    }
+
+    /// A menu that carries a jump list, when `jump_rows`: 32 DIP rows, each
+    /// label after the icon column.
+    pub fn with_jump_rows(mut self, jump_rows: bool) -> WindowFlyout {
+        self.jump_rows = jump_rows;
+        self
+    }
+
+    /// The row the mark is on.
+    pub fn marked(&self) -> Option<usize> {
+        self.selected
     }
 
     /// A picker of the windows of the slot `key`, opened from elsewhere.
@@ -205,62 +223,6 @@ impl WindowFlyout {
             width: panel.width + MARGIN * 2.0,
             height: panel.height + MARGIN * 2.0,
         }
-    }
-
-    pub(super) fn panel_size(&self) -> LogicalSize {
-        match self.cards {
-            Some(layout) => cards_panel(&self.card_widths(), layout, self.grown),
-            None => LogicalSize {
-                width: self.list_width(),
-                height: panel_height(&self.panel_boxes()),
-            },
-        }
-    }
-
-    /// A list's width: a menu as wide as its words, within its bounds.
-    fn list_width(&self) -> f32 {
-        match self.kind {
-            kind if kind.fits_words() && self.fitted.width > 0.0 => self.fitted.width,
-            _ => self.panel_width(),
-        }
-    }
-
-    /// Each shown row's index and box, in window DIPs.
-    pub(super) fn boxes(&self) -> Vec<(usize, LogicalRect)> {
-        match self.cards {
-            Some(layout) => self.card_boxes(layout),
-            None => self.list_boxes(),
-        }
-    }
-
-    /// Each shown row's box in the panel, before the window's shadow margin.
-    fn panel_boxes(&self) -> Vec<(usize, LogicalRect)> {
-        let confirming = self.confirm.as_ref().map(|confirm| confirm.row);
-        let extra = |index: usize| self.fitted.extra_height(index, confirming == Some(index));
-        row_boxes(
-            &self.rows,
-            (self.list_width(), self.row_look()),
-            self.scroll,
-            confirming,
-            &extra,
-        )
-    }
-
-    fn list_boxes(&self) -> Vec<(usize, LogicalRect)> {
-        self.panel_boxes()
-        .into_iter()
-        .map(|(index, rect)| {
-            (
-                index,
-                LogicalRect {
-                    left: rect.left + MARGIN,
-                    top: rect.top + MARGIN,
-                    right: rect.right + MARGIN,
-                    bottom: rect.bottom + MARGIN,
-                },
-            )
-        })
-        .collect()
     }
 
     pub(super) fn hit(&self, position: LogicalPoint) -> Option<(usize, bool)> {

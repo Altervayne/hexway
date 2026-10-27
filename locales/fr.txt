@@ -134,6 +134,17 @@ pin_no_program = Hexway ne trouve pas le programme de cette fenêtre
 pin_with_options = Cette application se lance avec des options qu'une épingle ne garde pas
 pin_already = Une épingle existe déjà sur la barre
 
+[jump_list]
+recent = Récent
+frequent = Fréquent
+tasks = Tâches
+item_gone = Impossible d'ouvrir cet élément. Il a pu être déplacé, renommé ou supprimé.
+more[one] = {count} autre
+more[other] = {count} autres
+open = Ouvrir
+remove = Supprimer de cette liste
+removed = Retiré de la liste de {app}.
+
 [window_list]
 not_responding = Ne répond pas
 wants_you = vous attend

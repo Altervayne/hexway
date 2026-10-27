@@ -80,6 +80,7 @@ impl AppState {
         self.read_account_at_startup();
         self.spawn_apps_worker()?;
         self.spawn_window_facts_worker()?;
+        self.spawn_jump_lists_worker()?;
         self.spawn_arranger()?;
         self.spawn_settings_workers()?;
         self.start_window_tracking();

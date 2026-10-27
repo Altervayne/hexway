@@ -38,7 +38,9 @@ mod input;
 mod input_language;
 mod installer_window;
 mod install;
+mod input_styles;
 mod installed_apps;
+mod jump_lists;
 mod languages;
 mod launch;
 mod local_time;
@@ -127,6 +129,9 @@ pub use input::{
 pub use input::key_decode::shift_held;
 pub use input_language::{InputLanguage, foreground_input_language};
 pub use installed_apps::{EnumerationEnd, InstalledApp, enumerate_installed_apps};
+pub use jump_lists::{
+    CustomStamp, JumpRun, RecentKind, custom_stamp, read_custom, read_recent, remove_recent, run_jump_item,
+};
 pub use languages::preferred_ui_languages;
 pub use local_time::{LocalTime, current_local_time};
 pub use launch::{HiddenExit, LaunchOutcome, LaunchRequest, LaunchWindow, launch, launch_hidden_watched};
@@ -193,7 +198,7 @@ pub use taskbar::{taskbar_badges_shown, taskbar_state, windows_build, windows_ta
 pub use win_key::{start as start_win_key_hook, set_config as set_win_key_config};
 pub use time_zone::WindowsZones;
 pub(crate) use tray::{BadgeSnapshot, TrayHost, TrayIconCopy, TrayOrder, TraySnapshot, deliver_tray_gesture, press_thumb_button};
-pub(crate) use tray::{TRAY_THREAD_NAMES, resolved_program, trace_click, trace_menu_hold};
+pub(crate) use tray::{TRAY_THREAD_NAMES, resolved_program, trace_click, trace_jump_list, trace_menu_hold};
 pub use window::{PhysicalSize, TimerId, Window, WindowHandle, enable_per_monitor_dpi_awareness};
 pub use window_commands::SystemCommand;
 pub use window_frame::{CaptionButton, CaptionHitMap};
