@@ -38,7 +38,7 @@ use crate::render::LogicalRect;
 
 pub(super) use bar_line::FooterLine;
 pub use layout_notice::layout_notice_words;
-pub(super) use menu_row::{MenuAction, MenuRow};
+pub(super) use menu_row::{MenuAction, MenuRow, WellRow};
 pub(super) use menus::ContextMenu;
 
 /// How long "Saved" shows after a write lands.

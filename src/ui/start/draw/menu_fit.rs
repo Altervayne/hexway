@@ -6,6 +6,7 @@
 //! both. A command is never cut to fit.
 
 // -- Crate Imports --
+use super::menu_layout::{WELL_INSET, well_len};
 use super::menu_rows::CHEVRON_ROOM;
 use crate::render::{LogicalRect, RenderContext, TextStyle};
 use crate::ui::start::Start;
@@ -125,13 +126,16 @@ impl Start {
                 .chain(rows.iter().filter_map(|row| row.note.as_deref()).map(&caption))
                 .fold(0.0, f32::max)
         };
+        // A well holds its rows 4 in on each side.
+        let well = |rows: &[MenuRow]| if well_len(rows) > 0 { WELL_INSET * 2.0 } else { 0.0 };
         let menu = self.arrange.menu.as_ref();
-        let context_widest = menu.map_or(0.0, |menu| widest(&menu.rows).max(measure(&question, TextStyle::Body)));
+        let context_widest = menu.map_or(0.0, |menu| widest(&menu.rows).max(measure(&question, TextStyle::Body)) + well(&menu.rows));
         let context_width = menu_width(
             PADDING * 2.0 + LABEL_INSET + context_widest + LABEL_END,
             CONTEXT_NARROWEST,
         );
-        let cascade_widest = menu.and_then(|menu| menu.cascade.as_ref()).map_or(0.0, |cascade| widest(&cascade.rows));
+        let cascade = menu.and_then(|menu| menu.cascade.as_ref());
+        let cascade_widest = cascade.map_or(0.0, |cascade| widest(&cascade.rows) + well(&cascade.rows));
         let cascade_width = menu_width(PADDING * 2.0 + LABEL_INSET + cascade_widest + LABEL_END, CASCADE_NARROWEST);
         let power_widest = self
             .power_rows()

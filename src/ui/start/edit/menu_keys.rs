@@ -42,11 +42,17 @@ impl Start {
                             .find(|at| menu.rows[*at].action.is_some())
                             .unwrap_or(selected.unwrap_or(0))
                     }
-                    (Some(current), None) => {
-                        (current as isize + step).clamp(0, count as isize - 1) as usize
+                    // A well's header and headings are stepped over.
+                    (selected, None) => {
+                        let from = selected.map_or(if step > 0 { -1 } else { count as isize }, |at| at as isize);
+                        (1..count as isize)
+                            .map(|turn| from + step * turn)
+                            .take_while(|at| (0..count as isize).contains(at))
+                            .map(|at| at as usize)
+                            .find(|at| menu.rows[*at].is_selectable())
+                            .or(selected)
+                            .unwrap_or(0)
                     }
-                    (None, None) if step > 0 => 0,
-                    (None, None) => count - 1,
                 };
                 if menu.selected == Some(next) {
                     return StartOutcome::unchanged();
@@ -58,6 +64,11 @@ impl Start {
             }
             StartKey::Enter => match menu.selected {
                 Some(row) => self.activate_menu_row(row, Instant::now()),
+                None => StartOutcome::unchanged(),
+            },
+            // On a recent or frequent item, its own choices.
+            StartKey::ContextMenu => match menu.selected {
+                Some(row) => self.open_item_choices(row, false, true),
                 None => StartOutcome::unchanged(),
             },
             _ => StartOutcome::unchanged(),

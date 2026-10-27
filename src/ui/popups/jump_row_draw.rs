@@ -1,26 +1,30 @@
 //! A jump list in a window button's menu, in the app's well: a recessed
 //! plate of the base surface under the app's rows, the menu's own rows left
 //! on the panel's glass. The header opens it with the app's icon, from its
-//! button, and its name as the app writes it. A heading is a caption over
+//! button, and its name as the app writes it. An item in the well shows its
+//! own icon in the icon column once decoded, an empty slot till then, never
+//! the app's in its place. A heading is a caption over
 //! its section in the lower 20 DIPs of its row, 8 DIPs in, in the secondary
 //! text colour and never the accent; Console's in its capitals.
 
 // -- Crate Imports --
 use super::flyout::WindowFlyout;
 use super::flyout_kind::JUMP_ROW;
+use super::menu_action::MenuAction;
 use super::row_boxes::well_rows;
-use super::rows::{BLOCK_GAP, CATEGORY_ROW, JUMP_HEADER_ROW, WELL_INSET};
+use super::rows::{BLOCK_GAP, CATEGORY_ROW, FlyoutRow, JUMP_HEADER_ROW, WELL_INSET};
 use crate::config::BarStyle;
 use crate::jump::SectionHeights;
 use crate::render::theme::Palette;
-use crate::render::{Error as RenderError, Fill, LogicalRect, RenderContext, TextAlignment, TextStyle};
+use crate::render::{DpiScale, Error as RenderError, Fill, LogicalRect, RenderContext, TextAlignment, TextStyle};
 use crate::ui::copy::console_upper;
-use crate::ui::start::{IconOf, icon_key};
+use crate::ui::start::{IconOf, IconRequest, icon_key};
 
 /// The heading's inset, and the height its words sit in at the row's foot.
 const INSET: f32 = 8.0;
 const TEXT_HEIGHT: f32 = 20.0;
-/// The header's icon, `INSET` in; its name follows in the label column.
+/// An icon in the column, `INSET` in; its row's words follow in the label
+/// column.
 const ICON_SIDE: f32 = 16.0;
 /// The well's corner.
 const WELL_RADIUS: f32 = 8.0;
@@ -32,12 +36,64 @@ pub const JUMP_HEIGHTS: SectionHeights =
     SectionHeights { row: JUMP_ROW, heading: CATEGORY_ROW, header: JUMP_HEADER_ROW, padding: WELL_INSET + BLOCK_GAP };
 
 impl WindowFlyout {
+    /// A menu whose jump list items show `icons`, each by the place its
+    /// rows name it by.
+    pub fn with_jump_icons(mut self, icons: Vec<Option<IconOf>>) -> WindowFlyout {
+        self.jump_icons = icons;
+        self
+    }
+
+    /// Whether all of its rows are the app's: a submenu that is all well,
+    /// while it shows its own rows.
+    fn all_well(&self) -> bool {
+        self.well && self.earlier.is_empty()
+    }
+
+    /// The own icon of the jump list item at row `index`, when the row sits
+    /// in the app's well; an item's choices on the glass show none.
+    fn jump_icon_at(&self, index: usize) -> Option<&IconOf> {
+        let Some(FlyoutRow::Action { action: MenuAction::JumpItem(place), .. }) = self.rows.get(index) else {
+            return None;
+        };
+        let in_well = self.all_well() || well_rows(&self.rows).is_some_and(|(first, last)| (first..=last).contains(&index));
+        in_well.then(|| self.jump_icons.get(usize::from(*place))?.as_ref()).flatten()
+    }
+
+    /// The jump list items' icons it and its submenu want at `scale`, 16 DIP
+    /// in the icon column.
+    pub(super) fn wanted_jump_icons(&self, scale: DpiScale, wanted: &mut Vec<IconRequest>) {
+        let pixels = scale.logical_to_physical(ICON_SIDE).max(1) as u32;
+        for of in (0..self.rows.len()).filter_map(|index| self.jump_icon_at(index)) {
+            let key = icon_key(of, pixels);
+            if !wanted.iter().any(|request| request.key == key) {
+                wanted.push(IconRequest { key, of: of.clone(), pixels });
+            }
+        }
+        if let Some(child) = &self.child {
+            child.wanted_jump_icons(scale, wanted);
+        }
+    }
+
+    /// Draw the own icon of the jump list item at row `index` in the icon
+    /// column of `head`, once decoded; until then the slot stays empty.
+    pub(super) fn draw_jump_icon(
+        &self,
+        context: &mut RenderContext<'_>,
+        index: usize,
+        head: LogicalRect,
+    ) -> Result<(), RenderError> {
+        match self.jump_icon_at(index) {
+            Some(of) => draw_column_icon(context, of, head),
+            None => Ok(()),
+        }
+    }
+
     /// The app's well in `panel`: the whole panel 4 in for a submenu that is
     /// all the app's while it shows its own rows, else round the header and
     /// the jump list's rows, 4 in from the panel's sides and 4 out from them.
     pub(super) fn well_rect(&self, panel: LogicalRect) -> Option<LogicalRect> {
         let sides = LogicalRect { left: panel.left + WELL_INSET, right: panel.right - WELL_INSET, ..panel };
-        if self.well && self.earlier.is_empty() {
+        if self.all_well() {
             return Some(LogicalRect { top: panel.top + WELL_INSET, bottom: panel.bottom - WELL_INSET, ..sides });
         }
         let (first, last) = well_rows(&self.rows)?;
@@ -68,16 +124,8 @@ impl WindowFlyout {
         (name, icon): (&str, Option<&IconOf>),
         bounds: LogicalRect,
     ) -> Result<(), RenderError> {
-        let middle = (bounds.top + bounds.bottom) / 2.0;
         if let Some(of) = icon {
-            let pixels = context.dpi_scale().logical_to_physical(ICON_SIDE).max(1) as u32;
-            let at = LogicalRect {
-                left: bounds.left + INSET,
-                top: middle - ICON_SIDE / 2.0,
-                right: bounds.left + INSET + ICON_SIDE,
-                bottom: middle + ICON_SIDE / 2.0,
-            };
-            context.draw_image(icon_key(of, pixels), at, 1.0)?;
+            draw_column_icon(context, of, bounds)?;
         }
         let words = LogicalRect { left: bounds.left + self.label_inset(), right: bounds.right - INSET, ..bounds };
         context.draw_text(name, TextStyle::Body, words, palette.text_primary, TextAlignment::Leading)
@@ -100,6 +148,20 @@ impl WindowFlyout {
     }
 }
 
+/// Draw `of` 16 DIP square, one pixel to one pixel, in the icon column of the
+/// row `head`, `INSET` in, when the device holds it; else nothing.
+fn draw_column_icon(context: &mut RenderContext<'_>, of: &IconOf, head: LogicalRect) -> Result<(), RenderError> {
+    let middle = (head.top + head.bottom) / 2.0;
+    let pixels = context.dpi_scale().logical_to_physical(ICON_SIDE).max(1) as u32;
+    let at = LogicalRect {
+        left: head.left + INSET,
+        top: middle - ICON_SIDE / 2.0,
+        right: head.left + INSET + ICON_SIDE,
+        bottom: middle + ICON_SIDE / 2.0,
+    };
+    context.draw_image(icon_key(of, pixels), at, 1.0).map(|_| ())
+}
+
 // #########
 // # Tests #
 // #########
@@ -113,8 +175,10 @@ mod tests {
     use super::super::rows::FlyoutRow;
     use super::JUMP_HEIGHTS;
     use crate::config::BarStyle;
+    use crate::jump::JumpIcon;
     use crate::locale::Catalog;
-    use crate::render::{LogicalPoint, LogicalRect};
+    use crate::render::{DpiScale, LogicalPoint, LogicalRect};
+    use crate::ui::start::IconOf;
 
     fn action(action: MenuAction, separated: bool) -> FlyoutRow {
         FlyoutRow::Action { action, label: "row".to_owned(), note: None, separated, confirm: None, access: None }
@@ -172,6 +236,25 @@ mod tests {
         assert!(own.well_rect(panel).is_none(), "no jump list, no well");
         let added = JUMP_HEIGHTS.header + JUMP_HEIGHTS.padding + 2.0 * JUMP_HEIGHTS.heading + 3.0 * JUMP_HEIGHTS.row;
         assert_eq!(jump.size().height - own.size().height, added, "the fit ladder counts what the menu grows by");
+    }
+
+    #[test]
+    fn items_in_the_well_want_their_own_icons_at_16_dip_and_an_item_s_choices_none() {
+        let icon = |index| IconOf::Jump(JumpIcon::Location { path: "app.exe".to_owned(), index });
+        let wanted = |menu: &WindowFlyout, dots| {
+            let mut wanted = Vec::new();
+            menu.wanted_jump_icons(DpiScale::from_dots_per_inch(dots), &mut wanted);
+            wanted.into_iter().map(|request| (request.of, request.pixels)).collect::<Vec<_>>()
+        };
+        let mut jump = menu(true).with_jump_icons(vec![Some(icon(0)), None, Some(icon(2))]);
+        assert_eq!(wanted(&jump, 96), [(icon(0), 16)], "an item with no icon of its own wants none, not the app's");
+        assert_eq!(wanted(&jump, 144), [(icon(0), 24)], "one pixel to one pixel");
+        let opener = jump.row_of(MenuAction::JumpMore(0)).expect("the more row");
+        jump.open_well_child(vec![action(MenuAction::JumpItem(2), false)], opener, true);
+        assert_eq!(wanted(&jump, 96), [(icon(0), 16), (icon(2), 16)], "the rest of the section's too");
+        let choices = vec![action(MenuAction::JumpItem(2), false), action(MenuAction::JumpRemove(2), false)];
+        jump.child_mut().expect("open").show_rows(choices);
+        assert_eq!(wanted(&jump, 96), [(icon(0), 16)], "an item's choices on the glass show no icon");
     }
 
     #[test]

@@ -19,6 +19,6 @@ mod sections;
 pub use app_id_hash::app_id_hash;
 pub use cache::JumpCache;
 pub use custom_destinations::{Category, MOST_BYTES, parse};
-pub use list::{CustomCategory, JumpItem, JumpList, JumpTarget};
+pub use list::{CustomCategory, JumpIcon, JumpItem, JumpList, JumpTarget};
 pub use kept_files::{FileRead, KeptFiles};
 pub use sections::{Heading, JumpSection, SectionHeights, SectionRules, fit_sections, jump_sections};

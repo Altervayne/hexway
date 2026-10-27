@@ -1,6 +1,7 @@
 //! A row of Start's menus: its label and glyph, what it does (or why it is
 //! off), a check, a separator above it, and the keys that do the same. A row
-//! can open a cascade of rows of its own beside its menu.
+//! can open a cascade of rows of its own beside its menu, and can be one of
+//! an app's jump list well.
 
 // -- Crate Imports --
 use super::super::drag::Spot;
@@ -10,6 +11,7 @@ use super::NameSubject;
 use crate::config::{LayoutEdit, SideEdit};
 use crate::render::Glyph;
 use crate::ui::controls::TextCommand;
+use crate::ui::start::IconOf;
 
 /// What a menu row does.
 #[derive(Clone, Debug, PartialEq)]
@@ -71,8 +73,8 @@ pub(in crate::ui::start) enum MenuField {
 }
 
 /// One row: its label and glyph, what it does (`None`: shown, but off), a
-/// line saying why when it is off, a check, a separator above it, and the
-/// keys that do the same, at its end.
+/// line saying why when it is off, a check, a separator above it, the keys
+/// that do the same, at its end, and what it is in an app's jump list well.
 #[derive(Clone, Debug, PartialEq)]
 pub(in crate::ui::start) struct MenuRow {
     pub(in crate::ui::start) label: String,
@@ -82,6 +84,19 @@ pub(in crate::ui::start) struct MenuRow {
     pub(in crate::ui::start) checked: bool,
     pub(in crate::ui::start) separated: bool,
     pub(in crate::ui::start) chord: Option<String>,
+    pub(in crate::ui::start) well: Option<WellRow>,
+}
+
+/// A row of an app's jump list well: the header naming the app with its
+/// icon, a heading over a section, an item with its own icon and the
+/// choices its right-click or the menu key opens (none but for a recent or
+/// frequent one), and a section's "{count} more", which opens its rest.
+#[derive(Clone, Debug, PartialEq)]
+pub(in crate::ui::start) enum WellRow {
+    Header(Option<IconOf>),
+    Caption,
+    Item { icon: Option<IconOf>, choices: Vec<MenuRow> },
+    More,
 }
 
 impl MenuRow {
@@ -103,6 +118,7 @@ impl MenuRow {
             checked: false,
             separated: false,
             chord: None,
+            well: None,
         }
     }
 
@@ -117,7 +133,19 @@ impl MenuRow {
             checked: current,
             separated: false,
             chord: None,
+            well: None,
         }
+    }
+
+    /// The same row, as `well` in an app's jump list well.
+    pub(in crate::ui::start) fn in_well(self, well: WellRow) -> MenuRow {
+        MenuRow { well: Some(well), ..self }
+    }
+
+    /// Whether the mark can rest on the row: anything but a well's header
+    /// and headings.
+    pub(in crate::ui::start) fn is_selectable(&self) -> bool {
+        !matches!(self.well, Some(WellRow::Header(_) | WellRow::Caption))
     }
 
     pub(in crate::ui::start) fn separated(self) -> MenuRow {

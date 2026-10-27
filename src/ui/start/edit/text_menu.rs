@@ -35,6 +35,7 @@ impl Start {
                 checked: false,
                 separated: matches!(row, TextMenuRow::Cut | TextMenuRow::SelectAll),
                 chord: Some(self.text(row.chord()).to_owned()),
+                well: None,
             })
             .collect();
         self.open_menu_for(rows, anchor, Some(field))

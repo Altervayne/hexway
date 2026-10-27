@@ -17,6 +17,8 @@ pub struct StartApp {
     pub link_target: Option<String>,
     /// It appeared since Start first listed the apps, and has not been opened.
     pub is_new: bool,
+    /// The ID Windows keeps its jump list under.
+    pub jump_id: String,
 }
 
 /// The installed apps, by name, and whether a first enumeration landed.
@@ -126,6 +128,7 @@ mod tests {
                 parsing_name: calculator.to_lowercase(),
                 link_target: None,
                 is_new: false,
+                jump_id: calculator.to_lowercase(),
             }],
             known: true,
         };

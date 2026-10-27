@@ -56,6 +56,7 @@ pub use start::{
     SideList, SideOffer, SideSlot, SideTarget, StartCommand,
 };
 pub use start::{AccountPickerEvent, AccountView, AvatarPicture, OffReason, PowerRows, SessionRows};
+pub use start::{JumpAsk, StartJumpList, jump_heading};
 pub use widgets::AVATAR_SIDE;
 pub use start::{AnswerSources, button_face};
 pub use status::{

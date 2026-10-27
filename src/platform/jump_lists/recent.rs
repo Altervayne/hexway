@@ -1,5 +1,6 @@
 //! An app's recent and frequent items through `IApplicationDocumentLists`,
-//! each kept as its absolute ID list and shown by its display name. Nothing
+//! each kept as its absolute ID list, shown by its display name, and drawn
+//! with the shell item's own icon. Nothing
 //! is read while Windows' "Show recently opened items" is off
 //! (`Start_TrackDocs`) or a policy turns recent documents off
 //! (`NoRecentDocsHistory`); both are only read. An item is taken off the
@@ -17,7 +18,7 @@ use windows::core::{HSTRING, IUnknown, Interface};
 
 // -- Crate Imports --
 use super::shown_text;
-use crate::jump::{JumpItem, JumpTarget};
+use crate::jump::{JumpIcon, JumpItem, JumpTarget};
 use crate::platform::registry_read::{Hive, dword};
 
 /// Explorer's own settings, and its policies.
@@ -111,7 +112,8 @@ unsafe fn item_of(object: &IUnknown) -> Option<JumpItem> {
         let text = name.to_string().ok();
         CoTaskMemFree(Some(name.0 as *const core::ffi::c_void));
         let title = shown_text(&text?)?;
-        id_list_len(&bytes).map(|_| JumpItem { title, target: JumpTarget::Item(bytes) })
+        id_list_len(&bytes)?;
+        Some(JumpItem { title, icon: Some(JumpIcon::Item(bytes.clone())), target: JumpTarget::Item(bytes) })
     }
 }
 
@@ -120,7 +122,7 @@ unsafe fn item_of(object: &IUnknown) -> Option<JumpItem> {
 ///
 /// # Safety
 /// COM must be entered on this thread.
-pub(super) unsafe fn shell_item(bytes: &[u8]) -> Option<IShellItem> {
+pub(in crate::platform) unsafe fn shell_item(bytes: &[u8]) -> Option<IShellItem> {
     id_list_len(bytes)?;
     // SAFETY: a whole list, as checked, read in place for the call's length.
     unsafe { SHCreateItemFromIDList(bytes.as_ptr() as *const ITEMIDLIST) }.ok()

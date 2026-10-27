@@ -229,6 +229,7 @@ pub(in crate::app) fn work_of(
             fit: picture_fit(*fit),
         },
         IconOf::AccountPicture { width, height, .. } => ImageryWork::AccountPicture { size: (*width, *height) },
+        IconOf::Jump(icon) => ImageryWork::Icon { source: IconSource::Jump(icon.clone()), pixels, pass: IconPass::Cached },
     })
 }
 

@@ -1,75 +1,20 @@
-//! The rows of a context menu and of its cascade: each row's height (36, a
-//! row with a note under its label 52), wrapped into columns side by side
-//! when Start is too short for them, so every row stays reachable and a
-//! column never opens with a gap; and their drawing: a separator above a
-//! row that asks for one, the selected row's plate and rail (a neutral plate
-//! when it is off), the glyph or check, the label, the keys at its end, a
-//! note, and the chevron of a row that opens a cascade.
+//! The drawing of a context menu's and its cascade's rows, where
+//! `menu_layout` places them: a separator above a row that asks for one, the
+//! selected row's plate and rail (a neutral plate when it is off), the glyph
+//! or check, the label, the keys at its end, a note, and the chevron of a row
+//! that opens a cascade. A jump list well's header and headings draw in
+//! `jump_rows`, and an item's own icon sits in the glyph's place.
 
 // -- Crate Imports --
+use super::menu_layout::{PADDING, ROW};
 use crate::render::theme::Palette;
 use crate::render::{Error as RenderError, Fill, LogicalRect, RenderContext, Shape, TextAlignment, TextStyle};
 use crate::ui::glyphs::{draw_listed_glyph, glyph_edit};
 use crate::ui::start::Start;
 use crate::ui::start::edit::MenuRow;
 
-pub(super) const PADDING: f32 = 4.0;
-pub(super) const ROW: f32 = 36.0;
-const LOCKED_ROW: f32 = 52.0;
-const SEPARATOR: f32 = 9.0;
 /// The room a cascade's chevron takes at a row's end.
 pub(super) const CHEVRON_ROOM: f32 = 20.0;
-
-/// Each row's gap above it and its height; `grown` adds to the one at that
-/// place, as an open confirm does.
-pub(super) fn row_heights(rows: &[MenuRow], grown: Option<(usize, f32)>) -> Vec<(f32, f32)> {
-    rows.iter()
-        .enumerate()
-        .map(|(index, row)| {
-            let mut height = if row.note.is_some() { LOCKED_ROW } else { ROW };
-            if let Some((_, extra)) = grown.filter(|(at, _)| *at == index) {
-                height += extra;
-            }
-            let before = if row.separated && index > 0 { SEPARATOR } else { 0.0 };
-            (before, height)
-        })
-        .collect()
-}
-
-/// How many rows each column holds so none is taller than `room`, and the
-/// tallest column's height.
-pub(super) fn columns(heights: &[(f32, f32)], room: f32) -> (usize, f32) {
-    let column_height = |column: &[(f32, f32)]| -> f32 {
-        let gaps = column.iter().skip(1).map(|(before, _)| before).sum::<f32>();
-        PADDING * 2.0 + gaps + column.iter().map(|(_, height)| height).sum::<f32>()
-    };
-    let tallest = |per_column: usize| heights.chunks(per_column).map(column_height).fold(0.0, f32::max);
-    let mut per_column = heights.len().max(1);
-    while per_column > 1 && tallest(per_column) > room {
-        per_column = heights.len().div_ceil(heights.len().div_ceil(per_column) + 1);
-    }
-    (per_column, tallest(per_column))
-}
-
-/// Each row's box in a plate from `origin`, columns `width` apart.
-pub(super) fn row_boxes(heights: &[(f32, f32)], per_column: usize, origin: (f32, f32), width: f32) -> Vec<LogicalRect> {
-    let mut boxes = Vec::with_capacity(heights.len());
-    for (column, stack) in heights.chunks(per_column.max(1)).enumerate() {
-        let column_left = origin.0 + column as f32 * width;
-        let mut y = origin.1 + PADDING;
-        for (index, (before, height)) in stack.iter().enumerate() {
-            y += if index > 0 { *before } else { 0.0 };
-            boxes.push(LogicalRect {
-                left: column_left + PADDING,
-                top: y,
-                right: column_left + width - PADDING,
-                bottom: y + height,
-            });
-            y += height;
-        }
-    }
-    boxes
-}
 
 impl Start {
     /// `rows` in `boxes` on the plate `plate`, `selected` marked; the label
@@ -98,6 +43,9 @@ impl Start {
                 bottom: bounds.top + ROW,
                 ..*bounds
             };
+            if self.draw_well_row(context, palette, row, *bounds)? {
+                continue;
+            }
             let middle = (head.top + head.bottom) / 2.0;
             let enabled = row.action.is_some();
             if selected == Some(index) {
@@ -126,6 +74,7 @@ impl Start {
                 let ink = if enabled { palette.text_secondary } else { palette.text_disabled };
                 draw_listed_glyph(context, glyph, glyph_box, ink, self.finish())?;
             }
+            self.draw_well_icon(context, row, head)?;
             // A row with a glyph of its own shows its check at the far end.
             if row.checked && row.glyph.is_some() {
                 let check = LogicalRect {

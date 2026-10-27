@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 use super::AppState;
 use super::timers::{APPS_SETTLE_DELAY, APPS_SETTLE_TIMER};
 use crate::app::request_worker::{OutcomeQueue, RequestWorker, ServeOrder, outcome_queue, take_outcomes};
-use crate::app::windows::app_lookup::AppLookup;
+use crate::app::windows::app_lookup::{AppLookup, start_app_jump_list_id};
 use crate::config::{TileTarget, expand_environment_variables};
 use crate::error::Error;
 use crate::locale::folded_text;
@@ -228,6 +228,7 @@ impl AppState {
                         parsing_name: app.parsing_name.clone(),
                         link_target: app.link_target.clone(),
                         is_new: !first.contains(&name) && !self.apps.opened.contains(&name),
+                        jump_id: start_app_jump_list_id(app).0,
                     }
                 })
                 .collect(),

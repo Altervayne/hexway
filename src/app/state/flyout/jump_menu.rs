@@ -8,20 +8,24 @@
 //! cut. Recent and Frequent are left out while the person presents.
 //! Choosing an item hides the menu, then runs it on the launcher; one that
 //! cannot open says so on the run chip, as does one taken off its list.
+//! Start's menus ask the same of it: a fresh read, a run once Start closes,
+//! a removal.
 
 // -- Std Imports --
 use std::time::{Duration, Instant};
 
 // -- Crate Imports --
 use super::super::AppState;
+use super::super::start_close::StartClose;
 use super::jump_worker::{OpenJumpMenu, ShownItem};
+use crate::app::windows::app_lookup::{IdSource, start_app_jump_list_id};
 use crate::config::DockEdge;
-use crate::jump::{Heading, JumpItem, JumpSection, JumpTarget, SectionRules, fit_sections, jump_sections};
+use crate::jump::{JumpItem, JumpSection, JumpTarget, SectionRules, fit_sections, jump_sections};
 use crate::locale::Catalog;
 use crate::platform::{WindowHandle, presenting_now};
 use crate::render::DpiScale;
-use crate::ui::copy::{JUMP_FREQUENT, JUMP_ITEM_GONE, JUMP_MORE, JUMP_RECENT, JUMP_REMOVED, JUMP_TASKS, NEW_WINDOW, Phrase};
-use crate::ui::{FlyoutKind, FlyoutRow, JUMP_HEIGHTS, LineOffer, MenuAction, WindowFlyout};
+use crate::ui::copy::{JUMP_ITEM_GONE, JUMP_MORE, JUMP_REMOVED, NEW_WINDOW, Phrase};
+use crate::ui::{FlyoutKind, FlyoutRow, IconOf, JUMP_HEIGHTS, JumpAsk, LineOffer, MenuAction, WindowFlyout, jump_heading};
 
 /// How long the chip says an item was taken off its list, and that one
 /// could not open.
@@ -30,14 +34,14 @@ const GONE_SHOWN_FOR: Duration = Duration::from_secs(8);
 
 impl AppState {
     /// `own`, the menu's own rows for the button `key` on `bar`, with its
-    /// app's jump list, and whether it carries one; a fresh read is asked
-    /// for, for the next open.
+    /// app's jump list, and when it carries one, its items' own icons by
+    /// place; a fresh read is asked for, for the next open.
     pub(in crate::app::state) fn with_jump_list(
         &mut self,
         bar: WindowHandle,
         key: u64,
         own: Vec<FlyoutRow>,
-    ) -> (Vec<FlyoutRow>, bool) {
+    ) -> (Vec<FlyoutRow>, Option<Vec<Option<IconOf>>>) {
         let found = self.slot_jump_list_id(bar, key);
         if let Some((id, source)) = &found {
             self.request_jump_list((id, *source));
@@ -57,21 +61,22 @@ impl AppState {
         let own_menu = WindowFlyout::new(FlyoutKind::Menu, own.clone(), style, None, catalog).with_jump_rows(true);
         let room = screen - own_menu.size().height;
         let Some(jump) = &mut self.workers.jump_lists else {
-            return (own, false);
+            return (own, None);
         };
         jump.menu = None;
         let Some((id, list)) = found.and_then(|(id, _)| jump.cache.list(&id).map(|list| (id, list))) else {
-            return (own, false);
+            return (own, None);
         };
         let rules = SectionRules { presenting: presenting_now(), new_window: ours.then(|| catalog.text(NEW_WINDOW)) };
         let mut sections = jump_sections(list, rules);
         if sections.is_empty() {
-            return (own, false);
+            return (own, None);
         }
         fit_sections(&mut sections, JUMP_HEIGHTS, room);
         let (rows, shown) = menu_rows((header, &sections), own, top, catalog);
+        let icons = shown.items.iter().map(|shown| shown.item.icon.clone().map(IconOf::Jump)).collect();
         jump.menu = Some((bar, key, OpenJumpMenu { id, app, ..shown }));
-        (rows, true)
+        (rows, Some(icons))
     }
 
     /// Run the item the open menu shows at `place`: the menu hides first. A
@@ -85,8 +90,32 @@ impl AppState {
         let Some((item, removable)) = shown else {
             return;
         };
-        if let (Some(jump), Some((id, app))) = (&mut self.workers.jump_lists, names) {
-            jump.last_run = removable.then(|| (id, app, item.target.clone()));
+        self.launch_jump_item(item, names.filter(|_| removable));
+    }
+
+    /// What a jump list in Start's menus asks: a fresh read for the next
+    /// menu, an item run once Start closes, or an item taken off its list.
+    pub(in crate::app::state) fn on_start_jump_ask(&mut self, ask: JumpAsk) {
+        match ask {
+            JumpAsk::Read { id } => {
+                let app = self.windows.lookup.app_named(&id);
+                let source = app.map_or(IdSource::StartApp, |app| start_app_jump_list_id(app).1);
+                self.request_jump_list((&id, source));
+            }
+            JumpAsk::Run { id, app, item, removable } => {
+                self.close_start(StartClose::HandOver);
+                self.launch_jump_item(item, removable.then_some((id, app)));
+            }
+            JumpAsk::Remove { id, app, target } => self.request_jump_removal(id, app, target),
+        }
+    }
+
+    /// Run `item` on the launcher. A recent or frequent one, of the app
+    /// `names` gives by its ID and name, is remembered, so the chip can offer
+    /// to take it off its list should it not open.
+    fn launch_jump_item(&mut self, item: JumpItem, names: Option<(String, String)>) {
+        if let Some(jump) = &mut self.workers.jump_lists {
+            jump.last_run = names.map(|(id, app)| (id, app, item.target.clone()));
         }
         if let Some(launcher) = &self.workers.launcher {
             launcher.worker.request(super::super::launch_serve::LauncherRequest::JumpItem(item));
@@ -146,7 +175,7 @@ fn menu_rows(
     };
     for section in sections {
         let removable = section.heading.removable();
-        rows.push(FlyoutRow::Category { text: heading_text(&section.heading, catalog) });
+        rows.push(FlyoutRow::Category { text: jump_heading(&section.heading, catalog) });
         for item in &section.items {
             let place = keep(item, removable, &mut items);
             rows.push(jump_row(MenuAction::JumpItem(place), item.title.clone()));
@@ -171,16 +200,6 @@ fn menu_rows(
     (rows, shown)
 }
 
-/// A section's heading in the menu's language, or the app's own name.
-fn heading_text(heading: &Heading, catalog: &Catalog) -> String {
-    match heading {
-        Heading::Recent => catalog.text(JUMP_RECENT).to_owned(),
-        Heading::Frequent => catalog.text(JUMP_FREQUENT).to_owned(),
-        Heading::Tasks => catalog.text(JUMP_TASKS).to_owned(),
-        Heading::Named(name) => name.clone(),
-    }
-}
-
 /// A jump list row: an item, a "more" row, or an item's own choice.
 pub(super) fn jump_row(action: MenuAction, label: String) -> FlyoutRow {
     FlyoutRow::Action { action, label, note: None, separated: false, confirm: None, access: None }
@@ -198,7 +217,7 @@ mod tests {
     use crate::ui::{FlyoutRow, MenuAction};
 
     fn items(prefix: &str, count: u8) -> Vec<JumpItem> {
-        (0..count).map(|index| JumpItem { title: format!("{prefix} {index}"), target: JumpTarget::Item(vec![index]) }).collect()
+        (0..count).map(|index| JumpItem { title: format!("{prefix} {index}"), target: JumpTarget::Item(vec![index]), icon: None }).collect()
     }
 
     fn sections() -> Vec<JumpSection> {

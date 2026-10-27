@@ -152,7 +152,7 @@ mod tests {
 
     fn items(prefix: &str, count: usize) -> Vec<JumpItem> {
         (0..count)
-            .map(|index| JumpItem { title: format!("{prefix} {index}"), target: JumpTarget::Item(vec![index as u8]) })
+            .map(|index| JumpItem { title: format!("{prefix} {index}"), target: JumpTarget::Item(vec![index as u8]), icon: None })
             .collect()
     }
 
@@ -167,8 +167,8 @@ mod tests {
     fn browser() -> JumpList {
         let custom = vec![
             CustomCategory::Tasks(vec![
-                JumpItem { title: "  NEW WINDOW ".to_owned(), target: JumpTarget::Link(vec![1]) },
-                JumpItem { title: "New InPrivate window".to_owned(), target: JumpTarget::Link(vec![2]) },
+                JumpItem { title: "  NEW WINDOW ".to_owned(), target: JumpTarget::Link(vec![1]), icon: None },
+                JumpItem { title: "New InPrivate window".to_owned(), target: JumpTarget::Link(vec![2]), icon: None },
             ]),
             CustomCategory::Named { name: "Most visited".to_owned(), items: items("site", 12) },
             CustomCategory::Known(KnownList::Frequent),

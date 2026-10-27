@@ -186,9 +186,11 @@ impl AppState {
                 ));
             }
         }
-        let (rows, jump_rows) = self.with_jump_list(bar, key, rows);
+        let (rows, jump_icons) = self.with_jump_list(bar, key, rows);
         let style = self.settings.effective.look.start_style;
-        let flyout = WindowFlyout::new(FlyoutKind::Menu, rows, style, None, self.catalog()).with_jump_rows(jump_rows);
+        let flyout = WindowFlyout::new(FlyoutKind::Menu, rows, style, None, self.catalog())
+            .with_jump_rows(jump_icons.is_some())
+            .with_jump_icons(jump_icons.unwrap_or_default());
         let return_to = self.return_window(active);
         self.flyout.captured = MenuCapture::new(windows);
         self.open_flyout(bar, WindowButtonHit::Slot(key), flyout, return_to);

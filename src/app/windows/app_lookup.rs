@@ -178,10 +178,16 @@ pub(in crate::app) fn jump_list_id(
         let program = entry.map(|entry| program_path(entry).to_owned()).or(pinned_path)?;
         return normalized_path(&program).ends_with(EXPLORER).then(|| (EXPLORER_ID.to_owned(), IdSource::Explorer));
     };
-    Some(match &app.app_user_model_id {
+    Some(start_app_jump_list_id(app))
+}
+
+/// The ID a Start app's jump list is kept under: its own AppUserModelID,
+/// else its AppsFolder name.
+pub(in crate::app) fn start_app_jump_list_id(app: &InstalledApp) -> (String, IdSource) {
+    match &app.app_user_model_id {
         Some(id) => (id.clone(), IdSource::StartApp),
         None => (app.parsing_name.clone(), IdSource::AppsFolder),
-    })
+    }
 }
 
 /// Whether two pin targets are one: programs by their paths, `%VAR%`
@@ -369,6 +375,16 @@ mod tests {
         assert_eq!(jump_list_id(Some(&entry_of(7, r"C:\WINDOWS\explorer.exe")), None, &lookup), explorer, "its window");
         let pinned = store_from_text("[pin.e]\norder = 1\ntarget = path:C:\\Windows\\explorer.exe\n");
         assert_eq!(jump_list_id(None, Some(&pinned.pins()[0]), &lookup), explorer, "its pin");
+    }
+
+    #[test]
+    fn a_start_app_s_jump_list_is_its_own_app_id_s_else_its_apps_folder_name() {
+        use super::{IdSource, start_app_jump_list_id};
+        let packaged = InstalledApp { app_user_model_id: Some("Contoso.Mail".to_owned()), ..app("Mail", "Contoso.Mail_8x!App", None) };
+        let program = app("Tool", r"{6D809377-6AF0-444B-8957-A3773F02200E}\Tool\tool.exe", Some(r"C:\Tool\tool.exe"));
+        assert_eq!(start_app_jump_list_id(&packaged), ("Contoso.Mail".to_owned(), IdSource::StartApp));
+        let expected = (r"{6D809377-6AF0-444B-8957-A3773F02200E}\Tool\tool.exe".to_owned(), IdSource::AppsFolder);
+        assert_eq!(start_app_jump_list_id(&program), expected, "the AppsFolder name");
     }
 
     #[test]

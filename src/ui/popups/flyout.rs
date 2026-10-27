@@ -19,7 +19,7 @@ use super::rows::{FlyoutRow, ROW, scrolling_rows};
 use crate::config::BarStyle;
 use crate::locale::Catalog;
 use crate::render::{DpiScale, LogicalPoint, LogicalRect, LogicalSize};
-use crate::ui::start::Arming;
+use crate::ui::start::{Arming, IconOf};
 
 /// Room around the panel for its shadow.
 pub(super) const MARGIN: f32 = 8.0;
@@ -98,6 +98,8 @@ pub struct WindowFlyout {
     pub(super) jump_rows: bool,
     /// Its own rows are all the app's, so the whole panel is the app's well.
     pub(super) well: bool,
+    /// Each jump list item's own icon, by the place its rows name it by.
+    pub(super) jump_icons: Vec<Option<IconOf>>,
 }
 
 impl WindowFlyout {
@@ -141,6 +143,7 @@ impl WindowFlyout {
             access_cues: false,
             jump_rows: false,
             well: false,
+            jump_icons: Vec::new(),
         };
         flyout.selected = start_on
             .filter(|index| flyout.rows.get(*index).is_some_and(FlyoutRow::is_selectable))

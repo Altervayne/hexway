@@ -40,10 +40,17 @@ impl Start {
     /// Open the cascade of the menu row `row`; opened by the keyboard, on
     /// its first row.
     pub(in crate::ui::start) fn open_cascade(&mut self, row: usize, keyboard: bool) -> StartOutcome {
-        let Some(menu) = self.arrange.menu.as_mut() else {
+        let held = self.arrange.menu.as_ref().and_then(|menu| menu.rows.get(row));
+        let Some(Some(MenuAction::Cascade(rows))) = held.map(|held| held.action.clone()) else {
             return StartOutcome::unchanged();
         };
-        let Some(Some(MenuAction::Cascade(rows))) = menu.rows.get(row).map(|held| held.action.clone()) else {
+        self.open_cascade_rows(row, rows, keyboard)
+    }
+
+    /// Open `rows` as a cascade beside the menu row `row`; opened by the
+    /// keyboard, on its first row.
+    pub(in crate::ui::start) fn open_cascade_rows(&mut self, row: usize, rows: Vec<MenuRow>, keyboard: bool) -> StartOutcome {
+        let Some(menu) = self.arrange.menu.as_mut() else {
             return StartOutcome::unchanged();
         };
         menu.selected = Some(row);
@@ -150,6 +157,7 @@ impl Start {
                 return Some(StartOutcome::redraw(true));
             }
             StartKey::Enter => return Some(self.activate_cascade_row(current, Instant::now())),
+            StartKey::ContextMenu => return Some(self.open_item_choices(current, true, true)),
             _ => current,
         };
         if next != current || cascade.selected.is_none() {

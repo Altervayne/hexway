@@ -7,8 +7,9 @@
 //! size changed or it could not be read whole, the worker keeping what it
 //! read last (`KeptFiles`). An item taken off
 //! Windows' list goes here too, and comes off the kept list once Windows
-//! took it. Answers come back as plain data. The trace says where each
-//! app's ID came from.
+//! took it. Answers come back as plain data, and Start is handed every list
+//! read each time they change while it shows, and at each open. The trace
+//! says where each app's ID came from.
 
 // -- Std Imports --
 use std::sync::Arc;
@@ -19,11 +20,12 @@ use super::super::AppState;
 use crate::app::request_worker::{OutcomeQueue, RequestWorker, ServeOrder, outcome_queue, take_outcomes};
 use crate::app::windows::app_lookup::{IdSource, jump_list_id};
 use crate::error::Error;
-use crate::jump::{CustomCategory, JumpCache, JumpItem, JumpList, JumpTarget, KeptFiles};
+use crate::jump::{CustomCategory, JumpCache, JumpItem, JumpList, JumpTarget, KeptFiles, SectionRules, jump_sections};
 use crate::platform::{
-    CustomStamp, RecentKind, SystemEvent, WindowHandle, custom_stamp, read_custom, read_recent, remove_recent,
-    trace_jump_list,
+    CustomStamp, RecentKind, SystemEvent, WindowHandle, custom_stamp, presenting_now, read_custom, read_recent,
+    remove_recent, trace_jump_list,
 };
+use crate::ui::StartJumpList;
 
 /// The most items read of each of Windows' lists, as many as it shows.
 const MOST_RECENT: u32 = 10;
@@ -170,7 +172,9 @@ impl AppState {
             return;
         };
         let mut removed = Vec::new();
-        for outcome in take_outcomes(&jump.outcomes) {
+        let outcomes = take_outcomes(&jump.outcomes);
+        let changed = !outcomes.is_empty();
+        for outcome in outcomes {
             match outcome {
                 JumpOutcome::Read { id, list } => jump.cache.store(&id, list),
                 JumpOutcome::Removed { id, app, target, taken: true } => {
@@ -183,5 +187,46 @@ impl AppState {
             }
         }
         removed.into_iter().for_each(|app| self.say_jump_item_removed(app));
+        if hands_lists_over(changed, self.start.visible) {
+            self.hand_jump_lists_to_start();
+        }
+    }
+
+    /// Hand Start every list read, as its menus show them: by each app's
+    /// ID, the presenting rule applied, with no "New window" of Hexway's to
+    /// give way to.
+    pub(in crate::app::state) fn hand_jump_lists_to_start(&mut self) {
+        let Some(jump) = &self.workers.jump_lists else {
+            return;
+        };
+        let rules = SectionRules { presenting: presenting_now(), new_window: None };
+        let lists = jump
+            .cache
+            .lists()
+            .map(|(id, list)| StartJumpList { id: id.to_owned(), sections: jump_sections(list, rules) })
+            .collect();
+        self.start.start.set_jump_lists(lists);
+    }
+}
+
+/// Whether the lists go to Start after a drain: only when the worker
+/// answered and Start is shown, since each open of Start hands them over.
+fn hands_lists_over(answered: bool, start_shown: bool) -> bool {
+    answered && start_shown
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::hands_lists_over;
+
+    #[test]
+    fn the_lists_go_to_start_only_when_they_changed_while_it_shows() {
+        assert!(hands_lists_over(true, true));
+        assert!(!hands_lists_over(true, false), "a hidden Start takes them at its next open");
+        assert!(!hands_lists_over(false, true), "nothing new");
     }
 }

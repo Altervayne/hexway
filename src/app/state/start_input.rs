@@ -84,6 +84,7 @@ impl AppState {
             }
             StartAction::StopRoutine => self.answer_run(crate::ui::RunChipAction::Stop),
             StartAction::RenameRecord { target, item, name } => self.rename_record(&target, item, &name),
+            StartAction::Jump(ask) => self.on_start_jump_ask(ask),
         }
         self.sync_drag_window();
         self.request_wanted_icons();

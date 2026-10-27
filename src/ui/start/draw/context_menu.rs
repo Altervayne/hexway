@@ -3,7 +3,8 @@
 //! and the inline confirm a destructive row expands into. It opens at the
 //! pointer and stays inside Start, opening upward when there is no room
 //! below and wrapping into columns side by side when Start is too short for
-//! its rows; the account's opens downward under the side panel's head. A
+//! its rows; the account's opens downward under the side panel's head. An
+//! app's jump list well, leading the menu, is painted under its rows. A
 //! cascade opens beside its row on a plate of its own, toward the grid
 //! column: left of the menu while the panel is on the right, right of it
 //! while the panel is on the left.
@@ -12,8 +13,9 @@
 use std::time::Instant;
 
 // -- Crate Imports --
-use super::menu_rows::{PADDING, ROW, columns, row_boxes, row_heights};
+use super::menu_layout::{PADDING, ROW, menu_boxes, menu_columns, menu_room, row_heights, well_len, well_rect};
 use crate::config::PanelSide;
+use crate::ui::start::edit::MenuRow;
 use crate::render::theme::Palette;
 use crate::render::{
     Error as RenderError, Fill, LogicalPoint, LogicalRect, RenderContext, Shadow, TextAlignment, TextStyle,
@@ -41,9 +43,10 @@ impl Start {
             .confirming_row()
             .map(|row| (row, CONFIRM_EXTRA + self.arrange.menu_fit.stacked_extra()));
         let heights = row_heights(&menu.rows, grown);
-        let (per_column, total) = columns(&heights, self.size.height - 16.0);
+        let well = well_len(&menu.rows);
+        let (lengths, total) = menu_columns(&heights, well, menu_room(self.size.height));
         let width = self.arrange.menu_fit.context_width;
-        let plate_width = width * heights.chunks(per_column).count() as f32;
+        let plate_width = width * lengths.len() as f32;
         let left = menu.anchor.x.clamp(8.0, (self.size.width - 8.0 - plate_width).max(8.0));
         let below = menu.anchor.y;
         let top = if below + total <= self.size.height - 8.0 {
@@ -57,7 +60,7 @@ impl Start {
             right: left.round() + plate_width,
             bottom: top.round() + total,
         };
-        let rows = row_boxes(&heights, per_column, (plate.left, plate.top), width);
+        let rows = menu_boxes(&heights, (&lengths, well), (plate.left, plate.top), width);
         Some((plate, rows))
     }
 
@@ -69,9 +72,10 @@ impl Start {
         let (menu, boxes) = self.context_menu_layout()?;
         let parent = boxes.get(cascade.parent)?;
         let heights = row_heights(&cascade.rows, None);
-        let (per_column, total) = columns(&heights, self.size.height - 16.0);
+        let well = well_len(&cascade.rows);
+        let (lengths, total) = menu_columns(&heights, well, menu_room(self.size.height));
         let width = self.arrange.menu_fit.cascade_width;
-        let plate_width = width * heights.chunks(per_column).count() as f32;
+        let plate_width = width * lengths.len() as f32;
         let left = match self.side {
             PanelSide::Right => menu.left - plate_width + PADDING,
             PanelSide::Left => menu.right - PADDING,
@@ -84,7 +88,8 @@ impl Start {
             right: left + plate_width,
             bottom: top + total,
         };
-        Some((plate, row_boxes(&heights, per_column, (left, top), width), per_column))
+        let per_column = lengths.first().copied().unwrap_or(1);
+        Some((plate, menu_boxes(&heights, (&lengths, well), (left, top), width), per_column))
     }
 
     /// The menu and its cascade, for the pointer, above everything under
@@ -94,7 +99,12 @@ impl Start {
             return;
         };
         self.hits.push((plate, Target::ContextPlate));
+        let selectable: Vec<bool> = self.arrange.menu.iter().flat_map(|menu| menu.rows.iter().map(MenuRow::is_selectable)).collect();
         for (index, row) in rows.into_iter().enumerate() {
+            // A well's header and headings are never chosen: the plate takes them.
+            if !selectable.get(index).copied().unwrap_or(true) {
+                continue;
+            }
             let confirming = self.confirming_row() == Some(index);
             let head = LogicalRect {
                 bottom: row.top + ROW,
@@ -121,6 +131,9 @@ impl Start {
             return Ok(());
         };
         self.draw_menu_plate(context, palette, plate)?;
+        if let Some(well) = well_rect(&rows, well_len(&menu.rows)) {
+            self.draw_jump_well(context, palette, well)?;
+        }
         let confirm = self.confirm.as_ref().filter(|_| self.confirming_row().is_some());
         let question = confirm.and_then(|confirm| Some((self.confirming_row()?, confirm.question.as_str())));
         self.draw_menu_rows(context, palette, (&menu.rows, &rows), (plate, menu.selected), question)?;
@@ -144,6 +157,9 @@ impl Start {
         }
         if let (Some((plate, rows, _)), Some(cascade)) = (self.cascade_layout(), menu.cascade.as_ref()) {
             self.draw_menu_plate(context, palette, plate)?;
+            if let Some(well) = well_rect(&rows, well_len(&cascade.rows)) {
+                self.draw_jump_well(context, palette, well)?;
+            }
             self.draw_menu_rows(context, palette, (&cascade.rows, &rows), (plate, cascade.selected), None)?;
         }
         Ok(())

@@ -225,6 +225,8 @@ pub enum StartAction {
     },
     /// Stop the routine run under way.
     StopRoutine,
+    /// Read an app's jump list again, run one of its items, or take one off.
+    Jump(super::JumpAsk),
 }
 
 /// What happened in the account's picker that its steps follow.

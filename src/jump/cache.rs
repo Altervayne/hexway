@@ -72,6 +72,11 @@ impl JumpCache {
         let key = id.to_lowercase();
         self.apps.iter().find(|app| app.id == key).and_then(|app| app.list.as_ref())
     }
+
+    /// Every list read, by its ID in lower case.
+    pub fn lists(&self) -> impl Iterator<Item = (&str, &JumpList)> {
+        self.apps.iter().filter_map(|app| Some((app.id.as_str(), app.list.as_ref()?)))
+    }
 }
 
 // #########
@@ -85,7 +90,7 @@ mod tests {
     use std::time::{Duration, Instant};
 
     fn list(title: &str) -> JumpList {
-        let item = JumpItem { title: title.to_owned(), target: JumpTarget::Item(Vec::new()) };
+        let item = JumpItem { title: title.to_owned(), target: JumpTarget::Item(Vec::new()), icon: None };
         JumpList { recent: vec![item], ..JumpList::default() }
     }
 
@@ -102,8 +107,8 @@ mod tests {
         assert_eq!(cache.list("app.id"), Some(&list("first")), "the last read stands until the next arrives");
         cache.store("app.id", list("second"));
         assert_eq!(cache.list("app.id"), Some(&list("second")));
-        let often = JumpItem { title: "often".to_owned(), target: JumpTarget::Item(Vec::new()) };
-        let kept = JumpItem { title: "kept".to_owned(), target: JumpTarget::Item(vec![1]) };
+        let often = JumpItem { title: "often".to_owned(), target: JumpTarget::Item(Vec::new()), icon: None };
+        let kept = JumpItem { title: "kept".to_owned(), target: JumpTarget::Item(vec![1]), icon: None };
         cache.store("app.id", JumpList { frequent: vec![often, kept.clone()], ..list("second") });
         cache.remove_item("APP.id", &JumpTarget::Item(Vec::new()));
         let left = cache.list("app.id").map(|list| (list.recent.len(), list.frequent.clone()));

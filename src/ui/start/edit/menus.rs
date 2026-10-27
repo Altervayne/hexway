@@ -5,7 +5,8 @@
 //! keyboard), kept inside Start; its rows run at once, except a destructive
 //! one, which expands into the inline confirm and runs only once that arms,
 //! and one that opens a cascade beside it (`cascade`). The rows are each
-//! item's own (`tile_menus`, `app_menus`, `panel_menus`, `side_menus`).
+//! item's own (`tile_menus`, `app_menus`, `panel_menus`, `side_menus`), an
+//! app's led by its jump list well (`jump_lists`).
 
 // -- Std Imports --
 use std::time::Instant;
@@ -14,7 +15,7 @@ use std::time::Instant;
 use super::super::confirm::{Confirm, ConfirmAction, ConfirmPlace};
 use super::super::start_menu_copy::{DONE_EDITING, EDIT_START};
 use super::super::drag::Spot;
-use super::super::{Start, StartAction, StartOutcome, Target};
+use super::super::{JumpAsk, Start, StartAction, StartOutcome, Target};
 use super::NameSubject;
 use super::cascade::{Cascade, MenuRest};
 use super::menu_row::{MenuAction, MenuField, MenuRow};
@@ -96,6 +97,8 @@ impl Start {
         anchor: LogicalPoint,
     ) -> StartOutcome {
         let rows = match target {
+            Some(Target::ContextRow(row)) => return self.open_item_choices(row, false, false),
+            Some(Target::CascadeRow(row)) => return self.open_item_choices(row, true, false),
             Some(Target::Account) => return self.open_account_menu(false),
             Some(Target::Tile(index) | Target::Label(index)) => self.item_rows(Spot::page(index)),
             Some(Target::Inner(index, inner)) => self.item_rows(Spot { index, inner: Some(inner) }),
@@ -124,7 +127,12 @@ impl Start {
             }
             _ => Vec::new(),
         };
-        self.open_menu(rows, anchor)
+        let (rows, read) = self.with_jump_well(target, rows);
+        let mut outcome = self.open_menu(rows, anchor);
+        if let Some(id) = read.filter(|_| self.arrange.menu.is_some()) {
+            outcome.action = StartAction::Jump(JumpAsk::Read { id });
+        }
+        outcome
     }
 
     pub(in crate::ui::start) fn edit_mode_row(&self) -> MenuRow {

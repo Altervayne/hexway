@@ -11,6 +11,7 @@ use super::draw::requested_slots;
 use super::tile_face::PictureFit;
 use super::tiles::{merging_icon_side, placements};
 use crate::config::{StartItem, StartPage, StartTile, TileSize, TileTarget};
+use crate::jump::JumpIcon;
 use crate::render::DpiScale;
 
 /// What an icon is of.
@@ -36,6 +37,8 @@ pub enum IconOf {
     /// The Windows account picture, covering a box of `width` by `height`
     /// pixels; `generation` changes with the picture.
     AccountPicture { width: u32, height: u32, generation: u32 },
+    /// A jump list item's own icon.
+    Jump(JumpIcon),
 }
 
 /// An icon the view wants, at its exact pixel size, under its key.
@@ -47,14 +50,19 @@ pub struct IconRequest {
 }
 
 /// The key an icon of `of` at `pixels` is kept under: FNV-1a over what it is
-/// of and its size, the same in every run.
+/// of and its size, the same in every run. The kind of icon goes first and
+/// every part after its length, so the parts of two keys never run into
+/// each other; text counts in lower case.
 pub fn icon_key(of: &IconOf, pixels: u32) -> u64 {
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-    let mut mix = |byte: u8| {
-        hash ^= u64::from(byte);
-        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    let mut part = |bytes: &[u8]| {
+        for byte in (bytes.len() as u32).to_le_bytes().iter().chain(bytes) {
+            hash ^= u64::from(*byte);
+            hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+        }
     };
-    let window_text;
+    let text = |text: &str| text.to_lowercase().into_bytes();
+    let cover = |fit: &PictureFit| [u8::from(matches!(fit, PictureFit::Cover { .. }))];
     let crop_of = |fit: &PictureFit| match fit {
         PictureFit::Contain => [0; 6],
         PictureFit::Cover { focus, zoom } => {
@@ -64,39 +72,55 @@ pub fn icon_key(of: &IconOf, pixels: u32) -> u64 {
             [across_low, across_high, down_low, down_high, zoom_low, zoom_high]
         }
     };
-    let (kind, text) = match of {
-        IconOf::App(name) => (b'a', name.as_str()),
-        IconOf::Path(path) => (b'p', path.as_str()),
-        IconOf::Window { bits, process_id } => {
-            window_text = format!("{bits}:{process_id}");
-            (b'w', window_text.as_str())
+    match of {
+        IconOf::App(name) => {
+            part(b"a");
+            part(&text(name));
         }
-        // The width is the request's pixel count, mixed in below.
+        IconOf::Path(path) => {
+            part(b"p");
+            part(&text(path));
+        }
+        IconOf::Window { bits, process_id } => {
+            part(b"w");
+            part(&bits.to_le_bytes());
+            part(&process_id.to_le_bytes());
+        }
+        // The width is the request's pixel count, last.
         IconOf::Picture {
             name,
             width: _,
             height,
             fit,
         } => {
-            height.to_le_bytes().into_iter().for_each(&mut mix);
-            crop_of(fit).into_iter().for_each(&mut mix);
-            mix(u8::from(matches!(fit, PictureFit::Cover { .. })));
-            (b'i', name.as_str())
+            part(b"i");
+            part(&height.to_le_bytes());
+            part(&crop_of(fit));
+            part(&cover(fit));
+            part(&text(name));
         }
         IconOf::AppPicture { name, fit } => {
-            crop_of(fit).into_iter().for_each(&mut mix);
-            mix(u8::from(matches!(fit, PictureFit::Cover { .. })));
-            (b'q', name.as_str())
+            part(b"q");
+            part(&crop_of(fit));
+            part(&cover(fit));
+            part(&text(name));
         }
         IconOf::AccountPicture { width: _, height, generation } => {
-            height.to_le_bytes().into_iter().for_each(&mut mix);
-            generation.to_le_bytes().into_iter().for_each(&mut mix);
-            (b'u', "")
+            part(b"u");
+            part(&height.to_le_bytes());
+            part(&generation.to_le_bytes());
         }
-    };
-    mix(kind);
-    text.to_lowercase().bytes().for_each(&mut mix);
-    pixels.to_le_bytes().into_iter().for_each(&mut mix);
+        IconOf::Jump(JumpIcon::Location { path, index }) => {
+            part(b"l");
+            part(&index.to_le_bytes());
+            part(&text(path));
+        }
+        IconOf::Jump(JumpIcon::Item(bytes)) => {
+            part(b"d");
+            part(bytes);
+        }
+    }
+    part(&pixels.to_le_bytes());
     hash
 }
 
@@ -181,11 +205,15 @@ fn push_request(wanted: &mut Vec<IconRequest>, of: IconOf, side: f32, scale: Dpi
 
 impl Start {
     /// The icons the view on screen wants at `scale`: the account's picture,
-    /// the page's tiles, an open folder's, the rows All apps or the results
-    /// show.
+    /// an open menu's jump list well's, the page's tiles, an open folder's,
+    /// the rows All apps or the results show.
     pub fn wanted_icons(&self, scale: DpiScale) -> Vec<IconRequest> {
         let mut wanted = self.picker_pictures(scale);
         wanted.extend(crate::ui::widgets::avatar_request(&self.account.view.picture, self.style, scale));
+        if let Some(menu) = &self.arrange.menu {
+            let cascade = menu.cascade.as_ref().map_or(&[][..], |cascade| cascade.rows.as_slice());
+            super::draw::wanted_well_icons(&[&menu.rows, cascade], scale, &mut wanted);
+        }
         if self.in_results() {
             for line in &self.lines {
                 if let super::catalog::ResultLine::Entry(entry) = line {
@@ -257,6 +285,7 @@ impl Start {
 #[cfg(test)]
 mod tests {
     use super::{IconOf, icon_key};
+    use crate::jump::JumpIcon;
 
     #[test]
     fn a_key_depends_on_what_and_how_big_and_never_on_letter_case() {
@@ -272,5 +301,28 @@ mod tests {
             icon_key(&IconOf::App("x".to_owned()), 24),
             icon_key(&IconOf::Path("x".to_owned()), 24)
         );
+    }
+
+    #[test]
+    fn a_jump_list_icon_is_kept_per_location_and_index_or_per_item() {
+        let at = |path: &str, index| icon_key(&IconOf::Jump(JumpIcon::Location { path: path.to_owned(), index }), 16);
+        let item = |bytes: &[u8]| icon_key(&IconOf::Jump(JumpIcon::Item(bytes.to_vec())), 16);
+        assert_eq!(at(r"C:\App\app.exe", 2), at(r"c:\app\APP.exe", 2), "one location, whatever its case");
+        assert_ne!(at(r"C:\App\app.exe", 2), at(r"C:\App\app.exe", 3), "another icon in the same file");
+        assert_ne!(at(r"C:\App\app.exe", -2), at(r"C:\App\app.exe", 2), "a resource ID is not an index");
+        assert_eq!(item(&[4, 0, 9, 9, 0, 0]), item(&[4, 0, 9, 9, 0, 0]));
+        assert_ne!(item(&[4, 0, 9, 9, 0, 0]), item(&[4, 0, 9, 8, 0, 0]), "another item");
+        assert_ne!(at("", 0), item(&[]), "a location and an item never share a key");
+        assert_ne!(item(&[0, 0]), icon_key(&IconOf::Jump(JumpIcon::Item(vec![0, 0])), 32), "and the size counts");
+    }
+
+    #[test]
+    fn a_location_crafted_to_spell_a_path_never_shares_its_key() {
+        let crafted = JumpIcon::Location { path: "x".to_owned(), index: i32::from_le_bytes(*b"pc:\\") };
+        assert_ne!(icon_key(&IconOf::Jump(crafted), 16), icon_key(&IconOf::Path(r"c:\lx".to_owned()), 16));
+        let item = |bytes: &[u8]| icon_key(&IconOf::Jump(JumpIcon::Item(bytes.to_vec())), 16);
+        assert_ne!(item(b"\x02\x00\x00\x00pp"), icon_key(&IconOf::Path("p".to_owned()), 16), "nor an item one");
+        let location = |path: &str| icon_key(&IconOf::Jump(JumpIcon::Location { path: path.to_owned(), index: 0 }), 16);
+        assert_eq!(location(r"C:\App\app.exe"), location(r"C:\App\app.exe"), "one location is one icon, whichever app names it");
     }
 }

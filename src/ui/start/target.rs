@@ -105,6 +105,14 @@ pub(super) enum Target {
 }
 
 impl Target {
+    /// Whether a click of `button` on it counts: any primary one, a secondary
+    /// or middle one where `has_menu` says, and a secondary one on a menu's
+    /// row, which opens a jump list item's own choices.
+    pub(super) fn takes(self, button: super::StartButton) -> bool {
+        let on_menu_row = matches!(self, Target::ContextRow(_) | Target::CascadeRow(_));
+        button == super::StartButton::Primary || self.has_menu() || (button == super::StartButton::Secondary && on_menu_row)
+    }
+
     /// Whether a secondary or middle click on it counts: it has a menu of
     /// its own, or a middle click opens it.
     pub(super) fn has_menu(self) -> bool {

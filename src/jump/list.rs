@@ -1,5 +1,6 @@
 //! An app's jump list as plain data: Windows' recent and frequent items, and
-//! the categories of the app's own file, each item a title and what runs it.
+//! the categories of the app's own file, each item a title, what runs it and
+//! where its icon comes from.
 //! No shell object crosses a thread; an item is kept as the bytes the shell
 //! rebuilds it from.
 
@@ -14,11 +15,22 @@ pub enum JumpTarget {
     Link(Vec<u8>),
 }
 
-/// One item: the words it shows and what it runs.
+/// Where an item's own icon comes from: a link's icon location, a file and
+/// the index of the icon in it (a negative one a resource ID), or a shell
+/// item, by its absolute ID list, whose icon its file type or folder gives.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum JumpIcon {
+    Location { path: String, index: i32 },
+    Item(Vec<u8>),
+}
+
+/// One item: the words it shows, what it runs, and its own icon, when it
+/// has one.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct JumpItem {
     pub title: String,
     pub target: JumpTarget,
+    pub icon: Option<JumpIcon>,
 }
 
 /// One category of the app's own file, its items read.

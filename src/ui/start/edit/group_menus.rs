@@ -117,6 +117,7 @@ impl Start {
             checked: true,
             separated: false,
             chord: None,
+            well: None,
         }
     }
 

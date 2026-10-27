@@ -85,9 +85,17 @@ pub fn probe_path(raw_path: &str) -> PathPresence {
 }
 
 /// Whether a path (`%VAR%` expanded) is on a network share, which no query
-/// may touch: a share name, or a drive letter mapped to one.
+/// may touch: a share name, or a drive letter mapped to one. Forward slashes
+/// read as backslashes, and a verbatim (`\\?\`) or NT (`\??\`) prefix names
+/// its drive or share after it, `UNC\` for a share.
 pub(super) fn is_network_path(path: &str) -> bool {
-    path.starts_with("\\\\") || drive_type(path) == Some(DRIVE_REMOTE)
+    let path = path.trim().replace('/', "\\");
+    let unprefixed = ["\\\\?\\", "\\??\\"].into_iter().find_map(|prefix| path.strip_prefix(prefix));
+    let Some(rest) = unprefixed else {
+        return path.starts_with("\\\\") || drive_type(&path) == Some(DRIVE_REMOTE);
+    };
+    let share = rest.get(..4).is_some_and(|head| head.eq_ignore_ascii_case("UNC\\"));
+    share || rest.starts_with('\\') || drive_type(rest) == Some(DRIVE_REMOTE)
 }
 
 /// The type of the drive a path starts with, or `None` when it starts with
@@ -112,7 +120,28 @@ fn drive_type(path: &str) -> Option<u32> {
 
 #[cfg(test)]
 mod tests {
-    use super::{DriveKind, PathPresence, drive_kind, probe_path};
+    use super::{DriveKind, PathPresence, drive_kind, is_network_path, probe_path};
+
+    #[test]
+    fn a_share_is_network_however_it_is_spelled_and_a_prefixed_local_drive_is_not() {
+        let shares = [
+            r"\\host\share\app.exe",
+            "//host/share/app.exe",
+            r"\\?\UNC\host\share\app.exe",
+            r"\??\UNC\host\share\app.exe",
+            r"\\?\unc\host\share\app.exe",
+            "//?/UNC/host/share/app.exe",
+            r"\??\\\host\share\app.exe",
+            r"  \\host\share\app.exe",
+        ];
+        for share in shares {
+            assert!(is_network_path(share), "{share}");
+        }
+        let system = std::env::var("SystemDrive").unwrap_or_else(|_| "C:".to_owned());
+        for local in [format!(r"{system}\Windows"), format!(r"\\?\{system}\Windows"), format!(r"\??\{system}\Windows"), format!("{system}/Windows")] {
+            assert!(!is_network_path(&local), "{local}");
+        }
+    }
 
     #[test]
     fn a_folder_probes_as_a_folder_and_a_file_as_present() {

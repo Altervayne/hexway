@@ -130,6 +130,7 @@ mod tests {
             parsing_name: "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App".to_owned(),
             link_target: None,
             is_new: false,
+            jump_id: "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App".to_owned(),
         };
         let row = add(harness.start.app_rows(&calculator)).expect("on a packaged app's menu");
         assert!(row.action.is_some(), "added without a drag");

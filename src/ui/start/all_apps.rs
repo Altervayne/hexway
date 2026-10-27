@@ -294,6 +294,7 @@ mod tests {
             parsing_name: name.to_owned(),
             link_target: None,
             is_new: false,
+            jump_id: name.to_owned(),
         }
     }
 

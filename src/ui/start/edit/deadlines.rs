@@ -1,17 +1,39 @@
 //! The moments arranging wakes Start for: a pen or finger held still long
 //! enough to enter edit mode, a drag's settle and dwells, the end of a flight
 //! home or of a reflow, the footer line and "Saved" note running out, and the
-//! pointer's rest on a menu row that opens or closes a cascade.
+//! pointer's rest on a menu row that opens or closes a cascade; and Start's
+//! next wake over all of them, a confirm's or an ask's arming and a tip's.
 //! Each is a deadline, never a frame loop: nothing wakes Start at rest.
 
 // -- Std Imports --
 use std::time::Instant;
 
 // -- Crate Imports --
+use super::super::confirm::Confirm;
 use super::super::drag::PressTarget;
 use super::super::{Start, StartAction, StartOutcome, Target};
 
 impl Start {
+    /// The next moment Start wants to be woken, if any.
+    pub fn deadline(&self) -> Option<Instant> {
+        let confirm = self.confirm.as_ref().and_then(Confirm::arms_at);
+        let ask = self
+            .runs
+            .ask
+            .as_ref()
+            .and_then(|dialog| dialog.arming.as_ref().and_then(|arming| arming.arms_at()));
+        [confirm, ask, self.arrange_deadline(), self.tip_deadline()]
+            .into_iter()
+            .flatten()
+            .min()
+    }
+
+    /// The moment Start asked for came: what it shows may have armed, a dwell
+    /// may have fired.
+    pub fn on_deadline(&mut self) -> StartOutcome {
+        self.on_deadline_at(Instant::now())
+    }
+
     /// The next moment arranging wants Start woken.
     pub(in crate::ui::start) fn arrange_deadline(&self) -> Option<Instant> {
         let arrange = &self.arrange;

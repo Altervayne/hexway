@@ -1,9 +1,10 @@
 //! An app's or a file's icon at an exact pixel size, from the shell's image
 //! factory, as premultiplied BGRA. Two passes: the first answers only from the
 //! shell's own icon cache, which is quick, and the second extracts what the
-//! first missed. A network path is never touched: one dead share would hold
-//! every icon behind it for tens of seconds. Called on the imagery worker in
-//! its own apartment; the bitmap the shell hands over is freed here.
+//! first missed. A jump list item's own icon is made in `jump_lists`. A
+//! network path is never touched: one dead share would hold every icon
+//! behind it for tens of seconds. Called on the imagery worker in its own
+//! apartment; the bitmap the shell hands over is freed here.
 
 // -- Windows Imports --
 use windows::Win32::Foundation::SIZE;
@@ -18,8 +19,10 @@ use windows::core::PCWSTR;
 
 // -- Crate Imports --
 use super::image_pixels::{ImagePixels, to_premultiplied};
+use super::jump_lists::jump_icon;
 use super::path_probe::is_network_path;
 use crate::config::expand_environment_variables;
+use crate::jump::JumpIcon;
 
 /// What an icon is of.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -28,6 +31,8 @@ pub enum IconSource {
     App(String),
     /// A file, folder or program; `%VAR%` expands here.
     Path(String),
+    /// A jump list item's own icon.
+    Jump(JumpIcon),
 }
 
 /// Which pass an extraction is.
@@ -62,24 +67,25 @@ pub fn shell_icon(source: &IconSource, pixels: u32, pass: IconPass) -> IconResul
             }
             expanded
         }
+        IconSource::Jump(icon) => return jump_icon(icon, pixels, pass),
     };
     let wide: Vec<u16> = parsing.encode_utf16().chain(std::iter::once(0)).collect();
+    // SAFETY: a COM call on this thread's apartment with a NUL-terminated
+    // name that outlives it.
+    let factory = unsafe { SHCreateItemFromParsingName::<_, _, IShellItemImageFactory>(PCWSTR(wide.as_ptr()), None) };
+    factory.map_or(IconResult::Unavailable, |factory| factory_icon(&factory, pixels, pass))
+}
+
+/// The icon `factory` makes, `pixels` square, in the pass `pass`.
+pub(in crate::platform) fn factory_icon(factory: &IShellItemImageFactory, pixels: u32, pass: IconPass) -> IconResult {
     let flags = match pass {
         IconPass::Cached => SIIGBF_ICONONLY | SIIGBF_INCACHEONLY,
         IconPass::Full => SIIGBF_ICONONLY,
     };
     let side = pixels.clamp(1, 512) as i32;
-    // SAFETY: COM calls on this thread's apartment with a NUL-terminated name
-    // that outlives them; the factory is released when it drops.
-    let bitmap = unsafe {
-        let Ok(factory) = SHCreateItemFromParsingName::<_, _, IShellItemImageFactory>(
-            PCWSTR(wide.as_ptr()),
-            None,
-        ) else {
-            return IconResult::Unavailable;
-        };
-        factory.GetImage(SIZE { cx: side, cy: side }, flags)
-    };
+    // SAFETY: a COM call on this thread's apartment; the bitmap it hands over
+    // is freed below.
+    let bitmap = unsafe { factory.GetImage(SIZE { cx: side, cy: side }, flags) };
     match bitmap {
         Ok(bitmap) => bitmap_pixels(bitmap).map_or(IconResult::Unavailable, IconResult::Pixels),
         Err(_) if pass == IconPass::Cached => IconResult::NotCached,

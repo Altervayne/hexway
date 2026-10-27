@@ -247,14 +247,17 @@ impl WindowFlyout {
                     TextAlignment::Leading,
                 )
             }
-            FlyoutRow::Action { action, label, note, access, .. } => self.draw_action_row(
-                context,
-                palette,
-                index,
-                (head, bounds),
-                (label, *access, action.opens_submenu()),
-                note.is_some(),
-            ),
+            FlyoutRow::Action { action, label, note, access, .. } => {
+                self.draw_jump_icon(context, index, head)?;
+                self.draw_action_row(
+                    context,
+                    palette,
+                    index,
+                    (head, bounds),
+                    (label, *access, action.opens_submenu()),
+                    note.is_some(),
+                )
+            }
         }
     }
 }

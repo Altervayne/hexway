@@ -11,6 +11,8 @@
 
 // Submodules.
 mod imagery_drain;
+#[cfg(test)]
+mod work_tests;
 
 // -- Std Imports --
 use std::time::{Duration, Instant};

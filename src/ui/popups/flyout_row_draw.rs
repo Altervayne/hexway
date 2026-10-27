@@ -46,6 +46,7 @@ impl WindowFlyout {
             }
         }
         self.wanted_card_icons(scale, &mut wanted);
+        self.wanted_jump_icons(scale, &mut wanted);
         wanted
     }
 

@@ -3,7 +3,8 @@
 //! its ID: stamped by its time and size, framed by the pure reader, and each
 //! link loaded from its exact bytes by the shell's link object over a
 //! memory stream. A link's title is its `System.Title`, an `@` resource
-//! resolved, else its target's name; a separator is left out. The trace
+//! resolved, else its target's name; its icon is its own icon location, else
+//! its target's; a separator is left out. The trace
 //! says, per app, the ID, the hash, whether the file is there and its size,
 //! what was read and any refusal, never a title or a path.
 
@@ -19,18 +20,22 @@ use windows::Win32::System::Com::StructuredStorage::{PROPVARIANT, PropVariantCle
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemFree, IPersistStream};
 use windows::Win32::System::Variant::VT_BOOL;
 use windows::Win32::UI::Shell::PropertiesSystem::IPropertyStore;
-use windows::Win32::UI::Shell::{IShellLinkW, SHCreateMemStream, SHGetNameFromIDList, SIGDN_NORMALDISPLAY, ShellLink};
+use windows::Win32::UI::Shell::{
+    ILGetSize, IShellLinkW, SHCreateMemStream, SHGetNameFromIDList, SIGDN_NORMALDISPLAY, ShellLink,
+};
 use windows::core::{GUID, Interface};
 
 // -- Crate Imports --
 use super::shown_text;
-use crate::jump::{Category, CustomCategory, FileRead, JumpItem, JumpTarget, MOST_BYTES, app_id_hash, parse};
+use crate::jump::{Category, CustomCategory, FileRead, JumpIcon, JumpItem, JumpTarget, MOST_BYTES, app_id_hash, parse};
 use crate::platform::foreign::read_text;
 use crate::platform::{KnownPlace, known_place, trace_jump_list};
 
 /// The folder of the apps' own files, under the roaming app data.
 const FOLDER: &str = r"Microsoft\Windows\Recent\CustomDestinations";
 const EXTENSION: &str = "customDestinations-ms";
+/// The room for a link's icon location, in UTF-16 units.
+const ICON_PATH_ROOM: usize = 260;
 
 /// `System.Title`.
 const TITLE: PROPERTYKEY = PROPERTYKEY { fmtid: GUID::from_u128(0xf29f85e0_4ff9_1068_ab91_08002b27b3d9), pid: 2 };
@@ -158,7 +163,31 @@ fn link_item(bytes: &[u8]) -> Option<JumpItem> {
                 text?
             }
         };
-        Some(JumpItem { title: shown_text(&title)?, target: JumpTarget::Link(bytes.to_vec()) })
+        Some(JumpItem { title: shown_text(&title)?, icon: link_icon(&link), target: JumpTarget::Link(bytes.to_vec()) })
+    }
+}
+
+/// Where a link's icon comes from: its own icon location, else its target.
+///
+/// # Safety
+/// COM must be entered on this thread.
+unsafe fn link_icon(link: &IShellLinkW) -> Option<JumpIcon> {
+    let mut path = [0u16; ICON_PATH_ROOM];
+    let mut index = 0i32;
+    // SAFETY: a buffer whose length the call is given and an index it
+    // writes; the target's list is copied, then freed once.
+    unsafe {
+        if link.GetIconLocation(&mut path, &mut index).is_ok() {
+            let length = path.iter().position(|unit| *unit == 0).unwrap_or(path.len());
+            let path = String::from_utf16_lossy(&path[..length]);
+            if !path.trim().is_empty() {
+                return Some(JumpIcon::Location { path, index });
+            }
+        }
+        let list = link.GetIDList().ok().filter(|list| !list.is_null())?;
+        let bytes = std::slice::from_raw_parts(list as *const u8, ILGetSize(Some(list)) as usize).to_vec();
+        CoTaskMemFree(Some(list as *const core::ffi::c_void));
+        Some(JumpIcon::Item(bytes))
     }
 }
 

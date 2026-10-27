@@ -117,6 +117,7 @@ impl WindowFlyout {
         }
         child.access_cues = self.access_cues;
         child.jump_rows = self.jump_rows;
+        child.jump_icons = self.jump_icons.clone();
         child.room = self.room;
         child.shift = self.shift;
         self.selected = Some(opener);

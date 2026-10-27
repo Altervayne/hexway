@@ -207,6 +207,8 @@ impl AppState {
         }
         self.probe_start_paths();
         self.check_account();
+        // Whether the person presents may have changed since the lists came.
+        self.hand_jump_lists_to_start();
         self.request_wanted_icons();
         // No button shows as active while Start is in front.
         self.refresh_window_lists();

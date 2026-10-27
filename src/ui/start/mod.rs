@@ -35,6 +35,7 @@ mod geometry;
 mod group_layout;
 mod home_keys;
 mod icons;
+mod jump_lists;
 mod keys;
 mod label_layout;
 mod layers;
@@ -96,6 +97,7 @@ pub use events::{
 };
 pub use self::{app_faces::button_face, geometry::{START_SIZE, rows_within, start_size}};
 pub use icons::{IconOf, IconRequest, page_icon_requests};
+pub use jump_lists::{JumpAsk, StartJumpList, jump_heading};
 pub(crate) use icons::icon_key;
 pub use self::{tile_face::{PictureFit, picture_request}, tiles::TileGlyph};
 pub(in crate::ui) use picker::{CropDrag, STAGE_HEIGHT, STAGE_WIDTH, box_frame, dragged_focus, letterbox, zoom_at};
@@ -117,6 +119,8 @@ pub struct Start {
     statuses: Vec<(String, TileStatus)>,
     actions: Vec<StartActionEntry>,
     apps: AppList,
+    /// The apps' jump lists as last read, by their IDs.
+    jump_lists: Vec<StartJumpList>,
     windows: Vec<StartWindow>,
     /// The person at the side panel's head, and what goes with it.
     account: account::AccountState,
@@ -188,6 +192,7 @@ impl Start {
             statuses: Vec::new(),
             actions: Vec::new(),
             apps: AppList::default(),
+            jump_lists: Vec::new(),
             windows: Vec::new(),
             account: account::AccountState::default(),
             seam: None,
@@ -239,26 +244,6 @@ impl Start {
         self.motion.caret_blink = caret_blink;
         self.double_click = double_click;
         self.fields.pointer.set_double_click(double_click);
-    }
-
-    /// The next moment Start wants to be woken, if any.
-    pub fn deadline(&self) -> Option<Instant> {
-        let confirm = self.confirm.as_ref().and_then(Confirm::arms_at);
-        let ask = self
-            .runs
-            .ask
-            .as_ref()
-            .and_then(|dialog| dialog.arming.as_ref().and_then(|arming| arming.arms_at()));
-        [confirm, ask, self.arrange_deadline(), self.tip_deadline()]
-            .into_iter()
-            .flatten()
-            .min()
-    }
-
-    /// The moment Start asked for came: what it shows may have armed, a dwell
-    /// may have fired.
-    pub fn on_deadline(&mut self) -> StartOutcome {
-        self.on_deadline_at(Instant::now())
     }
 
     fn page_count(&self) -> usize {
