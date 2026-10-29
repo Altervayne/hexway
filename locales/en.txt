@@ -169,6 +169,9 @@ hive_all_on_screen = Hive all windows on this screen
 close_window = Close window
 pin_to_bar = Pin to bar
 unpin_from_bar = Unpin from bar
+# Points a pin whose app is listed again under a new Start entry at that entry.
+# {app}: the app's name.
+update_pin = Update pin to {app}
 pin_to_start = Pin to Start
 # Opens Start's picker for the icon Hexway shows for the app everywhere.
 app_icon = Change icon...
@@ -1917,6 +1920,8 @@ reset = reset Start
 add_to_side = add {name} to the side panel
 # {name}: the item's name.
 remove_from_side = remove {name} from the side panel
+# {app}: the app the tile opens now.
+update_tile = update tile to {app}
 
 [start.said]
 # What the footer says after an edit. {name}: the tile's name; {folder}: the
@@ -2017,6 +2022,9 @@ rename = Rename
 picked_into_folder = Put the picked tiles in a group
 remove_from_folder = Remove from group
 unpin_from_start = Unpin from Start
+# Points a tile whose app is listed again under a new Start entry at that entry.
+# {app}: the app's name.
+update_tile = Update tile to {app}
 unpin_folder = Unpin group
 # A group's menu row that puts its tiles back on the page.
 ungroup = Ungroup

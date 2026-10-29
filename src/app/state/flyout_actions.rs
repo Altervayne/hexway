@@ -135,6 +135,7 @@ impl AppState {
                 action(MenuAction::PinToBar, text(PIN_TO_BAR), note, true, None)
             }
         });
+        rows.extend(self.update_pin_row(&slot));
         if self.start_pin_target(&slot).is_some() {
             rows.push(action(
                 MenuAction::PinToStart,

@@ -20,6 +20,7 @@ use crate::app::windows::grouping::{ListRules, ListSlot, in_dragged_order, list_
 use crate::app::windows::identity::program_path;
 use crate::app::windows::launch_pending::shows_empty;
 use crate::app::windows::model::WindowEntry;
+use crate::app::windows::pin_identity::button_app;
 use crate::config::{BarModule, PinRecord, WindowButtons};
 use crate::platform::{Foreground, foreground};
 use crate::render::DpiScale;
@@ -168,7 +169,7 @@ impl AppState {
         entry
             .and_then(|entry| self.windows.lookup.app_of(entry))
             .map(|app| app.display_name.clone())
-            .or_else(|| slot.pin.and_then(|index| pins.get(index)).map(pin_name))
+            .or_else(|| slot.pin.and_then(|index| pins.get(index)).map(|pin| self.pin_face(pin).0))
             .or_else(|| entry.map(|entry| program_name(program_path(entry))))
             .unwrap_or_default()
     }
@@ -189,9 +190,9 @@ impl AppState {
             .filter_map(|bits| model.entry(*bits))
             .collect();
         let pin = slot.pin.and_then(|index| pins.get(index));
-        let app = entries
-            .first()
-            .and_then(|entry| self.windows.lookup.app_of(entry));
+        let window_app = entries.first().and_then(|entry| self.windows.lookup.app_of(entry));
+        // A button that holds only its pin shows what the pin's app is now.
+        let app = button_app(window_app, !entries.is_empty(), || pin.map(|pin| self.pin_face(pin)));
         let in_front = entries.iter().find(|entry| {
             model
                 .active()
@@ -200,7 +201,8 @@ impl AppState {
         let recent = entries.iter().max_by_key(|entry| entry.last_active);
         let shown = in_front.or(recent).copied();
         let app_name = app
-            .map(|app| app.display_name.clone())
+            .as_ref()
+            .map(|(name, _)| name.clone())
             .or_else(|| pin.and_then(|pin| pin.label.clone()));
         let label = match shown {
             Some(entry) if wide && entries.len() > 1 => app_name
@@ -213,7 +215,7 @@ impl AppState {
                 .unwrap_or_default(),
         };
         let icon = app
-            .map(|app| IconOf::App(app.parsing_name.clone()))
+            .map(|(_, icon)| icon)
             .or_else(|| pin.map(pin_icon))
             .or_else(|| {
                 let path = program_path(entries.first()?);

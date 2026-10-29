@@ -113,7 +113,8 @@ impl AppState {
         let Some(page) = layout.pages.first() else {
             return;
         };
-        let wanted = page_icon_requests(page, DpiScale::from_dots_per_inch(self.start.dpi));
+        let scale = DpiScale::from_dots_per_inch(self.start.dpi);
+        let wanted = page_icon_requests(page, scale, self.start.start.app_list());
         self.icons.first_page = wanted.iter().map(|request| request.key).collect();
         self.request_icons(wanted);
     }

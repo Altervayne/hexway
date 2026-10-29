@@ -86,9 +86,7 @@ pub enum StartButton {
 /// positions outside Start too.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum StartPointerEvent {
-    Moved {
-        position: LogicalPoint,
-    },
+    Moved { position: LogicalPoint },
     Exited,
     Pressed {
         position: LogicalPoint,
@@ -180,6 +178,8 @@ pub enum StartAction {
     PickPicture,
     /// Change the layout, as one step.
     Edit(LayoutEdit),
+    /// Point the tile `record` at the app now listed for its program.
+    UpdateTile { record: String },
     Undo,
     Redo,
     /// Save the changes a failed save left unsaved.

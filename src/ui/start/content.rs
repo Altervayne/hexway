@@ -55,7 +55,13 @@ impl Start {
         changed
     }
 
-    /// The installed apps, after an enumeration.
+    /// The installed apps as last handed over.
+    pub fn app_list(&self) -> &AppList {
+        &self.apps
+    }
+
+    /// The installed apps, after an enumeration or a change in what a tile
+    /// whose app is gone shows.
     pub fn set_apps(&mut self, apps: AppList) -> bool {
         let changed = apps != self.apps;
         self.apps = apps;

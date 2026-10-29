@@ -274,7 +274,7 @@ mod tests {
     #[test]
     fn an_all_apps_menu_opens_with_the_well_first_and_asks_for_a_fresh_read() {
         let mut start = opened(Vec::new());
-        start.apps = AppList { apps: vec![app()], known: true };
+        start.apps = AppList { apps: vec![app()], known: true, identities: Vec::new() };
         let anchor = LogicalPoint { x: 40.0, y: 40.0 };
         let outcome = start.open_menu_on(Some(Target::AppRow(0)), anchor);
         assert_eq!(outcome.action, StartAction::Jump(JumpAsk::Read { id: "Vendor.Browser.Id".to_owned() }), "nothing read yet");
@@ -297,7 +297,7 @@ mod tests {
     #[test]
     fn the_header_and_headings_hit_as_the_plate_and_an_item_as_its_row() {
         let mut start = opened(Vec::new());
-        start.apps = AppList { apps: vec![app()], known: true };
+        start.apps = AppList { apps: vec![app()], known: true, identities: Vec::new() };
         start.set_jump_lists(vec![list(sections())]);
         start.open_menu_on(Some(Target::AppRow(0)), LogicalPoint { x: 40.0, y: 40.0 });
         start.record_context_menu_hits();
@@ -331,7 +331,7 @@ mod tests {
             appearance: Default::default(),
         });
         let mut start = opened(vec![tile]);
-        start.apps = AppList { apps: vec![app()], known: true };
+        start.apps = AppList { apps: vec![app()], known: true, identities: Vec::new() };
         start.set_jump_lists(vec![list(sections())]);
         let anchor = LogicalPoint { x: 40.0, y: 40.0 };
         let header = |start: &crate::ui::start::Start| {
@@ -348,7 +348,7 @@ mod tests {
     #[test]
     fn a_right_click_on_a_recent_item_opens_open_and_remove_in_the_cascade() {
         let mut start = opened(Vec::new());
-        start.apps = AppList { apps: vec![app()], known: true };
+        start.apps = AppList { apps: vec![app()], known: true, identities: Vec::new() };
         start.set_jump_lists(vec![list(sections())]);
         start.open_menu_on(Some(Target::AppRow(0)), LogicalPoint { x: 40.0, y: 40.0 });
         start.open_menu_on(Some(Target::ContextRow(2)), LogicalPoint { x: 60.0, y: 90.0 });

@@ -164,6 +164,12 @@ impl AppState {
     /// Commit a bar edit as one step of the bar's own history, and show it.
     /// Returns whether it was made.
     pub(super) fn commit_bar_edit(&mut self, label: TextKey, operations: &[StoreOperation]) -> bool {
+        self.commit_bar_step(Phrase::new(label), operations)
+    }
+
+    /// Commit a bar edit as one step of the bar's own history named `label`,
+    /// and show it. Returns whether it was made.
+    pub(super) fn commit_bar_step(&mut self, label: Phrase, operations: &[StoreOperation]) -> bool {
         if !self.leaves_start_alone(operations) {
             return false;
         }
@@ -171,10 +177,7 @@ impl AppState {
             Ok(mut committed) => {
                 let changes = std::mem::take(&mut committed.changes);
                 if !changes.is_empty() {
-                    self.windows.bar_history.record(Step {
-                        label: Phrase::new(label),
-                        changes,
-                    });
+                    self.windows.bar_history.record(Step { label, changes });
                 }
                 self.hand_to_writer(committed);
                 self.refresh_window_lists();

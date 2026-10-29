@@ -119,6 +119,7 @@ hive_all_on_screen = Ruche de toutes les fenêtres de l'écran
 close_window = Fermer la fenêtre
 pin_to_bar = Épingler à la barre
 unpin_from_bar = Détacher de la barre
+update_pin = Mettre à jour l'épingle vers {app}
 pin_to_start = Épingler à Démarrer
 app_icon = Changer l'icône...
 close_all[one] = Fermer {count} fenêtre
@@ -1410,6 +1411,7 @@ ungroup = dissociation du groupe {name}
 reset = réinitialisation de Démarrer
 add_to_side = ajout au panneau latéral ({name})
 remove_from_side = retrait du panneau latéral ({name})
+update_tile = mise à jour de la vignette ({app})
 
 [start.said]
 added_to = Vignette {name} ajoutée au groupe {folder}.
@@ -1480,6 +1482,7 @@ rename = Renommer
 picked_into_folder = Mettre les vignettes choisies dans un groupe
 remove_from_folder = Retirer du groupe
 unpin_from_start = Désépingler de Démarrer
+update_tile = Mettre à jour la vignette vers {app}
 unpin_folder = Désépingler le groupe
 ungroup = Dissocier
 set_in_launcher = Défini dans config.ini {section}

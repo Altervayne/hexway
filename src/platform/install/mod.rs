@@ -31,7 +31,7 @@ pub use known_folders::{
 };
 pub use private_folder::{create_private_folder, is_private_folder};
 pub use process_end::wait_for_process_end;
-pub use program_version::program_version;
+pub use program_version::{ProgramStrings, program_strings, program_version};
 pub use recycle_bin::{Recycling, recycle_folder};
 pub use setup_lock::SetupLock;
 pub use shortcut::{shortcut_target, write_shortcut};

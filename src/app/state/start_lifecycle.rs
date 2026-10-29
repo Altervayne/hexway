@@ -206,6 +206,7 @@ impl AppState {
             self.mark_start_open_on(window, true);
         }
         self.probe_start_paths();
+        self.request_program_names(false);
         self.check_account();
         // Whether the person presents may have changed since the lists came.
         self.hand_jump_lists_to_start();

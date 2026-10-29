@@ -149,6 +149,9 @@ mod tests {
         assert_eq!(probe_path(r"%SystemRoot%\System32\notepad.exe"), PathPresence::Present);
         assert_eq!(probe_path(r"%SystemRoot%\System32\no such hexway file.txt"), PathPresence::Missing);
         assert_eq!(probe_path(r"\\server\share\Hexway"), PathPresence::Unknown, "a share is never touched");
+        for program in [r"\\server\share\tool.exe", r"\\?\UNC\server\share\tool.exe"] {
+            assert_eq!(probe_path(program), PathPresence::Unknown, "a program on a share is never read: {program}");
+        }
     }
 
     #[test]

@@ -25,8 +25,11 @@ use crate::ui::start::start_menu_copy::{
     ADD_A_PAGE, ADD_TO_SIDE, DELETE_PAGE, DONE_EDITING, EDIT_START, ICON_AND_IMAGE, LOCK_LAYOUT, MOVE_LEFT, MOVE_RIGHT,
     NEW_TAB, NEW_TAB_PANEL, OPEN, OPEN_FILE_LOCATION, OPEN_FOLDER, PICKED_INTO_FOLDER, PIN_TO_START,
     REMOVE_FROM_FOLDER, REMOVE_FROM_SIDE, REMOVE_TAB, REMOVE_TAB_PANEL, RENAME, RENAME_TAB, RESET_LAYOUT, RUN_AS_ADMINISTRATOR,
-    UNPIN_FOLDER, UNPIN_FROM_START,
+    UNPIN_FOLDER, UNPIN_FROM_START, UPDATE_TILE,
 };
+
+/// An app's usual name, as a row naming it shows it; a longer one trims.
+const USUAL_APP: &str = "Media Player";
 
 /// The actions the default side panel names.
 const DEFAULT_ACTIONS: [&str; 7] =
@@ -133,6 +136,9 @@ fn every_start_menu_row_fits_a_menu() {
     let keys: Vec<TextKey> = rows.into_iter().chain(power).chain(account).collect();
     // A row past the cap trims, so the pseudo-locale is not held to it.
     for catalog in shipped() {
+        let update = catalog.fill(UPDATE_TILE, [USUAL_APP]);
+        let width = context.measure_text(&update, TextStyle::Body).width;
+        assert!(width <= room, "{} {update:?} needs {width}, a menu row has {room}", catalog.tag());
         let styled = keys.iter().map(|key| (*key, TextStyle::Body));
         for (key, style) in styled.chain(notes.iter().map(|note| (*note, TextStyle::Caption))) {
             let text = catalog.text(key);

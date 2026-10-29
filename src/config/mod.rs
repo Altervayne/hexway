@@ -153,9 +153,9 @@ pub use tray::{TrayIconRecord, TrayIdentity, TrayPlace, TraySlot, parse_guid, tr
 pub use trust::{TrustFile, default_trust_path, load_trust, save_trust};
 pub(crate) use trust::sha256_hex;
 pub use windows::{BarAlignment, PinRecord, PinStep, WindowButtons, WindowExpand, WindowGrouping, WindowScope};
-pub use windows::{pin_from_menu, pinned_id, same_target_text, unpin_from_bar, untrusted_pin};
+pub use windows::{made_pin_trust, pin_from_menu, pinned_id, retarget_record, same_target_text, unpin_from_bar, untrusted_pin};
 #[cfg(test)]
-pub use windows::{made_pin_trust, pin_to_bar};
+pub use windows::pin_to_bar;
 
 // -- Crate Imports --
 use diagnostic::{FilePolicy, report_lines};

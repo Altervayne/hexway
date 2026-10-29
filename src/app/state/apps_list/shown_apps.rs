@@ -1,0 +1,117 @@
+//! What the pins and Start's tiles of installed apps show, and the list as
+//! Start shows it. Each is derived from the list and the programs read
+//! (`pin_identity`) every time it is drawn, and nothing here writes: a pin
+//! or a tile whose stored app left the list shows the app now listed for its
+//! program, or the program itself, until the person updates it.
+
+// -- Crate Imports --
+use super::super::AppState;
+use crate::app::windows::app_lookup::start_app_jump_list_id;
+use crate::app::windows::pin_identity::{Shown, pin_shown, shown_identity, tile_identity};
+use crate::app::windows::program_cache::held;
+use crate::config::{AppIconTarget, PinRecord, TileTarget, app_icon_for, resolve_start_layout};
+use crate::platform::ProgramStrings;
+use crate::ui::{AppList, IconOf, StartApp, TileIdentity};
+
+impl AppState {
+    /// What `target`, falling back to `target_path`, shows as now.
+    pub(in crate::app::state) fn shown_of(&self, target: &TileTarget, target_path: Option<&str>) -> Shown<'_> {
+        let cache = held(&self.apps.programs);
+        shown_identity(target, target_path, &self.windows.lookup, self.apps.is_known(), &|path| cache.exists(path))
+    }
+
+    /// The names the program a target shows as gives itself, as last read.
+    fn strings_of(&self, shown: &Shown<'_>) -> Option<ProgramStrings> {
+        match shown {
+            Shown::Program(path) => held(&self.apps.programs).strings_of(path).cloned(),
+            Shown::App(_) | Shown::Rematched(_) | Shown::AsStored => None,
+        }
+    }
+
+    /// Whether the person chose an icon for `target`, wherever it shows.
+    fn chose_icon_for(&self, target: &TileTarget) -> bool {
+        let icons = self.settings.session.store().start().app_icons();
+        AppIconTarget::of_tile(target).is_some_and(|target| app_icon_for(icons, &target).is_some())
+    }
+
+    /// The name and icon a pin shows on a button with no window.
+    pub(in crate::app::state) fn pin_face(&self, pin: &PinRecord) -> (String, IconOf) {
+        let shown = self.shown_of(&pin.target, pin.target_path.as_deref());
+        let strings = self.strings_of(&shown);
+        pin_shown(pin, &shown, strings.as_ref(), self.chose_icon_for(&pin.target))
+    }
+
+    /// What each Start tile whose app left the list shows in its place, once
+    /// per stored app and program.
+    fn tile_identities(&self) -> Vec<TileIdentity> {
+        let store = self.settings.session.store();
+        let layout = resolve_start_layout(store.start(), &self.settings.effective.launcher.entries);
+        let mut identities: Vec<TileIdentity> = Vec::new();
+        for tile in layout.tiles() {
+            let Some(target @ TileTarget::App(parsing_name)) = &tile.target else {
+                continue;
+            };
+            let seen = |identity: &TileIdentity| {
+                identity.parsing_name.eq_ignore_ascii_case(parsing_name) && identity.target_path == tile.target_path
+            };
+            if identities.iter().any(seen) {
+                continue;
+            }
+            let shown = self.shown_of(target, tile.target_path.as_deref());
+            let strings = self.strings_of(&shown);
+            let stored = (parsing_name.as_str(), tile.target_path.as_deref());
+            let face = (strings.as_ref(), self.chose_icon_for(target));
+            identities.extend(tile_identity(stored, &shown, face, &layout));
+        }
+        identities
+    }
+
+    /// The programs the pins and Start's tiles show as when their app left
+    /// the list and no listed app runs them, so their names are worth
+    /// reading.
+    pub(in crate::app::state) fn wanted_programs(&self) -> Vec<String> {
+        let store = self.settings.session.store();
+        let layout = resolve_start_layout(store.start(), &self.settings.effective.launcher.entries);
+        let pins = store.pins().iter().map(|pin| (&pin.target, &pin.target_path));
+        let tiles = layout.tiles().filter_map(|tile| Some((tile.target.as_ref()?, &tile.target_path)));
+        let mut wanted: Vec<String> = Vec::new();
+        for (target, target_path) in pins.chain(tiles) {
+            let lookup = &self.windows.lookup;
+            let shown = shown_identity(target, target_path.as_deref(), lookup, self.apps.is_known(), &|_| true);
+            if let Shown::Program(path) = shown {
+                if !wanted.contains(&path) {
+                    wanted.push(path);
+                }
+            }
+        }
+        wanted
+    }
+
+    /// Give Start the list as it shows it, with what each tile whose app left
+    /// it shows instead.
+    pub(in crate::app::state) fn hand_apps_to_start(&mut self) {
+        let first = self.apps.first.clone().unwrap_or_default();
+        let list = AppList {
+            known: self.apps.known,
+            apps: self
+                .apps
+                .apps
+                .iter()
+                .map(|app| {
+                    let name = app.parsing_name.to_lowercase();
+                    StartApp {
+                        name: app.display_name.clone(),
+                        parsing_name: app.parsing_name.clone(),
+                        link_target: app.link_target.clone(),
+                        is_new: !first.contains(&name) && !self.apps.opened.contains(&name),
+                        jump_id: start_app_jump_list_id(app).0,
+                    }
+                })
+                .collect(),
+            identities: self.tile_identities(),
+        };
+        if self.start.start.set_apps(list) && self.start.visible {
+            self.start.handle.invalidate_all();
+        }
+    }
+}

@@ -35,6 +35,7 @@ const RENAME_PAGE: TemplateKey<1> = TemplateKey::new("start.edit.rename_page", [
 const ADD_PAGE: TextKey = TextKey::new("start.edit.add_page");
 const MOVE_PAGE: TemplateKey<2> = TemplateKey::new("start.edit.move_page", ["from", "to"]);
 const PIN: TemplateKey<1> = TemplateKey::new("start.edit.pin", ["name"]);
+const UPDATE_TILE: TemplateKey<1> = TemplateKey::new("start.edit.update_tile", ["app"]);
 const REMOVE_EMPTY_PAGES: TextKey = TextKey::new("start.edit.remove_empty_pages");
 const DELETE_PAGE: TemplateKey<1> = TemplateKey::new("start.edit.delete_page", ["page"]);
 const FOLDER_FROM_TILES: PluralKey<0> = PluralKey::new("start.edit.folder_from_tiles", []);
@@ -177,6 +178,7 @@ pub fn edit_label(label: &EditLabel, catalog: &Catalog) -> String {
             catalog.fill(MOVE_PAGE, [&from.to_string(), &to.to_string()])
         }
         EditLabel::Pin(label) => catalog.fill(PIN, [label]),
+        EditLabel::UpdateTile(app) => catalog.fill(UPDATE_TILE, [app]),
         EditLabel::RemoveEmptyPages => catalog.text(REMOVE_EMPTY_PAGES).to_owned(),
         EditLabel::DeletePage(page) => catalog.fill(DELETE_PAGE, [&page.to_string()]),
         EditLabel::FolderFromTiles(count) => catalog.count(FOLDER_FROM_TILES, *count, []),

@@ -7,6 +7,7 @@
 // -- Crate Imports --
 use super::Start;
 use super::all_apps::visible_app_rows;
+use super::apps::AppList;
 use super::draw::requested_slots;
 use super::tile_face::PictureFit;
 use super::tiles::{merging_icon_side, placements};
@@ -124,8 +125,12 @@ pub fn icon_key(of: &IconOf, pixels: u32) -> u64 {
     hash
 }
 
-/// What a tile's icon is of, if it has one: an app, or a path.
-pub(super) fn tile_icon(tile: &StartTile) -> Option<IconOf> {
+/// What a tile's icon is of, if it has one: an app, or a path; for a tile
+/// whose app `apps` no longer holds, what it shows in its place.
+pub(super) fn tile_icon(tile: &StartTile, apps: &AppList) -> Option<IconOf> {
+    if let Some(identity) = apps.identity_of(tile) {
+        return Some(identity.icon.clone());
+    }
     match &tile.target {
         Some(TileTarget::App(name)) => Some(IconOf::App(name.clone())),
         Some(TileTarget::Path(path)) => Some(IconOf::Path(path.clone())),
@@ -135,13 +140,13 @@ pub(super) fn tile_icon(tile: &StartTile) -> Option<IconOf> {
 
 /// The icon sizes a page item draws, in DIPs. A tile filled by its own
 /// picture draws no icon.
-fn item_icon_sizes(item: &StartItem) -> Vec<(IconOf, f32)> {
+fn item_icon_sizes(item: &StartItem, apps: &AppList) -> Vec<(IconOf, f32)> {
     match item {
         StartItem::Tile(tile) => {
             if super::tile_face::filled_picture(tile).is_some() {
                 return Vec::new();
             }
-            let Some(of) = tile_icon(tile) else {
+            let Some(of) = tile_icon(tile, apps) else {
                 return Vec::new();
             };
             match tile.size {
@@ -156,7 +161,7 @@ fn item_icon_sizes(item: &StartItem) -> Vec<(IconOf, f32)> {
             tiles
                 .iter()
                 .take(slots.len())
-                .filter_map(tile_icon)
+                .filter_map(|tile| tile_icon(tile, apps))
                 .map(|of| (of, side))
                 .collect()
         }
@@ -166,7 +171,7 @@ fn item_icon_sizes(item: &StartItem) -> Vec<(IconOf, f32)> {
 
 /// The icons a page's shown tiles want at `scale`, those of every tab of
 /// its panels included, so a tab shows its icons the moment it is picked.
-pub fn page_icon_requests(page: &StartPage, scale: DpiScale) -> Vec<IconRequest> {
+pub fn page_icon_requests(page: &StartPage, scale: DpiScale, apps: &AppList) -> Vec<IconRequest> {
     let mut wanted = Vec::new();
     let shown_rows = crate::config::GRID_ROWS;
     for (item, placed) in page.items.iter().zip(placements(page)) {
@@ -175,15 +180,15 @@ pub fn page_icon_requests(page: &StartPage, scale: DpiScale) -> Vec<IconRequest>
         }
         let in_tabs = item.tabs().iter().flat_map(|tab| tab.items.iter());
         for item in std::iter::once(item).chain(in_tabs) {
-            item_requests(&mut wanted, item, scale);
+            item_requests(&mut wanted, item, scale, apps);
         }
     }
     wanted
 }
 
 /// The icons and pictures one item draws at `scale`.
-fn item_requests(wanted: &mut Vec<IconRequest>, item: &StartItem, scale: DpiScale) {
-    for (of, side) in item_icon_sizes(item) {
+fn item_requests(wanted: &mut Vec<IconRequest>, item: &StartItem, scale: DpiScale, apps: &AppList) {
+    for (of, side) in item_icon_sizes(item, apps) {
         push_request(wanted, of, side, scale);
     }
     if let StartItem::Tile(tile) = item {
@@ -236,10 +241,10 @@ impl Start {
             return wanted;
         }
         if let Some(page) = self.layout.pages.get(self.page) {
-            wanted.extend(page_icon_requests(page, scale));
+            wanted.extend(page_icon_requests(page, scale, &self.apps));
         }
         if let Some(StartItem::Folder { tiles, .. }) = self.open_folder_item() {
-            for of in tiles.iter().filter_map(tile_icon) {
+            for of in tiles.iter().filter_map(|tile| tile_icon(tile, &self.apps)) {
                 push_request(&mut wanted, of, 32.0, scale);
             }
         }
@@ -249,11 +254,11 @@ impl Start {
                 size: drag.size,
                 ..tile.clone()
             });
-            for (of, side) in item_icon_sizes(&shown) {
+            for (of, side) in item_icon_sizes(&shown, &self.apps) {
                 push_request(&mut wanted, of, side, scale);
             }
             if let StartItem::Tile(tile) = &shown {
-                if let Some(of) = tile_icon(tile) {
+                if let Some(of) = tile_icon(tile, &self.apps) {
                     push_request(&mut wanted, of, merging_icon_side(drag.footprint), scale);
                 }
             }
@@ -261,7 +266,7 @@ impl Start {
             let target = drag.merge.and_then(|spot| self.spot_item(spot));
             if let Some(StartItem::Tile(target)) = target {
                 let side = requested_slots(target.size.cells()).first().map_or(20.0, |slot| slot.side);
-                for of in [tile_icon(target), tile_icon(&tile)].into_iter().flatten() {
+                for of in [tile_icon(target, &self.apps), tile_icon(&tile, &self.apps)].into_iter().flatten() {
                     push_request(&mut wanted, of, side, scale);
                 }
             }

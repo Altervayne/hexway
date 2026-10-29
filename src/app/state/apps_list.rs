@@ -6,7 +6,15 @@
 //! covers. No cache file: tiles never need the list to draw or launch. An app
 //! is "New" when it appeared after the first enumeration of the session and
 //! has not been opened since, and only a complete enumeration may ever say an
-//! app is gone.
+//! app is gone. Pins and tiles whose app left the list show what stands in
+//! for it (`shown_apps`), from each list and the names their programs give
+//! themselves (`program_names`), which a change and each new list read again;
+//! the person may point one at the app now listed (`update_target`).
+
+// Submodules.
+pub(super) mod program_names;
+mod shown_apps;
+mod update_target;
 
 // -- Std Imports --
 use std::sync::atomic::AtomicBool;
@@ -16,12 +24,12 @@ use std::time::{Duration, Instant};
 use super::AppState;
 use super::timers::{APPS_SETTLE_DELAY, APPS_SETTLE_TIMER};
 use crate::app::request_worker::{OutcomeQueue, RequestWorker, ServeOrder, outcome_queue, take_outcomes};
-use crate::app::windows::app_lookup::{AppLookup, start_app_jump_list_id};
+use crate::app::windows::app_lookup::AppLookup;
+use crate::app::windows::program_cache::{SharedProgramCache, held};
 use crate::config::{TileTarget, expand_environment_variables};
 use crate::error::Error;
 use crate::locale::folded_text;
 use crate::platform::{DetectedShells, EnumerationEnd, InstalledApp, SystemEvent, detect_shells, enumerate_installed_apps};
-use crate::ui::{AppList, StartApp};
 
 /// A list older than this is refreshed when Start opens.
 const STALE_AFTER: Duration = Duration::from_secs(120);
@@ -52,6 +60,8 @@ pub(super) struct InstalledApps {
     again: bool,
     /// The shells found with the last list; none until one lands.
     pub(super) shells: Option<DetectedShells>,
+    /// What programs say about themselves, shared with the imagery worker.
+    pub(super) programs: SharedProgramCache,
 }
 
 impl InstalledApps {
@@ -118,6 +128,7 @@ impl AppState {
     /// The shell reported a change: enumerate again once it settles.
     pub(super) fn on_apps_folder_changed(&mut self) {
         self.forget_unavailable_icons();
+        held(&self.apps.programs).look_again();
         if let Err(error) = self
             .host
             .handle()
@@ -168,11 +179,7 @@ impl AppState {
                 Ok(mut list) => {
                     sort_apps(&mut list);
                     if self.apps.first.is_none() {
-                        self.apps.first = Some(
-                            list.iter()
-                                .map(|app| app.parsing_name.to_lowercase())
-                                .collect(),
-                        );
+                        self.apps.first = Some(list.iter().map(|app| app.parsing_name.to_lowercase()).collect());
                     }
                     self.apps.apps = list;
                     self.apps.known = true;
@@ -191,6 +198,7 @@ impl AppState {
         if landed {
             let first_list = !self.icons.prefetched;
             self.windows.lookup = AppLookup::new(&self.apps.apps);
+            self.request_program_names(true);
             self.refresh_window_lists();
             self.hand_apps_to_start();
             self.start_routine_waiting_for_apps(true);
@@ -209,32 +217,6 @@ impl AppState {
         if !self.apps.opened.contains(&name) {
             self.apps.opened.push(name);
             self.hand_apps_to_start();
-        }
-    }
-
-    /// Give Start the list as it shows it.
-    pub(super) fn hand_apps_to_start(&mut self) {
-        let first = self.apps.first.clone().unwrap_or_default();
-        let list = AppList {
-            known: self.apps.known,
-            apps: self
-                .apps
-                .apps
-                .iter()
-                .map(|app| {
-                    let name = app.parsing_name.to_lowercase();
-                    StartApp {
-                        name: app.display_name.clone(),
-                        parsing_name: app.parsing_name.clone(),
-                        link_target: app.link_target.clone(),
-                        is_new: !first.contains(&name) && !self.apps.opened.contains(&name),
-                        jump_id: start_app_jump_list_id(app).0,
-                    }
-                })
-                .collect(),
-        };
-        if self.start.start.set_apps(list) && self.start.visible {
-            self.start.handle.invalidate_all();
         }
     }
 }

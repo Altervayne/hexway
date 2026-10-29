@@ -61,7 +61,7 @@ impl Start {
             let cell = square(bounds, slot.x, slot.y, slot.side);
             match slot_holds(slots.len(), tiles.len(), index) {
                 SlotHolds::Tile(tile) => {
-                    let face = tile_icon(&tiles[tile]);
+                    let face = tile_icon(&tiles[tile], &self.apps);
                     self.draw_icon(context, palette, tile_glyph(&tiles[tile]), cell, 1.0, face.as_ref())?;
                 }
                 SlotHolds::More(more) => self.draw_more_chip(context, palette, cell, more)?,

@@ -1,6 +1,7 @@
 //! A tile's menus: on the page or in a tab (a running app's windows and
-//! "New window" first, then open it, add it to the side panel, its sizes (a
-//! group's freeform), rename,
+//! "New window" first, then open it, add it to the side panel, point it at
+//! the app its program is listed under now, its sizes (a group's freeform),
+//! rename,
 //! put the picked tiles in a group, take a group apart, unpin it) and in an
 //! open group (open it, take it out, rename, unpin). Edit mode never
 //! launches, so there a tile's menu offers nothing that opens or runs: no
@@ -12,10 +13,11 @@
 use super::super::start_menu_copy::{
     ICON_AND_IMAGE, OPEN, OPEN_FOLDER, PICKED_INTO_FOLDER, REMOVE_FROM_FOLDER, RENAME,
     SET_IN_LAUNCHER, SIZE_LARGE, SIZE_MEDIUM, SIZE_SMALL, SIZE_WIDE, UNGROUP, UNPIN_FOLDER,
-    UNPIN_FOLDER_QUESTION, UNPIN_FROM_START, VERB_UNPIN,
+    UNPIN_FOLDER_QUESTION, UNPIN_FROM_START, UPDATE_TILE, VERB_UNPIN,
 };
+use super::super::apps::pinned_place;
 use super::super::drag::Spot;
-use super::super::{Start, StartRun, Target};
+use super::super::{Start, StartAction, StartRun, Target};
 use super::NameSubject;
 use super::menu_row::{MenuAction, MenuRow};
 use crate::config::{GROUP_FOOTPRINTS, ItemAddress, LayoutEdit, StartItem, StartTile, TileSize, TileTarget};
@@ -64,8 +66,9 @@ impl Start {
                 rows.push(if rows.is_empty() { open_row } else { open_row.separated() });
             }
         }
-        if let StartItem::Tile(StartTile { target: Some(target), label, .. }) = item {
+        if let StartItem::Tile(tile @ StartTile { target: Some(target), label, .. }) = item {
             rows.extend(self.side_row(target, label));
+            rows.extend(self.update_row(tile));
         }
         if folder {
             rows.extend(self.freeform_size_rows(item.footprint(), (&address, spot), GROUP_FOOTPRINTS));
@@ -154,6 +157,7 @@ impl Start {
         if let Some(target) = &tile.target {
             rows.extend(self.side_row(target, &tile.label));
         }
+        rows.extend(self.update_row(tile));
         let remove = MenuRow::new(self.text(REMOVE_FROM_FOLDER), Some(&glyph_edit::EXTERNAL), MenuAction::Edit(out));
         rows.push(if rows.len() > 1 { remove.separated() } else { remove });
         if !tile.locked {
@@ -165,6 +169,20 @@ impl Start {
         }
         rows.push(self.unpin_row(&StartItem::Tile(tile.clone()), address));
         rows
+    }
+
+    /// "Update tile to ...", for a tile whose app the list no longer holds
+    /// while one app it holds runs the tile's program, and Start holds no
+    /// tile of that app: offered, never done on its own.
+    fn update_row(&self, tile: &StartTile) -> Option<MenuRow> {
+        let identity = self.apps.identity_of(tile)?;
+        let update_to = identity.update_to.as_deref()?;
+        if pinned_place(&self.layout, update_to).is_some() {
+            return None;
+        }
+        let record = tile.record.clone()?;
+        let label = self.catalog.fill(UPDATE_TILE, [identity.name.as_deref().unwrap_or_default()]);
+        Some(MenuRow::new(&label, None, MenuAction::Request(StartAction::UpdateTile { record })))
     }
 
     /// A routine's or quick command's tile rows: Run, then the rest; no Run
@@ -269,7 +287,7 @@ mod tests {
     use super::super::super::drag::Spot;
     use super::super::super::drag::drag_harness::Harness;
     use super::super::super::start_menu_copy::{EDIT_ROUTINE, OPEN, OPEN_FOLDER, RENAME, RUN};
-    use super::super::menu_row::MenuRow;
+    use super::super::menu_row::{MenuAction, MenuRow};
     use crate::config::TileTarget;
     use crate::locale::TextKey;
     use crate::ui::copy::NEW_WINDOW;
@@ -350,5 +368,33 @@ mod tests {
             assert!(!in_group.is_empty());
             assert_eq!(launches(&harness, &in_group), !editing, "in an open group, editing {editing}");
         }
+    }
+
+    #[test]
+    fn only_a_tile_whose_app_is_listed_again_under_a_new_entry_offers_to_update() {
+        use crate::ui::start::apps::{AppList, TileIdentity};
+        use crate::ui::start::{IconOf, StartAction};
+        let mut harness = Harness::new(LAYOUT, false);
+        let update = |harness: &Harness| {
+            let rows = harness.start.tile_rows(Spot::page(0));
+            let label = harness.start.catalog.fill(super::UPDATE_TILE, ["Plain Two"]);
+            rows.into_iter().filter(|row| row.label == label).map(|row| row.action).collect::<Vec<_>>()
+        };
+        assert!(update(&harness).is_empty(), "nothing stands in for its app");
+        let identity = |update_to: Option<&str>| TileIdentity {
+            parsing_name: "plain!app".to_owned(),
+            target_path: None,
+            name: Some("Plain Two".to_owned()),
+            icon: IconOf::App("Plain2!App".to_owned()),
+            app: update_to.map(str::to_owned),
+            update_to: update_to.map(str::to_owned),
+        };
+        harness.start.apps = AppList { apps: Vec::new(), known: true, identities: vec![identity(None)] };
+        assert!(update(&harness).is_empty(), "shown as its program: nothing to update to");
+        harness.start.apps.identities = vec![identity(Some("Plain2!App"))];
+        let record = "tile.plain".to_owned();
+        assert_eq!(update(&harness), [Some(MenuAction::Request(StartAction::UpdateTile { record }))], "once");
+        harness.start.apps.identities = vec![identity(Some("PLAIN!app"))];
+        assert!(update(&harness).is_empty(), "Start holds a tile of that app already");
     }
 }

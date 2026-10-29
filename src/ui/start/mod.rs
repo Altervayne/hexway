@@ -83,7 +83,7 @@ use motion::Motion;
 use target::Target;
 
 pub use account::{AccountView, AvatarPicture, OffReason, PowerRows, SessionRows};
-pub use self::{answers::AnswerSources, apps::{AppList, StartApp}};
+pub use self::{answers::AnswerSources, apps::{AppList, StartApp, TileIdentity}};
 pub use commands::{AskAnswer, AskLine, CommandContent, CommandKind, RunAsk, SideList, SideOffer, SideSlot, SideTarget, StartCommand};
 pub use side::SideAction;
 pub use content::{StartActionEntry, StartContent, StartPlacement, StartSeam, StartWindow, TileStatus};

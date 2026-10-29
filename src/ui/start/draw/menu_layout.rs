@@ -148,15 +148,25 @@ pub(super) fn menu_boxes(
 }
 
 /// The well round the boxes of its first `well` rows, in every column they
-/// take: 4 out from them.
+/// take: 4 out from them. Beside a column of Start's own rows it runs down
+/// to the foot of the tallest column, its rows staying where they are.
 pub(super) fn well_rect(boxes: &[LogicalRect], well: usize) -> Option<LogicalRect> {
     let held = boxes.get(..well).filter(|held| !held.is_empty())?;
-    let edge = |pick: fn(&LogicalRect) -> f32, fold: fn(f32, f32) -> f32| held.iter().map(pick).reduce(fold);
+    let edge = |rows: &[LogicalRect], pick: fn(&LogicalRect) -> f32, fold: fn(f32, f32) -> f32| {
+        rows.iter().map(pick).reduce(fold)
+    };
+    let right = edge(held, |rect| rect.right, f32::max)?;
+    let beside = boxes[well..].iter().any(|rect| rect.left >= right);
+    let own_foot = edge(held, |rect| rect.bottom, f32::max)? + WELL_INSET;
+    let foot = match beside {
+        true => own_foot.max(edge(boxes, |rect| rect.bottom, f32::max)?),
+        false => own_foot,
+    };
     Some(LogicalRect {
-        left: edge(|rect| rect.left, f32::min)? - WELL_INSET,
-        top: edge(|rect| rect.top, f32::min)? - WELL_INSET,
-        right: edge(|rect| rect.right, f32::max)? + WELL_INSET,
-        bottom: edge(|rect| rect.bottom, f32::max)? + WELL_INSET,
+        left: edge(held, |rect| rect.left, f32::min)? - WELL_INSET,
+        top: edge(held, |rect| rect.top, f32::min)? - WELL_INSET,
+        right: right + WELL_INSET,
+        bottom: foot,
     })
 }
 
@@ -202,6 +212,22 @@ mod tests {
         assert_eq!((boxes[4].left, boxes[4].top), (244.0, 4.0), "the next column opens at its top");
         let (plain, _) = menu_columns(&heights(0, 6), 0, 8.0 + 3.0 * 36.0 + 18.0);
         assert_eq!(plain.iter().sum::<usize>(), 6, "a menu without a well wraps as before");
+    }
+
+    #[test]
+    fn a_well_beside_a_taller_column_of_start_s_rows_takes_its_full_height() {
+        let rows = heights(2, 8);
+        let (lengths, total) = menu_columns(&rows, 2, 200.0);
+        assert_eq!(lengths, [2, 4, 4], "the well alone, Start's rows wrapping beside it");
+        let boxes = menu_boxes(&rows, (&lengths, 2), (0.0, 0.0), 240.0);
+        let well = well_rect(&boxes, 2).expect("a well");
+        assert_eq!(well.bottom, total - 4.0, "down to the tallest column's foot, as far from the plate as its top");
+        assert_eq!(well.top, 4.0);
+        assert_eq!((boxes[0].top, boxes[1].bottom), (8.0, 80.0), "its rows stay where they are");
+        let tall = heights(4, 6);
+        let (lengths, total) = menu_columns(&tall, 4, 8.0 + 8.0 + 4.0 * 36.0);
+        let boxes = menu_boxes(&tall, (&lengths, 4), (0.0, 0.0), 240.0);
+        assert_eq!(well_rect(&boxes, 4).map(|well| well.bottom), Some(total - 4.0), "the taller well keeps its inset");
     }
 
     #[test]

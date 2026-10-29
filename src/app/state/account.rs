@@ -166,6 +166,7 @@ impl AppState {
             ImageryResult::Imported(imported) if key == START_BUTTON_IMPORT => self.on_start_button_imported(imported),
             ImageryResult::Imported(imported) => self.on_picture_imported(imported),
             ImageryResult::Account(reading) => self.on_account_read(reading),
+            ImageryResult::ProgramsRead => self.on_programs_read(),
             ImageryResult::Pixels(_) => {}
         }
     }

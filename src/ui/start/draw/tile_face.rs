@@ -68,7 +68,7 @@ impl Start {
             ),
             None => tile_glyph(tile),
         };
-        let icon = tile_icon(tile);
+        let icon = tile_icon(tile, &self.apps);
         self.draw_icon(context, palette, glyph, bounds, alpha, icon.as_ref())
     }
 

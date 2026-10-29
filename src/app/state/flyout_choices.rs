@@ -207,6 +207,7 @@ impl AppState {
                 self.close_flyout(true);
                 self.unpin_slot(bar, slot);
             }
+            MenuAction::UpdatePin => self.update_slot_pin(slot),
             MenuAction::PinToStart => {
                 self.close_flyout(true);
                 self.pin_slot_to_start(slot);

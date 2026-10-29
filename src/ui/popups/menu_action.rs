@@ -13,6 +13,9 @@ pub enum MenuAction {
     NewWindow,
     PinToBar,
     UnpinFromBar,
+    /// Point the pin, whose app is gone, at the app its program is listed
+    /// under now.
+    UpdatePin,
     PinToStart,
     /// The icon Hexway shows for the app, wherever it shows it.
     AppIcon,

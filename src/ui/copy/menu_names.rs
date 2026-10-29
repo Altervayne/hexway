@@ -14,6 +14,9 @@ pub const CLOSE_WINDOW: TextKey = TextKey::new("window_menu.close_window");
 /// A window's menu, from its button.
 pub const PIN_TO_BAR: TextKey = TextKey::new("window_menu.pin_to_bar");
 pub const UNPIN_FROM_BAR: TextKey = TextKey::new("window_menu.unpin_from_bar");
+/// Points a pin whose app is listed again under a new Start entry at it,
+/// named; the step it makes is named the same.
+pub const UPDATE_PIN: TemplateKey<1> = TemplateKey::new("window_menu.update_pin", ["app"]);
 pub const PIN_TO_START: TextKey = TextKey::new("window_menu.pin_to_start");
 pub const APP_ICON: TextKey = TextKey::new("window_menu.app_icon");
 pub const CLOSE_ALL: PluralKey<0> = PluralKey::new("window_menu.close_all", []);

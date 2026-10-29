@@ -5,12 +5,14 @@
 //! stays 1 to n. A pin made from Hexway's own menu is planned as two steps,
 //! the record committed and then its trust saved (`pin_from_menu`), so the
 //! trust can never be left out. Whether a target is pinned already is told
-//! the way the caller compares targets, `%VAR%` paths expanded.
+//! the way the caller compares targets, `%VAR%` paths expanded. A pin or a
+//! tile pointed at another app changes its target keys alone, and the icon
+//! the person chose for its old app is copied to the new one.
 
 // -- Crate Imports --
 use super::pin::made_pin_trust;
 use crate::config::settings::{SettingsStore, StoreOperation};
-use crate::config::start::{IdDrawer, IdSource, TileTarget};
+use crate::config::start::{AppIconTarget, IdDrawer, IdSource, TileTarget, app_icon_for, app_icon_operations};
 
 /// How two pin targets are told the same: as text, or with their paths
 /// expanded and normalized, as the caller supplies.
@@ -102,6 +104,37 @@ pub fn pinned_id(store: &SettingsStore, target: &TileTarget, same: SameTarget<'_
         .iter()
         .find(|pin| same(&pin.target, target))
         .map(|pin| pin.id.clone())
+}
+
+/// The operations that point the record `section`, a pin or a tile opening
+/// `from`, at `target`, with `target_path` the program it falls back to. Its
+/// order, label and icon keys stay as they are. The icon the person chose
+/// for `from` everywhere is copied to `target`, unless `target` has one of
+/// its own: the old one stays for every pin and tile still opening `from`,
+/// and undo takes the copy away.
+pub fn retarget_record(
+    store: &SettingsStore,
+    section: &str,
+    (from, target): (&TileTarget, &TileTarget),
+    target_path: &str,
+    (source, held_ids): (&mut dyn IdSource, &[String]),
+) -> Vec<StoreOperation> {
+    let set = |key: &str, value: String| StoreOperation::SetKey {
+        section: section.to_owned(),
+        key: key.to_owned(),
+        value,
+    };
+    let mut operations = vec![set("target", target.to_text()), set("target_path", target_path.to_owned())];
+    let records = store.start();
+    let held = |target: &TileTarget| {
+        let target = AppIconTarget::of_tile(target)?;
+        Some((app_icon_for(records.app_icons(), &target).cloned(), target))
+    };
+    if let (Some((Some(chosen), _)), Some((None, copied_to))) = (held(from), held(target)) {
+        let icon = Some((&chosen.icon, chosen.shape));
+        operations.extend(app_icon_operations(records, &copied_to, icon, source, held_ids));
+    }
+    operations
 }
 
 /// The operations that unpin the pin `id` and renumber the others.
@@ -213,6 +246,72 @@ mod tests {
             pin_from_menu(&by_hand, (&target, None), 0, (&mut Counting(0), &[]), &same_target_text).is_none(),
             "never a second pin of it"
         );
+    }
+
+    #[test]
+    fn retargeting_a_pin_changes_its_target_alone_in_one_step_trusted_as_one_made_from_the_menu() {
+        use super::retarget_record;
+        use crate::config::start::{AppIconTarget, TileIcon, app_icon_for};
+        use crate::config::{
+            History, SettingsSession, SettingsStore, Step, StepDirection, made_pin_trust, plan_step, resolve_start_layout,
+        };
+        const PROGRAM: &str = "C:\\Tools\\ArtCraft\\artcraft.exe";
+        const OLD: &str = "{6D809377}\\ArtCraft\\ArtCraft.exe";
+        let text = format!(
+            "[pin.a]\norder = 1\ntarget = app:{OLD}\ntarget_path = {PROGRAM}\nlabel = Mine\nicon = letters:ac\n\n\
+             [app_icon.i]\ntarget = app:{OLD}\nicon = glyph:bolt\n\n\
+             [page.p]\norder = 1\n\n\
+             [tile.t]\nparent = page.p\norder = 1\ntarget = app:{OLD}\ntarget_path = {PROGRAM}\n"
+        );
+        let store = SettingsStore::from_bytes(Some(text.as_bytes()), &mut Vec::new()).expect("decodes");
+        let before = store.pins()[0].clone();
+        let mut session = SettingsSession::new(store, Some(text.as_bytes().to_vec()), true);
+        let target = TileTarget::App("ArtCraft.Desktop.2".to_owned());
+        let operations =
+            retarget_record(session.store(), "pin.a", (&before.target, &target), PROGRAM, (&mut Counting(0), &[]));
+        let chosen = |session: &SettingsSession, name: &str| {
+            let icons = session.store().start().app_icons();
+            app_icon_for(icons, &AppIconTarget::App(name.to_owned())).map(|icon| (icon.record.clone(), icon.icon.clone()))
+        };
+        let bolt = TileIcon::Glyph("bolt".to_owned());
+        let stale_tile_icon = |session: &SettingsSession| {
+            let layout = resolve_start_layout(session.store().start(), &[]);
+            layout.tiles().next().and_then(|tile| tile.appearance.icon.clone())
+        };
+        let mut committed = session.commit_operations(&operations, None).expect("commits");
+        let mut history: History<String> = History::new();
+        let changes = std::mem::take(&mut committed.changes);
+        history.record(Step { label: "Update pin".to_owned(), changes });
+        let after = &session.store().pins()[0];
+        assert_eq!(after.target, target);
+        assert_eq!(after.target_path.as_deref(), Some(PROGRAM));
+        assert_eq!((&after.label, &after.appearance), (&before.label, &before.appearance), "its label and icon stay");
+        assert_eq!(made_pin_trust(session.store().pins(), "a").len(), 1, "trusted at what it runs, as made");
+        let copy = chosen(&session, "ArtCraft.Desktop.2").expect("the new app has the picture");
+        assert_eq!(copy.1, bolt, "the same picture");
+        assert_ne!(copy.0, "app_icon.i", "as a copy");
+        assert_eq!(chosen(&session, OLD), Some(("app_icon.i".to_owned(), bolt.clone())), "the old one stays");
+        assert_eq!(stale_tile_icon(&session), Some(bolt.clone()), "a tile still on the old app keeps its icon");
+        let step = history.take_undo().expect("one step");
+        assert!(!history.can_undo(), "only one");
+        let plan = plan_step(&step, session.store(), StepDirection::Undo);
+        session.commit_operations(&plan.operations, None).expect("undoes");
+        assert_eq!(session.store().pins()[0], before, "undo puts it back whole");
+        assert_eq!(chosen(&session, "ArtCraft.Desktop.2"), None, "and takes the copy away");
+        assert_eq!(chosen(&session, OLD), Some(("app_icon.i".to_owned(), bolt)));
+        assert_eq!(session.store().start().app_icons().len(), 1);
+    }
+
+    #[test]
+    fn an_icon_chosen_for_the_new_app_stays_and_nothing_is_copied() {
+        use super::retarget_record;
+        let store = store_from_text(
+            "[app_icon.old]\ntarget = app:Old!App\nicon = glyph:bolt\n\
+             [app_icon.new]\ntarget = app:New!App\nicon = letters:N\n",
+        );
+        let (from, to) = (TileTarget::App("Old!App".to_owned()), TileTarget::App("New!App".to_owned()));
+        let operations = retarget_record(&store, "tile.t", (&from, &to), "C:\\x.exe", (&mut Counting(0), &[]));
+        assert!(operations.iter().all(|operation| operation.subject() == "tile.t"), "{operations:?}");
     }
 
     #[test]

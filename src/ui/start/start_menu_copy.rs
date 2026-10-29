@@ -23,6 +23,8 @@ pub(super) const RENAME: TextKey = TextKey::new("start.menu.rename");
 pub(super) const PICKED_INTO_FOLDER: TextKey = TextKey::new("start.menu.picked_into_folder");
 pub(super) const REMOVE_FROM_FOLDER: TextKey = TextKey::new("start.menu.remove_from_folder");
 pub(super) const UNPIN_FROM_START: TextKey = TextKey::new("start.menu.unpin_from_start");
+/// Points a tile whose app is listed again under a new Start entry at it.
+pub(super) const UPDATE_TILE: TemplateKey<1> = TemplateKey::new("start.menu.update_tile", ["app"]);
 pub(super) const PIN_TO_START: TextKey = TextKey::new("window_menu.pin_to_start");
 pub(super) const UNPIN_FOLDER: TextKey = TextKey::new("start.menu.unpin_folder");
 pub(super) const UNGROUP: TextKey = TextKey::new("start.menu.ungroup");

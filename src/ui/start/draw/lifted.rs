@@ -75,7 +75,7 @@ impl Start {
             };
             match &item {
                 StartItem::Tile(tile) => {
-                    self.draw_icon(context, palette, tile_glyph(tile), icon, 1.0, tile_icon(tile).as_ref())?;
+                    self.draw_icon(context, palette, tile_glyph(tile), icon, 1.0, tile_icon(tile, &self.apps).as_ref())?;
                 }
                 StartItem::Folder { .. } | StartItem::Label(_) | StartItem::Panel(_) => {
                     self.draw_icon(context, palette, TileGlyph::Letter('#'), icon, 1.0, None)?;

@@ -57,17 +57,31 @@ mod tests {
         let gone = AppList {
             apps: vec![app("Other", "Other.App")],
             known: true,
+            identities: Vec::new(),
         };
         let pinned = tile(Some(r"C:\Tools\tool.exe"));
         assert_eq!(tile_problem(&pinned, &[], &gone), None);
-        assert_eq!(
-            activate(&pinned, &gone),
-            StartAction::Run(StartRun::Open {
-                target: TileTarget::Path(r"C:\Tools\tool.exe".to_owned()),
-                label: "Tool".to_owned(),
-                record: pinned.record.clone(),
-            })
-        );
+        let fallback = StartAction::Run(StartRun::Open {
+            target: TileTarget::Path(r"C:\Tools\tool.exe".to_owned()),
+            label: "Tool".to_owned(),
+            record: pinned.record.clone(),
+        });
+        assert_eq!(activate(&pinned, &gone), fallback);
+        // Shown as the app now listed for its program, it still opens its
+        // program until the person updates it.
+        let rematched = AppList {
+            apps: vec![app("Tool", "Vendor.Tool.2")],
+            identities: vec![crate::ui::start::apps::TileIdentity {
+                parsing_name: "Vendor.Tool".to_owned(),
+                target_path: Some(r"C:\Tools\tool.exe".to_owned()),
+                name: Some("Tool".to_owned()),
+                icon: crate::ui::start::IconOf::App("Vendor.Tool.2".to_owned()),
+                app: Some("Vendor.Tool.2".to_owned()),
+                update_to: Some("Vendor.Tool.2".to_owned()),
+            }],
+            ..gone.clone()
+        };
+        assert_eq!(activate(&pinned, &rematched), fallback, "activation is unchanged");
         let missing = [(r"C:\Tools\tool.exe".to_owned(), TileStatus::Missing)];
         assert_eq!(
             tile_problem(&pinned, &missing, &gone).map(|key| Catalog::english().text(key)),
@@ -80,6 +94,7 @@ mod tests {
         let installed = AppList {
             apps: vec![app("Tool", "vendor.tool")],
             known: true,
+            identities: Vec::new(),
         };
         assert!(matches!(
             activate(&pinned, &installed),

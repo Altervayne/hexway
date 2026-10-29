@@ -61,10 +61,9 @@ impl AppState {
             StartAction::HiveIcon { hive, icon } => self.set_hive_icon(&hive, icon),
             StartAction::Paste => self.paste_from_clipboard(self.start.handle, PasteTarget::Start),
             StartAction::CopyText(text) => self.copy_to_clipboard(self.start.handle, text),
-            StartAction::CannotRun(label) => {
-                eprintln!("hexway: {label} did not run: {UNUSABLE_STEP}");
-            }
+            StartAction::CannotRun(label) => eprintln!("hexway: {label} did not run: {UNUSABLE_STEP}"),
             StartAction::Edit(edit) => self.commit_layout_edit(edit),
+            StartAction::UpdateTile { record } => self.update_tile(&record),
             StartAction::Undo => self.walk_start_history(true),
             StartAction::Redo => self.walk_start_history(false),
             StartAction::RetrySave => self.retry_start_save(),

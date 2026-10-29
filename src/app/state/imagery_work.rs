@@ -1,15 +1,14 @@
 //! The imagery worker, started with the application, and what it does off
-//! the UI thread: a shell icon at an exact
-//! size, another app's window's own icon (asking the window, under a short
-//! timeout), a tray icon, an app's overlay icon or a thumbnail toolbar
-//! button's icon from the tray's own copy,
-//! a tile's own picture decoded for the exact box it fills, a media
+//! the UI thread: a shell icon at an exact size, another app's window's own
+//! icon (asking the window, under a short timeout), a tray icon, an app's
+//! overlay icon or a thumbnail toolbar button's icon from the tray's own
+//! copy, a tile's own picture decoded for the exact box it fills, a media
 //! session's art decoded from memory for its box, the Windows account (its
-//! name, policies and power offer, and its picture for the avatar), and a
-//! picked picture imported into the images folder (caps checked, shrunk,
-//! encoded as PNG, then written once under its content name). Only a stored
-//! picture's bare name is ever turned into a path, and only inside the images
-//! folder.
+//! name, policies and power offer, and its picture for the avatar), the
+//! names programs give themselves, and a picked picture imported into the
+//! images folder (caps checked, shrunk, encoded as PNG, then written once
+//! under its content name). Only a stored picture's bare name is ever turned
+//! into a path, and only inside the images folder.
 
 // -- Std Imports --
 use std::path::PathBuf;
@@ -17,7 +16,9 @@ use std::sync::atomic::AtomicBool;
 
 // -- Crate Imports --
 use super::AppState;
+use super::apps_list::program_names::read_programs;
 use super::picture_words::{not_stored, refusal_phrase};
+use crate::app::windows::program_cache::SharedProgramCache;
 use crate::app::account::{AccountAsk, AccountReading, read_account};
 use crate::app::request_worker::{OutcomeQueue, RequestWorker, ServeOrder, outcome_queue};
 use crate::error::Error;
@@ -111,6 +112,8 @@ pub(in crate::app) enum ImageryWork {
     /// A read of the Windows account, and its picture for a box of `size`.
     Account(AccountAsk),
     AccountPicture { size: (u32, u32) },
+    /// What each program says about itself, read into the shared cache.
+    ReadPrograms { paths: Vec<String>, cache: SharedProgramCache },
 }
 
 /// A job: its work and the key its pixels are kept under.
@@ -125,6 +128,7 @@ pub(in crate::app) enum ImageryResult {
     /// A stored picture's bare name, or why the picture was refused.
     Imported(Result<String, Phrase>),
     Account(AccountReading),
+    ProgramsRead,
 }
 
 /// A job and what came of it.
@@ -154,6 +158,7 @@ pub(in crate::app) fn serve(job: ImageryJob, _: &AtomicBool) -> ImageryOutcome {
             Err(_) => IconResult::Unavailable,
         }),
         ImageryWork::Account(ask) => ImageryResult::Account(read_account(*ask)),
+        ImageryWork::ReadPrograms { paths, cache } => { read_programs(paths, cache); ImageryResult::ProgramsRead }
         ImageryWork::AccountPicture { size } => {
             ImageryResult::Pixels(read_account_picture(*size).map_or(IconResult::Unavailable, IconResult::Pixels))
         }

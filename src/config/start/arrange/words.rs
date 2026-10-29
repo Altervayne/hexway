@@ -35,6 +35,9 @@ pub enum EditLabel {
         to: usize,
     },
     Pin(String),
+    /// A tile pointed at the app its program is listed under now: that
+    /// app's name.
+    UpdateTile(String),
     RemoveEmptyPages,
     DeletePage(usize),
     /// How many tiles went into the folder.
@@ -165,7 +168,7 @@ impl StepLabel for EditLabel {
             | EditLabel::ShowWithName(name) => name.weight(),
             EditLabel::MoveInto { name, folder } => name.weight() + folder.weight(),
             EditLabel::MakeFolder { target, dragged } => target.weight() + dragged.weight(),
-            EditLabel::Pin(label) => label.len(),
+            EditLabel::Pin(label) | EditLabel::UpdateTile(label) => label.len(),
             EditLabel::RenamePage(_)
             | EditLabel::AddPage
             | EditLabel::MovePage { .. }
