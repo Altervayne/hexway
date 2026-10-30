@@ -2,15 +2,16 @@
 //! windows, what was in front at the press, the button and keys, and whether
 //! this button's picker is open. A plain click restores and activates,
 //! minimizes the window that was truly in front at the press, or opens the
-//! picker for several; Ctrl+click cycles an app's windows and never
-//! minimizes; middle-click and Shift+click open a new window, and
-//! Ctrl+Shift+click opens one as administrator. With a Hexway surface in
-//! front no window is active, so a click on the window that was in front
-//! before the surface opened brings it back rather than minimizing it; that
-//! window still orders the cycle. A second plain click inside the double-click
-//! time after one that activated, minimized or launched does nothing; a
-//! click on a launch still waiting for its window, past that time, launches
-//! again.
+//! picker for several. A minimized window Windows left in front is not truly
+//! in front, so a click on it restores it. Ctrl+click cycles an app's
+//! windows and never minimizes; middle-click and Shift+click open a new
+//! window, and Ctrl+Shift+click opens one as administrator. With a Hexway
+//! surface in front no window is active, so a click on the window that was
+//! in front before the surface opened brings it back rather than minimizing
+//! it; that window still orders the cycle. A second plain click inside the
+//! double-click time after one that activated, minimized or launched does
+//! nothing; a click on a launch still waiting for its window, past that time,
+//! launches again.
 
 // -- Std Imports --
 use std::time::{Duration, Instant};
@@ -39,7 +40,8 @@ pub(in crate::app) struct ClickInput {
 /// What was in front at the press.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(in crate::app) struct PressActive {
-    /// The listed window truly in front; `None` behind a Hexway surface.
+    /// The listed window truly in front; `None` behind a Hexway surface or
+    /// when the window in front is minimized.
     pub(in crate::app) foreground: Option<isize>,
     /// The window in front, or behind a Hexway surface the one that was in
     /// front before it opened: what the cycle and the picker's mark follow.
@@ -69,15 +71,23 @@ impl PressActive {
     }
 
     /// What a press sees with `front` in front: `is_listed` says whether a
-    /// window has a button, `last_foreign` is the last window of another
-    /// process in front.
+    /// window has a button, `is_minimized` whether it is minimized, and
+    /// `last_foreign` is the last window of another process in front. Windows
+    /// can leave a window it just minimized in front when nothing else takes
+    /// the foreground; that window still orders the cycle but is not truly in
+    /// front, so a click restores it rather than minimizing it again.
     pub(in crate::app) fn from_foreground(
         front: Foreground,
         is_listed: impl Fn(isize) -> bool,
+        is_minimized: impl Fn(isize) -> bool,
         last_foreign: Option<isize>,
     ) -> PressActive {
         match front {
             Foreground::Hexway => PressActive::sample(true, None, last_foreign),
+            Foreground::Window(bits) if is_listed(bits) && is_minimized(bits) => PressActive {
+                foreground: None,
+                previous: Some(bits),
+            },
             Foreground::Window(bits) => {
                 PressActive::sample(false, is_listed(bits).then_some(bits), last_foreign)
             }
@@ -461,14 +471,32 @@ mod tests {
     #[test]
     fn a_press_reads_a_hexway_surface_as_no_window_in_front() {
         let listed = |bits: isize| bits != 8;
-        let behind = PressActive::from_foreground(Foreground::Hexway, listed, Some(7));
+        let shown = |_: isize| false;
+        let behind = PressActive::from_foreground(Foreground::Hexway, listed, shown, Some(7));
         assert_eq!(behind, PressActive::sample(true, None, Some(7)));
-        let truly = PressActive::from_foreground(Foreground::Window(7), listed, Some(7));
+        let truly = PressActive::from_foreground(Foreground::Window(7), listed, shown, Some(7));
         assert_eq!(truly.foreground, Some(7));
-        let unlisted = PressActive::from_foreground(Foreground::Window(8), listed, Some(7));
+        let unlisted = PressActive::from_foreground(Foreground::Window(8), listed, shown, Some(7));
         assert_eq!(unlisted, PressActive::default());
-        let nothing = PressActive::from_foreground(Foreground::Nothing, listed, Some(7));
+        let nothing = PressActive::from_foreground(Foreground::Nothing, listed, shown, Some(7));
         assert_eq!(nothing, PressActive::default());
+    }
+
+    #[test]
+    fn a_minimized_window_left_in_front_restores_on_a_click_and_still_orders_the_cycle() {
+        let listed = |bits: isize| bits != 8;
+        let minimized = |_: isize| true;
+        let left = PressActive::from_foreground(Foreground::Window(7), listed, minimized, Some(7));
+        assert_eq!(left.foreground, None);
+        assert_eq!(left.previous, Some(7));
+        assert_eq!(decide_click(button(&[7]), left, PLAIN).act, ClickAct::Activate(7));
+        let control = ClickInput {
+            control: true,
+            ..PLAIN
+        };
+        assert_eq!(decide_click(button(&[6, 7, 9]), left, control).act, ClickAct::Activate(9));
+        let unlisted = PressActive::from_foreground(Foreground::Window(8), listed, minimized, Some(7));
+        assert_eq!(unlisted, PressActive::default());
     }
 
     #[test]

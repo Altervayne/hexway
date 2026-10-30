@@ -32,6 +32,7 @@ impl AppState {
         PressActive::from_foreground(
             foreground(),
             |bits| model.entry(bits).is_some_and(|entry| entry.is_listed()),
+            |bits| model.entry(bits).is_some_and(|entry| entry.window().flags().minimized),
             model.active().map(|entry| entry.bits()),
         )
     }
