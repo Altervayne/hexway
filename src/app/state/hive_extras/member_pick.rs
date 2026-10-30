@@ -15,7 +15,7 @@ use crate::app::hives::put_back::PutBackRecord;
 use crate::app::hives::switch_members::{ConnectedRecord, place_target, switch_members};
 use crate::platform::{ForeignWindow, WindowHandle, WindowSnapshot, snapshot_windows};
 use crate::ui::copy::Phrase;
-use crate::ui::{FlyoutKind, FlyoutRow, IconOf, WindowButtonHit, WindowFlyout};
+use crate::ui::{FlyoutKind, FlyoutRow, WindowButtonHit, WindowFlyout};
 
 impl SwitchUnderWay {
     /// Whether ending with nothing to say takes the line's Undo away: a
@@ -71,10 +71,7 @@ impl AppState {
                     let title = candidates[*at].facts.title.to_owned();
                     FlyoutRow::Window {
                         id: window.bits() as u64,
-                        own_icon: Some(IconOf::Window {
-                            bits: window.bits(),
-                            process_id: window.process_id(),
-                        }),
+                        own_icon: Some(self.window_icon(window)),
                         icon: None,
                         initial: title.chars().next().unwrap_or('?'),
                         title,

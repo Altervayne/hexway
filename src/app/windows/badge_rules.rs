@@ -35,6 +35,18 @@ pub(in crate::app) fn is_entry(entry: &WindowEntry, window: isize, process: Proc
     badge_of(entry, std::slice::from_ref(&named)).is_some()
 }
 
+/// The windows to ask for their badges again: those the model took after its
+/// serial was `since` (shown just now, as a hide followed by a show is a new
+/// entry) and those in `uncloaked` (back from another desktop, which keeps
+/// their serial), on this desktop, and none while the tray role is not `held`.
+pub(in crate::app) fn windows_to_ask(entries: &[WindowEntry], since: u64, uncloaked: &[isize], held: bool) -> Vec<isize> {
+    if !held {
+        return Vec::new();
+    }
+    let shown = |entry: &&WindowEntry| (entry.serial > since || uncloaked.contains(&entry.bits())) && !entry.reading.cloaked;
+    entries.iter().filter(shown).map(WindowEntry::bits).collect()
+}
+
 /// The record whose overlay a slot of `records` shows: the newest set.
 pub(in crate::app) fn group_overlay<'a, P>(records: &[&'a BadgeRecord<P>]) -> Option<&'a BadgeRecord<P>> {
     records
@@ -106,6 +118,7 @@ mod tests {
             last_active: 0,
             held: false,
             asked_off: false,
+            icon_revision: 0,
         }
     }
 
@@ -126,6 +139,67 @@ mod tests {
         assert_eq!(badge_of(&entry(0x200, 20, 600), &records).map(|found| found.window), Some(0x200));
         assert!(badge_of(&entry(0x200, 21, 600), &records).is_none());
         assert!(badge_of(&entry(0x300, 20, 600), &records).is_none());
+    }
+
+    fn reading(bits: isize, process_id: u32) -> WindowReading {
+        entry(bits, process_id, 0).reading
+    }
+
+    #[test]
+    fn a_badge_taken_while_the_window_was_hidden_shows_on_its_entry_once_the_window_is_tracked() {
+        use crate::app::windows::model::WindowModel;
+        let hidden_badge = record(0x100, 10, 500);
+        let mut model = WindowModel::default();
+        let facts = |_: u32| ProcessFacts { image_path: "chat.exe".to_owned(), start_time: 500 };
+        assert!(model.entry(0x100).is_none(), "hidden: no entry, the record only waits");
+        model.take_reading(reading(0x100, 10), &mut { facts });
+        let shown = model.entry(0x100).expect("tracked once shown");
+        assert_eq!(badge_of(shown, std::slice::from_ref(&hidden_badge)).map(|found| found.window), Some(0x100));
+    }
+
+    #[test]
+    fn a_show_is_asked_once_and_never_without_the_role() {
+        use crate::app::windows::model::WindowModel;
+        use super::windows_to_ask;
+        let facts = |_: u32| ProcessFacts::default();
+        let mut model = WindowModel::default();
+        model.take_reading(reading(1, 10), &mut { facts });
+        let before = model.last_serial();
+        assert!(windows_to_ask(model.entries(), before, &[], true).is_empty(), "a window known before is not a show");
+        model.take_reading(reading(2, 20), &mut { facts });
+        assert_eq!(windows_to_ask(model.entries(), before, &[], true), [2], "a new window is asked once");
+        assert!(windows_to_ask(model.entries(), before, &[], false).is_empty(), "the role is not held");
+        model.take_reading(reading(2, 20), &mut { facts });
+        assert!(windows_to_ask(model.entries(), model.last_serial(), &[], true).is_empty(), "a read again is not a show");
+        // Hidden, then shown: the entry left and comes back as a new one.
+        let hidden_at = model.last_serial();
+        assert!(model.remove(2));
+        assert!(windows_to_ask(model.entries(), hidden_at, &[], true).is_empty(), "a hide asks nothing");
+        model.take_reading(reading(2, 20), &mut { facts });
+        assert_eq!(windows_to_ask(model.entries(), hidden_at, &[], true), [2], "the show asks once");
+    }
+
+    #[test]
+    fn a_window_on_another_desktop_is_not_asked() {
+        use super::windows_to_ask;
+        let mut away = entry(3, 30, 1);
+        away.serial = 9;
+        away.reading.cloaked = true;
+        assert!(windows_to_ask(&[away], 0, &[], true).is_empty());
+    }
+
+    #[test]
+    fn a_window_back_from_another_desktop_is_asked_once_under_the_same_conditions() {
+        use super::windows_to_ask;
+        let mut known = entry(3, 30, 1);
+        known.serial = 4;
+        let entries = [known.clone(), entry(4, 40, 1)];
+        let since = 9;
+        assert!(windows_to_ask(&entries, since, &[], true).is_empty(), "an old serial alone asks nothing");
+        assert_eq!(windows_to_ask(&entries, since, &[3], true), [3], "back from another desktop: asked, the other left alone");
+        assert!(windows_to_ask(&entries, since, &[3], false).is_empty(), "the role is not held");
+        known.reading.cloaked = true;
+        assert!(windows_to_ask(&[known], since, &[3], true).is_empty(), "still away: not asked");
     }
 
     #[test]

@@ -53,10 +53,25 @@ pub(in crate::app) fn app_key(entry: &WindowEntry) -> String {
     }
 }
 
+/// File Explorer's program, as a normalized path ends, and the ID Windows
+/// keeps its lists under.
+pub(super) const EXPLORER: &str = r"\windows\explorer.exe";
+pub(super) const EXPLORER_ID: &str = "Microsoft.Windows.Explorer";
+
 /// Whether a window is the program at `path`, already expanded.
 pub(in crate::app) fn is_program_window(entry: &WindowEntry, path: &str) -> bool {
     let path = normalized_path(path);
-    !path.is_empty() && path == normalized_path(program_path(entry))
+    !path.is_empty() && path == normalized_path(program_path(entry)) && runs_as_program(entry, &path)
+}
+
+/// Whether a window of the program at the normalized `path` is that
+/// program's own. Explorer's process also runs other apps' windows (Control
+/// Panel), so there a window that carries an AppUserModelID of its own is the
+/// program's only when it is Explorer's; any other program is a host of every
+/// window it runs.
+pub(super) fn runs_as_program(entry: &WindowEntry, path: &str) -> bool {
+    !path.ends_with(EXPLORER)
+        || app_user_model_id(entry).is_none_or(|id| id.eq_ignore_ascii_case(EXPLORER_ID))
 }
 
 /// What a command line runs, as far as it can be told.

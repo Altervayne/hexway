@@ -15,7 +15,7 @@ use super::hive_words::SUGGESTED_NAME;
 use crate::app::windows::model::WindowEntry;
 use crate::config::CapturedWindow;
 use crate::platform::{ForeignWindow, WindowHandle, snapshot_windows};
-use crate::ui::{FlyoutKind, FlyoutRow, IconOf, MenuAction, WindowButtonHit, WindowFlyout};
+use crate::ui::{FlyoutKind, FlyoutRow, MenuAction, WindowButtonHit, WindowFlyout};
 
 impl AppState {
     /// Open the capture panel over `hit` on `bar`, `right_clicked` ticked;
@@ -61,10 +61,7 @@ impl AppState {
                     || (on_screen && !entry.reading.flags.minimized));
             let row = FlyoutRow::Check {
                 id: entry.bits() as u64,
-                icon: Some(IconOf::Window {
-                    bits: entry.bits(),
-                    process_id: entry.window().process_id(),
-                }),
+                icon: Some(self.window_icon(entry.window())),
                 initial: entry.reading.title.chars().next().unwrap_or('?'),
                 title: entry.reading.title.clone(),
                 ticked,

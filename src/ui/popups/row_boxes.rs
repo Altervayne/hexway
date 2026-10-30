@@ -75,7 +75,7 @@ pub(super) fn panel_height(boxes: &[(usize, LogicalRect)]) -> f32 {
 impl WindowFlyout {
     pub(super) fn panel_size(&self) -> LogicalSize {
         match self.cards {
-            Some(layout) => cards_panel(&self.card_widths(), layout, self.grown),
+            Some(layout) => cards_panel(&self.card_widths(), layout, self.grown, self.has_new_window()),
             None => LogicalSize {
                 width: self.list_width(),
                 height: panel_height(&self.panel_boxes()),

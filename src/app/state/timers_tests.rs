@@ -8,7 +8,7 @@ mod tests {
         DRAG_FLIGHT_TIMER, DRAG_MERGE_TIMER, FACTS_RETRY_TIMER, FLYOUT_DEADLINE_TIMER, FLYOUT_MOTION_TIMER,
         HIVE_SETTLE_TIMER, HOTKEY_RETRY_TIMER, IDENTIFY_TIMER, KEEP_REVERT_TIMER, LABEL_TIMER, MOVE_BAR_TIMER,
         NOTICE_TIMER, OUTLINE_TIMER, PREVIEW_HIDE_TIMER, PREVIEW_SHOW_TIMER, RENDER_RECOVERY_TIMER,
-        REQUEST_ANSWER_TIMER, ROUTINE_TIMER, SETTINGS_STATUS_TIMER, SETTLE_TIMER,
+        REQUEST_ANSWER_TIMER, RESTORE_CHECK_TIMER, ROUTINE_TIMER, SETTINGS_STATUS_TIMER, SETTLE_TIMER,
         SHELL_RENEWAL_RETRY_TIMER, SHORTCUT_CAPTURE_TIMER, EXIT_TIMER, START_DEADLINE_TIMER,
         STARTING_TIMER, TOPOLOGY_SETTLE_TIMER, TimerTick, VOLUME_CHIP_TIMER, WATCH_TIMER, WINDOW_FACTS_TIMER,
         route_timer_tick,
@@ -20,8 +20,9 @@ mod tests {
     use crate::platform::TimerId;
 
     /// Every timer id with the work it routes to on the host.
-    const HOST_TIMERS: [(TimerId, TimerTick); 43] = [
+    const HOST_TIMERS: [(TimerId, TimerTick); 44] = [
         (BAND_CHECK_TIMER, TimerTick::BandCheck),
+        (RESTORE_CHECK_TIMER, TimerTick::RestoreCheck),
         (SUBMENU_HOVER_TIMER, TimerTick::Surface(SurfaceTick::SubmenuHover)),
         (TRAY_MENU_TIMER, TimerTick::Surface(SurfaceTick::TrayMenu)),
         (CARD_FADED_TIMER, TimerTick::Surface(SurfaceTick::CardFaded)),

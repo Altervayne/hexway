@@ -32,7 +32,7 @@ impl WindowFlyout {
     /// Each row's box when the windows show as cards, in window DIPs.
     pub(super) fn card_boxes(&self, layout: CardLayout) -> Vec<(usize, LogicalRect)> {
         let widths = self.card_widths();
-        let panel = cards_panel(&widths, layout, self.grown);
+        let panel = cards_panel(&widths, layout, self.grown, self.has_new_window());
         let mut card = 0;
         self.rows
             .iter()

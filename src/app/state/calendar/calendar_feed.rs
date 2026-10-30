@@ -2,7 +2,8 @@
 //! the agenda with each set file's state by its name (unless it is turned
 //! off), and the world clocks, their zones read from Windows' own data at
 //! each feed. Week numbers and the today-hexagon follow the panels' style: on
-//! with console, and the hexagon with its detail on premium.
+//! with console, and the hexagon with its detail on premium. Seconds follow
+//! the bar clock's rule: console, or the clock's own setting.
 
 // -- Std Imports --
 use std::rc::Rc;
@@ -11,8 +12,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 // -- Crate Imports --
 use super::SlotReport;
 use crate::app::state::AppState;
-use crate::calendar::{FileState, PlaceTime, ZoneProvider};
-use crate::config::{BarStyle, CalendarPath, Detail, calendar_file_name};
+use crate::calendar::{FileState, PlaceTime, WeekRule, ZoneProvider};
+use crate::config::{BarStyle, CalendarPath, Detail, EffectiveLook, calendar_file_name};
 use crate::platform::WindowsZones;
 use crate::ui::copy::world_clock_name;
 use crate::ui::{
@@ -34,20 +35,36 @@ pub(in crate::app::state) fn file_state(report: SlotReport, current: bool) -> Ag
     }
 }
 
+/// Whether the panel's header shows seconds: the bar clock's rule, on the
+/// panels' style.
+pub(in crate::app::state) fn panel_shows_seconds(look: &EffectiveLook) -> bool {
+    look.start_style.shows_seconds(look.clock_seconds)
+}
+
+/// The feed at `now`: what the panels' style says of `look` (week numbers,
+/// the hexagon, seconds), with the week rule, agenda and world clocks given.
+pub(in crate::app::state) fn feed_of(
+    look: &EffectiveLook,
+    (now, weeks): (CalendarNow, WeekRule),
+    (agenda, world): (AgendaFeed, Vec<WorldClockLine>),
+) -> CalendarFeed {
+    let console = look.start_style == BarStyle::Console;
+    CalendarFeed {
+        now,
+        weeks,
+        week_numbers: console,
+        today_hexagon: console || look.details.contains(Detail::TodayHexagon),
+        seconds: panel_shows_seconds(look),
+        agenda,
+        world,
+    }
+}
+
 impl AppState {
     /// The feed for the calendar panel at `now`.
     pub(in crate::app::state) fn calendar_feed(&self, now: CalendarNow) -> CalendarFeed {
-        let look = &self.settings.effective.look;
-        let console = look.start_style == BarStyle::Console;
-        CalendarFeed {
-            now,
-            weeks: self.calendar.region().weeks,
-            week_numbers: console,
-            today_hexagon: console || look.details.contains(Detail::TodayHexagon),
-            seconds: console,
-            agenda: self.agenda_feed(),
-            world: self.world_clock_lines(),
-        }
+        let weeks = self.calendar.region().weeks;
+        feed_of(&self.settings.effective.look, (now, weeks), (self.agenda_feed(), self.world_clock_lines()))
     }
 
     /// The agenda part: none with no file set, else the agenda held and

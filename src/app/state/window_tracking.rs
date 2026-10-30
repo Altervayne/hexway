@@ -19,12 +19,12 @@ use crate::app::windows::model::{FactsWanted, WindowModel};
 use crate::app::windows::request_follow::RequestFollowUp;
 use crate::app::windows::switch_rules::{DoubleClickGuard, SwitchAttempt};
 use crate::app::windows::tracking_rules::{
-    ListChanges, Repaint, foreign_foreground, is_title_only_change,
+    ListChanges, Repaint, foreign_foreground, is_title_only_change, is_uncloaking, note_redraw,
 };
 use crate::config::History;
 use crate::platform::{
     ForeignWindow, MouseButton, WindowChange, WindowHandle, WindowWatch, enumerate_windows,
-    is_hexway_window, process_facts, read_window, take_window_changes, window_process,
+    is_hexway_window, process_facts, read_window, take_window_changes, window_hidden_bits, window_process,
 };
 use crate::ui::WindowButtonHit;
 use crate::ui::copy::Phrase;
@@ -118,6 +118,8 @@ impl AppState {
         }
         let mut lists = ListChanges::default();
         let mut wanted = Vec::new();
+        let mut uncloaked = Vec::new();
+        let serial_before = self.windows.model.last_serial();
         for (bits, change) in changes.marks {
             // Always read again, whatever the marks say: a window hidden and
             // shown in one batch carries both marks and is still there.
@@ -125,6 +127,7 @@ impl AppState {
                 Some(reading) => {
                     let process_id = reading.window.process_id();
                     let title_only = is_title_only_change(&self.windows.model, &reading);
+                    uncloaked.extend(is_uncloaking(&self.windows.model, &reading).then_some(bits));
                     let (shown_changed, asked) = self
                         .windows
                         .model
@@ -136,9 +139,10 @@ impl AppState {
                     {
                         wanted.extend(self.windows.model.unresolved_frame(bits));
                     }
-                    // A File Explorer window's title follows its folder.
                     if change.contains(WindowChange::REDRAWN) {
+                        // An Explorer window's title follows its folder; any window's icon may change.
                         wanted.extend(self.windows.model.explorer_facts(bits));
+                        note_redraw(self.shows_window_icon(bits), &mut self.windows.model, &mut lists, bits);
                     }
                     if change.contains(WindowChange::MOVE_SIZE_STARTED) {
                         self.note_moved_by_hand(bits);
@@ -148,7 +152,7 @@ impl AppState {
                     if change.contains(WindowChange::MOVE_SIZE_ENDED) {
                         self.windows.moving.retain(|(moving, _)| *moving != bits);
                     }
-                    self.windows.follow.saw(bits, Some(process_id), change);
+                    self.windows.follow.saw(bits, Some(process_id), change, false);
                 }
                 None => {
                     self.windows.moving.retain(|(moving, _)| *moving != bits);
@@ -161,7 +165,10 @@ impl AppState {
                     } else {
                         WindowChange::DESTROYED
                     };
-                    self.windows.follow.saw(bits, process_id, seen);
+                    let hidden = process_id.is_some() && window_hidden_bits(bits);
+                    // A window that left the list but still has a process and
+                    // is not visible was hidden (a close to the tray).
+                    self.windows.follow.saw(bits, process_id, seen, hidden);
                 }
             }
             if change.contains(WindowChange::FLASHED) {
@@ -186,11 +193,10 @@ impl AppState {
             lists.note(true);
         }
         self.note_foreground_for_hives(&came_forward);
+        self.ask_new_windows_for_badges(serial_before, &uncloaked);
         let launched_window = wanted.iter().any(|wanted| {
-            self.windows
-                .launched
-                .iter()
-                .any(|(process_id, _)| *process_id == wanted.window.process_id())
+            let launched = &self.windows.launched;
+            launched.iter().any(|(process_id, _)| *process_id == wanted.window.process_id())
         });
         if launched_window {
             self.windows.starting.clear();
@@ -230,20 +236,6 @@ impl AppState {
             .retain(|(_, at)| at.elapsed() < PENDING_WAIT);
         if let Some(process_id) = process_id {
             self.windows.launched.push((process_id, Instant::now()));
-        }
-    }
-
-    /// A flash right after Hexway's own switch to that window means Windows
-    /// refused the switch; it shows as attention, and is said once.
-    fn note_flash(&mut self, bits: isize) {
-        let now = Instant::now();
-        let refused = self
-            .windows
-            .last_attempt
-            .is_some_and(|attempt| attempt.is_refused_by_flash(bits, now));
-        if refused {
-            self.windows.last_attempt = None;
-            eprintln!("hexway: Windows kept the focus elsewhere and flashed the window instead");
         }
     }
 }

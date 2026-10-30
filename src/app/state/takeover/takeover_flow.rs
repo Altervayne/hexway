@@ -131,7 +131,10 @@ impl AppState {
         let here = (side.installation.as_deref(), side.build);
         let saved = keep_keys(&mut self.screens.state.shell, here, self.screens.state_path.as_deref(), save_shell_kept);
         match saved {
-            Ok(()) => self.announce_in_settings(Phrase::new(copy::REPLACE_KEPT), None),
+            Ok(()) => {
+                self.announce_in_settings(Phrase::new(copy::REPLACE_KEPT), None);
+                self.note_kept_badges();
+            }
             Err(error) => {
                 eprintln!("hexway: replacing the Windows taskbar could not be kept: {error}");
                 self.bring_taskbar_back(WayBack::TurnedOff);
@@ -221,6 +224,14 @@ impl AppState {
     /// Say `line` on the run chip, with `offer` when it has one.
     pub(in crate::app::state) fn say_taskbar_line(&mut self, line: TextKey, offer: Option<LineOffer>) {
         self.runs.runner.note_failed_line(Phrase::new(line), offer, LINE_SHOWN, Instant::now());
+        self.after_runner_input(Vec::new());
+    }
+
+    /// Tell on the run chip that apps open before the replacement may need a
+    /// restart to show their badges, once, as the trial is kept.
+    fn note_kept_badges(&mut self) {
+        let line = Phrase::new(copy::REPLACE_KEPT_BADGES);
+        self.runs.runner.note_line(line, None, LINE_SHOWN, Instant::now());
         self.after_runner_input(Vec::new());
     }
 

@@ -26,6 +26,7 @@ mod content;
 mod drag;
 mod drag_page;
 mod draw;
+mod drawn_keys;
 mod edit;
 mod events;
 mod field_input;
@@ -96,9 +97,10 @@ pub use events::{
     StartModifiers, StartOutcome, StartPointerEvent, StartRun,
 };
 pub use self::{app_faces::button_face, geometry::{START_SIZE, rows_within, start_size}};
-pub use icons::{IconOf, IconRequest, page_icon_requests};
+pub use icons::{HeldRevision, IconOf, IconRequest, page_icon_requests};
 pub use jump_lists::{JumpAsk, StartJumpList, jump_heading};
 pub(crate) use icons::icon_key;
+pub(in crate::ui) use drawn_keys::drawn_keys;
 pub use self::{tile_face::{PictureFit, picture_request}, tiles::TileGlyph};
 pub(in crate::ui) use picker::{CropDrag, STAGE_HEIGHT, STAGE_WIDTH, box_frame, dragged_focus, letterbox, zoom_at};
 

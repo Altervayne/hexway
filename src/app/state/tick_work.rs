@@ -61,6 +61,7 @@ impl AppState {
             TimerTick::CalendarRetry => self.on_agenda_retry(),
             TimerTick::VolumeChip => self.on_volume_chip_timer(),
             TimerTick::BandCheck => self.on_band_check_timer(),
+            TimerTick::RestoreCheck => self.on_restore_check_timer(),
             TimerTick::Surface(tick) => self.run_surface_tick(tick),
             TimerTick::PreviewShow => self.on_preview_show_timer(),
             TimerTick::PreviewHide => self.on_preview_hide_timer(),

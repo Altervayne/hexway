@@ -80,10 +80,7 @@ impl AppState {
             };
             rows.push(FlyoutRow::Member {
                 icon: candidate
-                    .map(|candidate| IconOf::Window {
-                        bits: candidate.window.bits(),
-                        process_id: candidate.window.process_id(),
-                    })
+                    .map(|candidate| self.window_icon(candidate.window))
                     .or_else(|| {
                         let of = app.map(|app| IconOf::App(app.parsing_name.clone()));
                         button_face(self.settings.session.store().start().app_icons(), of).0

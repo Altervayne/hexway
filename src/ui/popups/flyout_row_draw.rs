@@ -17,9 +17,18 @@ use crate::render::{
 use crate::ui::copy::{NOT_RESPONDING, WANTS_YOU};
 use crate::ui::glyphs::glyph_edit::CLOSE;
 use crate::ui::glyphs::waits_for;
-use crate::ui::start::{IconOf, IconRequest, icon_key};
+use crate::ui::start::{IconOf, IconRequest, drawn_keys, icon_key};
 
 impl WindowFlyout {
+    /// Whether a row draws the own icon of the window with `bits`.
+    pub fn shows_window_icon(&self, bits: isize) -> bool {
+        let of_window = |icon: &Option<IconOf>| matches!(icon, Some(IconOf::Window { bits: shown, .. }) if *shown == bits);
+        self.rows.iter().any(|row| match row {
+            FlyoutRow::Window { own_icon: icon, .. } | FlyoutRow::Member { icon, .. } | FlyoutRow::Check { icon, .. } => of_window(icon),
+            _ => false,
+        })
+    }
+
     /// The icons the rows want, at the pixel size they draw at.
     pub fn wanted_icons(&self, scale: DpiScale) -> Vec<IconRequest> {
         let mut wanted: Vec<IconRequest> = Vec::new();
@@ -239,16 +248,15 @@ impl WindowFlyout {
             bottom: middle + side / 2.0,
         };
         let pixels = context.dpi_scale().logical_to_physical(side).max(1) as u32;
-        for of in icons.iter().flatten() {
-            if context.draw_image(icon_key(of, pixels), bounds, 1.0)? {
+        // Each icon's own key first, then the earlier image a redrawn window's
+        // icon is still shown by.
+        let keys: Vec<u64> = icons.iter().flatten().flat_map(|of| drawn_keys(of, pixels)).collect();
+        for key in &keys {
+            if context.draw_image(*key, bounds, 1.0)? {
                 return Ok(());
             }
         }
-        let coming = icons
-            .iter()
-            .flatten()
-            .map(|of| icon_key(of, pixels))
-            .find(|key| !context.image_failed(*key));
+        let coming = keys.iter().copied().find(|key| !context.image_failed(*key));
         if coming.is_some_and(|key| waits_for(context, key, bounds)) {
             return context.fill_shape(
                 &self.plate(bounds, (side * 0.22).round()),
@@ -322,5 +330,31 @@ mod tests {
             let keys: Vec<u64> = flyout.wanted_icons(scale).iter().map(|request| request.key).collect();
             assert_eq!(keys, [icon_key(&of, 16)], "{kind:?}");
         }
+    }
+
+    #[test]
+    fn a_surface_shows_the_own_icon_of_the_windows_its_rows_carry_and_no_other() {
+        let window = |bits, revision| IconOf::Window { bits, process_id: 7, revision, earlier: Box::default() };
+        let row = |of| FlyoutRow::Window {
+            id: 5,
+            own_icon: Some(of),
+            icon: Some(IconOf::App("Contoso.Notes".to_owned())),
+            initial: 'N',
+            title: "Notes".to_owned(),
+            active: false,
+            hung: false,
+            closable: true,
+            badge: Default::default(),
+            card: Default::default(),
+        };
+        let member = FlyoutRow::Member { icon: Some(window(9, 0)), initial: 'N', title: "Notes".to_owned(), open: true, note: None };
+        let shown = |rows| WindowFlyout::new(FlyoutKind::Picker, rows, BarStyle::Premium, None, Catalog::english()).shows_window_icon(5);
+        assert!(shown(vec![row(window(5, 3))]), "a window row's own icon");
+        assert!(!shown(vec![row(window(6, 3))]), "another window's");
+        assert!(!shown(vec![FlyoutRow::NewWindow { slot: 1 }, member.clone()]), "a member of another window");
+        let check = FlyoutRow::Check { id: 5, icon: Some(window(5, 0)), initial: 'N', title: "Notes".to_owned(), ticked: false, reason: None };
+        assert!(shown(vec![check]), "a capture row's");
+        let app = FlyoutRow::Member { icon: Some(IconOf::App("x".to_owned())), initial: 'N', title: "N".to_owned(), open: true, note: None };
+        assert!(!shown(vec![app]), "an app's icon is no window's");
     }
 }

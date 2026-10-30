@@ -13,6 +13,7 @@
 // -- Crate Imports --
 use super::super::AppState;
 use super::call_view::{CallLedger, give_back_calls};
+use crate::app::windows::badge_rules::windows_to_ask;
 use crate::app::windows::taskbar_marks::{AskedOffMemory, marked_fullscreen};
 use crate::platform::{BadgeSnapshot, set_marked_fullscreen, taskbar_badges_shown};
 
@@ -94,6 +95,17 @@ impl AppState {
         }
         self.tray.badges.take_book(book, &self.render_device);
         self.refresh_window_lists();
+    }
+
+    /// Ask the windows the model took after its serial was `since`, and the
+    /// `uncloaked` ones that came back to this desktop, to send their badges
+    /// again: Explorer's taskbar does as it makes a window's button, and an
+    /// app that sent them while hidden sends them anew.
+    pub(in crate::app::state) fn ask_new_windows_for_badges(&self, since: u64, uncloaked: &[isize]) {
+        let windows = windows_to_ask(self.windows.model.entries(), since, uncloaked, self.tray.role.holds());
+        if let Some(host) = self.tray.role.host().filter(|_| !windows.is_empty()) {
+            host.ask_badges(&windows);
+        }
     }
 
     /// Forget every badge, let go of their pictures and of what was asked of

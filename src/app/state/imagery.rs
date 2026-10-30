@@ -11,6 +11,7 @@
 
 // Submodules.
 mod imagery_drain;
+mod window_icon_keys;
 #[cfg(test)]
 mod work_tests;
 
@@ -20,6 +21,7 @@ use std::time::{Duration, Instant};
 // -- Crate Imports --
 use super::AppState;
 use super::imagery_work::{ImageryJob, work_of};
+use window_icon_keys::WindowIconKeys;
 use crate::config::resolve_start_layout;
 use crate::platform::ImagePixels;
 use crate::render::DpiScale;
@@ -43,6 +45,8 @@ pub(super) struct IconState {
     kept: Vec<(u64, ImagePixels)>,
     /// The first page's icons were asked for once the apps were known.
     pub(super) prefetched: bool,
+    /// The keys window-own icons were asked for under.
+    window_keys: WindowIconKeys,
 }
 
 impl AppState {
@@ -62,6 +66,17 @@ impl AppState {
     }
 
     pub(super) fn request_icons(&mut self, wanted: Vec<IconRequest>) {
+        if self.workers.imagery.is_none() {
+            return;
+        }
+        // A window that is gone frees its icons; one that redrew keeps its
+        // old image until the new one lands (`imagery_drain`).
+        let model = &self.windows.model;
+        let tracked = |bits: isize, process_id: u32| {
+            model.entry(bits).is_some_and(|entry| entry.window().process_id() == process_id)
+        };
+        let gone = self.icons.window_keys.note(&wanted, tracked);
+        self.retire_window_icons(&gone);
         let Some(imagery) = &self.workers.imagery else {
             return;
         };

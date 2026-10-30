@@ -127,6 +127,12 @@ impl BarStyle {
         token_of(self, &Self::TOKENS)
     }
 
+    /// Whether a clock shows seconds: always in Console, else when the
+    /// person turned them on. The bar's clock and the calendar follow this.
+    pub fn shows_seconds(self, clock_seconds: bool) -> bool {
+        self == BarStyle::Console || clock_seconds
+    }
+
     pub(in crate::config) fn parse(raw_value: &str) -> Result<BarStyle, &'static str> {
         parse_token(raw_value, &Self::TOKENS, "premium or console")
     }
@@ -213,5 +219,13 @@ mod tests {
         assert!(LookPreset::parse("night shift").is_err());
         assert!(BarForm::parse("island").is_err());
         assert!(BarWidth::parse("").is_err());
+    }
+
+    #[test]
+    fn console_always_shows_seconds_and_premium_when_asked() {
+        assert!(BarStyle::Console.shows_seconds(false));
+        assert!(BarStyle::Console.shows_seconds(true));
+        assert!(BarStyle::Premium.shows_seconds(true));
+        assert!(!BarStyle::Premium.shows_seconds(false));
     }
 }

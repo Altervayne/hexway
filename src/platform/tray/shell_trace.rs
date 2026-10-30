@@ -8,10 +8,15 @@
 //! around them and what came of each, and for 2 s after the notification
 //! center is asked for, each window coming to the front; each of the press
 //! and foreground lines carries its time in milliseconds since the trace's
-//! first line. A known copy kind is said once. It reads and writes nothing but stderr
-//! and never changes how a message is answered. The tray thread and the UI
-//! thread share one limiter, so the trace stays within 50 lines a second
-//! across both.
+//! first line. Each overlay or progress call has its lines too (received,
+//! taken or refused with its reason), and each ask of the windows for
+//! `TaskbarButtonCreated` (the windows left unasked past the cap too), the
+//! elevation probe falling back to `WM_NULL`, and each call that minimizes,
+//! closes or restores a window run as administrator, with how it ended and
+//! what the look at the result found. A known copy kind is said once. It
+//! reads and writes nothing but stderr, and never changes how a message is
+//! answered. The tray thread and the UI thread share one limiter, so the
+//! trace stays within 50 lines a second across both.
 
 // -- Std Imports --
 use std::io::Write;
@@ -64,6 +69,40 @@ pub fn trace_menu_hold(line: impl FnOnce() -> String) {
     }
     if let Some(mut state) = trace_state() {
         write_admitted(&mut state, || format!("hexway: trace: menu hold: {}", line()));
+    }
+}
+
+/// Trace one badge line, already complete (see `trace_lines`): a call
+/// received, taken or refused, or the windows asked for `TaskbarButtonCreated`.
+/// A line never carries a title, a tip or an icon's contents.
+pub(super) fn trace_badge(line: impl FnOnce() -> String) {
+    if !shell_trace_enabled() {
+        return;
+    }
+    if let Some(mut state) = trace_state() {
+        write_admitted(&mut state, line);
+    }
+}
+
+/// Trace one line about the elevation probe: a fact about how it runs, never a
+/// window's title.
+pub(in crate::platform) fn trace_elevation_probe(line: impl FnOnce() -> String) {
+    if !shell_trace_enabled() {
+        return;
+    }
+    if let Some(mut state) = trace_state() {
+        write_admitted(&mut state, || format!("hexway: trace: elevation probe: {}", line()));
+    }
+}
+
+/// Trace one line about a request to another process's window (a call made
+/// and how it ended, a look at the result), never a window's title.
+pub(in crate::platform) fn trace_window_request(line: impl FnOnce() -> String) {
+    if !shell_trace_enabled() {
+        return;
+    }
+    if let Some(mut state) = trace_state() {
+        write_admitted(&mut state, || format!("hexway: trace: window request: {}", line()));
     }
 }
 

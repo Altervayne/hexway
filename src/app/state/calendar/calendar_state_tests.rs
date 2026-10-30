@@ -47,6 +47,32 @@ fn a_tick_says_what_moved_and_a_moved_offset_is_a_new_zone() {
 }
 
 #[test]
+fn the_panel_shows_seconds_in_console_or_when_the_clock_does() {
+    use super::calendar_feed::{feed_of, panel_shows_seconds};
+    use crate::calendar::WeekRule;
+    use crate::config::{ThemeRules, resolve, store_from_text};
+    use crate::ui::AgendaFeed;
+    let look_of = |text: &str| {
+        let layer = store_from_text(text).look().clone();
+        resolve(&layer, &Default::default(), &[], ThemeRules::UNCHECKED).settings.look
+    };
+    // The feed the panel is handed, not just the rule behind it.
+    let fed = |text: &str| {
+        let now = CalendarNow { today: day(10, 5), second: 600 };
+        feed_of(&look_of(text), (now, WeekRule::ISO), (AgendaFeed::Off, Vec::new())).seconds
+    };
+    assert!(fed("[look]\nstart_style = premium\n[clock]\nseconds = yes\n"), "premium with seconds on");
+    assert!(fed("[look]\nstart_style = console\n"), "console");
+    assert!(!fed("[look]\nstart_style = premium\n[clock]\nseconds = no\n"), "premium with seconds off");
+    let shows = |text: &str| panel_shows_seconds(&look_of(text));
+    assert!(shows("[look]\nstart_style = console\n"), "console always");
+    assert!(shows("[look]\nstart_style = console\n[clock]\nseconds = no\n"), "whatever the clock says");
+    assert!(shows("[look]\nstart_style = premium\n[clock]\nseconds = yes\n"), "premium with seconds on");
+    assert!(!shows("[look]\nstart_style = premium\n[clock]\nseconds = no\n"), "premium with seconds off");
+    assert!(!shows(""), "nothing set");
+}
+
+#[test]
 fn the_offset_is_read_to_the_quarter_hour() {
     let time = LocalTime {
         hour: 10,

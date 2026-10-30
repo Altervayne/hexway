@@ -204,7 +204,7 @@ pub(in crate::app) fn work_of(
     window_of: &dyn Fn(isize, u32) -> Option<ForeignWindow>,
 ) -> Option<ImageryWork> {
     Some(match of {
-        IconOf::Window { bits, process_id } => ImageryWork::WindowIcon {
+        IconOf::Window { bits, process_id, .. } => ImageryWork::WindowIcon {
             window: window_of(*bits, *process_id)?,
             pixels,
         },

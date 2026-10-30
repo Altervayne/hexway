@@ -123,18 +123,20 @@ fn width_at(widths: &[f32], index: usize) -> f32 {
     widths.get(index).copied().unwrap_or(CARD.width)
 }
 
-/// The panel's size for cards of `widths` and a "New window" row.
-pub(super) fn cards_panel(widths: &[f32], layout: CardLayout, grown: CardRows) -> LogicalSize {
+/// The panel's size for cards of `widths`, and a "New window" row when
+/// `new_window`; without the row its room is not there.
+pub(super) fn cards_panel(widths: &[f32], layout: CardLayout, grown: CardRows, new_window: bool) -> LogicalSize {
     let count = widths.len().max(1);
     let height = card_height(grown);
+    let row = if new_window { GAP + NEW_WINDOW_ROW } else { 0.0 };
     match layout {
         CardLayout::Row => LogicalSize {
             width: PADDING * 2.0 + (0..count).map(|index| width_at(widths, index)).sum::<f32>() + (count - 1) as f32 * GAP,
-            height: PADDING + height + GAP + NEW_WINDOW_ROW + PADDING,
+            height: PADDING + height + row + PADDING,
         },
         CardLayout::Column | CardLayout::RightColumn => LogicalSize {
             width: widest(widths) + PADDING * 2.0,
-            height: PADDING * 2.0 + count as f32 * height + (count - 1) as f32 * GAP + GAP + NEW_WINDOW_ROW,
+            height: PADDING * 2.0 + count as f32 * height + (count - 1) as f32 * GAP + row,
         },
     }
 }
@@ -293,36 +295,53 @@ mod tests {
 
     #[test]
     fn a_row_and_a_column_size_their_panels_as_drawn() {
-        assert_eq!(cards_panel(&WIDEST[..1], CardLayout::Row, PLAIN), size(240.0, 212.0));
-        assert_eq!(cards_panel(&[], CardLayout::Row, PLAIN), size(240.0, 212.0), "no card is one widest card");
-        assert_eq!(cards_panel(&WIDEST, CardLayout::Row, PLAIN), size(16.0 + 3.0 * 224.0 + 16.0, 212.0));
+        assert_eq!(cards_panel(&WIDEST[..1], CardLayout::Row, PLAIN, true), size(240.0, 212.0));
+        assert_eq!(cards_panel(&[], CardLayout::Row, PLAIN, true), size(240.0, 212.0), "no card is one widest card");
+        assert_eq!(cards_panel(&WIDEST, CardLayout::Row, PLAIN, true), size(16.0 + 3.0 * 224.0 + 16.0, 212.0));
         assert_eq!(
-            cards_panel(&WIDEST[..2], CardLayout::Column, PLAIN),
+            cards_panel(&WIDEST[..2], CardLayout::Column, PLAIN, true),
             size(240.0, 16.0 + 2.0 * 156.0 + 8.0 + 40.0)
         );
-        let panel = cards_panel(&WIDEST[..2], CardLayout::Column, PLAIN);
+        let panel = cards_panel(&WIDEST[..2], CardLayout::Column, PLAIN, true);
         let row = new_window_box(&WIDEST[..2], CardLayout::Column, panel.width, PLAIN);
         assert_eq!(row.bottom + 8.0, panel.height);
         assert_eq!(card_box(&WIDEST, 1, CardLayout::Row, PLAIN).left, 8.0 + 232.0);
     }
 
     #[test]
+    fn without_a_new_window_row_the_panel_closes_up_by_exactly_its_room() {
+        for grown in [PLAIN, WORDS] {
+            for layout in [CardLayout::Row, CardLayout::Column, CardLayout::RightColumn] {
+                for count in 1..=3 {
+                    let (with, without) = (cards_panel(&WIDEST[..count], layout, grown, true), cards_panel(&WIDEST[..count], layout, grown, false));
+                    assert_eq!(with.width, without.width, "{layout:?} {count}: the width stays");
+                    assert_eq!(with.height - without.height, 8.0 + 32.0, "{layout:?} {count}: the gap and the row");
+                }
+            }
+        }
+        assert_eq!(cards_panel(&WIDEST[..1], CardLayout::Row, PLAIN, false), size(240.0, 8.0 + 156.0 + 8.0));
+        assert_eq!(cards_panel(&WIDEST[..2], CardLayout::Column, PLAIN, false), size(240.0, 16.0 + 2.0 * 156.0 + 8.0));
+        let last = card_box(&WIDEST[..2], 1, CardLayout::Column, PLAIN);
+        assert_eq!(last.bottom + 8.0, cards_panel(&WIDEST[..2], CardLayout::Column, PLAIN, false).height, "the last card ends the panel");
+    }
+
+    #[test]
     fn a_grown_title_row_adds_12_to_every_card_and_keeps_the_wells() {
-        assert_eq!(cards_panel(&WIDEST, CardLayout::Row, WORDS).height, 224.0);
-        assert_eq!(cards_panel(&WIDEST[..2], CardLayout::Column, WORDS), size(240.0, 16.0 + 2.0 * 168.0 + 8.0 + 40.0));
+        assert_eq!(cards_panel(&WIDEST, CardLayout::Row, WORDS, true).height, 224.0);
+        assert_eq!(cards_panel(&WIDEST[..2], CardLayout::Column, WORDS, true), size(240.0, 16.0 + 2.0 * 168.0 + 8.0 + 40.0));
         let (card, grown) = (card_box(&WIDEST, 1, CardLayout::Column, PLAIN), card_box(&WIDEST, 1, CardLayout::Column, WORDS));
         assert_eq!((grown.top, grown.height()), (8.0 + 176.0, 168.0));
         assert_eq!(title_row_of(grown, WORDS).height(), 44.0);
         assert_eq!(title_row_of(card, PLAIN).height(), 32.0);
         assert_eq!(well_of(card_box(&WIDEST, 0, CardLayout::Row, WORDS)), well_of(card_box(&WIDEST, 0, CardLayout::Row, PLAIN)));
-        let panel = cards_panel(&WIDEST[..2], CardLayout::Column, WORDS);
+        let panel = cards_panel(&WIDEST[..2], CardLayout::Column, WORDS, true);
         assert_eq!(new_window_box(&WIDEST[..2], CardLayout::Column, panel.width, WORDS).bottom + 8.0, panel.height);
     }
 
     #[test]
     fn a_toolbar_adds_its_32_row_under_the_title_row_of_every_card() {
         let both = CardRows { words: true, toolbar: true };
-        assert_eq!(cards_panel(&WIDEST[..2], CardLayout::Row, both).height, 212.0 + 12.0 + 32.0);
+        assert_eq!(cards_panel(&WIDEST[..2], CardLayout::Row, both, true).height, 212.0 + 12.0 + 32.0);
         let card = card_box(&WIDEST, 1, CardLayout::Column, both);
         assert_eq!(card.height(), 156.0 + 12.0 + 32.0);
         let (title, toolbar) = (title_row_of(card, both), toolbar_row_of(card, both).expect("a row"));
@@ -453,7 +472,7 @@ mod tests {
             .map(|source| card_width(Some(source), least, scale))
             .chain([card_width(None, least, scale)])
             .collect();
-        let panel = cards_panel(&widths, CardLayout::Row, PLAIN);
+        let panel = cards_panel(&widths, CardLayout::Row, PLAIN, true);
         assert!((panel.width - (16.0 + widths.iter().sum::<f32>() + 4.0 * 8.0)).abs() < 0.01);
         let cards: Vec<LogicalRect> = (0..widths.len()).map(|index| card_box(&widths, index, CardLayout::Row, PLAIN)).collect();
         for (index, pair) in cards.windows(2).enumerate() {
@@ -466,9 +485,9 @@ mod tests {
             assert_eq!((close.right, close.width()), (card.right - 8.0, 24.0), "the close button at its own card's end");
             assert_eq!(title_row_of(*card, PLAIN).right, card.right);
         }
-        let column = cards_panel(&widths, CardLayout::Column, PLAIN);
+        let column = cards_panel(&widths, CardLayout::Column, PLAIN, true);
         assert_eq!(column.width, 224.0 + 16.0, "a column is as wide as its widest card");
-        assert_eq!(cards_panel(&widths, CardLayout::RightColumn, PLAIN), column);
+        assert_eq!(cards_panel(&widths, CardLayout::RightColumn, PLAIN, true), column);
         for (index, _) in widths.iter().enumerate() {
             let left = card_box(&widths, index, CardLayout::Column, PLAIN);
             let right = card_box(&widths, index, CardLayout::RightColumn, PLAIN);

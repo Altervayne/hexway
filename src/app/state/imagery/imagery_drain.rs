@@ -13,6 +13,7 @@ use std::time::Instant;
 use super::super::AppState;
 use super::super::imagery_work::{ImageryJob, ImageryOutcome, ImageryResult, ImageryWork};
 use super::super::status::StatusKind;
+use super::window_icon_keys::WindowIconKeys;
 use crate::app::request_worker::take_outcomes;
 use crate::platform::{IconPass, IconResult};
 
@@ -51,6 +52,13 @@ fn tray_repaints(serials: &[u64], (visible, opened_for): (bool, Option<StatusKin
     (face, banners.iter().copied().filter(|serial| serials.contains(serial)).collect())
 }
 
+/// Whether `job` is a window's icon whose key `keys` no longer tracks: it was
+/// retired while out, or its window is gone. Its image is of no use, so the
+/// answer uploads nothing and marks nothing.
+fn retired_window_icon(job: &ImageryJob, keys: &WindowIconKeys) -> bool {
+    matches!(job.work, ImageryWork::WindowIcon { .. }) && !keys.tracks(job.key)
+}
+
 /// The serial of a tray picture `job` asked for.
 fn tray_serial(job: &ImageryJob) -> Option<u64> {
     match job.work {
@@ -85,6 +93,10 @@ impl AppState {
                 continue;
             }
             self.icons.in_flight.retain(|key| *key != job.key);
+            if retired_window_icon(&job, &self.icons.window_keys) {
+                continue;
+            }
+            let window_icon = matches!(job.work, ImageryWork::WindowIcon { .. });
             let key = job.key;
             let answer = match result {
                 IconResult::Pixels(pixels) => {
@@ -139,6 +151,12 @@ impl AppState {
             };
             if settles(answer) {
                 settled_keys.push(key);
+                // The newest answer for a window's icon ends the wait for it:
+                // the images it supersedes go.
+                if window_icon {
+                    let retired = self.icons.window_keys.answered(key, matches!(answer, IconAnswer::Uploaded));
+                    self.retire_window_icons(&retired);
+                }
             }
         }
         for job in again {
@@ -188,7 +206,25 @@ impl AppState {
 
 #[cfg(test)]
 mod tests {
-    use super::{IconAnswer, StatusKind, flyout_repaints, settles, tray_repaints};
+    use super::{IconAnswer, ImageryJob, ImageryWork, StatusKind, WindowIconKeys, flyout_repaints, retired_window_icon, settles, tray_repaints};
+    use crate::platform::ForeignWindow;
+    use crate::ui::{IconOf, IconRequest};
+
+    #[test]
+    fn an_answer_for_a_window_icon_no_longer_tracked_is_dropped_and_other_work_is_not() {
+        let window = ForeignWindow::for_test(1, 7);
+        let of = IconOf::Window { bits: 1, process_id: 7, revision: 0, earlier: Box::default() };
+        let ask = IconRequest { key: 9, of, pixels: 16 };
+        let window_job = |key| ImageryJob { key, work: ImageryWork::WindowIcon { window, pixels: 16 } };
+        let mut keys = WindowIconKeys::default();
+        keys.note(&[ask], |_, _| true);
+        assert!(!retired_window_icon(&window_job(9), &keys), "a key still asked for is taken");
+        assert!(retired_window_icon(&window_job(10), &keys), "a key never asked for");
+        assert_eq!(keys.note(&[], |_, _| false), [9], "the window went");
+        assert!(retired_window_icon(&window_job(9), &keys), "so its answer in flight is dropped");
+        let other = ImageryJob { key: 9, work: ImageryWork::AccountPicture { size: (1, 1) } };
+        assert!(!retired_window_icon(&other, &keys), "only a window's icon is held to its key");
+    }
 
     #[test]
     fn an_upload_or_an_icon_that_will_not_come_settles_its_key() {

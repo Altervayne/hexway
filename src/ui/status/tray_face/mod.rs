@@ -1,6 +1,6 @@
 //! The hidden icons' face: a face of the status window, opened by the
 //! chevron, centred on it, showing the icons folded off the bar first, then
-//! the hidden ones, four to a row, as many rows as there are up to the room
+//! the hidden ones, five to a row, as many rows as there are up to the room
 //! its screen has, with a foot that opens the tray's settings. Opened from the
 //! keyboard it shows the icons on the bar too, in sections, a filter that
 //! finds an icon by its tooltip, and the focus on the first icon: arrows

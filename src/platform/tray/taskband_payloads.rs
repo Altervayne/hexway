@@ -17,10 +17,11 @@ use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
 
 // -- Crate Imports --
 use super::badge_events::{badge_owner, pace_badges};
-use super::shared_section::read_section;
-use super::shell_trace::trace_tray_message;
+use super::shared_section::{read_section, read_section_checked};
+use super::shell_trace::{trace_badge, trace_tray_message};
 use super::taskband::{checked_copy, is_other_process_window};
-use super::trace_lines::TraceWindow;
+use super::trace_lines::{DescriptionFailure, TraceWindow, description_refused_line};
+use super::trace_sources::delivery_of_current_call;
 use super::tray_facts::handle_bits;
 use super::tray_thread::{TrayThread, with_thread};
 use crate::tray::{
@@ -38,10 +39,25 @@ enum ThumbPayload {
 pub(super) fn receive_description(wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     trace_tray_message(TraceWindow::Tray, crate::tray::OVERLAY_DESCRIPTION_MESSAGE, wparam, lparam);
     let window = handle_bits(wparam.0 as u32);
+    let mut failure = None;
     let text = match lparam.0 {
         0 => Ok(None),
-        value => read_section(value, description_of).unwrap_or(Err(Refusal::Section)),
+        value => match read_section_checked(value, |region| (region.len(), description_of(region))) {
+            Ok((region, Err(Refusal::Section))) => {
+                failure = Some(DescriptionFailure::NoEnd(region));
+                Err(Refusal::Section)
+            }
+            Ok((_, text)) => text,
+            Err(step) => {
+                failure = Some(DescriptionFailure::Section(step));
+                Err(Refusal::Section)
+            }
+        },
     };
+    if let Some(failure) = failure {
+        let message = crate::tray::OVERLAY_DESCRIPTION_MESSAGE;
+        trace_badge(|| description_refused_line(message, window, lparam.0, delivery_of_current_call(), failure));
+    }
     take(|state| {
         match text {
             Ok(text) => {

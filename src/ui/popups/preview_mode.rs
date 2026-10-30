@@ -103,6 +103,12 @@ impl WindowFlyout {
             .count()
     }
 
+    /// Whether the rows end in "New window": cards leave its room out of
+    /// the panel when they do not.
+    pub(super) fn has_new_window(&self) -> bool {
+        self.rows.iter().any(|row| matches!(row, FlyoutRow::NewWindow { .. }))
+    }
+
     /// The panel's width: a tip's follows its name.
     pub(super) fn panel_width(&self) -> f32 {
         match (self.kind, self.rows.first()) {
@@ -175,6 +181,29 @@ mod tests {
         assert!(preview.is_held());
         assert!(!preview.hold());
         assert!(!WindowFlyout::tip("Mail", BarStyle::Console, Catalog::english()).is_held());
+    }
+
+    #[test]
+    fn cards_without_a_new_window_row_close_up_and_nothing_sits_where_it_was() {
+        use super::super::flyout::MARGIN;
+        for layout in [CardLayout::Row, CardLayout::Column, CardLayout::RightColumn] {
+            let cards = |rows| WindowFlyout::preview(rows, BarStyle::Premium, None, layout, Catalog::english());
+            let mut rows = windows(2);
+            let without = cards(rows.clone());
+            rows.push(FlyoutRow::NewWindow { slot: 1 });
+            let with = cards(rows);
+            assert!(with.shows_cards() && without.shows_cards());
+            assert!(with.has_new_window() && !without.has_new_window());
+            assert_eq!(with.size().height - without.size().height, 40.0, "{layout:?}: the gap and the row, no more");
+            assert_eq!(with.size().width, without.size().width, "{layout:?}");
+            assert_eq!(without.boxes().len(), 2, "{layout:?}: only the cards are placed");
+            let room = with.boxes().last().map(|(_, rect)| *rect).expect("the row");
+            let middle = crate::render::LogicalPoint { x: (room.left + room.right) / 2.0, y: (room.top + room.bottom) / 2.0 };
+            assert_eq!(with.hit(middle).map(|(index, _)| index), Some(2), "{layout:?}: the row is hit");
+            assert_eq!(without.hit(middle), None, "{layout:?}: nothing to hit in its room");
+            let last = without.boxes().last().map(|(_, rect)| rect.bottom).expect("a card");
+            assert_eq!(last + 8.0 + MARGIN, without.size().height, "{layout:?}: the last card ends the panel");
+        }
     }
 
     #[test]

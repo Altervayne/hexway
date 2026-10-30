@@ -16,6 +16,9 @@ use windows::Win32::UI::WindowsAndMessaging::{KillTimer, SendNotifyMessageW, Set
 
 // -- Crate Imports --
 use super::forwarder::Outgoing;
+use super::shell_trace::trace_badge;
+use super::trace_lines::button_created_line;
+use super::trace_sources::images_of_windows;
 use super::tray_facts::{SystemFacts, TrayIconCopy};
 use super::tray_thread::{TrayThread, with_thread};
 use crate::platform::SystemEvent;
@@ -32,6 +35,8 @@ const BADGE_PUBLISH_TIMER: usize = 6;
 const REPLAY_GRACE_TIMER: usize = 7;
 /// The most windows remembered for adding thumbnail buttons.
 const MOST_THUMB_BAR_WINDOWS: usize = 256;
+/// The most windows waiting to be asked for their badges.
+pub(super) const MOST_ASKS: usize = 64;
 
 /// The badge book as handed to the UI.
 #[derive(Clone, Debug, Default)]
@@ -74,6 +79,49 @@ impl BadgeDesk {
             self.thumb_bar.push(window);
         }
     }
+}
+
+/// Add `windows` to the waiting `asks`, each once, up to `MOST_ASKS`; returns
+/// how many were dropped past the cap. A window already waiting is no drop.
+pub(super) fn queue_asks(asks: &mut Vec<isize>, windows: &[isize]) -> usize {
+    let mut dropped = 0;
+    for window in windows {
+        if asks.contains(window) {
+            continue;
+        }
+        if asks.len() < MOST_ASKS {
+            asks.push(*window);
+        } else {
+            dropped += 1;
+        }
+    }
+    dropped
+}
+
+/// Remove what belongs to a window that is gone or of another process now
+/// (`owner_of`): its badges, its thumbnail toolbar and its marks. A hidden
+/// window is still a window and keeps them.
+fn prune_gone(desk: &mut BadgeDesk, owner_of: &dyn Fn(isize) -> Option<ProcessStamp>) {
+    desk.book.prune(owner_of);
+    desk.thumbs.prune(owner_of);
+    desk.marks.prune(owner_of);
+}
+
+/// Begin the round a re-ask opens in `book` at `now`. A first ask keeps
+/// nothing, so it only begins the round; an ask again prunes the windows
+/// gone first, then keeps the rest for the grace, whose length it returns.
+fn begin_round_for<P: Clone>(
+    book: &mut BadgeBook<P>,
+    replay: Replay,
+    now: u64,
+    owner_of: &dyn Fn(isize) -> Option<ProcessStamp>,
+) -> Option<u64> {
+    if replay == Replay::Ask {
+        book.begin_round();
+        return None;
+    }
+    book.prune(owner_of);
+    Some(book.begin_replay(now))
 }
 
 /// The process a window belongs to, stamped, while it is a window.
@@ -124,8 +172,8 @@ pub(super) fn pace_badges(step: PaceStep) {
 
 /// Hand the whole book to the UI and wake it; its refusals join the tray's.
 pub(super) fn publish_badges(state: &mut TrayThread) {
-    state.badges.thumbs.prune(&badge_owner);
-    state.badges.marks.prune(&badge_owner);
+    prune_gone(&mut state.badges, &badge_owner);
+    let _ = state.badges.book.take_change();
     let snapshot = BadgeSnapshot {
         role_epoch: state.shared.role_epoch,
         held: state.role.holds(),
@@ -153,13 +201,7 @@ pub(super) fn replay_badges(replay: Replay) {
             return None;
         }
         let now = state.now();
-        let grace = if replay == Replay::Ask {
-            state.badges.book.begin_round();
-            None
-        } else {
-            state.badges.book.prune(&badge_owner);
-            Some(state.badges.book.begin_replay(now))
-        };
+        let grace = begin_round_for(&mut state.badges.book, replay, now, &badge_owner);
         let step = state.badges.book.take_change().map(|change| state.badges.pacer.note(change, now));
         Some((grace, step))
     });
@@ -170,7 +212,19 @@ pub(super) fn replay_badges(replay: Replay) {
         arm(REPLAY_GRACE_TIMER, milliseconds);
     }
     pace_badges(step.unwrap_or(PaceStep::Idle));
-    post_button_created(&tracked_handles());
+    post_button_created(&tracked_handles(), "take");
+}
+
+/// Ask the windows the UI named, each just shown, to send their badges again
+/// as Explorer's own taskbar would on creating their buttons; asked once a
+/// show, and only while the badges reach the tray window. Nothing changes in
+/// the book, so there is nothing to hand over.
+pub(super) fn ask_shown_windows(state: &mut TrayThread) -> PaceStep {
+    let windows = state.shared.asks.lock().map(|mut asks| std::mem::take(&mut *asks)).unwrap_or_default();
+    if state.badges.on && state.role.holds() {
+        post_button_created(&windows, "show");
+    }
+    PaceStep::Idle
 }
 
 /// Once the windows are gone: ask the windows that added thumbnail buttons
@@ -194,15 +248,19 @@ pub(super) fn give_back_badges(state: &mut TrayThread, dropped: Vec<Outgoing>) {
             }
         }
     }
-    post_button_created(&windows);
+    post_button_created(&windows, "give back");
 }
 
-/// Post `TaskbarButtonCreated` to each of `windows`, waiting on none.
-fn post_button_created(windows: &[isize]) {
+/// Post `TaskbarButtonCreated` to each of `windows`, waiting on none; `why`
+/// ("take", "show" or "give back") is only for the trace.
+fn post_button_created(windows: &[isize], why: &str) {
     let message = taskbar_button_created_message();
-    if message == 0 {
+    // The take says so when it asks nobody, so a missing line is never "did
+    // not run"; the other asks come often and say nothing then.
+    if message == 0 || (windows.is_empty() && why != "take") {
         return;
     }
+    trace_badge(|| button_created_line(windows.len(), why, &images_of_windows(windows)));
     for bits in windows {
         // SAFETY: posts to another thread's window without waiting; a handle
         // that names no window fails the call.
@@ -217,5 +275,69 @@ fn arm(id: usize, milliseconds: u64) {
     if let Some(tray) = with_thread(|state| state.windows.tray) {
         // SAFETY: a timer on this thread's own window.
         unsafe { SetTimer(Some(tray), id, milliseconds.clamp(1, 60_000) as u32, None) };
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{BadgeDesk, MOST_ASKS, begin_round_for, prune_gone, queue_asks};
+    use crate::tray::{BadgeBook, BadgeMessage, MarkRequest, ProcessStamp, REPLAY_GRACE, Replay};
+
+    const STAMP: ProcessStamp = ProcessStamp { id: 10, started: 5 };
+
+    fn present(_: isize) -> Option<ProcessStamp> {
+        Some(STAMP)
+    }
+
+    fn gone(_: isize) -> Option<ProcessStamp> {
+        None
+    }
+
+    fn progress(window: isize) -> BadgeMessage {
+        BadgeMessage::ProgressValue { window, value: 10 }
+    }
+
+    #[test]
+    fn the_sixty_fifth_ask_is_dropped_and_counted_and_a_window_already_waiting_is_no_drop() {
+        let first: Vec<isize> = (1..=64).collect();
+        let mut asks = Vec::new();
+        assert_eq!(queue_asks(&mut asks, &first), 0);
+        assert_eq!(asks.len(), MOST_ASKS);
+        assert_eq!(queue_asks(&mut asks, &[65]), 1, "the 65th");
+        assert_eq!(queue_asks(&mut asks, &[3, 65, 66]), 2, "a waiting window is no drop; the others are");
+        assert_eq!(asks, first, "nothing past the cap was kept");
+        asks.truncate(3);
+        assert_eq!(queue_asks(&mut asks, &[65]), 0, "room again");
+        assert_eq!(asks, [1, 2, 3, 65]);
+    }
+
+    #[test]
+    fn publishing_prunes_the_badges_toolbars_and_marks_of_windows_gone_and_keeps_the_rest() {
+        let mut desk = BadgeDesk::new(true);
+        desk.book.receive(progress(7), &present, &mut |_| None).expect("taken");
+        desk.thumbs.add(7, &[], &present, &mut |_| None).expect("added");
+        desk.marks.note(7, MarkRequest::Fullscreen(true), &present).expect("noted");
+        prune_gone(&mut desk, &present);
+        assert_eq!((desk.book.records().len(), desk.thumbs.bars().len(), desk.marks.marks().len()), (1, 1, 1));
+        prune_gone(&mut desk, &gone);
+        assert_eq!((desk.book.records().len(), desk.thumbs.bars().len(), desk.marks.marks().len()), (0, 0, 0));
+    }
+
+    #[test]
+    fn an_ask_again_prunes_the_windows_gone_before_the_grace_and_a_first_ask_keeps_nothing_to_prune() {
+        let mut book = BadgeBook::<u32>::default();
+        book.receive(progress(7), &present, &mut |_| None).expect("taken");
+        assert_eq!(begin_round_for(&mut book, Replay::Again, 100, &gone), Some(REPLAY_GRACE));
+        assert!(book.records().is_empty(), "the window that went is pruned");
+        assert_eq!(book.round(), 1);
+        let mut first = BadgeBook::<u32>::default();
+        first.receive(progress(7), &present, &mut |_| None).expect("taken");
+        assert_eq!(begin_round_for(&mut first, Replay::Ask, 100, &gone), None, "no grace");
+        assert_eq!(first.round(), 1, "the round began");
+        assert_eq!(first.records().len(), 1, "the first ask prunes nothing");
     }
 }

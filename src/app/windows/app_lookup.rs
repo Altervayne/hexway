@@ -13,7 +13,8 @@ use std::collections::HashMap;
 
 // -- Crate Imports --
 use super::identity::{
-    app_user_model_id, is_program_window, normalized_path, program_path, relaunch_program,
+    EXPLORER, EXPLORER_ID, app_user_model_id, is_program_window, normalized_path, program_path,
+    relaunch_program, runs_as_program,
 };
 use super::model::WindowEntry;
 use crate::config::{PinRecord, TileTarget, same_target_text};
@@ -144,11 +145,6 @@ pub(in crate::app) enum IdSource {
     Explorer,
 }
 
-/// File Explorer's program, as a normalized path ends, and the ID Windows
-/// keeps its lists under.
-const EXPLORER: &str = r"\windows\explorer.exe";
-const EXPLORER_ID: &str = "Microsoft.Windows.Explorer";
-
 /// The ID an app's jump list is kept under, and where it came from: the
 /// window's own AppUserModelID, else its Start app's, which for a program is
 /// the ID Windows gives it by its path; for a pin with no window, its app's.
@@ -214,7 +210,8 @@ pub(in crate::app) fn pin_holds(pin: &PinRecord, entry: &WindowEntry, lookup: &A
     }
     .map(|path| normalized_path(&expand_environment_variables(path)));
     let relaunches = relaunch_program(entry).is_some_and(|relaunch| {
-        program.as_deref() == Some(normalized_path(&expand_environment_variables(relaunch)).as_str())
+        let relaunch = normalized_path(&expand_environment_variables(relaunch));
+        program.as_deref() == Some(relaunch.as_str()) && runs_as_program(entry, &relaunch)
     });
     lookup.opens(&pin.target, entry)
         || relaunches
@@ -375,6 +372,66 @@ mod tests {
         assert_eq!(jump_list_id(Some(&entry_of(7, r"C:\WINDOWS\explorer.exe")), None, &lookup), explorer, "its window");
         let pinned = store_from_text("[pin.e]\norder = 1\ntarget = path:C:\\Windows\\explorer.exe\n");
         assert_eq!(jump_list_id(None, Some(&pinned.pins()[0]), &lookup), explorer, "its pin");
+    }
+
+    #[test]
+    fn an_explorer_pin_holds_only_explorer_s_windows_and_a_generic_host_holds_all_it_runs() {
+        use super::pin_holds;
+        use crate::config::store_from_text;
+        let with_id = |bits: isize, path: &str, id: Option<&str>| {
+            let mut entry = entry_of(bits, path);
+            entry.identity = id.map(|id| WindowIdentity {
+                app_user_model_id: Some(id.to_owned()),
+                ..WindowIdentity::default()
+            });
+            entry
+        };
+        let lookup = AppLookup::new(&[]);
+        let by_path = store_from_text("[pin.e]\norder = 1\ntarget = path:C:\\Windows\\explorer.exe\n");
+        let by_app = store_from_text(
+            "[pin.e]\norder = 1\ntarget = app:Contoso.Files\ntarget_path = C:\\Windows\\explorer.exe\n",
+        );
+        let java = store_from_text("[pin.j]\norder = 1\ntarget = path:C:\\Java\\javaw.exe\n");
+        let explorer = r"C:\WINDOWS\explorer.exe";
+        let panel = with_id(1, explorer, Some("Microsoft.Windows.ControlPanel"));
+        let folder = with_id(2, explorer, Some("microsoft.windows.explorer"));
+        let unread = with_id(3, explorer, None);
+        for pin in [&by_path.pins()[0], &by_app.pins()[0]] {
+            assert!(!pin_holds(pin, &panel, &lookup), "Control Panel is not Explorer's window");
+            assert!(pin_holds(pin, &folder, &lookup), "Explorer's own ID");
+            assert!(pin_holds(pin, &unread, &lookup), "no ID read yet");
+        }
+        let tool = with_id(4, r"C:\Java\javaw.exe", Some("Some.Other.Id"));
+        assert!(pin_holds(&java.pins()[0], &tool, &lookup), "a generic host holds every window it runs");
+        let target = TileTarget::Path(explorer.to_owned());
+        assert!(!lookup.opens(&target, &panel) && lookup.opens(&target, &folder));
+    }
+
+    #[test]
+    fn explorer_s_rule_follows_a_relaunch_command_and_belongs_to_its_own_folder_only() {
+        use super::pin_holds;
+        use crate::config::store_from_text;
+        let relaunching = |bits: isize, process: &str, relaunch: &str, id: &str| {
+            let mut entry = entry_of(bits, process);
+            entry.identity = Some(WindowIdentity {
+                app_user_model_id: Some(id.to_owned()),
+                relaunch_command: Some(format!("\"{relaunch}\"")),
+                ..WindowIdentity::default()
+            });
+            entry
+        };
+        let lookup = AppLookup::new(&[]);
+        let pin = store_from_text("[pin.e]\norder = 1\ntarget = path:C:\\Windows\\explorer.exe\n");
+        let host = r"C:\Windows\System32\ApplicationFrameHost.exe";
+        let foreign = relaunching(1, host, r"C:\Windows\explorer.exe", "Microsoft.Windows.ControlPanel");
+        assert!(!pin_holds(&pin.pins()[0], &foreign, &lookup), "a foreign app that relaunches through explorer.exe");
+        let own = relaunching(2, host, r"C:\Windows\explorer.exe", "Microsoft.Windows.Explorer");
+        assert!(pin_holds(&pin.pins()[0], &own, &lookup), "Explorer's own ID");
+        let elsewhere = store_from_text("[pin.t]\norder = 1\ntarget = path:C:\\Tools\\explorer.exe\n");
+        let tool = relaunching(3, r"C:\Tools\explorer.exe", r"C:\Tools\explorer.exe", "Some.Other.Id");
+        assert!(pin_holds(&elsewhere.pins()[0], &tool, &lookup), "an explorer.exe outside the Windows folder is a generic host");
+        let helper = relaunching(4, host, r"C:\Tools\explorer.exe", "Some.Other.Id");
+        assert!(pin_holds(&elsewhere.pins()[0], &helper, &lookup), "and so is its relaunch");
     }
 
     #[test]

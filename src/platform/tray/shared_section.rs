@@ -8,7 +8,7 @@
 //! pointer, and no other process is ever opened.
 
 // -- Windows Imports --
-use windows::Win32::Foundation::HANDLE;
+use windows::Win32::Foundation::{GetLastError, HANDLE};
 use windows::Win32::System::Memory::{
     FILE_MAP_READ, MEM_COMMIT, MEMORY_BASIC_INFORMATION, MapViewOfFile, PAGE_GUARD, PAGE_NOACCESS, UnmapViewOfFile,
     VirtualQuery,
@@ -17,18 +17,35 @@ use windows::Win32::System::Memory::{
 /// The most bytes of a section read.
 const MOST_SECTION_BYTES: usize = 1024 * 1024;
 
+/// Why a section could not be read, for the trace.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum SectionFailure {
+    /// The value was zero, so no section was named.
+    Empty,
+    /// Mapping the section failed with this win32 error.
+    Map(u32),
+    /// The view mapped, but starts no readable committed region.
+    Region,
+}
+
 /// `read` the region of the section `value` names, mapped for the call;
 /// `None` when it names no section, or the view starts no readable region.
 pub(super) fn read_section<T>(value: isize, read: impl FnOnce(&[u8]) -> T) -> Option<T> {
+    read_section_checked(value, read).ok()
+}
+
+/// As `read_section`, with the step that failed when nothing could be read.
+pub(super) fn read_section_checked<T>(value: isize, read: impl FnOnce(&[u8]) -> T) -> Result<T, SectionFailure> {
     if value == 0 {
-        return None;
+        return Err(SectionFailure::Empty);
     }
     // SAFETY: asks the system to map the section the value names, read-only;
     // a value that names no section of this process fails with null, and
     // the value itself is never read through.
     let view = unsafe { MapViewOfFile(HANDLE(value as *mut core::ffi::c_void), FILE_MAP_READ, 0, 0, 0) };
     if view.Value.is_null() {
-        return None;
+        // SAFETY: reads this thread's last error, set by the call above.
+        return Err(SectionFailure::Map(unsafe { GetLastError() }.0));
     }
     let mut region = MEMORY_BASIC_INFORMATION::default();
     // SAFETY: describes the region the view starts into a struct of its size.
@@ -38,12 +55,14 @@ pub(super) fn read_section<T>(value: isize, read: impl FnOnce(&[u8]) -> T) -> Op
         && region.Protect.0 & (PAGE_GUARD.0 | PAGE_NOACCESS.0) == 0
         && region.Protect.0 != 0;
     let length = if readable { (region.BaseAddress as usize + region.RegionSize).saturating_sub(view.Value as usize) } else { 0 };
-    let read = (length > 0).then(|| {
-        // SAFETY: `length` bytes from the view lie in one committed, readable
-        // region the view maps; they are read before the view is unmapped.
-        let bytes = unsafe { std::slice::from_raw_parts(view.Value as *const u8, length.min(MOST_SECTION_BYTES)) };
-        read(bytes)
-    });
+    let read = (length > 0)
+        .then(|| {
+            // SAFETY: `length` bytes from the view lie in one committed, readable
+            // region the view maps; they are read before the view is unmapped.
+            let bytes = unsafe { std::slice::from_raw_parts(view.Value as *const u8, length.min(MOST_SECTION_BYTES)) };
+            read(bytes)
+        })
+        .ok_or(SectionFailure::Region);
     // SAFETY: the view mapped above, unmapped once.
     unsafe {
         let _ = UnmapViewOfFile(view);

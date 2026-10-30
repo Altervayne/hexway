@@ -83,7 +83,7 @@ impl BarSpec {
 
     /// Whether the clock shows seconds.
     pub fn shows_seconds(&self) -> bool {
-        self.is_console() || self.clock_seconds
+        self.aesthetic.shows_seconds(self.clock_seconds)
     }
 
     /// Whether the bar shows `module`.

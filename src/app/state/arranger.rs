@@ -1,14 +1,14 @@
 //! The `arranger` worker: every request that acts on another process's window
 //! besides activation (minimize, close, placement) runs here, never on the UI
-//! thread. A
-//! window whose thread stops pumping can hold a synchronous call forever, so
-//! the UI thread keeps when each request went out (`ArrangerWatch`); one
-//! unanswered for 3 s marks the worker stuck, and it is left to the process
-//! exit while a fresh one takes over. An answer from a worker that was
-//! replaced carries an old generation and is dropped. A window that refuses
-//! Hexway's messages (one run as administrator) is found before a request is
-//! sent when it can be, and is said at once on the run chip, never silently;
-//! a request no sign of the window answers within a second is said too.
+//! thread. A window whose thread stops pumping can hold a synchronous call
+//! forever, so the UI thread keeps when each request went out
+//! (`ArrangerWatch`); one unanswered for 3 s marks the worker stuck, and it is
+//! left to the process exit while a fresh one takes over. An answer from a
+//! worker that was replaced carries an old generation and is dropped. A window
+//! that refuses Hexway's messages (one run as administrator) is still asked:
+//! each request is a chain of calls, and only when every call was refused is
+//! it said on the run chip, never silently; a request no sign of the window
+//! answers within a second is said too.
 
 // -- Std Imports --
 use std::sync::Arc;
@@ -25,9 +25,11 @@ use crate::app::arranger_watch::{ArrangerWatch, STUCK_AFTER};
 use crate::app::request_worker::{
     OutcomeQueue, RequestWorker, ServeOrder, outcome_queue, take_outcomes,
 };
-use crate::app::windows::request_follow::{ArrangeAct, ArrangeRoute, arrange_route};
+use crate::app::windows::request_follow::{
+    ArrangeAct, ArrangeRoute, PostedNext, arrange_route, posted_next,
+};
 use crate::error::Error;
-use crate::platform::{ForeignWindow, PostedRequest, SystemEvent, accepts_messages, place_window};
+use crate::platform::{ForeignWindow, SystemEvent, accepts_messages, place_window};
 use crate::ui::copy::Phrase;
 
 /// The arranger and what the UI thread keeps of it.
@@ -72,21 +74,22 @@ impl AppState {
         Ok(())
     }
 
-    /// Ask the arranger to act on `window`. A window that refuses Hexway's
-    /// messages is said at once and sent nothing; a request sent is followed
-    /// until the window answers it.
+    /// Ask the arranger to act on `window`. A window run as administrator is
+    /// asked too, since the messages a minimize or close uses may pass where
+    /// the probe's does not; the probe only picks what follows. A request sent
+    /// is followed until the window answers it; a close is not sent while one
+    /// waits.
     pub(super) fn arrange(&mut self, window: ForeignWindow, act: ArrangeAct) {
-        match arrange_route(window.is_alive(), accepts_messages(window)) {
-            ArrangeRoute::Drop => return,
-            ArrangeRoute::Refused => {
-                self.report_refused(window, act);
-                return;
-            }
-            ArrangeRoute::Send => {}
+        let closing = self.windows.follow.is_pending(window, ArrangeAct::Close);
+        let route = arrange_route(window.is_alive(), accepts_messages(window), act, closing);
+        let ArrangeRoute::Send { elevated, follow } = route else {
+            return;
+        };
+        if follow {
+            self.windows.follow.sent(window, act, Instant::now());
+            self.arm_request_answer();
         }
-        self.windows.follow.sent(window, act, Instant::now());
-        self.arm_request_answer();
-        self.send_arrangement(window, ArrangeJob::Post(act));
+        self.send_arrangement(window, ArrangeJob::Post { act, elevated });
     }
 
     /// Send `job` for `window` to the arranger, and watch for its answer.
@@ -127,10 +130,20 @@ impl AppState {
         }
         for outcome in answered {
             match outcome.result {
-                ArrangeResult::Posted(act, PostedRequest::Refused) => {
-                    self.report_refused(outcome.window, act);
+                ArrangeResult::Posted { act, elevated, answer } => {
+                    let next = posted_next(act, elevated, answer);
+                    match next {
+                        PostedNext::Report => {
+                            if next.marks_refused() {
+                                self.remember_refused(outcome.window);
+                            }
+                            self.windows.follow.forget(outcome.window);
+                            self.say_refused(outcome.window, act);
+                        }
+                        PostedNext::Watch { fallback } => self.watch_minimize(outcome.window, fallback),
+                        PostedNext::Nothing => {}
+                    }
                 }
-                ArrangeResult::Posted(..) => {}
                 ArrangeResult::Placed {
                     ticket,
                     generation,

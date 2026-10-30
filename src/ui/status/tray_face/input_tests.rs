@@ -117,18 +117,18 @@ fn typing_finds_one_of_windows_own_icons_by_its_fixed_name() {
 
 const NOTCH: PanelPointer = PanelPointer::Wheel { position: LogicalPoint { x: 0.0, y: 0.0 }, delta: -120 };
 
-fn twenty() -> TrayPanel {
-    let many: Vec<TrayCellShown> = (10..30).map(|id| cell(id, "Icon")).collect();
+fn thirty() -> TrayPanel {
+    let many: Vec<TrayCellShown> = (10..40).map(|id| cell(id, "Icon")).collect();
     TrayPanel::new((Vec::new(), many), false, 0, Catalog::english(), BarStyle::Premium)
 }
 
 #[test]
 fn the_face_grows_to_show_every_icon_and_the_wheel_has_nothing_to_scroll() {
-    let mut long = twenty();
+    let mut long = thirty();
     long.fit_height(1000.0);
-    assert_eq!(long.cells_in_view().len(), 20, "five rows, all in view");
+    assert_eq!(long.cells_in_view().len(), 30, "six rows, all in view");
     let across = long.frame().margins_across();
-    assert_eq!(long.size().height, across + 8.0 + 5.0 * 44.0 + 36.0);
+    assert_eq!(long.size().height, across + 8.0 + 6.0 * 44.0 + 36.0);
     assert!(!long.on_pointer(NOTCH).redraw);
     let mut short = face(false);
     short.fit_height(1000.0);
@@ -151,19 +151,19 @@ fn a_filter_never_shrinks_the_open_face() {
 
 #[test]
 fn the_wheel_scrolls_only_rows_past_the_screen_s_room() {
-    let mut long = twenty();
+    let mut long = thirty();
     // Room for four rows of cells and no more.
     long.fit_height(long.frame().margins_across() + 8.0 + 4.0 * 44.0 + 36.0);
     assert_eq!(long.size().height, long.frame().margins_across() + 220.0, "held at the screen's room");
     let first = long.cells_in_view().first().map(|(id, _)| *id);
     assert_eq!(first, Some(10));
     assert!(long.on_pointer(NOTCH).redraw);
-    assert_eq!(long.cells_in_view().first().map(|(id, _)| *id), Some(14), "one row a notch");
+    assert_eq!(long.cells_in_view().first().map(|(id, _)| *id), Some(15), "one row a notch");
     for _ in 0..10 {
         long.on_pointer(NOTCH);
     }
-    assert_eq!(long.cells_in_view().len(), 16, "never past the last full view");
-    assert_eq!(long.cells_in_view().last().map(|(id, _)| *id), Some(29));
+    assert_eq!(long.cells_in_view().len(), 20, "never past the last full view");
+    assert_eq!(long.cells_in_view().last().map(|(id, _)| *id), Some(39));
 }
 
 #[test]

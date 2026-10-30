@@ -108,12 +108,13 @@ pub use folder_watch::{FolderWatcher, WatchPurpose, WatchedChanges};
 #[cfg(test)]
 pub use foreign::WindowFlags;
 pub use foreign::{
-    Activation, Foreground, ForeignWindow, MenuWatch, PlaceFrame, PlaceOutcome, PlaceState, PlaceTarget, PostedRequest,
-    ProcessFacts, QuietOutcome, SavedPlacement, ThumbnailLink, WindowChange, WindowIdentity, WindowOwner,
+    Activation, Foreground, ForeignWindow, MenuWatch, PlaceFrame, PlaceOutcome, PlaceState, PlaceTarget, PostAnswer,
+    PostedRequest, ProcessFacts, QuietOutcome, SavedPlacement, ThumbnailLink, WindowChange, WindowIdentity, WindowOwner,
     WindowReading, WindowSnapshot, maximize_in_front, minimize_quietly, restore_quietly, snapshot_windows,
     stack_behind, WindowWatch, accepts_messages, allow_foreground, bring_forward, enumerate_windows, foreground,
     is_hexway_window, place_window, process_facts, read_window, request_close, request_minimize,
-    return_focus, take_menu_signals, take_window_changes, window_icon, window_identity, window_owner, window_process,
+    return_focus, switch_back, take_menu_signals, take_window_changes, window_icon, window_identity, window_owner, window_process,
+    minimize_async, trace_look, window_cloaked, window_hidden, window_hidden_bits,
 };
 pub use foreign::{ShellSurfaceKind, traced_foreground, traced_window_of};
 pub use mouse_activation::window_before_shell;
@@ -198,7 +199,9 @@ pub use taskbar::{taskbar_badges_shown, taskbar_state, windows_build, windows_ta
 pub use win_key::{start as start_win_key_hook, set_config as set_win_key_config};
 pub use time_zone::WindowsZones;
 pub(crate) use tray::{BadgeSnapshot, TrayHost, TrayIconCopy, TrayOrder, TraySnapshot, deliver_tray_gesture, press_thumb_button};
-pub(crate) use tray::{TRAY_THREAD_NAMES, resolved_program, trace_click, trace_jump_list, trace_menu_hold};
+pub(crate) use tray::{
+    TRAY_THREAD_NAMES, resolved_program, trace_click, trace_jump_list, trace_menu_hold,
+};
 pub use window::{PhysicalSize, TimerId, Window, WindowHandle, enable_per_monitor_dpi_awareness};
 pub use window_commands::SystemCommand;
 pub use window_frame::{CaptionButton, CaptionHitMap};

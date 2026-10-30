@@ -214,3 +214,20 @@ fn pruning_removes_records_whose_window_is_gone() {
     assert!(book.take_change().is_some());
     assert!(!book.prune(&owner));
 }
+
+#[test]
+fn a_hidden_window_keeps_its_badge_until_it_dies_and_a_reused_handle_loses_it() {
+    // A hidden window still names a live process, so its record stays.
+    let mut book = after(&[overlay(WINDOW, 5), state(0x200, Some(Normal)), overlay(0x300, 7)]);
+    assert!(!book.prune(&owner), "hidden windows are alive");
+    assert_eq!(overlay_of(&book, WINDOW), Some(5));
+    let dying = |window: isize| match window {
+        WINDOW => None,
+        0x300 => Some(OTHER),
+        _ => owner(window),
+    };
+    book.take_change();
+    assert!(book.prune(&dying));
+    let left: Vec<isize> = book.records().iter().map(|record| record.window).collect();
+    assert_eq!(left, [0x200], "the dead window and the reused handle are gone");
+}

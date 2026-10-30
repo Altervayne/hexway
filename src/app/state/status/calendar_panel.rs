@@ -5,8 +5,9 @@
 
 // -- Crate Imports --
 use super::super::AppState;
-use super::super::calendar::local_moment;
+use super::super::calendar::{local_moment, panel_shows_seconds};
 use super::StatusKind;
+use crate::config::EffectiveLook;
 use crate::platform::{ForeignWindow, WindowHandle};
 use crate::ui::{CalendarNow, CalendarPanel, StartAnchor, StatusPanel};
 
@@ -55,15 +56,51 @@ impl AppState {
         let Some(StatusPanel::Calendar(panel)) = self.status_flyout.panel.as_ref().filter(|_| self.status_flyout.visible) else {
             return;
         };
-        let shown = panel.now();
-        let seconds = self.settings.effective.look.start_style == crate::config::BarStyle::Console;
-        let moved = if seconds {
-            shown != now
-        } else {
-            shown.today != now.today || shown.second / 60 != now.second / 60
-        };
-        if moved {
+        if clock_moved(&self.settings.effective.look, panel.now(), now) {
             self.refresh_status_panel();
         }
+    }
+}
+
+/// Whether the clock moved what a panel under `look` shows: a second while
+/// its header shows seconds, else a minute or the day.
+fn clock_moved(look: &EffectiveLook, shown: CalendarNow, now: CalendarNow) -> bool {
+    if panel_shows_seconds(look) {
+        shown != now
+    } else {
+        shown.today != now.today || shown.second / 60 != now.second / 60
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::clock_moved;
+    use crate::calendar::CivilDate;
+    use crate::config::{EffectiveLook, ThemeRules, resolve, store_from_text};
+    use crate::ui::CalendarNow;
+
+    fn look_of(text: &str) -> EffectiveLook {
+        let layer = store_from_text(text).look().clone();
+        resolve(&layer, &Default::default(), &[], ThemeRules::UNCHECKED).settings.look
+    }
+
+    #[test]
+    fn a_header_with_seconds_repaints_each_second_and_one_without_each_minute() {
+        let at = |day, second| CalendarNow { today: CivilDate::new(2026, 10, day).expect("a date"), second };
+        let (shown, next_second, next_minute, next_day) = (at(5, 600), at(5, 601), at(5, 660), at(6, 600));
+        let console = look_of("[look]\nstart_style = console\n");
+        let seconds = look_of("[look]\nstart_style = premium\n[clock]\nseconds = yes\n");
+        let minutes = look_of("[look]\nstart_style = premium\n[clock]\nseconds = no\n");
+        for look in [&console, &seconds] {
+            assert!(clock_moved(look, shown, next_second), "seconds on: every second");
+            assert!(!clock_moved(look, shown, shown));
+        }
+        assert!(!clock_moved(&minutes, shown, next_second), "seconds off: not within the minute");
+        assert!(clock_moved(&minutes, shown, next_minute));
+        assert!(clock_moved(&minutes, shown, next_day));
     }
 }

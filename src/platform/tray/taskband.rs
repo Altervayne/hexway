@@ -8,14 +8,16 @@
 //! can panic: an overlay icon is checked for its size, then copied at once,
 //! and one that cannot be read or is larger than 256 pixels a side is taken
 //! as a clear. Every call for a window of another process goes on to
-//! Explorer; only the book asks that it be a top-level window the window
-//! list tracks.
+//! Explorer; only the book asks that it be a live top-level window of the
+//! kind the window list tracks, shown or hidden, so the badge of a window
+//! its app hid waits for the button. Each call and its fate is a line of the
+//! shell trace.
 
 // -- Std Imports --
 use std::sync::Arc;
 
 // -- Windows Imports --
-use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::Graphics::Gdi::{BITMAP, DeleteObject, GetObjectW, HBITMAP, HGDIOBJ};
 use windows::Win32::UI::WindowsAndMessaging::{GetIconInfo, HICON, ICONINFO};
 use windows::core::{PCWSTR, w};
@@ -23,13 +25,14 @@ use windows::core::{PCWSTR, w};
 // -- Crate Imports --
 use super::badge_events::pace_badges;
 use super::forwarder::{ForwardLane, Outgoing};
-use super::shell_trace::trace_tray_message;
+use super::shell_trace::{trace_badge, trace_tray_message};
 use super::taskband_forward::TaskbandOutgoing;
-use super::trace_lines::TraceWindow;
+use super::trace_lines::{TraceWindow, badge_admitted_line, badge_received_line, badge_refused_line};
+use super::trace_sources::{delivery_of_current_call, image_of_process};
 use super::tray_facts::{SystemFacts, TrayIconCopy, handle_bits};
-use super::tray_thread::with_thread;
-use crate::platform::foreign::{is_hexway_window, is_tracked_top_level, window_process};
-use crate::tray::{BadgeMessage, PaceStep, Refusal, TrayFacts, decode_badge_message};
+use super::tray_thread::{TrayThread, with_thread};
+use crate::platform::foreign::{check_badge_window, class_of, is_hexway_window, window_process};
+use crate::tray::{BadgeMessage, OVERLAY_MESSAGE, PaceStep, Refusal, TrayFacts, decode_badge_message};
 
 /// The property shell32's taskbar list reads on the first `Shell_TrayWnd` to
 /// find the window its overlay, progress and thumbnail calls are sent to.
@@ -43,15 +46,23 @@ pub(super) fn receive_taskband(message: u32, wparam: WPARAM, lparam: LPARAM) -> 
     let Some(decoded) = decode_badge_message(message, wparam.0, lparam.0) else {
         return LRESULT(0);
     };
+    let named = handle_bits(wparam.0 as u32);
+    trace_badge(|| {
+        let delivery = (message == OVERLAY_MESSAGE).then(delivery_of_current_call);
+        let class = class_of(HWND(named as *mut core::ffi::c_void));
+        let process = window_process(named);
+        let image = process.and_then(image_of_process);
+        badge_received_line(message, named, &class, process, image.as_deref(), delivery, change_word(&decoded))
+    });
     let taken = with_thread(|state| {
         let call = match decoded {
             Ok(call) if is_other_process_window(call.window()) => call,
             Ok(_) => {
-                state.badges.book.note_refusal(Refusal::BadgeWindow);
+                refuse(state, message, named, Refusal::BadgeWindow, "own or gone window");
                 return None;
             }
             Err(refusal) => {
-                state.badges.book.note_refusal(refusal);
+                refuse(state, message, named, refusal, refusal.word());
                 return None;
             }
         };
@@ -60,15 +71,21 @@ pub(super) fn receive_taskband(message: u32, wparam: WPARAM, lparam: LPARAM) -> 
             icon = checked_copy(value).map(Arc::new);
             icon.clone()
         };
-        if is_tracked_top_level(call.window()) {
-            let facts = SystemFacts::default();
-            let owner_of = |window: isize| facts.owner_of(window as u32);
-            let _ = state.badges.book.receive(call, &owner_of, &mut copy);
-        } else {
-            // Explorer still hears it: only the book needs a window it tracks.
-            state.badges.book.note_refusal(Refusal::BadgeWindow);
-            if let BadgeMessage::Overlay { icon: value @ 1.., .. } = call {
-                copy(value);
+        match check_badge_window(call.window()) {
+            Ok(shown) => {
+                trace_badge(|| badge_admitted_line(message, named, shown));
+                let facts = SystemFacts::default();
+                let owner_of = |window: isize| facts.owner_of(window as u32);
+                if let Err(refusal) = state.badges.book.receive(call, &owner_of, &mut copy) {
+                    trace_badge(|| badge_refused_line(message, named, refusal.word()));
+                }
+            }
+            Err(reason) => {
+                // Explorer still hears it: only the book needs a window it takes.
+                refuse(state, message, named, Refusal::BadgeWindow, reason);
+                if let BadgeMessage::Overlay { icon: value @ 1.., .. } = call {
+                    copy(value);
+                }
             }
         }
         let now = state.now();
@@ -80,6 +97,24 @@ pub(super) fn receive_taskband(message: u32, wparam: WPARAM, lparam: LPARAM) -> 
         pace_badges(step.unwrap_or(PaceStep::Idle));
     }
     LRESULT(0)
+}
+
+/// Count a call refused before the book took it, and trace why.
+fn refuse(state: &mut TrayThread, message: u32, window: isize, refusal: Refusal, reason: &str) {
+    state.badges.book.note_refusal(refusal);
+    trace_badge(|| badge_refused_line(message, window, reason));
+}
+
+/// What a call does, for the trace.
+fn change_word(call: &Result<BadgeMessage, Refusal>) -> &'static str {
+    match call {
+        Ok(BadgeMessage::Overlay { icon: 0, .. }) => "overlay cleared",
+        Ok(BadgeMessage::Overlay { .. }) => "overlay set",
+        Ok(BadgeMessage::ProgressState { state: None, .. }) => "progress cleared",
+        Ok(BadgeMessage::ProgressState { .. }) => "progress state set",
+        Ok(BadgeMessage::ProgressValue { .. }) => "progress value set",
+        Err(_) => "progress unreadable",
+    }
 }
 
 /// Whether `bits` name a window of a process other than Hexway's.

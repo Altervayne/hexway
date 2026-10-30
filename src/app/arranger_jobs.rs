@@ -1,9 +1,10 @@
-//! What the arranger worker is asked and answers: a posted minimize or close,
-//! or a placement, each naming the window by its token, and a placement also
-//! by the generation the model gave the window and the routine step it serves.
-//! Serving takes the placement call as a parameter, so a call that never
-//! returns can stand in for a hung window. A hive switch's steps, a drag's
-//! raise and a late maximize come here too.
+//! What the arranger worker is asked and answers: a minimize or close, each a
+//! chain of posted calls that stops at the first one taken, or a placement,
+//! each naming the window by its token, and a placement also by the generation
+//! the model gave the window and the routine step it serves. Serving takes
+//! the placement call as a parameter, so a call that never returns can stand
+//! in for a hung window. A hive switch's steps, a drag's raise and a late
+//! maximize come here too.
 
 // -- Std Imports --
 use std::sync::atomic::AtomicU64;
@@ -14,14 +15,19 @@ use crate::app::hives::lift::lift_quietly;
 use crate::app::routine::Ticket;
 use crate::app::windows::request_follow::ArrangeAct;
 use crate::platform::{
-    ForeignWindow, PlaceOutcome, PlaceTarget, PostedRequest, QuietOutcome, SavedPlacement,
+    ForeignWindow, PlaceOutcome, PlaceTarget, PostAnswer, QuietOutcome, SavedPlacement,
     maximize_in_front, request_close, request_minimize, restore_quietly,
 };
 
 /// One job.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(in crate::app) enum ArrangeJob {
-    Post(ArrangeAct),
+    /// A minimize or close; `elevated` says the probe found a window run as
+    /// administrator, and comes back with the answer.
+    Post {
+        act: ArrangeAct,
+        elevated: bool,
+    },
     Place {
         /// The step it serves; `None` for a placement made again after the
         /// window moved itself back.
@@ -53,7 +59,13 @@ pub(in crate::app) struct ArrangeRequest {
 /// What a job did.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(in crate::app) enum ArrangeResult {
-    Posted(ArrangeAct, PostedRequest),
+    /// A minimize or close, and how its chain of calls ended.
+    Posted {
+        act: ArrangeAct,
+        /// The probe found a window run as administrator.
+        elevated: bool,
+        answer: PostAnswer,
+    },
     Placed {
         ticket: Option<Ticket>,
         generation: u32,
@@ -87,13 +99,14 @@ pub(in crate::app) fn serve_arrangement(
 ) -> ArrangeOutcome {
     let window = request.window;
     let result = match request.job {
-        ArrangeJob::Post(act) => ArrangeResult::Posted(
+        ArrangeJob::Post { act, elevated } => ArrangeResult::Posted {
             act,
-            match act {
+            elevated,
+            answer: match act {
                 ArrangeAct::Minimize => request_minimize(window),
                 ArrangeAct::Close => request_close(window),
             },
-        ),
+        },
         ArrangeJob::Place {
             ticket,
             generation,

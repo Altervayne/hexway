@@ -20,6 +20,7 @@ mod taskband;
 mod taskband_forward;
 mod taskband_payloads;
 mod trace_lines;
+mod trace_sources;
 mod tray_events;
 mod tray_facts;
 mod tray_thread;
@@ -35,7 +36,9 @@ pub(crate) use callbacks::{deliver_tray_gesture, press_thumb_button};
 pub(crate) const TRAY_THREAD_NAMES: [&str; 2] = ["tray", "tray-forward"];
 pub(in crate::platform) use shell_trace::trace_bar_message;
 pub(crate) use shell_trace::{trace_click, trace_jump_list, trace_menu_hold};
-pub(in crate::platform) use shell_trace::{trace_foreground_change, watch_foreground_in_trace};
+pub(in crate::platform) use shell_trace::{
+    trace_elevation_probe, trace_foreground_change, trace_window_request, watch_foreground_in_trace,
+};
 pub(in crate::platform) use shell_trays::{ExplorerTray, broadcast_taskbar_created};
 pub(crate) use tray_facts::{TrayIconCopy, resolved_program};
 
@@ -55,7 +58,10 @@ use windows::Win32::UI::WindowsAndMessaging::PostMessageW;
 use super::reserved_messages::TRAY_ORDER_MESSAGE;
 use super::worker_wakeup::WorkerPoster;
 use crate::tray::{ForwardQueue, LiveIcon, PromotedEntry, RectBook};
+use badge_events::{MOST_ASKS, queue_asks};
 use forwarder::{ForwardLane, spawn_forwarder};
+use shell_trace::trace_badge;
+use trace_lines::asks_dropped_line;
 
 /// How long taking the role waits for the tray window, and how long giving
 /// it back waits past the drain for each thread to end.
@@ -88,6 +94,8 @@ pub(crate) enum TrayOrder {
     /// The app changed Explorer's taskbar: look at the tray windows now and
     /// twice more, so Hexway's ends up first.
     LookAgain,
+    /// Ask the windows left in `TrayShared::asks` to send their badges again.
+    AskBadges,
     /// Give the role back.
     GiveBack,
 }
@@ -113,6 +121,8 @@ pub(crate) struct TrayShared {
     role_epoch: u64,
     book: Mutex<RectBook>,
     orders: Mutex<Vec<TrayOrder>>,
+    /// The windows just shown that the UI wants asked for their badges.
+    asks: Mutex<Vec<isize>>,
     /// The UI stopped waiting for the tray to start: a tray that starts
     /// anyway lets the role go at once.
     abandoned: AtomicBool,
@@ -200,6 +210,20 @@ impl TrayHost {
         unsafe {
             let _ = PostMessageW(Some(HWND(self.tray as *mut core::ffi::c_void)), TRAY_ORDER_MESSAGE, WPARAM(0), LPARAM(0));
         }
+    }
+
+    /// Have the tray thread ask each of `windows`, just shown, to send its
+    /// badges again.
+    pub(crate) fn ask_badges(&self, windows: &[isize]) {
+        let Ok(mut asks) = self.shared.asks.lock() else {
+            return;
+        };
+        let dropped = queue_asks(&mut asks, windows);
+        drop(asks);
+        if dropped > 0 {
+            trace_badge(|| asks_dropped_line(dropped, MOST_ASKS));
+        }
+        self.order(TrayOrder::AskBadges);
     }
 
     /// The newest hand-over not taken yet.

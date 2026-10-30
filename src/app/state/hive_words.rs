@@ -69,6 +69,7 @@ const ARRANGEMENT_UNREADABLE: TemplateKey<2> =
 
 const REFUSED_MINIMIZE: TemplateKey<1> = TemplateKey::new("arranger.refused_minimize", ["window"]);
 const REFUSED_CLOSE: TemplateKey<1> = TemplateKey::new("arranger.refused_close", ["window"]);
+const REFUSED_RESTORE: TemplateKey<1> = TemplateKey::new("arranger.refused_restore", ["window"]);
 const HUNG_MINIMIZE: TemplateKey<1> = TemplateKey::new("arranger.hung_minimize", ["window"]);
 const HUNG_CLOSE: TemplateKey<1> = TemplateKey::new("arranger.hung_close", ["window"]);
 pub(super) const NO_RESPONSE: TemplateKey<1> = TemplateKey::new("arranger.no_response", ["window"]);
@@ -124,6 +125,12 @@ pub(super) fn refused_line(window: Phrase, act: ArrangeAct) -> Phrase {
     Phrase::new(key).with_phrase("window", window)
 }
 
+/// A window that refuses to come back from minimized, which Alt+Tab still
+/// brings back.
+pub(super) fn refused_restore_line(window: Phrase) -> Phrase {
+    Phrase::new(REFUSED_RESTORE).with_phrase("window", window)
+}
+
 /// A window not responding, which acts once it recovers.
 pub(super) fn hung_line(window: Phrase, act: ArrangeAct) -> Phrase {
     let key = match act {
@@ -131,4 +138,37 @@ pub(super) fn hung_line(window: Phrase, act: ArrangeAct) -> Phrase {
         ArrangeAct::Close => HUNG_CLOSE,
     };
     Phrase::new(key).with_phrase("window", window)
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{refused_line, refused_restore_line};
+    use crate::app::windows::request_follow::ArrangeAct;
+    use crate::locale::Catalog;
+    use crate::ui::copy::Phrase;
+
+    fn said(line: Phrase) -> String {
+        line.render(Catalog::english())
+    }
+
+    #[test]
+    fn each_blocked_action_says_how_to_get_past_it() {
+        let name = || Phrase::verbatim("Steam");
+        assert_eq!(
+            said(refused_line(name(), ArrangeAct::Minimize)),
+            "Steam runs as administrator: minimize it from its own window."
+        );
+        assert_eq!(
+            said(refused_line(name(), ArrangeAct::Close)),
+            "Steam runs as administrator: close it from its own window."
+        );
+        assert_eq!(
+            said(refused_restore_line(name())),
+            "Steam runs as administrator: bring it back with Alt+Tab."
+        );
+    }
 }

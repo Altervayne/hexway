@@ -23,8 +23,11 @@ pub enum IconOf {
     /// A file, folder or program.
     Path(String),
     /// Another app's window's own icon, by the window's handle bits and the
-    /// process it belongs to.
-    Window { bits: isize, process_id: u32 },
+    /// process it belongs to; `revision` moves each time the window redraws,
+    /// so a changed icon is read again. `earlier` is, for each pixel size, the
+    /// revision whose image the device still holds, drawn until the new one
+    /// lands; it is no part of the key.
+    Window { bits: isize, process_id: u32, revision: u32, earlier: Box<[HeldRevision]> },
     /// A tile's own picture, decoded for a box of `width` by `height` pixels.
     Picture {
         name: String,
@@ -40,6 +43,13 @@ pub enum IconOf {
     AccountPicture { width: u32, height: u32, generation: u32 },
     /// A jump list item's own icon.
     Jump(JumpIcon),
+}
+
+/// A revision of a window's own icon whose image the device holds at `pixels`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct HeldRevision {
+    pub pixels: u32,
+    pub revision: u32,
 }
 
 /// An icon the view wants, at its exact pixel size, under its key.
@@ -82,10 +92,11 @@ pub fn icon_key(of: &IconOf, pixels: u32) -> u64 {
             part(b"p");
             part(&text(path));
         }
-        IconOf::Window { bits, process_id } => {
+        IconOf::Window { bits, process_id, revision, earlier: _ } => {
             part(b"w");
             part(&bits.to_le_bytes());
             part(&process_id.to_le_bytes());
+            part(&revision.to_le_bytes());
         }
         // The width is the request's pixel count, last.
         IconOf::Picture {
@@ -306,6 +317,14 @@ mod tests {
             icon_key(&IconOf::App("x".to_owned()), 24),
             icon_key(&IconOf::Path("x".to_owned()), 24)
         );
+    }
+
+    #[test]
+    fn a_window_s_icon_is_kept_per_revision() {
+        let at = |revision| icon_key(&IconOf::Window { bits: 40, process_id: 7, revision, earlier: Box::default() }, 16);
+        assert_eq!(at(3), at(3), "one revision, one key");
+        assert_ne!(at(3), at(4), "a redraw reads the icon again");
+        assert_ne!(at(0), at(u32::MAX), "the ends are apart");
     }
 
     #[test]

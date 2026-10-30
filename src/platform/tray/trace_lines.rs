@@ -2,6 +2,9 @@
 //! the limiter that lets at most 50 lines through a second and counts the
 //! rest, said as one line when the next second opens.
 
+// -- Crate Imports --
+use super::shared_section::SectionFailure;
+
 /// The most lines written in one second; the rest are counted.
 pub(super) const LINES_PER_SECOND: u32 = 50;
 /// How many of a copy's first bytes a line shows.
@@ -87,6 +90,127 @@ pub(super) fn held_back_line(count: u32) -> String {
     format!("hexway: trace: {count} more lines held back")
 }
 
+/// The most distinct process image names an ask line lists.
+const MOST_IMAGES: usize = 12;
+/// `InSendMessageEx`'s flags: the message was sent, notified or called back.
+const SENT_FLAG: u32 = 1;
+const NOTIFIED_FLAG: u32 = 2;
+const CALLBACK_FLAG: u32 = 4;
+
+/// The file name at the end of a process image `path`, when it has one.
+pub(super) fn image_file_name(path: &str) -> Option<&str> {
+    path.rsplit(['\\', '/']).next().filter(|name| !name.is_empty())
+}
+
+/// How the message being handled reached this thread, from the flags
+/// `InSendMessageEx` answers: a message not sent to it was posted.
+pub(super) fn delivery_word(flags: u32) -> &'static str {
+    if flags & SENT_FLAG != 0 {
+        "sent"
+    } else if flags & NOTIFIED_FLAG != 0 {
+        "notified"
+    } else if flags & CALLBACK_FLAG != 0 {
+        "callback"
+    } else {
+        "posted"
+    }
+}
+
+/// The line for one overlay or progress call as it arrived: the message, the
+/// app's window, its class, process and the process's image file name (never
+/// its title or path), how it was delivered when known (`delivery`), and what
+/// the call does (`change`: "overlay set", "overlay cleared", and so on).
+pub(super) fn badge_received_line(
+    message: u32,
+    window: isize,
+    class: &str,
+    process: Option<u32>,
+    image: Option<&str>,
+    delivery: Option<&str>,
+    change: &str,
+) -> String {
+    let process = process.map_or_else(|| "none".to_owned(), |id| id.to_string());
+    let image = image.map_or_else(|| "unknown".to_owned(), |name| format!("\"{name}\""));
+    let delivery = delivery.map_or_else(String::new, |word| format!(" ({word})"));
+    format!(
+        "hexway: trace: badge: received 0x{message:04X} window 0x{:X} class \"{class}\" pid {process} image {image}{delivery} {change}",
+        window as usize
+    )
+}
+
+/// The line for a call taken: `shown` says whether the window is shown now.
+pub(super) fn badge_admitted_line(message: u32, window: isize, shown: bool) -> String {
+    let state = if shown { "shown" } else { "hidden" };
+    format!("hexway: trace: badge: admitted 0x{message:04X} window 0x{:X} ({state})", window as usize)
+}
+
+/// The line for a call refused, and why.
+pub(super) fn badge_refused_line(message: u32, window: isize, reason: &str) -> String {
+    format!("hexway: trace: badge: refused 0x{message:04X} window 0x{:X}: {reason}", window as usize)
+}
+
+/// The line for `TaskbarButtonCreated` asked of `count` windows; `why` is
+/// "take", "show" or "give back". `images` holds the process image file name
+/// of each window asked (`None` when it could not be read): the distinct
+/// ones follow, at most 12 and then how many more.
+pub(super) fn button_created_line(count: usize, why: &str, images: &[Option<String>]) -> String {
+    let mut line = format!("hexway: trace: badge: asked {count} windows for TaskbarButtonCreated ({why})");
+    let mut names: Vec<&str> = Vec::new();
+    for image in images {
+        let name = image.as_deref().unwrap_or("unknown");
+        if !names.contains(&name) {
+            names.push(name);
+        }
+    }
+    if names.is_empty() {
+        return line;
+    }
+    line.push_str(" images ");
+    line.push_str(&names.iter().take(MOST_IMAGES).copied().collect::<Vec<_>>().join(", "));
+    if names.len() > MOST_IMAGES {
+        line.push_str(&format!(", +{} more", names.len() - MOST_IMAGES));
+    }
+    line
+}
+
+/// The step that failed when an overlay description's section was refused.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum DescriptionFailure {
+    /// The section could not be mapped or read.
+    Section(SectionFailure),
+    /// The region of this many bytes held no readable text: no NUL within the
+    /// bound, a short region, a half unit, or text past the cap.
+    NoEnd(usize),
+}
+
+/// The line for an overlay description refused at its section: the window,
+/// the section's handle value, how the call was delivered, and the step that
+/// failed (never the text).
+pub(super) fn description_refused_line(
+    message: u32,
+    window: isize,
+    section: isize,
+    delivery: &str,
+    failure: DescriptionFailure,
+) -> String {
+    let step = match failure {
+        DescriptionFailure::Section(SectionFailure::Empty) => "the section value is zero".to_owned(),
+        DescriptionFailure::Section(SectionFailure::Map(error)) => format!("map failed, win32 error {error}"),
+        DescriptionFailure::Section(SectionFailure::Region) => "mapped, but no readable committed region".to_owned(),
+        DescriptionFailure::NoEnd(region) => format!("unreadable text in the {region} byte region"),
+    };
+    format!(
+        "hexway: trace: badge: refused 0x{message:04X} window 0x{:X}: section 0x{:X} ({delivery}): {step}",
+        window as usize, section as usize
+    )
+}
+
+/// The line for `count` windows left unasked for `TaskbarButtonCreated`
+/// because `cap` were already waiting.
+pub(super) fn asks_dropped_line(count: usize, cap: usize) -> String {
+    format!("hexway: trace: badge: {count} windows not asked for TaskbarButtonCreated ({cap} already waiting)")
+}
+
 /// What the limiter lets through for one line.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Admission {
@@ -134,9 +258,100 @@ impl TraceLimiter {
 #[cfg(test)]
 mod tests {
     use super::{
-        Admission, CopyHeader, LINES_PER_SECOND, TraceLimiter, TraceWindow, TracedMessage, held_back_line,
-        is_registered_message, known_kind_line, message_line,
+        Admission, CopyHeader, DescriptionFailure, LINES_PER_SECOND, TraceLimiter, TraceWindow, TracedMessage, asks_dropped_line,
+        badge_admitted_line, badge_received_line, badge_refused_line, button_created_line, delivery_word,
+        description_refused_line, held_back_line, image_file_name, is_registered_message, known_kind_line, message_line,
+        SectionFailure,
     };
+
+    #[test]
+    fn the_badge_lines_name_the_call_the_window_and_its_process_and_never_a_title() {
+        assert_eq!(
+            badge_received_line(0x44F, 0xB0398, "Chrome_WidgetWin_1", Some(4242), Some("Discord.exe"), Some("sent"), "overlay set"),
+            "hexway: trace: badge: received 0x044F window 0xB0398 class \"Chrome_WidgetWin_1\" pid 4242 image \"Discord.exe\" (sent) overlay set"
+        );
+        assert_eq!(
+            badge_received_line(0x44F, 0xB0398, "Chrome_WidgetWin_1", Some(4242), None, Some("posted"), "overlay set"),
+            "hexway: trace: badge: received 0x044F window 0xB0398 class \"Chrome_WidgetWin_1\" pid 4242 image unknown (posted) overlay set"
+        );
+        assert_eq!(
+            badge_received_line(0x441, 0x10, "", None, None, None, "progress cleared"),
+            "hexway: trace: badge: received 0x0441 window 0x10 class \"\" pid none image unknown progress cleared"
+        );
+        assert_eq!(badge_admitted_line(0x44F, 0xB0398, false), "hexway: trace: badge: admitted 0x044F window 0xB0398 (hidden)");
+        assert_eq!(badge_admitted_line(0x440, 0xB0398, true), "hexway: trace: badge: admitted 0x0440 window 0xB0398 (shown)");
+        assert_eq!(
+            badge_refused_line(0x44F, 0xB0398, "child window"),
+            "hexway: trace: badge: refused 0x044F window 0xB0398: child window"
+        );
+        assert_eq!(
+            button_created_line(3, "take", &[]),
+            "hexway: trace: badge: asked 3 windows for TaskbarButtonCreated (take)"
+        );
+        assert_eq!(
+            asks_dropped_line(2, 64),
+            "hexway: trace: badge: 2 windows not asked for TaskbarButtonCreated (64 already waiting)"
+        );
+    }
+
+    fn images(names: &[&str]) -> Vec<Option<String>> {
+        names.iter().map(|name| (!name.is_empty()).then(|| (*name).to_owned())).collect()
+    }
+
+    #[test]
+    fn the_ask_line_says_zero_and_lists_the_distinct_images_cut_at_twelve() {
+        assert_eq!(
+            button_created_line(0, "take", &[]),
+            "hexway: trace: badge: asked 0 windows for TaskbarButtonCreated (take)"
+        );
+        let few = images(&["Discord.exe", "chrome.exe", "Discord.exe", "", "chrome.exe", ""]);
+        assert_eq!(
+            button_created_line(6, "take", &few),
+            "hexway: trace: badge: asked 6 windows for TaskbarButtonCreated (take) images Discord.exe, chrome.exe, unknown"
+        );
+        let names: Vec<String> = (1..=12).map(|index| format!("app{index}.exe")).collect();
+        let twelve: Vec<&str> = names.iter().map(String::as_str).collect();
+        let line = button_created_line(12, "show", &images(&twelve));
+        assert!(line.ends_with("app11.exe, app12.exe"), "{line}");
+        let mut more = twelve.clone();
+        more.extend(["extra1.exe", "app3.exe", "extra2.exe", "extra3.exe"]);
+        let line = button_created_line(16, "take", &images(&more));
+        assert!(line.ends_with("app12.exe, +3 more"), "{line}");
+        assert!(!line.contains("extra"), "{line}");
+    }
+
+    #[test]
+    fn an_image_is_the_file_name_of_its_path_and_a_call_is_sent_posted_notified_or_a_callback() {
+        assert_eq!(image_file_name("C:\\Users\\a\\AppData\\Local\\Discord\\app-1\\Discord.exe"), Some("Discord.exe"));
+        assert_eq!(image_file_name("Discord.exe"), Some("Discord.exe"));
+        assert_eq!(image_file_name("C:/x/y.exe"), Some("y.exe"));
+        assert_eq!((image_file_name(""), image_file_name("C:\\dir\\")), (None, None));
+        assert_eq!(delivery_word(0), "posted");
+        assert_eq!(delivery_word(1), "sent");
+        assert_eq!(delivery_word(2), "notified");
+        assert_eq!(delivery_word(4), "callback");
+    }
+
+    #[test]
+    fn a_refused_description_names_the_step_that_failed_the_section_and_how_it_arrived() {
+        let line = |delivery: &str, failure: DescriptionFailure| description_refused_line(0x455, 0xB0398, 0x1A4, delivery, failure);
+        assert_eq!(
+            line("sent", DescriptionFailure::Section(SectionFailure::Map(6))),
+            "hexway: trace: badge: refused 0x0455 window 0xB0398: section 0x1A4 (sent): map failed, win32 error 6"
+        );
+        assert_eq!(
+            line("posted", DescriptionFailure::NoEnd(4096)),
+            "hexway: trace: badge: refused 0x0455 window 0xB0398: section 0x1A4 (posted): unreadable text in the 4096 byte region"
+        );
+        assert_eq!(
+            line("sent", DescriptionFailure::Section(SectionFailure::Region)),
+            "hexway: trace: badge: refused 0x0455 window 0xB0398: section 0x1A4 (sent): mapped, but no readable committed region"
+        );
+        assert_eq!(
+            line("sent", DescriptionFailure::Section(SectionFailure::Empty)),
+            "hexway: trace: badge: refused 0x0455 window 0xB0398: section 0x1A4 (sent): the section value is zero"
+        );
+    }
 
     #[test]
     fn fifty_lines_pass_in_a_second_and_the_rest_are_counted_once_the_next_opens() {

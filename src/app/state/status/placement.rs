@@ -249,13 +249,13 @@ mod tests {
 
     #[test]
     fn the_hidden_icons_face_is_centred_on_its_chevron_on_every_edge_and_clamped_at_both_ends() {
-        let face = (188, 220);
+        let face = (232, 220);
         let bottom = rectangle(0, 1032, 1920, 1080);
         let work = rectangle(0, 0, 1920, 1032);
         let chevron = rectangle(1500, 1036, 1532, 1076);
         let placed = centred_panel_placement(DockEdge::Bottom, bottom, chevron, face, FLUSH_BOTTOM, work);
-        assert_eq!((placed.window.left + 8 + 94, placed.window.bottom), (1516, 1032), "centred on the chevron, on the band");
-        assert_eq!(placed.seam, Some(94), "the seam under the chevron");
+        assert_eq!((placed.window.left + 8 + 116, placed.window.bottom), (1516, 1032), "centred on the chevron, on the band");
+        assert_eq!(placed.seam, Some(116), "the seam under the chevron");
         let at_start = rectangle(10, 1036, 42, 1076);
         let clamped = centred_panel_placement(DockEdge::Bottom, bottom, at_start, face, FLUSH_BOTTOM, work);
         assert_eq!(clamped.window.left, 0, "held in, the panel 8 inside");
@@ -265,7 +265,7 @@ mod tests {
         let top = rectangle(0, 0, 1920, 48);
         let flush_top = Margins { top: 0, bottom: 8, ..FLUSH_BOTTOM };
         let placed = centred_panel_placement(DockEdge::Top, top, rectangle(900, 4, 932, 44), face, flush_top, rectangle(0, 48, 1920, 1080));
-        assert_eq!((placed.window.top, placed.window.left + 8 + 94), (48, 916));
+        assert_eq!((placed.window.top, placed.window.left + 8 + 116), (48, 916));
         let left = rectangle(0, 0, 56, 1080);
         let flush_left = Margins { left: 0, bottom: 8, ..FLUSH_BOTTOM };
         let side_work = rectangle(56, 0, 1920, 1080);

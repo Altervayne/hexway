@@ -46,7 +46,7 @@ pub use run_chip::{
     LineOffer, RoutineProgress, RunChip, RunChipAction, RunChipMode, RunChipView, StationState,
 };
 pub use start::{
-    AppList, IconOf, IconRequest, LIFT_MARGIN, Landing, Rendition, START_SIZE, Start, StartAction,
+    AppList, HeldRevision, IconOf, IconRequest, LIFT_MARGIN, Landing, Rendition, START_SIZE, Start, StartAction,
     StartActionEntry, StartApp, StartButton, StartContent, StartKey, StartKeyEvent, StartModifiers,
     StartOutcome, StartPainter, StartPlacement, StartPointerEvent, StartRun, StartSeam,
     StartWindow, TileIdentity, TileStatus, draw_start_shadow, layout_notice_words, page_icon_requests, rows_within,

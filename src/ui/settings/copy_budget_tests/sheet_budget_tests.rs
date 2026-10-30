@@ -19,8 +19,8 @@ use super::row_text_budget_tests::measuring;
 use crate::locale::{Catalog, PSEUDO_TAG};
 use crate::render::TextStyle;
 
-/// The tallest a sheet may be: the least window's viewport holds it.
-const SHEET_TALLEST: f32 = 360.0;
+/// The tallest a sheet may be: the least window's viewport (384) holds it.
+const SHEET_TALLEST: f32 = 372.0;
 /// The most lines a sheet holds.
 const SHEET_LINES: usize = 10;
 

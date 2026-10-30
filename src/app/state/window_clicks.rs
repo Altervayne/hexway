@@ -20,6 +20,7 @@ use crate::app::windows::clicks::{
 };
 use crate::app::windows::grouping::ListSlot;
 use crate::app::windows::request_follow::ArrangeAct;
+use crate::app::windows::restore_check::restore_watch;
 use crate::app::windows::switch_rules::SwitchAttempt;
 use crate::platform::{Activation, WindowHandle, bring_forward, double_click_time, foreground};
 use crate::ui::WindowButtonHit;
@@ -147,7 +148,8 @@ impl AppState {
     /// the double-click guard of `guard_key` whatever happens. A switch Windows
     /// takes moves the active line at once; one it refuses shows only when
     /// Windows flashes the window; a window gone since makes the list read
-    /// every window again.
+    /// every window again. A minimized window run as administrator is looked
+    /// at again shortly, and said on the run chip if it stays minimized.
     pub(super) fn activate_window(&mut self, bits: isize, guard_key: Option<u64>) {
         let Some(entry) = self.windows.model.entry(bits) else {
             return;
@@ -158,13 +160,36 @@ impl AppState {
             self.windows.guard.arm(key, now);
         }
         self.windows.last_attempt = Some(SwitchAttempt::new(bits, now));
-        match bring_forward(window) {
-            Activation::Activated => {
-                self.windows.model.came_forward(bits);
-                self.refresh_window_lists();
+        let activation = bring_forward(window);
+        let taken = match activation {
+            Activation::Activated => true,
+            Activation::NotTaken => false,
+            Activation::Elevated { taken, .. } => taken,
+            Activation::Gone => {
+                self.reconcile_windows();
+                return;
             }
-            Activation::NotTaken => {}
-            Activation::Gone => self.reconcile_windows(),
+        };
+        if taken {
+            self.windows.model.came_forward(bits);
+            self.refresh_window_lists();
+        }
+        if let Some(switched) = restore_watch(activation) {
+            self.watch_restore(window, switched);
+        }
+    }
+
+    /// A flash right after Hexway's own switch to that window means Windows
+    /// refused the switch; it shows as attention, and is said once.
+    pub(super) fn note_flash(&mut self, bits: isize) {
+        let now = Instant::now();
+        let refused = self
+            .windows
+            .last_attempt
+            .is_some_and(|attempt| attempt.is_refused_by_flash(bits, now));
+        if refused {
+            self.windows.last_attempt = None;
+            eprintln!("hexway: Windows kept the focus elsewhere and flashed the window instead");
         }
     }
 }

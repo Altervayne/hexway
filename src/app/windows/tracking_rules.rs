@@ -58,6 +58,14 @@ impl ListChanges {
     }
 }
 
+/// The window with `bits` redrew: its icon revision moves, which is free. Its
+/// own icon may have changed with nothing else shown changing, so the lists
+/// repaint after the trailing wait only when `on_surface`: an open surface
+/// draws that window's own icon.
+pub(in crate::app) fn note_redraw(on_surface: bool, model: &mut WindowModel, lists: &mut ListChanges, bits: isize) {
+    lists.retitled |= model.redrawn(bits) && on_surface;
+}
+
 /// How long the retry `attempt` (from one) of a Store frame's facts waits, or
 /// `None` once the retries are spent.
 pub(in crate::app) fn retry_wait(attempt: u8) -> Option<Duration> {
@@ -96,6 +104,12 @@ pub(in crate::app) fn is_title_only_change(model: &WindowModel, reading: &Window
     })
 }
 
+/// Whether `reading` shows a window coming back to this desktop: `model` holds
+/// it cloaked and the reading is not.
+pub(in crate::app) fn is_uncloaking(model: &WindowModel, reading: &WindowReading) -> bool {
+    !reading.cloaked && model.entry_of(reading.window).is_some_and(|entry| entry.reading.cloaked)
+}
+
 /// The windows that came forward, without Hexway's own and without "no
 /// window": neither a surface of ours in front nor an activation of nothing
 /// replaces the last foreign window in front.
@@ -118,7 +132,7 @@ pub(in crate::app) fn starts_facts_wait(wait_armed: bool, holds: bool) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{ListChanges, Repaint, retry_wait, starts_facts_wait};
+    use super::{ListChanges, Repaint, note_redraw, retry_wait, starts_facts_wait};
     use std::time::Duration;
 
     #[test]
@@ -141,6 +155,60 @@ mod tests {
         assert_eq!(quiet.repaint(), Repaint::Nothing);
         quiet.note(true);
         assert_eq!(quiet.repaint(), Repaint::Now);
+    }
+
+    #[test]
+    fn a_redraw_moves_the_revision_and_repaints_only_for_a_surface_that_draws_the_window_s_icon() {
+        use crate::app::windows::model::WindowModel;
+        use crate::platform::{ForeignWindow, ProcessFacts, WindowFlags, WindowReading};
+        let reading = WindowReading {
+            window: ForeignWindow::for_test(5, 100),
+            cloaked: false,
+            title: String::new(),
+            class_name: String::new(),
+            flags: WindowFlags::default(),
+            screen: None,
+        };
+        let mut model = WindowModel::default();
+        model.take_reading(reading, &mut |_| ProcessFacts { image_path: "a.exe".to_owned(), start_time: 1 });
+        let revision = |model: &WindowModel| model.entry(5).map(|entry| entry.icon_revision);
+        let mut quiet = ListChanges::default();
+        note_redraw(false, &mut model, &mut quiet, 5);
+        assert_eq!(revision(&model), Some(1), "the bump never waits for a surface");
+        assert_eq!(quiet.repaint(), Repaint::Nothing, "no surface draws it: nothing repaints");
+        let mut shown = ListChanges::default();
+        shown.read(false, false);
+        note_redraw(true, &mut model, &mut shown, 5);
+        assert_eq!(revision(&model), Some(2));
+        assert_eq!(shown.repaint(), Repaint::Trailing, "an open surface draws it");
+        let mut lost = ListChanges::default();
+        note_redraw(true, &mut model, &mut lost, 6);
+        assert_eq!(lost.repaint(), Repaint::Nothing, "a window the model lost");
+    }
+
+    #[test]
+    fn a_window_is_uncloaking_only_when_the_model_holds_it_cloaked_and_the_reading_is_not() {
+        use super::is_uncloaking;
+        use crate::app::windows::model::WindowModel;
+        use crate::platform::{ForeignWindow, ProcessFacts, WindowFlags, WindowReading};
+        let reading = |bits, cloaked| WindowReading {
+            window: ForeignWindow::for_test(bits, 100),
+            cloaked,
+            title: String::new(),
+            class_name: String::new(),
+            flags: WindowFlags::default(),
+            screen: None,
+        };
+        let mut model = WindowModel::default();
+        let facts = |_: u32| ProcessFacts::default();
+        model.take_reading(reading(5, true), &mut { facts });
+        model.take_reading(reading(6, false), &mut { facts });
+        assert!(is_uncloaking(&model, &reading(5, false)), "it came back to this desktop");
+        assert!(!is_uncloaking(&model, &reading(5, true)), "still away");
+        assert!(!is_uncloaking(&model, &reading(6, false)), "never away");
+        assert!(!is_uncloaking(&model, &reading(7, false)), "a window the model does not hold is new, not back");
+        model.take_reading(reading(5, false), &mut { facts });
+        assert!(!is_uncloaking(&model, &reading(5, false)), "once per transition: it is back now");
     }
 
     #[test]

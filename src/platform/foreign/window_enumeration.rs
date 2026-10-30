@@ -14,7 +14,7 @@ use windows::core::BOOL;
 
 // -- Crate Imports --
 use super::foreign_window::{ForeignWindow, WindowFlags, process_of};
-use super::taskbar_rule::{is_tracked, read_traits};
+use super::taskbar_rule::{badge_window_verdict, is_tracked, read_traits};
 use crate::platform::monitor::device_name_from;
 
 // ###########
@@ -86,13 +86,14 @@ pub(in crate::platform) fn tracked_handles() -> Vec<isize> {
     handles
 }
 
-/// Whether `bits` name a window the list tracks that is its own root: a
-/// top-level window, never one of Hexway's.
-pub(in crate::platform) fn is_tracked_top_level(bits: isize) -> bool {
+/// Whether the badge calls for the window `bits` name are taken: a live
+/// top-level window the list would track, shown or not, never one of
+/// Hexway's. Answers whether it is shown, or the reason it is refused.
+pub(in crate::platform) fn check_badge_window(bits: isize) -> Result<bool, &'static str> {
     let handle = HWND(bits as *mut core::ffi::c_void);
     // SAFETY: `IsWindow` and `GetAncestor` take any value and read locally.
     let root = unsafe { IsWindow(Some(handle)).as_bool().then(|| GetAncestor(handle, GA_ROOT)) };
-    root == Some(handle) && is_tracked(read_traits(handle))
+    badge_window_verdict(root.is_some(), root == Some(handle), read_traits(handle))
 }
 
 unsafe extern "system" fn receive_window(window: HWND, context: LPARAM) -> BOOL {

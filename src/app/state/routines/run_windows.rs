@@ -21,6 +21,7 @@ use crate::app::windows::finish_rules::taken_over;
 use crate::app::windows::identity::program_path;
 use crate::app::windows::matcher::{StepMatcher, WindowFacts, adopts};
 use crate::app::windows::model::WindowEntry;
+use crate::app::windows::restore_check::restore_watch;
 use crate::platform::{ForeignWindow, active_monitor, bring_forward};
 
 /// The step waiting for its window.
@@ -133,7 +134,11 @@ impl AppState {
                     started,
                 );
                 if alive && !person {
-                    bring_forward(found.window);
+                    // An elevated window left minimized is looked at again, as after a click.
+                    let activation = bring_forward(found.window);
+                    if let Some(switched) = restore_watch(activation) {
+                        self.watch_restore(found.window, switched);
+                    }
                 }
                 Vec::new()
             }

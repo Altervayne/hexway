@@ -30,11 +30,12 @@ pub(in crate::app) struct WindowEntry {
     pub(in crate::app) calls: WindowCalls,
     /// When it last came forward, on the model's own clock; zero for never.
     pub(in crate::app) last_active: u64,
-    /// New and waiting for its app, briefly, so its button appears once and
-    /// in its group rather than alone and then moving.
+    /// New and briefly waiting for its app, so its button appears once, in its group.
     pub(in crate::app) held: bool,
     /// Its app asked the taskbar to leave it off.
     pub(in crate::app) asked_off: bool,
+    /// Moves with each redraw, so its own icon is read again under a new key; wraps.
+    pub(in crate::app) icon_revision: u32,
 }
 
 impl WindowEntry {
@@ -142,6 +143,7 @@ impl WindowModel {
             last_active: 0,
             held: true,
             asked_off: false,
+            icon_revision: 0,
         });
         (true, Some(wanted))
     }

@@ -20,11 +20,15 @@ mod window_icon;
 mod window_snapshot;
 mod window_stacking;
 mod window_identity;
+mod window_requests;
 mod window_watch;
 
 pub use activation::{
-    Activation, PostedRequest, accepts_messages, allow_foreground, bring_forward, request_close,
-    request_minimize, return_focus,
+    Activation, accepts_messages, allow_foreground, bring_forward, return_focus, switch_back,
+};
+pub use window_requests::{
+    PostAnswer, PostedRequest, minimize_async, request_close, request_minimize, trace_look, window_cloaked,
+    window_hidden, window_hidden_bits,
 };
 #[cfg(test)]
 pub use foreign_window::WindowFlags;
@@ -43,7 +47,7 @@ pub use window_enumeration::{
 pub use window_icon::window_icon;
 pub(in crate::platform) use foreign_window::{class_of, process_start};
 pub(in crate::platform) use window_identity::read_text;
-pub(in crate::platform) use window_enumeration::{is_tracked_top_level, tracked_handles};
+pub(in crate::platform) use window_enumeration::{check_badge_window, tracked_handles};
 pub(in crate::platform) use window_icon::icon_pixels;
 pub use window_snapshot::{SavedPlacement, WindowSnapshot, snapshot_windows};
 pub use window_stacking::{

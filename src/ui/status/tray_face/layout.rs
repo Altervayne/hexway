@@ -1,5 +1,5 @@
 //! Where the hidden icons' face puts things, pure: a grid of 40 DIP cells
-//! at a 44 pitch, four across inside 8 of padding, rows of 44, and a foot of
+//! at a 44 pitch, five across inside 8 of padding, rows of 44, and a foot of
 //! 36 with a rule 4 above its link. Opened from the keyboard, the face has a
 //! filter line, then two sections, each with a 24 DIP header over its grid.
 //! The face grows a row at a time until every icon shows; only past the room
@@ -8,13 +8,14 @@
 // -- Crate Imports --
 use crate::render::{LogicalRect, LogicalSize};
 
-/// The face's width, its padding, a cell's side and pitch, and the cells in
-/// a row.
-pub(super) const WIDTH: f32 = 188.0;
+/// The face's padding, a cell's side and pitch, the cells in a row, and the
+/// width that holds them: the padding either side of a row, whose last cell
+/// has no gap after it.
 pub(super) const PADDING: f32 = 8.0;
 pub(super) const CELL: f32 = 40.0;
 pub(super) const PITCH: f32 = 44.0;
-pub(super) const ACROSS: usize = 4;
+pub(super) const ACROSS: usize = 5;
+pub(super) const WIDTH: f32 = PADDING * 2.0 + PITCH * ACROSS as f32 - (PITCH - CELL);
 /// A section's header, the filter line, and the foot.
 pub(super) const HEADER: f32 = 24.0;
 pub(super) const FOOT: f32 = 36.0;
@@ -150,39 +151,43 @@ mod tests {
     }
 
     #[test]
-    fn the_face_is_a_hundred_and_eighty_eight_wide_and_grows_a_row_for_every_four_icons() {
-        assert_eq!(WIDTH, 8.0 + 4.0 * 44.0 - 4.0 + 8.0);
+    fn the_face_is_two_hundred_and_thirty_two_wide_and_grows_a_row_for_every_five_icons() {
+        assert_eq!(WIDTH, 8.0 + 5.0 * 44.0 - 4.0 + 8.0);
+        assert_eq!(WIDTH, 232.0);
         let tall = 1000.0;
         assert_eq!(height_for(3, tall), 8.0 + 44.0 + 36.0);
-        assert_eq!(height_for(16, tall), 220.0);
-        assert_eq!(height_for(20, tall), 264.0, "a fifth row, no scrolling");
-        assert_eq!(height_for(33, tall), 8.0 + 9.0 * 44.0 + 36.0);
+        assert_eq!(height_for(5, tall), 8.0 + 44.0 + 36.0, "a full row");
+        assert_eq!(height_for(6, tall), 8.0 + 2.0 * 44.0 + 36.0);
+        assert_eq!(height_for(20, tall), 8.0 + 4.0 * 44.0 + 36.0);
+        assert_eq!(height_for(25, tall), 264.0, "a fifth row, no scrolling");
+        assert_eq!(height_for(41, tall), 8.0 + 9.0 * 44.0 + 36.0);
         let sections = lines(5, 9, true);
         let fitting = rows_that_fit(&sections, tall);
-        assert_eq!(fitting, 5, "every row of both sections");
-        assert_eq!(view_height(&sections, 0, fitting), 24.0 * 3.0 + 5.0 * 44.0);
+        assert_eq!(fitting, 3, "every row of both sections");
+        assert_eq!(view_height(&sections, 0, fitting), 24.0 * 3.0 + 3.0 * 44.0);
     }
 
     #[test]
     fn the_face_stops_at_its_screen_and_only_then_scrolls() {
         // Room for three rows of cells: 8 + 3 x 44 + 36 = 176.
-        assert_eq!(height_for(20, 176.0), 176.0);
-        assert_eq!(height_for(20, 175.0), 132.0, "a row that does not fit whole stays out");
-        assert_eq!(height_for(20, 10.0), 8.0 + 44.0 + 36.0, "one row at the least");
-        let twenty = lines(0, 20, false);
-        let rows = rows_that_fit(&twenty, 176.0);
-        assert_eq!(placed(&twenty, 1, rows).first().map(|(line, _)| *line), Some(Line::Cells { hidden: true, first: 4, count: 4 }));
-        assert_eq!(placed(&twenty, 0, rows).len(), 3);
-        assert_eq!(placed(&twenty, 0, rows_that_fit(&twenty, 1000.0)).len(), 5, "all of them with the room");
+        assert_eq!(height_for(25, 176.0), 176.0);
+        assert_eq!(height_for(25, 175.0), 132.0, "a row that does not fit whole stays out");
+        assert_eq!(height_for(25, 10.0), 8.0 + 44.0 + 36.0, "one row at the least");
+        let twenty_five = lines(0, 25, false);
+        let rows = rows_that_fit(&twenty_five, 176.0);
+        assert_eq!(placed(&twenty_five, 1, rows).first().map(|(line, _)| *line), Some(Line::Cells { hidden: true, first: 5, count: 5 }));
+        assert_eq!(placed(&twenty_five, 0, rows).len(), 3);
+        assert_eq!(placed(&twenty_five, 0, rows_that_fit(&twenty_five, 1000.0)).len(), 5, "all of them with the room");
     }
 
     #[test]
-    fn rows_hold_four_cells_at_a_forty_four_pitch() {
-        let rows = lines(0, 6, false);
-        assert_eq!(rows, [Line::Cells { hidden: true, first: 0, count: 4 }, Line::Cells { hidden: true, first: 4, count: 2 }]);
+    fn rows_hold_five_cells_at_a_forty_four_pitch() {
+        let rows = lines(0, 7, false);
+        assert_eq!(rows, [Line::Cells { hidden: true, first: 0, count: 5 }, Line::Cells { hidden: true, first: 5, count: 2 }]);
         let first = cell(0, 8.0);
         assert_eq!((first.left, first.top, first.right, first.bottom), (8.0, 10.0, 48.0, 50.0));
-        assert_eq!(cell(3, 8.0).right, 180.0, "the last column ends 8 inside");
+        assert_eq!(cell(4, 8.0).right, WIDTH - 8.0, "the last column ends 8 inside");
+        assert_eq!(cell(4, 8.0).right, 224.0);
     }
 
     #[test]
@@ -195,8 +200,7 @@ mod tests {
                 Line::Header { hidden: false },
                 Line::Cells { hidden: false, first: 0, count: 2 },
                 Line::Header { hidden: true },
-                Line::Cells { hidden: true, first: 0, count: 4 },
-                Line::Cells { hidden: true, first: 4, count: 1 },
+                Line::Cells { hidden: true, first: 0, count: 5 },
             ]
         );
         assert_eq!(lines(0, 0, true), [Line::Filter, Line::Empty]);

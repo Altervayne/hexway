@@ -78,6 +78,14 @@ pub(in crate::app) fn refresh_of(
     }
 }
 
+/// Whether a surface of `kind` rebuilds its rows from the windows when they
+/// change, `picking` a hive member's window or not, so a window's redrawn
+/// icon reaches its rows. A member's pick only drops closed windows, and a
+/// form or a tip keeps its rows as they are.
+pub(in crate::app) fn rebuilds_rows(kind: FlyoutKind, picking: bool) -> bool {
+    matches!((kind, picking), (FlyoutKind::Picker, false) | (FlyoutKind::HiveCard, _))
+}
+
 /// A member's pick's `rows` without the windows that are no longer open, by
 /// `is_open` on a window's handle bits; `None` while every one still is.
 pub(in crate::app) fn still_open_rows(
@@ -98,8 +106,36 @@ pub(in crate::app) fn still_open_rows(
 
 #[cfg(test)]
 mod tests {
-    use super::{Refresh, SlotState, refresh_of, still_open_rows};
+    use super::{Refresh, SlotState, rebuilds_rows, refresh_of, still_open_rows};
     use crate::ui::{FlyoutKind, FlyoutRow, WindowButtonHit};
+
+    #[test]
+    fn only_the_surfaces_that_rebuild_their_rows_count_a_redrawn_window_icon() {
+        let hit = WindowButtonHit::Slot(3);
+        let slot = |_: u64| Some(SlotState { windows: 2, pinned: false });
+        let kinds = [
+            FlyoutKind::Picker,
+            FlyoutKind::Overflow,
+            FlyoutKind::Menu,
+            FlyoutKind::Tip,
+            FlyoutKind::HiveCard,
+            FlyoutKind::Capture,
+            FlyoutKind::Naming,
+            FlyoutKind::BarMenu,
+            FlyoutKind::QuickLink,
+        ];
+        for kind in kinds {
+            for picking in [false, true] {
+                let refresh = refresh_of(kind, hit, (None, picking), slot);
+                let rebuilt = matches!(refresh, Refresh::PickerRows(_) | Refresh::CardRows(_));
+                assert_eq!(rebuilds_rows(kind, picking), rebuilt, "{kind:?}, picking {picking}");
+            }
+        }
+        assert!(rebuilds_rows(FlyoutKind::Picker, false), "a picker's cards or list");
+        assert!(rebuilds_rows(FlyoutKind::HiveCard, false), "a hive's card");
+        assert!(!rebuilds_rows(FlyoutKind::Picker, true), "a member's pick keeps its rows");
+        assert!(!rebuilds_rows(FlyoutKind::Capture, false), "the capture panel keeps its rows");
+    }
 
     fn window(id: u64) -> FlyoutRow {
         FlyoutRow::Window {

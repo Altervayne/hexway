@@ -78,6 +78,12 @@ impl RenderDevice {
         self.images().borrow_mut().forget_failed();
     }
 
+    /// Whether `key` is marked as an image that will not come.
+    #[cfg(test)]
+    pub fn image_marked_failed(&self, key: u64) -> bool {
+        self.images().borrow().is_failed(key)
+    }
+
     /// Forget the failed marks of `keys` alone.
     pub fn forget_failed_images_of(&self, keys: &[u64]) {
         self.images().borrow_mut().forget_failed_of(keys);

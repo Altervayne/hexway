@@ -11,14 +11,15 @@ use super::AppState;
 use super::own_window_entry::own_pane;
 use crate::app::windows::grouping::ListSlot;
 use crate::app::windows::menu_capture::MenuCapture;
+use crate::app::windows::request_follow::is_closable;
 use crate::locale::Catalog;
-use crate::platform::{ForeignWindow, WindowHandle, accepts_messages};
+use crate::platform::{ForeignWindow, WindowHandle};
 use crate::ui::copy::{
     ADMINISTRATOR_ONLY_WINDOW, ADMINISTRATOR_SOME, CLOSE_ALL, CLOSE_ALL_QUESTION, CLOSE_WINDOW,
     APP_ICON, NEW_WINDOW, PIN_TO_BAR, PIN_TO_START, Phrase, UNPIN_FROM_BAR,
 };
 use crate::ui::{
-    FlyoutKind, FlyoutRow, IconOf, MenuAction, WindowButtonHit, WindowFlyout, WindowSlot,
+    FlyoutKind, FlyoutRow, MenuAction, WindowButtonHit, WindowFlyout, WindowSlot,
 };
 
 impl AppState {
@@ -46,16 +47,13 @@ impl AppState {
         let mut rows: Vec<FlyoutRow> = slot.windows.iter().filter_map(|bits| self.windows.model.entry(*bits))
             .map(|entry| FlyoutRow::Window {
                 id: entry.bits() as u64,
-                own_icon: Some(IconOf::Window {
-                    bits: entry.bits(),
-                    process_id: entry.window().process_id(),
-                }),
+                own_icon: Some(self.window_icon(entry.window())),
                 icon: shown.as_ref().and_then(|shown| shown.icon.clone()),
                 initial: shown.as_ref().map_or('?', |shown| shown.initial),
                 title: entry.reading.title.clone(),
                 active: active == Some(entry.bits()),
                 hung: entry.reading.flags.hung,
-                closable: !self.windows.refused.contains(&entry.window()),
+                closable: is_closable(&self.windows.refused, entry.window()),
                 badge: self.surface_badge(self.window_badge(entry.bits())),
                 card: self.window_card(entry.bits()),
             })
@@ -156,14 +154,9 @@ impl AppState {
             .filter_map(|bits| self.windows.model.entry(*bits))
             .map(|entry| entry.window())
             .collect();
-        for window in &windows {
-            if !accepts_messages(*window) && !self.windows.refused.contains(window) {
-                self.windows.refused.push(*window);
-            }
-        }
         let refused = windows
             .iter()
-            .filter(|window| self.windows.refused.contains(window))
+            .filter(|window| !is_closable(&self.windows.refused, **window))
             .count();
         let note = administrator_note(refused, windows.len(), catalog);
         match windows.len() {

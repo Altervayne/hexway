@@ -16,7 +16,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 // -- Crate Imports --
-use super::badge_events::{badge_owner, replay_badges};
+use super::badge_events::{ask_shown_windows, badge_owner, replay_badges};
 use super::promoted_read::read_promoted_icons;
 use super::shell_trays::{broadcast_taskbar_created, look, raise};
 use super::tray_facts::SystemFacts;
@@ -63,6 +63,7 @@ pub(super) fn take_orders() {
                     look_again_soon();
                     return PaceStep::Idle;
                 }
+                TrayOrder::AskBadges => return ask_shown_windows(state),
                 TrayOrder::GiveBack => {
                     state.role.give_back();
                     // SAFETY: ends this thread's own loop.
@@ -120,10 +121,7 @@ pub(super) fn explorer_broadcast() {
     if BROADCASTING.get() {
         return;
     }
-    let actions = with_thread(|state| {
-        let now = state.now();
-        state.role.taskbar_created(now)
-    });
+    let actions = with_thread(|state| state.role.taskbar_created(state.now()));
     perform(actions.unwrap_or_default());
 }
 

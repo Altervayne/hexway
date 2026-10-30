@@ -125,6 +125,14 @@ fn band_rect(size: LogicalSize) -> LogicalRect {
 }
 
 #[test]
+fn the_clock_shows_seconds_in_console_or_when_asked_to() {
+    let with = |aesthetic, seconds| BarSpec { clock_seconds: seconds, ..spec(DockEdge::Bottom, BarForm::Docked, aesthetic, 48.0, BarWidth::Slim) };
+    assert!(with(BarStyle::Premium, true).shows_seconds(), "premium with seconds on");
+    assert!(!with(BarStyle::Premium, false).shows_seconds(), "premium with seconds off");
+    assert!(with(BarStyle::Console, false).shows_seconds(), "console always");
+}
+
+#[test]
 fn every_element_sits_in_its_container_and_every_container_in_the_band() {
     for spec in every_spec() {
         for (width, height) in [(1920.0, 1080.0), (819.0, 614.0)] {

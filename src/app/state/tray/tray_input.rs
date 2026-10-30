@@ -172,6 +172,7 @@ impl AppState {
                 }
             }
             PostedRequest::Gone => self.prune_tray(),
+            PostedRequest::Failed => {}
         }
     }
 

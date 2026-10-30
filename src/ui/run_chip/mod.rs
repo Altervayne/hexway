@@ -167,9 +167,10 @@ pub struct RoutineProgress {
 mod tests {
     use super::{LineOffer, RunChip, RunChipAction, RunChipMode, RunChipView};
     use crate::config::BarStyle;
-    use crate::locale::Catalog;
-    use crate::render::{LogicalPoint, LogicalRect};
+    use crate::locale::{Catalog, PSEUDO_TAG};
+    use crate::render::{LogicalPoint, LogicalRect, RenderDevice};
     use crate::ui::copy::Phrase;
+    use crate::ui::settings_copy::REPLACE_KEPT_BADGES;
 
     #[test]
     fn only_the_plate_of_a_shown_chip_answers_a_right_click() {
@@ -189,6 +190,28 @@ mod tests {
         chip.set_view(Some(view), BarStyle::Premium, Catalog::english());
         assert!(chip.on_plate(on));
         assert!(!chip.on_plate(LogicalPoint { x: 4.0, y: 20.0 }), "the margin around it");
+    }
+
+    #[test]
+    fn the_kept_badges_note_fits_one_line_on_a_small_screen_in_every_language() {
+        let device = RenderDevice::new().expect("a render device");
+        let measure = device.text_core().measure_context();
+        let smallest_screen = 1024.0;
+        for tag in crate::locale::offered_languages().chain([PSEUDO_TAG]) {
+            let catalog = Catalog::bundled(tag).expect("bundled");
+            let view = RunChipView {
+                name: Phrase::default(),
+                stations: Vec::new(),
+                step: 0,
+                mode: RunChipMode::Ended { line: Phrase::new(REPLACE_KEPT_BADGES), failed: false, offer: None },
+                pulsing: false,
+            };
+            let mut chip = RunChip::default();
+            chip.set_view(Some(view), BarStyle::Premium, catalog);
+            let (needed, _) = chip.window_size(&measure, 100_000.0);
+            let (shown, _) = chip.window_size(&measure, smallest_screen);
+            assert_eq!(shown, needed, "{tag}: the note is cut at {smallest_screen} wide");
+        }
     }
 
     #[test]

@@ -30,6 +30,9 @@ pub const REPLACE_ROW_KEPT: TextKey = TextKey::new("settings.row.replace_taskbar
 pub const REPLACE_ROW_CRASHED: TextKey = TextKey::new("settings.row.replace_taskbar.crashed");
 /// The takeover and its trial as the run chip and the status line say them.
 pub const REPLACE_KEPT: TextKey = TextKey::new("taskbar.kept");
+/// The sentence after it: apps open before the replacement keep their badges
+/// on the Windows taskbar until restarted.
+pub const REPLACE_KEPT_BADGES: TextKey = TextKey::new("taskbar.kept_badges");
 pub const REPLACE_TRIAL: TemplateKey<1> = TemplateKey::new("taskbar.trial", ["seconds"]);
 pub const REPLACE_UPDATE_TRIAL: TemplateKey<1> = TemplateKey::new("taskbar.update_trial", ["seconds"]);
 pub const REPLACE_UNAVAILABLE: TextKey = TextKey::new("settings.row.replace_taskbar.unavailable");
