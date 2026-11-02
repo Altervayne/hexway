@@ -11,7 +11,7 @@ use windows::Win32::UI::WindowsAndMessaging::SendNotifyMessageW;
 use super::forwarder::Outgoing;
 use super::shell_trace::trace_badge;
 use super::trace_lines::button_created_line;
-use super::trace_sources::images_of_windows;
+use super::trace_sources::processes_of_windows;
 use super::tray_thread::TrayThread;
 use crate::platform::taskbar_created::taskbar_button_created_message;
 use crate::tray::PaceStep;
@@ -61,7 +61,7 @@ pub(super) fn post_button_created(windows: &[isize], why: &str) {
     if message == 0 || (windows.is_empty() && why != "take") {
         return;
     }
-    trace_badge(|| button_created_line(windows.len(), why, &images_of_windows(windows)));
+    trace_badge(|| button_created_line(windows.len(), why, &processes_of_windows(windows)));
     for bits in windows {
         // SAFETY: posts to another thread's window without waiting; a handle
         // that names no window fails the call.

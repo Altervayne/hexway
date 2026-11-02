@@ -32,7 +32,7 @@ use crate::app::carried_language::carried_language;
 use crate::app::workers::WorkerSupervisor;
 use crate::config::{History, StoreSource, SystemIdSource};
 use crate::error::Error;
-use crate::platform::{Monitor, ShellChangeRegistration, Window, read_power_status};
+use crate::platform::{Monitor, ShellChangeRegistration, Window, read_power_status, trace_start};
 use crate::render::{MotionScale, RenderDevice};
 
 impl AppState {
@@ -50,6 +50,7 @@ impl AppState {
         }
 
         let render_device = RenderDevice::new()?;
+        trace_start("render device", String::new);
 
         if let Some(report) = unmatched_monitor_report(&startup.config_file, &monitors) {
             eprintln!("{report}");
@@ -80,6 +81,7 @@ impl AppState {
         let runs = Runs::new(&render_device, &monitors)?;
         let flyout = FlyoutInstance::new(&render_device, &monitors)?;
         let status_flyout = super::status::StatusFlyoutInstance::new(&render_device, &monitors)?;
+        trace_start("popups built", String::new);
 
         Ok(AppState {
             language,
@@ -139,6 +141,7 @@ impl AppState {
         for index in 0..self.bars.len() {
             self.draw_bar_now(index);
         }
+        trace_start("first frames", String::new);
         // Start's rows follow the main screen's work area as the bars leave it.
         self.refresh_start_rows();
         self.host

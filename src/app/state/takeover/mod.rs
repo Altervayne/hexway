@@ -31,7 +31,7 @@ use super::screens::NoticeWindow;
 use crate::app::takeover::{BandCheck, BandFollow, HELD, Held, RehideWatch, RestoreGuard, ShellHands, TakeoverPhase, unix_now};
 use crate::config::{Hold, LastEnd, RecordWriteError, RestoreFile, SetAside};
 use crate::platform::{
-    TaskbarShowWatch, hide_windows_taskbars, set_taskbar_state, show_windows_taskbars, taskbar_state,
+    TaskbarShowWatch, hide_windows_taskbars, set_taskbar_state, show_windows_taskbars, taskbar_state, trace_start,
     windows_taskbar_hidden,
 };
 
@@ -65,6 +65,8 @@ pub(super) struct TakeoverSide {
     pub(super) unclean: bool,
     /// The busy marks the host carries for a setup, as last put there.
     pub(super) marked_busy: u32,
+    /// The record is being settled, which reads the taskbar's state too.
+    pub(super) settling: bool,
     /// The clock the trial and the re-hide budget count on.
     origin: Instant,
     /// Gives the taskbar back if nothing did before the state drops.
@@ -89,6 +91,7 @@ impl Default for TakeoverSide {
             keys_refused: None,
             unclean: false,
             marked_busy: 0,
+            settling: false,
             origin: Instant::now(),
             _guard: RestoreGuard,
         }
@@ -102,17 +105,36 @@ impl TakeoverSide {
     }
 }
 
+/// Whether a read of the taskbar's state is the take's own: not a settle's,
+/// not the give-back's or the rehide's once a hold is in place.
+fn is_take_read(settling: bool, phase_holds: bool, hold_noted: bool) -> bool {
+    !settling && !phase_holds && !hold_noted
+}
+
 impl ShellHands for AppState {
+    /// Only the take's own read is traced.
     fn taskbar_state(&mut self) -> Option<u32> {
-        taskbar_state()
+        let state = taskbar_state();
+        if is_take_read(self.takeover.settling, self.takeover.phase.holds(), HELD.holds()) {
+            match state {
+                Some(bits) => trace_start("state read", || format!("(auto-hide bits {bits})")),
+                None => trace_start("take refused: state unread", String::new),
+            }
+        }
+        state
     }
 
     fn set_taskbar_state(&mut self, bits: u32) {
         set_taskbar_state(bits);
     }
 
+    /// Traced while a take hides the taskbar, not when the rehide does.
     fn hide_taskbars(&mut self) -> bool {
-        hide_windows_taskbars()
+        let hidden = hide_windows_taskbars();
+        if !self.takeover.phase.holds() {
+            trace_start(if hidden { "hidden" } else { "take refused: not hidden" }, String::new);
+        }
+        hidden
     }
 
     fn show_taskbars(&mut self) {
@@ -125,12 +147,16 @@ impl ShellHands for AppState {
 
     fn settle_bands(&mut self) {
         self.renegotiate_bands();
+        trace_start("bands settled", String::new);
     }
 
     fn take_tray(&mut self) -> bool {
+        trace_start("tray requested", String::new);
         self.tray.replaces_taskbar = true;
         self.follow_tray_role();
-        self.tray.role.holds()
+        let held = self.tray.role.holds();
+        trace_start(if held { "take done" } else { "take refused: no tray" }, String::new);
+        held
     }
 
     fn give_back_tray(&mut self) {
@@ -143,12 +169,15 @@ impl ShellHands for AppState {
     fn write_hold(&mut self, hold: &Hold) -> bool {
         let side = &mut self.takeover;
         let (Some(record), Some(installation)) = (side.record.as_mut(), side.installation.as_deref()) else {
+            trace_start("take refused: no record", String::new);
             return false;
         };
         if record.write_hold(installation, hold).is_err() {
+            trace_start("take refused: no record", String::new);
             return false;
         }
         HELD.note(Held { hold: *hold, record: record.path().to_path_buf(), installation: installation.to_owned() });
+        trace_start("hold recorded", String::new);
         true
     }
 
@@ -182,5 +211,25 @@ impl ShellHands for AppState {
 
     fn pause(&mut self, wait: Duration) {
         std::thread::sleep(wait);
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::is_take_read;
+
+    #[test]
+    fn only_the_reads_a_take_makes_itself_are_the_takes() {
+        assert!(is_take_read(false, false, false));
+        // A settle reads the state too, before the take and again inside it.
+        assert!(!is_take_read(true, false, false));
+        // The give-back, the rehide and a refused take's give-back read it while a hold stands.
+        assert!(!is_take_read(false, true, false));
+        assert!(!is_take_read(false, false, true));
+        assert!(!is_take_read(false, true, true));
     }
 }

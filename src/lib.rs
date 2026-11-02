@@ -45,20 +45,24 @@ use crate::app::{AppState, StartupSettings};
 use crate::config::ConfigFile;
 use crate::platform::{
     ComApartment, OleSession, create_host_window, enable_per_monitor_dpi_awareness,
-    enumerate_monitors, finish_starting, hand_over_to_running_hexway, run_message_loop,
+    enumerate_monitors, explorer_at_start, finish_starting, hand_over_to_running_hexway, run_message_loop,
+    trace_start,
 };
 
 /// Run Hexway until it quits.
 pub fn run_hexway() -> Result<(), Error> {
+    trace_start("process", explorer_at_start);
     enable_per_monitor_dpi_awareness()?;
     // The host comes first, before COM and OLE, so a Hexway launched in the
     // same instant sees this one as early as it can. A Hexway already running
     // is asked to open its settings, and this launch ends before it reads,
     // docks or registers anything.
     let host = create_host_window()?;
+    trace_start("host window", String::new);
     if hand_over_to_running_hexway(host.handle()) {
         return Ok(());
     }
+    trace_start("single instance settled", String::new);
     // The UI thread enters its apartment before any worker exists, so it is the
     // process's main apartment. Every window, surface and worker is gone before
     // COM leaves this thread: they all drop with `AppState`, declared after it.
@@ -66,8 +70,10 @@ pub fn run_hexway() -> Result<(), Error> {
     // OLE goes inside the apartment and leaves before it; the bars revoke
     // their drop targets as `AppState` drops, before this does.
     let _ole = OleSession::enter();
+    trace_start("apartment and OLE", String::new);
 
     let monitors = enumerate_monitors()?;
+    trace_start("monitors", || format!("({} monitors)", monitors.len()));
 
     // Load both settings files, but never let either block startup: a missing or
     // bad file degrades to defaults inside its loader, and an unresolved path
@@ -82,6 +88,7 @@ pub fn run_hexway() -> Result<(), Error> {
     };
     let paths = config::default_settings_paths();
     let session = config::load_settings(paths.as_ref());
+    trace_start("settings loaded", String::new);
     let startup = StartupSettings {
         config_file,
         config_file_bytes,
@@ -97,11 +104,14 @@ pub fn run_hexway() -> Result<(), Error> {
     if finish_starting(host_handle) {
         return Ok(());
     }
+    trace_start("started", String::new);
     app_state.after_started();
     // Start the background workers now that the host window exists, so each has
     // a live target to wake before the loop begins draining messages.
     app_state.spawn_workers()?;
+    trace_start("workers spawned", String::new);
 
+    trace_start("message loop", String::new);
     run_message_loop(&mut app_state)?;
     Ok(())
 }

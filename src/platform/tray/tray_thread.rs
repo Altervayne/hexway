@@ -29,6 +29,7 @@ use super::badge_asks::give_back_badges;
 use super::badge_events::{BadgeDesk, publish_badges};
 use super::forwarder::{AnswerSlot, CopyOutgoing, ForwardLane, Outgoing};
 use super::shell_trays::{ExplorerTray, broadcast_taskbar_created, look};
+use super::start_trace::trace_start;
 use super::tray_events::{arm_missed_icon, pace, perform, publish};
 use super::tray_facts::{SystemFacts, TrayIconCopy};
 use super::tray_hooks::{follow_explorer_reorders, foreground_changed};
@@ -117,6 +118,7 @@ pub(super) fn run_tray_thread(
         badges: BadgeDesk::new(windows.taskband),
     };
     TRAY_THREAD.with(|cell| *cell.borrow_mut() = Some(state));
+    trace_start("tray window ready", String::new);
     let heard = ready.send(Ok(windows.tray.0 as isize)).is_ok();
     // The UI gave up waiting: the role is never taken, and the windows go.
     if !heard || shared_abandoned() {
@@ -130,6 +132,7 @@ pub(super) fn run_tray_thread(
         state.role.take(seen)
     });
     perform(taken.unwrap_or_default());
+    trace_start("tray first", String::new);
     follow_explorer_reorders();
     pump();
     let Some(state) = TRAY_THREAD.with(|cell| cell.borrow_mut().take()) else {

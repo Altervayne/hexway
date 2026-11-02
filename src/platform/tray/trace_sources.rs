@@ -1,13 +1,15 @@
 //! What the badge trace reads about who sent a call and how it arrived: the
-//! image file name of a process (never its path), and whether the message the
-//! tray thread is handling was sent or posted. Asked only from inside a
-//! trace line, so nothing here runs while the trace is off.
+//! image file name of a process (never its path) and when it started relative
+//! to Hexway's own process, and whether the message the tray thread is
+//! handling was sent or posted. Asked only from inside a trace line, so
+//! nothing here runs while the trace is off.
 
 // -- Windows Imports --
 use windows::Win32::UI::WindowsAndMessaging::InSendMessageEx;
 
 // -- Crate Imports --
-use super::trace_lines::{delivery_word, image_file_name};
+use super::start_trace::{offset_ms, own_start};
+use super::trace_lines::{AskedProcess, delivery_word, image_file_name};
 use crate::platform::foreign::{process_facts, window_process};
 
 /// How the message this thread is handling reached it; read before the
@@ -23,20 +25,27 @@ pub(super) fn image_of_process(id: u32) -> Option<String> {
     image_file_name(&process_facts(id).image_path).map(str::to_owned)
 }
 
-/// The image file name of the process of each of `windows`, in order, each
-/// process read once.
-pub(super) fn images_of_windows(windows: &[isize]) -> Vec<Option<String>> {
-    let mut read: Vec<(u32, Option<String>)> = Vec::new();
+/// The process of each of `windows`, in order, each process read once: its
+/// image file name and when it started relative to Hexway's process.
+pub(super) fn processes_of_windows(windows: &[isize]) -> Vec<AskedProcess> {
+    let own = own_start();
+    let mut read: Vec<(u32, AskedProcess)> = Vec::new();
     windows
         .iter()
         .map(|window| {
-            let id = window_process(*window)?;
-            if let Some((_, image)) = read.iter().find(|(known, _)| *known == id) {
-                return image.clone();
+            let Some(id) = window_process(*window) else {
+                return AskedProcess::default();
+            };
+            if let Some((_, process)) = read.iter().find(|(known, _)| *known == id) {
+                return process.clone();
             }
-            let image = image_of_process(id);
-            read.push((id, image.clone()));
-            image
+            let facts = process_facts(id);
+            let process = AskedProcess {
+                image: image_file_name(&facts.image_path).map(str::to_owned),
+                started_ms: offset_ms(own, facts.start_time),
+            };
+            read.push((id, process.clone()));
+            process
         })
         .collect()
 }

@@ -106,7 +106,7 @@ pub(super) fn send_taskband(explorer: &mut ExplorerTray, outgoing: &TaskbandOutg
 
 /// The window Explorer's tray `tray` names for the taskbar list's calls,
 /// when it is a window of the same process.
-fn explorer_taskband(tray: isize) -> Option<isize> {
+pub(super) fn explorer_taskband(tray: isize) -> Option<isize> {
     // SAFETY: reads a property of a window of another process; a handle that
     // names no window reads as none.
     let named = unsafe { GetPropW(HWND(tray as *mut core::ffi::c_void), TASKBAND_PROPERTY) };

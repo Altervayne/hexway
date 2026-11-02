@@ -13,7 +13,7 @@ use crate::app::takeover::{
     Settled, WayBack, may_take, may_take_by_itself, restore_held, restore_on_panic, settle, this_installation,
 };
 use crate::config::{RecordRead, RestoreFile, default_restore_path};
-use crate::platform::{process_runs, set_session_end_action, windows_build};
+use crate::platform::{process_runs, set_session_end_action, trace_start, windows_build};
 use crate::ui::LineOffer;
 use crate::ui::settings_copy as copy;
 
@@ -41,7 +41,9 @@ impl AppState {
     /// place again when the person kept that here. The takeover's facts are
     /// read first.
     pub(in crate::app::state) fn start_takeover(&mut self) {
+        trace_start("take begins", String::new);
         let settled = self.settle_taskbar_record();
+        trace_start("record settled", String::new);
         match settled {
             Settled::ShownOnly => self.say_taskbar_line(copy::TASKBAR_UNREADABLE, None),
             Settled::Restored { checked: false } => self.say_taskbar_line(copy::TASKBAR_NOT_PUT_BACK, None),
@@ -73,6 +75,9 @@ impl AppState {
         let Some(read) = self.takeover.record.as_mut().map(|record| record.read(&installation)) else {
             return Settled::Nothing;
         };
-        settle(self, &read, WayBack::NextLaunch.last_end(), process_runs)
+        self.takeover.settling = true;
+        let settled = settle(self, &read, WayBack::NextLaunch.last_end(), process_runs);
+        self.takeover.settling = false;
+        settled
     }
 }

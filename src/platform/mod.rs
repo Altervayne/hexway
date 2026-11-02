@@ -200,7 +200,7 @@ pub use win_key::{start as start_win_key_hook, set_config as set_win_key_config}
 pub use time_zone::WindowsZones;
 pub(crate) use tray::{BadgeSnapshot, TrayHost, TrayIconCopy, TrayOrder, TraySnapshot, deliver_tray_gesture, press_thumb_button};
 pub(crate) use tray::{
-    TRAY_THREAD_NAMES, resolved_program, trace_click, trace_jump_list, trace_menu_hold,
+    TRAY_THREAD_NAMES, explorer_at_start, resolved_program, trace_click, trace_jump_list, trace_menu_hold, trace_start,
 };
 pub use window::{PhysicalSize, TimerId, Window, WindowHandle, enable_per_monitor_dpi_awareness};
 pub use window_commands::SystemCommand;

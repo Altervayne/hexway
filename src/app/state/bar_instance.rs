@@ -17,7 +17,7 @@ use crate::locale::Catalog;
 use crate::platform::{
     AppbarReservation, DropTargetRegistration, PhysicalSize, PopOutRefusal, ScreenRectangle,
     Window,
-    WindowHandle, create_bar_window, reserve_appbar_space,
+    WindowHandle, create_bar_window, reserve_appbar_space, trace_start,
 };
 use crate::render::theme::Palette;
 use crate::render::{DpiScale, MotionScale, RenderDevice, WindowSurface};
@@ -75,6 +75,9 @@ impl BarInstance {
 
         let window = create_bar_window(placement)?;
         let appbar_reservation = reserve_appbar_space(&window, spec.edge, placement)?;
+        // The monitor's device name stands for the bar's index, which is not
+        // known here.
+        trace_start(&format!("bar {} appbar", monitor.device_name), String::new);
         let physical_size = PhysicalSize {
             width: placement.width() as u32,
             height: placement.height() as u32,
@@ -85,6 +88,7 @@ impl BarInstance {
             dpi,
             spec.opacity(),
         )?;
+        trace_start(&format!("bar {} surface", monitor.device_name), String::new);
         let handle = window.handle();
         let bar = Bar::new(spec.ui_spec(), catalog);
         bar.on_clock_tick(clock_reading());

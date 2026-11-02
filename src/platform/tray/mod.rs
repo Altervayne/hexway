@@ -17,6 +17,7 @@ mod promoted_read;
 mod shared_section;
 mod shell_trace;
 mod shell_trays;
+mod start_trace;
 mod taskband;
 mod taskband_forward;
 mod taskband_payloads;
@@ -44,6 +45,7 @@ pub(in crate::platform) use shell_trace::{
     trace_elevation_probe, trace_foreground_change, trace_window_request, watch_foreground_in_trace,
 };
 pub(in crate::platform) use shell_trays::{ExplorerTray, broadcast_taskbar_created};
+pub(crate) use start_trace::{explorer_at_start, trace_start};
 pub(crate) use tray_facts::{TrayIconCopy, resolved_program};
 
 // -- Std Imports --

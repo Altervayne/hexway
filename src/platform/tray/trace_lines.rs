@@ -149,24 +149,44 @@ pub(super) fn badge_refused_line(message: u32, window: isize, reason: &str) -> S
     format!("hexway: trace: badge: refused 0x{message:04X} window 0x{:X}: {reason}", window as usize)
 }
 
+/// The process of a window asked: its image file name (`None` when it could
+/// not be read) and when it started relative to Hexway's process, in ms
+/// (negative: before Hexway; `None` when unknown).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(super) struct AskedProcess {
+    pub(super) image: Option<String>,
+    pub(super) started_ms: Option<i64>,
+}
+
 /// The line for `TaskbarButtonCreated` asked of `count` windows; `why` is
-/// "take", "show" or "give back". `images` holds the process image file name
-/// of each window asked (`None` when it could not be read): the distinct
-/// ones follow, at most 12 and then how many more.
-pub(super) fn button_created_line(count: usize, why: &str, images: &[Option<String>]) -> String {
+/// "take", "show" or "give back". `asked` holds the process of each window
+/// asked: the distinct images follow, at most 12 and then how many more, each
+/// with the start of its earliest process relative to Hexway's when known.
+pub(super) fn button_created_line(count: usize, why: &str, asked: &[AskedProcess]) -> String {
     let mut line = format!("hexway: trace: badge: asked {count} windows for TaskbarButtonCreated ({why})");
-    let mut names: Vec<&str> = Vec::new();
-    for image in images {
-        let name = image.as_deref().unwrap_or("unknown");
-        if !names.contains(&name) {
-            names.push(name);
+    let mut names: Vec<(&str, Option<i64>)> = Vec::new();
+    for process in asked {
+        let name = process.image.as_deref().unwrap_or("unknown");
+        match names.iter_mut().find(|(known, _)| *known == name) {
+            Some((_, earliest)) => {
+                *earliest = match (*earliest, process.started_ms) {
+                    (Some(known), Some(other)) => Some(known.min(other)),
+                    (known, other) => known.or(other),
+                };
+            }
+            None => names.push((name, process.started_ms)),
         }
     }
     if names.is_empty() {
         return line;
     }
+    let shown: Vec<String> = names
+        .iter()
+        .take(MOST_IMAGES)
+        .map(|(name, started)| started.map_or_else(|| (*name).to_owned(), |ms| format!("{name} ({ms:+} ms)")))
+        .collect();
     line.push_str(" images ");
-    line.push_str(&names.iter().take(MOST_IMAGES).copied().collect::<Vec<_>>().join(", "));
+    line.push_str(&shown.join(", "));
     if names.len() > MOST_IMAGES {
         line.push_str(&format!(", +{} more", names.len() - MOST_IMAGES));
     }
@@ -258,7 +278,7 @@ impl TraceLimiter {
 #[cfg(test)]
 mod tests {
     use super::{
-        Admission, CopyHeader, DescriptionFailure, LINES_PER_SECOND, TraceLimiter, TraceWindow, TracedMessage, asks_dropped_line,
+        Admission, AskedProcess, CopyHeader, DescriptionFailure, LINES_PER_SECOND, TraceLimiter, TraceWindow, TracedMessage, asks_dropped_line,
         badge_admitted_line, badge_received_line, badge_refused_line, button_created_line, delivery_word,
         description_refused_line, held_back_line, image_file_name, is_registered_message, known_kind_line, message_line,
         SectionFailure,
@@ -294,8 +314,40 @@ mod tests {
         );
     }
 
-    fn images(names: &[&str]) -> Vec<Option<String>> {
-        names.iter().map(|name| (!name.is_empty()).then(|| (*name).to_owned())).collect()
+    fn images(names: &[&str]) -> Vec<AskedProcess> {
+        names
+            .iter()
+            .map(|name| AskedProcess { image: (!name.is_empty()).then(|| (*name).to_owned()), started_ms: None })
+            .collect()
+    }
+
+    fn started(image: &str, started_ms: Option<i64>) -> AskedProcess {
+        AskedProcess { image: Some(image.to_owned()), started_ms }
+    }
+
+    #[test]
+    fn the_ask_line_gives_each_image_its_earliest_start_against_hexways_signed() {
+        let asked = [
+            started("Discord.exe", Some(-4200)),
+            started("chrome.exe", Some(120)),
+            started("Discord.exe", Some(-9100)),
+            started("chrome.exe", Some(-30)),
+            started("Slack.exe", None),
+            started("Discord.exe", None),
+            AskedProcess { image: None, started_ms: Some(0) },
+        ];
+        assert_eq!(
+            button_created_line(7, "take", &asked),
+            concat!(
+                "hexway: trace: badge: asked 7 windows for TaskbarButtonCreated (take)",
+                " images Discord.exe (-9100 ms), chrome.exe (-30 ms), Slack.exe, unknown (+0 ms)"
+            )
+        );
+        let after = [started("Discord.exe", Some(1500)), started("Discord.exe", None)];
+        assert_eq!(
+            button_created_line(2, "take", &after),
+            "hexway: trace: badge: asked 2 windows for TaskbarButtonCreated (take) images Discord.exe (+1500 ms)"
+        );
     }
 
     #[test]

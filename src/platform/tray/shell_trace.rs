@@ -48,7 +48,7 @@ static TRACE: OnceLock<Mutex<TraceState>> = OnceLock::new();
 /// Until when the foreground's changes are traced.
 static FOREGROUND_UNTIL: Mutex<Option<Instant>> = Mutex::new(None);
 
-struct TraceState {
+pub(super) struct TraceState {
     origin: Instant,
     limiter: TraceLimiter,
     /// The known copy kinds already said, per window.
@@ -210,7 +210,7 @@ fn write_message(window: TraceWindow, message: u32, wparam: WPARAM, lparam: LPAR
     });
 }
 
-fn trace_state() -> Option<MutexGuard<'static, TraceState>> {
+pub(super) fn trace_state() -> Option<MutexGuard<'static, TraceState>> {
     let trace = TRACE.get_or_init(|| {
         Mutex::new(TraceState { origin: Instant::now(), limiter: TraceLimiter::default(), said_kinds: Vec::new() })
     });
