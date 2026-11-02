@@ -13,6 +13,8 @@ mod hive_record_edits;
 #[cfg(test)]
 mod hive_tests;
 mod member;
+#[cfg(test)]
+mod member_heal_tests;
 mod screen_capture;
 
 pub use arrangement_choice::choose_arrangement;

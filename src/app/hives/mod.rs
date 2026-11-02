@@ -7,6 +7,7 @@ pub(super) mod binding;
 mod binding_choice;
 pub(super) mod hive_steps;
 pub(super) mod lift;
+pub(super) mod member_app;
 pub(super) mod member_label;
 pub(super) mod nearest_place;
 pub(super) mod put_back;

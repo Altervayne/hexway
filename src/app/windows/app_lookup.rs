@@ -29,18 +29,34 @@ pub(in crate::app) struct AppLookup {
     /// Each target with the one shortcut that may claim its windows, or none
     /// when several target it or it is not named for its program.
     by_target: HashMap<String, Option<usize>>,
+    /// The same, by the lower-case file name of the target, for a program
+    /// known by its file name alone.
+    by_file: HashMap<String, Option<usize>>,
 }
 
 /// The program that hosts Store apps' frames, which never stands for an app.
 pub(super) const FRAME_HOST: &str = "applicationframehost.exe";
 
+/// The last part of a path: `Code.exe` for `C:\Code\Code.exe`.
+fn file_name(path: &str) -> &str {
+    path.rsplit(['\\', '/']).next().unwrap_or(path)
+}
+
 /// A file name's stem, lower case: `Code` for `C:\Code\Code.exe` and for
 /// `{guid}\Code.lnk`.
 fn stem(path: &str) -> String {
-    let file = path.rsplit(['\\', '/']).next().unwrap_or(path);
+    let file = file_name(path);
     file.rsplit_once('.')
         .map_or(file, |(stem, _)| stem)
         .to_lowercase()
+}
+
+/// Records that shortcut `index` targets `key`: it may claim the key's
+/// windows when it is the first and `named_for_it`, and nobody may once a
+/// second one targets it.
+fn claim(claims: &mut HashMap<String, Option<usize>>, key: String, index: usize, named_for_it: bool) {
+    let claimed = if claims.contains_key(&key) { None } else { named_for_it.then_some(index) };
+    claims.insert(key, claimed);
 }
 
 impl AppLookup {
@@ -59,15 +75,8 @@ impl AppLookup {
             };
             let named_for_it = stem(&app.parsing_name) == stem(target)
                 || app.display_name.to_lowercase() == stem(target);
-            let key = normalized_path(target);
-            match lookup.by_target.get(&key) {
-                Some(_) => {
-                    lookup.by_target.insert(key, None);
-                }
-                None => {
-                    lookup.by_target.insert(key, named_for_it.then_some(index));
-                }
-            }
+            claim(&mut lookup.by_target, normalized_path(target), index, named_for_it);
+            claim(&mut lookup.by_file, file_name(target).to_lowercase(), index, named_for_it);
         }
         lookup
     }
@@ -92,6 +101,17 @@ impl AppLookup {
     pub(in crate::app) fn app_of_program(&self, path: &str) -> Option<&InstalledApp> {
         self.by_target
             .get(&normalized_path(path))
+            .copied()
+            .flatten()
+            .map(|index| &self.apps[index])
+    }
+
+    /// The installed app whose one shortcut runs a program with this file
+    /// name, case-insensitive: none when two shortcuts do, or the one is not
+    /// named for its program.
+    pub(in crate::app) fn app_of_file_name(&self, name: &str) -> Option<&InstalledApp> {
+        self.by_file
+            .get(&name.to_lowercase())
             .copied()
             .flatten()
             .map(|index| &self.apps[index])
@@ -475,5 +495,21 @@ mod tests {
         assert_eq!(relaunch_of(&with_id("Browser.WebApp.1"), &lookup), None);
         let frame = entry_of(8, r"C:\Windows\System32\ApplicationFrameHost.exe");
         assert_eq!(relaunch_of(&frame, &lookup), None);
+    }
+
+    #[test]
+    fn a_program_s_file_name_finds_its_one_shortcut_named_for_it_whatever_the_case() {
+        let apps = vec![
+            app("ArtCraft", "ArtCraft.Desktop.2", Some(r"C:\Tools\ArtCraft\artcraft.exe")),
+            app("IDLE (Python 3.12)", r"{A}\IDLE (Python 3.12).lnk", Some(r"C:\Python312\pythonw.exe")),
+            app("Code", r"{B}\Code.lnk", Some(r"C:\Code\Code.exe")),
+            app("Code", r"{C}\Code.lnk", Some(r"D:\Other\code.exe")),
+        ];
+        let lookup = AppLookup::new(&apps);
+        let found = |name: &str| lookup.app_of_file_name(name).map(|app| app.parsing_name.as_str());
+        assert_eq!(found("ARTCRAFT.exe"), Some("ArtCraft.Desktop.2"));
+        assert_eq!(found("pythonw.exe"), None, "the one shortcut is not named for its program");
+        assert_eq!(found("code.exe"), None, "two shortcuts run that file name");
+        assert_eq!(found("missing.exe"), None);
     }
 }

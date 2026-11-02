@@ -40,9 +40,8 @@ impl AppState {
             .filter(|(member, _)| member.is_usable())
             .map(|(member, (_, at))| {
                 let candidate = at.map(|at| &candidates[at]);
-                let app = member.app.as_deref().and_then(|name| self.windows.lookup.app_named(name));
                 let title = self.member_title(hive, member, candidate);
-                let icon = app.map(|app| IconOf::App(app.parsing_name.clone()));
+                let icon = self.member_app_of(member).map(|app| IconOf::App(app.parsing_name.clone()));
                 let window = candidate.map(|candidate| candidate.window.bits());
                 WindowChild {
                     key: member_row_key(&hive.id, &member.id),

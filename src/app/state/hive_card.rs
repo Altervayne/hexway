@@ -15,11 +15,12 @@ use super::hive_flyout_words::{
 };
 use super::hive_state::candidates_of;
 use super::hive_words::SUGGESTED_NAME;
+use crate::app::hives::member_app::member_launch;
 use crate::app::windows::grouping::text_key;
-use crate::config::{HiveMode, HiveRecord, ScreenBox, TileTarget};
+use crate::config::{HiveMode, HiveRecord, ScreenBox};
 use crate::locale::TextKey;
 use crate::ui::copy::{HIVE_OPEN_OF, MODE_ON_TOP, MODE_ONLY_THIS, PREVIEW_MINIMIZED};
-use crate::ui::{CardMiniature, CardZone, FlyoutRow, IconOf, MenuAction, button_face};
+use crate::ui::{CardMiniature, CardZone, FlyoutRow, MenuAction, button_face};
 
 impl AppState {
     /// The rows of `hive`'s card.
@@ -62,10 +63,6 @@ impl AppState {
                 let entry = self.windows.model.entry_of(candidate.window);
                 entry.is_some_and(|entry| entry.reading.flags.minimized)
             });
-            let app = member
-                .app
-                .as_deref()
-                .and_then(|name| self.windows.lookup.app_named(name));
             let title = self.member_title(hive, member, candidate);
             let note = match candidate {
                 _ if !member.is_usable() => Some(text(CARD_UNREADABLE)),
@@ -82,7 +79,7 @@ impl AppState {
                 icon: candidate
                     .map(|candidate| self.window_icon(candidate.window))
                     .or_else(|| {
-                        let of = app.map(|app| IconOf::App(app.parsing_name.clone()));
+                        let of = self.member_icon_of(member);
                         button_face(self.settings.session.store().start().app_icons(), of).0
                     }),
                 initial: title.chars().next().unwrap_or('?'),
@@ -104,12 +101,7 @@ impl AppState {
         }
         rows.extend(self.hive_miniature(hive, &windows).map(FlyoutRow::Miniature));
         for (member, (_, at)) in hive.members.iter().zip(&bound) {
-            let installed = member
-                .app
-                .as_deref()
-                .filter(|_| at.is_none() && member.is_usable())
-                .is_some_and(|name| self.apps.app_name(name).is_some());
-            if installed {
+            if at.is_none() && member.is_usable() && self.member_app_of(member).is_some() {
                 // Named as the member is, so two closed copies of one app differ.
                 rows.push(FlyoutRow::Action {
                     action: MenuAction::OpenMember(member_key(&member.id)),
@@ -154,18 +146,15 @@ impl AppState {
     /// an installed app needs no trust, and nothing says which document it
     /// had.
     pub(super) fn open_member_app(&mut self, hive: &HiveRecord, key: u64) {
-        let Some(name) = hive
-            .members
-            .iter()
-            .find(|member| member_key(&member.id) == key)
-            .and_then(|member| member.app.clone())
-        else {
+        let Some(member) = hive.members.iter().find(|member| member_key(&member.id) == key) else {
             return;
         };
-        let Some(label) = self.apps.app_name(&name) else {
+        let shown = self.member_shown_of(member);
+        let (Some(target), Some(app)) = (member_launch(member, &shown), self.member_app_of(member)) else {
             return;
         };
-        if let Some(request) = self.request_for(&TileTarget::App(name)) {
+        let label = app.display_name.clone();
+        if let Some(request) = self.request_for(&target) {
             self.request_launch(&label, request);
         }
     }

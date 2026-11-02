@@ -10,19 +10,46 @@
 use super::super::AppState;
 use super::super::hive_words::{A_WINDOW, HISTORY_RENAME_MEMBER, MEMBER_NUMBERED, NO_STEP, SAVED, hive_phrase};
 use crate::app::hives::binding::Candidate;
+use crate::app::hives::member_app::member_shown;
 use crate::app::hives::member_label::{LabelWords, member_label};
-use crate::config::{HiveMember, HiveRecord, set_member_name};
+use crate::app::windows::pin_identity::{Shown, shown_icon};
+use crate::config::{AppIconTarget, HiveMember, HiveRecord, app_icon_for, set_member_name};
+use crate::platform::InstalledApp;
+use crate::ui::IconOf;
 use crate::ui::copy::{Phrase, routine_name};
 
 impl AppState {
+    /// What `member`'s stored app shows as now.
+    pub(in crate::app::state) fn member_shown_of(&self, member: &HiveMember) -> Shown<'_> {
+        member_shown(member, &self.windows.lookup, self.apps.is_known())
+    }
+
+    /// The installed app `member` shows as and opens: its stored app while
+    /// listed, else the one now listed for its program.
+    pub(in crate::app::state) fn member_app_of(&self, member: &HiveMember) -> Option<&InstalledApp> {
+        match self.member_shown_of(member) {
+            Shown::App(app) | Shown::Rematched(app) => Some(app),
+            Shown::Program(_) | Shown::AsStored => None,
+        }
+    }
+
+    /// The icon `member` shows while closed: its app's, or the one the person
+    /// chose for its stored app; none when no listed app stands for it.
+    pub(in crate::app::state) fn member_icon_of(&self, member: &HiveMember) -> Option<IconOf> {
+        let stored = member.app.as_deref()?;
+        let shown = self.member_shown_of(member);
+        if matches!(shown, Shown::AsStored) {
+            return None;
+        }
+        let icons = self.settings.session.store().start().app_icons();
+        let chosen = app_icon_for(icons, &AppIconTarget::App(stored.to_owned())).is_some();
+        Some(shown_icon(IconOf::App(stored.to_owned()), &shown, chosen))
+    }
+
     /// The label of `member` of `hive`: never its id.
     pub(in crate::app::state) fn member_label_of(&self, hive: &HiveRecord, member: &HiveMember) -> String {
         let catalog = self.catalog();
-        let lookup = &self.windows.lookup;
-        let app_name = |member: &HiveMember| {
-            let app = member.app.as_deref().and_then(|name| lookup.app_named(name))?;
-            Some(app.display_name.clone())
-        };
+        let app_name = |member: &HiveMember| self.member_app_of(member).map(|app| app.display_name.clone());
         let numbered = |app: &str, number: usize| {
             Phrase::new(MEMBER_NUMBERED).with("app", app).with("number", number.to_string()).render(catalog)
         };
