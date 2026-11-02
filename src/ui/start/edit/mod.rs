@@ -1,7 +1,8 @@
 //! Arranging Start: edit mode (a state, not an animation: nothing wiggles),
 //! the name field a rename types into, the page bar's line a structural
 //! change is announced in with its Undo (`bar_line`), the "Saved" note, and
-//! the layout the application hands back after each edit. Every edit leaves
+//! the layout the application hands back after each edit (edit mode's ends
+//! are `edit_mode`'s). Every edit leaves
 //! Start as one `LayoutEdit`; the application commits it as one undoable
 //! step and hands the new layout back, and Start lands where the edit says
 //! (its page, the item it moved, a group or a label it made, its name field
@@ -13,6 +14,7 @@ mod bar_line;
 mod cascade;
 mod deadlines;
 mod edit_keys;
+mod edit_mode;
 mod group_menus;
 mod layout_notice;
 mod menu_keys;
@@ -32,8 +34,8 @@ use super::all_apps::AllApps;
 use super::drag::{DragSession, Press};
 use super::folder_panel::OpenFolder;
 use crate::ui::controls::TextEdit;
-use super::{Start, StartAction, StartOutcome, Target};
-use crate::config::{ItemAddress, LayoutEdit, PageAddress, StartItem, StartLayout, TabAddress, TileTarget};
+use super::{Start, Target};
+use crate::config::{ItemAddress, PageAddress, StartItem, StartLayout, TabAddress, TileTarget};
 use crate::render::LogicalRect;
 
 pub(super) use bar_line::FooterLine;
@@ -236,65 +238,5 @@ impl Start {
     pub fn note_saved(&mut self, saved: bool, now: Instant) {
         self.arrange.save_failed = !saved;
         self.arrange.saved_until = saved.then_some(now + SAVED_NOTE);
-    }
-
-    /// Start is hiding: a drag ends where it is (a tab its hold showed shows
-    /// back), menus close, a name being typed is kept, and edit mode ends.
-    /// Returns what that asks for.
-    pub fn on_hide(&mut self) -> Vec<StartAction> {
-        self.arrange.press = None;
-        if let Some((panel, tab)) = self.arrange.drag.take().and_then(|drag| drag.switched_from) {
-            self.show_tab_again(&panel, tab);
-        }
-        self.arrange.tab_drag = None;
-        self.arrange.side_drag = None;
-        self.arrange.flight = None;
-        self.arrange.menu = None;
-        let mut actions: Vec<StartAction> = self.commit_name().into_iter().collect();
-        actions.extend(self.end_editing().map(StartAction::Edit));
-        actions
-    }
-
-    /// The edit that leaving edit mode makes, if any: the empty pages go.
-    pub fn end_editing(&mut self) -> Option<LayoutEdit> {
-        if !self.arrange.editing {
-            return None;
-        }
-        self.arrange.editing = false;
-        self.arrange.selection.clear();
-        self.focus_off_label();
-        let empty = self
-            .layout
-            .pages
-            .iter()
-            .any(|page| page.items.is_empty() && page.name.is_none());
-        (empty && self.layout.pages.len() > 1).then_some(LayoutEdit::DropEmptyPages { keep: None })
-    }
-
-    /// Enter edit mode.
-    pub fn enter_edit_mode(&mut self) -> StartOutcome {
-        if self.arrange.editing {
-            return StartOutcome::unchanged();
-        }
-        self.arrange.editing = true;
-        self.arrange.all_apps = None;
-        self.arrange.menu = None;
-        self.motion.page_changed_in_place();
-        StartOutcome::redraw(true)
-    }
-
-    /// Leave edit mode, keeping a name being typed; empty pages go.
-    pub(super) fn leave_edit_mode(&mut self) -> StartOutcome {
-        let committed = self.commit_name();
-        self.motion.page_changed_in_place();
-        if let Some(action) = committed {
-            self.arrange.editing = false;
-            self.focus_off_label();
-            return StartOutcome::action(action);
-        }
-        match self.end_editing() {
-            Some(edit) => StartOutcome::action(StartAction::Edit(edit)),
-            None => StartOutcome::redraw(true),
-        }
     }
 }

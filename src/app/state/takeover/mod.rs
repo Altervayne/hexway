@@ -18,6 +18,7 @@ mod takeover_bands;
 mod takeover_chip;
 mod takeover_choices;
 mod takeover_flow;
+mod takeover_page;
 mod takeover_start;
 mod takeover_watch;
 

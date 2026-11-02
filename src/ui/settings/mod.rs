@@ -81,6 +81,7 @@ mod trial_line;
 #[cfg(test)]
 mod test_model;
 mod values;
+mod view_state;
 
 // -- Std Imports --
 use std::time::{Duration, Instant};
@@ -92,7 +93,7 @@ use crate::render::{LogicalPoint, LogicalRect, LogicalSize, MotionScale};
 use crate::ui::controls::{FieldShown, TextEdit, TextPointer};
 use crate::ui::copy::Phrase;
 use crate::ui::start::Arming;
-use {band_list::BandEditing, capture::Capture, fields::FieldEdit, geometry::Regions, history::{History, Step}};
+use {band_list::BandEditing, capture::Capture, fields::FieldEdit, history::{History, Step}};
 use {layout::ContentLayout, rows::RowId, search::SearchHit, status::Status, target::Target};
 
 pub use {capture::{ChordKey, ChordKeyEvent}, colours::SeedDraft};
@@ -248,53 +249,6 @@ impl SettingsView {
         if locked {
             self.field = None;
             self.announce(Phrase::new(copy::NOW_SET_BY_CONFIG), None, Instant::now());
-        }
-    }
-
-    pub fn set_style(&mut self, style: BarStyle) -> bool {
-        std::mem::replace(&mut self.style, style) != style
-    }
-
-    pub fn set_size(&mut self, size: LogicalSize) {
-        self.size = size;
-    }
-
-    /// Whether the window is in front and whether it is maximized; returns
-    /// whether that changed what it draws.
-    pub fn set_window_state(&mut self, active: bool, maximized: bool) -> bool {
-        let changed = self.active != active || self.maximized != maximized;
-        self.active = active;
-        self.maximized = maximized;
-        changed
-    }
-
-    /// How Hexway animates, the caret's blink, and Windows' double-click
-    /// time.
-    pub fn set_motion(&mut self, scale: MotionScale, caret_blink: Option<Duration>, double_click: Duration) {
-        self.motion_scale = scale;
-        self.caret_blink = caret_blink;
-        self.text_pointer.set_double_click(double_click);
-    }
-
-    /// Whether a shortcut is being recorded.
-    pub fn capturing(&self) -> bool {
-        self.capture.is_some()
-    }
-
-    /// The caret of the field being typed in, in window DIPs.
-    pub fn caret(&self) -> Option<LogicalRect> {
-        self.caret.as_ref().map(|shown| shown.caret)
-    }
-
-    /// Whether `target` draws as holding the keyboard focus.
-    pub(in crate::ui) fn shows_focus(&self, target: Target) -> bool {
-        self.focus_visible && self.focus == Some(target)
-    }
-
-    fn regions(&self) -> Regions {
-        match self.page {
-            Page::Record => Regions::record(self.size),
-            _ => Regions::of(self.size),
         }
     }
 }

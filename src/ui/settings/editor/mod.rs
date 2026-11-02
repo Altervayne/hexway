@@ -14,6 +14,7 @@ mod draw_steps;
 mod draw_zones;
 #[cfg(test)]
 mod editor_app_tests;
+mod editor_view;
 #[cfg(test)]
 mod editor_view_tests;
 mod edits;

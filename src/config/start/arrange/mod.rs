@@ -11,6 +11,7 @@
 
 // Submodules.
 mod address;
+mod applied;
 #[cfg(test)]
 mod arrange_tests;
 mod cells;

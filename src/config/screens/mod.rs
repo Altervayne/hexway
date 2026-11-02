@@ -5,6 +5,7 @@
 
 // Submodules.
 mod bar_edits;
+mod bar_key;
 mod bar_keys;
 mod bar_lineup;
 mod bar_modules;

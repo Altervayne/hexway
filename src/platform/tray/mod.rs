@@ -9,6 +9,7 @@
 //! the UI. The wire format and every rule are `crate::tray`'s.
 
 // Submodules.
+mod badge_asks;
 mod badge_events;
 mod callbacks;
 mod forwarder;
@@ -22,12 +23,15 @@ mod taskband_payloads;
 mod trace_lines;
 mod trace_sources;
 mod tray_events;
+mod tray_exchange;
 mod tray_facts;
+mod tray_hooks;
 mod tray_thread;
 mod tray_window;
 
 pub(crate) use badge_events::BadgeSnapshot;
 pub(crate) use callbacks::{deliver_tray_gesture, press_thumb_button};
+pub(crate) use tray_exchange::{TrayError, TrayOrder, TraySnapshot};
 
 /// The tray's two threads: the one that owns Hexway's tray window, and the
 /// one that passes its traffic on to Explorer's. Neither may ever give the
@@ -43,7 +47,6 @@ pub(in crate::platform) use shell_trays::{ExplorerTray, broadcast_taskbar_create
 pub(crate) use tray_facts::{TrayIconCopy, resolved_program};
 
 // -- Std Imports --
-use std::fmt::{self, Display, Formatter};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, channel};
 use std::sync::{Arc, Mutex};
@@ -57,7 +60,7 @@ use windows::Win32::UI::WindowsAndMessaging::PostMessageW;
 // -- Crate Imports --
 use super::reserved_messages::TRAY_ORDER_MESSAGE;
 use super::worker_wakeup::WorkerPoster;
-use crate::tray::{ForwardQueue, LiveIcon, PromotedEntry, RectBook};
+use crate::tray::{ForwardQueue, RectBook};
 use badge_events::{MOST_ASKS, queue_asks};
 use forwarder::{ForwardLane, spawn_forwarder};
 use shell_trace::trace_badge;
@@ -70,35 +73,6 @@ const READY_WAIT: Duration = Duration::from_secs(2);
 const LATE_READY_WAIT: Duration = Duration::from_millis(500);
 /// How long stopping the tray may hold the UI thread, both threads together.
 const STOP_WAIT: Duration = Duration::from_secs(2);
-
-/// The live tray, as handed to the UI.
-#[derive(Clone, Debug, Default)]
-pub(crate) struct TraySnapshot {
-    /// Whether the tray thread still holds the role: false once it let go,
-    /// for whatever reason.
-    pub(crate) held: bool,
-    pub(crate) icons: Vec<LiveIcon<Arc<TrayIconCopy>>>,
-    /// Windows' own list, as read when the role was taken or last asked.
-    pub(crate) promoted: Vec<PromotedEntry>,
-}
-
-/// What the UI asks of the tray thread.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum TrayOrder {
-    /// Remove every icon whose owner is gone.
-    Prune,
-    /// Energy saver began or ended: animated icons step more slowly.
-    SetCalm(bool),
-    /// Read Windows' own list again.
-    ReadPromoted,
-    /// The app changed Explorer's taskbar: look at the tray windows now and
-    /// twice more, so Hexway's ends up first.
-    LookAgain,
-    /// Ask the windows left in `TrayShared::asks` to send their badges again.
-    AskBadges,
-    /// Give the role back.
-    GiveBack,
-}
 
 /// Set while a `TrayHost` lives: Hexway's tray window may then be the one
 /// `SHAppBarMessage` finds.
@@ -132,24 +106,6 @@ impl TrayShared {
     /// Whether the UI stopped waiting for the tray to start.
     pub(super) fn abandoned(&self) -> bool {
         self.abandoned.load(Ordering::Relaxed)
-    }
-}
-
-/// Taking the role failed.
-#[derive(Debug)]
-pub(crate) enum TrayError {
-    /// The tray window could not be made (a Win32 error code).
-    WindowsFailed(u32),
-    /// A thread could not start, or the tray window never came.
-    ThreadFailed,
-}
-
-impl Display for TrayError {
-    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
-        match self {
-            TrayError::WindowsFailed(code) => write!(formatter, "the tray window was not made (win32 error 0x{code:08X})"),
-            TrayError::ThreadFailed => formatter.write_str("the tray thread did not start"),
-        }
     }
 }
 

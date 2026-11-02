@@ -25,11 +25,13 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 // -- Crate Imports --
 use super::TrayShared;
-use super::badge_events::{BadgeDesk, give_back_badges, publish_badges};
+use super::badge_asks::give_back_badges;
+use super::badge_events::{BadgeDesk, publish_badges};
 use super::forwarder::{AnswerSlot, CopyOutgoing, ForwardLane, Outgoing};
 use super::shell_trays::{ExplorerTray, broadcast_taskbar_created, look};
-use super::tray_events::{arm_missed_icon, follow_explorer_reorders, foreground_changed, pace, perform, publish};
+use super::tray_events::{arm_missed_icon, pace, perform, publish};
 use super::tray_facts::{SystemFacts, TrayIconCopy};
+use super::tray_hooks::{follow_explorer_reorders, foreground_changed};
 use super::tray_window::{TrayWindows, create_tray_windows, destroy_tray_windows, lower_tray_window, remove_taskband_property};
 use crate::platform::WorkerPoster;
 use crate::tray::{

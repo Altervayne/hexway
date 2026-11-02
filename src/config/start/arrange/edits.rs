@@ -4,45 +4,19 @@
 
 // -- Crate Imports --
 use super::cells::place_at;
+pub(super) use super::applied::{Applied, focus_on};
 use super::label_edits::{add_group, add_label, align_label, full_width, set_label_text};
 use super::operations::{detach, make_folder, move_into_folder, place_on_page};
 use super::page_edits::{delete_page, folder_from_selection, ungroup};
 use super::paging::{add_page, land};
 use super::panel_edits::{add_panel, add_tab, move_tab, place_in_tab, remove_panel, remove_tab, rename_tab, resize_panel};
-use super::places::{address_of, announce, identity, locks, resolve, resolve_page};
-use super::tree::{Node, NodeId, TileNode, Tree};
+use super::places::{announce, identity, locks, resolve, resolve_page};
+use super::tree::{Node, TileNode, Tree};
 use super::words::{EditLabel, EditSaid};
-use super::{ArrangeRefusal, ItemAddress, LayoutEdit, TabAddress};
+use super::{ArrangeRefusal, LayoutEdit};
 use crate::config::start::appearance::TileAppearance;
 use crate::config::start::footprint::{GROUP_FOOTPRINTS, LABEL_FOOTPRINTS};
 use crate::config::start::size::TileSize;
-
-/// What an applied edit says about itself.
-pub(super) struct Applied {
-    pub(super) label: EditLabel,
-    pub(super) announcement: Vec<EditSaid>,
-    pub(super) page: Option<usize>,
-    pub(super) focus: Option<ItemAddress>,
-    pub(super) to_name: Option<ItemAddress>,
-    /// The node `focus` names, so its record can be filled in once written.
-    pub(super) focus_id: Option<NodeId>,
-    /// A tab the edit made, in the panel `focus` names, and its node.
-    pub(super) to_name_tab: Option<(TabAddress, NodeId)>,
-}
-
-impl Applied {
-    pub(super) fn labelled(label: EditLabel) -> Applied {
-        Applied {
-            label,
-            announcement: Vec::new(),
-            page: None,
-            focus: None,
-            to_name: None,
-            focus_id: None,
-            to_name_tab: None,
-        }
-    }
-}
 
 /// Apply `edit` to `tree`.
 pub(super) fn apply(tree: &mut Tree, edit: &LayoutEdit) -> Result<Applied, ArrangeRefusal> {
@@ -281,13 +255,6 @@ pub(super) fn apply(tree: &mut Tree, edit: &LayoutEdit) -> Result<Applied, Arran
         }
         LayoutEdit::Reset | LayoutEdit::SetAppIcon { .. } => Err(ArrangeRefusal::NotAllowed),
     }
-}
-
-/// Look at `id` afterwards.
-pub(super) fn focus_on(tree: &Tree, id: &NodeId, applied: &mut Applied) {
-    applied.focus = address_of(tree, id);
-    applied.focus_id = Some(id.clone());
-    applied.page = applied.focus.as_ref().map(|address| address.page);
 }
 
 fn rename_tile(tile: &mut TileNode, name: Option<String>) -> Result<(), ArrangeRefusal> {

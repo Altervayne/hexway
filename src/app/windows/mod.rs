@@ -31,4 +31,5 @@ pub(super) mod switch_rules;
 pub(super) mod taskbar_marks;
 pub(super) mod tracking_rules;
 pub(super) mod win_number;
+mod window_entry;
 pub(super) mod window_icons;

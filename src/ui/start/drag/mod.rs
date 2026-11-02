@@ -29,6 +29,7 @@ mod drag_tests;
 #[cfg(test)]
 mod grid_drag_tests;
 mod session;
+mod session_release;
 
 // -- Std Imports --
 use std::time::{Duration, Instant};

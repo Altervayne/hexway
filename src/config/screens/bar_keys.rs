@@ -2,7 +2,8 @@
 //! `[bar.<id>]` record and from a `config.ini` monitor section, so the two
 //! can never disagree on a key's spelling or meaning. Every key is optional:
 //! an absent or invalid one is left to the next layer. The content is a
-//! profile, or with `custom` three zone lists of modules.
+//! profile, or with `custom` three zone lists of modules. `BarKey`, the one
+//! key for locks and edits, is `bar_key`'s.
 
 // -- Crate Imports --
 use super::bar_modules::{BarZones, parse_zone};
@@ -16,11 +17,13 @@ use crate::config::diagnostic::Diagnostic;
 use crate::config::docking::DockEdge;
 use crate::config::ini::IniSection;
 use crate::config::look::{
-    BarForm, BarWidth, KEY_FORM, KEY_THICKNESS, KEY_WIDTH, SettingKey, read_thickness,
+    BarForm, BarWidth, KEY_FORM, KEY_THICKNESS, KEY_WIDTH, read_thickness,
 };
 use crate::config::look::{parse_token, token_of};
 use crate::config::values::{edge_name, parse_bool, parse_edge, read_value};
 use crate::config::windows::{BarAlignment, KEY_ALIGNMENT, KEY_WINDOW_SCOPE, WindowScope};
+
+pub use super::bar_key::BarKey;
 
 pub(in crate::config) const KEY_EDGE: &str = "edge";
 pub(in crate::config) const KEY_ENABLED: &str = "enabled";
@@ -90,97 +93,6 @@ impl BarProfile {
             &Self::TOKENS,
             "main, secondary, minimal, same_as_main, or custom",
         )
-    }
-}
-
-// ############
-// # Bar keys #
-// ############
-
-/// One bar key, for locks and edits.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum BarKey {
-    Edge,
-    Enabled,
-    Form,
-    Thickness,
-    Width,
-    WindowScope,
-    Alignment,
-    Profile,
-    /// The three zone lists, which lock and change together.
-    Zones,
-    Visibility,
-    RevealDelay,
-    HideDelay,
-    HiddenLook,
-    CorridorOnLine,
-    AttentionReveal,
-    IslandsReveal,
-    KeepStatusVisible,
-}
-
-impl BarKey {
-    pub const ALL: [BarKey; 17] = [
-        BarKey::Edge,
-        BarKey::Enabled,
-        BarKey::Form,
-        BarKey::Thickness,
-        BarKey::Width,
-        BarKey::WindowScope,
-        BarKey::Alignment,
-        BarKey::Profile,
-        BarKey::Zones,
-        BarKey::Visibility,
-        BarKey::RevealDelay,
-        BarKey::HideDelay,
-        BarKey::HiddenLook,
-        BarKey::CorridorOnLine,
-        BarKey::AttentionReveal,
-        BarKey::IslandsReveal,
-        BarKey::KeepStatusVisible,
-    ];
-
-    /// The bar key that inherits the singleton `key`, if one does.
-    pub fn inheriting(key: SettingKey) -> Option<BarKey> {
-        match key {
-            SettingKey::Form => Some(BarKey::Form),
-            SettingKey::Thickness => Some(BarKey::Thickness),
-            SettingKey::Width => Some(BarKey::Width),
-            SettingKey::WindowScope => Some(BarKey::WindowScope),
-            SettingKey::WindowAlignment => Some(BarKey::Alignment),
-            _ => None,
-        }
-    }
-
-    /// The singleton this key inherits, if any.
-    pub fn singleton(self) -> Option<SettingKey> {
-        SettingKey::ALL
-            .into_iter()
-            .find(|setting| BarKey::inheriting(*setting) == Some(self))
-    }
-
-    /// The names the key is written under.
-    pub(in crate::config) fn names(self) -> &'static [&'static str] {
-        match self {
-            BarKey::Edge => &[KEY_EDGE],
-            BarKey::Enabled => &[KEY_ENABLED],
-            BarKey::Form => &[KEY_FORM],
-            BarKey::Thickness => &[KEY_THICKNESS],
-            BarKey::Width => &[KEY_WIDTH],
-            BarKey::WindowScope => &[KEY_WINDOW_SCOPE],
-            BarKey::Alignment => &[KEY_ALIGNMENT],
-            BarKey::Profile => &[KEY_PROFILE],
-            BarKey::Zones => &[KEY_START, KEY_CENTER, KEY_END],
-            BarKey::Visibility => &[KEY_VISIBILITY],
-            BarKey::RevealDelay => &[KEY_REVEAL_DELAY],
-            BarKey::HideDelay => &[KEY_HIDE_DELAY],
-            BarKey::HiddenLook => &[KEY_HIDDEN_LOOK],
-            BarKey::CorridorOnLine => &[KEY_CORRIDOR_ON_LINE],
-            BarKey::AttentionReveal => &[KEY_ATTENTION_REVEAL],
-            BarKey::IslandsReveal => &[KEY_ISLANDS_REVEAL],
-            BarKey::KeepStatusVisible => &[KEY_KEEP_STATUS_VISIBLE],
-        }
     }
 }
 

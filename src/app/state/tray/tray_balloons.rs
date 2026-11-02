@@ -9,7 +9,11 @@
 //! (with the foreground) or timed out, as Explorer would tell it; answering
 //! a banner clears its icon's unread dot. Banners never take the focus, come
 //! in from the bar and fade out in place before they go (the rest restack at
-//! once), go with the tray role, and move to a rebuilt render device.
+//! once), go with the tray role, and move to a rebuilt render device. Where
+//! the banners stack is `banner_restack`'s.
+
+// Submodules.
+mod banner_restack;
 
 // -- Std Imports --
 use std::time::{Duration, Instant};
@@ -17,8 +21,6 @@ use std::time::{Duration, Instant};
 // -- Crate Imports --
 use super::super::AppState;
 use super::super::run_chip::chip_pointer_event;
-use super::super::start_lifecycle::toward_bar;
-use super::super::status::banner_placement;
 use super::super::timers::surface_timers::BALLOON_TIMER;
 use super::cell_id;
 use super::tray_windows_icons::icon_label;
@@ -28,19 +30,14 @@ use crate::platform::{
     MouseEvent, PhysicalSize, ScreenRectangle, Window, WindowHandle, create_chip_window, follow_fullscreen,
     message_duration,
 };
-use crate::render::{Color, DpiScale, MotionScale, Presence, RenderDevice, SurfaceOpacity, WindowSurface};
+use crate::render::{MotionScale, Presence, RenderDevice, SurfaceOpacity, WindowSurface};
 use crate::tray::{BalloonFate, BannerStack, TrayGesture, balloon_fate};
-use crate::ui::motion::CHIP;
 use crate::ui::{BalloonBanner, BannerPart};
 
 /// How long after a balloon arrives Hexway looks whether Windows heard of
 /// it, and again while its message waits to be sent; how many looks it gets.
 const LOOK_AFTER: Duration = Duration::from_secs(1);
 const LOOKS: u8 = 4;
-/// The banners' gap from the bar and from each other, in DIPs, past the
-/// room their windows keep for the shadow.
-const GAP: f32 = 8.0;
-const SHADOW_ROOM: f32 = 8.0;
 /// The word beside the app's name.
 const NOW: TextKey = TextKey::new("tray.balloon_now");
 
@@ -192,51 +189,6 @@ impl AppState {
                 self.tray.balloons.stack.take(icon);
                 eprintln!("hexway: a tray icon's balloon could not show: {error}");
             }
-        }
-    }
-
-    /// Place every banner at the main bar's end corner, the newest nearest
-    /// the bar, and draw it.
-    pub(in crate::app::state) fn restack_banners(&mut self) {
-        let Some(bar) = self.tray_bar().and_then(|index| self.bars.get(index)) else {
-            return;
-        };
-        let (edge, bounds, dpi) = (bar.spec.edge, bar.handle.screen_bounds(), bar.dpi);
-        let work_area = bar.handle.monitor_work_area().unwrap_or(bar.monitor_bounds);
-        let scale = DpiScale::from_dots_per_inch(dpi);
-        let gap = scale.logical_to_physical(GAP - SHADOW_ROOM);
-        let order: Vec<u64> = self.tray.balloons.stack.shown().iter().rev().map(|banner| banner.icon).collect();
-        let (device, palette, motion) = (&self.render_device, self.settings.palette, self.motion_scale);
-        let entry = Presence::ShowFrom { offset: toward_bar(Some(edge), CHIP.enter_distance()), timing: CHIP.enter };
-        let measure = device.text_core().measure_context();
-        let mut stacked = 0;
-        let mut failed = None;
-        for icon in order {
-            let Some(shown) = self.tray.balloons.windows.iter_mut().find(|shown| shown.icon == icon) else {
-                continue;
-            };
-            let (width, height) = shown.banner.window_size(&measure);
-            let size = (scale.logical_to_physical(width), scale.logical_to_physical(height));
-            let placement = banner_placement((edge, bounds, work_area), size, (gap, stacked));
-            stacked += size.1 - scale.logical_to_physical(SHADOW_ROOM * 2.0 - GAP);
-            shown.handle.move_to(placement);
-            let pixels = PhysicalSize { width: size.0.max(1) as u32, height: size.1.max(1) as u32 };
-            let banner = &mut shown.banner;
-            // A banner showing anew comes in from the bar; one restacked
-            // takes its place at once.
-            let entering = !std::mem::replace(&mut shown.entered, true);
-            let drawn = shown
-                .surface
-                .resize(pixels, dpi)
-                .and_then(|()| if entering { shown.surface.set_presence(entry, motion) } else { Ok(()) })
-                .and_then(|()| shown.surface.draw(device, Color::TRANSPARENT, |context| banner.draw(context, &palette)));
-            match drawn {
-                Ok(()) => shown.window.show(),
-                Err(error) => failed = Some(error),
-            }
-        }
-        if let Some(error) = failed {
-            self.note_render_failure("balloon banner draw failed", &error);
         }
     }
 

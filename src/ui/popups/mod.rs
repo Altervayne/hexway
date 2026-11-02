@@ -21,6 +21,7 @@ mod flyout_choose;
 mod flyout_draw;
 mod flyout_events;
 mod flyout_fit;
+mod flyout_icon_draw;
 mod flyout_input;
 mod flyout_kind;
 mod flyout_levels;

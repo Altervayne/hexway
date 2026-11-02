@@ -3,84 +3,22 @@
 //! `config.ini` drops is ignored, while one `settings.ini` cannot use is still
 //! kept in the file, because Hexway saves that file and never throws a line
 //! away. Names, keys, and values echoed back are the person's own spelling, cut
-//! short so one runaway line cannot flood stderr.
+//! short so one runaway line cannot flood stderr (`diagnostic_parts`).
 
 // -- Std Imports --
 use std::fmt::{self, Display, Formatter};
 
+// Submodules.
+mod diagnostic_parts;
+
 // -- Crate Imports --
 use super::decode::{TextEncoding, UndecodableFile};
-use super::diagnostic::{AccentRefusal, Consequence, Diagnostic, DiagnosticKind, FilePolicy};
-use super::records::{RecordPart, record_class_of};
-
-// The longest name, key, or value echoed into a message, in characters.
-const MAXIMUM_ECHOED_CHARACTERS: usize = 40;
+use super::diagnostic::{Diagnostic, DiagnosticKind, FilePolicy};
+use diagnostic_parts::{ConsequenceText, Echoed, record_part_noun};
 
 // ############
 // # Messages #
 // ############
-
-/// What the records of a misplaced section's part are called.
-fn record_part_noun(name: &str) -> &'static str {
-    match record_class_of(name).map(|class| class.part()) {
-        Some(RecordPart::Bar) => "bar pins",
-        Some(RecordPart::Screens) => "screens",
-        Some(RecordPart::Hives) => "hives",
-        Some(RecordPart::Look) => "presets",
-        Some(RecordPart::Start) | None => "Start tiles",
-    }
-}
-
-/// Text echoed from the file, cut to `MAXIMUM_ECHOED_CHARACTERS` on a char
-/// boundary with `...` appended when longer.
-struct Echoed<'a>(&'a str);
-
-impl Display for Echoed<'_> {
-    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
-        match self.0.char_indices().nth(MAXIMUM_ECHOED_CHARACTERS) {
-            Some((cut_index, _)) => write!(formatter, "{}...", &self.0[..cut_index]),
-            None => formatter.write_str(self.0),
-        }
-    }
-}
-
-impl FilePolicy {
-    /// What happens to a part of the file Hexway does not use.
-    fn unused(self) -> &'static str {
-        match self {
-            FilePolicy::ConfigFile => "ignored",
-            FilePolicy::SettingsFile => "not used (kept in the file)",
-        }
-    }
-}
-
-/// A consequence worded for its file.
-struct ConsequenceText<'a>(&'a Consequence, FilePolicy);
-
-impl Display for ConsequenceText<'_> {
-    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
-        let unused = self.1.unused();
-        match self.0 {
-            Consequence::Line => write!(formatter, "line {unused}"),
-            Consequence::EnclosingSection { name, line_number } => write!(
-                formatter,
-                "section [{}] (line {line_number}) {unused}",
-                Echoed(name)
-            ),
-            Consequence::OpenedSection => write!(formatter, "this section is {unused}"),
-        }
-    }
-}
-
-impl Display for AccentRefusal {
-    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
-        formatter.write_str(match self {
-            AccentRefusal::TooDark => "is too dark to read on the bar",
-            AccentRefusal::NoReadableText => "leaves no readable text colour on top of it",
-            AccentRefusal::TooCloseToAlert => "is too close to the alert red",
-        })
-    }
-}
 
 /// A diagnostic worded for its file.
 pub(super) struct DiagnosticText<'a>(pub(super) &'a Diagnostic, pub(super) FilePolicy);
