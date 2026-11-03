@@ -44,13 +44,16 @@ pub use crate::platform::{APPS_ENTRY_KEY, write_apps_entry};
 use crate::app::{AppState, StartupSettings};
 use crate::config::ConfigFile;
 use crate::platform::{
-    ComApartment, OleSession, create_host_window, enable_per_monitor_dpi_awareness,
+    ComApartment, HEXWAY, OleSession, create_host_window, enable_per_monitor_dpi_awareness,
     enumerate_monitors, explorer_at_start, finish_starting, hand_over_to_running_hexway, run_message_loop,
-    trace_start,
+    set_program_identity, trace_start,
 };
 
 /// Run Hexway until it quits.
 pub fn run_hexway() -> Result<(), Error> {
+    // Every Win32 name the host and its marks carry is Hexway's, set before
+    // the host exists.
+    set_program_identity(HEXWAY);
     trace_start("process", explorer_at_start);
     enable_per_monitor_dpi_awareness()?;
     // The host comes first, before COM and OLE, so a Hexway launched in the

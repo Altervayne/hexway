@@ -13,6 +13,7 @@ use windows::core::{HSTRING, PCWSTR, w};
 // -- Crate Imports --
 use super::Error;
 use super::monitor::ScreenRectangle;
+use super::program_identity::{ProgramIdentity, program_identity};
 use super::quit_for_setup::allow_quit_for_setup;
 use super::single_instance::allow_show_settings;
 use super::taskbar_created::allow_taskbar_created;
@@ -237,22 +238,29 @@ pub fn create_status_window(placement: ScreenRectangle) -> Result<Window, Error>
 /// one window that acts on system broadcasts. It is a zero-size, no-activate tool
 /// window at the origin, and it is top-level on purpose: a message-only
 /// (`HWND_MESSAGE`) window never receives the system's broadcast messages.
+/// Its title is this process's identity's, which launches search for.
 pub fn create_host_window() -> Result<Window, Error> {
+    host_window_of(&program_identity())
+}
+
+/// Create the host window of a program of `identity`.
+pub(super) fn host_window_of(identity: &ProgramIdentity) -> Result<Window, Error> {
     let placement = ScreenRectangle {
         left: 0,
         top: 0,
         right: 0,
         bottom: 0,
     };
+    let title = HSTRING::from(identity.host_title);
     let host = create_hexway_window(
         WindowRole::Host,
         WS_POPUP,
         WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
-        w!("Hexway Host"),
+        PCWSTR(title.as_ptr()),
         placement,
     )?;
     allow_taskbar_created(host.handle().hwnd());
-    allow_show_settings(host.handle().hwnd());
+    allow_show_settings(host.handle().hwnd(), identity);
     allow_quit_for_setup(host.handle().hwnd());
     Ok(host)
 }

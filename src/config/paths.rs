@@ -36,6 +36,33 @@ pub fn default_settings_paths() -> Option<SettingsPaths> {
 
 /// The `Hexway` folder under the folder an environment variable names.
 pub(in crate::config) fn hexway_folder(variable: &str) -> Option<PathBuf> {
+    product_folder(variable, "Hexway")
+}
+
+/// A product's own folder, such as `Hexpick`, under the folder an
+/// environment variable names. `None` when the variable is unset or empty.
+pub(in crate::config) fn product_folder(variable: &str, product: &str) -> Option<PathBuf> {
     let base = std::env::var_os(variable).filter(|value| !value.is_empty())?;
-    Some(PathBuf::from(base).join("Hexway"))
+    Some(PathBuf::from(base).join(product))
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{hexway_folder, product_folder};
+    use std::path::PathBuf;
+
+    #[test]
+    fn a_product_folder_sits_under_the_variable_s_folder_and_hexway_s_is_one() {
+        // Read only: the variables are this session's own, never set here.
+        let roaming = PathBuf::from(std::env::var_os("APPDATA").expect("APPDATA is set"));
+        assert_eq!(product_folder("APPDATA", "Hexpick"), Some(roaming.join("Hexpick")));
+        assert_eq!(hexway_folder("APPDATA"), Some(roaming.join("Hexway")));
+        assert_eq!(hexway_folder("LOCALAPPDATA"), product_folder("LOCALAPPDATA", "Hexway"));
+        assert_ne!(product_folder("LOCALAPPDATA", "Hexpick"), hexway_folder("LOCALAPPDATA"));
+        assert_eq!(product_folder("HEXWAY_TEST_VARIABLE_NEVER_SET", "Hexpick"), None);
+    }
 }

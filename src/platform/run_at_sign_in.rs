@@ -16,6 +16,9 @@ use windows::Win32::System::Registry::{
 };
 use windows::core::PCWSTR;
 
+// -- Crate Imports --
+use super::program_identity::HEXWAY;
+
 /// A value under the current user's registry: its key and its name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RunValue {
@@ -26,14 +29,14 @@ pub struct RunValue {
 /// Where Windows looks for what to start at sign-in.
 pub const SIGN_IN_RUN: RunValue = RunValue {
     key_path: r"Software\Microsoft\Windows\CurrentVersion\Run",
-    value_name: "Hexway",
+    value_name: HEXWAY.run_value_name,
 };
 
 /// Task Manager's twin of the `Run` value: whether the person turned it off
 /// on its Startup apps page.
 pub const SIGN_IN_APPROVED: RunValue = RunValue {
     key_path: r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run",
-    value_name: "Hexway",
+    value_name: HEXWAY.run_value_name,
 };
 
 /// Why the value could not be read or changed, with its error code.

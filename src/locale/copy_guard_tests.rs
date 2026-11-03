@@ -12,8 +12,9 @@ use super::source_scan_tests::source_files;
 
 /// Literals that look like text but are not shown to anyone: the reason
 /// each stays where it is.
-const NOT_COPY: [(&str, &str); 21] = [
+const NOT_COPY: [(&str, &str); 22] = [
     ("Hexway", "the name of Hexway's own folders, the same in every language"),
+    (r"Hexpick\settings.ini", "where Hexpick's settings file sits, in the error stream"),
     ("Microsoft.Windows.ControlPanel", "an app's id in the installed apps list"),
     ("Microsoft.Windows.Explorer", "File Explorer's app id, which its jump list is kept under"),
     ("ApplicationFrameWindow", "a window class name"),

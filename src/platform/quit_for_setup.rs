@@ -107,6 +107,7 @@ impl RunningHexway {
 
     /// What its host says it is busy with, as `mark_busy_for_setup` put it.
     pub fn busy_marks(&self) -> u32 {
+        // Read under this process's identity: every host found is Hexway's.
         busy_mark(self.host)
     }
 

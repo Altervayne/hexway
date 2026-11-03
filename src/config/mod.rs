@@ -22,6 +22,7 @@ mod environment;
 mod file_location;
 mod handover;
 mod held_images;
+mod hexpick;
 mod hives;
 mod image_users;
 mod images;
@@ -54,6 +55,7 @@ mod tray;
 mod trust;
 mod values;
 mod windows;
+mod write_lock;
 
 pub use account::{ALIAS_CAP, AccountPicture, EffectiveAccount, Shown, normalize_alias};
 pub use config_file::ConfigFile;
@@ -108,13 +110,12 @@ pub use screens::{
 pub use screens::{nearest_open_edge, nearest_toward, position_of, touching_screen};
 #[cfg(test)]
 pub use screens::{BarZones, ZoneEntry, zone_text};
-pub use settings::{BackupPin, VersionChange, pin_before_version_change};
 pub use settings::{
     Amended, Applied, Committed, DiskChange, Edit, EditRefused, History, KeptContent, SaveFailed,
     SaveOutcome, SaveRefused, SaveSnapshot, SettingsPaths, SettingsSession, SettingsStore, Step,
     SettingsEffect, StepDirection, StepLabel, effect_of,
     StoreOperation, StoreSource, keep_copy, plan_step, read_settings_bytes, reset_operation, reset_operations,
-    save_snapshot,
+    save_snapshot, BackupPin, VersionChange, pin_before_version_change,
 };
 pub use start::{
     EditorRecords, RecordEdit, RecordKeys, RecordRefusal, RoutineEntries, StepEntries, carried_trust,

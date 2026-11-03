@@ -57,6 +57,7 @@ mod path_probe;
 mod power_status;
 mod picture_rules;
 mod presentation;
+mod program_identity;
 mod quit_for_setup;
 mod reassert_budget;
 mod region_calendar;
@@ -158,6 +159,7 @@ pub use power_status::BatteryReading;
 pub use power_status::{PowerMode, PowerNotifications, PowerReading, power_mode, read_power_status};
 pub use picture_rules::{PictureFit, PictureRefusal};
 pub use presentation::presenting_now;
+pub use program_identity::{HEXWAY, set_program_identity};
 pub use region_calendar::regional_format;
 pub use install::{
     APPS_ENTRY_KEY, AppsEntrySnapshot, KnownPlace, ProgramStrings, Recycling, SetupLock, StartRefused, apps_entry_location,

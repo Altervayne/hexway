@@ -6,7 +6,9 @@
 //! starting, the lower process id stays, and the other ends itself, at its
 //! launch or, when it looked before the other's host existed, right after it
 //! starts. A Hexway only ever ends itself, never another, and nothing here
-//! waits on the other process, so a hung Hexway cannot hang a launch.
+//! waits on the other process, so a hung Hexway cannot hang a launch. Every
+//! name read or written here is this process's `ProgramIdentity`'s, so a
+//! program only ever meets launches of itself.
 
 // -- Std Imports --
 use std::sync::OnceLock;
@@ -18,9 +20,10 @@ use windows::Win32::UI::WindowsAndMessaging::{
     GetWindowThreadProcessId, MSGFLT_ALLOW, PostMessageW, RegisterWindowMessageW, RemovePropW,
     SetPropW,
 };
-use windows::core::{PCWSTR, w};
+use windows::core::{HSTRING, PCWSTR};
 
 // -- Crate Imports --
+use super::program_identity::{ProgramIdentity, program_identity};
 use super::window::WindowHandle;
 use super::window_class::HEXWAY_WINDOW_CLASS_NAME;
 
@@ -28,12 +31,19 @@ use super::window_class::HEXWAY_WINDOW_CLASS_NAME;
 // # The posted request #
 // ######################
 
+// Registered under this process's identity, which never changes once read.
 static SHOW_SETTINGS_MESSAGE: OnceLock<u32> = OnceLock::new();
 
+/// The message a second launch of `identity` posts, registered by its name.
+fn second_launch_message(identity: &ProgramIdentity) -> u32 {
+    let name = HSTRING::from(identity.second_launch_message);
+    // SAFETY: registers (or looks up) a named message; the name outlives the
+    // call.
+    unsafe { RegisterWindowMessageW(PCWSTR(name.as_ptr())) }
+}
+
 fn show_settings_message() -> u32 {
-    // SAFETY: registers (or looks up) a named message; the string is static.
-    *SHOW_SETTINGS_MESSAGE
-        .get_or_init(|| unsafe { RegisterWindowMessageW(w!("Hexway.ShowSettings")) })
+    *SHOW_SETTINGS_MESSAGE.get_or_init(|| second_launch_message(&program_identity()))
 }
 
 /// Whether `message` is another launch asking for the settings. A failed
@@ -43,10 +53,10 @@ pub(super) fn is_show_settings(message: u32) -> bool {
     registered != 0 && message == registered
 }
 
-/// Let the request reach `host` even when Hexway runs elevated and the later
-/// launch does not.
-pub(super) fn allow_show_settings(host: HWND) {
-    let message = show_settings_message();
+/// Let the request of `identity` reach its `host` even when the program runs
+/// elevated and the later launch does not.
+pub(super) fn allow_show_settings(host: HWND, identity: &ProgramIdentity) {
+    let message = second_launch_message(identity);
     if message == 0 {
         return;
     }
@@ -103,37 +113,48 @@ pub(super) fn meet_once_started(own_id: u32, other_id: u32) -> Meeting {
 // # The host marks #
 // ##################
 
-/// The property a host carries once its Hexway has finished starting.
-const STARTED_MARK: PCWSTR = w!("Hexway.Started");
+// A host carries its identity's started mark once its program has finished
+// starting, and its busy mark while the program is busy with something a
+// quit would end: what it holds, bit by bit, as the layer above names them.
 
-/// The property a host carries while its Hexway is busy with something a
-/// quit would end: what it holds, bit by bit, as the layer above names them.
-const BUSY_MARK: PCWSTR = w!("Hexway.Busy");
-
-/// The host of every Hexway but this one, with its process id. Only reads.
-pub(super) fn other_hosts(own_host: HWND) -> Vec<(HWND, u32)> {
-    let own_id = std::process::id();
+/// Every host of a program of `identity`, this process's own included, with
+/// its process id. Only reads.
+pub(super) fn hosts_of(identity: &ProgramIdentity) -> Vec<(HWND, u32)> {
+    let title = HSTRING::from(identity.host_title);
     let mut hosts = Vec::new();
     let mut after: Option<HWND> = None;
-    // SAFETY: a search of top-level windows by class and title; both strings
-    // are static. Reads each window's owning process; never sends to it.
+    // SAFETY: a search of top-level windows by class and title; the class is
+    // static and the title outlives the calls. Reads each window's owning
+    // process; never sends to it.
     unsafe {
-        while let Ok(host) = FindWindowExW(None, after, HEXWAY_WINDOW_CLASS_NAME, w!("Hexway Host"))
+        while let Ok(host) =
+            FindWindowExW(None, after, HEXWAY_WINDOW_CLASS_NAME, PCWSTR(title.as_ptr()))
         {
             after = Some(host);
             let mut process_id = 0;
             GetWindowThreadProcessId(host, Some(&mut process_id));
-            if host != own_host && process_id != 0 && process_id != own_id {
-                hosts.push((host, process_id));
-            }
+            hosts.push((host, process_id));
         }
     }
     hosts
 }
 
-fn phase_of(host: HWND) -> OtherPhase {
+/// The host of every other launch of this program, with its process id.
+/// Only reads.
+pub(super) fn other_hosts(own_host: HWND) -> Vec<(HWND, u32)> {
+    let own_id = std::process::id();
+    hosts_of(&program_identity())
+        .into_iter()
+        .filter(|(host, process_id)| {
+            *host != own_host && *process_id != 0 && *process_id != own_id
+        })
+        .collect()
+}
+
+fn phase_of(identity: &ProgramIdentity, host: HWND) -> OtherPhase {
+    let started = HSTRING::from(identity.started_mark);
     // SAFETY: reads a property of another window; never sends to it.
-    let mark = unsafe { GetPropW(host, STARTED_MARK) };
+    let mark = unsafe { GetPropW(host, PCWSTR(started.as_ptr())) };
     if mark.is_invalid() {
         OtherPhase::Starting
     } else {
@@ -148,9 +169,10 @@ fn phase_of(host: HWND) -> OtherPhase {
 /// sees it.
 pub fn hand_over_to_running_hexway(own_host: WindowHandle) -> bool {
     let own_id = std::process::id();
-    let winner = other_hosts(own_host.hwnd())
-        .into_iter()
-        .find(|(host, id)| meet_at_launch(own_id, *id, phase_of(*host)) == Meeting::EndSelf);
+    let identity = program_identity();
+    let winner = other_hosts(own_host.hwnd()).into_iter().find(|(host, id)| {
+        meet_at_launch(own_id, *id, phase_of(&identity, *host)) == Meeting::EndSelf
+    });
     let Some((host, id)) = winner else {
         return false;
     };
@@ -166,42 +188,54 @@ pub fn hand_over_to_running_hexway(own_host: WindowHandle) -> bool {
 /// Mark this Hexway as started, then look once more for one that started
 /// alongside it unseen. Returns whether this one should end itself now.
 pub fn finish_starting(own_host: WindowHandle) -> bool {
-    // SAFETY: a property on this thread's own window, removed as it goes.
-    unsafe {
-        let _ = SetPropW(own_host.hwnd(), STARTED_MARK, Some(HANDLE(1 as _)));
-    }
+    mark_started(&program_identity(), own_host.hwnd());
     let own_id = std::process::id();
     other_hosts(own_host.hwnd())
         .into_iter()
         .any(|(_, id)| meet_once_started(own_id, id) == Meeting::EndSelf)
 }
 
+fn mark_started(identity: &ProgramIdentity, host: HWND) {
+    let started = HSTRING::from(identity.started_mark);
+    // SAFETY: a property on this thread's own window, removed as it goes.
+    unsafe {
+        let _ = SetPropW(host, PCWSTR(started.as_ptr()), Some(HANDLE(1 as _)));
+    }
+}
+
 /// Take the host's marks off a window as it is destroyed.
 pub(super) fn remove_started_mark(window: HWND) {
+    remove_marks(&program_identity(), window);
+}
+
+fn remove_marks(identity: &ProgramIdentity, window: HWND) {
+    let (started, busy) = (HSTRING::from(identity.started_mark), HSTRING::from(identity.busy_mark));
     // SAFETY: removes properties from this thread's own window; absent is fine.
     unsafe {
-        let _ = RemovePropW(window, STARTED_MARK);
-        let _ = RemovePropW(window, BUSY_MARK);
+        let _ = RemovePropW(window, PCWSTR(started.as_ptr()));
+        let _ = RemovePropW(window, PCWSTR(busy.as_ptr()));
     }
 }
 
 /// Put `marks` on this Hexway's own `host`, or take them off when there
 /// are none.
 pub(super) fn set_busy_mark(host: HWND, marks: u32) {
+    let busy = HSTRING::from(program_identity().busy_mark);
     // SAFETY: a property on this thread's own window, removed as it goes.
     unsafe {
         if marks == 0 {
-            let _ = RemovePropW(host, BUSY_MARK);
+            let _ = RemovePropW(host, PCWSTR(busy.as_ptr()));
         } else {
-            let _ = SetPropW(host, BUSY_MARK, Some(HANDLE(marks as usize as _)));
+            let _ = SetPropW(host, PCWSTR(busy.as_ptr()), Some(HANDLE(marks as usize as _)));
         }
     }
 }
 
 /// The marks another Hexway's `host` carries; none when it carries none.
 pub(super) fn busy_mark(host: HWND) -> u32 {
+    let busy = HSTRING::from(program_identity().busy_mark);
     // SAFETY: reads a property of another window; never sends to it.
-    unsafe { GetPropW(host, BUSY_MARK) }.0 as usize as u32
+    unsafe { GetPropW(host, PCWSTR(busy.as_ptr())) }.0 as usize as u32
 }
 
 // #########
@@ -211,20 +245,62 @@ pub(super) fn busy_mark(host: HWND) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::{
-        Meeting, OtherPhase, finish_starting, meet_at_launch, meet_once_started, phase_of,
-        remove_started_mark,
+        Meeting, OtherPhase, finish_starting, hosts_of, mark_started, meet_at_launch,
+        meet_once_started, phase_of, remove_marks, remove_started_mark,
     };
-    use crate::platform::window_roles::create_host_window;
+    use crate::platform::program_identity::{HEXPICK, HEXWAY};
+    use crate::platform::window_roles::{create_host_window, host_window_of};
+    use windows::Win32::UI::WindowsAndMessaging::FindWindowExW;
+    use windows::core::w;
 
     #[test]
     fn finishing_marks_the_host_started_for_every_later_launch_to_see() {
         let host = create_host_window().expect("a host window");
         let window = host.handle().hwnd();
-        assert_eq!(phase_of(window), OtherPhase::Starting);
+        assert_eq!(phase_of(&HEXWAY, window), OtherPhase::Starting);
         let _ = finish_starting(host.handle());
-        assert_eq!(phase_of(window), OtherPhase::Started);
+        assert_eq!(phase_of(&HEXWAY, window), OtherPhase::Started);
         remove_started_mark(window);
-        assert_eq!(phase_of(window), OtherPhase::Starting);
+        assert_eq!(phase_of(&HEXWAY, window), OtherPhase::Starting);
+    }
+
+    #[test]
+    fn the_host_answers_the_exact_search_an_installed_hexway_makes() {
+        let host = create_host_window().expect("a host window");
+        let own = host.handle().hwnd();
+        let mut after = None;
+        let mut found = false;
+        // SAFETY: the same search of top-level windows an installed Hexway
+        // makes, by its class and title literals; only reads.
+        unsafe {
+            while let Ok(window) = FindWindowExW(None, after, w!("HexwayBarWindow"), w!("Hexway Host")) {
+                after = Some(window);
+                found |= window == own;
+            }
+        }
+        assert!(found, "a launch of an installed Hexway would miss this host");
+    }
+
+    #[test]
+    fn two_identities_never_find_each_other_s_host_or_read_each_other_s_marks() {
+        let hexway = host_window_of(&HEXWAY).expect("a Hexway host");
+        let hexpick = host_window_of(&HEXPICK).expect("a Hexpick host");
+        let (hexway, hexpick) = (hexway.handle().hwnd(), hexpick.handle().hwnd());
+        let found = |identity| -> Vec<_> {
+            hosts_of(identity).into_iter().map(|(host, _)| host).collect()
+        };
+        let (found_hexway, found_hexpick) = (found(&HEXWAY), found(&HEXPICK));
+        assert!(found_hexway.contains(&hexway) && !found_hexway.contains(&hexpick));
+        assert!(found_hexpick.contains(&hexpick) && !found_hexpick.contains(&hexway));
+
+        mark_started(&HEXPICK, hexpick);
+        assert_eq!(phase_of(&HEXPICK, hexpick), OtherPhase::Started);
+        assert_eq!(phase_of(&HEXWAY, hexpick), OtherPhase::Starting, "another program's mark");
+        mark_started(&HEXWAY, hexway);
+        assert_eq!(phase_of(&HEXPICK, hexway), OtherPhase::Starting, "another program's mark");
+        remove_marks(&HEXPICK, hexpick);
+        remove_marks(&HEXWAY, hexway);
+        assert_eq!(phase_of(&HEXPICK, hexpick), OtherPhase::Starting);
     }
 
     #[test]
