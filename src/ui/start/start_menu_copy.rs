@@ -31,7 +31,6 @@ pub(super) const UNGROUP: TextKey = TextKey::new("start.menu.ungroup");
 pub(super) const SET_IN_LAUNCHER: TemplateKey<1> =
     TemplateKey::new("start.menu.set_in_launcher", ["section"]);
 pub(super) const SET_IN_START_SECTION: TextKey = TextKey::new("start.menu.set_in_start_section");
-pub(super) const OPEN_FILE_LOCATION: TextKey = TextKey::new("start.menu.open_file_location");
 pub(super) const RUN_AS_ADMINISTRATOR: TextKey = TextKey::new("start.menu.run_as_administrator");
 pub(super) const ADD_A_PAGE: TextKey = TextKey::new("start.menu.add_a_page");
 pub(super) const DELETE_PAGE: TextKey = TextKey::new("start.menu.delete_page");

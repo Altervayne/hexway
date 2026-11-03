@@ -19,6 +19,7 @@ mod diagnostic;
 mod diagnostic_message;
 mod docking;
 mod environment;
+mod file_location;
 mod handover;
 mod held_images;
 mod hives;
@@ -61,7 +62,7 @@ pub use self::{config_file::ScreenSection, look::LookLayer, resolve::resolve, se
 pub(crate) use decode::split_text_lines;
 pub(crate) use line_kind::{LineKind, classify_line};
 pub use diagnostic::AccentRefusal;
-pub use self::{docking::DockEdge, environment::expand_environment_variables};
+pub use self::{docking::DockEdge, environment::expand_environment_variables, file_location::location_of};
 pub use hives::{
     ArrangementUnreadable, CaptureContext, CapturedPlace, CapturedWindow, HiveMember, HiveMode, HiveRecord, NewHive,
     LONGEST_HIVE_NAME, PixelBox, SeenScreen, add_all_to_hive, capture_rect, choose_arrangement, create_hive, delete_hive,

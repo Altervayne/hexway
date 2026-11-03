@@ -13,7 +13,7 @@ use super::super::catalog::{EntryRun, ResultLine};
 use super::super::commands::{SideSlot, SideTarget};
 use super::super::start_menu_copy::{
     ADD_A_PAGE, ADD_TO_SIDE, DELETE_PAGE, DELETE_PAGE_QUESTION, EDIT_COMMAND, EDIT_ROUTINE, LOCK_LAYOUT,
-    OPEN_FILE_LOCATION, PIN_TO_START, REMOVE_FROM_SIDE, RESET_LAYOUT, RESET_LAYOUT_QUESTION, RUN,
+    PIN_TO_START, REMOVE_FROM_SIDE, RESET_LAYOUT, RESET_LAYOUT_QUESTION, RUN,
     RUN_AS_ADMINISTRATOR, SET_IN_START_SECTION, STOP_ROUTINE, UNPIN_FROM_START, VERB_DELETE, VERB_RESET,
 };
 use super::super::flow::PITCH;
@@ -73,16 +73,7 @@ impl Start {
                 }),
             ),
         }];
-        if let Some(path) = &app.link_target {
-            rows.push(MenuRow::new(
-                self.text(OPEN_FILE_LOCATION),
-                Some(&glyph_edit::FOLDER),
-                MenuAction::Run(StartRun::OpenLocation {
-                    path: path.clone(),
-                    label: app.name.clone(),
-                }),
-            ));
-        }
+        rows.extend(self.location_row(app.link_target.as_deref(), &app.name));
         rows.extend(self.side_row(&target, &app.name));
         // A packaged app (its id names its package: `family!app`) cannot run
         // as administrator.

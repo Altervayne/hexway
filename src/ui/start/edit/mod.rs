@@ -17,6 +17,9 @@ mod edit_keys;
 mod edit_mode;
 mod group_menus;
 mod layout_notice;
+mod location_rows;
+#[cfg(test)]
+mod location_tests;
 mod menu_keys;
 mod menu_row;
 mod menus;

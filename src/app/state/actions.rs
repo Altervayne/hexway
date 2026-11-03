@@ -173,6 +173,7 @@ fn shutdown(arguments: &[&str]) -> LaunchRequest {
             .iter()
             .map(|argument| (*argument).to_owned())
             .collect(),
+        verbatim_arguments: false,
         directory: None,
         window: LaunchWindow::Hidden,
     }

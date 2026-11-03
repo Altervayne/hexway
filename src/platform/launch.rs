@@ -1,6 +1,7 @@
 //! Launching, behind one safe function. A launch arrives as a request whose
 //! arguments stay separate until this boundary: the shell route joins them with
-//! a quoter that follows the Microsoft C runtime rules, and the hidden route
+//! a quoter that follows the Microsoft C runtime rules (a request may carry its
+//! own quotes instead, for a program that parses its own line), and the hidden route
 //! hands them to `std::process::Command`, which quotes them itself. `%VAR%`
 //! references in the target and the folder expand here, at use. Called on the
 //! launcher worker, never on the UI thread: `ShellExecuteExW` can block for as
@@ -27,7 +28,7 @@ use windows::Win32::UI::WindowsAndMessaging::{AllowSetForegroundWindow, SW_SHOWN
 use windows::core::{PCWSTR, w};
 
 // -- Crate Imports --
-use super::argument_quoter::quote_arguments;
+use super::argument_quoter::shell_parameters;
 use super::most_recent_error_code;
 use crate::config::expand_environment_variables;
 
@@ -55,6 +56,10 @@ pub enum LaunchWindow {
 pub struct LaunchRequest {
     pub target: String,
     pub arguments: Vec<String>,
+    /// The shell route joins the arguments with a space as they are, with no
+    /// quoting, for a program that parses its own command line (Explorer's
+    /// `/select,"path"`). Each argument then carries its own quotes.
+    pub verbatim_arguments: bool,
     pub directory: Option<String>,
     pub window: LaunchWindow,
 }
@@ -65,6 +70,7 @@ impl LaunchRequest {
         LaunchRequest {
             target: target.into(),
             arguments: Vec::new(),
+            verbatim_arguments: false,
             directory: None,
             window: LaunchWindow::Normal,
         }
@@ -102,13 +108,13 @@ pub fn launch(request: &LaunchRequest) -> LaunchOutcome {
     match request.window {
         LaunchWindow::Normal => launch_through_shell(
             &target,
-            &request.arguments,
+            &shell_parameters(request),
             directory.as_deref(),
             w!("open"),
         ),
         LaunchWindow::Elevated => launch_through_shell(
             &target,
-            &request.arguments,
+            &shell_parameters(request),
             directory.as_deref(),
             w!("runas"),
         ),
@@ -204,13 +210,12 @@ fn spawn_failure(error: &std::io::Error) -> LaunchOutcome {
 /// own error box is suppressed.
 fn launch_through_shell(
     target: &str,
-    arguments: &[String],
+    parameters: &str,
     directory: Option<&str>,
     verb: PCWSTR,
 ) -> LaunchOutcome {
     let file_wide = wide(target);
-    let parameters = quote_arguments(arguments);
-    let parameters_wide = wide(&parameters);
+    let parameters_wide = wide(parameters);
     let directory_wide = directory.map(wide);
     let mut execute_info = SHELLEXECUTEINFOW {
         cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,

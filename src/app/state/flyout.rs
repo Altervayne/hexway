@@ -17,6 +17,7 @@ mod jump_menu;
 mod jump_submenus;
 mod jump_worker;
 mod leading_place;
+mod menu_choices;
 mod quick_link;
 mod submenu;
 
@@ -36,9 +37,7 @@ use crate::platform::{
     ForeignWindow, Monitor, PhysicalSize, ScreenRectangle, ThumbnailLink, Window, WindowHandle,
     create_flyout_window, return_focus,
 };
-use crate::render::{
-    LogicalRect, MotionScale, Presence, RenderDevice, SurfaceOpacity, WindowSurface,
-};
+use crate::render::{LogicalRect, MotionScale, Presence, RenderDevice, SurfaceOpacity, WindowSurface};
 use crate::ui::motion::MENU;
 use crate::ui::{FlyoutKind, WindowButtonHit, WindowFlyout};
 

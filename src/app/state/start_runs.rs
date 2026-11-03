@@ -57,16 +57,14 @@ impl AppState {
                     self.request_launch(&label, request);
                 }
             }
-            StartRun::OpenLocation { path, label } => {
-                let request = LaunchRequest {
-                    target: super::actions::FILE_EXPLORER.to_owned(),
-                    arguments: vec!["/select,".to_owned(), path],
-                    directory: None,
-                    window: LaunchWindow::Normal,
-                };
-                self.request_launch(&label, request);
-            }
+            StartRun::OpenLocation { path, label } => self.open_program_folder(path, &label),
         }
+    }
+
+    /// Show the program at `path` in its folder with it selected, Explorer
+    /// run through the launcher worker.
+    pub(super) fn open_program_folder(&self, path: String, label: &str) {
+        self.request_launch(label, folder_request(path));
     }
 
     /// The launch a tile's target makes, or `None` for what this build does
@@ -84,6 +82,47 @@ impl AppState {
                     .map(|entry| LaunchRequest::open(entry.target.clone()))
             }
             TileTarget::Builtin(_) | TileTarget::Command(_) | TileTarget::Routine(_) => None,
+        }
+    }
+}
+
+/// The Explorer launch that selects `path` in its folder. Explorer parses its
+/// own command line and splits on commas, so the path is quoted inside the
+/// one `/select,` argument, always; a path holds no quote of its own.
+fn folder_request(path: String) -> LaunchRequest {
+    LaunchRequest {
+        target: super::actions::FILE_EXPLORER.to_owned(),
+        arguments: vec![format!("/select,\"{path}\"")],
+        verbatim_arguments: true,
+        directory: None,
+        window: LaunchWindow::Normal,
+    }
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::folder_request;
+    use crate::platform::LaunchWindow;
+
+    #[test]
+    fn the_folder_launch_selects_the_path_in_explorer() {
+        let request = folder_request(r"C:\Tools\a.exe".to_owned());
+        assert_eq!(request.target, r"%SystemRoot%\explorer.exe");
+        assert_eq!(request.arguments, [r#"/select,"C:\Tools\a.exe""#]);
+        assert!(request.verbatim_arguments);
+        assert_eq!(request.directory, None);
+        assert_eq!(request.window, LaunchWindow::Normal);
+    }
+
+    #[test]
+    fn the_path_stays_whole_with_a_comma_spaces_or_both() {
+        for path in [r"D:\Games,old\x.exe", r"C:\Program Files\a.exe", r"D:\My Games,old\x.exe"] {
+            let request = folder_request(path.to_owned());
+            assert_eq!(request.arguments, [format!("/select,\"{path}\"")], "{path}");
         }
     }
 }

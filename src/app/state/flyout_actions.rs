@@ -3,7 +3,8 @@
 //! window", pinning, and closing (all of an app's windows asking first when
 //! that is two or more, a window run as administrator saying why it cannot);
 //! the overflow list holds the apps that did not fit. "Pin to Start" shows
-//! for an app Start does not hold yet. A menu captures the
+//! for an app Start does not hold yet, "Open file location" for a program
+//! with a place to show. A menu captures the
 //! windows it showed: its close rows act on those alone.
 
 // -- Crate Imports --
@@ -143,6 +144,7 @@ impl AppState {
                 None,
             ));
         }
+        rows.extend(self.location_row(&slot));
         if self.slot_app_icon_target(&slot).is_some() {
             rows.push(action(MenuAction::AppIcon, text(APP_ICON), None, false, None));
         }

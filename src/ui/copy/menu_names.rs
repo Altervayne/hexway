@@ -18,6 +18,9 @@ pub const UNPIN_FROM_BAR: TextKey = TextKey::new("window_menu.unpin_from_bar");
 /// named; the step it makes is named the same.
 pub const UPDATE_PIN: TemplateKey<1> = TemplateKey::new("window_menu.update_pin", ["app"]);
 pub const PIN_TO_START: TextKey = TextKey::new("window_menu.pin_to_start");
+/// The program's folder with it selected: a window button's menu, a Start
+/// tile's, an app's.
+pub const OPEN_FILE_LOCATION: TextKey = TextKey::new("start.menu.open_file_location");
 pub const APP_ICON: TextKey = TextKey::new("window_menu.app_icon");
 pub const CLOSE_ALL: PluralKey<0> = PluralKey::new("window_menu.close_all", []);
 pub const CLOSE_ALL_QUESTION: PluralKey<1> =

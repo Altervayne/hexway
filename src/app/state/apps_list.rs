@@ -9,11 +9,13 @@
 //! app is gone. Pins and tiles whose app left the list show what stands in
 //! for it (`shown_apps`), from each list and the names their programs give
 //! themselves (`program_names`), which a change and each new list read again;
-//! the person may point one at the app now listed (`update_target`).
+//! the person may point one at the app now listed (`update_target`), and open
+//! the folder of the program a button stands for (`slot_location`).
 
 // Submodules.
 pub(super) mod program_names;
 mod shown_apps;
+mod slot_location;
 mod update_target;
 
 // -- Std Imports --

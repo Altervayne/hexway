@@ -79,6 +79,7 @@ pub(in crate::app::state) fn work_of(run: &Runnable) -> StepWork {
                 request: LaunchRequest {
                     target: opened,
                     arguments: arguments.clone(),
+                    verbatim_arguments: false,
                     directory: None,
                     window: LaunchWindow::Normal,
                 },
@@ -112,6 +113,7 @@ pub(in crate::app::state) fn work_of(run: &Runnable) -> StepWork {
                 request: LaunchRequest {
                     target: program.clone(),
                     arguments: arguments.clone(),
+                    verbatim_arguments: false,
                     directory,
                     window,
                 },

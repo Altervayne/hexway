@@ -16,7 +16,7 @@ use crate::render::{RenderDevice, TextStyle};
 use crate::ui::controls::wrap;
 use crate::ui::copy::{
     ADMINISTRATOR_ONLY_WINDOW, ADMINISTRATOR_SOME, CLOSE_ALL, CLOSE_ALL_QUESTION, CLOSE_WINDOW,
-    GO_TO_PLAYER, HEXWAY_SETTINGS, HIDDEN_FULL, HIDE_PLAYER, NEW_WINDOW, PIN_NO_PROGRAM,
+    GO_TO_PLAYER, HEXWAY_SETTINGS, HIDDEN_FULL, HIDE_PLAYER, NEW_WINDOW, OPEN_FILE_LOCATION, PIN_NO_PROGRAM,
     PIN_TO_BAR, PIN_TO_START, PIN_WITH_OPTIONS, Phrase, SOUND_SETTINGS, TASK_MANAGER, UNPIN_FROM_BAR,
     UPDATE_PIN, VOLUME_MIXER,
 };
@@ -62,6 +62,7 @@ fn the_window_menu_fits_in_every_language() {
             PIN_TO_BAR,
             UNPIN_FROM_BAR,
             PIN_TO_START,
+            OPEN_FILE_LOCATION,
             NEW_WINDOW,
             SOUND_SETTINGS,
             VOLUME_MIXER,

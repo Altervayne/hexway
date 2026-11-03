@@ -1,12 +1,12 @@
 //! A tile's menus: on the page or in a tab (a running app's windows and
-//! "New window" first, then open it, add it to the side panel, point it at
-//! the app its program is listed under now, its sizes (a group's freeform),
-//! rename,
+//! "New window" first, then open it, open its file's folder, add it to the
+//! side panel, point it at the app its program is listed under now, its sizes
+//! (a group's freeform), rename,
 //! put the picked tiles in a group, take a group apart, unpin it) and in an
-//! open group (open it, take it out, rename, unpin). Edit mode never
-//! launches, so there a tile's menu offers nothing that opens or runs: no
-//! Open, no window rows or "New window", no Run on a routine's or quick
-//! command's tile; a group keeps "Open group". A `config.ini` launcher's
+//! open group (open it, its file's folder, take it out, rename, unpin). Edit
+//! mode never launches, so there a tile's menu offers nothing that opens or
+//! runs: no Open, no file location, no window rows or "New window", no Run on
+//! a routine's or quick command's tile; a group keeps "Open group". A `config.ini` launcher's
 //! Unpin is a locked row that says where it is set; a group's asks first.
 
 // -- Crate Imports --
@@ -67,6 +67,7 @@ impl Start {
             }
         }
         if let StartItem::Tile(tile @ StartTile { target: Some(target), label, .. }) = item {
+            rows.extend(self.tile_location_row(tile));
             rows.extend(self.side_row(target, label));
             rows.extend(self.update_row(tile));
         }
@@ -154,6 +155,7 @@ impl Start {
             _ if self.arrange.editing => Vec::new(),
             _ => vec![MenuRow::new(self.text(OPEN), Some(&glyph_edit::EXTERNAL), opened)],
         };
+        rows.extend(self.tile_location_row(tile));
         if let Some(target) = &tile.target {
             rows.extend(self.side_row(target, &tile.label));
         }

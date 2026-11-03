@@ -17,6 +17,8 @@ pub enum MenuAction {
     /// under now.
     UpdatePin,
     PinToStart,
+    /// Show the app's program in its folder, selected, in Explorer.
+    OpenFileLocation,
     /// The icon Hexway shows for the app, wherever it shows it.
     AppIcon,
     CloseWindow,

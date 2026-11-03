@@ -121,6 +121,7 @@ fn in_profile(program: &str, arguments: Vec<String>) -> LaunchRequest {
     LaunchRequest {
         target: program.to_owned(),
         arguments,
+        verbatim_arguments: false,
         directory: Some(PROFILE.to_owned()),
         window: LaunchWindow::Normal,
     }

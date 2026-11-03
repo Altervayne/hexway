@@ -24,6 +24,7 @@ pub(super) mod pin_identity;
 pub(super) mod pin_target;
 pub(super) mod preview_rules;
 pub(super) mod program_cache;
+pub(super) mod program_location;
 pub(super) mod request_follow;
 pub(super) mod restore_check;
 pub(super) mod slot_launch;

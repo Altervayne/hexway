@@ -1,9 +1,22 @@
 //! The command-line quoter: arguments joined so the Microsoft C runtime splits
 //! them back into the same arguments.
 
+// -- Crate Imports --
+use super::launch::LaunchRequest;
+
 // ##########
 // # Quoter #
 // ##########
+
+/// The shell route's parameters for `request`: quoted by the C runtime rules,
+/// or joined as written when it carries its own quotes.
+pub(super) fn shell_parameters(request: &LaunchRequest) -> String {
+    if request.verbatim_arguments {
+        request.arguments.join(" ")
+    } else {
+        quote_arguments(&request.arguments)
+    }
+}
 
 /// Join arguments into one command line that the Microsoft C runtime splits
 /// back into the same arguments: an argument is quoted when it is empty or holds

@@ -14,7 +14,7 @@ use super::menu_fit::{LABEL_END, LABEL_INSET, PADDING, WIDEST};
 use crate::locale::{Catalog, PSEUDO_TAG, PluralKey, TextKey, offered_languages};
 use crate::render::{RenderDevice, TextStyle};
 use crate::ui::controls::wrap;
-use crate::ui::copy::{KEY_ENTER, builtin_name, console_upper};
+use crate::ui::copy::{KEY_ENTER, OPEN_FILE_LOCATION, builtin_name, console_upper};
 use crate::ui::start::ask_layout::{DIALOG_PADDING, DIALOG_WIDTH};
 use crate::ui::start::geometry::{COLUMN_WIDTH, SIDE_INSET};
 use crate::ui::start::side_panel::{LABEL_LEFT, LABEL_RIGHT};
@@ -23,7 +23,7 @@ use crate::ui::start::start_copy::{
 };
 use crate::ui::start::start_menu_copy::{
     ADD_A_PAGE, ADD_TO_SIDE, DELETE_PAGE, DONE_EDITING, EDIT_START, ICON_AND_IMAGE, LOCK_LAYOUT, MOVE_LEFT, MOVE_RIGHT,
-    NEW_TAB, NEW_TAB_PANEL, OPEN, OPEN_FILE_LOCATION, OPEN_FOLDER, PICKED_INTO_FOLDER, PIN_TO_START,
+    NEW_TAB, NEW_TAB_PANEL, OPEN, OPEN_FOLDER, PICKED_INTO_FOLDER, PIN_TO_START,
     REMOVE_FROM_FOLDER, REMOVE_FROM_SIDE, REMOVE_TAB, REMOVE_TAB_PANEL, RENAME, RENAME_TAB, RESET_LAYOUT, RUN_AS_ADMINISTRATOR,
     UNPIN_FOLDER, UNPIN_FROM_START, UPDATE_TILE,
 };
