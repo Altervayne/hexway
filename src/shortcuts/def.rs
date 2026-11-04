@@ -1,0 +1,152 @@
+//! What a shortcut is, as the tables write it: who owns it, where it works,
+//! which keys it answers, and whether a setting can change them. A global
+//! shortcut's chord is a setting, read through `HotkeySetting` as every
+//! settings file writes it, so the tables name where that setting lives and
+//! its default rather than a chord of their own.
+
+// -- Crate Imports --
+use crate::config::{HotkeySetting, SettingKey};
+use crate::screen_tools::Mode;
+
+/// One shortcut. `id` is code-only and never stored.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct ShortcutDef {
+    pub(crate) id: &'static str,
+    pub(crate) owner: Owner,
+    pub(crate) scope: Scope,
+    /// The keys a fixed shortcut answers, each one alone; empty for a
+    /// rebindable one, whose chord is its setting.
+    pub(crate) keys: &'static [Combo],
+    pub(crate) binding: Binding,
+    /// Where a tool's hint list shows it; `None` when it is not shown.
+    pub(crate) hint: Option<Hint>,
+}
+
+/// Who a shortcut belongs to. Hexspan and Hexpick are both Hexpick's module.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Owner {
+    Hexway,
+    Hexpick,
+    /// Each hive's own, one per hive.
+    Hives,
+    /// Each routine's own, one per routine.
+    Routines,
+}
+
+/// Where a shortcut works.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Scope {
+    /// Registered with Windows: it works from any app.
+    Global,
+    /// Heard only while a screen tool is open.
+    #[cfg_attr(not(test), expect(dead_code, reason = "nothing lists the tool keys yet"))]
+    Tool(ToolScope),
+}
+
+/// Which screen tool hears a tool key.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(not(test), expect(dead_code, reason = "nothing lists the tool keys yet"))]
+pub(crate) enum ToolScope {
+    Span,
+    Pick,
+    Both,
+}
+
+/// Whether a shortcut's keys can change, and where they are kept.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Binding {
+    /// Written in code; listed, never rebound.
+    #[cfg_attr(not(test), expect(dead_code, reason = "nothing lists the tool keys yet"))]
+    Fixed,
+    Rebindable(Rebindable),
+}
+
+/// A chord kept in a settings file.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Rebindable {
+    pub(crate) file: KeyFile,
+    /// The chord when no file sets one.
+    pub(crate) default: HotkeySetting,
+    /// The key `config.ini` can lock it with; `None` where it cannot.
+    pub(crate) lock: Option<SettingKey>,
+}
+
+/// The settings file a rebindable chord is kept in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum KeyFile {
+    /// Hexway's `settings.ini`.
+    Hexway,
+    /// Hexpick's own `settings.ini`.
+    Hexpick,
+}
+
+/// A key with its modifiers, as a fixed shortcut answers it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Combo {
+    pub(crate) mods: Mods,
+    pub(crate) key: KeyRef,
+    /// The key is found by its place on the keyboard, not by what the
+    /// layout types: the top row's digits on AZERTY are `& e "`.
+    pub(crate) by_place: bool,
+}
+
+#[cfg_attr(not(test), expect(dead_code, reason = "nothing lists the tool keys yet"))]
+impl Combo {
+    /// `key` with no modifier.
+    pub(crate) const fn bare(key: KeyRef) -> Combo {
+        Combo { mods: Mods::NONE, key, by_place: false }
+    }
+
+    /// `key` with `mods` held.
+    pub(crate) const fn with(mods: Mods, key: KeyRef) -> Combo {
+        Combo { mods, key, by_place: false }
+    }
+
+    /// `key` found by its place.
+    pub(crate) const fn by_place(key: KeyRef) -> Combo {
+        Combo { mods: Mods::NONE, key, by_place: true }
+    }
+}
+
+/// The modifiers held with a key.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Mods {
+    pub(crate) control: bool,
+    pub(crate) alt: bool,
+    pub(crate) shift: bool,
+}
+
+#[cfg_attr(not(test), expect(dead_code, reason = "nothing lists the tool keys yet"))]
+impl Mods {
+    pub(crate) const NONE: Mods = Mods { control: false, alt: false, shift: false };
+    pub(crate) const CONTROL: Mods = Mods { control: true, alt: false, shift: false };
+    pub(crate) const SHIFT: Mods = Mods { control: false, alt: false, shift: true };
+}
+
+/// A key a fixed shortcut names.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(not(test), expect(dead_code, reason = "nothing lists the tool keys yet"))]
+pub(crate) enum KeyRef {
+    Escape,
+    Enter,
+    Tab,
+    Space,
+    /// Any of the four arrow keys: they share one meaning in every tool.
+    Arrows,
+    /// `+`, or `=` on the same key.
+    Plus,
+    Minus,
+    /// An ASCII letter, upper case.
+    Letter(u8),
+    Digit(u8),
+}
+
+/// A tool key's place in the hint list.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Hint {
+    /// Lower is kept longer when the list is too wide; 0 is never dropped.
+    pub(crate) priority: u8,
+    /// The Hexspan modes it shows in; empty for every mode. Hexpick has no
+    /// mode and shows it whatever this names.
+    pub(crate) modes: &'static [Mode],
+}

@@ -38,8 +38,6 @@ mod hive_extras;
 mod hive_card;
 mod hive_changes;
 mod hive_hotkeys;
-#[cfg(test)]
-mod hive_hotkeys_tests;
 mod hive_menu;
 mod hive_naming;
 #[cfg(test)]
@@ -109,6 +107,7 @@ mod settings_window;
 mod settings_windows;
 mod setup;
 mod shell_restart;
+mod shortcut_registry;
 mod start_actions;
 #[cfg(test)]
 mod start_actions_tests;

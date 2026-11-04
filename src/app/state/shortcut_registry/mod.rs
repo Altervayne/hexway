@@ -1,0 +1,53 @@
+//! The shortcut registry's live side: the global table resolved against the
+//! settings, the screen tools and the store into one entry per shortcut, in
+//! the order that settles a clash (`entries`); who holds a chord, for
+//! registration or for a chord being recorded (`holder`); where each stands,
+//! refusals included (`status`); and the hotkeys' sync over a host the state
+//! lends it (`sync`). Registration numbers and dispatch stay with the
+//! hotkeys' own files.
+
+// Submodules.
+mod entries;
+#[cfg(test)]
+mod equivalence_tests;
+#[cfg(test)]
+mod hive_hotkeys_tests;
+mod holder;
+#[cfg(test)]
+mod oracle;
+#[cfg(test)]
+mod sources_tests;
+mod status;
+mod sync;
+#[cfg(test)]
+mod sync_tests;
+
+// -- Crate Imports --
+use super::AppState;
+
+// Re-exported for the hotkeys' sync, dispatch and clash checks.
+pub(super) use entries::{LiveFacts, ShortcutSources, target_of};
+pub(super) use holder::{Gate, holder_of, registrable};
+pub(super) use status::RefusalBook;
+pub(super) use sync::{HeldHotkey, NumberedHost, RefusalHost, StartHost, sync_numbered, sync_start};
+
+/// The state lent to the hotkeys' sync as its host.
+pub(super) struct LiveHotkeys<'state>(pub(super) &'state mut AppState);
+
+impl AppState {
+    /// What the registry reads, as the state holds it now.
+    pub(super) fn shortcut_sources(&self) -> ShortcutSources<'_> {
+        let live = LiveFacts {
+            tray_held: self.tray.role.holds(),
+            measure: self.screen_tool.hotkey(),
+            pick: self.screen_tool.pick_hotkey(),
+        };
+        ShortcutSources::gather(&self.settings.effective, self.settings.session.store(), live, &self.hexpick_settings())
+    }
+}
+
+impl RefusalHost for LiveHotkeys<'_> {
+    fn refusals(&mut self) -> &mut RefusalBook {
+        &mut self.0.hives.refusals
+    }
+}

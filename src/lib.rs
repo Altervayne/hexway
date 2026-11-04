@@ -25,6 +25,7 @@ mod locale;
 mod platform;
 mod render;
 mod screen_tools;
+mod shortcuts;
 mod tray;
 mod ui;
 

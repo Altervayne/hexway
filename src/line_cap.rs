@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 const TEST_ATTRIBUTE: &str = "#[cfg(test)]";
 
 /// The lines above a file's test module, or every line when it has none.
-fn code_line_count(contents: &str) -> usize {
+pub(crate) fn code_line_count(contents: &str) -> usize {
     let lines: Vec<&str> = contents.lines().collect();
     (0..lines.len())
         .find(|&index| starts_test_module(&lines[index..]))

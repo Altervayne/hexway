@@ -6,9 +6,10 @@
 
 // -- Crate Imports --
 use super::AppState;
+use super::shortcut_registry::{LiveHotkeys, StartHost, sync_start};
 use super::start_close::StartClose;
 use super::start_lifecycle::StartSource;
-use crate::config::{HotkeyChord, HotkeyScreen, HotkeySetting};
+use crate::config::{HotkeyChord, HotkeyScreen};
 use crate::platform::{HotkeyError, HotkeyRegistration, Monitor, active_monitor, cursor_position};
 use crate::ui::HotkeyTarget;
 
@@ -17,45 +18,8 @@ impl AppState {
     /// When it cannot be registered, the chord held before stays: the one
     /// still held, else `released`, let go just before.
     pub(super) fn sync_start_hotkey(&mut self, released: Option<HotkeyChord>) {
-        let wanted = match self.settings.effective.start_hotkey {
-            HotkeySetting::Off => {
-                self.hotkey = None;
-                return;
-            }
-            HotkeySetting::Chord(chord) => chord,
-        };
-        if self.hotkey.as_ref().map(HotkeyRegistration::chord) == Some(wanted) {
-            return;
-        }
-        let previous = kept_on_failure(
-            self.hotkey.as_ref().map(HotkeyRegistration::chord),
-            released,
-        );
-        // A process holds one registration per id: the old one goes first.
-        self.hotkey = None;
-        match HotkeyRegistration::register(self.host.handle(), wanted) {
-            Ok(registration) => {
-                self.hotkey = Some(registration);
-                self.hotkey_retry.said = None;
-            }
-            Err(error) => {
-                let reason = match error {
-                    HotkeyError::TakenByAnotherApp => "another app already uses it".to_owned(),
-                    other => other.to_string(),
-                };
-                let line = format!(
-                    "hexway: the Start hotkey {wanted} could not be registered ({reason}); Start \
-                     still opens from the bar"
-                );
-                if !self.hotkey_failures_quiet() && self.hotkey_retry.said.as_ref() != Some(&line) {
-                    eprintln!("{line}");
-                    self.hotkey_retry.said = Some(line);
-                }
-                if let Some(chord) = previous {
-                    self.hotkey = HotkeyRegistration::register(self.host.handle(), chord).ok();
-                }
-            }
-        }
+        let setting = self.settings.effective.start_hotkey;
+        sync_start(&mut LiveHotkeys(self), setting, released);
     }
 
     /// The hotkey was pressed: close Start when it is open and focused, open
@@ -118,9 +82,43 @@ impl AppState {
     }
 }
 
+impl StartHost for LiveHotkeys<'_> {
+    fn start_chord(&self) -> Option<HotkeyChord> {
+        self.0.hotkey.as_ref().map(HotkeyRegistration::chord)
+    }
+
+    fn release_start(&mut self) {
+        self.0.hotkey = None;
+    }
+
+    fn register_start(&mut self, chord: HotkeyChord) -> Result<(), HotkeyError> {
+        self.0.hotkey = Some(HotkeyRegistration::register(self.0.host.handle(), chord)?);
+        Ok(())
+    }
+
+    fn start_registered(&mut self) {
+        self.0.hotkey_retry.said = None;
+    }
+
+    fn say_start_refused(&mut self, chord: HotkeyChord, error: &HotkeyError) {
+        let reason = match error {
+            HotkeyError::TakenByAnotherApp => "another app already uses it".to_owned(),
+            other => other.to_string(),
+        };
+        let line = format!(
+            "hexway: the Start hotkey {chord} could not be registered ({reason}); Start \
+             still opens from the bar"
+        );
+        if !self.0.hotkey_failures_quiet() && self.0.hotkey_retry.said.as_ref() != Some(&line) {
+            eprintln!("{line}");
+            self.0.hotkey_retry.said = Some(line);
+        }
+    }
+}
+
 /// The chord Start keeps when a new one cannot be registered: the one it
 /// still holds, else the one let go just before.
-fn kept_on_failure(
+pub(super) fn kept_on_failure(
     held: Option<HotkeyChord>,
     released: Option<HotkeyChord>,
 ) -> Option<HotkeyChord> {

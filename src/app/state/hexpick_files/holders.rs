@@ -9,6 +9,7 @@
 use super::SettingsFile;
 use crate::app::state::AppState;
 use crate::app::state::hive_words::SUGGESTED_NAME;
+use crate::app::state::shortcut_registry::{Gate, holder_of};
 use crate::config::{HotkeyChord, HotkeySetting, SettingKey, StoreOperation};
 use crate::ui::HotkeyTarget;
 use crate::ui::copy::Phrase;
@@ -47,28 +48,10 @@ impl AppState {
         }
     }
 
-    /// Which of Hexway's hotkeys holds `chord`, if one does.
+    /// Which of Hexway's hotkeys holds `chord`, if one does: registered or
+    /// held back by its gate, a bound chord counts.
     pub(in crate::app::state) fn owner_of(&self, chord: HotkeyChord) -> Option<HotkeyTarget> {
-        let held = HotkeySetting::Chord(chord);
-        let fixed = [HotkeyTarget::Start, HotkeyTarget::PutBack, HotkeyTarget::Quiet, HotkeyTarget::Tray];
-        let tools = [HotkeyTarget::Measure, HotkeyTarget::Pick];
-        if let Some(owner) = fixed.into_iter().chain(tools).find(|owner| self.hotkey_of(owner) == held) {
-            return Some(owner);
-        }
-        let store = self.settings.session.store();
-        let hive = store
-            .hives()
-            .iter()
-            .find(|hive| hive.hotkey == held)
-            .map(|hive| HotkeyTarget::Hive(hive.id.clone()));
-        hive.or_else(|| {
-            store
-                .start()
-                .routines()
-                .iter()
-                .find(|routine| routine.hotkey == held)
-                .map(|routine| HotkeyTarget::Routine(routine.id.clone()))
-        })
+        holder_of(&self.shortcut_sources(), chord, Gate::Bound)
     }
 
     /// Whether `config.ini` sets `target`'s hotkey.

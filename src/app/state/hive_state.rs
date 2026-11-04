@@ -101,6 +101,9 @@ pub(super) struct HiveState {
     pub(super) hotkeys: Vec<NumberedHotkey>,
     /// Hotkey failures already said, so each is said once.
     pub(super) hotkey_failures: Vec<String>,
+    /// Why each hotkey refused at its last try could not register, Start's
+    /// included.
+    pub(super) refusals: super::shortcut_registry::RefusalBook,
     pub(super) line_undo: Option<LineUndo>,
     /// Windows put back maximized while not in front, with their own
     /// records: each maximizes when it next comes forward.

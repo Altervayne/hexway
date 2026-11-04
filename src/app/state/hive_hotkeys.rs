@@ -10,89 +10,26 @@
 use super::AppState;
 use super::hive_state::{HotkeyUse, NumberedHotkey};
 use super::hive_words::SUGGESTED_NAME;
+use super::shortcut_registry::{HeldHotkey, LiveHotkeys, NumberedHost, registrable, sync_numbered, target_of};
 use crate::config::{HotkeyChord, HotkeySetting};
 use crate::platform::{HotkeyError, HotkeyRegistration, take_pressed_hotkeys};
-use crate::ui::HotkeyTarget;
 use crate::ui::copy::builtin_name;
 use crate::ui::settings_copy as copy;
 
 impl AppState {
-    /// The put-back and hive hotkeys the settings ask for.
+    /// The numbered hotkeys the settings ask for, in registration order.
     pub(super) fn wanted_hive_hotkeys(&self) -> Vec<(HotkeyUse, HotkeyChord)> {
-        let mut wanted: Vec<(HotkeyUse, HotkeyChord)> = Vec::new();
-        if let HotkeySetting::Chord(chord) = self.settings.effective.hives.put_back_hotkey {
-            wanted.push((HotkeyUse::PutBack, chord));
-        }
-        if let HotkeySetting::Chord(chord) = self.settings.effective.quiet.hotkey {
-            wanted.push((HotkeyUse::Quiet, chord));
-        }
-        if let Some(chord) = tray_chord(self.settings.effective.tray.hotkey, self.tray.role.holds()) {
-            wanted.push((HotkeyUse::Tray, chord));
-        }
-        if let Some(chord) = self.screen_tool.hotkey() {
-            wanted.push((HotkeyUse::Measure, chord));
-        }
-        if let Some(chord) = self.screen_tool.pick_hotkey() {
-            wanted.push((HotkeyUse::Pick, chord));
-        }
-        for hive in self.settings.session.store().hives() {
-            if let HotkeySetting::Chord(chord) = hive.hotkey {
-                wanted.push((HotkeyUse::Hive(hive.id.clone()), chord));
-            }
-        }
-        for routine in self.settings.session.store().start().routines() {
-            if let (HotkeySetting::Chord(chord), true) = (routine.hotkey, routine.usable) {
-                wanted.push((HotkeyUse::Routine(routine.id.clone()), chord));
-            }
-        }
-        wanted
+        registrable(&self.shortcut_sources())
     }
 
     /// Register the hotkeys the settings ask for; one held already stays.
     pub(super) fn sync_hive_hotkeys(&mut self) {
         let wanted = self.wanted_hive_hotkeys();
-        self.hives.hotkeys.retain(|held| {
-            wanted
-                .iter()
-                .any(|(usage, chord)| *usage == held.usage && *chord == held.chord)
-        });
         let start = match self.settings.effective.start_hotkey {
             HotkeySetting::Chord(chord) => Some(chord),
             HotkeySetting::Off => None,
         };
-        let mut taken: Vec<(String, HotkeyChord)> = self
-            .hives
-            .hotkeys
-            .iter()
-            .map(|hotkey| (self.hotkey_owner(&hotkey.usage), hotkey.chord))
-            .collect();
-        for (usage, chord) in wanted {
-            let held = self
-                .hives
-                .hotkeys
-                .iter()
-                .any(|hotkey| hotkey.usage == usage && hotkey.chord == chord);
-            if held {
-                continue;
-            }
-            if let Some(reason) = clash_of(chord, start, &taken) {
-                self.say_hotkey_refused(&usage, chord, &reason);
-                continue;
-            }
-            let number = free_number(self.hives.hotkeys.iter().map(|hotkey| hotkey.number));
-            match HotkeyRegistration::register_numbered(self.host.handle(), number, chord) {
-                Ok(registration) => {
-                    taken.push((self.hotkey_owner(&usage), chord));
-                    self.hives.hotkeys.push(NumberedHotkey {
-                        number,
-                        usage,
-                        chord,
-                        _registration: registration,
-                    });
-                }
-                Err(error) => self.say_hotkey_refused(&usage, chord, &reason_of(&error)),
-            }
-        }
+        sync_numbered(&mut LiveHotkeys(self), wanted, start);
     }
 
     /// What a hotkey is for, as its refusal names it.
@@ -128,17 +65,6 @@ impl AppState {
         }
     }
 
-    /// Say once that `chord` could not be registered for `usage`, and why.
-    fn say_hotkey_refused(&mut self, usage: &HotkeyUse, chord: HotkeyChord, reason: &str) {
-        let what = self.hotkey_owner(usage);
-        let line =
-            format!("hexway: the hotkey {chord} for {what} could not be registered ({reason})");
-        if !self.hotkey_failures_quiet() && !self.hives.hotkey_failures.contains(&line) {
-            eprintln!("{line}");
-            self.hives.hotkey_failures.push(line);
-        }
-    }
-
     /// Numbered hotkeys were pressed: do what each is for, in order.
     pub(super) fn on_numbered_hotkeys(&mut self) {
         for number in take_pressed_hotkeys() {
@@ -149,21 +75,8 @@ impl AppState {
                 .find(|hotkey| hotkey.number == number)
                 .map(|hotkey| hotkey.usage.clone());
             if self.recording_shortcut() {
-                match usage {
-                    Some(HotkeyUse::PutBack) => {
-                        self.hotkey_heard_while_recording(HotkeyTarget::PutBack)
-                    }
-                    Some(HotkeyUse::Quiet) => self.hotkey_heard_while_recording(HotkeyTarget::Quiet),
-                    Some(HotkeyUse::Tray) => self.hotkey_heard_while_recording(HotkeyTarget::Tray),
-                    Some(HotkeyUse::Hive(id)) => {
-                        self.hotkey_heard_while_recording(HotkeyTarget::Hive(id))
-                    }
-                    Some(HotkeyUse::Routine(id)) => {
-                        self.hotkey_heard_while_recording(HotkeyTarget::Routine(id))
-                    }
-                    Some(HotkeyUse::Measure) => self.hotkey_heard_while_recording(HotkeyTarget::Measure),
-                    Some(HotkeyUse::Pick) => self.hotkey_heard_while_recording(HotkeyTarget::Pick),
-                    None => {}
+                if let Some(usage) = &usage {
+                    self.hotkey_heard_while_recording(target_of(usage));
                 }
                 continue;
             }
@@ -184,6 +97,52 @@ impl AppState {
                 Some(HotkeyUse::Pick) => self.toggle_pick(),
                 None => {}
             }
+        }
+    }
+}
+
+impl HeldHotkey for NumberedHotkey {
+    fn usage(&self) -> &HotkeyUse {
+        &self.usage
+    }
+
+    fn chord(&self) -> HotkeyChord {
+        self.chord
+    }
+
+    fn number(&self) -> u16 {
+        self.number
+    }
+}
+
+impl NumberedHost for LiveHotkeys<'_> {
+    type Held = NumberedHotkey;
+
+    fn held(&self) -> &[NumberedHotkey] {
+        &self.0.hives.hotkeys
+    }
+
+    fn held_mut(&mut self) -> &mut Vec<NumberedHotkey> {
+        &mut self.0.hives.hotkeys
+    }
+
+    fn owner(&self, usage: &HotkeyUse) -> String {
+        self.0.hotkey_owner(usage)
+    }
+
+    fn register(&mut self, number: u16, usage: HotkeyUse, chord: HotkeyChord) -> Result<(), HotkeyError> {
+        let registration = HotkeyRegistration::register_numbered(self.0.host.handle(), number, chord)?;
+        self.0.hives.hotkeys.push(NumberedHotkey { number, usage, chord, _registration: registration });
+        Ok(())
+    }
+
+    fn say_refused(&mut self, usage: &HotkeyUse, chord: HotkeyChord, reason: &str) {
+        let what = self.0.hotkey_owner(usage);
+        let line =
+            format!("hexway: the hotkey {chord} for {what} could not be registered ({reason})");
+        if !self.0.hotkey_failures_quiet() && !self.0.hives.hotkey_failures.contains(&line) {
+            eprintln!("{line}");
+            self.0.hives.hotkey_failures.push(line);
         }
     }
 }
@@ -216,13 +175,5 @@ pub(super) fn tray_chord(setting: HotkeySetting, tray_held: bool) -> Option<Hotk
     match setting {
         HotkeySetting::Chord(chord) if tray_held => Some(chord),
         _ => None,
-    }
-}
-
-/// Why Windows refused a chord.
-fn reason_of(error: &HotkeyError) -> String {
-    match error {
-        HotkeyError::TakenByAnotherApp => "another app already uses it".to_owned(),
-        other => other.to_string(),
     }
 }
