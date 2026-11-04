@@ -1,6 +1,7 @@
 //! Hexsnap's own files, apart from Hexway's and Hexpick's: its `settings.ini`
 //! (the capture shortcut, what Snip opens, whether captures are saved, and
-//! where) and its `state.ini` (the mode and loupe used last). The same
+//! where, and the recording options) and its `state.ini` (the kind, mode and
+//! loupe used last). The same
 //! reader, store operations and save sequence as Hexway's files, under
 //! Hexsnap's header, in Hexsnap's folders, with a writer lock across
 //! processes. Hexway's own key table never writes this file, and this one
@@ -15,7 +16,7 @@ mod store;
 mod tokens;
 
 // -- Crate Imports --
-use save_folder::configured_folder;
+use save_folder::{configured_folder, configured_record_folder};
 use store::HexsnapStore;
 use super::diagnostic::{FilePolicy, report_lines};
 use super::settings::{SettingsPaths, StoreSource, read_settings_bytes};
@@ -27,7 +28,8 @@ const REPORTED_FILE_NAME: &str = r"Hexsnap\settings.ini";
 /// baseline of its first save. Nothing is written: a missing file stays
 /// missing until the first change, and a file that could not be read is
 /// never saved over. A save folder that is refused is said once, and
-/// captures go to the Screenshots folder until it is changed.
+/// captures go to the Screenshots folder until it is changed; a recordings
+/// folder that is refused likewise, and recordings go to Videos.
 #[cfg_attr(not(test), expect(dead_code, reason = "nothing in the app reads Hexsnap's file yet"))]
 pub fn load_hexsnap_settings(paths: Option<&SettingsPaths>) -> (HexsnapStore, Option<Vec<u8>>) {
     let Some(paths) = paths else {
@@ -50,6 +52,9 @@ pub fn load_hexsnap_settings(paths: Option<&SettingsPaths>) -> (HexsnapStore, Op
             }
             if let Err(refusal) = configured_folder(store.settings()) {
                 eprintln!("hexway: the folder in {REPORTED_FILE_NAME} is not used: {refusal}");
+            }
+            if let Err(refusal) = configured_record_folder(store.settings()) {
+                eprintln!("hexway: the recordings folder in {REPORTED_FILE_NAME} is not used: {refusal}");
             }
             (store, bytes)
         }

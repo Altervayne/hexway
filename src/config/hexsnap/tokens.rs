@@ -1,5 +1,5 @@
 //! The words Hexsnap's keys take, each a closed set written as an English
-//! token in every language: what the Snip entry opens and the capture mode.
+//! token in every language: what the Snip entry opens, the capture kind and the capture mode.
 //! A token reads ignoring ASCII case and is written in lower case.
 
 /// What the Snip entry opens.
@@ -7,6 +7,13 @@
 pub enum SnipOpens {
     Hexsnap,
     Windows,
+}
+
+/// Whether a capture is a still or a recording.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CaptureKind {
+    Photo,
+    Video,
 }
 
 /// What a capture takes: a region, one window, one screen, every screen
@@ -21,6 +28,7 @@ pub enum CaptureMode {
 }
 
 pub(super) const SNIP_OPENS: [(SnipOpens, &str); 2] = [(SnipOpens::Hexsnap, "hexsnap"), (SnipOpens::Windows, "windows")];
+pub(super) const CAPTURE_KINDS: [(CaptureKind, &str); 2] = [(CaptureKind::Photo, "photo"), (CaptureKind::Video, "video")];
 pub(super) const CAPTURE_MODES: [(CaptureMode, &str); 5] = [
     (CaptureMode::Region, "region"),
     (CaptureMode::Window, "window"),
@@ -58,6 +66,13 @@ impl SnipOpens {
     }
 }
 
+impl CaptureKind {
+    #[cfg_attr(not(test), expect(dead_code, reason = "nothing saves the last kind from the app yet"))]
+    pub fn token(self) -> &'static str {
+        token_of(&CAPTURE_KINDS, &self)
+    }
+}
+
 impl CaptureMode {
     #[cfg_attr(not(test), expect(dead_code, reason = "nothing saves the last mode from the app yet"))]
     pub fn token(self) -> &'static str {
@@ -71,7 +86,7 @@ impl CaptureMode {
 
 #[cfg(test)]
 mod tests {
-    use super::{CAPTURE_MODES, CaptureMode, SNIP_OPENS, SnipOpens, parse_token};
+    use super::{CAPTURE_KINDS, CAPTURE_MODES, CaptureKind, CaptureMode, SNIP_OPENS, SnipOpens, parse_token};
 
     #[test]
     fn every_token_reads_back_as_its_value_in_any_case() {
@@ -82,6 +97,10 @@ mod tests {
         for (mode, token) in CAPTURE_MODES {
             assert_eq!((mode.token(), parse_token(&CAPTURE_MODES, "")(token)), (token, Ok(mode)));
         }
+        for (kind, token) in CAPTURE_KINDS {
+            assert_eq!((kind.token(), parse_token(&CAPTURE_KINDS, "")(&token.to_ascii_uppercase())), (token, Ok(kind)));
+        }
+        assert_eq!([CaptureKind::Photo.token(), CaptureKind::Video.token()], ["photo", "video"]);
         assert_eq!(parse_token(&SNIP_OPENS, "hexsnap or windows")("snipping"), Err("hexsnap or windows"));
         assert_eq!([SnipOpens::Windows.token(), CaptureMode::AllScreens.token()], ["windows", "all_screens"]);
     }

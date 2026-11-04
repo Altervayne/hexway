@@ -1,7 +1,8 @@
-//! Hexsnap's closed key table: every key of `[capture]` and `[save]` in its
-//! `settings.ini`, with its default. A key absent or blank reads as its
-//! default and is never written back; a value that does not read falls back
-//! to the default, reported. No key here is a number, so none is clamped.
+//! Hexsnap's closed key table: every key of `[capture]`, `[save]` and
+//! `[record]` in its `settings.ini`, with its default. A key absent or blank
+//! reads as its default and is never written back; a value that does not read
+//! falls back to the default, reported. The one number, the countdown, is
+//! clamped into its range and reported.
 //! Values are the file's English tokens in every language.
 
 // -- Crate Imports --
@@ -10,12 +11,17 @@ use crate::config::diagnostic::{Diagnostic, DiagnosticKind};
 use crate::config::ini::{IniDocument, IniSection};
 use crate::config::settings::StoreOperation;
 use crate::config::start::HotkeySetting;
-use crate::config::values::{parse_bool, read_value, report_unknown_keys};
+use crate::config::values::{clamp_reported, parse_bool, read_value, report_unknown_keys};
 
 pub(super) const SECTION_HEXSNAP: &str = "hexsnap";
 pub(super) const KEY_SCHEMA: &str = "schema";
 const SECTION_CAPTURE: &str = "capture";
 const SECTION_SAVE: &str = "save";
+const SECTION_RECORD: &str = "record";
+
+/// The countdown's range in whole seconds; 0 is none.
+const COUNTDOWN_RANGE: (i64, i64) = (0, 30);
+const EXPECTED_COUNTDOWN: &str = "a whole number of seconds, 0 to 30";
 
 // #################
 // # The key table #
@@ -27,16 +33,30 @@ pub enum HexsnapKey {
     Hotkey,
     SnipOpens,
     Save,
+    PrintScreen,
+    FindControls,
     SaveFolder,
+    Countdown,
+    Microphone,
+    SystemSound,
+    Pointer,
+    RecordFolder,
 }
 
 /// One row: the key, its section, its name, and its default as written. The
-/// folder's default is no text at all: the Screenshots folder.
-const KEYS: [(HexsnapKey, &str, &str, &str); 4] = [
+/// folders' default is no text at all: the Screenshots and Videos folders.
+const KEYS: [(HexsnapKey, &str, &str, &str); 11] = [
     (HexsnapKey::Hotkey, SECTION_CAPTURE, "hotkey", "none"),
     (HexsnapKey::SnipOpens, SECTION_CAPTURE, "snip_opens", "hexsnap"),
     (HexsnapKey::Save, SECTION_CAPTURE, "save", "true"),
+    (HexsnapKey::PrintScreen, SECTION_CAPTURE, "print_screen", "false"),
+    (HexsnapKey::FindControls, SECTION_CAPTURE, "find_controls", "false"),
     (HexsnapKey::SaveFolder, SECTION_SAVE, "folder", ""),
+    (HexsnapKey::Countdown, SECTION_RECORD, "countdown", "3"),
+    (HexsnapKey::Microphone, SECTION_RECORD, "microphone", "false"),
+    (HexsnapKey::SystemSound, SECTION_RECORD, "system_sound", "false"),
+    (HexsnapKey::Pointer, SECTION_RECORD, "pointer", "true"),
+    (HexsnapKey::RecordFolder, SECTION_RECORD, "folder", ""),
 ];
 
 #[cfg_attr(not(test), expect(dead_code, reason = "nothing in the app writes Hexsnap's keys yet"))]
@@ -58,8 +78,10 @@ impl HexsnapKey {
         self.row().3
     }
 
-    /// The operation that writes `value` for this key. The folder is written
-    /// only through `folder_operation`, which can also take it away.
+    /// The operation that writes `value` for this key. The folders are written
+    /// only through `folder_operation` and `record_folder_operation`, which
+    /// can also take them away. The countdown is written through
+    /// `countdown_operation`, so a stored value is always in range.
     pub fn operation(self, value: &str) -> StoreOperation {
         StoreOperation::SetKey {
             section: self.section().to_owned(),
@@ -82,6 +104,28 @@ pub fn folder_operation(folder: Option<&str>) -> StoreOperation {
     }
 }
 
+/// The operation that makes `folder` the recordings folder, or, for `None`,
+/// takes the key away so recordings go to Videos\Screen Recordings again.
+#[cfg_attr(not(test), expect(dead_code, reason = "nothing in the app writes Hexsnap's keys yet"))]
+pub fn record_folder_operation(folder: Option<&str>) -> StoreOperation {
+    match folder {
+        Some(text) => HexsnapKey::RecordFolder.operation(text),
+        None => StoreOperation::RemoveKey {
+            section: SECTION_RECORD.to_owned(),
+            key: HexsnapKey::RecordFolder.name().to_owned(),
+        },
+    }
+}
+
+/// The operation that stores a countdown of `seconds`, clamped into range. A
+/// change on the pre-record bar is written through this and becomes the
+/// stored value.
+#[cfg_attr(not(test), expect(dead_code, reason = "nothing in the app writes Hexsnap's keys yet"))]
+pub fn countdown_operation(seconds: u32) -> StoreOperation {
+    let seconds = i64::from(seconds).clamp(COUNTDOWN_RANGE.0, COUNTDOWN_RANGE.1);
+    HexsnapKey::Countdown.operation(&seconds.to_string())
+}
+
 /// The names of every key of `section`.
 fn names_in(section: &str) -> Vec<&'static str> {
     KEYS.iter().filter(|row| row.1 == section).map(|row| row.2).collect()
@@ -98,6 +142,29 @@ pub struct CaptureSettings {
     pub snip_opens: SnipOpens,
     /// Whether a capture is also saved as a file; it is always copied.
     pub save: bool,
+    /// Whether the Print Screen key opens Hexsnap.
+    pub print_screen: bool,
+    /// Whether smart selection also asks UI Automation for controls.
+    pub find_controls: bool,
+}
+
+/// What a recording does.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RecordSettings {
+    /// Whole seconds before recording starts, 0 to 30; 0 is none.
+    pub countdown: u32,
+    pub microphone: bool,
+    pub system_sound: bool,
+    /// Whether the pointer is in the recording.
+    pub pointer: bool,
+    /// The folder as written, `%VAR%` kept; `None` is Videos\Screen Recordings.
+    pub folder: Option<String>,
+}
+
+impl Default for RecordSettings {
+    fn default() -> RecordSettings {
+        RecordSettings { countdown: 3, microphone: false, system_sound: false, pointer: true, folder: None }
+    }
 }
 
 /// Every setting of Hexsnap's file, defaults filled in.
@@ -106,13 +173,21 @@ pub struct HexsnapSettings {
     pub capture: CaptureSettings,
     /// The folder as written, `%VAR%` kept; `None` is the Screenshots folder.
     pub save_folder: Option<String>,
+    pub record: RecordSettings,
 }
 
 impl Default for HexsnapSettings {
     fn default() -> HexsnapSettings {
         HexsnapSettings {
-            capture: CaptureSettings { hotkey: HotkeySetting::Off, snip_opens: SnipOpens::Hexsnap, save: true },
+            capture: CaptureSettings {
+                hotkey: HotkeySetting::Off,
+                snip_opens: SnipOpens::Hexsnap,
+                save: true,
+                print_screen: false,
+                find_controls: false,
+            },
             save_folder: None,
+            record: RecordSettings::default(),
         }
     }
 }
@@ -131,6 +206,8 @@ pub(super) fn read_settings(document: &IniDocument, diagnostics: &mut Vec<Diagno
             report_unknown_keys(section, &names_in(SECTION_SAVE), diagnostics);
             let folder = read_value(section, "folder", |text| Ok(text.to_owned()), "", diagnostics);
             settings.save_folder = folder.map(|(text, _)| text);
+        } else if name.eq_ignore_ascii_case(SECTION_RECORD) {
+            read_record(section, &mut settings.record, diagnostics);
         } else {
             let kind = DiagnosticKind::UnknownSection { name: name.to_owned() };
             diagnostics.push(Diagnostic::new(section.line_number, kind));
@@ -151,6 +228,33 @@ fn read_capture(section: &IniSection, capture: &mut CaptureSettings, diagnostics
     if let Some((save, _)) = read_value(section, "save", parse_bool, true, diagnostics) {
         capture.save = save;
     }
+    if let Some((print_screen, _)) = read_value(section, "print_screen", parse_bool, false, diagnostics) {
+        capture.print_screen = print_screen;
+    }
+    if let Some((find_controls, _)) = read_value(section, "find_controls", parse_bool, false, diagnostics) {
+        capture.find_controls = find_controls;
+    }
+}
+
+fn read_record(section: &IniSection, record: &mut RecordSettings, diagnostics: &mut Vec<Diagnostic>) {
+    report_unknown_keys(section, &names_in(SECTION_RECORD), diagnostics);
+    let whole = |text: &str| text.parse::<i64>().map_err(|_| EXPECTED_COUNTDOWN);
+    if let Some((seconds, entry)) = read_value(section, "countdown", whole, 3, diagnostics) {
+        let (minimum, maximum) = COUNTDOWN_RANGE;
+        let clamped = clamp_reported(section, entry, seconds, minimum, maximum, diagnostics);
+        record.countdown = u32::try_from(clamped).unwrap_or_default();
+    }
+    if let Some((microphone, _)) = read_value(section, "microphone", parse_bool, false, diagnostics) {
+        record.microphone = microphone;
+    }
+    if let Some((system_sound, _)) = read_value(section, "system_sound", parse_bool, false, diagnostics) {
+        record.system_sound = system_sound;
+    }
+    if let Some((pointer, _)) = read_value(section, "pointer", parse_bool, true, diagnostics) {
+        record.pointer = pointer;
+    }
+    let folder = read_value(section, "folder", |text| Ok(text.to_owned()), "", diagnostics);
+    record.folder = folder.map(|(text, _)| text);
 }
 
 // #########
@@ -159,7 +263,9 @@ fn read_capture(section: &IniSection, capture: &mut CaptureSettings, diagnostics
 
 #[cfg(test)]
 mod tests {
-    use super::{HexsnapKey, HexsnapSettings, KEYS, folder_operation, read_settings};
+    use super::{
+        HexsnapKey, HexsnapSettings, KEYS, countdown_operation, folder_operation, read_settings, record_folder_operation,
+    };
     use crate::config::decode::decode;
     use crate::config::diagnostic::{Diagnostic, DiagnosticKind};
     use crate::config::hexsnap::tokens::SnipOpens;
@@ -178,13 +284,61 @@ mod tests {
     fn every_key_absent_or_blank_reads_its_default_unreported() {
         let defaults = HexsnapSettings::default();
         assert_eq!(read(""), (defaults.clone(), Vec::new()));
-        let blank = "[capture]\nhotkey =\nsnip_opens =\nsave =\n[save]\nfolder =\n";
+        let blank = "[capture]\nhotkey =\nsnip_opens =\nsave =\nprint_screen =\nfind_controls =\n[save]\nfolder =\n\
+                     [record]\ncountdown =\nmicrophone =\nsystem_sound =\npointer =\nfolder =\n";
         assert_eq!(read(blank), (defaults.clone(), Vec::new()));
         assert_eq!(defaults.capture.hotkey.canonical_text(), HexsnapKey::Hotkey.default_text());
         assert_eq!(defaults.capture.snip_opens.token(), HexsnapKey::SnipOpens.default_text());
         assert_eq!(defaults.capture.save.to_string(), HexsnapKey::Save.default_text());
         assert_eq!(defaults.save_folder, None);
         assert_eq!(HexsnapKey::SaveFolder.default_text(), "");
+        let record = &defaults.record;
+        assert_eq!(defaults.capture.print_screen.to_string(), HexsnapKey::PrintScreen.default_text());
+        assert_eq!(defaults.capture.find_controls.to_string(), HexsnapKey::FindControls.default_text());
+        assert_eq!(record.countdown.to_string(), HexsnapKey::Countdown.default_text());
+        assert_eq!(record.microphone.to_string(), HexsnapKey::Microphone.default_text());
+        assert_eq!(record.system_sound.to_string(), HexsnapKey::SystemSound.default_text());
+        assert_eq!(record.pointer.to_string(), HexsnapKey::Pointer.default_text());
+        assert_eq!((record.countdown, record.pointer, record.folder.as_deref()), (3, true, None));
+        assert_eq!(HexsnapKey::RecordFolder.default_text(), "");
+    }
+
+    #[test]
+    fn the_record_keys_read_in_any_case_and_the_folder_is_kept_as_written() {
+        let (settings, diagnostics) = read(
+            "[capture]\nprint_screen = YES\nfind_controls = on\n\
+             [record]\ncountdown = 10\nmicrophone = true\nsystem_sound = 1\npointer = no\n\
+             folder = %USERPROFILE%\\Videos\\Mine\n",
+        );
+        assert!(diagnostics.is_empty(), "{diagnostics:?}");
+        assert_eq!((settings.capture.print_screen, settings.capture.find_controls), (true, true));
+        let record = settings.record;
+        assert_eq!((record.countdown, record.microphone, record.system_sound, record.pointer), (10, true, true, false));
+        assert_eq!(record.folder.as_deref(), Some(r"%USERPROFILE%\Videos\Mine"));
+        assert_eq!(settings.save_folder, None, "the two folders are apart");
+    }
+
+    #[test]
+    fn the_countdown_is_clamped_into_zero_to_thirty_and_reported() {
+        for (text, seconds, reported) in
+            [("0", 0, 0), ("30", 30, 0), ("3", 3, 0), ("31", 30, 1), ("-1", 0, 1), ("99999", 30, 1)]
+        {
+            let (settings, diagnostics) = read(&format!("[record]\ncountdown = {text}\n"));
+            assert_eq!(settings.record.countdown, seconds, "{text}");
+            assert_eq!(diagnostics.len(), reported, "{text}: {diagnostics:?}");
+            assert!(
+                diagnostics.iter().all(|found| matches!(found.kind, DiagnosticKind::ValueOutOfRange { .. })),
+                "{text}: {diagnostics:?}"
+            );
+        }
+        for text in ["soon", "2.5", "3s", "99999999999999999999"] {
+            let (settings, diagnostics) = read(&format!("[record]\ncountdown = {text}\n"));
+            assert_eq!(settings, HexsnapSettings::default(), "{text}");
+            assert!(
+                matches!(&diagnostics[..], [Diagnostic { kind: DiagnosticKind::InvalidValue { key, .. }, .. }] if key == "countdown"),
+                "{text}: {diagnostics:?}"
+            );
+        }
     }
 
     #[test]
@@ -208,6 +362,11 @@ mod tests {
             ("[capture]\nhotkey = f9f9\n", "hotkey"),
             ("[capture]\nsnip_opens = snipping\n", "snip_opens"),
             ("[capture]\nsave = maybe\n", "save"),
+            ("[capture]\nprint_screen = maybe\n", "print_screen"),
+            ("[capture]\nfind_controls = 2\n", "find_controls"),
+            ("[record]\nmicrophone = loud\n", "microphone"),
+            ("[record]\nsystem_sound = maybe\n", "system_sound"),
+            ("[record]\npointer = arrow\n", "pointer"),
         ] {
             let (settings, diagnostics) = read(text);
             assert_eq!(settings, HexsnapSettings::default(), "{text:?}");
@@ -222,7 +381,8 @@ mod tests {
     fn unknown_keys_and_sections_are_reported() {
         let (_, diagnostics) = read(
             "[hexsnap]\nschema = 1\nflavour = x\n[capture]\ndelay = 3\n[save]\nformat = jpg\n\
-             [picker]\nzoom = 4\n[look]\nform = docked\n",
+             [picker]\nzoom = 4\n[look]\nform = docked\n\
+             [record]\nfps = 60\n",
         );
         let found: Vec<String> = diagnostics
             .iter()
@@ -232,7 +392,7 @@ mod tests {
                 other => panic!("{other:?}"),
             })
             .collect();
-        assert_eq!(found, ["flavour", "delay", "format", "[picker]", "[look]"]);
+        assert_eq!(found, ["flavour", "delay", "format", "[picker]", "[look]", "fps"]);
     }
 
     #[test]
@@ -250,5 +410,16 @@ mod tests {
             folder_operation(None),
             StoreOperation::RemoveKey { section: "save".to_owned(), key: "folder".to_owned() }
         );
+        assert_eq!(record_folder_operation(Some(r"D:\Clips")), HexsnapKey::RecordFolder.operation(r"D:\Clips"));
+        assert_eq!(
+            record_folder_operation(None),
+            StoreOperation::RemoveKey { section: "record".to_owned(), key: "folder".to_owned() }
+        );
+        assert_eq!(
+            countdown_operation(5),
+            StoreOperation::SetKey { section: "record".to_owned(), key: "countdown".to_owned(), value: "5".to_owned() }
+        );
+        assert_eq!(countdown_operation(500), HexsnapKey::Countdown.operation("30"));
+        assert_eq!(countdown_operation(0), HexsnapKey::Countdown.operation("0"));
     }
 }

@@ -1,7 +1,7 @@
 //! Hexsnap's state, `%LOCALAPPDATA%\Hexsnap\state.ini`: under `[state]`, the
-//! capture mode last used and whether the loupe was on. It is state, not
+//! capture kind and mode last used and whether the loupe was on. It is state, not
 //! intent: it never roams and keeps no save point. A change is applied to the
-//! file as it reads under the writer lock and both keys are written, so what
+//! file as it reads under the writer lock and every key is written, so what
 //! another process or an earlier failed read missed is never lost. A value
 //! that does not read is its default; a file that does not decode counts as
 //! empty and is replaced by the next save, while a file that cannot be read
@@ -12,7 +12,7 @@ use std::io;
 use std::path::Path;
 
 // -- Crate Imports --
-use super::tokens::{CAPTURE_MODES, CaptureMode, parse_token};
+use super::tokens::{CAPTURE_KINDS, CAPTURE_MODES, CaptureKind, CaptureMode, parse_token};
 use crate::config::decode::decode;
 use crate::config::ini::parse;
 use crate::config::settings::{
@@ -23,13 +23,16 @@ use crate::config::values::parse_bool;
 use crate::config::write_lock::{LockRefused, WriteLock};
 
 const SECTION_STATE: &str = "state";
+const KEY_KIND: &str = "kind";
 const KEY_MODE: &str = "mode";
 const KEY_LOUPE: &str = "loupe";
-const HEADER: &str = "; Hexsnap keeps here the capture mode and the loupe you used last. Deleting it resets both.";
+const HEADER: &str = "; Hexsnap keeps here the capture kind, mode and loupe you used last. Deleting it resets them.";
 
 /// What Hexsnap remembers between captures.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SnapState {
+    /// Whether the next capture opens as a photo or a video.
+    pub kind: CaptureKind,
     /// The mode the next capture opens in.
     pub mode: CaptureMode,
     pub loupe: bool,
@@ -37,7 +40,7 @@ pub struct SnapState {
 
 impl Default for SnapState {
     fn default() -> SnapState {
-        SnapState { mode: CaptureMode::Region, loupe: false }
+        SnapState { kind: CaptureKind::Photo, mode: CaptureMode::Region, loupe: false }
     }
 }
 
@@ -45,6 +48,7 @@ impl Default for SnapState {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(not(test), expect(dead_code, reason = "nothing in the app changes Hexsnap's state yet"))]
 pub enum StateChange {
+    Kind(CaptureKind),
     Mode(CaptureMode),
     Loupe(bool),
 }
@@ -74,6 +78,7 @@ impl SnapState {
     /// This state with `change` applied.
     pub fn changed(mut self, change: StateChange) -> SnapState {
         match change {
+            StateChange::Kind(kind) => self.kind = kind,
             StateChange::Mode(mode) => self.mode = mode,
             StateChange::Loupe(loupe) => self.loupe = loupe,
         }
@@ -92,6 +97,9 @@ impl SnapState {
                 .unwrap_or_default()
         };
         let mut state = SnapState::default();
+        if let Ok(kind) = parse_token(&CAPTURE_KINDS, "")(value(KEY_KIND)) {
+            state.kind = kind;
+        }
         if let Ok(mode) = parse_token(&CAPTURE_MODES, "")(value(KEY_MODE)) {
             state.mode = mode;
         }
@@ -101,14 +109,14 @@ impl SnapState {
         Some(state)
     }
 
-    /// The operations that write both keys.
-    fn operations(self) -> [StoreOperation; 2] {
+    /// The operations that write every key.
+    fn operations(self) -> [StoreOperation; 3] {
         let set = |key: &str, value: &str| StoreOperation::SetKey {
             section: SECTION_STATE.to_owned(),
             key: key.to_owned(),
             value: value.to_owned(),
         };
-        [set(KEY_MODE, self.mode.token()), set(KEY_LOUPE, if self.loupe { "true" } else { "false" })]
+        [set(KEY_KIND, self.kind.token()), set(KEY_MODE, self.mode.token()), set(KEY_LOUPE, if self.loupe { "true" } else { "false" })]
     }
 }
 
@@ -158,7 +166,7 @@ pub fn save_state(path: &Path, change: StateChange) -> Result<SnapState, StateNo
 #[cfg(test)]
 mod tests {
     use super::{SnapState, StateChange, StateNotSaved, load_state, save_state};
-    use crate::config::hexsnap::tokens::CaptureMode;
+    use crate::config::hexsnap::tokens::{CaptureKind, CaptureMode};
     use crate::config::scratch::ScratchDirectory;
     use crate::config::write_lock::{LockRefused, WriteLock};
     use std::fs::OpenOptions;
@@ -173,10 +181,11 @@ mod tests {
     #[test]
     fn a_new_state_is_region_with_the_loupe_off_and_a_change_replaces_one_field() {
         let state = SnapState::default();
-        assert_eq!((state.mode, state.loupe), (CaptureMode::Region, false));
+        assert_eq!((state.kind, state.mode, state.loupe), (CaptureKind::Photo, CaptureMode::Region, false));
+        assert_eq!(state.changed(StateChange::Kind(CaptureKind::Video)).kind, CaptureKind::Video);
         let text = state.changed(StateChange::Mode(CaptureMode::Text));
-        assert_eq!(text, SnapState { mode: CaptureMode::Text, loupe: false });
-        assert_eq!(text.changed(StateChange::Loupe(true)), SnapState { mode: CaptureMode::Text, loupe: true });
+        assert_eq!(text, SnapState { mode: CaptureMode::Text, loupe: false, ..SnapState::default() });
+        assert_eq!(text.changed(StateChange::Loupe(true)), SnapState { mode: CaptureMode::Text, loupe: true, ..SnapState::default() });
     }
 
     #[test]
@@ -185,16 +194,21 @@ mod tests {
         let path = scratch.path.join("Hexsnap").join("state.ini");
         let saved = save_state(&path, StateChange::Mode(CaptureMode::AllScreens)).expect("saved");
         let written = std::fs::read_to_string(&path).unwrap();
-        assert!(written.starts_with("; Hexsnap keeps here the capture mode"));
-        assert!(written.contains("[state]\r\nmode = all_screens\r\nloupe = false\r\n"), "{written:?}");
+        assert!(written.starts_with("; Hexsnap keeps here the capture kind"));
+        assert!(written.contains("[state]\r\nkind = photo\r\nmode = all_screens\r\nloupe = false\r\n"), "{written:?}");
         assert_eq!(load_state(Some(&path)), saved);
+        let video = save_state(&path, StateChange::Kind(CaptureKind::Video)).expect("saved");
+        assert_eq!(video, SnapState { kind: CaptureKind::Video, mode: CaptureMode::AllScreens, loupe: false });
+        assert!(std::fs::read_to_string(&path).unwrap().contains("kind = video\r\n"));
+        assert_eq!(load_state(Some(&path)), video);
+        assert_eq!(save_state(&path, StateChange::Kind(CaptureKind::Photo)).expect("saved").kind, CaptureKind::Photo);
         let again = save_state(&path, StateChange::Loupe(true)).expect("saved");
-        assert_eq!(again, SnapState { mode: CaptureMode::AllScreens, loupe: true }, "applied to the file as stored");
+        assert_eq!(again, SnapState { mode: CaptureMode::AllScreens, loupe: true, ..SnapState::default() }, "applied to the file as stored");
         assert_eq!(load_state(Some(&path)), again);
 
         let mine = scratch.write("mine.ini", b"; mine\r\n[state]\r\nmode = window\r\nnote = x\r\n");
         let kept = save_state(&mine, StateChange::Loupe(true)).expect("saved");
-        assert_eq!(kept, SnapState { mode: CaptureMode::Window, loupe: true });
+        assert_eq!(kept, SnapState { mode: CaptureMode::Window, loupe: true, ..SnapState::default() });
         let text = std::fs::read_to_string(&mine).unwrap();
         assert!(text.starts_with("; mine\r\n") && text.contains("note = x\r\n"), "{text:?}");
     }
@@ -204,8 +218,11 @@ mod tests {
         let scratch = ScratchDirectory::new("hexsnap_state_unreadable");
         let odd = scratch.write("odd.ini", b"[state]\nmode = freehand\nloupe = maybe\n");
         assert_eq!(load_state(Some(&odd)), SnapState::default());
-        let mixed = scratch.write("mixed.ini", b"[state]\nMODE = TEXT\nloupe = on\n");
-        assert_eq!(load_state(Some(&mixed)), SnapState { mode: CaptureMode::Text, loupe: true });
+        let odd_kind = scratch.write("odd_kind.ini", b"[state]\nkind = audio\n");
+        assert_eq!(load_state(Some(&odd_kind)), SnapState::default());
+        let mixed = scratch.write("mixed.ini", b"[state]\nKIND = Video\nMODE = TEXT\nloupe = on\n");
+        let expected = SnapState { kind: CaptureKind::Video, mode: CaptureMode::Text, loupe: true };
+        assert_eq!(load_state(Some(&mixed)), expected);
         let utf32 = scratch.write("broken.ini", &[0xFF, 0xFE, 0x00, 0x00, 0x5B, 0x00, 0x00, 0x00]);
         assert_eq!(load_state(Some(&utf32)), SnapState::default());
         save_state(&utf32, StateChange::Mode(CaptureMode::Screen)).expect("undecodable content is replaced");
@@ -222,7 +239,7 @@ mod tests {
         assert_eq!(load_state(Some(&path)), SnapState::default(), "read as empty while held");
         drop(holder);
         let saved = save_state(&path, StateChange::Mode(CaptureMode::Text)).expect("saved");
-        assert_eq!(saved, SnapState { mode: CaptureMode::Text, loupe: true });
+        assert_eq!(saved, SnapState { mode: CaptureMode::Text, loupe: true, ..SnapState::default() });
         assert_eq!(load_state(Some(&path)), saved);
     }
 
@@ -247,6 +264,6 @@ mod tests {
         assert_eq!(std::fs::read(&path).unwrap(), old);
         drop(lock);
         let saved = save_state(&path, StateChange::Loupe(true)).expect("saved once the lock is free");
-        assert_eq!(saved, SnapState { mode: CaptureMode::Window, loupe: true });
+        assert_eq!(saved, SnapState { mode: CaptureMode::Window, loupe: true, ..SnapState::default() });
     }
 }
