@@ -2,10 +2,11 @@
 //! and the hint under it. The bar is the bar popup family's plate, 44 DIP
 //! tall: segmented choices (an option may carry a glyph; a small choice is
 //! 24 DIP tall), dividers, a line of words, toggles that show on in the
-//! accent, and icon buttons, 8 DIP apart. The hint is one line on a contrast
-//! plate 6 DIP under it (none when a tool has no words for it), in the
-//! primary ink when it warns. The bar knows its parts only by their place:
-//! what each one does is the tool's.
+//! accent, icon buttons, and a chip of a swatch and its value, 8 DIP apart.
+//! The hint is one line on a contrast plate 6 DIP under it (none when a tool
+//! has no words for it), in the primary ink when it warns. A toggle or a button may carry a tip, which
+//! the bar keeps beside its place for the tool to show on a rest. The bar
+//! knows its parts only by their place: what each one does is the tool's.
 
 // -- Crate Imports --
 use super::bar_state::{BarControl, BarPlaced};
@@ -13,7 +14,7 @@ use super::contrast_plate::draw_contrast_plate;
 use crate::config::BarStyle;
 use crate::render::theme::Palette;
 use crate::render::{
-    Error as RenderError, Fill, Glyph, GlyphFinish, LogicalPoint, LogicalRect, RenderContext, Shadow, Shape,
+    Color, Error as RenderError, Fill, Glyph, GlyphFinish, LogicalPoint, LogicalRect, RenderContext, Shadow, Shape,
     TextAlignment, TextStyle,
 };
 use crate::ui::controls::{PressLook, centred_box, control_plate, draw_corner_ticks, draw_icon_button};
@@ -37,6 +38,9 @@ const OPTION_PADDING: (f32, f32) = (12.0, 8.0);
 const OPTION_GLYPH: f32 = 16.0;
 const GLYPH_GAP: f32 = 6.0;
 const TEXT_PADDING: f32 = 6.0;
+/// A chip's swatch and the gap after it.
+const CHIP_SWATCH: f32 = 16.0;
+const CHIP_GAP: f32 = 6.0;
 
 /// One part of the bar.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -48,10 +52,12 @@ pub(in crate::ui) enum BarPart<'a> {
     /// A line of words in the bar itself, where the tool has no modes to
     /// choose.
     Text(&'a str),
-    /// A glyph button that stays on or off.
-    Toggle { glyph: &'static Glyph, on: bool },
-    /// A glyph button, its glyph `side` DIPs.
-    Button { glyph: &'static Glyph, side: f32 },
+    /// A glyph button that stays on or off, with its tip.
+    Toggle { glyph: &'static Glyph, on: bool, tip: &'a str },
+    /// A glyph button, its glyph `side` DIPs, with its tip.
+    Button { glyph: &'static Glyph, side: f32, tip: &'a str },
+    /// A colour's swatch and its value in words.
+    Chip { swatch: (u8, u8, u8), text: &'a str },
 }
 
 /// The bar as a tool shows it now.
@@ -90,6 +96,10 @@ fn part_size(context: &RenderContext<'_>, part: &BarPart<'_>) -> (f32, f32) {
         }
         BarPart::Divider => (context.dpi_scale().device_pixel(), DIVIDER),
         BarPart::Text(words) => (context.measure_text(words, TextStyle::Caption).width.ceil() + TEXT_PADDING * 2.0, 32.0),
+        BarPart::Chip { text, .. } => {
+            let words = context.measure_text(text, TextStyle::Caption).width.ceil();
+            (TEXT_PADDING * 2.0 + CHIP_SWATCH + CHIP_GAP + words, 32.0)
+        }
         BarPart::Toggle { .. } | BarPart::Button { .. } => (BUTTON, BUTTON),
     }
 }
@@ -122,9 +132,13 @@ pub(in crate::ui) fn place_bar(
                     option_left = right + OPTION_GAP;
                 }
             }
-            BarPart::Divider | BarPart::Text(_) => {}
-            BarPart::Toggle { .. } | BarPart::Button { .. } => {
-                placed.controls.push((BarControl { part: index, option: 0 }, bounds));
+            BarPart::Divider | BarPart::Text(_) | BarPart::Chip { .. } => {}
+            BarPart::Toggle { tip, .. } | BarPart::Button { tip, .. } => {
+                let control = BarControl { part: index, option: 0 };
+                placed.controls.push((control, bounds));
+                if !tip.is_empty() {
+                    placed.tips.push((control, (*tip).to_owned()));
+                }
             }
         }
         placed.parts.push(bounds);
@@ -185,15 +199,16 @@ pub(in crate::ui) fn draw_bar(
                 let text = LogicalRect { left: bounds.left + TEXT_PADDING, right: bounds.right - TEXT_PADDING, ..*bounds };
                 context.draw_text(words, TextStyle::Caption, text, palette.text_secondary, TextAlignment::Leading)?;
             }
-            BarPart::Toggle { glyph, on: true } => {
+            BarPart::Chip { swatch, text } => draw_chip(context, (palette, style), *bounds, (swatch, text))?,
+            BarPart::Toggle { glyph, on: true, .. } => {
                 context.fill_shape(&control_plate(style, *bounds, 6.0), Fill::Solid(palette.accent_wash))?;
                 context.stroke_glyph(glyph, centred_box(*bounds, OPTION_GLYPH), palette.accent, finish(style))?;
             }
-            BarPart::Toggle { glyph, on: false } => {
+            BarPart::Toggle { glyph, on: false, .. } => {
                 let ink = (glyph, OPTION_GLYPH, palette.text_secondary);
                 draw_icon_button(context, palette, style, *bounds, ink, look(control))?;
             }
-            BarPart::Button { glyph, side } => {
+            BarPart::Button { glyph, side, .. } => {
                 draw_icon_button(context, palette, style, *bounds, (glyph, side, palette.text_secondary), look(control))?;
             }
         }
@@ -204,6 +219,31 @@ pub(in crate::ui) fn draw_bar(
     draw_contrast_plate(context, palette, style, placed.hint)?;
     let ink = if bar.warn { palette.text_primary } else { palette.text_secondary };
     context.draw_text(bar.hint, TextStyle::Caption, placed.hint, ink, TextAlignment::Center)
+}
+
+/// A chip: a control plate holding the swatch and the value.
+fn draw_chip(
+    context: &mut RenderContext<'_>,
+    (palette, style): (&Palette, BarStyle),
+    bounds: LogicalRect,
+    ((red, green, blue), text): ((u8, u8, u8), &str),
+) -> Result<(), RenderError> {
+    let plate = match style {
+        BarStyle::Premium => Shape::RoundedRect { bounds, radius: 6.0 },
+        BarStyle::Console => Shape::Rect(bounds),
+    };
+    context.fill_shape(&plate, Fill::Solid(palette.surface_control))?;
+    context.outline_shape(&plate, palette.stroke_subtle)?;
+    let (left, middle) = (bounds.left + TEXT_PADDING, (bounds.top + bounds.bottom) / 2.0);
+    let swatch = LogicalRect { left, top: middle - CHIP_SWATCH / 2.0, right: left + CHIP_SWATCH, bottom: middle + CHIP_SWATCH / 2.0 };
+    let shape = match style {
+        BarStyle::Premium => Shape::RoundedRect { bounds: swatch, radius: 3.0 },
+        BarStyle::Console => Shape::Rect(swatch),
+    };
+    context.fill_shape(&shape, Fill::Solid(Color::from_rgb8(red, green, blue)))?;
+    context.outline_shape(&shape, palette.stroke_strong)?;
+    let words = LogicalRect { left: swatch.right + CHIP_GAP, right: bounds.right - TEXT_PADDING, ..bounds };
+    context.draw_text(text, TextStyle::Caption, words, palette.text_primary, TextAlignment::Leading)
 }
 
 fn finish(style: BarStyle) -> GlyphFinish {

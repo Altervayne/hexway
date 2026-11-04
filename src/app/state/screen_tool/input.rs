@@ -11,12 +11,12 @@
 // -- Crate Imports --
 use super::super::AppState;
 use super::active_tool::{ActiveTool, ToolKind};
+use super::closing::hurries_close;
 use crate::platform::{
     Key, KeyEvent, KeyModifiers, MouseButton, MouseEvent, PhysicalPoint, WindowHandle, cursor_position, modifiers_held,
     mouse_button_held, set_cursor_position,
 };
 use crate::screen_tools::{Intent, Mode, Modifiers, PickAction, Phase, Pixel, SessionInput, SpanAction, VirtualPoint};
-use crate::ui::copy::{Phrase, SPAN_COPIED};
 use crate::ui::{BarControl, SpanControl, pick_control, span_control};
 
 /// What a mouse event on an overlay comes to, once the bar had its say.
@@ -43,6 +43,9 @@ impl AppState {
         let Some(index) = self.overlay_index(window) else {
             return;
         };
+        if hurries_close(&event) && self.hurry_close_on_key() {
+            return;
+        }
         if self.overlay_rescaled(index) {
             return;
         }
@@ -83,6 +86,8 @@ impl AppState {
             MouseEvent::Wheel { delta, .. } => Heard::Wheel(delta),
             _ => Heard::Nothing,
         };
+        let touched = matches!(event, MouseEvent::Pressed { .. } | MouseEvent::Released { .. });
+        self.follow_overlay_tip(index, touched);
         match heard {
             Heard::Session(input) => self.feed_session(input),
             Heard::Control(control) => self.on_bar_control(control),
@@ -94,6 +99,9 @@ impl AppState {
 
     /// A key on an overlay.
     pub(in crate::app::state) fn on_overlay_key(&mut self, event: KeyEvent) {
+        if self.hurry_close_on_key() {
+            return;
+        }
         let Some(kind) = self.screen_tool.session.as_ref().map(|session| session.tool.kind()) else {
             return;
         };
@@ -139,6 +147,9 @@ impl AppState {
     /// and the loupe were and are on, and the bar's, whose hint follows the
     /// tool and which hides during a drag.
     pub(super) fn feed_session(&mut self, input: SessionInput) {
+        if self.hurry_close(input) {
+            return;
+        }
         let keys = modifiers_held();
         let modifiers = Modifiers { shift: keys.shift, control: keys.control };
         let before = (self.marked_overlay(), self.loupe_overlay());
@@ -154,7 +165,7 @@ impl AppState {
         let was_dragging = matches!(session.state.phase(), Phase::Dragging { .. });
         let intent = session.state.handle(input);
         if let Intent::Close(reason) = intent {
-            return self.end_screen_tool(reason);
+            return self.close_screen_tool(reason);
         }
         let followed = match &mut session.tool {
             ActiveTool::Span(tool) => match tool.on_intent(intent, modifiers, &session.frames) {
@@ -186,7 +197,10 @@ impl AppState {
     fn on_bar_control(&mut self, control: BarControl) {
         match self.screen_tool.session.as_ref().map(|session| session.tool.kind()) {
             Some(ToolKind::Span) => span_control(control).into_iter().for_each(|control| self.on_span_control(control)),
-            Some(ToolKind::Pick) => pick_control(control).into_iter().for_each(|control| self.on_pick_control(control)),
+            Some(ToolKind::Pick) => {
+                let chip = self.screen_tool.session.as_ref().is_some_and(|session| session.kept.is_some());
+                pick_control(control, chip).into_iter().for_each(|control| self.on_pick_control(control));
+            }
             None => {}
         }
     }
@@ -237,14 +251,16 @@ impl AppState {
     }
 
     /// Put `text` on the clipboard; when `close`, the session ends and the
-    /// run chip says what was copied.
+    /// run chip then says what was copied.
     fn copy_measurement(&mut self, text: String, close: bool) {
         self.copy_to_clipboard(self.host.handle(), text.clone());
         if !close {
             return self.invalidate_overlays();
         }
+        if let Some(session) = self.screen_tool.session.as_mut() {
+            session.copied = Some(text);
+        }
         self.feed_session(SessionInput::Finished);
-        self.say_screen_tool_line(Phrase::new(SPAN_COPIED).with("value", text));
     }
 
     /// An arrow moves the pointer one pixel, ten with Shift, on the screen

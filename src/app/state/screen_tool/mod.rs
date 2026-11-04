@@ -8,14 +8,18 @@
 //! (`input`, with Hexpick's picks and its new freeze in `pick_input` and
 //! `refreeze`). It ends on a copy or a pick, Esc, Close, Alt+F4, the hotkey
 //! again, a lost focus or a change of screens (`cancel`), and the focus goes
-//! back to the window the person was in. While it is open the bars hold
-//! still under it (`holds`).
+//! back to the window the person was in; a close the person asked for fades
+//! the bar first (`closing`, with the accents a new freeze and a pick light,
+//! kept in `cues`). The bar's controls show tips (`tips`). While it is open
+//! the bars hold still under it (`holds`).
 
 // Submodules.
 mod active_tool;
 mod before_grab;
 mod cancel;
 mod capture;
+mod closing;
+mod cues;
 mod holds;
 mod input;
 mod open_session;
@@ -23,6 +27,7 @@ mod overlay;
 mod pick_input;
 mod refreeze;
 mod session_host;
+mod tips;
 
 // -- Crate Imports --
 use crate::app::history_writer::HistoryWriter;
@@ -133,6 +138,8 @@ pub(super) struct ScreenTool {
     /// The run chip and the notices by the bars were hidden for the
     /// session, keeping what they say.
     chips_hidden: bool,
+    /// The tip on the bar's controls.
+    tip: tips::TipSide,
     ruler: RulerStart,
     picker: PickStart,
 }
@@ -149,6 +156,7 @@ impl ScreenTool {
             history_refusals: outcome_queue(),
             serial: 0,
             chips_hidden: false,
+            tip: tips::TipSide::default(),
             ruler,
             picker,
         }
@@ -178,7 +186,8 @@ impl ScreenTool {
     /// it again once it replaces the old one.
     pub(super) fn rebind(&mut self, render_device: &RenderDevice) -> Result<(), RenderError> {
         let overlays = self.session.iter_mut().flat_map(|session| session.overlays.iter_mut());
-        overlays.into_iter().try_for_each(|overlay| overlay.surface.rebind(render_device))
+        overlays.into_iter().try_for_each(|overlay| overlay.surface.rebind(render_device))?;
+        self.tip.rebind(render_device)
     }
 }
 

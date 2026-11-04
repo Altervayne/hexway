@@ -80,13 +80,14 @@ pub(super) fn measure_column(
     halo_row(context, pen, (x - last, x + last), to + 1, core)
 }
 
-/// A line, the edges its ends snapped to, and its label.
+/// A line, the edges its ends snapped to, and its label, whose plate comes
+/// back.
 pub(super) fn draw_line_measure(
     context: &mut RenderContext<'_>,
     kit: MarkKit<'_>,
     (line, edges): (LineMeasure, &[SnappedEdge]),
     lines: &ReadoutLines,
-) -> Result<(), RenderError> {
+) -> Result<LogicalRect, RenderError> {
     let pen = (kit.space, kit.palette);
     for edge in edges {
         let core = (kit.palette.accent, Flanks::Both);
@@ -158,13 +159,14 @@ fn draw_slanted(context: &mut RenderContext<'_>, kit: MarkKit<'_>, line: LineMea
     Ok(())
 }
 
-/// A box's border, just outside `area`, and its label over its corner.
+/// A box's border, just outside `area`, and its label over its corner,
+/// whose plate comes back.
 pub(super) fn draw_box_measure(
     context: &mut RenderContext<'_>,
     kit: MarkKit<'_>,
     area: VirtualRect,
     lines: &ReadoutLines,
-) -> Result<(), RenderError> {
+) -> Result<LogicalRect, RenderError> {
     let pen = (kit.space, kit.palette);
     let accent = kit.palette.accent;
     let (left, top, right, bottom) = (area.left - 1, area.top - 1, area.right, area.bottom);

@@ -32,6 +32,11 @@ pub(super) struct KeptPick {
 }
 
 impl KeptPick {
+    /// The swatch and the value, as the bar's chip shows them.
+    pub(super) fn chip(&self) -> ((u8, u8, u8), &str) {
+        ((self.colour.red, self.colour.green, self.colour.blue), &self.text)
+    }
+
     /// What the chip says: the line, the swatch before it, and the note under
     /// it: that the history was not saved when `refused`, else the HDR line
     /// on an HDR screen.
@@ -94,6 +99,9 @@ impl AppState {
         }
         if close {
             self.feed_session(SessionInput::Finished);
+        } else {
+            self.pulse_ring();
+            self.invalidate_overlays();
         }
     }
 

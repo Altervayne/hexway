@@ -6,6 +6,9 @@
 //! owns a setting: it draws what its facts hold and records where each
 //! control sits.
 
+// -- Std Imports --
+use std::time::{Duration, Instant};
+
 // -- Crate Imports --
 use super::colour_list::draw_colour_list;
 use super::contrast::{draw_contrast_card, partner_of};
@@ -14,7 +17,7 @@ use crate::config::{BarStyle, CopyFormat, HexColour};
 use crate::locale::Catalog;
 use crate::render::theme::Palette;
 use crate::render::{
-    Color, Error as RenderError, Fill, GlyphFinish, LogicalPoint, LogicalRect, LogicalSize, RenderContext, Shape,
+    Color, Easing, Error as RenderError, Fill, GlyphFinish, LogicalPoint, LogicalRect, LogicalSize, RenderContext, Shape,
     ShapeAxis, TextAlignment, TextStyle,
 };
 use crate::screen_tools::Pixel;
@@ -84,9 +87,13 @@ impl HistoryTarget {
     }
 }
 
+/// How long a copied format row's wash takes to fade.
+const FLASH: Duration = Duration::from_millis(600);
+
 /// What the window remembers between frames: the colour shown, the colour it
-/// is set against, whether Clear history is being asked, Keep on top and
-/// whether Shift was down at the last press.
+/// is set against, whether Clear history is being asked, Keep on top,
+/// whether Shift was down at the last press, and the format row just copied
+/// with the time of its copy.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct HistoryState {
     pub current: Option<HexColour>,
@@ -94,13 +101,32 @@ pub struct HistoryState {
     pub asking: bool,
     pub pinned: bool,
     pub shift: bool,
+    pub flash: Option<(usize, Instant)>,
     newest: Option<HexColour>,
 }
 
 impl HistoryState {
+    /// The row just copied and how much of its wash is left at `now`, from 1
+    /// to 0; none once it has faded.
+    pub fn flash_level(&self, now: Instant) -> Option<(usize, f32)> {
+        let (row, at) = self.flash?;
+        let elapsed = now.saturating_duration_since(at);
+        let fade = Easing::Decelerate.progress(elapsed.as_secs_f32() / FLASH.as_secs_f32());
+        (elapsed < FLASH).then_some((row, 1.0 - fade))
+    }
+
+    /// Let go of a flash that has faded by `now`: whether one still runs.
+    pub fn flash_settle(&mut self, now: Instant) -> bool {
+        if self.flash_level(now).is_none() {
+            self.flash = None;
+        }
+        self.flash.is_some()
+    }
+
     /// Follow the lists as they are now: a newer pick becomes the colour
     /// shown, and a colour the lists no longer hold is let go.
     pub fn follow(&mut self, facts: &ScreenToolsFacts) {
+        let before = self.current;
         let held = |colour: &HexColour| facts.history.contains(colour) || facts.favourites.contains(colour);
         let newest = facts.history.first().copied();
         if newest != self.newest || self.current.is_none() {
@@ -116,6 +142,9 @@ impl HistoryState {
         if facts.history.is_empty() {
             self.asking = false;
         }
+        if self.current != before {
+            self.flash = None;
+        }
     }
 }
 
@@ -128,6 +157,8 @@ pub struct Scene<'a> {
     pub style: BarStyle,
     pub hover: Option<HistoryTarget>,
     pub pressed: Option<HistoryTarget>,
+    /// The format row just copied and the strength of its wash, 0 to 1.
+    pub flash: Option<(usize, f32)>,
     pub focus: Option<HistoryTarget>,
     /// The list's scroll, and whether the focus shows.
     pub scroll: f32,
@@ -245,4 +276,28 @@ fn draw_pick(context: &mut RenderContext<'_>, scene: &Scene<'_>, drawn: &mut Dra
 /// A colour as a drawing colour.
 pub(super) fn rgb(colour: HexColour) -> Color {
     crate::render::theme::Rgb8::new(colour.red, colour.green, colour.blue).to_color()
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{FLASH, HistoryState};
+    use std::time::{Duration, Instant};
+
+    #[test]
+    fn a_copied_row_s_wash_starts_whole_fades_and_lets_go_after_six_hundred_milliseconds() {
+        let copied = Instant::now();
+        let mut state = HistoryState { flash: Some((1, copied)), ..HistoryState::default() };
+        assert_eq!(state.flash_level(copied), Some((1, 1.0)));
+        let (_, middle) = state.flash_level(copied + FLASH / 2).expect("still fading");
+        assert!(middle > 0.0 && middle < 0.5, "it fades fast first: {middle}");
+        assert!(state.flash_level(copied + FLASH - Duration::from_millis(1)).is_some());
+        assert_eq!(state.flash_level(copied + FLASH), None);
+        assert!(state.flash_settle(copied + FLASH / 2), "still running");
+        assert!(!state.flash_settle(copied + FLASH), "done");
+        assert_eq!(state.flash, None, "and let go");
+    }
 }

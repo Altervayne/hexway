@@ -17,11 +17,14 @@ use crate::render::{
     Error as RenderError, LayerKey, LayerPainter, LayerScene, LogicalPoint, LogicalRect, RenderContext,
 };
 use crate::screen_tools::{Measured, Mode, SpanTool, Unit, VirtualPoint, VirtualRect};
-use crate::ui::copy::{SPAN_BOX, SPAN_HINT_BOX, SPAN_HINT_LINE, SPAN_HINT_SPACING, SPAN_LINE, SPAN_ONE_SCREEN, SPAN_SPACING};
+use crate::ui::copy::{
+    SPAN_BOX, SPAN_HINT_BOX, SPAN_HINT_LINE, SPAN_HINT_SPACING, SPAN_LINE, SPAN_LOUPE_TIP, SPAN_ONE_SCREEN, SPAN_SNAP_TIP,
+    SPAN_SPACING, TIP_CLOSE,
+};
 use crate::ui::glyphs::glyph_edit::{CLOSE, PLUS};
 use crate::ui::glyphs::glyph_instruments::{BOX, RULER, SNAP};
 use crate::ui::glyphs::glyph_set::SEARCH;
-use crate::ui::instruments::bar_state::{BarControl, BarState};
+use crate::ui::instruments::bar_state::{BarControl, BarPhase, BarState};
 use crate::ui::instruments::frame_space::{FrameDrawer, FrameSpace};
 use crate::ui::instruments::instrument_bar::{BarPart, InstrumentBar, draw_bar, place_bar};
 use crate::ui::instruments::loupe::{LoupeKit, LoupeShown, draw_loupe};
@@ -73,8 +76,8 @@ pub struct SpanScreen<'a> {
     pub loupe: Option<LoupeShown<'a>>,
     /// The screen's work area, while the bar shows on this screen.
     pub work_area: Option<VirtualRect>,
-    /// The session's first frame: the bar fades in.
-    pub entering: bool,
+    /// Whether the bar fades in, rests or fades out.
+    pub phase: BarPhase,
 }
 
 /// Paints one overlay: its base, and the bar's layer on the screen under the
@@ -104,10 +107,10 @@ impl SpanPainter<'_> {
         let parts = [
             BarPart::Choice { options: &modes, chosen: tool.mode().index(), small: false },
             BarPart::Divider,
-            BarPart::Toggle { glyph: &SNAP, on: tool.snapping() },
+            BarPart::Toggle { glyph: &SNAP, on: tool.snapping(), tip: catalog.text(SPAN_SNAP_TIP) },
             BarPart::Choice { options: &units, chosen: chosen_unit, small: true },
-            BarPart::Toggle { glyph: &SEARCH, on: self.screen.loupe_on },
-            BarPart::Button { glyph: &CLOSE, side: 12.0 },
+            BarPart::Toggle { glyph: &SEARCH, on: self.screen.loupe_on, tip: catalog.text(SPAN_LOUPE_TIP) },
+            BarPart::Button { glyph: &CLOSE, side: 12.0, tip: catalog.text(TIP_CLOSE) },
         ];
         let hint = match (tool.clamped(), tool.mode()) {
             (true, _) => SPAN_ONE_SCREEN,
@@ -124,8 +127,13 @@ impl SpanPainter<'_> {
         })
     }
 
-    /// What the tool measures or aims at on this screen.
-    fn paint_marks(&mut self, context: &mut RenderContext<'_>, space: FrameSpace) -> Result<(), RenderError> {
+    /// What the tool measures or aims at on this screen; returns the plate of
+    /// the label it drew, if any.
+    fn paint_marks(
+        &mut self,
+        context: &mut RenderContext<'_>,
+        space: FrameSpace,
+    ) -> Result<Option<LogicalRect>, RenderError> {
         let size = context.bar_size();
         let kit = MarkKit {
             space,
@@ -139,20 +147,21 @@ impl SpanPainter<'_> {
             draw_guides(context, kit, at)?;
         }
         let Some(shown) = tool.shown().filter(|shown| shown.screen == self.screen.bounds) else {
-            return Ok(());
+            return Ok(None);
         };
         let extents = match shown.measured {
             Measured::Line(line) if !line.is_straight() => Some(line.spans()),
             _ => None,
         };
         let lines = reading_lines((shown.measured.reading(), tool.unit(), shown.dpi), extents, self.catalog, self.palette);
-        match shown.measured {
+        let label = match shown.measured {
             Measured::Spacing { spacing, at } => {
-                draw_spacing(context, kit, (at, spacing.horizontal, spacing.vertical), &lines)
+                draw_spacing(context, kit, (at, spacing.horizontal, spacing.vertical), &lines)?
             }
-            Measured::Line(line) => draw_line_measure(context, kit, (line, &shown.edges), &lines),
-            Measured::Box(area) => draw_box_measure(context, kit, area.area, &lines),
-        }
+            Measured::Line(line) => draw_line_measure(context, kit, (line, &shown.edges), &lines)?,
+            Measured::Box(area) => draw_box_measure(context, kit, area.area, &lines)?,
+        };
+        Ok(Some(label))
     }
 }
 
@@ -161,13 +170,13 @@ impl LayerPainter for SpanPainter<'_> {
         let bounds = self.screen.bounds;
         let whole = VirtualRect { left: 0, top: 0, right: bounds.right - bounds.left, bottom: bounds.bottom - bounds.top };
         (self.frame)(context, whole, LogicalPoint { x: 0.0, y: 0.0 }, 1)?;
-        draw_screen_mark(context, self.palette)?;
+        draw_screen_mark(context, self.palette, false)?;
         let origin = VirtualPoint { x: bounds.left, y: bounds.top };
         let space = FrameSpace::new(origin, context.dpi_scale());
-        self.paint_marks(context, space)?;
+        let label = self.paint_marks(context, space)?;
         if let Some(shown) = self.screen.loupe {
             let kit = LoupeKit { space, palette: self.palette, style: self.style };
-            draw_loupe(context, kit, shown, &mut *self.frame)?;
+            draw_loupe(context, kit, LoupeShown { avoid: label, ..shown }, &mut *self.frame)?;
         }
         let placed = self.screen.work_area.map(|work| {
             let work_area = space.rect(work.left, work.top, work.right, work.bottom);
@@ -178,7 +187,11 @@ impl LayerPainter for SpanPainter<'_> {
     }
 
     fn scene(&mut self) -> LayerScene {
-        self.bar.scene(BAR_LAYER, self.screen.entering)
+        self.bar.scene(BAR_LAYER, self.screen.phase)
+    }
+
+    fn settled_scene(&mut self) -> Option<LayerScene> {
+        self.bar.settled_scene(self.screen.phase)
     }
 
     fn paint_layer(&mut self, key: LayerKey, context: &mut RenderContext<'_>) -> Result<(), RenderError> {

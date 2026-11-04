@@ -5,7 +5,7 @@
 
 // -- Crate Imports --
 use super::measure_line::{MarkKit, measure_column, measure_row};
-use crate::render::{Error as RenderError, RenderContext};
+use crate::render::{Error as RenderError, LogicalRect, RenderContext};
 use crate::screen_tools::{Run, VirtualPoint};
 use crate::ui::instruments::placement::{beside, kept_inside};
 use crate::ui::instruments::readout::{ReadoutLines, draw_readout, readout_size};
@@ -17,13 +17,13 @@ const FLIP_MARGIN: f32 = 8.0;
 const LABEL_MARGIN: f32 = 6.0;
 
 /// The arms through `at`, `across` along its row and `down` its column,
-/// and their label.
+/// and their label, whose plate comes back.
 pub(super) fn draw_spacing(
     context: &mut RenderContext<'_>,
     kit: MarkKit<'_>,
     (at, across, down): (VirtualPoint, Run, Run),
     lines: &ReadoutLines,
-) -> Result<(), RenderError> {
+) -> Result<LogicalRect, RenderError> {
     measure_row(context, kit, (across.start, across.end), at.y, (true, true))?;
     measure_column(context, kit, at.x, (down.start, down.end), (true, true))?;
     let size = readout_size(context, lines, kit.style);

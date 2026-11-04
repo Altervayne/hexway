@@ -126,6 +126,16 @@ pub(super) const GRAB_DEADLINE_TIMER: TimerId = TimerId(50);
 /// to show, after which the pin is launched; and how long it waits.
 pub(super) const CLICK_CHECK_TIMER: TimerId = TimerId(51);
 pub(super) const CLICK_CHECK_WAIT: Duration = Duration::from_secs(1);
+/// The one-shot end of the pointer's rest on a screen tool bar's control,
+/// after which its tip shows, then of the tip's stay once the pointer left.
+pub(super) const OVERLAY_TIP_TIMER: TimerId = TimerId(52);
+/// The one-shot wake for the soonest end of a screen tool's cues: the accent
+/// on a new freeze or a pick, and the close's fade.
+pub(super) const OVERLAY_CUE_TIMER: TimerId = TimerId(53);
+/// The repeating step of a copied format row's flash in the colour history
+/// window, and the time between steps.
+pub(super) const COPIED_FLASH_TIMER: TimerId = TimerId(54);
+pub(super) const COPIED_FLASH_STEP: Duration = Duration::from_millis(60);
 
 // #################
 // # Timer routing #
@@ -210,6 +220,12 @@ pub(super) enum TimerTick {
     GrabDeadline,
     /// The window a pinned click switched to has had its time to show.
     ClickCheck,
+    /// A screen tool's bar control was rested on, or its tip's stay ended.
+    OverlayTip,
+    /// A screen tool's accent or close fade has run.
+    OverlayCue,
+    /// A step of a copied row's flash in the colour history window.
+    CopiedFlash,
     /// A timer of the hover card's or the tray's own surfaces.
     Surface(surface_timers::SurfaceTick),
     /// No timer of ours: an unknown id or a tick on another window; ignored.
@@ -261,6 +277,9 @@ pub(super) fn route_timer_tick(fired_on_host: bool, timer: TimerId) -> TimerTick
         RESTORE_CHECK_TIMER => TimerTick::RestoreCheck,
         GRAB_DEADLINE_TIMER => TimerTick::GrabDeadline,
         CLICK_CHECK_TIMER => TimerTick::ClickCheck,
+        OVERLAY_TIP_TIMER => TimerTick::OverlayTip,
+        OVERLAY_CUE_TIMER => TimerTick::OverlayCue,
+        COPIED_FLASH_TIMER => TimerTick::CopiedFlash,
         other => surface_timers::surface_tick(other).map_or(TimerTick::Unrecognized, TimerTick::Surface),
     }
 }

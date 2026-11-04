@@ -26,6 +26,48 @@ pub(in crate::ui) fn beside(anchor: LogicalPoint, offset: f32, size: LogicalSize
     Beside { origin: LogicalPoint { x, y }, flipped_left, flipped_up }
 }
 
+/// Like `beside` with the result kept inside `area`, but clear of `avoid`: the
+/// plate takes the side the pointer leaves it, then the diagonal opposite,
+/// then each single flip, and the first that overlaps nothing wins. With none
+/// clear, the plain place stands.
+pub(in crate::ui) fn beside_clear_of(
+    anchor: LogicalPoint,
+    offset: f32,
+    size: LogicalSize,
+    (area, margin): (LogicalRect, f32),
+    avoid: Option<LogicalRect>,
+) -> Beside {
+    let natural = beside(anchor, offset, size, area, margin);
+    let settled = Beside { origin: kept_inside(natural.origin, size, area, 0.0), ..natural };
+    let Some(avoid) = avoid else {
+        return settled;
+    };
+    let clear_of = |origin: LogicalPoint| {
+        let origin = kept_inside(origin, size, area, 0.0);
+        let covers = LogicalRect { left: origin.x, top: origin.y, right: origin.x + size.width, bottom: origin.y + size.height };
+        (!overlaps(covers, avoid) && !covers.contains(anchor)).then_some(origin)
+    };
+    for (across, down) in [(false, false), (true, true), (true, false), (false, true)] {
+        let flipped_left = natural.flipped_left != across;
+        let flipped_up = natural.flipped_up != down;
+        let x = if flipped_left { anchor.x - offset - size.width } else { anchor.x + offset };
+        let y = if flipped_up { anchor.y - offset - size.height } else { anchor.y + offset };
+        if let Some(origin) = clear_of(LogicalPoint { x, y }) {
+            return Beside { origin, flipped_left, flipped_up };
+        }
+    }
+    // No side of the pointer is clear: the plate stands against the avoided
+    // rectangle instead, above, below, left or right of it.
+    let (x, y) = (settled.origin.x, settled.origin.y);
+    let against = [(x, avoid.top - size.height), (x, avoid.bottom), (avoid.left - size.width, y), (avoid.right, y)];
+    against.into_iter().find_map(|(x, y)| clear_of(LogicalPoint { x, y })).map_or(settled, |origin| Beside { origin, ..settled })
+}
+
+/// Whether two rectangles share any area.
+fn overlaps(first: LogicalRect, second: LogicalRect) -> bool {
+    first.left < second.right && second.left < first.right && first.top < second.bottom && second.top < first.bottom
+}
+
 /// `origin` moved so a plate of `size` stays `margin` inside `area`.
 pub(in crate::ui) fn kept_inside(origin: LogicalPoint, size: LogicalSize, area: LogicalRect, margin: f32) -> LogicalPoint {
     let x = origin.x.min(area.right - margin - size.width).max(area.left + margin);
@@ -54,7 +96,7 @@ pub(in crate::ui) fn centred_at_top(work_area: LogicalRect, width: f32, gap: f32
 
 #[cfg(test)]
 mod tests {
-    use super::{beside, centred_at_top, kept_inside, over_corner};
+    use super::{beside, beside_clear_of, centred_at_top, kept_inside, over_corner, overlaps};
     use crate::render::{LogicalPoint, LogicalRect, LogicalSize};
 
     const SCREEN: LogicalRect = LogicalRect { left: 0.0, top: 0.0, right: 1280.0, bottom: 720.0 };
@@ -96,6 +138,80 @@ mod tests {
         assert_eq!(over_corner(framed, LABEL, 6.0, SCREEN), at(100.0, 156.0));
         let at_top = LogicalRect { top: 10.0, bottom: 90.0, ..framed };
         assert_eq!(over_corner(at_top, LABEL, 6.0, SCREEN), at(106.0, 16.0));
+    }
+
+    /// The label's plate beside the pointer, as Hexspan places it.
+    fn label_at(pointer: LogicalPoint) -> LogicalRect {
+        let label = kept_inside(beside(pointer, 16.0, LABEL, SCREEN, 8.0).origin, LABEL, SCREEN, 6.0);
+        LogicalRect { left: label.x, top: label.y, right: label.x + LABEL.width, bottom: label.y + LABEL.height }
+    }
+
+    #[test]
+    fn a_plate_beside_the_pointer_keeps_clear_of_a_label_on_the_diagonal_opposite() {
+        const BOX: LogicalSize = LogicalSize { width: 140.0, height: 148.0 };
+        let clear = |pointer: LogicalPoint| {
+            beside_clear_of(pointer, 24.0, BOX, (SCREEN, 8.0), Some(label_at(pointer)))
+        };
+        let open = clear(at(400.0, 300.0));
+        assert_eq!((open.origin, open.flipped_left, open.flipped_up), (at(236.0, 128.0), true, true), "up and left");
+        let plain = beside_clear_of(at(400.0, 300.0), 24.0, BOX, (SCREEN, 8.0), None);
+        assert_eq!(plain.origin, at(424.0, 324.0), "with no label it is where it always was");
+        for pointer in [at(400.0, 300.0), at(1200.0, 300.0), at(400.0, 690.0), at(1270.0, 715.0), at(10.0, 10.0), at(640.0, 360.0)] {
+            let placed = clear(pointer);
+            let covers = LogicalRect {
+                left: placed.origin.x,
+                top: placed.origin.y,
+                right: placed.origin.x + BOX.width,
+                bottom: placed.origin.y + BOX.height,
+            };
+            assert!(!overlaps(covers, label_at(pointer)), "{pointer:?}: {covers:?} over the label");
+            assert!(covers.left >= 0.0 && covers.top >= 0.0 && covers.right <= 1280.0 && covers.bottom <= 720.0, "{pointer:?}");
+        }
+    }
+
+    #[test]
+    fn the_plate_never_meets_the_label_or_the_pointer_and_stays_on_the_screen_wherever_the_pointer_is() {
+        const BOX: LogicalSize = LogicalSize { width: 140.0, height: 148.0 };
+        for (width, height) in [(1920.0, 1080.0), (800.0, 600.0)] {
+            let screen = LogicalRect { left: 0.0, top: 0.0, right: width, bottom: height };
+            let mut y = 0.0;
+            while y < height {
+                let mut x = 0.0;
+                while x < width {
+                    let pointer = at(x, y);
+                    // The label beside the pointer, and one above it as a level line has.
+                    let beside_label = kept_inside(beside(pointer, 16.0, LABEL, screen, 8.0).origin, LABEL, screen, 6.0);
+                    let above = kept_inside(at(x - 60.0, y - 62.0), LABEL, screen, 6.0);
+                    for label in [beside_label, above] {
+                        let label = LogicalRect { left: label.x, top: label.y, right: label.x + LABEL.width, bottom: label.y + LABEL.height };
+                        let placed = beside_clear_of(pointer, 24.0, BOX, (screen, 8.0), Some(label));
+                        let covers = LogicalRect {
+                            left: placed.origin.x,
+                            top: placed.origin.y,
+                            right: placed.origin.x + BOX.width,
+                            bottom: placed.origin.y + BOX.height,
+                        };
+                        let at_place = format!("{width}x{height} pointer {pointer:?} label {label:?} plate {covers:?}");
+                        assert!(!overlaps(covers, label), "over the label: {at_place}");
+                        assert!(!covers.contains(pointer), "over the pointer: {at_place}");
+                        assert!(
+                            covers.left >= 0.0 && covers.top >= 0.0 && covers.right <= width && covers.bottom <= height,
+                            "off the screen: {at_place}"
+                        );
+                    }
+                    x += 37.0;
+                }
+                y += 29.0;
+            }
+        }
+    }
+
+    #[test]
+    fn a_label_somewhere_else_leaves_the_plate_where_it_would_be() {
+        const BOX: LogicalSize = LogicalSize { width: 140.0, height: 148.0 };
+        let far = LogicalRect { left: 800.0, top: 40.0, right: 920.0, bottom: 78.0 };
+        let placed = beside_clear_of(at(400.0, 300.0), 24.0, BOX, (SCREEN, 8.0), Some(far));
+        assert_eq!(placed.origin, at(424.0, 324.0));
     }
 
     #[test]

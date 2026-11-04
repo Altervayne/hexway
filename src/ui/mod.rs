@@ -95,7 +95,7 @@ pub use settings::{
 pub use glyphs::{LogoState, paint_own_icon};
 pub use hexpick::{HISTORY_SIZE, MINIMUM_HEIGHT, PickControl, PickPainter, PickScreen, colour_text, pick_control};
 pub use hexspan::{SpanControl, SpanPainter, SpanScreen, span_control};
-pub use instruments::bar_state::{BarControl, BarState};
+pub use instruments::bar_state::{BarControl, BarPhase, BarState};
 pub use instruments::loupe::LoupeShown;
 pub use installer::{
     Busy, FinishCase, FinishProblem, FolderRefusal, FolderRefused, INSTALLER_CAPTION_HEIGHT, INSTALLER_SIZE,

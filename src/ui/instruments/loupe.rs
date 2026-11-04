@@ -5,12 +5,14 @@
 //! the position. A cell is a whole number of device pixels at any scale, and
 //! the centre pixel is the pointer's: what is measured or picked is what the
 //! ring encloses. The box sits 24 DIP down and right of the pointer, flipped
-//! to its other side near the screen's right or bottom edge.
+//! to its other side near the screen's right or bottom edge, and to the
+//! diagonal opposite (or against it) where a measurement's label would lie
+//! under it.
 
 // -- Crate Imports --
 use super::contrast_plate::draw_contrast_plate;
 use super::frame_space::{FrameDrawer, FrameSpace};
-use super::placement::{beside, kept_inside};
+use super::placement::beside_clear_of;
 use crate::config::BarStyle;
 use crate::render::theme::{GRID_ALPHA, Palette};
 use crate::render::{
@@ -31,6 +33,8 @@ const POSITION_PLATE_HEIGHT: f32 = 22.0;
 /// screen's right and bottom edges.
 const OFFSET: f32 = 24.0;
 const MARGIN: f32 = 8.0;
+/// The room kept between the box and a label it avoids.
+const CLEARANCE: f32 = 8.0;
 /// The rim round the body, and how much deeper a point gets per DIP it grows.
 const RIM: f32 = 2.0;
 const POINT_GROWTH: f32 = 0.58;
@@ -56,6 +60,10 @@ pub struct LoupeShown<'a> {
     /// Hexpick's plate: the colour under the centre and its text in the
     /// copy format. Without one the plate reads the position alone.
     pub colour: Option<(Pixel, &'a str)>,
+    /// A pick just made: the ring wears the accent.
+    pub pulse: bool,
+    /// A label the box keeps clear of, in the overlay's DIPs.
+    pub avoid: Option<LogicalRect>,
 }
 
 /// Where the loupe is drawn: the overlay's pixels, the palette and the style.
@@ -77,14 +85,21 @@ struct LoupeLayout {
 }
 
 /// Where the box goes for a pointer whose pixel has its corner at `anchor`,
-/// with an info plate `plate_width` wide at least and `plate_height` tall.
-fn layout(anchor: LogicalPoint, plate: LogicalSize, screen: LogicalRect) -> LoupeLayout {
+/// with an info plate `plate_width` wide at least and `plate_height` tall,
+/// clear of `avoid`.
+fn layout(anchor: LogicalPoint, plate: LogicalSize, screen: LogicalRect, avoid: Option<LogicalRect>) -> LoupeLayout {
     let size = LogicalSize {
         width: BODY_WIDTH.max(plate.width),
         height: BODY_HEIGHT + PLATE_GAP + plate.height,
     };
-    let placed = beside(anchor, OFFSET, size, screen, MARGIN);
-    let origin = kept_inside(placed.origin, size, screen, 0.0);
+    let grown = avoid.map(|label| LogicalRect {
+        left: label.left - CLEARANCE,
+        top: label.top - CLEARANCE,
+        right: label.right + CLEARANCE,
+        bottom: label.bottom + CLEARANCE,
+    });
+    let placed = beside_clear_of(anchor, OFFSET, size, (screen, MARGIN), grown);
+    let origin = placed.origin;
     let body = LogicalRect { left: origin.x, top: origin.y, right: origin.x + BODY_WIDTH, bottom: origin.y + BODY_HEIGHT };
     let plate_top = body.bottom + PLATE_GAP;
     LoupeLayout {
@@ -125,7 +140,7 @@ pub(in crate::ui) fn draw_loupe(
     let size = context.bar_size();
     let screen = LogicalRect { left: 0.0, top: 0.0, right: size.width, bottom: size.height };
     let anchor = space.corner(shown.centre);
-    let placed = layout(anchor, plate_size, screen);
+    let placed = layout(anchor, plate_size, screen, shown.avoid);
     // The body on whole device pixels, so its cells tile it exactly.
     let left = space.pixels_of(placed.body.left);
     let top = space.pixels_of(placed.body.top);
@@ -167,7 +182,8 @@ pub(in crate::ui) fn draw_loupe(
             (square.right - square.left) * cell,
             (square.bottom - square.top) * cell,
         );
-        draw_ring(context, space, ringed, 1, palette.text_primary)?;
+        let light = if shown.pulse { palette.accent } else { palette.text_primary };
+        draw_ring(context, space, ringed, 1, light)?;
         draw_ring(context, space, ringed, 2, palette.surface_base)
     })?;
     if style == BarStyle::Console {
@@ -285,32 +301,45 @@ mod tests {
 
     #[test]
     fn the_box_sits_down_and_right_of_the_pointer_and_flips_at_the_right_and_bottom_edges() {
-        let open = layout(at(400.0, 300.0), COLOUR_PLATE, SCREEN);
+        let open = layout(at(400.0, 300.0), COLOUR_PLATE, SCREEN, None);
         assert_eq!((open.body.left, open.body.top), (424.0, 324.0));
         assert_eq!((open.body.width(), open.body.height()), (BODY_WIDTH, BODY_HEIGHT));
         assert_eq!((open.plate.left, open.plate.top, open.plate.bottom), (424.0, 450.0, 490.0), "6 under the body");
         assert!(!open.flipped_left && !open.flipped_up);
-        let right = layout(at(1200.0, 300.0), COLOUR_PLATE, SCREEN);
+        let right = layout(at(1200.0, 300.0), COLOUR_PLATE, SCREEN, None);
         assert_eq!(right.body.right, 1200.0 - 24.0, "its right edge 24 left of the pointer");
         assert!(right.flipped_left && !right.flipped_up);
-        let bottom = layout(at(400.0, 650.0), COLOUR_PLATE, SCREEN);
+        let bottom = layout(at(400.0, 650.0), COLOUR_PLATE, SCREEN, None);
         assert_eq!(bottom.plate.bottom, 650.0 - 24.0, "the plate's bottom 24 above the pointer");
         assert!(!bottom.flipped_left && bottom.flipped_up);
-        let corner = layout(at(1270.0, 715.0), COLOUR_PLATE, SCREEN);
+        let corner = layout(at(1270.0, 715.0), COLOUR_PLATE, SCREEN, None);
         assert!(corner.flipped_left && corner.flipped_up, "both in the corner");
+    }
+
+    #[test]
+    fn the_box_keeps_clear_of_a_measurement_label_beside_the_pointer() {
+        let pointer = at(400.0, 300.0);
+        let label = LogicalRect { left: 416.0, top: 316.0, right: 536.0, bottom: 354.0 };
+        let placed = layout(pointer, LogicalSize { width: 140.0, height: 22.0 }, SCREEN, Some(label));
+        assert!(placed.flipped_left && placed.flipped_up, "up and left, away from the label's diagonal");
+        let whole = LogicalRect { bottom: placed.plate.bottom, ..placed.body };
+        let apart = whole.right <= label.left || whole.left >= label.right || whole.bottom <= label.top || whole.top >= label.bottom;
+        assert!(apart, "{whole:?} against {label:?}");
+        let plain = layout(pointer, LogicalSize { width: 140.0, height: 22.0 }, SCREEN, None);
+        assert_eq!((plain.body.left, plain.body.top), (424.0, 324.0), "without a label it is where it was");
     }
 
     #[test]
     fn a_wide_plate_widens_the_box_and_brings_the_flip_in_sooner() {
         let wide = LogicalSize { width: 190.0, height: 40.0 };
-        let plain = layout(at(1100.0, 300.0), COLOUR_PLATE, SCREEN);
-        let long = layout(at(1100.0, 300.0), wide, SCREEN);
+        let plain = layout(at(1100.0, 300.0), COLOUR_PLATE, SCREEN, None);
+        let long = layout(at(1100.0, 300.0), wide, SCREEN, None);
         assert!(!plain.flipped_left, "140 wide fits");
         assert!(long.flipped_left, "190 wide does not: the plate's width counts, not the body's");
         assert_eq!(long.plate.width(), 190.0);
         assert_eq!(long.body.width(), BODY_WIDTH);
         let small = LogicalRect { right: 150.0, bottom: 100.0, ..SCREEN };
-        let cramped = layout(at(60.0, 20.0), COLOUR_PLATE, small);
+        let cramped = layout(at(60.0, 20.0), COLOUR_PLATE, small, None);
         assert!(cramped.body.left >= 0.0 && cramped.body.top >= 0.0, "kept on the screen at the top left");
     }
 

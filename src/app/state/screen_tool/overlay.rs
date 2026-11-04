@@ -4,16 +4,20 @@
 //! goes before the window. Drawing an overlay is the tool's painter on it:
 //! the frame, the marks, the loupe and, on the screen the bar is on, the bar.
 
+// -- Std Imports --
+use std::time::Instant;
+
 // -- Crate Imports --
 use super::super::AppState;
 use super::active_tool::ActiveTool;
+use super::pick_input::KeptPick;
 use crate::error::Error;
 use crate::platform::{
     ImagePixels, Monitor, PhysicalPoint, PhysicalSize, ScreenRectangle, Window, WindowHandle, create_overlay_window,
 };
 use crate::render::{LogicalPoint, RenderContext, RenderDevice, SurfaceOpacity, WindowSurface};
 use crate::screen_tools::{Phase, VirtualPoint, VirtualRect};
-use crate::ui::{BarState, LoupeShown, PickPainter, PickScreen, SpanPainter, SpanScreen, colour_text};
+use crate::ui::{BarPhase, BarState, LoupeShown, PickPainter, PickScreen, SpanPainter, SpanScreen, colour_text};
 
 /// An overlay over one whole screen.
 pub(super) struct OverlayInstance {
@@ -90,7 +94,14 @@ impl AppState {
         };
         let dragging = matches!(session.state.phase(), Phase::Dragging { .. });
         let shows_bar = index == session.bar_on && !dragging;
-        let (entering, loupe) = (session.entering, session.loupe);
+        let loupe = session.loupe;
+        let now = Instant::now();
+        let phase = match (session.cues.closing().is_some(), session.entering) {
+            (true, _) => BarPhase::Leaving,
+            (false, true) => BarPhase::Entering,
+            (false, false) => BarPhase::Shown,
+        };
+        let (frame_lit, ring_lit) = (session.cues.frame_lit(now), session.cues.ring_lit(now));
         let Some(instance) = session.overlays.get_mut(index) else {
             return;
         };
@@ -107,9 +118,9 @@ impl AppState {
                 let centre = session.pointer.filter(|at| loupe.shown() && bounds.contains(*at));
                 let shown = centre.map(|centre| {
                     let sampled = VirtualRect { left: centre.x, top: centre.y, right: centre.x + 1, bottom: centre.y + 1 };
-                    LoupeShown { centre, sampled, zoom: loupe.zoom(), colour: None }
+                    LoupeShown { centre, sampled, zoom: loupe.zoom(), colour: None, pulse: false, avoid: None }
                 });
-                let screen = SpanScreen { bounds, tool, loupe_on: loupe.shown(), loupe: shown, work_area, entering };
+                let screen = SpanScreen { bounds, tool, loupe_on: loupe.shown(), loupe: shown, work_area, phase };
                 let mut painter = SpanPainter { bar, screen, palette: &palette, style, catalog, frame: &mut frame };
                 instance.surface.draw_with_layers(&self.render_device, palette.surface_base, motion, &mut painter)
             }
@@ -117,9 +128,10 @@ impl AppState {
                 let under = tool.pointer().filter(|at| bounds.contains(*at)).zip(tool.colour());
                 let value = under.map(|(_, colour)| colour_text(format, colour));
                 let shown = under.zip(value.as_deref()).zip(tool.sampled()).map(|(((centre, colour), value), sampled)| {
-                    LoupeShown { centre, sampled, zoom: loupe.zoom(), colour: Some((colour, value)) }
+                    LoupeShown { centre, sampled, zoom: loupe.zoom(), colour: Some((colour, value)), pulse: ring_lit, avoid: None }
                 });
-                let screen = PickScreen { bounds, loupe: shown, work_area, entering };
+                let last_pick = session.kept.as_ref().map(KeptPick::chip);
+                let screen = PickScreen { bounds, loupe: shown, work_area, phase, last_pick, frame_lit };
                 let mut painter = PickPainter { bar, screen, palette: &palette, style, catalog, frame: &mut frame };
                 instance.surface.draw_with_layers(&self.render_device, palette.surface_base, motion, &mut painter)
             }

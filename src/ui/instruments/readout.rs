@@ -50,13 +50,13 @@ pub(in crate::ui) fn readout_size(context: &RenderContext<'_>, lines: &ReadoutLi
     }
 }
 
-/// Draw `lines` on a plate with its top-left at `origin`.
+/// Draw `lines` on a plate with its top-left at `origin`; returns the plate.
 pub(in crate::ui) fn draw_readout(
     context: &mut RenderContext<'_>,
     (palette, style): (&Palette, BarStyle),
     lines: &ReadoutLines,
     origin: LogicalPoint,
-) -> Result<(), RenderError> {
+) -> Result<LogicalRect, RenderError> {
     let size = readout_size(context, lines, style);
     let plate = LogicalRect { left: origin.x, top: origin.y, right: origin.x + size.width, bottom: origin.y + size.height };
     draw_contrast_plate(context, palette, style, plate)?;
@@ -72,5 +72,5 @@ pub(in crate::ui) fn draw_readout(
             left += width;
         }
     }
-    Ok(())
+    Ok(plate)
 }

@@ -8,6 +8,7 @@
 // -- Crate Imports --
 use super::super::AppState;
 use super::active_tool::{ActiveTool, ToolKind};
+use super::cues::Cues;
 use super::overlay::OverlayInstance;
 use super::session_host::{Session, Waiting};
 use crate::platform::{EscapeHotkey, GrabFailure, ImagePixels, cursor_position};
@@ -82,8 +83,10 @@ impl AppState {
             activated: false,
             bar_on,
             entering: true,
+            cues: Cues::default(),
             hdr_screens: None,
             kept: None,
+            copied: None,
         });
         if let Some(point) = pointer {
             self.feed_session(SessionInput::Moved { point, buttons_held: held_at_open });

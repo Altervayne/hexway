@@ -17,6 +17,7 @@ use super::super::AppState;
 use super::super::timers::GRAB_DEADLINE_TIMER;
 use super::active_tool::{ActiveTool, ToolKind};
 use super::capture::{CaptureWorker, GRAB_DEADLINE, GrabRequest, GrabTicket};
+use super::cues::Cues;
 use super::overlay::OverlayInstance;
 use super::pick_input::KeptPick;
 use crate::platform::{
@@ -24,7 +25,7 @@ use crate::platform::{
     return_focus,
 };
 use crate::screen_tools::{CloseReason, FrameSet, Loupe, SessionInput, SessionState, VirtualPoint, VirtualRect};
-use crate::ui::copy::{Phrase, SCREENS_CHANGED};
+use crate::ui::copy::{Phrase, SCREENS_CHANGED, SPAN_COPIED};
 
 /// How long a screen tool's line stays on the run chip.
 const LINE_SHOWN_FOR: Duration = Duration::from_secs(5);
@@ -62,10 +63,14 @@ pub(super) struct Session {
     pub(super) bar_on: usize,
     /// The first frames are drawing: the bar fades in.
     pub(super) entering: bool,
+    /// The accents, and the close's fade.
+    pub(super) cues: Cues,
     /// The screens showing HDR, asked for at the first pick.
     pub(super) hdr_screens: Option<Vec<VirtualRect>>,
     /// The last pick, said on the run chip when the session ends.
     pub(super) kept: Option<KeptPick>,
+    /// The measurement copied, said on the run chip when the session ends.
+    pub(super) copied: Option<String>,
 }
 
 impl Waiting {
@@ -182,10 +187,13 @@ impl AppState {
             overlay.window.hide();
             self.render_device.release_frame(overlay.frame_key);
         }
-        let kept = session.kept.take();
+        let (kept, copied) = (session.kept.take(), session.copied.take());
         drop(session);
+        self.stop_overlay_cues();
         self.release_screen_tool_holds();
-        if let Some(kept) = kept {
+        if let Some(text) = copied {
+            self.say_screen_tool_line(Phrase::new(SPAN_COPIED).with("value", text));
+        } else if let Some(kept) = kept {
             self.say_kept_pick(kept);
         } else if reason == CloseReason::ScreensChanged {
             self.say_screen_tool_line(Phrase::new(SCREENS_CHANGED));

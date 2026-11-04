@@ -1,8 +1,9 @@
 //! A tool's instrument bar across the frames of one overlay: where its
 //! controls sat when last drawn (`BarPlaced`), and the one the pointer is on
-//! or pressed. A click completes only on the control it began on. The bar
-//! rides a layer above the overlay's base, which fades in with the session's
-//! first frame.
+//! or pressed, and the words of the tips its controls carry. A click
+//! completes only on the control it began on. The bar rides a layer above the
+//! overlay's base, which fades in with the session's first frame and out
+//! with its close.
 
 // -- Crate Imports --
 use crate::render::{LayerKey, LayerMotion, LayerScene, LayerSpec, LogicalPoint, LogicalRect};
@@ -19,6 +20,16 @@ pub struct BarControl {
     pub(in crate::ui) option: usize,
 }
 
+/// Where the bar's layer stands in the session.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BarPhase {
+    /// The session's first frame: the bar fades in.
+    Entering,
+    Shown,
+    /// The session is closing: the bar fades out over the frozen frame.
+    Leaving,
+}
+
 /// Where the bar's plate, hint and controls sit, in the overlay's DIPs.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(in crate::ui) struct BarPlaced {
@@ -26,6 +37,8 @@ pub(in crate::ui) struct BarPlaced {
     pub(in crate::ui) hint: LogicalRect,
     pub(super) parts: Vec<LogicalRect>,
     pub(super) controls: Vec<(BarControl, LogicalRect)>,
+    /// The tip of each control that carries one.
+    pub(super) tips: Vec<(BarControl, String)>,
 }
 
 impl BarPlaced {
@@ -112,16 +125,44 @@ impl BarState {
         self.placed = placed;
     }
 
-    /// The bar's layer, fading in while the session's first frame draws.
-    pub(in crate::ui) fn scene(&self, layer: LayerKey, entering: bool) -> LayerScene {
-        let Some(placed) = &self.placed else {
+    /// The control the pointer is on, when it carries a tip.
+    pub fn tipped_hover(&self) -> Option<BarControl> {
+        let placed = self.placed.as_ref()?;
+        self.hovered.filter(|hovered| placed.tips.iter().any(|(control, _)| control == hovered))
+    }
+
+    /// The tip of the control the pointer is on, with the control's place in
+    /// the overlay's DIPs.
+    pub fn hovered_tip(&self) -> Option<(String, LogicalRect)> {
+        let (placed, hovered) = (self.placed.as_ref()?, self.hovered?);
+        let words = placed.tips.iter().find(|(control, _)| *control == hovered)?;
+        let bounds = placed.controls.iter().find(|(control, _)| *control == hovered)?;
+        Some((words.1.clone(), bounds.1))
+    }
+
+    /// The bar's layer: fading in while the session's first frame draws. Once
+    /// the session closes it carries the fade-out its dropping (see
+    /// `settled_scene`) plays; a bar that leaves a screen or hides for a drag
+    /// is dropped at once.
+    pub(in crate::ui) fn scene(&self, layer: LayerKey, phase: BarPhase) -> LayerScene {
+        let Some(placed) = self.placed.as_ref() else {
             return LayerScene::default();
         };
-        let motion = match entering {
-            true => LayerMotion::From { opacity: 0.0, offset: LogicalPoint { x: 0.0, y: 0.0 }, timing: INSTRUMENTS.enter },
-            false => LayerMotion::None,
+        let motion = match phase {
+            BarPhase::Entering => {
+                LayerMotion::From { opacity: 0.0, offset: LogicalPoint { x: 0.0, y: 0.0 }, timing: INSTRUMENTS.enter }
+            }
+            BarPhase::Shown | BarPhase::Leaving => LayerMotion::None,
         };
-        LayerScene { layers: vec![LayerSpec::painted(layer, placed.bounds(), true).with_motion(motion)] }
+        let spec = LayerSpec::painted(layer, placed.bounds(), phase != BarPhase::Leaving).with_motion(motion);
+        let spec = if phase == BarPhase::Leaving { spec.with_leave(INSTRUMENTS.exit) } else { spec };
+        LayerScene { layers: vec![spec] }
+    }
+
+    /// The scene once painted, while the session closes: no layer, so the
+    /// bar fades out over the frozen frame in the same commit.
+    pub(in crate::ui) fn settled_scene(&self, phase: BarPhase) -> Option<LayerScene> {
+        (phase == BarPhase::Leaving).then(LayerScene::default)
     }
 }
 
@@ -131,7 +172,7 @@ impl BarState {
 
 #[cfg(test)]
 mod tests {
-    use super::{BarControl, BarPlaced, BarState};
+    use super::{BarControl, BarPhase, BarPlaced, BarState};
     use crate::render::{LogicalPoint, LogicalRect};
 
     const SNAP: usize = 2;
@@ -163,6 +204,30 @@ mod tests {
     }
 
     #[test]
+    fn a_tip_is_the_hovered_control_s_words_and_place_and_the_leaving_bar_has_no_layer() {
+        let mut bar = bar();
+        let tipped = BarControl { part: CLOSE, option: 0 };
+        if let Some(placed) = bar.placed.as_mut() {
+            placed.tips.push((tipped, "Close".to_owned()));
+        }
+        bar.hover(Some(at(10.0, 10.0)));
+        assert_eq!(bar.tipped_hover(), None, "the snap toggle has no tip");
+        assert_eq!(bar.hovered_tip(), None);
+        bar.hover(Some(at(50.0, 10.0)));
+        assert_eq!(bar.tipped_hover(), Some(tipped));
+        let (words, place) = bar.hovered_tip().expect("a tip");
+        assert_eq!((words.as_str(), place.left, place.right), ("Close", 40.0, 72.0));
+        let layer = crate::render::LayerKey(1);
+        let shown = bar.scene(layer, BarPhase::Shown);
+        assert_eq!(shown.layers.len(), 1);
+        assert!(shown.layers[0].leave.is_none(), "a bar that moves or hides for a drag drops at once");
+        let closing = bar.scene(layer, BarPhase::Leaving);
+        assert!(closing.layers[0].leave.is_some(), "a closing bar fades when its layer is dropped");
+        assert_eq!(bar.settled_scene(BarPhase::Leaving), Some(Default::default()), "and it is dropped in the same commit");
+        assert_eq!(bar.settled_scene(BarPhase::Shown), None);
+    }
+
+    #[test]
     fn hover_and_press_let_go_when_the_bar_is_not_drawn() {
         let mut bar = bar();
         assert!(bar.hover(Some(at(10.0, 10.0))));
@@ -171,6 +236,6 @@ mod tests {
         bar.placed_now(None);
         assert!(!bar.holds_press());
         assert_eq!(bar.hovered, None);
-        assert!(bar.scene(crate::render::LayerKey(1), true).layers.is_empty(), "no bar, no layer");
+        assert!(bar.scene(crate::render::LayerKey(1), BarPhase::Entering).layers.is_empty(), "no bar, no layer");
     }
 }

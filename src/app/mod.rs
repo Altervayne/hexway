@@ -33,6 +33,7 @@ mod state;
 mod status;
 mod takeover;
 mod terminal;
+mod tip_surface;
 mod theme_choice;
 mod uninstall;
 mod windows;

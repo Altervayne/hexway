@@ -3245,6 +3245,7 @@ copied = {value} copiée
 picked = {value} prélevée
 hdr = Écran HDR : la valeur est celle de la plage standard.
 history_not_saved = L'historique des couleurs n'a pas pu être enregistré.
+refresh_tip = Actualiser l'écran figé (R)
 
 [hexspan]
 spacing = Écarts
@@ -3256,11 +3257,14 @@ hint_box = Faites glisser un cadre pour le mesurer. Échap pour annuler.
 one_screen = Mesure un seul écran à la fois.
 at_scale = {value} à {scale} %
 copied = {value} copié
+snap_tip = Magnétisme des bords (S)
+loupe_tip = Loupe (L)
 
 [screen_tool]
 grab_too_slow = Les écrans n'ont pas pu être figés à temps : rien ne s'est ouvert.
 screens_changed = Les écrans ont changé : rien n'a été copié.
 not_over_fullscreen = Indisponible au-dessus d'une application en plein écran.
+tip_close = Fermer
 
 [hexpick.history]
 title = Historique des couleurs

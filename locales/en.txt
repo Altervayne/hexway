@@ -4371,6 +4371,8 @@ picked = Picked {value}
 hdr = HDR screen: the value is the standard-range colour.
 # On the run chip: the pick could not be added to the colour history.
 history_not_saved = The colour history could not be saved.
+# The tip on the bar's Refresh button.
+refresh_tip = Refresh the frozen screen (R)
 
 [hexspan]
 # Hexspan, the screen ruler, over the frozen screens. Its modes, on its bar.
@@ -4391,6 +4393,9 @@ at_scale = {value} at {scale} %
 # On the run chip once a measurement is copied. {value}: what was copied,
 # code that never changes with the language ("300 x 120").
 copied = Copied {value}
+# The tips on the bar's snap and loupe toggles.
+snap_tip = Snap to edges (S)
+loupe_tip = Loupe (L)
 
 [screen_tool]
 # On the run chip: a screen was plugged, unplugged or rescaled while a
@@ -4402,6 +4407,8 @@ grab_too_slow = The screens could not be frozen in time, so nothing opened.
 # On the run chip: a screen tool cannot open over an app in exclusive
 # fullscreen, such as a game.
 not_over_fullscreen = Not over a fullscreen app.
+# The tip on a screen tool bar's Close button.
+tip_close = Close
 
 [hexpick.history]
 # Hexpick's colour history window: its title, its button on the bar and

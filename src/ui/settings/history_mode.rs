@@ -5,6 +5,9 @@
 //! Hexpick facts; what a click asks goes out as an action for the
 //! application, which owns the clipboard, the history and the favourites.
 
+// -- Std Imports --
+use std::time::Instant;
+
 // -- Crate Imports --
 use super::geometry::Regions;
 use super::outcome::{CaptionCommand, ColourAction, SettingsAction, SettingsOutcome};
@@ -13,7 +16,9 @@ use super::{CaptionLayout, Page, SettingsView};
 use crate::config::BarStyle;
 use crate::locale::Catalog;
 use crate::render::theme::Palette;
-use crate::render::{Error as RenderError, Fill, GlyphFinish, LogicalRect, RenderContext, Shape, TextAlignment, TextStyle};
+use crate::render::{
+    Error as RenderError, Fill, GlyphFinish, LogicalRect, MotionScale, RenderContext, Shape, TextAlignment, TextStyle,
+};
 use crate::ui::glyphs::glyph_edit::PIN;
 use crate::ui::glyphs::glyph_instruments::EYEDROPPER;
 use crate::ui::hexpick::{
@@ -98,6 +103,7 @@ impl SettingsView {
             style: self.style,
             hover: as_history(self.hover),
             pressed: as_history(self.pressed),
+            flash: state.flash_level(Instant::now()),
             focus: as_history(self.focus),
             scroll: self.scroll,
             focus_visible: self.focus_visible,
@@ -153,6 +159,9 @@ impl SettingsView {
             HistoryTarget::Format(index) => match (state.current, formats.get(index)) {
                 (Some(colour), Some((format, _))) => {
                     let text = colour_in_format(*format, colour);
+                    if self.motion_scale != MotionScale::Off {
+                        state.flash = Some((index, Instant::now()));
+                    }
                     SettingsOutcome::action(SettingsAction::Colour(ColourAction::Copy { text, colour }))
                 }
                 _ => SettingsOutcome::unchanged(),
@@ -162,6 +171,7 @@ impl SettingsView {
                     state.second = Some(colour);
                 } else {
                     state.current = Some(colour);
+                    state.flash = None;
                 }
                 SettingsOutcome::redraw(true)
             }
@@ -172,6 +182,7 @@ impl SettingsView {
                 };
                 state.current = Some(second);
                 state.second = Some(current);
+                state.flash = None;
                 SettingsOutcome::redraw(true)
             }
             HistoryTarget::ClearAsk => {
@@ -187,6 +198,12 @@ impl SettingsView {
                 SettingsOutcome::action(SettingsAction::Colour(ColourAction::ClearHistory))
             }
         }
+    }
+
+    /// Whether a copied row's wash still fades at `now`; once it has, it is
+    /// let go.
+    pub fn history_flash_running(&mut self, now: Instant) -> bool {
+        self.history_state.as_mut().is_some_and(|state| state.flash_settle(now))
     }
 
     /// Esc while Clear history asks: it does not clear.

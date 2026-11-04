@@ -79,6 +79,9 @@ impl AppState {
             TimerTick::Notice => self.on_notice_timer(),
             TimerTick::KeepOrRevert => self.on_guard_timer(),
             TimerTick::MoveBar => self.on_move_bar_timer(),
+            TimerTick::OverlayTip => self.on_overlay_tip_timer(),
+            TimerTick::OverlayCue => self.on_overlay_cue_timer(),
+            TimerTick::CopiedFlash => self.on_copied_flash_timer(),
             TimerTick::Unrecognized => {}
         }
     }

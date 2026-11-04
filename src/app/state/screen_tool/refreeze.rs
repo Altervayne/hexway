@@ -120,6 +120,7 @@ impl AppState {
         if let ActiveTool::Pick(tool) = &mut session.tool {
             tool.refreshed(&session.frames);
         }
+        self.flash_frame();
         self.invalidate_overlays();
     }
 }

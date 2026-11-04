@@ -6,7 +6,7 @@
 // -- Crate Imports --
 use super::history_window::{Drawn, FORMATS_TOP, HistoryTarget, SIDE, Scene, colour_in_format};
 use crate::config::CopyFormat;
-use crate::render::{Error as RenderError, Fill, LogicalRect, RenderContext, Shape, TextAlignment, TextStyle};
+use crate::render::{Color, Error as RenderError, Fill, LogicalRect, RenderContext, Shape, TextAlignment, TextStyle};
 use crate::ui::glyphs::{glyph_edit, glyph_tools};
 use crate::ui::settings_copy as copy;
 
@@ -44,6 +44,11 @@ pub(super) fn draw_formats(
         if index > 0 {
             let line = LogicalRect { left: row.left + 12.0, right: row.right - 12.0, bottom: row.top + 1.0, ..row };
             context.fill_rect(line, palette.stroke_subtle)?;
+        }
+        if let Some((_, level)) = scene.flash.filter(|(flashed, _)| *flashed == index) {
+            let plate = LogicalRect { left: row.left + 4.0, top: row.top + 4.0, right: row.right - 4.0, bottom: row.bottom - 4.0 };
+            let wash = Color { alpha: palette.accent_wash_strong.alpha * level, ..palette.accent_wash_strong };
+            context.fill_shape(&Shape::RoundedRect { bounds: plate, radius: if scene.radius() > 0.0 { 6.0 } else { 0.0 } }, Fill::Solid(wash))?;
         }
         if current.is_some() && (hovered || pressed) {
             let plate = LogicalRect { left: row.left + 4.0, top: row.top + 4.0, right: row.right - 4.0, bottom: row.bottom - 4.0 };

@@ -5,12 +5,16 @@
 //! means: copy a format, star a colour, clear the history, pick again. Keep on
 //! top is the window's own state, applied to the window at once.
 
+// -- Std Imports --
+use std::time::Instant;
+
 // -- Crate Imports --
 use super::super::AppState;
 use super::super::settings_instance::SettingsInstance;
 use super::super::settings_lifecycle::{SettingsOpening, bring_forward};
 use super::super::settings_window::Pane;
 use super::super::start_close::StartClose;
+use super::super::timers::{COPIED_FLASH_STEP, COPIED_FLASH_TIMER};
 use super::centred_client;
 use crate::platform::WindowHandle;
 use crate::ui::{ColourAction, HISTORY_SIZE};
@@ -68,6 +72,29 @@ impl AppState {
         }
     }
 
+    /// A format row was copied: its wash fades over the next steps.
+    fn start_copied_flash(&mut self) {
+        let running = self.settings_app.history_window.as_mut().is_some_and(|instance| {
+            instance.handle.invalidate_all();
+            instance.view.history_flash_running(Instant::now())
+        });
+        if running {
+            let _ = self.host.handle().start_interval_timer(COPIED_FLASH_TIMER, COPIED_FLASH_STEP);
+        }
+    }
+
+    /// A step of the copied row's flash: the window draws its wash again, and
+    /// the timer stops once it has faded.
+    pub(in crate::app::state) fn on_copied_flash_timer(&mut self) {
+        let running = self.settings_app.history_window.as_mut().is_some_and(|instance| {
+            instance.handle.invalidate_all();
+            instance.view.history_flash_running(Instant::now())
+        });
+        if !running {
+            self.host.handle().stop_timer(COPIED_FLASH_TIMER);
+        }
+    }
+
     /// What the colour history window asked for.
     pub(in crate::app::state) fn act_on_colour(&mut self, action: ColourAction) {
         match action {
@@ -77,6 +104,7 @@ impl AppState {
                     self.copy_to_clipboard(owner, text.clone());
                 }
                 self.say_copied_colour(text, colour);
+                self.start_copied_flash();
             }
             ColourAction::Star(colour) => self.toggle_favourite(colour),
             ColourAction::ClearHistory => self.clear_pick_history(),
