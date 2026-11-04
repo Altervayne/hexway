@@ -130,7 +130,7 @@ impl AppState {
     /// member first; added as a new member only when no such member is free.
     pub(in crate::app::state) fn add_or_bind(&mut self, hive: &HiveRecord, bits: isize) {
         let bound = {
-            let candidates = candidates_of(&self.windows.model);
+            let candidates = candidates_of(&self.windows.model, &self.windows.net);
             let Some(at) = candidates.iter().position(|candidate| candidate.window.bits() == bits) else {
                 return;
             };
@@ -163,7 +163,7 @@ impl AppState {
             return;
         };
         let member = {
-            let candidates = candidates_of(&self.windows.model);
+            let candidates = candidates_of(&self.windows.model, &self.windows.net);
             let candidate = candidates.iter().find(|candidate| {
                 candidate.window.bits() == window && candidate.window.process_id() == process
             });

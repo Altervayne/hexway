@@ -98,7 +98,7 @@ impl AppState {
             .map(|screen| (screen.record, screen.device_name))
             .collect();
         let (members, away, titles) = {
-            let candidates = candidates_of(&self.windows.model);
+            let candidates = candidates_of(&self.windows.model, &self.windows.net);
             let spots = self.hive_spots(&hive, &candidates);
             let guessed = self.hives.bindings.guessed(&hive, &candidates, &expanded_path, &spots);
             self.hives.guessed.retain(|(id, _)| *id != hive.id);

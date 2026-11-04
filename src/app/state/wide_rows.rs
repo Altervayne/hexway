@@ -76,7 +76,7 @@ impl AppState {
     pub(super) fn on_new_window_row_click(&mut self, bar: WindowHandle, key: u64) {
         self.close_flyout(false);
         if let Some(slot) = self.slot_on(bar, key) {
-            self.launch_from_slot(&slot, false);
+            self.launch_slot(&slot, false, true);
         }
     }
 }

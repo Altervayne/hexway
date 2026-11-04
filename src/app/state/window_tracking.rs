@@ -12,6 +12,7 @@ use super::AppState;
 use super::drag_hover::DwellSpot;
 use super::timers::{LABEL_DELAY, LABEL_TIMER};
 use crate::app::windows::app_lookup::AppLookup;
+use crate::app::windows::click_net::ClickNet;
 use crate::app::windows::clicks::PressSample;
 use crate::app::windows::grouping::ListSlot;
 use crate::app::windows::launch_pending::{PENDING_WAIT, PendingLaunches};
@@ -60,6 +61,8 @@ pub(super) struct WindowTracking {
     pub(super) launched: Vec<(u32, Instant)>,
     /// What was active at the last press on a window button.
     pub(super) press: Option<PressSample<WindowHandle>>,
+    /// The check on pinned clicks whose switch showed nothing (`click_net`).
+    pub(super) net: ClickNet<WindowHandle>,
     /// A middle or right press on a window button, until its release.
     pub(super) other_press: Option<(WindowHandle, WindowButtonHit, MouseButton)>,
     /// A right press away from a bar's window buttons, and its menu, until its release.
@@ -120,6 +123,7 @@ impl AppState {
         let mut wanted = Vec::new();
         let mut uncloaked = Vec::new();
         let serial_before = self.windows.model.last_serial();
+        self.ghosts_saw_marks(&changes.marks);
         for (bits, change) in changes.marks {
             // Always read again, whatever the marks say: a window hidden and
             // shown in one batch carries both marks and is still there.
@@ -193,6 +197,7 @@ impl AppState {
             lists.note(true);
         }
         self.note_foreground_for_hives(&came_forward);
+        self.click_check_saw_foreground(&came_forward);
         self.ask_new_windows_for_badges(serial_before, &uncloaked);
         let launched_window = wanted.iter().any(|wanted| {
             let launched = &self.windows.launched;

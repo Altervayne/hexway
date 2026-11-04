@@ -22,7 +22,7 @@ impl AppState {
         match menu_action {
             MenuAction::NewWindow => {
                 self.close_flyout(false);
-                self.launch_from_slot(slot, false);
+                self.launch_slot(slot, false, true);
             }
             MenuAction::PinToBar => {
                 self.close_flyout(true);

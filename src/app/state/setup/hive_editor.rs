@@ -21,7 +21,7 @@ use crate::ui::{HiveAction, HiveLine, HiveZone, MemberLine, MenuAction, RecordOp
 impl AppState {
     /// Every hive as the editor shows it.
     pub(in crate::app::state) fn hive_lines(&self) -> Vec<HiveLine> {
-        let candidates = candidates_of(&self.windows.model);
+        let candidates = candidates_of(&self.windows.model, &self.windows.net);
         let connected: Vec<String> = self
             .settings
             .screens

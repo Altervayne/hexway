@@ -46,7 +46,7 @@ impl AppState {
             .model
             .entries()
             .iter()
-            .filter(|entry| entry.is_listed())
+            .filter(|entry| self.switchable(entry))
         {
             let on_screen = entry.reading.screen == screen;
             let reason = if self.windows.refused.contains(&entry.window()) {

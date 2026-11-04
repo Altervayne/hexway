@@ -57,7 +57,7 @@ impl AppState {
     /// goes; a guess takes nothing out.
     pub(super) fn remove_window_from_hive(&mut self, hive: &HiveRecord, bits: isize) {
         let member = {
-            let candidates = candidates_of(&self.windows.model);
+            let candidates = candidates_of(&self.windows.model, &self.windows.net);
             let window = candidates.iter().find(|candidate| candidate.window.bits() == bits);
             window.and_then(|window| self.hives.bindings.live_member(&hive.id, window)).map(str::to_owned)
         };
@@ -83,7 +83,7 @@ impl AppState {
         let screens = self.hive_screens();
         let snapshots = snapshot_windows();
         let bound: Vec<(String, isize)> = {
-            let candidates = candidates_of(&self.windows.model);
+            let candidates = candidates_of(&self.windows.model, &self.windows.net);
             let spots = self.hive_spots(hive, &candidates);
             self.hives
                 .bindings

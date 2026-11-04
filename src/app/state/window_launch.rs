@@ -18,12 +18,13 @@ use super::AppState;
 use super::start_lifecycle::StartSource;
 use super::timers::STARTING_TIMER;
 use crate::app::windows::app_lookup::relaunch_of;
+use crate::app::windows::click_trace::launch_line;
 use crate::app::windows::grouping::ListSlot;
 use crate::app::windows::launch_pending::PENDING_WAIT;
 use crate::app::windows::slot_launch::{SlotLaunch, slot_launch};
 use crate::config::{Step, StoreOperation, TileTarget};
 use crate::locale::TextKey;
-use crate::platform::{LaunchWindow, allow_foreground};
+use crate::platform::{LaunchWindow, allow_foreground, trace_click};
 use crate::ui::copy::{NEW_WINDOW, Phrase};
 use crate::ui::{StartAnchor, StartRun};
 
@@ -45,13 +46,29 @@ impl AppState {
         slot.pin.is_some() || self.relaunch_target(slot).is_some()
     }
 
-    /// Launch from a slot: a new window of its app, or its pin. A running app
-    /// its window cannot relaunch (a helper process's) opens through its pin.
+    /// What launching from a slot runs, as `slot_launch` decides it with the
+    /// pins and apps known now.
+    pub(super) fn slot_plan(&self, slot: &ListSlot) -> SlotLaunch {
+        let pin = slot.pin.and_then(|index| self.settings.session.store().pins().get(index));
+        let installed = |name: &str| self.apps.app_name(name).is_some() || !self.apps_known();
+        slot_launch(!slot.windows.is_empty(), self.relaunch_target(slot), pin, &installed)
+    }
+
+    /// Launch from a slot as a plain click does (`launch_slot`).
     pub(super) fn launch_from_slot(&mut self, slot: &ListSlot, elevated: bool) {
+        self.launch_slot(slot, elevated, false);
+    }
+
+    /// Launch from a slot: a new window of its app, or its pin. A running app
+    /// its window cannot relaunch (a helper process's) opens through its pin;
+    /// with `fresh` (a new window asked for, or a fallback) that run never
+    /// switches to a window the pin already has.
+    pub(super) fn launch_slot(&mut self, slot: &ListSlot, elevated: bool, fresh: bool) {
         let pins = self.settings.session.store().pins().to_vec();
         let pin = slot.pin.and_then(|index| pins.get(index));
-        let installed = |name: &str| self.apps.app_name(name).is_some() || !self.apps_known();
-        let plan = slot_launch(!slot.windows.is_empty(), self.relaunch_target(slot), pin, &installed);
+        self.windows.net.fresh_run = pin.filter(|_| fresh).map(|pin| pin.record_name());
+        let plan = self.slot_plan(slot);
+        trace_click(|| launch_line(slot.key, &plan));
         let label = || pin.and_then(|pin| pin.label.clone()).unwrap_or_else(|| self.catalog().text(PINNED_APP).to_owned());
         match plan {
             SlotLaunch::Relaunch { target, packaged } => {
@@ -83,6 +100,8 @@ impl AppState {
             }
             SlotLaunch::Nothing => {}
         }
+        // A run left waiting on a trust ask never inherits it.
+        self.windows.net.fresh_run = None;
     }
 
     /// A launch from a slot is under way: the slot shows it as starting until
@@ -161,7 +180,9 @@ impl AppState {
             seam_center: None,
         });
         let run = self.terminal_command(run);
-        if runs_with_start_shut(self.start.visible, self.ask_before(&run).is_none()) {
+        let at_once = runs_with_start_shut(self.start.visible, self.ask_before(&run).is_none());
+        trace_click(|| format!("pin run: {}", if at_once { "runs at once" } else { "asks in Start" }));
+        if at_once {
             // Nothing to ask: Start stays shut, and the chip sits by this bar.
             self.runs.started_from = Some(window);
             self.run_from_start(run);

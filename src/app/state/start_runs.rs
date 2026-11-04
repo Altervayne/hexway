@@ -1,18 +1,21 @@
 //! What a run from Start launches: a tile's target through the launcher
 //! worker (an app by its AppsFolder name, a path or a URL, a `config.ini`
 //! launcher's target), the same as administrator, a program's folder with it
-//! selected, a built-in action, or an answer copied to the clipboard.
+//! selected, a built-in action, or an answer copied to the clipboard. A
+//! target that already has a window is switched to, except by the run of a
+//! pin's new-window or fallback launch.
 
 // -- Crate Imports --
 use super::AppState;
 use crate::app::power_command::start_power;
 use crate::app::windows::grouping::text_key;
 use crate::config::{TileTarget, launcher_named};
-use crate::platform::{LaunchRequest, LaunchWindow};
+use crate::platform::{LaunchRequest, LaunchWindow, trace_click};
 use crate::ui::{StartRun, WidgetAction};
 
 impl AppState {
     pub(super) fn run_from_start(&mut self, run: StartRun) {
+        let fresh = self.windows.net.take_fresh();
         // Restart and Shut down, the way Start's run names: with Shift or not.
         if let Some(power) = start_power(&run) {
             return self.run_power(power);
@@ -32,8 +35,12 @@ impl AppState {
             StartRun::Command { target, label } => self.run_quick_command(&target, &label),
             StartRun::SwitchTo(window) => self.activate_window(window as isize, None),
             StartRun::NewWindow(app) => self.launch_start_app_again(app),
-            StartRun::Open { target, .. } if self.running_window_of(&target).is_some() => {
+            StartRun::Open { target, record, .. }
+                if switches_to_running(record.as_deref(), fresh.as_deref())
+                    && self.running_window_of(&target).is_some() =>
+            {
                 if let Some(window) = self.running_window_of(&target) {
+                    trace_click(|| format!("start run: switches to {window:x} instead of launching"));
                     self.activate_window(window, None);
                 }
             }
@@ -86,6 +93,14 @@ impl AppState {
     }
 }
 
+/// Whether opening a target that already has a window switches to that
+/// window instead of launching, for a run from the record `record`. The run
+/// of a pin's new-window or fallback launch (`fresh`) never does: a new
+/// window was asked for, or the window found may be one nobody can see.
+fn switches_to_running(record: Option<&str>, fresh: Option<&str>) -> bool {
+    record.is_none() || record != fresh
+}
+
 /// The Explorer launch that selects `path` in its folder. Explorer parses its
 /// own command line and splits on commas, so the path is quoted inside the
 /// one `/select,` argument, always; a path holds no quote of its own.
@@ -105,8 +120,17 @@ fn folder_request(path: String) -> LaunchRequest {
 
 #[cfg(test)]
 mod tests {
-    use super::folder_request;
+    use super::{folder_request, switches_to_running};
     use crate::platform::LaunchWindow;
+
+    #[test]
+    fn only_a_pins_new_window_or_fallback_run_skips_the_switch_to_its_running_window() {
+        assert!(switches_to_running(Some("pin.discord"), None), "a plain click on a pin, as before");
+        assert!(!switches_to_running(Some("pin.discord"), Some("pin.discord")));
+        assert!(switches_to_running(Some("pin.notes"), Some("pin.discord")), "another pin's run");
+        assert!(switches_to_running(Some("tile.notes"), None));
+        assert!(switches_to_running(None, Some("pin.discord")));
+    }
 
     #[test]
     fn the_folder_launch_selects_the_path_in_explorer() {

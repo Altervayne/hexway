@@ -213,7 +213,7 @@ impl AppState {
         let mut fresh: Vec<&crate::config::HiveMember> =
             hive.members.iter().filter(|member| !known.contains(&member.id)).collect();
         fresh.sort_by_key(|member| member.order);
-        let candidates = super::hive_state::candidates_of(&self.windows.model);
+        let candidates = super::hive_state::candidates_of(&self.windows.model, &self.windows.net);
         for (member, bits) in fresh.iter().zip(windows) {
             if let Some(candidate) = candidates.iter().find(|candidate| candidate.window.bits() == *bits) {
                 self.hives.bindings.rebind(&hive.id, &member.id, candidate);

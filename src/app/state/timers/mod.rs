@@ -122,6 +122,10 @@ pub(super) const BAND_CHECK_TIMER: TimerId = TimerId(43);
 pub(super) const RESTORE_CHECK_TIMER: TimerId = TimerId(49);
 /// The one-shot end of the wait for a screen tool's frozen screens.
 pub(super) const GRAB_DEADLINE_TIMER: TimerId = TimerId(50);
+/// The one-shot end of the wait for the window a pinned click switched to
+/// to show, after which the pin is launched; and how long it waits.
+pub(super) const CLICK_CHECK_TIMER: TimerId = TimerId(51);
+pub(super) const CLICK_CHECK_WAIT: Duration = Duration::from_secs(1);
 
 // #################
 // # Timer routing #
@@ -204,6 +208,8 @@ pub(super) enum TimerTick {
     RestoreCheck,
     /// A screen tool's frozen screens may be late.
     GrabDeadline,
+    /// The window a pinned click switched to has had its time to show.
+    ClickCheck,
     /// A timer of the hover card's or the tray's own surfaces.
     Surface(surface_timers::SurfaceTick),
     /// No timer of ours: an unknown id or a tick on another window; ignored.
@@ -254,6 +260,7 @@ pub(super) fn route_timer_tick(fired_on_host: bool, timer: TimerId) -> TimerTick
         BAND_CHECK_TIMER => TimerTick::BandCheck,
         RESTORE_CHECK_TIMER => TimerTick::RestoreCheck,
         GRAB_DEADLINE_TIMER => TimerTick::GrabDeadline,
+        CLICK_CHECK_TIMER => TimerTick::ClickCheck,
         other => surface_timers::surface_tick(other).map_or(TimerTick::Unrecognized, TimerTick::Surface),
     }
 }

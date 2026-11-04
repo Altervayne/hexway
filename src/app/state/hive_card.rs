@@ -25,7 +25,7 @@ use crate::ui::{CardMiniature, CardZone, FlyoutRow, MenuAction, button_face};
 impl AppState {
     /// The rows of `hive`'s card.
     pub(super) fn hive_card_rows(&self, hive: &HiveRecord) -> Vec<FlyoutRow> {
-        let candidates = candidates_of(&self.windows.model);
+        let candidates = candidates_of(&self.windows.model, &self.windows.net);
         let bound = self.hive_bound(hive, &candidates);
         let lead = hive.lead_member().map(|member| member.id.clone());
         let mode = hive.mode_or(self.settings.effective.hives.default_mode);

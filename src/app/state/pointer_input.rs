@@ -42,6 +42,9 @@ impl AppState {
     /// foreground; the click acts at the release.
     pub(super) fn on_bar_mouse_input(&mut self, window: WindowHandle, event: MouseEvent) {
         let front = self.follow_press_front(event);
+        if matches!(event, MouseEvent::Pressed { .. }) {
+            self.click_check_saw_press(window);
+        }
         let taken = if self.on_move_bar_mouse(window, event) {
             Some("move")
         } else if self.on_pop_mouse(window, event) {
@@ -130,7 +133,7 @@ impl AppState {
         }
 
         if button {
-            trace_click(|| format!("bar {:?} {event:?} over {}: opens {:?}, acts {:?}, window {:?}", self.bar_index(window), traced_foreground(), outcome.pressed_opens, outcome.action, outcome.window_press));
+            trace_click(|| format!("bar {:?} {event:?} over {}: opens {:?}, acts {:?}, press {:?}, click {:?}", self.bar_index(window), traced_foreground(), outcome.pressed_opens, outcome.action, outcome.window_press, outcome.window_click));
         }
         if outcome.pressed {
             let kind = outcome.pressed_opens.and_then(StatusKind::of_action);

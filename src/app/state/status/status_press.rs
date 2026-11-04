@@ -116,7 +116,7 @@ impl AppState {
     pub(in crate::app::state) fn focus_back_to_app(&self) {
         let entries = self.windows.model.entries().iter();
         let listed: Vec<(isize, u64)> = entries
-            .filter(|entry| entry.is_listed() && entry.window().is_alive())
+            .filter(|entry| self.switchable(entry) && entry.window().is_alive())
             .map(|entry| (entry.bits(), entry.last_active))
             .collect();
         let target = focus_back_target(window_before_shell(), &listed);

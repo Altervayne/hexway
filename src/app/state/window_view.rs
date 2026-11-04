@@ -84,7 +84,7 @@ impl AppState {
                 Vec::new()
             };
             let lookup = &self.windows.lookup;
-            let on_this_bar = |entry: &WindowEntry| place.lists(entry.reading.screen.as_deref());
+            let on_this_bar = |entry: &WindowEntry| place.lists(entry.reading.screen.as_deref()) && !self.windows.net.hides(entry.window());
             let pin_of =
                 |entry: &WindowEntry| pins.iter().position(|pin| pin_holds(pin, entry, lookup));
             let rules = ListRules {

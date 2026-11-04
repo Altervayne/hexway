@@ -156,7 +156,7 @@ impl AppState {
             .model
             .entries()
             .iter()
-            .filter(|entry| entry.is_listed())
+            .filter(|entry| self.switchable(entry))
             .filter(|entry| !self.runs.windows.claimed.contains(&entry.window()))
             .filter(|entry| test(matcher, &facts_of(entry)))
             .max_by_key(|entry| entry.last_active)
@@ -233,7 +233,7 @@ impl AppState {
             return;
         };
         let hive = waiting.hive.clone();
-        let candidates = candidates_of(&self.windows.model);
+        let candidates = candidates_of(&self.windows.model, &self.windows.net);
         if let Some(candidate) = candidates.iter().find(|candidate| candidate.window == window) {
             self.hives.bindings.rebind(&hive, &member, candidate);
         }

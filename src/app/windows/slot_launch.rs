@@ -45,13 +45,34 @@ pub(in crate::app) fn slot_launch(
     }
 }
 
+/// Whether `launch` stops on a question before it runs: an installed app
+/// never does, a program pin as `asks` reads its target's trust, and what is
+/// no pin's own launch counts as asking.
+pub(in crate::app) fn launch_asks(launch: &SlotLaunch, asks: impl FnOnce(&TileTarget) -> bool) -> bool {
+    match launch {
+        SlotLaunch::Pin(_) => false,
+        SlotLaunch::PinThroughTrust(target) => asks(target),
+        SlotLaunch::Relaunch { .. } | SlotLaunch::Nothing => true,
+    }
+}
+
 // #########
 // # Tests #
 // #########
 
 #[cfg(test)]
 mod tests {
-    use super::{SlotLaunch, slot_launch};
+    use super::{SlotLaunch, launch_asks, slot_launch};
+
+    #[test]
+    fn only_a_program_pin_reads_its_trust_and_an_installed_app_never_asks() {
+        let program = TileTarget::Path("C:\\Tools\\tool.exe".to_owned());
+        assert!(!launch_asks(&SlotLaunch::Pin(TileTarget::App("Calc!App".to_owned())), |_| true));
+        assert!(launch_asks(&SlotLaunch::PinThroughTrust(program.clone()), |target| *target == program));
+        assert!(!launch_asks(&SlotLaunch::PinThroughTrust(program.clone()), |_| false), "trusted");
+        assert!(launch_asks(&SlotLaunch::Nothing, |_| false));
+        assert!(launch_asks(&SlotLaunch::Relaunch { target: program, packaged: false }, |_| false));
+    }
     use crate::config::{TileTarget, TrustFile, made_pin_trust, store_from_text, untrusted_pin};
 
     const PINS: &str = "[pin.p]\norder = 1\ntarget = path:C:\\Tools\\tool.exe\n\

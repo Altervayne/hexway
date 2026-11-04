@@ -23,6 +23,7 @@ impl AppState {
                 self.calendar_moment_ticked();
                 self.tick_status();
                 self.tick_takeover();
+                self.click_net_tick();
                 self.mark_busy_for_setup();
                 self.tick_start_badges(reading.second);
                 for index in 0..self.bars.len() {
@@ -63,6 +64,7 @@ impl AppState {
             TimerTick::BandCheck => self.on_band_check_timer(),
             TimerTick::RestoreCheck => self.on_restore_check_timer(),
             TimerTick::GrabDeadline => self.on_grab_deadline(),
+            TimerTick::ClickCheck => self.on_click_check_timer(),
             TimerTick::Surface(tick) => self.run_surface_tick(tick),
             TimerTick::PreviewShow => self.on_preview_show_timer(),
             TimerTick::PreviewHide => self.on_preview_hide_timer(),

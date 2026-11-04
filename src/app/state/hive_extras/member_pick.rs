@@ -59,7 +59,7 @@ impl AppState {
             return;
         };
         let (rows, mark) = {
-            let candidates = candidates_of(&self.windows.model);
+            let candidates = candidates_of(&self.windows.model, &self.windows.net);
             let bound = self.hive_bound(&hive, &candidates);
             let held = bound.iter().find(|(known, _)| *known == id).and_then(|(_, at)| *at);
             let choices = self.hives.bindings.choices(&hive, &id, &candidates, &bound, &expanded_path);
@@ -108,7 +108,7 @@ impl AppState {
             .map(|screen| (screen.record, screen.device_name))
             .collect();
         let placed = {
-            let candidates = candidates_of(&self.windows.model);
+            let candidates = candidates_of(&self.windows.model, &self.windows.net);
             let Some(chosen) = candidates.iter().find(|candidate| candidate.window.bits() == bits) else {
                 return;
             };

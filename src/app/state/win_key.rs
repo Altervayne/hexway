@@ -134,15 +134,16 @@ impl AppState {
             front,
             recent,
         );
-        let slot = slot.clone();
+        let (slot, plain) = (slot.clone(), !mods.shift && !mods.control && !mods.alt);
         match plan {
             WinNumberAct::Nothing => {}
             WinNumberAct::Menu => self.open_window_menu(bar, slot.key, press.previous),
+            WinNumberAct::LaunchNew { .. } if plain && self.fallback_starting(slot.key) => {}
             WinNumberAct::LaunchNew { elevated } => {
                 self.close_flyout(false);
-                self.launch_from_slot(&slot, elevated);
+                self.launch_slot(&slot, elevated, mods.shift);
             }
-            WinNumberAct::Activate(bits) => self.activate_window(bits, Some(slot.key)),
+            WinNumberAct::Activate(bits) => self.activate_checked(bar, &slot, bits, plain),
             WinNumberAct::Minimize(bits) => {
                 self.close_flyout(false);
                 self.windows.guard.arm(slot.key, std::time::Instant::now());

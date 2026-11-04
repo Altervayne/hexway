@@ -35,6 +35,7 @@ impl AppState {
             return;
         }
         self.end_screen_tool_for_start();
+        self.click_check_saw_start();
         self.drop_hover_card();
         if !self.start.visible {
             self.start.return_to = self.return_window(self.press_active_now().previous);

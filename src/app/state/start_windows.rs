@@ -12,17 +12,17 @@ use super::AppState;
 use crate::app::windows::bar_place::{initial_of, program_name};
 use crate::app::windows::grouping::{ListRules, ListSlot, list_slots};
 use crate::app::windows::identity::program_path;
-use crate::app::windows::model::WindowEntry;
 use crate::config::{TileTarget, WindowGrouping, resolve_start_layout};
 use crate::ui::{IconOf, StartWindow};
 
 impl AppState {
-    /// The slots of every listed window, grouped by app, pins aside.
+    /// The slots of every window a switch may reach, grouped by app, pins
+    /// aside.
     fn app_slots(&self) -> Vec<ListSlot> {
         let rules = ListRules {
             grouping: WindowGrouping::App,
             pins: &[],
-            on_this_bar: &|_| true,
+            on_this_bar: &|entry| self.switchable(entry),
             pin_of: &|_| None,
         };
         list_slots(&self.windows.model, &rules)
@@ -96,15 +96,12 @@ impl AppState {
     }
 
     /// The window a Start target switches to: of the app or program it opens,
-    /// on this desktop, the one used most lately.
+    /// on this desktop, the one used most lately, never one the click check
+    /// gave up on.
     pub(super) fn running_window_of(&self, target: &TileTarget) -> Option<isize> {
-        self.windows
-            .model
-            .entries()
-            .iter()
-            .filter(|entry| entry.is_listed() && self.windows.lookup.opens(target, entry))
-            .max_by_key(|entry| entry.last_active)
-            .map(WindowEntry::bits)
+        let entries = self.windows.model.entries().iter();
+        let opening = entries.filter(|entry| self.windows.lookup.opens(target, entry));
+        self.windows.net.running_pick(opening.map(|entry| (entry.window(), entry.is_listed(), entry.last_active)))
     }
 
     /// Launch an app Start lists again, by its group.

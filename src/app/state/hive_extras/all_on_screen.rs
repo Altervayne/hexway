@@ -38,7 +38,7 @@ impl AppState {
             .model
             .entries()
             .iter()
-            .filter(|entry| entry.is_listed() && entry.reading.screen.as_deref() == Some(screen.as_str()))
+            .filter(|entry| self.switchable(entry) && entry.reading.screen.as_deref() == Some(screen.as_str()))
             .cloned()
             .collect();
         entries.sort_by_key(|entry| {

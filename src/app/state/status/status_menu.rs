@@ -119,7 +119,7 @@ impl AppState {
             .iter()
             .find(|entry| {
                 let window_app = entry.identity.as_ref().and_then(|identity| identity.app_user_model_id.as_deref());
-                entry.is_listed() && player_matches(app_id, window_app, program_path(entry))
+                self.switchable(entry) && player_matches(app_id, window_app, program_path(entry))
             })
             .map(|entry| entry.bits())
     }

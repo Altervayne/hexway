@@ -4,7 +4,8 @@
 #[cfg(test)]
 mod tests {
     use crate::app::state::timers::{
-        APPS_SETTLE_TIMER, ARRANGER_WATCHDOG_TIMER, BAND_CHECK_TIMER, CALENDAR_RETRY_TIMER, CLOCK_TIMER, DRAG_DWELL_TIMER,
+        APPS_SETTLE_TIMER, ARRANGER_WATCHDOG_TIMER, BAND_CHECK_TIMER, CALENDAR_RETRY_TIMER, CLICK_CHECK_TIMER, CLOCK_TIMER,
+        DRAG_DWELL_TIMER,
         DRAG_FLIGHT_TIMER, DRAG_MERGE_TIMER, FACTS_RETRY_TIMER, FLYOUT_DEADLINE_TIMER, FLYOUT_MOTION_TIMER, GRAB_DEADLINE_TIMER,
         HIVE_SETTLE_TIMER, HOTKEY_RETRY_TIMER, IDENTIFY_TIMER, KEEP_REVERT_TIMER, LABEL_TIMER, MOVE_BAR_TIMER,
         NOTICE_TIMER, OUTLINE_TIMER, PREVIEW_HIDE_TIMER, PREVIEW_SHOW_TIMER, RENDER_RECOVERY_TIMER,
@@ -20,7 +21,8 @@ mod tests {
     use crate::platform::TimerId;
 
     /// Every timer id with the work it routes to on the host.
-    const HOST_TIMERS: [(TimerId, TimerTick); 45] = [
+    const HOST_TIMERS: [(TimerId, TimerTick); 46] = [
+        (CLICK_CHECK_TIMER, TimerTick::ClickCheck),
         (GRAB_DEADLINE_TIMER, TimerTick::GrabDeadline),
         (BAND_CHECK_TIMER, TimerTick::BandCheck),
         (RESTORE_CHECK_TIMER, TimerTick::RestoreCheck),

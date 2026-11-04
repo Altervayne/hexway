@@ -102,7 +102,7 @@ impl AppState {
     /// member each reopens; `None` when no closed member has one.
     pub(super) fn rebuild_plan(&self, hive: &HiveRecord, routine: &str) -> Option<RebuildPlan> {
         let closed: Vec<String> = {
-            let candidates = candidates_of(&self.windows.model);
+            let candidates = candidates_of(&self.windows.model, &self.windows.net);
             self.hive_bound(hive, &candidates)
                 .into_iter()
                 .zip(&hive.members)
@@ -173,7 +173,7 @@ impl AppState {
             return;
         }
         let (lead, held) = {
-            let candidates = candidates_of(&self.windows.model);
+            let candidates = candidates_of(&self.windows.model, &self.windows.net);
             let spots = self.hive_spots(hive, &candidates);
             let bound = self.hives.bindings.bind(hive, &candidates, &expanded_path, &spots);
             let held: Vec<_> = bound.iter().filter_map(|(_, at)| at.map(|at| candidates[at].window)).collect();
@@ -230,7 +230,7 @@ impl AppState {
         let Some(hive) = self.hive_named(hive) else {
             return true;
         };
-        let candidates = candidates_of(&self.windows.model);
+        let candidates = candidates_of(&self.windows.model, &self.windows.net);
         let members: Vec<isize> = self
             .hive_bound(&hive, &candidates)
             .iter()

@@ -136,7 +136,7 @@ impl AppState {
                 };
                 match slot.windows.as_slice() {
                     [only] => {
-                        self.activate_window(*only, Some(key));
+                        self.activate_checked(bar, &slot, *only, true);
                         self.close_flyout(false);
                     }
                     [] => {

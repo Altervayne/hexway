@@ -16,13 +16,12 @@ use super::hive_rebuild::RebuildWaiting;
 use super::routines::run_windows::facts_of;
 use crate::app::hives::binding::{Candidate, HiveBindings};
 use crate::app::hives::put_back::PutBackStack;
+use crate::app::windows::click_net::ClickNet;
 use crate::app::windows::grouping::{ListSlot, text_key};
 use crate::app::windows::model::WindowModel;
 use crate::app::windows::switch_rules::DoubleClickGuard;
 use crate::config::{HiveRecord, HotkeyChord};
-use crate::platform::{
-    ForeignWindow, HotkeyRegistration, SavedPlacement, expand_environment_variables,
-};
+use crate::platform::{ForeignWindow, HotkeyRegistration, SavedPlacement, WindowHandle, expand_environment_variables};
 use crate::ui::copy::Phrase;
 
 /// What the chip's Undo undoes.
@@ -184,12 +183,13 @@ impl AppState {
 
     /// Every tracked window as a member may bind to it.
     pub(super) fn hive_candidates(&self) -> Vec<Candidate<'_>> {
-        candidates_of(&self.windows.model)
+        candidates_of(&self.windows.model, &self.windows.net)
     }
 }
 
-/// Every window of `model` as a member may bind to it.
-pub(super) fn candidates_of(model: &WindowModel) -> Vec<Candidate<'_>> {
+/// Every window of `model` as a member may bind to it; one the click check
+/// gave up on (`net`) counts as not listed, so no switch picks it.
+pub(super) fn candidates_of<'model>(model: &'model WindowModel, net: &ClickNet<WindowHandle>) -> Vec<Candidate<'model>> {
     model
         .entries()
         .iter()
@@ -198,7 +198,7 @@ pub(super) fn candidates_of(model: &WindowModel) -> Vec<Candidate<'_>> {
             generation: entry.generation,
             facts: facts_of(entry),
             last_active: entry.last_active,
-            listed: entry.is_listed(),
+            listed: net.switchable(entry.is_listed(), entry.window()),
         })
         .collect()
 }

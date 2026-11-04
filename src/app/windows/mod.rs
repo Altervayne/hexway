@@ -9,6 +9,8 @@ pub(super) mod bar_place;
 pub(super) mod calls;
 #[cfg(test)]
 mod calls_tests;
+pub(super) mod click_net;
+pub(super) mod click_trace;
 pub(super) mod clicks;
 pub(super) mod finish_rules;
 pub(super) mod flyout_refresh;

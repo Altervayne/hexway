@@ -6,7 +6,10 @@
 //! release the click table decides, and any activation runs first, before the
 //! open picker hides or anything slow happens, while the click's right to the
 //! foreground is fresh. Every switch or minimize a click asks arms the
-//! button's double-click guard, whatever Windows does with it.
+//! button's double-click guard, whatever Windows does with it. A plain click
+//! on a pinned button whose switch reached a window nobody can see launches
+//! the pin shortly after, unless something that shows came forward
+//! (`window_click_check`).
 
 // -- Std Imports --
 use std::time::Instant;
@@ -14,6 +17,8 @@ use std::time::Instant;
 // -- Crate Imports --
 use super::AppState;
 use super::own_window_entry::own_pane;
+use crate::app::windows::click_net::{held_by_fallback, plain_click};
+use crate::app::windows::click_trace::{ClickExit, exit_line};
 use crate::app::windows::clicks::{
     ClickAct, ClickButton, ClickInput, ClickStep, PressActive, PressSample, button_state,
     click_active, click_steps, decide_click,
@@ -22,7 +27,7 @@ use crate::app::windows::grouping::ListSlot;
 use crate::app::windows::request_follow::ArrangeAct;
 use crate::app::windows::restore_check::restore_watch;
 use crate::app::windows::switch_rules::SwitchAttempt;
-use crate::platform::{Activation, WindowHandle, bring_forward, double_click_time, foreground};
+use crate::platform::{Activation, WindowHandle, bring_forward, double_click_time, foreground, trace_click};
 use crate::ui::WindowButtonHit;
 
 impl AppState {
@@ -65,6 +70,7 @@ impl AppState {
     ) {
         let press = self.windows.press.take();
         let active = click_active(press, &bar, hit, || self.press_active_now());
+        let earlier = self.take_click_check(hit);
         let key = match hit {
             WindowButtonHit::Overflow => {
                 if self.flyout_open_for(bar, hit) {
@@ -97,32 +103,45 @@ impl AppState {
             }
         };
         if self.hive_of_key(key).is_some() {
+            trace_click(|| exit_line(key, ClickExit::Hive));
             if input.button == ClickButton::Primary {
                 self.on_hive_click(bar, key, input.shift);
             }
             return;
         }
         if own_pane(key).is_some() {
+            trace_click(|| exit_line(key, ClickExit::OwnPane));
             if input.button == ClickButton::Primary {
                 self.on_own_button_click(key, active);
             }
             return;
         }
         let Some(slot) = self.slot_on(bar, key) else {
+            trace_click(|| exit_line(key, ClickExit::NotOnThisBar));
             return;
         };
         let tracked = (&self.windows.starting, &self.windows.guard);
         let picker_open = self.flyout_open_for(bar, hit);
         let state = button_state(&slot.windows, key, tracked, picker_open, (Instant::now(), double_click_time()));
-        let plan = decide_click(state, active, input);
+        let mut plan = decide_click(state, active, input);
+        self.trace_slot_click(&slot, (&state, active), (plan.act, input));
+        if held_by_fallback(self.fallback_starting(key), plain_click(input), plan.act) {
+            trace_click(|| exit_line(key, ClickExit::FallbackStarting));
+            plan.act = ClickAct::Nothing;
+        }
+        let mut looked = None;
         for step in click_steps(plan) {
             if step.arms_guard() {
                 self.windows.guard.arm(key, Instant::now());
             }
             match step {
-                ClickStep::Activate(bits) => self.activate_window(bits, None),
+                ClickStep::Activate(bits) => {
+                    self.activate_window(bits, None);
+                    looked = self.look_for_check(&slot, bits);
+                }
                 ClickStep::HidePicker { give_focus_back } => self.close_flyout(give_focus_back),
                 ClickStep::Act(ClickAct::Minimize(bits)) => {
+                    looked = self.look_for_check(&slot, bits);
                     self.close_flyout(false);
                     if let Some(entry) = self.windows.model.entry(bits) {
                         let window = entry.window();
@@ -131,7 +150,7 @@ impl AppState {
                 }
                 ClickStep::Act(ClickAct::Launch { elevated }) => {
                     self.close_flyout(false);
-                    self.launch_from_slot(&slot, elevated);
+                    self.launch_slot(&slot, elevated, input.button == ClickButton::Middle || input.shift);
                 }
                 ClickStep::Act(ClickAct::OpenPicker) => {
                     self.open_window_picker(bar, &slot, active.previous);
@@ -139,6 +158,7 @@ impl AppState {
                 ClickStep::Act(ClickAct::Activate(_) | ClickAct::Nothing) => {}
             }
         }
+        self.settle_click_check((bar, &slot), (plan.act, plain_click(input)), looked, earlier);
         // A preview the click did not hold goes with the click.
         if self.preview_showing().is_some() {
             self.close_flyout(false);
@@ -162,6 +182,7 @@ impl AppState {
         }
         self.windows.last_attempt = Some(SwitchAttempt::new(bits, now));
         let activation = bring_forward(window);
+        trace_click(|| format!("activation of {bits:x}: {activation:?}"));
         let taken = match activation {
             Activation::Activated => true,
             Activation::NotTaken => false,
@@ -183,6 +204,7 @@ impl AppState {
     /// A flash right after Hexway's own switch to that window means Windows
     /// refused the switch; it shows as attention, and is said once.
     pub(super) fn note_flash(&mut self, bits: isize) {
+        self.click_check_saw_flash(bits);
         let now = Instant::now();
         let refused = self
             .windows
