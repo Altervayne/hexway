@@ -85,6 +85,31 @@ impl<Request: Send + 'static> RequestWorker<Request> {
         order: ServeOrder,
         outcomes: OutcomeQueue<Outcome>,
         notify: impl Fn() + Send + 'static,
+        serve: impl FnMut(Request, &AtomicBool) -> Outcome + Send + 'static,
+    ) -> Result<RequestWorker<Request>, WorkerSpawnError> {
+        Self::spawn_in(ComApartment::enter_single_threaded, name, order, outcomes, notify, serve)
+    }
+
+    /// As `spawn`, with the worker in the multithreaded apartment: for work
+    /// whose COM objects want it, such as the image and recognition calls of
+    /// the snap output worker.
+    #[cfg_attr(not(test), expect(dead_code, reason = "no worker needs the multithreaded apartment yet"))]
+    pub fn spawn_multithreaded<Outcome: Send + 'static>(
+        name: &str,
+        order: ServeOrder,
+        outcomes: OutcomeQueue<Outcome>,
+        notify: impl Fn() + Send + 'static,
+        serve: impl FnMut(Request, &AtomicBool) -> Outcome + Send + 'static,
+    ) -> Result<RequestWorker<Request>, WorkerSpawnError> {
+        Self::spawn_in(ComApartment::enter_multithreaded, name, order, outcomes, notify, serve)
+    }
+
+    fn spawn_in<Outcome: Send + 'static>(
+        enter_apartment: fn() -> ComApartment,
+        name: &str,
+        order: ServeOrder,
+        outcomes: OutcomeQueue<Outcome>,
+        notify: impl Fn() + Send + 'static,
         mut serve: impl FnMut(Request, &AtomicBool) -> Outcome + Send + 'static,
     ) -> Result<RequestWorker<Request>, WorkerSpawnError> {
         let (commands, command_receiver) = channel::<WorkerCommand<Request>>();
@@ -94,7 +119,7 @@ impl<Request: Send + 'static> RequestWorker<Request> {
         let thread = thread::Builder::new()
             .name(name.to_owned())
             .spawn(move || {
-                let _apartment = ComApartment::enter_single_threaded();
+                let _apartment = enter_apartment();
                 serve_until_stopped(
                     &command_receiver,
                     &thread_stop_flag,
@@ -336,6 +361,29 @@ mod tests {
         worker.signal_stop();
         worker.finish_by(Instant::now() + Duration::from_millis(100));
         assert!(started.elapsed() < Duration::from_secs(2));
+    }
+
+    #[test]
+    fn a_multithreaded_worker_serves_in_order_and_signals() {
+        let outcomes = outcome_queue();
+        let (signal, signals) = channel::<()>();
+        let worker = RequestWorker::spawn_multithreaded(
+            "test-multithreaded",
+            ServeOrder::InOrderPromptly,
+            Arc::clone(&outcomes),
+            move || {
+                let _ = signal.send(());
+            },
+            |request: u32, _: &AtomicBool| request + 1,
+        )
+        .expect("the worker starts");
+        assert!(worker.request(1) && worker.request(2));
+        let wait = Duration::from_secs(5);
+        for _ in 0..2 {
+            signals.recv_timeout(wait).expect("each answer is signalled");
+        }
+        drop(worker);
+        assert_eq!(take_outcomes(&outcomes), [2, 3]);
     }
 
     #[test]

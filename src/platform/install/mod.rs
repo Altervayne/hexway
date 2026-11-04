@@ -29,6 +29,7 @@ pub use free_space::free_space;
 pub use known_folders::{
     KnownPlace, data_folders, default_install_folder, desktop_folder, known_place, start_menu_programs_folder,
 };
+pub(in crate::platform) use known_folders::known_folder_with;
 pub use private_folder::{create_private_folder, is_private_folder};
 pub use process_end::wait_for_process_end;
 pub use program_version::{ProgramStrings, program_strings, program_version};

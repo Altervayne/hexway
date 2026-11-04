@@ -14,7 +14,7 @@ use windows::Win32::UI::Shell::{
     FOLDERID_Desktop, FOLDERID_Documents, FOLDERID_Downloads, FOLDERID_LocalAppData, FOLDERID_LocalAppDataLow,
     FOLDERID_Profile, FOLDERID_ProgramData, FOLDERID_ProgramFiles, FOLDERID_ProgramFilesX86, FOLDERID_Programs,
     FOLDERID_Public, FOLDERID_RoamingAppData, FOLDERID_SkyDrive, FOLDERID_UserProfiles, FOLDERID_UserProgramFiles,
-    FOLDERID_Windows, KF_FLAG_DONT_VERIFY, SHGetKnownFolderPath,
+    FOLDERID_Windows, KF_FLAG_DONT_VERIFY, KNOWN_FOLDER_FLAG, SHGetKnownFolderPath,
 };
 use windows::core::GUID;
 
@@ -70,9 +70,15 @@ impl KnownPlace {
 
 /// The path of the known folder `id`, whether or not it exists yet.
 fn known_folder(id: &GUID) -> Option<PathBuf> {
+    known_folder_with(id, KF_FLAG_DONT_VERIFY)
+}
+
+/// The path of the known folder `id` as `flags` ask for it: with
+/// `KF_FLAG_CREATE` the shell makes the folder when it is missing.
+pub(in crate::platform) fn known_folder_with(id: &GUID, flags: KNOWN_FOLDER_FLAG) -> Option<PathBuf> {
     // SAFETY: a GUID that outlives the call; the path it returns is freed
     // below on every path.
-    let path = unsafe { SHGetKnownFolderPath(id, KF_FLAG_DONT_VERIFY, None) }.ok()?;
+    let path = unsafe { SHGetKnownFolderPath(id, flags, None) }.ok()?;
     // SAFETY: a NUL-terminated string the shell allocated, read then freed.
     let text = unsafe {
         let text = path.to_string().ok();

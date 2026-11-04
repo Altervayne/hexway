@@ -158,7 +158,7 @@ fn reused(path: &Path, name: String) -> String {
 /// Write `bytes` into a new file at `path`, which must not exist: the file
 /// is created exclusively, so an image that appeared meanwhile is never
 /// replaced, and it must read back as written or it is removed again.
-pub(super) fn write_once(path: &Path, bytes: &[u8]) -> io::Result<()> {
+pub(crate) fn write_once(path: &Path, bytes: &[u8]) -> io::Result<()> {
     let mut file = std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)

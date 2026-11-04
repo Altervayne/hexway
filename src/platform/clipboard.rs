@@ -1,17 +1,20 @@
 //! Plain text on the clipboard: copying an answer and pasting into search.
 //! Opening and emptying the clipboard can send messages to the program that
 //! owns it, and reading a format it renders late sends one too, so both run
-//! from `run_outside_handler`, never inside a handler call.
+//! from `run_outside_handler`, never inside a handler call. Text can be marked
+//! not to upload to the cloud clipboard, and the helpers that put bytes on the open clipboard
+//! serve the image copy too (`capture::clipboard_image`).
 
 // -- Windows Imports --
 use windows::Win32::Foundation::{GlobalFree, HANDLE, HGLOBAL};
 use windows::Win32::System::DataExchange::{
     CloseClipboard, EmptyClipboard, GetClipboardData, IsClipboardFormatAvailable, OpenClipboard,
-    SetClipboardData,
+    RegisterClipboardFormatW, SetClipboardData,
 };
 use windows::Win32::System::Memory::{
     GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock,
 };
+use windows::core::w;
 
 // -- Crate Imports --
 use super::window::WindowHandle;
@@ -27,34 +30,69 @@ const MAXIMUM_PASTE_UNITS: usize = 4096;
 
 /// Put `text` on the clipboard as Unicode text, owned by `owner`.
 pub fn copy_text(owner: WindowHandle, text: &str) -> Result<(), Error> {
-    let units: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
-    let failed = || Error::ClipboardFailed(most_recent_error_code());
+    copy_unicode(owner, text, false)
+}
+
+/// Put `text` on the clipboard as Unicode text, marked not to upload to
+/// the cloud clipboard. For text read out of
+/// something the person captured.
+#[expect(dead_code, reason = "nothing copies recognized text yet")]
+pub fn copy_text_local(owner: WindowHandle, text: &str) -> Result<(), Error> {
+    copy_unicode(owner, text, true)
+}
+
+fn copy_unicode(owner: WindowHandle, text: &str, local_only: bool) -> Result<(), Error> {
+    let bytes: Vec<u8> = text.encode_utf16().chain(std::iter::once(0)).flat_map(u16::to_le_bytes).collect();
     // SAFETY: the clipboard is opened for this thread's window and closed on
-    // every path below. The block is filled while locked and unlocked before it
-    // is handed over; after a successful `SetClipboardData` the system owns it,
-    // and on failure it is freed here.
+    // every path below.
     unsafe {
-        OpenClipboard(Some(owner.hwnd())).map_err(|_| failed())?;
-        let result = (|| {
-            EmptyClipboard().map_err(|_| failed())?;
-            let block: HGLOBAL =
-                GlobalAlloc(GMEM_MOVEABLE, units.len() * size_of::<u16>()).map_err(|_| failed())?;
-            let destination = GlobalLock(block) as *mut u16;
-            if destination.is_null() {
-                let _ = GlobalFree(Some(block));
-                return Err(failed());
-            }
-            std::ptr::copy_nonoverlapping(units.as_ptr(), destination, units.len());
-            let _ = GlobalUnlock(block);
-            if SetClipboardData(UNICODE_TEXT_FORMAT, Some(HANDLE(block.0))).is_err() {
-                let _ = GlobalFree(Some(block));
-                return Err(failed());
-            }
-            Ok(())
-        })();
+        OpenClipboard(Some(owner.hwnd())).map_err(|_| Error::ClipboardFailed(most_recent_error_code()))?;
+        let result = EmptyClipboard()
+            .map_err(|_| Error::ClipboardFailed(most_recent_error_code()))
+            .and_then(|()| put_bytes(UNICODE_TEXT_FORMAT, &bytes))
+            .and_then(|()| if local_only { keep_local() } else { Ok(()) });
         let _ = CloseClipboard();
         result
     }
+}
+
+/// Hand `bytes` to the open clipboard as `format`, in a block the system
+/// owns after a successful call.
+pub(super) fn put_bytes(format: u32, bytes: &[u8]) -> Result<(), Error> {
+    let failed = || Error::ClipboardFailed(most_recent_error_code());
+    // SAFETY: the block is filled while locked and unlocked before it is
+    // handed over; after a successful `SetClipboardData` the system owns it,
+    // and on failure it is freed here. Without an open clipboard the call
+    // fails and nothing is handed over.
+    unsafe {
+        let block: HGLOBAL = GlobalAlloc(GMEM_MOVEABLE, bytes.len()).map_err(|_| failed())?;
+        let destination = GlobalLock(block) as *mut u8;
+        if destination.is_null() {
+            let _ = GlobalFree(Some(block));
+            return Err(failed());
+        }
+        std::ptr::copy_nonoverlapping(bytes.as_ptr(), destination, bytes.len());
+        let _ = GlobalUnlock(block);
+        if SetClipboardData(format, Some(HANDLE(block.0))).is_err() {
+            let error = failed();
+            let _ = GlobalFree(Some(block));
+            return Err(error);
+        }
+        Ok(())
+    }
+}
+
+/// On the open clipboard, ask Windows not to upload the content to the cloud
+/// clipboard: the `CanUploadToCloudClipboard` format, a DWORD of 0. Local
+/// clipboard history is not affected.
+pub(super) fn keep_local() -> Result<(), Error> {
+    // SAFETY: registers a format by a null-terminated name that outlives the
+    // call.
+    let format = unsafe { RegisterClipboardFormatW(w!("CanUploadToCloudClipboard")) };
+    if format == 0 {
+        return Err(Error::ClipboardFailed(most_recent_error_code()));
+    }
+    put_bytes(format, &0u32.to_le_bytes())
 }
 
 /// The clipboard's text, or `None` when it holds none or only spaces. The

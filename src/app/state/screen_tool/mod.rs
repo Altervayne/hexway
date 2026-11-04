@@ -27,6 +27,9 @@ mod overlay;
 mod pick_input;
 mod refreeze;
 mod session_host;
+mod snap_cut;
+mod snap_output;
+mod snap_save;
 mod tips;
 
 // -- Crate Imports --

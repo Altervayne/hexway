@@ -1,0 +1,99 @@
+//! What a capture reads from the frozen desktop: the pixels of a region or of
+//! every screen, as an image the output worker takes, and the windows under
+//! the pointer at the freeze, with their child rectangles clipped to them.
+//! The rules are the screen tools' (`crop`, `window_hits`); this only moves
+//! between the platform's types and theirs.
+
+// -- Crate Imports --
+use crate::platform::{ImagePixels, ScreenRectangle, WindowHit, windows_at_freeze};
+use crate::screen_tools::{FrameSet, HitWindow, VirtualRect, crop, fit_within, stitch};
+
+/// The pixels of `area`, or of every screen at its place when `area` is
+/// `None`. `None` when the area holds no pixel of any screen.
+#[cfg_attr(not(test), expect(dead_code, reason = "no capture is cut yet"))]
+pub(super) fn cut_image(frames: &FrameSet<ImagePixels>, area: Option<VirtualRect>) -> Option<ImagePixels> {
+    let picture = match area {
+        Some(area) => crop(frames, area)?,
+        None => stitch(frames)?,
+    };
+    ImagePixels::new(picture.width, picture.height, picture.bytes)
+}
+
+/// The size of a thumbnail of `image` no longer than `longest` a side.
+#[cfg_attr(not(test), expect(dead_code, reason = "no capture is cut yet"))]
+pub(super) fn thumbnail_size(image: &ImagePixels, longest: u32) -> (u32, u32) {
+    fit_within(image.width(), image.height(), longest)
+}
+
+/// The windows on the desktop now, topmost first, ready to hit-test.
+#[expect(dead_code, reason = "no capture is cut yet")]
+pub(super) fn hit_windows_now() -> Vec<HitWindow> {
+    hit_windows(&windows_at_freeze())
+}
+
+fn hit_windows(windows: &[WindowHit]) -> Vec<HitWindow> {
+    let rect = |rectangle: ScreenRectangle| VirtualRect {
+        left: rectangle.left,
+        top: rectangle.top,
+        right: rectangle.right,
+        bottom: rectangle.bottom,
+    };
+    windows
+        .iter()
+        .map(|window| {
+            let children: Vec<VirtualRect> = window.children.iter().map(|child| rect(*child)).collect();
+            HitWindow::new(window.bits, rect(window.frame), &children, window.capturable)
+        })
+        .collect()
+}
+
+// #########
+// # Tests #
+// #########
+
+#[cfg(test)]
+mod tests {
+    use super::{cut_image, hit_windows, thumbnail_size};
+    use crate::platform::{ImagePixels, ScreenRectangle, WindowHit};
+    use crate::screen_tools::{Frame, FrameSet, VirtualPoint, VirtualRect, uncapturable_in, window_at};
+
+    fn frame(left: i32, top: i32, width: u32, height: u32, bgra: [u8; 4]) -> Frame<ImagePixels> {
+        let pixels = ImagePixels::new(width, height, bgra.repeat(width as usize * height as usize)).unwrap();
+        Frame::new(VirtualPoint { x: left, y: top }, width, height, 96, pixels).expect("a whole frame")
+    }
+
+    fn rectangle(left: i32, top: i32, right: i32, bottom: i32) -> ScreenRectangle {
+        ScreenRectangle { left, top, right, bottom }
+    }
+
+    #[test]
+    fn a_region_and_the_whole_desktop_are_cut_from_the_same_frames() {
+        let frames = FrameSet::new(vec![frame(0, 0, 4, 4, [1, 2, 3, 255]), frame(4, 0, 4, 2, [4, 5, 6, 255])]);
+        let region = cut_image(&frames, Some(VirtualRect { left: 2, top: 1, right: 6, bottom: 3 })).expect("a region");
+        assert_eq!((region.width(), region.height()), (4, 2));
+        let all = cut_image(&frames, None).expect("every screen");
+        assert_eq!((all.width(), all.height()), (8, 4));
+        assert_eq!(all.bytes().chunks_exact(4).filter(|pixel| pixel[3] == 0).count(), 8, "the gap is transparent");
+        assert!(cut_image(&frames, Some(VirtualRect { left: 50, top: 50, right: 60, bottom: 60 })).is_none());
+        assert_eq!(thumbnail_size(&all, 4), (4, 2));
+    }
+
+    #[test]
+    fn the_platform_windows_become_hit_windows_with_their_children_clipped() {
+        let windows = [
+            WindowHit { bits: 7, frame: rectangle(0, 0, 100, 100), children: vec![rectangle(50, 50, 200, 200)], capturable: false },
+            WindowHit { bits: 8, frame: rectangle(0, 0, 400, 400), children: Vec::new(), capturable: true },
+        ];
+        let hits = hit_windows(&windows);
+        assert_eq!(hits.len(), 2);
+        let top = window_at(&hits, VirtualPoint { x: 60, y: 60 }).expect("the front window");
+        assert_eq!((top.id(), top.capturable()), (7, false));
+        assert_eq!(
+            top.children_at(VirtualPoint { x: 60, y: 60 }),
+            [VirtualRect { left: 50, top: 50, right: 100, bottom: 100 }]
+        );
+        assert_eq!(window_at(&hits, VirtualPoint { x: 300, y: 300 }).map(|window| window.id()), Some(8));
+        let region = VirtualRect { left: 90, top: 90, right: 300, bottom: 300 };
+        assert_eq!(uncapturable_in(&hits, region).iter().map(|window| window.id()).collect::<Vec<_>>(), [7]);
+    }
+}

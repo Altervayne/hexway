@@ -16,6 +16,7 @@ mod thumbnail;
 mod window_arrangement;
 mod window_changes;
 mod window_enumeration;
+mod window_hits;
 mod window_icon;
 mod window_snapshot;
 mod window_stacking;
@@ -46,6 +47,7 @@ pub use window_changes::{WindowChange, take_window_changes};
 pub use window_enumeration::{
     Foreground, WindowReading, enumerate_windows, foreground, is_hexway_window, read_window,
 };
+pub use window_hits::{WindowHit, windows_at_freeze};
 pub use window_icon::window_icon;
 pub(in crate::platform) use foreign_window::{class_of, process_of, process_start};
 pub(in crate::platform) use window_identity::read_text;

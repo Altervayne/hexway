@@ -86,7 +86,7 @@ pub fn import_picture(path: &Path, longest_side: u32) -> Result<Vec<u8>, Picture
 /// # Safety
 ///
 /// `source` and `factory` belong to this thread's apartment.
-unsafe fn encode_png(
+pub(in crate::platform) unsafe fn encode_png(
     factory: &IWICImagingFactory,
     source: &IWICBitmapSource,
     width: u32,

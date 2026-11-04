@@ -4,11 +4,13 @@
 //! session (`session`) holds the frames and folds the overlays' input into
 //! intents its host carries out; Hexspan, the screen ruler (`span`), measures
 //! on the frames, and Hexpick, the colour picker (`pick`), reads colours from
-//! them.
+//! them. What Hexsnap saves is named, cut from the frames and hit-tested here
+//! too (`snap`).
 
 // Submodules.
 mod pick;
 mod session;
+mod snap;
 mod span;
 #[cfg(test)]
 mod test_support;
@@ -18,6 +20,11 @@ pub(crate) use pick::pick_tool::{PickAction, PickTool};
 pub(crate) use pick::zoom::{Loupe, Zoom};
 pub(crate) use session::frame_set::{Frame, FrameSet, Pixel, VirtualPoint, VirtualRect};
 pub(crate) use session::session_state::{CloseReason, Intent, Phase, SessionInput, SessionState, drag_threshold};
+pub(crate) use snap::crop::{crop, fit_within, stitch};
+pub(crate) use snap::file_name::{FileKind, MAXIMUM_SUFFIX, StampTime, file_stem, is_sweepable, numbered_name};
+pub(crate) use snap::window_hits::HitWindow;
+#[cfg_attr(not(test), expect(unused_imports, reason = "no overlay hit-tests windows yet"))]
+pub(crate) use snap::window_hits::{uncapturable_in, window_at};
 pub(crate) use span::edges::{Axis, Run};
 pub(crate) use span::measure::{LineMeasure, Reading};
 pub(crate) use span::shown::{Measured, SnappedEdge};
