@@ -21,9 +21,10 @@ use windows::Win32::Graphics::Direct2D::{
     ID2D1Effect, ID2D1Factory1, ID2D1StrokeStyle1,
 };
 use windows::Win32::Graphics::Direct3D::{
-    D3D_DRIVER_TYPE, D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP, D3D_FEATURE_LEVEL_11_0,
-    D3D_FEATURE_LEVEL_11_1,
+    D3D_DRIVER_TYPE, D3D_DRIVER_TYPE_WARP, D3D_FEATURE_LEVEL_11_0, D3D_FEATURE_LEVEL_11_1,
 };
+#[cfg(not(test))]
+use windows::Win32::Graphics::Direct3D::D3D_DRIVER_TYPE_HARDWARE;
 use windows::Win32::Graphics::Direct3D11::{
     D3D11CreateDevice, D3D11_CREATE_DEVICE_BGRA_SUPPORT, D3D11_SDK_VERSION, ID3D11Device,
 };
@@ -209,8 +210,17 @@ impl RenderDevice {
 // # Helpers #
 // ###########
 
+/// Create the WARP software device and say so. Tests never open a hardware
+/// device: many test threads creating GPU devices at once can crash the display
+/// driver, and WARP needs no driver at all.
+#[cfg(test)]
+fn create_d3d_device() -> Result<(ID3D11Device, D3D_DRIVER_TYPE), Error> {
+    create_d3d_device_of_type(D3D_DRIVER_TYPE_WARP).map(|device| (device, D3D_DRIVER_TYPE_WARP))
+}
+
 /// Create a hardware D3D11 device, falling back to the WARP software renderer,
 /// and say which one it is.
+#[cfg(not(test))]
 fn create_d3d_device() -> Result<(ID3D11Device, D3D_DRIVER_TYPE), Error> {
     create_d3d_device_of_type(D3D_DRIVER_TYPE_HARDWARE)
         .map(|device| (device, D3D_DRIVER_TYPE_HARDWARE))
