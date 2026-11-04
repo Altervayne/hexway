@@ -24,13 +24,20 @@ pub(super) struct LastStep {
     pub(super) serial: u64,
 }
 
-/// One of the two windows built from the settings window's parts: the
-/// settings window, or the editor window holding one record.
+/// One of the windows built from the settings window's parts: the settings
+/// window, the editor window holding one record, or Hexpick's colour
+/// history window.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) enum Pane {
     #[default]
     Settings,
     Record,
+    History,
+}
+
+impl Pane {
+    /// Every window, whether it is open or not.
+    pub(super) const ALL: [Pane; 3] = [Pane::Settings, Pane::Record, Pane::History];
 }
 
 /// The settings app's part of the application state.
@@ -40,6 +47,8 @@ pub(super) struct SettingsApp {
     /// The editor window, while it is open, and the window whose input is
     /// being handled: the one a change's line and its Undo go to.
     pub(super) record: Option<SettingsInstance>,
+    /// Hexpick's colour history window, while it is open.
+    pub(super) history_window: Option<SettingsInstance>,
     pub(super) acting: Pane,
     /// The editor window's title as last given.
     pub(super) record_title: String,
@@ -51,6 +60,8 @@ pub(super) struct SettingsApp {
     pub(super) editor_dialog: bool,
     pub(super) history: History<Phrase>,
     pub(super) last_step: Option<LastStep>,
+    /// Hexpick's file: its store, its steps, its writer.
+    pub(super) hexpick: super::hexpick_files::HexpickSide,
     /// Get started shows: the first run has not ended, or About asked.
     pub(super) get_started: bool,
     /// The handover of `config.ini`, while its step stands.
@@ -65,6 +76,7 @@ impl SettingsApp {
         match pane {
             Pane::Settings => self.instance.as_mut(),
             Pane::Record => self.record.as_mut(),
+            Pane::History => self.history_window.as_mut(),
         }
     }
 
@@ -72,6 +84,7 @@ impl SettingsApp {
         match pane {
             Pane::Settings => self.instance.as_ref(),
             Pane::Record => self.record.as_ref(),
+            Pane::History => self.history_window.as_ref(),
         }
     }
 
@@ -83,7 +96,7 @@ impl SettingsApp {
     /// A change was made: no status line's Undo stays, which would walk back
     /// something else now.
     pub(super) fn drop_status_actions(&mut self) {
-        for pane in [Pane::Settings, Pane::Record] {
+        for pane in Pane::ALL {
             if let Some(instance) = self.pane_mut(pane) {
                 if instance.view.drop_status_action() {
                     instance.handle.invalidate_all();
@@ -94,14 +107,14 @@ impl SettingsApp {
 
     /// The window recording a shortcut, while one does.
     pub(super) fn capturing_pane(&self) -> Option<Pane> {
-        [Pane::Settings, Pane::Record]
+        Pane::ALL
             .into_iter()
             .find(|pane| self.pane(*pane).is_some_and(|instance| instance.view.capturing()))
     }
 
     /// Which of the two windows `window` is.
     pub(super) fn pane_of(&self, window: crate::platform::WindowHandle) -> Option<Pane> {
-        [Pane::Settings, Pane::Record]
+        Pane::ALL
             .into_iter()
             .find(|pane| self.pane(*pane).is_some_and(|instance| instance.handle == window))
     }

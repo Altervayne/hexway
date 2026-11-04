@@ -145,7 +145,8 @@ impl AppState {
     /// The capture worker answered: the grab still waited on opens its
     /// session, in time, and one asked for by an open session replaces its
     /// frames; one asked for by a trigger already gone, or late, is dropped.
-    /// The saves of the pick history that were refused are said too.
+    /// The saves of the pick history that were refused are said too, and
+    /// what the writer of Hexpick's settings reports is taken in.
     pub(in crate::app::state) fn drain_screen_grabs(&mut self) {
         let answered = self.screen_tool.capture.as_ref().map(CaptureWorker::answered).unwrap_or_default();
         for outcome in answered {
@@ -159,6 +160,7 @@ impl AppState {
             }
         }
         self.on_grab_deadline();
+        self.on_hexpick_saves_finished();
         self.say_refused_history_saves();
     }
 

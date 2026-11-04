@@ -29,7 +29,7 @@ pub(super) enum Surface {
     Host,
     /// The settings window.
     Settings,
-    /// The editor window.
+    /// The editor window, or the colour history window.
     Record,
     /// A bar, the run chip, or a click-through window: none takes keys.
     Other,
@@ -96,7 +96,8 @@ impl AppState {
         if window == self.status_flyout.handle {
             return Surface::Status;
         }
-        if self.settings_app.record.as_ref().is_some_and(|instance| instance.handle == window) {
+        let editors = [&self.settings_app.record, &self.settings_app.history_window];
+        if editors.into_iter().flatten().any(|instance| instance.handle == window) {
             return Surface::Record;
         }
         surface_named(

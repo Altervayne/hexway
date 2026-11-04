@@ -11,7 +11,7 @@
 //! `writer_loop`'s.
 
 // Submodules.
-mod writer_loop;
+pub(super) mod writer_loop;
 
 // -- Std Imports --
 use std::path::PathBuf;

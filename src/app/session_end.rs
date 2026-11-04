@@ -2,7 +2,8 @@
 //! turned off goes back on first, since a person whose mouse and keyboard
 //! are Bluetooth needs them at the sign-in screen, then the Windows taskbar
 //! Hexway hides comes back with its auto-hide as it was, then the settings
-//! the debounce still holds are saved. Each is bounded, together inside the time
+//! the debounce still holds are saved, Hexpick's after Hexway's own. Each is
+//! bounded, together inside the time
 //! Windows gives. The order is the rank each registers at, never the order
 //! startup happens to register them in.
 
@@ -12,6 +13,7 @@ pub(in crate::app) enum SessionEndWork {
     RestoreBluetooth,
     RestoreTaskbar,
     SaveSettings,
+    SaveHexpick,
 }
 
 impl SessionEndWork {
@@ -21,6 +23,7 @@ impl SessionEndWork {
             SessionEndWork::RestoreBluetooth => 0,
             SessionEndWork::RestoreTaskbar => 1,
             SessionEndWork::SaveSettings => 2,
+            SessionEndWork::SaveHexpick => 3,
         }
     }
 }

@@ -9,14 +9,16 @@ use crate::app::own_window_icon::OwnWindowIcon;
 use crate::config::BarStyle;
 use crate::error::Error;
 use crate::locale::Catalog;
-use crate::platform::{PhysicalSize, ScreenRectangle, Window, WindowHandle, create_settings_window};
+use crate::platform::{PhysicalSize, ScreenRectangle, Window, WindowHandle, create_fixed_window, create_settings_window};
 use crate::render::theme::Palette;
 use crate::render::{
     DpiScale, LogicalSize, MotionScale, RenderDevice, SurfaceOpacity, WindowSurface,
 };
 use crate::ui::copy::HEXWAY_SETTINGS;
+use crate::ui::settings_copy::HISTORY_TITLE;
 use crate::ui::{
-    RECORD_MINIMUM_SIZE, RecordRequest, SETTINGS_MINIMUM_SIZE, SettingsModel, SettingsPainter, SettingsView,
+    HISTORY_SIZE, MINIMUM_HEIGHT, RECORD_MINIMUM_SIZE, RecordRequest, SETTINGS_MINIMUM_SIZE, SettingsModel, SettingsPainter,
+    SettingsView,
 };
 
 /// The settings window and what backs it.
@@ -42,7 +44,7 @@ impl SettingsInstance {
         catalog: &'static Catalog,
         record: Option<(RecordRequest, bool)>,
     ) -> Result<SettingsInstance, Error> {
-        let mut view = match record {
+        let view = match record {
             Some(opens) => SettingsView::record_window(model, style, catalog, opens),
             None => SettingsView::new(model, style, catalog),
         };
@@ -51,8 +53,36 @@ impl SettingsInstance {
             None => (catalog.text(HEXWAY_SETTINGS).to_owned(), SETTINGS_MINIMUM_SIZE),
         };
         let window = create_settings_window(client, dpi, &title)?;
+        window.handle().set_minimum_size(minimum.width as u32, minimum.height as u32);
+        SettingsInstance::with_window(render_device, client, window, view)
+    }
+
+    /// The colour history window: the settings window's frame at a size it
+    /// keeps, which neither sizes nor maximizes.
+    pub(super) fn colour_history(
+        render_device: &RenderDevice,
+        (client, dpi): (ScreenRectangle, u32),
+        (model, style): (SettingsModel, BarStyle),
+        catalog: &'static Catalog,
+    ) -> Result<SettingsInstance, Error> {
+        let view = SettingsView::colour_history_window(model, style, catalog);
+        let window = create_fixed_window(client, dpi, catalog.text(HISTORY_TITLE))?;
+        // A short work area shortens the window; its list gives the height up.
+        let asked = DpiScale::from_dots_per_inch(dpi).physical_to_logical(client.height());
+        let height = asked.clamp(MINIMUM_HEIGHT, HISTORY_SIZE.height);
+        window.handle().set_fixed_size(HISTORY_SIZE.width as u32, height as u32);
+        SettingsInstance::with_window(render_device, client, window, view)
+    }
+
+    /// The instance over `window`, its surface at the client's size as the
+    /// window reports it.
+    fn with_window(
+        render_device: &RenderDevice,
+        client: ScreenRectangle,
+        window: Window,
+        mut view: SettingsView,
+    ) -> Result<SettingsInstance, Error> {
         let handle = window.handle();
-        handle.set_minimum_size(minimum.width as u32, minimum.height as u32);
         let dpi = handle.dpi();
         let size = fallback_size(handle.client_size(), client);
         let surface =

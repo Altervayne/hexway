@@ -3,12 +3,12 @@
 //! stream only, and over an app in exclusive fullscreen, where no top-most
 //! window may show over it: the run chip says why on a bar of another
 //! screen, and on a desk of one screen nothing shows. Hexpick's keys
-//! are read again. Then Hexway's passing surfaces hide at once, with no fade
+//! are read again, and the tools follow them. Then Hexway's passing surfaces hide at once, with no fade
 //! that could land in the frame.
 
 // -- Crate Imports --
 use super::super::AppState;
-use super::read_starts;
+use super::{PickStart, RulerStart};
 use crate::platform::{active_monitor, exclusive_fullscreen_now};
 use crate::ui::copy::{NOT_OVER_FULLSCREEN, Phrase};
 
@@ -46,11 +46,19 @@ impl AppState {
         self.runs.started_from = started_from;
     }
 
-    /// Read Hexpick's keys again, as a session starts: the ruler's mode, unit
-    /// and snapping and the picker's format, zoom and sample open the tools,
-    /// and a changed hotkey is registered anew.
+    /// Read Hexpick's keys again, as a session starts: a hand edit of its
+    /// file since is taken in, then the tools follow the store.
     pub(super) fn read_tool_settings(&mut self) {
-        let (ruler, picker) = read_starts();
+        self.refresh_hexpick_from_disk();
+        self.apply_hexpick_settings();
+    }
+
+    /// Open the tools as Hexpick's keys set them: the ruler's mode, unit and
+    /// snapping and the picker's format, zoom and sample, and a changed
+    /// hotkey is registered anew.
+    pub(in crate::app::state) fn apply_hexpick_settings(&mut self) {
+        let settings = self.hexpick_settings();
+        let (ruler, picker) = (RulerStart::from_settings(settings), PickStart::from_settings(settings));
         let ruler_changed = std::mem::replace(&mut self.screen_tool.ruler, ruler).hotkey != ruler.hotkey;
         let picker_changed = std::mem::replace(&mut self.screen_tool.picker, picker).hotkey != picker.hotkey;
         if ruler_changed || picker_changed {

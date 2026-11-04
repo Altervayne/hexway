@@ -131,12 +131,13 @@ pub(in crate::ui) fn page_rows(page: Page) -> &'static [RowSpec] {
         Page::Tray => super::status_page::TRAY,
         Page::Taskbar => super::taskbar_page::TASKBAR,
         Page::Keyboard => KEYBOARD,
+        Page::ScreenTools => super::screen_tools_rows::SCREEN_TOOLS,
         Page::Setup => SETUP,
         Page::About => ABOUT,
         Page::Colours => super::colours::COLOURS,
         Page::StartButton => super::colours::START_BUTTON_PAGE,
         // Its rows are the record's, from the model.
-        Page::Record => &[],
+        Page::Record | Page::ColourHistory => &[],
     }
 }
 

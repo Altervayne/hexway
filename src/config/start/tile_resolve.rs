@@ -139,6 +139,8 @@ fn is_builtin(name: &str) -> bool {
         "lock"
             | "show_desktop"
             | "snip"
+            | "measure"
+            | "pick_colour"
             | "settings"
             | "hexway_config"
             | "hexway_settings"

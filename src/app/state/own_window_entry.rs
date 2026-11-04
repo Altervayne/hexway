@@ -1,4 +1,5 @@
-//! The settings window and the editor window in Hexway's own window list.
+//! The settings window, the editor window and the colour history window in
+//! Hexway's own window list.
 //! The tracker leaves Hexway's windows out by design, so each joins the list
 //! as a button of its own while it is open, on the bar of the screen it is
 //! on (the main bar's when that screen has none), wearing the logo, first on
@@ -20,18 +21,21 @@ use crate::app::windows::clicks::{
 };
 use crate::platform::{SystemCommand, WindowHandle, double_click_time};
 use crate::ui::copy::{CLOSE_WINDOW, HEXWAY_SETTINGS};
+use crate::ui::settings_copy::HISTORY_TITLE;
 use crate::ui::{FlyoutKind, FlyoutRow, MenuAction, WindowButtonHit, WindowFlyout, WindowSlot};
 
 /// The settings window's button and the editor window's, apart from every
 /// app's.
 pub(super) const SETTINGS_SLOT_KEY: u64 = 0x4845_5857_4159_5345;
 pub(super) const RECORD_SLOT_KEY: u64 = 0x4845_5857_4159_4544;
+pub(super) const HISTORY_SLOT_KEY: u64 = 0x4845_5857_4159_4849;
 
 /// The window whose button has `key`, when it is one of Hexway's own.
 pub(super) fn own_pane(key: u64) -> Option<Pane> {
     match key {
         SETTINGS_SLOT_KEY => Some(Pane::Settings),
         RECORD_SLOT_KEY => Some(Pane::Record),
+        HISTORY_SLOT_KEY => Some(Pane::History),
         _ => None,
     }
 }
@@ -74,7 +78,7 @@ impl AppState {
     /// The buttons of the settings window and the editor window, each with
     /// the screen of the bar it goes on, while they are open.
     pub(super) fn own_slots(&self, main: &str) -> Vec<(String, WindowSlot)> {
-        [(Pane::Settings, SETTINGS_SLOT_KEY), (Pane::Record, RECORD_SLOT_KEY)]
+        [(Pane::Settings, SETTINGS_SLOT_KEY), (Pane::Record, RECORD_SLOT_KEY), (Pane::History, HISTORY_SLOT_KEY)]
             .into_iter()
             .filter_map(|(pane, key)| {
                 let instance = self.settings_app.pane(pane)?;
@@ -86,6 +90,7 @@ impl AppState {
                 let label = match pane {
                     Pane::Settings => self.catalog().text(HEXWAY_SETTINGS).to_owned(),
                     Pane::Record => instance.view.window_title(),
+                    Pane::History => self.catalog().text(HISTORY_TITLE).to_owned(),
                 };
                 let slot = WindowSlot {
                     key,
@@ -176,7 +181,7 @@ impl AppState {
 
 #[cfg(test)]
 mod tests {
-    use super::{RECORD_SLOT_KEY, SETTINGS_SLOT_KEY, own_click, own_first, own_pane, own_press};
+    use super::{HISTORY_SLOT_KEY, RECORD_SLOT_KEY, SETTINGS_SLOT_KEY, own_click, own_first, own_pane, own_press};
     use crate::app::state::settings_window::Pane;
     use crate::app::windows::clicks::ClickAct;
     use crate::ui::WindowSlot;
@@ -218,7 +223,7 @@ mod tests {
 
     #[test]
     fn each_own_button_minimizes_its_window_in_front_brings_it_forward_behind_and_ignores_a_second_click() {
-        for key in [SETTINGS_SLOT_KEY, RECORD_SLOT_KEY] {
+        for key in [SETTINGS_SLOT_KEY, RECORD_SLOT_KEY, HISTORY_SLOT_KEY] {
             let window = key as isize;
             assert_eq!(own_click(key, own_press(key, true), false), ClickAct::Minimize(window));
             assert_eq!(own_click(key, own_press(key, false), false), ClickAct::Activate(window));
@@ -226,6 +231,7 @@ mod tests {
             assert_eq!(own_click(key, own_press(key, true), true), ClickAct::Nothing);
         }
         assert_eq!(own_pane(RECORD_SLOT_KEY), Some(Pane::Record));
+        assert_eq!(own_pane(HISTORY_SLOT_KEY), Some(Pane::History));
         assert_eq!(own_pane(7), None);
     }
 }

@@ -8,6 +8,7 @@
 
 // -- Crate Imports --
 use crate::config::HexColour;
+use crate::config::StoreOperation;
 use crate::config::diagnostic::{Diagnostic, DiagnosticKind};
 use crate::config::ini::{IniDocument, IniSection};
 use crate::config::start::{StartProblem, is_record_id};
@@ -122,6 +123,52 @@ pub(super) fn read_palettes(document: &IniDocument, diagnostics: &mut Vec<Diagno
         }
     }
     palettes
+}
+
+// ############
+// # Starring #
+// ############
+
+/// The palette a first star makes.
+const FAVOURITES_ID: &str = "favourites";
+
+/// The operations that star `colour`, or take its star away. The first star
+/// makes the palette real; a colour starred is one swatch at the palette's
+/// end, and unstarring removes every swatch of that colour.
+pub fn favourite_operations(palettes: &[Palette], colour: HexColour) -> Vec<StoreOperation> {
+    let palette = palettes.first();
+    let swatch_name = |palette: &str, swatch: &str| format!("{SWATCH_CLASS}.{palette}.{swatch}");
+    if let Some(palette) = palette {
+        let held: Vec<StoreOperation> = palette
+            .swatches
+            .iter()
+            .filter(|swatch| swatch.colour == colour)
+            .map(|swatch| StoreOperation::RemoveRecord { section: swatch_name(&palette.id, &swatch.id) })
+            .collect();
+        if !held.is_empty() {
+            return held;
+        }
+    }
+    let id = palette.map_or(FAVOURITES_ID, |palette| palette.id.as_str());
+    let palette_section = format!("{PALETTE_CLASS}.{id}");
+    let mut operations = Vec::new();
+    if palette.is_none() {
+        operations.push(StoreOperation::InsertRecord {
+            section: palette_section.clone(),
+            lines: vec![format!("[{palette_section}]")],
+            after: None,
+        });
+    }
+    let swatches = palette.map_or(&[][..], |palette| palette.swatches.as_slice());
+    let section = swatch_name(id, &colour.canonical_text()[1..].to_ascii_lowercase());
+    let after = swatches.last().map_or(palette_section, |last| swatch_name(id, &last.id));
+    let lines = vec![
+        format!("[{section}]"),
+        format!("{KEY_COLOR} = {}", colour.canonical_text()),
+        format!("{KEY_ORDER} = {}", swatches.len() + 1),
+    ];
+    operations.push(StoreOperation::InsertRecord { section, lines, after: Some(after) });
+    operations
 }
 
 /// A record's order; one that does not read is reported and the record

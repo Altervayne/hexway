@@ -131,6 +131,7 @@ impl AppState {
     /// start the clock on the host. Call before the message loop; the hotkeys
     /// register in `after_started`, once this Hexway is the one that stays.
     pub fn start(&mut self) -> Result<(), Error> {
+        self.load_hexpick_session();
         self.read_motion_settings();
         self.listen_to_power();
         self.restore_bluetooth_at_session_end();

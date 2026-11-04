@@ -8,6 +8,17 @@ use super::super::step_label::StepLabel;
 use super::{History, Step};
 
 impl<Label: StepLabel> History<Label> {
+    /// How many steps can be undone, and how many redone.
+    pub fn counts(&self) -> (usize, usize) {
+        (self.undo.len(), self.redo.len())
+    }
+
+    /// The ids of the steps that can be undone, oldest first, and of those
+    /// that can be redone.
+    pub fn ids(&self) -> (&[u64], &[u64]) {
+        (&self.undo_ids, &self.redo_ids)
+    }
+
     /// Forget every step that could be redone: steps taken back to be
     /// dropped, not walked forward again.
     pub fn forget_redo(&mut self) {

@@ -85,15 +85,15 @@ pub use settings::editor::{
     MemberLine, RecordOpen, RecordRequest, WindowChoice,
 };
 pub use settings::{
-    BandChoice, CalendarFileLine, CalendarModel, CaptionCommand, TrayLine, WindowsTrayLine, ChordKey, ChordKeyEvent,
+    BandChoice, CalendarFileLine, CalendarModel, CaptionCommand, ColourAction, TrayLine, WindowsTrayLine, ChordKey, ChordKeyEvent,
     ExportReview, FolderKind, FolderLine, BandCascade, BandLine, BandOffer, band_lines,
     HandoverFacts, HiveHotkey, ImportPreview, SeedDraft, RECORD_MINIMUM_SIZE, RECORD_SIZE, RunAnswer,
     HotkeyTarget, Page, RememberedScreen, SETTINGS_MINIMUM_SIZE, SETTINGS_SIZE, ScreenLine,
-    SettingsAction, SettingsModel, SettingsOutcome, SettingsPainter, SettingsView, ShellLine, StepRow,
-    TaskbarAction, TaskbarFacts, TaskbarState, TerminalModel, WinKeySwitch, edge_name, screen_number,
+    ScreenToolsFacts, SettingsAction, SettingsModel, SettingsOutcome, SettingsPainter, SettingsView, ShellLine,
+    StepRow, TaskbarAction, TaskbarFacts, TaskbarState, TerminalModel, WinKeySwitch, edge_name, screen_number,
 };
 pub use glyphs::{LogoState, paint_own_icon};
-pub use hexpick::{PickControl, PickPainter, PickScreen, colour_text, pick_control};
+pub use hexpick::{HISTORY_SIZE, MINIMUM_HEIGHT, PickControl, PickPainter, PickScreen, colour_text, pick_control};
 pub use hexspan::{SpanControl, SpanPainter, SpanScreen, span_control};
 pub use instruments::bar_state::{BarControl, BarState};
 pub use instruments::loupe::LoupeShown;

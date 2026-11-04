@@ -49,6 +49,8 @@ struct Pick {
 
 enum Command {
     Pick(Pick),
+    /// Empty the history; the favourites are not in this file.
+    Clear,
     Stop,
 }
 
@@ -92,6 +94,12 @@ impl HistoryWriter {
     pub(in crate::app) fn pick(&self, colour: HexColour, size: u32) -> bool {
         self.commands.send(Command::Pick(Pick { colour, size })).is_ok()
     }
+
+    /// Empty the history, after the picks the writer holds. Returns false
+    /// when the writer has stopped.
+    pub(in crate::app) fn clear(&self) -> bool {
+        self.commands.send(Command::Clear).is_ok()
+    }
 }
 
 impl Drop for HistoryWriter {
@@ -103,8 +111,8 @@ impl Drop for HistoryWriter {
     }
 }
 
-/// Serve picks until told to stop: wait for one, gather the burst it starts,
-/// save it, say when that was refused.
+/// Serve picks and clears until told to stop: wait for one, gather the burst
+/// it starts, save it, say when that was refused.
 fn write_until_stopped(
     commands: &Receiver<Command>,
     path: &Path,
@@ -112,17 +120,29 @@ fn write_until_stopped(
     refused: &OutcomeQueue<HistoryNotSaved>,
     notify: &dyn Fn(),
 ) {
-    loop {
-        let first = match commands.recv() {
-            Ok(Command::Pick(pick)) => pick,
-            Ok(Command::Stop) | Err(_) => return,
-        };
-        let (burst, stopped) = gather_burst(commands, first, timing);
-        if let Err(not_saved) = save_burst(path, &burst, timing) {
+    let say = |result: Result<(), HistoryNotSaved>| {
+        if let Err(not_saved) = result {
             eprintln!("hexway: {not_saved}");
             refused.lock().unwrap_or_else(PoisonError::into_inner).push(not_saved);
             notify();
         }
+    };
+    loop {
+        let first = match commands.recv() {
+            Ok(Command::Pick(pick)) => pick,
+            Ok(Command::Clear) => {
+                say(save_change(path, &HistoryChange::Cleared, 0, timing));
+                continue;
+            }
+            Ok(Command::Stop) | Err(_) => return,
+        };
+        let mut cleared = false;
+        let (burst, stopped) = gather_burst(commands, first, timing, &mut cleared);
+        if cleared {
+            // A clear in the burst empties what came before it.
+            say(save_change(path, &HistoryChange::Cleared, 0, timing));
+        }
+        say(save_burst(path, &burst, timing));
         if stopped {
             return;
         }
@@ -131,7 +151,8 @@ fn write_until_stopped(
 
 /// `first` and every pick that follows before a quiet spell of `timing.quiet`
 /// or `timing.longest` since `first`, oldest first, and whether a stop came.
-fn gather_burst(commands: &Receiver<Command>, first: Pick, timing: Timing) -> (Vec<Pick>, bool) {
+/// A clear in the burst drops the picks before it and sets `cleared`.
+fn gather_burst(commands: &Receiver<Command>, first: Pick, timing: Timing, cleared: &mut bool) -> (Vec<Pick>, bool) {
     let started = Instant::now();
     let mut burst = vec![first];
     loop {
@@ -141,6 +162,10 @@ fn gather_burst(commands: &Receiver<Command>, first: Pick, timing: Timing) -> (V
         }
         match commands.recv_timeout(timing.quiet.min(left)) {
             Ok(Command::Pick(pick)) => burst.push(pick),
+            Ok(Command::Clear) => {
+                burst.clear();
+                *cleared = true;
+            }
             Ok(Command::Stop) | Err(RecvTimeoutError::Disconnected) => return (burst, true),
             Err(RecvTimeoutError::Timeout) => return (burst, false),
         }
@@ -158,9 +183,15 @@ fn save_burst(path: &Path, burst: &[Pick], timing: Timing) -> Result<(), History
         return Ok(());
     }
     let change = HistoryChange::Picked(burst.iter().map(|pick| pick.colour).collect());
+    save_change(path, &change, newest.size, timing)
+}
+
+/// Apply `change` to the history at `path`, trying again while the file's
+/// lock is held, up to `timing.attempts` times.
+fn save_change(path: &Path, change: &HistoryChange, size: u32, timing: Timing) -> Result<(), HistoryNotSaved> {
     let mut attempt = 1;
     loop {
-        match save_history(path, &change, newest.size) {
+        match save_history(path, change, size) {
             Ok(_) => return Ok(()),
             Err(not_saved) if not_saved.is_busy() && attempt < timing.attempts => {
                 attempt += 1;
@@ -229,11 +260,11 @@ mod tests {
         for text in ["#222222", "#333333"] {
             sender.send(Command::Pick(pick(text, 50))).unwrap();
         }
-        let (burst, stopped) = gather_burst(&receiver, pick("#111111", 50), QUICK);
+        let (burst, stopped) = gather_burst(&receiver, pick("#111111", 50), QUICK, &mut false);
         assert_eq!(burst.len(), 3, "the first and the two that followed at once");
         assert!(!stopped, "a quiet spell, not a stop");
         sender.send(Command::Stop).unwrap();
-        let (last, stopped) = gather_burst(&receiver, pick("#444444", 50), QUICK);
+        let (last, stopped) = gather_burst(&receiver, pick("#444444", 50), QUICK, &mut false);
         assert_eq!((last.len(), stopped), (1, true), "a stop ends the burst at once");
     }
 
@@ -249,7 +280,7 @@ mod tests {
             }
         });
         let started = std::time::Instant::now();
-        let (burst, stopped) = gather_burst(&receiver, pick("#111111", 50), QUICK);
+        let (burst, stopped) = gather_burst(&receiver, pick("#111111", 50), QUICK, &mut false);
         assert!(!stopped && burst.len() > 1);
         assert!(started.elapsed() < Duration::from_millis(900), "cut at the longest wait, not carried on for the whole stream");
         drop(receiver);
@@ -275,6 +306,25 @@ mod tests {
         assert!(refused.is_busy());
         assert!(!colours_in(&history).contains("#999999"), "nothing was written");
         drop(stuck);
+    }
+
+    #[test]
+    fn a_clear_empties_what_came_before_it_and_keeps_the_picks_made_after() {
+        let scratch = Scratch::new("clear");
+        let refused = outcome_queue();
+        let writer = HistoryWriter::spawn_timed(scratch.history(), QUICK, Arc::clone(&refused), || {}).expect("spawned");
+        assert!(writer.pick(HexColour::parse("#111111").unwrap(), 50));
+        assert!(writer.pick(HexColour::parse("#222222").unwrap(), 50));
+        assert!(writer.clear());
+        assert!(writer.pick(HexColour::parse("#333333").unwrap(), 50));
+        drop(writer);
+        let written = colours_in(&scratch.history());
+        assert!(written.contains("colours = #333333\r\n"), "{written:?}");
+        assert!(!written.contains("#111111") && !written.contains("#222222"));
+        let again = HistoryWriter::spawn_timed(scratch.history(), QUICK, refused, || {}).expect("spawned");
+        assert!(again.clear());
+        drop(again);
+        assert!(!colours_in(&scratch.history()).contains("colours ="), "emptied: no key at all");
     }
 
     #[test]

@@ -28,6 +28,9 @@ const ACTION_WIDEST: f32 = 280.0;
 impl SettingsView {
     /// Where the caption's parts sit.
     pub fn caption_layout(&self) -> CaptionLayout {
+        if self.is_colour_history() {
+            return self.history_caption_layout();
+        }
         let regions = self.regions();
         let controls = self
             .hits
@@ -186,7 +189,7 @@ impl SettingsView {
     }
 
     /// One caption button: its plate under the pointer, and its glyph.
-    fn draw_caption_button(
+    pub(in crate::ui) fn draw_caption_button(
         &self,
         context: &mut RenderContext<'_>,
         palette: &Palette,

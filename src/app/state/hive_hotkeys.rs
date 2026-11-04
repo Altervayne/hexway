@@ -161,7 +161,9 @@ impl AppState {
                     Some(HotkeyUse::Routine(id)) => {
                         self.hotkey_heard_while_recording(HotkeyTarget::Routine(id))
                     }
-                    Some(HotkeyUse::Measure | HotkeyUse::Pick) | None => {}
+                    Some(HotkeyUse::Measure) => self.hotkey_heard_while_recording(HotkeyTarget::Measure),
+                    Some(HotkeyUse::Pick) => self.hotkey_heard_while_recording(HotkeyTarget::Pick),
+                    None => {}
                 }
                 continue;
             }

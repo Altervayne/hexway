@@ -58,7 +58,6 @@ const KEYS: [(HexpickKey, &str, &str, &str); 10] = [
 pub const ZOOM_RANGE: (u32, u32) = (2, 32);
 pub const HISTORY_SIZE_RANGE: (u32, u32) = (0, 500);
 
-#[cfg_attr(not(test), expect(dead_code, reason = "no Settings row edits Hexpick's keys yet"))]
 impl HexpickKey {
     fn row(self) -> (HexpickKey, &'static str, &'static str, &'static str) {
         *KEYS.iter().find(|row| row.0 == self).expect("every key has a row")
@@ -73,8 +72,15 @@ impl HexpickKey {
     }
 
     /// The value an absent key reads as, as the file would spell it.
+    #[cfg(test)]
     pub fn default_text(self) -> &'static str {
         self.row().3
+    }
+
+    /// The operation that takes this key out of the file, so its default
+    /// applies again.
+    pub fn removal(self) -> StoreOperation {
+        StoreOperation::RemoveKey { section: self.section().to_owned(), key: self.name().to_owned() }
     }
 
     /// The operation that writes `value` for this key.

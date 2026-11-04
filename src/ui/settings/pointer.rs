@@ -55,10 +55,13 @@ impl SettingsView {
                 button: StartButton::Primary,
                 modifiers,
                 ..
-            } => match self.field_press(position, modifiers.shift, now) {
-                Some(outcome) => outcome,
-                None => self.pointer_pressed(position),
-            },
+            } => {
+                self.note_press_shift(modifiers.shift);
+                match self.field_press(position, modifiers.shift, now) {
+                    Some(outcome) => outcome,
+                    None => self.pointer_pressed(position),
+                }
+            }
             StartPointerEvent::Released {
                 position,
                 button: StartButton::Secondary,
@@ -114,6 +117,10 @@ impl SettingsView {
         let in_region = |target: &Target| {
             let region = match target {
                 Target::Caption(_) | Target::Back | Target::Undo | Target::Redo => regions.title,
+                Target::History(crate::ui::hexpick::HistoryTarget::Pin) => regions.title,
+                Target::History(history) if !history.in_list() => {
+                    LogicalRect { left: 0.0, top: 0.0, right: self.size.width, bottom: self.size.height }
+                }
                 Target::Search | Target::Nav(_) => regions.rail,
                 Target::Crumb(_) | Target::HeaderAction => regions.header,
                 Target::StatusAction | Target::GuardKeep | Target::GuardRevert | Target::TrialKeep | Target::Done => {

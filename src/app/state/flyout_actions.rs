@@ -27,7 +27,7 @@ impl AppState {
     /// The window the focus returns to: Hexway's settings or editor window
     /// when one is in front, else the one active at the press.
     pub(super) fn return_window(&self, active: Option<isize>) -> Option<ForeignWindow> {
-        let windows = [&self.settings_app.instance, &self.settings_app.record];
+        let windows = [&self.settings_app.instance, &self.settings_app.record, &self.settings_app.history_window];
         let mut handles = windows.into_iter().flatten().map(|instance| instance.handle);
         let own = handles.find(|handle| handle.is_foreground()).and_then(|handle| handle.as_foreign());
         own.or_else(|| active.and_then(|bits| self.windows.model.entry(bits)).map(|entry| entry.window()))

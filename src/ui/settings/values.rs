@@ -129,7 +129,7 @@ pub(in crate::ui) fn chosen_option(model: &SettingsModel, id: RowId) -> Option<u
             .import_preview
             .as_ref()
             .map(|preview| usize::from(preview.replace)),
-        _ => None,
+        _ => super::screen_tools_rows::chosen(model, id),
     }
 }
 
@@ -236,7 +236,7 @@ pub(in crate::ui) fn toggle_state(model: &SettingsModel, id: RowId) -> bool {
         RowId::CalmOnSaver => settings.personality.calm_on_saver,
         RowId::StartupReveal => settings.personality.startup_reveal,
         RowId::MediaControls => super::status_page::main_shows(model, BarModule::Media),
-        _ => false,
+        _ => super::screen_tools_rows::toggled(model, id),
     }
 }
 

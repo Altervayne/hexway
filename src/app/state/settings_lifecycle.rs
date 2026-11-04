@@ -81,6 +81,13 @@ impl AppState {
                 return None;
             }
         };
+        self.frame_pane(&mut instance);
+        Some(instance)
+    }
+
+    /// Give a new window its frame's look and its own icon.
+    pub(super) fn frame_pane(&self, instance: &mut SettingsInstance) {
+        let style = self.settings.effective.look.start_style;
         let border = self.settings.palette.stroke_subtle;
         let channel = |value: f32| (value.clamp(0.0, 1.0) * 255.0).round() as u32;
         instance.handle.set_frame_look(
@@ -88,7 +95,6 @@ impl AppState {
             style == BarStyle::Premium,
         );
         instance.follow_own_icon(&self.render_device);
-        Some(instance)
     }
 
     /// Draw `pane`'s new window, show it in front, and give it its button.
@@ -184,7 +190,8 @@ impl AppState {
         let [minimize, maximize, close] = layout.buttons;
         instance.handle.set_caption_hit_map(CaptionHitMap {
             caption_bottom: scale.logical_to_physical(layout.height),
-            resize_band: scale.logical_to_physical(4.0),
+            // The colour history window has no top band that sizes it.
+            resize_band: if instance.view.is_colour_history() { 0 } else { scale.logical_to_physical(4.0) },
             buttons: vec![
                 (CaptionButton::Minimize, physical(minimize)),
                 (CaptionButton::Maximize, physical(maximize)),
@@ -200,7 +207,7 @@ impl AppState {
     /// A settings or editor window gained or lost the foreground: a shortcut
     /// being recorded in one that lost it ends.
     pub(super) fn on_settings_activation_changed(&mut self) {
-        for pane in [Pane::Settings, Pane::Record] {
+        for pane in Pane::ALL {
             let Some(instance) = self.settings_app.pane_mut(pane) else {
                 continue;
             };

@@ -116,11 +116,14 @@ impl SettingsView {
         repeat: bool,
         now: Instant,
     ) -> SettingsOutcome {
+        // Shift+Enter on a colour of the history window sets the colour it is
+        // set against, as Shift+click does.
+        self.note_press_shift(modifiers.shift);
         match key {
             StartKey::Find => self.begin_field(None),
             StartKey::Rename => self.rename_focused_member(),
-            StartKey::Undo => SettingsOutcome::action(SettingsAction::Undo),
-            StartKey::Redo => SettingsOutcome::action(SettingsAction::Redo),
+            StartKey::Undo if !self.is_colour_history() => SettingsOutcome::action(SettingsAction::Undo),
+            StartKey::Redo if !self.is_colour_history() => SettingsOutcome::action(SettingsAction::Redo),
             StartKey::Tab => self.move_focus(!modifiers.shift),
             StartKey::Escape => self.escape(),
             StartKey::Delete => match self.focus {
@@ -159,6 +162,9 @@ impl SettingsView {
     /// Esc: close the side panel list's cascade or menu, the confirm, the open sheet, or clear the
     /// search, the innermost first.
     fn escape(&mut self) -> SettingsOutcome {
+        if self.history_escape() {
+            return SettingsOutcome::redraw(true);
+        }
         if self.status.as_ref().is_some_and(|status| status.guard.is_some()) {
             return SettingsOutcome::action(SettingsAction::RevertChange);
         }

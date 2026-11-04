@@ -8,9 +8,6 @@
 //! comments. A save holds the writer lock from the check of the file on disk
 //! to the rename.
 
-// -- Std Imports --
-use std::time::SystemTime;
-
 // -- Crate Imports --
 use super::favourites::{Palette, is_favourite_record, read_palettes};
 use super::keys::{HexpickSettings, KEY_SCHEMA, SECTION_HEXPICK, read_settings};
@@ -19,11 +16,8 @@ use crate::config::diagnostic::Diagnostic;
 use crate::config::ini::{IniDocument, parse};
 use crate::config::line_kind::{LineKind, classify_line};
 use crate::config::record_span::RecordHealth;
-use crate::config::settings::{
-    EditRefused, LineEditor, SaveOutcome, SaveSnapshot, SettingsPaths, StoreOperation, StoreSource,
-    save_snapshot,
-};
-use crate::config::write_lock::{LockRefused, WriteLock};
+use crate::config::settings::{Change, EditRefused, LineEditor, SaveSnapshot, StoreOperation, StoreSource};
+use crate::config::write_lock::LockRefused;
 
 /// The header of Hexway's own `settings.ini`.
 const SECTION_HEXWAY: &str = "hexway";
@@ -32,7 +26,6 @@ const SUPPORTED_SCHEMA: &str = "1";
 // What a faulted `[hexpick]` reports as its schema.
 const UNREADABLE_SCHEMA: &str = "unreadable";
 
-#[cfg_attr(not(test), expect(dead_code, reason = "nothing in the app saves Hexpick's settings yet"))]
 const FRESH_FILE_LINES: [&str; 4] = [
     "; Hexpick settings. Hexpick saves changes made in the app here, and keeps your own edits and comments.",
     "",
@@ -46,7 +39,6 @@ const FRESH_FILE_LINES: [&str; 4] = [
 
 /// Why a save is not attempted. The file on disk was not touched.
 #[derive(Debug)]
-#[cfg_attr(not(test), expect(dead_code, reason = "nothing in the app saves Hexpick's settings yet"))]
 pub enum HexpickRefused {
     FailedToLoad,
     NoSettingsPath,
@@ -57,7 +49,22 @@ pub enum HexpickRefused {
     HexwayFile,
     UnsupportedSchema { found: String },
     /// Another writer holds the lock, or it could not be taken.
+    #[cfg_attr(not(test), expect(dead_code, reason = "the app saves through snapshots, whose lock outcome is `HexpickSave::Locked`"))]
     Locked(LockRefused),
+}
+
+impl std::fmt::Display for HexpickRefused {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            HexpickRefused::FailedToLoad => formatter.write_str("the file did not load"),
+            HexpickRefused::NoSettingsPath => formatter.write_str("there is nowhere to save it"),
+            HexpickRefused::UndecodableLines { line } => write!(formatter, "line {line} does not decode"),
+            HexpickRefused::NotHexpickFile => formatter.write_str("the file has no [hexpick] header"),
+            HexpickRefused::HexwayFile => formatter.write_str("the file is Hexway's"),
+            HexpickRefused::UnsupportedSchema { found } => write!(formatter, "schema {found} is not one this build writes"),
+            HexpickRefused::Locked(refused) => refused.fmt(formatter),
+        }
+    }
 }
 
 /// What the header says of a file that may not be saved.
@@ -74,7 +81,6 @@ enum HeaderFault {
 
 /// The lines of Hexpick's `settings.ini` and what they say.
 #[derive(Clone, Debug)]
-#[cfg_attr(not(test), expect(dead_code, reason = "the app reads the settings; nothing saves them or shows the favourites yet"))]
 pub struct HexpickStore {
     source: StoreSource,
     encoding: TextEncoding,
@@ -123,7 +129,7 @@ impl HexpickStore {
         }
     }
 
-    #[cfg_attr(not(test), expect(dead_code, reason = "nothing in the app saves Hexpick's settings yet"))]
+    #[cfg(test)]
     pub fn source(&self) -> StoreSource {
         self.source
     }
@@ -134,25 +140,35 @@ impl HexpickStore {
     }
 
     /// The favourites' palettes, in order.
-    #[cfg_attr(not(test), expect(dead_code, reason = "nothing in the app shows the favourites yet"))]
     pub fn palettes(&self) -> &[Palette] {
         &self.palettes
     }
 
     /// A copy of this store with `operations` applied in order, all of them
     /// or none. A store with no file starts from the lines of a fresh file.
-    #[cfg_attr(not(test), expect(dead_code, reason = "nothing in the app edits Hexpick's settings yet"))]
+    #[cfg(test)]
     pub fn with_operations(&self, operations: &[StoreOperation]) -> Result<HexpickStore, EditRefused> {
-        let mut editor = LineEditor::new(self.encoding, self.lines_to_write());
+        self.with_changes(operations).map(|(store, _)| store)
+    }
+
+    /// The same, with what each operation changed, for undo.
+    pub fn with_changes(&self, operations: &[StoreOperation]) -> Result<(HexpickStore, Vec<Change>), EditRefused> {
+        let mut editor = self.editor();
+        let mut changes = Vec::new();
         for operation in operations {
-            editor.apply(operation)?;
+            changes.extend(editor.apply(operation)?);
         }
         let lines = editor.into_lines();
-        Ok(HexpickStore::from_lines(self.source, self.encoding, lines, &mut Vec::new()))
+        let store = HexpickStore::from_lines(self.source, self.encoding, lines, &mut Vec::new());
+        Ok((store, changes))
+    }
+
+    /// An editor over a copy of the lines a save starts from.
+    pub(in crate::config) fn editor(&self) -> LineEditor {
+        LineEditor::new(self.encoding, self.lines_to_write())
     }
 
     /// Why this store may not be saved; `None` when it may.
-    #[cfg_attr(not(test), expect(dead_code, reason = "nothing in the app saves Hexpick's settings yet"))]
     pub fn save_refusal(&self) -> Option<HexpickRefused> {
         match self.source {
             StoreSource::FailedToLoad => return Some(HexpickRefused::FailedToLoad),
@@ -171,7 +187,6 @@ impl HexpickStore {
 
     /// The lines a save starts from: a new file's gain the header, after
     /// the comments it already holds.
-    #[cfg_attr(not(test), expect(dead_code, reason = "nothing in the app saves Hexpick's settings yet"))]
     fn lines_to_write(&self) -> Vec<DecodedLine> {
         let line = |text: &str| DecodedLine::from_text(text.to_owned());
         if self.lines.is_empty() {
@@ -188,8 +203,7 @@ impl HexpickStore {
 
     /// The file as Hexpick writes it, UTF-8 with CRLF line ends, against
     /// `baseline`, the bytes last read or written.
-    #[cfg_attr(not(test), expect(dead_code, reason = "nothing in the app saves Hexpick's settings yet"))]
-    fn snapshot(&self, baseline: Option<Vec<u8>>) -> SaveSnapshot {
+    pub(super) fn snapshot(&self, baseline: Option<Vec<u8>>, revision: u64) -> SaveSnapshot {
         let lines: Vec<String> = self.lines_to_write().into_iter().map(|line| line.text).collect();
         let mut bytes = Vec::new();
         for line in &lines {
@@ -197,7 +211,7 @@ impl HexpickStore {
             bytes.extend_from_slice(b"\r\n");
         }
         SaveSnapshot {
-            revision: 0,
+            revision,
             bytes,
             lines,
             baseline,
@@ -238,37 +252,15 @@ fn header_fault(document: &IniDocument) -> Option<HeaderFault> {
     (schema != SUPPORTED_SCHEMA).then(|| HeaderFault::UnsupportedSchema(schema.to_owned()))
 }
 
-// ##########
-// # Saving #
-// ##########
-
-/// Save `store` to `paths` through the shipped sequence, keeping a save
-/// point of the file it replaces, under the writer lock. `baseline` is the
-/// file's bytes as last read or written; `now` stamps the save point.
-#[cfg_attr(not(test), expect(dead_code, reason = "nothing in the app saves Hexpick's settings yet"))]
-pub fn save_hexpick_settings(
-    paths: &SettingsPaths,
-    store: &HexpickStore,
-    baseline: Option<&[u8]>,
-    now: SystemTime,
-    first_save_of_session: bool,
-) -> Result<SaveOutcome, HexpickRefused> {
-    if let Some(refused) = store.save_refusal() {
-        return Err(refused);
-    }
-    let snapshot = store.snapshot(baseline.map(<[u8]>::to_vec));
-    let _lock = WriteLock::take(&paths.settings_file).map_err(HexpickRefused::Locked)?;
-    Ok(save_snapshot(paths, &snapshot, now, first_save_of_session))
-}
-
 // #########
 // # Tests #
 // #########
 
 #[cfg(test)]
 mod tests {
-    use super::{HexpickRefused, HexpickStore, save_hexpick_settings};
+    use super::{HexpickRefused, HexpickStore};
     use crate::config::hexpick::keys::HexpickKey;
+    use crate::config::hexpick::save::save_hexpick_settings;
     use crate::config::hexpick::tokens::{CopyFormat, RulerUnit};
     use crate::config::scratch::ScratchDirectory;
     use crate::config::settings::{SaveOutcome, SettingsPaths, StoreSource};

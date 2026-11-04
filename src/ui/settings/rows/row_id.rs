@@ -169,6 +169,13 @@ pub(in crate::ui) enum RowId {
     QuietWindows,
     /// The shortcut to the tray's keyboard panel.
     TrayHotkey,
+    /// The Screen tools page: Hexpick's shortcut and copy format, Hexspan's
+    /// shortcut, unit and edge snapping.
+    PickHotkey,
+    CopyFormat,
+    MeasureHotkey,
+    RulerUnit,
+    SnapToEdges,
     /// The Windows key switches: the key alone opens Hexway's Start, and the
     /// Win chords follow Hexway's bar; on the Windows taskbar page and the
     /// Keyboard page alike. The apps that keep the key.

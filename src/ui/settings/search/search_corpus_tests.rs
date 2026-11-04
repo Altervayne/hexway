@@ -189,6 +189,17 @@ const CORPUS: &[(&str, &str, RowId)] = &[
     ("restaurer", "fr", RowId::RemoveUnusedPictures),
     ("hive", "en", RowId::ResetColours),
     ("ruches", "fr", RowId::ResetColours),
+    // Screen tools.
+    ("eyedropper", "en", RowId::PickHotkey),
+    ("css", "en", RowId::CopyFormat),
+    ("ruler", "en", RowId::MeasureHotkey),
+    ("scaled", "en", RowId::RulerUnit),
+    ("magnet", "en", RowId::SnapToEdges),
+    ("pipette", "fr", RowId::PickHotkey),
+    ("css", "fr", RowId::CopyFormat),
+    ("regle", "fr", RowId::MeasureHotkey),
+    ("echelle", "fr", RowId::RulerUnit),
+    ("magnetisme", "fr", RowId::SnapToEdges),
 ];
 
 #[test]

@@ -46,6 +46,7 @@ pub(in crate::ui) fn model_with(config_file: &ConfigFile) -> SettingsModel {
         folders: Vec::new(),
         undo_label: None,
         redo_label: None,
+        screen_tools: Default::default(),
         version: "1.0.0".to_owned(),
         routine_running: false,
         installed: false,

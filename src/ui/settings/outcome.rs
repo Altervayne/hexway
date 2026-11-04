@@ -6,7 +6,7 @@
 // -- Crate Imports --
 use super::pages::Page;
 use super::rows::RowId;
-use crate::config::{BarEdit, DockEdge, Edit, HotkeyChord, SettingKey};
+use crate::config::{BarEdit, DockEdge, Edit, HexColour, HotkeyChord, SettingKey, StoreOperation};
 use crate::ui::copy::Phrase;
 
 /// A caption button's command. Maximize restores a maximized window.
@@ -47,16 +47,37 @@ pub enum HotkeyTarget {
     Quiet,
     /// The tray's keyboard panel's.
     Tray,
+    /// The two screen tools', kept in Hexpick's file: Hexspan's and Hexpick's.
+    Measure,
+    Pick,
     /// A hive's, by its id.
     Hive(String),
     /// A routine's, by its id.
     Routine(String),
 }
 
+/// What the colour history window asks of the application, which owns the
+/// clipboard, the history and the favourites.
+#[derive(Clone, Debug, PartialEq)]
+pub enum ColourAction {
+    /// Open the picker over the frozen screens.
+    Pick,
+    /// Put `text`, a format of `colour`, on the clipboard.
+    Copy { text: String, colour: HexColour },
+    /// Star `colour`, or take its star away.
+    Star(HexColour),
+    /// Empty the pick history; the favourites stay.
+    ClearHistory,
+    /// Keep the window above the others, or not.
+    KeepOnTop(bool),
+}
+
 /// What one input asks of the application.
 #[derive(Clone, Debug, PartialEq)]
 pub enum SettingsAction {
     None,
+    /// An action of the colour history window.
+    Colour(ColourAction),
     /// Make a change, live, as one step; `label` names it in the history
     /// ("Bar style to Console"), and a change from the same `coalesce` row
     /// within a moment joins the step before it.
@@ -66,6 +87,13 @@ pub enum SettingsAction {
         coalesce: Option<StepRow>,
         /// Say it on the status line with Undo: a removal.
         announce: bool,
+    },
+    /// Make a change to Hexpick's file, live, as one step of its history;
+    /// named and joined like `Commit`.
+    ScreenTool {
+        label: Phrase,
+        operation: StoreOperation,
+        coalesce: Option<StepRow>,
     },
     /// Take a key out of `settings.ini`, so its default applies again.
     Reset {

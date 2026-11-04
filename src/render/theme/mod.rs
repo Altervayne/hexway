@@ -16,7 +16,7 @@ mod surfaces;
 #[cfg(test)]
 mod theme_tests;
 
-pub use color_math::{Hsl, Rgb8};
+pub use color_math::{Hsl, Rgb8, contrast_ratio};
 pub use derive::{AccentChoice, ThemeChoice};
 #[cfg(test)]
 use guards::accent_verdict;

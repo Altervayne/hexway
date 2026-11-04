@@ -61,5 +61,19 @@ pub(in crate::ui) const EYEDROPPER: Glyph = glyph(&[
     Line(12.5, 7.5),
 ]);
 
+/// Two arrows the other way round, one above the other: a swap.
+pub(in crate::ui) const SWAP: Glyph = glyph(&[
+    Move(3.0, 7.0),
+    Line(17.0, 7.0),
+    Move(13.0, 3.5),
+    Line(17.0, 7.0),
+    Line(13.0, 10.5),
+    Move(17.0, 13.0),
+    Line(3.0, 13.0),
+    Move(7.0, 9.5),
+    Line(3.0, 13.0),
+    Line(7.0, 16.5),
+]);
+
 /// A rectangle measured whole.
 pub(in crate::ui) const BOX: Glyph = glyph(&[Move(3.0, 5.0), Line(17.0, 5.0), Line(17.0, 15.0), Line(3.0, 15.0), Close]);

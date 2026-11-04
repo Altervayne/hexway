@@ -38,8 +38,9 @@ pub(in crate::config) use typed_edit::older_name_removal;
 pub use history::{Amended, History, Step, StepDirection};
 pub use step_label::StepLabel;
 pub use history_plan::plan_step;
+pub(in crate::config) use history_plan::plan_step_on;
 pub(in crate::config) use line_editor::LineEditor;
-pub use operation::StoreOperation;
+pub use operation::{Change, StoreOperation};
 pub use pinned_backup::{BackupPin, VersionChange, keep_copy, pin_before_version_change};
 pub use save::{
     SaveFailed, SaveOutcome, SaveRefused, SaveSnapshot, SettingsPaths, read_settings_bytes,

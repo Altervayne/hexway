@@ -13,7 +13,8 @@ use windows::Win32::Graphics::Dwm::{
     DWMWCP_ROUND, DwmSetWindowAttribute,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SetWindowPos,
+    HWND_NOTOPMOST, HWND_TOPMOST, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
+    SetWindowPos,
 };
 use windows::core::BOOL;
 
@@ -27,6 +28,17 @@ impl WindowHandle {
     pub fn set_caption_hit_map(self, map: CaptionHitMap) {
         if let Some(state) = window_state_mut(self.hwnd()) {
             state.caption = Some(map);
+        }
+    }
+
+    /// Keep the window above every other that is not top-most (`on`), or put
+    /// it back among them, without moving, sizing or activating it.
+    pub fn set_keep_on_top(self, on: bool) {
+        let band = if on { HWND_TOPMOST } else { HWND_NOTOPMOST };
+        // SAFETY: `self.hwnd()` is a window this thread made; the call changes
+        // only its place in the z-order.
+        unsafe {
+            let _ = SetWindowPos(self.hwnd(), Some(band), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
         }
     }
 

@@ -123,6 +123,7 @@ pub use foreign::{
     is_hexway_window, place_window, process_facts, read_window, request_close, request_minimize,
     return_focus, switch_back, take_menu_signals, take_window_changes, window_icon, window_identity, window_owner, window_process,
     minimize_async, trace_look, window_cloaked, window_hidden, window_hidden_bits,
+    WindowPresence, switch_target_presence, window_presence, window_presence_bits,
 };
 pub use foreign::{ShellSurfaceKind, traced_foreground, traced_window_of};
 pub use mouse_activation::window_before_shell;
@@ -216,7 +217,7 @@ pub use window_commands::SystemCommand;
 pub use window_frame::{CaptionButton, CaptionHitMap};
 pub use window_roles::{
     create_bar_window, create_chip_window, create_flyout_window, create_host_window, create_popup_window,
-    create_overlay_window, create_settings_window, create_status_window,
+    create_fixed_window, create_overlay_window, create_settings_window, create_status_window,
 };
 pub use click_through_windows::{
     create_card_window, create_drag_window, create_outline_window, create_shadow_window, create_volume_window,

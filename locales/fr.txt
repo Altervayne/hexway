@@ -3260,3 +3260,81 @@ copied = {value} copié
 grab_too_slow = Les écrans n'ont pas pu être figés à temps : rien ne s'est ouvert.
 screens_changed = Les écrans ont changé : rien n'a été copié.
 not_over_fullscreen = Indisponible au-dessus d'une application en plein écran.
+
+[hexpick.history]
+title = Historique des couleurs
+pick = Prélever
+favourites = Favoris
+history = Historique
+clear_history = Effacer l'historique
+empty_list = Les couleurs prélevées apparaissent ici.
+clear_ask = Effacer l'historique ? Les favoris restent.
+clear = Effacer
+sample = Aa
+readable = Texte lisible
+body_text = Texte courant
+large_text = Grand texte
+stricter = Niveau renforcé
+none = -
+second_mark = B
+format_hex = HEX
+format_rgb = RGB
+format_hsl = HSL
+ratio = {ratio}:1
+
+[action]
+pick_colour = Prélever une couleur
+pick_colour_keywords = couleur pipette sélecteur prélever écran hex rgb hsl
+colour_history = Historique des couleurs
+colour_history_keywords = couleur historique prélevées favoris palette hex
+measure = Mesurer à l'écran
+measure_keywords = règle mesurer pixels distance taille écart bords hexspan
+
+[settings.page]
+screen_tools = Outils d'écran
+
+[settings.group]
+hexpick = Hexpick
+hexspan = Hexspan
+
+[settings.row]
+pick_hotkey.label = Raccourci de la pipette
+pick_hotkey.help = Ouvre le sélecteur de couleurs sur l'écran figé.
+pick_hotkey.keywords = pipette couleur sélecteur prélever raccourci touche hexpick
+pick_hotkey.step = pipette
+copy_format.label = Format copié
+copy_format.help = Ce que copie un prélèvement. L'historique des couleurs les montre tous.
+copy_format.keywords = format copié copier hex rgb hsl couleur code css prélèvement hexpick
+copy_format.step = format copié
+measure_hotkey.label = Raccourci de mesure
+measure_hotkey.help = Ouvre la règle d'écran sur l'écran figé.
+measure_hotkey.keywords = mesure règle écran pixels raccourci touche hexspan
+measure_hotkey.step = mesure
+ruler_unit.label = Unité
+ruler_unit.help = Montrée en premier ; l'autre s'affiche dessous.
+ruler_unit.keywords = unité pixels écran échelle mis à l'échelle règle mesure hexspan
+ruler_unit.step = unité
+snap_to_edges.label = Magnétisme des bords
+snap_to_edges.help = Ligne et Cadre se collent aux bords proches. Ctrl les libère.
+snap_to_edges.keywords = magnétisme bords aimant règle ligne cadre ctrl hexspan
+snap_to_edges.step = magnétisme des bords
+
+[settings.choice]
+copy_format.hex = HEX
+copy_format.rgb = RGB
+copy_format.hsl = HSL
+ruler_unit.px = Pixels de l'écran
+ruler_unit.dip = Pixels mis à l'échelle
+
+[settings.hotkey]
+held_by_measure = {chord} ouvre déjà la règle d'écran.
+held_by_pick = {chord} ouvre déjà le sélecteur de couleurs.
+
+[settings.step]
+favourite_added = {colour} ajoutée aux favoris
+favourite_removed = {colour} retirée des favoris
+
+[settings.screen_tools]
+not_saved = Les paramètres de Hexpick n'ont pas pu être enregistrés : ce changement dure jusqu'à la fermeture de Hexway.
+unreadable = Le fichier de paramètres de Hexpick est illisible : il reste tel quel et rien n'est enregistré.
+in_use = Un autre programme utilise les paramètres de Hexpick : ce changement n'a pas été enregistré.

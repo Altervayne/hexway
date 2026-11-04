@@ -31,6 +31,7 @@ mod geometry;
 mod head_layout;
 mod header_draw;
 mod history;
+mod history_mode;
 mod inline_confirm;
 mod keys;
 mod language_row;
@@ -67,6 +68,7 @@ mod screen_map_draw;
 mod screen_rows;
 mod screen_select;
 mod screen_text;
+mod screen_tools_rows;
 mod screen_values;
 mod scroll_thumb;
 mod search;
@@ -101,9 +103,9 @@ pub use {geometry::{RECORD_MINIMUM_SIZE, RECORD_SIZE, SETTINGS_MINIMUM_SIZE, SET
 pub use band_model::{BandCascade, BandChoice, BandLine, BandOffer, band_lines};
 pub use model::{
     ExportReview, FolderKind, FolderLine, HandoverFacts, HiveHotkey, ImportPreview, RememberedScreen, ScreenLine,
-    SettingsModel, screen_number,
+    ScreenToolsFacts, SettingsModel, screen_number,
 };
-pub use outcome::{CaptionCommand, HotkeyTarget, RunAnswer, SettingsAction, SettingsOutcome, StepRow};
+pub use outcome::{CaptionCommand, ColourAction, HotkeyTarget, RunAnswer, SettingsAction, SettingsOutcome, StepRow};
 pub use {pages::Page, screen_values::edge_name, status_page::{CalendarFileLine, CalendarModel, TrayLine, WindowsTrayLine}};
 pub use taskbar_page::{TaskbarAction, TaskbarFacts, TaskbarState, WinKeySwitch};
 pub use terminal_row::{ShellLine, TerminalModel};
@@ -180,6 +182,8 @@ pub struct SettingsView {
     /// were drawn.
     text_menu: Option<text_menu::TextMenu>,
     text_menu_hits: Vec<(LogicalRect, Target)>,
+    /// What the colour history window remembers, when this view is one.
+    history_state: Option<crate::ui::hexpick::HistoryState>,
 }
 
 impl SettingsView {
@@ -229,6 +233,7 @@ impl SettingsView {
             text_pointer: TextPointer::default(),
             text_menu: None,
             text_menu_hits: Vec::new(),
+            history_state: None,
         }
     }
 
@@ -237,6 +242,9 @@ impl SettingsView {
     pub fn set_model(&mut self, mut model: SettingsModel) {
         model.editor.keep_view(std::mem::take(&mut self.model.editor.view));
         self.model = model;
+        if let Some(state) = self.history_state.as_mut() {
+            state.follow(&self.model.screen_tools);
+        }
         self.follow_screens();
         self.follow_record();
         let locked = self

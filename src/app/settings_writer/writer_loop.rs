@@ -21,7 +21,7 @@ const SAVE_ATTEMPTS: u32 = 3;
 const SAVE_RETRY_PAUSE: Duration = Duration::from_millis(400);
 
 /// The debounce: quiet time before a save, and the longest a snapshot waits.
-pub(super) const DEBOUNCE: Debounce = Debounce {
+pub(in crate::app) const DEBOUNCE: Debounce = Debounce {
     quiet: Duration::from_millis(500),
     cap: Duration::from_secs(2),
 };
@@ -32,7 +32,7 @@ pub(super) const DEBOUNCE: Debounce = Debounce {
 
 /// When a held snapshot is due.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Debounce {
+pub(in crate::app) struct Debounce {
     pub(super) quiet: Duration,
     pub(super) cap: Duration,
 }
@@ -51,7 +51,7 @@ impl Debounce {
 
 /// The writer loop: hold the newest snapshot until it is due, a flush asks for
 /// it, or the writer stops; a held snapshot is saved before the loop ends.
-pub(super) fn write_until_stopped(
+pub(in crate::app) fn write_until_stopped(
     commands: &Receiver<WriterCommand>,
     debounce: Debounce,
     mut save: impl FnMut(SaveSnapshot),

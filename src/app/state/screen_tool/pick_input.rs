@@ -107,14 +107,35 @@ impl AppState {
         screens.iter().any(|screen| screen.contains(at))
     }
 
-    /// Hand `colour` to the history writer, started with the first pick.
+    /// Hand `colour` to the history writer, started with the first pick, and
+    /// to the list the colour history window shows.
     fn add_to_history(&mut self, colour: Pixel, size: u32) {
         if size == 0 {
             return;
         }
+        let colour = HexColour { red: colour.red, green: colour.green, blue: colour.blue };
+        self.keep_pick_in_book(colour, size);
+        if !self.history_writer().is_some_and(|writer| writer.pick(colour, size)) {
+            eprintln!("hexway: the history writer stopped");
+            self.screen_tool.history = None;
+        }
+    }
+
+    /// Empty the pick history, on disk and in the list the colour history
+    /// window shows. The favourites are in another file and stay.
+    pub(in crate::app::state) fn clear_pick_history(&mut self) {
+        self.clear_book();
+        if !self.history_writer().is_some_and(HistoryWriter::clear) {
+            eprintln!("hexway: the history writer stopped");
+            self.screen_tool.history = None;
+        }
+    }
+
+    /// The history writer, started on first use.
+    fn history_writer(&mut self) -> Option<&HistoryWriter> {
         let Some(path) = hexpick_history_path() else {
             eprintln!("hexway: %LOCALAPPDATA% is unset; the colour history is not saved");
-            return;
+            return None;
         };
         if self.screen_tool.history.is_none() {
             let poster = self.host.handle().worker_poster();
@@ -126,14 +147,17 @@ impl AppState {
             let refusals = Arc::clone(&self.screen_tool.history_refusals);
             match HistoryWriter::spawn(path, refusals, notify) {
                 Ok(writer) => self.screen_tool.history = Some(writer),
-                Err(error) => return eprintln!("hexway: {error}"),
+                Err(error) => eprintln!("hexway: {error}"),
             }
         }
-        let colour = HexColour { red: colour.red, green: colour.green, blue: colour.blue };
-        if !self.screen_tool.history.as_ref().is_some_and(|writer| writer.pick(colour, size)) {
-            eprintln!("hexway: the history writer stopped");
-            self.screen_tool.history = None;
-        }
+        self.screen_tool.history.as_ref()
+    }
+
+    /// Say on the run chip that `text`, a format of `colour`, was copied from
+    /// the colour history window, with the colour's swatch.
+    pub(in crate::app::state) fn say_copied_colour(&mut self, text: String, colour: HexColour) {
+        let line = Phrase::new(HEXPICK_COPIED).with("value", text);
+        self.say_colour_line(line, (colour.red, colour.green, colour.blue), None);
     }
 
     /// Say the last pick on the run chip, with its swatch.

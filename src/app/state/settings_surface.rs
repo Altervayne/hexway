@@ -20,9 +20,13 @@ impl AppState {
                 .set_title(self.catalog().text(crate::ui::copy::HEXWAY_SETTINGS));
         }
         self.retitle_record_window();
+        if let Some(instance) = &self.settings_app.history_window {
+            instance.handle.set_title(self.catalog().text(crate::ui::settings_copy::HISTORY_TITLE));
+        }
     }
 
-    /// Whether `window` is the settings window or the editor window.
+    /// Whether `window` is the settings window, the editor window or the
+    /// colour history window.
     pub(super) fn is_settings_window(&self, window: WindowHandle) -> bool {
         self.settings_app.pane_of(window).is_some()
     }
@@ -43,8 +47,9 @@ impl AppState {
     /// The person finished moving or sizing a settings or editor window: its
     /// button goes to the bar of the screen it is on now.
     pub(super) fn on_settings_moved(&mut self) {
-        self.sync_pane(Pane::Settings);
-        self.sync_pane(Pane::Record);
+        for pane in Pane::ALL {
+            self.sync_pane(pane);
+        }
         self.refresh_window_lists();
     }
 

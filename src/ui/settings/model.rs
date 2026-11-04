@@ -9,7 +9,8 @@
 use super::band_model::{BandLine, BandOffer};
 use super::copy;
 use crate::config::{
-    BarKeys, BarProfile, DockEdge, EffectiveBar, EffectiveSettings, HotkeySetting, ScreenBox, SettingKey,
+    BarKeys, BarProfile, DockEdge, EffectiveBar, EffectiveSettings, HexColour, HexpickSettings, HotkeySetting,
+    ScreenBox, SettingKey,
 };
 use crate::locale::TextKey;
 use crate::ui::copy::Phrase;
@@ -107,6 +108,16 @@ pub struct RememberedScreen {
     pub written: BarKeys,
 }
 
+/// What Hexpick's files hold, for the Screen tools page and the colour
+/// history window: its settings, the colours picked (newest first) and the
+/// colours starred (in order).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ScreenToolsFacts {
+    pub settings: HexpickSettings,
+    pub history: Vec<HexColour>,
+    pub favourites: Vec<HexColour>,
+}
+
 /// The settings window's model.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SettingsModel {
@@ -133,6 +144,8 @@ pub struct SettingsModel {
     /// What the next Undo and Redo would walk back or forward.
     pub undo_label: Option<Phrase>,
     pub redo_label: Option<Phrase>,
+    /// Hexpick's settings, its history and its favourites: a file of its own.
+    pub screen_tools: ScreenToolsFacts,
     /// Hexway's version, as About's version row says it.
     pub version: String,
     /// This copy is the one Setup installed: About's uninstall row acts.

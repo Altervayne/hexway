@@ -56,6 +56,7 @@ impl SettingsView {
     pub(super) fn regions(&self) -> Regions {
         match self.page {
             Page::Record => Regions::record(self.size),
+            Page::ColourHistory => Regions::history(self.size),
             _ => Regions::of(self.size),
         }
     }

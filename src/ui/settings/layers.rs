@@ -34,6 +34,9 @@ impl LayerPainter for SettingsPainter<'_> {
         let scroll = view.caret.as_ref().map_or(0.0, |shown| shown.layout.shift());
         view.text_pointer.keep_scroll(scroll);
         view.caret = None;
+        if view.is_colour_history() {
+            return view.draw_colour_history(context, palette);
+        }
         let regions = view.regions();
         view.draw_title_bar(context, palette, regions.title)?;
         if view.record_open().is_some() {

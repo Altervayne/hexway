@@ -65,8 +65,10 @@ pub(crate) use line_kind::{LineKind, classify_line};
 pub use diagnostic::AccentRefusal;
 pub use self::{docking::DockEdge, environment::expand_environment_variables, file_location::location_of};
 pub use hexpick::{
-    CopyFormat, HexpickSettings, HistoryChange, HistoryNotSaved, RulerMode, RulerUnit, hexpick_history_path,
-    hexpick_settings_paths, read_hexpick_settings, save_history,
+    CopyFormat, HexpickDisk, HexpickKey, HexpickRefused, HexpickSave, HexpickSession, HexpickSettings,
+    HistoryChange, HistoryNotSaved, Palette, PickHistory, RulerMode, RulerUnit, favourite_operations,
+    hexpick_history_path, hexpick_settings_paths, load_hexpick_settings, load_history, read_hexpick_settings,
+    save_hexpick_snapshot, save_history,
 };
 pub use hives::{
     ArrangementUnreadable, CaptureContext, CapturedPlace, CapturedWindow, HiveMember, HiveMode, HiveRecord, NewHive,

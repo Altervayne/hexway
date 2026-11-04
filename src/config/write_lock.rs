@@ -31,6 +31,13 @@ pub enum LockRefused {
     Failed(io::Error),
 }
 
+impl LockRefused {
+    /// Whether another writer holds the lock: a save worth trying again.
+    pub fn is_held(&self) -> bool {
+        matches!(self, LockRefused::Held)
+    }
+}
+
 impl std::fmt::Display for LockRefused {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {

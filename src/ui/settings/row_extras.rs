@@ -68,7 +68,7 @@ impl SettingsView {
                 .and_then(|routine| routine.keys.value("hotkey"))
                 .and_then(|value| HotkeySetting::parse(value).ok())
                 .unwrap_or(HotkeySetting::Off),
-            _ => HotkeySetting::Off,
+            _ => super::screen_tools_rows::hotkey_of(&self.model, id),
         }
     }
 
@@ -89,7 +89,7 @@ impl SettingsView {
                 .editor
                 .open_routine()
                 .map(|routine| HotkeyTarget::Routine(routine.keys.id.clone())),
-            _ => None,
+            _ => super::screen_tools_rows::hotkey_target(row),
         }
     }
 

@@ -9,7 +9,7 @@ use super::rows::{RowId, home_of, page_rows};
 use crate::config::SettingKey;
 use crate::locale::TextKey;
 use crate::render::Glyph;
-use crate::ui::glyphs::{LOGO, glyph_edit, glyph_set, glyph_settings};
+use crate::ui::glyphs::{LOGO, glyph_edit, glyph_instruments, glyph_set, glyph_settings};
 
 /// A page of the settings app.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -25,6 +25,8 @@ pub enum Page {
     Commands,
     Hives,
     Keyboard,
+    /// Hexpick's and Hexspan's settings, kept in Hexpick's own file.
+    ScreenTools,
     /// Replacing the Windows taskbar.
     Taskbar,
     Setup,
@@ -36,12 +38,15 @@ pub enum Page {
     Tray,
     /// The one record an editor window holds: on no rail, found by no search.
     Record,
+    /// What Hexpick's colour history window shows: on no rail, found by no
+    /// search.
+    ColourHistory,
 }
 
 impl Page {
     /// Every page, in rail order, each subpage after the page it belongs to;
     /// About last.
-    pub const ALL: [Page; 16] = [
+    pub const ALL: [Page; 17] = [
         Page::GetStarted,
         Page::Appearance,
         Page::Colours,
@@ -55,6 +60,7 @@ impl Page {
         Page::Commands,
         Page::Hives,
         Page::Keyboard,
+        Page::ScreenTools,
         Page::Taskbar,
         Page::Setup,
         Page::About,
@@ -72,12 +78,14 @@ impl Page {
             Page::Commands | Page::Record => copy::PAGE_COMMANDS,
             Page::Hives => copy::PAGE_HIVES,
             Page::Keyboard => copy::PAGE_KEYBOARD,
+            Page::ScreenTools => copy::PAGE_SCREEN_TOOLS,
             Page::Setup => copy::PAGE_SETUP,
             Page::About => copy::PAGE_ABOUT,
             Page::Colours => copy::PAGE_COLOURS,
             Page::StartButton => copy::PAGE_START_BUTTON,
             Page::Tray => copy::PAGE_TRAY,
             Page::Taskbar => copy::PAGE_TASKBAR,
+            Page::ColourHistory => copy::HISTORY_TITLE,
         }
     }
 
@@ -93,6 +101,7 @@ impl Page {
             Page::Commands | Page::Record => &glyph_set::SEQUENCE,
             Page::Hives => &glyph_settings::HONEYCOMB,
             Page::Keyboard => &glyph_settings::KEYBOARD,
+            Page::ScreenTools | Page::ColourHistory => &glyph_instruments::EYEDROPPER,
             Page::Setup => &glyph_set::PAGE,
             Page::Taskbar => &glyph_settings::TASKBAR,
             Page::About => &glyph_edit::EXTERNAL,

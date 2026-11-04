@@ -12,6 +12,7 @@ mod arranger_jobs;
 mod arranger_watch;
 mod busy_marks;
 mod carried_language;
+mod hexpick_writer;
 mod history_writer;
 mod hives;
 mod input_words;

@@ -1,19 +1,21 @@
 //! Hotkeys set from the settings window. Recording puts the window in its
 //! raw key mode for at most 10 s; Hexway's own hotkeys stay registered, so
 //! pressing one while it records is heard as that chord being taken, not
-//! acted on. A recorded chord is checked before anything changes: one Hexway
-//! hotkey already holding it is named, with an offer to move it here; one
-//! another app holds is refused by Windows and said. Each change is one step.
+//! acted on. A recorded chord is checked before anything changes, against
+//! every hotkey in either settings file: one already holding it is named,
+//! with an offer to move it here when both are kept in one file; one another
+//! app holds is refused by Windows and said. Each change is one step of the
+//! file its hotkey is kept in.
 
 // -- Crate Imports --
 use super::AppState;
-use super::hive_words::SUGGESTED_NAME;
+use super::hexpick_files::file_of;
 use super::settings_window::Pane;
 use super::timers::{
     SETTINGS_STATUS, SETTINGS_STATUS_TIMER, SHORTCUT_CAPTURE, SHORTCUT_CAPTURE_TIMER,
 };
 use super::setup::hotkey_operation;
-use crate::config::{HotkeyChord, HotkeySetting, SettingKey};
+use crate::config::{HotkeyChord, HotkeySetting};
 use crate::platform::{HotkeyError, probe_hotkey};
 use crate::ui::HotkeyTarget;
 use crate::ui::copy::Phrase;
@@ -41,7 +43,7 @@ impl AppState {
     /// Recording ended: keys type and close windows again.
     pub(super) fn stop_shortcut_capture(&mut self) {
         self.host.handle().stop_timer(SHORTCUT_CAPTURE_TIMER);
-        for pane in [Pane::Settings, Pane::Record] {
+        for pane in Pane::ALL {
             if let Some(instance) = self.settings_app.pane(pane) {
                 instance.handle.set_key_capture(false);
             }
@@ -76,7 +78,7 @@ impl AppState {
         }
         if let Some(owner) = self.owner_of(chord).filter(|owner| *owner != target) {
             let reason = copy::held_by(&owner, chord, &self.hive_name(&owner));
-            let swap = (!self.hotkey_locked(&owner)).then_some(chord);
+            let swap = self.can_move_chord(&owner, &target).then_some(chord);
             self.refuse_in_settings(reason, swap);
             return;
         }
@@ -93,12 +95,15 @@ impl AppState {
         }
         let label = self.hotkey_step(&target, chord);
         let operation = hotkey_operation(&target, HotkeySetting::Chord(chord));
-        self.commit_settings_change(label, vec![operation], None, None);
+        self.commit_hotkey_change(&target, label, vec![operation]);
     }
 
-    /// Move `chord` from the hotkey holding it to `target`, as one step.
+    /// Move `chord` from the hotkey holding it to `target`, as one step. The
+    /// two are kept in one file; a chord held in the other file is only
+    /// named, never moved.
     pub(super) fn take_chord(&mut self, target: HotkeyTarget, chord: HotkeyChord) {
-        let Some(owner) = self.owner_of(chord) else {
+        let owner = self.owner_of(chord).filter(|owner| file_of(owner) == file_of(&target));
+        let Some(owner) = owner else {
             self.apply_recorded_chord(target, chord);
             return;
         };
@@ -107,14 +112,14 @@ impl AppState {
             hotkey_operation(&owner, HotkeySetting::Off),
             hotkey_operation(&target, HotkeySetting::Chord(chord)),
         ];
-        self.commit_settings_change(label, operations, None, None);
+        self.commit_hotkey_change(&target, label, operations);
     }
 
     /// Clear `target`'s hotkey.
     pub(super) fn clear_hotkey(&mut self, target: HotkeyTarget) {
         let label = self.with_hotkey_name(Phrase::new(copy::STEP_HOTKEY_CLEARED), &target);
         let operation = hotkey_operation(&target, HotkeySetting::Off);
-        self.commit_settings_change(label, vec![operation], None, None);
+        self.commit_hotkey_change(&target, label, vec![operation]);
     }
 
     /// Say `words` on the status line with an Undo that walks back the step
@@ -130,7 +135,7 @@ impl AppState {
     /// A settings line's Undo has had its time.
     pub(super) fn on_settings_status_timer(&mut self) {
         self.host.handle().stop_timer(SETTINGS_STATUS_TIMER);
-        for pane in [Pane::Settings, Pane::Record] {
+        for pane in Pane::ALL {
             if let Some(instance) = self.settings_app.pane_mut(pane) {
                 if instance.view.expire_status_action(std::time::Instant::now()) {
                     instance.handle.invalidate_all();
@@ -144,105 +149,5 @@ impl AppState {
             instance.view.refuse_chord(reason, swap);
             instance.handle.invalidate_all();
         }
-    }
-
-    /// The chord `target` holds now.
-    fn hotkey_of(&self, target: &HotkeyTarget) -> HotkeySetting {
-        match target {
-            HotkeyTarget::Start => self.settings.effective.start_hotkey,
-            HotkeyTarget::PutBack => self.settings.effective.hives.put_back_hotkey,
-            HotkeyTarget::Quiet => self.settings.effective.quiet.hotkey,
-            HotkeyTarget::Tray => self.settings.effective.tray.hotkey,
-            HotkeyTarget::Hive(id) => self
-                .hive_named(id)
-                .map_or(HotkeySetting::Off, |hive| hive.hotkey),
-            HotkeyTarget::Routine(id) => self
-                .settings
-                .session
-                .store()
-                .start()
-                .routines()
-                .iter()
-                .find(|routine| routine.id == *id)
-                .map_or(HotkeySetting::Off, |routine| routine.hotkey),
-        }
-    }
-
-    /// Which of Hexway's hotkeys holds `chord`, if one does.
-    fn owner_of(&self, chord: HotkeyChord) -> Option<HotkeyTarget> {
-        let held = HotkeySetting::Chord(chord);
-        if self.settings.effective.start_hotkey == held {
-            return Some(HotkeyTarget::Start);
-        }
-        if self.settings.effective.hives.put_back_hotkey == held {
-            return Some(HotkeyTarget::PutBack);
-        }
-        if self.settings.effective.quiet.hotkey == held {
-            return Some(HotkeyTarget::Quiet);
-        }
-        if self.settings.effective.tray.hotkey == held {
-            return Some(HotkeyTarget::Tray);
-        }
-        let store = self.settings.session.store();
-        let hive = store
-            .hives()
-            .iter()
-            .find(|hive| hive.hotkey == held)
-            .map(|hive| HotkeyTarget::Hive(hive.id.clone()));
-        hive.or_else(|| {
-            store
-                .start()
-                .routines()
-                .iter()
-                .find(|routine| routine.hotkey == held)
-                .map(|routine| HotkeyTarget::Routine(routine.id.clone()))
-        })
-    }
-
-    /// Whether `config.ini` sets `target`'s hotkey.
-    fn hotkey_locked(&self, target: &HotkeyTarget) -> bool {
-        match target {
-            HotkeyTarget::Start => self.settings.effective.is_locked(SettingKey::StartHotkey),
-            HotkeyTarget::PutBack => self
-                .settings
-                .effective
-                .is_locked(SettingKey::HivePutBackHotkey),
-            HotkeyTarget::Quiet => self.settings.effective.is_locked(SettingKey::QuietHotkey),
-            HotkeyTarget::Tray => self.settings.effective.is_locked(SettingKey::TrayHotkey),
-            HotkeyTarget::Hive(_) | HotkeyTarget::Routine(_) => false,
-        }
-    }
-
-    /// A hive's name, for a sentence's `{hive}`; empty for Hexway's own
-    /// hotkeys, whose sentences name them in their own words.
-    fn hive_name(&self, target: &HotkeyTarget) -> String {
-        match target {
-            HotkeyTarget::Hive(id) => self.hive_named(id).map_or_else(
-                || format!("hive.{id}"),
-                |hive| hive.name_or(self.catalog().text(SUGGESTED_NAME)).to_owned(),
-            ),
-            HotkeyTarget::Routine(id) => self.routine_name_of(id),
-            _ => String::new(),
-        }
-    }
-
-    /// `phrase` with `{hotkey}` naming `target`: its row's label, or the
-    /// hive's name.
-    fn with_hotkey_name(&self, phrase: Phrase, target: &HotkeyTarget) -> Phrase {
-        match target {
-            HotkeyTarget::Start => phrase.with_copy("hotkey", copy::START_HOTKEY_STEP),
-            HotkeyTarget::PutBack => phrase.with_copy("hotkey", copy::PUT_BACK_STEP),
-            HotkeyTarget::Quiet => phrase.with_copy("hotkey", copy::QUIET_HOTKEY_STEP),
-            HotkeyTarget::Tray => phrase.with_copy("hotkey", copy::TRAY_HOTKEY_STEP),
-            HotkeyTarget::Hive(_) | HotkeyTarget::Routine(_) => {
-                phrase.with("hotkey", self.hive_name(target))
-            }
-        }
-    }
-
-    /// The step giving `target` the chord `chord`.
-    fn hotkey_step(&self, target: &HotkeyTarget, chord: HotkeyChord) -> Phrase {
-        let step = Phrase::new(copy::STEP_HOTKEY_SET).with_chord("chord", chord);
-        self.with_hotkey_name(step, target)
     }
 }

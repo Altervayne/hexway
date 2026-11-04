@@ -15,7 +15,7 @@ use crate::config::{StartItem, StartLayout, StartPage, StartTile, TileTarget};
 use crate::locale::{Catalog, TextKey};
 use crate::render::{Glyph, LogicalRect};
 use crate::ui::copy::{default_name, folder_name, upper_letter};
-use crate::ui::glyphs::{glyph_set, glyph_tools};
+use crate::ui::glyphs::{glyph_instruments, glyph_set, glyph_tools};
 use crate::ui::widget::QuickAction;
 
 /// What stands in a tile's icon box.
@@ -34,6 +34,8 @@ pub(in crate::ui) fn tile_glyph(tile: &StartTile) -> TileGlyph {
         "lock" => Some(&glyph_set::LOCK),
         "show_desktop" => Some(&glyph_set::DESKTOP),
         "snip" => Some(&glyph_set::SNIP),
+        "measure" => Some(&glyph_instruments::RULER),
+        "pick_colour" => Some(&glyph_instruments::EYEDROPPER),
         "settings" => Some(&glyph_set::SETTINGS),
         "hexway_config" => Some(&glyph_set::PAGE),
         "hexway_settings" => Some(&glyph_set::HEXWAY_SETTINGS),
@@ -184,6 +186,8 @@ fn builtin_action(name: &str) -> Option<QuickAction> {
         "lock" => Some(QuickAction::Lock),
         "show_desktop" => Some(QuickAction::ShowDesktop),
         "snip" => Some(QuickAction::Snip),
+        "measure" => Some(QuickAction::Measure),
+        "pick_colour" => Some(QuickAction::PickColour),
         "settings" => Some(QuickAction::OpenSettings),
         "hexway_config" => Some(QuickAction::OpenHexwayConfig),
         "hexway_settings" => Some(QuickAction::OpenHexwaySettings),

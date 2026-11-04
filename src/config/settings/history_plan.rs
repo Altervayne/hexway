@@ -22,8 +22,16 @@ pub fn plan_step<Label>(
     store: &SettingsStore,
     direction: StepDirection,
 ) -> StepPlan {
+    plan_step_on(step, store.editor(), direction)
+}
+
+/// The same over the lines of any store `editor` was made from.
+pub(in crate::config) fn plan_step_on<Label>(
+    step: &Step<Label>,
+    mut editor: LineEditor,
+    direction: StepDirection,
+) -> StepPlan {
     let mut plan = StepPlan::default();
-    let mut editor = store.editor();
     let changes: Vec<&Change> = match direction {
         StepDirection::Undo => step.changes.iter().rev().collect(),
         StepDirection::Redo => step.changes.iter().collect(),

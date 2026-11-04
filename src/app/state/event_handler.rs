@@ -196,7 +196,7 @@ impl WindowEventHandler for AppState {
             CloseAction::CloseFlyout => self.close_flyout(true),
             CloseAction::CloseStatus => self.close_status_flyout(true),
             CloseAction::CloseSettings => self.close_settings(),
-            CloseAction::CloseRecord => self.close_record_window(),
+            CloseAction::CloseRecord => self.close_editor_window(window),
             CloseAction::Ignore => {}
             CloseAction::Exit => self.exit_from_outside(),
         }

@@ -4400,3 +4400,112 @@ grab_too_slow = The screens could not be frozen in time, so nothing opened.
 # On the run chip: a screen tool cannot open over an app in exclusive
 # fullscreen, such as a game.
 not_over_fullscreen = Not over a fullscreen app.
+
+[hexpick.history]
+# Hexpick's colour history window: its title, its button on the bar and
+# Start's result that opens it.
+title = Colour history
+# The button that opens the picker over the frozen screen.
+pick = Pick
+# The two groups of the list: the colours starred, and the colours picked.
+favourites = Favourites
+history = History
+# The action at the history's end, which asks first and keeps the favourites.
+clear_history = Clear history
+# Where the history is empty.
+empty_list = Picked colours appear here.
+# The inline question Clear history asks; its two answers follow.
+clear_ask = Clear the history? Favourites stay.
+clear = Clear
+# The contrast card: the sample's big letters, then its words in the two
+# colours, and the three levels it marks, each with a tick or a cross.
+sample = Aa
+readable = Readable text
+body_text = Body text
+large_text = Large text
+stricter = Stricter level
+# Where a colour or a ratio is not there yet.
+none = -
+# The small mark on the colour the shown colour is set against.
+second_mark = B
+# The three formats a colour is copied in: code, the same in every language.
+format_hex = HEX
+format_rgb = RGB
+format_hsl = HSL
+# The contrast ratio. {ratio}: the ratio to a tenth, with the language's
+# decimal mark.
+ratio = {ratio}:1
+
+[action]
+# Hexpick, Hexspan and the colour history as Start's results name them, and
+# the further words they are found by.
+pick_colour = Pick a colour
+pick_colour_keywords = colour color eyedropper picker pick hex rgb hsl screen
+colour_history = Colour history
+colour_history_keywords = colour color history picked favourites palette hex
+measure = Measure the screen
+measure_keywords = ruler measure pixels distance size spacing edges hexspan
+
+[settings.page]
+screen_tools = Screen tools
+
+[settings.group]
+hexpick = Hexpick
+hexspan = Hexspan
+
+[settings.row]
+# Hexpick's shortcut: the picker opens on a frozen screen.
+pick_hotkey.label = Pick colour shortcut
+pick_hotkey.help = Opens the colour picker on a frozen screen.
+pick_hotkey.keywords = pick colour color picker eyedropper hotkey shortcut key hexpick
+pick_hotkey.step = Pick colour
+# What a pick copies, in code: the three formats.
+copy_format.label = Copy format
+copy_format.help = What a pick copies. The colour history shows every format.
+copy_format.keywords = copy format hex rgb hsl colour color code css pick hexpick
+copy_format.step = Copy format
+# Hexspan's shortcut: the screen ruler opens on a frozen screen.
+measure_hotkey.label = Measure shortcut
+measure_hotkey.help = Opens the screen ruler on a frozen screen.
+measure_hotkey.keywords = measure ruler screen pixels hotkey shortcut key hexspan
+measure_hotkey.step = Measure
+# The unit the ruler shows first.
+ruler_unit.label = Unit
+ruler_unit.help = Shown first. On a scaled screen the other shows below it.
+ruler_unit.keywords = unit pixels screen scaled scale dip ruler measure hexspan
+ruler_unit.step = Unit
+snap_to_edges.label = Snap to edges
+snap_to_edges.help = Line and Box ends jump to a nearby edge. Hold Ctrl to skip it once.
+snap_to_edges.keywords = snap edges magnet ruler line box ctrl hexspan
+snap_to_edges.step = Snap to edges
+
+[settings.choice]
+# The copy formats are code and read the same in every language.
+copy_format.hex = HEX
+copy_format.rgb = RGB
+copy_format.hsl = HSL
+ruler_unit.px = Screen pixels
+ruler_unit.dip = Scaled pixels
+
+[settings.hotkey]
+# What one of the screen tools' hotkeys already does. {chord}: the shortcut
+# pressed.
+held_by_measure = {chord} already opens the screen ruler.
+# {chord}: the shortcut pressed.
+held_by_pick = {chord} already opens the colour picker.
+
+[settings.step]
+# What the history calls a star put on a colour, and one taken away.
+# {colour}: the colour as #RRGGBB.
+favourite_added = {colour} added to favourites
+# {colour}: the colour as #RRGGBB.
+favourite_removed = {colour} removed from favourites
+
+[settings.screen_tools]
+# On the settings window's status line: a change to Hexpick's file could not
+# be saved, so it holds until Hexway quits.
+not_saved = Hexpick's settings could not be saved, so this change lasts until Hexway quits.
+# The same, when the file on disk cannot be read, so it is left as it is.
+unreadable = Hexpick's settings file cannot be read, so it is left as it is and nothing is saved.
+# The same, when another program kept the file busy through every try.
+in_use = Another program is using Hexpick's settings, so this change was not saved.

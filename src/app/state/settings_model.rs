@@ -32,6 +32,7 @@ impl AppState {
                 Phrase::new(CANNOT_SAVE).with_phrase("reason", save_refusal_reason(&refusal))
             });
         let (screens, remembered) = self.screen_lines();
+        let (undo_label, redo_label) = self.newest_step_labels();
         SettingsModel {
             settings: effective.clone(),
             away_from_default: effective.away_from_default(),
@@ -55,8 +56,9 @@ impl AppState {
             config_file_exists: self.settings.config_file_bytes.is_some(),
             settings_file_exists: self.settings.session.has_file(),
             folders: self.folder_lines(),
-            undo_label: self.settings_app.history.undo_label().cloned(),
-            redo_label: self.settings_app.history.redo_label().cloned(),
+            undo_label,
+            redo_label,
+            screen_tools: self.screen_tools_facts(),
             version: env!("CARGO_PKG_VERSION").to_owned(),
             routine_running: self.runs.runner.is_running(),
             installed: is_installed_copy(),
@@ -123,14 +125,14 @@ impl AppState {
     /// that is open; they draw at their next paint. The editor window holding
     /// a hive names the bar's history in its caption, which its Undo walks.
     pub(super) fn refresh_settings_window(&mut self) {
-        if self.settings_app.instance.is_none() && self.settings_app.record.is_none() {
+        if Pane::ALL.into_iter().all(|pane| self.settings_app.pane(pane).is_none()) {
             return;
         }
         let model = self.settings_model();
         let style = self.settings.effective.look.start_style;
         let catalog = self.catalog();
         let bar_undo = self.windows.bar_history.undo_label().cloned();
-        for pane in [Pane::Settings, Pane::Record] {
+        for pane in Pane::ALL {
             let Some(instance) = self.settings_app.pane_mut(pane) else {
                 continue;
             };

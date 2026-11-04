@@ -38,9 +38,9 @@ pub struct PickHistory {
 pub enum HistoryChange {
     /// Colours picked, oldest first, each put at the front in turn.
     Picked(Vec<HexColour>),
-    #[cfg_attr(not(test), expect(dead_code, reason = "the colour history window removes a colour"))]
+    /// One colour taken out of the list.
+    #[cfg_attr(not(test), expect(dead_code, reason = "no control removes a single colour yet"))]
     Removed(HexColour),
-    #[cfg_attr(not(test), expect(dead_code, reason = "the colour history window clears the list"))]
     Cleared,
 }
 
@@ -68,12 +68,11 @@ impl std::fmt::Display for HistoryNotSaved {
 impl HistoryNotSaved {
     /// Whether another writer held the file: a save worth trying again.
     pub fn is_busy(&self) -> bool {
-        matches!(self, HistoryNotSaved::Locked(LockRefused::Held))
+        matches!(self, HistoryNotSaved::Locked(refused) if refused.is_held())
     }
 }
 
 impl PickHistory {
-    #[cfg_attr(not(test), expect(dead_code, reason = "the colour history window lists the colours"))]
     pub fn colours(&self) -> &[HexColour] {
         &self.colours
     }
@@ -131,7 +130,6 @@ impl PickHistory {
 
 /// Read the history at `path`, at most `size` colours. A missing file holds
 /// nothing; one that cannot be read or decoded holds nothing too, said once.
-#[cfg_attr(not(test), expect(dead_code, reason = "the colour history window reads the list"))]
 pub fn load_history(path: Option<&Path>, size: u32) -> PickHistory {
     let read = match path.map(read_settings_bytes) {
         Some(Ok(Some(bytes))) => PickHistory::from_bytes(&bytes, size),

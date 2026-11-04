@@ -52,6 +52,21 @@ pub const QUICK_ACTIONS: &[QuickActionCopy] = &[
         TextKey::new("action.show_desktop"),
     ),
     named(QuickAction::Snip, TextKey::new("action.snip")),
+    found_by(
+        QuickAction::PickColour,
+        TextKey::new("action.pick_colour"),
+        TextKey::new("action.pick_colour_keywords"),
+    ),
+    found_by(
+        QuickAction::ColourHistory,
+        TextKey::new("action.colour_history"),
+        TextKey::new("action.colour_history_keywords"),
+    ),
+    found_by(
+        QuickAction::Measure,
+        TextKey::new("action.measure"),
+        TextKey::new("action.measure_keywords"),
+    ),
     named(
         QuickAction::OpenSettings,
         TextKey::new("action.windows_settings"),

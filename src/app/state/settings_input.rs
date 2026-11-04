@@ -99,8 +99,12 @@ impl AppState {
                 let label = Phrase::new(copy::STEP_RESET_ALL);
                 self.commit_settings_change(label, operations, None, Some(BackupPin::BeforeReset));
             }
-            SettingsAction::Undo => self.walk_settings_history(true),
-            SettingsAction::Redo => self.walk_settings_history(false),
+            SettingsAction::Undo => self.walk_newest_step(true),
+            SettingsAction::Redo => self.walk_newest_step(false),
+            SettingsAction::ScreenTool { label, operation, coalesce } => {
+                self.commit_hexpick_change(label, vec![operation], coalesce);
+            }
+            SettingsAction::Colour(action) => self.act_on_colour(action),
             SettingsAction::UndoStep(serial) => self.undo_settings_step(serial),
             SettingsAction::Caption(command) => self.post_caption_command(command),
             SettingsAction::OpenStart => self.open_start(StartSource::Hotkey),

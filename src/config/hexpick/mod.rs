@@ -10,12 +10,18 @@ mod favourites;
 mod history;
 mod keys;
 mod paths;
+mod save;
+mod session;
 mod store;
 mod tokens;
 
-pub use history::{HistoryChange, HistoryNotSaved, save_history};
-pub use keys::HexpickSettings;
+pub use favourites::{Palette, favourite_operations};
+pub use history::{HistoryChange, HistoryNotSaved, PickHistory, load_history, save_history};
+pub use keys::{HexpickKey, HexpickSettings};
 pub use paths::{hexpick_history_path, hexpick_settings_paths};
+pub use save::{HexpickSave, save_hexpick_snapshot};
+pub use session::{HexpickDisk, HexpickSession};
+pub use store::HexpickRefused;
 pub use tokens::{CopyFormat, RulerMode, RulerUnit};
 
 // -- Crate Imports --

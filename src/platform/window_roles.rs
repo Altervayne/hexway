@@ -7,7 +7,8 @@
 // -- Windows Imports --
 use windows::Win32::UI::WindowsAndMessaging::{
     SetWindowDisplayAffinity, WDA_EXCLUDEFROMCAPTURE, WS_EX_APPWINDOW, WS_EX_NOACTIVATE,
-    WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_OVERLAPPEDWINDOW, WS_POPUP,
+    WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_OVERLAPPED, WS_OVERLAPPEDWINDOW, WS_POPUP,
+    WS_CAPTION, WS_MINIMIZEBOX, WS_SYSMENU, WS_THICKFRAME, WINDOW_STYLE,
 };
 use windows::core::{HSTRING, PCWSTR, w};
 
@@ -212,6 +213,23 @@ pub fn create_settings_window(
     dpi: u32,
     title: &str,
 ) -> Result<Window, Error> {
+    create_framed_window(client, dpi, title, WS_OVERLAPPEDWINDOW)
+}
+
+/// Create a window on the settings window's frame that cannot be maximized:
+/// no maximize box, so Win+Up, a double-click on its caption and Aero Snap
+/// leave it alone. It keeps the sizing frame the caption handling is built
+/// on; `set_fixed_size` turns its borders into plain ones.
+pub fn create_fixed_window(client: ScreenRectangle, dpi: u32, title: &str) -> Result<Window, Error> {
+    create_framed_window(client, dpi, title, WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX)
+}
+
+fn create_framed_window(
+    client: ScreenRectangle,
+    dpi: u32,
+    title: &str,
+    style: WINDOW_STYLE,
+) -> Result<Window, Error> {
     let title = HSTRING::from(title);
     let frame = frame_thickness_at(dpi);
     let placement = ScreenRectangle {
@@ -222,7 +240,7 @@ pub fn create_settings_window(
     };
     let window = create_hexway_window(
         WindowRole::Settings,
-        WS_OVERLAPPEDWINDOW,
+        style,
         WS_EX_APPWINDOW | WS_EX_NOREDIRECTIONBITMAP,
         PCWSTR(title.as_ptr()),
         placement,
